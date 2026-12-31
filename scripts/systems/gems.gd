@@ -1,0 +1,204 @@
+class_name Gems
+extends RefCounted
+## Rough gem stones: who finds one, the pouch, and the sale. Numbers are in data/gems.json.
+
+const PATH: String = "res://data/gems.json"
+const POCKET_PLACE: String = "farm_pocket"
+const FULL_TEXT: String = "Your gem pouch is full. You had to leave a rough stone behind."
+const STALE_TEXT: String = "That stone isn't there any more. Check your pouch again."
+# Hard caps on a save. The pouch limit in the data may be tuned below them.
+const MAX_SAVED_ROWS: int = 200
+const MAX_SAVED_CARAT_TENTHS: int = 1000
+const NOTICE_SECONDS: float = 6.0
+
+static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+
+
+static func data() -> Dictionary:
+	return _data
+
+
+static func rough(gem: String) -> String:
+	return str(_data.gems[gem].rough)
+
+
+static func picture(gem: String) -> Texture2D:
+	var path: String = _data.gems.get(gem, {}).get("icon", "")
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+static func thumbnail(gem: String, side: float) -> TextureRect:
+	var art := TextureRect.new()
+	art.texture = picture(gem)
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.custom_minimum_size = Vector2.ONE * side
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return art
+
+
+static func limit() -> int:
+	return int(_data.pouch_limit)
+
+
+static func pouch(farm: Node, who: String) -> Array:
+	return farm.gem_state.get(who, {}).get("stones", [])
+
+
+static func missed(farm: Node, who: String) -> int:
+	return int(farm.gem_state.get(who, {}).get("missed", 0))
+
+
+static func price(row: Dictionary) -> int:
+	# Weight alone, so a price never says which gem it is.
+	return roundi(float(_data.price_base) + float(_data.price_per_carat) * int(row.carat_tenths) / 10.0)
+
+
+static func carats(row: Dictionary) -> String:
+	return "%s carats" % SP811.number(int(row.carat_tenths) / 10.0, 1)
+
+
+static func stamp(row: Dictionary) -> String:
+	return "%s|%d|%d|%s|%d" % [row.gem, row.carat_tenths, row.clarity, row.place, row.day]
+
+
+static func known_place(place: String) -> bool:
+	for gem: Dictionary in _data.gems.values():
+		if gem.places.has(place):
+			return true
+	return false
+
+
+## The stone this spot holds on `day`, or {}. The same question always has the same answer.
+static func roll(world_seed: int, place: String, spot: String, day: int) -> Dictionary:
+	var total: int = 0
+	for gem: Dictionary in _data.gems.values():
+		total += int(gem.places.get(place, 0))
+	var base: int = ZoneDepth.stream(world_seed, "gem/%s/%s" % [place, spot], 0, day)
+	var chance: int = int(_data.pocket_chance_pct if place == POCKET_PLACE else _data.seam_chance_pct)
+	if total <= 0 or ZoneDepth.draw(base, 0, 100) >= chance:
+		return {}
+	var pick: int = ZoneDepth.draw(base, 1, total)
+	for id: String in _data.gems:
+		pick -= int(_data.gems[id].places.get(place, 0))
+		if pick < 0:
+			var low: int = int(_data.carat_tenths_min)
+			return {"gem": id, "carat_tenths": low + ZoneDepth.draw(base, 2, int(_data.carat_tenths_max) - low + 1),
+				"clarity": ZoneDepth.draw(base, 3, 1001), "place": place, "day": day}
+	return {}
+
+
+## Host: puts this spot's stone, if it has one, in the player's pouch.
+static func find(farm: Node, place: String, spot: String, player_id: String) -> void:
+	var who: String = farm._player(player_id)
+	if FarmCommands.guest or who == farm.MANAGER_ID or farm.robots.has(who):
+		return
+	var row: Dictionary = roll(farm.world_seed, place, spot, GameClock.get_day_index())
+	if row.is_empty():
+		return
+	for holder: String in farm.gem_state:
+		if row in pouch(farm, holder):
+			return
+	# The same cap a load has, so a save can always be read back.
+	if not farm.gem_state.has(who) and farm.gem_state.size() >= Cooking.MAX_PLAYERS_SAVED:
+		return
+	if pouch(farm, who).size() >= limit():
+		farm.gem_state.get_or_add(who, {})["missed"] = missed(farm, who) + 1
+	else:
+		farm.gem_state.get_or_add(who, {}).get_or_add("stones", []).append(row)
+	farm.gem_pouch_changed.emit()
+
+
+## Takes what the pouch holds now as already told (a load, a join or a resync).
+static func saw(farm: Node) -> void:
+	var who: String = farm.local_player_id
+	farm._gem_seen = Vector2i(pouch(farm, who).size(), missed(farm, who))
+
+
+## The one place a find is told, on the finder's own screen.
+static func tell(farm: Node) -> void:
+	var seen: Vector2i = farm._gem_seen
+	saw(farm)
+	var now: Vector2i = farm._gem_seen
+	# One update can bring a guest both. The full pouch comes last, as it does for the host.
+	if now.y > seen.y:
+		farm.gem_notice.emit(FULL_TEXT)
+	elif now.x > seen.x:
+		var last: Dictionary = pouch(farm, farm.local_player_id).back()
+		farm.gem_notice.emit("You found a %s. It's in your gem pouch." % rough(last.gem).to_lower())
+
+
+## A line over whatever scene is open, since mines and caves have no shared message strip.
+static func show_notice(words: String, tree: SceneTree) -> void:
+	# A second find can arrive while the previous card is still on screen.
+	tree.call_group(&"gem_notice", &"queue_free")
+	var layer := CanvasLayer.new()
+	layer.layer = 92
+	layer.add_to_group(&"gem_notice")
+	var label := NotebookUI._words(words, NotebookSticker.INK, 23)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override(&"panel", ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 2, 8, 12))
+	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	card.offset_top = 90.0
+	card.pivot_offset_ratio = Vector2(0.5, 0)
+	card.scale = Vector2.ONE * maxf(1.0, 0.85 / tree.root.get_stretch_transform().get_scale().y)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var stones := pouch(GameState, GameState.local_player_id)
+	if words != FULL_TEXT and not stones.is_empty():
+		var line := HBoxContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_theme_constant_override(&"separation", 12)
+		line.add_child(thumbnail(stones.back().gem, 96))
+		line.add_child(label)
+		card.add_child(line)
+	else:
+		card.add_child(label)
+	layer.add_child(card)
+	tree.root.add_child(layer)
+	tree.create_timer(NOTICE_SECONDS).timeout.connect(layer.queue_free)
+
+
+## Host: sells the stone at `index` if it is still the one the seller saw. The counter is checked first.
+static func sell(farm: Node, who: String, index: int, row_seen: String) -> Dictionary:
+	var rows: Array = pouch(farm, who)
+	if index < 0 or index >= rows.size() or stamp(rows[index]) != row_seen:
+		return Fishing._no_sale(STALE_TEXT)
+	var credits: int = price(rows[index])
+	rows.remove_at(index)
+	# An entry with nothing to remember would only use up the cap.
+	if rows.is_empty() and missed(farm, who) == 0:
+		farm.gem_state.erase(who)
+	farm.add_credits(credits)
+	farm.gem_pouch_changed.emit()
+	return {"ok": true, "reason": "", "credits": credits, "sold": []}
+
+
+static func _whole(value: Variant, low: int, high: int) -> bool:
+	return value is int and value >= low and value <= high
+
+
+## Why a saved `gem_state` cannot load, or "".
+static func state_problem(saved: Variant) -> String:
+	if not saved is Dictionary or saved.size() > Cooking.MAX_PLAYERS_SAVED:
+		return "must be a dictionary of players."
+	for who: Variant in saved:
+		if not who is String or who == "" or who.length() > CoopSession.MAX_TEXT:
+			return "has a player id that is not valid."
+		var entry: Variant = saved[who]
+		if not entry is Dictionary or not entry.keys().all(func(key: Variant) -> bool: return key is String and key in ["stones", "missed"]):
+			return "has a player entry that is not known."
+		var rows: Variant = entry.get("stones", [])
+		if not rows is Array or rows.size() > MAX_SAVED_ROWS:
+			return "has a pouch that is not a short list."
+		for row: Variant in rows:
+			if not row is Dictionary or row.size() != 5 or not row.get("gem") is String or not _data.gems.has(row.gem) \
+					or not row.get("place") is String or not known_place(row.place):
+				return "holds a stone that is not known."
+			if not _whole(row.get("carat_tenths"), 1, MAX_SAVED_CARAT_TENTHS) or not _whole(row.get("clarity"), 0, 1000) \
+					or not _whole(row.get("day"), 0, 1000000000):
+				return "holds a stone with a number out of range."
+		if not _whole(entry.get("missed", 0), 0, 1000000000):
+			return "has a count that is not valid."
+	return ""
