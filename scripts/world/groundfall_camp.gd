@@ -138,6 +138,7 @@ static func build() -> GroundfallCamp:
 	root._solid(root._after, planter, PLANTER_SIZE)
 	root._gerald(planter)
 	root._washing_line()
+	root._after.add_child(preload("res://scripts/world/camp_tank.gd").new())
 	for id: String in GroundfallCase.PEOPLE:
 		var figure: NpcFigure = NpcFigure.make(id)
 		figure.name = id.capitalize()

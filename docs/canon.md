@@ -163,6 +163,16 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | The Clock at Frostline Base | Wendell | The base clock keeps a card, a label, or a second clock beside it. |
 | A Hand's Width Too Long | Nana Bea | Her knitted flags guide travelers through the white-out from the drill hut hatch to the core rack. |
 | Glows for a Thousand Years | Fizz | Green lamps light the path at Frostline Base. Fizz keeps the new line on his box by the first lamp. |
+| Gerald Goes Underground | Posy | A pea seedling grows under a lamp in the Olympus tunnel. Its tag reads Geraldine, Gerald the Second or Not Gerald. |
+| Sorry, Bolt | Ferro | The swing at the Olympus caves entrance keeps a painted plank, an old tractor seat or a round bucket seat. |
+| Which Winter | Philippa | Winifred's patched mailbag hangs as a letter box by the polar core rack. A flag marks the winter it fell. |
+| Warm for Six Hours | Fizz | The ice crew hangs the gloves on a snowy peg rail by the drill hut. Fizz puts the line you chose on his new box. |
+| How Thick Is the Ice? | Pim | His map by the red flag at Frostline Base shows the thickness, a fish with lunch or a waving robot. |
+| A Lamp for One Pea | Posy | A pea grows under the pink lamp at Frostline Base. Its pot says Dot, Clover or Sunday. |
+| Nana Was Not Speeding | Nana Bea | Ballast takes back the ticket. Nana keeps a reset speedometer, a card by the dial or the ticket framed on the ship's wall. |
+| The Tank That Wasn't Leaking | Ferro | A flat stone holds the camp tank level. The patches stay on, get painted or lose one to Ferro's new badge. |
+| The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
+| Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
 
 ## Status palette
 

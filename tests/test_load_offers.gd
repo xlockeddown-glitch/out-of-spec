@@ -377,10 +377,14 @@ static func _before_dipstick(farm: Node) -> void:
 	farm.side_state["the_well_that_wandered"].merge({"stage": "settled", "pick": "share"}, true)
 
 
-static func _before_frostline(farm: Node) -> void:
+static func _before_ruler(farm: Node) -> void:
 	_before_birthday(farm)
 	_done(farm, "eight_months_late")
 	farm.side_state["eight_months_late"].merge({"stage": "rung"}, true)
+
+
+static func _before_frostline(farm: Node) -> void:
+	_before_ruler(farm)
 	if not farm.lab_gates_kept.has("expedition_permit"):
 		farm.lab_gates_kept.append("expedition_permit")
 
@@ -410,6 +414,63 @@ static func _before_glow(farm: Node) -> void:
 	farm.side_state[FizzSurvey.ID].merge({"stage": "chosen", "pick": "four"}, true)
 	if not farm.lab_gate_open("expedition_permit"):
 		farm.lab_gates_kept.append("expedition_permit")
+
+
+static func _before_gerald(farm: Node) -> void:
+	_before_peas(farm)
+	_done(farm, PeasQuest.ID)
+	farm.quest_state[PeasQuest.ID].steps_done = PeasQuest.new().stages()
+	farm.side_state[PeasQuest.ID].merge({"stage": "sown", "pick": "some"}, true)
+	farm.zones_unlocked.append(OlympusDepth.ZONE)
+
+
+static func _before_bolt(farm: Node) -> void:
+	_before_peas(farm)
+	farm.zones_unlocked.append(OlympusDepth.ZONE)
+
+
+static func _before_winter(farm: Node) -> void:
+	_before_silver(farm)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
+
+
+static func _before_silver(farm: Node) -> void:
+	_before_watches(farm)
+	_done(farm, WatchesQuest.ID)
+	farm.side_state[WatchesQuest.ID].merge({"stage": "chosen", "pick": "card", "wait_until": 2.0}, true)
+
+
+static func _before_warmer(farm: Node) -> void:
+	_before_glow(farm)
+	_done(farm, GlowQuest.ID)
+	farm.quest_state[GlowQuest.ID].steps_done = GlowQuest.STAGES.duplicate()
+	farm.side_state[GlowQuest.ID].merge({"stage": "boxed", "pick": "years"}, true)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
+
+
+static func _before_ice_echo(farm: Node) -> void:
+	_before_pim_map(farm)
+	_done(farm, PimMapQuest.ID)
+	farm.quest_state[PimMapQuest.ID].steps_done = PimMapQuest.STAGES.duplicate()
+	farm.side_state[PimMapQuest.ID].merge({"stage": "named", "found": 15, "pick": "rock"}, true)
+	if not farm.lab_gate_open("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
+
+
+static func _before_lamp(farm: Node) -> void:
+	_before_gerald(farm)
+	if not farm.lab_gate_open("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
+
+
+static func _before_ticket(farm: Node) -> void:
+	_before_tune(farm)
+	_done(farm, EchoCase.QUEST_ID)
+	_done(farm, TuneQuest.ID)
+	farm.side_state[TuneQuest.ID].merge({"stage": "played", "found": 15}, true)
+	var pings := [[100, 50], [200, 40]]
+	farm.second_state[EchoCase.KEY] = EchoCase.clean().merged({"entered": true, "heard": [pings, pings, pings],
+		"marks": [0, 0, 0], "round": 0, "found": 0, "met": true, "home": true}, true)
 
 
 func _cases() -> Array:
@@ -483,6 +544,16 @@ func _cases() -> Array:
 		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
 		["a_hands_width", _before_rope, "somewhere_stage", "done"],
 		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
+		["gerald_underground", _before_gerald, "vote_stage", "settled"],
+		["sorry_bolt", _before_bolt, "vote_stage", "settled"],
+		["which_winter", _before_winter, "beds_stage", "settled"],
+		["warm_for_six_hours", _before_warmer, "knob_stage", "chosen"],
+		["how_thick_is_the_ice", _before_ice_echo, "somewhere_stage", "done"],
+		["a_lamp_for_one_pea", _before_lamp, "vote_stage", "settled"],
+		["nana_was_not_speeding", _before_ticket, "echo_stage", "done"],
+		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
+		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
+		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
 	]
 
 

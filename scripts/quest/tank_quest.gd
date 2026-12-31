@@ -1,0 +1,125 @@
+class_name TankQuest
+extends SideRules
+
+const ID := "the_tank_that_wasnt_leaking"
+const PICKS: Array[String] = ["leave", "paint", "badge"]
+const HINT := 1
+const READY := 2
+# A late choice must never count as a depth or a lift.
+const HOLE := -1.0
+const LEAN := -2.0
+const TAP := -3.0
+
+func stages() -> Array[String]:
+	return ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]
+
+func picks(stage: String) -> Array[String]:
+	return PICKS if stage in ["jacked", "chosen"] else ([] as Array[String])
+
+static func tune() -> Dictionary:
+	return DataManager.get_value(&"side_quests", "camp_tank")
+
+static func depth() -> float:
+	var t := tune()
+	return (t.near_cm + t.far_cm) * 0.5
+
+static func rise() -> float:
+	var t := tune()
+	return t.far_cm - t.near_cm
+
+static func line(key: String) -> String:
+	var words: String = DataManager.get_value(&"side_quests", "quests/" + ID + "/" + key)
+	if not words.contains("{"):
+		return words
+	var t := tune()
+	return words.format({"length": SP811.number(t.length_m, 1), "monday": SP811.integer(t.monday_cm),
+		"near": SP811.integer(t.near_cm), "far": SP811.integer(t.far_cm),
+		"mean": SP811.number(depth(), 0), "rise": SP811.number(rise(), 0)})
+
+static func offered(farm: Node) -> bool:
+	return farm.groundfall_stage == "landed" and QuestEngine.is_done(farm, HillQuests.ID) \
+		and farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID)
+
+func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
+	var no := SideCase.words("refused")
+	if not offered(farm) or who in farm._in_transit or farm.is_camping(who) or not HillQuests.is_at(farm, who, "ferro"):
+		return no
+	var row: Dictionary = farm.side_state[ID]
+	match stage:
+		"": return "" if act == "step" and arg == "talk" else no
+		"asked": return "" if act == "step" and arg == "open" else no
+		"dry": return "" if act == "step" and arg == "play" else no
+		"jacked": return "" if act == "choose" and arg in PICKS else no
+		"why" when row.found & READY: return "" if act == "step" and arg == "serve" else no
+	if act != "answer" or stage not in ["dipped", "mean", "why"]:
+		return no
+	if stage == "mean" and arg not in [HOLE, LEAN, TAP]:
+		return no
+	if stage != "mean" and arg < 0:
+		return line("negative")
+	return hint(stage, arg) if row.found & HINT and row.value == arg else ""
+
+func step(_farm: Node, row: Dictionary, action: String) -> Dictionary:
+	row.stage = {"talk": "asked", "open": "dry", "play": "dipped", "serve": "jacked"}[action]
+	row.found = 0
+	return {"row": row, "line": card(row).lines[0]}
+
+static func hint(stage: String, value: float) -> String:
+	if stage == "dipped":
+		return line("average")
+	if stage == "mean":
+		return line("ground" if value == HOLE else "shut")
+	return line("half" if is_equal_approx(value, rise() * 0.5) else "gap")
+
+func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
+	var target := depth() if row.stage == "dipped" else rise()
+	var right: bool = value == LEAN if row.stage == "mean" else absf(value - target) <= tune().slip_cm
+	if not right:
+		return {"right": false, "line": "", "hint": hint(row.stage, value), "hint_bit": HINT}
+	match row.stage:
+		"dipped": return {"right": true, "found": 0, "stage": "mean", "line": line("same")}
+		"mean": return {"right": true, "found": 0, "stage": "why", "line": line("sank")}
+	return {"right": true, "found": READY, "stage": "why", "line": line("ready")}
+
+func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
+	row.stage = "chosen"
+	return {"row": row, "line": line("end_" + pick)}
+
+static func card(row: Dictionary) -> Dictionary:
+	var page := {"title": line("title"), "again": line("again"), "lines": [], "choices": {}, "action": &"side_step"}
+	match row.stage:
+		"":
+			page.lines = [line("intro"), line("help")]
+			page.choices = {"talk": line("start")}
+		"asked":
+			page.lines = [line("glass"), line("patches")]
+			page.choices = {"open": line("look")}
+		"dry":
+			page.lines = [line("dry"), line("stick")]
+			page.choices = {"play": line("dip")}
+		"dipped":
+			page.lines = [line("read"), line("depth")]
+			page.unit = "cm"
+		"mean":
+			page.lines = [line("same")]
+			page.action = &"side_answer"
+			page.choices = {HOLE: line("hole"), LEAN: line("lean"), TAP: line("tap")}
+		"why":
+			if row.found & READY:
+				page.lines = [line("ready")]
+				page.choices = {"serve": line("crank")}
+			else:
+				page.lines = [line("sank"), line("lift")]
+				page.unit = "cm"
+		"jacked":
+			page.lines = [line("level"), line("decide")]
+			page.action = &"side_choose"
+			for pick: String in PICKS:
+				page.choices[pick] = line(pick)
+		"chosen":
+			page.lines = [line("end_" + row.pick)]
+	page.cost = page.has("unit") or page.get("action") == &"side_answer"
+	if row.found & HINT:
+		page.explanation = hint(row.stage, row.value)
+		page.lines.append(page.explanation)
+	return page

@@ -2,6 +2,7 @@ class_name SideCardUI
 extends CanvasLayer
 ## describe(row) returns {title, lines, readings: [{name, value, unit}]}.
 ## Add unit for a number or choices: {argument: caption} and action (default side_choose).
+## Add cost: true when a wrong answer on this page takes an hour, so the title says so.
 ## extra: {caption: Callable(page)} for buttons that send nothing. picture: a texture path.
 
 var _paper: Dictionary = {}
@@ -14,6 +15,7 @@ var _actions: VBoxContainer
 var _stops: Array[Control] = []
 var _close: Button
 var _again: Button
+var _aside := false  # _again leaves this quest, so focus waits on Close instead
 var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
@@ -200,9 +202,11 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest == FlagRopeQuest.ID
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID]
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
+	if quest == TankQuest.ID:
+		column.add_child(preload("res://scripts/ui/tank_section.gd").new())
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
@@ -262,7 +266,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < WIDE_ROOM:
+		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID] else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
@@ -305,14 +309,16 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	var card: Dictionary = describe.call(row.duplicate())
-	_shell.title.text = PlayerText.glue(card.title)
+	if quest == FlagRopeQuest.ID and card.has("extra"):  # Nana's longer introduction at the ship.
+		_lines.size_flags_stretch_ratio = 1.2
+	_shell.title.text = PlayerText.glue(card.title + ("    " + SideCase.words("cost") if card.get("cost", false) else ""))
 	var lines: Array = []
 	for line: String in card.get("lines", []):
 		lines.append(PlayerText.glue(line))
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
-	FieldPanel.set_lines(_lines, lines, "", 18 if _wide else 22)
+	FieldPanel.set_lines(_lines, lines, PlayerText.glue(card.get("explanation", "")), 18 if _wide else 22)
 	if card.has("gauge"):
 		if not _gauge:
 			_gauge = LotGauge.new()
@@ -323,6 +329,12 @@ func _refresh() -> void:
 		_gauge.free()
 		_gauge = null
 	var choices: Dictionary = card.get("choices", {})
+	if card.get("core", false):
+		if _shown.is_empty():
+			var section := preload("res://scripts/ui/winter_section.gd").new()
+			_lines.get_parent().add_child(section)
+			_lines.get_parent().move_child(section, 0)
+		_actions.visible = not choices.is_empty()
 	var action: StringName = card.get("action", &"side_choose")
 	var again: String = card.get("again", "")
 	var shown: Array = [row.stage, action, choices, card.get("unit"), again]
@@ -370,7 +382,14 @@ func _refresh() -> void:
 		_shell.note.text = ""
 		_number = null
 		if _again == null:
-			_again = _shell.key(again, func() -> void: _scroll.scroll_vertical = 0)
+			var press: Callable = func() -> void: _scroll.scroll_vertical = 0
+			if card.has("again_action"):
+				_aside = true
+				var alternate: Callable = card.again_action
+				press = func() -> void:
+					if not _busy and Time.get_ticks_msec() >= _hold_until:
+						alternate.call(self)
+			_again = _shell.key(again, press)
 			_shell.footer.move_child(_again, _close.get_index())
 		_again.visible = again != ""
 		if _again.visible:
@@ -382,7 +401,7 @@ func _refresh() -> void:
 	set_process(_notice != "")
 	if card.has("notice"):
 		_shell.note.text = card.notice
-	_stops.back().grab_focus()
+	_wait_on().grab_focus()
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
@@ -464,7 +483,7 @@ func _answer() -> void:
 func _send(action: StringName, arg: Variant) -> void:
 	if _busy or is_queued_for_deletion() or Time.get_ticks_msec() < _hold_until:
 		if _again != null and _again.visible and not is_queued_for_deletion():
-			_again.grab_focus()
+			_wait_on().grab_focus()
 		return
 	_busy = true
 	var before := _shown
@@ -498,7 +517,10 @@ func _send(action: StringName, arg: Variant) -> void:
 	if lot and not lost and before == _shown and answer is Dictionary and not answer.get("ok", false):
 		return
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
-	(_again if _again != null and _again.visible else _close).grab_focus()
+	_wait_on().grab_focus()
+
+func _wait_on() -> Button:
+	return _again if _again != null and _again.visible and not _aside else _close
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse or Controls.for_notes(event):
@@ -519,7 +541,7 @@ func _input(event: InputEvent) -> void:
 		var direction: int = 1 if next else -1
 		# With only footer buttons left, up and down still need to reach the
 		# last lines. Left, right and Tab keep moving between the buttons.
-		var scroll := _again != null and _stops.size() == 2 and _scroll.get_v_scroll_bar().visible \
+		var scroll := _again != null and _stops.all(_shell.footer.is_ancestor_of) and _scroll.get_v_scroll_bar().visible \
 			and (event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_down"))
 		if _stops.size() == 1 or scroll:
 			_scroll.scroll_vertical += direction * 80

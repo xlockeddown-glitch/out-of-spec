@@ -52,6 +52,8 @@ func _build_zone() -> void:
 		_draw_sign()
 		_build_hub_decor()
 		_decor.add_child(Rope.new())
+		_decor.add_child(preload("res://scripts/world/winter_core.gd").new())
+		_decor.add_child(preload("res://scripts/world/glove_rail.gd").new())
 		PolarCrawl.build_hub_hatch(_decor)
 		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
 	_add_scatter()
@@ -163,9 +165,18 @@ func _polar_near() -> Dictionary:
 	if PolarCrawl.near_hub_hatch(at):
 		return { "kind": CRAWL, "id": "" }
 	var camp := _camp_near()
-	if camp.is_empty() and (_on_foot() or not _rover.is_flat()) and FlagRopeQuest.offered(GameState) \
+	if not camp.is_empty() or (not _on_foot() and _rover.is_flat()):
+		return camp
+	if WhichWinterQuest.offered(GameState) and GameState.side_state[WhichWinterQuest.ID].stage != "" \
+			and GameState.within_reach(at, WhichWinterQuest.stop(GameState.world_seed)):
+		return {"kind": WhichWinterQuest.ID, "id": ""}
+	if FlagRopeQuest.offered(GameState) \
 			and GameState.side_state[FlagRopeQuest.ID].stage != "" and GameState.within_reach(at, FlagRopeQuest.post()):
 		return {"kind": FlagRopeQuest.ID, "id": ""}
+	if GameState.side_state[WarmerQuest.ID].stage != "":
+		var delta := at - WarmerQuest.stop()
+		if Vector2(delta.x, delta.z).length() <= WarmerQuest.tune().reach_m:
+			return {"kind": WarmerQuest.ID, "id": ""}
 	return camp
 
 
@@ -205,6 +216,10 @@ func _tell_hub() -> void:
 			_hud.push_log("DRILL HUT: press %s to climb down on foot (cold: it drains your suit)." % Controls.prompt(&"interact") if shut_crawl == "" else "DRILL HUT: " + shut_crawl)
 		FlagRopeQuest.ID:
 			_hud.push_log(FlagRopeQuest.line("verb"))
+		WhichWinterQuest.ID:
+			_hud.push_log(WhichWinterQuest.line("verb"))
+		WarmerQuest.ID:
+			_hud.push_log(WarmerQuest.line("verb"))
 		CAMP:
 			_tell_camp()
 
@@ -216,6 +231,10 @@ func _hub_verb(target: Dictionary) -> String:
 		return "Climb down into the drill hut" if _crawl_problem() == "" else ""
 	if target.get("kind") == FlagRopeQuest.ID:
 		return FlagRopeQuest.line("verb")
+	if target.get("kind") == WhichWinterQuest.ID:
+		return WhichWinterQuest.line("verb")
+	if target.get("kind") == WarmerQuest.ID:
+		return WarmerQuest.line("verb")
 	return super._hub_verb(target)
 
 
@@ -240,6 +259,10 @@ func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
 		FlagRopeQuest.ID:
 			SideCardUI.open_for(self, FlagRopeQuest.ID, FlagRopeQuest.card)
+		WhichWinterQuest.ID:
+			SideCardUI.open_for(self, WhichWinterQuest.ID, WhichWinterQuest.card)
+		WarmerQuest.ID:
+			SideCardUI.open_for(self, WarmerQuest.ID, WarmerQuest.card)
 		CRAWL:
 			_go_crawl()
 		SIGN:

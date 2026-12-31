@@ -34,11 +34,13 @@ var _panel: PanelContainer = PanelContainer.new()
 var _scroll: ScrollContainer = ScrollContainer.new()
 var _title: Label
 var _talk: Control
+var _peas: HBoxContainer
 var _said: Label
 var _card_page: Control
 var _true: Dictionary[String, Label] = {}
 var _shown: Dictionary[String, Label] = {}
 var _fit_part: Control
+var _roomy := false
 var _why_part: Control
 var _guide: Label
 var _bottles: Control
@@ -137,6 +139,7 @@ func _ready() -> void:
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.groundfall_changed.connect(_changed)
+	GameState.quests_changed.connect(_refresh_offer)
 	GameState.farm_loaded.connect(close)
 	if not GameState.farm_loaded.is_connected(_forget):
 		GameState.farm_loaded.connect(_forget)
@@ -147,8 +150,8 @@ func _ready() -> void:
 	_camped_before = GameState.groundfall_stage == "landed"
 	if _camped_before:
 		_say(nearest_person())
-	_fit()
 	_refresh()
+	_fit()
 	_said_step = _card_step()
 	var last: Dictionary = _wrong.get("last", {})
 	_message.text = PlayerText.glue(_hint_text(last.line) if last.get("step", -1) == _card_step() else _opening())
@@ -163,6 +166,28 @@ func _build_talk(parent: Control) -> void:
 	var people: HBoxContainer = _row(page)
 	for who: String in GroundfallCase.PEOPLE:
 		_button(people, who, person_name(who)).pressed.connect(_say.bind(who))
+	_peas = _row(page)
+	_button(_peas, GeraldQuest.ID, GeraldQuest.line("ask")).pressed.connect(_ask_posy.bind(GeraldQuest.open_home))
+	_button(_peas, PeaLampQuest.ID, PeaLampQuest.line("ask")).pressed.connect(_ask_posy.bind(PeaLampQuest.open_home))
+	var jobs := _row(page)
+	_button(jobs, SorryBoltQuest.ID, SorryBoltQuest.line("ask")).pressed.connect(_ask_ferro.bind(SorryBoltQuest.ID, SorryBoltQuest.card.bind(true)))
+	_button(jobs, TankQuest.ID, TankQuest.line("ask")).pressed.connect(_ask_ferro.bind(TankQuest.ID, TankQuest.card))
+
+
+func _ask_ferro(id: String, card: Callable) -> void:
+	var open := SideCardUI.open_for.bind(get_parent(), id, card)
+	tree_exited.connect(open, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	close()
+
+
+func _refresh_offer() -> void:
+	if _talk.visible:
+		_refresh()
+
+
+func _ask_posy(open: Callable) -> void:
+	tree_exited.connect(open.bind(get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	close()
 
 
 func _build_card(parent: Control) -> void:
@@ -298,10 +323,26 @@ func _draw_pick(art: Control, choice: String) -> void:
 		art.draw_line(Vector2(x - 4, 44), Vector2(x + 32, 44), ScopeTheme.INK, 3)
 
 
+## A page that offers a side quest needs bigger words and keys on a phone.
+func _has_offer() -> bool:
+	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[TankQuest.ID].visible or _peas.visible)
+
+
 func _fit() -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or _close == null or _said == null:
 		return
-	_panel.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x, 1144.0) - 24.0
+	var size := get_viewport().get_visible_rect().size
+	_roomy = _has_offer()
+	var zoom := get_viewport().get_screen_transform().get_scale().y
+	var words: int = ceili(15 / zoom) if _roomy else 0
+	var tall: float = ceilf(49.0 / zoom) if _roomy else 0.0
+	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID, TankQuest.ID]:
+		_buttons[key].custom_minimum_size.y = maxf(50, tall)
+		_buttons[key].add_theme_font_size_override(&"font_size", maxi(SMALL, words))
+	_close.custom_minimum_size.y = maxf(52, tall)
+	_close.add_theme_font_size_override(&"font_size", maxi(BODY, words))
+	_said.add_theme_font_size_override(&"font_size", maxi(BODY, words))
+	_panel.custom_minimum_size.x = minf(size.x - 24, 780 / zoom) if _roomy else minf(size.x, 1144.0) - 24.0
 	# The body gets the height it needs, up to what the screen has left beside the title and footer.
 	_scroll.custom_minimum_size.y = 0.0
 	var around: float = _panel.get_combined_minimum_size().y
@@ -474,6 +515,14 @@ func _refresh() -> void:
 		button.disabled = false
 		if key == "meet":
 			button.visible = stage == "called"
+		elif key == PeaLampQuest.ID:
+			button.visible = stage == "landed" and PeaLampQuest.can_ask()
+		elif key == GeraldQuest.ID:
+			button.visible = stage == "landed" and GeraldQuest.can_ask()
+		elif key in [SorryBoltQuest.ID, TankQuest.ID]:
+			var offered := SorryBoltQuest.offered(GameState) if key == SorryBoltQuest.ID else TankQuest.offered(GameState)
+			button.visible = stage == "landed" and offered \
+				and HillQuests.is_at(GameState, GameState.local_player_id, "ferro")
 		elif key in GroundfallCase.PEOPLE:
 			button.visible = stage == "landed"
 		elif key in GroundfallCase.reads_all():
@@ -486,7 +535,10 @@ func _refresh() -> void:
 			button.visible = can_fit
 		if button.visible and not button.disabled:
 			_stops.append(button)
+	_peas.visible = _buttons[GeraldQuest.ID].visible or _buttons[PeaLampQuest.ID].visible
 	_stops.append(_close)
+	if _roomy != _has_offer():
+		_fit()
 	if focused not in _stops:
 		_title.grab_focus()
 

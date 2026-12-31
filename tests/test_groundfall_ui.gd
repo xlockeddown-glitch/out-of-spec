@@ -3,6 +3,7 @@ extends RefCounted
 ## played through to the camp, and the pod's solids.
 
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
+const Offers: GDScript = preload("res://tests/test_load_offers.gd")
 const READS: Array[String] = ["shelter", "zero", "span", "here", "card"]
 const FIT: Array[String] = ["offset", "gain"]
 
@@ -297,3 +298,86 @@ func test_a_rover_on_the_spot_is_safe_when_a_called_farm_opens() -> String:
 	, before)
 	GameState.rover_transforms = kept
 	return problem
+
+
+## A side-quest offer makes a phone's words and keys bigger, only while it shows.
+func test_an_offer_fits_and_leaves_normal_sizes_behind() -> String:
+	var before := func() -> void:
+		GameState.side_state = SideCase.clean()
+		Offers._before_gerald(GameState)
+		GameState.side_quests()
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		for job: Array in [["posy", GeraldQuest.ID], ["ferro", SorryBoltQuest.ID], ["ferro", TankQuest.ID]]:
+			var why: String = await _on_the_farm(_offered.bind(size, job[0], job[1]), before)
+			if why != "":
+				return "%s %s: %s" % [size, job[0], why]
+	return ""
+
+
+func _offered(world: ClaimWorld, farm: Node, size: Vector2i, who: String, quest: String) -> String:
+	var root: Window = world._tree().root
+	var window: Array = [root.size, root.content_scale_size]
+	root.size = size
+	root.content_scale_size = GameSettings.units_for(size)
+	var why: String = await _offer_page(world, farm, who, quest)
+	root.size = window[0]
+	root.content_scale_size = window[1]
+	return why
+
+
+func _offer_page(world: ClaimWorld, farm: Node, who: String, quest: String) -> String:
+	await world._stand(GroundfallCamp.stand_at(who))
+	GroundfallUI.open_for(farm)
+	await world._frames(4)
+	var screen: GroundfallUI = _screen(world)
+	if screen == null or screen.button_for(quest) == null:
+		return "No offer on the page."
+	var why: String = await _fits(world, screen)
+	if why != "":
+		return why
+	if screen._close.get_theme_font_size(&"font_size") < GroundfallUI.BODY:
+		return "Close got smaller while the offer showed."
+	var first: Button = screen._buttons[GroundfallCase.PEOPLE[0]]
+	if world._tree().root.size.x == 844 \
+			and (first.get_theme_font_size(&"font_size") <= GroundfallUI.SMALL or first.custom_minimum_size.y <= 50.0 \
+			or screen._close.custom_minimum_size.y <= 52.0):
+		return "A phone's offer should have bigger words and keys."
+	if quest != GeraldQuest.ID:
+		return ""  # Ferro's line stays for the whole quest, so only Posy's offer goes away.
+	if not GameState.side_step(quest, "talk").ok:
+		return "Could not take the offer."
+	await world._frames(4)
+	if screen.button_for(quest) != null:
+		return "The offer stayed after it was taken."
+	for id: String in GroundfallCase.PEOPLE:
+		var key: Button = screen._buttons[id]
+		if key.custom_minimum_size.y != 50.0 or key.get_theme_font_size(&"font_size") != GroundfallUI.SMALL:
+			return "%s kept the big size: %s" % [id, key.custom_minimum_size]
+	var wide: float = minf(screen.get_viewport().get_visible_rect().size.x, 1144.0) - 24.0
+	if screen._close.custom_minimum_size.y != 52.0 or screen._close.get_theme_font_size(&"font_size") != GroundfallUI.BODY \
+			or screen._said.get_theme_font_size(&"font_size") != GroundfallUI.BODY or screen._panel.custom_minimum_size.x != wide:
+		return "Close, the words or the card kept the offer's size."
+	return await _fits(world, screen)
+
+
+## The card and every button are on the screen, and no two buttons share a spot.
+func _fits(world: ClaimWorld, screen: GroundfallUI) -> String:
+	var all: Rect2 = screen.get_viewport().get_visible_rect().grow(0.5)
+	if not all.encloses(screen._panel.get_global_rect()):
+		return "The card is off the screen: %s" % screen._panel.get_global_rect()
+	var keys: Array = screen._stops.filter(func(stop: Control) -> bool: return stop is Button)
+	for key: Button in keys:
+		var inside: bool = screen._scroll.is_ancestor_of(key)
+		if inside:
+			screen._scroll.ensure_control_visible(key)
+			await world._frames(2)
+		var rect: Rect2 = key.get_global_rect()
+		if not all.encloses(rect) or (inside and not screen._scroll.get_global_rect().grow(0.5).encloses(rect)):
+			return "'%s' is out of view: %s" % [key.text, rect]
+		for other: Button in keys:
+			var theirs: Rect2 = other.get_global_rect()
+			if screen._scroll.is_ancestor_of(other):
+				theirs = theirs.intersection(screen._scroll.get_global_rect())
+			if other != key and rect.intersects(theirs):
+				return "'%s' overlaps '%s'." % [key.text, other.text]
+	return ""

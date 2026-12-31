@@ -655,3 +655,73 @@ func test_glow_uses_the_shuttle_for_both_moons() -> String:
 		if QuestGuide.place_of(GlowQuest.ID, step) != "shuttle_terminal":
 			return "Missing shuttle directions for " + step
 	return ""
+
+
+func test_gerald_stays_in_the_tunnel_after_posy() -> String:
+	for step: String in GeraldQuest.STAGES:
+		if QuestGuide.place_of(GeraldQuest.ID, step) != ("laundry_pod" if step == "asked" else "olympus_pad"):
+			return "Missing directions for " + step
+	return ""
+
+
+func test_ferro_sends_us_to_the_olympus_entrance() -> String:
+	for step: String in SorryBoltQuest.new().stages():
+		if QuestGuide.place_of("sorry_bolt", step) != ("laundry_pod" if step == "asked" else "olympus_pad"):
+			return "Lost the swing at " + step
+	return ""
+
+
+func test_philippas_mailbag() -> String:
+	for step: String in ["asked", "counted", "checked", "why", "dated", "opened"]:
+		if QuestGuide.place_of("which_winter", step) != ("quiet_house_door" if step == "asked" else "polar_pad"):
+			return "Lost the mailbag at " + step
+	return ""
+
+
+func test_warmer_goes_from_ta_dah_to_the_ice() -> String:
+	for step: String in WarmerQuest.STAGES:
+		if QuestGuide.place_of(WarmerQuest.ID, step) != ("shuttle_terminal" if step == "asked" else "polar_pad"):
+			return "Missing hand warmer directions for " + step
+	return ""
+
+
+func test_ice_map_leads_to_the_ship_then_frostline() -> String:
+	for step: String in IceEchoQuest.STAGES:
+		if QuestGuide.place_of(IceEchoQuest.ID, step) != ("quill_ship" if step == "asked" else "shuttle_terminal"):
+			return "Wrong directions for " + step
+	return ""
+
+
+func test_plant_lamps_use_the_shuttle() -> String:
+	for step: String in PeaLampQuest.STAGES:
+		if QuestGuide.place_of(PeaLampQuest.ID, step) != ("laundry_pod" if step == "asked" else "shuttle_terminal"):
+			return "Wrong place for the pea at " + step
+	return ""
+
+
+func test_nanas_ticket_stays_at_the_ship() -> String:
+	for step: String in ["asked", "read", "rolled", "turn", "speed", "cleared"]:
+		if QuestGuide.place_of("nana_was_not_speeding", step) != "nana_home":
+			return "Lost Nana's ticket at " + step
+	return ""
+
+
+func test_the_tank_stays_at_camp() -> String:
+	for step: String in ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
+		if QuestGuide.place_of("the_tank_that_wasnt_leaking", step) != "laundry_pod":
+			return "Lost the camp at " + step
+	return ""
+
+
+func test_the_soup_stays_in_the_lounge() -> String:
+	for step: String in SilverBowlQuest.STAGES:
+		if QuestGuide.place_of(SilverBowlQuest.ID, step) != "quiet_house_door":
+			return "Left the lounge at " + step
+	return ""
+
+
+func test_ruler_stays_in_b_shift() -> String:
+	for step: String in RulerQuest.STAGES:
+		if QuestGuide.place_of(RulerQuest.ID, step) != "b_shift_hatch":
+			return "Lost the way to the birthday marks at " + step
+	return ""

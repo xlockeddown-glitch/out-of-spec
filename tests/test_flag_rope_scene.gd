@@ -255,13 +255,13 @@ func test_the_card_fits_at_nanas_chair() -> String:
 	return ""
 
 ## Whether the card is on the screen, clear of the phone, with keys big enough to tap.
-func _page_fits(page: SideCardUI, at: String) -> String:
+func _page_fits(page: SideCardUI, at: String, over_phone: bool = false) -> String:
 	var px: Vector2 = Vector2(_tree.root.size) / _tree.root.get_visible_rect().size
 	var panel: Rect2 = page._shell.panel.get_global_rect()
 	if not _tree.root.get_visible_rect().encloses(panel):
 		return "The card at '%s' runs off the screen: %s" % [at, panel]
 	for hud: Control in _tree.root.find_children("*", "FieldPhoneHUD", true, false):
-		if hud.is_visible_in_tree() and panel.intersects(hud.get_global_rect()):
+		if not over_phone and hud.is_visible_in_tree() and panel.intersects(hud.get_global_rect()):
 			return "The card at '%s' lies over the phone: %s" % [at, panel]
 	var view: Rect2 = page._scroll.get_global_rect()
 	for button: Button in page.find_children("*", "Button", true, false):

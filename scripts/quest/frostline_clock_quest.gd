@@ -239,6 +239,8 @@ static func card(row: Dictionary, at_base: bool = false) -> Dictionary:
 	var choices: Dictionary = {}
 	var page: Dictionary = {"title": line("title"), "lines": lines, "again": line("again"),
 		"choices": choices, "extra": {}}
+	if not at_base and RulerQuest.offered(GameState):
+		page.extra[RulerQuest.line("ruler")] = RulerQuest.switch.bind(RulerQuest.open)
 	var numbers: Dictionary = facts()
 	match str(row.stage):
 		"":
@@ -292,6 +294,7 @@ static func card(row: Dictionary, at_base: bool = false) -> Dictionary:
 		lines.append(_why_trip(row.value))
 	elif row.stage == "offset" and row.found & HINT_OFFSET:
 		lines.append(_why_offset(row.value))
+	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	return page
 
 

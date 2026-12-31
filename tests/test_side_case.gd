@@ -293,3 +293,88 @@ func test_glow_saved_stages() -> String:
 	if rule == null or rule.stages() != ["asked", "read", "clean", "halved", "lasts", "boxed"]:
 		return "Missing path lamp stages."
 	return ""
+
+
+func test_geralds_name_tag() -> String:
+	var rule := SideCase.rules("gerald_underground")
+	if rule == null or rule.stages() != ["asked", "weighed", "percent", "why", "watered", "named"]:
+		return "Missing seedling stages."
+	for pick: String in ["geraldine", "second", "other"]:
+		if pick not in rule.picks("named") or pick in rule.picks("why"):
+			return "Wrong stage for " + pick
+	return ""
+
+
+func test_swing_stages() -> String:
+	if SideCase.rules("sorry_bolt").stages() != ["asked", "loose", "hung", "why", "worked", "tight"]:
+		return "Wrong swing stages."
+	return ""
+
+
+func test_winter_stages() -> String:
+	var rule := SideCase.rules("which_winter")
+	if rule == null or rule.stages() != ["asked", "counted", "checked", "why", "dated", "opened"]:
+		return "Wrong winter stages."
+	return ""
+
+
+func test_warmer_saved_stages() -> String:
+	var rule := SideCase.rules("warm_for_six_hours")
+	if rule == null or rule.stages() != ["asked", "ran", "hours", "why", "moved", "boxed"]:
+		return "Missing hand warmer stages."
+	return ""
+
+
+func test_ice_map_book() -> String:
+	var rule := SideCase.rules("how_thick_is_the_ice")
+	if rule == null or rule.stages() != ["asked", "tapped", "speed", "thick", "why", "mapped"]:
+		return "Missing ice map stages."
+	for pick: String in ["ice", "fish", "robot"]:
+		if SideCase.problem({IceEchoQuest.ID: {"stage": "mapped", "pick": pick}}, null) != "" \
+				or SideCase.problem({IceEchoQuest.ID: {"stage": "thick", "pick": pick}}, null) == "":
+			return "Check the timing of " + pick
+	return ""
+
+
+func test_plant_lamp_book() -> String:
+	var rule := SideCase.rules("a_lamp_for_one_pea")
+	if rule == null or rule.stages() != ["asked", "seen", "leaf", "why", "hours", "lit"]:
+		return "Missing plant lamp stage."
+	for pick: String in ["dot", "clover", "sunday"]:
+		if SideCase.problem({PeaLampQuest.ID: {"stage": "lit", "pick": pick}}, null) != "":
+			return "Lost the name " + pick
+	return ""
+
+
+func test_speeding_stages() -> String:
+	var rule := SideCase.rules("nana_was_not_speeding")
+	if rule == null or rule.stages() != ["asked", "read", "rolled", "turn", "speed", "cleared"]:
+		return "Wrong stages for Nana's ticket."
+	return "" if rule.picks("speed") == ["dial", "card", "frame"] else "Missing ticket choices."
+
+
+func test_tank_stages() -> String:
+	var rule := SideCase.rules("the_tank_that_wasnt_leaking")
+	if rule == null or rule.stages() != ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
+		return "Missing tank stages."
+	return ""
+
+
+func test_silver_bowl_book() -> String:
+	var rule := SideCase.rules("the_soup_is_never_hot")
+	if rule == null or rule.stages() != ["asked", "pointed", "taped", "dipped", "why", "off", "served"]:
+		return "Missing soup stages."
+	for pick: String in ["sorry", "more", "note"]:
+		if pick not in rule.picks("served") or pick in rule.picks("why"):
+			return "Wrong stage for " + pick
+	return ""
+
+
+func test_ruler_book() -> String:
+	var rule := SideCase.rules("wendells_ruler")
+	if rule == null or rule.stages() != ["asked", "looked", "counted", "sum", "height", "kept"]:
+		return "Missing birthday ruler stages."
+	for pick: String in ["ten", "hang", "give"]:
+		if pick not in rule.picks("height") or pick not in rule.picks("kept") or pick in rule.picks("sum"):
+			return "Wrong stage for " + pick
+	return ""

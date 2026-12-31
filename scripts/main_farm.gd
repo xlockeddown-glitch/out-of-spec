@@ -1685,6 +1685,10 @@ func _second_target() -> Dictionary:
 	if use.who == BreakfastCase.KEEPER and PimMapQuest.takes_talk(GameState):
 		use.second = "map"
 		use.verb = PimMapQuest.line("verb")
+	elif use.who == BreakfastCase.KEEPER and IceEchoQuest.can_ask(GameState) \
+			and (not BreakfastCase.has_log(GameState) or QuestPin.pinned() == IceEchoQuest.ID):
+		use.second = "ice_map"
+		use.verb = IceEchoQuest.line("verb")
 	elif use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
 		use.second = "breakfast"
 		use.verb = BreakfastCase.line("verb")
@@ -1693,6 +1697,8 @@ func _second_target() -> Dictionary:
 
 func _use_second(use: Dictionary) -> void:
 	match str(use["second"]):
+		"ice_map":
+			IceEchoQuest.open(self, false)
 		"map":
 			PimMapUI.show_page(self)
 		"breakfast":
@@ -1867,6 +1873,10 @@ func _peas_target() -> Dictionary:
 	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
 	var row: Dictionary = GameState.side_state[PeasQuest.ID]
 	var posy: Vector2 = GroundfallCamp.stand_at("posy")
+	if foot.distance_to(posy) <= HillQuests.OFFER_M and GroundfallCamp.person_near(foot) == "posy":
+		# The camp page keeps Posy's own talk beside her offers.
+		if PeaLampQuest.can_ask() or GeraldQuest.can_ask():
+			return {"at": ClaimPatch.ground(posy) + Vector3.UP, "verb": GroundfallUI.verb(), "action": &"interact", "groundfall": true}
 	var at: Vector2 = posy
 	var job: String = {"": "talk", "soaking": "watch", "sure": "tin", "sown": "posy_" + row.pick}.get(row.stage, "")
 	if GroundfallCamp.person_near(foot) != "posy":
@@ -2036,10 +2046,28 @@ func _use_echo(what: String) -> void:
 		"talk":
 			if not TuneQuest.at_chair(GameState, GameState.local_player_id):
 				return
-			if FlagRopeQuest.offered(GameState) and GameState.side_state[FlagRopeQuest.ID].stage == "":
-				SideCardUI.open_for(self, FlagRopeQuest.ID, FlagRopeQuest.card.bind(true))
-				return
-			_talk_to_nana()
+			var rope: bool = FlagRopeQuest.offered(GameState) and GameState.side_state[FlagRopeQuest.ID].stage == ""
+			if SpeedingQuest.offered(GameState) and (not rope or QuestPin.pinned() == SpeedingQuest.ID):
+				_open_ticket()
+			elif rope:
+				_open_rope()
+			else:
+				_talk_to_nana()
+
+
+func _open_rope() -> void:
+	SideCardUI.open_for(self, FlagRopeQuest.ID, func(row: Dictionary) -> Dictionary:
+		var page := FlagRopeQuest.card(row, true)
+		if SpeedingQuest.offered(GameState):
+			page.extra[SpeedingQuest.line("ticket")] = func(card: Node) -> void:
+				card.tree_exited.connect(_open_ticket, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+				card.queue_free()
+		return page)
+
+
+func _open_ticket() -> void:
+	if SpeedingQuest.offered(GameState) and not QuestsUI.other_panel_open(get_tree()):
+		add_child(preload("res://scripts/ui/rover_dial.gd").new())
 
 
 func _talk_to_nana() -> void:

@@ -19,6 +19,16 @@ const ALSO: Dictionary[String, String] = {
 	"pims_big_tunnel": "main_farm olympus_hub ui/pim_map_ui",
 	"a_hands_width": "polar_hub",
 	"thousand_year_glow": "moon_hub frostline_lamps",
+	"gerald_underground": "main_farm ui/groundfall_ui olympus_hub",
+	"sorry_bolt": "olympus_hub ui/groundfall_ui",
+	"which_winter": "polar_hub",
+	"warm_for_six_hours": "polar_hub glove_rail",
+	"how_thick_is_the_ice": "main_farm ui/breakfast_ui moon_hub ice_map",
+	"a_lamp_for_one_pea": "main_farm ui/groundfall_ui moon_hub pea_lamp",
+	"nana_was_not_speeding": "main_farm ui/rover_dial",
+	"the_tank_that_wasnt_leaking": "ui/groundfall_ui camp_tank",
+	"the_soup_is_never_hot": "quiet_house_room",
+	"wendells_ruler": "b_shift_room quest/frostline_clock_quest quest/bridge_case",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -49,6 +59,19 @@ const BUILT: Dictionary[String, Array] = {
 	"a_hands_width": [["tied_%s", "card", ["knot", "pompom", "pocket"]],
 		["%s", "card", ["knot", "pompom", "pocket"]]],
 	"thousand_year_glow": [["end_%s", "ending", ["years", "half", "boots"]]],
+	"gerald_underground": [["end_%s", "ending", ["geraldine", "second", "other"]]],
+	"sorry_bolt": [["end_%s", "card", ["plank", "tractor", "bucket"]],
+		["%s", "card", ["plank", "tractor", "bucket"]]],
+	"which_winter": [["end_%s", "card", ["read", "sealed", "weekly"]], ["%s", "card", ["read", "sealed", "weekly"]]],
+	"warm_for_six_hours": [["end_%s", "choose", ["pocket", "ice", "both"]]],
+	"how_thick_is_the_ice": [["end_%s", "ending", ["ice", "fish", "robot"]]],
+	"a_lamp_for_one_pea": [["end_%s", "choose", ["dot", "clover", "sunday"]], ["%s", "card", ["dot", "clover", "sunday"]]],
+	"nana_was_not_speeding": [["end_%s", "card", ["dial", "card", "frame"]], ["%s", "card", ["dial", "card", "frame"]]],
+	"the_tank_that_wasnt_leaking": [["end_%s", "card", ["leave", "paint", "badge"]], ["%s", "card", ["leave", "paint", "badge"]]],
+	"the_soup_is_never_hot": [["end_%s", "card", ["sorry", "more", "note"]],
+		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
+	"wendells_ruler": [["end_%s", "choose", ["ten", "hang", "give"]], ["%s", "card", ["ten", "hang", "give"]],
+		["question_%s", "card", ["looked", "counted", "sum"]]],
 }
 
 

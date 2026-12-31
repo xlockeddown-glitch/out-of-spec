@@ -2632,6 +2632,220 @@
           "check": "side_stage", "quest": "thousand_year_glow", "is": ["boxed"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put your line on the front! Thanks for helping me get every word right."}
+    },
+    {
+      "id": "gerald_underground", "kind": "story", "giver": "posy", "title": "Gerald Goes Underground", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "geralds_thirty"},
+      "offer": {"when": "zone_visited", "zone": "olympus_caves"},
+      "offer_line": "I planted one of Gerald's peas in the big tunnel on Olympus. Could you stop by the laundry pod? I'm worried about it.",
+      "steps": [
+        {"id": "asked", "text": "Ask Posy about the seedling at the laundry pod.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["asked", "weighed", "percent", "why", "watered", "named"]},
+        {"id": "weighed", "text": "Check the soil under the lamp on the left as you enter the big hall on Olympus.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["weighed", "percent", "why", "watered", "named"]},
+        {"id": "percent", "text": "Find the water weight as a percentage of the dry soil weight.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["percent", "why", "watered", "named"]},
+        {"id": "why", "text": "Tell Posy why the probe read high.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["why", "watered", "named"]},
+        {"id": "watered", "text": "Work out how many grams of water to add to the pot.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["watered", "named"]},
+        {"id": "named", "text": "Write a name for the seedling on the tag.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["named"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I took a picture of the new leaves. Thank you for helping me grow peas underground."}
+    },
+    {
+      "id": "sorry_bolt", "kind": "story", "giver": "ferro", "title": "Sorry, Bolt", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},
+      "offer": {"when": "zone_visited", "zone": "olympus_caves"},
+      "offer_line": "The bolts on my swing keep coming loose. Can you stop by camp and pick up my wrench?",
+      "steps": [
+        {"id": "asked", "text": "Borrow Ferro's wrench at the laundry pod camp.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["asked", "loose", "hung", "why", "worked", "tight"]},
+        {"id": "loose", "text": "Check the swing bolts just west of the Olympus caves entrance.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["loose", "hung", "why", "worked", "tight"]},
+        {"id": "hung", "text": "Hang the weight on the wrench by the swing.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["hung", "why", "worked", "tight"]},
+        {"id": "why", "text": "Read the check card and explain why the bolts came loose.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["why", "worked", "tight"]},
+        {"id": "worked", "text": "Work out how much turning force the weight gives on Mars.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["worked", "tight"]},
+        {"id": "tight", "text": "Reset the wrench, tighten the bolts and choose a seat.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["tight"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I took the long way home so I could try the swing. Thanks for fixing it!"}
+    },
+    {
+      "id": "which_winter", "kind": "story", "giver": "philippa", "title": "Which Winter", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
+      "offer": {"when": "zone_visited", "zone": "polar_caps"},
+      "offer_line": "Winifred says she wrote back once. Would you mind checking something for me at the pole?",
+      "steps": [
+        {"id": "asked", "text": "Ask Philippa in the Quiet House lounge about her sister's letter.",
+          "check": "side_stage", "quest": "which_winter", "is": ["asked", "counted", "checked", "why", "dated", "opened"]},
+        {"id": "counted", "text": "Count the lines above the bag in the tall tube by the Polar Caps core rack.",
+          "check": "side_stage", "quest": "which_winter", "is": ["counted", "checked", "why", "dated", "opened"]},
+        {"id": "checked", "text": "Count down to the thick storm line and check the log beside the tube.",
+          "check": "side_stage", "quest": "which_winter", "is": ["checked", "why", "dated", "opened"]},
+        {"id": "why", "text": "Explain why the count puts the storm too far back.",
+          "check": "side_stage", "quest": "which_winter", "is": ["why", "dated", "opened"]},
+        {"id": "dated", "text": "Work out how many winters ago the bag fell.",
+          "check": "side_stage", "quest": "which_winter", "is": ["dated", "opened"]},
+        {"id": "opened", "text": "Ask Philippa by radio how she'd like her letter delivered.",
+          "check": "side_stage", "quest": "which_winter", "is": ["opened"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you, dear. I owe my sister an apology. I've written it down so she can frame it."}
+    },
+    {
+      "id": "warm_for_six_hours", "kind": "story", "giver": "fizz", "title": "Warm for Six Hours", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "thousand_year_glow"},
+      "offer": {"when": "zone_visited", "zone": "polar_caps"},
+      "offer_line": "The ice crew wrote to me about my hand warmers. Could you stop by my stand in Ta-Dah?",
+      "steps": [
+        {"id": "asked", "text": "Ask Fizz about the letter at his stand in Ta-Dah.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["asked", "ran", "hours", "why", "moved", "boxed"]},
+        {"id": "ran", "text": "Test a hand warmer at the glove rail west of the drill hut at the Polar Caps.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["ran", "hours", "why", "moved", "boxed"]},
+        {"id": "hours", "text": "Use the meter reading to find how many hours the warmer lasted.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["hours", "why", "moved", "boxed"]},
+        {"id": "why", "text": "Explain to Fizz why the warmer went cold so soon.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["why", "moved", "boxed"]},
+        {"id": "moved", "text": "Choose where to put the battery and check the time again.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["moved", "boxed"]},
+        {"id": "boxed", "text": "Choose a line for the new box with Fizz over the radio.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["boxed"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew just wrote back. Their hands were still warm at lunch! Thanks for testing the warmers out there."}
+    },
+    {
+      "id": "how_thick_is_the_ice", "kind": "story", "giver": "pim", "title": "How Thick Is the Ice?", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": ["colder_said_the_robot", "pims_big_tunnel"], "lab_gate": "expedition_permit"},
+      "offer": {"when": "always"},
+      "offer_line": "I drew the ice under the walk at Frostline Base. Can you check my map at the ship before I go hide?",
+      "steps": [
+        {"id": "asked", "text": "Look at Pim's ice map with him at the Quills' ship.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["asked", "tapped", "speed", "thick", "why", "mapped"]},
+        {"id": "tapped", "text": "Read the tag and tap twice by Pim's flag south of the ice hatch at Frostline Base.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["tapped", "speed", "thick", "why", "mapped"]},
+        {"id": "speed", "text": "Use the echo at the drill hole to find the speed of sound in the ice.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["speed", "thick", "why", "mapped"]},
+        {"id": "thick", "text": "Work out how thick the ice is at Pim's flag.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["thick", "why", "mapped"]},
+        {"id": "why", "text": "Tell Pim why he got twice the thickness.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["why", "mapped"]},
+        {"id": "mapped", "text": "Choose what Pim draws below the ice on his map.",
+          "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["mapped"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put our map up by the flag! Thanks for checking my math."}
+    },
+    {
+      "id": "a_lamp_for_one_pea", "kind": "story", "giver": "posy", "title": "A Lamp for One Pea", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "geralds_thirty", "lab_gate": "expedition_permit"},
+      "offer": {"when": "always"},
+      "offer_line": "Could you stop by camp? I have a pea for Frostline Base, and I think I picked the wrong lamp.",
+      "steps": [
+        {"id": "asked", "text": "Pick up the pea and plant-light meter from Posy at the laundry pod camp.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["asked", "seen", "leaf", "why", "hours", "lit"]},
+        {"id": "seen", "text": "Use the base meter under both plant lamps on the east side of Frostline Base.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["seen", "leaf", "why", "hours", "lit"]},
+        {"id": "leaf", "text": "Use Posy's plant-light meter under both lamps.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["leaf", "why", "hours", "lit"]},
+        {"id": "why", "text": "Explain why the two meters disagree.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["why", "hours", "lit"]},
+        {"id": "hours", "text": "Work out how many hours a day the pea needs under the pink lamp.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["hours", "lit"]},
+        {"id": "lit", "text": "Set the timer and choose a name for the pea's label.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["lit"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew sent me a photo of the pea. I could see a new leaf when I made the picture bigger!"}
+    },
+    {
+      "id": "nana_was_not_speeding", "kind": "story", "giver": "nana", "title": "Nana Was Not Speeding", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nana_says_its_in_tune"},
+      "offer": {"when": "state_is", "state": "echo_stage", "is": ["done"]},
+      "offer_line": "Ballast gave me a speeding ticket. Come over when you can and I'll show you why it's wrong. I have some chalk here.",
+      "steps": [
+        {"id": "asked", "text": "Ask Nana Bea about her ticket by the ship.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["asked", "read", "rolled", "turn", "speed", "cleared"]},
+        {"id": "read", "text": "Read the ticket and the plate beside the speedometer.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["read", "rolled", "turn", "speed", "cleared"]},
+        {"id": "rolled", "text": "Chalk a tire and roll the rover along the tape beside the ship.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["rolled", "turn", "speed", "cleared"]},
+        {"id": "turn", "text": "Work out how far the tire rolls in one turn.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["turn", "speed", "cleared"]},
+        {"id": "speed", "text": "Find Nana Bea's real speed when Ballast gave her the ticket.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["speed", "cleared"]},
+        {"id": "cleared", "text": "Choose what to do about the dial or the ticket.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["cleared"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you for checking, dear. Nobody else even looked at the tires."}
+    },
+    {
+      "id": "the_tank_that_wasnt_leaking", "kind": "story", "giver": "ferro", "title": "The Tank That Wasn't Leaking", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "I've used up all my patches on the water tank. Can you come out to camp and help me find the leak?",
+      "steps": [
+        {"id": "asked", "text": "Ask Ferro about the water tank at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]},
+        {"id": "dry", "text": "Look for wet ground under the tank with Ferro.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["dry", "dipped", "mean", "why", "jacked", "chosen"]},
+        {"id": "dipped", "text": "Measure the depth at the far end with Ferro's dipstick.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["dipped", "mean", "why", "jacked", "chosen"]},
+        {"id": "mean", "text": "Find the depth the water would have if the tank stood level.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["mean", "why", "jacked", "chosen"]},
+        {"id": "why", "text": "Explain to Ferro why the water looks low at one end.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["why", "jacked", "chosen"]},
+        {"id": "jacked", "text": "Work out how far to lift the far leg and crank the jack.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["jacked", "chosen"]},
+        {"id": "chosen", "text": "Choose what to do with Ferro's four patches.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The water was right on the mark this morning. Thanks for helping me fix the tank!"}
+    },
+    {
+      "id": "the_soup_is_never_hot", "kind": "story", "giver": "philippa", "title": "The Soup Is Never Hot", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
+      "offer": {"when": "flag", "flag": "met_bertram"},
+      "offer_line": "Bertram says the soup is hot. I have a week’s worth of figures here that say otherwise.",
+      "steps": [
+        {"id": "asked", "text": "Ask Philippa in the Quiet House lounge about her soup.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["asked", "pointed", "taped", "dipped", "why", "off", "served"]},
+        {"id": "pointed", "text": "Point Philippa’s thermometer at the silver bowl.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["pointed", "taped", "dipped", "why", "off", "served"]},
+        {"id": "taped", "text": "Put dull tape on the same bowl and check the tape.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["taped", "dipped", "why", "off", "served"]},
+        {"id": "dipped", "text": "Dip the kitchen thermometer into the soup.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["dipped", "why", "off", "served"]},
+        {"id": "why", "text": "Explain why the reading on the silver was so low.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["why", "off", "served"]},
+        {"id": "off", "text": "Find how many degrees too low Philippa’s reading was.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["off", "served"]},
+        {"id": "served", "text": "Choose how Philippa tells Bertram what you found.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["served"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Bertram sat down and had supper with me tonight. Thank you for taking my figures seriously."}
+    },
+    {
+      "id": "wendells_ruler", "kind": "story", "giver": "wendell", "title": "Wendell's Ruler", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "eight_months_late"},
+      "offer": {"when": "state_is", "state": "sticks_stage", "is": ["knocked", "met", "greeted"]},
+      "offer_line": "Would you join us in B Shift, please? Juniper and I can't agree on how tall she is.",
+      "steps": [
+        {"id": "asked", "text": "Ask Wendell about Juniper's birthday marks in B Shift.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["asked", "looked", "counted", "sum", "height", "kept"]},
+        {"id": "looked", "text": "Lay Wendell's ruler beside the steel tape.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["looked", "counted", "sum", "height", "kept"]},
+        {"id": "counted", "text": "Count how many times Wendell laid down his ruler.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["counted", "sum", "height", "kept"]},
+        {"id": "sum", "text": "Find how many millimeters the worn end added in all.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["sum", "height", "kept"]},
+        {"id": "height", "text": "Work out Juniper's height in centimeters.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["height", "kept"]},
+        {"id": "kept", "text": "Help Wendell decide what to do with his ruler.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["kept"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Juniper drew a bird by the new mark. Thank you for checking my figures."}
     }
   ],
   "keepsakes": [

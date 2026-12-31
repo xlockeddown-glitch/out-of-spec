@@ -14,6 +14,16 @@ static var KEYS: Array[String] = [
 	"the_frostline_clock",
 	"a_hands_width",
 	"thousand_year_glow",
+	"gerald_underground",
+	"sorry_bolt",
+	"which_winter",
+	"warm_for_six_hours",
+	"how_thick_is_the_ice",
+	"a_lamp_for_one_pea",
+	"nana_was_not_speeding",
+	"the_tank_that_wasnt_leaking",
+	"the_soup_is_never_hot",
+	"wendells_ruler",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -36,6 +46,16 @@ static var RULES: Dictionary = {
 	"pims_big_tunnel": preload("res://scripts/quest/pim_map_quest.gd"),
 	"a_hands_width": preload("res://scripts/quest/flag_rope_quest.gd"),
 	"thousand_year_glow": preload("res://scripts/quest/glow_quest.gd"),
+	"gerald_underground": preload("res://scripts/quest/gerald_quest.gd"),
+	"sorry_bolt": preload("res://scripts/quest/sorry_bolt_quest.gd"),
+	"which_winter": preload("res://scripts/quest/which_winter_quest.gd"),
+	"warm_for_six_hours": preload("res://scripts/quest/warmer_quest.gd"),
+	"how_thick_is_the_ice": preload("res://scripts/quest/ice_echo_quest.gd"),
+	"a_lamp_for_one_pea": preload("res://scripts/quest/pea_lamp_quest.gd"),
+	"nana_was_not_speeding": preload("res://scripts/quest/speeding_quest.gd"),
+	"the_tank_that_wasnt_leaking": preload("res://scripts/quest/tank_quest.gd"),
+	"the_soup_is_never_hot": preload("res://scripts/quest/silver_bowl_quest.gd"),
+	"wendells_ruler": preload("res://scripts/quest/ruler_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

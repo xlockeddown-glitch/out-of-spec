@@ -393,7 +393,7 @@ func _process_zone(nearby: Callable) -> Vector3:
 func _resolve_hub() -> void:
 	if _stack and _hub_near.is_empty() and not _in_reach and _on_foot() and _rover.away_text() == "" and _stack.near(_actor_at()):
 		_hub_near = {"kind": "wobble", "id": ""}
-	if _hub_near.get("kind") in ["sign", LavaHub.BOARD, "chalk"] and not _on_foot() and _rover.is_flat():
+	if _hub_near.get("kind") in ["sign", LavaHub.BOARD, "chalk", "seedling"] and not _on_foot() and _rover.is_flat():
 		_hub_near = {}
 	_tell_hub()
 

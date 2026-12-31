@@ -14,6 +14,8 @@ const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 var shelter_click: Clickable
 var clock_click: Clickable
 var lamp_click: Clickable
+var ice_click: Clickable
+var pea_click: Clickable
 var _hatch_timed_out: bool = false
 
 
@@ -74,6 +76,45 @@ func _dress_own_props() -> void:
 			_toast(GlowQuest.line("printed"))
 		else:
 			GlowQuest.open(self, true))
+	var map := preload("res://scripts/world/ice_map.gd").new()
+	add_child(map)
+	add_child(_label("PIM'S FLAG", map.position + Vector3.UP * 4.65))
+	var check := IceEchoQuest.line("inspect")
+	ice_click = _clickable(Clickable.new(), map.position + Vector3.UP * 1.45, Vector3(5.2, 3, 2.5), check, check, _near_ice)
+	ice_click.rotation = map.rotation
+	ice_click.clicked.connect(func() -> void:
+		if not _near_ice():
+			_toast(IceEchoQuest.line("near"))
+		elif GameState.side_state[IceEchoQuest.ID].stage == "":
+			_toast(IceEchoQuest.line("idle_ask" if IceEchoQuest.can_ask(GameState) else "idle"))
+		else:
+			IceEchoQuest.open(self, true))
+	add_child(preload("res://scripts/world/pea_lamp.gd").new())
+	var stand := PeaLampQuest.stop()
+	add_child(_label("PLANT LAMPS", stand + Vector3.UP * 3.85))
+	var look := PeaLampQuest.line("verb")
+	pea_click = _clickable(Clickable.new(), stand + Vector3.UP * 1.6, Vector3(3.2, 3.2, 1.4), look, look, _near_pea)
+	pea_click.rotation_degrees.y = 45
+	pea_click.clicked.connect(func() -> void:
+		if not _near_pea():
+			_toast(PeaLampQuest.line("near"))
+		elif GameState.side_state[PeaLampQuest.ID].stage == "":
+			_toast(PeaLampQuest.line("idle"))
+		else:
+			SideCardUI.open_for(self, PeaLampQuest.ID, PeaLampQuest.card))
+
+
+func _near_ice() -> bool:
+	var at := IceEchoQuest.flag()
+	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
+		and Vector2(walker.position.x - at.x, walker.position.z - at.z).length() <= IceEchoQuest.tune().reach_m
+
+
+func _near_pea() -> bool:
+	if walker == null or _busy or _leaving or hatch_pending or _hint_asleep:
+		return false
+	var offset := walker.position - PeaLampQuest.stop()
+	return Vector2(offset.x, offset.z).length() <= PeaLampQuest.tune().reach_m
 
 
 func _near_lamps() -> bool:
@@ -87,7 +128,7 @@ func _clock_in_reach() -> bool:
 
 
 func _nearby_pick() -> Clickable:
-	for pick: Clickable in [clock_click, lamp_click]:
+	for pick: Clickable in [clock_click, lamp_click, ice_click, pea_click]:
 		if pick != null and Clickable.hovered in [null, pick] and not RoverController.input_blocked \
 				and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(pick):
 			return pick
@@ -96,6 +137,9 @@ func _nearby_pick() -> Clickable:
 
 # Anchor the prompt over the cap, clear of the hands. Repeat the handwriting at HUD size.
 func _update_verb_prompt(pick: Clickable) -> void:
+	if pick != null and pick == ice_click and camera != null and _can_prompt(pick):
+		_verb_prompt.point_at(camera.unproject_position(ice_click.global_position + Vector3.UP * 3.2), pick.verb)
+		return
 	if pick == null or pick != clock_click or not _can_prompt(pick) or camera == null:
 		super(pick)
 		return

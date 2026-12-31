@@ -139,6 +139,7 @@ static func card(row: Dictionary, at_base: bool) -> Dictionary:
 			"clean": page.lines = [words("lamp"), line("halved")]
 			"halved": page.lines = [words("rate"), words("lasts")]
 		page.unit = line("unit_lux" if row.stage == "read" else "unit_years")
+		page.cost = true
 		if row.found & HINT:
 			page.lines.append(why(row.stage, row.value))
 	return page
