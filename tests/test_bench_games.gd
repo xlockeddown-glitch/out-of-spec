@@ -154,9 +154,9 @@ func test_the_new_games_have_names_and_result_lines() -> String:
 		return "The bench names the new games."
 	if MinigameScore.game_name(MinigameScore.SET_THE_ZERO) != "Set the Zero":
 		return "The bench names the old ones too."
-	if not MinigameScore.result_text(97, MinigameScore.FIXED_POINTS).begins_with("Fixed score 97 of 100: REFERENCE, as-left residual 40 % of standard"):
+	if not MinigameScore.result_text(97, MinigameScore.FIXED_POINTS).begins_with("Fixed score 97 of 100: REFERENCE, as-left error 40 % of the usual"):
 		return "Fixed Points reads as Set the Zero: %s" % MinigameScore.result_text(97, MinigameScore.FIXED_POINTS)
-	if MinigameScore.result_text(97) != "Zero score 97 of 100: REFERENCE, as-left residual 40 % of standard.":
+	if MinigameScore.result_text(97) != "Zero score 97 of 100: REFERENCE, as-left error 40 % of the usual.":
 		return "The old text is as it was."
 	return ""
 

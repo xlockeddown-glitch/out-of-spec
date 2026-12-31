@@ -132,7 +132,7 @@ func test_an_old_saves_long_interval_comes_down_at_the_next_calibration() -> Str
 			var limit: int = gs.interval_limit_days(SCALE)
 			if record["interval_days"] != limit or record["due_day"] != 40 + late + limit:
 				problem = "%d days late: expected %d d, got %d d, due day %d." % [late, limit, record["interval_days"], record["due_day"]]
-			elif BenchUI.interval_verdict(record) != "Interval cut to the longest its drift allows.":
+			elif BenchUI.interval_verdict(record) != "Interval shortened to the longest that its drift allows.":
 				problem = "The bench says: %s" % BenchUI.interval_verdict(record)
 		gs.free()
 		if problem != "":
@@ -144,9 +144,9 @@ func test_an_old_saves_long_interval_comes_down_at_the_next_calibration() -> Str
 func test_the_bench_says_what_happened_to_the_interval() -> String:
 	var row: Dictionary = { "previous_interval_days": 3, "interval_days": 3, "on_time": true, "interval_evidence": true, "result": CalUncertainty.PASS }
 	var cases: Array[Array] = [
-		[{}, "Interval already at its longest."],
+		[{}, "Interval unchanged. It is already the longest allowed."],
 		[{ "interval_days": 5 }, "Interval lengthened."],
-		[{ "interval_evidence": false }, "Too soon after the last calibration to change the interval."],
+		[{ "interval_evidence": false }, "Interval unchanged, because it is too soon after the last calibration."],
 		[{ "on_time": false }, "Interval unchanged."],
 		[{ "result": CalUncertainty.INDETERMINATE }, "Interval unchanged."],
 	]

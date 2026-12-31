@@ -222,7 +222,7 @@ func _refresh() -> void:
 		_status.text = "The %s has the tank. %s. Its readings stay where you set them; how true they are is up to your calibrations." % [
 			Substrates.species_name(mother), _shown_progress]
 	else:
-		_status.text = problem if problem != "" else "Stand each reading in the teal window. The amber is the guard band: her eggs could do well there, but your instrument can't promise it."
+		_status.text = problem if problem != "" else "Set each reading inside the teal window. The amber is the guard band: her eggs could do well there, but your instrument can't tell for sure."
 	if running:
 		DomeShell.set_chip(_chip, "IN USE", DomeShell.GOOD)
 	else:

@@ -46,7 +46,7 @@ func test_the_bench_offers_it_and_the_panel_plays_it() -> String:
 		await _frames()
 		if GameState.recal_stage != "running" or GameState.is_tagged(Recal.PROBE) or not GameState.is_tagged(Recal.HYGRO):
 			return "It is taken on, without a tag on the probe."
-		if not bench._calibrate_button.disabled or not bench._result_label.text.contains("Start higher."):
+		if not bench._calibrate_button.disabled or not bench._result_label.text.contains("Calibrate that one first."):
 			return "The bench says where to start, before any game: %s" % bench._result_label.text
 		if panel.button_for("ask") == null or not panel.button_for("ask").disabled:
 			return "The audit waits."
@@ -434,6 +434,6 @@ func test_the_bench_says_no_pod_day_under_the_sign() -> String:
 			GameState.burrow_end_changed.emit()
 			await _frames()
 			var said: String = bench._result_label.text.replace("\u00a0", " ")
-			if said.contains("wait for the day %d pod" % GameState.next_audit_day(Recal.today())) == up or said.contains("No drop pod while") != up:
+			if said.contains("wait for the pod on day %d" % GameState.next_audit_day(Recal.today())) == up or said.contains("No drop pod while") != up:
 				return "Sign %s, the bench: %s" % [up, said]
 		return "")

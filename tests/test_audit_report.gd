@@ -377,9 +377,9 @@ func test_an_older_audit_shows_its_verdict_and_says_so() -> String:
 			farm._run_audit(day)
 		var old: Dictionary = AuditReport.page(farm, 0)
 		var earlier: Dictionary = AuditReport.page(farm, 1)
-		if old["title"] != "AUDIT REPORT // DAY 60" or old["verdict"] != "PASS, CLEAN" or old["sections"].size() != 1 or not old["note"].contains("The last 2 audits"):
+		if old["title"] != "AUDIT REPORT // DAY 60" or old["verdict"] != "PASS, CLEAN" or old["sections"].size() != 1 or not old["note"].contains("for the last 2 audits"):
 			return "The oldest: %s" % [old]
-		if section(earlier, "units").is_empty() or not section(earlier, "chains").is_empty() or not earlier["note"].contains("not the latest"):
+		if section(earlier, "units").is_empty() or not section(earlier, "chains").is_empty() or not earlier["note"].contains("an older audit"):
 			return "The one before the latest is whole, but for what is true only now: %s" % [earlier]
 		if section(latest(farm), "chains").is_empty() or latest(farm)["note"] != "":
 			return "The latest has it all."

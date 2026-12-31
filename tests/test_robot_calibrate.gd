@@ -56,14 +56,14 @@ func _check_gates(gs: GameStateScript) -> String:
 	var sensor: DriftingSensor = gs.get_sensor(TARGET)
 	var mpe: float = sensor.mpe
 	sensor.mpe = float(gs.calibration_budget(TARGET)["u_res"])
-	if not gs.add_robot_calibrate_card(ROBOT, TARGET).contains("under 4:1"):
+	if not gs.add_robot_calibrate_card(ROBOT, TARGET).contains("needs at least 4:1"):
 		return "It needs 4:1 with the robot's term."
 	# Every unit in service is either offered or listed with its reason.
 	var gaps: Dictionary = gs.robot_calibrate_gaps(ROBOT)
 	var listed: Array = gs.robot_calibrate_targets(ROBOT)
 	for reason: String in gaps:
 		listed = listed + gaps[reason]
-		if TARGET in gaps[reason] and not reason.contains("under 4:1"):
+		if TARGET in gaps[reason] and not reason.contains("needs at least 4:1"):
 			return "Wrong reason: %s" % gaps
 	listed.sort()
 	var units: Array = gs.bench_unit_ids()

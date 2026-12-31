@@ -22,8 +22,8 @@ const PHONE_FAILED: String = "VANCE: Written up: %s. The audit report, in the ac
 const PHONE_EXCUSED: String = "VANCE: Overdue, but excused while the standard was at OIRM: %s. Calibrate before the day %s audit."
 const NO_AUDIT: String = "No audit has been held yet. %s"
 const NEXT_AUDIT: String = "The next one is due on day %s at 06:00."
-const OLD_AUDIT: String = "Only the verdict and the total are kept of this audit. The last %s audits are kept line by line."
-const EARLIER: String = "This is not the latest audit. What is still to be done, and the chains, are on the latest report."
+const OLD_AUDIT: String = "Only the verdict and the total are left of this audit. The full lines are kept for the last %s audits."
+const EARLIER: String = "This is an older audit. Open the latest report to see what you still have to do, and the calibration chains."
 
 
 # --- Names and words ------------------------------------------------------------------
@@ -35,7 +35,7 @@ static func failed(farm: Node, report: Dictionary) -> Array[Dictionary]:
 		if line.get("violation", false):
 			out.append({ "name": farm.instrument_name(line["instrument_id"]), "why": ", ".join(_reasons(line)) })
 	if (report.get("tire_check", {}) as Dictionary).get("violation", false):
-		out.append({ "name": "Rover tires", "why": "off set point" })
+		out.append({ "name": "Rover tires", "why": "not at the set pressure" })
 	for finding: Dictionary in report.get("interlocks", []):
 		out.append({ "name": _robot_name(farm, finding["robot_id"]), "why": "interlock overridden" })
 	return out
@@ -190,7 +190,7 @@ static func _needs_you(farm: Node, report: Dictionary, latest: bool) -> Dictiona
 		var step: String = "Calibrate the tire gauge: the tires are filled to what it reads."
 		if tire.get("waived", false) or _calibrated_since(farm, farm.TIRE_ID):
 			step = "The tire gauge was calibrated. Nothing more to do."
-		rows.append(_finding("Rover tires: off set point", _fine(tire), step if latest else "", Tone.WARN))
+		rows.append(_finding("Rover tires: not at the set pressure", _fine(tire), step if latest else "", Tone.WARN))
 	if latest:
 		# A standard that ran out, or was recalled, since the audit: everything it calibrated hangs on it.
 		for id: String in farm.standard_ids():
@@ -250,7 +250,7 @@ static func _how_to_calibrate(farm: Node, id: String) -> String:
 	if sensor.role != "standard":
 		return "Calibrate it against the %s." % farm.instrument_name(by) if here else "Calibrate it."
 	if sensor.relay_disciplined:
-		return "Give a rover a clear view of the relay: the lock renews its certificate."
+		return "Drive a rover to where it has a clear view of the relay. The relay signal then renews this certificate."
 	return "Certify it at the bench against the %s, or send it to OIRM." % farm.instrument_name(by) if here else "Send it to OIRM from the calibration bench."
 
 
@@ -352,7 +352,7 @@ static func _chains(farm: Node) -> Dictionary:
 		rows.append(_row([("Chain: %s" if chain["traceable"] else "Chain BROKEN: %s") % chain["text"]], Tone.PLAIN if chain["traceable"] else Tone.WARN))
 	if rows.is_empty():
 		return {}
-	return _section("chains", "CHAINS, AS OF NOW", [], rows, "Day %s. A calibration since the audit already shows here." % SP811.integer(GameClock.get_day_index()))
+	return _section("chains", "CALIBRATION CHAINS TODAY", [], rows, "This is how things stand on day %s, with everything calibrated since the audit. A chain links an instrument, through its standard, to a certificate." % SP811.integer(GameClock.get_day_index()))
 
 
 static func _not_judged(farm: Node, report: Dictionary) -> Dictionary:
@@ -374,7 +374,7 @@ static func _not_judged(farm: Node, report: Dictionary) -> Dictionary:
 		elif waits.has(id):
 			rows.append(_row([CollapseCase.line("audit_waits") % [name, SP811.integer(int(waits[id])), SP811.integer(farm.next_audit_day(int(waits[id])))]]))
 		else:
-			rows.append(_row(["%s: recalled while its standard was at OIRM. Not judged. Calibrated since." % name]))
+			rows.append(_row(["%s: not judged, because it was recalled while its standard was at OIRM. You have calibrated it since." % name]))
 	var excused: Dictionary = {}
 	for line: Dictionary in report["lines"]:
 		if not line.get("excused", false):
@@ -385,7 +385,7 @@ static func _not_judged(farm: Node, report: Dictionary) -> Dictionary:
 		# Once it has been calibrated its papers no longer say which trip it waited for.
 		var until: String = ("calibrated since" if not excused.has(id) else ZoneSign.line("excused") if ZoneSign.is_up(farm)
 			else "calibrate before the day %s audit" % SP811.integer(int(excused[id])))
-		rows.append(_row(["%s: EXCUSED for being overdue (its standard was at OIRM when it fell due; %s)." % [farm.instrument_name(id), until]]))
+		rows.append(_row(["%s: overdue but EXCUSED, because its standard was at OIRM when it fell due (%s)." % [farm.instrument_name(id), until]]))
 	return {} if rows.is_empty() else _section("not_judged", "NOT JUDGED", [], rows)
 
 

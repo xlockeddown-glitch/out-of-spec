@@ -285,7 +285,7 @@ func test_overhaul_confirmation_focus_and_paid_hint() -> String:
 			if not bench._overhaul.visible or bench._pay.visible:
 				return "Missing overhaul offer."
 			bench._overhaul.pressed.emit()
-			var warning: String = "Turn games on before you calibrate. Calibrating now uses the paid try without a score."
+			var warning: String = "Turn the bench games on before you calibrate. With games off, the try you paid for is used up without a score."
 			if bench._grade_line.text != warning:
 				return "No warning before payment."
 			bench._on_game_mode_picked(bench._game_option.get_item_index(MinigameSettings.Mode.STANDARD))

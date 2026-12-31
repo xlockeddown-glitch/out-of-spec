@@ -258,7 +258,7 @@ func test_a_fail_comes_to_you_before_anything_is_adjusted() -> String:
 				return "A fail waits for a player: %s" % proposal
 			if not is_equal_approx(error, 1.5 * gs.get_sensor(TARGET).mpe) or _said(gs, "Out of tolerance, so you see it before I adjust anything.") != 1:
 				return "Nothing is adjusted yet, and it says why it came."
-			if not "read it out of tolerance" in "\n".join(PackedStringArray(JigCardUI.lines(gs, proposal))):
+			if not "found it out of tolerance" in "\n".join(PackedStringArray(JigCardUI.lines(gs, proposal))):
 				return "So does the card."
 			if _answer(gs, true, GUEST) != "":
 				return "It can be accepted."
@@ -741,7 +741,7 @@ func test_the_robots_panel_shows_the_choices_and_the_plan() -> String:
 		JigProposal.read(GameState, ROBOT, TARGET, HOST, false, ReviewPlan.LOOK_SAMPLE)
 		await panel._frame()
 		var texts: String = "\n".join(PackedStringArray(panel._all_texts(ui)))
-		if not "Why you see it: the review plan's count" in texts or not "Jig-3 says: PASS" in texts:
+		if not "Why you see it: it is this one's turn in the review plan" in texts or not "Jig-3 says: PASS" in texts:
 			problem = "The card says why it came: %s" % [panel._all_texts(ui)]
 	if problem == "":
 		await panel._press(panel._find_button(ui._rows, "ACCEPT AND SIGN"))
