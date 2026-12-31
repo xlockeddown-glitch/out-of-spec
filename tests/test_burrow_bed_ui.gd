@@ -546,7 +546,7 @@ func test_home_buttons_confirm_and_update_the_rack() -> String:
 			return "An empty bay with rack slings should offer settle."
 		var warning: String = BurrowCase.line("home/ask") % [4, Substrates.species_name(CURLY), Pairing.sling_credits(CURLY)]
 		if not screen._ask_says.is_visible_in_tree() or screen._ask_says.text != PlayerText.glue(warning) \
-				or not warning.contains("for good") or not warning.contains("12 CR") or not warning.contains("No topping up"):
+				or not warning.contains("for good") or not warning.contains("12 CR") or not warning.contains("can't add more later"):
 			return "Before the first press the page must say what the rack gives up: %s." % screen._ask_says.text
 		var why: String = await _press(world, screen, "settle")
 		if why != "" or GameState.burrow_end_state["homes"].has(CURLY):

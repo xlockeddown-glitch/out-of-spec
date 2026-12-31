@@ -74,7 +74,7 @@ func test_riders_keep_the_car_until_they_leave_or_drop() -> String:
 		_stand(who, CAR)
 		var held: Dictionary = farm.elevator_state.duplicate(true)
 		var blocked: Variant = _net._ask(caller, &"elevator_call", ["f1"])
-		if blocked.ok or blocked.line != "Someone is riding. It comes when they get out." or held != farm.elevator_state:
+		if blocked.ok or blocked.line != "Someone is riding. The car will come when they get out." or held != farm.elevator_state:
 			return "A rider should keep the car: %s." % blocked
 		walkers.leave_area(who)
 		if not _net._ask(caller, &"elevator_call", ["f1"]).ok:

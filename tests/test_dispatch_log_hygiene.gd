@@ -265,9 +265,88 @@ const THANKS_BEFORE_953: Array[String] = [
 ]
 
 
+## The thanks that slice 954 made plainer, the same way.
+const THANKS_BEFORE_954: Array[String] = [
+	"BRAM: Two rooms wedged tight and the depth 3 lift running. That roof will outlast the both of us. Dana Pike has a day on my tab. Book her at the console.",
+	"BRAM: Three cases pried open, and good steel back on a bench instead of under rubble. Keep the empty cedar box. The latch still works.",
+	"BRAM: Three kinds of vein, three clean samples. The lab credit is yours. Good rock, too, and I do not say that to every rock.",
+	"BRAM: Less loss, and by more than your doubt. That is a better door. I have not said perfect. Keep the jar. The next one is for the first silk crate out of here.",
+	"BRAM: A night in the yard and a find from the drifts. It has been a long time since anybody said good morning to that yard. Good work, Doc.",
+	"BRAM: So you lay under a hole in a volcano and counted until you lost count. Best use anyone has made of that tube. Worth the climb, then. I'll take your word.",
+	"ODALYS: BNH has B Shift down as “due back shortly”. That was twenty-six years ago. I asked who signs Form 12. I can hear them all thinking “not me”. Warmly, Dispatch.",
+	"ODALYS: I have a bridge on file, and nobody to blame for it. The form has a box for blame. I have drawn a small bridge in it. Warmly, Dispatch.",
+	"ODALYS: I heard the bell from here. That can’t be true, but I am leaving it in. A meter that never rings is only a clock with nothing on it. Warmly, Dispatch.",
+	"ODALYS: The storm has gone by, and everybody is having breakfast. I have closed the file. I opened it again, to look at the number. Thank you. Warmly, Dispatch.",
+	"ODALYS: I have thirty-five days on file, give or take. I did not round it up. I wanted to. Warmly, Dispatch.",
+	"ODALYS: I have moved seventy people to another column and left the light on. There is a small box for you. I waved, at my desk. It is a large desk. Warmly, Dispatch.",
+	"ODALYS: I have closed Evenkeel’s file and opened two hundred and forty. There is a small box for you. The lamp is entered under “still on”. Warmly, Dispatch.",
+	"ODALYS: Gossamer link is up. Your rover uplink lag drops an extra 20 % while that Silk-Spinner spool stays whole in the dish. Swap it and it stutters. Warmly, Dispatch.",
+	"ORIN: Put it in the log. My name, spelled properly.",
+	"ORIN: So it isn't her clock. Two maps and now a ship, and still 40 m between them. I would like a third opinion that does not come from me.",
+	"ORIN: Nobody moves a colony for the length of a greenhouse. The maps get a correction. My name on it, spelled properly. Then I may sit down for a while.",
+	"ORIN: One night, two sunsets, and you are still in one piece. The rock was kinder than I thought. Mind the supplies next time.",
+	"ORIN: Twice through, and the drift is no worse than the driving. I used to count the breaths out loud. You just waited. That is the better way.",
+	"ORIN: Three jars of bad air. Thank you. I will open them outside.",
+	"ORIN: Same as yesterday, I hope. That is the best kind of number.",
+	"ORIN: You woke warm, which is more than I managed. So the ice talks all night. I thought it only did that with me.",
+	"ORIN: One night on the cap. So it is quiet out there until the wind remembers something. I will put that on the list.",
+	"LIN: A burrow. I have put it down as occupied.",
+	"LIN: Good. They were there. I have written \"there\".",
+	"LIN: You went in, and you came out again. Good. I had a cup of tea ready, in case. I drank it.",
+	"VANCE: One core from under the cap, still cold in its layers. It was keeping records long before anyone thought to ask for them. The lab credit is yours.",
+	"VANCE: Another core logged. OIRM has asked how long the book is. I have told them it is a canyon.",
+	"VANCE: A gauge calibrated in the field, and in time for the window. The window will not thank you. I do.",
+	"VANCE: Done early, and on the record. I had a red pen ready. I have put it away.",
+	"KESTREL: Two. And you sold them nothing. I could learn from that.",
+	"RICK: I checked both ponds. No fish.",
+	"ROZ: So it is real. That is one thing off my list.",
+	"TIBBY: That was the one! I am nearly sure that was the one.",
+]
+
+
+## The thanks that slice 960 made plainer, the same way.
+const THANKS_BEFORE_960: Array[String] = [
+	"LIN: I read it twice. Once standing, once seated in the greenhouse. I owe several apologies. Some have eight legs.",
+	"OTTO: The gray box never raised its voice. It gave a number you could check, and you checked it.",
+	"PRU: I left a little space between the numbers. Just enough to get a fingernail in. Thank you.",
+	"CHET: The wind's gone. The hut is easy to find now. Come by eyeball!",
+	"PIM: Again! Again tomorrow!",
+	"NANA BEA: The cave went to sleep in the second verse. So did I. It's a good tune.",
+	"PHILIPPA: We have agreed to disagree again next week.",
+	"TIBBY: White and sleepy, every time now. Sorry about the weather!",
+	"PRU: Asterisk is home. The fine print is finer than ever.",
+	"FERRO: We measured a whole cave we can't see, by listening to it breathe. I still say good morning.",
+	"BRAM: The west house has a key. There was a small debate over which side to put the door on.",
+	"BRAM: The south house passed inspection. Even the doormat is level.",
+	"BRAM: The far south lot is open to everyone. Even me.",
+	"POSY: I told Gerald. He leaned a bit. I think that's yes.",
+	"ROZ: Roz here. Found the old well in the ledger. They charged rent by the cheese.",
+	"ROZ: Edda gets her wax back, every jar. She'd counted them. Of course she had.",
+	"ROZ: That's real wax, and now it's got a real weight. Next we find out where it comes from.",
+	"ROZ: First barrel weighed and paid for. That's not a puddle anymore. That's a business.",
+	"RICK: Rick here. I sniffed the river. You're right. Coins.",
+	"RICK: Every light is green and I don't know what green means any more.",
+	"RICK: I timed the kettle with your stopwatch. It's slower than it says on the box.",
+	"RICK: I put a note on the panel. It says CHECK ME.",
+	"RICK: In equals out. I did the sum again to be sure, and then I just listened to it.",
+	"CHET: You’ve got the notebook now. Mind the page with soup on it. It’s the soup page.",
+	"BRAM: Keep the case another week, Doc. I don't weigh much I haven't already lifted.",
+	"KESTREL: Every card behind this one measured, and the doubt counted against it, not for it. That is a line, not a lucky spider. I'll tell the other keepers.",
+	"CHET: Thanks for not hanging up. They count those.",
+	"KESTREL: Eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason. I wouldn't ask.",
+	"ODALYS: I've put it on your wall: returned to spec, on behalf of the colony. It's for everybody who only wanted lunch, a lift or the right door.",
+	"ODILE: The floats are out, on your number. The Commodore has inspected them and has notes.",
+	"ODILE: The water's gone a shade less angry. I've changed the board. It took me eleven years to need to.",
+	"ODILE: Reeds are up by the shore, and the water's amber today. I've asked the reeds to stay where they are.",
+	"ODILE: Half's in, and the lake's gone turquoise. The Commodore is pretending not to look.",
+	"ODILE: Fan's off and the water's back over the rock. The drum can eat like a normal drum again.",
+	"ODILE: There's a lifeguard chair for the dome. Mind the ceiling.",
+]
+
+
 func test_an_old_farm_does_not_replay_thanks_in_their_older_words() -> String:
 	for signed: bool in [false, true]:
-		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953:
+		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953 + THANKS_BEFORE_954 + THANKS_BEFORE_960:
 			var gs: GameStateScript = GameStateScript.new()
 			for said: String in ["SYS: one", TransferCase.hers(PlayerText.clean(line)) if signed else PlayerText.clean(line), "OIRM: two"]:
 				gs.post_phone(said)

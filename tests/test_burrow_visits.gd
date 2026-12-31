@@ -190,7 +190,7 @@ func test_taddy_counts_walkers_and_the_box_gives_nothing() -> String:
 		CoopWalkers.in_area.clear()
 		for i: int in 4:
 			Homes.new()._stand(CoopWalkers, "player_%d" % (i + 1), "taddy")
-			var expected: String = "TADDY: %s of you. %s legs. Hardly a crowd." % [["One", "Two", "Three", "Four"][i], ["Two", "Four", "Six", "Eight"][i]]
+			var expected: String = "TADDY: There are %s of you, and %s legs. That's hardly a crowd." % [["One", "Two", "Three", "Four"][i], ["Two", "Four", "Six", "Eight"][i]]
 			if BurrowVisits.taddy(GameState) != expected:
 				return "Wanted " + expected
 		GameState.robots["bot"] = {}

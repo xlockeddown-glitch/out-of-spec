@@ -33,12 +33,13 @@ func _wear(gs: GameStateScript) -> void:
 ## Floats may lose their last few bits through Godot's JSON even at full
 ## precision, so saved values compare to 1 part in 1e14. Results computed from
 ## them add rounding, so `slack` allows for it.
+## Godot also writes at most 17 decimals, so a tiny error can be off by 1e-17.
 ## The rest compares exactly.
 func _same(a: Variant, b: Variant, slack: float = 0.0) -> bool:
 	if typeof(a) != typeof(b):
 		return false
 	if typeof(a) == TYPE_FLOAT:
-		return absf(a - b) <= slack + 1e-14 * maxf(absf(a), absf(b))
+		return absf(a - b) <= slack + 1e-17 + 1e-14 * maxf(absf(a), absf(b))
 	return a == b
 
 

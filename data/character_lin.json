@@ -12,16 +12,16 @@
       "reason": "Dr. Lin has labeled every tray. Nothing is overdue.",
       "price_scale": 1.0,
       "lines": [
-        "When I buy a pot I plan what to say to the plant. It has had quite a move.",
-        "Moss, two kinds. Both damp. Both labeled. Please do not peel the labels, they are load-bearing.",
-        "I buy crops by weight. I check the weight by hand. Then I check my hand.",
-        "My notebook has a page for each seedling. The seedlings do not know. It is better that way.",
-        "The dome is your side of the door. This corner of the bay is mine. The arrangement works.",
-        "Spiders are not on my supplier list. I checked. I would like it to stay that way."
+        "When I buy a pot, I plan what to say to the plant. It has had quite a move.",
+        "I have two kinds of moss here. Please do not peel the labels off. I cannot tell them apart without them.",
+        "I buy crops by weight. I check the scale by hand, and then I check my hand on the scale.",
+        "My notebook has a page for each seedling. I have not told the seedlings. It would only make them nervous.",
+        "You have the dome, and I have this corner of the bay. It works well for both of us.",
+        "I checked my supplier list, and there are no spiders on it. I would like it to stay that way."
       ],
       "friend_lines": [
-        "I saved you the good moss. It is the same as the other moss. I just like it more.",
-        "You sign your records clearly. I noticed. I notice handwriting.",
+        "I saved you the good moss. It is the same as the other moss, but I like it more.",
+        "You sign your records so clearly. I notice handwriting, and yours is very good.",
         "Sit if you like. That crate is rated for one botanist and one contractor. I wrote the rating myself."
       ]
     },
@@ -31,14 +31,14 @@
       "reason": "Dr. Lin's seedlings all rooted on schedule.",
       "price_scale": 0.95,
       "lines": [
-        "Every tray rooted. Every one. I have started a second page just for the word \"every\".",
-        "The moss grew 2 millimeters overnight. I measured. I would like a witness for next time.",
-        "Prices are a little lower today. Do not ask why. It is because I am in a good mood, and I would rather not discuss it.",
-        "I underlined something in my notebook. I almost never underline.",
+        "Every single tray rooted. I wrote that down twice, because I enjoyed it the first time.",
+        "The moss grew 2 millimeters overnight. I measured it, but I would like a witness next time.",
+        "Prices are a little lower today, because I am in a good mood. I would rather not discuss it.",
+        "I underlined something in my notebook today. I almost never underline.",
         "A seedling leaned toward the lamp exactly as the textbook says. I find that very reassuring."
       ],
       "friend_lines": [
-        "I brought two lunches by mistake. That is not true. Take one.",
+        "I brought two lunches by mistake. That is not true. I brought one for you. Please take it.",
         "You have a good eye for a healthy leaf. I am putting that in writing.",
         "If you ever want to know which moss is which, ask. I have been waiting for someone to ask."
       ]
@@ -49,16 +49,16 @@
       "reason": "Dr. Lin found a smudge on a label and cannot read the date under it.",
       "price_scale": 1.05,
       "lines": [
-        "One of my trays has no label. It had a label. Labels do not walk.",
-        "My pen ran out halfway through a seven. It is now a one. I have to start the page again.",
-        "Something in the moss crate moved. It was the moss. I am almost sure it was the moss.",
+        "One of my trays has no label. It had one yesterday, and labels do not walk.",
+        "My pen ran out halfway through a seven, and now it looks like a one. I have to start the page again.",
+        "Something moved in the moss crate. I am almost sure it was the moss.",
         "Prices are up a little. So is my pulse. These are unrelated, officially.",
         "Please do not lean on the bench. I have it at a very specific angle."
       ],
       "friend_lines": [
-        "It is you. Good. You are the only thing today that is where I left it.",
-        "Stand there a moment. You are very steady. I am borrowing it.",
-        "I will be fine by tomorrow. I have written that down, so it has to happen."
+        "Oh good, it is you. I have not been able to find anything else today.",
+        "Would you stand there a moment? You are very calm, and I am hoping it is catching.",
+        "I will be fine by tomorrow. I have written it down, so now it has to happen."
       ]
     }
   },
@@ -168,9 +168,9 @@
       "id": "ask_day",
       "text": "How is your day?",
       "replies": {
-        "steady": "Ordinary. Forty trays, forty labels. I counted the labels first.",
-        "frazzled": "Two trays swapped places overnight. Or I did. So, three hours of looking at moss.",
-        "pleased": "Good. Measurably good. I have the numbers if you want them. You do not have to want them."
+        "steady": "It has been an ordinary day. I have forty trays and forty labels. I counted the labels first.",
+        "frazzled": "Two trays swapped places overnight, or I swapped them. I have been looking at moss for three hours to find out which.",
+        "pleased": "It has been a good day. I have the numbers, if you want to see them. You do not have to want to."
       },
       "moods": [],
       "min_friendship": 0
@@ -180,7 +180,7 @@
       "text": "What do you think of Bram?",
       "replies": {
         "steady": "He fixes things by hitting them. It works more often than it should. I keep a tally.",
-        "pleased": "He lets me use his bay and never asks me to sign anything. I find that alarming and generous."
+        "pleased": "He lets me use his bay, and he has never asked me to sign anything. It is generous, and it worries me a little."
       },
       "moods": [
         "steady",
@@ -192,8 +192,8 @@
       "id": "ask_about_kestrel",
       "text": "What about the trader at the door?",
       "replies": {
-        "steady": "Hood up, prices exact, flare nights only. She has her own page in my notebook. It is a short page.",
-        "frazzled": "She sells standards with no name on them. Today I cannot think about anything without a name on it."
+        "steady": "She keeps her hood up, her prices are exact, and she only comes on flare nights. That is all I have on her page.",
+        "frazzled": "She sells standards with no name on them. I cannot think about that today. I have a tray with no name on it."
       },
       "moods": [
         "frazzled"
@@ -204,9 +204,9 @@
       "id": "ask_work",
       "text": "How are the crops?",
       "replies": {
-        "steady": "Yours are your business. Mine are growing at the expected rate. I expected it in writing.",
-        "pleased": "Ahead of schedule. I am trying not to tell them. It goes to their roots.",
-        "frazzled": "Fine. Probably fine. Bring me one and I will tell you for certain."
+        "steady": "You would know more about yours than I do. Mine are growing at the rate I expected.",
+        "pleased": "They are ahead of schedule. I am trying not to praise them too much. It goes to their roots.",
+        "frazzled": "They are probably fine. Bring me one and I will tell you for certain."
       },
       "moods": [],
       "min_friendship": 0
@@ -220,34 +220,34 @@
       "dust_turnip"
     ],
     "replies": {
-      "liked": "A suncatch squash. Even color, no soft spots, sound stem. I am giving it a label with my good pen.",
-      "neutral": "Thank you. It arrived in one piece. So few things do.",
-      "disliked": "A dust turnip. It is dusty. I know that is the name. I had hoped the name was a joke."
+      "liked": "A suncatch squash! The color is even and there are no soft spots. I am going to label it with my good pen.",
+      "neutral": "Thank you. It arrived in one piece, and very few things do.",
+      "disliked": "A dust turnip. It is very dusty. I know that is the name, but I had hoped the name was a joke."
     },
     "dishes": {
       "liked": {
-        "nominal_salad": "A salad with everything within limits. I counted the leaves. I would like to shake the hand that arranged them.",
-        "sweet_squash_cake": "There is a suncatch squash in this cake. I cut it into eight. Seven match. I will eat the other one first."
+        "nominal_salad": "Everything in this salad is within limits. I counted the leaves. I would like to shake the hand that arranged them.",
+        "sweet_squash_cake": "There is suncatch squash in this cake! I cut it into eight, and seven of the pieces match. I will eat the other one first."
       },
       "disliked": {
-        "roast_turnip": "You have roasted the dust turnip. It is now a warm dust turnip. Thank you for trying to help it."
+        "roast_turnip": "You have roasted a dust turnip. Now it is a warm dust turnip. Thank you for trying to help it."
       },
-      "neutral": "You cooked this. I will log it under \"received, on a plate\". I have had to add the column."
+      "neutral": "You cooked this for me? I will log it under \"received, on a plate\". I had to add a column."
     }
   },
   "leaving_line": "I have to get back up to the farm. We can finish this later.",
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "I kept the label from your present. It has its own shelf. I check on it in the mornings.",
-    "gift_disliked": "The dust turnip is in a sealed box. The box has a label. The label says \"no\".",
-    "quest_done": "I filed your work under \"done properly\". The folder is thin. You are in it.",
-    "quest_declined": "You said no, clearly and on time. I can work with a clear no.",
-    "quest_ignored": "I left a gap in my notebook for that favor. It is still a gap. That is all right."
+    "gift_liked": "I kept the label from your present. It has its own shelf, and I look at it in the mornings.",
+    "gift_disliked": "I put your dust turnip in a sealed box and wrote \"no\" on the label.",
+    "quest_done": "I filed your work under \"done properly\". It is a thin folder, and most of it is you.",
+    "quest_declined": "You said no to my favor, and you said it clearly and on time. I did not mind at all.",
+    "quest_ignored": "I left a space in my notebook for that favor. It is still empty, but that is all right."
   },
   "after": [
     { "quest": "blink", "lines": [
-      "Eclipse at noon. Subjects' response: none. Excellent subjects.",
-      "I have written \"it got dark\" in the lab log. Beside it I have written \"so what\"."
+      "There was an eclipse at noon. I watched my subjects the whole time, and they did not react at all.",
+      "I wrote \"it got dark\" in the lab log. Then I could not think of anything to add."
     ] }
   ],
   "quests": [
@@ -270,7 +270,7 @@
           "at_least": 2
         }
       },
-      "offer_line": "I have a good page going. It wants one more good entry. Yours, ideally.",
+      "offer_line": "I have a good page going, and it needs one more good entry. I would like it to be yours.",
       "steps": [
         {
           "id": "request",
@@ -304,7 +304,7 @@
           "at_least": 6
         }
       },
-      "offer_line": "I am in a counting mood. Plant some crops and give me something to count.",
+      "offer_line": "I am in the mood to count something. Would you plant some crops for me?",
       "steps": [
         {
           "id": "plant",
@@ -338,7 +338,7 @@
           "at_least": 10
         }
       },
-      "offer_line": "I think moss does better on soil someone has turned. I would like to test that. Politely. You till, and I will do the noticing.",
+      "offer_line": "I think moss does better on soil that has been turned, and I would like to test that. If you till some, I will take the notes.",
       "steps": [
         {
           "id": "till",
@@ -372,7 +372,7 @@
           "at_least": 3
         }
       },
-      "offer_line": "A tiny ask. I just want to hear that one thing today agrees with its standard.",
+      "offer_line": "I have a small favor to ask. I would like to hear that one gauge today agrees with its standard.",
       "steps": [
         {
           "id": "gauge",
@@ -406,7 +406,7 @@
           "at_least": 10
         }
       },
-      "offer_line": "I sell substrate by what the soil probe says. Today I would rest easier if the probe had a paper trail. Traceable, please. I will ask to see the chain.",
+      "offer_line": "I sell substrate by what the soil probe says, so I would like the probe calibrated. Traceable, please. I will ask to see the records.",
       "steps": [
         {
           "id": "probe",
@@ -446,7 +446,7 @@
           "at_least": 3
         }
       },
-      "offer_line": "I grew that frontier moss from six little tips. Would you lay some in a tank? I want to know how it settles. You can leave out what walks on it.",
+      "offer_line": "I grew that frontier moss from six little tips. Would you lay some in a tank for me? You can leave out what walks on it.",
       "steps": [
         {
           "id": "moss",

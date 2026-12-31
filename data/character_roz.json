@@ -12,15 +12,15 @@
       "reason": "The claim is out there. She can feel it in her boots.",
       "price_scale": 1.0,
       "lines": [
-        "I'd give a lot for the view from the top of a rock. And the hooves to get there.",
-        "This patch is going to be famous. Well. Known. Somebody will know it.",
+        "I'd love to see the view from the top of that rock. I'd need hooves to get up there, though.",
+        "This patch is going to be famous! Well, somebody will have heard of it.",
         "My rover's resting. In the puddle. On purpose, mostly.",
         "I've got a good feeling about this one. I had one about the last one too, so let's measure."
       ],
       "friend_lines": [
-        "You're the first one who came out here when I called. I wrote that down. In ink.",
-        "When we find it, I'm naming a corner after you. A small corner. A good one.",
-        "I tell everyone I'm sure. I tell you when I'm not. I'm not, a little."
+        "You're the first one who came out here when I called. I wrote that down in ink.",
+        "When we find it, I'm naming a corner after you. It'll be a small corner, but a good one.",
+        "I tell everyone else I'm sure. I'll tell you the truth: today I'm a little worried."
       ]
     },
     "grand": {
@@ -29,13 +29,13 @@
       "reason": "A stake right on the seam!",
       "price_scale": 1.0,
       "lines": [
-        "Did you see that? Right on it! I'm going to tell everyone. Twice.",
+        "Did you see that? Right on it! I'm going to tell everyone twice.",
         "Marmalade! Orange as a sunset and twice as sticky!",
-        "I knew it. Well, I hoped it very loudly. Same thing today."
+        "I knew it! Well, I hoped it very loudly, and today that worked."
       ],
       "friend_lines": [
-        "We did that. You and me and two lines and a stake.",
-        "I'll buy the first round when there's a round to buy. Put it on my tab. I'll start a tab.",
+        "We did that! You and me, with two lines and a stake.",
+        "The first round's on me, once there's somewhere to buy one. I'll start a tab.",
         "Stand there a minute. I want to remember how this looks."
       ]
     },
@@ -45,14 +45,14 @@
       "reason": "The stake went in somewhere else.",
       "price_scale": 1.0,
       "lines": [
-        "Close! Ish. Close-ish. The ground's still there, at least.",
-        "I promised the Patch would be easy. I promise a lot. Let's look at the lines again.",
-        "Pull it up, look at the numbers, try again. That's the whole trick."
+        "That was close! Well, close-ish. The ground's still there, at least.",
+        "I promised the Patch would be easy. I promise a lot of things. Let's look at the lines again.",
+        "We pull it up, look at the numbers and try again. That's all there is to it."
       ],
       "friend_lines": [
-        "I'm not cross with you. I'm cross with the ground. The ground started it.",
+        "I'm not cross with you. I'm cross with the ground, and the ground started it.",
         "You can tell me if it was my idea that went wrong. It usually is.",
-        "One more go? I'll hold the stake. You hold the hope. Mine's tired."
+        "One more go? I'll hold the stake if you do the hoping. I'm worn out."
       ]
     }
   },
@@ -72,9 +72,9 @@
       "id": "ask_day",
       "text": "How's the claim?",
       "replies": {
-        "sure": "Out there and orange. I just have to put a stake in the right bit of it.",
-        "grand": "Staked! Well, the important bit is. The rest is just paperwork and shouting.",
-        "rueful": "Still there. I'm the one who keeps missing it."
+        "sure": "It's out there and it's orange. I just have to put a stake in the right bit of it.",
+        "grand": "Staked! Well, the important bit is. The rest is paperwork and shouting.",
+        "rueful": "It's still there. I'm the one who keeps missing it."
       },
       "moods": [],
       "min_friendship": 0
@@ -83,9 +83,9 @@
       "id": "ask_about_measuring",
       "text": "Measure first, then brag.",
       "replies": {
-        "sure": "Measure first. Then brag. Then measure the brag. Right.",
-        "grand": "I measured! Then I bragged. Now I'm measuring how loud.",
-        "rueful": "Yes. I bragged first last time. You saw how that went."
+        "sure": "Measure first, then brag. Then measure again, in case I bragged too much. Right.",
+        "grand": "I did measure! Then I bragged, and people heard me two craters away.",
+        "rueful": "Yes. Last time I bragged first, and you saw how that went."
       },
       "moods": [],
       "min_friendship": 0
@@ -94,8 +94,8 @@
       "id": "ask_rover",
       "text": "Why is your rover in a puddle?",
       "replies": {
-        "sure": "It wanted a drink. I wanted to see what was under the drink. We're both still finding out.",
-        "rueful": "I said it was resting. It's stuck. There. I said it."
+        "sure": "I wanted to see how deep the puddle was. Deep enough to hold a rover, it turns out.",
+        "rueful": "I said it was resting. It's stuck. There, I've said it."
       },
       "moods": ["sure", "rueful"],
       "min_friendship": 0
@@ -104,8 +104,8 @@
       "id": "ask_name",
       "text": "Why the Marmalade Patch?",
       "replies": {
-        "sure": "Because it's orange and it's sticky. I name what I see.",
-        "grand": "Look at it! Orange and sticky and it gets on everything. Best name I ever had."
+        "sure": "Because it's orange and it's sticky. I didn't have to think very hard.",
+        "grand": "Look at it! It's orange and sticky and it gets on everything. Best name I ever came up with."
       },
       "moods": ["sure", "grand"],
       "min_friendship": 0
@@ -115,9 +115,9 @@
     "liked": ["suncatch_squash", "lensberry"],
     "disliked": ["bubble_pods"],
     "replies": {
-      "liked": "For me? I'll eat it on the claim. It's lucky food now. I've decided.",
-      "neutral": "Thank you! I'll keep it in the rover. The dry part of the rover.",
-      "disliked": "Oh, that's kind. They pop. I jump. We don't get on. I'll find it a good home."
+      "liked": "For me? I'll eat it out on the claim. I've decided it's lucky.",
+      "neutral": "Thank you! I'll keep it in the rover, in the dry part.",
+      "disliked": "Oh, that's kind, but they pop and it makes me jump. I'll find it a good home."
     },
     "dishes": {
       "liked": {
@@ -132,11 +132,11 @@
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "I ate your present on the claim. Lucky, like I said.",
+    "gift_liked": "I ate your present out on the claim. I still say it was lucky.",
     "gift_disliked": "I gave those pods to Bram. He said I shouldn't have. I think he meant it.",
     "quest_done": "I keep the board's map folded in my pocket. Your lines are on it.",
-    "quest_declined": "That's all right. The claim waits. It's good at waiting.",
-    "quest_ignored": "I put that one aside. The puddle and I had a long talk."
+    "quest_declined": "That's all right. The claim will still be there tomorrow.",
+    "quest_ignored": "I put that job aside. I've got a rover to get out of a puddle."
   },
   "quests": []
 }

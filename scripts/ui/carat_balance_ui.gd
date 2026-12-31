@@ -4,6 +4,7 @@ extends CanvasLayer
 ## The second page puts two known weights on the pans, so a player can see how far off the balance is.
 ## The host checks and writes the weight.
 
+const Art := preload("res://scripts/ui/gem_instrument_art.gd")
 const GROUP: StringName = &"carat_balance_screen"
 const SHEET := Vector2(1240, 620)
 const BODY: int = 22
@@ -103,10 +104,7 @@ func _ready() -> void:
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	shade.theme = ScopeTheme.theme()
 	add_child(shade)
-	var paper := ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 6, 22, 15)
-	paper.border_width_bottom = 10
-	_panel.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
-	_panel.add_theme_stylebox_override(&"panel", paper)
+	Art.paper_panel(_panel)
 	shade.add_child(_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)
@@ -114,9 +112,11 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override(&"separation", 14)
 	column.add_child(header)
+	Art.header_badge(header)
 	var title := _text(header, "Carat balance", NotebookPaper.CLOTH_DARK, 42)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.draw.connect(Art.flourish.bind(title))
 	for check: bool in [false, true]:
 		var tab := _button(header, "check" if check else "stones", "Check the balance" if check else "Weigh a stone", _turn.bind(check))
 		tab.toggle_mode = true
@@ -131,6 +131,7 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	body.add_child(scroll)
+	Art.paper_scroll(scroll)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override(&"separation", 8)
 	scroll.add_child(_list)
@@ -163,16 +164,20 @@ func _build_middle(body: Control) -> void:
 	_state = _text(_view, "", INK, 27)
 	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# Paper behind the words, so the post never runs through them.
-	_state.add_theme_stylebox_override(&"normal", ScopeTheme.box(_card_color, NotebookPaper.PAPER_EDGE, 1, 8, 1))
-	_state.position = Vector2(CaratBeam.HUB.x - 72, 176)
+	_state.add_theme_stylebox_override(&"normal", ScopeTheme.box(_card_color, ScopeTheme.GOLD, 3, 14, 1))
+	_state.position = Vector2(CaratBeam.HUB.x - 72, 173)
 	_state.size = Vector2(144, 38)
 	_pan_row.add_theme_constant_override(&"separation", 5)
 	middle.add_child(_pan_row)
 	for i: int in CaratBalance.brass().size():
 		var key := _button(_pan_row, "brass:%d" % i, SP811.number(int(CaratBalance.brass()[i]) / 10.0, 1).trim_suffix(".0"), _brass_pressed.bind(i))
 		key.toggle_mode = true
+		key.draw.connect(CaratBeam.weight_key.bind(key, CaratBalance.brass()[i]))
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_paint(key, HONEY, 3)
+		Art.paint(key, HONEY, 3)
+		for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+			var face := key.get_theme_stylebox(state) as StyleBoxFlat
+			face.content_margin_top = 37
 		_brass.append(key)
 	_rider_row.add_theme_constant_override(&"separation", 10)
 	middle.add_child(_rider_row)
@@ -180,7 +185,9 @@ func _build_middle(body: Control) -> void:
 	_reading = _text(_rider_row, "", ScopeTheme.CARD_OK, 29)
 	_reading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_reading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_reading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_reading.size_flags_vertical = Control.SIZE_FILL
+	_reading.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_reading.draw.connect(_view.close_up.bind(_reading))
 	_up = _rider_key("up", "Right", 1)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override(&"separation", 10)
@@ -247,28 +254,13 @@ func _note(parent: Control, words: String) -> Label:
 
 func _button(parent: Control, key: String, words: String, action: Callable) -> Button:
 	var button := NotebookUI._paper_button(PlayerText.glue(words), NotebookPaper.PAPER, false)
-	var focus := ScopeTheme.box(Color.TRANSPARENT, NotebookPaper.CLOTH_DARK, 4, 14, 0)
-	focus.draw_center = false
-	_paint(button, PEACH if key == "close" else _card_color if key.begins_with("stone:") else HONEY)
-	button.add_theme_stylebox_override(&"focus", focus)
+	Art.paint(button, PEACH if key == "close" else _card_color if key.begins_with("stone:") else HONEY)
+	Art.focus_ring(button)
 	button.custom_minimum_size.y = KEY_H
 	button.set_meta(&"station_key", key)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
-
-
-func _paint(button: Button, face: Color, side: int = 14) -> void:
-	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
-		var selected: bool = state in [&"pressed", &"hover_pressed"]
-		var fill: Color = MINT if selected else face
-		if state in [&"hover", &"hover_pressed"]:
-			fill = fill.lerp(NotebookUI.HIGHLIGHTER, 0.45)
-		var style := ScopeTheme.box(fill, ScopeTheme.CARD_OK if selected else NotebookPaper.PAPER_EDGE.darkened(0.16), 4 if selected else 2, 14, 5)
-		style.border_width_bottom = 4
-		style.content_margin_left = side
-		style.content_margin_right = side
-		button.add_theme_stylebox_override(state, style)
 
 
 func _clear(parent: Control) -> void:
@@ -383,6 +375,8 @@ func _draw_chart() -> void:
 	_spread = _text(_chart, "", INK, 20)
 	for gem: String in Refractometer.lookalikes(_row().gem):
 		_gems[gem] = _text(_chart, "", INK, BODY)
+		_gems[gem].add_theme_constant_override(&"line_spacing", -1)
+		_gems[gem].draw.connect(Art.jewel.bind(_gems[gem], gem))
 
 
 ## Why there is no reading now, or "".
@@ -488,8 +482,10 @@ func _show_fits(row: Dictionary, weighed: bool) -> void:
 	for gem: String in _gems:
 		var fits: bool = weighed and CaratBalance.fits(gem, tenths, _view.rider)
 		_gems[gem].text = "%s\n%s%s" % [Gems.data().gems[gem].name, CaratBalance.range_text(gem), "" if not weighed else "   Fits" if fits else "   Doesn't fit"]
-		_gems[gem].add_theme_stylebox_override(&"normal", ScopeTheme.box(MINT if fits else _card_color,
-				ScopeTheme.CARD_OK if fits else NotebookPaper.PAPER_EDGE, 3 if fits else 2, 12, 6))
+		var card := ScopeTheme.box(MINT if fits else _card_color,
+				ScopeTheme.CARD_OK if fits else NotebookPaper.PAPER_EDGE, 3 if fits else 2, 12, 4)
+		card.content_margin_left = 68
+		_gems[gem].add_theme_stylebox_override(&"normal", card)
 
 
 func _check_words() -> String:
@@ -550,6 +546,8 @@ func _record() -> void:
 	_busy = false
 	_said = err if err != "" else DONE
 	_refresh()
+	if err == "" and not GameSettings.reduced_effects():
+		_view.sparkle()
 
 
 # --- Keys and pad ----------------------------------------------------------------

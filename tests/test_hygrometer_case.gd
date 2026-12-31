@@ -65,7 +65,7 @@ func test_it_opens_when_greenhouse_four_is_done_and_not_before() -> String:
 			return "Started is not done."
 		moved_in(farm)
 		farm.hygro_quests()
-		var offer: String = "LIN: New quest, What the Hygrometer Said. I have stayed out of Greenhouse Four for two years. An old hygrometer is behind the loose panel. I will wait here."
+		var offer: String = "LIN: New quest, What the Hygrometer Said. I have stayed out of Greenhouse Four for two years. There is an old hygrometer behind the loose panel in there. Please go and read it. I will wait here."
 		if not "\n".join(farm.phone_log).contains(offer):
 			return "Missing Lin's offer."
 		return "" if farm.hygro_stage == "ready" and farm.quest_state.has("what_the_hygrometer_said") else "Done should open it.")
@@ -225,7 +225,7 @@ func test_all_the_way_with_wrong_answers() -> String:
 			return "The quest should be done: %s" % quest
 		if HygrometerCase.line("kestrel_phone") not in farm.phone_log:
 			return "Kestrel gets a copy."
-		if not farm.phone_log.has("LIN: I read it twice. Once standing, once seated in the greenhouse. I owe several apologies. Some have eight legs."):
+		if not farm.phone_log.has("LIN: I read it twice, and the second time I was sitting in the greenhouse. I owe several apologies. Some of them are to spiders."):
 			return "Missing Lin's verdict."
 		if NpcMoods.bond(farm, "lin", farm.local_player_id).friendship <= trust:
 			return "Dr. Lin trusts you more."

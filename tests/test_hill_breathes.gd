@@ -71,8 +71,8 @@ func _play_it(farm: Node, walkers: Node, ending: String) -> String:
 	var deeds: Array = [
 		["ferro", farm.side_step.bind(ID, "talk", who), "asked", "Morning, hill."],
 		["crack", farm.side_step.bind(ID, "open", who), "open", "four strips"],
-		["room", farm.side_read.bind(ID, 0, who), "open", "It hangs still. Just a draft."],
-		["room", farm.side_read.bind(ID, 3, who), "found", "It pulls. This one is a lung."],
+		["room", farm.side_read.bind(ID, 0, who), "open", "The strip hangs still. It's just a draft."],
+		["room", farm.side_read.bind(ID, 3, who), "found", "The strip pulls. This is the gap that breathes."],
 		["barometer", farm.side_read.bind(ID, 6, who), "found", "620 Pa"],
 		["barometer", farm.side_read.bind(ID, 7, who), "found", "589 Pa"],
 		["room", farm.side_read.bind(ID, 5, who), "found", "The gap is 0.080 m². The wind is 5.0 m/s, all afternoon."],
@@ -165,7 +165,7 @@ func test_every_slip_has_its_hint_and_costs_an_hour() -> String:
 	var slips: Dictionary = {
 		"That's one breath. How big are the lungs?": [6900, 7200, 7500],
 		"31 is pascals, not percent. How big a part of 620 is it?": [22000, 23226, 24500, 220, 232, 245],
-		"Right, but the card wants every zero.": [124, 144, 164],
+		"That's right, but write out every zero.": [124, 144, 164],
 		"How much air came out? What part of all the air was that?": [-5, 123, 165, 219, 246, 6899, 7501, 21999, 24501, 123999, 164001, 900000],
 	}
 	return _offered("stay", func(farm: Node, walkers: Node) -> String:
