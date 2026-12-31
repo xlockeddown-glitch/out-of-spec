@@ -454,7 +454,7 @@ func test_b_shift_speak_only_once_met() -> String:
 					return "%s: B Shift said %s." % [shift, said]
 			if said.count(unmet) != (0 if met else 1):
 				return "%s: the voice on the extension: %s." % [shift, said]
-			if not met and not gs.letters.any(func(row: Dictionary) -> bool: return row.who == "Unknown voice" and row.text == "Item nine. Off. Well. That's my mornings."):
+			if not met and not gs.letters.any(func(row: Dictionary) -> bool: return row.who == "Unknown voice" and row.text == "Item nine is off? Well. I don't know what I'll do with my mornings."):
 				return "The anonymous call did not make it into Messages."
 			for name: String in ["aggie", "odile", "wendell"]:
 				if unmet.containsn(name):
