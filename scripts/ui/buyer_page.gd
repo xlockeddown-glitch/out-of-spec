@@ -217,7 +217,7 @@ func _gem_row(who: String, thing: String) -> void:
 	line.add_theme_constant_override(&"separation", 18)
 	_rows.add_child(line)
 	line.add_child(Gems.thumbnail(row, 72))
-	var label := NotebookUI._words("%s    %s" % [Gems.label(row), Gems.carats(row) + (", weighed" if Gems.weighed(row) else "")], NotebookSticker.INK, 24)
+	var label := NotebookUI._words("%s    %s" % [Gems.label(row), Gems.carats(row) + (", weighed" if Gems.weighed(row) else "") + GemCutting.state_words(row)], NotebookSticker.INK, 24)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(label)
