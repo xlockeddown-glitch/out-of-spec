@@ -341,7 +341,7 @@ func _fit() -> void:
 	var zoom := get_viewport().get_screen_transform().get_scale().y
 	var words: int = ceili(15 / zoom) if _roomy else 0
 	var tall: float = ceilf(49.0 / zoom) if _roomy else 0.0
-	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID, TankQuest.ID]:
+	for key: String in GroundfallCase.PEOPLE + ["meet", SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID, TankQuest.ID]:
 		_buttons[key].custom_minimum_size.y = maxf(50, tall)
 		_buttons[key].add_theme_font_size_override(&"font_size", maxi(SMALL, words))
 	_close.custom_minimum_size.y = maxf(52, tall)

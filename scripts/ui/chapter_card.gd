@@ -83,6 +83,7 @@ func _ready() -> void:
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	_shade.add_to_group(QuestsUI.MODAL_GROUP)
+	_shade.set_meta(PhoneZoom.OWN_FIT, true)
 	_shade.theme = ScopeTheme.theme()
 	_shade.modulate.a = 1.0 if _reduced else 0.0
 	add_child(_shade)
@@ -157,7 +158,13 @@ func _fit() -> void:
 		return
 	var extent: Vector2 = get_viewport().get_visible_rect().size
 	var room: Vector2 = extent - (Vector2(EDGE_PX, EDGE_PX) + PAD) * 2.0
-	var key_size: Vector2 = _continue.get_combined_minimum_size().max(KEY_SIZE)
+	# The whole card stays in view on a small screen, so its words grow and the picture gives way.
+	var tall: float = PhoneZoom.key_height()
+	var more: float = 1.5 if tall > 0.0 else 1.0
+	_title.add_theme_font_size_override(&"font_size", roundi(TITLE_PX * more))
+	_line.add_theme_font_size_override(&"font_size", roundi(LINE_PX * more))
+	_continue.add_theme_font_size_override(&"font_size", roundi(KEY_PX * more))
+	var key_size: Vector2 = _continue.get_combined_minimum_size().max(Vector2(KEY_SIZE.x, maxf(KEY_SIZE.y, tall)))
 	var picture := Vector2(minf(MAX_PICTURE.x, room.x), 0.0)
 	var title_h: float = 0.0
 	var line_h: float = 0.0
