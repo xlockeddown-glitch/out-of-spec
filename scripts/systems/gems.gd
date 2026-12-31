@@ -255,13 +255,33 @@ static func sell(farm: Node, who: String, index: int, row_seen: String) -> Dicti
 		farm.gem_pouch_changed.emit()
 		return Fishing._no_sale(WRONG_TEXT % wrong)
 	var credits: int = price(row)
-	rows.remove_at(index)
-	# An entry with nothing to remember would only use up the cap.
-	if rows.is_empty() and missed(farm, who) == 0:
-		farm.gem_state.erase(who)
+	_remove_stone(farm, who, rows, index)
 	farm.add_credits(credits)
 	farm.gem_pouch_changed.emit()
 	return {"ok": true, "reason": "", "credits": credits, "sold": []}
+
+
+## Host: gives away the first cut stone in this pouch that still has stamp `seen`.
+## "" once the stone has been taken. STALE_TEXT when none matches, or the match is not cut.
+static func give(farm: Node, who: String, seen: String) -> String:
+	var rows: Array = pouch(farm, who)
+	for index: int in rows.size():
+		var row: Dictionary = rows[index]
+		if stamp(row) != seen:
+			continue
+		if not row.has("cut_tenths"):
+			return STALE_TEXT
+		_remove_stone(farm, who, rows, index)
+		farm.gem_pouch_changed.emit()
+		return ""
+	return STALE_TEXT
+
+
+## An entry with nothing to remember would only use up the cap. A missed count stays.
+static func _remove_stone(farm: Node, who: String, rows: Array, index: int) -> void:
+	rows.remove_at(index)
+	if rows.is_empty() and missed(farm, who) == 0:
+		farm.gem_state.erase(who)
 
 
 static func _whole(value: Variant, low: int, high: int) -> bool:

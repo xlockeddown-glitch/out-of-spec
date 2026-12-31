@@ -215,6 +215,7 @@ func _ready() -> void:
 	GameState.side_changed.connect(_changed)
 	GameState.crops_changed.connect(_changed)
 	GameState.cooking_changed.connect(_changed)
+	GameState.gem_pouch_changed.connect(_changed)
 	if npc_id == SecondCase.NPC:
 		GameState.breakfast_changed.connect(_changed)
 	if npc_id == "lin":
@@ -490,7 +491,8 @@ func _button(line: String, action: Callable) -> Button:
 
 
 ## What this player can give today: [{ "id", "name", "count", "dish" }], the bin's crops in the
-## order they came in, then the dishes in their own hands. Empty once today's gift is given.
+## order they came in, then the dishes in their own hands, then cut gems from their pouch.
+## Stones with one stamp share a tile. Empty once today's gift is given.
 func _gifts() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if NpcMoods.gifted_today(GameState, npc_id, GameState.local_player_id):
@@ -506,6 +508,15 @@ func _gifts() -> Array[Dictionary]:
 		rows[crop_id]["count"] += 1
 	for dish: Dictionary in Cooking.displayable_dishes(GameState, GameState.local_player_id):
 		out.append(dish.merged({ "dish": true }))
+	var stones: Dictionary = {}
+	for row: Dictionary in Gems.pouch(GameState, GameState.local_player_id):
+		if not row.has("cut_tenths"):
+			continue
+		var id: String = GemGifts.MARK + Gems.stamp(row)
+		if not stones.has(id):
+			stones[id] = { "id": id, "name": Gems.label(row), "count": 0, "dish": false, "row": row }
+			out.append(stones[id])
+		stones[id]["count"] += 1
 	return out
 
 
@@ -515,11 +526,16 @@ func _draw_gifts(gifts: Array[Dictionary]) -> void:
 	_label("What will you give?", PaperPanel.STAMP, 22)
 	for item: Dictionary in gifts:
 		var line: String = "%s, %s in %s" % [item["name"], SP811.integer(int(item["count"])), "your hands" if item["dish"] else "the bin"]
+		if item.has("row"):
+			line = "%s, %s, in your gem pouch" % [item.name, Gems.carats(item.row)]
 		var known: String = NpcMoods.gift_known(GameState, npc_id, item["id"], GameState.local_player_id)
 		if known != "":
 			line += " (%s)" % { "liked": "they liked this", "neutral": "they were polite about this", "disliked": "they did not like this" }[known]
 		var key: Button = _add_action(line, _give.bind(item.id), NpcMoods.gift_reply(npc_id, item.id))
 		_tile(key, item.id, item.name, item.count, known, &"pot" if item.dish else &"block")
+		if item.has("row"):
+			key.set_meta(&"row", item.row)
+			key.set_meta(&"detail", line)
 
 
 func _turn(page: String) -> String:
@@ -578,7 +594,9 @@ func _picture(key: Button, number: int) -> void:
 		key.add_theme_color_override(state, Color.TRANSPARENT)
 	var path: String = "res://assets/icons/%s.png" % id
 	var art: Control
-	if _picking_gift and ResourceLoader.exists(path):
+	if key.has_meta(&"row"):
+		art = Gems.thumbnail(key.get_meta(&"row"), 60)
+	elif _picking_gift and ResourceLoader.exists(path):
 		var image := TextureRect.new()
 		image.texture = load(path) as Texture2D
 		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
