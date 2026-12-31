@@ -1685,11 +1685,16 @@ func _second_target() -> Dictionary:
 	if use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
 		use.second = "breakfast"
 		use.verb = BreakfastCase.line("verb")
+	elif use.who == BreakfastCase.KEEPER and PimMapQuest.offered(GameState) and GameState.side_state[PimMapQuest.ID].stage == "":
+		use.second = "map"
+		use.verb = PimMapQuest.line("verb")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "second": use["second"], "who": use["who"]}
 
 
 func _use_second(use: Dictionary) -> void:
 	match str(use["second"]):
+		"map":
+			PimMapUI.show_page(self)
 		"breakfast":
 			BreakfastUI.open_for(self)
 		"clock":

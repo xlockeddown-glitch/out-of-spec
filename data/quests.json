@@ -2572,7 +2572,7 @@
         {"id": "named", "text": "At a chalk mark in Olympus, choose what Pim puts on the map at Whale.",
           "check": "side_stage", "quest": "pims_big_tunnel", "is": ["named"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Our map is up by the way into the tube! I put both our names on it."}
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Our map is up by the way into the tube! Thanks for taking the sights!"}
     }
   ],
   "keepsakes": [

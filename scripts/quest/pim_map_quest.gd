@@ -61,11 +61,11 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return line("near")
 	if stage == "fixed":
 		return "" if act == "choose" and arg in PICKS else no
-	if act != "answer":
+	if act != "answer" or stage not in ["sighted", "found"]:
 		return no
 	if stage == "sighted" and (arg < MARK or arg >= MARK + 4 or floorf(arg) != arg):
 		return no
-	if stage == "found" and arg >= MARK and arg < MARK + 4:
+	if stage == "found" and arg >= MARK and arg < MARK + 4 and floorf(arg) == arg:
 		return no
 	var row: Dictionary = farm.side_state[ID]
 	return why(stage, arg) if row.found & HINT and row.value == arg else ""
@@ -111,3 +111,55 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 	row.stage = "named"
 	return {"row": row, "line": line(ENDINGS[pick])}
+
+static func table(row: Dictionary) -> Array:
+	var data := tune()
+	var cells := [line("leg"), line("forward"), line("back")]
+	for i: int in 3:
+		cells.append(data.marks[i] + " to " + data.marks[i + 1])
+		cells.append(degrees(data.forward[i]) if row.found & (1 << i) else "")
+		cells.append(degrees(data.back[i]) if row.found & (2 << i) else "")
+	return cells
+
+## A page opened at the ship stays there even when a friend takes the last sight.
+static func card(row: Dictionary, mark: int = -1) -> Dictionary:
+	var page := {"lines": [], "choices": {}, "table": [], "hint": ""}
+	var names: Array = tune().marks
+	if mark < 0:
+		if row.stage == "":
+			page.lines = [line("intro"), line("marks")]
+			page.action = &"side_step"
+			page.choices["talk"] = line("borrow")
+		else:
+			page.lines = [line("lend")]
+		return page
+	page.table = table(row)
+	match row.stage:
+		"asked":
+			if row.found & (1 << mark):
+				page.lines = [next_mark(row)]
+			else:
+				var targets: Array = []
+				for i: int in [mark - 1, mark + 1]:
+					if i in range(4):
+						targets.append(names[i])
+				page.lines = [line("aim").format({"mark": names[mark], "targets": " and ".join(targets)})]
+				page.action = &"side_read"
+				page.choices[mark] = line("one" if mark in [0, 3] else "read").format({"mark": names[mark]})
+		"sighted":
+			page.lines = [line("ballast"), words("which")]
+			page.action = &"side_answer"
+			for i: int in 4:
+				page.choices[float(MARK + i)] = names[i]
+		"found":
+			page.lines = [words("iron"), words("guess"), line("bearing")]
+			page.unit = "°"
+		"fixed":
+			page.lines = [words("fixed")]
+			for pick: String in PICKS:
+				page.choices[pick] = line(pick)
+		"named":
+			page.lines = [line(ENDINGS[row.pick])]
+	if row.found & HINT:
+		page.hint = why(row.stage, row.value)
+	return page
