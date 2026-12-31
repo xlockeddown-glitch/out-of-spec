@@ -34,5 +34,9 @@ func _build(model: Node3D, words: String) -> void:
 	refresh()
 
 
+func sign_words() -> String:
+	return _title.text
+
+
 func refresh() -> void:
 	pass
