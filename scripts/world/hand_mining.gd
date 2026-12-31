@@ -130,6 +130,8 @@ static func _take(farm: Node, state: WalkAreaState, node: Dictionary, who: Strin
 	state.node_taken_days[node.id] = floori(GameClock.elapsed_days)
 	farm.save_walk_area(state.area.id, state)
 	award(farm, node, who, great)
+	if node.kind == "crystal":
+		Gems.find(farm, state.area.id, node.id, who)
 
 
 static func start(farm: Node, area_id: String, node_id: String, mode: int, who: String) -> Dictionary:
