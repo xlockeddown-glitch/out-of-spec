@@ -172,6 +172,7 @@ func _build(group: StringName, title_words: String, tabs: Array[Array], list_wid
 	column.add_child(body)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.x = list_wide
+	scroll.visible = list_wide > 0.0
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	body.add_child(scroll)
@@ -195,7 +196,7 @@ func _build(group: StringName, title_words: String, tabs: Array[Array], list_wid
 	CoopSession.lost.connect(close)
 	_fit()
 	_turn(false)
-	(_stones[0] if not _stones.is_empty() else _tabs[-1] if _tabs[-1].visible else _close).grab_focus()
+	(_stones[0] if not _stones.is_empty() else _tabs[-1] if not _tabs.is_empty() and _tabs[-1].visible else _close).grab_focus()
 
 
 ## The canvas is much larger than a phone's window, so the sheet grows to fill it.
