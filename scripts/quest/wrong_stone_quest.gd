@@ -146,13 +146,11 @@ static func done_line(sale: int) -> String:
 	return line("done").format({"buyer": line(tune("sales")[sale].buyer), "true": index(true_read(sale)),
 		"gem": gem_name(truth(sale)).to_lower()})
 
-static func _ranges() -> Array[String]:
-	var lines: Array[String] = []
-	for gem: String in names():
-		var row: Dictionary = Gems.data().gems[gem]
-		lines.append(line("range").format({"gem": gem_name(gem), "low": SP811.number(row.index_low, 3),
-			"high": SP811.number(row.index_high, 3)}))
-	return lines
+## A stone and the readings it can give, for its answer button.
+static func _range(gem: String) -> String:
+	var row: Dictionary = Gems.data().gems[gem]
+	return line("range").format({"gem": gem_name(gem), "low": SP811.number(row.index_low, 3),
+		"high": SP811.number(row.index_high, 3)})
 
 ## `from` is the scene the page opened over. Without it there is no way back to ordinary talk.
 static func card(row: Dictionary, from: Node = null) -> Dictionary:
@@ -170,11 +168,10 @@ static func card(row: Dictionary, from: Node = null) -> Dictionary:
 		"asked":
 			sale = 0
 			lines.append_array([line("lend"), line("reading").format({"value": index(true_read(0))})])
-			lines.append_array(_ranges())
 			lines.append(line("which"))
 			page.action = &"side_answer"
 			for i: int in names().size():
-				choices[float(BROOCH + i)] = gem_name(names()[i])
+				choices[float(BROOCH + i)] = _range(names()[i])
 		"read":
 			var numbers: Dictionary = block_numbers()
 			lines.append_array([line("block").format(numbers), line("chet_block"), line("off_question")])
@@ -188,13 +185,12 @@ static func card(row: Dictionary, from: Node = null) -> Dictionary:
 				"true": index(true_read(0))}))
 			for i: int in range(1, sale):
 				lines.append(done_line(i))
-			lines.append_array(_ranges())
 			var entry: Dictionary = tune("sales")[sale]
 			lines.append(line("sale").format({"buyer": line(entry.buyer), "read": index(chet_read(sale)),
 				"sold": gem_name(entry.sold).to_lower()}))
 			page.action = &"side_answer"
 			for i: int in names().size():
-				choices[float(SALE * sale + i)] = gem_name(names()[i])
+				choices[float(SALE * sale + i)] = _range(names()[i])
 		"fixed":
 			lines.append_array([line("corrected"), line("make_right")])
 			for pick: String in PICKS:

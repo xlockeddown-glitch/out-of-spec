@@ -356,8 +356,6 @@ func _refresh() -> void:
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
-	for caption: String in extra:
-		_button(_actions, caption, _press_extra.bind(extra[caption]))
 	if card.has("unit"):
 		var entry := FieldPanel.side_by_side(_actions)
 		_number = LineEdit.new()
@@ -380,6 +378,8 @@ func _refresh() -> void:
 				_stops.back().grab_focus()
 			else:
 				_button(_actions, choices[arg], _send.bind(action, arg))
+	for caption: String in extra:
+		_button(_actions, caption, _press_extra.bind(extra[caption]))
 	if Structures.Lots.ROWS.has(quest):
 		# A transparent center still lets a shadow tint the words underneath.
 		var ring := ScopeTheme.focus_box()
