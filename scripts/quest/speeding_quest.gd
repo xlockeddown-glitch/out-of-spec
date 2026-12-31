@@ -68,7 +68,8 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	var wheel: bool = row.stage == "rolled"
 	var target := length_m() if wheel else speed()
 	var slip: float = tape().slip_m if wheel else tape().slip_kmh
-	if value < target - slip or value > target + slip:
+	# The upper end of the wheel range rounds just below its decimal value.
+	if absf(value - target) > slip + 1e-9:
 		return {"right": false, "line": "", "hint": hint(row.stage, value), "hint_bit": HINT}
 	var stage := "turn" if wheel else "speed"
 	return {"right": true, "stage": stage, "found": row.found & ~HINT, "line": line(stage)}
@@ -99,7 +100,7 @@ static func card(row: Dictionary) -> Dictionary:
 			page.lines = [line("turn"), line("speed_q")]
 			page.unit = "km/h"
 		"speed":
-			page.lines = [line("speed")]
+			page.lines = [line("sum"), line("speed")]
 			for pick: String in PICKS:
 				page.choices[pick] = line(pick)
 		"cleared":

@@ -22,6 +22,7 @@ const ALSO: Dictionary[String, String] = {
 	"gerald_underground": "main_farm ui/groundfall_ui olympus_hub",
 	"sorry_bolt": "olympus_hub ui/groundfall_ui",
 	"which_winter": "polar_hub",
+	"nana_was_not_speeding": "main_farm ui/rover_dial",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
