@@ -392,6 +392,8 @@ func visit() -> void:
 	elif Q.offered(GameState) and GameState.side_state[Q.ID].stage == "" and not BedsCase.is_night(GameState.quiet_state):
 		SideCardUI.open_for(_scene, Q.ID, func(row: Dictionary) -> Dictionary:
 			return Q.card(row) if row.stage == "" else {"title": Q.line("title"), "lines": [Q.line("board")]})
+	elif WhichWinterQuest.can_ask(GameState):
+		SideCardUI.open_for(_scene, WhichWinterQuest.ID, WhichWinterQuest.card.bind(true))
 	else:
 		QuietUI.open_for(_scene, "philippa")
 

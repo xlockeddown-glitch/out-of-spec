@@ -417,15 +417,19 @@ static func _before_gerald(farm: Node) -> void:
 	_done(farm, PeasQuest.ID)
 	farm.quest_state[PeasQuest.ID].steps_done = PeasQuest.new().stages()
 	farm.side_state[PeasQuest.ID].merge({"stage": "sown", "pick": "some"}, true)
-	# Ferro asks at the same time, and would take the morning.
-	_done(farm, SorryBoltQuest.ID)
-	farm.quest_state[SorryBoltQuest.ID].steps_done = SorryBoltQuest.new().stages()
-	farm.side_state[SorryBoltQuest.ID].merge({"stage": "tight", "pick": "plank"}, true)
+	farm.zones_unlocked.append(OlympusDepth.ZONE)
 
 
 static func _before_bolt(farm: Node) -> void:
 	_before_peas(farm)
 	farm.zones_unlocked.append(OlympusDepth.ZONE)
+
+
+static func _before_winter(farm: Node) -> void:
+	_before_watches(farm)
+	_done(farm, WatchesQuest.ID)
+	farm.side_state[WatchesQuest.ID].merge({"stage": "chosen", "pick": "card", "wait_until": 2.0}, true)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
 
 
 func _cases() -> Array:
@@ -501,6 +505,7 @@ func _cases() -> Array:
 		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
 		["gerald_underground", _before_gerald, "vote_stage", "settled"],
 		["sorry_bolt", _before_bolt, "vote_stage", "settled"],
+		["which_winter", _before_winter, "beds_stage", "settled"],
 	]
 
 

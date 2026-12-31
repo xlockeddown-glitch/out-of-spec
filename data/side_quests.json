@@ -875,6 +875,48 @@
       "thanks": "FERRO (radio): Thanks for catching my mistake. And thank you, bolts, for holding us up!",
       "push": "Give the swing a push.",
       "again": "Read from the top"
+    },
+    "which_winter": {
+      "title": "Which Winter",
+      "intro": "PHILIPPA: Winifred says she wrote back once. Her whole mailbag fell out of her hopper over the pole {age} winters ago.",
+      "crew": "PHILIPPA: The ice crew found the strap under {bag} layers. That winter her hopper was in pieces in the shop. I thought she was fibbing.",
+      "care": "PHILIPPA: I hardly ever think about it. I did keep the repair bill.",
+      "ask": "Offer to check the ice.",
+      "chat": "Talk about the house.",
+      "go": "PHILIPPA: Look for the tall tube by the core rack at the Polar Caps. I'll keep the radio on.",
+      "near": "Stand by the tall tube at the Polar Caps core rack.",
+      "verb": "Check the ice above the mailbag.",
+      "cost": "A wrong answer takes an hour.",
+      "ice": "Each winter leaves a bright layer of ice with a dusty line on top.",
+      "count": "Start at the arrow. How many lines can you see above the bag, including the thin one?",
+      "miss": "Count the fine line too. We're checking what the crew saw.",
+      "rim": "The metal cap holds the tube shut. Start just below it.",
+      "log": "The crew counted {bag} lines. The log says the great dust storm was {log} winters ago.",
+      "check": "Counting down to the thick red line, how many winters ago would you put the storm?",
+      "first": "The first line is an ordinary dusty one. The storm left a much thicker stripe.",
+      "date": "That's the date in the log. Count every line down to and including the thick one.",
+      "gap": "The storm left line {storm}, but every station recorded it {log} winters ago. Why is the count too high?",
+      "extra": "One line above it isn't a winter.",
+      "late": "The log has the wrong date.",
+      "flip": "The tube is upside down.",
+      "logs": "The pilots kept their own logs. They all agree with the ice crew on the date.",
+      "top": "The crew marked the fresh snow with an arrow before they lifted the core.",
+      "thaw": "One mild week melted the surface. When it froze again it left a thin line with no dust.",
+      "when": "There are {bag} lines above the bag. How many winters ago did it fall?",
+      "all": "That counts the thaw as a whole winter. Leave out the thin line.",
+      "twice": "That leaves out two lines. The thick storm line still marks a winter.",
+      "truth": "PHILIPPA (radio): It fell {age} winters ago. My dear Winifred told the truth all along.",
+      "letter": "YOU: We've got the bag out. There's one letter for you. How would you like it?",
+      "reply": "PHILIPPA: You choose, dear. We do have our weekly argument coming up.",
+      "read": "Read it to her now.",
+      "sealed": "Bring it to her sealed.",
+      "weekly": "Save it for Winifred to read.",
+      "end_read": "PHILIPPA (radio): Thank you for reading it twice. You do her voice beautifully.",
+      "end_sealed": "PHILIPPA (radio): Thank you for leaving it sealed. I haven't opened a letter from her in years. I'll go and find my glasses.",
+      "end_weekly": "PHILIPPA (radio): Thank you for saving it. Now she has to read it to me herself, and I can argue with every line.",
+      "note": "Dear Philippa, I miss you. I tried arguing with the other pilot at lunch, but he agreed with me. Love, Winifred",
+      "kept": "The crew dried and patched the bag. It's the new letter box by the rack. A flag marks the winter it fell.",
+      "again": "Read from the top"
     }
   },
   "big_tunnel": {
@@ -900,5 +942,9 @@
   "swing": {
     "mass_kg": 10, "arm_m": 0.5, "earth_mps2": 9.81, "target_nm": 40, "tolerance_nm": 0.3,
     "stop_m": [-6.1, 20.4], "reach_m": 1.55, "rope_m": 2.1
+  },
+  "winter_core": {
+    "lines": ["dust", "thaw", "storm", "dust", "dust"], "storm_age": 2,
+    "counts": [4, 5, 6], "storms": [1, 2, 3], "ages": [3, 4, 5]
   }
 }

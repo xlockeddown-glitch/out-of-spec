@@ -669,3 +669,10 @@ func test_ferro_sends_us_to_the_olympus_entrance() -> String:
 		if QuestGuide.place_of("sorry_bolt", step) != ("laundry_pod" if step == "asked" else "olympus_pad"):
 			return "Lost the swing at " + step
 	return ""
+
+
+func test_philippas_mailbag() -> String:
+	for step: String in ["asked", "counted", "checked", "why", "dated", "opened"]:
+		if QuestGuide.place_of("which_winter", step) != ("quiet_house_door" if step == "asked" else "polar_pad"):
+			return "Lost the mailbag at " + step
+	return ""

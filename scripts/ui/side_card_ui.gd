@@ -200,7 +200,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID]
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID]
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
@@ -262,7 +262,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < WIDE_ROOM:
+		if host.size.x * beside < (1040.0 if quest == WhichWinterQuest.ID else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
@@ -312,7 +312,7 @@ func _refresh() -> void:
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
-	FieldPanel.set_lines(_lines, lines, "", 18 if _wide else 22)
+	FieldPanel.set_lines(_lines, lines, PlayerText.glue(card.get("explanation", "")), 18 if _wide else 22)
 	if card.has("gauge"):
 		if not _gauge:
 			_gauge = LotGauge.new()
@@ -323,6 +323,12 @@ func _refresh() -> void:
 		_gauge.free()
 		_gauge = null
 	var choices: Dictionary = card.get("choices", {})
+	if card.get("core", false):
+		if _shown.is_empty():
+			var section := preload("res://scripts/ui/winter_section.gd").new()
+			_lines.get_parent().add_child(section)
+			_lines.get_parent().move_child(section, 0)
+		_actions.visible = not choices.is_empty()
 	var action: StringName = card.get("action", &"side_choose")
 	var again: String = card.get("again", "")
 	var shown: Array = [row.stage, action, choices, card.get("unit"), again]

@@ -309,3 +309,10 @@ func test_swing_stages() -> String:
 	if SideCase.rules("sorry_bolt").stages() != ["asked", "loose", "hung", "why", "worked", "tight"]:
 		return "Wrong swing stages."
 	return ""
+
+
+func test_winter_stages() -> String:
+	var rule := SideCase.rules("which_winter")
+	if rule == null or rule.stages() != ["asked", "counted", "checked", "why", "dated", "opened"]:
+		return "Wrong winter stages."
+	return ""
