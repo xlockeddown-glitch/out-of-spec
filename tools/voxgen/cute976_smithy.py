@@ -501,7 +501,8 @@ class Tester(Smith):
         self.spin(PINE, [(.43, 10.03), (.71, 10.26), (.78, 10.66)], (0, 0, -.19))
         self.spin(GOLD, [(.32, 9.8), (.49, 9.92), (.51, 10.13), (.45, 10.21)], (0, 0, -.19))
         self.spin(IRON, [(.145, 9.23), (.24, 9.31), (.24, 9.69), (.39, 9.84)], (0, 0, -.19))
-        self.spin(EDGE, [(0, 8.74), (.066, 8.779), (.175, 9.06), (.171, 9.32)], (0, 0, -.19))
+        self.tip_y = 8.74
+        self.spin(EDGE, [(0, self.tip_y), (.066, 8.779), (.175, 9.06), (.171, 9.32)], (0, 0, -.19))
 
     def screw(self):
         table = np.array([0, 8.04, -.19])
@@ -518,8 +519,10 @@ class Tester(Smith):
         self.spin(OAK, [(0, -.15), (.13, -.11), (.096, .29), (.162, .41), (.13, .51), (0, .56)],
                   wheel+[1.23, 0, 0], 10, I3, "Handwheel", "satin")
         self.spin(STEEL, [(.27, -2.41), (.27, -.52), (.5, -.42)], table, 14, I3, "ScrewTable")
-        a = np.linspace(0, 16*pi, 97)
-        thread = np.c_[.277*np.sin(a), -.61-1.15*a/(16*pi), .277*np.cos(a)]
+        length, turns = 1.15, 8
+        self.thread_pitch = length / turns
+        a = np.linspace(0, turns*tau, 97)
+        thread = np.c_[.277*np.sin(a), -.61-length*a/(turns*tau), .277*np.cos(a)]
         self.put(EDGE, sweep(table+thread, .046, sides=4, normal=(0, 1, 0)), "metal", "ScrewTable")
         self.spin(IRON, [(.33, -.53), (.89, -.36), (.99, -.26), (.98, -.11)], table, 20, I3, "ScrewTable")
         self.spin(EDGE, [(.93, -.19), (1, -.13), (.97, -.025), (.9, 0), (0, 0)], table, 20, I3, "ScrewTable")
@@ -577,6 +580,7 @@ def build():
     tester.lever()
     tester.reference()
     layout[tester.name] = tester.export(9000)
+    layout[tester.name].update(tip_y=tester.tip_y, thread_pitch=tester.thread_pitch)
 
     path = DATA / "smith_models.json"
     temp = path.with_suffix(".json.tmp")

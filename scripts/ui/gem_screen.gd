@@ -162,7 +162,7 @@ func _build(group: StringName, title_words: String, tabs: Array[Array], list_wid
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title.draw.connect(Art.flourish.bind(_title))
 	for i: int in tabs.size():
-		var tab := _button(header, tabs[i][0], tabs[i][1], _turn.bind(i == 1))
+		var tab := _button(header, tabs[i][0], tabs[i][1], _turn_page.bind(i))
 		tab.toggle_mode = true
 		_tabs.append(tab)
 	_close = _button(header, "close", "Close", close)
@@ -295,12 +295,16 @@ func _clear(parent: Control) -> void:
 # --- The two pages ----------------------------------------------------------------
 
 func _turn(check: bool) -> void:
+	_turn_page(int(check))
+
+
+func _turn_page(page: int) -> void:
 	if _busy or _closing:
 		return
-	_check = check
+	_check = page == 1
 	_let_go()
 	for i: int in _tabs.size():
-		_tabs[i].set_pressed_no_signal((i == 1) == check)
+		_tabs[i].set_pressed_no_signal(i == page)
 	_reset()
 	_refresh()
 
@@ -341,15 +345,19 @@ func _list_stones() -> void:
 		if _seen != before:
 			_reset()
 	for i: int in rows.size():
-		var button := _button(_list, "stone:%d" % i, _stone_words(rows[i]), _pick.bind(i))
-		button.icon = Gems.picture_of(rows[i])
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.toggle_mode = true
-		_dress_stone(button, rows[i], i == _index)
-		_stones.append(button)
+		_stone_button(rows[i], i, _stone_words(rows[i]), i == _index)
 	if rows.is_empty():
 		_note(_list, EMPTY)
+
+
+func _stone_button(row: Dictionary, index: int, words: String, selected: bool) -> void:
+	var button := _button(_list, "stone:%d" % index, words, _pick.bind(index))
+	button.icon = Gems.picture_of(row)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.toggle_mode = true
+	_dress_stone(button, row, selected)
+	_stones.append(button)
 
 
 func _pick(index: int) -> void:
