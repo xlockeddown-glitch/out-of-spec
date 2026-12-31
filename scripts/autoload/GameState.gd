@@ -6945,18 +6945,33 @@ func set_lab_coat_color(color_id: String, player_id: String = "") -> String:
 		return "Reach level %s in any skill to pick a lab coat color." % SP811.integer(Cosmetics.LAB_COAT_LEVEL)
 	if not Cosmetics.is_coat_color(color_id):
 		return "Unknown lab coat color."
+	return _set_cloth(player_id, "coat_color", color_id)
+
+
+func set_poncho(color_id: String, player_id: String = "") -> String:
+	if not Cosmetics.has_poncho_unlock(self):
+		return "Ponchos are not available yet."
+	if not Cosmetics.is_poncho(color_id):
+		return "Unknown poncho color."
+	return _set_cloth(_player(player_id), "poncho", color_id)
+
+
+func poncho(player_id: String = "") -> String:
+	var kept: Variant = player_loadouts.get(_player(player_id), {})
+	var id: Variant = kept.get("poncho", "") if kept is Dictionary else ""
+	return str(id) if Cosmetics.is_poncho(id) else ""
+
+
+func _set_cloth(player_id: String, key: String, color_id: String) -> String:
 	if not player_loadouts.has(player_id) and player_loadouts.size() > MAX_KNOWN_GUESTS:
 		return "The farm knows too many players."
-	var current: Dictionary = loadout_of(player_id)
-	if str(current.get("coat_color", "")) == color_id:
+	var entry: Dictionary = _loadout_record(player_id)
+	if entry.get(key, "") == color_id:
 		return ""
-	var entry: Dictionary = { "name": current["name"], "parts": current["parts"] }
-	if color_id != "":
-		entry["coat_color"] = color_id
-	var gear: Array[String] = gear_of(player_id)
-	if not gear.is_empty():
-		entry["gear"] = gear
-	_keep_finishes(entry, player_id)
+	if color_id == "":
+		entry.erase(key)
+	else:
+		entry[key] = color_id
 	player_loadouts[player_id] = entry
 	loadouts_changed.emit()
 	return ""
@@ -7538,7 +7553,7 @@ func loadout_of(player_id: String = "") -> Dictionary:
 	var name_text: Variant = (kept as Dictionary).get("name", "") if kept is Dictionary else ""
 	var raw_coat: Variant = (kept as Dictionary).get("coat_color", "") if kept is Dictionary else ""
 	var coat: String = str(raw_coat) if Cosmetics.is_coat_color(raw_coat) else ""
-	return { "name": Loadout.clean_name(name_text), "parts": Loadout.clean((kept as Dictionary).get("parts", {}) if kept is Dictionary else {}), "coat_color": coat }
+	return { "name": Loadout.clean_name(name_text), "parts": Loadout.clean((kept as Dictionary).get("parts", {}) if kept is Dictionary else {}), "coat_color": coat, "poncho": poncho(player_id) }
 
 
 ## Sets the character's name and parts for `player_id` only (a request carries no
@@ -7554,14 +7569,9 @@ func set_loadout(character_name: String, choice: String, player_id: String = "")
 		return "That is not a loadout."
 	if not player_loadouts.has(player_id) and player_loadouts.size() > MAX_KNOWN_GUESTS:
 		return "The farm knows too many players."
-	var entry: Dictionary = { "name": Loadout.clean_name(character_name), "parts": parts }
-	var prev: Variant = player_loadouts.get(player_id, {})
-	if prev is Dictionary and str((prev as Dictionary).get("coat_color", "")) != "":
-		entry["coat_color"] = str((prev as Dictionary)["coat_color"])
-	var gear: Array[String] = gear_of(player_id)
-	if not gear.is_empty():
-		entry["gear"] = gear  # the shop's gear is not the picker's to take back
-	_keep_finishes(entry, player_id)
+	var entry: Dictionary = _loadout_record(player_id)
+	entry["name"] = Loadout.clean_name(character_name)
+	entry["parts"] = parts
 	if player_loadouts.get(player_id, {}) == entry:
 		return ""
 	player_loadouts[player_id] = entry
@@ -24005,10 +24015,7 @@ func buy_zone_gear(gear_id: String, player_id: String = "") -> String:
 	if credits < cost:
 		return Shuttle.text("belt_gear_short")
 	add_credits(-cost)
-	var entry: Dictionary = { "name": "", "parts": {} }
-	var prev: Variant = player_loadouts.get(who, {})
-	if prev is Dictionary and not (prev as Dictionary).is_empty():
-		entry = (prev as Dictionary).duplicate(true)
+	var entry: Dictionary = _loadout_record(who)
 	var owned: Array[String] = gear_of(who)
 	owned.append(gear_id)
 	entry["gear"] = owned
@@ -24090,15 +24097,6 @@ func wear_finish(finish_id: String, player_id: String = "") -> String:
 func _loadout_record(player_id: String) -> Dictionary:
 	var kept: Variant = player_loadouts.get(player_id, {})
 	return (kept as Dictionary).duplicate(true) if kept is Dictionary and not (kept as Dictionary).is_empty() else { "name": "", "parts": {} }
-
-
-## Carries a player's finishes into a record made anew, those this game doesn't know too.
-func _keep_finishes(entry: Dictionary, player_id: String) -> void:
-	var kept: Variant = player_loadouts.get(player_id, {})
-	if kept is Dictionary:
-		for key: String in [FinishLook.OWNED_KEY] + FinishLook.WORN_KEYS.values():
-			if (kept as Dictionary).has(key):
-				entry[key] = kept[key]
 
 
 func _carried_count(item_id: String) -> int:

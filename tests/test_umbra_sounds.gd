@@ -74,6 +74,8 @@ func test_music_leaves_for_the_dark_and_returns() -> String:
 	var music: Node = load("res://scripts/world/quiet_music.gd").new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(music)
 	music.set_process(false)
+	# Another test's closed menu still counts as open until the screens are looked at again.
+	EverydaySounds._watch_screens()
 	music.stream = load(music._file("moon"))
 	music.left = 100.0
 	music._track = "moon"
