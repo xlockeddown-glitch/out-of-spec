@@ -19,6 +19,8 @@ const TAP: float = 5.0
 var _lens := ShaderMaterial.new()
 var _strip := ShaderMaterial.new()
 var line: int = 1600
+## The host is checking a name, so the line stays where it is.
+var waiting: bool = false
 ## Where the edge is, in thousandths. Below 0: nothing to see.
 var edge: float = -1.0
 var _low: int = Refractometer.num("scale_low")
@@ -68,6 +70,9 @@ func _value_at(y: float) -> int:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if waiting:
+		_dragging = false
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		if event.pressed:

@@ -323,7 +323,7 @@ func test_a_refused_till_is_not_shown() -> String:
 
 ## The actions a script asks for: named in the request itself (either side of an "if ... else"), kept in a
 ## variable that the same function sets, or handed to a function that passes its first argument on.
-## `heirs` is the text of the scripts that extend this one: they may set the variable instead.
+## `heirs` is the text of the scripts that extend this one: they may set the variable or call the function instead.
 static func _asked_in(text: String, heirs: String = "") -> Array[StringName]:
 	var request: RegEx = RegEx.create_from_string(r"FarmCommands\.request(?:\.bind)?\(([^,()\[\]]*)")
 	var literal: RegEx = RegEx.create_from_string(r"&\"(\w+)\"")
@@ -338,7 +338,7 @@ static func _asked_in(text: String, heirs: String = "") -> Array[StringName]:
 				var given: String = r"(?m)^\s*(?:var\s+)?%s\b[^=\n]*=(?!=)(.*)$" % what
 				if passes_on != null:
 					given = r"(?<![\w.])%s\(([^,()\[\]]*)" % passes_on.get_string(1)
-				for found: RegExMatch in RegEx.create_from_string(given).search_all(text if passes_on != null else body + "\n" + heirs):
+				for found: RegExMatch in RegEx.create_from_string(given).search_all((text if passes_on != null else body) + "\n" + heirs):
 					places.append(found.get_string(1))
 			for place: String in places:
 				for found: RegExMatch in literal.search_all(place):
@@ -365,6 +365,9 @@ func test_the_scan_knows_how_a_screen_asks() -> String:
 	var base: String = "func close():\n\tFarmCommands.request(_cancel)"
 	if not _asked_in(base).is_empty() or _asked_in(base, "func _init():\n\t_cancel = &\"dig\"").count(&"dig") != 1:
 		return "A variable that an heir sets must count for its base"
+	var asks: String = "func _ask(action: StringName, args: Array):\n\tFarmCommands.request(action, args)"
+	if _asked_in(asks, "func a():\n\t_ask(&\"dig\", [])").count(&"dig") != 1:
+		return "A command that an heir hands to its base must count"
 	return ""
 
 

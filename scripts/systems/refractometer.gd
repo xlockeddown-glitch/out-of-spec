@@ -77,10 +77,10 @@ static func twin_text(gem: String) -> String:
 	return ""
 
 
-static func calibrated_text(farm: Node) -> String:
-	var day: int = farm.get_sensor(ID).last_cal_day
+static func calibrated_text(farm: Node, id: String = ID, called: String = "refractometer") -> String:
+	var day: int = farm.get_sensor(id).last_cal_day
 	if day < 0:
-		return "The refractometer hasn't been calibrated yet."
+		return "The %s hasn't been calibrated yet." % called
 	var ago: int = maxi(GameClock.get_day_index() - day, 0)
 	return "Last calibrated %s." % ("today" if ago == 0 else "yesterday" if ago == 1 else "%d days ago" % ago)
 
@@ -103,6 +103,8 @@ static func name_gem(farm: Node, who: String, index: int, row_seen: String, gem:
 	if index < 0 or index >= rows.size() or Gems.stamp(rows[index]) != row_seen:
 		return Gems.STALE_TEXT
 	var row: Dictionary = rows[index]
+	if row.has("cut_tenths"):
+		return GemCutting.ALREADY_CUT
 	if not gem in lookalikes(row.gem):
 		return NOT_LIKE
 	var at: float = edge(farm, index_of(row))

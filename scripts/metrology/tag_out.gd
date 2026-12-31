@@ -30,6 +30,8 @@ const STOPS: Dictionary = {
 	"inertial_balance": "No belt samples can be weighed on it. The Larder cannot use it as a reference.",
 	"dose_badge": "No dose can be logged. Your badge still counts, and you can log it when the tag is off.",
 	"refractometer": "No gems can be measured or named. You can still sell your stones.",
+	"carat_balance": "No stones can be weighed. You can still sell your stones.",
+	"facet_gauge": "No stones can be cut. You can still clean them, and you can still sell your stones.",
 	"rover_fuel_gauge": "The fuel readout goes blank, WITH NO LOW FUEL WARNING. The autopilot will not start a route. The rover still drives, and you can still dip the tank.",
 	"pump_meter": "The farm pump is locked. Fuel cans still pour. The meter can still be proved and adjusted.",
 	"robot_joint_encoder": "This robot does no watering, collecting or calibrating. Its other work carries on.",

@@ -729,7 +729,7 @@ func _name_by_hand(root: Window, page: RefractometerUI, row: Dictionary, index: 
 	GameState.get_sensor(Refractometer.ID).error = 0.006
 	page._view.set_line(1523)
 	await _wait()
-	if not page._glass or not _words(page).contains("0.006 too high") or not _words(page).contains("Calibrate it"):
+	if not page._check or not _words(page).contains("0.006 too high") or not _words(page).contains("Calibrate it"):
 		return "The glass page does not say how far off it is: " + _words(page)
 	if page._panel.get_combined_minimum_size().y > RefractometerUI.SHEET.y:
 		return "The glass page is too tall."

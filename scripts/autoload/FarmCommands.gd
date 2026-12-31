@@ -61,7 +61,7 @@ const ACTIONS: Array[StringName] = [
 	&"cave_frost_start", &"cave_frost_finish", &"cave_frost_cancel",
 	&"cave_sieve_start", &"cave_sieve_finish", &"cave_sieve_cancel",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
-	&"sell_fish", &"sell_to_buyer", &"sell_gem", &"name_gem", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
+	&"sell_fish", &"sell_to_buyer", &"sell_gem", &"name_gem", &"weigh_gem", &"clean_gem", &"cut_gem", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
 	&"give_dish",
 	&"fish_bite", &"fish_reel", &"cook_start", &"cook_finish", &"cook_cancel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid",
@@ -378,6 +378,12 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return "Use the hydroponic trays in the dome."
 	if reason == "" and action == &"name_gem" and _farm().place_of(player_id) != ZonePresence.DOME:
 		return Refractometer.NOT_HERE
+	if reason == "" and action == &"weigh_gem" and _farm().place_of(player_id) != ZonePresence.DOME:
+		return CaratBalance.NOT_HERE
+	if reason == "" and action == &"clean_gem" and _farm().place_of(player_id) != ZonePresence.DOME:
+		return GemCutting.CLEAN_NOT_HERE
+	if reason == "" and action == &"cut_gem" and _farm().place_of(player_id) != ZonePresence.DOME:
+		return GemCutting.NOT_HERE
 	if reason == "" and str(action).begins_with("transfer_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, TransferCase.line("not_here"))
 	if reason == "" and str(action).begins_with("credential_") and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -510,12 +516,13 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# Fetch has no quest steps and never wakes a sleeper.
 	if action in [&"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch"]:
 		return _farm().callv(action, passed + [player_id])
-	# Naming a stone moves no quest, and a refused naming changes nothing.
-	if action == &"name_gem":
-		var refused: String = _farm().callv(action, passed + [player_id])
-		if refused == "":
+	# Naming, weighing, cleaning or cutting a stone moves no quest. A refusal changes nothing,
+	# except a cut under the wrong name, which only takes that name off.
+	if action in [&"name_gem", &"weigh_gem", &"clean_gem", &"cut_gem"]:
+		var answered: String = _farm().callv(action, passed + [player_id])
+		if GemCutting.worked(answered):
 			CoopBeds.get_up(player_id)
-		return refused
+		return answered
 	# A sale changes credits. A refused one pays nothing, wakes nobody and updates no quest, but a gem
 	# sold under the wrong name loses that name.
 	if action in [&"sell_to_buyer", &"sell_gem"]:
