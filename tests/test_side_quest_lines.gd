@@ -74,8 +74,8 @@ func _source(quest: String) -> String:
 
 func test_every_quest_line_has_a_caller() -> String:
 	var quests: Dictionary = DataManager.get_value(&"side_quests", "quests")
-	if quests.size() != 20 or not quests.has_all(SideCase.KEYS):
-		return "Expected all twenty side quests."
+	if quests.size() != 21 or not quests.has_all(SideCase.KEYS):
+		return "Expected all twenty-one side quests."
 	if not quests.has_all(BUILT.keys()):
 		return "A line pattern names a quest that no longer exists."
 	for quest: String in quests:

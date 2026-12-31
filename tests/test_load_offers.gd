@@ -377,6 +377,14 @@ static func _before_dipstick(farm: Node) -> void:
 	farm.side_state["the_well_that_wandered"].merge({"stage": "settled", "pick": "share"}, true)
 
 
+static func _before_frostline(farm: Node) -> void:
+	_before_birthday(farm)
+	_done(farm, "eight_months_late")
+	farm.side_state["eight_months_late"].merge({"stage": "rung"}, true)
+	if not farm.lab_gates_kept.has("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
+
+
 static func _before_wrong_stone(farm: Node) -> void:
 	for id: String in ["thirsty_probe", "warmly_dispatch", "masa_public_lease", "masa_sticky_catch",
 			"masa_pulling_to_starboard", "masa_silk_in_the_uplink"]:
@@ -452,6 +460,7 @@ func _cases() -> Array:
 		["nana_says_its_in_tune", _before_tune, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 		["the_wrong_green_stone", _before_wrong_stone, "chet_stage"],
+		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
 	]
 
 

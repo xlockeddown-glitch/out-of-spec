@@ -224,7 +224,8 @@
     "tenants_meeting": { "told": "valles_pad", "swap": "valles_pad", "vigil": "valles_pad", "morning": "valles_pad" },
     "the_missing_floor": { "left": "valles_pad", "why": "valles_pad", "stop": "valles_pad" },
     "elevator_top": { "doze": "valles_pad", "plate": "valles_pad", "seat": "valles_pad" },
-    "opening_day": { "jars": "odile", "poured": "pucker_sound", "clear": "odile", "stocked": "pucker_sound", "q7": "odile" }
+    "opening_day": { "jars": "odile", "poured": "pucker_sound", "clear": "odile", "stocked": "pucker_sound", "q7": "odile" },
+    "the_frostline_clock": {"asked": "b_shift_hatch", "read": "shuttle_terminal", "trip": "shuttle_terminal", "offset": "shuttle_terminal", "set": "shuttle_terminal"}
   },
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},

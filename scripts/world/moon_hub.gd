@@ -12,6 +12,7 @@ const VERB_CHECK_DOSE: String = "Check dose" # [PLACEHOLDER]
 const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 
 var shelter_click: Clickable
+var clock_click: Clickable
 var _hatch_timed_out: bool = false
 
 
@@ -55,6 +56,19 @@ func _pad_look() -> Dictionary:
 
 func _dress_own_props() -> void:
 	FrostlineProps.dress(self, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], SHELTER_AT, _spots()["Board"])
+	clock_click = FrostlineClock.dress(self, _clock_in_reach)
+
+
+func _clock_in_reach() -> bool:
+	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
+		and Vector2(walker.position.x - FrostlineClock.AT.x, walker.position.z - FrostlineClock.AT.z).length() <= REACH_M
+
+
+func _nearby_pick() -> Clickable:
+	if clock_click != null and Clickable.hovered in [null, clock_click] and not RoverController.input_blocked \
+			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(clock_click):
+		return clock_click
+	return super._nearby_pick()
 
 
 func _build_drifters() -> void:

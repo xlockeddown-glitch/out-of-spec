@@ -9,11 +9,12 @@ static var KEYS: Array[String] = [
 	"twelve_hundred_tall", "the_goat_ate_the_small_print", "nine_out_of_ten", "the_hill_breathes",
 	"geralds_thirty", "eight_months_late", "seven_watches", "a_small_cloud", "the_tray_that_stood_still",
 	"soup_for_a_spider", "the_well_that_wandered", "the_honest_dipstick", "colder_said_the_robot",
-	"nana_says_its_in_tune", "soup_for_two", "the_wrong_green_stone",
+	"nana_says_its_in_tune", "soup_for_two", "the_wrong_green_stone", "the_frostline_clock",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
 	"the_wrong_green_stone": preload("res://scripts/quest/wrong_stone_quest.gd"),
+	"the_frostline_clock": preload("res://scripts/quest/frostline_clock_quest.gd"),
 	"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd"),
 	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
 	"geralds_thirty": preload("res://scripts/quest/peas_quest.gd"),

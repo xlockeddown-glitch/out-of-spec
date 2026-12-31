@@ -234,6 +234,15 @@ func test_every_survey_step_leads_back_to_the_shuttle() -> String:
 	return ""
 
 
+func test_frostline_sends_us_from_b_shift_to_the_shuttle() -> String:
+	if QuestGuide.place_of(FrostlineClockQuest.ID, "asked") != "b_shift_hatch":
+		return "Wendell should be in B Shift."
+	for step: String in ["read", "trip", "offset", "set"]:
+		if QuestGuide.place_of(FrostlineClockQuest.ID, step) != "shuttle_terminal":
+			return "The trip should start at the shuttle."
+	return ""
+
+
 func test_new_spots_are_where_the_things_are() -> String:
 	var farm: Node = FarmScene.instantiate()
 	var probe: Vector3 = (farm.get_node("WorldView/WorldViewport/World/SoilProbeModel") as Node3D).position

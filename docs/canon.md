@@ -159,6 +159,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | The Honest Dipstick | Roz | Edda sits with her new stick. The numbers are unevenly spaced. |
 | The Wrong Green Stone | Dr. Lin | Chet sells gems off a refractometer too, and Dr. Lin keeps a tidestone brooch. |
 | Soup for Two | Chet | Chet keeps the bread, the lemon or the good spoons in the hut. |
+| The Clock at Frostline Base | Wendell | The base clock keeps a card, a label, or a second clock beside it. |
 
 ## Status palette
 

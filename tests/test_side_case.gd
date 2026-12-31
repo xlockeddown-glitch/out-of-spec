@@ -240,6 +240,13 @@ func test_tune_stages_survive_the_book() -> String:
 			return why
 	return ""
 
+func test_frostline_saved_stages() -> String:
+	var rule: SideRules = SideCase.rules("the_frostline_clock")
+	if rule == null or rule.stages() != ["asked", "read", "trip", "offset", "set", "ahead", "heard", "pair"]:
+		return "The Frostline clock needs all five stages and three endings."
+	return ""
+
+
 func test_no_real_quests() -> String:
 	if SideCase.rules("soup_for_a_spider") == null or SideCase.problem({"soup_for_a_spider": {"stage": "asked"}}, null) != "":
 		return "Missing soup rules or first stage."
