@@ -57,6 +57,7 @@ static func build(scene: WalkAreaScene) -> void:
 	room._show_tower()
 	GameState.brick_tower_changed.connect(room._on_tower_changed)
 	GameState.walk_areas_changed.connect(room._on_tower_changed.unbind(1))
+	GameState.cooking_changed.connect(room._on_tower_changed)  # tells a guest that the stock of bricks changed
 
 
 func _talk(who: String) -> void:

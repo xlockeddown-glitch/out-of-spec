@@ -349,7 +349,7 @@ const ROWS: Array[Dictionary] = [
 	{"site": "rover fuel", "checks": ["far", "nobody"], "args": [], "actions": [
 		&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge",
 	]},
-	{"site": "area", "checks": ["far", "nobody", "place"], "closed": [&"walk_mine_node", &"lay_brick"], "actions": {
+	{"site": "area", "checks": ["far", "nobody", "place"], "closed": [&"walk_mine_node"], "actions": {
 		&"walk_mine_node": ["nodes"], &"mine_start": ["nodes"], &"loot_walk_cache": ["caches"], &"pull_walk_lever": ["levers"],
 		&"turn_walk_valve": ["valves"], &"step_walk_plate": ["plates"], &"pull_walk_switch": ["pair_switches"],
 		&"use_walk_piece": ["pieces"], &"throw_walk_breaker": ["breakers"], &"enter_walk_keypad": ["keypads"],
@@ -1245,6 +1245,7 @@ func _dome_reason(row: Dictionary, fallback: String) -> String:
 
 func _area_target(farm: Node, action: StringName, objects: String) -> Dictionary:
 	if action == &"lay_brick":
+		farm.walk_collectibles[Hairbreadth.BRICK] = 1
 		var town := WalkArea.get_area(Hairbreadth.ID)
 		return {"args": [town.id, objects], "near": town.cell_to_world(Hairbreadth.CELLS[objects]), "far": town.cell_to_world(town.spawn_cell), "id": town.id}
 	for id: String in WalkArea.ids():

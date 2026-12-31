@@ -152,6 +152,10 @@ func test_laying_a_brick_in_the_town_shows_it() -> String:
 		spot[0].call()
 		if not town._hint.text.begins_with(Tower.NO_BRICKS) or not H.SEE.tower in spot[1].hint:
 			return "Without bricks: '%s', '%s'." % [town._hint.text, spot[1].hint]
+		GameState.walk_collectibles[H.BRICK] = 2
+		GameState.cooking_changed.emit()  # all a guest hears when someone picks up a brick
+		if not "you have 2" in spot[1].hint:
+			return "With two new bricks the tower says '%s'." % spot[1].hint
 		_set_tower(GameState, {"laid": Tower.wanted(), "day": 1, "today": 1})
 		GameState.walk_collectibles[H.BRICK] = 3
 		GameState.brick_tower_changed.emit()
