@@ -242,7 +242,7 @@ func _card(scene: WalkAreaScene, wall: MaybeRoom, pad: bool) -> String:
 				if not pad:
 					page._number.text = "17"
 					var why: String = GameState.farm_from_dict(earlier)
-					if why != "" or page._number.text != "" or page._shell.note.text != "" or page._said.back() != SoupQuest.line("cost"):
+					if why != "" or page._number.text != "" or page._shell.note.text != "" or page._said.has(PlayerText.glue(hint)):
 						return "Earlier save kept a draft or hint. " + why
 					tray.cloud._go(scene, SPOT)
 			page._hold_until = 0

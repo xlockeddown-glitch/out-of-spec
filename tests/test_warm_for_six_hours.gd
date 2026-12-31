@@ -213,6 +213,12 @@ func test_fizz_keeps_his_other_talk_and_the_quest_key() -> String:
 		page = hub.get_child(-1) as SideCardUI
 		if page == null:
 			return "Fizz did not ask again."
+		hub._fizz_asked = GlowQuest.ID  # As if his last talk was the quest before this one.
+		page.free()
+		rounds._talk(hub, "fizz", 15.5)
+		page = hub.get_child(-1) as SideCardUI
+		if page == null:
+			return "A new quest had to wait for a second talk."
 		page._hold_until = 0
 		page._stops.back().pressed.emit()
 		if GameState.side_state[ID].stage != "asked":

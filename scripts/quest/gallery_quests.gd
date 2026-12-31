@@ -171,7 +171,6 @@ static func card(row: Dictionary, spot: String = "A", farm: Node = GameState) ->
 		if heard.size() >= 2 and row.value >= 1 and row.value <= 9:
 			lines.append(hint(row, row.value, farm))
 		if spot.is_valid_int():
-			lines.append(line("hour"))
 			page.action = &"side_answer"
 			page.choices = {float(spot): line("look")}
 	else:

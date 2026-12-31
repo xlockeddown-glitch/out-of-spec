@@ -69,7 +69,8 @@ const WRONG_DAYS: float = 1.0 / GameClock.HOURS_PER_DAY
 
 ## A page's title. When the page asks a question, it also warns that a wrong answer takes an hour.
 static func titled(title: String, page: Dictionary) -> String:
-	var asks: bool = page.has("unit") or page.get("action") == &"side_answer" or page.get("cost", false)
+	var asks: bool = page.has("unit") or page.get("cost", false) \
+		or (page.get("action") == &"side_answer" and not page.get("choices", {}).is_empty())
 	return PlayerText.glue(title + ("    " + words("cost") if asks else ""))
 
 static func _static_init() -> void:

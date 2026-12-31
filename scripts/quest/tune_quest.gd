@@ -138,7 +138,8 @@ static func card(row: Dictionary, farm: Node = GameState) -> Dictionary:
 	else:
 		lines.append(line("count" if bit == 0 else "spoon"))
 		lines.append(line("question" if bit == 0 else "what"))
-		lines.append(hint(farm, bit, row.value) if row.found & HINT else GalleryQuests.line("hour"))
+		if row.found & HINT:
+			lines.append(hint(farm, bit, row.value))
 		if bit == 0:
 			page.unit = ""
 		else:

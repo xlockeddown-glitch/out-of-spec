@@ -114,7 +114,8 @@ static func card(row: Dictionary) -> Dictionary:
 	else:
 		lines.assign([line("named"), line("told"), line("brake")])
 		page.unit = line("per_minute")
-	lines.append(hint(row.stage, row.value) if missed else line("cost"))
+	if missed:
+		lines.append(hint(row.stage, row.value))
 	return page
 
 static func talk(scene: WalkAreaScene, who: String) -> void:

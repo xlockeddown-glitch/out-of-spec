@@ -302,3 +302,18 @@ func test_older_questions_warn_about_the_hour() -> String:
 		page.free()
 	GameState.side_state = held
 	return why
+
+
+## A page with nothing to answer must not talk about a wrong answer.
+func test_pages_without_a_question_do_not_warn() -> String:
+	var row: Dictionary = SideCase.EMPTY.duplicate(true)
+	var asked := 0
+	for stage: String in GoatPrint.STAGES:
+		row.stage = stage
+		for station: int in 7:
+			var card: Dictionary = GoatPrint.card(row, station)
+			var asks: bool = card.action == &"side_answer" and not card.choices.is_empty()
+			asked += int(asks)
+			if SideCase.titled(card.title, card).contains(PlayerText.glue(SideCase.words("cost"))) != asks:
+				return "The goat's page %d at %s has the wrong title." % [station, stage]
+	return "" if asked > 0 and asked < GoatPrint.STAGES.size() * 7 else "The goat asked %d times." % asked

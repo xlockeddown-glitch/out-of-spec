@@ -43,7 +43,7 @@ const ZipLine := preload("res://scripts/world/zip_line.gd")
 ## Fizz has told this visit about his ten customers.
 var _fizz_boasted: bool = false
 ## Fizz brings up a waiting quest on every other talk, so that the rest of his talk can still be heard.
-var _fizz_asked: bool = false
+var _fizz_asked: String = ""  ## The quest he offered last time, or "" if you just chatted.
 var _heard_stops: Dictionary[String, bool] = {}
 var zip_line := ZipLine.new()
 var survey := FizzStand.new()
@@ -560,8 +560,9 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 		var warmer: bool = WarmerQuest.offered(GameState) and GameState.side_state[WarmerQuest.ID].stage == ""
 		if (glow or warmer) and QuestsUI.other_panel_open(get_tree()):
 			return
-		_fizz_asked = (glow or warmer) and not _fizz_asked
-		if _fizz_asked:
+		var offer: String = GlowQuest.ID if glow else (WarmerQuest.ID if warmer else "")
+		_fizz_asked = "" if offer == _fizz_asked else offer
+		if _fizz_asked != "":
 			if glow:
 				GlowQuest.open(self, false)
 			else:
