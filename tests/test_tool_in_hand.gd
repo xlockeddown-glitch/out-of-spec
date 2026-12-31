@@ -150,6 +150,8 @@ func test_each_hand_use_releases_the_tool_again() -> String:
 			["ride", CoopWalkers.rolling, FirstWheels.BOARD],
 			["passenger", CoopWalkers.riding, "field"],
 			["driver", CoopWalkers.driving, true],
+			["kite", GameState.kite_air, {"id": "diamond", "start": now, "day": 0, "side": 0, "height": 0}],
+			["gnat jar", GameState.gnat_jars, {"day": 0, "mask": 0, "seen": 0}],
 		]
 		var missed: Array[String] = []
 		for check: Array in checks:
@@ -159,6 +161,11 @@ func test_each_hand_use_releases_the_tool_again() -> String:
 			states.erase(_who)
 			if not hidden or not _tick():
 				missed.append(check[0])
+		_walker.both_hands_held = true
+		var held := not _tick()
+		_walker.both_hands_held = false
+		if not held or not _tick():
+			missed.append("both hands")
 		CoopBeds.in_bed.append(_who)
 		var asleep := not _tick()
 		CoopBeds.in_bed.erase(_who)

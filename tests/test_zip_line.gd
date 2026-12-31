@@ -90,6 +90,8 @@ func _interrupt(hub: HullabalooHub, left: Array[String], reason: String) -> Stri
 			var loose: String = _handle_problem(hub)
 			if loose != "":
 				return loose
+	if hub.walker.model._free_glove():
+		return "A carried tool stayed in the glove that holds the bar."
 	if hub.zip_line.drawn_at.is_equal_approx(home):
 		return "The handle stayed behind."
 	var at: float = hub.zip_line._time
@@ -112,6 +114,8 @@ func _interrupt(hub: HullabalooHub, left: Array[String], reason: String) -> Stri
 		"exit": hub.get_parent().remove_child(hub)
 	if not hub.zip_line.drawn_at.is_equal_approx(home):
 		return "The handle did not come back for the next rider on %s." % reason
+	if hub.walker.model.both_hands_held:
+		return "The gloves stayed busy after the ride on %s." % reason
 	return "" if _grounded(hub) else "Left in the air or outside the map on " + reason
 
 ## From the camera the tower stands before the grip, so a mouse on the grip rests on the tower.

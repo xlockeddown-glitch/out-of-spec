@@ -104,6 +104,8 @@ var _digging: Dictionary = {}
 var _pick: MeshInstance3D
 var _mining := false
 var _tool: HandTool
+## Something outside the model has both gloves, such as the zip line's bar.
+var both_hands_held := false
 var _find_piece: MeshInstance3D
 var _fluff: MeshInstance3D
 var bath_at := Vector3.INF
@@ -359,12 +361,12 @@ class HandTool extends SmithToolModel:
 
 
 func _free_glove() -> bool:
-	return not (_seated or _mounted or _lying or _petting or _motion.shows_meter() or _motion.carries
+	return not (both_hands_held or _seated or _mounted or _lying or _petting or _motion.shows_meter() or _motion.carries
 		or not _digging.is_empty() or not _gather.is_empty() or not marble_turn.is_empty()
 		or (_cup and _cup.visible) or (_pole and _pole.visible) or (_finder and _finder.visible)
 		or _carrier in CoopBeds.in_bed or _carrier in CoopWalkers.driving or _carrier in CoopWalkers.riding
 		or _carrier in CoopWalkers.rolling or _carrier in CoopWalkers.gathering or _carrier in CoopWalkers.bath_poses
-		or CoopWalkers.hands_busy(_carrier))
+		or GameState.kite_air.has(_carrier) or GameState.gnat_jars.has(_carrier) or CoopWalkers.hands_busy(_carrier))
 
 
 func _refresh_tool() -> void:
