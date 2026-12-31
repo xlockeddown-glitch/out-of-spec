@@ -669,6 +669,6 @@
   "big_tunnel": {
     "marks": ["Door", "Boot", "Whale", "Lunch"],
     "forward": [40, 95, 148], "back": [220, 283, 320], "guess": 150, "tolerance": 0.5,
-    "door_m": [-6.75, 17.0], "leg_m": 3.45, "reach_m": 1.65, "board_m": [-10, 21.6]
+    "door_m": [-5.45, 13.5], "leg_m": 3.45, "reach_m": 1.65, "board_m": [-10, 22.4]
   }
 }

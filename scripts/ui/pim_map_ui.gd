@@ -67,9 +67,13 @@ func _fit() -> void:
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	var page := Q.card(row, mark)
-	_shell.note.text = page.hint
-	_shell.footer.visible = page.hint != ""
-	if _shown == [row.stage, row.found & Q.ALL, row.pick]:
+	var same: bool = _shown == [row.stage, row.found & Q.ALL, row.pick]
+	# News that leaves this page as it was must not wipe a message the player is reading.
+	if not same or page.hint != _notice:
+		_notice = page.hint
+		_shell.note.text = page.hint
+		_shell.footer.visible = page.hint != ""
+	if same:
 		return
 	if not _shown.is_empty():
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS

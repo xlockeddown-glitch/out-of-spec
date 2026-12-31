@@ -26,6 +26,13 @@ static func offered(farm: Node) -> bool:
 	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID) and QuestEngine.is_done(farm, GalleryQuests.ID) \
 		and OlympusDepth.ZONE in farm.zones_unlocked
 
+static func can_ask(farm: Node) -> bool:
+	return offered(farm) and farm.side_state[ID].stage == ""
+
+## Whether E at Pim asks about the map. An open breakfast log comes first unless this quest is pinned.
+static func takes_talk(farm: Node) -> bool:
+	return can_ask(farm) and (not BreakfastCase.has_log(farm) or QuestPin.pinned() == ID)
+
 static func bearing() -> int:
 	return int(tune().back[WHALE]) - 180
 

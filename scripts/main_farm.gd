@@ -1682,12 +1682,12 @@ func _second_target() -> Dictionary:
 		if at.distance_to(ballast) > SecondCase.REACH_M:
 			return {}
 		use = SecondCase.use_at(GameState.second_state, ballast)
-	if use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
-		use.second = "breakfast"
-		use.verb = BreakfastCase.line("verb")
-	elif use.who == BreakfastCase.KEEPER and PimMapQuest.offered(GameState) and GameState.side_state[PimMapQuest.ID].stage == "":
+	if use.who == BreakfastCase.KEEPER and PimMapQuest.takes_talk(GameState):
 		use.second = "map"
 		use.verb = PimMapQuest.line("verb")
+	elif use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
+		use.second = "breakfast"
+		use.verb = BreakfastCase.line("verb")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "second": use["second"], "who": use["who"]}
 
 
