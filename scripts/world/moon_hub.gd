@@ -14,6 +14,7 @@ const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 var shelter_click: Clickable
 var clock_click: Clickable
 var lamp_click: Clickable
+var pea_click: Clickable
 var _hatch_timed_out: bool = false
 
 
@@ -74,6 +75,26 @@ func _dress_own_props() -> void:
 			_toast(GlowQuest.line("printed"))
 		else:
 			GlowQuest.open(self, true))
+	add_child(preload("res://scripts/world/pea_lamp.gd").new())
+	var stand := PeaLampQuest.stop()
+	add_child(_label("PLANT LAMPS", stand + Vector3.UP * 3.85))
+	var check := PeaLampQuest.line("verb")
+	pea_click = _clickable(Clickable.new(), stand + Vector3.UP * 1.6, Vector3(3.2, 3.2, 1.4), check, check, _near_pea)
+	pea_click.rotation_degrees.y = 45
+	pea_click.clicked.connect(func() -> void:
+		if not _near_pea():
+			_toast(PeaLampQuest.line("near"))
+		elif GameState.side_state[PeaLampQuest.ID].stage == "":
+			_toast(PeaLampQuest.line("idle"))
+		else:
+			SideCardUI.open_for(self, PeaLampQuest.ID, PeaLampQuest.card))
+
+
+func _near_pea() -> bool:
+	if walker == null or _busy or _leaving or hatch_pending or _hint_asleep:
+		return false
+	var offset := walker.position - PeaLampQuest.stop()
+	return Vector2(offset.x, offset.z).length() <= PeaLampQuest.tune().reach_m
 
 
 func _near_lamps() -> bool:
@@ -87,7 +108,7 @@ func _clock_in_reach() -> bool:
 
 
 func _nearby_pick() -> Clickable:
-	for pick: Clickable in [clock_click, lamp_click]:
+	for pick: Clickable in [clock_click, lamp_click, pea_click]:
 		if pick != null and Clickable.hovered in [null, pick] and not RoverController.input_blocked \
 				and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(pick):
 			return pick
