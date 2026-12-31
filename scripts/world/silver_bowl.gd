@@ -28,10 +28,15 @@ func _ready() -> void:
 	_digits.outline_size = 0
 	add_child(_digits)
 	var steam := MaybeShed.Puffs.new()
-	steam.position = BOWL + Vector3(-0.16, 0.38, 0.14)
-	steam.scale = Vector3.ONE * 0.35
+	steam.position = BOWL + Vector3(-0.1, 0.36, 0.3)
+	steam.scale = Vector3.ONE * 0.24
 	for x: float in [-0.06, 0.06, 0.0]:
 		steam.add_puff(Vector3(x, 0, 0), A.EYE_SHINE)
+	# Thin enough to see the silver through it.
+	var mist := TunnelLook.flat_mat_unique(Color(A.EYE_SHINE, 0.45))
+	mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for puff: Node in steam.get_children():
+		(puff as MeshInstance3D).material_override = mist
 	add_child(steam)
 	GameState.side_changed.connect(_refresh)
 	_refresh()
