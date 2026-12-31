@@ -192,6 +192,9 @@ func _run_tests() -> void:
 		# Nor may it leave a setting, or a model, mesh or layout that the next file would be drawn with.
 		_reset_settings()
 		LookHelper.forget_models()
+		# Nor the title's screen keys: their PhoneZoom would grow the next file's pages on a
+		# small window, and whether it did would depend on which files share a group.
+		await _drop_screen_keys()
 		var script: GDScript = load(dir.path_join(file)) as GDScript
 		if script == null or not script.can_instantiate() or script.get_instance_base_type() != &"RefCounted":
 			print("FAIL %s: expected a loadable RefCounted script" % file)
@@ -262,6 +265,16 @@ static func _stale_look_argument(args: PackedStringArray) -> String:
 		if arg.trim_prefix("--").begins_with("cute_look"):
 			return "'%s' is gone: there is one look and no switch for it. Leave the argument out." % arg
 	return ""
+
+
+func _drop_screen_keys() -> void:
+	var settings: GDScript = load("res://scripts/game_settings.gd") as GDScript
+	var keys: Variant = settings.get(&"_screen_keys")
+	if is_instance_valid(keys):
+		# Queued, so one still waiting to be added is added first.
+		(keys as Node).queue_free()
+		settings.set(&"_screen_keys", null)
+		await process_frame
 
 
 ## Every setting back to a new player's, in files of the runner's own.
