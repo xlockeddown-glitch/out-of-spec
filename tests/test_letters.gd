@@ -39,7 +39,7 @@ const NOT_SAID: Array[String] = [
 	"XP CERTIFICATE: 25 XP in a skill of your choice.",
 	"FORECAST: dust tomorrow.",
 	"OIRM: Ice core loaded on the drop pod. Fee 50 CR. Certified return on the day 65 pod.",
-	"AUD-1T: Departing. Please remain compliant in our absence.",
+	"AUD-1T: This unit is leaving now. Please remain compliant while we are away.",
 	"BRAM: Your wheel nuts are due a re-torque. Bring the rover by my bay when you pass.",
 	"BRAM: Bulk fuel order logged (100 L for 60 CR). Delivery arrives tomorrow morning.",
 	"BRAM: Delivered 100 L to the farm fuel tank.",

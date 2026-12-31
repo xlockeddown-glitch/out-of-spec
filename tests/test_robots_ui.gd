@@ -296,7 +296,7 @@ func test_open_close_esc_and_owned_robots() -> String:
 			problem = "Opening should show the panel and match funds: '%s'" % ui._funds.text
 		elif not _has_text(ui, "Trellis TR-1: released"):
 			problem = "Open panel should show released TR-1: %s" % [_row_texts(ui)]
-		elif not _has_text(ui, "Trellis TR-2: assembling, ready the morning of day"):
+		elif not _has_text(ui, "Trellis TR-2: being assembled, ready on the morning of day"):
 			problem = "Open panel should show assembling TR-2: %s" % [_row_texts(ui)]
 
 	# Ordinary key must leave the panel open.
@@ -341,8 +341,8 @@ func test_open_close_esc_and_owned_robots() -> String:
 		GameState.robots.clear()
 		GameState._sync_robot_sensors(GameState.robots)
 		var empty_loom: RobotsUI = _open_ui(true)
-		if not _has_text(empty_loom, "No released robots."):
-			problem = "Empty cards_only mode should say 'No released robots.'"
+		if not _has_text(empty_loom, "You have no released robots yet."):
+			problem = "Empty cards_only mode should say 'You have no released robots yet.'"
 		_close_ui(empty_loom)
 
 	_put_back(held)

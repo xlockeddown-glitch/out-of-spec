@@ -5719,7 +5719,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	if drop_pod_present and GameClock.elapsed_days >= _drop_pod_departure_at:
 		drop_pod_present = false
 		drop_pod_changed.emit(false)
-		post_phone("AUD-1T: Departing. Please remain compliant in our absence.")
+		post_phone("AUD-1T: This unit is leaving now. Please remain compliant while we are away.")
 	_end_due_trips()
 	_tick_expeditions()
 	_tick_recall()
@@ -8072,7 +8072,7 @@ func build_robot(frame_id: String, player_id: String = "") -> String:
 		"done_day": GameClock.get_day_index() + maxi(int(frame.get("assembly_days", 1)), 1),
 		"ordered_by": player_id,
 	}
-	post_phone("ROBOT: %s is being assembled, ready the morning of day %s." % [
+	post_phone("ROBOT: %s is being assembled. It will be ready on the morning of day %s." % [
 		robots[id]["name"], SP811.integer(robots[id]["done_day"])])
 	robots_changed.emit()
 	return ""
@@ -8898,12 +8898,12 @@ func _update_interlock(robot_id: String) -> void:
 		if was_stopped:
 			robot["holding"] = false
 			robot["override"] = false
-			post_phone("ROBOT: %s: all sensors in %stolerance. Interlock armed." % [robot["name"],
-				"use in " if robot_sensor_ids(robot_id).any(is_tagged) else ""])
+			post_phone("ROBOT: All of %s's sensors %sare in tolerance. Its interlock is armed again." % [robot["name"],
+				"in use " if robot_sensor_ids(robot_id).any(is_tagged) else ""])
 			robots_changed.emit()
 	elif not was_stopped:
 		robot["holding"] = true
-		post_phone("ROBOT: %s has stopped work: %s out of tolerance. Calibrate what is out and it starts again." % [robot["name"], robot_bad_sensor_names(robot_id)])
+		post_phone("ROBOT: %s has stopped work: %s out of tolerance. Calibrate whatever is out, and it will start again." % [robot["name"], robot_bad_sensor_names(robot_id)])
 		robots_changed.emit()
 
 
@@ -8916,9 +8916,9 @@ func set_interlock_override(robot_id: String, on: bool, player_id: String = "") 
 		return problem
 	var robot: Dictionary = robots[robot_id]
 	if on and not is_robot_holding(robot_id):
-		return "%s is not holding." % robot["name"]
+		return "%s hasn't stopped work, so there is nothing to override." % robot["name"]
 	if not on and not is_interlock_overridden(robot_id):
-		return "%s's interlock is armed." % robot["name"]
+		return "%s's interlock is already armed." % robot["name"]
 	robot["override"] = on
 	robot["holding"] = not on and not robot_out_of_tolerance(robot_id).is_empty()
 	var override_day_changed: bool = false
@@ -8929,7 +8929,7 @@ func set_interlock_override(robot_id: String, on: bool, player_id: String = "") 
 		if last_interlock_override_day != today:
 			last_interlock_override_day = today
 			override_day_changed = true
-	post_phone("ROBOT: %s: interlock %s." % [robot["name"], "OVERRIDDEN" if on else "armed"])
+	post_phone("ROBOT: %s's interlock is %s." % [robot["name"], "OVERRIDDEN" if on else "armed again"])
 	robots_changed.emit()
 	if override_day_changed:
 		oirm_changed.emit()
@@ -10164,7 +10164,7 @@ func _run_audit(day: int) -> void:
 		drop_pod_present = true
 		drop_pod_changed.emit(true)
 	else:
-		post_phone("AUD-1T: Departing. Please remain compliant in our absence.")
+		post_phone("AUD-1T: This unit is leaving now. Please remain compliant while we are away.")
 	# Every reading, certificate and chain is on the report's own page (AuditReportUI). The phone
 	# keeps few lines, so it says only what failed, and what was let be.
 	for line: Dictionary in report["lines"]:
