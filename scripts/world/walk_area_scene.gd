@@ -244,6 +244,10 @@ func _ready() -> void:
 		_torch.visible = false
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 		NumberNoughtRoom.build(self)
+	if area.id == CircusTank.ID:
+		_torch.visible = false
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+		CircusTankRoom.build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:

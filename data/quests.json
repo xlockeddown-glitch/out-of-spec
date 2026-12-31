@@ -2846,6 +2846,27 @@
           "check": "side_stage", "quest": "wendells_ruler", "is": ["kept"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Juniper drew a bird by the new mark. Thank you for checking my figures."}
+    },
+    {
+      "id": "mind_the_net", "kind": "story", "giver": "zaza", "title": "Mind the Net", "scope": "farm",
+      "side": true, "queue": true, "gates": {"lab_level": 10},
+      "offer": {"when": "always"},
+      "offer_line": "This is Zaza Tolliver from the circus tank by the landing field. Would you come and watch us practice?",
+      "steps": [
+        {"id": "asked", "text": "Ask Zaza about the net in the circus tank by the landing field.",
+          "check": "side_stage", "quest": "mind_the_net", "is": ["asked", "dropped", "safe", "seen", "told", "done"]},
+        {"id": "dropped", "text": "Drop the sandbag into the net.",
+          "check": "side_stage", "quest": "mind_the_net", "is": ["dropped", "safe", "seen", "told", "done"]},
+        {"id": "safe", "text": "Work out how many centimeters the net stretched down.",
+          "check": "side_stage", "quest": "mind_the_net", "is": ["safe", "seen", "told", "done"]},
+        {"id": "seen", "text": "Watch all four tries from the ring.",
+          "check": "side_stage", "quest": "mind_the_net", "is": ["seen", "told", "done"]},
+        {"id": "told", "text": "Work out where Bruno was each time.",
+          "check": "side_stage", "quest": "mind_the_net", "is": ["told", "done"]},
+        {"id": "done", "text": "Tell the Tollivers what you saw.",
+          "check": "side_stage", "quest": "mind_the_net", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you for watching us. Bruno ate two dinners tonight. Come and see us practice whenever you like."}
     }
   ],
   "keepsakes": [

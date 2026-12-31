@@ -1,0 +1,322 @@
+class_name CircusTankRoom
+extends Node3D
+## Inside the circus tank (slice 1030). Draws the room, and shows each new try to everybody in it:
+## the saved book says which tries were watched, and CatchAct says what each one looks like.
+## The act itself is only a picture. It ends or is skipped without changing anything.
+
+const ACT_HEIGHT_M: float = 8.4
+const ACT_CALM_HEIGHT_M: float = 10.0
+const BAG_TRY: int = -1
+const AFTER_S: float = 0.5
+
+var stage := CatchStage.new()
+var act: ActView
+var _scene: WalkAreaScene
+var _zaza: NpcFigure
+var _east: Array[Node3D] = []
+var _time: float = 0.0
+var _found: int = 0
+var _was: String = ""
+
+
+## The screen while a try is shown: a caption and one button. It holds the walker still like any page.
+class ActView extends CanvasLayer:
+	signal over
+	var shows: Array[int] = []
+	var t: float = 0.0
+	var landed: bool = false
+	var camera: IsoCamera
+	var skip: Button
+	var caption: Label
+	var _blocked: bool = false
+	var _held_until: int = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
+
+	func _ready() -> void:
+		layer = 80
+		_blocked = RoverController.input_blocked
+		RoverController.input_blocked = true
+		var host := Control.new()
+		host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(host)
+		host.add_to_group(QuestsUI.MODAL_GROUP)
+		var plate := PanelContainer.new()
+		plate.add_theme_stylebox_override(&"panel", ScopeTheme.chip_box(ScopeTheme.GLASS_LINE))
+		plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 20)
+		plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		host.add_child(plate)
+		caption = ScopeTheme.label("", ScopeTheme.INK, 24)
+		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
+		plate.add_child(caption)
+		skip = ScopeTheme.button(MindTheNetQuest.line("skip"), 24)
+		skip.custom_minimum_size = Vector2(150, 64)
+		skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+		skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		skip.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		skip.pressed.connect(next)
+		host.add_child(skip)
+		skip.grab_focus()
+		show_name()
+
+	func show_name() -> void:
+		var attempt: int = shows[0]
+		caption.text = MindTheNetQuest.line("dropping" if attempt == BAG_TRY else "try_name_%d" % attempt)
+
+	func next() -> void:
+		t = 0.0
+		landed = false
+		shows.pop_front()
+		if shows.is_empty():
+			over.emit()
+		else:
+			show_name()
+
+	func _input(event: InputEvent) -> void:
+		if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or Controls.for_notes(event):
+			return
+		# The press that chose this try is often still down.
+		if event.is_action_pressed(&"ui_accept") or event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"interact"):
+			if Time.get_ticks_msec() >= _held_until and not event.is_echo():
+				next()
+		if is_inside_tree():
+			get_viewport().set_input_as_handled()
+
+	func _exit_tree() -> void:
+		RoverController.input_blocked = _blocked
+
+
+static func build(scene: WalkAreaScene) -> CircusTankRoom:
+	var room := CircusTankRoom.new()
+	room.name = "CircusTank"
+	room._scene = scene
+	scene._root.add_child(room)
+	room._furnish()
+	var area: WalkArea = scene.area
+	for spot: String in CircusTank.CELLS:
+		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), CircusTank.line(spot)]
+		scene._click(area.cell_to_world(CircusTank.CELLS[spot]), hint, room.use.bind(spot), "circus:" + spot, true)
+	GameState.side_changed.connect(room._changed)
+	GameState.farm_loaded.connect(room._forget)
+	room._forget()
+	return room
+
+
+func _furnish() -> void:
+	var props := CircusTankProps
+	RoundKit.node(self, "Ring", "circus_ring", props.ring)
+	RoundKit.node(self, "Walls", "circus_walls", props.walls.bind(props.BACK))
+	_east.append(RoundKit.node(self, "WallsEast", "circus_walls_east", props.walls.bind(props.EAST)))
+	RoundKit.node(self, "Door", "circus_door", props.door, props.on_ring(props.DOOR_DEG, 9.1), props.inward(props.DOOR_DEG))
+	RoundKit.node(self, "Trunk", "circus_trunk_a", props.trunk.bind(props.TEAL, Vector3(1.5, 0.9, 0.9)), Vector3(-3.4, 0, -6.4), Vector3(0, 8, 0))
+	RoundKit.node(self, "TrunkSmall", "circus_trunk_b", props.trunk.bind(props.RED, Vector3(1.05, 0.62, 0.7)), Vector3(-3.3, 0.94, -6.4), Vector3(0, -7, 0))
+	RoundKit.node(self, "Rail", "circus_rail", props.rail, Vector3(-0.5, 0, -7.0))
+	RoundKit.node(self, "Mirror", "circus_mirror", props.mirror, Vector3(2.3, 0, -7.2), Vector3(0, -8, 0))
+	RoundKit.node(self, "Tubs", "circus_tubs", props.tubs, Vector3(4.6, 0, -6.0))
+	RoundKit.node(self, "Drum", "circus_drum", props.drum, Vector3(-5.6, 0, -5.4), Vector3(0, 34, 0))
+	var posters: Array[float] = [201.0, 222.0, 292.0]
+	for i: int in posters.size():
+		RoundKit.node(self, "Poster%d" % i, "circus_poster_%d" % i, props.poster.bind([props.RED, props.GOLD, props.TEAL][i]),
+			props.on_ring(posters[i], props.WALL_R - 0.12, 1.62), props.inward(posters[i]))
+	for lamp: Array in [[Vector3(-3.5, 7.5, 2.5), 13.0, 1.5], [Vector3(4.5, 7.5, 2.0), 13.0, 1.3], [Vector3(0, 4.2, -5.5), 9.0, 0.9]]:
+		var light := OmniLight3D.new()
+		light.position = lamp[0]
+		light.light_color = Color("#ffd89a")
+		light.omni_range = lamp[1]
+		light.light_energy = lamp[2]
+		light.shadow_enabled = lamp[0].x < 0.0
+		add_child(light)
+	add_child(stage)
+	stage.cast()
+	_zaza = NpcFigure.make("zaza", true)
+	_zaza.name = "FloorZaza"
+	add_child(_zaza)
+	_zaza.position = WalkArea.get_area(CircusTank.ID).cell_to_world(CircusTank.CELLS.zaza)
+	_zaza.rotation.y = -PI * 0.75
+	# The net's edge and Zaza are solid. The ground under the net is out of bounds anyway.
+	_solid(Vector3(CatchAct.tune().net_x_m * 2.0 + 0.4, 2.0, 1.4), Vector3(0, 1.0, -0.55))
+	_solid(Vector3(0.45, 1.4, 0.45), _zaza.position + Vector3.UP * 0.7)
+	_east_shown(false)
+
+
+func _solid(size: Vector3, at: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.position = at
+	body.input_ray_pickable = false
+	body.add_child(shape)
+	add_child(body)
+
+
+func _east_shown(shown: bool) -> void:
+	for part: Node3D in _east:
+		part.visible = shown
+
+
+func _row() -> Dictionary:
+	return GameState.side_state[MindTheNetQuest.ID]
+
+
+func _forget() -> void:
+	_end()
+	_found = _row().found & MindTheNetQuest.SEEN
+	_was = _row().stage
+
+
+## A new try, or the bag, is shown to everybody here. Whoever asked gets the page back afterwards.
+func _changed() -> void:
+	var row: Dictionary = _row()
+	var shows: Array[int] = []
+	if _was == "asked" and row.stage == "dropped":
+		shows.append(BAG_TRY)
+	for attempt: int in MindTheNetQuest.TRIES:
+		if row.stage in ["safe", "seen"] and row.found & ~_found & (1 << attempt):
+			shows.append(attempt)
+	_found = row.found & MindTheNetQuest.SEEN
+	_was = row.stage
+	if shows.is_empty():
+		return
+	_close_page()
+	var last: int = shows.back()
+	play(shows, _shown.bind(last, row.by == GameState.local_player_id))
+
+
+func _close_page() -> void:
+	for page: Node in _scene.find_children("*", "SideCardUI", false, false):
+		if (page as SideCardUI).quest == MindTheNetQuest.ID:
+			page.queue_free()
+
+
+func _shown(attempt: int, mine: bool) -> void:
+	if mine:
+		open.call_deferred(attempt)
+	elif attempt != BAG_TRY:
+		_scene._toast(MindTheNetQuest.line("try_%d" % attempt))
+
+
+func use(spot: String) -> void:
+	var at: String = MindTheNetQuest.stage(GameState)
+	if spot == "pole" and at not in ["asked", "dropped"]:
+		_scene._toast(MindTheNetQuest.worded(CircusTank.line("pole_idle")))
+	elif at == "" and not MindTheNetQuest.offered(GameState):
+		_scene._toast(CircusTank.line("visit"))
+	else:
+		open()
+
+
+## Opens the page. After a try, it starts with what the flyer says about it.
+func open(after: int = BAG_TRY) -> void:
+	if is_inside_tree():
+		SideCardUI.open_for(_scene, MindTheNetQuest.ID, page.bind(after))
+
+
+func page(row: Dictionary, after: int = BAG_TRY) -> Dictionary:
+	var out: Dictionary = MindTheNetQuest.card(row)
+	if after != BAG_TRY and row.stage in ["safe", "seen"] and not row.found & MindTheNetQuest.HINT:
+		out.lines[0] = MindTheNetQuest.line("try_%d" % after)
+		if row.stage == "seen":
+			out.lines.insert(1, MindTheNetQuest.line("blame"))
+	if watched(row).size() > 0:
+		out.extra = {MindTheNetQuest.line("again"): _watch_again}
+	return out
+
+
+## The tries that may be watched again: those seen so far, and all of them once the net is behind us.
+static func watched(row: Dictionary) -> Array[int]:
+	var out: Array[int] = []
+	for attempt: int in MindTheNetQuest.TRIES:
+		if row.stage in ["told", "done"] or (row.stage in ["safe", "seen"] and row.found & (1 << attempt)):
+			out.append(attempt)
+	return out
+
+
+func _watch_again(card: SideCardUI) -> void:
+	card.queue_free()
+	play(watched(_row()), func() -> void: open.call_deferred())
+
+
+func play(shows: Array[int], after: Callable) -> void:
+	_end()
+	act = ActView.new()
+	act.shows = shows
+	act.over.connect(func() -> void:
+		_end()
+		after.call())
+	# A page that is closing gives the walker back when it goes, so the act starts after it.
+	_start.call_deferred(act)
+
+
+func _start(view: ActView) -> void:
+	if act != view or not is_inside_tree():
+		return
+	add_child(view)
+	var camera := IsoCamera.new()
+	camera.ortho_size_m = ACT_CALM_HEIGHT_M if GameSettings.reduced_effects() else ACT_HEIGHT_M
+	camera.pitch_deg = -10.0
+	camera.yaw_deg = 0.0
+	camera.fade_occluders = false
+	view.add_child(camera)
+	view.camera = camera
+	camera.current = true
+	_east_shown(true)
+	_pose_act()
+
+
+func _end() -> void:
+	if act == null:
+		return
+	if act.is_inside_tree():
+		act.queue_free()
+		_scene.camera.current = true
+	else:
+		act.free()
+	act = null
+	_east_shown(false)
+	_zaza.visible = true
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	if act == null or not act.is_inside_tree():
+		stage.rest(_time, MindTheNetQuest.dropped(GameState))
+		return
+	act.t += delta
+	var attempt: int = act.shows[0]
+	var lands: float = _lands_s(attempt)
+	if not act.landed and act.t >= lands:
+		act.landed = true
+		var sounds := _scene.get_node_or_null(^"PlaceSounds") as PlaceSounds
+		if sounds != null:
+			sounds.ask(&"drum")
+	if act.t >= _length_s(attempt) + AFTER_S:
+		act.next()
+		if act == null:
+			return
+	_pose_act()
+
+
+static func _lands_s(attempt: int) -> float:
+	if attempt == BAG_TRY:
+		return CatchAct.tune().wait_s + CatchAct.lowest_s()
+	return CatchAct.tune().wait_s + CatchAct.swing_s(attempt) + CatchAct.air_s(attempt)
+
+
+static func _length_s(attempt: int) -> float:
+	return CatchAct.tune().wait_s + CatchAct.bag_s() if attempt == BAG_TRY else CatchAct.length_s(attempt)
+
+
+func _pose_act() -> void:
+	var attempt: int = act.shows[0]
+	var wait: float = CatchAct.tune().wait_s
+	_zaza.visible = attempt == BAG_TRY or "zaza" not in CatchAct.tune().tries[attempt].who
+	if attempt == BAG_TRY:
+		stage.rest(_time, false)
+		stage.bag(act.t - wait)
+	else:
+		stage.show_try(attempt, minf(act.t, CatchAct.length_s(attempt)))
+	# The view follows the flyer across and ends where the net and both swings are in it.
+	var x: float = -1.6 if attempt == BAG_TRY else lerpf(-1.6, 0.9, smoothstep(wait, wait + 3.4, act.t))
+	if GameSettings.reduced_effects():
+		x = -0.4
+	act.camera.position = Vector3(x, 4.6, CatchAct.tune().row_z_m) + act.camera.basis.z * 40.0

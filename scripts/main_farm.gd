@@ -261,6 +261,7 @@ const POLAR_ZONE: StringName = &"polar_caps"
 var _moving: bool = false
 var _patch_pending: bool = false
 var _asking_bank: bool = false
+var _asking_circus: bool = false
 var _move_granted: bool = false
 ## The game day the soft-gate warning was shown on at the tunnel mouth (-1: not
 ## shown); E again that day goes in. Getting out of the rover or leaving the pad
@@ -426,6 +427,7 @@ func _ready() -> void:
 	_hud.get_parent().add_child(_fetch)
 	$WorldView/WorldViewport/World.add_child(CupboardCrack.build())
 	$WorldView/WorldViewport/World.add_child(SnowBank.build())
+	$WorldView/WorldViewport/World.add_child(CircusFront.build())
 	_groundfall_camp = GroundfallCamp.build()  # slice 416: refreshes itself on groundfall_changed and load
 	$WorldView/WorldViewport/World.add_child(_groundfall_camp)
 	_b_shift_hatch = BShiftHatch.build()  # slice 420: refreshes itself on sticks_changed and load
@@ -1288,7 +1290,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -1996,6 +1998,30 @@ func _snow_bank_target() -> Dictionary:
 		return {}
 	var verb: String = WhiteWalk.line("enter" if WhiteWalk.is_open(GameState) else "look")
 	return {"at": ClaimPatch.ground(SnowBank.MOUTH) + Vector3.UP, "verb": verb, "action": &"interact", "snow_bank": true}
+
+
+func _circus_target() -> Dictionary:
+	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	if not me.is_finite() or me.distance_to(CircusFront.FRONT) > WalkArea.REACH_M:
+		return {}
+	return {"at": ClaimPatch.ground(CircusFront.FRONT) + Vector3.UP, "verb": CircusTank.line("enter" if CircusTank.is_open(GameState) else "read_sign"),
+		"action": &"interact", "circus": true}
+
+
+func _ask_into_circus() -> void:
+	if _asking_circus or _moving or _circus_target().is_empty():
+		return
+	_asking_circus = true
+	var answer: Variant = await FarmCommands.request(&"circus_enter", [])
+	_asking_circus = false
+	if not is_inside_tree() or _moving:
+		return
+	if answer is Dictionary and answer.get("ok", false):
+		_moving = true
+		WalkAreaScene.begin(CircusTank.ID, _rover.global_transform)
+		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+	else:
+		_hud.push_log(WellUI.said_by(answer))
 
 
 func _ask_into_white_walk() -> void:
@@ -4373,6 +4399,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("snow_bank") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_ask_into_white_walk()
+	elif event.is_action_pressed(&"interact") and verb_target().has("circus") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_ask_into_circus()
 	elif event.is_action_pressed(&"interact") and str(verb_target().get("echo", "")) != "" and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 462: into the singing cave, and Nana Bea by the ship
 		_use_echo(str(verb_target()["echo"]))
