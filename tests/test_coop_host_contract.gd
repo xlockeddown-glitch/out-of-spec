@@ -292,6 +292,9 @@ const ROWS: Array[Dictionary] = [
 		"args": [0, ""], "actions": [&"clean_gem"]},
 	{"site": "dome", "checks": ["place"], "reason": GemCutting.NOT_HERE,
 		"args": [0, "", "bright", 0, 100], "actions": [&"cut_gem"]},
+	{"site": "dome", "checks": ["place"], "reason": GemCase.NOT_HERE, "actions": {
+		&"gem_case_put": [""], &"gem_case_take": ["ruby", ""],
+	}},
 	{"site": "dome", "checks": ["place"], "reason": "Go to the trader in the dome.", "actions": {
 		&"trade_buy": ["buy_stone", 1], &"trade_sell": ["sell_greens", 1], &"trade_barter": ["barter_ore_ice", 1],
 	}},
@@ -1401,6 +1404,14 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 		&"clean_gem":
 			farm.gem_state[GUEST] = {"stones": [{"gem": "ruby", "carat_tenths": 30, "clarity": 500, "place": "mine_crawl", "day": 3}]}
 			args[1] = Gems.stamp(Gems.pouch(farm, GUEST)[0])
+		&"gem_case_put", &"gem_case_take":
+			var cut := {"gem": "ruby", "carat_tenths": 30, "clarity": 500, "place": "mine_crawl", "day": 3,
+				"clean": true, "named": "ruby", "cut_tenths": 18, "cut_grade": 100}
+			args[-1] = Gems.stamp(cut)
+			if action == &"gem_case_put":
+				farm.gem_state[GUEST] = {"stones": [cut]}
+			else:
+				farm.gem_state[GemCase.KEY] = {"ruby": cut.merged({"by": GUEST})}
 		&"cut_gem":
 			farm.gem_state[GUEST] = {"stones": [{"gem": "ruby", "carat_tenths": 30, "clarity": 500, "place": "mine_crawl", "day": 3, "clean": true, "named": "ruby"}]}
 			if not farm.is_in_service(GemCutting.ID):

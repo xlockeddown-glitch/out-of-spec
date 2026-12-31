@@ -1037,7 +1037,9 @@ func test_the_pad_picks_a_tank_looks_and_comes_back_with_its_pick() -> String:
 		var click: Clickable = _guest("brass_glint_reticle")
 		_dome.walk.position.z = -2.65
 		var stood: Vector3 = _dome.walk.position
-		_dome.walk.facing = Vector2.RIGHT
+		# Straight at the tank: the gem case stands due east of here.
+		var tank_at: Vector3 = _dome.walk.point(click) - stood
+		_dome.walk.facing = Vector2(tank_at.x, tank_at.z).normalized()
 		pointer.selected = click
 		pointer.sync_state()
 		await _frame()

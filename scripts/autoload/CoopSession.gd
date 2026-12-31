@@ -53,7 +53,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 251
+const PROTOCOL: int = 253
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -76,6 +76,13 @@ const MAX_HELLO_BYTES: int = 98304
 const MAX_HOST_BYTES: int = 4 * 1024 * 1024
 const MAX_ARGUMENTS: int = 8
 const MAX_TEXT: int = 64
+## Cut-stone stamps include both gem names, their measurements and where they were found.
+const MAX_GEM_TEXT: int = 128
+## Where each command carries a stone's stamp. Only that argument may be MAX_GEM_TEXT long.
+const GEM_STAMP_AT: Dictionary[String, int] = {
+	"sell_gem": 2, "name_gem": 1, "weigh_gem": 1, "clean_gem": 1, "cut_gem": 1,
+	"gem_case_put": 0, "gem_case_take": 1,
+}
 const MAX_DEPTH: int = 32
 ## What a list may say it holds. TYPE_NIL is a list that doesn't say.
 const LIST_TYPES: Array[int] = [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_STRING_NAME, TYPE_VECTOR3I,
@@ -661,10 +668,11 @@ func _link_with(key_hash: String) -> int:
 ## True if a guest's command `arguments` are plain: a few booleans, numbers (finite),
 ## short texts and grid cells, or a short list of short texts (a shuttle party's
 ## player ids, at most `longest`; typed Array[String] or not). Nothing nested deeper.
-static func plain_arguments(arguments: Array, longest: int = MAX_PLAYERS) -> bool:
+static func plain_arguments(arguments: Array, longest: int = MAX_PLAYERS, action: String = "") -> bool:
 	if arguments.size() > MAX_ARGUMENTS or arguments.is_typed():
 		return false
-	for argument: Variant in arguments:
+	for index: int in arguments.size():
+		var argument: Variant = arguments[index]
 		if argument is Array:
 			var list: Array = argument
 			if (list.is_typed() and list.get_typed_builtin() != TYPE_STRING) or list.size() > longest:
@@ -677,8 +685,13 @@ static func plain_arguments(arguments: Array, longest: int = MAX_PLAYERS) -> boo
 			return false
 		if argument is float and not is_finite(argument):
 			return false
-		if (argument is String or argument is StringName) and str(argument).length() > MAX_TEXT:
-			return false
+		if argument is String or argument is StringName:
+			var limit: int = MAX_TEXT
+			var gem_gift: bool = action == "npc_gift" and index == 1 and str(argument).begins_with(GemGifts.MARK)
+			if gem_gift or GEM_STAMP_AT.get(action, -1) == index:
+				limit = MAX_GEM_TEXT
+			if str(argument).length() > limit:
+				return false
 	return true
 
 
@@ -766,7 +779,7 @@ func _host_read(from: int, packet: PackedByteArray, now: int, reliable: bool) ->
 	var action: String = message[2]
 	var arguments: Array = message[3]
 	var longest: int = Cooking.MAX_PICKS if action == "experiment_dish" else MAX_PLAYERS
-	if action.length() > MAX_TEXT or not plain_arguments(arguments, longest):
+	if action.length() > MAX_TEXT or not plain_arguments(arguments, longest, action):
 		return false
 	# Reliable commands arrive in order. A repeated request gets the same
 	# answer without doing the work again. Older numbers are already settled.

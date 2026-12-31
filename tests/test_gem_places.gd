@@ -195,6 +195,7 @@ func _river(gs: GameStateScript) -> String:
 	if Gems.pouch(gs, ME) != [want]:
 		return "A spot off the river left a stone."
 	gs.gem_state = {}
+	gs.grit_sieve = {}  # The one-heap day can be the two-heap day.
 	var first: Dictionary = Gems.roll(SEED, GritSieve.RIVER, GritSieve.heap_id(GritSieve.place(gs, pair[0], pair_day)), pair_day)
 	var second: Dictionary = Gems.roll(SEED, GritSieve.RIVER, GritSieve.heap_id(GritSieve.place(gs, pair[1], pair_day)), pair_day)
 	if GritSieve.heap_id(GritSieve.place(gs, pair[0], pair_day)) == GritSieve.heap_id(GritSieve.place(gs, pair[1], pair_day)):
@@ -280,6 +281,7 @@ func _caves(gs: GameStateScript) -> String:
 	var quiet := _finish_cave(gs, 0, empty)
 	if quiet != "" or not Gems.pouch(gs, ME).is_empty():
 		return "A cave day with no stone still filled the pouch: %s" % quiet
+	gs.cave_cores = {}  # The empty day can be the two-core day.
 	var first: Dictionary = Gems.roll(SEED, place, "0", pair)
 	var second: Dictionary = Gems.roll(SEED, place, "1", pair)
 	var problem := _finish_cave(gs, 0, pair)

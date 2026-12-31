@@ -91,3 +91,16 @@ func test_callers_name_the_player() -> String:
 	if actions.size() < 6:
 		return "It found only %d functions, so it checks nothing." % actions.size()
 	return "\n".join(problems)
+
+
+func test_the_case_records_the_player_who_put_in_the_stone() -> String:
+	var gs := _make_state()
+	gs.local_player_id = "player_2"
+	var row := {"gem": "opal", "carat_tenths": 30, "clarity": 500, "place": "valles_crawl", "day": 2,
+		"named": "opal", "clean": true, "cut_tenths": 18, "cut_grade": 95}
+	gs.player_places[gs.local_player_id] = [ZonePresence.DOME, 0]
+	gs.gem_state[gs.local_player_id] = {"stones": [row]}
+	var reply := gs.gem_case_put(Gems.stamp(row))
+	var by: String = GemCase.stone(gs, "opal").get("by", "")
+	gs.free()
+	return "" if reply == "" and by == "player_2" else "The gem case recorded the wrong player."

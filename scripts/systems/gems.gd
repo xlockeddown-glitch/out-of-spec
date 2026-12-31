@@ -171,6 +171,10 @@ static func roll(world_seed: int, place: String, spot: String, day: int) -> Dict
 	return {}
 
 
+static func can_hold_pouch(farm: Node, who: String) -> bool:
+	return farm.gem_state.has(who) or farm.gem_state.size() - int(farm.gem_state.has(GemCase.KEY)) < Cooking.MAX_PLAYERS_SAVED
+
+
 ## Host: puts this spot's stone, if it has one, in the player's pouch.
 static func find(farm: Node, place: String, spot: String, player_id: String) -> void:
 	var who: String = farm._player(player_id)
@@ -179,12 +183,15 @@ static func find(farm: Node, place: String, spot: String, player_id: String) -> 
 	var row: Dictionary = roll(farm.world_seed, place, spot, GameClock.get_day_index())
 	if row.is_empty():
 		return
+	var displayed := GemCase.stone(farm, row.gem)
+	if not displayed.is_empty() and base_stamp(displayed) == base_stamp(row):
+		return
 	for holder: String in farm.gem_state:
 		# A named, weighed, cleaned or cut stone still came from this spot.
 		if pouch(farm, holder).any(func(had: Dictionary) -> bool: return base_stamp(had) == base_stamp(row)):
 			return
 	# The same cap a load has, so a save can always be read back.
-	if not farm.gem_state.has(who) and farm.gem_state.size() >= Cooking.MAX_PLAYERS_SAVED:
+	if not can_hold_pouch(farm, who):
 		return
 	if pouch(farm, who).size() >= limit():
 		farm.gem_state.get_or_add(who, {})["missed"] = missed(farm, who) + 1
@@ -209,6 +216,8 @@ static func tell(farm: Node) -> void:
 		farm.gem_notice.emit(FULL_TEXT)
 	elif now.x > seen.x:
 		var last: Dictionary = pouch(farm, farm.local_player_id).back()
+		if last.has("cut_tenths"):  # A stone back from the case.
+			return
 		farm.gem_notice.emit("You found a %s. It's in your gem pouch." % rough(last.gem).to_lower())
 
 
@@ -255,13 +264,33 @@ static func sell(farm: Node, who: String, index: int, row_seen: String) -> Dicti
 		farm.gem_pouch_changed.emit()
 		return Fishing._no_sale(WRONG_TEXT % wrong)
 	var credits: int = price(row)
-	rows.remove_at(index)
-	# An entry with nothing to remember would only use up the cap.
-	if rows.is_empty() and missed(farm, who) == 0:
-		farm.gem_state.erase(who)
+	_remove_stone(farm, who, rows, index)
 	farm.add_credits(credits)
 	farm.gem_pouch_changed.emit()
 	return {"ok": true, "reason": "", "credits": credits, "sold": []}
+
+
+## Host: gives away the first cut stone in this pouch that still has stamp `seen`.
+## "" once the stone has been taken. STALE_TEXT when none matches, or the match is not cut.
+static func give(farm: Node, who: String, seen: String) -> String:
+	var rows: Array = pouch(farm, who)
+	for index: int in rows.size():
+		var row: Dictionary = rows[index]
+		if stamp(row) != seen:
+			continue
+		if not row.has("cut_tenths"):
+			return STALE_TEXT
+		_remove_stone(farm, who, rows, index)
+		farm.gem_pouch_changed.emit()
+		return ""
+	return STALE_TEXT
+
+
+## An entry with nothing to remember would only use up the cap. A missed count stays.
+static func _remove_stone(farm: Node, who: String, rows: Array, index: int) -> void:
+	rows.remove_at(index)
+	if rows.is_empty() and missed(farm, who) == 0:
+		farm.gem_state.erase(who)
 
 
 static func _whole(value: Variant, low: int, high: int) -> bool:
@@ -270,11 +299,17 @@ static func _whole(value: Variant, low: int, high: int) -> bool:
 
 ## Why a saved `gem_state` cannot load, or "".
 static func state_problem(saved: Variant) -> String:
-	if not saved is Dictionary or saved.size() > Cooking.MAX_PLAYERS_SAVED:
+	if not saved is Dictionary or saved.size() - int(saved.has(GemCase.KEY)) > Cooking.MAX_PLAYERS_SAVED:
 		return "must be a dictionary of players."
+	var case_problem := GemCase.state_problem(saved.get(GemCase.KEY, {}))
+	if case_problem != "":
+		return case_problem
+	var displayed: Dictionary = saved.get(GemCase.KEY, {})
 	for who: Variant in saved:
 		if not who is String or who == "" or who.length() > CoopSession.MAX_TEXT:
 			return "has a player id that is not valid."
+		if who == GemCase.KEY:
+			continue
 		var entry: Variant = saved[who]
 		if not entry is Dictionary or not entry.keys().all(func(key: Variant) -> bool: return key is String and key in ["stones", "missed"]):
 			return "has a player entry that is not known."
@@ -282,24 +317,34 @@ static func state_problem(saved: Variant) -> String:
 		if not rows is Array or rows.size() > MAX_SAVED_ROWS:
 			return "has a pouch that is not a short list."
 		for row: Variant in rows:
-			if not row is Dictionary:
-				return "holds a stone that is not known."
-			var extras: int = int(row.has("named")) + int(row.has("density")) + int(row.has("clean")) + int(row.has("cut_tenths")) + int(row.has("cut_grade"))
-			if row.size() != 5 + extras or int(row.has("cut_tenths")) != int(row.has("cut_grade")) or not row.get("gem") is String \
-					or not _data.gems.has(row.gem) or not row.get("place") is String or not known_place(row.place):
-				return "holds a stone that is not known."
-			if row.has("named") and (not row.named is String or not _data.gems.has(row.named) or rough(row.named) != rough(row.gem)):
-				return "holds a stone with a name that does not fit it."
-			if row.has("clean") and (not row.clean is bool or not row.clean):
-				return "holds a stone that is not known."
-			if not _whole(row.get("carat_tenths"), 1, MAX_SAVED_CARAT_TENTHS) or not _whole(row.get("clarity"), 0, 1000) \
-					or not _whole(row.get("day"), 0, 1000000000):
-				return "holds a stone with a number out of range."
-			if row.has("cut_tenths") and (not row.has("clean") or str(row.get("named", "")) != str(row.gem) \
-					or not _whole(row.cut_tenths, 1, int(row.carat_tenths)) or not _whole(row.cut_grade, 0, 100)):
-				return "holds a stone with a cut that is not valid."
-			if row.has("density") and not _whole(row.density, CaratBalance.num("density_min"), CaratBalance.num("density_max")):
-				return "holds a stone with a density out of range."
+			var problem := row_problem(row)
+			if problem != "":
+				return problem
+			var on_show: Dictionary = displayed.get(row.gem, {})
+			if not on_show.is_empty() and base_stamp(on_show) == base_stamp(row):
+				return "holds the same stone in the case and a pouch."
 		if not _whole(entry.get("missed", 0), 0, 1000000000):
 			return "has a count that is not valid."
+	return ""
+
+
+static func row_problem(row: Variant) -> String:
+	if not row is Dictionary:
+		return "holds a stone that is not known."
+	var extras: int = int(row.has("named")) + int(row.has("density")) + int(row.has("clean")) + int(row.has("cut_tenths")) + int(row.has("cut_grade"))
+	if row.size() != 5 + extras or int(row.has("cut_tenths")) != int(row.has("cut_grade")) or not row.get("gem") is String \
+			or not _data.gems.has(row.gem) or not row.get("place") is String or not known_place(row.place):
+		return "holds a stone that is not known."
+	if row.has("named") and (not row.named is String or not _data.gems.has(row.named) or rough(row.named) != rough(row.gem)):
+		return "holds a stone with a name that does not fit it."
+	if row.has("clean") and (not row.clean is bool or not row.clean):
+		return "holds a stone that is not known."
+	if not _whole(row.get("carat_tenths"), 1, MAX_SAVED_CARAT_TENTHS) or not _whole(row.get("clarity"), 0, 1000) \
+			or not _whole(row.get("day"), 0, 1000000000):
+		return "holds a stone with a number out of range."
+	if row.has("cut_tenths") and (not row.has("clean") or str(row.get("named", "")) != str(row.gem) \
+			or not _whole(row.cut_tenths, 1, int(row.carat_tenths)) or not _whole(row.cut_grade, 0, 100)):
+		return "holds a stone with a cut that is not valid."
+	if row.has("density") and not _whole(row.density, CaratBalance.num("density_min"), CaratBalance.num("density_max")):
+		return "holds a stone with a density out of range."
 	return ""
