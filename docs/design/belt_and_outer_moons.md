@@ -349,7 +349,7 @@ New saved fields, all with defaults, so old saves load as is:
 - **No change** to the sitter fields: `lab_sitter` already holds a multi-day booking. `max_days` and the `expedition_nights` lookup are data.
 - **Validators** in the style of the other farm checks, one per new field, so a bad file is refused cleanly. Each slice in §10 lists its own.
 - `SaveGame.VERSION` stays 1.
-- **`CoopSession.PROTOCOL`** is 60 on main today. Each slice that adds a synced field or command bumps it by 1. The Larder's slices also plan bumps, so **final numbers are set when the slices are built, from whatever main holds then** [PLACEHOLDER]. Each slice below says whether it bumps.
+- **`CoopSession.PROTOCOL`** is 60 on main today. A slice that adds a synced field or command needs a new version, raised once per batch ([workflow](../workflow.md#3-from-idea-to-merge)). The Larder's slices also plan bumps, so **final numbers are set when the slices are built, from whatever main holds then** [PLACEHOLDER]. Each slice below says whether it bumps.
 - No new autoload [ASSUMPTION].
 
 ## 9. Reuse and what is new
