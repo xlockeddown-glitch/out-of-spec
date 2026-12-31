@@ -19,6 +19,18 @@ const ZONE: String = Shuttle.OUTER_MOONS
 
 ## Keep the focus outline clear of the button text.
 class Page extends SideCardUI:
+	var home: bool = false
+	var older: Button
+
+	func _ordinary() -> void:
+		if Time.get_ticks_msec() < _hold_until:
+			return
+		var scene: Node = get_parent()
+		queue_free()
+		await tree_exited  # this page gives the controls back before the next takes them
+		if is_instance_valid(scene):
+			SticksUI.open_for(scene, "wendell")
+
 	func _fit() -> void:
 		super._fit()
 		_size_targets()
@@ -34,7 +46,7 @@ class Page extends SideCardUI:
 		var room := view.x * right
 		room -= PHONE_GAP + 16.0 if right < 1.0 else 32.0
 		_shell.panel.custom_minimum_size.x = minf(room, maxf(1040.0, 15.0 * minimum + 120.0))
-		var height := maxf(540.0, minimum * 5.5) if _stops.size() > 3 else maxf(230.0, minimum * 3.0)
+		var height := maxf(540.0, minimum * 5.5) if _stops.size() - int(older != null) > 3 else maxf(230.0, minimum * 3.0)
 		_scroll.custom_minimum_size.y = minf(view.y - 330.0, height)
 		var body_size := maxi(22, ceili(13.0 / scale))
 		for label: Label in _lines.get_children():
@@ -52,6 +64,13 @@ class Page extends SideCardUI:
 
 	func _refresh() -> void:
 		super._refresh()
+		if home:
+			if older == null:
+				older = _shell.key(FrostlineClockQuest.line("older"), _ordinary)
+				_shell.footer.move_child(older, 1)
+				_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
+			if older not in _stops:
+				_stops.append(older)
 		_size_targets()
 		var row: Dictionary = GameState.side_state[quest]
 		if row.found & (HINT_TRIP | HINT_OFFSET) and _said.size() > 1:
@@ -161,6 +180,8 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 
 func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
 	row.stage = "asked" if row.stage == "" else "read"
+	if row.stage == "read":
+		row.found |= CLOCK_BIT  # opening the clock is reading it
 	var said: String = "asked_line" if row.stage == "asked" else "clock_line"
 	return {"row": row, "line": line(said).format(facts())}
 
@@ -200,7 +221,7 @@ static func _why_offset(value: float) -> String:
 
 static func _at_wendell(farm: Node, who: String) -> bool:
 	var walkers: Node = farm._walkers()
-	if not walkers.is_in_area(who, BShift.ID):
+	if not walkers.is_in_area(who, BShift.ID) or BirthdayQuest.is_below(farm, "wendell"):
 		return false
 	var poses: Dictionary = walkers.area_poses(BShift.ID)
 	if not poses.has(who):
@@ -210,7 +231,7 @@ static func _at_wendell(farm: Node, who: String) -> bool:
 	return is_finite(distance) and distance <= WalkArea.REACH_M + 0.5
 
 static func _at_clock(farm: Node, who: String) -> bool:
-	return FarStop.at(farm, who, ZONE, FrostlineClock.AT, 0, PhobosHub.REACH_M)
+	return FarStop.at(farm, who, ZONE, FrostlineClock.AT, 0, PhobosHub.REACH_M + 0.5)
 
 
 static func card(row: Dictionary, at_base: bool = false) -> Dictionary:
@@ -280,13 +301,14 @@ static func _open(from: Node, at_base: bool) -> void:
 	var page := Page.new()
 	page.quest = ID
 	page.describe = card.bind(at_base)
+	page.home = not at_base
 	from.add_child(page)
 
 static func open_home(from: Node) -> bool:
 	if not offered(GameState) or BirthdayQuest.is_below(GameState, "wendell"):
 		return false
 	var stage: String = str(GameState.side_state[ID].stage)
-	if stage not in ["", "asked", "read", "trip", "offset", "set"]:
+	if stage not in ["", "asked"]:  # later stages are done at the clock
 		return false
 	_open(from, false)
 	return true
