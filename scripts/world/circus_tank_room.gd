@@ -65,8 +65,8 @@ class ActView extends CanvasLayer:
 		caption = ScopeTheme.label("", ScopeTheme.INK, 24)
 		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
 		plate.add_child(caption)
-		skip = ScopeTheme.button(MindTheNetQuest.line("skip"), 24)
-		skip.custom_minimum_size = Vector2(150, 64)
+		skip = ScopeTheme.button(MindTheNetQuest.line("skip"), SwingWatch.size_for(24))
+		skip.custom_minimum_size = Vector2(150, maxf(64.0, PhoneZoom.key_height()))
 		skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
 		skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		skip.grow_vertical = Control.GROW_DIRECTION_BEGIN

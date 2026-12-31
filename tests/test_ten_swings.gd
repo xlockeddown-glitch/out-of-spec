@@ -384,6 +384,41 @@ func test_keys_put_it_away_and_space_is_still_a_hop() -> String:
 		return "")
 
 
+## The keys are large enough for a finger, and neither the watch nor the edge of the screen hides a swing.
+func test_the_watch_fits_a_phone() -> String:
+	return await _in_room("heavy", 52400.0, func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		var root: Window = scene.get_tree().root
+		var was: Vector2i = root.size
+		var why := ""
+		for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+			root.size = size
+			await _frames(3)
+			await _take(scene, room)
+			room._turned = 1.0
+			for i: int in 60:
+				room._process(0.05)
+			room.watch.say(Q.line("one_short", {"s": "88.8", "n": "11"}))
+			await _frames(3)
+			var plate: Rect2 = room.watch.away.get_parent().get_parent().get_parent().get_global_rect()
+			var pixels: float = root.get_stretch_transform().get_scale().y
+			if not root.get_visible_rect().encloses(plate) or plate.size.y * pixels > size.y * 0.3:
+				why = "The stopwatch takes %s of %s." % [plate, root.get_visible_rect()]
+			for key: Button in [room.watch.start_stop, room.watch.away]:
+				if key.size.y * pixels < (48.0 if size.y < 700 else 42.0):
+					why = "%s is %.0f pixels high at %s." % [key.text, key.size.y * pixels, size]
+			for i: int in 160:
+				room._process(0.05)
+				for bar: Node3D in room.stage._bars:
+					var at: Vector2 = room.view.unproject_position(bar.to_global(Vector3.DOWN * CatchAct.tune().swing_m))
+					if plate.has_point(at) or not root.get_visible_rect().has_point(at):
+						why = "A swing goes out of sight at %s, %s." % [size, at]
+			room._put_away()
+			await _frames(3)
+		root.size = was
+		await _frames(2)
+		return why)
+
+
 func test_somebody_swings_only_when_they_are_timed() -> String:
 	return await _in_room("", 0.0, func(_scene: WalkAreaScene, room: CircusTankRoom) -> String:
 		for case: Array in [["", 0.0, false, true], ["ten", 0.0, true, false], ["both", 52419.0, true, true]]:

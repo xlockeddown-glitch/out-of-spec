@@ -12,7 +12,6 @@ signal put_away
 
 const READ_S: float = 3.2
 const CHAT_S: float = 5.0
-## The two keys: at least 48 screen pixels tall on the smallest phone, like the act's own.
 const KEY := Vector2(170, 64)
 
 var running: bool = false
@@ -49,26 +48,31 @@ func _ready() -> void:
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
 	keys.add_theme_constant_override(&"separation", 14)
 	column.add_child(keys)
-	_clock = ScopeTheme.label("", ScopeTheme.AMBER, 44)
+	_clock = ScopeTheme.label("", ScopeTheme.AMBER, size_for(44))
 	_clock.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_clock.custom_minimum_size.x = 160
+	_clock.custom_minimum_size.x = size_for(160)
 	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	keys.add_child(_clock)
 	start_stop = _key(keys, press)
 	away = _key(keys, put_away.emit)
 	away.text = "%s  %s" % [Controls.prompt(&"ui_cancel"), TenSwingsQuest.line("watch_away")]
-	_caption = ScopeTheme.label("", ScopeTheme.INK, 20)
-	_caption.custom_minimum_size = Vector2(620, 54)
+	_caption = ScopeTheme.label("", ScopeTheme.INK, size_for(20))
+	_caption.custom_minimum_size = Vector2(size_for(620), size_for(54))
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	column.add_child(_caption)
 	_show()
 
 
+## Words and widths are larger on a phone, where the whole screen is only 390 pixels high.
+static func size_for(units: float) -> int:
+	return roundi(units * (1.9 if PhoneZoom.is_small() else 1.0))
+
+
 ## The keys never hold the focus: Space is still a hop, and the walker keeps the arrow keys.
 func _key(parent: Control, on_press: Callable) -> Button:
-	var key: Button = ScopeTheme.button("", 24)
-	key.custom_minimum_size = KEY
+	var key: Button = ScopeTheme.button("", size_for(24))
+	key.custom_minimum_size = Vector2(size_for(KEY.x), maxf(KEY.y, PhoneZoom.key_height()))
 	key.focus_mode = Control.FOCUS_NONE
 	key.pressed.connect(on_press)
 	parent.add_child(key)
