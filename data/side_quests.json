@@ -832,7 +832,7 @@
       "box": "FIZZ (radio): I should've tested it where the crew works. Which line should I print on the new box?",
       "pocket": "{long} h WITH THE BATTERY IN YOUR COAT",
       "ice": "TESTED ON THE ICE",
-      "both": "{short} h OUTSIDE, {long} h INSIDE",
+      "both": "{short} h IN THE COLD, {long} h IN YOUR COAT",
       "end_pocket": "FIZZ (radio): Your line fits right across the lid! Now folks will know where to tuck the battery. Thanks!",
       "end_ice": "FIZZ (radio): I printed your line in blue and put your test card under the lid. I'm proud of that test!",
       "end_both": "FIZZ (radio): Your two times fit side by side! I sent the first box to the crew with a thank-you note.",

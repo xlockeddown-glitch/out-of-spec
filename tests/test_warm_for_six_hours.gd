@@ -145,6 +145,10 @@ func test_wrong_place_order_and_late_answers() -> String:
 		for i: int in 4:
 			if farm.side_read(ID, i + 1).ok or farm.side_answer(ID, 2.5).ok or not farm.side_read(ID, i).ok:
 				return "Skipped a reading."
+			var row: Dictionary = farm.side_state[ID].duplicate()
+			var again: Dictionary = farm.side_read(ID, i)
+			if not again.ok or again.line != Q.line(Q.READINGS[i]) or farm.side_state[ID] != row:
+				return "A friend's second press of a reading must repeat it and change nothing."
 		for answer: float in [2.5, Q.LESS, Q.COAT]:
 			if not farm.side_answer(ID, answer).ok or farm.side_answer(ID, answer).ok or GameClock.elapsed_days != 5:
 				return "A late answer counted again."
@@ -280,11 +284,42 @@ func test_flat_rover_keeps_the_tow_and_the_box_keeps_its_label() -> String:
 	var restore := SaveGame.restore(saved)
 	return restore if ok else "Missing rail prompt, tow or printed label."
 
+## The rail in the real polar hub, opened and read with the player's own interact key.
+func test_the_rail_at_the_polar_hub() -> String:
+	var hub := preload("res://tests/test_flag_rope_scene.gd").new()
+	return await hub._in_hub(Vector2i(1280, 720), "", func(scene: Node) -> String:
+		Offers._before_warmer(GameState)
+		GameState.side_quests()
+		var rail := Q.stop() + Vector3(1.5, 0, -1)
+		GameState.side_state[ID].stage = ""
+		await hub._drive(scene, rail)
+		if scene._hub_near.get("kind") == ID:
+			return "The rail has a prompt before Fizz asks."
+		GameState.side_state[ID].stage = "asked"
+		await hub._drive(scene, rail)
+		if scene._hub_near.get("kind") != ID or scene.verb_target().get("verb", "") != Q.line("verb"):
+			return "There is no prompt at the rail."
+		await hub._press_interact()
+		var page: SideCardUI = hub._card(scene)
+		if page == null or not page._said.has(PlayerText.glue(Q.line("start"))):
+			return "The key did not open the warmer page."
+		if not await hub._press(page, Q.line("card")) or GameState.side_state[ID].found != 1:
+			return "The test card could not be read."
+		page.free()
+		return "")
+
 func test_ice_page_keys_and_hints() -> String:
+	for size: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720)]:
+		var why := await _page_at(size)
+		if why != "":
+			return "%s: %s" % [size, why]
+	return ""
+
+func _page_at(size: Vector2i) -> String:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var saved := SaveGame.snapshot()
 	var held := [root.size, root.content_scale_size, root.content_scale_aspect, Controls.last_device, GameState.player_places.duplicate(true)]
-	root.size = Vector2i(844, 390)
+	root.size = size
 	GameSettings.fill(root)
 	GameClock.elapsed_days = 5.25
 	Offers._before_warmer(GameState)
@@ -294,9 +329,20 @@ func test_ice_page_keys_and_hints() -> String:
 	GameState.rover_zone = ZONE
 	GameState.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, Q.stop() + Vector3(1.5, 0, -1))
 	var keys := preload("res://tests/test_frostline_clock.gd").new()
+	var why := ""
+	for stage: String in ["", "asked"]:
+		GameState.side_state[ID].stage = stage
+		SideCardUI.open_for(root, ID, Q.card.bind(true))
+		var town := keys._page(root)
+		var fit: String = "no page" if town == null else await keys._fits(town)
+		if fit != "":
+			why = "Fizz's page at stage '%s': %s" % [stage, fit]
+		if town:
+			town.free()
 	SideCardUI.open_for(root, ID, Q.card)
 	var page := keys._page(root)
-	var why := "Missing warmer page." if page == null else ""
+	if page == null and why == "":
+		why = "Missing warmer page."
 	var labels := [Q.line("card"), Q.line("probe"), Q.line("run"), Q.line("meter"),
 		"6", SideCase.words("answer"), SideCase.words("clear"), "2", ".", "5", SideCase.words("answer"),
 		Q.line("off"), Q.line("less"), Q.line("cuff"), Q.line("coat"), Q.line("ice")]

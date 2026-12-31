@@ -55,8 +55,10 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	if not at_hub_stop(farm, who, PolarDepth.ZONE, stop(), tune().reach_m):
 		return line("near")
 	var row: Dictionary = farm.side_state[ID]
-	if stage == "asked":
-		return "" if act == "read" and arg < READINGS.size() and row.found == (1 << arg) - 1 else no
+	# A friend may press for a reading that was just taken.
+	if act == "read" and stage in ["asked", "ran"]:
+		var before: int = (1 << arg) - 1
+		return "" if arg < READINGS.size() and (row.found & before) == before else no
 	if stage == "moved":
 		return "" if act == "choose" and arg in PICKS else no
 	if act != "answer" or stage not in ["ran", "hours", "why"]:
