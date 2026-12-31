@@ -9,8 +9,8 @@
     "phone": "Dr. Overton: \"There's a form on the case board. I have to sign something, and I'd rather not do it alone.\"",
     "opening": [
       "Inspector Vance has left a form on the case board. It has one line on it, for one thermometer.",
-      "Tibby: \"Professor Pell gave it to me the day I left. 'Check everything,' she said. I did. Except this.\" She signs it out, and is slow to let go of the pen.",
-      "Tibby: \"It isn't a bad thermometer. It just can't be the one that decides. Where should it go?\""
+      "Tibby: \"Professor Pell gave it to me the day I left. 'Check everything,' she said. I checked everything but this.\" She signs it out, but holds on to the pen.",
+      "Tibby: \"I still like it. I just can't use it to check the others any more. Where should it go?\""
     ],
     "confirm": "Tibby is holding it very carefully. Press again if you're sure.",
     "choices": [
@@ -32,9 +32,9 @@
     "closing": [
       "Under its tea towel, the thing on the bench sneezes again. Tibby pulls the towel off. It's a kettle, and it's nearly finished.",
       "\"I was going to change the spring, the whistle and the lid,\" she says. \"All at once. Before lunch.\" She changes only the spring, and writes it in the notebook.",
-      "The kettle hums. It steams. At 100.0 degrees, by the certified thermometer, it whistles. It works the first time.",
-      "Tibby doesn't touch it. She pulls up a stool, and she sits and watches it for the whole whistle.",
-      "Then there's tea. It's hot. It tastes like tea."
+      "The kettle hums and starts to steam. At 100.0 degrees, by the certified thermometer, it whistles. It works the first time.",
+      "Tibby doesn't touch it. She pulls up a stool and watches it for the whole whistle.",
+      "Then there's tea. It's hot, and it tastes like tea."
     ],
     "works": "Tibby: \"It still works. I've only checked once.\"",
     "tea": "Tibby: \"It's hot. It's just hot! Have another.\""
@@ -54,27 +54,27 @@
         "Tibby: \"Good news! It's doing something.\"",
         "Tibby: \"The chute weighs each parcel, then puffs just hard enough. Today it puffs like it's posting an anvil. I changed the spring, the fuse and my mind.\""
       ],
-      "look": "The chute's scale pan is empty and clean. There are four parcels on the ceiling. One is ticking. It's a kitchen timer.",
+      "look": "The chute's scale pan is empty and clean. There are four parcels on the ceiling. One of them is ticking, because it's a kitchen timer.",
       "witnesses": [
         { "id": "bram", "name": "Bram", "line": "\"First post of the day lands in the tray, sweet as a nut. By supper it's in the rafters. I built it the right way up this time. I checked twice.\"" },
         { "id": "lin", "name": "Dr. Lin", "line": "\"My seed packets weigh 20 g every day. The evening label said 620 g. I was flattered, then suspicious.\"" }
       ],
       "kinds": { "unit": "kg", "decimals": 2, "resolution": 0.01, "machine_label": "Chute scale", "bench_label": "Should read" },
       "tests": [
-        { "id": "empty_scale", "label": "Weigh nothing", "about": "Read the empty pan. An honest scale says zero.", "by_day_part": true, "reference": 0.0, "reads": { "morning": 0.0, "midday": 0.3, "evening": 0.6 } },
+        { "id": "empty_scale", "label": "Weigh nothing", "about": "Read the empty pan. It should say zero.", "by_day_part": true, "reference": 0.0, "reads": { "morning": 0.0, "midday": 0.3, "evening": 0.6 } },
         { "id": "known_weight", "label": "Weigh the 5 kg check weight", "about": "Tibby's brass check weight. If the scale is off by the same amount with and without it, the scale isn't stretching.", "by_day_part": true, "reference": 5.0, "reads": { "morning": 5.0, "midday": 5.3, "evening": 5.6 } },
         { "id": "same_again", "label": "Weigh it three times", "about": "The same weight, on and off, three times in a row. A sticky pan gives three different answers.", "by_day_part": true, "reference": 5.0, "repeats": 3, "reads": { "morning": 5.0, "midday": 5.3, "evening": 5.6 } }
       ],
-      "needs": { "witnesses": 2, "day_parts": { "empty_scale": 2 }, "hint": "Weigh nothing at two different times of day. Then compare." },
+      "needs": { "witnesses": 2, "day_parts": { "empty_scale": 2 }, "hint": "Read the empty pan at two different times of day. Then compare." },
       "causes": [
-        { "id": "zero_drift", "name": "Zero drift", "about": "\"Nothing\" slowly stops reading zero. Everything is off by the same amount.", "right": true, "found": "Tibby stops dead. \"It thinks NOTHING weighs something. And it thinks so more and more all day. Oh, you poor thing. You've been weighing the afternoon.\"" },
+        { "id": "zero_drift", "name": "Zero drift", "about": "The empty pan slowly stops reading zero, so everything is off by the same amount.", "right": true, "found": "Tibby stops dead. \"It thinks an empty pan weighs something, and it gets worse all day. So every parcel after breakfast gets too big a puff.\"" },
         { "id": "sticky_pan", "name": "Sticky pan", "about": "The pan catches, so the same parcel reads differently each time.", "wrong": "An hour of polishing later, the pan is gorgeous. New clue: the same weight reads the same three times in a row. Nothing is sticking.", "points_to": "same_again" },
         { "id": "stretched_scale", "name": "Stretched scale", "about": "The scale reads true at zero, and further off the heavier the parcel.", "wrong": "An hour of heavier and heavier parcels later, Tibby needs a sit-down. New clue: it's off by the same amount with 5 kg on the pan and with nothing on it.", "points_to": "known_weight" }
       ],
       "fixes": [
-        { "id": "re_zero", "name": "Re-zero it, and check it more often", "about": "Set empty to zero now. Then check it every morning and every noon.", "right": true, "done": "You press ZERO with the pan empty. Tibby draws a tiny clock on the checklist, and then a smiling clock." },
+        { "id": "re_zero", "name": "Re-zero it, and check it more often", "about": "Set the empty pan to zero now. Then check it every morning and every noon.", "right": true, "done": "You press ZERO with the pan empty. Tibby draws a tiny clock on the checklist, and then a smiling clock." },
         { "id": "softer_spring", "name": "Fit a softer spring", "about": "Puff less hard at everything.", "wrong": "An hour later the evening post is perfect and the morning post won't leave the chute. New clue: the spring was doing what the scale told it.", "points_to": "known_weight" },
-        { "id": "ceiling_net", "name": "Hang a net under the ceiling", "about": "The parcels land somewhere, at least.", "wrong": "An hour later you own a hammock full of post. New clue: the empty pan still doesn't read zero. The net only fixed the landing.", "points_to": "empty_scale" }
+        { "id": "ceiling_net", "name": "Hang a net under the ceiling", "about": "At least the parcels would land somewhere.", "wrong": "An hour later you own a hammock full of post. New clue: the empty pan still doesn't read zero. The net only fixed the landing.", "points_to": "empty_scale" }
       ],
       "retest": { "test": "empty_scale", "value": 0.0 },
       "closing": [
@@ -82,8 +82,8 @@
         "Tibby flips the sign to YES, very slowly, in case it's a trick.",
         "Tibby: \"First try! If you don't count the others.\" She hands you a cup of tea. It tastes faintly of 0.6 more sugars than you asked for."
       ],
-      "kit": { "id": "zero_check", "name": "Zero check", "about": "Measure nothing first. If nothing reads something, start there." },
-      "sorry": {"mistake": "I weighed nothing, and nothing weighed 0.6 kg by supper.", "lesson": "Check the zero, and check it again later."}
+      "kit": { "id": "zero_check", "name": "Zero check", "about": "Read the empty scale first. If it doesn't say zero, start there." },
+      "sorry": {"mistake": "I never checked the empty pan. By supper it read 0.6 kg.", "lesson": "Check the zero in the morning, and check it again later."}
     },
     {
       "id": "second_nose",
@@ -95,11 +95,11 @@
       "machine": "robot",
       "machine_name": "Mural robot",
       "opening": [
-        "The mural robot has finished Inspector Vance's portrait. Vance has two noses. They are both excellent.",
+        "The mural robot has finished Inspector Vance's portrait. Vance has two noses, and they are both excellent.",
         "Tibby: \"Don't touch it. It's wrong in a very interesting way.\"",
         "Tibby: \"It paints every line twice, side by side. I've turned it off and on. I've turned ME off and on. I had a nap.\""
       ],
-      "look": "Two wet noses, one just beside the other. The robot's arm paints one going right, and the other coming back. A gear goes tick when it turns around.",
+      "look": "There are two wet noses, one just beside the other. The robot's arm paints one going right, and the other coming back. A gear goes tick when it turns around.",
       "witnesses": [
         { "id": "vance", "name": "Inspector Vance", "line": "\"I have a form for an unauthorized nose. I have never had to use it. For the record, the left one is more accurate.\"" },
         { "id": "bram", "name": "Bram", "line": "\"Gears are a bit loose, aye. Turn that arm about and there's a tick before it bites. Goes grand so long as it keeps going one way.\"" }
@@ -108,28 +108,28 @@
       "tests": [
         { "id": "from_left", "short": "From the left", "label": "Come at the mark from the left", "about": "Send the arm to 250.0 mm from the left. Then measure the dot.", "reference": 250.0, "reads": 248.8 },
         { "id": "from_right", "short": "From the right", "label": "Come at the mark from the right", "about": "The same mark, from the other side. Then measure the dot.", "reference": 250.0, "reads": 251.2 },
-        { "id": "same_side", "label": "Three dots from the same side", "about": "Three goes at one mark, all from the left. A wobbly brush scatters them.", "reference": 250.0, "repeats": 3, "reads": 248.8 },
-        { "id": "far_mark", "label": "Try a mark twice as far away", "about": "From the left again, to 500.0 mm. A stretched ruler is twice as wrong at twice the distance.", "reference": 500.0, "reads": 498.8 }
+        { "id": "same_side", "label": "Three dots from the same side", "about": "Go to one mark three times, always from the left. If the brush wobbles, the dots will scatter.", "reference": 250.0, "repeats": 3, "reads": 248.8 },
+        { "id": "far_mark", "label": "Try a mark twice as far away", "about": "Go from the left again, to 500.0 mm. If the ruler is stretched, it will be twice as wrong at twice the distance.", "reference": 500.0, "reads": 498.8 }
       ],
       "needs": { "witnesses": 2, "tests": ["from_left", "from_right"], "hint": "Come at the same mark from the left and from the right. Then compare." },
       "causes": [
-        { "id": "backlash", "name": "Backlash", "about": "Loose gears. The arm stops in a different place depending on which side it comes from.", "right": true, "found": "Tibby stops dead. \"It isn't two noses. It's ONE nose, from two directions.\" She writes that on her sleeve, the one that isn't singed." },
+        { "id": "backlash", "name": "Backlash", "about": "The gears are loose, so the arm stops in a different place depending on which side it comes from.", "right": true, "found": "Tibby stops dead. \"It's the same nose twice! Once going right, and once coming back.\" She writes that on her sleeve, the one that isn't singed." },
         { "id": "wobbly_brush", "name": "Wobbly brush", "about": "The brush shakes, so every dot lands somewhere new.", "wrong": "An hour and one very firm brush later, there are still two noses. New clue: three dots from the same side land right on top of each other.", "points_to": "same_side" },
-        { "id": "stretched_ruler", "name": "Stretched ruler", "about": "The robot's ruler is wrong, and more wrong the further it reaches.", "wrong": "An hour later you have a new ruler and the same two noses. New clue: a mark twice as far away is off by the same amount, not by twice as much.", "points_to": "far_mark" }
+        { "id": "stretched_ruler", "name": "Stretched ruler", "about": "The robot's ruler is wrong, and it gets more wrong the further it reaches.", "wrong": "An hour later you have a new ruler and the same two noses. New clue: a mark twice as far away is off by the same amount, not by twice as much.", "points_to": "far_mark" }
       ],
       "fixes": [
-        { "id": "one_side", "name": "Always come at a line from the same side", "about": "Overshoot a little, then come back the same way every time.", "right": true, "done": "The arm swings past, turns, and comes back from the left. Every time. What's left over is always the same 1.2 mm, so Tibby just adds it back." },
+        { "id": "one_side", "name": "Always come at a line from the same side", "about": "Overshoot a little, then come back the same way every time.", "right": true, "done": "The arm swings past, turns, and comes back from the left every time. It's still off by 1.2 mm, but always the same 1.2 mm, so Tibby just adds it back." },
         { "id": "oil_gears", "name": "Grease the gears with marmalade", "about": "It's what Tibby had on her toast.", "wrong": "An hour later the shed smells like breakfast. There are still two noses. New clue: the robot is quieter, but the gap between left and right hasn't changed.", "points_to": "from_right" },
-        { "id": "paint_over", "name": "Paint out the extra nose", "about": "One coat, nobody would know.", "wrong": "An hour later the robot has painted over the extra nose, twice. Now there are two patches. New clue: it doubles every line, so it's the arm and not the picture.", "points_to": "from_left" }
+        { "id": "paint_over", "name": "Paint out the extra nose", "about": "With one coat of paint, nobody would know.", "wrong": "An hour later the robot has painted over the extra nose, twice. Now there are two patches. New clue: it doubles every line, so it's the arm and not the picture.", "points_to": "from_left" }
       ],
       "retest": { "test": "from_right", "value": 250.0, "label": "Come from the right, then swing past and back" },
       "closing": [
-        "One dot. One line. One nose.",
+        "This time there's one dot, one line and one nose.",
         "Vance, over the tube: \"Adequate.\" There is a long pause. \"Could I keep the other one?\"",
         "Tibby flips the sign to YES. She gives you tea with marmalade in it. \"That one's on purpose,\" she says. \"Mostly.\""
       ],
       "kit": { "id": "both_ways", "name": "Both-ways check", "about": "Come at it from both sides. If the answer changes, something is loose." },
-      "sorry": {"mistake": "I blamed the picture. It was the arm, and which way it came from.", "lesson": "Come at every mark from the same side."}
+      "sorry": {"mistake": "I blamed the picture, but the arm was loose.", "lesson": "Come at every mark from the same side."}
     },
     {
       "id": "hiccuping_heater",
@@ -141,7 +141,7 @@
       "machine": "heater",
       "machine_name": "Greenhouse heater",
       "opening": [
-        "The greenhouse heater roars, clicks off, and the lettuce wilts. Ten minutes later it is frosted. Then it roars again.",
+        "The greenhouse heater roars, then clicks off, and the lettuce wilts. Ten minutes later the lettuce is frosted, and the heater roars again.",
         "Tibby: \"Good news! It's doing something. It's doing ALL the somethings.\"",
         "Tibby: \"The thermometer says the room is a lovely 21. Then, without any warning, 20. The heater panics every time. I've changed the fuse, the fan and my coat.\""
       ],
@@ -178,14 +178,14 @@
           "id": "warmer",
           "short": "Cup, warmer",
           "label": "Warm the cup a little and read both",
-          "about": "A little warmer. Read the dial and the fine sensor again. Then compare.",
+          "about": "Make the cup a little warmer. Read the dial and the fine sensor again. Then compare.",
           "reference": 21.6,
           "reads": 22.0
         },
         {
           "id": "ice_bath",
           "label": "Dip both in ice water",
-          "about": "Ice water is 0.0 °C, whatever the hour. A thermometer that drifts will say something else later.",
+          "about": "Ice water is always 0.0 °C. If the thermometer drifts, it will say something else later in the day.",
           "by_day_part": true,
           "reference": 0.0,
           "reads": {
@@ -197,7 +197,7 @@
         {
           "id": "hot_water",
           "label": "Dip both in 60 °C water",
-          "about": "Hot water from the kettle, held at 60.0 °C. A thermometer that stretches is further off the hotter it gets.",
+          "about": "This is hot water from the kettle, held at 60.0 °C. If the thermometer stretches, it will be further off the hotter it gets.",
           "reference": 60.0,
           "reads": 60.0
         }
@@ -214,14 +214,14 @@
         {
           "id": "coarse_steps",
           "name": "Coarse steps",
-          "about": "The dial only shows whole degrees. Anything smaller than one step is invisible to it.",
+          "about": "The dial only shows whole degrees, so it can't show any change smaller than that.",
           "right": true,
-          "found": "Tibby stops dead. \"It rounds. 21.4 is 21. 21.6 is 22. And the heater has never once been told the truth in between. Oh, you poor thing. You've been steering with a staircase.\""
+          "found": "Tibby stops dead. \"It rounds! 21.4 shows as 21, and 21.6 shows as 22. The heater never finds out about anything in between, so it's always late.\""
         },
         {
           "id": "drifting_dial",
           "name": "Drifting dial",
-          "about": "The dial creeps away from the truth as the day goes on.",
+          "about": "The dial gets further from the right answer as the day goes on.",
           "wrong": "An hour of recalibrating later, the dial is spotless. New clue: in ice water it reads exactly 0 in the morning, at noon and in the evening. Nothing creeps.",
           "points_to": "ice_bath"
         },
@@ -239,12 +239,12 @@
           "name": "Fit a finer sensor",
           "about": "A sensor that shows tenths gives the heater something to work with.",
           "right": true,
-          "done": "You swap the dial for Tibby's tenths sensor. The heater clicks gently, once, and goes back to sleep. The lettuce exhales."
+          "done": "You swap the dial for Tibby's tenths sensor. The heater clicks once, gently, and settles down. The lettuce already looks better."
         },
         {
           "id": "turn_down",
           "name": "Turn the heater down a notch",
-          "about": "Less heat, less roasting.",
+          "about": "With less heat, the lettuce should roast less.",
           "wrong": "An hour later it roasts at 19 and freezes at 18. New clue: the swing is the same size. The heater was never too strong. It just couldn't see in between.",
           "points_to": "warmer"
         },
@@ -264,16 +264,16 @@
       "closing": [
         "The heater hums. The dial reads 21.4. A moment later, 21.5. It hasn't panicked once.",
         "Lin, over the tube: \"The lettuce just sighed. I didn't know it could.\"",
-        "Tibby flips the sign to YES. She makes tea at exactly 21.4 degrees. It's lukewarm. \"It's the right temperature,\" she says. \"For tea, no.\""
+        "Tibby flips the sign to YES. She makes tea at exactly 21.4 degrees. It's lukewarm. \"It's the right temperature for lettuce,\" she says. \"Not for tea.\""
       ],
       "kit": {
         "id": "finer_look",
         "name": "Finer look",
-        "about": "Read it next to something finer. If the small changes vanish, the steps are too big."
+        "about": "Read it next to something finer. If it misses the small changes, its steps are too big."
       },
       "sorry": {
         "mistake": "I blamed the heater for a thermometer that couldn't see tenths.",
-        "lesson": "A reading is only as fine as its smallest step."
+        "lesson": "Check how small a change your thermometer can show."
       }
     },
     {
@@ -315,7 +315,7 @@
           "id": "ten_shots",
           "short": "Ten shots",
           "label": "Fire ten shots",
-          "about": "Ten beans, one setting. Then look at where they landed and how far apart they are.",
+          "about": "Fire ten beans on one setting. Then look at where they landed and how far apart they are.",
           "reference": 120.0,
           "repeats": 10,
           "reads": 120.0
@@ -347,9 +347,9 @@
         {
           "id": "loose_clamp",
           "name": "Loose clamp",
-          "about": "The barrel shifts a little every time. The same setting never gives the same shot twice.",
+          "about": "The barrel shifts a little every time, so the same setting never gives the same shot twice.",
           "right": true,
-          "found": "Tibby stops dead. \"It isn't missing. It's NOT REPEATING. The middle of ten shots is on the mark. It's the shots that won't agree with each other.\""
+          "found": "Tibby stops dead. \"The middle of the ten shots is right on the mark! So the aim is fine. It just doesn't do the same thing twice.\""
         },
         {
           "id": "odd_beans",
@@ -377,8 +377,8 @@
         {
           "id": "bigger_beans",
           "name": "Use bigger beans",
-          "about": "Bigger beans, harder to blow off course.",
-          "wrong": "An hour later the beans are bigger and the damage is worse. New clue: the scatter hasn't changed. It's the same width, just louder.",
+          "about": "Bigger beans are harder to blow off course.",
+          "wrong": "An hour later the beans are bigger and the damage is worse. New clue: the shots are spread just as wide as before.",
           "points_to": "steel_balls"
         },
         {
@@ -395,18 +395,18 @@
         "label": "Fire ten more"
       },
       "closing": [
-        "Thwup. Thwup. Thwup. Ten beans in a heap the size of a saucer.",
+        "Thwup. Thwup. Thwup. All ten beans land in a heap the size of a saucer.",
         "Vance, from under his hat: \"All ten in one place. I have a form for that. I do not know which one.\"",
         "Tibby flips the sign to YES and sweeps up the heap. \"First try,\" she says. \"If you don't count the beans on the rafters.\""
       ],
       "kit": {
         "id": "ten_shots",
         "name": "Ten shots",
-        "about": "One shot proves nothing. Ten show how much the same setting can change."
+        "about": "One shot can't tell you much. Ten show how much the same setting can change."
       },
       "sorry": {
-        "mistake": "I fired one bean and called it a setting.",
-        "lesson": "Fire ten before you trust one."
+        "mistake": "I fired one bean and thought that was enough.",
+        "lesson": "Fire ten before you trust the setting."
       }
     },
     {
@@ -415,7 +415,7 @@
       "number": 5,
       "after": "seed_cannon",
       "phone": "Dr. Overton: \"The shed door jams every lunchtime. Bram is inside. He says he is fine. He has said it for an hour. Come when you can.\"",
-      "changed": "The door is cut to a number and a temperature, and it swings at noon as it does at dawn.",
+      "changed": "The door was cut to a set width at a set temperature, so it slides at noon as well as it does at dawn.",
       "machine": "door",
       "machine_name": "Noon door",
       "opening": [
@@ -448,7 +448,7 @@
           "id": "door_width",
           "short": "Door width",
           "label": "Measure the door's width",
-          "about": "Tape across the door, then across the frame opening. Do it at different times of day. Then compare.",
+          "about": "Run the tape across the door, then across the frame opening. Do it at different times of day. Then compare.",
           "by_day_part": true,
           "reference": 1200.0,
           "reads": {
@@ -481,7 +481,7 @@
         {
           "id": "frame_opening",
           "label": "Measure the frame opening again",
-          "about": "The frame opening only, in the morning, at noon and in the evening. A swollen frame would creep.",
+          "about": "Measure only the frame opening, in the morning, at noon and in the evening. If the frame swells, the number will change.",
           "kinds": {
             "machine_label": "Frame measures",
             "bench_label": "Frame drawing"
@@ -492,7 +492,7 @@
         {
           "id": "rail_check",
           "label": "Run a straightedge along the rail",
-          "about": "A straightedge laid along the rail. A crooked rail would show a gap under it.",
+          "about": "Lay a straightedge along the rail. If the rail is crooked, you'll see a gap under it.",
           "kinds": {
             "machine_label": "Gap under the edge",
             "bench_label": "Straight rail"
@@ -513,9 +513,9 @@
         {
           "id": "door_grows",
           "name": "The door grows in the heat",
-          "about": "A warm door is a wider door. The frame stays the same size.",
+          "about": "The door gets wider when it's warm, and the frame stays the same size.",
           "right": true,
-          "found": "Tibby stops with the tape in her hand. \"Wider at 32 degrees than at 12. By about as much as the gap used to be. Bram didn't cut it wrong. He cut it cold, and measured it without saying how cold.\""
+          "found": "Tibby stops with the tape in her hand. \"It's wider at 32 degrees than at 12, by about as much as the gap used to be. Bram cut it right for a cold morning. He just didn't write down how cold it was.\""
         },
         {
           "id": "swollen_frame",
@@ -550,7 +550,7 @@
         {
           "id": "oil_rail",
           "name": "Oil the rail some more",
-          "about": "A slippier rail, a happier door.",
+          "about": "A slippery rail might help the door along.",
           "wrong": "An hour later the rail is so slippery that Vance's form slides off the desk. New clue: the door still won't fit at lunch. Oil can't make it narrower.",
           "points_to": "rail_check"
         }
@@ -650,7 +650,7 @@
         {
           "id": "empty_pan",
           "label": "Weigh nothing",
-          "about": "Both pans empty. An honest scale says zero, and keeps saying it.",
+          "about": "Read it with both pans empty. It should say zero every time.",
           "kinds": {
             "bench_label": "Should read"
           },
@@ -670,9 +670,9 @@
         {
           "id": "gap_smaller",
           "name": "The gap is smaller than the scale's wobble",
-          "about": "The turnips are almost the same, and the scale can't tell. It just guesses a little differently each time.",
+          "about": "The turnips are almost the same weight. The scale can't tell them apart, so it gives a slightly different answer each time.",
           "right": true,
-          "found": "Tibby holds up two fingers, then a hair's width. \"The check weight wobbles by 0.05 either way. The turnips differ by 0.02. The scale isn't wrong. It's just being asked a question smaller than it can answer.\""
+          "found": "Tibby holds up two fingers, then a hair's width. \"The check weight wobbles by 0.05 either way. The turnips differ by 0.02. This scale can't see a gap that small.\""
         },
         {
           "id": "thumb_on_scale",
@@ -700,8 +700,8 @@
         {
           "id": "bigger_scale",
           "name": "Buy a bigger scale",
-          "about": "Bigger dial, bigger numbers, fewer arguments.",
-          "wrong": "An hour later a bigger scale has arrived, with a bigger wobble. New clue: it's just as unsure, in larger numbers. Bigger isn't finer.",
+          "about": "It has a bigger dial and bigger numbers, so there might be fewer arguments.",
+          "wrong": "An hour later a bigger scale has arrived, with a bigger wobble. New clue: this one can't tell the turnips apart either.",
           "points_to": "check_weight"
         },
         {
@@ -725,7 +725,7 @@
       "kit": {
         "id": "wobble_check",
         "name": "Wobble check",
-        "about": "Weigh the same thing ten times. How much it wobbles is how small a gap you can't trust."
+        "about": "Weigh the same thing ten times and see how much the answer wobbles. Don't trust a gap smaller than that."
       },
       "sorry": {
         "mistake": "I gave a prize to a difference smaller than my scale's wobble.",
@@ -770,7 +770,7 @@
         {
           "id": "two_singers",
           "label": "Put two of the choir in one mug",
-          "about": "Same tea, two thermometers. If they disagree, one of them is wrong. If they agree, that's nice.",
+          "about": "Put two thermometers in the same tea. If they disagree, one of them is wrong. If they agree, that's nice.",
           "kinds": {
             "machine_label": "They differ by",
             "bench_label": "Should be"
@@ -782,7 +782,7 @@
           "id": "tea_check",
           "short": "Tea",
           "label": "Check the choir in the tea",
-          "about": "The choir and Dr. Lin's certified thermometer, side by side in the same mug.",
+          "about": "Put the choir and Dr. Lin's certified thermometer side by side in the same mug.",
           "reference": 48.0,
           "reads": 60.0
         },
@@ -790,7 +790,7 @@
           "id": "ice_check",
           "short": "Ice water",
           "label": "Check the choir in ice water",
-          "about": "Ice and water together sit at 0.0 °C, whoever is asking. Put both in and compare.",
+          "about": "Ice and water together are always 0.0 °C. Put both in and compare.",
           "reference": 0.0,
           "reads": 12.0
         },
@@ -798,7 +798,7 @@
           "id": "new_spare",
           "short": "New spare",
           "label": "Try a brand-new spare in the tea",
-          "about": "Straight out of the box, before Tibby has set it to match the others.",
+          "about": "Use one straight out of the box, before Tibby has set it to match the others.",
           "kinds": {
             "machine_label": "New spare says"
           },
@@ -826,9 +826,9 @@
         {
           "id": "bad_reference",
           "name": "The one they were all set by is wrong",
-          "about": "They all copied the same teacher. If the teacher is off, they're all off together.",
+          "about": "They were all copied from the same thermometer. If that one is off, they're all off together.",
           "right": true,
-          "found": "Tibby stops dead. \"They agree because they all copied the same one. I set every single one by Professor Pell's.\" She holds the old brass thermometer up to the window. There's a tiny gap in the red thread, and everything above it sits 12.0 degrees too high. \"Oh, you poor thing. You were so sure.\""
+          "found": "Tibby stops dead. \"They agree because I set every single one by Professor Pell's.\" She holds the old brass thermometer up to the window. There's a tiny gap in the red thread, and everything above it sits 12.0 degrees too high. \"Oh. I never thought to check this one.\""
         },
         {
           "id": "cold_mug",
@@ -842,15 +842,15 @@
         {
           "id": "majority_vote",
           "name": "Take a vote",
-          "about": "Eight against one. Set the certified thermometer to match the others.",
-          "wrong": "An hour later the certified thermometer has lost, eight votes to one. New clue: ice water still sits at 0.0 °C. It doesn't get a vote, and it doesn't need one.",
+          "about": "It's eight against one. Set the certified thermometer to match the others.",
+          "wrong": "An hour later the certified thermometer has lost, eight votes to one. New clue: ice water is still 0.0 °C, however anybody votes.",
           "points_to": "ice_check"
         },
         {
           "id": "set_again",
           "name": "Set all eight again, very carefully",
-          "about": "Use Professor Pell's thermometer, the way it's always been done. Only slower.",
-          "wrong": "An hour later all eight match the old thermometer: all eight are 12.0 degrees high. New clue: the spare nobody has set is still right. Copies copy the mistake.",
+          "about": "Use Professor Pell's thermometer, the way it's always been done, but go slower.",
+          "wrong": "An hour later all eight match the old thermometer, so all eight are 12.0 degrees high. New clue: the spare nobody has set is still right.",
           "points_to": "new_spare"
         },
         {
@@ -874,11 +874,11 @@
       "kit": {
         "id": "outside_check",
         "name": "Outside check",
-        "about": "When everything agrees, ask one that wasn't set by the same hand."
+        "about": "When everything agrees, check it against one that was set some other way."
       },
       "sorry": {
-        "mistake": "I set eight thermometers by one I loved, and never checked the one.",
-        "lesson": "Agreeing isn't the same as being right. Check what you check with."
+        "mistake": "I set eight thermometers by one I loved, and never checked that one.",
+        "lesson": "They can all agree and still be wrong. Check the one you check with."
       }
     }
   ]
