@@ -22,26 +22,31 @@ static func clearance_problem(spots: Dictionary, least_m: float) -> String:
 				near_m = flat
 				near_a = names[i]
 				near_b = names[j]
-	if near_a == "":
+	if near_m >= least_m:
 		return ""
 	return "%s and %s are %.2f m apart." % [near_a, near_b, near_m]
 
 
-## Why `point` is inside a solid or hidden from `eye`, or "". `own` is the prop's bodies, left out.
-## A ray that starts inside a shape hits nothing unless asked, so the point is tested on its own.
+## Why the prompt point is inside a solid or hidden from the eye.
 static func sight_problem(space: PhysicsDirectSpaceState3D, eye: Vector3, point: Vector3, own: Array[RID], mask: int) -> String:
-	var inside: Dictionary = _ray(space, point, point + Vector3.UP, own, mask, true)
-	if _began_inside(inside, point):
-		var body: Object = inside.collider
-		var depth: float = _depth_inside(space, eye, point, own, mask, body)
-		return "The prompt point is %.2f m inside %s." % [depth, _name_of(body)]
-	var blocked: Dictionary = _ray(space, eye, point, own, mask, false)
+	var probe: PhysicsPointQueryParameters3D = PhysicsPointQueryParameters3D.new()
+	probe.position = point
+	probe.exclude = own
+	probe.collision_mask = mask
+	var solids: Array[Dictionary] = space.intersect_point(probe, 1)
+	if not solids.is_empty():
+		var solid: Dictionary = solids[0]
+		var body_name: String = _name_of(solid.collider)
+		var entry: Dictionary = _entry_to(space, eye, point, own, mask, solid.rid)
+		if not entry.is_empty() and entry.normal != Vector3.ZERO:
+			return "The prompt point is %.2f m inside %s." % [point.distance_to(entry.position), body_name]
+		return "The prompt point is inside %s, %.2f m from the eye." % [body_name, point.distance_to(eye)]
+	if eye == point:
+		return ""
+	var blocked: Dictionary = _ray(space, eye, point, own, mask)
 	if blocked.is_empty():
 		return ""
-	var gap: float = point.distance_to(blocked.position)
-	if gap <= 0.05:
-		return ""
-	return "%s blocks the prompt point, %.2f m short." % [_name_of(blocked.collider), gap]
+	return "%s blocks the prompt point, %.2f m short." % [_name_of(blocked.collider), point.distance_to(blocked.position)]
 
 
 ## Why the visible meshes under `node` have more than `most` triangles, or "".
@@ -52,41 +57,21 @@ static func triangle_problem(node: Node3D, most: int) -> String:
 	return ""
 
 
-static func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, own: Array[RID], mask: int, from_inside: bool) -> Dictionary:
-	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to)
-	query.exclude = own
-	query.collision_mask = mask
-	query.collide_with_bodies = true
-	query.collide_with_areas = false
-	query.hit_from_inside = from_inside
+static func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, own: Array[RID], mask: int) -> Dictionary:
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, mask, own)
+	query.hit_from_inside = true
 	return space.intersect_ray(query)
 
 
-static func _began_inside(hit: Dictionary, point: Vector3) -> bool:
-	if hit.is_empty():
-		return false
-	var normal: Vector3 = hit.normal
-	return normal.length() < 0.01 and point.distance_to(hit.position) < 0.05
-
-
-static func _depth_inside(space: PhysicsDirectSpaceState3D, eye: Vector3, point: Vector3, own: Array[RID], mask: int, body: Object) -> float:
-	var from: Vector3 = eye
-	var span: Vector3 = point - eye
-	var length: float = span.length()
-	if length < 0.001:
-		return 0.0
-	var nudge: Vector3 = span / length * 0.05
-	for _attempt: int in 8:
-		var hit: Dictionary = _ray(space, from, point, own, mask, false)
-		if hit.is_empty():
-			return 0.0
-		if hit.collider == body:
-			return point.distance_to(hit.position)
-		var next: Vector3 = hit.position + nudge
-		if eye.distance_to(next) >= length:
-			return 0.0
-		from = next
-	return 0.0
+static func _entry_to(space: PhysicsDirectSpaceState3D, eye: Vector3, point: Vector3, own: Array[RID], mask: int, solid: RID) -> Dictionary:
+	if eye == point:
+		return {}
+	var excluded: Array[RID] = own.duplicate()
+	var hit: Dictionary = _ray(space, eye, point, excluded, mask)
+	while not hit.is_empty() and hit.rid != solid:
+		excluded.append(hit.rid)
+		hit = _ray(space, eye, point, excluded, mask)
+	return hit
 
 
 static func _name_of(body: Object) -> String:
@@ -97,8 +82,7 @@ static func _name_of(body: Object) -> String:
 
 static func _triangles(node: Node3D) -> int:
 	var count: int = 0
-	for found: Node in node.find_children("*", "MeshInstance3D", true, false):
-		var piece: MeshInstance3D = found as MeshInstance3D
+	for piece: MeshInstance3D in PropBounds.meshes(node):
 		if piece.mesh == null or not _shown(piece):
 			continue
 		count += _mesh_triangles(piece.mesh)
@@ -110,27 +94,21 @@ static func _triangles(node: Node3D) -> int:
 	return count
 
 
-## Drawn copies. Headless leaves the picture at the identity, so each copy is read from the multimesh.
 static func _copies(many: MultiMesh) -> int:
-	var copies: int = many.visible_instance_count
-	if copies < 0:
-		copies = many.instance_count
-	var shown: int = 0
-	for index: int in copies:
-		var placed: Transform3D = many.get_instance_transform(index)
-		if placed.origin.is_finite():
-			shown += 1
-	return shown
+	return many.instance_count if many.visible_instance_count < 0 else many.visible_instance_count
 
 
 static func _mesh_triangles(mesh: Mesh) -> int:
+	var made: ArrayMesh = mesh as ArrayMesh
+	if made == null:
+		return mesh.get_faces().size() / 3
 	var total: int = 0
-	for surface: int in mesh.get_surface_count():
-		total += _surface_triangles(mesh, surface)
+	for surface: int in made.get_surface_count():
+		total += _surface_triangles(made, surface)
 	return total
 
 
-static func _surface_triangles(mesh: Mesh, surface: int) -> int:
+static func _surface_triangles(mesh: ArrayMesh, surface: int) -> int:
 	var primitive: int = mesh.surface_get_primitive_type(surface)
 	if primitive != Mesh.PRIMITIVE_TRIANGLES and primitive != Mesh.PRIMITIVE_TRIANGLE_STRIP:
 		return 0

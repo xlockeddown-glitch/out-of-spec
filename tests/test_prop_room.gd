@@ -51,6 +51,9 @@ func _stand() -> Node3D:
 	var shown := MeshInstance3D.new()
 	shown.mesh = mesh
 	root.add_child(shown)
+	var block := MeshInstance3D.new()
+	block.mesh = BoxMesh.new()
+	root.add_child(block)
 	var one := ArrayMesh.new()
 	one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _surface(PackedVector3Array([
 		Vector3.ZERO, Vector3.RIGHT, Vector3.UP,
@@ -106,10 +109,10 @@ func test_a_clear_view_leaves_the_props_own_body_out() -> String:
 	root.add_child(aside)
 	var space: PhysicsDirectSpaceState3D = await _space(root)
 	var own: Array[RID] = [crate.get_rid()]
-	var eye := Vector3(0.0, 1.0, 5.0)
-	var point := Vector3(0.0, 1.0, 0.0)
+	var eye: Vector3 = Vector3(0.0, 1.0, 5.0)
+	var point: Vector3 = Vector3(0.0, 1.0, 0.0)
 	var through: String = PropRoom.sight_problem(space, eye, point, own, MASK)
-	var open: String = PropRoom.sight_problem(space, Vector3(3.0, 1.0, 5.0), Vector3(3.0, 1.0, 0.0), [] as Array[RID], MASK)
+	var open: String = PropRoom.sight_problem(space, Vector3(4.0, 1.0, 5.0), Vector3(4.0, 1.0, 0.0), [] as Array[RID], MASK)
 	var held: StaticBody3D = _body("Held", Vector3(0.0, 1.0, -4.0), Vector3(2.0, 2.0, 2.0))
 	root.add_child(held)
 	await _tree().physics_frame
@@ -143,17 +146,28 @@ func test_a_wall_in_front_of_a_prompt_point_is_named() -> String:
 	return ""
 
 
+func test_the_eye_inside_a_solid_has_no_clear_view() -> String:
+	var root: Node3D = Node3D.new()
+	root.add_child(_body("Wall", Vector3(0.0, 1.0, 2.0), Vector3(4.0, 4.0, 0.4)))
+	var space: PhysicsDirectSpaceState3D = await _space(root)
+	var problem: String = PropRoom.sight_problem(space, Vector3(0.0, 1.0, 2.0), Vector3(0.0, 1.0, 0.0), [] as Array[RID], MASK)
+	root.free()
+	if problem != "Wall blocks the prompt point, 2.00 m short.":
+		return problem if problem != "" else "The eye inside the wall went unseen."
+	return ""
+
+
 func test_exactly_the_most_triangles_is_fine() -> String:
 	var stand: Node3D = _stand()
-	var problem: String = PropRoom.triangle_problem(stand, 6)
+	var problem: String = PropRoom.triangle_problem(stand, 18)
 	stand.free()
 	return problem
 
 
 func test_too_many_triangles_are_named() -> String:
 	var stand: Node3D = _stand()
-	var problem: String = PropRoom.triangle_problem(stand, 5)
+	var problem: String = PropRoom.triangle_problem(stand, 17)
 	stand.free()
-	if problem != "Stand has 6 triangles.":
+	if problem != "Stand has 18 triangles.":
 		return problem if problem != "" else "An extra triangle went unseen."
 	return ""
