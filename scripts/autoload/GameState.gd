@@ -6624,6 +6624,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_ride_m_left.erase(player_id)
 			if diggers.erase(player_id):
 				diggers_changed.emit()
+			if gem_state.erase(player_id):
+				gem_pouch_changed.emit()
 			if built_rides.erase(player_id):
 				built_rides_changed.emit()
 			if ride_used.erase(player_id):
