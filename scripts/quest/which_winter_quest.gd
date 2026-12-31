@@ -124,7 +124,7 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 			if row.pick == "read":
 				page.lines.push_front(line("note"))
 			return page
-	page.title += "    " + line("cost")
+	page.cost = true
 	page.action = &"side_answer"
 	for value: float in answers(row.stage):
 		page.choices[value] = line({DATE: "late", EXTRA: "extra", FLIP: "flip"}[value]) if value < 0 else SP811.integer(int(value))

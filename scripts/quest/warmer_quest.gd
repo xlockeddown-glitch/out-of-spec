@@ -147,6 +147,7 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 		"boxed":
 			if row.pick in PICKS:
 				page.lines = [line(row.pick), line("end_" + row.pick)]
+	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	if row.found & HINT:
 		page.lines.push_front(hint(row.stage, row.value))
 	return page

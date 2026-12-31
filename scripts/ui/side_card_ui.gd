@@ -2,6 +2,7 @@ class_name SideCardUI
 extends CanvasLayer
 ## describe(row) returns {title, lines, readings: [{name, value, unit}]}.
 ## Add unit for a number or choices: {argument: caption} and action (default side_choose).
+## Add cost: true when a wrong answer on this page takes an hour, so the title says so.
 ## extra: {caption: Callable(page)} for buttons that send nothing. picture: a texture path.
 
 var _paper: Dictionary = {}
@@ -307,7 +308,7 @@ func _refresh() -> void:
 	var card: Dictionary = describe.call(row.duplicate())
 	if quest == FlagRopeQuest.ID and card.has("extra"):  # Nana's longer introduction at the ship.
 		_lines.size_flags_stretch_ratio = 1.2
-	_shell.title.text = PlayerText.glue(card.title)
+	_shell.title.text = PlayerText.glue(card.title + ("    " + SideCase.words("cost") if card.get("cost", false) else ""))
 	var lines: Array = []
 	for line: String in card.get("lines", []):
 		lines.append(PlayerText.glue(line))

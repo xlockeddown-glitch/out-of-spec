@@ -292,6 +292,7 @@ static func card(row: Dictionary, at_base: bool = false) -> Dictionary:
 		lines.append(_why_trip(row.value))
 	elif row.stage == "offset" and row.found & HINT_OFFSET:
 		lines.append(_why_offset(row.value))
+	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	return page
 
 

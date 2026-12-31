@@ -142,6 +142,7 @@ static func card(row: Dictionary, at_base: bool) -> Dictionary:
 				page.lines = [line("why")]
 				page.action = &"side_answer"
 				page.choices = {SLOW: line("slow"), BOTH: line("twice"), TWO: line("two")}
+		page.cost = true
 		if row.found & HINT:
 			page.lines.append(hint(row.stage, row.value))
 	return page

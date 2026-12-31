@@ -2746,7 +2746,7 @@
       "steps": [
         {"id": "asked", "text": "Pick up the pea and plant-light meter from Posy at the laundry pod camp.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["asked", "seen", "leaf", "why", "hours", "lit"]},
-        {"id": "seen", "text": "Use the base meter under both plant lamps at the south end of Frostline Base.",
+        {"id": "seen", "text": "Use the base meter under both plant lamps on the east side of Frostline Base.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["seen", "leaf", "why", "hours", "lit"]},
         {"id": "leaf", "text": "Use Posy's plant-light meter under both lamps.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["leaf", "why", "hours", "lit"]},

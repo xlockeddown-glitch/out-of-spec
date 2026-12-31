@@ -109,6 +109,7 @@ static func card(row: Dictionary) -> Dictionary:
 				page.lines.append_array([line("limit"), line("grumble")])
 			elif row.pick == "card":
 				page.lines.append(line("kept"))
+	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	if row.found & HINT:
 		page.explanation = hint(row.stage, row.value)
 		page.lines.append(page.explanation)

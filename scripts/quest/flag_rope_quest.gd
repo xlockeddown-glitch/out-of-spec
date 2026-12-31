@@ -141,6 +141,7 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 				page.choices[pick] = line(pick)
 		"tied":
 			page.lines = [line("tied_" + row.pick), line("close")]
+	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	if row.found & HINT:
 		page.lines.push_front(hint(row.value))
 	return page

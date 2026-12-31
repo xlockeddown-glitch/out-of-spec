@@ -154,6 +154,7 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 				page.choices[pick] = line(pick)
 		"named":
 			page.lines = [ending(row.pick)]
+	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	if row.found & HINT:
 		page.lines.append(hint(row.stage, row.value))
 	return page
