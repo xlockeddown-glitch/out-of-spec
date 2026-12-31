@@ -89,6 +89,19 @@ func test_the_reading_and_the_three_sentences() -> String:
 				return "The tester said '%s' at error %s." % [said, example[0]]
 			if _ask_host(&"test_tool", [row.id]) != said or not Smithing.in_range(_tool(gs, ME, row.id)):
 				return "The reading or the steel's range changed."
+		for steel: Array in [[504, false], [505, true], [535, true], [536, false]]:
+			if Smithing.in_range({"kind": "hoe", "hard_tenths": steel[0]}) != steel[1]:
+				return "A hoe at %d tenths was judged wrongly." % steel[0]
+		# The reading says 520, but the steel itself is too soft or too hard.
+		for steel: Array in [[450, 7.0], [600, -8.0]]:
+			gs.gem_state[Smithing.KEY]["tools"][ME][0]["hard_tenths"] = steel[0]
+			tester.max_error = 200.0
+			tester.error = steel[1]
+			if _ask_host(&"test_tool", [row.id]) != IN_RANGE or _tool(gs, ME, row.id).tested_tenths != 520:
+				return "The drifted tester did not read 520 on steel at %d tenths." % steel[0]
+			if Smithing.in_range(_tool(gs, ME, row.id)):
+				return "Steel at %d tenths passed on a drifted reading." % steel[0]
+		gs.gem_state[Smithing.KEY]["tools"][ME][0]["hard_tenths"] = 520
 		tester.max_error = 200.0
 		for example: Array in [[80.0, 1000], [-80.0, 0]]:
 			tester.error = example[0]
@@ -134,6 +147,11 @@ func test_practice_once_per_tool_up_to_three_a_day() -> String:
 				return "Forge %d failed." % n
 			ids.append(int(Smithing.rows(gs, ME).back().id))
 		var start: int = gs.skill_xp("smithing", ME)
+		for go: int in 2:
+			if not Smithing.worked(_ask_host(&"test_tool", [ids[0]])):
+				return "The first hoe gave no reading."
+			if gs.skill_xp("smithing", ME) != start + 10 or int(gs.gem_state[Smithing.KEY][Smithing.TESTED][ME].count) != 1:
+				return "Test %d of the first hoe paid or counted wrongly." % (go + 1)
 		for id: int in ids:
 			if not Smithing.worked(_ask_host(&"test_tool", [id])) or not _tool(gs, ME, id).has("tested_day"):
 				return "Test %d gave no reading." % id
