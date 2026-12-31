@@ -235,9 +235,39 @@ const THANKS_BEFORE_800: Array[String] = [
 ]
 
 
+## The thanks that slice 953 made plainer, the same way.
+const THANKS_BEFORE_953: Array[String] = [
+	"LIN: Your probe is lying to you. Was. Better.",
+	"LIN: Soil in, seed in, water on its way. The part that is yours is knowing how wet it really is.",
+	"LIN: Nothing planted yet? Look again after you plant. Even a very sure probe can be wrong.",
+	"LIN: That is what it says. Whether it is right is a different question.",
+	"LIN: One calibration on file. I will send The Thirsty Probe one morning after you plant your first seed.",
+	"LIN: I checked your zero against my own scale. Twice. I found nothing to complain about. I did look.",
+	"LIN: Three. In spec. I weighed them anyway.",
+	"LIN: Fed. They have stopped staring at me. I have stopped staring back.",
+	"BRAM: Two ore or stone seams on the books. So you were out that way.",
+	"BRAM: Five nuts, and the wheel is still on. I have seen worse from people with certificates.",
+	"BRAM: Every one of them right on the click. I checked. I always check. You can keep the wrench.",
+	"BRAM: Two fissures, clean. Here is the key. The gate on the plateau road is open. The roof in there is old, so bring shoring.",
+	"BRAM: Bigger walls, same bad coffee. Go on, put a bench in the new space. The next refit is on me.",
+	"BRAM: Five fissures, and you only complained twice. Ten percent off your next standard. The ore goes in the farm's pile, so we both won.",
+	"BRAM: All five tight. You and the wheels may go on seeing each other.",
+	"BRAM: Three less things lying about.",
+	"ODALYS: Two pebbles. They do not match. I am fine with it.",
+	"ODALYS: It is in the log. Now it happened.",
+	"ODALYS: Your line is on my board and it is holding. I have filed the old static under weather. Warmly, Dispatch.",
+	"ODALYS: That went in dead center. I heard the line clear from here, and I am four hundred kilometers up. Warmly, Dispatch.",
+	"ORIN: A straight row. The beacon has something to look at now.",
+	"ORIN: That is a length, and it holds. The case is yours. It has been empty long enough.",
+	"ORIN: You wrung that like someone who has done it ten thousand times. I have. I know the look of it.",
+	"ORIN: Three little lights where there were none. You can find your way home now. So can I, if I ever come down.",
+	"VANCE: One audit with nothing to write down. The stickers on your bench mean something now. Keep them that way.",
+]
+
+
 func test_an_old_farm_does_not_replay_thanks_in_their_older_words() -> String:
 	for signed: bool in [false, true]:
-		for line: String in THANKS_BEFORE_800:
+		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953:
 			var gs: GameStateScript = GameStateScript.new()
 			for said: String in ["SYS: one", TransferCase.hers(PlayerText.clean(line)) if signed else PlayerText.clean(line), "OIRM: two"]:
 				gs.post_phone(said)

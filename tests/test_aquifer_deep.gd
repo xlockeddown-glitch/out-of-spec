@@ -134,7 +134,7 @@ func test_the_gate_holds_among_the_deep_depths_and_the_way_up_is_never_shut() ->
 		_rover_at(gs, int(move[0]), move[2])
 		var epoch: int = gs.rover_epoch
 		var why: String = gs.change_depth(int(move[1]))
-		if not why.contains("is shut") or gs.rover_depth != int(move[0]) or gs.rover_epoch != epoch:
+		if not why.contains("You can't go below") or gs.rover_depth != int(move[0]) or gs.rover_epoch != epoch:
 			problems.append("Depth %d to %d did not stop at the gate: '%s'." % [move[0], move[1], why])
 	_rover_at(gs, 4, ZoneDepth.ascent_position())
 	if gs.change_depth(3) != "" or gs.rover_depth != 3:
@@ -359,9 +359,9 @@ func test_the_pump_and_the_valve_are_refused_deep_down_with_the_gate_shut() -> S
 			_rover_at(gs, depth, AquiferDepth.seal_position(seal))
 			var valved: String = gs.shut_valve(str(seal["id"]), day, HOST)
 			if shut:
-				if pumped == "" or not "is shut" in pumped:
+				if pumped == "" or not "You can't go below" in pumped:
 					problems.append("Depth %d: the pump was not refused with %s missing (%s)." % [depth, broken, pumped])
-				if valved == "" or not "is shut" in valved:
+				if valved == "" or not "You can't go below" in valved:
 					problems.append("Depth %d: the valve was not refused with %s missing (%s)." % [depth, broken, valved])
 				if not AquiferDepth.drained_today(gs.pools_drained, day).is_empty() or not AquiferDepth.shut_today(gs.valves_shut, day).is_empty():
 					problems.append("Depth %d: a refused pump or valve was recorded with %s missing." % [depth, broken])

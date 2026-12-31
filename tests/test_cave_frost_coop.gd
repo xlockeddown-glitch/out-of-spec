@@ -35,7 +35,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	for action: StringName in [&"cave_frost_start", &"cave_frost_finish", &"cave_frost_cancel"]:
 		var answer: Variant = _ask(guest, action, [])
 		var said: Variant = answer.reason if answer is Dictionary and not answer.ok else answer
-		if (action == &"cave_frost_cancel") != (answer is String) or not said is String or said != "That request was rejected.":
+		if (action == &"cave_frost_cancel") != (answer is String) or not said is String or said != "That didn't work. Try again.":
 			return "Did not refuse an empty request: %s %s" % [action, answer]
 	_stand(farm, who, at + Vector3.RIGHT * 6.0)
 	if not _refused(_ask(guest, &"cave_frost_start", args), CaveFrost.AWAY):
@@ -52,7 +52,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	farm._pole_steps[who] = {"t": Time.get_ticks_msec()}
 	var busy: Variant = _ask(guest, &"cave_frost_start", args)
 	farm._pole_steps.erase(who)
-	if not _refused(busy, "Free your hands first."):
+	if not _refused(busy, "Finish what you're doing first."):
 		return "Busy hands: %s" % busy
 	farm.walk_heaters[who] = CAVES
 	if not _refused(_ask(guest, &"cave_frost_start", args), CaveTurns.HEATER):

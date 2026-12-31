@@ -16,7 +16,7 @@
     "heard": "[Kestrel] You can fly now, so I can show you the back page. My Long List, under LOTS. Bring a jar.",
     "none": "Kestrel has no such rock.",
     "signed_already": "The farm has its moon. One is plenty.",
-    "short": "A coin is %s CR; the wallet holds %s.",
+    "short": "A coin costs %s CR. You have %s CR.",
     "jar_full": "The jar is full. Sign for a moon.",
     "jar_empty": "The jar is empty.",
     "not_full": "The jar needs %s CR more.",

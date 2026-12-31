@@ -23,7 +23,7 @@ const MOST_LETTERS: int = 64
 const UNKNOWN_TEXT: String = "Nobody sells that finish."
 const OWNED_TEXT: String = "You have that finish already."
 const NOT_OWNED_TEXT: String = "You don't have that finish yet."
-const SHORT_TEXT: String = "%s costs %s CR; the farm's wallet holds %s."
+const SHORT_TEXT: String = "%s costs %s CR. You have %s CR."
 const BOUGHT_TEXT: String = "%s bought the %s finish for their %s, %s CR."
 
 ## The tractor's materials by the part they paint, named by their color as in the glb, in small letters: first the
