@@ -28,12 +28,34 @@ class Page extends SideCardUI:
 		var units: Vector2 = window.get_visible_rect().size
 		var scale: float = minf(window.size.x / units.x, window.size.y / units.y)
 		var minimum: float = ceilf(48.0 / scale)
+		# Keep the keypad on one row, including Clear, with room for the focus ring.
+		var right := _phone_right()
+		var view := get_viewport().get_visible_rect().size
+		var room := view.x * right
+		room -= PHONE_GAP + 16.0 if right < 1.0 else 32.0
+		_shell.panel.custom_minimum_size.x = minf(room, maxf(1040.0, 15.0 * minimum + 120.0))
+		var height := maxf(540.0, minimum * 5.5) if _stops.size() > 3 else maxf(230.0, minimum * 3.0)
+		_scroll.custom_minimum_size.y = minf(view.y - 330.0, height)
+		var body_size := maxi(22, ceili(13.0 / scale))
+		for label: Label in _lines.get_children():
+			label.add_theme_font_size_override("font_size", body_size)
+		_shell.note.add_theme_font_size_override("font_size", body_size)
 		for stop: Control in _stops:
 			stop.custom_minimum_size = Vector2(minimum, minimum)
+			stop.add_theme_font_size_override("font_size", 50 if scale < 0.55 else 25)
+			if stop.get_parent() is HFlowContainer:
+				stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if is_instance_valid(_number):
+			var unit := _number.get_parent().get_child(1) as Label
+			unit.add_theme_font_size_override("font_size", body_size)
+			_number.add_theme_font_size_override("font_size", body_size)
 
 	func _refresh() -> void:
 		super._refresh()
 		_size_targets()
+		var row: Dictionary = GameState.side_state[quest]
+		if row.found & (HINT_TRIP | HINT_OFFSET) and _said.size() > 1:
+			_lines.get_child(-1).add_theme_color_override("font_color", ScopeTheme.AMBER)
 		var ring := ScopeTheme.focus_box()
 		ring.shadow_size = 0
 		for stop: Control in _stops:
