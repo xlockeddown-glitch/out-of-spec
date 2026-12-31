@@ -398,7 +398,7 @@ func test_the_quest_is_done_by_real_actions_and_a_guest_agrees() -> String:
 		var commands: Node = CommandsScript.new()
 		commands.state = gs
 		var id: String = _bench_id(gs, GUEST)
-		_place(gs, GUEST, "farm")
+		_place(gs, GUEST, ZonePresence.DOME)
 		var at_farm: Variant = commands.execute(GUEST, &"calibrate_at_bench", [id])
 		if not at_farm is Dictionary or at_farm.is_empty() or at_farm.get("refused", false):
 			commands.free()

@@ -4656,6 +4656,8 @@ func _sell_to_lin() -> void:
 	var paid: int = await FarmCommands.request(&"sell_harvest_to_lin")
 	if FarmCommands.guest and paid <= 0 and is_inside_tree():
 		# 0 may be an empty bin, a host refusal or a local one: say only what is true.
+		if local_reason == "":
+			local_reason = FarmCommands.reach_reason(GameState.local_player_id, &"sell_harvest_to_lin", [])
 		_hud.push_log("LIN: " + FarmCommands.nothing_sold_text(local_reason, GameState.local_player_id), true)
 
 

@@ -648,6 +648,7 @@ func test_a_guest_score_cannot_pay_above_reference() -> String:
 		gs.steering.last_cal_day = -1
 		var commands: Node = CommandsScript.new()
 		commands.state = gs
+		gs.player_places["player_2"] = [ZonePresence.DOME, 0]
 		var answer: Dictionary = commands.execute("player_2", &"calibrate_at_bench", [id, 1000])
 		commands.state = null
 		commands.free()
@@ -810,6 +811,7 @@ func _check_guest_refusal(gs: GameStateScript) -> String:
 	var commands: Node = CommandsScript.new()
 	commands.state = gs
 	gs.owned_standards.erase(std_id)
+	gs.player_places["player_2"] = [ZonePresence.DOME, 0]
 	var cmd_refused: Variant = commands.execute("player_2", &"calibrate_at_bench", [id, 100])
 	commands.state = null
 	commands.free()
