@@ -35,6 +35,12 @@ const SEATED_PACK := Vector3(0.49 / FIGURE_SCALE, 0.58, 0.54)
 ## How much of their length coats keep on a seat, so the hem clears it, and the height they hang from.
 const SEATED_HEM: float = 0.72
 const COLLAR_M: float = 0.9
+## A driver's thighs lift the poncho's front, which is drawn up a little to clear the dashboard.
+const SAT_ON_HEM: float = 0.93
+## The mine cart's tub closes around the driver, so the front ends above its rim.
+const CART_HEM: float = 0.62
+## So short a front folds less over the thighs, or it swallows the badge.
+const CART_FOLD: float = 0.4
 ## The big round boots would sink into a seat by this much.
 const SEATED_BOOT_LIFT_M: float = 0.07
 const SEATED_LEG_RAD: float = PI / 2.0
@@ -79,6 +85,9 @@ var _own_mark: StandardMaterial3D = null
 ## The picker's parts, and the boxes they add (Loadout). The defaults add none.
 var _parts: Dictionary = Loadout.default_parts()
 var _dressing: Array[MeshInstance3D] = []
+var _poncho_id: String = ""
+var _poncho_parts: Array[MeshInstance3D] = []
+var _under_poncho: Array[MeshInstance3D] = []
 var _coat_color_id: String = ""
 var _coat_root: Node3D = null
 ## The sleeves of the coat in a personal color, on the arms of the cute figure.
@@ -191,8 +200,9 @@ func _build_cute() -> void:
 		_hands.append(_joint(elbow, "Hand" + end, CUTE_PALM * VOXEL_M))
 	var trunk: Vector3 = -_upper_from_ground()
 	_upper.add_child(_dyed(OperatorArt.made("torso_suit", trunk)))
-	_upper.add_child(OperatorArt.made("torso_detail", trunk))
-	_upper.add_child(OperatorArt.made("scarf", trunk))
+	for piece: String in ["torso_detail", "scarf"]:
+		_under_poncho.append(OperatorArt.made(piece, trunk))
+		_upper.add_child(_under_poncho[-1])
 	var neck: Vector3 = OperatorArt.at("hood_suit")
 	_head = _joint(_upper, "Head", neck - trunk)
 	_head.add_child(_dyed(OperatorArt.made("hood_suit", neck)))
@@ -268,6 +278,7 @@ func show_gear(who: String) -> void:
 		_rest()
 		_mounted = mounted
 	if kind == "":
+		_place_poncho()
 		if _ride_slot != null:
 			_ride_slot.hide()
 		return
@@ -284,7 +295,8 @@ func show_gear(who: String) -> void:
 		for part: Node3D in _ride_slot.find_children("wheel_*", "MeshInstance3D", true, false):
 			_wheels.append(part)
 		_stem = _ride_slot.find_child("stem", true, false) as Node3D
-	_ride_slot.visible = not held and not CoopWalkers.hands_busy(who) and not _seated and (_mounted or kind not in [FirstWheels.ATV, FirstWheels.MOTORCYCLE])
+	_place_poncho()
+	_ride_slot.visible = not held and not CoopWalkers.hands_busy(who) and not _seated and (_mounted or kind not in WalkerMotion.SAT_ON)
 	if _mounted:
 		_ride_slot.transform = Transform3D.IDENTITY
 	else:
@@ -628,6 +640,7 @@ func _pose_sip() -> void:
 ## foot `lift_m` off the ground.
 func pose_leg(side: int, angle: float, lift_m: float) -> void:
 	var leg: MeshInstance3D = _legs[side]
+	fold_poncho(side, angle)
 	leg.rotation.x = angle
 	leg.position.y = _leg_y + lift_m
 	leg.position.z = 0.0
@@ -637,6 +650,15 @@ func pose_leg(side: int, angle: float, lift_m: float) -> void:
 		var turned: AABB = leg.transform * sole
 		leg.position.y += lift_m - turned.position.y
 		leg.position.z = sole.get_center().z - turned.get_center().z - sin(angle) * _leg_y * 2.0
+
+
+## Lifts the wool's front or back out of the way of leg `side`, turned by `angle`.
+func fold_poncho(side: int, angle: float) -> void:
+	if not _poncho_parts.is_empty():
+		# Both folds relax as the foot passes under the hip.
+		var stride := clampf(sin(angle) * 4.0 * _leg_y / STEP_M, -1.0, 1.0)
+		_poncho_parts[0].set_blend_shape_value(side, maxf(stride, 0.0) * (CART_FOLD if _in_cart() else 1.0))
+		_poncho_parts[2].set_blend_shape_value(side, maxf(-stride, 0.0))
 
 
 ## Swings arm `side` forward by `angle` and away from the body by `outward`, with the elbow
@@ -739,6 +761,7 @@ func set_seated(on: bool) -> void:
 		return
 	shovel_pose({}, null)
 	_seated = on
+	_place_poncho()
 	_drop_find()
 	_put_away_pole()
 	_rest()
@@ -828,6 +851,7 @@ func dress_suit(player_id: String) -> void:
 		_stitch_pins()
 	set_suit(suit_for(player_id, CoopSession.players))
 	set_suit_finish(GameState.finish_worn(FinishLook.SUIT, player_id))
+	set_poncho(GameState.poncho(player_id))
 
 
 ## Wears the finished-path pins of `player_id` and leaves the suit as it is (the picker's preview).
@@ -891,6 +915,7 @@ func set_loadout(parts: Dictionary) -> void:
 	_dressing.clear()
 	for slot: StringName in [Loadout.HEAD, Loadout.UPPER, Loadout.LOWER]:
 		_wear_cute(slot, cleaned[slot])
+	_cover_clothes()
 
 
 ## The fitted pieces of a part: one on the head; one on the body with its sleeves on the arms
@@ -973,10 +998,78 @@ func set_coat_color(color_id: String) -> void:
 		for joint: Node3D in [_arms[side], _elbows[side]]:
 			_coat_sleeves.append(joint.get_child(-1))
 			_coat_sleeves[-1].material_override = OperatorArt.edged(_material(tint))
+	_cover_clothes()
 
 
 func coat_color() -> String:
 	return _coat_color_id
+
+
+func poncho() -> String:
+	return _poncho_id
+
+
+func set_poncho(color_id: String) -> void:
+	var clean: String = color_id if Cosmetics.is_poncho(color_id) else ""
+	if clean == _poncho_id:
+		return
+	_poncho_id = clean
+	_cover_clothes()
+	if clean == "":
+		for part: MeshInstance3D in _poncho_parts:
+			part.free()
+		_poncho_parts.clear()
+		return
+	if _poncho_parts.is_empty():
+		# The lap has its own cut, so it follows the body without the coat's seated squash.
+		for piece: String in ["poncho_front", "poncho_lap", "poncho_back"]:
+			_poncho_parts.append(OperatorArt.made(piece, -_upper_from_ground()))
+			_upper.add_child(_poncho_parts[-1])
+		for side: int in 2:
+			_poncho_parts.append(OperatorArt.made("poncho" + OperatorArt.SIDES[side], _shoulder(side)))
+			_arms[side].add_child(_poncho_parts[-1])
+		_place_poncho()
+	var tint: Color = UmbraPeople.PONCHOS[clean]
+	var wool := OperatorArt.edged(_material(tint))
+	var binding := OperatorArt.edged(_material(tint.darkened(0.3)))
+	for part: MeshInstance3D in _poncho_parts:
+		for surface: int in part.mesh.get_surface_count():
+			match part.mesh.surface_get_material(surface).resource_name:
+				"FFFFFF": part.set_surface_override_material(surface, wool)
+				"B3B3B3": part.set_surface_override_material(surface, binding)
+
+
+func _in_cart() -> bool:
+	return _mounted and _ride_kind == FirstWheels.MINE_CART
+
+
+func _place_poncho() -> void:
+	if not _poncho_parts.is_empty():
+		var front: MeshInstance3D = _poncho_parts[0]
+		# The lap cut is for the passenger's level thighs. On a driver it sinks into the belly.
+		front.visible = not _seated
+		_poncho_parts[1].visible = _seated
+		var kept: float = 1.0
+		if _mounted and _ride_kind in WalkerMotion.SAT_ON:
+			kept = CART_HEM if _in_cart() else SAT_ON_HEM
+		front.scale.y = kept
+		# The front hangs at the body's joint, so its collar is measured from there.
+		var at: Vector3 = OperatorArt.at("poncho_front")
+		front.position = at + _upper_from_ground() + Vector3(0.0, (COLLAR_M - at.y) * (1.0 - kept), 0.0)
+
+
+func _cover_clothes() -> void:
+	var show_under: bool = _poncho_id == ""
+	for piece: MeshInstance3D in _under_poncho:
+		piece.visible = show_under
+	for piece: MeshInstance3D in _dressing:
+		var joint: Node = piece.get_parent()
+		if joint == _hem or joint in _arms or joint in _elbows:
+			piece.visible = show_under
+	if _coat_root != null:
+		_coat_root.visible = show_under
+	for piece: MeshInstance3D in _coat_sleeves:
+		piece.visible = show_under
 
 
 ## Sets the floating co-op name tag above the character (name + total-level title).

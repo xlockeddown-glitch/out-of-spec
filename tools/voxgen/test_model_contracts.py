@@ -450,7 +450,10 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 222
+    assert len(keys) == 237
+    gems = json.loads((ROOT / "data/gems.json").read_text(encoding="utf-8"))["gems"]
+    assert {f"gem_rough_{gem}" for gem in gems} == {key for key in keys if key.startswith("gem_rough_")}
+    assert "operator_poncho" in keys
     assert {"skateboard", "kick_scooter", "electric_scooter", "trail_board", "golf_cart", "atv", "motorcycle", "mine_cart"} <= set(keys)
     assert keys == sorted(keys)
     assert set(ALLOWED_ROOT_DIFFS) <= set(keys)

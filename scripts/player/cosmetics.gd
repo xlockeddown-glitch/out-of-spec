@@ -139,6 +139,23 @@ static func step_coat_color(current: String, step: int) -> String:
 	return str(COAT_COLORS[posmod(idx + step, COAT_COLORS.size())]["id"])
 
 
+static func has_poncho_unlock(farm: Node) -> bool:
+	return farm.umbra_stage == "dark"
+
+
+static func is_poncho(id: Variant) -> bool:
+	return (id is String or id is StringName) and (str(id) == "" or UmbraPeople.PONCHOS.has(str(id)))
+
+
+static func poncho_name(id: String) -> String:
+	return id.left(1).to_upper() + id.substr(1).replace("_", " ") if id != "" else "None"
+
+
+static func step_poncho(current: String, step: int) -> String:
+	var ids: Array = [""] + UmbraPeople.PONCHOS.keys()
+	return ids[posmod(ids.find(current) + step, ids.size())]
+
+
 ## True when `player_id` has reached level 50 in any personal skill.
 static func has_lab_coat_unlock(farm: Node, player_id: String = "") -> bool:
 	for skill: String in farm.skill_ids():
