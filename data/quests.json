@@ -2867,6 +2867,33 @@
           "check": "side_stage", "quest": "mind_the_net", "is": ["done"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you for watching us. Bruno ate two dinners tonight. Come and see us practice whenever you like."}
+    },
+    {
+      "id": "ten_swings", "kind": "story", "giver": "zaza", "title": "Ten Swings", "scope": "farm",
+      "side": true, "gates": {"lab_level": 14, "quest_done": "mind_the_net"},
+      "offer": {"when": "always"},
+      "offer_line": "It's Zaza. The ropes are checked and Dell has warmed up. Could you come and time a swing for us?",
+      "steps": [
+        {"id": "asked", "text": "Talk to Zaza in the circus tank about timing a swing.",
+          "check": "side_stage", "quest": "ten_swings", "is": ["asked", "ones", "ten", "divide", "why", "heavy", "both", "told", "done"]},
+        {"id": "ones", "text": "Time one swing with the stopwatch, three times over.",
+          "check": "side_stage", "quest": "ten_swings", "is": ["ones", "ten", "divide", "why", "heavy", "both", "told", "done"]},
+        {"id": "ten", "text": "Work out how to get a better time for one swing.",
+          "check": "side_stage", "quest": "ten_swings", "is": ["ten", "divide", "why", "heavy", "both", "told", "done"]},
+        {"id": "divide", "text": "Time ten of Dell's swings in one go.",
+          "check": "side_stage", "quest": "ten_swings", "is": ["divide", "why", "heavy", "both", "told", "done"]},
+        {"id": "why", "text": "Work out how long one swing takes.",
+          "check": "side_stage", "quest": "ten_swings", "is": ["why", "heavy", "both", "told", "done"]},
+        {"id": "heavy", "text": "Tell Dell why timing ten swings works better.",
+          "check": "side_stage", "quest": "ten_swings", "is": ["heavy", "both", "told", "done"]},
+        {"id": "both", "text": "Time ten of Bruno's swings in one go.",
+          "check": "side_stage", "quest": "ten_swings", "is": ["both", "told", "done"]},
+        {"id": "told", "text": "Compare Bruno's time with Dell's.",
+          "check": "side_stage", "quest": "ten_swings", "is": ["told", "done"]},
+        {"id": "done", "text": "Tell Zaza the two times.",
+          "check": "side_stage", "quest": "ten_swings", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Dell times everything now. Tonight she timed the soup. Come by any morning and time our warm-up."}
     }
   ],
   "keepsakes": [
