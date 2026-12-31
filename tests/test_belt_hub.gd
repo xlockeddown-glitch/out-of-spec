@@ -15,8 +15,13 @@ const PLACE: String = Shuttle.BELT
 const TRIP_FAR: float = 1.0e9
 const KNOWN: Array[String] = [
 	"Balance and Can are 1.60 m apart.",
+	"Balance and Hatch are 8.59 m apart.",
+	"Board and Shop are 6.54 m apart.",
+	"Camp and Hatch are 6.08 m apart.",
+	"Camp and Shop are 5.66 m apart.",
 	"Balance and Console are 6.66 m apart.",
 	"Can and Console are 7.81 m apart.",
+	"Can and Hatch are 7.21 m apart.",
 	"Console and Dock are 8.25 m apart.",
 ]
 
@@ -314,6 +319,11 @@ func test_the_hub_scene_builds_with_its_dock_console_board_and_camp() -> String:
 			"Camp": hub.camp_click.global_position,
 			"Console": hub.console_click.global_position,
 			"Dock": hub.dock_click.global_position,
+			"Hatch": hub.hatch_click.global_position,
+			# The table only opens during its quest, but it always stands here.
+			"Table": hub.table_click.global_position,
+			# The pieces on the counter share this one reach spot, as the scale shares the balance's.
+			"Shop": BeltHub.BELT_SPOTS["Shop"],
 		}
 		for target: String in ["Can", "Balance"]:
 			var click: Clickable = hub.get_node_or_null(target + "Click") as Clickable
