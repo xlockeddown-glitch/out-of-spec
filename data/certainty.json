@@ -12,7 +12,7 @@
   "not_yet": "Nobody is calling.",
   "no_such": "The radio can’t do that.",
   "hear_first": "Answer the radio first.",
-  "heard": "“You’re through to Certainty Plus, Regional. It’s me. I’ve got a call sign.”",
+  "heard": "“You’re through to Certainty Plus, Regional. It’s me, Chet. I’ve got a call sign now.”",
   "no_money": "The first morning costs %s CR, and the farm doesn’t have it.",
   "subscribed": "Subscribed. The stickers go on tomorrow at 06:00. Cancel here on any day.",
   "already_on": "The farm is subscribed already.",
@@ -26,7 +26,7 @@
   "phone_morning": "CERTAINTY PLUS: %s CR. Stickers on: %s.",
   "phone_morning_none": "CERTAINTY PLUS: %s CR. Nothing was overdue, so there was nothing to put a sticker on. “You’re welcome!”",
   "phone_peeled": "%s: the sticker is off. %s",
-  "lin_warning": "LIN: Every sticker is green, and two of my spiders have turned to face the wall. They go by the air. Look at the due days underneath, please.",
+  "lin_warning": "LIN: Every sticker is green, and two of my spiders have turned to face the wall. They go by the air, not by the stickers. Please look at the due days underneath.",
   "audit_unit": "%s: sticker accepted, as BNH instructs. Not judged.",
   "audit_verdict": "VANCE: BNH instructs me to accept these stickers. I accept them. As evidence. It passes. It does not count as a clean audit.",
   "toast": "AUDIT DAY %s: PASS, with %s not judged. Not a clean audit.",
@@ -56,8 +56,8 @@
   "ui_answer": "Answer it",
   "ui_offer": [
     "“They bought me! The whole van. I’m a Regional Certainty Lead. There’s a vest, and it’s got my name on it, nearly.”",
-    "“I’ve got to read you this bit. ‘Your gauges are fine. All gauges are fine. That is the product.’ Then I say the price, and I smile, and you can’t see that, it’s a radio.”",
-    "“I did ask them what the uncertainty was. They said there isn’t any, that’s the whole idea. I’ve written that in my notebook. I put a question mark by it.”"
+    "“I’ve got to read you this bit. ‘Your gauges are fine. All gauges are fine. That is the product.’ Then I say the price and smile. You can’t see it.”",
+    "“I did ask them what the uncertainty was. They said there isn’t any, and that’s the whole idea. I wrote that in my notebook with a question mark by it.”"
   ],
   "ui_on": [
     "“That’s you on the list. Green all the way down!”",
@@ -89,7 +89,7 @@
   "collapse_recall_away": "RECALL: %s wore a Certainty Plus sticker and nobody has calibrated it since: suspect. Its standard is at OIRM until day %s, so redo it once that is back. Nothing is fined for it before the audit on day %s.",
   "audit_waits": "%s: recalled while its standard was at OIRM (back day %s). Not judged. Calibrate it before the audit on day %s.",
   "audit_waits_verdict": "VANCE: Nothing to fine. What waits for a standard at OIRM can’t be judged yet. It passes. It does not count as a clean audit.",
-  "collapse_redone": "LIN: I went through your stickers. Each one came off for a real calibration, so none of yours is suspect. I checked twice, I enjoyed it.",
+  "collapse_redone": "LIN: I went through your stickers. Each one came off for a real calibration, so none of yours is suspect. I checked twice, because I enjoyed it.",
   "collapse_redone_but": "LIN: I went through your stickers. Each one came off for a real calibration, so nothing is recalled for that. What was overdue or suspect here yesterday still is.",
   "collapse_redo": "%s: redone after the recall. %s",
   "collapse_island": "LIN: None of yours ever wore one, and none of yours is overdue. From orbit we must be one small green dot.",

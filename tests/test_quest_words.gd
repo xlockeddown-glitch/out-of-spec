@@ -51,7 +51,7 @@ const PROMISES: Array[Array] = [
 	["belt_balance_job", "steps/weigh_samples/text", "three different days", "steps/weigh_samples/at_least"],
 	["masa_audit_eve", "steps/calibrate/text", "two different tools", "steps/calibrate/at_least"],
 	["presumed_innocent", "steps/folder/text", "8 traceable as-founds", "steps/folder/at_least"],
-	["presumed_innocent", "rewards/phone", "Eight, and you", "steps/folder/at_least"],
+	["presumed_innocent", "rewards/phone", "You found eight", "steps/folder/at_least"],
 	["daily_belt_pair", "steps/take/text", "two metal samples", "steps/take/at_least"],
 ]
 ## [quest, text, the words with the number, what the number is called in _facts()].
@@ -60,7 +60,7 @@ const FACT_WORDS: Array[Array] = [
 	["the_old_one", "endings/release/phone", "2000 CR", "old_one"],
 	["bring_a_poncho", "steps/viewers/text", "all eleven viewers", "viewers"],
 	["label_the_knob", "steps/dial_read/text", "all five working positions", "positions"],
-	["the_missing_floor", "offer_line", "Five thousand", "top"],
+	["the_missing_floor", "offer_line", "five thousand", "top"],
 	["going_up", "steps/door/text", "2 game hours", "drive"],
 	["going_up", "steps/ride/text", "all five floors", "floors"],
 	["floor_by_floor", "steps/order/text", "the five tags", "floors"],
