@@ -10,8 +10,8 @@ const SECTION: String = "seen"
 
 ## The hazard kinds a scene may tell, and their lines. [PLACEHOLDER] wording, for Ryan.
 const WORDS: Dictionary = {
-	&"heat": "TIP: heat from a vent makes the instruments in your pack drift. Wait for it to cool down, or go around.",
-	&"cold": "TIP: the cold drains your batteries and makes the instruments in your pack drift. A heater cartridge from the hub crate resets it.",
+	&"heat": "TIP: heat from a vent makes the instruments in your pack drift. Each vent blows hot, then cool, so wait for the cool half or go around.",
+	&"cold": "TIP: the cold drains your batteries and makes the instruments in your pack drift. A heater cartridge from the hub crate sets the cold back to zero.",
 	&"slick": "TIP: the rover skids on slick ice. Bram sells ice studs that keep it straight.",
 	&"whiteout": "TIP: you can't see distant finds in a white-out. Wait for it to pass. You can always see the way back.",
 	&"water": "TIP: deep water stops the rover and gets your pack wet. You can buy a pump at the hub.",
@@ -28,7 +28,7 @@ const WORDS: Dictionary = {
 	&"belt_air": "TIP: the claims use up your suit air, and an empty suit takes no more finds. An hour at the outpost refills it.",
 	&"debris": "TIP: passing debris can knock an instrument in your pack and throw off its readings. A shielded bag from the outpost shop protects them.",
 	&"moon_cold": "TIP: the ice uses up the suit's heat, and a cold suit takes no more finds. An hour at the base warms you, or its shop sells a heater cartridge.",
-	&"dose": "TIP: radiation adds to your dose and makes the instruments in your pack drift. It's worst near the surface. With a full dose you can't pick up finds until the base shelter clears it.",
+	&"dose": "TIP: radiation adds to your dose and makes the instruments in your pack drift. It's worst near the surface and gets weaker as you go deeper. With a full dose you can't pick up finds until the base shelter clears it.",
 	&"crawl_air": "TIP: watch the AIR count. With none left you climb back up. An air tank or station fills it.",
 	&"crawl_cold": "TIP: the cold uses up your suit's warmth, and with none left you climb back up. Doors you have opened stay open for the next try.",
 	&"crawl_fall": "TIP: a ledge drops you back at the start. Go round it, or work a winch or ladder to cross.",

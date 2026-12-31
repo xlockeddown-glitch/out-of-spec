@@ -5009,7 +5009,7 @@ func _try_wheel_service() -> void:
 	if not _in_bay():
 		return
 	if problem.is_empty():
-		_bram_line = "Five nuts, star order, each to the click. You're good for another %s m." % SP811.integer(roundi(GameState.wheel_service_due_m()))
+		_bram_line = "You did all five nuts in star order, each to the click. You're good for another %s m." % SP811.integer(roundi(GameState.wheel_service_due_m()))
 	else:
 		_bram_line = problem
 		_hud.push_log("BRAM: " + problem, true)

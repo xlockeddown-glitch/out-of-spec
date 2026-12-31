@@ -288,6 +288,8 @@ static func entry_problem(entry: Variant) -> String:
 			return "a loadout part that is not text"
 	if (entry as Dictionary).has("coat_color") and not Cosmetics.is_coat_color((entry as Dictionary)["coat_color"]):
 		return "a loadout with a bad coat_color"
+	if not Cosmetics.is_poncho((entry as Dictionary).get("poncho", "")):
+		return "a loadout with a bad poncho"
 	if (entry as Dictionary).has("gear") and BeltHazards.gear_problem((entry as Dictionary)["gear"]) != "":
 		return BeltHazards.gear_problem((entry as Dictionary)["gear"])
 	return FinishLook.problem(entry as Dictionary)

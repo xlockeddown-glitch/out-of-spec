@@ -200,7 +200,7 @@
         "I found dirt in your signal booster. Fine dirt, too. You've been somewhere worth charging extra for."
       ],
       "fuel_can": [
-        "That's ten liters for thirty credits. Mind your back, it's heavier than it looks.",
+        "That's ten liters for thirty credits. Mind your back. It's heavier than it looks.",
         "There you go, a full can. Get it in the tank before you do anything else, Doc.",
         "Thirty credits, thanks. If you find it cheaper anywhere on Mars, let me know."
       ],
@@ -224,8 +224,8 @@
       "quests": {
         "daily_ore_offer": "Could you mine me two ore or stone seams, Doc, if you're out that way?",
         "daily_ore_done": "That's two ore or stone seams on the books. Thanks for going out there, Doc.",
-        "to_the_click_offer": "Your wheel nuts are due, Doc. Bring her into the bay and do them yourself this time. Five nuts, star order, and stop pulling when the wrench clicks.",
-        "to_the_click_done": "Five nuts done, and the wheel's still on. I've seen people with certificates do worse.",
+        "to_the_click_offer": "Your wheel nuts are due, Doc. Bring her into the bay and do them yourself this time. Tighten all five in star order, and stop pulling when the wrench clicks.",
+        "to_the_click_done": "You did all five nuts, and the wheel's still on. I've seen people with certificates do worse.",
         "the_gate_key_offer": "The old colony mine has a gate, and I've got the key. I only give it to people who've worked rock. Mine two fissures in the tubes and it's yours.",
         "the_gate_key_done": "That's two fissures, so here's the key. It opens the gate on the plateau road. The roof in there is old, so take some shoring with you.",
         "to_the_click_reference": "I checked them all, and every one is right on the click. You can keep the wrench, Doc.",
@@ -269,7 +269,7 @@
         "first_calibration_done": "That is one calibration on file. Plant your first seed, and I will send you a job called The Thirsty Probe one morning after that.",
         "thirsty_probe_reference": "I checked your zero against my own scale, twice, and I could not find anything wrong with it. I did look.",
         "daily_reeds_offer": "Could you bring me three Biscuit Reeds? They need to be in spec.",
-        "daily_reeds_done": "Three reeds, all in spec. I weighed them anyway.",
+        "daily_reeds_done": "All three reeds are in spec. I weighed them anyway.",
         "daily_hens_offer": "The hens are at my window again, and they are hungry. One scoop of feed, please.",
         "daily_hens_done": "Thank you. The hens have stopped staring at me, and I have stopped staring back.",
         "daily_lin_tracks_offer": "I found some very small footprints in the dirt. Could you see where they go?",
@@ -404,8 +404,8 @@
       "name": "Old Orin",
       "quests": {
         "daily_row_offer": "Would you till me a row by the beacon?",
-        "daily_row_done": "That's a good straight row. It gives the beacon something to look at.",
-        "missing_blocks_offer": "There are blocks buried around here that used to be a set. My set. Somebody buried it a piece at a time, and I never asked who. Would you find me three?",
+        "daily_row_done": "That's a good straight row. I'd have been happy with it myself.",
+        "missing_blocks_offer": "Some of the blocks buried around here were a set once, and it was mine. Somebody buried it a piece at a time, and I never asked who. Would you find me three?",
         "missing_blocks_done": "That makes the length, and it holds together. You can have the case. It's been empty long enough.",
         "missing_blocks_reference": "You wrung those together like someone who's done it ten thousand times. I have, so I know what it looks like.",
         "terracotta_knee_offer": "I found a Terracotta Knee on the plateau and put her in a tank in your dome. We used to wrap beacon coils with her filaments. A few bends still need a light.",
