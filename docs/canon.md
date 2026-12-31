@@ -163,6 +163,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | The Clock at Frostline Base | Wendell | The base clock keeps a card, a label, or a second clock beside it. |
 | A Hand's Width Too Long | Nana Bea | Her knitted flags guide travelers through the white-out from the drill hut hatch to the core rack. |
 | Glows for a Thousand Years | Fizz | Green lamps light the path at Frostline Base. Fizz keeps the new line on his box by the first lamp. |
+| How Thick Is the Ice? | Pim | His map by the red flag at Frostline Base shows the thickness, a fish with lunch or a waving robot. |
 
 ## Status palette
 

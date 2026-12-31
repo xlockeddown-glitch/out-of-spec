@@ -655,3 +655,10 @@ func test_glow_uses_the_shuttle_for_both_moons() -> String:
 		if QuestGuide.place_of(GlowQuest.ID, step) != "shuttle_terminal":
 			return "Missing shuttle directions for " + step
 	return ""
+
+
+func test_ice_map_leads_to_the_ship_then_frostline() -> String:
+	for step: String in IceEchoQuest.STAGES:
+		if QuestGuide.place_of(IceEchoQuest.ID, step) != ("quill_ship" if step == "asked" else "shuttle_terminal"):
+			return "Wrong directions for " + step
+	return ""

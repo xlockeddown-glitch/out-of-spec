@@ -72,7 +72,6 @@ func _ready() -> void:
 	column.add_child(header)
 	_label(header, line("title"), ScopeTheme.INK, 34)
 	_map = _button(header, "close", _ask_about_map)
-	_map.text = PimMapQuest.line("verb")
 	_close = _button(header, "close", close)
 	_close.custom_minimum_size.x = 140
 	var paper := PanelContainer.new()
@@ -172,7 +171,8 @@ func _refresh() -> void:
 	_read.visible = not _readings[1].visible
 	_read.text = line("read_first" if _stage == "offered" else "read_next")
 	_answers.visible = _stage == "read_two"
-	_map.visible = PimMapQuest.can_ask(GameState)
+	_map.visible = PimMapQuest.can_ask(GameState) or IceEchoQuest.can_ask(GameState)
+	_map.text = IceEchoQuest.line("verb") if IceEchoQuest.can_ask(GameState) else PimMapQuest.line("verb")
 	_stops.clear()
 	if _read.visible:
 		_stops.append(_read)
@@ -199,7 +199,10 @@ func _ask_about_map() -> void:
 	_closing = true
 	scene.remove_child(self)  # first, so this page gives the controls back before the map takes them
 	queue_free()
-	PimMapUI.show_page(scene)
+	if IceEchoQuest.can_ask(GameState):
+		IceEchoQuest.open(scene, false)
+	else:
+		PimMapUI.show_page(scene)
 
 
 func _ask() -> void:

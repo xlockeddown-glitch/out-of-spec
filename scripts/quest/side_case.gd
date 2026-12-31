@@ -14,6 +14,7 @@ static var KEYS: Array[String] = [
 	"the_frostline_clock",
 	"a_hands_width",
 	"thousand_year_glow",
+	"how_thick_is_the_ice",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -36,6 +37,7 @@ static var RULES: Dictionary = {
 	"pims_big_tunnel": preload("res://scripts/quest/pim_map_quest.gd"),
 	"a_hands_width": preload("res://scripts/quest/flag_rope_quest.gd"),
 	"thousand_year_glow": preload("res://scripts/quest/glow_quest.gd"),
+	"how_thick_is_the_ice": preload("res://scripts/quest/ice_echo_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

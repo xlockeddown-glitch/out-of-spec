@@ -412,6 +412,15 @@ static func _before_glow(farm: Node) -> void:
 		farm.lab_gates_kept.append("expedition_permit")
 
 
+static func _before_ice_echo(farm: Node) -> void:
+	_before_pim_map(farm)
+	_done(farm, PimMapQuest.ID)
+	farm.quest_state[PimMapQuest.ID].steps_done = PimMapQuest.STAGES.duplicate()
+	farm.side_state[PimMapQuest.ID].merge({"stage": "named", "found": 15, "pick": "rock"}, true)
+	if not farm.lab_gate_open("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -483,6 +492,7 @@ func _cases() -> Array:
 		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
 		["a_hands_width", _before_rope, "somewhere_stage", "done"],
 		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
+		["how_thick_is_the_ice", _before_ice_echo, "somewhere_stage", "done"],
 	]
 
 

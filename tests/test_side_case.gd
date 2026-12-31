@@ -293,3 +293,14 @@ func test_glow_saved_stages() -> String:
 	if rule == null or rule.stages() != ["asked", "read", "clean", "halved", "lasts", "boxed"]:
 		return "Missing path lamp stages."
 	return ""
+
+
+func test_ice_map_book() -> String:
+	var rule := SideCase.rules("how_thick_is_the_ice")
+	if rule == null or rule.stages() != ["asked", "tapped", "speed", "thick", "why", "mapped"]:
+		return "Missing ice map stages."
+	for pick: String in ["ice", "fish", "robot"]:
+		if SideCase.problem({IceEchoQuest.ID: {"stage": "mapped", "pick": pick}}, null) != "" \
+				or SideCase.problem({IceEchoQuest.ID: {"stage": "thick", "pick": pick}}, null) == "":
+			return "Check the timing of " + pick
+	return ""

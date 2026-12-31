@@ -228,7 +228,8 @@
     "pims_big_tunnel": {"asked": "quill_ship", "sighted": "olympus_pad", "found": "olympus_pad", "fixed": "olympus_pad", "named": "olympus_pad"},
     "the_frostline_clock": {"asked": "b_shift_hatch", "read": "shuttle_terminal", "trip": "shuttle_terminal", "offset": "shuttle_terminal", "set": "shuttle_terminal"},
     "a_hands_width": {"asked": "nana_home", "hung": "polar_pad", "why": "polar_pad", "worked": "polar_pad", "tied": "polar_pad"},
-    "thousand_year_glow": {"asked": "shuttle_terminal", "read": "shuttle_terminal", "clean": "shuttle_terminal", "halved": "shuttle_terminal", "lasts": "shuttle_terminal", "boxed": "shuttle_terminal"}
+    "thousand_year_glow": {"asked": "shuttle_terminal", "read": "shuttle_terminal", "clean": "shuttle_terminal", "halved": "shuttle_terminal", "lasts": "shuttle_terminal", "boxed": "shuttle_terminal"},
+    "how_thick_is_the_ice": {"asked": "quill_ship", "tapped": "shuttle_terminal", "speed": "shuttle_terminal", "thick": "shuttle_terminal", "why": "shuttle_terminal", "mapped": "shuttle_terminal"}
   },
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},
