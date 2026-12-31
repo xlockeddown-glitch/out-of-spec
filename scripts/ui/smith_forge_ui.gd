@@ -145,7 +145,7 @@ func _forget_missing_tool() -> void:
 func _list_stones() -> void:
 	_forget_missing_tool()
 	if _giving:
-		_friends = GameState.plate_friends()
+		_friends = GameState.plate_friends(GameState.local_player_id)
 		_text(_list, "Who gets the tool?", NotebookPaper.CLOTH_DARK, 26)
 		for who: String in _friends:
 			var key := _button(_list, "give:" + who, CoopUI.player_name(who), _hand_over.bind(who))
@@ -303,7 +303,7 @@ func _guide() -> String:
 
 
 func _update() -> void:
-	_friends = GameState.plate_friends()
+	_friends = GameState.plate_friends(GameState.local_player_id)
 	var working := not _check and not _rack
 	var why := _problem(_kind, _tool != 0)
 	var ready := why == "" or _stage != Stage.HEAT
@@ -370,7 +370,7 @@ func _process(delta: float) -> void:
 			_update()
 		return
 	if _rack:
-		if GameState.plate_friends() != _friends:
+		if GameState.plate_friends(GameState.local_player_id) != _friends:
 			_refresh()
 		return
 	if _auto or _taken:
