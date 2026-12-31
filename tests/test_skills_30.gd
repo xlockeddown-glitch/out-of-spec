@@ -29,11 +29,11 @@ func _xp(source: String) -> int:
 	return int(DataManager.get_record(&"skills", source, "xp_sources").get("xp", 0))
 
 
-func test_thirty_one_skills_each_have_a_group_a_description_and_four_milestones() -> String:
+func test_thirty_two_skills_each_have_a_group_a_description_and_four_milestones() -> String:
 	var gs: GameStateScript = _state()
 	var problems: Array[String] = []
 	var ids: Array[String] = gs.skill_ids()
-	var expected := "calibration uncertainty robotics metrology_theory husbandry agronomy hydroponics taming cooking fishing field_ops earthworks driving piloting prospecting hand_mining building spelunking climbing navigation suit_ops bypass electrics scavenging archaeology stamina mechanics fabrication trading relationships decorating".split(" ")
+	var expected := "calibration uncertainty robotics metrology_theory husbandry agronomy hydroponics taming cooking fishing field_ops earthworks driving piloting prospecting hand_mining building spelunking climbing navigation suit_ops bypass electrics scavenging archaeology stamina mechanics fabrication smithing trading relationships decorating".split(" ")
 	if PackedStringArray(ids) != expected:
 		problems.append("Unexpected skill list: %s" % [ids])
 	if gs.skill_groups() != GROUPS:
@@ -535,8 +535,8 @@ func test_skills_view_has_thirty_one_cards_in_a_scroll() -> String:
 			cards.append(child as PanelContainer)
 		elif child is Label and str(child.name).begins_with("Group_"):
 			headers += 1
-	if cards.size() != 32:
-		problem = "The lab card and 31 skill cards (32): %d" % cards.size()
+	if cards.size() != 33:
+		problem = "The lab card and 32 skill cards (33): %d" % cards.size()
 	elif headers != 6:
 		problem = "A header per group: %d" % headers
 	elif not view._scroll is ScrollContainer or not view._scroll.is_ancestor_of(view._rows):

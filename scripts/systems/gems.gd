@@ -172,7 +172,12 @@ static func roll(world_seed: int, place: String, spot: String, day: int) -> Dict
 
 
 static func can_hold_pouch(farm: Node, who: String) -> bool:
-	return farm.gem_state.has(who) or farm.gem_state.size() - int(farm.gem_state.has(GemCase.KEY)) < Cooking.MAX_PLAYERS_SAVED
+	return farm.gem_state.has(who) or _players(farm.gem_state) < Cooking.MAX_PLAYERS_SAVED
+
+
+## The case and the smith's book are kept beside the players.
+static func _players(state: Dictionary) -> int:
+	return state.size() - int(state.has(GemCase.KEY)) - int(state.has(Smithing.KEY))
 
 
 ## Host: puts this spot's stone, if it has one, in the player's pouch.
@@ -299,8 +304,11 @@ static func _whole(value: Variant, low: int, high: int) -> bool:
 
 ## Why a saved `gem_state` cannot load, or "".
 static func state_problem(saved: Variant) -> String:
-	if not saved is Dictionary or saved.size() - int(saved.has(GemCase.KEY)) > Cooking.MAX_PLAYERS_SAVED:
+	if not saved is Dictionary or _players(saved) > Cooking.MAX_PLAYERS_SAVED:
 		return "must be a dictionary of players."
+	var smith_problem := Smithing.state_problem(saved.get(Smithing.KEY, {}))
+	if smith_problem != "":
+		return smith_problem
 	var case_problem := GemCase.state_problem(saved.get(GemCase.KEY, {}))
 	if case_problem != "":
 		return case_problem
@@ -308,7 +316,7 @@ static func state_problem(saved: Variant) -> String:
 	for who: Variant in saved:
 		if not who is String or who == "" or who.length() > CoopSession.MAX_TEXT:
 			return "has a player id that is not valid."
-		if who == GemCase.KEY:
+		if who == GemCase.KEY or who == Smithing.KEY:
 			continue
 		var entry: Variant = saved[who]
 		if not entry is Dictionary or not entry.keys().all(func(key: Variant) -> bool: return key is String and key in ["stones", "missed"]):

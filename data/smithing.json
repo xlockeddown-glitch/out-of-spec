@@ -1,0 +1,20 @@
+{
+  "_note": "Slice 977 [PLACEHOLDER]: the smith's rules. Temperatures in degrees C, hardness in HRC. Rules: scripts/systems/smithing.gd.",
+  "max_tools": 12,
+  "harden": { "soft_c": 700, "soft_hrc": 25.0, "full_from_c": 770, "full_to_c": 820, "full_hrc": 65.0, "c_per_shape_point": 2.0 },
+  "temper": { "start_c": 150, "mark_c": 500, "mark_hrc": 40.0, "floor_hrc": 20.0 },
+  "harden_reading_max": 1200,
+  "temper_reading_max": 700,
+  "shape_max": 100,
+  "shape_xp_bonus": 0.25,
+  "reforge_inputs": { "stone": 1 },
+  "reforge_xp_per_day": 3,
+  "reforge_source": "smith_reforge",
+  "scrap_share": 0.5,
+  "kinds": {
+    "hoe": { "name": "hoe", "level": 1, "inputs": { "stone": 2, "crystal_ore": 1 }, "band_hrc": [50.0, 54.0], "source": "smith_hoe" },
+    "watering_can": { "name": "watering can", "level": 5, "inputs": { "stone": 2, "crystal_ore": 2 }, "band_hrc": [44.0, 48.0], "source": "smith_watering_can" },
+    "pickaxe": { "name": "pickaxe", "level": 10, "inputs": { "stone": 3, "crystal_ore": 4 }, "band_hrc": [54.0, 58.0], "source": "smith_pickaxe" },
+    "lantern": { "name": "lantern", "level": 15, "inputs": { "stone": 2, "crystal_ore": 4 }, "band_hrc": [44.0, 48.0], "source": "smith_lantern" }
+  }
+}
