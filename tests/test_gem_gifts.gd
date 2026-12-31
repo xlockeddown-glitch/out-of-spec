@@ -397,6 +397,7 @@ func test_only_a_stone_stamp_may_be_long() -> String:
 		"weigh_gem": [0, long_stamp, 10, 0], "clean_gem": [0, long_stamp],
 		"cut_gem": [0, long_stamp, "bright", 400, 100],
 		"gem_case_put": [long_stamp], "gem_case_take": ["ruby", long_stamp],
+		"set_gem": [1, long_stamp],
 		"npc_gift": ["bram", GemGifts.MARK + "x".repeat(most - GemGifts.MARK.length())],
 	}
 	for action: String in calls:

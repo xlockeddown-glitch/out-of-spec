@@ -30,5 +30,26 @@
     "watering_can": { "name": "watering can", "level": 5, "inputs": { "stone": 2, "crystal_ore": 2 }, "band_hrc": [44.5, 47.5], "source": "smith_watering_can" },
     "pickaxe": { "name": "pickaxe", "level": 10, "inputs": { "stone": 3, "crystal_ore": 4 }, "band_hrc": [54.5, 57.5], "source": "smith_pickaxe" },
     "lantern": { "name": "lantern", "level": 15, "inputs": { "stone": 2, "crystal_ore": 4 }, "band_hrc": [44.5, 47.5], "source": "smith_lantern" }
+  },
+  "gem_benefits": {
+    "_note": "Slice 979. One benefit on the one tool a player carries. best is the share at cut grade 100 when that tool's hardness is in its range. Grade 0 is grade_at_zero of best, and the grades between sit on a straight line. A tool outside its range keeps out_of_range of the grade's share. Benefits do not stack.",
+    "grade_at_zero": 0.5,
+    "out_of_range": 0.7,
+    "gems": {
+      "ruby": { "kind": "suit_wear", "best": 0.2 },
+      "star_sapphire": { "kind": "suit_wear", "best": 0.16 },
+      "peridot": { "kind": "ore", "best": 0.12 },
+      "emerald": { "kind": "ore", "best": 0.24 },
+      "tidestone": { "kind": "water", "best": 0.16 },
+      "opal": { "kind": "water", "best": 0.14 },
+      "frostlight": { "kind": "heat", "best": 0.25 },
+      "emberheart": { "kind": "cold", "best": 0.22 },
+      "ringlight": { "kind": "light", "best": 0.18 },
+      "cats_eye": { "kind": "light", "best": 0.1 },
+      "duskglass": { "kind": "stamina", "best": 0.2 },
+      "dustrose": { "kind": "stamina", "best": 0.14 },
+      "alexandrite": { "kind": "stamina", "best": 0.24 },
+      "watermelon_tourmaline": { "kind": "stamina", "best": 0.12 }
+    }
   }
 }

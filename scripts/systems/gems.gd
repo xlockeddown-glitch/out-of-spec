@@ -185,13 +185,17 @@ static func find(farm: Node, place: String, spot: String, player_id: String) -> 
 	var row: Dictionary = roll(farm.world_seed, place, spot, GameClock.get_day_index())
 	if row.is_empty():
 		return
+	var mark := base_stamp(row)
 	var displayed := GemCase.stone(farm, row.gem)
-	if not displayed.is_empty() and base_stamp(displayed) == base_stamp(row):
+	if not displayed.is_empty() and base_stamp(displayed) == mark:
 		return
 	for holder: String in farm.gem_state:
 		# A named, weighed, cleaned or cut stone still came from this spot.
-		if pouch(farm, holder).any(func(had: Dictionary) -> bool: return base_stamp(had) == base_stamp(row)):
+		if pouch(farm, holder).any(func(had: Dictionary) -> bool: return base_stamp(had) == mark):
 			return
+	# A stone set in a tool is already out in the world too.
+	if _set_stamps(farm.gem_state).has(mark):
+		return
 	# The same cap a load has, so a save can always be read back.
 	if not can_hold_pouch(farm, who):
 		return
@@ -323,6 +327,7 @@ static func state_problem(saved: Variant) -> String:
 	if case_problem != "":
 		return case_problem
 	var displayed: Dictionary = saved.get(GemCase.KEY, {})
+	var set_stamps := _set_stamps(saved)
 	for who: Variant in saved:
 		if not who is String or who == "" or who.length() > CoopSession.MAX_TEXT:
 			return "has a player id that is not valid."
@@ -341,9 +346,24 @@ static func state_problem(saved: Variant) -> String:
 			var on_show: Dictionary = displayed.get(row.gem, {})
 			if not on_show.is_empty() and base_stamp(on_show) == base_stamp(row):
 				return "holds the same stone in the case and a pouch."
+			if set_stamps.has(base_stamp(row)):
+				return "holds the same stone in a tool and a pouch."
 		if not _whole(entry.get("missed", 0), 0, 1000000000):
 			return "has a count that is not valid."
+	for cushion: Variant in displayed.values():
+		if not cushion.is_empty() and set_stamps.has(base_stamp(cushion)):
+			return "holds the same stone in a tool and the case."
 	return ""
+
+
+## The stones on the racks in a live or already validated smith's book.
+static func _set_stamps(saved: Dictionary) -> Dictionary:
+	var stamps: Dictionary = {}
+	for rack: Array in saved.get(Smithing.KEY, {}).get("tools", {}).values():
+		for row: Dictionary in rack:
+			if row.has("gem"):
+				stamps[base_stamp(row.gem)] = true
+	return stamps
 
 
 static func row_problem(row: Variant) -> String:

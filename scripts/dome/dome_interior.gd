@@ -289,7 +289,7 @@ func _ready() -> void:
 	chet_radio.name = "ChetRadio"
 	chet_radio.position = Vector3(4.5, 0.0, 3.4)  # [PLACEHOLDER] spot, beside the old standards
 	add_child(chet_radio)
-	chet_radio.clicked.connect(func() -> void: CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
+	chet_radio.clicked.connect(func() -> void: WrongStoneQuest.open_radio(self) or CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
 	var refractometer := RefractometerStand.new()
 	refractometer.name = "RefractometerStand"
 	refractometer.position = Vector3(5.55, 0.0, 3.4)  # [PLACEHOLDER] spot, beside the radio
