@@ -101,6 +101,19 @@ func test_spots_closer_than_a_reach_are_named() -> String:
 	return ""
 
 
+func test_a_close_last_pair_is_named() -> String:
+	var spots: Dictionary = {
+		"bin": Vector3.ZERO,
+		"cup": Vector3(5.0, 0.0, 0.0),
+		"rug": Vector3(10.0, 0.0, 0.0),
+		"tin": Vector3(10.0, 0.0, 1.5),
+	}
+	var problem: String = PropRoom.clearance_problem(spots, 2.0)
+	if problem != "rug and tin are 1.50 m apart.":
+		return problem if problem != "" else "The last pair went unseen."
+	return ""
+
+
 func test_a_clear_view_leaves_the_props_own_body_out() -> String:
 	var root := Node3D.new()
 	var crate: StaticBody3D = _body("Crate", Vector3(0.0, 1.0, 2.0), Vector3(2.0, 2.0, 0.4))
@@ -132,6 +145,24 @@ func test_a_prompt_point_inside_a_solid_is_named() -> String:
 	root.free()
 	if problem != "The prompt point is 1.00 m inside Wall.":
 		return problem if problem != "" else "A point inside the wall went unseen."
+	return ""
+
+
+func test_a_point_in_the_far_box_of_one_body_is_not_measured_from_the_near_box() -> String:
+	var root := Node3D.new()
+	var pair: StaticBody3D = _body("Pair", Vector3(0.0, 1.0, 0.0), Vector3(2.0, 2.0, 2.0))
+	var near := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 2.0, 0.4)
+	near.shape = box
+	near.position = Vector3(0.0, 0.0, 3.0)
+	pair.add_child(near)
+	root.add_child(pair)
+	var space: PhysicsDirectSpaceState3D = await _space(root)
+	var problem: String = PropRoom.sight_problem(space, Vector3(0.0, 1.0, 5.0), Vector3(0.0, 1.0, 0.0), [] as Array[RID], MASK)
+	root.free()
+	if problem != "The prompt point is inside Pair, 5.00 m from the eye.":
+		return problem if problem != "" else "A point inside the far box went unseen."
 	return ""
 
 

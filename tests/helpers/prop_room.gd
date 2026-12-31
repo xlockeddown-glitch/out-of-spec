@@ -37,7 +37,7 @@ static func sight_problem(space: PhysicsDirectSpaceState3D, eye: Vector3, point:
 	if not solids.is_empty():
 		var solid: Dictionary = solids[0]
 		var body_name: String = _name_of(solid.collider)
-		var entry: Dictionary = _entry_to(space, eye, point, own, mask, solid.rid)
+		var entry: Dictionary = _entry_to(space, eye, point, own, mask, solid)
 		if not entry.is_empty() and entry.normal != Vector3.ZERO:
 			return "The prompt point is %.2f m inside %s." % [point.distance_to(entry.position), body_name]
 		return "The prompt point is inside %s, %.2f m from the eye." % [body_name, point.distance_to(eye)]
@@ -63,14 +63,18 @@ static func _ray(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, o
 	return space.intersect_ray(query)
 
 
-static func _entry_to(space: PhysicsDirectSpaceState3D, eye: Vector3, point: Vector3, own: Array[RID], mask: int, solid: RID) -> Dictionary:
+## Where the look from `eye` enters the shape around `point`. Empty when another shape
+## of the same body is hit first, because a ray can't leave out one shape.
+static func _entry_to(space: PhysicsDirectSpaceState3D, eye: Vector3, point: Vector3, own: Array[RID], mask: int, solid: Dictionary) -> Dictionary:
 	if eye == point:
 		return {}
 	var excluded: Array[RID] = own.duplicate()
 	var hit: Dictionary = _ray(space, eye, point, excluded, mask)
-	while not hit.is_empty() and hit.rid != solid:
+	while not hit.is_empty() and hit.rid != solid.rid:
 		excluded.append(hit.rid)
 		hit = _ray(space, eye, point, excluded, mask)
+	if not hit.is_empty() and hit.shape != solid.shape:
+		return {}
 	return hit
 
 
