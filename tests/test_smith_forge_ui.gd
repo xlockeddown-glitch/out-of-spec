@@ -438,3 +438,133 @@ func test_lost_answer_keeps_both_readings_and_the_strikes() -> String:
 		_page._advance()
 		await _wait()
 		return "" if attempts.size() == 2 and attempts[0] == attempts[1] else "The readings or strikes changed on retry.")
+
+
+func test_a_held_press_counts_once_and_when_it_goes_down() -> String:
+	return await _run(func() -> String:
+		for device: String in ["mouse", "touch", "keyboard", "controller"]:
+			GameState.gem_state = {}
+			_open()
+			await _wait()
+			_page._degrees = 850.0
+			if not await _use(_page._action, device, 0.4) or _page._stage != Stage.HAMMER or _page._swings != 0:
+				return "%s: one press on the start took more than one step." % device
+			for strike: int in int(_page._work.strikes):
+				_page._degrees = 900.0
+				_page._travel = 0.5
+				if not await _use(_page._action, device, 0.4) or _page._swings != strike + 1 or not is_equal_approx(_page._score, strike + 1.0):
+					return "%s: a strike was not judged at the press. Strikes %d, score %.2f." % [device, _page._swings, _page._score]
+			if _page._stage != Stage.QUENCH:
+				return "%s: the last strike did not lead to the quench alone." % device
+			_page._degrees = 850.0
+			if not await _use(_page._action, device, 0.4) or _page._stage != Stage.TEMPER or _page._harden_at != 850:
+				return "%s: the quench read %d °C and not 850 °C." % [device, _page._harden_at]
+			_page._degrees = 230.0
+			if not await _use(_page._action, device, 0.4) or _sent.size() != 1 or _sent[0][1][2] != 230:
+				return "%s: taking the tool out was not read once at the press: %s" % [device, _sent]
+			if _page._stage != Stage.HEAT or _page._rack or _tools().size() != 1:
+				return "%s: the press that finished the tool also started the next step." % device
+		return "")
+
+
+func test_a_second_press_on_the_choice_keeps_the_work() -> String:
+	return await _run(func() -> String:
+		_open(Mode.OFF)
+		_automatic()
+		for id: int in [0, _tools()[0].id]:
+			_open()
+			await _wait()
+			var at := 0 if id == 0 else _page._stones.size() - 1
+			_page._stones[at].pressed.emit()
+			if id != 0:
+				_page._advance()
+			_page._degrees = 850.0
+			_page._advance()
+			_page._travel = 0.5
+			_page._advance()
+			await _wait(3)
+			for device: String in ["mouse", "touch"]:
+				(_page._stones[at].get_parent().get_parent() as ScrollContainer).ensure_control_visible(_page._stones[at])
+				await _wait(3)
+				if not await _use(_page._stones[at], device):
+					return "The choice could not be pressed."
+				if _page._stage != Stage.HAMMER or _page._swings != 1 or _page._score != 1.0 or _page._tool != id or _page._rack:
+					return "%s: a second press on the choice threw the work away." % device
+				if not _page._stones[at].button_pressed:
+					return "%s: the choice no longer looks chosen." % device
+			var bad := _layout()
+			if bad != "":
+				return bad
+			if not await _use(_page._restart, "touch") or _page._swings != 0 or _page._stage != Stage.HEAT or _page._tool != id:
+				return "Start over did not start the work over."
+			if _page._restart.visible:
+				return "There is nothing to start over yet."
+		return "")
+
+
+func test_a_lost_answer_lets_go_of_a_tool_that_is_gone() -> String:
+	return await _run(func() -> String:
+		CoopSession.players.assign([_who, FRIEND])
+		GameState.player_places[FRIEND] = [ZonePresence.DOME, 0]
+		for late: bool in [false, true]:
+			for command: StringName in [&"give_tool", &"scrap_tool"]:
+				FarmCommands.guest = false
+				_open(Mode.OFF)
+				_automatic()
+				var id: int = _tools()[0].id
+				_page._stones.back().pressed.emit()
+				var work := func() -> void:
+					var answer := GameState.give_tool(id, FRIEND) if command == &"give_tool" else GameState.scrap_tool(id)
+					assert(Smithing.worked(answer))
+				FarmCommands.remote = func(_command: StringName, _args: Array) -> Variant:
+					await _wait(2)
+					if not late:
+						work.call()
+					return null
+				FarmCommands.guest = true
+				if command == &"give_tool":
+					_page._give.pressed.emit()
+					_page._stones[0].pressed.emit()
+				else:
+					_page._scrap.pressed.emit()
+					_page._action.pressed.emit()
+				await _wait()
+				if late:
+					if _page._tool != id:
+						return "%s: a tool that is still there was let go." % command
+					work.call()
+					await _wait()
+				if not _tools().is_empty():
+					return "%s: the tool should be gone." % command
+				if _page._busy or _page._tool != 0 or _page._rack or _page._confirm or _page._giving:
+					return "%s: the page still holds a tool that is gone (late: %s)." % [command, late]
+				if not _words(_page).contains(FarmCommands.MAYBE_DONE_TEXT) or not _page._stops().has(_root.gui_get_focus_owner()):
+					return "%s: the message or the focus was lost (late: %s)." % [command, late]
+				FarmCommands.guest = false
+		return "")
+
+
+func test_a_second_finger_strikes_while_the_first_holds_the_bellows() -> String:
+	return await _run(func() -> String:
+		_open()
+		await _wait()
+		_page._degrees = 850.0
+		_page._advance()
+		await _wait(3)
+		_input_at(_page._bellows, "touch", true)
+		for strike: int in 2:
+			_page._travel = 0.5
+			for down: bool in [true, false]:
+				var event := InputEventScreenTouch.new()
+				event.index = 1
+				event.pressed = down
+				event.position = _root.get_stretch_transform() * _page._action.get_global_transform_with_canvas() * (_page._action.size / 2.0)
+				Input.parse_input_event(event)
+				Input.flush_buffered_events()
+				_page._process(0.1)
+			await _wait(3)
+			if _page._swings != strike + 1:
+				return "The second finger's strike %d counted %d times in all." % [strike + 1, _page._swings]
+		_input_at(_page._bellows, "touch", false)
+		await _wait(3)
+		return "" if _page._holding == null else "The bellows did not let go.")
