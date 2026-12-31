@@ -153,14 +153,21 @@ static func _range(gem: String) -> String:
 		"high": SP811.number(row.index_high, 3)})
 
 ## `from` is the scene the page opened over. Without it there is no way back to ordinary talk.
-static func card(row: Dictionary, from: Node = null) -> Dictionary:
+## `with_lin` is true on the page opened by talking to Dr. Lin. It never turns into the radio's page.
+static func card(row: Dictionary, from: Node = null, with_lin: bool = false) -> Dictionary:
 	var lines: Array[String] = []
 	var extra: Dictionary = {}
 	var choices: Dictionary = {}
 	var page: Dictionary = {"title": line("title"), "lines": lines, "again": line("again"),
 		"choices": choices, "extra": extra, "picture": ""}
 	var sale: int = -1
-	match row.stage:
+	var to_radio: bool = with_lin and row.stage in ["read", "checked", "fixed"]
+	match "to_radio" if to_radio else str(row.stage):
+		"to_radio":
+			lines.append(line("named"))
+			if row.stage == "read":
+				lines.append(line("after"))
+			lines.append(line("at_radio"))
 		"":
 			lines.append(line("intro"))
 			page.action = &"side_step"
@@ -174,7 +181,7 @@ static func card(row: Dictionary, from: Node = null) -> Dictionary:
 				choices[float(BROOCH + i)] = _range(names()[i])
 		"read":
 			var numbers: Dictionary = block_numbers()
-			lines.append_array([line("block").format(numbers), line("chet_block"), line("off_question")])
+			lines.append_array([line("named"), line("block").format(numbers), line("chet_block"), line("off_question")])
 			page.action = &"side_answer"
 			var captions: Array[String] = [line("high"), line("low"), line("unsure")]
 			for i: int in captions.size():
@@ -197,15 +204,14 @@ static func card(row: Dictionary, from: Node = null) -> Dictionary:
 				choices[pick] = line(pick)
 		"told":
 			lines.append_array([line(ENDINGS[row.pick]), line("closing")])
-	if row.found & HINT:
+	if row.found & HINT and not to_radio:
 		lines.append(why(row.stage, row.value))
 	if sale >= 0:
 		extra[line("lens")] = func(_page: Node) -> void: _lens = not _lens
 		if _lens:
 			page.picture = Gems.CUT_PICTURE % truth(sale)
 	if from != null and row.stage != "told":
-		var lin: bool = row.stage in ["", "asked"]
-		extra[line("other_lin" if lin else "other_chet")] = _leave.bind(from, lin)
+		extra[line("other_lin" if with_lin else "other_chet")] = _leave.bind(from, with_lin)
 	return page
 
 static func _leave(page: Node, from: Node, lin: bool) -> void:
@@ -218,9 +224,9 @@ static func _talk(from: Node, lin: bool) -> void:
 	elif not CertaintyUI.open_for(from):
 		ChetRadioUI.open_for(from)
 
-static func _open(from: Node) -> bool:
+static func _open(from: Node, with_lin: bool) -> bool:
 	_lens = false
-	SideCardUI.open_for(from, ID, card.bind(from))
+	SideCardUI.open_for(from, ID, card.bind(from, with_lin))
 	return true
 
 ## Dr. Lin brings out the brooch. False when she has ordinary things to say.
@@ -228,9 +234,9 @@ static func open_lin(from: Node) -> bool:
 	if not offered(GameState) or GameState.side_state[ID].stage not in ["", "asked"] \
 			or GameState.npc_reach_problem("lin", GameState.local_player_id) != "":
 		return false
-	return _open(from)
+	return _open(from, true)
 
 static func open_radio(from: Node) -> bool:
 	if not offered(GameState) or GameState.side_state[ID].stage not in ["read", "checked", "fixed"]:
 		return false
-	return _open(from)
+	return _open(from, false)

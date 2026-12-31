@@ -207,3 +207,140 @@ func test_a_guest_answers() -> String:
 		var copy: Node = guest.commands.state
 		return "" if net._both(func() -> bool: return copy.side_state == farm.side_state and QuestEngine.is_done(copy, ID)) \
 			else "The guest did not get the ending.")
+
+
+## Runs `body` over the real farm with the brooch quest on offer, then puts everything back.
+func _on_the_farm(body: Callable) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var held: Array = [GameState.side_state, GameState.quest_state, GameState.player_places,
+		GameClock.elapsed_days, FarmCommands.guest]
+	GameState.side_state = SideCase.clean()
+	GameState.quest_state = {}
+	Offers._before_wrong_stone(GameState)
+	Offers._done(GameState, ID)
+	GameState.quest_state[ID].done = -1
+	GameState.player_places = {}
+	GameClock.elapsed_days = 5.25
+	FarmCommands.guest = false
+	var from := Node3D.new()
+	tree.root.add_child(from)
+	var why: Variant = await body.call(from)
+	WrongStoneQuest._lens = false
+	from.free()
+	for radio: Node in tree.get_nodes_in_group(ChetRadioUI.GROUP):
+		radio.free()
+	GameState.side_state = held[0]
+	GameState.quest_state = held[1]
+	GameState.player_places = held[2]
+	GameClock.elapsed_days = held[3]
+	FarmCommands.guest = held[4]
+	return why if why is String else "Test stopped early."
+
+
+func _frames() -> void:
+	for i: int in 4:
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+
+func _page(from: Node) -> SideCardUI:
+	for child: Node in from.get_children():
+		if child is SideCardUI and not child.is_queued_for_deletion():
+			return child
+	return null
+
+
+## The words on the page's own buttons, without Close and "Read from the top".
+func _captions(page: SideCardUI) -> Array:
+	return page._actions.get_children().filter(func(node: Node) -> bool: return node is Button).map(
+		func(node: Node) -> String: return (node as Button).text)
+
+
+func _click(page: SideCardUI, caption: String) -> bool:
+	for node: Node in page._actions.get_children():
+		if node is Button and (node as Button).text == PlayerText.glue(caption):
+			page._hold_until = 0
+			(node as Button).pressed.emit()
+			return true
+	return false
+
+
+func test_dr_lins_page_never_becomes_the_radio() -> String:
+	return await _on_the_farm(func(from: Node) -> String:
+		if not WrongStoneQuest.open_lin(from):
+			return "Dr. Lin had nothing to say."
+		var page: SideCardUI = _page(from)
+		var other: String = PlayerText.glue(WrongStoneQuest.line("other_lin"))
+		for press: String in [WrongStoneQuest.line("ask"), WrongStoneQuest._range("tidestone")]:
+			if not _click(page, press):
+				return "No button '%s' in %s." % [press, _captions(page)]
+			await _frames()
+		if GameState.side_state[ID].stage != "read":
+			return "Naming the brooch did not count."
+		# A friend may go on at the radio while this page is still open.
+		for stage: String in ["read", "checked", "fixed"]:
+			GameState.side_state[ID].stage = stage
+			GameState.side_changed.emit()
+			await _frames()
+			if _captions(page) != [other]:
+				return "%s: Dr. Lin's page offers %s." % [stage, _captions(page)]
+			for key: String in ["named", "at_radio"]:
+				if not page._said.has(PlayerText.glue(WrongStoneQuest.line(key))):
+					return "%s: the page does not say '%s'." % [stage, key]
+		return "")
+
+
+func test_the_radio_page_has_the_lens_and_the_way_back_to_chet() -> String:
+	return await _on_the_farm(func(from: Node) -> String:
+		GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
+		if WrongStoneQuest.open_radio(from):
+			return "The radio opened the quest before the brooch was named."
+		GameState.side_state[ID].stage = "read"
+		if not WrongStoneQuest.open_radio(from):
+			return "The radio did not open the quest."
+		var page: SideCardUI = _page(from)
+		if not page._said.has(PlayerText.glue(WrongStoneQuest.line("named"))):
+			return "The radio's page does not say what the brooch was."
+		if not _click(page, WrongStoneQuest.line("high").format(WrongStoneQuest.block_numbers())):
+			return "No answer for the block in %s." % [_captions(page)]
+		await _frames()
+		if GameState.side_state[ID].stage != "checked":
+			return "The block's answer did not count."
+		for shown: bool in [true, false]:
+			if not _click(page, WrongStoneQuest.line("lens")) or (page._picture != null) != shown:
+				return "The lens should be %s." % ("up" if shown else "down")
+		if not _click(page, WrongStoneQuest.line("other_chet")):
+			return "No way back to Chet's ordinary talk."
+		await _frames()
+		if _page(from) != null or from.get_tree().get_nodes_in_group(ChetRadioUI.GROUP).is_empty():
+			return "Chet's ordinary page did not open."
+		return "")
+
+
+func test_chets_readings_fit_the_names_he_sold_under() -> String:
+	for sale: int in 4:
+		var row: Dictionary = Gems.data().gems[WrongStoneQuest.tune("sales")[sale].sold]
+		var read: int = WrongStoneQuest.chet_read(sale)
+		if read < roundi(row.index_low * 1000) or read > roundi(row.index_high * 1000):
+			return "Sale %d: %d does not fit %s." % [sale, read, row.name]
+	return ""
+
+
+func test_a_wrong_answer_survives_a_save_and_is_not_charged_again() -> String:
+	return _held(func() -> String:
+		var farm: Node = _offered()
+		var loaded: Node = GameStateScript.new()
+		var why: String = "" if _reach(farm, 0) and not farm.side_answer(ID, 101.0).ok else "No wrong answer to save."
+		if why == "":
+			why = loaded.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+		if why == "":
+			var said: String = WrongStoneQuest.why("asked", 101.0)
+			var before: float = GameClock.elapsed_days
+			if not WrongStoneQuest.card(loaded.side_state[ID]).lines.has(said):
+				why = "The hint was lost in the save."
+			elif loaded.side_answer(ID, 101.0).ok or GameClock.elapsed_days != before:
+				why = "The same wrong answer was charged again."
+			elif not loaded.side_answer(ID, 100.0).ok:
+				why = "The right answer failed after the load."
+		loaded.free()
+		farm.free()
+		return why)
