@@ -1,0 +1,124 @@
+{
+  "_about": "What each person says when a player gives them a cut gem. liked holds the gems a person is glad to get, each with its own line. Any other gem gets the neutral line. Every gem is liked by at least two people.",
+  "people": {
+    "aurelia": {
+      "liked": {
+        "opal": "A black opal! Look at the colors in it, Leopold. This is going in the front window, where the guests come in.",
+        "ruby": "A ruby, for the hotel? I'll have it set over the front desk. Leopold, find the little cushion."
+      },
+      "neutral": "How pretty! Leopold, bring a doily for it."
+    },
+    "bram": {
+      "liked": {
+        "ruby": "They used to make watch bearings out of these, did you know that? I'm going to look at it a while before I get any ideas.",
+        "emberheart": "It looks like a weld that's still cooling. I'll keep it over the bench where I can see it."
+      },
+      "neutral": "Well, look at that. Thanks, Doc. I'll clear a bit of bench for it."
+    },
+    "bunting": {
+      "liked": {
+        "watermelon_tourmaline": "EVERYBODY! IT'S A GEM AND IT LOOKS LIKE A WATERMELON! COME AND SEE!",
+        "ruby": "A RUBY! A REAL ONE! I'm going to hold it up and nobody is allowed to look away!"
+      },
+      "neutral": "A gem! For me! I'll put it where the whole town can see it!"
+    },
+    "desmond": {
+      "liked": {
+        "emberheart": "Oh, it looks like a little fire. I'll keep it on my desk for the cold evenings. Thank you.",
+        "tidestone": "There's a wave in it. I could look at that all through a meeting. I probably will."
+      },
+      "neutral": "Are you sure? It must be worth a lot. Thank you, I'll take good care of it."
+    },
+    "fizz": {
+      "liked": {
+        "alexandrite": "It changes color when you turn the lamp on? And nobody had to plug it in? I need to design a box for this right now!",
+        "opal": "Every time I turn it there's another color! I couldn't write a slogan for this. I'm going to try, though!"
+      },
+      "neutral": "A gem of my own! It's going to have the nicest box I've ever made!"
+    },
+    "hester": {
+      "liked": {
+        "duskglass": "It's the color the sky goes just before an eclipse. I'll bring it to the next meeting, dear. Everyone will want a turn.",
+        "ringlight": "Look at that, it has rings, like a planet. You found that all the way out there and thought of me?"
+      },
+      "neutral": "Thank you, dear. That's far too good for the tin, so I'll wear it."
+    },
+    "kestrel": {
+      "liked": {
+        "ringlight": "This comes from the outer moons. I have flown past them many times and never stopped to look. Thank you.",
+        "star_sapphire": "The star moves when I move. I will hang it in the cockpit. It is not for sale."
+      },
+      "neutral": "I know what this would sell for. I am going to keep it anyway."
+    },
+    "lin": {
+      "liked": {
+        "emerald": "That is the green I want every leaf in my greenhouse to be. I am going to keep it beside the seedlings.",
+        "frostlight": "It looks as if a fern grew inside it. I would like to draw it before I do anything else today."
+      },
+      "neutral": "Thank you. I am going to write a label for it, so that nobody mistakes it for glass."
+    },
+    "merritt": {
+      "liked": {
+        "cats_eye": "The line follows you when you move it. I'll have something to look at between floors. Thank you.",
+        "tidestone": "It has a wave in it and it doesn't spill. That's perfect for an elevator."
+      },
+      "neutral": "Thank you. I'll keep it in my top pocket, so it can ride along."
+    },
+    "nana": {
+      "liked": {
+        "cats_eye": "Oh, it's winking at me! I'm having this on the dashboard, where I can wink back.",
+        "watermelon_tourmaline": "Pink in the middle and green round the outside! Don't let Pim see it, or there'll be teeth marks."
+      },
+      "neutral": "For me? Oh, that's lovely. I'll wear it to go driving."
+    },
+    "odile": {
+      "liked": {
+        "tidestone": "That's what the lake looks like on a good day. Thank you. I'll keep it up at the hut.",
+        "peridot": "Good bright green. I'd spot that from across the lake. Thank you."
+      },
+      "neutral": "That's kind of you. I'll keep it well away from the water."
+    },
+    "ondine": {
+      "liked": {
+        "star_sapphire": "A stone with its own star. My mother would steer by it, much too fast. I shall keep it on the chart table.",
+        "duskglass": "That is the exact color of a long night watch. I'm very fond of those. Thank you."
+      },
+      "neutral": "How handsome. I'll log it as a gift and lock it up before Pim starts asking."
+    },
+    "otto": {
+      "liked": {
+        "alexandrite": "Green by day and red by lamplight. I'd want to measure that twice. I'm going to enjoy measuring it twice.",
+        "peridot": "Look at a pencil line through it and you'll see two. Peridot does that. I've always liked it for that."
+      },
+      "neutral": "Somebody took their time cutting this. Thank you. I'll find a level place for it."
+    },
+    "pru": {
+      "liked": {
+        "dustrose": "It has petals! I could put this on a front page and leave everything else off.",
+        "watermelon_tourmaline": "Pink and green, right next to each other, and it works! I've been told for years that it doesn't."
+      },
+      "neutral": "For me? Let me move these papers. I want it where the light comes in."
+    },
+    "rill": {
+      "liked": {
+        "tidestone": "Is this out of my river? I must have walked past a hundred of them. It's lovely. Thank you.",
+        "emerald": "Oh, that's a proper green. I'll put it on the sill by the pump, where I can see it while I work."
+      },
+      "neutral": "For me? Thank you. I'll have it on the step where the sun gets to it."
+    },
+    "roz": {
+      "liked": {
+        "dustrose": "I've been digging here for years and I've never found one this good. You'll have to show me where you were standing!",
+        "peridot": "That's the first gem I ever found, a peridot. Mine was tiny. Oh, this is a good one."
+      },
+      "neutral": "You found it and cut it yourself? I'm keeping this one in my shirt pocket, not the rover."
+    },
+    "tibby": {
+      "liked": {
+        "frostlight": "It looks frozen and it isn't even cold! I checked. Twice, because I liked checking.",
+        "emberheart": "It looks hot and it isn't! I've been told I can't have fire at my bench, but nobody said anything about this."
+      },
+      "neutral": "It's so shiny! I'll put it somewhere safe, and I'll write down where."
+    }
+  }
+}

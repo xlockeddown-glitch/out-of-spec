@@ -6405,8 +6405,9 @@ func npc_show(npc_id: String, key: String, player_id: String = "") -> String:
 	return ""
 
 
-## Host: one gift a day to a character: a crop from the farm's bin, or a dish from the giver's
-## own hands. No id is both, so looking `item_id` up tells which. "" or why not.
+## Host: one gift a day to a character: a crop from the farm's bin, a dish from the giver's
+## own hands, or a cut gem from the giver's own pouch. A gem's id is "gem|" plus Gems.stamp.
+## No id is more than one of these, so looking `item_id` up tells which. "" or why not.
 func npc_gift(npc_id: String, item_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can give gifts."
@@ -6418,6 +6419,15 @@ func npc_gift(npc_id: String, item_id: String, player_id: String = "") -> String
 		return "Only players can give gifts."
 	if NpcMoods.gifted_today(self, npc_id, who):
 		return "You have already given a gift today."
+	if item_id.begins_with(GemGifts.MARK):
+		if npc_id not in NpcMoods.IDS:
+			return "This person does not take gifts."
+		var taken: String = Gems.give(self, who, item_id.substr(GemGifts.MARK.length()))
+		if taken != "":
+			return taken
+		NpcMoods.record_gift(self, npc_id, item_id, who)
+		_award_xp("gift_npc", who)
+		return ""
 	if not Cooking.recipe(item_id).is_empty():
 		if not _take_dish(item_id, who):
 			return "You have no %s." % Cooking.dish_name(item_id)
