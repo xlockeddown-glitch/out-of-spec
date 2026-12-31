@@ -54,6 +54,10 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Posy Achterberg | Evenkeel volunteer, 17, gardener | Soft, stubborn, funny by accident; brought one pea, Gerald |
 | Dov Hamlin | Evenkeel volunteer, 20, the doubter | Dry; the best checker of the four |
 | Aggie Tolliver | Forewoman of B Shift, 58 | Short sentences; strict about boots; "Nobody's lost. We're on shift." |
+| Nonna Zaza Tolliver | Runs the Flying Tollivers in the circus tank, 74 (slice 1030) | Warm, brisk, still flies; praises first and then says what went wrong. She/her |
+| Bruno Tolliver | Her grandson and the catcher, 38 (slice 1030) | Huge and gentle; blames himself first. His weight has nothing to do with the misses, and he is the only one who is always on time. He/him |
+| Flip and Dell Tolliver | Her twin grandchildren, the flyers, 19 (slice 1030) | Flip leaves early and is cheerful about it; Dell (she/her) counts under her breath and leaves one beat late |
+| Gus Tolliver | Their drummer on Earth, 45 (built in slice 1030, comes to Mars in slice 1033) | Proud of his steady beat. His tape still counts the act at the speed of Earth. He/him |
 | Wendell Pryce | Keeps B Shift's timecards and its log, 63 | Polite, exact, proud of his ruler; asks for everything in triplicate |
 | Juniper Sato | Born to B Shift, 24; has never seen the sky | Curious and quick; has nine questions, eight about birds |
 | Steward Hesper Quade | Runs Evenkeel, 61; a voice on the camp radio, and at the camp in person if the ring comes down (slice 418) | Calm, tired, formal; saves her jokes for the bad days |
@@ -141,6 +145,8 @@ All the asterisks in Ta-Dah lead to **the Footnotes**, the field beside the town
 
 In **the Frost Flats**, **the white walk** starts through the snow bank. A pair of mittens marks the way to **the relay hut**, one on each cairn.
 
+**The circus tank** stands east of the landing field and opens at lab level 10. It is an old propellant tank with a striped roof. The Flying Tollivers are Aggie Tolliver's family: she left the circus to work underground. They haven't made one clean catch on Mars, because Gus's tape cues every jump at the speed of Earth. Nobody in the tank knows that before slice 1033.
+
 | Quest | Who asks | What stays |
 |---|---|---|
 | Twelve Hundred Tall | Bunting | The tower gives its units, in paint or on a footnote, and the zip line is open. |
@@ -173,6 +179,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | The Tank That Wasn't Leaking | Ferro | A flat stone holds the camp tank level. The patches stay on, get painted or lose one to Ferro's new badge. |
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 | Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
+| Mind the Net | Zaza | The net is tested, and the tries can be watched again. The Tollivers know Bruno isn't the problem. |
 
 ## Status palette
 
