@@ -58,6 +58,20 @@ func test_board_rotates_and_every_request_is_possible() -> String:
 	return "" if texts.size() >= 24 else "There are too few different notes."
 
 
+func test_no_two_orders_ask_alike() -> String:
+	for seed_value: int in [0, 1, 7, 42, 384, 983, 1953, 2026]:
+		for day: int in range(1, 200):
+			var board := GemOrders.board(seed_value, day)
+			for pair: Array in [[0, 1], [0, 2], [1, 2]]:
+				var a: Dictionary = board[pair[0]]
+				var b: Dictionary = board[pair[1]]
+				var gems: bool = a.kind != "measurement" and b.kind != "measurement" and a.gem == b.gem
+				if a.person == b.person or gems:
+					return "Seed %d day %d: %s and %s both asked, for %s and %s." % [
+						seed_value, day, a.person, b.person, a.gem, b.gem]
+	return ""
+
+
 func test_no_rare_gem_order_before_its_day() -> String:
 	var from: int = int(GemOrders.data.from_day)
 	const RARE: Array[String] = ["ruby", "cats_eye", "emerald"]
@@ -178,7 +192,7 @@ func test_refusals_and_wrong_name() -> String:
 		var wrong_gem := stone("opal")
 		var low_density := stone(measured.gem)
 		low_density.density = int(measured.density)
-		var too_light := stone(named.gem).merged({"cut_tenths": 12}, true)
+		var too_light := stone(named.gem).merged({"cut_tenths": 11}, true)
 		var light_unweighed := too_light.duplicate()
 		light_unweighed.erase("density")
 		var dull := stone(quality.gem).merged({"cut_grade": 30}, true)
@@ -187,7 +201,7 @@ func test_refusals_and_wrong_name() -> String:
 			[rough, named.id, Gems.WRONG_TEXT % "a tidestone"],
 			[uncut, named.id, GemOrders.CUT],
 			[wrong_gem, named.id, "The order asks for %s." % Gems.with_article(named.gem)],
-			[too_light, named.id, "This one weighs 1.2 carats."],
+			[too_light, named.id, "This one weighs 1.1 carats."],
 			[light_unweighed, named.id, "This one is too light."],
 			[dull, quality.id, "This one has a cut grade of 30."],
 			[wrong_gem, measured.id, "The order asks for a green stone."],

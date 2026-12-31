@@ -532,8 +532,10 @@ func test_no_other_script_asks_for_keys_or_controllers_itself() -> String:
 	var known: Dictionary = { "actions_menu_ui.gd": 1, "conversation_ui.gd": 1, "crockery_ui.gd": 1, "hut_ui.gd": 2, "lamp_repair.gd": 1, "phone_cards.gd": 1 }
 	# The mouse's place and its buttons, and events that a script makes up.
 	var around := RegEx.create_from_string("\\b(get_mouse_position|get_local_mouse_position|get_global_mouse_position|mouse_get_position|mouse_get_button_state|get_mouse_button_mask|get_last_mouse_velocity|get_last_mouse_screen_velocity|parse_input_event)\\b")
-	# All that is allowed: the actions menu presses an action for the player who picked it.
-	var allowed: Dictionary = { "actions_menu_ui.gd": ["parse_input_event"] }
+	# All that is allowed: the actions menu presses an action for the player who picked it, and the
+	# close key on a small screen presses Esc for the player who tapped it. A copy that only listens
+	# to a controller hears no taps, so it never sends that one.
+	var allowed: Dictionary = { "actions_menu_ui.gd": ["parse_input_event"], "phone_zoom.gd": ["parse_input_event"] }
 	var folders: Array[String] = ["res://scripts"]
 	var looked: int = 0
 	while not folders.is_empty():
