@@ -629,9 +629,9 @@ static func held(farm: Node, player: String) -> Array[Dictionary]:
 	var pouch := Gems.pouch(farm, player)
 	var stones: Dictionary = {}
 	for index: int in pouch.size():
-		stones.get_or_add(pouch[index].gem, []).append(index)
-	for gem: String in stones:
-		_hold(out, "gem:%d" % stones[gem][0], Gems.rough(gem), stones[gem].size(), "In your gem pouch")
+		stones.get_or_add([pouch[index].gem, pouch[index].get("named", "")], []).append(index)
+	for kind: Array in stones:
+		_hold(out, "gem:%d" % stones[kind][0], Gems.label(pouch[stones[kind][0]]), stones[kind].size(), "In your gem pouch")
 	var dishes: Dictionary = farm.dishes_held.get(player, {})
 	for id: String in dishes:
 		_hold(out, "dish:" + id, Cooking.dish_name(id), int(dishes[id]), "Yours, ready to eat")

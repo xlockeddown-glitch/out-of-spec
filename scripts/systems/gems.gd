@@ -6,6 +6,7 @@ const PATH: String = "res://data/gems.json"
 const POCKET_PLACE: String = "farm_pocket"
 const FULL_TEXT: String = "Your gem pouch is full. You had to leave a rough stone behind."
 const STALE_TEXT: String = "That stone isn't there any more. Check your pouch again."
+const WRONG_TEXT: String = "I checked this one and it isn't %s. Measure it again and I'll take another look."
 # Hard caps on a save. The pouch limit in the data may be tuned below them.
 const MAX_SAVED_ROWS: int = 200
 const MAX_SAVED_CARAT_TENTHS: int = 1000
@@ -51,16 +52,34 @@ static func missed(farm: Node, who: String) -> int:
 
 
 static func price(row: Dictionary) -> int:
-	# Weight alone, so a price never says which gem it is.
-	return roundi(float(_data.price_base) + float(_data.price_per_carat) * int(row.carat_tenths) / 10.0)
+	# Before it is named, weight alone, so a price never says which gem it is.
+	var each: float = float(_data.gems[row.named].named_per_carat if row.has("named") else _data.price_per_carat)
+	return roundi(float(_data.price_base) + each * int(row.carat_tenths) / 10.0)
+
+
+## What the player may be told this stone is: the name they gave it, or how it looks.
+static func label(row: Dictionary) -> String:
+	return str(_data.gems[row.named].name) if row.has("named") else rough(row.gem)
+
+
+## "a peridot", "an emerald".
+static func with_article(gem: String) -> String:
+	var word: String = str(_data.gems[gem].name).to_lower()
+	return ("an " if word[0] in "aeiou" else "a ") + word
 
 
 static func carats(row: Dictionary) -> String:
 	return "%s carats" % SP811.number(int(row.carat_tenths) / 10.0, 1)
 
 
-static func stamp(row: Dictionary) -> String:
+## The five fields a stone is found with. They never change, so they say whether two rows are one stone.
+static func base_stamp(row: Dictionary) -> String:
 	return "%s|%d|%d|%s|%d" % [row.gem, row.carat_tenths, row.clarity, row.place, row.day]
+
+
+## The row as a player saw it. Naming changes the price, so it makes an older card stale.
+static func stamp(row: Dictionary) -> String:
+	return "%s|%s" % [base_stamp(row), row.get("named", "")]
 
 
 static func known_place(place: String) -> bool:
@@ -98,7 +117,8 @@ static func find(farm: Node, place: String, spot: String, player_id: String) -> 
 	if row.is_empty():
 		return
 	for holder: String in farm.gem_state:
-		if row in pouch(farm, holder):
+		# A named stone still came from this spot.
+		if pouch(farm, holder).any(func(had: Dictionary) -> bool: return base_stamp(had) == base_stamp(row)):
 			return
 	# The same cap a load has, so a save can always be read back.
 	if not farm.gem_state.has(who) and farm.gem_state.size() >= Cooking.MAX_PLAYERS_SAVED:
@@ -165,7 +185,13 @@ static func sell(farm: Node, who: String, index: int, row_seen: String) -> Dicti
 	var rows: Array = pouch(farm, who)
 	if index < 0 or index >= rows.size() or stamp(rows[index]) != row_seen:
 		return Fishing._no_sale(STALE_TEXT)
-	var credits: int = price(rows[index])
+	var row: Dictionary = rows[index]
+	if row.get("named", row.gem) != row.gem:
+		var wrong: String = with_article(row.named)
+		row.erase("named")
+		farm.gem_pouch_changed.emit()
+		return Fishing._no_sale(WRONG_TEXT % wrong)
+	var credits: int = price(row)
 	rows.remove_at(index)
 	# An entry with nothing to remember would only use up the cap.
 	if rows.is_empty() and missed(farm, who) == 0:
@@ -193,9 +219,11 @@ static func state_problem(saved: Variant) -> String:
 		if not rows is Array or rows.size() > MAX_SAVED_ROWS:
 			return "has a pouch that is not a short list."
 		for row: Variant in rows:
-			if not row is Dictionary or row.size() != 5 or not row.get("gem") is String or not _data.gems.has(row.gem) \
+			if not row is Dictionary or row.size() != (6 if row.has("named") else 5) or not row.get("gem") is String or not _data.gems.has(row.gem) \
 					or not row.get("place") is String or not known_place(row.place):
 				return "holds a stone that is not known."
+			if row.has("named") and (not row.named is String or not _data.gems.has(row.named) or rough(row.named) != rough(row.gem)):
+				return "holds a stone with a name that does not fit it."
 			if not _whole(row.get("carat_tenths"), 1, MAX_SAVED_CARAT_TENTHS) or not _whole(row.get("clarity"), 0, 1000) \
 					or not _whole(row.get("day"), 0, 1000000000):
 				return "holds a stone with a number out of range."
