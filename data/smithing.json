@@ -6,6 +6,11 @@
   "harden_reading_max": 1200,
   "temper_reading_max": 700,
   "shape_max": 100,
+  "work": {
+    "start_c": 20, "heat_per_s": 155, "temper_per_s": 72, "cool_per_s": 6,
+    "strikes": 3, "strike_cooling": 4, "crossing_s": 1.1, "sweet_share": 0.2,
+    "pumps_per_s": 1.6, "burst_s": 0.48
+  },
   "shape_xp_bonus": 0.25,
   "reforge_inputs": { "stone": 1 },
   "reforge_xp_per_day": 3,

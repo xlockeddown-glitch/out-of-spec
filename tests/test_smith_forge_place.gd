@@ -9,7 +9,7 @@ func test_the_cold_forge_and_the_working_stand() -> String:
 	GameState.owned_standards.erase(Smithing.STANDARD_ID)
 	for id: String in [Refractometer.GLASS_ID, CaratBalance.WEIGHTS_ID, GemCutting.BLOCK_ID]:
 		GameState.owned_standards[id] = GameClock.get_day_index()
-	var dome: Node = load("res://scenes/dome_interior.tscn").instantiate()
+	var dome: Node = preload("res://scenes/dome_interior.tscn").instantiate()
 	tree.root.add_child(dome)
 	var stand: SmithForgeStand = dome.get_node("SmithForgeStand")
 	var walk: DomeWalk = dome.get_node("DomeWalk")
@@ -31,6 +31,12 @@ func test_the_cold_forge_and_the_working_stand() -> String:
 		problem = "The working forge needs its sign and hot coals."
 	if problem == "":
 		problem = _stand_problem(dome, stand, hit.size)
+	stand.click.clicked.emit()
+	var page := tree.get_first_node_in_group(SmithForgeUI.GROUP)
+	if page == null:
+		problem = "The working forge did not open."
+	else:
+		page.free()
 	dome.free()
 	Clickable.hovered = null
 	GameState.owned_standards.assign(kept[0])

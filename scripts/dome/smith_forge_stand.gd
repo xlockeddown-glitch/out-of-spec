@@ -18,7 +18,7 @@ func _ready() -> void:
 	model.scale = Vector3.ONE * 0.1
 	add_child(model)
 	_coals = model.find_child("Coals", true, false)
-	_cold.albedo_color = Color("453637")
+	_cold.albedo_color = ScopeTheme.GLASS_LINE
 	LabFloor.dress(_title, ScopeTheme.AMBER)
 	_title.text = "FORGE"
 	_title.position.y = 1.75
