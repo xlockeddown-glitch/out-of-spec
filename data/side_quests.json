@@ -19,6 +19,10 @@
       {"buyer": "buyer_roz", "reading": 1686, "sold": "peridot"}
     ]
   },
+  "steel_tape": {
+    "true_c": 20, "cold_c": -80, "mm_per_degree": 1.15, "reference_m": 100,
+    "reading_m": 100, "example_degrees": 10, "tolerance_mm": 2
+  },
   "quests": {
     "west_lot": {"title": "West of the Plot", "return": "Take the parcel to the west mailbox."},
     "south_lot": {"title": "Room by the Market", "return": "Take the parcel to the south mailbox."},
@@ -633,6 +637,46 @@
       "buyer_bram": "Bram",
       "buyer_rick": "Rick Stewart",
       "buyer_roz": "Roz Tandy"
+    },
+    "a_hands_width": {
+      "title": "A Hand's Width Too Long",
+      "intro": "Nana Bea: I drove up to the Polar Caps and measured the way from the drill hut hatch to the core rack.",
+      "flags": "Nana Bea: I knitted flags into the rope so you can find your way in a white-out.",
+      "count": "Nana Bea: Everyone says I counted wrong on the first stretch. I didn't, dear.",
+      "take": "Take the rope and steel tape.",
+      "warm": "Nana Bea: I measured {length} m out there. I used the same tape in my warm kitchen to knit exactly {length} m.",
+      "go": "Find the striped post just inside the Polar Caps.",
+      "verb": "Check Nana's rope.",
+      "post": "The posts lead from the drill hut hatch to the core rack. Nana marked the first {length} m with red yarn.",
+      "hang": "Hang the rope between the posts.",
+      "snow": "The rope dips into the snow at the striped post.",
+      "wool": "Nana Bea on the radio: I let the wool rest in the cold first. You can measure it now.",
+      "ruler": "Measure the slack with a short ruler.",
+      "probe": "Use the surface thermometer on the tape.",
+      "slack": "The ruler shows {slack} cm of extra rope.",
+      "cold": "The steel tape is at {cold} °C.",
+      "label": "The label says the tape is true at {warm} °C. Each {ref} m changes by {rate} mm per degree.",
+      "why": "Why is the rope too long?",
+      "short": "The cold tape was short.",
+      "long": "The cold tape was long.",
+      "wrong": "Nana counted wrong.",
+      "long_hint": "A longer tape would span more ground. The rope from the kitchen would fall short.",
+      "count_hint": "Nana used the same marks both times. Check what happens to the space between them in the cold.",
+      "reason": "The marks got closer together in the cold. The tape read {length} m over a shorter distance.",
+      "example": "At {example} degrees colder, a {length} m tape is {loss} mm short.",
+      "work": "The tape was {drop} degrees colder. How many millimeters short was it?",
+      "low": "That's too little. Multiply the loss for one degree by the whole drop in temperature.",
+      "high": "That's too much. The example already covers {example} degrees. Count how many groups of {example} fit in {drop}.",
+      "result": "The tape was {mm} mm short. The posts span {actual} m, so the {length} m rope has {slack} cm to spare.",
+      "fix": "How will you take up the slack?",
+      "knot": "Tie one extra knot.",
+      "pompom": "Weigh the middle down with a pompom.",
+      "pocket": "Knit a pocket for spare mittens.",
+      "tied_knot": "The extra knot holds the rope clear of the snow.",
+      "tied_pompom": "The pompom hangs in the middle and pulls both sides straight.",
+      "tied_pocket": "You tuck a pair of spare mittens into the new pocket.",
+      "close": "Nana Bea on the radio: I knew I could still count. Thank you for checking, dear. Follow the flags back.",
+      "again": "Read from the top"
     }
   }
 }

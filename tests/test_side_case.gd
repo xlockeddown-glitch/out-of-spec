@@ -240,6 +240,11 @@ func test_tune_stages_survive_the_book() -> String:
 			return why
 	return ""
 
+func test_flag_rope_stages() -> String:
+	if SideCase.rules("a_hands_width").stages() != ["asked", "hung", "why", "worked", "tied"]:
+		return "Wrong flag rope stages."
+	return ""
+
 func test_no_real_quests() -> String:
 	if SideCase.rules("soup_for_a_spider") == null or SideCase.problem({"soup_for_a_spider": {"stage": "asked"}}, null) != "":
 		return "Missing soup rules or first stage."

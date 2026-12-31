@@ -385,6 +385,13 @@ static func _before_wrong_stone(farm: Node) -> void:
 	_done(farm, "calibrating_chet")
 
 
+static func _before_rope(farm: Node) -> void:
+	_before_tune(farm)
+	_done(farm, TuneQuest.ID)
+	farm.side_state[TuneQuest.ID].merge({"stage": "played", "found": 15}, true)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -452,6 +459,7 @@ func _cases() -> Array:
 		["nana_says_its_in_tune", _before_tune, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 		["the_wrong_green_stone", _before_wrong_stone, "chet_stage"],
+		["a_hands_width", _before_rope, "somewhere_stage", "done"],
 	]
 
 

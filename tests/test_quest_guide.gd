@@ -217,6 +217,9 @@ func test_nana_sends_us_from_the_ship_to_the_cave() -> String:
 	for step: String in ["heard", "apart", "one", "two", "three", "played"]:
 		if QuestGuide.place_of("nana_says_its_in_tune", step) != ("nana_home" if step == "heard" else "nana_cave"):
 			return "Lost Nana's tubes at " + step
+	for step: String in ["asked", "hung", "why", "worked", "tied"]:
+		if QuestGuide.place_of("a_hands_width", step) != ("nana_home" if step == "asked" else "polar_pad"):
+			return "Lost Nana's rope at " + step
 	return ""
 
 

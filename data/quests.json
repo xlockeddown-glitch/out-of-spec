@@ -2554,6 +2554,25 @@
           "check": "state_is", "state": "pucker_stage", "is": ["q7"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 150, "decor": "decor_lifeguard_chair", "phone": "I've sent you a lifeguard chair for the dome. Mind your head on the ceiling." }
+    },
+    {
+      "id": "a_hands_width", "kind": "story", "giver": "nana", "title": "A Hand's Width Too Long", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nana_says_its_in_tune"},
+      "offer": {"when": "zone_visited", "zone": "polar_caps"},
+      "offer_line": "I knitted a rope with flags for the Polar Caps. Will you help me hang it?",
+      "steps": [
+        {"id": "asked", "text": "Ask Nana Bea by the ship for the rope and her steel tape.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["asked", "hung", "why", "worked", "tied"]},
+        {"id": "hung", "text": "Hang the rope at the striped post just inside the Polar Caps.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["hung", "why", "worked", "tied"]},
+        {"id": "why", "text": "Take both readings at the post and explain why the rope is too long.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["why", "worked", "tied"]},
+        {"id": "worked", "text": "Work out how short the cold tape was in millimeters.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["worked", "tied"]},
+        {"id": "tied", "text": "Choose how to take up the slack at the striped post.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["tied"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I can see the flags in all that snow. Come by for tea when you're home."}
     }
   ],
   "keepsakes": [
