@@ -25,7 +25,7 @@ func test_board_rotates_and_every_request_is_possible() -> String:
 			for slot: int in board.size():
 				var order: Dictionary = board[slot]
 				texts[order.note] = true
-				if not tastes[order.person.to_lower()].liked.has(order.gem):
+				if not tastes[{"Rick": "rill", "Nana Bea": "nana"}.get(order.person, order.person.to_lower())].liked.has(order.gem):
 					return "%s requested an unfamiliar gem." % order.person
 				if order.days < 1 or order.days > int(GemOrders.data.duration):
 					return "The order has the wrong time left."
@@ -41,6 +41,8 @@ func test_board_rotates_and_every_request_is_possible() -> String:
 				if GemOrders.pay(order, row) != roundi(Gems.price(row) * bonus):
 					return "An order quoted the wrong credits."
 				if order.kind == "measurement":
+					if GemOrders.picture(order) != load(Gems.data().shared_icons[order.rough]):
+						return "A measurement order's picture says which gem would do."
 					var span := CaratBalance.span(order.gem)
 					row.density = span.x if order.above else span.y
 					var rejected := false

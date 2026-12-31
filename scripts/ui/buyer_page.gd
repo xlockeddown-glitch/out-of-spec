@@ -242,6 +242,9 @@ func _order_rows(who: String, place: Dictionary) -> void:
 			var text := "%s\n%s\n%s" % [order.person, GemOrders.wanted(order), _order_terms(order)]
 			var card := _order_key(text, _show_orders.bind(order.id))
 			card.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			card.icon = GemOrders.picture(order)
+			card.add_theme_constant_override(&"icon_max_width", 72)
+			card.add_theme_constant_override(&"h_separation", 16)
 			PadPlace.tag(card, order.id)
 	else:
 		_note = "%s\n%s\n%s\n%s" % [selected.person, GemOrders.wanted(selected), selected.note, _order_terms(selected)]

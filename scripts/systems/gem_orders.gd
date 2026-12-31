@@ -43,6 +43,13 @@ static func wanted(order: Dictionary) -> String:
 				order.color, "above" if order.above else "below", CaratBalance.said(int(order.density))]
 
 
+## A measurement order shows the shared rough picture, so the card never says which gem would do.
+static func picture(order: Dictionary) -> Texture2D:
+	if order.kind == "measurement":
+		return Gems.picture_of({"gem": order.gem})
+	return Gems.picture_of({"gem": order.gem, "named": order.gem, "cut_grade": order.get("min_grade", 0)})
+
+
 static func problem(order: Dictionary, row: Dictionary) -> String:
 	if not row.has("cut_grade"):
 		return CUT
