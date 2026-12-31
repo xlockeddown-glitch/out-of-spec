@@ -95,9 +95,12 @@ func test_each_made_up_gem_is_most_common_at_its_home() -> String:
 		var listed: Variant = chances.get(place)
 		if not (listed is float or listed is int) or int(listed) <= seam:
 			problems.append("%s needs a higher chance than a mine seam." % place)
-	for place: String in [GritSieve.RIVER, IceCrawl.ID]:
-		if chances.has(place):
-			problems.append("%s should use the seam chance." % place)
+	if chances.has(IceCrawl.ID):
+		problems.append("%s should use the seam chance." % IceCrawl.ID)
+	# The river makes up for few heaps, but never beats a long trip.
+	var river: int = Gems._chance(GritSieve.RIVER)
+	if river <= seam or river > mini(int(chances[MoonDepth.ZONE]), int(chances[BeltDepth.ZONE])):
+		problems.append("The river's chance is out of line with the mines and the long trips.")
 	var mines: Array[String] = []
 	for area: String in HandMining.NODES:
 		mines.append(area)

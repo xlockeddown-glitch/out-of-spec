@@ -3,7 +3,8 @@
 	"seam_chance_pct": 12,
 	"pocket_chance_pct": 25,
 	"place_chance_pct": {
-		"_note": "A place not listed here uses pocket_chance_pct on the farm pocket and seam_chance_pct everywhere else. The outer moons and the asteroid belt are long trips, so a stone is more likely there.",
+		"_note": "A place not listed here uses pocket_chance_pct on the farm pocket and seam_chance_pct everywhere else. The outer moons and the asteroid belt are long trips, so a stone is more likely there. A farm gets less than one new heap on the river bank a day, so the river has the same chance.",
+		"river": 35,
 		"outer_moons": 35,
 		"asteroid_belt": 35
 	},
@@ -76,7 +77,7 @@
 		"alexandrite": { "name": "Alexandrite", "index_low": 1.745, "index_high": 1.754, "density_low": 3.70, "density_high": 3.78, "named_per_carat": 40, "real": true, "rough": "Rough green stone", "model": "res://assets/voxels_cute/gem_rough_alexandrite.glb", "icon": "res://assets/ui/gems/rough_alexandrite.png",
 			"places": { "lava_crawl": 15, "olympus_crawl": 15, "lower_gallery": 15, "lava_tubes": 15, "asteroid_belt": 18 } },
 		"watermelon_tourmaline": { "name": "Watermelon tourmaline", "index_low": 1.624, "index_high": 1.644, "density_low": 2.90, "density_high": 3.20, "named_per_carat": 22, "real": true, "rough": "Rough pink and green stone", "model": "res://assets/voxels_cute/gem_rough_watermelon_tourmaline.glb", "icon": "res://assets/ui/gems/rough_watermelon_tourmaline.png",
-			"places": { "aquifer_crawl": 25, "singing_cave": 25, "farm_pocket": 20, "river": 18 } },
+			"places": { "aquifer_crawl": 25, "singing_cave": 25, "farm_pocket": 20, "river": 20 } },
 		"cats_eye": { "name": "Cat's-eye", "index_low": 1.745, "index_high": 1.754, "density_low": 3.70, "density_high": 3.78, "named_per_carat": 24, "real": true, "cut": "dome", "rough": "Rough yellow stone", "model": "res://assets/voxels_cute/gem_rough_cats_eye.glb", "icon": "res://assets/ui/gems/rough_cats_eye.png",
 			"places": { "valles_crawl": 20, "olympus_crawl": 10, "lower_gallery": 20, "colony_mine": 25, "farm_pocket": 20 } },
 		"peridot": { "name": "Peridot", "index_low": 1.654, "index_high": 1.690, "density_low": 3.28, "density_high": 3.40, "named_per_carat": 18, "real": true, "rough": "Rough green stone", "model": "res://assets/voxels_cute/gem_rough_peridot.glb", "icon": "res://assets/ui/gems/rough_peridot.png",
@@ -92,7 +93,7 @@
 			"places": { "mine_crawl": 45, "singing_cave": 35, "lower_gallery": 30, "deep_lockers": 20, "ice_crawl": 10, "aquifer_crawl": 35 } },
 		"tidestone": { "name": "Tidestone", "index_low": 1.638, "index_high": 1.648, "density_low": 2.98, "density_high": 3.04, "named_per_carat": 14, "real": false, "rough": "Rough green stone", "model": "res://assets/voxels_cute/gem_rough_tidestone.glb", "icon": "res://assets/ui/gems/rough_tidestone.png",
 			"home": "Most of these turn up along the river.",
-			"places": { "valles_crawl": 20, "aquifer_crawl": 12, "lower_gallery": 10, "river": 55 } },
+			"places": { "valles_crawl": 20, "aquifer_crawl": 12, "lower_gallery": 10, "river": 64 } },
 		"emberheart": { "name": "Emberheart", "index_low": 1.715, "index_high": 1.725, "density_low": 3.55, "density_high": 3.62, "named_per_carat": 26, "real": false, "rough": "Rough dark stone", "model": "res://assets/voxels_cute/gem_rough_emberheart.glb", "icon": "res://assets/ui/gems/rough_emberheart.png",
 			"home": "Most of these turn up in the volcano.",
 			"places": { "lava_crawl": 50, "olympus_crawl": 55, "lava_tubes": 35 } },
