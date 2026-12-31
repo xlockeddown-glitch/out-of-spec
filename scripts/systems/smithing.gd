@@ -32,6 +32,13 @@ const READS: String = "The tester reads "
 const TOO_SOFT: String = "This one reads too soft."
 const TOO_HARD: String = "This one reads too hard."
 const IN_RANGE_LINE: String = "This one is in range."
+const CARRIED: String = "carried"
+const GEM_OUT_SCRAP: String = "Take the gem out before you scrap this tool."
+const GEM_OUT_GIVE: String = "Take the gem out before you give this tool away."
+const ALREADY_SET: String = "This tool already has a gem. Take it out first."
+const NOT_SET: String = "This tool has no gem in it."
+const NOT_CUT: String = "Cut the stone before you set it in a tool."
+const CARRY_NOT_HERE: String = "Carry a tool in the dome."
 
 static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 
@@ -72,6 +79,7 @@ static func _book(farm: Node) -> Dictionary:
 	var book: Dictionary = farm.gem_state.get_or_add(KEY, {})
 	book.get_or_add("tools", {})
 	book.get_or_add("reforged", {})
+	book.get_or_add(CARRIED, {})
 	book.get_or_add("next", 1)
 	return book
 
@@ -193,6 +201,8 @@ static func give(farm: Node, who: String, tool_id: int, to_player: String) -> St
 		return NO_TOOL
 	if farm.place_of(who) != ZonePresence.DOME:
 		return NOT_HERE
+	if rows(farm, who)[at].has("gem"):
+		return GEM_OUT_GIVE
 	if to_player == who:
 		return OWN_TOOL
 	if not to_player in farm.plate_friends(who):
@@ -204,6 +214,7 @@ static func give(farm: Node, who: String, tool_id: int, to_player: String) -> St
 	if book.tools[who].is_empty():
 		book.tools.erase(who)
 	book.tools.get_or_add(to_player, []).append(row)
+	_drop_carried(book, who, tool_id)
 	farm.gem_pouch_changed.emit()
 	return "%s %s has your %s now." % [DONE, CoopUI.player_name(to_player, farm), _name(row.kind)]
 
@@ -214,6 +225,8 @@ static func scrap(farm: Node, who: String, tool_id: int) -> String:
 		return NO_TOOL
 	if farm.place_of(who) != ZonePresence.DOME:
 		return NOT_HERE
+	if rows(farm, who)[at].has("gem"):
+		return GEM_OUT_SCRAP
 	var book: Dictionary = _book(farm)
 	var inputs: Dictionary = _data.kinds[rows(farm, who)[at].kind].inputs
 	var share: float = float(_data.scrap_share)
@@ -228,6 +241,7 @@ static func scrap(farm: Node, who: String, tool_id: int) -> String:
 	var row: Dictionary = book.tools[who].pop_at(at)
 	if book.tools[who].is_empty():
 		book.tools.erase(who)
+	_drop_carried(book, who, tool_id)
 	_move(farm, inputs, 1, share)
 	farm.gem_pouch_changed.emit()
 	return "%s You melted down the %s and got back %s." % [DONE, _name(row.kind), " and ".join(back)]
@@ -296,30 +310,154 @@ static func forget(farm: Node, who: String) -> void:
 	var book: Dictionary = farm.gem_state.get(KEY, {})
 	var had: bool = book.get("tools", {}).erase(who)
 	var counted: bool = book.has(TESTED) and (book[TESTED] as Dictionary).erase(who)
-	if book.get("reforged", {}).erase(who) or had or counted:
+	var carried: bool = book.get(CARRIED, {}).erase(who)
+	if book.get("reforged", {}).erase(who) or had or counted or carried:
 		farm.gem_pouch_changed.emit()
 
 
+## The thermometer, the dome, or "". Setting and unsetting a gem use the forge's instrument and place.
+static func _bench(farm: Node, who: String) -> String:
+	if not farm.is_in_service(ID):
+		return NOT_OWNED
+	var tagged: String = TagOut.refusal(farm, ID)
+	if tagged != "":
+		return tagged
+	if farm.place_of(who) != ZonePresence.DOME:
+		return NOT_HERE
+	return ""
+
+
+## Host: moves one cut stone from this player's pouch into one of their tools. "" when it moved.
+static func set_gem(farm: Node, who: String, tool_id: int, seen: String) -> String:
+	var problem := _bench(farm, who)
+	if problem != "":
+		return problem
+	var at := _index(farm, who, tool_id)
+	if at < 0:
+		return NO_TOOL
+	var tool: Dictionary = rows(farm, who)[at]
+	if tool.has("gem"):
+		return ALREADY_SET
+	var stones := Gems.pouch(farm, who)
+	var index := stones.find_custom(func(row: Dictionary) -> bool: return Gems.stamp(row) == seen)
+	if index < 0:
+		return Gems.STALE_TEXT
+	var stone: Dictionary = stones[index]
+	if not stone.has("cut_tenths"):
+		return NOT_CUT
+	Gems._remove_stone(farm, who, stones, index)
+	tool["gem"] = stone.duplicate(true)
+	farm.gem_pouch_changed.emit()
+	return ""
+
+
+## Host: puts that stone back in the pouch, the same row it was. "" when it moved.
+static func unset_gem(farm: Node, who: String, tool_id: int) -> String:
+	var problem := _bench(farm, who)
+	if problem != "":
+		return problem
+	var at := _index(farm, who, tool_id)
+	if at < 0:
+		return NO_TOOL
+	var tool: Dictionary = rows(farm, who)[at]
+	if not tool.get("gem") is Dictionary or (tool.gem as Dictionary).is_empty():
+		return NOT_SET
+	if Gems.pouch(farm, who).size() >= Gems.limit():
+		return GemCase.FULL
+	if not Gems.can_hold_pouch(farm, who):
+		return "The farm has no room for another gem pouch."
+	var stone: Dictionary = (tool.gem as Dictionary).duplicate(true)
+	tool.erase("gem")
+	farm.gem_state.get_or_add(who, {}).get_or_add("stones", []).append(stone)
+	farm.gem_pouch_changed.emit()
+	return ""
+
+
+## Host: this player carries one tool, or none when `tool_id` is 0. Only in the dome. "" when it is set.
+static func carry_tool(farm: Node, who: String, tool_id: int) -> String:
+	if farm.place_of(who) != ZonePresence.DOME:
+		return CARRY_NOT_HERE
+	if tool_id == 0:
+		var had: Dictionary = farm.gem_state.get(KEY, {}).get(CARRIED, {})
+		if had.erase(who):
+			farm.gem_pouch_changed.emit()
+		return ""
+	if _index(farm, who, tool_id) < 0:
+		return NO_TOOL
+	_book(farm)[CARRIED][who] = tool_id
+	farm.gem_pouch_changed.emit()
+	return ""
+
+
+static func _drop_carried(book: Dictionary, who: String, tool_id: int) -> void:
+	var carried: Dictionary = book.get(CARRIED, {})
+	if int(carried.get(who, -1)) == tool_id:
+		carried.erase(who)
+
+
+## The carried tool's one benefit, or {}. `share` is best times the cut (0.5 at grade 0, 1 at grade 100)
+## times 1 when the steel is in range and the out-of-range factor when it is not.
+## Do not send this to a page. Players see whether a tool is in range only from the hardness tester.
+## Benefits do not stack: a second gem, or a gem in a tool nobody is carrying, adds nothing.
+static func benefit(farm: Node, who: String) -> Dictionary:
+	var carried: Variant = farm.gem_state.get(KEY, {}).get(CARRIED, {}).get(who, 0)
+	if not carried is int or carried == 0:
+		return {}
+	var at := _index(farm, who, carried)
+	if at < 0:
+		return {}
+	var row: Dictionary = rows(farm, who)[at]
+	var stone: Variant = row.get("gem", {})
+	if not stone is Dictionary or stone.is_empty():
+		return {}
+	var spec: Dictionary = _data.gem_benefits.gems.get(stone.gem, {})
+	if spec.is_empty():
+		return {}
+	var along: float = lerpf(float(_data.gem_benefits.grade_at_zero), 1.0, float(stone.cut_grade) / 100.0)
+	var fit: float = 1.0 if in_range(row) else float(_data.gem_benefits.out_of_range)
+	return {"kind": str(spec.kind), "share": float(spec.best) * along * fit}
+
+
+## The kind and the largest share this gem can give. Hardness is not part of it, so a screen can say "up to".
+static func benefit_best(gem: String) -> Dictionary:
+	var spec: Dictionary = _data.gem_benefits.gems.get(gem, {})
+	if spec.is_empty():
+		return {}
+	return {"kind": str(spec.kind), "share": float(spec.best)}
+
+
 ## Why the saved smith's book cannot load, or "". A farm without one is fine.
+## A book from before carried tools has no `carried` key, and a tool from before gems has no `gem`.
 static func state_problem(saved: Variant) -> String:
 	if not saved is Dictionary:
 		return "has a smith's book that is not a dictionary."
 	if saved.is_empty():
 		return ""
 	var counted: bool = saved.has(TESTED)
-	if (counted and (saved.size() != 4 or not saved.get(TESTED) is Dictionary)) \
-			or (not counted and saved.size() != 3) or not saved.get("tools") is Dictionary \
-			or not saved.get("reforged") is Dictionary or not Gems._whole(saved.get("next"), 1, 1000000000):
+	var carried: bool = saved.has(CARRIED)
+	if saved.size() != 3 + int(counted) + int(carried) or not saved.get("tools") is Dictionary \
+			or not saved.get("reforged") is Dictionary or not Gems._whole(saved.get("next"), 1, 1000000000) \
+			or (counted and not saved.get(TESTED) is Dictionary) or (carried and not saved.get(CARRIED) is Dictionary):
 		return "has a smith's book that is not known."
 	if saved.tools.size() > Cooking.MAX_PLAYERS_SAVED or saved.reforged.size() > Cooking.MAX_PLAYERS_SAVED \
-			or (counted and saved[TESTED].size() > Cooking.MAX_PLAYERS_SAVED):
+			or (counted and saved[TESTED].size() > Cooking.MAX_PLAYERS_SAVED) \
+			or (carried and saved[CARRIED].size() > Cooking.MAX_PLAYERS_SAVED):
 		return "has a smith's book with too many players."
 	var ids: Dictionary = {}
+	var stamps: Dictionary = {}
 	for who: Variant in saved.tools:
 		var list: Variant = saved.tools[who]
 		if not _text(who) or not list is Array or list.size() > int(_data.max_tools):
 			return "has a tool rack that is not a short list."
 		for row: Variant in list:
+			if row is Dictionary and row.has("gem"):
+				var gem_problem := _gem_problem(row.gem)
+				if gem_problem != "":
+					return gem_problem
+				var mark := Gems.base_stamp(row.gem)
+				if stamps.has(mark):
+					return "holds the same stone in two tools."
+				stamps[mark] = true
 			if not _known_row(row, int(saved.next)) or ids.has(row.id):
 				return "has a tool that is not known."
 			ids[row.id] = true
@@ -330,14 +468,44 @@ static func state_problem(saved: Variant) -> String:
 		for who: Variant in saved[TESTED]:
 			if not _known_count(who, saved[TESTED][who]):
 				return "has a test count that is not valid."
+	if carried:
+		for who: Variant in saved[CARRIED]:
+			if not _on_rack(saved.tools, who, saved[CARRIED][who]):
+				return "has a carried tool that is not on that rack."
 	return ""
+
+
+static func _gem_problem(stone: Variant) -> String:
+	if not stone is Dictionary:
+		return "has a tool with a stone that is not known."
+	var problem := Gems.row_problem(stone)
+	if problem != "":
+		return problem
+	if not stone.has("cut_tenths"):
+		return "has a tool with a stone that is not cut."
+	return ""
+
+
+static func _on_rack(tools: Dictionary, who: Variant, tool_id: Variant) -> bool:
+	if not _text(who) or not tool_id is int or tool_id < 1:
+		return false
+	var list: Variant = tools.get(who, [])
+	if not list is Array:
+		return false
+	for row: Variant in list:
+		if row is Dictionary and row.get("id") == tool_id:
+			return true
+	return false
 
 
 static func _known_row(row: Variant, next_id: int) -> bool:
 	if not row is Dictionary:
 		return false
 	var tested: bool = row.has("tested_tenths") or row.has("tested_day")
-	if row.size() != (9 if tested else 7):
+	var gemmed: bool = row.has("gem")
+	if row.size() != 7 + (2 if tested else 0) + (1 if gemmed else 0):
+		return false
+	if gemmed and _gem_problem(row.gem) != "":
 		return false
 	if tested and (not row.has("tested_tenths") or not row.has("tested_day") \
 			or not Gems._whole(row.get("tested_tenths"), int(_data.reading_min_tenths), int(_data.reading_max_tenths)) \

@@ -2166,6 +2166,21 @@ func test_tool(tool_id: int, player_id: String = "") -> String:
 	return Smithing.test_tool(self, _player(player_id), tool_id)
 
 
+## Host: sets one cut stone from this player's pouch into one of their tools. Free.
+func set_gem(tool_id: int, stamp: String, player_id: String = "") -> String:
+	return Smithing.set_gem(self, _player(player_id), tool_id, stamp)
+
+
+## Host: puts that stone back in the pouch. Free.
+func unset_gem(tool_id: int, player_id: String = "") -> String:
+	return Smithing.unset_gem(self, _player(player_id), tool_id)
+
+
+## Host: this player carries one tool, or none when tool_id is 0. Free.
+func carry_tool(tool_id: int, player_id: String = "") -> String:
+	return Smithing.carry_tool(self, _player(player_id), tool_id)
+
+
 func gem_case_put(gem_stamp: String, player_id: String = "") -> String:
 	return GemCase.put(self, _player(player_id), gem_stamp)
 
