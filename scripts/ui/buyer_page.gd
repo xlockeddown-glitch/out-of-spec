@@ -124,6 +124,7 @@ func _key(parent: Control, words: String, press: Callable) -> Button:
 	ring.border_color = NotebookPaper.CLOTH
 	key.add_theme_stylebox_override(&"focus", ring)
 	key.pressed.connect(press)
+	PhoneZoom.tall(key)
 	parent.add_child(key)
 	return key
 
