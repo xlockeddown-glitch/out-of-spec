@@ -295,7 +295,7 @@ func _reset() -> void:
 	_water = false
 	_held = 0
 	_view.rider = CaratBalance.num("rider_low")
-	var left: int = int(_row().carat_tenths) if not _check and Gems.weighed(_row()) else 0
+	var left: int = Gems.tenths(_row()) if not _check and Gems.weighed(_row()) else 0
 	_on.clear()
 	for tenths: int in CaratBalance.brass():
 		_on.append(tenths <= left)
@@ -416,7 +416,7 @@ func _at() -> float:
 func _off() -> float:
 	if _check or _water:
 		return 0.0 if CaratBalance.is_level(_view.rider, _at()) else (_view.rider - _at()) / 1000.0
-	return (int(_row().carat_tenths) - _tenths()) / 10.0
+	return (Gems.tenths(_row()) - _tenths()) / 10.0
 
 
 ## Everything that follows the weights and the rider.

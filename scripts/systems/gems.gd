@@ -1,6 +1,6 @@
 class_name Gems
 extends RefCounted
-## Rough gem stones: who finds one, the pouch, and the sale. Numbers are in data/gems.json.
+## Rough gem stones: who finds one, the pouch, the cut and the sale. Numbers are in data/gems.json.
 
 const PATH: String = "res://data/gems.json"
 const POCKET_PLACE: String = "farm_pocket"
@@ -62,9 +62,16 @@ static func missed(farm: Node, who: String) -> int:
 
 static func price(row: Dictionary) -> int:
 	# Before it is named, weight alone, so a price never says which gem it is.
+	# A clean stone pays a little more. A cut stone's price per carat follows its grade.
 	var each: float = float(_data.gems[row.named].named_per_carat if row.has("named") else _data.price_per_carat)
-	var worth: float = float(_data.price_base) + each * int(row.carat_tenths) / 10.0
-	return roundi(worth * (1.0 + float(_data.weighed_bonus_pct) / 100.0) if weighed(row) else worth)
+	if row.has("cut_grade"):
+		each *= lerpf(float(_data.cut_low), float(_data.cut_high), float(row.cut_grade) / 100.0)
+	var worth: float = float(_data.price_base) + each * float(tenths(row)) / 10.0
+	if row.has("clean"):
+		worth *= 1.0 + float(_data.clean_bonus_pct) / 100.0
+	if weighed(row):
+		worth *= 1.0 + float(_data.weighed_bonus_pct) / 100.0
+	return roundi(worth)
 
 
 ## What the player may be told this stone is: the name they gave it, or how it looks.
@@ -82,6 +89,11 @@ static func weighed(row: Dictionary) -> bool:
 	return row.has("density")
 
 
+## The weight the stone has now, in tenths of a carat. A cut stone is lighter than the one that was found.
+static func tenths(row: Dictionary) -> int:
+	return int(row.cut_tenths) if row.has("cut_tenths") else int(row.carat_tenths)
+
+
 ## The exact weight once the stone has been weighed. Before that, a whole number of carats.
 static func carats(row: Dictionary) -> String:
 	return carats_of([row])
@@ -90,14 +102,14 @@ static func carats(row: Dictionary) -> String:
 ## The weight of several stones together. One stone nobody has weighed makes it a rough figure.
 static func carats_of(rows: Array) -> String:
 	if rows.all(weighed):
-		var tenths: int = 0
+		var total: int = 0
 		for row: Dictionary in rows:
-			tenths += int(row.carat_tenths)
-		return "%s carats" % SP811.number(tenths / 10.0, 1)
+			total += tenths(row)
+		return "%s carats" % SP811.number(total / 10.0, 1)
 	# Each stone is rounded by itself, so the total can't give an exact weight away.
 	var about: int = 0
 	for row: Dictionary in rows:
-		about += maxi(1, roundi(int(row.carat_tenths) / 10.0))
+		about += maxi(1, roundi(tenths(row) / 10.0))
 	return "about %d carat%s" % [about, "" if about == 1 else "s"]
 
 
@@ -106,9 +118,12 @@ static func base_stamp(row: Dictionary) -> String:
 	return "%s|%d|%d|%s|%d" % [row.gem, row.carat_tenths, row.clarity, row.place, row.day]
 
 
-## The row as a player saw it. Naming and weighing change the price, so they make an older card stale.
+## The row as a player saw it. Changes to the stone or its paperwork make an older card stale.
 static func stamp(row: Dictionary) -> String:
-	return "%s|%s|%s" % [base_stamp(row), row.get("named", ""), row.get("density", "")]
+	var seen: String = "%s|%s|%s" % [base_stamp(row), row.get("named", ""), row.get("density", "")]
+	if row.has("clean"):
+		seen += "|clean|%s|%s" % [row.get("cut_tenths", ""), row.get("cut_grade", "")]
+	return seen
 
 
 static func known_place(place: String) -> bool:
@@ -146,7 +161,7 @@ static func find(farm: Node, place: String, spot: String, player_id: String) -> 
 	if row.is_empty():
 		return
 	for holder: String in farm.gem_state:
-		# A named or weighed stone still came from this spot.
+		# A named, weighed, cleaned or cut stone still came from this spot.
 		if pouch(farm, holder).any(func(had: Dictionary) -> bool: return base_stamp(had) == base_stamp(row)):
 			return
 	# The same cap a load has, so a save can always be read back.
@@ -248,14 +263,22 @@ static func state_problem(saved: Variant) -> String:
 		if not rows is Array or rows.size() > MAX_SAVED_ROWS:
 			return "has a pouch that is not a short list."
 		for row: Variant in rows:
-			if not row is Dictionary or row.size() != 5 + int(row.has("named")) + int(row.has("density")) or not row.get("gem") is String or not _data.gems.has(row.gem) \
-					or not row.get("place") is String or not known_place(row.place):
+			if not row is Dictionary:
+				return "holds a stone that is not known."
+			var extras: int = int(row.has("named")) + int(row.has("density")) + int(row.has("clean")) + int(row.has("cut_tenths")) + int(row.has("cut_grade"))
+			if row.size() != 5 + extras or int(row.has("cut_tenths")) != int(row.has("cut_grade")) or not row.get("gem") is String \
+					or not _data.gems.has(row.gem) or not row.get("place") is String or not known_place(row.place):
 				return "holds a stone that is not known."
 			if row.has("named") and (not row.named is String or not _data.gems.has(row.named) or rough(row.named) != rough(row.gem)):
 				return "holds a stone with a name that does not fit it."
+			if row.has("clean") and (not row.clean is bool or not row.clean):
+				return "holds a stone that is not known."
 			if not _whole(row.get("carat_tenths"), 1, MAX_SAVED_CARAT_TENTHS) or not _whole(row.get("clarity"), 0, 1000) \
 					or not _whole(row.get("day"), 0, 1000000000):
 				return "holds a stone with a number out of range."
+			if row.has("cut_tenths") and (not row.has("clean") or str(row.get("named", "")) != str(row.gem) \
+					or not _whole(row.cut_tenths, 1, int(row.carat_tenths)) or not _whole(row.cut_grade, 0, 100)):
+				return "holds a stone with a cut that is not valid."
 			if row.has("density") and not _whole(row.density, CaratBalance.num("density_min"), CaratBalance.num("density_max")):
 				return "holds a stone with a density out of range."
 		if not _whole(entry.get("missed", 0), 0, 1000000000):
