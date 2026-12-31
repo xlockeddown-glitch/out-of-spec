@@ -450,7 +450,9 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 256
+    assert len(keys) == 263
+    assert {"smith_forge", "smith_anvil", "hardness_tester", "smith_pickaxe", "smith_hoe",
+            "smith_watering_can", "smith_lantern"} <= set(keys)
     assert "gem_case" in keys
     assert "gem_carat_balance" in keys
     assert "gem_refractometer" in keys

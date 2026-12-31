@@ -6,7 +6,7 @@ import numpy as np
 
 from cute970_gems import ramp
 from cute971_refractometer import Bench, BRONZE, GOLD, HONEY, INK, OAK, PALE, TEAL, WALNUT
-from cute973_gem_wheel import save
+from cute973_gem_wheel import WashBench, save
 from cute975_gem_case import DATA, texture
 from glb_joints import _read, _write
 from prop497_kit import FRONT, I3, OUT, SIDE, ball, hoop, pill, rings, smooth_path, sweep, turn, turned, unit
@@ -82,7 +82,7 @@ class Smith(Bench):
             self.inlay(INK, at+[0, 0, -.05*radius], radius*np.array([(-w, h), (w, h), (w, .75), (-w, .75)]),
                        turned(i*.19, 2))
         self.put("#B82032", sweep(at+radius*np.array([(0, -.25, 0), (0, .12, 0), (0, .72, 0)]),
-                                   radius*np.array([.075, .06, .012]), .028*radius, 6), "gloss", "Needle")
+                                   radius*np.array([.075, .06, .012]), .028*radius, 6), "metal", "Needle")
         self.spin(IRON, radius*np.array([(.14, -.055), (.14, .04), (.09, .09), (0, .09)]), at, 12, FRONT)
         self.spin(GOLD, radius*np.array([(.07, .08), (.06, .11), (0, .12)]), at, 10, FRONT)
 
@@ -109,14 +109,14 @@ class Forge(Smith):
                               (.84, 2.65, 4.21)], .11, sides=7, normal=(0, 1, 0)), "metal")
 
     def fire(self):
-        at = np.array([0, 5.04, .33])
+        at = np.array([0, 5.04, 0])
         self.points["coal_bed"] = self.pivots["Coals"] = at
-        self.spin("#FFFFFF", [(3.39, -.14), (3.4, .03), (0, .11)], (0, at[1], 0), 24,
+        self.spin("#FFFFFF", [(3.39, -.14), (3.4, .03), (0, .11)], at, 24,
                   part="Coals", finish="glow")
         for r, count in [(0, 1), (1.24, 7), (2.57, 13)]:
             for i in range(count):
                 a = i*tau/count + r
-                center = at + [r*sin(a), .4-.13*r, r*cos(a)-.29]
+                center = at + [r*sin(a), .4-.13*r, r*cos(a)+.04]
                 half = self.rng.uniform(.61, .87, 3)
                 p, n, f = ball(center, half, 5, 6, turned(a))
                 p[6:-6] += self.rng.uniform(-.085, .085, p[6:-6].shape)
@@ -276,12 +276,13 @@ class Tool(Smith):
     def setting(self, at, scale):
         self.points["setting"] = at
         self.scale = scale
-        self.width = 1.14*scale
+        radius = .57
+        self.width = 2*radius*scale
         # The cut stones face forward. Their bounding centers sit in the cup,
         # with the pavilion behind the claws and the crown clear of the lip.
         for color, profile in [
             (BRONZE, [(0, -.38), (.5, -.37), (.68, -.25), (.69, -.16), (.65, -.09)]),
-            (GOLD, [(.66, -.2), (.7, -.14), (.68, -.05), (.63, .014), (.57, .014), (.55, -.1)]),
+            (GOLD, [(.66, -.2), (.7, -.14), (.68, -.05), (.63, .014), (radius, .014), (.55, -.1)]),
             (INK, [(.58, -.055), (.48, -.043), (.26, -.087), (0, -.108)])]:
             self.spin(color, scale*np.array(profile), at, 20, FRONT)
         for i in range(4):
@@ -430,6 +431,88 @@ class Tool(Smith):
                 texture(doc, blob, i, uv, paint, 1.0)
 
 
+SAGE, PINE = "#80B59B", "#305D59"
+
+
+class Tester(Smith):
+    def frame(self):
+        WashBench.table(self)
+        self.points["bench_top"] = np.array([0, 5, 0])
+        for color, y, w, d, h in [(IRON, 5, 4.44, 3.3, .2), (GOLD, 5.14, 4.36, 3.19, .12),
+                                  (PINE, 5.24, 4.31, 3.17, .48)]:
+            self.molding(color, (-.86, y, -.19), w, d, .59, h, min(.21, h*.49), "metal")
+
+        # A single casting curves up from the broad foot, around the throat
+        # and across the top, with rounded rectangular sections through the bends.
+        spine = np.array([[1.08, 5.74], [.97, 5.74], [-1.16, 5.74], [-1.74, 5.92],
+                          [-2.12, 6.45], [-2.16, 7.36], [-2.12, 9.62], [-2.01, 10.4],
+                          [-1.68, 10.95], [-1.14, 11.24], [-.51, 11.32], [.46, 11.32],
+                          [.81, 11.32], [.92, 11.32]])
+        widths = [.35, .53, .59, .64, .68, .72, .71, .79, .84, .87, .88, .88, .8, .62]
+        # Round the elbow while keeping the ends of the casting short.
+        profile = np.c_[spine, widths]
+        smooth = np.vstack([profile[0], smooth_path(profile[1:-1], 2), profile[-1]])
+        spine = smooth[:, :2]
+        rows = []
+        for (x, y), (dx, dy), r in zip(spine, unit(np.gradient(spine, axis=0)), smooth[:, 2]):
+            u, v = pill(2*r, 2*r+.57, .29, 4).T
+            rows.append(np.c_[x+dy*u, y-dx*u, v-.19])
+        grid = np.array(rows)
+        n = np.cross(np.gradient(grid, axis=0), np.roll(grid, -1, 1)-np.roll(grid, 1, 1))
+        self.put(SAGE, rings(grid, n, True), "satin")
+        self.box(PINE, (-2.13, 8.45, .798), (.87, 3.47, .18), .089, seg=2)
+        for y in (7.04, 9.86):
+            self.spin(GOLD, [(.092, 0), (.093, .06), (0, .1)], (-2.13, y, .856), 8, FRONT)
+        self.star(np.array([-2.13, 8.43, .895]), .31)
+        for y in (7.67, 9.2):
+            self.box(GOLD, (-2.13, y, .895), (.053, .63, .023), .011, "metal")
+        self.dial(np.array([0, 11.05, 1.54]), 1.43)
+        self.spin(PINE, [(.43, 10.03), (.71, 10.26), (.78, 10.66)], (0, 0, -.19))
+        self.spin(GOLD, [(.32, 9.8), (.49, 9.92), (.51, 10.13), (.45, 10.21)], (0, 0, -.19))
+        self.spin(IRON, [(.145, 9.23), (.24, 9.31), (.24, 9.69), (.39, 9.84)], (0, 0, -.19))
+        self.spin(EDGE, [(0, 8.74), (.066, 8.779), (.175, 9.06), (.171, 9.32)], (0, 0, -.19))
+
+    def screw(self):
+        table = np.array([0, 8.04, -.19])
+        wheel = np.array([0, 6.61, -.19])
+        self.points["table_top"] = self.pivots["ScrewTable"] = table
+        self.pivots["Handwheel"] = wheel
+        self.spin(PINE, [(.88, -.48), (.84, -.35), (.61, -.27), (.56, -.07)], wheel)
+        self.spin(GOLD, [(.49, -.22), (.53, -.18), (.53, .24), (.47, .3), (.29, .31)], wheel, 16, I3, "Handwheel")
+        for i in range(4):
+            rot = turned(i*pi/2+.42)
+            self.put(GOLD, sweep(wheel+np.array([[.4, 0, 0], [1.03, -.05, 0], [1.23, 0, 0]]) @ rot.T,
+                                 .093, sides=6, normal=(0, 1, 0)), "metal", "Handwheel")
+        self.put(IRON, hoop(wheel, 1.23, .129, n=24, sides=7), "metal", "Handwheel")
+        self.spin(OAK, [(0, -.15), (.13, -.11), (.096, .29), (.162, .41), (.13, .51), (0, .56)],
+                  wheel+[1.23, 0, 0], 10, I3, "Handwheel", "satin")
+        self.spin(STEEL, [(.27, -2.41), (.27, -.52), (.5, -.42)], table, 14, I3, "ScrewTable")
+        a = np.linspace(0, 16*pi, 97)
+        thread = np.c_[.277*np.sin(a), -.61-1.15*a/(16*pi), .277*np.cos(a)]
+        self.put(EDGE, sweep(table+thread, .046, sides=4, normal=(0, 1, 0)), "metal", "ScrewTable")
+        self.spin(IRON, [(.33, -.53), (.89, -.36), (.99, -.26), (.98, -.11)], table, 20, I3, "ScrewTable")
+        self.spin(EDGE, [(.93, -.19), (1, -.13), (.97, -.025), (.9, 0), (0, 0)], table, 20, I3, "ScrewTable")
+
+    def lever(self):
+        hub = np.array([1.05, 10.59, -.19])
+        self.pivots["Lever"] = hub
+        self.spin(IRON, [(0, -.5), (.4, -.48), (.42, .43), (.34, .54), (0, .54)], hub, 16, FRONT)
+        self.spin(GOLD, [(.24, .52), (.25, .56), (.19, .63), (0, .63)], hub, 12, FRONT)
+        self.spin(GOLD, [(.2, -.29), (.27, .15), (.18, .49), (.138, 1.63), (.19, 1.86), (.17, 2.02)],
+                  hub, 12, turned(-.44, 2) @ SIDE, "Lever")
+        tip = hub+turned(-.44, 2) @ [2.09, 0, 0]
+        self.put(WALNUT, ball(tip, (.44, .338, .338), 7, 12, turned(-.44, 2)), "metal", "Lever")
+
+    def reference(self):
+        at = np.array([2.34, 5, .61])
+        for y, w, h, color in [(0, 1.81, .32, OAK), (.24, 1.85, .13, GOLD), (.33, 1.66, .09, "#621743")]:
+            self.molding(color, at+[0, y, 0], w, w+.076, .26, h, .062, "metal" if color == GOLD else "satin")
+        self.spin("#3D1032", [(.764, .417), (.67, .46), (0, .46)], at, finish="satin")
+        self.spin(STEEL, [(.6, .426), (.639, .493), (.639, .71), (.603, .76)], at, 24)
+        self.lathe(EDGE, [(.63, .71), (.59, .78), (.31, .78), (0, .78)], at, sides=24, e=0, finish="metal",
+                   tint=lambda p, n: ramp("#6590B8 #DAFAFF #7D9FBE #F4FFFF", .5+.47*np.sin(7*p[:, 0]+3*p[:, 2])))
+
+
 def build():
     forge = Forge("smith_forge")
     forge.hearth()
@@ -438,7 +521,10 @@ def build():
     forge.bellows()
     forge.rack()
     forge.tub()
-    layout = {"_about": "Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z."}
+    about = ("Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z. "
+             "Scale the stone by stone_scale and center its bounds on setting. Its front points along facing. "
+             "Grip marks the middle of the hand. The screw table starts at table_top and the wood is at bench_top.")
+    layout = {"_about": about}
     layout[forge.name] = forge.export(14000)
 
     anvil = Anvil("smith_anvil")
@@ -447,13 +533,18 @@ def build():
     anvil.hammer()
     anvil.export(4000)
 
-    layout["_about"] += (" Center the stone's bounds on setting after scaling it by stone_scale."
-                         " Face its front along facing. Grip marks the middle of the hand.")
     for name, shape in [("pickaxe", Tool.pickaxe), ("hoe", Tool.hoe), ("watering_can", Tool.watering_can),
                         ("lantern", Tool.lantern)]:
         tool = Tool("smith_"+name)
         shape(tool)
         layout[tool.name] = tool.export(3000)
+
+    tester = Tester("hardness_tester")
+    tester.frame()
+    tester.screw()
+    tester.lever()
+    tester.reference()
+    layout[tester.name] = tester.export(9000)
 
     path = DATA / "smith_models.json"
     temp = path.with_suffix(".json.tmp")

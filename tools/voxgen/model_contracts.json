@@ -1941,6 +1941,7 @@
     ],
     "byte_budget": 319999
   },
+  "hardness_tester": {"root": "hardness_tester", "parts": ["Handwheel", "Lever", "Needle", "ScrewTable", "body"], "min": [-3.5, 0.0, -2.25], "max": [3.5, 12.5086, 2.25], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 9000},
   "harvest_crate": {
     "root": "harvest_crate",
     "parts": [

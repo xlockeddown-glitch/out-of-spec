@@ -1,10 +1,10 @@
 {
-	"_about": "Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z. Center the stone's bounds on setting after scaling it by stone_scale. Face its front along facing. Grip marks the middle of the hand.",
+	"_about": "Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z. Scale the stone by stone_scale and center its bounds on setting. Its front points along facing. Grip marks the middle of the hand. The screw table starts at table_top and the wood is at bench_top.",
 	"smith_forge": {
 		"coal_bed": [
 			-0.044727,
 			5.04,
-			0.33127
+			0.00127
 		],
 		"dial_center": [
 			-0.044727,
@@ -87,5 +87,22 @@
 		],
 		"stone_scale": 0.86,
 		"setting_width": 0.9804
+	},
+	"hardness_tester": {
+		"bench_top": [
+			0.0,
+			5.0,
+			0.0
+		],
+		"dial_center": [
+			0.0,
+			11.05,
+			1.54
+		],
+		"table_top": [
+			0.0,
+			8.04,
+			-0.19
+		]
 	}
 }
