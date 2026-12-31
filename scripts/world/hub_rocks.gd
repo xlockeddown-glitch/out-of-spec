@@ -165,9 +165,9 @@ static func fitting(piece: MeshInstance3D, style: String) -> void:
 	if not _made.has(key):
 		var k := MoonProps.Contour.new(MoonLook.STEEL)
 		match style:
-			"sheath", "strap", "roll":
+			"sheath", "strap":
 				# Rotate the turned ends onto the long axis before flattening the tube.
-				var rot := Vector3(90, 0, 0) if style == "roll" else Vector3(0, 0, -90)
+				var rot := Vector3(0, 0, -90)
 				var bevel := 0.18 if style == "strap" else 0.018
 				k.lathe(Vector3.ZERO, [Vector2(0, -1), Vector2(0.75, -1), Vector2(1, bevel - 1),
 						Vector2(1, 1 - bevel), Vector2(0.75, 1), Vector2(0, 1)], Color.WHITE, [], 8, 0, 0, rot)
