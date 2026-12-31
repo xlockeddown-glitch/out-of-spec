@@ -36,6 +36,8 @@ var _action: Button
 var _give: Button
 var _scrap: Button
 var _keep: Button
+var _restart: Button
+var _finger_frame: int = -1
 var _check_words := ""
 var _cal_day := -1
 var _check_reading := 0.0
@@ -70,6 +72,9 @@ func _build_middle(body: Control) -> void:
 	middle.add_child(keys)
 	_bellows = _hold_button(keys, "pump", "Hold the bellows", _changed)
 	_action = _button(keys, "action", "", _advance)
+	# On press, not release: the hold time of a click is not part of the timing. It never changes, or one press could count twice.
+	_action.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	_action.gui_input.connect(_one_press)
 	_keep = _button(keys, "keep", "Keep it", _keep_tool)
 	for key: Button in [_bellows, _action, _keep]:
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -87,9 +92,20 @@ func _build_middle(body: Control) -> void:
 	_meter.draw.connect(_draw_meter)
 	_chart.add_child(_meter)
 	_card = _note(_chart, "")
+	_restart = _button(_chart, "restart", "Start over", _start_over)
+	Art.paint(_restart, _card_color)
 	_give = _button(_chart, "give", "Give to a player", _choose_friend)
 	_scrap = _button(_chart, "scrap", "Scrap this tool", _ask_scrap)
 	Art.paint(_scrap, PEACH)
+
+
+## The first finger reaches the button as a mouse and then again as a touch. Only one of them may count.
+## A second finger, while the first holds the bellows, is a touch alone and still counts.
+func _one_press(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.device == InputEvent.DEVICE_ID_EMULATION:
+		_finger_frame = Engine.get_process_frames()
+	elif event is InputEventScreenTouch and event.pressed and _finger_frame == Engine.get_process_frames():
+		_action.accept_event()
 
 
 func _materials(inputs: Dictionary) -> String:
@@ -113,7 +129,21 @@ func _problem(kind: String, again: bool) -> String:
 	return TagOut.refusal(GameState, Smithing.ID)
 
 
+## A give or a scrap can work even though its answer never came. The tool is gone from the list then.
+func _forget_missing_tool() -> void:
+	if _tool == 0 or Smithing.rows(GameState, GameState.local_player_id).any(func(row: Dictionary) -> bool: return row.id == _tool):
+		return
+	var said := _said
+	_tool = 0
+	_rack = false
+	_confirm = false
+	_giving = false
+	_new_work()
+	_said = said
+
+
 func _list_stones() -> void:
+	_forget_missing_tool()
 	if _giving:
 		_friends = GameState.plate_friends()
 		_text(_list, "Who gets the tool?", NotebookPaper.CLOTH_DARK, 26)
@@ -154,10 +184,20 @@ func _choice(kind: String, id: int, words: String) -> void:
 func _pick_tool(kind: String, id: int) -> void:
 	if _busy or _closing:
 		return
-	_kind = kind
-	_tool = id
-	_rack = id != 0
-	_confirm = false
+	if _kind != kind or _tool != id:
+		_kind = kind
+		_tool = id
+		_rack = id != 0
+		_confirm = false
+		_new_work()
+	_refresh()
+	_fallback().grab_focus()
+
+
+func _start_over() -> void:
+	if _busy or _closing or not _restart.visible:
+		return
+	_rack = _tool != 0
 	_new_work()
 	_refresh()
 	_fallback().grab_focus()
@@ -277,6 +317,7 @@ func _update() -> void:
 	_bellows.visible = working and not _auto and ready and not _taken
 	_action.visible = not _check and not _giving and (ready or _confirm)
 	_keep.visible = not _check and (_confirm or _giving)
+	_restart.visible = working and (_stage != Stage.HEAT or _tool != 0)
 	_scrap.visible = not _check and _rack and not _confirm and not _giving
 	_give.visible = _scrap.visible and not _friends.is_empty()
 	_action.text = ["Start hammering", "Strike", "Quench", "Take it out"][_stage]
@@ -457,7 +498,7 @@ func _fallback() -> Control:
 func _stops() -> Array[Control]:
 	var out: Array[Control] = []
 	out.append_array(_stones)
-	out.append_array([_bellows, _action, _keep, _give, _scrap])
+	out.append_array([_bellows, _action, _keep, _restart, _give, _scrap])
 	out.append_array(_tabs)
 	out.append(_close)
 	return out.filter(func(stop: Control) -> bool: return stop.is_visible_in_tree())
