@@ -99,6 +99,7 @@ func build(scene: WalkAreaScene) -> void:
 	_door(scene.area.cell_to_world(scene.area.hatch_cell))
 	_after()
 	DailyDialProp.put(_lounge, "quiet_warm")
+	_lounge.add_child(preload("res://scripts/world/silver_bowl.gd").new())
 	_lamps()
 	_into = _shelter
 	_build_shelter()
@@ -393,9 +394,23 @@ func visit() -> void:
 		SideCardUI.open_for(_scene, Q.ID, func(row: Dictionary) -> Dictionary:
 			return Q.card(row) if row.stage == "" else {"title": Q.line("title"), "lines": [Q.line("board")]})
 	elif WhichWinterQuest.can_ask(GameState):
-		SideCardUI.open_for(_scene, WhichWinterQuest.ID, WhichWinterQuest.card.bind(true))
+		SideCardUI.open_for(_scene, WhichWinterQuest.ID, _letter)
+	elif SilverBowlQuest.offered(GameState):
+		SideCardUI.open_for(_scene, SilverBowlQuest.ID, SilverBowlQuest.card)
 	else:
 		QuietUI.open_for(_scene, "philippa")
+
+func _letter(row: Dictionary) -> Dictionary:
+	var page := WhichWinterQuest.card(row, true)
+	if row.stage == "" and SilverBowlQuest.offered(GameState):
+		var topics := {SilverBowlQuest.line("switch"): _soup}
+		topics.merge(page.extra)
+		page.extra = topics
+	return page
+
+func _soup(page: SideCardUI) -> void:
+	page.tree_exited.connect(SideCardUI.open_for.bind(_scene, SilverBowlQuest.ID, SilverBowlQuest.card), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	page.queue_free()
 
 func _seconds() -> float:
 	return fposmod(GameClock.get_hour() * 3600 - (0 if GameState.side_state[Q.ID].pick == "set" else Q.SLOW), 86400)

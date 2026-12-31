@@ -15,6 +15,7 @@ var _actions: VBoxContainer
 var _stops: Array[Control] = []
 var _close: Button
 var _again: Button
+var _aside := false  # _again leaves this quest, so focus waits on Close instead
 var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
@@ -201,7 +202,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID]
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID]
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	if quest == TankQuest.ID:
@@ -381,7 +382,14 @@ func _refresh() -> void:
 		_shell.note.text = ""
 		_number = null
 		if _again == null:
-			_again = _shell.key(again, func() -> void: _scroll.scroll_vertical = 0)
+			var press: Callable = func() -> void: _scroll.scroll_vertical = 0
+			if card.has("again_action"):
+				_aside = true
+				var alternate: Callable = card.again_action
+				press = func() -> void:
+					if not _busy and Time.get_ticks_msec() >= _hold_until:
+						alternate.call(self)
+			_again = _shell.key(again, press)
 			_shell.footer.move_child(_again, _close.get_index())
 		_again.visible = again != ""
 		if _again.visible:
@@ -393,7 +401,7 @@ func _refresh() -> void:
 	set_process(_notice != "")
 	if card.has("notice"):
 		_shell.note.text = card.notice
-	_stops.back().grab_focus()
+	_wait_on().grab_focus()
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
@@ -475,7 +483,7 @@ func _answer() -> void:
 func _send(action: StringName, arg: Variant) -> void:
 	if _busy or is_queued_for_deletion() or Time.get_ticks_msec() < _hold_until:
 		if _again != null and _again.visible and not is_queued_for_deletion():
-			_again.grab_focus()
+			_wait_on().grab_focus()
 		return
 	_busy = true
 	var before := _shown
@@ -509,7 +517,10 @@ func _send(action: StringName, arg: Variant) -> void:
 	if lot and not lost and before == _shown and answer is Dictionary and not answer.get("ok", false):
 		return
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
-	(_again if _again != null and _again.visible else _close).grab_focus()
+	_wait_on().grab_focus()
+
+func _wait_on() -> Button:
+	return _again if _again != null and _again.visible and not _aside else _close
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse or Controls.for_notes(event):

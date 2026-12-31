@@ -358,3 +358,13 @@ func test_tank_stages() -> String:
 	if rule == null or rule.stages() != ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
 		return "Missing tank stages."
 	return ""
+
+
+func test_silver_bowl_book() -> String:
+	var rule := SideCase.rules("the_soup_is_never_hot")
+	if rule == null or rule.stages() != ["asked", "pointed", "taped", "dipped", "why", "off", "served"]:
+		return "Missing soup stages."
+	for pick: String in ["sorry", "more", "note"]:
+		if pick not in rule.picks("served") or pick in rule.picks("why"):
+			return "Wrong stage for " + pick
+	return ""

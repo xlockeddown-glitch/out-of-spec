@@ -711,3 +711,10 @@ func test_the_tank_stays_at_camp() -> String:
 		if QuestGuide.place_of("the_tank_that_wasnt_leaking", step) != "laundry_pod":
 			return "Lost the camp at " + step
 	return ""
+
+
+func test_the_soup_stays_in_the_lounge() -> String:
+	for step: String in SilverBowlQuest.STAGES:
+		if QuestGuide.place_of(SilverBowlQuest.ID, step) != "quiet_house_door":
+			return "Left the lounge at " + step
+	return ""

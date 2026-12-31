@@ -2802,6 +2802,29 @@
           "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["chosen"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The water was right on the mark this morning. Thanks for helping me fix the tank!"}
+    },
+    {
+      "id": "the_soup_is_never_hot", "kind": "story", "giver": "philippa", "title": "The Soup Is Never Hot", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
+      "offer": {"when": "flag", "flag": "met_bertram"},
+      "offer_line": "Bertram says the soup is hot. I have a week’s worth of figures here that say otherwise.",
+      "steps": [
+        {"id": "asked", "text": "Ask Philippa in the Quiet House lounge about her soup.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["asked", "pointed", "taped", "dipped", "why", "off", "served"]},
+        {"id": "pointed", "text": "Point Philippa’s thermometer at the silver bowl.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["pointed", "taped", "dipped", "why", "off", "served"]},
+        {"id": "taped", "text": "Put dull tape on the same bowl and check the tape.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["taped", "dipped", "why", "off", "served"]},
+        {"id": "dipped", "text": "Dip the kitchen thermometer into the soup.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["dipped", "why", "off", "served"]},
+        {"id": "why", "text": "Explain why the reading on the silver was so low.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["why", "off", "served"]},
+        {"id": "off", "text": "Find how many degrees too low Philippa’s reading was.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["off", "served"]},
+        {"id": "served", "text": "Choose how Philippa tells Bertram what you found.",
+          "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["served"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Bertram sat down and had supper with me tonight. Thank you for taking my figures seriously."}
     }
   ],
   "keepsakes": [
