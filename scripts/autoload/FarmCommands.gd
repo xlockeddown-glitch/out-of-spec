@@ -508,13 +508,14 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# Fetch has no quest steps and never wakes a sleeper.
 	if action in [&"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch"]:
 		return _farm().callv(action, passed + [player_id])
-	# Naming a stone moves no quest, and a refusal has no side effects.
+	# Naming a stone moves no quest, and a refused naming changes nothing.
 	if action == &"name_gem":
 		var refused: String = _farm().callv(action, passed + [player_id])
 		if refused == "":
 			CoopBeds.get_up(player_id)
 		return refused
-	# A sale changes credits, but a refusal has no side effects.
+	# A sale changes credits. A refused one pays nothing, wakes nobody and updates no quest, but a gem
+	# sold under the wrong name loses that name.
 	if action in [&"sell_to_buyer", &"sell_gem"]:
 		var sale: Dictionary = _farm().callv(action, passed + [player_id])
 		if sale.ok:

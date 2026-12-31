@@ -149,6 +149,103 @@ func test_drift_misleads_and_calibrating_fixes_it() -> String:
 
 # --- Naming ----------------------------------------------------------------------
 
+func test_a_line_that_fits_no_gem_says_to_calibrate_whatever_is_pressed() -> String:
+	return _with(func(gs: GameStateScript) -> String:
+		var row: Dictionary = _hold(gs, _stone("ruby"))
+		gs.get_sensor(Refractometer.ID).error = 0.009
+		for gem: String in Refractometer.lookalikes("ruby"):
+			var said: String = _name(gs, row, gem, _line(gs, row))
+			if said != Refractometer.NO_MATCH or row.has("named"):
+				return "Pressing %s was answered '%s'." % [gem, said]
+		return "")
+
+
+func test_named_stones_are_listed_by_the_given_name_alone() -> String:
+	return _with(func(gs: GameStateScript) -> String:
+		for order: Array in [["tidestone", "peridot"], ["peridot", "tidestone"]]:
+			gs.gem_state = {ME: {"stones": [_stone(order[0]).merged({"named": "tidestone"}), _stone(order[1]).merged({"named": "tidestone"})]}}
+			var rows: Array = Notebook.held(gs, ME).filter(func(item: Dictionary) -> bool: return item.id.begins_with("gem:"))
+			if rows.size() != 1 or rows[0].name != "Tidestone" or rows[0].count != "2":
+				return "Two stones named Tidestone are listed as %s." % [rows]
+		return "")
+
+
+func test_a_named_stones_picture_follows_the_given_name() -> String:
+	var kept: Array = [GameState.gem_state.duplicate(true), GameState._gem_seen]
+	GameState.gem_state = {GameState.local_player_id: {"stones": [_stone("peridot").merged({"named": "tidestone"})]}}
+	var roll := ToolRollUI.new()
+	var node: Control = roll._icon_node({"id": "gem:0", "name": "Tidestone", "icon": ""})
+	var shown: TextureRect = node.find_children("*", "TextureRect", true, false)[0]
+	var problem: String = "" if shown.texture == Gems.picture("tidestone") else "The picture gives away the true gem."
+	node.free()
+	roll.free()
+	GameState.gem_state = kept[0]
+	GameState._gem_seen = kept[1]
+	return problem
+
+
+func test_shift_tab_goes_back_and_a_wrong_reading_keeps_its_advice() -> String:
+	return await _screens(func(root: Window, who: String, device: String) -> String:
+		if device != "keyboard":
+			return ""
+		var row: Dictionary = _stone("ruby")
+		GameState.gem_state = {who: {"stones": [row]}}
+		var page: RefractometerUI = _open()
+		await _wait()
+		var problem: String = ""
+		page._view.grab_focus()
+		for turn: Array in [[false, page._down], [true, page._view], [true, page._stones[0]]]:
+			for down: bool in [true, false]:
+				var event := InputEventKey.new()
+				event.keycode = KEY_TAB
+				event.physical_keycode = KEY_TAB
+				event.shift_pressed = turn[0]
+				event.pressed = down
+				root.push_input(event)
+			await _wait(1)
+			if root.gui_get_focus_owner() != turn[1]:
+				problem = "%s went to %s." % ["Shift+Tab" if turn[0] else "Tab", root.gui_get_focus_owner()]
+		GameState.get_sensor(Refractometer.ID).error = 0.009
+		page._view.set_line(roundi(Refractometer.edge(GameState, Refractometer.index_of(row))))
+		page._view.moved.emit()
+		page._gems["ruby"].pressed.emit()
+		await _wait()
+		if problem == "" and (not page._message.text.replace(char(0xa0), " ").contains("calibrating") or row.has("named")):
+			problem = "Pressing a gem replaced the advice with: " + page._message.text
+		page.free()
+		return problem)
+
+
+func test_the_glass_page_says_when_the_glass_is_away() -> String:
+	var kept: Dictionary = GameState.at_oirm.duplicate(true)
+	var out: String = await _screens(func(root: Window, who: String, _device: String) -> String:
+		GameState.at_oirm.erase(Refractometer.GLASS_ID)
+		GameState.gem_state = {who: {"stones": [_stone("ruby")]}}
+		var page: RefractometerUI = _open()
+		page._turn(true)
+		page._view.set_line(1517)
+		await _wait()
+		# Sent away while the screen is open.
+		GameState.at_oirm[Refractometer.GLASS_ID] = 9
+		await _wait()
+		var words: String = _words(page).replace(char(0xa0), " ")
+		var problem: String = ""
+		if not words.contains("away for calibration until day 9"):
+			problem = "It does not say the glass is away: " + words
+		elif page._view.edge >= 0.0 or words.contains("The line reads") or words.contains("Line at") or words.contains("is in the refractometer"):
+			problem = "It still shows an edge or a reading: " + words
+		GameState.at_oirm.erase(Refractometer.GLASS_ID)
+		await _wait()
+		if page._view.edge < 0.0 or not _words(page).replace(char(0xa0), " ").contains("is in the refractometer"):
+			problem = "The glass did not come back on the screen."
+		page.free()
+		return problem)
+	GameState.at_oirm = kept
+	return out
+
+
+# --- Naming by the rules -----------------------------------------------------------
+
 func test_each_refusal_changes_nothing() -> String:
 	var problem: String = _with(func(gs: GameStateScript) -> String:
 		var row: Dictionary = _hold(gs, _stone("tidestone"))
@@ -336,6 +433,77 @@ func test_the_stand_is_clear_of_everything_and_appears_when_bought() -> String:
 			for step: int in 21:
 				if own.grow(NpcDetours.BODY_M).has_point((route[i]["at"] as Vector2).lerp(next["at"], step / 20.0)):
 					problem = "%s walks through it." % id
+	return problem
+
+
+## The meshes under `node` that are drawn now, each as a box in the room. Names are left out.
+func _meshes(node: Node) -> Array[Array]:
+	var out: Array[Array] = []
+	for part: Node in node.find_children("*", "GeometryInstance3D", true, false):
+		var drawn := part as GeometryInstance3D
+		if not drawn is Label3D and drawn.is_visible_in_tree():
+			out.append([drawn, drawn.global_transform * drawn.get_aabb()])
+	return out
+
+
+func test_a_walker_reaches_the_stand_and_it_touches_nothing() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var kept: Array = [GameState.owned_standards.duplicate(true), GameState.player_places.duplicate(true), RoverController.input_blocked]
+	GameState.owned_standards[Refractometer.GLASS_ID] = GameClock.get_day_index()
+	GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
+	RoverController.input_blocked = false
+	var dome: Node = DOME_SCENE.instantiate()
+	tree.root.add_child(dome)
+	for frame: int in 4:
+		await tree.physics_frame
+	await tree.process_frame
+	var stand: RefractometerStand = dome.get_node("RefractometerStand")
+	var walk: Node = dome.get_node("DomeWalk")
+	var problem: String = ""
+	var boxes: Array[Array] = _meshes(stand)
+	if boxes.is_empty():
+		problem = "The stand has no mesh."
+	for mine: Array in boxes:
+		var box: AABB = mine[1]
+		# The room's inner walls stand at 6.85 to each side.
+		if box.position.x < -6.85 or box.end.x > 6.85 or box.position.y < -0.01:
+			problem = "It goes through the wall or floor: %s" % [box]
+		for other: Array in _meshes(dome):
+			var theirs: AABB = other[1]
+			# The floor, and the dome's own shell and glass, which wrap the whole room.
+			if stand.is_ancestor_of(other[0]) or theirs.end.y <= 0.02 or theirs.size.x > 10.0:
+				continue
+			if box.intersects(theirs):
+				problem = "It goes into %s." % dome.get_path_to(other[0])
+	var start := Vector2(walk.position.x, walk.position.z)
+	var queue: Array[Vector2i] = [Vector2i.ZERO]
+	var seen: Dictionary[Vector2i, bool] = {Vector2i.ZERO: true}
+	var reached: bool = false
+	for cell: Vector2i in queue:
+		var here: Vector2 = start + Vector2(cell) * 0.1
+		var at: Vector3 = walk.point(stand.click)
+		var to := Vector2(at.x, at.z) - here
+		if to.length() <= WalkArea.REACH_M and walk.nearest(here, Vector2.from_angle(snappedf(to.angle(), PI / 4.0))) == stand.click:
+			reached = true
+			break
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var next: Vector2i = cell + step
+			if not seen.has(next) and walk.clear_at(start + Vector2(next) * 0.1):
+				queue.append(next)
+			seen[next] = true
+	if not reached:
+		problem = "No walker can get to it."
+	stand.click.clicked.emit()
+	var page: Node = tree.get_first_node_in_group(RefractometerUI.GROUP)
+	if page == null:
+		problem = "Using it opens nothing."
+	else:
+		page.free()
+	dome.free()
+	Clickable.hovered = null
+	GameState.owned_standards.assign(kept[0])
+	GameState.player_places = kept[1]
+	RoverController.input_blocked = kept[2]
 	return problem
 
 

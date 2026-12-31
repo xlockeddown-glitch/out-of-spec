@@ -103,7 +103,8 @@ static func name_gem(farm: Node, who: String, index: int, row_seen: String, gem:
 	if not on_edge(line, edge(farm, index_of(row))):
 		return NOT_ON_EDGE
 	if not fits(gem, line):
-		return NOT_IN_RANGE
+		# No gem on this chart fits, so the player needs to hear about calibrating, not to try another one.
+		return NOT_IN_RANGE if lookalikes(row.gem).any(func(id: String) -> bool: return fits(id, line)) else NO_MATCH
 	row["named"] = gem
 	farm.gem_pouch_changed.emit()
 	return ""

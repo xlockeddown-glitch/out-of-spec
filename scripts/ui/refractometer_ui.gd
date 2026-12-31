@@ -35,12 +35,15 @@ const PRESS_NAME: String = "The line is on the edge. Press the name of a gem who
 const EMPTY: String = "Your gem pouch is empty. Find a rough stone and bring it here."
 const GLASS_INTRO: String = "The reference glass is in the refractometer. A good reading for this glass is %s."
 const GLASS_HELP: String = "Move the line onto the edge to see what the refractometer reads."
+const GLASS_AWAY: String = "The reference glass is away for calibration until day %s. You can check the refractometer with it again when it comes back."
 
 var _blocked_before: bool
 var _focus_before: Control
 var _closing: bool = false
 var _busy: bool = false
 var _glass: bool = false
+var _sample: Control
+var _intro: Label
 var _index: int = -1
 var _seen: String = ""
 var _said: String = ""
@@ -303,12 +306,12 @@ func _refresh() -> void:
 	_clear(_list)
 	_stones.clear()
 	if _glass:
-		var sample := Control.new()
-		sample.custom_minimum_size.y = 174
-		sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sample.draw.connect(_reference.bind(sample))
-		_list.add_child(sample)
-		_note(_list, GLASS_INTRO % Refractometer.said(Refractometer.num("glass")))
+		_sample = Control.new()
+		_sample.custom_minimum_size.y = 174
+		_sample.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_sample.draw.connect(_reference.bind(_sample))
+		_list.add_child(_sample)
+		_intro = _note(_list, "")
 	else:
 		_list_stones()
 	_draw_chart()
@@ -389,8 +392,16 @@ func _draw_chart() -> void:
 			note.add_theme_constant_override(&"line_spacing", -2)
 
 
+func _glass_away() -> bool:
+	return _glass and GameState.at_oirm.has(Refractometer.GLASS_ID)
+
+
+## Why there is no reading now, or "".
 func _problem() -> String:
-	return Refractometer.use_problem(GameState, GameState.local_player_id)
+	var problem: String = Refractometer.use_problem(GameState, GameState.local_player_id)
+	if problem == "" and _glass_away():
+		return GLASS_AWAY % SP811.integer(int(GameState.at_oirm[Refractometer.GLASS_ID]))
+	return problem
 
 
 func _line_moved() -> void:
@@ -423,8 +434,14 @@ func _update() -> void:
 		words = problem
 	elif words == "" and filled and not _glass:
 		words = MOVE_LINE if not on_edge else PRESS_NAME if any else Refractometer.NO_MATCH
-	_message.text = PlayerText.glue(words)
+	var away: bool = _glass_away()
+	# The note on the left says where the glass is.
+	_message.text = "" if away else PlayerText.glue(words)
+	if _glass:
+		_sample.visible = not away
+		_intro.text = PlayerText.glue(problem if away else GLASS_INTRO % Refractometer.said(Refractometer.num("glass")))
 	if _result != null:
+		_result.visible = not away
 		_result.text = PlayerText.glue(_glass_words() if on_edge else "" if problem != "" else GLASS_HELP)
 
 
@@ -580,7 +597,8 @@ func _input(event: InputEvent) -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var push := Vector2i(int(event.is_action_pressed(&"ui_right")) - int(event.is_action_pressed(&"ui_left")),
 		int(event.is_action_pressed(&"ui_down")) - int(event.is_action_pressed(&"ui_up")))
-	var tab: int = int(event.is_action_pressed(&"ui_focus_next")) - int(event.is_action_pressed(&"ui_focus_prev"))
+	# Shift+Tab also matches ui_focus_next, so ui_focus_prev is checked first.
+	var tab: int = -1 if event.is_action_pressed(&"ui_focus_prev") else int(event.is_action_pressed(&"ui_focus_next"))
 	if tab != 0:
 		var stops: Array[Control] = _stops()
 		stops[posmod(stops.find(focused) + tab, stops.size())].grab_focus()

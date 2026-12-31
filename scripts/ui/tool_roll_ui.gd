@@ -422,7 +422,7 @@ func _icon_node(item: Dictionary) -> Control:
 	if str(item.id).begins_with("gem:"):
 		var index: int = item.id.get_slice(":", 1).to_int()
 		var stone: Dictionary = Gems.pouch(GameState, GameState.local_player_id)[index]
-		holder.add_child(Gems.thumbnail(stone.gem, ICON_SIZE))
+		holder.add_child(Gems.thumbnail(stone.get("named", stone.gem), ICON_SIZE))
 	elif str(item["icon"]) != "":
 		var picture := TextureRect.new()
 		picture.name = &"Icon"
