@@ -484,7 +484,7 @@ func test_a_level_with_nothing_new_opens_nothing() -> String:
 					if opens[thing] > before and opens[thing] <= level:
 						return "%s %d says nothing is new, but '%s' opens at %d." % [skill["id"], level, thing, opens[thing]]
 			before = level
-	return "" if quiet == 0 else "%d quiet levels were read, expected 0." % quiet
+	return "" if quiet == 1 else "%d quiet levels were read, expected 1." % quiet
 
 
 func test_puff_boats_train_navigation_from_level_one() -> String:

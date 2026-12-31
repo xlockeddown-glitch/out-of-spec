@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 319: 31 skills in six groups, each with a description and four
+## Slice 319: 32 skills in six groups, each with a description and four
 ## milestones; Driving owns steering drift with Field Ops as its legacy skill;
 ## add_skill_xp; the shuttle, NPC, drive and building hooks; the skills view's
 ## scroll; a hello with every skill; the protocol pin. Every GameState is freed

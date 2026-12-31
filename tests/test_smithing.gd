@@ -72,7 +72,7 @@ func _inside(kind: String, hrc: float) -> bool:
 
 
 func test_the_two_curves_at_every_corner() -> String:
-	for point: Array in [[0.0, 25.0], [700.0, 25.0], [735.0, 45.0], [770.0, 65.0], [820.0, 65.0], [900.0, 65.0]]:
+	for point: Array in [[0.0, 25.0], [700.0, 25.0], [735.0, 42.5], [769.0, 59.5], [770.0, 65.0], [820.0, 65.0], [900.0, 65.0]]:
 		if not is_equal_approx(Smithing.quenched(point[0]), point[1]):
 			return "Hardened at %s it comes out at %s." % [point[0], Smithing.quenched(point[0])]
 	for point: Array in [[65.0, 0.0, 65.0], [65.0, 150.0, 65.0], [65.0, 500.0, 40.0], [65.0, 640.0, 30.0], [65.0, 1000.0, 20.0], [25.0, 500.0, 20.0]]:
@@ -111,13 +111,17 @@ func test_a_drifted_thermometer_spoils_the_steel() -> String:
 	return _with(func(gs: GameStateScript) -> String:
 		var sensor: DriftingSensor = gs.get_sensor(Smithing.ID)
 		for kind: String in Smithing.numbers().kinds:
-			# Aiming for the middle of everything does not save a tool from a wrong thermometer.
+			# Aiming for the middle of everything does not save a tool from a wrong thermometer,
+			# whatever hardening heat the player reads off it.
 			for off: float in [25.0, -25.0]:
-				gs.gem_state.clear()
 				sensor.error = off
-				_forge(kind, 795, _middle(kind), 80)
-				if _inside(kind, Smithing.rows(gs, ME)[0].hard_tenths / 10.0):
-					return "A %s made with a thermometer %s off stayed in its band." % [kind, off]
+				for reading: int in range(770, 821):
+					gs.gem_state.clear()
+					gs.stone = 200
+					gs.crystal_ore = 200
+					_forge(kind, reading, _middle(kind), 80)
+					if _inside(kind, Smithing.rows(gs, ME)[0].hard_tenths / 10.0):
+						return "A %s hardened at a reading of %d, %s off, stayed in its band." % [kind, reading, off]
 			# One within its limit still makes a good tool.
 			for off: float in [8.0, -8.0]:
 				gs.gem_state.clear()
@@ -125,12 +129,6 @@ func test_a_drifted_thermometer_spoils_the_steel() -> String:
 				_forge(kind, 795, _middle(kind), 80)
 				if not _inside(kind, Smithing.rows(gs, ME)[0].hard_tenths / 10.0):
 					return "A %s made with a thermometer %s off missed its band." % [kind, off]
-			# Reading high by 25: the steel is colder than shown, and under the full hardening heat.
-			gs.gem_state.clear()
-			sensor.error = 25.0
-			_forge(kind, 770, _middle(kind), 80)
-			if _inside(kind, Smithing.rows(gs, ME)[0].hard_tenths / 10.0):
-				return "A %s hardened 25 degrees cold stayed in its band." % kind
 			# Reading low by 25 near the top of the window: the steel overheats and loses shape.
 			gs.gem_state.clear()
 			sensor.error = -25.0
@@ -158,20 +156,67 @@ func test_refusals_name_what_is_missing_and_change_nothing() -> String:
 		for action: Array in [[&"reforge_tool", [9, 795, 332, 80]], [&"give_tool", [9, FRIEND]], [&"scrap_tool", [9]]]:
 			if _ask_host(action[0], action[1]) != Smithing.NO_TOOL or _held(gs) != before:
 				return "%s worked on a tool that is not there." % action[0]
+		gs.set_tag_out(Smithing.ID, true)
+		var tagged: String = TagOut.refusal(gs, Smithing.ID)
+		if tagged == "" or _forge() != tagged or _held(gs) != before:
+			return "A tagged thermometer was used."
+		gs.set_tag_out(Smithing.ID, false)
 		gs.player_places[ME] = ["farm", 0]
-		if _forge() != Smithing.NOT_HERE:
+		if _forge() != Smithing.NOT_HERE or _held(gs) != before:
 			return "The forge worked from outside the dome."
 		gs.player_places[ME] = [ZonePresence.DOME, 0]
 		gs.player_skill_xp.erase(ME)
+		before = _held(gs)
 		for kind: Array in [["watering_can", 5], ["pickaxe", 10], ["lantern", 15]]:
 			var said: String = _forge(kind[0])
-			if not said.begins_with("You need Smithing %d" % kind[1]):
+			if not said.begins_with("You need Smithing %d" % kind[1]) or _held(gs) != before:
 				return "Level refusal for %s: '%s'." % [kind[0], said]
 		gs.stone = 1
 		var short: String = _forge()
 		if not short.begins_with("You need 2 ") or gs.stone != 1 or not Smithing.rows(gs, ME).is_empty():
 			return "Materials refusal: '%s'." % short
+		gs.stone = 200
+		gs.player_skill_xp[ME] = {"smithing": gs.xp_for_level(20)}
+		_forge("pickaxe", 795, _middle("pickaxe"), 80)
+		var id: int = Smithing.rows(gs, ME)[0].id
+		gs.stone = 0
+		before = _held(gs)
+		var bare: String = _ask_host(&"reforge_tool", [id, 795, 332, 80])
+		if not bare.begins_with("You need 1 ") or _held(gs) != before:
+			return "Reforging without stone: '%s'." % bare
+		gs.stone = 10
+		_friend(gs)
+		if not Smithing.worked(_ask_host(&"give_tool", [id, FRIEND])):
+			return "The pickaxe could not be given."
+		before = _held(gs)
+		var low: String = gs.reforge_tool(id, 795, 332, 80, FRIEND)
+		if not low.begins_with("You need Smithing 10") or _held(gs) != before:
+			return "A received pickaxe was reforged below its level: '%s'." % low
 		return "")
+
+
+func test_a_full_store_keeps_the_tool() -> String:
+	return _with(func(gs: GameStateScript) -> String:
+		_forge("pickaxe", 795, _middle("pickaxe"), 80)
+		var id: int = Smithing.rows(gs, ME)[0].id
+		for store: Array in [["stone", StonePieces.MAX_STONE], ["crystal_ore", WalkAreaState.COUNT_MAX]]:
+			gs.stone = 0
+			gs.crystal_ore = 0
+			gs.set(store[0], store[1])
+			var before: Array = _held(gs)
+			var said: String = _ask_host(&"scrap_tool", [id])
+			if said != TradeRules.room_problem(gs, store[0], 1) or said == "" or _held(gs) != before \
+					or Smithing.rows(gs, ME).size() != 1:
+				return "Scrapping at the %s cap: '%s'." % [store[0], said]
+		gs.crystal_ore = 0
+		gs.stone = StonePieces.MAX_STONE - 1
+		if not Smithing.worked(_ask_host(&"scrap_tool", [id])) or gs.stone != StonePieces.MAX_STONE:
+			return "Scrapping up to the cap was refused."
+		var other: GameStateScript = GameStateScript.new()
+		other.build_registry()
+		var problem: String = other.farm_from_dict(bytes_to_var(var_to_bytes(gs.farm_to_dict())))
+		other.free()
+		return "" if problem == "" else "The farm at the cap did not load: " + problem)
 
 
 func test_materials_xp_and_no_hint_of_the_hardness() -> String:
@@ -184,11 +229,38 @@ func test_materials_xp_and_no_hint_of_the_hardness() -> String:
 		if gs.skill_xp("smithing", ME) != 50:
 			return "A well shaped hoe gave %d XP." % gs.skill_xp("smithing", ME)
 		var row: Dictionary = Smithing.rows(gs, ME)[0]
+		var hard: Array[int] = [row.hard_tenths]
 		said.append(_ask_host(&"reforge_tool", [row.id, 795, 332, 0]))
+		hard.append(Smithing.rows(gs, ME)[0].hard_tenths)
 		for line: String in said:
-			if not line.ends_with(Smithing.FINISHED) or line.contains(str(row.hard_tenths)) or line.contains(str(row.hard_tenths / 10)) \
-					or line.contains("HRC") or line.to_lower().contains("drift"):
-				return "The answer says too much: '%s'." % line
+			if not line.ends_with(Smithing.FINISHED):
+				return "An unfinished answer: '%s'." % line
+		_friend(gs)
+		said.append(_ask_host(&"give_tool", [row.id, ME]))
+		said.append(_ask_host(&"forge_tool", ["sword", 795, 332, 80]))
+		said.append(_ask_host(&"forge_tool", ["hoe", -1, 332, 80]))
+		said.append(_ask_host(&"forge_tool", ["hoe", 795, -1, 80]))
+		said.append(_ask_host(&"forge_tool", ["hoe", 795, 332, -1]))
+		said.append(_ask_host(&"forge_tool", ["lantern", 795, 332, 80]))
+		gs.player_places[ME] = ["farm", 0]
+		said.append(_ask_host(&"scrap_tool", [row.id]))
+		gs.player_places[ME] = [ZonePresence.DOME, 0]
+		gs.player_places[FRIEND] = ["farm", 0]
+		said.append(_ask_host(&"give_tool", [row.id, FRIEND]))
+		gs.player_places[FRIEND] = [ZonePresence.DOME, 0]
+		said.append(_ask_host(&"give_tool", [row.id, FRIEND]))
+		said.append(_ask_host(&"give_tool", [row.id, FRIEND]))
+		_forge()
+		var second: int = Smithing.rows(gs, ME)[0].id
+		hard.append(Smithing.rows(gs, ME)[0].hard_tenths)
+		said.append(_ask_host(&"scrap_tool", [second]))
+		said.append_array(PackedStringArray(gs.phone_log))
+		for line: String in said:
+			for value: int in hard:
+				if line.contains(str(value)) or line.contains(str(value / 10)):
+					return "A message shows the hardness: '%s'." % line
+			if line.contains("HRC") or line.containsn("hardness is") or line.containsn("drift"):
+				return "A message says too much: '%s'." % line
 		return "")
 
 
@@ -265,6 +337,14 @@ func test_saves_keep_tools_and_refuse_broken_ones() -> String:
 			data.gem_state[Smithing.KEY].tools[ME][0][bad[0]] = bad[1]
 			if other.farm_from_dict(data) == "":
 				problem = "A save with %s loaded." % [bad]
+		for bad: Array in [["next", 0], ["next", 1], ["next", 1.5], ["next", "2"], ["reforged", []], ["reforged", {ME: 1}],
+				["reforged", {"": {"day": 1, "count": 1}}], ["reforged", {ME: {"day": -1, "count": 1}}],
+				["reforged", {ME: {"day": 1, "count": -1}}], ["reforged", {ME: {"day": 1, "count": 1.5}}],
+				["reforged", {ME: {"day": 1}}], ["reforged", {ME: {"day": 1, "count": 1, "extra": 1}}]]:
+			var data: Dictionary = saved.duplicate(true)
+			data.gem_state[Smithing.KEY][bad[0]] = bad[1]
+			if other.farm_from_dict(data) == "":
+				problem = "A save with %s loaded." % [bad]
 		var twice: Dictionary = saved.duplicate(true)
 		twice.gem_state[Smithing.KEY].tools[FRIEND] = twice.gem_state[Smithing.KEY].tools[ME].duplicate(true)
 		if other.farm_from_dict(twice) == "":
@@ -278,7 +358,8 @@ func test_saves_keep_tools_and_refuse_broken_ones() -> String:
 			problem = "A rack of thirteen loaded."
 		var old: Dictionary = saved.duplicate(true)
 		old.gem_state.erase(Smithing.KEY)
-		if other.farm_from_dict(old) != "" or not other.smith_tools.is_empty() or other.skill_level("smithing", "player_9") != 1:
+		old.player_skill_xp[ME] = {"farming": 100}
+		if other.farm_from_dict(old) != "" or not other.smith_tools.is_empty() or other.skill_level("smithing", ME) != 1:
 			problem = "An old save did not load with no tools and level 1."
 		other.free()
 		return problem)

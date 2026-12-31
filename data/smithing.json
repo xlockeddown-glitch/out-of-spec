@@ -1,7 +1,7 @@
 {
-  "_note": "Slice 977 [PLACEHOLDER]: the smith's rules. Temperatures in degrees C, hardness in HRC. A band is 3 HRC wide, so a thermometer 25 degrees off misses it even when the player aims for the middle. Rules: scripts/systems/smithing.gd.",
+  "_note": "Slice 977 [PLACEHOLDER]: the smith's rules. Temperatures in degrees C, hardness in HRC. A band is 3 HRC wide, so a thermometer 25 degrees off misses it even when the player aims for the middle. Steel quenched below the full hardening heat never gets fully hard, so below full_from_c it only reaches cold_hrc at most. Rules: scripts/systems/smithing.gd.",
   "max_tools": 12,
-  "harden": { "soft_c": 700, "soft_hrc": 25.0, "full_from_c": 770, "full_to_c": 820, "full_hrc": 65.0, "c_per_shape_point": 2.0 },
+  "harden": { "soft_c": 700, "soft_hrc": 25.0, "full_from_c": 770, "full_to_c": 820, "cold_hrc": 60.0, "full_hrc": 65.0, "c_per_shape_point": 2.0 },
   "temper": { "start_c": 150, "mark_c": 500, "mark_hrc": 40.0, "floor_hrc": 20.0 },
   "harden_reading_max": 1200,
   "temper_reading_max": 700,
