@@ -106,8 +106,7 @@ static func _strips_now() -> Array:
 func _now() -> void:
 	if _busy or _closing or Time.get_ticks_msec() < _hold_until:
 		return
-	var scene: Node = get_parent()
-	tree_exited.connect(UmbraNowUI.open_for.bind(scene, UmbraSky.CAMP), CONNECT_DEFERRED)
+	tree_exited.connect(_hand_on.bind(UmbraNowUI.open_for.bind(UmbraSky.CAMP), get_parent()), CONNECT_DEFERRED)
 	close()
 
 
