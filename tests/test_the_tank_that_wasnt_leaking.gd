@@ -188,17 +188,14 @@ func _layout(_world: RefCounted, farm: Node) -> String:
 	var tank := camp.find_child("CampTank", true, false) as MeshInstance3D
 	if not tank or not tank.is_visible_in_tree() or tank.get_child(0).text != Q.line("sign"):
 		return "Missing tank or sign."
-	var meshes := []
 	for choice: String in [VoteCase.STAY, VoteCase.DOWN]:
 		GameState.groundfall_state.vote.choice = choice
 		camp.refresh()
-		meshes.clear()
-		for pick: String in ["", "leave", "paint", "badge"]:
-			GameState.side_state[ID].merge({"stage": "asked" if pick == "" else "chosen", "pick": pick}, true)
+		var seen := {}
+		for sample: Array in [["asked", ""], ["jacked", ""], ["chosen", "leave"], ["chosen", "paint"], ["chosen", "badge"]]:
+			GameState.side_state[ID].merge({"stage": sample[0], "pick": sample[1]}, true)
 			GameState.side_changed.emit()
-			if tank.mesh in meshes:
-				return "Missing patch change for " + pick
-			meshes.append(tank.mesh)
+			seen[sample[1] if sample[1] else sample[0]] = _shape(tank.mesh)
 			for vertex: Vector3 in tank.mesh.get_faces():
 				var point := tank.to_global(vertex)
 				var at := Vector2(point.x, point.z)
@@ -207,7 +204,28 @@ func _layout(_world: RefCounted, farm: Node) -> String:
 						or at.distance_to(GroundfallCamp.SHELTER_AT) < 1.75 or at.distance_to(RingCase.RADIO_AT) < 3.8 \
 						or at.distance_to(GroundfallCamp.TOOLBOX_AT) < 0.75 or at.distance_to(GroundfallCamp.LINE_AT) < 1.0:
 					return "The tank crowds the camp at %s." % at
+		if seen.paint.colors == seen.leave.colors:
+			return "Missing the new paint."
+		if seen.badge.count >= seen.leave.count:
+			return "The badge patch stayed on."
+		var drop := Q.rise() / 100.0
+		if seen.asked.low > -drop or not is_equal_approx(seen.jacked.low, seen.asked.low + drop):
+			return "The far foot needs to sink, then come level: %s, %s." % [seen.asked.low, seen.jacked.low]
 	return ""
+
+# Vertex colours, their number, and the lowest far-end point that is not the stone.
+func _shape(mesh: Mesh) -> Dictionary:
+	var shape := {"colors": PackedColorArray(), "count": 0, "low": INF}
+	for surface: int in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		shape.colors.append_array(colors)
+		shape.count += points.size()
+		for i: int in points.size():
+			if points[i].x > 0.5 and colors[i].to_html(false) != "ac9c97":
+				shape.low = minf(shape.low, points[i].y)
+	return shape
 
 func test_cutaway_and_long_hints_fit() -> String:
 	var root := (Engine.get_main_loop() as SceneTree).root

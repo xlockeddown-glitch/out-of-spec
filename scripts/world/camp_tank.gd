@@ -30,12 +30,14 @@ static func _build(k: RoundKit, level: bool, pick: String) -> void:
 	var angle := -rad_to_deg(asin(fall / length))
 	var feet := length * 0.5 - 0.1
 	for side: int in [-1, 1]:
-		var bottom := drop - fall if side == 1 else 0.0
+		# The far foot is sunk until the tank is level.
+		var bottom := -fall if side == 1 else 0.0
 		var at := Vector3(side * feet, bottom, 0)
 		k.box(Vector3(0.18, 0.52, 0.55), STEEL, at + Vector3.UP * 0.23)
 		k.box(Vector3(0.24, 0.09, 0.64), GOLD, at + Vector3.UP * 0.045)
 		if level and side == 1:
-			k.box(Vector3(0.47, drop + 0.08, 0.82), Color("#ac9c97"), Vector3(feet, drop * 0.5 - 0.04, 0))
+			# The stone fills the hole, its top just clear of the soil.
+			k.box(Vector3(0.47, drop + 0.06, 0.82), Color("#ac9c97"), Vector3(feet, -drop * 0.5 - 0.01, 0))
 	k.frame = RoundKit.pose(Vector3(0, 0.46 - fall * 0.5, 0), Vector3(0, 0, angle))
 	k.box(Vector3(length, 0.8, 0.88), ENAMEL, Vector3.UP * 0.39, Vector3.ZERO, 0.14)
 	for y: float in [0.02, 0.78]:
