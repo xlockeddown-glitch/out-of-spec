@@ -701,7 +701,7 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 	var near := Vector3.ZERO
 	var area: Dictionary = {}
 	var correct_place: String = ZonePresence.FARM
-	var reason: String = row.get("reason", "Too far from the rover.")
+	var reason: String = row.get("reason", FarmCommands.FAR_REFUSAL)
 	match row.site:
 		"field":
 			near = _at(FIELD)
