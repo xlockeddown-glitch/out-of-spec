@@ -39,6 +39,7 @@ var _card_page: Control
 var _true: Dictionary[String, Label] = {}
 var _shown: Dictionary[String, Label] = {}
 var _fit_part: Control
+var _roomy := false
 var _why_part: Control
 var _guide: Label
 var _bottles: Control
@@ -317,23 +318,26 @@ func _draw_pick(art: Control, choice: String) -> void:
 		art.draw_line(Vector2(x - 4, 44), Vector2(x + 32, 44), ScopeTheme.INK, 3)
 
 
+## A page that offers a side quest needs bigger words and keys on a phone.
+func _has_offer() -> bool:
+	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[GeraldQuest.ID].visible)
+
+
 func _fit() -> void:
-	if not is_inside_tree():
+	if not is_inside_tree() or _close == null or _said == null:
 		return
 	var size := get_viewport().get_visible_rect().size
-	if _close and (_buttons[SorryBoltQuest.ID].is_visible_in_tree() or _buttons[GeraldQuest.ID].is_visible_in_tree()):
-		var scale := get_viewport().get_screen_transform().get_scale().y
-		var height := maxf(52, ceilf(49.0 / scale))
-		for key: Control in _stops:
-			if key is Button:
-				key.custom_minimum_size.y = height
-				key.add_theme_font_size_override(&"font_size", maxi(SMALL, ceili(15 / scale)))
-		_said.add_theme_font_size_override(&"font_size", maxi(BODY, ceili(15 / scale)))
-		_panel.custom_minimum_size.x = minf(size.x - 24, 780 / scale)
-	else:
-		if _said:
-			_said.add_theme_font_size_override(&"font_size", BODY)
-		_panel.custom_minimum_size.x = minf(size.x, 1144.0) - 24.0
+	_roomy = _has_offer()
+	var zoom := get_viewport().get_screen_transform().get_scale().y
+	var words: int = ceili(15 / zoom) if _roomy else 0
+	var tall: float = ceilf(49.0 / zoom) if _roomy else 0.0
+	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID]:
+		_buttons[key].custom_minimum_size.y = maxf(50, tall)
+		_buttons[key].add_theme_font_size_override(&"font_size", maxi(SMALL, words))
+	_close.custom_minimum_size.y = maxf(52, tall)
+	_close.add_theme_font_size_override(&"font_size", maxi(BODY, words))
+	_said.add_theme_font_size_override(&"font_size", maxi(BODY, words))
+	_panel.custom_minimum_size.x = minf(size.x - 24, 780 / zoom) if _roomy else minf(size.x, 1144.0) - 24.0
 	# The body gets the height it needs, up to what the screen has left beside the title and footer.
 	_scroll.custom_minimum_size.y = 0.0
 	var around: float = _panel.get_combined_minimum_size().y
@@ -524,7 +528,7 @@ func _refresh() -> void:
 		if button.visible and not button.disabled:
 			_stops.append(button)
 	_stops.append(_close)
-	if _buttons[GeraldQuest.ID].visible:
+	if _roomy != _has_offer():
 		_fit()
 	if focused not in _stops:
 		_title.grab_focus()

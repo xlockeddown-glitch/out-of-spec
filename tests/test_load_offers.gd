@@ -417,6 +417,12 @@ static func _before_gerald(farm: Node) -> void:
 	_done(farm, PeasQuest.ID)
 	farm.quest_state[PeasQuest.ID].steps_done = PeasQuest.new().stages()
 	farm.side_state[PeasQuest.ID].merge({"stage": "sown", "pick": "some"}, true)
+	# Ferro asks at the same time, and would take the morning.
+	_done(farm, SorryBoltQuest.ID)
+	farm.quest_state[SorryBoltQuest.ID].steps_done = SorryBoltQuest.new().stages()
+	farm.side_state[SorryBoltQuest.ID].merge({"stage": "tight", "pick": "plank"}, true)
+
+
 static func _before_bolt(farm: Node) -> void:
 	_before_peas(farm)
 	farm.zones_unlocked.append(OlympusDepth.ZONE)

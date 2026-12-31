@@ -302,6 +302,9 @@ func test_geralds_name_tag() -> String:
 	for pick: String in ["geraldine", "second", "other"]:
 		if pick not in rule.picks("named") or pick in rule.picks("why"):
 			return "Wrong stage for " + pick
+	return ""
+
+
 func test_swing_stages() -> String:
 	if SideCase.rules("sorry_bolt").stages() != ["asked", "loose", "hung", "why", "worked", "tight"]:
 		return "Wrong swing stages."

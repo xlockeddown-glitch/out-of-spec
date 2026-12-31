@@ -2653,8 +2653,6 @@
           "check": "side_stage", "quest": "gerald_underground", "is": ["named"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I took a picture of the new leaves. Thank you for helping me grow peas underground."}
-      },
-      {
     },
     {
       "id": "sorry_bolt", "kind": "story", "giver": "ferro", "title": "Sorry, Bolt", "scope": "farm",
