@@ -33,6 +33,8 @@ const STEP: float = 80.0
 const HOLD_S: float = 0.3
 const SPEED: float = 1100.0
 const MAX_SIZE := Vector2(1640, 960)
+## A small window takes a smaller page, which PhoneZoom then draws larger: the words stay readable.
+const SMALL_WINDOW_SIZE := Vector2(1240, 560)
 ## How wide each column is beside the others.
 const INTERVALS_WIDTHS: Array[float] = [3.4, 1.2, 2.0, 2.2, 3.0, 2.4, 3.6]
 const RISKS_WIDTHS: Array[float] = [3.4, 3.4, 2.6, 2.6, 3.4, 2.4]
@@ -198,7 +200,7 @@ func _ready() -> void:
 
 
 func _fit() -> void:
-	_panel.custom_minimum_size = MAX_SIZE.min(get_viewport().get_visible_rect().size - Vector2(32, 32))
+	_panel.custom_minimum_size = (SMALL_WINDOW_SIZE if PhoneZoom.is_small() else MAX_SIZE).min(get_viewport().get_visible_rect().size - Vector2(32, 32))
 
 
 ## Draws the page afresh. The scroll stays.
