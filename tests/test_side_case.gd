@@ -293,3 +293,13 @@ func test_glow_saved_stages() -> String:
 	if rule == null or rule.stages() != ["asked", "read", "clean", "halved", "lasts", "boxed"]:
 		return "Missing path lamp stages."
 	return ""
+
+
+func test_geralds_name_tag() -> String:
+	var rule := SideCase.rules("gerald_underground")
+	if rule == null or rule.stages() != ["asked", "weighed", "percent", "why", "watered", "named"]:
+		return "Missing seedling stages."
+	for pick: String in ["geraldine", "second", "other"]:
+		if pick not in rule.picks("named") or pick in rule.picks("why"):
+			return "Wrong stage for " + pick
+	return ""

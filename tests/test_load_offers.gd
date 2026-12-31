@@ -412,6 +412,14 @@ static func _before_glow(farm: Node) -> void:
 		farm.lab_gates_kept.append("expedition_permit")
 
 
+static func _before_gerald(farm: Node) -> void:
+	_before_peas(farm)
+	_done(farm, PeasQuest.ID)
+	farm.quest_state[PeasQuest.ID].steps_done = PeasQuest.new().stages()
+	farm.side_state[PeasQuest.ID].merge({"stage": "sown", "pick": "some"}, true)
+	farm.zones_unlocked.append(OlympusDepth.ZONE)
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -483,6 +491,7 @@ func _cases() -> Array:
 		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
 		["a_hands_width", _before_rope, "somewhere_stage", "done"],
 		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
+		["gerald_underground", _before_gerald, "vote_stage", "settled"],
 	]
 
 

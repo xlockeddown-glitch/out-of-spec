@@ -2632,6 +2632,27 @@
           "check": "side_stage", "quest": "thousand_year_glow", "is": ["boxed"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put your line on the front! Thanks for helping me get every word right."}
+    },
+    {
+      "id": "gerald_underground", "kind": "story", "giver": "posy", "title": "Gerald Goes Underground", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "geralds_thirty"},
+      "offer": {"when": "zone_visited", "zone": "olympus_caves"},
+      "offer_line": "I planted one of Gerald's peas in the big tunnel on Olympus. Could you stop by the laundry pod? I'm worried about it.",
+      "steps": [
+        {"id": "asked", "text": "Ask Posy about the seedling at the laundry pod.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["asked", "weighed", "percent", "why", "watered", "named"]},
+        {"id": "weighed", "text": "Check the soil under the lamp on the left as you enter the big hall on Olympus.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["weighed", "percent", "why", "watered", "named"]},
+        {"id": "percent", "text": "Find the water weight as a percentage of the dry soil weight.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["percent", "why", "watered", "named"]},
+        {"id": "why", "text": "Tell Posy why the probe read high.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["why", "watered", "named"]},
+        {"id": "watered", "text": "Work out how many grams of water to add to the pot.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["watered", "named"]},
+        {"id": "named", "text": "Write a name for the seedling on the tag.",
+          "check": "side_stage", "quest": "gerald_underground", "is": ["named"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I took a picture of the new leaves. Thank you for helping me grow peas underground."}
     }
   ],
   "keepsakes": [

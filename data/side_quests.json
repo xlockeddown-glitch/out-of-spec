@@ -794,6 +794,48 @@
       "end_half": "FIZZ (radio): With your line on the front, I can tell folks how bright an old lamp will be. I love this box!",
       "end_boots": "FIZZ (radio): Your line made me laugh! I've worn out three pairs already. I can't wait to show Otto this box!",
       "again": "Read from the top"
+    },
+    "gerald_underground": {
+      "title": "Gerald Goes Underground",
+      "ask": "Ask about the seedling",
+      "intro": "POSY: I brought one pea to Mars. That was Gerald. Now one of his peas has sprouted in a pot of cave soil on Olympus.",
+      "worry": "POSY: The tunnel keeps the wind off it. My probe says it has plenty of water, but the leaves droop all the same.",
+      "help": "Offer to check the soil",
+      "away": "POSY: Look for my lamp on the left as you enter the big hall on Olympus. I'll be here by the radio.",
+      "near": "Stand by the pot under the lamp in the Olympus tunnel.",
+      "inspect": "Check the seedling",
+      "arrive": "POSY (radio): Can you see the little curl at the top? Gerald had one just like that. What does the probe say now?",
+      "probe": "Read the soil probe",
+      "reading": "The probe reads {probe} %. The farm probe measures by volume. This one estimates water weight as a percent of dry soil weight.",
+      "stamp": "POSY (radio): I stamped the empty weight on the tin. It weighs {tin} g. Put a sample of soil in it.",
+      "weigh": "Weigh the tin with wet soil",
+      "wet": "The tin and wet soil weigh {wet} g.",
+      "heat": "Dry the soil on the camp stove",
+      "dried": "The soil is dry now. The tin has cooled.",
+      "again_weigh": "Weigh the tin again",
+      "dry": "With dry soil it weighs {dry} g. The empty tin weighs {tin} g.",
+      "percent": "Divide the weight of the water by the weight of the dry soil. What percent is that?",
+      "with_tin": "You divided by {dry} g. That includes the tin. Subtract its weight first.",
+      "wet_tin": "The {wet} g includes both the tin and the water. Use just the dry soil for the bottom number.",
+      "wet_soil": "That uses the weight of the wet soil. Take the tin's weight off the dry reading instead.",
+      "loss": "Only water left the tin. Subtract the two full weights to find how much water was in the soil.",
+      "result": "POSY (radio): That's only {actual} % water. My probe said {probe} %! It checks how well the soil carries electricity.",
+      "clue": "White salt crystals dot the soil. What made the probe read high?",
+      "tin": "The tin was too heavy.",
+      "salt": "There's salt in the soil.",
+      "stove": "The stove heated the soil.",
+      "no_tin": "The probe was in the pot. It never weighed the tin.",
+      "no_stove": "You read the probe before you heated the sample.",
+      "reason": "POSY (radio): Salt dissolved in water helps it carry electricity. My probe counted that extra current as extra water.",
+      "pot": "Peas need {target} % water. The pot holds {kg} kg of dry soil ({grams} g) at {actual} %. How many grams of water should you add?",
+      "total": "That's all the water the pot needs. Some is already in the soil.",
+      "gap": "Subtract {actual} % from {target} %. Find that percent of {grams} g.",
+      "up": "POSY (radio): After {add} g of water, the leaves are up again! You get to name it. What shall we call it?",
+      "geraldine": "Geraldine", "second": "Gerald the Second", "other": "Not Gerald",
+      "end_geraldine": "POSY (radio): Geraldine sounds lovely. I wrote it beside Gerald in my garden book as soon as you said it.",
+      "end_second": "POSY (radio): Gerald the Second! I'm glad you wrote it all out. I tried once and ran out of tag.",
+      "end_other": "POSY (radio): Thank you for writing Not Gerald. That's exactly how I've been telling them apart.",
+      "again": "Read from the top"
     }
   },
   "big_tunnel": {
@@ -811,5 +853,9 @@
   "glow": {
     "age_years": 24.6, "new_lux": 640, "lit_lux": 180, "cap_lux": 20, "min_lux": 10,
     "half_slip": 0.2, "lasts_slip": 1.0, "reach_m": 2.4
+  },
+  "seedling": {
+    "probe_pct": 38, "wet_g": 162, "dry_g": 150, "tin_g": 50, "target_pct": 25, "pot_kg": 2,
+    "slip_pct": 0.5, "slip_g": 10, "stop_m": [-6.4, 5.3], "reach_m": 2
   }
 }
