@@ -15,6 +15,10 @@
   "reforge_inputs": { "stone": 1 },
   "reforge_xp_per_day": 3,
   "reforge_source": "smith_reforge",
+  "test_xp_per_day": 3,
+  "test_source": "smith_test",
+  "reading_min_tenths": 0,
+  "reading_max_tenths": 1000,
   "scrap_share": 0.5,
   "kinds": {
     "hoe": { "name": "hoe", "level": 1, "inputs": { "stone": 2, "crystal_ore": 1 }, "band_hrc": [50.5, 53.5], "source": "smith_hoe" },

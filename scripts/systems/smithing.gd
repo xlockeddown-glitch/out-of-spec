@@ -1,14 +1,18 @@
 class_name Smithing
 extends RefCounted
 ## The rules of making hand tools at the forge. Numbers are in data/smithing.json.
-## A tool's hard_tenths is the steel's real hardness. NOTHING a player reads may show it or
-## hint at it: a later hardness tester measures it.
+## A tool's hard_tenths is the steel's real hardness. Nothing a player reads may show it.
+## The hardness tester stores its own reading on the tool, and that is the number they see.
 
 const PATH: String = "res://data/smithing.json"
 const ID: String = "forge_thermometer"
 const STANDARD_ID: String = "melting_points"
+const TESTER_ID: String = "hardness_tester"
+const BLOCK_ID: String = "hardness_block"
 ## Saved and synced inside gem_state, because SAVED_LATER may not grow.
 const KEY: String = "@smith"
+## Daily first-tests, kept beside reforged. Absent on a book saved before this.
+const TESTED: String = "tested"
 const NOT_OWNED: String = "Buy the melting point set from Bram first. The forge thermometer comes with it."
 const NOT_HERE: String = "Use the forge in the dome."
 const BAD_KIND: String = "The forge makes a pickaxe, a hoe, a watering can or a lantern."
@@ -20,8 +24,14 @@ const NO_TOOL: String = "You don't have that tool."
 const NOT_A_FRIEND: String = "They need to be in the dome with you before you can hand them a tool."
 const OWN_TOOL: String = "You already have that tool."
 const THEIR_FULL: String = "Their tool rack is full, so you still have the tool."
-const FINISHED: String = "Its hardness can be tested later."
+const FINISHED: String = "Test its hardness to see how it came out."
 const DONE: String = "Done."
+const TEST_NOT_OWNED: String = "Buy the hardness test block from Bram first. The hardness tester comes with it."
+const TEST_NOT_HERE: String = "Use the hardness tester in the dome."
+const READS: String = "The tester reads "
+const TOO_SOFT: String = "This one reads too soft."
+const TOO_HARD: String = "This one reads too hard."
+const IN_RANGE_LINE: String = "This one is in range."
 
 static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 
@@ -51,7 +61,7 @@ static func shape_lost(celsius: float) -> int:
 
 
 static func worked(reply: String) -> bool:
-	return reply.ends_with(FINISHED) or reply.begins_with(DONE)
+	return reply.ends_with(FINISHED) or reply.begins_with(DONE) or reply.begins_with(READS)
 
 
 static func rows(farm: Node, who: String) -> Array:
@@ -164,6 +174,8 @@ static func reforge(farm: Node, who: String, tool_id: int, harden_at: int, tempe
 		return problem
 	_move(farm, _data.reforge_inputs, -1)
 	_heat(farm, row, harden_at, temper_at, shape)
+	row.erase("tested_tenths")
+	row.erase("tested_day")
 	var today: int = GameClock.get_day_index()
 	var book: Dictionary = _book(farm)
 	var done: Dictionary = book.reforged.get(who, {})
@@ -221,10 +233,70 @@ static func scrap(farm: Node, who: String, tool_id: int) -> String:
 	return "%s You melted down the %s and got back %s." % [DONE, _name(row.kind), " and ".join(back)]
 
 
+static func test_tool(farm: Node, who: String, tool_id: int) -> String:
+	if not farm.is_in_service(TESTER_ID):
+		return TEST_NOT_OWNED
+	var tagged: String = TagOut.refusal(farm, TESTER_ID)
+	if tagged != "":
+		return tagged
+	if farm.place_of(who) != ZonePresence.DOME:
+		return TEST_NOT_HERE
+	var at: int = _index(farm, who, tool_id)
+	if at < 0:
+		return NO_TOOL
+	var book: Dictionary = _book(farm)
+	var row: Dictionary = book.tools[who][at]
+	var first: bool = not row.has("tested_tenths")
+	var tenths: int = _reading(farm, row)
+	var today: int = GameClock.get_day_index()
+	row["tested_tenths"] = tenths
+	row["tested_day"] = today
+	if first:
+		var tested: Dictionary = book.get_or_add(TESTED, {})
+		var done: Dictionary = tested.get(who, {})
+		var count: int = int(done.count) if done.get("day") == today else 0
+		if count < int(_data.test_xp_per_day):
+			tested[who] = {"day": today, "count": count + 1}
+			farm._award_xp(str(_data.test_source), who)
+	farm.gem_pouch_changed.emit()
+	return _answer(str(row.kind), tenths)
+
+
+## The tester's true error added to the real hardness, in tenths, clamped to the dial.
+static func _reading(farm: Node, row: Dictionary) -> int:
+	var error: float = farm.get_sensor(TESTER_ID).error
+	return clampi(int(row.hard_tenths) + roundi(error * 10.0), int(_data.reading_min_tenths), int(_data.reading_max_tenths))
+
+
+static func _band_tenths(kind: String) -> Vector2i:
+	var band: Array = _data.kinds[kind].band_hrc
+	return Vector2i(roundi(float(band[0]) * 10.0), roundi(float(band[1]) * 10.0))
+
+
+static func _answer(kind: String, tenths: int) -> String:
+	var band: Vector2i = _band_tenths(kind)
+	var verdict: String = IN_RANGE_LINE
+	if tenths < band.x:
+		verdict = TOO_SOFT
+	elif tenths > band.y:
+		verdict = TOO_HARD
+	return "%s%s HRC. A %s works best between %s and %s HRC. %s" % [READS, SP811.number(tenths / 10.0, 1),
+			_name(kind), SP811.number(band.x / 10.0, 1), SP811.number(band.y / 10.0, 1), verdict]
+
+
+## True when the steel's real hardness sits in the tool's band. Never show this, and never
+## build a sentence a player reads from it. The tester's answer uses the reading.
+static func in_range(row: Dictionary) -> bool:
+	var band: Vector2i = _band_tenths(str(row.kind))
+	var tenths: int = int(row.hard_tenths)
+	return tenths >= band.x and tenths <= band.y
+
+
 static func forget(farm: Node, who: String) -> void:
 	var book: Dictionary = farm.gem_state.get(KEY, {})
 	var had: bool = book.get("tools", {}).erase(who)
-	if book.get("reforged", {}).erase(who) or had:
+	var counted: bool = book.has(TESTED) and (book[TESTED] as Dictionary).erase(who)
+	if book.get("reforged", {}).erase(who) or had or counted:
 		farm.gem_pouch_changed.emit()
 
 
@@ -234,10 +306,13 @@ static func state_problem(saved: Variant) -> String:
 		return "has a smith's book that is not a dictionary."
 	if saved.is_empty():
 		return ""
-	if saved.size() != 3 or not saved.get("tools") is Dictionary or not saved.get("reforged") is Dictionary \
-			or not Gems._whole(saved.get("next"), 1, 1000000000):
+	var counted: bool = saved.has(TESTED)
+	if (counted and (saved.size() != 4 or not saved.get(TESTED) is Dictionary)) \
+			or (not counted and saved.size() != 3) or not saved.get("tools") is Dictionary \
+			or not saved.get("reforged") is Dictionary or not Gems._whole(saved.get("next"), 1, 1000000000):
 		return "has a smith's book that is not known."
-	if saved.tools.size() > Cooking.MAX_PLAYERS_SAVED or saved.reforged.size() > Cooking.MAX_PLAYERS_SAVED:
+	if saved.tools.size() > Cooking.MAX_PLAYERS_SAVED or saved.reforged.size() > Cooking.MAX_PLAYERS_SAVED \
+			or (counted and saved[TESTED].size() > Cooking.MAX_PLAYERS_SAVED):
 		return "has a smith's book with too many players."
 	var ids: Dictionary = {}
 	for who: Variant in saved.tools:
@@ -245,19 +320,38 @@ static func state_problem(saved: Variant) -> String:
 		if not _text(who) or not list is Array or list.size() > int(_data.max_tools):
 			return "has a tool rack that is not a short list."
 		for row: Variant in list:
-			if not row is Dictionary or row.size() != 7 or not Gems._whole(row.get("id"), 1, int(saved.next) - 1) or ids.has(row.id) \
-					or not row.get("kind") is String or not _data.kinds.has(row.kind) \
-					or not _text(row.get("maker")) or not _text(row.get("maker_name")) \
-					or not Gems._whole(row.get("day"), 0, 1000000000) or not Gems._whole(row.get("hard_tenths"), 200, 700) \
-					or not Gems._whole(row.get("shape"), 0, int(_data.shape_max)):
+			if not _known_row(row, int(saved.next)) or ids.has(row.id):
 				return "has a tool that is not known."
 			ids[row.id] = true
 	for who: Variant in saved.reforged:
-		var done: Variant = saved.reforged[who]
-		if not _text(who) or not done is Dictionary or done.size() != 2 or not Gems._whole(done.get("day"), 0, 1000000000) \
-				or not Gems._whole(done.get("count"), 0, 1000000):
+		if not _known_count(who, saved.reforged[who]):
 			return "has a reforge count that is not valid."
+	if counted:
+		for who: Variant in saved[TESTED]:
+			if not _known_count(who, saved[TESTED][who]):
+				return "has a test count that is not valid."
 	return ""
+
+
+static func _known_row(row: Variant, next_id: int) -> bool:
+	if not row is Dictionary:
+		return false
+	var tested: bool = row.has("tested_tenths") or row.has("tested_day")
+	if row.size() != (9 if tested else 7):
+		return false
+	if tested and (not row.has("tested_tenths") or not row.has("tested_day") \
+			or not Gems._whole(row.get("tested_tenths"), int(_data.reading_min_tenths), int(_data.reading_max_tenths)) \
+			or not Gems._whole(row.get("tested_day"), 0, 1000000000)):
+		return false
+	return Gems._whole(row.get("id"), 1, next_id - 1) and row.get("kind") is String and _data.kinds.has(row.kind) \
+			and _text(row.get("maker")) and _text(row.get("maker_name")) \
+			and Gems._whole(row.get("day"), 0, 1000000000) and Gems._whole(row.get("hard_tenths"), 200, 700) \
+			and Gems._whole(row.get("shape"), 0, int(_data.shape_max))
+
+
+static func _known_count(who: Variant, done: Variant) -> bool:
+	return _text(who) and done is Dictionary and done.size() == 2 and Gems._whole(done.get("day"), 0, 1000000000) \
+			and Gems._whole(done.get("count"), 0, 1000000)
 
 
 static func _text(value: Variant) -> bool:

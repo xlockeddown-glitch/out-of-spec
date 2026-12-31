@@ -556,6 +556,7 @@
     { "id": "smithing", "display_name": "Smithing", "scope": "player", "group": "Craft", "training": [
       { "min_level": 1, "xp": 40, "source": "smith_hoe" },
       { "min_level": 1, "xp": 10, "source": "smith_reforge" },
+      { "min_level": 1, "xp": 10, "source": "smith_test" },
       { "min_level": 5, "xp": 62, "source": "smith_watering_can" },
       { "min_level": 10, "xp": 99, "source": "smith_pickaxe" },
       { "min_level": 15, "xp": 156, "source": "smith_lantern" } ],
@@ -685,6 +686,7 @@
     { "id": "pet_outing_crystal_weaver", "skill": "taming", "xp": 280, "how": "Take your Crystal Weaver into a pet-friendly walk area." },
     { "id": "smith_hoe", "skill": "smithing", "xp": 40, "how": "Forge a hoe." },
     { "id": "smith_reforge", "skill": "smithing", "xp": 10, "how": "Rework a tool at the forge." },
+    { "id": "smith_test", "skill": "smithing", "xp": 10, "how": "Test a tool's hardness." },
     { "id": "smith_watering_can", "skill": "smithing", "xp": 62, "how": "Forge a watering can." },
     { "id": "smith_pickaxe", "skill": "smithing", "xp": 99, "how": "Forge a pickaxe." },
     { "id": "smith_lantern", "skill": "smithing", "xp": 156, "how": "Forge a lantern." },
