@@ -45,6 +45,19 @@ func test_data_is_sound() -> String:
 		return "The fourteen gems are wrong: %s" % [gems.keys()]
 	var places: Dictionary = {}
 	var art: Dictionary = {}
+	var kinds: Dictionary = {}
+	for id: String in gems:
+		kinds[gems[id].rough] = kinds.get(gems[id].rough, 0) + 1
+	for words: String in kinds:
+		var shared: String = Gems.data().shared_icons.get(words, "")
+		if (kinds[words] > 1) != (shared != ""):
+			return "%s must have a shared picture only if several gems use the name." % words
+		if shared != "":
+			art[shared] = true
+			if not load(shared) is Texture2D:
+				return "%s has no shared picture." % words
+	if not kinds.has_all(Gems.data().shared_icons.keys()):
+		return "A shared picture is for a rough name no gem has."
 	for id: String in gems:
 		for path: String in [gems[id].model, gems[id].icon]:
 			if art.has(path) or not ResourceLoader.exists(path):
@@ -269,9 +282,13 @@ func test_finds_count_each_kind_of_stone() -> String:
 		problem = "Two stones of one kind are not one row of two: %s" % [rows]
 	gs.gem_state = {ME: {"stones": [_stone("emerald"), _stone("peridot")]}}
 	rows = Notebook.held(gs, ME).filter(func(item: Dictionary) -> bool: return item.id.begins_with("gem:"))
+	if problem == "" and (rows.size() != 1 or rows[0].count != "2"):
+		problem = "Two rough green stones must be one row, or the rows say they are different gems: %s" % [rows]
+	gs.gem_state = {ME: {"stones": [_stone("emerald"), _stone("ruby")]}}
+	rows = Notebook.held(gs, ME).filter(func(item: Dictionary) -> bool: return item.id.begins_with("gem:"))
 	if problem == "" and rows.size() != 2:
-		problem = "An emerald and a peridot must be two rows: %s" % [rows]
-	if problem == "" and (str(rows).containsn("emerald") or str(rows).containsn("peridot")):
+		problem = "A green stone and a red stone must be two rows: %s" % [rows]
+	if problem == "" and (str(rows).containsn("emerald") or str(rows).containsn("ruby")):
 		problem = "A row shows a gem's real name: %s" % [rows]
 	gs.free()
 	return problem
@@ -453,21 +470,7 @@ func test_screens_never_name_the_gem_and_the_tab_fits() -> String:
 		var page := preload("res://scripts/ui/buyer_page.gd").new()
 		page.buyer = "diner"
 		tree.root.add_child(page)
-		for tab: Button in page.find_children("*", "Button", true, false):
-			if tab.text == "Gems":
-				tab.grab_focus()
-				for down: bool in [true, false]:
-					var event: InputEvent
-					if device == "keyboard":
-						event = InputEventKey.new()
-						event.keycode = KEY_ENTER
-					else:
-						event = InputEventJoypadButton.new()
-						event.button_index = JOY_BUTTON_A
-					event.pressed = down
-					page.get_viewport().push_input(event)
-				break
-		if not page._gems:
+		if not await _open_gems(page, device):
 			problems.append("The Gems tab did not open by " + device)
 			page._turn(false, 0, true)
 		for label: Node in page.find_children("*", "Label", true, false) + page.find_children("*", "Button", true, false):
@@ -518,8 +521,11 @@ func test_the_gem_tab_pages_and_sells_by_keyboard_and_controller_at_both_sizes()
 			var page := preload("res://scripts/ui/buyer_page.gd").new()
 			page.buyer = "diner"
 			root.add_child(page)
-			page._turn(false, 0, true)
+			if not await _open_gems(page, device):
+				problem = "The Gems tab did not open."
 			for turn: int in 3:
+				if problem != "":
+					break
 				for frame: int in 4:
 					await tree.process_frame
 				var next: Button = _key_named(page, "Next")
@@ -559,6 +565,14 @@ func test_the_gem_tab_pages_and_sells_by_keyboard_and_controller_at_both_sizes()
 					await tree.process_frame
 				if Gems.pouch(GameState, who).size() != Gems.limit() - 1 or GameState.credits <= before:
 					problem = "Sell did nothing: %s" % page._message.text
+				else:
+					# The next stone's Sell button is now under the same finger.
+					var after: int = GameState.credits
+					_send(root, KEY_ENTER if device == "keyboard" else JOY_BUTTON_A, device)
+					for frame: int in 4:
+						await tree.process_frame
+					if GameState.credits != after or Gems.pouch(GameState, who).size() != Gems.limit() - 1:
+						problem = "A second quick press sold the next stone."
 			page.free()
 			if problem != "":
 				problem = "%s at %s: %s" % [device, dim, problem]
@@ -572,6 +586,17 @@ func test_the_gem_tab_pages_and_sells_by_keyboard_and_controller_at_both_sizes()
 	GameState.gem_state = kept
 	GameState._gem_seen = seen
 	return problem
+
+
+## Walks to the Gems tab and presses it.
+func _open_gems(page: Node, device: String) -> bool:
+	for frame: int in 4:
+		await page.get_tree().process_frame
+	var tab: Button = _key_named(page, "Gems")
+	if tab == null or not await _reach(tab, device):
+		return false
+	_press(tab, device)
+	return page._gems
 
 
 func _key_named(page: Node, start: String) -> Button:

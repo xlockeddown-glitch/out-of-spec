@@ -2096,6 +2096,11 @@ func sell_gem(buyer: String, index: int, row_seen: String, player_id: String = "
 	return Fishing._no_sale(away) if away != "" else Gems.sell(self, who, index, row_seen)
 
 
+## Host: names one of the player's own stones at the refractometer. `line` is in thousandths. "" when it worked.
+func name_gem(index: int, row_seen: String, gem: String, line: int, player_id: String = "") -> String:
+	return Refractometer.name_gem(self, _player(player_id), index, row_seen, gem, line)
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -4230,6 +4235,9 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		# From before new pockets: every dug pocket grows its replacement.
 		pocket_pending.clear()
 		for cell: Vector2i in found_pockets:
+			# A pocket already grown again takes one of the dug ones.
+			if new_pockets.size() + pocket_pending.size() >= found_pockets.size():
+				break
 			pocket_pending[cell] = GameClock.get_day_index() + OrePocket.REGROW_DAYS
 	# A guest's copy is the host's farm as it is: only the host converts skills.
 	if not data.has("skill_curve") and not FarmCommands.guest:
