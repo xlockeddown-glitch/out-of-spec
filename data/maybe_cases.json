@@ -214,9 +214,9 @@
         {
           "id": "coarse_steps",
           "name": "Coarse steps",
-          "about": "The dial only shows whole degrees, so it can't show any change smaller than that.",
+          "about": "The dial rounds to whole degrees, so some changes disappear and others look bigger than they are.",
           "right": true,
-          "found": "Tibby stops dead. \"It rounds! 21.4 shows as 21, and 21.6 shows as 22. The heater never finds out about anything in between, so it's always late.\""
+          "found": "Tibby stops dead. \"It rounds! 21.4 shows as 21, and 21.6 shows as 22. That little change looks like a whole degree to the heater.\""
         },
         {
           "id": "drifting_dial",
@@ -670,7 +670,7 @@
         {
           "id": "gap_smaller",
           "name": "The gap is smaller than the scale's wobble",
-          "about": "The turnips are almost the same weight. The scale can't tell them apart, so it gives a slightly different answer each time.",
+          "about": "The scale's readings vary by more than the difference between the two turnips.",
           "right": true,
           "found": "Tibby holds up two fingers, then a hair's width. \"The check weight wobbles by 0.05 either way. The turnips differ by 0.02. This scale can't see a gap that small.\""
         },

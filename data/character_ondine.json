@@ -46,7 +46,7 @@
       "price_scale": 1.0,
       "lines": [
         "I have added it up three ways and got three numbers. I was hoping for one.",
-        "The bent leg is not the problem. I can see how bent it is. It is the things I cannot see that worry me.",
+        "The bent leg does not worry me, because I can see how bent it is. I worry about what I cannot see.",
         "I do not mind being wrong, so long as I know by how much."
       ],
       "friend_lines": [
@@ -162,7 +162,7 @@
     "replies": {
       "liked": "Oh, well chosen. This goes in the tin marked 'Not for Pim'. He can read, so I shall also hide it.",
       "neutral": "For the ship? Thank you. I will log it under 'kindness, received'.",
-      "disliked": "How thoughtful. Ballast will find a place for it. He finds a place for everything."
+      "disliked": "How thoughtful. Ballast will find a place for it. It finds a place for everything."
     }
   },
   "friend_at": 20,

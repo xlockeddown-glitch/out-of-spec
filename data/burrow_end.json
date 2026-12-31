@@ -95,7 +95,7 @@
     "full": "Count recorded",
     "wait": "Wait for the whole line to reach its doors.",
     "dusk": "They come up at dusk.",
-    "day": "It's too late to count that evening.",
+    "day": "That evening is over, so it's too late to count.",
     "bad": "Count from zero up to the number of doors.",
     "written": "Tonight's count is already written down.",
     "wrong": "Count again. There may be somebody behind a shut door, too.",

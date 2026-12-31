@@ -32,7 +32,7 @@
   "on_foot": "Get out and walk to the camp radio.",
   "too_far": "Stand at the camp radio.",
   "moved_on": "Someone else got to the radio first. Look again.",
-  "told_already": "You’ve already told the ring its number.",
+  "told_already": "Tamsin has already given the ring the number.",
   "bad_job": "That isn’t something the radio can do.",
   "answer_first": "Answer the radio first.",
   "early": "One thing at a time. Look at what the ring has read so far.",

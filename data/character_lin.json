@@ -38,7 +38,7 @@
         "A seedling leaned toward the lamp exactly as the textbook says. I find that very reassuring."
       ],
       "friend_lines": [
-        "I brought two lunches by mistake. That is not true, I brought one for you. Please take it.",
+        "I brought two lunches by mistake. That is not true. I brought one for you. Please take it.",
         "You have a good eye for a healthy leaf. I am putting that in writing.",
         "If you ever want to know which moss is which, ask. I have been waiting for someone to ask."
       ]
@@ -246,7 +246,7 @@
   },
   "after": [
     { "quest": "blink", "lines": [
-      "There was an eclipse at noon. I watched my seedlings the whole time, and they did not react at all.",
+      "There was an eclipse at noon. I watched my subjects the whole time, and they did not react at all.",
       "I wrote \"it got dark\" in the lab log. Then I could not think of anything to add."
     ] }
   ],

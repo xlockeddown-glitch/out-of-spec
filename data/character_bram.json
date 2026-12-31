@@ -234,7 +234,7 @@
     "gift_disliked": "If you bring me pods again, I'll fetch the rag first. Saves reaching with both hands full.",
     "quest_done": "Good of you to do that job, Doc. I told the rover about it.",
     "quest_declined": "That favor I asked about? No harm done, Doc. I've put the sheet under the wrench, out of the way.",
-    "quest_ignored": "That little favor I wanted is still on the bench. I'll ask again when I need it."
+    "quest_ignored": "That little favor has gone by, Doc. I'll ask again when I need one."
   },
   "quests": [
     {

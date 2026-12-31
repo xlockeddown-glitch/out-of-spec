@@ -49,7 +49,7 @@
     "thermometer": {
       "tab": "Thermometer",
       "name": "The old thermometer",
-      "against": "Against: melting ice, made from clean water. That is always 0.00 °C, so it never needs calibrating.",
+      "against": "Against: melting ice, made from clean water and properly prepared. The reference temperature is 0.00 °C.",
       "scope": "This checks one point. It says nothing about how it reads in a warm greenhouse.",
       "a": "Into the ice from a warm room",
       "b": "Into the ice from the freezer",

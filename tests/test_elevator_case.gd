@@ -641,7 +641,7 @@ func test_hints_name_the_floor() -> String:
 		return "The words for a wrong height are '%s' and '%s'." % [high, low]
 	for what: String in ["order", "sheet"]:
 		var late: String = ElevatorCase.hint(what, { "slip": "late", "place": "f1", "minutes": 73 })
-		if late != "Your bottom reading and your top one are 73 minutes apart. The sky moved.":
+		if late != "Your bottom reading and your top one are 73 minutes apart. The air outside changed in between. Take them closer together.":
 			return "The words for a late reading are '%s'." % late
 		if not ElevatorCase.hint(what, { "slip": "missing", "place": "f2" }).contains("Floor 2"):
 			return "The words for a missing reading don't name the floor."

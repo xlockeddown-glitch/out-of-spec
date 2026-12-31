@@ -48,7 +48,7 @@
   "ref_tin": "It was right two years ago, but its certificate ran out a year ago. Nobody can say if it’s still right, so you can’t check the scale, the door or the rover with it. “But it’s so shiny,” says Dot. Then: “Oh. So was the sticker.”",
   "ref_send": "The tin goes to OIRM. It’s back on the morning of day {back}, with a new certificate you can rely on.",
   "ref_lab": "Your {mass_set} and {table} are in date. They are {tur_mass} and {tur_angle} times better than the scale and the rover need, so you can use them for all three jobs. Dot gently puts the lid back on the tin.",
-  "retake": "You read the display correctly, but what you compared it with was out of date. Take those readings again.",
+  "retake": "Your readings were fine, but what you compared them with was out of date. Take them again.",
   "ref_sent_already": "The tin is at OIRM until the morning of day {back}.",
   "lab_missing": "The lab’s {name} isn’t in service here. The tin can still go to OIRM.",
   "lab_fault": "The lab’s {name} is {why}. Put that right first, or send the tin to OIRM.",
@@ -120,7 +120,7 @@
       "name": "Airlock 2’s door",
       "out": "It’s shut, with a card on it: Awaiting somebody who measures. A handwritten arrow points the way round.",
       "mark": "After you",
-      "done": "“After you,” it says, and opens on the corridor. It was always this polite, but now it opens the right side.",
+      "done": "“After you,” it says, and opens on the corridor. It was always this polite, but now it opens on the right side.",
       "steps": [
         {
           "say": "A plate in the floor weighs whoever stands on it, and a setting says which side to open. One of the two is wrong. Which readings do you take?",

@@ -147,7 +147,7 @@
   "friend_at": 20,
   "after": [
     {"quest": "twelve_hundred_tall", "lines": [
-      "Your shadows agreed about the tower. Now I'm checking the zip line, which is another job.",
+      "Your shadows agreed about the tower. I also checked the zip line, which was another job.",
       "The number on the tower was fine. It was only missing its unit, and you found it."
     ]},
     {"quest": "the_goat_ate_the_small_print", "lines": [
@@ -160,7 +160,7 @@
     "gift_disliked": "I've been thinking about that present. Once was enough, but thank you.",
     "quest_done": "You did the work, and you wrote it down. I've kept the page.",
     "quest_declined": "You said no, and that's fine. I like a clear answer.",
-    "quest_ignored": "That job is still here if you want it. So am I."
+    "quest_ignored": "That job has gone by. I'm still here."
   },
   "quests": [],
   "stages": {

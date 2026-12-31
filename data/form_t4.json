@@ -98,7 +98,7 @@
   "ui_night": "Night bench",
   "ui_night_body": "Leave one overdue instrument out. Odalys calibrates it overnight against your own standard, and it goes in your log under OB.",
   "ui_night_out": "Out tonight: %s",
-  "ui_night_none": "Nothing is overdue. She has read your whole log twice, looking.",
+  "ui_night_none": "Nothing is overdue. She checked your whole log twice to make sure.",
   "ui_night_held": "%s: can’t be done tonight. %s",
   "ui_night_row": "%s, %s",
   "ui_take_back": "Take it back"
