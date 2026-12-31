@@ -155,7 +155,7 @@ const PROMISES: Array[Array] = [
 	["orin", "beacon_run_done", "three lights", "beacon_run", "steps/0/at_least"],
 	["orin", "missing_blocks_offer", "three", "missing_blocks", "steps/0/at_least"],
 	["lin", "daily_reeds_offer", "three Biscuit Reeds", "daily_lin_reeds", "steps/0/at_least"],
-	["lin", "daily_reeds_done", "Three", "daily_lin_reeds", "steps/0/at_least"],
+	["lin", "daily_reeds_done", "three", "daily_lin_reeds", "steps/0/at_least"],
 	["orin", "daily_vents_offer", "three different vents", "daily_orin_vents", "steps/0/at_least"],
 	["orin", "daily_vents_done", "Three jars", "daily_orin_vents", "steps/0/at_least"],
 	["rill", "daily_river_offer", "catch two", "daily_rill_river", "steps/0/at_least"],
