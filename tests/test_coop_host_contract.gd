@@ -11,6 +11,9 @@ const FIELD := Vector3i(3, 0, -4)
 const FAR := Vector3(49.0, 0.0, 49.0)
 const SEED: int = 424242
 const TEST_HOUR: float = 12.0
+## The two open lists may only shrink: lower these when a command moves to a proven row.
+const NOT_PROVEN_CAP: int = 214
+const KNOWN_GAPS_CAP: int = 5
 
 const ROWS: Array[Dictionary] = [
 	{"site": "field", "checks": ["far"], "actions": {
@@ -80,6 +83,13 @@ const ROWS: Array[Dictionary] = [
 		&"check_board_wheel": [0], &"buy_scooter": [], &"buy_electric_scooter": [], &"buy_cart": [],
 		&"buy_standard": ["gauge_blocks"], &"buy_wide_treads": [], &"buy_ice_studs": [], &"service_wheels": [],
 	}},
+	{"site": "bram", "checks": ["far", "nobody", "place"], "reason": "Meet me in the bay, Doc.", "actions": {
+		&"build_ride": ["trail"], &"build_digger": [], &"calibrate_ride": ["trail", 90], &"calibrate_digger": [90],
+	}},
+	{"site": "counter", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"sell_gem", &"sell_to_buyer"]},
+	{"site": "cart", "checks": ["far", "nobody", "place"], "reason": "Stand beside your cart.",
+		"args": ["cart_player_2", true], "actions": [&"drive_cart"]},
+	{"site": "away", "checks": ["place"], "args": [], "actions": [&"sell_fish", &"buy_pet", &"buy_showpiece"]},
 	{"site": "bram", "checks": ["far", "nobody", "place"], "reason": "Walk to Bram's bay or park the rover in it before buying a can.",
 		"args": [-1], "actions": [&"buy_fuel_can"]},
 	{"site": "pump", "checks": ["far", "nobody", "place"], "actions": {
@@ -302,7 +312,7 @@ const ANYWHERE: Array[Dictionary] = [
 		&"cave_frost_cancel", &"cave_sieve_cancel", &"cook_cancel", &"fish_cancel", &"stop_kite",
 	]},
 	{"reason": "Choose a loadout, a pet setting, or a skill from a menu.", "actions": [
-		&"set_loadout", &"wear_finish", &"set_lab_coat_color", &"set_active_pet", &"set_pet_help",
+		&"set_loadout", &"wear_finish", &"set_poncho", &"set_lab_coat_color", &"set_active_pet", &"set_pet_help",
 		&"take_skill_step", &"return_skill_step", &"spend_xp_certificate",
 	]},
 	{"reason": "Call for recovery from anywhere on your current long haul.", "actions": [&"call_recovery_flight"]},
@@ -326,6 +336,8 @@ const KNOWN_GAPS: Array[Dictionary] = [
 	{"action": &"calibrate_at_bench", "check": "far", "reason": "A guest in a rover across the farm can calibrate the dome hygrometer."},
 	{"action": &"start_minigame", "check": "far", "reason": "A guest can register a rover mini-game start while standing far from the rover."},
 	{"action": &"open_deimos_crate", "check": "nobody", "reason": "A guest with deck presence and no walking pose can open a Deep stores crate."},
+	{"action": &"sell_harvest_to_lin", "check": "far", "reason": "A guest in a rover anywhere on the farm can sell the whole harvest bin to Lin."},
+	{"action": &"buy_from_kestrel", "check": "place", "reason": "A guest anywhere on the farm can buy from Kestrel, who is at the dome airlock."},
 ]
 
 const NOT_PROVEN: Array[Dictionary] = [
@@ -365,12 +377,12 @@ const NOT_PROVEN: Array[Dictionary] = [
 		&"weigh_belt_sample", &"log_dose_badge",
 	]},
 	{"reason": "Need the NPC, offer, or buyer open for this guest.", "actions": [
-		&"buy_kestrel_spider", &"sell_fish", &"sell_to_buyer", &"give_dish", &"buy_from_kestrel",
-		&"sell_harvest_to_lin", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"npc_choose", &"npc_joke",
-		&"npc_gift", &"npc_show", &"accept_mood_quest", &"decline_mood_quest", &"buy_showpiece", &"buy_pet",
+		&"buy_kestrel_spider", &"give_dish",
+		 &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"npc_choose", &"npc_joke",
+		&"npc_gift", &"npc_show", &"accept_mood_quest", &"decline_mood_quest",
 	]},
 	{"reason": "Need the vehicle, workshop job, or instrument in the right state.", "actions": [
-		&"drive_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"borrow_tractor",
+		&"borrow_tractor",
 		&"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 		&"tractor_pick_up", &"tractor_fit", &"answer_jig_proposal", &"ask_master_audit", &"build_block_stack",
 		&"build_robot", &"check_rover_battery", &"check_with_block", &"collect_enclosure_spool", &"collect_spool",
@@ -743,9 +755,29 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 		"away":
 			farm.player_places[GUEST] = [Shuttle.PHOBOS, 0]
 			reason = "You are away on the shuttle. Take the return shuttle home first."
+			farm.credits = 100000
+			match action:
+				&"sell_fish":
+					_give_fish(farm)
+					args = ["canal_chub", "", 1]
+				&"buy_pet": args = [SpecialPets.ids()[0]]
+				&"buy_showpiece": args = [Showpieces.ids()[0]]
 		"on foot":
 			commands.walkers.stand(GUEST, FAR, 0)
 			reason = "On foot. Get in the rover first."
+		"counter":
+			var spot: Vector2 = Fishing.counter(farm)
+			near = Vector3(spot.x, 0.0, spot.y)
+			reason = "Walk up to Dot's counter first."
+			if action == &"sell_gem":
+				farm.gem_state[GUEST] = {"stones": [{"gem": "ruby", "carat_tenths": 30, "clarity": 500, "place": "mine_crawl", "day": 3}]}
+				args = ["diner", 0, Gems.stamp(Gems.pouch(farm, GUEST)[0])]
+			else:
+				_give_fish(farm)
+				args = ["diner", "fish:canal_chub", 1, 0, GameClock.get_day_index()]
+		"cart":
+			near = Vector3(10.0, 0.0, 10.0)
+			farm.carts[GUEST] = {"at": Transform3D(Basis.IDENTITY, near)}
 		"moon deck":
 			reason = args.pop_back()
 			correct_place = args.pop_back()
@@ -764,6 +796,10 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			farm.rover_depth = ZoneDepth.LIFT_EVERY
 			reason = "The lift is below the Lava Tubes." if action == &"repair_lift" else "Only someone with the rover can take it up or down."
 	return {"args": args, "near": near, "reason": reason, "area": area, "correct_place": correct_place, "turn": active_turn}
+
+
+func _give_fish(farm: Node) -> void:
+	Fishing.record_catch(farm, GUEST, {"species": "canal_chub", "length_cm": 20.0, "weight_kg": 0.5, "stars": 5})
 
 
 func _hygrometer(farm: Node, action: StringName) -> void:
@@ -976,8 +1012,11 @@ func _probe_on_farm(commands: Commands, row: Dictionary, action: StringName, che
 			"phobos find":
 				farm._on_phobos_deck.erase(GUEST)
 				reason = "Go down to Station deck 1 first."
-			"bram", "pump", "larder pad", "shuttle terminal":
+			"bram", "pump", "larder pad", "shuttle terminal", "cart":
 				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+			"counter":
+				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+				reason = "Walk up to the counter first."
 	elif check == "nobody":
 		if row.site in ["airlock", "animals", "bram", "larder pad", "notice board", "shuttle terminal"]:
 			farm.rover_transforms.erase(farm.rover_for(GUEST))
@@ -1001,7 +1040,7 @@ func _probe_on_farm(commands: Commands, row: Dictionary, action: StringName, che
 				"Stand on foot by the line." if row.spots == WashLine else reason)
 		elif check == "place":
 			reason = "You are away on the shuttle. Take the return shuttle home first."
-	if line_reply or row.site in ["hullabaloo", "round", "bath"] or action in [&"dip_fuel_tank", &"trade_sell"]:
+	if line_reply or row.site in ["hullabaloo", "round", "bath", "counter"] or action in [&"dip_fuel_tank", &"trade_sell"]:
 		expected = reason
 	# Let the quest engine settle the records seeded by the fixture.
 	if row.site in ["side card", "groundfall"]:
@@ -1012,6 +1051,7 @@ func _probe_on_farm(commands: Commands, row: Dictionary, action: StringName, che
 		var line: Variant = "Come back to the farm." if row.site == "round" and action == row.start and player == ABSENT else expected
 		if player == ABSENT:
 			match row.site:
+				"counter": line = "Only a player at the counter can sell."
 				"burrow room": line = BurrowCase.line("players_only")
 				"groundfall": line = GroundfallCase.line("players_only")
 				"phobos find": line = "Finds lie in the Phobos station decks."
@@ -1019,7 +1059,7 @@ func _probe_on_farm(commands: Commands, row: Dictionary, action: StringName, che
 		var result: Variant = commands.execute(player, action, args)
 		if line_reply and result is Dictionary:
 			result = result.get("line", "")
-		elif row.site in ["hullabaloo", "round", "bath"] and result is Dictionary:
+		elif row.site in ["hullabaloo", "round", "bath", "counter"] and result is Dictionary:
 			result = result.get("reason", "")
 		if typeof(result) != typeof(line) or result != line:
 			return "Expected %s for %s, got %s." % [line, player, result]
@@ -1069,7 +1109,7 @@ func _probe_on_farm(commands: Commands, row: Dictionary, action: StringName, che
 			commands.walkers.stand(GUEST, fixture.near, 0)
 			if not fixture.turn.is_empty():
 				farm.get(row.turns)[GUEST] = fixture.turn
-		"rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board":
+		"rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board", "counter", "cart":
 			commands.walkers.stand(GUEST, fixture.near, 0)
 		"on foot":
 			commands.walkers.out.erase(GUEST)
@@ -1078,6 +1118,9 @@ func _probe_on_farm(commands: Commands, row: Dictionary, action: StringName, che
 	var control: Variant = commands.execute(GUEST, action, args)
 	if line_reply and control is Dictionary:
 		control = control.get("line", "")
+	elif row.site == "counter" and control is Dictionary:
+		if not control.get("ok", false):
+			return "The sale at the counter failed: %s" % control.get("reason", "")
 	elif row.site in ["hullabaloo", "round", "bath"] and control is Dictionary:
 		control = control.get("reason", "")
 	if typeof(control) == typeof(expected) and control == expected:
@@ -1132,6 +1175,17 @@ func test_host_refuses_commands_away_from_their_targets() -> String:
 	return "\n".join(errors)
 
 
+func test_open_lists_only_shrink() -> String:
+	var pending: int = 0
+	for row: Dictionary in NOT_PROVEN:
+		pending += _names(row).size()
+	if pending > NOT_PROVEN_CAP:
+		return "NOT_PROVEN grew to %d (cap %d). Prove the new command, or list it in ANYWHERE with a reason." % [pending, NOT_PROVEN_CAP]
+	if KNOWN_GAPS.size() > KNOWN_GAPS_CAP:
+		return "KNOWN_GAPS grew to %d (cap %d). Fix the host's rule for the new command." % [KNOWN_GAPS.size(), KNOWN_GAPS_CAP]
+	return ""
+
+
 func test_known_gaps_still_reproduce() -> String:
 	var errors: PackedStringArray = []
 	for gap: Dictionary in KNOWN_GAPS:
@@ -1162,6 +1216,28 @@ func test_known_gaps_still_reproduce() -> String:
 				var args: Array = [CoopWatch.ROVER, ""]
 				var answer: Dictionary = commands.execute(GUEST, &"start_minigame", args)
 				open = commands.problem(&"start_minigame", args) == "" and answer.get("ok", false)
+			&"sell_harvest_to_lin":
+				farm.harvest_bin.append({"crop_id": "dust_turnip", "in_spec": true})
+				open = commands.problem(gap.action, []) == "" and commands.execute(GUEST, gap.action, []) > 0 \
+						and farm.harvest_bin.is_empty()
+			&"buy_from_kestrel":
+				var saved: float = GameClock.elapsed_days
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(10, 21.0)
+				farm.credits = 100000
+				farm.crystal_ore = 1000
+				farm.tier1_unlocked = true
+				farm.lab_gates_kept = farm.all_lab_gate_ids()
+				# Her meters need an OIRM account: one bought standard sent off for calibration.
+				farm.buy_standard("field_meter_dc")
+				farm.oirm_calibrate("field_meter_dc", GameClock.get_day_index())
+				farm.send_to_oirm("field_meter_dc")
+				farm.at_oirm.clear()
+				for standard: String in farm.kestrel_catalog():
+					if farm.kestrel_purchase_problem(standard) == "":
+						var args: Array = [standard]
+						open = commands.problem(gap.action, args) == "" and commands.execute(GUEST, gap.action, args) == ""
+						break
+				GameClock.elapsed_days = saved
 		_free(commands)
 		if not open:
 			errors.append("%s (%s) no longer reproduces. Move it to the refusal table." % [gap.action, gap.check])
