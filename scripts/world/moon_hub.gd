@@ -12,6 +12,7 @@ const VERB_CHECK_DOSE: String = "Check dose" # [PLACEHOLDER]
 const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 
 var shelter_click: Clickable
+var clock_click: Clickable
 var _hatch_timed_out: bool = false
 
 
@@ -55,6 +56,33 @@ func _pad_look() -> Dictionary:
 
 func _dress_own_props() -> void:
 	FrostlineProps.dress(self, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], SHELTER_AT, _spots()["Board"])
+	clock_click = FrostlineClock.dress(self, _clock_in_reach)
+
+
+func _clock_in_reach() -> bool:
+	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
+		and Vector2(walker.position.x - FrostlineClock.AT.x, walker.position.z - FrostlineClock.AT.z).length() <= REACH_M
+
+
+func _nearby_pick() -> Clickable:
+	if clock_click != null and Clickable.hovered in [null, clock_click] and not RoverController.input_blocked \
+			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(clock_click):
+		return clock_click
+	return super._nearby_pick()
+
+
+# Anchor the prompt over the cap, clear of the hands. Repeat the handwriting at HUD size.
+func _update_verb_prompt(pick: Clickable) -> void:
+	if pick == null or pick != clock_click or not _can_prompt(pick) or camera == null:
+		super(pick)
+		return
+	var at := clock_click.global_position + Vector3.UP * 2.1
+	var writing := get_node_or_null("FrostlineClock/Note/Writing") as Label3D
+	var tail := ""
+	if writing != null:
+		at = writing.global_position + Vector3.UP * 3.45
+		tail = "\n" + writing.text
+	_verb_prompt.point_at(camera.unproject_position(at), pick.verb, &"interact", tail)
 
 
 func _build_drifters() -> void:

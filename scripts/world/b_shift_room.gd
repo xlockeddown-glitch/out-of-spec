@@ -109,6 +109,8 @@ func _visit(key: String) -> void:
 		page.quest = DeepLockers.QUEST
 		page.describe = BirthdayQuest.card.bind(key)
 		_scene.add_child(page)
+	elif key == "wendell" and FrostlineClockQuest.open_home(_scene):
+		return
 	else:
 		SticksUI.open_for(_scene, key)
 

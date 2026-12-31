@@ -193,3 +193,54 @@ func _rocks_problem(hub: PhobosHub) -> String:
 		if now.get_center().distance_to(old.get_center()) > old.size.length() * 0.15 or now.size.length() > old.size.length() * 1.2 or now.size.length() < old.size.length() * 0.7:
 			return "rock %d is %s where its box is %s." % [i, now, old]
 	return ""
+
+
+func test_clock_stays_clear_of_every_prompt_and_approach() -> String:
+	return Look.with_fresh_models(func() -> String:
+		var hub := _open(FROSTLINE) as MoonHub
+		var problem := _clock_clearance(hub)
+		_drop(hub)
+		return problem) as String
+
+
+func _clock_clearance(hub: MoonHub) -> String:
+	var clock := hub.get_node("FrostlineClock") as Node3D
+	var spots := hub._spots().duplicate()
+	spots["Camp"] = Camp.position(hub._moon())
+	spots["Shelter"] = MoonHub.SHELTER_AT
+	spots["Suit rail"] = SuitPatches.AT
+	# Include the individual goods and controls, even when their prompt is disabled.
+	for area: Area3D in hub.find_children("*", "Area3D", true, false):
+		if area is Clickable and area != hub.clock_click:
+			spots[str(area.get_path())] = hub.to_local(area.global_position)
+	hub.walker.position = clock.position
+	var click := hub.clock_click.position
+	if not hub._clock_in_reach() or not clock.position.is_equal_approx(Vector3(click.x, 0, click.z)) \
+			or not clock.position.is_equal_approx(FrostlineClock.AT):
+		return "The clock and its prompt are in different places."
+	var arrivals: Array[Vector3] = [BeltHub.DOCK_ARRIVE_AT, spots["Hatch"] + PhobosHub.HATCH_ARRIVE_OFFSET]
+	for site: String in spots:
+		var goal: Vector3 = spots[site]
+		goal.y = 0.0
+		spots[site] = goal
+		hub.walker.position = goal
+		if hub._clock_in_reach():
+			return "The clock can be read from %s." % site
+		for start: Vector3 in arrivals:
+			var near := Geometry3D.get_closest_point_to_segment(clock.position, start, goal)
+			if near.distance_to(clock.position) <= PhobosHub.REACH_M:
+				return "The clock takes the prompt on the way to %s." % site
+	# Test the actual silhouettes, including the sister and each pinned note, with room for a walker.
+	for pick: String in ["", "ahead", "heard", "pair"]:
+		FrostlineClock.show(clock, pick)
+		if not clock.find_children("*", "CollisionObject3D", true, false).is_empty():
+			return "The clock brings a solid of its own."
+		for piece: MeshInstance3D in clock.find_children("*", "MeshInstance3D", true, false):
+			var box: AABB = (hub.global_transform.affine_inverse() * piece.global_transform) * piece.get_aabb()
+			var path := box.grow(ZoneTrailsOpen.BODY_M)
+			path.position.y = -path.size.y * 0.5  # Project every piece onto the deck.
+			for site: String in spots:
+				for start: Vector3 in arrivals:
+					if path.intersects_segment(start, spots[site]) != null:
+						return "%s on the %s clock blocks the walk to %s." % [piece.name, pick, site]
+	return ""

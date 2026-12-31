@@ -2573,6 +2573,25 @@
           "check": "side_stage", "quest": "pims_big_tunnel", "is": ["named"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Our map is up by the way into the tube! Thanks for taking the sights!"}
+    },
+    {
+      "id": "the_frostline_clock", "kind": "story", "giver": "wendell", "title": "The Clock at Frostline Base", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "eight_months_late", "lab_gate": "expedition_permit"},
+      "offer": {"when": "always"},
+      "offer_line": "Could you help me with two timecards? I think the clock at Frostline Base might be off. You won't need to go down the hatch.",
+      "steps": [
+        {"id": "asked", "text": "Read Wendell's timecards in B Shift.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["asked", "read", "trip", "offset", "set", "ahead", "heard", "pair"]},
+        {"id": "read", "text": "Read the clock and radio log west of the notice board at Frostline Base.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["trip", "offset", "set", "ahead", "heard", "pair"]},
+        {"id": "trip", "text": "Work out how many minutes the radio signal takes each way.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["offset", "set", "ahead", "heard", "pair"]},
+        {"id": "offset", "text": "Check whether the base clock is slow, fast, or right.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["set", "ahead", "heard", "pair"]},
+        {"id": "set", "text": "Choose how the crew will keep time at Frostline Base.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["ahead", "heard", "pair"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thanks to you, I can tell when that parcel left. I've filed the times in triplicate."}
     }
   ],
   "keepsakes": [

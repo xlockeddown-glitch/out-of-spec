@@ -160,6 +160,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | The Wrong Green Stone | Dr. Lin | Chet sells gems off a refractometer too, and Dr. Lin keeps a tidestone brooch. |
 | Soup for Two | Chet | Chet keeps the bread, the lemon or the good spoons in the hut. |
 | Pim's Map of the Big Tunnel | Pim | Four chalk marks and Pim's map stay at the Olympus entrance. Whale gets a warning, a note about iron or a whale with a magnet. |
+| The Clock at Frostline Base | Wendell | The base clock keeps a card, a label, or a second clock beside it. |
 
 ## Status palette
 
