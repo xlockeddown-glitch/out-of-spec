@@ -63,6 +63,7 @@ func _build_zone() -> void:
 		_build_hub_decor()
 		OlympusCrawl.build_hub_hatch(_decor)
 		_decor.add_child(PimChalk.new())
+		_decor.add_child(GeraldPot.new())
 		_rover.get_parent().add_child(CampProps.new(OlympusDepth.ZONE))
 	_add_scatter()
 
@@ -147,6 +148,10 @@ func _olympus_near() -> Dictionary:
 	var camp := _camp_near()
 	if not camp.is_empty():
 		return camp
+	if GameState.side_state[GeraldQuest.ID].stage != "":
+		at.y = 0
+		if at.distance_to(GeraldQuest.stop()) <= GeraldQuest.tune().reach_m:
+			return {"kind": "seedling", "id": ""}
 	return PimChalk.near(at)
 
 
@@ -204,6 +209,8 @@ func _place_marker() -> void:
 
 
 func _hub_verb(target: Dictionary) -> String:
+	if target.get("kind") == "seedling":
+		return GeraldQuest.line("inspect")
 	if target.get("kind") == "chalk":
 		return PimMapQuest.line("board") if target.id == PimChalk.BOARD else PimMapQuest.line("use").format({"mark": PimMapQuest.tune().marks[target.id]})
 	if target.get("kind", "") == CRAWL:
@@ -230,6 +237,8 @@ func _prepare_crawl() -> void:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		"seedling":
+			SideCardUI.open_for(self, GeraldQuest.ID, GeraldQuest.card)
 		"chalk":
 			PimMapUI.show_page(self, target.id)
 		CRAWL:

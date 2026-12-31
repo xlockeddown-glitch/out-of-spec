@@ -655,3 +655,10 @@ func test_glow_uses_the_shuttle_for_both_moons() -> String:
 		if QuestGuide.place_of(GlowQuest.ID, step) != "shuttle_terminal":
 			return "Missing shuttle directions for " + step
 	return ""
+
+
+func test_gerald_stays_in_the_tunnel_after_posy() -> String:
+	for step: String in GeraldQuest.STAGES:
+		if QuestGuide.place_of(GeraldQuest.ID, step) != ("laundry_pod" if step == "asked" else "olympus_pad"):
+			return "Missing directions for " + step
+	return ""

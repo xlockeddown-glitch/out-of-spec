@@ -137,6 +137,7 @@ func _ready() -> void:
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
 	GameState.groundfall_changed.connect(_changed)
+	GameState.quests_changed.connect(_refresh_offer)
 	GameState.farm_loaded.connect(close)
 	if not GameState.farm_loaded.is_connected(_forget):
 		GameState.farm_loaded.connect(_forget)
@@ -163,6 +164,18 @@ func _build_talk(parent: Control) -> void:
 	var people: HBoxContainer = _row(page)
 	for who: String in GroundfallCase.PEOPLE:
 		_button(people, who, person_name(who)).pressed.connect(_say.bind(who))
+
+	_button(page, GeraldQuest.ID, GeraldQuest.line("ask")).pressed.connect(_ask_posy)
+
+
+func _refresh_offer() -> void:
+	if _talk.visible and _buttons[GeraldQuest.ID].visible != GeraldQuest.can_ask():
+		_refresh()
+
+
+func _ask_posy() -> void:
+	tree_exited.connect(GeraldQuest.open_home.bind(get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	close()
 
 
 func _build_card(parent: Control) -> void:
@@ -301,7 +314,17 @@ func _draw_pick(art: Control, choice: String) -> void:
 func _fit() -> void:
 	if not is_inside_tree():
 		return
-	_panel.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x, 1144.0) - 24.0
+	var size := get_viewport().get_visible_rect().size
+	var width := 1144.0
+	if _close and _buttons[GeraldQuest.ID].is_visible_in_tree():
+		var scale := get_viewport().get_screen_transform().get_scale().y
+		width = 780 / scale
+		for key: Control in _stops:
+			if key is Button:
+				key.custom_minimum_size.y = maxf(52, ceilf(49 / scale))
+				key.add_theme_font_size_override(&"font_size", maxi(SMALL, ceili(15 / scale)))
+		_said.add_theme_font_size_override(&"font_size", maxi(BODY, ceili(15 / scale)))
+	_panel.custom_minimum_size.x = minf(size.x, width) - 24.0
 	# The body gets the height it needs, up to what the screen has left beside the title and footer.
 	_scroll.custom_minimum_size.y = 0.0
 	var around: float = _panel.get_combined_minimum_size().y
@@ -474,6 +497,8 @@ func _refresh() -> void:
 		button.disabled = false
 		if key == "meet":
 			button.visible = stage == "called"
+		elif key == GeraldQuest.ID:
+			button.visible = stage == "landed" and GeraldQuest.can_ask()
 		elif key in GroundfallCase.PEOPLE:
 			button.visible = stage == "landed"
 		elif key in GroundfallCase.reads_all():
@@ -487,6 +512,8 @@ func _refresh() -> void:
 		if button.visible and not button.disabled:
 			_stops.append(button)
 	_stops.append(_close)
+	if _buttons[GeraldQuest.ID].visible:
+		_fit()
 	if focused not in _stops:
 		_title.grab_focus()
 
