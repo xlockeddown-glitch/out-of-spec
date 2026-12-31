@@ -172,6 +172,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Nana Was Not Speeding | Nana Bea | Ballast takes back the ticket. Nana keeps a reset speedometer, a card by the dial or the ticket framed on the ship's wall. |
 | The Tank That Wasn't Leaking | Ferro | A flat stone holds the camp tank level. The patches stay on, get painted or lose one to Ferro's new badge. |
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
+| Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
 
 ## Status palette
 

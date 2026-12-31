@@ -368,3 +368,13 @@ func test_silver_bowl_book() -> String:
 		if pick not in rule.picks("served") or pick in rule.picks("why"):
 			return "Wrong stage for " + pick
 	return ""
+
+
+func test_ruler_book() -> String:
+	var rule := SideCase.rules("wendells_ruler")
+	if rule == null or rule.stages() != ["asked", "looked", "counted", "sum", "height", "kept"]:
+		return "Missing birthday ruler stages."
+	for pick: String in ["ten", "hang", "give"]:
+		if pick not in rule.picks("height") or pick not in rule.picks("kept") or pick in rule.picks("sum"):
+			return "Wrong stage for " + pick
+	return ""

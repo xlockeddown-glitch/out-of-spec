@@ -437,7 +437,7 @@ func _ready() -> void:
 
 
 func _guest_day() -> void:
-	if _people.juniper.visible != BridgeCase.is_up(GameState, "juniper"):
+	if SticksCase.PEOPLE.any(func(who: String) -> bool: return _people[who].visible != BridgeCase.is_up(GameState, who)):
 		refresh()
 
 
@@ -456,6 +456,9 @@ func refresh() -> void:
 	for who: String in _people:
 		_people[who].visible = _called.visible and BridgeCase.is_up(GameState, who)
 		_people[who].position = stand_of(who)
+	var ruler := _people.wendell.find_child("Ruler", true, false) as Node3D
+	if ruler:
+		ruler.visible = GameState.side_state[RulerQuest.ID].stage != "kept"
 	_rest_beam(float(BridgeCase.state_of(GameState).get("cut", BridgeCase.read_mm())) - BridgeCase.true_mm())
 	_waiting.clear()
 	for body: StaticBody3D in _solids:

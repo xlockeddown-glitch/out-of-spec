@@ -1156,6 +1156,41 @@
       "reply_more": "BERTRAM: (whispering) That’s the first time you’ve asked for seconds. I saved you the end of the loaf.",
       "end_note": "Philippa writes “Hot and delicious” under all seven entries and passes Bertram her notebook.",
       "reply_note": "BERTRAM: (whispering) May I show this page to the breakfast cook? He’s been helping me warm the bowls."
+    },
+    "wendells_ruler": {
+      "title": "Wendell's Ruler",
+      "intro": "WENDELL: I've measured Juniper against this wall every birthday. She drew the little birds herself.",
+      "shrink": "JUNIPER: I checked with a steel tape this morning. Can you shrink at {age}?",
+      "ask": "Look at the birthday marks",
+      "asked": "WENDELL: I laid my ruler end to end and wrote down {shown} cm. Juniper got {tape} cm with the tape.",
+      "marks": "WENDELL: I've kept this ruler for {years} years. I still polish it every Friday.",
+      "compare": "Lay the ruler beside the tape",
+      "looked": "The zero end has worn away by {worn} mm. The {length} cm ruler is only {actual} cm long.",
+      "question_looked": "Wendell used {whole} full lengths and then {last} cm. How many times did he lay the ruler down?",
+      "unit": "times",
+      "five": "That counts the full lengths. He laid the ruler down again for the last {last} cm.",
+      "pieces": "Count each full length once. He used the ruler for the short piece too.",
+      "counted": "WENDELL: I used it {count} times. Each time I counted {worn} mm of wood that was missing.",
+      "question_counted": "How many millimeters too much did he count altogether?",
+      "once": "That's the extra length for one use. The same bit was missing all {count} times.",
+      "multiply": "Each use added the same amount. Multiply the number of uses by {worn} mm.",
+      "sum": "Wendell's reading of {shown} cm was {total} mm too high.",
+      "question_sum": "How tall is Juniper in centimeters?",
+      "added": "Adding the extra length makes her taller. The reading was already too high, so take it away.",
+      "convert": "There are ten millimeters in a centimeter. Change the extra length to centimeters first, then subtract it.",
+      "height": "JUNIPER: I'm {height} cm tall, just like the tape said! I didn't shrink.",
+      "older": "WENDELL: I've added a second mark for this year. The older ones may be a little high too.",
+      "keep": "WENDELL: What should I do with my ruler?",
+      "ten": "Start at the {start} cm line",
+      "hang": "Hang it up with a card",
+      "give": "Give it to Juniper",
+      "end_ten": "WENDELL: I tried your idea. I start at {start} cm and subtract {start} cm from the reading. I'm glad I can still use my favorite ruler.",
+      "end_hang": "WENDELL: I've hung it by her marks with your note about the worn end. I've filed the correction in triplicate.",
+      "end_give": "JUNIPER: He gave it to me! I put it on my locker. Next year I get to measure him.",
+      "ruler": "Ask about the ruler",
+      "clock": "Ask about the clock",
+      "away": "Wendell and Juniper are in B Shift, measuring her height.",
+      "note": "The end is worn."
     }
   },
   "big_tunnel": {
@@ -1207,5 +1242,9 @@
   },
   "silver_bowl": {
     "room_c": 22, "soup_c": 62, "silver": 0.10, "tape": 0.95, "tolerance_c": 1
+  },
+  "ruler": {
+    "length_cm": 30, "whole": 5, "last_cm": 15, "worn_mm": 3, "tape_cm": 163.2,
+    "slip_mm": 0.5, "slip_cm": 0.1, "start_cm": 10, "age": 24
   }
 }

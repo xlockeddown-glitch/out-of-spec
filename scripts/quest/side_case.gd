@@ -23,6 +23,7 @@ static var KEYS: Array[String] = [
 	"nana_was_not_speeding",
 	"the_tank_that_wasnt_leaking",
 	"the_soup_is_never_hot",
+	"wendells_ruler",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -54,6 +55,7 @@ static var RULES: Dictionary = {
 	"nana_was_not_speeding": preload("res://scripts/quest/speeding_quest.gd"),
 	"the_tank_that_wasnt_leaking": preload("res://scripts/quest/tank_quest.gd"),
 	"the_soup_is_never_hot": preload("res://scripts/quest/silver_bowl_quest.gd"),
+	"wendells_ruler": preload("res://scripts/quest/ruler_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

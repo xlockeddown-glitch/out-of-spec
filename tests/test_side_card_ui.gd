@@ -270,7 +270,9 @@ func test_questions_warn_about_the_hour() -> String:
 		for stage: String in rule.stages():
 			var row: Dictionary = SideCase.EMPTY.duplicate(true)
 			row.stage = stage
-			var card: Dictionary = rule.get_script().card(row)
+			row.found = SideCase.MAX_FOUND
+			row.pick = rule.PICKS.front()
+			var card: Dictionary = rule.get_script().card(row, true) if id == IceEchoQuest.ID else rule.get_script().card(row)
 			if card.has("unit") or card.get("action") == &"side_answer":
 				asked += 1
 				if not card.get("cost", false):

@@ -718,3 +718,10 @@ func test_the_soup_stays_in_the_lounge() -> String:
 		if QuestGuide.place_of(SilverBowlQuest.ID, step) != "quiet_house_door":
 			return "Left the lounge at " + step
 	return ""
+
+
+func test_ruler_stays_in_b_shift() -> String:
+	for step: String in RulerQuest.STAGES:
+		if QuestGuide.place_of(RulerQuest.ID, step) != "b_shift_hatch":
+			return "Lost the way to the birthday marks at " + step
+	return ""
