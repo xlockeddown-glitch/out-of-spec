@@ -102,6 +102,8 @@ var _clod: MeshInstance3D
 var _crumbs: MeshInstance3D
 var _digging: Dictionary = {}
 var _pick: MeshInstance3D
+var _mining := false
+var _tool: HandTool
 var _find_piece: MeshInstance3D
 var _fluff: MeshInstance3D
 var bath_at := Vector3.INF
@@ -164,6 +166,9 @@ func _init(player_id: String = "") -> void:
 	# Only walkers have a carrier. Seated passengers and picker previews do not.
 	if player_id != "":
 		_carrier = player_id
+		GameState.gem_pouch_changed.connect(_refresh_tool)
+		GameState.farm_loaded.connect(_refresh_tool)
+		_refresh_tool()
 		GameState.fuel_changed.connect(_refresh_can)
 		GameState.farm_loaded.connect(_refresh_can)
 		GameState.farm_loaded.connect(_forget_readings)
@@ -316,6 +321,73 @@ func show_finder(held: bool) -> void:
 		_finder.visible = held
 
 
+## Only a carried tool needs to follow the wrist. The child runs after the walker's pose.
+class HandTool extends SmithToolModel:
+	var walker: WalkerModel
+	var id: int
+	var hand: Dictionary = Smithing.numbers().hand
+	var hold: Basis
+
+	func _init(owner_model: WalkerModel, row: Dictionary) -> void:
+		super(row.kind, row.get("gem", {}).get("gem", ""))
+		walker = owner_model
+		id = row.id
+		tool.position = -grip
+		var angles: Dictionary = hand.angles[kind]
+		hold = Basis(Vector3.RIGHT, angles.get("lean", 0.0)) * Basis(Vector3.BACK, angles.get("tilt", 0.0)) \
+			* Basis(Vector3.UP, angles.yaw) * float(hand.scale)
+
+	func _process(_delta: float) -> void:
+		pose()
+
+	func pose() -> void:
+		if walker._mining:
+			visible = kind == "pickaxe"
+			if visible:
+				# The plain pick's crossbar runs along Z. Keep its wrist angle and reach.
+				basis = walker._pick.basis * Basis(Vector3.UP, PI / 2) * float(hand.mining_scale)
+			return
+		visible = walker._free_glove()
+		if not visible:
+			return
+		# Hold the elbow out from the coat and counter the arm swing at the wrist.
+		var arm := walker._arms[1]
+		var elbow := walker._elbows[1]
+		arm.rotation = Vector3(hand.lift + walker._arm_pose.x * hand.swing, 0, hand.outward)
+		elbow.rotation.x = hand.bend
+		basis = (arm.basis * elbow.basis).inverse() * hold
+
+
+func _free_glove() -> bool:
+	return not (_seated or _mounted or _lying or _petting or _motion.shows_meter() or _motion.carries
+		or not _digging.is_empty() or not _gather.is_empty() or not marble_turn.is_empty()
+		or (_cup and _cup.visible) or (_pole and _pole.visible) or (_finder and _finder.visible)
+		or _carrier in CoopBeds.in_bed or _carrier in CoopWalkers.driving or _carrier in CoopWalkers.riding
+		or _carrier in CoopWalkers.rolling or _carrier in CoopWalkers.gathering or _carrier in CoopWalkers.bath_poses
+		or CoopWalkers.hands_busy(_carrier))
+
+
+func _refresh_tool() -> void:
+	var id := SmithToolModel.carried_id(_carrier)
+	var chosen := {}
+	if id != 0:
+		for row: Dictionary in Smithing.rows(GameState, _carrier):
+			if row.id == id:
+				chosen = row
+				break
+	if _tool:
+		if _tool.id == id and _tool.kind == chosen.get("kind") and _tool.gem == chosen.get("gem", {}).get("gem", ""):
+			return
+		_tool.free()
+		_tool = null
+	if not chosen.is_empty():
+		_tool = HandTool.new(self, chosen)
+		_hands[1].add_child(_tool)
+		_tool.pose()
+	if _mining:
+		_pick.visible = not _tool or _tool.kind != "pickaxe"
+
+
 func _refresh_can() -> void:
 	var carried: bool = not _seated and GameState.fuel_can_in_hand(_carrier) > 0.0
 	_motion.carries = carried
@@ -329,6 +401,8 @@ func _refresh_can() -> void:
 		_hands[1].add_child(_fuel_can)
 	if _fuel_can != null:
 		_fuel_can.visible = carried and _digging.is_empty()
+	if _tool:
+		_tool.pose()
 
 
 func _forget_readings() -> void:
@@ -352,7 +426,7 @@ func _readings_taken() -> int:
 func _process(delta: float) -> void:
 	if _carrier != "" and is_inside_tree():
 		_helmet_puff()
-	if _pick != null and _pick.visible:
+	if _mining:
 		return
 	var read_one: bool = false
 	if _carrier != "":
@@ -1221,6 +1295,8 @@ func shovel_pose(play: Dictionary, ground: TerrainGround) -> void:
 		var at := (Vector2(play.cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
 		(_clod.material_override as StandardMaterial3D).albedo_color = (ground.surface_colour(at) * TerrainGround.GROUND_BASE).linear_to_srgb()
 	_digging = play
+	if _tool:
+		_tool.hide()
 
 
 func mine_pose(phase: String, age: float, at: Vector3) -> void:
@@ -1232,20 +1308,24 @@ func mine_pose(phase: String, age: float, at: Vector3) -> void:
 				k.box(Vector3(0.1, 0.1, 0.3), Color("#bad2dd"), Vector3(0, 0.7, end * 0.45), Vector3(25 * end, 0, 0))
 			k.box(Vector3(0.22, 0.24, 0.22), Color("#ffb558"), Vector3.UP * 0.8))
 		_pick.hide()
-	if not _pick.visible:
+	if not _mining:
+		_mining = true
 		_put_away_cup()
 		_put_away_pole()
 		_rest()
 		if _fuel_can != null:
 			_fuel_can.hide()
-		_pick.show()
+		_pick.visible = not _tool or _tool.kind != "pickaxe"
 	var toward: Vector3 = to_local(at)
 	_figure.rotation.y = atan2(-toward.x, -toward.z)
 	_motion.mine(self, phase, age)
+	if _tool:
+		_tool.pose()
 
 
 func put_away_pick() -> void:
-	if _pick != null and _pick.visible:
+	if _mining:
+		_mining = false
 		_pick.hide()
 		_figure.rotation.y = 0
 		_rest()

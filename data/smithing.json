@@ -14,6 +14,16 @@
   "setting": {
     "slide_s": 0.85, "flash_s": 0.48, "gap": 1.35, "turn": 0.55, "period_s": 9.0, "tilt": -0.48, "margin": 1.25
   },
+  "hand": {
+    "scale": 0.115, "swing": 0.21, "lift": 0.37, "outward": 0.54, "bend": 0.82,
+    "mining_scale": 0.136,
+    "angles": {
+      "hoe": { "lean": -0.55, "tilt": -0.31, "yaw": 2.36 },
+      "pickaxe": { "lean": -0.81, "tilt": -0.34, "yaw": 2.46 },
+      "watering_can": { "yaw": 2.13 },
+      "lantern": { "yaw": 2.36 }
+    }
+  },
   "shape_xp_bonus": 0.25,
   "reforge_inputs": { "stone": 1 },
   "reforge_xp_per_day": 3,
