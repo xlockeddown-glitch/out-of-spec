@@ -34,7 +34,7 @@ static func line(key: String) -> String:
 ## Just inside the back wall of the rack alcove, opposite the last flag.
 static func stop(seed_value: int) -> Vector3:
 	var cell: Vector2i = PolarDepth.plan_for(seed_value).centre
-	return TunnelRock.at_in(PolarDepth.hub_grid_for(seed_value), cell) + Vector3(0.35 if cell.x > 11 else -0.35, 0, -3.8)
+	return TunnelRock.at_in(PolarDepth.hub_grid_for(seed_value), cell) + Vector3(-0.32, 0, -3.8)
 
 static func offered(farm: Node) -> bool:
 	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID) and QuestEngine.is_done(farm, WatchesQuest.ID) \
