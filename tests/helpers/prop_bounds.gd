@@ -3,12 +3,18 @@ extends RefCounted
 ## The space a prop's meshes take, for tests of where it stands and how big it is.
 
 
+static func meshes(node: Node3D) -> Array[MeshInstance3D]:
+	var pieces: Array[MeshInstance3D] = []
+	for found: Node in node.find_children("*", "MeshInstance3D", true, false):
+		pieces.append(found as MeshInstance3D)
+	return pieces
+
+
 ## The box round everything drawn under `node`, in the world.
 static func of(node: Node3D) -> AABB:
 	var box := AABB()
 	var first: bool = true
-	for found: Node in node.find_children("*", "MeshInstance3D", true, false):
-		var piece := found as MeshInstance3D
+	for piece: MeshInstance3D in meshes(node):
 		var part: AABB = piece.global_transform * piece.get_aabb()
 		box = part if first else box.merge(part)
 		first = false
