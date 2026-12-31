@@ -314,6 +314,15 @@ func _ready() -> void:
 			_toast(Smithing.NOT_OWNED)
 		else:
 			SmithForgeUI.open_for(self))
+	var tester := HardnessTesterStand.new()
+	tester.name = "HardnessTesterStand"
+	tester.position = Vector3(-4.85, 0.0, 4.9)
+	add_child(tester)
+	tester.clicked.connect(func() -> void:
+		if not GameState.is_in_service(Smithing.TESTER_ID):
+			_toast(Smithing.TEST_NOT_OWNED)
+		else:
+			HardnessTesterUI.open_for(self))
 	var gem_case := GemCaseStand.new()
 	gem_case.name = "GemCaseStand"
 	gem_case.position = Vector3(1.76, 0.0, -2.94)
