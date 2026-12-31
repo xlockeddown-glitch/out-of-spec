@@ -49,7 +49,7 @@ func _on_answered(action: StringName, arguments: Array, answer: Variant) -> void
 		&"trade_sell", &"sell_slings", &"larder_export":
 			if answer == "":
 				ask(&"sell")
-		&"sell_fish", &"sell_to_buyer", &"barrel_sell", &"marmalade_sell", &"coffee_serve":
+		&"sell_fish", &"sell_to_buyer", &"sell_gem",&"barrel_sell", &"marmalade_sell", &"coffee_serve":
 			if answer.get("ok", false):
 				ask(&"sell")
 		&"plant_deliver":  # water to the colony is paid for, water to the farm is not

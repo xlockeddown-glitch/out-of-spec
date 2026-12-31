@@ -17,6 +17,7 @@ var _message := NotebookUI._words("", NotebookSticker.INK, 23)
 var _note := ""
 var _page := 0
 var _dishes := false
+var _gems := false
 var _busy := false
 var _armed: Dictionary = {}
 var _day: int
@@ -60,6 +61,7 @@ func _ready() -> void:
 	tabs.add_child(title)
 	_key(tabs, "Fish", _turn.bind(false, 0))
 	_key(tabs, "Dishes", _turn.bind(true, 0))
+	_key(tabs, "Gems", _turn.bind(false, 0, true))
 	_close = _key(tabs, "Close", close)
 	_close.grab_focus()
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -70,6 +72,7 @@ func _ready() -> void:
 	CoopSession.lost.connect(close)
 	GameState.fish_market_changed.connect(_refresh)
 	GameState.cooking_changed.connect(_refresh)
+	GameState.gem_pouch_changed.connect(_refresh)
 	_turn(false, 0)
 
 
@@ -85,11 +88,12 @@ func _key(parent: Control, words: String, press: Callable) -> Button:
 	return key
 
 
-func _turn(dishes: bool, page: int) -> void:
+func _turn(dishes: bool, page: int, gems: bool = false) -> void:
 	if _busy:
 		return
 	_armed.clear()
 	_dishes = dishes
+	_gems = gems
 	_page = page
 	_message.text = ""
 	_refresh()
@@ -111,7 +115,11 @@ func _refresh() -> void:
 	var old_note: String = _note
 	var things: Array[String] = []
 	var plate: Dictionary = {}
-	if _dishes:
+	if _gems:
+		for index: int in Gems.pouch(GameState, who).size():
+			things.append("gem:%d" % index)
+		_note = "Nobody has named these stones yet, so they sell cheap."
+	elif _dishes:
 		for dish: Dictionary in Cooking.displayable_dishes(GameState, who):
 			things.append("dish:" + dish.id)
 		var counts: Dictionary = Fishing.market_today(GameState).get("dishes", {}).get(who, {})
@@ -128,17 +136,20 @@ func _refresh() -> void:
 		_message.text = _note
 	_page = mini(_page, maxi(0, ceili(float(things.size()) / ROWS) - 1))
 	for thing: String in things.slice(_page * ROWS, (_page + 1) * ROWS):
-		_row(who, thing, plate)
+		if _gems:
+			_gem_row(who, thing)
+		else:
+			_row(who, thing, plate)
 	if things.is_empty():
-		_hint("No dishes to sell." if _dishes else "No fish to sell here. Sell legendary fish by phone.")
+		_hint("Your gem pouch is empty." if _gems else "No dishes to sell." if _dishes else "No fish to sell here. Sell legendary fish by phone.")
 	if things.size() > ROWS:
 		var nav := HBoxContainer.new()
 		nav.add_theme_constant_override(&"separation", 18)
 		_rows.add_child(nav)
 		if _page > 0:
-			PadPlace.tag(_key(nav, "Back", _turn.bind(_dishes, _page - 1)), "back")
+			PadPlace.tag(_key(nav, "Back", _turn.bind(_dishes, _page - 1, _gems)), "back")
 		if (_page + 1) * ROWS < things.size():
-			PadPlace.tag(_key(nav, "Next", _turn.bind(_dishes, _page + 1)), "next")
+			PadPlace.tag(_key(nav, "Next", _turn.bind(_dishes, _page + 1, _gems)), "next")
 	PadPlace.put_back(_rows, place, _close)
 
 
@@ -181,6 +192,41 @@ func _row(who: String, thing: String, plate: Dictionary) -> void:
 		button.disabled = true
 		button.add_theme_stylebox_override(&"disabled", ScopeTheme.box(NotebookPaper.RULE, NotebookSticker.PENCIL, 1))
 		FieldPanel.says_why(button)
+
+
+func _gem_row(who: String, thing: String) -> void:
+	var index: int = thing.get_slice(":", 1).to_int()
+	var row: Dictionary = Gems.pouch(GameState, who)[index]
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override(&"separation", 18)
+	_rows.add_child(line)
+	var label := NotebookUI._words("%s    %s" % [Gems.rough(row.gem), Gems.carats(row)], NotebookSticker.INK, 24)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.custom_minimum_size.y = 56
+	line.add_child(label)
+	PadPlace.tag(_key(line, "Sell %s CR" % SP811.integer(Gems.price(row)), _sell_gem.bind(index, Gems.stamp(row))), thing, true)
+
+
+func _sell_gem(index: int, row_seen: String) -> void:
+	if _busy or is_queued_for_deletion():
+		return
+	var who: String = GameState.local_player_id
+	_busy = true
+	_message.text = "Waiting for the host."
+	var reply: Variant = await FarmCommands.request(&"sell_gem", [buyer, index, row_seen])
+	if not is_inside_tree() or is_queued_for_deletion() or who != GameState.local_player_id:
+		return
+	var answer: String
+	if not reply is Dictionary or reply.get("reason", "") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+		answer = "No reply. Check your gem pouch and credits."
+	elif reply.get("ok", false):
+		answer = "Sold for %s CR." % SP811.integer(reply.credits)
+	else:
+		answer = str(reply.get("reason", "No sale."))
+	_busy = false
+	_refresh()
+	_message.text = answer
 
 
 func _sell(thing: String, deal: Dictionary) -> void:

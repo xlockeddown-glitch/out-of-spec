@@ -625,6 +625,11 @@ static func held(farm: Node, player: String) -> Array[Dictionary]:
 		kind[2] = maxf(kind[2], fish["length_cm"])
 	for id: String in catch_of:
 		_hold(out, "fish:" + id, catch_of[id][0], catch_of[id][1], "Yours. Longest %s cm" % SP811.number(catch_of[id][2], 1))
+	var stones: Dictionary = {}
+	for row: Dictionary in Gems.pouch(farm, player):
+		stones[Gems.rough(row.gem)] = int(stones.get(Gems.rough(row.gem), 0)) + 1
+	for words: String in stones:
+		_hold(out, "gem:" + words, words, stones[words], "In your gem pouch")
 	var dishes: Dictionary = farm.dishes_held.get(player, {})
 	for id: String in dishes:
 		_hold(out, "dish:" + id, Cooking.dish_name(id), int(dishes[id]), "Yours, ready to eat")

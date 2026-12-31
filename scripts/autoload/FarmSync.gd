@@ -135,6 +135,7 @@ const SHOWN_BY: Dictionary = {
 	&"chimes_changed": ["chimes"],
 	&"lamps_changed": ["lamp_strings"],
 	&"curios_changed": ["hullabaloo_finds_taken", "curios", "boasts"],
+	&"gem_pouch_changed": ["gem_pouch", "gem_missed"],
 	&"house_changed": ["house_state", "decor_found"],
 	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "trip_on_foot", "rover_lent", "rover_lent_from", "zones_unlocked"],
 	&"rovers_changed": ["rover_owners"],
@@ -443,6 +444,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	var new_day: bool = _follow(got["data"]["clock"], farm)
 	farm.put_farm(got["data"]["farm"])
 	_renew_relay_certificates(farm)
+	Gems.saw(farm)  # a whole farm is a resync: nothing in it is a new find
 	_show_changes(farm, before, new_day)
 	if farm.bad_air_until != bad_air_before and not _mine_saved_changed(farm, before):
 		farm.mine_changed.emit()
