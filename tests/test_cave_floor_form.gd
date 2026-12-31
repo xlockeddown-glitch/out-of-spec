@@ -81,6 +81,7 @@ const FITTINGS: Dictionary[String, Array] = {
 		["box", Vector3(-4.35, 0.4, -1.85), Vector3(1.62, 0.8, 0.94), Vector3(0, -1.571, 0)],
 		["box", Vector3(-6.782, 1.435, -1.86), Vector3(4.28, 2.87, 0.435), Vector3(0, 1.571, 0)],
 	],
+	"hairbreadth": [["drum", Vector3(5, 0.8, 0), Vector3(0.8, 1.6, 0.8)]],
 	"lower_gallery": [
 		["box", Vector3(2, 0.8, 0), Vector3(2, 1.6, 2)],
 		["box", Vector3(0, 0.8, 0), Vector3(2, 1.6, 2)],
@@ -287,10 +288,10 @@ func _own_ground(area: WalkArea, called: String) -> String:
 			var cell := Vector2i(x, y)
 			if area.is_solid(cell):
 				continue
-			var ray: Vector3 = area.cell_to_world(cell) + Vector3.UP * (0.04 if area.id == RelayHut.ID else 5.0)
+			var ray: Vector3 = area.cell_to_world(cell) + Vector3.UP * (0.04 if area.id in [RelayHut.ID, Hairbreadth.ID] else 5.0)
 			var hit: Dictionary = drawn.intersect_ray(ray, Vector3.DOWN)
 			var at: float = 0.0
-			if area.id != RelayHut.ID:
+			if area.id not in [RelayHut.ID, Hairbreadth.ID]:
 				var base: Dictionary = support.intersect_ray(ray, Vector3.DOWN)
 				if base.is_empty():
 					return "%s lacks support at %s" % [area.id, cell]
@@ -307,6 +308,8 @@ func _floor_name(id: String) -> String:
 		return "CrawlGroundSastrugi"
 	if id == RelayHut.ID:
 		return "CrawlGroundBoards"
+	if id == Hairbreadth.ID:
+		return "Solid"
 	return "CrawlGround"
 
 

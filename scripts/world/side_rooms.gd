@@ -24,6 +24,8 @@ static var _built: bool = false
 static var _arriving: bool = false
 static var _arrival_door: String = ""
 static var _arrival_word: String = ""
+## A line for the phone outside, when the player comes out by a hatch and not at a side door.
+static var _told_outside: String = ""
 
 const TEXT_MAX: int = 32  # the hint line has room for this at the largest text
 
@@ -45,6 +47,7 @@ static func _build() -> void:
 	rows.append_array(WinterGarden.doors())
 	rows.append_array(LowerGallery.doors())
 	rows.append_array(NumberNought.doors())
+	rows.append_array(Hairbreadth.doors())
 	for entry: Dictionary in rows:
 		register(entry)
 
@@ -139,6 +142,25 @@ static func way_to_farm(area_id: String) -> String:
 	return ""
 
 
+## Where a player in `area_id` is for the host (GameState.place_of): the zone whose hatch leads there,
+## or the farm. A room behind another room is in the outer room's place.
+static func place_of(area_id: String) -> String:
+	var area: WalkArea = WalkArea.get_area(area_id)
+	var seen: Array[String] = []
+	while area != null and area.id not in seen:
+		if area.hub_place != "":
+			return area.hub_place
+		seen.append(area.id)
+		var outer: String = ""
+		for entry: Dictionary in doors_of(area.id, true):
+			if not end_in(entry, "").is_empty():
+				return ZonePresence.FARM
+			if str(entry["ends"][0]["area"]) != area.id:
+				outer = str(entry["ends"][0]["area"])
+		area = WalkArea.get_area(outer)
+	return ZonePresence.FARM
+
+
 ## Where a door comes out on the farm, or INF.
 static func farm_spot(door_id: String, farm: Node) -> Vector3:
 	var there: Dictionary = end_in(door(door_id), "")
@@ -151,7 +173,18 @@ static func set_arrival(door_id: String, word: String = "") -> void:
 	_arrival_word = word
 
 
+static func tell_outside(word: String) -> void:
+	_told_outside = word
+
+
+static func take_told() -> String:
+	var word: String = _told_outside
+	_told_outside = ""
+	return word
+
+
 static func clear_arrival() -> void:
+	_told_outside = ""
 	_arriving = false
 	_arrival_door = ""
 	_arrival_word = ""

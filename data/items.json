@@ -79,6 +79,7 @@
     "_note": "Slice 324: a recipe card from the colony storeroom. Teaches the recipe colony_stew since slice 330 [PLACEHOLDER]."
   },
   "hydro_greens": { "display_name": "Tray Greens", "kind": "hydro_produce", "_note": "Slice 328B: grown in the dome trays [PLACEHOLDER]." },
+  "clay_brick": { "display_name": "Clay Bricks", "kind": "trade_good", "_note": "Slice 1015. From the brick town, for building there [PLACEHOLDER]." },
   "hydro_herb": { "display_name": "Tray Herb", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
   "hydro_beans": { "display_name": "Tray Beans", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },
   "hydro_tomato": { "display_name": "Tray Tomato", "kind": "hydro_produce", "_note": "Slice 328B [PLACEHOLDER]." },

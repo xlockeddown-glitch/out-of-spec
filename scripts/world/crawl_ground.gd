@@ -24,7 +24,7 @@ const SHELF := Color(0.85, 0.5, 0.35)
 const ICE_TIP := Color(0.78, 0.92, 1.0)
 ## Crawls whose walls people built, and rooms that draw their own walls.
 const PLATED: Array[String] = ["colony_ruin", "colony_ruin_upper", "vent_maze"]
-const OWN_WALLS: Array[String] = ["the_maybe", "b_shift", "quiet_house", "burrow_end",
+const OWN_WALLS: Array[String] = ["the_maybe", "b_shift", "quiet_house", "burrow_end", "hairbreadth",
 	"elevator_lobby", "elevator_car", "elevator_f1", "elevator_f2", "elevator_f3", "elevator_f4", "elevator_f5", "elevator_top"]
 const MOST_LAID: int = 6
 
@@ -628,7 +628,8 @@ func _bank(cell: Vector2i) -> void:
 			# A few broad ones, small ones between them, and gaps where the bank is bare.
 			var size: float = _rng.randf_range(0.20, 0.31) if _rng.randf() < 0.35 else _rng.randf_range(0.07, 0.15)
 			along += size * 0.9
-			var at: Vector3 = _area.cell_to_world(cell) + Vector3(out.z, 0.0, out.x) * along
+			# The last one may not run on into the floor next door. A stone can stretch to 1.485 times its size.
+			var at: Vector3 = _area.cell_to_world(cell) + Vector3(out.z, 0.0, out.x) * minf(along, 1.0 + EDGE_M - size * 1.485)
 			var back: float = CrawlWater.worn(at.x + out.x, at.z + out.z) * 0.8 + size * _rng.randf_range(0.35, 0.8)
 			_stone(at + out * (1.0 - back) - Vector3.UP * (size * 0.38 + 0.02), size, CrawlWater.BANK.darkened(_rng.randf_range(0.0, 0.34)))
 			along += size * 0.7 + (_rng.randf_range(0.15, 0.45) if _rng.randf() < 0.3 else 0.0)

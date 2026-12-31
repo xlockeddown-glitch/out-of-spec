@@ -12,6 +12,7 @@ const SCENE_PATH: String = "res://scenes/walk_area.tscn"
 const REACH_M: float = WalkArea.REACH_M
 ## For a guest whom the host never let into this room.
 const SHUT_OUT_TEXT: String = "The host's game did not see you use that door. You are back on the farm."
+const SHUT_OUT_HATCH_TEXT: String = "The host's game did not see you use that door. You are back by the hatch."
 const TOAST_SECONDS: float = 3.0
 ## The car's light with its lamps out. [PLACEHOLDER]
 const LAMPS_OUT_ENERGY: float = 0.12
@@ -244,6 +245,12 @@ func _ready() -> void:
 		_torch.visible = false
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 		NumberNoughtRoom.build(self)
+	if area.id == AquiferCrawl.ID:
+		HairbreadthRoom.build_arch(self)
+	if area.id == Hairbreadth.ID:
+		_torch.visible = false
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+		HairbreadthRoom.build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:
@@ -428,7 +435,7 @@ func _process(delta: float) -> void:
 		_ripple_pool.set_blend_shape_value(0, 0.5 + 0.5 * sin(_pool_time))
 	_watch_leave(delta)
 	if CoopWalkers.is_shut_out() and not _leaving:
-		_leave_to_farm(SideRooms.way_to_farm(area.id), SHUT_OUT_TEXT)
+		_leave_outside(true)
 	if _elevator != null:
 		_update_elevator(delta)
 	if area.id == ElevatorRooms.CAR_ID:
@@ -642,7 +649,7 @@ func refresh() -> void:
 		click.collision_layer = 8 if click.enabled else 0
 		click.visible = click.enabled
 		if node.kind == "green":
-			click.visible = state.is_thrown(node.breaker)
+			click.visible = state.powered(node.breaker)
 			click.get_node("Plant").visible = click.enabled
 			click.get_node("Sprout").visible = not click.enabled
 		else:
@@ -809,7 +816,7 @@ func nearest_target() -> Dictionary:
 			if distance <= nearest:
 				nearest = distance
 				deposit = "deposit:" + str(node.id)
-	if area.hub_place != "" and deposit != "":
+	if (area.hub_place != "" or area.id == Hairbreadth.ID) and deposit != "":
 		best = deposit
 		best_d = nearest
 	for door_id: String in _side_door_clicks:
@@ -1278,6 +1285,27 @@ func _leave_to_farm(door_id: String, word: String = "") -> void:
 	_go_out(SceneSwitcher.FARM_SCENE)
 
 
+## Out by no door of their own choosing: to the farm, or to the hub whose hatch leads here.
+## `shut_out`: the host never had them in this room, and they are told so.
+func _leave_outside(shut_out: bool = false) -> void:
+	var place: String = SideRooms.place_of(area.id)
+	if place == ZonePresence.FARM:
+		_leave_to_farm(SideRooms.way_to_farm(area.id), SHUT_OUT_TEXT if shut_out else "")
+		return
+	if GameState.rover_zone == place and GameState.place_of(GameState.local_player_id) == place:
+		if shut_out:
+			SideRooms.tell_outside(SHUT_OUT_HATCH_TEXT)
+		_go_out(SceneSwitcher.scene_for_zone(place))
+		return
+	# The trip is over, so there is no hub to go back to.
+	ZoneDepth.arrive_pending = false
+	ZoneDepth.arrive_from = ""
+	CoopWalkers.forget_hatch(GameState.local_player_id)
+	if shut_out:
+		SideRooms.tell_outside(SHUT_OUT_TEXT)
+	_go_out(SceneSwitcher.FARM_SCENE)
+
+
 func _swap_to_area(to_area: String, to_cell: Vector2i) -> void:
 	var previous_area: String = area_id
 	var previous_cell: Vector2i = arrive_cell
@@ -1330,7 +1358,7 @@ func leave() -> void:
 		return
 	if not _side_door_clicks.is_empty():
 		if area.no_hatch and area.stairs.is_empty():
-			_leave_to_farm(SideRooms.way_to_farm(area.id))  # out of air or too cold
+			_leave_outside()  # out of air or too cold
 			return
 		if not SceneSwitcher.is_zone_scene(area.exit_scene):
 			ZoneDepth.arrive_from = area.id  # they may have come in by another room's hatch
@@ -1674,7 +1702,9 @@ func _build_floor_and_walls() -> void:
 					_root.add_child(wall)
 		return
 	# Floor, walls, water and rubble are drawn as a few merged meshes (slice 469); the bodies are one to a cell.
-	CrawlGround.lay(_root, area, _vents.grate)
+	# The brick town lays its own paving.
+	if area.id != Hairbreadth.ID:
+		CrawlGround.lay(_root, area, _vents.grate)
 	for y: int in area.height():
 		for x: int in area.width():
 			var cell := Vector2i(x, y)
@@ -1810,9 +1840,10 @@ func _build_props() -> void:
 	for node: Dictionary in area.nodes:
 		var at := area.cell_to_world(node.cell)
 		if node.kind == "green":
-			var plant := _click(at, "[%s] Pick %s" % [Controls.prompt(&"interact"), node.display_name.to_lower()], _on_deposit.bind(node), "deposit:" + node.id)
+			var plant := _click(at, "[%s] %s %s" % [Controls.prompt(&"interact"), node.get("verb", "Pick"), node.display_name.to_lower()], _on_deposit.bind(node), "deposit:" + node.id)
+			var draw: Callable = HairbreadthArt.loose if node.reward == Hairbreadth.BRICK else ColonyRuin.plant
 			for part: String in ["Plant", "Sprout"]:
-				RoundKit.node(plant, part, part + node.id, ColonyRuin.plant.bind(node, part == "Sprout"), Vector3.DOWN * 0.82)
+				RoundKit.node(plant, part, part + node.id, draw.bind(node, part == "Sprout"), Vector3.DOWN * (0.82 if draw == ColonyRuin.plant else 0.97))
 			deposit_clicks[node.id] = plant
 			continue
 		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
