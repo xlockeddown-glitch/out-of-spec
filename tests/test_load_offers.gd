@@ -377,12 +377,39 @@ static func _before_dipstick(farm: Node) -> void:
 	farm.side_state["the_well_that_wandered"].merge({"stage": "settled", "pick": "share"}, true)
 
 
+static func _before_frostline(farm: Node) -> void:
+	_before_birthday(farm)
+	_done(farm, "eight_months_late")
+	farm.side_state["eight_months_late"].merge({"stage": "rung"}, true)
+	if not farm.lab_gates_kept.has("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
+
+
 static func _before_wrong_stone(farm: Node) -> void:
 	for id: String in ["thirsty_probe", "warmly_dispatch", "masa_public_lease", "masa_sticky_catch",
 			"masa_pulling_to_starboard", "masa_silk_in_the_uplink"]:
 		_done(farm, id)
 	_before_chet(farm)
 	_done(farm, "calibrating_chet")
+
+
+static func _before_pim_map(farm: Node) -> void:
+	_before_tune(farm)
+	farm.zones_unlocked.append(OlympusDepth.ZONE)
+static func _before_rope(farm: Node) -> void:
+	_before_tune(farm)
+	_done(farm, TuneQuest.ID)
+	farm.side_state[TuneQuest.ID].merge({"stage": "played", "found": 15}, true)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
+
+
+static func _before_glow(farm: Node) -> void:
+	_before_survey(farm)
+	_done(farm, FizzSurvey.ID)
+	farm.quest_state[FizzSurvey.ID].steps_done = FizzSurvey.STAGES.duplicate()
+	farm.side_state[FizzSurvey.ID].merge({"stage": "chosen", "pick": "four"}, true)
+	if not farm.lab_gate_open("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
 
 
 func _cases() -> Array:
@@ -452,6 +479,10 @@ func _cases() -> Array:
 		["nana_says_its_in_tune", _before_tune, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 		["the_wrong_green_stone", _before_wrong_stone, "chet_stage"],
+		["pims_big_tunnel", _before_pim_map, "somewhere_stage", "done"],
+		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
+		["a_hands_width", _before_rope, "somewhere_stage", "done"],
+		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
 	]
 
 

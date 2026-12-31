@@ -2554,6 +2554,84 @@
           "check": "state_is", "state": "pucker_stage", "is": ["q7"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 150, "decor": "decor_lifeguard_chair", "phone": "I've sent you a lifeguard chair for the dome. Mind your head on the ceiling." }
+    },
+    {
+      "id": "pims_big_tunnel", "kind": "story", "giver": "pim", "title": "Pim's Map of the Big Tunnel", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "colder_said_the_robot"},
+      "offer": {"when": "zone_visited", "zone": "olympus_caves"},
+      "offer_line": "Can you help me map the big tunnel at Olympus? Come see me at the ship before I go hide!",
+      "steps": [
+        {"id": "asked", "text": "Borrow Pim's compass at the Quills' ship before he goes to the gallery.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["asked", "sighted", "found", "fixed", "named"]},
+        {"id": "sighted", "text": "Take six sights at the four chalk marks just inside the Olympus lava tube.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["sighted", "found", "fixed", "named"]},
+        {"id": "found", "text": "At any chalk mark in Olympus, tell Pim where the compass reads wrong.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["found", "fixed", "named"]},
+        {"id": "fixed", "text": "Give Pim the true bearing from Whale to Lunch at any chalk mark in Olympus.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["fixed", "named"]},
+        {"id": "named", "text": "At a chalk mark in Olympus, choose what Pim puts on the map at Whale.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["named"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Our map is up by the way into the tube! Thanks for taking the sights!"}
+    },
+    {
+      "id": "the_frostline_clock", "kind": "story", "giver": "wendell", "title": "The Clock at Frostline Base", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "eight_months_late", "lab_gate": "expedition_permit"},
+      "offer": {"when": "always"},
+      "offer_line": "Could you help me with two timecards? I think the clock at Frostline Base might be off. You won't need to go down the hatch.",
+      "steps": [
+        {"id": "asked", "text": "Read Wendell's timecards in B Shift.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["asked", "read", "trip", "offset", "set", "ahead", "heard", "pair"]},
+        {"id": "read", "text": "Read the clock and radio log west of the notice board at Frostline Base.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["trip", "offset", "set", "ahead", "heard", "pair"]},
+        {"id": "trip", "text": "Work out how many minutes the radio signal takes each way.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["offset", "set", "ahead", "heard", "pair"]},
+        {"id": "offset", "text": "Check whether the base clock is slow, fast, or right.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["set", "ahead", "heard", "pair"]},
+        {"id": "set", "text": "Choose how the crew will keep time at Frostline Base.",
+          "check": "side_stage", "quest": "the_frostline_clock", "is": ["ahead", "heard", "pair"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thanks to you, I can tell when that parcel left. I've filed the times in triplicate."}
+    },
+    {
+      "id": "a_hands_width", "kind": "story", "giver": "nana", "title": "A Hand's Width Too Long", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nana_says_its_in_tune"},
+      "offer": {"when": "zone_visited", "zone": "polar_caps"},
+      "offer_line": "I knitted a rope with flags for the Polar Caps. Will you help me hang it?",
+      "steps": [
+        {"id": "asked", "text": "Ask Nana Bea by the ship for the rope and her steel tape.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["asked", "hung", "why", "worked", "tied"]},
+        {"id": "hung", "text": "Hang the rope at the striped post just inside the Polar Caps.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["hung", "why", "worked", "tied"]},
+        {"id": "why", "text": "Take both readings at the post and explain why the rope is too long.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["why", "worked", "tied"]},
+        {"id": "worked", "text": "Work out how short the cold tape was in millimeters.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["worked", "tied"]},
+        {"id": "tied", "text": "Choose how to take up the slack at the striped post.",
+          "check": "side_stage", "quest": "a_hands_width", "is": ["tied"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I can see the flags in all that snow. Come by for tea when you're home."}
+      },
+      {
+      "id": "thousand_year_glow", "kind": "story", "giver": "fizz", "title": "Glows for a Thousand Years", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nine_out_of_ten", "lab_gate": "expedition_permit"},
+      "offer": {"when": "always"},
+      "offer_line": "The crew at Frostline Base says my lamps are dim. Could you come to Ta-Dah and see what I put on the box?",
+      "steps": [
+        {"id": "asked", "text": "Talk to Fizz at his stand in Ta-Dah.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["asked", "read", "clean", "halved", "lasts", "boxed"]},
+        {"id": "read", "text": "Read the tube and meter by the green lamps south of the dock at Frostline Base.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["read", "clean", "halved", "lasts", "boxed"]},
+        {"id": "clean", "text": "Find how much light comes from the lamp alone.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["clean", "halved", "lasts", "boxed"]},
+        {"id": "halved", "text": "Work out how many years it takes the lamp to get half as bright.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["halved", "lasts", "boxed"]},
+        {"id": "lasts", "text": "Find how many more years the lamp can light the path.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["lasts", "boxed"]},
+        {"id": "boxed", "text": "Choose a new line for Fizz's box over the radio.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["boxed"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put your line on the front! Thanks for helping me get every word right."}
     }
   ],
   "keepsakes": [

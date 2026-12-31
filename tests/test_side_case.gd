@@ -240,6 +240,17 @@ func test_tune_stages_survive_the_book() -> String:
 			return why
 	return ""
 
+func test_frostline_saved_stages() -> String:
+	var rule: SideRules = SideCase.rules("the_frostline_clock")
+	if rule == null or rule.stages() != ["asked", "read", "trip", "offset", "set", "ahead", "heard", "pair"]:
+		return "The Frostline clock needs all five stages and three endings."
+	return ""
+
+func test_flag_rope_stages() -> String:
+	if SideCase.rules("a_hands_width").stages() != ["asked", "hung", "why", "worked", "tied"]:
+		return "Wrong flag rope stages."
+	return ""
+
 func test_no_real_quests() -> String:
 	if SideCase.rules("soup_for_a_spider") == null or SideCase.problem({"soup_for_a_spider": {"stage": "asked"}}, null) != "":
 		return "Missing soup rules or first stage."
@@ -266,4 +277,19 @@ func test_rules_without_their_own_check_refuse() -> String:
 	for act: Array in [["step", "talk"], ["read", 0], ["answer", 6.0], ["choose", "pea"]]:
 		if bare.place_problem(null, "", "ask", act[0], act[1]) != SideCase.words("refused") or SideCase.words("refused") == "":
 			return "A quest without its own check lets '%s' through." % act[0]
+	return ""
+
+
+func test_pims_map_book() -> String:
+	for pick: String in PimMapQuest.PICKS:
+		var why := SideCase.problem({PimMapQuest.ID: {"stage": "named", "pick": pick}}, null)
+		if why != "":
+			return why
+	return "" if SideCase.problem({PimMapQuest.ID: {"stage": "asked", "pick": "rock"}}, null) != "" else "Early note."
+
+
+func test_glow_saved_stages() -> String:
+	var rule := SideCase.rules("thousand_year_glow")
+	if rule == null or rule.stages() != ["asked", "read", "clean", "halved", "lasts", "boxed"]:
+		return "Missing path lamp stages."
 	return ""

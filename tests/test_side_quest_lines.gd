@@ -16,6 +16,9 @@ const ALSO: Dictionary[String, String] = {
 	"the_honest_dipstick": "main_farm",
 	"geralds_thirty": "main_farm",
 	"the_well_that_wandered": "number_nought number_nought_room",
+	"pims_big_tunnel": "main_farm olympus_hub ui/pim_map_ui",
+	"a_hands_width": "polar_hub",
+	"thousand_year_glow": "moon_hub frostline_lamps",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -43,6 +46,9 @@ const BUILT: Dictionary[String, Array] = {
 		["sown_%s", "choose", ["all", "some"]], ["grown_%s", "card", ["all", "some"]], ["posy_%s", "_peas_target", ["all", "some"]]],
 	"the_well_that_wandered": [["see_%s", "build", ["mark", "tip", "shelf", "label", "chalk", "drum", "tank"]]],
 	"the_wrong_green_stone": [["buyer_%s", "done_line", ["lin", "bram", "rick", "roz"]]],
+	"a_hands_width": [["tied_%s", "card", ["knot", "pompom", "pocket"]],
+		["%s", "card", ["knot", "pompom", "pocket"]]],
+	"thousand_year_glow": [["end_%s", "ending", ["years", "half", "boots"]]],
 }
 
 
@@ -74,8 +80,8 @@ func _source(quest: String) -> String:
 
 func test_every_quest_line_has_a_caller() -> String:
 	var quests: Dictionary = DataManager.get_value(&"side_quests", "quests")
-	if quests.size() != 20 or not quests.has_all(SideCase.KEYS):
-		return "Expected all twenty side quests."
+	if quests.size() != SideCase.KEYS.size() or not quests.has_all(SideCase.KEYS):
+		return "The side quests in quests.json and SideCase.KEYS differ."
 	if not quests.has_all(BUILT.keys()):
 		return "A line pattern names a quest that no longer exists."
 	for quest: String in quests:

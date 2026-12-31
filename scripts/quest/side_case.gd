@@ -10,10 +10,15 @@ static var KEYS: Array[String] = [
 	"geralds_thirty", "eight_months_late", "seven_watches", "a_small_cloud", "the_tray_that_stood_still",
 	"soup_for_a_spider", "the_well_that_wandered", "the_honest_dipstick", "colder_said_the_robot",
 	"nana_says_its_in_tune", "soup_for_two", "the_wrong_green_stone",
+	"pims_big_tunnel",
+	"the_frostline_clock",
+	"a_hands_width",
+	"thousand_year_glow",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
 	"the_wrong_green_stone": preload("res://scripts/quest/wrong_stone_quest.gd"),
+	"the_frostline_clock": preload("res://scripts/quest/frostline_clock_quest.gd"),
 	"twelve_hundred_tall": preload("res://scripts/quest/footnote_quests.gd"),
 	"the_hill_breathes": preload("res://scripts/quest/hill_quests.gd"),
 	"geralds_thirty": preload("res://scripts/quest/peas_quest.gd"),
@@ -28,6 +33,9 @@ static var RULES: Dictionary = {
 	"seven_watches": preload("res://scripts/quest/watches_quest.gd"),
 	"colder_said_the_robot": preload("res://scripts/quest/gallery_quests.gd"),
 	"nana_says_its_in_tune": preload("res://scripts/quest/tune_quest.gd"),
+	"pims_big_tunnel": preload("res://scripts/quest/pim_map_quest.gd"),
+	"a_hands_width": preload("res://scripts/quest/flag_rope_quest.gd"),
+	"thousand_year_glow": preload("res://scripts/quest/glow_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

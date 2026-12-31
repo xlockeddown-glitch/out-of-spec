@@ -12,6 +12,8 @@ const VERB_CHECK_DOSE: String = "Check dose" # [PLACEHOLDER]
 const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 
 var shelter_click: Clickable
+var clock_click: Clickable
+var lamp_click: Clickable
 var _hatch_timed_out: bool = false
 
 
@@ -55,6 +57,55 @@ func _pad_look() -> Dictionary:
 
 func _dress_own_props() -> void:
 	FrostlineProps.dress(self, BELT_SPOTS["Shop"], BELT_SPOTS["Hatch"], SHELTER_AT, _spots()["Board"])
+	clock_click = FrostlineClock.dress(self, _clock_in_reach)
+	var lamps := FrostlineLamps.new()
+	lamps.name = "PathLamps"
+	add_child(lamps)
+	var at := GlowQuest.AT + Vector3.UP * 0.75
+	add_child(_label("PATH LAMPS", GlowQuest.AT + Vector3.UP * 2.2))
+	var verb := GlowQuest.line("inspect")
+	lamp_click = _clickable(Clickable.new(), at, Vector3(2.9, 1.6, 1.4), verb, verb, _near_lamps)
+	lamp_click.rotation_degrees.y = 34
+	(lamp_click.get_child(0) as CollisionShape3D).position.x = 0.55
+	lamp_click.clicked.connect(func() -> void:
+		if not _near_lamps():
+			_toast(GlowQuest.line("near"))
+		elif GameState.side_state[GlowQuest.ID].stage == "":
+			_toast(GlowQuest.line("printed"))
+		else:
+			GlowQuest.open(self, true))
+
+
+func _near_lamps() -> bool:
+	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
+		and Vector2(walker.position.x - GlowQuest.AT.x, walker.position.z - GlowQuest.AT.z).length() <= GlowQuest.tune().reach_m
+
+
+func _clock_in_reach() -> bool:
+	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
+		and Vector2(walker.position.x - FrostlineClock.AT.x, walker.position.z - FrostlineClock.AT.z).length() <= REACH_M
+
+
+func _nearby_pick() -> Clickable:
+	for pick: Clickable in [clock_click, lamp_click]:
+		if pick != null and Clickable.hovered in [null, pick] and not RoverController.input_blocked \
+				and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(pick):
+			return pick
+	return super._nearby_pick()
+
+
+# Anchor the prompt over the cap, clear of the hands. Repeat the handwriting at HUD size.
+func _update_verb_prompt(pick: Clickable) -> void:
+	if pick == null or pick != clock_click or not _can_prompt(pick) or camera == null:
+		super(pick)
+		return
+	var at := clock_click.global_position + Vector3.UP * 2.1
+	var writing := get_node_or_null("FrostlineClock/Note/Writing") as Label3D
+	var tail := ""
+	if writing != null:
+		at = writing.global_position + Vector3.UP * 3.45
+		tail = "\n" + writing.text
+	_verb_prompt.point_at(camera.unproject_position(at), pick.verb, &"interact", tail)
 
 
 func _build_drifters() -> void:

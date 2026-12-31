@@ -23,6 +23,7 @@ var _said: Array = []  # The lines this page shows, as printed.
 var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
 var _before: Control
+var _wide: bool
 
 ## Only a guessed angle steps. The two observations never move.
 class Pictures extends Control:
@@ -199,10 +200,18 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	var column := FieldPanel.stack(FieldPanel.ring_room(_scroll), 14)
-	_lines = FieldPanel.stack(column, 8)
+	_wide = quest == FlagRopeQuest.ID
+	var room := FieldPanel.ring_room(_scroll)
+	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
+	_lines = FieldPanel.stack(column, 4 if _wide else 8)
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
+	if _wide:
+		room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_shell.title.add_theme_font_size_override(&"font_size", 32)
 	get_viewport().size_changed.connect(_fit)
 	GameSettings.bus().phone_changed.connect(_fit)
 	GameState.side_changed.connect(_refresh)
@@ -216,6 +225,8 @@ func _ready() -> void:
 
 ## Room kept clear between the card and the phone's edge.
 const PHONE_GAP: float = 28.0
+## The least room in which the wide card can show its words and keys side by side.
+const WIDE_ROOM: float = 800.0
 
 ## The phone drawn beside this card, or null when there is none. On the farm the world is
 ## a SubViewport and the phone sits in the HUD above it, so look from the viewport up
@@ -240,6 +251,25 @@ func _phone_right() -> float:
 func _fit() -> void:
 	var size: Vector2 = get_viewport().get_visible_rect().size
 	var center: Control = _shell.panel.get_parent()
+	if _wide:
+		# Canvas units normally shrink with the whole HUD. Keep a key at least 48 screen pixels tall.
+		var host: Control = center.get_parent()
+		var zoom := maxf(minf(1, size.y / 600), 0.8 / get_viewport().get_screen_transform().get_scale().y)
+		host.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+		host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		host.scale = Vector2.ONE * zoom
+		host.size = size / zoom
+		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
+		# card then lies over the phone until it is closed.
+		var beside: float = _phone_right()
+		if host.size.x * beside < WIDE_ROOM:
+			beside = 1.0
+		center.anchor_right = beside
+		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
+		_scroll.custom_minimum_size.y = minf(310, host.size.y - 226)
+		# On a short screen the keys start at the top, so long words beside them never push them out of view.
+		_actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER if _scroll.custom_minimum_size.y >= 310 else Control.SIZE_SHRINK_BEGIN
+		return
 	var right: float = _phone_right()
 	center.anchor_right = right
 	# The card sits beside the phone, so it has the width that is left, not the whole screen.
@@ -282,7 +312,7 @@ func _refresh() -> void:
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
-	FieldPanel.set_lines(_lines, lines, "", 22)
+	FieldPanel.set_lines(_lines, lines, "", 18 if _wide else 22)
 	if card.has("gauge"):
 		if not _gauge:
 			_gauge = LotGauge.new()
@@ -365,12 +395,17 @@ func _refresh() -> void:
 		var unit := ScopeTheme.label(PlayerText.glue(card.unit), ScopeTheme.TEAL, 24)
 		unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # A label that wraps asks for no width in a row.
 		entry.add_child(unit)
-		var pad := HFlowContainer.new()
+		var pad: Container = GridContainer.new() if _wide else HFlowContainer.new()
 		_actions.add_child(pad)
+		if _wide:
+			# Two rows of six leave the whole keypad in view on a phone.
+			pad.columns = 6
+			_number.custom_minimum_size = Vector2(112, 62)
+			pad.add_theme_constant_override(&"h_separation", 6)
 		for digit: String in "1234567890.-":
 			_button(pad, digit, func() -> void: _number.text += digit)
-		_button(pad, SideCase.words("clear"), _number.clear)
-		_button(_actions, SideCase.words("answer"), _answer)
+		_button(entry if _wide else pad, SideCase.words("clear"), _number.clear)
+		_button(entry if _wide else _actions, SideCase.words("answer"), _answer)
 	elif action in [&"side_step", &"side_read", &"side_answer", &"side_choose"]:
 		for arg: Variant in choices:
 			if arg is String and arg == "later" and Structures.Lots.ROWS.has(quest):
@@ -380,7 +415,13 @@ func _refresh() -> void:
 				_button(_actions, choices[arg], _send.bind(action, arg))
 	for caption: String in extra:
 		_button(_actions, caption, _press_extra.bind(extra[caption]))
-	if Structures.Lots.ROWS.has(quest):
+	if _wide:
+		for stop: Control in _stops:
+			stop.custom_minimum_size = stop.custom_minimum_size.max(Vector2(62, 62))
+			stop.add_theme_font_size_override(&"font_size", 19)
+			if stop is Button and stop.get_parent() == _actions:
+				stop.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if _wide or Structures.Lots.ROWS.has(quest):
 		# A transparent center still lets a shadow tint the words underneath.
 		var ring := ScopeTheme.focus_box()
 		ring.shadow_size = 0

@@ -217,6 +217,9 @@ func test_nana_sends_us_from_the_ship_to_the_cave() -> String:
 	for step: String in ["heard", "apart", "one", "two", "three", "played"]:
 		if QuestGuide.place_of("nana_says_its_in_tune", step) != ("nana_home" if step == "heard" else "nana_cave"):
 			return "Lost Nana's tubes at " + step
+	for step: String in ["asked", "hung", "why", "worked", "tied"]:
+		if QuestGuide.place_of("a_hands_width", step) != ("nana_home" if step == "asked" else "polar_pad"):
+			return "Lost Nana's rope at " + step
 	return ""
 
 
@@ -231,6 +234,15 @@ func test_every_survey_step_leads_back_to_the_shuttle() -> String:
 	for step: String in ["asked", "seen", "shuffled", "tasted", "judged", "chosen"]:
 		if QuestGuide.place_of("nine_out_of_ten", step) != "shuttle_terminal":
 			return "Missing the way back to Ta-Dah for " + step
+	return ""
+
+
+func test_frostline_sends_us_from_b_shift_to_the_shuttle() -> String:
+	if QuestGuide.place_of(FrostlineClockQuest.ID, "asked") != "b_shift_hatch":
+		return "Wendell should be in B Shift."
+	for step: String in ["read", "trip", "offset", "set"]:
+		if QuestGuide.place_of(FrostlineClockQuest.ID, step) != "shuttle_terminal":
+			return "The trip should start at the shuttle."
 	return ""
 
 
@@ -629,3 +641,17 @@ func _not_now(ui: QuestsUI) -> String:
 	GameSettings.set_show_the_way(false)
 	QuestPin.refresh()
 	return "" if _with_button(ui).is_empty() else "With Show the way off nothing is suggested."
+
+
+func test_pims_map_stays_in_olympus_after_the_ship() -> String:
+	for step: String in PimMapQuest.STAGES:
+		if QuestGuide.place_of(PimMapQuest.ID, step) != ("quill_ship" if step == "asked" else "olympus_pad"):
+			return "Lost the way at " + step
+	return ""
+
+
+func test_glow_uses_the_shuttle_for_both_moons() -> String:
+	for step: String in GlowQuest.STAGES:
+		if QuestGuide.place_of(GlowQuest.ID, step) != "shuttle_terminal":
+			return "Missing shuttle directions for " + step
+	return ""

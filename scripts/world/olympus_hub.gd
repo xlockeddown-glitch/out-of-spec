@@ -62,6 +62,7 @@ func _build_zone() -> void:
 		_draw_sign()
 		_build_hub_decor()
 		OlympusCrawl.build_hub_hatch(_decor)
+		_decor.add_child(PimChalk.new())
 		_rover.get_parent().add_child(CampProps.new(OlympusDepth.ZONE))
 	_add_scatter()
 
@@ -143,7 +144,10 @@ func _olympus_near() -> Dictionary:
 		return { "kind": SIGN, "id": "" }
 	if OlympusCrawl.near_hub_hatch(at):
 		return { "kind": CRAWL, "id": "" }
-	return _camp_near()
+	var camp := _camp_near()
+	if not camp.is_empty():
+		return camp
+	return PimChalk.near(at)
 
 
 ## The suit's cooling, told in the log when the player comes in, every HEAT_STEP percent, and when
@@ -200,6 +204,8 @@ func _place_marker() -> void:
 
 
 func _hub_verb(target: Dictionary) -> String:
+	if target.get("kind") == "chalk":
+		return PimMapQuest.line("board") if target.id == PimChalk.BOARD else PimMapQuest.line("use").format({"mark": PimMapQuest.tune().marks[target.id]})
 	if target.get("kind", "") == CRAWL:
 		return "Climb into the vent crawl" if _crawl_problem() == "" else ""
 	return super._hub_verb(target)
@@ -224,6 +230,8 @@ func _prepare_crawl() -> void:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		"chalk":
+			PimMapUI.show_page(self, target.id)
 		CRAWL:
 			_go_crawl()
 		SIGN:

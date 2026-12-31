@@ -18,6 +18,7 @@ var _message: Label
 var _read: Button
 var _close: Button
 var _check: Button
+var _map: Button
 var _answers := VBoxContainer.new()
 var _dials: Array[CurioWheels] = []
 var _stops: Array[Button] = []
@@ -70,6 +71,8 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	column.add_child(header)
 	_label(header, line("title"), ScopeTheme.INK, 34)
+	_map = _button(header, "close", _ask_about_map)
+	_map.text = PimMapQuest.line("verb")
 	_close = _button(header, "close", close)
 	_close.custom_minimum_size.x = 140
 	var paper := PanelContainer.new()
@@ -100,6 +103,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	GameState.breakfast_changed.connect(_refresh)
 	GameState.curios_changed.connect(_refresh)
+	GameState.side_changed.connect(_refresh)
 	GameClock.day_started.connect(_new_day)
 	GameClock.guest_time_shown.connect(_new_day)
 	_refresh()
@@ -125,6 +129,8 @@ func _button(parent: Control, key: String, action: Callable) -> Button:
 
 
 func _fit() -> void:
+	if not is_inside_tree():
+		return
 	var extent := get_viewport().get_visible_rect().size
 	_panel.size = Vector2(1080, 760 if _answers.visible else 440).min(extent - Vector2(24, 24))
 	_panel.position = (extent - _panel.size) / 2
@@ -166,6 +172,7 @@ func _refresh() -> void:
 	_read.visible = not _readings[1].visible
 	_read.text = line("read_first" if _stage == "offered" else "read_next")
 	_answers.visible = _stage == "read_two"
+	_map.visible = PimMapQuest.can_ask(GameState)
 	_stops.clear()
 	if _read.visible:
 		_stops.append(_read)
@@ -173,6 +180,8 @@ func _refresh() -> void:
 		for dial: CurioWheels in _dials:
 			_stops.append_array(dial.keys)
 		_stops.append(_check)
+	if _map.visible:
+		_stops.append(_map)
 	_stops.append(_close)
 	if changed:
 		_message.text = ""
@@ -182,6 +191,15 @@ func _refresh() -> void:
 			_message.text = PlayerText.glue(BreakfastCase.verdict())
 		_stops[0].grab_focus()
 	_fit()
+
+
+## Pim's map is offered from the log too, so an unfinished log never hides it.
+func _ask_about_map() -> void:
+	var scene := get_parent()
+	_closing = true
+	scene.remove_child(self)  # first, so this page gives the controls back before the map takes them
+	queue_free()
+	PimMapUI.show_page(scene)
 
 
 func _ask() -> void:
