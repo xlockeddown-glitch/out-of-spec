@@ -6,12 +6,13 @@ extends RefCounted
 
 const BODY: String = "res://assets/voxels_cute/remote_operator.glb"
 const WEAR: String = "res://assets/voxels_cute/operator_wear.glb"
+const PONCHO: String = "res://assets/voxels_cute/operator_poncho.glb"
 const SIDES: Array[String] = ["_l", "_r"]
 ## The light edge, and how much of the material's own color it takes. [PLACEHOLDER]
 const EDGE: float = 0.55
 const EDGE_TINT: float = 0.25
 
-## Part name -> its mesh and its joint, read once from both models.
+## Part name -> its mesh and its joint, read once from the models.
 static var _parts: Dictionary[String, Dictionary] = {}
 
 
@@ -43,7 +44,7 @@ static func edged(material: StandardMaterial3D) -> StandardMaterial3D:
 
 static func _all() -> Dictionary[String, Dictionary]:
 	if _parts.is_empty():
-		for path: String in [BODY, WEAR]:
+		for path: String in [BODY, WEAR, PONCHO]:
 			var model: Node = (load(path) as PackedScene).instantiate()
 			for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 				var piece := node as MeshInstance3D

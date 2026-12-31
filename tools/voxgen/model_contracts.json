@@ -2321,6 +2321,15 @@
     "triangle_budget": 30000
   },
   "mug_ring": {"root": "mug_ring", "parts": ["stain"], "min": [-2.5, 0.0, -2.5], "max": [2.5, 1.0, 2.5], "sha256": "ee42dd0d151a57967cf69f6d7d04889e502e2f94cc7d3c720ca554a0f84f4a5e", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3000},
+  "operator_poncho": {
+    "root": "operator_poncho",
+    "parts": ["poncho_back", "poncho_front", "poncho_l", "poncho_lap", "poncho_r"],
+    "min": [-0.519601, 0.365206, -0.338971],
+    "max": [0.525808, 1.0008, 0.2802],
+    "sha256": null,
+    "unit": 1,
+    "triangle_budget": 9000
+  },
   "ore_fissure": {
     "root": "ore_fissure",
     "parts": [
