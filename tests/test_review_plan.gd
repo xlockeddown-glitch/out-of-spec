@@ -117,7 +117,7 @@ func test_every_fifth_comes_to_you_and_the_panel_counts_down() -> String:
 		var proposal: Dictionary = _job(gs)
 		if proposal.get("look", "") != ReviewPlan.LOOK_SAMPLE or gs.cal_log.size() != count + 4:
 			return "The fifth waits for a player: %s" % proposal
-		if _said(gs, "JIG-3 (Trellis TR-1): Proposal 1. Rover Tire Gauge. PASS. It is this one's turn") != 1:
+		if _said(gs, "JIG-3 (Trellis TR-1): My result for the Rover Tire Gauge is PASS. This is proposal 1, and it is this one's turn") != 1:
 			return "The phone says why: %s" % [gs.phone_log.slice(-2)]
 		if _answer(gs, true, GUEST) != "" or gs.cal_log.back()["signed_by"] != GUEST or ReviewPlan.next_look(gs.robots[ROBOT]) != 5:
 			return "Signed by whoever looked, and the count starts again."
@@ -133,7 +133,7 @@ func test_a_good_rejection_tightens_and_five_good_ones_loosen() -> String:
 			return problem
 		if _plan(gs)["level"] != ReviewPlan.TIGHTENED or _plan(gs)["last"] != [false]:
 			return "Normal to tightened, and the second reading is no sample: %s" % _plan(gs)
-		if _said(gs, "Review plan: tightened, 1 in 2. Cause: your rejection of proposal 1. It was a good rejection.") != 1:
+		if _said(gs, "My review plan is now tightened, 1 in 2. The reason is that you rejected proposal 1, and you were right to.") != 1:
 			return "One line says so: %s" % [gs.phone_log.slice(-6)]
 		problem = _looks(gs, 4)
 		if problem != "" or _plan(gs)["level"] != ReviewPlan.TIGHTENED:
@@ -141,7 +141,7 @@ func test_a_good_rejection_tightens_and_five_good_ones_loosen() -> String:
 		problem = _look(gs, true)
 		if problem != "" or _plan(gs)["level"] != ReviewPlan.NORMAL:
 			return "Five are: %s %s" % [problem, _plan(gs)]
-		return "" if _said(gs, "Review plan: normal, 1 in 5. Cause: proposal") == 1 else "And it says so.")
+		return "" if _said(gs, "My review plan is now normal, 1 in 5. The reason is that proposal") == 1 else "And it says so.")
 
 
 func test_ten_good_ones_reduce_and_one_good_rejection_ends_that() -> String:
@@ -185,7 +185,7 @@ func test_a_needless_rejection_moves_nothing() -> String:
 					problem = _look(gs, false)
 			if problem != "" or _plan(gs)["level"] != level or _plan(gs)["run"] != run or _plan(gs)["rejects"] != 0 or gs.skill_xp("calibration") != xp:
 				return "%s: %s %s" % [level, problem, _plan(gs)]
-		return "" if _said(gs, "Review plan:") == 0 else "Nothing to say.")
+		return "" if _said(gs, "My review plan is now") == 0 else "Nothing to say.")
 
 
 func test_two_good_rejections_while_tightened_lose_the_plan() -> String:
@@ -256,7 +256,7 @@ func test_a_fail_comes_to_you_before_anything_is_adjusted() -> String:
 			var error: float = gs.get_sensor(TARGET).error
 			if proposal.get("look", "") != ReviewPlan.LOOK_FAIL or proposal["verdict"] != CalUncertainty.FAIL or gs.cal_log.size() != count:
 				return "A fail waits for a player: %s" % proposal
-			if not is_equal_approx(error, 1.5 * gs.get_sensor(TARGET).mpe) or _said(gs, "Out of tolerance, so you see it before I adjust anything.") != 1:
+			if not is_equal_approx(error, 1.5 * gs.get_sensor(TARGET).mpe) or _said(gs, "It is out of tolerance, so I want you to see it before I adjust anything.") != 1:
 				return "Nothing is adjusted yet, and it says why it came."
 			if not "found it out of tolerance" in "\n".join(PackedStringArray(JigCardUI.lines(gs, proposal))):
 				return "So does the card."
@@ -277,7 +277,7 @@ func test_a_fail_comes_to_you_before_anything_is_adjusted() -> String:
 		_job(gs, 1.5)
 		var count: int = gs.cal_log.size()
 		_tick(gs, GameClock.elapsed_days + JigProposal.LAPSE_DAYS)
-		return "" if gs.cal_log.size() == count + 1 and not gs.cal_log.back().has("signed_by") and _said(gs, "Not looked at, so I signed it") == 1 \
+		return "" if gs.cal_log.size() == count + 1 and not gs.cal_log.back().has("signed_by") and _said(gs, "so I signed it") == 1 \
 			else "Unanswered, it is signed like the rest.")
 
 
@@ -358,7 +358,7 @@ func test_an_absent_player_is_no_worse_off_than_with_signs_alone() -> String:
 			var before: Dictionary = _plan(gs).duplicate(true)
 			results[how] = _days_alone(gs, 24)
 			if how != ReviewPlan.HOW_ALONE:
-				if _said(gs, "Not looked at, so I signed it like the rest.") < 2:
+				if _said(gs, "so I signed it like the rest.") < 2:
 					return "Looks were offered: %s" % [gs.phone_log.slice(-4)]
 				var after: Dictionary = _plan(gs)
 				if after["level"] != before["level"] or after["last"] != [] or after["run"] != 0 or after["rejects"] != 0:
@@ -462,7 +462,7 @@ func test_a_look_it_may_not_sign_is_given_back() -> String:
 					gs._robots_before_morning(GameClock.get_day_index() + 1)
 				else:
 					_tick(gs, proposal["read_at"] + JigProposal.LAPSE_DAYS)
-				if _said(gs, "so I signed it") != 0 or _said(gs, "Proposal %d withdrawn. Rover Tire Gauge. I did not sign it. " % proposal["number"]) != 1:
+				if _said(gs, "so I signed it") != 0 or _said(gs, "I have withdrawn proposal %d for the Rover Tire Gauge, and I did not sign it. " % proposal["number"]) != 1:
 					return "It says what is true: %s" % [gs.phone_log.slice(-3)]
 				if gs.cal_log.size() != count or not gs.robot_proposals.is_empty() or ReviewPlan.next_look(gs.robots[ROBOT]) != 1:
 					return "Nothing signed, and the look stays due: %s" % _plan(gs)
@@ -487,11 +487,11 @@ func test_a_night_before_the_second_reading_says_so() -> String:
 		# Set to ask meanwhile, the second reading simply comes in the morning.
 		gs.set_robot_card_signing(ROBOT, 0, ReviewPlan.HOW_ASK)
 		gs._robots_before_morning(GameClock.get_day_index() + 1)
-		if gs.robot_proposals.get(ROBOT, {}).get("state", "") != JigProposal.READING or _said(gs, "Nobody tapped") != 0:
+		if gs.robot_proposals.get(ROBOT, {}).get("state", "") != JigProposal.READING or _said(gs, "Nobody answered") != 0:
 			return "Somebody did tap: %s" % [gs.phone_log.slice(-2)]
 		gs.set_robot_card_signing(ROBOT, 0, ReviewPlan.HOW_PLAN)
 		gs._robots_before_morning(GameClock.get_day_index() + 1)
-		if _said(gs, "Not looked at") != 0 or _said(gs, "Rejected, and the day ended before anyone could see my second reading.") != 1:
+		if _said(gs, "Nobody looked at") != 0 or _said(gs, "the day ended before anyone could see my second reading.") != 1:
 			return "Somebody did look: %s" % [gs.phone_log.slice(-3)]
 		if gs.cal_log.size() != count + 1 or gs.cal_log.back().has("signed_by") or not gs.robot_proposals.is_empty() or _plan(gs) != before:
 			return "Signed by the robot, and the plan stays: %s" % _plan(gs)
@@ -522,7 +522,7 @@ func test_a_waiting_look_ends_cleanly() -> String:
 			var count: int = gs.cal_log.size()
 			var number: int = gs.robot_proposals[ROBOT]["number"]
 			_tick(gs, GameClock.elapsed_days + 0.01)
-			if gs.robot_proposals.get(ROBOT, {}).get("number", 0) == number or _said(gs, "Proposal %d withdrawn." % number) != 1:
+			if gs.robot_proposals.get(ROBOT, {}).get("number", 0) == number or _said(gs, "I have withdrawn proposal %d" % number) != 1:
 				return "It is taken back with one line: %s" % [gs.phone_log.slice(-2)]
 			if gs.cal_log.size() != count or _plan(gs)["last"] != []:
 				return "Nothing signed, nothing judged."
@@ -531,7 +531,7 @@ func test_a_waiting_look_ends_cleanly() -> String:
 			if ReviewPlan.next_look(gs.robots[ROBOT]) != 1:
 				return "The next one is the look instead: %s" % _plan(gs)
 			if what in ["calibrated", "robot"]:
-				return "" if _said(gs, "Another robot" if what == "robot" else "A human") == 1 else "It says who."
+				return "" if _said(gs, "because another robot" if what == "robot" else "because a human") == 1 else "It says who."
 			# The trouble over, the card still has its turn.
 			gs.set_tag_out(TARGET, false)
 			gs.suspect_units.erase(standard)
@@ -548,7 +548,7 @@ func test_a_unit_that_leaves_service_takes_its_look_along() -> String:
 		_sample(gs)
 		gs.robot_proposals[ROBOT]["target"] = "rover_tire_pressure@gone"
 		_tick(gs, GameClock.elapsed_days + 0.01)
-		return "" if gs.robot_proposals.is_empty() and _said(gs, "no longer in service") == 1 else "Taken back: %s" % [gs.phone_log.slice(-2)])
+		return "" if gs.robot_proposals.is_empty() and _said(gs, "no longer in use") == 1 else "Taken back: %s" % [gs.phone_log.slice(-2)])
 
 
 func test_two_robots_never_offer_the_same_unit_twice() -> String:

@@ -6,31 +6,31 @@
     "3": "Jig-3"
   },
   "grade_text": {
-    "1": "Works as Jig-1: it fetches and waters. It does not calibrate.",
+    "1": "Works as Jig-1: it fetches and waters, but it does not calibrate.",
     "2": "Works as Jig-2: it proposes a calibration and waits for your signature.",
     "3": "Works as Jig-3: it signs its own routine calibrations, and some of them come to you.",
-    "alone": "Works as Jig-3 without a review plan: it signs its own routine calibrations, and nobody looks."
+    "alone": "Works as Jig-3 without a review plan: it signs its own routine calibrations, and nobody checks them."
   },
-  "how": "Accept a PASS only if the as-found error, plus or minus, is within √(MPE² − U²), the readings have stopped changing, and the standard is good on the day you sign. From that limit up to the MPE is the guard band. An error in there is too close to call: INDETERMINATE.",
+  "how": "Accept a PASS only if three things are true. The as-found error, plus or minus, is within √(MPE² − U²). The readings have stopped changing. The standard is good on the day you sign. From that limit up to the MPE is the guard band. An error in there is too close to call, so the card should say INDETERMINATE.",
   "proposed": [
-    "Proposal {number}. {unit}. {verdict}. Awaiting human. I will wait. I am waiting.",
-    "Proposal {number}. {unit}. {verdict}. Tap to confirm?",
-    "Proposal {number}. {unit}. {verdict}. I am confident. I was built confident."
+    "I have checked the {unit} against its standard, and my result is {verdict}. This is proposal {number}. I will wait here until a human looks at it.",
+    "My result for the {unit} is {verdict}. This is proposal {number}. Would you look at it and sign it, please?",
+    "Proposal {number} is ready. My result for the {unit} is {verdict}. I am confident about it, but I was built to be confident about everything."
   ],
-  "accepted": "Signed. Thank you for your signature. It was very human.",
-  "differs": "The record says {result}. My card said {verdict}. We both agreed to it.",
-  "rejected_well": "Rejection logged. Reading again, slowly. It was a good rejection.",
-  "rejected": "Rejection logged. Reading again, per human caution. No feelings were recorded, as none are installed.",
-  "lapsed": "Proposal {number} lapsed. {unit}. Nobody tapped. I have stopped waiting.",
-  "withdrawn_unit": "Proposal {number} withdrawn. A human calibrated the {unit} first. I saw.",
-  "withdrawn_robot": "Proposal {number} withdrawn. Another robot calibrated the {unit} first. We have spoken.",
-  "withdrawn_bad_standard": "Proposal {number} withdrawn. The {standard} is not fit to sign against today, so my reading is history.",
-  "withdrawn_standard": "Proposal {number} withdrawn. The {standard} has a new certificate, so my reading is history.",
-  "withdrawn_changed": "Proposal {number} withdrawn. The {unit} is calibrated against another standard now, so my reading is history.",
-  "withdrawn_tagged": "Proposal {number} withdrawn. The {unit} is tagged DO NOT USE. I did not use it.",
-  "withdrawn_gone": "Proposal {number} withdrawn. The unit is no longer in service.",
-  "declined": "I decline to propose. This is the safest I have ever been.",
-  "overridden": "Safety interlock bypassed. Accepting all readings enthusiastically. Logging disclaimer.",
+  "accepted": "Thank you for signing. You have very human handwriting.",
+  "differs": "The record says {result}, but my card said {verdict}, and we both agreed to it. I think we should both read more slowly.",
+  "rejected_well": "You were right to reject that one. I will read it again, more slowly this time.",
+  "rejected": "You rejected it, so I will read it again. My feelings are not hurt, because nobody has installed any.",
+  "lapsed": "Nobody answered proposal {number} for the {unit}, so I have stopped waiting.",
+  "withdrawn_unit": "I have withdrawn proposal {number}, because a human calibrated the {unit} first.",
+  "withdrawn_robot": "I have withdrawn proposal {number}, because another robot calibrated the {unit} first. We have had a talk about it.",
+  "withdrawn_bad_standard": "I have withdrawn proposal {number}. The {standard} is not fit to use today, so my reading does not count.",
+  "withdrawn_standard": "I have withdrawn proposal {number}. The {standard} has a new certificate, so my old reading does not count any more.",
+  "withdrawn_changed": "I have withdrawn proposal {number}. The {unit} is calibrated against another standard now, so my old reading does not count any more.",
+  "withdrawn_tagged": "I have withdrawn proposal {number}, because the {unit} is tagged DO NOT USE.",
+  "withdrawn_gone": "I have withdrawn proposal {number}, because that instrument is no longer in use.",
+  "declined": "I will not make a proposal. I cannot take a good reading right now, and saying so is the safest thing I have done all week.",
+  "overridden": "My safety interlock is overridden, so I will accept every reading, and gladly. I have written down that this was not my idea.",
   "closed": "That proposal is no longer open.",
   "signing": {
     "ask": "ASKS EVERY TIME",
@@ -40,31 +40,31 @@
   "signing_done": {
     "ask": "It asks you every time.",
     "plan": "It works alone, and some readings come to you.",
-    "alone": "It signs alone. Nobody looks."
+    "alone": "It signs alone, and nobody checks."
   },
   "plan_level": {
     "normal": "normal, 1 in {n}",
     "tightened": "tightened, 1 in {n}",
     "reduced": "reduced, 1 in {n}",
-    "asks": "lost for now, asks every time"
+    "asks": "lost for now, so it asks every time"
   },
   "plan_now": "Review plan: {level}. Next look in {next}.",
-  "plan_now_asks": "Review plan: {level}. Calibrate its grip and joint encoder and it gets the plan back.",
-  "plan_last_switch": "Last switch: {why}",
-  "plan_switched": "Review plan: {level}. Cause: {why}",
-  "plan_lost": "Two good rejections in a row, so I will ask you every time for now. Please calibrate my grip and my joint encoder, and look at my condition at the fabrication bench. Then I get the plan back.",
+  "plan_now_asks": "Review plan: {level}. Calibrate its grip and joint encoder, and it gets the plan back.",
+  "plan_last_switch": "It last changed because {why}",
+  "plan_switched": "My review plan is now {level}. The reason is that {why}",
+  "plan_lost": "You were right to reject two of my readings in a row, so I will ask you every time for now. Please calibrate my grip and my joint encoder, and look at my condition at the fabrication bench. Then I get the review plan back.",
   "plan_why": {
-    "rejected": "your rejection of proposal {number}. It was a good rejection.",
-    "accepted": "proposal {number} made {good} in a row, looked at and accepted.",
-    "lost": "two good rejections in a row. The second was proposal {number}.",
-    "calibrated": "its own grip and joint encoder are calibrated."
+    "rejected": "you rejected proposal {number}, and you were right to.",
+    "accepted": "proposal {number} was number {good} in a row that you looked at and accepted.",
+    "lost": "you were right to reject two in a row. The second was proposal {number}.",
+    "calibrated": "the grip and the joint encoder are calibrated."
   },
   "plan_look": {
-    "sample": "Proposal {number}. {unit}. {verdict}. It is this one's turn to be looked at. The rest of my work goes on.",
-    "guard_band": "Proposal {number}. {unit}. {verdict}. Too close to call, so this one is yours.",
-    "fail": "Proposal {number}. {unit}. {verdict}. Out of tolerance, so you see it before I adjust anything.",
-    "second": "Proposal {number}. {unit}. {verdict}. This is the second reading. I took my time.",
-    "asks": "Proposal {number}. {unit}. {verdict}. I ask every time for now."
+    "sample": "My result for the {unit} is {verdict}. This is proposal {number}, and it is this one's turn to be looked at. I will carry on with the rest of my work.",
+    "guard_band": "My result for the {unit} is {verdict}. This is proposal {number}. It is too close to call, so I leave this one to you.",
+    "fail": "My result for the {unit} is {verdict}. This is proposal {number}. It is out of tolerance, so I want you to see it before I adjust anything.",
+    "second": "I have read the {unit} a second time, and I took my time. My result is {verdict}. This is proposal {number}.",
+    "asks": "My result for the {unit} is {verdict}. This is proposal {number}. I ask you every time for now."
   },
   "plan_card": {
     "sample": "Why you see it: it is this one's turn in the review plan.",
@@ -73,10 +73,10 @@
     "second": "Why you see it: it is the second reading, after a rejection.",
     "asks": "Why you see it: the robot asks every time for now."
   },
-  "plan_rejected": "Rejection logged. Reading again, slowly.",
-  "plan_unseen": "Proposal {number}. {unit}. Not looked at, so I signed it like the rest. The review plan stays as it is.",
-  "plan_unseen_second": "Proposal {number}. {unit}. Rejected, and the day ended before anyone could see my second reading. I read again, slowly, and signed that one by myself.",
-  "plan_refused": "Proposal {number} withdrawn. {unit}. I did not sign it. {reason}",
+  "plan_rejected": "You rejected it, so I will read it again, more slowly this time.",
+  "plan_unseen": "Nobody looked at proposal {number} for the {unit}, so I signed it like the rest. The review plan stays as it is.",
+  "plan_unseen_second": "You rejected proposal {number} for the {unit}, and the day ended before anyone could see my second reading. I read it again, slowly, and signed that one by myself.",
+  "plan_refused": "I have withdrawn proposal {number} for the {unit}, and I did not sign it. {reason}",
   "plan_audit": "Review plan in force (credited, not a finding). {plans}",
   "plan_audit_robot": "{robot}: {level}. {accepted} of the last {looks} samples accepted.",
   "plan_audit_none": "{robot}: {level}. No samples looked at yet."
