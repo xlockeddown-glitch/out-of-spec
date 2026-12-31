@@ -202,7 +202,7 @@ const MAY_REPEAT: Dictionary[String, Array] = {
 	"Floor 3, Mrs. Bell's case": ["elevator/site/meeting/f3/title", "elevator/site/meeting/bell/title"],
 	"This is the air we pay for. The tap by the door is the other kind.": ["elevator/hints/order/room", "elevator/hints/sheet/room"],
 	"Your bottom reading and your top one are {minutes} minutes apart. The sky moved.": ["elevator/hints/order/late", "elevator/hints/sheet/late"],
-	"Needs %s CR; the wallet holds %s.": ["showpieces/seller/short", "show_tarantulas/lines/short"],
+	"That costs %s CR. You have %s CR.": ["showpieces/seller/short", "show_tarantulas/lines/short"],
 	"Lava Tubes": ["zones/zones/0/name", "quest_places/places/tunnel_pad/name"],
 	"Flooded Aquifer": ["zones/zones/1/name", "quest_places/places/aquifer_pad/name"],
 	"Polar Ice Caves": ["zones/zones/3/name", "quest_places/places/ice_pad/name"],

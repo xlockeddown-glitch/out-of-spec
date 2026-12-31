@@ -193,7 +193,7 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		return "Started with full hands."
 	farm._fish_bites.clear()
 	var first := farm.core_start(0, 3, 0, ME, -17)
-	if not first.ok or not walkers.hands_busy(ME) or farm.pole_start("") != "Free your hands first.":
+	if not first.ok or not walkers.hands_busy(ME) or farm.pole_start("") != "Finish what you're doing first.":
 		return "Hands were not reserved."
 	var held: Dictionary = farm._core_turns[ME]
 	var earliest: int = held.from

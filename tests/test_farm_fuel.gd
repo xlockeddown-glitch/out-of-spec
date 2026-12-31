@@ -451,7 +451,7 @@ func test_a_cold_proving_run_needs_a_little_more_than_one_can() -> String:
 	var reason: String = FarmPumpUI.button_states(gs, who)[&"prove"]["reason"]
 	var reply: Dictionary = gs.prove_pump_meter(who)
 	var problem: String = ""
-	if not is_equal_approx(FarmFuel.ambient_temp_c(GameClock.get_hour()), 7.0) or not reason.contains("a little more") \
+	if not is_equal_approx(FarmFuel.ambient_temp_c(GameClock.get_hour()), 7.0) or not reason.contains("a little too low") \
 			or reply["ok"] or reply["reason"] != reason or not gs.farm_fuel_proving.is_empty():
 		problem = "At 7 °C the panel and host must explain the shortfall: %s / %s" % [reason, reply]
 	gs.farm_fuel_tank = 11.0

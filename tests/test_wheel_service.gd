@@ -137,7 +137,7 @@ func test_bram_refuses_with_a_reason() -> String:
 		var commands: Node = _farm()
 		var gs: Node = commands.state
 		var not_due: Variant = commands.execute(HOST, ACTION, [])
-		if not not_due is String or not (not_due as String).begins_with("The wheel nuts are not due"):
+		if not not_due is String or not (not_due as String).begins_with("The wheel nuts aren't due"):
 			return "Not due is refused in words: %s" % [not_due]
 		gs.add_rover_usage(gs.wheel_service_due_m(), HOST)
 		gs.rover_in_tunnels = true

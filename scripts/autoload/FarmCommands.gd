@@ -103,7 +103,7 @@ const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harve
 const AT_ANIMALS: Array[StringName] = [&"feed_animals", &"collect_animal_gifts", &"collect_animal_find", &"weigh_animal"]
 const CELL_REACH_M: float = 6.0
 const SHOVEL_REACH_M: float = 4.0
-const FAR_REFUSAL: String = "Too far from the rover."
+const FAR_REFUSAL: String = "That spot is too far from the rover."
 ## A press the host may have acted on though no answer came in time. What only repeats itself (a place
 ## report, the airlock) keeps ZonePresence.NO_ANSWER, which its sender looks for, and so does a press cut
 ## off with the connection.
@@ -118,7 +118,7 @@ const BUILD_AT_CELL: Array[StringName] = [&"place_stone", &"place_structure", &"
 const AWAY_REFUSAL: String = "Your rover is away from the farm. Bring it home to build." # [PLACEHOLDER]
 ## What a player reads when a request fails the argument checks. The technical reason
 ## (problem()'s text, with the action id) goes to the log only.
-const BAD_REQUEST_REFUSAL: String = "That request was rejected." # [PLACEHOLDER]
+const BAD_REQUEST_REFUSAL: String = "That didn't work. Try again." # [PLACEHOLDER]
 const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not accepted." # [PLACEHOLDER]
 ## What someone on a moon (or on a long haul) may ask for: the way home (a haul has the recovery flight), saying where they are, and
 ## paperwork. The farm's work waits at the farm (zones doc section 8.1). Bed and getting
@@ -369,7 +369,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and _walkers().driving.has(player_id) and action not in GolfCart.ALLOWED:
 		return refusal(action, GolfCart.OUT)
 	if reason == "" and action == &"accept_job" and arguments.size() == 2 and arguments[1] == "":
-		return "That job is gone."
+		return "That offer has changed. Check the job board again."
 	if reason == "" and str(action).begins_with("hygro_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, HygrometerCase.line("not_here"))
 	if reason == "" and action in [&"fab_craft", &"mech_repair", &"mech_upgrade"] and _farm().place_of(player_id) != ZonePresence.DOME:
@@ -395,29 +395,29 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and (str(action).begins_with("recal_") or action == &"burrow_zone_sign") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, RecoveryChain.line("not_here"))
 	if reason == "" and action == &"lay_substrate" and _farm().place_of(player_id) != ZonePresence.DOME:
-		return "Lay substrate in a tank in the dome."
+		return "Go to a tank in the dome to lay substrate."
 	if reason == "" and action == &"start_pairing" and _farm().place_of(player_id) != ZonePresence.DOME:
-		return "Use the pairing tank in the dome."
+		return "Go to the pairing tank in the dome."
 	if reason == "" and action == &"sell_slings" and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Kestrel takes slings at the dome airlock."
 	if reason == "" and action in [&"feed_spider", &"fill_dishes"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		return SpiderCare.line("not_here")
 	if reason == "" and action in [&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room"] and _farm().place_of(player_id) != ZonePresence.DOME:
-		return "Use the house in the dome."
+		return "Go to your house in the dome to do that."
 	if reason == "" and action in [&"trade_buy", &"trade_sell", &"trade_barter"] and _farm().place_of(player_id) != ZonePresence.DOME:
 		var quote := TradeRules.sell_quote(_farm(), arguments[0], player_id) if action == &"trade_sell" else ""
-		return ("Use the trader in the dome. " + quote).strip_edges()
+		return ("Go to the trader in the dome. " + quote).strip_edges()
 	if reason == "" and (action in WalkPuzzles.AREA_ACTIONS or action == &"use_walk_aid"):
 		var area: WalkArea = WalkArea.get_area(arguments[0])
 		if area == null or not _walkers().is_in_area(player_id, area.id):
-			return "You are outside that area."
+			return "You aren't in that area."
 		if action == &"walk_mine_node" and Meetings.has_room(area.id):
 			if _farm().place_of(player_id) != ZonePresence.FARM or not Meetings.room_open(_farm(), area.id):
-				return "You are outside that area."
+				return "You aren't in that area."
 		var target := WalkAreaXp.aid(area, arguments[1]) if action == &"use_walk_aid" else WalkPuzzles.target(area, action, arguments[1])
 		var walk: WalkAreaState = _farm().walk_area_state(area.id)
 		if target.is_empty():
-			return "There is no such object here."
+			return "There's nothing here to use."
 		var pose: Array = _walkers().in_area[player_id].pose
 		var cell: Vector2i = walk.piece_cell(target) if action == &"use_walk_piece" else target.cell
 		if not walk.reachable(area.spawn_cell).has(area.world_to_cell(_walkers().spot(pose))):

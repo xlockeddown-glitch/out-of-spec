@@ -112,7 +112,7 @@ func test_the_wallet_says_it_cannot_pay() -> String:
 
 ## A refusal that names the price and what the wallet holds, both with their space.
 func _refusal(what: String, text: String) -> String:
-	var want: String = "Needs %s CR; the wallet holds %s." % [SP811.integer(RICH), SP811.integer(RICH - 1)]
+	var want: String = "That costs %s CR. You have %s CR." % [SP811.integer(RICH), SP811.integer(RICH - 1)]
 	return "" if text == want else "%s should say '%s', not '%s'" % [what, want, text]
 
 

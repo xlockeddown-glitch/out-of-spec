@@ -1701,13 +1701,13 @@ func _can_fit(who: String) -> bool:
 func pole_start(part: String, player_id: String = "") -> String:
 	var who: String = _player(player_id)
 	if holding_turn(who):
-		return "Free your hands first."
+		return "Finish what you're doing first."
 	if not _can_fit(who):
 		return "Walk up to the rod bench."
 	if part not in Fishing.PARTS:
 		return "Pick a pole part."
 	if _pole_steps.has(who) and Time.get_ticks_msec() - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS:
-		return "Finish the other part first."
+		return "Finish the pole part you started first."
 	var why: String = Fishing.missing(self, Fishing.cost(part, fishing_poles.get(who, {})))
 	if why != "":
 		return why
@@ -1731,7 +1731,7 @@ func pole_finish(score: int, player_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": Fishing.STEP_RAN_OUT}
 	# Off and Skip send zero right away. Only a played round can earn a grade.
 	if score < 0 or score > 100 or elapsed < 0 or (score > 0 and elapsed < 4000):
-		return {"ok": false, "reason": "That round did not count."}
+		return {"ok": false, "reason": "That try couldn't be counted. Start the part again."}
 	var pole: Dictionary = fishing_poles.get(who, {"kind": "spare"})
 	var part: String = step.part
 	var price: Vector2i = Fishing.cost(part, pole)
@@ -1779,7 +1779,7 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 		spot_id = parts[0]
 		mode = parts[1].to_int()
 	if holding_turn(_player(player_id)):
-		return {"ok": false, "reason": "Free your hands first."}
+		return {"ok": false, "reason": "Finish what you're doing first."}
 	var player: String = _player(player_id)
 	var now: int = Time.get_ticks_msec()
 	if _fish_bites.has(player):
@@ -1793,7 +1793,7 @@ func fish_bite(spot_id: String, player_id: String = "") -> Dictionary:
 	var quick: bool = _angling.get(player, {}).get("quick") == spot_id
 	var wait: int = Fishing.QUICK_MSEC if quick else Fishing.BITE_COOLDOWN_MSEC
 	if now - int(_fish_last_bite.get(player, now - wait)) < wait:
-		return { "ok": false, "retry": true, "reason": "The line is still settling." }
+		return { "ok": false, "retry": true, "reason": "Give the line a moment to settle." }
 	var bite: Dictionary = Fishing.bite(self, player, spot_id)
 	var slip: Dictionary = Fishing.settle_slip(self, player, bite, mode)
 	if not slip.is_empty():
@@ -2013,7 +2013,7 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 	_coffee_sweep()
 	var ticket: Dictionary = _coffee_tickets.get(number, {})
 	if ticket.is_empty() or str(ticket["player"]) != who or int(ticket["day"]) != day or day != int(coffee_book["day"]):
-		return { "ok": false, "reason": "That order is not yours to serve." }
+		return { "ok": false, "reason": "That order isn't one of yours." }
 	_coffee_tickets.erase(number)
 	# A burnt ticket ends a shift too. Restore it only after a successful pour.
 	var shift: Dictionary = _coffee_shifts.get(who, {})
@@ -2021,7 +2021,7 @@ func coffee_serve(number: int, day: int, poured: String, player_id: String = "")
 	var ordered: Dictionary = CoffeeOrders.order(world_seed, day, number)
 	var levels: Array = CoffeeOrders.parse_pour(poured)
 	if not CoffeeOrders.poured_ok(ordered, levels):
-		return { "ok": false, "reason": "That pour did not make sense." }
+		return { "ok": false, "reason": "Something went wrong with that pour." }
 	if float(Time.get_ticks_msec() - int(ticket["taken_ms"])) < CoffeeOrders.min_serve_s() * 1000.0:
 		return { "ok": false, "reason": "Maple is still pouring." }
 	if _coffee_served_by(who) >= CoffeeOrders.per_player_day() or _coffee_served_all() >= CoffeeOrders.per_farm_day():
@@ -4546,16 +4546,16 @@ func _bench_problem(instrument_id: String) -> String:
 	var title: String = instrument_name(instrument_id, true)
 	if sensor.role == "standard":
 		if not instrument_id in standard_ids():
-			return "The %s is not on the colony yet." % title
+			return "You don't have the %s yet." % title
 		if sensor.calibrated_by == "":
 			return "The %s is calibrated only at OIRM." % title
 		if at_oirm.has(instrument_id):
 			return "%s is at OIRM until day %d." % [title, at_oirm[instrument_id]]
 		if not sensor.calibrated_by in standard_ids():
-			return "The %s is not on the colony yet." % instrument_name(sensor.calibrated_by, true)
+			return "You don't have the %s yet." % instrument_name(sensor.calibrated_by, true)
 	elif not is_in_service(instrument_id):
-		return ("%s has no standard on the colony yet." % title if sensor.calibrated_by == ""
-			else "The %s is not on the colony yet." % instrument_name(sensor.calibrated_by, true))
+		return ("Nothing on the farm can calibrate %s yet." % title if sensor.calibrated_by == ""
+			else "You don't have the %s yet." % instrument_name(sensor.calibrated_by, true))
 	return ""
 
 
@@ -4922,7 +4922,7 @@ func go_to_bed(player_id: String = "") -> String:
 		return _go_to_camp_bed(id, camp_zone)
 	# The host's screen is in a zone's hub but their place says otherwise: not a plain bed.
 	if id == local_player_id and _scene_zone_here() != "":
-		return "Your place and this scene disagree. Try again in a moment."
+		return "The game is still working out where you are. Try again in a moment."
 	# Where the local player stands is theirs to check; a guest's is checked on their screen.
 	if id == local_player_id:
 		var why: String = CoopBeds.here_refusal()
@@ -7004,7 +7004,7 @@ func poncho(player_id: String = "") -> String:
 
 func _set_cloth(player_id: String, key: String, color_id: String) -> String:
 	if not player_loadouts.has(player_id) and player_loadouts.size() > MAX_KNOWN_GUESTS:
-		return "The farm knows too many players."
+		return "This farm can't remember any more players."
 	var entry: Dictionary = _loadout_record(player_id)
 	if entry.get(key, "") == color_id:
 		return ""
@@ -7606,9 +7606,9 @@ func set_loadout(character_name: String, choice: String, player_id: String = "")
 		return "A name is %d characters at most." % Loadout.MAX_NAME
 	var parts: Dictionary = Loadout.decode(choice)
 	if parts.is_empty():
-		return "That is not a loadout."
+		return "That outfit didn't come through. Try again."
 	if not player_loadouts.has(player_id) and player_loadouts.size() > MAX_KNOWN_GUESTS:
-		return "The farm knows too many players."
+		return "This farm can't remember any more players."
 	var entry: Dictionary = _loadout_record(player_id)
 	entry["name"] = Loadout.clean_name(character_name)
 	entry["parts"] = parts
@@ -8094,7 +8094,7 @@ func _robot_program_problem(robot_id: String) -> String:
 	if not robots.has(robot_id):
 		return "There is no such robot."
 	if robots[robot_id]["state"] != "released":
-		return "%s is not released." % robots[robot_id]["name"]
+		return "%s hasn't been released yet." % robots[robot_id]["name"]
 	if not relay_has_los():
 		return "No line of sight to the relay. %s keeps its last program." % robots[robot_id]["name"]
 	return ""
@@ -10049,7 +10049,7 @@ func _run_audit(day: int) -> void:
 	elif report["passed"] and not waits.is_empty():
 		post_phone(CollapseCase.line("audit_waits_verdict"))
 	elif report["passed"] and not tagged.is_empty():
-		post_phone("VANCE: Nothing to fine, but %s tagged out. It passes. It does not count as a clean audit." % ( # [PLACEHOLDER]
+		post_phone("VANCE: There is nothing to fine, but %s tagged out. You pass, though I cannot call it a clean audit." % ( # [PLACEHOLDER]
 			"one instrument is" if tagged.size() == 1 else "%s instruments are" % SP811.integer(tagged.size())))
 	elif report["passed"]:
 		# A fully clean audit wipes the repeat-offence history.
@@ -10710,7 +10710,7 @@ func _send_to_oirm(standard_id: String, chet: bool) -> Dictionary:
 	if sensor.relay_disciplined:
 		return { "ok": false, "reason": "The %s gets OIRM time over the relay; it never goes to OIRM." % instrument_name(standard_id, true) }
 	if not owned_standards.has(standard_id):
-		return { "ok": false, "reason": "The %s is not on the colony." % instrument_name(standard_id, true) }
+		return { "ok": false, "reason": "You don't have the %s." % instrument_name(standard_id, true) }
 	if at_oirm.has(standard_id):
 		return { "ok": false, "reason": "Already at OIRM until day %d." % at_oirm[standard_id] }
 	# The trip that would open the account (has_oirm_account) waits for its row.
@@ -10865,7 +10865,7 @@ func ice_deep_problem() -> String:
 	var level: String = lab_gate_problem(IceDepth.DEEP_GATE, "Depth 2")
 	if level == "":
 		return ""
-	return "The way below depth %d is shut. %s" % [IceDepth.DEEP_DEPTH - 1, level]
+	return "You can't go below depth %d yet. %s" % [IceDepth.DEEP_DEPTH - 1, level]
 
 
 ## The lab gate covers the caverns, and the last floor also needs the lift [PLACEHOLDER].
@@ -10883,7 +10883,7 @@ func polar_deep_problem() -> String:
 	var level: String = lab_gate_problem(PolarDepth.DEEP_GATE, "Depth 2")
 	if level == "":
 		return ""
-	return "The way below depth %d is shut. %s" % [PolarDepth.DEEP_DEPTH - 1, level]
+	return "You can't go below depth %d yet. %s" % [PolarDepth.DEEP_DEPTH - 1, level]
 
 
 func polar_depth_problem(depth: int) -> String:
@@ -10895,7 +10895,7 @@ func valles_deep_problem() -> String:
 	var level: String = lab_gate_problem(VallesDepth.DEEP_GATE, "Depth %d" % VallesDepth.DEEP_DEPTH)
 	if level == "":
 		return ""
-	return "The way below depth %d is shut. %s" % [VallesDepth.DEEP_DEPTH - 1, level]
+	return "You can't go below depth %d yet. %s" % [VallesDepth.DEEP_DEPTH - 1, level]
 
 
 func valles_depth_problem(depth: int) -> String:
@@ -11319,10 +11319,10 @@ func treads_ore_cost() -> int:
 ## Bram's trade. Returns "" on success, or the reason it can't happen.
 func buy_wide_treads() -> String:
 	if has_wide_treads:
-		return "Already running wide treads."
+		return "You already have wide treads."
 	var cost: int = treads_ore_cost()
 	if crystal_ore < cost:
-		return "Needs %d crystal ore; carrying %d." % [cost, crystal_ore]
+		return "That takes %d crystal ore. You have %d." % [cost, crystal_ore]
 	crystal_ore -= cost
 	has_wide_treads = true
 	var mult: float = DataManager.get_number(ITEMS_TABLE, "wide_treads/usage_drift_multiplier", 0.5)
@@ -11493,7 +11493,7 @@ func service_wheels(player_id: String = "", score: int = MinigameScore.SKIPPED) 
 	if rover_is_away(rover_for(player_id)):
 		return "The rover is %s. Bram's bay is up on the farm." % rover_place_phrase()
 	if not wheels_due():
-		return "The wheel nuts are not due: %s m driven of %s m." % [
+		return "The wheel nuts aren't due yet. You've driven %s m of %s m." % [
 			SP811.integer(floori(wheel_meters)), SP811.integer(roundi(wheel_service_due_m()))]
 	wheel_meters = 0.0
 	var xp_scale: float = MinigameScore.xp_factor(score)
@@ -12297,7 +12297,7 @@ func aquifer_deep_problem() -> String:
 		missing.append("The lift at depth %d is not repaired." % ZoneDepth.LIFT_EVERY)
 	if missing.is_empty():
 		return ""
-	return "The way below depth %d is shut. %s" % [ZoneDepth.FIRST_DEEP - 1, " ".join(missing)]
+	return "You can't go below depth %d yet. %s" % [ZoneDepth.FIRST_DEEP - 1, " ".join(missing)]
 
 
 ## "" if the farm may go below depth 3 of the Colony Mine, or what is missing in plain words:
@@ -12312,7 +12312,7 @@ func mine_deep_problem() -> String:
 		missing.append("The lift at depth %d is not repaired." % ZoneDepth.LIFT_EVERY)
 	if missing.is_empty():
 		return ""
-	return "The way below depth %d is shut. %s" % [ZoneDepth.FIRST_DEEP - 1, " ".join(missing)]
+	return "You can't go below depth %d yet. %s" % [ZoneDepth.FIRST_DEEP - 1, " ".join(missing)]
 
 
 ## "" if the farm may go below depth 3 of the Lava Tubes, or what is missing in plain
@@ -12326,7 +12326,7 @@ func lava_deep_problem() -> String:
 		missing.append("The lift at depth %d is not repaired." % ZoneDepth.LIFT_EVERY)
 	if missing.is_empty():
 		return ""
-	return "The way below depth %d is shut. %s" % [ZoneDepth.FIRST_DEEP - 1, " ".join(missing)]
+	return "You can't go below depth %d yet. %s" % [ZoneDepth.FIRST_DEEP - 1, " ".join(missing)]
 
 
 ## Host: the checks every move of the rover between depths has to pass: it is in the
@@ -13951,12 +13951,12 @@ func buy_fuel_can(shown_cr: int = -1, player_id: String = "") -> String:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L
 		fuel_changed.emit()
-		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "Ten liters, thirty credits. Pour it before you name the boulder."))
+		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "That's ten liters for thirty credits. Mind your back. It's heavier than it looks."))
 		return ""
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
 	fuel_changed.emit()
-	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Four liters, on the house. The tractor sounded worse than you."))
+	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Here's four liters, on the house. That tractor was sounding rough."))
 	return ""
 
 
@@ -13979,7 +13979,7 @@ func free_can_problem(player_id: String) -> String:
 func pour_problem(rover_id: String, who: String) -> String:
 	var target: String = _can_rover_id(rover_id)
 	if rover_id == "" or target == "":
-		return "There is no rover there."
+		return "There's no rover here."
 	if _walkers().is_riding(who) or not _walkers().is_out(who):
 		return "Get out of the rover before you pour."
 	if not fuel_actor_near(who, rover_id):
@@ -14030,7 +14030,7 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 		var room: float = RoverFuel.TANK_L - before
 		var expected: float = room if split["tank"] == RoverFuel.TANK_L else minf(can, room)
 		if absf(rise - poured) > gauge.resolution * 0.5 or absf(expected - poured) > gauge.resolution * 0.5:
-			post_phone("TRACTOR: The can and the gauge disagree. Ask the dipstick for a second opinion.")
+			post_phone("TRACTOR: The gauge doesn't match what you just poured in. Check the tank with the dipstick.")
 	return ""
 
 
@@ -14101,7 +14101,7 @@ var _fuel_dips: Dictionary = {}
 ## Why `who` cannot work at `rover_id`'s tank on foot right now, or "".
 func _fuel_tank_problem(rover_id: String, who: String) -> String:
 	if rover_id == "" or _tank_id(rover_id) == "":
-		return "There is no rover there."
+		return "There's no rover here."
 	if _walkers().is_riding(who) or not _walkers().is_out(who):
 		return "Get out of the rover first."
 	if not fuel_actor_near(who, rover_id):
@@ -14126,7 +14126,7 @@ func rover_stopped(rover_id: String) -> bool:
 func dip_problem(rover_id: String, who: String) -> String:
 	var problem: String = _fuel_tank_problem(rover_id, who)
 	if problem == "" and not owned_standards.has(DIPSTICK_ID):
-		problem = "The dipstick is not on the colony."
+		problem = "You don't have the dipstick yet."
 	if problem == "" and at_oirm.has(DIPSTICK_ID):
 		problem = "The dipstick is at OIRM until day %d." % at_oirm[DIPSTICK_ID]
 	if problem == "":
@@ -14156,7 +14156,7 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	var off: float = gauge - dipped
 	var line: String = "DIPSTICK: %s. The gauge says %s." % [SP811.number(dipped, 2) + " L", RoverFuel.text(gauge)]
 	if is_nan(gauge):
-		line = "DIPSTICK: %s. The gauge is tagged %s and has no opinion." % [SP811.number(dipped, 2) + " L", TagOut.TAG] # [PLACEHOLDER]
+		line = "DIPSTICK: %s. The gauge is tagged %s, so there is nothing to compare." % [SP811.number(dipped, 2) + " L", TagOut.TAG] # [PLACEHOLDER]
 	elif is_zero_approx(off):
 		line += " They agree."
 	else:
@@ -14167,7 +14167,7 @@ func dip_fuel_tank(rover_id: String, player_id: String = "") -> Variant:
 	return { "liters": dipped, "gauge": gauge, "text": line, "band": band }
 
 
-const DIP_FIRST: String = "Dip the tank first, so the gauge has something to match."
+const DIP_FIRST: String = "Dip the tank first. You set the gauge to match the dipstick."
 
 
 func gauge_problem(rover_id: String, who: String) -> String:
@@ -14293,7 +14293,7 @@ func pour_into_farm_tank(player_id: String = "") -> String:
 	if not bool(split["ok"]):
 		if FarmFuel.TANK_CAPACITY_L - farm_fuel_tank < FarmFuel.POUR_MIN_SPACE_L:
 			return "The farm tank is full."
-		return "You have no fuel can in your hands."
+		return "You aren't carrying a fuel can."
 	var left: float = float(split["can"])
 	var poured: float = can - left
 	farm_fuel_tank = float(split["tank"])
@@ -14391,7 +14391,7 @@ func _proving_liters(temp_c: float) -> float:
 
 func pump_proof_problem() -> String:
 	if not owned_standards.has(PROVER_ID):
-		return "The prover can is not on the colony."
+		return "You don't have the prover can yet."
 	if at_oirm.has(PROVER_ID):
 		return "The prover can is at OIRM until day %d." % at_oirm[PROVER_ID]
 	if is_tagged(PROVER_ID):
@@ -14399,7 +14399,7 @@ func pump_proof_problem() -> String:
 	if farm_fuel_tank < FarmFuel.PROVER_MIN_TANK_L:
 		return "It needs %s L in the farm tank." % SP811.integer(int(FarmFuel.PROVER_MIN_TANK_L))
 	if farm_fuel_tank < _proving_liters(FarmFuel.ambient_temp_c(GameClock.get_hour())):
-		return "Add a little more fuel for this run."
+		return "The farm tank is a little too low for this run. Add some fuel."
 	return ""
 
 
@@ -14502,12 +14502,12 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 			heard |= FUEL_COUGH
 			_fuel_clues[tank] = heard
 			if reading > RoverFuel.COUGH_L and not tagged:
-				post_phone("TRACTOR: The engine coughed. The gauge says %s. One of them is wrong." % RoverFuel.text(reading))
+				post_phone("TRACTOR: The engine coughed, but the gauge says %s. Something is wrong." % RoverFuel.text(reading))
 			else:
-				post_phone("TRACTOR: The engine coughed. Time to find a can.")
+				post_phone("TRACTOR: The engine coughed. You're almost out of fuel, so find a can.")
 		if RoverFuel.is_empty(reading) and not tagged and not (heard & FUEL_ZERO):
 			_fuel_clues[tank] = heard | FUEL_ZERO
-			post_phone("TRACTOR: The gauge says empty. The engine has declined to comment.")
+			post_phone("TRACTOR: The gauge says empty, but the engine is still running.")
 	if previous != reading or RoverFuel.is_empty(after):
 		fuel_changed.emit()
 
@@ -14963,7 +14963,7 @@ func standard_purchase_problem(standard_id: String, player_id: String = "") -> S
 func _purchase_problem(standard_id: String, player_id: String = "") -> String:
 	var sensor: DriftingSensor = get_sensor(standard_id)
 	if owned_standards.has(standard_id):
-		return "The %s is already on the colony." % sensor.short_name
+		return "You already have the %s." % sensor.short_name
 	var gate: String = tier_problem(standard_id)
 	if gate != "":
 		return gate
@@ -15193,7 +15193,7 @@ func buy_substrate(id: String, player_id: String = "") -> String:
 		return "Lin does not sell that substrate."
 	var price: int = int(row["price"])
 	if credits < price:
-		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
+		return "That costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	substrate_stock[id] = substrate_stock.get(id, 0) + 1
 	substrates_changed.emit()
@@ -15815,7 +15815,7 @@ func catch_stray(stray_index: int, layout_day: int, player_id: String = "") -> S
 	if place_of(who) != Shuttle.PHOBOS:
 		return "Strays are in the Phobos service tunnel."
 	if layout_day != day:
-		return "That was yesterday's tunnel. Look again."
+		return "The tunnel has changed since yesterday. Look again."
 	if not stray_index in PhobosServiceTunnel.stray_indices_for_day(day):
 		return "There is no stray there."
 	if stray_index in strays_caught_today():
@@ -16145,7 +16145,7 @@ func take_phobos_find(find_id: String, layout_day: int, player_id: String = "") 
 	if not bool(_on_phobos_deck.get(who, false)):
 		return "Go down to Station deck 1 first."
 	if layout_day != day:
-		return "That was yesterday's deck. Look again."
+		return "The deck has changed since yesterday. Look again."
 	var today: Dictionary = PhobosDepth.layout(world_seed, day)
 	var on_deck_2: bool = PhobosDepth2.is_valid_find_id(find_id)
 	var deck := PhobosDepth2.layout(world_seed, day) if on_deck_2 else today
@@ -16219,7 +16219,7 @@ func throw_walk_breaker(area_id: String, breaker_id: String, player_id: String =
 		return "There is no such area."
 	var breaker: Dictionary = state.area.breaker_in(breaker_id)
 	if breaker.is_empty() or not _walk_reachable(state, breaker["cell"]):
-		return "The breaker is inaccessible."
+		return "You can't reach that breaker."
 	var problem: String = state.throw_breaker(breaker_id)
 	if problem == "":
 		save_walk_area(area_id, state)
@@ -16237,7 +16237,7 @@ func enter_walk_keypad(area_id: String, keypad_id: String, code: String, player_
 		return "There is no such area."
 	var keypad: Dictionary = state.area.keypad_in(keypad_id)
 	if keypad.is_empty() or not _walk_reachable(state, keypad["cell"]):
-		return "The keypad is inaccessible."
+		return "You can't reach that keypad."
 	var problem: String = state.enter_code(keypad_id, code)
 	if problem == "":
 		save_walk_area(area_id, state)
@@ -16254,7 +16254,7 @@ func pry_walk_bulkhead(area_id: String, bulkhead_id: String, player_id: String =
 		return "There is no such area."
 	var bulkhead: Dictionary = state.area.bulkhead_in(bulkhead_id)
 	if bulkhead.is_empty() or not _walk_reachable(state, bulkhead["cell"]):
-		return "The bulkhead is inaccessible."
+		return "You can't reach that bulkhead."
 	var problem: String = state.press_bulkhead(bulkhead_id)
 	if problem == "":
 		save_walk_area(area_id, state)
@@ -16273,7 +16273,7 @@ func read_walk_log(area_id: String, log_id: String, player_id: String = "") -> S
 		return "There is no such area."
 	var entry: Dictionary = state.area.log_in(log_id)
 	if entry.is_empty() or not _walk_reachable(state, entry["cell"]):
-		return "The log is inaccessible."
+		return "You can't reach that log."
 	var problem: String = state.read_log(log_id)
 	if problem != "":
 		return problem
@@ -16351,7 +16351,7 @@ func pull_walk_lever(area_id: String, lever_id: String, player_id: String = "") 
 	var lever := state.area.lever_in(lever_id)
 	# A real lever must be reachable; a piece or door (slice 322) is checked by FarmCommands and its own XP is the scene's.
 	if not lever.is_empty() and not state.reachable(state.area.spawn_cell).has(lever.cell):
-		return "The lever is inaccessible."
+		return "You can't reach that lever."
 	# The heater is the host's to track (slice 322): who picked it up in which area, this visit only.
 	state.carrying = walk_heaters.get(player_id, "") == area_id
 	var problem: String = state.pull_lever(lever_id)
@@ -16551,7 +16551,7 @@ func cave_sieve_finish(ticket: int, picks: int, player_id: String = "") -> Dicti
 
 func mine_start(area_id: String, node_id: String, mode: int, player_id: String = "") -> Dictionary:
 	if holding_turn(_player(player_id)):
-		return {"ok": false, "reason": "Free your hands first."}
+		return {"ok": false, "reason": "Finish what you're doing first."}
 	if FarmCommands.guest:
 		return {"ok": false, "reason": "Only the host can mine a deposit."}
 	mine_cancel(player_id)
@@ -16601,7 +16601,7 @@ func loot_walk_cache(area_id: String, cache_id: String, player_id: String = "") 
 		return "There is no such area."
 	var cache := state.area.cache_in(cache_id)
 	if cache.is_empty() or not state.reachable(state.area.spawn_cell).has(cache.cell):
-		return "The cache is inaccessible."
+		return "You can't reach that cache."
 	var reward: Dictionary = state.loot(cache_id)
 	if reward.is_empty():
 		return "There is nothing left in it."
@@ -16742,7 +16742,7 @@ func give_dish(dish_id: String, friend_id: String, player_id: String = "") -> St
 	if friend_id == who:
 		return "You already have it."
 	if not friend_id in plate_friends(who):
-		return "They are not in the dome with you. You keep the plate." # [PLACEHOLDER]
+		return "They aren't in the dome with you, so you still have the plate." # [PLACEHOLDER]
 	if not _take_dish(dish_id, who):
 		return "You have no %s." % Cooking.dish_name(dish_id)
 	var theirs: Dictionary = dishes_held.get_or_add(friend_id, {})
@@ -16815,7 +16815,7 @@ func _walk_puzzle(area_id: String, object_id: String, action: StringName, step: 
 		return "There is no such area."
 	var thing: Dictionary = WalkPuzzles.target(state.area, action, object_id)
 	if thing.is_empty():
-		return "There is no such object here."
+		return "There's nothing here to use."
 	if not state.reachable(state.area.spawn_cell).has(thing["cell"]):
 		return "It is out of reach."
 	var answer: String = step.call(state)
@@ -17094,7 +17094,7 @@ func open_deimos_crate(crate_id: String, layout_day: int, player_id: String = ""
 	if not bool(_on_deimos_deck.get(who, false)):
 		return "Go down to Deep stores first."
 	if layout_day != day:
-		return "That was yesterday's deck. Look again."
+		return "The deck has changed since yesterday. Look again."
 	var today: Dictionary = DeimosDepth.layout(world_seed, day)
 	var crate: Dictionary = DeimosDepth.crate_in(today, crate_id)
 	if crate.is_empty():
@@ -17228,7 +17228,7 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 			return AquiferDepth.find_result(false, false, "", "That seam is on another level.")
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
-		return AquiferDepth.find_result(false, false, "", "That was yesterday's floor. Look again.")
+		return AquiferDepth.find_result(false, false, "", "The floor has changed since yesterday. Look again.")
 	var zone: String = rover_zone if rover_zone in [AquiferDepth.ZONE, MineDepth.ZONE, IceDepth.ZONE, VallesDepth.ZONE, OlympusDepth.ZONE, PolarDepth.ZONE] else ZoneDepth.ZONE
 	var aquifer: bool = zone == AquiferDepth.ZONE
 	var mine: bool = zone == MineDepth.ZONE
@@ -17537,7 +17537,7 @@ func unload_mine_cart(layout_day: int, player_id: String = "") -> String:
 func shore_room(rockfall_id: String, layout_day: int, player_id: String = "") -> String:
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
-		return "That was yesterday's floor. Look again."
+		return "The floor has changed since yesterday. Look again."
 	if rover_zone != MineDepth.ZONE or rover_depth < 1 or depth_of(player_id) != rover_depth or place_of(player_id) != MineDepth.ZONE:
 		return "Rockfalls are below the Colony Mine's hub, where the rover is."
 	if ZoneDepth.is_deep(rover_depth):  # the deep floors work only once the way there is open
@@ -17582,7 +17582,7 @@ func buy_mine_fan(player_id: String = "") -> String:
 func clear_bad_air(pocket_id: String, layout_day: int, player_id: String = "") -> String:
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
-		return "That was yesterday's floor. Look again."
+		return "The floor has changed since yesterday. Look again."
 	if rover_zone != MineDepth.ZONE or rover_depth < 1 or depth_of(player_id) != rover_depth or place_of(player_id) != MineDepth.ZONE:
 		return "Bad-air pockets are below the Colony Mine's hub, where the rover is."
 	if ZoneDepth.is_deep(rover_depth):
@@ -17610,7 +17610,7 @@ func clear_bad_air(pocket_id: String, layout_day: int, player_id: String = "") -
 func make_charge_safe(charge_id: String, layout_day: int, player_id: String = "") -> String:
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
-		return "That was yesterday's floor. Look again."
+		return "The floor has changed since yesterday. Look again."
 	if rover_zone != MineDepth.ZONE or rover_depth < 1 or depth_of(player_id) != rover_depth or place_of(player_id) != MineDepth.ZONE:
 		return "Old charges are below the Colony Mine's hub, where the rover is."
 	if ZoneDepth.is_deep(rover_depth):
@@ -17646,7 +17646,7 @@ func make_charge_safe(charge_id: String, layout_day: int, player_id: String = ""
 func clear_loose_basalt(layout_day: int, player_id: String = "") -> String:
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
-		return "That was yesterday's floor. Look again."
+		return "The floor has changed since yesterday. Look again."
 	var who: String = _player(player_id)
 	if rover_zone != ZoneDepth.ZONE or rover_depth < ZoneDepth.DEPTH or place_of(who) != ZoneDepth.ZONE or depth_of(who) != rover_depth:
 		return "No loose basalt here."
@@ -17701,7 +17701,7 @@ func buy_pump(player_id: String = "") -> String:
 func use_pump(pool_id: String, layout_day: int, player_id: String = "") -> String:
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
-		return "That was yesterday's floor. Look again."
+		return "The floor has changed since yesterday. Look again."
 	var who: String = _player(player_id)
 	if rover_zone != AquiferDepth.ZONE or rover_depth < 1 or depth_of(who) != rover_depth or place_of(who) != AquiferDepth.ZONE:
 		return "Pools are below the Flooded Aquifer's hub, where the rover is."
@@ -17731,7 +17731,7 @@ func shut_valve(seal_id: String, layout_day: int, player_id: String = "") -> Str
 	var who: String = _player(player_id)
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
-		return "That was yesterday's floor. Look again."
+		return "The floor has changed since yesterday. Look again."
 	if rover_zone != AquiferDepth.ZONE or rover_depth < 1 or depth_of(who) != rover_depth or place_of(who) != AquiferDepth.ZONE:
 		return "Valves are below the Flooded Aquifer's hub, where the rover is."
 	if ZoneDepth.is_deep(rover_depth):  # the deep floors work only once the way there is open
@@ -17766,7 +17766,7 @@ const VENT_CLEAR: String = "You are clear of that vent."
 func enter_vent(vent_id: String, layout_day: int, player_id: String = "") -> String:
 	var day: int = GameClock.get_day_index()
 	if layout_day != day:
-		return "That was yesterday's floor. Look again."
+		return "The floor has changed since yesterday. Look again."
 	var vents: Array = ZoneHazards.vents_for(world_seed, ZoneDepth.ZONE, depth_of(player_id), day)
 	var reason: String = ZoneHazards.entry_problem(vent_id, vents, GameClock.elapsed_days, place_of(player_id), depth_of(player_id), rover_depth)
 	if reason == "":
@@ -18880,7 +18880,7 @@ func job_accept_problem(job: Dictionary) -> String:
 ## Takes offer `index` off the board. Returns "" or why it can't be taken.
 func accept_job(index: int, offer_id: String = "") -> String:
 	if index < 0 or index >= job_board.size() or (offer_id != "" and job_board[index].id != offer_id):
-		return "That job is gone."
+		return "That offer has changed. Check the job board again."
 	var offer: Dictionary = job_board[index]
 	var problem: String = job_accept_problem(offer)
 	if problem != "":
@@ -19733,8 +19733,8 @@ func crop_name(crop_id: String) -> String:
 ## Keep the whole yard clear for old saves, including the lane outside the field.
 const PLOT: Rect2i = Rect2i(-6, -6, 12, 12)
 const FIELD: Rect2i = Rect2i(-4, -4, 8, 8)
-const RESTING_SOIL: String = "The field is inside the fence now. This spot is resting."
-const FIELD_LANE: String = "This is the lane. The field is just inside the fence."
+const RESTING_SOIL: String = "You can't plant here any more. The field is inside the fence now."
+const FIELD_LANE: String = "You can't plant in the lane. The field is just inside the fence."
 
 
 func field_problem(cell: Vector3i) -> String:
@@ -19742,7 +19742,7 @@ func field_problem(cell: Vector3i) -> String:
 	if cell.y == 0 and FIELD.has_point(at):
 		return ""
 	if cell.y != 0 or not PLOT.has_point(at):
-		return "No soil under tractor."
+		return "There's no farm soil here."
 	return RESTING_SOIL if tilled_cells.has(cell) else FIELD_LANE
 
 
@@ -20279,7 +20279,7 @@ func buy_decor(piece_id: String, player_id: String = "") -> String:
 		return "That is not sold in the house shop."
 	var price: int = int(row.get("price", 0))
 	if credits < price:
-		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
+		return "That costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	decor_found[piece_id] = decor_stock(piece_id) + 1
 	house_changed.emit()
@@ -20469,7 +20469,7 @@ func upgrade_house(tier: int, player_id: String = "") -> String:
 		return "Needs %s." % BuildingGate.level_text(requires)
 	var price: int = House.TIER_PRICES[tier]
 	if credits < price:
-		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
+		return "That costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	house_state["tier"] = tier
 	house_changed.emit()
@@ -20488,7 +20488,7 @@ func buy_house_room(room_id: String, player_id: String = "") -> String:
 		return "The house has that already."
 	var price: int = int(room["price"])
 	if credits < price:
-		return "Needs %s CR; the wallet holds %s." % [SP811.integer(price), SP811.integer(credits)]
+		return "That costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
 	(house_state.get_or_add("rooms", {}) as Dictionary)[room_id] = { "by": _player(player_id), "day": GameClock.get_day_index() }
 	post_phone(House.ROOM_BOUGHT % [CoopUI.player_name(_player(player_id), self), room["name"], SP811.integer(price)])
@@ -22196,7 +22196,7 @@ func snow_start(slot: int, day: int, style: String, mode: int, player_id: String
 	var at: Vector2 = Vector2(pose[0], pose[2]) if slot == -1 else SnowPlay.STANDS[slot]
 	var why := _snow_problem(who, slot, at, day)
 	if why != "" or who in _snow_turns or _walkers().hands_busy(who):
-		return {"ok": false, "reason": why if why != "" else "Free your hands first."}
+		return {"ok": false, "reason": why if why != "" else "Finish what you're doing first."}
 	var ticket := Time.get_ticks_usec()
 	var quick := slot != -1 and mode in [MinigameSettings.Mode.OFF, MinigameSettings.Mode.RELAXED]
 	var now := Time.get_ticks_msec()
@@ -22280,7 +22280,7 @@ func wobble_start(slot: int, day: int, mode: int, player_id: String = "", page: 
 		held.until = deadline
 		return held.answer.duplicate()
 	if _stack_hands_busy(who):
-		return {"ok": false, "reason": "Free your hands first."}
+		return {"ok": false, "reason": "Finish what you're doing first."}
 	var ticket := Time.get_ticks_usec()
 	var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("spelunking", who),
 		"step": 0, "height": 0, "lean": 0, "fell": false}
@@ -22528,7 +22528,7 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		_walkers().fishing_pose(who, "")
 	if _walkers().hands_busy(who) or who in _brushing or who in _snow_turns or who in _fish_bites \
 			or (who in _pole_steps and now - int(_pole_steps[who].t) <= Fishing.STEP_LIMIT_MS):
-		return {"ok": false, "reason": "Free your hands first."}
+		return {"ok": false, "reason": "Finish what you're doing first."}
 	if places == DewTrays:
 		var ticket := Time.get_ticks_usec()
 		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": skill_level("scavenging", who)}
@@ -23474,7 +23474,7 @@ func _hands_busy_reason(who: String, now: int) -> String:
 		return "Finish your find first."
 	if who in _mining:
 		return "Finish mining first."
-	return "Free your hands first."
+	return "Finish what you're doing first."
 
 
 func _valid_knock_book(book: Variant, players: Array) -> bool:
@@ -23546,7 +23546,7 @@ func _shape_problem(who: String, slot: int, day: int) -> String:
 	if not OldShapes.open(self, at):
 		return "It is covered up."
 	if holding_turn(who):
-		return "Free your hands first."
+		return "Finish what you're doing first."
 	return "Finish brushing first." if _brushing.has(who) else ""
 
 func prune_shapes() -> void:
@@ -23696,7 +23696,7 @@ func take_forage(find_id: String, layout_day: int, player_id: String = "") -> St
 
 func _forage_problem(find_id: String, layout_day: int, who: String, morning: int = -1) -> String:
 	if holding_turn(who):
-		return "Free your hands first."
+		return "Finish what you're doing first."
 	if who in _fish_bites or _walkers().lines.has(who):
 		return "Reel in your line first."
 	var day: int = GameClock.get_day_index()
@@ -24055,7 +24055,7 @@ func buy_zone_gear(gear_id: String, player_id: String = "") -> String:
 	if has_gear(gear_id, who):
 		return Shuttle.text("belt_gear_owned")
 	if not player_loadouts.has(who) and player_loadouts.size() > MAX_KNOWN_GUESTS:
-		return "The farm knows too many players."
+		return "This farm can't remember any more players."
 	var cost: int = BeltHazards.price(gear_id)
 	if credits < cost:
 		return Shuttle.text("belt_gear_short")
@@ -24101,7 +24101,7 @@ func buy_finish(finish_id: String, player_id: String = "") -> String:
 	if finish_id in finishes_of(who):
 		return FinishLook.OWNED_TEXT
 	if not player_loadouts.has(who) and player_loadouts.size() > MAX_KNOWN_GUESTS:
-		return "The farm knows too many players."
+		return "This farm can't remember any more players."
 	var cost: int = FinishLook.price(finish_id)
 	var title: String = FinishLook.shown_name(finish_id)
 	if credits < cost:
@@ -25759,7 +25759,7 @@ func _pet_day(who: String, activity: String, species: String) -> int:
 
 func tame_start(species: String, activity: String, mode: int, player_id: String = "") -> Dictionary:
 	if holding_turn(_player(player_id)):
-		return {"ok": false, "reason": "Free your hands first."}
+		return {"ok": false, "reason": "Finish what you're doing first."}
 	var who: String = _player(player_id)
 	if FarmCommands.guest or mode not in MinigameSettings.Mode.values() or activity not in ["tame", "pat", "play"] or Pets.species(species).is_empty():
 		return {"ok": false, "reason": "Unknown pet game."}

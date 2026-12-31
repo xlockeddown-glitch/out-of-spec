@@ -6,7 +6,7 @@
     "bought": "[Kestrel] %s, %s CR. Sold. It is in your shed. Build mode puts it up.",
     "none": "Kestrel has no such thing on the list.",
     "owned": "The farm has that one already.",
-    "short": "Needs %s CR; the wallet holds %s.",
+    "short": "That costs %s CR. You have %s CR.",
     "not_owned": "The farm doesn't have one. It is on Kestrel's Long List.",
     "standing": "It is standing on the farm already."
   },
