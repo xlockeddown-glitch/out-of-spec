@@ -12,10 +12,284 @@ const FAR := Vector3(49.0, 0.0, 49.0)
 const SEED: int = 424242
 const TEST_HOUR: float = 12.0
 ## The two open lists may only shrink: lower these when a command moves to a proven row.
-const NOT_PROVEN_CAP: int = 214
+const NOT_PROVEN_CAP: int = 207
 const KNOWN_GAPS_CAP: int = 1
 
+## A control goes through, or gives the one answer listed here: the command's own next check,
+## which it only reaches once the host's place or distance check has let the guest past.
+const CONTROL_RESULTS: Dictionary = {
+	"Take a closer look first.": [
+		&"take_forage"],
+	"Needs Building 54.": [
+		&"upgrade_structure"],
+	"That part is already done.": [
+		&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle",
+		&"transfer_leave_out", &"credential_sponsor", &"credential_lock", &"credential_measure",
+		&"credential_submit", &"credential_retake", &"credential_keep"],
+	"There is nothing on the tray yet.": [
+		&"old_std_hear", &"old_std_run", &"old_std_call", &"old_std_effect", &"old_std_file"],
+	"The radio is quiet.": [
+		&"chet_hear", &"chet_guess", &"chet_name", &"chet_use", &"chet_judge", &"chet_measure",
+		&"chet_notch", &"chet_lever", &"hut_start", &"hut_lever", &"hut_scale", &"hut_odd",
+		&"hut_sum", &"hut_bag", &"hut_fan", &"hut_turn", &"hut_mark", &"hut_door"],
+	"You aren't on shift. Take one from the radio first.": [
+		&"hut_leave"],
+	"Nobody is calling.": [
+		&"certainty_step"],
+	"There is nothing to come back from.": [
+		&"recal_start"],
+	"The Long Recal is not under way.": [
+		&"recal_send", &"recal_ask", &"recal_stop"],
+	"Rogue mornings: 0 of 5.": [
+		&"burrow_zone_sign"],
+	"Nutrient solution costs 4 CR.": [
+		&"hydro_plant"],
+	"Nothing is growing there.": [
+		&"hydro_tend", &"hydro_harvest"],
+	"Requires Trading 6.": [
+		&"trade_buy"],
+	"You do not have 1 Tray Greens. Trader pays 2 CR for one.": [
+		&"trade_sell"],
+	"Requires Trading 16.": [
+		&"trade_barter"],
+	"There's a roach in there already.": [
+		&"feed_spider"],
+	"The dishes were filled today. They're still full.": [
+		&"fill_dishes"],
+	"None of that substrate is left in stock.": [
+		&"lay_substrate"],
+	"Kestrel only comes on solar flare nights.": [
+		&"sell_slings"],
+	"That needle barely budged, Doc. Check how far each needle moves.": [
+		&"check_board_wheel"],
+	"Needs Driving 3": [
+		&"buy_scooter"],
+	"Try the kick scooter first, Doc.": [
+		&"buy_electric_scooter"],
+	"Try the electric scooter first, Doc.": [
+		&"buy_cart"],
+	"Bram doesn't stock that.": [
+		&"buy_standard"],
+	"Needs 6 crystal ore; carrying 0.": [
+		&"buy_wide_treads"],
+	"Studs cost 60 CR; the farm has 0.": [
+		&"buy_ice_studs"],
+	"The wheel nuts are not due: 0 m driven of 1500 m.": [
+		&"service_wheels"],
+	"Still short a part, Doc.": [
+		&"build_ride", &"build_digger"],
+	"Build it first, Doc.": [
+		&"calibrate_ride", &"calibrate_digger"],
+	"You have no spare fish of that kind.": [
+		&"sell_fish"],
+	"There is already a can on your rover. Pour that in. The free can is for when you have nothing.": [
+		&"buy_fuel_can"],
+	"You have no fuel can in your hands.": [
+		&"pour_into_farm_tank"],
+	"The farm fuel tank is empty.": [
+		&"pump_into_can", &"pump_into_tractor"],
+	"It needs 10 L in the farm tank.": [
+		&"prove_pump_meter"],
+	"Prove the pump meter first today.": [
+		&"adjust_pump_meter"],
+	"The tank is full.": [
+		&"pour_fuel"],
+	"You have no can in your hands.": [
+		&"stow_fuel_can"],
+	"DIPSTICK: 20.00 L. The gauge says 20.0 L. They agree.": [
+		&"dip_fuel_tank"],
+	"Dip the tank first, so the gauge has something to match.": [
+		&"calibrate_fuel_gauge"],
+	"Start a swing to mine this deposit.": [
+		&"walk_mine_node"],
+	"The plates click back.": [
+		&"step_walk_plate"],
+	"The keypad is dead. No power.": [
+		&"enter_walk_keypad"],
+	"The rover is not in the Lava Tubes.": [
+		&"repair_lift"],
+	"The lift is broken.": [
+		&"use_lift"],
+	"There is no way there from here.": [
+		&"change_depth"],
+	"The gauges need a reference to check against. Rick has a WD-1 to lend once you're working on the pump together, and Bram sells them.": [
+		&"river_test", &"river_trim"],
+	"No water is moving, so there is nothing to catch. Turn the pump on, or turn it up.": [
+		&"river_prove"],
+	"Run the weighed tank test first.": [
+		&"river_set_meter"],
+	"The filter gauge needs a reference to check against. Rick has a WD-1 to lend once you're working on the pump together, and Bram sells them.": [
+		&"plant_filter_check"],
+	"Check the filter with WD-1 first.": [
+		&"plant_filter_service"],
+	"The river pump has to be proved first: both gauges true, water steady, the meter proved.": [
+		&"plant_balance"],
+	"Dip the tank first.": [
+		&"plant_zero_level"],
+	"The plant is not running yet. Its filter, panel, tank and balance all have to check out.": [
+		&"plant_deliver"],
+	"That isn't one of the answers.": [
+		&"claim_weigh"],
+	"Nobody has asked for a survey here yet.": [
+		&"survey_sight", &"survey_look", &"survey_dig", &"survey_leave_out", &"survey_answer"],
+	"Nobody has asked for the stars' opinion yet.": [
+		&"star_borrow", &"star_sight"],
+	"Nobody has asked you to find a pod yet.": [
+		&"ping_borrow", &"ping_look", &"ping_note", &"ping_post", &"ping_knob", &"ping_mark"],
+	"Nobody has asked you about Ballast's log yet.": [
+		&"liar_take", &"liar_read", &"liar_ask", &"liar_count", &"liar_factor"],
+	"Ondine hasn't asked you yet.": [
+		&"nana_call", &"nana_listen", &"nana_fix", &"nana_look", &"nana_aim", &"echo_enter",
+		&"echo_tea", &"echo_home", &"echo_listen", &"echo_mark", &"echo_look"],
+	"Nobody has asked you about the colony's address yet. Captain Quill's offer will be in your quests.": [
+		&"somewhere_talk", &"somewhere_stone", &"somewhere_total"],
+	"Bram has nothing on the meter yet. Sell him two drums first.": [
+		&"short_hear", &"short_read"],
+	"Nobody has asked for a duel yet. Bunting will ask you, some time after Otto's bench quest is done.": [
+		&"loud_lend", &"loud_show", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd"],
+	"Not yet. Let's take this one click at a time, and finish this step first.": [
+		&"knob_start", &"knob_turn", &"knob_read", &"knob_log", &"knob_predict", &"knob_label",
+		&"knob_choose"],
+	"Stand by the crack on foot.": [
+		&"cupboard_enter"],
+	"Stand by the snow bank on foot.": [
+		&"white_walk_enter"],
+	"Stand on foot on the patch first.": [
+		&"nought_enter"],
+	"Get out and walk up to it.": [
+		&"umbra_ride"],
+	"You can't do that here yet.": [
+		&"pick_sock"],
+	"Requires 2 stone.": [
+		&"fab_craft"],
+	"Already in good shape.": [
+		&"mech_repair"],
+	"The farm doesn't keep that tarantula.": [
+		&"start_pairing"],
+	"The station deck needs lab level 40 (the lab is level 1).": [
+		&"enter_phobos_deep"],
+	"Go down to Station deck 1 first.": [
+		&"wipe_phobos_dust"],
+	"The deep stores needs lab level 45 (the lab is level 1).": [
+		&"enter_deimos_deep"],
+	"Go down to Deep stores first.": [
+		&"wipe_deimos_dust"],
+	"The rover is not on the pad.": [
+		&"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_valles",
+		&"move_rover_olympus", &"move_rover_polar"],
+	"The gate is sealed. Bram has the key: ask him about the old mine.": [
+		&"move_rover_mine"],
+	"The medium lab needs lab level 20 (the lab is level 1).": [
+		&"start_lab_grow"],
+	"Collect filaments from Orin's tank first.": [
+		&"wrap_steering_filaments"],
+	"The rover is not in the tunnels.": [
+		&"wrap_rover_pack"],
+	"Take the job from the notice board first.": [
+		&"place_beacon"],
+	"The way below depth 3 is shut. Depth 4 and below needs lab level 10 (the lab is level 1). The lift at depth 3 is not repaired.": [
+		&"clear_loose_basalt"],
+	"That vent is cool.": [
+		&"enter_vent"],
+	"You are too far from the camp.": [
+		&"buy_camp_supplies"],
+	"Nothing is in the cup's reach.": [
+		&"catch_sentinel", &"catch_vent_spider"],
+	"Finish drilling and cap the well first.": [
+		&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait",
+		&"barrel_drain", &"barrel_sell"],
+	"Roz needs to buy the first tank.": [
+		&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim",
+		&"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell"],
+	"Bram hasn’t asked about the door yet.": [
+		&"door_hold", &"door_grease", &"door_wipe"],
+	"Nothing to sight from here. Stop within 32 m of Roz's claim, or at the sighting mark.": [
+		&"claim_survey"],
+	"Needs TRUSTED credibility.": [
+		&"accept_job"],
+	"BOARD: First Water. Not offered yet.\nBOARD: Read the Probe. Not offered yet.\nBOARD: First Calibration. Not offered yet.": [
+		&"read_farm_board"],
+	"Not yet. The lamp is out.": [
+		&"burrow_probe"],
+	"Not yet. Read three depths at the bench first.": [
+		&"burrow_bed"],
+	"The beds aren't ready yet.": [
+		&"burrow_settle"],
+	"Nobody lives in that bay yet.": [
+		&"burrow_walk"],
+	"Wait for the whole line to reach its doors.": [
+		&"burrow_round"],
+	"No order on the board yet.": [
+		&"burrow_order"],
+	"The board isn't in use yet.": [
+		&"burrow_sign"],
+	"The Dealer Agreement is still waiting for a name.": [
+		&"burrow_last"],
+	"Needs Building 40 + Decorating 20.": [
+		&"upgrade_house"],
+	"That isn't the next step. Check your quest list to see if anything is left.": [
+		&"hullabaloo_talk"],
+	"Get out and walk. Wheels shake the ground here.": [
+		&"burrow_step"],
+	"The well gauge needs a reference to check against. Bram sells the WD-1 reference gauge. Until then, listen to the well.": [
+		&"well_check"],
+	"Check the gauge against the WD-1 first, at this valve setting.": [
+		&"well_trim"],
+	"Drill a section before you add pipe.": [
+		&"well_pipe"],
+	"Starting a section together takes one on the drill and one on the valve.": [
+		&"well_lean"],
+	"ODALYS: Bring an in-service Dome pressure with a current calibration for the bed gauge.": [
+		&"larder_calibrate"],
+	"Calibrate all three bed instruments before release.": [
+		&"larder_release"],
+	"There is no wax to seal with yet. Sell Bram a marmalade drum first.": [
+		&"larder_seal"],
+	"Odalys has not asked for a colony yet.": [
+		&"larder_crate"],
+	"You're not cold enough for a heater cartridge yet.": [
+		&"buy_heater"],
+	"Locked. Kestrel would know who has the proof.": [
+		&"open_cache"],
+	"You are lab level 1. The shuttle license is Vance's exam, offered at lab level 20.": [
+		&"book_shuttle", &"book_expedition", &"book_long_haul"],
+	"Bulk fuel costs 270 CR; balance 0 CR.": [
+		&"order_bulk_fuel"],
+}
+
+## A joined guest with no walking pose is in their rover, so a rover at the spot reaches these.
+const ROVER_REACHES: Array[StringName] = [
+	&"feed_animals", &"collect_animal_gifts", &"collect_animal_find", &"weigh_animal",
+	&"use_airlock", &"check_board_wheel", &"buy_scooter", &"buy_electric_scooter", &"buy_cart",
+	&"buy_standard", &"buy_wide_treads", &"buy_ice_studs", &"service_wheels", &"build_ride",
+	&"build_digger", &"calibrate_ride", &"calibrate_digger", &"buy_fuel_can",
+	&"pump_into_tractor", &"read_farm_board", &"larder_harvest", &"larder_export", &"larder_seal",
+	&"book_shuttle", &"book_expedition", &"book_long_haul"
+]
+
 const ROWS: Array[Dictionary] = [
+	# Rounds and pickups that begin where the guest stands.
+	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"knock_start"],
+		"reason": "Walk a little closer.",
+		"poseless": "Walk a little closer.", "absent": "Come back to the farm."},
+	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"shape_start"],
+		"reason": "Walk a little closer.",
+		"poseless": "Walk a little closer.", "absent": "Come back to the farm."},
+	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"snow_start"],
+		"reason": SnowPlay.NEAR,
+		"poseless": SnowPlay.NEAR, "absent": SnowPlay.NEAR},
+	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"take_spare_pole"],
+		"reason": "Walk up to the pole rack.",
+		"poseless": "Walk up to the pole rack.", "absent": "Walk up to the pole rack."},
+	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"forage_start"],
+		"reason": "Walk a little closer.",
+		"poseless": "Walk over to pick it up.", "absent": "Walk over to pick it up."},
+	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"take_forage"],
+		"reason": "Walk a little closer.",
+		"poseless": "Walk over to pick it up.", "absent": "Walk over to pick it up."},
+	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"dig_survey_nail"],
+		"reason": "Stand over the nail.",
+		"poseless": "Walk over to the nail.", "absent": "Walk over to the nail."},
 	{"site": "field", "checks": ["far"], "actions": {
 		&"till": [FIELD], &"adjust_setpoint": [FIELD, 1], &"harvest_crop": [FIELD],
 		&"plant_crop": [FIELD, "dust_turnip", 0, 0],
@@ -94,7 +368,7 @@ const ROWS: Array[Dictionary] = [
 		"args": [Farm.HYGROMETER_ID], "actions": [&"calibrate_at_bench"]},
 	{"site": "beside rover", "checks": ["far"], "reason": "Stand on foot beside the rover.",
 		"args": [CoopWatch.ROVER, ""], "actions": [&"start_minigame"]},
-	{"site": "bay sale", "checks": ["far"], "reason": "Drive your rover into Bram's bay first.",
+	{"site": "bay sale", "checks": ["far", "place"], "reason": "Drive your rover into Bram's bay first.",
 		"args": [], "actions": [&"sell_harvest_to_lin"]},
 	{"site": "kestrel", "checks": ["place"], "reason": "Kestrel sells at the dome airlock.",
 		"args": [], "actions": [&"buy_from_kestrel"]},
@@ -347,17 +621,18 @@ const KNOWN_GAPS: Array[Dictionary] = [
 ]
 
 const NOT_PROVEN: Array[Dictionary] = [
-	{"reason": "Need a live round and a valid next move or finish payload.", "actions": [
-		&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch",
-		&"swing_shoe", &"pitch_shoe", &"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"land_kite",
-		&"snow_start", &"snow_finish", &"snow_remove", &"pollen_step", &"bath_rub", &"wobble_start", &"wobble_step",
-		&"wobble_help", &"knock_start", &"bath_finish", &"wobble_finish", &"knock_finish", &"shape_quick",
-		&"shape_start", &"shape_finish", &"puff_sail", &"puff_help", &"mend_crockery", &"chart_echo", &"climb_slab",
-		&"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"meet_animal", &"tame_start",
-		&"tame_step", &"tame_finish", &"mine_start", &"mine_finish", &"marble_start", &"marble_finish",
-		&"cave_core_start", &"cave_core_finish", &"cave_frost_start", &"cave_frost_finish", &"cave_sieve_start",
-		&"cave_sieve_finish", &"pole_start", &"pole_finish", &"take_spare_pole", &"fish_bite", &"fish_reel",
-		&"cook_start", &"cook_finish", &"play_it_back", &"mend_lamps", &"take_hullabaloo_find",
+	{"reason": "Start or act where the guest stands, at a spot or with gear no fixture sets up yet.", "actions": [
+		&"wobble_start", &"tame_start", &"mine_start", &"marble_start", &"cave_core_start", &"cave_frost_start",
+		&"cave_sieve_start", &"pole_start", &"cook_start", &"take_flat_stone", &"read_bottle", &"stamp_castle",
+		&"swing_shoe", &"pitch_shoe", &"gnat_jar", &"start_kite", &"fetch_throw", &"shape_quick", &"mend_crockery",
+		&"mend_lamps", &"chart_echo", &"climb_slab", &"meet_animal", &"play_it_back", &"take_hullabaloo_find",
+	]},
+	{"reason": "A later move: needs a turn, line, kite or held thing already in play.", "actions": [
+		&"skip_stone", &"fetch_catch", &"let_gnats_go", &"steer_kite", &"land_kite", &"snow_finish",
+		&"snow_remove", &"pollen_step", &"bath_rub", &"wobble_step", &"wobble_help", &"bath_finish",
+		&"wobble_finish", &"knock_finish", &"shape_finish", &"puff_sail", &"puff_help", &"forage_finish",
+		&"tame_step", &"tame_finish", &"mine_finish", &"marble_finish", &"cave_core_finish", &"cave_frost_finish",
+		&"cave_sieve_finish", &"pole_finish", &"fish_bite", &"fish_reel", &"cook_finish",
 	]},
 	{"reason": "Need the quest open at the right step and its actor or object set up.", "actions": [
 		&"solve_false_weight", &"open_stray_case", &"patch_suit", &"breakfast_talk", &"breakfast_read",
@@ -493,7 +768,6 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 	var near := Vector3.ZERO
 	var area: Dictionary = {}
 	var correct_place: String = ZonePresence.FARM
-	var active_turn: Dictionary = {}
 	var reason: String = row.get("reason", "Too far from the rover.")
 	match row.site:
 		"field":
@@ -783,8 +1057,6 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 				args = ["diner", "fish:canal_chub", 1, 0, GameClock.get_day_index()]
 		"bench":
 			correct_place = ZonePresence.DOME
-		"beside rover":
-			commands.walkers.stand(GUEST, near, 0)
 		"bay sale":
 			near = BramBay.pose().origin
 			farm.harvest_bin.append({"crop_id": "dust_turnip", "in_spec": true})
@@ -799,13 +1071,18 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 		"moon deck":
 			reason = args.pop_back()
 			correct_place = args.pop_back()
+		"walk up":
+			var target := _walk_up_target(commands, action)
+			if target.is_empty():
+				return {}
+			args = target.args
+			near = target.near
 		"round":
 			var target := _round_target(commands, row, action, args)
 			if target.is_empty():
 				return {}
 			args = target.args
 			near = target.near
-			active_turn = target.turn
 			reason = "Walk up to the basket." if row.spots == PuffBoat else "Walk a little closer."
 			if action != row.start:
 				reason = row.later
@@ -813,10 +1090,10 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			farm.rover_zone = ZoneDepth.ZONE
 			farm.rover_depth = ZoneDepth.LIFT_EVERY
 			reason = "The lift is below the Lava Tubes." if action == &"repair_lift" else "Only someone with the rover can take it up or down."
-	return {"args": args, "near": near, "reason": reason, "area": area, "correct_place": correct_place, "turn": active_turn}
+	return {"args": args, "near": near, "reason": reason, "area": area, "correct_place": correct_place}
 
 
-## Something she would sell today, or nothing. Sets the clock; _probe puts it back.
+## Something she would sell today, or nothing. Sets the clock; _isolated puts it back.
 func _kestrel_order(farm: Node) -> Array:
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(10, 21.0)
 	farm.credits = 100000
@@ -860,6 +1137,43 @@ func _hygrometer(farm: Node, action: StringName) -> void:
 		state.cause = "high"
 
 
+## The spot, and the arguments, for a command that begins where the guest stands.
+func _walk_up_target(commands: Commands, action: StringName) -> Dictionary:
+	var farm: Node = commands.state
+	var day: int = GameClock.get_day_index()
+	var off: int = MinigameSettings.Mode.OFF
+	var spot := Vector2.INF
+	var args: Array = []
+	match action:
+		&"knock_start":
+			for slot: int in KnockStones.COUNT:
+				spot = KnockStones.place(farm, slot, day)
+				args = [slot, day, off]
+				if spot.is_finite():
+					break
+		&"shape_start":
+			spot = OldShapes.sites(SEED, day)[0]
+			args = [0, day, off, true]
+		&"snow_start":
+			spot = SnowPlay.STANDS[0]
+			args = [0, day, "Tall/None/Smile/Twigs", off]
+		&"take_spare_pole":
+			spot = Fishing.RACK
+		&"forage_start", &"take_forage":
+			var layout: Dictionary = Forage.current(SEED)
+			for find: Dictionary in layout.finds:
+				if find.kind != "dew" and farm.forage_site_problem(find.id, find, layout, farm.forage_taken_today()) == "":
+					spot = find.at
+					args = [find.id, day, off, false] if action == &"forage_start" else [find.id, day]
+					break
+		&"dig_survey_nail":
+			spot = SurveyNails.spots(farm, day)[0]
+			args = [0, day]
+	if not spot.is_finite():
+		return {}
+	return {"args": args, "near": Vector3(spot.x, 0.0, spot.y)}
+
+
 func _round_target(commands: Commands, row: Dictionary, action: StringName, args: Array) -> Dictionary:
 	var farm: Node = commands.state
 	var spots: GDScript = row.spots
@@ -870,7 +1184,6 @@ func _round_target(commands: Commands, row: Dictionary, action: StringName, args
 			continue
 		var start_args: Array = [slot, day, MinigameSettings.Mode.OFF]
 		var near := Vector3(spot.x, 0.0, spot.y)
-		var turn: Dictionary = {}
 		if action == row.start:
 			args = start_args
 		else:
@@ -878,12 +1191,10 @@ func _round_target(commands: Commands, row: Dictionary, action: StringName, args
 			var started: Dictionary = commands.execute(GUEST, row.start, start_args)
 			if not started.get("ok", false):
 				return {}
-			turn = farm.get(row.turns)[GUEST].duplicate(true)
 			args.push_front(started.ticket)
 			if action == &"grit_finish":
-				args[1] = turn.picks
-		commands.walkers.stand(GUEST, FAR, 0)
-		return {"near": near, "args": args, "turn": turn}
+				args[1] = farm.get(row.turns)[GUEST].picks
+		return {"near": near, "args": args}
 	return {}
 
 
@@ -991,121 +1302,28 @@ func _area_pose(commands: Commands, id: String, point: Vector3) -> void:
 	commands.walkers.in_area[GUEST] = {"area": id, "pose": [point.x, point.y, point.z, 0.0, 0.0]}
 
 
-func _probe(row: Dictionary, action: StringName, check: String) -> String:
+## Every probe and gap check runs on one fixed clock with its signals held, then puts both back.
+func _isolated(work: Callable) -> String:
 	var clock: float = GameClock.elapsed_days
 	var blocked: bool = GameClock.is_blocking_signals()
 	GameClock.set_block_signals(true)
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(0, TEST_HOUR)
 	var commands := _make()
-	var error := _probe_on_farm(commands, row, action, check)
+	var error: String = work.call(commands)
 	GameClock.elapsed_days = clock
 	GameClock.set_block_signals(blocked)
 	_free(commands)
 	return error
 
 
-func _probe_on_farm(commands: Commands, row: Dictionary, action: StringName, check: String) -> String:
+## A fixture with the joined guest standing at the target, everything ready for the command.
+func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, check: String) -> Dictionary:
 	var farm: Node = commands.state
 	var fixture := _fixture(commands, row, action, check)
 	if fixture.is_empty():
-		return "Could not set up its target."
-	var args: Array = fixture.args
-	var problem: String = commands.problem(action, args)
-	if problem != "":
-		return problem
-	var reason: String = fixture.reason
-	if row.site == "area":
-		if check == "far":
-			_area_pose(commands, fixture.area.id, fixture.area.far)
-		else:
-			reason = "You are outside that area."
-			if check == "closed":
-				_area_pose(commands, fixture.area.id, fixture.near)
-			elif check == "place":
-				_area_pose(commands, MineCrawl.ID if fixture.area.id != MineCrawl.ID else LavaCrawl.ID, fixture.near)
-	if check == "place":
-		_park(farm, GUEST, fixture.near)
-		match row.site:
-			"earth", "animals":
-				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
-				if row.site == "earth":
-					reason = "Dig outside on the farm."
-			"build":
-				farm.rover_zone = ZoneDepth.ZONE
-				farm.rover_lent = true
-				farm.rover_lent_from = farm.rover_for(GUEST)
-				reason = "Your rover is away from the farm. Bring it home to build."
-			"side card", "bath":
-				farm.player_places[GUEST] = [ZonePresence.FARM, 0]
-			"burrow room":
-				_area_pose(commands, MineCrawl.ID, fixture.near)
-				reason = BurrowCase.line("not_inside")
-			"notice board":
-				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
-				reason = "The farm notice board is on the farm."
-			"round":
-				farm.player_places[GUEST] = [Shuttle.PHOBOS if action == row.start else ZonePresence.DOME, 0]
-			"phobos find":
-				farm._on_phobos_deck.erase(GUEST)
-				reason = "Go down to Station deck 1 first."
-			"bram", "pump", "larder pad", "shuttle terminal", "cart":
-				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
-			"counter":
-				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
-				reason = "Walk up to the counter first."
-	elif check == "nobody":
-		if row.site in ["airlock", "animals", "bram", "larder pad", "notice board", "shuttle terminal"]:
-			farm.rover_transforms.erase(farm.rover_for(GUEST))
-		commands.walkers.out.erase(GUEST)
-		commands.walkers.in_area.erase(GUEST)
-		commands.walkers.on_moon.erase(GUEST)
-		match row.site:
-			"notice board": reason = "Drive the rover up to the farm notice board."
-			"burrow room": reason = BurrowCase.line("not_inside")
-		if row.site == "airlock":
-			var door: Vector2 = farm.dome_door_spot()
-			reason = PlaceBearing.line("Dome door", door, door)
-	var foot: bool = row.site in ["river pump", "water plant", "claim", "groundfall", "well"]
-	var line_reply: bool = foot or row.site in ["side card", "burrow room"]
-	if check == "nobody" and foot:
-		reason = _foot_reason(row.site, "on_foot")
-	var expected: Variant = commands.refusal(action, reason)
-	if row.site == "round" and action == row.start:
-		if check == "nobody":
-			reason = "Walk up to the radio." if row.spots == SayAgainChet else (
-				"Stand on foot by the line." if row.spots == WashLine else reason)
-		elif check == "place":
-			reason = "You are away on the shuttle. Take the return shuttle home first."
-	if line_reply or row.site in ["hullabaloo", "round", "bath", "counter"] or action in [&"dip_fuel_tank", &"trade_sell"]:
-		expected = reason
-	# Let the quest engine settle the records seeded by the fixture.
-	if row.site in ["side card", "groundfall"]:
-		var nobody: Array[String] = []
-		farm.update_quests(nobody, false)
-	var players: Array = [GUEST, ABSENT] if check == "nobody" else [GUEST]
-	for player: String in players:
-		var line: Variant = "Come back to the farm." if row.site == "round" and action == row.start and player == ABSENT else expected
-		if player == ABSENT:
-			match row.site:
-				"counter": line = "Only a player at the counter can sell."
-				"burrow room": line = BurrowCase.line("players_only")
-				"groundfall": line = GroundfallCase.line("players_only")
-				"phobos find": line = "Finds lie in the Phobos station decks."
-		var before := _saved(farm)
-		var result: Variant = commands.execute(player, action, args)
-		if line_reply and result is Dictionary:
-			result = result.get("line", "")
-		elif row.site in ["hullabaloo", "round", "bath", "counter"] and result is Dictionary:
-			result = result.get("reason", "")
-		if typeof(result) != typeof(line) or result != line:
-			return "Expected %s for %s, got %s." % [line, player, result]
-		var after := _saved(farm)
-		if after != before:
-			var changed: PackedStringArray = []
-			for field: String in before:
-				if after.get(field) != before[field]:
-					changed.append(field)
-			return "A refusal changed the saved farm (%s)." % ", ".join(changed)
+		return {}
+	fixture["was_place"] = farm.player_places.get(GUEST)
+	fixture["was_deck"] = farm._on_phobos_deck.get(GUEST)
 	_park(farm, GUEST, fixture.near)
 	farm.player_places[GUEST] = [fixture.correct_place, 0]
 	match row.site:
@@ -1141,27 +1359,243 @@ func _probe_on_farm(commands: Commands, row: Dictionary, action: StringName, che
 				commands.walkers.stand(GUEST, fixture.near, 0)
 		"tube walker":
 			_tube_pose(commands, farm.rover_depth, fixture.near)
-		"round":
-			commands.walkers.stand(GUEST, fixture.near, 0)
-			if not fixture.turn.is_empty():
-				farm.get(row.turns)[GUEST] = fixture.turn
-		"rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board", "counter", "cart", "beside rover":
+		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board", "counter", "cart", "beside rover":
 			commands.walkers.stand(GUEST, fixture.near, 0)
 		"on foot":
 			commands.walkers.out.erase(GUEST)
-		"tunnel lift":
-			farm.player_places[GUEST] = [ZoneDepth.ZONE, farm.rover_depth]
-	var control: Variant = commands.execute(GUEST, action, args)
-	if line_reply and control is Dictionary:
-		control = control.get("line", "")
-	elif row.site == "counter" and control is Dictionary:
-		if not control.get("ok", false):
-			return "The sale at the counter failed: %s" % control.get("reason", "")
-	elif row.site in ["hullabaloo", "round", "bath"] and control is Dictionary:
-		control = control.get("reason", "")
-	if typeof(control) == typeof(expected) and control == expected:
-		return "The same request at its target got the same refusal."
+	if row.site == "tunnel lift":
+		farm.player_places[GUEST] = [ZoneDepth.ZONE, farm.rover_depth]
+	# Let the quest engine settle the records seeded by the fixture.
+	if row.site in ["side card", "groundfall"]:
+		var nobody: Array[String] = []
+		farm.update_quests(nobody, false)
+	return fixture
+
+
+## Move only the guest, from the target to somewhere far off.
+func _move_away(commands: Commands, row: Dictionary, fixture: Dictionary) -> void:
+	var farm: Node = commands.state
+	var walkers: Node = commands.walkers
+	if row.site == "bench":
+		# The dome is the bench's reach: far off is out on the farm, rover and all.
+		farm.player_places[GUEST] = [ZonePresence.FARM, 0]
+		_park(farm, GUEST, FAR)
+	elif row.site == "area":
+		_area_pose(commands, fixture.area.id, fixture.area.far)
+	elif row.site == "burrow room":
+		var room := WalkArea.get_area(BurrowEnd.ID)
+		_area_pose(commands, BurrowEnd.ID, room.cell_to_world(room.spawn_cell))
+	elif walkers.out.has(GUEST):
+		walkers.stand(GUEST, FAR, 0)
+	elif walkers.on_moon.has(GUEST):
+		_moon_pose(commands, walkers.on_moon[GUEST].moon, FAR)
+	elif walkers.riding.has(GUEST):
+		farm.rover_transforms[walkers.riding[GUEST]] = Transform3D(Basis.IDENTITY, FAR)
+	else:
+		_park(farm, GUEST, FAR)
+
+
+## Change only the place: the guest keeps the pose they had at the target. Returns the line to expect.
+func _move_place(commands: Commands, row: Dictionary, action: StringName, fixture: Dictionary, check: String) -> String:
+	var farm: Node = commands.state
+	var reason: String = fixture.reason
+	match row.site:
+		"area":
+			if check == "place":
+				_area_pose(commands, MineCrawl.ID if fixture.area.id != MineCrawl.ID else LavaCrawl.ID, fixture.near)
+			else:
+				farm.side_state[GalleryQuests.ID].stage = ""
+			reason = "You are outside that area."
+		"earth", "animals":
+			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+			if row.site == "earth":
+				reason = "Dig outside on the farm."
+		"build":
+			farm.rover_zone = ZoneDepth.ZONE
+			farm.rover_lent = true
+			farm.rover_lent_from = farm.rover_for(GUEST)
+			reason = "Your rover is away from the farm. Bring it home to build."
+		"side card":
+			farm.player_places[GUEST] = [ZonePresence.FARM, 0]
+		"bath":
+			commands.walkers.in_dome.erase(GUEST)
+			farm.player_places[GUEST] = [ZonePresence.FARM, 0]
+		"burrow room":
+			_area_pose(commands, MineCrawl.ID, fixture.near)
+			reason = BurrowCase.line("not_inside")
+		"notice board":
+			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+			reason = "The farm notice board is on the farm."
+		"round":
+			farm.player_places[GUEST] = [Shuttle.PHOBOS if action == row.start else ZonePresence.DOME, 0]
+			if action == row.start:
+				reason = "You are away on the shuttle. Take the return shuttle home first."
+		"phobos find":
+			farm._on_phobos_deck.erase(GUEST)
+			reason = "Go down to Station deck 1 first."
+		"bram", "pump", "larder pad", "shuttle terminal", "cart", "bay sale":
+			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+		"counter":
+			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+			reason = "Walk up to the counter first."
+		"kestrel":
+			farm.player_places[GUEST] = [ZonePresence.FARM, 0]
+		"tube walker":
+			_tube_pose(commands, farm.rover_depth + 1, fixture.near)
+		"on foot":
+			commands.walkers.stand(GUEST, FAR, 0)
+		_:
+			if fixture.was_place == null:
+				farm.player_places.erase(GUEST)
+			else:
+				farm.player_places[GUEST] = fixture.was_place
+			if fixture.was_deck == null:
+				farm._on_phobos_deck.erase(GUEST)
+			else:
+				farm._on_phobos_deck[GUEST] = fixture.was_deck
+	return reason
+
+
+## The line for a guest who never joined, or who joined and has no walking pose.
+func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixture: Dictionary, player: String) -> String:
+	if row.site == "walk up":
+		return row.absent if player == ABSENT else row.poseless
+	var reason: String = fixture.reason
+	match row.site:
+		"area": reason = "You are outside that area."
+		"notice board": reason = "Drive the rover up to the farm notice board."
+		"burrow room": reason = BurrowCase.line("not_inside")
+		"river pump", "water plant", "claim", "groundfall", "well": reason = _foot_reason(row.site, "on_foot")
+		"airlock":
+			var door: Vector2 = commands.state.dome_door_spot()
+			reason = PlaceBearing.line("Dome door", door, door)
+		"round":
+			if action == row.start and row.spots in [SayAgainChet, WashLine]:
+				reason = "Walk up to the radio." if row.spots == SayAgainChet else "Stand on foot by the line."
+	if player == ABSENT:
+		match row.site:
+			"counter": reason = "Only a player at the counter can sell."
+			"burrow room": reason = BurrowCase.line("players_only")
+			"groundfall": reason = GroundfallCase.line("players_only")
+			"phobos find": reason = "Finds lie in the Phobos station decks."
+			"round":
+				if action == row.start:
+					reason = "Come back to the farm."
+	return reason
+
+
+func _line_reply(row: Dictionary) -> bool:
+	return row.site in ["river pump", "water plant", "claim", "groundfall", "well", "side card", "burrow room"]
+
+
+func _answer(row: Dictionary, result: Variant) -> Variant:
+	if result is Dictionary:
+		if _line_reply(row):
+			return result.get("line", "")
+		if row.site in ["hullabaloo", "round", "walk up", "bath", "counter"]:
+			return result.get("reason", "")
+	return result
+
+
+func _probe(row: Dictionary, action: StringName, check: String) -> String:
+	return _isolated(_refused.bind(row, action, check))
+
+
+func _refused(commands: Commands, row: Dictionary, action: StringName, check: String) -> String:
+	var farm: Node = commands.state
+	var fixture := _ready_at_target(commands, row, action, check)
+	if fixture.is_empty():
+		return "Could not set up its target."
+	var args: Array = fixture.args
+	var problem: String = commands.problem(action, args)
+	if problem != "":
+		return problem
+	var player: String = GUEST
+	var reason: String = fixture.reason
+	match check:
+		"far":
+			_move_away(commands, row, fixture)
+		"place", "closed":
+			reason = _move_place(commands, row, action, fixture, check)
+		"nobody":
+			player = ABSENT
+			reason = _absent_line(commands, row, action, fixture, player)
+		"poseless":
+			commands.walkers.out.erase(GUEST)
+			commands.walkers.in_area.erase(GUEST)
+			commands.walkers.on_moon.erase(GUEST)
+			# In the dome tub, the dome record is the pose.
+			commands.walkers.in_dome.erase(GUEST)
+			reason = _absent_line(commands, row, action, fixture, player)
+	var expected: Variant = commands.refusal(action, reason)
+	if _line_reply(row) or row.site in ["hullabaloo", "round", "walk up", "bath", "counter"] or action in [&"dip_fuel_tank", &"trade_sell"]:
+		expected = reason
+	# The sale answers 0 for any refusal, so its words are read from the check itself.
+	if row.site == "bay sale":
+		var said: String = commands._guest_reach_reason(player, action, args)
+		if said != reason:
+			return "Expected the sale to say %s, got %s." % [reason, said]
+	var before := _saved(farm)
+	var turn: Dictionary = farm.get(row.turns).get(GUEST, {}).duplicate(true) if row.has("turns") else {}
+	var result: Variant = _answer(row, commands.execute(player, action, args))
+	if typeof(result) != typeof(expected) or result != expected:
+		return "Expected %s for %s, got %s." % [expected, player, result]
+	var after := _saved(farm)
+	if after != before:
+		var changed: PackedStringArray = []
+		for field: String in before:
+			if after.get(field) != before[field]:
+				changed.append(field)
+		return "A refusal changed the saved farm (%s)." % ", ".join(changed)
+	# Leaving the spot drops a guest's own turn on purpose (GameState._prune_knocks), so only
+	# someone else's request has to leave it alone.
+	if check == "nobody" and row.has("turns") and farm.get(row.turns).get(GUEST, {}) != turn:
+		return "A refusal changed the guest's active turn."
 	return ""
+
+
+## The same fixture, untouched: the command goes through, or gives the one answer listed for it.
+func _control(row: Dictionary, action: StringName, check: String) -> String:
+	return _isolated(_accepted.bind(row, action, check))
+
+
+func _accepted(commands: Commands, row: Dictionary, action: StringName, check: String) -> String:
+	var fixture := _ready_at_target(commands, row, action, check)
+	if fixture.is_empty():
+		return "Could not set up its target."
+	var result: Variant = commands.execute(GUEST, action, fixture.args)
+	var want: String = ""
+	for answer: String in CONTROL_RESULTS:
+		if action in CONTROL_RESULTS[answer]:
+			want = answer
+	var got: String = _said(result)
+	if got != want:
+		return "%s control: expected '%s', got '%s'." % [action, want, got]
+	return ""
+
+
+## "" for a command that went through, else the line the host answered with.
+func _said(result: Variant) -> String:
+	if _succeeded(result):
+		return ""
+	if result is Dictionary:
+		for key: String in ["line", "reason", "text"]:
+			if result.get(key, "") != "":
+				return str(result[key]).strip_edges()
+	return str(result).strip_edges()
+
+
+func _succeeded(result: Variant) -> bool:
+	if result is String:
+		return result == ""
+	if result is bool:
+		return result
+	if result is int or result is float:
+		return result > 0
+	if not result is Dictionary:
+		return false
+	# The ore survey, the steering zero and a harvest answer with what they found, not with "ok".
+	return result.get("ok", false) or result.get("found", false) or result.has("as_left") or result.has("crop_id")
 
 
 func _cache_farm_footprints() -> void:
@@ -1192,10 +1626,19 @@ func test_host_refuses_commands_away_from_their_targets() -> String:
 			var checks: Array = row.checks.duplicate()
 			if action in row.get("closed", []):
 				checks.append("closed")
+			if "nobody" in checks and action not in ROVER_REACHES:
+				checks.append("poseless")
 			for check: String in checks:
 				var error := _probe(row, action, check)
 				if error != "":
 					errors.append("%s (%s): %s" % [action, check, error])
+			var control := _control(row, action, "far")
+			if control != "":
+				errors.append(control)
+			if action in row.get("closed", []):
+				control = _control(row, action, "closed")
+				if control != "":
+					errors.append(control)
 			if errors.size() == before:
 				proven += 1
 	var anywhere: int = 0
@@ -1225,22 +1668,27 @@ func test_open_lists_only_shrink() -> String:
 func test_known_gaps_still_reproduce() -> String:
 	var errors: PackedStringArray = []
 	for gap: Dictionary in KNOWN_GAPS:
-		var commands := _make()
-		var farm: Node = commands.state
-		var open: bool
-		match gap.action:
-			&"open_deimos_crate":
-				farm.player_places[GUEST] = [Shuttle.DEIMOS, 0]
-				farm._on_deimos_deck[GUEST] = true
-				var day: int = GameClock.get_day_index()
-				for crate: Dictionary in DeimosDepth.layout(SEED, day).crates:
-					if crate.locked:
-						continue
-					var args: Array = [crate.id, day]
-					open = commands.problem(gap.action, args) == "" and commands.execute(GUEST, gap.action, args) == "" \
-							and crate.id in farm.deimos_crates_opened_today()
-					break
-		_free(commands)
-		if not open:
-			errors.append("%s (%s) no longer reproduces. Move it to the refusal table." % [gap.action, gap.check])
+		var error := _isolated(_gap_still_open.bind(gap))
+		if error != "":
+			errors.append(error)
 	return "\n".join(errors)
+
+
+func _gap_still_open(commands: Commands, gap: Dictionary) -> String:
+	var farm: Node = commands.state
+	var open: bool = false
+	match gap.action:
+		&"open_deimos_crate":
+			farm.player_places[GUEST] = [Shuttle.DEIMOS, 0]
+			farm._on_deimos_deck[GUEST] = true
+			var day: int = GameClock.get_day_index()
+			for crate: Dictionary in DeimosDepth.layout(SEED, day).crates:
+				if crate.locked:
+					continue
+				var args: Array = [crate.id, day]
+				open = commands.problem(gap.action, args) == "" and commands.execute(GUEST, gap.action, args) == "" \
+						and crate.id in farm.deimos_crates_opened_today()
+				break
+	if not open:
+		return "%s (%s) no longer reproduces. Move it to the refusal table." % [gap.action, gap.check]
+	return ""
