@@ -579,6 +579,13 @@ var chimes: Dictionary = {}
 ## Boasts ({ "total", "day", "today" }). No answer and no verdict is kept: both are worked out
 ## from the seed when asked for. Nothing here is worth a CR.
 signal curios_changed
+signal gem_pouch_changed
+signal gem_notice(words: String)
+## Player id -> { "stones": rough stones { gem, carat_tenths, clarity, place, day }, "missed": stones
+## lost to a full pouch, so a guest can be told }. Host-run, saved (SAVED_LATER: an old save loads {}).
+var gem_state: Dictionary = {}
+## This screen's pouch size and missed count already told.
+var _gem_seen: Vector2i = Vector2i.ZERO
 var hullabaloo_finds_taken: Dictionary = {}
 var curios: Dictionary = {}
 var boasts: Dictionary = {}
@@ -2059,25 +2066,34 @@ func sell_fish(species_id: String, fish_id: String, expected: int, player_id: St
 ## A stale row cannot sell a second helping, even if there are more in the basket.
 func sell_to_buyer(buyer: String, thing: String, expected: int, before: int, day: int, player_id: String = "") -> Dictionary:
 	var who: String = _player(player_id)
-	if FarmCommands.guest or who not in players_present() or who == MANAGER_ID or robots.has(who):
-		return Fishing._no_sale("Only a player at the counter can sell.")
-	if place_of(who) != ZonePresence.FARM or _walkers().is_in_area(who) or _walkers().is_riding(who):
-		return Fishing._no_sale("Walk up to the counter first.")
-	if buyer == "truck":
-		var why: String = _coffee_hatch_problem(who, true)
-		if why != "":
-			return Fishing._no_sale(why)
-	elif buyer == "diner":
-		if not Fishing._near(self, who, Fishing.counter(self), Fishing.COUNTER_REACH):
-			return Fishing._no_sale("Walk up to Dot's counter first.")
-	else:
-		return Fishing._no_sale("That buyer is not here.")
+	var away: String = _counter_problem(who, buyer)
+	if away != "":
+		return Fishing._no_sale(away)
 	var deal: Dictionary = Fishing.counter_quote(self, who, buyer, thing)
 	if not deal.ok:
 		return deal
 	if deal.held != expected or deal.before != before or deal.day != day:
 		return Fishing._no_sale("That order changed. Check the price again.")
 	return Fishing.pay(self, who, deal)
+
+
+func _counter_problem(who: String, buyer: String) -> String:
+	if FarmCommands.guest or who not in players_present() or who == MANAGER_ID or robots.has(who):
+		return "Only a player at the counter can sell."
+	if place_of(who) != ZonePresence.FARM or _walkers().is_in_area(who) or _walkers().is_riding(who):
+		return "Walk up to the counter first."
+	if buyer == "truck":
+		return _coffee_hatch_problem(who, true)
+	if buyer != "diner":
+		return "That buyer is not here."
+	return "" if Fishing._near(self, who, Fishing.counter(self), Fishing.COUNTER_REACH) else "Walk up to Dot's counter first."
+
+
+## Host: sells one rough stone from the seller's own pouch.
+func sell_gem(buyer: String, index: int, row_seen: String, player_id: String = "") -> Dictionary:
+	var who: String = _player(player_id)
+	var away: String = _counter_problem(who, buyer)
+	return Fishing._no_sale(away) if away != "" else Gems.sell(self, who, index, row_seen)
 
 
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
@@ -2201,6 +2217,11 @@ const OFFSET_CURRENT: int = -2147483648
 
 func _init() -> void:
 	farm_loaded.connect(_clear_visits)
+	farm_loaded.connect(Gems.saw.bind(self))
+	gem_pouch_changed.connect(Gems.tell.bind(self))
+	gem_notice.connect(func(words: String) -> void:
+		if is_inside_tree():
+			Gems.show_notice(words, get_tree()))
 	farm_loaded.connect(func() -> void: _last_well_pad = (well_state.get("cell0", []) as Array).duplicate())
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
@@ -2475,13 +2496,13 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
 	"fish_market", "fish_tired", "fishing_poles", "rides", "_ride_m_left", "ride_used", "built_rides", "diggers", "carts", "skip_day", "skip_records", "fetch_books", "pitch_book", "bottle_post", "sand_castles",
-	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
+	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_travel_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
-	"lamp_strings", "chimes", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "hullabaloo_state",
+	"lamp_strings", "chimes", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "gem_state", "hullabaloo_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "survey_rows", "survey_total", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
@@ -2507,7 +2528,8 @@ const NOT_SAVED: Array[String] = [
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
-	"_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
+	"_walk_m_left", "_drive_m_left",  # Views into _travel_m_left.
+	"_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
@@ -2862,6 +2884,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "'hullabaloo_finds_taken' %s" % CurioCase.taken_problem(data["hullabaloo_finds_taken"])
 	if CurioCase.curios_problem(data.get("curios", {})) != "":
 		return "'curios' %s" % CurioCase.curios_problem(data["curios"])
+	if Gems.state_problem(data.get("gem_state", {})) != "":
+		return "'gem_state' %s" % Gems.state_problem(data["gem_state"])
 	if CurioCase.boasts_problem(data.get("boasts", {})) != "":
 		return "'boasts' %s" % CurioCase.boasts_problem(data["boasts"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
@@ -3337,11 +3361,18 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	for player: Variant in built:
 		if not player is String or not QuestEngine._text_to_counts(built[player]):
 			return "Invalid Building XP history."
-	for field: String in ["_drive_m_left", "_walk_m_left"]:
-		var distances: Dictionary = data.get(field, {})
+	# A save from before _travel_m_left holds the two records on their own.
+	var travel: Variant = data.get("_travel_m_left",
+			{"walk": data.get("_walk_m_left", {}), "drive": data.get("_drive_m_left", {})})
+	if not travel is Dictionary or travel.size() != 2:
+		return "Invalid distance records."
+	for way: String in ["walk", "drive"]:
+		var distances: Variant = travel.get(way)
+		if not distances is Dictionary:
+			return "Invalid distance records."
 		for player: Variant in distances:
 			if not player is String or not distances[player] is float or not is_finite(distances[player]) or distances[player] < 0.0:
-				return "Invalid distance in %s." % field
+				return "Invalid %s distance." % way
 	var counts: Dictionary = data.get("action_counts", {})
 	for player: Variant in counts:
 		if not player is String or typeof(counts[player]) != TYPE_DICTIONARY:
@@ -4128,6 +4159,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			unit.calibrated_by = str(DataManager.get_value(DRIFT_TABLE, "instruments/%s/calibrated_by" % id))
 	if not data.has("letters") and not part:
 		letters = Letters.from_log(phone_log)
+	if not data.has("_travel_m_left"):
+		_travel_m_left = {"walk": data.get("_walk_m_left", {}).duplicate(), "drive": data.get("_drive_m_left", {}).duplicate()}
 	# Migrate old saves once: one full spare can starts on the host's tractor.
 	# An old save had no racks. Only the host tractor gets the spare. A guest rover
 	# that already existed stays without one; a rover created later gets its own.
@@ -6591,6 +6624,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			_ride_m_left.erase(player_id)
 			if diggers.erase(player_id):
 				diggers_changed.emit()
+			if gem_state.erase(player_id):
+				gem_pouch_changed.emit()
 			if built_rides.erase(player_id):
 				built_rides_changed.emit()
 			if ride_used.erase(player_id):
@@ -11322,13 +11357,15 @@ func _wear_by_distance(instrument_id: String, meters: float) -> void:
 		_note_exposure(false, GameClock.get_day_index(), not held)
 
 
-## Metres each driver has driven toward their next Driving XP (drive_distance's
-## per_m), saved with the farm.
-var _drive_m_left: Dictionary = {}
-
-
-## Metres each walker has covered toward their next Stamina XP.
-var _walk_m_left: Dictionary = {}
+## Metres covered toward the next XP, saved with the farm: "walk" is player id -> metres
+## toward Stamina, "drive" toward Driving (drive_distance's per_m).
+var _travel_m_left: Dictionary = {"walk": {}, "drive": {}}
+var _walk_m_left: Dictionary:
+	get:
+		return _travel_m_left["walk"]
+var _drive_m_left: Dictionary:
+	get:
+		return _travel_m_left["drive"]
 
 
 func add_ride_distance(meters: float, who: String) -> void:
@@ -17269,6 +17306,8 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 		finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
 		_count_quest_action(_player(player_id), "mine_fissure")
 		HandMining.award(self, taken_find.node, player_id)
+		if taken_find.node.kind == "crystal":
+			Gems.find(self, zone, find_id, player_id)
 		finds_changed.emit()
 		update_quests([], false)
 		return AquiferDepth.find_result(true, false, "", "")
@@ -19812,6 +19851,7 @@ func _dig(cell: Vector3i, player_id: String, by_tractor: bool) -> String:
 			if skill_level("prospecting", _player(player_id)) < ProspectRules.ACTIVITIES.dig_pocket:
 				_count_quest_action(_player(player_id), "dig_pocket")
 			_prospect_xp(player_id, "dig_pocket", "%d,%d" % [at.x, at.y])
+			Gems.find(self, Gems.POCKET_PLACE, "%d,%d" % [at.x, at.y], player_id)
 		if by_tractor:
 			_wear_own_rover(player_id, MechRules.DIG_WEAR)
 	return problem
