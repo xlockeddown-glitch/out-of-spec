@@ -47,7 +47,9 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	if not offered(farm):
 		return no
 	if stage == "":
-		return "" if act == "step" and arg == "talk" and HillQuests.is_at(farm, who, "ferro") else no
+		if act != "step" or arg != "talk" or who in farm._in_transit or farm.is_camping(who):
+			return no
+		return "" if HillQuests.is_at(farm, who, "ferro") else no
 	if not at_hub_stop(farm, who, OlympusDepth.ZONE, stop(), tune().reach_m):
 		return line("go")
 	var row: Dictionary = farm.side_state[ID]
@@ -73,8 +75,11 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	return hint(arg) if row.found & HINT and row.value == arg else ""
 
 func step(_farm: Node, row: Dictionary, action: String) -> Dictionary:
-	row.stage = {"talk": "asked", "open": "loose", "play": "hung"}[action]
-	return {"row": row, "line": line({"talk": "lend", "open": "turned", "play": "dial"}[action])}
+	if action == "talk":
+		row.stage = "asked"
+		return {"row": row, "line": line("lend")}
+	row.stage = "loose" if action == "open" else "hung"
+	return {"row": row, "line": line("turned" if action == "open" else "dial")}
 
 func read(_farm: Node, row: Dictionary, _thing: int) -> Dictionary:
 	return {"row": row, "line": line("card")}

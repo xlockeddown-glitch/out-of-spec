@@ -567,6 +567,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		passed[1] = test_id
 	# Whoever does something is up, but for what can be done from bed.
 	var stale: bool = action in BELOW_ONLY and _farm().place_of(player_id) in [ZonePresence.FARM, ZonePresence.DOME]
+	# Keep the bed intact until the swing's hub check can reject a late press.
+	if action.begins_with(&"side_") and passed[0] == SorryBoltQuest.ID and _farm().is_camping(player_id):
+		stale = true
 	if not action in NO_WAKE and not stale:
 		CoopBeds.get_up(player_id)
 		if action != &"get_up" and _farm().has_method(&"forget_car_bed"):

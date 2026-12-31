@@ -308,7 +308,18 @@ func _draw_pick(art: Control, choice: String) -> void:
 func _fit() -> void:
 	if not is_inside_tree():
 		return
-	_panel.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x, 1144.0) - 24.0
+	var size := get_viewport().get_visible_rect().size
+	if _close and _buttons[SorryBoltQuest.ID].is_visible_in_tree():
+		var scale := get_viewport().get_screen_transform().get_scale().y
+		var height := maxf(52, ceilf(49.0 / scale))
+		for key: Control in _stops:
+			if key is Button:
+				key.custom_minimum_size.y = height
+				key.add_theme_font_size_override(&"font_size", maxi(SMALL, ceili(15 / scale)))
+		_said.add_theme_font_size_override(&"font_size", maxi(BODY, ceili(15 / scale)))
+		_panel.custom_minimum_size.x = minf(size.x - 24, 780 / scale)
+	else:
+		_panel.custom_minimum_size.x = minf(size.x, 1144.0) - 24.0
 	# The body gets the height it needs, up to what the screen has left beside the title and footer.
 	_scroll.custom_minimum_size.y = 0.0
 	var around: float = _panel.get_combined_minimum_size().y
@@ -484,8 +495,6 @@ func _refresh() -> void:
 		elif key == SorryBoltQuest.ID:
 			button.visible = stage == "landed" and SorryBoltQuest.offered(GameState) \
 				and HillQuests.is_at(GameState, GameState.local_player_id, "ferro")
-			if button.visible:
-				button.custom_minimum_size.y = ceilf(48.0 / get_viewport().get_screen_transform().get_scale().y)
 		elif key in GroundfallCase.PEOPLE:
 			button.visible = stage == "landed"
 		elif key in GroundfallCase.reads_all():
