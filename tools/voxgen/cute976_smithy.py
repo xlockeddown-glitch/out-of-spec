@@ -88,6 +88,26 @@ class Smith(Bench):
 
 
 class Forge(Smith):
+    LOWER = -.25
+    UPPER = .34
+    STROKE = .24
+    MID = -(UPPER+LOWER)/2
+
+    def export(self, budget):
+        points = np.concatenate([b[2] for b in self.bits])
+        layout = super().export(budget)
+        layout["footprint_m"] = (np.ptp(points[:, [0, 2]], axis=0)/10).round(6).tolist()
+        layout["bellows"] = {
+            "stroke_radians": self.STROKE,
+            "open_half_angle": round((self.UPPER-self.LOWER)/2, 6),
+            "open_mid_angle": round(self.MID, 6),
+            "motion": ("From open to squeezed, set Bellows rotation.z to a from 0 to stroke_radians. "
+                       "Set BellowsLeather rotation.z to open_mid_angle + a/2. "
+                       "For h = open_half_angle and b = h - a/2, set its scale to "
+                       "[cos(b)/cos(h), sin(b)/sin(h), 1]. Both pivot at the nozzle.")
+        }
+        return layout
+
     def hearth(self):
         self.spin("#693D3C", [(0, 0), (3.66, 0), (3.8, .3), (3.55, 4.6), (0, 4.6)], sides=28, finish="satin")
         # Stagger the key stones. The outer faces follow the curve of the drum.
@@ -124,6 +144,8 @@ class Forge(Smith):
                 self.put("#FFFFFF", (p, n, f), "glow", "Coals", tint=lambda p, n: heat)
 
     def finish(self, doc, blob):
+        leather = next(node for node in doc["nodes"] if node["name"] == "BellowsLeather")
+        leather["rotation"] = [0, 0, sin(self.MID/2), cos(self.MID/2)]
         # Map heat to both albedo and emission. Dark crust breaks up the molten seams.
         mesh = next(m for m in doc["meshes"] if m["name"] == "Coals")
         surface = mesh["primitives"][0]
@@ -166,9 +188,9 @@ class Forge(Smith):
 
     def bellows(self):
         hinge = np.array([-3.7, 5.44, .1])
-        self.pivots["Bellows"] = hinge
+        self.pivots["Bellows"] = self.pivots["BellowsLeather"] = hinge
         self.spin(GOLD, [(.44, -.61), (.42, -.2), (.3, .65)], hinge, 12, SIDE)
-        for angle in (-.25, .34):
+        for angle in (self.LOWER, self.UPPER):
             rot = turned(-angle, 2)
             part = "Bellows" if angle > 0 else "body"
             center = hinge + rot @ [-1.59, 0, 0]
@@ -176,13 +198,20 @@ class Forge(Smith):
             self.spin(HONEY, [(0, -4.35), (.18, -4.31), (.21, -4.1), (.14, -3.56), (.23, -2.86)],
                       hinge, 10, rot @ SIDE, part, "satin")
             self.spin(GOLD, [(.17, -3.53), (.22, -3.5), (.23, -3.25)], hinge, 10, rot @ SIDE, part)
-        # Taper each leather fold to the nozzle.
-        p, n, f = turn([(1.51, -.49), (1.67, -.36), (1.51, -.22), (1.71, -.08), (1.56, .07),
-                        (1.69, .21), (1.51, .35), (1.61, .49), (1.41, .58)], 18)
-        p[:, 0] -= 1.68
-        p[:, 1] *= .26-.46*p[:, 0]
-        p[:, 2] *= .67
-        self.put("#9C382B", (hinge+p, n, f), "satin", tint=lambda p, n: .78+.27*n[:, 0])
+        # In the bisector frame the two seams are mirror images. Scaling X and Y
+        # by the cos and sin ratios keeps both ellipses on their board planes.
+        half = (self.UPPER-self.LOWER)/2
+        a = np.arange(24)*tau/24
+        rows = []
+        for i, t in enumerate(np.linspace(-1, 1, 9)):
+            radius = 1.43 if i % 2 == 0 else 1.43+.085*(1-np.cos(a))
+            reach = 1.68-radius*np.cos(a)
+            rows.append(np.c_[-reach*cos(half), t*reach*sin(half), .65*radius*np.sin(a)])
+        grid = np.array(rows)
+        normals = np.cross(np.gradient(grid, axis=0), np.roll(grid, -1, 1)-np.roll(grid, 1, 1))
+        shade = np.repeat([.65, 1.08, .6, 1.08, .6, 1.08, .6, 1.08, .65], len(a))
+        self.put("#9C382B", rings(hinge+grid, normals), "satin", "BellowsLeather",
+                 tint=lambda p, n: shade*(.89+.17*n[:, 0]))
         self.box(WALNUT, (-5.51, 2.28, 0), (.81, 4.54, 1.27), .29, seg=2)
         self.box(OAK, (-5.51, .29, 0), (2.54, .58, 2.15), .28, seg=2)
         self.box(BRONZE, (-5.51, 4.53, 0), (1.6, .41, 1.78), .19)
@@ -522,6 +551,7 @@ def build():
     forge.rack()
     forge.tub()
     about = ("Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z. "
+             "The forge footprint gives width and depth in meters. "
              "Scale the stone by stone_scale and center its bounds on setting. Its front points along facing. "
              "Grip marks the middle of the hand. The screw table starts at table_top and the wood is at bench_top.")
     layout = {"_about": about}

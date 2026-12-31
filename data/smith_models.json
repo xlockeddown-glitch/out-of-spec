@@ -1,5 +1,5 @@
 {
-	"_about": "Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z. Scale the stone by stone_scale and center its bounds on setting. Its front points along facing. Grip marks the middle of the hand. The screw table starts at table_top and the wood is at bench_top.",
+	"_about": "Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z. The forge footprint gives width and depth in meters. Scale the stone by stone_scale and center its bounds on setting. Its front points along facing. Grip marks the middle of the hand. The screw table starts at table_top and the wood is at bench_top.",
 	"smith_forge": {
 		"coal_bed": [
 			-0.044727,
@@ -10,7 +10,17 @@
 			-0.044727,
 			10.56,
 			3.84127
-		]
+		],
+		"footprint_m": [
+			1.593055,
+			0.933746
+		],
+		"bellows": {
+			"stroke_radians": 0.24,
+			"open_half_angle": 0.295,
+			"open_mid_angle": -0.045,
+			"motion": "From open to squeezed, set Bellows rotation.z to a from 0 to stroke_radians. Set BellowsLeather rotation.z to open_mid_angle + a/2. For h = open_half_angle and b = h - a/2, set its scale to [cos(b)/cos(h), sin(b)/sin(h), 1]. Both pivot at the nozzle."
+		}
 	},
 	"smith_pickaxe": {
 		"grip": [
