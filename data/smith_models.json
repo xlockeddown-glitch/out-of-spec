@@ -1,0 +1,118 @@
+{
+	"_about": "Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z. The forge footprint gives width and depth in meters. Scale the stone by stone_scale and center its bounds on setting. Its front points along facing. Grip marks the middle of the hand. The screw table starts at table_top and the wood is at bench_top.",
+	"smith_forge": {
+		"coal_bed": [
+			-0.044727,
+			5.04,
+			0.00127
+		],
+		"dial_center": [
+			-0.044727,
+			10.56,
+			3.84127
+		],
+		"footprint_m": [
+			1.593055,
+			0.933746
+		],
+		"bellows": {
+			"stroke_radians": 0.24,
+			"open_half_angle": 0.295,
+			"open_mid_angle": -0.045,
+			"motion": "From open to squeezed, set Bellows rotation.z to a from 0 to stroke_radians. Set BellowsLeather rotation.z to open_mid_angle + a/2. For h = open_half_angle and b = h - a/2, set its scale to [cos(b)/cos(h), sin(b)/sin(h), 1]. Both pivot at the nozzle."
+		}
+	},
+	"smith_pickaxe": {
+		"grip": [
+			0.0,
+			1.6,
+			-0.207407
+		],
+		"setting": [
+			0.0,
+			7.48,
+			0.482593
+		],
+		"facing": [
+			0,
+			0,
+			1
+		],
+		"stone_scale": 1.0,
+		"setting_width": 1.14
+	},
+	"smith_hoe": {
+		"grip": [
+			-0.830717,
+			1.6,
+			-0.193883
+		],
+		"setting": [
+			-0.830717,
+			6.79,
+			0.496117
+		],
+		"facing": [
+			0,
+			0,
+			1
+		],
+		"stone_scale": 1.0,
+		"setting_width": 1.14
+	},
+	"smith_watering_can": {
+		"grip": [
+			0.382739,
+			3.05,
+			-0.177666
+		],
+		"setting": [
+			0.382739,
+			1.08,
+			1.162334
+		],
+		"facing": [
+			0,
+			0,
+			1
+		],
+		"stone_scale": 0.9,
+		"setting_width": 1.026
+	},
+	"smith_lantern": {
+		"grip": [
+			0.0,
+			3.76,
+			-0.100518
+		],
+		"setting": [
+			0.0,
+			1.41,
+			0.851482
+		],
+		"facing": [
+			0,
+			0,
+			1
+		],
+		"stone_scale": 0.86,
+		"setting_width": 0.9804
+	},
+	"hardness_tester": {
+		"bench_top": [
+			0.0,
+			5.0,
+			0.0
+		],
+		"dial_center": [
+			0.0,
+			11.05,
+			1.54
+		],
+		"table_top": [
+			0.0,
+			8.04,
+			-0.19
+		]
+	}
+}

@@ -439,7 +439,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var focused: Control = get_viewport().gui_get_focus_owner()
 	var previous: bool = event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_focus_prev")
-	var next: bool = event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next")
+	var next: bool = event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next", false, true)
 	var pad: bool = event is InputEventJoypadButton or event is InputEventJoypadMotion
 	if not focused is LineEdit or pad:
 		previous = previous or event.is_action_pressed(&"ui_left")

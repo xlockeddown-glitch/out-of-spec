@@ -1941,6 +1941,7 @@
     ],
     "byte_budget": 319999
   },
+  "hardness_tester": {"root": "hardness_tester", "parts": ["Handwheel", "Lever", "Needle", "ScrewTable", "body"], "min": [-3.5, 0.0, -2.25], "max": [3.5, 12.5086, 2.25], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 9000},
   "harvest_crate": {
     "root": "harvest_crate",
     "parts": [
@@ -2892,6 +2893,12 @@
     "triangle_budget": 3000
   },
   "skateboard": {"root": "skateboard", "parts": ["deck", "wheel_0", "wheel_1", "wheel_2", "wheel_3"], "min": [-2.98, -0.0, -7.14], "max": [2.98, 3.27, 7.14], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 7000},
+  "smith_anvil": {"root": "smith_anvil", "parts": ["Hammer", "body"], "min": [-3.817259, 0.0, -2.32475], "max": [3.817259, 8.145488, 2.32475], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 4000},
+  "smith_forge": {"root": "smith_forge", "parts": ["Bellows", "BellowsLeather", "Coals", "Needle", "body"], "min": [-7.965272, 0.0, -4.668729], "max": [7.965272, 15.0, 4.668729], "sha256": null, "glowing_materials": ["glow"], "unit": 0.1, "triangle_budget": 14000},
+  "smith_hoe": {"root": "smith_hoe", "parts": ["body"], "min": [-1.630717, 0.0, -1.266208], "max": [1.630717, 7.52, 1.266208], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 3000},
+  "smith_lantern": {"root": "smith_lantern", "parts": ["body"], "min": [-1.174685, 0.0, -1.105022], "max": [1.174685, 3.915, 1.105022], "sha256": null, "glowing_materials": ["glow"], "unit": 0.1, "triangle_budget": 3000},
+  "smith_pickaxe": {"root": "smith_pickaxe", "parts": ["body"], "min": [-3.590385, 0.0, -0.777407], "max": [3.590385, 8.21, 0.777407], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 3000},
+  "smith_watering_can": {"root": "smith_watering_can", "parts": ["body"], "min": [-2.398011, 0.0, -1.427666], "max": [2.398011, 3.205, 1.427666], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 3000},
   "snow_pebbles": {
     "root": "snow_pebbles",
     "parts": [

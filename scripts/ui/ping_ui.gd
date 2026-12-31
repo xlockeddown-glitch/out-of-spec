@@ -421,7 +421,7 @@ func _mark_keys(event: InputEvent) -> void:
 		if focused in _stops:
 			focused.pressed.emit()
 		return
-	for step: int in [1 if event.is_action_pressed(&"ui_focus_next") else -1 if event.is_action_pressed(&"ui_focus_prev") else 0]:
+	for step: int in [1 if event.is_action_pressed(&"ui_focus_next", false, true) else -1 if event.is_action_pressed(&"ui_focus_prev") else 0]:
 		if step != 0:
 			_go_to(_stops[posmod(_stops.find(focused) + step, _stops.size())])
 			return
