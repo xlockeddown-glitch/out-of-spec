@@ -11,10 +11,10 @@
   "pru": [
     {"id":"home", "at":[6.9,6.6], "from_hour":6, "face":-110},
     {"id":"pen", "at":[7.3,-6.7], "from_hour":10, "face":-40, "via":[[5,0],[7.6,-3]],
-     "line":"PRU: I bring her the misprints. She prefers the small print."},
+     "line":"PRU: I bring her the misprints. She says the small print tastes best."},
     {"id":"home", "at":[6.9,6.6], "from_hour":12, "face":-110, "via":[[7.6,-3],[5,0]]},
     {"id":"field_house", "at":[3.85,7.0], "from_hour":16, "face":-70, "via":[],
-     "line":"PRU: I come here to stand next to something that works."},
+     "line":"PRU: I come here when I've had enough of the brochures. This bench actually works."},
     {"id":"home", "at":[6.9,6.6], "from_hour":18, "face":-110, "via":[]}
   ],
   "otto": [
@@ -32,7 +32,7 @@
      "line":"FIZZ: I visit my old favorites! I don't remember them, but they look so happy to see me!"},
     {"id":"home", "at":[-3.2,-8.5], "from_hour":11, "face":-75, "via":[]},
     {"id":"bench", "at":[-12.5,-5.35], "from_hour":15, "face":-60, "via":[[-5,-6.2],[-8.8,-6.55],[-10.6,-6.9],[-12,-6.3]],
-     "line":"FIZZ: This is where claims go to get measured! Nobody told the claims!"},
+     "line":"FIZZ: This is where they measure my claims! I wish they'd asked me first!"},
     {"id":"home", "at":[-3.2,-8.5], "from_hour":17, "face":-75, "via":[[-12,-6.3],[-10.6,-6.9],[-8.8,-6.55],[-5,-6.2]]}
   ]
 }

@@ -15,7 +15,7 @@
     "intro": "Small moons, one owner or none. I know somebody with a tug.",
     "heard": "[Kestrel] You can fly now, so I can show you the back page. My Long List, under LOTS. Bring a jar.",
     "none": "Kestrel has no such rock.",
-    "signed_already": "The farm has its moon. One is plenty.",
+    "signed_already": "The farm already has its moon.",
     "short": "A coin costs %s CR. You have %s CR.",
     "jar_full": "The jar is full. Sign for a moon.",
     "jar_empty": "The jar is empty.",
@@ -26,7 +26,7 @@
     "jar_note": "What is in the jar is not in the wallet. Take it out any time before the farm signs.",
     "wait_host": "The jar is full. Waiting for the host to sign.",
     "sign_hint": "The jar is full. Pick your rock, name it and sign.",
-    "last_word": "No way back after this. The jar goes to Kestrel, and %s is yours for good.",
+    "last_word": "You can't undo this. The jar goes to Kestrel, and %s is yours for good.",
     "name_hint": "Its name",
     "full": "[Kestrel] The jar is full. I have sharpened a pen. Long List, LOTS.",
     "sold": "[Kestrel] Signed, and I have bitten every coin. The tug leaves tonight. %s is over your farm the morning of day %s.",
@@ -38,22 +38,22 @@
     "deed_when": "It goes over your farm every night, over the plot at about %s. No tickets.",
     "deed_wait": "The tug has it. There is a line on the phone each morning.",
     "post_wait": "An empty hook. The tag says: reserved for %s, day %s.",
-    "post": "%s, to scale. The scale is not given.",
+    "post": "A model of %s, to scale. It does not say what scale.",
     "card": "YOUR MOON",
     "trip_title": "Your own moon: %s",
     "trip_chip": "PARKED NEAR",
     "trip_chip_late": "TOO LATE TODAY",
     "trip_price": "FREE",
-    "trip_near": "No windows and no timetable. It is parked near. Home by %s.",
+    "trip_near": "It is parked close by, so you can fly any time. Home by %s.",
     "trip_first": "There is no flag on it yet.",
     "trip_book": "Fly to %s",
     "trip_none": "The farm has no moon to fly to.",
-    "trip_not_yet": "%s is still on the tug's rope. It is here from day %s.",
-    "trip_late": "Too late for today: everybody is home by %s, and the shuttle wants an hour. It flies again from 06:00.",
+    "trip_not_yet": "The tug is still bringing %s. It is here from day %s.",
+    "trip_late": "Too late for today: everybody has to be home by %s, and the trip needs at least an hour. The shuttle flies again from 06:00.",
     "booked": "Off to %s at %s: %s going, and no fare, because it is your moon. The shuttle brings each of you home by %s, or earlier from the console.",
     "trip_over": "That was today on %s. The shuttle brought you home. No charge.",
     "flag_sign": "NO FLAG YET",
-    "flag_hint": "A pole, a flag and a hole of the right size. Nobody has put it up yet.",
+    "flag_hint": "A pole, a flag and a hole of the right size. Nobody has put the flag up yet.",
     "flag_verb": "Plant the flag",
     "flag_not_here": "You have to stand on your moon to plant a flag on it.",
     "flag_already": "The flag is up. It went up on day %s.",
@@ -62,21 +62,21 @@
     "plaque": "The flag went up on %s on day %s: %s. We came with a flag and a torque wrench.",
     "planted": "[Kestrel] There is a flag on %s. I can see it from the shop, if I stand on the counter. It stands straight. Good.",
     "deed_landing": "Flag planted: day %s",
-    "pebble_hint": "A loose pebble. It hardly weighs a thing up here.",
+    "pebble_hint": "A loose pebble. It weighs almost nothing up here.",
     "pebble_verb": "Kick",
     "pebble_far": "The pebble is over there. Walk up to it."
   },
   "on_its_way": [
     "[Tug] We have the rope round %s. It took three tries and one apology.",
-    "[Tug] %s is halfway to you. It was told to keep left. It is keeping left."
+    "[Tug] %s is halfway to you. We told it to keep left, and so far it has."
   ],
   "_pebble_note": "What is said each time the pebble has been round, in this order, then from the start again. It pays nothing.",
   "pebble": [
     "PEBBLE: once round the moon, %s s. It came back past your ear.",
-    "PEBBLE: %s s. Two in a row is a check. Three is a habit.",
-    "PEBBLE: %s s. It has seen the far side. It says there is one.",
+    "PEBBLE: %s s. That's twice in a row. Try a third.",
+    "PEBBLE: %s s. It has now seen more of the far side than you have.",
     "PEBBLE: %s s. This is now the best timed pebble in the solar system.",
-    "PEBBLE: %s s. No drift. Somebody should write that down."
+    "PEBBLE: %s s. No drift at all. Somebody should write that down."
   ],
   "arrived": "[Tug] %s is at your door! We come over your plot at about %s. Go outside and look up.",
   "rocks": [
@@ -88,12 +88,12 @@
     {
       "id": "potato",
       "name": "The long one",
-      "blurb": "Rust, right through. It turns end over end and does not mind."
+      "blurb": "Rust, right through. It turns end over end. It has done that for a long time and I would not try to stop it."
     },
     {
       "id": "thimble",
       "name": "The dark one, with a dent",
-      "blurb": "Something hit it once. It has not said what. The dent is included."
+      "blurb": "Something hit it once. I do not know what. The dent is included in the price."
     }
   ]
 }

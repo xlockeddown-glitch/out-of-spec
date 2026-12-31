@@ -65,7 +65,7 @@
     "rule": "Each time the distance doubles, take off about %s dB. The exact drop is %s times log10(distance / %s m).",
     "rule_row": "%s m: %s dB lower",
     "q_show": "The meter shows %s dB. Corrected by %s dB, that is %s dB. Your number agrees.",
-    "done": "The duel is over. Nobody lost.",
+    "done": "The duel is over, and nobody minds who won.",
     "answer": "Answer",
     "pick": "%s times",
     "show": "Show BIG LOUD the numbers",
