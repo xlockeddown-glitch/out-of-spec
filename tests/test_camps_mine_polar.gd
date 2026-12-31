@@ -756,7 +756,7 @@ func test_entering_and_taking_finds_record_mine_and_polar_counters() -> String:
 			var layout: Dictionary = MineDepth.layout(424242, 1, day, MineDepth.ROCKFALL_IDS, MineDepth.BAD_AIR_IDS, MineDepth.CHARGE_IDS) \
 					if zone == MINE else PolarDepth.layout(424242, 1, day)
 			var real_id: String = str((layout["finds"] as Array)[0]["id"])
-			if find_gs.take_find(real_id, day + 1, HOST) != "That was yesterday's floor. Look again.":
+			if find_gs.take_find(real_id, day + 1, HOST) != "The floor has changed since yesterday. Look again.":
 				problems.append("%s a real id on the wrong day is refused as yesterday's floor" % zone)
 			if _count(find_gs, HOST, GameStateScript.MINE_FIND_COUNT) != 0:
 				problems.append("%s refused take counts none" % zone)

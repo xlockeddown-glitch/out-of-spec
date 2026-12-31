@@ -35,7 +35,7 @@ func test_friend_took_the_pressed_offer() -> String:
 		if pressed.disabled or FarmCommands.execute("player_2", &"accept_job", [0, first.id]) != "":
 			return "Friend could not take the first job."
 		pressed.pressed.emit()
-		if ui.message.text != "That job is gone." or GameState.job_board != [second]:
+		if ui.message.text != "Someone already took that job, or it has expired." or GameState.job_board != [second]:
 			return "The host must refuse the stale id and leave the next job alone."
 		if not Stall.new()._press(ui, second.id) or not GameState.job_board.is_empty() or GameState.active_jobs.back().id != second.id:
 			return "The new card must take its own job."
@@ -128,7 +128,7 @@ func test_host_checks_accept_job_for_a_walker() -> String:
 		for line: Variant in [short, empty, typed, index, short_near]:
 			if not line is String or line == "":
 				bad.append("a bad ask was taken: '%s'" % [line])
-		if empty != "That job is gone.":
+		if empty != "Someone already took that job, or it has expired.":
 			bad.append("the empty id: '%s'" % [empty])
 		if not kept:
 			bad.append("the board changed")

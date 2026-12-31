@@ -43,7 +43,7 @@ func _visit(farm: GameStateScript, guest: Node) -> String:
 	farm.quest_state.erase(EchoCase.QUEST_ID)
 	var shut: Variant = net._ask(guest, &"mine_start", args)
 	farm.quest_state[EchoCase.QUEST_ID] = quest
-	if shut.ok or shut.reason != "You are outside that area." or farm.stone != stone:
+	if shut.ok or shut.reason != "You aren't in that area." or farm.stone != stone:
 		return "Mined through a shut door."
 	if net._ask(guest, &"mine_start", [area.id, "fake", 0]).reason != "There is no deposit here.":
 		return "Accepted a forged seam."

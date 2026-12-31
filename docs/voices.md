@@ -31,6 +31,26 @@ Split a longer thought into more beats, never a paragraph.
 5. **No real-world pop culture, and never explain the joke.**
 6. **Nobody says the same line twice,** and no two people share one.
 
+## Plain words first
+
+Read each line aloud. If nobody would say it, write it again.
+
+- **Signs, buttons, hints, refusals and quest steps** say what is happening or what to do, in words a new player knows. A hint teaches one thing and never gives the answer away.
+- **Talk** is a person speaking aloud: whole sentences, an ordinary reaction to what just happened, and contractions for everyone who uses them (not Lin or AUD-1T).
+- **One joke at a time.** Some lines need none.
+- **Leave out** wise sayings, "It isn't X. It's Y.", strings of clipped fragments, a neat punchline on every line, objects with opinions or feelings, made-up jargon, and riddles where an instruction is needed.
+- **Keep the voice.** Plain does not mean the same for everyone. A line that is already natural and funny stays as it is.
+
+| Where | Before | After |
+|---|---|---|
+| A sign | The meter is writing a strip. | Recording the eclipse... |
+| A refusal | Free your hands first. | Finish what you're doing first. |
+| A hint | A hot vent drifts the pack. | Heat from a vent makes the instruments in your pack drift. |
+| Fuel gauge | The gauge says empty. The engine has declined to comment. | The gauge says empty, but the engine is still running. |
+| Lin | Your probe is lying to you. Was. Better. | Your probe was reading wrong. It is better now. |
+| Bram | All five tight. You and the wheels may go on seeing each other. | All five are tight. You're good to drive, Doc. |
+| Orin | That is a length, and it holds. The case is yours. | That makes the length, and it holds together. You can have the case. |
+
 ## Main cast
 
 Quotes in "Sounds like" are from the game.
@@ -40,7 +60,7 @@ Quotes in "Sounds like" are from the game.
 | **Dr. Lin** (`lin`) | No contractions, ever. Clipped and tidy. Notes feelings down as data | "Prices are up a little. So is my pulse. These are unrelated, officially." | "I'm super worried the spiders'll get into my moss!" |
 | **Bram** (`bram`) | Calls you "Doc". Warm, with contractions. Nuts, washers, sockets, the kettle | "I've got the nut loose. Now the wrench is stuck. We're making progress sideways." | "Hello, contractor. Please service your rover." |
 | **Odalys, as Dispatch** (`odalys`) | Company cheer over tiredness. Notices end with "Warmly, Dispatch." Her own notes later on don't | "All humidity observed since then is legally considered hearsay. Warmly, Dispatch." | "ALERT: ANOMALY DETECTED" |
-| **Inspector Vance** (`vance`) | Formal, dry, short. Never shouts. A clean logbook moves them | "One audit with nothing to write down." | Gloating, or small talk |
+| **Inspector Vance** (`vance`) | Formal, dry, short. Never shouts. A clean logbook moves them | "That was one audit with nothing to write down." | Gloating, or small talk |
 | **AUD-1T** (`aud1t`) | Status reports and chimes. Polite. No contractions | "\*chime\* Calibration received. This unit's gauge now reads true." | "Whoops, my bad!" |
 | **Chet** (`chet`) | A salesman's short, sure sentences. Never offers an uncertainty | "There is an envelope under your airlock. This stays between the two of us." | Admitting a fault without being asked |
 | **Kestrel** (`kestrel`) | Few words, plain numbers, one eye on the sky | "Case open. Prices as listed. The sky can mind itself." | A long life story |

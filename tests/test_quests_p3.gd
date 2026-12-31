@@ -20,8 +20,8 @@ const XP: int = 150
 const SEED: int = 77
 const OFFER: String = "There are blocks buried around here"
 const DONE: String = "QUEST DONE: The Missing Blocks. Reward: 150 Earthworks XP, 1 quest point, a keepsake (Felt-lined case)."
-const ORIN_DONE: String = "That is a length, and it holds."
-const ORIN_REFERENCE: String = "You wrung that like someone"
+const ORIN_DONE: String = "That makes the length, and it holds together."
+const ORIN_REFERENCE: String = "You wrung those together like someone"
 const BONUS: String = "QUEST BONUS"
 
 var _nodes: Array[Node] = []

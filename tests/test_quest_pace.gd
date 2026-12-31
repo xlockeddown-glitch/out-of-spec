@@ -226,7 +226,7 @@ func test_the_thirsty_probe_waits_for_a_plant_and_keeps_its_own_words() -> Strin
 		if farm.quest_state.has("thirsty_probe"):
 			return "Planting should wait for a morning offer."
 		_morning(farm)
-		if farm.quest_state["thirsty_probe"]["steps_done"] != ["kit"] or not "New quest, The Thirsty Probe. Your irrigation" in "\n".join(farm.phone_log):
+		if farm.quest_state["thirsty_probe"]["steps_done"] != ["kit"] or not "New quest, The Thirsty Probe. The irrigation" in "\n".join(farm.phone_log):
 			return "Owning the kit is not having calibrated: %s" % [farm.quest_state["thirsty_probe"]]
 		if farm.quest_state.has("masa_as_found"):
 			return "MASA asked for the soil probe while Lin's ask was open."

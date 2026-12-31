@@ -148,7 +148,7 @@ func _check_s2_offer(gs: GameStateScript) -> String:
 	gs.update_quests()
 	if not gs.quest_state.has(S2) or QuestEngine.is_done(gs, S2):
 		return "A new farm is offered S2: %s" % [gs.quest_state]
-	var offer: String = "%s %s Have your first audit on file." % [OFFER, QuestEngine.phone_line("npcs/odalys/quests/warmly_dispatch_offer")]
+	var offer: String = "%s %s Go through your first audit." % [OFFER, QuestEngine.phone_line("npcs/odalys/quests/warmly_dispatch_offer")]
 	if _lines(gs, offer) != 1:
 		return "The offer is Odalys's note and the step: %s" % [gs.phone_log]
 	# No audit, no ending: a day with no audit leaves it open.
