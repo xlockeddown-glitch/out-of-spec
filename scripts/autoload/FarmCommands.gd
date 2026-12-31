@@ -61,7 +61,7 @@ const ACTIONS: Array[StringName] = [
 	&"cave_frost_start", &"cave_frost_finish", &"cave_frost_cancel",
 	&"cave_sieve_start", &"cave_sieve_finish", &"cave_sieve_cancel",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
-	&"sell_fish", &"sell_to_buyer", &"sell_gem", &"name_gem", &"weigh_gem", &"clean_gem", &"cut_gem", &"gem_case_put", &"gem_case_take", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
+	&"sell_fish", &"sell_to_buyer", &"sell_gem", &"fill_gem_order", &"name_gem", &"weigh_gem", &"clean_gem", &"cut_gem", &"gem_case_put", &"gem_case_take", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
 	&"give_dish",
 	&"fish_bite", &"fish_reel", &"cook_start", &"cook_finish", &"cook_cancel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid",
@@ -527,7 +527,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return answered
 	# A sale changes credits. A refused one pays nothing, wakes nobody and updates no quest, but a gem
 	# sold under the wrong name loses that name.
-	if action in [&"sell_to_buyer", &"sell_gem"]:
+	if action in [&"sell_to_buyer", &"sell_gem", &"fill_gem_order"]:
 		var sale: Dictionary = _farm().callv(action, passed + [player_id])
 		if sale.ok:
 			CoopBeds.get_up(player_id)
