@@ -196,7 +196,7 @@
       "offer": { "when": "always" },
       "offer_line": "npcs/odalys/quests/warmly_dispatch_offer",
       "steps": [
-        { "id": "first_audit", "text": "Go through your first audit.",
+        { "id": "first_audit", "text": "Keep your instruments in date until the first audit, on day 5.",
           "check": "count", "log": "audit_log", "where": {}, "ever": true }
       ],
       "endings": [

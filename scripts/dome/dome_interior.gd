@@ -756,6 +756,8 @@ func _plain_hint() -> String:
 		return ""
 	if walk.hint_left > 0.0:
 		return "Walk with %s. Press %s at a station." % [Controls.move_prompt(), Controls.prompt(&"interact")]
+	if GameState.cal_log.is_empty():
+		return "The calibration bench is the green table right of the round door.  ·  %s: back to farm" % Controls.prompt(&"swap_scene")
 	return _default_text
 
 
