@@ -217,8 +217,8 @@ func test_scrap_give_and_rework_keep_the_stone() -> String:
 			return "Rework changed the gem."
 		if _host_ask(commands, &"carry_tool", [first]) != "" or _host_ask(commands, &"unset_gem", [first]) != "":
 			return "The gem could not come back out after rework."
-		if _host_ask(commands, &"carry_tool", [first]) != "" or gs.gem_state[Smithing.KEY].carried.get(ME) != first:
-			return "The tool was not carried."
+		if gs.gem_state[Smithing.KEY].carried.get(ME) != first:
+			return "Taking out the stone put the tool back."
 		if not Smithing.worked(_host_ask(commands, &"give_tool", [first, FRIEND])) or gs.gem_state[Smithing.KEY].carried.has(ME):
 			return "Giving the carried tool left it carried."
 		if _host_ask(commands, &"carry_tool", [second]) != "" or not Smithing.worked(_host_ask(commands, &"scrap_tool", [second])):
@@ -374,7 +374,7 @@ func test_saves_round_trip_and_refuse_a_broken_book() -> String:
 				broken.farm.gem_state[Smithing.KEY][Smithing.CARRIED] = bad[1]
 			var refused := _unpack(broken)
 			if not str(refused.get("problem", "")).contains(bad[2]):
-				return "A save with %s loaded: %s" % [bad[1], refused]
+				return "A save with %s should be refused: %s" % [bad[1], refused.get("problem", "It loaded.")]
 		var pouch: Dictionary = _snapshot(gs)
 		pouch.farm.gem_state[ME] = {"stones": [twin]}
 		pouch.farm.gem_state[Smithing.KEY].tools[ME][0]["gem"] = twin
