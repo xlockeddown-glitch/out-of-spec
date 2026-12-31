@@ -14,7 +14,7 @@
       "lines": [
         "I could do a lot with a pair of little red pincers, Doc. Specially if they came to me when I called.",
         "Hello, Doc. Mind the tray of screws. That's a whole afternoon in there.",
-        "I like a dent with good edges. Gives you somewhere to put the next dent.",
+        "I like a dent with good edges. It gives you somewhere to put the next one.",
         "This one's a signal booster. You can tell by how often I have to say it twice.",
         "The torque figure's right there on the sheet. I'll use the long handle instead.",
         "If a tread squeaks once per turn, you can save time by listening to the first turn."
@@ -33,9 +33,9 @@
       "lines": [
         "Doc! Look at that thread. You could charge admission to turn that nut.",
         "Found the little washer. It was under my boot all week. Lovely day.",
-        "Lovely sound, that click. Could put a frame around it if it sat still.",
+        "Did you hear that click? Lovely. I'd put a frame around it if it sat still.",
         "Look at that fuel rack. Every handle facing out. Somebody might think I'm tidy.",
-        "Even the grease cap went on straight. I'd sign a form today. Quick, before it wears off."
+        "Even the grease cap went on straight. I'd sign a form today, if you were quick about it."
       ],
       "friend_lines": [
         "Come have a look at this, Doc. That clean patch on the bearing is the bit I've been waiting for.",
@@ -50,14 +50,14 @@
       "price_scale": 1.05,
       "lines": [
         "Careful, Doc. That little packet says easy open. It's already had the scissors.",
-        "The arrow on the cap has rubbed off. Plenty of room left for the part number, mind.",
-        "Whole sheet for the battery. One little box for the actual reading.",
+        "The arrow's rubbed off this cap. They left plenty of room for the part number, mind.",
+        "There's a whole sheet to fill in for one battery, and one little box on it for the actual reading.",
         "I've got the nut loose. Now the wrench is stuck. We're making progress sideways.",
         "If they want the sticker parallel to the tread, they can get down here and sight along it."
       ],
       "friend_lines": [
-        "Stay a bit, Doc. I've about used up the conversation in this hinge.",
-        "Kettle's there. Have the mug with the handle. Mine can cool a while.",
+        "Stay a bit, Doc. I've been talking to this hinge all morning and it's not much company.",
+        "The kettle's there. Have the mug with the handle, I'll manage with the other one.",
         "You ever get a form stuck to your sleeve? I've been showing this one the whole workshop."
       ]
     }
@@ -159,9 +159,9 @@
       "id": "ask_day",
       "text": "How's your day?",
       "replies": {
-        "steady": "Three things in bits. Two of them on purpose. Pretty ordinary, Doc.",
-        "grumpy": "Three forms came in, and one part. The part doesn't fit. The forms fit lovely.",
-        "cheerful": "Had a job go so well I checked the back of the sheet for more instructions."
+        "steady": "I've got three things in bits, and I only meant to take two of them apart. Pretty ordinary, Doc.",
+        "grumpy": "I got three forms and one part this morning, and the part doesn't fit.",
+        "cheerful": "I had a job go so well I checked the back of the sheet for more instructions."
       },
       "moods": [],
       "min_friendship": 0
@@ -170,8 +170,8 @@
       "id": "ask_about_lin",
       "text": "How's Lin?",
       "replies": {
-        "steady": "Lin buys the crops, here in the bay. Crops go on her scale. Wrenches don't. She's told me.",
-        "cheerful": "Good setup, that. Lin deals in things with roots and I deal in things with wheels. Plenty of room till somebody puts a crate down."
+        "steady": "Lin buys the crops, here in the bay. I'm not to put wrenches on her scale. She's told me.",
+        "cheerful": "It's a good setup. She has the things with roots and I have the things with wheels, and there's room for both till somebody puts a crate down."
       },
       "moods": [
         "steady",
@@ -183,8 +183,8 @@
       "id": "ask_about_kestrel",
       "text": "What do you make of Kestrel?",
       "replies": {
-        "steady": "Kestrel? Puts a lot of care into the standards she sells. I'd trust her to pack my feeler gauges.",
-        "grumpy": "Kestrel only turns up at the dome door on flare nights. Odd hours for a trader. Good eye for a standard, though."
+        "steady": "Kestrel takes a lot of care over the standards she sells. I'd trust her to pack my feeler gauges.",
+        "grumpy": "Kestrel only turns up at the dome door on flare nights. They're odd hours for a trader, but she knows a good standard."
       },
       "moods": [
         "grumpy"
@@ -215,26 +215,26 @@
     },
     "dishes": {
       "liked": {
-        "squash_slices": "Not hungry, me. I'll just see if they stack level. No. Better have the top one. And that one.",
-        "reed_loaf": "I've eaten, Doc. I'll only tidy the crust off for you. And the other crust. And what's holding them apart."
+        "squash_slices": "I'm not hungry, me. I'll just see if they stack level. No, I'd better have the top one. And that one.",
+        "reed_loaf": "I've eaten, Doc. I'll only tidy the crust off for you. And the other crust. And the bit in between."
       },
       "disliked": {
-        "pod_mash": "Pod mash. So somebody's already popped them. That's worse, somehow. Thanks all the same."
+        "pod_mash": "Pod mash. So somebody's already popped them, and I think that's worse. Thanks all the same."
       },
-      "neutral": "A whole dish? Not that I'm hungry. Set it down there and I'll stand guard."
+      "neutral": "A whole dish? I'm not that hungry, but set it down there and I'll keep an eye on it."
     }
   },
   "errand_lines": {
     "fetch": "Your tractor's fine, Doc. It's missing a drive coupling, that's all, and I left the good one on the field cal pad. Follow the lights, it's no distance.",
-    "fit": "That's the one, Doc. On the tractor with it. Push till it clicks, then get in and stop being polite to it."
+    "fit": "That's the one, Doc. Put it on the tractor and push till it clicks. Then get in, and you don't have to be gentle with it."
   },
   "friend_at": 20,
   "memory_lines": {
     "gift_liked": "Still thinking about what you brought me. Best lunch this bay has seen in a while.",
     "gift_disliked": "If you bring me pods again, I'll fetch the rag first. Saves reaching with both hands full.",
     "quest_done": "Good of you to do that job, Doc. I told the rover about it.",
-    "quest_declined": "That favor I asked about? I've put the sheet under the wrench, out of the way.",
-    "quest_ignored": "The little favor slip's curled up at the corners. I'll put a fresh one out when I need it."
+    "quest_declined": "That favor I asked about? No harm done, Doc. I've put the sheet under the wrench, out of the way.",
+    "quest_ignored": "That little favor I wanted is still on the bench. I'll ask again when I need it."
   },
   "quests": [
     {
@@ -256,7 +256,7 @@
           "at_least": 2
         }
       },
-      "offer_line": "I've got a lovely clear tick box here, Doc. Let's put a proper number behind it.",
+      "offer_line": "I've got a tick box to fill in here, Doc. Let's put a proper number behind it.",
       "steps": [
         {
           "id": "request",
@@ -290,7 +290,7 @@
           "at_least": 5
         }
       },
-      "offer_line": "All those nice round wheels and hardly anything out there with a straight edge. I'll chip in for a bit of path.",
+      "offer_line": "I've got all these nice round wheels and hardly anything flat out there to roll them on. I'll chip in for a bit of path.",
       "steps": [
         {
           "id": "path",
