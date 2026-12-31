@@ -106,8 +106,13 @@ func test_the_host_can_recover_a_forgotten_guests_stone_after_load() -> String:
 		if farm.gem_case_put(stamp, PAL) != "":
 			return "The guest could not put in a stone."
 		farm._forget_a_guest([HOST] as Array[String])
-		# A save file is JSON, so whole numbers come back as floats.
-		var saved: Dictionary = JSON.to_native(JSON.parse_string(JSON.stringify(JSON.from_native(farm.farm_to_dict()))))
+		# Through the bytes a save file holds.
+		var whole: Dictionary = SaveGame.snapshot()
+		whole.farm = farm.farm_to_dict()
+		var found: Dictionary = SaveGame.from_file_bytes(SaveGame.to_file_bytes(whole), "Test")
+		if not found.has("data"):
+			return found.problem
+		var saved: Dictionary = found.data.farm
 		if farm.farm_from_dict(saved) != "" or farm.gem_state.has(PAL) or farm.gem_case.get("ruby", {}).get("by") != PAL:
 			return "The stone did not survive a forgotten guest and a load."
 		farm.player_places[HOST] = [ZonePresence.DOME, 0]
