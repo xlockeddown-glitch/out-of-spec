@@ -290,6 +290,8 @@ func _check_commands(gs: GameStateScript) -> String:
 	if problem == "":
 		_grow(gs)
 		gs.harvest_crop(CELL)
+		gs.ensure_player_rover(GUEST)
+		gs.rover_transforms[gs.rover_for(GUEST)] = Transform3D(Basis.IDENTITY, BramBay.pose().origin)
 		var paid: Variant = commands.execute(GUEST, &"sell_harvest_to_lin", [])
 		if not paid is int or paid <= 0 or gs.action_count("sell_crop", GUEST) != 1 or gs.action_count("sell_crop") != 0:
 			problem = "A guest's sale run by the host must count for the guest: %s" % [paid]

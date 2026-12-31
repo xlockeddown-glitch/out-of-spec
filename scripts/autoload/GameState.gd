@@ -13661,7 +13661,10 @@ func fuel_actor_near(player_id: String, rover_id: String) -> bool:
 	if at == null or not there is Vector3:
 		return false
 	if walkers.is_in_zone(player_id):
-		return rover_id == TUNNEL_ROVER and _flat_near(at, there, CoopWalkers.REACH_M)
+		# The same spot one depth up or down is not beside it.
+		var entry: Dictionary = walkers.in_zone[player_id]
+		return rover_id == TUNNEL_ROVER and entry["zone"] == rover_zone and entry["depth"] == rover_depth \
+			and _flat_near(at, there, CoopWalkers.REACH_M)
 	if not walkers.is_out_on_farm(player_id) or rover_is_away(rover_id):
 		return false
 	return _flat_near(at, there, CoopWalkers.REACH_M)
@@ -13691,6 +13694,21 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 		return false
 	var parked: Variant = _rover_pose_now(rid)
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
+
+
+## True when the rover this player drives or rides stands within `reach` of `at`.
+func rover_parked_within(player_id: String, at: Vector3, reach: float) -> bool:
+	var walkers: Node = _walkers()
+	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else walkers.borrowed.get(player_id, rover_for(player_id))
+	if rid == "" or rover_is_away(rid):
+		return false
+	var parked: Variant = _rover_pose_now(rid)
+	return parked is Vector3 and _flat_near(parked, at, reach)
+
+
+func beside_any_rover(player_id: String) -> bool:
+	return ([ROVER, TUNNEL_ROVER] + rover_owners.keys()).any(
+			func(rid: String) -> bool: return fuel_actor_near(player_id, rid))
 
 
 const BRAM_PARK: String = "Park your own rover in Bram's bay."
