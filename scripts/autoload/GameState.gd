@@ -571,6 +571,7 @@ const Lamps := preload("res://scripts/world/lamp_strings.gd")
 signal lamps_changed
 var lamp_strings: Dictionary = {}
 const Chimes := preload("res://scripts/world/play_it_back.gd")
+signal brick_tower_changed  # a brick was laid in Hairbreadth, or the stock of bricks changed (see BrickTower)
 signal chimes_changed
 var chimes: Dictionary = {}
 
@@ -3945,6 +3946,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	skill_picks_changed.emit()
 	slab_changed.emit()
 	chimes_changed.emit()
+	brick_tower_changed.emit()
 	stray_cases_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
@@ -16737,6 +16739,10 @@ func mine_cancel(player_id: String = "") -> String:
 	if _mining.erase(who):
 		_walkers().mining_pose(who, play.area, play.id, "")
 	return ""
+
+
+func lay_brick(area_id: String, spot: String, player_id: String = "") -> String:
+	return BrickTower.lay(self, area_id, spot, _player(player_id))
 
 
 func walk_mine_node(area_id: String, node_id: String, player_id: String = "") -> String:
