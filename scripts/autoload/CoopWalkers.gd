@@ -546,7 +546,7 @@ func ride_problem(who: String, kind: String = "") -> String:
 		if farm.is_camping(who):
 			return "Get up first."
 		var why: String = MineCart.place_problem(self, who)
-		return "Free your hands first." if why == "" and (finders.has(who) or hands_busy(who)) else why
+		return "Finish what you're doing first." if why == "" and (finders.has(who) or hands_busy(who)) else why
 	if not on_farm(who):
 		return "Walk outside on the farm."
 	if finders.has(who) or hands_busy(who):
