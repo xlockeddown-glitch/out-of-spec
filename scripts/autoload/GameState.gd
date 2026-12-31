@@ -585,8 +585,15 @@ signal gem_notice(words: String)
 ## lost to a full pouch, so a guest can be told }. A cleaned stone also has clean, and a cut stone
 ## has cut_tenths and cut_grade. Host-run, saved (SAVED_LATER: an old save loads {}).
 var gem_state: Dictionary = {}
-## Order id to the player who filled it. Open orders are derived from the clock.
-var gem_orders_filled: Dictionary = {}
+## Order id to the player who filled it. Saved and synced in gem_state. Open orders are derived from the clock.
+var gem_orders_filled: Dictionary:
+	get:
+		return gem_state.get(GemOrders.KEY, {})
+	set(value):
+		if value.is_empty():
+			gem_state.erase(GemOrders.KEY)
+		else:
+			gem_state[GemOrders.KEY] = value
 ## Saved and synced in gem_state so both sides of a swap travel together.
 var gem_case: Dictionary:
 	get:
@@ -2508,7 +2515,6 @@ const SAVED_FIELDS: Array[String] = [
 	"contract_run", "job_board", "active_jobs", "job_log", "_next_job_number",
 	"_board_day", "_board_band", "_board_taken", "lab_size", "lab_areas", "lab_build",
 	"lab_layout", "plantings", "harvest_bin", "seed_crop_id", "planting_offset_steps",
-	"gem_orders_filled",
 ]
 ## Guests a farm remembers [PLACEHOLDER].
 const MAX_KNOWN_GUESTS: int = 64
@@ -2572,7 +2578,7 @@ const NOT_SAVED: Array[String] = [
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_walk_m_left", "_drive_m_left",  # Views into _travel_m_left.
-	"gem_case", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
+	"gem_case", "gem_orders_filled", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
@@ -2589,7 +2595,6 @@ func farm_to_dict() -> Dictionary:
 	# last stretch below must already be in the dose and the instrument reading.
 	_fold_guest_doses()
 	var out: Dictionary = saved_to_dict(SAVED_FIELDS + SAVED_LATER)
-	out.gem_orders_filled = GemOrders.current_fills(gem_orders_filled, GameClock.get_day_index())
 	# A save cannot resume the warning. Loading it should be like leaving before the cue.
 	for who: String in _taming:
 		var play: Dictionary = _taming[who]
@@ -2718,8 +2723,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		if field in ["world_seed", "rng_state", "sensors"]:  # not saved by name: read on their own
 			continue
 		if not data.has(field):
-			# Pre-order saves enter the current format with an empty order ledger.
-			if field in SAVED_LATER or (field == "gem_orders_filled" and came.is_empty()):
+			if field in SAVED_LATER:
 				continue
 			return "'%s' is missing." % field
 		# put_farm cleans these fields individually.
@@ -2931,9 +2935,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "'curios' %s" % CurioCase.curios_problem(data["curios"])
 	if Gems.state_problem(data.get("gem_state", {})) != "":
 		return "'gem_state' %s" % Gems.state_problem(data["gem_state"])
-	var order_problem := GemOrders.state_problem(data.get("gem_orders_filled", {}), GameClock.get_day_index() if now == null else floori(float(now)) + 1)
+	var order_problem := GemOrders.state_problem(data.get("gem_state", {}).get(GemOrders.KEY, {}), GameClock.get_day_index() if now == null else floori(float(now)) + 1)
 	if order_problem != "":
-		return "'gem_orders_filled' %s" % order_problem
+		return "'gem_state' %s" % order_problem
 	if CurioCase.boasts_problem(data.get("boasts", {})) != "":
 		return "'boasts' %s" % CurioCase.boasts_problem(data["boasts"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":

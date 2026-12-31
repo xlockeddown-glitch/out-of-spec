@@ -12,6 +12,8 @@ const WRONG_TEXT: String = "I checked this one and it isn't %s. Measure it again
 const MAX_SAVED_ROWS: int = 200
 const MAX_SAVED_CARAT_TENTHS: int = 1000
 const NOTICE_SECONDS: float = 6.0
+## Entries in `gem_state` that belong to the farm, not a player.
+const SHARED_KEYS: Array[String] = [GemCase.KEY, GemOrders.KEY]
 
 static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 
@@ -172,7 +174,7 @@ static func roll(world_seed: int, place: String, spot: String, day: int) -> Dict
 
 
 static func can_hold_pouch(farm: Node, who: String) -> bool:
-	return farm.gem_state.has(who) or farm.gem_state.size() - int(farm.gem_state.has(GemCase.KEY)) < Cooking.MAX_PLAYERS_SAVED
+	return farm.gem_state.has(who) or players_in(farm.gem_state) < Cooking.MAX_PLAYERS_SAVED
 
 
 ## Host: puts this spot's stone, if it has one, in the player's pouch.
@@ -305,9 +307,14 @@ static func _whole(value: Variant, low: int, high: int) -> bool:
 	return value is int and value >= low and value <= high
 
 
+## How many players have an entry. The shared entries are not players.
+static func players_in(state: Dictionary) -> int:
+	return state.size() - SHARED_KEYS.filter(func(key: String) -> bool: return state.has(key)).size()
+
+
 ## Why a saved `gem_state` cannot load, or "".
 static func state_problem(saved: Variant) -> String:
-	if not saved is Dictionary or saved.size() - int(saved.has(GemCase.KEY)) > Cooking.MAX_PLAYERS_SAVED:
+	if not saved is Dictionary or players_in(saved) > Cooking.MAX_PLAYERS_SAVED:
 		return "must be a dictionary of players."
 	var case_problem := GemCase.state_problem(saved.get(GemCase.KEY, {}))
 	if case_problem != "":
@@ -316,7 +323,7 @@ static func state_problem(saved: Variant) -> String:
 	for who: Variant in saved:
 		if not who is String or who == "" or who.length() > CoopSession.MAX_TEXT:
 			return "has a player id that is not valid."
-		if who == GemCase.KEY:
+		if who in SHARED_KEYS:
 			continue
 		var entry: Variant = saved[who]
 		if not entry is Dictionary or not entry.keys().all(func(key: Variant) -> bool: return key is String and key in ["stones", "missed"]):

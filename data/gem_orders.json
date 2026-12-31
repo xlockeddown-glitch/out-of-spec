@@ -45,7 +45,7 @@
         "min_tenths": 18
       },
       {
-        "person": "Nana",
+        "person": "Nana Bea",
         "gem": "watermelon_tourmaline",
         "note": "I'm having a pin made for my driving jacket. I'd like both colors to show from across the room.",
         "min_tenths": 15
@@ -83,7 +83,7 @@
         "min_grade": 65
       },
       {
-        "person": "Nana",
+        "person": "Nana Bea",
         "gem": "cats_eye",
         "note": "I'm putting a stone in the lid of my sewing tin. I'd like to see the stripe each time I open it.",
         "min_grade": 70
@@ -95,7 +95,7 @@
         "min_grade": 75
       },
       {
-        "person": "Rill",
+        "person": "Rick",
         "gem": "emerald",
         "note": "I'd like to set it on the pump house sill. The afternoon sun comes right through that window.",
         "min_grade": 60
@@ -130,7 +130,7 @@
         "above": false
       },
       {
-        "person": "Rill",
+        "person": "Rick",
         "gem": "emerald",
         "note": "I'm setting samples from the river beside the pump. I'd like to show what we found when we weighed them.",
         "color": "green",
@@ -148,7 +148,7 @@
         "above": false
       },
       {
-        "person": "Rill",
+        "person": "Rick",
         "gem": "emerald",
         "note": "I'm putting together a little river display for the waiting room. I'd like a green sample with its weight written down.",
         "color": "green",
@@ -184,7 +184,7 @@
         "above": true
       },
       {
-        "person": "Rill",
+        "person": "Rick",
         "gem": "tidestone",
         "note": "The children are bringing their river finds to the pump house. I'd like a weighed sample ready for them to compare with their own.",
         "color": "green",

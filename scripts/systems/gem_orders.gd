@@ -1,6 +1,7 @@
 class_name GemOrders
 extends RefCounted
 
+const KEY := "@orders"
 const BUYER := "diner"
 const FILLED := "Somebody already filled that order."
 const CLOSED := "That order has ended. Check the board for today's orders."
@@ -93,7 +94,7 @@ static func fill(farm: Node, who: String, buyer: String, id: String, seen: Strin
 		var credits := pay(order, row)
 		expire(farm, day, false)
 		Gems._remove_stone(farm, who, rows, index)
-		farm.gem_orders_filled[id] = who
+		farm.gem_state.get_or_add(KEY, {})[id] = who
 		farm.add_credits(credits)
 		farm.add_skill_xp(who, "prospecting", int(data.prospecting_xp))
 		farm.gem_pouch_changed.emit()
@@ -111,21 +112,21 @@ static func expire(farm: Node, day: int, tell: bool = true) -> void:
 
 static func state_problem(saved: Variant, day: int) -> String:
 	if not saved is Dictionary or saved.size() > int(data.save_cap):
-		return "must be a short dictionary of filled orders."
+		return "has filled orders that are not a short dictionary."
 	for id: Variant in saved:
 		var who: Variant = saved[id]
 		if not id is String or id.length() > CoopSession.MAX_TEXT or id.get_slice_count("/") != 2 \
 				or not who is String or who.length() > CoopSession.MAX_TEXT or not who.begins_with("player_"):
-			return "has an invalid order or player id."
+			return "has a filled order with an invalid order or player id."
 		var slot := int(id.get_slice("/", 0))
 		var start := int(id.get_slice("/", 1))
 		var number := int(who.trim_prefix("player_"))
 		if id != "%d/%d" % [slot, start] or slot < 0 or slot >= data.offsets.size() \
 				or number < 1 or who != "player_%d" % number:
-			return "has an invalid order or player id."
+			return "has a filled order with an invalid order or player id."
 		var offset: int = int(data.offsets[slot])
 		if start < -offset or start > mini(day, int(data.max_day)) or (start + offset) % int(data.duration) != 0:
-			return "has an invalid order date."
+			return "has a filled order with an invalid date."
 	return ""
 
 

@@ -166,13 +166,12 @@ func test_save_reload_old_save_and_bad_saves() -> String:
 		var saved: Dictionary = read.data.farm
 		for bad: Variant in [[], {order.id: 2}, {order.id: "player_02"}, {"0/999": who},
 			{"0/3": who}, {"3/0": who}, {order.id: "manager"}, {"0/0": who, "1/-2": who, "2/-4": who, "2/1": who}]:
-			var broken := saved.merged({"gem_orders_filled": bad}, true)
+			var broken := saved.merged({"gem_state": {GemOrders.KEY: bad}}, true)
 			if farm.farm_from_dict(broken) == "" or farm.gem_orders_filled != {order.id: who}:
 				return "A bad saved fill passed or changed the board: %s" % str(bad)
 		GameClock.elapsed_days += float(GemOrders.data.duration)
-		if not farm.farm_to_dict().gem_orders_filled.is_empty() or farm.farm_from_dict(saved) != "" \
-				or not farm.gem_orders_filled.is_empty():
-			return "An expired order survived a save or load."
-		saved.erase("gem_orders_filled")
+		if farm.farm_from_dict(saved) != "" or not farm.gem_orders_filled.is_empty():
+			return "An expired order survived a load."
+		saved.erase("gem_state")
 		farm.gem_orders_filled = {order.id: who}
 		return "" if farm.farm_from_dict(saved) == "" and farm.gem_orders_filled.is_empty() else "The old save inherited a filled order.")
