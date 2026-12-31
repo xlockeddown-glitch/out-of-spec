@@ -1,0 +1,15 @@
+{
+	"_about": "Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z.",
+	"smith_forge": {
+		"coal_bed": [
+			-0.044727,
+			5.04,
+			0.33127
+		],
+		"dial_center": [
+			-0.044727,
+			10.56,
+			3.84127
+		]
+	}
+}
