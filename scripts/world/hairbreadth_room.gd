@@ -1,6 +1,6 @@
 class_name HairbreadthRoom
 extends Node3D
-## Builds the brick town once and keeps it, then adds what can be used and Hod, who turns to visitors.
+## Builds the brick town once and keeps it, then adds what can be used, the tower everyone builds, and the people, who turn to visitors.
 
 const H := preload("res://scripts/world/hairbreadth.gd")
 const Props := preload("res://scripts/world/maybe_yard_props.gd")
@@ -10,18 +10,27 @@ const BACK_Z: float = -9.0
 const BACK_X: float = -16.0
 const SUN := Vector3(2.0, 3.7, -6.85)
 const KILN := Vector3(10.0, 0.0, -8.95)
-const TOWER := Vector3(3.9, 0.0, 6.7)
+const TOWER := Vector3(6.0, 0.0, -6.75)
+const BED := Vector3(3.9, 0.0, 6.7)
+## How long a laid brick takes to come down, s.
+const DROP_S: float = 0.28
 const SIGN := Vector3(-13.6, 3.45, 0.5)
 const PLAZA := Vector2(4.0, -0.4)
 ## Cells with a building or the channel on them. Every other solid cell by the floor is a garden.
 const BUILT: Array[Rect2i] = [Rect2i(0, 0, 16, 3), Rect2i(0, 3, 2, 6), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1)]
 ## Solid cells that have paving under what stands there.
-const PAVED: Array[Rect2i] = [Rect2i(1, 3, 1, 3), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1), Rect2i(12, 1, 3, 2), Rect2i(4, 2, 1, 1), YARD]
-## Where the tower goes up.
+const PAVED: Array[Rect2i] = [Rect2i(1, 3, 1, 3), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1), Rect2i(12, 1, 3, 2), Rect2i(4, 2, 1, 1), Rect2i(10, 1, 2, 2), YARD]
+## Where the round bed stands.
 const YARD := Rect2i(7, 8, 4, 2)
 const LAMPS: Array[Vector2i] = [Vector2i(13, 7), Vector2i(12, 10), Vector2i(2, 9), Vector2i(10, 10), Vector2i(5, 10)]
 static var _scenery: PackedScene
-var _hod: Node3D
+var _people: Dictionary[String, Node3D] = {}
+var _tower: MeshInstance3D
+var _drawn: int = -1
+var _falling: Tween
+## How often this visitor has talked with each person since coming in.
+var _talked: Dictionary[String, int] = {}
+var _busy: bool = false
 var _scene: WalkAreaScene
 var _time: float = 0.0
 
@@ -33,11 +42,99 @@ static func build(scene: WalkAreaScene) -> void:
 	scene._root.add_child(room)
 	room.add_child(_fixed_scenery(scene.area))
 	for spot: String in H.CELLS:
-		scene._click(scene.area.cell_to_world(H.CELLS[spot]), "[%s] %s" % [Controls.prompt(&"interact"), H.SEE[spot]],
-			scene._toast.bind(H.SAID[spot]), "hairbreadth:" + spot, true)
-	room._hod = Props._group(room, "Hod", scene.area.cell_to_world(H.CELLS.hod))
-	Props.solid_drum(room._hod, 0.4)
-	RoundKit.node(room._hod, "Body", "hod", Art.hod)
+		var use: Callable = room._talk.bind(spot) if spot in H.PEOPLE else (room._lay if spot == BrickTower.SPOT else scene._toast.bind(H.SAID.get(spot, "")))
+		scene._click(scene.area.cell_to_world(H.CELLS[spot]), "[%s] %s" % [Controls.prompt(&"interact"), H.SEE[spot]], use, "hairbreadth:" + spot, true)
+	for who: String in H.PEOPLE:
+		var body: Node3D = Props._group(room, who.capitalize(), scene.area.cell_to_world(H.CELLS[who]))
+		Props.solid_drum(body, 0.4)
+		RoundKit.node(body, "Body", who, Art.person.bind(who))
+		room._people[who] = body
+	room._tower = MeshInstance3D.new()
+	room._tower.name = "Tower"
+	room._tower.position = TOWER
+	room.add_child(room._tower)
+	room._show_tower()
+	GameState.brick_tower_changed.connect(room._on_tower_changed)
+	GameState.walk_areas_changed.connect(room._say_hint.unbind(1))
+
+
+func _talk(who: String) -> void:
+	_scene._toast(BrickTower.talk(who, GameState.brick_tower, GameClock.get_day_index(), _talked.get(who, 0)))
+	_talked[who] = _talked.get(who, 0) + 1
+
+
+## Asks the host to lay one brick. The new brick comes down when the farm says that it was laid.
+func _lay() -> void:
+	if _busy:
+		return
+	var why: String = BrickTower.problem(GameState, GameClock.get_day_index())
+	if why == "":
+		_busy = true
+		why = str(await FarmCommands.request(&"lay_brick", [H.ID, BrickTower.SPOT]))
+		if not is_instance_valid(_scene) or not is_inside_tree():
+			return
+		_busy = false
+	if why == BrickTower.NO_BRICKS:
+		var up: int = BrickTower.standing(GameState.brick_tower) / BrickTower.in_a_row()
+		why = "%s The tower has %s of %s rows." % [why, SP811.integer(up), SP811.integer(BrickTower.number("rows"))]
+	_scene._toast(why if why != "" else BrickTower.laid_line(GameState.brick_tower))
+
+
+func _on_tower_changed() -> void:
+	var now: int = BrickTower.standing(GameState.brick_tower)
+	if now == _drawn:
+		return
+	if now != _drawn + 1 or GameSettings.reduced_effects():
+		_show_tower()
+		return
+	if _falling != null and _falling.is_running():
+		_falling.kill()
+		_tower.get_node("Brick").free()
+		_draw_tower(_drawn)
+	var in_a_row: int = BrickTower.in_a_row()
+	var spot: Array = Art.tower_spot(_drawn, in_a_row)
+	var art := Art.new()
+	art.brick(Vector3.ZERO, Art.tower_tint(_drawn, in_a_row), 0.0, Vector3(snappedf(TAU * Art.TOWER_WIDE / in_a_row, 0.01), Art.HIGH, Art.DEEP))
+	var brick := MeshInstance3D.new()
+	brick.name = "Brick"
+	brick.mesh = art.mesh()
+	brick.position = spot[0] + Vector3.UP * 1.1
+	brick.rotation_degrees.y = spot[1]
+	_tower.add_child(brick)
+	_drawn = now
+	_say_hint()
+	_falling = create_tween()
+	_falling.tween_property(brick, "position", spot[0], DROP_S).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_falling.tween_callback(func() -> void:
+		brick.free()
+		_draw_tower(_drawn)
+		(_scene.get_node(^"PlaceSounds") as PlaceSounds).ask(&"thump"))
+
+
+func _show_tower() -> void:
+	if _falling != null and _falling.is_running():
+		_falling.kill()
+		_tower.get_node("Brick").free()
+	_drawn = BrickTower.standing(GameState.brick_tower)
+	_draw_tower(_drawn)
+	_say_hint()
+
+
+func _draw_tower(standing: int) -> void:
+	var art := Art.new()
+	art.town_tower(standing, BrickTower.in_a_row(), BrickTower.number("rows"))
+	_tower.mesh = art.mesh()
+
+
+## The tower's button says what it does now.
+func _say_hint() -> void:
+	var click: Clickable = _scene._interactions["hairbreadth:" + BrickTower.SPOT][1]
+	var held: int = GameState.colony_item_count(H.BRICK)
+	var text: String = H.SEE[BrickTower.SPOT]
+	if held > 0 and not BrickTower.is_done(GameState.brick_tower):
+		text = "Lay a brick (you have %s)" % SP811.integer(held)
+	click.hint = "[%s] %s" % [Controls.prompt(&"interact"), text]
+	_scene._hint_dirty = true
 
 
 ## The arch at the pump house end.
@@ -50,16 +147,20 @@ static func build_arch(scene: WalkAreaScene) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	var body: Node3D = _hod.get_node("Body")
-	var to: Vector3 = _scene.walker.global_position - _hod.global_position
-	var turn: float = atan2(to.x, to.z) if to.length() < 5.0 else 0.6
-	if GameSettings.reduced_effects():
-		body.rotation = Vector3(0, turn, 0)
-		body.position.y = 0.0
-		return
-	body.rotation.y = lerp_angle(body.rotation.y, turn, minf(delta * 4.0, 1.0))
-	body.position.y = absf(sin(_time * 2.2)) * 0.035
-	body.rotation.z = sin(_time * 2.2) * 0.03
+	var step: int = 0
+	for who: String in _people:
+		var body: Node3D = _people[who].get_node("Body")
+		var to: Vector3 = _scene.walker.global_position - _people[who].global_position
+		var turn: float = atan2(to.x, to.z) if to.length() < 5.0 else 0.6
+		var beat: float = _time * [2.2, 1.5, 3.1][step] + step
+		step += 1
+		if GameSettings.reduced_effects():
+			body.rotation = Vector3(0, turn, 0)
+			body.position.y = 0.0
+			continue
+		body.rotation.y = lerp_angle(body.rotation.y, turn, minf(delta * 4.0, 1.0))
+		body.position.y = absf(sin(beat)) * 0.035
+		body.rotation.z = sin(beat) * 0.03
 
 
 static func _fixed_scenery(area: WalkArea) -> Node3D:
@@ -159,17 +260,10 @@ static func _houses(art: Art) -> void:
 		art.brick(Vector3(-0.2, 3.6, -5.8 - n * 0.75), Art.shade(Art.CORAL, n, 2), 90.0, Vector3(0.75, 0.4, 0.4), true, Vector3.ZERO, true)
 	art.frame = RoundKit.pose(Vector3(0.02, 1.45, -6.05), Vector3(0, 90, 0))
 	art.window(Vector3.ZERO)
-	art.frame = RoundKit.pose(Vector3(8.02, 1.05, -6.05), Vector3(0, 90, 0))
-	art.window(Vector3.ZERO, 0.8, 0.8, Art.BLUE)
 	art.frame = Transform3D.IDENTITY
 	art.tree(Vector3(-4.6, 3.6, -6.8), 1.05, Art.LEAF)
 	art.tree(Vector3(-1.5, 3.6, -7.4), 0.8, Color("#e7a2a0"))
 	art.bench(Vector3(-2.9, 3.62, -6.4), 0.0, Art.CREAM)
-	# A tall narrow house beside the kiln.
-	art.house(Vector3(4, 0, -5), 4.0, 4.0, 11, Art.CREAM.darkened(0.04), Art.CORAL, [Rect2(0.6, 0, 1.2, 2.2), Rect2(2.4, 1.0, 0.9, 1.0), Rect2(1.5, 2.8, 0.9, 1.0)] as Array[Rect2], [Rect2(0.6, 1.0, 0.9, 1.0)] as Array[Rect2], Art.CORAL)
-	art.door(Vector3(5.2, 0, -5), Art.CORAL)
-	art.window(Vector3(6.85, 1.05, -4.98), 0.8, 0.8, Art.BLUE)
-	art.window(Vector3(5.95, 2.85, -4.98), 0.8, 0.8, Art.BLUE)
 	# Seen from the front, this one looks along +X.
 	var was: Transform3D = art.frame
 	art.frame = RoundKit.pose(Vector3(-12, 0, 7), Vector3(0, 90, 0))
@@ -205,9 +299,13 @@ static func _works(art: Art) -> void:
 	art.mouth(Vector3(-2.0, 0, 2), -1.0)
 	art.mouth(Vector3(-8.0, 0, 2), -1.0)
 	art.mouth(Vector3(2.0, 0, 2), 1.0)
-	art.started_tower(TOWER)
-	art.stack(Vector3(0.5, 0, 8.0), Art.MUSTARD, 15.0)
-	art.stack(Vector3(-1.0, 0, 8.1), Art.CREAM, -10.0)
+	art.round_bed(BED)
+	art.stack(Vector3(4.35, 0, -5.55), Art.CREAM, 20.0)
+	art.stack(Vector3(8.15, 0, -5.75), Art.CORAL, -70.0)
+	# Dado paints the side of the long house.
+	art.frame = RoundKit.pose(Vector3(0.06, 0.0, -5.4), Vector3(0, 90, 0))
+	art.flowers()
+	art.frame = Transform3D.IDENTITY
 
 
 ## Beds with a low wall on the two sides toward the camera, so nobody walks out of sight.
