@@ -553,7 +553,8 @@ func _on_place(key: String) -> void:
 func _on_person(npc_id: String, spot_name: String) -> void:
 	if _busy or _leaving or not _near(spot_name):
 		return
-	if npc_id == Hullabaloo.FIZZ and GlowQuest.offered(GameState) and GameState.side_state[GlowQuest.ID].stage == "":
+	if npc_id == Hullabaloo.FIZZ and GlowQuest.offered(GameState) and GameState.side_state[GlowQuest.ID].stage == "" \
+			and HullabalooCase.conversation(GameState.hullabaloo_state).speaker != npc_id:
 		GlowQuest.open(self, false)
 		return
 	if GameState.quest_state.has(Tall.ID) and HullabalooCase.conversation(GameState.hullabaloo_state).speaker != npc_id:
