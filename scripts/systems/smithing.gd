@@ -8,7 +8,7 @@ const PATH: String = "res://data/smithing.json"
 const ID: String = "forge_thermometer"
 const STANDARD_ID: String = "melting_points"
 ## Saved and synced inside gem_state, because SAVED_LATER may not grow.
-const KEY: String = "_smith"
+const KEY: String = "@smith"
 const NOT_OWNED: String = "Buy the melting point set from Bram first. The forge thermometer comes with it."
 const NOT_HERE: String = "Use the forge in the dome, by the fabrication bench."
 const BAD_KIND: String = "The forge makes a pickaxe, a hoe, a watering can or a lantern."

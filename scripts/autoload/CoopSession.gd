@@ -53,7 +53,7 @@ signal pinged(player_id: String, entry: Array)
 signal ping_told(player_id: String, told: Array)
 
 ## Raise it whenever two versions could disagree about the farm or the messages.
-const PROTOCOL: int = 253
+const PROTOCOL: int = 254
 const DEFAULT_PORT: int = 24711
 const MAX_PLAYERS: int = 4
 
@@ -80,7 +80,7 @@ const MAX_TEXT: int = 64
 const MAX_GEM_TEXT: int = 128
 ## Where each command carries a stone's stamp. Only that argument may be MAX_GEM_TEXT long.
 const GEM_STAMP_AT: Dictionary[String, int] = {
-	"sell_gem": 2, "name_gem": 1, "weigh_gem": 1, "clean_gem": 1, "cut_gem": 1,
+	"sell_gem": 2, "fill_gem_order": 2, "name_gem": 1, "weigh_gem": 1, "clean_gem": 1, "cut_gem": 1,
 	"gem_case_put": 0, "gem_case_take": 1,
 }
 const MAX_DEPTH: int = 32

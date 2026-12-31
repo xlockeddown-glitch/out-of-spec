@@ -309,7 +309,7 @@ func _draw_cards(stage: Stage, row: Dictionary, problem: String) -> void:
 			words = "Shine: %d of %d\nA stone with more shine gets a better grade." % [roundi(_shine), int(GemCutting.numbers().polish_max)]
 		Stage.DONE:
 			if row.has("cut_tenths"):
-				words = "%s\nWeight: %s carats\nCut: %s" % [Gems.label(row), SP811.number(Gems.tenths(row) / 10.0, 1), GemCutting.word(int(row.cut_grade))]
+				words = "%s\nWeight: %s carats\nCut: %s (%d)" % [Gems.label(row), SP811.number(Gems.tenths(row) / 10.0, 1), GemCutting.word(int(row.cut_grade)), row.cut_grade]
 				words += "\n\n" + ("Cutting it again makes it %d %% smaller." % int(GemCutting.numbers().recut_off_pct) if _recut.visible else "" if _sent != "" else GemCutting.too_small())
 	_card.text = PlayerText.glue(words)
 	_card.visible = words != ""

@@ -12,6 +12,8 @@ const WRONG_TEXT: String = "I checked this one and it isn't %s. Measure it again
 const MAX_SAVED_ROWS: int = 200
 const MAX_SAVED_CARAT_TENTHS: int = 1000
 const NOTICE_SECONDS: float = 6.0
+## Entries in `gem_state` that belong to the farm, not a player.
+const SHARED_KEYS: Array[String] = [GemCase.KEY, GemOrders.KEY, Smithing.KEY]
 
 static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 
@@ -172,12 +174,7 @@ static func roll(world_seed: int, place: String, spot: String, day: int) -> Dict
 
 
 static func can_hold_pouch(farm: Node, who: String) -> bool:
-	return farm.gem_state.has(who) or _players(farm.gem_state) < Cooking.MAX_PLAYERS_SAVED
-
-
-## The case and the smith's book are kept beside the players.
-static func _players(state: Dictionary) -> int:
-	return state.size() - int(state.has(GemCase.KEY)) - int(state.has(Smithing.KEY))
+	return farm.gem_state.has(who) or players_in(farm.gem_state) < Cooking.MAX_PLAYERS_SAVED
 
 
 ## Host: puts this spot's stone, if it has one, in the player's pouch.
@@ -263,16 +260,24 @@ static func sell(farm: Node, who: String, index: int, row_seen: String) -> Dicti
 	if index < 0 or index >= rows.size() or stamp(rows[index]) != row_seen:
 		return Fishing._no_sale(STALE_TEXT)
 	var row: Dictionary = rows[index]
-	if row.get("named", row.gem) != row.gem:
-		var wrong: String = with_article(row.named)
-		row.erase("named")
-		farm.gem_pouch_changed.emit()
-		return Fishing._no_sale(WRONG_TEXT % wrong)
+	var wrong := clear_wrong_name(farm, row)
+	if wrong != "":
+		return Fishing._no_sale(wrong)
 	var credits: int = price(row)
 	_remove_stone(farm, who, rows, index)
 	farm.add_credits(credits)
 	farm.gem_pouch_changed.emit()
 	return {"ok": true, "reason": "", "credits": credits, "sold": []}
+
+
+## An incorrect label comes off before a buyer considers the stone.
+static func clear_wrong_name(farm: Node, row: Dictionary) -> String:
+	if row.get("named", row.gem) == row.gem:
+		return ""
+	var wrong := with_article(row.named)
+	row.erase("named")
+	farm.gem_pouch_changed.emit()
+	return WRONG_TEXT % wrong
 
 
 ## Host: gives away the first cut stone in this pouch that still has stamp `seen`.
@@ -302,9 +307,14 @@ static func _whole(value: Variant, low: int, high: int) -> bool:
 	return value is int and value >= low and value <= high
 
 
+## How many players have an entry. The shared entries are not players.
+static func players_in(state: Dictionary) -> int:
+	return state.size() - SHARED_KEYS.filter(func(key: String) -> bool: return state.has(key)).size()
+
+
 ## Why a saved `gem_state` cannot load, or "".
 static func state_problem(saved: Variant) -> String:
-	if not saved is Dictionary or _players(saved) > Cooking.MAX_PLAYERS_SAVED:
+	if not saved is Dictionary or players_in(saved) > Cooking.MAX_PLAYERS_SAVED:
 		return "must be a dictionary of players."
 	var smith_problem := Smithing.state_problem(saved.get(Smithing.KEY, {}))
 	if smith_problem != "":
@@ -316,7 +326,7 @@ static func state_problem(saved: Variant) -> String:
 	for who: Variant in saved:
 		if not who is String or who == "" or who.length() > CoopSession.MAX_TEXT:
 			return "has a player id that is not valid."
-		if who == GemCase.KEY or who == Smithing.KEY:
+		if who in SHARED_KEYS:
 			continue
 		var entry: Variant = saved[who]
 		if not entry is Dictionary or not entry.keys().all(func(key: Variant) -> bool: return key is String and key in ["stones", "missed"]):

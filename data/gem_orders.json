@@ -1,0 +1,209 @@
+{
+  "_about": "Farm pockets and river grit are available on the starting farm. Orders never require a mine or expedition trip. Early orders need only stones commonly found on the farm and at the river. Ruby, cat's-eye and emerald orders (marked late) start with the first note posted on or after from_day, when a farm has had time to put some of these rarer stones aside or has reached the caves. Late orders sit last in their list. Weight asks run from 1.5 to 1.8 carats after cutting, which a 3 carat rough stone can keep even on a bright cut. Quality asks use visible cut grades attainable on either cut style. The green density split lies between the two river gems. The listed measurement gem documents a liked, locally obtainable example, and the measured density decides acceptance.",
+  "duration": 5,
+  "offsets": [
+    0,
+    2,
+    4
+  ],
+  "save_cap": 3,
+  "from_day": 40,
+  "prospecting_xp": 12,
+  "bonus": {
+    "name": 1.6,
+    "quality": 1.8,
+    "measurement": 2.0
+  },
+  "early_places": [
+    "farm_pocket",
+    "river"
+  ],
+  "orders": {
+    "name": [
+      {
+        "person": "Pru",
+        "gem": "dustrose",
+        "note": "I'm taking pictures for the paper. I'd like a stone big enough for the petals to show in print.",
+        "min_tenths": 17
+      },
+      {
+        "person": "Roz",
+        "gem": "dustrose",
+        "note": "I've got room for one more stone in the tray I take out on digs. The new crew can see what to watch for.",
+        "min_tenths": 18
+      },
+      {
+        "person": "Nana Bea",
+        "gem": "watermelon_tourmaline",
+        "note": "I'm having a pin made for my driving jacket. I'd like both colors to show from across the room.",
+        "min_tenths": 15
+      },
+      {
+        "person": "Pru",
+        "gem": "watermelon_tourmaline",
+        "note": "I'm making a color chart for the print shop. I'd like to put a real stone beside the pink and green squares.",
+        "min_tenths": 16
+      },
+      {
+        "person": "Bunting",
+        "gem": "ruby",
+        "note": "I want to put it on the school display table. Everybody can have a look at lunch.",
+        "min_tenths": 15,
+        "late": true
+      },
+      {
+        "person": "Bram",
+        "gem": "ruby",
+        "note": "I've got an old watch open on the bench. I'd like a stone to set beside the little bearing when I show people how it works.",
+        "min_tenths": 16,
+        "late": true
+      },
+      {
+        "person": "Merritt",
+        "gem": "cats_eye",
+        "note": "I've got a shelf by the elevator lamp. I'd like a stone I can turn in my hand while I wait.",
+        "min_tenths": 17,
+        "late": true
+      },
+      {
+        "person": "Lin",
+        "gem": "emerald",
+        "note": "I would like to set it beside my seedlings. I am keeping a record of how their green changes as they grow.",
+        "min_tenths": 18,
+        "late": true
+      }
+    ],
+    "quality": [
+      {
+        "person": "Bunting",
+        "gem": "watermelon_tourmaline",
+        "note": "I'm setting up a table at the town fair. I want everyone to see both colors when they turn it.",
+        "min_grade": 65
+      },
+      {
+        "person": "Odile",
+        "gem": "tidestone",
+        "note": "I'm setting up a display at the lake hut. I'd like the wave to show when people look through the glass.",
+        "min_grade": 75
+      },
+      {
+        "person": "Desmond",
+        "gem": "tidestone",
+        "note": "I'd like something to look at when the meeting runs long. A good cut will let me see the wave from my chair.",
+        "min_grade": 65
+      },
+      {
+        "person": "Roz",
+        "gem": "dustrose",
+        "note": "I want to add it to the tray at the mine office. People sometimes miss the petals until they see a good cut.",
+        "min_grade": 75
+      },
+      {
+        "person": "Aurelia",
+        "gem": "ruby",
+        "note": "I'd like a bright stone for the shelf behind the hotel desk. Leopold has already made room.",
+        "min_grade": 60,
+        "late": true
+      },
+      {
+        "person": "Nana Bea",
+        "gem": "cats_eye",
+        "note": "I'm putting a stone in the lid of my sewing tin. I'd like to see the stripe each time I open it.",
+        "min_grade": 70,
+        "late": true
+      },
+      {
+        "person": "Bram",
+        "gem": "ruby",
+        "note": "I'm fitting a stone into the handle of my good screwdriver. I want to be able to spot it on the bench.",
+        "min_grade": 70,
+        "late": true
+      },
+      {
+        "person": "Rick",
+        "gem": "emerald",
+        "note": "I'd like to set it on the pump house sill. The afternoon sun comes right through that window.",
+        "min_grade": 60,
+        "late": true
+      }
+    ],
+    "measurement": [
+      {
+        "person": "Odile",
+        "gem": "tidestone",
+        "note": "I'd like to keep a sample at the lake hut. People bring me green stones all the time, and I want to show them how to compare the weights.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": true
+      },
+      {
+        "person": "Merritt",
+        "gem": "tidestone",
+        "note": "I'm taking a box of samples between floors for the school. I could use a heavier green sample for their balance lesson.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": true
+      },
+      {
+        "person": "Desmond",
+        "gem": "tidestone",
+        "note": "I'm putting a sample tray out before the next town meeting. I'd like the green stones to have their measurements on the cards.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": true
+      },
+      {
+        "person": "Rick",
+        "gem": "tidestone",
+        "note": "The children are bringing their river finds to the pump house. I'd like a weighed sample ready for them to compare with their own.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": true
+      },
+      {
+        "person": "Lin",
+        "gem": "emerald",
+        "note": "I am making a tray of green samples for the class. I would like the children to sort them by density after they sort them by color.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": false,
+        "late": true
+      },
+      {
+        "person": "Rick",
+        "gem": "emerald",
+        "note": "I'm setting samples from the river beside the pump. I'd like to show what we found when we weighed them.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": false,
+        "late": true
+      },
+      {
+        "person": "Lin",
+        "gem": "emerald",
+        "note": "I am writing labels for the samples on my shelf. Please weigh this one before you bring it in.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": false,
+        "late": true
+      },
+      {
+        "person": "Rick",
+        "gem": "emerald",
+        "note": "I'm putting together a little river display for the waiting room. I'd like a green sample with its weight written down.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": false,
+        "late": true
+      }
+    ]
+  }
+}
