@@ -1879,6 +1879,26 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Edda's getting every jar of her wax back. She already knew how many there were, of course."}
     },
     {
+      "_note": "[PLACEHOLDER] Offer, directions and pay. Gated on calibrating_chet, which puts Chet's radio in the dome.",
+      "id": "the_wrong_green_stone", "kind": "story", "giver": "lin", "title": "The Wrong Green Stone", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "calibrating_chet"},
+      "offer": {"when": "always"},
+      "offer_line": "I bought a brooch from Chet, and the green bothers me. Would you come and look at it?",
+      "steps": [
+        {"id": "asked", "text": "Ask Dr. Lin about the brooch.",
+          "check": "side_stage", "quest": "the_wrong_green_stone", "is": ["asked", "read", "checked", "fixed", "told"]},
+        {"id": "read", "text": "Read the brooch on Dr. Lin's instrument and name the stone.",
+          "check": "side_stage", "quest": "the_wrong_green_stone", "is": ["read", "checked", "fixed", "told"]},
+        {"id": "checked", "text": "Test Chet's instrument over the radio in the dome.",
+          "check": "side_stage", "quest": "the_wrong_green_stone", "is": ["checked", "fixed", "told"]},
+        {"id": "fixed", "text": "Correct the names in Chet's sales book.",
+          "check": "side_stage", "quest": "the_wrong_green_stone", "is": ["fixed", "told"]},
+        {"id": "told", "text": "Decide how Chet makes it right.",
+          "check": "side_stage", "quest": "the_wrong_green_stone", "is": ["told"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you for testing my brooch. I have entered it in my notes as a tidestone."}
+    },
+    {
       "id": "something_orange", "kind": "story", "giver": "roz", "title": "Something Orange", "scope": "farm",
       "gates": {},
       "queue": true,
