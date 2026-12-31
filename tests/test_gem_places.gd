@@ -225,8 +225,9 @@ func _finish_grit(gs: GameStateScript, slot: int, day: int) -> String:
 	var result: Dictionary = gs.grit_finish(started.ticket, int(turn.picks), ME)
 	if not result.ok or str(result.get("good", "")) == "":
 		return "The sift did not pay: %s" % result
+	var paid: Array = Gems.pouch(gs, ME).duplicate(true)
 	var again: Dictionary = gs.grit_finish(started.ticket, int(turn.picks), ME)
-	if again != result or Gems.pouch(gs, ME).size() > before + 1:
+	if again != result or Gems.pouch(gs, ME) != paid:
 		return "Finishing the same sift again gave another stone."
 	return ""
 
@@ -281,8 +282,9 @@ func _finish_cave(gs: GameStateScript, slot: int, day: int) -> String:
 	var result: Dictionary = gs.cave_core_finish(started.ticket, 0, ME)
 	if not result.ok:
 		return "The core did not pay: %s" % result
+	var paid: Array = Gems.pouch(gs, ME).duplicate(true)
 	var again: Dictionary = gs.cave_core_finish(started.ticket, 0, ME)
-	if not again.ok or Gems.pouch(gs, ME).size() > before + 1:
+	if not again.ok or Gems.pouch(gs, ME) != paid:
 		return "Finishing the same core again gave another stone."
 	return ""
 
@@ -348,8 +350,9 @@ func _moons() -> String:
 		gs.free()
 		return "The two moon finds did not both pay."
 	if Gems.pouch(gs, ME) != _kept([first, second]):
+		var got := str(Gems.pouch(gs, ME))
 		gs.free()
-		return "The two moon finds shared a roll: %s" % [Gems.pouch(gs, ME)]
+		return "The two moon finds shared a roll: %s" % got
 	var size: int = Gems.pouch(gs, ME).size()
 	if gs.take_moon_find("d1_f0", pair, ME) == "" or Gems.pouch(gs, ME).size() != size:
 		gs.free()
@@ -393,8 +396,9 @@ func _belt() -> String:
 		gs.free()
 		return "The two belt finds did not both pay."
 	if Gems.pouch(gs, ME) != _kept([first, second]):
+		var got := str(Gems.pouch(gs, ME))
 		gs.free()
-		return "The two belt finds shared a roll: %s" % [Gems.pouch(gs, ME)]
+		return "The two belt finds shared a roll: %s" % got
 	if gs.take_belt_find("d1_f0", pair, ME) == "" or Gems.pouch(gs, ME).size() != _kept([first, second]).size():
 		gs.free()
 		return "Taking a belt find again gave another stone."
