@@ -35,6 +35,12 @@ func _walk(yard: RefCounted) -> String:
 		why = "At the arch the game offers: %s." % crawl.nearest_target().get("hint")
 	if not yard._gets_to(yard._flood(crawl, yard._flat(crawl.area.cell_to_world(H.ARCH_LAND)), 0.3), crawl.area.cell_to_world(H.ARCH), 0.3):
 		why = "Nobody can walk up to the arch."
+	for row: Dictionary in crawl.area.nodes:
+		if row.cell in [H.ARCH, H.ARCH_LAND]:
+			why = "The arch or its landing is on top of %s." % row.id
+	var bowls: Dictionary = DripMarbles.SITES[DripMarbles.AREAS.find(AquiferCrawl.ID)]
+	if bowls.has(H.ARCH) or bowls.has(H.ARCH_LAND):
+		why = "The arch takes a drip bowl's place."
 	crawl.free()
 	if why != "":
 		return why

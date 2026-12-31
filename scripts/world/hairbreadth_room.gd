@@ -45,7 +45,7 @@ static func build_arch(scene: WalkAreaScene) -> void:
 	RoundKit.node(scene._root, "BrickArch", "brick_arch", func(kit: RoundKit) -> void:
 		var art := Art.new()
 		art.gate(Vector3.ZERO, 1.3, 1.3, Art.MATTE)  # One surface: the crawlspace is near its limit.
-		art.give_to(kit), scene.area.cell_to_world(H.ARCH) + Vector3.LEFT * 0.95, Vector3(0, 90, 0))
+		art.give_to(kit), scene.area.cell_to_world(H.ARCH) + Vector3.FORWARD * 0.95)
 
 
 func _process(delta: float) -> void:

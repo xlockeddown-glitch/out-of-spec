@@ -493,7 +493,8 @@ static func _paver(kit: RoundKit) -> void:
 
 ## A gate in a wall that looks along +Z, its middle at `at`. Behind it the passage is dark and has one lamp.
 func gate(at: Vector3, wide: float, high: float, lamp: int = GLOW) -> void:
-	box(Vector3(wide, high + wide * 0.4, 0.2), INK, at + Vector3(0, (high + wide * 0.4) * 0.5, -0.5), Vector3.ZERO, 0.02)
+	# Round like the arch, and its lower corners are under the floor.
+	box(Vector3(wide, 0.2, high + wide * 0.4 + 0.6), INK, at + Vector3(0, (high + wide * 0.4 - 0.6) * 0.5, -0.5), Vector3(90, 0, 0), wide * 0.48, 0.01)
 	for i: int in 3:
 		var bit: float = wide * (0.8 - i * 0.2)
 		box(Vector3(bit, 0.04, high + wide * 0.36 - i * 0.28), PLUM.lerp(LIT, i * 0.16), at + Vector3(0, (high + wide * 0.36 - i * 0.28) * 0.5, -0.38 + i * 0.03), Vector3(90, 0, 0), bit * 0.48, 0.01)

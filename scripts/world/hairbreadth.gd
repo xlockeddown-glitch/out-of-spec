@@ -6,9 +6,9 @@ extends RefCounted
 const ID: String = "hairbreadth"
 const GATE: String = "hairbreadth_gate"
 const BRICK: String = "clay_brick"
-## The arch in the aquifer crawlspace, on its west wall.
-const ARCH := Vector2i(1, 3)
-const ARCH_LAND := Vector2i(1, 2)
+## The arch in the aquifer crawlspace, on its north wall, clear of the drip bowls.
+const ARCH := Vector2i(3, 1)
+const ARCH_LAND := Vector2i(2, 1)
 ## The gate at the town's end.
 const INSIDE := Vector2i(1, 5)
 const INSIDE_LAND := Vector2i(2, 5)
