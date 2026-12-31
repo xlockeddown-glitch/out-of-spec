@@ -167,13 +167,35 @@ func test_an_old_farm_gets_back_what_it_built_there() -> String:
 		why += farm.farm_from_dict(farm.farm_to_dict())
 		if farm.structures or farm.stone_pieces or farm.dug or farm.stone != stock or farm.credits != credits:
 			why += "Load %d left something or paid wrong. " % load_number
-		if farm.phone_log.count(CircusTank.line("cleared")) != 1:
-			why += "Load %d: told %d times. " % [load_number, farm.phone_log.count(CircusTank.line("cleared"))]
+		for key: String in ["cleared", "moved"]:
+			if farm.phone_log.count(CircusTank.line(key)) != 1:
+				why += "Load %d: %s told %d times. " % [load_number, key, farm.phone_log.count(CircusTank.line(key))]
 	var parked: Transform3D = farm.rover_transforms[farm.ROVER]
 	if CircusFront.CENTER.distance_to(Vector2(parked.origin.x, parked.origin.z)) < CircusFront.TANK_R + 1.0:
 		why += "The rover is still in the tank."
 	if farm.dig_problem(center) != CircusTank.line("keep") or StonePieces.problem(center, StonePieces.PAD, {}, [], {}, 5) != CircusTank.line("keep"):
 		why += "Digging or paving is still allowed."
+	farm.free()
+	return why
+
+
+## A hole is only filled, and nobody is told that something was given back.
+func test_a_filled_hole_is_not_called_a_building() -> String:
+	var farm: Node = Farm.new()
+	farm.build_registry()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	var center: Vector2i = Terrain.cell_at(CircusFront.CENTER)
+	farm.dug[center] = 1
+	var stock: Array = [farm.stone, farm.credits]
+	var why: String = farm.farm_from_dict(farm.farm_to_dict())
+	if farm.dug or [farm.stone, farm.credits] != stock:
+		why += "The hole is still there, or something was paid. "
+	for key: String in ["cleared", "moved"]:
+		if CircusTank.line(key) in farm.phone_log:
+			why += "Told of %s. " % key
+	# The field with its crops is far away: planted ground was never possible here.
+	if farm.field_problem(Vector3i(center.x, 0, center.y)) == "" or farm.PLOT.has_point(center):
+		why += "Crops could grow here."
 	farm.free()
 	return why
 

@@ -18,6 +18,11 @@ var _east: Array[Node3D] = []
 var _time: float = 0.0
 var _found: int = 0
 var _was: String = ""
+## What is still to be shown, one after the other: [the tries, what follows them]. See _go_on.
+var _waiting: Array[Array] = []
+var _then := Callable()
+## Seconds left to read what a friend's flyer said, before the next try hides it.
+var _reading_s: float = 0.0
 
 
 ## The screen while a try is shown: a caption and one button. It holds the walker still like any page.
@@ -165,11 +170,15 @@ func _row() -> Dictionary:
 
 func _forget() -> void:
 	_end()
+	_waiting.clear()
+	_then = Callable()
+	_reading_s = 0.0
 	_found = _row().found & MindTheNetQuest.SEEN
 	_was = _row().stage
 
 
 ## A new try, or the bag, is shown to everybody here. Whoever asked gets the page back afterwards.
+## A friend who is watching or reading something finishes that first.
 func _changed() -> void:
 	var row: Dictionary = _row()
 	var shows: Array[int] = []
@@ -182,9 +191,11 @@ func _changed() -> void:
 	_was = row.stage
 	if shows.is_empty():
 		return
-	_close_page()
-	var last: int = shows.back()
-	play(shows, _shown.bind(last, row.by == GameState.local_player_id))
+	var mine: bool = row.by == GameState.local_player_id
+	if mine:
+		_close_page()
+		_reading_s = 0.0
+	play(shows, _shown.bind(shows.back(), mine))
 
 
 func _close_page() -> void:
@@ -195,9 +206,10 @@ func _close_page() -> void:
 
 func _shown(attempt: int, mine: bool) -> void:
 	if mine:
-		_next_frame(open.bind(attempt))
+		open(attempt)
 	elif attempt != BAG_TRY:
 		_scene._toast(MindTheNetQuest.line("try_%d" % attempt))
+		_reading_s = _scene._toast_left
 
 
 func use(spot: String) -> void:
@@ -238,29 +250,35 @@ static func watched(row: Dictionary) -> Array[int]:
 
 func _watch_again(card: SideCardUI) -> void:
 	card.queue_free()
-	play(watched(_row()), func() -> void: _next_frame(open))
+	play(watched(_row()), open)
 
 
 func play(shows: Array[int], after: Callable) -> void:
-	_end()
-	act = ActView.new()
-	act.shows = shows
-	act.over.connect(func() -> void:
-		_end()
-		after.call())
-	_next_frame(_start)
+	_waiting.append([shows, after])
 
 
-## A page that is closing gives the walker back when it goes, so the next one starts after it.
-func _next_frame(what: Callable) -> void:
-	if is_inside_tree():
-		get_tree().process_frame.connect(what, CONNECT_ONE_SHOT)
-
-
-func _start() -> void:
-	if act == null or act.is_inside_tree():
+## Opens what comes next, once nothing holds the screen or the walker any more. A page or a try that is
+## closing still does until it is really gone, and one opened before that would leave the walker
+## standing still for good.
+func _go_on(delta: float) -> void:
+	if act != null or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()):
 		return
-	var view: ActView = act
+	_reading_s -= delta
+	if _then.is_valid():
+		var then: Callable = _then
+		_then = Callable()
+		then.call()
+	elif not _waiting.is_empty() and _reading_s <= 0.0:
+		_start(_waiting.pop_front())
+
+
+func _start(next: Array) -> void:
+	var view := ActView.new()
+	act = view
+	view.shows.assign(next[0])
+	view.over.connect(func() -> void:
+		_then = next[1]
+		_end())
 	add_child(view)
 	var camera := IsoCamera.new()
 	camera.ortho_size_m = ACT_CALM_HEIGHT_M if GameSettings.reduced_effects() else ACT_HEIGHT_M
@@ -277,18 +295,16 @@ func _start() -> void:
 func _end() -> void:
 	if act == null:
 		return
-	if act.is_inside_tree():
-		act.queue_free()
-		_scene.camera.current = true
-	else:
-		act.free()
+	act.queue_free()
 	act = null
+	_scene.camera.current = true
 	_people_shown(true)
 
 
 func _process(delta: float) -> void:
 	_time += delta
-	if act == null or not act.is_inside_tree():
+	_go_on(delta)
+	if act == null:
 		stage.rest(_time, MindTheNetQuest.dropped(GameState))
 		return
 	act.t += delta

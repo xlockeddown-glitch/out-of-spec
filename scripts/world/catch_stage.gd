@@ -156,6 +156,8 @@ func show_try(attempt: int, t: float) -> void:
 	_sag(hits)
 	if int(plan.turns) > 0:
 		_steal_hat(attempt, t)
+	else:
+		_drop_hat()
 
 
 func _wait(who: String) -> void:

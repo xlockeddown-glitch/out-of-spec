@@ -1319,6 +1319,7 @@
     "player": "Only players can go in.",
     "foot": "Get out and walk to the door.",
     "far": "Walk up to the round door first.",
-    "cleared": "The Tollivers moved into the old tank by the landing field. What you had built there is back in your inventory."
+    "cleared": "COLONY WORKS: A circus moved into the old tank by the landing field. We took down what you had built there and returned its stone and credits.",
+    "moved": "COLONY WORKS: A circus moved into the old tank by the landing field. A rover was parked in the way, so we moved it to free ground beside the tank."
   }
 }

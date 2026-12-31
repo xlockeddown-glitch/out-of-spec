@@ -128,12 +128,17 @@ static func _settle_snow_bank(gs: Node) -> int:
 ## The circus tank (slice 1030) stands on ground that was free before.
 static func _settle_circus(gs: Node) -> int:
 	var mine: Callable = CircusFront.on_footprint
-	var taken: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false) + _fill_holes(gs, mine)
-	if taken > 0:
+	var built: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false)
+	var filled: int = _fill_holes(gs, mine)
+	if built + filled > 0:
 		gs._lift_to_ground()
-		if gs.is_inside_tree():
+	var moved: int = _rovers_off(gs, CircusFront.plan(), CircusFront.FRONT)
+	if gs.is_inside_tree():
+		if built > 0:
 			gs.post_phone(CircusTank.line("cleared"))
-	return taken + _rovers_off(gs, CircusFront.plan(), CircusFront.FRONT) + _move_pockets(gs, mine)
+		if moved > 0:
+			gs.post_phone(CircusTank.line("moved"))
+	return built + filled + moved + _move_pockets(gs, mine)
 
 
 ## The diner's counter (slice 833) is solid, and stands where a save from before it can have ore,

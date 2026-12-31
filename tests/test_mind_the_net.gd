@@ -358,3 +358,108 @@ func test_the_bag_is_shown_when_it_drops() -> String:
 		GameState.farm_loaded.emit()
 		await _frames(2)
 		return "" if room.act == null and scene.camera.current else "A new farm leaves the act running.")
+
+
+## Runs something the moment a real press comes in: before the frame's first signal, with nothing yet
+## cleared away that it lets go.
+class Presser extends Node:
+	var what := Callable()
+
+	func _input(event: InputEvent) -> void:
+		if event is InputEventKey and event.keycode == KEY_F20 and event.pressed:
+			get_viewport().set_input_as_handled()
+			what.call()
+
+
+func _at_a_press(what: Callable) -> void:
+	var presser := Presser.new()
+	presser.what = what
+	(Engine.get_main_loop() as SceneTree).root.add_child(presser)
+	var event := InputEventKey.new()
+	event.keycode = KEY_F20
+	event.pressed = true
+	Input.parse_input_event(event)
+	await _frames(3)
+	presser.free()
+
+
+## On a fast screen most frames have no physics step, which would clear away a closed page early.
+func test_a_press_on_a_fast_screen_leaves_the_walker_free() -> String:
+	var steps: int = Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 1
+	var why: String = await _in_room(func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		for attempt: int in Q.TRIES:
+			room.open()
+			await _frames(2)
+			await _at_a_press(func() -> void: _try(attempt, GameState.local_player_id))
+			if room.act == null:
+				return "Try %d is not shown." % attempt
+			await _at_a_press(room.act.skip.pressed.emit)
+			if _card(scene) == null:
+				return "No page after try %d." % attempt
+			await _at_a_press(room._watch_again.bind(_card(scene)))
+			for left: int in attempt + 1:
+				if room.act == null:
+					return "Watching again stops after %d." % left
+				await _at_a_press(room.act.skip.pressed.emit)
+			if _card(scene) == null:
+				return "No page after watching %d again." % (attempt + 1)
+			await _at_a_press(_card(scene).queue_free)
+			if RoverController.input_blocked:
+				return "The walker stands still for good after try %d." % attempt
+		return "")
+	Engine.physics_ticks_per_second = steps
+	return why
+
+
+func test_a_friend_finishes_before_the_next_try() -> String:
+	return await _in_room(func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		_try(0, "somebody else")
+		await _frames(3)
+		_try(1, "somebody else")
+		await _frames(3)
+		if room.act == null or room.act.shows != [0]:
+			return "A new try cuts off the one being watched."
+		room.act.next()
+		await _frames(3)
+		if room.act != null or scene._hint.text != Q.line("try_0") or not scene._hint.visible:
+			return "No time to read what Flip says."
+		room._reading_s = 0.0
+		await _frames(2)
+		if room.act == null or room.act.shows != [1]:
+			return "The second try is never shown."
+		room.act.next()
+		await _frames(3)
+		_try(2, GameState.local_player_id)
+		await _frames(3)
+		if room.act == null or room.act.shows != [2]:
+			return "One's own try has to wait."
+		room.act.next()
+		await _frames(3)
+		var page: SideCardUI = _card(scene)
+		_try(3, "somebody else")
+		await _frames(3)
+		if page == null or _card(scene) != page or room.act != null or room.page(GameState.side_state[ID], 2).lines[0] != Q.line("try_2"):
+			return "A friend's try takes the page away."
+		page.queue_free()
+		await _frames(3)
+		if room.act == null or room.act.shows != [3]:
+			return "The friend's try is not shown after reading."
+		_try(3, "somebody else")
+		room._forget()
+		await _frames(3)
+		return "" if room.act == null and room._waiting.is_empty() else "A new farm keeps the old one's tries.")
+
+
+## Zaza takes Bruno's hat in the third try. In the fourth he has it again.
+func test_bruno_has_his_hat_back_for_the_next_try() -> String:
+	var stage := CatchStage.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(stage)
+	stage.cast()
+	var worn: Node3D = stage.people.bruno._head.get_node("RoundHat")
+	stage.show_try(2, CatchAct.length_s(2))
+	var stolen: bool = not worn.visible and stage._hat != null
+	stage.show_try(3, 0.1)
+	var back: bool = worn.visible and stage._hat == null
+	stage.free()
+	return "" if stolen and back else "Stolen %s, back %s." % [stolen, back]
