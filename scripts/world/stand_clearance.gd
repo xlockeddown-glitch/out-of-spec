@@ -8,6 +8,10 @@ static var _ground: FarmBorders.Taken
 static var _circles: Dictionary[Vector2i, Array] = {}
 static var _rocks: Dictionary[Vector2i, Array] = {}
 static var _orders: Dictionary[int, Array] = {}
+# OuterFill reserves both seasons' scatter; only what today draws counts here.
+static var _reserved: Dictionary[Vector3, bool] = {}
+static var _today: Dictionary[Vector2i, Array] = {}
+static var _today_day: int
 
 # Open spots first, covered ones last, each in the dealt order. Player work can still
 # rule out any of these cells, but never changes which ones are covered.
@@ -35,6 +39,11 @@ static func _index(world: int) -> void:
 	_orders.clear()
 	_circles.clear()
 	_rocks.clear()
+	_today_day = 0
+	_reserved.clear()
+	for season: StringName in [&"winter", &"summer"]:
+		for prop: Dictionary in EnvScatter._seasonal_for(world, season, season == &"winter"):
+			_reserved[Vector3(prop.at.x, prop.at.y, _season_radius(prop))] = true
 	for piece: Dictionary in MapFillNear.layout(world):
 		if not piece.patch:
 			_circle(piece.at, piece.radius)
@@ -54,11 +63,27 @@ static func _plant_radius(plant: HillDressing.Placed) -> float:
 static func _circle(at: Vector2, radius: float, poppy := false) -> void:
 	_circles.get_or_add(Vector2i((at / 8.0).floor()), []).append(Vector4(at.x, at.y, radius, 1.0 if poppy else 0.0))
 
+# The radius OuterFill reserves for a seasonal piece.
+static func _season_radius(prop: Dictionary) -> float:
+	return 14.0 * EnvDressing.draw_scale(prop)
+
+# Seed and day alone decide it, so host and guest agree.
+static func _drawn_today(day: int) -> void:
+	_today_day = day
+	_today.clear()
+	for prop: Dictionary in EnvScatter.seasonal_props(_world, day):
+		if DrawnPaths.on_drawn_path(prop.at, EnvScatter.path_gap(prop.model, float(prop.scale))):
+			continue
+		var bucket := Vector2i((prop.at / 8.0).floor())
+		_today.get_or_add(bucket, []).append(Vector3(prop.at.x, prop.at.y, _season_radius(prop)))
+
 static func _room(at: Vector2, reach: float, day: int) -> bool:
+	if day != _today_day:
+		_drawn_today(day)
 	var bucket := Vector2i((at / 8.0).floor())
 	# OuterFill indexes the scaled SurfaceScatter and EnvScatter rolls here.
 	for other: Vector3 in _ground.occupied.get(bucket, []):
-		if at.distance_to(Vector2(other.x, other.y)) < reach + other.z:
+		if not _reserved.has(other) and at.distance_to(Vector2(other.x, other.y)) < reach + other.z:
 			return false
 	for index: int in _ground.near.get(bucket, []):
 		var piece := _ground.pieces[index]
@@ -67,6 +92,9 @@ static func _room(at: Vector2, reach: float, day: int) -> bool:
 	for z: int in range(-1, 2):
 		for x: int in range(-1, 2):
 			var cell := bucket + Vector2i(x, z)
+			for p: Vector3 in _today.get(cell, []):
+				if at.distance_to(Vector2(p.x, p.y)) < reach + p.z:
+					return false
 			for p: Vector4 in _circles.get(cell, []):
 				if p.w > 0 and EnvScatter.season_for_day(day) == &"winter":
 					continue
