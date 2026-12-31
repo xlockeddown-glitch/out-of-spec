@@ -120,9 +120,9 @@ func test_drift_misleads_on_a_small_stone_only_and_calibrating_fixes_it() -> Str
 		var found: Array = CaratBalance.matches("tidestone", 8, _level(gs, small))
 		if found != ["emerald"]:
 			return "The small stone fits %s." % [found]
-		for gem: String in CaratBalance.matches("tidestone", 60, _level(gs, large)):
-			if gem != "tidestone":
-				return "The large stone fits %s." % gem
+		var fits: Array = CaratBalance.matches("tidestone", 60, _level(gs, large))
+		if fits != ["tidestone"]:
+			return "The large stone fits %s." % [fits]
 		gs.calibrate(CaratBalance.ID)
 		if absf(unit.observed_error) > unit.mpe or not "tidestone" in CaratBalance.matches("tidestone", 8, _level(gs, small)) \
 				or CaratBalance.matches("tidestone", 60, _level(gs, large)) != (["tidestone"] as Array[String]):
@@ -611,6 +611,77 @@ func test_the_rider_moves_by_stick_and_drag_and_a_bad_reading_says_so() -> Strin
 		await _wait()
 		if not _words(page).contains(CaratBalance.NO_MATCH):
 			problem = "A reading that fits nothing got: " + page._message.text
+		page.free()
+		return problem)
+
+
+func _tilt(root: Window, push: float) -> void:
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = push
+	root.push_input(stick)
+
+
+func test_holding_speeds_up_and_a_resting_stick_never_stops_it() -> String:
+	return await _screens(func(root: Window, who: String, _device: String) -> String:
+		GameState.gem_state = {who: {"stones": [_stone("tidestone", 30).merged({"density": 301})]}}
+		var page: CaratBalanceUI = _open()
+		await _wait()
+		page._next.pressed.emit()
+		page.set_process(false)
+		var step: int = CaratBalance.num("rider_step")
+		var from: int = page._view.rider
+		page._up.button_down.emit()
+		var problem: String = "" if page._view.rider == from + step else "A press did not move the rider one step."
+		_tilt(root, 0.08)
+		page._process(CaratBalanceUI.HOLD_WAIT - 0.05)
+		if page._view.rider != from + step:
+			problem = "The rider ran before the wait was over."
+		page._process(0.2)
+		var slow: int = page._view.rider - from - step
+		if slow <= 0:
+			problem = "A held button does not run, or a resting stick stopped it."
+		page._process(CaratBalanceUI.HOLD_FAST)
+		var before: int = page._view.rider
+		page._process(0.2)
+		if page._view.rider - before < slow * 3:
+			problem = "Holding did not speed up: %d, then %d." % [slow, page._view.rider - before]
+		page._let_go()
+		before = page._view.rider
+		page._process(0.5)
+		if page._view.rider != before:
+			problem = "The rider ran on after the button was let go."
+		# A stick that was pushed does stop when it comes back to rest.
+		page._view.grab_focus()
+		_tilt(root, 1.0)
+		_tilt(root, 0.05)
+		if page._held != 0:
+			problem = "Letting go of the stick did not stop the rider."
+		page.free()
+		return problem)
+
+
+func test_the_rider_waits_for_the_host_and_a_refusal_stays() -> String:
+	return await _screens(func(_root: Window, who: String, _device: String) -> String:
+		GameState.gem_state = {who: {"stones": [_stone("tidestone", 30).merged({"density": 301})]}}
+		var page: CaratBalanceUI = _open()
+		await _wait()
+		page._next.pressed.emit()
+		page._busy = true
+		page._update()
+		var from: int = page._view.rider
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		press.position = Vector2(page._view.x_of(1500), 40)
+		page._view._gui_input(press)
+		var problem: String = "" if page._view.rider == from else "The rider moved while the host was checking."
+		page._busy = false
+		# The stone changed while the player waited, so the screen starts over. The answer still shows.
+		GameState.gem_state = {who: {"stones": [_stone("ruby", 20)]}}
+		page._tell(Gems.STALE_TEXT)
+		if not _words(page).contains(Gems.STALE_TEXT):
+			problem = "The refusal was gone. The screen said: " + page._message.text
 		page.free()
 		return problem)
 
