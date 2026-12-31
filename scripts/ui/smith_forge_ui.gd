@@ -354,7 +354,9 @@ func _process(delta: float) -> void:
 func _advance() -> void:
 	if _busy or _closing or _check or not _action.visible:
 		return
-	_let_go()
+	# A strike leaves the bellows alone, so one finger can pump while another swings.
+	if _confirm or _rack or _stage != Stage.HAMMER:
+		_let_go()
 	if _confirm:
 		await _send_tool(&"scrap_tool", [_tool])
 		return
@@ -378,7 +380,9 @@ func _advance() -> void:
 				await _send_tool(&"forge_tool" if _tool == 0 else &"reforge_tool", args)
 				return
 	_changed()
-	_fallback().grab_focus()
+	# A held button lets go when it loses the focus.
+	if _holding == null:
+		_fallback().grab_focus()
 
 
 func _strike() -> void:
@@ -393,6 +397,7 @@ func _strike() -> void:
 		_degrees = maxf(_work.start_c, _degrees - float(_work.strike_cooling))
 	_view.burst(false)
 	if _swings >= _work.strikes:
+		_let_go()
 		_stage = Stage.QUENCH
 
 

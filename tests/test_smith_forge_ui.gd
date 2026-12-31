@@ -452,6 +452,8 @@ func test_a_second_finger_strikes_while_the_first_holds_the_bellows() -> String:
 			await _wait(3)
 			if _page._swings != strike + 1:
 				return "The second finger's strike %d counted %d times in all." % [strike + 1, _page._swings]
+			if _page._holding != _page._bellows:
+				return "Strike %d stopped the bellows the first finger still holds." % (strike + 1)
 		_input_at(_page._bellows, "touch", false)
 		await _wait(3)
 		return "" if _page._holding == null else "The bellows did not let go.")
