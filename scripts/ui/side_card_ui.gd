@@ -312,7 +312,7 @@ func _refresh() -> void:
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
-	FieldPanel.set_lines(_lines, lines, "", 18 if _wide else 22)
+	FieldPanel.set_lines(_lines, lines, PlayerText.glue(card.get("explanation", "")), 18 if _wide else 22)
 	if card.has("gauge"):
 		if not _gauge:
 			_gauge = LotGauge.new()

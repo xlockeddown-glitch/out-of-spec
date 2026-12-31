@@ -121,9 +121,11 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 		"opened":
 			page.lines = [line("note"), line("end_" + row.pick), line("kept")]
 			return page
+	page.title += "    " + line("cost")
 	page.action = &"side_answer"
 	for value: float in answers(row.stage):
 		page.choices[value] = line({DATE: "late", EXTRA: "extra", FLIP: "flip"}[value]) if value < 0 else SP811.integer(int(value))
 	if row.found & HINT:
-		page.lines.append(hint(row.stage, row.value))
+		page.explanation = hint(row.stage, row.value)
+		page.lines.append(page.explanation)
 	return page
