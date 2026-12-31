@@ -5,11 +5,11 @@ extends Node3D
 signal clicked
 
 const TABLE_SIZE := Vector3(1.04, 1.46, 0.36)
-const CASE := preload("res://assets/voxels_cute/gem_case.glb")
+const CASE := "res://assets/voxels_cute/gem_case.glb"
 const SIGN := "GEM CASE"
 
 var click := Clickable.new()
-var _model := CASE.instantiate() as Node3D
+var _model := (load(CASE) as PackedScene).instantiate() as Node3D
 var _stones: Dictionary[String, Node3D] = {}
 
 
