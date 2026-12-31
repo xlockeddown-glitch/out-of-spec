@@ -179,6 +179,8 @@ func test_refusals_and_wrong_name() -> String:
 		var low_density := stone(measured.gem)
 		low_density.density = int(measured.density)
 		var too_light := stone(named.gem).merged({"cut_tenths": 12}, true)
+		var light_unweighed := too_light.duplicate()
+		light_unweighed.erase("density")
 		var dull := stone(quality.gem).merged({"cut_grade": 30}, true)
 		var credit: int = farm.credits
 		for check: Array in [
@@ -186,6 +188,7 @@ func test_refusals_and_wrong_name() -> String:
 			[uncut, named.id, GemOrders.CUT],
 			[wrong_gem, named.id, "The order asks for %s." % Gems.with_article(named.gem)],
 			[too_light, named.id, "This one weighs 1.2 carats."],
+			[light_unweighed, named.id, "This one is too light."],
 			[dull, quality.id, "This one has a cut grade of 30."],
 			[wrong_gem, measured.id, "The order asks for a green stone."],
 			[unweighed, measured.id, GemOrders.WEIGH],
