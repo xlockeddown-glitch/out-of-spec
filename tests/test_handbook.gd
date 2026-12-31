@@ -302,7 +302,7 @@ func test_only_a_sound_calibration_is_an_example() -> String:
 		GameState.cal_log.assign([_record(1.2), remote])
 		if not "Hygrometer" in _line("calibration") or not "Hygrometer" in _line("error"):
 			return "The remote zero was taken for a calibration: %s" % _line("calibration")
-		if not _line("adjustment").begins_with("Steering, day 11") or not "not a calibration" in _line("adjustment"):
+		if not _line("adjustment").begins_with("Steering, day 11") or not "still needs a calibration" in _line("adjustment"):
 			return "The remote zero is an adjustment: %s" % _line("adjustment")
 		GameState.cal_log.assign([_record(1.2, {"suspect": true, "recalled_by": "humidity_generator"})])
 		if not CalBenchUI.CALIBRATE_TEXT in _line("calibration"):
