@@ -194,7 +194,7 @@ func _input(event: InputEvent) -> void:
 		if absf(strength) < DialUI.STICK_PUSH or signf(strength) == held:
 			return
 		_pushed[axis] = int(signf(strength))
-	var down := event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next")
+	var down := event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next", false, true)
 	var up := event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_focus_prev")
 	var move := int(event.is_action_pressed(&"ui_right", true)) - int(event.is_action_pressed(&"ui_left", true))
 	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"open_pause"):
