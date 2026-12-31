@@ -353,20 +353,31 @@ func test_a_page_that_closes_with_its_room_opens_nothing() -> String:
 	# A deferred call that cannot be made is an engine error, which the runner does not count.
 	var log := Failed.new()
 	OS.add_logger(log)
-	for way: String in ["wrong stone", "winter", "umbra card", "umbra talk", "posy", "ferro"]:
+	for way: String in ["wrong stone", "winter", "umbra card", "umbra talk", "strip", "bench", "quest", "posy", "ferro"]:
 		var room := Node.new()
-		var page: Node = Node.new()
+		var page: Node = null
 		if way.begins_with("umbra"):
 			page = UmbraTalkUI.new()
+		elif way == "strip":
+			page = UmbraStripUI.new()
 		elif way in ["posy", "ferro"]:
 			page = GroundfallUI.new()
 		tree.root.add_child(room)
+		if way in ["bench", "quest"]:
+			page = ConversationUI.new()
+			page.npc_id = PuckerCase.NPC
+			page._character = NpcMoods.definition(PuckerCase.NPC)
+		elif page == null:
+			page = Node.new()
 		room.add_child(page)
 		match way:
 			"wrong stone": WrongStoneQuest._leave(page, room, true)
 			"winter": WhichWinter._chat(page)
 			"umbra card": page._to_card()
 			"umbra talk": page._to_talk()
+			"strip": page._now()
+			"bench": page._to_pucker_bench()
+			"quest": page._to_umbra_quest()
 			"posy": page._ask_posy(PeaLampQuest.open_home)
 			"ferro": page._ask_ferro(TankQuest.ID, TankQuest.card)
 		room.free()
@@ -381,5 +392,5 @@ class Failed extends Logger:
 
 	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
 			_notify: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
-		if "deferred method" in code + rationale:
+		if "deferred method" in code + rationale or "Lambda capture" in code + rationale:
 			calls.append(code + rationale)
