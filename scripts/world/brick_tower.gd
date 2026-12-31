@@ -1,7 +1,7 @@
 class_name BrickTower
 extends RefCounted
 ## The tower in the brick town (slice 1016), which everyone on a farm builds together, one brick at a time.
-## One saved dictionary (`brick_tower`): bricks laid by players, and how many of them on day `day`. Empty until the first one.
+## Saved with the town (WalkAreaState.tower): bricks laid by players, and how many of them on day `day`. Empty until the first one.
 ## Only the host writes it.
 
 const TABLE: StringName = &"brick_town"
@@ -15,6 +15,11 @@ const WET: String = "The mortar has to dry before it can carry more bricks. Come
 
 static func number(key: String) -> int:
 	return int(DataManager.get_value(TABLE, "tower/" + key))
+
+
+## The farm's tower as it stands now.
+static func of(farm: Node) -> Dictionary:
+	return filled((farm.walk_areas.get(Hairbreadth.ID, {}) as Dictionary).get("tower", {}))
 
 
 static func in_a_row() -> int:
@@ -46,11 +51,12 @@ static func left_today(state: Dictionary, day: int) -> int:
 
 ## Why no brick can go on now, or "".
 static func problem(farm: Node, day: int) -> String:
-	if is_done(farm.brick_tower):
+	var state: Dictionary = of(farm)
+	if is_done(state):
 		return FINISHED
 	if farm.colony_item_count(Hairbreadth.BRICK) < 1:
 		return NO_BRICKS
-	return WET if left_today(farm.brick_tower, day) < 1 else ""
+	return WET if left_today(state, day) < 1 else ""
 
 
 ## Host: moves one brick from the shared stock to the tower. FarmCommands has checked where `who` stands.
@@ -63,15 +69,17 @@ static func lay(farm: Node, area_id: String, spot: String, who: String) -> Strin
 	var why: String = problem(farm, day)
 	if why != "":
 		return why
-	var state: Dictionary = farm.brick_tower
+	var town: WalkAreaState = farm.walk_area_state(area_id)
+	var state: Dictionary = town.tower
 	var today: int = int(state.get("today", 0)) if int(state.get("day", -1)) == day else 0
-	farm.brick_tower = {"laid": laid(state) + 1, "day": day, "today": today + 1}
+	town.tower = {"laid": laid(state) + 1, "day": day, "today": today + 1}
 	var left: int = farm.colony_item_count(Hairbreadth.BRICK) - 1
 	if left > 0:
 		farm.walk_collectibles[Hairbreadth.BRICK] = left
 	else:
 		farm.walk_collectibles.erase(Hairbreadth.BRICK)
 	farm._walk_xp("building", int(DataManager.get_record(&"skills", SOURCE, "xp_sources").xp), who)
+	farm.save_walk_area(area_id, town)
 	farm.brick_tower_changed.emit()
 	return ""
 

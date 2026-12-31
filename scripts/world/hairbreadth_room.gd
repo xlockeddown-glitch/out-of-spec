@@ -55,11 +55,11 @@ static func build(scene: WalkAreaScene) -> void:
 	room.add_child(room._tower)
 	room._show_tower()
 	GameState.brick_tower_changed.connect(room._on_tower_changed)
-	GameState.walk_areas_changed.connect(room._say_hint.unbind(1))
+	GameState.walk_areas_changed.connect(room._on_tower_changed.unbind(1))
 
 
 func _talk(who: String) -> void:
-	_scene._toast(BrickTower.talk(who, GameState.brick_tower, GameClock.get_day_index(), _talked.get(who, 0)))
+	_scene._toast(BrickTower.talk(who, BrickTower.of(GameState), GameClock.get_day_index(), _talked.get(who, 0)))
 	_talked[who] = _talked.get(who, 0) + 1
 
 
@@ -75,14 +75,15 @@ func _lay() -> void:
 			return
 		_busy = false
 	if why == BrickTower.NO_BRICKS:
-		var up: int = BrickTower.standing(GameState.brick_tower) / BrickTower.in_a_row()
+		var up: int = BrickTower.standing(BrickTower.of(GameState)) / BrickTower.in_a_row()
 		why = "%s The tower has %s of %s rows." % [why, SP811.integer(up), SP811.integer(BrickTower.number("rows"))]
-	_scene._toast(why if why != "" else BrickTower.laid_line(GameState.brick_tower))
+	_scene._toast(why if why != "" else BrickTower.laid_line(BrickTower.of(GameState)))
 
 
 func _on_tower_changed() -> void:
-	var now: int = BrickTower.standing(GameState.brick_tower)
+	var now: int = BrickTower.standing(BrickTower.of(GameState))
 	if now == _drawn:
+		_say_hint()
 		return
 	if now != _drawn + 1 or GameSettings.reduced_effects():
 		_show_tower()
@@ -115,7 +116,7 @@ func _show_tower() -> void:
 	if _falling != null and _falling.is_running():
 		_falling.kill()
 		_tower.get_node("Brick").free()
-	_drawn = BrickTower.standing(GameState.brick_tower)
+	_drawn = BrickTower.standing(BrickTower.of(GameState))
 	_draw_tower(_drawn)
 	_say_hint()
 
@@ -131,7 +132,7 @@ func _say_hint() -> void:
 	var click: Clickable = _scene._interactions["hairbreadth:" + BrickTower.SPOT][1]
 	var held: int = GameState.colony_item_count(H.BRICK)
 	var text: String = H.SEE[BrickTower.SPOT]
-	if held > 0 and not BrickTower.is_done(GameState.brick_tower):
+	if held > 0 and not BrickTower.is_done(BrickTower.of(GameState)):
 		text = "Lay a brick (you have %s)" % SP811.integer(held)
 	click.hint = "[%s] %s" % [Controls.prompt(&"interact"), text]
 	_scene._hint_dirty = true

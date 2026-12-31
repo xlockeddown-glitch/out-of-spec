@@ -133,7 +133,7 @@ const SHOWN_BY: Dictionary = {
 	&"hullabaloo_voucher_changed": ["hullabaloo_voucher"],
 	&"hullabaloo_changed": ["hullabaloo_state", "bunting_caller"],
 	&"chimes_changed": ["chimes"],
-	&"brick_tower_changed": ["brick_tower", "walk_collectibles"],
+	&"brick_tower_changed": ["walk_areas", "walk_collectibles"],
 	&"lamps_changed": ["lamp_strings"],
 	&"curios_changed": ["hullabaloo_finds_taken", "curios", "boasts"],
 	&"gem_pouch_changed": ["gem_state"],

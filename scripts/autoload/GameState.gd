@@ -571,9 +571,7 @@ const Lamps := preload("res://scripts/world/lamp_strings.gd")
 signal lamps_changed
 var lamp_strings: Dictionary = {}
 const Chimes := preload("res://scripts/world/play_it_back.gd")
-signal brick_tower_changed
-## Hairbreadth's tower, built by everyone on the farm. See BrickTower.
-var brick_tower: Dictionary = {}
+signal brick_tower_changed  # a brick was laid in Hairbreadth, or the stock of bricks changed (see BrickTower)
 signal chimes_changed
 var chimes: Dictionary = {}
 
@@ -2598,7 +2596,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
-	"lamp_strings", "chimes", "brick_tower", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "gem_state", "hullabaloo_state",
+	"lamp_strings", "chimes", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "gem_state", "hullabaloo_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "survey_rows", "survey_total", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
@@ -3228,8 +3226,6 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Bad old shapes record."
 	if not Crockery.valid(data.get("crockery", {}), data.world_seed, [HOST_PLAYER_ID] + data.get("guest_ids", {}).values()):
 		return "Bad crockery record."
-	if BrickTower.save_problem(data.get("brick_tower", {})) != "":
-		return "'brick_tower' " + BrickTower.save_problem(data["brick_tower"])
 	if not Chimes.valid(data.get("chimes", {}), data.get("guest_ids", {})):
 		return "Invalid chimes record."
 	if not StrayCases.valid(data.get("stray_cases", {}), data.get("guest_ids", {})):
@@ -4199,8 +4195,6 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			prospect_log = TradeRules.clean_log(value)
 		elif field == "trade_day":
 			trade_day = int(value) if (value is int or value is float) else 0
-		elif field == "brick_tower":
-			brick_tower = BrickTower.filled(value)
 		elif field == "burrow_end_state":
 			burrow_end_state = BurrowCase.filled(value)
 		elif field == "umbra_state":  # Slice 560
