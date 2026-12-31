@@ -200,9 +200,11 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID]
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, TankQuest.ID]
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
+	if quest == TankQuest.ID:
+		column.add_child(preload("res://scripts/ui/tank_section.gd").new())
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
@@ -262,7 +264,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < (1040.0 if quest == WhichWinterQuest.ID else WIDE_ROOM):
+		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, TankQuest.ID] else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))

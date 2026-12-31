@@ -53,8 +53,10 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		"why" when row.found & READY: return "" if act == "step" and arg == "serve" else no
 	if act != "answer" or stage not in ["dipped", "mean", "why"]:
 		return no
-	if (arg not in [HOLE, LEAN, TAP] if stage == "mean" else arg < 0):
+	if stage == "mean" and arg not in [HOLE, LEAN, TAP]:
 		return no
+	if stage != "mean" and arg < 0:
+		return line("negative")
 	return hint(stage, arg) if row.found & HINT and row.value == arg else ""
 
 func step(_farm: Node, row: Dictionary, action: String) -> Dictionary:

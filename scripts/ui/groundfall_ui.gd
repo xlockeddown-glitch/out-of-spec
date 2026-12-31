@@ -166,17 +166,19 @@ func _build_talk(parent: Control) -> void:
 	for who: String in GroundfallCase.PEOPLE:
 		_button(people, who, person_name(who)).pressed.connect(_say.bind(who))
 	_button(page, GeraldQuest.ID, GeraldQuest.line("ask")).pressed.connect(_ask_posy)
-	_button(page, SorryBoltQuest.ID, SorryBoltQuest.line("ask")).pressed.connect(_ask_ferro)
+	var jobs := _row(page)
+	_button(jobs, SorryBoltQuest.ID, SorryBoltQuest.line("ask")).pressed.connect(_ask_ferro.bind(SorryBoltQuest.ID, SorryBoltQuest.card.bind(true)))
+	_button(jobs, TankQuest.ID, TankQuest.line("ask")).pressed.connect(_ask_ferro.bind(TankQuest.ID, TankQuest.card))
 
 
-func _ask_ferro() -> void:
-	var open := SideCardUI.open_for.bind(get_parent(), SorryBoltQuest.ID, SorryBoltQuest.card.bind(true))
+func _ask_ferro(id: String, card: Callable) -> void:
+	var open := SideCardUI.open_for.bind(get_parent(), id, card)
 	tree_exited.connect(open, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	close()
 
 
 func _refresh_offer() -> void:
-	if _talk.visible and _buttons[GeraldQuest.ID].visible != GeraldQuest.can_ask():
+	if _talk.visible:
 		_refresh()
 
 
@@ -320,7 +322,7 @@ func _draw_pick(art: Control, choice: String) -> void:
 
 ## A page that offers a side quest needs bigger words and keys on a phone.
 func _has_offer() -> bool:
-	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[GeraldQuest.ID].visible)
+	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[GeraldQuest.ID].visible or _buttons[TankQuest.ID].visible)
 
 
 func _fit() -> void:
@@ -331,7 +333,7 @@ func _fit() -> void:
 	var zoom := get_viewport().get_screen_transform().get_scale().y
 	var words: int = ceili(15 / zoom) if _roomy else 0
 	var tall: float = ceilf(49.0 / zoom) if _roomy else 0.0
-	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID]:
+	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID, TankQuest.ID]:
 		_buttons[key].custom_minimum_size.y = maxf(50, tall)
 		_buttons[key].add_theme_font_size_override(&"font_size", maxi(SMALL, words))
 	_close.custom_minimum_size.y = maxf(52, tall)
@@ -512,8 +514,9 @@ func _refresh() -> void:
 			button.visible = stage == "called"
 		elif key == GeraldQuest.ID:
 			button.visible = stage == "landed" and GeraldQuest.can_ask()
-		elif key == SorryBoltQuest.ID:
-			button.visible = stage == "landed" and SorryBoltQuest.offered(GameState) \
+		elif key in [SorryBoltQuest.ID, TankQuest.ID]:
+			var offered := SorryBoltQuest.offered(GameState) if key == SorryBoltQuest.ID else TankQuest.offered(GameState)
+			button.visible = stage == "landed" and offered \
 				and HillQuests.is_at(GameState, GameState.local_player_id, "ferro")
 		elif key in GroundfallCase.PEOPLE:
 			button.visible = stage == "landed"
