@@ -251,7 +251,7 @@ func test_same_stage_book_clears_a_loose_slip_and_old_reply() -> String:
 				return "Old footer or focus survived."
 			if field.notes[0].text != ("*… contain moon" if value == 43 else "") or (field.notes[0].rotation.z != 0) != (value == 43):
 				return "The stand kept a later slip."
-			if " ".join(words).contains("That slip is loose") != (value != 31) or page._stops.size() != (3 if value == 43 else 5):
+			if " ".join(words).contains("That slip doesn't fit") != (value != 31) or page._stops.size() != (3 if value == 43 else 5):
 				return "Stale hint or choices on the stand."
 		return "")
 
