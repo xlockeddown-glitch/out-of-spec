@@ -683,3 +683,10 @@ func test_warmer_goes_from_ta_dah_to_the_ice() -> String:
 		if QuestGuide.place_of(WarmerQuest.ID, step) != ("shuttle_terminal" if step == "asked" else "polar_pad"):
 			return "Missing hand warmer directions for " + step
 	return ""
+
+
+func test_the_soup_stays_in_the_lounge() -> String:
+	for step: String in SilverBowlQuest.STAGES:
+		if QuestGuide.place_of(SilverBowlQuest.ID, step) != "quiet_house_door":
+			return "Left the lounge at " + step
+	return ""

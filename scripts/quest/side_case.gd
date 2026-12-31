@@ -18,6 +18,7 @@ static var KEYS: Array[String] = [
 	"sorry_bolt",
 	"which_winter",
 	"warm_for_six_hours",
+	"the_soup_is_never_hot",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -44,6 +45,7 @@ static var RULES: Dictionary = {
 	"sorry_bolt": preload("res://scripts/quest/sorry_bolt_quest.gd"),
 	"which_winter": preload("res://scripts/quest/which_winter_quest.gd"),
 	"warm_for_six_hours": preload("res://scripts/quest/warmer_quest.gd"),
+	"the_soup_is_never_hot": preload("res://scripts/quest/silver_bowl_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

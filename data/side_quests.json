@@ -960,6 +960,42 @@
       "end_ice": "FIZZ (radio): I printed your line in blue and put your test card under the lid. I'm proud of that test!",
       "end_both": "FIZZ (radio): Your two times fit side by side! I sent the first box to the crew with a thank-you note.",
       "again": "Read from the top"
+    },
+    "the_soup_is_never_hot": {
+      "title": "The Soup Is Never Hot",
+      "switch": "Ask about the soup",
+      "chat": "Talk about something else",
+      "intro": "PHILIPPA: The soup is never hot. Before you offer me a shawl, would you care to see my evidence?",
+      "ask": "Look at Philippa’s notebook",
+      "book": "PHILIPPA: I pointed this thermometer at my silver bowl every evening for a week. I wrote down {silver} °C every time.",
+      "cook": "BERTRAM: (whispering) I even warmed her bowl. I don’t know what else to try.",
+      "point": "Point it at the silver bowl",
+      "wall": "Point it at the wall",
+      "room": "The wall reads {room} °C.",
+      "steam": "Steam rises from the soup. The thermometer reads {silver} °C on the silver.",
+      "tape": "Stick on dull tape and read it",
+      "strip": "The tape reads {tape} °C. Right beside it, the bare silver still reads {silver} °C.",
+      "dip": "Dip the kitchen thermometer",
+      "soup": "In the soup, the kitchen thermometer reads {soup} °C. The tape read {tape} °C.",
+      "question": "Why did the silver read only {silver} °C?",
+      "cold": "The bowl was cold.",
+      "reflect": "It reflected the room’s heat.",
+      "fault": "The thermometer was broken.",
+      "same": "The tape was on that very bowl. If the bowl had been cold, the tape would have been cold too.",
+      "works": "On the tape, the same thermometer came close to the kitchen thermometer’s reading.",
+      "rays": "Shiny silver gives off very few heat rays of its own. Most of the rays the thermometer picks up bounce off the bowl from the room.",
+      "difference": "The soup was {soup} °C. Philippa wrote {silver} °C. How many degrees too low was her reading?",
+      "subtract": "Start with the temperature in the soup. Subtract the number in Philippa’s notebook.",
+      "tell": "PHILIPPA: I was off by {gap} °C. I’ve sent back seven perfectly good bowls of soup. How shall I tell Bertram?",
+      "sorry": "Apologize to Bertram",
+      "more": "Ask for a second helping",
+      "note": "Write in the notebook",
+      "end_sorry": "PHILIPPA: Bertram, your soup was hot all week. I’m sorry I sent it back.",
+      "reply_sorry": "BERTRAM: (whispering) Thank you, Philippa. I was beginning to dread bringing your tray.",
+      "end_more": "PHILIPPA: You were right, Bertram. It’s hot, and I’d love another helping.",
+      "reply_more": "BERTRAM: (whispering) That’s the first time you’ve asked for seconds. I saved you the end of the loaf.",
+      "end_note": "Philippa writes “Hot and delicious” under all seven entries and passes Bertram her notebook.",
+      "reply_note": "BERTRAM: (whispering) May I show this page to the breakfast cook? He’s been helping me warm the bowls."
     }
   },
   "big_tunnel": {
@@ -993,5 +1029,8 @@
   "warmer": {
     "power_w": 4, "warm_c": 20, "cold_c": -40, "full_wh": 24, "cold_wh": 10, "slip_h": 0.1,
     "rail_m": [-9.95, 22.8], "reach_m": 2.15
+  },
+  "silver_bowl": {
+    "room_c": 22, "soup_c": 62, "silver": 0.10, "tape": 0.95, "tolerance_c": 1
   }
 }

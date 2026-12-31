@@ -23,6 +23,7 @@ const ALSO: Dictionary[String, String] = {
 	"sorry_bolt": "olympus_hub ui/groundfall_ui",
 	"which_winter": "polar_hub",
 	"warm_for_six_hours": "polar_hub glove_rail",
+	"the_soup_is_never_hot": "quiet_house_room",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -58,6 +59,8 @@ const BUILT: Dictionary[String, Array] = {
 		["%s", "card", ["plank", "tractor", "bucket"]]],
 	"which_winter": [["end_%s", "card", ["read", "sealed", "weekly"]], ["%s", "card", ["read", "sealed", "weekly"]]],
 	"warm_for_six_hours": [["end_%s", "choose", ["pocket", "ice", "both"]]],
+	"the_soup_is_never_hot": [["end_%s", "card", ["sorry", "more", "note"]],
+		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
 }
 
 

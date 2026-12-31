@@ -167,6 +167,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Sorry, Bolt | Ferro | The swing at the Olympus caves entrance keeps a painted plank, an old tractor seat or a round bucket seat. |
 | Which Winter | Philippa | Winifred's patched mailbag hangs as a letter box by the polar core rack. A flag marks the winter it fell. |
 | Warm for Six Hours | Fizz | The ice crew hangs the gloves on a snowy peg rail by the drill hut. Fizz puts the line you chose on his new box. |
+| The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 
 ## Status palette
 

@@ -426,10 +426,14 @@ static func _before_bolt(farm: Node) -> void:
 
 
 static func _before_winter(farm: Node) -> void:
+	_before_silver(farm)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
+
+
+static func _before_silver(farm: Node) -> void:
 	_before_watches(farm)
 	_done(farm, WatchesQuest.ID)
 	farm.side_state[WatchesQuest.ID].merge({"stage": "chosen", "pick": "card", "wait_until": 2.0}, true)
-	farm.zones_unlocked.append(PolarDepth.ZONE)
 
 
 static func _before_warmer(farm: Node) -> void:
@@ -515,6 +519,7 @@ func _cases() -> Array:
 		["sorry_bolt", _before_bolt, "vote_stage", "settled"],
 		["which_winter", _before_winter, "beds_stage", "settled"],
 		["warm_for_six_hours", _before_warmer, "knob_stage", "chosen"],
+		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 	]
 
 

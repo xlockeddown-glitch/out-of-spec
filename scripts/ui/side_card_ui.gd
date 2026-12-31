@@ -200,7 +200,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID]
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, SilverBowlQuest.ID]
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
@@ -376,7 +376,13 @@ func _refresh() -> void:
 		_shell.note.text = ""
 		_number = null
 		if _again == null:
-			_again = _shell.key(again, func() -> void: _scroll.scroll_vertical = 0)
+			var press: Callable = func() -> void: _scroll.scroll_vertical = 0
+			if card.has("again_action"):
+				var alternate: Callable = card.again_action
+				press = func() -> void:
+					if not _busy and Time.get_ticks_msec() >= _hold_until:
+						alternate.call(self)
+			_again = _shell.key(again, press)
 			_shell.footer.move_child(_again, _close.get_index())
 		_again.visible = again != ""
 		if _again.visible:
