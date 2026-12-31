@@ -1,0 +1,353 @@
+class_name CatchStage
+extends Node3D
+## The trapeze in the circus tank (slice 1030): hooks, ropes, bars, the high platform, the net and
+## the Tollivers on it. Everything is placed from CatchAct, so this only draws where they are.
+
+const PLATFORM := Vector3(-8.0, 4.95, -2.0)
+const WAITS: Dictionary[String, Vector3] = {"flip": Vector3(-7.85, 4.95, -2.5), "dell": Vector3(-7.95, 4.95, -1.45)}
+const FLYER_M := Vector3(-7.45, 4.95, -2.0)
+const CORD := Color("#f3e6c4")
+const RED := Color("#c8402f")
+const TEAL := Color("#1f8a8c")
+const GOLD := Color("#e8b23c")
+const WOOD := Color("#b9793f")
+const STEEL := Color("#7f8ea3")
+const CANVAS := Color("#f4ead2")
+## A person who is only waiting swings this much with "reduce effects" on.
+const CALM: float = 0.2
+const MESH_M: float = 0.26
+const NET_CODE := "shader_type spatial;
+render_mode cull_disabled;
+uniform vec3 hits[3];
+uniform vec2 half_m;
+varying vec3 tint;
+void vertex() {
+	float down = 0.0;
+	for (int i = 0; i < 3; i++) {
+		vec2 off = abs(VERTEX.xz - hits[i].xy);
+		vec2 room = half_m + sign(hits[i].xy - VERTEX.xz) * hits[i].xy;
+		vec2 near = clamp(1.0 - max(off - vec2(0.45, 0.16), 0.0) / max(room - vec2(0.45, 0.16), 0.05), 0.0, 1.0);
+		down = max(down, hits[i].z * pow(near.x, 1.9) * pow(near.y, 1.15));
+	}
+	VERTEX.y -= down;
+	tint = COLOR.rgb;
+}
+void fragment() {
+	ALBEDO = tint;
+	ROUGHNESS = 0.9;
+}"
+
+var people: Dictionary[String, NpcFigure] = {}
+var _poses: Dictionary[String, TrapezePoses] = {}
+var _bars: Array[Node3D] = []
+var _net: ShaderMaterial
+var _bag: Node3D
+var _pole: Node3D
+var _slide: Node3D
+var _hat: Node3D
+var _hat_s: float = -1.0
+
+
+func _init() -> void:
+	name = "Trapeze"
+	RoundKit.node(self, "Rig", "catch_rig", _rig)
+	RoundKit.node(self, "Platform", "catch_platform", _platform)
+	for side: int in 2:
+		var bar := Node3D.new()
+		bar.name = "Bar%d" % side
+		bar.position = CatchAct.hook(-1.0 if side == 0 else 1.0)
+		add_child(bar)
+		RoundKit.node(bar, "Ropes", "catch_bar_%d" % side, _bar.bind(side))
+		_bars.append(bar)
+	_make_net()
+	_bag = RoundKit.node(self, "Sandbag", "catch_bag", _draw_bag)
+	_pole = RoundKit.node(self, "Pole", "catch_pole", _draw_pole, Vector3(CatchAct.tune().bag_x_m, 0, CatchAct.tune().row_z_m))
+	_slide = RoundKit.node(_pole, "Slide", "catch_slide", _draw_slide)
+
+
+## Puts everybody in. `zaza` is only on the stage while she flies: on the floor she is a person to talk to.
+func cast() -> void:
+	for who: String in ["bruno", "flip", "dell", "zaza"]:
+		var figure: NpcFigure = NpcFigure.make(who, true)
+		figure.name = who.capitalize()
+		add_child(figure)
+		people[who] = figure
+		_poses[who] = TrapezePoses.new(figure)
+	_tags(false)
+
+
+func _tags(shown: bool) -> void:
+	for figure: NpcFigure in people.values():
+		for tag: Node in figure.find_children("*", "Label3D", false, false) + figure.find_children("*", "Sprite3D", false, false):
+			(tag as Node3D).visible = shown
+
+
+## Nobody jumps: Bruno swings, the twins wait on the platform. `dropped` leaves the bag in the net.
+func rest(time_s: float, dropped: bool) -> void:
+	_drop_hat()
+	var angle: float = CatchAct.bruno_angle(time_s) * (CALM if GameSettings.reduced_effects() else 1.0)
+	_bruno(angle)
+	_bars[0].rotation.z = 0.0
+	for who: String in WAITS:
+		_wait(who)
+	people["zaza"].visible = false
+	bag(CatchAct.bag_s() if dropped else -1.0)
+
+
+func _bruno(angle: float) -> void:
+	_bars[1].rotation.z = angle
+	_poses["bruno"].hang_by_knees(CatchAct.down_rope(1.0, angle, CatchAct.tune().bruno_bar_m), angle)
+
+
+## The test bag `s` seconds after it is let go. Before 0 it still hangs from its line.
+func bag(s: float) -> void:
+	var at: float = CatchAct.BAG_FROM_M if s < 0.0 else CatchAct.bag(s)
+	var net: float = CatchAct.tune().net_cm / 100.0
+	_bag.visible = true
+	_pole.visible = true
+	_bag.position = Vector3(CatchAct.tune().bag_x_m, at, CatchAct.tune().row_z_m)
+	_sag([Vector3(CatchAct.tune().bag_x_m, CatchAct.tune().row_z_m, maxf(net - at, 0.0))])
+	# The pole slides together under the bag and stays as short as it was pushed.
+	var low: float = clampf(at, CatchAct.tune().stop_cm / 100.0, net) if s < CatchAct.lowest_s() else CatchAct.tune().stop_cm / 100.0
+	low = net if s < 0.0 else low
+	_slide.position.y = low - 0.02
+
+
+## A try at `t` seconds: everybody where CatchAct says.
+func show_try(attempt: int, t: float) -> void:
+	var plan: Dictionary = CatchAct.tune().tries[attempt]
+	var now: Dictionary = CatchAct.at(attempt, t)
+	_bag.visible = false
+	_pole.visible = false
+	_bruno(now.bruno)
+	_bars[0].rotation.z = now.bar
+	var pair: bool = plan.who.size() > 1
+	var to: Dictionary = TrapezePoses.shape_for(now.part, now.along, int(plan.turns), pair)
+	var bar: Vector3 = CatchAct.down_rope(-1.0, now.bar, CatchAct.tune().bar_m)
+	var hits: Array[Vector3] = []
+	people["zaza"].visible = "zaza" in plan.who
+	for who: String in WAITS:
+		if who not in plan.who:
+			_wait(who)
+	for i: int in plan.who.size():
+		var who: String = plan.who[i]
+		var pose: TrapezePoses = _poses[who]
+		var side: float = 0.0 if not pair else (-1.0 if i == 0 else 1.0)
+		var aside := Vector3(0, 0, side * CatchAct.PAIR_M)
+		pose.figure.set_process(false)
+		pose.shape(to)
+		match now.part:
+			"stand", "swing":
+				var on: float = smoothstep(0.0, 0.16, now.along) if now.part == "swing" else 0.0
+				pose.hang(bar + aside, now.bar)
+				if on < 1.0:
+					var held: Transform3D = pose.figure.transform
+					var stood := Transform3D(Basis(Vector3.UP, -PI * 0.5), FLYER_M + aside)
+					pose.figure.transform = Transform3D(Basis(stood.basis.get_rotation_quaternion().slerp(held.basis.get_rotation_quaternion(), on)), stood.origin.lerp(held.origin, on))
+					for hand: int in 2:
+						pose.hand_to(hand, bar + aside + Vector3(0, 0, NpcFigure.SIDES[1 - hand] * -0.16))
+			_:
+				var turned: float = smoothstep(0.0, 0.45, now.along) if now.part == "fly" else 1.0
+				# Lying on their sides, the twins are a shoulder's width higher in the net.
+				var lift := Vector3(0, 0.05 * absf(side) * turned, 0)
+				pose.set_down(now.at + aside + lift, now.tilt, side * PI * 0.36 * turned)
+				if now.part == "net":
+					hits.append(Vector3(now.net.x, now.net.y + aside.z, now.net.z))
+	_sag(hits)
+	if int(plan.turns) > 0:
+		_steal_hat(attempt, t)
+
+
+func _wait(who: String) -> void:
+	if not people[who].is_processing():
+		_poses[who].stand()
+	people[who].position = WAITS[who]
+	people[who].rotation = Vector3(0, -PI * 0.5 + (0.35 if who == "flip" else -0.45), 0)
+
+
+## Zaza misses Bruno's hands and gets his hat.
+func _steal_hat(attempt: int, t: float) -> void:
+	var worn: Node3D = people["bruno"]._head.get_node_or_null("RoundHat")
+	if worn == null:
+		return
+	if _hat_s < 0.0:
+		_hat_s = hat_s(attempt)
+	var hat: Vector3 = _hat_place(now_bruno(attempt, t))
+	var near: float = 1.0 - smoothstep(0.0, 0.28, absf(t - _hat_s))
+	if near > 0.0 and t <= _hat_s:
+		var pose: TrapezePoses = _poses["zaza"]
+		pose.hand_to(1, people["zaza"].transform * pose.palm(1) * (1.0 - near) + hat * near)
+	if t < _hat_s:
+		_drop_hat()
+		return
+	worn.visible = false
+	if _hat == null:
+		_hat = worn.duplicate() as Node3D
+		_hat.visible = true
+		var fore: Node3D = _poses["zaza"]._rig._fores[1]
+		fore.add_child(_hat)
+		_hat.transform = Transform3D(Basis.from_euler(Vector3(PI * 0.5, 0, 0.3)), _poses["zaza"]._rig._palm * 1.05)
+		var middle: Vector3 = _middle_of(_hat)
+		_hat.position -= _hat.basis * middle
+
+
+func _drop_hat() -> void:
+	if _hat != null:
+		_hat.free()
+		_hat = null
+	var worn: Node3D = people["bruno"]._head.get_node_or_null("RoundHat")
+	if worn != null:
+		worn.visible = true
+
+
+static func _middle_of(node: Node3D) -> Vector3:
+	for part: Node in [node] + node.find_children("*", "MeshInstance3D", true, false):
+		if part is MeshInstance3D:
+			return (part as MeshInstance3D).get_aabb().get_center()
+	return Vector3.ZERO
+
+
+static func now_bruno(attempt: int, t: float) -> float:
+	return CatchAct.bruno_angle(CatchAct.bruno_s(attempt, t))
+
+
+## Roughly where Bruno's hat is: his head hangs this far under his bar.
+static func _hat_place(angle: float) -> Vector3:
+	return CatchAct.down_rope(1.0, angle, CatchAct.tune().bruno_bar_m + 1.28)
+
+
+## When Zaza is nearest his hat.
+static func hat_s(attempt: int) -> float:
+	var from: float = CatchAct.tune().wait_s + CatchAct.swing_s(attempt)
+	var best: float = from
+	var least: float = INF
+	for i: int in 120:
+		var t: float = from + i * 0.01
+		var gap: float = CatchAct.fall(attempt, i * 0.01).distance_to(_hat_place(now_bruno(attempt, t)))
+		if gap < least:
+			least = gap
+			best = t
+	return best
+
+
+func _sag(hits: Array[Vector3]) -> void:
+	var out := PackedVector3Array()
+	for i: int in 3:
+		var hit: Vector3 = hits[i] if i < hits.size() else Vector3.ZERO
+		out.append(Vector3(hit.x, hit.y - CatchAct.tune().row_z_m if i < hits.size() else 0.0, hit.z))
+	_net.set_shader_parameter("hits", out)
+
+
+func _make_net() -> void:
+	var t: Dictionary = CatchAct.tune()
+	var cords: MeshInstance3D = RoundKit.node(self, "Net", "catch_net", _draw_net.bind(Vector2(t.net_x_m, t.net_z_m)),
+		Vector3(0, t.net_cm / 100.0, t.row_z_m))
+	var shader := Shader.new()
+	shader.code = NET_CODE
+	_net = ShaderMaterial.new()
+	_net.shader = shader
+	_net.set_shader_parameter("half_m", Vector2(t.net_x_m, t.net_z_m))
+	cords.material_override = _net
+	cords.extra_cull_margin = 2.0
+	RoundKit.node(self, "NetPosts", "catch_posts", _draw_posts.bind(Vector2(t.net_x_m, t.net_z_m), t.net_cm / 100.0), Vector3(0, 0, t.row_z_m))
+
+
+static func _draw_net(kit: RoundKit, half: Vector2) -> void:
+	var tint: Color = CORD
+	var wide: int = roundi(half.y * 2.0 / MESH_M)
+	var long: int = roundi(half.x * 2.0 / MESH_M)
+	for i: int in wide + 1:
+		var z: float = lerpf(-half.y, half.y, float(i) / wide)
+		var edge: bool = i == 0 or i == wide
+		var line: Array[Vector3] = []
+		for j: int in long + 1:
+			line.append(Vector3(lerpf(-half.x, half.x, float(j) / long), 0, z))
+		kit.tube(line, 0.032 if edge else 0.011, RED if edge else tint, 5 if edge else 3)
+	for j: int in long + 1:
+		var x: float = lerpf(-half.x, half.x, float(j) / long)
+		var edge: bool = j == 0 or j == long
+		var line: Array[Vector3] = []
+		for i: int in wide + 1:
+			line.append(Vector3(x, 0, lerpf(-half.y, half.y, float(i) / wide)))
+		kit.tube(line, 0.032 if edge else 0.011, RED if edge else tint, 5 if edge else 3)
+
+
+static func _draw_posts(kit: RoundKit, half: Vector2, high: float) -> void:
+	for x: float in [-1.0, -0.34, 0.34, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			var top := Vector3(x * half.x, high, z * (half.y + 0.05))
+			var foot := Vector3(top.x, 0, z * (half.y + 0.32))
+			kit.rod(foot, top + Vector3.UP * 0.10, 0.045, TEAL)
+			kit.ball(Vector3.ONE * 0.15, GOLD, top + Vector3.UP * 0.14)
+			kit.can(0.15, 0.11, 0.08, STEEL, foot)
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			kit.tube([Vector3(x * half.x, high, z * half.y), Vector3(x * (half.x + 0.55), high * 0.5, z * (half.y + 0.1)), Vector3(x * (half.x + 1.1), 0.05, z * (half.y + 0.2))] as Array[Vector3], 0.018, CORD, 5)
+			kit.can(0.07, 0.04, 0.14, WOOD, Vector3(x * (half.x + 1.1), 0, z * (half.y + 0.2)))
+
+
+static func _bar(kit: RoundKit, side: int) -> void:
+	var long: float = CatchAct.tune().bar_m if side == 0 else CatchAct.tune().bruno_bar_m
+	for z: float in [-0.56, 0.56]:
+		kit.rod(Vector3(0, 0, z), Vector3(0, -long, z), 0.017, CORD, 6)
+		kit.ring(0.045, 0.016, STEEL, Vector3(0, -0.02, z), Vector3(90, 0, 0), 12)
+		kit.can(0.026, 0.026, 0.26, RED if side == 0 else TEAL, Vector3(0, -long + 0.01, z))
+		kit.ball(Vector3.ONE * 0.085, GOLD, Vector3(0, -long, z))
+	kit.rod(Vector3(0, -long, -0.56), Vector3(0, -long, 0.56), 0.023, WOOD, 10)
+	kit.rod(Vector3(0, -long, -0.42), Vector3(0, -long, 0.42), 0.027, CANVAS, 10)
+
+
+## Two striped beams across, each on its own cables, with the hooks under them.
+static func _rig(kit: RoundKit) -> void:
+	var t: Dictionary = CatchAct.tune()
+	for side: float in [-1.0, 1.0]:
+		var at: Vector3 = CatchAct.hook(side) + Vector3.UP * 0.13
+		for i: int in 8:
+			kit.rod(at + Vector3(0, 0, -1.6 + i * 0.4), at + Vector3(0, 0, -1.2 + i * 0.4), 0.085, RED if i % 2 == 0 else CANVAS, 12)
+		for z: float in [-1.6, 1.6]:
+			kit.ball(Vector3.ONE * 0.24, GOLD, at + Vector3(0, 0, z))
+			kit.rod(at + Vector3(0, 0.05, z), Vector3(at.x * 0.72, t.hook_m + 2.6, t.row_z_m + z * 0.6), 0.018, STEEL, 6)
+	kit.rod(CatchAct.hook(-1.0) + Vector3(0, 0.2, 0), CatchAct.hook(1.0) + Vector3(0, 0.2, 0), 0.05, STEEL, 10)
+
+
+static func _platform(kit: RoundKit) -> void:
+	var at: Vector3 = PLATFORM
+	kit.box(Vector3(1.36, 0.10, 2.7), WOOD, at + Vector3(0, -0.05, 0), Vector3.ZERO, 0.22, 0.03)
+	for i: int in 5:
+		kit.square_box(Vector3(0.012, 0.004, 2.5), WOOD.darkened(0.28), at + Vector3(-0.5 + i * 0.25, 0.001, 0))
+	kit.box(Vector3(1.40, 0.15, 2.74), RED, at + Vector3(0, -0.16, 0), Vector3.ZERO, 0.24, 0.05)
+	for i: int in 7:  # A scalloped edge, like a tent's.
+		kit.ball(Vector3(0.07, 0.24, 0.34), GOLD if i % 2 == 0 else CANVAS, at + Vector3(0.69, -0.24, -1.14 + i * 0.38))
+	for z: float in [-1.15, 1.15]:
+		kit.rod(Vector3(at.x - 0.35, 0, at.z + z), Vector3(at.x - 0.35, at.y + 1.05, at.z + z), 0.06, TEAL, 12)
+		kit.ball(Vector3.ONE * 0.19, GOLD, Vector3(at.x - 0.35, at.y + 1.12, at.z + z))
+		kit.rod(Vector3(at.x - 0.35, at.y - 1.3, at.z + z), Vector3(at.x + 0.5, at.y - 0.2, at.z + z), 0.035, TEAL, 8)
+	kit.rod(Vector3(at.x - 0.35, at.y + 0.85, at.z - 1.15), Vector3(at.x - 0.35, at.y + 0.85, at.z + 1.15), 0.03, GOLD, 8)
+	for z: float in [-0.24, 0.24]:
+		kit.rod(Vector3(at.x + 0.42, 0, at.z + 1.0 + z), Vector3(at.x + 0.42, at.y - 0.1, at.z + 1.0 + z), 0.026, CORD, 6)
+	for i: int in 13:
+		kit.rod(Vector3(at.x + 0.42, 0.3 + i * 0.36, at.z + 0.76), Vector3(at.x + 0.42, 0.3 + i * 0.36, at.z + 1.24), 0.022, WOOD, 6)
+
+
+## A plump canvas bag; its lowest point is at the origin.
+static func _draw_bag(kit: RoundKit) -> void:
+	var sack := Color("#d9b27a")
+	kit.lathe([Vector2(0, 0), Vector2(0.17, 0.02), Vector2(0.27, 0.10), Vector2(0.30, 0.24), Vector2(0.27, 0.40), Vector2(0.17, 0.52), Vector2(0.07, 0.57), Vector2(0.10, 0.64), Vector2(0.15, 0.70), Vector2(0.10, 0.70), Vector2(0, 0.66)] as Array[Vector2],
+		[sack.darkened(0.10), sack.darkened(0.05), sack, sack, sack, sack, sack, sack.lightened(0.08), sack.lightened(0.08), sack.darkened(0.2)] as Array[Color], Vector3.ZERO, Vector3.ZERO, 18)
+	kit.ring(0.075, 0.022, RED, Vector3(0, 0.57, 0), Vector3.ZERO, 16)
+	kit.on_ball(0.302, Vector3(0, 0, 1), Vector2(0.24, 0.20), CANVAS, Vector3(0, 0.25, 0))
+	kit.ring(0.05, 0.014, CORD, Vector3(0, 0.76, 0), Vector3(90, 0, 0), 12)
+
+
+## The outer half of the measuring pole, on its foot.
+static func _draw_pole(kit: RoundKit) -> void:
+	kit.can(0.24, 0.19, 0.07, RED)
+	kit.can(0.055, 0.055, 0.78, TEAL, Vector3(0, 0.05, 0))
+	kit.ring(0.055, 0.018, GOLD, Vector3(0, 0.82, 0))
+
+
+## The half that slides: its flat top is at the origin. A band for every 10 cm.
+static func _draw_slide(kit: RoundKit) -> void:
+	for i: int in 12:
+		kit.can(0.034, 0.034, 0.10, CANVAS if i % 2 == 0 else RED, Vector3(0, -0.13 - i * 0.10, 0))
+	kit.can(0.11, 0.13, 0.04, GOLD, Vector3(0, -0.035, 0))
