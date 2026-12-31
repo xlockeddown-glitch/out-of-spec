@@ -96,15 +96,17 @@ static func card(row: Dictionary) -> Dictionary:
 		"":
 			page.lines = [line("intro"), line("shrink")]
 			page.action = &"side_step"
-			page.choices.talk = line("ask")
+			page.choices["talk"] = line("ask")
 		"asked":
 			page.lines = [line("asked"), line("marks")]
 			page.action = &"side_step"
-			page.choices.open = line("compare")
+			page.choices["open"] = line("compare")
 		"looked", "counted", "sum":
 			page.lines = [line(row.stage), line("question_" + row.stage)]
 			page.unit = {"looked": line("unit"), "counted": "mm", "sum": "cm"}[row.stage]
 			if row.found & HINT:
+				if row.stage == "looked":
+					page.lines.pop_front()  # Leave the picture, question and hint together.
 				page.explanation = hint(row.stage, row.value)
 				page.lines.append(page.explanation)
 		"height":
@@ -118,20 +120,21 @@ static func card(row: Dictionary) -> Dictionary:
 ## The ends touch the same stop. Each small space on both scales is one millimeter.
 class Comparison extends Control:
 	func tick(mm: int, wood: bool) -> float:
-		return 14 + (mm - (int(RulerQuest.tune().worn_mm) if wood else 0)) * (size.x - 28) / 30.0
+		return 14 + (mm - (int(RulerQuest.tune().worn_mm) if wood else 0)) * (size.x - 40) / 30.0
 
 	func _draw() -> void:
 		var w := size.x - 12
 		var ink := BShiftRoom.DARK
-		draw_rect(Rect2(10, 2, w - 10, 40), BShiftProps.STEEL)
-		draw_rect(Rect2(10, 5, w - 10, 6), BShiftProps.CREAM)
+		draw_rect(Rect2(2, 2, w - 2, 40), BShiftProps.STEEL)
+		draw_rect(Rect2(2, 5, w - 2, 6), BShiftProps.CREAM)
 		draw_circle(Vector2(33, 79), 19, BShiftRoom.YELLOW)
 		draw_rect(Rect2(33, 60, w - 33, 38), BShiftRoom.YELLOW)
 		for i: int in 6:
-			var at := Vector2(48 + i * 43, 87 + i % 3 * 3)
-			draw_line(at, at + Vector2(66, -2), BShiftProps.WOOD, 1.5, true)
+			var at := Vector2(45 + i * (w - 126) / 5, 79 + i % 3 * 8)
+			draw_line(at, at + Vector2(66, -2), BShiftProps.WOOD.lightened(0.2), 1.2, true)
 		for wood: bool in [false, true]:
-			for i: int in range(4 if wood else 0, 34 if wood else 31):
+			var missing := int(RulerQuest.tune().worn_mm) if wood else 0
+			for i: int in range(missing + int(wood), 31 + missing):
 				var x := tick(i, wood)
 				var start := Vector2(x, 60 if wood else 42)
 				var length := 17 if i % 5 == 0 else 9
@@ -142,6 +145,33 @@ class Comparison extends Control:
 		for x: float in [tick(10, true), tick(10, false)]:
 			draw_line(Vector2(x, 42), Vector2(x, 60), ScopeTheme.TEAL, 2)
 		draw_line(Vector2(tick(10, true), 51), Vector2(tick(10, false), 51), ScopeTheme.TEAL, 3)
+
+## A closer look at the pencil marks and Juniper's birds.
+class Marks extends Control:
+	var stage: String
+
+	func _draw() -> void:
+		var ink := BShiftRoom.INK
+		draw_rect(Rect2(Vector2.ZERO, size), BShiftProps.CREAM)
+		for i: int in 6:
+			var p := Vector2(36 + (i % 3) * 11, 22 + i * 18)
+			draw_line(p, p + Vector2(85 + i * 4, sin(i) * 4), ink, 3, true)
+		for i: int in 2:
+			var p := Vector2(size.x - 70 - i * 96, 47 + 46 * i)
+			var color := BShiftProps.BLUE if i == 0 else BShiftProps.ROCK
+			draw_circle(p, 16, color, true, -1, true)
+			draw_circle(p + Vector2(14, -12), 12, color, true, -1, true)
+			draw_colored_polygon([p, p + Vector2(-31, -13), p + Vector2(-15, 5)], color)
+			draw_circle(p + Vector2(16, -15), 2.8, ink)
+			draw_line(p + Vector2(25, -10), p + Vector2(34, -8), BShiftProps.MUSTARD, 5, true)
+			draw_arc(p + Vector2(-3, -4), 10, 0, 2.9, 12, ink, 2, true)
+		if stage != "":
+			draw_string(FrostlineClock.HANDWRITING, Vector2(144, 29), SP811.number(RulerQuest.shown_cm(), 1) + " cm",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ink)
+		if stage == "kept":
+			draw_line(Vector2(36, 32), Vector2(125, 32), BShiftProps.ROCK, 3)
+			draw_string(FrostlineClock.HANDWRITING, Vector2(144, 56), SP811.number(RulerQuest.height_cm(), 1) + " cm",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 28, BShiftProps.ROCK)
 
 class Page extends SideCardUI:
 	var comparison := Comparison.new()
@@ -163,7 +193,17 @@ class Page extends SideCardUI:
 			usual = _shell.key(FrostlineClockQuest.line("older"), RulerQuest.switch.bind(self, SticksUI.open_for.bind("wendell")))
 			_shell.footer.move_child(_close, -1)
 			_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
-		comparison.visible = GameState.side_state[quest].stage == "looked"
+		if _shell.note.text in _said:
+			_shell.note.text = ""
+		var stage: String = GameState.side_state[quest].stage
+		comparison.visible = stage == "looked"
+		if stage in ["", "asked", "kept"] and not _actions.has_node("Marks"):
+			var marks := Marks.new()
+			marks.name = "Marks"
+			marks.stage = stage
+			marks.custom_minimum_size.y = 130
+			_actions.add_child(marks)
+			_actions.move_child(marks, 0)
 		clock.visible = FrostlineClockQuest.offered(GameState) and GameState.side_state[FrostlineClockQuest.ID].stage in ["", "asked"]
 		var ring := ScopeTheme.focus_box()
 		ring.shadow_size = 0

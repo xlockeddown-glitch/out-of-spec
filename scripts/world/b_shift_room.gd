@@ -30,6 +30,9 @@ var _phone: Array[String] = []
 var _day: int
 var _flags: MeshInstance3D
 var _kept := Node3D.new()
+var _correction: MeshInstance3D
+var _ruler: MeshInstance3D
+var _card: MeshInstance3D
 var _lock: MeshInstance3D
 var _hands: Array[Node3D] = []
 const PARTY: Dictionary[String, Vector3] = {"aggie": Vector3(4.0, 0, 2.8), "wendell": Vector3(8.12, 0, 0.45), "juniper": Vector3(6.35, 0, 1.25)}
@@ -81,6 +84,7 @@ func build(scene: WalkAreaScene) -> void:
 	_ladder(scene.area.cell_to_world(scene.area.hatch_cell))
 	_lamps()
 	_birthday()
+	_marks()
 	for who: String in SticksCase.PEOPLE:
 		_person(who)
 	for key: String in BShift.CELLS:
@@ -109,7 +113,7 @@ func _visit(key: String) -> void:
 		page.quest = DeepLockers.QUEST
 		page.describe = BirthdayQuest.card.bind(key)
 		_scene.add_child(page)
-	elif key == "wendell" and FrostlineClockQuest.open_home(_scene):
+	elif key == "wendell" and (FrostlineClockQuest.open_home(_scene) or RulerQuest.open(_scene)):
 		return
 	else:
 		SticksUI.open_for(_scene, key)
@@ -121,6 +125,17 @@ func _refresh() -> void:
 	var stage: String = GameState.side_state[DeepLockers.QUEST].stage
 	_lock.visible = not DeepLockers.is_open(GameState)
 	_flags.visible = stage != ""
+	var row: Dictionary = GameState.side_state[RulerQuest.ID]
+	_correction.visible = row.stage in ["height", "kept"]
+	_card.visible = row.pick == "hang"
+	_ruler.visible = row.stage == "kept"
+	_ruler.get_node("Start").visible = row.pick == "ten"
+	if row.pick == "give":
+		_ruler.position = Vector3(LOCKERS_X + (SticksCase.num("CREW") + 0.5) * LOCKER_M, 0.68, BACK_Z + 0.59)
+		_ruler.rotation_degrees.z = -90
+	else:
+		_ruler.position = Vector3(-0.06, 1.29, BACK_Z + 0.15)
+		_ruler.rotation_degrees.z = 0
 	# The player serving sees this on the card. Friends hear it before the thanks.
 	if stage == "party" and not _kept.visible and not _scene.get_children().any(func(child: Node) -> bool: return child is Invitation):
 		_phone.push_front(DeepLockers.line("party"))
@@ -324,3 +339,45 @@ func _birthday() -> void:
 
 static func _gifts(k: RoundKit) -> void:
 	Art.gifts(k)
+
+
+## The strip of wall between the tunnel arch and the pipe. No new interaction on the floor.
+func _marks() -> void:
+	var at := Vector3(-0.22, 0, BACK_Z + 0.1)
+	RoundKit.node(self, "BirthdayMarks", "shift_marks", func(k: RoundKit) -> void:
+		k.box(Vector3(0.5, 0.046, 1.74), CREAM, Vector3(0, 1.09, 0), Vector3(90, 0, 0), 0.04, 0.01)
+		for y: float in [0.28, 1.9]:
+			k.ball(Vector3.ONE * 0.036, BShiftProps.WOOD, Vector3(0, y, 0.023))
+		var earlier := int(RulerQuest.tune().age) - 1
+		for i: int in earlier:
+			var y := 0.73 + 0.87 * (1.0 - pow(1.0 - i / float(earlier), 1.55))
+			var x := 0.038 * (i % 3) - 0.18
+			k.rod(Vector3(x, y, 0.025), Vector3(x + 0.14, y + sin(i) * 0.012, 0.025), 0.006, INK, 6)
+			if i in [1, 5, 9]:
+				_bird(k, Vector3(0.06, y, 0.026), [BShiftProps.BLUE, BShiftProps.GREEN_DARK, BShiftProps.TERRACOTTA][i % 3])
+		k.square_box(Vector3(0.22, 0.01, 0.004), INK, Vector3(-0.09, RulerQuest.shown_cm() / 100, 0.026)), at)
+	_correction = RoundKit.node(self, "NewMark", "shift_corrected", func(k: RoundKit) -> void:
+		k.square_box(Vector3(0.24, 0.012, 0.004), BShiftProps.ROCK, Vector3(-0.08, 0, 0.027))
+		_bird(k, Vector3(0.12, 0, 0.027), BShiftProps.BLUE), at + Vector3.UP * RulerQuest.height_cm() / 100)
+	_card = _box(at + Vector3(-0.05, 1.78, 0.032), Vector3(0.35, 0.1, 0.01), YELLOW)
+	var note := _sign(RulerQuest.line("note"), _card.position + Vector3.UP * 0.002 + Vector3.BACK * 0.007, 0.00068, INK)
+	note.reparent(_card)
+	_ruler = RoundKit.node(self, "WornRuler", "shift_ruler", func(k: RoundKit) -> void:
+		var d := RulerQuest.tune()
+		var length: float = d.length_cm / 100 - d.worn_mm / 1000
+		k.box(Vector3(0.055, 0.02, length), YELLOW, Vector3.ZERO, Vector3(90, 0, 0), 0.016, 0.004)
+		for cm: int in range(1, int(d.length_cm) + 1):
+			var y: float = cm / 100.0 - d.worn_mm / 1000.0 - length / 2
+			k.square_box(Vector3(0.03 if cm % 5 == 0 else 0.015, 0.002, 0.002), INK, Vector3(-0.01, y, 0.011)))
+	var data := RulerQuest.tune()
+	var start: float = (data.start_cm - data.length_cm / 2) / 100 - data.worn_mm / 2000
+	RoundKit.node(_ruler, "Start", "shift_start", func(k: RoundKit) -> void:
+		k.square_box(Vector3(0.055, 0.007, 0.003), BShiftProps.ROCK), Vector3(0, start, 0.014))
+
+
+static func _bird(k: RoundKit, at: Vector3, ink: Color) -> void:
+	k.ball(Vector3(0.098, 0.069, 0.005), ink, at)
+	k.ball(Vector3(0.061, 0.061, 0.005), ink, at + Vector3(0.034, 0.035, 0))
+	k.ball(Vector3.ONE * 0.012, DARK, at + Vector3(0.044, 0.04, 0.004))
+	k.rod(at + Vector3(0.058, 0.03, 0), at + Vector3(0.082, 0.026, 0), 0.009, YELLOW)
+	k.rod(at, at + Vector3(-0.075, 0.035, 0), 0.012, ink)
