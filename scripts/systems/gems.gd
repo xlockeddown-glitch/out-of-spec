@@ -22,6 +22,22 @@ static func rough(gem: String) -> String:
 	return str(_data.gems[gem].rough)
 
 
+static func picture(gem: String) -> Texture2D:
+	var path: String = _data.gems.get(gem, {}).get("icon", "")
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+static func thumbnail(gem: String, side: float) -> TextureRect:
+	var art := TextureRect.new()
+	art.texture = picture(gem)
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.custom_minimum_size = Vector2.ONE * side
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return art
+
+
 static func limit() -> int:
 	return int(_data.pouch_limit)
 
@@ -111,17 +127,30 @@ static func tell(farm: Node) -> void:
 
 ## A line over whatever scene is open, since mines and caves have no shared message strip.
 static func show_notice(words: String, tree: SceneTree) -> void:
+	# A second find can arrive while the previous card is still on screen.
+	tree.call_group(&"gem_notice", &"queue_free")
 	var layer := CanvasLayer.new()
 	layer.layer = 92
+	layer.add_to_group(&"gem_notice")
 	var label := NotebookUI._words(words, NotebookSticker.INK, 23)
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override(&"panel", ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 2, 8, 12))
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	card.offset_top = 90.0
+	card.pivot_offset_ratio = Vector2(0.5, 0)
+	card.scale = Vector2.ONE * maxf(1.0, 0.85 / tree.root.get_stretch_transform().get_scale().y)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(label)
+	var stones := pouch(GameState, GameState.local_player_id)
+	if words != FULL_TEXT and not stones.is_empty():
+		var line := HBoxContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_theme_constant_override(&"separation", 12)
+		line.add_child(thumbnail(stones.back().gem, 96))
+		line.add_child(label)
+		card.add_child(line)
+	else:
+		card.add_child(label)
 	layer.add_child(card)
 	tree.root.add_child(layer)
 	tree.create_timer(NOTICE_SECONDS).timeout.connect(layer.queue_free)

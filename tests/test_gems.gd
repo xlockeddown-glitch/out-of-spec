@@ -44,7 +44,14 @@ func test_data_is_sound() -> String:
 	if gems.keys() != IDS:
 		return "The fourteen gems are wrong: %s" % [gems.keys()]
 	var places: Dictionary = {}
+	var art: Dictionary = {}
 	for id: String in gems:
+		for path: String in [gems[id].model, gems[id].icon]:
+			if art.has(path) or not ResourceLoader.exists(path):
+				return "%s has missing or shared art: %s" % [id, path]
+			art[path] = true
+		if Gems.picture(id) == null:
+			return "%s has no picture." % id
 		if gems[id].places.is_empty() or not str(gems[id].rough).begins_with("Rough "):
 			return "%s needs a rough name and a place." % id
 		for place: String in gems[id].places:

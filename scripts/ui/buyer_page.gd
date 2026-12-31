@@ -50,6 +50,8 @@ func _ready() -> void:
 	sheet.custom_minimum_size = Vector2(990, 480)
 	sheet.add_theme_stylebox_override(&"panel", ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 10, 18, 22))
 	center.add_child(sheet)
+	center.resized.connect(_fit.bind(center, sheet))
+	sheet.resized.connect(_fit.bind(center, sheet))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 14)
 	sheet.add_child(column)
@@ -74,6 +76,15 @@ func _ready() -> void:
 	GameState.cooking_changed.connect(_refresh)
 	GameState.gem_pouch_changed.connect(_refresh)
 	_turn(false, 0)
+
+
+## The canvas can be much larger than a phone's window. Keep the sell targets at
+## least 48 pixels tall where the sheet fits, without scaling the modal shade.
+func _fit(center: Control, sheet: Control) -> void:
+	var pixels: float = get_viewport().get_stretch_transform().get_scale().y
+	var room := center.size / (sheet.size + Vector2(12, 12))
+	center.pivot_offset = center.size * 0.5
+	center.scale = Vector2.ONE * minf(maxf(1.0, 0.7 / pixels), minf(room.x, room.y))
 
 
 func _key(parent: Control, words: String, press: Callable) -> Button:
@@ -200,12 +211,14 @@ func _gem_row(who: String, thing: String) -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 18)
 	_rows.add_child(line)
+	line.add_child(Gems.thumbnail(row.gem, 72))
 	var label := NotebookUI._words("%s    %s" % [Gems.rough(row.gem), Gems.carats(row)], NotebookSticker.INK, 24)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.custom_minimum_size.y = 56
 	line.add_child(label)
-	PadPlace.tag(_key(line, "Sell %s CR" % SP811.integer(Gems.price(row)), _sell_gem.bind(index, Gems.stamp(row))), thing, true)
+	var sell := _key(line, "Sell %s CR" % SP811.integer(Gems.price(row)), _sell_gem.bind(index, Gems.stamp(row)))
+	sell.custom_minimum_size.y = 48
+	PadPlace.tag(sell, thing, true)
 
 
 func _sell_gem(index: int, row_seen: String) -> void:
