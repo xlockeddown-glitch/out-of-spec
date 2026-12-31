@@ -282,6 +282,8 @@ const ROWS: Array[Dictionary] = [
 	{"site": "dome", "checks": ["place"], "reason": "Use the hydroponic trays in the dome.", "actions": {
 		&"hydro_plant": [0, "hydro_greens", 0], &"hydro_tend": [0, "top_up_solution"], &"hydro_harvest": [0],
 	}},
+	{"site": "dome", "checks": ["place"], "reason": Refractometer.NOT_HERE,
+		"args": [0, "", "ruby", 0], "actions": [&"name_gem"]},
 	{"site": "dome", "checks": ["place"], "reason": "Go to the trader in the dome.", "actions": {
 		&"trade_buy": ["buy_stone", 1], &"trade_sell": ["sell_greens", 1], &"trade_barter": ["barter_ore_ice", 1],
 	}},
@@ -1364,6 +1366,18 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 					args[pick[0]] = open[0]
 		&"lay_substrate":
 			farm.substrate_stock[args[1]] = 1
+		&"name_gem":
+			farm.gem_state[GUEST] = {"stones": [{"gem": args[2], "carat_tenths": 30, "clarity": 500, "place": "mine_crawl", "day": 3}]}
+			if not farm.is_in_service(Refractometer.ID):
+				farm.credits = 100000
+				farm.crystal_ore = 1000
+				farm.tier1_unlocked = true
+				farm.lab_xp = 100000000
+				farm.buy_standard(Refractometer.GLASS_ID)
+				farm.calibrate(Refractometer.ID)
+			var stone: Dictionary = Gems.pouch(farm, GUEST)[0]
+			args[1] = Gems.stamp(stone)
+			args[3] = roundi(Refractometer.edge(farm, Refractometer.index_of(stone)))
 		&"hydro_tend", &"hydro_harvest":
 			farm.credits = 1000
 			farm.player_skill_xp[GUEST] = {"hydroponics": 100000000}
