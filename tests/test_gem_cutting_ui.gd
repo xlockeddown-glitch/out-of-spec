@@ -42,7 +42,8 @@ func _page(stones: Array, body: Callable) -> String:
 		await _wait()
 		page.set_process(false)
 		var problem: String = await body.call(page, root)
-		await _shut(page)
+		if is_instance_valid(page):
+			await _shut(page)
 		return problem)
 
 
@@ -215,6 +216,23 @@ func test_the_pointer_takes_dirt_off_where_it_rubs_and_works_the_tools() -> Stri
 		return "" if _row(page).get("cut_tenths") == GemCutting.kept(27, "large", false) else "It was not cut: " + _words(page))
 
 
+func test_a_washed_stone_goes_on_the_wheel_uncut_and_polishing_keeps_the_dial() -> String:
+	return await _page([_stone("cats_eye", {"named": "cats_eye"})], func(page: GemCuttingUI, _root: Window) -> String:
+		page._view.progress = 1.0
+		_row(page)["clean"] = true
+		page._update()
+		if page._stage() != GemCuttingUI.Stage.SHAPE or page._view.progress != 0.0 or page._view.jewel.visible:
+			return "The washed stone looks cut already: %s." % page._view.progress
+		page._pick_style("large")
+		page._grind()
+		_run_wheel(page)
+		var before: int = page._view.reading
+		page._step(5)
+		if page._stage() != GemCuttingUI.Stage.POLISH or page._view.reading != before:
+			return "Polishing moved the hidden dial from %d to %d." % [before, page._view.reading]
+		return "")
+
+
 func test_cleaning_works_without_the_block() -> String:
 	return await _page([_stone("ruby")], func(page: GemCuttingUI, _root: Window) -> String:
 		GameState.owned_standards.erase(GemCutting.BLOCK_ID)
@@ -235,7 +253,7 @@ func test_the_screen_never_tells_a_wrong_name_or_an_unnamed_gem_or_a_drifted_gau
 		if device != "keyboard":
 			return ""
 		var seen: Array[String] = []
-		for gem: String in ["ruby", "tidestone"]:
+		for gem: String in ["peridot", "ruby", "tidestone"]:
 			for off: float in [0.0, 0.8]:
 				var unit: DriftingSensor = GameState.get_sensor(GemCutting.ID)
 				unit.error = off
@@ -279,6 +297,9 @@ func _tree_of(page: Node) -> String:
 	var out: String = ""
 	for part: Node in page.find_children("*", "Control", true, false):
 		out += "%s %s %s\n" % [part.get_class(), (part as Control).modulate, (part as Control).tooltip_text]
+		var art: Texture2D = part.icon if part is Button else part.texture if part is TextureRect else null
+		if art != null:
+			out += art.resource_path + "\n"
 	return out
 
 
@@ -314,6 +335,44 @@ func test_the_screen_waits_for_the_host_and_a_refusal_stays() -> String:
 		GameState.gem_state = {GameState.local_player_id: {"stones": [_ready_stone("peridot")]}}
 		page._tell(Gems.STALE_TEXT)
 		return "" if _words(page).contains(Gems.STALE_TEXT) and page._style == "" else "The refusal is gone: " + _words(page))
+
+
+func test_a_guest_waits_out_a_slow_or_lost_answer_and_a_closed_screen_drops_it() -> String:
+	var held: Array = [FarmCommands.guest, FarmCommands.remote]
+	var problem: String = await _page([_ready_stone("ruby")], func(page: GemCuttingUI, _root: Window) -> String:
+		var line: Dictionary = {"asked": 0, "open": false}
+		FarmCommands.guest = true
+		# The co-op session answers null when the host stays silent too long.
+		FarmCommands.remote = func(_action: StringName, _arguments: Array) -> Variant:
+			line.asked += 1
+			while not line.open:
+				await (Engine.get_main_loop() as SceneTree).process_frame
+			return null
+		page._pick_style("large")
+		page._grind()
+		_run_wheel(page)
+		page._shine_up(50.0)
+		page._finish_cut()
+		await _wait()
+		page._finish_cut()
+		if not page._busy or line.asked != 1 or not _words(page).contains(GemCuttingUI.WAITING):
+			return "It does not wait for the slow answer: %s, %s" % [line, _words(page)]
+		line.open = true
+		await _wait()
+		if page._busy or page._stage() != GemCuttingUI.Stage.POLISH or not _words(page).contains(FarmCommands.MAYBE_DONE_TEXT):
+			return "A lost answer left it stuck or lost the work: " + _words(page)
+		line.open = false
+		page._finish_cut()
+		await _wait()
+		if line.asked != 2:
+			return "The player can't press again."
+		page.close()
+		line.open = true
+		await _wait()
+		return "")
+	FarmCommands.guest = held[0]
+	FarmCommands.remote = held[1]
+	return problem
 
 
 func test_a_stone_that_changes_or_goes_away_starts_over() -> String:

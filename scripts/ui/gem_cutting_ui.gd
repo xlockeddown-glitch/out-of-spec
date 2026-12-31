@@ -258,6 +258,8 @@ func _draw_view(stage: Stage, row: Dictionary, grinding: bool) -> void:
 	_view.gap = (_view.reading - _shown_flat) / 10.0
 	if stage == Stage.POLISH:
 		_view.progress = _shine / float(book.polish_max)
+	elif stage == Stage.SHAPE and not grinding:
+		_view.progress = 0.0  # Washing it left the bar full.
 	_view.show_scene(scene, Gems.picture_of(row) if not row.is_empty() and not _check else null, _name())
 	if stage == Stage.POLISH:
 		_view.jewel.shine = _view.progress
@@ -481,7 +483,7 @@ func _start_over() -> void:
 # --- Keys and pad -----------------------------------------------------------------
 
 func _step(by: int) -> void:
-	if not _busy and not _closing and (_check or _domed() or _ground < 0.0):
+	if not _busy and not _closing and _dial.visible:
 		_view.set_reading(_view.reading + by)
 
 

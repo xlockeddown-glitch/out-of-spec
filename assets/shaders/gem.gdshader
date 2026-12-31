@@ -116,7 +116,7 @@ vec4 inner_picture(vec3 q) {
 		float reach = abs(p.x - bend) / wide;
 		float tail = 0.09 * sin(3.1416 * clamp((y + 0.35) / 0.6, 0.0, 1.0)) + 0.004;
 		float second = abs(p.x - 0.17 - 0.1 * sin(y * 9.0 + 2.2 + change)) / tail;
-		float inside_y = smoothstep(-0.52, -0.4, y) * smoothstep(0.5, 0.3, y);
+		float inside_y = smoothstep(-0.52, -0.4, y) * (1.0 - smoothstep(0.3, 0.5, y));
 		float heat = max(1.0 - smoothstep(0.1, 1.15, reach), 0.75 * (1.0 - smoothstep(0.1, 1.2, second))) * inside_y;
 		float halo = exp(-dot(p * vec2(2.6, 1.7), p * vec2(2.6, 1.7)));
 		return vec4(mix(tint_b, tint_c, smoothstep(0.25, 0.8, heat)), max(heat, halo * 0.6));
@@ -140,7 +140,7 @@ vec4 inner_picture(vec3 q) {
 		float low = -0.46 + 0.09 * sin(p.x * 4.2 + 0.4);
 		float foam = max(max(crest, inner), max(line(p.y - top, 0.05), line(p.y - low, 0.04) * 0.85)) * rags * 1.35;
 		foam = max(foam, 0.5 * line(p.y - top + 0.11, 0.018));
-		float sea = max(smoothstep(0.02, -0.05, p.y - top), smoothstep(0.03, -0.04, curl) * smoothstep(0.5, 1.6, a) * 0.6);
+		float sea = max(1.0 - smoothstep(-0.05, 0.02, p.y - top), (1.0 - smoothstep(-0.04, 0.03, curl)) * smoothstep(0.5, 1.6, a) * 0.6);
 		foam = clamp(foam, 0.0, 1.0);
 		vec3 water = mix(tint_b, tint_a, smoothstep(-0.7, 0.1, p.y) * 0.6);
 		return vec4(mix(water, tint_c, foam), max(foam * 0.95, sea * 0.72));
@@ -154,7 +154,7 @@ vec4 inner_picture(vec3 q) {
 		float shade = 0.5 + 0.75 * petal * (1.0 - 0.25 * fract(ring)) + 0.3 * smoothstep(0.93, 1.0, petal) - 0.09 * tier;
 		vec3 rose = mix(tint_b, tint_a, clamp(shade, 0.0, 1.0));
 		rose = mix(rose, tint_c, smoothstep(0.95, 1.3, shade));
-		return vec4(rose, 0.72 * smoothstep(0.86, 0.6, r));
+		return vec4(rose, 0.72 * (1.0 - smoothstep(0.6, 0.86, r)));
 	}
 	if (inside == 7) {
 		vec2 w = mat2(vec2(0.966, 0.259), vec2(-0.259, 0.966)) * p;
@@ -275,7 +275,7 @@ vec4 domed(vec3 ro, vec3 rd, mat3 back) {
 	vec2 spot = normalize(lamp_way * radii).xy;
 	vec2 g = u.xy;
 	float rim = 1.0 - max(face.z, 0.0);
-	vec3 color = mix(tint_a, tint_b, smoothstep(0.75, -0.75, g.y + 0.35 * g.x));
+	vec3 color = mix(tint_a, tint_b, 1.0 - smoothstep(-0.75, 0.75, g.y + 0.35 * g.x));
 	color *= 1.0 - 0.55 * smoothstep(0.35, 1.0, rim);
 	// Light gathers at the far side from the lamp.
 	color += tint_a * 0.55 * smoothstep(0.55, 1.0, length(g)) * smoothstep(0.1, 0.9, dot(normalize(g + 1e-4), normalize(vec2(0.55, -0.8))));
@@ -298,7 +298,7 @@ vec4 domed(vec3 ro, vec3 rd, mat3 back) {
 		color *= 0.78 + 0.45 * silk;
 		float off = g.x - spot.x * 1.5 - 0.1 * (1.0 - g.y * g.y) * sign(spot.x) * abs(spot.x);
 		float fade = 1.0 - smoothstep(0.82, 1.0, abs(g.y));
-		color = mix(color, mix(tint_a, tint_c, 0.6), 0.55 * smoothstep(0.05, -0.5, off));
+		color = mix(color, mix(tint_a, tint_c, 0.6), 0.55 * (1.0 - smoothstep(-0.5, 0.05, off)));
 		color = mix(color, tint_c, clamp(line(off, 0.045) + 0.55 * line(off, 0.13), 0.0, 1.0) * fade);
 	} else if (inside == 10) {
 		// Long slanted flames of color that shift as the stone turns.
@@ -313,7 +313,7 @@ vec4 domed(vec3 ro, vec3 rd, mat3 back) {
 	vec3 matte = mix(tint_a, vec3(0.9), 0.32) * (0.4 + 0.65 * max(dot(face, normalize(vec3(-0.5, 0.65, 0.75))), 0.0) + 0.14 * noise(q.xy * 55.0));
 	// A window's reflection, and the bright rim of the polished surface.
 	vec2 w = (face.xy - vec2(-0.42, 0.52)) * mat2(vec2(0.8, -0.6), vec2(0.6, 0.8));
-	float window = smoothstep(0.34, 0.1, length(w * vec2(1.0, 2.1)));
+	float window = 1.0 - smoothstep(0.1, 0.34, length(w * vec2(1.0, 2.1)));
 	color += window * 0.5 + 0.3 * pow(rim, 4.0);
 	return vec4(mix(matte, color, polish), 1.0);
 }
