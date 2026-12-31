@@ -69,6 +69,7 @@ const AREA_AIRS: Dictionary[String, StringName] = {
 	UmbraLedge.ID: &"suit",
 	NumberNought.ID: &"timber",
 	CircusTank.ID: &"timber",  # Ropes, poles and canvas.
+	Hairbreadth.ID: &"drips",
 	"elevator_lobby": &"hum", "elevator_car": &"hum", "elevator_f1": &"hum", "elevator_f2": &"hum",
 	"elevator_f3": &"hum", "elevator_f4": &"hum", "elevator_f5": &"hum", "elevator_top": &"hum",
 }

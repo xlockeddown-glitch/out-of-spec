@@ -140,6 +140,10 @@ func _ready() -> void:
 	_how_to.position = Vector2(NotebookPaper.COVER + 10.0, strip + 2.0)
 	_paper.add_child(_how_to)
 	_close_button = _paper_button("", NotebookPaper.PAPER, false)
+	PhoneZoom.tall(_back_button)
+	PhoneZoom.tall(_on_button)
+	# Tall, it would cover "next" at the right, so a small window has it under the rings.
+	PhoneZoom.tall(_close_button, (NotebookPaper.SIZE.x - 190.0) / 2.0)
 	_close_button.position = Vector2(NotebookPaper.SIZE.x - NotebookPaper.COVER - 190.0, strip)
 	_close_button.custom_minimum_size.x = 190.0
 	_close_button.pressed.connect(close)

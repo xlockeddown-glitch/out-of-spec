@@ -25,6 +25,10 @@ const OWN_FIT: StringName = &"phone_own_fit"
 const NO_CLOSE: StringName = &"phone_no_close"
 const OLD_KEY: StringName = &"phone_zoom_key"
 const OLD_PLACE: StringName = &"phone_zoom_place"
+## Keys a page places by hand, or keeps tall on a page that sizes itself. See `tall`.
+const TALL_KEYS: StringName = &"phone_tall_key"
+const OLD_TALL: StringName = &"phone_zoom_tall"
+const SMALL_X: StringName = &"phone_small_x"
 
 static var _shown: PhoneZoom  # the one with its keys on the screen
 
@@ -37,6 +41,7 @@ var _seen: Array[Node] = []  # the pages that showed when last looked at
 var _focused: Control
 const OWN_PRESS: StringName = &"phone_close_press"
 var _steered: bool = false  # the last press came from the keyboard or a pad
+var _stretched: bool = false  # a tall key is taller than its page made it
 var _keys := VBoxContainer.new()
 var _close_key: Button
 var _up_key: Button
@@ -59,6 +64,16 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_let_go()
+	_shorten_keys()
+
+
+## Marks a key for a finger on a small screen, where the rest of this cannot do it: one with a place
+## of its own, which grows about its middle but stays on its page, or one on a page that sizes itself.
+## `small_x` moves a key sideways on a small window, where its usual place has no room for it.
+static func tall(key: Control, small_x: float = NAN) -> void:
+	key.add_to_group(TALL_KEYS)
+	if not is_nan(small_x):
+		key.set_meta(SMALL_X, small_x)
 
 
 ## How high a key has to be on a screen that has no page to make larger. 0 on a larger window.
@@ -79,6 +94,7 @@ func _process(delta: float) -> void:
 	if not is_small():
 		if _on:
 			_let_go()
+		_shorten_keys()
 		return
 	_wait -= delta
 	var pages: Array[Node] = _pages()
@@ -89,6 +105,50 @@ func _process(delta: float) -> void:
 		_look(pages)
 	if _on:
 		_place()
+	_stretch_keys()
+
+
+## Every frame, after the page has its size: a few keys, and their page may still be opening.
+func _stretch_keys() -> void:
+	for node: Node in get_tree().get_nodes_in_group(TALL_KEYS):
+		var key := node as Control
+		if key.get_viewport() != get_tree().root:
+			continue
+		if not key.has_meta(OLD_TALL):
+			key.set_meta(OLD_TALL, [key.custom_minimum_size.y, key.size.y, key.position])
+		var old: Array = key.get_meta(OLD_TALL)
+		var scaled: float = key.get_global_transform().get_scale().y
+		if scaled <= 0.0:
+			continue
+		var least: float = ceilf(KEY / (pixels() * scaled))
+		_stretched = true
+		if key.get_parent() is Container:
+			key.custom_minimum_size.y = maxf(old[0], least)
+		else:
+			var high: float = maxf(old[1], least)
+			key.custom_minimum_size.y = maxf(old[0], least)
+			key.size.y = high
+			var y: float = old[2].y - (high - old[1]) / 2.0
+			var page := key.get_parent() as Control
+			if page != null and page.size.y >= high:
+				y = minf(y, page.size.y - high)
+			key.position = Vector2(key.get_meta(SMALL_X, old[2].x), y)
+
+
+func _shorten_keys() -> void:
+	if not _stretched or not is_inside_tree():
+		return
+	_stretched = false
+	for node: Node in get_tree().get_nodes_in_group(TALL_KEYS):
+		if not node.has_meta(OLD_TALL):
+			continue
+		var key := node as Control
+		var old: Array = key.get_meta(OLD_TALL)
+		key.remove_meta(OLD_TALL)
+		key.custom_minimum_size.y = old[0]
+		if not key.get_parent() is Container:
+			key.size.y = old[1]
+			key.position = old[2]
 
 
 func _input(event: InputEvent) -> void:
@@ -169,6 +229,8 @@ static func panel_of(page: Node) -> Control:
 			continue
 		if it.size.x >= room.x - 2.0 and it.size.y >= room.y - 2.0:
 			continue
+		if _scrolled_past(it):
+			continue
 		if it.size.x * it.size.y > most:
 			most = it.size.x * it.size.y
 			best = it
@@ -185,6 +247,16 @@ static func panel_of(page: Node) -> Control:
 			break
 		up = up.get_parent()
 	return best
+
+
+## A card taller than the list that scrolls it is not the page, however large it is.
+static func _scrolled_past(panel: Control) -> bool:
+	var up: Node = panel.get_parent()
+	while up is Control:
+		if up is ScrollContainer and panel.size.y > (up as Control).size.y + 1.0:
+			return true
+		up = up.get_parent()
+	return false
 
 
 ## What is made larger: the page itself, or on a layer the part of it that holds the panel.

@@ -497,27 +497,27 @@ static func plants(world_seed: int = GameState.world_seed) -> Array[Placed]:
 	return _plants.duplicate()
 
 
-static func _plants_for(world_seed: int) -> Array[Placed]:
+static func _plants_for(world_seed: int, natural_only := false) -> Array[Placed]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = PLANT_SEED if world_seed == 0 else SurfaceScatter.cell_hash(world_seed, PLANT_SEED, 0, LAYOUT_SALT)
 	var found: Array[Placed] = []
 	for x: int in range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M, SHRUB_EVERY_M):
 		for z: int in range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M, SHRUB_EVERY_M):
 			var at := Vector2(x + rng.randf() * SHRUB_EVERY_M, z + rng.randf() * SHRUB_EVERY_M)
-			var chance: float = SHRUB_CHANCE_SLOPE if _slope(at) >= SLOPE else SHRUB_CHANCE_FLAT
+			var chance: float = SHRUB_CHANCE_SLOPE if _slope(at, natural_only) >= SLOPE else SHRUB_CHANCE_FLAT
 			var wanted: bool = rng.randf() < chance
 			var shrub: Placed = _placed(rng, Plant.SHRUB, at, SHRUB_SCALE)
-			if wanted and _is_free(at, world_seed):
+			if wanted and _is_free(at, world_seed, natural_only):
 				found.append(shrub)
 	for i: int in DRIFT_TRIES:
 		var middle := Vector2(rng.randf_range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M), rng.randf_range(-Terrain.OLD_HALF_M, Terrain.OLD_HALF_M))
-		var high: bool = Terrain.height(middle, {}) >= DRIFT_ABOVE_M
+		var high: bool = Terrain.height(middle, {}, natural_only) >= DRIFT_ABOVE_M
 		var drift: Array[Vector2] = []
 		for j: int in rng.randi_range(DRIFT_COUNT.x, DRIFT_COUNT.y):
 			var out := Vector2(rng.randf_range(-DRIFT_M, DRIFT_M), rng.randf_range(-DRIFT_M, DRIFT_M))
 			var poppy: Placed = _placed(rng, Plant.POPPY, middle + out, POPPY_SCALE)
 			var crowded: bool = drift.any(func(other: Vector2) -> bool: return other.distance_to(middle + out) < POPPY_GAP_M)
-			if high and not crowded and _is_free(middle + out, world_seed):
+			if high and not crowded and _is_free(middle + out, world_seed, natural_only):
 				drift.append(middle + out)
 				found.append(poppy)
 	# Filter after the draw to preserve the random sequence and the spacing within each drift.
@@ -583,14 +583,14 @@ static func _placed(rng: RandomNumberGenerator, plant: Plant, at: Vector2, sizes
 
 
 ## Off level ground, the land's edge and the rocks, with their margins.
-static func _is_free(at: Vector2, world_seed: int) -> bool:
+static func _is_free(at: Vector2, world_seed: int, natural_only := false) -> bool:
 	if maxf(absf(at.x), absf(at.y)) > Terrain.OLD_HALF_M - EDGE_MARGIN_M:
 		return false
 	# Nothing grows in the wash or its banks [ASSUMPTION].
 	if Terrain.wash_out(at) < Terrain.WASH_REACH:
 		return false
 	var shore_m: float = WestRiver.shore_m(at)
-	if shore_m < WestRiver.PLANTS_M or (shore_m < WestRiver.REACH_M and _slope(at) > WestRiver.PLANTS_SLOPE):
+	if shore_m < WestRiver.PLANTS_M or (shore_m < WestRiver.REACH_M and _slope(at, natural_only) > WestRiver.PLANTS_SLOPE):
 		return false
 	if PuckerLake.barren(at):
 		return false
@@ -607,9 +607,9 @@ static func _is_free(at: Vector2, world_seed: int) -> bool:
 	return not _is_near_rock(at, ROCK_GAP_M, world_seed)
 
 
-static func _slope(at: Vector2) -> float:
-	var rise_x: float = Terrain.height(at + Vector2.RIGHT, {}) - Terrain.height(at + Vector2.LEFT, {})
-	var rise_z: float = Terrain.height(at + Vector2.DOWN, {}) - Terrain.height(at + Vector2.UP, {})
+static func _slope(at: Vector2, natural_only := false) -> float:
+	var rise_x: float = Terrain.height(at + Vector2.RIGHT, {}, natural_only) - Terrain.height(at + Vector2.LEFT, {}, natural_only)
+	var rise_z: float = Terrain.height(at + Vector2.DOWN, {}, natural_only) - Terrain.height(at + Vector2.UP, {}, natural_only)
 	return Vector2(rise_x, rise_z).length() / 2.0
 
 

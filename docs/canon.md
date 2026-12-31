@@ -143,6 +143,8 @@ All the asterisks in Ta-Dah lead to **the Footnotes**, the field beside the town
 
 **Old Number Nought** is under the Marmalade Patch. The chalk tally counts 214 cheeses and no barrels of oil.
 
+**Hairbreadth** is a town of bricks behind the pump house. The brick mold was a hair too big, so apprentices kept the bricks that were sent back and built with them. Hod, who is made of the same bricks, looks after the place.
+
 In **the Frost Flats**, **the white walk** starts through the snow bank. A pair of mittens marks the way to **the relay hut**, one on each cairn.
 
 **The circus tank** stands east of the landing field and opens at lab level 10. It is an old propellant tank with a striped roof. The Flying Tollivers are Aggie Tolliver's family: she left the circus to work underground. They haven't made one clean catch on Mars, because Gus's tape cues every jump at the speed of Earth. Nobody in the tank knows that before slice 1033.

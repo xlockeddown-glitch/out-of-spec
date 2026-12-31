@@ -251,3 +251,129 @@ func test_a_page_with_its_own_fit_is_left_alone() -> String:
 		for i: int in 30:
 			await tree.process_frame
 		return "" if page.scale == Vector2.ONE * 1.5 else "its scale became %s" % page.scale)
+
+
+## The notebook, rod bench, snow and buyer pages place keys by hand, or size themselves.
+func test_hand_placed_keys_are_tall_on_a_phone_and_go_back() -> String:
+	return await _on(PHONE, func(tree: SceneTree, _zoom: PhoneZoom, page: Page) -> String:
+		page.remove_from_group(QuestsUI.MODAL_GROUP)
+		page.hide()
+		var blocked: bool = RoverController.input_blocked
+		var said: String = ""
+		for name: String in ["notebook", "rod", "snow", "buyer"]:
+			_resize(tree.root, PHONE)
+			var made: Node = _made(tree.root, name)
+			for i: int in 40:
+				await tree.process_frame
+			var keys: Array[Node] = _keys_of(made)
+			for key: Control in keys:
+				var high: float = (tree.root.get_stretch_transform() * key.get_global_transform() * Rect2(Vector2.ZERO, key.size)).size.y
+				if said == "" and high < PhoneZoom.KEY - 1.0:
+					said = "%s: %s is %.0f pixels high" % [name, (key as Button).text, high]
+			if said == "" and name == "notebook":
+				var close: Rect2 = (made as NotebookUI)._close_button.get_rect()
+				if close.intersects((made as NotebookUI)._on_button.get_rect()) or close.end.y > NotebookPaper.SIZE.y + 0.5:
+					said = "notebook: Close is at %s" % close
+			_resize(tree.root, LAPTOP)
+			for i: int in 6:
+				await tree.process_frame
+			var back: Array[Rect2] = []
+			for key: Control in keys:
+				back.append(key.get_rect())
+			made.free()
+			# The same page opened on the large window is what "as before" means.
+			var fresh: Node = _made(tree.root, name)
+			for i: int in 6:
+				await tree.process_frame
+			var plain: Array[Node] = _keys_of(fresh)
+			for i: int in mini(plain.size(), back.size()):
+				if said == "" and not (plain[i] as Control).get_rect().is_equal_approx(back[i]):
+					said = "%s: on a large window key %d is %s, not %s" % [name, i, back[i], (plain[i] as Control).get_rect()]
+			fresh.free()
+			if said == "" and (keys.is_empty() or plain.size() != keys.size()):
+				said = "%s: %d keys, then %d" % [name, keys.size(), plain.size()]
+		RoverController.input_blocked = blocked
+		return said)
+
+
+## The keys a page asks to have tall. Keys in rows are the older tests' business.
+func _keys_of(page: Node) -> Array[Node]:
+	return page.find_children("*", "BaseButton", true, false).filter(func(it: Node) -> bool:
+		return it.is_in_group(PhoneZoom.TALL_KEYS) and (it as Control).is_visible_in_tree())
+
+
+## A page that watches where its player stands is kept from closing itself.
+func _made(root: Window, name: String) -> Node:
+	var made: Node
+	match name:
+		"notebook":
+			made = NotebookUI.new()
+			root.add_child(made)
+			(made as NotebookUI).open()
+		"rod":
+			made = load("res://scripts/ui/rod_bench_ui.gd").new()
+			root.add_child(made)
+			made.call(&"open")
+		"snow":
+			made = SnowPage.new()
+			root.add_child(made)
+		"buyer":
+			load("res://scripts/ui/buyer_page.gd").open(root, "truck")
+			made = root.get_child(-1)
+	made.set_process(name == "notebook")
+	return made
+
+
+func test_the_reliability_words_can_be_read_on_a_phone() -> String:
+	return await _on(PHONE, func(tree: SceneTree, _zoom: PhoneZoom, page: Page) -> String:
+		page.remove_from_group(QuestsUI.MODAL_GROUP)
+		page.hide()
+		var blocked: bool = RoverController.input_blocked
+		var sheet := ReliabilityUI.new()
+		tree.root.add_child(sheet)
+		for i: int in 40:
+			await tree.process_frame
+		var said: String = ""
+		var screen := Rect2(Vector2.ZERO, Vector2(tree.root.size))
+		for label: Label in sheet.find_children("*", "Label", true, false):
+			var scaled: float = (tree.root.get_stretch_transform() * label.get_global_transform()).get_scale().y
+			var high: float = label.get_theme_font_size(&"font_size") * scaled
+			if label.is_visible_in_tree() and label.text != "" and high < 11.0:
+				said = "\"%s\" is %.1f pixels high" % [label.text.left(30), high]
+		for it: Control in [sheet._panel, sheet._close]:
+			if said == "" and not screen.encloses(_rect(tree.root, it)):
+				said = "%s is off the screen at %s" % [it.get_class(), _rect(tree.root, it)]
+		if said == "" and _rect(tree.root, sheet._close).size.y < PhoneZoom.KEY - 1.0:
+			said = "Close is %.0f pixels high" % _rect(tree.root, sheet._close).size.y
+		_resize(tree.root, LAPTOP)
+		for i: int in 4:
+			await tree.process_frame
+		if said == "" and sheet._panel.custom_minimum_size != ReliabilityUI.MAX_SIZE.min(tree.root.get_visible_rect().size - Vector2(32, 32)):
+			said = "on a large window the page is %s" % sheet._panel.custom_minimum_size
+		sheet.free()
+		RoverController.input_blocked = blocked
+		return said)
+
+
+class Quiet extends Node:
+	func host_quiet_for() -> int:
+		return HostWaitSign.AFTER_MS
+
+
+func test_the_waiting_sign_can_be_read_on_a_phone() -> String:
+	return await _on(PHONE, func(tree: SceneTree, _zoom: PhoneZoom, _page: Page) -> String:
+		var session := Quiet.new()
+		var sign := HostWaitSign.new(session)
+		tree.root.add_child(sign)
+		await tree.process_frame
+		var label: Label = sign._chip.get_child(0)
+		var high: float = label.get_theme_font_size(&"font_size") * tree.root.get_stretch_transform().get_scale().y
+		_resize(tree.root, LAPTOP)
+		await tree.process_frame
+		await tree.process_frame
+		var large: int = label.get_theme_font_size(&"font_size")
+		sign.free()
+		session.free()
+		if high < 11.0:
+			return "the words are %.1f pixels high" % high
+		return "" if large == HostWaitSign.WORDS else "on a large window the words are %d" % large)

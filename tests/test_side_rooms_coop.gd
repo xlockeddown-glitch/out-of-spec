@@ -387,3 +387,112 @@ func test_a_guest_the_host_never_lets_in_is_sent_back() -> String:
 	_gw._side_unseen_at = 0
 	_tell()
 	return _done("" if _in(BShift.ID) and _gw._side_unseen_at < 0 and not _gw.is_shut_out() else "Let in, but still counted as refused.")
+
+
+## The trip is in the aquifer and the guest is in its crawl, `on_foot` or from the tractor. The host is on the farm.
+func _start_below(on_foot: bool = true, cell: Vector2i = Vector2i(2, 1)) -> bool:
+	var farm: Node = _hw.farm
+	var hatch: Vector3 = AquiferCrawl.hub_position()
+	farm.walkers_node = _hw
+	farm.rovers_node = _hw.rovers
+	for walkers: Node in [_hw, _gw]:
+		if walkers == null:
+			continue
+		walkers.farm.rover_zone = AquiferDepth.ZONE
+		walkers.farm.rover_depth = 0
+		walkers.farm.player_places[_gid] = [AquiferDepth.ZONE, 0]
+		walkers.farm.player_places[HOST_ID] = [ZonePresence.FARM, 0]
+		walkers.farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, hatch)
+		for table: Dictionary in [walkers.in_area, walkers.in_zone, walkers.out, walkers._by_hatch, walkers._side_passes, walkers._side_left]:
+			table.erase(_gid)
+		if on_foot:
+			walkers._put_in_zone(_gid, AquiferDepth.ZONE, 0, [hatch.x, 0.0, hatch.z, 0.0, 0.0])
+	_hear(_pose(AquiferCrawl.ID, Vector2i(2, 1)))
+	if cell != Vector2i(2, 1):
+		_hear(_pose(AquiferCrawl.ID, cell), 20000)
+	return _in(AquiferCrawl.ID)
+
+
+func test_a_guest_goes_from_the_crawl_to_the_brick_town_and_back_up_the_hatch() -> String:
+	_open(true)
+	for on_foot: bool in [true, false]:
+		if not _start_below(on_foot):
+			return _done("The guest did not get into the crawl (on foot: %s)." % on_foot)
+		_walk(AquiferCrawl.ID, Hairbreadth.ARCH_LAND)
+		_leave()
+		_walk(Hairbreadth.ID, Hairbreadth.INSIDE_LAND)
+		if not _in(Hairbreadth.ID) or _hw.farm.place_of(_gid) != AquiferDepth.ZONE:
+			return _done("The host does not have the guest in the town (on foot: %s)." % on_foot)
+		var row: Dictionary = WalkArea.get_area(Hairbreadth.ID).nodes[0 if on_foot else 1]
+		_walk(Hairbreadth.ID, row["cell"])
+		var had: int = _hw.farm.colony_item_count(Hairbreadth.BRICK)
+		var answer: Array = _request(_gw.session, &"walk_mine_node", [Hairbreadth.ID, row["id"]])
+		_until(func() -> bool: return not answer.is_empty())
+		if answer != [""] or _hw.farm.colony_item_count(Hairbreadth.BRICK) != had + int(row["count"]):
+			return _done("The guest could not pick up a brick: %s" % [answer])
+		_walk(Hairbreadth.ID, Hairbreadth.INSIDE_LAND)
+		_leave()
+		_walk(AquiferCrawl.ID, Hairbreadth.ARCH_LAND)
+		if not _in(AquiferCrawl.ID):
+			return _done("The arch did not let the guest back into the crawl (on foot: %s)." % on_foot)
+		_walk(AquiferCrawl.ID, Vector2i(2, 1))
+		_leave()
+		if _hw.is_in_area(_gid) or _hw.farm.place_of(_gid) != AquiferDepth.ZONE or _hw.beside_rover(_gid) != on_foot:
+			return _done("Up the hatch the guest is in the hub (on foot: %s)." % on_foot)
+		if on_foot and _hw.spot(_hw.pose_of(_gid)).distance_to(AquiferCrawl.hub_position()) > 0.1:
+			return _done("The guest does not stand at the hatch.")
+	return _done("")
+
+
+func test_a_guest_refused_in_the_town_is_in_the_hub_for_everyone() -> String:
+	_open(true)
+	for on_foot: bool in [true, false]:
+		for lost: bool in [true, false]:  # the word that they left the crawl
+			var what: String = "(on foot: %s, left lost: %s)" % [on_foot, lost]
+			if not _start_below(on_foot):
+				return _done("The guest did not get into the crawl %s." % what)
+			_gw.in_area[_gid] = {"area": AquiferCrawl.ID, "pose": _pose(AquiferCrawl.ID, Vector2i(2, 1)).slice(0, 5)}
+			_gw.note_hatch(_gid, AquiferCrawl.ID)
+			_gw.in_zone.erase(_gid)
+			if not lost:
+				_leave()
+			_walk(Hairbreadth.ID, Hairbreadth.INSIDE_LAND)  # nowhere near the arch
+			_tell()
+			if _in(Hairbreadth.ID) or _in(AquiferCrawl.ID) != lost:
+				return _done("The start is wrong %s." % what)
+			_gw._side_unseen_at -= WalkersScript.SILENT_MS + 1
+			_tell()
+			if not _gw.is_shut_out():
+				return _done("The guest's screen must learn that the host refuses it %s." % what)
+			_leave()
+			_gw.back_from_hatch(_gid)  # BasaltTunnels, once the hub is there
+			_tell()
+			_tell()
+			for walkers: Node in [_hw, _gw]:
+				if walkers.is_in_area(_gid) or walkers.is_out_on_farm(_gid) or walkers.is_in_zone(_gid, AquiferDepth.ZONE) != on_foot \
+						or walkers.farm.place_of(_gid) != AquiferDepth.ZONE:
+					return _done("%s does not have the guest in the hub %s." % ["The host" if walkers == _hw else "The guest", what])
+	return _done("")
+
+
+func test_nobody_gets_into_the_brick_town_from_elsewhere() -> String:
+	_open()
+	var town: Array = _pose(Hairbreadth.ID, Hairbreadth.INSIDE_LAND)
+	_hw.farm.player_places[_gid] = [ZonePresence.FARM, 0]
+	_hw.open_side_door(_gid, Hairbreadth.GATE, _now)
+	_hear(town)
+	if _in(Hairbreadth.ID):
+		return _done("Straight in from the farm.")
+	for how: String in ["farm", "hub", "arch"]:
+		if not _start_below(true, Hairbreadth.ARCH_LAND):
+			return _done("The guest did not get to the arch.")
+		_hear_left(AquiferCrawl.ID)
+		if how == "farm":
+			_hw.farm.player_places[_gid] = [ZonePresence.FARM, 0]
+		elif how == "hub":
+			var hatch: Vector3 = AquiferCrawl.hub_position()
+			_hear([hatch.x, 0.0, hatch.z, 0.0, 0.0, WalkersScript.zone_tag(AquiferDepth.ZONE, 0)])
+		_hear(town)
+		if _in(Hairbreadth.ID) != (how == "arch"):
+			return _done("In from the %s: %s." % [how, _in(Hairbreadth.ID)])
+	return _done("")

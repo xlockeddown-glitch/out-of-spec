@@ -13,6 +13,11 @@ func _ready() -> void:
 	_apply_mine_rock_look()
 
 
+## How much farther a seam stands from a wall that is between it and the camera. The
+## rock shader draws each block past its box, so trimming the boxes is not enough.
+const SEAM_CLEAR_M: float = 0.5
+
+
 ## A seam on the far side of this wall needs a lower lip. Keep its solid body.
 func show_seam(marker: Node3D, toward: Vector3) -> void:
 	if marker.basis.z.dot(toward) >= 0.0:
@@ -38,6 +43,7 @@ func show_seam(marker: Node3D, toward: Vector3) -> void:
 		piece.origin.y = bottom + piece.basis.y.y * 0.5
 		blocks[i] = piece
 		node.multimesh.set_instance_transform(i, piece)
+	marker.position += marker.basis.z * SEAM_CLEAR_M
 
 
 ## Tints this scene's rock blocks and arches with rust-red and ochre ore stains

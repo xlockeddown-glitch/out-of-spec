@@ -408,6 +408,7 @@
 "test_guest_recall.gd": 0.12,
 "test_guest_rescue.gd": 0.89,
 "test_guest_tanks.gd": 10.01,
+"test_hairbreadth.gd": 4.0,
 "test_handbook.gd": 26.51,
 "test_handbook_words.gd": 0.26,
 "test_haul_reopen.gd": 8.8,

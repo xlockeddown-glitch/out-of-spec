@@ -37,7 +37,7 @@ func _ready() -> void:
 	_label("Snow test", Vector2(660, 69), 48)
 	for i: int in 4:
 		var y := 150 + i * 137
-		_label(["Body", "Hat", "Face", "Arms"][i], Vector2(58, y - 6), 32)
+		_label(["Body", "Hat", "Face", "Arms"][i], Vector2(58, y - (12 if PhoneZoom.is_small() else 6)), 32)
 		var options: Array = SnowPlay.PARTS[i]
 		var group := ButtonGroup.new()
 		var width := 480.0 / options.size()
@@ -120,6 +120,7 @@ func _key(words: String, at: Vector2, wide: float, press: Callable) -> Button:
 	key.size = Vector2(wide, 72)
 	key.pressed.connect(press)
 	paper.add_child(key)
+	PhoneZoom.tall(key)
 	return key
 
 func _icon(key: Button, row: int, choice: int) -> void:

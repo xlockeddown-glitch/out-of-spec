@@ -12,6 +12,9 @@ const AFTER_MS: int = 2000
 const LAYER: int = 95
 ## Below CoopUI's strip, which says who is in.
 const TOP: float = 44.0
+const WORDS: int = 22
+## On a small window the words are at least this many pixels of the screen.
+const SMALL_WORDS: float = 12.0
 
 ## Only tests set another.
 var session: Node
@@ -35,7 +38,7 @@ func _ready() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.theme = ScopeTheme.theme()
 	add_child(row)
-	_chip = ScopeTheme.chip(WAITING, ScopeTheme.ENAMEL_TOP, ScopeTheme.INK, 22)
+	_chip = ScopeTheme.chip(WAITING, ScopeTheme.ENAMEL_TOP, ScopeTheme.INK, WORDS)
 	_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_chip)
 	look()
@@ -47,6 +50,8 @@ func _process(_delta: float) -> void:
 
 func look() -> void:
 	visible = session.host_quiet_for() >= AFTER_MS
+	var points: int = ceili(SMALL_WORDS / PhoneZoom.pixels()) if PhoneZoom.is_small() else WORDS
+	(_chip.get_child(0) as Label).add_theme_font_size_override(&"font_size", points)
 
 
 func words() -> String:
