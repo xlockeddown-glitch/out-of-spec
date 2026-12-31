@@ -319,7 +319,7 @@ The main story's five chapters each get one drawn picture: `assets/ui/chapters/a
 **Decisions for Ryan**
 
 - Tests: `tests/run_tests.gd` points `HazardHints.path` at a test file so no suite writes the real `user://hazards_seen.cfg`; the Phobos and Deimos dust hint only fires on a real shuttle trip, not on a bare scene load. Hook-site tests are in `tests/test_hazard_hints.gd`.
-- [PLACEHOLDER] All nine lines in `HazardHints.WORDS`, e.g. "TIP: the cold drains your batteries and makes the instruments in your pack drift. A heater cartridge from the hub crate resets it."
+- [PLACEHOLDER] All nine lines in `HazardHints.WORDS`, e.g. "TIP: the cold drains your batteries and makes the instruments in your pack drift. A heater cartridge from the hub crate sets the cold back to zero."
 - [PLACEHOLDER] Hints are per PC, not in the save: a player who moves to another PC is told again.
 
 ## 2026-12-06 — Low-end PC checklist (slice 179)
@@ -2719,7 +2719,7 @@ Part 1 is the game, its scoring, the bench hookup and the co-op path. The S1 que
 
 ### Ryan chose
 
-- Step 14: D2 as section 6 has it. One small ask a day for each player from lab level 3, picked by the day's seed. Lin: "Could you bring me three Biscuit Reeds? They need to be in spec." Bram: "Two ore, if you are out that way." Odalys: "Could you check the rover's steering encoder against a block for me?" Orin: "Would you till me a row by the beacon?" 30 to 60 CR and a small XP certificate. A missed ask is gone the next morning with no penalty. Daily asks pay no quest points. The phone's look does not change and the quest log is not built here.
+- Step 14: D2 as section 6 has it. One small ask a day for each player from lab level 3, picked by the day's seed. Lin: "Could you bring me three Biscuit Reeds? They need to be in spec." Bram: "Could you mine me two ore or stone seams, Doc, if you're out that way?" Odalys: "Could you check the rover's steering encoder against a block for me?" Orin: "Would you till me a row by the beacon?" 30 to 60 CR and a small XP certificate. A missed ask is gone the next morning with no penalty. Daily asks pay no quest points. The phone's look does not change and the quest log is not built here.
 
 ### Agent's notes (flagged for Ryan, not his words)
 

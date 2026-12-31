@@ -83,7 +83,7 @@ func test_the_mine_has_six_depths_and_the_gate_row_is_built_at_level_twenty_four
 			problems.append("Depth %d has no hatch down." % depth)
 	if ZoneDepth.has_way_down(6):
 		problems.append("Depth 6 has a hatch down.")
-	if gs.deep_problem(ZONE) == "" or not gs.deep_problem(ZONE).contains("is shut"):
+	if gs.deep_problem(ZONE) == "" or not gs.deep_problem(ZONE).contains("You can't go below"):
 		problems.append("A new farm's deep gate is open: '%s'." % gs.deep_problem(ZONE))
 	gs.free()
 	return "\n".join(problems)
@@ -121,7 +121,7 @@ func test_depths_four_to_six_need_the_level_and_the_lift_and_nothing_is_charged(
 		var why: String = gs.change_depth(4)
 		if why == "" or gs.rover_depth != 3 or gs.rover_epoch != epoch:
 			problems.append("Depth 4 opened without the %s: '%s'." % [entry[0], why])
-		elif not why.contains("is shut") or not why.contains(str(entry[1])):
+		elif not why.contains("You can't go below") or not why.contains(str(entry[1])):
 			problems.append("The refusal for the %s does not say so: '%s'." % [entry[0], why])
 		if entry[0] == "both" and not why.contains("lift at depth 3"):
 			problems.append("With both missing the refusal leaves out the lift: '%s'." % why)
@@ -145,7 +145,7 @@ func test_the_gate_holds_among_the_deep_depths_and_the_way_up_is_never_shut() ->
 		_rover_at(gs, int(move[0]), move[2])
 		var epoch: int = gs.rover_epoch
 		var why: String = gs.change_depth(int(move[1]))
-		if not why.contains("is shut") or gs.rover_depth != int(move[0]) or gs.rover_epoch != epoch:
+		if not why.contains("You can't go below") or gs.rover_depth != int(move[0]) or gs.rover_epoch != epoch:
 			problems.append("Depth %d to %d did not stop at the gate: '%s'." % [move[0], move[1], why])
 	_rover_at(gs, 4, ZoneDepth.ascent_position())
 	if gs.change_depth(3) != "" or gs.rover_depth != 3:
@@ -288,7 +288,7 @@ func test_the_lift_at_six_has_its_reach_its_ore_its_gate_and_its_order() -> Stri
 	_rover_at(gs, 0, ZoneDepth.lift_position(0))
 	gs.lab_xp = gs.xp_for_level(GATE_LEVEL - 1)
 	var held: String = gs.use_lift(6)
-	if held == "" or gs.rover_depth != 0 or not held.contains("is shut"):
+	if held == "" or gs.rover_depth != 0 or not held.contains("You can't go below"):
 		problems.append("The hub's lift went to 6 with the gate shut: '%s'." % held)
 	gs.free()
 	return "\n".join(problems)
@@ -320,7 +320,7 @@ func test_a_deep_find_does_not_pay_with_the_gate_shut() -> String:
 			var data: Dictionary = MineDepth.layout(SEED, depth, day, ALL_FALLS)
 			_rover_at(gs, depth, TunnelRock.at_in(data["grid"], find["cell"]))
 			var why: String = gs.take_find(str(find["id"]), day, HOST)
-			if why == "" or not why.contains("is shut") or gs.credits != 1000 or gs.crystal_ore != 20:
+			if why == "" or not why.contains("You can't go below") or gs.credits != 1000 or gs.crystal_ore != 20:
 				problems.append("A find at depth %d paid with %s missing: '%s'." % [depth, broken, why])
 			if not ZoneDepth.taken_today(gs.finds_taken, ZONE, day).is_empty():
 				problems.append("A refused find at depth %d was recorded with %s missing." % [depth, broken])
@@ -349,7 +349,7 @@ func test_shoring_is_refused_deep_down_with_the_gate_shut_and_costs_nothing() ->
 			_rover_at(gs, depth, MineDepth.rockfall_position(fall))
 			var why: String = gs.shore_room(str(fall["id"]), day, HOST)
 			if broken != "none":
-				if why == "" or not why.contains("is shut"):
+				if why == "" or not why.contains("You can't go below"):
 					problems.append("Depth %d: shoring was not refused with %s missing ('%s')." % [depth, broken, why])
 				if gs.mine_props != 4 or not gs.rooms_shored.is_empty():
 					problems.append("Depth %d: a refused shoring cost or stored something with %s missing." % [depth, broken])
