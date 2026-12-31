@@ -218,7 +218,10 @@ static func _leave(page: Node, from: Node, lin: bool) -> void:
 	page.tree_exited.connect(_talk.bind(from, lin), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	page.queue_free()
 
-static func _talk(from: Node, lin: bool) -> void:
+# `from` stays untyped: a room freed with its page cannot be passed to a Node.
+static func _talk(from: Variant, lin: bool) -> void:
+	if not is_instance_valid(from):
+		return
 	if lin:
 		ConversationUI.open_for(from, "lin")
 	elif not CertaintyUI.open_for(from):

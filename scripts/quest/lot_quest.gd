@@ -161,10 +161,9 @@ func card(row: Dictionary, away: bool) -> Dictionary:
 				else:
 					lines.append("Pick a bulb within %d lm of %d lm." % [BAND, marks.back()])
 					page.gauge = {"target": marks.back(), "band": BAND}
-				lines.append("A mistake takes 60 min.")
 			else:
 				lines.append("A   %d cm     B   %d cm     C   %d cm     Check   %d cm" % marks)
-				lines.append("Which peg is off? A mistake takes 60 min.")
+				lines.append("Which peg is off?")
 			if row.found: lines.append(hint())
 			page.action = &"side_answer"
 			page.choices = {}

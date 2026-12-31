@@ -137,6 +137,19 @@ func _answer(rule: SideCase.LotQuest, farm: Node, correct: bool) -> float:
 		if rule.judge(farm, {}, i + 1.0).right == correct: return i + 1.0
 	return 0.0
 
+# The title already warns what a wrong answer costs, so the lines under it don't say it again.
+func test_the_cost_is_said_once() -> String:
+	for id: String in Lots.ROWS:
+		var rule := SideCase.rules(id) as SideCase.LotQuest
+		var card: Dictionary = rule.card({"stage": "pegs", "pick": rule.picks("")[0], "found": 0}, true)
+		if SideCase.words("cost") not in SideCase.titled(card.title, card).replace("\u00a0", " "):
+			return "No warning in the title of %s." % id
+		for line: String in card.lines:
+			if "mistake" in line.to_lower():
+				return "%s warns twice: %s" % [id, line]
+	return ""
+
+
 func test_guest_race_and_work() -> String:
 	for id: String in IDS:
 		var net := Old.Net.new()
