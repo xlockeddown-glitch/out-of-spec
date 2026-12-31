@@ -15,6 +15,11 @@
   "reforge_inputs": { "stone": 1 },
   "reforge_xp_per_day": 3,
   "reforge_source": "smith_reforge",
+  "tester": {
+    "raise_s": 3.2, "pull_s": 0.35, "settle_s": 1.6,
+    "tip_y": 8.74, "tool_height": 0.44, "thread_pitch": 0.14375,
+    "lever_radians": -0.85, "dial_half_radians": 2.28
+  },
   "test_xp_per_day": 3,
   "test_source": "smith_test",
   "reading_min_tenths": 0,
