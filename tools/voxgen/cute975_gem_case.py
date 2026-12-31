@@ -15,20 +15,21 @@ DATA = OUT.parents[1] / "data"
 PITCH = 1.22
 COLUMNS = np.arange(-3, 4) * PITCH
 SHELVES = (11.80, 9.53)
+ROW_HEIGHT = SHELVES[0] - SHELVES[1]
 PAD_HEIGHT = .36
 PAD_Z = .79
-VELVET = "#105048"
+VELVET = "#0F4947"
 
 
 class Cabinet(Bench):
     def bake(self):
         super().bake()
-        for _, finish, p, n, _, color in self.bits:
+        for _, finish, _, n, _, color in self.bits:
             if finish == "metal":
                 # Two bright windows reflected in the brass, even deep inside the hood.
                 gleam = (n @ unit(np.array([-.38, .4, .84]))).clip(0, 1)**12
                 gleam += (n @ unit(np.array([.65, .26, .72]))).clip(0, 1)**20
-                color[:] = (color * [1.16, 1.06, .78] + gleam[:, None]*[.84, .72, .5]).clip(0, 1)
+                color[:] = (color * [1.12, .87, .64] + gleam[:, None]*[.93, .84, .67]).clip(0, 1)
 
     def stand(self):
         # Long turned shanks between the bench's matching collars and spoon feet.
@@ -93,19 +94,27 @@ class Cabinet(Bench):
             self.box(OAK, (0, y-.14, .32), (9.11, .17, 2.04), .08, seg=2)
             self.box(GOLD, (0, y-.13, 1.34), (9.03, .055, .056), .027, "metal")
         self.box(VELVET, (0, y-.051, .32), (8.99, .102, 2.03), .05, "cloth")
-        u, v = np.meshgrid([-4.54, 4.54], [0, 2.27])
+        u, v = np.meshgrid([-4.54, 4.54], [0, ROW_HEIGHT])
         self.put("#FFFFFF", flat(xyz(u, y+v, .06), (0, 0, 1)), "gloss")
         for x in COLUMNS:
             at = (x, y, PAD_Z)
-            self.lathe(GOLD, [(.50, -.01), (.555, .018), (.555, .093), (.52, .113)],
-                       at, sides=14, finish="metal", e=0)
-            self.lathe(VELVET, [(.51, .09), (.543, .131), (.53, .265), (.482, .332),
-                                (.37, PAD_HEIGHT), (0, PAD_HEIGHT)], at, sides=14, finish="cloth", e=0,
-                       tint=lambda p, n: .72+.74*n[:, 1]**2)
-            self.lathe(GOLD, [(.152, 1.9), (.197, 1.93), (.2, 2.064), (.16, 2.23)],
+            self.cushion(at)
+            self.lathe(GOLD, [(.152, 1.9), (.207, 1.93), (.207, 2.041), (.167, 2.23)],
                        at, sides=10, finish="metal", e=0)
-            self.lathe("#FFF3CA", [(0, 1.823), (.121, 1.84), (.158, 1.911)],
+            self.lathe("#FFF3CA", [(0, 1.823), (.127, 1.85), (.158, 1.911)],
                        at, sides=10, finish="glow", e=0)
+
+    def cushion(self, at):
+        # Brush the velvet toward the rim, leaving a shadow in the seat of each stone.
+        def nap(p, n):
+            radius = np.hypot(p[:, 0]-at[0], p[:, 2]-at[2])
+            return .64+.50*n[:, 1]**2+.48*beam(radius-.39, .098)-.25*beam(radius, .25)
+
+        self.lathe(GOLD, [(.50, -.01), (.555, .018), (.555, .093), (.52, .113)],
+                   at, sides=14, finish="metal", e=0)
+        self.lathe(VELVET, [(.51, .09), (.543, .131), (.53, .265), (.482, .332),
+                            (.37, PAD_HEIGHT), (0, PAD_HEIGHT)], at, sides=14, finish="cloth", e=0,
+                   tint=nap)
 
 
 def texture(doc, blob, material, uv, paint, emission=0):
@@ -148,13 +157,14 @@ def finishes(case, doc, blob):
             mat["name"] = "lining"
             mat["pbrMetallicRoughness"]["roughnessFactor"] = .95
             pos = np.concatenate([b[2] for b in case.bits if b[1] == name])
-            uv = np.c_[.5+pos[:, 0]/PITCH, 1-(pos[:, 1]-SHELVES[1])/2.27]
+            uv = np.c_[.5+pos[:, 0]/PITCH, 1-(pos[:, 1]-SHELVES[1])/ROW_HEIGHT]
             v, u = np.mgrid[:128, :64]
             depth = (v+.5)/128
             dx = (u-31.5)/64
-            pool = np.exp(-(dx/(.068+.48*depth))**2 - ((depth-.16)/.32)**2)
-            light = mix(rgb("#09332F"), rgb("#FFA346"), pool*np.minimum(1, 10*depth))
-            texture(doc, blob, i, uv, light, .32)
+            pool = np.exp(-(dx/(.057+.54*depth))**2 - ((depth-.16)/.32)**2)
+            light = mix(rgb("#09332F"), rgb("#FFA346"), pool*np.minimum(1, 7*depth))
+            light *= case.rng.normal(1, .034, (*depth.shape, 1))
+            texture(doc, blob, i, uv, light, .34)
         elif name == "satin":
             # Run the grain along the legs and around the corner of the walnut frame.
             coords = []
@@ -169,7 +179,7 @@ def finishes(case, doc, blob):
                     coords.append(np.c_[(x+y)*.25, np.linalg.norm(inward, axis=1)+.25*z])
                 else:
                     coords.append(np.c_[x*.32, y+.48*z])
-            v, u = np.mgrid[:128, :128]*np.pi/64
+            v, u = np.mgrid[:128, :128:2]*np.pi/64
             fiber = v*14 + 1.5*np.sin(u+2*v) + .7*np.sin(3*u-v)
             grain = .86+.062*np.sin(fiber)+.055*np.cos(2*fiber+u)+.036*np.sin(4*fiber)
             texture(doc, blob, i, np.concatenate(coords), grain)
@@ -195,7 +205,6 @@ def build_case():
     temp = path.with_suffix(".json.tmp")
     temp.write_text(layout, encoding="utf-8")
     temp.replace(path)
-
 
 
 def outline(look, count):
@@ -255,13 +264,14 @@ class Jewel(Prop):
             row = mix(row, np.roll(row, -1, axis=0), shift-step)
             rows.append(xyz(*(row*r).T, z))
         points = np.array(rows)
-        # The two triangles of a strip must wind the same way before computing normals.
         p, _, f = rings(points, points)
-        f[len(f)//2:] = f[len(f)//2:, ::-1]
         a, b, c = p[f].transpose(1, 0, 2)
         cross = np.cross(b-a, c-a)
         keep = np.linalg.norm(cross, axis=1) > 1e-8
         f, cross = f[keep], cross[keep]
+        # Orient each normal away from the stone's interior before smoothing.
+        inward = ((a[keep]-p.mean(0))*cross).sum(axis=1) < 0
+        cross[inward] *= -1
         if look["cut"] == "dome":
             n = np.zeros_like(p)
             for corner in f.T:
@@ -274,7 +284,14 @@ class Jewel(Prop):
             n = np.repeat(unit(cross), 3, axis=0)
             f = np.arange(len(p)).reshape(-1, 3)
         # Map mineral zones through the crown and pavilion. Leave a gutter at the girdle.
-        self.uv = .5 + p[:, :2]*[1, -1]/2.12
+        coords = p[:, :2].copy()
+        if name == "opal":
+            # Wrap the flecks around the curved flanks instead of streaking at the equator.
+            coords *= 1-.40*abs(p[:, 2:3])
+        elif look["cut"] != "dome":
+            # Give the narrow vertical belt a strip of color of its own.
+            coords[p[:, 2] < 0] *= .94
+        self.uv = .5 + coords*[1, -1]/2.12
         self.paint = mineral(name, look, edge, points)
         h = {"duskglass": .745, "ringlight": .84, "dustrose": .84, "peridot": .91,
              "emberheart": .93, "frostlight": .91}.get(name, .88)
@@ -284,8 +301,10 @@ class Jewel(Prop):
                  tint=lambda p, n: .74+.26*abs(n[:, 2]))
 
     def bake(self):
-        # Light comes through the pavilion. Contact shade would darken every facet.
-        pass
+        # Light comes through the pavilion. Use facet reflections instead of contact shade.
+        for _, _, _, normal, _, color in self.bits:
+            window = (normal @ unit(np.array([.52, .53, .68]))).clip(0, 1)**24
+            color[:] = np.minimum(1, color + .21*window[:, None])
 
     def write_stone(self):
         save(self, 600)
@@ -305,6 +324,10 @@ def facet_light(x, y, points, style):
     light = np.zeros_like(x)
     glint = np.zeros_like(x)
     rng = np.random.default_rng(975)
+
+    def side(p, q):
+        return (q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0])
+
     start = np.argmax(points[:, 0, 2] > 0)
     for tier, (a, b) in enumerate(zip(points[start:], points[start+1:])):
         for i in range(len(a)):
@@ -314,9 +337,6 @@ def facet_light(x, y, points, style):
                     continue
                 n = unit(normal)
                 # Barycentric coordinates in the face, before dividing by area.
-                def side(p, q):
-                    return (q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0])
-
                 s, t, h = side(u, v), side(v, w), side(w, u)
                 mask = (s >= 0) & (t >= 0) & (h >= 0)
                 if not mask.any():
@@ -392,8 +412,9 @@ def breaker(x, y):
     swell = y+.21+.12*np.sin(3.9*x+.7)
     lower = y+.45-.103*np.sin(4*x+.37)
     foam = np.maximum.reduce([crest, beam(swell, .049), .79*beam(lower, .038)])
-    spray = np.sin(37*x+11*y)*np.cos(42*y-16*x)
-    return foam*(1.1+.4*spray)+.58*beam(swell+.081, .017)
+    spray = np.sin(57*x+18*y)*np.cos(29*y-31*x)+np.cos(104*y+52*x)
+    froth = beam(gap-.1, .065)*np.maximum(0, spray-1.07)
+    return foam*(1+.19*spray)+.58*beam(swell+.081, .017)+froth
 
 
 def mineral(name, look, edge, points):
@@ -414,9 +435,9 @@ def mineral(name, look, edge, points):
     # Smaller reflected facets under the table, with light pooling opposite the crown.
     rays = a*len(edge)/2
     fire = np.cos(rays+.55*np.sin(rays*2))*.19 + .08*np.cos(29*r+3*a)
-    table = .32+.29*r+fire*.54+.09*np.cos(4*a+1.3)
+    table = .15+.55*facets+.16*r+fire*.31+.06*np.cos(4*a+1.3)
     light = np.where(r < .45, table, facets) + .16*beam(y+.68, .24)
-    color = mix(base*.29, base, light*1.43)
+    color = mix(base*.25, base, light*1.39)
     white = rgb("#FFFDFA")
     if name in ("ruby", "peridot", "alexandrite"):
         if name == "alexandrite":
@@ -425,11 +446,15 @@ def mineral(name, look, edge, points):
         color = mix(color, white, (light-.75)*1.78)
     elif style == "step":
         if name == "duskglass":
-            color = ramp("#FFDA60 #FF7139 #F14192 #8323C9 #2D0A75", .51+.72*y)
+            color = ramp("#FFE584 #FF9442 #F14192 #8323C9 #321271", .45+.82*y)
+            hall = .72+.22*beam(y+.24, .074)+.19*beam(y-.31, .042)
         else:
-            color = mix(rgb("#026330"), rgb("#11F976"), .49-.34*y)
-        hall = .58+.09*np.cos(23*r)+.28*beam(y+.45, .2)
-        value = np.where(r < .59, hall, .23+1.31*facets)
+            # Long mirrored facets converge on the keel of the emerald.
+            color = mix(rgb("#026330"), rgb("#11F976"), .52-.34*y)
+            ridge = np.maximum(abs(x), abs(y)-.23)
+            hall = .44+.36*ridge+.29*beam(y+.47, .15)+.16*beam(ridge-.31, .042)
+            glint += .19*beam(ridge-.40, .009)
+        value = np.where(r < .59, hall, .12+1.47*facets)
         color = color*value[..., None]
         glint += .35*beam(r-.59, .012)+.17*beam(r-.89, .009)
     elif name == "dustrose":
@@ -447,7 +472,7 @@ def mineral(name, look, edge, points):
         color = mix(color, inside, .22*beam(r, .58))
         color = mix(color, white, frost(x, y)*1.14)
     elif name == "tidestone":
-        color = mix(rgb("#075964"), base, .34-.32*y+.47*facets+.10*np.sin(11*y+4*x))
+        color = mix(rgb("#075564"), base, .27-.39*y+.51*facets+.09*np.sin(11*y+4*x))
         color = mix(color, pale, breaker(x, y))
     elif name == "ringlight":
         color = mix(rgb("#2B123C"), base, .16+.48*facets+.36*r)
@@ -459,12 +484,14 @@ def mineral(name, look, edge, points):
         color = mix(rgb("#280E1F"), base, 1.24*facets)
         up = np.clip((y+.54)/1.14, 0, 1)
         flame = np.zeros_like(x)
-        for offset, width, twist in [(0, .143, .11), (.195, .056, -.17), (-.193, .056, .08)]:
-            curve = offset+.144*np.sin(8*y+twist*12)*up
+        for offset, width, twist in [(0, .142, .07), (.183, .049, -.09), (-.18, .041, .08)]:
+            curve = offset+.17*np.sin(9*y+twist*12)*(.13+up)
             heat = beam(x-curve, .004+width*np.sin(np.pi*up**.76))
             flame += heat*np.sin(np.pi*up)**.55
         color = mix(color, inside, flame+.39*beam(r, .7))
-        color = mix(color, pale, .88*flame**2)
+        color = mix(color, pale, .93*flame**2)
+        sparks = np.random.default_rng(975).random(x.shape)
+        glint += beam(r, .58)*np.clip((sparks-.992)*99, 0, 1)
     glint += .31*beam(1-r, .017)
     return mix(color, white, glint)
 
