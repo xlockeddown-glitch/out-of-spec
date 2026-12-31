@@ -52,6 +52,17 @@ class Stone(Prop):
         self.write(most=6000)
         path = OUT / (self.name + ".glb")
         doc, blob = _read(path)
+        # The scene importer skips vertex paint on the first surface unless its
+        # material is shared. Draw the first two triangles separately, reusing
+        # the vertex and index buffers. Each triangle still appears exactly once.
+        surfaces = doc["meshes"][0]["primitives"]
+        first = surfaces[0]
+        indices = doc["accessors"][first["indices"]]
+        assert indices["componentType"] == 5123 and indices["count"] > 6
+        surfaces.insert(0, {**first, "indices": len(doc["accessors"])})
+        doc["accessors"].append({**indices, "count": 6})
+        indices["byteOffset"] = 12
+        indices["count"] -= 6
         for mat in doc["materials"]:
             if mat["name"] == "glow":
                 mat["emissiveFactor"] = [1, .27, .035] if self.name.endswith("emberheart") else [.8, .55, .31]
@@ -269,11 +280,16 @@ def cats_eye(m):
     p = d * [1, .77, .72] * (1+.061*g[..., None])
     x, y, z = np.moveaxis(p, -1, 0)
     x += .26*y
+    # A pair of thumbprint hollows where the rind has broken away.
+    hollow = np.maximum(0, 1-((x+.07)/.43)**2-((y-.48*x-.08)/.21)**2)
+    hollow += np.maximum(0, 1-((x+.47)/.24)**2-((y-.33*x-.05)/.13)**2)
+    z -= hollow*.077*np.sign(z)
     y[:] = np.maximum(y, -.57)
     silk = y-.42*x+.055*np.sin(6*x+2*z)
     fire = np.exp(-((silk+.19)/.14)**2) + .68*np.exp(-((silk+.58)/.07)**2)
-    c = ramp("#67301A #B65400 #F39300 #FFCE31 #FFF4B7", .42+.19*g+.36*fire+.14*y)
-    c = mix(c, WHITE, .21*np.sin(43*silk)**14+.36*np.maximum(y, 0))
+    c = ramp("#612631 #A44903 #E78603 #FFC21D #FFF6AC",
+             .36+.22*g+.44*fire+.04*y+.15*hollow)
+    c = mix(c, WHITE, .10*np.sin(43*silk)**14+.65*np.maximum(y, 0))
     m.grid(p, c, A([0, 0, 0]), "satin")
 
 
@@ -282,18 +298,19 @@ def opal(m):
     b = angles(80)
     x = np.cos(b)
     line = .34*x + .08*np.sin(7*x) + .03*np.sin(17*b)
-    width = .139 + .03*np.sin(9*b) + .024*np.sin(4*b)
+    width = .157 + .03*np.sin(9*b) + .024*np.sin(4*b)
     t = np.linspace(-1, 1, 10)[:, None]
     v = np.vstack((np.linspace(-pi/2, line-width, 14)[:-1], line+width*t,
                    np.linspace(line+width, pi/2, 15)[1:]))
     d = xyz(np.cos(v)*x, np.sin(v), np.cos(v)*np.sin(b))
     g = grain(d)
-    p = d * [1, .96, .77] * (1 + .09*g[..., None])
-    p[..., 0] += .24*d[..., 1]
+    p = d * [1, 1.065, .77] * (1 + .072*g[..., None])
+    p[..., 0] *= 1-.125*d[..., 1]
+    p[..., 0] += .25*d[..., 1]
     p[..., 1] = p[..., 1].clip(-.8)
     p[13:23] *= 1-.052*(1-t[..., None]**4)
     c = ramp("#32172B #612F26 #A14B27 #EA8742 #FFD891",
-             .38+.24*g+.12*np.sin(15*(v-line)+g*2)+.11*d[..., 1])
+             .31+.22*g+.18*np.sin(13*(v-line)+g*1.65)+.105*d[..., 1])
     c = mix(c, rgb("#FFC368"), .58*np.exp(-((abs(v-line)-width)/.058)**2))
     for sl in (slice(None, 14), slice(22, None)):
         m.grid(p[sl], c[sl], A([0, 0, 0]), "cloth")
@@ -304,7 +321,7 @@ def opal(m):
 
 def tidestone(m):
     # A lens of deep green water with a backlit curl beneath the chalk crust.
-    b = angles(72)
+    b = angles(58)
     x = np.cos(b)
     wave = .48*x+.074*np.sin(6*b)+.034*np.sin(23*b)
     w = .48+.14*np.sin(5*b)+.054*np.sin(12*b)
@@ -314,16 +331,22 @@ def tidestone(m):
     d = xyz(x*np.cos(v), np.sin(v), np.sin(b)*np.cos(v))
     g = grain(d)
     p = d * [1, .91, .81] * (1+.08*g[..., None])
-    p[..., 0] += .18*d[..., 1]
+    p[..., 0] += .26*d[..., 1]
+    p[..., 1] += .18*p[..., 0]
+    p[..., 1] = np.minimum(p[..., 1], .89-.54*(p[..., 0]-.36))
     p[..., 1] = p[..., 1].clip(-.78)
-    p[11:31] *= .94
+    p[11:31] *= .925
     p[:11] *= 1+m.rng.uniform(-.045, .045, (11, len(b), 1))*np.cos(v[:11, :, None])
     p[31:] *= 1+m.rng.uniform(-.045, .045, (11, len(b), 1))*np.cos(v[31:, :, None])
     salt = ramp("#71634C #C5B18D #F2DFBE #FFF5E0 #FFFFFF", .37+.21*g+m.rng.normal(0, .15, g.shape))
     for sl in (slice(None, 12), slice(30, None)):
         m.grid(p[sl], salt[sl], A([0, 0, 0]), "cloth")
+    # Druses of salt grow into the window from the shore on either side.
+    for i, j in [(31, 16), (32, 18), (34, 21), (35, 23), (36, 25), (32, 20),
+                 (10, 26), (9, 27), (10, 12), (9, 10), (9, 8), (8, 13)]:
+        geode(m, p[i, j]*.916, (.128, .113, .14), MARBLE, 7, 10, .24)
     curl = np.sin(t*4+x*4+g[11:31])
-    value = .36+.19*g[11:31]+.28*t**2+.41*np.maximum(0, curl)**5
+    value = .32+.15*g[11:31]+.32*t**2+.44*np.maximum(0, curl)**5
     m.grid(p[11:31], ramp("#00283E #005C5F #00AE91 #67FFD4 #FFF9C3", value), A([0, 0, 0]))
 
 
@@ -458,40 +481,45 @@ def peridot(m):
 
 def ringlight(m):
     # The socket and its rim follow the rock, with impact bowls sunk into the surrounding rind.
-    a = angles(64)
-    v = np.r_[np.linspace(-pi/2, .91, 29), .947, .976, 1.02][:, None]
+    # Spend the finest angular samples around the exposed crater field.
+    a = np.interp(np.arange(72), [0, 10, 55, 72], [0, 2.37, 5.1, tau])
+    v = np.r_[np.linspace(-pi/2, -.12, 8), np.linspace(-.055, .93, 19), .965, 1.02][:, None]
     rot = turned(.34) @ turned(-.44, 0)
     d = xyz(np.cos(a)*np.cos(v), np.sin(a)*np.cos(v), np.sin(v)) @ rot.T
     x, y, z = np.moveaxis(d, -1, 0)
     g = grain(d)
     pits = np.zeros_like(x)
-    for cx, cy, radius in [(-.46, .53, .205), (-.71, -.07, .12), (-.52, -.22, .163),
+    for cx, cy, radius in [(-.48, .55, .207), (-.74, -.01, .115), (-.52, -.2, .194),
                            (-.23, -.48, .097), (.44, -.41, .084), (.16, -.55, .069),
                            (-.09, .9, .14), (.72, .44, .13), (-.8, -.33, .067)]:
         r = np.linalg.norm(d-[cx, cy, np.sqrt(1-cx*cx-cy*cy)], axis=-1)/radius
-        pits += np.maximum(1-r**2, 0)-.19*np.exp(-((r-1)/.28)**2)
+        pits += np.maximum(1-r**2, 0)-.245*np.exp(-((r-1)/.245)**2)
     irregular = np.clip((.98-v)*4, 0, 1)
-    scale = 1+(.027*g-.099*pits)*irregular
+    scale = 1+(.026*g-.139*pits)*irregular
     scale[-2:] *= A([[.97], [.87]])
     p = d*scale[..., None]*[1, .92, .87]
     p[..., 0] *= 1-.22*y*irregular
     p[..., 1] = p[..., 1].clip(-.74)
     c = ramp("#252238 #585265 #918D98 #CBC6CC #FFEEE5",
-             .455+.09*g+.06*y-.58*pits+m.rng.normal(0, .045, x.shape)-.3*(v>.95))
+             .42+.12*g+.09*y-.47*pits+m.rng.normal(0, .05, x.shape)-.3*(v>.95))
     m.grid(p, c, A([0, 0, 0]), "cloth")
-    edge = p[-1]
-    center = edge.mean(0)
+    # Use the very same ellipse for the crystal and the bottom of the rim.
+    v_end = v[-1, 0]
+    radius = cos(v_end)*.87
 
     def lens(u, v):
-        return center + xyz(.525*u, .457*v, .135*(1-u*u-v*v)) @ rot.T
+        depth = sin(v_end)*.87+.153*(1-u*u-v*v)
+        return (xyz(radius*u, radius*v, depth) @ rot.T)*[1, .92, .87]
 
-    r = np.linspace(1, 0, 13)[:, None]
+    center = lens(0, 0)
+
+    r = np.linspace(1, 0, 11)[:, None]
     u, v = r*np.cos(a), r*np.sin(a)
     value = .42-.31*v-.22*r**7+.5*np.exp(-((u+.34)**2+(v-.47)**2)*19)
     m.grid(lens(u, v), ramp("#290E39 #50136D #A530B2 #F385FC #FFE6F8", value), center-Z)
-    for i, radius in enumerate([.16, .34, .54, .78]):
+    for i, orbit in enumerate([.16, .34, .54, .78]):
         b = angles(48)
-        s = A([radius-.016, radius+.016])[:, None]
+        s = A([orbit-.016, orbit+.016])[:, None]
         u, v = s*np.cos(b), .37*s*np.sin(b)
         track = lens(u*.94-v*.38+.08, v*.94+u*.38-.24)
         color = rgb("#FFE0AB" if i%2 else "#FFAE51")

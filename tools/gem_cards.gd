@@ -76,8 +76,6 @@ func _frame(cam: Camera3D, stone: Node3D, pitch: float) -> void:
 	for piece: MeshInstance3D in stone.find_children("*", "MeshInstance3D", true, false):
 		var to_view := cam.global_transform.affine_inverse() * piece.global_transform
 		for i: int in piece.mesh.get_surface_count():
-			var finish := piece.mesh.surface_get_material(i) as StandardMaterial3D
-			finish.vertex_color_use_as_albedo = true
 			for vertex: Vector3 in piece.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
 				low = low.min(to_view * vertex)
 				high = high.max(to_view * vertex)
