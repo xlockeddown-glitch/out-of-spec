@@ -2,6 +2,9 @@ class_name TunnelWalkers
 extends FarmWalkers
 ## Tunnel walkers share the farm's model and cosmetic synchronization.
 
+## How far the suit lamp reaches without a `light` gem.
+const LAMP_RANGE_M: float = 10.0
+
 var zone: String
 var depth: int
 var grid: PackedStringArray
@@ -39,10 +42,13 @@ func _physics_process(_delta: float) -> void:
 		add_child(walker)
 		_lamp = OmniLight3D.new()
 		_lamp.position = Vector3.UP * 1.5
-		_lamp.omni_range = 10.0
 		_lamp.light_energy = 2.4
 		_lamp.light_color = Color("fff3d4")
 		walker.add_child(_lamp)
+		_reach_lamp()
+		if not GameState.gem_pouch_changed.is_connected(_reach_lamp):
+			GameState.gem_pouch_changed.connect(_reach_lamp)
+			GameState.farm_loaded.connect(_reach_lamp)
 	elif not _own.global_position.is_equal_approx(at):
 		# moved() records our position every step. CoopWalkers already filters
 		# guest corrections, so even a small remaining change is authoritative.
@@ -51,6 +57,12 @@ func _physics_process(_delta: float) -> void:
 	(_own as TunnelWalker).grid = grid
 	_lamp.visible = CoopWalkers.suit_lamps.get(own, false)
 	_show_own(own)
+
+
+## The reach changes only with the gem book: the carried tool, or the gem in it.
+func _reach_lamp() -> void:
+	if is_instance_valid(_lamp):
+		_lamp.omni_range = LAMP_RANGE_M * (1.0 + Smithing.share(GameState, GameState.local_player_id, "light"))
 
 
 func _process(delta: float) -> void:

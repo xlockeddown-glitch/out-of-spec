@@ -24,16 +24,17 @@ static func _table() -> Dictionary:
 			BeltDepth.ZONE: { "grace": BeltDepth.within_grace, "used": BeltDepth.air_used, "blocks": true,
 				"is_out": BeltDepth.air_is_out, "out_reply": BeltDepth.air_out_reply },
 			MoonDepth.ZONE: { "grace": MoonDepth.within_grace, "used": MoonDepth.cold_used, "blocks": true,
-				"is_out": MoonDepth.cold_is_out, "out_reply": MoonDepth.cold_out_reply },
-			IceDepth.ZONE: { "grace": IceDepth.within_grace, "used": IceDepth.cold, "blocks": false },
+				"gem": "cold", "is_out": MoonDepth.cold_is_out, "out_reply": MoonDepth.cold_out_reply },
+			IceDepth.ZONE: { "grace": IceDepth.within_grace, "used": IceDepth.cold, "blocks": false,
+				"gem": "cold" },
 			VallesDepth.ZONE: { "grace": VallesDepth.within_grace, "used": VallesDepth.air_used, "blocks": true,
 				"is_out": VallesDepth.air_is_out, "out_reply": VallesDepth.air_out_reply,
 				"drive": VallesDepth.drive_hours, "late": VallesDepth.drive_too_late_text },
 			OlympusDepth.ZONE: { "grace": OlympusDepth.within_grace, "used": OlympusDepth.heat_used, "blocks": true,
-				"is_out": OlympusDepth.heat_is_out, "out_reply": OlympusDepth.heat_out_reply,
+				"gem": "heat", "is_out": OlympusDepth.heat_is_out, "out_reply": OlympusDepth.heat_out_reply,
 				"drive": OlympusDepth.drive_hours, "late": OlympusDepth.drive_too_late_text },
 			PolarDepth.ZONE: { "grace": PolarDepth.within_grace, "used": PolarDepth.cold_used, "blocks": true,
-				"is_out": PolarDepth.cold_is_out, "out_reply": PolarDepth.cold_out_reply,
+				"gem": "cold", "is_out": PolarDepth.cold_is_out, "out_reply": PolarDepth.cold_out_reply,
 				"drive": PolarDepth.drive_hours, "late": PolarDepth.drive_too_late_text },
 		}
 	return _rows
@@ -65,10 +66,24 @@ static func within_grace(zone: String, left: float, now: float) -> bool:
 	return grace.call(left, now)
 
 
+## Gem benefit kind that slows exposure in `zone`, or "" if none applies.
+static func gem_kind(zone: String) -> String:
+	return str(_row(zone).get("gem", ""))
+
+
 ## The reading, 0 to 100 %, of a player in `zone` who came in at stamp `since`, at `now`.
-static func used(zone: String, since: float, now: float) -> float:
-	var reading: Callable = _row(zone)["used"]
-	return reading.call(since, now)
+static func used(zone: String, since: float, now: float, share: float = 0.0) -> float:
+	var row: Dictionary = _row(zone)
+	var effective_now: float = now
+	if str(row.get("gem", "")) != "" and share > 0.0:
+		effective_now = since + maxf(now - since, 0.0) * maxf(1.0 - share, 0.0)
+	var reading: Callable = row["used"]
+	return reading.call(since, effective_now)
+
+
+## `used`, slowed by the gem in the tool `who` carries. The stored stamp never moves.
+static func used_by(farm: Node, who: String, zone: String, since: float, now: float) -> float:
+	return used(zone, since, now, Smithing.share(farm, who, gem_kind(zone)))
 
 
 ## True for a zone whose spent suit stops the host taking finds (not the Ice Caves').

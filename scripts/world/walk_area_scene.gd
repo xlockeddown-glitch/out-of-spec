@@ -207,6 +207,7 @@ func _ready() -> void:
 	state = GameState.walk_area_state(area.id)
 	_apply_perks()
 	GameState.farm_loaded.connect(_apply_perks)
+	GameState.gem_pouch_changed.connect(_apply_perks)
 	_build_environment()
 	_build_floor_and_walls()
 	_build_props()
@@ -295,11 +296,12 @@ func _apply_perks() -> void:
 	if vent_map != null:
 		_update_map_trail()
 	stamina.run_mult = GameState.skill_perk("run_drain", GameState.local_player_id)
-	stamina.climb_mult = GameState.skill_perk("climb_drain", GameState.local_player_id)
+	stamina.climb_mult = GameState.skill_perk("climb_drain", GameState.local_player_id) * (1.0 - Smithing.share(GameState, GameState.local_player_id, "stamina"))
 	stamina.refill_mult = GameState.skill_perk("stamina_refill", GameState.local_player_id)
 	state.air_perk = GameState.skill_perk("air_use", GameState.local_player_id)
+	state.cold_perk = 1.0 - Smithing.share(GameState, GameState.local_player_id, "cold")
 	state.extra_refills = int(GameState.skill_perk("extra_refills", GameState.local_player_id))
-	state.lamp_mult = GameState.skill_perk("lamp_reach", GameState.local_player_id)
+	state.lamp_mult = GameState.skill_perk("lamp_reach", GameState.local_player_id) * (1.0 + Smithing.share(GameState, GameState.local_player_id, "light"))
 	if _torch != null:
 		_update_torch()
 	if _readout != null:
