@@ -1,6 +1,7 @@
 extends RefCounted
 ## Slice 980: The Wrong Green Stone.
 
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
 const ID := WrongStoneQuest.ID
 const HOST: String = GameState.HOST_PLAYER_ID
