@@ -77,7 +77,11 @@ const MAX_HOST_BYTES: int = 4 * 1024 * 1024
 const MAX_ARGUMENTS: int = 8
 const MAX_TEXT: int = 64
 ## Cut-stone stamps include both gem names, their measurements and where they were found.
-const MAX_GEM_GIFT_TEXT: int = 128
+const MAX_GEM_TEXT: int = 128
+## Where each command carries a stone's stamp. Only that argument may be MAX_GEM_TEXT long.
+const GEM_STAMP_AT: Dictionary[String, int] = {
+	"sell_gem": 2, "name_gem": 1, "weigh_gem": 1, "clean_gem": 1, "cut_gem": 1,
+}
 const MAX_DEPTH: int = 32
 ## What a list may say it holds. TYPE_NIL is a list that doesn't say.
 const LIST_TYPES: Array[int] = [TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_STRING_NAME, TYPE_VECTOR3I,
@@ -682,8 +686,9 @@ static func plain_arguments(arguments: Array, longest: int = MAX_PLAYERS, action
 			return false
 		if argument is String or argument is StringName:
 			var limit: int = MAX_TEXT
-			if action == "npc_gift" and index == 1 and str(argument).begins_with(GemGifts.MARK):
-				limit = MAX_GEM_GIFT_TEXT
+			var gem_gift: bool = action == "npc_gift" and index == 1 and str(argument).begins_with(GemGifts.MARK)
+			if gem_gift or GEM_STAMP_AT.get(action, -1) == index:
+				limit = MAX_GEM_TEXT
 			if str(argument).length() > limit:
 				return false
 	return true

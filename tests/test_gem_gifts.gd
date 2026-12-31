@@ -385,3 +385,48 @@ func _reach(talk: ConversationUI, device: String) -> String:
 		if key not in reached or key.disabled:
 			return "missed " + key.text
 	return ""
+
+
+func test_only_a_stone_stamp_may_be_long() -> String:
+	var problems: Array[String] = []
+	var most: int = CoopSession.MAX_GEM_TEXT
+	var long_stamp: String = "x".repeat(most)
+	var calls: Dictionary[String, Array] = {
+		"sell_gem": ["gemlight", 0, long_stamp], "name_gem": [0, long_stamp, "ruby", 1],
+		"weigh_gem": [0, long_stamp, 10, 0], "clean_gem": [0, long_stamp],
+		"cut_gem": [0, long_stamp, "bright", 400, 100],
+		"npc_gift": ["bram", GemGifts.MARK + "x".repeat(most - GemGifts.MARK.length())],
+	}
+	for action: String in calls:
+		var arguments: Array = calls[action]
+		var at: int = 2 if action == "sell_gem" else 1
+		if not CoopSession.plain_arguments(arguments, CoopSession.MAX_PLAYERS, action):
+			problems.append("%s should take a stamp of %d letters." % [action, most])
+		var longer: Array = arguments.duplicate()
+		longer[at] = str(arguments[at]) + "x"
+		if CoopSession.plain_arguments(longer, CoopSession.MAX_PLAYERS, action):
+			problems.append("%s should refuse a stamp over %d letters." % [action, most])
+		var misplaced: Array = arguments.duplicate()
+		misplaced[0] = arguments[at]
+		if CoopSession.plain_arguments(misplaced, CoopSession.MAX_PLAYERS, action):
+			problems.append("%s should refuse a long text in the first place." % action)
+	return "\n".join(problems)
+
+
+func test_a_guest_can_clean_a_stone_with_a_long_stamp() -> String:
+	var stone: Dictionary = _cut("watermelon_tourmaline", 10, 100)
+	stone["place"] = "aquifer_crawl"
+	for key: String in ["clean", "cut_tenths", "cut_grade"]:
+		stone.erase(key)
+	var seen: String = Gems.stamp(stone)
+	if seen.length() <= CoopSession.MAX_TEXT:
+		return "The fixture must exceed the normal guest text limit, got %d." % seen.length()
+	var network := Network.new()
+	var host: Node = network._host()
+	var guest: Node = network._guest(host)
+	var farm: Node = host.commands.state
+	farm.gem_state[SECOND] = {"stones": [stone]}
+	var answer: Array = network._request(guest, &"clean_gem", [0, seen])
+	if not network._until(func() -> bool: return not answer.is_empty()):
+		return network._finish("The host dropped the guest instead of answering.")
+	return network._finish("")

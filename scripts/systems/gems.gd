@@ -262,7 +262,7 @@ static func sell(farm: Node, who: String, index: int, row_seen: String) -> Dicti
 
 
 ## Host: gives away the first cut stone in this pouch that still has stamp `seen`.
-## "" when that stone is gone. STALE_TEXT when none matches, or the match is not cut.
+## "" once the stone has been taken. STALE_TEXT when none matches, or the match is not cut.
 static func give(farm: Node, who: String, seen: String) -> String:
 	var rows: Array = pouch(farm, who)
 	for index: int in rows.size():
