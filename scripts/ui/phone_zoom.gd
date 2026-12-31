@@ -140,7 +140,7 @@ func _look(pages: Array[Node]) -> void:
 		_down = 0.0
 		_on = _host != null
 		if _on:
-			_host.set_meta(OLD_PLACE, _host.position)
+			_host.set_meta(OLD_PLACE, [_host.offset_left, _host.offset_top, _host.offset_right, _host.offset_bottom])
 	if _on:
 		layer = top + 1
 		_grow_keys()
@@ -260,12 +260,15 @@ func move(way: float) -> void:
 	_down += way * _keys.get_viewport_rect().size.y * 0.6
 
 
-## Does what Esc does: CLOSE itself may be further down than the screen shows.
+## Presses Esc: CLOSE itself may be further down than the screen shows. It is the real key, as a page
+## over another page keeps every key to itself, but not always an action without one.
 func close_page() -> void:
+	var keys: Array = InputMap.action_get_events(&"ui_cancel").filter(func(it: InputEvent) -> bool: return it is InputEventKey)
 	for down: bool in [true, false]:
-		var press := InputEventAction.new()
-		press.action = &"ui_cancel"
-		press.pressed = down
+		var press: InputEvent = InputEventAction.new() if keys.is_empty() else keys[0].duplicate()
+		if press is InputEventAction:
+			(press as InputEventAction).action = &"ui_cancel"
+		press.set(&"pressed", down)
 		Input.parse_input_event(press)
 
 
@@ -275,13 +278,16 @@ func _let_go() -> void:
 		get_tree().root.oversampling_override = 0.0
 	if is_instance_valid(_host):
 		_host.scale = Vector2.ONE
-		if _host.has_meta(OLD_PLACE):
-			_host.position = _host.get_meta(OLD_PLACE)
-			_host.remove_meta(OLD_PLACE)
 		for node: Node in _host.find_children("*", "BaseButton", true, false):
 			if node.has_meta(OLD_KEY):
 				(node as Control).custom_minimum_size.y = node.get_meta(OLD_KEY)
 				node.remove_meta(OLD_KEY)
+		# The offsets and not the position: the window may have another size by now.
+		if _host.has_meta(OLD_PLACE):
+			var old: Array = _host.get_meta(OLD_PLACE)
+			for side: int in 4:
+				_host.set_offset(side as Side, old[side])
+			_host.remove_meta(OLD_PLACE)
 	_on = false
 	_host = null
 	_panel = null

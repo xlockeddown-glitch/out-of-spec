@@ -24,6 +24,17 @@ class Page extends Control:
 			closed += 1
 
 
+## Keeps the keys to itself, as the long recalibration does.
+class Above extends Control:
+	var closed: int = 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event.is_action_pressed(&"ui_cancel"):
+			closed += 1
+		if event is InputEventKey:
+			get_viewport().set_input_as_handled()
+
+
 func _on(dim: Vector2i, body: Callable) -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var root: Window = tree.root
@@ -176,18 +187,42 @@ func test_a_page_that_is_only_a_panel_grows() -> String:
 	return await _on(PHONE, func(tree: SceneTree, _zoom: PhoneZoom, page: Page) -> String:
 		page.hide()
 		var pad := PanelContainer.new()
-		pad.add_to_group(QuestsUI.MODAL_GROUP)
+		pad.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 		var column := VBoxContainer.new()
 		pad.add_child(column)
 		var key := Button.new()
 		key.text = "1"
 		column.add_child(key)
 		tree.root.add_child(pad)
+		_resize(tree.root, Vector2i(1920, 1080))
+		await tree.process_frame
+		await tree.process_frame
+		var before: Rect2 = pad.get_global_rect()
+		_resize(tree.root, PHONE)
+		pad.add_to_group(QuestsUI.MODAL_GROUP)
 		for i: int in 4:
 			await tree.process_frame
 		var high: float = _rect(tree.root, key).size.y
+		_resize(tree.root, Vector2i(1920, 1080))
+		for i: int in 4:
+			await tree.process_frame
+		var after: Rect2 = pad.get_global_rect()
 		pad.free()
-		return "" if high >= PhoneZoom.KEY - 1.0 else "the key is %.0f pixels high" % high)
+		if high < PhoneZoom.KEY - 1.0:
+			return "the key is %.0f pixels high" % high
+		return "" if after.is_equal_approx(before) else "on a large window it is at %s, not %s" % [after, before])
+
+
+## The close key of a page over another page leaves the one behind open.
+func test_the_close_key_closes_only_the_page_on_top() -> String:
+	return await _on(PHONE, func(tree: SceneTree, zoom: PhoneZoom, page: Page) -> String:
+		var above := Above.new()
+		page.add_child(above)
+		await tree.process_frame
+		zoom.close_page()
+		await tree.process_frame
+		await tree.process_frame
+		return "" if above.closed == 1 and page.closed == 0 else "on top %d, behind %d" % [above.closed, page.closed])
 
 
 func test_a_larger_window_changes_nothing() -> String:
