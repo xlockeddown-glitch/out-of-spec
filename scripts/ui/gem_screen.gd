@@ -468,7 +468,12 @@ func _go(from: Control, push: Vector2i) -> void:
 			else (there.position.y >= here.end.y - 2.0 or there.end.y <= here.position.y + 2.0)
 		if stop == from or ahead <= 0.0 or not clear:
 			continue
-		var far: float = ahead + 2.0 * absf(gap.dot(Vector2(push.y, push.x)))
+		# How far it lies to the side. A wide control right above or below is 0 away.
+		var aside: float = maxf(there.position.y - here.end.y, here.position.y - there.end.y) if push.x != 0 \
+			else maxf(there.position.x - here.end.x, here.position.x - there.end.x)
+		var off: float = maxf(there.position.x - here.end.x, here.position.x - there.end.x) if push.x != 0 \
+			else maxf(there.position.y - here.end.y, here.position.y - there.end.y)
+		var far: float = maxf(off, 0.0) + 2.0 * maxf(aside, 0.0) + 0.25 * absf(gap.dot(Vector2(push.y, push.x)))
 		if far < least:
 			least = far
 			best = stop
