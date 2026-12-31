@@ -6,6 +6,9 @@ const DOT: Array[String] = [
 	"Dot Pellow: I counted the peas twice. One rolled away both times.",
 	"Dot Pellow: Two spoons per bowl. One for soup and one in case you drop the first."]
 const ROWS: int = 4
+## The diner's header buttons and order cards. One height on every view, so opening Orders
+## moves nothing, and enough to stay 48 pixels tall when a long page is shrunk to fit a phone.
+const TALL := 82
 
 var buyer: String
 var _blocked: bool
@@ -82,6 +85,10 @@ func _ready() -> void:
 		if buyer == GemOrders.BUYER:
 			_orders_tab = _key(_tabs, "Orders", _show_orders.bind(""))
 	_close = _key(_tabs, "Close", close)
+	if buyer == GemOrders.BUYER:
+		for child: Node in _tabs.get_children():
+			if child is Button:
+				child.custom_minimum_size.y = TALL
 	_close.grab_focus()
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_order_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -146,7 +153,6 @@ func _refresh() -> void:
 		_armed = {}
 		_message.text = ""
 		_page = 0
-	_set_tab_height()
 	_rows.add_theme_constant_override(&"separation", 10 if _orders else 16)
 	_order_note.visible = _orders
 	_message.visible = not _orders or _message.text != ""
@@ -196,12 +202,6 @@ func _refresh() -> void:
 		if (_page + 1) * ROWS < things.size():
 			PadPlace.tag(_key(nav, "Next", _turn.bind(_dishes, _page + 1, _gems)), "next")
 	PadPlace.put_back(_rows, place, _close)
-
-
-func _set_tab_height() -> void:
-	for child: Node in _tabs.get_children():
-		if child is Button:
-			child.custom_minimum_size.y = 82 if _orders else (72 if child == _orders_tab else 0)
 
 
 func _show_orders(id: String, page: int = 0) -> void:
@@ -272,7 +272,7 @@ func _order_terms(order: Dictionary) -> String:
 
 func _order_key(words: String, press: Callable, parent: Control = null) -> Button:
 	var key := _key(_rows if parent == null else parent, words, press)
-	key.custom_minimum_size.y = 82
+	key.custom_minimum_size.y = TALL
 	return key
 
 
@@ -283,15 +283,18 @@ func _order_stones(who: String, order: Dictionary, nav: HBoxContainer) -> void:
 		_disarm_order()
 	if eligible.is_empty():
 		_hint("You have no stones that meet this order.")
+		var why := _closest_problem(who, order)
+		if why != "":
+			_hint(why)
 		return
 	_page = mini(_page, floori(float(eligible.size() - 1) / PER_PAGE))
 	for i: int in range(_page * PER_PAGE, mini((_page + 1) * PER_PAGE, eligible.size())):
 		var row: Dictionary = eligible[i]
 		var seen := Gems.stamp(row)
 		var credits := GemOrders.pay(order, row)
-		var stone := "the %s stone at density %s" % [order.color, CaratBalance.said(int(row.density))] \
-			if order.kind == "measurement" else Gems.label(row)
-		var key := _order_key("Give %s (%s) for %s CR" % [stone, Gems.carats(row), SP811.integer(credits)],
+		var stone := "%s stone at density %s" % [order.color, CaratBalance.said(int(row.density))] \
+			if order.kind == "measurement" else Gems.label(row).to_lower()
+		var key := _order_key("Give your %s (%s) for %s CR" % [stone, Gems.carats(row), SP811.integer(credits)],
 			_fill_order.bind(order.id, seen, credits))
 		PadPlace.tag(key, "order_stone:%d" % i, true)
 	if eligible.size() > PER_PAGE:
@@ -299,6 +302,22 @@ func _order_stones(who: String, order: Dictionary, nav: HBoxContainer) -> void:
 			PadPlace.tag(_order_key("Previous stones", _show_orders.bind(order.id, _page - 1), nav), "order_previous")
 		if (_page + 1) * PER_PAGE < eligible.size():
 			PadPlace.tag(_order_key("More stones", _show_orders.bind(order.id, _page + 1), nav), "order_more")
+
+
+## What the order says about the stone that comes nearest, or "" if the player has none like
+## it. It goes by the name on the stone's card, so it never gives away a wrong one.
+func _closest_problem(who: String, order: Dictionary) -> String:
+	var best := ""
+	var best_rank := -1
+	for row: Dictionary in Gems.pouch(GameState, who):
+		var alike: bool = Gems.rough(row.gem) == order.rough if order.kind == "measurement" \
+			else row.get("named", "") == order.gem
+		# A stone that is cut and weighed is further along than one that is not.
+		var rank := int(row.has("cut_grade")) * 2 + int(Gems.weighed(row))
+		if alike and rank > best_rank:
+			best = GemOrders.problem(order, row)
+			best_rank = rank
+	return best
 
 
 func _disarm_order() -> void:

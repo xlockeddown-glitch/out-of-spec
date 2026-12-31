@@ -110,6 +110,195 @@ func test_measurement_offer_shows_the_reading_without_the_name() -> String:
 	return "" if shown else "The order's offer missed the reading or printed the gem name."
 
 
+func test_header_and_views_fit_at_both_sizes() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var kept := [root.size, root.content_scale_size, GameState.gem_state, GameState.gem_orders_filled]
+	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+	var stones: Array = []
+	for tenths: int in [18, 19, 20, 21, 22]:
+		stones.append(OrdersTest.stone(order.gem).merged({"cut_tenths": tenths}, true))
+	GameState.gem_state = {GameState.local_player_id: {"stones": stones}}
+	GameState.gem_orders_filled = {}
+	var problem := ""
+	for dim: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		root.size = dim
+		root.content_scale_size = GameSettings.units_for(dim)
+		var page := BuyerPage.new()
+		page.buyer = "diner"
+		root.add_child(page)
+		var header := 0.0
+		for view: String in ["Fish", "Dishes", "Gems", "Orders", "Fish"]:
+			_button(page, view).pressed.emit()
+			await _wait()
+			# The rows for selling are as they were: here they only have to stay on screen.
+			var why := _bounds(root, page, view == "Orders")
+			for tab: Node in page._tabs.get_children():
+				if why == "" and tab is Button:
+					if header == 0.0:
+						header = tab.size.y
+					elif not is_equal_approx(tab.size.y, header):
+						why = "The %s button is %.1f high, not %.1f." % [tab.text, tab.size.y, header]
+			var close: Button = page._close
+			var tall: float = (root.get_stretch_transform() * close.get_global_transform_with_canvas()).get_scale().y * close.size.y
+			if why == "" and tall < 48.0:
+				why = "The header buttons are %.1f pixels high." % tall
+			if why != "" and problem == "":
+				problem = "%s at %s: %s" % [view, dim, why]
+		page.free()
+	root.size = kept[0]
+	root.content_scale_size = kept[1]
+	GameState.gem_state = kept[2]
+	GameState.gem_orders_filled = kept[3]
+	return problem
+
+
+func test_paging_the_hint_and_a_new_day() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var kept := [root.size, root.content_scale_size, GameState.gem_state, GameState.gem_orders_filled,
+		GameClock.elapsed_days, GameState.credits]
+	root.size = Vector2i(844, 390)
+	root.content_scale_size = GameSettings.units_for(root.size)
+	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+	var page := BuyerPage.new()
+	page.buyer = "diner"
+	root.add_child(page)
+	var problem := await _page_hint_day(root, page, order)
+	page.free()
+	root.size = kept[0]
+	root.content_scale_size = kept[1]
+	GameState.gem_state = kept[2]
+	GameState.gem_orders_filled = kept[3]
+	GameClock.elapsed_days = kept[4]
+	GameState.credits = kept[5]
+	return problem
+
+
+func _page_hint_day(root: Window, page: CanvasLayer, order: Dictionary) -> String:
+	var who: String = GameState.local_player_id
+	GameState.gem_orders_filled = {}
+	# The hint: the cut stone says more than the uncut one before it.
+	var uncut := OrdersTest.stone(order.gem)
+	uncut.erase("cut_tenths")
+	uncut.erase("cut_grade")
+	var light := OrdersTest.stone(order.gem).merged({"cut_tenths": 12}, true)
+	GameState.gem_state = {who: {"stones": [OrdersTest.stone("opal")]}}
+	page._show_orders(order.id)
+	if page._rows.get_child_count() != 2:
+		return "A player with no such stone got a hint."
+	GameState.gem_state = {who: {"stones": [uncut, light]}}
+	page._refresh()
+	await _wait()
+	if not _words(page).contains("You have no stones that meet this order.\nThis one weighs 1.2 carats."):
+		return "The hint missed the closest stone: %s" % _words(page)
+	var why := _bounds(root, page)
+	if why != "":
+		return why
+	var misnamed := {"gem": "emerald", "named": "tidestone", "place": "river", "day": 1, "clarity": 610, "carat_tenths": 25}
+	var green := {"kind": "name", "gem": "tidestone", "rough": "", "min_tenths": 15}
+	GameState.gem_state = {who: {"stones": [misnamed]}}
+	if page._closest_problem(who, green) != GemOrders.CUT:
+		return "The hint gave away a wrong name."
+	# Paging.
+	var rows: Array = []
+	for tenths: int in [18, 19, 20, 21, 22]:
+		rows.append(OrdersTest.stone(order.gem).merged({"cut_tenths": tenths}, true))
+	GameState.gem_state = {who: {"stones": rows}}
+	page._refresh()
+	for step: Array in [["", "1.8"], ["More stones", "2.0"], ["More stones", "2.2"],
+			["Previous stones", "2.0"], ["Previous stones", "1.8"]]:
+		if step[0] != "":
+			var turn := _button(page, step[0])
+			if turn == null:
+				return "There was no %s button." % step[0]
+			turn.pressed.emit()
+		await _wait()
+		if not _button(page, "Give ").text.contains("(%s" % step[1]):
+			return "The wrong stones were shown after '%s': %s" % [step[0], _button(page, "Give ").text]
+		why = _bounds(root, page)
+		if why != "":
+			return why
+	# A new day while the first press waits for the second.
+	var credits: int = GameState.credits
+	_button(page, "Give ").pressed.emit()
+	if page._armed.is_empty():
+		return "The first press did not arm the handover."
+	GameClock.elapsed_days += 1.0
+	await _wait()
+	if not page._armed.is_empty() or "Press the same button again." in page._message.text:
+		return "The new day left the handover armed."
+	var offer := _button(page, "Give ")
+	if offer != null:
+		offer.pressed.emit()
+		await _wait()
+	if GameState.credits != credits or not GameState.gem_orders_filled.is_empty() or Gems.pouch(GameState, who).size() != 5:
+		return "One press after a new day sold a stone."
+	return ""
+
+
+## Counts what reaches the farm behind the roll.
+class Behind extends Node:
+	var heard := 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventKey or event is InputEventJoypadButton:
+			heard += 1
+
+
+func test_tool_roll_board_takes_its_own_input() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var kept := [root.size, root.content_scale_size, Input.emulate_mouse_from_touch]
+	root.size = Vector2i(844, 390)
+	root.content_scale_size = GameSettings.units_for(root.size)
+	Input.emulate_mouse_from_touch = true
+	var problem := ""
+	for device: String in ["keyboard", "controller", "touch"]:
+		var behind := Behind.new()
+		root.add_child(behind)
+		var roll := ToolRoll.new()
+		root.add_child(roll)
+		roll.open()
+		roll._select(ToolRoll.TAB_FINDS)
+		await _wait()
+		problem = await _from_the_roll(root, roll, behind, device)
+		roll.close()
+		roll.free()
+		behind.free()
+		if problem != "":
+			problem = "%s: %s" % [device, problem]
+			break
+	root.size = kept[0]
+	root.content_scale_size = kept[1]
+	Input.emulate_mouse_from_touch = kept[2]
+	return problem
+
+
+func _from_the_roll(root: Window, roll: Node, behind: Behind, device: String) -> String:
+	var launch: Button = _button(roll, "Gem Orders")
+	if not await _activate(root, launch, device):
+		return "The Gem Orders button can't be reached."
+	var page: Node = roll.get_child(-1)
+	if not page is BuyerPage:
+		return "The Gem Orders button did not open the board."
+	# A key no control takes: it must stop at the roll, with the board over it.
+	behind.heard = 0
+	_send(root, KEY_F9, JOY_BUTTON_RIGHT_STICK, "controller" if device == "controller" else "keyboard")
+	await _wait()
+	if behind.heard != 0:
+		return "A press went through to the farm."
+	var card: Button = page._rows.get_child(1)
+	if not await _activate(root, card, device) or page._order_id == "":
+		return "The board did not take the press that opens an order."
+	if device == "touch":
+		if not await _activate(root, page._close, device):
+			return "The board could not be closed."
+	else:
+		_send(root, KEY_ESCAPE, JOY_BUTTON_B, device)
+	await _wait()
+	if is_instance_valid(page) or not roll.visible:
+		return "Closing the board did not leave just the tool roll."
+	return ""
+
+
 func test_tool_roll_board_is_read_only() -> String:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var size_before := root.size
@@ -133,8 +322,10 @@ func _read_only_at_small_size(root: Window) -> String:
 		roll.close()
 		roll.free()
 		return "The gem orders button is missing or too small on Finds."
-	launch.grab_focus()
-	_send(root, KEY_ENTER, JOY_BUTTON_A, "keyboard")
+	if not await _press(root, launch, "keyboard"):
+		roll.close()
+		roll.free()
+		return "The arrow keys do not reach the Gem Orders button."
 	await _wait()
 	var page: Node = roll.get_child(-1)
 	var problem := ""
@@ -183,7 +374,7 @@ func _activate(root: Window, button: Button, device: String) -> bool:
 	return true
 
 
-func _bounds(root: Window, page: CanvasLayer) -> String:
+func _bounds(root: Window, page: CanvasLayer, targets_too: bool = true) -> String:
 	var viewport := Rect2(Vector2.ZERO, root.size).grow(1.0)
 	var targets: Array[Rect2] = []
 	for button: Button in page.find_children("*", "Button", true, false):
@@ -191,7 +382,7 @@ func _bounds(root: Window, page: CanvasLayer) -> String:
 			continue
 		var transform := root.get_stretch_transform() * button.get_global_transform_with_canvas()
 		var rect := transform * Rect2(Vector2.ZERO, button.size)
-		if not viewport.encloses(rect) or rect.size.y < 48.0:
+		if not viewport.encloses(rect) or (targets_too and rect.size.y < 48.0):
 			return "The target for '%s' is too small or clipped: %s" % [button.text, rect]
 		for target: Rect2 in targets:
 			if target.grow(-1.0).intersects(rect):

@@ -58,6 +58,78 @@ func test_board_rotates_and_every_request_is_possible() -> String:
 	return "" if texts.size() >= 24 else "There are too few different notes."
 
 
+func test_no_emerald_order_before_its_day() -> String:
+	var from: int = int(GemOrders.data.from_day)
+	var later := false
+	for seed_value: int in [0, 1, 384, 983, 1953, 7, 42, 2026]:
+		var previous: Array[Dictionary] = []
+		for day: int in range(1, from + 40):
+			var board := GemOrders.board(seed_value, day)
+			for slot: int in board.size():
+				var order: Dictionary = board[slot]
+				var start := int(order.id.get_slice("/", 1))
+				if order.gem == "emerald" and start < from:
+					return "An emerald order was posted on day %d." % start
+				later = later or order.gem == "emerald"
+				if not previous.is_empty() and previous[slot].id != order.id:
+					if previous[slot].note == order.note:
+						return "A note came straight back on day %d." % day
+					if start >= from and start - int(GemOrders.data.duration) < from and order.gem != "emerald":
+						return "The whole list did not open on a late order."
+			previous = board
+	return "" if later else "Emerald was never ordered."
+
+
+## The most stones of `gem` a player can turn up on the farm and at the river while one
+## order is open: every ore pocket dug as soon as it grows, and all the day's grit heaps
+## on the river bank.
+static func early_supply(gem: String) -> float:
+	var days := float(GemOrders.data.duration)
+	var tries := {Gems.POCKET_PLACE: days * OrePocket.COUNT / OrePocket.REGROW_DAYS,
+		GritSieve.RIVER: days * GritSieve.COUNT}
+	var expected := 0.0
+	for place: String in GemOrders.data.early_places:
+		var total := 0.0
+		for other: Dictionary in Gems.data().gems.values():
+			total += float(other.places.get(place, 0))
+		expected += tries[place] * Gems._chance(place) / 100.0 \
+			* float(Gems.data().gems[gem].places.get(place, 0)) / total
+	return expected
+
+
+func test_early_orders_ask_for_stones_that_turn_up() -> String:
+	const FLOOR := 0.9
+	# Ruby and cat's-eye come only from the farm's ore pockets and turn up about as seldom
+	# as emerald did. They are held at what they have now until that is decided.
+	const SELDOM := {"ruby": 0.49, "cats_eye": 0.49}
+	for rows: Array in GemOrders.data.orders.values():
+		for order: Dictionary in rows:
+			var supply := early_supply(order.gem)
+			if not order.get("late", false) and supply < SELDOM.get(order.gem, FLOOR):
+				return "An early order asks for %s, with %.2f expected while it is open." % [order.gem, supply]
+	return "" if early_supply("emerald") < FLOOR else "The floor no longer tells emerald apart."
+
+
+func test_fills_end_at_a_new_day_on_host_and_guest() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var copy: GameStateScript = guest.commands.state
+		var who: String = copy.local_player_id
+		var order: Dictionary = GemOrders.board(farm.world_seed, GameClock.get_day_index())[0]
+		farm.gem_orders_filled = {order.id: who}
+		farm.gem_pouch_changed.emit()
+		_now += 1000000
+		_host_sync.tick(_now)
+		if not _both(func() -> bool: return copy.gem_orders_filled == {order.id: who}):
+			return "The filled order did not reach the guest."
+		GameClock.elapsed_days += float(order.days)
+		farm._on_day_started(GameClock.get_day_index())
+		if not farm.gem_orders_filled.is_empty():
+			return "The host kept an order that had ended."
+		_now += 1000000
+		_host_sync.tick(_now)
+		return "" if _both(func() -> bool: return copy.gem_orders_filled.is_empty()) else "The guest kept an order that had ended.")
+
+
 func test_refusals_and_wrong_name() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var who: String = guest.commands.state.local_player_id
@@ -166,11 +238,23 @@ func test_save_reload_old_save_and_bad_saves() -> String:
 		if not read.has("data") or farm.farm_from_dict(read.data.farm) != "" or farm.gem_orders_filled != {order.id: who}:
 			return "The filled order did not round-trip: %s" % read.get("problem", "")
 		var saved: Dictionary = read.data.farm
-		for bad: Variant in [[], {order.id: 2}, {order.id: "player_02"}, {"0/999": who},
-			{"0/3": who}, {"3/0": who}, {order.id: "manager"}, {"0/0": who, "1/-2": who, "2/-4": who, "2/1": who}]:
+		for bad: Variant in [[], {order.id: 2}, {order.id: "player_02"}, {"-1/0": who}, {"00/0": who},
+			{order.id: "manager"}, {"0/0": who, "1/-2": who, "2/-4": who, "2/1": who}]:
 			var broken := saved.merged({"gem_state": {GemOrders.KEY: bad}}, true)
 			if farm.farm_from_dict(broken) == "" or farm.gem_orders_filled != {order.id: who}:
 				return "A bad saved fill passed or changed the board: %s" % str(bad)
+			snapshot.farm = broken
+			if SaveGame.from_file_bytes(SaveGame.to_file_bytes(snapshot), "Test").has("data"):
+				return "A save with a bad fill was read: %s" % str(bad)
+		# A slot the data no longer has, a start off the rhythm and one after today.
+		for gone: String in ["3/0", "0/3", "0/999"]:
+			snapshot.farm = saved.merged({"gem_state": {GemOrders.KEY: {order.id: who, gone: who}}}, true)
+			var changed := SaveGame.from_file_bytes(SaveGame.to_file_bytes(snapshot), "Test")
+			if not changed.has("data"):
+				return "A save from another schedule was refused: %s" % changed.get("problem", "")
+			farm.gem_orders_filled = {}
+			if farm.farm_from_dict(changed.data.farm) != "" or farm.gem_orders_filled != {order.id: who}:
+				return "An off-schedule fill was not dropped: %s" % gone
 		GameClock.elapsed_days += float(GemOrders.data.duration)
 		if farm.farm_from_dict(saved) != "" or not farm.gem_orders_filled.is_empty():
 			return "An expired order survived a load."

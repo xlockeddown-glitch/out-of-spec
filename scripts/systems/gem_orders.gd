@@ -21,9 +21,16 @@ static func board(seed_value: int, day: int) -> Array[Dictionary]:
 		var start: int = period * duration - offset
 		var kind: String = kinds[slot]
 		var choices: Array = data.orders[kind]
+		# Late orders sit last in their list, so the early ones are its first part.
+		var early: int = choices.filter(func(order: Dictionary) -> bool: return not order.get("late", false)).size()
 		var stream := ZoneDepth.stream(seed_value, "gem_orders", slot, 0)
 		# A seeded starting point keeps each person's note off the board for a full rotation.
-		var pick := posmod(period + ZoneDepth.draw(stream, 0, choices.size()), choices.size())
+		var pick := posmod(period + ZoneDepth.draw(stream, 0, early), early)
+		# The first period that starts on or after from_day opens the whole list, on a late
+		# order, so the note that was just up can't come back at the change.
+		var first_late := ceili(float(int(data.from_day) + offset) / duration)
+		if period >= first_late:
+			pick = posmod(period - first_late + early + ZoneDepth.draw(stream, 1, maxi(choices.size() - early, 1)), choices.size())
 		orders.append(choices[pick].merged({
 			"id": "%d/%d" % [slot, start], "kind": kind,
 			"days": start + duration - day, "bonus": float(data.bonus[kind])
@@ -117,7 +124,9 @@ static func expire(farm: Node, day: int, tell: bool = true) -> void:
 			farm.gem_pouch_changed.emit()
 
 
-static func state_problem(saved: Variant, day: int) -> String:
+## Only the shape is checked. An entry the present schedule has no place for is dropped by
+## current_fills, so that changing the data never makes a farm unloadable.
+static func state_problem(saved: Variant) -> String:
 	if not saved is Dictionary or saved.size() > int(data.save_cap):
 		return "has filled orders that are not a short dictionary."
 	for id: Variant in saved:
@@ -128,18 +137,24 @@ static func state_problem(saved: Variant, day: int) -> String:
 		var slot := int(id.get_slice("/", 0))
 		var start := int(id.get_slice("/", 1))
 		var number := int(who.trim_prefix("player_"))
-		if id != "%d/%d" % [slot, start] or slot < 0 or slot >= data.offsets.size() \
-				or number < 1 or who != "player_%d" % number:
+		if id != "%d/%d" % [slot, start] or slot < 0 or number < 1 or who != "player_%d" % number:
 			return "has a filled order with an invalid order or player id."
-		var offset: int = int(data.offsets[slot])
-		if start < -offset or start > mini(day, int(data.max_day)) or (start + offset) % int(data.duration) != 0:
-			return "has a filled order with an invalid date."
 	return ""
+
+
+## Whether the order `id` is on the board on `day`, as the data has the schedule now.
+static func is_open(id: String, day: int) -> bool:
+	var slot := int(id.get_slice("/", 0))
+	if slot >= data.offsets.size():
+		return false
+	var start := int(id.get_slice("/", 1))
+	var duration := int(data.duration)
+	return posmod(start + int(data.offsets[slot]), duration) == 0 and start <= day and start > day - duration
 
 
 static func current_fills(saved: Dictionary, day: int) -> Dictionary:
 	var current := {}
 	for id: String in saved:
-		if int(id.get_slice("/", 1)) + int(data.duration) > day:
+		if is_open(id, day):
 			current[id] = saved[id]
 	return current

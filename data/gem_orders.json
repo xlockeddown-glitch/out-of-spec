@@ -1,5 +1,5 @@
 {
-  "_about": "Farm pockets and river grit are available on the starting farm. Orders never require a mine or expedition trip. Weight asks run from 1.5 to 1.8 carats after cutting, which a 3 carat rough stone can keep even on a bright cut. Quality asks use visible cut grades attainable on either cut style. The green density split lies between the two river gems. The listed measurement gem documents a liked, locally obtainable example, and the measured density decides acceptance.",
+  "_about": "Farm pockets and river grit are available on the starting farm. Orders never require a mine or expedition trip. Early orders need only stones commonly found on the farm and at the river. Emerald orders (marked late) start with the first note posted on or after from_day, when a farm has had time to put some emerald aside or has reached the caves. Late orders sit last in their list. Weight asks run from 1.5 to 1.8 carats after cutting, which a 3 carat rough stone can keep even on a bright cut. Quality asks use visible cut grades attainable on either cut style. The green density split lies between the two river gems. The listed measurement gem documents a liked, locally obtainable example, and the measured density decides acceptance.",
   "duration": 5,
   "offsets": [
     0,
@@ -7,7 +7,7 @@
     4
   ],
   "save_cap": 3,
-  "max_day": 1000000000,
+  "from_day": 40,
   "prospecting_xp": 12,
   "bonus": {
     "name": 1.6,
@@ -66,7 +66,8 @@
         "person": "Lin",
         "gem": "emerald",
         "note": "I would like to set it beside my seedlings. I am keeping a record of how their green changes as they grow.",
-        "min_tenths": 18
+        "min_tenths": 18,
+        "late": true
       }
     ],
     "quality": [
@@ -95,12 +96,6 @@
         "min_grade": 75
       },
       {
-        "person": "Rick",
-        "gem": "emerald",
-        "note": "I'd like to set it on the pump house sill. The afternoon sun comes right through that window.",
-        "min_grade": 60
-      },
-      {
         "person": "Desmond",
         "gem": "tidestone",
         "note": "I'd like something to look at when the meeting runs long. A good cut will let me see the wave from my chair.",
@@ -117,45 +112,16 @@
         "gem": "dustrose",
         "note": "I want to add it to the tray at the mine office. People sometimes miss the petals until they see a good cut.",
         "min_grade": 75
+      },
+      {
+        "person": "Rick",
+        "gem": "emerald",
+        "note": "I'd like to set it on the pump house sill. The afternoon sun comes right through that window.",
+        "min_grade": 60,
+        "late": true
       }
     ],
     "measurement": [
-      {
-        "person": "Lin",
-        "gem": "emerald",
-        "note": "I am making a tray of green samples for the class. I would like the children to sort them by density after they sort them by color.",
-        "color": "green",
-        "rough": "Rough green stone",
-        "density": 285,
-        "above": false
-      },
-      {
-        "person": "Rick",
-        "gem": "emerald",
-        "note": "I'm setting samples from the river beside the pump. I'd like to show what we found when we weighed them.",
-        "color": "green",
-        "rough": "Rough green stone",
-        "density": 285,
-        "above": false
-      },
-      {
-        "person": "Lin",
-        "gem": "emerald",
-        "note": "I am writing labels for the samples on my shelf. Please weigh this one before you bring it in.",
-        "color": "green",
-        "rough": "Rough green stone",
-        "density": 285,
-        "above": false
-      },
-      {
-        "person": "Rick",
-        "gem": "emerald",
-        "note": "I'm putting together a little river display for the waiting room. I'd like a green sample with its weight written down.",
-        "color": "green",
-        "rough": "Rough green stone",
-        "density": 285,
-        "above": false
-      },
       {
         "person": "Odile",
         "gem": "tidestone",
@@ -191,6 +157,46 @@
         "rough": "Rough green stone",
         "density": 285,
         "above": true
+      },
+      {
+        "person": "Lin",
+        "gem": "emerald",
+        "note": "I am making a tray of green samples for the class. I would like the children to sort them by density after they sort them by color.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": false,
+        "late": true
+      },
+      {
+        "person": "Rick",
+        "gem": "emerald",
+        "note": "I'm setting samples from the river beside the pump. I'd like to show what we found when we weighed them.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": false,
+        "late": true
+      },
+      {
+        "person": "Lin",
+        "gem": "emerald",
+        "note": "I am writing labels for the samples on my shelf. Please weigh this one before you bring it in.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": false,
+        "late": true
+      },
+      {
+        "person": "Rick",
+        "gem": "emerald",
+        "note": "I'm putting together a little river display for the waiting room. I'd like a green sample with its weight written down.",
+        "color": "green",
+        "rough": "Rough green stone",
+        "density": 285,
+        "above": false,
+        "late": true
       }
     ]
   }

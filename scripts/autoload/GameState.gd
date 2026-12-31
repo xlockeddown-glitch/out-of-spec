@@ -2935,7 +2935,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "'curios' %s" % CurioCase.curios_problem(data["curios"])
 	if Gems.state_problem(data.get("gem_state", {})) != "":
 		return "'gem_state' %s" % Gems.state_problem(data["gem_state"])
-	var order_problem := GemOrders.state_problem(data.get("gem_state", {}).get(GemOrders.KEY, {}), GameClock.get_day_index() if now == null else floori(float(now)) + 1)
+	var order_problem := GemOrders.state_problem(data.get("gem_state", {}).get(GemOrders.KEY, {}))
 	if order_problem != "":
 		return "'gem_state' %s" % order_problem
 	if CurioCase.boasts_problem(data.get("boasts", {})) != "":

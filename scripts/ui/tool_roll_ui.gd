@@ -188,9 +188,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			open()
 		return
-	if QuestsUI.other_panel_open(get_tree(), self):
-		return
-	if toggled or event.is_action_pressed(&"ui_cancel"):
+	# Under another panel the roll stays open, but still lets nothing through to the farm.
+	if (toggled or event.is_action_pressed(&"ui_cancel")) and not QuestsUI.other_panel_open(get_tree(), self):
 		close()
 		get_viewport().set_input_as_handled()
 	# As in SkillsUI: no key or pad press reaches the farm behind the roll.
@@ -405,6 +404,11 @@ func _refresh() -> void:
 		for button: Button in _tab_buttons.values():
 			button.focus_neighbor_bottom = button.get_path_to(_close_button)
 		_close_button.focus_neighbor_top = _close_button.get_path_to(tab_button)
+	# The footer's two buttons stand apart, so say that left and right go between them.
+	_close_button.focus_neighbor_left = _close_button.get_path_to(_gem_orders_button) if _gem_orders_button.visible else NodePath()
+	_gem_orders_button.focus_neighbor_right = _gem_orders_button.get_path_to(_close_button)
+	_gem_orders_button.focus_neighbor_top = _gem_orders_button.get_path_to(
+		_close_button.get_node(_close_button.focus_neighbor_top))
 
 
 func _slot_node(item: Dictionary) -> PanelContainer:
