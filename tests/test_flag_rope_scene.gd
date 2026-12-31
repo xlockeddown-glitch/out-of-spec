@@ -218,6 +218,55 @@ func test_the_card_and_its_keys_fit_beside_the_phone() -> String:
 			return "%s: %s" % [size, why]
 	return ""
 
+func test_the_card_fits_at_nanas_chair() -> String:
+	var root := _tree.root
+	var window := [root.size, root.content_scale_size]
+	var why := ""
+	for size: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720)]:
+		var guide := preload("res://tests/test_quest_guide.gd").new()
+		why = await guide._on_farm(func(farm: Node, _guide: QuestGuide) -> String:
+			root.size = size
+			root.content_scale_size = GameSettings.units_for(size)
+			Offers._done(GameState, EchoCase.QUEST_ID)
+			Offers._before_rope(GameState)
+			GameState.side_quests()
+			GameState.second_state[EchoCase.KEY] = EchoCase.clean().merged({"entered": true, "found": 0, "met": true, "home": true}, true)
+			guide._stand(EchoCase.NANA_AT)
+			await guide._settle()
+			await _press_interact()
+			var page := _card(farm)
+			if page == null:
+				return "The key did not open the card."
+			var problem := _page_fits(page, "offer")
+			if problem != "" or not await _press(page, Q.line("take")):
+				return problem if problem != "" else "Could not take the rope."
+			return _page_fits(page, "asked"))
+		root.size = window[0]
+		root.content_scale_size = window[1]
+		if why != "":
+			return "%s: %s" % [size, why]
+	return ""
+
+## Whether the card is on the screen, clear of the phone, with keys big enough to tap.
+func _page_fits(page: SideCardUI, at: String) -> String:
+	var px: Vector2 = Vector2(_tree.root.size) / _tree.root.get_visible_rect().size
+	var panel: Rect2 = page._shell.panel.get_global_rect()
+	if not _tree.root.get_visible_rect().encloses(panel):
+		return "The card at '%s' runs off the screen: %s" % [at, panel]
+	for hud: Control in _tree.root.find_children("*", "FieldPhoneHUD", true, false):
+		if hud.is_visible_in_tree() and panel.intersects(hud.get_global_rect()):
+			return "The card at '%s' lies over the phone: %s" % [at, panel]
+	var view: Rect2 = page._scroll.get_global_rect()
+	for button: Button in page.find_children("*", "Button", true, false):
+		var box := button.get_global_rect()
+		if not button.is_visible_in_tree():
+			continue
+		if minf(box.size.x * px.x, box.size.y * px.y) < KEY_PX - 0.01:
+			return "'%s' is only %s px." % [button.text, box.size * px]
+		if page._scroll.is_ancestor_of(button) and not view.grow(1).encloses(box):
+			return "'%s' at '%s' is out of view." % [button.text, at]
+	return ""
+
 func _card_fits(scene: Node) -> String:
 	var phone: Control = null
 	for hud: Control in _tree.root.find_children("*", "FieldPhoneHUD", true, false):
@@ -225,7 +274,6 @@ func _card_fits(scene: Node) -> String:
 			phone = hud
 	if phone == null:
 		return "The phone is not out."
-	var px: Vector2 = Vector2(_tree.root.size) / _tree.root.get_visible_rect().size
 	for row: Array in [["asked", 0, 0], ["hung", 0, 0], ["hung", 3 | Q.HINT, Q.COUNT], ["why", 3, 0], ["why", 3 | Q.HINT, 300], ["worked", 3, 0]]:
 		GameState.side_state[ID].merge({"stage": row[0], "found": row[1], "value": float(row[2])}, true)
 		scene._use_hub({"kind": ID, "id": ""})
@@ -233,18 +281,9 @@ func _card_fits(scene: Node) -> String:
 		var page := _card(scene)
 		if page == null:
 			return "There is no card."
-		var panel: Rect2 = page._shell.panel.get_global_rect()
-		if panel.intersects(phone.get_global_rect()) or not _tree.root.get_visible_rect().encloses(panel):
-			return "The card at '%s' lies over the phone or off the screen: %s" % [row[0], panel]
-		var view: Rect2 = page._scroll.get_global_rect()
-		for button: Button in page.find_children("*", "Button", true, false):
-			var box := button.get_global_rect()
-			if not button.is_visible_in_tree():
-				continue
-			if minf(box.size.x * px.x, box.size.y * px.y) < KEY_PX - 0.01:
-				return "'%s' is only %s px." % [button.text, box.size * px]
-			if page._scroll.is_ancestor_of(button) and not view.grow(1).encloses(box):
-				return "'%s' at '%s' is out of view." % [button.text, row[0]]
+		var problem := _page_fits(page, row[0])
+		if problem != "":
+			return problem
 		page.free()
 		await _settle(2)
 	return ""

@@ -264,6 +264,48 @@ func test_each_action_needs_its_own_place() -> String:
 				return "Accepted %s from the farm at '%s'." % [task[1], row.stage]
 		return "")
 
+## How far along the posts from the hatch a stitch of the rope lies.
+static func _along(corners: Array[Vector3], p: Vector3) -> float:
+	var best := INF
+	var at := 0.0
+	var before := 0.0
+	for i: int in corners.size() - 1:
+		var near := Geometry3D.get_closest_point_to_segment(p, corners[i], corners[i + 1])
+		if near.distance_to(p) < best:
+			best = near.distance_to(p)
+			at = before + corners[i].distance_to(near)
+		before += corners[i].distance_to(corners[i + 1])
+	return at
+
+func test_the_red_stretch_is_as_long_as_the_posts_nana_measured() -> String:
+	var saved: int = GameState.world_seed
+	var seen: Dictionary = {}
+	var why := ""
+	for world: int in range(1, 100):
+		var plan := ZoneDepth.hub_variant(ZONE, world)
+		if seen.has(plan):
+			continue
+		seen[plan] = true
+		GameState.world_seed = world
+		var rope := PolarHub.Rope.new()
+		rope._build("knot")
+		var corners: Array[Vector3] = rope._corners()
+		var red := 0.0
+		var gold := INF
+		for i: int in rope._poses.size():
+			var size := rope._poses[i].basis.get_scale()
+			if absf(size.x - 0.15) > 0.001 or absf(size.z - 0.14) > 0.001:
+				continue
+			if rope._colors[i] == PolarHub.Rope.RED:
+				red = maxf(red, _along(corners, rope._poses[i].origin))
+			elif rope._colors[i] == PolarHub.Rope.GOLD:
+				gold = minf(gold, _along(corners, rope._poses[i].origin))
+		rope.free()
+		if absf(red - Q.span()) > 0.2 or absf(gold - Q.span()) > 0.2:
+			why = "In layout %d the red ends at %.2f m and the gold starts at %.2f m, not %.2f." % [plan, red, gold, Q.span()]
+	GameState.world_seed = saved
+	return why if seen.size() == PolarDepth.HUB_PLANS.size() else "Missed a hub layout."
+
 func test_flags_follow_open_snow_to_every_rack() -> String:
 	var saved: int = GameState.world_seed
 	var seen: Dictionary = {}
