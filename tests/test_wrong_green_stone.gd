@@ -353,7 +353,7 @@ func test_a_page_that_closes_with_its_room_opens_nothing() -> String:
 	# A deferred call that cannot be made is an engine error, which the runner does not count.
 	var log := Failed.new()
 	OS.add_logger(log)
-	for way: String in ["wrong stone", "winter", "umbra card", "umbra talk", "strip", "bench", "quest", "posy", "ferro"]:
+	for way: String in ["wrong stone", "winter", "umbra card", "umbra talk", "strip", "bench", "quest", "posy", "ferro", "soup"]:
 		var room := Node.new()
 		var page: Node = null
 		if way.begins_with("umbra"):
@@ -362,6 +362,9 @@ func test_a_page_that_closes_with_its_room_opens_nothing() -> String:
 			page = UmbraStripUI.new()
 		elif way in ["posy", "ferro"]:
 			page = GroundfallUI.new()
+		elif way == "soup":
+			page = SideCardUI.new()
+			page._paper = {"title": "", "text": ""}
 		tree.root.add_child(room)
 		if way in ["bench", "quest"]:
 			page = ConversationUI.new()
@@ -380,6 +383,12 @@ func test_a_page_that_closes_with_its_room_opens_nothing() -> String:
 			"quest": page._to_umbra_quest()
 			"posy": page._ask_posy(PeaLampQuest.open_home)
 			"ferro": page._ask_ferro(TankQuest.ID, TankQuest.card)
+			"soup":
+				var house := QuietHouseRoom.new()
+				house._scene = WalkAreaScene.new()
+				house._soup(page)
+				house._scene.free()
+				house.free()
 		room.free()
 		await tree.process_frame
 		await tree.process_frame
