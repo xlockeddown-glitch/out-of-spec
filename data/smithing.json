@@ -11,6 +11,9 @@
     "strikes": 3, "strike_cooling": 4, "crossing_s": 1.1, "sweet_share": 0.2,
     "pumps_per_s": 1.6, "burst_s": 0.48
   },
+  "setting": {
+    "slide_s": 0.85, "flash_s": 0.48, "gap": 1.35, "turn": 0.55, "period_s": 9.0, "tilt": -0.48, "margin": 1.25
+  },
   "shape_xp_bonus": 0.25,
   "reforge_inputs": { "stone": 1 },
   "reforge_xp_per_day": 3,
