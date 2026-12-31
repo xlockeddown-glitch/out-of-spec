@@ -8,8 +8,12 @@ from cute972_carat_balance import Balance, ICE, RUBY
 from glb_joints import _read, _write
 from prop497_kit import FRONT, OUT, SIDE, ball, hoop, pill, plate, rgb, rings, sweep, turned, unit
 
-BLUE = "#2164A4"
+BLUE = "#247BCC"
 BOWL = np.array([-1.91, 5, -.48])
+PLUM = "#662556"
+LAP = np.array([1.10, 6, -.27])
+PIVOT = np.array([2.79, 7.85, .34])
+TILT = turned(-pi/4, 2)
 
 
 class WashBench(Balance):
@@ -32,11 +36,19 @@ class WashBench(Balance):
         self.lathe(BLUE, [(1.255, .89), (1.32, .94), (1.32, 1.01), (1.27, 1.05),
                           (1.2, 1.04), (1.16, .99), (1.19, .93)], BOWL, sides=24, e=0, finish="gloss")
         self.lathe("#49C6DB", [(1.245, .73), (1.26, .79)], BOWL, sides=24, e=0, finish="gloss")
+        # Tiny blue lozenges follow the flare of the bowl below the stripe.
+        p = np.array([[0, .39, 1.096], [.12, .56, 1.194], [0, .69, 1.234], [-.12, .56, 1.194]])
+        for i in range(12):
+            rot = turned(i*pi/6)
+            self.put(BLUE, (BOWL + p @ rot.T, np.tile(rot @ unit(np.array([0, -.43, 1])), (4, 1)),
+                            [[0, 1, 3], [3, 1, 2]]), "gloss")
         # A clear pool with a darker meniscus, two arcs of reflected light and tiny foam domes.
-        self.lathe("#04B5BA", [(1.18, .85), (1.1, .81), (.78, .81), (0, .81)],
-                   BOWL, sides=24, e=0, finish="water",
-                   tint=lambda p, n: rgb("#03AAA9") + np.maximum(0, 1-(p[:, 0:1]+1.91)**2
-                                                               -(p[:, 2:3]+.48)**2)*rgb("#60A29A"))
+        def pool(p, n):
+            depth = np.maximum(0, 1 - ((p - BOWL)[:, [0, 2]]**2).sum(1))
+            return rgb("#00B9CB") + depth[:, None]*rgb("#3897B1")
+
+        self.lathe(TEAL, [(1.18, .85), (1.1, .81), (.78, .81), (0, .81)],
+                   BOWL, sides=24, e=0, finish="water", tint=pool)
         for r, arc in [(.94, (2.65, 3.88)), (.78, (.32, 1.15))]:
             self.put(ICE, hoop(BOWL + [0, .811, 0], r, .019, n=7, sides=4, arc=arc), "gloss")
         for x, z, r in [(-.47, .56, .165), (-.22, .62, .08), (-.6, .31, .066),
@@ -44,8 +56,8 @@ class WashBench(Balance):
             at = BOWL + [x, .811, z]
             self.lathe(ICE, r*np.array([(1, 0), (.92, .51), (.62, .84), (0, 1)]),
                        at, sides=8, finish="gloss", e=0,
-                       tint=lambda p, n: rgb("#71E6EE") + n[:, 1:2]**2*rgb("#AF4949"))
-            self.put("#FFFFFF", ball(at + r*np.array([-.36, .82, .4]), (.24*r,)*3, 4, 5), "gloss")
+                       tint=lambda p, n: rgb("#98FFFF") - n[:, 1:2]**2*rgb("#84A05E"))
+            self.put("#FFFFFF", ball(at + r*np.array([-.36, .82, .4]), (.29*r,)*3, 4, 5), "gloss")
 
     def brush(self):
         # A folded coral cloth with two woven stripes, just askew on the bench.
@@ -70,13 +82,15 @@ class WashBench(Balance):
                    head, along, 10, "metal", 0)
 
 
-PLUM = "#522049"
-LAP = np.array([1.10, 6, -.27])
-PIVOT = np.array([2.79, 7.85, .34])
-TILT = turned(-pi/4, 2)
-
-
 class Wheel(Balance):
+    def bake(self):
+        super().bake()
+        # A narrow reflected window on the turned brass, visible from either aisle.
+        for _, finish, pos, normal, _, color in self.bits:
+            if finish == "metal" and pos[:, 1].max() > 5.95:
+                light = (normal[:, 0] * .56 + abs(normal[:, 2]) * .83).clip(0, 1)**16
+                color[:] = (color + light[:, None]*[.18, .46, .63]).clip(0, 1)
+
     def lap(self):
         # Plum lacquer over a low brass plinth, with a narrow gold pinstripe.
         for y, w, d, h, color in [(5, 3.44, 3.02, .16, INK), (5.11, 3.46, 3.04, .1, GOLD),
@@ -87,9 +101,11 @@ class Wheel(Balance):
             (INK, [(.83, -.42), (.92, -.37), (.92, -.25)]),
             (GOLD, [(.9, -.33), (1.29, -.29), (1.34, -.25), (1.34, -.18)]),
             (TEAL, [(1.3, -.21), (1.36, -.19), (1.36, -.055), (1.33, -.018)]),
-            ("#89FBF1", [(1.35, -.065), (1.36, -.035), (1.32, 0), (1.25, 0)]),
-            ("#28C4B9", [(1.27, 0), (.93, 0), (.26, 0)])]:
+            ("#89FBF1", [(1.35, -.065), (1.36, -.035), (1.32, 0), (1.25, 0)])]:
             self.lathe(color, profile, LAP, sides=32, e=0, finish="metal" if color == GOLD else "gloss")
+        # Two bright sectors of the brushed face, fading toward the spindle.
+        self.lathe(TEAL, [(1.25, 0), (.93, 0), (.26, 0)], LAP, sides=32, e=0, finish="gloss",
+                   tint=lambda p, n: rgb("#03B7B2") + ((p[:, 0:1]-LAP[0])*.8)**4*rgb("#5AFECB"))
         # Fine radial cuts in the lap and a stepped spindle.
         for i in range(10):
             p = LAP + np.array([[.31, .003, 0], [1.21, .003, -.024], [1.21, .003, .024]]) @ turned(i*pi/5).T
@@ -125,9 +141,11 @@ class Wheel(Balance):
         for i in range(1, 36):
             h = .26 if i % 3 == 0 else .13
             w = .023 if i % 3 == 0 else .013
-            mark = np.array([[x, r, -.185] for x, r in [(-w, 1.09), (w, 1.09), (w, 1.09-h), (-w, 1.09-h)]])
-            p = PIVOT + mark @ turned(i*pi/36, 2).T
-            self.put(RUBY if i == 27 else INK, (p, np.tile([0, 0, 1], (4, 1)), [[0, 1, 2], [0, 2, 3]]))
+            for side in (-1, 1):
+                z = -.27 + side*.085
+                mark = np.array([[-w, 1.09, z], [w, 1.09, z], [w, 1.09-h, z], [-w, 1.09-h, z]])
+                p = PIVOT + mark @ turned(i*pi/36, 2).T
+                self.put(RUBY if i == 27 else INK, (p, np.tile([0, 0, side], (4, 1)), [[0, 1, 2], [0, 2, 3]]))
 
     def arm(self):
         # The quill passes in front of the scale, with the dop at its lower left end.
@@ -150,23 +168,43 @@ class Wheel(Balance):
                     n = unit(np.cross(p[1]-p[0], p[2]-p[0]))
                     if not n.any():
                         continue
-                    color = self.rng.choice(["#940632", RUBY, "#FF1843", "#FF5071", "#BD073A"])
-                    if n @ [-.48, .39, .79] > .92:
+                    color = self.rng.choice(["#940632", RUBY, "#FF1843", "#FF6581", "#FF2444"])
+                    if n @ [-.48, .39, .79] > .92 or n @ [.3, .63, .74] > .98:
                         color = "#FFDDC9"
                     self.put(color, (center+p, np.tile(n, (3, 1)), [[0, 1, 2]]), "gloss")
 
     def block(self):
         # The polished reference face rises one unit for each unit across.
-        outline = [(0, 0), (.94, 0), (.94, .94)]
+        outline = np.array([(.03, .03), (.05, 0), (.91, 0), (.94, .03), (.94, .89), (.91, .91)])
         at = (2.04, 5, 1.62)
-        self.put("#9DBACE", plate(outline, -.27, .27, .049, at=at), "metal")
-        self.put("#DAF4FF", plate(outline, .26, .3, .035, at=at), "metal")
+        for side in (-1, 1):
+            rot = np.diag([1, 1, side])
+            self.put("#669BD6", plate(outline, 0, .29, .037, rot, at), "metal")
+            self.put("#CCFFFF", plate(.78*outline + [.14, .069], .289, .3, .01, rot, at), "metal")
+        # Reflections across the polished slope.
+        sheen = [(.04, "#82BCEA"), (.26, ICE), (.32, "#B7DBFF"), (.52, "#6098CE"),
+                 (.74, "#E0FFFF"), (.9, "#A8CCFF")]
+        for (low, dark), (high, light) in zip(sheen, sheen[1:]):
+            p = np.array([[x, x+.004, z] for x in (low, high) for z in (-.246, .246)])
+            n = np.tile(unit(np.array([-1, 1, 0])), (4, 1))
+            colors = np.repeat([rgb(dark), rgb(light)], 2, axis=0)
+            self.put(ICE, (p + at, n, [[0, 1, 2], [2, 1, 3]]), "metal", tint=lambda p, n: colors)
 
 
 def save(model, budget):
     model.write(most=budget)
     path = OUT / (model.name + ".glb")
     doc, blob = _read(path)
+    # As on the rough gems, share the first material across two surfaces so
+    # the importer enables vertex colors. Split off one quad without copying it.
+    surfaces = doc["meshes"][0]["primitives"]
+    first = surfaces[0]
+    indices = doc["accessors"][first["indices"]]
+    assert indices["componentType"] == 5123 and indices["count"] > 6
+    surfaces.insert(0, {**first, "indices": len(doc["accessors"])})
+    doc["accessors"].append({**indices, "count": 6})
+    indices["byteOffset"] = 12
+    indices["count"] -= 6
     for mat in doc["materials"]:
         if mat["name"] == "metal":
             mat["pbrMetallicRoughness"]["metallicFactor"] = .16
