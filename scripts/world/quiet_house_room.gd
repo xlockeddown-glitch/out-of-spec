@@ -99,6 +99,7 @@ func build(scene: WalkAreaScene) -> void:
 	_door(scene.area.cell_to_world(scene.area.hatch_cell))
 	_after()
 	DailyDialProp.put(_lounge, "quiet_warm")
+	_lounge.add_child(preload("res://scripts/world/silver_bowl.gd").new())
 	_lamps()
 	_into = _shelter
 	_build_shelter()
