@@ -67,7 +67,7 @@ func test_an_old_save_loads_with_the_new_skills_at_zero_and_the_old_xp_kept() ->
 	gs.player_skill_xp = { ME: { "calibration": 500, "field_ops": 300, "agronomy": 40 } }
 	var data: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 	# A save from before slice 319 has none of its keys.
-	for key: String in ["_talked_on", "_built_paid", "_drive_m_left", "_walk_m_left"]:
+	for key: String in ["_talked_on", "_built_paid", "_travel_m_left"]:
 		if not data.erase(key):
 			_done(gs)
 			return "The fixture must start with %s to take it out." % key
@@ -81,6 +81,12 @@ func test_an_old_save_loads_with_the_new_skills_at_zero_and_the_old_xp_kept() ->
 				problem = "New skill %s must start at 0 XP." % id
 		if not other._talked_on.is_empty() or not other._built_paid.is_empty() or not other._walk_m_left.is_empty():
 			problem = "An old save starts the new records empty."
+	if problem == "":
+		data["_walk_m_left"] = { ME: 40.0 }
+		data["_drive_m_left"] = { ME: 20.0 }
+		problem = other.farm_from_dict(data)
+		if problem == "" and (other._walk_m_left != { ME: 40.0 } or other._drive_m_left != { ME: 20.0 }):
+			problem = "The two old distance records must carry over."
 	else:
 		problem = "An old save must load: %s" % problem
 	_done(other)
@@ -189,7 +195,9 @@ func test_bad_skill_records_are_refused() -> String:
 	var good: Dictionary = gs.farm_to_dict()
 	var problems: Array[String] = []
 	for bad: Array in [["_built_paid", { ME: { "stone:1,1": -1 } }], ["_built_paid", { ME: [1] }], ["_talked_on", { ME: { "lin": 1.5 } }],
-			["_walk_m_left", { ME: -1.0 }], ["_drive_m_left", { ME: INF }]]:
+			["_travel_m_left", { "walk": { ME: -1.0 }, "drive": {} }], ["_travel_m_left", { "walk": {}, "drive": { ME: INF } }],
+			["_travel_m_left", { "walk": {} }], ["_travel_m_left", { "walk": {}, "drive": [] }],
+			["_travel_m_left", { "walk": {}, "drive": {}, "swim": {} }], ["_travel_m_left", 5]]:
 		var data: Dictionary = good.duplicate(true)
 		data[bad[0]] = bad[1]
 		if gs.farm_dict_problem(data) == "":

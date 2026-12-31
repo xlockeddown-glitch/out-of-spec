@@ -104,7 +104,7 @@ func test_crawl_seams_give_one_stone_and_ice_none() -> String:
 	var why: String = Miner.mine(gs, "mine_crawl", crystal, ME)
 	var want: Dictionary = Gems.roll(SEED, "mine_crawl", crystal, day)
 	if why != "" or Gems.pouch(gs, ME) != [want]:
-		problem = "A crawl seam gave no stone: '%s' %s" % [why, gs.gem_pouch]
+		problem = "A crawl seam gave no stone: '%s' %s" % [why, gs.gem_state]
 	elif said != ["You found a %s. It's in your gem pouch." % Gems.rough(want.gem).to_lower()]:
 		problem = "The find was not told once: %s" % [said]
 	if problem == "":
@@ -122,7 +122,7 @@ func test_crawl_seams_give_one_stone_and_ice_none() -> String:
 					for offset: int in 20:
 						_set_day(1 + offset * 30)
 						Miner.mine(other, area, ice, ME)
-					if not other.gem_pouch.is_empty():
+					if not other.gem_state.is_empty():
 						problem = "Ice gave a stone."
 					other.free()
 	CoopWalkers.in_area = spots
@@ -169,12 +169,12 @@ func test_ore_pockets_give_a_stone_and_the_river_does_not() -> String:
 		problem = "" if why == "" and Gems.pouch(gs, ME) == [Gems.roll(SEED, Gems.POCKET_PLACE, spot, day)] else "A pocket gave no stone: '%s'" % why
 		break
 	if problem == "":
-		var before: Dictionary = gs.gem_pouch.duplicate(true)
+		var before: Dictionary = gs.gem_state.duplicate(true)
 		for day: int in 60:
 			_set_day(1 + day)
 			gs.found_pockets[Vector2i(day, 40)] = true
 			gs.pockets_changed.emit()
-		if gs.gem_pouch != before:
+		if gs.gem_state != before:
 			problem = "A found pocket with no dig gave a stone."
 	GameClock.elapsed_days = held
 	gs.free()
@@ -189,7 +189,7 @@ func test_a_full_pouch_says_so_and_the_ore_still_pays() -> String:
 	var said: Array[String] = []
 	gs.gem_notice.connect(func(words: String) -> void: said.append(words))
 	for i: int in Gems.limit():
-		gs.gem_pouch.get_or_add(ME, []).append(_stone("ruby", 8 + i))
+		gs.gem_state.get_or_add(ME, {}).get_or_add("stones", []).append(_stone("ruby", 8 + i))
 	Gems.saw(gs)
 	_set_day(_day_with("mine_crawl", crystal))
 	var ore: int = gs.crystal_ore
@@ -207,43 +207,37 @@ func test_a_full_pouch_says_so_and_the_ore_still_pays() -> String:
 
 func test_save_load_old_and_bad_saves() -> String:
 	var gs := _bare()
-	gs.gem_pouch = {ME: [_stone("ruby")], "player_2": [_stone("opal", 60, 1000)]}
-	gs.gem_missed = {ME: 2}
+	gs.gem_state = {ME: {"stones": [_stone("ruby")], "missed": 2}, "player_2": {"stones": [_stone("opal", 60, 1000)]}}
 	var saved: Dictionary = bytes_to_var(var_to_bytes(gs.farm_to_dict()))
 	var other := _bare()
 	var said: Array[String] = []
 	other.gem_notice.connect(func(words: String) -> void: said.append(words))
 	var problems: Array[String] = []
-	if other.farm_from_dict(saved) != "" or other.gem_pouch != gs.gem_pouch or other.gem_missed != gs.gem_missed:
+	if other.farm_from_dict(saved) != "" or other.gem_state != gs.gem_state:
 		problems.append("A save lost the pouch.")
 	var old: Dictionary = saved.duplicate(true)
-	old.erase("gem_pouch")
-	old.erase("gem_missed")
-	if other.farm_from_dict(old) != "" or not other.gem_pouch.is_empty():
+	old.erase("gem_state")
+	if other.farm_from_dict(old) != "" or not other.gem_state.is_empty():
 		problems.append("An old save must load with an empty pouch.")
 	var rows: Array = []
 	for change: Array in [["gem", "glass"], ["gem", 3], ["place", "moon"], ["carat_tenths", 0], ["carat_tenths", 2.5],
 			["clarity", 1001], ["clarity", -1], ["day", -1], ["day", INF], ["extra", 1]]:
 		var row: Dictionary = _stone("ruby")
 		row[change[0]] = change[1]
-		rows.append({ME: [row]})
+		rows.append({ME: {"stones": [row]}})
 	var long_list: Array = []
 	long_list.resize(Gems.MAX_SAVED_ROWS + 1)
 	long_list.fill(_stone("ruby"))
 	var crowd: Dictionary = {}
 	for i: int in Cooking.MAX_PLAYERS_SAVED + 1:
-		crowd["player_%d" % i] = []
-	rows.append_array([{ME: long_list}, crowd, {ME: "ruby"}, {ME: [7]}, {3: []}, []])
+		crowd["player_%d" % i] = {}
+	rows.append_array([{ME: {"stones": long_list}}, crowd, {ME: {"stones": "ruby"}}, {ME: {"stones": [7]}}, {ME: []},
+			{3: {}}, {"": {}}, [], {ME: {"missed": -1}}, {ME: {"missed": 1.5}}, {ME: {"polish": 1}}])
 	for bad: Variant in rows:
 		var data: Dictionary = saved.duplicate(true)
-		data["gem_pouch"] = bad
+		data["gem_state"] = bad
 		if other.farm_from_dict(data) == "":
 			problems.append("A bad pouch loaded: %s" % str(bad).left(90))
-	for bad: Variant in [{ME: -1}, {ME: 1.5}, []]:
-		var data: Dictionary = saved.duplicate(true)
-		data["gem_missed"] = bad
-		if other.farm_from_dict(data) == "":
-			problems.append("A bad missed count loaded: %s" % [bad])
 	if not said.is_empty():
 		problems.append("Loading told a find: %s" % [said])
 	gs.free()
@@ -272,7 +266,7 @@ func test_a_guest_finds_sees_and_sells_only_their_own() -> String:
 			return "The stone did not reach the guest."
 		if theirs_said.size() != 1 or not mine_said.is_empty():
 			return "Only the finder is told: %s %s" % [mine_said, theirs_said]
-		gs.gem_pouch[ME] = [_stone("ruby", 30)]
+		gs.gem_state[ME] = {"stones": [_stone("ruby", 30)]}
 		gs.gem_pouch_changed.emit()
 		var row: String = Gems.stamp(Gems.pouch(gs, friend)[0])
 		var value: int = Gems.price(Gems.pouch(gs, friend)[0])
@@ -280,16 +274,16 @@ func test_a_guest_finds_sees_and_sells_only_their_own() -> String:
 		if _works(guest, &"sell_gem", ["diner", 0, row]) == "":
 			return "A guest sold from afar."
 		_walk(friend, Fishing.DINER + Vector2.LEFT * 1.5)
-		if _works(guest, &"sell_gem", ["diner", 0, Gems.stamp(gs.gem_pouch[ME][0])]) == "" or gs.gem_pouch[ME].size() != 1:
+		if _works(guest, &"sell_gem", ["diner", 0, Gems.stamp(Gems.pouch(gs, ME)[0])]) == "" or Gems.pouch(gs, ME).size() != 1:
 			return "A guest sold the host's stone."
 		var credits: int = gs.credits
 		var said: String = _works(guest, &"sell_gem", ["diner", 0, row])
 		if said != "" or gs.credits != credits + value or not Gems.pouch(gs, friend).is_empty():
 			return "The sale failed: '%s'" % said
-		gs.gem_pouch[friend] = [_stone("opal", 11)]
+		gs.gem_state[friend] = {"stones": [_stone("opal", 11)]}
 		if _ask(guest, &"sell_gem", ["diner", 0, row]).get("reason") != Gems.STALE_TEXT or _ask(guest, &"sell_gem", ["diner", 3, row]).get("reason") != Gems.STALE_TEXT:
 			return "A stale sale was not refused plainly."
-		if gs.credits != credits + value or gs.gem_pouch[friend].size() != 1:
+		if gs.credits != credits + value or Gems.pouch(gs, friend).size() != 1:
 			return "A stale sale changed something."
 		var late: Node = _join()
 		if late == null:
@@ -307,16 +301,16 @@ func test_a_guest_finds_sees_and_sells_only_their_own() -> String:
 func _sent(copy: GameStateScript, farm: GameStateScript) -> bool:
 	_now += 1000000
 	_host_sync.tick(_now)
-	return _both(func() -> bool: return copy.gem_pouch == farm.gem_pouch)
+	return _both(func() -> bool: return copy.gem_state == farm.gem_state)
 
 
 func test_screens_never_name_the_gem_and_the_tab_fits() -> String:
-	var kept: Dictionary = GameState.gem_pouch.duplicate(true)
+	var kept: Dictionary = GameState.gem_state.duplicate(true)
 	var who: String = GameState.local_player_id
 	var rows: Array = []
 	for i: int in Gems.limit():
 		rows.append(_stone(IDS[i % IDS.size()], 24))
-	GameState.gem_pouch = {who: rows}
+	GameState.gem_state = {who: {"stones": rows}}
 	var problems: Array[String] = []
 	var shown: String = str(Notebook.held(GameState, who))
 	var tree := Engine.get_main_loop() as SceneTree
@@ -361,5 +355,5 @@ func test_screens_never_name_the_gem_and_the_tab_fits() -> String:
 		problems.append("Price differs by gem.")
 	if not shown.contains("2.4 carats") or not shown.contains("Rough green stone"):
 		problems.append("The stones are not listed.")
-	GameState.gem_pouch = kept
+	GameState.gem_state = kept
 	return "\n".join(problems)

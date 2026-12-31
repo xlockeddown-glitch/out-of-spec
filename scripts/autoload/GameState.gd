@@ -581,10 +581,9 @@ var chimes: Dictionary = {}
 signal curios_changed
 signal gem_pouch_changed
 signal gem_notice(words: String)
-## Player id -> rough stones { gem, carat_tenths, clarity, place, day }. Host-run, saved (SAVED_LATER: an old save loads {}).
-var gem_pouch: Dictionary = {}
-## Player id -> stones lost to a full pouch, so a guest can be told. Saved (SAVED_LATER).
-var gem_missed: Dictionary = {}
+## Player id -> { "stones": rough stones { gem, carat_tenths, clarity, place, day }, "missed": stones
+## lost to a full pouch, so a guest can be told }. Host-run, saved (SAVED_LATER: an old save loads {}).
+var gem_state: Dictionary = {}
 ## This screen's pouch size and missed count already told.
 var _gem_seen: Vector2i = Vector2i.ZERO
 var hullabaloo_finds_taken: Dictionary = {}
@@ -2497,13 +2496,13 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters", "pit_seep", "new_pockets", "pocket_pending",
 	"robot_proposals", "rejection_paid",
 	"fish_market", "fish_tired", "fishing_poles", "rides", "_ride_m_left", "ride_used", "built_rides", "diggers", "carts", "skip_day", "skip_records", "fetch_books", "pitch_book", "bottle_post", "sand_castles",
-	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_drive_m_left", "_walk_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
+	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on", "npc_moods", "npc_bonds", "_built_paid", "_travel_m_left", "lab_xp", "lab_areas_paid", "dug_paid",
 	"quest_state", "quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
 	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept", "one_use_held", "beacons_placed", "finds_taken", "rover_depth", "rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry", "zones_unlocked",
 	"exposure_tier", "exposure_calm_mornings", "tagged_instruments", "coffee_book", "coffee_truck",
 	"pairing_state", "last_molts", "line_state", "line_secret", "spider_care",
 	"own_moon",
-	"lamp_strings", "chimes", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "gem_pouch", "gem_missed", "hullabaloo_state",
+	"lamp_strings", "chimes", "hullabaloo_voucher", "hullabaloo_finds_taken", "curios", "boasts", "gem_state", "hullabaloo_state",
 	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed", "shuttle_trips", "player_loadouts", "pump_owned", "pools_drained", "valves_shut", "packs_wet", "camps_open", "camp_supplies", "mine_gate_open", "mine_props", "rooms_shored", "mine_fans", "air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked", "cold_since", "olympus_markers", "enclosure_origins", "strays_caught", "has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held", "deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken", "suit_rows", "suits_mended", "forage_taken", "survey_rows", "survey_total", "shopping_lists", "animals_met", "deimos_crates_opened", "odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day", "audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups", "survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes", "rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand", "rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state", "floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day", "badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations", "quests_known", "walk_areas", "walk_collectibles", "decor_found", "showpieces", "parts", "tools", "gear_condition", "rover_condition", "rover_repairs", "rover_grades", "upgrades_done", "recipes_known", "dishes_held", "fish_log", "fish_bags", "fish_paid", "fish_next_id", "player_pets", "hydro_trays", "trade_day", "trade_log", "prospect_log", "house_state", "layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank", "farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving",
 	"show_tarantulas", "stray_cases",
 	"vent_spider_lost_day", "pack_wrapped",
@@ -2529,6 +2528,7 @@ const NOT_SAVED: Array[String] = [
 	"walk_heaters", "_foraging", "_taming", "_pet_bag", "_mining", "_miners", "_pole_steps", "_cooking", "_chefs", "_fish_bites", "_fish_last_bite", "_angling", "_idea_choice", "_map_choice", "_tank_refused", "_coffee_tickets", "_coffee_shifts", "_last_shift", "_phone_shown", "_phone_shown_ahead", "_phone_times", "_phone_unread", "phone_replay_unread", "phone_replay_times", "phone_unread_log", "phone_unread_letter", "_phone_delivery_serial",
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
+	"_walk_m_left", "_drive_m_left",  # Views into _travel_m_left.
 	"_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
@@ -2884,10 +2884,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "'hullabaloo_finds_taken' %s" % CurioCase.taken_problem(data["hullabaloo_finds_taken"])
 	if CurioCase.curios_problem(data.get("curios", {})) != "":
 		return "'curios' %s" % CurioCase.curios_problem(data["curios"])
-	if Gems.pouch_problem(data.get("gem_pouch", {})) != "":
-		return "'gem_pouch' %s" % Gems.pouch_problem(data["gem_pouch"])
-	if Gems.missed_problem(data.get("gem_missed", {})) != "":
-		return "'gem_missed' %s" % Gems.missed_problem(data["gem_missed"])
+	if Gems.state_problem(data.get("gem_state", {})) != "":
+		return "'gem_state' %s" % Gems.state_problem(data["gem_state"])
 	if CurioCase.boasts_problem(data.get("boasts", {})) != "":
 		return "'boasts' %s" % CurioCase.boasts_problem(data["boasts"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
@@ -3363,11 +3361,18 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	for player: Variant in built:
 		if not player is String or not QuestEngine._text_to_counts(built[player]):
 			return "Invalid Building XP history."
-	for field: String in ["_drive_m_left", "_walk_m_left"]:
-		var distances: Dictionary = data.get(field, {})
+	# A save from before _travel_m_left holds the two records on their own.
+	var travel: Variant = data.get("_travel_m_left",
+			{"walk": data.get("_walk_m_left", {}), "drive": data.get("_drive_m_left", {})})
+	if not travel is Dictionary or travel.size() != 2:
+		return "Invalid distance records."
+	for way: String in ["walk", "drive"]:
+		var distances: Variant = travel.get(way)
+		if not distances is Dictionary:
+			return "Invalid distance records."
 		for player: Variant in distances:
 			if not player is String or not distances[player] is float or not is_finite(distances[player]) or distances[player] < 0.0:
-				return "Invalid distance in %s." % field
+				return "Invalid %s distance." % way
 	var counts: Dictionary = data.get("action_counts", {})
 	for player: Variant in counts:
 		if not player is String or typeof(counts[player]) != TYPE_DICTIONARY:
@@ -4154,6 +4159,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			unit.calibrated_by = str(DataManager.get_value(DRIFT_TABLE, "instruments/%s/calibrated_by" % id))
 	if not data.has("letters") and not part:
 		letters = Letters.from_log(phone_log)
+	if not data.has("_travel_m_left"):
+		_travel_m_left = {"walk": data.get("_walk_m_left", {}).duplicate(), "drive": data.get("_drive_m_left", {}).duplicate()}
 	# Migrate old saves once: one full spare can starts on the host's tractor.
 	# An old save had no racks. Only the host tractor gets the spare. A guest rover
 	# that already existed stays without one; a rover created later gets its own.
@@ -11348,13 +11355,15 @@ func _wear_by_distance(instrument_id: String, meters: float) -> void:
 		_note_exposure(false, GameClock.get_day_index(), not held)
 
 
-## Metres each driver has driven toward their next Driving XP (drive_distance's
-## per_m), saved with the farm.
-var _drive_m_left: Dictionary = {}
-
-
-## Metres each walker has covered toward their next Stamina XP.
-var _walk_m_left: Dictionary = {}
+## Metres covered toward the next XP, saved with the farm: "walk" is player id -> metres
+## toward Stamina, "drive" toward Driving (drive_distance's per_m).
+var _travel_m_left: Dictionary = {"walk": {}, "drive": {}}
+var _walk_m_left: Dictionary:
+	get:
+		return _travel_m_left["walk"]
+var _drive_m_left: Dictionary:
+	get:
+		return _travel_m_left["drive"]
 
 
 func add_ride_distance(meters: float, who: String) -> void:

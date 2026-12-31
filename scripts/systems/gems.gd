@@ -27,7 +27,11 @@ static func limit() -> int:
 
 
 static func pouch(farm: Node, who: String) -> Array:
-	return farm.gem_pouch.get(who, [])
+	return farm.gem_state.get(who, {}).get("stones", [])
+
+
+static func missed(farm: Node, who: String) -> int:
+	return int(farm.gem_state.get(who, {}).get("missed", 0))
 
 
 static func price(row: Dictionary) -> int:
@@ -77,20 +81,20 @@ static func find(farm: Node, place: String, spot: String, player_id: String) -> 
 	var row: Dictionary = roll(farm.world_seed, place, spot, GameClock.get_day_index())
 	if row.is_empty():
 		return
-	for held: Array in farm.gem_pouch.values():
-		if row in held:
+	for holder: String in farm.gem_state:
+		if row in pouch(farm, holder):
 			return
 	if pouch(farm, who).size() >= limit():
-		farm.gem_missed[who] = int(farm.gem_missed.get(who, 0)) + 1
+		farm.gem_state.get_or_add(who, {})["missed"] = missed(farm, who) + 1
 	else:
-		farm.gem_pouch.get_or_add(who, []).append(row)
+		farm.gem_state.get_or_add(who, {}).get_or_add("stones", []).append(row)
 	farm.gem_pouch_changed.emit()
 
 
 ## Takes what the pouch holds now as already told (a load, a join or a resync).
 static func saw(farm: Node) -> void:
 	var who: String = farm.local_player_id
-	farm._gem_seen = Vector2i(pouch(farm, who).size(), int(farm.gem_missed.get(who, 0)))
+	farm._gem_seen = Vector2i(pouch(farm, who).size(), missed(farm, who))
 
 
 ## The one place a find is told, on the finder's own screen.
@@ -139,14 +143,17 @@ static func _whole(value: Variant, low: int, high: int) -> bool:
 	return value is int and value >= low and value <= high
 
 
-## Why a saved `gem_pouch` cannot load, or "".
-static func pouch_problem(saved: Variant) -> String:
+## Why a saved `gem_state` cannot load, or "".
+static func state_problem(saved: Variant) -> String:
 	if not saved is Dictionary or saved.size() > Cooking.MAX_PLAYERS_SAVED:
 		return "must be a dictionary of players."
 	for who: Variant in saved:
 		if not who is String or who == "" or who.length() > CoopSession.MAX_TEXT:
 			return "has a player id that is not valid."
-		var rows: Variant = saved[who]
+		var entry: Variant = saved[who]
+		if not entry is Dictionary or not entry.keys().all(func(key: Variant) -> bool: return key is String and key in ["stones", "missed"]):
+			return "has a player entry that is not known."
+		var rows: Variant = entry.get("stones", [])
 		if not rows is Array or rows.size() > MAX_SAVED_ROWS:
 			return "has a pouch that is not a short list."
 		for row: Variant in rows:
@@ -156,14 +163,6 @@ static func pouch_problem(saved: Variant) -> String:
 			if not _whole(row.get("carat_tenths"), 1, MAX_SAVED_CARAT_TENTHS) or not _whole(row.get("clarity"), 0, 1000) \
 					or not _whole(row.get("day"), 0, 1000000000):
 				return "holds a stone with a number out of range."
-	return ""
-
-
-## Why a saved `gem_missed` cannot load, or "".
-static func missed_problem(saved: Variant) -> String:
-	if not saved is Dictionary or saved.size() > Cooking.MAX_PLAYERS_SAVED:
-		return "must be a dictionary of players."
-	for who: Variant in saved:
-		if not who is String or who.length() > CoopSession.MAX_TEXT or not _whole(saved[who], 0, 1000000000):
+		if not _whole(entry.get("missed", 0), 0, 1000000000):
 			return "has a count that is not valid."
 	return ""

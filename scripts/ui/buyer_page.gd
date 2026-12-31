@@ -118,7 +118,7 @@ func _refresh() -> void:
 	if _gems:
 		for index: int in Gems.pouch(GameState, who).size():
 			things.append("gem:%d" % index)
-		_note = "Nobody has named these stones yet, so they sell cheap."
+		_note = "We can't tell what these stones are yet, so the price is low."
 	elif _dishes:
 		for dish: Dictionary in Cooking.displayable_dishes(GameState, who):
 			things.append("dish:" + dish.id)
