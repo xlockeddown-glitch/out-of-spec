@@ -278,17 +278,15 @@ func test_a_guest_standing_in_the_dome() -> String:
 				else "The guest's copy lost the reading.")
 
 
-func test_the_audit_uses_the_observed_error() -> String:
+func test_the_audit_judges_the_tester_like_any_instrument() -> String:
 	return _with(func(gs: GameStateScript) -> String:
 		var tester: DriftingSensor = gs.get_sensor(Smithing.TESTER_ID)
-		tester.reference_offset = 0.5
 		tester.error = 1.25
 		gs.audit_grace_used = true
 		gs._run_audit(GameClock.get_day_index())
 		for line: Dictionary in gs.audit_log[-1].lines:
 			if line.instrument_id == Smithing.TESTER_ID:
-				return "" if line.as_found == 0.75 and line.ratio == 0.75 and not line.out_of_tolerance \
-						else "The audit used the true error."
+				return "" if line.out_of_tolerance else "The audit passed a tester 1.25 HRC off."
 		return "The audit skipped the owned tester.")
 
 
