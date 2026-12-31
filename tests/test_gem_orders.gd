@@ -58,9 +58,10 @@ func test_board_rotates_and_every_request_is_possible() -> String:
 	return "" if texts.size() >= 24 else "There are too few different notes."
 
 
-func test_no_emerald_order_before_its_day() -> String:
+func test_no_rare_gem_order_before_its_day() -> String:
 	var from: int = int(GemOrders.data.from_day)
-	var later := false
+	const RARE: Array[String] = ["ruby", "cats_eye", "emerald"]
+	var later := {}
 	for seed_value: int in [0, 1, 384, 983, 1953, 7, 42, 2026]:
 		var previous: Array[Dictionary] = []
 		for day: int in range(1, from + 40):
@@ -68,16 +69,16 @@ func test_no_emerald_order_before_its_day() -> String:
 			for slot: int in board.size():
 				var order: Dictionary = board[slot]
 				var start := int(order.id.get_slice("/", 1))
-				if order.gem == "emerald" and start < from:
-					return "An emerald order was posted on day %d." % start
-				later = later or order.gem == "emerald"
+				if order.gem in RARE and start < from:
+					return "An order for %s was posted on day %d." % [order.gem, start]
+				later[order.gem] = true
 				if not previous.is_empty() and previous[slot].id != order.id:
 					if previous[slot].note == order.note:
 						return "A note came straight back on day %d." % day
-					if start >= from and start - int(GemOrders.data.duration) < from and order.gem != "emerald":
+					if start >= from and start - int(GemOrders.data.duration) < from and not order.get("late", false):
 						return "The whole list did not open on a late order."
 			previous = board
-	return "" if later else "Emerald was never ordered."
+	return "" if later.has_all(RARE) else "A rare gem was never ordered."
 
 
 ## The most stones of `gem` a player can turn up on the farm and at the river while one
@@ -99,15 +100,15 @@ static func early_supply(gem: String) -> float:
 
 func test_early_orders_ask_for_stones_that_turn_up() -> String:
 	const FLOOR := 0.9
-	# Ruby and cat's-eye come only from the farm's ore pockets and turn up about as seldom
-	# as emerald did. They are held at what they have now until that is decided.
-	const SELDOM := {"ruby": 0.49, "cats_eye": 0.49}
 	for rows: Array in GemOrders.data.orders.values():
 		for order: Dictionary in rows:
 			var supply := early_supply(order.gem)
-			if not order.get("late", false) and supply < SELDOM.get(order.gem, FLOOR):
+			if not order.get("late", false) and supply < FLOOR:
 				return "An early order asks for %s, with %.2f expected while it is open." % [order.gem, supply]
-	return "" if early_supply("emerald") < FLOOR else "The floor no longer tells emerald apart."
+	for gem: String in ["ruby", "cats_eye", "emerald"]:
+		if early_supply(gem) >= FLOOR:
+			return "The floor no longer tells %s apart." % gem
+	return ""
 
 
 func test_fills_end_at_a_new_day_on_host_and_guest() -> String:

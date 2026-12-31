@@ -1,5 +1,5 @@
 {
-  "_about": "Farm pockets and river grit are available on the starting farm. Orders never require a mine or expedition trip. Early orders need only stones commonly found on the farm and at the river. Emerald orders (marked late) start with the first note posted on or after from_day, when a farm has had time to put some emerald aside or has reached the caves. Late orders sit last in their list. Weight asks run from 1.5 to 1.8 carats after cutting, which a 3 carat rough stone can keep even on a bright cut. Quality asks use visible cut grades attainable on either cut style. The green density split lies between the two river gems. The listed measurement gem documents a liked, locally obtainable example, and the measured density decides acceptance.",
+  "_about": "Farm pockets and river grit are available on the starting farm. Orders never require a mine or expedition trip. Early orders need only stones commonly found on the farm and at the river. Ruby, cat's-eye and emerald orders (marked late) start with the first note posted on or after from_day, when a farm has had time to put some of these rarer stones aside or has reached the caves. Late orders sit last in their list. Weight asks run from 1.5 to 1.8 carats after cutting, which a 3 carat rough stone can keep even on a bright cut. Quality asks use visible cut grades attainable on either cut style. The green density split lies between the two river gems. The listed measurement gem documents a liked, locally obtainable example, and the measured density decides acceptance.",
   "duration": 5,
   "offsets": [
     0,
@@ -20,18 +20,6 @@
   ],
   "orders": {
     "name": [
-      {
-        "person": "Bunting",
-        "gem": "ruby",
-        "note": "I want to put it on the school display table. Everybody can have a look at lunch.",
-        "min_tenths": 15
-      },
-      {
-        "person": "Bram",
-        "gem": "ruby",
-        "note": "I've got an old watch open on the bench. I'd like a stone to set beside the little bearing when I show people how it works.",
-        "min_tenths": 16
-      },
       {
         "person": "Pru",
         "gem": "dustrose",
@@ -57,10 +45,25 @@
         "min_tenths": 16
       },
       {
+        "person": "Bunting",
+        "gem": "ruby",
+        "note": "I want to put it on the school display table. Everybody can have a look at lunch.",
+        "min_tenths": 15,
+        "late": true
+      },
+      {
+        "person": "Bram",
+        "gem": "ruby",
+        "note": "I've got an old watch open on the bench. I'd like a stone to set beside the little bearing when I show people how it works.",
+        "min_tenths": 16,
+        "late": true
+      },
+      {
         "person": "Merritt",
         "gem": "cats_eye",
         "note": "I've got a shelf by the elevator lamp. I'd like a stone I can turn in my hand while I wait.",
-        "min_tenths": 17
+        "min_tenths": 17,
+        "late": true
       },
       {
         "person": "Lin",
@@ -72,22 +75,10 @@
     ],
     "quality": [
       {
-        "person": "Aurelia",
-        "gem": "ruby",
-        "note": "I'd like a bright stone for the shelf behind the hotel desk. Leopold has already made room.",
-        "min_grade": 60
-      },
-      {
         "person": "Bunting",
         "gem": "watermelon_tourmaline",
         "note": "I'm setting up a table at the town fair. I want everyone to see both colors when they turn it.",
         "min_grade": 65
-      },
-      {
-        "person": "Nana Bea",
-        "gem": "cats_eye",
-        "note": "I'm putting a stone in the lid of my sewing tin. I'd like to see the stripe each time I open it.",
-        "min_grade": 70
       },
       {
         "person": "Odile",
@@ -102,16 +93,31 @@
         "min_grade": 65
       },
       {
-        "person": "Bram",
-        "gem": "ruby",
-        "note": "I'm fitting a stone into the handle of my good screwdriver. I want to be able to spot it on the bench.",
-        "min_grade": 70
-      },
-      {
         "person": "Roz",
         "gem": "dustrose",
         "note": "I want to add it to the tray at the mine office. People sometimes miss the petals until they see a good cut.",
         "min_grade": 75
+      },
+      {
+        "person": "Aurelia",
+        "gem": "ruby",
+        "note": "I'd like a bright stone for the shelf behind the hotel desk. Leopold has already made room.",
+        "min_grade": 60,
+        "late": true
+      },
+      {
+        "person": "Nana Bea",
+        "gem": "cats_eye",
+        "note": "I'm putting a stone in the lid of my sewing tin. I'd like to see the stripe each time I open it.",
+        "min_grade": 70,
+        "late": true
+      },
+      {
+        "person": "Bram",
+        "gem": "ruby",
+        "note": "I'm fitting a stone into the handle of my good screwdriver. I want to be able to spot it on the bench.",
+        "min_grade": 70,
+        "late": true
       },
       {
         "person": "Rick",
