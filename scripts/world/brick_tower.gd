@@ -79,7 +79,7 @@ static func lay(farm: Node, area_id: String, spot: String, who: String) -> Strin
 	else:
 		farm.walk_collectibles.erase(Hairbreadth.BRICK)
 	farm._walk_xp("building", int(DataManager.get_record(&"skills", SOURCE, "xp_sources").xp), who)
-	farm.save_walk_area(area_id, town)
+	farm.save_walk_area(area_id, town)  # Also tells the notebook, the one page that lists bricks, about the stock.
 	farm.brick_tower_changed.emit()
 	return ""
 
@@ -107,14 +107,17 @@ static func save_problem(raw: Variant) -> String:
 		var value: Variant = state[key]
 		if not (value is int or (value is float and is_finite(value) and value == floorf(value))) or value < 0 or value > 1000000:
 			return "has a bad number."
-	return "has more bricks than it can hold." if state.laid > wanted() or state.today > state.laid or state.laid < 1 else ""
+	return "has counts that don't match." if state.today > state.laid or state.laid < 1 else ""
 
 
-## JSON gives whole floats.
+## JSON gives whole floats. A tower saved when it was meant to be taller counts as finished.
 static func filled(raw: Dictionary) -> Dictionary:
 	var out: Dictionary = {}
 	for key: String in raw:
 		out[key] = int(raw[key])
+	if not out.is_empty():
+		out.laid = mini(out.laid, maxi(1, wanted()))
+		out.today = mini(out.today, out.laid)
 	return out
 
 
@@ -127,7 +130,12 @@ static func part(state: Dictionary) -> String:
 	return "early" if share < 0.4 else ("half" if share < 0.7 else "late")
 
 
-## `nth` is how often this visitor has talked with `person` since the scene opened.
+## What `person` says to a player they haven't met.
+static func hello(person: String) -> String:
+	return DataManager.get_value(TABLE, "talks/%s/hello" % person)
+
+
+## `nth` is how often this visitor has talked with `person` since the scene opened, without the hello.
 static func talk(person: String, state: Dictionary, day: int, nth: int) -> String:
 	var lines: Array = DataManager.get_value(TABLE, "talks/%s/%s/lines" % [person, part(state)])
 	return lines[posmod(day + nth, lines.size())]

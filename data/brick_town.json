@@ -3,10 +3,11 @@
   "tower": { "_note": "Rows count the ones that stood there before anyone helped. The mortar carries `rows_a_day` new rows, for all players together.",
     "in_a_row": 12, "started_rows": 2, "rows": 12, "rows_a_day": 2 },
   "talks": {
-    "_note": "One set per person and per state of the tower. The day picks where a talk starts and each talk moves on by one.",
+    "_note": "`hello` is the first thing a person says to a player, once, so it has to be true at any time. After that there is one set per state of the tower. The day picks where a talk starts and each talk moves on by one.",
     "hod": {
+      "hello": "Hello, I'm Hod! Take any loose brick you find. The press makes more every night.",
       "early": { "lines": [
-        "Hello, I'm Hod! Take any loose brick you find. The press makes more every night.",
+        "The press made more bricks than I could carry last night. Take as many as you like.",
         "If you have bricks, lay them on the tower next to the kiln. Anyone who visits can help build it.",
         "I carry bricks from the press to the tower. I can take four at a time if I walk slowly."] },
       "half": { "lines": [
@@ -22,8 +23,9 @@
         "I stood back this morning and looked at the whole tower. I carried most of that.",
         "Thank you for helping with the tower. Come by any time, even if you have no bricks."] } },
     "lintel": {
+      "hello": "Hello, I'm Lintel. I'm in charge of building here. If a wall in this town is crooked, please tell me.",
       "early": { "lines": [
-        "I'm Lintel, and I'm in charge of the tower. Lay your brick flat and press it down until it stops moving.",
+        "Lay your brick flat and press it down until it stops moving. I'll check it when you're done.",
         "We can add two rows a day. The mortar has to dry before it can carry more.",
         "I check every corner with my square and they're fine. My long walls still come out too long, and I don't know why."] },
       "half": { "lines": [
@@ -39,8 +41,9 @@
         "I'd like to build a long wall next, once I know why my long walls never fit.",
         "Thank you for your help. I'd be glad to build with you again."] } },
     "dado": {
+      "hello": "Hi, I'm Dado! I'm painting flowers on this wall. I'll stop when I run out of wall.",
       "early": { "lines": [
-        "Hi, I'm Dado! I'm painting flowers on this wall. I'll stop when I run out of wall.",
+        "Hod has a favorite flower on this wall. He won't tell me which one, so I keep guessing.",
         "I mix my paint from clay and a little oil. Blue is the hardest color to get right.",
         "I asked for a coral stripe on the tower. Lintel said yes the ninth time I asked."] },
       "half": { "lines": [

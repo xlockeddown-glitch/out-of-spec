@@ -61,6 +61,9 @@ static func build(scene: WalkAreaScene) -> void:
 
 
 func _talk(who: String) -> void:
+	if GameSettings.meet(GameState.local_player_id, "hairbreadth:" + who):
+		_scene._toast(BrickTower.hello(who))
+		return
 	_scene._toast(BrickTower.talk(who, BrickTower.of(GameState), GameClock.get_day_index(), _talked.get(who, 0)))
 	_talked[who] = _talked.get(who, 0) + 1
 
