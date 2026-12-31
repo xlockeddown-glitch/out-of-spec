@@ -290,6 +290,11 @@ func _ready() -> void:
 	chet_radio.position = Vector3(4.5, 0.0, 3.4)  # [PLACEHOLDER] spot, beside the old standards
 	add_child(chet_radio)
 	chet_radio.clicked.connect(func() -> void: CertaintyUI.open_for(self) or ChetRadioUI.open_for(self))
+	var refractometer := RefractometerStand.new()
+	refractometer.name = "RefractometerStand"
+	refractometer.position = Vector3(5.55, 0.0, 3.4)  # [PLACEHOLDER] spot, beside the radio
+	add_child(refractometer)
+	refractometer.clicked.connect(func() -> void: RefractometerUI.open_for(self))
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
