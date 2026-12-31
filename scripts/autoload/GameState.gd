@@ -2709,7 +2709,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 			value = _rows_to_read(data, field, came)
 		if typeof(value) == TYPE_FLOAT and not is_finite(value):
 			return "'%s' is not a finite number." % field
-		if _has_nan(value):
+		if _has_nan(value) or (_loose_number_field(field) and _has_loose_number(value)):
 			return "'%s' holds a value that is not a number." % field
 		if mine is Array:
 			for entry: Variant in value:
@@ -3532,6 +3532,37 @@ static func _has_nan(value: Variant) -> bool:
 		return (value as Dictionary).values().any(_has_nan)
 	if value is Array:
 		return (value as Array).any(_has_nan)
+	return false
+
+
+## These still load a huge or negative number. Inf and nan inside them do not.
+static func _loose_number_field(field: String) -> bool:
+	return field in ["feed_bin", "job_board", "job_log", "lab_build", "offence_counts", "oirm_trips", "rejection_paid", "suspect_units", "rover_transforms"]
+
+
+## Inf or nan nested in a save value, including a vector or a transform. An integer is finite.
+static func _has_loose_number(value: Variant) -> bool:
+	if value is float:
+		return not is_finite(value)
+	if value is Vector2:
+		return not (value as Vector2).is_finite()
+	if value is Vector3:
+		return not (value as Vector3).is_finite()
+	if value is Vector4:
+		return not (value as Vector4).is_finite()
+	if value is Basis:
+		var axes: Basis = value
+		return not axes.x.is_finite() or not axes.y.is_finite() or not axes.z.is_finite()
+	if value is Transform3D:
+		var pose: Transform3D = value
+		return _has_loose_number(pose.basis) or _has_loose_number(pose.origin)
+	if value is Transform2D:
+		var flat: Transform2D = value
+		return not flat.x.is_finite() or not flat.y.is_finite() or not flat.origin.is_finite()
+	if value is Array:
+		return (value as Array).any(_has_loose_number)
+	if value is Dictionary:
+		return (value as Dictionary).values().any(_has_loose_number)
 	return false
 
 
