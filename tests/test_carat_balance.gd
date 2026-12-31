@@ -581,7 +581,7 @@ func _weigh_by_hand(root: Window, page: CaratBalanceUI, row: Dictionary, device:
 
 func test_the_rider_moves_by_stick_and_drag_and_a_bad_reading_says_so() -> String:
 	return await _screens(func(root: Window, who: String, _device: String) -> String:
-		var row: Dictionary = _stone("tidestone", 60).merged({"density": 301})
+		var row: Dictionary = _stone("tidestone", 30).merged({"density": 301})
 		GameState.gem_state = {who: {"stones": [row]}}
 		var page: CaratBalanceUI = _open()
 		await _wait()
