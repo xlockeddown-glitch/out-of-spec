@@ -96,6 +96,7 @@ func test_ore_answer_is_the_stock_added() -> String:
 				return armed
 			var seen: Dictionary = {}
 			var skipped: Dictionary = {}
+			var played: Dictionary = {}
 			var day: int = 10
 			for swing: int in 40:
 				gs.stone = 0
@@ -108,6 +109,8 @@ func test_ore_answer_is_the_stock_added() -> String:
 				seen[answer.count] = true
 				if mode == MinigameSettings.Mode.OFF:
 					skipped[answer.count] = true
+				else:
+					played[answer.count] = true
 			var want: Array = [2, 3] if how == "gem" else [2]
 			var got: Array = seen.keys()
 			got.sort()
@@ -115,6 +118,8 @@ func test_ore_answer_is_the_stock_added() -> String:
 				return "Stone seams paid %s." % [got]
 			if skipped.size() != want.size():
 				return "Skipped swings paid %s." % [skipped.keys()]
+			if played.size() != want.size():
+				return "Played swings paid %s." % [played.keys()]
 			xp[how] = gs.skill_xp("hand_mining", ME)
 			return "")
 		if problem != "":
