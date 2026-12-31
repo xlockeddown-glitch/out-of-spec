@@ -567,7 +567,9 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		passed[1] = test_id
 	# Whoever does something is up, but for what can be done from bed.
 	var stale: bool = action in BELOW_ONLY and _farm().place_of(player_id) in [ZonePresence.FARM, ZonePresence.DOME]
-	if not action in NO_WAKE and not stale:
+	# A late lamp reading must reach the quest's place check with the sender still in bed.
+	var lamps: bool = action.begins_with(&"side_") and arguments[0] == GlowQuest.ID
+	if not action in NO_WAKE and not stale and not lamps:
 		CoopBeds.get_up(player_id)
 		if action != &"get_up" and _farm().has_method(&"forget_car_bed"):
 			_farm().forget_car_bed(player_id)
