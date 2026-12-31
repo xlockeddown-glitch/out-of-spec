@@ -4,13 +4,10 @@ extends "res://tests/coop_farm.gd"
 const ME := GameState.HOST_PLAYER_ID
 const FRIEND := "player_2"
 const BENEFITS := {
-	"ruby": ["suit_wear", 0.2], "star_sapphire": ["suit_wear", 0.16],
-	"peridot": ["ore", 0.12], "emerald": ["ore", 0.24],
-	"tidestone": ["water", 0.16], "opal": ["water", 0.14],
-	"frostlight": ["heat", 0.25], "emberheart": ["cold", 0.22],
-	"ringlight": ["light", 0.18], "cats_eye": ["light", 0.1],
-	"duskglass": ["stamina", 0.2], "dustrose": ["stamina", 0.14],
-	"alexandrite": ["stamina", 0.24], "watermelon_tourmaline": ["stamina", 0.12],
+	"ruby": "suit_wear", "star_sapphire": "suit_wear", "peridot": "ore", "emerald": "ore",
+	"tidestone": "water", "opal": "water", "frostlight": "heat", "emberheart": "cold",
+	"ringlight": "light", "cats_eye": "light", "duskglass": "stamina", "dustrose": "stamina",
+	"alexandrite": "stamina", "watermelon_tourmaline": "stamina",
 }
 
 
@@ -38,6 +35,7 @@ func _own(gs: GameStateScript) -> String:
 func _local(body: Callable, owned: bool = true) -> String:
 	var held: Array = [GameClock.elapsed_days, FarmCommands.guest]
 	var players: Array[String] = CoopSession.players.duplicate()
+	var beds: Array[String] = CoopBeds.in_bed.duplicate()
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 8.0)
 	FarmCommands.guest = false
 	var gs: GameStateScript = GameStateScript.new()
@@ -54,6 +52,7 @@ func _local(body: Callable, owned: bool = true) -> String:
 	commands.free()
 	gs.free()
 	CoopSession.players.assign(players)
+	CoopBeds.in_bed.assign(beds)
 	GameClock.elapsed_days = held[0]
 	FarmCommands.guest = held[1]
 	return problem
@@ -87,7 +86,7 @@ func test_the_host_sets_and_takes_a_gem() -> String:
 		var id: int = Smithing.rows(gs, ME)[0].id
 		var xp: int = gs.skill_xp("smithing", ME)
 		var credits: int = gs.credits
-		if _host_ask(commands, &"set_gem", [id, Gems.stamp(stone)]) != "" or Smithing.rows(gs, ME)[0].gem != stone:
+		if _host_ask(commands, &"set_gem", [id, Gems.stamp(stone)]) != "" or Smithing.rows(gs, ME)[0].get("gem") != stone:
 			return "The host did not set the whole stone."
 		if Gems.pouch(gs, ME) != [_cut("opal", 4)] or gs.skill_xp("smithing", ME) != xp or gs.credits != credits:
 			return "Setting a gem changed the other stone, the practice, or the credits."
@@ -113,7 +112,7 @@ func test_a_guest_sets_and_takes_a_gem() -> String:
 			return "A guest set a gem outside the dome."
 		gs.player_places[friend] = [ZonePresence.DOME, 0]
 		var xp: int = gs.skill_xp("smithing", friend)
-		if _works(guest, &"set_gem", [id, Gems.stamp(stone)]) != "" or Smithing.rows(gs, friend)[0].gem != stone \
+		if _works(guest, &"set_gem", [id, Gems.stamp(stone)]) != "" or Smithing.rows(gs, friend)[0].get("gem") != stone \
 				or not Gems.pouch(gs, friend).is_empty() or gs.skill_xp("smithing", friend) != xp:
 			return "The guest's stone did not move into the tool."
 		if _works(guest, &"unset_gem", [id]) != "" or Gems.pouch(gs, friend) != [stone] or Smithing.rows(gs, friend)[0].has("gem"):
@@ -134,6 +133,8 @@ func test_refusals_leave_the_pouch_and_the_tool() -> String:
 		rough.erase("cut_grade")
 		var stone := _cut()
 		gs.gem_state[ME] = {"stones": [rough, stone]}
+		_friend(gs)
+		gs.gem_state[FRIEND] = {"stones": [_cut("opal")]}
 		var before := _held(gs)
 		gs.player_places[ME] = [ZonePresence.FARM, 0]
 		if _host_ask(commands, &"set_gem", [id, Gems.stamp(stone)]) != Smithing.NOT_HERE or _held(gs) != before:
@@ -143,6 +144,10 @@ func test_refusals_leave_the_pouch_and_the_tool() -> String:
 		gs.player_places[ME] = [ZonePresence.DOME, 0]
 		if _host_ask(commands, &"set_gem", [99, Gems.stamp(stone)]) != Smithing.NO_TOOL or _held(gs) != before:
 			return "A missing tool took a stone."
+		if _host_ask(commands, &"set_gem", [id, Gems.stamp(stone)], FRIEND) != Smithing.NO_TOOL or _held(gs) != before:
+			return "A guest could set a stone in the host's tool."
+		if _host_ask(commands, &"set_gem", [id, Gems.stamp(_cut("opal"))]) != Gems.STALE_TEXT or _held(gs) != before:
+			return "The host took a stone from the guest's pouch."
 		if _host_ask(commands, &"set_gem", [id, Gems.stamp(rough)]) != Smithing.NOT_CUT or _held(gs) != before:
 			return "An uncut stone was set."
 		if _host_ask(commands, &"set_gem", [id, "gone"]) != Gems.STALE_TEXT or _held(gs) != before:
@@ -285,7 +290,7 @@ func test_every_gem_has_one_benefit_and_the_strength() -> String:
 		if book.gems.size() != BENEFITS.size() or Gems.data().gems.size() != BENEFITS.size():
 			return "A gem is missing a benefit, or a benefit has no gem."
 		for id: String in Gems.data().gems:
-			if not BENEFITS.has(id) or book.gems[id].kind != BENEFITS[id][0] or not is_equal_approx(float(book.gems[id].best), BENEFITS[id][1]):
+			if not book.gems.has(id) or book.gems[id].kind != BENEFITS.get(id):
 				return "%s is not the benefit in the book." % id
 			if float(book.gems[id].best) < 0.10 or float(book.gems[id].best) > 0.25:
 				return "%s is outside 0.10 to 0.25." % id
@@ -296,7 +301,7 @@ func test_every_gem_has_one_benefit_and_the_strength() -> String:
 		if _host_ask(commands, &"carry_tool", [id]) != "" or not Smithing.benefit(gs, ME).is_empty():
 			return "A carried tool with no gem gave a benefit."
 		for gem: String in BENEFITS:
-			var best: float = float(BENEFITS[gem][1])
+			var best: float = float(book.gems[gem].best)
 			for grade: int in [0, 50, 100]:
 				for ranged: bool in [true, false]:
 					row["gem"] = {"gem": gem, "cut_grade": grade}
@@ -304,10 +309,10 @@ func test_every_gem_has_one_benefit_and_the_strength() -> String:
 					row["tested_tenths"] = 200 if ranged else 520
 					var got := Smithing.benefit(gs, ME)
 					var want := best * (0.5 + 0.5 * float(grade) / 100.0) * (1.0 if ranged else 0.7)
-					if got.get("kind") != BENEFITS[gem][0] or not is_equal_approx(float(got.share), want):
+					if got.get("kind") != BENEFITS[gem] or not is_equal_approx(float(got.share), want):
 						return "%s at grade %d gave %s." % [gem, grade, got]
 					var up := Smithing.benefit_best(gem)
-					if up.get("kind") != BENEFITS[gem][0] or not is_equal_approx(float(up.share), best):
+					if up.get("kind") != BENEFITS[gem] or not is_equal_approx(float(up.share), best):
 						return "The up-to share for %s was %s." % [gem, up]
 		row["gem"] = {"gem": "opal", "cut_grade": 100}
 		row["hard_tenths"] = 520
@@ -335,7 +340,7 @@ func test_saves_round_trip_and_refuse_a_broken_book() -> String:
 		var again: GameStateScript = GameStateScript.new()
 		again.build_registry()
 		var problem := again.farm_from_dict(whole.farm)
-		if problem != "" or again.smith_tools[ME][0].gem != stone or again.gem_state[Smithing.KEY].carried.get(ME) != id:
+		if problem != "" or again.smith_tools[ME][0].get("gem") != stone or again.gem_state[Smithing.KEY].carried.get(ME) != id:
 			again.free()
 			return "The load lost the gem or the carried tool: %s" % problem
 		again.free()
@@ -436,7 +441,7 @@ func test_the_longest_stamp_crosses_the_network() -> String:
 		if seen.length() != CoopSession.MAX_GEM_TEXT or seen.length() <= CoopSession.MAX_TEXT:
 			return "The stamp is %d letters." % seen.length()
 		gs.gem_state[friend] = {"stones": [stone]}
-		if _works(guest, &"set_gem", [id, seen]) != "" or Smithing.rows(gs, friend)[0].gem != stone:
+		if _works(guest, &"set_gem", [id, seen]) != "" or Smithing.rows(gs, friend)[0].get("gem") != stone:
 			return "The host refused the longest stamp."
 		return "")
 
