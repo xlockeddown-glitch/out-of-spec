@@ -2737,6 +2737,27 @@
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["mapped"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put our map up by the flag! Thanks for checking my math."}
+    },
+    {
+      "id": "a_lamp_for_one_pea", "kind": "story", "giver": "posy", "title": "A Lamp for One Pea", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "geralds_thirty", "lab_gate": "expedition_permit"},
+      "offer": {"when": "always"},
+      "offer_line": "Could you stop by camp? I have a pea for Frostline Base, and I think I picked the wrong lamp.",
+      "steps": [
+        {"id": "asked", "text": "Pick up the pea and plant-light meter from Posy at the laundry pod camp.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["asked", "seen", "leaf", "why", "hours", "lit"]},
+        {"id": "seen", "text": "Use the base meter under both plant lamps at the south end of Frostline Base.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["seen", "leaf", "why", "hours", "lit"]},
+        {"id": "leaf", "text": "Use Posy's plant-light meter under both lamps.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["leaf", "why", "hours", "lit"]},
+        {"id": "why", "text": "Explain why the two meters disagree.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["why", "hours", "lit"]},
+        {"id": "hours", "text": "Work out how many hours a day the pea needs under the pink lamp.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["hours", "lit"]},
+        {"id": "lit", "text": "Set the timer and choose a name for the pea's label.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["lit"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew sent me a photo of the pea. I could see a new leaf when I made the picture bigger!"}
     }
   ],
   "keepsakes": [

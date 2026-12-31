@@ -168,6 +168,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Which Winter | Philippa | Winifred's patched mailbag hangs as a letter box by the polar core rack. A flag marks the winter it fell. |
 | Warm for Six Hours | Fizz | The ice crew hangs the gloves on a snowy peg rail by the drill hut. Fizz puts the line you chose on his new box. |
 | How Thick Is the Ice? | Pim | His map by the red flag at Frostline Base shows the thickness, a fish with lunch or a waving robot. |
+| A Lamp for One Pea | Posy | A pea grows under the pink lamp at Frostline Base. Its pot says Dot, Clover or Sunday. |
 
 ## Status palette
 

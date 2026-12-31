@@ -1873,8 +1873,10 @@ func _peas_target() -> Dictionary:
 	var foot: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
 	var row: Dictionary = GameState.side_state[PeasQuest.ID]
 	var posy: Vector2 = GroundfallCamp.stand_at("posy")
-	if foot.distance_to(posy) <= HillQuests.OFFER_M and GroundfallCamp.person_near(foot) == "posy" and GeraldQuest.can_ask():
-		return {"at": ClaimPatch.ground(posy) + Vector3.UP, "verb": GeraldQuest.line("ask"), "action": &"interact", "peas": GeraldQuest.ID}
+	if foot.distance_to(posy) <= HillQuests.OFFER_M and GroundfallCamp.person_near(foot) == "posy":
+		# The camp page keeps Posy's own talk beside her offers.
+		if PeaLampQuest.can_ask() or GeraldQuest.can_ask():
+			return {"at": ClaimPatch.ground(posy) + Vector3.UP, "verb": GroundfallUI.verb(), "action": &"interact", "groundfall": true}
 	var at: Vector2 = posy
 	var job: String = {"": "talk", "soaking": "watch", "sure": "tin", "sown": "posy_" + row.pick}.get(row.stage, "")
 	if GroundfallCamp.person_near(foot) != "posy":
@@ -1894,9 +1896,7 @@ func _peas_target() -> Dictionary:
 	return {"at": ClaimPatch.ground(at) + Vector3.UP, "verb": verb, "action": &"interact", "peas": job}
 
 func _use_peas(job: String) -> void:
-	if job == GeraldQuest.ID:
-		GeraldQuest.open_home(self)
-	elif job == "tray":
+	if job == "tray":
 		PeasQuest.open_card(self)
 	elif job == "talk":
 		var reply: Variant = await FarmCommands.request(&"side_step", [PeasQuest.ID, job])

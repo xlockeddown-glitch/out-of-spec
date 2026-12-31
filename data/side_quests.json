@@ -1003,6 +1003,50 @@
       "end_fish": "PIM (radio): I drew your fish with a little lunch bag. I hope it likes what I packed!",
       "end_robot": "PIM (radio): I drew the robot waving like you said. Mom waved back when I showed her!",
       "again": "Read from the top"
+    },
+    "a_lamp_for_one_pea": {
+      "title": "A Lamp for One Pea",
+      "ask": "Ask about Frostline Base",
+      "intro": "POSY: I'd like to leave this pea at Frostline Base. After days on a shuttle, I always look for something green.",
+      "worry": "POSY: I picked the white lamp because the base meter read higher under it. Look how pale the new leaves are.",
+      "take": "Take the pot and plant meter.",
+      "away": "POSY: Here's my plant-light meter. The lamps are at the south end of Frostline Base. Leave the glass on the pot so it keeps its air.",
+      "near": "Stand by the plant lamps at the south end of Frostline Base.",
+      "verb": "Check the plant lamps.",
+      "idle": "The white lamp and the pink lamp share a timer.",
+      "base": "POSY (radio): Could you check both lamps with the base meter? Hold it level with the leaves.",
+      "read_white": "Read it under the white lamp.",
+      "read_pink": "Read it under the pink lamp.",
+      "white_lux": "The base meter reads {white} lux under the white lamp.",
+      "pink_lux": "The base meter reads {pink} lux under the pink lamp.",
+      "plant": "POSY (radio): White gave us {white} lux and pink gave us {pink}. Try my meter now. It counts light a leaf can use.",
+      "white_leaf": "Under the white lamp it reads {low} micromoles per square meter each second.",
+      "pink_leaf": "Under the pink lamp it reads {high} micromoles per square meter each second.",
+      "lux": "The base meter reads {white} lux under white and {pink} under pink.",
+      "leaf": "The plant meter reads {low} under white and {high} under pink. That's twice as much under pink.",
+      "why": "POSY (radio): Why do the meters disagree about which lamp is better for the pea?",
+      "closer": "One meter was closer.",
+      "sight": "The base meter matches our eyes.",
+      "warm": "The plant meter measures heat.",
+      "distance": "You held both meters at leaf height, the same distance from each lamp.",
+      "heat": "The plant meter counts light. You'd need a thermometer to check how warm the leaves get.",
+      "eyes": "POSY (radio): Leaves can use plenty of the red and blue light that looks dim to us.",
+      "rate": "Under pink, each square meter gets {high} micromoles a second, or {bright} moles an hour.",
+      "hours": "The pea needs {need} moles per square meter a day. How many hours of pink light is that?",
+      "white_time": "That's the time for the white lamp. The pink one gives twice as much light the pea can use.",
+      "divide": "Divide the daily amount, {need}, by the amount the pink lamp gives in one hour, {bright}.",
+      "time": "The pink lamp can give the pea a full day's light in {time} hours.",
+      "day": "POSY (radio): The white one gives just {dim} moles per square meter an hour. I'd need {long} hours in a day!",
+      "timer": "Set the pink lamp for {time} hours.",
+      "set": "The timer is set for {time} hours a day. The pot is under the pink lamp.",
+      "name": "POSY (radio): I left a blank label on the pot. Could you pick a name and write it there?",
+      "dot": "Dot",
+      "clover": "Clover",
+      "sunday": "Sunday",
+      "end_dot": "POSY (radio): I love how you wrote Dot in the middle of the label. There's room on either side for a little leaf.",
+      "end_clover": "POSY (radio): You picked Clover! I used to lie in the clover on the ring until my elbows turned green.",
+      "end_sunday": "POSY (radio): You wrote Sunday! That's when I planted this one. I still have the date on the seed packet.",
+      "again": "Read from the top"
     }
   },
   "big_tunnel": {
@@ -1040,5 +1084,9 @@
   "ice_echo": {
     "hole_m": 3.8, "hole_ms": 2.0, "flag_ms": 10.0, "speed_slip": 50, "thick_slip": 0.3,
     "flag_m": [11, 14.6], "reach_m": 2.0
+  },
+  "pea_lamp": {
+    "white_lux": 14000, "pink_lux": 6000, "white_umol": 200, "pink_umol": 400,
+    "daily_mol": 18, "slip_h": 0.3, "stop_m": [-3.45, 20.5], "reach_m": 2
   }
 }

@@ -34,6 +34,7 @@ var _panel: PanelContainer = PanelContainer.new()
 var _scroll: ScrollContainer = ScrollContainer.new()
 var _title: Label
 var _talk: Control
+var _peas: HBoxContainer
 var _said: Label
 var _card_page: Control
 var _true: Dictionary[String, Label] = {}
@@ -165,7 +166,9 @@ func _build_talk(parent: Control) -> void:
 	var people: HBoxContainer = _row(page)
 	for who: String in GroundfallCase.PEOPLE:
 		_button(people, who, person_name(who)).pressed.connect(_say.bind(who))
-	_button(page, GeraldQuest.ID, GeraldQuest.line("ask")).pressed.connect(_ask_posy)
+	_peas = _row(page)
+	_button(_peas, GeraldQuest.ID, GeraldQuest.line("ask")).pressed.connect(_ask_posy.bind(GeraldQuest.open_home))
+	_button(_peas, PeaLampQuest.ID, PeaLampQuest.line("ask")).pressed.connect(_ask_posy.bind(PeaLampQuest.open_home))
 	_button(page, SorryBoltQuest.ID, SorryBoltQuest.line("ask")).pressed.connect(_ask_ferro)
 
 
@@ -176,12 +179,13 @@ func _ask_ferro() -> void:
 
 
 func _refresh_offer() -> void:
-	if _talk.visible and _buttons[GeraldQuest.ID].visible != GeraldQuest.can_ask():
+	if _talk.visible and (_buttons[GeraldQuest.ID].visible != GeraldQuest.can_ask() \
+			or _buttons[PeaLampQuest.ID].visible != PeaLampQuest.can_ask()):
 		_refresh()
 
 
-func _ask_posy() -> void:
-	tree_exited.connect(GeraldQuest.open_home.bind(get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+func _ask_posy(open: Callable) -> void:
+	tree_exited.connect(open.bind(get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	close()
 
 
@@ -320,7 +324,7 @@ func _draw_pick(art: Control, choice: String) -> void:
 
 ## A page that offers a side quest needs bigger words and keys on a phone.
 func _has_offer() -> bool:
-	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[GeraldQuest.ID].visible)
+	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _peas.visible)
 
 
 func _fit() -> void:
@@ -331,7 +335,7 @@ func _fit() -> void:
 	var zoom := get_viewport().get_screen_transform().get_scale().y
 	var words: int = ceili(15 / zoom) if _roomy else 0
 	var tall: float = ceilf(49.0 / zoom) if _roomy else 0.0
-	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID]:
+	for key: String in GroundfallCase.PEOPLE + [SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID]:
 		_buttons[key].custom_minimum_size.y = maxf(50, tall)
 		_buttons[key].add_theme_font_size_override(&"font_size", maxi(SMALL, words))
 	_close.custom_minimum_size.y = maxf(52, tall)
@@ -510,6 +514,8 @@ func _refresh() -> void:
 		button.disabled = false
 		if key == "meet":
 			button.visible = stage == "called"
+		elif key == PeaLampQuest.ID:
+			button.visible = stage == "landed" and PeaLampQuest.can_ask()
 		elif key == GeraldQuest.ID:
 			button.visible = stage == "landed" and GeraldQuest.can_ask()
 		elif key == SorryBoltQuest.ID:
@@ -527,6 +533,7 @@ func _refresh() -> void:
 			button.visible = can_fit
 		if button.visible and not button.disabled:
 			_stops.append(button)
+	_peas.visible = _buttons[GeraldQuest.ID].visible or _buttons[PeaLampQuest.ID].visible
 	_stops.append(_close)
 	if _roomy != _has_offer():
 		_fit()

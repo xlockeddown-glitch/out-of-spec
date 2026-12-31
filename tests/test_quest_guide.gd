@@ -690,3 +690,10 @@ func test_ice_map_leads_to_the_ship_then_frostline() -> String:
 		if QuestGuide.place_of(IceEchoQuest.ID, step) != ("quill_ship" if step == "asked" else "shuttle_terminal"):
 			return "Wrong directions for " + step
 	return ""
+
+
+func test_plant_lamps_use_the_shuttle() -> String:
+	for step: String in PeaLampQuest.STAGES:
+		if QuestGuide.place_of(PeaLampQuest.ID, step) != ("laundry_pod" if step == "asked" else "shuttle_terminal"):
+			return "Wrong place for the pea at " + step
+	return ""

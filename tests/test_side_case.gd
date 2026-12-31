@@ -334,3 +334,13 @@ func test_ice_map_book() -> String:
 				or SideCase.problem({IceEchoQuest.ID: {"stage": "thick", "pick": pick}}, null) == "":
 			return "Check the timing of " + pick
 	return ""
+
+
+func test_plant_lamp_book() -> String:
+	var rule := SideCase.rules("a_lamp_for_one_pea")
+	if rule == null or rule.stages() != ["asked", "seen", "leaf", "why", "hours", "lit"]:
+		return "Missing plant lamp stage."
+	for pick: String in ["dot", "clover", "sunday"]:
+		if SideCase.problem({PeaLampQuest.ID: {"stage": "lit", "pick": pick}}, null) != "":
+			return "Lost the name " + pick
+	return ""

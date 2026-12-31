@@ -449,6 +449,12 @@ static func _before_ice_echo(farm: Node) -> void:
 		farm.lab_gates_kept.append("expedition_permit")
 
 
+static func _before_lamp(farm: Node) -> void:
+	_before_gerald(farm)
+	if not farm.lab_gate_open("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -525,6 +531,7 @@ func _cases() -> Array:
 		["which_winter", _before_winter, "beds_stage", "settled"],
 		["warm_for_six_hours", _before_warmer, "knob_stage", "chosen"],
 		["how_thick_is_the_ice", _before_ice_echo, "somewhere_stage", "done"],
+		["a_lamp_for_one_pea", _before_lamp, "vote_stage", "settled"],
 	]
 
 
