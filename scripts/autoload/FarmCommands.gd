@@ -103,7 +103,7 @@ const AT_CELL: Array[StringName] = [&"adjust_setpoint", &"dig", &"fill", &"harve
 const AT_ANIMALS: Array[StringName] = [&"feed_animals", &"collect_animal_gifts", &"collect_animal_find", &"weigh_animal"]
 const CELL_REACH_M: float = 6.0
 const SHOVEL_REACH_M: float = 4.0
-const FAR_REFUSAL: String = "You're too far from the rover."
+const FAR_REFUSAL: String = "That spot is too far from the rover."
 ## A press the host may have acted on though no answer came in time. What only repeats itself (a place
 ## report, the airlock) keeps ZonePresence.NO_ANSWER, which its sender looks for, and so does a press cut
 ## off with the connection.
@@ -369,7 +369,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	if reason == "" and _walkers().driving.has(player_id) and action not in GolfCart.ALLOWED:
 		return refusal(action, GolfCart.OUT)
 	if reason == "" and action == &"accept_job" and arguments.size() == 2 and arguments[1] == "":
-		return "Someone already took that job, or it has expired."
+		return "That offer has changed. Check the job board again."
 	if reason == "" and str(action).begins_with("hygro_") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, HygrometerCase.line("not_here"))
 	if reason == "" and action in [&"fab_craft", &"mech_repair", &"mech_upgrade"] and _farm().place_of(player_id) != ZonePresence.DOME:

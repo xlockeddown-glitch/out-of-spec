@@ -35,12 +35,35 @@ func test_friend_took_the_pressed_offer() -> String:
 		if pressed.disabled or FarmCommands.execute("player_2", &"accept_job", [0, first.id]) != "":
 			return "Friend could not take the first job."
 		pressed.pressed.emit()
-		if ui.message.text != "Someone already took that job, or it has expired." or GameState.job_board != [second]:
+		if ui.message.text != "That offer has changed. Check the job board again." or GameState.job_board != [second]:
 			return "The host must refuse the stale id and leave the next job alone."
 		if not Stall.new()._press(ui, second.id) or not GameState.job_board.is_empty() or GameState.active_jobs.back().id != second.id:
 			return "The new card must take its own job."
 		GameState.farm_loaded.emit()
 		return "Loading left the board open." if ui.visible else "")
+
+
+## The offer is still there, only at another place on the board: the refusal claims no reason, and nothing is accepted.
+func test_an_offer_that_moved_is_not_called_taken() -> String:
+	return await Panels.new()._on_a_farm(func(holder: Node) -> String:
+		_setup(holder)
+		var first: Dictionary = preload("res://tests/test_jobs.gd").new()._template(GameState, "lin_soil_probe")
+		var second: Dictionary = first.duplicate()
+		second.id = "other"
+		GameState.job_board.assign([first, second])
+		var ui := JobBoardUI.new()
+		holder.add_child(ui)
+		if not ui.open():
+			return "The board should open."
+		var pressed: Button = ui.rows.find_children("*", "Button", true, false)[0]
+		GameState.job_board.assign([second, first])
+		pressed.pressed.emit()
+		var said: String = ui.message.text.to_lower()
+		if said != "that offer has changed. check the job board again." or said.contains("took") or said.contains("taken") or said.contains("expired"):
+			return "A moved offer should only be called changed: '%s'" % ui.message.text
+		if GameState.job_board != [second, first] or not GameState.active_jobs.is_empty():
+			return "A moved offer should leave the board and the jobs alone."
+		return "")
 
 
 func test_papers_and_board_clearance() -> String:
@@ -128,7 +151,7 @@ func test_host_checks_accept_job_for_a_walker() -> String:
 		for line: Variant in [short, empty, typed, index, short_near]:
 			if not line is String or line == "":
 				bad.append("a bad ask was taken: '%s'" % [line])
-		if empty != "Someone already took that job, or it has expired.":
+		if empty != "That offer has changed. Check the job board again.":
 			bad.append("the empty id: '%s'" % [empty])
 		if not kept:
 			bad.append("the board changed")

@@ -166,7 +166,7 @@ func test_an_empty_probe_pays_once_and_lin_asks_for_another_look() -> String:
 			return "The empty probe should still count."
 		gs.update_quests()
 		var lines: String = "\n".join(gs.phone_log.slice(start))
-		if not _done(gs, "read_the_probe") or gs.credits != before + 25 or not lines.contains("LIN: You have not planted anything yet, so look again"):
+		if not _done(gs, "read_the_probe") or gs.credits != before + 25 or not lines.contains("LIN: You have not planted anything yet, so look again after you do"):
 			return "Lin should pay once and ask for a look after planting: " + lines
 		gs.till(CELL, HOST)
 		if gs.plant_crop(CELL) != "" or not gs.soil_probe_text().begins_with("1 plot"):

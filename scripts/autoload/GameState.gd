@@ -13909,7 +13909,7 @@ func buy_fuel_can(shown_cr: int = -1, player_id: String = "") -> String:
 		add_credits(-RoverFuel.CAN_PRICE_CR)
 		fuel_in_hand[who] = RoverFuel.CAN_L
 		fuel_changed.emit()
-		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "That's ten liters for thirty credits. Mind your back, it's heavier than it looks."))
+		post_phone("BRAM: " + _bram_fuel_line("fuel_can", "That's ten liters for thirty credits. Mind your back. It's heavier than it looks."))
 		return ""
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
@@ -18836,7 +18836,7 @@ func job_accept_problem(job: Dictionary) -> String:
 ## Takes offer `index` off the board. Returns "" or why it can't be taken.
 func accept_job(index: int, offer_id: String = "") -> String:
 	if index < 0 or index >= job_board.size() or (offer_id != "" and job_board[index].id != offer_id):
-		return "Someone already took that job, or it has expired."
+		return "That offer has changed. Check the job board again."
 	var offer: Dictionary = job_board[index]
 	var problem: String = job_accept_problem(offer)
 	if problem != "":
