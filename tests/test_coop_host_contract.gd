@@ -1,0 +1,1168 @@
+extends RefCounted
+
+const Commands := preload("res://scripts/autoload/FarmCommands.gd")
+const Farm := preload("res://scripts/autoload/GameState.gd")
+const Walkers := preload("res://scripts/autoload/CoopWalkers.gd")
+const Session := preload("res://scripts/autoload/CoopSession.gd")
+const Rovers := preload("res://scripts/autoload/CoopRovers.gd")
+const GUEST: String = "player_2"
+const ABSENT: String = "player_9"
+const FIELD := Vector3i(3, 0, -4)
+const FAR := Vector3(49.0, 0.0, 49.0)
+const SEED: int = 424242
+const TEST_HOUR: float = 12.0
+
+const ROWS: Array[Dictionary] = [
+	{"site": "field", "checks": ["far"], "actions": {
+		&"till": [FIELD], &"adjust_setpoint": [FIELD, 1], &"harvest_crop": [FIELD],
+		&"plant_crop": [FIELD, "dust_turnip", 0, 0],
+	}},
+	{"site": "earth", "checks": ["far", "place"], "actions": {
+		&"dig": [Vector3i(20, 0, 20), 0, true], &"fill": [Vector3i(20, 0, 20), 0, true],
+	}},
+	{"site": "build", "checks": ["far", "place"], "actions": {
+		&"place_stone": [StonePieces.PAD], &"place_structure": ["fence", 0],
+		&"remove_structure": ["fence"], &"move_structure": [0, "fence", 0],
+		&"repair_structure": [], &"upgrade_structure": [],
+	}},
+	{"site": "animals", "checks": ["far", "nobody", "place"], "args": ["dome_hen"], "actions": [
+		&"feed_animals", &"collect_animal_gifts", &"collect_animal_find", &"weigh_animal",
+	]},
+	{"site": "ore", "checks": ["far"], "actions": {
+		&"mine_fissure": [&"FissureH"], &"hit_boulder": [&"RockA"],
+	}},
+	{"site": "airlock", "checks": ["far", "nobody"], "args": [ZonePresence.DOME], "actions": [&"use_airlock"]},
+	{"site": "hygrometer", "checks": ["place"], "actions": {
+		&"hygro_open": [], &"hygro_clue": ["lin"], &"hygro_check": ["30"], &"hygro_tie": ["door"],
+		&"hygro_fix": ["off"], &"hygro_cause": ["high"], &"hygro_catch": ["dry"],
+	}},
+	{"site": "dome", "checks": ["place"], "dome_line": "TransferCase", "actions": {
+		&"transfer_sign": [], &"transfer_read": ["ice"], &"transfer_call": ["in"],
+		&"transfer_kettle": [], &"transfer_leave_out": [Farm.HYGROMETER_ID],
+	}},
+	{"site": "dome", "checks": ["place"], "dome_line": "FormC1", "actions": {
+		&"credential_sponsor": [], &"credential_lock": [], &"credential_measure": [75],
+		&"credential_submit": ["small"], &"credential_retake": [], &"credential_keep": [],
+	}},
+	{"site": "dome", "checks": ["place"], "dome_line": "OldStandards", "actions": {
+		&"old_std_hear": [], &"old_std_run": ["mass", "a"], &"old_std_call": ["mass", "worn"],
+		&"old_std_effect": ["light"], &"old_std_file": [],
+	}},
+	{"site": "dome", "checks": ["place"], "dome_line": "ChetCase", "actions": {
+		&"chet_hear": [], &"chet_guess": ["can"], &"chet_name": ["times"], &"chet_use": ["both"],
+		&"chet_judge": ["yes"], &"chet_measure": [], &"chet_notch": [], &"chet_lever": [],
+	}},
+	{"site": "dome", "checks": ["place"], "dome_line": "HutCase", "actions": {
+		&"hut_start": [], &"hut_leave": [], &"hut_lever": [], &"hut_scale": ["look"], &"hut_odd": [0],
+		&"hut_sum": ["scale"], &"hut_bag": [1], &"hut_fan": ["duct"], &"hut_turn": [1],
+		&"hut_mark": ["top"], &"hut_door": [],
+	}},
+	{"site": "dome", "checks": ["place"], "dome_line": "CertaintyCase",
+		"args": ["hear"], "actions": [&"certainty_step"]},
+	{"site": "dome", "checks": ["place"], "dome_line": "RecoveryChain", "actions": {
+		&"recal_start": [[Farm.HYGROMETER_ID]], &"recal_send": [], &"recal_ask": [], &"recal_stop": [],
+		&"burrow_zone_sign": [true],
+	}},
+	{"site": "dome", "checks": ["place"], "reason": "Use the hydroponic trays in the dome.", "actions": {
+		&"hydro_plant": [0, "hydro_greens", 0], &"hydro_tend": [0, "top_up_solution"], &"hydro_harvest": [0],
+	}},
+	{"site": "dome", "checks": ["place"], "reason": "Use the trader in the dome.", "actions": {
+		&"trade_buy": ["buy_stone", 1], &"trade_sell": ["sell_greens", 1], &"trade_barter": ["barter_ore_ice", 1],
+	}},
+	{"site": "dome", "checks": ["place"], "dome_line": "SpiderCare", "actions": {
+		&"feed_spider": ["main"], &"fill_dishes": [],
+	}},
+	{"site": "dome", "checks": ["place"], "reason": "Lay substrate in a tank in the dome.",
+		"args": ["main", "rust_sand"], "actions": [&"lay_substrate"]},
+	{"site": "dome", "checks": ["place"], "reason": "Kestrel takes slings at the dome airlock.",
+		"args": [], "actions": [&"sell_slings"]},
+	{"site": "bram", "checks": ["far", "nobody", "place"], "actions": {
+		&"check_board_wheel": [0], &"buy_scooter": [], &"buy_electric_scooter": [], &"buy_cart": [],
+		&"buy_standard": ["gauge_blocks"], &"buy_wide_treads": [], &"buy_ice_studs": [], &"service_wheels": [],
+	}},
+	{"site": "bram", "checks": ["far", "nobody", "place"], "reason": "Walk to Bram's bay or park the rover in it before buying a can.",
+		"args": [-1], "actions": [&"buy_fuel_can"]},
+	{"site": "pump", "checks": ["far", "nobody", "place"], "actions": {
+		&"pour_into_farm_tank": [], &"pump_into_can": [true], &"prove_pump_meter": [], &"adjust_pump_meter": [],
+		&"pump_into_tractor": [true],
+	}},
+	{"site": "rover fuel", "checks": ["far", "nobody"], "args": [], "actions": [
+		&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge",
+	]},
+	{"site": "area", "checks": ["far", "nobody", "place"], "closed": [&"walk_mine_node"], "actions": {
+		&"walk_mine_node": ["nodes"], &"loot_walk_cache": ["caches"], &"pull_walk_lever": ["levers"],
+		&"turn_walk_valve": ["valves"], &"step_walk_plate": ["plates"], &"pull_walk_switch": ["pair_switches"],
+		&"use_walk_piece": ["pieces"], &"throw_walk_breaker": ["breakers"], &"enter_walk_keypad": ["keypads"],
+		&"pry_walk_bulkhead": ["bulkheads"], &"read_walk_log": ["logs"], &"use_walk_aid": ["refills"],
+	}},
+	{"site": "tunnel lift", "checks": ["place"], "actions": {
+		&"repair_lift": [], &"use_lift": [0], &"change_depth": [1],
+	}},
+
+	{"site": "river pump", "checks": ["far", "nobody"], "spot": RiverPump.PUMP_AT, "actions": {
+		&"river_power": [true], &"river_speed": [13], &"river_listen": [],
+		&"river_test": ["before", 75], &"river_trim": ["before"],
+	}},
+	{"site": "river pump", "checks": ["far", "nobody"], "spot": RiverPump.METER_AT, "actions": {
+		&"river_prove": [60.0], &"river_set_meter": [],
+	}},
+	{"site": "water plant", "checks": ["far", "nobody"], "spot": WaterPlant.FILTER_AT, "args": [], "actions": [
+		&"plant_filter_check", &"plant_filter_service",
+	]},
+	{"site": "water plant", "checks": ["far", "nobody"], "spot": WaterPlant.PANEL_AT, "actions": {
+		&"plant_feed": [4], &"plant_set_range": [100], &"plant_balance": [],
+	}},
+	{"site": "water plant", "checks": ["far", "nobody"], "spot": WaterPlant.TANK_AT, "actions": {
+		&"plant_dip": [], &"plant_zero_level": [], &"plant_deliver": ["farm", 1],
+	}},
+	{"site": "claim", "checks": ["far", "nobody"], "spot": ClaimCase.PUDDLE_AT, "args": [], "actions": [&"claim_scoop"]},
+	{"site": "claim", "checks": ["far", "nobody"], "spot": ClaimCase.BOARD_AT, "actions": {
+		&"claim_hook": ["empty"], &"claim_weigh": [0],
+	}},
+	{"site": "away", "checks": ["place"], "args": [], "actions": [
+		&"survey_sight", &"survey_look", &"survey_dig",
+	]},
+	{"site": "away", "checks": ["place"], "actions": {
+		&"survey_leave_out": [0, true], &"survey_answer": ["offset"],
+	}},
+	{"site": "away", "checks": ["place"], "args": [], "actions": [
+		&"star_borrow", &"ping_borrow", &"ping_look", &"ping_note", &"liar_take", &"liar_read",
+		&"liar_ask", &"nana_call", &"nana_listen", &"nana_fix", &"nana_look",
+		&"somewhere_talk", &"somewhere_stone", &"short_hear", &"short_read",
+	]},
+	{"site": "away", "checks": ["place"], "actions": {
+		&"ping_post": [0], &"ping_knob": [0.0], &"ping_mark": [0.0, 0.0],
+		&"liar_count": [1], &"liar_factor": [1.0], &"nana_aim": [0, 0],
+		&"somewhere_total": [1.0],
+	}},
+	{"site": "hullabaloo", "checks": ["place"], "actions": {
+		&"loud_lend": [], &"loud_show": [], &"knob_start": [], &"knob_turn": [],
+		&"loud_correct": [0.0], &"loud_level": [0.0], &"loud_power": [0], &"loud_crowd": [0.0],
+		&"knob_read": [0], &"knob_log": [0], &"knob_predict": [0.0], &"knob_label": [0.0],
+	}},
+	{"site": "away", "checks": ["place"], "args": [], "actions": [
+		&"echo_enter", &"cupboard_enter", &"white_walk_enter", &"nought_enter",
+		&"echo_tea", &"echo_home",
+	]},
+	{"site": "away", "checks": ["place"], "actions": {
+		&"echo_listen": [0], &"echo_mark": [0, 0], &"echo_look": [0], &"umbra_ride": [0], &"pick_sock": [0],
+	}},
+	{"site": "dome", "checks": ["place"], "reason": "Use the fabrication bench in the dome.", "actions": {
+		&"fab_craft": ["service_bracket"], &"mech_repair": ["rover", Farm.ROVER],
+	}},
+	{"site": "dome", "checks": ["place"], "reason": "Use the pairing tank in the dome.",
+		"args": ["main", 24.0, 70.0], "actions": [&"start_pairing"]},
+	{"site": "moon deck", "checks": ["place"], "actions": {
+		&"enter_phobos_deep": [Shuttle.PHOBOS, "Station deck 1 is on Phobos."],
+		&"wipe_phobos_dust": [Shuttle.PHOBOS, "The wipe stop is on Phobos."],
+		&"enter_deimos_deep": [Shuttle.DEIMOS, "Deep stores is on Deimos."],
+		&"wipe_deimos_dust": [Shuttle.DEIMOS, "The wipe stop is on Deimos."],
+	}},
+	{"site": "on foot", "checks": ["place"], "args": [true], "actions": [
+		&"move_rover", &"move_rover_aquifer", &"move_rover_mine", &"move_rover_ice",
+		&"move_rover_valles", &"move_rover_olympus", &"move_rover_polar",
+	]},
+	{"site": "on foot", "checks": ["place"], "args": [], "actions": [
+		&"survey_ore", &"start_lab_grow", &"wrap_steering_filaments", &"zero_steering", &"wrap_rover_pack",
+	]},
+
+	{"site": "tube walker", "checks": ["place"], "actions": {
+		&"take_find": [], &"take_find_result": [], &"place_beacon": ["spot_west"],
+		&"clear_loose_basalt": [], &"enter_vent": [], &"set_rover_lights": [true],
+		&"leave_zone": [], &"buy_camp_supplies": [], &"catch_sentinel": [70.0],
+		&"catch_vent_spider": [20.0],
+	}},
+	{"site": "away", "checks": ["place"], "actions": {
+		&"barrel_setup": [], &"barrel_weight": [true, -1.0, 0, false, false],
+		&"barrel_span": [1, -1.0, 0, false, false], &"barrel_pump": [true, -1.0, 0, false, false],
+		&"barrel_wait": [], &"barrel_drain": [-1.0, 0, false, false], &"barrel_sell": [-1.0, 0, false, false],
+	}},
+	{"site": "away", "checks": ["place"], "actions": {
+		&"marmalade_next": [], &"marmalade_valve": [1, -1, 0], &"marmalade_check": [-1, 0],
+		&"marmalade_trim": [-1, 0], &"marmalade_listen": [-1, 0],
+		&"marmalade_seal": [-1, -1.0, 0, false, false], &"marmalade_load": [-1], &"marmalade_sell": [-1, ""],
+	}},
+	{"site": "away", "checks": ["place"], "actions": {
+		&"door_hold": [1.0, -1], &"door_grease": [-1], &"door_wipe": [-1],
+	}},
+	{"site": "away", "checks": ["place"], "args": [], "actions": [
+		&"claim_survey",
+	]},
+	{"site": "job board", "checks": ["far"], "args": [0, "contract-test"], "actions": [&"accept_job"]},
+
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/mug_trays.gd"), "later": MugCall.LATER,
+		"start": &"mug_start", "turns": "_mug_turns", "actions": {&"mug_start": [], &"mug_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/egg_runs.gd"), "later": EggRoll.LATER,
+		"start": &"egg_start", "turns": "_egg_turns", "actions": {&"egg_start": [], &"egg_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/core_halves.gd"), "later": CoreRoll.LATER,
+		"start": &"core_start", "turns": "_core_turns", "actions": {&"core_start": [], &"core_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/frost_zippers.gd"), "later": FrostPeel.LATER,
+		"start": &"frost_start", "turns": "_frost_turns", "actions": {&"frost_start": [], &"frost_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/asterisk_says.gd"), "later": GoatSteps.LATER,
+		"start": &"asterisk_start", "turns": "_asterisk_turns", "actions": {&"asterisk_start": [], &"asterisk_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/lins_display.gd"), "later": VegBasket.LATER,
+		"start": &"display_start", "turns": "_display_turns", "actions": {&"display_start": [], &"display_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/grit_sieve.gd"), "later": SieveRound.LATER,
+		"start": &"grit_start", "turns": "_grit_turns", "actions": {&"grit_start": [], &"grit_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/say_again_chet.gd"), "later": RadioTuning.LATER,
+		"start": &"radio_start", "turns": "_radio_turns", "actions": {&"radio_start": [], &"radio_finish": [0, 0, 0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/rabbit_crossing.gd"), "later": RabbitBridges.LATER,
+		"start": &"rabbit_start", "turns": "_rabbit_turns", "actions": {&"rabbit_start": [], &"rabbit_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/tortoise_spots.gd"), "later": TortoiseSun.LATER,
+		"start": &"tortoise_start", "turns": "_tortoise_turns", "actions": {&"tortoise_start": [], &"tortoise_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/dew_trays.gd"), "later": DewTilt.LATER,
+		"start": &"dew_start", "turns": "_dew_turns", "actions": {&"dew_start": [], &"dew_finish": [""]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/pollen_puffs.gd"), "later": PollenPuffs.OVER,
+		"start": &"pollen_start", "turns": "_pollen_turns", "actions": {&"pollen_start": [], &"pollen_finish": [0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/wash_line.gd"), "later": WashLine.LATER,
+		"start": &"wash_start", "turns": "_wash_turns", "actions": {&"wash_start": [], &"wash_finish": [0, 0]}},
+	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/puff_boat.gd"), "later": PuffRun.LATER,
+		"start": &"puff_start", "turns": "_puff_turns", "actions": {&"puff_start": [], &"puff_finish": [[]]}},
+	{"site": "notice board", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"read_farm_board"]},
+	{"site": "burrow room", "checks": ["far", "nobody", "place"], "station": "bench", "actions": {
+		&"burrow_probe": ["bury", 0, 10, 0],
+	}},
+	{"site": "burrow room", "checks": ["far", "nobody", "place"], "station": "bays", "actions": {
+		&"burrow_bed": ["curlyhair", 5, 0, 24], &"burrow_settle": ["curlyhair", 3],
+		&"burrow_walk": ["curlyhair", false], &"burrow_round": ["curlyhair", 0, 0],
+	}},
+	{"site": "burrow room", "checks": ["far", "nobody", "place"], "station": "cards", "actions": {
+		&"burrow_order": [1, "curlyhair"], &"burrow_sign": [2],
+	}},
+	{"site": "burrow room", "checks": ["far", "nobody", "place"], "station": "chairs",
+		"args": [], "actions": [&"burrow_last"]},
+	{"site": "side card", "checks": ["far", "nobody", "place"], "actions": {
+		&"side_step": ["talk"], &"side_read": [0], &"side_answer": [1.0], &"side_choose": ["four"],
+	}},
+	{"site": "groundfall", "checks": ["far", "nobody"], "spot": GroundfallCase.HATCH_AT, "actions": {
+		&"groundfall_step": ["meet", 0], &"groundfall_answer": ["fit", "gain", 0, 4],
+	}},
+	{"site": "house", "checks": ["place"], "reason": "Use the house in the dome.", "actions": {
+		&"buy_decor": ["decor_shop_chair"], &"place_decor": ["decor_shop_chair", Vector3i.ZERO, 0],
+		&"move_decor": [Vector3i.ZERO, Vector3i(1, 0, 0), 0, "decor_shop_chair"],
+		&"remove_decor": [Vector3i.ZERO, "decor_shop_chair"], &"upgrade_house": [1],
+		&"buy_house_room": ["sun_room"],
+	}},
+	{"site": "bath", "checks": ["nobody", "place"], "args": [], "actions": [&"bath_start"]},
+	{"site": "curio", "checks": ["place"], "actions": {
+		&"hullabaloo_talk": ["bunting"],
+	}},
+	{"site": "hullabaloo", "checks": ["place"], "args": ["plain", ""], "actions": [&"knob_choose"]},
+	{"site": "away", "checks": ["place"], "actions": {
+		&"burrow_step": ["enter"], &"star_sight": ["left"],
+	}},
+	{"site": "well", "checks": ["far", "nobody"], "actions": {
+		&"well_bolt": [], &"well_check": [], &"well_trim": [], &"well_valve": [1],
+		&"well_listen": [false], &"well_push": [-1, -1, -1, false], &"well_pipe": [],
+		&"well_reset": [-1, -1, -1], &"well_station": ["drill"], &"well_lean": [-1, -1, -1], &"well_setup": [],
+	}},
+	{"site": "larder deck", "checks": ["place"], "wing": false, "actions": {
+		&"larder_dock": [], &"larder_wing_presence": [true],
+	}},
+	{"site": "larder deck", "checks": ["place"], "wing": true, "actions": {
+		&"larder_calibrate": ["gauge"], &"larder_release": [],
+	}},
+	{"site": "larder pad", "checks": ["far", "nobody", "place"], "actions": {
+		&"larder_harvest": [], &"larder_export": [], &"larder_seal": ["clear", "untouched"],
+	}},
+	{"site": "larder crate", "checks": ["place"], "args": [], "actions": [&"larder_crate"]},
+	{"site": "zone shop", "checks": ["place"], "place": IceDepth.ZONE,
+		"args": [], "actions": [&"buy_heater", &"open_test_pod"]},
+	{"site": "zone shop", "checks": ["place"], "place": MineDepth.ZONE,
+		"args": [], "actions": [&"buy_mine_fan", &"buy_mine_props"]},
+	{"site": "zone shop", "checks": ["place"], "place": AquiferDepth.ZONE,
+		"args": [], "actions": [&"buy_pump"]},
+	{"site": "place only", "checks": ["place"], "place": Shuttle.DEIMOS,
+		"reason": "The smuggler cache is on Deimos.", "args": [], "actions": [&"open_cache"]},
+	{"site": "place only", "checks": ["place"], "place": ZonePresence.FARM,
+		"reason": "The soil probe is on the farm.", "args": [], "actions": [&"read_probe"]},
+	{"site": "place only", "checks": ["place"], "place": Shuttle.PHOBOS,
+		"reason": "The old station log is on Phobos.", "args": [], "actions": [&"read_station_log"]},
+	{"site": "phobos find", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"take_phobos_find"]},
+	{"site": "rover boarding", "checks": ["far"], "actions": {
+		&"get_out_of_rover": [2.0, 0.0], &"get_into_rover": [], &"ride_rover": [Farm.ROVER],
+		&"hop_off_rover": [2.0, 0.0],
+	}},
+
+	{"site": "shuttle terminal", "checks": ["far", "nobody", "place"], "actions": {
+		&"book_shuttle": [Shuttle.PHOBOS, [GUEST]], &"book_expedition": [Shuttle.DEIMOS, [GUEST]],
+		&"book_long_haul": [BeltDepth.ZONE, [GUEST]],
+	}},
+	{"site": "fuel order", "checks": ["place"], "args": [], "actions": [&"order_bulk_fuel"]},
+
+]
+
+const ANYWHERE: Array[Dictionary] = [
+	{"reason": "Cancel your own round or put away your own gear.", "actions": [
+		&"stop_pitch", &"pole_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"core_cancel",
+		&"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel",
+		&"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel",
+		&"wash_cancel", &"wobble_cancel", &"puff_cancel", &"knock_cancel", &"shape_cancel",
+		&"forage_cancel", &"tame_cancel", &"mine_cancel", &"marble_cancel", &"cave_core_cancel",
+		&"cave_frost_cancel", &"cave_sieve_cancel", &"cook_cancel", &"fish_cancel", &"stop_kite",
+	]},
+	{"reason": "Choose a loadout, a pet setting, or a skill from a menu.", "actions": [
+		&"set_loadout", &"wear_finish", &"set_lab_coat_color", &"set_active_pet", &"set_pet_help",
+		&"take_skill_step", &"return_skill_step", &"spend_xp_certificate",
+	]},
+	{"reason": "Call for recovery from anywhere on your current long haul.", "actions": [&"call_recovery_flight"]},
+	{"reason": "Clear your own hatch, ride or bed state when leaving it.", "actions": [
+		&"leave_deimos_deep", &"leave_phobos_deep", &"get_up",
+	]},
+	{"reason": "Record a menu being seen or a dialogue UI being closed.", "actions": [
+		&"tractor_inventory_opened", &"npc_offer_seen",
+	]},
+	{"reason": "Manage farm orders, lab space and robot cards through panels.", "actions": [
+		&"book_lab_sitter", &"cancel_lab_sitter", &"fit_lab_area", &"clear_lab_area",
+		&"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card", &"remove_robot_card",
+		&"set_robot_card_signing", &"set_robot_cosmetic",
+	]},
+	{"reason": "Choose equipment and personal finishes from a menu.", "actions": [
+		&"buy_finish", &"pole_color",
+	]},
+]
+
+const KNOWN_GAPS: Array[Dictionary] = [
+	{"action": &"calibrate_at_bench", "check": "far", "reason": "A guest in a rover across the farm can calibrate the dome hygrometer."},
+	{"action": &"start_minigame", "check": "far", "reason": "A guest can register a rover mini-game start while standing far from the rover."},
+	{"action": &"open_deimos_crate", "check": "nobody", "reason": "A guest with deck presence and no walking pose can open a Deep stores crate."},
+]
+
+const NOT_PROVEN: Array[Dictionary] = [
+	{"reason": "Need a live round and a valid next move or finish payload.", "actions": [
+		&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch",
+		&"swing_shoe", &"pitch_shoe", &"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"land_kite",
+		&"snow_start", &"snow_finish", &"snow_remove", &"pollen_step", &"bath_rub", &"wobble_start", &"wobble_step",
+		&"wobble_help", &"knock_start", &"bath_finish", &"wobble_finish", &"knock_finish", &"shape_quick",
+		&"shape_start", &"shape_finish", &"puff_sail", &"puff_help", &"mend_crockery", &"chart_echo", &"climb_slab",
+		&"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"meet_animal", &"tame_start",
+		&"tame_step", &"tame_finish", &"mine_start", &"mine_finish", &"marble_start", &"marble_finish",
+		&"cave_core_start", &"cave_core_finish", &"cave_frost_start", &"cave_frost_finish", &"cave_sieve_start",
+		&"cave_sieve_finish", &"pole_start", &"pole_finish", &"take_spare_pole", &"fish_bite", &"fish_reel",
+		&"cook_start", &"cook_finish", &"play_it_back", &"mend_lamps", &"take_hullabaloo_find",
+	]},
+	{"reason": "Need the quest open at the right step and its actor or object set up.", "actions": [
+		&"solve_false_weight", &"open_stray_case", &"patch_suit", &"breakfast_talk", &"breakfast_read",
+		&"breakfast_answer", &"second_meet", &"second_ask", &"second_answer", &"star_answer", &"star_picture",
+		&"liar_choose", &"nana_choose", &"somewhere_collect", &"somewhere_improve", &"somewhere_choose",
+		&"claim_plant", &"claim_pull", &"downstream_talk", &"downstream_water", &"downstream_old_one", &"pucker_do",
+		&"coffee_shift", &"coffee_take_order", &"coffee_serve", &"coffee_buy", &"short_weigh", &"short_name",
+		&"short_settle", &"sticks_step", &"read_dial", &"ring_step", &"ring_answer", &"bridge_step",
+		&"bridge_answer", &"bridge_choose", &"vote_step", &"vote_choose", &"quiet_step", &"quiet_answer",
+		&"elevator_call", &"elevator_go", &"elevator_read", &"elevator_answer", &"elevator_look", &"elevator_weigh",
+		&"elevator_leave", &"elevator_match", &"elevator_tape", &"elevator_do", &"elevator_doze", &"umbra_view",
+		&"umbra_set", &"umbra_do", &"umbra_answer", &"umbra_match", &"umbra_now", &"umbra_staff", &"umbra_dark",
+		&"walk_in_step", &"on_behalf_step", &"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read",
+		&"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out", &"line_measure",
+		&"line_plan", &"line_name", &"give_to_station", &"put_in_moon_jar", &"take_from_moon_jar", &"sign_moon",
+		&"book_own_moon", &"plant_moon_flag", &"test_curio", &"hullabaloo_take", &"hullabaloo_test",
+	]},
+	{"reason": "Need a live trip with the appropriate rover, landing, deck, or daily find.", "actions": [
+		&"walk_tubes", &"fast_travel", &"go_to_bed", &"place_marker", &"read_cave_probe", &"send_ice_core",
+		&"shore_room", &"unload_mine_cart", &"clear_bad_air", &"make_charge_safe", &"shut_valve", &"shuttle_home",
+		&"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth",
+		&"miss_belt_catch", &"fetch_floater", &"buy_zone_gear", &"use_pump", &"catch_belt_spider",
+		&"weigh_belt_sample", &"log_dose_badge",
+	]},
+	{"reason": "Need the NPC, offer, or buyer open for this guest.", "actions": [
+		&"buy_kestrel_spider", &"sell_fish", &"sell_to_buyer", &"give_dish", &"buy_from_kestrel",
+		&"sell_harvest_to_lin", &"npc_conversation", &"npc_prompt", &"talk_to_npc", &"npc_choose", &"npc_joke",
+		&"npc_gift", &"npc_show", &"accept_mood_quest", &"decline_mood_quest", &"buy_showpiece", &"buy_pet",
+	]},
+	{"reason": "Need the vehicle, workshop job, or instrument in the right state.", "actions": [
+		&"drive_cart", &"build_ride", &"build_digger", &"calibrate_ride", &"calibrate_digger", &"borrow_tractor",
+		&"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
+		&"tractor_pick_up", &"tractor_fit", &"answer_jig_proposal", &"ask_master_audit", &"build_block_stack",
+		&"build_robot", &"check_rover_battery", &"check_with_block", &"collect_enclosure_spool", &"collect_spool",
+		&"complete_job", &"release_robot", &"send_to_oirm", &"send_with_chet", &"set_interlock_override",
+		&"set_rover_route", &"slot_spool_into_relay",
+	]},
+	{"reason": "The location rule or a valid target still needs to be established.", "actions": [
+		&"ask_pet_help", &"buy_substrate", &"set_tag_out", &"mount_trophy", &"display_dish_at", &"mech_upgrade",
+		&"cook_dish", &"experiment_dish", &"eat_dish", &"catch_stray", &"report_place", &"skip_first", &"drop_item",
+	]},
+]
+
+
+func _make() -> Commands:
+	var commands := Commands.new()
+	var farm := Farm.new()
+	var walkers := Walkers.new()
+	var session := Session.new()
+	var rovers := Rovers.new()
+	farm.local_player_id = "player_1"
+	farm.set_world_seed(SEED)
+	farm.build_registry()
+	farm.ensure_player_rover(GUEST)
+	farm.guest_ids["contract-guest".sha256_text()] = GUEST
+	farm.walkers_node = walkers
+	session.players.assign(["player_1", GUEST])
+	walkers.farm = farm
+	walkers.session = session
+	rovers.session = session
+	rovers.farm = farm
+	walkers.rovers = rovers
+	farm.rovers_node = rovers
+	commands.rovers = rovers
+	commands.state = farm
+	commands.walkers = walkers
+	commands.session = session
+	_park(farm, GUEST, FAR)
+	return commands
+
+
+func _free(commands: Commands) -> void:
+	commands.walkers.free()
+	commands.rovers.free()
+	commands.session.free()
+	commands.state.free()
+	commands.free()
+
+
+func _park(farm: Node, player: String, at: Vector3) -> void:
+	farm.rover_transforms[farm.rover_for(player)] = Transform3D(Basis.IDENTITY, at)
+
+
+func _saved(farm: Node) -> Dictionary:
+	return farm.saved_to_dict(farm.SAVED_FIELDS + farm.SAVED_LATER).duplicate(true)
+
+
+func _names(row: Dictionary) -> Array:
+	var actions: Variant = row.actions
+	return actions.keys() if actions is Dictionary else actions
+
+
+func test_every_command_has_one_row() -> String:
+	var seen: Dictionary = {}
+	var errors: PackedStringArray = []
+	for row: Dictionary in ROWS + ANYWHERE + NOT_PROVEN:
+		for action: StringName in _names(row):
+			if seen.has(action):
+				errors.append("%s is in two rows." % action)
+			seen[action] = true
+	for gap: Dictionary in KNOWN_GAPS:
+		var action: StringName = gap.action
+		if seen.has(action):
+			errors.append("%s is in two rows." % action)
+		seen[action] = true
+	for action: StringName in Commands.ACTIONS:
+		if not seen.has(action):
+			errors.append("%s has no row." % action)
+	for action: StringName in seen:
+		if action not in Commands.ACTIONS:
+			errors.append("%s is no longer a command." % action)
+	return "\n".join(errors)
+
+
+func _at(cell: Vector3i) -> Vector3:
+	return (Vector3(cell) + Vector3(0.5, 0.0, 0.5)) * Terrain.CELL_M
+
+
+func _open_build_cell(farm: Node) -> Vector3i:
+	for x: int in range(-30, 30, 3):
+		for z: int in range(-30, 30, 3):
+			var cell := Vector2i(x, z)
+			var next := cell + Vector2i.ONE
+			if Structures.problem(cell, "fence", 0, {}, {}, [], farm.dug, SEED, [], 99) == "" \
+					and Structures.problem(next, "fence", 0, {}, {}, [], farm.dug, SEED, [], 99) == "":
+				return Vector3i(x, 0, z)
+	return Vector3i(999, 0, 999)
+
+
+func _fixture(commands: Commands, row: Dictionary, action: StringName, check: String) -> Dictionary:
+	var farm: Node = commands.state
+	var args: Array = row.actions[action].duplicate() if row.actions is Dictionary else row.args.duplicate()
+	var near := Vector3.ZERO
+	var area: Dictionary = {}
+	var correct_place: String = ZonePresence.FARM
+	var active_turn: Dictionary = {}
+	var reason: String = row.get("reason", "Too far from the rover.")
+	match row.site:
+		"field":
+			near = _at(FIELD)
+			if action != &"till":
+				farm.till(FIELD, GUEST)
+				if action != &"plant_crop":
+					farm.plant_crop(FIELD, "dust_turnip", 0, GUEST)
+					if not farm.plantings.has(FIELD):
+						return {}
+					farm.plantings[FIELD]["days_grown"] = 100.0
+				else:
+					args[3] = farm.seed_cost("dust_turnip")
+		"earth":
+			farm.diggers[GUEST] = 0
+			near = _at(args[0])
+			if action == &"fill":
+				farm._dig(args[0], GUEST, false)
+		"build":
+			var cell := _open_build_cell(farm)
+			if cell == Vector3i(999, 0, 999):
+				return {}
+			near = _at(cell + Vector3i(3, 0, 0))
+			farm.stone = 99
+			farm.credits = 999
+			if action not in [&"place_stone", &"place_structure"]:
+				farm.structures[Vector2i(cell.x, cell.z)] = {"kind": "fence", "rot": 0, "wear": 5, "day_built": 0}
+			if action == &"remove_structure":
+				args.push_front(cell)
+			elif action == &"move_structure":
+				args.push_front(cell + Vector3i(1, 0, 1))
+			args.push_front(cell)
+		"animals":
+			var group: String = args[0]
+			if not farm.animal_group_exists(group):
+				return {}
+			var home: String = farm.animal_group(group).home_kind
+			near = WildAnimals.HOME_SPOTS[home]
+			if action == &"collect_animal_find":
+				near += WildAnimals.FIND_OFFSETS[home]
+			farm.feed_bin["bran"] = 1
+			farm.animal_groups[group] = {"trust": 4, "gifts": 1, "find_pending": true, "fed_today": false}
+			reason = "Move closer to the animals."
+		"ore":
+			var spot: Vector2 = OreFissure.SPOTS[Farm.FISSURES.find(args[0])] if action == &"mine_fissure" \
+					else FarmBoulders.position_of(args[0], SEED)
+			near = Vector3(spot.x, 0.0, spot.y)
+		"airlock":
+			var door: Vector2 = farm.dome_door_spot()
+			near = Vector3(door.x, 0, door.y)
+			reason = PlaceBearing.line("Dome door", Vector2(FAR.x, FAR.z), door)
+		"hygrometer":
+			_hygrometer(farm, action)
+			reason = HygrometerCase.line("not_here")
+		"dome":
+			reason = _dome_reason(row, reason)
+			if action == &"trade_sell":
+				reason += " " + TradeRules.sell_quote(farm, args[0], GUEST)
+		"bram":
+			near = BramBay.pose().origin
+			reason = row.get("reason", "Walk to Bram or park your rover in his bay.")
+		"pump":
+			near = FarmFuel.PUMP_SPOT
+			reason = "Stand on foot beside the pump."
+			if action == &"pump_into_tractor":
+				args.push_front(farm.rover_for(GUEST))
+				reason = "Park the tractor beside the pump."
+		"rover fuel":
+			near = Vector3.ZERO
+			args.append(farm.rover_for(GUEST))
+			_park(farm, GUEST, near)
+			commands.walkers.stand(GUEST, FAR, 0)
+			reason = "Stand on foot beside the rover."
+		"area":
+			if check == "closed":
+				var gallery := WalkArea.get_area(LowerGallery.ID)
+				var node := gallery.node_in("ripple_stone")
+				area = {"args": [gallery.id, node.id], "near": gallery.cell_to_world(node.cell), "id": gallery.id}
+			else:
+				area = _area_target(farm, action, args[0])
+			if area.is_empty():
+				return {}
+			args = area.args
+			near = area.near
+			reason = "Too far."
+		"well":
+			farm.claim_secret = ClaimCase.draw_secret(SEED)
+			var seam: Array = farm.claim_secret.seams[0]
+			farm.claim_state.stake = {"good": true, "seam": seam.duplicate()}
+			farm.well_secret = {"offset": 18.0}
+			near = Vector3(seam[0], 0, seam[1])
+			if action != &"well_setup":
+				commands.walkers.stand(GUEST, near, 0)
+				if not farm.well_setup(GUEST).get("ok", false):
+					return {}
+				var site: Array = farm.well_state.site
+				near = Vector3(site[0], 0, site[1])
+				if action != &"well_bolt":
+					farm.well_state.stage = "bolted"
+			commands.walkers.stand(GUEST, FAR, 0)
+			reason = WellRig.line("too_far")
+		"river pump", "water plant", "claim", "groundfall":
+			var spot: Vector2 = row.spot
+			near = Vector3(spot.x, 0.0, spot.y)
+			commands.walkers.stand(GUEST, FAR, 0)
+			if row.site == "claim":
+				farm.claim_state.met = true
+				farm.claim_state.scooped = action != &"claim_scoop"
+				if action == &"claim_weigh":
+					farm.claim_state.hook.assign(ClaimCase.HOOKS)
+					farm.claim_state.readings = {"empty": 0.0, "full": 8.0}
+			elif row.site == "groundfall":
+				farm.quest_state[GroundfallCase.QUEST] = {"accepted": 0, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+				if action == &"groundfall_answer":
+					farm.groundfall_state = {"step": 4, "reads": ["shelter", "zero", "span"], "air": 0, "why": false, "day": -1}
+			else:
+				farm.river_secret = RiverPump.draw_secret(SEED)
+				RiverPump.wake(farm)
+			reason = _foot_reason(row.site, "too_far")
+		"hullabaloo":
+			correct_place = Shuttle.HULLABALOO
+			reason = "Returns Mountain and the Prove-It Bench are on Hullabaloo."
+		"tube walker":
+			var target := _tube_target(farm, action, args)
+			if target.is_empty():
+				return {}
+			args = target.args
+			near = target.near
+			farm.rover_zone = ZoneDepth.ZONE
+			farm.rover_depth = target.depth
+			correct_place = ZoneDepth.ZONE
+			_tube_pose(commands, target.depth + 1, near)
+			reason = "On foot. Get in the rover first."
+		"job board":
+			var offers: Array[Dictionary] = farm._job_templates()
+			if offers.is_empty():
+				return {}
+			farm.job_board.append(offers[0].duplicate(true))
+			args[1] = offers[0].id
+			near = BramBay.pose() * BramBay.BOARD
+			commands.walkers.stand(GUEST, FAR, 0)
+			reason = "On foot. Walk to the job board first."
+		"notice board":
+			near = NoticeBoard.FARM_POSITION
+			commands.walkers.stand(GUEST, FAR, 0)
+			reason = "Walk up to the farm notice board."
+		"burrow room":
+			farm.burrow_end_state = BurrowCase.clean()
+			var room := WalkArea.get_area(BurrowEnd.ID)
+			near = room.cell_to_world(BurrowEnd.CELLS[row.station])
+			_area_pose(commands, BurrowEnd.ID, room.cell_to_world(room.spawn_cell))
+			reason = BurrowCase.line("too_far_" + row.station)
+		"side card":
+			args.push_front(FizzSurvey.ID)
+			correct_place = Shuttle.HULLABALOO
+			var state: Dictionary = farm.side_state[FizzSurvey.ID]
+			state.stage = {&"side_step": "", &"side_read": "asked", &"side_answer": "asked", &"side_choose": "judged"}[action]
+			state.found = 1
+			farm.quest_state[FizzSurvey.ID] = {"accepted": 0, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+			farm.quest_state[GoatPrint.ID] = {"done": 0}
+			var spot: Vector2 = TownRounds.pose(Hullabaloo.OTTO, GameClock.elapsed_days).at if action == &"side_step" else FizzSurvey.WALL
+			near = HullabalooTown.spot(spot)
+			farm.player_places[GUEST] = [correct_place, 0]
+			_moon_pose(commands, correct_place, FAR)
+			reason = SideCase.words("refused")
+		"house":
+			correct_place = ZonePresence.DOME
+			farm.credits = 10000
+			farm.decor_found["decor_shop_chair"] = 1
+			if action in [&"move_decor", &"remove_decor"]:
+				if farm.place_decor("decor_shop_chair", Vector3i.ZERO, 0, GUEST) != "":
+					return {}
+		"bath":
+			correct_place = ZonePresence.DOME
+			args.assign([GameClock.get_day_index(), MinigameSettings.Mode.OFF])
+			farm.player_places[GUEST] = [correct_place, 0]
+			reason = BotBath.LATER
+		"curio":
+			correct_place = Shuttle.HULLABALOO
+			reason = CurioCase.line("not_here")
+		"larder deck":
+			correct_place = Shuttle.PHOBOS
+			farm.player_places[GUEST] = [correct_place, 0]
+			farm.quest_state[Farm.QUEST_LARDER] = {"accepted": 0, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}
+			farm.larder_state.crate = "at_dock" if row.wing else "sealed"
+			farm.larder_state.crate_count = Farm.LARDER_COLONY_SIZE
+			if row.wing:
+				farm._on_phobos_deck[GUEST] = PhobosDepth.DEPTH
+				reason = LarderWing.INSIDE
+			else:
+				reason = LarderWing.ON_DECK
+		"larder pad":
+			farm.larder_state.merge({"crate": "consumed", "crate_count": Farm.LARDER_COLONY_SIZE,
+				"stage": 5 if action == &"larder_harvest" else 6, "released_day": 0,
+				"harvests_taken": 0 if action == &"larder_harvest" else 1}, true)
+			if action == &"larder_harvest":
+				GameClock.elapsed_days += Farm.LARDER_HARVEST_DAYS
+			var spot: Vector2 = LarderWing.PAD_CRATE_AT if action == &"larder_harvest" else Shuttle.TERMINAL_AT
+			near = Vector3(spot.x, 0.0, spot.y)
+			reason = LarderWing.AT_PAD
+		"larder crate":
+			farm.player_places[GUEST] = [ZoneDepth.ZONE, 0]
+			reason = "Lin seals crates at the farm."
+		"zone shop":
+			correct_place = row.place
+			farm.rover_zone = correct_place
+			farm.credits = 1000
+			farm.crystal_ore = 100
+			match action:
+				&"buy_heater":
+					near = IceDepth.crate_position()
+					reason = "Heater cartridges are sold at the crate in the Ice Caves' hub."
+				&"open_test_pod":
+					near = IceDepth.pod_position()
+					reason = "The test pod is in the Ice Caves."
+				&"buy_mine_props":
+					near = MineDepth.crate_position()
+					reason = "Shoring props are sold at the crate in the Colony Mine's hub."
+				&"buy_mine_fan":
+					near = MineDepth.fan_crate_position()
+					reason = "Fans are sold at the crate in the Colony Mine's hub."
+				&"buy_pump":
+					near = AquiferDepth.crate_position()
+					reason = "The pump is sold at the crate in the Flooded Aquifer's hub."
+		"shuttle terminal":
+			near = Vector3(Shuttle.TERMINAL_AT.x, 0, Shuttle.TERMINAL_AT.y)
+			reason = Shuttle.text("far_text")
+			var rate: float = farm.skill_perk("shuttle_fare", GUEST)
+			var held: int = farm.free_haul_supplies(GameClock.elapsed_days)
+			if action == &"book_expedition":
+				args.append(int(Shuttle.expedition_cost(1, held, rate).total))
+			elif action == &"book_long_haul":
+				args.append(int(Shuttle.haul_cost(args[0], 1, held, rate).total))
+		"fuel order":
+			farm.player_places[GUEST] = [ZoneDepth.ZONE, 0]
+			reason = "Order bulk fuel from the farm."
+		"place only":
+			correct_place = row.place
+			if correct_place == ZonePresence.FARM:
+				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+		"phobos find":
+			correct_place = Shuttle.PHOBOS
+			var day: int = GameClock.get_day_index()
+			var deck := PhobosDepth.layout(SEED, day)
+			var finds: Array = deck.finds
+			if finds.is_empty():
+				return {}
+			args.assign([finds[0].id, day])
+			near = PhobosDepth.cell_to_world(finds[0].cell)
+			farm.player_places[GUEST] = [correct_place, 0]
+			farm._on_phobos_deck[GUEST] = PhobosDepth.DEPTH
+			_moon_pose(commands, CoopWalkers.MOON_DECK_1, FAR)
+			reason = PhobosDepth.TOO_FAR_TEXT
+		"rover boarding":
+			near = Vector3.ZERO
+			reason = "The rover is too far away."
+			if action == &"get_into_rover":
+				commands.walkers.stand(GUEST, Vector3(2.0, 0.0, 0.0), 0)
+			elif action == &"ride_rover":
+				farm.rover_transforms[Farm.ROVER] = Transform3D.IDENTITY
+				commands.walkers.stand(GUEST, FAR, 0)
+			elif action == &"hop_off_rover":
+				farm.rover_transforms[Farm.ROVER] = Transform3D(Basis.IDENTITY, FAR)
+				commands.walkers.riding[GUEST] = Farm.ROVER
+		"away":
+			farm.player_places[GUEST] = [Shuttle.PHOBOS, 0]
+			reason = "You are away on the shuttle. Take the return shuttle home first."
+		"on foot":
+			commands.walkers.stand(GUEST, FAR, 0)
+			reason = "On foot. Get in the rover first."
+		"moon deck":
+			reason = args.pop_back()
+			correct_place = args.pop_back()
+		"round":
+			var target := _round_target(commands, row, action, args)
+			if target.is_empty():
+				return {}
+			args = target.args
+			near = target.near
+			active_turn = target.turn
+			reason = "Walk up to the basket." if row.spots == PuffBoat else "Walk a little closer."
+			if action != row.start:
+				reason = row.later
+		"tunnel lift":
+			farm.rover_zone = ZoneDepth.ZONE
+			farm.rover_depth = ZoneDepth.LIFT_EVERY
+			reason = "The lift is below the Lava Tubes." if action == &"repair_lift" else "Only someone with the rover can take it up or down."
+	return {"args": args, "near": near, "reason": reason, "area": area, "correct_place": correct_place, "turn": active_turn}
+
+
+func _hygrometer(farm: Node, action: StringName) -> void:
+	farm.quest_state[HygrometerCase.AFTER] = {"done": 0}
+	var state: Dictionary = farm.hygro_state
+	state.opened = action != &"hygro_open"
+	farm.hygro_secret = HygrometerCase.draw_secret(SEED)
+	if action in [&"hygro_open", &"hygro_clue"]:
+		return
+	for point: String in HygrometerCase.POINTS:
+		state.points[point] = HygrometerCase.reads_now(farm.hygro_secret, point)
+	if action == &"hygro_check":
+		return
+	state.lin = true
+	state.paper = true
+	for hour: int in HygrometerCase.HOURS:
+		state.log.append(HygrometerCase.reads_then(farm.hygro_secret, hour))
+	state.door.assign([roundi(farm.hygro_secret.night[-1] + farm.hygro_secret.sling), state.log[-1]])
+	state.tied = action != &"hygro_tie"
+	state.fixed = action in [&"hygro_cause", &"hygro_catch"]
+	if action == &"hygro_catch":
+		state.cause = "high"
+
+
+func _round_target(commands: Commands, row: Dictionary, action: StringName, args: Array) -> Dictionary:
+	var farm: Node = commands.state
+	var spots: GDScript = row.spots
+	var day: int = GameClock.get_day_index()
+	for slot: int in spots.COUNT:
+		var spot: Vector2 = spots.place(farm, slot, day)
+		if not spot.is_finite():
+			continue
+		var start_args: Array = [slot, day, MinigameSettings.Mode.OFF]
+		var near := Vector3(spot.x, 0.0, spot.y)
+		var turn: Dictionary = {}
+		if action == row.start:
+			args = start_args
+		else:
+			commands.walkers.stand(GUEST, near, 0)
+			var started: Dictionary = commands.execute(GUEST, row.start, start_args)
+			if not started.get("ok", false):
+				return {}
+			turn = farm.get(row.turns)[GUEST].duplicate(true)
+			args.push_front(started.ticket)
+			if action == &"grit_finish":
+				args[1] = turn.picks
+		commands.walkers.stand(GUEST, FAR, 0)
+		return {"near": near, "args": args, "turn": turn}
+	return {}
+
+
+func _tube_target(farm: Node, action: StringName, args: Array) -> Dictionary:
+	var depth: int = 0
+	var near: Vector3 = Farm.TUNNEL_EXIT
+	var day: int = GameClock.get_day_index()
+	match action:
+		&"place_beacon":
+			near = LavaHub.spot_position(args[0])
+		&"take_find", &"take_find_result", &"clear_loose_basalt":
+			depth = ZoneDepth.FIRST_DEEP if action == &"clear_loose_basalt" else ZoneDepth.DEPTH
+			var layout := ZoneDepth.layout(SEED, ZoneDepth.ZONE, depth, day)
+			if action == &"clear_loose_basalt":
+				if layout.get("fall", {}).is_empty():
+					return {}
+				near = TunnelRock.at_in(layout.grid, layout.fall.beside)
+			else:
+				var finds: Array = layout.finds
+				if finds.is_empty():
+					return {}
+				args.append(finds[0].id)
+				near = TunnelRock.at_in(layout.grid, finds[0].cell)
+			args.append(day)
+		&"enter_vent":
+			depth = ZoneDepth.DEPTH
+			var vents := ZoneHazards.vents_for(SEED, ZoneDepth.ZONE, depth, day)
+			if vents.is_empty():
+				return {}
+			args.assign([vents[0].id, day])
+			near = TunnelRock.at_in(ZoneDepth.layout(SEED, ZoneDepth.ZONE, depth, day).grid, vents[0].cell)
+		&"catch_vent_spider":
+			depth = VentSpider.DEPTH
+		&"buy_camp_supplies":
+			farm.camps_open.append(ZoneDepth.ZONE)
+	return {"depth": depth, "near": near, "args": args}
+
+
+func _tube_pose(commands: Commands, depth: int, at: Vector3) -> void:
+	commands.walkers.in_zone[GUEST] = {
+		"zone": ZoneDepth.ZONE, "depth": depth, "pose": [at.x, at.y, at.z, 0.0, 0.0],
+	}
+	commands.state.player_places[GUEST] = [ZoneDepth.ZONE, depth]
+
+
+func _foot_reason(site: String, key: String) -> String:
+	match site:
+		"river pump": return RiverPump.line(key)
+		"water plant": return WaterPlant.line(key)
+		"groundfall": return GroundfallCase.line(key)
+		"well": return WellRig.line(key)
+	return ClaimCase.line(key)
+
+
+func _dome_reason(row: Dictionary, fallback: String) -> String:
+	match row.get("dome_line", ""):
+		"TransferCase": return TransferCase.line("not_here")
+		"FormC1": return FormC1.line("not_here")
+		"OldStandards": return OldStandards.line("not_here")
+		"ChetCase": return ChetCase.line("not_here")
+		"HutCase": return HutCase.line("not_here")
+		"CertaintyCase": return CertaintyCase.line("not_here")
+		"RecoveryChain": return RecoveryChain.line("not_here")
+		"SpiderCare": return SpiderCare.line("not_here")
+	return fallback
+
+
+func _area_target(farm: Node, action: StringName, objects: String) -> Dictionary:
+	for id: String in WalkArea.ids():
+		if Meetings.has_room(id):
+			continue
+		var area := WalkArea.get_area(id)
+		var walk: WalkAreaState = farm.walk_area_state(id)
+		if id == OlympusCrawl.ID:
+			match objects:
+				"valves": walk.solved.assign(["d_lever"])
+				"plates": walk.solved.assign(["d_lever", "d_steam"])
+				"pair_switches": walk.solved.assign(["d_lever", "d_steam", "d_plate"])
+			farm.save_walk_area(id, walk)
+		var reachable: Dictionary = walk.reachable(area.spawn_cell)
+		for target: Dictionary in area.get(objects):
+			if not reachable.has(target.cell):
+				continue
+			var near := area.cell_to_world(target.cell as Vector2i)
+			for cell: Vector2i in reachable:
+				var far := area.cell_to_world(cell)
+				if far.distance_to(near) <= WalkAreaScene.REACH_M + CoopWalkers.AREA_SLACK_M:
+					continue
+				var args: Array = [id, target.id]
+				if action == &"enter_walk_keypad":
+					args.append(str(target.code))
+				elif action == &"use_walk_piece":
+					if target.kind != "valve":
+						continue
+					args.append("")
+				return {"args": args, "near": near, "far": far, "id": id}
+	return {}
+
+
+func _moon_pose(commands: Commands, place: String, at: Vector3) -> void:
+	commands.walkers.on_moon[GUEST] = {"moon": place, "pose": [at.x, at.y, at.z, 0.0, 0.0]}
+
+
+func _area_pose(commands: Commands, id: String, point: Vector3) -> void:
+	commands.walkers.in_area[GUEST] = {"area": id, "pose": [point.x, point.y, point.z, 0.0, 0.0]}
+
+
+func _probe(row: Dictionary, action: StringName, check: String) -> String:
+	var clock: float = GameClock.elapsed_days
+	var blocked: bool = GameClock.is_blocking_signals()
+	GameClock.set_block_signals(true)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(0, TEST_HOUR)
+	var commands := _make()
+	var error := _probe_on_farm(commands, row, action, check)
+	GameClock.elapsed_days = clock
+	GameClock.set_block_signals(blocked)
+	_free(commands)
+	return error
+
+
+func _probe_on_farm(commands: Commands, row: Dictionary, action: StringName, check: String) -> String:
+	var farm: Node = commands.state
+	var fixture := _fixture(commands, row, action, check)
+	if fixture.is_empty():
+		return "Could not set up its target."
+	var args: Array = fixture.args
+	var problem: String = commands.problem(action, args)
+	if problem != "":
+		return problem
+	var reason: String = fixture.reason
+	if row.site == "area":
+		if check == "far":
+			_area_pose(commands, fixture.area.id, fixture.area.far)
+		else:
+			reason = "You are outside that area."
+			if check == "closed":
+				_area_pose(commands, fixture.area.id, fixture.near)
+			elif check == "place":
+				_area_pose(commands, MineCrawl.ID if fixture.area.id != MineCrawl.ID else LavaCrawl.ID, fixture.near)
+	if check == "place":
+		_park(farm, GUEST, fixture.near)
+		match row.site:
+			"earth", "animals":
+				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+				if row.site == "earth":
+					reason = "Dig outside on the farm."
+			"build":
+				farm.rover_zone = ZoneDepth.ZONE
+				farm.rover_lent = true
+				farm.rover_lent_from = farm.rover_for(GUEST)
+				reason = "Your rover is away from the farm. Bring it home to build."
+			"side card", "bath":
+				farm.player_places[GUEST] = [ZonePresence.FARM, 0]
+			"burrow room":
+				_area_pose(commands, MineCrawl.ID, fixture.near)
+				reason = BurrowCase.line("not_inside")
+			"notice board":
+				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+				reason = "The farm notice board is on the farm."
+			"round":
+				farm.player_places[GUEST] = [Shuttle.PHOBOS if action == row.start else ZonePresence.DOME, 0]
+			"phobos find":
+				farm._on_phobos_deck.erase(GUEST)
+				reason = "Go down to Station deck 1 first."
+			"bram", "pump", "larder pad", "shuttle terminal":
+				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+	elif check == "nobody":
+		if row.site in ["airlock", "animals", "bram", "larder pad", "notice board", "shuttle terminal"]:
+			farm.rover_transforms.erase(farm.rover_for(GUEST))
+		commands.walkers.out.erase(GUEST)
+		commands.walkers.in_area.erase(GUEST)
+		commands.walkers.on_moon.erase(GUEST)
+		match row.site:
+			"notice board": reason = "Drive the rover up to the farm notice board."
+			"burrow room": reason = BurrowCase.line("not_inside")
+		if row.site == "airlock":
+			var door: Vector2 = farm.dome_door_spot()
+			reason = PlaceBearing.line("Dome door", door, door)
+	var foot: bool = row.site in ["river pump", "water plant", "claim", "groundfall", "well"]
+	var line_reply: bool = foot or row.site in ["side card", "burrow room"]
+	if check == "nobody" and foot:
+		reason = _foot_reason(row.site, "on_foot")
+	var expected: Variant = commands.refusal(action, reason)
+	if row.site == "round" and action == row.start:
+		if check == "nobody":
+			reason = "Walk up to the radio." if row.spots == SayAgainChet else (
+				"Stand on foot by the line." if row.spots == WashLine else reason)
+		elif check == "place":
+			reason = "You are away on the shuttle. Take the return shuttle home first."
+	if line_reply or row.site in ["hullabaloo", "round", "bath"] or action in [&"dip_fuel_tank", &"trade_sell"]:
+		expected = reason
+	# Let the quest engine settle the records seeded by the fixture.
+	if row.site in ["side card", "groundfall"]:
+		var nobody: Array[String] = []
+		farm.update_quests(nobody, false)
+	var players: Array = [GUEST, ABSENT] if check == "nobody" else [GUEST]
+	for player: String in players:
+		var line: Variant = "Come back to the farm." if row.site == "round" and action == row.start and player == ABSENT else expected
+		if player == ABSENT:
+			match row.site:
+				"burrow room": line = BurrowCase.line("players_only")
+				"groundfall": line = GroundfallCase.line("players_only")
+				"phobos find": line = "Finds lie in the Phobos station decks."
+		var before := _saved(farm)
+		var result: Variant = commands.execute(player, action, args)
+		if line_reply and result is Dictionary:
+			result = result.get("line", "")
+		elif row.site in ["hullabaloo", "round", "bath"] and result is Dictionary:
+			result = result.get("reason", "")
+		if typeof(result) != typeof(line) or result != line:
+			return "Expected %s for %s, got %s." % [line, player, result]
+		var after := _saved(farm)
+		if after != before:
+			var changed: PackedStringArray = []
+			for field: String in before:
+				if after.get(field) != before[field]:
+					changed.append(field)
+			return "A refusal changed the saved farm (%s)." % ", ".join(changed)
+	_park(farm, GUEST, fixture.near)
+	farm.player_places[GUEST] = [fixture.correct_place, 0]
+	match row.site:
+		"area":
+			if check == "closed":
+				farm.side_state[GalleryQuests.ID].stage = "asked"
+			_area_pose(commands, fixture.area.id, fixture.near)
+		"larder deck":
+			farm._on_phobos_deck[GUEST] = PhobosDepth.DEPTH + int(row.wing)
+		"zone shop":
+			farm.rover_transforms[Farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, fixture.near)
+		"phobos find":
+			farm._on_phobos_deck[GUEST] = PhobosDepth.DEPTH
+			_moon_pose(commands, CoopWalkers.MOON_DECK_1, fixture.near)
+		"rover boarding":
+			if action == &"ride_rover":
+				commands.walkers.stand(GUEST, fixture.near, 0)
+			elif action == &"hop_off_rover":
+				farm.rover_transforms[Farm.ROVER] = Transform3D.IDENTITY
+		"side card":
+			_moon_pose(commands, fixture.correct_place, fixture.near)
+		"burrow room":
+			_area_pose(commands, BurrowEnd.ID, fixture.near)
+		"bath":
+			commands.walkers.in_dome[GUEST] = {"pose": [0.0, 0.0, 0.0, 0.0, 0.0], "heard": 0}
+		"dome", "hygrometer":
+			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+		"build":
+			farm.rover_lent = false
+			farm.rover_zone = ""
+		"pump":
+			if action != &"pump_into_tractor":
+				commands.walkers.stand(GUEST, fixture.near, 0)
+		"tube walker":
+			_tube_pose(commands, farm.rover_depth, fixture.near)
+		"round":
+			commands.walkers.stand(GUEST, fixture.near, 0)
+			if not fixture.turn.is_empty():
+				farm.get(row.turns)[GUEST] = fixture.turn
+		"rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board":
+			commands.walkers.stand(GUEST, fixture.near, 0)
+		"on foot":
+			commands.walkers.out.erase(GUEST)
+		"tunnel lift":
+			farm.player_places[GUEST] = [ZoneDepth.ZONE, farm.rover_depth]
+	var control: Variant = commands.execute(GUEST, action, args)
+	if line_reply and control is Dictionary:
+		control = control.get("line", "")
+	elif row.site in ["hullabaloo", "round", "bath"] and control is Dictionary:
+		control = control.get("reason", "")
+	if typeof(control) == typeof(expected) and control == expected:
+		return "The same request at its target got the same refusal."
+	return ""
+
+
+func _cache_farm_footprints() -> void:
+	if not LayoutSweep._fixed_cells.is_empty():
+		return
+	# The site search reads the scene without running the phone's ready method.
+	var scene: Node = (load(LandMeasure.SCENE_PATH) as PackedScene).instantiate()
+	var world: Node3D = scene.get_node("WorldView/WorldViewport/World")
+	LayoutSweep._fixed_cells = LayoutSweep._fixed_obstacles(world)
+	var phone: FieldPhoneHUD = scene.get_node("HUDLayer/FieldPhoneHUD")
+	for node: Node in [phone._message, phone._weather_label, phone._attention, phone._shortcuts, phone._readings]:
+		if node.get_parent() == null:
+			node.free()
+	scene.free()
+
+
+func test_host_refuses_commands_away_from_their_targets() -> String:
+	_cache_farm_footprints()
+	var players: Array[String] = CoopSession.players.duplicate()
+	var notes: Dictionary = CoopSession._noted_at.duplicate()
+	var puzzle_visits: Dictionary = WalkPuzzles._visit.duplicate(true)
+	CoopSession.players.assign([Farm.HOST_PLAYER_ID, GUEST])
+	var errors: PackedStringArray = []
+	var proven: int = 0
+	for row: Dictionary in ROWS:
+		for action: StringName in _names(row):
+			var before: int = errors.size()
+			var checks: Array = row.checks.duplicate()
+			if action in row.get("closed", []):
+				checks.append("closed")
+			for check: String in checks:
+				var error := _probe(row, action, check)
+				if error != "":
+					errors.append("%s (%s): %s" % [action, check, error])
+			if errors.size() == before:
+				proven += 1
+	var anywhere: int = 0
+	for row: Dictionary in ANYWHERE:
+		anywhere += _names(row).size()
+	var pending: int = 0
+	for row: Dictionary in NOT_PROVEN:
+		pending += _names(row).size()
+	CoopSession.players.assign(players)
+	CoopSession._noted_at.assign(notes)
+	WalkPuzzles._visit.assign(puzzle_visits)
+	print("Host contract: %d proven, %d anywhere, %d gaps, %d not proven." % [proven, anywhere, KNOWN_GAPS.size(), pending])
+	return "\n".join(errors)
+
+
+func test_known_gaps_still_reproduce() -> String:
+	var errors: PackedStringArray = []
+	for gap: Dictionary in KNOWN_GAPS:
+		var commands := _make()
+		var farm: Node = commands.state
+		var open: bool
+		match gap.action:
+			&"calibrate_at_bench":
+				var args: Array = [Farm.HYGROMETER_ID]
+				var saved: float = GameClock.elapsed_days
+				var answer: Dictionary = commands.execute(GUEST, &"calibrate_at_bench", args)
+				GameClock.elapsed_days = saved
+				open = commands.problem(&"calibrate_at_bench", args) == "" and answer.has("as_left") and not farm.cal_log.is_empty()
+			&"open_deimos_crate":
+				farm.player_places[GUEST] = [Shuttle.DEIMOS, 0]
+				farm._on_deimos_deck[GUEST] = true
+				var day: int = GameClock.get_day_index()
+				var deck := DeimosDepth.layout(SEED, day)
+				for crate: Dictionary in deck.crates:
+					if crate.locked:
+						continue
+					var args: Array = [crate.id, day]
+					open = commands.problem(gap.action, args) == "" and commands.execute(GUEST, gap.action, args) == "" \
+							and crate.id in farm.deimos_crates_opened_today()
+					break
+			&"start_minigame":
+				commands.walkers.stand(GUEST, Vector3.ZERO, 0)
+				var args: Array = [CoopWatch.ROVER, ""]
+				var answer: Dictionary = commands.execute(GUEST, &"start_minigame", args)
+				open = commands.problem(&"start_minigame", args) == "" and answer.get("ok", false)
+		_free(commands)
+		if not open:
+			errors.append("%s (%s) no longer reproduces. Move it to the refusal table." % [gap.action, gap.check])
+	return "\n".join(errors)
