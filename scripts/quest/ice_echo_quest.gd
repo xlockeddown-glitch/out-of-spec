@@ -146,6 +146,22 @@ static func card(row: Dictionary, at_base: bool) -> Dictionary:
 			page.lines.append(hint(row.stage, row.value))
 	return page
 
+class Sketch extends Control:
+	const MapArt := preload("res://scripts/world/ice_map.gd")
+
+	func _draw() -> void:
+		var w := size.x
+		draw_rect(Rect2(Vector2.ZERO, size), MapArt.PAPER)
+		for i: int in 4:
+			var y := 35 + i * 8
+			draw_polyline(PackedVector2Array([Vector2(14, y), Vector2(w * 0.3, y - 4), Vector2(w * 0.7, y + 4),
+				Vector2(w - 14, y)]), MapArt.INK if i == 3 else MapArt.BLUE, 5, true)
+		draw_polyline(PackedVector2Array([Vector2(84, 32), Vector2(82, 7), Vector2(116, 18), Vector2(83, 22)]), MapArt.RED, 4, true)
+		draw_string(FrostlineClock.HANDWRITING, Vector2(0, 114), IceEchoQuest.mark(true), HORIZONTAL_ALIGNMENT_CENTER, w, 48, MapArt.RED.darkened(0.2))
+
+static func mark(draft: bool) -> String:
+	return PlayerText.glue(SP811.number(thickness() * (2 if draft else 1), 0) + (" m???" if draft else " m"))
+
 class Trace extends Control:
 	var gap: float
 
@@ -179,6 +195,11 @@ class Page extends SideCardUI:
 			left.add_child(trace)
 			trace.custom_minimum_size.y = 66
 		var row: Dictionary = GameState.side_state[quest]
+		if row.stage == "" and _actions.get_child_count() == 1:
+			var sketch := Sketch.new()
+			sketch.custom_minimum_size.y = 132
+			_actions.add_child(sketch)
+			_actions.move_child(sketch, 0)
 		trace.visible = at_base and (row.stage == "asked" and row.found == 3 or row.stage in ["tapped", "speed"])
 		trace.gap = IceEchoQuest.tune().hole_ms / IceEchoQuest.tune().flag_ms if row.stage == "asked" else 1.0
 		trace.queue_redraw()

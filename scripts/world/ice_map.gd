@@ -31,7 +31,7 @@ func refresh() -> void:
 		depth.visible = pick in ["", "ice"]
 		depth.modulate = RED if pick == "" else BLUE
 		depth.pixel_size = 0.009 if pick == "" else 0.014
-		depth.text = PlayerText.glue(SP811.number(IceEchoQuest.thickness() * 2, 0) + " m???") if pick == "" else PlayerText.glue(SP811.number(IceEchoQuest.thickness(), 0) + " m")
+		depth.text = IceEchoQuest.mark(pick == "")
 		board.mesh = RoundKit.made("ice_map_" + pick, _draw_map.bind(pick))
 
 static func _gear(k: RoundKit) -> void:

@@ -116,6 +116,9 @@ func _nearby_pick() -> Clickable:
 
 # Anchor the prompt over the cap, clear of the hands. Repeat the handwriting at HUD size.
 func _update_verb_prompt(pick: Clickable) -> void:
+	if pick != null and pick == ice_click and camera != null and _can_prompt(pick):
+		_verb_prompt.point_at(camera.unproject_position(ice_click.global_position + Vector3.UP * 3.2), pick.verb)
+		return
 	if pick == null or pick != clock_click or not _can_prompt(pick) or camera == null:
 		super(pick)
 		return
