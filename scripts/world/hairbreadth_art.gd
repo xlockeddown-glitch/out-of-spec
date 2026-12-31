@@ -56,6 +56,30 @@ func give_to(kit: RoundKit) -> void:
 		kit._colors[kind].append_array(_colors[kind])
 
 
+## Leaves out every face that looks away from the camera, which never turns. Only for things that stand still.
+func trim() -> void:
+	var back: Vector3 = Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0)).z
+	for kind: int in KINDS:
+		var points: PackedVector3Array = _points[kind]
+		var normals: PackedVector3Array = _normals[kind]
+		var colors: PackedColorArray = _colors[kind]
+		var kept: int = 0
+		for i: int in range(0, points.size(), 3):
+			if (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).dot(back) <= 0.0:
+				continue
+			for n: int in 3:
+				points[kept] = points[i + n]
+				normals[kept] = normals[i + n]
+				colors[kept] = colors[i + n]
+				kept += 1
+		points.resize(kept)
+		normals.resize(kept)
+		colors.resize(kept)
+		_points[kind] = points
+		_normals[kind] = normals
+		_colors[kind] = colors
+
+
 ## Eight points round a rectangle with its corners cut by `cut`.
 static func _eight(wide: float, deep: float, cut: float, up: float) -> PackedVector3Array:
 	var x: float = wide * 0.5

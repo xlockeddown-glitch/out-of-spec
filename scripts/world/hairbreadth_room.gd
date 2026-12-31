@@ -52,6 +52,7 @@ static func build(scene: WalkAreaScene) -> void:
 	room._tower = MeshInstance3D.new()
 	room._tower.name = "Tower"
 	room._tower.position = TOWER
+	room._tower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	room.add_child(room._tower)
 	room._show_tower()
 	GameState.brick_tower_changed.connect(room._on_tower_changed)
@@ -124,6 +125,7 @@ func _show_tower() -> void:
 func _draw_tower(standing: int) -> void:
 	var art := Art.new()
 	art.town_tower(standing, BrickTower.in_a_row(), BrickTower.number("rows"))
+	art.trim()
 	_tower.mesh = art.mesh()
 
 
@@ -175,10 +177,11 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	_houses(art)
 	_works(art)
 	_gardens(art, area)
+	art.trim()
 	var solid := MeshInstance3D.new()
 	solid.name = "Solid"
 	solid.mesh = art.mesh()
-	solid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	solid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED  # Its far sides are left out.
 	root.add_child(solid)
 	Props.words(root, "HAIRBREADTH", SIGN + Vector3(0.13, 0.24, 0), Props.INK, 0.0062, Vector3(0, 90, 0))
 	_light(root, Vector3(6, 8.5, 5), Color("#ffe2b8"), 26.0, 2.6, true)

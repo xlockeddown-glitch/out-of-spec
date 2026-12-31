@@ -134,6 +134,9 @@ func test_laying_a_brick_in_the_town_shows_it() -> String:
 		var tower: MeshInstance3D = town._root.find_child("Tower", true, false)
 		var spot: Array = town._interactions["hairbreadth:" + Tower.SPOT]
 		town.walker.global_position = town.area.cell_to_world(H.CELLS.tower)
+		await tree.physics_frame
+		await tree.process_frame
+		await tree.process_frame
 		var before: int = tower.mesh.get_faces().size()
 		if not "you have 3" in (spot[1] as Clickable).hint:
 			return "The hint says: " + spot[1].hint
