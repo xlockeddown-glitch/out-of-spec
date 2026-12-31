@@ -110,7 +110,7 @@ static func _check(farm: Node, state: WalkAreaState, node: Dictionary, who: Stri
 		var walkers: Node = farm._walkers()
 		if not walkers.is_in_area(who, area.id) or (Meetings.has_room(area.id) and (
 				farm.place_of(who) != ZonePresence.FARM or not Meetings.room_open(farm, area.id))):
-			return "You are outside that area."
+			return "You aren't in that area."
 		var at: Vector3 = walkers.spot(walkers.in_area[who].pose)
 		if not reachable.has(area.world_to_cell(at)) or not state.reachable(area.world_to_cell(at)).has(node.cell):
 			return "The path is blocked."

@@ -446,7 +446,7 @@ func test_host_commands_refuse_bad_input_and_leave_the_farm_alone() -> String:
 	farm.player_places.erase(ME)
 	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens", 0])) != "Use the hydroponic trays in the dome.":
 		problems.append("Trays should need the dome.")
-	if str(FarmCommands.execute(ME, &"trade_buy", ["buy_stone", 1])) != "Use the trader in the dome.":
+	if str(FarmCommands.execute(ME, &"trade_buy", ["buy_stone", 1])) != "Go to the trader in the dome.":
 		problems.append("The trader should need the dome.")
 	farm.player_places[ME] = [ZonePresence.DOME, 0]
 	if str(FarmCommands.execute(ME, &"hydro_plant", [0, "hydro_greens", 0])) != "" or farm.credits != 46 or HydroRules.tray(farm, 0).is_empty():
@@ -907,7 +907,7 @@ func test_dome_gate_covers_tend_harvest_sell_and_barter() -> String:
 			problems.append("%s should need the dome." % call[0])
 	for call: Array in [[&"trade_sell", ["sell_greens", 1]], [&"trade_barter", ["barter_ore_ice", 1]]]:
 		var reply := str(FarmCommands.execute(ME, call[0], call[1]))
-		if not reply.begins_with("Use the trader in the dome.") or (call[0] == &"trade_sell") != reply.contains("CR for one"):
+		if not reply.begins_with("Go to the trader in the dome.") or (call[0] == &"trade_sell") != reply.contains("CR for one"):
 			problems.append("%s should need the dome." % call[0])
 	FarmCommands.state = previous
 	farm.free()

@@ -47,7 +47,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	farm._pole_steps[who] = {"t": Time.get_ticks_msec()}
 	var busy: Variant = _ask(guest, &"cave_sieve_start", args)
 	farm._pole_steps.erase(who)
-	if not _refused(busy, "Free your hands first."):
+	if not _refused(busy, "Finish what you're doing first."):
 		return "Busy hands: %s" % busy
 	_stand(farm, ME, at)
 	var turn: Dictionary = _ask(guest, &"cave_sieve_start", args)

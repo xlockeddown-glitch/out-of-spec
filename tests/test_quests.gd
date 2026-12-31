@@ -154,7 +154,7 @@ func _check_l1(gs: GameStateScript) -> String:
 	gs.update_quests()
 	if not _is_done(gs, L1) or gs.lab_xp != before:
 		return "L1 pays no lab XP as written (retuned 2026-12-05): %d" % (gs.lab_xp - before)
-	if not _has_line(gs, "QUEST DONE: Every Sticker Counts.") or not _has_line(gs, "VANCE: One audit with nothing to write down."):
+	if not _has_line(gs, "QUEST DONE: Every Sticker Counts.") or not _has_line(gs, "VANCE: That was one audit with nothing to write down."):
 		return "Finishing is a phone line and Vance's line: %s" % [gs.phone_log]
 	if gs.quest_state[L1]["players"] != [HOST] or not gs.quest_points.is_empty():
 		return "The host took part, and a lab quest pays no points."

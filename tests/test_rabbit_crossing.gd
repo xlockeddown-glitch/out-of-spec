@@ -154,7 +154,7 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 		return "Bad start."
 	var first := farm.rabbit_start(0, 3, 0, ME, -17)
 	var picks := _answer(RabbitBridges.deal(384, 3, 0, 1))
-	if not first.ok or first != farm.rabbit_start(0, 3, 3, ME, -18) or not w.hands_busy(ME) or farm.pole_start("") != "Free your hands first.":
+	if not first.ok or first != farm.rabbit_start(0, 3, 3, ME, -18) or not w.hands_busy(ME) or farm.pole_start("") != "Finish what you're doing first.":
 		return "Did not reserve one turn."
 	farm.rabbit_cancel(-17)
 	if ME not in farm._rabbit_turns or farm.rabbit_finish(first.ticket, picks).ok:

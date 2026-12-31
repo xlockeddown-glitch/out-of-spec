@@ -188,7 +188,7 @@ func test_the_host_hears_a_guest_walking_in_an_area() -> String:
 	var commands: Node = host.commands
 	for action: StringName in [&"pull_walk_lever", &"loot_walk_cache"]:
 		var target := "l0" if action == &"pull_walk_lever" else "c0"
-		if commands.execute(GUEST_ID, action, [area.id, target]) != "You are outside that area.":
+		if commands.execute(GUEST_ID, action, [area.id, target]) != "You aren't in that area.":
 			return _end_with("A guest outside the area used " + target)
 	var now := Time.get_ticks_msec()
 	var spawn := area.cell_to_world(area.spawn_cell)

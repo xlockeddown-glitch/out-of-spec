@@ -172,7 +172,7 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	var picks := _answer(EggRoll.deal(384, 3, 0))
 	var early := farm.egg_finish(a.ticket, picks)
 	if ME not in farm._egg_turns or early.ok or early.get("wait_ms", 0) <= 0 or farm.fish_bite("farm_tank").ok \
-			or farm.mine_start("", "", 0).ok or farm.pole_start("") != "Free your hands first.":
+			or farm.mine_start("", "", 0).ok or farm.pole_start("") != "Finish what you're doing first.":
 		return "Late cancel, early finish or hands free."
 	farm.egg_cancel(-18)
 	var b := farm.egg_start(0, 3, 0)

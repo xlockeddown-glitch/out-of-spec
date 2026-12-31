@@ -161,7 +161,7 @@ func test_tagged_pass_keeps_the_record() -> String:
 		farm.offence_counts[farm.STEERING_ID] = 1
 		farm.set_tag_out(farm.unit_ids()[3], true)
 		var said: String = "\n".join(audit_lines(farm, 60))
-		return "" if said.contains("tagged out. It passes.") and not farm.offence_counts.is_empty() else "Wrong verdict: " + said)
+		return "" if said.contains("tagged out. You pass") and not farm.offence_counts.is_empty() else "Wrong verdict: " + said)
 
 
 func test_masa_warning_then_two_overdue_tools_on_both_phones() -> String:
