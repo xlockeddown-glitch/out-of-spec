@@ -137,7 +137,9 @@ func _sheet(points: PackedVector3Array, what: String, hidden: float = -INF) -> S
 
 
 func _solids(node: Node) -> int:
-	var count: int = 1 if node is CollisionObject3D else 0
+	# The mine cart's own blocks stop no player, so they don't count.
+	var body := node as CollisionObject3D
+	var count: int = 1 if body != null and body.collision_layer != MineCart.PROP_LAYER else 0
 	for child: Node in node.get_children():
 		count += _solids(child)
 	return count

@@ -3712,7 +3712,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_car_sleepers.clear()
 	_tea_company.clear()
 	_rescue_notes.assign(data.get("pending_rescue_notes", []))
-	if not trip_on_foot:
+	if not trip_on_foot and not FarmCommands.guest:  # a joining guest keeps the host's mark
 		_ore_at_entry = -1
 	zone_heat_trip = false
 	if not FarmCommands.guest:
@@ -13385,6 +13385,8 @@ func rescue_from_tunnels(player_id: String = "", tow: bool = false) -> Dictionar
 	_in_transit.erase(leaving)
 	if player_places.has(leaving) or rover_zone != "":
 		_set_place(leaving, ZonePresence.FARM, 0)
+	if rover_zone == MineDepth.ZONE and MineCart.riding(_walkers(), leaving):
+		_walkers().step_off(leaving)
 	_cold_kept.erase(leaving)  # a rescue ends the cold: no grace
 	_air_stay.erase(leaving)
 	if trip_on_foot:
@@ -13726,6 +13728,8 @@ func ride_charge(player_id: String, kind: String = FirstWheels.ELECTRIC) -> floa
 		var pair: Array = built_rides.get(player_id, {}).get(kind, [])
 		if pair.is_empty():
 			return 0.0
+		if not FirstWheels.powered(kind):
+			return 1.0
 		var capacity: float = BuiltWheels.RIDES[kind].ranges[pair[0]]
 		return (capacity - pair[1]) / capacity
 	return (FirstWheels.RANGE_M - ride_used.get(player_id, 0.0)) / FirstWheels.RANGE_M
@@ -17457,6 +17461,20 @@ func buy_mine_props(player_id: String = "") -> String:
 	mine_props += MineDepth.PROPS_PER_BUY
 	mine_changed.emit()
 	return ""
+
+
+## Host: a mine cart's owner leaves the ore gained on this trip at the landing, where a rescue
+## can't take it. The farm counted that ore when it was mined, so its total stays the same.
+func unload_mine_cart(layout_day: int, player_id: String = "") -> String:
+	if layout_day != GameClock.get_day_index():
+		return "That was yesterday's floor. Look again."
+	if FarmCommands.guest:
+		return "Only the host can put the ore away."
+	var reason: String = MineCart.unload_problem(self, _walkers(), _player(player_id))
+	if reason == "":
+		_ore_at_entry = crystal_ore
+		mine_changed.emit()
+	return reason
 
 
 ## Host: the rover shores `rockfall_id` for today, spending a prop, for the player at

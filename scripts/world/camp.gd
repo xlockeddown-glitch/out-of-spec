@@ -104,6 +104,10 @@ static func cell(zone: String) -> Vector2i:
 	return CELLS.get(zone, Vector2i(-1, -1))
 
 
+## The solid part of a pitched tent.
+const TENT_M := Vector3(2.0, 1.4, 2.2)
+
+
 ## The middle of the camp's cell on its zone's hub, or the origin for a zone with none.
 static func position(zone: String) -> Vector3:
 	if MOON_SPOTS.has(zone):

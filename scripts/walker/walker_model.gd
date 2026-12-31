@@ -224,6 +224,7 @@ const RIDE_MODELS := {
 	FirstWheels.TRAIL: "res://assets/voxels_cute/trail_board.glb",
 	FirstWheels.ATV: ATV_MODEL,
 	FirstWheels.MOTORCYCLE: Motorcycle.MODEL,
+	FirstWheels.MINE_CART: MineCart.MODEL,
 	FirstWheels.BOARD: "res://assets/voxels_cute/skateboard.glb",
 	FirstWheels.SCOOTER: "res://assets/voxels_cute/kick_scooter.glb",
 	FirstWheels.ELECTRIC: "res://assets/voxels_cute/electric_scooter.glb",
@@ -277,7 +278,7 @@ func show_gear(who: String) -> void:
 		_ride_kind = kind
 		_ride_slot = ModelSlot.new()
 		_ride_slot.model_path = RIDE_MODELS[kind]
-		_ride_slot.model_scale = 0.1
+		_ride_slot.model_scale = MineCart.MODEL_SCALE if kind == FirstWheels.MINE_CART else 0.1
 		add_child(_ride_slot)
 		_wheels.clear()
 		for part: Node3D in _ride_slot.find_children("wheel_*", "MeshInstance3D", true, false):

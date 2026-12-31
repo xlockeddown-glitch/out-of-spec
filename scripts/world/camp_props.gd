@@ -33,7 +33,7 @@ func _ready() -> void:
 	_camp.position = Camp.position(_zone)
 	add_child(_camp)
 	if _zone in CoopWalkers.WALK_ZONES:
-		_tent_body = TunnelWalker.prop_box(_camp, Vector3(0, 0.7, 0), Vector3(2.0, 1.4, 2.2))
+		_tent_body = TunnelWalker.prop_box(_camp, Vector3(0, 0.7, 0), Camp.TENT_M)
 	if _zone == Shuttle.DEIMOS:
 		# The moon fittings take their dimensions from the mount.
 		_camp.add_child(TunnelLook.part(HubRocks.canopy(), Vector3.UP * 0.7, null))

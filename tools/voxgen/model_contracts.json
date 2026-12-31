@@ -2300,6 +2300,16 @@
       7
     ]
   },
+  "mine_cart": {
+    "root": "mine_cart",
+    "parts": ["body", "emit_headlight", "stem", "wheel_0", "wheel_1", "wheel_2", "wheel_3"],
+    "min": [-4.51, 0.0, -5.11],
+    "max": [4.51, 7.59, 5.11],
+    "sha256": null,
+    "glowing_materials": ["emit_FFF4B8"],
+    "unit": 0.1,
+    "triangle_budget": 30000
+  },
   "motorcycle": {
     "root": "motorcycle",
     "parts": ["body", "emit_headlight", "stem", "wheel_0", "wheel_1", "wheel_2"],

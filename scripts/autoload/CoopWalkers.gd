@@ -150,15 +150,13 @@ const ZONE_ACTIONS: Dictionary = {
 	MineDepth.ZONE: [
 		&"take_find", &"take_find_result", &"repair_lift", &"use_lift", &"change_depth",
 		&"buy_camp_supplies", &"leave_zone", &"set_rover_lights", &"buy_mine_props",
-		&"shore_room", &"buy_mine_fan", &"clear_bad_air", &"make_charge_safe",
+		&"shore_room", &"buy_mine_fan", &"clear_bad_air", &"make_charge_safe", &"unload_mine_cart",
 	],
 }
 ## Getting out anywhere off the farm that is not a walkable zone at the rover's depth.
 const NOT_HERE: String = "You can't get out here yet."
-## The sixth element of a WALK / WALKERS pose for a zone walker: "zone:<zone id>:<depth>".
-## No new message and no PROTOCOL bump: a build from before this takes the sixth element
-## for a WalkArea id, finds no such area and ignores the pose (guest: _on_told; host:
-## area_walked), so it only never sees a tunnel walker.
+## The sixth element of a WALK / WALKERS pose for a zone walker: "zone:<zone id>:<depth>",
+## with MineCart.TAG after it for someone on a mine cart.
 const ZONE_TAG: String = "zone"
 const ZONE_BACK: String = ":back"
 ## WALK carries the last outdoor pose. The host supplies the maze's spawn.
@@ -263,6 +261,8 @@ var _left_room: Dictionary = {}
 ## The day `in_zone` was last judged on: the rock map is redrawn each day.
 var _zone_day: int = 0
 var _grid_key: Array = []
+var _blocks: Array[Rect2] = []
+var _blocks_key: Array = []
 var _grid: PackedStringArray
 ## Host: who has asked at the hatch and may be down in B Shift, player -> true, until they climb
 ## out or leave the game (slice 420). A load keeps it: somebody may be standing down there.
@@ -514,7 +514,8 @@ func _set_ride(who: String, kind: String) -> void:
 		_flat_until.erase(who)
 		roads[who] = FirstWheels.new()
 		rolling[who] = kind
-		last_ride[who] = kind
+		if kind != FirstWheels.MINE_CART:  # nobody carries it on their back
+			last_ride[who] = kind
 
 
 func on_farm(who: String) -> bool:
@@ -540,7 +541,12 @@ func shovel_problem(who: String) -> String:
 	return ""
 
 
-func ride_problem(who: String) -> String:
+func ride_problem(who: String, kind: String = "") -> String:
+	if kind == FirstWheels.MINE_CART:
+		if farm.is_camping(who):
+			return "Get up first."
+		var why: String = MineCart.place_problem(self, who)
+		return "Free your hands first." if why == "" and (finders.has(who) or hands_busy(who)) else why
 	if not on_farm(who):
 		return "Walk outside on the farm."
 	if finders.has(who) or hands_busy(who):
@@ -552,7 +558,7 @@ func ride_problem(who: String) -> String:
 func toggle_ride(who: String, kind: String) -> void:
 	if rolling.has(who):
 		step_off(who)
-	elif FirstWheels.owns(farm.rides, who, kind) and ride_problem(who) == "":
+	elif FirstWheels.owns(farm.rides, who, kind) and ride_problem(who, kind) == "":
 		_set_ride(who, kind)
 
 
@@ -829,8 +835,8 @@ func is_pose(pose: Variant) -> bool:
 
 ## Host: a guest's pose that it may say, which is a pose that does not claim to
 ## go faster than it can. A pose that is not is refused, not the guest.
-func is_sane(pose: Array) -> bool:
-	return pose.size() == 5 and is_pose(pose) and absf(pose[4]) <= BURST_MPS
+func is_sane(pose: Array, limit: float = BURST_MPS) -> bool:
+	return pose.size() == 5 and is_pose(pose) and absf(pose[4]) <= limit
 
 
 ## A valid farm rover id in a CREW message (non-empty short string, never the tunnel rover).
@@ -873,6 +879,11 @@ func pose_of(player_id: String) -> Array:
 	if in_zone.has(player_id):
 		return (in_zone[player_id] as Dictionary)["pose"]
 	return []
+
+
+func _zone_tag_for(player_id: String) -> String:
+	var entry: Dictionary = in_zone[player_id]
+	return MineCart.tagged(zone_tag(entry["zone"], entry["depth"]), MineCart.riding(self, player_id))
 
 
 static func zone_tag(zone: String, depth: int) -> String:
@@ -1155,6 +1166,43 @@ func _zone_grid() -> PackedStringArray:
 	return _grid
 
 
+## A cart's body, not only its middle, has to pass the rock and everything solid on the way.
+func _cart_path_clear(from: Vector3, to: Vector3, riding: bool) -> bool:
+	if riding:
+		var steps: int = ceili(from.distance_to(to) / MineCart.SWEEP_STEP_M)
+		for step: int in range(1, steps):
+			if not _zone_floor(from.lerp(to, float(step) / steps), MineCart.SWEEP_RADIUS_M):
+				return false
+	return MineCart.clear_of(_mine_blocks(), from, to, MineCart.RADIUS_M - BLOCK_SLACK_M, riding) \
+			and _cart_passes_rover(from, to, riding)
+
+
+## A parked rover is solid to the cart too. It moves, so it is not one of the cached blocks.
+func _cart_passes_rover(from: Vector3, to: Vector3, riding: bool) -> bool:
+	var rover_id: String = farm.TUNNEL_ROVER
+	if rovers.driver(rover_id) != "" or not rovers.has_place(rover_id):
+		return true
+	# In the rover's own frame its turned hull is a plain rect.
+	var into: Transform3D = rovers.place(rover_id).affine_inverse()
+	return MineCart.clear_of([MineCart.ROVER_HULL], into * from, into * to, MineCart.RADIUS_M - BLOCK_SLACK_M, riding)
+
+
+## The mine floor's solid dressing on the depth below, from this host's farm.
+func _mine_blocks() -> Array[Rect2]:
+	var day: int = GameClock.get_day_index()
+	var depth: int = farm.rover_depth
+	var shored: Array = MineDepth.shored_today(farm.rooms_shored, day, depth)
+	var aired: Array = MineDepth.air_cleared_today(farm.air_cleared, day, depth)
+	var camp: bool = farm.camps_open.has(MineDepth.ZONE)
+	var lift: bool = farm.is_lift_repaired(MineDepth.ZONE, farm.repaired_lift_depth(MineDepth.ZONE) if depth == 0 else depth)
+	var key: Array = [farm.world_seed, day, depth, shored.duplicate(), aired.duplicate(), camp, lift]
+	if key != _blocks_key:
+		_blocks_key = key
+		var layout: Dictionary = MineDepth.layout(farm.world_seed, depth, day, shored, aired) if depth > 0 else {}
+		_blocks = MineCart.floor_blocks(depth, layout, camp, lift)
+	return _blocks
+
+
 ## A burst may span several cells. Check the intervening floor as well as the endpoint.
 ## Between two honest poses the straight line may clip the corner of the pool or of a hall
 ## block that the walker went round, so only there each is a body's radius smaller.
@@ -1223,6 +1271,13 @@ func at_mouth(who: String) -> void:
 
 
 func prune_zone() -> void:
+	_prune_zone()
+	for player_id: String in rolling.keys():
+		if MineCart.riding(self, player_id) and not MineCart.here(self, player_id):
+			step_off(player_id)
+
+
+func _prune_zone() -> void:
 	if in_zone.is_empty():
 		return
 	var today: int = GameClock.get_day_index()
@@ -1527,7 +1582,7 @@ func moved(at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_
 		entry["pose"] = pose
 		if not _is_guest():
 			_zone_moved(farm.local_player_id, at)
-		var wire_pose: Array = pose + [zone_tag(entry["zone"], entry["depth"])]
+		var wire_pose: Array = pose + [_zone_tag_for(farm.local_player_id)]
 		if _is_guest() and entry.zone == ZoneDepth.ZONE:
 			var crossing: Dictionary = entry.get_or_add("pass", {})
 			var cell: Vector2i = ZoneHazards.cell_of(at)
@@ -1695,7 +1750,7 @@ func tick(now: int) -> void:
 			poses[player_id] = entry.pose + [entry.area]
 		for player_id: String in in_zone:
 			var entry: Dictionary = in_zone[player_id]
-			var tag: String = zone_tag(entry["zone"], entry["depth"])
+			var tag: String = _zone_tag_for(player_id)
 			poses[player_id] = (entry["pose"] as Array) + [tag + ZONE_BACK if _to_correct.has(player_id) else tag]
 		for player_id: String in on_moon:
 			poses[player_id] = (on_moon[player_id]["pose"] as Array) + [moon_tag(on_moon[player_id]["moon"])]
@@ -2180,6 +2235,8 @@ func _count_walk(player_id: String, from: Vector3, to: Vector3, max_m: float = -
 	# counts only what walking could cover, so jitter loses a little, never the whole step.
 	if max_m >= 0.0:
 		step = minf(step, max_m)
+	if MineCart.riding(self, player_id):
+		return  # neither walking nor road riding
 	if rolling.has(player_id):
 		if FirstWheels.powered(rolling[player_id]) and not drained:
 			farm.drain_ride(player_id, step, rolling[player_id])
@@ -2337,6 +2394,8 @@ func _drain_guest(who: String, kind: String, from: Vector3, to: Vector3, now: in
 func _ride_limit(who: String, kind: String, now: int) -> float:
 	if kind == "":
 		return BURST_MPS
+	if kind == MineCart.ID:
+		return MineCart.top_mps(farm, who) + MineCart.SPEED_SLACK_MPS
 	if FirstWheels.powered(kind) and farm.ride_charge(who, kind) == 0.0 and (rolling.get(who) != kind or now >= _flat_until.get(who, 0)):
 		return BURST_MPS
 	return FirstWheels.SPEEDS[kind].limit
@@ -2435,6 +2494,9 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 	prune_zone()
 	if not is_in_zone(player_id):
 		return  # a late pose after getting in, as on the farm
+	var tagged: bool = MineCart.is_tag(pose[5])
+	if tagged:
+		pose = pose.slice(0, 5) + [MineCart.plain(pose[5])]
 	var entering: bool = pose[5] == ICE_ENTRY
 	var where: Array = [IceDepth.ZONE, 0] if entering else zone_of_tag(pose[5])
 	if where.is_empty():
@@ -2447,23 +2509,35 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 	var heard: int = int(_heard_at.get(player_id, now))
 	_heard_at[player_id] = now
 	var said: Array = pose.slice(0, 5)
-	if not is_sane(said):
+	var kind: String = MineCart.ID if tagged else ""
+	if tagged and (not FirstWheels.owns(farm.rides, player_id, kind) or ride_problem(player_id, kind) != ""):
+		step_off(player_id)
+		_to_correct[player_id] = true
+		_refuse(player_id, "a mine cart this walker cannot ride", now)
+		return
+	if not is_sane(said, _ride_limit(player_id, kind, now)):
+		if tagged and is_pose(said):
+			_to_correct[player_id] = true
 		_refuse(player_id, "a zone walker at %s" % [said], now)
 		return
 	var from: Vector3 = spot(entry["pose"])
 	var to: Vector3 = spot(said)
 	var reach: Array = _reach.get(player_id, [BURST_M, now])
-	var left: float = minf(BURST_M, reach[0] + (now - reach[1]) * BURST_MPS / 1000.0)
+	# Only the time after a believed tag earns the cart's speed, as on the farm.
+	var refill: float = _ride_limit(player_id, rolling.get(player_id, ""), now)
+	var left: float = minf(BURST_M, reach[0] + (now - reach[1]) * refill / 1000.0)
 	var distance: float = from.distance_to(to)
 	if distance > left:
 		_to_correct[player_id] = true
 		_refuse(player_id, "a zone walker %.1f m away, %.1f m allowed" % [distance, left], now)
 		return
-	if absf(to.y) > ZONE_HEIGHT_M or not _zone_step_clear(from, Vector3(to.x, 0.0, to.z)):
+	if absf(to.y) > ZONE_HEIGHT_M or (tagged and not _zone_floor(to, MineCart.RADIUS_M - BLOCK_SLACK_M)) or not _zone_step_clear(from, Vector3(to.x, 0.0, to.z)) \
+			or (tagged and not _cart_path_clear(from, to, MineCart.riding(self, player_id))):
 		_to_correct[player_id] = true
 		_refuse(player_id, "a zone walker in the rock or the pool at %s" % [to], now)
 		return
 	said[1] = 0.0  # the floor is level
+	_set_ride(player_id, kind)
 	var speed: float = absf(float(said[4]))
 	if speed > STOPPED_MPS:
 		_count_walk(player_id, from, to, speed * maxf(0.0, (now - heard) / 1000.0) + WALK_SLACK_M)
@@ -2543,6 +2617,15 @@ func _on_told(poses: Dictionary, now: int = Time.get_ticks_msec()) -> void:
 		var kind: String = RIDE_TAGS.get(pose[5], "") if pose.size() == 6 else ""
 		if holding or kind != "":
 			pose = pose.slice(0, 5)
+		elif pose.size() == 6 and MineCart.is_tag(pose[5]):
+			var plain: String = MineCart.plain(pose[5])
+			if zone_of_tag(plain.trim_suffix(ZONE_BACK)).is_empty():
+				step_off(player_id)
+				continue
+			kind = MineCart.ID
+			pose = pose.slice(0, 5) + [plain]
+		elif player_id == own and own_tag.ends_with(ZONE_BACK) and MineCart.riding(self, own):
+			step_off(own)  # the host sent this walker back and doesn't have it on the cart
 		if driving.has(player_id):
 			rolling.erase(player_id)
 			finders.erase(player_id)

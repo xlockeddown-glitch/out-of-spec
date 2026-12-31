@@ -3,7 +3,7 @@ extends RefCounted
 ## Why the driver of a cart could not get out to use a tool.
 signal seat_refused(why: String)
 ## Slot numbers stay put even when the farm hasn't found any blocks yet.
-enum Tool { HANDS = 1, PROBE, SEEDS, CHECK, STACK, SURVEY, BOARD = 7, SCOOTER = 8, ELECTRIC = 9, TRAIL = 10, ATV = 11, SHOVEL = 12, MOTORCYCLE = 13 }
+enum Tool { HANDS = 1, PROBE, SEEDS, CHECK, STACK, SURVEY, BOARD = 7, SCOOTER = 8, ELECTRIC = 9, TRAIL = 10, ATV = 11, SHOVEL = 12, MOTORCYCLE = 13, MINE_CART = 14 }
 const NAMES: Dictionary[Tool, String] = {
 	Tool.HANDS: "Hands", Tool.PROBE: "Probe", Tool.SEEDS: "Seeds",
 	Tool.CHECK: "Check", Tool.STACK: "Stack", Tool.SURVEY: "Survey",
@@ -11,10 +11,11 @@ const NAMES: Dictionary[Tool, String] = {
 	Tool.SHOVEL: "Shovel",
 	# "Motorcycle" is too wide for a tile.
 	Tool.MOTORCYCLE: "Sidecar",
+	Tool.MINE_CART: "Mine cart",
 }
 const RIDES: Dictionary[Tool, String] = {
 	Tool.BOARD: FirstWheels.BOARD, Tool.SCOOTER: FirstWheels.SCOOTER, Tool.ELECTRIC: FirstWheels.ELECTRIC, Tool.TRAIL: FirstWheels.TRAIL, Tool.ATV: FirstWheels.ATV,
-	Tool.MOTORCYCLE: FirstWheels.MOTORCYCLE,
+	Tool.MOTORCYCLE: FirstWheels.MOTORCYCLE, Tool.MINE_CART: FirstWheels.MINE_CART,
 }
 const SHORTCUTS: Dictionary[StringName, Tool] = {
 	&"cycle_seed": Tool.SEEDS, &"check_block": Tool.CHECK,
@@ -29,6 +30,8 @@ var _picked: Dictionary[bool, Tool] = {}
 var _seen: Array[Tool] = []
 var _blocks: int = -1
 var _walking: bool
+## On foot in the Colony Mine, where the only tools are Hands and the mine cart.
+var _mining: bool
 var _rides: Array[Tool] = []
 var _probe: bool
 var crop: String
@@ -54,21 +57,24 @@ func refresh(driving: bool) -> Array[Tool]:
 	var seed: String = GameState.current_seed()
 	var who: String = GameState.local_player_id
 	var walking: bool = not driving and CoopWalkers.on_farm(who)
+	var mining: bool = not driving and MineCart.here(CoopWalkers, who)
 	var rides: Array[Tool] = []
-	if walking:
-		for tool: Tool in RIDES:
-			if FirstWheels.owns(GameState.rides, who, RIDES[tool]):
-				rides.append(tool)
-	if _walking == walking and _blocks == blocks and _probe == probe and _driving == driving and crop == seed and _rides == rides:
+	for tool: Tool in RIDES:
+		if (mining if tool == Tool.MINE_CART else walking) and FirstWheels.owns(GameState.rides, who, RIDES[tool]):
+			rides.append(tool)
+	if _mining and not mining and picked() == Tool.MINE_CART:
+		_picked.erase(false)  # of no use up on the farm
+	if _walking == walking and _mining == mining and _blocks == blocks and _probe == probe and _driving == driving and crop == seed and _rides == rides:
 		return added
 	_walking = walking
+	_mining = mining
 	_rides = rides
 	_blocks = blocks
 	_probe = probe
 	_driving = driving
 	crop = seed
 	var owned: Array[Tool] = [Tool.HANDS]
-	if probe:
+	if probe and not mining:
 		owned.append(Tool.PROBE)
 	slots = owned.duplicate()
 	slots.append_array(rides)
@@ -149,9 +155,9 @@ static func seed_count(seed: String) -> int:
 
 static func problem(tool: Tool, cell: Vector3i, stopped: bool, instrument: String) -> String:
 	if tool in RIDES:
-		if CoopWalkers.is_out_on_farm(GameState.local_player_id) and not CoopWalkers.rolling.has(GameState.local_player_id):
-			return CoopWalkers.ride_problem(GameState.local_player_id)
-		return ""
+		var who: String = GameState.local_player_id
+		var outside: bool = CoopWalkers.is_out_on_farm(who) or MineCart.here(CoopWalkers, who)
+		return CoopWalkers.ride_problem(who, RIDES[tool]) if outside and not CoopWalkers.rolling.has(who) else ""
 	match tool:
 		Tool.SHOVEL:
 			# Picking the shovel steps off a board first.
