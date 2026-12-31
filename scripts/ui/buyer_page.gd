@@ -286,7 +286,9 @@ func _order_stones(who: String, order: Dictionary, nav: HBoxContainer) -> void:
 		var row: Dictionary = eligible[i]
 		var seen := Gems.stamp(row)
 		var credits := GemOrders.pay(order, row)
-		var key := _order_key("Give %s (%s) for %s CR" % [Gems.label(row), Gems.carats(row), SP811.integer(credits)],
+		var stone := "the %s stone at density %s" % [order.color, CaratBalance.said(int(row.density))] \
+			if order.kind == "measurement" else Gems.label(row)
+		var key := _order_key("Give %s (%s) for %s CR" % [stone, Gems.carats(row), SP811.integer(credits)],
 			_fill_order.bind(order.id, seen, credits))
 		PadPlace.tag(key, "order_stone:%d" % i, true)
 	if eligible.size() > PER_PAGE:

@@ -90,6 +90,26 @@ func _use_board(root: Window, page: CanvasLayer, device: String, order: Dictiona
 	return _bounds(root, page)
 
 
+func test_measurement_offer_shows_the_reading_without_the_name() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var kept := [GameState.gem_state, GameState.gem_orders_filled]
+	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[2]
+	var stone := OrdersTest.stone(order.gem)
+	GameState.gem_state = {GameState.local_player_id: {"stones": [stone]}}
+	GameState.gem_orders_filled = {}
+	var page := BuyerPage.new()
+	page.buyer = "diner"
+	root.add_child(page)
+	page._show_orders(order.id)
+	var offer := _button(page, "Give ")
+	var shown := offer != null and CaratBalance.said(stone.density) in offer.text \
+		and not Gems.label(stone) in offer.text and not Gems.label(stone) in page._order_note.text
+	page.free()
+	GameState.gem_state = kept[0]
+	GameState.gem_orders_filled = kept[1]
+	return "" if shown else "The order's offer missed the reading or printed the gem name."
+
+
 func test_tool_roll_board_is_read_only() -> String:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var size_before := root.size
