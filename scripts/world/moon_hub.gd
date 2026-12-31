@@ -71,6 +71,20 @@ func _nearby_pick() -> Clickable:
 	return super._nearby_pick()
 
 
+# Anchor the prompt over the cap, clear of the hands. Repeat the handwriting at HUD size.
+func _update_verb_prompt(pick: Clickable) -> void:
+	if pick == null or pick != clock_click or not _can_prompt(pick) or camera == null:
+		super(pick)
+		return
+	var at := clock_click.global_position + Vector3.UP * 2.1
+	var writing := get_node_or_null("FrostlineClock/Note/Writing") as Label3D
+	var tail := ""
+	if writing != null:
+		at = writing.global_position + Vector3.UP * 3.45
+		tail = "\n" + writing.text
+	_verb_prompt.point_at(camera.unproject_position(at), pick.verb, &"interact", tail)
+
+
 func _build_drifters() -> void:
 	pass
 
