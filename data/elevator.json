@@ -36,10 +36,10 @@
       "out": "OUT OF ORDER SINCE THURSDAY.",
       "unknown": "There is no such stop.",
       "locked": "That notch won't move.",
-      "not_yet": "Not yet, dear. And not by a button.",
+      "not_yet": "Not yet, dear. And you can't get there with a button.",
       "moving": "The car is still moving.",
       "here": "The car is already here.",
-      "occupied": "Someone is riding. It comes when they get out.",
+      "occupied": "Someone is riding. The car will come when they get out.",
       "coming": "The car is on its way.",
       "going": "The gate folds shut.",
       "gone": "The car has gone.",
@@ -86,17 +86,17 @@
       "card": "Commissioning card. One car, one drum, one cable, passed fit to carry persons. The date has faded.",
       "port": "A brass weather port, shut. The canyon's own air is on the other side.",
       "tubes": "Speaking tubes run up into the dark. A faint draught comes back.",
-      "gauge": "The needle has stopped at TOP.",
+      "gauge": "The needle is stuck at TOP.",
       "plate": "The plate says TOP.",
       "call": "The button clicks. Nothing answers.",
       "lever": "The drive lever, at rest.",
       "bell": "A brass bell on a spring. It is quiet.",
       "keys": "A board with two rows of brass hooks.",
       "stool": "A stool with a worn seat, for long rides.",
-      "rack": "A rack of iron plates, tidy and patient. Nobody has asked it anything.",
+      "rack": "A tidy rack of iron plates. They balance the car.",
       "desk": "The guest book lies open. Beside every name it says: top floor.",
       "tube": "A speaking tube. Somebody at the other end is busy.",
-      "case": "Mrs. Bell is at home, behind her bark. She has nothing to say.",
+      "case": "Mrs. Bell is at home, behind her bark.",
       "seat": "A love seat under the window.",
       "trunk": "A seed trunk with worn corners."
     },
@@ -136,10 +136,10 @@
       "told": "\"Every plate says TOP.\" \"Yes,\" she says. \"It does say that.\"",
       "notch": "Six notches. One of them has never been used, and is very clean.",
       "bell": "The hammer has lifted once more than it struck.",
-      "hook": "Six hooks, five keys. A duster hangs on the sixth, folded like a bed made by somebody careful.",
+      "hook": "There are six hooks and five keys. A duster hangs on the sixth, neatly folded.",
       "bad_weight": "The rack takes whole plates, 50 kg each.",
-      "set": "The plates settle. Far below, something lets go of its breath. The elevator runs.",
-      "already_set": "It is set. It is rather proud of it."
+      "set": "The plates settle. Something clunks far below, and the elevator runs.",
+      "already_set": "The counterweight is already set."
     },
     "reading": {
       "wrong_room": "There is no port and no card here.",
@@ -151,14 +151,14 @@
       "second_lobby": "The second barometer is at the lobby port.",
       "second_held": "{who} is holding the second barometer.",
       "top": "Not up here yet.",
-      "card_only": "The tags hang by the drum house, in the lobby.",
-      "not_yet": "Nobody has asked for that yet.",
-      "no_answer": "The card has no line for that.",
+      "card_only": "The tags hang by the drum house in the lobby. Do it there.",
+      "not_yet": "You don't need to do that yet.",
+      "no_answer": "The card has no space for that.",
       "filed": "That is filed already.",
-      "order_first": "The tags come first, lowest to highest.",
+      "order_first": "Put the tags in order first, lowest to highest.",
       "bad_order": "Hang each of the five floors once.",
       "bad_sheet": "Write one whole number of meters for each of the five floors.",
-      "order_right": "All five tags hang in order. Now the card wants a height beside each.",
+      "order_right": "All five tags are in order. Now write a height beside each one.",
       "sheet_right": "Five heights, filed.",
       "unknown_how": "The barometer cannot do that.",
       "changed": "Somebody has just changed that.",
@@ -169,15 +169,15 @@
       "stopped": "The recorder is stopped. Its tape is lost.",
       "recorder_on": "Stop the recorder before holding the second barometer.",
       "not_holder": "You are not holding the second barometer.",
-      "met": "They have met.",
-      "matched": "About twenty pascals high. Now the sheet knows.",
+      "met": "You've compared the two barometers.",
+      "matched": "The second barometer reads about twenty pascals high. The sheet will allow for it now.",
       "match_missing": "Read both barometers at the lobby port within 5 minutes of each other.",
       "match_wrong": "Look at the two again. Which one is higher?",
       "no_tape": "The recorder is not running.",
       "bad_place": "There is no such floor.",
       "no_top": "There is no outside reading for that floor yet.",
       "newer_top": "There is a newer outside reading for that floor.",
-      "older_than_tape": "That reading is older than the tape.",
+      "older_than_tape": "You took that reading before the tape started.",
       "pen_not_round": "The pen hasn't come round.",
       "bad_line": "There is no line for that minute on the tape.",
       "line_off": "That line is {minutes} minutes off.",
@@ -189,12 +189,12 @@
       "not_holder_first": "You are not holding the first barometer.",
       "recorder_first": "Stop the recorder first.",
       "swap_held": "{who} is holding the bottom.",
-      "swap_filed": "The hotel has its height already.",
-      "swapped_first": "They have changed places. The first barometer goes up now.",
-      "swapped_second": "They have changed places. The second barometer goes up now.",
+      "swap_filed": "You've already worked out the hotel's height.",
+      "swapped_first": "You swapped the barometers. Take the first one up now.",
+      "swapped_second": "You swapped the barometers. Take the second one up now.",
       "near_desk": "Stand at the front desk.",
       "bad_number": "Give one whole number of meters.",
-      "swap_right": "\"Between the two,\" says Aurelia. \"So it was never me. How gracious of the air.\""
+      "swap_right": "\"It's between the two,\" says Aurelia. \"So it was never my mistake. How gracious of the air.\""
     },
     "prompts": {
       "port": "Press %s to read the port.",
@@ -211,7 +211,7 @@
       "port_kind": "The outside air, thin and cold.",
       "kind_first": "First barometer: the outside air.",
       "kind_second": "Second barometer: the outside air.",
-      "gauge_kind": "The air in the room, about 70 000 Pa. The needle is hard over.",
+      "gauge_kind": "The air in the room, about 70 000 Pa. The needle is as far over as it goes.",
       "no_number": "Not read yet",
       "read": "Read it",
       "read_first": "Read first",
@@ -236,7 +236,7 @@
       "no_bottom": "no bottom",
       "second_high": "The second one reads 20 Pa high.",
       "sheet": "Open the sheet",
-      "stairs": "The stairs are quicker than the sky.",
+      "stairs": "Take the stairs down. The air outside is changing.",
       "none_yet": "No readings yet.",
       "older": "Older readings",
       "outside": "outside",
@@ -262,7 +262,7 @@
       "take_second_up": "Take the second one up",
       "read_up_first": "Read the first one",
       "read_up_second": "Read the second one",
-      "apart": "The nearest two readings for {floor} are {minutes} apart. The sky moved in between.",
+      "apart": "The nearest two readings for {floor} are {minutes} apart. The air outside changed in that time.",
       "missing_top": "{floor}: no reading of the outside air there yet.",
       "missing_bottom": "{floor}: no reading of the outside air in the lobby yet.",
       "missing_both": "{floor}: no reading of the outside air yet, neither there nor in the lobby.",
@@ -286,8 +286,8 @@
       "file": "File it",
       "where": "The tags hang by the drum house, in the lobby. File it there.",
       "waiting": "Waiting for the host...",
-      "not_full_order": "Five hooks, five tags.",
-      "not_full_sheet": "Every floor wants a height.",
+      "not_full_order": "Hang all five tags, one on each hook.",
+      "not_full_sheet": "Every floor needs a height.",
       "same_again": "That answer was wrong. Change something first.",
       "cost": "A wrong answer costs an hour.",
       "misses": "Wrong so far: {n}, an hour each.",
@@ -299,7 +299,7 @@
       "ask_stop": "How high is the last stop, from the lobby?",
       "give": "Say so",
       "found_left": "Left over: {height}.",
-      "found_why": "It is not an error. It is a place.",
+      "found_why": "It's too much to be an error. There's a place up there.",
       "found_stop": "The last stop: {height}.",
       "excuse": {
         "stretch": "The cable stretches",
@@ -309,17 +309,17 @@
         "barometers": "The two barometers differ"
       },
       "excuse_row": "{reason}: at most {most}",
-      "give_most": "Give it its most",
+      "give_most": "Allow the most it could be",
       "given": "Given",
       "tally": "Given: {given}. Still missing: {missing}.",
       "only_error": "It is only an error",
-      "why_right": "So it is a place, not an error.",
-      "why_gap": "{total} m is every excuse at once, all at their worst. By the air alone it would have to be 16 degrees off, and the thermometer hangs right there.",
-      "right_left": "That much, and no floor to put it in.",
-      "right_stop": "The card said so all along.",
-      "done_left": "What is left over is worked out already.",
-      "done_why": "Every excuse has been tried already.",
-      "done_stop": "The last stop has its height already.",
+      "why_right": "So it isn't an error. There's a place up there.",
+      "why_gap": "All the excuses together only come to {total} m, even at their worst. The air alone would have to be 16 degrees off, and the thermometer hangs right there.",
+      "right_left": "That's right. It's a lot of shaft, and there's no floor on the card for it.",
+      "right_stop": "That's right. It matches the card.",
+      "done_left": "You've already worked out what is left over.",
+      "done_why": "You've already tried every excuse.",
+      "done_stop": "You've already worked out the last stop's height.",
       "first_tenants": "The tenants' meeting comes first, dear.",
       "first_left": "First find how much shaft is left over.",
       "first_why": "First try every excuse for what is left over.",
@@ -327,8 +327,8 @@
       "five": "\"Five floors,\" she says. \"That I announce.\"",
       "clue_notch": "Six notches. One has never been used, and it is very clean.",
       "clue_bell": "Five bells for Floor 5, and the hammer lifts again. I put my hand on it, usually.",
-      "clue_hook": "Six hooks. I hang my duster on the sixth. A bare hook gets asked about.",
-      "clue_all": "You saw it on the first day. I saw you see it. Thank you for not announcing it.",
+      "clue_hook": "There are six hooks. I hang my duster on the sixth, because people ask about an empty one.",
+      "clue_all": "You noticed it on the first day, and I noticed you noticing. Thank you for not saying so in front of everybody.",
       "dates": "The dates on the backs run from 1 to 5, within one spring. Nobody stops building in spring."
     },
     "rack": {
@@ -348,7 +348,7 @@
         "agreed": "The signs are in order. I hardly know what to announce.",
         "counted": "Not yet, dear. I'm still getting my cap straight.",
         "top": [
-          "I went up. It was only a door. I'd made it so much bigger.",
+          "I went up. It was only a door. I'd been frightened of it for years.",
           "My mother built it. She'd have asked about the bolts first."
         ]
       },
@@ -360,8 +360,8 @@
       }
     },
     "meeting": {
-      "no_choice": "Nobody here would know what to do with that.",
-      "not_now": "She isn't on her back. There is nothing to be done for her now.",
+      "no_choice": "That won't help anybody here.",
+      "not_now": "She isn't on her back now, so you don't need to do anything.",
       "morning": "The night is over. Look in on her again.",
       "how": "How do you put it?",
       "f1": {
@@ -384,10 +384,10 @@
         "way": {
           "0": "\"Mrs. Bell, you live under the hotel, not over it.\"",
           "1": "\"You're second from the bottom, ma'am. It's quieter there.\"",
-          "2": "\"Nothing moves, Mrs. Bell. Only the number on the door.\""
+          "2": "\"You aren't moving, Mrs. Bell. We're only changing the number on the door.\""
         },
         "answer": {
-          "0": "Merritt: She lifted one foot. From her, that's a letter.",
+          "0": "Merritt: She lifted one foot. That's a lot, from her.",
           "1": "Merritt: She likes quiet. I'll tell the trunks to keep it down.",
           "2": "Merritt: She's never read the door. I'll change it when she isn't looking."
         }
@@ -422,7 +422,7 @@
           "cricket": "Merritt's glove stays on the lid: No, dear. A live cricket bites, and her fangs are as soft as wax.",
           "tap": "Merritt's glove stays on the lid: No, dear. Tapping shakes her, and she can't get away from it."
         },
-        "tell": "Dying ones curl up, right way up. She's on her back. She's busy."
+        "tell": "When they're dying they curl up, the right way up. She's on her back, so she's only molting."
       },
       "look": {
         "before": "Mrs. Bell has turned down her cricket, and Merritt has taken it out again. She won't eat until she's done with whatever she's busy with.",
@@ -503,43 +503,43 @@
   },
   "hints": {
     "weigh": {
-      "no_load": "It will go up beautifully. Empty.",
-      "all_load": "Now it only wants to go up.",
-      "mars_weight": "Both sides are on Mars, dear.",
-      "light": "The rack is too light for the company we keep. We should arrive downstairs early.",
-      "heavy": "The rack is too heavy. We should arrive upstairs before we had decided to."
+      "no_load": "That balances an empty car, dear. We'll have people in it.",
+      "all_load": "That balances a full car, dear. Most days we carry about half that.",
+      "mars_weight": "You don't have to change it for Mars, dear. Both sides are on Mars.",
+      "light": "The rack is too light. With people aboard, the car would come down too fast.",
+      "heavy": "The rack is too heavy. We'd arrive upstairs before we had decided to go."
     },
     "order": {
-      "room": "This is the air we pay for. The tap by the door is the other kind.",
-      "late": "Your bottom reading and your top one are {minutes} minutes apart. The sky moved.",
-      "missing": "{floor} has not been asked yet. It wants a reading of the outside air there, and one in the lobby.",
-      "order": "{floor} is hung out of turn, dear. The thinner the air, the higher the floor."
+      "room": "That's the air in the room, dear, the air we pay for. Use the tap by the door. It reads the air outside.",
+      "late": "Your bottom reading and your top one are {minutes} minutes apart. The air outside changed in between. Take them closer together.",
+      "missing": "{floor} isn't finished. Read the outside air there, and read it in the lobby at nearly the same time.",
+      "order": "{floor} is on the wrong hook, dear. The thinner the air, the higher the floor."
     },
     "sheet": {
-      "unmatched": "Have those two ever met?",
-      "room": "This is the air we pay for. The tap by the door is the other kind.",
-      "late": "Your bottom reading and your top one are {minutes} minutes apart. The sky moved.",
-      "missing": "{floor} is not finished. It wants the outside air at both ends, nearly at once.",
-      "no_height": "{floor} has its air. It has no height beside it yet.",
-      "earth": "That strip has two sides. My mother packed for the wrong planet first.",
-      "straight": "Nine percent of what's left, dear. Not nine percent of what you started with.",
-      "flipped": "That floor has never been so high. Turn it over.",
-      "wrong_way": "You gave it more. It already had too much.",
-      "off": "{floor} is {way}. I would begin again there."
+      "unmatched": "Put the two barometers side by side first, dear. They may not agree.",
+      "room": "That's the air in the room, dear, the air we pay for. Use the tap by the door. It reads the air outside.",
+      "late": "Your bottom reading and your top one are {minutes} minutes apart. The air outside changed in between. Take them closer together.",
+      "missing": "{floor} isn't finished. Read the outside air there, and read it in the lobby at nearly the same time.",
+      "no_height": "{floor} has both its readings. Now it needs a height.",
+      "earth": "You used the Earth side of the strip. Turn it over. My mother packed for the wrong planet too, at first.",
+      "straight": "You took nine percent of what you started with each time, dear. Take nine percent of what's left.",
+      "flipped": "That floor has never been so high. You divided the two readings the wrong way round, dear.",
+      "wrong_way": "The second barometer reads high, so take the difference off. You added it on.",
+      "off": "{floor} is {way}. I would start again with that one."
     },
     "swap": {
-      "one_way": "And if I'd liked the other one better?",
-      "off": "Nearly, dear. I have stopped at nearly for years. It is never the floor."
+      "one_way": "You've only used one of the two heights. What if I'd liked the other one better?",
+      "off": "Nearly, dear, but not quite. Try it again from your two heights."
     },
     "left": {
-      "have": "That's what we have. What don't we have?",
-      "added": "You have put the two together, dear. One of them is already inside the other.",
-      "off": "That is not what is left, dear. Look at where we stand, and then at where we are going."
+      "have": "That's how high the car goes now. How much is there above that, dear?",
+      "added": "You added the two together, dear. The cable's length already includes the way to Floor 5.",
+      "off": "That isn't it, dear. Take the height of Floor 5 from the length of the cable."
     },
     "stop": {
-      "above_what": "Above what, dear?",
-      "added_top": "You have put the last stretch on top of the top. It belongs on Floor 5.",
-      "off": "The car would certainly stop there, dear. Nobody would thank us for it."
+      "above_what": "That's how far it is above Floor 5, dear. I need the height from the lobby.",
+      "added_top": "You added the last stretch to the whole length of the cable. Add it to Floor 5, dear.",
+      "off": "There's nothing at that height, dear. Add the last stretch to the height of Floor 5."
     }
   }
 }

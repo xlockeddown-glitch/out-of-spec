@@ -336,7 +336,7 @@ func test_a_wrong_order_leaves_its_hint_and_a_harmless_focus() -> String:
 		await _press(page, "file")
 		var hint: String = page._message.text
 		var before: String = _shown(page)
-		if not hint.contains("out of turn") or GameState.elevator_state.miss != 1 or not page._buttons["file"].disabled:
+		if not hint.contains("on the wrong hook") or GameState.elevator_state.miss != 1 or not page._buttons["file"].disabled:
 			return "The wrong order: '%s'." % hint
 		if _focus() != page._harmless() or _focus() == page._close:
 			return "The focus went to %s." % _focus()
