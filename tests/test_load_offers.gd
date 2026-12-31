@@ -515,6 +515,7 @@ func _cases() -> Array:
 		["sorry_bolt", _before_bolt, "vote_stage", "settled"],
 		["which_winter", _before_winter, "beds_stage", "settled"],
 		["warm_for_six_hours", _before_warmer, "knob_stage", "chosen"],
+		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 	]
 
 

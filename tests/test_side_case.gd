@@ -323,3 +323,10 @@ func test_warmer_saved_stages() -> String:
 	if rule == null or rule.stages() != ["asked", "ran", "hours", "why", "moved", "boxed"]:
 		return "Missing hand warmer stages."
 	return ""
+
+
+func test_tank_stages() -> String:
+	var rule := SideCase.rules("the_tank_that_wasnt_leaking")
+	if rule == null or rule.stages() != ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
+		return "Missing tank stages."
+	return ""

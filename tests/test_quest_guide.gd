@@ -683,3 +683,10 @@ func test_warmer_goes_from_ta_dah_to_the_ice() -> String:
 		if QuestGuide.place_of(WarmerQuest.ID, step) != ("shuttle_terminal" if step == "asked" else "polar_pad"):
 			return "Missing hand warmer directions for " + step
 	return ""
+
+
+func test_the_tank_stays_at_camp() -> String:
+	for step: String in ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
+		if QuestGuide.place_of("the_tank_that_wasnt_leaking", step) != "laundry_pod":
+			return "Lost the camp at " + step
+	return ""

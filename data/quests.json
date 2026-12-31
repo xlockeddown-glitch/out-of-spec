@@ -2716,6 +2716,29 @@
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["boxed"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew just wrote back. Their hands were still warm at lunch! Thanks for testing the warmers out there."}
+    },
+    {
+      "id": "the_tank_that_wasnt_leaking", "kind": "story", "giver": "ferro", "title": "The Tank That Wasn't Leaking", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "I've used up all my patches on the water tank. Can you come out to camp and help me find the leak?",
+      "steps": [
+        {"id": "asked", "text": "Ask Ferro about the water tank at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]},
+        {"id": "dry", "text": "Look for wet ground under the tank with Ferro.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["dry", "dipped", "mean", "why", "jacked", "chosen"]},
+        {"id": "dipped", "text": "Measure the depth at the far end with Ferro's dipstick.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["dipped", "mean", "why", "jacked", "chosen"]},
+        {"id": "mean", "text": "Find the depth the water would have if the tank stood level.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["mean", "why", "jacked", "chosen"]},
+        {"id": "why", "text": "Explain to Ferro why the water looks low at one end.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["why", "jacked", "chosen"]},
+        {"id": "jacked", "text": "Work out how far to lift the far leg and crank the jack.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["jacked", "chosen"]},
+        {"id": "chosen", "text": "Choose what to do with Ferro's four patches.",
+          "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The water was right on the mark this morning. Thanks for helping me fix the tank!"}
     }
   ],
   "keepsakes": [
