@@ -121,11 +121,12 @@ static func tell(farm: Node) -> void:
 	var seen: Vector2i = farm._gem_seen
 	saw(farm)
 	var now: Vector2i = farm._gem_seen
-	if now.x > seen.x:
+	# One update can bring a guest both. The full pouch comes last, as it does for the host.
+	if now.y > seen.y:
+		farm.gem_notice.emit(FULL_TEXT)
+	elif now.x > seen.x:
 		var last: Dictionary = pouch(farm, farm.local_player_id).back()
 		farm.gem_notice.emit("You found a %s. It's in your gem pouch." % rough(last.gem).to_lower())
-	elif now.y > seen.y:
-		farm.gem_notice.emit(FULL_TEXT)
 
 
 ## A line over whatever scene is open, since mines and caves have no shared message strip.
