@@ -526,6 +526,9 @@ func test_the_gem_tab_pages_and_sells_by_keyboard_and_controller_at_both_sizes()
 				if next == null:
 					problem = "No Next button on page %d." % turn
 					break
+				if not await _reach(next, device):
+					problem = "Next can't be reached on page %d." % turn
+					break
 				_press(next, device)
 			for frame: int in 4:
 				await tree.process_frame
@@ -534,6 +537,8 @@ func test_the_gem_tab_pages_and_sells_by_keyboard_and_controller_at_both_sizes()
 			var sell: Button = _key_named(page, "Sell ")
 			if problem == "" and sell == null:
 				problem = "No Sell button."
+			if problem == "" and not await _reach(sell, device):
+				problem = "Sell can't be reached."
 			if problem == "":
 				var sheet: Control = page.find_children("*", "PanelContainer", true, false)[0]
 				var view: Rect2 = sheet.get_viewport_rect()
@@ -576,15 +581,50 @@ func _key_named(page: Node, start: String) -> Button:
 	return null
 
 
+## Walks the focus to `key` the way a player does: Tab, or the controller's direction pad.
+func _reach(key: Button, device: String) -> bool:
+	var view: Viewport = key.get_viewport()
+	for step: int in 60:
+		var on: Control = view.gui_get_focus_owner()
+		if on == key:
+			return true
+		var tries: Array = [KEY_TAB]
+		if device == "controller":
+			var gap: Vector2 = key.get_global_rect().get_center() - on.get_global_rect().get_center() if on != null else Vector2.DOWN
+			var side: int = JOY_BUTTON_DPAD_RIGHT if gap.x > 0.0 else JOY_BUTTON_DPAD_LEFT
+			var along: int = JOY_BUTTON_DPAD_DOWN if gap.y > 0.0 else JOY_BUTTON_DPAD_UP
+			tries = [along, side] if absf(gap.y) > 4.0 else [side, along]
+		for button: int in tries:
+			_send(view, button, device)
+			await key.get_tree().process_frame
+			if view.gui_get_focus_owner() != on:
+				break
+	return false
+
+
 func _press(key: Button, device: String) -> void:
-	key.grab_focus()
+	_send(key.get_viewport(), KEY_ENTER if device == "keyboard" else JOY_BUTTON_A, device)
+
+
+func _send(view: Viewport, button: int, device: String) -> void:
 	for down: bool in [true, false]:
 		var event: InputEvent
 		if device == "keyboard":
 			event = InputEventKey.new()
-			event.keycode = KEY_ENTER
+			event.keycode = button
 		else:
 			event = InputEventJoypadButton.new()
-			event.button_index = JOY_BUTTON_A
+			event.button_index = button
 		event.pressed = down
-		key.get_viewport().push_input(event)
+		view.push_input(event)
+
+
+func test_one_update_with_a_find_and_a_full_pouch_tells_the_full_pouch() -> String:
+	var gs: Node = load("res://scripts/autoload/GameState.gd").new()
+	var said: Array[String] = []
+	gs.gem_notice.connect(func(words: String) -> void: said.append(words))
+	Gems.saw(gs)
+	gs.gem_state = {gs.local_player_id: {"stones": [_stone(IDS[0], 10)], "missed": 1}}
+	Gems.tell(gs)
+	gs.free()
+	return "" if said == [Gems.FULL_TEXT] else "Said %s" % [said]
