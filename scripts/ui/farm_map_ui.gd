@@ -653,7 +653,7 @@ func _input(event: InputEvent) -> void:
 		_step_rows(1)
 	elif event.is_action_pressed(&"ui_up"):
 		_step_rows(-1)
-	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
+	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next", false, true):
 		_step_footer(1)
 	elif event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
 		_step_footer(-1)

@@ -90,7 +90,7 @@ func _input(event: InputEvent) -> void:
 		_close()
 	elif event.is_action_pressed(&"ui_accept") and at >= 0:
 		stops[at].pressed.emit()
-	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next") or event.is_action_pressed(&"ui_right"):
+	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_focus_next", false, true) or event.is_action_pressed(&"ui_right"):
 		stops[posmod(at + 1, stops.size())].grab_focus()
 	elif event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_focus_prev") or event.is_action_pressed(&"ui_left"):
 		stops[posmod(at - 1, stops.size())].grab_focus()
