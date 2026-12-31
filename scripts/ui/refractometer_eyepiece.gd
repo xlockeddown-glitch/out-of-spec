@@ -11,9 +11,9 @@ const RADIUS: float = 150.0
 const HALF_SCALE: float = 124.0
 const CLOSE := Rect2(326, 34, 100, 270)
 const CLOSE_SPAN: int = 12
-const BRIGHT := Color("#f4e7b8")
-const DARK := Color("#2b3b46")
-const LINE := Color("#0b6f8f")
+const BRIGHT := ScopeTheme.ENAMEL_TOP
+const DARK := ScopeTheme.GLASS_LINE
+const LINE := ScopeTheme.CARD_OK
 const TAP: float = 5.0
 
 var line: int = 1600
@@ -102,13 +102,15 @@ func _draw() -> void:
 	draw_string(font, CLOSE.position + Vector2(0, -12), "Close up", HORIZONTAL_ALIGNMENT_CENTER, CLOSE.size.x, 20, ScopeTheme.INK)
 	if edge >= 0.0:
 		_draw_bright()
-	for value: int in range(_low, _high + 1, 50):
+	var ticks := range(_low, _high - 10, 50)
+	ticks.append(_high)
+	for value: int in ticks:
 		var y: float = y_of(value)
 		var ink: Color = _ink(value)
-		var long: bool = value % 100 == 0
+		var long: bool = value % 100 == 0 or value == _high
 		draw_line(Vector2(HUB.x - 12.0 - (14.0 if long else 0.0), y), Vector2(HUB.x + 12.0, y), ink, 2.0)
 		if long:
-			draw_string(font, Vector2(HUB.x - 76.0, y + 7.0), SP811.number(value / 1000.0, 1), HORIZONTAL_ALIGNMENT_RIGHT, 44, 20, ink)
+			draw_string(font, Vector2(HUB.x - 76.0, y + 7.0), SP811.number(value / 1000.0, 2), HORIZONTAL_ALIGNMENT_RIGHT, 44, 20, ink)
 	for value: int in range(maxi(line - CLOSE_SPAN + 1, _low), mini(line + CLOSE_SPAN, _high + 1)):
 		var reach: float = 26.0 if value % 5 == 0 else 14.0
 		draw_line(Vector2(CLOSE.position.x, _close_y(value)), Vector2(CLOSE.position.x + reach, _close_y(value)), _ink(value), 2.0)

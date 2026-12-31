@@ -29,6 +29,7 @@ var _glass: bool = false
 var _index: int = -1
 var _seen: String = ""
 var _said: String = ""
+var _last_cal_day: int = -1
 var _panel := PanelContainer.new()
 var _list := VBoxContainer.new()
 var _chart := VBoxContainer.new()
@@ -73,7 +74,7 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
 	var shade := ColorRect.new()
-	shade.color = Color(0.05, 0.05, 0.1, 0.68)
+	shade.color = Color(ScopeTheme.GLASS_DEEP, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_force_pass_scroll_events = false
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
@@ -130,6 +131,8 @@ func _ready() -> void:
 	_message = _text(column, "", ScopeTheme.AMBER)
 	_calibrated = _text(column, "", ScopeTheme.INK, 20)
 	get_viewport().size_changed.connect(_fit)
+	# Refit after wrapped text gets its final width.
+	_panel.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
 	GameState.gem_pouch_changed.connect(_refresh)
 	GameState.farm_loaded.connect(close)
 	CoopSession.lost.connect(close)
@@ -167,6 +170,9 @@ func _text(parent: Control, words: String, color: Color = ScopeTheme.INK, pixels
 
 func _button(parent: Control, key: String, words: String, action: Callable) -> Button:
 	var button := ScopeTheme.button(PlayerText.glue(words), BODY)
+	var focus := ScopeTheme.focus_box()
+	focus.shadow_size = 0
+	button.add_theme_stylebox_override(&"focus", focus)
 	button.custom_minimum_size.y = KEY_H
 	button.set_meta(&"station_key", key)
 	button.pressed.connect(action)
@@ -206,7 +212,7 @@ func _refresh() -> void:
 		_list_stones()
 	_draw_chart()
 	_update()
-	if key != "" and not is_instance_valid(focused) or (focused != null and not focused.is_inside_tree()):
+	if key != "" and (not is_instance_valid(focused) or not focused.is_inside_tree()):
 		for button: Button in _stones + _gems.values():
 			if button.get_meta(&"station_key") == key:
 				button.grab_focus()
@@ -287,11 +293,10 @@ func _update() -> void:
 	var problem: String = _problem()
 	var row: Dictionary = _row()
 	var filled: bool = problem == "" and (_glass or not row.is_empty())
-	var edge: float = -1.0
-	if filled:
-		edge = Refractometer.edge(GameState, Refractometer.num("glass") if _glass else Refractometer.index_of(row))
+	var edge: float = _edge(row) if filled else -1.0
 	_view.show_edge(edge)
 	_reading.text = "Line at %s" % Refractometer.said(_view.line) if problem == "" else TagOut.NO_READING
+	_last_cal_day = GameState.get_sensor(Refractometer.ID).last_cal_day
 	_calibrated.text = PlayerText.glue(Refractometer.calibrated_text(GameState))
 	# One step of slack, so the screen doesn't ask for a closer line than anyone can set.
 	var on_edge: bool = filled and absf(_view.line - edge) <= 1.0
@@ -311,13 +316,17 @@ func _update() -> void:
 		_result.text = PlayerText.glue(_glass_words() if on_edge else "" if problem != "" else GLASS_HELP)
 
 
+func _edge(row: Dictionary) -> float:
+	return Refractometer.edge(GameState, Refractometer.num("glass") if _glass else Refractometer.index_of(row))
+
+
 func _glass_words() -> String:
 	var off: int = _view.line - Refractometer.num("glass")
 	var words: String = "The line reads %s for this glass. " % Refractometer.said(_view.line)
 	if off == 0:
 		return words + "That is exactly right."
 	words += "That is %s too %s. " % [Refractometer.said(absi(off)), "high" if off > 0 else "low"]
-	var most: int = roundi(GameState.get_sensor(Refractometer.ID).max_permissible_error * 1000.0)
+	var most: int = roundi(GameState.get_sensor(Refractometer.ID).mpe * 1000.0)
 	if absi(off) <= most:
 		return words + "The refractometer is allowed to be off by up to %s, so you can use it." % Refractometer.said(most)
 	return words + "The refractometer is only allowed to be off by %s. Calibrate it at the calibration bench." % Refractometer.said(most)
@@ -325,7 +334,7 @@ func _glass_words() -> String:
 
 func _mark(button: Button, fits: bool) -> void:
 	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
-		var fill: Color = Color("#c5f1e8") if fits else Color("#fff1d3")
+		var fill: Color = ScopeTheme.TEAL.lerp(ScopeTheme.INK, 0.75) if fits else ScopeTheme.ENAMEL_TOP
 		var style := ScopeTheme.box(fill.lightened(0.3) if state == &"hover" else fill, ScopeTheme.CARD_OK if fits else ScopeTheme.ENAMEL_LIP, 5 if fits else 2, 8, 6)
 		style.content_margin_left = 16
 		button.add_theme_stylebox_override(state, style)
@@ -362,9 +371,10 @@ func _process(delta: float) -> void:
 		close()
 		return
 	# A guest's instrument drifts and is calibrated by news from the host.
-	if not _busy and _problem() == "" and _view.edge >= 0.0:
-		var now: float = Refractometer.edge(GameState, Refractometer.num("glass") if _glass else Refractometer.index_of(_row()))
-		if not is_equal_approx(now, _view.edge):
+	if not _busy:
+		var row: Dictionary = _row()
+		var now: float = _edge(row) if _problem() == "" and (_glass or not row.is_empty()) else -1.0
+		if not is_equal_approx(now, _view.edge) or GameState.get_sensor(Refractometer.ID).last_cal_day != _last_cal_day:
 			_update()
 	if _held == 0 or not _view.has_focus():
 		_held = 0
