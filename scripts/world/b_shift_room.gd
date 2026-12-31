@@ -144,7 +144,7 @@ func _refresh() -> void:
 	for who: String in _people:
 		var up: bool = BridgeCase.is_up(GameState, who)
 		_people[who].visible = not up
-		var at: Vector3 = PARTY[who] if not up and stage == "party" else _spot(who)
+		var at: Vector3 = PARTY[who] if stage == "party" and BirthdayQuest.is_below(GameState, who) else _spot(who)
 		if who == "wendell" and stage == "told":
 			at = _spot("book") + Vector3(1.12, 0, -0.38)
 		_people[who].position = at

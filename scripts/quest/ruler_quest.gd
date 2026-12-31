@@ -39,9 +39,10 @@ func stages() -> Array[String]:
 func picks(stage: String) -> Array[String]:
 	return PICKS if stage in ["height", "kept"] else ([] as Array[String])
 
+## The party has its own words and places until its day ends, so the ruler waits for the next one.
 static func offered(farm: Node) -> bool:
-	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID) \
-		and QuestEngine.is_done(farm, BirthdayQuest.ID) and SticksCase.is_open(farm)
+	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID) and QuestEngine.is_done(farm, BirthdayQuest.ID) \
+		and not BirthdayQuest.is_below(farm, "wendell") and SticksCase.is_open(farm)
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")

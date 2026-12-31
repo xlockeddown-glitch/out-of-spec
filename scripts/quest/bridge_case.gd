@@ -376,8 +376,10 @@ static func talk(farm: Node, day: int, chooser: String = "") -> String:
 				return _voiced(farm, lines("talk/chosen_after"))
 			return lines("talk/chosen_today") % [chooser, line("endings/%s/name" % choice_of(farm))]
 		"relieved":
-			if not is_up(farm, "wendell"):
+			if BirthdayQuest.is_below(farm, "wendell"):
 				return BirthdayQuest.D.line("bridge_note")
+			if RulerQuest.offered(farm):
+				return RulerQuest.line("away") + "\n" + after_line(farm, day)
 			var state: Dictionary = state_of(farm)
 			if int(state.signed) != day:
 				return after_line(farm, day)
@@ -385,9 +387,11 @@ static func talk(farm: Node, day: int, chooser: String = "") -> String:
 	return _voiced(farm, lines("talk/" + stage))
 
 
-## One line a day from the bridge, once everybody is off duty.
+## One line a day from the bridge, once everybody is off duty. Only from someone who is there.
 static func after_line(farm: Node, day: int) -> String:
 	var said: Array = DataManager.get_value(TABLE, "after/" + choice_of(farm), [])
+	if RulerQuest.offered(farm):
+		said = said.filter(func(words: String) -> bool: return is_up(farm, words.get_slice(":", 0).to_lower()))
 	return "" if said.is_empty() else str(said[posmod(day, said.size())]).replace("%s", say(num("WARM_C")))
 
 

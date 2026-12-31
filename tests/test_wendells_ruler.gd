@@ -164,6 +164,136 @@ func test_wendell_offers_both_in_either_order() -> String:
 	GameState.player_places = held[4]
 	return why + SaveGame.restore(saved)
 
+func test_starting_after_the_party() -> String:
+	var yard := Clock.Yard.new()
+	var saved := SaveGame.snapshot()
+	var held := [GameClock.morning_waits, Controls.last_device, GameState.player_places.duplicate(true)]
+	var why := await yard._held(func() -> String:
+		GameClock.elapsed_days = 5.25
+		GameClock.morning_waits = true
+		GameState.side_state = SideCase.clean()
+		for id: String in [ID, FrostlineClockQuest.ID, BirthdayQuest.ID]:
+			GameState.quest_state.erase(id)
+		Offers._before_birthday(GameState)
+		if not GameState.lab_gates_kept.has("expedition_permit"):
+			GameState.lab_gates_kept.append("expedition_permit")
+		GameState.side_quests()
+		GameState.side_state[BirthdayQuest.ID].merge({"stage": "gathered", "found": 511}, true)
+		GameState._set_place(HOST, "", 0)
+		var bridge := SticksBridge.build()
+		yard._tree().root.add_child(bridge)
+		var scene := yard._scene(BShift.ID, BShift.CELLS.juniper)
+		var issue := await _after_party(scene, bridge)
+		scene.free()
+		bridge.free()
+		return issue)
+	GameClock.morning_waits = held[0]
+	Controls.last_device = held[1]
+	GameState.player_places = held[2]
+	return why + SaveGame.restore(saved)
+
+## Puts the player beside someone they can see, as the host would hear of it.
+func _beside(scene: WalkAreaScene, figure: Node3D) -> void:
+	var at := figure.position
+	scene.walker.position = at
+	CoopWalkers.enter_area(HOST, BShift.ID, [at.x, at.y, at.z, 0.0, 0.0])
+	await keys._physics()
+
+func _after_party(scene: WalkAreaScene, bridge: SticksBridge) -> String:
+	var room := scene.find_child("BShiftRoom", true, false) as BShiftRoom
+	var problems: Array[String] = []
+	await _beside(scene, room._people.juniper)
+	if not GameState.side_step(BirthdayQuest.ID, "serve").ok or not GameState.quest_state.has(ID):
+		return "No party, or no offer after it."
+	GameClock.elapsed_days += 0.01
+	await _beside(scene, room._people.wendell)
+	scene.use_nearest()
+	await keys._frames()
+	var usual := scene.get_tree().get_first_node_in_group(SticksUI.GROUP) as SticksUI
+	if keys._page(scene) != null or usual == null or usual._said.text != PlayerText.glue(SticksCase.line("birthday/wendell")):
+		problems.append("On the party day, Wendell should talk about the party.")
+	if usual:
+		usual.free()
+	if keys._page(scene):
+		keys._page(scene).free()
+	if GameState.side_step(ID, "talk").ok or RulerQuest.open(scene) or FrostlineClockQuest.open_home(scene):
+		problems.append("A quest started during the party.")
+	if BridgeCase.talk(GameState, GameClock.get_day_index()) != BirthdayQuest.D.line("bridge_note") or bridge._people.aggie.visible:
+		problems.append("The party left someone at the bridge.")
+	for when: String in ["next day", "rung"]:
+		if when == "next day":
+			GameClock.elapsed_days += 1
+			GameClock.guest_time_shown.emit()  # A guest's bridge hears of the new day only this way.
+			if not bridge._people.aggie.visible:
+				problems.append("On a guest's screen, Aggie did not come back up.")
+		else:
+			GameClock.elapsed_days += BirthdayQuest.CALL
+			BirthdayQuest.dawn(GameState, GameClock.get_day_index())
+		var birthday: String = GameState.side_state[BirthdayQuest.ID].stage
+		if birthday != ("party" if when == "next day" else "rung"):
+			return "The birthday was at %s on %s." % [birthday, when]
+		room._process(0)
+		for id: String in [ID, FrostlineClockQuest.ID]:
+			GameState.side_state[id] = SideCase.EMPTY.duplicate()
+		GameState.side_changed.emit()
+		for who: String in ["wendell", "juniper"]:
+			if not room._people[who].visible or not room._people[who].position.is_equal_approx(room._spot(who)):
+				problems.append("%s is still at the party on %s." % [who, when])
+			if SticksCase.page(GameState, who, GameClock.get_day_index()).said != SticksCase.line("birthday/" + who):
+				problems.append("%s forgot signing out on %s." % [who, when])
+			if bridge._people[who].visible:
+				problems.append("%s was in two places on %s." % [who, when])
+		if room._people.aggie.visible or not bridge._people.aggie.visible:
+			problems.append("Aggie should be at the bridge on " + when)
+		for later: int in 4:
+			var said := BridgeCase.talk(GameState, GameClock.get_day_index() + later)
+			if not said.begins_with(RulerQuest.line("away") + "\nAGGIE: "):
+				problems.append("On %s the bridge says: %s" % [when, said])
+		await _beside(scene, room._people.wendell)
+		scene.use_nearest()
+		await keys._frames()
+		for label: String in [FrostlineClockQuest.line("ask"), RulerQuest.line("ruler"), RulerQuest.line("ask")]:
+			var page := keys._page(scene)
+			if page == null:
+				return "\n".join(problems) + " No page for %s on %s." % [label, when]
+			var why := await keys._use_button(page, label, "keys")
+			if why != "":
+				return "\n".join(problems) + why
+		keys._page(scene).free()
+		for id: String in [ID, FrostlineClockQuest.ID]:
+			if GameState.side_state[id].stage != "asked":
+				problems.append("The host refused %s on %s." % [id, when])
+	return "\n".join(problems) if not problems.is_empty() else _endings_in_room(room, bridge)
+
+func _endings_in_room(room: BShiftRoom, bridge: SticksBridge) -> String:
+	var open_quest: Variant = GameState.quest_state[ID].duplicate(true)
+	var locker: Label3D
+	for sign: Node in room.get_children():
+		if sign is Label3D and sign.text == SticksCase.line("sign_juniper"):
+			locker = sign
+	for pick: String in RulerQuest.PICKS:
+		GameState.quest_state[ID] = open_quest.duplicate(true)
+		GameState.side_state[ID].merge({"stage": "height", "pick": ""}, true)
+		GameState.side_changed.emit()
+		if room._ruler.visible or bridge._people.wendell.visible:
+			return "The ending showed before the choice."
+		if not GameState.side_choose(ID, pick).ok:
+			return "The host refused " + pick
+		if not room._ruler.visible or not room._correction.visible or room._card.visible != (pick == "hang") \
+				or room._ruler.get_node("Start").visible != (pick == "ten"):
+			return "The room shows the wrong ending for " + pick
+		if (absf(room._ruler.position.x - locker.position.x) < BShiftRoom.LOCKER_M / 2) != (pick == "give"):
+			return "The ruler is in the wrong place for " + pick
+		for who: String in ["wendell", "juniper"]:
+			if room._people[who].visible or not bridge._people[who].visible:
+				return "%s did not go back up after %s." % [who, pick]
+		var day := GameClock.get_day_index()
+		for later: int in 4:
+			if BridgeCase.talk(GameState, day + later) != BridgeCase.after_line(GameState, day + later) \
+					or ("AGGIE:" in BridgeCase.talk(GameState, day + later)) != (posmod(day + later, 4) == 1):
+				return "The daily lines did not come back after " + pick
+	return ""
+
 func _visit(scene: WalkAreaScene, ruler_first: bool) -> String:
 	var room := scene.find_child("BShiftRoom", true, false) as BShiftRoom
 	if not room._people.wendell.visible or not room._people.juniper.visible:
@@ -191,8 +321,8 @@ func _visit(scene: WalkAreaScene, ruler_first: bool) -> String:
 	var usual := scene.get_tree().get_first_node_in_group(SticksUI.GROUP) as SticksUI
 	if usual == null or usual.station != "wendell" or not RoverController.input_blocked:
 		return "Wendell's usual page was lost."
-	if usual._said.text != PlayerText.glue(SticksCase.daily_line("wendell", GameClock.get_day_index())):
-		return "Wendell lost his daily words."
+	if usual._said.text != PlayerText.glue(SticksCase.line("birthday/wendell")):
+		return "Wendell should have his words from after he signed out."
 	usual.free()
 	if RoverController.input_blocked or GameState.side_state[ID].stage != "asked" or GameState.side_state[FrostlineClockQuest.ID].stage != "asked":
 		return "Starting one quest lost the other or held the controls."

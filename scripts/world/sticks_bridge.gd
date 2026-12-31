@@ -437,7 +437,7 @@ func _ready() -> void:
 
 
 func _guest_day() -> void:
-	if _people.juniper.visible != BridgeCase.is_up(GameState, "juniper"):
+	if SticksCase.PEOPLE.any(func(who: String) -> bool: return _people[who].visible != BridgeCase.is_up(GameState, who)):
 		refresh()
 
 

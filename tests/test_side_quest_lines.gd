@@ -24,7 +24,7 @@ const ALSO: Dictionary[String, String] = {
 	"which_winter": "polar_hub",
 	"warm_for_six_hours": "polar_hub glove_rail",
 	"how_thick_is_the_ice": "main_farm ui/breakfast_ui moon_hub ice_map",
-	"wendells_ruler": "b_shift_room quest/frostline_clock_quest",
+	"wendells_ruler": "b_shift_room quest/frostline_clock_quest quest/bridge_case",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
