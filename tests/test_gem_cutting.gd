@@ -229,6 +229,9 @@ func test_each_refusal_changes_nothing() -> String:
 		var opal: Dictionary = _hold(gs, _ready(_stone("opal")))
 		if _cut(opal, "bright", 101, 100) != GemCutting.BAD_DOME or opal.has("cut_tenths"):
 			return "A domed gem took an angle past 100."
+		opal["named"] = "ruby"
+		if _cut(opal, "bright", 400, 100) != GemCutting.WRONG_NAME % "a ruby" or opal.has("named") or opal.has("cut_tenths"):
+			return "An opal named ruby was refused for its angle, not its name."
 		row = _hold(gs, row)
 		if _cut(row) != "This doesn't cut like a peridot. Measure it again on the refractometer." or row.has("named") or row.has("cut_tenths") or row.carat_tenths != 30:
 			return "A wrong name cost weight, or stayed on."

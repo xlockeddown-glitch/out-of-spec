@@ -69,7 +69,8 @@ func test_data_is_sound() -> String:
 			return "%s needs a rough name and a place." % id
 		for place: String in gems[id].places:
 			places.get_or_add(place, []).append(id)
-	var wanted: Array[String] = ["lava_tubes", "colony_mine", Gems.POCKET_PLACE]
+	var wanted: Array[String] = ["lava_tubes", "colony_mine", Gems.POCKET_PLACE, GritSieve.RIVER, IceCrawl.ID,
+		MoonDepth.ZONE, BeltDepth.ZONE]
 	for area: String in HandMining.NODES:
 		if _node(area, "crystal") != "":
 			wanted.append(area)
@@ -87,8 +88,10 @@ func test_data_is_sound() -> String:
 
 func test_the_draw_is_steady_and_near_the_rates() -> String:
 	var seen: Dictionary = {}
+	var chances: Dictionary = Gems.data().get("place_chance_pct", {})
 	for place: String in ["mine_crawl", "lava_crawl", "valles_crawl", "aquifer_crawl", "olympus_crawl", "singing_cave",
-			"lower_gallery", "deep_lockers", "lava_tubes", "colony_mine", Gems.POCKET_PLACE]:
+			"lower_gallery", "deep_lockers", "lava_tubes", "colony_mine", Gems.POCKET_PLACE, GritSieve.RIVER,
+			IceCrawl.ID, MoonDepth.ZONE, BeltDepth.ZONE]:
 		var found: int = 0
 		for day: int in 3000:
 			var row: Dictionary = Gems.roll(SEED, place, "spot", day)
@@ -100,7 +103,8 @@ func test_the_draw_is_steady_and_near_the_rates() -> String:
 			seen[row.gem] = true
 			if row.carat_tenths < 8 or row.carat_tenths > 60 or row.clarity < 0 or row.clarity > 1000:
 				return "A stone is out of range: %s" % row
-		var want: int = 25 if place == Gems.POCKET_PLACE else 12
+		var listed: Variant = chances.get(place)
+		var want: int = int(listed) if listed is float or listed is int else (25 if place == Gems.POCKET_PLACE else 12)
 		if absf(found / 30.0 - want) > 2.5:
 			return "%s gave %.1f in 100." % [place, found / 30.0]
 	if seen.size() != IDS.size():
