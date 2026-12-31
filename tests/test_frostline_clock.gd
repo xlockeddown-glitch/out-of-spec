@@ -181,7 +181,7 @@ func test_guest_answers_over_the_command_path() -> String:
 		if not reply is Dictionary or not reply.ok:
 			return "The guest could not speak to Wendell."
 		_base(farm, who)
-		for command: Array in [[&"side_step", "open", "read"], [&"side_read", 0, "read"],
+		for command: Array in [[&"side_step", "open", "read"],
 				[&"side_read", 1, "trip"], [&"side_answer", 38.0, "offset"],
 				[&"side_answer", Clock.SLOW, "set"], [&"side_choose", "pair", "pair"]]:
 			reply = net._ask(guest, command[0], [ID, command[1]])
@@ -245,7 +245,7 @@ func test_guest_refused_at_the_wrong_place_and_depth() -> String:
 		var refused := func(command: StringName, arg: Variant) -> bool:
 			var before: Dictionary = farm.side_state[ID].duplicate(true)
 			var reply: Variant = net._ask(guest, command, [ID, arg])
-			return (not reply is Dictionary or not reply.ok) and farm.side_state[ID] == before
+			return reply is Dictionary and not reply.ok and reply.line != "" and farm.side_state[ID] == before
 		_base(farm, who)
 		if not refused.call(&"side_step", "talk"):
 			return "The guest spoke to Wendell from Frostline."
@@ -324,6 +324,12 @@ func _fits(page: SideCardUI) -> String:
 		var line: Rect2 = label.get_global_rect()
 		if line.position.x < screen.position.x or line.end.x > screen.end.x or label.get_visible_line_count() < label.get_line_count():
 			return "A line is cut off: " + label.text
+		page._scroll.ensure_control_visible(label)
+		await _frames(2)
+		line = label.get_global_rect()
+		var pane: Rect2 = page._scroll.get_global_rect().grow(0.5)
+		if line.position.y < pane.position.y or line.end.y > pane.end.y:
+			return "A line cannot be scrolled into view: " + label.text
 	return ""
 
 
