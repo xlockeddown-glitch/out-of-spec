@@ -19,6 +19,54 @@ func test_inf_and_nan_inside_these_fields_are_refused() -> String:
 	return problem
 
 
+## A loose number hidden as a dictionary key is the same damage as one hidden in a value.
+func test_a_loose_number_used_as_a_key_is_refused() -> String:
+	var elapsed: float = GameClock.elapsed_days
+	GameClock.elapsed_days = 0.0
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(SEED)
+	var problem: String = _keys(gs)
+	gs.free()
+	GameClock.elapsed_days = elapsed
+	return problem
+
+
+func _keys(gs: GameStateScript) -> String:
+	var original: Dictionary = gs.farm_to_dict()
+	var names: Array[String] = []
+	names.append_array(gs.SAVED_FIELDS)
+	names.append_array(gs.SAVED_LATER)
+	var live: Dictionary = _live(gs, names)
+	var problems: PackedStringArray = []
+	for row: Array in [["feed_bin", {INF: 2}], ["feed_bin", {NAN: 2}], ["feed_bin", {Vector2(INF, 1.0): 4}]]:
+		var said: String = _expect_key(gs, original, live, row[0], row[1])
+		if said != "":
+			problems.append(said)
+	var job: Dictionary = (_sample("job_board") as Array)[0]
+	job[INF] = 1.0
+	var nested: String = _expect_key(gs, original, live, "job_board", [job])
+	if nested != "":
+		problems.append(nested)
+	return "\n".join(problems)
+
+
+func _expect_key(gs: GameStateScript, original: Dictionary, live: Dictionary, field: String, spoiled: Variant) -> String:
+	var bad: Dictionary = original.duplicate(true)
+	bad[field] = spoiled
+	var why: String = gs.farm_from_dict(bad)
+	var problems: PackedStringArray = []
+	if why == "":
+		problems.append("%s with a loose key loaded." % field)
+	elif not ("'%s'" % field) in why:
+		problems.append("%s was refused without naming it: %s" % [field, why])
+	var moved: String = _moved(gs, live)
+	if moved != "":
+		problems.append("%s key changed %s." % [field, moved])
+		gs.farm_from_dict(original)
+	return "\n".join(problems)
+
+
 func _check(gs: GameStateScript) -> String:
 	var original: Dictionary = gs.farm_to_dict()
 	if gs.farm_from_dict(original) != "":
@@ -55,6 +103,8 @@ func _check(gs: GameStateScript) -> String:
 				why = gs.farm_from_dict(bad)
 				if why == "":
 					problems.append("%s %s (%s) loaded." % [field, kind, spot])
+				elif not ("'%s'" % field) in why:
+					problems.append("%s %s (%s) was refused without naming it: %s" % [field, kind, spot, why])
 				else:
 					var moved: String = _moved(gs, live)
 					if moved != "":

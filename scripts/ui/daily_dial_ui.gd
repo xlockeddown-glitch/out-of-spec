@@ -134,7 +134,7 @@ func _input(event: InputEvent) -> void:
 		queue_free()
 	elif event.is_action_pressed(&"ui_accept") and focus in stops:
 		(focus as Button).pressed.emit()
-	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next"):
+	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next", false, true):
 		stops[posmod(stops.find(focus) + 1, stops.size())].grab_focus()
 	elif event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"):
 		stops[posmod(stops.find(focus) - 1 if focus in stops else -1, stops.size())].grab_focus()
