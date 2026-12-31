@@ -344,6 +344,6 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_down"):
 		stops[5 if focus in keys else 0].grab_focus()
 	else:
-		var step := int(event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next")) - int(event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev"))
+		var step := int(event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_focus_next", false, true)) - int(event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_focus_prev", false, true))
 		if step:
 			stops[posmod(stops.find(focus) + step, stops.size())].grab_focus()

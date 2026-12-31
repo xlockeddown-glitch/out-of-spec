@@ -22,6 +22,15 @@ func _key(code: Key) -> void:
 	_tree.root.push_input(event)
 
 
+func _tab(shift: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_TAB
+	event.physical_keycode = KEY_TAB
+	event.shift_pressed = shift
+	event.pressed = true
+	_tree.root.push_input(event)
+
+
 func _pad(code: JoyButton) -> void:
 	var event := InputEventJoypadButton.new()
 	event.button_index = code
@@ -222,4 +231,35 @@ func test_guest_waits_for_the_host_and_follows_friends() -> String:
 		return "")
 	FarmCommands.remote = remote
 	CoopWalkers.out = old_out
+	return result
+
+
+func test_shift_tab_moves_back_one() -> String:
+	_tree = Engine.get_main_loop() as SceneTree
+	var old_out := CoopWalkers.out.duplicate(true)
+	var old_block := RoverController.input_blocked
+	_holder = Button.new()
+	_tree.root.add_child(_holder)
+	var result := await _helper._with_state(func() -> String:
+		Case.offer(GameState)
+		GameState.breakfast_stage = "read_two"
+		_stand("pim")
+		if not BreakfastUI.open_for(_holder):
+			return "The log did not open."
+		_screen = _tree.get_first_node_in_group(BreakfastUI.GROUP) as BreakfastUI
+		if _screen._stops.size() < 3:
+			return "The log has nowhere to move."
+		_screen._stops[1].grab_focus()
+		_tab(true)
+		if _tree.root.gui_get_focus_owner() != _screen._stops[0]:
+			return "Shift+Tab did not move back one."
+		_screen._stops[1].grab_focus()
+		_tab(false)
+		if _tree.root.gui_get_focus_owner() != _screen._stops[2]:
+			return "Tab did not move forward one."
+		_screen.free()
+		return "")
+	_holder.free()
+	CoopWalkers.out = old_out
+	RoverController.input_blocked = old_block
 	return result
