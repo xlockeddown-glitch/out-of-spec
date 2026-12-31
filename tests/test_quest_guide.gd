@@ -725,3 +725,10 @@ func test_ruler_stays_in_b_shift() -> String:
 		if QuestGuide.place_of(RulerQuest.ID, step) != "b_shift_hatch":
 			return "Lost the way to the birthday marks at " + step
 	return ""
+
+
+func test_twenty_bricks_stays_in_the_brick_town() -> String:
+	for step: String in BrickRowQuest.STAGES:
+		if QuestGuide.place_of(BrickRowQuest.ID, step) != "aquifer_pad":
+			return "Lost the way to the brick town at " + step
+	return ""

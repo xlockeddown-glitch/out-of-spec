@@ -378,3 +378,13 @@ func test_ruler_book() -> String:
 		if pick not in rule.picks("height") or pick not in rule.picks("kept") or pick in rule.picks("sum"):
 			return "Wrong stage for " + pick
 	return ""
+
+
+func test_twenty_bricks_book() -> String:
+	var rule := SideCase.rules("twenty_bricks")
+	if rule == null or rule.stages() != ["asked", "predicted", "laid", "worst", "likely", "kept"]:
+		return "Missing stages for the row of bricks."
+	for pick: String in ["mixed", "longest", "trim"]:
+		if pick not in rule.picks("likely") or pick not in rule.picks("kept") or pick in rule.picks("worst"):
+			return "Wrong stage for " + pick
+	return ""

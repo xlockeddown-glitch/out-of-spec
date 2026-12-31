@@ -2846,6 +2846,27 @@
           "check": "side_stage", "quest": "wendells_ruler", "is": ["kept"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Juniper drew a bird by the new mark. Thank you for checking my figures."}
+    },
+    {
+      "id": "twenty_bricks", "kind": "story", "giver": "lintel", "title": "Twenty Bricks", "scope": "farm",
+      "side": true, "queue": true,
+      "offer": {"when": "flag", "flag": "started_brick_tower"},
+      "offer_line": "Could you visit me in the brick town? My long walls keep coming out too long, and I can't find out why.",
+      "steps": [
+        {"id": "asked", "text": "Ask Lintel about the long walls in the brick town.",
+          "check": "side_stage", "quest": "twenty_bricks", "is": ["asked", "predicted", "laid", "worst", "likely", "kept"]},
+        {"id": "predicted", "text": "Measure five bricks and work out how long a row of 20 will be.",
+          "check": "side_stage", "quest": "twenty_bricks", "is": ["predicted", "laid", "worst", "likely", "kept"]},
+        {"id": "laid", "text": "Lay the row of 20 bricks and see how long it is.",
+          "check": "side_stage", "quest": "twenty_bricks", "is": ["laid", "worst", "likely", "kept"]},
+        {"id": "worst", "text": "Work out how much longer a row could get.",
+          "check": "side_stage", "quest": "twenty_bricks", "is": ["worst", "likely", "kept"]},
+        {"id": "likely", "text": "Lay more rows and find out how far off most of them are.",
+          "check": "side_stage", "quest": "twenty_bricks", "is": ["likely", "kept"]},
+        {"id": "kept", "text": "Tell Lintel how much space to leave for each row.",
+          "check": "side_stage", "quest": "twenty_bricks", "is": ["kept"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The new drawing for my long wall is ready. Thank you for measuring all those bricks with me!"}
     }
   ],
   "keepsakes": [

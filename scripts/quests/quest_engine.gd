@@ -1990,6 +1990,8 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 				return int(farm.has_oirm_account())
 			if flag == "met_bertram":
 				return int(farm.quiet_stage != "" and farm.quiet_state.get("fed", false))
+			if flag == "started_brick_tower":
+				return int(BrickTower.laid(BrickTower.of(farm)) > 0)
 			if flag == "has_plantings":
 				return int(not farm.plantings.is_empty())
 			return int(bool(farm.get(flag))) if flag in FLAGS else 0

@@ -383,6 +383,11 @@ static func _before_ruler(farm: Node) -> void:
 	farm.side_state["eight_months_late"].merge({"stage": "rung"}, true)
 
 
+## The first brick on the tower.
+static func _before_bricks(farm: Node) -> void:
+	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
+
+
 static func _before_frostline(farm: Node) -> void:
 	_before_ruler(farm)
 	if not farm.lab_gates_kept.has("expedition_permit"):
@@ -554,6 +559,7 @@ func _cases() -> Array:
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
+		["twenty_bricks", _before_bricks, "lab_xp", 0],
 	]
 
 

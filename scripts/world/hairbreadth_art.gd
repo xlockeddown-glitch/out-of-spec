@@ -163,6 +163,11 @@ static func shade(tint: Color, x: int, y: int, much: float = 0.1) -> Color:
 	return tint.lightened(bit * much) if bit > 0.0 else tint.darkened(-bit * much)
 
 
+## The paint on a brick of this size, in tenths of a millimeter over the drawing: blue is short and coral is long.
+static func size_tint(size: float) -> Color:
+	return CREAM.lerp(CORAL if size > 2.0 else BLUE, clampf(absf(size - 2.0) / 3.0, 0.0, 1.0))
+
+
 # --- Walls ---------------------------------------------------------------------------
 
 ## Bricks on a wall that looks along +Z of `at`, whose origin is the wall's lower left corner.

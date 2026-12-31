@@ -27,7 +27,7 @@
       "early": { "lines": [
         "Lay your brick flat and press it down until it stops moving. I'll check it when you're done.",
         "We can add two rows a day. The mortar has to dry before it can carry more.",
-        "I check every corner with my square and they're fine. My long walls still come out too long, and I don't know why."] },
+        "I check every corner with my square. The long walls are harder to get right, so I measure those twice."] },
       "half": { "lines": [
         "The door fits. I measured it three times, because last year I had to take a whole wall down.",
         "The wave on top of each brick fits the groove under the next one. That stops the rows from sliding.",
@@ -38,7 +38,7 @@
         "Take your time with these last rows. People will look at the top the most."] },
       "done": { "lines": [
         "The tower is upright, it's dry and the roof is on. I've checked it twice and I'm happy with it.",
-        "I'd like to build a long wall next, once I know why my long walls never fit.",
+        "I'd like to build a long wall next. I've picked the place, and Dado has already picked the color.",
         "Thank you for your help. I'd be glad to build with you again."] } },
     "dado": {
       "hello": "Hi, I'm Dado! I'm painting flowers on this wall. I'll stop when I run out of wall.",
