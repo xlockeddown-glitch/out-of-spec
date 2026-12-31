@@ -21,14 +21,19 @@ const LOOK_EVERY: float = 0.2
 const GROUP: StringName = &"phone_zoom_page"
 ## A page with this meta makes its own words and keys larger.
 const OWN_FIT: StringName = &"phone_own_fit"
+## A page with this meta has nothing behind it, so there is no key to close it.
+const NO_CLOSE: StringName = &"phone_no_close"
 const OLD_KEY: StringName = &"phone_zoom_key"
 const OLD_PLACE: StringName = &"phone_zoom_place"
+
+static var _shown: PhoneZoom  # the one with its keys on the screen
 
 var _on: bool = false  # a page that is gone leaves nothing in _host to ask
 var _host: Control
 var _panel: Control
 var _down: float = 0.0
 var _wait: float = 0.0
+var _seen: Array[Node] = []  # the pages that showed when last looked at
 var _focused: Control
 var _steered: bool = false  # the last press came from the keyboard or a pad
 var _keys := VBoxContainer.new()
@@ -75,9 +80,12 @@ func _process(delta: float) -> void:
 			_let_go()
 		return
 	_wait -= delta
-	if _wait <= 0.0 or not _still_open():
+	var pages: Array[Node] = _pages()
+	# Looking inside the pages takes a while, so only when one came or went, or now and then.
+	if _wait <= 0.0 or pages != _seen or _on and not _still_open():
 		_wait = LOOK_EVERY
-		_look()
+		_seen = pages
+		_look(pages)
 	if _on:
 		_place()
 
@@ -93,12 +101,26 @@ func _still_open() -> bool:
 	return is_instance_valid(_host) and is_instance_valid(_panel) and _panel.is_visible_in_tree()
 
 
+## Every page that is not hidden. Many are made once and only shown when they are needed.
+func _pages() -> Array[Node]:
+	return (get_tree().get_nodes_in_group(QuestsUI.MODAL_GROUP) + get_tree().get_nodes_in_group(GROUP)).filter(func(it: Node) -> bool:
+		if it is CanvasItem:
+			return (it as CanvasItem).is_visible_in_tree()
+		return not it is CanvasLayer or (it as CanvasLayer).visible)
+
+
+## Whether a tap is meant for the keys beside the page. A page that takes every tap asks this first.
+static func takes(event: InputEvent) -> bool:
+	return event is InputEventMouse and is_instance_valid(_shown) and _shown._keys.visible \
+			and _shown._keys.get_global_rect().has_point((event as InputEventMouse).position)
+
+
 ## Finds the page on top and makes its keys tall enough.
-func _look() -> void:
+func _look(pages: Array[Node]) -> void:
 	var host: Control = null
 	var panel: Control = null
 	var top: int = -1000
-	for node: Node in get_tree().get_nodes_in_group(QuestsUI.MODAL_GROUP) + get_tree().get_nodes_in_group(GROUP):
+	for node: Node in pages:
 		if node.get_viewport() != get_tree().root:
 			continue
 		var found: Control = panel_of(node)
@@ -110,7 +132,7 @@ func _look() -> void:
 			top = at
 			panel = found
 			host = host_of(found, node)
-			_close_key.visible = not node.is_in_group(GROUP)  # nothing lies behind the title
+			_close_key.visible = not node.has_meta(NO_CLOSE)
 	if host == null and _on or host != _host or panel != _panel:
 		_let_go()
 		_host = host
@@ -137,7 +159,8 @@ static func panel_of(page: Node) -> Control:
 	var best: Control = null
 	var most: float = 0.0
 	var room: Vector2 = page.get_viewport().get_visible_rect().size
-	for node: Node in from.find_children("*", "Control", true, false):
+	# A small page can be the panel itself.
+	for node: Node in ([from] if from is Control else []) + from.find_children("*", "Control", true, false):
 		var it := node as Control
 		if not (it is PanelContainer or it is Panel or it is NotebookPaper) or not it.is_visible_in_tree():
 			continue
@@ -205,6 +228,7 @@ func _place() -> void:
 	_host.global_position = corner - inside.position * zoom
 	_keys.visible = over > 0.0
 	if _keys.visible:
+		_shown = self
 		for key: Button in [_close_key, _up_key, _down_key]:
 			key.custom_minimum_size = Vector2(side, side * 1.3)
 		_keys.size = Vector2.ZERO

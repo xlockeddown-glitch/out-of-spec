@@ -128,6 +128,68 @@ func test_the_close_key_does_what_esc_does() -> String:
 		return "" if page.closed == 1 else "it closed %d times" % page.closed)
 
 
+## The first-days sheet closes on any tap, but not on the keys that move it.
+func test_the_first_days_sheet_can_be_moved() -> String:
+	return await _on(PHONE, func(tree: SceneTree, zoom: PhoneZoom, page: Page) -> String:
+		page.hide()
+		var was: bool = RoverController.input_blocked
+		var saved: String = QuickStart.path
+		QuickStart.path = "user://phone_zoom_sheet.cfg"
+		var sheet := QuickStart.new()
+		tree.root.add_child(sheet)
+		for i: int in 4:
+			await tree.process_frame
+		var said: String = ""
+		if not zoom._keys.visible:
+			said = "the sheet fits, so this shows nothing"
+		else:
+			_tap(tree.root, zoom._down_key.get_global_rect().get_center())
+			await tree.process_frame
+			if not is_instance_valid(sheet) or not sheet.visible:
+				said = "Move down closed the sheet"
+			elif zoom._down <= 0.0:
+				said = "Move down did not move the sheet"
+			else:
+				_tap(tree.root, Vector2(300, 300))
+				if is_instance_valid(sheet) and sheet.visible:
+					said = "a tap on the sheet no longer closes it"
+		if is_instance_valid(sheet):
+			sheet.free()
+		DirAccess.remove_absolute(QuickStart.path)
+		QuickStart.path = saved
+		RoverController.input_blocked = was
+		return said)
+
+
+func _tap(root: Window, at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var press := InputEventMouseButton.new()
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = down
+		press.position = at
+		press.global_position = at
+		root.push_input(press, true)
+
+
+## The keypad's page is the panel itself, with no page around it.
+func test_a_page_that_is_only_a_panel_grows() -> String:
+	return await _on(PHONE, func(tree: SceneTree, _zoom: PhoneZoom, page: Page) -> String:
+		page.hide()
+		var pad := PanelContainer.new()
+		pad.add_to_group(QuestsUI.MODAL_GROUP)
+		var column := VBoxContainer.new()
+		pad.add_child(column)
+		var key := Button.new()
+		key.text = "1"
+		column.add_child(key)
+		tree.root.add_child(pad)
+		for i: int in 4:
+			await tree.process_frame
+		var high: float = _rect(tree.root, key).size.y
+		pad.free()
+		return "" if high >= PhoneZoom.KEY - 1.0 else "the key is %.0f pixels high" % high)
+
+
 func test_a_larger_window_changes_nothing() -> String:
 	return await _on(LAPTOP, func(_tree: SceneTree, zoom: PhoneZoom, page: Page) -> String:
 		if page.scale != Vector2.ONE or page.position != Vector2.ZERO or zoom._keys.visible:
