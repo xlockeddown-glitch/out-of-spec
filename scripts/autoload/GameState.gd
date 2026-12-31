@@ -4230,6 +4230,9 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		# From before new pockets: every dug pocket grows its replacement.
 		pocket_pending.clear()
 		for cell: Vector2i in found_pockets:
+			# A pocket already grown again takes one of the dug ones.
+			if new_pockets.size() + pocket_pending.size() >= found_pockets.size():
+				break
 			pocket_pending[cell] = GameClock.get_day_index() + OrePocket.REGROW_DAYS
 	# A guest's copy is the host's farm as it is: only the host converts skills.
 	if not data.has("skill_curve") and not FarmCommands.guest:

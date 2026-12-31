@@ -4,11 +4,23 @@ extends RefCounted
 ## The live GameClock is put back when the test ends.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
-const Runner: GDScript = preload("res://tests/run_tests.gd")
 const SEED: int = 424242
+## Values the other tests build, one for each name a few mornings leave empty.
+const FILL_FILE: String = "res://tests/fixtures/well_filled_save.txt"
+## Names whose container is still empty in the good save, so nothing inside it is damaged.
+## The list may only shrink.
+const EMPTY_CAP: int = 6
+const KNOWN_EMPTY: Array[String] = ["at_oirm", "built_rides", "cold_since", "marmalade_secret", "marmalade_state", "rover_grades"]
+## Names the second farm cannot yet be given another value for, so a skip of one would not show.
+## Only shrinks.
+const SAME_CAP: int = 16
+const KNOWN_SAME: Array[String] = ["_ore_at_entry", "breakfast_stage", "dome_species_id", "house_state", "layout_version", "master_audit_passed",
+		"maybe_ending", "molt_stage", "pairing_state", "quests_known", "rover_lent", "rover_lent_from",
+		"skill_curve", "survey_state", "trip_on_foot",
+		"world_seed"]
 ## Bad numbers that load and stay bad. Each line is a saved name and a damage kind.
 ## The list may only shrink: a new one fails, and a listed one that is repaired fails too.
-const LOOSE_CAP: int = 200
+const LOOSE_CAP: int = 364
 const KNOWN_LOOSE: Array[String] = [
 	"_best_band below_zero", "_best_band far_day",
 	"_best_band huge", "_best_band negative",
@@ -16,10 +28,12 @@ const KNOWN_LOOSE: Array[String] = [
 	"_board_band huge", "_board_band negative",
 	"_board_day below_zero", "_board_day far_day",
 	"_board_day huge", "_board_day negative",
+	"_built_paid far_day", "_built_paid huge",
 	"_cal_index_at_last_audit below_zero", "_cal_index_at_last_audit far_day",
 	"_cal_index_at_last_audit huge", "_cal_index_at_last_audit negative",
 	"_drop_pod_departure_at below_zero", "_drop_pod_departure_at far_day",
 	"_drop_pod_departure_at huge", "_drop_pod_departure_at negative",
+	"_fuel_kind_day far_day", "_fuel_kind_day huge",
 	"_next_certificate_number below_zero", "_next_certificate_number far_day",
 	"_next_certificate_number huge", "_next_certificate_number negative",
 	"_next_job_number below_zero", "_next_job_number far_day",
@@ -28,87 +42,167 @@ const KNOWN_LOOSE: Array[String] = [
 	"_storm_dawn_day huge", "_storm_dawn_day negative",
 	"_storm_forecast_day below_zero", "_storm_forecast_day far_day",
 	"_storm_forecast_day huge", "_storm_forecast_day negative",
+	"_talked_on far_day", "_talked_on huge",
+	"_travel_m_left far_day", "_travel_m_left huge",
 	"active_jobs below_zero", "active_jobs far_day",
 	"active_jobs huge", "active_jobs inf",
-	"active_jobs negative", "animal_weighed_day far_day",
-	"animal_weighed_day huge", "audit_held_day below_zero",
-	"audit_held_day far_day", "audit_held_day huge",
-	"audit_held_day negative", "audit_log below_zero",
-	"audit_log far_day", "audit_log huge",
-	"audit_log inf", "audit_log negative",
-	"belt_spider_day far_day", "belt_weigh_day far_day",
+	"active_jobs negative", "animal_weighed_day below_zero",
+	"animal_weighed_day far_day", "animal_weighed_day huge",
+	"audit_held_day below_zero", "audit_held_day far_day",
+	"audit_held_day huge", "audit_held_day negative",
+	"audit_log below_zero", "audit_log far_day",
+	"audit_log huge", "audit_log inf",
+	"audit_log negative", "barrel_secret negative",
+	"belt_spider_day far_day", "belt_weigh_day below_zero",
+	"belt_weigh_day far_day", "boasts far_day",
+	"boasts huge", "bottle_post far_day",
 	"cal_log below_zero", "cal_log far_day",
 	"cal_log huge", "cal_log inf",
-	"cal_log negative", "certificate_log below_zero",
+	"cal_log negative", "carts below_zero vector depth 4",
+	"carts negative vector depth 4", "certificate_log below_zero",
 	"certificate_log far_day", "certificate_log huge",
 	"certificate_log inf", "certificate_log negative",
+	"chet_state far_day depth 1", "chimes far_day",
 	"claim_state far_day", "claim_state huge",
 	"clean_audit_streak below_zero", "clean_audit_streak far_day",
 	"clean_audit_streak huge", "clean_audit_streak negative",
+	"coffee_book far_day depth 1", "coffee_truck far_day",
 	"contract_run below_zero", "contract_run far_day",
 	"contract_run huge", "contract_run negative",
-	"credibility below_zero", "credibility far_day",
-	"credibility huge", "credibility negative",
-	"credits below_zero", "credits far_day",
-	"credits huge", "credits negative",
+	"credential_secret below_zero", "credential_secret negative",
+	"credential_state below_zero depth 2", "credential_state far_day depth 1",
+	"credential_state far_day depth 2", "credibility below_zero",
+	"credibility far_day", "credibility huge",
+	"credibility negative", "credits below_zero",
+	"credits far_day", "credits huge",
+	"credits negative", "crockery far_day depth 2",
+	"crops_sold_in_spec far_day", "crops_sold_in_spec huge",
 	"crystal_ore below_zero", "crystal_ore far_day",
 	"crystal_ore huge", "crystal_ore negative",
-	"downstream_state far_day", "downstream_state huge",
+	"decor_found far_day", "decor_found huge",
+	"dishes_held far_day", "door_state far_day depth 1",
+	"door_state huge depth 1", "downstream_state far_day",
+	"downstream_state huge", "echo_charts far_day",
 	"echo_total far_day", "elevator_state far_day depth 2",
 	"enclosures far_day", "enclosures huge",
 	"exposure_calm_mornings far_day", "exposure_calm_mornings huge",
 	"exposure_tier far_day", "exposure_tier huge",
 	"exuvia_until_day below_zero", "exuvia_until_day far_day",
 	"exuvia_until_day huge", "exuvia_until_day negative",
-	"fish_next_id far_day", "fish_tired far_day",
-	"gem_state far_day", "gnat_total far_day",
+	"false_weights far_day", "farm_fuel_proving far_day",
+	"farm_fuel_proving huge", "farm_skill_xp below_zero",
+	"farm_skill_xp far_day", "farm_skill_xp huge",
+	"farm_skill_xp negative", "feed_bin below_zero",
+	"feed_bin far_day", "feed_bin huge",
+	"feed_bin inf", "feed_bin negative",
+	"fish_market far_day", "fish_next_id far_day",
+	"fish_tired far_day", "gem_state far_day",
+	"gnat_books far_day", "gnat_total far_day",
+	"groundfall_state far_day depth 1", "groundfall_state far_day depth 2",
+	"harvest_bin far_day", "harvest_bin huge",
+	"hydro_trays far_day", "hygro_secret below_zero depth 1",
+	"hygro_secret below_zero depth 2", "hygro_secret negative depth 1",
+	"hygro_secret negative depth 2", "hygro_state below_zero depth 2",
+	"hygro_state negative depth 2", "job_board below_zero",
+	"job_board far_day", "job_board huge",
+	"job_board inf", "job_board negative",
+	"job_log below_zero", "job_log far_day",
+	"job_log huge", "job_log inf",
+	"job_log negative", "kite_books far_day",
 	"lab_areas below_zero", "lab_areas far_day",
 	"lab_areas huge", "lab_areas inf",
 	"lab_areas negative", "lab_areas_paid below_zero",
 	"lab_areas_paid far_day", "lab_areas_paid huge",
 	"lab_areas_paid inf", "lab_areas_paid negative",
-	"lab_size below_zero", "lab_size far_day",
-	"lab_size huge", "lab_size negative",
-	"lab_xp far_day", "last_interlock_override_day far_day",
+	"lab_build below_zero", "lab_build far_day",
+	"lab_build huge", "lab_build inf",
+	"lab_build negative", "lab_sitter far_day",
+	"lab_sitter huge", "lab_size below_zero",
+	"lab_size far_day", "lab_size huge",
+	"lab_size negative", "lab_xp far_day",
+	"lamp_strings far_day", "last_interlock_override_day far_day",
 	"last_interlock_override_day huge", "last_molts below_zero",
 	"last_molts far_day", "last_molts huge",
 	"last_molts negative", "letters below_zero",
 	"letters far_day", "letters huge",
-	"letters negative", "mined_fissures below_zero",
+	"letters negative", "line_secret below_zero depth 1",
+	"line_secret far_day depth 1", "line_secret huge depth 1",
+	"line_secret negative depth 1", "master_audit far_day",
+	"master_audit huge", "mined_fissures below_zero",
 	"mined_fissures far_day", "mined_fissures huge",
 	"mined_fissures inf", "mined_fissures negative",
+	"new_pockets below_zero vector depth 2", "new_pockets negative vector depth 2",
 	"next_player_number far_day", "next_player_number huge",
-	"optical_silk_spools far_day", "optical_silk_spools huge",
-	"owned_standards below_zero", "owned_standards far_day",
-	"owned_standards huge", "owned_standards inf",
-	"owned_standards negative", "pairing_state far_day",
-	"pairing_state huge", "phone_count below_zero",
+	"npc_rounds far_day", "offence_counts below_zero",
+	"offence_counts far_day", "offence_counts huge",
+	"offence_counts inf", "offence_counts negative",
+	"oirm_trips below_zero", "oirm_trips far_day",
+	"oirm_trips huge", "oirm_trips inf",
+	"oirm_trips negative", "old_std_secret below_zero",
+	"old_std_secret far_day", "old_std_secret negative",
+	"old_std_state far_day", "optical_silk_spools far_day",
+	"optical_silk_spools huge", "owned_standards below_zero",
+	"owned_standards far_day", "owned_standards huge",
+	"owned_standards inf", "owned_standards negative",
+	"pairing_state far_day", "pairing_state huge",
+	"parts far_day", "phone_count below_zero",
 	"phone_count far_day", "phone_count huge",
-	"phone_count negative", "planting_offset_steps below_zero",
+	"phone_count negative", "pit_seep below_zero",
+	"pit_seep far_day", "pit_seep huge",
+	"pit_seep negative", "planting_offset_steps below_zero",
 	"planting_offset_steps far_day", "planting_offset_steps huge",
 	"planting_offset_steps negative", "plantings far_day",
 	"plantings huge", "player_skill_xp below_zero",
 	"player_skill_xp far_day", "player_skill_xp huge",
-	"player_skill_xp negative", "pucker_state far_day",
-	"quest_points far_day", "quest_points huge",
-	"quest_state far_day", "quest_state huge",
-	"river_secret below_zero depth 1", "river_secret below_zero depth 2",
-	"river_secret far_day depth 1", "river_secret far_day depth 2",
-	"river_secret huge depth 1", "river_secret huge depth 2",
-	"river_secret negative depth 1", "river_secret negative depth 2",
-	"river_state below_zero depth 1", "river_state far_day depth 1",
-	"river_state far_day depth 2", "river_state huge depth 1",
-	"river_state huge depth 2", "river_state negative depth 1",
-	"rover_epoch far_day", "rover_epoch huge",
-	"slab_total far_day", "slotted_spool_fade_pct below_zero",
-	"slotted_spool_fade_pct far_day", "slotted_spool_fade_pct huge",
-	"slotted_spool_fade_pct negative", "spider_care far_day depth 1",
-	"spider_care far_day depth 2", "stone far_day",
+	"player_skill_xp negative", "pocket_pending far_day",
+	"pocket_pending huge", "prospect_log far_day",
+	"pucker_state far_day", "quest_points far_day",
+	"quest_points huge", "quest_state far_day",
+	"quest_state huge", "quiet_state far_day depth 1",
+	"recal_state far_day", "recipes_known far_day",
+	"rejection_paid below_zero", "rejection_paid far_day",
+	"rejection_paid huge", "rejection_paid inf",
+	"rejection_paid negative", "river_secret below_zero depth 1",
+	"river_secret below_zero depth 2", "river_secret far_day depth 1",
+	"river_secret far_day depth 2", "river_secret huge depth 1",
+	"river_secret huge depth 2", "river_secret negative depth 1",
+	"river_secret negative depth 2", "river_state below_zero depth 1",
+	"river_state far_day depth 1", "river_state far_day depth 2",
+	"river_state huge depth 1", "river_state huge depth 2",
+	"river_state negative depth 1", "robot_proposals below_zero",
+	"robot_proposals far_day", "robot_proposals huge",
+	"robot_proposals negative", "robots below_zero",
+	"robots far_day", "robots huge",
+	"robots negative", "rover_epoch far_day",
+	"rover_epoch huge", "rover_repairs far_day",
+	"rover_repairs huge", "rover_transforms below_zero basis vector depth 4",
+	"rover_transforms below_zero vector depth 3", "rover_transforms far_day basis vector depth 4",
+	"rover_transforms far_day vector depth 3", "rover_transforms huge basis vector depth 4",
+	"rover_transforms huge vector depth 3", "rover_transforms inf basis vector depth 4",
+	"rover_transforms inf vector depth 3", "rover_transforms nan basis vector depth 4",
+	"rover_transforms negative basis vector depth 4", "rover_transforms negative vector depth 3",
+	"show_tarantulas far_day", "show_tarantulas huge",
+	"showpieces far_day", "showpieces huge",
+	"shuttle_trips far_day", "shuttle_trips huge",
+	"slab_climbs far_day", "slab_total far_day",
+	"slotted_spool_fade_pct below_zero", "slotted_spool_fade_pct far_day",
+	"slotted_spool_fade_pct huge", "slotted_spool_fade_pct negative",
+	"snow_play far_day", "spider_care far_day depth 1",
+	"spider_care far_day depth 2", "station_gifts far_day",
+	"station_gifts huge", "sticks_state far_day depth 1",
+	"sticks_state huge depth 1", "stone far_day",
+	"stray_cases far_day", "structures far_day",
 	"substrate_stock far_day", "substrate_stock huge",
 	"suits_mended far_day", "survey_state far_day",
 	"survey_state huge", "survey_total far_day",
-	"trade_day far_day", "vent_spider_lost_day far_day",
-	"wheel_meters far_day", "wheel_meters huge",
+	"survey_weighings far_day", "survey_weighings huge",
+	"suspect_units below_zero", "suspect_units far_day",
+	"suspect_units huge", "suspect_units inf",
+	"suspect_units negative", "tools far_day",
+	"trade_day far_day", "trade_log far_day",
+	"transfer_state far_day", "vent_spider_lost_day far_day",
+	"walk_collectibles far_day", "wheel_meters far_day",
+	"wheel_meters huge", "xp_certificates far_day",
 	"xp_certificates_given far_day", "xp_certificates_given huge",
 ]
 ## A crash is named here and is not fixed in the loader. One plain line each.
@@ -116,10 +210,36 @@ const KNOWN_CRASH: Array[String] = []
 const NUMBER_KINDS: Array[String] = ["negative", "nan", "inf", "huge", "far_day", "below_zero"]
 
 
+## Counts everything the engine reports as an error, not only script errors: a failed typed
+## assign keeps the old value and says so with a plain engine error.
+class ErrorLog extends Logger:
+	var _mutex: Mutex = Mutex.new()
+	var _messages: Array[String] = []
+
+	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type == ERROR_TYPE_WARNING:
+			return
+		_mutex.lock()
+		_messages.append("%s (%s:%d in %s)" % [rationale if not rationale.is_empty() else code, file, line, function])
+		_mutex.unlock()
+
+	func count() -> int:
+		_mutex.lock()
+		var n: int = _messages.size()
+		_mutex.unlock()
+		return n
+
+	func message_from(snapshot: int) -> String:
+		_mutex.lock()
+		var text: String = _messages[snapshot] if snapshot < _messages.size() else ""
+		_mutex.unlock()
+		return text
+
+
 func test_a_damaged_save_is_refused_or_repaired() -> String:
 	var elapsed: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 0.0
-	var errors: Runner.ScriptErrorLog = Runner.ScriptErrorLog.new()
+	var errors: ErrorLog = ErrorLog.new()
 	OS.add_logger(errors)
 	var result: String = _check(errors)
 	OS.remove_logger(errors)
@@ -180,6 +300,55 @@ func _worn() -> GameStateScript:
 	return gs
 
 
+## The worn farm's save with the stored values laid over it.
+func _filled() -> Dictionary:
+	var source: GameStateScript = _worn()
+	var made: Dictionary = source.farm_to_dict()
+	source.free()
+	made.merge(str_to_var(FileAccess.get_file_as_string(FILL_FILE)) as Dictionary, true)
+	return made
+
+
+## A farm that differs from the good save in every name, so a name a load skips shows.
+func _other_farm(good: Dictionary, names: Array[String]) -> Dictionary:
+	var gs: GameStateScript = GameStateScript.new()
+	gs.build_registry()
+	gs.set_world_seed(SEED)
+	var other: Dictionary = gs.farm_to_dict()
+	for field: String in names:
+		# The same world: loading over another one rebuilds it, about half a second each time.
+		if other[field] != good[field] or field == "world_seed":
+			continue
+		# A change the loader takes: some names only go with others.
+		for value: Variant in _others_of(other[field]):
+			var trial: Dictionary = other.duplicate(true)
+			trial[field] = value
+			if gs.farm_from_dict(trial) != "":
+				continue
+			var after: Dictionary = gs.farm_to_dict()
+			if after[field] != good[field]:
+				other = after
+				break
+	gs.free()
+	return other
+
+
+func _others_of(value: Variant) -> Array:
+	if value is bool:
+		return [not value]
+	if value is int:
+		return [value + 1, value - 1]
+	if value is float:
+		return [value + 1.0, value - 1.0, value * 0.5]
+	if value is String or value is StringName:
+		return ["other"]
+	return []
+
+
+func _empty(value: Variant) -> bool:
+	return (value is Array or value is Dictionary or _sequence(value)) and value.is_empty()
+
+
 func _copy(value: Variant) -> Variant:
 	if value is Array or value is Dictionary:
 		return value.duplicate(true)
@@ -236,6 +405,39 @@ func _length(node: Variant) -> int:
 	return -1
 
 
+func _parts(node: Variant) -> int:
+	if node is Vector2 or node is Vector2i:
+		return 2
+	if node is Vector3 or node is Vector3i or node is Basis:
+		return 3
+	if node is Vector4 or node is Vector4i or node is Color:
+		return 4
+	return 0
+
+
+## One number in the first vector or transform found, two steps down at most.
+func _vector_paths(node: Variant, depth: int, path: Array) -> Array:
+	if node is Transform3D:
+		return [path + ["origin", 0], path + ["basis", 0, 0]]
+	if node is Basis:
+		return [path + [0, 0]]
+	if _parts(node) > 0:
+		return [path + [0]]
+	if depth == 0:
+		return []
+	var keys: Array = []
+	if node is Dictionary:
+		keys = node.keys()
+		keys.sort_custom(func(a: Variant, b: Variant) -> bool: return str(a) < str(b))
+	elif _length(node) >= 0:
+		keys = range(_length(node))
+	for key: Variant in keys:
+		var found: Array = _vector_paths(node[key], depth - 1, path + [key])
+		if not found.is_empty():
+			return found
+	return []
+
+
 ## The value itself when it is a number, then one number one step in and one number two steps in.
 func _number_paths(value: Variant) -> Array:
 	var paths: Array = []
@@ -285,6 +487,17 @@ func _damages(value: Variant) -> Array:
 		for kind: String in NUMBER_KINDS:
 			var name: String = "%s depth %d" % [kind, path.size()] if paths.size() > 1 else kind
 			out.append({"kind": kind, "path": path, "numeric": true, "name": name})
+	for path: Array in _vector_paths(value, 2, []):
+		var part: String = "%s " % path[-3] if path.size() > 2 and str(path[-3]) == "basis" else ""
+		for kind: String in NUMBER_KINDS:
+			var name: String = "%s %svector depth %d" % [kind, part, path.size()]
+			out.append({"kind": kind, "path": path, "numeric": true, "name": name})
+	if value is Array or _sequence(value):
+		out.append({"kind": "entry_null"})
+		out.append({"kind": "entry_wrong"})
+	if value is Dictionary and not (value as Dictionary).is_empty():
+		out.append({"kind": "value_null"})
+		out.append({"kind": "value_wrong"})
 	var dict_path: Variant = _dict_path(value)
 	if dict_path != null:
 		var target: Variant = value if (dict_path as Array).is_empty() else value[dict_path[0]]
@@ -319,6 +532,10 @@ func _at(node: Variant, path: Array) -> Dictionary:
 	for key: Variant in path:
 		if cursor is Dictionary and (cursor as Dictionary).has(key):
 			cursor = cursor[key]
+		elif cursor is Transform3D and key is String:
+			cursor = cursor[key]
+		elif key is int and key >= 0 and key < _parts(cursor):
+			cursor = cursor[key]
 		elif _length(cursor) >= 0 and key is int and key >= 0 and key < _length(cursor):
 			cursor = cursor[key]
 		else:
@@ -326,11 +543,20 @@ func _at(node: Variant, path: Array) -> Dictionary:
 	return {"ok": true, "value": cursor}
 
 
-func _write_at(holder: Variant, path: Array, next: Variant) -> void:
-	var cursor: Variant = holder
-	for step: int in path.size() - 1:
-		cursor = cursor[path[step]]
-	cursor[path[path.size() - 1]] = next
+## `node` with `next` at `path`. Vectors are values, so each step is written back.
+func _written(node: Variant, path: Array, next: Variant) -> Variant:
+	if path.is_empty():
+		return next
+	# A whole-number vector cannot hold NAN or INF: it becomes the plain kind first.
+	if path.size() == 1 and next is float and not is_finite(next):
+		if node is Vector2i:
+			node = Vector2(node)
+		elif node is Vector3i:
+			node = Vector3(node)
+		elif node is Vector4i:
+			node = Vector4(node)
+	node[path[0]] = _written(node[path[0]], path.slice(1), next)
+	return node
 
 
 ## A typed dictionary will not hold a key or a number of the wrong type. A plain copy will.
@@ -435,6 +661,28 @@ func _apply(data: Dictionary, field: String, damage: Dictionary) -> void:
 	if kind == "dictionary":
 		data[field] = {}
 		return
+	if kind == "entry_null" or kind == "entry_wrong":
+		var items: Array = _plain_value(data[field])
+		var entry: Variant = null
+		if kind == "entry_wrong":
+			entry = 1 if not items.is_empty() and (items[0] is String or items[0] is StringName) else "bad"
+		if items.is_empty():
+			items.append(entry)
+		else:
+			items[0] = entry
+		data[field] = items
+		return
+	if kind == "value_null" or kind == "value_wrong":
+		data[field] = _plain_value(data[field])
+		var held: Dictionary = data[field]
+		var held_keys: Array = held.keys()
+		held_keys.sort_custom(func(a: Variant, b: Variant) -> bool: return str(a) < str(b))
+		var first: Variant = held[held_keys[0]]
+		var wrong: Variant = null
+		if kind == "value_wrong":
+			wrong = 1 if first is String or first is StringName else "bad"
+		held[held_keys[0]] = wrong
+		return
 	var path: Array = damage.get("path", [])
 	if kind == "inner_missing" or kind == "inner_unknown":
 		var target: Dictionary = data[field] if path.is_empty() else data[field][path[0]]
@@ -455,12 +703,9 @@ func _apply(data: Dictionary, field: String, damage: Dictionary) -> void:
 	var next: Variant = _bad_number(spot["value"], kind)
 	if not path.is_empty():
 		var parent: Variant = _at(data[field], path.slice(0, -1))["value"]
-		if _sequence(parent) or (next is float and spot["value"] is int):
+		if _parts(parent) == 0 and (_sequence(parent) or (next is float and spot["value"] is int)):
 			data[field] = _plain_value(data[field])
-	if path.is_empty():
-		data[field] = next
-	else:
-		_write_at(data[field], path, next)
+	data[field] = _written(data[field], path, next)
 
 
 func _is_bad(number: Variant, kind: String) -> bool:
@@ -522,16 +767,15 @@ func _changed(gs: GameStateScript, snap: Dictionary, names: Array[String]) -> St
 	return ""
 
 
-func _check(errors: Runner.ScriptErrorLog) -> String:
+func _check(errors: ErrorLog) -> String:
 	var started: int = Time.get_ticks_msec()
-	var source: GameStateScript = _worn()
-	var made: Dictionary = source.farm_to_dict()
-	source.free()
+	var made: Dictionary = _filled()
 	var gs: GameStateScript = _make_state()
+	var before_setup: int = errors.count()
 	var setup: String = gs.farm_from_dict(made)
-	if setup != "":
+	if setup != "" or errors.count() > before_setup:
 		gs.free()
-		return "The good save was refused: %s" % setup
+		return "The good save was refused: %s %s" % [setup, errors.message_from(before_setup)]
 	var good: Dictionary = gs.farm_to_dict()
 	setup = gs.farm_from_dict(good)
 	if setup != "":
@@ -547,6 +791,32 @@ func _check(errors: Runner.ScriptErrorLog) -> String:
 		if not good.has(field):
 			gs.free()
 			return "The good save has no %s." % field
+	var shape: PackedStringArray = []
+	for field: String in names:
+		if _empty(good[field]) and not KNOWN_EMPTY.has(field):
+			shape.append("%s is empty in the good save: give it a value in %s." % [field, FILL_FILE])
+	for field: String in KNOWN_EMPTY:
+		if not good.has(field) or not _empty(good[field]):
+			shape.append("%s was listed as empty and is not." % field)
+	if KNOWN_EMPTY.size() > EMPTY_CAP:
+		shape.append("The empty list grew.")
+	var other: Dictionary = _other_farm(good, names)
+	setup = gs.farm_from_dict(other)
+	if setup != "":
+		gs.free()
+		return "The other farm was refused: %s" % setup
+	var other_loaded: Dictionary = gs.farm_to_dict()
+	for field: String in names:
+		if other_loaded[field] == good[field] and not KNOWN_EMPTY.has(field) and not KNOWN_SAME.has(field):
+			shape.append("%s is the same in both farms." % field)
+		if other_loaded[field] != good[field] and KNOWN_SAME.has(field):
+			shape.append("%s differs between the farms now: take it out of KNOWN_SAME." % field)
+	if KNOWN_SAME.size() > SAME_CAP:
+		shape.append("KNOWN_SAME only shrinks.")
+	setup = gs.farm_from_dict(good)
+	if setup != "" or not shape.is_empty():
+		gs.free()
+		return "\n".join(shape) + setup
 	var snap: Dictionary = _snap(gs, names)
 	var loose_known: Dictionary = _index(KNOWN_LOOSE)
 	var crash_known: Dictionary = _index(KNOWN_CRASH)
@@ -574,8 +844,10 @@ func _check(errors: Runner.ScriptErrorLog) -> String:
 			_apply(data, field, damage)
 			var problem: Variant = gs.farm_from_dict(data)
 			if errors.count() > before or not problem is String:
-				gs.free()
-				return _crash(label, errors, before, names.size(), damages, refused, repaired, loose_found.size(), crashing, started)
+				crashing += 1
+				problems.append("%s raised an error. %s" % [label, errors.message_from(before)])
+				_restore(gs, good, snap, names)
+				continue
 			if problem != "":
 				var where: String = _changed(gs, snap, names)
 				if where != "":
@@ -586,11 +858,28 @@ func _check(errors: Runner.ScriptErrorLog) -> String:
 			var loaded: Dictionary = gs.farm_to_dict()
 			var sound: bool = loaded.has(field) and typeof(loaded[field]) == typeof(good[field])
 			var loose: bool = sound and damage.get("numeric", false) and _stays(loaded[field], good[field], damage["path"], kind)
-			var replay: Variant = gs.farm_from_dict(loaded)
+			# The same damaged save over a farm that differs must give the same farm. Number
+			# damages are many and alike, so only every third is checked this way, to keep the time.
+			var again: Variant = ""
+			var kept: PackedStringArray = []
+			if not damage.get("numeric", false) or damages % 3 == 0:
+				gs.farm_from_dict(other)
+				data = good.duplicate(true)
+				_apply(data, field, damage)
+				again = gs.farm_from_dict(data)
+				var over_other: Dictionary = gs.farm_to_dict()
+				for name: Variant in loaded:
+					if over_other.get(name) != loaded[name]:
+						kept.append(str(name))
+			# A result equal to the good save is already known to load.
+			var replay: Variant = "" if loaded == good else gs.farm_from_dict(loaded)
 			var restored: bool = _restore(gs, good, snap, names)
 			if errors.count() > before or not replay is String:
-				gs.free()
-				return _crash(label, errors, before, names.size(), damages, refused, repaired, loose_found.size(), crashing, started)
+				crashing += 1
+				problems.append("%s raised an error. %s" % [label, errors.message_from(before)])
+				continue
+			if again != "" or not kept.is_empty():
+				problems.append("%s half loads over another farm: %s %s" % [label, again, ", ".join(kept)])
 			if not restored:
 				gs.free()
 				return "%s left the farm changed." % label
@@ -600,7 +889,7 @@ func _check(errors: Runner.ScriptErrorLog) -> String:
 				problems.append("%s will not load again: %s" % [label, replay])
 			elif loose:
 				loose_found[label] = true
-			else:
+			elif again == "" and kept.is_empty():
 				repaired += 1
 	gs.free()
 	var missing_loose: PackedStringArray = []
@@ -622,14 +911,6 @@ func _check(errors: Runner.ScriptErrorLog) -> String:
 			problems.append("%s is listed as a crash but is not a damage." % listed_crash)
 	_report(names.size(), damages, refused, repaired, loose_found.size(), crashing, started)
 	return "\n".join(problems)
-
-
-func _crash(label: String, errors: Runner.ScriptErrorLog, before: int, name_count: int, damages: int, refused: int, repaired: int, loose: int, crashing: int, started: int) -> String:
-	var reason: String = errors.message_from(before) if errors.count() > before else "No load result."
-	var message: String = "%s crashed. %s" % [label, reason]
-	print(message)
-	_report(name_count, damages, refused, repaired, loose, crashing + 1, started)
-	return message
 
 
 func _report(name_count: int, damages: int, refused: int, repaired: int, loose: int, crashing: int, started: int) -> void:

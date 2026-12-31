@@ -91,7 +91,7 @@ static func decor_problem(raw: Variant) -> String:
 		return "'decor_found' is not a dictionary."
 	for key: Variant in (raw as Dictionary):
 		var count: Variant = (raw as Dictionary)[key]
-		if not key is String or not (count is int or (count is float and count == floorf(count))) or count < 0:
+		if not key is String or not (count is int or (count is float and is_finite(count) and count == floorf(count))) or count < 0:
 			return "'decor_found' holds a bad entry."
 	return ""
 
