@@ -695,6 +695,8 @@ func station_name(item: Clickable) -> String:
 		return "REFRACTOMETER"
 	if item.get_parent() is CaratBalanceStand:
 		return "CARAT BALANCE"
+	if item.get_parent() is GemWheelStand:
+		return GemWheelStand.sign_words()
 	if item.get_parent() is OldStandardsStand:
 		return "OLD STANDARDS"
 	if item.name == &"TrayClick":

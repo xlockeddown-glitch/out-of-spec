@@ -44,6 +44,8 @@ var _held: int = 0
 var _held_for: float = 0.0
 var _owed: float = 0.0
 var _finger: bool = false
+## The button that works for as long as it is held, while it is held.
+var _holding: Button
 
 
 ## Puts `page` over the scene that `from` is in. True when a screen of this group is open.
@@ -246,9 +248,31 @@ func _run_button(parent: Control, key: String, words: String, by: int) -> Button
 	return button
 
 
+## A button that works while it is held, by a finger, the mouse, a key or a pad. Each press also calls `begin`.
+func _hold_button(parent: Control, key: String, words: String, begin: Callable) -> Button:
+	var button := _button(parent, key, words, func() -> void: pass)
+	button.set_meta(&"begin", begin)
+	button.button_down.connect(_hold.bind(button))
+	button.button_up.connect(_let_go, CONNECT_DEFERRED)
+	return button
+
+
+func _hold(button: Button) -> void:
+	if not _busy and not _closing:
+		_holding = button
+		(button.get_meta(&"begin") as Callable).call()
+
+
 func _let_go() -> void:
 	_finger = false
+	_holding = null
 	_held = 0
+
+
+func _notification(what: int) -> void:
+	# A key let go in another window is never heard of.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_let_go()
 
 
 func _clear(parent: Control) -> void:
@@ -263,7 +287,7 @@ func _turn(check: bool) -> void:
 	if _busy or _closing:
 		return
 	_check = check
-	_held = 0
+	_let_go()
 	for i: int in _tabs.size():
 		_tabs[i].set_pressed_no_signal((i == 1) == check)
 	_reset()
@@ -344,7 +368,7 @@ func _changed() -> void:
 ## Returns null when the screen closed while it waited.
 func _ask(command: StringName, args: Array) -> Variant:
 	_busy = true
-	_held = 0
+	_let_go()
 	_update()
 	_message.text = WAITING if FarmCommands.guest else ""
 	var answer: String = str(await FarmCommands.request(command, args))
@@ -397,6 +421,9 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_released(&"ui_down" if _upright() else &"ui_left") or event.is_action_released(&"ui_up" if _upright() else &"ui_right"):
 		_held = 0
 		return
+	if event.is_action_released(&"ui_accept"):
+		_holding = null
+		return
 	if event.is_action_pressed(&"ui_cancel"):
 		close()
 		return
@@ -416,7 +443,9 @@ func _input(event: InputEvent) -> void:
 	elif push != Vector2i.ZERO:
 		_go(focused, push)
 	elif event.is_action_pressed(&"ui_accept"):
-		if focused is Button and _panel.is_ancestor_of(focused):
+		if focused is Button and focused.has_meta(&"begin"):
+			_hold(focused)
+		elif focused is Button and _panel.is_ancestor_of(focused):
 			(focused as Button).pressed.emit()
 		else:
 			_accept(focused)

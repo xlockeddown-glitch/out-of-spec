@@ -66,6 +66,13 @@ static func answer(tenths_now: int, grade: int) -> String:
 	return "The stone is now %s carats. The cut is %s." % [SP811.number(float(tenths_now) / 10.0, 1), word(grade)]
 
 
+## What has been done to a stone, for the end of its line in a list. "" for a stone as it was found.
+static func state_words(row: Dictionary) -> String:
+	if row.has("cut_grade"):
+		return ", %s cut" % word(int(row.cut_grade))
+	return ", clean" if row.has("clean") else ""
+
+
 static func too_small() -> String:
 	return "Another cut would leave less than %s carats. This stone stays as it is." % SP811.number(float(numbers().recut_floor) / 10.0, 1)
 

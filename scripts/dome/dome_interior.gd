@@ -300,6 +300,11 @@ func _ready() -> void:
 	balance.position = Vector3(6.4, 0.0, 3.4)  # [PLACEHOLDER] spot, beside the refractometer
 	add_child(balance)
 	balance.clicked.connect(func() -> void: CaratBalanceUI.open_for(self))
+	var gem_wheel := GemWheelStand.new()
+	gem_wheel.name = "GemWheelStand"
+	gem_wheel.position = Vector3(6.0, 0.0, -3.1)  # [PLACEHOLDER] spot, the free north-east corner
+	add_child(gem_wheel)
+	gem_wheel.clicked.connect(func() -> void: GemCuttingUI.open_for(self))
 	var house_ui := HouseUI.new()
 	house_ui.name = "HouseUI"
 	$UI.add_child(house_ui)
