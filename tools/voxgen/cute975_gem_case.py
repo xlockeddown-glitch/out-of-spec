@@ -5,11 +5,11 @@ from io import BytesIO
 import numpy as np
 from PIL import Image
 
-from cute970_gems import mix, xyz
+from cute970_gems import angles, mix, ramp, xyz
 from cute971_refractometer import Bench, GOLD, HONEY, OAK, WALNUT
 from cute973_gem_wheel import save
 from glb_joints import _read, _write
-from prop497_kit import FRONT, OUT, flat, pill, plate, rgb, rings, unit
+from prop497_kit import FRONT, OUT, Prop, flat, pill, plate, rgb, rings, unit
 
 DATA = OUT.parents[1] / "data"
 PITCH = 1.22
@@ -197,5 +197,284 @@ def build_case():
     temp.replace(path)
 
 
-if __name__ == "__main__":
+
+def outline(look, count):
+    """Trace the convex envelope from the card, keeping sharp corners in polygon cuts."""
+    if "corners" in look:
+        return np.array(look["corners"][::-1])
+    a = angles(count) + np.pi/2
+    rays = np.c_[np.cos(a), np.sin(a)]
+    if "wide" in look:
+        return rays * [look["wide"], 1]
+
+    # Intersect each ray with the nearest supporting tangent of the round lobes.
+    t = angles(512)
+    normals = np.c_[np.cos(t), np.sin(t)]
+    support = np.maximum.reduce([normals @ [x, y]+r for x, y, r in look["balls"]])
+    return rays * np.min(support / (rays @ normals.T).clip(1e-6), axis=1)[:, None]
+
+
+def courses(name, look):
+    """Profile from culet to table. Staggered rings give alternating kite and star facets."""
+    style = look["cut"]
+    if style == "dome":
+        # Broad, shallow star dome, full opal oval and a steep, high cat's-eye.
+        depth, power = {"star_sapphire": (.62, .84), "opal": (.72, 1), "cats_eye": (.81, 1.13)}[name]
+        return [(np.cos(t)**power, depth*np.sin(t), 0) for t in np.linspace(-np.pi/2, np.pi/2, 13)]
+    if style == "step":
+        return [(0, -.68, 0), (.32, -.665, 0), (.63, -.5, 0), (.85, -.29, 0),
+                (1, -.055, 0), (1, .055, 0), (.89, .21, 0), (.75, .325, 0),
+                (.59, .395, 0), (0, .395, 0)]
+    if style == "rose":
+        return [(0, -.44, 0), (.53, -.34, -.44), (.86, -.19, 0), (1, -.06, 0),
+                (1, .05, 0), (.82, .245, -.48), (.59, .38, -.96), (.37, .46, -1.44),
+                (.18, .50, -1.92), (0, .52, 0)]
+    if style == "slab":
+        return [(0, -.24, 0), (.77, -.24, 0), (1, -.115, 0), (1, .09, 0),
+                (.91, .185, 0), (.76, .22, 0), (0, .22, 0)]
+    if style == "rim":
+        return [(0, -.58, 0), (.58, -.41, .48), (1, -.05, 0), (1, .055, 0),
+                (.89, .217, -.46), (.75, .29, -.92), (0, .29, 0)]
+    if name == "emberheart":
+        return [(0, -.68, 0), (.62, -.41, 0), (1, -.055, 0), (1, .055, 0),
+                (.64, .34, 0), (0, .42, 0)]
+    return [(0, -.77, 0), (.51, -.51, .44), (.84, -.23, 0), (1, -.05, 0), (1, .05, 0),
+            (.84, .224, -.47), (.61, .362, -.94), (.45, .409, -1.41), (0, .409, 0)]
+
+
+class Jewel(Prop):
+    def __init__(self, name, look):
+        super().__init__("gem_cut_"+name)
+        sides = {"ruby": 16, "alexandrite": 20, "peridot": 18, "dustrose": 14,
+                 "watermelon_tourmaline": 24, "frostlight": 20, "tidestone": 22}.get(name, 24)
+        edge = outline(look, sides)
+        rows = []
+        for r, z, shift in courses(name, look):
+            step = int(np.floor(shift))
+            row = np.roll(edge, -step, axis=0)
+            row = mix(row, np.roll(row, -1, axis=0), shift-step)
+            rows.append(xyz(*(row*r).T, z))
+        points = np.array(rows)
+        # The two triangles of a strip must wind the same way before computing normals.
+        p, _, f = rings(points, points)
+        f[len(f)//2:] = f[len(f)//2:, ::-1]
+        a, b, c = p[f].transpose(1, 0, 2)
+        cross = np.cross(b-a, c-a)
+        keep = np.linalg.norm(cross, axis=1) > 1e-8
+        f, cross = f[keep], cross[keep]
+        if look["cut"] == "dome":
+            n = np.zeros_like(p)
+            for corner in f.T:
+                np.add.at(n, corner, cross)
+            # All the copies of a pole share a single tangent plane.
+            n[:sides], n[-sides:] = [0, 0, -1], [0, 0, 1]
+            n = unit(n)
+        else:
+            p = p[f].reshape(-1, 3)
+            n = np.repeat(unit(cross), 3, axis=0)
+            f = np.arange(len(p)).reshape(-1, 3)
+        # Map mineral zones through the crown and pavilion. Leave a gutter at the girdle.
+        self.uv = .5 + p[:, :2]*[1, -1]/2.12
+        self.paint = mineral(name, look, edge, points)
+        h = {"duskglass": .745, "ringlight": .84, "dustrose": .84, "peridot": .91,
+             "emberheart": .93, "frostlight": .91}.get(name, .88)
+        center = (p.min(0)+p.max(0))*.5
+        center[1] = p[:, 1].min()
+        self.put("#FFFFFF", ((p-center)*(h/np.ptp(p[:, 1])), n, f), "gloss",
+                 tint=lambda p, n: .74+.26*abs(n[:, 2]))
+
+    def bake(self):
+        # Light comes through the pavilion. Contact shade would darken every facet.
+        pass
+
+    def write_stone(self):
+        save(self, 600)
+        path = OUT / (self.name+".glb")
+        doc, blob = _read(path)
+        texture(doc, blob, 0, self.uv, self.paint, .52)
+        doc["materials"][0]["pbrMetallicRoughness"]["roughnessFactor"] = .16
+        _write(path, doc, blob)
+
+
+def beam(distance, width):
+    return np.exp(-(distance/width)**2)
+
+
+def facet_light(x, y, points, style):
+    """Project each crown triangle, with a narrow flash along the polished junctions."""
+    light = np.zeros_like(x)
+    glint = np.zeros_like(x)
+    rng = np.random.default_rng(975)
+    start = np.argmax(points[:, 0, 2] > 0)
+    for tier, (a, b) in enumerate(zip(points[start:], points[start+1:])):
+        for i in range(len(a)):
+            for u, v, w in [(a[i-1], a[i], b[i]), (a[i-1], b[i], b[i-1])]:
+                normal = np.cross(v-u, w-u)
+                if normal[2] < 1e-7:
+                    continue
+                n = unit(normal)
+                # Barycentric coordinates in the face, before dividing by area.
+                def side(p, q):
+                    return (q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0])
+
+                s, t, h = side(u, v), side(v, w), side(w, u)
+                mask = (s >= 0) & (t >= 0) & (h >= 0)
+                if not mask.any():
+                    continue
+                k = s[mask]/normal[2]
+                if style == "step":
+                    tone = .46 + .24*np.cos(i*2.5+tier*3.1)+.18*(k-.5)
+                else:
+                    tone = rng.uniform(.14, .83) + .26*(k-.5)
+                light[mask] = tone
+                highlight = max(n @ [-.43, .39, .815], n @ [.61, .24, .755], 0)**45
+                seam = np.minimum.reduce([s[mask]/np.linalg.norm(v-u), t[mask]/np.linalg.norm(w-v),
+                                          h[mask]/np.linalg.norm(u-w)])
+                # A broad table is a single plane, with no spokes between triangles.
+                if n[2] < .999:
+                    glint[mask] = .84*highlight+.14*beam(seam, .005)
+    return light, glint
+
+
+def cabochon(name, x, y, r, a):
+    """Silk in sapphire and chrysoberyl, shifting patches of fire in black opal."""
+    if name == "star_sapphire":
+        silk = .022*np.sin(91*a+.6*r)+.018*np.cos(149*a)
+        light = .32+.19*y+.31*r**5+silk+.32*beam(r, .39)
+        color = ramp("#131748 #1E319E #4E68E8 #899DFF #E3F4FF", light)
+        spoke = r*np.cos(3*a+.13)
+        flare = (beam(spoke, .043)+.53*beam(spoke, .17)+.77*beam(r, .22)) * (1-r**3)
+        color = mix(color, rgb("#FFFFFF"), flare)
+    elif name == "cats_eye":
+        silk = .038*np.sin(y*103+6*x*x)+.022*np.cos(y*221+x*4)
+        dx = x+.092-.046*y*y
+        light = .42+.15*y+.18*r**4+silk+.24*beam(dx, .22)-.12*np.sin(6*x)
+        color = ramp("#5A1906 #9B4105 #E78C10 #FFCA3F #FFF5AA", light)
+        color = mix(color, rgb("#FFFEDE"), beam(dx, .029)+.47*beam(dx, .103))
+    else:
+        # Fold the spectrum into irregular seams, then split it into minute flecks.
+        rng = np.random.default_rng(97)
+        grain = rng.normal(0, .046, x.shape)
+        vein = 7*y-6*x+1.2*np.sin(5*x+3*y)+.45*np.sin(17*y-11*x)+.26*np.cos(39*x+22*y)
+        vein += .19*np.cos(57*x-63*y)+.17*np.sin(81*y+12*x)
+        fire = .5+.43*np.sin(vein)+grain
+        hue = .5+.42*np.sin(5*x+4*y+.66*np.cos(9*y-5*x))+.1*np.sin(vein)+grain
+        flash = ramp("#9624ED #1944FF #00DEEF #26F56F #FFDC27 #FF490C #DE1266", hue)
+        color = mix(rgb("#12113D"), flash, fire**2 + .13)
+        color = mix(color, rgb("#FFF6B3"), np.maximum(0, grain-.057)*4*fire)
+    # A window reflection wrapping the shoulder of the convex dome.
+    gleam = beam(r-.87, .05)*beam(a-2.09, .51) + .50*beam(r-.78, .16)*beam(a-2.23, .55)
+    return mix(color, rgb("#FFFBEF"), gleam)
+
+
+def frost(x, y):
+    # Three fern fronds with paired, tapered leaflets and a finer fringe of ice.
+    ice = np.zeros_like(x)
+    for left, lean, length in [(-.13, .31, 1.35), (-.10, -.41, .91), (.08, .46, .69)]:
+        up = (y+.74)/length
+        offset = abs(x-left-lean*up**2)/length
+        reach = .31*(1-up)*np.clip(7*up, 0, 1)
+        stem = beam(offset, .013)
+        vein = (up-.83*offset)*10
+        width = np.clip(1-offset/np.maximum(reach, .001), 0, 1)
+        leaf = beam(vein-np.round(vein), .045+.21*width)*(offset < reach)
+        fringe = beam(vein-np.round(vein), .38)*np.cos(130*(up+offset))**2*(offset < reach)
+        ice = np.maximum(ice, (stem+leaf+.64*fringe)*(up > 0)*(up < 1))
+    return ice
+
+
+def breaker(x, y):
+    # The foam runs along the swell and turns back on itself in a narrowing curl.
+    dx, dy = x-.13, y-.035
+    turn = np.arctan2(dy, dx)+np.pi
+    gap = np.hypot(dx, dy)-(.083+.053*turn)
+    crest = (beam(gap, .018+.012*turn)+.62*beam(gap+.088, .019))*np.minimum(turn, 1)
+    swell = y+.21+.12*np.sin(3.9*x+.7)
+    lower = y+.45-.103*np.sin(4*x+.37)
+    foam = np.maximum.reduce([crest, beam(swell, .049), .79*beam(lower, .038)])
+    spray = np.sin(37*x+11*y)*np.cos(42*y-16*x)
+    return foam*(1.1+.4*spray)+.58*beam(swell+.081, .017)
+
+
+def mineral(name, look, edge, points):
+    # Local card coordinates. Measure depth from the actual outline so color bands
+    # follow the softened corners of the slice as well as the straight step cuts.
+    axis = (np.arange(256)-127.5)*2.12/256
+    x, y = np.meshgrid(axis, -axis)
+    a = np.arctan2(y, x)
+    tangent = np.roll(edge, -1, axis=0)-edge
+    normals = np.c_[tangent[:, 1], -tangent[:, 0]]
+    r = np.maximum.reduce([(u*x+v*y)/(u*p+v*q) for (u, v), (p, q) in zip(normals, edge)])
+    style = look["cut"]
+    if style == "dome":
+        return cabochon(name, x, y, r, a)
+
+    base, inside, pale = map(rgb, look["colors"])
+    facets, glint = facet_light(x, y, points, style)
+    # Smaller reflected facets under the table, with light pooling opposite the crown.
+    rays = a*len(edge)/2
+    fire = np.cos(rays+.55*np.sin(rays*2))*.19 + .08*np.cos(29*r+3*a)
+    table = .32+.29*r+fire*.54+.09*np.cos(4*a+1.3)
+    light = np.where(r < .45, table, facets) + .16*beam(y+.68, .24)
+    color = mix(base*.29, base, light*1.43)
+    white = rgb("#FFFDFA")
+    if name in ("ruby", "peridot", "alexandrite"):
+        if name == "alexandrite":
+            change = np.clip(.5+1.86*x-.6*y, 0, 1)
+            color = mix(base, inside, change) * (.32+1.08*light[..., None])
+        color = mix(color, white, (light-.75)*1.78)
+    elif style == "step":
+        if name == "duskglass":
+            color = ramp("#FFDA60 #FF7139 #F14192 #8323C9 #2D0A75", .51+.72*y)
+        else:
+            color = mix(rgb("#026330"), rgb("#11F976"), .49-.34*y)
+        hall = .58+.09*np.cos(23*r)+.28*beam(y+.45, .2)
+        value = np.where(r < .59, hall, .23+1.31*facets)
+        color = color*value[..., None]
+        glint += .35*beam(r-.59, .012)+.17*beam(r-.89, .009)
+    elif name == "dustrose":
+        curl = 7*a+10*np.log(r.clip(.03))
+        petal = (curl/(2*np.pi)) % 1
+        light = .25*facets+.50*petal+.23*r-.16*y
+        color = ramp("#83142A #CC382D #FF7756 #FFB08A #FFF1D8", light)
+    elif name == "watermelon_tourmaline":
+        color = ramp("#A10E44 #DF145B #FF608C #FFD0AA", .48+.26*r+.19*np.cos(3*a)+.23*fire)
+        color = mix(color, pale, np.clip((r-.66)*15, 0, 1))
+        color = mix(color, base*(.57+facets[..., None]), np.clip((r-.78)*22, 0, 1))
+        glint += .17*beam(np.sin(6*a)*r, .012)
+    elif name == "frostlight":
+        color = mix(rgb("#3068A8"), base, .21-.19*y+.43*facets)
+        color = mix(color, inside, .22*beam(r, .58))
+        color = mix(color, white, frost(x, y)*1.14)
+    elif name == "tidestone":
+        color = mix(rgb("#075964"), base, .34-.32*y+.47*facets+.10*np.sin(11*y+4*x))
+        color = mix(color, pale, breaker(x, y))
+    elif name == "ringlight":
+        color = mix(rgb("#2B123C"), base, .16+.48*facets+.36*r)
+        orbit = np.hypot(.97*x-.24*y, 1.86*(.24*x+.97*y))
+        for i, radius in enumerate([.13, .31, .49, .67]):
+            halo = beam(orbit-radius, .019)+.24*beam(orbit-radius, .062)
+            color = mix(color, pale if i % 2 else inside, halo)
+    elif name == "emberheart":
+        color = mix(rgb("#280E1F"), base, 1.24*facets)
+        up = np.clip((y+.54)/1.14, 0, 1)
+        flame = np.zeros_like(x)
+        for offset, width, twist in [(0, .143, .11), (.195, .056, -.17), (-.193, .056, .08)]:
+            curve = offset+.144*np.sin(8*y+twist*12)*up
+            heat = beam(x-curve, .004+width*np.sin(np.pi*up**.76))
+            flame += heat*np.sin(np.pi*up)**.55
+        color = mix(color, inside, flame+.39*beam(r, .7))
+        color = mix(color, pale, .88*flame**2)
+    glint += .31*beam(1-r, .017)
+    return mix(color, white, glint)
+
+
+def build():
     build_case()
+    catalog = json.loads((DATA / "gems.json").read_text(encoding="utf-8"))
+    for name in catalog["gems"]:
+        Jewel(name, catalog["looks"][name]).write_stone()
+
+
+if __name__ == "__main__":
+    build()
