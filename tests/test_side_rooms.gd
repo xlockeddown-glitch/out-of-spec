@@ -152,6 +152,36 @@ func test_out_of_air_and_shut_out_and_the_hatch_all_reach_the_farm() -> String:
 		return "" if not QuietHouse.take_arrival() and BShift.take_arrival() else "The hatch used is the one arrived at.")
 
 
+func test_a_guest_shut_out_below_a_hatch_goes_back_to_that_hub() -> String:
+	return _with_rooms(func() -> String:
+		var held: Array = [GameState.rover_zone, GameState.rover_depth, GameState.player_places.duplicate(true)]
+		var problem: String = ""
+		for below: bool in [true, false]:
+			var zone: String = AquiferDepth.ZONE if below else ""
+			GameState.rover_zone = zone
+			GameState.rover_depth = 0
+			GameState.player_places[GameState.local_player_id] = [zone if below else ZonePresence.FARM, 0]
+			WalkAreaScene.begin(AquiferCrawl.ID, Transform3D.IDENTITY)
+			WalkAreaScene.area_id = Hairbreadth.ID
+			var room: WalkAreaScene = _scene(Hairbreadth.INSIDE_LAND)
+			_swaps.clear()
+			CoopWalkers._side_shut_out = true
+			room._process(0.1)
+			room._process(0.1)
+			room.free()
+			CoopWalkers._side_shut_out = false
+			var path: String = SceneSwitcher.AQUIFER_SCENE if below else SceneSwitcher.FARM_SCENE
+			var word: String = WalkAreaScene.SHUT_OUT_HATCH_TEXT if below else WalkAreaScene.SHUT_OUT_TEXT
+			var told: String = SideRooms.take_told()
+			var at_hatch: bool = ZoneDepth.arrive_pending and ZoneDepth.arrive_from == AquiferCrawl.ID
+			if problem == "" and (_swaps != [path] or told != word or at_hatch != below):
+				problem = "Trip still on: %s. Went to %s, told '%s', at the hatch: %s" % [below, _swaps, told, at_hatch]
+		GameState.rover_zone = held[0]
+		GameState.rover_depth = held[1]
+		GameState.player_places = held[2]
+		return problem)
+
+
 func test_the_farm_stands_the_player_at_the_door_and_leaves_the_rover() -> String:
 	return _with_rooms(func() -> String:
 		var parked := Transform3D(Basis.IDENTITY, Vector3(40.0, 1.0, 30.0))

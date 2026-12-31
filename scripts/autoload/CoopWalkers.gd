@@ -1894,6 +1894,7 @@ func forget() -> void:
 	_side_refused.clear()
 	_side_unseen_at = -1
 	_side_shut_out = false
+	_side_told_room = ""
 	SideRooms.clear_arrival()
 	out.clear()
 	riding.clear()
@@ -2016,9 +2017,14 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 			if from_cave:
 				_out_of_the_cave(player_id)
 		if player_id == farm.local_player_id and _is_guest():
+			# Refused in a room below a hatch, they come out in the hub: the room the host still has
+			# them in is the one to leave. On the farm their first pose does it (_side_back_on_farm).
+			var held: bool = _side_shut_out and _side_told_room != "" and SideRooms.place_of(room) != ZonePresence.FARM
+			var leaving: String = _side_told_room if held else room
 			_side_unseen_at = -1
 			_side_shut_out = false
-			tell_left(room)
+			_side_told_room = ""
+			tell_left(leaving)
 
 
 func tell_left(room: String) -> void:
@@ -2484,7 +2490,7 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 		finders[player_id] = true
 	else:
 		finders.erase(player_id)
-	_side_on_farm(player_id)
+	_side_walks_outside(player_id)
 
 
 ## Host: a guest says where it walks in a zone. Only one the host already has on foot
@@ -2544,6 +2550,7 @@ func _zone_walked(player_id: String, pose: Array, now: int) -> void:
 	_reach[player_id] = [left - distance, now]
 	entry["pose"] = said
 	_to_correct.erase(player_id)
+	_side_walks_outside(player_id)
 	_zone_moved(player_id, to)
 	if entering:
 		var area: WalkArea = WalkArea.get_area(IceCrawl.ID)
@@ -3002,6 +3009,8 @@ var _side_refused: Dictionary = {}
 ## Guest: since when the host has not had this player in the side room they are in, or -1.
 var _side_unseen_at: int = -1
 var _side_shut_out: bool = false
+## Guest: the room the host has this player in, or "".
+var _side_told_room: String = ""
 
 
 ## Host: `player_id` opened a door on the farm and may go in at its landing. The command that
@@ -3084,7 +3093,7 @@ func _note_side_doors(player_id: String, room: String, at: Vector3, now: int, go
 ## Host: whether a noted pass lets `player_id` start in `area` at `at`. False says nothing about
 ## the older ways in, which are asked next.
 func _may_enter_side_room(player_id: String, area: WalkArea, at: Vector3, now: int) -> bool:
-	if SideRooms.doors_of(area.id).is_empty() or farm.place_of(player_id) != ZonePresence.FARM:
+	if SideRooms.doors_of(area.id).is_empty() or farm.place_of(player_id) != SideRooms.place_of(area.id):
 		return false
 	var from: String = _area_of(player_id)
 	if from != "" and not SideRooms.doors_of(from).is_empty():
@@ -3125,9 +3134,9 @@ func _side_back_on_farm(player_id: String, pose: Array, now: int) -> bool:
 	return false
 
 
-## Host: a guest walks on the farm, so they are through with the room they left. A door they
-## just opened on the farm still counts.
-func _side_on_farm(player_id: String) -> void:
+## Host: a guest walks on the farm or in a hub, so they are through with the room they left. A door
+## they just opened on the farm still counts.
+func _side_walks_outside(player_id: String) -> void:
 	_side_left.erase(player_id)
 	_side_refused.erase(player_id)
 	var passes: Array = _side_passes.get(player_id, [])
@@ -3139,6 +3148,7 @@ func _side_on_farm(player_id: String) -> void:
 ## (WalkAreaScene), or the friends would never see them.
 func _side_told(pose: Array, now: int) -> void:
 	var room: String = _area_of(farm.local_player_id)
+	_side_told_room = str(pose[5]) if pose.size() == 6 and WalkArea.get_area(str(pose[5])) != null else ""
 	if room == "" or SideRooms.doors_of(room).is_empty() or (pose.size() == 6 and pose[5] == room):
 		_side_unseen_at = -1
 		_side_shut_out = false

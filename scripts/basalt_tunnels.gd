@@ -143,6 +143,9 @@ func _ready() -> void:
 		_rover.get_parent().add_child(_stack)
 	if _climbed_out:
 		ZoneDepth.arrive_from = ""
+		var told: String = SideRooms.take_told()
+		if told != "":
+			_hud.push_log(told)
 	if _can_walk_here():
 		if GameState.trip_on_foot and GameState.rover_zone == _zone_id() and not _on_foot():
 			CoopWalkers.arrive_below(GameState.local_player_id)

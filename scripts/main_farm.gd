@@ -347,6 +347,9 @@ func _ready() -> void:
 	_rover.steer_glitch_changed.connect(_hud.set_glitch)
 	GlitchStickers.attach(self, $WorldView/WorldViewport/World)
 	_rover.soil_grid.corners_grew.connect(func(id: String) -> void: _hud.push_log(Glitches.corners_note(GameState, id, GameClock.get_day_index())))
+	var told_outside: String = SideRooms.take_told()
+	if told_outside != "":
+		_hud.push_log(told_outside)
 	# Back from a side room, the ruin or The Maybe, leave the rover where it was parked.
 	var from_side: Dictionary = SideRooms.take_arrival()
 	if not from_side.is_empty():
