@@ -538,7 +538,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		return smithed
 	# Setting, unsetting and carrying a gem cost nothing and pay no practice.
 	if action in [&"set_gem", &"unset_gem", &"carry_tool"]:
-		return _farm().callv(action, passed + [player_id])
+		var fitted: String = _farm().callv(action, passed + [player_id])
+		if fitted == "":
+			CoopBeds.get_up(player_id)
+		return fitted
 	# A sale changes credits. A refused one pays nothing, wakes nobody and updates no quest, but a gem
 	# sold under the wrong name loses that name.
 	if action in [&"sell_to_buyer", &"sell_gem", &"fill_gem_order"]:
