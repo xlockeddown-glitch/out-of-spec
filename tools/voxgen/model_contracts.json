@@ -1823,6 +1823,7 @@
     "triangle_budget": 4000,
     "byte_budget": 200000
   },
+  "gem_refractometer": {"root": "gem_refractometer", "parts": ["body"], "min": [-2.5, 0.0, -2.0], "max": [2.5, 7.797231, 2.0], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 8000},
   "gem_rough_alexandrite": {"root": "gem_rough_alexandrite", "parts": ["body"], "min": [-1.152686, 0.0, -0.546347], "max": [1.152686, 2.5, 0.546347], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
   "gem_rough_cats_eye": {"root": "gem_rough_cats_eye", "parts": ["body"], "min": [-1.25, 0.0, -0.86688], "max": [1.25, 1.612234, 0.86688], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
   "gem_rough_duskglass": {"root": "gem_rough_duskglass", "parts": ["body"], "min": [-1.25, 0.0, -0.872479], "max": [1.25, 2.24653, 0.872479], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
