@@ -105,6 +105,8 @@ func test_lin_quest_checks_at_seven() -> String:
 				var need: int = QuestEngine.step_need(step)
 				if step["check"] == "counter":
 					farm.action_counts.get_or_add(HOST, {})[step["counter"]] = { "count": need, "xp": 0 }
+				elif step["check"] == "side_stage":
+					farm.side_state[step["quest"]].stage = step["is"].back()
 				var owner: String = HOST if quest.get("scope", "player") == "player" else ""
 				if QuestEngine.step_count(farm, step, {}, farm.players_present(), owner) < need:
 					return "Held up at %s/%s." % [quest.id, step.id]
