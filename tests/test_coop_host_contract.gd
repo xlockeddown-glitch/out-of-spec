@@ -54,11 +54,11 @@ const CONTROL_RESULTS: Dictionary = {
 		&"buy_electric_scooter"],
 	"Try the electric scooter first, Doc.": [
 		&"buy_cart"],
-	"Needs 6 crystal ore; carrying 0.": [
+	"That takes 6 crystal ore. You have 0.": [
 		&"buy_wide_treads"],
 	"Studs cost 60 CR; the farm has 0.": [
 		&"buy_ice_studs"],
-	"The wheel nuts are not due: 0 m driven of 1500 m.": [
+	"The wheel nuts aren't due yet. You've driven 0 m of 1500 m.": [
 		&"service_wheels"],
 	"Still short a part, Doc.": [
 		&"build_ride", &"build_digger"],
@@ -66,7 +66,7 @@ const CONTROL_RESULTS: Dictionary = {
 		&"calibrate_ride", &"calibrate_digger"],
 	"There is already a can on your rover. Pour that in. The free can is for when you have nothing.": [
 		&"buy_fuel_can"],
-	"You have no fuel can in your hands.": [
+	"You aren't carrying a fuel can.": [
 		&"pour_into_farm_tank"],
 	"The farm fuel tank is empty.": [
 		&"pump_into_can", &"pump_into_tractor"],
@@ -80,7 +80,7 @@ const CONTROL_RESULTS: Dictionary = {
 		&"stow_fuel_can"],
 	"DIPSTICK: 20.00 L. The gauge says 20.0 L. They agree.": [
 		&"dip_fuel_tank"],
-	"Dip the tank first, so the gauge has something to match.": [
+	"Dip the tank first. You set the gauge to match the dipstick.": [
 		&"calibrate_fuel_gauge"],
 	"Start a swing to mine this deposit.": [
 		&"walk_mine_node"],
@@ -1502,7 +1502,7 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 				_area_pose(commands, MineCrawl.ID if fixture.area.id != MineCrawl.ID else LavaCrawl.ID, fixture.near)
 			else:
 				farm.side_state[GalleryQuests.ID].stage = ""
-			reason = "You are outside that area."
+			reason = "You aren't in that area."
 		"earth", "animals":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
 			if row.site == "earth":
@@ -1557,7 +1557,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 		return row.absent if player == ABSENT else row.poseless
 	var reason: String = fixture.reason
 	match row.site:
-		"area": reason = "You are outside that area."
+		"area": reason = "You aren't in that area."
 		"notice board": reason = "Drive the rover up to the farm notice board."
 		"burrow room": reason = BurrowCase.line("not_inside")
 		"river pump", "water plant", "claim", "groundfall", "well": reason = _foot_reason(row.site, "on_foot")
