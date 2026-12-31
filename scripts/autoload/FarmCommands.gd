@@ -567,9 +567,6 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		passed[1] = test_id
 	# Whoever does something is up, but for what can be done from bed.
 	var stale: bool = action in BELOW_ONLY and _farm().place_of(player_id) in [ZonePresence.FARM, ZonePresence.DOME]
-	# A late reply from the core rack must reach the place check with the camper still asleep.
-	if action in [&"side_step", &"side_read", &"side_answer", &"side_choose"] and passed[0] == WhichWinterQuest.ID:
-		stale = _farm().is_camping(player_id)
 	if not action in NO_WAKE and not stale:
 		CoopBeds.get_up(player_id)
 		if action != &"get_up" and _farm().has_method(&"forget_car_bed"):

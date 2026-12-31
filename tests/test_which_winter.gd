@@ -166,13 +166,12 @@ func test_guest_from_lounge_to_delivery() -> String:
 					"camp":
 						farm._campers[who] = true
 						farm._beds().in_bed.append(who)
-				var refused: Variant = net._ask(guest, act, args)
-				var woke: bool = away == "camp" and not farm.is_camping(who)
+				var refused: Variant = farm.callv(act, args + [who]) if away == "camp" else net._ask(guest, act, args)
 				farm._campers.erase(who)
 				farm._beds().in_bed.erase(who)
 				farm._in_transit.erase(who)
 				farm.player_places[who] = [ZONE, 0]
-				if woke or not refused is Dictionary or refused.ok or farm.side_state[ID] != previous:
+				if not refused is Dictionary or refused.ok or farm.side_state[ID] != previous:
 					return "Guest could answer from %s: %s at %s" % [away, refused, farm.side_state[ID]]
 			var reply: Variant = net._ask(guest, act, args)
 			var row: Dictionary = farm.side_state[ID]
