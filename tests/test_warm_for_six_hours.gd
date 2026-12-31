@@ -271,6 +271,7 @@ func test_flat_rover_keeps_the_tow_and_the_box_keeps_its_label() -> String:
 	var rail := Rail.new()
 	rail._ready()
 	ok = ok and rail.writing.text == Q.line("original")
+	ok = ok and rail.find_children("*", "ZoomLabel", true, false).any(func(sign: Label3D) -> bool: return sign.text == "HAND WARMERS")
 	for pick: String in Q.PICKS:
 		row.merge({"stage": "boxed", "pick": pick}, true)
 		GameState.side_changed.emit()

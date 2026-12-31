@@ -21,6 +21,7 @@ func _ready() -> void:
 	writing.font_size = 48
 	writing.width = 484
 	writing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(TunnelLook.label("HAND WARMERS", Vector3.UP * 4.1))
 	var glow := OmniLight3D.new()
 	glow.light_color = HEAT
 	glow.light_energy = 1.35
