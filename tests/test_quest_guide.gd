@@ -697,3 +697,10 @@ func test_plant_lamps_use_the_shuttle() -> String:
 		if QuestGuide.place_of(PeaLampQuest.ID, step) != ("laundry_pod" if step == "asked" else "shuttle_terminal"):
 			return "Wrong place for the pea at " + step
 	return ""
+
+
+func test_nanas_ticket_stays_at_the_ship() -> String:
+	for step: String in ["asked", "read", "rolled", "turn", "speed", "cleared"]:
+		if QuestGuide.place_of("nana_was_not_speeding", step) != "nana_home":
+			return "Lost Nana's ticket at " + step
+	return ""

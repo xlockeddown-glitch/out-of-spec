@@ -455,6 +455,16 @@ static func _before_lamp(farm: Node) -> void:
 		farm.lab_gates_kept.append("expedition_permit")
 
 
+static func _before_ticket(farm: Node) -> void:
+	_before_tune(farm)
+	_done(farm, EchoCase.QUEST_ID)
+	_done(farm, TuneQuest.ID)
+	farm.side_state[TuneQuest.ID].merge({"stage": "played", "found": 15}, true)
+	var pings := [[100, 50], [200, 40]]
+	farm.second_state[EchoCase.KEY] = EchoCase.clean().merged({"entered": true, "heard": [pings, pings, pings],
+		"marks": [0, 0, 0], "round": 0, "found": 0, "met": true, "home": true}, true)
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -532,6 +542,7 @@ func _cases() -> Array:
 		["warm_for_six_hours", _before_warmer, "knob_stage", "chosen"],
 		["how_thick_is_the_ice", _before_ice_echo, "somewhere_stage", "done"],
 		["a_lamp_for_one_pea", _before_lamp, "vote_stage", "settled"],
+		["nana_was_not_speeding", _before_ticket, "echo_stage", "done"],
 	]
 
 

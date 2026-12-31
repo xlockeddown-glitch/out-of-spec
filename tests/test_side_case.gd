@@ -344,3 +344,10 @@ func test_plant_lamp_book() -> String:
 		if SideCase.problem({PeaLampQuest.ID: {"stage": "lit", "pick": pick}}, null) != "":
 			return "Lost the name " + pick
 	return ""
+
+
+func test_speeding_stages() -> String:
+	var rule := SideCase.rules("nana_was_not_speeding")
+	if rule == null or rule.stages() != ["asked", "read", "rolled", "turn", "speed", "cleared"]:
+		return "Wrong stages for Nana's ticket."
+	return "" if rule.picks("speed") == ["dial", "card", "frame"] else "Missing ticket choices."

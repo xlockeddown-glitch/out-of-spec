@@ -1047,6 +1047,40 @@
       "end_clover": "POSY (radio): You picked Clover! I used to lie in the clover on the ring until my elbows turned green.",
       "end_sunday": "POSY (radio): You wrote Sunday! That's when I planted this one. I still have the date on the seed packet.",
       "again": "Read from the top"
+    },
+    "nana_was_not_speeding": {
+      "title": "Nana Was Not Speeding",
+      "ticket": "Ask about the ticket",
+      "chat": "Chat with Nana",
+      "rope": "Ask about the rope",
+      "intro": "NANA BEA: Would you have a look at this ticket? Everyone else just asked how fast I was going this time.",
+      "ask": "Look at Nana's ticket",
+      "asked": "NANA BEA: Ballast says I did {dial} km/h where the limit is {limit} km/h. I wasn't speeding.",
+      "tires": "NANA BEA: I put smaller tires on so it's easier to climb in. I never changed the dial.",
+      "inspect": "Read the ticket and the plate",
+      "record": "The ticket gives the dial reading as {dial} km/h and the limit as {limit} km/h.",
+      "plate": "The plate says the dial counts wheel turns. It's set for {old} m per turn.",
+      "roll": "Chalk the tire and roll it {turns} turns",
+      "tape": "You measure {distance} m along the road in {turns} turns of the tire.",
+      "turn_q": "How far does the tire roll in one turn?",
+      "whole": "That's the distance for all {turns} turns. Divide it by {turns} to get one turn.",
+      "divide": "Each turn covers the same distance. Divide {distance} m by {turns}.",
+      "turn": "Each turn covers {small} m. The dial counts {old} m.",
+      "speed_q": "The dial showed {dial} km/h. How fast was Nana really going?",
+      "reverse": "You swapped the tire sizes. Multiply by {small} and divide by {old} to get a lower speed.",
+      "scale": "The dial counts too much distance. Divide {dial} by {old}, then multiply by {small}.",
+      "sum": "You work out the speed as {dial} × {small} ÷ {old} = {real} km/h.",
+      "speed": "BALLAST: You were going {real} km/h. The limit was {limit} km/h. I was wrong, Nana Bea. I'm canceling the ticket, but you can keep the paper.",
+      "dial": "Set the dial for the small tires",
+      "card": "Put a card beside the dial",
+      "frame": "Frame the ticket on the ship's wall",
+      "end_dial": "NANA BEA: Thank you for setting the dial, dear. How fast can I go now?",
+      "limit": "BALLAST: You can go {limit} km/h.",
+      "grumble": "NANA BEA: Well, that's no faster than before.",
+      "end_card": "NANA BEA: You wrote that nice and big. I can read it from the seat, even with my goggles on.",
+      "kept": "The card says {dial} km/h on the dial means {real} km/h on the road.",
+      "end_frame": "NANA BEA: Thank you for framing it. I think I'll invite Ondine over to read it.",
+      "again": "Read from the top"
     }
   },
   "big_tunnel": {
@@ -1088,5 +1122,9 @@
   "pea_lamp": {
     "white_lux": 14000, "pink_lux": 6000, "white_umol": 200, "pink_umol": 400,
     "daily_mol": 18, "slip_h": 0.3, "stop_m": [-3.45, 20.5], "reach_m": 2
+  },
+  "speedometer": {
+    "dial_kmh": 30, "limit_kmh": 25, "old_m": 3.0, "turns": 10, "distance_m": 24.0,
+    "slip_m": 0.05, "slip_kmh": 0.5
   }
 }

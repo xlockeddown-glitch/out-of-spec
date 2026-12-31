@@ -2046,10 +2046,28 @@ func _use_echo(what: String) -> void:
 		"talk":
 			if not TuneQuest.at_chair(GameState, GameState.local_player_id):
 				return
-			if FlagRopeQuest.offered(GameState) and GameState.side_state[FlagRopeQuest.ID].stage == "":
-				SideCardUI.open_for(self, FlagRopeQuest.ID, FlagRopeQuest.card.bind(true))
-				return
-			_talk_to_nana()
+			var rope: bool = FlagRopeQuest.offered(GameState) and GameState.side_state[FlagRopeQuest.ID].stage == ""
+			if SpeedingQuest.offered(GameState) and (not rope or QuestPin.pinned() == SpeedingQuest.ID):
+				_open_ticket()
+			elif rope:
+				_open_rope()
+			else:
+				_talk_to_nana()
+
+
+func _open_rope() -> void:
+	SideCardUI.open_for(self, FlagRopeQuest.ID, func(row: Dictionary) -> Dictionary:
+		var page := FlagRopeQuest.card(row, true)
+		if SpeedingQuest.offered(GameState):
+			page.extra[SpeedingQuest.line("ticket")] = func(card: Node) -> void:
+				card.tree_exited.connect(_open_ticket, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+				card.queue_free()
+		return page)
+
+
+func _open_ticket() -> void:
+	if SpeedingQuest.offered(GameState) and not QuestsUI.other_panel_open(get_tree()):
+		add_child(preload("res://scripts/ui/rover_dial.gd").new())
 
 
 func _talk_to_nana() -> void:

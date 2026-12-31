@@ -200,7 +200,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID]
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID]
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
@@ -262,7 +262,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < (1040.0 if quest == WhichWinterQuest.ID else WIDE_ROOM):
+		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID] else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
@@ -305,6 +305,8 @@ func _process(delta: float) -> void:
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	var card: Dictionary = describe.call(row.duplicate())
+	if quest == FlagRopeQuest.ID and card.has("extra"):  # Nana's longer introduction at the ship.
+		_lines.size_flags_stretch_ratio = 1.2
 	_shell.title.text = PlayerText.glue(card.title)
 	var lines: Array = []
 	for line: String in card.get("lines", []):
@@ -525,7 +527,7 @@ func _input(event: InputEvent) -> void:
 		var direction: int = 1 if next else -1
 		# With only footer buttons left, up and down still need to reach the
 		# last lines. Left, right and Tab keep moving between the buttons.
-		var scroll := _again != null and _stops.size() == 2 and _scroll.get_v_scroll_bar().visible \
+		var scroll := _again != null and _stops.all(_shell.footer.is_ancestor_of) and _scroll.get_v_scroll_bar().visible \
 			and (event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"ui_down"))
 		if _stops.size() == 1 or scroll:
 			_scroll.scroll_vertical += direction * 80
