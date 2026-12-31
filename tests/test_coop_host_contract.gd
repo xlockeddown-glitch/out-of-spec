@@ -312,7 +312,7 @@ const ROWS: Array[Dictionary] = [
 	{"site": "bram", "checks": ["far", "nobody", "place"], "reason": "Meet me in the bay, Doc.", "actions": {
 		&"build_ride": ["trail"], &"build_digger": [], &"calibrate_ride": ["trail", 90], &"calibrate_digger": [90],
 	}},
-	{"site": "counter", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"sell_gem", &"sell_to_buyer"]},
+	{"site": "counter", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"sell_gem", &"sell_to_buyer", &"fill_gem_order"]},
 	{"site": "cart", "checks": ["far", "nobody", "place"], "reason": "Stand beside your cart.",
 		"args": ["cart_player_2", true], "actions": [&"drive_cart"]},
 	{"site": "away", "checks": ["place"], "args": [], "actions": [&"sell_fish", &"buy_pet", &"buy_showpiece"]},
@@ -1006,6 +1006,11 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			if action == &"sell_gem":
 				farm.gem_state[GUEST] = {"stones": [{"gem": "ruby", "carat_tenths": 30, "clarity": 500, "place": "mine_crawl", "day": 3}]}
 				args = ["diner", 0, Gems.stamp(Gems.pouch(farm, GUEST)[0])]
+			elif action == &"fill_gem_order":
+				var order: Dictionary = GemOrders.board(farm.world_seed, GameClock.get_day_index())[0]
+				var stone := (preload("res://tests/test_gem_orders.gd") as GDScript).stone(order.gem) as Dictionary
+				farm.gem_state[GUEST] = {"stones": [stone]}
+				args = ["diner", order.id, Gems.stamp(stone)]
 			else:
 				_give_fish(farm)
 				args = ["diner", "fish:canal_chub", 1, 0, GameClock.get_day_index()]

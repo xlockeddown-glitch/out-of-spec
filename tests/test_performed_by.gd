@@ -104,3 +104,20 @@ func test_the_case_records_the_player_who_put_in_the_stone() -> String:
 	var by: String = GemCase.stone(gs, "opal").get("by", "")
 	gs.free()
 	return "" if reply == "" and by == "player_2" else "The gem case recorded the wrong player."
+
+
+func test_gem_order_records_the_local_player() -> String:
+	var gs := _make_state()
+	var walkers := (preload("res://scripts/autoload/CoopWalkers.gd") as GDScript).new() as Node
+	gs.walkers_node = walkers
+	gs.local_player_id = "player_2"
+	var order: Dictionary = GemOrders.board(gs.world_seed, GameClock.get_day_index())[0]
+	var row := (preload("res://tests/test_gem_orders.gd") as GDScript).stone(order.gem) as Dictionary
+	var at := Fishing.counter(gs)
+	walkers.stand(gs.local_player_id, Vector3(at.x, 0.0, at.y))
+	gs.gem_state[gs.local_player_id] = {"stones": [row]}
+	var reply := gs.fill_gem_order("diner", order.id, Gems.stamp(row))
+	var by: String = gs.gem_orders_filled.get(order.id, "")
+	walkers.free()
+	gs.free()
+	return "" if reply.ok and by == "player_2" else "The order recorded the wrong player: %s" % str(reply)

@@ -297,6 +297,8 @@ func _worn() -> GameStateScript:
 	NpcMoods.bond(gs, "bram", "player_1", true).merge({"waved": 0, "joked": 1, "heard": {"horn": 0}, "groan": 1})
 	NpcMoods.bond(gs, "bram", "player_1", true)["shown"] = {"tarantulas:curlyhair": 0}
 	_play(gs, 1, 6)
+	var order: Dictionary = GemOrders.board(gs.world_seed, GameClock.get_day_index())[0]
+	gs.gem_orders_filled[order.id] = "player_1"
 	return gs
 
 

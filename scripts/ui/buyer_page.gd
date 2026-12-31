@@ -12,12 +12,18 @@ var _blocked: bool
 var _prior: Control
 var _close: Button
 var _rows := VBoxContainer.new()
+var _order_note := NotebookUI._words("", NotebookSticker.INK, 23)
 var _message := NotebookUI._words("", NotebookSticker.INK, 23)
 ## The buyer's own line. An answer about a sale takes its place, so the rows never move.
 var _note := ""
 var _page := 0
 var _dishes := false
 var _gems := false
+var _orders := false
+var _read_only := false
+var _order_id := ""
+var _tabs := HBoxContainer.new()
+var _orders_tab: Button
 var _busy := false
 var _gem_pause_until := 0
 var _armed: Dictionary = {}
@@ -28,6 +34,13 @@ var _leaning: bool
 static func open(parent: Node, at: String) -> void:
 	var page: CanvasLayer = load("res://scripts/ui/buyer_page.gd").new()
 	page.buyer = at
+	parent.add_child(page)
+
+
+static func read_orders(parent: Node) -> void:
+	var page: CanvasLayer = load("res://scripts/ui/buyer_page.gd").new()
+	page.buyer = GemOrders.BUYER
+	page._read_only = true
 	parent.add_child(page)
 
 
@@ -56,27 +69,35 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 14)
 	sheet.add_child(column)
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override(&"separation", 18)
-	column.add_child(tabs)
-	var title := NotebookUI._words("Sell to Maple" if buyer == "truck" else "The Second Helping", NotebookPaper.CLOTH_DARK, 36)
+	_tabs.add_theme_constant_override(&"separation", 14)
+	column.add_child(_tabs)
+	var heading := "Gem Orders" if _read_only else ("Sell to Maple" if buyer == "truck" else "The Second Helping")
+	var title := NotebookUI._words(heading, NotebookPaper.CLOTH_DARK, 36)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs.add_child(title)
-	_key(tabs, "Fish", _turn.bind(false, 0))
-	_key(tabs, "Dishes", _turn.bind(true, 0))
-	_key(tabs, "Gems", _turn.bind(false, 0, true))
-	_close = _key(tabs, "Close", close)
+	_tabs.add_child(title)
+	if not _read_only:
+		_key(_tabs, "Fish", _turn.bind(false, 0))
+		_key(_tabs, "Dishes", _turn.bind(true, 0))
+		_key(_tabs, "Gems", _turn.bind(false, 0, true))
+		if buyer == GemOrders.BUYER:
+			_orders_tab = _key(_tabs, "Orders", _show_orders.bind(""))
+	_close = _key(_tabs, "Close", close)
 	_close.grab_focus()
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_order_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_order_note.hide()
+	column.add_child(_order_note)
 	column.add_child(_message)
-	_rows.add_theme_constant_override(&"separation", 16)
 	column.add_child(_rows)
 	GameState.farm_loaded.connect(close)
 	CoopSession.lost.connect(close)
 	GameState.fish_market_changed.connect(_refresh)
 	GameState.cooking_changed.connect(_refresh)
 	GameState.gem_pouch_changed.connect(_refresh)
-	_turn(false, 0)
+	if _read_only:
+		_show_orders("")
+	else:
+		_turn(false, 0)
 
 
 ## The canvas can be much larger than a phone's window. Keep the sell targets at
@@ -104,6 +125,7 @@ func _turn(dishes: bool, page: int, gems: bool = false) -> void:
 	if _busy:
 		return
 	_armed.clear()
+	_orders = false
 	_dishes = dishes
 	_gems = gems
 	_page = page
@@ -124,6 +146,13 @@ func _refresh() -> void:
 		_armed = {}
 		_message.text = ""
 		_page = 0
+	_set_tab_height()
+	_rows.add_theme_constant_override(&"separation", 10 if _orders else 16)
+	_order_note.visible = _orders
+	_message.visible = not _orders or _message.text != ""
+	if _orders:
+		_order_rows(who, place)
+		return
 	var old_note: String = _note
 	var things: Array[String] = []
 	var plate: Dictionary = {}
@@ -167,6 +196,139 @@ func _refresh() -> void:
 		if (_page + 1) * ROWS < things.size():
 			PadPlace.tag(_key(nav, "Next", _turn.bind(_dishes, _page + 1, _gems)), "next")
 	PadPlace.put_back(_rows, place, _close)
+
+
+func _set_tab_height() -> void:
+	for child: Node in _tabs.get_children():
+		if child is Button:
+			child.custom_minimum_size.y = 82 if _orders else (72 if child == _orders_tab else 0)
+
+
+func _show_orders(id: String, page: int = 0) -> void:
+	if _busy:
+		return
+	var previous := _order_id
+	_orders = true
+	_order_id = id
+	_page = page
+	_armed.clear()
+	_message.text = ""
+	_refresh()
+	if id != previous and _rows.get_child_count() > 0:
+		var target := _rows.get_child(0) as Button
+		if id == "":
+			for card: Button in _rows.get_children():
+				if card.get_meta(PadPlace.KEY, "") == previous:
+					target = card
+					break
+		elif target == null:
+			target = _rows.get_child(-1).get_child(0) as Button
+		target.grab_focus()
+
+
+func _order_rows(who: String, place: Dictionary) -> void:
+	var board := GemOrders.board(GameState.world_seed, _day)
+	var fallback := _orders_tab if is_instance_valid(_orders_tab) else _close
+	var selected: Dictionary = {}
+	for order: Dictionary in board:
+		if order.id == _order_id:
+			selected = order
+	if selected.is_empty() or GameState.gem_orders_filled.has(_order_id):
+		_disarm_order()
+	if selected.is_empty():
+		_order_id = ""
+		_note = "Choose an order to read the request."
+		for order: Dictionary in board:
+			var text := "%s\n%s\n%s" % [order.person, GemOrders.wanted(order), _order_terms(order)]
+			var card := _order_key(text, _show_orders.bind(order.id))
+			card.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			PadPlace.tag(card, order.id)
+	else:
+		_note = "%s\n%s\n%s\n%s" % [selected.person, GemOrders.wanted(selected), selected.note, _order_terms(selected)]
+		var nav := HBoxContainer.new()
+		nav.add_theme_constant_override(&"separation", 14)
+		var back := _order_key("Back to orders", _show_orders.bind(""), nav)
+		PadPlace.tag(back, "orders_back")
+		if not _read_only and not GameState.gem_orders_filled.has(selected.id):
+			if _message.text == "":
+				_message.text = " "
+				_message.show()
+			_order_stones(who, selected, nav)
+		_rows.add_child(nav)
+	_order_note.text = _note
+	PadPlace.put_back(_rows, place, fallback)
+
+
+func _order_terms(order: Dictionary) -> String:
+	var filled: String = GameState.gem_orders_filled.get(order.id, "")
+	if filled != "":
+		return "%s filled this order." % CoopUI.player_name(filled)
+	var time := "You have 1 day left." if order.days == 1 else "You have %d days left." % order.days
+	return "The pay is %s times the usual price. %s" % [SP811.number(order.bonus, 1), time]
+
+
+func _order_key(words: String, press: Callable, parent: Control = null) -> Button:
+	var key := _key(_rows if parent == null else parent, words, press)
+	key.custom_minimum_size.y = 82
+	return key
+
+
+func _order_stones(who: String, order: Dictionary, nav: HBoxContainer) -> void:
+	const PER_PAGE := 2
+	var eligible := Gems.pouch(GameState, who).filter(func(row: Dictionary) -> bool: return GemOrders.problem(order, row) == "")
+	if not _armed.is_empty() and not eligible.any(func(row: Dictionary) -> bool: return Gems.stamp(row) == _armed.stone):
+		_disarm_order()
+	if eligible.is_empty():
+		_hint("You have no stones that meet this order.")
+		return
+	_page = mini(_page, floori(float(eligible.size() - 1) / PER_PAGE))
+	for i: int in range(_page * PER_PAGE, mini((_page + 1) * PER_PAGE, eligible.size())):
+		var row: Dictionary = eligible[i]
+		var seen := Gems.stamp(row)
+		var credits := GemOrders.pay(order, row)
+		var key := _order_key("Give %s (%s) for %s CR" % [Gems.label(row), Gems.carats(row), SP811.integer(credits)],
+			_fill_order.bind(order.id, seen, credits))
+		PadPlace.tag(key, "order_stone:%d" % i, true)
+	if eligible.size() > PER_PAGE:
+		if _page > 0:
+			PadPlace.tag(_order_key("Previous stones", _show_orders.bind(order.id, _page - 1), nav), "order_previous")
+		if (_page + 1) * PER_PAGE < eligible.size():
+			PadPlace.tag(_order_key("More stones", _show_orders.bind(order.id, _page + 1), nav), "order_more")
+
+
+func _disarm_order() -> void:
+	if not _armed.is_empty():
+		_armed.clear()
+		_message.text = ""
+		_message.hide()
+
+
+func _fill_order(id: String, seen: String, credits: int) -> void:
+	if _read_only or _busy or is_queued_for_deletion() or Time.get_ticks_msec() < _gem_pause_until:
+		return
+	_message.show()
+	var offer := {"order": id, "stone": seen}
+	if _armed != offer:
+		_armed = offer
+		_message.text = "Give this stone for %s CR? Press the same button again." % SP811.integer(credits)
+		return
+	_armed.clear()
+	_busy = true
+	_message.text = "Waiting for the host."
+	var who: String = GameState.local_player_id
+	var reply: Variant = await FarmCommands.request(&"fill_gem_order", [buyer, id, seen])
+	if not is_inside_tree() or is_queued_for_deletion() or who != GameState.local_player_id:
+		return
+	_busy = false
+	_gem_pause_until = Time.get_ticks_msec() + int(Gems.data().sell_pause_ms)
+	_refresh()
+	if not reply is Dictionary or reply.get("reason", "") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]:
+		_message.text = "Check the board and your pouch for the result."
+	elif reply.get("ok", false):
+		_message.text = "You filled the order and earned %s CR." % SP811.integer(reply.credits)
+	else:
+		_message.text = reply.reason
+	_message.show()
 
 
 func _hint(words: String) -> void:

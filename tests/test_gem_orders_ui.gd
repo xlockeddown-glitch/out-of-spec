@@ -1,0 +1,180 @@
+extends "res://tests/gem_screen_rig.gd"
+
+const BuyerPage := preload("res://scripts/ui/buyer_page.gd")
+const ToolRoll := preload("res://scripts/ui/tool_roll_ui.gd")
+const OrdersTest := preload("res://tests/test_gem_orders.gd")
+
+
+func test_orders_at_both_sizes_with_each_device() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var who := GameState.local_player_id
+	var kept := [root.size, root.content_scale_size, GameState.gem_state, GameState.gem_orders_filled,
+		CoopWalkers.out.duplicate(true), GameState.credits, GameState.player_skill_xp.duplicate(true),
+		GameState.farm_skill_xp.duplicate(true), Input.emulate_mouse_from_touch]
+	var problem := ""
+	Input.emulate_mouse_from_touch = true
+	for dim: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		root.size = dim
+		root.content_scale_size = GameSettings.units_for(dim)
+		for device: String in ["mouse", "keyboard", "controller", "touch"]:
+			if problem != "":
+				break
+			problem = await _sale(root, who, device)
+			if problem != "":
+				problem = "%s at %s: %s" % [device, dim, problem]
+	root.size = kept[0]
+	root.content_scale_size = kept[1]
+	GameState.gem_state = kept[2]
+	GameState.gem_orders_filled = kept[3]
+	CoopWalkers.out.assign(kept[4])
+	GameState.credits = kept[5]
+	GameState.player_skill_xp = kept[6]
+	GameState.farm_skill_xp = kept[7]
+	Input.emulate_mouse_from_touch = kept[8]
+	return problem
+
+
+func _sale(root: Window, who: String, device: String) -> String:
+	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+	var stone := OrdersTest.stone(order.gem)
+	var in_pouch: Array = [stone, OrdersTest.stone("opal"), stone.duplicate(), stone.duplicate()]
+	GameState.gem_state = {who: {"stones": in_pouch}}
+	GameState.gem_orders_filled = {}
+	var at := Fishing.counter(GameState)
+	CoopWalkers.out[who] = [at.x, 0.0, at.y, 0.0, 0.0]
+	var page := BuyerPage.new()
+	page.buyer = "diner"
+	root.add_child(page)
+	await _wait()
+	var problem := await _use_board(root, page, device, order, stone)
+	page.free()
+	if RoverController.input_blocked and problem == "":
+		return "Closing the counter left the rover blocked."
+	return problem
+
+
+func _use_board(root: Window, page: CanvasLayer, device: String, order: Dictionary, stone: Dictionary) -> String:
+	if device == "keyboard":
+		for down: bool in [true, false]:
+			var back := InputEventKey.new()
+			back.keycode = KEY_TAB
+			back.shift_pressed = true
+			back.pressed = down
+			root.push_input(back)
+		if root.gui_get_focus_owner() != page._orders_tab:
+			return "Shift+Tab did not go back one button."
+	if not await _activate(root, page._orders_tab, device) or page._rows.get_child_count() != 3:
+		return "The orders button did not open all three orders."
+	var why := _bounds(root, page)
+	if why != "":
+		return why
+	var first: Button = page._rows.get_child(0)
+	if not first.text.contains("1.6 times the usual price") or not first.text.contains(GemOrders.wanted(order)):
+		return "The board missed the request or the pay."
+	if not await _activate(root, first, device) or page._order_id != order.id:
+		return "The first order did not open."
+	var offer: Button = _button(page, "Give ")
+	if offer == null or not offer.text.contains(Gems.carats(stone)) \
+			or not offer.text.contains(SP811.integer(GemOrders.pay(order, stone))):
+		return "The offer missed the stone's weight or pay."
+	why = _bounds(root, page)
+	if why != "":
+		return why
+	if not await _activate(root, offer, device) or page._armed.is_empty() or not GameState.gem_orders_filled.is_empty():
+		return "The first press did not ask for confirmation."
+	if not await _activate(root, offer, device) or not GameState.gem_orders_filled.has(order.id):
+		return "The second press did not fill the order: %s" % page._message.text
+	if not await _activate(root, _button(page, "Back to orders"), device) \
+			or not page._rows.get_child(0).text.contains("filled this order"):
+		return "The board did not show who filled the order."
+	return _bounds(root, page)
+
+
+func test_tool_roll_board_is_read_only() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var size_before := root.size
+	var scale_before := root.content_scale_size
+	root.size = Vector2i(844, 390)
+	root.content_scale_size = GameSettings.units_for(root.size)
+	var problem := await _read_only_at_small_size(root)
+	root.size = size_before
+	root.content_scale_size = scale_before
+	return problem
+
+
+func _read_only_at_small_size(root: Window) -> String:
+	var roll := ToolRoll.new()
+	root.add_child(roll)
+	roll.open()
+	roll._select(ToolRoll.TAB_FINDS)
+	await _wait()
+	var launch: Button = _button(roll, "Gem Orders")
+	if launch == null or not launch.visible or launch.size.y * root.get_stretch_transform().get_scale().y < 48.0:
+		roll.close()
+		roll.free()
+		return "The gem orders button is missing or too small on Finds."
+	launch.grab_focus()
+	_send(root, KEY_ENTER, JOY_BUTTON_A, "keyboard")
+	await _wait()
+	var page: Node = roll.get_child(-1)
+	var problem := ""
+	if not page is BuyerPage or not page._read_only or page._rows.get_child_count() != 3:
+		problem = "The tool roll did not open the read-only board."
+	else:
+		var held := GameState.gem_state
+		var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+		GameState.gem_state = {GameState.local_player_id: {"stones": [OrdersTest.stone(order.gem)]}}
+		page._show_orders(order.id)
+		if _button(page, "Give ") != null:
+			problem = "The tool roll let the player hand over a stone."
+		GameState.gem_state = held
+		page.free()
+	roll.close()
+	roll.free()
+	return problem
+
+
+func _button(page: Node, text: String) -> Button:
+	for button: Button in page.find_children("*", "Button", true, false):
+		if button.text.begins_with(text):
+			return button
+	return null
+
+
+func _activate(root: Window, button: Button, device: String) -> bool:
+	if button == null:
+		return false
+	if device in ["keyboard", "controller"]:
+		return await _press(root, button, device)
+	var rect := button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, button.size)
+	var center := rect.get_center()
+	for down: bool in [true, false]:
+		var press: InputEvent = InputEventScreenTouch.new() if device == "touch" else InputEventMouseButton.new()
+		press.position = center
+		press.pressed = down
+		if press is InputEventScreenTouch:
+			press.position = root.get_stretch_transform() * center
+			Input.parse_input_event(press)
+			Input.flush_buffered_events()
+		else:
+			press.button_index = MOUSE_BUTTON_LEFT
+			root.push_input(press, true)
+	await _wait()
+	return true
+
+
+func _bounds(root: Window, page: CanvasLayer) -> String:
+	var viewport := Rect2(Vector2.ZERO, root.size).grow(1.0)
+	var targets: Array[Rect2] = []
+	for button: Button in page.find_children("*", "Button", true, false):
+		if not button.is_visible_in_tree():
+			continue
+		var transform := root.get_stretch_transform() * button.get_global_transform_with_canvas()
+		var rect := transform * Rect2(Vector2.ZERO, button.size)
+		if not viewport.encloses(rect) or rect.size.y < 48.0:
+			return "The target for '%s' is too small or clipped: %s" % [button.text, rect]
+		for target: Rect2 in targets:
+			if target.grow(-1.0).intersects(rect):
+				return "Two controls overlap."
+		targets.append(rect)
+	return ""

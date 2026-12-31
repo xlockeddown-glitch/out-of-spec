@@ -258,16 +258,24 @@ static func sell(farm: Node, who: String, index: int, row_seen: String) -> Dicti
 	if index < 0 or index >= rows.size() or stamp(rows[index]) != row_seen:
 		return Fishing._no_sale(STALE_TEXT)
 	var row: Dictionary = rows[index]
-	if row.get("named", row.gem) != row.gem:
-		var wrong: String = with_article(row.named)
-		row.erase("named")
-		farm.gem_pouch_changed.emit()
-		return Fishing._no_sale(WRONG_TEXT % wrong)
+	var wrong := clear_wrong_name(farm, row)
+	if wrong != "":
+		return Fishing._no_sale(wrong)
 	var credits: int = price(row)
 	_remove_stone(farm, who, rows, index)
 	farm.add_credits(credits)
 	farm.gem_pouch_changed.emit()
 	return {"ok": true, "reason": "", "credits": credits, "sold": []}
+
+
+## An incorrect label comes off before a buyer considers the stone.
+static func clear_wrong_name(farm: Node, row: Dictionary) -> String:
+	if row.get("named", row.gem) == row.gem:
+		return ""
+	var wrong := with_article(row.named)
+	row.erase("named")
+	farm.gem_pouch_changed.emit()
+	return WRONG_TEXT % wrong
 
 
 ## Host: gives away the first cut stone in this pouch that still has stamp `seen`.

@@ -51,6 +51,7 @@ var _grid: GridContainer
 var _scroll: ScrollContainer
 var _empty: Label
 var _close_button: Button
+var _gem_orders_button: Button
 var _glyph: Label
 ## The one line under the tabs. Its keys follow the device, as the phone's buttons do.
 var _how_to: Label
@@ -127,11 +128,23 @@ func _ready() -> void:
 	_close_button = Button.new()
 	_close_button.text = "CLOSE  (%s or %s)" % [Controls.key_label(ACTION), Controls.key_label(&"ui_cancel")]
 	_close_button.add_theme_font_size_override(&"font_size", 22)
-	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(close)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_close_button.add_child(_glyph)
-	column.add_child(_close_button)
+	var footer := HBoxContainer.new()
+	column.add_child(footer)
+	_gem_orders_button = Button.new()
+	_gem_orders_button.text = "Gem Orders"
+	_gem_orders_button.add_theme_font_size_override(&"font_size", 28)
+	var ring := ScopeTheme.focus_box()
+	ring.draw_center = false
+	ring.shadow_size = 0
+	_gem_orders_button.add_theme_stylebox_override(&"focus", ring)
+	_gem_orders_button.pressed.connect(_read_gem_orders)
+	footer.add_child(_gem_orders_button)
+	_close_button.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	footer.add_child(_close_button)
+	get_viewport().size_changed.connect(_fit_gem_orders_button)
 	# What the roll shows changes with these.
 	for changed: Signal in [GameState.fishing_poles_changed, GameState.crops_changed, GameState.blocks_changed, GameState.stone_changed,
 			GameState.upgrades_changed, GameState.farm_loaded, GameState.lab_changed,
@@ -174,6 +187,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if toggled and not QuestsUI.other_panel_open(get_tree(), self):
 			get_viewport().set_input_as_handled()
 			open()
+		return
+	if QuestsUI.other_panel_open(get_tree(), self):
 		return
 	if toggled or event.is_action_pressed(&"ui_cancel"):
 		close()
@@ -344,7 +359,21 @@ static func initials(label: String) -> String:
 	return out
 
 
+func _fit_gem_orders_button() -> void:
+	var pixels: float = get_viewport().get_stretch_transform().get_scale().y
+	_gem_orders_button.custom_minimum_size.y = ceilf(48.0 / maxf(pixels, 0.01))
+
+
+func _read_gem_orders() -> void:
+	if not QuestsUI.other_panel_open(get_tree(), self):
+		var page: GDScript = load("res://scripts/ui/buyer_page.gd")
+		page.read_orders(self)
+
+
 func _refresh() -> void:
+	_gem_orders_button.visible = _tab == TAB_FINDS
+	if _gem_orders_button.visible:
+		_fit_gem_orders_button()
 	# A rebuild must not strand a pad: remember which slot had the focus.
 	var focused: int = -1
 	var owner: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
