@@ -65,6 +65,7 @@
     "south_lot": {"picked": "south_lot", "pegs": "south_lot", "level": "south_lot", "carrying": "south_parcel", "waiting": "south_lot", "home": "south_lot"},
     "east_lot": {"picked": "east_lot", "pegs": "east_lot", "level": "east_lot", "carrying": "west_parcel", "waiting": "east_lot", "home": "east_lot"},
     "far_south_lot": {"picked": "far_south_lot", "pegs": "far_south_lot", "level": "far_south_lot", "carrying": "south_parcel", "waiting": "far_south_lot", "home": "far_south_lot"},
+    "the_wrong_green_stone": {"asked": "farm", "read": "farm", "checked": "cal_lab", "fixed": "cal_lab", "told": "cal_lab"},
     "soup_for_two": {"called": "frost_flats", "packed": "frost_flats", "planned": "frost_flats", "eaten": "frost_flats"},
     "nine_out_of_ten": {"asked": "shuttle_terminal", "seen": "shuttle_terminal", "shuffled": "shuttle_terminal", "tasted": "shuttle_terminal", "judged": "shuttle_terminal", "chosen": "shuttle_terminal"},
     "the_goat_ate_the_small_print": {"loose": "shuttle_terminal", "closer": "shuttle_terminal", "turning": "shuttle_terminal", "home": "shuttle_terminal", "first_back": "shuttle_terminal", "second_back": "shuttle_terminal", "mended": "shuttle_terminal"},
