@@ -81,12 +81,14 @@ func test_an_old_save_loads_with_the_new_skills_at_zero_and_the_old_xp_kept() ->
 				problem = "New skill %s must start at 0 XP." % id
 		if not other._talked_on.is_empty() or not other._built_paid.is_empty() or not other._walk_m_left.is_empty():
 			problem = "An old save starts the new records empty."
-	if problem == "":
-		data["_walk_m_left"] = { ME: 40.0 }
-		data["_drive_m_left"] = { ME: 20.0 }
-		problem = other.farm_from_dict(data)
-		if problem == "" and (other._walk_m_left != { ME: 40.0 } or other._drive_m_left != { ME: 20.0 }):
-			problem = "The two old distance records must carry over."
+		if problem == "":
+			data["_walk_m_left"] = { ME: 40.0 }
+			data["_drive_m_left"] = { ME: 20.0 }
+			problem = other.farm_from_dict(data)
+			if problem != "":
+				problem = "A save with the two old distance records must load: %s" % problem
+			elif other._walk_m_left != { ME: 40.0 } or other._drive_m_left != { ME: 20.0 }:
+				problem = "The two old distance records must carry over."
 	else:
 		problem = "An old save must load: %s" % problem
 	_done(other)

@@ -100,6 +100,9 @@ static func find(farm: Node, place: String, spot: String, player_id: String) -> 
 	for holder: String in farm.gem_state:
 		if row in pouch(farm, holder):
 			return
+	# The same cap a load has, so a save can always be read back.
+	if not farm.gem_state.has(who) and farm.gem_state.size() >= Cooking.MAX_PLAYERS_SAVED:
+		return
 	if pouch(farm, who).size() >= limit():
 		farm.gem_state.get_or_add(who, {})["missed"] = missed(farm, who) + 1
 	else:
@@ -163,6 +166,9 @@ static func sell(farm: Node, who: String, index: int, row_seen: String) -> Dicti
 		return Fishing._no_sale(STALE_TEXT)
 	var credits: int = price(rows[index])
 	rows.remove_at(index)
+	# An entry with nothing to remember would only use up the cap.
+	if rows.is_empty() and missed(farm, who) == 0:
+		farm.gem_state.erase(who)
 	farm.add_credits(credits)
 	farm.gem_pouch_changed.emit()
 	return {"ok": true, "reason": "", "credits": credits, "sold": []}
