@@ -171,7 +171,10 @@ func test_work_from_seat() -> String:
 		return net._end_with("Watching from the driver seat.")
 	if w.session.commands.execute(PAL, &"gem_case_put", [""]) != GolfCart.OUT or w.session.commands.execute(PAL, &"gem_case_take", ["ruby", ""]) != GolfCart.OUT:
 		return net._end_with("Used the gem case from the driver seat.")
-	if CoopWalkers.ON_FOOT.size() != 416:
+	for pair: Array in [[&"set_gem", [1, ""]], [&"unset_gem", [1]], [&"carry_tool", [0]]]:
+		if w.session.commands.execute(PAL, pair[0], pair[1]) != GolfCart.OUT:
+			return net._end_with("Changed a tool or gem from the driver seat.")
+	if CoopWalkers.ON_FOOT.size() != 419:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:
