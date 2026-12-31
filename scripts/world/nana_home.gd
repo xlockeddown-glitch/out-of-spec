@@ -17,6 +17,7 @@ var _look_left_s: float = 0.0
 static func build() -> NanaHome:
 	var root := NanaHome.new()
 	root.name = "NanaHome"
+	root.add_child(preload("res://scripts/world/nana_rover.gd").new())
 	root._piece = QuillShip._piece(root, "Nana", EchoCase.NANA_AT, QuillShip.FACE_VIEW_DEG)
 	root.nana = NpcFigure.make(EchoCase.NANA)
 	root.nana.knit()
