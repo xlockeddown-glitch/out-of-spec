@@ -14,14 +14,13 @@ const GUEST: String = "player_2"
 const PLACE: String = Shuttle.BELT
 const TRIP_FAR: float = 1.0e9
 const KNOWN: Array[String] = [
-	"Balance and Can are 1.60 m apart.",
+	"Balance and Can are 3.60 m apart.",
 	"Balance and Hatch are 8.59 m apart.",
 	"Board and Shop are 6.54 m apart.",
 	"Camp and Hatch are 6.08 m apart.",
 	"Camp and Shop are 5.66 m apart.",
 	"Balance and Console are 6.66 m apart.",
-	"Can and Console are 7.81 m apart.",
-	"Can and Hatch are 7.21 m apart.",
+	"Can and Hatch are 5.66 m apart.",
 	"Console and Dock are 8.25 m apart.",
 ]
 
@@ -355,6 +354,12 @@ func test_the_hub_scene_builds_with_its_dock_console_board_and_camp() -> String:
 	GameState.camps_open.assign(opened)
 	GameState.shuttle_trips = held
 	return "\n".join(problems)
+
+
+# You pick a stop by pointing at it, so two stops compete only where one stands on the other.
+func test_the_can_stands_clear_of_the_weighing_bench() -> String:
+	var apart: float = BeltHub.BELT_SPOTS["Can"].distance_to(BeltHub.BELT_SPOTS["Balance"])
+	return "" if apart >= 4.0 else "The can is %.1f m from the bench and hides it." % apart
 
 
 func _spot_problems(spots: Dictionary) -> Array[String]:

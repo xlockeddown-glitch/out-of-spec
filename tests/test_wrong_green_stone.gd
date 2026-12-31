@@ -4,7 +4,6 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
 const WhichWinter := preload("res://scripts/quest/which_winter_quest.gd")
-const FlagRope := preload("res://scripts/quest/flag_rope_quest.gd")
 const ID := WrongStoneQuest.ID
 const HOST: String = GameState.HOST_PLAYER_ID
 const TRUE_STONES: Array[String] = ["tidestone", "watermelon_tourmaline", "duskglass", "peridot"]
@@ -354,15 +353,22 @@ func test_a_page_that_closes_with_its_room_opens_nothing() -> String:
 	# A deferred call that cannot be made is an engine error, which the runner does not count.
 	var log := Failed.new()
 	OS.add_logger(log)
-	for script: GDScript in [WrongStoneQuest, WhichWinter, FlagRope]:
+	for way: String in ["wrong stone", "winter", "umbra card", "umbra talk", "posy", "ferro"]:
 		var room := Node.new()
-		var page := Node.new()
+		var page: Node = Node.new()
+		if way.begins_with("umbra"):
+			page = UmbraTalkUI.new()
+		elif way in ["posy", "ferro"]:
+			page = GroundfallUI.new()
 		tree.root.add_child(room)
 		room.add_child(page)
-		if script == WrongStoneQuest:
-			script._leave(page, room, true)
-		else:
-			script._chat(page)
+		match way:
+			"wrong stone": WrongStoneQuest._leave(page, room, true)
+			"winter": WhichWinter._chat(page)
+			"umbra card": page._to_card()
+			"umbra talk": page._to_talk()
+			"posy": page._ask_posy(PeaLampQuest.open_home)
+			"ferro": page._ask_ferro(TankQuest.ID, TankQuest.card)
 		room.free()
 		await tree.process_frame
 		await tree.process_frame

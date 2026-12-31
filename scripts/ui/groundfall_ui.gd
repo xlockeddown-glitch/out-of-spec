@@ -175,8 +175,7 @@ func _build_talk(parent: Control) -> void:
 
 
 func _ask_ferro(id: String, card: Callable) -> void:
-	var open := SideCardUI.open_for.bind(get_parent(), id, card)
-	tree_exited.connect(open, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	tree_exited.connect(_hand_on.bind(SideCardUI.open_for.bind(id, card), get_parent()), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	close()
 
 
@@ -185,8 +184,14 @@ func _refresh_offer() -> void:
 		_refresh()
 
 
+# `room` stays untyped: a room freed with its page cannot be passed to a Node.
+static func _hand_on(open: Callable, room: Variant) -> void:
+	if is_instance_valid(room):
+		open.call(room)
+
+
 func _ask_posy(open: Callable) -> void:
-	tree_exited.connect(open.bind(get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	tree_exited.connect(_hand_on.bind(open, get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	close()
 
 

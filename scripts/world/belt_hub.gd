@@ -25,7 +25,7 @@ const BELT_SPOTS: Dictionary[String, Vector3] = {
 	"Dock": Vector3(-14.0, 0.0, 1.0),
 	"Hatch": Vector3(6.0, 0.0, 4.0), # [PLACEHOLDER]
 	"Shop": Vector3(3.0, 0.0, -6.0), # [PLACEHOLDER]
-	"Can": Vector3(0.0, 0.0, 8.0), # [PLACEHOLDER] the sealed spider can (slice 54)
+	"Can": Vector3(2.0, 0.0, 8.0), # [PLACEHOLDER] the sealed spider can (slice 54), clear of the bench
 	"Balance": Vector3(-2.0, 0.0, 8.0), # [PLACEHOLDER] the weighing bench (slice 53)
 }
 ## The dock gantry's centre, from the pad's [PLACEHOLDER]: past the end of the ship the camera sees
