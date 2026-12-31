@@ -21,7 +21,8 @@ static func tape() -> Dictionary:
 
 static func loss_mm(degrees: float) -> float:
 	var t := tape()
-	return degrees * t.mm_per_degree * t.reading_m / t.reference_m
+	# Compute in micrometers so both inclusive tolerance limits survive rounding.
+	return roundf(degrees * t.mm_per_degree * t.reading_m * 1000 / t.reference_m) / 1000
 
 static func shortage() -> float:
 	return loss_mm(tape().true_c - tape().cold_c)

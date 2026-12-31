@@ -1,0 +1,147 @@
+extends RefCounted
+
+const Q := preload("res://scripts/quest/flag_rope_quest.gd")
+const ID := Q.ID
+const Solo := preload("res://tests/test_loud_case.gd")
+const Offers := Solo.Offers
+const ZONE := PolarDepth.ZONE
+var net := preload("res://tests/test_burrow_coop.gd").new()
+
+func test_tape_math() -> String:
+	var t: Dictionary = DataManager.get_value(&"side_quests", "steel_tape")
+	var degrees: float = t.true_c - t.cold_c
+	var mm: float = t.reading_m / t.reference_m * t.mm_per_degree * degrees
+	var distance: float = t.reading_m - mm / 1000
+	if degrees != 100 or t.true_c != 20 or not is_equal_approx(mm, 115) or not is_equal_approx(distance, 99.885):
+		return "The cold measurement changed."
+	if Q.span() != distance or not is_equal_approx(Q.shortage(), mm) or not Q.line("example").contains("11.5 mm"):
+		return "The calculation or worked line disagrees with the label."
+	for reading: String in ["115 mm", "11.5 cm", "99.885 m", "100 m"]:
+		if not Q.line("result").contains(reading):
+			return "Missing " + reading
+	return ""
+
+func test_both_gates() -> String:
+	return Solo.new()._with(func(farm: Node, _who: String) -> String:
+		Offers._before_rope(farm)
+		farm.zones_unlocked.erase(ZONE)
+		farm.side_quests()
+		if farm.quest_state.has(ID):
+			return "Offered before the Polar Caps opened."
+		farm.zones_unlocked.append(ZONE)
+		farm.quest_state.erase(TuneQuest.ID)
+		farm.side_state[TuneQuest.ID] = SideCase.EMPTY.duplicate()
+		farm.side_quests()
+		return "Offered before the tune." if farm.quest_state.has(ID) else "")
+
+func _arrive(farm: Node, who: String) -> void:
+	farm.player_places[who] = [ZONE, 0]
+	farm.rover_zone = ZONE
+	farm.rover_transforms[farm.TUNNEL_ROVER] = farm.TUNNEL_START
+	var at := Q.post()
+	farm._walkers().out.erase(who)
+	farm._walkers().in_zone[who] = {"zone": ZONE, "depth": 0, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
+
+func _start(farm: Node, who: String) -> bool:
+	Offers._before_rope(farm)
+	farm.side_quests()
+	farm._walkers().stand(who, Vector3(EchoCase.NANA_AT.x, 0, EchoCase.NANA_AT.y))
+	if not farm.side_step(ID, "talk", who).ok:
+		return false
+	_arrive(farm, who)
+	return farm.side_step(ID, "open", who).ok and farm.side_read(ID, 0, who).ok
+
+func test_all_endings_and_tolerance() -> String:
+	for i: int in 3:
+		var why: String = Solo.new()._with(func(farm: Node, who: String) -> String:
+			if not _start(farm, who) or not farm.side_read(ID, 1).ok or not farm.side_answer(ID, Q.SHORT).ok:
+				return "Could not take the readings."
+			var before: Array = [farm.credits, farm.lab_xp + 80, QuestEngine.points_of(farm, who) + 1]
+			var pick: String = Q.PICKS[i]
+			var value: float = [113.0, 115.0, 117.0][i]
+			if not farm.side_answer(ID, value).ok or farm.side_state[ID].stage != "worked":
+				return "Rejected %s mm." % value
+			var reply: Dictionary = farm.side_choose(ID, pick)
+			var row: Dictionary = farm.side_state[ID]
+			if not reply.ok or row.pick != pick or row.stage != "tied" or reply.line != Q.line("tied_" + pick):
+				return "Wrong ending for " + pick
+			if not QuestEngine.is_done(farm, ID) or farm.side_choose(ID, pick).ok or GameClock.elapsed_days != 5:
+				return "Did not finish exactly once for free."
+			return "" if before == [farm.credits, farm.lab_xp, QuestEngine.points_of(farm, who)] else "Wrong payout.")
+		if why != "":
+			return why
+	return ""
+
+func test_wrong_answers_and_readings() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _start(farm, who) or farm.side_answer(ID, Q.SHORT).ok or not farm.side_read(ID, 1).ok:
+			return "Both readings must come first."
+		for miss: float in [Q.LONG, Q.COUNT, 112.99, 117.01]:
+			if miss == 112.99 and not farm.side_answer(ID, Q.SHORT).ok:
+				return "Could not retry."
+			var before: float = GameClock.elapsed_days
+			var stage: String = farm.side_state[ID].stage
+			var key: String = {Q.LONG: "long_hint", Q.COUNT: "count_hint", 112.99: "low", 117.01: "high"}[miss]
+			for attempt: int in 2:
+				var reply: Dictionary = farm.side_answer(ID, miss)
+				var row: Dictionary = farm.side_state[ID]
+				if reply.ok or row.stage != stage or reply.line != Q.line(key) or not Q.card(row).lines.has(reply.line):
+					return "Missing explanation for %s." % miss
+				if not is_equal_approx(GameClock.elapsed_days - before, SideCase.WRONG_DAYS):
+					return "Wrong time charge."
+		return "" if farm.side_answer(ID, 115).ok else "Could not correct the length.")
+
+func test_wrong_place() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _start(farm, who):
+			return "Could not hang the rope."
+		var walkers: Node = farm._walkers()
+		farm.player_places[who] = [ZONE, 1]
+		if farm.side_read(ID, 1).ok:
+			return "Read below the hub."
+		farm.player_places[who] = [ZONE, 0]
+		walkers.in_area[who] = {"area": PolarCrawl.ID}
+		if farm.side_read(ID, 1).ok:
+			return "Read from the drill hut."
+		walkers.in_area.clear()
+		walkers.in_zone[who].pose[0] += 20
+		if farm.side_read(ID, 1).ok or farm.side_state[ID].found != 1:
+			return "Used the parked rover instead of the walker."
+		walkers.in_zone.clear()
+		return "" if farm.side_read(ID, 1).ok else "The rover was in reach.")
+
+func test_saves() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _start(farm, who):
+			return "Could not start."
+		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		var copy := Solo.State.new()
+		copy._set_up_farm(431)
+		copy.walkers_node = farm.walkers_node
+		var why: String = copy.farm_from_dict(saved.duplicate(true))
+		if why == "":
+			_arrive(copy, who)
+			if copy.side_state[ID] != farm.side_state[ID] or not copy.side_read(ID, 1).ok or not copy.side_answer(ID, Q.SHORT).ok:
+				why = "Could not resume with one reading."
+		saved.side_state.erase(ID)
+		saved.quest_state.erase(ID)
+		if why == "":
+			why = copy.farm_from_dict(saved)
+			if why == "" and copy.side_state.get(ID) != SideCase.EMPTY:
+				why = "An older save needs a fresh row."
+		copy.free()
+		return why)
+
+func test_guest_answers_at_the_post() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		var who: String = net._id(guest)
+		if not _start(farm, who) or not net._ask(guest, &"side_read", [ID, 1]).ok:
+			return "The guest could not read the tape."
+		for task: Array in [[Q.SHORT, "why"], [115.0, "worked"]]:
+			var reply: Variant = net._ask(guest, &"side_answer", [ID, task[0]])
+			var row: Dictionary = farm.side_state[ID]
+			if not (reply is Dictionary and reply.ok) or row.stage != task[1] or row.by != who or row.value != task[0]:
+				return "Host missed the guest's answer at %s." % [task[1]]
+		net._host_sync.send_farm()
+		var copy: Node = guest.commands.state
+		return "" if net._both(func() -> bool: return copy.side_state[ID] == farm.side_state[ID]) else "Guest missed the new stage.")
