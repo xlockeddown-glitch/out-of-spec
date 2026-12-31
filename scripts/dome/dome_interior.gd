@@ -305,6 +305,15 @@ func _ready() -> void:
 	gem_wheel.position = Vector3(6.4, 0.0, 4.4)  # [PLACEHOLDER] spot, by the east wall in front of the other gem stands
 	add_child(gem_wheel)
 	gem_wheel.clicked.connect(func() -> void: GemCuttingUI.open_for(self))
+	var forge := SmithForgeStand.new()
+	forge.name = "SmithForgeStand"
+	forge.position = Vector3(-3.2, 0.0, 4.9)  # [PLACEHOLDER] spot, at the front left, clear of the tanks and the rounds
+	add_child(forge)
+	forge.clicked.connect(func() -> void:
+		if not GameState.is_in_service(Smithing.ID):
+			_toast(Smithing.NOT_OWNED)
+		else:
+			SmithForgeUI.open_for(self))
 	var gem_case := GemCaseStand.new()
 	gem_case.name = "GemCaseStand"
 	gem_case.position = Vector3(1.76, 0.0, -2.94)

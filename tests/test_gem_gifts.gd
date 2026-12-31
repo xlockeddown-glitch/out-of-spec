@@ -392,7 +392,8 @@ func test_only_a_stone_stamp_may_be_long() -> String:
 	var most: int = CoopSession.MAX_GEM_TEXT
 	var long_stamp: String = "x".repeat(most)
 	var calls: Dictionary[String, Array] = {
-		"sell_gem": ["gemlight", 0, long_stamp], "name_gem": [0, long_stamp, "ruby", 1],
+		"sell_gem": ["gemlight", 0, long_stamp], "fill_gem_order": ["diner", "0/0", long_stamp],
+		"name_gem": [0, long_stamp, "ruby", 1],
 		"weigh_gem": [0, long_stamp, 10, 0], "clean_gem": [0, long_stamp],
 		"cut_gem": [0, long_stamp, "bright", 400, 100],
 		"gem_case_put": [long_stamp], "gem_case_take": ["ruby", long_stamp],
@@ -400,7 +401,7 @@ func test_only_a_stone_stamp_may_be_long() -> String:
 	}
 	for action: String in calls:
 		var arguments: Array = calls[action]
-		var at: int = {"sell_gem": 2, "gem_case_put": 0}.get(action, 1)
+		var at: int = {"sell_gem": 2, "fill_gem_order": 2, "gem_case_put": 0}.get(action, 1)
 		if not CoopSession.plain_arguments(arguments, CoopSession.MAX_PLAYERS, action):
 			problems.append("%s should take a stamp of %d letters." % [action, most])
 		var longer: Array = arguments.duplicate()
