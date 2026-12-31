@@ -26,7 +26,7 @@ const WORDS: Dictionary = {
 	&"thin_air": "TIP: thin air drains the suit faster, and an empty suit takes no more finds. Time out at the farm fills it again.",
 	&"polar_cold": "TIP: the cold uses up the pack's warmth, and a cold pack takes no more finds. Time out at the farm warms it again.",
 	&"belt_air": "TIP: the claims use up your suit air, and an empty suit takes no more finds. An hour at the outpost refills it.",
-	&"debris": "TIP: passing debris can knock an instrument in your pack and throw off its readings. A shielded bag from the outpost shop protects them.",
+	&"debris": "TIP: passing debris can knock an instrument in your pack and throw off its readings. A shielded bag from the outpost shop protects it.",
 	&"moon_cold": "TIP: the ice uses up the suit's heat, and a cold suit takes no more finds. An hour at the base warms you, or its shop sells a heater cartridge.",
 	&"dose": "TIP: radiation adds to your dose and makes the instruments in your pack drift. It's worst near the surface and gets weaker as you go deeper. With a full dose you can't pick up finds until the base shelter clears it.",
 	&"crawl_air": "TIP: watch the AIR count. With none left you climb back up. An air tank or station fills it.",
