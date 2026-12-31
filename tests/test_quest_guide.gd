@@ -676,3 +676,10 @@ func test_philippas_mailbag() -> String:
 		if QuestGuide.place_of("which_winter", step) != ("quiet_house_door" if step == "asked" else "polar_pad"):
 			return "Lost the mailbag at " + step
 	return ""
+
+
+func test_nanas_ticket_stays_at_the_ship() -> String:
+	for step: String in ["asked", "read", "rolled", "turn", "speed", "cleared"]:
+		if QuestGuide.place_of("nana_was_not_speeding", step) != "nana_home":
+			return "Lost Nana's ticket at " + step
+	return ""

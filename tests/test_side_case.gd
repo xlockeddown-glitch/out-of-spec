@@ -316,3 +316,10 @@ func test_winter_stages() -> String:
 	if rule == null or rule.stages() != ["asked", "counted", "checked", "why", "dated", "opened"]:
 		return "Wrong winter stages."
 	return ""
+
+
+func test_speeding_stages() -> String:
+	var rule := SideCase.rules("nana_was_not_speeding")
+	if rule == null or rule.stages() != ["asked", "read", "rolled", "turn", "speed", "cleared"]:
+		return "Wrong stages for Nana's ticket."
+	return "" if rule.picks("speed") == ["dial", "card", "frame"] else "Missing ticket choices."

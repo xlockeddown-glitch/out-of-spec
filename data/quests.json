@@ -2695,6 +2695,27 @@
           "check": "side_stage", "quest": "which_winter", "is": ["opened"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you, dear. I owe my sister an apology. I've written it down so she can frame it."}
+    },
+    {
+      "id": "nana_was_not_speeding", "kind": "story", "giver": "nana", "title": "Nana Was Not Speeding", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nana_says_its_in_tune"},
+      "offer": {"when": "state_is", "state": "echo_stage", "is": ["done"]},
+      "offer_line": "Ballast gave me a speeding ticket. Bring a piece of chalk and I'll show you why it's wrong.",
+      "steps": [
+        {"id": "asked", "text": "Ask Nana Bea about her ticket by the ship.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["asked", "read", "rolled", "turn", "speed", "cleared"]},
+        {"id": "read", "text": "Read the ticket and the plate beside the speedometer.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["read", "rolled", "turn", "speed", "cleared"]},
+        {"id": "rolled", "text": "Chalk a tire and roll the rover along the tape beside the ship.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["rolled", "turn", "speed", "cleared"]},
+        {"id": "turn", "text": "Work out how far the tire rolls in one turn.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["turn", "speed", "cleared"]},
+        {"id": "speed", "text": "Find Nana Bea's real speed when Ballast gave her the ticket.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["speed", "cleared"]},
+        {"id": "cleared", "text": "Choose what to do about the dial or the ticket.",
+          "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["cleared"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you for checking, dear. Nobody else even looked at the tires."}
     }
   ],
   "keepsakes": [

@@ -231,7 +231,8 @@
     "thousand_year_glow": {"asked": "shuttle_terminal", "read": "shuttle_terminal", "clean": "shuttle_terminal", "halved": "shuttle_terminal", "lasts": "shuttle_terminal", "boxed": "shuttle_terminal"},
     "gerald_underground": {"asked": "laundry_pod", "weighed": "olympus_pad", "percent": "olympus_pad", "why": "olympus_pad", "watered": "olympus_pad", "named": "olympus_pad"},
     "sorry_bolt": {"asked": "laundry_pod", "loose": "olympus_pad", "hung": "olympus_pad", "why": "olympus_pad", "worked": "olympus_pad", "tight": "olympus_pad"},
-    "which_winter": {"asked": "quiet_house_door", "counted": "polar_pad", "checked": "polar_pad", "why": "polar_pad", "dated": "polar_pad", "opened": "polar_pad"}
+    "which_winter": {"asked": "quiet_house_door", "counted": "polar_pad", "checked": "polar_pad", "why": "polar_pad", "dated": "polar_pad", "opened": "polar_pad"},
+    "nana_was_not_speeding": {"asked": "nana_home", "read": "nana_home", "rolled": "nana_home", "turn": "nana_home", "speed": "nana_home", "cleared": "nana_home"}
   },
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},

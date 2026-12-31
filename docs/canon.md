@@ -166,6 +166,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Gerald Goes Underground | Posy | A pea seedling grows under a lamp in the Olympus tunnel. Its tag reads Geraldine, Gerald the Second or Not Gerald. |
 | Sorry, Bolt | Ferro | The swing at the Olympus caves entrance keeps a painted plank, an old tractor seat or a round bucket seat. |
 | Which Winter | Philippa | Winifred's patched mailbag hangs as a letter box by the polar core rack. A flag marks the winter it fell. |
+| Nana Was Not Speeding | Nana Bea | Ballast takes back the ticket. Nana keeps a reset speedometer, a card by the dial or the ticket framed on the ship's wall. |
 
 ## Status palette
 

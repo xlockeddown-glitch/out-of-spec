@@ -56,6 +56,7 @@ const BUILT: Dictionary[String, Array] = {
 	"sorry_bolt": [["end_%s", "card", ["plank", "tractor", "bucket"]],
 		["%s", "card", ["plank", "tractor", "bucket"]]],
 	"which_winter": [["end_%s", "card", ["read", "sealed", "weekly"]], ["%s", "card", ["read", "sealed", "weekly"]]],
+	"nana_was_not_speeding": [["end_%s", "card", ["dial", "card", "frame"]], ["%s", "card", ["dial", "card", "frame"]]],
 }
 
 
