@@ -162,6 +162,8 @@ Before pushing: open the project in Godot 4.7 with no errors or warnings in Outp
 
 Tests: `godot --headless --path . --script res://tests/run_tests.gd` (on Windows, use the `Godot_v4.7.2-stable_win64_console.exe` build so the command waits and returns the exit code). On a fresh clone, open the project once in the editor or run `godot --headless --path . --editor --import` first so Godot discovers the script classes.
 
+Run `tools/prejoin.sh` before joining a batch. It checks the Godot import and runs the three Python checks without running tests.
+
 **Full gate:** `tools/gate.sh` runs every check in one go, on Linux and in Git Bash on Windows: import, a boot check, all tests, and the SP 811 check. It needs bash, Python 3.9 or later and Godot 4.7: set `GODOT` to the Godot executable, or have `godot` on your PATH.
 
 ```bash
