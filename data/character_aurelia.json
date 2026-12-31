@@ -15,12 +15,12 @@
         "You can tell how much a visitor is wanted by which towels come out.",
         "Breakfast is at seven, at the summit.",
         "We have forty towels and a view. Leopold counts the towels.",
-        "We are never empty. We are between guests.",
+        "We're never empty. We're only between guests.",
         "Leopold: I've put out one more towel, dear. In case."
       ],
       "friend_lines": [
         "I've put you in the book as a regular. Don't argue.",
-        "Your usual chair is free. I told it to be.",
+        "Your usual chair is free. I've been keeping people out of it.",
         "Leopold: We kept you a warm towel, dear. Two, really."
       ]
     },
@@ -31,7 +31,7 @@
       "price_scale": 1.0,
       "lines": [
         "A visitor! Leopold, the good doilies!",
-        "What a day for a hotel. I could rent out the hallway.",
+        "What a day for a hotel! I could rent out the hallway.",
         "I've signed the guest book myself, twice, in different hands. It looks splendid.",
         "Leopold: She's been humming, dear. I folded in time."
       ],
@@ -47,12 +47,12 @@
       "price_scale": 1.0,
       "lines": [
         "You are staying a little while, aren't you? Of course you are.",
-        "It isn't quiet. It's exclusive.",
-        "I've turned the book to a fresh page. A fresh page is not an empty one.",
-        "Leopold: I've put a towel on every chair, dear. It looks fuller."
+        "I wouldn't call it quiet. I'd call it exclusive.",
+        "I've turned the guest book to a fresh page. That's all it is. Do sign it.",
+        "Leopold: I've put a towel on every chair, dear. It makes the place look fuller."
       ],
       "friend_lines": [
-        "Oh, it's you. Good. Sit where people can see you.",
+        "Oh, good, it's you. Do sit where people can see you.",
         "Leopold: She does worry when it's quiet. I'm glad you came by."
       ]
     }
@@ -118,7 +118,7 @@
       "id": "ask_day",
       "text": "Is it a good day at the hotel?",
       "replies": {
-        "grand": "Every day is. I decide it at breakfast."
+        "grand": "Every day is a good day here. I decide it at breakfast."
       },
       "moods": [],
       "min_friendship": 0
@@ -127,7 +127,7 @@
       "id": "ask_about_guests",
       "text": "Who stays here?",
       "replies": {
-        "grand": "People of taste. And a man who thought we were the pharmacy. He stayed a week."
+        "grand": "People of taste. And one man who thought we were the pharmacy. He stayed a week."
       },
       "moods": [],
       "min_friendship": 0
@@ -161,8 +161,8 @@
     },
     "replies": {
       "liked": "Lensberries! They go straight into the good bowl. Leopold, the good bowl.",
-      "neutral": "Charming. Leopold, a doily.",
-      "disliked": "How rustic."
+      "neutral": "Charming! Leopold, bring a doily.",
+      "disliked": "Oh. How rustic. Thank you."
     }
   },
   "friend_at": 20,
@@ -171,7 +171,7 @@
     "gift_disliked": "Your parcel is in the hall, where guests may admire it briefly.",
     "quest_done": "Beautifully done. I've made a note of it in the book, in ink.",
     "quest_declined": "Another time, then. We're always open.",
-    "quest_ignored": "Leopold: She kept a table for you, dear. It's no trouble."
+    "quest_ignored": "Leopold: She kept a table for you, dear. It was no trouble."
   },
   "quests": []
 }

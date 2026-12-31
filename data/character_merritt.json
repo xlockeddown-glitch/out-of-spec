@@ -14,12 +14,12 @@
       "lines": [
         "When passengers fall asleep leaning on one another I try to make the stops extra gentle.",
         "Going up. Slowly.",
-        "Mind the gap. It is four kilometers.",
-        "It is four o'clock, whatever the clock says. I am having tea. Thank you for your patience.",
-        "The car leaves when the doors have closed. Not before. I've checked."
+        "Mind the gap, please. It's four kilometers down.",
+        "It's four o'clock, whatever the clock says, so I'm having my tea. Thank you for your patience.",
+        "The car leaves once the doors have closed, and never before. I've checked."
       ],
       "friend_lines": [
-        "You stand very well. Most people lean.",
+        "You stand very well in an elevator. Most people lean.",
         "I've kept your usual spot. It's the one by the lever.",
         "Good morning, whatever the hour. I announced you before you came in. I hope that's all right."
       ]
@@ -32,12 +32,12 @@
       "lines": [
         "Doors opening. I do like saying that.",
         "A very smooth ride today. I may have hummed.",
-        "I've polished the lever. Do look, but please don't touch.",
+        "I've polished the lever. Do have a look, but please don't touch it.",
         "Tea will be at four. There may be a biscuit. I'll announce it."
       ],
       "friend_lines": [
-        "There you are. I was about to announce that I was hoping you'd come.",
-        "I've put a second cup out. It is a formal invitation."
+        "There you are! I was hoping you'd come. I nearly announced it.",
+        "I've put out a second cup. Please consider yourself invited."
       ]
     },
     "hushed": {
@@ -47,13 +47,13 @@
       "price_scale": 1.0,
       "lines": [
         "Quietly, please. I'm listening to the cables.",
-        "No announcements for a moment. That was the announcement.",
-        "The car is resting. So am I. We'll both be ready shortly.",
+        "There will be no announcements for a moment. That was the last one.",
+        "The car's having a rest, and so am I. We'll both be ready shortly.",
         "I'm having my tea without announcing it. Please don't tell anybody."
       ],
       "friend_lines": [
-        "You needn't say anything. You're good at that.",
-        "Stand here with me a minute. It's a quiet sort of day."
+        "You needn't say anything. It's nice just having you here.",
+        "Stand here with me a minute, dear. It's a quiet sort of day."
       ]
     }
   },
@@ -118,7 +118,7 @@
       "id": "ask_day",
       "text": "How long have you done this?",
       "replies": {
-        "steady": "Nineteen years. We've been up eleven thousand times. It feels like one long trip with stops."
+        "steady": "Nineteen years, and we've been up eleven thousand times. It feels like one long trip with stops."
       },
       "moods": [],
       "min_friendship": 0
@@ -127,7 +127,7 @@
       "id": "ask_about_floors",
       "text": "What do you do between floors?",
       "replies": {
-        "steady": "I stand. It's a skill. People fidget."
+        "steady": "I stand. It takes practice. Most people fidget."
       },
       "moods": [],
       "min_friendship": 0
@@ -160,18 +160,18 @@
       }
     },
     "replies": {
-      "liked": "Berries that don't roll. You've thought about this. Thank you.",
-      "neutral": "I'll put it on the stool. It may ride.",
-      "disliked": "They're lively. The car isn't."
+      "liked": "Berries that don't roll! You've thought about this. Thank you.",
+      "neutral": "Thank you. I'll put it on the stool, and it can ride along.",
+      "disliked": "They're a bit lively for the car, dear, but thank you."
     }
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "What you brought me rode beautifully. Not a drop, not a crumb.",
-    "gift_disliked": "Your parcel has settled down now. We both have.",
-    "quest_done": "You did that properly, and in order. I notice such things.",
-    "quest_declined": "Not this trip, then. There's always another car. It's this one.",
-    "quest_ignored": "I held the doors a while. Then I closed them. No harm done."
+    "gift_liked": "What you brought me rode beautifully. I didn't lose a drop or a crumb.",
+    "gift_disliked": "Your parcel has settled down now, and so have I.",
+    "quest_done": "You did that properly, and in the right order. I notice that sort of thing.",
+    "quest_declined": "Not this trip, then. There's always another car. Well, it's this one again.",
+    "quest_ignored": "I held the doors for a while, and then I closed them. No harm done."
   },
   "quests": []
 }
