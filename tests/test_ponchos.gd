@@ -239,7 +239,9 @@ func _worn(model: WalkerModel, driving: bool) -> bool:
 	if not front.visible or model._poncho_parts[1].visible or (front.scale.y < 1.0) != driving:
 		return false
 	for side: int in 2:
-		if driving and front.get_blend_shape_value(side) < 0.5:
+		var fold: float = front.get_blend_shape_value(side)
+		# A full fold in the mine cart buries the badge.
+		if driving and (fold < 0.2 or fold > WalkerModel.CART_FOLD + 0.01 if model._in_cart() else fold < 0.5):
 			return false
 	var at: Vector3 = OperatorArt.at("poncho_front")
 	var collar: Vector3 = Vector3(0.0, WalkerModel.COLLAR_M - at.y, 0.0)

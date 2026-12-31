@@ -39,6 +39,8 @@ const COLLAR_M: float = 0.9
 const SAT_ON_HEM: float = 0.93
 ## The mine cart's tub closes around the driver, so the front ends above its rim.
 const CART_HEM: float = 0.62
+## So short a front folds less over the thighs, or it swallows the badge.
+const CART_FOLD: float = 0.4
 ## The big round boots would sink into a seat by this much.
 const SEATED_BOOT_LIFT_M: float = 0.07
 const SEATED_LEG_RAD: float = PI / 2.0
@@ -655,7 +657,7 @@ func fold_poncho(side: int, angle: float) -> void:
 	if not _poncho_parts.is_empty():
 		# Both folds relax as the foot passes under the hip.
 		var stride := clampf(sin(angle) * 4.0 * _leg_y / STEP_M, -1.0, 1.0)
-		_poncho_parts[0].set_blend_shape_value(side, maxf(stride, 0.0))
+		_poncho_parts[0].set_blend_shape_value(side, maxf(stride, 0.0) * (CART_FOLD if _in_cart() else 1.0))
 		_poncho_parts[2].set_blend_shape_value(side, maxf(-stride, 0.0))
 
 
@@ -1037,6 +1039,10 @@ func set_poncho(color_id: String) -> void:
 				"B3B3B3": part.set_surface_override_material(surface, binding)
 
 
+func _in_cart() -> bool:
+	return _mounted and _ride_kind == FirstWheels.MINE_CART
+
+
 func _place_poncho() -> void:
 	if not _poncho_parts.is_empty():
 		var front: MeshInstance3D = _poncho_parts[0]
@@ -1045,7 +1051,7 @@ func _place_poncho() -> void:
 		_poncho_parts[1].visible = _seated
 		var kept: float = 1.0
 		if _mounted and _ride_kind in WalkerMotion.SAT_ON:
-			kept = CART_HEM if _ride_kind == FirstWheels.MINE_CART else SAT_ON_HEM
+			kept = CART_HEM if _in_cart() else SAT_ON_HEM
 		front.scale.y = kept
 		# The front hangs at the body's joint, so its collar is measured from there.
 		var at: Vector3 = OperatorArt.at("poncho_front")
