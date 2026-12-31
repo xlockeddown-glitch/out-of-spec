@@ -1,5 +1,5 @@
 class_name SmithForgeUI
-extends GemScreen
+extends SmithScreen
 ## Only the thermometer reading lives here. The host works out what happened to the steel.
 
 enum Stage { HEAT, HAMMER, QUENCH, TEMPER }
@@ -7,12 +7,7 @@ const GROUP := &"smith_forge_screen"
 const PILLS := ["Heat", "Hammer", "Quench", "Temper"]
 const FREE := "You use the materials when you take the tool out. Closing the forge earlier costs nothing."
 
-var _book := Smithing.numbers()
 var _work: Dictionary = _book.work
-var _mode := MinigameSettings.mode()
-var _auto := _mode == MinigameSettings.Mode.OFF
-var _kind: String = _book.kinds.keys()[0]
-var _tool := 0
 var _rack := false
 var _confirm := false
 var _giving := false
@@ -32,15 +27,10 @@ var _meter := Control.new()
 var _track := ScopeTheme.box(NotebookPaper.CLOTH_DARK, INK, 2, 12, 0)
 var _card: Label
 var _bellows: Button
-var _action: Button
 var _give: Button
 var _scrap: Button
 var _keep: Button
 var _restart: Button
-var _finger_frame: int = -1
-var _check_words := ""
-var _cal_day := -1
-var _check_reading := 0.0
 
 
 static func open_for(from: Node) -> bool:
@@ -51,15 +41,10 @@ func _ready() -> void:
 	_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_new_work()
 	_build(GROUP, "Forge", [["forge", "Work at the forge"], ["check", "Check the thermometer"]], 314, 380)
-	get_window().focus_exited.connect(_let_go)
+	super()
 	GameState.stone_changed.connect(_refresh)
 	GameState.ore_changed.connect(_refresh.unbind(1))
 	GameState.skill_leveled.connect(_refresh.unbind(3))
-
-
-func close() -> void:
-	_let_go()
-	super()
 
 
 func _build_middle(body: Control) -> void:
@@ -71,10 +56,7 @@ func _build_middle(body: Control) -> void:
 	keys.add_theme_constant_override(&"separation", 10)
 	middle.add_child(keys)
 	_bellows = _hold_button(keys, "pump", "Hold the bellows", _changed)
-	_action = _button(keys, "action", "", _advance)
-	# On press, not release: the hold time of a click is not part of the timing. It never changes, or one press could count twice.
-	_action.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	_action.gui_input.connect(_one_press)
+	_press_action(keys, _advance)
 	_keep = _button(keys, "keep", "Keep it", _keep_tool)
 	for key: Button in [_bellows, _action, _keep]:
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -97,15 +79,6 @@ func _build_middle(body: Control) -> void:
 	_give = _button(_chart, "give", "Give to a player", _choose_friend)
 	_scrap = _button(_chart, "scrap", "Scrap this tool", _ask_scrap)
 	Art.paint(_scrap, PEACH)
-
-
-## The first finger reaches the button as a mouse and then again as a touch. Only one of them may count.
-## A second finger, while the first holds the bellows, is a touch alone and still counts.
-func _one_press(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.device == InputEvent.DEVICE_ID_EMULATION:
-		_finger_frame = Engine.get_process_frames()
-	elif event is InputEventScreenTouch and event.pressed and _finger_frame == Engine.get_process_frames():
-		_action.accept_event()
 
 
 func _materials(inputs: Dictionary) -> String:
@@ -165,20 +138,9 @@ func _list_stones() -> void:
 	_text(_list, "Your tools", NotebookPaper.CLOTH_DARK, 26)
 	var tools := Smithing.rows(GameState, GameState.local_player_id)
 	for row: Dictionary in tools:
-		_choice(row.kind, row.id, "%s\n%s made it. Its shape is %d." % [str(_book.kinds[row.kind].name).capitalize(), row.maker_name, row.shape])
+		_choice(row.kind, row.id, _tool_words(row))
 	if tools.is_empty():
 		_text(_list, "You have no tools yet.")
-
-
-func _choice(kind: String, id: int, words: String) -> void:
-	var button := _button(_list, "tool:%s:%d" % [kind, id], words, _pick_tool.bind(kind, id))
-	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_size_override(&"font_size", 20)
-	button.toggle_mode = true
-	Art.paint(button, _card_color, 9)
-	button.set_pressed_no_signal(_kind == kind and _tool == id)
-	_stones.append(button)
 
 
 func _pick_tool(kind: String, id: int) -> void:
@@ -225,7 +187,7 @@ func _check_text() -> String:
 	if GameState.at_oirm.has(Smithing.STANDARD_ID):
 		return "The melting point set is away for calibration until day %s." % SP811.integer(GameState.at_oirm[Smithing.STANDARD_ID])
 	var certified := GameState.get_sensor(Smithing.STANDARD_ID).certified_at
-	_check_reading = certified + GameState.get_sensor(Smithing.ID).observed_error
+	_check_reading = _comparison(Smithing.STANDARD_ID, Smithing.ID)
 	return "The set is certified at %s °C.\nThe thermometer reads %s °C." % [SP811.number(certified, 1), SP811.number(_check_reading, 1)]
 
 

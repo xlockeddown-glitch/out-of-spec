@@ -4,6 +4,8 @@ extends Node3D
 
 signal clicked
 
+static var models: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/smith_models.json"))
+
 var click := Clickable.new()
 var _title := ZoomLabel.new()
 

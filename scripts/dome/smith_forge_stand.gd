@@ -3,7 +3,7 @@ extends SmithStand
 ## The forge stays in the dome even before the farm buys the thermometer.
 
 const MODEL := preload("res://assets/voxels_cute/smith_forge.glb")
-static var layout: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/smith_models.json")).smith_forge
+static var layout: Dictionary = SmithStand.models.smith_forge
 
 var _coals: MeshInstance3D
 var _cold := StandardMaterial3D.new()
