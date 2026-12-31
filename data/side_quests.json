@@ -807,7 +807,7 @@
       "arrive": "POSY (radio): Can you see the little curl at the top? Gerald had one just like that. What does the probe say now?",
       "probe": "Read the soil probe",
       "reading": "The probe reads {probe} %. The farm probe measures by volume. This one estimates water weight as a percent of dry soil weight.",
-      "stamp": "POSY (radio): I stamped the empty weight on the tin. It weighs {tin} g. Put a sample of soil in it.",
+      "stamp": "POSY (radio): The stamp says the empty tin weighs {tin} g. Put a sample of soil in it.",
       "weigh": "Weigh the tin with wet soil",
       "wet": "The tin and wet soil weigh {wet} g.",
       "heat": "Dry the soil on the camp stove",
@@ -856,6 +856,6 @@
   },
   "seedling": {
     "probe_pct": 38, "wet_g": 162, "dry_g": 150, "tin_g": 50, "target_pct": 25, "pot_kg": 2,
-    "slip_pct": 0.5, "slip_g": 10, "stop_m": [-6.4, 5.3], "reach_m": 2
+    "slip_pct": 0.5, "slip_g": 10, "stop_m": [-6.7, 1.4], "reach_m": 2
   }
 }
