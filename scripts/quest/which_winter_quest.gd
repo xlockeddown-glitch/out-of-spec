@@ -94,9 +94,13 @@ func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 	return {"row": row, "line": line("end_" + pick)}
 
 static func _chat(page: Node) -> void:
-	var room := page.get_parent()
-	page.tree_exited.connect(QuietUI.open_for.bind(room, "philippa"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	page.tree_exited.connect(_talk.bind(page.get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	page.queue_free()
+
+# `room` stays untyped: a room freed with its page cannot be passed to a Node.
+static func _talk(room: Variant) -> void:
+	if is_instance_valid(room):
+		QuietUI.open_for(room, "philippa")
 
 static func card(row: Dictionary, home: bool = false) -> Dictionary:
 	var page := {"title": line("title"), "again": line("again"), "lines": [], "choices": {}, "core": not home}

@@ -3,6 +3,8 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
+const WhichWinter := preload("res://scripts/quest/which_winter_quest.gd")
+const FlagRope := preload("res://scripts/quest/flag_rope_quest.gd")
 const ID := WrongStoneQuest.ID
 const HOST: String = GameState.HOST_PLAYER_ID
 const TRUE_STONES: Array[String] = ["tidestone", "watermelon_tourmaline", "duskglass", "peridot"]
@@ -344,3 +346,34 @@ func test_a_wrong_answer_survives_a_save_and_is_not_charged_again() -> String:
 		loaded.free()
 		farm.free()
 		return why)
+
+
+## The room can be gone by the time a closed page hands over to the next speaker.
+func test_a_page_that_closes_with_its_room_opens_nothing() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	# A deferred call that cannot be made is an engine error, which the runner does not count.
+	var log := Failed.new()
+	OS.add_logger(log)
+	for script: GDScript in [WrongStoneQuest, WhichWinter, FlagRope]:
+		var room := Node.new()
+		var page := Node.new()
+		tree.root.add_child(room)
+		room.add_child(page)
+		if script == WrongStoneQuest:
+			script._leave(page, room, true)
+		else:
+			script._chat(page)
+		room.free()
+		await tree.process_frame
+		await tree.process_frame
+	OS.remove_logger(log)
+	return "\n".join(log.calls)
+
+
+class Failed extends Logger:
+	var calls: PackedStringArray = []
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String,
+			_notify: bool, _type: int, _traces: Array[ScriptBacktrace]) -> void:
+		if "deferred method" in code + rationale:
+			calls.append(code + rationale)
