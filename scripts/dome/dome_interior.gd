@@ -307,7 +307,7 @@ func _ready() -> void:
 	gem_wheel.clicked.connect(func() -> void: GemCuttingUI.open_for(self))
 	var forge := SmithForgeStand.new()
 	forge.name = "SmithForgeStand"
-	forge.position = Vector3(4.05, 0.0, -1.28)
+	forge.position = Vector3(3.45, 0.0, 4.32)
 	add_child(forge)
 	forge.clicked.connect(func() -> void:
 		if not GameState.is_in_service(Smithing.ID):
