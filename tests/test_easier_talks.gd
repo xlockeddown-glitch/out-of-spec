@@ -188,7 +188,7 @@ func test_bedding_and_back() -> String:
 						if not preload("res://tests/test_conversation_ui.gd").new()._labels_text(talk).contains("You have %d." % count):
 							_errors.append("Bedding stock did not update.")
 					_key(talk, KEY_1)
-					if not "Needs 30 CR" in talk._reply or GameState.credits != 0:
+					if not "costs 30 CR" in talk._reply or GameState.credits != 0:
 						_errors.append("Missing bedding refusal.")
 					GameClock.elapsed_days += 1
 					talk._refresh()
