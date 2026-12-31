@@ -35,6 +35,7 @@ var _down: float = 0.0
 var _wait: float = 0.0
 var _seen: Array[Node] = []  # the pages that showed when last looked at
 var _focused: Control
+const OWN_PRESS: StringName = &"phone_close_press"
 var _steered: bool = false  # the last press came from the keyboard or a pad
 var _keys := VBoxContainer.new()
 var _close_key: Button
@@ -91,6 +92,8 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event.has_meta(OWN_PRESS):
+		return  # a tap on Close, not a player at the keyboard
 	if event is InputEventMouseButton or event is InputEventScreenTouch:
 		_steered = false
 	elif event.is_pressed() and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion):
@@ -269,6 +272,7 @@ func close_page() -> void:
 		if press is InputEventAction:
 			(press as InputEventAction).action = &"ui_cancel"
 		press.set(&"pressed", down)
+		press.set_meta(OWN_PRESS, true)
 		Input.parse_input_event(press)
 
 

@@ -222,6 +222,8 @@ func test_the_close_key_closes_only_the_page_on_top() -> String:
 		zoom.close_page()
 		await tree.process_frame
 		await tree.process_frame
+		if zoom._steered:
+			return "a tap on Close counts as the keyboard, so the page follows the focus to its foot"
 		return "" if above.closed == 1 and page.closed == 0 else "on top %d, behind %d" % [above.closed, page.closed])
 
 
