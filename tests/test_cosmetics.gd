@@ -406,12 +406,12 @@ func test_total_level_milestone_titles() -> String:
 		if got != str(pair[1]):
 			return "At total level %d expected '%s', got '%s'." % [int(pair[0]), pair[1], got]
 	var gs: GameStateScript = _make_gs()
-	# The 31-skill boundary: 190 earned levels are untitled, 191 is Apprentice.
+	# The 32-skill boundary: 196 earned levels are untitled, 197 is Apprentice.
 	var ids: Array[String] = gs.skill_ids()
-	if ids.size() != 31:
+	if ids.size() != 32:
 		gs.free()
-		return "Expected 31 skills, found %d." % ids.size()
-	for target: int in [190, 191]:
+		return "Expected 32 skills, found %d." % ids.size()
+	for target: int in [196, 197]:
 		var left: int = target
 		for skill: String in ids:
 			var step: int = mini(left, 98)
@@ -419,15 +419,15 @@ func test_total_level_milestone_titles() -> String:
 			left -= step
 		var earned: int = Cosmetics.total_level(gs, "player_2")
 		var title: String = Cosmetics.player_title(gs, "player_2")
-		if earned != target or title != ("Apprentice" if target == 191 else ""):
+		if earned != target or title != ("Apprentice" if target == 197 else ""):
 			gs.free()
-			return "With 31 skills, %d earned levels must give '%s', got %d and '%s'." % [target, "Apprentice" if target == 191 else "", earned, title]
+			return "With 32 skills, %d earned levels must give '%s', got %d and '%s'." % [target, "Apprentice" if target == 197 else "", earned, title]
 	gs.set_loadout("Quill", Loadout.encode(Loadout.default_parts()), "player_1")
 	# 7 skills at level 1 -> total 0 -> no title.
 	var problem: String = ""
 	if "Apprentice" in SkillsUI.total_level_text(gs, "player_1"):
 		problem = "No title should show at total level 0."
-	# The table's levels are for 7 skills and scale with the skill count, so 31 skills at level 1 open nothing.
+	# The table's levels are for 7 skills and scale with the skill count, so 32 skills at level 1 open nothing.
 	var need: int = Cosmetics.title_level(43, gs.skill_ids().size())
 	var need_total: int = need
 	if Cosmetics.title_level(43, gs.skill_ids().size()) <= gs.skill_ids().size() or Cosmetics.title_level(43, 7) != 43:
