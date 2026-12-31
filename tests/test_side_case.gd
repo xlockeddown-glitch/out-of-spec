@@ -316,3 +316,10 @@ func test_winter_stages() -> String:
 	if rule == null or rule.stages() != ["asked", "counted", "checked", "why", "dated", "opened"]:
 		return "Wrong winter stages."
 	return ""
+
+
+func test_warmer_saved_stages() -> String:
+	var rule := SideCase.rules("warm_for_six_hours")
+	if rule == null or rule.stages() != ["asked", "ran", "hours", "why", "moved", "boxed"]:
+		return "Missing hand warmer stages."
+	return ""

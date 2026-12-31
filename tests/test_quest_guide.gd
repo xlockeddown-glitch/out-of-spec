@@ -676,3 +676,10 @@ func test_philippas_mailbag() -> String:
 		if QuestGuide.place_of("which_winter", step) != ("quiet_house_door" if step == "asked" else "polar_pad"):
 			return "Lost the mailbag at " + step
 	return ""
+
+
+func test_warmer_goes_from_ta_dah_to_the_ice() -> String:
+	for step: String in WarmerQuest.STAGES:
+		if QuestGuide.place_of(WarmerQuest.ID, step) != ("shuttle_terminal" if step == "asked" else "polar_pad"):
+			return "Missing hand warmer directions for " + step
+	return ""
