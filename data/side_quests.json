@@ -940,7 +940,7 @@
       "reverse": "You swapped the tire sizes. Multiply by {small} and divide by {old} to get a lower speed.",
       "scale": "The dial counts too much distance. Divide {dial} by {old}, then multiply by {small}.",
       "sum": "You work out the speed as {dial} × {small} ÷ {old} = {real} km/h.",
-      "speed": "BALLAST: You were going {real} km/h. The limit was {limit} km/h. I was wrong, Nana Bea. I'm taking back the ticket.",
+      "speed": "BALLAST: You were going {real} km/h. The limit was {limit} km/h. I was wrong, Nana Bea. I'm canceling the ticket, but you can keep the paper.",
       "dial": "Set the dial for the small tires",
       "card": "Put a card beside the dial",
       "frame": "Frame the ticket on the ship's wall",

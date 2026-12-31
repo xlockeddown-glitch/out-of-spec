@@ -2700,7 +2700,7 @@
       "id": "nana_was_not_speeding", "kind": "story", "giver": "nana", "title": "Nana Was Not Speeding", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "nana_says_its_in_tune"},
       "offer": {"when": "state_is", "state": "echo_stage", "is": ["done"]},
-      "offer_line": "Ballast gave me a speeding ticket. Bring a piece of chalk and I'll show you why it's wrong.",
+      "offer_line": "Ballast gave me a speeding ticket. Come over when you can and I'll show you why it's wrong. I have some chalk here.",
       "steps": [
         {"id": "asked", "text": "Ask Nana Bea about her ticket by the ship.",
           "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["asked", "read", "rolled", "turn", "speed", "cleared"]},

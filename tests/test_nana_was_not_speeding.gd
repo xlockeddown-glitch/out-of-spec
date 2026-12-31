@@ -295,3 +295,63 @@ func test_no_skipping_the_readings() -> String:
 			if not farm.call(RUN[i][0], ID, RUN[i][1]).ok:
 				return "Stuck at " + before.stage
 		return "")
+
+## Each page on a phone and a computer, using one device from start to end.
+func test_pages_fit_and_answer_every_device() -> String:
+	var root := ui._tree.root
+	var held := [root.size, root.content_scale_size, root.content_scale_aspect, Input.emulate_mouse_from_touch]
+	var away := GameSettings.put_away()
+	var pointer := preload("res://tests/test_gem_orders_ui.gd").new()
+	var why := ""
+	for run: Array in [["touch", Vector2i(844, 390), "dial"], ["controller", Vector2i(844, 390), "card"], ["keyboard", Vector2i(1280, 720), "frame"]]:
+		Input.emulate_mouse_from_touch = true
+		why = await guide._on_farm(func(scene: Node, _guide: QuestGuide) -> String:
+			await _at_ship(scene)
+			root.size = run[1]
+			GameSettings.fill(root)
+			# On a phone this page takes the whole width, over the field phone.
+			if GameSettings.put_away() != (run[1].y < 400):
+				GameSettings.toggle_phone()
+			QuestPin.pin("")
+			await ui._settle()
+			await ui._press_interact()
+			var page := ui._card(scene)
+			if page == null or page.quest != FlagRopeQuest.ID:
+				return "The rope should come first when nothing is pinned."
+			for key: String in ["ticket", "ask", "inspect", "roll", run[2], "chat"]:
+				if key == run[2]:
+					GameState.side_state[ID].stage = "speed"
+					GameState.side_changed.emit()
+					await ui._settle()
+				var fits := ui._page_fits(page, key, run[1].y < 400)
+				if fits != "":
+					return fits
+				page._hold_until = 0
+				var button: Button = ui._key(page, Q.line(key))
+				# Right steps through every button on the page in turn.
+				for hop: int in page._stops.size():
+					if run[0] == "touch" or root.gui_get_focus_owner() == button:
+						break
+					pointer._send(root, KEY_RIGHT, JOY_BUTTON_DPAD_RIGHT, run[0])
+					await pointer._wait(1)
+				if not await pointer._activate(root, button, run[0]):
+					return "Could not press " + key
+				await ui._settle()
+				page = ui._card(scene)
+				if key != "chat" and (page == null or page.quest != ID):
+					return "Lost the ticket after " + key
+			if GameState.side_state[ID].pick != run[2]:
+				return "The ending was not kept."
+			if page != null or scene.get_tree().get_first_node_in_group(ConversationUI.GROUP) == null:
+				return "Chat did not open Nana's daily talk."
+			return "")
+		if why != "":
+			why = "%s at %s: %s" % [run[0], run[1], why]
+			break
+	root.size = held[0]
+	root.content_scale_size = held[1]
+	root.content_scale_aspect = held[2]
+	Input.emulate_mouse_from_touch = held[3]
+	if GameSettings.put_away() != away:
+		GameSettings.toggle_phone()
+	return why
