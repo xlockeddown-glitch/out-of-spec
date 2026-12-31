@@ -118,11 +118,7 @@ static func cut_gem(farm: Node, who: String, index: int, row_seen: String, style
 	var book: Dictionary = numbers()
 	if style not in ["large", "bright"]:
 		return BAD_STYLE
-	var dome: bool = domed(str(row.gem))
-	if dome:
-		if setting < 0 or setting > int(book.dome_setting_max):
-			return BAD_DOME
-	elif setting < 0 or setting > int(book.setting_max_tenths):
+	if setting < 0 or setting > int(book.setting_max_tenths):
 		return BAD_SETTING
 	if polish < 0 or polish > int(book.polish_max):
 		return BAD_POLISH
@@ -135,6 +131,10 @@ static func cut_gem(farm: Node, who: String, index: int, row_seen: String, style
 		row.erase("named")
 		farm.gem_pouch_changed.emit()
 		return WRONG_NAME % called
+	# After the name: a domed gem with a faceted gem's name is sent a wheel angle, and the name is what's wrong.
+	var dome: bool = domed(str(row.gem))
+	if dome and setting > int(book.dome_setting_max):
+		return BAD_DOME
 	var again: bool = row.has("cut_tenths")
 	var next: int = kept(Gems.tenths(row), style, again)
 	if again and next < int(book.recut_floor):
