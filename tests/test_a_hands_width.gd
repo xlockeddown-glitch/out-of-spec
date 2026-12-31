@@ -108,7 +108,110 @@ func test_wrong_place() -> String:
 		if farm.side_read(ID, 1).ok or farm.side_state[ID].found != 1:
 			return "Used the parked rover instead of the walker."
 		walkers.in_zone.clear()
+		if farm.side_read(ID, 1).ok:
+			return "Read from the rover where it arrives."
+		farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, Q.post() + Vector3(-2, 0, 0))
 		return "" if farm.side_read(ID, 1).ok else "The rover was in reach.")
+
+## Every part of the task at the post is refused, and nothing changes.
+func test_no_work_while_asleep_or_away() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _start(farm, who):
+			return "Could not hang the rope."
+		var tasks := [["asked", "side_step", "open"], ["hung", "side_read", 1], ["hung", "side_answer", Q.SHORT],
+			["why", "side_answer", 115.0], ["worked", "side_choose", "knot"]]
+		var away := {
+			"camping": [func() -> void: farm._campers[who] = true; farm._beds().in_bed.append(who),
+				func() -> void: farm._campers.erase(who); farm._beds().in_bed.erase(who)],
+			"on the way between zones": [func() -> void: farm._in_transit[who] = 1, func() -> void: farm._in_transit.erase(who)],
+			"in the ice caves": [func() -> void: farm.player_places[who] = [IceDepth.ZONE, 0], func() -> void: farm.player_places[who] = [ZONE, 0]],
+			"with the rover elsewhere": [func() -> void: farm.rover_zone = IceDepth.ZONE, func() -> void: farm.rover_zone = ZONE],
+		}
+		var on_foot: Dictionary = farm._walkers().in_zone[who]
+		farm.rover_transforms[farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, Q.post() + Vector3(-2, 0, 0))
+		var open: Dictionary = farm.quest_state.duplicate(true)
+		for driving: bool in [false, true]:
+			farm.quest_state = open.duplicate(true)
+			farm._walkers().in_zone.erase(who)
+			if not driving:
+				farm._walkers().in_zone[who] = on_foot
+			for task: Array in tasks:
+				var row: Dictionary = farm.side_state[ID]
+				row.merge({"stage": task[0], "pick": "", "found": 1 if task[1] == "side_read" else 3}, true)
+				for where: String in away:
+					away[where][0].call()
+					var before: Array = [farm.side_state.duplicate(true), GameClock.elapsed_days]
+					var reply: Dictionary = farm.call(task[1], ID, task[2], who)
+					away[where][1].call()
+					if reply.ok or reply.line != Q.line("go") or before != [farm.side_state, GameClock.elapsed_days]:
+						return "Accepted %s while %s, driving: %s." % [task[1], where, driving]
+				var here: Dictionary = farm.call(task[1], ID, task[2], who)
+				if not here.ok:
+					return "Refused %s at the post, driving: %s. %s" % [task[1], driving, here.line]
+		return "")
+
+func test_a_negative_length_gets_a_plain_answer() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _start(farm, who):
+			return "Could not hang the rope."
+		farm.side_state[ID].merge({"stage": "why", "found": 3}, true)
+		for value: float in [-115.0, -20.0, Q.SHORT, Q.LONG, Q.COUNT]:
+			var before: Dictionary = farm.side_state[ID].duplicate(true)
+			var reply: Dictionary = farm.side_answer(ID, value)
+			if reply.ok or reply.line != Q.line("negative") or not reply.line.contains("above zero"):
+				return "%s got: %s" % [value, reply.line]
+			if before != farm.side_state[ID] or GameClock.elapsed_days != 5:
+				return "A negative number changed the task or cost time."
+		return "" if farm.side_answer(ID, 115.0).ok else "Could not enter the length afterward.")
+
+## The label's two numbers are needed again after a wrong guess.
+func test_hints_leave_the_card_readable() -> String:
+	for case: Array in [["hung", Q.LONG], ["hung", Q.COUNT], ["why", 20.0], ["why", 300.0]]:
+		var row := SideCase.EMPTY.duplicate()
+		row.merge({"stage": case[0], "found": 3}, true)
+		var plain: Array = Q.card(row).lines
+		row.merge({"found": 3 | Q.HINT, "value": case[1]}, true)
+		var lines: Array = Q.card(row).lines
+		if lines != [Q.hint(case[1])] + plain:
+			return "The hint for %s replaced part of the card." % case[1]
+		if case[0] == "hung" and not (lines.has(Q.line("label")) and Q.line("label").contains("20 °C") and Q.line("label").contains("1.15 mm")):
+			return "The tape's label is gone."
+	return ""
+
+const LANE := Rect2(-4.9, 8.0, 6.8, 22.0)
+const CLEAR_M := 3.3
+const LOOKS := ["asked", "", "knot", "pompom", "pocket"]
+
+## Half the size of a stitch along the world's axes.
+static func _reach(pose: Transform3D) -> Vector3:
+	var b := pose.basis
+	return Vector3(Vector3(b.x.x, b.y.x, b.z.x).length(), Vector3(b.x.y, b.y.y, b.z.y).length(), Vector3(b.x.z, b.y.z, b.z.z).length()) * 0.5
+
+func test_the_rover_always_has_a_clear_way_in() -> String:
+	var saved: int = GameState.world_seed
+	var why := ""
+	var seen: Dictionary = {}
+	for world: int in range(1, 100):
+		var plan := ZoneDepth.hub_variant(ZONE, world)
+		if seen.has(plan):
+			continue
+		seen[plan] = true
+		GameState.world_seed = world
+		for look: String in LOOKS:
+			var rope := PolarHub.Rope.new()
+			rope._shown = look
+			rope._build(look if look in Q.PICKS else "")
+			for pose: Transform3D in rope._poses:
+				var half := _reach(pose)
+				if pose.origin.y - half.y > CLEAR_M:
+					continue
+				var box := Rect2(pose.origin.x - half.x, pose.origin.z - half.z, half.x * 2, half.z * 2)
+				var from := Vector2(GameState.TUNNEL_START.origin.x, GameState.TUNNEL_START.origin.z)
+				if LANE.intersects(box) or from.distance_to(Vector2(pose.origin.x, pose.origin.z)) < 3:
+					why = "Layout %d, look '%s': something stands in the way in at %s." % [plan, look, pose.origin]
+			rope.free()
+	GameState.world_seed = saved
+	return why if seen.size() == PolarDepth.HUB_PLANS.size() else "Missed a hub layout."
 
 func test_saves() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
