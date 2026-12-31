@@ -670,7 +670,7 @@
       "leg": "Route", "forward": "Forward", "back": "Back"
     },
     "the_frostline_clock": {
-      "title": "The Clock at Frostline Base",
+      "title": "The Clock at Frostline Base", "older": "Usual page",
       "intro": "WENDELL: I keep the timecards for B Shift. I've checked all three copies, and the times still don't match the ones from Frostline Base.",
       "ask": "Look at the timecards",
       "asked_line": "WENDELL: My card says the crew packed a parcel at {packed}. Their card says it left Frostline at {left}.",
@@ -692,7 +692,7 @@
       "fast": "Fast by {n} minutes",
       "right": "The clock is right",
       "why_fast": "A fast clock would show a later time. The crew's card says the parcel left before they packed it.",
-      "why_right": "Wendell gave the time on Mars when he spoke. How long did it take the crew to hear him?",
+      "why_right": "Wendell's answer took {n} minutes to arrive. The clock is set by the same late signal, so the two agree.",
       "slow_yes": "The base clock is {n} minutes slow. When it shows {shown}, the right time is {packed}.",
       "set_q": "How should the crew keep time from now on?",
       "set_ways": "You can set the clock ahead {n} minutes and pin up a card, label it \"Mars time as heard here\" or add a second clock.",

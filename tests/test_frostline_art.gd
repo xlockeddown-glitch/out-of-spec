@@ -244,3 +244,31 @@ func _clock_clearance(hub: MoonHub) -> String:
 					if path.intersects_segment(start, spots[site]) != null:
 						return "%s on the %s clock blocks the walk to %s." % [piece.name, pick, site]
 	return ""
+
+
+func test_each_ending_shows_its_time_and_note() -> String:
+	var eleven_six: int = 11 * 60 + 6
+	var ten_28: int = 10 * 60 + 28
+	for case: Array in [["", ten_28, -1, ""], ["ahead", eleven_six, -1, "We added 38 minutes."],
+			["heard", ten_28, -1, "Mars time as heard here"], ["pair", ten_28, eleven_six, "This is the right time."]]:
+		var model := Node3D.new()
+		FrostlineClock.show(model, case[0])
+		var why: String = ""
+		for clock: Array in [["Clock", case[1]], ["ClockB", case[2]]]:
+			if clock[1] < 0:
+				if model.has_node(clock[0]):
+					why = "A second clock was not asked for."
+				continue
+			var hour := model.get_node_or_null(clock[0] + "/Dial/Hour") as Node3D
+			var minute := model.get_node_or_null(clock[0] + "/Dial/Minute") as Node3D
+			if hour == null or minute == null \
+					or absf(angle_difference(hour.rotation.z, -TAU * (clock[1] % 720) / 720.0)) > 0.001 \
+					or absf(angle_difference(minute.rotation.z, -TAU * (clock[1] % 60) / 60.0)) > 0.001:
+				why = "%s shows the wrong time." % clock[0]
+		var writing := model.get_node_or_null("Note/Writing") as Label3D
+		if (writing.text if writing != null else "") != case[3]:
+			why = "The note reads wrong."
+		model.free()
+		if why != "":
+			return "%s: %s" % [case[0], why]
+	return ""
