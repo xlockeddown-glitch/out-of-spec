@@ -19,8 +19,11 @@ static func num(key: String) -> int:
 
 
 ## The brass weights in the box, in tenths of a carat.
-static func brass() -> Array:
-	return Gems.data().carat_balance.brass_tenths
+static func brass() -> Array[int]:
+	var out: Array[int] = []
+	for tenths: float in Gems.data().carat_balance.brass_tenths:
+		out.append(int(tenths))
+	return out
 
 
 ## A gem's density range, in hundredths.

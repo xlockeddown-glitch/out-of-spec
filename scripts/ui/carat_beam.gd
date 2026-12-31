@@ -108,11 +108,12 @@ func _draw() -> void:
 
 func _pan(from: Vector2, left: bool) -> void:
 	var ink: Color = NotebookSticker.INK
-	var base: Vector2 = from + Vector2(0, DROP)
+	# The stone hangs lower in the water, so it stays in the glass when the beam tips.
+	var base: Vector2 = from + Vector2(0, DROP + (26.0 if wet and not left else 0.0))
 	draw_line(from, base + Vector2(-46, 0), ink, 2, true)
 	draw_line(from, base + Vector2(46, 0), ink, 2, true)
 	if not left and wet:
-		var glass := Rect2(from.x - 58, HUB.y + 76, 116, 104)
+		var glass := Rect2(HUB.x + ARM - 62, HUB.y + 54, 124, 128)
 		draw_rect(glass, Color(ScopeTheme.TEAL, 0.28))
 		draw_line(glass.position, glass.position + Vector2(glass.size.x, 0), ScopeTheme.TEAL, 3, true)
 		draw_polyline(PackedVector2Array([glass.position - Vector2(0, 14), glass.position + Vector2(0, glass.size.y),

@@ -162,8 +162,10 @@ func _build_middle(body: Control) -> void:
 	_view.moved.connect(_changed)
 	_state = _text(_view, "", INK, 27)
 	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_state.position = Vector2(CaratBeam.HUB.x - 80, 170)
-	_state.size = Vector2(160, 40)
+	# Paper behind the words, so the post never runs through them.
+	_state.add_theme_stylebox_override(&"normal", ScopeTheme.box(_card_color, NotebookPaper.PAPER_EDGE, 1, 8, 1))
+	_state.position = Vector2(CaratBeam.HUB.x - 72, 176)
+	_state.size = Vector2(144, 38)
 	_pan_row.add_theme_constant_override(&"separation", 5)
 	middle.add_child(_pan_row)
 	for i: int in CaratBalance.brass().size():

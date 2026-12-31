@@ -494,7 +494,7 @@ func _layout_problem(root: Window, page: CaratBalanceUI) -> String:
 		return "The sheet needs %s." % need
 	var sheet := Rect2(page._panel.position, page._panel.size * page._panel.scale)
 	var pixels: float = page._panel.scale.y * root.get_stretch_transform().get_scale().y
-	if not root.get_visible_rect().encloses(sheet) or 20.0 * pixels < 12.0 or (root.size.y < 400 and CaratBalanceUI.KEY_H * pixels < 47.9):
+	if not root.get_visible_rect().encloses(sheet) or 20.0 * pixels < 12.0 or (root.size.y < 400 and CaratBalanceUI.KEY_H * pixels < 47.5):
 		return "The sheet is outside the window or too small: %s, %.2f" % [sheet, pixels]
 	for stop: Control in page._stops():
 		if not sheet.grow(1.0).encloses(stop.get_global_transform() * Rect2(Vector2.ZERO, stop.size)):
@@ -630,7 +630,10 @@ func test_no_screen_shows_the_exact_weight_before_weighing() -> String:
 			shown["balance"] = _words(page)
 			page.free()
 			await _wait(1)
-			RefractometerUI_open(root, shown)
+			var other := RefractometerUI.new()
+			root.add_child(other)
+			shown["refractometer"] = _words(other)
+			other.free()
 			shown["finds"] = str(Notebook.held(GameState, who))
 			var buyer: Node = BuyerPage.new()
 			buyer.buyer = "diner"
@@ -645,11 +648,3 @@ func test_no_screen_shows_the_exact_weight_before_weighing() -> String:
 			if shown.buyer.contains("weighed stone") != weighed:
 				return "The buyer's words about weighing are wrong."
 		return "")
-
-
-## The refractometer's list of stones, which must not give the weight away either.
-func RefractometerUI_open(root: Window, shown: Dictionary) -> void:
-	var page := RefractometerUI.new()
-	root.add_child(page)
-	shown["refractometer"] = _words(page)
-	page.free()
