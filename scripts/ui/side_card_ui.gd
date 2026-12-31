@@ -200,7 +200,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest == FlagRopeQuest.ID
+	_wide = quest in [FlagRopeQuest.ID, WarmerQuest.ID]
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)

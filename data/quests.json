@@ -2632,6 +2632,27 @@
           "check": "side_stage", "quest": "thousand_year_glow", "is": ["boxed"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put your line on the front! Thanks for helping me get every word right."}
+    },
+    {
+      "id": "warm_for_six_hours", "kind": "story", "giver": "fizz", "title": "Warm for Six Hours", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "thousand_year_glow"},
+      "offer": {"when": "zone_visited", "zone": "polar_caps"},
+      "offer_line": "The ice crew wrote to me about my hand warmers. Could you stop by my stand in Ta-Dah?",
+      "steps": [
+        {"id": "asked", "text": "Ask Fizz about the letter at his stand in Ta-Dah.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["asked", "ran", "hours", "why", "moved", "boxed"]},
+        {"id": "ran", "text": "Test a hand warmer at the glove rail west of the drill hut at the Polar Caps.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["ran", "hours", "why", "moved", "boxed"]},
+        {"id": "hours", "text": "Use the meter reading to find how many hours the warmer lasted.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["hours", "why", "moved", "boxed"]},
+        {"id": "why", "text": "Explain to Fizz why the warmer went cold so soon.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["why", "moved", "boxed"]},
+        {"id": "moved", "text": "Choose where to put the battery and check the time again.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["moved", "boxed"]},
+        {"id": "boxed", "text": "Choose a line for the new box with Fizz over the radio.",
+          "check": "side_stage", "quest": "warm_for_six_hours", "is": ["boxed"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew just wrote back. They kept their gloves on through lunch! Thanks for testing them out there."}
     }
   ],
   "keepsakes": [

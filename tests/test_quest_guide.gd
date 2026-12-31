@@ -655,3 +655,10 @@ func test_glow_uses_the_shuttle_for_both_moons() -> String:
 		if QuestGuide.place_of(GlowQuest.ID, step) != "shuttle_terminal":
 			return "Missing shuttle directions for " + step
 	return ""
+
+
+func test_warmer_goes_from_ta_dah_to_the_ice() -> String:
+	for step: String in WarmerQuest.STAGES:
+		if QuestGuide.place_of(WarmerQuest.ID, step) != ("shuttle_terminal" if step == "asked" else "polar_pad"):
+			return "Missing hand warmer directions for " + step
+	return ""

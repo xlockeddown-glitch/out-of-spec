@@ -553,9 +553,13 @@ func _on_place(key: String) -> void:
 func _on_person(npc_id: String, spot_name: String) -> void:
 	if _busy or _leaving or not _near(spot_name):
 		return
-	if npc_id == Hullabaloo.FIZZ and GlowQuest.offered(GameState) and GameState.side_state[GlowQuest.ID].stage == "" and not _has_story(npc_id):
-		GlowQuest.open(self, false)
-		return
+	if npc_id == Hullabaloo.FIZZ and not _has_story(npc_id):
+		if GlowQuest.offered(GameState) and GameState.side_state[GlowQuest.ID].stage == "":
+			GlowQuest.open(self, false)
+			return
+		if WarmerQuest.offered(GameState) and GameState.side_state[WarmerQuest.ID].stage == "":
+			SideCardUI.open_for(self, WarmerQuest.ID, WarmerQuest.card.bind(true))
+			return
 	if GameState.quest_state.has(Tall.ID) and HullabalooCase.conversation(GameState.hullabaloo_state).speaker != npc_id:
 		var row: Dictionary = GameState.side_state[Tall.ID]
 		if npc_id == Hullabaloo.BUNTING and row.stage == "":

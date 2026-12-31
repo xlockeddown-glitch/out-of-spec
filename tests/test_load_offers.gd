@@ -412,6 +412,14 @@ static func _before_glow(farm: Node) -> void:
 		farm.lab_gates_kept.append("expedition_permit")
 
 
+static func _before_warmer(farm: Node) -> void:
+	_before_glow(farm)
+	_done(farm, GlowQuest.ID)
+	farm.quest_state[GlowQuest.ID].steps_done = GlowQuest.STAGES.duplicate()
+	farm.side_state[GlowQuest.ID].merge({"stage": "boxed", "pick": "years"}, true)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -483,6 +491,7 @@ func _cases() -> Array:
 		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
 		["a_hands_width", _before_rope, "somewhere_stage", "done"],
 		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
+		["warm_for_six_hours", _before_warmer, "knob_stage", "chosen"],
 	]
 
 

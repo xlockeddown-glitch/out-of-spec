@@ -794,6 +794,47 @@
       "end_half": "FIZZ (radio): With your line on the front, I can tell folks how bright an old lamp will be. I love this box!",
       "end_boots": "FIZZ (radio): Your line made me laugh! I've worn out three pairs already. I can't wait to show Otto this box!",
       "again": "Read from the top"
+    },
+    "warm_for_six_hours": {
+      "title": "Warm for Six Hours",
+      "intro": "FIZZ: The ice crew sent me a letter. My hand warmers go cold before lunch! I don't get it.",
+      "claim": "FIZZ: I put WARM FOR SIX HOURS right across the box. I timed one myself beside my stove.",
+      "ask": "Offer to test a warmer",
+      "away": "FIZZ: I sent a spare to the Polar Caps. It's on the glove rail west of the drill hut. I'll be on the radio.",
+      "near": "Go to the glove rail west of the drill hut at the Polar Caps.",
+      "verb": "Check the hand warmers",
+      "start": "FIZZ (radio): I tucked my test card under the lid. Can you see how I got six hours?",
+      "card": "Read the test card",
+      "test": "At {warm} °C the battery gave {full} Wh. The warmer used {power} W the whole time.",
+      "clip": "You leave the glove on the ice with the battery clipped to the outside.",
+      "probe": "Read the battery thermometer",
+      "cold": "The thermometer on the battery reads {cold} °C.",
+      "run": "Let it run",
+      "stopped": "The glove has gone cold. The warmer used {power} W until it stopped.",
+      "meter": "Read the meter",
+      "empty": "The meter shows that the battery gave {used} Wh on the ice.",
+      "hours": "How many hours did the warmer last?",
+      "six": "That was beside the stove. On the ice the battery gave only {used} Wh.",
+      "divide": "Divide the energy the battery gave in watt-hours by the power the warmer used in watts.",
+      "time": "FIZZ (radio): Just {short} h! Now I see why they wrote to me. What cut the time short?",
+      "more": "The warmer used more power.",
+      "less": "The cold battery gave less charge.",
+      "off": "The crew switched it off.",
+      "steady": "The warmer used {power} W the whole time in both tests.",
+      "alone": "You left the warmer running on the ice. Nobody touched the switch.",
+      "reason": "A very cold battery gives less of its charge. Where could you keep a fresh battery warm while you work?",
+      "coat": "Put it inside your coat",
+      "cuff": "Clip it outside your sleeve",
+      "sleeve": "The battery would still be out in the cold air on your sleeve.",
+      "result": "Inside your coat the battery stays at {warm} °C. The meter shows {full} Wh again. At {power} W the warmer lasts {long} h.",
+      "box": "FIZZ (radio): I should've tested it where the crew works. Which line should I print on the new box?",
+      "pocket": "{long} h WITH THE BATTERY IN YOUR COAT",
+      "ice": "TESTED ON THE ICE",
+      "both": "{short} h OUTSIDE, {long} h INSIDE",
+      "end_pocket": "FIZZ (radio): I drew a little pocket under your line. Now folks will know where to tuck the battery. Thanks!",
+      "end_ice": "FIZZ (radio): I printed your line in blue and put your test card under the lid. I'm proud of that test!",
+      "end_both": "FIZZ (radio): Your two times fit side by side! I sent the first box to the crew with a thank-you note.",
+      "again": "Read from the top"
     }
   },
   "big_tunnel": {
@@ -811,5 +852,9 @@
   "glow": {
     "age_years": 24.6, "new_lux": 640, "lit_lux": 180, "cap_lux": 20, "min_lux": 10,
     "half_slip": 0.2, "lasts_slip": 1.0, "reach_m": 2.4
+  },
+  "warmer": {
+    "power_w": 4, "warm_c": 20, "cold_c": -40, "full_wh": 24, "cold_wh": 10, "slip_h": 0.1,
+    "rail_m": [-9.0, 22.9], "reach_m": 2.25
   }
 }
