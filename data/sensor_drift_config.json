@@ -572,6 +572,41 @@
       "certificate_prefix": "AB",
       "_note": "Slice 973 [PLACEHOLDER]: a steel angle block, sold by Bram with the facet gauge. Drift takes it to its MPE in about 120 days, like the other Tier 1 standards. Priced like the carat weights."
     },
+    "forge_thermometer": {
+      "role": "unit",
+      "display_name": "Forge Thermometer",
+      "short_name": "Forge thermometer",
+      "error_unit": "°C",
+      "daily_drift_rate": 0.8,
+      "max_permissible_error": 8.0,
+      "as_left_residual": 0.5,
+      "resolution": 1.0,
+      "display_decimals": 1,
+      "calibrated_by": "melting_points",
+      "bench_minutes": 30,
+      "_note": "Slice 977 [PLACEHOLDER]: the thermometer at the smith's forge, read to 1 degree. Drift takes it to its MPE in about 10 days. It comes with its set. What a wrong reading does to steel: scripts/systems/smithing.gd, data/smithing.json."
+    },
+    "melting_points": {
+      "role": "standard",
+      "tier": 1,
+      "display_name": "Melting Point Set",
+      "short_name": "Melting points",
+      "error_unit": "°C",
+      "daily_drift_rate": 0.0067,
+      "max_permissible_error": 0.8,
+      "spec_confidence_pct": null,
+      "certificate_uncertainty": 0.3,
+      "certificate_k": 2,
+      "certified_at": 419.5,
+      "initial_interval_days": 30,
+      "display_decimals": 1,
+      "price_credits": 250,
+      "price_ore": 2,
+      "seller": "bram",
+      "maker": "Lumsden Glassworks",
+      "certificate_prefix": "MP",
+      "_note": "Slice 977 [PLACEHOLDER]: small sealed cells of tin, zinc and aluminum, which melt at 231.9, 419.5 and 660.3 degrees C. Sold by Bram with the forge thermometer. Drift takes it to its MPE in about 120 days, like the other Tier 1 standards."
+    },
     "_note": "role unit = audited and calibrated at the bench against calibrated_by; role standard = Tier 0 reference, drifts, audited for a lapsed certificate only (not while at OIRM); starts with a founding-stock OIRM certificate. Tier 0 standards' daily_drift_rate takes one from zero to its MPE in about 60 days, Tier 1 in about 120 days (Ryan, 2026-11-22), so skipping an OIRM cycle risks a recall. resolution (one digit of the unit under test), bench_minutes and the standards' specs and drift rates are placeholders (docs/design/equipment_skills_robots.md section 1.5). tier 0 (or absent) = owned from the start; tier 1+ = bought, arrives with a maker's certificate traceable to OIRM (section 1.7). A unit is in service (audited, on the bench) only while its calibrated_by standard is owned. standard_sensitivity (default 1) converts the standard's unit into the unit's own; only a unit that reads another quantity than its standard has one. former_standards: standards a unit was calibrated against in older versions, each with the standard_sensitivity its records were made with; a save that names one moves to calibrated_by. display_decimals sets how many decimals readings show. certified_at: the value a standard's certificate is stated at, in its error_unit, where the bench should show it."
   },
   "robot_sensors": {
