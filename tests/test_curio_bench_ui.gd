@@ -92,6 +92,15 @@ func _key(code: Key) -> void:
 	_screen.get_viewport().push_input(key)
 
 
+func _tab(shift: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_TAB
+	event.physical_keycode = KEY_TAB
+	event.shift_pressed = shift
+	event.pressed = true
+	_screen.get_viewport().push_input(event)
+
+
 func _pad(code: JoyButton) -> void:
 	var pad := InputEventJoypadButton.new()
 	pad.button_index = code
@@ -524,4 +533,24 @@ func test_hullabaloo_quest_gadgets_baths_locked_gray_and_shelf() -> String:
 			return "Pressing pin_shelf should pin the gray box."
 		if before != var_to_str([GameState.curios, GameState.boasts, GameState.hullabaloo_finds_taken]):
 			return "Quest gadgets must not touch curios, boasts, or finds_taken."
+		return "")
+
+
+func test_shift_tab_moves_back_one() -> String:
+	return await _run(func() -> String:
+		var piece := _piece(CurioCase.CLOCK)
+		GameState.curios = CurioCase.with_carried({}, piece.curio, GameState.local_player_id)
+		_open()
+		var stops: Array = _screen._boxes.values() + _screen._actions + [_screen._close]
+		if stops.size() < 3:
+			_problems.append("The bench has nowhere to move.")
+			return ""
+		stops[1].grab_focus()
+		_tab(true)
+		if _screen.get_viewport().gui_get_focus_owner() != stops[0]:
+			_problems.append("Shift+Tab did not move back one.")
+		stops[1].grab_focus()
+		_tab(false)
+		if _screen.get_viewport().gui_get_focus_owner() != stops[2]:
+			_problems.append("Tab did not move forward one.")
 		return "")
