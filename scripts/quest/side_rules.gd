@@ -16,7 +16,7 @@ func place_problem(_farm: Node, _who: String, _stage: String, _act: String, _arg
 static func at_hub_stop(farm: Node, who: String, zone: String, stop: Vector3) -> bool:
 	if farm.place_of(who) != zone or farm.depth_of(who) != 0 or farm.rover_zone != zone or farm.rover_depth != 0:
 		return false
-	if farm._walkers().is_in_area(who) or farm.is_camping(who) or farm._in_transit.has(who):
+	if not farm._report_is_credible(zone, 0) or farm._walkers().is_in_area(who) or farm.is_camping(who) or farm._in_transit.has(who):
 		return false
 	var at: Variant = farm.tunnel_actor(who)
 	return at is Vector3 and at.is_finite() and farm.within_reach(at, stop)

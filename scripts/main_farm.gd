@@ -2031,6 +2031,9 @@ func _use_echo(what: String) -> void:
 		"talk":
 			if not TuneQuest.at_chair(GameState, GameState.local_player_id):
 				return
+			if FlagRopeQuest.offered(GameState) and GameState.side_state[FlagRopeQuest.ID].stage == "":
+				SideCardUI.open_for(self, FlagRopeQuest.ID, FlagRopeQuest.card.bind(true))
+				return
 			var words: String = EchoCase.said_today(GameClock.get_day_index())
 			if GameState.quest_state.has(TuneQuest.ID):
 				var stage: String = GameState.side_state[TuneQuest.ID].stage

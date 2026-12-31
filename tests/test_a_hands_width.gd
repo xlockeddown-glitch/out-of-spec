@@ -145,3 +145,44 @@ func test_guest_answers_at_the_post() -> String:
 		net._host_sync.send_farm()
 		var copy: Node = guest.commands.state
 		return "" if net._both(func() -> bool: return copy.side_state[ID] == farm.side_state[ID]) else "Guest missed the new stage.")
+
+func test_each_action_needs_its_own_place() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		Offers._before_rope(farm)
+		farm.side_quests()
+		var tasks := [["", "side_step", "talk"], ["asked", "side_step", "open"], ["hung", "side_read", 1],
+			["hung", "side_answer", Q.SHORT], ["why", "side_answer", 115.0], ["worked", "side_choose", "knot"]]
+		for task: Array in tasks:
+			var row: Dictionary = farm.side_state[ID]
+			row.stage = task[0]
+			row.found = 1 if task[1] == "side_read" else 3
+			var before := row.duplicate()
+			var reply: Dictionary = farm.call(task[1], ID, task[2], who)
+			if reply.ok or before != farm.side_state[ID] or GameClock.elapsed_days != 5:
+				return "Accepted %s from the farm at '%s'." % [task[1], row.stage]
+		return "")
+
+func test_flags_follow_open_snow_to_every_rack() -> String:
+	var saved: int = GameState.world_seed
+	var seen: Dictionary = {}
+	var why := ""
+	for world: int in range(1, 100):
+		var plan := ZoneDepth.hub_variant(ZONE, world)
+		if seen.has(plan):
+			continue
+		seen[plan] = true
+		GameState.world_seed = world
+		var rope := PolarHub.Rope.new()
+		rope._build("knot")
+		var grid := PolarDepth.hub_grid()
+		var near_rack := false
+		for pose: Transform3D in rope._poses:
+			if not TunnelRock.holds_in(grid, pose.origin):
+				why = "The rope crosses a wall in layout %d." % plan
+			if pose.origin.distance_to(PolarDepth.centre_position()) < 2:
+				near_rack = true
+		rope.free()
+		if not near_rack:
+			why = "No flag rope by the rack in layout %d." % plan
+	GameState.world_seed = saved
+	return why if seen.size() == PolarDepth.HUB_PLANS.size() else "Missed a hub layout."

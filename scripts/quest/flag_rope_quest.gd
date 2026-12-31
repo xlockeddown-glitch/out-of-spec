@@ -43,7 +43,7 @@ static func line(key: String) -> String:
 		"actual": SP811.number(span(), 3)})
 
 static func post() -> Vector3:
-	return TunnelRock.at_in(PolarDepth.hub_grid(), Vector2i(10, 18))
+	return TunnelRock.at_in(PolarDepth.hub_grid(), Vector2i(10, 18)) + Vector3.FORWARD * 2.4
 
 static func offered(farm: Node) -> bool:
 	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID)
@@ -97,8 +97,14 @@ func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 	row.stage = "tied"
 	return {"row": row, "line": line("tied_" + pick)}
 
+static func _chat(page: Node) -> void:
+	page.tree_exited.connect(ConversationUI.open_for.bind(page.get_parent(), EchoCase.NANA), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	page.queue_free()
+
 static func card(row: Dictionary, home: bool = false) -> Dictionary:
 	var page: Dictionary = {"title": line("title"), "again": line("again"), "lines": [], "choices": {}}
+	if home:
+		page.extra = {line("chat"): _chat}
 	if home and row.stage != "":
 		page.lines = [line("warm"), line("go")]
 		return page
@@ -108,11 +114,11 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 			page.action = &"side_step"
 			page.choices = {"talk": line("take")}
 		"asked":
-			page.lines = [line("post"), line("warm")]
+			page.lines = [line("post"), line("radio")]
 			page.action = &"side_step"
 			page.choices = {"open": line("hang")}
 		"hung":
-			page.lines = [line("snow"), line("wool"), line("label")]
+			page.lines = [line("snow"), line("wool")] if row.found == 0 else [line("label")]
 			page.action = &"side_read"
 			for i: int in 2:
 				if row.found & (1 << i):
@@ -124,7 +130,7 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 				page.action = &"side_answer"
 				page.choices = {SHORT: line("short"), LONG: line("long"), COUNT: line("wrong")}
 		"why":
-			page.lines = [line("reason"), line("label"), line("cold"), line("example"), line("work")]
+			page.lines = [line("reason"), line("example"), line("work")]
 			page.unit = "mm"
 		"worked":
 			page.lines = [line("result"), line("fix")]
@@ -133,5 +139,5 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 		"tied":
 			page.lines = [line("tied_" + row.pick), line("close")]
 	if row.found & HINT:
-		page.lines.push_front(hint(row.value))
+		page.lines[0] = hint(row.value)
 	return page
