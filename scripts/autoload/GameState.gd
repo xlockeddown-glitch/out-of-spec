@@ -3540,7 +3540,7 @@ static func _loose_number_field(field: String) -> bool:
 	return field in ["feed_bin", "job_board", "job_log", "lab_build", "offence_counts", "oirm_trips", "rejection_paid", "suspect_units", "rover_transforms"]
 
 
-## Inf or nan nested in a save value, including a vector or a transform. An integer is finite.
+## Inf or nan nested in a save value, including a dictionary key, a vector or a transform. An integer is finite.
 static func _has_loose_number(value: Variant) -> bool:
 	if value is float:
 		return not is_finite(value)
@@ -3562,7 +3562,7 @@ static func _has_loose_number(value: Variant) -> bool:
 	if value is Array:
 		return (value as Array).any(_has_loose_number)
 	if value is Dictionary:
-		return (value as Dictionary).values().any(_has_loose_number)
+		return (value as Dictionary).keys().any(_has_loose_number) or (value as Dictionary).values().any(_has_loose_number)
 	return false
 
 
