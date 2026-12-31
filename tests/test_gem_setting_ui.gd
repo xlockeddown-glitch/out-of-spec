@@ -64,6 +64,8 @@ func _work(device: String) -> String:
 		return "The tool was not carried once."
 	if not await _use(_page.mount, device) or _sent.size() != 3 or row.has("gem") or Gems.pouch(GameState, _who) != [_cut()]:
 		return "The whole stone did not come back."
+	if device in ["keyboard", "controller"] and not _forge._stones[0].has_focus():
+		return "Taking the gem out must leave you on the same tool."
 	if not await _use(_page.carry, device) or _sent.size() != 4 or SmithToolModel.carried_id(_who) != 0:
 		return "The tool stayed in hand."
 	return _layout()

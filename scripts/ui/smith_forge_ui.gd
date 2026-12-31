@@ -505,6 +505,10 @@ func _send_tool(command: StringName, args: Array) -> void:
 
 func _fallback() -> Control:
 	if _setting_gem():
+		# The tools come first in the list, so this is the chosen tool, or the chosen stone without one.
+		for button: Button in _stones:
+			if button.button_pressed:
+				return button
 		return _tabs[2]
 	if _check:
 		return _tabs[1]
