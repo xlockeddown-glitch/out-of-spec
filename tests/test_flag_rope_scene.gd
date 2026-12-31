@@ -221,12 +221,15 @@ func test_the_card_and_its_keys_fit_beside_the_phone() -> String:
 func test_the_card_fits_at_nanas_chair() -> String:
 	var root := _tree.root
 	var window := [root.size, root.content_scale_size]
+	var away: bool = GameSettings.put_away()
 	var why := ""
 	for size: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720)]:
 		var guide := preload("res://tests/test_quest_guide.gd").new()
 		why = await guide._on_farm(func(farm: Node, _guide: QuestGuide) -> String:
 			root.size = size
 			root.content_scale_size = GameSettings.units_for(size)
+			if GameSettings.put_away():
+				GameSettings.toggle_phone()
 			Offers._done(GameState, EchoCase.QUEST_ID)
 			Offers._before_rope(GameState)
 			GameState.side_quests()
@@ -234,6 +237,8 @@ func test_the_card_fits_at_nanas_chair() -> String:
 			guide._stand(EchoCase.NANA_AT)
 			await guide._settle()
 			await _press_interact()
+			if not _tree.root.find_children("*", "FieldPhoneHUD", true, false).any(func(hud: Control) -> bool: return hud.is_visible_in_tree()):
+				return "The phone is not out."
 			var page := _card(farm)
 			if page == null:
 				return "The key did not open the card."
@@ -243,6 +248,8 @@ func test_the_card_fits_at_nanas_chair() -> String:
 			return _page_fits(page, "asked"))
 		root.size = window[0]
 		root.content_scale_size = window[1]
+		if GameSettings.put_away() != away:
+			GameSettings.toggle_phone()
 		if why != "":
 			return "%s: %s" % [size, why]
 	return ""
