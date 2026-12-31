@@ -706,6 +706,41 @@
       "sign_pair": "This is the right time.",
       "again": "Read from the top",
       "clock_hint": "Read the base clock"
+    },
+    "thousand_year_glow": {
+      "title": "Glows for a Thousand Years",
+      "intro": "FIZZ: The crew at Frostline says my lamps are too dim. That stings. I drew every star on that box myself!",
+      "claim": "FIZZ: I wrote GLOWS FOR A THOUSAND YEARS right on the front. I believed every word!",
+      "ask": "Ask about the lamps",
+      "away": "FIZZ: Look for the green lamps south of the dock at Frostline Base. I'll stay here by the radio.",
+      "tube": "FIZZ: No batteries! A little tritium sealed safely in glass makes them glow. They use it in watches and exit signs too.",
+      "near": "Stand by the box at the first green lamp south of the dock at Frostline Base.",
+      "inspect": "Check the path lamps",
+      "date": "Read the date on the tube",
+      "stamp": "The tube was made {age} years ago. When it was new, the meter read {new} lux.",
+      "stock": "FIZZ (radio): Oh, I bought those lamps as old stock. I never checked the date!",
+      "meter": "Read the meter beside the lamp",
+      "beside": "Beside the lamp, the meter reads {lit} lux.",
+      "cap": "Cover the lamp and read again",
+      "covered": "With the cap on, the meter still reads {cap} lux from the base.",
+      "clean": "How much light comes from the lamp alone?",
+      "total": "That includes light from the base. The cap blocks only the lamp.",
+      "subtract": "The base lights are on for both readings. Subtract the reading with the cap on.",
+      "lamp": "The lamp alone gives {now} lux. It gave {new} lux when it was new, {age} years ago.",
+      "halved": "The lamp gets half as bright over and over. How many years does each change take?",
+      "age": "That's the whole age of the tube. How many times did the light drop by half in that time?",
+      "divide": "Half of {new} is {mid}. Count the drops to {now} and divide the age by that count.",
+      "rate": "Every {half} years the light drops by half. At {min} lux you can still see the path.",
+      "lasts": "Starting at {now} lux today, how many more years until the lamp reaches {min} lux?",
+      "count": "The first bar is today. Count the gaps between bars and allow {half} years for each gap.",
+      "box": "FIZZ (radio): We can light the path for another {left} years! Which line would you put on my box?",
+      "years": "GLOWS FOR {whole} MORE YEARS",
+      "half": "HALF AS BRIGHT EVERY {half} YEARS",
+      "boots": "OUTLASTS YOUR BOOTS",
+      "end_years": "FIZZ (radio): I put a gold star around your {whole}! Now the crew knows when to order more. I'm proud of that box.",
+      "end_half": "FIZZ (radio): I drew your little bars under the new line! Now even I can tell how bright an old lamp will be.",
+      "end_boots": "FIZZ (radio): I drew my boots under your line, holes and all! That's my first box with a picture of something I've worn out.",
+      "again": "Read from the top"
     }
   },
   "big_tunnel": {
@@ -719,5 +754,9 @@
     "slip_min": 1,
     "sent_h": 9,
     "sent_m": 12
+  },
+  "glow": {
+    "age_years": 24.6, "new_lux": 640, "lit_lux": 180, "cap_lux": 20, "min_lux": 10,
+    "half_slip": 0.2, "lasts_slip": 1.0, "reach_m": 2.4
   }
 }

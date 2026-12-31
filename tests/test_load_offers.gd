@@ -398,6 +398,15 @@ static func _before_pim_map(farm: Node) -> void:
 	farm.zones_unlocked.append(OlympusDepth.ZONE)
 
 
+static func _before_glow(farm: Node) -> void:
+	_before_survey(farm)
+	_done(farm, FizzSurvey.ID)
+	farm.quest_state[FizzSurvey.ID].steps_done = FizzSurvey.STAGES.duplicate()
+	farm.side_state[FizzSurvey.ID].merge({"stage": "chosen", "pick": "four"}, true)
+	if not farm.lab_gate_open("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -467,6 +476,7 @@ func _cases() -> Array:
 		["the_wrong_green_stone", _before_wrong_stone, "chet_stage"],
 		["pims_big_tunnel", _before_pim_map, "somewhere_stage", "done"],
 		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
+		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
 	]
 
 

@@ -17,6 +17,7 @@ const ALSO: Dictionary[String, String] = {
 	"geralds_thirty": "main_farm",
 	"the_well_that_wandered": "number_nought number_nought_room",
 	"pims_big_tunnel": "main_farm olympus_hub ui/pim_map_ui",
+	"thousand_year_glow": "moon_hub",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -44,6 +45,7 @@ const BUILT: Dictionary[String, Array] = {
 		["sown_%s", "choose", ["all", "some"]], ["grown_%s", "card", ["all", "some"]], ["posy_%s", "_peas_target", ["all", "some"]]],
 	"the_well_that_wandered": [["see_%s", "build", ["mark", "tip", "shelf", "label", "chalk", "drum", "tank"]]],
 	"the_wrong_green_stone": [["buyer_%s", "done_line", ["lin", "bram", "rick", "roz"]]],
+	"thousand_year_glow": [["end_%s", "ending", ["years", "half", "boots"]]],
 }
 
 
