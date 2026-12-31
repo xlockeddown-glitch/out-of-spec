@@ -7,7 +7,7 @@ const ID := WrongStoneQuest.ID
 const HOST: String = GameState.HOST_PLAYER_ID
 const TRUE_STONES: Array[String] = ["tidestone", "watermelon_tourmaline", "duskglass", "peridot"]
 ## Answer, the stage it leads to.
-const TASKS: Array = [[100.0, "read"], [11.0, "checked"], [1001.0, "checked"], [2003.0, "checked"], [3001.0, "fixed"]]
+const TASKS: Array = [[100.0, "read"], [11.0, "checked"], [1002.0, "checked"], [2003.0, "checked"], [3001.0, "fixed"]]
 
 var net := preload("res://tests/test_burrow_coop.gd").new()
 
@@ -108,7 +108,7 @@ func test_each_wrong_answer() -> String:
 		var farm: Node = _offered()
 		var why: String = ""
 		for group: Array in [[0, [101.0, 102.0, 103.0, 104.0]], [1, [12.0, 13.0]],
-				[2, [1000.0, 1002.0]], [3, [2000.0, 2001.0]], [4, [3000.0, 3004.0]]]:
+				[2, [1000.0, 1001.0]], [3, [2000.0, 2001.0]], [4, [3000.0, 3004.0]]]:
 			farm.side_state = SideCase.clean()
 			if not _reach(farm, group[0]):
 				why = "Could not reach %d." % group[0]
