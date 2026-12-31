@@ -281,7 +281,7 @@ func test_a_quest_is_offered_only_when_its_gates_hold() -> String:
 		_quest("lab", wait, {}, { "lab_level": 2 }),
 		_quest("band", wait, {}, { "band": "Trusted" }),
 		_quest("skill", wait, {}, { "skill": { "id": "calibration", "level": 2 } }),
-		# The gate scales with the skill count (set for 7 skills): 1 earned level scales to 5 across 31 skills; Calibration 2 and Agronomy 5 open it below.
+		# The gate scales with the skill count (set for 7 skills): 1 earned level scales to 5 across 32 skills; Calibration 2 and Agronomy 5 open it below.
 		_quest("total", wait, {}, { "total_level": 1 }),
 		_quest("points", wait, {}, { "quest_points": 1 }),
 		_quest("both", wait, {}, { "lab_level": 2, "quest_done": ["first", "never"] }),
@@ -329,7 +329,7 @@ func _check_gates(gs: GameStateScript) -> String:
 	if QuestEngine.total_level(gs, GUEST) != 1:
 		return "Total level counts only earned levels."
 	if gs.quest_state.has("total"):
-		return "31 skills at level 1 must not open a total level gate early."
+		return "32 skills at level 1 must not open a total level gate early."
 	gs.give_skill_xp("agronomy", gs.xp_for_level(5), GUEST)
 	gs.update_quests(both)
 	if not gs.quest_state.has("total") or gs.quest_state.has("points"):
