@@ -23384,6 +23384,8 @@ func grit_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	grit_sieve = KnockStones.today(grit_sieve, turn.day)
 	grit_sieve.day = turn.day
 	var done: Dictionary = grit_sieve.get_or_add("done", {})
+	# Everyone can sift a heap, but the farm finds its stone once a day.
+	var first := not done.values().any(func(slots: Array) -> bool: return turn.slot in slots)
 	done.get_or_add(who, []).append(turn.slot)
 	var answer := {"ok": true, "ticket": ticket, "full": false, "good": good}
 	_grit_answers[who] = {"ticket": ticket, "picks": picks, "answer": answer}
@@ -23392,6 +23394,8 @@ func grit_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	var before := skill_xp("earthworks", who)
 	_award_xp("grit_" + turn.rarity, who)
 	answer.xp = skill_xp("earthworks", who) - before
+	if first and GritSieve.by_river(turn.at):
+		Gems.find(self, GritSieve.RIVER, GritSieve.heap_id(turn.at), who)
 	_walkers().mining_pose(who, "grit", KnockStones.pose_id(turn.at, MugCall.TIERS.find(turn.rarity)), "cheer")
 	grit_sieve_changed.emit()
 	return answer.duplicate()
@@ -23942,6 +23946,7 @@ func take_moon_find(find_id: String, layout_day: int, player_id: String = "") ->
 	if MoonDepth.is_deep_core(find, depth):
 		_award_xp("take_moon_core", who)  # counts for "Core for the Lab"
 	_prospect_xp(who, ProspectRules.find_activity(MoonDepth.ZONE, str(find.get("kind", "")), false, MoonDepth.is_deep_core(find, depth), skill_level("prospecting", who)), find_id)
+	Gems.find(self, MoonDepth.ZONE, find_id, who)
 	moon_finds_changed.emit()
 	return ""
 
@@ -23969,6 +23974,7 @@ func take_belt_find(find_id: String, layout_day: int, player_id: String = "") ->
 	add_credits(BeltDepth.reward_credits(depth))
 	_count_quest_action(who, FIND_PREFIX + BeltDepth.ZONE + ":" + str(belt_find.get("kind", "")))
 	_prospect_xp(who, ProspectRules.find_activity(BeltDepth.ZONE, str(belt_find.get("kind", "")), false, false, skill_level("prospecting", who)), find_id)
+	Gems.find(self, BeltDepth.ZONE, find_id, who)
 	belt_finds_changed.emit()
 	return ""
 

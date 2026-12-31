@@ -237,6 +237,8 @@ func test_cleaning_works_without_the_block() -> String:
 	return await _page([_stone("ruby")], func(page: GemCuttingUI, _root: Window) -> String:
 		GameState.owned_standards.erase(GemCutting.BLOCK_ID)
 		page._update()
+		if page._title.text != "Gem washing":
+			return "The title still says %s." % page._title.text
 		if page._tabs[1].visible or _words(page).contains("gauge"):
 			return "It talks about a gauge nobody has: " + _words(page)
 		page._view.sweep(9000.0)

@@ -225,5 +225,6 @@ static func finish(farm: Node, job: Dictionary, who: String, ticket: int, picks:
 		TradeRules._announce(farm, good)
 		answer.merge({"good": good, "full": false})
 	_answers(farm, job)[who] = answer.merged({"picks": picks})
+	Gems.find(farm, str(job.area), str(turn.slot), who)
 	farm.emit_signal(job.signal)
 	return answer.duplicate()

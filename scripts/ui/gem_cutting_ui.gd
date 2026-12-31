@@ -67,8 +67,7 @@ static func open_for(from: Node) -> bool:
 
 func _ready() -> void:
 	_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var owned: bool = GameState.is_in_service(GemCutting.ID)
-	_build(GROUP, "Gem wheel" if owned else "Gem washing", [["stones", "Work on a stone"], ["check", "Check the gauge"]], 290, 320)
+	_build(GROUP, _title_words(), [["stones", "Work on a stone"], ["check", "Check the gauge"]], 290, 320)
 
 
 func _build_middle(body: Control) -> void:
@@ -150,7 +149,7 @@ func _show_check() -> void:
 
 func _dress_stone(button: Button, row: Dictionary, selected: bool) -> void:
 	super(button, row, selected)
-	button.text = PlayerText.glue("%s\n%s%s" % [Gems.label(row), Gems.carats(row), GemCutting.state_words(row)])
+	button.text = PlayerText.glue(_stone_words(row, GemCutting.state_words(row)))
 
 
 static func _degrees(tenths: int) -> String:
@@ -195,7 +194,12 @@ func _stage() -> Stage:
 
 # --- What it shows ----------------------------------------------------------------
 
+static func _title_words() -> String:
+	return "Gem wheel" if GameState.is_in_service(GemCutting.ID) else "Gem washing"
+
+
 func _update() -> void:
+	_title.text = _title_words()  # A friend may buy the block while this is open.
 	if (_ground >= 0.0 or _setting >= 0) and _name() != _cut_as:
 		_off_the_wheel()
 	if _row().is_empty() or _sent != Gems.stamp(_row()):
