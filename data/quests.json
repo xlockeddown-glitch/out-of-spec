@@ -2652,7 +2652,7 @@
         {"id": "boxed", "text": "Choose a line for the new box with Fizz over the radio.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["boxed"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew just wrote back. They kept their gloves on through lunch! Thanks for testing them out there."}
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew just wrote back. Their hands were still warm at lunch! Thanks for testing the warmers out there."}
     }
   ],
   "keepsakes": [

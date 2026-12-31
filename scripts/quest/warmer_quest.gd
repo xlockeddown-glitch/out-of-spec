@@ -128,10 +128,10 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 					page.lines = [line("cold"), line("stopped")]
 					page.choices[3] = line("meter")
 		"ran":
-			page.lines = [line("stopped"), line("empty"), line("hours")]
+			page.lines = [line("empty"), line("hours")]
 			page.unit = "h"
 		"hours":
-			page.lines = [line("test"), line("cold"), line("empty"), line("time")]
+			page.lines = [line("compare"), line("time")]
 			page.action = &"side_answer"
 			page.choices = {MORE: line("more"), LESS: line("less"), OFF: line("off")}
 		"why":
