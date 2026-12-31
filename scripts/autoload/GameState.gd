@@ -13661,7 +13661,10 @@ func fuel_actor_near(player_id: String, rover_id: String) -> bool:
 	if at == null or not there is Vector3:
 		return false
 	if walkers.is_in_zone(player_id):
-		return rover_id == TUNNEL_ROVER and _flat_near(at, there, CoopWalkers.REACH_M)
+		# The same spot one depth up or down is not beside it.
+		var entry: Dictionary = walkers.in_zone[player_id]
+		return rover_id == TUNNEL_ROVER and entry["zone"] == rover_zone and entry["depth"] == rover_depth \
+			and _flat_near(at, there, CoopWalkers.REACH_M)
 	if not walkers.is_out_on_farm(player_id) or rover_is_away(rover_id):
 		return false
 	return _flat_near(at, there, CoopWalkers.REACH_M)
