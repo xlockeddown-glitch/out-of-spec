@@ -1,7 +1,7 @@
 extends Node3D
 ## The clear sleeve and its sample stay in place when the crew hangs up the bag.
 const Q := preload("res://scripts/quest/which_winter_quest.gd")
-const INK := Color("#34466A")
+const INK := Color8(52, 70, 106)
 const SNOW := Color("#EBFAFF")
 const FROST := Color("#89D9F4")
 const RED := Color("#D33A26")
