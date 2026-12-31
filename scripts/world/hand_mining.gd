@@ -347,9 +347,13 @@ static func problem(farm: Node, node: Dictionary, player_id: String) -> String:
 	return ""
 
 
+## Keeps the `ore` gem's chance piece on its own seeded stream.
+const ORE_GEM_SEED: int = 0x0986
+
+
 ## Final piece count for one hand-mined deposit, including any carried `ore` gem bonus
 ## clamped to available stock room so the displayed count and stock addition always match.
-static func yield_count(farm: Node, node: Dictionary, player_id: String, day: int = -1) -> int:
+static func yield_count(farm: Node, node: Dictionary, player_id: String, day: int = -1, spot: String = "") -> int:
 	var base: int = int(node.count)
 	if str(node.get("kind", "")) == "green":
 		return base
@@ -364,7 +368,8 @@ static func yield_count(farm: Node, node: Dictionary, player_id: String, day: in
 	var frac: float = exact - float(bonus)
 	if frac > 0.0:
 		var use_day: int = day if day >= 0 else GameClock.get_day_index()
-		var h: int = ZoneDepth.fold(int(farm.world_seed), [use_day, ZoneDepth.mix(str(node.id)), ZoneDepth.mix(player_id)])
+		var h: int = ZoneDepth.fold(ZoneDepth.fold(ORE_GEM_SEED, int(farm.world_seed)), use_day)
+		h = ZoneDepth.mix(ZoneDepth.mix(h, (spot if spot != "" else str(node.id)).hash()), player_id.hash())
 		var roll: float = float(h % 10000) / 10000.0
 		if roll < frac:
 			bonus += 1
@@ -381,8 +386,10 @@ static func suit_wear(farm: Node, player_id: String, base_wear: float) -> float:
 	return base_wear * maxf(factor, 0.0)
 
 
-static func award(farm: Node, node: Dictionary, player_id: String, great: bool = false, day: int = -1) -> int:
-	var count: int = yield_count(farm, node, player_id, day)
+## Pays one deposit and returns the pieces it gave. `spot` names the deposit where `node.id` is only its type (a seam).
+static func award(farm: Node, node: Dictionary, player_id: String, great: bool = false, day: int = -1, spot: String = "") -> int:
+	var who: String = farm._player(player_id)
+	var count: int = yield_count(farm, node, who, day, spot)
 	match node.reward:
 		"stone", "crystal_ore":
 			TradeRules._add(farm, node.reward, count, farm._player(player_id))
@@ -394,7 +401,7 @@ static func award(farm: Node, node: Dictionary, player_id: String, great: bool =
 		farm.cooking_changed.emit()
 		return count
 	# Wear emits workshop_changed once the seam, the stock and the XP are already written.
-	MechRules.wear(farm, "suit", suit_wear(farm, player_id, MechRules.SUIT_WEAR_PER_NODE))
+	MechRules.wear(farm, "suit", suit_wear(farm, who, MechRules.SUIT_WEAR_PER_NODE))
 	farm.workshop_changed.emit()
 	return count
 

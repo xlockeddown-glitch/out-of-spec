@@ -611,6 +611,7 @@ func copy_visit_to(other: WalkAreaState) -> void:
 	other.cold_used_s = cold_used_s
 	other.refills_used = refills_used
 	other.air_perk = air_perk
+	other.cold_perk = cold_perk
 	other.lamp_mult = lamp_mult
 	other.extra_refills = extra_refills
 	other.carrying = carrying

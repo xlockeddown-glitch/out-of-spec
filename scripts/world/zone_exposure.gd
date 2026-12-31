@@ -81,6 +81,11 @@ static func used(zone: String, since: float, now: float, share: float = 0.0) -> 
 	return reading.call(since, effective_now)
 
 
+## `used`, slowed by the gem in the tool `who` carries. The stored stamp never moves.
+static func used_by(farm: Node, who: String, zone: String, since: float, now: float) -> float:
+	return used(zone, since, now, Smithing.share(farm, who, gem_kind(zone)))
+
+
 ## True for a zone whose spent suit stops the host taking finds (not the Ice Caves').
 static func blocks_finds(zone: String) -> bool:
 	return _row(zone)["blocks"] == true
