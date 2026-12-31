@@ -267,3 +267,11 @@ func test_rules_without_their_own_check_refuse() -> String:
 		if bare.place_problem(null, "", "ask", act[0], act[1]) != SideCase.words("refused") or SideCase.words("refused") == "":
 			return "A quest without its own check lets '%s' through." % act[0]
 	return ""
+
+
+func test_pims_map_book() -> String:
+	for pick: String in PimMapQuest.PICKS:
+		var why := SideCase.problem({PimMapQuest.ID: {"stage": "named", "pick": pick}}, null)
+		if why != "":
+			return why
+	return "" if SideCase.problem({PimMapQuest.ID: {"stage": "asked", "pick": "rock"}}, null) != "" else "Early note."

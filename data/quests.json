@@ -2554,6 +2554,25 @@
           "check": "state_is", "state": "pucker_stage", "is": ["q7"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 150, "decor": "decor_lifeguard_chair", "phone": "I've sent you a lifeguard chair for the dome. Mind your head on the ceiling." }
+    },
+    {
+      "id": "pims_big_tunnel", "kind": "story", "giver": "pim", "title": "Pim's Map of the Big Tunnel", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "colder_said_the_robot"},
+      "offer": {"when": "zone_visited", "zone": "olympus_caves"},
+      "offer_line": "Can you help me map the big tunnel at Olympus? Come see me at the ship before I go hide!",
+      "steps": [
+        {"id": "asked", "text": "Borrow Pim's compass at the Quills' ship before he goes to the gallery.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["asked", "sighted", "found", "fixed", "named"]},
+        {"id": "sighted", "text": "Take six sights at the four chalk marks just inside the Olympus lava tube.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["sighted", "found", "fixed", "named"]},
+        {"id": "found", "text": "At any chalk mark in Olympus, tell Pim where the compass reads wrong.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["found", "fixed", "named"]},
+        {"id": "fixed", "text": "Give Pim the true bearing from Whale to Lunch at any chalk mark in Olympus.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["fixed", "named"]},
+        {"id": "named", "text": "At a chalk mark in Olympus, choose what Pim puts on the map at Whale.",
+          "check": "side_stage", "quest": "pims_big_tunnel", "is": ["named"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Our map is up by the way into the tube! I put both our names on it."}
     }
   ],
   "keepsakes": [

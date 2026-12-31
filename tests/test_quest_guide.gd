@@ -629,3 +629,10 @@ func _not_now(ui: QuestsUI) -> String:
 	GameSettings.set_show_the_way(false)
 	QuestPin.refresh()
 	return "" if _with_button(ui).is_empty() else "With Show the way off nothing is suggested."
+
+
+func test_pims_map_stays_in_olympus_after_the_ship() -> String:
+	for step: String in PimMapQuest.STAGES:
+		if QuestGuide.place_of(PimMapQuest.ID, step) != ("quill_ship" if step == "asked" else "olympus_pad"):
+			return "Lost the way at " + step
+	return ""

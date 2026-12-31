@@ -8,6 +8,14 @@ func stages() -> Array[String]:
 func picks(_stage: String) -> Array[String]:
 	return []
 
+## A crawl can still report its parent zone. Use the host's walker or live rover only on this hub floor.
+static func at_hub_stop(farm: Node, who: String, zone: String, stop: Vector3, reach: float) -> bool:
+	if farm.place_of(who) != zone or farm.depth_of(who) != 0 or farm.rover_zone != zone or farm.rover_depth != 0 \
+			or farm._walkers().is_in_area(who) or farm._in_transit.has(who):
+		return false
+	var at: Variant = farm.tunnel_actor(who)
+	return at != null and Vector2(at.x - stop.x, at.z - stop.z).length() <= reach
+
 ## Check the sender's walker, stage and task here. For a solved question return its result.
 func place_problem(_farm: Node, _who: String, _stage: String, _act: String, _arg: Variant) -> String:
 	return SideCase.words("refused")

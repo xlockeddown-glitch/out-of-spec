@@ -385,6 +385,11 @@ static func _before_wrong_stone(farm: Node) -> void:
 	_done(farm, "calibrating_chet")
 
 
+static func _before_pim_map(farm: Node) -> void:
+	_before_tune(farm)
+	farm.zones_unlocked.append(OlympusDepth.ZONE)
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -452,6 +457,7 @@ func _cases() -> Array:
 		["nana_says_its_in_tune", _before_tune, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
 		["the_wrong_green_stone", _before_wrong_stone, "chet_stage"],
+		["pims_big_tunnel", _before_pim_map, "somewhere_stage", "done"],
 	]
 
 

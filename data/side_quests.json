@@ -633,6 +633,41 @@
       "buyer_bram": "Bram",
       "buyer_rick": "Rick Stewart",
       "buyer_roz": "Roz Tandy"
+    },
+    "pims_big_tunnel": {
+      "title": "Pim's Map of the Big Tunnel",
+      "verb": "Ask Pim about his map",
+      "intro": "PIM: Mom says the Olympus tube is too hot for me. Will you take my compass? I can draw the map if you radio me the numbers!",
+      "marks": "PIM: I named the chalk marks Door, Boot, Whale and Lunch. I was hungry by the last one.",
+      "borrow": "Borrow the compass",
+      "lend": "PIM: Here you go! Start at Door, just inside the tube. At each mark, point the compass at the next one and back at the last one.",
+      "near": "Go to a chalk mark by the way into the Olympus tube.",
+      "use": "Check the compass at {mark}",
+      "read": "Take the sights at {mark}",
+      "one": "Take the sight at {mark}",
+      "next": "PIM (radio): I wrote those down. Can you try {mark} next?",
+      "ballast": "BALLAST (radio): Every number is close enough. I hope nobody was worried.",
+      "which": "PIM (radio): The two sights on each line should be {half} apart. At which mark is the compass wrong?",
+      "ends": "Door and Boot agree. The difference between {door} and {boot} is exactly {half}.",
+      "lunch": "Lunch can't change the sights between Boot and Whale. Those are already {gap} apart.",
+      "iron": "PIM (radio): Yes! There's iron in the rock at Whale. From Boot you got {out}, so looking back you should get {back}. You got {read}.",
+      "guess": "BALLAST (radio): I'd say about {guess}, which is nearly the same.",
+      "bearing": "PIM: Nearly? I need to draw the line! What's the true bearing from Whale to Lunch?",
+      "why": "At Whale both readings are {error} too high. Take {error} off {shown}, or count back {half} from {lunch}.",
+      "fixed": "PIM (radio): I got {true} too! Now what should I put on the map at Whale?",
+      "warning": "Compass doesn't work here",
+      "rock": "Iron in this rock",
+      "magnet": "Draw a whale with a magnet",
+      "warned": "PIM: I'll write it big enough to read from Boot. I tried it on Mom from across the kitchen!",
+      "explained": "PIM: I'll draw an arrow to the rock. Now the next kid can try a compass there and see why.",
+      "drawn": "PIM: I put the magnet in his mouth. He still has room for lunch!",
+      "board": "Read Pim's map",
+      "leg": "From and to", "forward": "Forward", "back": "Back"
     }
+  },
+  "big_tunnel": {
+    "marks": ["Door", "Boot", "Whale", "Lunch"],
+    "forward": [40, 95, 148], "back": [220, 283, 320], "guess": 150, "tolerance": 0.5,
+    "door_m": [-6.75, 16.5], "leg_m": 3.45, "reach_m": 1.65, "board_m": [-8, 21]
   }
 }
