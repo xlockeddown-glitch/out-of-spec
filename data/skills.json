@@ -563,7 +563,7 @@
       "milestones": [
         { "level": 10, "text": "You can make hoes, watering cans and pickaxes." },
         { "level": 30, "text": "You can make all four tools, including lanterns." },
-        { "level": 60, "text": "You have spent many hours at the forge, and it shows in your work." },
+        { "level": 60, "text": "Nothing new yet." },
         { "level": 99, "text": "Your certificates can carry the title Smithing 99." } ] },
     { "id": "trading", "display_name": "Trading", "scope": "player", "group": "Social", "training": [
       { "min_level": 1, "xp": 25, "source": "trade_sell_greens" },

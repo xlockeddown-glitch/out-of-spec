@@ -30,11 +30,12 @@ static func numbers() -> Dictionary:
 	return _data
 
 
-## The hardness straight out of the water, for the steel's real temperature.
+## The hardness straight out of the water, for the steel's real temperature. Steel quenched
+## below the full hardening heat never gets fully hard, so it stops at cold_hrc until full_from_c.
 static func quenched(celsius: float) -> float:
 	var book: Dictionary = _data.harden
 	var part: float = clampf((celsius - float(book.soft_c)) / (float(book.full_from_c) - float(book.soft_c)), 0.0, 1.0)
-	return lerpf(float(book.soft_hrc), float(book.full_hrc), part)
+	return float(book.full_hrc) if part >= 1.0 else lerpf(float(book.soft_hrc), float(book.cold_hrc), part)
 
 
 ## Tempering takes the same amount off any steel, up to the floor.
@@ -202,16 +203,19 @@ static func scrap(farm: Node, who: String, tool_id: int) -> String:
 	if farm.place_of(who) != ZonePresence.DOME:
 		return NOT_HERE
 	var book: Dictionary = _book(farm)
-	var row: Dictionary = book.tools[who].pop_at(at)
-	if book.tools[who].is_empty():
-		book.tools.erase(who)
-	var inputs: Dictionary = _data.kinds[row.kind].inputs
+	var inputs: Dictionary = _data.kinds[rows(farm, who)[at].kind].inputs
 	var share: float = float(_data.scrap_share)
 	var back: PackedStringArray = []
 	for id: String in inputs:
 		var got: int = floori(float(inputs[id]) * share)
 		if got > 0:
+			var full: String = TradeRules.room_problem(farm, id, got)
+			if full != "":
+				return full
 			back.append("%d %s" % [got, FabRules.material_name(id)])
+	var row: Dictionary = book.tools[who].pop_at(at)
+	if book.tools[who].is_empty():
+		book.tools.erase(who)
 	_move(farm, inputs, 1, share)
 	farm.gem_pouch_changed.emit()
 	return "%s You melted down the %s and got back %s." % [DONE, _name(row.kind), " and ".join(back)]
