@@ -123,6 +123,7 @@ if ! after=$(git status --porcelain --untracked-files=all) || [ "$after" != "${c
 	failed=1
 fi
 
+[ -z "${changes:-}" ] || echo "Note: there were uncommitted changes, so this result is not for the commit alone."
 echo "total $SECONDS s"
 if [ $failed -ne 0 ]; then echo "PREJOIN FAILED"; exit 1; fi
 echo "PREJOIN OK"
