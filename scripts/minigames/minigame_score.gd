@@ -289,7 +289,7 @@ static func grade_name(score: int) -> String:
 
 
 ## Shown when a score was sent and the host counted none.
-const NOT_COUNTED_TEXT: String = "Score not counted (not a key moment)."
+const NOT_COUNTED_TEXT: String = "This score doesn't count, because this calibration was not a key moment."
 ## Practice-swing text shared by every mini-game (section 7.5).
 const PRACTICE_TITLE_PREFIX: String = "PRACTICE: "
 const PRACTICE_HINT: String = "Practice round (no score). %s/Skip goes straight to the real round."
@@ -315,7 +315,7 @@ static func practice_result(score: int, base_result: String, is_practice: bool) 
 	return "%d of %d: %s%s" % [score, MAX_SCORE, grade_name(score).to_upper(), PRACTICE_RESULT_SUFFIX]
 
 
-## "Zero score 97 of 100: REFERENCE, as-left residual 40 % of standard." For
+## "Zero score 97 of 100: REFERENCE, as-left error 40 % of the usual." For
 ## Hold the Reading: "Hold score 97 of 100: REFERENCE, your share of the
 ## uncertainty 60 % smaller."
 static func result_text(score: int, game: String = SET_THE_ZERO) -> String:
@@ -328,7 +328,7 @@ static func result_text(score: int, game: String = SET_THE_ZERO) -> String:
 	if factor < 1.0 and hold:
 		gain = ", your share of the uncertainty %d %% smaller" % roundi((1.0 - factor) * 100.0)
 	elif factor < 1.0:
-		gain = ", as-left residual %d %% of standard" % roundi(factor * 100.0)
+		gain = ", as-left error %d %% of the usual" % roundi(factor * 100.0)
 	return "%s score %d of %d: %s%s." % [GAME_LABELS.get(game, "Zero"), score, MAX_SCORE, grade_name(score).to_upper(), gain]
 
 

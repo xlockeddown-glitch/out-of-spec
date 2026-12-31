@@ -81,7 +81,7 @@ func _ready() -> void:
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override(&"separation", 8)
 	glass.add_child(inner)
-	inner.add_child(ScopeTheme.label("A tagged instrument is out of use: it adds nothing to Drift Exposure, and what reads it waits.", DIM, 16)) # [PLACEHOLDER]
+	inner.add_child(ScopeTheme.label("A tagged instrument is out of use. It adds nothing to Drift Exposure, and anything that needs its readings has to wait.", DIM, 16)) # [PLACEHOLDER]
 	_scroll = ScrollContainer.new()
 	_scroll.name = &"InstrumentsScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

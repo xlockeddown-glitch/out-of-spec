@@ -70,7 +70,7 @@ static func lines(farm: Node, proposal: Dictionary) -> Array[String]:
 		"Expanded uncertainty U: %s (k = %s)" % [unit.format_value(proposal["expanded_uncertainty"], decimals).trim_prefix("+"),
 			SP811.number(proposal["k"], 0)],
 		"Standard: " + JigProposal.standard_text(farm, proposal),
-		"Read on day %s, settling from the hookup: %s" % [SP811.integer(floori(proposal["read_at"]) + 1), ",  ".join(looks)],
+		"Readings on day %s, first to last after the hookup: %s" % [SP811.integer(floori(proposal["read_at"]) + 1), ",  ".join(looks)],
 		"%s says: %s" % [JigProposal.grade_name(3 if proposal.has("look") else 2), str(proposal["verdict"]).to_upper()],
 	]
 	# Why the review plan brings this one, not what to think of it.

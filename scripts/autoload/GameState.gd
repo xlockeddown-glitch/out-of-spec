@@ -4716,7 +4716,7 @@ func _calibration_refusal(instrument_id: String, performed_by: String, by_robot:
 			"refused": true,
 			"standard_id": budget["standard_id"],
 			"tur": budget["tur"],
-			"reason": "TUR %s:1 is under the %s:1 floor. The standard is not good enough for this instrument." % [
+			"reason": "This standard is not good enough for this instrument. The TUR would be %s:1, and the bench needs at least %s:1." % [
 				SP811.number(budget["tur"], 1), SP811.number(CalUncertainty.tur_floor(), 0)],
 		}
 	if not budget.is_empty() and at_oirm.has(budget["standard_id"]):
@@ -8397,7 +8397,7 @@ func _robot_target_problem(robot_id: String, target: String, player_id: String) 
 		return "A robot never calibrates itself."
 	var budget: Dictionary = calibration_budget(target, player_id, true)
 	if not budget["clean"]:
-		return "With %s doing it, TUR %s:1 is under %s:1." % [robots[robot_id]["name"], SP811.number(budget["tur"], 1),
+		return "%s is not precise enough for this one. The TUR would be %s:1, and a robot needs at least %s:1." % [robots[robot_id]["name"], SP811.number(budget["tur"], 1),
 			SP811.number(CalUncertainty.tur_clean(), 0)]
 	return ""
 
@@ -8903,7 +8903,7 @@ func _update_interlock(robot_id: String) -> void:
 			robots_changed.emit()
 	elif not was_stopped:
 		robot["holding"] = true
-		post_phone("ROBOT: %s: %s out of tolerance. Holding." % [robot["name"], robot_bad_sensor_names(robot_id)])
+		post_phone("ROBOT: %s has stopped work: %s out of tolerance. Calibrate what is out and it starts again." % [robot["name"], robot_bad_sensor_names(robot_id)])
 		robots_changed.emit()
 
 
@@ -9009,7 +9009,7 @@ func _note_holdover_lapses(day: int) -> void:
 	for id: String in standard_ids():
 		var sensor: DriftingSensor = sensors[id]
 		if sensor.relay_disciplined and day == sensor.cal_due_day + 1:
-			post_phone("OIRM: %s out of lock too long. Its certificate has lapsed until it locks to the relay again." % instrument_name(id, true))
+			post_phone("OIRM: %s has been out of lock too long. Its certificate is not valid until it locks to the relay again." % instrument_name(id, true))
 			oirm_changed.emit()
 
 
@@ -11129,7 +11129,7 @@ func _receive_ice_core_returns(day: int) -> void:
 func _recall_and_post(standard_id: String, standard_error: float, since_day: int, certificate: String = "") -> void:
 	var flagged: Array[Dictionary] = recall(standard_id, standard_error, since_day, certificate)
 	if flagged.is_empty():
-		post_phone("RECALL: no further calibration made with the %s is suspect." % instrument_name(standard_id, true))  # [PLACEHOLDER]
+		post_phone("RECALL: no more calibrations made with the %s are suspect." % instrument_name(standard_id, true))  # [PLACEHOLDER]
 		return
 	post_phone("RECALL: %s made with the %s %s" % [_counted(flagged.size(), "calibration"), instrument_name(standard_id, true), _redo(flagged)])
 

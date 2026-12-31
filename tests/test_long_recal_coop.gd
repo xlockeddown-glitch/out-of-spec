@@ -57,7 +57,7 @@ func test_a_guest_does_the_whole_thing() -> String:
 		if farm.is_tagged(Recal.PROBE) or copy.tagged_instruments != farm.tagged_instruments:
 			return "What the guest left in use stays in use, on both."
 		var refused: Variant = _ask(guest, &"calibrate_at_bench", [Recal.HYGRO])
-		if not refused.get("refused", false) or not str(refused.reason).contains("Start higher."):
+		if not refused.get("refused", false) or not str(refused.reason).contains("Calibrate that one first."):
 			return "The guest's bench has the same order: %s" % [refused]
 		if RecoveryChain.phone_text(copy) != RecoveryChain.phone_text(farm) or RecoveryChain.refusal(copy, Recal.HYGRO) != str(refused.reason):
 			return "Both phones and both benches say the same."

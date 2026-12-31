@@ -493,8 +493,8 @@ func test_interlock_override_and_arm_happy_path_and_refusals() -> String:
 		var bad: DriftingSensor = GameState.get_sensor(SENSORS[1])
 		bad.error = bad.mpe * 1.5
 		ui.open()
-		if not _has_text(ui, "out of tolerance. Holding."):
-			problem = "Tripped sensor should show Holding status: %s" % [_row_texts(ui)]
+		if not _has_text(ui, "out of tolerance, so it has stopped work."):
+			problem = "Tripped sensor should show that it has stopped: %s" % [_row_texts(ui)]
 
 	# Refusal: no relay LOS prevents overriding (after 2nd press).
 	if problem == "":
