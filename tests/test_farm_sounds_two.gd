@@ -14,6 +14,8 @@ const BLANK: Dictionary = {
 const PEAK_LIMIT: float = 0.71
 ## Every command that has a sound: the sound, an answer that it worked, and a refusal.
 const HOOKS: Dictionary[StringName, Array] = {
+	&"gem_case_put": [&"gem", "", Gems.STALE_TEXT],
+	&"gem_case_take": [&"gem", "", Gems.STALE_TEXT],
 	&"plant_crop": [&"plant", "", "Till the soil first."],
 	&"hydro_plant": [&"plant", "", "No."],
 	&"harvest_crop": [&"harvest", { "crop_id": SEED }, {}],

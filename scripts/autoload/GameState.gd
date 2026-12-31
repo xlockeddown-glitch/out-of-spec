@@ -585,6 +585,10 @@ signal gem_notice(words: String)
 ## lost to a full pouch, so a guest can be told }. A cleaned stone also has clean, and a cut stone
 ## has cut_tenths and cut_grade. Host-run, saved (SAVED_LATER: an old save loads {}).
 var gem_state: Dictionary = {}
+## Saved and synced in gem_state so both sides of a swap travel together.
+var gem_case: Dictionary:
+	get:
+		return gem_state.get(GemCase.KEY, {})
 ## This screen's pouch size and missed count already told.
 var _gem_seen: Vector2i = Vector2i.ZERO
 var hullabaloo_finds_taken: Dictionary = {}
@@ -2117,6 +2121,14 @@ func cut_gem(index: int, row_seen: String, style: String, setting: int, polish: 
 	return GemCutting.cut_gem(self, _player(player_id), index, row_seen, style, setting, polish)
 
 
+func gem_case_put(gem_stamp: String, player_id: String = "") -> String:
+	return GemCase.put(self, _player(player_id), gem_stamp)
+
+
+func gem_case_take(gem_id: String, row_stamp: String, player_id: String = "") -> String:
+	return GemCase.take(self, _player(player_id), gem_id, row_stamp)
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -2550,7 +2562,7 @@ const NOT_SAVED: Array[String] = [
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_walk_m_left", "_drive_m_left",  # Views into _travel_m_left.
-	"_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
+	"gem_case", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
