@@ -55,6 +55,7 @@ static func line(key: String) -> String:
 
 
 func _ready() -> void:
+	add_to_group(PhoneZoom.GROUP)
 	name = "LongRecal"
 	theme = ScopeTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
