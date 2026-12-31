@@ -1823,6 +1823,20 @@
     "triangle_budget": 4000,
     "byte_budget": 200000
   },
+  "gem_rough_alexandrite": {"root": "gem_rough_alexandrite", "parts": ["body"], "min": [-1.152686, 0.0, -0.546347], "max": [1.152686, 2.5, 0.546347], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_cats_eye": {"root": "gem_rough_cats_eye", "parts": ["body"], "min": [-1.25, 0.0, -0.894201], "max": [1.25, 1.612234, 0.894201], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_duskglass": {"root": "gem_rough_duskglass", "parts": ["body"], "min": [-1.25, 0.0, -0.872479], "max": [1.25, 2.24653, 0.872479], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_dustrose": {"root": "gem_rough_dustrose", "parts": ["body"], "min": [-1.25, 0.0, -0.876608], "max": [1.25, 2.275662, 0.876608], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_emberheart": {"root": "gem_rough_emberheart", "parts": ["body"], "min": [-1.25, 0.0, -0.865134], "max": [1.25, 1.983926, 0.865134], "sha256": null, "glowing_materials": ["glow"], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_emerald": {"root": "gem_rough_emerald", "parts": ["body"], "min": [-0.977663, 0.0, -0.799278], "max": [0.977663, 2.5, 0.799278], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_frostlight": {"root": "gem_rough_frostlight", "parts": ["body"], "min": [-1.25, 0.0, -0.785721], "max": [1.25, 2.372714, 0.785721], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_opal": {"root": "gem_rough_opal", "parts": ["body"], "min": [-1.25, 0.0, -0.958807], "max": [1.25, 2.104882, 0.958807], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_peridot": {"root": "gem_rough_peridot", "parts": ["body"], "min": [-1.25, 0.0, -0.893197], "max": [1.25, 2.121998, 0.893197], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_ringlight": {"root": "gem_rough_ringlight", "parts": ["body"], "min": [-1.25, 0.0, -1.045166], "max": [1.25, 1.987057, 1.045166], "sha256": null, "glowing_materials": ["glow"], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_ruby": {"root": "gem_rough_ruby", "parts": ["body"], "min": [-1.25, 0.0, -1.032218], "max": [1.25, 2.191856, 1.032218], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_star_sapphire": {"root": "gem_rough_star_sapphire", "parts": ["body"], "min": [-1.071418, 0.0, -0.95255], "max": [1.071418, 2.5, 0.95255], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_tidestone": {"root": "gem_rough_tidestone", "parts": ["body"], "min": [-1.25, 0.0, -0.976421], "max": [1.25, 2.11642, 0.976421], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_rough_watermelon_tourmaline": {"root": "gem_rough_watermelon_tourmaline", "parts": ["body"], "min": [-1.225845, 0.0, -1.25], "max": [1.225845, 1.592134, 1.25], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
   "geodesic_lab": {
     "root": "geodesic_lab",
     "parts": [
