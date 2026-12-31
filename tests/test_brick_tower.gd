@@ -194,7 +194,7 @@ func test_everyone_has_something_to_say_at_every_stage() -> String:
 	return "" if heard.size() == 36 else "%d lines." % heard.size()
 
 
-func test_the_people_talk_and_turn_to_a_visitor() -> String:
+func test_talking_again_brings_the_next_line() -> String:
 	return await _in_town(func(town: WalkAreaScene) -> String:
 		for who: String in H.PEOPLE:
 			for nth: int in 2:
