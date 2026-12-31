@@ -147,7 +147,7 @@ static func forge(farm: Node, who: String, kind: String, harden_at: int, temper_
 	book.next = int(book.next) + 1
 	book.tools.get_or_add(who, []).append(row)
 	_xp(farm, spec.source, shape, who)
-	farm.smith_changed.emit()
+	farm.gem_pouch_changed.emit()
 	return "Your new %s is finished. %s" % [_name(kind), FINISHED]
 
 
@@ -170,7 +170,7 @@ static func reforge(farm: Node, who: String, tool_id: int, harden_at: int, tempe
 	if count < int(_data.reforge_xp_per_day):
 		book.reforged[who] = {"day": today, "count": count + 1}
 		_xp(farm, _data.reforge_source, shape, who)
-	farm.smith_changed.emit()
+	farm.gem_pouch_changed.emit()
 	return "Your %s has been through the forge again. %s" % [_name(row.kind), FINISHED]
 
 
@@ -191,7 +191,7 @@ static func give(farm: Node, who: String, tool_id: int, to_player: String) -> St
 	if book.tools[who].is_empty():
 		book.tools.erase(who)
 	book.tools.get_or_add(to_player, []).append(row)
-	farm.smith_changed.emit()
+	farm.gem_pouch_changed.emit()
 	return "%s %s has your %s now." % [DONE, CoopUI.player_name(to_player, farm), _name(row.kind)]
 
 
@@ -213,7 +213,7 @@ static func scrap(farm: Node, who: String, tool_id: int) -> String:
 		if got > 0:
 			back.append("%d %s" % [got, FabRules.material_name(id)])
 	_move(farm, inputs, 1, share)
-	farm.smith_changed.emit()
+	farm.gem_pouch_changed.emit()
 	return "%s You melted down the %s and got back %s." % [DONE, _name(row.kind), " and ".join(back)]
 
 
@@ -221,7 +221,7 @@ static func forget(farm: Node, who: String) -> void:
 	var book: Dictionary = farm.gem_state.get(KEY, {})
 	var had: bool = book.get("tools", {}).erase(who)
 	if book.get("reforged", {}).erase(who) or had:
-		farm.smith_changed.emit()
+		farm.gem_pouch_changed.emit()
 
 
 ## Why the saved smith's book cannot load, or "". A farm without one is fine.

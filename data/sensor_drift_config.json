@@ -581,7 +581,7 @@
       "max_permissible_error": 8.0,
       "as_left_residual": 0.5,
       "resolution": 1.0,
-      "display_decimals": 0,
+      "display_decimals": 1,
       "calibrated_by": "melting_points",
       "bench_minutes": 30,
       "_note": "Slice 977 [PLACEHOLDER]: the thermometer at the smith's forge, read to 1 degree. Drift takes it to its MPE in about 10 days. It comes with its set. What a wrong reading does to steel: scripts/systems/smithing.gd, data/smithing.json."

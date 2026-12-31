@@ -18,6 +18,10 @@ const KNOWN_GAPS_CAP: int = 1
 ## A control goes through, or gives the one answer listed here: the command's own next check,
 ## which it only reaches once the host's place or distance check has let the guest past.
 const CONTROL_RESULTS: Dictionary = {
+	"Your new hoe is finished. Its hardness can be tested later.": [&"forge_tool"],
+	"Your hoe has been through the forge again. Its hardness can be tested later.": [&"reforge_tool"],
+	"Done. HOST has your hoe now.": [&"give_tool"],
+	"Done. You melted down the hoe and got back 1 stone.": [&"scrap_tool"],
 	"The stone is now 1.8 carats. The cut is brilliant.": [
 		&"cut_gem"],
 	"Take a closer look first.": [
@@ -1422,6 +1426,7 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 			farm.stone = 1000
 			farm.tier1_unlocked = true
 			farm.lab_xp = 100000000
+			farm.player_places[Farm.HOST_PLAYER_ID] = [ZonePresence.DOME, 0]
 			if not farm.is_in_service(Smithing.ID):
 				farm.buy_standard(Smithing.STANDARD_ID)
 				farm.calibrate(Smithing.ID)

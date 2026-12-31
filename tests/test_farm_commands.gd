@@ -8,6 +8,8 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const NO_SCREEN_YET: Array[StringName] = [
 	# Slice 375 part 1: part 2 wires the farm scene and pump UI.
 	&"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter",
+	# The forge's screen comes in a later step.
+	&"forge_tool", &"reforge_tool", &"give_tool", &"scrap_tool",
 ]
 ## Sent by the side quests' reading card, which gets the action from its quest (slice 600).
 const THROUGH_THE_CARD: Array[StringName] = [&"side_step", &"side_read", &"side_answer", &"side_choose"]

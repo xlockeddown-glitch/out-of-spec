@@ -581,7 +581,6 @@ var chimes: Dictionary = {}
 signal curios_changed
 signal gem_pouch_changed
 signal gem_notice(words: String)
-signal smith_changed
 ## Player id -> { "stones": rough stones { gem, carat_tenths, clarity, place, day }, "missed": stones
 ## lost to a full pouch, so a guest can be told }. A cleaned stone also has clean, and a cut stone
 ## has cut_tenths and cut_grade. Host-run, saved (SAVED_LATER: an old save loads {}).

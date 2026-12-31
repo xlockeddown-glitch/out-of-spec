@@ -136,7 +136,6 @@ const SHOWN_BY: Dictionary = {
 	&"lamps_changed": ["lamp_strings"],
 	&"curios_changed": ["hullabaloo_finds_taken", "curios", "boasts"],
 	&"gem_pouch_changed": ["gem_state"],
-	&"smith_changed": ["gem_state"],
 	&"house_changed": ["house_state", "decor_found"],
 	&"rover_place_changed": ["rover_zone", "rover_depth", "rover_epoch", "trip_on_foot", "rover_lent", "rover_lent_from", "zones_unlocked"],
 	&"rovers_changed": ["rover_owners"],

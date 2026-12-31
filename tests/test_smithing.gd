@@ -299,3 +299,21 @@ func test_a_guest_forges_and_hands_over() -> String:
 		_now += 1000000
 		_host_sync.tick(_now)
 		return "" if _both(func() -> bool: return copy.smith_tools == gs.smith_tools) else "The tools did not reach the guest.")
+
+
+func test_a_farm_without_it_has_no_new_chore() -> String:
+	return _with(func(gs: GameStateScript) -> String:
+		while GameClock.get_day_index() < 60:
+			GameClock.elapsed_days += 1.0
+			gs._on_time_advanced(1.0)
+		if gs.is_in_service(Smithing.ID) or Smithing.STANDARD_ID in gs.standard_ids():
+			return "It came into service by itself."
+		gs.audit_grace_used = true
+		gs._run_audit(60)
+		for line: Dictionary in gs.audit_log[-1]["lines"]:
+			if line["instrument_id"] in [Smithing.ID, Smithing.STANDARD_ID]:
+				return "The audit looked at %s." % line["instrument_id"]
+		for line: String in gs.phone_log:
+			if line.containsn("forge thermometer") or line.containsn("melting point"):
+				return "The phone said: " + line
+		return "", false)
