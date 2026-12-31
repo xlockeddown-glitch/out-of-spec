@@ -403,6 +403,13 @@ static func _before_rope(farm: Node) -> void:
 	farm.zones_unlocked.append(PolarDepth.ZONE)
 
 
+static func _before_winter(farm: Node) -> void:
+	_before_watches(farm)
+	_done(farm, WatchesQuest.ID)
+	farm.side_state[WatchesQuest.ID].merge({"stage": "chosen", "pick": "card", "wait_until": 2.0}, true)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -473,6 +480,7 @@ func _cases() -> Array:
 		["pims_big_tunnel", _before_pim_map, "somewhere_stage", "done"],
 		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
 		["a_hands_width", _before_rope, "somewhere_stage", "done"],
+		["which_winter", _before_winter, "beds_stage", "settled"],
 	]
 
 

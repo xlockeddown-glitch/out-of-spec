@@ -286,3 +286,10 @@ func test_pims_map_book() -> String:
 		if why != "":
 			return why
 	return "" if SideCase.problem({PimMapQuest.ID: {"stage": "asked", "pick": "rock"}}, null) != "" else "Early note."
+
+
+func test_winter_stages() -> String:
+	var rule := SideCase.rules("which_winter")
+	if rule == null or rule.stages() != ["asked", "counted", "checked", "why", "dated", "opened"]:
+		return "Wrong winter stages."
+	return ""

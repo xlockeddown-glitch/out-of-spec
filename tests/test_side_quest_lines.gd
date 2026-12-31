@@ -18,6 +18,7 @@ const ALSO: Dictionary[String, String] = {
 	"the_well_that_wandered": "number_nought number_nought_room",
 	"pims_big_tunnel": "main_farm olympus_hub ui/pim_map_ui",
 	"a_hands_width": "polar_hub",
+	"which_winter": "polar_hub",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -47,6 +48,7 @@ const BUILT: Dictionary[String, Array] = {
 	"the_wrong_green_stone": [["buyer_%s", "done_line", ["lin", "bram", "rick", "roz"]]],
 	"a_hands_width": [["tied_%s", "card", ["knot", "pompom", "pocket"]],
 		["%s", "card", ["knot", "pompom", "pocket"]]],
+	"which_winter": [["end_%s", "card", ["read", "sealed", "weekly"]], ["%s", "card", ["read", "sealed", "weekly"]]],
 }
 
 

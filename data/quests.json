@@ -2611,6 +2611,27 @@
           "check": "side_stage", "quest": "a_hands_width", "is": ["tied"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I can see the flags in all that snow. Come by for tea when you're home."}
+    },
+    {
+      "id": "which_winter", "kind": "story", "giver": "philippa", "title": "Which Winter", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
+      "offer": {"when": "zone_visited", "zone": "polar_caps"},
+      "offer_line": "Winifred says she wrote back once. Would you mind checking something for me at the pole?",
+      "steps": [
+        {"id": "asked", "text": "Ask Philippa in the Quiet House lounge about her sister's letter.",
+          "check": "side_stage", "quest": "which_winter", "is": ["asked", "counted", "checked", "why", "dated", "opened"]},
+        {"id": "counted", "text": "Count the lines above the bag in the tall tube by the Polar Caps core rack.",
+          "check": "side_stage", "quest": "which_winter", "is": ["counted", "checked", "why", "dated", "opened"]},
+        {"id": "checked", "text": "Count down to the thick storm line and check the log beside the tube.",
+          "check": "side_stage", "quest": "which_winter", "is": ["checked", "why", "dated", "opened"]},
+        {"id": "why", "text": "Explain why the count puts the storm too far back.",
+          "check": "side_stage", "quest": "which_winter", "is": ["why", "dated", "opened"]},
+        {"id": "dated", "text": "Work out how many winters ago the bag fell.",
+          "check": "side_stage", "quest": "which_winter", "is": ["dated", "opened"]},
+        {"id": "opened", "text": "Ask Philippa by radio how she'd like her letter delivered.",
+          "check": "side_stage", "quest": "which_winter", "is": ["opened"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you, dear. I owe my sister an apology. I've written it down so she can frame it."}
     }
   ],
   "keepsakes": [

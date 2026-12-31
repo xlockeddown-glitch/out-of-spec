@@ -648,3 +648,10 @@ func test_pims_map_stays_in_olympus_after_the_ship() -> String:
 		if QuestGuide.place_of(PimMapQuest.ID, step) != ("quill_ship" if step == "asked" else "olympus_pad"):
 			return "Lost the way at " + step
 	return ""
+
+
+func test_philippas_mailbag() -> String:
+	for step: String in ["asked", "counted", "checked", "why", "dated", "opened"]:
+		if QuestGuide.place_of("which_winter", step) != ("quiet_house_door" if step == "asked" else "polar_pad"):
+			return "Lost the mailbag at " + step
+	return ""
