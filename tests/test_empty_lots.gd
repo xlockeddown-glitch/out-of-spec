@@ -10,11 +10,11 @@ func test_clear_ground() -> String:
 	for world_seed: int in SEEDS:
 		for cell: Vector2i in Lots.cells():
 			var why := Structures.bare_ground_problem(cell, world_seed)
-			if why != Lots.KEEP or lanes.has(cell):
+			if why != Lots.keep_text(cell) or lanes.has(cell):
 				return "Seed %d at %s has a lane or obstruction %s" % [world_seed, cell, why]
-			if Structures.problem(cell, "fence", 0, {}, {}, [], {}, world_seed, [], 99) != Lots.KEEP:
+			if Structures.problem(cell, "fence", 0, {}, {}, [], {}, world_seed, [], 99) != Lots.keep_text(cell):
 				return "Fence allowed at %s" % cell
-			if GameState.dig_problem(cell) != Lots.KEEP or StonePieces.problem(cell, StonePieces.PAD, {}, [], {}, world_seed) != Lots.KEEP:
+			if GameState.dig_problem(cell) != Lots.keep_text(cell) or StonePieces.problem(cell, StonePieces.PAD, {}, [], {}, world_seed) != Lots.keep_text(cell):
 				return "Digging or paving allowed at %s" % cell
 	for box: Rect2 in Lots.footprints().values():
 		var low := INF
@@ -26,8 +26,9 @@ func test_clear_ground() -> String:
 				var height := Terrain.height(at, {}, true)
 				low = minf(low, height)
 				high = maxf(high, height)
+		# The circus tank is round and its wall goes into the ground: test_circus_tank checks the height along it.
 		# The east house sits on a raised base. Check its full depth in test_more_lots.
-		var limit := 1.3 if box == Lots.ground("east_lot") else 0.4
+		var limit := 1.3 if box == Lots.ground("east_lot") else (INF if box == CircusFront.footprint() else 0.4)
 		if high - low > limit: return "Ground too uneven at %s" % box
 		for key: String in NpcRounds.ids():
 			var points := NpcRounds.route_points(key)

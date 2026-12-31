@@ -7,6 +7,7 @@ const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
 const First := preload("res://tests/test_barrel_case.gd")
 const Lots := preload("res://scripts/world/empty_lots.gd")
+const Before: GDScript = preload("res://tests/helpers/before_circus.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const SEEDS: Array[int] = [1, 7, 42, 99, 357, 765, 1234, 2043, 424242]
 var foot: Rect2 = CircusFront.footprint()
@@ -99,6 +100,55 @@ func test_no_seed_puts_anything_there_and_nothing_else_moves() -> String:
 	paths._enter_world(was)
 	_forget(paths)
 	return why if why != "" or hidden > 0 else "No seed ever put anything here, so this shows nothing."
+
+
+func _finds(day: int) -> Array[Array]:
+	var out: Array[Array] = []
+	var forage: Dictionary = {"find": Forage.layout(GameState.world_seed, day), "early find": Forage.layout(GameState.world_seed, day, true)}
+	for name: String in forage:
+		var at: Array = []
+		for group: Array in forage[name].values():
+			for row: Dictionary in group:
+				at.append(row.at)
+		out.append([name, at])
+	out.append(["old shape", OldShapes.sites(GameState.world_seed, day)])
+	out.append(["nail", SurveyNails.spots(GameState, day)])
+	out.append(["stone", KnockStones.spots(GameState.world_seed, day)])
+	return out
+
+
+## A day's finds are drawn from the ground that is left: as many as before, none of them on the tank,
+## and nobody loses a way through to anywhere else.
+func test_daily_finds_keep_off_the_tank() -> String:
+	var was: int = GameState.world_seed
+	GameState.new_farm()
+	var bad: PackedStringArray = []
+	for world: int in [0, 7, 384]:
+		GameState.world_seed = world
+		Before.place(Before.AWAY)
+		var before: Array[Array] = []
+		for day: int in 12:
+			before.append_array(_finds(day))
+		var open: Dictionary[Vector2i, bool] = SurveyNails.paths(GameState).duplicate()
+		Before.place(foot)
+		var after: Array[Array] = []
+		for day: int in 12:
+			after.append_array(_finds(day))
+		for i: int in after.size():
+			if after[i][1].size() != before[i][1].size() or after[i][1].is_empty():
+				bad.append("seed %d %s: %d, not %d" % [world, after[i][0], after[i][1].size(), before[i][1].size()])
+			for at: Vector2 in after[i][1]:
+				if CircusFront.covers(at, 0.0):
+					bad.append("seed %d %s on the tank at %s" % [world, after[i][0], at])
+		if not before.any(func(row: Array) -> bool: return row[1].any(func(at: Vector2) -> bool: return CircusFront.covers(at, 0.0))) and world == 7:
+			bad.append("seed 7 has nothing under the tank, so this says nothing")
+		var left: Dictionary[Vector2i, bool] = SurveyNails.paths(GameState)
+		for cell: Vector2i in open:
+			if not left.has(cell) and not CircusFront.covers((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M, 4.0):
+				bad.append("seed %d no way to %s" % [world, cell])
+	GameState.world_seed = was
+	Before.place(foot)
+	return ", ".join(bad.slice(0, 8))
 
 
 func test_an_old_farm_gets_back_what_it_built_there() -> String:
