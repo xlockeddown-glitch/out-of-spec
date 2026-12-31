@@ -244,6 +244,12 @@ func _ready() -> void:
 		_torch.visible = false
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 		NumberNoughtRoom.build(self)
+	if area.id == AquiferCrawl.ID:
+		HairbreadthRoom.build_arch(self)
+	if area.id == Hairbreadth.ID:
+		_torch.visible = false
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+		HairbreadthRoom.build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:
@@ -642,7 +648,7 @@ func refresh() -> void:
 		click.collision_layer = 8 if click.enabled else 0
 		click.visible = click.enabled
 		if node.kind == "green":
-			click.visible = state.is_thrown(node.breaker)
+			click.visible = state.powered(node.breaker)
 			click.get_node("Plant").visible = click.enabled
 			click.get_node("Sprout").visible = not click.enabled
 		else:
@@ -1810,9 +1816,10 @@ func _build_props() -> void:
 	for node: Dictionary in area.nodes:
 		var at := area.cell_to_world(node.cell)
 		if node.kind == "green":
-			var plant := _click(at, "[%s] Pick %s" % [Controls.prompt(&"interact"), node.display_name.to_lower()], _on_deposit.bind(node), "deposit:" + node.id)
+			var plant := _click(at, "[%s] %s %s" % [Controls.prompt(&"interact"), node.get("verb", "Pick"), node.display_name.to_lower()], _on_deposit.bind(node), "deposit:" + node.id)
+			var draw: Callable = HairbreadthArt.loose if node.reward == Hairbreadth.BRICK else ColonyRuin.plant
 			for part: String in ["Plant", "Sprout"]:
-				RoundKit.node(plant, part, part + node.id, ColonyRuin.plant.bind(node, part == "Sprout"), Vector3.DOWN * 0.82)
+				RoundKit.node(plant, part, part + node.id, draw.bind(node, part == "Sprout"), Vector3.DOWN * (0.82 if draw == ColonyRuin.plant else 0.97))
 			deposit_clicks[node.id] = plant
 			continue
 		var click := _click(at, "Mine %s · Hand Mining %d" % [node.display_name, int(node.min_level)], _on_deposit.bind(node), "deposit:" + str(node.id))
