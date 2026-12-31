@@ -1,7 +1,6 @@
 {
  "data/character_nana.json | choice over 36 characters | How did you know which wall was fibbing?": 1,
  "data/lab_handbook.json | plain meaning over 140 characters | Comparing an instrument with a standard whose value and unce... #ac725f3e": 1,
- "data/lab_handbook.json | plain meaning over 140 characters | How closely repeated readings agree when nothing is changed:... #856db6fe": 1,
  "scripts/autoload/GameState.gd | em-dash in a text": 1,
  "scripts/dome/certificate_wall.gd | em-dash in a text": 1,
  "scripts/main_farm.gd | em-dash in a text": 2,

@@ -167,7 +167,7 @@ func test_a_reading_adjusts_nothing_and_matches_the_record() -> String:
 			return "U and the MPE come from the robot's budget: %s" % proposal
 		if proposal["verdict"] != CalUncertainty.PASS or not JigProposal.tells(gs, proposal).is_empty():
 			return "A plain pass is right: %s" % proposal
-		if _said(gs, "JIG-2 (Trellis TR-1): Proposal 1. Rover Tire Gauge. PASS.") != 1:
+		if _said(gs, "JIG-2 (Trellis TR-1): My result for the Rover Tire Gauge is PASS. This is proposal 1.") != 1:
 			return "One phone line: %s" % [gs.phone_log.slice(-2)]
 		_tick(gs, 7.02)
 		if gs.robot_proposals[ROBOT]["number"] != 1:
@@ -236,7 +236,7 @@ func test_guard_band_cause() -> String:
 			return "A rejection writes no record."
 		if gs.skill_xp("calibration") != xp + int(DataManager.get_record(&"skills", JigProposal.REJECTION_XP, "xp_sources")["xp"]):
 			return "Catching it earns its XP."
-		if _said(gs, "It was a good rejection.") != 1 or gs.robot_proposals[ROBOT]["state"] != JigProposal.READING:
+		if _said(gs, "You were right to reject that one.") != 1 or gs.robot_proposals[ROBOT]["state"] != JigProposal.READING:
 			return "It says so and reads again."
 		_tick(gs, 7.02)
 		if gs.robot_proposals[ROBOT]["state"] != JigProposal.READING:
@@ -257,7 +257,7 @@ func test_accepting_a_guard_band_pass_records_what_is_true() -> String:
 		var fines: int = gs.credits
 		if _answer(gs, true) != "" or gs.cal_log.back()["result"] != CalUncertainty.INDETERMINATE or gs.credits != fines:
 			return "The record has the real result, and nothing else is charged: %s" % gs.cal_log.back()
-		return "" if _said(gs, "The record says INDETERMINATE. My card said PASS.") == 1 else "It says so: %s" % [gs.phone_log.slice(-3)])
+		return "" if _said(gs, "The record says INDETERMINATE, but my card said PASS,") == 1 else "It says so: %s" % [gs.phone_log.slice(-3)])
 
 
 func test_a_worn_robot_reads_too_early() -> String:
@@ -294,7 +294,7 @@ func test_a_standard_that_lapsed_after_the_reading() -> String:
 		_answer(gs, false)
 		var count: int = gs.cal_log.size()
 		_tick(gs, 8.2)
-		if not gs.robot_proposals.is_empty() or gs.cal_log.size() != count or _said(gs, "I decline to propose.") != 1:
+		if not gs.robot_proposals.is_empty() or gs.cal_log.size() != count or _said(gs, "I will not make a proposal.") != 1:
 			return "Rejected, it declines to read against it: %s" % [gs.phone_log.slice(-3)]
 		return "")
 
@@ -344,7 +344,7 @@ func test_an_old_number_never_answers_a_new_card() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		_propose(gs, 0.4)
 		_answer(gs, false, GUEST)
-		if _said(gs, "No feelings were recorded") != 1:
+		if _said(gs, "My feelings are not hurt") != 1:
 			return "A needless rejection costs time and no more: %s" % [gs.phone_log.slice(-2)]
 		_tick(gs, 7.05)
 		if gs.answer_jig_proposal(ROBOT, 1, true, HOST) == "" or gs.robot_proposals[ROBOT]["number"] != 2:
@@ -375,10 +375,10 @@ func test_it_is_withdrawn_when_it_no_longer_stands() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		_propose(gs, 0.4)
 		gs.calibrate(TARGET, GUEST)
-		if not JigProposal.open_one(gs, ROBOT).is_empty() or _answer(gs, true) == "" or _said(gs, "A human calibrated the Rover Tire Gauge first.") != 1:
+		if not JigProposal.open_one(gs, ROBOT).is_empty() or _answer(gs, true) == "" or _said(gs, "a human calibrated the Rover Tire Gauge first.") != 1:
 			return "Calibrated by hand, the proposal goes, and says so once: %s" % [gs.phone_log.slice(-3)]
 		_tick(gs, 7.03)
-		if _said(gs, "A human calibrated") != 1 or not gs.robot_proposals.is_empty():
+		if _said(gs, "a human calibrated") != 1 or not gs.robot_proposals.is_empty():
 			return "Once."
 		JigProposal.read(gs, ROBOT, TARGET, HOST)
 		var standard_id: String = gs.get_sensor(TARGET).calibrated_by
@@ -395,7 +395,7 @@ func test_it_is_withdrawn_when_it_no_longer_stands() -> String:
 			return "It waits two days."
 		_tick(gs, 9.1)
 		_tick(gs, 9.2)
-		return "" if gs.robot_proposals.is_empty() and _said(gs, "lapsed.") == 1 and gs.cal_log.size() == count else "Then it lapses, and says so once.")
+		return "" if gs.robot_proposals.is_empty() and _said(gs, "so I have stopped waiting.") == 1 and gs.cal_log.size() == count else "Then it lapses, and says so once.")
 
 
 func test_the_interlock() -> String:
@@ -594,7 +594,7 @@ func test_the_card_on_the_robots_panel() -> String:
 	if problem == "":
 		var count: int = GameState.cal_log.size()
 		await panel._press(panel._find_button(ui._rows, "REJECT AND READ AGAIN"))
-		if GameState.cal_log.size() != count or not panel._has_text(ui, "Reading the Rover Tire Gauge again."):
+		if GameState.cal_log.size() != count or not panel._has_text(ui, "It is reading the Rover Tire Gauge again."):
 			problem = "Rejected, it says it reads again: %s" % [panel._row_texts(ui)]
 		GameState.robot_proposals.clear()
 		JigProposal.read(GameState, ROBOT, TARGET, HOST)
