@@ -1,0 +1,2032 @@
+{
+"_board_taken": Array[String](["dome1_cabin_transducer", "kestrel_tire_gauge", "relay_inclinometer", "masa_catch_hygrometer", "tibby_chamber_hygrometer", "dome2_oven_thermometer", "rick_bank_probe", "survey_theodolite", "roz_mast_inclinometer", "talus_voltmeter", "odalys_radio_hygrometer", "orin_core_thermometer", "orin_clinometer", "rick_river_gauge", "medbay_incubator", "dana_pocket_probe", "tibby_angle_gauge", "odalys_cabin_barometer", "bram_workshop_thermometer"]),
+"_built_paid": {
+"player_1": {
+"marker:2:20,11": 1
+}
+},
+"_debris_judged": {
+"player_1": {
+1: 48,
+4: 47
+}
+},
+"_fuel_clues": {
+"rover_1": 1
+},
+"_fuel_kind_day": {
+"player_2": 1
+},
+"_next_certificate_number": 13,
+"_ride_m_left": {
+"player_2": 3.715
+},
+"_storm_dawn_day": 12,
+"_storm_forecast_day": 10,
+"_talked_on": {
+"player_1": {
+"bram": 4,
+"lin": 4
+}
+},
+"_travel_m_left": {
+"drive": {},
+"walk": {
+"player_1": 0.5,
+"player_2": 0.05
+}
+},
+"_untraceable_since_cal": {
+"dome_pressure": true,
+"terrarium_thermometer": true
+},
+"air_cleared": {
+"colony_mine": {
+"day": 7,
+"ids": ["a0", "d2_a0", "d3_a0", "d4_a0", "d5_a0"]
+}
+},
+"animal_weighed_day": 6,
+"animals_met": {
+"day": 7,
+"players": {
+"player_1": ["chicks_0"],
+"player_2": ["chicks_0"]
+}
+},
+"asterisk_says": {
+"day": 7,
+"done": {}
+},
+"audit_grace_used": true,
+"badge_dose": {
+"player_1": 11.999999999999744
+},
+"barrel_state": {
+"checked": 0.0,
+"checked_reads": 0.0,
+"hours": 6.0,
+"last": "started",
+"paid": 0,
+"pumping": true,
+"reads": 184.0,
+"span": 0,
+"stage": "set",
+"weight": false,
+"weight_reads": 0.0
+},
+"basalt_cleared": {
+"lava_tubes": {
+"day": 7,
+"ids": ["d4_fall", "d5_fall"]
+}
+},
+"basalt_knocked": {
+"lava_tubes": {
+"day": 7,
+"ids": ["d4_player_1", "d5_player_1", "d6_player_1"]
+}
+},
+"beacons_placed": Array[String](["spot_west", "spot_east", "spot_north"]),
+"belt_finds_taken": {
+"day": 7,
+"ids": Array[String](["d1_f0", "d1_f1", "d2_f0", "d2_f1", "d3_f0", "d3_f1"])
+},
+"belt_weigh_day": 7,
+"boasts": {
+"day": 55,
+&"featured_day": 55,
+"today": 1,
+"total": 3
+},
+"bot_baths": {
+"day": 7,
+"done": {
+"player_1": [0]
+}
+},
+"bottle_post": {
+"readers": {
+"player_2": PackedInt32Array(21),
+"player_3": PackedInt32Array(21)
+},
+"total": 2
+},
+"burrow_end_state": {
+"bays": {},
+"day": 0,
+"hatched": ["curlyhair"],
+"homes": {},
+"last": 0,
+"order": {},
+"probes": [{}, {}, {}],
+"records": {},
+"rogue_mornings": 0,
+"rounds": {},
+"sign": 0,
+"signed": 0,
+"sold": 0,
+"stage": "none"
+},
+"camp_supplies": 1,
+"carts": {
+"player_1": {
+"at": Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, 3.5, 0, 2),
+"used": 0.0
+}
+},
+"cave_cores": {
+"day": 7,
+"done": {
+"player_1": [0, 1]
+}
+},
+"cave_frost": {
+"day": 7,
+"done": {
+"player_1": [1, 2]
+}
+},
+"cave_sieve": {
+"day": 7,
+"done": {
+"player_1": [0]
+}
+},
+"certainty_state": {
+"called": 11,
+"collapse": {
+"at_door": {},
+"day": 11,
+"folded": 20
+},
+"errands": {
+"day": 61,
+"done": 0,
+"log": [],
+"out": "",
+"sent": 0
+},
+"ever": {},
+"heard": true,
+"heard_day": 11,
+"on_behalf": {
+"back": 0,
+"day": 61,
+"done": 0,
+"door": 0,
+"heard": false,
+"label": "",
+"ref": "",
+"rover": 0,
+"scale": 0,
+"scale_on": "",
+"tidied": 0
+},
+"stickers": {},
+"subscribed": false,
+"warned": false
+},
+"charges_safe": {
+"colony_mine": {
+"day": 7,
+"ids": ["c0", "d2_c0", "d3_c0", "d4_c0", "d5_c0", "d6_c0"]
+}
+},
+"chet_secret": {
+"bias": 1.3047491,
+"fuel": 30.55751,
+"spread": {
+"bucket": -0.027657684,
+"can": -0.005513957,
+"kettle": -0.022489436
+}
+},
+"chet_state": {
+"by": "player_2",
+"done": 7,
+"guesses": {
+"bucket": 6.5,
+"can": 13.5,
+"kettle": 2.5
+},
+"heard": true,
+"judged": true,
+"lever": false,
+"measured": 30.5,
+"named": true,
+"notch": true,
+"used": true
+},
+"chimes": {
+"players": {
+"player_2": {
+"count": 60,
+"day": 59,
+"mask": 1,
+"sets": 0
+}
+},
+"total": 60
+},
+"cistern_liters": 599.52,
+"claim_secret": {
+"hook_offset_kg": 0.41,
+"seams": [[-86.30224, 100.40674], [-98.10339, 55.59726], [-110.75815, 86.15626]],
+"wax_kg": 2.49
+},
+"coffee_book": {
+"day": 7,
+"next": 3,
+"served": {
+"player_1": 1,
+"player_2": 1
+}
+},
+"coffee_truck": {
+"clock": 0.00024209953703706,
+"held": 0.0,
+"hop_from": -1.0,
+"hop_to": -1.0,
+"s": 0.0,
+"yaw": -2.09439572374885
+},
+"contract_run": 2,
+"core_halves": {
+"day": 7,
+"done": {
+"player_1": [1, 3]
+}
+},
+"credential_secret": {
+"hand": -0.985492,
+"sora": -0.0959239,
+"value": 40.123456789
+},
+"credential_state": {
+"arrive_day": -1,
+"bench": 40,
+"concern": {
+"tell": "standard",
+"unit": "rover_steering_encoder"
+},
+"concern_day": 8,
+"last_round": -1.0,
+"look_paid": {},
+"looks": 0,
+"reading": {},
+"result": {
+"by": "player_1",
+"day": 8,
+"ref": 40.1,
+"sora": 40.0,
+"u_choice": "whole",
+"u_ref": 0.1,
+"u_sora": 0.5,
+"u_you": 1.2,
+"you": 40.2
+},
+"robot": "TR-1",
+"round_day": 1000,
+"signed": [],
+"stage": "sponsored",
+"suspended_day": -1,
+"why": "",
+"worked": 0
+},
+"crockery": {
+"counts": {
+"player_1": 1,
+"player_3": 1
+},
+"day": 7,
+"done": {
+"player_3": {
+"Crock": 0
+}
+},
+"shelf": ["Beaker", "Crock"]
+},
+"crops_sold_in_spec": {
+"biscuit_reed": 9,
+"dust_turnip": 92
+},
+"crystal_ore": 10,
+"curios": {
+"shelf": [],
+"untested": [{
+"holder": "player_2",
+"id": "h66_0"
+}, {
+"holder": "player_2",
+"id": "h66_1"
+}, {
+"holder": "player_2",
+"id": "h66_2"
+}]
+},
+"decor_found": {
+"decor_fridge_door": 1
+},
+"deep_ice_cores_held": 1,
+"deepest_depth": {
+"colony_mine": 5,
+"lava_tubes": 2
+},
+"deimos_cache": {
+"day": 7,
+"opened": true
+},
+"deimos_crates_opened": {
+"day": 7,
+"ids": Array[String](["d1_c0", "d1_c1"])
+},
+"dew_trays": {
+"day": 7,
+"done": {
+"player_1": [1, 3]
+}
+},
+"dial_days": {
+"player_1": {
+"camp_glass": 7
+}
+},
+"diggers": {
+"player_1": 0
+},
+"dishes_held": {
+"player_1": {
+"fish_fry": 1
+},
+"player_2": {
+"fish_fry": 1
+}
+},
+"dome_on_foot": {
+"player_1": true,
+"player_2": true
+},
+"door_secret": {
+"clear": 0.05,
+"cloudy": 0.05,
+"leak": 0.07880515
+},
+"door_state": {
+"after": {
+"hours": 4.0,
+"p1": 100.24,
+"p2": 100.45,
+"t1": 20.9,
+"t2": 21.6
+},
+"before": {
+"hours": 4.0,
+"p1": 99.59,
+"p2": 99.18,
+"t1": 21.200000000000003,
+"t2": 20.700000000000003
+},
+"done": true,
+"step": 5,
+"wax": "clear"
+},
+"dose_state": {
+"player_1": [0.0, 6.083333333333333],
+"player_2": [0.0, 6.083333333333333]
+},
+"downstream_state": {
+"base_l": 0.0,
+"ending": "",
+"first_water": "",
+"lent": false,
+"marks": ["gauge"],
+"old_one": {
+"fish": "",
+"player": ""
+}
+},
+"drop_pod_present": true,
+"echo_charts": {
+"player_1": {
+"day": 7,
+"full": 0,
+"mask": 1,
+"total": 1
+},
+"player_2": {
+"day": 7,
+"full": 0,
+"mask": 1,
+"total": 1
+}
+},
+"echo_total": 2,
+"egg_runs": {
+"day": 7,
+"done": {
+"player_1": [0, 2]
+}
+},
+"elevator_state": {
+"car": {
+"from": "lobby",
+"left": 0.0,
+"to": "lobby"
+},
+"front_from": -1,
+"left": 0,
+"left_wrong": 0,
+"matched": false,
+"miss": 0,
+"molt_day": 0,
+"plates": [],
+"readings": [],
+"recorder_from": -1,
+"rested": false,
+"second_at": "",
+"seeds": -1,
+"seen": [],
+"sheet": {},
+"stage": "running",
+"stop_wrong": 0,
+"stops": [],
+"swap": 0,
+"swap_wrong": 0,
+"tea_day": 0,
+"told": {},
+"up": "first",
+"weights": 1200,
+"why": false,
+"wrong": {}
+},
+"exposure_calm_mornings": 1,
+"false_weights": {
+"rows": {
+"player_1": {
+"count": 31,
+"day": 19,
+"neat": 2,
+"today": ["0sound", "1neat", "2neat"]
+},
+"player_2": {
+"count": 31,
+"day": 19,
+"neat": 2,
+"today": ["0sound", "1neat", "2neat"]
+}
+},
+"total": 62
+},
+"farm_fuel_book": 90.0,
+"farm_fuel_proving": {
+"day": 6,
+"meter_reading": 10.0,
+"prover_reading": 10.0,
+"temp_c": 11.122147477075249
+},
+"farm_fuel_tank": 90.0,
+"farm_skill_xp": {
+"husbandry": 60,
+"instrumentation": 400
+},
+"feed_bin": {
+"turnip_tops": 3
+},
+"fetch_books": {
+"player_1": {
+"best": 1,
+"day": 3,
+"finds": {},
+"pets": {
+"hen": true
+},
+"today": 1,
+"total": 1
+}
+},
+"field_calibrations": {
+"player_1": {
+"phobos": {
+"at": 6.25,
+"depth": 1
+}
+}
+},
+"finds_taken": {
+"valles_marineris": {
+"day": 7,
+"ids": ["d1_f0", "d1_f1", "d1_f3", "d1_f4", "d1_f5", "d1_f6", "d2_f0", "d2_f1", "d2_f3", "d2_f4", "d2_f5", "d2_f6", "d3_f0", "d3_f2", "d3_f4", "d3_f6", "d4_f0", "d4_f1", "d4_f3", "d4_f6"]
+}
+},
+"fish_bags": {
+"player_2": {
+"hush_minnow": [[5.5, 0.02, 5, 1]]
+}
+},
+"fish_log": {
+"player_1": {
+"hush_minnow": {
+"best_cm": 7.6,
+"best_kg": 0.029,
+"best_stars": 7,
+"count": 1
+}
+},
+"player_2": {
+"hush_minnow": {
+"best_cm": 5.5,
+"best_kg": 0.02,
+"best_stars": 5,
+"count": 1
+}
+},
+"player_3": {
+"hush_minnow": {
+"best_cm": 10.4,
+"best_kg": 0.037,
+"best_stars": 9,
+"count": 1
+}
+}
+},
+"fish_market": {
+"day": 7,
+"dishes": {
+"player_1": {
+"fish_fry": 1
+},
+"player_2": {
+"fish_fry": 1
+}
+},
+"sold": {
+"player_1": {
+"tilapia": 1
+},
+"player_2": {
+"tilapia": 1
+}
+}
+},
+"fish_next_id": 1,
+"fish_paid": {
+"player_1": {
+"deep_seen": true
+},
+"player_2": {
+"deep_seen": true
+}
+},
+"fishing_poles": {
+"player_1": {
+"kind": "spare"
+},
+"player_2": {
+"kind": "spare"
+},
+"player_3": {
+"kind": "spare"
+}
+},
+"floaters_today": {
+"day": 7,
+"items": [{
+"depth": 1,
+"id": "fl_0",
+"item": "crystal_ore",
+"pos": [-2.2, 0.6, 7.5],
+"zone": "asteroid_belt"
+}, {
+"depth": 1,
+"id": "fl_1",
+"item": "crystal_ore",
+"pos": [-1.2, 0.6, 2.5],
+"zone": "asteroid_belt"
+}],
+"next": 2
+},
+"forage_taken": {
+"day": 7,
+"ids": Array[String](["print_0", "print_1", "print_2", "heap_0"])
+},
+"found_blocks": Dictionary[Vector2i, bool]({
+Vector2i(37, -38): true,
+Vector2i(37, -18): true,
+Vector2i(37, 33): true,
+Vector2i(38, 2): true,
+Vector2i(38, 5): true,
+Vector2i(38, 37): true
+}),
+"found_pockets": Dictionary[Vector2i, bool]({
+Vector2i(-22, 28): true,
+Vector2i(3, 28): true,
+Vector2i(15, -13): true,
+Vector2i(16, 31): true,
+Vector2i(25, 15): true,
+Vector2i(33, 9): true,
+Vector2i(35, 32): true
+}),
+"frost_zippers": {
+"day": 7,
+"done": {
+"player_1": [1, 3]
+}
+},
+"fuel_in_hand": {
+"player_1": 10.0
+},
+"gear_condition": {
+"robot": 100.0,
+"rover": 100.0,
+"suit": 90.0
+},
+"gnat_books": {
+"player_1": {
+"day": 7,
+"full": 0,
+"mask": 1,
+"seen": 2,
+"total": 1
+},
+"player_2": {
+"day": 7,
+"full": 0,
+"mask": 1,
+"seen": 2,
+"total": 1
+}
+},
+"gnat_total": 2,
+"grit_sieve": {
+"day": 7,
+"done": {}
+},
+"groundfall_state": {
+"air": 3990,
+"day": 1,
+"reads": ["shelter", "zero", "span", "here", "card"],
+"ring": {
+"days": 35,
+"doubt": 4,
+"places": 170,
+"scrub": 180,
+"sorted": true,
+"span": true,
+"step": 10,
+"swapped": true,
+"told": 1
+},
+"step": 9,
+&"vote": {
+"choice": "stay",
+"day": 2,
+"dov": true,
+"met": 3,
+"quade": true,
+"step": 4,
+"who": "player_1"
+},
+"why": true
+},
+"guest_ids": {
+"54e275984fa56854e6ff7e8234fe6c3f1de1515cd6d7a7f93065097eb4bcce17": "player_2",
+"a703fc7faad4f115fa4e492e99a8b0cd25c66285ec1b39d8dc90cb1d62b36b8f": "player_3",
+"e7c8d43902b7ec763fff4c299b6606645e889762a9e06130abe50162d7f40b44": "player_4"
+},
+"harvest_bin": Array[Dictionary]([{
+"advance": 0,
+"crop_id": "biscuit_reed",
+"in_spec": true,
+"out_of_band_days": 0
+}, {
+"advance": 0,
+"crop_id": "biscuit_reed",
+"in_spec": true,
+"out_of_band_days": 0
+}, {
+"advance": 0,
+"crop_id": "biscuit_reed",
+"in_spec": true,
+"out_of_band_days": 0
+}, {
+"gift_id": "goat_cashmere",
+"gift_price": 30,
+"group_id": "dome_goat"
+}]),
+"has_wide_treads": true,
+"hullabaloo_finds_taken": {
+"day": 7,
+"ids": Array[String](["rm_f0", "rm_f1", "rm_f2"])
+},
+"hullabaloo_state": {
+"clock_done": false,
+"stage": "offered"
+},
+"hullabaloo_voucher": "held",
+"hut_secret": {
+"blocked": 4.140978,
+"clear": 12.380061,
+"peak": 53,
+"scale": 0.37,
+"start": 66,
+"thumb": {
+"five": 0.14523557,
+"five_clear": -0.13120157,
+"one": -0.14755431,
+"one_clear": -0.10848221
+},
+"tin": 0.09,
+"tins": [0.51, 0.91, 0.5, 0.49, 0.48, 0.47, 0.22, 0.51]
+},
+"hut_state": {
+"air": false,
+"begun": true,
+"by": "",
+"dish": -1,
+"done": -1,
+"duct": false,
+"home": false,
+"locked": false,
+"looked": true,
+"marks": [],
+"odd": [],
+"scale": 0.3,
+"signal": -1,
+"soup": false,
+"times": {},
+"tin": -1.0,
+"tins": [],
+"zeroed": false
+},
+"hydro_trays": {
+"0": {
+"crop": "hydro_greens",
+"planted_day": 1,
+"player": "player_2",
+"ready_day": 3,
+"tends": ""
+}
+},
+"hygro_secret": {
+"night": [69.73330974578857, 66.11823412775993, 60.76793295145035, 55.862125247716904, 51.77936011552811, 47.22385823726654, 43.072212904691696, 40.22852319478989, 37.42425163090229, 34.867053136229515, 33.57476553320885, 32.36623898148537, 32.19970852136612],
+"noise": [0.17195152, 0.16007079, -0.025666028],
+"now": [21.152583993971348, 11.537773087620735, 2.884443271905184],
+"shift": 0.15378529,
+"sling": -0.2454179
+},
+"hygro_state": {
+"by": "",
+"cause": "",
+"door": [],
+"filed": -1,
+"fixed": false,
+"lin": true,
+"log": [],
+"opened": true,
+"paper": false,
+"points": {
+"50": 62.1
+},
+"tied": false
+},
+"ice_cores_held": 1,
+"job_board": Array[Dictionary]([{
+"bench_minutes": 60.0,
+"customer": "Dome 4 hydroponics",
+"discipline": "humidity",
+"due_in_days": 2.0,
+"id": "dome4_hygrometer",
+"item": "a grow-room hygrometer",
+"min_band": "Trusted",
+"min_tier": 0.0,
+"pay": 120.0
+}, {
+"bench_minutes": 40.0,
+"customer": "Lin",
+"discipline": "soil moisture",
+"due_in_days": 3.0,
+"id": "lin_soil_probe",
+"item": "a soil probe",
+"min_band": "Trusted",
+"min_tier": 0.0,
+"pay": 100.0
+}]),
+"job_log": Array[Dictionary]([{
+"bench_minutes": 60.0,
+"customer": "Relay crew",
+"day": 1,
+"item": "an antenna inclinometer",
+"job_id": "JOB-0001",
+"offered": 130,
+"ok": true,
+"on_time": true,
+"pay": 130,
+"points": 2,
+"standard_id": "rotary_table",
+"standard_problem": "",
+"traceable": true
+}, {
+"bench_minutes": 60.0,
+"customer": "Relay crew",
+"day": 1,
+"item": "an antenna inclinometer",
+"job_id": "JOB-0002",
+"offered": 130,
+"ok": true,
+"on_time": true,
+"pay": 130,
+"points": 2,
+"standard_id": "rotary_table",
+"standard_problem": "",
+"traceable": true
+}]),
+"kite_best": {
+"height": 21,
+"name": "PLAYER 1"
+},
+"kite_books": {
+"player_1": {
+"day": 0,
+"paid": 1,
+"won": Array[String](["sock", "kettle", "wheel", "moth", "turnip"])
+},
+"player_2": {
+"day": 0,
+"paid": 3,
+"won": Array[String](["sock", "kettle", "wheel", "moth", "turnip"])
+}
+},
+"knock_stones": {
+"day": 7,
+"done": {}
+},
+"lab_areas": {
+"angle": 4,
+"electrical": 4,
+"humidity": 4,
+"pressure": 4,
+"soil moisture": 4,
+"temperature": 4
+},
+"lab_areas_paid": {
+"angle": 1,
+"humidity": 1,
+"pressure": 1,
+"soil moisture": 1
+},
+"lab_build": {
+"done_day": 9,
+"kind": "grow",
+"size": 2
+},
+"lab_gates_kept": Array[String](["medium_lab", "large_lab"]),
+"lab_layout": Array[String](["angle", "humidity", "soil moisture", "", ""]),
+"lab_sitter": {
+"day": 1,
+"days": 1,
+"paid": 0,
+"spools": 0,
+"watered": 1
+},
+"lab_size": 1,
+"lamp_strings": {
+"players": {
+"player_1": {
+"count": 1,
+"day": 10,
+"mask": 1,
+"neat": 1
+},
+"player_2": {
+"count": 1,
+"day": 10,
+"mask": 1,
+"neat": 1
+}
+},
+"total": 2
+},
+"larder_state": {
+"calibrated": ["gauge", "thermometer", "scale"],
+"crate": "consumed",
+"crate_count": 6,
+"harvest_announced": true,
+"harvests_taken": 0,
+"released_day": 7,
+"stage": 5
+},
+"lifts_repaired": {
+"flooded_aquifer": [3],
+"lava_tubes": [3]
+},
+"line_secret": {
+"salt": 3347958044,
+"t": {
+"1": 3.7387534976005554,
+"2": 3.685962938174927,
+"3": 4.128611508444306,
+"4": 3.5253278130748185,
+"5": 3.623688438987436,
+"6": 4.135015311769516,
+"7": 3.7674080551313014
+}
+},
+"line_state": {
+"bearer": 0,
+"by": "",
+"cur": [],
+"day": -1,
+"gone": 0,
+"grown": 0,
+"next": 8,
+"plan": [0, 0],
+"species": "curlyhair",
+"spiders": {
+"1": {
+"b": -1.0,
+"by": "",
+"d": 0,
+"g": 0,
+"h": true,
+"m": 0.0,
+"n": 0,
+"s": 0,
+"x": "f"
+},
+"2": {
+"b": 1.0,
+"by": "",
+"d": 1,
+"g": 1,
+"h": true,
+"m": 0.0,
+"n": 0,
+"s": 0,
+"x": "f"
+},
+"3": {
+"b": 1.0,
+"by": "",
+"d": 1,
+"g": 1,
+"h": true,
+"m": 0.0,
+"n": 0,
+"s": 0,
+"x": "m"
+},
+"4": {
+"b": 1.0,
+"by": "",
+"d": 1,
+"g": 1,
+"h": true,
+"m": 0.0,
+"n": 0,
+"s": 0,
+"x": "m"
+},
+"5": {
+"b": 1.0,
+"by": "",
+"d": 1,
+"g": 1,
+"h": true,
+"m": 0.0,
+"n": 0,
+"s": 0,
+"x": "m"
+},
+"6": {
+"b": 1.0,
+"by": "",
+"d": 1,
+"g": 1,
+"h": true,
+"m": 0.0,
+"n": 0,
+"s": 0,
+"x": "f"
+},
+"7": {
+"b": 1.0,
+"by": "",
+"d": 1,
+"g": 1,
+"h": true,
+"m": 0.0,
+"n": 0,
+"s": 0,
+"x": "f"
+}
+}
+},
+"lins_display": {
+"day": 7,
+"done": {}
+},
+"marble_days": {
+"day": 7,
+"done": {
+"player_1": [1, 3]
+}
+},
+"master_audit": {
+"cooldown_until": 13,
+"days_done": 0,
+"passed_day": -1,
+"start_day": 0,
+"status": "cooldown"
+},
+"maybe_state": {
+"case": {},
+"open": "",
+"sign": "yes",
+"solved": ["air_mail", "second_nose", "hiccuping_heater", "seed_cannon"]
+},
+"mine_gate_open": true,
+"mine_props": 2,
+"moon_finds_taken": {
+"day": 7,
+"ids": Array[String](["d3_f1", "d4_f0", "d4_f1"])
+},
+"mug_trays": {
+"day": 7,
+"done": {
+"player_1": [1, 2]
+}
+},
+"new_pockets": Array[Vector2i]([Vector2i(35, 32), Vector2i(22, -35), Vector2i(-28, -34), Vector2i(-19, 37), Vector2i(-14, -26), Vector2i(20, -11)]),
+"next_player_number": 5,
+"npc_rounds": {
+"bram": {
+"day": 1,
+"held": 0.0,
+"s": 0.0,
+"side": 0.0,
+"yaw": 1.63736448661466
+},
+"lin": {
+"day": 1,
+"held": 0.0,
+"s": 4.550275,
+"side": 0.0,
+"yaw": -2.297438688029948
+}
+},
+"odalys_mug_sent": true,
+"odd_socks": {
+"day": 0,
+"found": Array[String](["moss_a"])
+},
+"offence_counts": {
+"dome_pressure": 2,
+"hygrometer": 2,
+"pump_meter": 2,
+"relay_dish_azimuth": 2,
+"relay_timebase": 2,
+"robot_grip_torque@TR-1": 2,
+"robot_joint_encoder@TR-1": 2,
+"robot_soil_probe@TR-1": 2,
+"robot_tank_pressure@TR-1": 2,
+"rover_fuel_gauge": 2,
+"rover_steering_encoder": 2,
+"rover_tire_pressure": 2,
+"soil_probe": 2,
+"terrarium_thermometer": 2
+},
+"oirm_trips": Array[Dictionary]([{
+"courier": true,
+"return_day": 29,
+"sent_day": 24,
+"standard_id": "field_meter_dc"
+}, {
+"courier": true,
+"return_day": 34,
+"sent_day": 29,
+"standard_id": "rotary_table"
+}, {
+"courier": true,
+"return_day": 39,
+"sent_day": 34,
+"standard_id": "torque_standard"
+}, {
+"courier": true,
+"return_day": 44,
+"sent_day": 39,
+"standard_id": "multi_source_calibrator"
+}, {
+"courier": true,
+"return_day": 49,
+"sent_day": 44,
+"standard_id": "reference_mass_set"
+}]),
+"old_shapes": {
+"day": 7,
+"done": {},
+"found": ["Curled Sleeper", "Big Swirl", "Leaf Print"]
+},
+"old_std_secret": {
+"block": {
+"creep": -0.1522706985473633,
+"error": 0.10882276,
+"noise": [-0.00626817, 0.0017211884]
+},
+"mass": {
+"creep": -0.02797550797462463,
+"error": -0.3,
+"noise": [0.0021158236, 0.00060829613]
+},
+"thermometer": {
+"creep": 0.05182971954345703,
+"error": 0.2574283,
+"noise": [0.0027249772, -0.002220032]
+}
+},
+"old_std_state": {
+"by": "player_1",
+"calls": {
+"block": "within",
+"mass": "worn",
+"thermometer": "worn"
+},
+"effect": true,
+"filed": 7,
+"heard": true,
+"runs": {
+"block": {
+"a": -0.08,
+"b": -0.26
+},
+"mass": {
+"a": -0.333,
+"b": 0.265
+},
+"thermometer": {
+"a": 0.25,
+"b": 0.18
+}
+}
+},
+"olympus_markers": {
+"player_1:2": [7, 20, 11]
+},
+"one_use_held": {
+"_farm": {
+"free_lab_refit": 1
+},
+"player_2": {
+"bram_discount_10": 1
+}
+},
+"own_moon": {
+"jar": 300
+},
+"owned_standards": {
+"dose_reference_source": 0,
+"field_meter_dc": 0,
+"fuel_dipstick": 0,
+"fuel_prover": 0,
+"gravimetric_kit": 0,
+"humidity_generator": 0,
+"multi_source_calibrator": 0,
+"pressure_controller": 0,
+"reference_gauge": 0,
+"reference_mass_set": 0,
+"rotary_table": 0,
+"rubidium_reference": 0,
+"torque_standard": 0
+},
+"packs_wet": {
+"player_1": 7
+},
+"parts": {
+"not_a_part": 1,
+"service_bracket": 2.0
+},
+"phobos_finds_taken": {
+"day": 7,
+"ids": Array[String](["d1_f0"])
+},
+"pit_seep": Dictionary[Vector2i, float]({
+Vector2i(-15, -30): -1.434375,
+Vector2i(-15, -29): -1.434375,
+Vector2i(-15, -28): -1.434375,
+Vector2i(-14, -30): -1.434375,
+Vector2i(-14, -29): -1.434375,
+Vector2i(-14, -28): -1.434375,
+Vector2i(-13, -30): -1.434375,
+Vector2i(-13, -29): -1.434375,
+Vector2i(-13, -28): -1.434375
+}),
+"pitch_book": {
+"player_1": PackedInt32Array(0, 1, 3)
+},
+"planting_offset_steps": -3,
+"player_loadouts": {
+"player_1": {
+"name": "ABCDEFGHIJKLMNOP",
+"parts": {
+&"chassis": &"standard_utility_cab",
+&"head": &"survey_helmet",
+&"lower": &"standard_field_boots",
+&"power": &"thermal_diesel_block",
+&"upper": &"frontier_flight_suit",
+&"wheels": &"standard_ag_tires"
+}
+},
+"player_2": {
+"name": "ann",
+"parts": {
+&"chassis": &"standard_utility_cab",
+&"head": &"survey_helmet",
+&"lower": &"standard_field_boots",
+&"power": &"thermal_diesel_block",
+&"upper": &"frontier_flight_suit",
+&"wheels": &"standard_ag_tires"
+}
+}
+},
+"player_pets": {
+"player_1": {
+"active": "",
+"days": {},
+"help": false,
+"owned": {
+"tortoise": "bought"
+}
+},
+"player_2": {
+"active": "",
+"days": {},
+"help": false,
+"owned": {
+"tortoise": "bought"
+}
+}
+},
+"pocket_pending": Dictionary[Vector2i, int]({
+Vector2i(-22, 28): 4
+}),
+"pollen_puffs": {
+"day": 7,
+"done": {
+"player_1": [1, 3]
+}
+},
+"pools_drained": {
+"flooded_aquifer": {
+"day": 7,
+"ids": ["p0", "p1", "p2"]
+}
+},
+"prospect_log": {
+"_world": {
+"rare_bonus:0,0": 37
+},
+"player_1": {
+"survey_pocket:0,0": 37
+},
+"player_2": {
+"survey_pocket:0,0": 37
+}
+},
+"pucker_state": {
+"day": 7,
+"mark": "none"
+},
+"puff_boats": {
+"day": 7,
+"done": {
+"player_1": [0, 1]
+}
+},
+"pump_owned": true,
+"quiet_state": {
+"alarm": 4000,
+"asks": 2,
+"beds": {
+"b_shift": false,
+"bertram": true,
+"given": false,
+"hush": false,
+"night": 0,
+"philippa": true,
+"places": 34,
+"plan": ""
+},
+"dead": 200,
+"fed": true,
+"letters": true,
+"m1": true,
+"m2": true,
+"m4": true,
+"met": true,
+"most": 5000,
+"step": 17,
+"watch": true
+},
+"rabbit_crossings": {
+"day": 7,
+"done": {
+"player_1": [1, 3]
+}
+},
+"recal_state": {
+"audit": -1,
+"began": 41,
+"found": [{
+"fine": 50,
+"id": "rotary_table",
+"text": "PX-1 rotary table: OVERDUE since day 42. FINE 50 CR"
+}],
+"offered": true,
+"one_fee_day": 41,
+"set": ["rotary_table", "humidity_generator", "gravimetric_kit", "fuel_dipstick", "fuel_prover", "hygrometer", "rover_steering_encoder", "relay_dish_azimuth", "soil_probe", "rover_fuel_gauge", "pump_meter"],
+"stamps": []
+},
+"recipes_known": {
+"player_2": {
+"berry_broth": 1,
+"colony_stew": 1
+}
+},
+"rejection_paid": {
+"rover_tire_pressure": -1
+},
+"relay_slotted": true,
+"ride_used": {
+"player_2": 1.2
+},
+"rides": {
+"player_2": {
+"day": 0,
+"owned": ["electric"],
+"xp": 0
+}
+},
+"robot_proposals": {
+"TR-1": {
+"as_found": 1.03,
+"certificate": "TEST-reference_gauge",
+"decimals": 2,
+"expanded_uncertainty": 0.67,
+"k": 2.0,
+"log_size": 4,
+"mpe": 3.45,
+"number": 1,
+"programmed_by": "player_1",
+"read_at": 8.02,
+"standard_id": "reference_gauge",
+"state": "open",
+"target": "rover_tire_pressure",
+"trace": [0.0, 1.0, 1.03, 1.03, 1.03],
+"verdict": "pass"
+}
+},
+"robots": {
+"TR-1": {
+"cards": [{
+"added_by": "player_1",
+"ask": false,
+"every_days": 1,
+"hour": 6,
+"job": "calibrate",
+"last_day": 13,
+"plan": true,
+"target": "rover_tire_pressure",
+"trigger": "due"
+}],
+"done_day": 8,
+"frame": "trellis",
+"name": "Trellis TR-1",
+"ordered_by": "player_1",
+"override": true,
+"override_by": "player_1",
+"proposals_made": 1,
+"review": {
+"last": [],
+"level": "normal",
+"lost_log": 0,
+"rejects": 0,
+"run": 0,
+"since": 0,
+"why": "",
+"why_number": 0
+},
+"state": "released"
+}
+},
+"rooms_shored": {
+"colony_mine": {
+"day": 7,
+"ids": ["r0", "r1", "r2", "d2_r0", "d2_r1", "d2_r2", "d3_r0", "d3_r1", "d3_r2", "d4_r0", "d4_r1", "d4_r2", "d5_r0", "d5_r1", "d5_r2", "d6_r0", "d6_r1", "d6_r2"]
+}
+},
+"rover_battery": {
+"rover_1": 0.8,
+"rover_2": 0.9
+},
+"rover_cans": {
+"rover_1": 10.0,
+"rover_player_2": 10.0,
+"rover_player_3": 10.0,
+"rover_player_4": 10.0
+},
+"rover_depth": 3,
+"rover_fuel": {
+"rover_1": 16.0,
+"rover_1_tunnels": 2.0,
+"rover_player_2": 4.0
+},
+"rover_owners": {
+"rover_1": "player_1",
+"rover_player_2": "player_2",
+"rover_player_3": "player_3",
+"rover_player_4": "player_4"
+},
+"rover_repairs": {
+"rover_1": 1
+},
+"rover_routes": {
+"rover_1": {
+"index": 0,
+"stops": Array[String](["bram_bay", "crop_fields"])
+}
+},
+"rover_uplinks": {
+"rover_1": true
+},
+"rover_zone": "flooded_aquifer",
+"sand_castles": {
+"players": {
+"player_1": PackedInt32Array(7, 1, 281),
+"player_2": PackedInt32Array(7, 1, 8)
+},
+"plots": {
+0: {
+"age": 0,
+"born": 7,
+"flag": 0,
+"friends": {
+"player_2": 4
+},
+"maker": "player_1",
+"parts": "111",
+"shape": 0,
+"through": 7
+}
+},
+"turns": PackedInt32Array(1, 0, 0, 0)
+},
+"say_again_chet": {
+"day": 7,
+"done": {}
+},
+"second_secret": {
+"error": 0.009300000000000001,
+"noise": [0.0047, 0.0007, -0.0173, 0.0027, 0.0097]
+},
+"second_state": {
+"done": false,
+"met": [],
+"miss": "",
+"pinged": false,
+"somewhere": {
+"answer": 5.590169943749474,
+"choice": "stay",
+"day": 1,
+"delivered": 0,
+"done": true,
+"heard": Array[String](["stars", "clock", "tape"]),
+"improve": "stars",
+"stone": true,
+"talked": true
+},
+"summary": 0.0,
+"ticks": [],
+"tries": 0
+},
+"seed_crop_id": "hosts",
+"shopping_lists": Array[String](["soup", "dog", "robot", "party", "ladder", "glue", "socks", "diet", "sleep", "rock", "cat", "tape", "plant", "guest", "bread", "last_word"]),
+"short_state": {
+"bench_day": -1,
+"bnh": ["check"],
+"ending": "",
+"fault": false,
+"heard": true,
+"own": ["check", "half"],
+"read": false
+},
+"show_tarantulas": {
+"goliath_birdeater": {
+"by": "player_1",
+"day": 1
+},
+"gooty_sapphire": {
+"by": "player_1",
+"day": 1
+},
+"greenbottle_blue": {
+"by": "player_1",
+"day": 1
+}
+},
+"showpieces": {
+"fountain": {
+"by": "player_2",
+"day": 3
+}
+},
+"shuttle_licensed": true,
+"shuttle_trips": {
+"player_1": {
+"ends_at": 10.0,
+"expedition": true,
+"moon": "outer_moons"
+},
+"player_2": {
+"ends_at": 10.0,
+"expedition": true,
+"moon": "outer_moons"
+}
+},
+"side_state": {
+"a_small_cloud": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"colder_said_the_robot": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"east_lot": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"eight_months_late": {
+"by": "player_1",
+"found": 7,
+"pick": "",
+"stage": "asked",
+"value": 0.0,
+"wait_until": 0.0
+},
+"far_south_lot": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"geralds_thirty": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"nana_says_its_in_tune": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"nine_out_of_ten": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"seven_watches": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"soup_for_a_spider": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"soup_for_two": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"south_lot": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"the_goat_ate_the_small_print": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"the_hill_breathes": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"the_honest_dipstick": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"the_tray_that_stood_still": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"the_well_that_wandered": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"twelve_hundred_tall": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+},
+"west_lot": {
+"by": "",
+"found": 0,
+"pick": "",
+"stage": "",
+"value": 0.0,
+"wait_until": 0.0
+}
+},
+"skill_effect_floor": {
+"player_1": {
+"calibration": 0.11111111111111112
+},
+"player_2": {
+"calibration": 0.11111111111111112
+}
+},
+"skill_picks": {
+"player_1": ["trade_sell_", "trade_buy_"]
+},
+"skip_day": {
+"day": 7,
+"slots": {
+0: ["player_1", 9, Vector2(92, -99.64), Vector2(87.46592, -93.01256)],
+1: ["player_2", 9, Vector2(92, -99.64), Vector2(87.46592, -93.01256)],
+2: ["player_1", 7, Vector2(92, -99.64), Vector2(89.68398, -98.311485)]
+}
+},
+"skip_records": {
+"best": {
+"player_1": 9,
+"player_2": 9
+},
+&"hops": 9,
+&"name": "PLAYER 1"
+},
+"slab_climbs": {
+"player_1": {
+"day": 1,
+"easy": 3,
+"hard": 0,
+"smooth": 1,
+"total": 1
+}
+},
+"slab_total": 1,
+"slotted_spool_fade_pct": 20.0,
+"slotted_spool_species": &"orbital_silk_spinner",
+"snow_play": {
+"player_1": {
+"angels": [],
+"built": 1,
+"day": 7,
+"found": ["Tall", "Bird"],
+"friends": []
+}
+},
+"star_board": Array[String](["spool", "kite", "sock"]),
+"star_finds": {
+"player_1": ["spool", "kite", "sock"]
+},
+"star_night": {
+"day": 7,
+"done": {
+"player_1": ["spool", "kite", "sock"]
+}
+},
+"station_gifts": {
+"science_garden": {
+"by": "player_2",
+"day": 4,
+"farm": "Dust"
+}
+},
+"sticks_state": {
+"boots": true,
+"bridge": {
+"bridged": true,
+"by": "",
+"cause": true,
+"choice": "",
+"cut": 24000,
+"day": -1,
+"gaps": 3,
+"heard_b": true,
+"heard_s": true,
+"matched": true,
+"signed": -1,
+"step": 10,
+"temps": true
+},
+"day": 1,
+"met": true,
+"read": true,
+"said": "who",
+"step": 5
+},
+"stone": 9,
+"stone_pieces": Dictionary[Vector2i, int]({
+Vector2i(5, -18): 0
+}),
+"stray_cases": {
+"players": {
+"player_2": {
+"clean": 0,
+"day": 7,
+"mask": 2,
+"opened": 1
+}
+},
+"total": 1
+},
+"strays_caught": {
+"day": 7,
+"ids": Array[int]([2, 5, 4])
+},
+"structures": Dictionary[Vector2i, Dictionary]({
+Vector2i(-16, -24): {
+"day_built": 0,
+"kind": "fence",
+"repaired_day": -1,
+"rot": 0,
+"upgraded": false,
+"wear": 0
+},
+Vector2i(-9, -1): {
+"day_built": 0,
+"kind": "fence",
+"repaired_day": -1,
+"rot": 0,
+"upgraded": false,
+"wear": 0
+},
+Vector2i(2, 18): {
+"day_built": 0,
+"kind": "fence",
+"repaired_day": -1,
+"rot": 0,
+"upgraded": false,
+"wear": 0
+}
+}),
+"suit_rows": {
+"player_1": {
+"count": 1,
+"day": 7,
+"neat": 1,
+"paid": 1
+},
+"player_2": {
+"count": 1,
+"day": 7,
+"neat": 1,
+"paid": 1
+}
+},
+"suits_mended": 2,
+"survey_rows": {
+"player_1": {
+"complete": 0,
+"days": {
+3: "0"
+},
+&"sites": {
+3: {
+0: Vector2(-75, 19)
+}
+},
+"total": 1
+}
+},
+"survey_secret": {
+"pins": [[0.16, 0.04], [0.18, 0.0], [0.04, -0.05], [0.08, 0.14], [0.27, 0.3]],
+"roz": [-23.54, -5.6000000000000005]
+},
+"survey_total": 1,
+"survey_weighings": {
+"dome_hen": 1
+},
+"suspect_units": {
+"hygrometer": 3
+},
+"tagged_instruments": Array[String](["rotary_table", "humidity_generator", "reference_gauge", "gravimetric_kit", "fuel_dipstick", "fuel_prover", "hygrometer", "rover_steering_encoder", "relay_dish_azimuth", "rover_tire_pressure", "dome_pressure", "soil_probe", "rover_fuel_gauge", "pump_meter"]),
+"test_pod": {
+"day": 7,
+"fallback_paid": true,
+"opened": true
+},
+"tools": {
+"ice_pickaxe": 1
+},
+"tortoise_days": {
+"day": 7,
+"done": {
+"player_1": [0, 2]
+}
+},
+"traceable_lab": true,
+"tractor_job": 5,
+"trade_day": 1,
+"trade_log": {
+"player_1": {
+"sell_greens": 1,
+"units:sell_greens": 95
+},
+"player_2": {
+"sell_greens": 1,
+"units:sell_greens": 10
+}
+},
+"transfer_state": {
+"arrive_day": -1,
+"cal_day": -1,
+"nights": 0,
+"reads": {},
+"signed": ["player_1"],
+"signed_day": 2,
+"stage": "case",
+"tonight": ""
+},
+"umbra_state": {
+"angles": [],
+"audience": {},
+"bar_passes": [],
+"bars": [],
+"by": [],
+"flag": 0.0,
+"flag_at": 0.0,
+"flag_pass": 0,
+"lamp": 0,
+"lin_due": false,
+"line_seconds": 0.0,
+"lux_step": 0,
+"matched": false,
+"near_side": false,
+"now": [-999.0, -999.0, -999.0, -999.0, -999.0, -999.0, -999.0, -999.0],
+"now_owner": ["", "", "", ""],
+"now_pass": -1,
+"out": 0,
+"seen": 0,
+"since": 0.0,
+"stage": "sided",
+"strip_posts": [],
+"strips": [],
+"viewers": 0,
+"wait_until": 0.0,
+"watched": false
+},
+"upgrades_done": {
+"rover_tires": true
+},
+"valves_shut": {
+"flooded_aquifer": {
+"day": 7,
+"ids": ["s1", "d3_s1", "d6_s2"]
+}
+},
+"walk_areas": {
+"olympus_crawl": {
+"counters": {
+"xp:player_1:first": 6,
+"xp:player_1:level:1": 6,
+"xp:player_1:level:2": 5
+},
+"levers": Array[String]([]),
+"looted": Array[String]([]),
+"progress": {},
+"solved": Array[String]([]),
+"visitors": Array[String]([])
+},
+"vent_maze": {
+"counters": {
+"xp:player_1:explored": 6,
+"xp:player_1:explored:step": 1
+},
+"levers": Array[String]([]),
+"looted": Array[String]([]),
+"progress": {},
+"solved": Array[String]([]),
+"visitors": Array[String]([])
+}
+},
+"walk_collectibles": Dictionary[String, int]({
+"hydro_berries": 1,
+"hydro_greens": 3,
+"ice_salt": 1,
+"ice_shard": 4,
+"nutrient_pack": 3,
+"seed_stock": 2
+}),
+"wash_lines": {
+"day": 7,
+"done": {
+"player_1": [1, 2]
+}
+},
+"well_secret": {
+"offset": 21.700000000000003
+},
+"well_state": {
+"burps": 0,
+"cell0": [9, 9],
+"cracks": 0,
+"depth": 3,
+"dial": 150.0,
+"hours": 0.5,
+"last": "ok",
+"mud": 6,
+"pipes": 3,
+"ref": -1.0,
+"site": [21.0, 21.0],
+"stage": "done",
+"tries": 0,
+"trim": 0.0,
+"valve": 10
+},
+"wobble_stacks": {
+"day": 7,
+"done": {
+"player_1": [0, 2]
+}
+},
+"xp_certificates": {
+"player_2": {
+"farm_q#1": 200
+}
+},
+"xp_certificates_given": 1,
+"xp_certificates_spent": {
+"player_2": ["r"]
+},
+"zones_unlocked": Array[String](["lava_tubes", "flooded_aquifer"])
+}
