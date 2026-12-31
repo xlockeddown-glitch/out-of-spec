@@ -63,7 +63,8 @@ static func missed(farm: Node, who: String) -> int:
 static func price(row: Dictionary) -> int:
 	# Before it is named, weight alone, so a price never says which gem it is.
 	var each: float = float(_data.gems[row.named].named_per_carat if row.has("named") else _data.price_per_carat)
-	return roundi(float(_data.price_base) + each * int(row.carat_tenths) / 10.0)
+	var worth: float = float(_data.price_base) + each * int(row.carat_tenths) / 10.0
+	return roundi(worth * (1.0 + float(_data.weighed_bonus_pct) / 100.0) if weighed(row) else worth)
 
 
 ## What the player may be told this stone is: the name they gave it, or how it looks.
@@ -77,8 +78,27 @@ static func with_article(gem: String) -> String:
 	return ("an " if word[0] in "aeiou" else "a ") + word
 
 
+static func weighed(row: Dictionary) -> bool:
+	return row.has("density")
+
+
+## The exact weight once the stone has been weighed. Before that, a whole number of carats.
 static func carats(row: Dictionary) -> String:
-	return "%s carats" % SP811.number(int(row.carat_tenths) / 10.0, 1)
+	return carats_of([row])
+
+
+## The weight of several stones together. One stone nobody has weighed makes it a rough figure.
+static func carats_of(rows: Array) -> String:
+	if rows.all(weighed):
+		var tenths: int = 0
+		for row: Dictionary in rows:
+			tenths += int(row.carat_tenths)
+		return "%s carats" % SP811.number(tenths / 10.0, 1)
+	# Each stone is rounded by itself, so the total can't give an exact weight away.
+	var about: int = 0
+	for row: Dictionary in rows:
+		about += maxi(1, roundi(int(row.carat_tenths) / 10.0))
+	return "about %d carat%s" % [about, "" if about == 1 else "s"]
 
 
 ## The five fields a stone is found with. They never change, so they say whether two rows are one stone.
@@ -86,9 +106,9 @@ static func base_stamp(row: Dictionary) -> String:
 	return "%s|%d|%d|%s|%d" % [row.gem, row.carat_tenths, row.clarity, row.place, row.day]
 
 
-## The row as a player saw it. Naming changes the price, so it makes an older card stale.
+## The row as a player saw it. Naming and weighing change the price, so they make an older card stale.
 static func stamp(row: Dictionary) -> String:
-	return "%s|%s" % [base_stamp(row), row.get("named", "")]
+	return "%s|%s|%s" % [base_stamp(row), row.get("named", ""), row.get("density", "")]
 
 
 static func known_place(place: String) -> bool:
@@ -126,7 +146,7 @@ static func find(farm: Node, place: String, spot: String, player_id: String) -> 
 	if row.is_empty():
 		return
 	for holder: String in farm.gem_state:
-		# A named stone still came from this spot.
+		# A named or weighed stone still came from this spot.
 		if pouch(farm, holder).any(func(had: Dictionary) -> bool: return base_stamp(had) == base_stamp(row)):
 			return
 	# The same cap a load has, so a save can always be read back.
@@ -228,7 +248,7 @@ static func state_problem(saved: Variant) -> String:
 		if not rows is Array or rows.size() > MAX_SAVED_ROWS:
 			return "has a pouch that is not a short list."
 		for row: Variant in rows:
-			if not row is Dictionary or row.size() != (6 if row.has("named") else 5) or not row.get("gem") is String or not _data.gems.has(row.gem) \
+			if not row is Dictionary or row.size() != 5 + int(row.has("named")) + int(row.has("density")) or not row.get("gem") is String or not _data.gems.has(row.gem) \
 					or not row.get("place") is String or not known_place(row.place):
 				return "holds a stone that is not known."
 			if row.has("named") and (not row.named is String or not _data.gems.has(row.named) or rough(row.named) != rough(row.gem)):
@@ -236,6 +256,8 @@ static func state_problem(saved: Variant) -> String:
 			if not _whole(row.get("carat_tenths"), 1, MAX_SAVED_CARAT_TENTHS) or not _whole(row.get("clarity"), 0, 1000) \
 					or not _whole(row.get("day"), 0, 1000000000):
 				return "holds a stone with a number out of range."
+			if row.has("density") and not _whole(row.density, CaratBalance.num("density_min"), CaratBalance.num("density_max")):
+				return "holds a stone with a density out of range."
 		if not _whole(entry.get("missed", 0), 0, 1000000000):
 			return "has a count that is not valid."
 	return ""

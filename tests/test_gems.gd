@@ -491,7 +491,7 @@ func test_screens_never_name_the_gem_and_the_tab_fits() -> String:
 		prices[Gems.price(row)] = true
 	if prices.size() != 1:
 		problems.append("Price differs by gem.")
-	if not shown.contains("2.4 carats") or not shown.contains("Rough green stone"):
+	if not shown.contains("about 2 carats") or shown.contains("2.4 carats") or not shown.contains("Rough green stone"):
 		problems.append("The stones are not listed.")
 	GameState.gem_state = kept
 	return "\n".join(problems)

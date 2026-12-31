@@ -77,10 +77,10 @@ static func twin_text(gem: String) -> String:
 	return ""
 
 
-static func calibrated_text(farm: Node) -> String:
-	var day: int = farm.get_sensor(ID).last_cal_day
+static func calibrated_text(farm: Node, id: String = ID, called: String = "refractometer") -> String:
+	var day: int = farm.get_sensor(id).last_cal_day
 	if day < 0:
-		return "The refractometer hasn't been calibrated yet."
+		return "The %s hasn't been calibrated yet." % called
 	var ago: int = maxi(GameClock.get_day_index() - day, 0)
 	return "Last calibrated %s." % ("today" if ago == 0 else "yesterday" if ago == 1 else "%d days ago" % ago)
 

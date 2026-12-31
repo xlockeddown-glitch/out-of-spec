@@ -597,6 +597,8 @@ func quantity_name() -> String:
 			return "dose"
 		"RI":
 			return "refractive index"
+		"ct":
+			return "weight"
 		_:
 			return error_unit
 
