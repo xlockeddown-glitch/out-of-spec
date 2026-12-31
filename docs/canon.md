@@ -170,6 +170,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | How Thick Is the Ice? | Pim | His map by the red flag at Frostline Base shows the thickness, a fish with lunch or a waving robot. |
 | A Lamp for One Pea | Posy | A pea grows under the pink lamp at Frostline Base. Its pot says Dot, Clover or Sunday. |
 | Nana Was Not Speeding | Nana Bea | Ballast takes back the ticket. Nana keeps a reset speedometer, a card by the dial or the ticket framed on the ship's wall. |
+| The Tank That Wasn't Leaking | Ferro | A flat stone holds the camp tank level. The patches stay on, get painted or lose one to Ferro's new badge. |
 
 ## Status palette
 

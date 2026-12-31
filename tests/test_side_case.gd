@@ -351,3 +351,10 @@ func test_speeding_stages() -> String:
 	if rule == null or rule.stages() != ["asked", "read", "rolled", "turn", "speed", "cleared"]:
 		return "Wrong stages for Nana's ticket."
 	return "" if rule.picks("speed") == ["dial", "card", "frame"] else "Missing ticket choices."
+
+
+func test_tank_stages() -> String:
+	var rule := SideCase.rules("the_tank_that_wasnt_leaking")
+	if rule == null or rule.stages() != ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
+		return "Missing tank stages."
+	return ""

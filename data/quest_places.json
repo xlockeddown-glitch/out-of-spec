@@ -235,7 +235,8 @@
     "warm_for_six_hours": {"asked": "shuttle_terminal", "ran": "polar_pad", "hours": "polar_pad", "why": "polar_pad", "moved": "polar_pad", "boxed": "polar_pad"},
     "how_thick_is_the_ice": {"asked": "quill_ship", "tapped": "shuttle_terminal", "speed": "shuttle_terminal", "thick": "shuttle_terminal", "why": "shuttle_terminal", "mapped": "shuttle_terminal"},
     "a_lamp_for_one_pea": {"asked": "laundry_pod", "seen": "shuttle_terminal", "leaf": "shuttle_terminal", "why": "shuttle_terminal", "hours": "shuttle_terminal", "lit": "shuttle_terminal"},
-    "nana_was_not_speeding": {"asked": "nana_home", "read": "nana_home", "rolled": "nana_home", "turn": "nana_home", "speed": "nana_home", "cleared": "nana_home"}
+    "nana_was_not_speeding": {"asked": "nana_home", "read": "nana_home", "rolled": "nana_home", "turn": "nana_home", "speed": "nana_home", "cleared": "nana_home"},
+    "the_tank_that_wasnt_leaking": {"asked": "laundry_pod", "dry": "laundry_pod", "dipped": "laundry_pod", "mean": "laundry_pod", "why": "laundry_pod", "jacked": "laundry_pod", "chosen": "laundry_pod"}
   },
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},

@@ -307,7 +307,7 @@ func test_an_offer_fits_and_leaves_normal_sizes_behind() -> String:
 		Offers._before_gerald(GameState)
 		GameState.side_quests()
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
-		for job: Array in [["posy", GeraldQuest.ID], ["ferro", SorryBoltQuest.ID]]:
+		for job: Array in [["posy", GeraldQuest.ID], ["ferro", SorryBoltQuest.ID], ["ferro", TankQuest.ID]]:
 			var why: String = await _on_the_farm(_offered.bind(size, job[0], job[1]), before)
 			if why != "":
 				return "%s %s: %s" % [size, job[0], why]

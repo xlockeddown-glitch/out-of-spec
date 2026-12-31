@@ -704,3 +704,10 @@ func test_nanas_ticket_stays_at_the_ship() -> String:
 		if QuestGuide.place_of("nana_was_not_speeding", step) != "nana_home":
 			return "Lost Nana's ticket at " + step
 	return ""
+
+
+func test_the_tank_stays_at_camp() -> String:
+	for step: String in ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
+		if QuestGuide.place_of("the_tank_that_wasnt_leaking", step) != "laundry_pod":
+			return "Lost the camp at " + step
+	return ""

@@ -543,6 +543,7 @@ func _cases() -> Array:
 		["how_thick_is_the_ice", _before_ice_echo, "somewhere_stage", "done"],
 		["a_lamp_for_one_pea", _before_lamp, "vote_stage", "settled"],
 		["nana_was_not_speeding", _before_ticket, "echo_stage", "done"],
+		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 	]
 
 
