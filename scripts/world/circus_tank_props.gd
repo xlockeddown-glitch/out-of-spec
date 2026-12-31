@@ -109,12 +109,12 @@ static func ring(kit: RoundKit) -> void:
 	var tints: Array[Color] = []
 	var rakes: int = 44
 	for i: int in rakes + 1:
-		var r: float = maxf(WALL_R * float(i) / rakes, 0.02)
+		var r: float = maxf(WALL_R * float(i) / rakes, 0.002)
 		var row := PackedVector3Array()
 		for j: int in 73:
 			var a: float = TAU * j / 72.0
 			var wave: float = sin(a * 5.0 + r * 1.3) * 0.5 + sin(a * 3.0 - r * 2.1) * 0.5
-			row.append(Vector3(cos(a) * r, 0.018 * (i % 2) + 0.022 * wave - 0.03 + 0.10 * smoothstep(7.6, 8.8, r), sin(a) * r))
+			row.append(Vector3(cos(a) * r, 0.018 * (i % 2) + 0.022 * wave - 0.018 + 0.10 * smoothstep(8.35, 8.9, r), sin(a) * r))
 		rows.append(row)
 		var worn: float = smoothstep(1.6, 5.2, r) * (1.0 - smoothstep(6.6, 8.6, r))
 		tints.append(DUST.lightened(0.13 * worn).darkened(0.05 * (i % 2) + 0.05 * (1.0 - worn)))
@@ -132,7 +132,7 @@ static func ring(kit: RoundKit) -> void:
 	for i: int in 90:
 		var deg: float = i * 137.508
 		var r: float = 8.45 - fposmod(i * 0.618, 1.0) * 0.55
-		kit.ball(Vector3(0.13, 0.05, 0.08), DUST.lightened(0.10 + 0.12 * (i % 3)), on_ring(deg, r, 0.045 + 0.05 * smoothstep(7.6, 8.8, r)), Vector3(0, i * 47.0, 0), 6)
+		kit.ball(Vector3(0.13, 0.05, 0.08), DUST.lightened(0.10 + 0.12 * (i % 3)), on_ring(deg, r, 0.045 + 0.05 * smoothstep(8.35, 8.9, r)), Vector3(0, i * 47.0, 0), 6)
 
 
 ## The tank's own round hatch, with a rug in front.

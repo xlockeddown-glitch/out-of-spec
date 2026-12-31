@@ -1577,6 +1577,7 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 			farm.side_state[PatchQuests.ID].stage = "open"
 			_stand_at(commands, fixture, PatchQuests.HATCH_AT)
 		&"circus_enter":
+			farm.lab_xp = 100000000
 			_stand_at(commands, fixture, CircusFront.FRONT)
 		&"burrow_step":
 			farm.burrow_end_state.stage = "open"

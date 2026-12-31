@@ -728,7 +728,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 					return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
 			elif typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 991 and real.size() == 991 else "%d solid things are written and %d stand, not 991" % [written.size(), real.size()]
+	return "" if written.size() == 993 and real.size() == 993 else "%d solid things are written and %d stand, not 993" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:

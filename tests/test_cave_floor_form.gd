@@ -292,7 +292,7 @@ func _own_ground(area: WalkArea, called: String) -> String:
 			var cell := Vector2i(x, y)
 			if area.is_solid(cell):
 				continue
-			var ray: Vector3 = area.cell_to_world(cell) + Vector3.UP * (0.04 if flat else 5.0)
+			var ray: Vector3 = area.cell_to_world(cell) + (Vector3(0.013, 0.04, 0.017) if flat else Vector3.UP * 5.0)
 			var hit: Dictionary = drawn.intersect_ray(ray, Vector3.DOWN)
 			var at: float = 0.0
 			if not flat:
@@ -419,8 +419,8 @@ func _solids(scene: WalkAreaScene) -> Array[Dictionary]:
 func _wanted_solids(area: WalkArea, opened: bool) -> Array[Dictionary]:
 	var wanted: Array[Dictionary] = []
 	for row: Array in FITTINGS.get(area.id, []):
-		# A click goes past the elevator's furniture to the station behind it.
-		wanted.append(_solid(row[0], row[1], row[2], row[3] if row.size() > 3 else Vector3.ZERO, false, 1, not ElevatorRooms.has(area.id)))
+		# A click goes past the elevator's furniture and the circus net to the station behind it.
+		wanted.append(_solid(row[0], row[1], row[2], row[3] if row.size() > 3 else Vector3.ZERO, false, 1, not ElevatorRooms.has(area.id) and area.id != CircusTank.ID))
 	if area.id == UmbraLedge.ID:
 		return wanted  # Its slope is a solid of its own and its walls stand on it, so all of them are listed.
 	wanted.append(_solid("box", Vector3(0.0, -0.5, 0.0), Vector3(area.width() * 2.0 + 2.0, 1.0, area.height() * 2.0 + 2.0)))
