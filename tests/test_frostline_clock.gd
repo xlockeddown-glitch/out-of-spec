@@ -73,6 +73,8 @@ func test_each_ending_pays_and_leaves_its_clock() -> String:
 			if not _reach_trip(farm) or not farm.side_answer(ID, 37.0 + index).ok \
 					or farm.side_state[ID].stage != "offset" or not farm.side_answer(ID, Clock.SLOW).ok:
 				return "Could not reach the choice for " + pick
+			var kept: Array[String] = []
+			farm.side_changed.connect(func() -> void: kept.append(FrostlineClock._pick(farm)))
 			var reply: Dictionary = farm.side_choose(ID, pick)
 			if not reply.ok or reply.line != Clock.line(Clock.ENDINGS[pick]).format(Clock.facts()) \
 					or farm.side_state[ID].stage != pick or farm.side_state[ID].pick != pick:
@@ -81,7 +83,7 @@ func test_each_ending_pays_and_leaves_its_clock() -> String:
 					or int(farm.quest_points.get(HOST, {}).get(ID, 0)) != 1 or farm.side_choose(ID, pick).ok:
 				return "Incorrect payment for " + pick
 			var model := Node3D.new()
-			FrostlineClock.show(model, pick)
+			FrostlineClock.show(model, kept[0] if not kept.is_empty() else "")
 			var matches: bool = model.has_node("Note") and model.has_node("ClockB") == (pick == "pair")
 			model.free()
 			return "" if matches and GameClock.elapsed_days == 5.25 else "Wrong clock or elapsed time for " + pick)

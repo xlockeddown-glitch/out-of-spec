@@ -40,10 +40,9 @@ static func show(root: Node3D, pick: String) -> void:
 	elif pick == "ahead" or pick == "heard":
 		_note(root, Vector3(0.0, 0.92, -0.05), FrostlineClockQuest.kept_label(pick))
 
-static func _pick() -> String:
-	if not GameState.quest_state.has(FrostlineClockQuest.ID) or not QuestEngine.is_done(GameState, FrostlineClockQuest.ID):
-		return ""
-	return str(GameState.side_state[FrostlineClockQuest.ID].get("pick", ""))
+static func _pick(farm: Node = GameState) -> String:
+	# The choice is already saved when side_changed fires, before the reward is paid.
+	return str(farm.side_state.get(FrostlineClockQuest.ID, {}).get("pick", ""))
 
 static func _use(hub: Node3D) -> void:
 	if not is_instance_valid(hub):
