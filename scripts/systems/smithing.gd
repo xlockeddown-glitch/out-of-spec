@@ -418,6 +418,16 @@ static func benefit(farm: Node, who: String) -> Dictionary:
 	return {"kind": str(spec.kind), "share": float(spec.best) * along * fit}
 
 
+## Share of `kind` from `who`'s carried tool, or 0.0 when none applies.
+static func share(farm: Node, who: String, kind: String) -> float:
+	if farm == null or who == "" or kind == "":
+		return 0.0
+	var b: Dictionary = benefit(farm, who)
+	if str(b.get("kind", "")) != kind:
+		return 0.0
+	return float(b.get("share", 0.0))
+
+
 ## The kind and the largest share this gem can give. Hardness is not part of it, so a screen can say "up to".
 static func benefit_best(gem: String) -> Dictionary:
 	var spec: Dictionary = _data.gem_benefits.gems.get(gem, {})

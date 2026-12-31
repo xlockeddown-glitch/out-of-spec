@@ -46,6 +46,7 @@ var air_used_s: float = 0.0
 ## Slice 330: a meal's suit_air buff, below 1 (MealBuffs.factor): the scene sets it each tick.
 var air_use_mult: float = 1.0
 var air_perk: float = 1.0
+var cold_perk: float = 1.0
 var lamp_mult: float = 1.0
 var extra_refills: int = 0
 var cold_used_s: float = 0.0
@@ -522,7 +523,7 @@ func tick_air(delta: float) -> void:
 
 func tick_cold(delta: float) -> void:
 	if area.has_hazard("cold"):
-		cold_used_s += delta
+		cold_used_s += delta * cold_perk
 
 
 ## Seconds of air this area's visit holds: its own limit, or the default.

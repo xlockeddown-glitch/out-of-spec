@@ -126,12 +126,13 @@ static func _check(farm: Node, state: WalkAreaState, node: Dictionary, who: Stri
 	return problem(farm, node, who)
 
 
-static func _take(farm: Node, state: WalkAreaState, node: Dictionary, who: String, great: bool = false) -> void:
+static func _take(farm: Node, state: WalkAreaState, node: Dictionary, who: String, great: bool = false) -> int:
 	state.node_taken_days[node.id] = floori(GameClock.elapsed_days)
 	farm.save_walk_area(state.area.id, state)
-	award(farm, node, who, great)
+	var got: int = award(farm, node, who, great)
 	if node.kind == "crystal":
 		Gems.find(farm, state.area.id, node.id, who)
+	return got
 
 
 static func start(farm: Node, area_id: String, node_id: String, mode: int, who: String) -> Dictionary:
@@ -179,14 +180,14 @@ static func finish(farm: Node, quality: int, who: String) -> Dictionary:
 		if not notes.has(key):
 			notes[key] = true
 			farm.fish_paid_changed.emit()
-	_take(farm, state, node, who, quality >= 850)
+	var got: int = _take(farm, state, node, who, quality >= 850)
 	farm._walkers().mining_pose(who, play.area, play.id, "split" if special else "hit")
 	var extra: String = ""
 	if special and quality < 700:
 		extra = "A tricky crack. You still got every piece."
 	elif not plain and randi_range(1, 12) == 1:
 		extra = MiningBar.surprise(farm._miners[who])
-	return {"ok": true, "count": node.count, "extra": extra}
+	return {"ok": true, "count": got, "extra": extra}
 
 
 ## Third seam at colony-mine depths 1 to 6. Index 0 is unused.
@@ -346,8 +347,42 @@ static func problem(farm: Node, node: Dictionary, player_id: String) -> String:
 	return ""
 
 
-static func award(farm: Node, node: Dictionary, player_id: String, great: bool = false) -> String:
-	var count: int = int(node.count)
+## Final piece count for one hand-mined deposit, including any carried `ore` gem bonus
+## clamped to available stock room so the displayed count and stock addition always match.
+static func yield_count(farm: Node, node: Dictionary, player_id: String, day: int = -1) -> int:
+	var base: int = int(node.count)
+	if str(node.get("kind", "")) == "green":
+		return base
+	var reward: String = str(node.get("reward", ""))
+	if reward != "stone" and reward != "crystal_ore":
+		return base
+	var share: float = Smithing.share(farm, player_id, "ore")
+	if share <= 0.0:
+		return base
+	var exact: float = float(base) * share
+	var bonus: int = floori(exact)
+	var frac: float = exact - float(bonus)
+	if frac > 0.0:
+		var use_day: int = day if day >= 0 else GameClock.get_day_index()
+		var h: int = ZoneDepth.fold(int(farm.world_seed), [use_day, ZoneDepth.mix(str(node.id)), ZoneDepth.mix(player_id)])
+		var roll: float = float(h % 10000) / 10000.0
+		if roll < frac:
+			bonus += 1
+	var total: int = base + bonus
+	while bonus > 0 and TradeRules.room_problem(farm, reward, total) != "":
+		bonus -= 1
+		total = base + bonus
+	return total
+
+
+## Suit wear for one player, scaled by both skill path and any carried `suit_wear` gem.
+static func suit_wear(farm: Node, player_id: String, base_wear: float) -> float:
+	var factor: float = SkillPaths.factor(farm, "suit_wear", player_id) * (1.0 - Smithing.share(farm, player_id, "suit_wear"))
+	return base_wear * maxf(factor, 0.0)
+
+
+static func award(farm: Node, node: Dictionary, player_id: String, great: bool = false, day: int = -1) -> int:
+	var count: int = yield_count(farm, node, player_id, day)
 	match node.reward:
 		"stone", "crystal_ore":
 			TradeRules._add(farm, node.reward, count, farm._player(player_id))
@@ -357,11 +392,11 @@ static func award(farm: Node, node: Dictionary, player_id: String, great: bool =
 	farm._award_xp(node.source, player_id, 1.1 if great else 1.0)
 	if node.kind == "green":
 		farm.cooking_changed.emit()
-		return ""
+		return count
 	# Wear emits workshop_changed once the seam, the stock and the XP are already written.
-	MechRules.wear(farm, "suit", MechRules.SUIT_WEAR_PER_NODE * SkillPaths.factor(farm, "suit_wear", player_id))
+	MechRules.wear(farm, "suit", suit_wear(farm, player_id, MechRules.SUIT_WEAR_PER_NODE))
 	farm.workshop_changed.emit()
-	return ""
+	return count
 
 
 static func has_pickaxe(tools: Dictionary, required: String) -> bool:

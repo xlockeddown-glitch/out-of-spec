@@ -50,6 +50,7 @@ func _physics_process(_delta: float) -> void:
 		_own.velocity = Vector3.ZERO
 	(_own as TunnelWalker).grid = grid
 	_lamp.visible = CoopWalkers.suit_lamps.get(own, false)
+	_lamp.omni_range = 10.0 * (1.0 + Smithing.share(GameState, own, "light"))
 	_show_own(own)
 
 

@@ -11969,7 +11969,7 @@ func _track_cold(player_id: String, was_place: String) -> void:
 		# Leaving Olympus: if heat already hit 100 % before a tick ran, lose the trip's finds;
 		# otherwise the player got out in time and those finds are banked.
 		if cold_since.has(player_id) and not _olympus_overloaded.has(player_id) \
-				and OlympusDepth.heat_is_out(OlympusDepth.heat_used(float(cold_since[player_id]), now)):
+				and OlympusDepth.heat_is_out(ZoneExposure.used(OlympusDepth.ZONE, float(cold_since[player_id]), now, Smithing.share(self, player_id, ZoneExposure.gem_kind(OlympusDepth.ZONE)))):
 			_overload_olympus_player(player_id, GameClock.get_day_index())
 		_bank_olympus_finds(player_id)
 	if in_caves and (not was_in_caves or not cold_since.has(player_id) or switched):
@@ -12124,7 +12124,9 @@ func cold_of(player_id: String = "") -> float:
 	var who: String = player_id if player_id != "" else local_player_id
 	if not cold_since.has(who) or (not FarmCommands.guest and not _is_cold_place(_exposure_place(who))):
 		return 0.0
-	return ZoneExposure.used(place_of(who), float(cold_since[who]), GameClock.elapsed_days)  # cold, thin air or heat: the same stamp
+	var zone: String = place_of(who)
+	var share: float = Smithing.share(self, who, ZoneExposure.gem_kind(zone))
+	return ZoneExposure.used(zone, float(cold_since[who]), GameClock.elapsed_days, share)  # cold, thin air or heat: the same stamp
 
 
 ## Where a player is; the farm for one the host has not heard from.
@@ -17467,7 +17469,7 @@ func take_find_result(find_id: String, layout_day: int, player_id: String = "") 
 			return AquiferDepth.find_result(false, false, "", reason)
 		finds_taken = ZoneDepth.with_taken(finds_taken, zone, day, find_id)
 		_count_quest_action(_player(player_id), "mine_fissure")
-		HandMining.award(self, taken_find.node, player_id)
+		HandMining.award(self, taken_find.node, player_id, false, day)
 		if taken_find.node.kind == "crystal":
 			Gems.find(self, zone, find_id, player_id)
 		finds_changed.emit()
@@ -21361,7 +21363,10 @@ func _growing_cells() -> Array[Vector3i]:
 func _draw_cistern(delta_days: float) -> void:
 	if cistern_liters <= 0.0 or is_tagged(SOIL_PROBE_ID):
 		return
-	var draw: float = float(growing_plots()) * CISTERN_DRAW_L_PER_PLOT_HOUR * delta_days * GameClock.HOURS_PER_DAY
+	var best_share: float = 0.0
+	for who: String in players_present():
+		best_share = maxf(best_share, Smithing.share(self, who, "water"))
+	var draw: float = float(growing_plots()) * CISTERN_DRAW_L_PER_PLOT_HOUR * delta_days * GameClock.HOURS_PER_DAY * maxf(1.0 - best_share, 0.0)
 	cistern_liters = maxf(cistern_liters - draw, 0.0)
 
 
