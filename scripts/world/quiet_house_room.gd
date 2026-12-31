@@ -409,8 +409,13 @@ func _letter(row: Dictionary) -> Dictionary:
 	return page
 
 func _soup(page: SideCardUI) -> void:
-	page.tree_exited.connect(SideCardUI.open_for.bind(_scene, SilverBowlQuest.ID, SilverBowlQuest.card), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	page.tree_exited.connect(_hand_on.bind(_scene), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	page.queue_free()
+
+# `scene` stays untyped: a room freed with its page cannot be passed to a Node.
+static func _hand_on(scene: Variant) -> void:
+	if is_instance_valid(scene):
+		SideCardUI.open_for(scene, SilverBowlQuest.ID, SilverBowlQuest.card)
 
 func _seconds() -> float:
 	return fposmod(GameClock.get_hour() * 3600 - (0 if GameState.side_state[Q.ID].pick == "set" else Q.SLOW), 86400)
