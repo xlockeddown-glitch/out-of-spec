@@ -204,30 +204,54 @@ func _river(gs: GameStateScript) -> String:
 		both = _finish_grit(gs, pair[1], pair_day)
 	if both != "" or Gems.pouch(gs, ME) != _kept([first, second]):
 		return "Two river heaps did not keep their own stones: %s %s" % [both, Gems.pouch(gs, ME)]
-	return ""
+	return _shared_heap(gs, river_slots[0], river_day)
+
+
+## Two players can sift the same river heap, but only the first of them finds its stone.
+func _shared_heap(gs: GameStateScript, slot: int, day: int) -> String:
+	gs.gem_state = {}
+	gs.grit_sieve = {}
+	var names: Dictionary = gs.guest_ids.duplicate()
+	gs.guest_ids["gem_test"] = GUEST
+	var here: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.append(GUEST)
+	gs.player_places[GUEST] = [ZonePresence.FARM, 0]
+	var problem := _finish_grit(gs, slot, day)
+	if problem == "" and Gems.pouch(gs, ME).size() != 1:
+		problem = "The first player did not find the heap's stone."
+	gs.gem_state = {}
+	if problem == "":
+		problem = _finish_grit(gs, slot, day, GUEST)
+	if problem == "" and not gs.gem_state.is_empty():
+		problem = "A second player found the same stone in the heap: %s" % gs.gem_state
+	CoopSession.players.assign(here)
+	CoopWalkers.out.erase(GUEST)
+	gs.guest_ids.assign(names)
+	gs.player_places.erase(GUEST)
+	return problem
 
 
 ## Pays one grit scoop. A wrong answer first must leave the pouch as it was.
-func _finish_grit(gs: GameStateScript, slot: int, day: int) -> String:
+func _finish_grit(gs: GameStateScript, slot: int, day: int, who: String = ME) -> String:
 	_set_day(day)
 	var at := GritSieve.place(gs, slot, day)
-	CoopWalkers.in_area.erase(ME)
-	CoopWalkers.stand(ME, ForageView._ground(at))
-	var before: int = Gems.pouch(gs, ME).size()
-	var started: Dictionary = gs.grit_start(slot, day, Mode.OFF, ME)
+	CoopWalkers.in_area.erase(who)
+	CoopWalkers.stand(who, ForageView._ground(at))
+	var before: int = Gems.pouch(gs, who).size()
+	var started: Dictionary = gs.grit_start(slot, day, Mode.OFF, who)
 	if not started.ok:
 		return "The sieve did not start: %s" % started
-	var turn: Dictionary = gs._grit_turns[ME]
+	var turn: Dictionary = gs._grit_turns[who]
 	turn.from = 0
-	var wrong: Dictionary = gs.grit_finish(started.ticket, int(turn.picks) + 1, ME)
-	if wrong.ok or Gems.pouch(gs, ME).size() != before or not gs._grit_turns.has(ME):
+	var wrong: Dictionary = gs.grit_finish(started.ticket, int(turn.picks) + 1, who)
+	if wrong.ok or Gems.pouch(gs, who).size() != before or not gs._grit_turns.has(who):
 		return "A wrong sift paid or dropped the scoop."
-	var result: Dictionary = gs.grit_finish(started.ticket, int(turn.picks), ME)
+	var result: Dictionary = gs.grit_finish(started.ticket, int(turn.picks), who)
 	if not result.ok or str(result.get("good", "")) == "":
 		return "The sift did not pay: %s" % result
-	var paid: Array = Gems.pouch(gs, ME).duplicate(true)
-	var again: Dictionary = gs.grit_finish(started.ticket, int(turn.picks), ME)
-	if again != result or Gems.pouch(gs, ME) != paid:
+	var paid: Array = Gems.pouch(gs, who).duplicate(true)
+	var again: Dictionary = gs.grit_finish(started.ticket, int(turn.picks), who)
+	if again != result or Gems.pouch(gs, who) != paid:
 		return "Finishing the same sift again gave another stone."
 	return ""
 
