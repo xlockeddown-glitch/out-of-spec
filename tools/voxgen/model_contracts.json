@@ -1839,6 +1839,8 @@
   "gem_rough_star_sapphire": {"root": "gem_rough_star_sapphire", "parts": ["body"], "min": [-1.071418, 0.0, -0.95255], "max": [1.071418, 2.5, 0.95255], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
   "gem_rough_tidestone": {"root": "gem_rough_tidestone", "parts": ["body"], "min": [-1.25, 0.0, -0.989493], "max": [1.25, 2.172064, 0.989493], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
   "gem_rough_watermelon_tourmaline": {"root": "gem_rough_watermelon_tourmaline", "parts": ["body"], "min": [-1.225845, 0.0, -1.25], "max": [1.225845, 1.592134, 1.25], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 6000},
+  "gem_wash_bowl": {"root": "gem_wash_bowl", "parts": ["body"], "min": [-3.5, 0.0, -2.25], "max": [3.5, 6.05, 2.25], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 4700},
+  "gem_wheel": {"root": "gem_wheel", "parts": ["body"], "min": [-0.26, 5.0, -1.82], "max": [3.22, 9.01, 1.92], "sha256": null, "glowing_materials": [], "unit": 0.1, "triangle_budget": 3300},
   "geodesic_lab": {
     "root": "geodesic_lab",
     "parts": [

@@ -50,7 +50,7 @@ static func level_at(farm: Node, true_loss: float) -> float:
 
 
 static func stone_level(farm: Node, row: Dictionary) -> float:
-	return level_at(farm, lost(int(row.carat_tenths), density_of(row)))
+	return level_at(farm, lost(Gems.tenths(row), density_of(row)))
 
 
 ## Level on the screen: no other step of the rider is closer.
@@ -121,7 +121,7 @@ static func weigh_gem(farm: Node, who: String, index: int, row_seen: String, ten
 	if index < 0 or index >= rows.size() or Gems.stamp(rows[index]) != row_seen:
 		return Gems.STALE_TEXT
 	var row: Dictionary = rows[index]
-	if tenths != int(row.carat_tenths):
+	if tenths != Gems.tenths(row):
 		return NOT_MATCHED
 	if absf(loss - stone_level(farm, row)) > num("loss_off") + 0.0001:
 		return NOT_LEVEL

@@ -582,7 +582,8 @@ signal curios_changed
 signal gem_pouch_changed
 signal gem_notice(words: String)
 ## Player id -> { "stones": rough stones { gem, carat_tenths, clarity, place, day }, "missed": stones
-## lost to a full pouch, so a guest can be told }. Host-run, saved (SAVED_LATER: an old save loads {}).
+## lost to a full pouch, so a guest can be told }. A cleaned stone also has clean, and a cut stone
+## has cut_tenths and cut_grade. Host-run, saved (SAVED_LATER: an old save loads {}).
 var gem_state: Dictionary = {}
 ## This screen's pouch size and missed count already told.
 var _gem_seen: Vector2i = Vector2i.ZERO
@@ -2104,6 +2105,16 @@ func name_gem(index: int, row_seen: String, gem: String, line: int, player_id: S
 ## Host: writes the weight on one of the player's own stones at the carat balance. `loss` is in thousandths. "" when it worked.
 func weigh_gem(index: int, row_seen: String, tenths: int, loss: int, player_id: String = "") -> String:
 	return CaratBalance.weigh_gem(self, _player(player_id), index, row_seen, tenths, loss)
+
+
+## Host: brushes one of the player's own stones in the dome. "" when it worked.
+func clean_gem(index: int, row_seen: String, player_id: String = "") -> String:
+	return GemCutting.clean_gem(self, _player(player_id), index, row_seen)
+
+
+## Host: cuts one of the player's own stones on the faceting wheel. The reply says the new weight.
+func cut_gem(index: int, row_seen: String, style: String, setting: int, polish: int, player_id: String = "") -> String:
+	return GemCutting.cut_gem(self, _player(player_id), index, row_seen, style, setting, polish)
 
 
 ## The next guest is this player. Kept with the farm, so a newcomer never takes

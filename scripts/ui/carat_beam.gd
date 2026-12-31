@@ -25,6 +25,8 @@ const LEAN_SPEED: float = 1.1
 
 var rider: int = 0
 var sliding: bool = false
+## The host is checking a weight, so the rider stays where it is.
+var waiting: bool = false
 var wet: bool = false
 var brass: Array[int] = []
 var picture: Texture2D
@@ -76,7 +78,8 @@ func _value_at(x: float) -> int:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if not sliding:
+	if not sliding or waiting:
+		_dragging = false
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_dragging = event.pressed

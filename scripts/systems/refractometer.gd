@@ -103,6 +103,8 @@ static func name_gem(farm: Node, who: String, index: int, row_seen: String, gem:
 	if index < 0 or index >= rows.size() or Gems.stamp(rows[index]) != row_seen:
 		return Gems.STALE_TEXT
 	var row: Dictionary = rows[index]
+	if row.has("cut_tenths"):
+		return GemCutting.ALREADY_CUT
 	if not gem in lookalikes(row.gem):
 		return NOT_LIKE
 	var at: float = edge(farm, index_of(row))

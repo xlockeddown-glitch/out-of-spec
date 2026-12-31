@@ -18,6 +18,8 @@ const KNOWN_GAPS_CAP: int = 1
 ## A control goes through, or gives the one answer listed here: the command's own next check,
 ## which it only reaches once the host's place or distance check has let the guest past.
 const CONTROL_RESULTS: Dictionary = {
+	"The stone is now 1.8 carats. The cut is brilliant.": [
+		&"cut_gem"],
 	"Take a closer look first.": [
 		&"take_forage"],
 	"Needs Building 54.": [
@@ -286,6 +288,10 @@ const ROWS: Array[Dictionary] = [
 		"args": [0, "", "ruby", 0], "actions": [&"name_gem"]},
 	{"site": "dome", "checks": ["place"], "reason": CaratBalance.NOT_HERE,
 		"args": [0, "", 30, 0], "actions": [&"weigh_gem"]},
+	{"site": "dome", "checks": ["place"], "reason": GemCutting.CLEAN_NOT_HERE,
+		"args": [0, ""], "actions": [&"clean_gem"]},
+	{"site": "dome", "checks": ["place"], "reason": GemCutting.NOT_HERE,
+		"args": [0, "", "bright", 0, 100], "actions": [&"cut_gem"]},
 	{"site": "dome", "checks": ["place"], "reason": "Go to the trader in the dome.", "actions": {
 		&"trade_buy": ["buy_stone", 1], &"trade_sell": ["sell_greens", 1], &"trade_barter": ["barter_ore_ice", 1],
 	}},
@@ -1392,6 +1398,23 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 			var stone: Dictionary = Gems.pouch(farm, GUEST)[0]
 			args[1] = Gems.stamp(stone)
 			args[3] = roundi(CaratBalance.stone_level(farm, stone))
+		&"clean_gem":
+			farm.gem_state[GUEST] = {"stones": [{"gem": "ruby", "carat_tenths": 30, "clarity": 500, "place": "mine_crawl", "day": 3}]}
+			args[1] = Gems.stamp(Gems.pouch(farm, GUEST)[0])
+		&"cut_gem":
+			farm.gem_state[GUEST] = {"stones": [{"gem": "ruby", "carat_tenths": 30, "clarity": 500, "place": "mine_crawl", "day": 3, "clean": true, "named": "ruby"}]}
+			if not farm.is_in_service(GemCutting.ID):
+				farm.credits = 100000
+				farm.crystal_ore = 1000
+				farm.tier1_unlocked = true
+				farm.lab_xp = 100000000
+				farm.buy_standard(GemCutting.BLOCK_ID)
+				farm.calibrate(GemCutting.ID)
+			var cut_stone: Dictionary = Gems.pouch(farm, GUEST)[0]
+			args[1] = Gems.stamp(cut_stone)
+			args[2] = "bright"
+			args[3] = GemCutting.setting_for("ruby")
+			args[4] = 100
 		&"hydro_tend", &"hydro_harvest":
 			farm.credits = 1000
 			farm.player_skill_xp[GUEST] = {"hydroponics": 100000000}
