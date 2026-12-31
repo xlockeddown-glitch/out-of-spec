@@ -44,7 +44,14 @@ func test_data_is_sound() -> String:
 	if gems.keys() != IDS:
 		return "The fourteen gems are wrong: %s" % [gems.keys()]
 	var places: Dictionary = {}
+	var art: Dictionary = {}
 	for id: String in gems:
+		for path: String in [gems[id].model, gems[id].icon]:
+			if art.has(path) or not ResourceLoader.exists(path):
+				return "%s has missing or shared art: %s" % [id, path]
+			art[path] = true
+		if Gems.picture(id) == null:
+			return "%s has no picture." % id
 		if gems[id].places.is_empty() or not str(gems[id].rough).begins_with("Rough "):
 			return "%s needs a rough name and a place." % id
 		for place: String in gems[id].places:
@@ -112,19 +119,34 @@ func test_crawl_seams_give_one_stone_and_ice_none() -> String:
 		if Gems.pouch(gs, ME).size() != 1 or said.size() != 1:
 			problem = "One seam gave two stones in a day."
 	if problem == "":
-		var ice: String = _node("mine_crawl", "ice")
+		Gems.sell(gs, ME, 0, Gems.stamp(want))
+		var again: String = Miner.mine(gs, "mine_crawl", crystal, ME)
+		if again != Miner.TAKEN or not Gems.pouch(gs, ME).is_empty() or said.size() != 1:
+			problem = "A sold stone's seam paid again: '%s' %s" % [again, gs.gem_state]
+	if problem == "":
+		var ice_area := ""
 		for area: String in HandMining.NODES:
-			if ice == "":
-				ice = _node(area, "ice")
-				if ice != "":
-					var other := _bare()
-					other.tools["ice_pickaxe"] = 1
-					for offset: int in 20:
-						_set_day(1 + offset * 30)
-						Miner.mine(other, area, ice, ME)
-					if not other.gem_state.is_empty():
-						problem = "Ice gave a stone."
-					other.free()
+			if _node(area, "ice") != "":
+				ice_area = area
+				break
+		var ice: String = _node(ice_area, "ice") if ice_area != "" else ""
+		var other := _bare()
+		other.tools["ice_pickaxe"] = 1
+		var mined: int = 0
+		var from: int = 1
+		for turn: int in 5:
+			# Days on which a crystal seam here would have held a stone.
+			var ice_day: int = _day_with(ice_area, ice, true, from)
+			from = ice_day + 7
+			_set_day(ice_day)
+			var had: String = var_to_str([other.walk_collectibles, other.stone, other.crystal_ore])
+			if Miner.mine(other, ice_area, ice, ME) == "" and var_to_str([other.walk_collectibles, other.stone, other.crystal_ore]) != had:
+				mined += 1
+		if mined == 0:
+			problem = "No ice seam was mined and paid."
+		elif not other.gem_state.is_empty():
+			problem = "Ice gave a stone."
+		other.free()
 	CoopWalkers.in_area = spots
 	GameClock.elapsed_days = held
 	gs.free()
@@ -155,6 +177,32 @@ func test_depth_seams_give_a_stone() -> String:
 		return "No day had a crystal seam with a stone.")
 
 
+func test_colony_mine_seams_give_a_stone() -> String:
+	return _play(func(gs: GameStateScript, _guest: Node) -> String:
+		gs.rover_zone = MineDepth.ZONE
+		gs.trip_on_foot = true
+		gs.tools["stone_pickaxe"] = 1
+		gs.tools["crystal_pickaxe"] = 1
+		gs.add_skill_xp(ME, "hand_mining", gs.xp_for_level(99))
+		for day: int in range(1, 600):
+			_set_day(day)
+			for depth: int in range(1, MineDepth.MAX_DEPTH + 1):
+				for seam: Dictionary in HandMining.zone_seams(MineDepth.ZONE, gs.world_seed, depth, day):
+					if seam.node.kind != "crystal" or Gems.roll(gs.world_seed, "colony_mine", seam.id, day).is_empty():
+						continue
+					var layout: Dictionary = MineDepth.layout(gs.world_seed, depth, day)
+					var at: Vector3 = TunnelRock.at_in(layout.grid, seam.cell)
+					gs.rover_depth = depth
+					gs.player_places[ME] = [MineDepth.ZONE, depth]
+					gs.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+					_host_end.commands.walkers._put_in_zone(ME, MineDepth.ZONE, depth, [at.x, at.y, at.z, 0.0, 0.0])
+					var result: Dictionary = gs.take_find_result(seam.id, day, ME)
+					if Gems.pouch(gs, ME) != [Gems.roll(gs.world_seed, "colony_mine", seam.id, day)]:
+						return "A Colony Mine seam gave no stone: %s" % [result]
+					return ""
+		return "No day had a Colony Mine crystal seam with a stone.")
+
+
 func test_ore_pockets_give_a_stone_and_the_river_does_not() -> String:
 	var held: float = GameClock.elapsed_days
 	var gs := _bare()
@@ -169,12 +217,19 @@ func test_ore_pockets_give_a_stone_and_the_river_does_not() -> String:
 		problem = "" if why == "" and Gems.pouch(gs, ME) == [Gems.roll(SEED, Gems.POCKET_PLACE, spot, day)] else "A pocket gave no stone: '%s'" % why
 		break
 	if problem == "":
+		# The river and pump settling counts a pocket on ground dug to the bottom as found.
 		var before: Dictionary = gs.gem_state.duplicate(true)
-		for day: int in 60:
-			_set_day(1 + day)
-			gs.found_pockets[Vector2i(day, 40)] = true
-			gs.pockets_changed.emit()
-		if gs.gem_state != before:
+		var buried: Vector2i = OrePocket.NONE
+		for at: Vector2i in OrePocket.cells(SEED):
+			if not gs.found_pockets.has(at):
+				buried = at
+				break
+		gs.dug[buried] = Terrain.MAX_DIG_STEPS
+		_set_day(_day_with(Gems.POCKET_PLACE, "%d,%d" % [buried.x, buried.y]))
+		RiverSave.settle(gs)
+		if not gs.found_pockets.has(buried):
+			problem = "The river path did not count the pocket as found."
+		elif gs.gem_state != before:
 			problem = "A found pocket with no dig gave a stone."
 	GameClock.elapsed_days = held
 	gs.free()
@@ -203,6 +258,86 @@ func test_a_full_pouch_says_so_and_the_ore_still_pays() -> String:
 	GameClock.elapsed_days = held
 	gs.free()
 	return problem
+
+
+func test_finds_count_each_kind_of_stone() -> String:
+	var gs := _bare()
+	gs.gem_state = {ME: {"stones": [_stone("emerald"), _stone("emerald", 30)]}}
+	var rows: Array = Notebook.held(gs, ME).filter(func(item: Dictionary) -> bool: return item.id.begins_with("gem:"))
+	var problem := ""
+	if rows.size() != 1 or rows[0].count != "2":
+		problem = "Two stones of one kind are not one row of two: %s" % [rows]
+	gs.gem_state = {ME: {"stones": [_stone("emerald"), _stone("peridot")]}}
+	rows = Notebook.held(gs, ME).filter(func(item: Dictionary) -> bool: return item.id.begins_with("gem:"))
+	if problem == "" and rows.size() != 2:
+		problem = "An emerald and a peridot must be two rows: %s" % [rows]
+	if problem == "" and (str(rows).containsn("emerald") or str(rows).containsn("peridot")):
+		problem = "A row shows a gem's real name: %s" % [rows]
+	gs.free()
+	return problem
+
+
+func test_a_crowded_farm_still_loads_and_sold_out_players_leave_the_list() -> String:
+	var held: float = GameClock.elapsed_days
+	var spots: Dictionary = CoopWalkers.in_area.duplicate()
+	var crystal: String = _node("mine_crawl", "crystal")
+	var gs := _bare()
+	for i: int in Cooking.MAX_PLAYERS_SAVED:
+		gs.gem_state["player_%d" % (i + 100)] = {"stones": [_stone("ruby")]}
+	_set_day(_day_with("mine_crawl", crystal))
+	var why: String = Miner.mine(gs, "mine_crawl", crystal, ME)
+	var problem := ""
+	if why != "" or gs.gem_state.size() != Cooking.MAX_PLAYERS_SAVED:
+		problem = "A player was added past the save's cap: '%s' %d" % [why, gs.gem_state.size()]
+	if problem == "":
+		var other := _bare()
+		problem = other.farm_from_dict(bytes_to_var(var_to_bytes(gs.farm_to_dict())))
+		other.free()
+	if problem == "":
+		Gems.sell(gs, "player_100", 0, Gems.stamp(_stone("ruby")))
+		gs.gem_state["player_101"]["missed"] = 1
+		Gems.sell(gs, "player_101", 0, Gems.stamp(_stone("ruby")))
+		if gs.gem_state.has("player_100") or gs.gem_state.get("player_101") != {"stones": [], "missed": 1}:
+			problem = "Only an entry with nothing to remember is dropped."
+	CoopWalkers.in_area = spots
+	GameClock.elapsed_days = held
+	gs.free()
+	return problem
+
+
+func test_a_rejoin_and_a_resync_keep_the_pouch_and_tell_nothing() -> String:
+	return _play(func(gs: GameStateScript, guest: Node) -> String:
+		var who: String = guest.commands.state.local_player_id
+		var stones: Array = [_stone("ruby"), _stone("opal", 30)]
+		gs.gem_state[who] = {"stones": stones.duplicate(true), "missed": 1}
+		gs.gem_pouch_changed.emit()
+		if not _sent(guest.commands.state, gs):
+			return "The stones did not reach the guest."
+		var back := _session()
+		back.profile._key = guest.profile.card().key
+		guest.leave()
+		_stopped.clear()
+		if not _both(func() -> bool: return who not in _host_end.players):
+			return "Guest did not leave."
+		var farm: GameStateScript = back.commands.state
+		var said: Array[String] = []
+		farm.gem_notice.connect(func(words: String) -> void: said.append(words))
+		var sync := _watch(back)
+		back.join(LOCAL, _host_end.port())
+		if not _both(func() -> bool: return sync.has_farm()) or farm.local_player_id != who:
+			return "Guest could not rejoin."
+		if Gems.pouch(farm, who) != stones or farm._gem_seen != Vector2i(2, 1) or not said.is_empty():
+			return "A rejoin lost or told the pouch: %s %s %s" % [farm.gem_state, farm._gem_seen, said]
+		# A copy that fell behind gets the whole farm again.
+		farm.gem_state = {}
+		farm._gem_seen = Vector2i.ZERO
+		var bytes: PackedByteArray = FarmSync.capture(gs)
+		FarmCommands.guest = true
+		var why: String = FarmSync.update(bytes, farm)
+		FarmCommands.guest = false
+		if why != "" or Gems.pouch(farm, who) != stones or not said.is_empty():
+			return "A resync lost or told the pouch: '%s' %s %s" % [why, farm.gem_state, said]
+		return "")
 
 
 func test_save_load_old_and_bad_saves() -> String:
@@ -357,3 +492,99 @@ func test_screens_never_name_the_gem_and_the_tab_fits() -> String:
 		problems.append("The stones are not listed.")
 	GameState.gem_state = kept
 	return "\n".join(problems)
+
+
+func test_the_gem_tab_pages_and_sells_by_keyboard_and_controller_at_both_sizes() -> String:
+	var kept: Dictionary = GameState.gem_state.duplicate(true)
+	var seen: Vector2i = GameState._gem_seen
+	var credits: int = GameState.credits
+	var out: Dictionary = CoopWalkers.out.duplicate(true)
+	var who: String = GameState.local_player_id
+	var tree := Engine.get_main_loop() as SceneTree
+	var root: Window = tree.root
+	var window_before: Vector2i = root.size
+	var scale_before: Vector2i = root.content_scale_size
+	var at: Vector2 = Fishing.counter(GameState) + Vector2.LEFT * 1.5
+	CoopWalkers.out[who] = [at.x, 0.0, at.y, 0.0, 0.0]
+	var problem := ""
+	for dim: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		for device: String in ["keyboard", "controller"]:
+			var rows: Array = []
+			for i: int in Gems.limit():
+				rows.append(_stone(IDS[i % IDS.size()], 8 + i))
+			GameState.gem_state = {who: {"stones": rows}}
+			root.size = dim
+			root.content_scale_size = GameSettings.units_for(dim)
+			var page := preload("res://scripts/ui/buyer_page.gd").new()
+			page.buyer = "diner"
+			root.add_child(page)
+			page._turn(false, 0, true)
+			for turn: int in 3:
+				for frame: int in 4:
+					await tree.process_frame
+				var next: Button = _key_named(page, "Next")
+				if next == null:
+					problem = "No Next button on page %d." % turn
+					break
+				_press(next, device)
+			for frame: int in 4:
+				await tree.process_frame
+			if problem == "" and page._page != 3:
+				problem = "Next reached page %d." % page._page
+			var sell: Button = _key_named(page, "Sell ")
+			if problem == "" and sell == null:
+				problem = "No Sell button."
+			if problem == "":
+				var sheet: Control = page.find_children("*", "PanelContainer", true, false)[0]
+				var view: Rect2 = sheet.get_viewport_rect()
+				var box: Rect2 = sheet.get_global_transform() * Rect2(Vector2.ZERO, sheet.size)
+				var pixels: float = root.get_stretch_transform().get_scale().y
+				var tall: float = sell.size.y * sell.get_global_transform().get_scale().y * pixels
+				var room: float = minf(view.size.x / (sheet.size.x + 12), view.size.y / (sheet.size.y + 12))
+				if absf(pixels - float(dim.y) / root.content_scale_size.y) > 0.02:
+					problem = "The window did not take the size %s." % dim
+				elif not view.grow(1.0).encloses(box):
+					problem = "The sheet leaves the window: %s in %s" % [box, view]
+				elif tall < 48.0 and room * sell.size.y * pixels >= 48.0:
+					problem = "A Sell button is %.1f px where 48 would fit." % tall
+			if problem == "":
+				var before: int = GameState.credits
+				_press(sell, device)
+				for frame: int in 4:
+					await tree.process_frame
+				if Gems.pouch(GameState, who).size() != Gems.limit() - 1 or GameState.credits <= before:
+					problem = "Sell did nothing: %s" % page._message.text
+			page.free()
+			if problem != "":
+				problem = "%s at %s: %s" % [device, dim, problem]
+				break
+		if problem != "":
+			break
+	root.size = window_before
+	root.content_scale_size = scale_before
+	CoopWalkers.out.assign(out)
+	GameState.credits = credits
+	GameState.gem_state = kept
+	GameState._gem_seen = seen
+	return problem
+
+
+func _key_named(page: Node, start: String) -> Button:
+	for key: Button in page.find_children("*", "Button", true, false):
+		if key.text.begins_with(start) and not key.is_queued_for_deletion():
+			return key
+	return null
+
+
+func _press(key: Button, device: String) -> void:
+	key.grab_focus()
+	for down: bool in [true, false]:
+		var event: InputEvent
+		if device == "keyboard":
+			event = InputEventKey.new()
+			event.keycode = KEY_ENTER
+		else:
+			event = InputEventJoypadButton.new()
+			event.button_index = JOY_BUTTON_A
+		event.pressed = down
+		key.get_viewport().push_input(event)

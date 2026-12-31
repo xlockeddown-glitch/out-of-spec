@@ -22,6 +22,22 @@ static func rough(gem: String) -> String:
 	return str(_data.gems[gem].rough)
 
 
+static func picture(gem: String) -> Texture2D:
+	var path: String = _data.gems.get(gem, {}).get("icon", "")
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+static func thumbnail(gem: String, side: float) -> TextureRect:
+	var art := TextureRect.new()
+	art.texture = picture(gem)
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	art.custom_minimum_size = Vector2.ONE * side
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return art
+
+
 static func limit() -> int:
 	return int(_data.pouch_limit)
 
@@ -84,6 +100,9 @@ static func find(farm: Node, place: String, spot: String, player_id: String) -> 
 	for holder: String in farm.gem_state:
 		if row in pouch(farm, holder):
 			return
+	# The same cap a load has, so a save can always be read back.
+	if not farm.gem_state.has(who) and farm.gem_state.size() >= Cooking.MAX_PLAYERS_SAVED:
+		return
 	if pouch(farm, who).size() >= limit():
 		farm.gem_state.get_or_add(who, {})["missed"] = missed(farm, who) + 1
 	else:
@@ -111,17 +130,30 @@ static func tell(farm: Node) -> void:
 
 ## A line over whatever scene is open, since mines and caves have no shared message strip.
 static func show_notice(words: String, tree: SceneTree) -> void:
+	# A second find can arrive while the previous card is still on screen.
+	tree.call_group(&"gem_notice", &"queue_free")
 	var layer := CanvasLayer.new()
 	layer.layer = 92
+	layer.add_to_group(&"gem_notice")
 	var label := NotebookUI._words(words, NotebookSticker.INK, 23)
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override(&"panel", ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 2, 8, 12))
 	card.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	card.offset_top = 90.0
+	card.pivot_offset_ratio = Vector2(0.5, 0)
+	card.scale = Vector2.ONE * maxf(1.0, 0.85 / tree.root.get_stretch_transform().get_scale().y)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(label)
+	var stones := pouch(GameState, GameState.local_player_id)
+	if words != FULL_TEXT and not stones.is_empty():
+		var line := HBoxContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_theme_constant_override(&"separation", 12)
+		line.add_child(thumbnail(stones.back().gem, 96))
+		line.add_child(label)
+		card.add_child(line)
+	else:
+		card.add_child(label)
 	layer.add_child(card)
 	tree.root.add_child(layer)
 	tree.create_timer(NOTICE_SECONDS).timeout.connect(layer.queue_free)
@@ -134,6 +166,9 @@ static func sell(farm: Node, who: String, index: int, row_seen: String) -> Dicti
 		return Fishing._no_sale(STALE_TEXT)
 	var credits: int = price(rows[index])
 	rows.remove_at(index)
+	# An entry with nothing to remember would only use up the cap.
+	if rows.is_empty() and missed(farm, who) == 0:
+		farm.gem_state.erase(who)
 	farm.add_credits(credits)
 	farm.gem_pouch_changed.emit()
 	return {"ok": true, "reason": "", "credits": credits, "sold": []}
