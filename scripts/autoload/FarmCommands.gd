@@ -488,6 +488,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		else:
 			reason = FAR_REFUSAL
 			CoopSession.note_refusal(player_id, "refused %s: too far from the rover" % action)
+	if reason == "":
+		reason = _guest_reach_reason(player_id, action, arguments)
 	if reason != "":
 		return refusal(action, reason)
 	# Scripts may still collect the base find directly. A client must play an odd find.
@@ -746,6 +748,32 @@ func _near_animals(action: StringName, group_id: String, player_id: String) -> b
 	if action == &"collect_animal_find":
 		spot += WildAnimals.FIND_OFFSETS[home]
 	return Vector2(at.x - spot.x, at.z - spot.z).length() <= WildAnimals.INTERACT_REACH_M
+
+
+## Where a guest has to be for what only their own screen used to check. The host
+## is left out: its screen is the check.
+func _guest_reach_reason(player_id: String, action: StringName, arguments: Array) -> String:
+	if player_id == _farm().local_player_id:
+		return ""
+	match action:
+		&"calibrate_at_bench":
+			# The dome and tunnel benches, the phone's Loom, or the rover on the field pad.
+			if _farm().place_of(player_id) != ZonePresence.FARM or _farm().phone_loom_problem() == "":
+				return ""
+			if str(arguments[0]) in _farm().FIELD_CAL_IDS and _farm().rover_parked_within(player_id,
+					RoverAutopilot.stop_position("field_cal_pad"), RoverFuel.BAY_REACH_M):
+				return ""
+			return "Use the calibration bench in the dome."
+		&"start_minigame":
+			if arguments[0] == CoopWatch.ROVER and _walkers().is_out(player_id) and not _farm().beside_any_rover(player_id):
+				return "Stand on foot beside the rover."
+		&"sell_harvest_to_lin":
+			if not _farm().rover_parked_within(player_id, BramBay.pose().origin, RoverFuel.BAY_REACH_M):
+				return "Drive your rover into Bram's bay first."
+		&"buy_from_kestrel":
+			if _farm().place_of(player_id) != ZonePresence.DOME:
+				return "Kestrel sells at the dome airlock."
+	return ""
 
 
 ## Animal chores need a known position by the group. For cell actions, true unless

@@ -13691,6 +13691,21 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
 
 
+## True when the rover this player drives or rides stands within `reach` of `at`.
+func rover_parked_within(player_id: String, at: Vector3, reach: float) -> bool:
+	var walkers: Node = _walkers()
+	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else walkers.borrowed.get(player_id, rover_for(player_id))
+	if rid == "" or rover_is_away(rid):
+		return false
+	var parked: Variant = _rover_pose_now(rid)
+	return parked is Vector3 and _flat_near(parked, at, reach)
+
+
+func beside_any_rover(player_id: String) -> bool:
+	return ([ROVER, TUNNEL_ROVER] + rover_owners.keys()).any(
+			func(rid: String) -> bool: return fuel_actor_near(player_id, rid))
+
+
 const BRAM_PARK: String = "Park your own rover in Bram's bay."
 
 

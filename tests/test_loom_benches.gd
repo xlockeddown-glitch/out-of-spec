@@ -277,6 +277,7 @@ func _body_guest() -> String:
 		var answer: Variant = FarmCommands.execute(GUEST, action, arguments)
 		FarmCommands.guest = true
 		return answer
+	GameState.player_places[GUEST] = [ZonePresence.DOME, 0]
 	var made: Array = _wired_loom()
 	var loom: LoomUI = made[0]
 	var bench: CalBenchUI = made[1]

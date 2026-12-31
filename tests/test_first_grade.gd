@@ -14,6 +14,7 @@ func _run(body: Callable) -> String:
 	GameClock.elapsed_days = 0.0
 	var farm: Farm = Farm.new()
 	farm.build_registry()
+	farm.player_places["player_2"] = [ZonePresence.DOME, 0]
 	var commands: Commands = Commands.new()
 	commands.state = farm
 	var result: Variant = body.call(farm, commands)
@@ -90,6 +91,8 @@ func test_guests_race_and_a_late_joiner_gets_the_winner() -> String:
 		if two == null:
 			return "Second guest could not join."
 		CoopSession.players.assign(net._host_end.players)
+		for id: String in ["player_2", "player_3"]:
+			net._host_end.commands.state.player_places[id] = [ZonePresence.DOME, 0]
 		farm.get_sensor("gravimetric_kit").cal_due_day = 1000
 		for link: Dictionary in net._host_end._links.values():
 			link.tokens = float(net._host_end.BURST)
@@ -233,6 +236,8 @@ func test_guests_race_for_one_overhaul_and_sync_it() -> String:
 		if two == null:
 			return "Second guest could not join."
 		CoopSession.players.assign(net._host_end.players)
+		for id: String in ["player_2", "player_3"]:
+			net._host_end.commands.state.player_places[id] = [ZonePresence.DOME, 0]
 		for link: Dictionary in net._host_end._links.values():
 			link.tokens = float(net._host_end.BURST)
 		var replies: Array = net._race(one, two, &"overhaul_unit", [ID])
@@ -252,6 +257,7 @@ func test_guests_race_for_one_overhaul_and_sync_it() -> String:
 func test_a_guest_calibrating_without_a_score_spends_the_paid_try() -> String:
 	var net: Net = Net.new()
 	return net._play(func(farm: Node, guest: Node) -> String:
+		net._host_end.commands.state.player_places["player_2"] = [ZonePresence.DOME, 0]
 		farm.get_sensor("gravimetric_kit").cal_due_day = 1000
 		var first: Dictionary = net._host_end.commands.execute("player_1", CAL, [ID, 60])
 		if first.get("unit_grade") != "Good":
