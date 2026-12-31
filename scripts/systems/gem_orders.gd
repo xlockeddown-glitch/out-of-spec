@@ -12,30 +12,62 @@ static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("r
 
 
 static func board(seed_value: int, day: int) -> Array[Dictionary]:
-	var orders: Array[Dictionary] = []
 	var duration: int = int(data.duration)
+	var offsets: Array = data.offsets
 	var kinds: Array = data.orders.keys()
-	for slot: int in data.offsets.size():
-		var offset: int = int(data.offsets[slot])
-		var period: int = floori(float(day + offset) / duration)
-		var start: int = period * duration - offset
-		var kind: String = kinds[slot]
-		var choices: Array = data.orders[kind]
-		# Late orders sit last in their list, so the early ones are its first part.
-		var early: int = choices.filter(func(order: Dictionary) -> bool: return not order.get("late", false)).size()
-		var stream := ZoneDepth.stream(seed_value, "gem_orders", slot, 0)
-		# A seeded starting point keeps each person's note off the board for a full rotation.
-		var pick := posmod(period + ZoneDepth.draw(stream, 0, early), early)
-		# The first period that starts on or after from_day opens the whole list, on a late
-		# order, so the note that was just up can't come back at the change.
-		var first_late := ceili(float(int(data.from_day) + offset) / duration)
-		if period >= first_late:
-			pick = posmod(period - first_late + early + ZoneDepth.draw(stream, 1, maxi(choices.size() - early, 1)), choices.size())
-		orders.append(choices[pick].merged({
-			"id": "%d/%d" % [slot, start], "kind": kind,
-			"days": start + duration - day, "bonus": float(data.bonus[kind])
+	var up: Array[Dictionary] = []
+	up.resize(offsets.size())
+	# Walk the notes in the order they went up, so each one can steer clear of the two beside it.
+	# A note then stays the same all week, on the host, on a guest and after a reload.
+	for start: int in range(-int(offsets.max()), day + 1):
+		for slot: int in offsets.size():
+			if posmod(start + int(offsets[slot]), duration) == 0:
+				up[slot] = _posted(seed_value, slot, kinds[slot], start, up)
+	var orders: Array[Dictionary] = []
+	for slot: int in up.size():
+		var order: Dictionary = up[slot]
+		orders.append(order.note.merged({
+			"id": "%d/%d" % [slot, order.start], "kind": kinds[slot],
+			"days": int(order.start) + duration - day, "bonus": float(data.bonus[kinds[slot]])
 		}))
 	return orders
+
+
+## The note a slot puts up on `start`. It is the seed's own pick, unless that asks for the same
+## person or gem as another note on the board; then it is the next one along that doesn't.
+static func _posted(seed_value: int, slot: int, kind: String, start: int, up: Array[Dictionary]) -> Dictionary:
+	var choices: Array = data.orders[kind]
+	var period: int = floori(float(start + int(data.offsets[slot])) / int(data.duration))
+	# Late orders sit last in their list, so the early ones are its first part.
+	var early: int = choices.filter(func(order: Dictionary) -> bool: return not order.get("late", false)).size()
+	var stream := ZoneDepth.stream(seed_value, "gem_orders", slot, 0)
+	# A seeded starting point keeps each person's note off the board for a full rotation.
+	var pick := posmod(period + ZoneDepth.draw(stream, 0, early), early)
+	var count := early
+	# The first period that starts on or after from_day opens the whole list, on a late
+	# order, so the note that was just up can't come back at the change.
+	var first_late := ceili(float(int(data.from_day) + int(data.offsets[slot])) / int(data.duration))
+	if period >= first_late:
+		count = choices.size()
+		pick = posmod(period - first_late + early + ZoneDepth.draw(stream, 1, maxi(count - early, 1)), count)
+	var before: Dictionary = up[slot].get("note", {})
+	for step: int in count:
+		var note: Dictionary = choices[(pick + step) % count]
+		if note.get("note") != before.get("note") and not _clashes(note, kind, slot, up):
+			return {"note": note, "start": start}
+	return {"note": choices[pick], "start": start}
+
+
+static func _clashes(note: Dictionary, kind: String, slot: int, up: Array[Dictionary]) -> bool:
+	var kinds: Array = data.orders.keys()
+	for other: int in up.size():
+		if other == slot or up[other].is_empty():
+			continue
+		var there: Dictionary = up[other].note
+		# A measurement note never shows its gem, so only its person can repeat.
+		if note.person == there.person or (kind != "measurement" and kinds[other] != "measurement" and note.gem == there.gem):
+			return true
+	return false
 
 
 static func wanted(order: Dictionary) -> String:
