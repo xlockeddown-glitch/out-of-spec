@@ -1,5 +1,5 @@
 {
-	"_about": "Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z.",
+	"_about": "Points are [x, y, z] in each model. Ten units make one meter. The front faces +Z. Center the stone's bounds on setting after scaling it by stone_scale. Face its front along facing. Grip marks the middle of the hand.",
 	"smith_forge": {
 		"coal_bed": [
 			-0.044727,
@@ -11,5 +11,81 @@
 			10.56,
 			3.84127
 		]
+	},
+	"smith_pickaxe": {
+		"grip": [
+			0.0,
+			1.6,
+			-0.142995
+		],
+		"setting": [
+			0.0,
+			7.48,
+			0.547005
+		],
+		"facing": [
+			0,
+			0,
+			1
+		],
+		"stone_scale": 1.0,
+		"setting_width": 1.14
+	},
+	"smith_hoe": {
+		"grip": [
+			-0.830717,
+			1.6,
+			-0.193883
+		],
+		"setting": [
+			-0.830717,
+			6.79,
+			0.496117
+		],
+		"facing": [
+			0,
+			0,
+			1
+		],
+		"stone_scale": 1.0,
+		"setting_width": 1.14
+	},
+	"smith_watering_can": {
+		"grip": [
+			0.382739,
+			3.05,
+			-0.119696
+		],
+		"setting": [
+			0.382739,
+			1.08,
+			1.220304
+		],
+		"facing": [
+			0,
+			0,
+			1
+		],
+		"stone_scale": 0.9,
+		"setting_width": 1.026
+	},
+	"smith_lantern": {
+		"grip": [
+			0.0,
+			3.76,
+			-0.045124
+		],
+		"setting": [
+			0.0,
+			1.41,
+			0.906876
+		],
+		"facing": [
+			0,
+			0,
+			1
+		],
+		"stone_scale": 0.86,
+		"setting_width": 0.9804
 	}
 }

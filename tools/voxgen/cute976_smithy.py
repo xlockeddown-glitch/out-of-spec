@@ -9,7 +9,7 @@ from cute971_refractometer import Bench, BRONZE, GOLD, HONEY, INK, OAK, PALE, TE
 from cute973_gem_wheel import save
 from cute975_gem_case import DATA, texture
 from glb_joints import _read, _write
-from prop497_kit import FRONT, I3, OUT, SIDE, ball, hoop, pill, rings, sweep, turn, turned, unit
+from prop497_kit import FRONT, I3, OUT, SIDE, ball, hoop, pill, rings, smooth_path, sweep, turn, turned, unit
 
 IRON, STEEL, EDGE = "#334356", "#657F99", "#CAE8F1"
 COPPER, CLAY, CREAM = "#E87341", "#BD5236", "#FFEDC1"
@@ -272,6 +272,164 @@ class Anvil(Smith):
                       head, 14, rot @ (FRONT if s > 0 else FRONT.T), "Hammer")
 
 
+class Tool(Smith):
+    def setting(self, at, scale):
+        self.points["setting"] = at
+        self.scale = scale
+        self.width = 1.14*scale
+        # The cut stones face forward. Their bounding centers sit in the cup,
+        # with the pavilion behind the claws and the crown clear of the lip.
+        for color, profile in [
+            (BRONZE, [(0, -.38), (.5, -.37), (.68, -.25), (.69, -.16), (.65, -.09)]),
+            (GOLD, [(.66, -.2), (.7, -.14), (.68, -.05), (.63, .014), (.57, .014), (.55, -.1)]),
+            (INK, [(.58, -.055), (.48, -.043), (.26, -.087), (0, -.108)])]:
+            self.spin(color, scale*np.array(profile), at, 20, FRONT)
+        for i in range(4):
+            rot = turned(pi/4+i*pi/2, 2)
+            path = np.array([[.61, 0, -.1], [.57, 0, .049], [.41, 0, .112], [.34, 0, .1], [.313, 0, .074]])
+            if i < 2:
+                path[-2:, 0] -= .038
+            self.put(GOLD, ball(at+rot @ (scale*path[-2]), (.061*scale,)*3, 4, 6), "metal")
+            self.put(GOLD, sweep(at+scale*path @ rot.T, scale*np.array([.08, .077, .061, .056, .028]),
+                                 sides=7, normal=rot[:, 1]), "metal")
+
+    def export(self, budget):
+        layout = super().export(budget)
+        layout.update(facing=[0, 0, 1], stone_scale=self.scale, setting_width=round(self.width, 4))
+        return layout
+
+    def shaft(self, y):
+        self.points["grip"] = np.array([0, 1.6, 0])
+        self.spin(HONEY, [(0, 0), (.22, .02), (.31, .18), (.29, .48), (.24, 1.46), (.25, 2.58),
+                          (.217, 3.08), (.266, y-1.6), (.33, y-.36), (.31, y+.57), (0, y+.61)],
+                  sides=14, finish="satin")
+        self.spin(OAK, [(.28, .38), (.304, .57), (.27, 1.42), (.28, 2.46), (.25, 2.68)],
+                  sides=14, finish="satin")
+        for h, r in [(.35, .32), (2.59, .31), (y-1.61, .31), (y-.89, .39)]:
+            self.spin(GOLD, [(r-.07, h-.13), (r, h-.08), (r, h+.08), (r-.07, h+.13)], sides=12)
+        self.spin(TEAL, [(.27, y-1.58), (.345, y-1.34), (.37, y-.83)], sides=12)
+        self.spin(GOLD, [(.28, y+.41), (.4, y+.52), (.39, y+.65), (.3, y+.73), (0, y+.73)], sides=14)
+        self.spin(IRON, [(.4, y-.85), (.52, y-.55), (.57, y+.31), (.44, y+.53)], sides=12)
+        self.star(np.array([0, y-1.26, .367]), .164)
+        # Gold tendril in the wood with three pairs of pointed leaves.
+        t = np.linspace(0, 1, 17)
+        path = np.c_[.05*np.sin(t*tau*2), 2.96+t*(y-4.74), .23+.054*t]
+        self.put(BRONZE, sweep(path, .021, sides=4), "metal")
+        for j in range(1, 7):
+            s = (-1)**j
+            base = path[2*j]
+            self.inlay(GOLD, base, [(0, 0), (.12*s, .094), (.158*s, .295), (.031*s, .16)],
+                       turned(.248*s))
+        self.setting(np.array([0, y, .69]), 1.0)
+
+    def pickaxe(self):
+        self.shaft(7.48)
+        # One spike and a broader chisel end, both drawn out of the same curved bar.
+        for side in (-1, 1):
+            path = np.array([[0, 7.48, 0], [.76, 7.51, 0], [1.44, 7.45, 0], [2.05, 7.31, 0],
+                             [2.58, 7.08, 0], [3.01, 6.81, 0], [3.38, 6.5, 0], [3.57, 6.26, 0]])
+            path[:, 0] *= side
+            width = [.45, .43, .394, .336, .26, .184, .105, .026]
+            depth = [.41, .39, .32, .25, .19, .139, .081, .027] if side < 0 else [.41, .39, .32, .29, .32, .4, .48, .47]
+            self.put(STEEL, sweep(path, width, depth, 10), "metal",
+                     tint=lambda p, n: .76+.26*n[:, 1]+.48*(abs(p[:, 0]) > 2.8))
+            for x, h, r in [(.88, 7.51, .466), (1.06, 7.5, .437)]:
+                self.spin(GOLD, [(r-.05, -.058), (r, -.041), (r, .041), (r-.05, .058)],
+                          (side*x, h, 0), 12, turned(-side*.074, 2) @ SIDE)
+
+    def hoe(self):
+        self.shaft(6.79)
+        # Swept neck curls down into a flared, slightly dished blade.
+        self.put(IRON, sweep([(-.8, 6.79, 0), (-.55, 6.79, 0), (.63, 6.79, 0), (1.11, 6.86, 0),
+                              (1.55, 6.77, 0), (1.83, 6.49, 0), (1.94, 6.04, 0)],
+                             [.26, .38, .4, .25, .2, .2, .22], [.27, .35, .36, .22, .2, .23, .35], 10), "metal")
+        self.spin(GOLD, [(.36, .63), (.42, .71), (.39, .85), (.28, .94)], (0, 6.79, 0), 14, SIDE)
+        blade = np.array([[1.99, 6.46, 0], [1.95, 6.3, 0], [1.87, 6.14, 0], [1.83, 5.94, 0],
+                          [1.78, 5.61, 0], [1.71, 5.29, 0], [1.59, 4.96, 0], [1.48, 4.72, 0],
+                          [1.42, 4.62, 0]])
+        rot = turned(.56)
+        blade = (blade-[1.9, 6.2, 0]) @ rot.T + [1.9, 6.2, 0]
+        def polish(p, n):
+            highlight = np.exp(-((p[:, 1]-5.62)/.14)**2)
+            return ramp("#345073 #7696B0 #ADCCE8 #DBFAFF", .2+.35*highlight+.73*(p[:, 1] < 4.98))
+
+        self.put(STEEL, sweep(blade, [.04, .19, .2, .16, .124, .1, .081, .043, .015],
+                              [.37, .72, .94, 1.09, 1.23, 1.36, 1.46, 1.46, 1.36], 12, rot[:, 2]),
+                 "metal", tint=polish)
+        for x in (-.48, .48):
+            self.put(GOLD, ball([1.87, 6.11, 0]+rot @ [-.177, 0, x], (.082,)*3, 4, 7), "metal")
+
+    def handle(self, y, r):
+        self.points["grip"] = np.array([0, y, 0])
+        self.spin(HONEY, [(0, -r), (.127, -r), (.148, -.78*r), (.121, 0), (.148, .78*r),
+                          (.127, r), (0, r)], (0, y, 0), 10, SIDE, finish="satin")
+        for s in (-1, 1):
+            self.spin(GOLD, [(.115, -.063), (.155, -.04), (.155, .04), (.115, .063)],
+                      (s*r, y, 0), 10, SIDE)
+
+    def watering_can(self):
+        for color, profile in [
+            (IRON, [(0, 0), (1.08, 0), (1.16, .09), (1.17, .21)]),
+            (TEAL, [(1.1, .13), (1.23, .35), (1.25, .63), (1.19, 1.61), (1.09, 1.88),
+                    (.87, 2.03), (.73, 2.04), (.73, 1.92), (.99, 1.77), (1.06, .38), (0, .3)]),
+            (GOLD, [(1.17, .14), (1.224, .17), (1.234, .29), (1.21, .34)]),
+            (GOLD, [(.89, 1.98), (.87, 2.11), (.74, 2.14), (.68, 2.07), (.73, 1.94)])]:
+            self.spin(color, profile, sides=20)
+        for s in (-1, 1):
+            path = np.array([[1.07, 1.75, 0], [1.19, 2.24, 0], [1.12, 2.68, 0], [.91, 2.93, 0],
+                             [.64, 3.05, 0], [.41, 3.05, 0]])
+            path[:, 0] *= s
+            self.put(IRON, sweep(smooth_path(path, 3), .105, sides=8), "metal")
+            self.star(np.array([.832*s, 1.05, .934]), .184, turned(.72*s))
+        self.handle(3.05, .55)
+        self.put(COPPER, sweep(smooth_path([(1.06, 1.64, 0), (1.54, 1.83, 0), (1.85, 1.76, 0),
+                                (1.88, 1.26, 0), (1.6, .68, 0), (1.13, .52, 0)], 3), .112, sides=8), "metal")
+        self.put(TEAL, sweep([(-.9, .64, 0), (-1.36, .77, 0), (-1.77, 1.09, 0), (-2.09, 1.81, 0),
+                              (-2.29, 2.1, 0)], [.38, .33, .238, .166, .16], sides=12), "metal")
+        rose = np.array([-2.24, 2.03, 0])
+        rot = turned(.11) @ turned(.62, 2)
+        self.spin(GOLD, [(.16, -.12), (.21, .02), (.4, .15), (.46, .24), (.44, .32), (0, .34)], rose, 16, rot)
+        for i in range(8):
+            at = rose + rot @ [.29*cos(i*pi/4), .326, .29*sin(i*pi/4)]
+            self.spin(IRON, [(.038, 0), (0, .018)], at, 6, rot)
+        self.setting(np.array([0, 1.08, 1.34]), .9)
+
+    def lantern(self):
+        for color, profile in [
+            (IRON, [(0, 0), (.91, 0), (1, .11), (.99, .23), (.81, .45), (.78, .61), (0, .61)]),
+            (GOLD, [(.94, .24), (.97, .3), (.87, .39), (.83, .39)]),
+            (TEAL, [(.77, .44), (.89, .53), (.91, .64), (.82, .73), (.69, .76)]),
+            (TEAL, [(0, 2.2), (.9, 2.19), (1, 2.27), (.97, 2.39), (.75, 2.49), (.52, 2.77), (.46, 2.9)]),
+            (GOLD, [(.96, 2.24), (1.02, 2.28), (1, 2.38), (.92, 2.41)]),
+            (COPPER, [(.45, 2.81), (.54, 2.89), (.57, 3.03), (.5, 3.12), (0, 3.14)])]:
+            self.spin(color, profile, sides=18)
+        self.spin("#FFFFFF", [(.59, .58), (.73, .83), (.8, 1.19), (.76, 1.65), (.62, 2.22)],
+                  sides=20, finish="glow")
+        for s in (-1, 1):
+            self.put(IRON, sweep([(s*.73, .46, 0), (s*.98, .84, 0), (s*1.07, 1.19, 0),
+                                  (s*1.07, 2, 0), (s*.84, 2.5, 0), (s*.51, 2.64, 0)], .105, sides=8), "metal")
+            bail = [(s*.82, 2.45, 0), (s*.94, 2.94, 0), (s*.88, 3.41, 0), (s*.66, 3.69, 0), (s*.34, 3.76, 0)]
+            self.put(GOLD, sweep(smooth_path(bail, 3), .069, sides=7), "metal")
+            self.spin(GOLD, [(.152, -.12), (.182, .09), (.134, .178), (0, .19)], (s*.88, 2.44, 0), 10, FRONT)
+            self.star(np.array([s*.43, 2.583, .51]), .126, turned(s*.69) @ turned(-.71, 0))
+            for z in (-1, 1):
+                line = np.array([[.58, .64, .49], [.39, .95, .706], [0, 1.41, .81],
+                                 [-.43, 1.93, .54], [-.56, 2.27, .38]])
+                self.put(BRONZE, sweep(line*[s, 1, z], .043, sides=6), "metal")
+        self.handle(3.76, .43)
+        self.setting(np.array([0, 1.41, .952]), .86)
+
+    def finish(self, doc, blob):
+        for i, mat in enumerate(doc["materials"]):
+            if mat["name"] == "glow":
+                p = next(b[2] for b in self.bits if b[1] == "glow")
+                uv = np.c_[.5+.56*p[:, 0], .06+.88*(p[:, 1]-.58)/1.64]
+                v, u = np.mgrid[:64, :64]/63
+                light = np.exp(-((u-.5)/.45)**2-((v-.44)/.52)**2)
+                paint = ramp("#EB5B21 #FFA528 #FFDE5D #FFF3AF", light)
+                texture(doc, blob, i, uv, paint, 1.0)
+
+
 def build():
     forge = Forge("smith_forge")
     forge.hearth()
@@ -288,6 +446,14 @@ def build():
     anvil.head()
     anvil.hammer()
     anvil.export(4000)
+
+    layout["_about"] += (" Center the stone's bounds on setting after scaling it by stone_scale."
+                         " Face its front along facing. Grip marks the middle of the hand.")
+    for name, shape in [("pickaxe", Tool.pickaxe), ("hoe", Tool.hoe), ("watering_can", Tool.watering_can),
+                        ("lantern", Tool.lantern)]:
+        tool = Tool("smith_"+name)
+        shape(tool)
+        layout[tool.name] = tool.export(3000)
 
     path = DATA / "smith_models.json"
     temp = path.with_suffix(".json.tmp")
