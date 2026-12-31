@@ -457,3 +457,23 @@ func test_a_second_finger_strikes_while_the_first_holds_the_bellows() -> String:
 		_input_at(_page._bellows, "touch", false)
 		await _wait(3)
 		return "" if _page._holding == null else "The bellows did not let go.")
+
+
+## On a phone the band was about 10 pixels wide. A large window keeps the true scale.
+func test_the_hardening_band_is_wide_enough_to_see_on_a_phone() -> String:
+	return await _run(func() -> String:
+		_open()
+		for i: int in 3:
+			await _root.get_tree().process_frame
+		var low: float = float(_page._book.harden.full_from_c) / _page._maximum()
+		var high: float = float(_page._book.harden.full_to_c) / _page._maximum()
+		var meter: Control = _page._meter
+		var wide: float = (_page._on_meter(high) - _page._on_meter(low)) * (meter.size.x - 32.0) \
+				* (_root.get_stretch_transform() * meter.get_global_transform()).get_scale().x
+		if wide < 44.0:
+			return "the band is %.0f pixels wide" % wide
+		if _page._on_meter(0.0) != 0.0 or not is_equal_approx(_page._on_meter(1.0), 1.0) or _page._on_meter(low - 0.001) > _page._on_meter(low):
+			return "the meter's ends moved"
+		_root.size = Vector2i(1280, 720)
+		_root.content_scale_size = GameSettings.units_for(_root.size)
+		return "" if _page._on_meter(low) == low and _page._on_meter(high) == high else "a large window's meter changed")

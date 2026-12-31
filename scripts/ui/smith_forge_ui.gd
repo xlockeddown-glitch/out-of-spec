@@ -5,6 +5,8 @@ extends SmithScreen
 enum Stage { HEAT, HAMMER, QUENCH, TEMPER }
 const GROUP := &"smith_forge_screen"
 const PILLS := ["Heat", "Hammer", "Quench", "Temper"]
+## The part of the meter the hardening band takes on a small window.
+const SMALL_BAND := Vector2(0.5, 0.72)
 const FREE := "You use the materials when you take the tool out. Closing the forge earlier costs nothing."
 
 var _work: Dictionary = _book.work
@@ -263,6 +265,20 @@ func _sweet() -> float:
 	return float(_work.sweet_share) * MinigameSettings.sweet_factor(_mode)
 
 
+## Where a share of the reading sits along the meter. A small window gives the hardening band more of
+## the meter, so it can be seen: the reading and the time spent in the band are the same everywhere.
+func _on_meter(share: float) -> float:
+	if not PhoneZoom.is_small() or not _stage in [Stage.HEAT, Stage.QUENCH]:
+		return share
+	var low := float(_book.harden.full_from_c) / _maximum()
+	var high := float(_book.harden.full_to_c) / _maximum()
+	if share < low:
+		return share / low * SMALL_BAND.x
+	if share > high:
+		return remap(share, high, 1.0, SMALL_BAND.y, 1.0)
+	return remap(share, low, high, SMALL_BAND.x, SMALL_BAND.y)
+
+
 func _draw_meter() -> void:
 	var span := _meter.size.x - 32.0
 	var low := float(_book.harden.full_from_c) / _maximum()
@@ -277,10 +293,11 @@ func _draw_meter() -> void:
 		high = low
 	_meter.draw_style_box(_track, Rect2(5, 14, span + 22, 26))
 	for i: int in 21:
-		var x := 16.0 + span * i / 20.0
+		var x := 16.0 + span * _on_meter(i / 20.0)
 		_meter.draw_line(Vector2(x, 19), Vector2(x, 33 if i % 5 == 0 else 25), CuteLook.CREAM, 2)
-	_meter.draw_rect(Rect2(14 + span * low, 13, (high - low) * span + 4, 28), ScopeTheme.TEAL)
-	var center := Vector2(16 + at * span, 26)
+	var from := _on_meter(low)
+	_meter.draw_rect(Rect2(14 + span * from, 13, (_on_meter(high) - from) * span + 4, 28), ScopeTheme.TEAL)
+	var center := Vector2(16 + _on_meter(at) * span, 26)
 	_meter.draw_line(center + Vector2.UP * 21, center + Vector2.DOWN * 21, INK, 9)
 	_meter.draw_line(center + Vector2.UP * 20, center + Vector2.DOWN * 20, HONEY, 5)
 	Art.star(_meter, center + Vector2.UP * 16, 10, ScopeTheme.GOLD)

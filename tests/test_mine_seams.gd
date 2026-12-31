@@ -194,10 +194,53 @@ func test_south_wall_at_the_landing_leaves_the_quartz_visible() -> String:
 		seen = true
 		if pose.origin.y + pose.basis.y.y * 0.5 <= 0.25:
 			problem = "The solid wall lost its rock crown."
-	if not seen or not marker.position.is_equal_approx(Vector3(10.5, 0, 11.55)):
+	if not seen or not marker.position.is_equal_approx(Vector3(10.5, 0, 11.05)):
 		problem = "Missing the south wall or its seam."
 	rock.free()
 	marker.free()
+	ZoneDepth.set_local(depth, layout, zone)
+	return problem
+
+
+# The shader pushes the drawn rock up to warp_m past its box, which no headless test can
+# see. A seam behind a wall has to stand at least that far in front of the face.
+func test_a_seam_behind_a_wall_stands_clear_of_the_drawn_rock() -> String:
+	var zone := ZoneDepth.local_zone
+	var depth := ZoneDepth.local_depth
+	var layout := ZoneDepth.local_layout
+	var toward := _toward_camera()
+	var rock := MineRock.new()
+	rock._build_blocks()
+	rock._apply_mine_rock_look()
+	var shader := (rock.get_node("Blocks") as MultiMeshInstance3D).multimesh.mesh.surface_get_material(0) as ShaderMaterial
+	var reach: float = 0.45
+	if shader != null and shader.get_shader_parameter(&"warp_m") != null:
+		reach = shader.get_shader_parameter(&"warp_m")
+	var problem := ""
+	var tried := 0
+	for world: int in [0, 357]:
+		for level: int in [1, 2, 3, 4]:
+			ZoneDepth.set_local(level, MineDepth.layout(world, level, 12), MineDepth.ZONE)
+			var seams := HandMining.zone_seams(MineDepth.ZONE, world, level, 12)
+			var finds := ZoneDepthProps.new()
+			finds.build_finds({"finds": seams}, [])
+			for seam: Dictionary in seams:
+				var marker := finds.find_node(seam.id)
+				ColonyMine._set_against_rock(marker, seam.cell)
+				var out := marker.basis.z.normalized()
+				if out.dot(toward) >= 0.0:
+					continue
+				tried += 1
+				var face := TunnelRock.at(seam.cell) - out * TunnelRock.CELL_M * 0.5
+				rock.show_seam(marker, toward)
+				var specimen := marker.get_node("Specimen") as MeshInstance3D
+				var back := (marker.position - face).dot(out) + (specimen.transform * specimen.mesh.get_aabb()).position.z
+				if back < reach or TunnelRock.cell_of(marker.position) != seam.cell:
+					problem = "seed %d depth %d %s: the back is %.2f m from a wall drawn %.2f m out" % [world, level, seam.id, back, reach]
+			finds.free()
+	if tried == 0:
+		problem = "no seam stood behind a wall"
+	rock.free()
 	ZoneDepth.set_local(depth, layout, zone)
 	return problem
 

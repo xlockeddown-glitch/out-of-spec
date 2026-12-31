@@ -94,6 +94,7 @@ func _key(parent: Control, at: Vector2, width: int, action: Callable) -> Button:
 	parent.add_child(key)
 	if parent == _book:
 		_keys.append(key)
+	PhoneZoom.tall(key)
 	return key
 
 
