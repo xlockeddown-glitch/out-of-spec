@@ -12,7 +12,7 @@ const FAR := Vector3(49.0, 0.0, 49.0)
 const SEED: int = 424242
 const TEST_HOUR: float = 12.0
 ## The two open lists may only shrink: lower these when a command moves to a proven row.
-const NOT_PROVEN_CAP: int = 207
+const NOT_PROVEN_CAP: int = 205
 const KNOWN_GAPS_CAP: int = 5
 
 ## A control goes through, or gives the one answer listed here: the command's own next check,
@@ -23,15 +23,11 @@ const CONTROL_RESULTS: Dictionary = {
 	"Needs Building 54.": [
 		&"upgrade_structure"],
 	"That part is already done.": [
-		&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle",
-		&"transfer_leave_out", &"credential_sponsor", &"credential_lock", &"credential_measure",
-		&"credential_submit", &"credential_retake", &"credential_keep"],
+		&"transfer_sign", &"transfer_read", &"transfer_call", &"transfer_kettle", &"transfer_leave_out", &"credential_sponsor", &"credential_lock", &"credential_measure", &"credential_submit", &"credential_retake", &"credential_keep"],
 	"There is nothing on the tray yet.": [
 		&"old_std_hear", &"old_std_run", &"old_std_call", &"old_std_effect", &"old_std_file"],
 	"The radio is quiet.": [
-		&"chet_hear", &"chet_guess", &"chet_name", &"chet_use", &"chet_judge", &"chet_measure",
-		&"chet_notch", &"chet_lever", &"hut_start", &"hut_lever", &"hut_scale", &"hut_odd",
-		&"hut_sum", &"hut_bag", &"hut_fan", &"hut_turn", &"hut_mark", &"hut_door"],
+		&"chet_hear", &"chet_guess", &"chet_name", &"chet_use", &"chet_judge", &"chet_measure", &"chet_notch", &"chet_lever", &"hut_start", &"hut_lever", &"hut_scale", &"hut_odd", &"hut_sum", &"hut_bag", &"hut_fan", &"hut_turn", &"hut_mark", &"hut_door"],
 	"You aren't on shift. Take one from the radio first.": [
 		&"hut_leave"],
 	"Nobody is calling.": [
@@ -44,32 +40,20 @@ const CONTROL_RESULTS: Dictionary = {
 		&"burrow_zone_sign"],
 	"Nutrient solution costs 4 CR.": [
 		&"hydro_plant"],
-	"Nothing is growing there.": [
-		&"hydro_tend", &"hydro_harvest"],
 	"Requires Trading 6.": [
 		&"trade_buy"],
-	"You do not have 1 Tray Greens. Trader pays 2 CR for one.": [
-		&"trade_sell"],
 	"Requires Trading 16.": [
 		&"trade_barter"],
 	"There's a roach in there already.": [
 		&"feed_spider"],
 	"The dishes were filled today. They're still full.": [
 		&"fill_dishes"],
-	"None of that substrate is left in stock.": [
-		&"lay_substrate"],
-	"Kestrel only comes on solar flare nights.": [
-		&"sell_slings"],
-	"That needle barely budged, Doc. Check how far each needle moves.": [
-		&"check_board_wheel"],
 	"Needs Driving 3": [
 		&"buy_scooter"],
 	"Try the kick scooter first, Doc.": [
 		&"buy_electric_scooter"],
 	"Try the electric scooter first, Doc.": [
 		&"buy_cart"],
-	"Bram doesn't stock that.": [
-		&"buy_standard"],
 	"Needs 6 crystal ore; carrying 0.": [
 		&"buy_wide_treads"],
 	"Studs cost 60 CR; the farm has 0.": [
@@ -80,8 +64,6 @@ const CONTROL_RESULTS: Dictionary = {
 		&"build_ride", &"build_digger"],
 	"Build it first, Doc.": [
 		&"calibrate_ride", &"calibrate_digger"],
-	"You have no spare fish of that kind.": [
-		&"sell_fish"],
 	"There is already a can on your rover. Pour that in. The free can is for when you have nothing.": [
 		&"buy_fuel_can"],
 	"You have no fuel can in your hands.": [
@@ -102,16 +84,8 @@ const CONTROL_RESULTS: Dictionary = {
 		&"calibrate_fuel_gauge"],
 	"Start a swing to mine this deposit.": [
 		&"walk_mine_node"],
-	"The plates click back.": [
-		&"step_walk_plate"],
 	"The keypad is dead. No power.": [
 		&"enter_walk_keypad"],
-	"The rover is not in the Lava Tubes.": [
-		&"repair_lift"],
-	"The lift is broken.": [
-		&"use_lift"],
-	"There is no way there from here.": [
-		&"change_depth"],
 	"The gauges need a reference to check against. Rick has a WD-1 to lend once you're working on the pump together, and Bram sells them.": [
 		&"river_test", &"river_trim"],
 	"No water is moving, so there is nothing to catch. Turn the pump on, or turn it up.": [
@@ -128,8 +102,6 @@ const CONTROL_RESULTS: Dictionary = {
 		&"plant_zero_level"],
 	"The plant is not running yet. Its filter, panel, tank and balance all have to check out.": [
 		&"plant_deliver"],
-	"That isn't one of the answers.": [
-		&"claim_weigh"],
 	"Nobody has asked for a survey here yet.": [
 		&"survey_sight", &"survey_look", &"survey_dig", &"survey_leave_out", &"survey_answer"],
 	"Nobody has asked for the stars' opinion yet.": [
@@ -139,8 +111,7 @@ const CONTROL_RESULTS: Dictionary = {
 	"Nobody has asked you about Ballast's log yet.": [
 		&"liar_take", &"liar_read", &"liar_ask", &"liar_count", &"liar_factor"],
 	"Ondine hasn't asked you yet.": [
-		&"nana_call", &"nana_listen", &"nana_fix", &"nana_look", &"nana_aim", &"echo_enter",
-		&"echo_tea", &"echo_home", &"echo_listen", &"echo_mark", &"echo_look"],
+		&"nana_call", &"nana_listen", &"nana_fix", &"nana_look", &"nana_aim", &"echo_enter", &"echo_tea", &"echo_home", &"echo_listen", &"echo_mark", &"echo_look"],
 	"Nobody has asked you about the colony's address yet. Captain Quill's offer will be in your quests.": [
 		&"somewhere_talk", &"somewhere_stone", &"somewhere_total"],
 	"Bram has nothing on the meter yet. Sell him two drums first.": [
@@ -148,63 +119,27 @@ const CONTROL_RESULTS: Dictionary = {
 	"Nobody has asked for a duel yet. Bunting will ask you, some time after Otto's bench quest is done.": [
 		&"loud_lend", &"loud_show", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd"],
 	"Not yet. Let's take this one click at a time, and finish this step first.": [
-		&"knob_start", &"knob_turn", &"knob_read", &"knob_log", &"knob_predict", &"knob_label",
-		&"knob_choose"],
-	"Stand by the crack on foot.": [
-		&"cupboard_enter"],
-	"Stand by the snow bank on foot.": [
-		&"white_walk_enter"],
-	"Stand on foot on the patch first.": [
-		&"nought_enter"],
-	"Get out and walk up to it.": [
-		&"umbra_ride"],
-	"You can't do that here yet.": [
-		&"pick_sock"],
+		&"knob_start", &"knob_turn", &"knob_read", &"knob_log", &"knob_predict", &"knob_label", &"knob_choose"],
 	"Requires 2 stone.": [
 		&"fab_craft"],
 	"Already in good shape.": [
 		&"mech_repair"],
-	"The farm doesn't keep that tarantula.": [
-		&"start_pairing"],
 	"The station deck needs lab level 40 (the lab is level 1).": [
 		&"enter_phobos_deep"],
-	"Go down to Station deck 1 first.": [
-		&"wipe_phobos_dust"],
 	"The deep stores needs lab level 45 (the lab is level 1).": [
 		&"enter_deimos_deep"],
-	"Go down to Deep stores first.": [
-		&"wipe_deimos_dust"],
-	"The rover is not on the pad.": [
-		&"move_rover", &"move_rover_aquifer", &"move_rover_ice", &"move_rover_valles",
-		&"move_rover_olympus", &"move_rover_polar"],
-	"The gate is sealed. Bram has the key: ask him about the old mine.": [
-		&"move_rover_mine"],
 	"The medium lab needs lab level 20 (the lab is level 1).": [
 		&"start_lab_grow"],
 	"Collect filaments from Orin's tank first.": [
 		&"wrap_steering_filaments"],
-	"The rover is not in the tunnels.": [
-		&"wrap_rover_pack"],
 	"Take the job from the notice board first.": [
 		&"place_beacon"],
-	"The way below depth 3 is shut. Depth 4 and below needs lab level 10 (the lab is level 1). The lift at depth 3 is not repaired.": [
-		&"clear_loose_basalt"],
-	"That vent is cool.": [
-		&"enter_vent"],
-	"You are too far from the camp.": [
-		&"buy_camp_supplies"],
-	"Nothing is in the cup's reach.": [
-		&"catch_sentinel", &"catch_vent_spider"],
 	"Finish drilling and cap the well first.": [
-		&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait",
-		&"barrel_drain", &"barrel_sell"],
+		&"barrel_setup", &"barrel_weight", &"barrel_span", &"barrel_pump", &"barrel_wait", &"barrel_drain", &"barrel_sell"],
 	"Roz needs to buy the first tank.": [
-		&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim",
-		&"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell"],
+		&"marmalade_next", &"marmalade_valve", &"marmalade_check", &"marmalade_trim", &"marmalade_listen", &"marmalade_seal", &"marmalade_load", &"marmalade_sell"],
 	"Bram hasn’t asked about the door yet.": [
 		&"door_hold", &"door_grease", &"door_wipe"],
-	"Nothing to sight from here. Stop within 32 m of Roz's claim, or at the sighting mark.": [
-		&"claim_survey"],
 	"Needs TRUSTED credibility.": [
 		&"accept_job"],
 	"BOARD: First Water. Not offered yet.\nBOARD: Read the Probe. Not offered yet.\nBOARD: First Calibration. Not offered yet.": [
@@ -227,10 +162,6 @@ const CONTROL_RESULTS: Dictionary = {
 		&"burrow_last"],
 	"Needs Building 40 + Decorating 20.": [
 		&"upgrade_house"],
-	"That isn't the next step. Check your quest list to see if anything is left.": [
-		&"hullabaloo_talk"],
-	"Get out and walk. Wheels shake the ground here.": [
-		&"burrow_step"],
 	"The well gauge needs a reference to check against. Bram sells the WD-1 reference gauge. Until then, listen to the well.": [
 		&"well_check"],
 	"Check the gauge against the WD-1 first, at this valve setting.": [
@@ -255,7 +186,12 @@ const CONTROL_RESULTS: Dictionary = {
 		&"book_shuttle", &"book_expedition", &"book_long_haul"],
 	"Bulk fuel costs 270 CR; balance 0 CR.": [
 		&"order_bulk_fuel"],
+	"One moss sock. Its other half is somewhere.": [
+		&"pick_sock"],
+	"You LANDED! Welcome to Hullabaloo! Take your questions to Otto at the Prove-It Bench!": [
+		&"hullabaloo_talk"],
 }
+
 
 ## A joined guest with no walking pose is in their rover, so a rover at the spot reaches these.
 const ROVER_REACHES: Array[StringName] = [
@@ -278,6 +214,9 @@ const ROWS: Array[Dictionary] = [
 	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"snow_start"],
 		"reason": SnowPlay.NEAR,
 		"poseless": SnowPlay.NEAR, "absent": SnowPlay.NEAR},
+	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"pole_start"],
+		"reason": "Walk up to the rod bench.",
+		"poseless": "Walk up to the rod bench.", "absent": "Walk up to the rod bench."},
 	{"site": "walk up", "checks": ["far", "nobody"], "args": [], "actions": [&"take_spare_pole"],
 		"reason": "Walk up to the pole rack.",
 		"poseless": "Walk up to the pole rack.", "absent": "Walk up to the pole rack."},
@@ -374,7 +313,7 @@ const ROWS: Array[Dictionary] = [
 		&"pour_fuel", &"stow_fuel_can", &"take_fuel_can", &"dip_fuel_tank", &"calibrate_fuel_gauge",
 	]},
 	{"site": "area", "checks": ["far", "nobody", "place"], "closed": [&"walk_mine_node"], "actions": {
-		&"walk_mine_node": ["nodes"], &"loot_walk_cache": ["caches"], &"pull_walk_lever": ["levers"],
+		&"walk_mine_node": ["nodes"], &"mine_start": ["nodes"], &"loot_walk_cache": ["caches"], &"pull_walk_lever": ["levers"],
 		&"turn_walk_valve": ["valves"], &"step_walk_plate": ["plates"], &"pull_walk_switch": ["pair_switches"],
 		&"use_walk_piece": ["pieces"], &"throw_walk_breaker": ["breakers"], &"enter_walk_keypad": ["keypads"],
 		&"pry_walk_bulkhead": ["bulkheads"], &"read_walk_log": ["logs"], &"use_walk_aid": ["refills"],
@@ -616,8 +555,8 @@ const KNOWN_GAPS: Array[Dictionary] = [
 
 const NOT_PROVEN: Array[Dictionary] = [
 	{"reason": "Start or act where the guest stands, at a spot or with gear no fixture sets up yet.", "actions": [
-		&"wobble_start", &"tame_start", &"mine_start", &"marble_start", &"cave_core_start", &"cave_frost_start",
-		&"cave_sieve_start", &"pole_start", &"cook_start", &"take_flat_stone", &"read_bottle", &"stamp_castle",
+		&"wobble_start", &"tame_start", &"marble_start", &"cave_core_start", &"cave_frost_start",
+		&"cave_sieve_start", &"cook_start", &"take_flat_stone", &"read_bottle", &"stamp_castle",
 		&"swing_shoe", &"pitch_shoe", &"gnat_jar", &"start_kite", &"fetch_throw", &"shape_quick", &"mend_crockery",
 		&"mend_lamps", &"chart_echo", &"climb_slab", &"meet_animal", &"play_it_back", &"take_hullabaloo_find",
 	]},
@@ -819,6 +758,7 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 		"dome":
 			reason = _dome_reason(row, reason)
 			if action == &"trade_sell":
+				farm.walk_collectibles["hydro_greens"] = 1
 				reason += " " + TradeRules.sell_quote(farm, args[0], GUEST)
 		"bram":
 			near = BramBay.pose().origin
@@ -1033,6 +973,7 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			match action:
 				&"sell_fish":
 					_give_fish(farm)
+					_give_fish(farm)
 					args = ["canal_chub", "", 1]
 				&"buy_pet": args = [SpecialPets.ids()[0]]
 				&"buy_showpiece": args = [Showpieces.ids()[0]]
@@ -1123,6 +1064,11 @@ func _walk_up_target(commands: Commands, action: StringName) -> Dictionary:
 		&"snow_start":
 			spot = SnowPlay.STANDS[0]
 			args = [0, day, "Tall/None/Smile/Twigs", off]
+		&"pole_start":
+			spot = Fishing.BENCH
+			args = ["rod"]
+			farm.stone = 999
+			farm.crystal_ore = 9
 		&"take_spare_pole":
 			spot = Fishing.RACK
 		&"forage_start", &"take_forage":
@@ -1196,6 +1142,7 @@ func _tube_target(farm: Node, action: StringName, args: Array) -> Dictionary:
 			depth = VentSpider.DEPTH
 		&"buy_camp_supplies":
 			farm.camps_open.append(ZoneDepth.ZONE)
+			near = Camp.position(ZoneDepth.ZONE)
 	return {"depth": depth, "near": near, "args": args}
 
 
@@ -1244,6 +1191,9 @@ func _area_target(farm: Node, action: StringName, objects: String) -> Dictionary
 		for target: Dictionary in area.get(objects):
 			if not reachable.has(target.cell):
 				continue
+			# A plate that opens nothing first only clicks back.
+			if objects == "plates" and not area.plate_doors.any(func(item: Dictionary) -> bool: return str(item.sequence[0]) == str(target.id)):
+				continue
 			var near := area.cell_to_world(target.cell as Vector2i)
 			for cell: Vector2i in reachable:
 				var far := area.cell_to_world(cell)
@@ -1256,6 +1206,8 @@ func _area_target(farm: Node, action: StringName, objects: String) -> Dictionary
 					if target.kind != "valve":
 						continue
 					args.append("")
+				elif action == &"mine_start":
+					args.append(MinigameSettings.Mode.OFF)
 				return {"args": args, "near": near, "far": far, "id": id}
 	return {}
 
@@ -1335,7 +1287,190 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 	if row.site in ["side card", "groundfall"]:
 		var nobody: Array[String] = []
 		farm.update_quests(nobody, false)
+	_stock(commands, action, fixture)
 	return fixture
+
+
+## What a command needs beyond its spot, so the control gets a real target and a real choice.
+func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void:
+	var farm: Node = commands.state
+	var args: Array = fixture.args
+	match action:
+		&"mine_start":
+			farm.player_skill_xp[GUEST] = {"hand_mining": 100000000}
+			farm.tools[HandMining.PICKAXES[-1]] = 1
+		&"buy_standard":
+			farm.credits = 100000
+			farm.crystal_ore = 1000
+			farm.tier1_unlocked = true
+			farm.lab_xp = 100000000
+			for id: String in farm.bram_catalog():
+				if farm.standard_purchase_problem(id, GUEST) == "":
+					args[0] = id
+		&"check_board_wheel":
+			var wheels: Array = FirstWheels.wheels(farm.world_seed, GUEST)
+			for wheel: int in wheels.size():
+				if FirstWheels.hint(wheels[wheel]) == "":
+					args[0] = wheel
+		&"sell_slings":
+			farm.pairing_state["slings"] = {farm.dome_species_id: 2}
+			for day: int in 400:
+				if farm.is_flare_day(day):
+					GameClock.elapsed_days = farm._flare_start(day) + 0.01
+					break
+		&"start_pairing":
+			args[0] = str(farm.dome_species_id)
+			GameClock.elapsed_days = 1.0  # nobody is resting on day one of the test clock
+			for id: String in [GameState.HYGROMETER_ID, GameState.THERMOMETER_ID]:
+				farm.last_cal_records[id] = {"standard_uncertainty": 0.1, "traceable": true}
+				farm.get_sensor(id).cal_due_day = 90
+			for pick: Array in [[1, Pairing.TEMPERATURE], [2, Pairing.HUMIDITY]]:
+				var open: Array[float] = Pairing.window(Pairing.band_for(args[0], pick[1]), 0.1)
+				if not open.is_empty():
+					args[pick[0]] = open[0]
+		&"lay_substrate":
+			farm.substrate_stock[args[1]] = 1
+		&"hydro_tend", &"hydro_harvest":
+			farm.credits = 1000
+			farm.player_skill_xp[GUEST] = {"hydroponics": 100000000}
+			farm.hydro_plant(0, "hydro_greens", GUEST)
+			if action == &"hydro_harvest" and farm.hydro_trays.has("0"):
+				GameClock.elapsed_days += 100.0
+		&"claim_weigh":
+			for hook: String in ClaimCase.HOOKS:
+				farm.claim_state.readings[hook] = 0.0 if hook == "empty" else 8.0
+			var options := ClaimCase.weigh_options(farm.claim_state, farm.world_seed)
+			for index: int in options.size():
+				if options[index].kind == ClaimCase.RIGHT_WEIGH:
+					args[0] = index
+		&"claim_survey":
+			farm.claim_secret = ClaimCase.draw_secret(SEED)
+			farm.claim_state.met = true
+			_stand_rover(farm, fixture, ClaimCase.MARK_AT)
+		&"wipe_phobos_dust":
+			farm._on_phobos_deck[GUEST] = PhobosDepth.DEPTH
+		&"wipe_deimos_dust":
+			farm._on_deimos_deck[GUEST] = true
+		&"move_rover", &"move_rover_aquifer", &"move_rover_mine", &"move_rover_ice", &"move_rover_valles", &"move_rover_olympus", &"move_rover_polar":
+			farm.rover_zone = ""
+			farm.mine_gate_open = true
+			var zones: Dictionary = {&"move_rover": GameState.TUNNELS_ZONE, &"move_rover_aquifer": AquiferDepth.ZONE,
+				&"move_rover_mine": MineDepth.ZONE, &"move_rover_ice": IceDepth.ZONE, &"move_rover_valles": VallesDepth.ZONE,
+				&"move_rover_olympus": OlympusDepth.ZONE, &"move_rover_polar": PolarDepth.ZONE}
+			fixture.near = farm._mouth_of(zones[action])
+			_park(farm, GUEST, fixture.near)
+		&"wrap_rover_pack":
+			farm.rover_zone = ZoneDepth.ZONE
+			farm.rover_depth = 0
+			farm.rover_lent = true
+			farm.optical_silk_spools += 1
+			farm._spool_species.append(StringName(VentSpider.SPECIES))
+			_drive(commands, fixture, Farm.TUNNEL_EXIT)
+		&"repair_lift", &"use_lift", &"change_depth":
+			farm.rover_lent = true
+			farm.credits = 100000
+			farm.crystal_ore = 1000
+			_drive(commands, fixture, ZoneDepth.lift_position(farm.rover_depth))
+			if action != &"repair_lift":
+				farm.lifts_repaired[ZoneDepth.ZONE] = [ZoneDepth.LIFT_EVERY]
+			if action == &"change_depth":
+				args[0] = ZoneDepth.LIFT_EVERY - 1
+				_drive(commands, fixture, ZoneDepth.ascent_position())
+		&"clear_loose_basalt":
+			farm.lab_xp = 100000000
+			farm.crystal_ore = 1000
+			farm.lifts_repaired[ZoneDepth.ZONE] = [ZoneDepth.LIFT_EVERY]
+			farm.rover_lent = true
+		&"catch_sentinel":
+			farm.rover_zone = ZoneDepth.ZONE
+			farm.rover_depth = 0
+			farm.rover_lent = true
+			farm.sentinel_out = true
+			commands.walkers.suit_lamps[GUEST] = false  # the Sentinel runs from a lamp
+			# Within the cup's reach, not so close that it bolts.
+			_tube_stand(commands, fixture, GameState.SENTINEL_AT + Vector3(GameState.SENTINEL_REACH_M - 0.2, 0.0, 0.0))
+		&"catch_vent_spider":
+			farm.rover_zone = ZoneDepth.ZONE
+			farm.rover_depth = VentSpider.DEPTH
+			farm.lab_xp = 100000000
+			farm.rover_lent = true
+			farm.owned_standards[farm.get_sensor(farm.THERMOMETER_ID).calibrated_by] = 0
+			for minute: int in 24 * 60:
+				if farm.vent_spider_minutes() > 0:
+					break
+				GameClock.elapsed_days += 1.0 / (24.0 * 60.0)
+			var vent: Dictionary = farm.vent_spider_vent()
+			for step: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+				var at: Vector3 = vent.get("at", Vector3.ZERO) + step * VentSpider.REACH_M * 0.9
+				if VentSpider.reaches(vent, at):
+					_tube_stand(commands, fixture, at)
+		&"enter_vent", &"buy_camp_supplies":
+			farm.rover_lent = true
+			farm.credits = 1000
+			if action == &"enter_vent":
+				var day: int = GameClock.get_day_index()
+				var vents := ZoneHazards.vents_for(SEED, ZoneDepth.ZONE, farm.rover_depth, day)
+				for minute: int in 120:
+					if ZoneHazards.is_hot(vents[0], GameClock.elapsed_days):
+						break
+					GameClock.elapsed_days += 1.0 / (24.0 * 60.0)
+		&"umbra_ride":
+			farm.umbra_state.stage = "blinked"
+			args[0] = UmbraSky.EAST
+			_stand_at(commands, fixture, UmbraStone.stand_spot())
+		&"cupboard_enter":
+			_open_cupboard(farm)
+			_stand_at(commands, fixture, CupboardCrack.MOUTH)
+		&"pick_sock":
+			_open_cupboard(farm)
+			GameClock.elapsed_days += 1.0  # the first sock turns up the day after
+			var slot: int = AiringCupboard.slot(farm)
+			args[0] = slot
+			var room := WalkArea.get_area(AiringCupboard.ID)
+			fixture.near = room.cell_to_world(AiringCupboard.SLOTS[slot])
+			_area_pose(commands, AiringCupboard.ID, fixture.near)
+		&"white_walk_enter":
+			farm.hut_state.done = 0
+			_stand_at(commands, fixture, SnowBank.MOUTH)
+		&"nought_enter":
+			farm.side_state[PatchQuests.ID].stage = "open"
+			_stand_at(commands, fixture, PatchQuests.HATCH_AT)
+		&"burrow_step":
+			farm.burrow_end_state.stage = "open"
+			_stand_at(commands, fixture, BurrowCase.HATCH_AT)
+		&"hullabaloo_talk":
+			farm.hullabaloo_state.stage = "landed"
+
+
+func _open_cupboard(farm: Node) -> void:
+	farm.groundfall_state[VoteCase.KEY] = {"step": 0, "quade": true, "dov": true, "choice": "", "who": "", "day": 0, "met": 0}
+	farm.side_state = SideCase.filled(farm.side_state)
+	farm.side_state[AiringCupboard.QUEST].stage = "open"
+
+
+func _stand_at(commands: Commands, fixture: Dictionary, spot: Vector2) -> void:
+	fixture.near = Vector3(spot.x, 0.0, spot.y)
+	_park(commands.state, GUEST, fixture.near)
+	commands.walkers.stand(GUEST, fixture.near, 0)
+
+
+func _stand_rover(farm: Node, fixture: Dictionary, spot: Vector2) -> void:
+	fixture.near = Vector3(spot.x, 0.0, spot.y)
+	_park(farm, GUEST, fixture.near)
+
+
+## In the rover, not on foot: the rover is where the guest is.
+func _drive(commands: Commands, fixture: Dictionary, at: Vector3) -> void:
+	fixture.near = at
+	commands.walkers.in_zone.erase(GUEST)
+	commands.state.rover_transforms[Farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+	commands.state.player_places[GUEST] = [ZoneDepth.ZONE, commands.state.rover_depth]
+
+
+func _tube_stand(commands: Commands, fixture: Dictionary, at: Vector3) -> void:
+	fixture.near = at
+	commands.state.rover_transforms[Farm.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, at)
+	_tube_pose(commands, commands.state.rover_depth, at)
 
 
 ## Move only the guest, from the target to somewhere far off.
@@ -1380,7 +1515,7 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 		"side card":
 			farm.player_places[GUEST] = [ZonePresence.FARM, 0]
 		"bath":
-			commands.walkers.in_dome.erase(GUEST)
+			# Only the place changes: the dome pose stays, so this is the place check alone.
 			farm.player_places[GUEST] = [ZonePresence.FARM, 0]
 		"burrow room":
 			_area_pose(commands, MineCrawl.ID, fixture.near)
@@ -1457,6 +1592,25 @@ func _answer(row: Dictionary, result: Variant) -> Variant:
 	return result
 
 
+## "" when `raw` is the refusal `expected`. The right words on a success are not a refusal.
+func _wrong_refusal(row: Dictionary, raw: Variant, expected: Variant, player: String) -> String:
+	if raw is Dictionary and raw.get("ok", false):
+		return "Expected a refusal for %s, got a success: %s." % [player, raw]
+	var result: Variant = _answer(row, raw)
+	if typeof(result) != typeof(expected) or result != expected:
+		return "Expected %s for %s, got %s." % [expected, player, result]
+	return ""
+
+
+func test_a_success_with_the_refusal_words_is_not_a_refusal() -> String:
+	var row: Dictionary = {"site": "round"}
+	if _wrong_refusal(row, {"ok": false, "reason": "Too far."}, "Too far.", GUEST) != "":
+		return "A plain refusal was not taken."
+	if _wrong_refusal(row, {"ok": true, "reason": "Too far."}, "Too far.", GUEST) == "":
+		return "A success carrying the refusal line passed."
+	return ""
+
+
 func _probe(row: Dictionary, action: StringName, check: String) -> String:
 	return _isolated(_refused.bind(row, action, check))
 
@@ -1490,11 +1644,14 @@ func _refused(commands: Commands, row: Dictionary, action: StringName, check: St
 	var expected: Variant = commands.refusal(action, reason)
 	if _line_reply(row) or row.site in ["hullabaloo", "round", "walk up", "bath", "counter"] or action in [&"dip_fuel_tank", &"trade_sell"]:
 		expected = reason
+	# A swing is answered as HandMining gave it, not as the plain command refusal.
+	elif action == &"mine_start":
+		expected = {"ok": false, "reason": reason}
 	var before := _saved(farm)
 	var turn: Dictionary = farm.get(row.turns).get(GUEST, {}).duplicate(true) if row.has("turns") else {}
-	var result: Variant = _answer(row, commands.execute(player, action, args))
-	if typeof(result) != typeof(expected) or result != expected:
-		return "Expected %s for %s, got %s." % [expected, player, result]
+	var wrong: String = _wrong_refusal(row, commands.execute(player, action, args), expected, player)
+	if wrong != "":
+		return wrong
 	var after := _saved(farm)
 	if after != before:
 		var changed: PackedStringArray = []
@@ -1550,7 +1707,8 @@ func _succeeded(result: Variant) -> bool:
 	if not result is Dictionary:
 		return false
 	# The ore survey, the steering zero and a harvest answer with what they found, not with "ok".
-	return result.get("ok", false) or result.get("found", false) or result.has("as_left") or result.has("crop_id")
+	return result.get("ok", false) or result.get("found", false) or result.has("as_left") or result.has("crop_id") \
+			or result.get("refused") == false
 
 
 func _cache_farm_footprints() -> void:
