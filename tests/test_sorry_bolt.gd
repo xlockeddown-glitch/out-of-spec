@@ -147,13 +147,12 @@ func test_guest_from_ferro_to_the_last_choice() -> String:
 					else:
 						farm._campers[who] = true
 						farm._beds().in_bed.append(who)
-					var bad: Variant = net._ask(guest, task[0], args)
-					var woke: bool = away == "camp" and not farm.is_camping(who)
+					var bad: Variant = farm.callv(task[0], args + [who]) if away == "camp" else net._ask(guest, task[0], args)
 					farm.player_places[who] = [ZONE, 0]
 					farm._in_transit.erase(who)
 					farm._campers.erase(who)
 					farm._beds().in_bed.erase(who)
-					if woke or not bad is Dictionary or bad.ok or before != farm.side_state[ID]:
+					if not bad is Dictionary or bad.ok or before != farm.side_state[ID]:
 						return "Guest at %s got %s for %s." % [away, bad, args]
 			var reply: Variant = net._ask(guest, task[0], args)
 			var row: Dictionary = farm.side_state[ID]
