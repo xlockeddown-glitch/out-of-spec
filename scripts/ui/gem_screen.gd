@@ -122,6 +122,15 @@ func _dress_stone(button: Button, _row_now: Dictionary, selected: bool) -> void:
 	button.set_pressed_no_signal(selected)
 
 
+## The card for one stone. `tail` is extra words on the weight line, such as a cut. The home line is only there once the stone has a name.
+func _stone_words(row: Dictionary, tail: String = "") -> String:
+	var line := "%s\n%s%s" % [Gems.label(row), Gems.carats(row), tail]
+	var home := Gems.home_line(row)
+	if home != "":
+		line += "\n" + home
+	return line
+
+
 # --- The sheet --------------------------------------------------------------------
 
 ## Called from a screen's _ready(). `tabs` holds a key and the words for each page.
@@ -330,7 +339,7 @@ func _list_stones() -> void:
 		if _seen != before:
 			_reset()
 	for i: int in rows.size():
-		var button := _button(_list, "stone:%d" % i, "%s\n%s" % [Gems.label(rows[i]), Gems.carats(rows[i])], _pick.bind(i))
+		var button := _button(_list, "stone:%d" % i, _stone_words(rows[i]), _pick.bind(i))
 		button.icon = Gems.picture_of(rows[i])
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

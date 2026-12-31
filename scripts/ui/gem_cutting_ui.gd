@@ -150,7 +150,7 @@ func _show_check() -> void:
 
 func _dress_stone(button: Button, row: Dictionary, selected: bool) -> void:
 	super(button, row, selected)
-	button.text = PlayerText.glue("%s\n%s%s" % [Gems.label(row), Gems.carats(row), GemCutting.state_words(row)])
+	button.text = PlayerText.glue(_stone_words(row, GemCutting.state_words(row)))
 
 
 static func _degrees(tenths: int) -> String:

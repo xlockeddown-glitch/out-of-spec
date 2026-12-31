@@ -5,6 +5,7 @@ const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const COUNT := 4
 const RADIUS_M := 0.9
 const NPC_GAP_M := 3.0
+const RIVER := "river"
 static var _traffic: Dictionary[Vector2i, bool] = {}
 static var _ground: FarmBorders.Taken
 static var _banks: Array[Vector2] = []
@@ -38,8 +39,18 @@ static func _routes() -> void:
 		for at: Vector2 in group:
 			SurfaceScatter._mark_circle(_traffic, at, 4.0)
 
+## A grit heap on the river bank. The wash and the mine spoil are not the river.
+static func by_river(at: Vector2) -> bool:
+	return WestRiver.shore_m(at) < 12
+
+
 static func by_drain(at: Vector2) -> bool:
-	return WestRiver.shore_m(at) < 12 or at.distance_to(Terrain.WASH_AT) < 18
+	return by_river(at) or at.distance_to(Terrain.WASH_AT) < 18
+
+
+## The same heap on the same day keeps this id. Two heaps that day do not share it.
+static func heap_id(at: Vector2) -> String:
+	return "%d,%d" % [roundi(at.x * 10.0), roundi(at.y * 10.0)]
 
 # Keep a deck of dry cells per farm. Deal from the wash and river banks
 # and the spoil nearest the mine first, then use outlying heaps as spares.
