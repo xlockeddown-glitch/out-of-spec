@@ -13,6 +13,12 @@ const HOST: String = "player_1"
 const GUEST: String = "player_2"
 const PLACE: String = Shuttle.BELT
 const TRIP_FAR: float = 1.0e9
+const KNOWN: Array[String] = [
+	"Balance and Can are 1.60 m apart.",
+	"Balance and Console are 6.66 m apart.",
+	"Can and Console are 7.81 m apart.",
+	"Console and Dock are 8.25 m apart.",
+]
 
 
 func _state(credits: int = 5000) -> GameStateScript:
@@ -303,6 +309,19 @@ func test_the_hub_scene_builds_with_its_dock_console_board_and_camp() -> String:
 	if hub.walker == null or hub.camera == null:
 		problems.append("The hub has a walker and a camera.")
 	if problems.is_empty():
+		var spots: Dictionary = {
+			"Board": hub.board_click.global_position,
+			"Camp": hub.camp_click.global_position,
+			"Console": hub.console_click.global_position,
+			"Dock": hub.dock_click.global_position,
+		}
+		for target: String in ["Can", "Balance"]:
+			var click: Clickable = hub.get_node_or_null(target + "Click") as Clickable
+			if click == null:
+				problems.append("The hub has no %s." % target)
+			else:
+				spots[target] = click.global_position
+		problems.append_array(_spot_problems(spots))
 		if hub._moon() != PLACE or hub._title() != Shuttle.text("belt_hub_title"):
 			problems.append("The hub is the belt and says so.")
 		if hub.walker.moon != PLACE:
@@ -326,6 +345,27 @@ func test_the_hub_scene_builds_with_its_dock_console_board_and_camp() -> String:
 	GameState.camps_open.assign(opened)
 	GameState.shuttle_trips = held
 	return "\n".join(problems)
+
+
+func _spot_problems(spots: Dictionary) -> Array[String]:
+	var problems: Array[String] = []
+	var names: Array[String] = []
+	names.assign(spots.keys())
+	names.sort()
+	var seen: Array[String] = []
+	for first: int in names.size():
+		for second: int in range(first + 1, names.size()):
+			var a: String = names[first]
+			var b: String = names[second]
+			var problem: String = PropRoom.clearance_problem({a: spots[a], b: spots[b]}, PhobosHub.REACH_M)
+			if problem in KNOWN:
+				seen.append(problem)
+			elif problem != "":
+				problems.append(problem)
+	for problem: String in KNOWN:
+		if problem not in seen:
+			problems.append("Remove the known clearance entry: %s" % problem)
+	return problems
 
 
 func test_guest_recovery_preview_matches_the_wallet_and_return_on_reconnect() -> String:
