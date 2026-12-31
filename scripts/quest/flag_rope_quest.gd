@@ -43,7 +43,8 @@ static func line(key: String) -> String:
 		"actual": SP811.number(span(), 3)})
 
 static func post() -> Vector3:
-	return TunnelRock.at_in(PolarDepth.hub_grid(), Vector2i(10, 18)) + Vector3.FORWARD * 2.4
+	# On the corner where the way in leaves the landing, clear of the camp and the hut.
+	return TunnelRock.at_in(PolarDepth.hub_grid(), Vector2i(12, 14)) + Vector3(1.1, 0, 1.8)
 
 static func offered(farm: Node) -> bool:
 	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID)
