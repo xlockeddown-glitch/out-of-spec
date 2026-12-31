@@ -5,6 +5,7 @@ const ID := "a_lamp_for_one_pea"
 const ZONE := Shuttle.OUTER_MOONS
 const STAGES: Array[String] = ["asked", "seen", "leaf", "why", "hours", "lit"]
 const PICKS: Array[String] = ["dot", "clover", "sunday"]
+const RESULTS := ["white_lux", "pink_lux", "white_leaf", "pink_leaf"]
 const READINGS := 15
 const HINT := 16
 const TIMER := 32
@@ -81,8 +82,10 @@ func step(_farm: Node, row: Dictionary, job: String) -> Dictionary:
 func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
 	if row.found == 3:
 		row.stage = "seen"
-	elif row.found == READINGS:
+		return {"row": row, "line": line("plant")}
+	if row.found == READINGS:
 		row.stage = "leaf"
+		return {"row": row, "line": line("leaf")}
 	return {"row": row, "line": line(RESULTS[thing])}
 
 static func hint(stage: String, value: float) -> String:
@@ -100,8 +103,6 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 	row.stage = "lit"
 	return {"row": row, "line": line("end_%s" % pick)}
-
-const RESULTS := ["white_lux", "pink_lux", "white_leaf", "pink_leaf"]
 
 static func card(row: Dictionary, home: bool = false) -> Dictionary:
 	var page := {"title": line("title"), "lines": [], "choices": {}, "again": line("again")}
