@@ -164,7 +164,7 @@ func test_the_real_parts_stay_joined_and_the_tool_meets_the_tip() -> String:
 				var lift := view.table.position.y - start.y
 				if lift <= 0 or not is_equal_approx(bounds.position.y, view.table.global_position.y) or not view.wheel.position.is_equal_approx(pivot):
 					return "The tool, wheel or screw came loose."
-				if absf(angle_difference(view.wheel.rotation.y, -TAU * lift / 0.14375)) > 0.0001:
+				if absf(angle_difference(view.wheel.rotation.y, TAU * lift / 0.14375)) > 0.0001:
 					return "The wheel did not follow the thread."
 				if (step == 3) != is_equal_approx(bounds.end.y, 8.74):
 					return "The tip missed the top of the " + kind
@@ -348,3 +348,35 @@ func test_guest_refusal_and_retry_over_the_network() -> String:
 			return "")
 		GameState.local_player_id = _who
 		return result)
+
+
+func test_the_last_tool_on_a_full_rack_and_the_returned_row() -> String:
+	return await _run(func() -> String:
+		for i: int in int(Smithing.numbers().max_tools):
+			_make()
+		_open()
+		await _wait()
+		var scroll := _page._list.get_parent() as ScrollContainer
+		for button: Button in _page._stones:
+			if not await _reach(_root, button, "controller"):
+				return "The controller could not reach the next tool."
+			await _wait(2)
+			if not scroll.get_global_rect().grow(2).encloses(button.get_global_rect()):
+				return "The focused tool scrolled out of sight."
+		var row: Dictionary = _tools().back()
+		if not await _use(_page._stones.back(), "controller") or _page._tool != row.id:
+			return "The tester picked the wrong hoe."
+		_raise()
+		# An answer with no digits must still put the needle at the new reading.
+		var answer := Smithing.READS + "within the best range for this tool."
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_command: StringName, _args: Array) -> String:
+			row.tested_tenths = 518
+			row.tested_day = GameClock.get_day_index()
+			GameState.gem_pouch_changed.emit()
+			return answer
+		_page._advance()
+		_page._process(3.0)
+		if not _at_reading(518) or not _words(_page).contains(answer):
+			return "The needle needs the row and the message needs the answer."
+		return "")

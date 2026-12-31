@@ -6,6 +6,7 @@ const FRIEND := "player_2"
 
 var _root: Window = (Engine.get_main_loop() as SceneTree).root
 var _who := GameState.local_player_id
+## Typing this as SmithScreen here keeps the model resources alive at test shutdown.
 var _screen: CanvasLayer
 var _sent: Array[Array] = []
 

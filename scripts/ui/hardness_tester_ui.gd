@@ -11,6 +11,7 @@ var _stage := Stage.CHOOSE
 var _motion: Dictionary = _book.tester
 var _view := HardnessTesterView.new()
 var _wheel: Button
+var _status: Label
 var _dial := Control.new()
 var _card: Label
 var _lift := 0.0
@@ -39,11 +40,17 @@ func _build_middle(body: Control) -> void:
 	_wheel = _hold_button(middle, "wheel", "Hold to turn the handwheel", _changed)
 	Art.paint(_wheel, PEACH)
 	_press_action(middle, _advance)
+	# Keep the model and both dials still when the buttons give way to a reading.
+	_status = _text(middle, "", NotebookPaper.CLOTH_DARK, 24)
+	_status.custom_minimum_size.y = KEY_H
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_dial.custom_minimum_size.y = 216
 	_dial.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_dial.draw.connect(_draw_dial)
 	_chart.add_child(_dial)
 	_card = _note(_chart, "")
+	_card.custom_minimum_size.y = 102
 
 
 func _reset() -> void:
@@ -64,10 +71,14 @@ func _row() -> Dictionary:
 	return {}
 
 
-func _list_stones() -> void:
-	if _tool != 0 and _row().is_empty():
+func _refresh() -> void:
+	if not _busy and _tool != 0 and _row().is_empty():
 		_tool = 0
 		_reset()
+	super()
+
+
+func _list_stones() -> void:
 	var tools := Smithing.rows(GameState, GameState.local_player_id)
 	_text(_list, "Your tools", NotebookPaper.CLOTH_DARK, 26)
 	for row: Dictionary in tools:
@@ -133,6 +144,8 @@ func _update() -> void:
 	var working := not _check and _tool != 0
 	_wheel.visible = working and _tag == "" and _stage == Stage.RAISE and not _auto
 	_action.visible = working and _tag == "" and not _wheel.visible and not _running and _stage != Stage.READ
+	_status.visible = working and (_running or _stage == Stage.READ)
+	_status.text = "The %s is on the table." % _book.kinds[_kind].name
 	_action.text = "Test this tool" if _auto else "Pull the lever"
 	if _stage == Stage.DONE:
 		_action.text = "Test again"
@@ -167,19 +180,13 @@ func _process(delta: float) -> void:
 	if _tag != TagOut.refusal(GameState, ID):
 		_let_go()
 		_running = false
-		_update()
+		_changed()
 	if _check:
 		if _check_text() != _check_words or _cal_day != GameState.get_sensor(ID).last_cal_day:
 			_update()
 		return
 	if _stage == Stage.READ:
-		_elapsed += delta
-		if GameSettings.reduced_effects() or _elapsed >= float(_motion.pull_s) + float(_motion.settle_s):
-			_stage = Stage.DONE
-			_tell(_answer)
-			_fallback().grab_focus()
-		else:
-			_pose()
+		_swing(delta)
 	elif _stage == Stage.RAISE and (_holding == _wheel or _running):
 		_lift = minf(1.0, _lift + delta * MinigameSettings.speed_factor(_mode) / float(_motion.raise_s))
 		if _lift == 1.0:
@@ -218,7 +225,17 @@ func _advance() -> void:
 	_answer = answer
 	_stage = Stage.READ
 	_update()
-	_process(0.0)
+	_swing(0.0)
+
+
+func _swing(delta: float) -> void:
+	_elapsed += delta
+	if GameSettings.reduced_effects() or _elapsed >= float(_motion.pull_s) + float(_motion.settle_s):
+		_stage = Stage.DONE
+		_tell(_answer)
+		_fallback().grab_focus()
+	else:
+		_pose()
 
 
 func _angle(hrc: float) -> float:
@@ -241,7 +258,7 @@ func _pose() -> void:
 		reading = Tween.interpolate_value(0.0, _target, time, _motion.settle_s, Tween.TRANS_BACK, Tween.EASE_OUT)
 	_view.pose(lift, pull, _angle(reading))
 	if _wheel.visible:
-		_wheel.text = "Hold to turn the handwheel  ·  %d %%" % roundi(_lift * 100)
+		_wheel.text = "Hold to turn the handwheel  ·  %d %%" % floori(_lift * 100)
 	_dial.queue_redraw()
 
 
@@ -253,11 +270,12 @@ func _draw_dial() -> void:
 	_dial.draw_circle(center, radius, HONEY, true, -1, true)
 	_dial.draw_circle(center, radius - 8, _card_color, true, -1, true)
 	for i: int in 21:
-		var ray := Vector2.UP.rotated(-_angle(i * 5))
+		var hrc := lerpf(_book.reading_min_tenths, _book.reading_max_tenths, i / 20.0) / 10.0
+		var ray := Vector2.UP.rotated(-_angle(hrc))
 		_dial.draw_line(center + ray * (radius - 37), center + ray * (radius - (50 if i % 4 == 0 else 44)), INK, 3, true)
 		if i % 4 == 0:
 			var at := center + ray * (radius - 23) + Vector2(-22, 7)
-			_dial.draw_string(font, at, str(i * 5), HORIZONTAL_ALIGNMENT_CENTER, 44, 20, INK)
+			_dial.draw_string(font, at, SP811.integer(roundi(hrc)), HORIZONTAL_ALIGNMENT_CENTER, 44, 20, INK)
 	if not _check and _tool != 0:
 		var band: Array = _book.kinds[_kind].band_hrc
 		var start := -PI / 2 - _angle(band[0])

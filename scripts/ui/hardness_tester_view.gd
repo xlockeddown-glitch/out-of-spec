@@ -75,6 +75,6 @@ func load_tool(kind: String) -> void:
 func pose(lift: float, pull: float, angle: float) -> void:
 	var travel := (float(_motion.tip_y) - _rest - float(_motion.tool_height)) * lift
 	table.position.y = _rest + travel
-	wheel.rotation.y = -TAU * travel / float(_motion.thread_pitch)
+	wheel.rotation.y = TAU * travel / float(_motion.thread_pitch)
 	lever.rotation.z = float(_motion.lever_radians) * pull
 	needle.rotation.z = angle
