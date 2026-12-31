@@ -403,6 +403,11 @@ static func _before_rope(farm: Node) -> void:
 	farm.zones_unlocked.append(PolarDepth.ZONE)
 
 
+static func _before_bolt(farm: Node) -> void:
+	_before_peas(farm)
+	farm.zones_unlocked.append(OlympusDepth.ZONE)
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -473,6 +478,7 @@ func _cases() -> Array:
 		["pims_big_tunnel", _before_pim_map, "somewhere_stage", "done"],
 		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
 		["a_hands_width", _before_rope, "somewhere_stage", "done"],
+		["sorry_bolt", _before_bolt, "vote_stage", "settled"],
 	]
 
 

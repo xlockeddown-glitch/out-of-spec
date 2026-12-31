@@ -753,6 +753,45 @@
       "tied_pocket": "You tuck a pair of spare mittens into the new pocket.",
       "close": "Nana Bea on the radio: I knew I could still count, dear. Thank you for checking. Follow the flags back.",
       "again": "Read from the top"
+    },
+    "sorry_bolt": {
+      "title": "Sorry, Bolt",
+      "ask": "Ask Ferro about the swing.",
+      "intro": "FERRO: I put up a swing at the Olympus caves. After a drive that long, I figured folks could use a turn.",
+      "bolts": "FERRO: My wrench read {target} N·m on all four bolts. They keep coming loose. I've said sorry to each one twice.",
+      "take": "Borrow the tools.",
+      "lend": "FERRO: Here's my wrench, the {mass} kg weight and the check card I used to set the dial.",
+      "go": "Find the swing just west of the entrance inside the Olympus caves.",
+      "use": "Check the swing.",
+      "look": "FERRO (radio): I painted a line across each bolt and its washer. Can you see if they still match?",
+      "check": "Check all four paint lines.",
+      "turned": "Every line on a bolt has moved past the mark on its washer. All four bolts turned.",
+      "hang": "Hang the weight on the wrench.",
+      "dial": "With the arm level and the weight on the end, the dial reads {shown} N·m.",
+      "read": "Read the check card.",
+      "card": "The card says to hang {mass} kg at the end of the {arm} m arm and set the dial to {shown} N·m.",
+      "question": "It was printed on Earth. Why did the bolts come loose?",
+      "earth": "The card uses Earth's gravity.",
+      "rock": "The rock is too soft.",
+      "mass": "The weight lost some mass.",
+      "solid": "The rock around each washer is solid. What could make the wrench read too high?",
+      "same": "The mass is still {mass} kg on Mars. Gravity pulls less here.",
+      "reason": "FERRO (radio): I set it for Earth! Each kilogram pulls with {earth} N there and {mars} N here.",
+      "work": "Multiply the pull on {mass} kg by the {arm} m arm. How much turning force do you get here?",
+      "earth_hint": "That's the reading for Earth. Use the weaker pull on Mars.",
+      "hint": "Multiply {mass} by {mars} to get the pull in newtons. Then multiply by {arm}.",
+      "negative": "Enter the size of the turning force as a positive number.",
+      "result": "FERRO (radio): You got it! When I read {target} N·m, I was only giving each bolt {old} N·m.",
+      "fix": "You set the dial to {true} N·m under the weight and tighten each bolt to {target} N·m. Which seat goes on?",
+      "plank": "Hang the painted plank.",
+      "tractor": "Use the old tractor seat.",
+      "bucket": "Fit the round bucket seat.",
+      "end_plank": "FERRO (radio): You hung the blue plank! I painted that one to match my first toolbox.",
+      "end_tractor": "FERRO (radio): I learned to drive on that seat. I'm so glad you found a place for it!",
+      "end_bucket": "FERRO (radio): You picked the round one! I love how you can tuck your knees up inside it.",
+      "thanks": "FERRO (radio): Thanks for catching my mistake. And thank you, bolts, for holding us up!",
+      "push": "Give the swing a push.",
+      "again": "Read from the top"
     }
   },
   "big_tunnel": {
@@ -766,5 +805,9 @@
     "slip_min": 1,
     "sent_h": 9,
     "sent_m": 12
+  },
+  "swing": {
+    "mass_kg": 10, "arm_m": 0.5, "earth_mps2": 9.81, "target_nm": 40, "tolerance_nm": 0.3,
+    "stop_m": [-6.6, 21.65], "reach_m": 1.55, "rope_m": 2.1
   }
 }

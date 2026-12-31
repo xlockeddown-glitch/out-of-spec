@@ -2611,6 +2611,27 @@
           "check": "side_stage", "quest": "a_hands_width", "is": ["tied"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I can see the flags in all that snow. Come by for tea when you're home."}
+    },
+    {
+      "id": "sorry_bolt", "kind": "story", "giver": "ferro", "title": "Sorry, Bolt", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},
+      "offer": {"when": "zone_visited", "zone": "olympus_caves"},
+      "offer_line": "The bolts on my swing keep coming loose. Can you stop by camp and pick up my wrench?",
+      "steps": [
+        {"id": "asked", "text": "Borrow Ferro's wrench at the laundry pod camp.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["asked", "loose", "hung", "why", "worked", "tight"]},
+        {"id": "loose", "text": "Check the swing bolts just west of the Olympus caves entrance.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["loose", "hung", "why", "worked", "tight"]},
+        {"id": "hung", "text": "Hang the weight on the wrench by the swing.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["hung", "why", "worked", "tight"]},
+        {"id": "why", "text": "Read the check card and explain why the bolts came loose.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["why", "worked", "tight"]},
+        {"id": "worked", "text": "Work out how much turning force the weight gives on Mars.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["worked", "tight"]},
+        {"id": "tight", "text": "Reset the wrench, tighten the bolts and choose a seat.",
+          "check": "side_stage", "quest": "sorry_bolt", "is": ["tight"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I took the long way home so I could try the swing. Thanks for fixing it!"}
     }
   ],
   "keepsakes": [

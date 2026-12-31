@@ -163,6 +163,13 @@ func _build_talk(parent: Control) -> void:
 	var people: HBoxContainer = _row(page)
 	for who: String in GroundfallCase.PEOPLE:
 		_button(people, who, person_name(who)).pressed.connect(_say.bind(who))
+	_button(page, SorryBoltQuest.ID, SorryBoltQuest.line("ask")).pressed.connect(_ask_ferro)
+
+
+func _ask_ferro() -> void:
+	var open := SideCardUI.open_for.bind(get_parent(), SorryBoltQuest.ID, SorryBoltQuest.card.bind(true))
+	tree_exited.connect(open, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	close()
 
 
 func _build_card(parent: Control) -> void:
@@ -474,6 +481,11 @@ func _refresh() -> void:
 		button.disabled = false
 		if key == "meet":
 			button.visible = stage == "called"
+		elif key == SorryBoltQuest.ID:
+			button.visible = stage == "landed" and SorryBoltQuest.offered(GameState) \
+				and HillQuests.is_at(GameState, GameState.local_player_id, "ferro")
+			if button.visible:
+				button.custom_minimum_size.y = ceilf(48.0 / get_viewport().get_screen_transform().get_scale().y)
 		elif key in GroundfallCase.PEOPLE:
 			button.visible = stage == "landed"
 		elif key in GroundfallCase.reads_all():

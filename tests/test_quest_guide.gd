@@ -648,3 +648,10 @@ func test_pims_map_stays_in_olympus_after_the_ship() -> String:
 		if QuestGuide.place_of(PimMapQuest.ID, step) != ("quill_ship" if step == "asked" else "olympus_pad"):
 			return "Lost the way at " + step
 	return ""
+
+
+func test_ferro_sends_us_to_the_olympus_entrance() -> String:
+	for step: String in SorryBoltQuest.new().stages():
+		if QuestGuide.place_of("sorry_bolt", step) != ("laundry_pod" if step == "asked" else "olympus_pad"):
+			return "Lost the swing at " + step
+	return ""

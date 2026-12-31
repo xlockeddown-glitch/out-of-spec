@@ -227,7 +227,8 @@
     "opening_day": { "jars": "odile", "poured": "pucker_sound", "clear": "odile", "stocked": "pucker_sound", "q7": "odile" },
     "pims_big_tunnel": {"asked": "quill_ship", "sighted": "olympus_pad", "found": "olympus_pad", "fixed": "olympus_pad", "named": "olympus_pad"},
     "the_frostline_clock": {"asked": "b_shift_hatch", "read": "shuttle_terminal", "trip": "shuttle_terminal", "offset": "shuttle_terminal", "set": "shuttle_terminal"},
-    "a_hands_width": {"asked": "nana_home", "hung": "polar_pad", "why": "polar_pad", "worked": "polar_pad", "tied": "polar_pad"}
+    "a_hands_width": {"asked": "nana_home", "hung": "polar_pad", "why": "polar_pad", "worked": "polar_pad", "tied": "polar_pad"},
+    "sorry_bolt": {"asked": "laundry_pod", "loose": "olympus_pad", "hung": "olympus_pad", "why": "olympus_pad", "worked": "olympus_pad", "tight": "olympus_pad"}
   },
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},
