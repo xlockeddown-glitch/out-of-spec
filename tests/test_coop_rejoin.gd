@@ -58,6 +58,7 @@ func test_a_cut_off_guest_is_let_back_in_as_the_same_player() -> String:
 		return _end(cut, "The same skills, rover and place in the farm's list")
 	if not _until(func() -> bool: return _got(other, "player_left", "player_2") and _got(other, "player_joined", "player_2")) or not other.is_guest():
 		return _end(cut, "The others hear it, and stay: %s" % [_log])
+	farm.player_places["player_2"] = [ZonePresence.DOME, 0]
 	var got: Array = _request(back, &"calibrate_at_bench", [GameStateScript.HYGROMETER_ID])
 	var days: float = GameClock.elapsed_days
 	_until(func() -> bool: return not got.is_empty())

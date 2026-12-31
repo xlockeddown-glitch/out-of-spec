@@ -595,6 +595,8 @@ func quantity_name() -> String:
 			return "volume"
 		"%":
 			return "dose"
+		"RI":
+			return "refractive index"
 		_:
 			return error_unit
 

@@ -581,6 +581,7 @@ func test_coop_guest_sync_spoof_refusal_and_late_joiner() -> String:
 		if problem == "":
 			host_gs.set_loadout("Grace Hopper", Loadout.encode(Loadout.default_parts()), first_id)
 			_set_skill_level(host_gs, "calibration", 75, first_id)
+			host_gs.player_places[first_id] = [ZonePresence.DOME, 0]
 			var cal_res: Array = _request(first, &"calibrate_at_bench", [host_gs.HYGROMETER_ID])
 			_until(func() -> bool: return not cal_res.is_empty())
 			if host_gs.cal_log.is_empty() or str(host_gs.cal_log[-1].get("cal_initials", "")) != "GH":

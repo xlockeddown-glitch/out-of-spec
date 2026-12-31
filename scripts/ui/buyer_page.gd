@@ -19,6 +19,7 @@ var _page := 0
 var _dishes := false
 var _gems := false
 var _busy := false
+var _gem_pause_until := 0
 var _armed: Dictionary = {}
 var _day: int
 var _leaning: bool
@@ -129,7 +130,9 @@ func _refresh() -> void:
 	if _gems:
 		for index: int in Gems.pouch(GameState, who).size():
 			things.append("gem:%d" % index)
-		_note = "We can't tell what these stones are yet, so the price is low."
+		var named: int = Gems.pouch(GameState, who).filter(func(row: Dictionary) -> bool: return row.has("named")).size()
+		_note = "We can't tell what these stones are yet, so the price is low." if named == 0 \
+			else "I check every named stone before I pay. A stone with no name gets a low price."
 	elif _dishes:
 		for dish: Dictionary in Cooking.displayable_dishes(GameState, who):
 			things.append("dish:" + dish.id)
@@ -211,8 +214,8 @@ func _gem_row(who: String, thing: String) -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 18)
 	_rows.add_child(line)
-	line.add_child(Gems.thumbnail(row.gem, 72))
-	var label := NotebookUI._words("%s    %s" % [Gems.rough(row.gem), Gems.carats(row)], NotebookSticker.INK, 24)
+	line.add_child(Gems.thumbnail(row, 72))
+	var label := NotebookUI._words("%s    %s" % [Gems.label(row), Gems.carats(row)], NotebookSticker.INK, 24)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(label)
@@ -222,7 +225,8 @@ func _gem_row(who: String, thing: String) -> void:
 
 
 func _sell_gem(index: int, row_seen: String) -> void:
-	if _busy or is_queued_for_deletion():
+	# The next stone's Sell button takes the place of the one just pressed.
+	if _busy or is_queued_for_deletion() or Time.get_ticks_msec() < _gem_pause_until:
 		return
 	var who: String = GameState.local_player_id
 	_busy = true
@@ -238,6 +242,7 @@ func _sell_gem(index: int, row_seen: String) -> void:
 	else:
 		answer = str(reply.get("reason", "No sale."))
 	_busy = false
+	_gem_pause_until = Time.get_ticks_msec() + int(Gems.data().sell_pause_ms)
 	_refresh()
 	_message.text = answer
 

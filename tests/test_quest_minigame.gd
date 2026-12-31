@@ -53,6 +53,7 @@ func _farm() -> GameStateScript:
 	gs.build_registry()
 	gs.set_world_seed(77)
 	gs.reset_credibility()
+	gs.player_places[GUEST] = [ZonePresence.DOME, 0]
 	# S1 waits for Lin's First Water and First Calibration, and MASA pays for the same calibration after S1's
 	# (QuestQueue): all are over here, so what a test counts is S1's.
 	for id: String in ["first_water", "first_calibration", "masa_as_found"]:

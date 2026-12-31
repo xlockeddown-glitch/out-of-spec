@@ -966,3 +966,98 @@ func test_a_load_tells_an_open_oirm_trip_from_a_finished_one() -> String:
 			back.free()
 		gs.free()
 	return " ".join(problems)
+
+
+const SAVED_LATER_CAP: int = 282
+## Names on this branch when the cap was set. Used only to name a new entry.
+const SAVED_LATER_BASE: Array[String] = [
+	"gnat_books", "gnat_total", "star_finds", "star_night",
+	"star_board", "kite_books", "kite_best", "echo_charts",
+	"echo_total", "slab_climbs", "slab_total", "false_weights",
+	"skill_picks", "traceable_lab", "rover_uplinks", "player_skill_xp",
+	"farm_skill_xp", "robots", "short_state", "chet_state",
+	"chet_secret", "hut_state", "hut_secret", "recal_state",
+	"transfer_state", "credential_state", "credential_secret", "certainty_state",
+	"downstream_state", "pucker_state", "elevator_state", "burrow_end_state",
+	"maybe_state", "maybe_invited", "maybe_ending", "claim_state",
+	"claim_secret", "survey_state", "survey_secret", "second_state",
+	"second_secret", "breakfast_stage", "well_state", "well_secret",
+	"barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret",
+	"door_state", "door_secret", "river_state", "river_secret",
+	"groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
+	"quiet_state", "side_state", "umbra_state", "slotted_spool_fade_pct",
+	"_spool_damaged", "slotted_spool_damaged", "phone_count", "next_player_number",
+	"guest_ids", "dial_days", "odd_socks", "dug",
+	"hygro_state", "hygro_secret", "boulder_hits", "found_blocks",
+	"found_pockets", "rover_zone", "enclosures", "substrate_stock",
+	"tank_substrates", "stone", "stone_pieces", "structures",
+	"sentinel_out", "sentinel_days_unseen", "rover_lights", "cistern_liters",
+	"pit_seep", "new_pockets", "pocket_pending", "robot_proposals",
+	"rejection_paid", "fish_market", "fish_tired", "fishing_poles",
+	"rides", "_ride_m_left", "ride_used", "built_rides",
+	"diggers", "carts", "skip_day", "skip_records",
+	"fetch_books", "pitch_book", "bottle_post", "sand_castles",
+	"skill_effect_floor", "skill_curve", "action_counts", "_talked_on",
+	"npc_moods", "npc_bonds", "_built_paid", "_travel_m_left",
+	"lab_xp", "lab_areas_paid", "dug_paid", "quest_state",
+	"quest_points", "xp_certificates", "xp_certificates_given", "crops_sold_in_spec",
+	"player_quest_state", "xp_certificates_spent", "wheel_meters", "lab_gates_kept",
+	"one_use_held", "beacons_placed", "finds_taken", "rover_depth",
+	"rover_epoch", "rover_lent", "trip_on_foot", "_ore_at_entry",
+	"zones_unlocked", "exposure_tier", "exposure_calm_mornings", "tagged_instruments",
+	"coffee_book", "coffee_truck", "pairing_state", "last_molts",
+	"line_state", "line_secret", "spider_care", "own_moon",
+	"lamp_strings", "chimes", "hullabaloo_voucher", "hullabaloo_finds_taken",
+	"curios", "boasts", "gem_state", "hullabaloo_state",
+	"lifts_repaired", "deepest_depth", "lab_sitter", "shuttle_licensed",
+	"shuttle_trips", "player_loadouts", "pump_owned", "pools_drained",
+	"valves_shut", "packs_wet", "camps_open", "camp_supplies",
+	"mine_gate_open", "mine_props", "rooms_shored", "mine_fans",
+	"air_cleared", "charges_safe", "basalt_cleared", "basalt_knocked",
+	"cold_since", "olympus_markers", "enclosure_origins", "strays_caught",
+	"has_ice_studs", "deimos_cache", "test_pod", "ice_cores_held",
+	"deep_ice_cores_held", "phobos_finds_taken", "belt_finds_taken", "moon_finds_taken",
+	"suit_rows", "suits_mended", "forage_taken", "survey_rows",
+	"survey_total", "shopping_lists", "animals_met", "deimos_crates_opened",
+	"odalys_mug_sent", "master_audit_passed", "master_audit", "last_interlock_override_day",
+	"audit_held_day", "intrinsic_standard", "feed_bin", "animal_groups",
+	"survey_weighings", "animal_weighed_day", "rover_owners", "rover_routes",
+	"rover_battery", "rover_fuel", "_fuel_clues", "fuel_in_hand",
+	"rover_cans", "_fuel_kind_day", "rover_lent_from", "dose_state",
+	"floaters_today", "_debris_judged", "belt_spider_day", "belt_weigh_day",
+	"badge_dose", "prestige_cell_owned", "larder_state", "field_calibrations",
+	"quests_known", "walk_areas", "walk_collectibles", "decor_found",
+	"showpieces", "parts", "tools", "gear_condition",
+	"rover_condition", "rover_repairs", "rover_grades", "upgrades_done",
+	"recipes_known", "dishes_held", "fish_log", "fish_bags",
+	"fish_paid", "fish_next_id", "player_pets", "hydro_trays",
+	"trade_day", "trade_log", "prospect_log", "house_state",
+	"layout_version", "tractor_job", "npc_rounds", "farm_fuel_tank",
+	"farm_fuel_pending", "farm_fuel_book", "farm_fuel_proving", "show_tarantulas",
+	"stray_cases", "vent_spider_lost_day", "pack_wrapped", "letters",
+	"marble_days", "cave_cores", "cave_frost", "cave_sieve",
+	"snow_play", "knock_stones", "mug_trays", "egg_runs",
+	"core_halves", "frost_zippers", "asterisk_says", "lins_display",
+	"grit_sieve", "say_again_chet", "rabbit_crossings", "tortoise_days",
+	"dew_trays", "pollen_puffs", "bot_baths", "wash_lines",
+	"wobble_stacks", "puff_boats", "old_shapes", "crockery",
+	"station_gifts", "dome_on_foot",
+]
+
+
+func test_saved_later_does_not_grow() -> String:
+	var names: Array[String] = GameState.SAVED_LATER
+	var seen: Dictionary = {}
+	for name: String in names:
+		if seen.has(name):
+			return "%s is listed twice. A new entry needs an old one folded away first, and the number may only go down." % name
+		seen[name] = true
+	if names.size() > SAVED_LATER_CAP:
+		var extra: PackedStringArray = []
+		for name: String in names:
+			if not SAVED_LATER_BASE.has(name):
+				extra.append(name)
+		if extra.is_empty():
+			return "A new entry needs an old one folded away first, and the number may only go down."
+		return "%s: a new entry needs an old one folded away first, and the number may only go down." % ", ".join(extra)
+	return ""

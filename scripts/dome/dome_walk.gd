@@ -691,6 +691,8 @@ func station_name(item: Clickable) -> String:
 		return SpiderCare.name_of(GameState, id if id != "" else SpiderCare.MAIN).to_upper()
 	if item.get_parent() is HygrometerPanel:
 		return "WALL HYGROMETER"
+	if item.get_parent() is RefractometerStand:
+		return "REFRACTOMETER"
 	if item.get_parent() is OldStandardsStand:
 		return "OLD STANDARDS"
 	if item.name == &"TrayClick":

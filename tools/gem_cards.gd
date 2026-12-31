@@ -1,11 +1,13 @@
 extends SceneTree
 ## Render the rough stones with Forward+ after importing the models.
 ## godot --path . --resolution 844x390 --script tools/gem_cards.gd
+## Add `-- rough_green` to draw only that picture. Run cute970_gems.py first for the shared ones.
 
 const SIZE: int = 256
 const SUPER: int = 4
 const PITCH := {"ruby": 21, "emerald": 20, "star_sapphire": 18, "alexandrite": 6,
 	"watermelon_tourmaline": 16, "frostlight": 7, "dustrose": 18}
+const SHARED: String = "res://.godot/shared_gems/%s.glb"
 
 
 func _initialize() -> void:
@@ -45,10 +47,27 @@ func _draw_cards() -> void:
 	# Load after initialization so the scene scripts can resolve autoloads.
 	var look: GDScript = load("res://scripts/world/cute_look.gd")
 	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/gems.json"))
+	var cards: Dictionary = {}
 	for id: String in catalog.gems:
-		var gem: Dictionary = catalog.gems[id]
-		var model := load(look.model_path(gem.model)) as PackedScene
-		var stone := model.instantiate() as Node3D
+		cards[catalog.gems[id].icon] = id
+	for path: String in catalog.shared_icons.values():
+		cards[path] = ""
+	var only: PackedStringArray = OS.get_cmdline_user_args()
+	for icon: String in cards:
+		if not only.is_empty() and icon.get_file().get_basename() not in only:
+			continue
+		var id: String = cards[icon]
+		var stone: Node3D
+		if id == "":
+			var shared := GLTFDocument.new()
+			var state := GLTFState.new()
+			if shared.append_from_file(SHARED % icon.get_file().get_basename(), state) != OK:
+				push_error("Build the model first: " + icon)
+				quit(1)
+				return
+			stone = shared.generate_scene(state)
+		else:
+			stone = (load(look.model_path(catalog.gems[id].model)) as PackedScene).instantiate() as Node3D
 		view.add_child(stone)
 		_frame(cam, stone, float(PITCH.get(id, 11)))
 		await process_frame
@@ -57,13 +76,13 @@ func _draw_cards() -> void:
 		image.convert(Image.FORMAT_RGBA8)
 		image.resize(SIZE, SIZE, Image.INTERPOLATE_LANCZOS)
 		image.fix_alpha_edges()
-		var path := ProjectSettings.globalize_path(gem.icon)
+		var path := ProjectSettings.globalize_path(icon)
 		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 		if image.save_png(path) != OK:
 			push_error("Could not save " + path)
 			quit(1)
 			return
-		print("Saved ", id)
+		print("Saved ", icon)
 		stone.free()
 	quit()
 

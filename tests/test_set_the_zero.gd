@@ -15,6 +15,8 @@ func _make() -> Node:
 	var commands: Node = CommandsScript.new()
 	commands.state = GameStateScript.new()
 	commands.state.build_registry()
+	# A guest calibrates at the dome bench.
+	commands.state.player_places[GUEST] = [ZonePresence.DOME, 0]
 	return commands
 
 

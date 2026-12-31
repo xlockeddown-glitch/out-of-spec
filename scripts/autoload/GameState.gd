@@ -2096,6 +2096,11 @@ func sell_gem(buyer: String, index: int, row_seen: String, player_id: String = "
 	return Fishing._no_sale(away) if away != "" else Gems.sell(self, who, index, row_seen)
 
 
+## Host: names one of the player's own stones at the refractometer. `line` is in thousandths. "" when it worked.
+func name_gem(index: int, row_seen: String, gem: String, line: int, player_id: String = "") -> String:
+	return Refractometer.name_gem(self, _player(player_id), index, row_seen, gem, line)
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
@@ -4230,6 +4235,9 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		# From before new pockets: every dug pocket grows its replacement.
 		pocket_pending.clear()
 		for cell: Vector2i in found_pockets:
+			# A pocket already grown again takes one of the dug ones.
+			if new_pockets.size() + pocket_pending.size() >= found_pockets.size():
+				break
 			pocket_pending[cell] = GameClock.get_day_index() + OrePocket.REGROW_DAYS
 	# A guest's copy is the host's farm as it is: only the host converts skills.
 	if not data.has("skill_curve") and not FarmCommands.guest:
@@ -13661,7 +13669,10 @@ func fuel_actor_near(player_id: String, rover_id: String) -> bool:
 	if at == null or not there is Vector3:
 		return false
 	if walkers.is_in_zone(player_id):
-		return rover_id == TUNNEL_ROVER and _flat_near(at, there, CoopWalkers.REACH_M)
+		# The same spot one depth up or down is not beside it.
+		var entry: Dictionary = walkers.in_zone[player_id]
+		return rover_id == TUNNEL_ROVER and entry["zone"] == rover_zone and entry["depth"] == rover_depth \
+			and _flat_near(at, there, CoopWalkers.REACH_M)
 	if not walkers.is_out_on_farm(player_id) or rover_is_away(rover_id):
 		return false
 	return _flat_near(at, there, CoopWalkers.REACH_M)
@@ -13691,6 +13702,21 @@ func fuel_at_bram_bay(player_id: String) -> bool:
 		return false
 	var parked: Variant = _rover_pose_now(rid)
 	return parked is Vector3 and _flat_near(parked, bay, RoverFuel.BAY_INSIDE_M)
+
+
+## True when the rover this player drives or rides stands within `reach` of `at`.
+func rover_parked_within(player_id: String, at: Vector3, reach: float) -> bool:
+	var walkers: Node = _walkers()
+	var rid: String = walkers.riding_rover(player_id) if walkers.is_riding(player_id) else walkers.borrowed.get(player_id, rover_for(player_id))
+	if rid == "" or rover_is_away(rid):
+		return false
+	var parked: Variant = _rover_pose_now(rid)
+	return parked is Vector3 and _flat_near(parked, at, reach)
+
+
+func beside_any_rover(player_id: String) -> bool:
+	return ([ROVER, TUNNEL_ROVER] + rover_owners.keys()).any(
+			func(rid: String) -> bool: return fuel_actor_near(player_id, rid))
 
 
 const BRAM_PARK: String = "Park your own rover in Bram's bay."
