@@ -20,7 +20,7 @@ const KNOWN_GAPS_CAP: int = 1
 const CONTROL_RESULTS: Dictionary = {
 	"Your new hoe is finished. Its hardness can be tested later.": [&"forge_tool"],
 	"Your hoe has been through the forge again. Its hardness can be tested later.": [&"reforge_tool"],
-	"Done. HOST has your hoe now.": [&"give_tool"],
+	"Done. PLAYER 1 has your hoe now.": [&"give_tool"],
 	"Done. You melted down the hoe and got back 1 stone.": [&"scrap_tool"],
 	"The stone is now 1.8 carats. The cut is brilliant.": [
 		&"cut_gem"],

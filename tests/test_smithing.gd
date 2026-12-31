@@ -111,6 +111,20 @@ func test_a_drifted_thermometer_spoils_the_steel() -> String:
 	return _with(func(gs: GameStateScript) -> String:
 		var sensor: DriftingSensor = gs.get_sensor(Smithing.ID)
 		for kind: String in Smithing.numbers().kinds:
+			# Aiming for the middle of everything does not save a tool from a wrong thermometer.
+			for off: float in [25.0, -25.0]:
+				gs.gem_state.clear()
+				sensor.error = off
+				_forge(kind, 795, _middle(kind), 80)
+				if _inside(kind, Smithing.rows(gs, ME)[0].hard_tenths / 10.0):
+					return "A %s made with a thermometer %s off stayed in its band." % [kind, off]
+			# One within its limit still makes a good tool.
+			for off: float in [8.0, -8.0]:
+				gs.gem_state.clear()
+				sensor.error = off
+				_forge(kind, 795, _middle(kind), 80)
+				if not _inside(kind, Smithing.rows(gs, ME)[0].hard_tenths / 10.0):
+					return "A %s made with a thermometer %s off missed its band." % [kind, off]
 			# Reading high by 25: the steel is colder than shown, and under the full hardening heat.
 			gs.gem_state.clear()
 			sensor.error = 25.0

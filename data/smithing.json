@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 977 [PLACEHOLDER]: the smith's rules. Temperatures in degrees C, hardness in HRC. Rules: scripts/systems/smithing.gd.",
+  "_note": "Slice 977 [PLACEHOLDER]: the smith's rules. Temperatures in degrees C, hardness in HRC. A band is 3 HRC wide, so a thermometer 25 degrees off misses it even when the player aims for the middle. Rules: scripts/systems/smithing.gd.",
   "max_tools": 12,
   "harden": { "soft_c": 700, "soft_hrc": 25.0, "full_from_c": 770, "full_to_c": 820, "full_hrc": 65.0, "c_per_shape_point": 2.0 },
   "temper": { "start_c": 150, "mark_c": 500, "mark_hrc": 40.0, "floor_hrc": 20.0 },
@@ -12,9 +12,9 @@
   "reforge_source": "smith_reforge",
   "scrap_share": 0.5,
   "kinds": {
-    "hoe": { "name": "hoe", "level": 1, "inputs": { "stone": 2, "crystal_ore": 1 }, "band_hrc": [50.0, 54.0], "source": "smith_hoe" },
-    "watering_can": { "name": "watering can", "level": 5, "inputs": { "stone": 2, "crystal_ore": 2 }, "band_hrc": [44.0, 48.0], "source": "smith_watering_can" },
-    "pickaxe": { "name": "pickaxe", "level": 10, "inputs": { "stone": 3, "crystal_ore": 4 }, "band_hrc": [54.0, 58.0], "source": "smith_pickaxe" },
-    "lantern": { "name": "lantern", "level": 15, "inputs": { "stone": 2, "crystal_ore": 4 }, "band_hrc": [44.0, 48.0], "source": "smith_lantern" }
+    "hoe": { "name": "hoe", "level": 1, "inputs": { "stone": 2, "crystal_ore": 1 }, "band_hrc": [50.5, 53.5], "source": "smith_hoe" },
+    "watering_can": { "name": "watering can", "level": 5, "inputs": { "stone": 2, "crystal_ore": 2 }, "band_hrc": [44.5, 47.5], "source": "smith_watering_can" },
+    "pickaxe": { "name": "pickaxe", "level": 10, "inputs": { "stone": 3, "crystal_ore": 4 }, "band_hrc": [54.5, 57.5], "source": "smith_pickaxe" },
+    "lantern": { "name": "lantern", "level": 15, "inputs": { "stone": 2, "crystal_ore": 4 }, "band_hrc": [44.5, 47.5], "source": "smith_lantern" }
   }
 }
