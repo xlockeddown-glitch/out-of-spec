@@ -175,7 +175,7 @@ func _yard(scene: WalkAreaScene, pad: bool) -> String:
 				return issue
 			if not pad:
 				var why: String = GameState.farm_from_dict(earlier)
-				if why != "" or page._number.text != "" or page._shell.note.text != "" or page._pictures.views.size() != 2 or page._said.back() != TrayQuest.line("cost"):
+				if why != "" or page._number.text != "" or page._shell.note.text != "" or page._pictures.views.size() != 2 or page._said.has(PlayerText.glue(TrayQuest.hint("doubled", value))):
 					return "Earlier save left a draft or hint. " + why
 				cloud._go(scene, "tea_tray")
 			else:

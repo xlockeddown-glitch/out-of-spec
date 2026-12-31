@@ -114,7 +114,8 @@ static func card(row: Dictionary) -> Dictionary:
 			lines.append_array([line("syrup") % SYRUP_J, line("thermo") % THERMO_J,
 				line("hook") % (line("plate") % HOOK), line("guest") % [WANTED, LIMIT]])
 			lines.append(line("heat" if row.stage == "read" else "dial"))
-			lines.append(hint(row.stage, row.value) if row.found & MISS else line("cost"))
+			if row.found & MISS:
+				lines.append(hint(row.stage, row.value))
 			page.unit = line("unit")
 		"served":
 			lines.assign([line("served"), line("better").format({"second": "%.1f" % reading(WANTED, reading(WANTED))}), line("after")])

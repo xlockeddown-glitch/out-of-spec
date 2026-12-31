@@ -2402,7 +2402,7 @@
       "id": "the_shadows_edge", "kind": "story", "giver": "hester", "title": "The Shadow’s Edge", "scope": "farm",
       "gates": { "lab_level": 30, "quest_done": "stand_in_a_line" },
       "offer": { "when": "always" },
-      "offer_line": "A bullseye. If it won't cover the Sun, it can at least sit in the *middle*.",
+      "offer_line": "A bullseye. If it won't cover the Sun, it can at least sit in the middle.",
       "steps": [
         { "id": "flag", "text": "Time two pass numbers at North and South Stone. Set the flag on Hester's Shadow Card.",
           "check": "state_is", "state": "umbra_flag", "is": ["set"] },

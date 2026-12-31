@@ -266,3 +266,13 @@ func test_a_short_step_keeps_the_rule_that_fails_it() -> String:
 			if not said in steps[0]["text"]:
 				return "%s does not say '%s': %s" % [row[0], said, steps[0]["text"]]
 	return ""
+
+
+## The game shows a star as a star, so *word* never reads as emphasis.
+func test_no_stars_around_words() -> String:
+	var starred := RegEx.create_from_string("\\*(?!chime\\*)[A-Za-z][A-Za-z' ]*\\*")
+	for file: String in ["quests", "side_quests", "knob"]:
+		var found := starred.search(FileAccess.get_file_as_string("res://data/%s.json" % file))
+		if found != null:
+			return "%s.json has %s." % [file, found.get_string()]
+	return ""

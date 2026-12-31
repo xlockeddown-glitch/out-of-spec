@@ -173,6 +173,4 @@ static func card(row: Dictionary, station: int) -> Dictionary:
 				page.action = &"side_step"
 				choices[UNDO[q % 3]] = line("back" if q < 3 else "lift")
 		lines.append(hint(q, lost))
-	if not choices.is_empty() and page.action == &"side_answer":
-		lines.append(line("risk"))
 	return page

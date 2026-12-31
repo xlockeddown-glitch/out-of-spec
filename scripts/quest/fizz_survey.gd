@@ -144,7 +144,6 @@ static func card(row: Dictionary, wall: bool) -> Dictionary:
 				lines.append(line("shuffled"))
 				page.choices = {"serve": line("pour")}
 	if page.has("unit") or page.get("action") == &"side_answer":
-		lines.append(line("risk"))
 		if row.found & MISS:
 			lines.append(hint(row.stage, row.value))
 	return page
