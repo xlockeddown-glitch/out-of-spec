@@ -81,6 +81,7 @@ const MAX_GEM_TEXT: int = 128
 ## Where each command carries a stone's stamp. Only that argument may be MAX_GEM_TEXT long.
 const GEM_STAMP_AT: Dictionary[String, int] = {
 	"sell_gem": 2, "name_gem": 1, "weigh_gem": 1, "clean_gem": 1, "cut_gem": 1,
+	"gem_case_put": 0, "gem_case_take": 1,
 }
 const MAX_DEPTH: int = 32
 ## What a list may say it holds. TYPE_NIL is a list that doesn't say.

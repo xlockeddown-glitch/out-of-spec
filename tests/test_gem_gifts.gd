@@ -395,21 +395,22 @@ func test_only_a_stone_stamp_may_be_long() -> String:
 		"sell_gem": ["gemlight", 0, long_stamp], "name_gem": [0, long_stamp, "ruby", 1],
 		"weigh_gem": [0, long_stamp, 10, 0], "clean_gem": [0, long_stamp],
 		"cut_gem": [0, long_stamp, "bright", 400, 100],
+		"gem_case_put": [long_stamp], "gem_case_take": ["ruby", long_stamp],
 		"npc_gift": ["bram", GemGifts.MARK + "x".repeat(most - GemGifts.MARK.length())],
 	}
 	for action: String in calls:
 		var arguments: Array = calls[action]
-		var at: int = 2 if action == "sell_gem" else 1
+		var at: int = {"sell_gem": 2, "gem_case_put": 0}.get(action, 1)
 		if not CoopSession.plain_arguments(arguments, CoopSession.MAX_PLAYERS, action):
 			problems.append("%s should take a stamp of %d letters." % [action, most])
 		var longer: Array = arguments.duplicate()
 		longer[at] = str(arguments[at]) + "x"
 		if CoopSession.plain_arguments(longer, CoopSession.MAX_PLAYERS, action):
 			problems.append("%s should refuse a stamp over %d letters." % [action, most])
-		var misplaced: Array = arguments.duplicate()
-		misplaced[0] = arguments[at]
+		var misplaced: Array = ["ruby"] + arguments if at == 0 else arguments.duplicate()
+		misplaced[1 if at == 0 else 0] = arguments[at]
 		if CoopSession.plain_arguments(misplaced, CoopSession.MAX_PLAYERS, action):
-			problems.append("%s should refuse a long text in the first place." % action)
+			problems.append("%s should refuse a long text anywhere but the stamp." % action)
 	return "\n".join(problems)
 
 

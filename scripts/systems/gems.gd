@@ -127,8 +127,7 @@ static func stamp(row: Dictionary) -> String:
 	var seen: String = "%s|%s|%s" % [base_stamp(row), row.get("named", ""), row.get("density", "")]
 	if row.has("clean"):
 		seen += "|clean|%s|%s" % [row.get("cut_tenths", ""), row.get("cut_grade", "")]
-	# Long names can put a cut stone over the co-op text limit.
-	return seen.sha256_text() if seen.length() > CoopSession.MAX_TEXT else seen
+	return seen
 
 
 static func known_place(place: String) -> bool:
