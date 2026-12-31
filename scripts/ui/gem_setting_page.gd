@@ -46,8 +46,7 @@ func build(screen: SmithScreen, body: Control) -> void:
 	mount = screen._button(self, "mount", "", _mount)
 	carry = screen._button(self, "carry", "", _carry)
 	for button: Button in [mount, carry]:
-		button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-		button.gui_input.connect(screen._one_press)
+		PressOnce.arm(button)
 	GemScreen.Art.paint(carry, GemScreen.MINT)
 
 
