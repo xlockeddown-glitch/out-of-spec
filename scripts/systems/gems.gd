@@ -282,13 +282,14 @@ static func _whole(value: Variant, low: int, high: int) -> bool:
 static func state_problem(saved: Variant) -> String:
 	if not saved is Dictionary or saved.size() - int(saved.has(GemCase.KEY)) > Cooking.MAX_PLAYERS_SAVED:
 		return "must be a dictionary of players."
+	var case_problem := GemCase.state_problem(saved.get(GemCase.KEY, {}))
+	if case_problem != "":
+		return case_problem
+	var displayed: Dictionary = saved.get(GemCase.KEY, {})
 	for who: Variant in saved:
 		if not who is String or who == "" or who.length() > CoopSession.MAX_TEXT:
 			return "has a player id that is not valid."
 		if who == GemCase.KEY:
-			var case_problem := GemCase.state_problem(saved[who])
-			if case_problem != "":
-				return case_problem
 			continue
 		var entry: Variant = saved[who]
 		if not entry is Dictionary or not entry.keys().all(func(key: Variant) -> bool: return key is String and key in ["stones", "missed"]):
@@ -300,6 +301,9 @@ static func state_problem(saved: Variant) -> String:
 			var problem := row_problem(row)
 			if problem != "":
 				return problem
+			var on_show: Dictionary = displayed.get(row.gem, {})
+			if not on_show.is_empty() and base_stamp(on_show) == base_stamp(row):
+				return "holds the same stone in the case and a pouch."
 		if not _whole(entry.get("missed", 0), 0, 1000000000):
 			return "has a count that is not valid."
 	return ""

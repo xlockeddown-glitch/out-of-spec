@@ -95,7 +95,7 @@ static func state_problem(saved: Variant) -> String:
 		if row.is_empty():
 			continue
 		if not row.get("by") is String or row.by.length() > CoopSession.MAX_TEXT or not row.by.begins_with("player_") \
-				or not row.by.substr(7).is_valid_int() or int(row.by.substr(7)) < 1:
+				or not row.by.substr(7).is_valid_int() or int(row.by.substr(7)) < 1 or row.by != "player_%d" % int(row.by.substr(7)):
 			return "has an invalid stone owner."
 		var problem := Gems.row_problem(_without_owner(row))
 		if problem != "":

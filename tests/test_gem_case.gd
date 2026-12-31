@@ -134,3 +134,26 @@ func test_invalid_cushions_do_not_load() -> String:
 			if farm.farm_from_dict(saved) == "" or not farm.gem_case.is_empty():
 				return "A broken case loaded: %s" % [bad]
 		return "")
+
+
+func test_a_displayed_find_cannot_also_be_in_a_pouch() -> String:
+	return _with(func(farm: GameStateScript) -> String:
+		var spot := ""
+		for i: int in 500:
+			spot = "spot%d" % i
+			Gems.find(farm, "mine_crawl", spot, PAL)
+			if not Gems.pouch(farm, PAL).is_empty():
+				break
+		if Gems.pouch(farm, PAL).is_empty():
+			return "The setup found no stone."
+		var found: Dictionary = Gems.pouch(farm, PAL)[0]
+		var rough := found.duplicate()
+		found.merge({"named": found.gem, "clean": true, "cut_grade": 90, "cut_tenths": 5})
+		if farm.gem_case_put(Gems.stamp(found), PAL) != "":
+			return "The cut stone did not go on display."
+		Gems.find(farm, "mine_crawl", spot, HOST)
+		if _total(farm) != 1:
+			return "The same spot gave its stone twice."
+		var saved := farm.farm_to_dict()
+		saved.gem_state[HOST] = {"stones": [rough]}
+		return "" if farm.farm_from_dict(saved) != "" and _total(farm) == 1 else "A second copy loaded in a pouch.")
