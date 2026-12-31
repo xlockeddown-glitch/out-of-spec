@@ -34,6 +34,8 @@ func _ready() -> void:
 	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(viewport)
+	# Tilt about the screen, whichever way the stone has turned.
+	pivot.rotation_order = EULER_ORDER_XYZ
 	viewport.add_child(pivot)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -60,6 +62,7 @@ func display(id: String, occupied: bool) -> void:
 		return
 	_gem = id
 	_occupied = occupied
+	focus_mode = Control.FOCUS_ALL if occupied else Control.FOCUS_NONE
 	_manual = false
 	_time = 0.0
 	_drag = -1
@@ -113,6 +116,7 @@ func _process(delta: float) -> void:
 	if stick.length() > GemScreen.STICK_REST:
 		turn(stick * delta * 2.5)
 	elif not _manual and not GameSettings.reduced_effects():
+		# Sway instead of spinning, so the bright face stays in view.
 		_time += delta
 		pivot.rotation.y = sin(_time * 0.65) * 0.85
 		viewport.render_target_update_mode = SubViewport.UPDATE_ONCE

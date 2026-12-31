@@ -72,6 +72,8 @@ func test_guest_commands_and_first_display_xp() -> String:
 		var stamp := Gems.stamp(stone)
 		var xp := int(GemCase.data.first_xp)
 		farm.gem_state[who] = {"stones": [stone, _cut()]}
+		var told: Array[bool] = []
+		copy.gem_pouch_changed.connect(func() -> void: told.append(copy.gem_case.get(stone.gem, {}).is_empty()))
 		farm.player_places[who] = [ZonePresence.FARM, 0]
 		if _works(guest, &"gem_case_put", [stamp]) != GemCase.NOT_HERE:
 			return "The case worked outside the dome."
@@ -83,7 +85,7 @@ func test_guest_commands_and_first_display_xp() -> String:
 				return "The first display paid the wrong player or paid twice."
 			_now += 1000000
 			_host_sync.tick(_now)
-			if not _both(func() -> bool: return copy.gem_state == farm.gem_state):
+			if not _both(func() -> bool: return copy.gem_state == farm.gem_state) or told.is_empty() or told.back():
 				return "The guest missed a display."
 			if _works(guest, &"gem_case_take", [stone.gem, stamp]) != "" or _works(guest, &"gem_case_take", [stone.gem, stamp]) != Gems.STALE_TEXT:
 				return "The guest could not take exactly one stone."
@@ -91,7 +93,7 @@ func test_guest_commands_and_first_display_xp() -> String:
 				return "The guest lost a stone."
 			_now += 1000000
 			_host_sync.tick(_now)
-			if not _both(func() -> bool: return copy.gem_state == farm.gem_state):
+			if not _both(func() -> bool: return copy.gem_state == farm.gem_state) or not told.back():
 				return "The guest missed a removal."
 		return "" if _works(guest, &"gem_case_put", [Gems.stamp(_cut())]) == "" and farm.skill_xp("prospecting", who) == xp * 2 else "A second gem paid nothing.")
 
@@ -104,7 +106,8 @@ func test_the_host_can_recover_a_forgotten_guests_stone_after_load() -> String:
 		if farm.gem_case_put(stamp, PAL) != "":
 			return "The guest could not put in a stone."
 		farm._forget_a_guest([HOST] as Array[String])
-		var saved := farm.farm_to_dict()
+		# A save file is JSON, so whole numbers come back as floats.
+		var saved: Dictionary = JSON.to_native(JSON.parse_string(JSON.stringify(JSON.from_native(farm.farm_to_dict()))))
 		if farm.farm_from_dict(saved) != "" or farm.gem_state.has(PAL) or farm.gem_case.get("ruby", {}).get("by") != PAL:
 			return "The stone did not survive a forgotten guest and a load."
 		farm.player_places[HOST] = [ZonePresence.DOME, 0]

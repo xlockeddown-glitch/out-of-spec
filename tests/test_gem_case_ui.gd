@@ -104,6 +104,33 @@ func test_the_collection_and_turning_at_both_sizes_with_each_device() -> String:
 	return problem
 
 
+func test_a_drag_up_or_down_tilts_about_the_screen() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var view := GemCaseView.new()
+	tree.root.add_child(view)
+	view.set_process(false)
+	view.display("ruby", true)
+	var problem := ""
+	for yaw: float in [0.0, PI / 2, PI]:
+		view.pivot.rotation = Vector3(0, yaw, 0)
+		var before := view.pivot.basis
+		view.turn(Vector2(0, 0.3))
+		if not view.pivot.basis.is_equal_approx(Basis(Vector3.RIGHT, 0.3) * before):
+			problem = "A tilt rolled the stone after a turn of %.2f." % yaw
+	view.display("ruby", false)
+	if view.focus_mode != Control.FOCUS_NONE:
+		problem = "An empty cushion can take the focus."
+	view.free()
+	return problem
+
+
+func test_every_empty_cushion_says_where_to_look() -> String:
+	for id: String in Gems.data().gems:
+		if str(Gems.data().gems[id].get("home", GemCaseUI.SEARCH.get(id, ""))) == "":
+			return "No directions for %s." % id
+	return ""
+
+
 func _try_page(root: Window, page: GemCaseUI, device: String) -> String:
 	if page._stones.size() != 14 or page._grid.columns != 7 or not "1 of 14" in _words(page) or not "820" in _words(page):
 		return "The collection or clarity is missing."
@@ -113,6 +140,18 @@ func _try_page(root: Window, page: GemCaseUI, device: String) -> String:
 	for key: Button in page._stones + [page._next, page._previous, page._put, page._take, page._close]:
 		if minf(key.size.x, key.size.y) < GemScreen.KEY_H:
 			return "Small target: %s" % key.get_meta(&"station_key")
+	var kept := GameState.gem_state
+	var long := _cut("watermelon_tourmaline")
+	GameState.gem_state = {GameState.local_player_id: {"stones": [long, _cut(long.gem, 23)]},
+		GemCase.KEY: {long.gem: _cut(long.gem, 12).merged({"by": GameState.local_player_id})}}
+	page._pick(page._ids.find(long.gem))
+	await _wait()
+	layout = _layout_problem(root, page)
+	GameState.gem_state = kept
+	page._pick(0)
+	await _wait()
+	if layout != "":
+		return "With two tourmalines: " + layout
 	var view := page._view
 	view.set_process(false)
 	var angle := view.pivot.rotation

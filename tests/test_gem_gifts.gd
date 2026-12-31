@@ -427,7 +427,12 @@ func test_a_guest_can_clean_a_stone_with_a_long_stamp() -> String:
 	var guest: Node = network._guest(host)
 	var farm: Node = host.commands.state
 	farm.gem_state[SECOND] = {"stones": [stone]}
+	farm.player_places[SECOND] = [ZonePresence.DOME, 0]
 	var answer: Array = network._request(guest, &"clean_gem", [0, seen])
 	if not network._until(func() -> bool: return not answer.is_empty()):
 		return network._finish("The host dropped the guest instead of answering.")
+	if answer != [""]:
+		return network._finish("The host refused to clean the stone: %s" % [answer])
+	if not farm.gem_state[SECOND].stones[0].get("clean", false):
+		return network._finish("The guest's stone is not clean on the host.")
 	return network._finish("")
