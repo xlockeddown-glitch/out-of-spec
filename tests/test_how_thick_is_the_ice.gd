@@ -1,0 +1,274 @@
+extends RefCounted
+
+const Q := preload("res://scripts/quest/ice_echo_quest.gd")
+const ID := Q.ID
+const HOST := GameState.HOST_PLAYER_ID
+const Offers := preload("res://tests/test_load_offers.gd")
+const Art := preload("res://tests/test_frostline_art.gd")
+const Walkers := preload("res://scripts/autoload/CoopWalkers.gd")
+var net := preload("res://tests/test_burrow_coop.gd").new()
+
+func test_echo_math() -> String:
+	var d := Q.tune()
+	var distance: float = d.hole_m * 2
+	var speed: float = distance * 1000 / d.hole_ms
+	var trip: float = speed * d.flag_ms / 1000
+	if distance != 7.6 or d.hole_ms != 2 or speed != 3800 or trip != 38 or Q.speed() != speed or Q.thickness() != trip / 2:
+		return "Check both round trips."
+	return "" if Q.line("intro").contains("38 m???") else "Pim lost his first answer."
+
+func _solo(body: Callable) -> String:
+	return Offers.new()._with(func() -> String:
+		var farm := Offers.new()._farm()
+		farm.walkers_node = Walkers.new()
+		Offers._before_ice_echo(farm)
+		farm.side_quests()
+		farm._walkers().stand(HOST, ClaimPatch.ground(SecondCase.spot("pim")))
+		var out: Variant = body.call(farm)
+		farm.walkers_node.free()
+		farm.free()
+		return out if out is String else "Run stopped early.")
+
+func _stand(farm: Node, who: String) -> void:
+	var at := Q.flag()
+	farm.player_places[who] = [Q.ZONE, 0]
+	farm._walkers().out.erase(who)
+	farm._walkers().on_moon[who] = {"moon": Q.ZONE, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
+
+func _read(farm: Node) -> bool:
+	if not farm.side_step(ID, "talk").ok:
+		return false
+	_stand(farm, HOST)
+	for i: int in 3:
+		if not farm.side_read(ID, i).ok or farm.side_state[ID].found != (2 << i) - 1:
+			return false
+	return farm.side_state[ID].stage == "tapped"
+
+func test_gates() -> String:
+	return _solo(func(farm: Node) -> String:
+		if not farm.quest_state.has(ID):
+			return "Missing offer."
+		farm.quest_state.erase(ID)
+		farm.lab_gates_kept.erase("expedition_permit")
+		farm.side_quests()
+		if farm.quest_state.has(ID):
+			return "Offered before the permit."
+		farm.lab_gates_kept.append("expedition_permit")
+		for earlier: String in [PimMapQuest.ID, GalleryQuests.ID]:
+			var record: Dictionary = farm.quest_state[earlier]
+			farm.quest_state.erase(earlier)
+			farm.side_state[earlier] = SideCase.EMPTY.duplicate()
+			farm.side_quests()
+			if farm.quest_state.has(ID):
+				return "Offered before " + earlier
+			farm.quest_state[earlier] = record
+		return "")
+
+func test_ends_and_limits() -> String:
+	for i: int in 3:
+		var why := _solo(func(farm: Node) -> String:
+			var pick: String = ["ice", "fish", "robot"][i]
+			var before := [farm.lab_xp, farm.credits, farm.quest_point_total(HOST), GameClock.elapsed_days]
+			if not _read(farm) or not farm.side_answer(ID, 3750 + 50 * i).ok or not farm.side_answer(ID, [18.7, 19, 19.3][i]).ok \
+					or not farm.side_answer(ID, Q.BOTH).ok:
+				return "Stopped before " + pick
+			var result: Dictionary = farm.side_choose(ID, pick)
+			var row: Dictionary = farm.side_state[ID]
+			if not result.ok or row.pick != pick or row.stage != "mapped" or result.line != Q.line("end_" + pick) \
+					or Q.card(row, true).lines != [result.line] or not QuestEngine.is_done(farm, ID) or farm.side_choose(ID, pick).ok:
+				return "Wrong ending for " + pick
+			return "" if [farm.lab_xp - 80, farm.credits, farm.quest_point_total(HOST) - 1, GameClock.elapsed_days] == before else "Wrong pay.")
+		if why != "":
+			return why
+	return ""
+
+func test_each_wrong_answer() -> String:
+	return _solo(func(farm: Node) -> String:
+		if not _read(farm):
+			return "No readings."
+		for question: Array in [[3800, {1900.0: "one_way", 3749.0: "divide", 3851.0: "divide"}],
+				[19, {38.0: "whole", 18.69: "halve", 19.31: "halve"}], [Q.BOTH, {Q.SLOW: "same", Q.TWO: "once"}]]:
+			for value: float in question[1]:
+				var time := GameClock.elapsed_days
+				var hint := Q.line(question[1][value])
+				var reply: Dictionary = farm.side_answer(ID, value)
+				if reply.ok or reply.line != hint or hint not in Q.card(farm.side_state[ID], true).lines \
+						or farm.side_answer(ID, value).ok or not is_equal_approx(GameClock.elapsed_days - time, SideCase.WRONG_DAYS):
+					return "Wrong hint or cost for " + str(value)
+			if not farm.side_answer(ID, question[0]).ok:
+				return "Correction failed."
+		return "")
+
+func test_place_and_order() -> String:
+	return _solo(func(farm: Node) -> String:
+		farm._walkers().stand(HOST, Vector3.ZERO)
+		if farm.side_step(ID, "talk").ok:
+			return "Called Pim from across the farm."
+		farm.side_state[ID].stage = "asked"
+		_stand(farm, HOST)
+		farm.player_places[HOST][1] = 1
+		if farm.side_read(ID, 0).ok:
+			return "Read below the hatch."
+		_stand(farm, HOST)
+		if farm.side_read(ID, 1).ok or not farm.side_read(ID, 0).ok or farm.side_read(ID, 2).ok or farm.side_answer(ID, 3800).ok:
+			return "Skipped the tag or a tap."
+		farm._walkers().on_moon[HOST].pose[0] += Q.tune().reach_m + 0.1
+		return "Tapped out of reach." if farm.side_read(ID, 1).ok else "")
+
+func test_resume_and_old_save() -> String:
+	return _solo(func(farm: Node) -> String:
+		if not _read(farm) or not farm.side_answer(ID, 3800).ok:
+			return "No speed to save."
+		var saved := Offers.new()._saved(farm)
+		var copy := Offers.new()._farm()
+		copy.walkers_node = Walkers.new()
+		var why: String = copy.farm_from_dict(saved.duplicate(true))
+		if why == "":
+			_stand(copy, HOST)
+			if copy.side_state[ID] != farm.side_state[ID] or not copy.side_answer(ID, 19).ok:
+				why = "Lost the speed."
+		saved.side_state.erase(ID)
+		saved.quest_state.erase(ID)
+		saved.quests_known.erase(ID)
+		if why == "":
+			why = copy.farm_from_dict(saved)
+			if why == "" and copy.side_state.get(ID) != SideCase.EMPTY:
+				why = "Old save did not get an empty row."
+		copy.walkers_node.free()
+		copy.free()
+		return why)
+
+func test_guest_to_last_choice() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		GameClock.elapsed_days = 5.0
+		Offers._before_ice_echo(farm)
+		farm.side_quests()
+		var who: String = net._id(guest)
+		net._walk(who, SecondCase.spot("pim"))
+		for task: Array in [[&"side_step", "talk", "asked"], [&"side_read", 0, "asked"], [&"side_read", 1, "asked"],
+				[&"side_read", 2, "tapped"], [&"side_answer", 3800.0, "speed"], [&"side_answer", 19.0, "thick"],
+				[&"side_answer", Q.BOTH, "why"], [&"side_choose", "robot", "mapped"]]:
+			if task[0] != &"side_step":
+				_stand(farm, who)
+			var place: Array = farm.player_places.get(who, [ZonePresence.FARM, 0])
+			var before: Dictionary = farm.side_state[ID].duplicate()
+			for away: String in ["wrong", "travel", "camp"]:
+				match away:
+					"wrong": farm.player_places[who] = [Q.ZONE if task[0] == &"side_step" else ZonePresence.FARM, 0]
+					"travel": farm._in_transit[who] = place
+					"camp":
+						farm._campers[who] = true
+						farm._beds().in_bed.append(who)
+				var denied: Variant = farm.callv(task[0], [ID, task[1], who]) if away == "camp" \
+					else net._ask(guest, task[0], [ID, task[1]])
+				farm._beds().in_bed.erase(who)
+				farm._campers.erase(who)
+				farm._in_transit.erase(who)
+				farm.player_places[who] = place
+				if not denied is Dictionary or denied.ok or farm.side_state[ID] != before:
+					return "Played during %s at %s." % [away, task]
+			var reply: Variant = net._ask(guest, task[0], [ID, task[1]])
+			var row: Dictionary = farm.side_state[ID]
+			if not reply is Dictionary or not reply.ok or row.by != who or row.stage != task[2] or row == before:
+				return "Guest failed at %s with %s." % [task, reply]
+			if task[2] == "speed":
+				_stand(farm, HOST)
+				var time := GameClock.elapsed_days
+				if farm.side_answer(ID, 3800).ok or GameClock.elapsed_days != time or farm.side_state[ID] != row:
+					return "A late speed counted as a thickness."
+		net._host_sync.send_farm()
+		var copy: Node = guest.commands.state
+		return "" if net._both(func() -> bool: return copy.side_state[ID] == farm.side_state[ID] \
+			and copy.side_state[ID].pick == "robot" and QuestEngine.is_done(copy, ID)) else "Guest missed the map.")
+
+func test_pim_at_the_ship_and_in_the_log() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var held := CoopWalkers.out.duplicate(true)
+	var helper := preload("res://tests/test_planboard_kestrel_ui.gd").new()
+	# Exercise the real target and use handlers without starting the rest of the farm.
+	var main := Node.new()
+	tree.root.add_child(main)
+	main.set_script(preload("res://scripts/main_farm.gd"))
+	var problem := await helper._with_state(func() -> String:
+		GameClock.elapsed_days = 5.0
+		Offers._before_ice_echo(GameState)
+		GameState.side_quests()
+		preload("res://tests/test_breakfast.gd").offer(GameState)
+		CoopWalkers.stand(GameState.local_player_id, ClaimPatch.ground(SecondCase.spot("pim")))
+		if main._second_target().get("second") != "ice_map":
+			return "Pim did not offer his map."
+		main._use_second(main._second_target())
+		var page := main.get_child(-1) as SideCardUI
+		if page == null or page.quest != ID or not page._actions.get_child(0) is Q.Sketch:
+			return "No map at the ship."
+		page.free()
+		GameState.breakfast_stage = "offered"
+		if main._second_target().get("second") != "breakfast":
+			return "Pim lost the log."
+		main._use_second(main._second_target())
+		var log_page := tree.get_first_node_in_group(BreakfastUI.GROUP) as BreakfastUI
+		var key := helper._find_button(log_page, Q.line("verb"))
+		if key == null or key not in log_page._stops:
+			return "The log hides the map."
+		key.pressed.emit()
+		var pages := tree.root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is Q.Page)
+		page = pages[0] if pages.size() == 1 else null
+		if page == null or not RoverController.input_blocked:
+			return "The map did not open from the log."
+		page._hold_until = 0
+		page._stops.back().pressed.emit()
+		page._shell.note.text = "Still here."
+		GameState.side_changed.emit()
+		var ok: bool = GameState.side_state[ID].stage == "asked" and page._shell.note.text == "Still here."
+		page.free()
+		return "" if ok and not RoverController.input_blocked else "Lost the message or the controls.")
+	main.set_script(null)
+	main.free()
+	CoopWalkers.out = held
+	return problem
+
+func test_clear_walk_and_board() -> String:
+	return Art.Look.with_fresh_models(func() -> String:
+		var scene := Art.new()
+		var hub := scene._open(Art.FROSTLINE) as MoonHub
+		var saved: Dictionary = GameState.side_state[ID]
+		GameState.side_state[ID] = SideCase.EMPTY.merged({"stage": "asked"}, true)
+		var why := _check_walk(hub)
+		GameState.side_state[ID] = saved
+		scene._drop(hub)
+		return why) as String
+
+func _check_walk(hub: MoonHub) -> String:
+	var map := hub.get_node("IceMap") as Node3D
+	var at := Q.flag()
+	hub.walker.position = at
+	if MoonPlans.has_plans(Q.ZONE) or map.position != at or not map.find_children("*", "CollisionObject3D", true, false).is_empty():
+		return "Check all deck layouts and solids."
+	var spots := hub._spots().values() + [Camp.position(Q.ZONE), MoonHub.SHELTER_AT, SuitPatches.AT, FrostlineClock.AT, GlowQuest.AT]
+	for click: Clickable in hub.find_children("*", "Clickable", true, false):
+		if click != hub.ice_click:
+			spots.append(hub.to_local(click.global_position))
+	for goal: Vector3 in spots:
+		goal.y = 0
+		if at.distance_to(goal) <= PhobosHub.REACH_M + Q.tune().reach_m:
+			return "Shared reach with " + str(goal)
+		for start: Vector3 in [BeltHub.DOCK_ARRIVE_AT, BeltHub.BELT_SPOTS.Hatch + PhobosHub.HATCH_ARRIVE_OFFSET]:
+			for part: MeshInstance3D in map.find_children("*", "MeshInstance3D", false, false):
+				var box := (map.transform * part.transform * part.get_aabb()).grow(ZoneTrailsOpen.BODY_M)
+				if box.intersects_segment(start, goal) != null:
+					return "Blocked walk to " + str(goal)
+	if hub._nearby_pick() != hub.ice_click:
+		return "Missing flag prompt."
+	hub.ice_click.activate()
+	var page := hub.get_child(-1) as SideCardUI
+	if page == null or page.quest != ID or page._shown[1] != &"side_read":
+		return "The flag did not open the readings."
+	page.free()
+	var seen := []
+	for pick: String in Q.PICKS:
+		GameState.side_state[ID].merge({"stage": "mapped", "pick": pick}, true)
+		GameState.side_changed.emit()
+		if map.picture != pick or map.board.mesh in seen or not map.board.visible:
+			return "Missing drawing for " + pick
+		seen.append(map.board.mesh)
+	return ""
