@@ -119,7 +119,10 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 				page.choices[pick] = line(pick)
 			return page
 		"opened":
-			page.lines = [line("note"), line("end_" + row.pick), line("kept")]
+			page.lines = [line("end_" + row.pick), line("kept")]
+			# Only the player who read the letter aloud knows what it says.
+			if row.pick == "read":
+				page.lines.push_front(line("note"))
 			return page
 	page.title += "    " + line("cost")
 	page.action = &"side_answer"

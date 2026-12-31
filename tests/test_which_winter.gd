@@ -3,6 +3,7 @@ extends RefCounted
 const Q := preload("res://scripts/quest/which_winter_quest.gd")
 const ID := Q.ID
 const Solo := preload("res://tests/test_loud_case.gd")
+const Hub := preload("res://tests/test_flag_rope_scene.gd")
 const ZONE := PolarDepth.ZONE
 const RIGHT := [5.0, 3.0, Q.EXTRA, 4.0]
 const MISSES := [{4.0: "miss", 6.0: "rim"}, {1.0: "first", 2.0: "date"},
@@ -280,3 +281,155 @@ func test_philippas_other_page_and_the_lounge_key() -> String:
 		scene.free()
 		return "" if ok else "The offer or message was lost.")
 	return SaveGame.restore(saved) + why
+
+func test_only_reading_it_shows_the_letter() -> String:
+	for pick: String in Q.PICKS:
+		var row := SideCase.EMPTY.duplicate()
+		row.merge({"stage": "opened", "pick": pick}, true)
+		var lines: Array = Q.card(row).lines
+		if lines.has(Q.line("note")) != (pick == "read"):
+			return "Wrong letter text after " + pick
+		if not lines.has(Q.line("end_" + pick)) or not lines.has(Q.line("kept")):
+			return "Missing the closing words after " + pick
+	return ""
+
+func test_what_stays_in_the_world() -> String:
+	var saved := SaveGame.snapshot()
+	var tree := Engine.get_main_loop() as SceneTree
+	var prop := preload("res://scripts/world/winter_core.gd")
+	var live: Node3D = prop.new()
+	tree.root.add_child(live)
+	var why := ""
+	for stage: String in [""] + Q.STAGES:
+		GameState.side_state[ID].stage = stage
+		GameState.side_changed.emit()
+		why = _shows(live, stage)
+		var book: Dictionary = bytes_to_var(var_to_bytes(GameState.farm_to_dict()))
+		GameState.side_state[ID].stage = "" if stage != "" else "opened"
+		GameState.side_changed.emit()
+		if why == "":
+			why = GameState.farm_from_dict(book)
+		var loaded: Node3D = prop.new()
+		tree.root.add_child(loaded)
+		if why == "":
+			why = _shows(loaded, stage)
+		loaded.free()
+		if why != "":
+			break
+	live.free()
+	return SaveGame.restore(saved) + why
+
+func _shows(prop: Node3D, stage: String) -> String:
+	for part: Node in prop.get_children():
+		var wanted: bool = stage == "opened" if part.name == "LetterBox" else stage != ""
+		if (part as Node3D).is_visible_in_tree() != wanted:
+			return "%s is wrong at '%s'." % [part.name, stage]
+	return "" if prop.has_node("Sample") and prop.has_node("LetterBox") else "A part is missing."
+
+func test_the_tube_at_the_polar_hub() -> String:
+	var rope := Hub.new()
+	return await rope._in_hub(Vector2i(1280, 720), "", func(scene: Node) -> String:
+		Solo.Offers._before_winter(GameState)
+		GameState.side_quests()
+		var at := Q.stop(GameState.world_seed) + Vector3.BACK * 2
+		await rope._drive(scene, at)
+		if scene._hub_near.get("kind") == ID:
+			return "The tube has a prompt before Philippa asks."
+		GameState.side_state[ID].stage = "asked"
+		GameState.side_changed.emit()
+		await rope._drive(scene, at)
+		if scene._hub_near.get("kind") != ID or scene.verb_target().get("verb", "") != Q.line("verb"):
+			return "There is no prompt at the tube."
+		await rope._press_interact()
+		var page: SideCardUI = rope._card(scene)
+		if page == null:
+			return "The key did not open the page."
+		for i: int in RIGHT.size():
+			var key: String = Q.line("extra") if RIGHT[i] == Q.EXTRA else SP811.integer(int(RIGHT[i]))
+			if not await rope._press(page, key) or GameState.side_state[ID].stage != Q.STAGES[i + 1]:
+				return "The page stopped at %s: %s" % [Q.STAGES[i], page._shell.note.text]
+		if not await rope._press(page, Q.line("read")) or GameState.side_state[ID].pick != "read":
+			return "Could not deliver the letter."
+		var shown: bool = page._said.has(PlayerText.glue(Q.line("note")))
+		page.free()
+		return "" if shown else "Reading it aloud did not show the letter.")
+
+func test_the_page_fits_beside_or_over_the_phone() -> String:
+	var rope := Hub.new()
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		var why: String = await rope._in_hub(size, "", _pages)
+		if why != "":
+			return "%s: %s" % [size, why]
+	return ""
+
+func _pages(scene: Node) -> String:
+	var tree := scene.get_tree()
+	var phones := tree.root.find_children("*", "FieldPhoneHUD", true, false).filter(
+		func(hud: FieldPhoneHUD) -> bool: return hud.is_visible_in_tree() and not hud.put_away)
+	if phones.is_empty():
+		return "The phone is not out."
+	Solo.Offers._before_winter(GameState)
+	GameState.side_quests()
+	var rows: Array = [["", "", 0.0, ""]]
+	for i: int in Q.STAGES.size() - 2:
+		var longest: float = 0.0
+		var words := ""
+		for value: float in Q.answers(Q.STAGES[i]):
+			if value != RIGHT[i] and Q.hint(Q.STAGES[i], value).length() > words.length():
+				longest = value
+				words = Q.hint(Q.STAGES[i], value)
+		rows.append([Q.STAGES[i], "", longest, words])
+	rows.append(["dated", "", 0.0, ""])
+	for pick: String in Q.PICKS:
+		rows.append(["opened", pick, 0.0, ""])
+	for row: Array in rows:
+		GameState.side_state[ID].merge({"stage": row[0], "pick": row[1], "value": row[2],
+			"found": Q.HINT if row[3] != "" else 0}, true)
+		SideCardUI.open_for(scene, ID, Q.card.bind(row[0] == ""))
+		for i: int in 6:
+			await tree.process_frame
+		var page := scene.get_child(-1) as SideCardUI
+		if page == null or (row[3] != "" and not page._said.has(PlayerText.glue(row[3]))):
+			return "No page or hint at " + row[0]
+		var why: String = await _fits(page, row[0] != "")
+		page.free()
+		if why != "":
+			return "'%s' %s: %s" % [row[0], row[1], why]
+	return ""
+
+func _fits(page: SideCardUI, drawing: bool) -> String:
+	var tree := page.get_tree()
+	var root: Window = tree.root
+	var units: Vector2 = root.get_visible_rect().size
+	var scale: float = minf(root.size.x / units.x, root.size.y / units.y)
+	var screen: Rect2 = root.get_visible_rect().grow(0.5)
+	if not screen.encloses(page._shell.panel.get_global_rect()):
+		return "The page is larger than the window."
+	for stop: Control in page._stops:
+		stop.grab_focus()
+		for i: int in 2:
+			await tree.process_frame
+		var rect: Rect2 = stop.get_global_rect()
+		if rect.size.x * scale < 47.9 or rect.size.y * scale < 47.9:
+			return "A button is under 48 px: %s" % (rect.size * scale)
+		if stop.get_combined_minimum_size().x > stop.size.x + 0.5 or not screen.encloses(rect):
+			return "A button is cut off: %s" % rect
+		if page._scroll.is_ancestor_of(stop) and not page._scroll.get_global_rect().grow(0.5).encloses(rect):
+			return "A button is out of view: %s" % rect
+	var seen: Array = page._lines.get_children()
+	var art: Array = page._lines.get_parent().get_children().filter(func(node: Node) -> bool:
+		return node.get_script() == preload("res://scripts/ui/winter_section.gd"))
+	if art.size() != int(drawing):
+		return "The drawing is wrong."
+	for part: Control in seen + art:
+		if part is Label and part.get_visible_line_count() < part.get_line_count():
+			return "A line is cut off: " + part.text
+		if part.size.x + 0.5 < part.get_combined_minimum_size().x or part.size.y + 0.5 < part.get_combined_minimum_size().y:
+			return "Words or drawing are squeezed."
+		page._scroll.ensure_control_visible(part)
+		for i: int in 2:
+			await tree.process_frame
+		var box: Rect2 = part.get_global_rect()
+		if not screen.encloses(box) or not page._scroll.get_global_rect().grow(0.5).encloses(box):
+			return "Cannot see all of %s: %s in %s" % [part.text if part is Label else "the drawing", box, page._scroll.get_global_rect()]
+	return ""
