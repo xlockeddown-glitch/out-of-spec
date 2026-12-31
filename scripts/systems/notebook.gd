@@ -632,7 +632,8 @@ static func held(farm: Node, player: String) -> Array[Dictionary]:
 		stones.get_or_add(Gems.label(pouch[index]), []).append(index)
 	for label: String in stones:
 		# The first pouch position is where the picture comes from.
-		_hold(out, "gem:%d" % stones[label][0], label, stones[label].size(), "In your gem pouch")
+		var carats: String = Gems.carats_of(stones[label].map(func(index: int) -> Dictionary: return pouch[index]))
+		_hold(out, "gem:%d" % stones[label][0], label, stones[label].size(), "In your gem pouch, %s" % carats)
 	var dishes: Dictionary = farm.dishes_held.get(player, {})
 	for id: String in dishes:
 		_hold(out, "dish:" + id, Cooking.dish_name(id), int(dishes[id]), "Yours, ready to eat")

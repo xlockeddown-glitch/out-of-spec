@@ -133,6 +133,8 @@ func _refresh() -> void:
 		var named: int = Gems.pouch(GameState, who).filter(func(row: Dictionary) -> bool: return row.has("named")).size()
 		_note = "We can't tell what these stones are yet, so the price is low." if named == 0 \
 			else "I check every named stone before I pay. A stone with no name gets a low price."
+		if Gems.pouch(GameState, who).any(Gems.weighed):
+			_note += " I pay more for a weighed stone."
 	elif _dishes:
 		for dish: Dictionary in Cooking.displayable_dishes(GameState, who):
 			things.append("dish:" + dish.id)
@@ -215,7 +217,7 @@ func _gem_row(who: String, thing: String) -> void:
 	line.add_theme_constant_override(&"separation", 18)
 	_rows.add_child(line)
 	line.add_child(Gems.thumbnail(row, 72))
-	var label := NotebookUI._words("%s    %s" % [Gems.label(row), Gems.carats(row)], NotebookSticker.INK, 24)
+	var label := NotebookUI._words("%s    %s" % [Gems.label(row), Gems.carats(row) + (", weighed" if Gems.weighed(row) else "")], NotebookSticker.INK, 24)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(label)

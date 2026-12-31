@@ -284,6 +284,8 @@ const ROWS: Array[Dictionary] = [
 	}},
 	{"site": "dome", "checks": ["place"], "reason": Refractometer.NOT_HERE,
 		"args": [0, "", "ruby", 0], "actions": [&"name_gem"]},
+	{"site": "dome", "checks": ["place"], "reason": CaratBalance.NOT_HERE,
+		"args": [0, "", 30, 0], "actions": [&"weigh_gem"]},
 	{"site": "dome", "checks": ["place"], "reason": "Go to the trader in the dome.", "actions": {
 		&"trade_buy": ["buy_stone", 1], &"trade_sell": ["sell_greens", 1], &"trade_barter": ["barter_ore_ice", 1],
 	}},
@@ -1378,6 +1380,18 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 			var stone: Dictionary = Gems.pouch(farm, GUEST)[0]
 			args[1] = Gems.stamp(stone)
 			args[3] = roundi(Refractometer.edge(farm, Refractometer.index_of(stone)))
+		&"weigh_gem":
+			farm.gem_state[GUEST] = {"stones": [{"gem": "ruby", "carat_tenths": args[2], "clarity": 500, "place": "mine_crawl", "day": 3}]}
+			if not farm.is_in_service(CaratBalance.ID):
+				farm.credits = 100000
+				farm.crystal_ore = 1000
+				farm.tier1_unlocked = true
+				farm.lab_xp = 100000000
+				farm.buy_standard(CaratBalance.WEIGHTS_ID)
+				farm.calibrate(CaratBalance.ID)
+			var stone: Dictionary = Gems.pouch(farm, GUEST)[0]
+			args[1] = Gems.stamp(stone)
+			args[3] = roundi(CaratBalance.stone_level(farm, stone))
 		&"hydro_tend", &"hydro_harvest":
 			farm.credits = 1000
 			farm.player_skill_xp[GUEST] = {"hydroponics": 100000000}

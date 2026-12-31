@@ -2101,6 +2101,11 @@ func name_gem(index: int, row_seen: String, gem: String, line: int, player_id: S
 	return Refractometer.name_gem(self, _player(player_id), index, row_seen, gem, line)
 
 
+## Host: writes the weight on one of the player's own stones at the carat balance. `loss` is in thousandths. "" when it worked.
+func weigh_gem(index: int, row_seen: String, tenths: int, loss: int, player_id: String = "") -> String:
+	return CaratBalance.weigh_gem(self, _player(player_id), index, row_seen, tenths, loss)
+
+
 ## The next guest is this player. Kept with the farm, so a newcomer never takes
 ## the skills or records of someone who played before.
 var next_player_number: int = 2
