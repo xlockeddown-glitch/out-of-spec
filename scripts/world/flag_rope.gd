@@ -11,6 +11,7 @@ const FLAGS: Array[Color] = [GOLD, RED, PEACH, BERRY]
 const UP := Vector3.UP
 const HEIGHT := 1.65
 const POST_GAP := 6.0
+const SAG := 0.23
 # Rope tops where it crosses the way in like a gate, and where it passes over a block of ice.
 const GATE := 4.7
 const OVER := 3.1
@@ -127,7 +128,10 @@ func _span(a: Vector3, b: Vector3, index: int, first: bool, slack: bool, pick: S
 	var side := along.cross(UP).normalized()
 	var count := ceili(a.distance_to(b) / 0.12)
 	var gate := _is_gate(a, b)
-	var sag := 1.57 if slack and pick == "" else 0.06 if gate else 0.23
+	var sag := 0.06 if gate else SAG
+	if slack and pick == "":
+		# How far this span droops when it has the extra rope that the ruler shows.
+		sag = sqrt(SAG * SAG + 3 * a.distance_to(b) * FlagRopeQuest.shortage() / 1000 / 8)
 	for i: int in count:
 		var t := (i + 0.5) / count
 		var p := a.lerp(b, t) - UP * 4 * sag * t * (1 - t)

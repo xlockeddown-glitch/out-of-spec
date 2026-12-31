@@ -245,7 +245,6 @@ func test_guest_answers_at_the_post() -> String:
 			var row: Dictionary = farm.side_state[ID]
 			if not (reply is Dictionary and reply.ok) or row.stage != task[1] or row.by != who or row.value != task[0]:
 				return "Host missed the guest's answer at %s." % [task[1]]
-		net._host_sync.send_farm()
 		var copy: Node = guest.commands.state
 		return "" if net._both(func() -> bool: return copy.side_state[ID] == farm.side_state[ID]) else "Guest missed the new stage.")
 

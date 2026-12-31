@@ -172,16 +172,17 @@ func test_the_rope_changes_with_each_stage() -> String:
 			var strands := 0
 			for pose: Transform3D in _poses_of(rope):
 				var size := pose.basis.get_scale()
-				if maxf(size.x, size.z) < 0.17:
+				if absf(size.x - 0.15) < 0.005:  # rope, not a flag
 					strands += 1
 					# The measured stretch ends at the post, so look only between the last two posts.
 					if Vector2(pose.origin.x - middle.x, pose.origin.z - middle.z).length() < 4:
 						low = minf(low, pose.origin.y)
 			if (strands == 0) != (look[0] == "asked"):
 				return "Only the posts belong there before the rope is hung."
-			if look[0] in ["hung", "why", "worked"] and low > 0.4:
-				return "The slack does not hang near the snow: %.2f m." % low
-			if look[0] == "tied" and low < 0.6:
+			# 11.5 cm of extra rope lowers the middle of a 6 m span by about a third of a meter.
+			if look[0] in ["hung", "why", "worked"] and (low < 1.0 or low > 1.2):
+				return "The slack does not match the ruler: %.2f m." % low
+			if look[0] == "tied" and low < 1.3:
 				return "The %s leaves the rope hanging: %.2f m." % [look[1], low]
 			seen[look[1] if look[1] != "" else "asked" if look[0] == "asked" else "loose"] = rope.multimesh.instance_count
 		var counts: Dictionary = {}
