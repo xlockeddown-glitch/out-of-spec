@@ -432,6 +432,12 @@ static func _before_winter(farm: Node) -> void:
 	farm.zones_unlocked.append(PolarDepth.ZONE)
 
 
+static func _before_lamp(farm: Node) -> void:
+	_before_gerald(farm)
+	if not farm.lab_gate_open("expedition_permit"):
+		farm.lab_gates_kept.append("expedition_permit")
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -506,6 +512,7 @@ func _cases() -> Array:
 		["gerald_underground", _before_gerald, "vote_stage", "settled"],
 		["sorry_bolt", _before_bolt, "vote_stage", "settled"],
 		["which_winter", _before_winter, "beds_stage", "settled"],
+		["a_lamp_for_one_pea", _before_lamp, "vote_stage", "settled"],
 	]
 
 

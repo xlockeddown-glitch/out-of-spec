@@ -166,6 +166,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Gerald Goes Underground | Posy | A pea seedling grows under a lamp in the Olympus tunnel. Its tag reads Geraldine, Gerald the Second or Not Gerald. |
 | Sorry, Bolt | Ferro | The swing at the Olympus caves entrance keeps a painted plank, an old tractor seat or a round bucket seat. |
 | Which Winter | Philippa | Winifred's patched mailbag hangs as a letter box by the polar core rack. A flag marks the winter it fell. |
+| A Lamp for One Pea | Posy | A pea grows under the pink lamp at Frostline Base. Its pot says Dot, Clover or Sunday. |
 
 ## Status palette
 

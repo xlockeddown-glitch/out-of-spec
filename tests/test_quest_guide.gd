@@ -676,3 +676,10 @@ func test_philippas_mailbag() -> String:
 		if QuestGuide.place_of("which_winter", step) != ("quiet_house_door" if step == "asked" else "polar_pad"):
 			return "Lost the mailbag at " + step
 	return ""
+
+
+func test_plant_lamps_use_the_shuttle() -> String:
+	for step: String in PeaLampQuest.STAGES:
+		if QuestGuide.place_of(PeaLampQuest.ID, step) != ("laundry_pod" if step == "asked" else "shuttle_terminal"):
+			return "Wrong place for the pea at " + step
+	return ""

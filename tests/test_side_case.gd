@@ -316,3 +316,13 @@ func test_winter_stages() -> String:
 	if rule == null or rule.stages() != ["asked", "counted", "checked", "why", "dated", "opened"]:
 		return "Wrong winter stages."
 	return ""
+
+
+func test_plant_lamp_book() -> String:
+	var rule := SideCase.rules("a_lamp_for_one_pea")
+	if rule == null or rule.stages() != ["asked", "seen", "leaf", "why", "hours", "lit"]:
+		return "Missing plant lamp stage."
+	for pick: String in ["dot", "clover", "sunday"]:
+		if SideCase.problem({PeaLampQuest.ID: {"stage": "lit", "pick": pick}}, null) != "":
+			return "Lost the name " + pick
+	return ""
