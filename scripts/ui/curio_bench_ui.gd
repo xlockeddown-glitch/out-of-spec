@@ -576,7 +576,7 @@ func _input(event: InputEvent) -> void:
 			if horizontal != 0:
 				_wheels.moved()
 	var stops: Array = _boxes.values() + _actions + [_close]
-	var step := int(event.is_action_pressed(&"ui_focus_next")) - int(event.is_action_pressed(&"ui_focus_prev"))
+	var step := int(event.is_action_pressed(&"ui_focus_next", false, true)) - int(event.is_action_pressed(&"ui_focus_prev", false, true))
 	if step == 0:
 		step = vertical if vertical != 0 else horizontal
 	if step != 0:

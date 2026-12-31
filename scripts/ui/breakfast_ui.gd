@@ -245,7 +245,7 @@ func _input(event: InputEvent) -> void:
 		if accept:
 			(_check if dial == _dials[1] else _dials[1].keys[0]).grab_focus()
 			return
-	var step := int(event.is_action_pressed(&"ui_focus_next")) - int(event.is_action_pressed(&"ui_focus_prev"))
+	var step := int(event.is_action_pressed(&"ui_focus_next", false, true)) - int(event.is_action_pressed(&"ui_focus_prev", false, true))
 	if step == 0:
 		step = vertical if vertical != 0 else horizontal
 	if step != 0:
