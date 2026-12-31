@@ -223,6 +223,31 @@ func _open(hub: HullabalooHub) -> Node:
 	hub.get_node("ChimeClick").activate()
 	return hub.get_node("ChimePanel")
 
+
+func _tab(root: Window, shift: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_TAB
+	event.physical_keycode = KEY_TAB
+	event.shift_pressed = shift
+	event.pressed = true
+	root.push_input(event)
+
+
+func test_shift_tab_moves_back_one() -> String:
+	return await Town.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		var page := _open(hub)
+		if page.keys.size() < 3:
+			return "The chimes have nowhere to move."
+		page.keys[1].grab_focus()
+		_tab(hub.get_viewport(), true)
+		if hub.get_viewport().gui_get_focus_owner() != page.keys[0]:
+			return "Shift+Tab did not move back one."
+		page.keys[1].grab_focus()
+		_tab(hub.get_viewport(), false)
+		if hub.get_viewport().gui_get_focus_owner() != page.keys[2]:
+			return "Tab did not move forward one."
+		return "")
+
 func _hear(page: Node) -> String:
 	var heard := ""
 	for i: int in page.tune.length():
