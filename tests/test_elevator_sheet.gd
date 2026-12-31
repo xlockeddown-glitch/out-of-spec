@@ -222,7 +222,7 @@ func test_a_wrong_order_costs_an_hour_and_a_miss_once() -> String:
 		GameState.elevator_changed.connect(watch)
 		var got: Dictionary = _answer("order", ["f1", "f2", "f3", "f4", "f5"])
 		GameState.elevator_changed.disconnect(watch)
-		if got.ok or not got.get("cost", false) or got.line != "Floor 2 is hung out of turn, dear. The thinner the air, the higher the floor.":
+		if got.ok or not got.get("cost", false) or got.line != "Floor 2 is on the wrong hook, dear. The thinner the air, the higher the floor.":
 			return "The wrong order said %s." % got
 		if state.miss != 1 or state.stage != "running" or not is_equal_approx(GameClock.elapsed_days, now + HOUR) or seen != [[1, now]]:
 			return "One miss and one hour: %s, %s h, %s." % [state.miss, (GameClock.elapsed_days - now) * 24.0, seen]
@@ -240,10 +240,10 @@ func test_slips_in_how_it_was_read_are_free() -> String:
 		var room: Array = full.duplicate(true)
 		room[0] = _books._row("f1", "first", NOON, false)
 		for case: Array in [
-			["order", full.slice(2), "Floor 1 has not been asked yet."], ["order", [], "Floor 1 has not been asked yet."],
-			["order", room, "This is the air we pay for."], ["order", _books._rows("first", "first", 61), "61 minutes apart"],
-			["sheet", full.slice(2), "Floor 1 is not finished."], ["sheet", room, "This is the air we pay for."],
-			["sheet", _books._rows("first", "first", 6), "6 minutes apart"], ["unmatched", full, "Have those two ever met?"],
+			["order", full.slice(2), "Floor 1 isn't finished."], ["order", [], "Floor 1 isn't finished."],
+			["order", room, "Use the tap by the door."], ["order", _books._rows("first", "first", 61), "61 minutes apart"],
+			["sheet", full.slice(2), "Floor 1 isn't finished."], ["sheet", room, "Use the tap by the door."],
+			["sheet", _books._rows("first", "first", 6), "6 minutes apart"], ["unmatched", full, "Put the two barometers side by side first"],
 		]:
 			state.stage = "running" if case[0] == "order" else "ordered"
 			state.matched = case[0] == "sheet"
@@ -330,10 +330,10 @@ func test_each_wrong_sum_gets_its_own_hint() -> String:
 		var low: Dictionary = _books._sheet()
 		low.f3 = 1770
 		for case: Array in [
-			[_wrong_sheet(func(b: float, t: float) -> float: return 8400.0 * log(b / t)), "That strip has two sides."],
-			[_wrong_sheet(func(b: float, t: float) -> float: return (1.0 - t / b) / 0.09 * 1000.0), "Nine percent of what's left"],
+			[_wrong_sheet(func(b: float, t: float) -> float: return 8400.0 * log(b / t)), "You used the Earth side of the strip."],
+			[_wrong_sheet(func(b: float, t: float) -> float: return (1.0 - t / b) / 0.09 * 1000.0), "You took nine percent of what you started with"],
 			[_wrong_sheet(func(b: float, t: float) -> float: return (b / t - 1.0) / 0.09 * 1000.0), "That floor has never been so high."],
-			[_wrong_sheet(func(b: float, t: float) -> float: return 11100.0 * log((b + 40.0) / t)), "You gave it more."],
+			[_wrong_sheet(func(b: float, t: float) -> float: return 11100.0 * log((b + 40.0) / t)), "The second barometer reads high, so take the difference off. You added it on."],
 			[off, "Floor 1 is "], [low, "Floor 3 is "],
 		]:
 			_ready_for_the_sheet()

@@ -268,8 +268,8 @@ func _numbers() -> Array[Array]:
 		["metrology_theory", 60, "%s sets", FalseWeight.EXTRA_SET_SOLVES],
 		["prospecting", 10, "up from %s m", ProspectRules.survey_range(1)],
 		["prospecting", 99, "%s % chance", ProspectRules.rare_chance(99) * 100.0],
-		["decorating", 10, "Fabrication %s, the Crystal Lantern", _own_level("parts", "decor_crystal_lantern")],
-		["decorating", 60, "Fabrication %s, the Crystal Arch", _own_level("parts", "decor_crystal_arch")],
+		["decorating", 10, "Fabrication %s, you can make the Crystal Lantern", _own_level("parts", "decor_crystal_lantern")],
+		["decorating", 60, "Fabrication %s, you can make the Crystal Arch", _own_level("parts", "decor_crystal_arch")],
 		["decorating", 30, "Building %s", loft["building"]],
 		["decorating", 60, "Building %s", storey["building"]],
 	]
@@ -445,7 +445,7 @@ func test_a_milestone_names_the_second_skill_a_crafted_piece_needs() -> String:
 			if not path.begins_with("decorating ") or not _says(lines[path].to_lower(), str(piece["name"]).to_lower()):
 				continue
 			named += 1
-			if not _says(lines[path], "With Fabrication %d, the %s" % [_own_level("parts", piece["id"]), piece["name"]]):
+			if not _says(lines[path], "With Fabrication %d, you can make the %s" % [_own_level("parts", piece["id"]), piece["name"]]):
 				return "%s doesn't say which Fabrication level '%s' needs: %s" % [path, piece["name"], lines[path]]
 	return "" if crafted == 18 and named == 2 else "%d crafted pieces were read, not 18, and %d were named, not 2." % [crafted, named]
 

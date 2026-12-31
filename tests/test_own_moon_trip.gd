@@ -115,7 +115,7 @@ func test_every_refusal_charges_nothing_and_says_why() -> String:
 	var cases: Dictionary[String, Array] = {
 		"no moon": [func(gs: GameStateScript) -> void: gs.own_moon = {}, name_of.call("trip_none")],
 		"a jar": [func(gs: GameStateScript) -> void: gs.own_moon = { "jar": 24000 }, name_of.call("trip_none")],
-		"still on the rope": [func(_gs: GameStateScript) -> void: GameClock.elapsed_days = 64.0 - 0.01, "Crumb is still on the tug's rope"],
+		"still on the rope": [func(_gs: GameStateScript) -> void: GameClock.elapsed_days = 64.0 - 0.01, "The tug is still bringing Crumb. It is here from day 65."],
 		"no license": [func(gs: GameStateScript) -> void: gs.shuttle_licensed = false, Shuttle.text("not_yet_text").get_slice("%", 0)],
 		"01:10": [func(_gs: GameStateScript) -> void: GameClock.elapsed_days = GameClock.elapsed_at_hour(DAY, 1.0 + 10.0 / 60.0), name_of.call("trip_late")],
 		"03:00": [func(_gs: GameStateScript) -> void: GameClock.elapsed_days = GameClock.elapsed_at_hour(DAY, 3.0), name_of.call("trip_late")],

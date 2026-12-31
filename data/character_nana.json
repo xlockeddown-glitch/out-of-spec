@@ -14,12 +14,12 @@
       "lines": [
         "If you're ever buying socks, love, see if they'll sell you just the left ones.",
         "I don't get lost, love. I get a bit ahead of the map.",
-        "That's a good hat you've got. It wants a pom-pom. Everything does.",
-        "I count stitches, not minutes. You get a scarf at the end of it."
+        "That's a good hat you've got, love. It could do with a pom-pom. Most things could.",
+        "I count stitches instead of minutes. You get a scarf at the end of it."
       ],
       "friend_lines": [
-        "Sit down, love. You've been standing up at people all day.",
-        "I've measured you for a cardigan. You didn't notice. That's how good I am.",
+        "Sit down, love. You've been on your feet all day.",
+        "I've measured you for a cardigan. You didn't even notice, did you?",
         "Ondine says you check everything twice. I said good, somebody has to."
       ]
     },
@@ -31,7 +31,7 @@
       "lines": [
         "Ha! I said it would be that one. I say it about all of them, but still.",
         "I did the hill in four minutes. Don't tell Ondine. Tell Pim it was three and a half.",
-        "Ballast laughed. It was a small one. I've written down the time."
+        "Ballast laughed! Only a small one, but I've written down the time."
       ],
       "friend_lines": [
         "Come here, you clever thing. Mind the needles.",
@@ -46,12 +46,12 @@
       "price_scale": 1.0,
       "lines": [
         "Two people told me the same thing today. One of them told it to the other. That's one person, love.",
-        "The loud answer and the right answer went for a walk. Only one came back on time.",
-        "Somebody has moved my wool. I'm not cross. I'm counting."
+        "The loudest person in the room was wrong again today. I'd check before you believe them, love.",
+        "Somebody has moved my wool. I'm not cross, but I am counting it."
       ],
       "friend_lines": [
-        "You look tired. Who told you it had to be today?",
-        "Ask me what I heard, not what I think. I think all sorts of things.",
+        "You look tired, love. Does it have to be done today?",
+        "Ask me what I heard, love, not what I think. I think all sorts of things.",
         "If it sounds too far, love, it probably went round by the shops."
       ]
     }
@@ -112,7 +112,7 @@
       "replies": {
         "cozy": "Lovely. I've done a sleeve, and I've only been told to slow down once.",
         "delighted": "Best one this week. And it isn't even lunch.",
-        "sharp": "Busy. Everybody is sure today. That's always a lot of work."
+        "sharp": "Busy. Everybody's sure of themselves today, and that always makes work for me."
       },
       "moods": [],
       "min_friendship": 0
@@ -121,7 +121,7 @@
       "id": "ask_about_goggles",
       "text": "Why do you wear goggles?",
       "replies": {
-        "cozy": "For driving, love. And onions. Mostly driving.",
+        "cozy": "They're for driving, love. And for onions, but mostly driving.",
         "delighted": "So I'm ready! You never know when somebody will leave a rover running.",
         "sharp": "So people ask about the goggles, and not about how fast I was going."
       },
@@ -162,16 +162,16 @@
     "replies": {
       "liked": "Oh, you clever thing. That's going in the tin. No, the other tin. Pim knows about that tin.",
       "neutral": "For me? You shouldn't have. I'm very glad you did, mind.",
-      "disliked": "Well! Look at that. Ballast will love it. Ballast doesn't know yet, but he will."
+      "disliked": "Well, look at that! Ballast will love it. I just haven't told him yet."
     }
   },
   "friend_at": 20,
   "memory_lines": {
-    "gift_liked": "I had your present with my tea. I didn't share. I'm telling you so somebody knows.",
+    "gift_liked": "I had your present with my tea, and I didn't share it. Don't tell Pim.",
     "gift_disliked": "I've been thinking about that present, love. It was the walk over that I liked.",
-    "quest_done": "You did that well. I've knitted it into the hat. That bump there. That's you.",
+    "quest_done": "You did that well. I've knitted it into the hat. That bump there is you.",
     "quest_declined": "No is a good answer, love. I use it on Ballast all the time.",
-    "quest_ignored": "That old job? I dropped the stitch. Nobody will ever see it."
+    "quest_ignored": "That old job? Never mind, love. I've let it go."
   },
   "quests": []
 }

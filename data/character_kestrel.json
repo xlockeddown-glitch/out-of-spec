@@ -12,18 +12,18 @@
       "reason": "The case is open and the prices match the list.",
       "price_scale": 1.0,
       "lines": [
-        "That is a good trade, taking turns to keep watch. Costs neither side a thing.",
+        "You keep watch while I sell, and I keep watch while you look. That is a fair trade.",
         "Case open. Prices as listed. The sky can mind itself.",
-        "Credits first. I will still be here when you have them.",
-        "If you need a signature on it, try a different door.",
-        "One case tonight. I pack when the sky goes quiet.",
-        "The numbers are good. The paperwork did not want to come."
+        "I take credits first. There is no rush. I will still be here when you have them.",
+        "I do not sign anything I sell. If you need a signature, try somebody else.",
+        "I brought one case tonight. I pack up when the flare is over.",
+        "The numbers on these are good. I cannot give you any paperwork for them."
       ],
       "friend_lines": [
-        "You again. I left the latch off.",
-        "Friends get the short price list. Same prices. Less reading.",
-        "Stand in here, out of the dust. The selling can wait.",
-        "I do not write names down. I remember yours."
+        "It is you again. I left the latch off.",
+        "I made you a shorter price list. The prices are the same, but there is less to read.",
+        "Come in here, out of the dust. You can buy something later.",
+        "I do not write names down, but I remember yours."
       ]
     },
     "upbeat": {
@@ -32,17 +32,17 @@
       "reason": "Kestrel's figures came out clean, so she cut her prices a little.",
       "price_scale": 0.95,
       "lines": [
-        "Good stock tonight. The prices came down to meet it.",
-        "Prices are down tonight. I checked them twice. I still agree with me.",
-        "Ask me a price. Tonight the answer comes quickly.",
-        "The dust is down and the case is full. I could almost whistle. I will not.",
-        "Every standard in the case is honest. Tonight they are cheap as well."
+        "I have good stock tonight, and I took a little off the prices.",
+        "Prices are down tonight. I checked them twice, and I still agree with me.",
+        "Ask me for a price. I will not even make you wait for it tonight.",
+        "The dust is down and the case is full. I could almost whistle, but I will not.",
+        "Every standard in the case is good, and tonight they are cheap as well."
       ],
       "friend_lines": [
         "I worked out your price before you got here. You will like it.",
         "I put the best standard at the front of the case. I knew you would look there.",
-        "Ask me something that is not for sale. I might answer.",
-        "Stay a minute. Tonight I am in no hurry to pack."
+        "Ask me about something that is not for sale. I might even answer.",
+        "Stay a minute. I am in no hurry to pack tonight."
       ]
     },
     "wary": {
@@ -51,17 +51,17 @@
       "reason": "A figure on Kestrel's list did not add up, so she raised her prices a little.",
       "price_scale": 1.05,
       "lines": [
-        "Yes, the price went up. I did it on purpose.",
-        "Something on my list does not add up. Prices stay high until it does.",
-        "The case is open. So are my eyes.",
-        "Round numbers can wait outside. I sell the exact ones.",
-        "The gauge says fine. I would like to hear it say so twice."
+        "Yes, the prices went up. I did it on purpose.",
+        "Something on my list does not add up. Prices stay high until I find it.",
+        "The case is open, but I am watching it closely tonight.",
+        "I do not trust round numbers tonight. Somebody has usually guessed.",
+        "The gauge says it is fine. I would like to check it a second time."
       ],
       "friend_lines": [
-        "The prices are up. It is not about you.",
-        "No need to knock. I know your step.",
-        "It is a bad night for figures. It is a better one for company.",
-        "Ask me which figure I do not trust. I will show you. I would not show everyone."
+        "The prices are up, but not because of you.",
+        "You do not need to knock. I know your step.",
+        "My figures are giving me trouble tonight. I am glad of the company.",
+        "Ask me which figure I do not trust, and I will show you. I would not show everyone."
       ]
     }
   },
@@ -186,9 +186,9 @@
       "id": "ask_day",
       "text": "How is the night?",
       "replies": {
-        "steady": "Quiet, and on time. I call that a good night.",
-        "upbeat": "Better than I priced it. I will say that much.",
-        "wary": "Not quite right. The case is open anyway."
+        "steady": "It is quiet, and everything is on time. I call that a good night.",
+        "upbeat": "It is going better than I expected, and that is all I will say.",
+        "wary": "Something is not quite right. I opened the case anyway."
       },
       "moods": [],
       "min_friendship": 0
@@ -197,9 +197,9 @@
       "id": "ask_about_bram",
       "text": "How is Bram?",
       "replies": {
-        "steady": "Treads on, torque spec ignored. The rovers run. That is his whole filing system.",
-        "upbeat": "He sells fuel cans with the price written where you can read it. From me, that is high praise.",
-        "wary": "He hits the panel. I read it. One of us is usually right."
+        "steady": "He puts the treads on and ignores the torque spec. The rovers run, so I cannot complain.",
+        "upbeat": "He writes the price on his fuel cans where you can read it. I think well of him for that.",
+        "wary": "He hits the panel, and I read it. One of us is usually right."
       },
       "moods": [
         "steady",
@@ -211,9 +211,9 @@
       "id": "ask_about_lin",
       "text": "How is Dr. Lin?",
       "replies": {
-        "steady": "She sells moss and buys crops, all in the bay. She does not come into the dome. I do not ask.",
+        "steady": "She sells moss and buys crops, all in the bay. She does not come into the dome, and I do not ask why.",
         "upbeat": "She counts her moss and posts her prices. I would buy from her.",
-        "wary": "She keeps to the bay. I keep to the door. It saves us both a long talk."
+        "wary": "She keeps to the bay, and I keep to the door. We have never had a long talk. I think we both like it that way."
       },
       "moods": [
         "wary"
@@ -224,9 +224,9 @@
       "id": "ask_work",
       "text": "How is business?",
       "replies": {
-        "steady": "One case, on flare nights, with no name on the goods. That is the whole trade.",
-        "upbeat": "Good enough to cut my prices. It will not become a habit.",
-        "wary": "Open, with a little extra on every price. Come back when my figures behave, if you like."
+        "steady": "I sell one case of standards on flare nights, with no name on any of them. That is the whole business.",
+        "upbeat": "It is good enough that I cut my prices. Please do not get used to it.",
+        "wary": "I am open, but every price has a little extra on it. Come back when my figures add up, if you like."
       },
       "moods": [],
       "min_friendship": 0
@@ -240,28 +240,28 @@
       "biscuit_reed"
     ],
     "replies": {
-      "liked": "A lensberry. This one is not for sale. This one is mine.",
-      "neutral": "Thank you. I have no price for this. I will not look for one.",
-      "disliked": "Biscuit reed. Not my trade. Next time, a lensberry."
+      "liked": "A lensberry. I am not going to sell this one. I am going to eat it.",
+      "neutral": "Thank you. I do not know what this would sell for, and I am not going to check.",
+      "disliked": "This is biscuit reed. I do not care for it. Next time, please bring a lensberry."
     },
     "dishes": {
       "liked": {
-        "lensberry_mush": "Lensberry. Crushed, nothing added. I respect a short list.",
-        "deep_soup_ration": "The ration soup. Nobody else will touch it. That is how I know it will be there."
+        "lensberry_mush": "It is just lensberry, crushed, with nothing added. That is how I like it.",
+        "deep_soup_ration": "You brought the ration soup. Nobody else will touch it, so there is always some left for me."
       },
       "disliked": {
-        "reed_porridge": "Biscuit reed, but hot. You changed the terms. The answer is the same."
+        "reed_porridge": "This is still biscuit reed. You have only made it hot. No, thank you."
       },
-      "neutral": "Hot food, this late. Stay while I eat. We will not talk about prices."
+      "neutral": "Hot food, this late? Stay while I eat. We do not have to talk about prices."
     }
   },
   "friend_at": 20,
   "memory_lines": {
     "gift_liked": "People out here bring me credits. You brought me a present.",
-    "gift_disliked": "My price on biscuit reed has not moved. It is still no.",
+    "gift_disliked": "If you bring more biscuit reed, the answer is still no.",
     "quest_done": "I checked the job you did for me. I did not need to.",
-    "quest_declined": "You passed on my offer. That is fair. I would ask you again.",
-    "quest_ignored": "That offer ran out on its own. No hard feelings. I do not stock them."
+    "quest_declined": "You passed on my offer. That is fair, and I would ask you again.",
+    "quest_ignored": "That offer ran out while I waited to hear from you. I am not upset."
   },
   "quests": [
     {
@@ -283,7 +283,7 @@
           "at_least": 2
         }
       },
-      "offer_line": "One gauge at the bench. I want the reading, and I want my name left off it.",
+      "offer_line": "I need one gauge calibrated at the bench. Send me the reading, and leave my name off it.",
       "steps": [
         {
           "id": "request",
@@ -318,7 +318,7 @@
           "at_least": 4
         }
       },
-      "offer_line": "Stretch your legs for me. Tonight I pay for plain work.",
+      "offer_line": "Take a walk for me. I am paying for simple work tonight.",
       "steps": [
         {
           "id": "walk",
@@ -352,7 +352,7 @@
           "at_least": 7
         }
       },
-      "offer_line": "Run the soil probe against a traceable standard. I like seeing one honest row in a log.",
+      "offer_line": "Calibrate the soil probe against a traceable standard for me. I like to see one honest row in a log.",
       "steps": [
         {
           "id": "row",
@@ -392,7 +392,7 @@
           "at_least": 0
         }
       },
-      "offer_line": "Dig twice for me. Do not ask what for. It is only digging.",
+      "offer_line": "I need you to dig twice. Please do not ask what it is for. It is only digging.",
       "steps": [
         {
           "id": "dig",
@@ -426,7 +426,7 @@
           "at_least": 3
         }
       },
-      "offer_line": "Fix your own rover. I pay for that, too. I do not like to see good people walk home.",
+      "offer_line": "Fix your own rover, and I will pay you for it. I do not like to see good people walk home.",
       "steps": [
         {
           "id": "repair",

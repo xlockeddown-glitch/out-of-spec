@@ -35,7 +35,7 @@
   "bridge_first": "There has to be a bridge first.",
   "hear_first": "Hear both sides first.",
   "choose_first": "Choose whose meter first.",
-  "sleep_first": "WENDELL: Not today, please. A choice has to be slept on. It’s on the form.",
+  "sleep_first": "WENDELL: Not today, please. You have to sleep on a choice like this. It says so on the form.",
   "final": "WENDELL: It’s in the book now, in ink. It was a good choice. I’d have said so either way.",
   "same_choice": "That’s the one you have.",
   "rover_in_way": "AGGIE: Somebody’s left a rover where the bridge goes. Shift it, then we’ll cut.",
@@ -46,7 +46,7 @@
     "%s. AGGIE: Same again, near enough. I don’t rush.",
     "%s. All three sit within %s mm. Whatever this is, nobody was careless."
   ],
-  "did_match": "Side by side in the warm hut, the two sticks match within %s mm. WENDELL: They’re the same stick! They’re both right! That’s much worse.",
+  "did_match": "Side by side in the warm hut, the two sticks match within %s mm. WENDELL: They’re the same! They’re both right! Oh, that’s much worse.",
   "did_temps": "The hut, where the beam was cut: %s °C. The gap, where Aggie measured: %s °C. JUNIPER, up the pipe: Is that a lot? It sounds like a lot.",
   "cause_careless": "Look at your own three: %s. They’re within %s mm. Careless people don’t miss by the same %s mm three times running.",
   "cause_stick": "You laid them side by side. They’re %s mm apart over %s m, so about %s mm over the whole gap. You’re looking for %s.",
@@ -81,12 +81,12 @@
       "AGGIE: They cut it wrong.  {them}, on the radio: We cut it to your number."
     ],
     "bridged": [
-      "It holds. Fourteen people and a tea trolley have been over it twice, once for the crossing and once for the look of it.",
+      "The bridge holds. Fourteen people and a tea trolley have been over it twice, the second time just because they could.",
       "Now there are two sticks on one bridge, and the next beam needs one number.",
-      "AGGIE: Ours.  {them}, on the radio: Ours. I’m pointing at it. You’ll have to trust me."
+      "AGGIE: We’ll use ours.  {them}, on the radio: No, ours. I’m pointing at it. You’ll have to trust me."
     ],
     "heard": [
-      "WENDELL: So. Whose meter? I’ve left a line for it. Either will do. I only need it to be one of them."
+      "WENDELL: So, whose meter is it? I’ve left a line for it. I don’t mind which, as long as it’s only one."
     ],
     "chosen_today": [
       "%s chose: %s.",
@@ -94,7 +94,7 @@
     ],
     "chosen_after": [
       "Form 12 is on the rail, squared up with the edge. It has one empty line.",
-      "WENDELL: One signature from the next shift. You’ve seen the work now. You’ve moved the work thirty-three millimeters.",
+      "WENDELL: It needs one signature from the next shift. You’ve seen the work now. You’ve moved it thirty-three millimeters.",
       "AGGIE: Take your time. We’ve got the… no. I suppose we haven’t, after this."
     ],
     "relieved": [
@@ -110,13 +110,13 @@
   "after": {
     "bar": [
       "WENDELL: %s °C in the bar house. I looked in at six, and at seven, in case it was lonely.",
-      "AGGIE: I’m off duty. I’m only sitting here. It happens to be near the bar.",
-      "JUNIPER: I saw a cloud do nothing for an hour. Nobody relieved it.",
+      "AGGIE: I’m off duty. I’m only sitting here. It just happens to be near the bar.",
+      "JUNIPER: I watched a cloud for an hour. It didn’t do anything, and nobody came to take over.",
       "JUNIPER: Question ten. Who told the sky it could be that colour?"
     ],
     "cards": [
-      "WENDELL: Ask how cold it is. That’s all I ever ask. It’s on the card.",
-      "AGGIE: I did the sum twice. Got it right twice. Nobody was looking, so I’m telling you.",
+      "WENDELL: Ask how cold it is. That’s all I ever ask people to do. It’s on the card.",
+      "AGGIE: I did the sum twice and got it right both times. Nobody was looking, so I’m telling you.",
       "JUNIPER: Nobody has seen a bird yet. I’m leaving the question open.",
       "JUNIPER: I made my own card. It says ASK HOW BIG IT IS. It’s for the sky."
     ]
@@ -157,7 +157,7 @@
   "ui_job_hear_b": "Hear Aggie",
   "ui_job_hear_s": "Hear the radio",
   "ui_job_sign": "Sign Form 12",
-  "ui_do": "In any order:",
+  "ui_do": "You can do these in any order:",
   "ui_why": "So why is the beam %s mm too long?",
   "ui_cause_careless": "Somebody measured carelessly",
   "ui_cause_stick": "One of the sticks is bad",
@@ -173,7 +173,7 @@
   "ui_sure": "Press again to choose this",
   "ui_picked": "Chosen: %s",
   "ui_close": "Close",
-  "ui_misfit": "Nobody’s lying and nobody’s careless, as far as anyone will admit. Find out what’s true.",
+  "ui_misfit": "Everybody says they measured it properly. Find out what really happened.",
   "ui_measured": "You have three readings, two sticks and two temperatures. Say what went wrong.",
   "ui_caused": "Work out the true gap, then cut. A short stick fits in more times.",
   "sign_beam_long": "%s mm TOO LONG",

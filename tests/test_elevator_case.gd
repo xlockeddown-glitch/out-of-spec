@@ -572,14 +572,14 @@ func _untrue(words: String, value: float, sums: Dictionary[String, float], floor
 	# Words, and the number they speak of.
 	var about: Dictionary[String, float] = {
 		"twice the canyon": 2.0 * top,
-		"One of them is already inside the other": top + last,
-		"That's what we have": last,
-		"Above what": top - last,
-		"the last stretch on top of the top": top + (top - last),
+		"You added the two together": top + last,
+		"That's how high the car goes now": last,
+		"That's how far it is above Floor 5": top - last,
+		"the last stretch to the whole length": top + (top - last),
 	}
 	if not sums.is_empty():
-		about.merge({ "That strip has two sides": sums["earth"], "Nine percent of what's left": sums["straight"],
-			"Turn it over": sums["flipped"], "You gave it more": sums["wrong_way"] })
+		about.merge({ "You used the Earth side": sums["earth"], "You took nine percent of what you started with": sums["straight"],
+			"the wrong way round": sums["flipped"], "You added it on": sums["wrong_way"] })
 	var said: int = 0
 	for phrase: String in about:
 		if words.contains(phrase):
@@ -641,7 +641,7 @@ func test_hints_name_the_floor() -> String:
 		return "The words for a wrong height are '%s' and '%s'." % [high, low]
 	for what: String in ["order", "sheet"]:
 		var late: String = ElevatorCase.hint(what, { "slip": "late", "place": "f1", "minutes": 73 })
-		if late != "Your bottom reading and your top one are 73 minutes apart. The sky moved.":
+		if late != "Your bottom reading and your top one are 73 minutes apart. The air outside changed in between. Take them closer together.":
 			return "The words for a late reading are '%s'." % late
 		if not ElevatorCase.hint(what, { "slip": "missing", "place": "f2" }).contains("Floor 2"):
 			return "The words for a missing reading don't name the floor."

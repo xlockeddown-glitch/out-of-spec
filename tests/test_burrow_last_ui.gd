@@ -5,7 +5,7 @@ const Visits = preload("res://tests/test_burrow_visits.gd")
 const Rooms = preload("res://tests/test_burrow_sounds.gd")
 const Homes = preload("res://tests/test_burrow_homes.gd")
 const EXPECT := {
-	"why": ["Directly", "I know", "Eight each"],
+	"why": ["directly", "I know", "Eight each"],
 	"loss": ["my own hands", "Everybody does", "only plants"],
 	"fear": ["same size", "nobody here asked", "Half a chair"],
 	"next": ["column", "from the porch", "creaks"],

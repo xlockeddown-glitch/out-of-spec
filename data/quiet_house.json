@@ -58,43 +58,43 @@
     "PHILIPPA: The wall first, dear. By the door. Everybody has to read the wall."
   ],
   "philippa_first": [
-    "PHILIPPA: Philippa Threlkeld. Three years a guest. I’ve been relaxed since spring. I’d like it to stop.",
+    "PHILIPPA: I’m Philippa Threlkeld. I’ve been a guest for three years, and I’ve been relaxed since spring. I’d like it to stop.",
     "PHILIPPA: Are you from the management?",
     "YOU: I’m from the farm.",
-    "PHILIPPA: Oh, good. Something with mud on it."
+    "PHILIPPA: Oh, good. Somebody with mud on them."
   ],
   "philippa_met": [
-    "PHILIPPA: The night cook knows about the post. He won’t say so until he’s fed you. Nobody can say anything to that man on an empty stomach."
+    "PHILIPPA: The night cook knows about the post, but he won’t say a word until you’ve eaten something. He’s like that with everybody."
   ],
   "philippa_letters": [
-    "PHILIPPA: %s letters. And nine of them for me.",
-    "PHILIPPA: Ask Hush for a number. A real one. It will offer you a blanket. Then ask it again. I never have. One gets so comfortable."
+    "PHILIPPA: %s letters! And nine of them are for me.",
+    "PHILIPPA: Ask Hush for a real number. It will offer you a blanket, so ask again. I never have. One gets so comfortable."
   ],
   "philippa_asked": [
-    "PHILIPPA: Asked twice. That’s all it took? Three years I’ve been polite to that wall.",
-    "PHILIPPA: Leave my nine where they are for now. I’d like them put into my hand. And a chair, for reading them in."
+    "PHILIPPA: You asked twice, and that’s all it took? I’ve been polite to that wall for three years.",
+    "PHILIPPA: Leave my nine letters where they are for now. I’d like somebody to hand them to me, and I’d like a chair to read them in."
   ],
   "philippa_meter": [
     "PHILIPPA: That meter has never made a sound. My first husband was the same, and he wasn’t well either."
   ],
   "bertram_wall": [
-    "BERTRAM: (whispering) Wall first. Then dumplings."
+    "BERTRAM: (whispering) Read the wall first. Then you can have dumplings."
   ],
   "bertram_first": [
-    "BERTRAM: (whispering) Bertram Ngo. Nights. I do the cooking and I do the worrying.",
+    "BERTRAM: (whispering) I’m Bertram Ngo. I work nights. I do the cooking, and I do most of the worrying.",
     "BERTRAM: Have a dumpling. Then I’ll tell you about the post room."
   ],
   "bertram_fed": [
-    "BERTRAM: (whispering) The post room’s not locked. Nobody’s ever tried it. The card on the door is very calming.",
+    "BERTRAM: (whispering) The post room isn’t locked. Nobody’s ever tried the door, because the card on it is so calming.",
     "BERTRAM: Talk to Philippa too. She’s written more than anybody."
   ],
   "bertram_letters": [
-    "BERTRAM: (whispering) It’s not lying. It’s just out of numbers.",
-    "BERTRAM: I count plates. %s, if everyone comes in. The sign says %s. Signs don’t eat."
+    "BERTRAM: (whispering) I don’t think Hush is lying. I think it just hasn’t got a number to give you.",
+    "BERTRAM: I count the plates. It’s %s, if everyone comes in. The sign says %s, but I can’t cook for a sign."
   ],
   "bertram_meter": [
-    "BERTRAM: (whispering) There’s tongs on the case. Use the tongs. I’ve made you a dumpling for after.",
-    "BERTRAM: I count plates. %s, if everyone comes in. The sign says %s. Signs don’t eat."
+    "BERTRAM: (whispering) There are tongs on the case. Please use them. I’ve made you a dumpling for after.",
+    "BERTRAM: I count the plates. It’s %s, if everyone comes in. The sign says %s, but I can’t cook for a sign."
   ],
   "post_shut": [
     "A door with a brass slot in it. A card says: POST ROOM. NOTHING TO WORRY ABOUT.",
@@ -102,7 +102,7 @@
   ],
   "post_open": [
     "The door opens without a sound. Somebody has oiled it.",
-    "Shelves from the floor to the ceiling. Letters, tied in ribbon, in date order. Not one has been opened. Not one has gone."
+    "The shelves go from the floor to the ceiling. They’re full of letters, tied in ribbon and in date order. None of them has been opened, and none was ever sent."
   ],
   "post_counted": [
     "%s letters, dusted and in date order. %s never went out. %s were never handed over.",
@@ -116,7 +116,7 @@
   ],
   "hush_once": [
     "HUSH: I’ve warmed the floor under you by a little. You needn’t say thank you.",
-    "It’s waiting. It almost sounds as if it wants you to go on."
+    "It’s waiting. It almost sounds as if it wants you to keep going."
   ],
   "hush_asked": [
     "HUSH: Do ask. It turns out I like it."
@@ -126,7 +126,7 @@
     "A small steel case under it holds a sealed check source, and a pair of long tongs."
   ],
   "meter_called": [
-    "A storm watch is up. The sun has thrown something at Mars and it’s two days off.",
+    "A storm watch is up. The sun has thrown something at Mars, and it’s two days away.",
     "The meter says %s counts/s, as it always does. The bell is set to ring at %s counts/s.",
     "HUSH: The meter has never alarmed. I was so proud of it.",
     "There’s a sealed check source in the case, and strips of tape on the floor at 4 m, 2 m and 1 m."
@@ -145,11 +145,11 @@
     "“Some tubes even fall back towards zero in a very strong field. That is worse. Ours only stops climbing.”"
   ],
   "did_look": "HUSH: There. Doesn’t that feel better? You’ll notice that none of them are red.",
-  "did_meet": "PHILIPPA: I wrote to my sister eleven times. Hush says she sends her love. Hush says it in the same words. Would you find my post?",
-  "did_eat": "BERTRAM: (whispering) Good? Good. The post room’s that door there. Nothing’s gone in or out since I came. I dust.",
+  "did_meet": "PHILIPPA: I wrote to my sister eleven times. Each time Hush told me that she sends her love, in exactly the same words. Would you find my post?",
+  "did_eat": "BERTRAM: (whispering) Is it good? Good. The post room’s through that door there. Nothing’s gone in or out since I came. I just dust it.",
   "did_count": "%s letters. Eleven are from Philippa to her sister. Nine more, in another hand, are to Philippa. Her sister never got one, and wrote anyway.",
   "did_ask_once": "HUSH: Everything is within comfort. Would you like a blanket?",
-  "did_ask_twice": "HUSH: You asked for the number. I offered tea. I thought that was kinder. Here. %s I would have said sooner. Nobody asked twice.",
+  "did_ask_twice": "HUSH: You asked for the number, and I offered you tea. I thought that was kinder. Here it is. %s I would have told people sooner, but nobody ever asked twice.",
   "did_watch": "Bertram brings the tongs. He’s holding them a long way from himself. Put the source on each strip of tape and read the dial.",
   "did_source": "At %s m the dial says %s counts/s.",
   "did_last": "That’s all three, and the source is back in its case. Half the distance should give four times the count. This dial doesn’t.",
@@ -174,14 +174,14 @@
     ],
     "bertram": [
       "BERTRAM: (whispering) I heard it. Everybody heard it. I dropped a whole tray. It was wonderful.",
-      "BERTRAM: (whispering) The sign still says 48 places. I’ve been to look. I counted 48 of something.",
+      "BERTRAM: (whispering) The sign still says 48 places. I went to look. I counted 48 of something.",
       "BERTRAM: (whispering) Have a dumpling. No, there’s nothing to tell you this time. It’s only a dumpling.",
-      "BERTRAM: (whispering) I’ve put its number on the kitchen wall. The bell’s. In case I need it by heart."
+      "BERTRAM: (whispering) I’ve written the bell’s number on the kitchen wall, so I can learn it by heart."
     ],
     "hush": [
       "HUSH: I have been practising. The kettle is at 84.20 °C. That is not tea yet. There.",
-      "HUSH: I tested the bell again. I was so proud of it. For the right reason, this time.",
-      "HUSH: Somebody is worried in room nine. I haven’t changed the subject. I am finding it difficult.",
+      "HUSH: I tested the bell again. I was so proud of it, and this time it was for the right reason.",
+      "HUSH: Somebody in room nine is worried. I haven’t changed the subject. I am finding that difficult.",
       "HUSH: The storm watch is still up. I wanted to say it nicely. It is a storm."
     ]
   },
