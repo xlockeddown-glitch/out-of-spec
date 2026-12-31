@@ -476,7 +476,7 @@ Lin weighs one of your turnips on her own scale and texts: "Your irrigation thin
 | Calibrate the soil probe | `cal_log` row with `instrument_id` `soil_probe`, `traceable` true. Played as "Set the Zero" (§7) |
 | Sell Lin a crate of in-spec Dust Turnips | NEW counter on `sell_harvest_to_lin()`; in-spec per `data/crops.json` (`dust_turnip` target and band) |
 
-Reward: 150 CR, 1 quest point, an XP certificate, Lin's line: "Your probe is lying to you. Was. Better." This quest teaches the whole loop: a drifting sensor costs you crops, and a calibration fixes it.
+Reward: 150 CR, 1 quest point, an XP certificate, Lin's line: "Your probe was reading wrong. It is better now." This quest teaches the whole loop: a drifting sensor costs you crops, and a calibration fixes it.
 
 **S2. The Audit on File** (giver: Odalys Brandt). Introduces Odalys. Gate: none. Offered with the first morning dispatch.
 
@@ -571,10 +571,10 @@ Reward: Earthworks XP, 1 quest point, a felt-lined case for the set (cosmetic).
 
 | Ask | Checks |
 |---|---|
-| Lin: "Three Biscuit Reeds, in spec." | sale counter, `biscuit_reed` |
+| Lin: "Could you bring me three Biscuit Reeds? They need to be in spec." | sale counter, `biscuit_reed` |
 | Bram: "Two ore, if you are out that way." | per-player `mine_fissure` count |
-| Odalys: "Check the rover's steering encoder against a block for me." | `check_with_block("rover_steering_encoder")`. A buried block is an angle block (`scripts/metrology/reference_block.gd`), so it can only check an instrument that reads degrees. If the player has no block yet, the day's seed picks another ask |
-| Orin: "Till me a row by the beacon." | per-player `till` count |
+| Odalys: "Could you check the rover's steering encoder against a block for me?" | `check_with_block("rover_steering_encoder")`. A buried block is an angle block (`scripts/metrology/reference_block.gd`), so it can only check an instrument that reads degrees. If the player has no block yet, the day's seed picks another ask |
+| Orin: "Would you till me a row by the beacon?" | per-player `till` count |
 
 Reward: 30 to 60 CR and a small XP certificate. A missed ask is gone the next morning with no penalty.
 

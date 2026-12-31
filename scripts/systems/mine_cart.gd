@@ -139,7 +139,7 @@ static func unload_problem(farm: Node, walkers: Node, who: String) -> String:
 	if not here(walkers, who):
 		return "Unload on foot at the mine's landing."
 	if walkers.hands_busy(who) or walkers.finders.has(who):
-		return "Free your hands first."
+		return "Finish what you're doing first."
 	var at: Variant = farm.tunnel_actor(who)
 	if at == null or not near_unload(at):
 		return "Bring the cart to the landing first."

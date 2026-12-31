@@ -63,7 +63,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	farm._pole_steps[who] = {"t": Time.get_ticks_msec()}
 	var busy: Variant = _ask(guest, &"cave_core_start", args)
 	farm._pole_steps.erase(who)
-	if busy.ok or busy.reason != "Free your hands first.":
+	if busy.ok or busy.reason != "Finish what you're doing first.":
 		return "Busy hands: %s" % busy
 	# Both players stand at the same core: only one may hold it at a time.
 	for id: String in [ME, who]:

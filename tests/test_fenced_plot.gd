@@ -41,13 +41,13 @@ func _limits(farm: Farm, commands: Node) -> String:
 			if inside:
 				if farm.field_problem(cell) != "" or farm.plant_crop(cell, REED) != "":
 					return "Plant at %s" % cell
-			elif farm.plant_crop(cell, REED) != "This is the lane. The field is just inside the fence.":
+			elif farm.plant_crop(cell, REED) != "You can't plant in the lane. The field is just inside the fence.":
 				return "Missing lane message at %s" % cell
 	if farm.untilled_cells() != 0 or farm.plantings.size() != 64:
 		return "Field count."
 	farm.tilled_cells[OUT] = true
 	farm.elevator_state["seeds"] = 1
-	var resting: String = "The field is inside the fence now. This spot is resting."
+	var resting: String = "You can't plant here any more. The field is inside the fence now."
 	for money: int in [100, 0]:
 		farm.credits = money
 		var before: Dictionary = farm.action_counts.duplicate(true)

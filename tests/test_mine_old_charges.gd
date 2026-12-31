@@ -312,7 +312,7 @@ func test_make_charge_safe_refusals_payout_count_and_per_day_depth() -> String:
 		var gs: GameStateScript = _state()
 		var pos1: Vector3 = MineDepth.charge_position(c1)
 		_rover_at(gs, 1, pos1)
-		if gs.make_charge_safe(str(c1["id"]), day - 1, HOST) != "That was yesterday's floor. Look again.":
+		if gs.make_charge_safe(str(c1["id"]), day - 1, HOST) != "The floor has changed since yesterday. Look again.":
 			problems.append("Stale layout_day refusal text is wrong.")
 		if gs.make_charge_safe("c9", day, HOST) != "There is no old charge 'c9' here today.":
 			problems.append("Unknown charge refusal text is wrong.")

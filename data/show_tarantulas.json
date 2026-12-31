@@ -8,7 +8,7 @@
     "none": "Kestrel has no such animal on the list.",
     "owned_companion": "You have that one already.",
     "owned_tarantula": "The farm has her already.",
-    "short": "Needs %s CR; the wallet holds %s.",
+    "short": "That costs %s CR. You have %s CR.",
     "not_tamed": "This one is Kestrel's to sell. She is on her Long List."
   },
   "species": [

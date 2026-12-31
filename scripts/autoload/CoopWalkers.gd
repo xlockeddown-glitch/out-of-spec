@@ -537,7 +537,7 @@ func shovel_problem(who: String) -> String:
 		return "Stand on foot outside on the farm."
 	# A knock or a mug keeps its find up through the cheer, after its turn is over.
 	if _using_hands(who) or gathering.has(who) or finders.has(who) or farm._fish_bites.has(who):
-		return "Free your hands first."
+		return "Finish what you're doing first."
 	return ""
 
 
@@ -546,11 +546,11 @@ func ride_problem(who: String, kind: String = "") -> String:
 		if farm.is_camping(who):
 			return "Get up first."
 		var why: String = MineCart.place_problem(self, who)
-		return "Free your hands first." if why == "" and (finders.has(who) or hands_busy(who)) else why
+		return "Finish what you're doing first." if why == "" and (finders.has(who) or hands_busy(who)) else why
 	if not on_farm(who):
 		return "Walk outside on the farm."
 	if finders.has(who) or hands_busy(who):
-		return "Free your hands first."
+		return "Finish what you're doing first."
 	var at: Vector3 = spot(out[who])
 	return "Step out of the water." if FirstWheels.wading(Vector2(at.x, at.z)) else ""
 
@@ -1443,7 +1443,7 @@ func ride(player_id: String, rover_id: String) -> String:
 	if not _near_rover_id(rover_id, spot(out[player_id])):
 		return "The rover is too far away."
 	if farm.holding_turn(player_id):
-		return "Free your hands first."
+		return "Finish what you're doing first."
 	if free_seats(rover_id) == 0:
 		return "No free seat."
 	_go_in(player_id)

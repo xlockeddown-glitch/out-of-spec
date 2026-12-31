@@ -60,7 +60,7 @@ func test_any_order_no_level_and_who_bought_it() -> String:
 		for room: String in order:
 			gs.credits = _price(room) - 1
 			var before: Dictionary = gs.house_state.duplicate(true)
-			_fixtures._expect(problems, gs.buy_house_room(room, ME), "Needs %s CR; the wallet holds %s." % [SP811.integer(_price(room)), SP811.integer(_price(room) - 1)])
+			_fixtures._expect(problems, gs.buy_house_room(room, ME), "That costs %s CR. You have %s CR." % [SP811.integer(_price(room)), SP811.integer(_price(room) - 1)])
 			_fixtures._expect(problems, gs.house_state, before)
 			_fixtures._expect(problems, House.floors(gs.house_state).has(_floor(room)), false)
 			gs.credits = _price(room) + 5
@@ -282,7 +282,7 @@ func test_a_guest_buys_from_the_dome_and_sees_the_same_house() -> String:
 	guest_commands.remote = func(action: StringName, arguments: Array) -> Variant: return host_commands.execute(OTHER, action, arguments)
 	var room: String = _rooms()[2]
 	host.player_places[OTHER] = [ZonePresence.FARM, 0]
-	_fixtures._expect(problems, await guest_commands.request(&"buy_house_room", [room]), "Use the house in the dome.")
+	_fixtures._expect(problems, await guest_commands.request(&"buy_house_room", [room]), "Go to your house in the dome to do that.")
 	_fixtures._expect(problems, host.credits, 20000)
 	host.player_places[OTHER] = [ZonePresence.DOME, 0]
 	_fixtures._expect(problems, await guest_commands.request(&"buy_house_room", [room]), "")

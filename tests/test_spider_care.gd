@@ -139,7 +139,7 @@ func test_nobody_else_is_fed() -> String:
 				return "'%s' is no tank with somebody in it." % tank
 		_pass(farm, _days("feed_days"))
 		farm.credits = _days("feed_credits") - 1
-		if not farm.feed_spider(COBALT).begins_with("A feed is") or farm.credits < 0 or SpiderCare.has_meal(farm, COBALT):
+		if not farm.feed_spider(COBALT).begins_with("A feed costs") or farm.credits < 0 or SpiderCare.has_meal(farm, COBALT):
 			return "A short wallet buys no roach."
 		return "")
 
