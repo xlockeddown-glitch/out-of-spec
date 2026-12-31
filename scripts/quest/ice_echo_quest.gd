@@ -201,7 +201,7 @@ class Page extends SideCardUI:
 			_actions.add_child(sketch)
 			_actions.move_child(sketch, 0)
 		trace.visible = at_base and (row.stage == "asked" and row.found == 3 or row.stage in ["tapped", "speed"])
-		trace.gap = IceEchoQuest.tune().hole_ms / IceEchoQuest.tune().flag_ms if row.stage == "asked" else 1.0
+		trace.gap = IceEchoQuest.tune().hole_ms / IceEchoQuest.tune().flag_ms if row.stage in ["asked", "tapped"] else 1.0
 		trace.queue_redraw()
 		if at_base and row.found & HINT:
 			_lines.get_child(-1).add_theme_color_override("font_color", ScopeTheme.AMBER)

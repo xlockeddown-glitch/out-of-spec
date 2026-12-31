@@ -185,6 +185,9 @@ func test_pim_at_the_ship_and_in_the_log() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var held := CoopWalkers.out.duplicate(true)
 	var helper := preload("res://tests/test_planboard_kestrel_ui.gd").new()
+	var pins := QuestPin.path
+	QuestPin.path = "user://test_ice_echo_pin.cfg"
+	QuestPin.reset()
 	# Exercise the real target and use handlers without starting the rest of the farm.
 	var main := Node.new()
 	tree.root.add_child(main)
@@ -210,6 +213,12 @@ func test_pim_at_the_ship_and_in_the_log() -> String:
 		var key := helper._find_button(log_page, Q.line("verb"))
 		if key == null or key not in log_page._stops:
 			return "The log hides the map."
+		var tall := key.custom_minimum_size.y * key.get_viewport().get_screen_transform().get_scale().y
+		if tall < 47.9:
+			return "The map button is %.0f pixels tall." % tall
+		QuestPin.pin(ID)
+		if main._second_target().get("second") != "ice_map":
+			return "Pinning the quest did not put the map first."
 		key.pressed.emit()
 		var pages := tree.root.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is Q.Page)
 		page = pages[0] if pages.size() == 1 else null
@@ -221,7 +230,18 @@ func test_pim_at_the_ship_and_in_the_log() -> String:
 		GameState.side_changed.emit()
 		var ok: bool = GameState.side_state[ID].stage == "asked" and page._shell.note.text == "Still here."
 		page.free()
+		if main._second_target().get("second") != "breakfast":
+			return "Pim's log did not come back after the map."
+		BreakfastUI.open_for(main)
+		log_page = tree.get_first_node_in_group(BreakfastUI.GROUP) as BreakfastUI
+		if log_page == null or log_page._map.visible or log_page._close.custom_minimum_size.y != 52 \
+				or log_page._close.get_theme_font_size("font_size") != 24:
+			return "The log's buttons did not go back to their own size."
+		log_page.free()
 		return "" if ok and not RoverController.input_blocked else "Lost the message or the controls.")
+	DirAccess.remove_absolute(QuestPin.path)
+	QuestPin.path = pins
+	QuestPin.reset()
 	main.set_script(null)
 	main.free()
 	CoopWalkers.out = held
@@ -259,6 +279,24 @@ func _check_walk(hub: MoonHub) -> String:
 					return "Blocked walk to " + str(goal)
 	if hub._nearby_pick() != hub.ice_click:
 		return "Missing flag prompt."
+	var row: Dictionary = GameState.side_state[ID]
+	var quests := GameState.quest_state.duplicate(true)
+	row.stage = ""
+	for offered: bool in [false, true]:
+		GameState.quest_state.erase(ID)
+		if offered:
+			GameState.quest_state[ID] = {"stage": 0}
+		hub.ice_click.activate()
+		if hub._hint.text != Q.line("idle_ask" if offered else "idle"):
+			GameState.quest_state = quests
+			return "The flag said: " + hub._hint.text
+	GameState.quest_state = quests
+	hub.walker.position = at + Vector3(Q.tune().reach_m + 0.5, 0, 0)
+	hub.ice_click.activate()
+	if hub._hint.text != Q.line("near"):
+		return "The flag answered from too far away: " + hub._hint.text
+	hub.walker.position = at
+	row.stage = "asked"
 	hub.ice_click.activate()
 	var page := hub.get_child(-1) as SideCardUI
 	if page == null or page.quest != ID or page._shown[1] != &"side_read":
@@ -272,3 +310,48 @@ func _check_walk(hub: MoonHub) -> String:
 			return "Missing drawing for " + pick
 		seen.append(map.board.mesh)
 	return ""
+
+func test_page_fits_and_draws_the_right_echo() -> String:
+	for size: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720)]:
+		var why := await _page_at(size)
+		if why != "":
+			return "%s: %s" % [size, why]
+	return ""
+
+func _page_at(size: Vector2i) -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var saved := SaveGame.snapshot()
+	var held := [root.size, root.content_scale_size, root.content_scale_aspect, Controls.last_device, GameState.player_places.duplicate(true)]
+	root.size = size
+	GameSettings.fill(root)
+	GameClock.elapsed_days = 5.25
+	Offers._before_ice_echo(GameState)
+	GameState.side_quests()
+	GameState.player_places[GameState.local_player_id] = [Q.ZONE, 0]
+	var keys := preload("res://tests/test_frostline_clock.gd").new()
+	var short: float = Q.tune().hole_ms / Q.tune().flag_ms
+	var why := ""
+	# Stage, readings taken, at the flag, and how far apart the two bumps are drawn (0 = not drawn).
+	for shot: Array in [["", 0, false, 0.0], ["asked", 0, false, 0.0], ["asked", 0, true, 0.0], ["asked", 1, true, 0.0],
+			["asked", 3, true, short], ["tapped", 7, true, short], ["speed", 7, true, 1.0], ["thick", 7, true, 0.0],
+			["why", 7, true, 0.0], ["mapped", 7, true, 0.0]]:
+		GameState.side_state[ID].merge({"stage": shot[0], "found": shot[1], "pick": "ice" if shot[0] == "mapped" else ""}, true)
+		Q.open(root, shot[2])
+		var page := keys._page(root) as Q.Page
+		var fit := "no page"
+		if page != null:
+			fit = await keys._fits(page)
+			if fit == "" and page.trace.visible != (shot[3] > 0):
+				fit = "The echo drawing should be %s." % ("shown" if shot[3] > 0 else "hidden")
+			if fit == "" and shot[3] > 0 and not is_equal_approx(page.trace.gap, shot[3]):
+				fit = "The echo is drawn %.2f apart." % page.trace.gap
+			page.free()
+		if fit != "":
+			why = "Stage '%s' with %d read: %s" % [shot[0], shot[1], fit]
+			break
+	root.size = held[0]
+	root.content_scale_size = held[1]
+	root.content_scale_aspect = held[2]
+	Controls.last_device = held[3]
+	GameState.player_places = held[4]
+	return why + SaveGame.restore(saved)

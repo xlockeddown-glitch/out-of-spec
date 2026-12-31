@@ -135,10 +135,10 @@ func _fit() -> void:
 		return
 	var extent := get_viewport().get_visible_rect().size
 	var height := 760.0 if _answers.visible else 440.0
-	var scale := extent.y / get_tree().root.size.y if _map.visible else 1.0
+	var units_per_pixel := 1.0 / get_viewport().get_screen_transform().get_scale().y if _map.visible else 1.0
 	for key: Button in [_map, _read, _close]:
-		key.custom_minimum_size.y = maxf(52, ceilf(48 * scale))
-		key.add_theme_font_size_override(&"font_size", maxi(24, ceili(14 * scale)))
+		key.custom_minimum_size.y = maxf(52, ceilf(48 * units_per_pixel))
+		key.add_theme_font_size_override(&"font_size", maxi(24, ceili(14 * units_per_pixel)))
 	height += (_map.custom_minimum_size.y - 52) * (2 if _read.visible else 1)
 	_panel.size = Vector2(1080, height).min(extent - Vector2(24, 24))
 	_panel.position = (extent - _panel.size) / 2

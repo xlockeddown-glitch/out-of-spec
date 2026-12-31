@@ -85,7 +85,7 @@ func _dress_own_props() -> void:
 		if not _near_ice():
 			_toast(IceEchoQuest.line("near"))
 		elif GameState.side_state[IceEchoQuest.ID].stage == "":
-			_toast(IceEchoQuest.line("idle"))
+			_toast(IceEchoQuest.line("idle_ask" if IceEchoQuest.can_ask(GameState) else "idle"))
 		else:
 			IceEchoQuest.open(self, true))
 

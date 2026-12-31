@@ -806,6 +806,7 @@
       "near": "Stand by Pim's red flag south of the ice hatch at Frostline Base.",
       "inspect": "Check the ice",
       "idle": "A red flag marks the spot where Pim measured the ice.",
+      "idle_ask": "Pim measured the ice here and wants someone to check it. He's at the Quills' ship.",
       "arrive": "PIM (radio): See the old drill hole by my flag? We can check our gear there. How far down did they hit rock?",
       "tag": "Read the tag on the drill hole.",
       "depth": "The tag says they hit rock at {hole} m.",
