@@ -8,7 +8,6 @@ var _auto := _mode == MinigameSettings.Mode.OFF
 var _kind: String = _book.kinds.keys()[0]
 var _tool := 0
 var _action: Button
-var _finger_frame: int = -1
 var _check_words := ""
 var _cal_day := -1
 var _check_reading := 0.0
@@ -25,18 +24,7 @@ func close() -> void:
 
 func _press_action(keys: Control, advance: Callable) -> void:
 	_action = _button(keys, "action", "", advance)
-	# On press, not release: the hold time of a click is not part of the timing. It never changes, or one press could count twice.
-	_action.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	_action.gui_input.connect(_one_press)
-
-
-## The first finger reaches the button as a mouse and then again as a touch. Only one of them may count.
-## A second finger, while the first holds the bellows, is a touch alone and still counts.
-func _one_press(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.device == InputEvent.DEVICE_ID_EMULATION:
-		_finger_frame = Engine.get_process_frames()
-	elif event is InputEventScreenTouch and event.pressed and _finger_frame == Engine.get_process_frames():
-		_action.accept_event()
+	PressOnce.arm(_action)
 
 
 func _tool_words(row: Dictionary) -> String:
