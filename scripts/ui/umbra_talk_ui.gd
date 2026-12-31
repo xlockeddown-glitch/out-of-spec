@@ -178,14 +178,20 @@ func _to_card() -> void:
 	if _busy or _closing or Time.get_ticks_msec() < _hold_until:
 		return
 	var open: Callable = UmbraGlobeUI.open_for if _ask == UmbraQuests.GLOBE else UmbraCardUI.open_for
-	tree_exited.connect(open.bind(get_parent()), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	tree_exited.connect(_hand_on.bind(open, get_parent()), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	close()
+
+
+# `room` stays untyped: a room freed with its page cannot be passed to a Node.
+static func _hand_on(open: Callable, room: Variant) -> void:
+	if is_instance_valid(room):
+		open.call(room)
 
 
 func _to_talk() -> void:
 	if _busy or _closing or Time.get_ticks_msec() < _hold_until:
 		return
-	tree_exited.connect(ConversationUI.open_for.bind(get_parent(), "hester"), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	tree_exited.connect(_hand_on.bind(ConversationUI.open_for.bind("hester"), get_parent()), CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	close()
 
 
