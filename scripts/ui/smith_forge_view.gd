@@ -4,8 +4,8 @@ extends Control
 
 const Art := preload("res://scripts/ui/gem_instrument_art.gd")
 const EMBER := ScopeTheme.AMBER
-const COAL := NotebookPaper.CLOTH_DARK
 const STEEL := ScopeTheme.GLASS_LINE
+const FRAME := Vector2i(900, 640)
 
 var model := SmithForgeStand.MODEL.instantiate() as Node3D
 var board: Node3D = model.find_child("Bellows", true, false)
@@ -25,7 +25,7 @@ func _ready() -> void:
 	size_flags_vertical = SIZE_EXPAND_FILL
 	mouse_filter = MOUSE_FILTER_IGNORE
 	var scene := SubViewport.new()
-	scene.size = Vector2i(900, 640)
+	scene.size = FRAME
 	scene.own_world_3d = true
 	scene.transparent_bg = true
 	scene.gui_disable_input = true
@@ -63,7 +63,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	draw_style_box(ScopeTheme.box(COAL.darkened(0.47), NotebookPaper.CLOTH, 4, 28, 0), Rect2(Vector2.ZERO, size))
+	draw_style_box(ScopeTheme.box(NotebookPaper.CLOTH_DARK.darkened(0.47), NotebookPaper.CLOTH, 4, 28, 0), Rect2(Vector2.ZERO, size))
 	var center := size * 0.5
 	for i: int in range(12, 0, -1):
 		draw_circle(center, size.y * i / 26.0, Color(EMBER, 0.055))
@@ -75,21 +75,27 @@ func _draw() -> void:
 
 func show_reading(reading: int, maximum: int, working: bool) -> void:
 	_bar.visible = working
+	if not working and _burst > 0.0:
+		_burst = 0.0
+		_front.queue_redraw()
 	_needle.rotation.z = lerpf(2.2, -2.2, float(reading) / maximum)
 	var heat := clampf(float(reading) / float(Smithing.numbers().harden.full_to_c), 0.0, 1.0)
 	var red := ScopeTheme.CARD_ALERT.lerp(ScopeTheme.RED, 0.45)
-	_steel.albedo_color = STEEL.lerp(red, heat * 2.0) if heat < 0.5 else red.lerp(EMBER, heat * 2.0 - 1.0)
+	_steel.albedo_color = STEEL.lerp(red, heat * 2.0) if heat < 0.5 else red.lerp(ScopeTheme.TERRA.lerp(EMBER, 0.38), heat * 2.0 - 1.0)
 	_steel.emission = _steel.albedo_color * heat
 
 
 func pump(delta: float, held: bool) -> void:
+	if not held and is_equal_approx(_phase, roundf(_phase)):
+		return
 	var motion: Dictionary = SmithForgeStand.layout.bellows
+	var speed: float = Smithing.numbers().work.pumps_per_s
 	if GameSettings.reduced_effects():
 		_phase = 0.0
 	elif held:
-		_phase = fposmod(_phase + delta * float(Smithing.numbers().work.pumps_per_s), 1.0)
+		_phase = fposmod(_phase + delta * speed, 1.0)
 	else:
-		_phase = move_toward(_phase, roundf(_phase), delta * float(Smithing.numbers().work.pumps_per_s))
+		_phase = move_toward(_phase, roundf(_phase), delta * speed)
 	var a := float(motion.stroke_radians) * (1.0 - cos(TAU * _phase)) / 2.0
 	var h: float = motion.open_half_angle
 	var b := h - a / 2.0
@@ -113,7 +119,9 @@ func _process(delta: float) -> void:
 func _draw_burst() -> void:
 	if _burst <= 0.0:
 		return
-	var origin := size / 2.0 + (_camera.unproject_position(_bar.global_position) - Vector2(450, 320)) * minf(size.x / 900, size.y / 640)
+	var picture := Vector2(FRAME)
+	var offset := _camera.unproject_position(_bar.global_position) - picture / 2.0
+	var origin := size / 2.0 + offset * minf(size.x / picture.x, size.y / picture.y)
 	var t := 1.0 - _burst
 	for i: int in 11:
 		var ray := Vector2.UP.rotated((i - 5) * 0.28)

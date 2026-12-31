@@ -263,13 +263,37 @@ func test_the_bellows_move_as_one_piece() -> String:
 		return "")
 
 
+func test_reduced_effects_keep_the_heat_without_the_motion() -> String:
+	var before := GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(true)
+	var problem := await _run(func() -> String:
+		_open()
+		var view := _page._view
+		var cold := view._steel.albedo_color
+		_page._hold(_page._bellows)
+		_page._process(5.1)
+		if _reading() < 800 or view._steel.albedo_color == cold or not is_zero_approx(view.board.rotation.z):
+			return "Reduced effects should keep the heat and color, with the bellows still."
+		_page._advance()
+		for i: int in 4:
+			_page._advance()
+			if view._burst > 0:
+				return "Reduced effects left sparks or steam."
+		return "")
+	GameSettings.set_reduced_effects(before)
+	return problem
+
+
 func test_missing_materials_and_levels_have_reasons() -> String:
 	return await _run(func() -> String:
 		GameState.player_skill_xp[_who] = {}
 		GameState.stone = 1
 		_open()
-		if not _words(_page).contains("You have 1 stone.") or not _words(_page).contains("Reach Smithing level 15.") or _page._action.visible:
+		if not _words(_page).contains("The farm has 1 stone.") or not _words(_page).contains("Reach Smithing level 15.") or _page._action.visible:
 			return "The list did not explain what was missing."
+		_page._stones.front().pressed.emit()
+		if not _page._stones.front().has_focus():
+			return "A locked recipe took the focus away from the list."
 		return "")
 
 

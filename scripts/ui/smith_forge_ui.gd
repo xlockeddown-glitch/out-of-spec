@@ -29,6 +29,7 @@ var _pills: Array[Label] = []
 var _steps := HBoxContainer.new()
 var _reading: Label
 var _meter := Control.new()
+var _track := ScopeTheme.box(NotebookPaper.CLOTH_DARK, INK, 2, 12, 0)
 var _card: Label
 var _bellows: Button
 var _action: Button
@@ -37,6 +38,7 @@ var _scrap: Button
 var _keep: Button
 var _check_words := ""
 var _cal_day := -1
+var _check_reading := 0.0
 
 
 static func open_for(from: Node) -> bool:
@@ -50,6 +52,7 @@ func _ready() -> void:
 	get_window().focus_exited.connect(_let_go)
 	GameState.stone_changed.connect(_refresh)
 	GameState.ore_changed.connect(_refresh.unbind(1))
+	GameState.skill_leveled.connect(_refresh.unbind(3))
 
 
 func close() -> void:
@@ -106,7 +109,7 @@ func _problem(kind: String, again: bool) -> String:
 	var inputs: Dictionary = _book.reforge_inputs if again else spec.inputs
 	for id: String in inputs:
 		if FabRules.stock(GameState, id) < inputs[id]:
-			return "You have %d %s." % [FabRules.stock(GameState, id), FabRules.material_name(id)]
+			return "The farm has %d %s." % [FabRules.stock(GameState, id), FabRules.material_name(id)]
 	return TagOut.refusal(GameState, Smithing.ID)
 
 
@@ -182,10 +185,11 @@ func _check_text() -> String:
 	if GameState.at_oirm.has(Smithing.STANDARD_ID):
 		return "The melting point set is away for calibration until day %s." % SP811.integer(GameState.at_oirm[Smithing.STANDARD_ID])
 	var certified := GameState.get_sensor(Smithing.STANDARD_ID).certified_at
-	var shown := certified + GameState.get_sensor(Smithing.ID).observed_error
-	return "The set is certified at %s °C.\nThe thermometer reads %s °C." % [SP811.number(certified, 1), SP811.number(shown, 1)]
+	_check_reading = certified + GameState.get_sensor(Smithing.ID).observed_error
+	return "The set is certified at %s °C.\nThe thermometer reads %s °C." % [SP811.number(certified, 1), SP811.number(_check_reading, 1)]
 
 
+## Invert the straight part of the tempering curve for fully hardened steel.
 func _middle() -> int:
 	var band: Array = _book.kinds[_kind].band_hrc
 	var full: float = _book.harden.full_hrc
@@ -211,14 +215,14 @@ func _draw_meter() -> void:
 	var low := float(_book.harden.full_from_c) / _maximum()
 	var high := float(_book.harden.full_to_c) / _maximum()
 	var at := float(roundi(_degrees)) / _maximum()
-	if _stage == Stage.HAMMER:
+	if _stage == Stage.HAMMER and not _auto:
 		low = (1.0 - _sweet()) / 2.0
 		high = 1.0 - low
 		at = pingpong(_travel, 1.0)
 	elif _stage == Stage.TEMPER:
 		low = float(_middle()) / _maximum()
 		high = low
-	_meter.draw_style_box(ScopeTheme.box(NotebookPaper.CLOTH_DARK, INK, 2, 12, 0), Rect2(5, 14, span + 22, 26))
+	_meter.draw_style_box(_track, Rect2(5, 14, span + 22, 26))
 	for i: int in 21:
 		var x := 16.0 + span * i / 20.0
 		_meter.draw_line(Vector2(x, 19), Vector2(x, 33 if i % 5 == 0 else 25), CuteLook.CREAM, 2)
@@ -246,7 +250,10 @@ func _guide() -> String:
 		Stage.HAMMER:
 			if _auto:
 				return "Press once to hammer the %s into shape." % spec.name
-			return "Strike when the star is in the green band.\nYou've made %d of %d strikes." % [_swings, _work.strikes]
+			var words := "Strike when the star is in the green band.\nYou've made %d of %d strikes." % [_swings, _work.strikes]
+			if _swings > 0:
+				words += " Your shape score so far is %d." % _shape()
+			return words
 		Stage.QUENCH:
 			return "Your hammering scored %d out of %d for shape. Quench the steel at %d to %d °C." % [_shape(), _book.shape_max, _book.harden.full_from_c, _book.harden.full_to_c]
 		Stage.TEMPER:
@@ -287,7 +294,7 @@ func _update() -> void:
 		advice = "With mini-games off, the forge sets the heat and times the strikes for you."
 	if _rack:
 		advice = "Choose a tool to rework, give away or scrap." if not _giving and not _confirm else ""
-	if not ready and not _confirm:
+	if not ready and not _confirm and not _giving:
 		advice = why
 	if _taken:
 		advice = "Your readings are saved here. Try again to finish the tool."
@@ -302,8 +309,12 @@ func _update() -> void:
 
 
 func _show_heat() -> void:
+	if _check:
+		var away := GameState.at_oirm.has(Smithing.STANDARD_ID)
+		_view.show_reading(0 if away else roundi(_check_reading), int(_book.harden_reading_max), false)
+		return
 	_reading.text = PlayerText.glue("%s °C" % SP811.integer(roundi(_degrees)))
-	_view.show_reading(roundi(_degrees), _maximum(), not _rack and not _check)
+	_view.show_reading(roundi(_degrees), _maximum(), not _rack)
 	_meter.queue_redraw()
 
 
@@ -329,8 +340,12 @@ func _process(delta: float) -> void:
 		_travel += delta * MinigameSettings.speed_factor(_mode) / float(_work.crossing_s)
 	var rate: float = _work.temper_per_s if _stage == Stage.TEMPER else _work.heat_per_s
 	var change := rate if pumping else -float(_work.cool_per_s)
+	var previous := roundi(_degrees)
 	_degrees = clampf(_degrees + change * delta * MinigameSettings.speed_factor(_mode), _work.start_c, _maximum())
-	_show_heat()
+	if previous != roundi(_degrees):
+		_show_heat()
+	elif _stage == Stage.HAMMER:
+		_meter.queue_redraw()
 
 
 func _advance() -> void:
@@ -379,7 +394,7 @@ func _strike() -> void:
 
 
 func _ask_scrap() -> void:
-	if _busy or _closing:
+	if _busy or _closing or not _scrap.visible:
 		return
 	_confirm = true
 	_changed()
@@ -412,13 +427,16 @@ func _send_tool(command: StringName, args: Array) -> void:
 	var answer: Variant = await _ask(command, args)
 	if answer == null:
 		return
-	if Smithing.worked(answer):
+	var worked := Smithing.worked(answer)
+	if worked:
 		_tool = 0
 		_rack = false
 		_confirm = false
 		_giving = false
 		_new_work()
 	_tell(answer)
+	if worked:
+		_fallback().grab_focus()
 
 
 func _fallback() -> Control:
@@ -430,7 +448,10 @@ func _fallback() -> Control:
 		return _bellows
 	if _action.visible:
 		return _action
-	return _scrap if _rack else _tabs[0]
+	for button: Button in _stones:
+		if button.button_pressed:
+			return button
+	return _tabs[0]
 
 
 func _stops() -> Array[Control]:
