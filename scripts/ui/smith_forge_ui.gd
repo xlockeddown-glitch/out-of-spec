@@ -8,6 +8,7 @@ const PILLS := ["Heat", "Hammer", "Quench", "Temper"]
 const FREE := "You use the materials when you take the tool out. Closing the forge earlier costs nothing."
 
 var _work: Dictionary = _book.work
+var _setting: GemSettingPage
 var _rack := false
 var _confirm := false
 var _giving := false
@@ -40,7 +41,7 @@ static func open_for(from: Node) -> bool:
 func _ready() -> void:
 	_chart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_new_work()
-	_build(GROUP, "Forge", [["forge", "Work at the forge"], ["check", "Check the thermometer"]], 314, 380)
+	_build(GROUP, "Forge", [["forge", "Work at the forge"], ["check", "Check the thermometer"], ["setting", "Set a gem"]], 314, 380)
 	super()
 	GameState.stone_changed.connect(_refresh)
 	GameState.ore_changed.connect(_refresh.unbind(1))
@@ -81,6 +82,48 @@ func _build_middle(body: Control) -> void:
 	Art.paint(_scrap, PEACH)
 
 
+func _turn_page(page: int) -> void:
+	if _closing or _busy:
+		return
+	if page == 2 and not _setting:
+		_setting = GemSettingPage.new()
+		_setting.build(self, _chart.get_parent())
+		var tools := Smithing.rows(GameState, GameState.local_player_id)
+		if not tools.is_empty():
+			_setting.tool_id = _tool if _tool != 0 else tools.front().id
+	if _setting:
+		_setting.visible = page == 2
+		_setting.view.visible = page == 2
+		_view.get_parent().visible = page != 2
+		_chart.visible = page != 2
+	super(page)
+
+
+func _setting_gem() -> bool:
+	return _setting != null and _setting.visible
+
+
+func _refresh() -> void:
+	super()
+	if _setting_gem() and not get_tree().process_frame.is_connected(_reveal_focus):
+		# The scroll container needs the new row heights before it can follow a rebuilt button.
+		get_tree().process_frame.connect(_reveal_focus, CONNECT_ONE_SHOT)
+
+
+func _reveal_focus() -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus and _list.is_ancestor_of(focus):
+		(_list.get_parent() as ScrollContainer).ensure_control_visible(focus)
+
+
+func _pick(index: int) -> void:
+	if _busy or _closing:
+		return
+	_setting.stamp = Gems.stamp(Gems.pouch(GameState, GameState.local_player_id)[index])
+	_reset()
+	_refresh()
+
+
 func _materials(inputs: Dictionary) -> String:
 	var parts := PackedStringArray()
 	for id: String in inputs:
@@ -117,6 +160,9 @@ func _forget_missing_tool() -> void:
 
 func _list_stones() -> void:
 	_forget_missing_tool()
+	if _setting_gem():
+		_setting.list_choices()
+		return
 	if _giving:
 		_friends = GameState.plate_friends(GameState.local_player_id)
 		_text(_list, "Who gets the tool?", NotebookPaper.CLOTH_DARK, 26)
@@ -145,6 +191,11 @@ func _list_stones() -> void:
 
 func _pick_tool(kind: String, id: int) -> void:
 	if _busy or _closing:
+		return
+	if _setting_gem():
+		_setting.tool_id = id
+		_reset()
+		_refresh()
 		return
 	if _kind != kind or _tool != id:
 		_kind = kind
@@ -265,6 +316,9 @@ func _guide() -> String:
 
 
 func _update() -> void:
+	if _setting_gem():
+		_setting.update()
+		return
 	_friends = GameState.plate_friends(GameState.local_player_id)
 	var working := not _check and not _rack
 	var why := _problem(_kind, _tool != 0)
@@ -326,6 +380,8 @@ func _process(delta: float) -> void:
 		return
 	if not _here() or not GameState.is_in_service(Smithing.ID):
 		close()
+		return
+	if _setting_gem():
 		return
 	if _check:
 		if _check_text() != _check_words or _cal_day != GameState.get_sensor(Smithing.ID).last_cal_day:
@@ -448,6 +504,8 @@ func _send_tool(command: StringName, args: Array) -> void:
 
 
 func _fallback() -> Control:
+	if _setting_gem():
+		return _tabs[2]
 	if _check:
 		return _tabs[1]
 	if _confirm or _giving:
@@ -465,6 +523,8 @@ func _fallback() -> Control:
 func _stops() -> Array[Control]:
 	var out: Array[Control] = []
 	out.append_array(_stones)
+	if _setting_gem():
+		out.append_array([_setting.mount, _setting.carry])
 	out.append_array([_bellows, _action, _keep, _restart, _give, _scrap])
 	out.append_array(_tabs)
 	out.append(_close)
