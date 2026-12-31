@@ -490,28 +490,36 @@ static func gifted_today(farm: Node, npc_id: String, player_id: String) -> bool:
 	return int(bond(farm, npc_id, player_id)["fired"].get("gift", -1)) == GameClock.get_day_index()
 
 
-## What this character makes of a crop or a dish: "liked", "neutral" or "disliked".
+## What this character makes of a crop, a dish or a cut gem: "liked", "neutral" or "disliked".
+## A gem is never disliked.
 static func gift_kind(npc_id: String, item_id: String) -> String:
+	var gem: String = GemGifts.gem_of(item_id)
+	if gem != "":
+		return GemGifts.kind(npc_id, gem)
 	var gifts: Dictionary = definition(npc_id)["gifts"]
 	var dishes: Dictionary = gifts.get("dishes", {})
-	for kind: String in ["liked", "disliked"]:
-		if item_id in gifts[kind] or item_id in dishes.get(kind, {}):
-			return kind
+	for kind_name: String in ["liked", "disliked"]:
+		if item_id in gifts[kind_name] or item_id in dishes.get(kind_name, {}):
+			return kind_name
 	return "neutral"
 
 
-## What they say to it. A dish has a line of its own.
+## What they say to it. A dish has a line of its own, and so does each gem a person likes.
 static func gift_reply(npc_id: String, item_id: String) -> String:
+	var gem: String = GemGifts.gem_of(item_id)
+	if gem != "":
+		return GemGifts.line(npc_id, gem)
 	var gifts: Dictionary = definition(npc_id)["gifts"]
-	var kind: String = gift_kind(npc_id, item_id)
+	var kind_name: String = gift_kind(npc_id, item_id)
 	if gifts.has("dishes") and not Cooking.recipe(item_id).is_empty():
-		return gifts["dishes"]["neutral"] if kind == "neutral" else gifts["dishes"][kind][item_id]
-	return gifts["replies"][kind]
+		return gifts["dishes"]["neutral"] if kind_name == "neutral" else gifts["dishes"][kind_name][item_id]
+	return gifts["replies"][kind_name]
 
 
 ## How it went when this player gave them this before, or "" if they never have.
+## A gem is remembered by its id, so a later stone of the same gem still knows.
 static func gift_known(farm: Node, npc_id: String, item_id: String, player_id: String) -> String:
-	return gift_kind(npc_id, item_id) if bond(farm, npc_id, player_id)["fired"].has(GAVE + item_id) else ""
+	return gift_kind(npc_id, item_id) if bond(farm, npc_id, player_id)["fired"].has(GAVE + GemGifts.remembered(item_id)) else ""
 
 
 static func record_gift(farm: Node, npc_id: String, item_id: String, player_id: String) -> void:
@@ -519,7 +527,7 @@ static func record_gift(farm: Node, npc_id: String, item_id: String, player_id: 
 		return
 	var fired: Dictionary = bond(farm, npc_id, player_id, true)["fired"]
 	fired["gift"] = GameClock.get_day_index()
-	fired[GAVE + item_id] = GameClock.get_day_index()
+	fired[GAVE + GemGifts.remembered(item_id)] = GameClock.get_day_index()
 	if not event(farm, "gift", gift_kind(npc_id, item_id), player_id, npc_id):
 		# Even a gift without a matching trigger must sync the daily stamp.
 		farm.npc_moods_changed.emit()
