@@ -6,6 +6,7 @@ extends SceneSounds
 ## Every loudness and time here is [PLACEHOLDER].
 
 const SOUNDS: Dictionary[StringName, Array] = {
+	&"gem": [preload("res://assets/sounds/daily_right.wav"), -19.0, 0.2, false],
 	&"plant": [preload("res://assets/sounds/everyday_plant.wav"), -11.0, 0.12, true],
 	&"harvest": [preload("res://assets/sounds/everyday_harvest.wav"), -12.0, 0.12, true],
 	&"sell": [preload("res://assets/sounds/everyday_sell.wav"), -10.0, 0.3, false],
@@ -37,6 +38,9 @@ func _listen() -> void:
 
 func _on_answered(action: StringName, arguments: Array, answer: Variant) -> void:
 	match action:
+		&"gem_case_put", &"gem_case_take":
+			if answer == "":
+				ask(&"gem")
 		&"plant_crop", &"hydro_plant":
 			if answer == "":
 				ask(&"plant")
