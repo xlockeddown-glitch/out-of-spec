@@ -24,10 +24,12 @@ class Page extends SideCardUI:
 		_size_targets()
 
 	func _size_targets() -> void:
-		var pixel_scale: Vector2 = (get_child(0) as Control).get_screen_transform().get_scale()
-		var minimum := Vector2(48.0, 48.0) / pixel_scale
+		var window := get_tree().root
+		var units: Vector2 = window.get_visible_rect().size
+		var scale: float = minf(window.size.x / units.x, window.size.y / units.y)
+		var minimum: float = ceilf(48.0 / scale)
 		for stop: Control in _stops:
-			stop.custom_minimum_size = minimum.ceil()
+			stop.custom_minimum_size = Vector2(minimum, minimum)
 
 	func _refresh() -> void:
 		super._refresh()
