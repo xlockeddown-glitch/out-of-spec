@@ -628,7 +628,8 @@ func _bank(cell: Vector2i) -> void:
 			# A few broad ones, small ones between them, and gaps where the bank is bare.
 			var size: float = _rng.randf_range(0.20, 0.31) if _rng.randf() < 0.35 else _rng.randf_range(0.07, 0.15)
 			along += size * 0.9
-			var at: Vector3 = _area.cell_to_world(cell) + Vector3(out.z, 0.0, out.x) * along
+			# The last one may not run on into the floor next door. A stone can stretch to 1.485 times its size.
+			var at: Vector3 = _area.cell_to_world(cell) + Vector3(out.z, 0.0, out.x) * minf(along, 1.0 + EDGE_M - size * 1.485)
 			var back: float = CrawlWater.worn(at.x + out.x, at.z + out.z) * 0.8 + size * _rng.randf_range(0.35, 0.8)
 			_stone(at + out * (1.0 - back) - Vector3.UP * (size * 0.38 + 0.02), size, CrawlWater.BANK.darkened(_rng.randf_range(0.0, 0.34)))
 			along += size * 0.7 + (_rng.randf_range(0.15, 0.45) if _rng.randf() < 0.3 else 0.0)
