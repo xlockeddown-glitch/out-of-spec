@@ -12,18 +12,18 @@
       "reason": "Another box has arrived.",
       "price_scale": 1.0,
       "lines": [
-        "Before you buy a ladder, do give some thought to the ceiling.",
-        "The scale drifts. So does the table. Separate inquiries.",
+        "Before you buy a ladder, measure the ceiling. I speak from experience.",
+        "The scale drifts, and so does the table under it. I'm looking into them one at a time.",
         "That ruler starts at the end of the wood. It used to start a little farther out.",
         "Don't tell me what the box says. Tell me what the box did.",
-        "I have retired from paperwork. The boxes have yet to hear.",
-        "Ice and warm water. Nearly everything I know, I learned from one or the other.",
+        "I've retired from paperwork, but people keep bringing me boxes with paperwork in them.",
+        "All you need is ice and warm water. I've learned nearly everything I know from a bucket of one or the other.",
         "I came for a weekend. Then somebody handed me a thermometer that read warm in a bucket of ice, and I missed my shuttle."
       ],
       "friend_lines": [
-        "I put a hook here for your coat. Tested it with mine. I left the tools in.",
-        "You again. Good. I kept the ice in.",
-        "You write down the ones that go wrong. That's the whole job, and most people never start it.",
+        "I put up a hook for your coat. I tested it with mine, and I'd left my tools in the pockets.",
+        "Oh, good, it's you. I kept some ice in for the next test.",
+        "You write down the ones that go wrong. That's most of the job, and hardly anybody does it.",
         "Sit down. Nothing needs testing for a minute. I've checked."
       ]
     },
@@ -33,14 +33,14 @@
       "reason": "Somebody did a kind thing, and made no claims about it.",
       "price_scale": 1.0,
       "lines": [
-        "The lid says it fits. It does. I kept the lid.",
-        "Someone crossed out 'exactly' in pencil. Good start.",
-        "That is worth keeping. I don't say it often. You may check."
+        "The lid says it fits, and it does. I was so surprised that I kept the lid.",
+        "Someone crossed out 'exactly' in pencil. That's a good start.",
+        "That one is worth keeping. I don't say that often. You're welcome to check."
       ],
       "friend_lines": [
-        "I knew your knock. Then I checked. Glad I did.",
+        "I knew it was you from the knock. I looked through the window to check, and I was right.",
         "You waited for the needle to settle. I like having someone to wait with.",
-        "Come back whenever you need the bench. Or when you don't."
+        "Come back whenever you need the bench. You can come when you don't need it, too."
       ]
     }
   },
@@ -98,8 +98,8 @@
       "id": "ask_day",
       "text": "How is the bench today?",
       "replies": {
-        "dry": "Level. I checked it this morning. Then I checked the level.",
-        "pleased": "Quiet. Nobody has promised anything to anybody since breakfast."
+        "dry": "Level. I checked the bench this morning, and then I checked the level I used.",
+        "pleased": "Quiet. Nobody has promised anybody anything since breakfast."
       },
       "moods": [],
       "min_friendship": 0
@@ -108,8 +108,8 @@
       "id": "ask_about_bench",
       "text": "What is the Prove-It Bench for?",
       "replies": {
-        "dry": "Somebody tells you a thing is true. You bring it here, and we ask the thing.",
-        "pleased": "For finding out how sure you're allowed to be. It's less than the box says, and it's nearly always enough."
+        "dry": "Somebody tells you a thing is true. You bring it here, and we test it.",
+        "pleased": "It's for finding out how sure you can be. That's less than the box says, but it's nearly always enough."
       },
       "moods": [],
       "min_friendship": 0
@@ -118,7 +118,7 @@
       "id": "ask_fizz",
       "text": "Do you and Fizz get along?",
       "replies": {
-        "dry": "He believes every word he prints. A liar would be far less trouble. Don't tell him I said so, he'd put it on a box.",
+        "dry": "He believes every word he prints. A liar would be far less trouble. Don't tell him I said so, or he'll put it on a box.",
         "pleased": "He brings me the new ones first, you know. Then he stands just there, and holds his breath."
       },
       "moods": [],
@@ -139,28 +139,28 @@
       }
     },
     "replies": {
-      "liked": "Well. That's just right, and I don't use the word loosely.",
+      "liked": "Well, that's just right. I'm careful about saying that.",
       "neutral": "That's kind of you. I'll find a level place for it.",
-      "disliked": "I see. I'll put it with the others. Thank you for the thought."
+      "disliked": "I see. I'll put it with the others. It was kind of you to think of me."
     }
   },
   "friend_at": 20,
   "after": [
     {"quest": "twelve_hundred_tall", "lines": [
-      "Your shadows agreed. I checked the zip line. Different question.",
-      "The tower kept its height. You supplied the missing unit."
+      "Your shadows agreed about the tower. Now I'm checking the zip line, which is another job.",
+      "The number on the tower was fine. It was only missing its unit, and you found it."
     ]},
     {"quest": "the_goat_ate_the_small_print", "lines": [
-      "You put 'results may vary' back. I've seen the results. They do.",
-      "Checked the fine print you mended. The cheese now admits to the moon."
+      "You put 'results may vary' back. I've seen the results, and they do vary.",
+      "I checked the fine print you mended. The cheese now admits to the moon."
     ]}
   ],
   "memory_lines": {
-    "gift_liked": "That present was exactly what you said it was. I've told two people. One of them was Fizz.",
-    "gift_disliked": "I've thought about that present. I would not repeat the measurement.",
+    "gift_liked": "That present was exactly what you said it was. I've told two people, and one of them was Fizz.",
+    "gift_disliked": "I've been thinking about that present. Once was enough, but thank you.",
     "quest_done": "You did the work, and you wrote it down. I've kept the page.",
-    "quest_declined": "You said no. Good. A clear answer is worth having.",
-    "quest_ignored": "That job is where you left it. So am I."
+    "quest_declined": "You said no, and that's fine. I like a clear answer.",
+    "quest_ignored": "That job is still here if you want it. So am I."
   },
   "quests": [],
   "stages": {
