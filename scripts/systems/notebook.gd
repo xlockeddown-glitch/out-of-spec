@@ -625,6 +625,13 @@ static func held(farm: Node, player: String) -> Array[Dictionary]:
 		kind[2] = maxf(kind[2], fish["length_cm"])
 	for id: String in catch_of:
 		_hold(out, "fish:" + id, catch_of[id][0], catch_of[id][1], "Yours. Longest %s cm" % SP811.number(catch_of[id][2], 1))
+	# Different stones can share a label. Use the first pouch position for the picture.
+	var pouch := Gems.pouch(farm, player)
+	var stones: Dictionary = {}
+	for index: int in pouch.size():
+		stones.get_or_add(pouch[index].gem, []).append(index)
+	for gem: String in stones:
+		_hold(out, "gem:%d" % stones[gem][0], Gems.rough(gem), stones[gem].size(), "In your gem pouch")
 	var dishes: Dictionary = farm.dishes_held.get(player, {})
 	for id: String in dishes:
 		_hold(out, "dish:" + id, Cooking.dish_name(id), int(dishes[id]), "Yours, ready to eat")
