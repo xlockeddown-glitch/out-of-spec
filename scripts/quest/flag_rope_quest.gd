@@ -67,8 +67,10 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			if act != "answer" or arg not in [SHORT, LONG, COUNT] or row.found & BOTH != BOTH:
 				return no
 		"why":
-			if act != "answer" or arg < 0:
+			if act != "answer":
 				return no
+			if arg < 0:
+				return line("negative")
 		"worked":
 			return "" if act == "choose" and arg in PICKS else no
 		_:
@@ -99,7 +101,7 @@ func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 	return {"row": row, "line": line("tied_" + pick)}
 
 static func _chat(page: Node) -> void:
-	page.tree_exited.connect(ConversationUI.open_for.bind(page.get_parent(), EchoCase.NANA), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	page.tree_exited.connect(Callable(page.get_parent(), &"_talk_to_nana"), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	page.queue_free()
 
 static func card(row: Dictionary, home: bool = false) -> Dictionary:
@@ -140,5 +142,5 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 		"tied":
 			page.lines = [line("tied_" + row.pick), line("close")]
 	if row.found & HINT:
-		page.lines[0] = hint(row.value)
+		page.lines.push_front(hint(row.value))
 	return page

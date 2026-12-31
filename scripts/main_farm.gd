@@ -2034,19 +2034,23 @@ func _use_echo(what: String) -> void:
 			if FlagRopeQuest.offered(GameState) and GameState.side_state[FlagRopeQuest.ID].stage == "":
 				SideCardUI.open_for(self, FlagRopeQuest.ID, FlagRopeQuest.card.bind(true))
 				return
-			var words: String = EchoCase.said_today(GameClock.get_day_index())
-			if GameState.quest_state.has(TuneQuest.ID):
-				var stage: String = GameState.side_state[TuneQuest.ID].stage
-				if stage == "":
-					var reply: Variant = await FarmCommands.request(&"side_step", [TuneQuest.ID, "talk"])
-					if not is_inside_tree():
-						return
-					words = WellUI.said_by(reply)
-				else:
-					# Her day's words still follow, as they did before the quest.
-					_hud.push_log(TuneQuest.line("stir" if stage == "played" else "knees"))
-			_hud.push_log(words)
-			ConversationUI.open_for(self, EchoCase.NANA)
+			_talk_to_nana()
+
+
+func _talk_to_nana() -> void:
+	var words: String = EchoCase.said_today(GameClock.get_day_index())
+	if GameState.quest_state.has(TuneQuest.ID):
+		var stage: String = GameState.side_state[TuneQuest.ID].stage
+		if stage == "":
+			var reply: Variant = await FarmCommands.request(&"side_step", [TuneQuest.ID, "talk"])
+			if not is_inside_tree():
+				return
+			words = WellUI.said_by(reply)
+		else:
+			# Her day's words still follow, as they did before the quest.
+			_hud.push_log(TuneQuest.line("stir" if stage == "played" else "knees"))
+	_hud.push_log(words)
+	ConversationUI.open_for(self, EchoCase.NANA)
 
 
 func _echo_hint() -> String:

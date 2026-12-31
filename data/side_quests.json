@@ -667,6 +667,7 @@
       "reason": "Steel shrinks in the cold. The tape read {length} m over a shorter distance.",
       "example": "At {example} degrees colder, a {length} m tape is {loss} mm short.",
       "work": "From {warm} °C to {cold} °C is a drop of {drop} degrees. How many millimeters short was the tape?",
+      "negative": "The cold tape did come up short, so please enter a number above zero.",
       "low": "That's too little. Count how many times the drop in the example fits into the full drop.",
       "high": "That's too much. The example already covers {example} degrees. Count how many groups of {example} fit in {drop}.",
       "result": "The tape was {mm} mm short. The red stretch spans {actual} m, so the {length} m rope has {slack} cm to spare.",
