@@ -355,7 +355,6 @@
         { "level": 60, "text": "You can mine clear ice, citrine and vug crystals." },
         { "level": 99, "text": "You can mine the glacial crystal deposit." } ] },
     { "id": "building", "display_name": "Building", "scope": "player", "group": "Field", "training": [
-        { "min_level": 1, "xp": 4, "source": "lay_brick" },
         { "min_level": 1, "xp": 8, "source": "build_fence" },
         { "min_level": 4, "xp": 10, "source": "place_structure" },
         { "min_level": 8, "xp": 8, "source": "build_path" },
