@@ -33,15 +33,15 @@
   "kestrel": {
     "fish": "Hard to pack. I see why you brought the book.",
     "animals": "Good eye for company. Yours, I mean.",
-    "colony": "Someone kept it. That tells me more than the price.",
-    "tarantulas": "I would check the latch twice. It would check it three times.",
+    "colony": "Somebody kept that for years. It must have mattered to them.",
+    "tarantulas": "I would check the latch twice. I expect it would check three times.",
     "remember": "I remember that one. The case was open here.",
     "favorite": "animals:pair",
     "reply": "One rabbit eats while the other keeps watch. Then they trade. Sit down. I can watch the case for both of us.",
     "things": {
       "fish:gilded_koi": "Gilded. Good of them to say so up front.",
       "animals:tortoise": "Travels with a hard case. Sensible.",
-      "colony:cat": "One look and the order changes. A good customer.",
+      "colony:cat": "The cat turned up and they changed the order. I would have done the same.",
       "tarantulas:orbital_silk_spinner": "Very fine packing thread. Try getting it off your fingers."
     }
   },
@@ -50,7 +50,7 @@
     "animals": "Do you think it would like to press a button? A spare one, of course.",
     "colony": "I wonder what happens if we... Right. Just looking.",
     "tarantulas": "I tried drawing how the legs go. I've got a lovely knot.",
-    "remember": "Oh, I know this one! Same result!",
+    "remember": "Oh, I know this one! I like it just as much the second time!",
     "favorite": "animals:chicks",
     "reply": "Three chicks! And if you count them from the other end, three chicks! Oh, stay and do it with me once more.",
     "things": {
@@ -62,9 +62,9 @@
   },
   "roz": {
     "fish": "Where'd you get that? Water! Right. I was going to say water.",
-    "animals": "That face says it knows something about this patch. Or about lunch.",
+    "animals": "That one looks like it knows something about this patch. Or it knows when lunch is.",
     "colony": "You found it! I was going to look there. Well. On that planet.",
-    "tarantulas": "Knows the ground better than me. More boots on it.",
+    "tarantulas": "It must know the ground better than I do. It's got eight feet on it.",
     "remember": "Oh, that one! I could still mark the spot. Near enough.",
     "favorite": "animals:lookout",
     "reply": "A goat up on a rock, sure as anything it picked the best one. That's me in a hat. I like how you got the whole rock in.",
@@ -101,14 +101,14 @@
     "things": {
       "fish:two_moon_loach": "Two moons will give you a fix. Provided you know which is which.",
       "animals:file": "A convoy. I see the one at the back has things in hand.",
-      "colony:tape": "The end of the tape. I mark mine with a bit of tape. Yes, I know.",
+      "colony:tape": "The end of the tape. I mark mine with another bit of tape. Yes, I know.",
       "tarantulas:tin_can_drifter": "Drifting is quite a good way to find out where you were going."
     }
   },
   "nana": {
     "fish": "That turn would put the wool straight off my lap. Lovely.",
     "animals": "There's a face that gets away with things, love. I know the look.",
-    "colony": "Oh, keep that page, love. Little things tell on people.",
+    "colony": "Oh, keep that page, love. You can tell a lot about people from the little things.",
     "tarantulas": "Imagine getting all those sleeves the same length.",
     "remember": "I know that one, love. Go on, let me see.",
     "favorite": "colony:socks",
@@ -136,10 +136,10 @@
     }
   },
   "fizz": {
-    "fish": "Swims straight out of the box! We do recommend water!",
+    "fish": "It swims straight out of the box! We do recommend water!",
     "animals": "Look at that face! Would it sit for a picture with a product?",
     "colony": "Gently used! You can tell by how much of it there still is!",
-    "tarantulas": "Climbs right out of the box! I'll have to rethink the lid!",
+    "tarantulas": "It climbs right out of the box! I'll have to rethink the lid!",
     "remember": "I know that one! I kept the sketch for the box!",
     "favorite": "colony:tape",
     "reply": "They lost the end of the tape too! I thought it was just me! Here, I made a little tab that folds over. You get the first one!",
@@ -155,14 +155,14 @@
     "animals": "A lively load. I'd weigh the basket empty first.",
     "colony": "Worth keeping. You can't go back and ask the person.",
     "tarantulas": "I'd give it the bench. I can wait.",
-    "remember": "I remember that one. Stands up to a second look.",
+    "remember": "I remember that one. I'm glad of a second look.",
     "favorite": "colony:ladder",
     "reply": "Longer ladder or shorter ceiling. They left both on the list until they knew. I'd have liked to work with them. And you.",
     "things": {
       "fish:clear_icefish": "Clear ice. I'd still check the water.",
       "animals:chicks": "Count the beaks. Divide the feet by two. Agreed?",
       "colony:decor_gauge_block_set": "For display. Good. Saves me asking when they were last checked.",
-      "tarantulas:curlyhair": "A poor choice for a straightedge. A good choice for company."
+      "tarantulas:curlyhair": "No good as a straightedge. I'd still have it on the bench."
     }
   },
   "pru": {
@@ -185,7 +185,7 @@
     "animals": "That one can come down to the water. I'll keep an eye out.",
     "colony": "I'd have put that in lost property. Better in your book.",
     "tarantulas": "All feet on the ground, please. Yes, all of them.",
-    "remember": "I remember that one. Present and correct.",
+    "remember": "I remember that one. Good to see it again.",
     "favorite": "animals:file",
     "reply": "Goats in single file. The last one checking nobody got left behind. I could put my whistle away and sit here with you.",
     "things": {
@@ -196,7 +196,7 @@
     }
   },
   "merritt": {
-    "fish": "Going down. Going up. I do like to see it done smoothly.",
+    "fish": "It goes down and comes up so smoothly. I do like to see that.",
     "animals": "A passenger of that sort may stand by me.",
     "colony": "Left in the car, I'd have kept it for years. Just in case.",
     "tarantulas": "Please have all feet clear of the doors. Take your time.",
