@@ -73,7 +73,7 @@ func test_wrong_answers_and_retries() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
 		if not _read(farm, who):
 			return "Missing check card."
-		var misses := {Q.ROCK: "solid", Q.MASS: "same", 49.0: "earth_hint", 18.24: "hint", 18.86: "hint"}
+		var misses := {Q.ROCK: "solid", Q.MASS: "same", 49.0: "earth_hint", 49.05: "earth_hint", 18.24: "hint", 18.86: "hint"}
 		for value: float in misses:
 			if value == 49.0 and not farm.side_answer(ID, Q.EARTH).ok:
 				return "Could not explain the card."

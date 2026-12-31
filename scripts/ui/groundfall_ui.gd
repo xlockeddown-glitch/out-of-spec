@@ -147,8 +147,8 @@ func _ready() -> void:
 	_camped_before = GameState.groundfall_stage == "landed"
 	if _camped_before:
 		_say(nearest_person())
-	_fit()
 	_refresh()
+	_fit()
 	_said_step = _card_step()
 	var last: Dictionary = _wrong.get("last", {})
 	_message.text = PlayerText.glue(_hint_text(last.line) if last.get("step", -1) == _card_step() else _opening())
@@ -319,6 +319,8 @@ func _fit() -> void:
 		_said.add_theme_font_size_override(&"font_size", maxi(BODY, ceili(15 / scale)))
 		_panel.custom_minimum_size.x = minf(size.x - 24, 780 / scale)
 	else:
+		if _said:
+			_said.add_theme_font_size_override(&"font_size", BODY)
 		_panel.custom_minimum_size.x = minf(size.x, 1144.0) - 24.0
 	# The body gets the height it needs, up to what the screen has left beside the title and footer.
 	_scroll.custom_minimum_size.y = 0.0

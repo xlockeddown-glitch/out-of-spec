@@ -87,7 +87,7 @@ func read(_farm: Node, row: Dictionary, _thing: int) -> Dictionary:
 static func hint(value: float) -> String:
 	if value < 0:
 		return line("solid" if value == ROCK else "same")
-	return line("earth_hint" if value == roundf(torque(tune().earth_mps2)) else "hint")
+	return line("earth_hint" if absf(value - torque(tune().earth_mps2)) <= tune().tolerance_nm else "hint")
 
 func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	var cause: bool = row.stage == "hung"
