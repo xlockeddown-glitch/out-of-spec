@@ -648,3 +648,10 @@ func test_pims_map_stays_in_olympus_after_the_ship() -> String:
 		if QuestGuide.place_of(PimMapQuest.ID, step) != ("quill_ship" if step == "asked" else "olympus_pad"):
 			return "Lost the way at " + step
 	return ""
+
+
+func test_glow_uses_the_shuttle_for_both_moons() -> String:
+	for step: String in GlowQuest.STAGES:
+		if QuestGuide.place_of(GlowQuest.ID, step) != "shuttle_terminal":
+			return "Missing shuttle directions for " + step
+	return ""

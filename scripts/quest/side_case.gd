@@ -13,6 +13,7 @@ static var KEYS: Array[String] = [
 	"pims_big_tunnel",
 	"the_frostline_clock",
 	"a_hands_width",
+	"thousand_year_glow",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -34,6 +35,7 @@ static var RULES: Dictionary = {
 	"nana_says_its_in_tune": preload("res://scripts/quest/tune_quest.gd"),
 	"pims_big_tunnel": preload("res://scripts/quest/pim_map_quest.gd"),
 	"a_hands_width": preload("res://scripts/quest/flag_rope_quest.gd"),
+	"thousand_year_glow": preload("res://scripts/quest/glow_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

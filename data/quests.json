@@ -2611,6 +2611,27 @@
           "check": "side_stage", "quest": "a_hands_width", "is": ["tied"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I can see the flags in all that snow. Come by for tea when you're home."}
+      },
+      {
+      "id": "thousand_year_glow", "kind": "story", "giver": "fizz", "title": "Glows for a Thousand Years", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nine_out_of_ten", "lab_gate": "expedition_permit"},
+      "offer": {"when": "always"},
+      "offer_line": "The crew at Frostline Base says my lamps are dim. Could you come to Ta-Dah and see what I put on the box?",
+      "steps": [
+        {"id": "asked", "text": "Talk to Fizz at his stand in Ta-Dah.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["asked", "read", "clean", "halved", "lasts", "boxed"]},
+        {"id": "read", "text": "Read the tube and meter by the green lamps south of the dock at Frostline Base.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["read", "clean", "halved", "lasts", "boxed"]},
+        {"id": "clean", "text": "Find how much light comes from the lamp alone.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["clean", "halved", "lasts", "boxed"]},
+        {"id": "halved", "text": "Work out how many years it takes the lamp to get half as bright.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["halved", "lasts", "boxed"]},
+        {"id": "lasts", "text": "Find how many more years the lamp can light the path.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["lasts", "boxed"]},
+        {"id": "boxed", "text": "Choose a new line for Fizz's box over the radio.",
+          "check": "side_stage", "quest": "thousand_year_glow", "is": ["boxed"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put your line on the front! Thanks for helping me get every word right."}
     }
   ],
   "keepsakes": [
