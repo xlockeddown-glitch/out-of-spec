@@ -148,6 +148,22 @@ func test_wrong_place_at_each_stage() -> String:
 		return "Chose from out of reach." if farm.side_choose(ID, "pair").ok else "")
 
 
+func test_no_work_while_asleep_or_travelling() -> String:
+	return _solo(func(farm: Node) -> String:
+		_base(farm, HOST)
+		if not FarStop.at(farm, HOST, Clock.ZONE, FrostlineClock.AT):
+			return "Could not reach the clock."
+		farm._campers[HOST] = true
+		farm._beds().in_bed.append(HOST)
+		var asleep: bool = FarStop.at(farm, HOST, Clock.ZONE, FrostlineClock.AT)
+		farm._campers.erase(HOST)
+		farm._beds().in_bed.erase(HOST)
+		farm._in_transit[HOST] = 1
+		var travelling: bool = FarStop.at(farm, HOST, Clock.ZONE, FrostlineClock.AT)
+		farm._in_transit.erase(HOST)
+		return "Worked in bed or between two places." if asleep or travelling else "")
+
+
 func test_save_in_the_middle_and_load_an_old_save() -> String:
 	return _solo(func(farm: Node) -> String:
 		if not _reach_trip(farm) or not farm.side_answer(ID, 38.0).ok:
