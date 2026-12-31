@@ -62,14 +62,16 @@ func _ready() -> void:
 	_picture.clip_contents = true
 	_picture.draw.connect(_paint)
 	column.add_child(_picture)
-	words = PlanBoardUI._label("", ScopeTheme.INK, 28)
-	words.custom_minimum_size.y = 88  # Two lines, so that the picture never moves.
+	words = PlanBoardUI._label("", ScopeTheme.INK, 42 if PhoneZoom.key_height() > 0.0 else 28)
+	words.custom_minimum_size.y = 128 if PhoneZoom.key_height() > 0.0 else 88  # Two lines, so that the picture never moves.
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	column.add_child(words)
 	skip = PlanBoardUI._button(ElevatorTop.line("skip"))
 	skip.theme_type_variation = ScopeTheme.PHONE_KEY
-	skip.custom_minimum_size = Vector2(200, 46)
+	skip.custom_minimum_size = Vector2(200, maxf(46.0, PhoneZoom.key_height()))
+	if PhoneZoom.key_height() > 0.0:
+		skip.add_theme_font_size_override(&"font_size", 42)
 	skip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	skip.pressed.connect(_skip)
 	# The only button: no arrow, stick or Tab reaches what lies under the picture.

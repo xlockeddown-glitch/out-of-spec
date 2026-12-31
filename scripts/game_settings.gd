@@ -363,6 +363,7 @@ class ScreenKeys extends Node:
 		_hear_windows_under(get_parent())
 		(get_parent() as Window).size_changed.connect(_on_resized)
 		_on_resized()  # the window may have changed since start_screen()
+		add_child(PhoneZoom.new())
 
 	func _on_resized() -> void:
 		GameSettings.screen.fit_shape()

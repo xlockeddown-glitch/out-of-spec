@@ -240,9 +240,14 @@ const LINES: Array[String] = [
 ]
 
 
+# A farm seed whose fifth cast here would hook a boot instead of a fish.
+const BOOT_SEED: int = 490991
+
+
 func test_pim_only_after_a_catch_once_per_day() -> String:
 	var yard := Yard.new()
 	return await Deep.Book.new()._on_a_new_farm(func() -> String:
+		GameState.world_seed = BOOT_SEED
 		GameState.side_state[Q.ID].stage = "found"
 		GameState.second_state = {SomewhereCase.KEY: {"choice": "stay"}}
 		GameState.player_skill_xp[ME] = {Fishing.SKILL: GameState.xp_for_level(8)}
@@ -264,6 +269,7 @@ func _talk(yard: Yard) -> String:
 		var nook: String = str(Q.daily_nook(GameState, day))
 		FarmCommands.answered.emit(&"fish_reel", [0], {"ok": false, "spot": POOL})
 		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": "seep_pool"})
+		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "junk": "An old boot. Just your size."})
 		room.use(nook)
 		if hall._hint.text != Q.line("stay"):
 			problems.append("Pim heard a fish without a gallery catch today.")
@@ -276,6 +282,8 @@ func _talk(yard: Yard) -> String:
 			GameState._fish_last_bite.erase(ME)
 			# As if one just slipped off, so the sixth cast can't.
 			GameState.action_counts.get_or_add(ME, {})["fish_last_escape"] = {"count": GameState.action_count("fish_cast", ME), "xp": 0}
+			# As if a boot just came up, so this cast is a fish: two boots never come in a row.
+			GameState._angling.get_or_add(ME, {"spot": POOL})["last"] = "junk"
 			var bite: Variant = await FarmCommands.request(&"fish_bite", [POOL])
 			if not bite is Dictionary or not bite.get("ok", false):
 				problems.append("No gallery bite for Pim. %s" % [bite])
