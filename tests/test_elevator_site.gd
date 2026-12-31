@@ -330,7 +330,7 @@ func _room_problem(scene: WalkAreaScene, texts: Array[String]) -> String:
 		if station == "gate" and not scene._hint.text.contains("OUT OF ORDER SINCE THURSDAY"):
 			return "The gate says the card's words."
 		if station == "gauge" and not scene._hint.text.contains("TOP"):
-			return "The needle has stopped at TOP."
+			return "The needle is stuck at TOP."
 	var paths: Array[String] = []
 	scene.change_scene = func(path: String) -> void: paths.append(path)
 	if lobby:

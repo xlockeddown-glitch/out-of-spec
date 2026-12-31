@@ -572,14 +572,14 @@ func _untrue(words: String, value: float, sums: Dictionary[String, float], floor
 	# Words, and the number they speak of.
 	var about: Dictionary[String, float] = {
 		"twice the canyon": 2.0 * top,
-		"One of them is already inside the other": top + last,
-		"That's what we have": last,
-		"Above what": top - last,
-		"the last stretch on top of the top": top + (top - last),
+		"You added the two together": top + last,
+		"That's how high the car goes now": last,
+		"That's how far it is above Floor 5": top - last,
+		"the last stretch to the whole length": top + (top - last),
 	}
 	if not sums.is_empty():
-		about.merge({ "That strip has two sides": sums["earth"], "Nine percent of what's left": sums["straight"],
-			"Turn it over": sums["flipped"], "You gave it more": sums["wrong_way"] })
+		about.merge({ "You used the Earth side": sums["earth"], "You took nine percent of what you started with": sums["straight"],
+			"the wrong way round": sums["flipped"], "You added it on": sums["wrong_way"] })
 	var said: int = 0
 	for phrase: String in about:
 		if words.contains(phrase):

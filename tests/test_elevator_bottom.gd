@@ -211,7 +211,7 @@ func test_matching_and_unmatched_sheet() -> String:
 			if _do(&"elevator_match", [wild]).ok or st.matched:
 				return "%d should not match." % wild
 		st.matched = true
-		return "" if again.ok and again.line == "They have met." else "Second match: %s." % again
+		return "" if again.ok and again.line == "You've compared the two barometers." else "Second match: %s." % again
 	)
 
 
