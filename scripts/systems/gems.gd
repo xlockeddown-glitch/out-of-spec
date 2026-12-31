@@ -28,9 +28,18 @@ static func picture(gem: String) -> Texture2D:
 	return load(path) as Texture2D if ResourceLoader.exists(path) else null
 
 
-static func thumbnail(gem: String, side: float) -> TextureRect:
+## What a player's stone looks like on every screen. It follows the name they gave it, right or wrong.
+## Before that, gems with the same rough name share one picture, so it never says which gem this is.
+static func picture_of(row: Dictionary) -> Texture2D:
+	if row.has("named"):
+		return picture(row.named)
+	var shared: String = _data.shared_icons.get(rough(row.gem), "")
+	return load(shared) as Texture2D if shared != "" else picture(row.gem)
+
+
+static func thumbnail(row: Dictionary, side: float) -> TextureRect:
 	var art := TextureRect.new()
-	art.texture = picture(gem)
+	art.texture = picture_of(row)
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.custom_minimum_size = Vector2.ONE * side
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -170,7 +179,7 @@ static func show_notice(words: String, tree: SceneTree) -> void:
 		var line := HBoxContainer.new()
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_theme_constant_override(&"separation", 12)
-		line.add_child(thumbnail(stones.back().gem, 96))
+		line.add_child(thumbnail(stones.back(), 96))
 		line.add_child(label)
 		card.add_child(line)
 	else:

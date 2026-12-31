@@ -336,7 +336,7 @@ func _list_stones() -> void:
 		_seen = Gems.base_stamp(rows[_index]) if _index >= 0 else ""
 	for i: int in rows.size():
 		var button := _button(_list, "stone:%d" % i, "%s\n%s" % [Gems.label(rows[i]), Gems.carats(rows[i])], _pick.bind(i))
-		button.icon = Gems.picture(rows[i].gem)
+		button.icon = Gems.picture_of(rows[i])
 		button.add_theme_constant_override(&"h_separation", 10)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -420,7 +420,7 @@ func _update() -> void:
 	_last_cal_day = GameState.get_sensor(Refractometer.ID).last_cal_day
 	_calibrated.text = PlayerText.glue(Refractometer.calibrated_text(GameState))
 	# One step of slack, so the screen doesn't ask for a closer line than anyone can set.
-	var on_edge: bool = filled and absf(_view.line - edge) <= 1.0
+	var on_edge: bool = filled and Refractometer.well_aimed(_view.line, edge)
 	var any: bool = false
 	for gem: String in _gems:
 		var fits: bool = filled and Refractometer.fits(gem, _view.line)

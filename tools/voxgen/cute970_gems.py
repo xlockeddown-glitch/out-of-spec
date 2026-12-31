@@ -1,4 +1,5 @@
 """Rough gemstones. The display face looks along +Z. Ten units make one meter."""
+import sys
 from math import cos, pi, sin, tau
 
 import numpy as np
@@ -607,9 +608,78 @@ def emberheart(m):
         m.grid(p[3:5]+Z*.003, c[3:5], -Z, "glow", closed=False)
 
 
+def green(m):
+    """What any unnamed green stone looks like: soft leaf-green facets in half a gray shell.
+    It is a lump of its own, so it hints at no one gem."""
+    axis = unit(A([.52, .80, .42]))
+    side = unit(np.cross(axis, Z))
+    front = np.cross(side, axis)
+    b = angles(64)
+
+    def way(polar):
+        ring = side*np.cos(b)[:, None] + front*np.sin(b)[:, None]
+        return axis*np.cos(polar)[..., None] + ring*np.sin(polar)[..., None]
+
+    # Planes that share a high power meet in a rounded edge, as on a sucked sweet.
+    cuts = [(.38, .55, .74, .80), (.93, .26, .26, .97), (-.28, .86, .42, .87), (.12, -.10, .99, .83),
+            (.70, -.35, .62, .90), (.60, .78, -.17, .95), (-.72, .20, .66, .90), (-.35, -.62, .70, .86),
+            (.02, .98, -.20, .92), (-.90, .43, -.05, .98), (.30, -.92, .25, .84), (.72, .05, -.69, .88),
+            (-.2, .3, -.93, .84), (-.8, -.6, 0, .95)]
+    normals = unit(A([c[:3] for c in cuts]))
+    reach = A([c[3] for c in cuts])
+
+    def lump(d, power):
+        near = np.maximum(d @ normals.T, 0)/reach
+        return (near**power).sum(-1)**(-1/power), np.sort(near, -1)
+
+    t = np.linspace(0, 1, 33)[:, None]
+    d = way(np.broadcast_to(t*1.95, (33, 64)))
+    r, near = lump(d, 26)
+    p = d*r[..., None]
+    x, y, z = np.moveaxis(p, -1, 0)
+    edge = np.exp(-(near[..., -1]-near[..., -2])/.05)
+    # Each facet looks into a different depth of the stone.
+    tone = A([.02, .13, -.03, .06, -.06, .10, .10, -.10, .16, .04, -.12, -.02, 0, 0])
+    share = (np.maximum(d @ normals.T, 0)/reach)**40
+    facet = (share*tone).sum(-1)/share.sum(-1)
+    # Light pools low in the stone, opposite the lamp, as it does in clear crystal.
+    pool = np.exp(-((x-.50)**2+(y+.10)**2)/.13)
+    # Folded veils, like smoke caught in glass, with a few pale threads along them.
+    fold = 6.5*x-8*y+3*z+1.7*np.sin(3.4*y+2.6*x)+.7*np.sin(9*x+4*z)
+    veil = np.sin(fold)
+    value = (.33+.14*y+1.15*facet+.31*pool+.25*edge+.10*veil+.13*np.maximum(veil, 0)**9
+             +.05*grain(p)+m.rng.normal(0, .014, x.shape))
+    c = ramp("#123F1E #2A7526 #4FAE35 #98DF5C #F4FFC2", value)
+    m.grid(p, c, A([0, 0, 0]))
+
+    # The shell is thick at its broken lip and turns in to meet the crystal.
+    lip = 1.40+.13*np.sin(3*b+.6)+.07*np.sin(7*b+2)+.035*np.sin(13*b)
+    s = A([0, .05, .13, .23, .34, .46, .58, .70, .81, .90, .96, 1, 1, 1])[:, None]
+    d = way(pi-(pi-lip)*s)
+    r, near = lump(d, 9)
+    g = grain(d*1.3)
+    thick = np.r_[np.full(10, .15), .14, .105, .05, -.03][:, None]
+    p = d*(r+thick+.055*g*(s < 1))[..., None]
+    p[..., 1] = np.maximum(p[..., 1], -.84)
+    value = .43+.22*g+.16*d[..., 1]+m.rng.normal(0, .06, g.shape)
+    value[10:12] += .24
+    value[12:] -= .10
+    m.grid(p, ramp("#3B3947 #6A6878 #9D9AA8 #CBC8D0 #F6F1F2", value), A([0, 0, 0]), "cloth")
+
+
+# Pictures for a rough name that several gems share. Only tools/gem_cards.gd reads these models,
+# so they stay out of the game's own art.
+SHARED = OUT.parents[1] / ".godot" / "shared_gems"
+
 if __name__ == "__main__":
+    # Give names to build only those, such as: python cute970_gems.py green
     for build in (ruby, star_sapphire, emerald, opal, alexandrite, watermelon_tourmaline, cats_eye,
-                  peridot, dustrose, frostlight, duskglass, tidestone, emberheart, ringlight):
+                  peridot, dustrose, frostlight, duskglass, tidestone, emberheart, ringlight, green):
+        if sys.argv[1:] and build.__name__ not in sys.argv[1:]:
+            continue
         stone = Stone("gem_rough_" + build.__name__)
         build(stone)
         stone.save()
+        if build is green:
+            SHARED.mkdir(parents=True, exist_ok=True)
+            (OUT / (stone.name + ".glb")).replace(SHARED / "rough_green.glb")

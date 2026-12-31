@@ -54,6 +54,11 @@ static func on_edge(line: int, at: float) -> bool:
 	return absf(line - at) <= num("line_off") + 0.0001
 
 
+## Close enough to the edge that a line which fits no gem is the instrument's fault, not the player's.
+static func well_aimed(line: int, at: float) -> bool:
+	return absf(line - at) <= num("aim_off") + 0.0001
+
+
 ## "1.654", from thousandths.
 static func said(thousandths: int) -> String:
 	return SP811.number(thousandths / 1000.0, 3)
@@ -100,11 +105,14 @@ static func name_gem(farm: Node, who: String, index: int, row_seen: String, gem:
 	var row: Dictionary = rows[index]
 	if not gem in lookalikes(row.gem):
 		return NOT_LIKE
-	if not on_edge(line, edge(farm, index_of(row))):
+	var at: float = edge(farm, index_of(row))
+	if not on_edge(line, at):
 		return NOT_ON_EDGE
 	if not fits(gem, line):
-		# No gem on this chart fits, so the player needs to hear about calibrating, not to try another one.
-		return NOT_IN_RANGE if lookalikes(row.gem).any(func(id: String) -> bool: return fits(id, line)) else NO_MATCH
+		if lookalikes(row.gem).any(func(id: String) -> bool: return fits(id, line)):
+			return NOT_IN_RANGE
+		# No gem on this chart fits. Blame the instrument only when the line is really on the edge.
+		return NO_MATCH if well_aimed(line, at) else NOT_ON_EDGE
 	row["named"] = gem
 	farm.gem_pouch_changed.emit()
 	return ""

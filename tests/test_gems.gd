@@ -45,6 +45,19 @@ func test_data_is_sound() -> String:
 		return "The fourteen gems are wrong: %s" % [gems.keys()]
 	var places: Dictionary = {}
 	var art: Dictionary = {}
+	var kinds: Dictionary = {}
+	for id: String in gems:
+		kinds[gems[id].rough] = kinds.get(gems[id].rough, 0) + 1
+	for words: String in kinds:
+		var shared: String = Gems.data().shared_icons.get(words, "")
+		if (kinds[words] > 1) != (shared != ""):
+			return "%s must have a shared picture only if several gems use the name." % words
+		if shared != "":
+			art[shared] = true
+			if not load(shared) is Texture2D:
+				return "%s has no shared picture." % words
+	if not kinds.has_all(Gems.data().shared_icons.keys()):
+		return "A shared picture is for a rough name no gem has."
 	for id: String in gems:
 		for path: String in [gems[id].model, gems[id].icon]:
 			if art.has(path) or not ResourceLoader.exists(path):
@@ -269,9 +282,13 @@ func test_finds_count_each_kind_of_stone() -> String:
 		problem = "Two stones of one kind are not one row of two: %s" % [rows]
 	gs.gem_state = {ME: {"stones": [_stone("emerald"), _stone("peridot")]}}
 	rows = Notebook.held(gs, ME).filter(func(item: Dictionary) -> bool: return item.id.begins_with("gem:"))
+	if problem == "" and (rows.size() != 1 or rows[0].count != "2"):
+		problem = "Two rough green stones must be one row, or the rows say they are different gems: %s" % [rows]
+	gs.gem_state = {ME: {"stones": [_stone("emerald"), _stone("ruby")]}}
+	rows = Notebook.held(gs, ME).filter(func(item: Dictionary) -> bool: return item.id.begins_with("gem:"))
 	if problem == "" and rows.size() != 2:
-		problem = "An emerald and a peridot must be two rows: %s" % [rows]
-	if problem == "" and (str(rows).containsn("emerald") or str(rows).containsn("peridot")):
+		problem = "A green stone and a red stone must be two rows: %s" % [rows]
+	if problem == "" and (str(rows).containsn("emerald") or str(rows).containsn("ruby")):
 		problem = "A row shows a gem's real name: %s" % [rows]
 	gs.free()
 	return problem

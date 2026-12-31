@@ -170,18 +170,99 @@ func test_named_stones_are_listed_by_the_given_name_alone() -> String:
 		return "")
 
 
-func test_a_named_stones_picture_follows_the_given_name() -> String:
-	var kept: Array = [GameState.gem_state.duplicate(true), GameState._gem_seen]
-	GameState.gem_state = {GameState.local_player_id: {"stones": [_stone("peridot").merged({"named": "tidestone"})]}}
+func test_a_line_a_little_off_the_edge_is_not_the_instruments_fault() -> String:
+	return _with(func(gs: GameStateScript) -> String:
+		var row: Dictionary = _hold(gs, _stone_between("ruby", 1770, 1770))
+		gs.get_sensor(Refractometer.ID).error = 0.0
+		gs.get_sensor(Refractometer.ID).reference_offset = 0.0
+		if _line(gs, row) != 1770:
+			return "The ruby's edge is at %d." % _line(gs, row)
+		for line: int in [1772, 1773]:
+			var said: String = _name(gs, row, "ruby", line)
+			if said != Refractometer.NOT_ON_EDGE or row.has("named"):
+				return "A line at %d was answered '%s'." % [line, said]
+		# Now the instrument is off, so a line on the edge fits no gem and a line past it is still misplaced.
+		gs.get_sensor(Refractometer.ID).error = 0.004
+		for case: Array in [[1773, Refractometer.NO_MATCH], [1774, Refractometer.NO_MATCH], [1775, Refractometer.NO_MATCH],
+				[1772, Refractometer.NOT_ON_EDGE], [1776, Refractometer.NOT_ON_EDGE]]:
+			var said: String = _name(gs, row, "ruby", case[0])
+			if said != case[1] or row.has("named"):
+				return "With the edge at 1774, a line at %d was answered '%s'." % [case[0], said]
+		return "")
+
+
+## The picture of the pouch's one stone on every screen that draws it.
+func _pictures(row: Dictionary) -> Dictionary:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	GameState.gem_state = {GameState.local_player_id: {"stones": [row]}}
+	var out: Dictionary = {}
+	var buyer: Node = BuyerPage.new()
+	buyer.buyer = "diner"
+	root.add_child(buyer)
+	buyer._turn(false, 0, true)
+	await _wait(2)
+	out["the buyer"] = _stone_art(buyer)
+	buyer.free()
+	var page: RefractometerUI = _open()
+	await _wait(2)
+	out["the refractometer"] = page._stones[0].icon
+	page.free()
 	var roll := ToolRollUI.new()
-	var node: Control = roll._icon_node({"id": "gem:0", "name": "Tidestone", "icon": ""})
-	var shown: TextureRect = node.find_children("*", "TextureRect", true, false)[0]
-	var problem: String = "" if shown.texture == Gems.picture("tidestone") else "The picture gives away the true gem."
-	node.free()
+	for item: Dictionary in Notebook.held(GameState, GameState.local_player_id):
+		if item.id.begins_with("gem:"):
+			var node: Control = roll._icon_node(item)
+			out["Finds"] = _stone_art(node)
+			node.free()
 	roll.free()
-	GameState.gem_state = kept[0]
-	GameState._gem_seen = kept[1]
-	return problem
+	Gems.show_notice("You found a stone.", root.get_tree())
+	var notice: Node = root.get_tree().get_nodes_in_group(&"gem_notice").back()
+	out["the notice"] = _stone_art(notice)
+	notice.free()
+	return out
+
+
+## The one gem picture under `node`, or null if there is none or more than one.
+func _stone_art(node: Node) -> Texture2D:
+	var found: Array = node.find_children("*", "TextureRect", true, false).map(func(art: TextureRect) -> Texture2D: return art.texture) \
+		.filter(func(art: Texture2D) -> bool: return art != null and art.resource_path.contains("/ui/gems/"))
+	return found[0] if found.size() == 1 else null
+
+
+func _picture_problem(row: Dictionary, path: String) -> String:
+	var shown: Dictionary = await _pictures(row)
+	if shown.size() != 4:
+		return "Only these screens drew the stone: %s." % [shown.keys()]
+	var wrong: Array[String] = []
+	for place: String in shown:
+		var seen: String = "nothing" if shown[place] == null else shown[place].resource_path
+		if seen != path:
+			wrong.append("%s shows %s" % [place, seen.get_file()])
+	return "" if wrong.is_empty() else "A %s named '%s' must show %s, but %s." % [row.gem, row.get("named", ""), path.get_file(), ", ".join(wrong)]
+
+
+func test_unnamed_stones_that_look_alike_share_one_picture_everywhere() -> String:
+	return await _screens(func(root: Window, _who: String, device: String) -> String:
+		# The size and the device change nothing about which picture is used.
+		if device != "keyboard" or root.size.x != 1280:
+			return ""
+		var green: Array[String] = Refractometer.lookalikes("emerald")
+		if green != ["emerald", "alexandrite", "peridot", "tidestone"]:
+			return "The green stones are %s." % [green]
+		var problems: Array[String] = []
+		for gem: String in green + (["ruby"] as Array[String]):
+			var path: String = "res://assets/ui/gems/rough_%s.png" % ("green" if gem in green else gem)
+			problems.append(await _picture_problem(_stone(gem), path))
+		return "\n".join(problems.filter(func(line: String) -> bool: return line != "")))
+
+
+func test_a_named_stone_shows_its_given_names_picture_everywhere() -> String:
+	return await _screens(func(root: Window, _who: String, device: String) -> String:
+		if device != "keyboard" or root.size.x != 1280:
+			return ""
+		var problems: Array[String] = []
+		for pair: Array in [["tidestone", "tidestone"], ["peridot", "tidestone"], ["emerald", "alexandrite"], ["ruby", "ruby"]]:
+			problems.append(await _picture_problem(_stone(pair[0]).merged({"named": pair[1]}), Gems.data().gems[pair[1]].icon))
+		return "\n".join(problems.filter(func(line: String) -> bool: return line != "")))
 
 
 func test_shift_tab_goes_back_and_a_wrong_reading_keeps_its_advice() -> String:

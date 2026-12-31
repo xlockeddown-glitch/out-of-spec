@@ -1,5 +1,5 @@
 {
-	"_about": "Rough gem stones. Each gem's rough model and icon are named here, in model and icon.",
+	"_about": "Rough gem stones. Each gem's rough model and icon are named here, in model and icon. shared_icons has the picture an unnamed stone gets when several gems share its rough name, so the picture does not say which gem it is.",
 	"seam_chance_pct": 12,
 	"pocket_chance_pct": 25,
 	"carat_tenths_min": 8,
@@ -9,9 +9,12 @@
 	"pouch_limit": 40,
 	"sell_pause_ms": 500,
 	"refractometer": {
-		"_note": "The refractive index scale, in thousandths. line_off is how far the player's line may be from the edge. range_off is what a range allows for rounding. overlap_max is the most two gems with the same rough name may share once range_off is added. Tidestone and peridot are 6 apart, so nothing is shared today.",
+		"_note": "The refractive index scale, in thousandths. line_off is how far the player's line may be from the edge. range_off is what a range allows for rounding. overlap_max is the most two gems with the same rough name may share once range_off is added. aim_off is how close the line must be before a reading that matches no gem is blamed on the instrument. Tidestone and peridot are 6 apart, so nothing is shared today.",
 		"scale_low": 1400, "scale_high": 1810, "glass": 1517,
-		"line_off": 3, "range_off": 1, "overlap_max": 0
+		"line_off": 3, "aim_off": 1, "range_off": 1, "overlap_max": 0
+	},
+	"shared_icons": {
+		"Rough green stone": "res://assets/ui/gems/rough_green.png"
 	},
 	"gems": {
 		"ruby": { "name": "Ruby", "index_low": 1.762, "index_high": 1.770, "named_per_carat": 34, "real": true, "rough": "Rough red stone", "model": "res://assets/voxels_cute/gem_rough_ruby.glb", "icon": "res://assets/ui/gems/rough_ruby.png",
