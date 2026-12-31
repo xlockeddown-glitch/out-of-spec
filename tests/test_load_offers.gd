@@ -377,6 +377,11 @@ static func _before_dipstick(farm: Node) -> void:
 	farm.side_state["the_well_that_wandered"].merge({"stage": "settled", "pick": "share"}, true)
 
 
+static func _before_wrong_stone(farm: Node) -> void:
+	_before_chet(farm)
+	_done(farm, "calibrating_chet")
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -443,6 +448,7 @@ func _cases() -> Array:
 		["the_honest_dipstick", _before_dipstick, "barrel_stage", "capped"],
 		["nana_says_its_in_tune", _before_tune, "somewhere_stage", "done"],
 		["the_well_that_wandered", _before_patch, "barrel_stage", "capped"],
+		["the_wrong_green_stone", _before_wrong_stone, "chet_stage"],
 	]
 
 

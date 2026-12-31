@@ -2,6 +2,7 @@ class_name SideCardUI
 extends CanvasLayer
 ## describe(row) returns {title, lines, readings: [{name, value, unit}]}.
 ## Add unit for a number or choices: {argument: caption} and action (default side_choose).
+## extra: {caption: Callable(page)} for buttons that send nothing. picture: a texture path.
 
 var _paper: Dictionary = {}
 var quest: String
@@ -125,6 +126,7 @@ class LotGauge extends Control:
 
 var _gauge: LotGauge
 var _pictures: Pictures
+var _picture: TextureRect
 
 func _loaded() -> void:
 	if Structures.Lots.ROWS.has(quest) and not FarmCommands.guest:
@@ -294,6 +296,9 @@ func _refresh() -> void:
 	var action: StringName = card.get("action", &"side_choose")
 	var again: String = card.get("again", "")
 	var shown: Array = [row.stage, action, choices, card.get("unit"), again]
+	var extra: Dictionary = card.get("extra", {})
+	shown.append_array([extra.keys(), card.get("picture", "")])
+	_show_picture(card.get("picture", ""))
 	if card.has("pictures"):
 		shown.append(card.pictures)
 		if shown != _shown:
@@ -351,6 +356,8 @@ func _refresh() -> void:
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
+	for caption: String in extra:
+		_button(_actions, caption, _press_extra.bind(extra[caption]))
 	if card.has("unit"):
 		var entry := FieldPanel.side_by_side(_actions)
 		_number = LineEdit.new()
@@ -384,6 +391,27 @@ func _refresh() -> void:
 			if stop == held or (held_text != "" and stop is Button and (stop as Button).text == held_text):
 				stop.grab_focus()
 		_scroll.set_deferred("scroll_vertical", held_scroll)
+
+func _show_picture(path: String) -> void:
+	if path == "":
+		if _picture:
+			_picture.free()
+			_picture = null
+		return
+	if not _picture:
+		_picture = TextureRect.new()
+		_picture.custom_minimum_size = Vector2(0, 150)
+		_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_lines.get_parent().add_child(_picture)
+		_lines.get_parent().move_child(_picture, _actions.get_index())
+	_picture.texture = load(path)
+
+func _press_extra(call: Callable) -> void:
+	call.call(self)
+	if not is_queued_for_deletion():
+		_refresh()
 
 func _answer() -> void:
 	var text: String = _number.text.strip_edges()

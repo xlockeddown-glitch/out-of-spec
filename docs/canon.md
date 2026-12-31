@@ -157,6 +157,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Nana Says It's in Tune | Nana Bea | All eight tubes agree and play the cave its goodnight tune. |
 | The Well That Wandered | Roz | A jar of wax and boots by Chet's sign, or a new number painted on the well. |
 | The Honest Dipstick | Roz | Edda sits with her new stick. The numbers are unevenly spaced. |
+| The Wrong Green Stone | Dr. Lin | Chet sells gems off a refractometer too, and Dr. Lin keeps a tidestone brooch. |
 | Soup for Two | Chet | Chet keeps the bread, the lemon or the good spoons in the hut. |
 
 ## Status palette

@@ -39,4 +39,6 @@ static func verb(npc_id: String) -> String:
 ## Opens the conversation screen, which also counts the day's talk with the host.
 ## False when refused; the reason goes out on GameState.phone_message.
 static func talk(from: Node, npc_id: String) -> bool:
+	if npc_id == "lin" and WrongStoneQuest.open_lin(from):
+		return true
 	return ConversationUI.open_for(from, npc_id)

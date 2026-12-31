@@ -8,6 +8,17 @@
     "late": "The day has ended. Your choice stands.",
     "reading": "{name}  {value} {unit}"
   },
+  "wrong_stone": {
+    "_note": "Thousandths of refractive index. off is how far too high Chet's instrument reads. names are the stones a player can pick from.",
+    "off": 30,
+    "names": ["tidestone", "peridot", "watermelon_tourmaline", "duskglass", "ringlight"],
+    "sales": [
+      {"buyer": "buyer_lin", "reading": 1677, "sold": "peridot"},
+      {"buyer": "buyer_bram", "reading": 1660, "sold": "peridot"},
+      {"buyer": "buyer_rick", "reading": 1555, "sold": "ringlight"},
+      {"buyer": "buyer_roz", "reading": 1686, "sold": "peridot"}
+    ]
+  },
   "quests": {
     "west_lot": {"title": "West of the Plot", "return": "Take the parcel to the west mailbox."},
     "south_lot": {"title": "Room by the Market", "return": "Take the parcel to the south mailbox."},
@@ -578,6 +589,50 @@
       "read_sign": "Read Chet's sign",
       "sign": "STAY ON YOUR SIDE (UNDERGROUND TOO)",
       "welcome": "STAY ON YOUR SIDE, OR POP ROUND."
+    },
+    "the_wrong_green_stone": {
+      "_note": "[PLACEHOLDER] Buttons and speaker labels.",
+      "title": "The Wrong Green Stone",
+      "intro": "Dr. Lin: I bought this brooch from Chet as a peridot. I have looked at a great many green things, and this shade bothers me.",
+      "ask": "Ask about the brooch",
+      "lend": "Dr. Lin: Take the brooch and my refractometer. I have checked the instrument myself. Please tell me what the stone is.",
+      "reading": "On Dr. Lin's instrument the brooch reads {value}.",
+      "range": "{gem}: {low} to {high}",
+      "which": "Which stone is it?",
+      "outside": "{gem} reads {low} to {high}. The number here is {value}, which is outside that.",
+      "named": "The brooch is a tidestone. Dr. Lin bought it as a peridot.",
+      "after": "Dr. Lin: Then Chet's number is the question. Please test his instrument. I will not guess for him.",
+      "at_radio": "Chet's radio is in the dome.",
+      "block": "You send Chet a glass block to set on his instrument. The block is certified at {glass}, and Chet reads out {shown}.",
+      "chet_block": "Chet: I read every stone off that. I printed the certificate myself.",
+      "off_question": "How far off is Chet's instrument?",
+      "high": "It reads {off} too high",
+      "low": "It reads {off} too low",
+      "unsure": "There is no way to tell",
+      "why_low": "An instrument that reads low would show less than {glass}. It shows {shown}, which is more.",
+      "why_unsure": "The block is certified, so you know its true number. Compare that with what the instrument shows.",
+      "checked": "Chet's instrument reads {off} too high.\nChet: That explains a sale or two. Here is my book.",
+      "example": "Worked example. Dr. Lin: Chet read {read}. Take away {off} to get {true}. That is a tidestone, and he sold it as a peridot.",
+      "done": "{buyer}: the true reading is {true}, so the stone is {gem}.",
+      "sale": "{buyer}: Chet read {read} and sold it as {sold}. Which stone is it really?",
+      "settled": "That sale is already corrected.",
+      "corrected": "All four sales are corrected. Dr. Lin paid peridot money for a tidestone, which is worth less. Bram paid peridot money for a watermelon tourmaline, which is worth more. Rick Stewart has duskglass at nearly the price of a ringlight. Roz Tandy's stone was a peridot all along.",
+      "make_right": "Chet: A good seller makes it right. You tell me how.",
+      "difference": "Pay Dr. Lin the difference. Bram keeps the bargain.",
+      "refund": "Pay Dr. Lin in full. She keeps the stone.",
+      "swap": "Offer all four buyers a swap",
+      "told_difference": "Chet pays Dr. Lin the difference.\nChet: Bram got a fine stone at a fine price. I will take the credit for that.",
+      "told_refund": "Chet pays Dr. Lin back in full, and she keeps the brooch.\nChet: Full refund, stone included. Tell your friends.",
+      "told_swap": "Chet writes to all four buyers. They all write back that they like the stones they have.\nChet: Happy customers. I knew it.",
+      "closing": "Dr. Lin: I am keeping the tidestone. I like it now that I know what it is.",
+      "lens": "Look through the lens",
+      "other_lin": "Talk about something else",
+      "other_chet": "Talk to Chet about something else",
+      "again": "Read from the top",
+      "buyer_lin": "Dr. Lin",
+      "buyer_bram": "Bram",
+      "buyer_rick": "Rick Stewart",
+      "buyer_roz": "Roz Tandy"
     }
   }
 }
