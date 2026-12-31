@@ -185,7 +185,10 @@ func test_solids_and_lights_are_the_ones_from_before() -> String:
 		var was: Array = BEFORE[key]
 		if now[0] != was[0] or now[1] != was[1] or absf(now[2] - was[2]) > 0.02 or absf(now[3] - was[3]) > 0.02:
 			return "%s: the rock's solids are %s, not %s." % [key, now, was.slice(0, 4)]
-		var lights: int = scene.find_children("*", "Light3D", true, false).size()
+		# A side quest's own small lamp comes with its prop, which stays hidden until that quest starts.
+		var lights: int = scene.find_children("*", "Light3D", true, false).filter(func(light: Node) -> bool:
+			var prop: Node = light.get_parent()
+			return not (prop is GeraldPot or prop is OlympusSwing or prop.get_script() == preload("res://scripts/world/glove_rail.gd")) or (prop as Node3D).visible).size()
 		if lights != was[4]:
 			return "%s has %d lights, not %d." % [key, lights, was[4]]
 		return "")

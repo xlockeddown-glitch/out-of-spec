@@ -8,8 +8,11 @@ const CREAM := Color("#fff1ca")
 const GOLD := Color("#ffbf35")
 const PATCHES := [Color("#ea483b"), GOLD, Color("#764dac"), Color("#94d956")]
 
-func _ready() -> void:
+func _init() -> void:
 	name = "CampTank"
+	mesh = RoundKit.made("camp_tank_lean", _build.bind(false, ""))
+
+func _ready() -> void:
 	position = ClaimPatch.ground(AT)
 	rotation_degrees.y = 45
 	add_child(TunnelLook.label(TankQuest.line("sign"), Vector3.UP * 2.0, LavaHubProps.CYAN))

@@ -26,7 +26,7 @@ func _ready() -> void:
 		QuillShip.PAPER, 0.0015, Vector3(90, 180, 0))
 	_card = QuillShip._block(car, Vector3(0.62, 0.46, 0.05), Vector3(0.15, 1.34, -0.48), QuillShip.PAPER)
 	var t := SpeedingQuest.tape()
-	var speeds := SP811.integer(t.dial_kmh) + " km/h\n↓\n" + SP811.number(SpeedingQuest.speed(), 0) + " km/h"
+	var speeds := SP811.integer(t.dial_kmh) + " km/h\nis really\n" + SP811.number(SpeedingQuest.speed(), 0) + " km/h"
 	MaybeYardProps.words(_card, speeds, Vector3(0, 0, -0.03), QuillShip.COAT, 0.0017, Vector3(0, 180, 0))
 	var wall := QuillShip._piece(self, "ShipWall", SecondCase.LANDING, QuillShip.FACE_VIEW_DEG)
 	_frame = QuillShip._block(wall, Vector3(0.94, 1.12, 0.14), Vector3(0.98, 2.53, -1.31), NanaWorld.WOOD, Vector3(24, -24, 0))

@@ -14,10 +14,10 @@ const RUBBLE_WAS := Vector2i(10, 120)
 const ARCH_WAS := Vector2i(13, 156)
 const CAMP_WAS := Vector2i(262, 203444)
 const MORE_TRIANGLES: int = 20000
-## What a quest has set down in the camp since (Gerald's Thirty's tray and photo), and the most it may cost.
-const CAMP_QUEST_PROPS: Array[String] = ["PeaTray", "Supper"]
-const QUEST_PROP_DRAWS: int = 4
-const QUEST_PROP_TRIANGLES: int = 3500
+## What a quest has set down in the camp since (Gerald's Thirty's tray and photo, Ferro's water tank), and the most it may cost.
+const CAMP_QUEST_PROPS: Array[String] = ["PeaTray", "Supper", "CampTank"]
+const QUEST_PROP_DRAWS: int = 5
+const QUEST_PROP_TRIANGLES: int = 7500
 const HUT_COUNT: int = 5
 
 
