@@ -38,7 +38,7 @@ const GEM_OUT_GIVE: String = "Take the gem out before you give this tool away."
 const ALREADY_SET: String = "This tool already has a gem. Take it out first."
 const NOT_SET: String = "This tool has no gem in it."
 const NOT_CUT: String = "Cut the stone before you set it in a tool."
-const CARRY_NOT_HERE: String = "Carry a tool in the dome."
+const CARRY_NOT_HERE: String = "You can only pick a tool to carry while you are in the dome."
 
 static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 
