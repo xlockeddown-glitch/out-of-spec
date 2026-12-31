@@ -42,6 +42,8 @@ const Tall := preload("res://scripts/quest/footnote_quests.gd")
 const ZipLine := preload("res://scripts/world/zip_line.gd")
 ## Fizz has told this visit about his ten customers.
 var _fizz_boasted: bool = false
+## Fizz brings up a waiting quest on every other talk, so that the rest of his talk can still be heard.
+var _fizz_asked: bool = false
 var _heard_stops: Dictionary[String, bool] = {}
 var zip_line := ZipLine.new()
 var survey := FizzStand.new()
@@ -554,11 +556,16 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 	if _busy or _leaving or not _near(spot_name):
 		return
 	if npc_id == Hullabaloo.FIZZ and not _has_story(npc_id):
-		if GlowQuest.offered(GameState) and GameState.side_state[GlowQuest.ID].stage == "":
-			GlowQuest.open(self, false)
+		var glow: bool = GlowQuest.offered(GameState) and GameState.side_state[GlowQuest.ID].stage == ""
+		var warmer: bool = WarmerQuest.offered(GameState) and GameState.side_state[WarmerQuest.ID].stage == ""
+		if (glow or warmer) and QuestsUI.other_panel_open(get_tree()):
 			return
-		if WarmerQuest.offered(GameState) and GameState.side_state[WarmerQuest.ID].stage == "":
-			SideCardUI.open_for(self, WarmerQuest.ID, WarmerQuest.card.bind(true))
+		_fizz_asked = (glow or warmer) and not _fizz_asked
+		if _fizz_asked:
+			if glow:
+				GlowQuest.open(self, false)
+			else:
+				SideCardUI.open_for(self, WarmerQuest.ID, WarmerQuest.card.bind(true))
 			return
 	if GameState.quest_state.has(Tall.ID) and HullabalooCase.conversation(GameState.hullabaloo_state).speaker != npc_id:
 		var row: Dictionary = GameState.side_state[Tall.ID]

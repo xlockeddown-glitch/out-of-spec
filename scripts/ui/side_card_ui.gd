@@ -311,7 +311,7 @@ func _refresh() -> void:
 	var card: Dictionary = describe.call(row.duplicate())
 	if quest == FlagRopeQuest.ID and card.has("extra"):  # Nana's longer introduction at the ship.
 		_lines.size_flags_stretch_ratio = 1.2
-	_shell.title.text = PlayerText.glue(card.title + ("    " + SideCase.words("cost") if card.get("cost", false) else ""))
+	_shell.title.text = SideCase.titled(card.title, card)
 	var lines: Array = []
 	for line: String in card.get("lines", []):
 		lines.append(PlayerText.glue(line))

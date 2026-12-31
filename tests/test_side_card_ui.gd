@@ -278,3 +278,27 @@ func test_questions_warn_about_the_hour() -> String:
 					why = "%s asks at %s without the warning." % [id, stage]
 	farm.free()
 	return why if why != "" or asked >= quests.size() else "Only %d questions found." % asked
+
+
+## Every page that asks something shows the warning, whether or not its quest says so itself.
+func test_older_questions_warn_about_the_hour() -> String:
+	var held: Dictionary = GameState.side_state.duplicate(true)
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var why := ""
+	for at: Array in [[PatchQuests.ID, "summed", PatchQuests.card], [PeasQuest.ID, "sprouted", PeasQuest.card],
+			[WrongStoneQuest.ID, "read", WrongStoneQuest.card], [DipstickQuest.ID, "marked", DipstickQuest.card],
+			[SupperQuest.ID, "packed", SupperQuest.card], [PimMapQuest.ID, "found", Callable()]]:
+		GameState.side_state[at[0]].stage = at[1]
+		if at[2].is_null():
+			PimMapUI.show_page(root, 0)
+		else:
+			SideCardUI.open_for(root, at[0], at[2])
+		var page := root.get_child(-1) as SideCardUI
+		if page == null:
+			why = "%s did not open." % at[0]
+			break
+		if not page._shell.title.text.contains(PlayerText.glue(SideCase.words("cost"))):
+			why = "%s asks without the warning." % at[0]
+		page.free()
+	GameState.side_state = held
+	return why

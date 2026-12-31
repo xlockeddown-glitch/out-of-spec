@@ -78,6 +78,7 @@ func _refresh() -> void:
 	if not _shown.is_empty():
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	_shown = [row.stage, row.found & Q.ALL, row.pick]
+	_shell.title.text = SideCase.titled(Q.line("title"), page)
 	_number = null
 	_stops = [_close]
 	for child: Node in _grid.get_children() + _actions.get_children() + _map.get_children():

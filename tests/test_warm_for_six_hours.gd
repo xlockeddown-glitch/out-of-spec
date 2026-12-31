@@ -204,6 +204,15 @@ func test_fizz_keeps_his_other_talk_and_the_quest_key() -> String:
 		var page := hub.get_child(-1) as SideCardUI
 		if page == null or page.quest != ID:
 			return "Daily words took the offer."
+		page.free()
+		rounds._talk(hub, "fizz", 15.5)
+		if hub.get_child(-1) is SideCardUI:
+			return "Fizz can talk about nothing but the hand warmer."
+		rounds._close(hub)
+		rounds._talk(hub, "fizz", 15.5)
+		page = hub.get_child(-1) as SideCardUI
+		if page == null:
+			return "Fizz did not ask again."
 		page._hold_until = 0
 		page._stops.back().pressed.emit()
 		if GameState.side_state[ID].stage != "asked":
