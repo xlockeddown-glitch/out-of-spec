@@ -48,7 +48,7 @@ func _check_interlock(gs: GameStateScript) -> String:
 	_tick(gs, 7.2)
 	_tick(gs, 7.22)
 	if gs.phone_log.size() != logged + 1 \
-			or not str(gs.phone_log.back()).contains("TR-1: grip torque out of tolerance. Holding."):
+			or not str(gs.phone_log.back()).contains("TR-1 has stopped work: grip torque out of tolerance."):
 		return "It must say once that it holds: %s" % [gs.phone_log.slice(logged)]
 	_tick(gs, 7.25)
 	if not _is_at(gs, CELL, target) or not gs.is_robot_holding(ROBOT):

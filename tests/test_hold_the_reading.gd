@@ -155,7 +155,7 @@ func test_the_grades_are_the_design_table() -> String:
 	if MinigameScore.result_text(40, GAME) != "Hold score 40 of 100: STANDARD, standard result." \
 			or MinigameScore.result_text(MinigameScore.SKIPPED, GAME) != "":
 		return "A poor try is told as the standard result, and a skip says nothing."
-	if MinigameScore.result_text(97) != "Zero score 97 of 100: REFERENCE, as-left residual 40 % of standard.":
+	if MinigameScore.result_text(97) != "Zero score 97 of 100: REFERENCE, as-left error 40 % of the usual.":
 		return "Set the Zero's line is as it was: '%s'" % MinigameScore.result_text(97)
 	return ""
 

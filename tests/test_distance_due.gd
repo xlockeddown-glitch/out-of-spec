@@ -231,7 +231,7 @@ func test_an_older_save_starts_its_distance_at_the_load() -> String:
 func test_the_bench_says_why_the_interval_stopped() -> String:
 	var row: Dictionary = { "previous_interval_days": 5, "interval_days": 5, "on_time": true, "interval_evidence": true,
 		"result": CalUncertainty.PASS, "due_day": 12, "due_distance_m": 2850.0 }
-	if BenchUI.interval_verdict(row) != "Interval already at its longest for how far you drive.":
+	if BenchUI.interval_verdict(row) != "Interval unchanged. It is already the longest allowed for how far you drive.":
 		return "The bench says: %s" % BenchUI.interval_verdict(row)
 	return "" if DriftingSensor.record_due_words(row) == "day 12 or after %s m" % SP811.integer(2850) else DriftingSensor.record_due_words(row)
 

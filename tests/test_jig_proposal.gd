@@ -404,7 +404,7 @@ func test_the_interlock() -> String:
 		var count: int = gs.cal_log.size()
 		var number: int = gs.robot_proposals[ROBOT]["number"]
 		gs.get_sensor(GRIP).error = 1.5 * gs.get_sensor(GRIP).mpe
-		if not _answer(gs, true).contains("Holding") or gs.cal_log.size() != count or gs.robot_proposals[ROBOT]["number"] != number:
+		if not _answer(gs, true).contains("it has stopped work") or gs.cal_log.size() != count or gs.robot_proposals[ROBOT]["number"] != number:
 			return "A holding robot calibrates nothing, and the card stays."
 		_answer(gs, false)
 		_tick(gs, 7.2)

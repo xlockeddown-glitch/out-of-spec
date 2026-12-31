@@ -432,7 +432,7 @@ static func _sign(farm: Node, robot_id: String, proposal: Dictionary, who: Strin
 static func _stopped_by(farm: Node, robot_id: String) -> String:
 	var name: String = farm.robots[robot_id]["name"]
 	if farm.is_robot_holding(robot_id):
-		return "%s: %s out of tolerance. Holding." % [name, farm.robot_bad_sensor_names(robot_id)]
+		return "%s: %s out of tolerance, so it has stopped work." % [name, farm.robot_bad_sensor_names(robot_id)]
 	for model: String in farm.JOB_WEARS[farm.JOB_CALIBRATE]:
 		if _is_tagged(farm, "%s@%s" % [model, robot_id]):
 			return "%s waits: a sensor it calibrates with is tagged DO NOT USE." % name  # [PLACEHOLDER]

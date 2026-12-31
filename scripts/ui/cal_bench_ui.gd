@@ -749,7 +749,7 @@ func _show_game_choices() -> void:
 	_careful_check.disabled = not unlocked
 	_careful_check.set_pressed_no_signal(unlocked and MinigameSettings.careful())
 	_careful_check.text = ScopeTheme.switch_text("CAREFUL", _careful_check.button_pressed) if unlocked else "CAREFUL (Calibration %d)" % level
-	_careful_check.tooltip_text = "Play the bench game on every bench calibration. Today's game is named beside this: a smaller as-left residual for Set the Zero, Fixed Points and Pump to Points, a smaller operator uncertainty for Hold the Reading."
+	_careful_check.tooltip_text = "Play a bench game every time you calibrate here. The game is named beside this switch. A good score in Set the Zero, Fixed Points or Pump to Points leaves a smaller error after adjustment. In Hold the Reading it makes your own part of the uncertainty smaller."
 	_game_option.select(_game_option.get_item_index(MinigameSettings.mode()))
 
 
@@ -922,7 +922,7 @@ func _on_farm_loaded() -> void:
 
 func _overhaul_hint(paid: bool) -> String:
 	if MinigameSettings.mode() == MinigameSettings.Mode.OFF:
-		return "Turn games on before you calibrate. Calibrating now uses the paid try without a score."
+		return "Turn the bench games on before you calibrate. With games off, the try you paid for is used up without a score."
 	return "Overhaul paid. Your next calibration keeps the better grade." if paid else "One more try? You keep the better grade."
 
 
@@ -1371,7 +1371,7 @@ func _show_standard(sensor: DriftingSensor) -> void:
 		var locked: bool = GameState.is_relay_locked(_current_id)
 		_found_band.text = "LOCKED" if locked else "HOLDOVER"
 		_result_label.text = ("Locked to OIRM time over the relay." if locked
-			else "No line of sight to the relay: in holdover. %s" % _due_text(sensor, today))
+			else "There is no clear view of the relay, so this standard is keeping time by itself (holdover). %s" % _due_text(sensor, today))
 	elif GameState.at_oirm.has(_current_id):
 		_result_label.text = "At OIRM. Back on day %d." % GameState.at_oirm[_current_id]
 		if ChetErrands.state_of(GameState).get("out", "") == _current_id:
@@ -1380,11 +1380,11 @@ func _show_standard(sensor: DriftingSensor) -> void:
 		_result_label.text = ZoneSign.line("no_pod") % [
 			today + GameState.oirm_courier_days(), SP811.integer(GameState.oirm_courier_surcharge()), _due_text(sensor, today)]
 	elif not GameState.drop_pod_present:
-		_result_label.text = "No drop pod today. By courier it is back on day %d (fee + %s CR surcharge), or wait for the day %d pod (fee only). %s" % [
+		_result_label.text = "There is no drop pod today. Send this standard by courier and it is back on day %d, for the fee plus %s CR. Or wait for the pod on day %d and pay only the fee. %s" % [
 			today + GameState.oirm_courier_days(), SP811.integer(GameState.oirm_courier_surcharge()),
 			GameState.next_audit_day(today), _due_text(sensor, today)]
 	else:
-		_result_label.text = "Drop pod on the pad. While it is away nothing can be calibrated against this standard. %s" % _due_text(sensor, today)
+		_result_label.text = "The drop pod is on the pad and can take this standard today. While it is away, nothing can be calibrated against it. %s" % _due_text(sensor, today)
 
 
 	_summary.text = "Send it to OIRM for calibration."
@@ -1428,14 +1428,14 @@ func _show_job(job: Dictionary) -> void:
 	_row_problem = GameState.job_bench_problem(job)
 	_calibrate_button.disabled = _row_problem != ""
 	var today: int = GameClock.get_day_index()
-	_result_label.text = _row_problem if _row_problem != "" else "%s. Pays %s CR on time and traceable; late or with an overdue standard it pays less and costs credibility." % [
+	_result_label.text = _row_problem if _row_problem != "" else "%s. It pays %s CR if it is on time and traceable. If it is late or your standard is overdue, it pays less and you lose credibility." % [
 		GameState.active_job_text(job), SP811.integer(int(job.get("pay", 0)))]
 	_summary.text = _row_problem if _row_problem != "" else GameState.active_job_text(job)
 	_row_summary_shown = _summary.text
 	_warn_about_standard(standard_id)
 	var trouble: String = GameState.standard_problem(standard_id) if standard_id != "" else ""
 	if trouble != "":
-		_result_label.text += " The standard is %s: this job would not be traceable." % trouble.to_upper()
+		_result_label.text += " The standard is %s, so this job would not be traceable." % trouble.to_upper()
 
 
 func _due_text(sensor: DriftingSensor, today: int) -> String:
@@ -1450,7 +1450,7 @@ func _certificate_text(instrument_id: String) -> String:
 	if cert.is_empty():
 		return "No certificate."
 	var sensor: DriftingSensor = GameState.get_sensor(instrument_id)
-	var found: String = (("founding stock, no as-found on file" if cert.get("founding", false)
+	var found: String = (("came with the farm, no as-found on file" if cert.get("founding", false)
 			else "new from %s, no as-found on file" % cert.get("issuer", "the maker")) if cert["as_found"] == null
 		else "as-found %s (%s)" % [sensor.format_value(float(cert["as_found"]), maxi(3, sensor.display_decimals)),
 			"in tolerance" if cert["as_found_in_tolerance"] else "OUT OF TOLERANCE"])
@@ -1479,14 +1479,14 @@ static func interval_verdict(record: Dictionary) -> String:
 	if change > 0:
 		return "Interval lengthened."
 	if change < 0:
-		return "Interval cut to the longest its drift and your driving allow." if record.has("due_distance_m") else "Interval cut to the longest its drift allows."
+		return "Interval shortened to the longest that its drift and your driving allow." if record.has("due_distance_m") else "Interval shortened to the longest that its drift allows."
 	if not record["on_time"] or record["result"] != CalUncertainty.PASS:
 		return "Interval unchanged."
 	if not record["interval_evidence"]:
 		if record.get("half_run", false):
-			return "Interval unchanged. An earlier adjustment broke the chain."
-		return "Too soon after the last calibration to change the interval."
-	return "Interval already at its longest for how far you drive." if record.has("due_distance_m") else "Interval already at its longest."
+			return "Interval unchanged, because an earlier adjustment broke the chain."
+		return "Interval unchanged, because it is too soon after the last calibration."
+	return "Interval unchanged. It is already the longest allowed for how far you drive." if record.has("due_distance_m") else "Interval unchanged. It is already the longest allowed."
 
 
 func _on_calibrate_pressed() -> void:
@@ -1586,37 +1586,39 @@ func _on_calibrate_pressed() -> void:
 	_left_meter.value = as_left
 	_left_meter.show_needle = true
 	var result: String = record["result"]
-	var interval_note: String = "Interval %d d -> %d d, due %s. Bench time %d min." % [
-		record["previous_interval_days"], record["interval_days"], DriftingSensor.record_due_words(record),
-		roundi(record.get("bench_minutes", 0.0))]
+	var days: int = record["interval_days"]
+	var days_before: int = record["previous_interval_days"]
+	var interval_note: String = "%s Next due %s. This took %d min." % [
+		"It is still %d d." % days if days == days_before else "It was %d d and is now %d d." % [days_before, days],
+		DriftingSensor.record_due_words(record), roundi(record.get("bench_minutes", 0.0))]
 	var band: int = DriftingSensor.Band.IN_BAND
 	if record.get("standard_overdue", false):
 		band = DriftingSensor.Band.GUARDBAND
-		_result_label.text = "STANDARD OVERDUE: unit adjusted, NOT TRACEABLE. Not a calibration; still due %s. Send the standard to OIRM." % DriftingSensor.record_due_words(record)
+		_result_label.text = "NOT TRACEABLE, because the standard is overdue. The unit was adjusted, but this does not count as a calibration, so it is still due %s. Send the standard to OIRM." % DriftingSensor.record_due_words(record)
 	elif record.get("standard_problem", "") != "":
 		band = DriftingSensor.Band.GUARDBAND
-		_result_label.text = "STANDARD %s: unit adjusted, NOT TRACEABLE. Not a calibration; still due %s." % [
-			str(record["standard_problem"]).to_upper(), DriftingSensor.record_due_words(record)]
+		_result_label.text = "NOT TRACEABLE, because the standard is %s. The unit was adjusted, but this does not count as a calibration, so it is still due %s." % [
+			str(record["standard_problem"]), DriftingSensor.record_due_words(record)]
 	elif sensor.role == "standard":
 		band = (DriftingSensor.Band.OUT_OF_TOLERANCE if result == CalUncertainty.FAIL
 			else DriftingSensor.Band.GUARDBAND if result == CalUncertainty.INDETERMINATE else DriftingSensor.Band.IN_BAND)
-		_result_label.text = "AS-FOUND: %s. In-house certificate %s.%s Due day %d. Bench time %d min." % [
+		_result_label.text = "AS-FOUND: %s. The new in-house certificate is %s.%s Next due day %d. This took %d min." % [
 			result.to_upper(), record.get("certificate", "?"),
 			RecoveryChain.line("lost_before") if was_adjusted
-				else " Work done with it is recalled; see the phone." if result == CalUncertainty.FAIL else "",
+				else " Work done with it is recalled. See the phone." if result == CalUncertainty.FAIL else "",
 			record["due_day"], roundi(record.get("bench_minutes", 0.0))]
 	elif result == CalUncertainty.FAIL:
 		band = DriftingSensor.Band.OUT_OF_TOLERANCE
-		_result_label.text = "AS-FOUND OUT OF TOLERANCE: FAIL. Interval shortened, logged for audit. " + interval_note
+		_result_label.text = "FAIL. The as-found error was out of tolerance, and the audit will see that. %s" % ("" if days == days_before else "The interval is shorter now. ") + interval_note
 	elif result == CalUncertainty.INDETERMINATE:
 		band = DriftingSensor.Band.GUARDBAND
-		_result_label.text = "AS-FOUND INSIDE MPE BUT OUTSIDE THE ACCEPTANCE LIMIT: INDETERMINATE. Counts as a pass. %s " % interval_verdict(record) + interval_note
+		_result_label.text = "INDETERMINATE. The as-found error was inside the MPE but outside the acceptance limit, so it is too close to call. It counts as a pass. %s " % interval_verdict(record) + interval_note
 	elif record["on_time"] and record["interval_evidence"]:
-		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, ON TIME: PASS. %s " % interval_verdict(record) + interval_note
+		_result_label.text = "PASS. It came in on time, and the as-found error was within the acceptance limit. %s " % interval_verdict(record) + interval_note
 	elif record["on_time"]:
-		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT: PASS. %s " % interval_verdict(record) + interval_note
+		_result_label.text = "PASS. The as-found error was within the acceptance limit. %s " % interval_verdict(record) + interval_note
 	else:
-		_result_label.text = "AS-FOUND WITHIN ACCEPTANCE LIMIT, LATE: PASS. %s " % interval_verdict(record) + interval_note
+		_result_label.text = "PASS. It came in late, but the as-found error was within the acceptance limit. %s " % interval_verdict(record) + interval_note
 	if str(record.get("cal_initials", "")) != "":
 		_result_label.text += " Calibrated by %s." % str(record["cal_initials"])
 	if MinigameScore.grade_line(record) != "":
@@ -1877,7 +1879,7 @@ func _last_record_text(instrument_id: String) -> String:
 	elif not record.get("traceable", true):
 		verdict += ", NO STANDARD"
 	var grade: String = MinigameScore.grade_line(record)
-	return "Last cal: day %d by %s%s, as-found %s (%s).%s %s" % [
+	return "Last calibration: day %d by %s%s, as-found %s (%s).%s %s" % [
 		record["day"], GameState.record_performer_name(record),
 		FormC1.signed_text(GameState, record, "bench_signed"), sensor.format_value(record["as_found"] as float),
 		verdict, " " + grade + "." if grade != "" else "", due]
@@ -1896,7 +1898,7 @@ func _budget_text(instrument_id: String, budget: Dictionary) -> String:
 	if not budget.has("u_spec"):
 		return ""
 	var sensor: DriftingSensor = GameState.get_sensor(instrument_id)
-	return "\nStandard uncertainties, k = %s for U:\nspec %s, certificate %s, resolution %s, operator %s" % [
+	return "\nU combines these standard uncertainties and multiplies the result by k = %s:\nstandard's spec %s, standard's certificate %s, display resolution %s, operator %s" % [
 		SP811.number(budget["k"], 0), _unsigned_precise(sensor, budget["u_spec"]), _unsigned_precise(sensor, budget["u_cert"]),
 		_unsigned_precise(sensor, budget["u_res"]), _unsigned_precise(sensor, budget["u_op"])]
 

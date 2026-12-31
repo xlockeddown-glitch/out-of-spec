@@ -48,7 +48,7 @@ func test_overhaul_offer_price_and_payment_are_visible_with_details_closed() -> 
 			return "The price must be visible before payment."
 		bench._pay.pressed.emit()
 		if GameState.credits != 0 or bench._details.is_visible_in_tree() or not bench._grade_line.is_visible_in_tree() \
-				or not bench._grade_line.text.contains("uses the paid try without a score"):
+				or not bench._grade_line.text.contains("the try you paid for is used up without a score"):
 			return "The paid chance must stay visible."
 		return "")
 
@@ -445,7 +445,7 @@ func test_simple_line_follows_the_result_and_the_full_text_agrees() -> String:
 		GameState.get_sensor(Glitch.CHAMBER).error = 0.0
 		var sensor: DriftingSensor = GameState.get_sensor(HYGRO)
 		var middle: float = (bench._limit + sensor.mpe) * 0.5
-		for row: Array in [[25.0, "Failed", "FAIL"], [middle, "Too close", "INDETERMINATE"], [0.0, "Passed", "AS-FOUND"]]:
+		for row: Array in [[25.0, "Failed", "FAIL"], [middle, "Too close", "INDETERMINATE"], [0.0, "Passed", "PASS"]]:
 			sensor.error = row[0]
 			bench.open(HYGRO)
 			await bench._on_calibrate_pressed()

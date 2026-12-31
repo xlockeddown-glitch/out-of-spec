@@ -1087,7 +1087,7 @@ func test_the_phone_counts_in_words() -> String:
 		var name: String = gs.instrument_name(standard, true)
 		var unit: String = gs.instrument_name(gs.STEERING_ID)
 		gs._recall_and_post(standard, 0.0, 0)
-		if gs.phone_log.back() != "RECALL: no further calibration made with the %s is suspect." % name:
+		if gs.phone_log.back() != "RECALL: no more calibrations made with the %s are suspect." % name:
 			return "None: %s" % gs.phone_log.back()
 		var mpe: float = gs.get_sensor(gs.STEERING_ID).mpe
 		for wanted: String in [

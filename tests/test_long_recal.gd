@@ -207,16 +207,16 @@ func test_the_wrong_order_is_refused_every_time() -> String:
 			var error: float = farm.get_sensor(id).error
 			for attempt: int in 2:
 				var record: Dictionary = farm.calibrate(id, "", true, 0.0, "", true)
-				if not record.get("refused", false) or not str(record.reason).ends_with("Start higher.") or not str(record.reason).contains("overdue"):
+				if not record.get("refused", false) or not str(record.reason).ends_with("Calibrate that one first.") or not str(record.reason).contains("overdue"):
 					return "%s before its standard: %s" % [id, record]
 			if farm.cal_log.size() != logged or farm.get_sensor(id).error != error:
 				return "A refusal changes nothing."
 		# Taking the tag off the standard does not make it good.
 		farm.set_tag_out(HUMIDITY, false)
-		if not str(farm.calibrate(HYGRO).get("reason", "")).contains("Start higher."):
+		if not str(farm.calibrate(HYGRO).get("reason", "")).contains("Calibrate that one first."):
 			return "An untagged overdue standard is still overdue."
 		var text: String = str(farm.calibrate(PROBE).reason)
-		var expected: String = "%s: its reference, the %s, is overdue. Start higher." % [farm.instrument_name(PROBE), farm.instrument_name(KIT)]
+		var expected: String = "%s: its reference, the %s, is overdue. Calibrate that one first." % [farm.instrument_name(PROBE), farm.instrument_name(KIT)]
 		return "" if text == expected else "It said: %s" % text)
 
 
@@ -351,7 +351,7 @@ func test_a_deep_chain_names_the_top() -> String:
 		var said: String = str(farm.calibrate(unit).get("reason", ""))
 		if said != "%s: its reference, the %s, rests on the %s, which is overdue. Start there." % [farm.instrument_name(unit), farm.instrument_name(meter), farm.instrument_name(top)]:
 			return "It said: %s" % said
-		if not str(farm.calibrate(meter).get("reason", "")).ends_with("Start higher."):
+		if not str(farm.calibrate(meter).get("reason", "")).ends_with("Calibrate that one first."):
 			return "The meter waits for the calibrator."
 		if Array(RecoveryChain.to_send(farm)) != [top]:
 			return "Only the calibrator has to go up: %s" % [RecoveryChain.to_send(farm)]

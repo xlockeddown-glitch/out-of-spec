@@ -1,6 +1,6 @@
 class_name ReliabilityUI
 extends CanvasLayer
-## HOW GOOD ARE MY INTERVALS: for every instrument in service, how often it came back in tolerance, what
+## ARE MY INTERVALS TOO LONG: for every instrument in service, how often it came back in tolerance, what
 ## that says of today's interval, and the risk that a pass like its newest is a false one. The numbers are
 ## Reliability's, from the farm's own calibration records. The page changes nothing, so a guest reads the
 ## same one from the host's farm, and it never asks an instrument for its error.
@@ -8,20 +8,20 @@ extends CanvasLayer
 ## Words and sizes are [PLACEHOLDER].
 
 const GROUP: StringName = &"reliability_screen"
-const MENU_LABEL: String = "RELIABILITY (how good your intervals are)"
-const TITLE: String = "RELIABILITY // HOW GOOD ARE MY INTERVALS?"
-const NOTHING_LONG: String = "No interval is shown to be too long."
-const LONG: String = "Too long by the farm's own records: %s."
-const ONLY_SAYS: String = " This page only looks. Your intervals still change by themselves, one calibration at a time."
+const MENU_LABEL: String = "RELIABILITY (are your intervals too long?)"
+const TITLE: String = "RELIABILITY // ARE MY INTERVALS TOO LONG?"
+const NOTHING_LONG: String = "Your records don't show any calibration interval to be too long."
+const LONG: String = "These intervals are too long: %s. Too many were out of tolerance when they came back, so calibrate them before their due day."
+const ONLY_SAYS: String = " There is nothing to set on this page. Each interval changes by itself when you calibrate."
 
-const INTERVALS: String = "END-OF-PERIOD RELIABILITY, AS OBSERVED"
-const INTERVALS_NOTE: String = "How many were found in tolerance, of the calibrations that were on time and against a traceable standard. The verdict is about today's interval, so it takes only those that had been in use for half of it to all of it, and at least %s of them. The farm's goal is %s in tolerance. The limits in brackets are 90 %% confidence limits for the true reliability. TOO LONG means that even the upper one is under the goal, and GOOD or COULD BE LONGER that even the lower one is over it. A failure shortens the interval at once, so it often drops out of this group while shorter passes stay: the share leans to the good side."
-const INTERVALS_HEAD: Array[String] = ["Instrument", "Interval", "In tolerance, on time", "Of those, near today's interval", "Reliability (90 % limits)", "Verdict", "Not counted"]
-const USE_NOTE: String = "Marked *: it wears with use too, so a bad count can come from hard use and not from the days."
+const INTERVALS: String = "DO THEY STAY IN TOLERANCE UNTIL THEY ARE DUE?"
+const INTERVALS_NOTE: String = "Reliability is the probability that an instrument is still in tolerance when its interval ends. The farm's goal is %s. Only calibrations that were on time and traceable count, and a verdict needs at least %s of them from the second half of today's interval.\nThe brackets show 90 %% confidence limits: your records fit a true reliability anywhere between them. TOO LONG means that both limits are under the goal. GOOD and COULD BE LONGER mean that both are over it.\nA failure shortens the interval at once and then often stops counting here, so the share can look a little better than it is."
+const INTERVALS_HEAD: Array[String] = ["Instrument", "Interval", "In tolerance, on time", "Of those, in the interval's second half", "Reliability (90 % limits)", "Verdict", "Not counted"]
+const USE_NOTE: String = "An instrument marked * also wears with use, so its failures can come from hard use and not from a long interval."
 
-const RISKS: String = "FALSE ACCEPT RISK (PFA), ESTIMATED"
-const RISKS_NOTE: String = "The probability that a calibration like the newest pass finds an instrument that is really out of tolerance, and passes it. It is about all such calibrations, and not about that one result. It takes the errors to be normally distributed around zero, as wide as those found on time, less what the measurements themselves add. From so few calibrations it is a rough figure. The farm's goal is %s or less."
-const RISKS_HEAD: Array[String] = ["Instrument", "Newest pass", "Acceptance limit", "U (k = %s)", "Spread found (RMS)", "False accept risk"]
+const RISKS: String = "HOW LIKELY IS A WRONG PASS? (FALSE ACCEPT RISK, PFA)"
+const RISKS_NOTE: String = "A false accept is a pass for an instrument that is really out of tolerance. The risk is the probability that a calibration like your newest pass meets such an instrument and passes it. It doesn't tell you whether that one pass was wrong. The farm's goal is %s or less.\nThis is a rough estimate from a few calibrations. It uses the errors found on time, less what the measurements themselves add, and assumes that they are normally distributed around zero."
+const RISKS_HEAD: Array[String] = ["Instrument", "Newest pass", "Acceptance limit", "Uncertainty U (k = %s)", "Typical error found (RMS)", "False accept risk"]
 
 const NOT_ENOUGH: String = "Not enough data"
 const NO_PASS: String = "No pass yet"
@@ -36,7 +36,7 @@ const MAX_SIZE := Vector2(1640, 960)
 ## A small window takes a smaller page, which PhoneZoom then draws larger: the words stay readable.
 const SMALL_WINDOW_SIZE := Vector2(1240, 560)
 ## How wide each column is beside the others.
-const INTERVALS_WIDTHS: Array[float] = [3.4, 1.2, 2.0, 2.2, 3.0, 2.4, 3.6]
+const INTERVALS_WIDTHS: Array[float] = [3.4, 1.5, 2.0, 2.2, 3.0, 2.4, 3.3]
 const RISKS_WIDTHS: Array[float] = [3.4, 3.4, 2.6, 2.6, 3.4, 2.4]
 const INK: Dictionary = { Reliability.TOO_LONG: ScopeTheme.AMBER, Reliability.COULD_GROW: ScopeTheme.TEAL, Reliability.GOOD: ScopeTheme.TEAL,
 	Reliability.GOOD_SO_FAR: ScopeTheme.INK, Reliability.TOO_FEW: ScopeTheme.INK_MUTED }
@@ -87,7 +87,7 @@ static func page(farm: Node) -> Dictionary:
 		return a["place"] < b["place"] if first == second else first < second)
 	var long: Array = rows.filter(func(row: Dictionary) -> bool: return row["verdict"] == Reliability.TOO_LONG)
 	var names: String = ", ".join(long.map(func(row: Dictionary) -> String: return str(row["name"]).trim_suffix(" *")))
-	var note: String = INTERVALS_NOTE % [SP811.integer(Reliability.FEWEST), Reliability.percent(Reliability.GOAL, [])]
+	var note: String = INTERVALS_NOTE % [Reliability.percent(Reliability.GOAL, []), SP811.integer(Reliability.FEWEST)]
 	if rows.any(func(row: Dictionary) -> bool: return str(row["name"]).ends_with("*")):
 		note += " " + USE_NOTE
 	var risk_head: Array[String] = RISKS_HEAD.duplicate()

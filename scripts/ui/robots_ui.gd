@@ -351,7 +351,7 @@ func _add_interlock_rows(id: String) -> void:
 	if overridden:
 		state = "INTERLOCK OVERRIDDEN" + (", %s out of tolerance" % bad if bad != "" else "")
 	elif bad != "":
-		state = "%s out of tolerance. Holding." % bad
+		state = "%s out of tolerance, so it has stopped work." % bad
 	_add_head("%s: %s" % [GameState.robot_display_name(id), state], id)
 	if state == "released":
 		return

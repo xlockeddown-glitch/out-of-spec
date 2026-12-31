@@ -608,7 +608,7 @@
     "fault_untraceable": "adjusted without a traceable standard",
     "fault_tagged": "tagged DO NOT USE",
     "fault_gone": "no longer here",
-    "start_higher": "%s: its reference, the %s, is %s. Start higher.",
+    "start_higher": "%s: its reference, the %s, is %s. Calibrate that one first.",
     "start_there": "%s: its reference, the %s, rests on the %s, which is %s. Start there.",
     "found_tagged": "TAGGED DO NOT USE. Out of use is not returned to spec",
     "found_away": "AT OIRM until day %s. Not here to judge",
