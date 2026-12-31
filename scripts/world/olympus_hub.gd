@@ -20,6 +20,7 @@ const HEAT_STEP: int = 10
 var _told_heat_step: int = -1
 var _told_warn: bool = false
 var _decor: Node3D
+var _swing: OlympusSwing
 var _beacons: Node3D
 ## Where this depth's skylight is, taken at the build.
 var _skylight: Vector3
@@ -63,6 +64,8 @@ func _build_zone() -> void:
 		_build_hub_decor()
 		OlympusCrawl.build_hub_hatch(_decor)
 		_decor.add_child(PimChalk.new())
+		_swing = OlympusSwing.new()
+		_decor.add_child(_swing)
 		_rover.get_parent().add_child(CampProps.new(OlympusDepth.ZONE))
 	_add_scatter()
 
@@ -147,6 +150,10 @@ func _olympus_near() -> Dictionary:
 	var camp := _camp_near()
 	if not camp.is_empty():
 		return camp
+	if _swing.visible and (_on_foot() or not _rover.is_flat()) and at.is_finite():
+		at.y = 0
+		if at.distance_to(SorryBoltQuest.stop()) <= SorryBoltQuest.tune().reach_m:
+			return {"kind": SorryBoltQuest.ID, "id": ""}
 	return PimChalk.near(at)
 
 
@@ -204,6 +211,8 @@ func _place_marker() -> void:
 
 
 func _hub_verb(target: Dictionary) -> String:
+	if target.get("kind") == SorryBoltQuest.ID:
+		return SorryBoltQuest.line("push" if QuestEngine.is_done(GameState, SorryBoltQuest.ID) else "use")
 	if target.get("kind") == "chalk":
 		return PimMapQuest.line("board") if target.id == PimChalk.BOARD else PimMapQuest.line("use").format({"mark": PimMapQuest.tune().marks[target.id]})
 	if target.get("kind", "") == CRAWL:
@@ -230,6 +239,11 @@ func _prepare_crawl() -> void:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		SorryBoltQuest.ID:
+			if QuestEngine.is_done(GameState, SorryBoltQuest.ID):
+				_swing.push()
+			else:
+				SideCardUI.open_for(self, SorryBoltQuest.ID, SorryBoltQuest.card)
 		"chalk":
 			PimMapUI.show_page(self, target.id)
 		CRAWL:
