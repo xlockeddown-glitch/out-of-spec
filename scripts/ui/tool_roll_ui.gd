@@ -143,7 +143,7 @@ func _ready() -> void:
 	# The FINDS tab's own.
 	for changed: Signal in [GameState.cooking_changed, GameState.workshop_changed, GameState.house_changed,
 			GameState.substrates_changed, GameState.animals_changed, GameState.camps_changed, GameState.mine_changed,
-			GameState.one_use_changed]:
+			GameState.one_use_changed, GameState.gem_pouch_changed]:
 		changed.connect(_on_changed)
 	GameState.walk_areas_changed.connect(_on_changed.unbind(1))
 	_tab_buttons[_tab].button_pressed = true
@@ -414,12 +414,16 @@ func _slot_node(item: Dictionary) -> PanelContainer:
 	return slot
 
 
-## The item's icon from assets/icons, or a chip with its initials where none fits.
+## A rough stone, the item's icon, or a chip with its initials where none fits.
 func _icon_node(item: Dictionary) -> Control:
 	var holder := CenterContainer.new()
 	holder.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if str(item["icon"]) != "":
+	if str(item.id).begins_with("gem:"):
+		var index: int = item.id.get_slice(":", 1).to_int()
+		var stone: Dictionary = Gems.pouch(GameState, GameState.local_player_id)[index]
+		holder.add_child(Gems.thumbnail(stone.gem, ICON_SIZE))
+	elif str(item["icon"]) != "":
 		var picture := TextureRect.new()
 		picture.name = &"Icon"
 		var file: String = str(item["icon"])
