@@ -461,13 +461,13 @@
           "id": "door_temp",
           "short": "Door temperature",
           "label": "Read the door's thermometer",
-          "about": "The brass thermometer on the door's edge. The door was cut to be measured at 20 °C. Do it at different times of day. Then compare.",
+          "about": "The brass thermometer on the door's edge. Sizes on a drawing are meant for 20 °C. Take readings at different times of day, then compare them.",
           "kinds": {
             "unit": "°C",
             "decimals": 1,
             "resolution": 0.5,
             "machine_label": "Door is at",
-            "bench_label": "Cut for"
+            "bench_label": "Drawing is for"
           },
           "by_day_part": true,
           "reference": 20.0,
@@ -515,7 +515,7 @@
           "name": "The door grows in the heat",
           "about": "The door gets wider when it's warm, and the frame stays the same size.",
           "right": true,
-          "found": "Tibby stops with the tape in her hand. \"It's wider at 32 degrees than at 12, by about as much as the gap used to be. Bram cut it right for a cold morning. He just didn't write down how cold it was.\""
+          "found": "Tibby stops with the tape in her hand. \"It's wider at 32 degrees than at 12, by more than the gap Bram left. Bram cut it right for a cold morning. He just didn't write down how cold it was.\""
         },
         {
           "id": "swollen_frame",

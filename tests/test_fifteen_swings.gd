@@ -44,7 +44,7 @@ func test_the_ropes_make_15_to_29_swings() -> String:
 	return "" if not Q.fits(Q.LAST, 1.55) and not Q.fits(Q.LAST, 1.67) else "The last rope may be anything."
 
 
-## At every sign the lanterns really stand in straight lines, and never in between.
+## At every sign all lanterns are at an end or in the middle, and never in between.
 func test_the_lanterns_stand_in_lines_only_at_the_signs() -> String:
 	var all: Dictionary = Q.tune()
 	for tenth: int in range(1, 1201):
@@ -74,6 +74,25 @@ func test_each_sign_is_heard_as_what_it_was() -> String:
 		var out: Dictionary = Q.new().judge(null, row, -case[0])
 		if out.line != Q.line(case[2]) or out.found != case[3] * Q.SIGN or out.stage != "all" or out.value != 3.0:
 			return "%.1f s: %s" % [case[0], out]
+	return ""
+
+
+## The lanterns also stand in lines at other times, with some of them partway. Gus says what is missing then, not
+## that there are no lines.
+func test_other_lines_are_not_called_crooked() -> String:
+	for case: Array in [[24.0, 3], [40.0, 2], [72.0, 3], [80.0, 2]]:
+		var lines: Array[float] = []
+		for lantern: int in range(1, Q.LANTERNS + 1):
+			var place: float = snappedf(cos(TAU * case[0] / Q.swing_s(lantern)), 0.01)
+			if not place in lines:
+				lines.append(place)
+		if lines.size() != case[1] or lines.all(func(x: float) -> bool: return absf(x) < 0.1 or absf(x) > 0.995):
+			return "After %.0f s they hang at %s." % [case[0], lines]
+		var row: Dictionary = SideCase.EMPTY.duplicate()
+		_put(row, "all", 3.0)
+		var said: String = Q.new().judge(null, row, -case[0]).line
+		if said != Q.line("not_now") or not said.contains("at an end or in the middle") or said.contains("aren't in straight lines"):
+			return "After %.0f s Gus says: %s" % [case[0], said]
 	return ""
 
 

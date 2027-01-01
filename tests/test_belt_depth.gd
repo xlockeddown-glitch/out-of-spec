@@ -100,6 +100,23 @@ func test_air_carries_between_claims_and_spent_suit_stops_finds() -> String:
 	)
 
 
+## The wait that an empty suit asks for is the one the game uses, also after the number is tuned.
+func test_an_empty_suit_says_how_long_to_wait() -> String:
+	var shuttle: Dictionary = DataManager.get_value(Shuttle.TABLE, Shuttle.PATH.trim_suffix("/"))
+	var problem: String = ""
+	for case: Array in [["belt_air_grace_hours", BeltDepth.air_out_reply, BeltDepth.within_grace], ["moon_cold_grace_hours", MoonDepth.cold_out_reply, MoonDepth.within_grace]]:
+		var held: float = shuttle[case[0]]
+		for hours: float in [held, 2.5]:
+			shuttle[case[0]] = hours
+			var said: String = case[1].call()
+			if not said.contains("just over %s of game time" % Shuttle.span_text(hours)) or said.contains("%"):
+				problem = "With %s h it says: %s" % [hours, said]
+			elif not case[2].call(1.0, 1.0 + (hours - 0.01) / 24.0) or case[2].call(1.0, 1.0 + (hours + 0.01) / 24.0):
+				problem = "%s h isn't the wait." % hours
+		shuttle[case[0]] = held
+	return problem
+
+
 func test_saved_finds_round_trip_prune_reset_and_sync() -> String:
 	return _with_claims(func(farm: GameStateScript, _commands: Node) -> String:
 		var day: int = GameClock.get_day_index()

@@ -396,7 +396,7 @@
       "steps": [
         {
           "id": "patch",
-          "text": "Perform 1 suit patch.",
+          "text": "At the fabrication bench, do the Suit patch job. It takes 1 service bracket and 10 CR.",
           "check": "counter",
           "counter": "repair_suit",
           "at_least": 1
