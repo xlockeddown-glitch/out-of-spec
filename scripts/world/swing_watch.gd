@@ -5,6 +5,7 @@ extends CanvasLayer
 ## the room, so a dropped frame costs nobody a tenth.
 ##
 ## A stop sends the reading to the host, who says what it was. CircusTankRoom opens and closes this.
+## RopeWatch is the same stopwatch for the quest after this one.
 
 ## The player has read what the last reading made, and the page should come back.
 signal finished
@@ -12,6 +13,8 @@ signal put_away
 
 const READ_S: float = 3.2
 const CHAT_S: float = 5.0
+## A watch that was forgotten still sends a time.
+const LONGEST_S: float = 9999.0
 const KEY := Vector2(170, 64)
 
 var running: bool = false
@@ -32,7 +35,7 @@ var _held_until: int = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 func _ready() -> void:
 	layer = 60
 	_stage = _row().stage
-	_talk = TenSwingsQuest.chat(_stage)
+	_talk = _chat_plan()
 	var plate := PanelContainer.new()
 	plate.theme = ScopeTheme.theme()
 	var box: StyleBox = ScopeTheme.chip_box(ScopeTheme.GLASS_LINE)
@@ -79,12 +82,41 @@ func _key(parent: Control, on_press: Callable) -> Button:
 	return key
 
 
-static func _row() -> Dictionary:
-	return GameState.side_state[TenSwingsQuest.ID]
+func quest() -> String:
+	return TenSwingsQuest.ID
+
+
+## What there is to time now.
+func job() -> String:
+	return TenSwingsQuest.job(_row())
+
+
+## [seconds, words] said while a long timing runs.
+func _chat_plan() -> Array:
+	return TenSwingsQuest.chat(_stage)
+
+
+## How long one swing takes, if Flip should count along, or 0.
+func _aloud_s() -> float:
+	return TenSwingsQuest.swing_s() if _row().found & TenSwingsQuest.HELP else 0.0
+
+
+## What Zaza reads when she takes the time.
+func _zaza_s() -> float:
+	return TenSwingsQuest.zaza_s(_row())
+
+
+## Whether the watch can't be started yet.
+func _held_up() -> bool:
+	return false
+
+
+func _row() -> Dictionary:
+	return GameState.side_state[quest()]
 
 
 ## Whether the last thing written down came from this player.
-static func _mine() -> bool:
+func _mine() -> bool:
 	return _row().by == GameState.local_player_id
 
 
@@ -100,10 +132,10 @@ static func by_zaza() -> bool:
 
 ## Starts the watch, or stops it and sends what it shows.
 func press() -> void:
-	if _busy or _leaving_s > 0.0 or (not running and _row().stage != _stage):
+	if _busy or _leaving_s > 0.0 or (not running and (_held_up() or _row().stage != _stage)):
 		return
 	if not running and by_zaza():
-		seconds = TenSwingsQuest.zaza_s(_row())
+		seconds = _zaza_s()
 	elif not running:
 		running = true
 		seconds = 0.0
@@ -113,7 +145,7 @@ func press() -> void:
 	running = false
 	_busy = true
 	_show()
-	var answer: Variant = await FarmCommands.request(&"side_answer", [TenSwingsQuest.ID, -maxf(seconds, 0.1)])
+	var answer: Variant = await FarmCommands.request(&"side_answer", [quest(), -clampf(seconds, 0.1, LONGEST_S)])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
@@ -144,9 +176,10 @@ func tick(delta: float) -> void:
 
 ## What the family says while the watch runs. After a miscount Flip counts out loud instead.
 func _chat(before: float) -> void:
-	if _row().found & TenSwingsQuest.HELP:
-		var swings: int = int(seconds / TenSwingsQuest.swing_s())
-		if swings > int(before / TenSwingsQuest.swing_s()):
+	var one: float = _aloud_s()
+	if one > 0.0:
+		var swings: int = int(seconds / one)
+		if swings > int(before / one):
 			say(TenSwingsQuest.line("aloud", {"n": SP811.integer(swings)}))
 		return
 	for said: Array in _talk:
@@ -157,15 +190,19 @@ func _chat(before: float) -> void:
 func _show() -> void:
 	_clock.text = PlayerText.glue(TenSwingsQuest.line("watch_reads", {"s": TenSwingsQuest.seconds_text(seconds)}))
 	start_stop.text = "%s  %s" % [Controls.prompt(&"interact"), TenSwingsQuest.line("watch_stop" if running else "watch_zaza" if by_zaza() else "watch_start")]
-	start_stop.disabled = _busy or _leaving_s > 0.0
+	start_stop.disabled = _busy or _leaving_s > 0.0 or (_held_up() and not running)
 	if _said_s <= 0.0 and _leaving_s <= 0.0:
-		_caption.text = PlayerText.glue(TenSwingsQuest.job(_row()))
+		_caption.text = PlayerText.glue(job())
+
+
+func _takes_keys(event: InputEvent) -> bool:
+	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or Controls.for_notes(event):
+		return false
+	return not (PlaytestNotes.is_typing() or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()))
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or Controls.for_notes(event):
-		return
-	if PlaytestNotes.is_typing() or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()):
+	if not _takes_keys(event):
 		return
 	var pressed: bool = event.is_action_pressed(&"interact")
 	if not pressed and not event.is_action_pressed(&"ui_cancel"):
