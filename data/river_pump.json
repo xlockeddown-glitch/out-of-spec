@@ -71,7 +71,7 @@
   "bad_seconds": "Use a stopwatch time over 0 and no more than %s seconds.",
   "no_flow": "No water is moving, so there is nothing to catch. Turn the pump on, or turn it up.",
   "prove_short": "That run was too short to check the meter. Run the tank again for longer.",
-  "prove_result": "The tank with its water weighs %s kg. Going by the meter, %s L went in. The difference is %s %%. Spilled: %s.",
+  "prove_result": "The tank with its water weighs %s kg. Going by the meter, %s L went in, a difference of %s %%; spilled: %s.",
   "yes": "yes",
   "no": "no",
   "prove_first": "Run the weighed tank test first.",

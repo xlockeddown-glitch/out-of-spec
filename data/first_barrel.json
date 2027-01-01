@@ -34,7 +34,7 @@
   "ui_capped": "The well is capped. Fit the pump and put the tank on the scale.",
   "ui_setup": "Set up",
   "ui_test": "Test weight",
-  "ui_stamp": "The weight is stamped %s kg. Hang it and see if the scale agrees.",
+  "ui_stamp": "Stamped %s kg. Hang it to check the scale.",
   "ui_hanging": "%s kg weight reads %s kg",
   "ui_hang": "Hang weight",
   "ui_lift": "Lift weight",
