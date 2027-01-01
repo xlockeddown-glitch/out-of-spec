@@ -204,6 +204,19 @@ static func mark_slam_card_seen(player_id: String, npc_id: String) -> void:
 		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
 
 
+## True the first time this player on this PC talks with `person`, across farms. For people without a slam card.
+static func meet(player_id: String, person: String) -> bool:
+	var kept: Variant = _config().get_value("met", player_id, [])
+	var met: Array = kept if kept is Array else []
+	if person in met:
+		return false
+	_config().set_value("met", player_id, met + [person])
+	var err: Error = _config().save(path)
+	if err != OK:
+		push_warning("GameSettings: could not save %s (error %d)" % [path, err])
+	return true
+
+
 ## How loud the game is, 0 (silent) to 1 (full). Anything unusable in the file counts as full.
 static func sound_volume() -> float:
 	var kept: Variant = _config().get_value("sound", "volume", 1.0)

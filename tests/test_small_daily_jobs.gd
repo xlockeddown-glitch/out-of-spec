@@ -55,7 +55,7 @@ func _log(world: World, scene: WalkAreaScene) -> String:
 			if day == 7:
 				GameClock.elapsed_days += 1.0
 				gauge.skip()
-				if GameState.sticks_state != GREETED or not page._message.text.contains("fresh"):
+				if GameState.sticks_state != GREETED or not page._message.text.contains(SticksCase.line("urn_old")):
 					return "Yesterday's gauge wrote a line."
 				continue
 			if gauge.result_line != "Reading taken.":

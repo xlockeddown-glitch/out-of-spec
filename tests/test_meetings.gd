@@ -173,8 +173,8 @@ func test_notebook_remembers_a_friend() -> String:
 			farm.meet_animal(m.id, 1, "player_2")
 		GameClock.elapsed_days += 1.0
 		var known := Notebook._animals(farm).slice(3)
-		if hidden.size() != 20 or known.size() != 20:
-			return "Twenty rows should follow the feeding groups."
+		if hidden.size() != 22 or known.size() != 22:
+			return "Twenty-two rows should follow the feeding groups."
 		for i: int in 7:
 			var hint: String = "Take a walk close to home." if i < 2 else ("Go out after dark." if i >= 5 else "Far out, where the fields end.")
 			var words: Dictionary = DataManager.get_value(&"animals", "meetings/" + Meetings.KINDS.keys()[i])
@@ -339,7 +339,7 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 	GameSettings.set_reduced_effects(false)
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames(3)
-	if not GameState.met_today(hen.id, HOST) or farm.verb_target().has("meeting") or not world._log(farm).back().contains("Three chicks. You count again. Still three."):
+	if not GameState.met_today(hen.id, HOST) or farm.verb_target().has("meeting") or not world._log(farm).back().contains("You count three chicks. You count again to be sure, and there are still three."):
 		return "E did not leave one line and remove the prompt."
 	if not view.has_node("Puff"):
 		return "No puff for the walker."
