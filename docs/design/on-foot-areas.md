@@ -23,9 +23,11 @@ area in `GameState.walk_areas` and is decided by the host through `FarmCommands`
 
 ## The Maybe (slice 376)
 
-Take the short spur from the northwest gate in the Lab Quarter. Stop on the pad
-east of the shed and choose **Visit The Maybe**. Guests need their own rover
-there. The door returns each driver to the farm at their parked rover.
+Take the short spur from the northwest gate in the Lab Quarter. There are two ways in.
+Walk up to the door and choose **Visit The Maybe**, or stop a rover on the pad east of
+the shed and choose the same. The door puts each player back the way they came: on foot
+in front of it, or in their parked rover. The colony ruin works the same way. `FootDoor`
+holds both doorsteps, and the host checks a guest on foot against them (slice 1237).
 
 `MaybeShed` builds one warm, lit room. Pets can follow. There are no hazards,
 the torch is off, and the visit uses no suit air or battery. Walking and running

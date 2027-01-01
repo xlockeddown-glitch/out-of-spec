@@ -820,6 +820,64 @@ func test_a_guest_walks_in_only_beside_the_parked_rover() -> String:
 	return _end_with("")
 
 
+## Slice 1237: the doors also take someone on foot, and put them back in front of the door.
+func test_a_guest_walks_in_from_the_doorstep() -> String:
+	var held: Array[String] = CoopSession.players.duplicate()
+	CoopSession.players.assign([GameState.local_player_id, GUEST_ID])
+	var problem: String = _from_the_doorstep()
+	CoopSession.players.assign(held)
+	return problem
+
+
+func _from_the_doorstep() -> String:
+	var host: Node = _host()
+	var mine: Node = _walkers(host)
+	_guest(host)
+	mine.farm.player_places[GUEST_ID] = [ZonePresence.FARM, 0]
+	var now: int = Time.get_ticks_msec()
+	for id: String in [MaybeShed.ID, LOWER]:
+		var area: WalkArea = WalkArea.get_area(id)
+		var spawn: Vector3 = area.cell_to_world(area.spawn_cell)
+		var door: Vector3 = FootDoor.spot_of(id, mine.farm.dug)
+		mine.rovers._poses[mine.farm.rover_for(GUEST_ID)] = [[0.0, 0.0, 0.0, 0.0, 0.0, true], now]
+		mine.stand(GUEST_ID, door + Vector3(FootDoor.HOST_REACH_M + 1.0, 0, 0))
+		if mine._may_enter_area(GUEST_ID, area, spawn):
+			return _end_with("A guest far from the door of %s walked in." % id)
+		mine.stand(GUEST_ID, door)
+		if mine._may_enter_area(GUEST_ID, area, spawn + Vector3(8, 0, 0)):
+			return _end_with("A guest appeared deep inside %s." % id)
+		if not mine._may_enter_area(GUEST_ID, area, spawn):
+			return _end_with("A guest at the door of %s must walk in." % id)
+		# Their computer can be slow to open the room, so the host hears nothing for a while.
+		mine._heard_at[GUEST_ID] = now - WalkersScript.SILENT_MS - 1000
+		mine.tick(now)
+		if mine.is_out(GUEST_ID) or not mine._may_enter_area(GUEST_ID, area, spawn):
+			return _end_with("A slow guest at the door of %s must still walk in." % id)
+		mine.enter_area(GUEST_ID, id, [spawn.x, spawn.y, spawn.z, 0.0, 0.0])
+		if id == LOWER:
+			var upper: WalkArea = WalkArea.get_area(UPPER)
+			if not mine._may_enter_area(GUEST_ID, upper, upper.cell_to_world(area.stairs[0]["to_cell"])):
+				return _end_with("A guest who walked in must be able to take the stairs.")
+		mine.leave_area(GUEST_ID)
+		if not mine.is_out_on_farm(GUEST_ID) or mine.spot(mine.out[GUEST_ID]).distance_to(door) > 0.1:
+			return _end_with("A guest who walked into %s must come out at its door." % id)
+		# A driver comes out in the rover, as before.
+		mine.out.erase(GUEST_ID)
+		mine.enter_area(GUEST_ID, id, [spawn.x, spawn.y, spawn.z, 0.0, 0.0])
+		mine.leave_area(GUEST_ID)
+		if mine.is_out(GUEST_ID):
+			return _end_with("A guest who drove to %s came out on foot." % id)
+	return _end_with("")
+
+
+func test_only_someone_on_foot_gets_the_door() -> String:
+	for id: String in [MaybeShed.ID, LOWER]:
+		var step: Vector2 = FootDoor.step_of(id)
+		if FootDoor.door_near(step + Vector2(0, 1)).get("area") != id or not FootDoor.door_near(step + Vector2(0, 9)).is_empty():
+			return "The door of %s should be in reach at its step only." % id
+	return "" if FootDoor.step_of(MineCrawl.ID) == Vector2.INF else "The mine has no door to walk in by."
+
+
 ## Puts the guest in `area` standing on `cell`, as the host holds a walker who got there.
 func _stand(mine: Node, area: WalkArea, cell: Vector2i) -> void:
 	var at: Vector3 = area.cell_to_world(cell)
