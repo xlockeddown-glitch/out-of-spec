@@ -73,7 +73,7 @@
   "_pebble_note": "What is said each time the pebble has been round, in this order, then from the start again. It pays nothing.",
   "pebble": [
     "PEBBLE: once round the moon, %s s. It came back past your ear.",
-    "PEBBLE: %s s. That's twice in a row. Try a third.",
+    "PEBBLE: %s s. Round it goes again. Give it another kick.",
     "PEBBLE: %s s. It has now seen more of the far side than you have.",
     "PEBBLE: %s s. This is now the best timed pebble in the solar system.",
     "PEBBLE: %s s. No drift at all. Somebody should write that down."

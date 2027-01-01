@@ -64,7 +64,7 @@ const MAX_STEP_S: float = 0.1
 const STEP_S: float = 1.0 / 60.0
 const SETTLE_S: float = 0.6
 const RESULT_S: float = 1.6
-const SKIP_HINT: String = "Esc/Skip builds the stack without the game."
+const SKIP_HINT: String = "%s/Skip builds the stack without the game."
 ## Shown when the game ends a hold at MAX_HOLD_S.
 const HOLD_CAP_HINT: String = "The hold ran out. Press again to go on."
 const GAME_NAME: String = "Wring"
@@ -119,6 +119,8 @@ var _held: bool = false
 var _hold_s: float = 0.0
 var _score: int = MinigameScore.SKIPPED
 var _last_usec: int = 0
+## The cancel key or pad button the hint names now.
+var _skip_key: String = "Esc"
 
 var _base_title: String = ""
 
@@ -234,6 +236,7 @@ func play(share: float, mode: int, motion_seed: int, stack: Dictionary, subject:
 	_begin(Stage.PICK)
 	show()
 	_last_usec = Time.get_ticks_usec()
+	_name_keys()
 	set_process(true)
 
 
@@ -294,12 +297,18 @@ func picked_sizes() -> Array[int]:
 	return out
 
 
+## The hint and the keys name the button of the device the player uses now.
+func _name_keys() -> void:
+	_skip_key = MinigameScore.name_skip_key(_hint_label, _skip_button, _skip_key)
+
+
 ## Real seconds, not the farm's: a faster or stopped farm clock (Engine.time_scale)
 ## must not move the game.
 func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	advance(frame_step((now - _last_usec) / 1000000.0))
 	_last_usec = now
+	_name_keys()
 
 
 ## Moves the game on by `seconds`. Tests call it in place of frames.
