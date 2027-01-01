@@ -146,7 +146,7 @@ const FACT_WORDS: Array[Array] = [
 	["umbra/widest/home", "three readings", 3.0, "staff readings"],
 	["umbra/society/ready", "All eleven", 11.0, "viewers"],
 	["umbra/society/watch", "All eleven of us", 11.0, "guesses"],
-	["umbra/society/third", "About a third", 3.0, "one part of the light"],
+	["umbra/society/third", "about a third", 3.0, "one part of the light"],
 	["umbra/society/fold", "thirty-two", 32.0, "one more eclipse"],
 	["umbra/society/cost", "an hour’s wait", 1.0, "Hester's hours"],
 	["umbra/society/desmond/first", "eleven matching ponchos", 11.0, "viewers"],

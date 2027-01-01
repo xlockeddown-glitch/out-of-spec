@@ -296,7 +296,7 @@
       "rewards": {
         "credits": 25,
         "lab_xp": 15,
-        "phone": "Reading is in. It holds. My name is still off it."
+        "phone": "The reading came in, and it is good. My name is still off it."
       }
     },
     {
@@ -370,7 +370,7 @@
       "rewards": {
         "credits": 30,
         "lab_xp": 20,
-        "phone": "Soil probe row is traceable. I can stand next to a number like that."
+        "phone": "The soil probe row is traceable. I like a number I do not have to argue with."
       }
     },
     {
@@ -404,7 +404,7 @@
       ],
       "rewards": {
         "credits": 20,
-        "phone": "Two digs. I asked for two. You would be surprised how rare that is."
+        "phone": "I asked for two digs and I got two digs. You would be surprised how rare that is."
       }
     },
     {
@@ -439,7 +439,7 @@
       ],
       "rewards": {
         "credits": 25,
-        "phone": "Rover repaired. Good. That is one less person on foot."
+        "phone": "You fixed the rover. Good. That is one less person walking home."
       }
     }
   ]

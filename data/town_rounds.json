@@ -23,7 +23,7 @@
      "line":"OTTO: Nine people are asleep in there. I say good morning quietly."},
     {"id":"home", "at":[-8,-2], "from_hour":14, "face":-80, "via":[[-11,0.6]]},
     {"id":"gantry", "at":[-3.1,-1], "from_hour":17, "face":-65, "via":[[-5,-2.7],[-3.8,-2]],
-     "line":"OTTO: I check that it still says it's reserved. It still says so."},
+     "line":"OTTO: I come by to see if it's still reserved for something loud. It is."},
     {"id":"home", "at":[-8,-2], "from_hour":18, "face":-80, "via":[[-3.8,-2],[-5,-2.7]]}
   ],
   "fizz": [

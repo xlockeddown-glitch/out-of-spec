@@ -247,7 +247,7 @@ const NUMBER_WORDS: String = ("zero|one|two|three|four|five|six|seven|eight|nine
 ## Lin's three answers about the seal, word for word: a new wording has to be read for what it claims.
 const SEAL_SAYS: Dictionary[String, String] = {
 	"wrong": "LIN: Oh, nearly. A whole seal tells you nobody opened the crate. It cannot see inside. Which paper says whether the silk is in tolerance? Have another go.",
-	"sealed_clear": "LIN: Pressed and set. Whole means unopened. If anyone checks later, the seal is evidence of that. For the silk itself, there is the certificate.",
+	"sealed_clear": "LIN: Pressed and set. If anyone checks later, a whole seal is evidence that nobody opened the crate. For the silk itself, there is the certificate.",
 	"sealed_cloudy": "LIN: Pressed and set. It is a little cloudy, but the wax only has to show the crate stayed shut. The certificate is the proof about the silk.",
 }
 ## Where the lines of this slice stand, by the start of their path: their numbers have to be listed.
@@ -323,7 +323,7 @@ const NUMBERS: Dictionary[String, String] = {
 	"show_tarantulas/lines/not_tamed": "one",
 	"pets/species/3/speech/0": "eight one",
 	"pets/species/6/name": "two",
-	"pets/species/6/blurb": "pair one",
+	"pets/species/6/blurb": "pair",
 	"pets/species/6/speech/2": "one",
 	"pets/species/7/speech/3": "once",
 }

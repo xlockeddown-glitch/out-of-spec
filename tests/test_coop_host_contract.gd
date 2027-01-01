@@ -195,7 +195,7 @@ const CONTROL_RESULTS: Dictionary = {
 		&"book_shuttle", &"book_expedition", &"book_long_haul"],
 	"Bulk fuel costs 270 CR; balance 0 CR.": [
 		&"order_bulk_fuel"],
-	"One moss sock. Its other half is somewhere.": [
+	"That's one moss sock. The other one must be somewhere.": [
 		&"pick_sock"],
 	"You LANDED! Welcome to Hullabaloo! Take your questions to Otto at the Prove-It Bench!": [
 		&"hullabaloo_talk"],

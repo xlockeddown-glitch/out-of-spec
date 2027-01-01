@@ -14,7 +14,7 @@
       "lines": [
         "Sometimes I see a tiny flash of red in the mud by the bank. I look for it now.",
         "The pump house is warm in the mornings. I have my breakfast on the step.",
-        "I coil the hose the same way every night. It still uncoils its own way.",
+        "I coil the hose the same way every night. It's always in a knot by morning.",
         "My boots are dry today. I'm keeping count. That's two."
       ],
       "friend_lines": [
@@ -30,13 +30,13 @@
       "price_scale": 1.0,
       "lines": [
         "Hear that hum? That's the good hum. I know the other ones too.",
-        "I held a cup up to the light this morning and there was nothing in it but light.",
+        "I held a cup of water up to the light this morning, and I couldn't see a single speck in it.",
         "I ran out of clipboard. I'm writing on the clip."
       ],
       "friend_lines": [
-        "I told the pump you were coming. It didn't say anything, but it hummed.",
+        "I told the pump you were coming. It hummed, but it does that anyway.",
         "I'm not shy about the water any more. Ask me anything. About the water.",
-        "I put your name on the visitors' page. It's a very short page. You're all of it."
+        "I put your name on the visitors' page. It's a very short page. You're the only one on it."
       ]
     },
     "wary": {
@@ -45,12 +45,12 @@
       "reason": "Something doesn't add up.",
       "price_scale": 1.0,
       "lines": [
-        "The number's fine. It's the same fine as yesterday, though. Exactly the same.",
+        "The number's fine. But it's exactly the same as yesterday's, and a river's never exactly the same.",
         "I tapped the glass and the needle moved. Now I don't know which one to write down.",
-        "I've read the page three times. It says what it said."
+        "I've read the page three times, and I still don't like it. It says the same thing every time."
       ],
       "friend_lines": [
-        "Would you look at it with me? It's easier to be wrong with two.",
+        "Would you look at it with me? If I'm wrong, I'd rather not be wrong on my own.",
         "I nearly didn't say anything. Then I thought, no, you'd want to know.",
         "If I say it's fine, ask me how I know. Please."
       ]
