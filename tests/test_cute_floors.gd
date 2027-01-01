@@ -329,6 +329,10 @@ TryoutCorner/Rack/Solid S0,0 9.6 0 26.3 y-135 | @ 9.6 0.95 26.3 Box 1.8 1.9 0.3
 TryoutCorner/Bench/Solid S0,0 9.9 0 27.35 y-135 | @ 9.9 0.45 27.35 Box 1.2 0.9 0.62
 TryoutCorner/Crate/Solid S0,0 11.9 0 25.7 y-100 | @ 11.9 0.2 25.7 Box 1.2 0.4 0.75
 TryoutCorner/Nettie/Solid S0,0 11.1 0 26.4 y-135 | @ 11.1 0.7 26.4 Box 0.5 1.4 0.5
+TryoutCorner/SquareUmbrellas/Umbrella0/Solid S0,0 11 0 23.2 y-20 | @ 11 0.5 23.2 Box 0.93 1 0.93
+TryoutCorner/SquareUmbrellas/Umbrella1/Solid S0,0 15.4 0.004844 30.6 y-70 | @ 15.4 0.504844 30.6 Box 0.93 1 0.93
+TryoutCorner/SquareUmbrellas/Umbrella2/Solid S0,0 10 0.013281 39.6 y-120 | @ 10 0.513281 39.6 Box 0.93 1 0.93
+TryoutCorner/SquareUmbrellas/DustMeter/Solid S0,0 13.6 0 24.2 y-135 | @ 13.6 0.8 24.2 Box 0.5 1.6 0.4
 FarmFuelStation/FarmFuelTank S5,0 -16 0 4 | Shape -16 0.7 4 Box 2 1.4 1.1
 FarmFuelStation/FarmFuelPump S5,0 -14.5 0 4 | Shape -14.5 0.75 4 Box 0.6 1.5 0.5
 """
@@ -732,7 +736,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 					return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
 			elif typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 1001 and real.size() == 1001 else "%d solid things are written and %d stand, not 1001" % [written.size(), real.size()]
+	return "" if written.size() == 1009 and real.size() == 1009 else "%d solid things are written and %d stand, not 1009" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:

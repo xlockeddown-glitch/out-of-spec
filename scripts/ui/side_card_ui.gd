@@ -28,6 +28,7 @@ var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
 var _before: Control
 var _wide: bool
+var _drawn: Control  # What Nettie's quests draw beside the words. It may have keys of its own.
 
 ## Only a guessed angle steps. The two observations never move.
 class Pictures extends Control:
@@ -212,7 +213,8 @@ func _ready() -> void:
 	elif quest == Bed114Quest.ID:
 		column.add_child(preload("res://scripts/ui/drop_section.gd").new())
 	if TryoutCorner.PICTURES.has(quest):
-		column.add_child(load(TryoutCorner.PICTURES[quest]).new())
+		_drawn = load(TryoutCorner.PICTURES[quest]).new()
+		column.add_child(_drawn)
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
@@ -391,6 +393,8 @@ func _refresh() -> void:
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	_shown = shown.duplicate(true)
 	_stops = [_close]
+	if _drawn != null and _drawn.has_method(&"stops"):
+		_stops.append_array(_drawn.stops())
 	if again != "" or _again != null:
 		_shell.note.text = ""
 		_number = null

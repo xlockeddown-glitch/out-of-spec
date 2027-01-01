@@ -535,6 +535,8 @@ static func reason_in_view(page: SideCardUI) -> String:
 	var view: Rect2 = page._scroll.get_global_rect()
 	for label: Node in page._lines.get_children():
 		if label is Label and label.text == PlayerText.glue(page.describe.call(GameState.side_state[page.quest].duplicate()).explanation):
+			if label.size.x < 200.0:
+				return "The words have only %d px of width." % label.size.x
 			return "" if view.grow(1.0).encloses(label.get_global_rect()) else "The reason is at %s, and the page shows %s from %d." % [label.get_global_rect(), view, page._scroll.scroll_vertical]
 	return "No reason on the page."
 

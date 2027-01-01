@@ -177,6 +177,8 @@ static func site_at(id: String) -> Vector2:
 			return CircusFront.FRONT
 		"tryout_corner":
 			return TryoutCorner.NETTIE_AT
+		"dust_meter":
+			return UmbrellaQuest.METER
 		"cold_bridge":
 			return BridgeCase.spot(GameState)
 		"quiet_house_door":
