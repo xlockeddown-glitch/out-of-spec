@@ -51,6 +51,7 @@ BramBay/Visual/Frame S5,0 16 0 -2 y90
 	| FrontL 17.2 1.3 0.1 Box 0.6 2.6 0.6
 	| FrontR 17.2 1.3 -4.1 Box 0.6 2.6 0.6
 BramBay/JobBoard S5,0 17.5 0 2.4 y25 | Shape 17.5 0.9 2.4 Box 1.94 1.8 0.3
+BramBay/LinBasket S5,0 21.4 0 -7 | Shape 21.4 0.33 -7 Can 0.56 0.66
 Rover C2,1 0 0.05 2 | CollisionShape3D 0 0.55 2 Box 1.6 1 2.4
 IrrigationJunctionModel/Inspect A8,0 -9 0.4 13.2 y-180 | Shape -9 0.4 13.2 Box 1.2 0.8 1.2
 SoilProbeModel/Inspect A8,0 -7.8 0.3 12.5 y-180 | Shape -7.8 0.3 12.5 Box 0.3 0.6 0.3
@@ -738,7 +739,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 					return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
 			elif typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 1013 and real.size() == 1013 else "%d solid things are written and %d stand, not 1013" % [written.size(), real.size()]
+	return "" if written.size() == 1015 and real.size() == 1015 else "%d solid things are written and %d stand, not 1015" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:
