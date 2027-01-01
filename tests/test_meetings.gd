@@ -339,7 +339,7 @@ func _visit(world: World, farm: Node, view: MeetingsView) -> String:
 	GameSettings.set_reduced_effects(false)
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames(3)
-	if not GameState.met_today(hen.id, HOST) or farm.verb_target().has("meeting") or not world._log(farm).back().contains("Three chicks. You count again. Still three."):
+	if not GameState.met_today(hen.id, HOST) or farm.verb_target().has("meeting") or not world._log(farm).back().contains("You count three chicks. You count again to be sure, and there are still three."):
 		return "E did not leave one line and remove the prompt."
 	if not view.has_node("Puff"):
 		return "No puff for the walker."

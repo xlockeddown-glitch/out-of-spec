@@ -182,6 +182,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 | Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
 | Mind the Net | Zaza | The net is tested, and the tries can be watched again. The Tollivers know Bruno isn't the problem. |
+| Ten Swings | Zaza | One gentle swing on the 6 m ropes takes 8.0 s on Mars and 4.9 s on Earth, for Dell and for Bruno alike. One of the family warms up every day and can be timed. |
 
 ## Status palette
 

@@ -83,15 +83,27 @@ func _tags(shown: bool) -> void:
 
 
 ## Nobody jumps: Bruno swings, the twins wait on the platform. `dropped` leaves the bag in the net.
-func rest(time_s: float, dropped: bool) -> void:
+## While somebody is being timed, `angles` says how far they swing and everybody else keeps still.
+func rest(time_s: float, dropped: bool, angles: Dictionary[String, float] = {}) -> void:
 	_drop_hat()
 	var angle: float = CatchAct.bruno_angle(time_s) * (CALM if GameSettings.reduced_effects() else 1.0)
-	_bruno(angle)
+	_bruno(angle if angles.is_empty() else angles.get("bruno", 0.0))
 	_bars[0].rotation.z = 0.0
 	for who: String in WAITS:
-		_wait(who)
+		if angles.has(who):
+			_swing(who, angles[who])
+		else:
+			_wait(who)
 	people["zaza"].visible = false
 	bag(CatchAct.bag_s() if dropped else -1.0)
+
+
+func _swing(who: String, angle: float) -> void:
+	var pose: TrapezePoses = _poses[who]
+	pose.figure.set_process(false)
+	pose.shape(TrapezePoses.HANG)
+	_bars[0].rotation.z = angle
+	pose.hang(CatchAct.down_rope(-1.0, angle, CatchAct.tune().bar_m), angle)
 
 
 func _bruno(angle: float) -> void:

@@ -205,7 +205,7 @@ func test_masa_takes_the_soil_probe_calibration_lin_asked_for() -> String:
 				return "With only a reed growing, the pin left out %s: %s" % [part, words]
 		_morning(farm)
 		var lines: String = "\n".join(farm.phone_log)
-		if not QuestEngine.is_done(farm, "masa_as_found") or not "MASA: Saw your soil-probe calibration" in lines:
+		if not QuestEngine.is_done(farm, "masa_as_found") or not "MASA: We saw your soil-probe calibration" in lines:
 			return "MASA did not take the calibration on record."
 		return "" if not "New quest, As-Found" in lines else "MASA asked for it again.")
 
@@ -231,7 +231,7 @@ func test_the_thirsty_probe_waits_for_a_plant_and_keeps_its_own_words() -> Strin
 		if farm.quest_state.has("masa_as_found"):
 			return "MASA asked for the soil probe while Lin's ask was open."
 		# The hygrometer was the first calibration, so MASA starts at the catch.
-		if farm.quest_state["masa_sticky_catch"]["steps_done"] != ["calibrate"] or not "You have calibrated it since" in "\n".join(farm.phone_log):
+		if farm.quest_state["masa_sticky_catch"]["steps_done"] != ["calibrate"] or not "you have calibrated it since" in "\n".join(farm.phone_log):
 			return "The Sticky Catch asked for the hygrometer again: %s" % [farm.quest_state["masa_sticky_catch"]]
 		return "")
 

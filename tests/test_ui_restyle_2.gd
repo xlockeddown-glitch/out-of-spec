@@ -33,7 +33,7 @@ func _button_texts(parent: Node) -> Array[String]:
 	return out
 
 
-func test_pause_ui_uses_scope_theme_and_keeps_its_buttons() -> String:
+func test_pause_ui_stands_on_paper_and_keeps_its_buttons() -> String:
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var pause := PauseUI.new()
 	_root().add_child(pause)
@@ -41,14 +41,14 @@ func test_pause_ui_uses_scope_theme_and_keeps_its_buttons() -> String:
 	var shell: PanelContainer = _find_panel(pause, ScopeTheme.SHELL)
 	var header: PanelContainer = _find_panel(pause, ScopeTheme.HEADER)
 	var glass: PanelContainer = _find_panel(pause, ScopeTheme.GLASS)
-	if pause.theme != ScopeTheme.theme():
-		problem = "PauseUI must carry ScopeTheme."
+	if pause.theme != PaperTheme.theme():
+		problem = "PauseUI must carry PaperTheme."
 	elif shell == null or header == null or glass == null:
 		problem = "PauseUI needs shell, header and glass panels."
-	elif (shell.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color != ScopeTheme.ENAMEL:
-		problem = "PauseUI shell must use ScopeTheme enamel."
-	elif (pause._resume_button.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != ScopeTheme.ENAMEL_INSET:
-		problem = "PauseUI buttons must use ScopeTheme button style."
+	elif (shell.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color != NotebookPaper.PAPER:
+		problem = "PauseUI shell must be the notebook's paper."
+	elif (pause._resume_button.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != PaperTheme.GREEN:
+		problem = "RESUME must be the green key."
 	elif pause._title == null or pause._text == null or pause._note == null:
 		problem = "PauseUI labels must still exist."
 	elif not pause._resume_button.text.begins_with("RESUME") or pause._quit_button.text != "SAVE AND QUIT":

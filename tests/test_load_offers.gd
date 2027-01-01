@@ -488,6 +488,15 @@ static func _before_circus(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(CircusTank.LAB_LEVEL))
 
 
+## Slice 1031: the net is tested, and the lab is far enough to time things.
+static func _before_ten_swings(farm: Node) -> void:
+	_before_circus(farm)
+	_done(farm, MindTheNetQuest.ID)
+	farm.quest_state[MindTheNetQuest.ID].steps_done = MindTheNetQuest.new().stages()
+	farm.side_state[MindTheNetQuest.ID].merge({"stage": "done", "found": MindTheNetQuest.SEEN}, true)
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(14))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -572,6 +581,7 @@ func _cases() -> Array:
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
 		["twenty_bricks", _before_bricks, "lab_xp", 0],
 		["dados_picture_wall", _before_pictures, "lab_xp", 0],
+		["ten_swings", _before_ten_swings, "vote_stage", ""],
 	]
 
 

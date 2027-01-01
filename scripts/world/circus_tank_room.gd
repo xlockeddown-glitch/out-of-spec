@@ -1,6 +1,6 @@
 class_name CircusTankRoom
 extends Node3D
-## Inside the circus tank (slice 1030). Draws the room, and shows each new try to everybody in it:
+## Inside the circus tank (slices 1030 and 1031). Draws the room, and shows each new try to everybody in it:
 ## the saved book says which tries were watched, and CatchAct says what each one looks like.
 ## The act itself is only a picture. It ends or is skipped without changing anything.
 
@@ -9,9 +9,17 @@ const ACT_CALM_HEIGHT_M: float = 10.0
 const BAG_TRY: int = -1
 const PAIR_YAW: float = 26.0
 const AFTER_S: float = 0.5
+## What the stopwatch's view shows: both swings above and the player on the floor below.
+const WATCH_AT := Vector3(0, 3.7, -1.0)
+const WATCH_PITCH: float = -14.0
+const WATCH_HEIGHT_M: float = 11.5
+const TURN_S: float = 0.7
+const WARM_S: float = 3.0
 
 var stage := CatchStage.new()
 var act: ActView
+var watch: SwingWatch
+var view: IsoCamera
 var _scene: WalkAreaScene
 var _zaza: NpcFigure
 var _east: Array[Node3D] = []
@@ -23,6 +31,10 @@ var _waiting: Array[Array] = []
 var _then := Callable()
 ## Seconds left to read what a friend's flyer said, before the next try hides it.
 var _reading_s: float = 0.0
+## How far the view has turned to the swings, from 0 to 1.
+var _turned: float = 0.0
+## When each person who is being timed began to swing.
+var _since: Dictionary[String, float] = {}
 
 
 ## The screen while a try is shown: a caption and one button. It holds the walker still like any page.
@@ -53,8 +65,8 @@ class ActView extends CanvasLayer:
 		caption = ScopeTheme.label("", ScopeTheme.INK, 24)
 		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
 		plate.add_child(caption)
-		skip = ScopeTheme.button(MindTheNetQuest.line("skip"), 24)
-		skip.custom_minimum_size = Vector2(150, 64)
+		skip = ScopeTheme.button(MindTheNetQuest.line("skip"), SwingWatch.size_for(24))
+		skip.custom_minimum_size = Vector2(150, maxf(64.0, PhoneZoom.key_height()))
 		skip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
 		skip.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		skip.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -170,6 +182,11 @@ func _row() -> Dictionary:
 
 func _forget() -> void:
 	_end()
+	_put_away()
+	_drop_view()
+	_since.clear()
+	for who: String in TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID]):
+		_since[who] = _time - WARM_S
 	_waiting.clear()
 	_then = Callable()
 	_reading_s = 0.0
@@ -213,6 +230,7 @@ func _shown(attempt: int, mine: bool) -> void:
 
 
 func use(spot: String) -> void:
+	_put_away()
 	var at: String = MindTheNetQuest.stage(GameState)
 	if spot == "pole" and at not in ["asked", "dropped"]:
 		_scene._toast(MindTheNetQuest.worded(CircusTank.line("pole_idle")))
@@ -224,8 +242,99 @@ func use(spot: String) -> void:
 
 ## Opens the page. After a try, it starts with what the flyer says about it.
 func open(after: int = BAG_TRY) -> void:
-	if is_inside_tree():
+	if not is_inside_tree():
+		return
+	if TenSwingsQuest.stage(GameState) != "" or TenSwingsQuest.offered(GameState):
+		SideCardUI.open_for(_scene, TenSwingsQuest.ID, swing_page)
+	else:
 		SideCardUI.open_for(_scene, MindTheNetQuest.ID, page.bind(after))
+
+
+func swing_page(row: Dictionary) -> Dictionary:
+	var out: Dictionary = TenSwingsQuest.card(row)
+	if TenSwingsQuest.may_time(row):
+		var done: bool = row.stage == "done"
+		out.extra = {TenSwingsQuest.line("warm" if done else "take"): _take_watch}
+		if SwingWatch.by_zaza():
+			out.lines.append(TenSwingsQuest.line("zaza_times"))
+	# A question has its answers on the page, and no room for more.
+	if row.stage not in TenSwingsQuest.ASKING:
+		var extra: Dictionary = out.get("extra", {})
+		extra[MindTheNetQuest.line("again")] = _watch_again
+		out.extra = extra
+	return out
+
+
+func _take_watch(card: SideCardUI) -> void:
+	card.queue_free()
+	_then = _hold_watch
+
+
+func _hold_watch() -> void:
+	watch = SwingWatch.new()
+	watch.finished.connect(func() -> void:
+		_put_away()
+		_then = open)
+	watch.put_away.connect(_put_away)
+	add_child(watch)
+	# The key hint would offer the key that now works the stopwatch.
+	_scene._hint.visible = false
+
+
+func _put_away() -> void:
+	if watch != null:
+		watch.queue_free()
+		watch = null
+		_scene._hint.visible = true
+
+
+## Turns the view to the swings while somebody holds the stopwatch, and back again afterwards.
+func _look(delta: float) -> void:
+	var to: float = 1.0 if watch != null else 0.0
+	_turned = to if GameSettings.reduced_effects() else move_toward(_turned, to, delta / TURN_S)
+	if _turned == 0.0:
+		_drop_view()
+		return
+	var usual: IsoCamera = _scene.camera
+	if view == null:
+		view = IsoCamera.new()
+		view.fade_occluders = false
+		add_child(view)
+		view.current = true
+		_scene.walker.camera = view
+	var k: float = smoothstep(0.0, 1.0, _turned)
+	view.rotation_degrees = Vector3(lerpf(usual.pitch_deg, WATCH_PITCH, k), lerpf(usual.yaw_deg, 0.0, k), 0)
+	view.show_height(lerpf(usual.ortho_size_m, WATCH_HEIGHT_M, k))
+	var from: Vector3 = usual.global_position - usual.global_basis.z * usual.distance_m
+	view.global_position = from.lerp(to_global(WATCH_AT), k) + view.global_basis.z * view.distance_m
+	for part: Node3D in _east:
+		part.visible = k > 0.7
+
+
+func _drop_view() -> void:
+	_turned = 0.0
+	if view == null:
+		return
+	view.queue_free()
+	view = null
+	_scene.camera.current = true
+	_scene.walker.camera = _scene.camera
+	for part: Node3D in _east:
+		part.visible = false
+
+
+## How far everybody who can be timed swings now. They all keep the same time, so two of them stay side by side.
+func _angles() -> Dictionary[String, float]:
+	var out: Dictionary[String, float] = {}
+	var now: Array[String] = TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
+	for who: String in _since.keys():
+		if who not in now:
+			_since.erase(who)
+	for who: String in now:
+		if not _since.has(who):
+			_since[who] = _time
+		out[who] = deg_to_rad(TenSwingsQuest.tune().gentle_deg) * smoothstep(0.0, WARM_S, _time - _since[who]) * cos(TAU * _time / TenSwingsQuest.swing_s())
+	return out
 
 
 func page(row: Dictionary, after: int = BAG_TRY) -> Dictionary:
@@ -261,7 +370,7 @@ func play(shows: Array[int], after: Callable) -> void:
 ## closing still does until it is really gone, and one opened before that would leave the walker
 ## standing still for good.
 func _go_on(delta: float) -> void:
-	if act != null or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()):
+	if act != null or watch != null or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()):
 		return
 	_reading_s -= delta
 	if _then.is_valid():
@@ -273,6 +382,7 @@ func _go_on(delta: float) -> void:
 
 
 func _start(next: Array) -> void:
+	_drop_view()
 	var view := ActView.new()
 	act = view
 	view.shows.assign(next[0])
@@ -303,9 +413,12 @@ func _end() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if watch != null:
+		watch.tick(delta)
 	_go_on(delta)
 	if act == null:
-		stage.rest(_time, MindTheNetQuest.dropped(GameState))
+		_look(delta)
+		stage.rest(_time, MindTheNetQuest.dropped(GameState), _angles())
 		return
 	act.t += delta
 	var attempt: int = act.shows[0]

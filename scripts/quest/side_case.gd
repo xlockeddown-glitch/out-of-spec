@@ -27,6 +27,7 @@ static var KEYS: Array[String] = [
 	"twenty_bricks",
 	"dados_picture_wall",
 	"mind_the_net",
+	"ten_swings",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -62,6 +63,7 @@ static var RULES: Dictionary = {
 	"twenty_bricks": preload("res://scripts/quest/brick_row_quest.gd"),
 	"dados_picture_wall": preload("res://scripts/quest/picture_wall_quest.gd"),
 	"mind_the_net": preload("res://scripts/quest/mind_the_net_quest.gd"),
+	"ten_swings": preload("res://scripts/quest/ten_swings_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
@@ -182,14 +184,14 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 			if old.found & (1 << arg) and result.has("line"):
 				return {"ok": true, "line": result.line}
 		"answer":
-			if GameClock.waits_within(WRONG_DAYS):
+			if rule.costs(arg) and GameClock.waits_within(WRONG_DAYS):
 				return {"ok": false, "line": GameState.NO_TIME_TONIGHT}
 			result = rule.judge(farm, row, arg)
 			if not result.has("right"):
 				return refused
 			wrong = not result.right
 			row = old.duplicate()
-			row.value = arg
+			row.value = result.get("value", arg)
 			row.found = result.get("found", old.found)
 			if wrong:
 				row.found |= int(result.get("hint_bit", 0))
@@ -215,6 +217,7 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 		return refused
 	farm.side_state[quest] = row
 	farm.side_changed.emit()
+	farm.give_lab_xp(result.get("lab_xp", 0))
 	if row.stage != old.stage:
 		farm.side_quests()
 	if wrong:
