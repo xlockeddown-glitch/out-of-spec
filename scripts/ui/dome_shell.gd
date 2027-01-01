@@ -4,6 +4,7 @@ extends RefCounted
 ## for the content, and a foot with the panel's own act on the left and CLOSE on the right. It
 ## also has their small parts: cards, state chips, row keys, tabs and the primary button.
 ## A state is a word in a chip, never a colour alone. Every size and colour here is a [PLACEHOLDER].
+## A panel that gives the shell a picture stands on the notebook's paper instead (PaperTheme).
 
 ## The panels' widths: one form, a list, two gauges side by side.
 const NARROW: float = 640.0
@@ -27,6 +28,8 @@ var foot := HBoxContainer.new()
 var close: CloseKey
 var _owner: Control
 var _title := Label.new()
+## The title's size on a full screen and on a low one.
+var _title_sizes := Vector2i(50, 30)
 var _outer := VBoxContainer.new()
 var _glass_box: StyleBoxFlat
 ## Lists that scroll: [ScrollContainer, share of the screen, most].
@@ -53,9 +56,11 @@ class CloseKey extends Button:
 
 
 ## Builds the frame in `owner`, a full-screen Control: owner, a CenterContainer, the shell.
-func _init(owner: Control, title: String, width: float) -> void:
+## With a `picture` it is a sheet of paper, and the picture stands by the title in `color`.
+func _init(owner: Control, title: String, width: float, picture: StringName = &"", color: Color = PaperTheme.HONEY) -> void:
 	_owner = owner
-	owner.theme = ScopeTheme.theme()
+	var paper: bool = picture != &""
+	owner.theme = PaperTheme.theme() if paper else ScopeTheme.theme()
 	owner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	owner.mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -70,6 +75,9 @@ func _init(owner: Control, title: String, width: float) -> void:
 	_title.text = title
 	_title.theme_type_variation = ScopeTheme.TITLE
 	header.add_child(_title)
+	if paper:
+		PaperTheme.dress_title(_title, picture, color)
+		_title_sizes = Vector2i(PaperTheme.TITLE_SIZE, 34)
 	_outer.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
@@ -81,6 +89,8 @@ func _init(owner: Control, title: String, width: float) -> void:
 	_outer.add_child(foot)
 	close = CloseKey.new()
 	foot.add_child(close)
+	if paper:
+		PaperTheme.ink_badge(close._glyph)
 	fit()
 
 
@@ -89,7 +99,7 @@ func _init(owner: Control, title: String, width: float) -> void:
 func fit() -> void:
 	var tall: float = _owner.get_viewport_rect().size.y if _owner.is_inside_tree() else LOW_SCREEN
 	var low: bool = tall < LOW_SCREEN
-	_title.add_theme_font_size_override(&"font_size", 30 if low else 50)
+	_title.add_theme_font_size_override(&"font_size", _title_sizes.y if low else _title_sizes.x)
 	_outer.add_theme_constant_override(&"separation", 8 if low else 12)
 	body.add_theme_constant_override(&"separation", 6 if low else 12)
 	_glass_box.set_content_margin_all(10 if low else 16)
