@@ -143,7 +143,7 @@ All the asterisks in Ta-Dah lead to **the Footnotes**, the field beside the town
 
 **Old Number Nought** is under the Marmalade Patch. The chalk tally counts 214 cheeses and no barrels of oil.
 
-**Hairbreadth** is a town of bricks behind the pump house. The brick mold was a hair too big, so apprentices kept the bricks that were sent back and built with them. Hod, who is made of the same bricks, looks after the place. Lintel, a tall brick with a square, is in charge of the tower there, and Dado, half a brick, paints everything. Anyone who visits can lay bricks on the tower.
+**Hairbreadth** is a town of bricks behind the pump house. The brick mold was a hair too big, so apprentices kept the bricks that were sent back and built with them. Hod, who is made of the same bricks, looks after the place. Lintel, a tall brick with a square, is in charge of the tower there, and Dado, half a brick, paints everything. Anyone who visits can lay bricks on the tower. The drawing says that a brick is 250 mm long, and the real ones are 250.2 mm on average, give or take 0.3 mm. Lintel tries out rows for her long walls on a bench at the south end of town. The second press stands at the east end. Its bricks are 250.0 mm long on average, but single bricks can be 1.4 mm too long or too short, and only the ones within 0.5 mm of the drawing fit the openings in Dado's picture wall.
 
 In **the Frost Flats**, **the white walk** starts through the snow bank. A pair of mittens marks the way to **the relay hut**, one on each cairn.
 

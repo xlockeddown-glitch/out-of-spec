@@ -26,7 +26,7 @@ const PEOPLE: Dictionary[String, String] = {
 	"SORA-7": "Sora-7", "DOT PLIMSOLL": "Dot Plimsoll", "COURIER": "Courier", "COLONY WORKS": "Colony Works",
 	"PHOBOS DESK": "Phobos desk", "PHOBOS STORES": "Phobos stores", "DEIMOS STORES": "Deimos stores",
 	"DEIMOS WATCH": "Deimos watch", "BELT KITCHEN": "Belt kitchen", "BELT DOCK": "Belt dock",
-	"TAMSIN": "Tamsin", "FERRO": "Ferro", "POSY": "Posy", "DOV": "Dov", "QUADE": "Quade", "AGGIE": "Aggie", "WENDELL": "Wendell",
+	"TAMSIN": "Tamsin", "FERRO": "Ferro", "POSY": "Posy", "DOV": "Dov", "QUADE": "Quade", "AGGIE": "Aggie", "WENDELL": "Wendell", "LINTEL": "Lintel", "DADO": "Dado",
 	"JUNIPER": "Juniper", "PHILIPPA": "Philippa", "BERTRAM": "Bertram", "HUSH": "Hush", "BUNTING": "Bunting", "FIZZ": "Fizz", "OTTO": "Otto", "PRU": "Pru",
 	"ODILE": "Odile", "ODILE BRACK": "Odile", "TADDY MARROW": "Taddy Marrow", "HESTER": "Hester", "ZAZA": "Nonna Zaza",
 	"VOICE ON THE TAG'S EXTENSION": "Unknown voice",
