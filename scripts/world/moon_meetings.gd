@@ -4,7 +4,7 @@ extends RefCounted
 ## GameState.animals_met), but each has a small game: the moon mouse's hop is timed, the snow weasel is found again
 ## after it dug, the station cat is lured down with a toy, the brick tortoise gets its bricks back in order, the
 ## slipper hedgehog is followed without a noise, the station hamster's seeds are counted, and the cargo raccoon's lamps
-## are touched in its order.
+## are touched in its order. The water bear is thawed with a lamp, and one counts the knocks of the crab in the crate.
 ## What a try is like comes from the farm's seed, the day and the turn, so the host and the player who asks
 ## work out the same one. The words and the numbers are in data/animals.json.
 
@@ -17,6 +17,8 @@ const KINDS: Dictionary[String, Dictionary] = {
 	"cargo_raccoon": {"place": Shuttle.DEIMOS},
 	"brick_tortoise": {"area": Hairbreadth.ID},
 	"slipper_hedgehog": {"area": QuietHouse.ID},
+	"water_bear": {"place": Shuttle.PHOBOS},
+	"crate_crab": {"place": Shuttle.DEIMOS},
 }
 const MOST_TURNS: int = 999
 const HOLES: int = 3
@@ -27,6 +29,9 @@ const CORNERS: int = 6
 ## The cards with a number on them, and the raccoon's lamps.
 const CARDS: int = 3
 const LAMPS: int = 3
+## The water bear's legs come out two at a time.
+const WATER_BEAR_PAIRS: int = 4
+const KNOCK_PAUSES: int = 7
 ## Turns of one day are this far apart in the deal, so the second one is not tomorrow's. No deal's length is a multiple.
 const TURN_STEP: int = 3
 
@@ -76,6 +81,10 @@ static func plan(world_seed: int, kind: String, day: int, turn: int) -> Dictiona
 			return _hamster_plan(made, spec, roll)
 		"cargo_raccoon":
 			return _raccoon_plan(made, spec, roll)
+		"water_bear":
+			return _bear_plan(made, roll)
+		"crate_crab":
+			return _crab_plan(made, spec, roll)
 	# Every hole it goes to is one of the other two. Now and then it goes there by way of the middle,
 	# but never when there are two of them: they would meet there, and nobody could tell which is which.
 	var at := ZoneDepth.draw(roll, 0, HOLES)
@@ -184,6 +193,35 @@ static func _raccoon_plan(made: Dictionary, spec: Dictionary, roll: int) -> Dict
 	made.order = order
 	made.beat_s = float(spec.beat_s)
 	made.answer = order_code(order)
+	return made
+
+
+## After which pairs of legs it shivers and gets colder again. The answer says that all of them are out.
+static func _bear_plan(made: Dictionary, roll: int) -> Dictionary:
+	var shivers: Array[bool] = []
+	for i: int in WATER_BEAR_PAIRS:
+		shivers.append(ZoneDepth.draw(roll, 1 + i, int(words(made.kind).shiver_one_in)) == 0)
+	made.shivers = shivers
+	made.answer = 1
+	return made
+
+
+## How often it knocks in each round, never as often as in the one before, and after which knocks it takes a little
+## longer. The answer is the rounds as the digits of one number.
+static func _crab_plan(made: Dictionary, spec: Dictionary, roll: int) -> Dictionary:
+	var rounds: Array[int] = []
+	var pauses: Array[bool] = []
+	made.answer = 0
+	for i: int in spec.knocks.size():
+		var counts: Array = range(int(spec.knocks[i][0]), int(spec.knocks[i][1]) + 1)
+		if i > 0:
+			counts.erase(rounds[-1])
+		rounds.append(counts[ZoneDepth.draw(roll, 1 + i, counts.size())])
+		made.answer = made.answer * 10 + rounds[-1]
+	for i: int in KNOCK_PAUSES:
+		pauses.append(ZoneDepth.draw(roll, 20 + i, int(words(made.kind).pause_one_in)) == 0)
+	made.rounds = rounds
+	made.pauses = pauses
 	return made
 
 

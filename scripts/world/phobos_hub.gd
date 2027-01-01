@@ -78,10 +78,12 @@ var hook_click: Inspectable
 var desk_click: Clickable
 ## The day's small finds on Phobos and Deimos (MoonFindField). Null on every other ground that is built on this class.
 var finds: MoonFindField
-## The animal one meets there. Null on every other ground.
-var animal: MoonAnimal
 ## Somebody to talk to on some days (slices 1054 and 1081).
 var chance_person: ChancePerson
+## The animal one can meet out here on Phobos or Deimos (slice 1085).
+var animal: MoonAnimal
+## The second one there (slice 1216): the hamster, or the raccoon. Null on every other ground.
+var station_animal: MoonAnimal
 
 var _hint: Label
 var _clock: Label
@@ -111,6 +113,7 @@ func _ready() -> void:
 	if _moon() in FarTalks.PLACES:
 		chance_person = ChancePerson.new(_moon())
 		add_child(chance_person)
+	_add_animal()
 	# Used up even with no pad to land on (a belt claim and a moon's cave are built on this
 	# scene), so no later hub shows a landing for it.
 	var inbound: bool = SceneSwitcher.take_flight_inbound()
@@ -134,7 +137,7 @@ func _process(delta: float) -> void:
 			_pad_pointer.clear_selection()
 		pad_pick = _pad_pointer.active_selection()
 		if pad_pick == null:
-			nearest = _nearest_pick() if on_pad else _nearby_pick()
+			nearest = _nearest_pick() if on_pad else _key_pick()
 		_update_verb_prompt(nearest if pad_pick == null else pad_pick)
 	_clock.text = "%s   %s CR   %s" % [GameClock.format_now(), SP811.integer(GameState.credits), _title()]
 	if _toast_left > 0.0:
@@ -148,6 +151,8 @@ func _process(delta: float) -> void:
 			_hint.text = hovered.hint if hovered != null and hovered.hint != "" else _idle_hint()
 			if nearest != null:
 				_hint.text = _near_hint(nearest)
+			elif hovered == null and _playing_animal() != null:
+				_hint.text = _playing_animal().words().name  # there is nothing to press until it is ready
 	if not _seen_trip and not _asking and not SceneSwitcher.swap_pending():
 		_since_s += delta
 		if _since_s > GRACE_S:
@@ -177,7 +182,7 @@ func _idle_hint() -> String:
 ## The line at the bottom for what the key or button would use now. On a controller that can be anything here, and
 ## most of it has a sentence of its own to say.
 func _near_hint(pick: Clickable) -> String:
-	if Controls.shown_pad() and pick.hint != pick.verb and pick != _without_mouse(_nearby_pick):
+	if Controls.shown_pad() and pick.hint != pick.verb and pick != _without_mouse(_key_pick):
 		return pick.hint if pick.hint != "" else _idle_hint()
 	return "%s: press %s." % [pick.hint, Controls.prompt(&"interact")]
 
@@ -219,6 +224,8 @@ func _find_nearest() -> Clickable:
 	var best: Clickable = _only_pick()
 	if best != null:
 		return best
+	if _playing_animal() != null:
+		return _playing_animal().pick()
 	best = _nearby_pick()
 	var near_m: float = _flat_m(best) if best != null else INF
 	for known: Variant in _verb_checks.keys() + _looks:
@@ -240,9 +247,23 @@ func _flat_m(click: Clickable) -> float:
 	return Vector2(off.x, off.z).length()
 
 
-## The one thing the button is for now, however near something else is (a game with an animal, getting up).
+## The one thing the button is for now, however near something else is (getting up from the camp bed).
 func _only_pick() -> Clickable:
-	return animal.pick() if animal != null and animal.is_playing() else null
+	return null
+
+
+## The animal this player has begun something with. Until that is over, the button and the key are for it alone: a
+## second press while it gets ready must not open the hatch next to it.
+func _playing_animal() -> MoonAnimal:
+	for one: MoonAnimal in [animal, station_animal]:
+		if one != null and one.is_playing():
+			return one
+	return null
+
+
+## What the key works on now.
+func _key_pick() -> Clickable:
+	return _playing_animal().pick() if _playing_animal() != null else _nearby_pick()
 
 
 ## Whether the button may use it only because it is near. What it may not is still there for the D-pad.
@@ -264,21 +285,37 @@ func _rope_in_reach() -> bool:
 
 
 func _nearby_pick() -> Clickable:
+	var someone: Clickable = chance_person.pick() if chance_person != null else null
+	var beast: MoonAnimal = _nearest_animal()
+	if beast != null:
+		# With somebody standing close by as well, the key is for whoever is nearer.
+		return someone if someone != null and chance_person._off(walker.global_position) < beast.distance() else beast.pick()
 	if _rope_in_reach():
 		return rope_click
-	# The animal and a find are only ever within a few steps, and the slab within nine, so those go first. Someone who
-	# stands nearer than the animal goes before it, unless its game is on.
-	var met: Clickable = animal.pick() if animal != null else null
-	if met != null:
-		var someone: Clickable = chance_person.pick() if chance_person != null and not animal.is_playing() else null
-		return someone if someone != null and _flat_m(someone) < _flat_m(met) else met
+	# A find is only ever within a few steps, and the slab within nine, so the find goes first.
 	var find: Clickable = finds.pick() if finds != null else null
 	if find != null:
 		return find
 	if slab_click != null and Clickable.hovered in [null, slab_click] and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and slab_near():
 		return slab_click
-	return chance_person.pick() if chance_person != null else null
+	return someone
+
+
+## Of the two animals here, the nearer one the key could begin with now.
+func _nearest_animal() -> MoonAnimal:
+	var best: MoonAnimal = null
+	for one: MoonAnimal in [animal, station_animal]:
+		if one != null and one.pick() != null and (best == null or one.distance() < best.distance()):
+			best = one
+	return best
+
+
+## The water bear. Deimos has the crab in its crate.
+func _add_animal() -> void:
+	if _moon() == MOON:
+		animal = WaterBear.new(self, "water_bear", WaterBear.AT)
+		animal.settle(WaterBear.BOX)
 
 
 func slab_near() -> bool:
@@ -322,7 +359,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null \
 			and not QuestsUI.other_panel_open(get_tree()):
-		var pick := _nearest_pick() if _from_pad(event) else _nearby_pick()
+		var pick := _nearest_pick() if _from_pad(event) else _key_pick()
 		if pick != null:
 			get_viewport().set_input_as_handled()
 			pick.activate()
@@ -569,7 +606,7 @@ func _add_scatter() -> void:
 	elif _moon() == Shuttle.DEIMOS:
 		list = list.filter(StrayShelf.away).filter(DeimosJump.away)
 	if ANIMALS_AT.has(_moon()):
-		_add_animal()
+		_add_station_animal()
 		list = list.filter(clear_of_animal.bind(_moon()))
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
@@ -589,14 +626,14 @@ static func clear_of_animal(prop: Dictionary, moon: String) -> bool:
 	return Vector2(off.x, off.z).length() > ANIMAL_ROOM_M
 
 
-func _add_animal() -> void:
+func _add_station_animal() -> void:
 	var at: Vector3 = ANIMALS_AT[_moon()]
 	if _moon() == MOON:
-		animal = BallHamster.new(self, "station_hamster", at)
-		animal.settle(Vector3(2.4, 2.4, 2.4))
+		station_animal = BallHamster.new(self, "station_hamster", at)
+		station_animal.settle(Vector3(2.4, 2.4, 2.4))
 	else:
-		animal = LampRaccoon.new(self, "cargo_raccoon", at)
-		animal.settle(Vector3(1.4, 1.5, 1.4))
+		station_animal = LampRaccoon.new(self, "cargo_raccoon", at)
+		station_animal.settle(Vector3(1.4, 1.5, 1.4))
 
 
 func _build_walker() -> void:

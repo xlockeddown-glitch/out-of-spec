@@ -170,6 +170,41 @@
         {"id": "dance", "line": "It turns around on the spot three times because the slippers slide so well."},
         {"id": "slipper", "line": "It lost a slipper on the way, so you help it put the slipper back on."},
         {"id": "belly", "line": "It rolls onto its back and lets you scratch its belly."}
+      ]},
+    "water_bear": {"name": "Water bear", "sign": "WATER BEAR", "verb": "Warm it up",
+      "hint": "Somewhere on Phobos.",
+      "ready": "The water bear is frozen stiff. Keep the thermometer in the green and its legs will come out.",
+      "on": "Turn the lamp on",
+      "off": "Turn the lamp off",
+      "hot": "That was too warm, so it pulled two legs back in. Turn the lamp off a little sooner.",
+      "far": "You walked away, so the water bear curled up again. Come back to warm it.",
+      "empty": "It got too warm three times and wants to be left alone for now. You can try again.",
+      "green": [0.48, 0.76], "rise_s": 3.4, "fall_s": 5.0, "pair_s": 1.7, "patience": 3, "shiver_one_in": 3, "shiver_cools": 0.3,
+      "tries": [
+        {"id": "wave", "line": "It sits up and waves at you with all eight legs, one after the other."},
+        {"id": "hug", "line": "It walks over and holds on to your boot, because the boot is warm too."},
+        {"id": "roll", "line": "It rolls onto its back so that the lamp can warm its belly as well."},
+        {"id": "sneeze", "line": "It sneezes so hard that its hat comes off for a moment."},
+        {"id": "yawn", "line": "It yawns for a long time, because it was fast asleep in the ice."},
+        {"id": "hat", "line": "It takes off its hat, bows to you and puts the hat back on."},
+        {"id": "lap", "line": "It runs around the lamp once to find out if all eight legs still work."}
+      ]},
+    "crate_crab": {"name": "Crate crab", "sign": "CRATE CRAB", "verb": "Knock on the crate",
+      "hint": "Somewhere on Deimos.",
+      "ready": "Something in the crate knocks. Count the knocks, then knock just as often.",
+      "knock": "Knock",
+      "wrong": "It knocked {its} times and you knocked {yours}. Listen again.",
+      "far": "You walked away, so the crab closed the lid. Come back to knock again.",
+      "empty": "That was wrong three times, so the crab closes the lid. You can try again.",
+      "beat_s": 0.55, "listen_s": 1.5, "patience": 3, "pause_one_in": 3,
+      "tries": [
+        {"id": "turn", "knocks": [[2, 3], [2, 4], [3, 5]], "line": "It gets up and turns around once, so that you can see the crate from every side."},
+        {"id": "shake", "knocks": [[2, 3], [3, 4], [3, 5]], "line": "It comes over and holds out its small claw, and you shake it."},
+        {"id": "spoon", "knocks": [[2, 4], [2, 4], [4, 5]], "line": "It shows you the spoon that was in the crate when it moved in."},
+        {"id": "shy", "knocks": [[2, 3], [2, 4], [2, 5]], "line": "It closes the lid, then looks out again to see if you are still there."},
+        {"id": "dance", "knocks": [[3, 4], [2, 5], [3, 5]], "line": "It dances a few steps to both sides with the crate on its back."},
+        {"id": "helmet", "knocks": [[2, 3], [3, 5], [4, 5]], "line": "It knocks on your suit very gently to find out who lives in there."},
+        {"id": "lap", "knocks": [[2, 4], [3, 5], [3, 5]], "line": "It goes for a short walk and sits back down in exactly the same spot."}
       ]}
   },
   "trust": {

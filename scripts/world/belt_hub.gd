@@ -558,9 +558,11 @@ func _nearby_pick() -> Clickable:
 
 
 func _only_pick() -> Clickable:
-	if _hint_asleep:
-		return camp_click
-	return cat.pick() if cat != null and cat.stage == StationCat.Stage.PLAY else null
+	return camp_click if _hint_asleep else null
+
+
+func _playing_animal() -> MoonAnimal:
+	return cat if cat != null and cat.is_playing() else super()
 
 
 func _small_finds() -> DriftField:
