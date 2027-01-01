@@ -105,6 +105,7 @@ const DATA_FILES: Dictionary = {
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",
 	&"daily_dials": "res://data/daily_dials.json",
+	&"house_calls": "res://data/house_calls.json",
 	&"quiet_house": "res://data/quiet_house.json",
 	&"beds": "res://data/beds.json",
 	&"ring": "res://data/ring.json",
@@ -154,6 +155,7 @@ const DATA_FILES: Dictionary = {
 const RECORD_SECTIONS: Dictionary = {
 	&"chet_calls": {"": ["band", "caller", "opening", "line", "choices"]},
 	&"mug_cases": {"": ["rarity", "mugs", "calls"]},
+	&"house_calls": {"calls": ["id", "place", "friend", "spot", "unit", "full", "mark", "big_mark", "step", "points", "allowed", "ref_spec", "holds", "pay"]},
 	&"daily_dials": {"dials": ["id", "place", "prompt", "title", "unit", "low", "high", "mark", "middle", "spread", "words"]},
 	&"pets": { "species": ["name", "speech"] },
 	# Alien morphs carry nulls for values the art bible hasn't defined yet, so

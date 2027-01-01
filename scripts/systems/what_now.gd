@@ -128,7 +128,7 @@ static func waits(farm: Node, who: String, choice: Dictionary) -> bool:
 	if farm.place_of(who) == ZonePresence.FARM:
 		return false
 	var id: String = choice.id
-	if choice.kind in ["Farm", "Little"] or id.begins_with("bench/") or id.begins_with("job/"):
+	if choice.kind in ["Farm", "Little"] or id.begins_with("bench/") or id.begins_with("job/") or id.begins_with("house_call/"):
 		return not _done(farm, who, choice)
 	for row: Dictionary in QuestLog.of(farm, who).open:
 		if not id.begins_with(row.id + "/"):
@@ -183,6 +183,8 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 			return not farm.active_jobs.any(func(job: Dictionary) -> bool: return job.job_id == name)
 		"job":
 			return not farm.job_board.any(func(job: Dictionary) -> bool: return job.id == name)
+		"house_call":
+			return not HouseCall.is_open(farm) or HouseCall.call_of(farm).id != name
 		"talk":
 			return farm.talked_today(name, who)
 		"fish":
@@ -204,12 +206,17 @@ static func _fuel_low(farm: Node, rover: String) -> bool:
 	return not farm.is_tagged(GameState.FUEL_GAUGE_ID) and RoverFuel.band(farm.rover_fuel_reading(rover)) == RoverFuel.FAIL
 
 
-## After the asks: the bench, then the board. A later one is only looked at when it is wanted.
+## After the asks: the bench, then the house call, then the board. A later one is only looked at when it is wanted.
 static func _add_jobs(farm: Node, who: String, asks: Array[Dictionary], wanted: Array[String]) -> void:
 	for job: Dictionary in farm.active_jobs:
 		var id: String = "bench/" + job.job_id
 		if (asks.is_empty() or id in wanted) and farm.job_bench_problem(job, who) == "":
 			asks.append(_idea("Today", id, "Check " + job.item, job.customer + " is waiting.", "cal_lab"))
+	var place: Dictionary = HouseCall.row_of(farm)
+	if HouseCall.is_open(farm) and not place.is_empty():
+		var id: String = "house_call/" + place.id
+		if asks.is_empty() or id in wanted:
+			asks.append(_idea("Today", id, HouseCall.job_line(farm), HouseCall.line("why").format(HouseCall.words(farm)), place.place))
 	for job: Dictionary in farm.job_board:
 		var id: String = "job/" + job.id
 		if (asks.is_empty() or id in wanted) and farm.job_accept_problem(job) == "":

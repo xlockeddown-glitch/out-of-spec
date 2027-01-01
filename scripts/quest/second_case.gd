@@ -126,8 +126,8 @@ static func draw_secret(seed_value: int) -> Dictionary:
 static func ensure_secret(farm: Node) -> Dictionary:
 	if FarmCommands.guest:
 		return {}
-	if (farm.second_secret as Dictionary).is_empty():
-		farm.second_secret = draw_secret(ClaimCase.host_salted(farm.world_seed))
+	if not (farm.second_secret as Dictionary).has("error"):  # A house call may already keep its own in here.
+		(farm.second_secret as Dictionary).merge(draw_secret(ClaimCase.host_salted(farm.world_seed)))
 	return farm.second_secret
 
 
@@ -452,8 +452,12 @@ static func problem(raw: Variant) -> String:
 	var echo: bool = raw is Dictionary and (raw as Dictionary).has(EchoCase.KEY)
 	# And the last story (slice 473).
 	var stone: bool = raw is Dictionary and (raw as Dictionary).has(SomewhereCase.KEY)
-	if not raw is Dictionary or (raw as Dictionary).size() != blank.size() + (1 if stars else 0) + (1 if rings else 0) + (1 if log else 0) + (1 if radio else 0) + (1 if echo else 0) + (1 if stone else 0):
+	# And the lab's house calls (slice 1190), which are no part of the story.
+	var visit: bool = raw is Dictionary and (raw as Dictionary).has(HouseCall.KEY)
+	if not raw is Dictionary or (raw as Dictionary).size() != blank.size() + (1 if visit else 0) + (1 if stars else 0) + (1 if rings else 0) + (1 if log else 0) + (1 if radio else 0) + (1 if echo else 0) + (1 if stone else 0):
 		return "'second_state' has the wrong keys or types."
+	if visit and HouseCall.problem(raw[HouseCall.KEY]) != "":
+		return HouseCall.problem(raw[HouseCall.KEY])
 	if stone and SomewhereCase.problem(raw[SomewhereCase.KEY]) != "":
 		return SomewhereCase.problem(raw[SomewhereCase.KEY])
 	if echo and EchoCase.problem(raw[EchoCase.KEY]) != "":
@@ -501,6 +505,9 @@ static func secret_problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'second_secret' is not a dictionary."
 	var secret: Dictionary = raw
+	if secret.has(HouseCall.KEY):
+		secret = secret.duplicate()
+		secret.erase(HouseCall.KEY)  # Damaged, it is drawn again: HouseCall.mend().
 	if secret.is_empty():
 		return ""
 	if secret.has(StarCase.KEY):

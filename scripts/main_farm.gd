@@ -873,6 +873,8 @@ func _ready() -> void:
 	for sheet: OfferSheet in [_stall, _job_board, _basket]:
 		sheet.visibility_changed.connect(_hud.follow_sheet.bind(sheet))
 	FarmPumpUI.install(_bram_bay.get_parent(), _hud.get_parent(), verb_target)
+	HouseCallProps.install(_bram_bay.get_parent())
+	HouseCallUI.install(_hud.get_parent(), verb_target)
 	_tractor_markers = Node3D.new()
 	_tractor_markers.name = "TractorRouteMarkers"
 	$WorldView/WorldViewport/World.add_child(_tractor_markers)
@@ -1323,7 +1325,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _tryout.target() if _tryout != null else {}]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -2253,6 +2255,19 @@ func _second_hint() -> String:
 	return PlaceBearing.line(next["name"], me, next["at"])
 
 
+## Which way the gauges of an open house call are, for whoever is near them on foot or in their rover.
+func _house_call_hint() -> String:
+	if not HouseCall.is_open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var at: Vector2 = HouseCall.spot(HouseCall.row_of(GameState))
+	if me.distance_to(at) > SURVEY_HINT_M or me.distance_to(at) <= HouseCall.num("reach_m"):
+		return ""
+	return PlaceBearing.line(HouseCall.line("hint"), me, at)
+
+
 ## Which way the next cross or the mark is, for whoever is near it on foot or in their rover.
 func _survey_hint() -> String:
 	if not SurveyCase.open(GameState) or GameState.rover_is_away(_rover.rover_id):
@@ -3023,7 +3038,7 @@ func _farm_line() -> String:
 		line = _errand_line()
 	if line != "":
 		return line
-	for ask: Callable in [_rover.away_text, _first_plant_hint, _survey_hint, _second_hint, _star_hint, _ping_hint, _liar_hint, _nana_hint, _echo_hint, _somewhere_hint]:
+	for ask: Callable in [_rover.away_text, _first_plant_hint, _survey_hint, _second_hint, _house_call_hint, _star_hint, _ping_hint, _liar_hint, _nana_hint, _echo_hint, _somewhere_hint]:
 		line = ask.call()
 		if line != "":
 			return line

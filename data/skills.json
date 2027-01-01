@@ -1248,6 +1248,7 @@
     { "id": "tier3", "level": 40, "opens": "Tier 3 standards", "next": "Tier 3 standards", "needs": "a traceable lab and a certified Tier 2 standard" },
     { "id": "phobos_deep", "level": 40, "opens": "Phobos deep station", "next": "the deep station on Phobos", "needs": "a trip to Phobos", "built": true },
     { "id": "loom", "level": 40, "opens": "The Loom lab console", "next": "the Loom console", "built": true },
+    { "id": "house_calls", "level": 41, "opens": "House calls", "next": "house calls", "built": true },
     { "id": "calibrate_card", "level": 42, "opens": "CALIBRATE cards", "next": "CALIBRATE cards for robots", "needs": "Robotics and Calibration" },
     { "id": "robot_paint", "level": 43, "opens": "Robot paint and nameplates", "next": "robot paint and nameplates", "built": true },
     { "id": "large_lab", "level": 45, "opens": "Large lab", "next": "a large lab" },
