@@ -76,6 +76,7 @@ static func sites(moon: String) -> Dictionary:
 			out.merge(BeltHub.BELT_SPOTS)
 			out.erase("Dock")  # the way in
 			out["Camp"] = Camp.position(moon)
+			out["Rack"] = MoonHub.SHELF_AT
 			out["Shelter"] = MoonHub.SHELTER_AT + Vector3(0.0, 0.0, MoonHub.SHELTER_HALF.y + SHELTER_FRONT_M)
 	return out
 

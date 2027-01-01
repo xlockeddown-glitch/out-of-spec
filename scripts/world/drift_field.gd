@@ -2,6 +2,7 @@ class_name DriftField
 extends Node3D
 ## The day's dusty lumps (DriftFinds) floating around an outpost, and the rack with one of everything this player
 ## has found. A lump that is grabbed comes up over the walker, the dust flies off, and there it is.
+## What the finds of another place look like and do is for a class built from this one (IceBubbleField).
 
 const Art: GDScript = preload("res://scripts/world/drift_find_models.gd")
 const REACH_M: float = 2.3
@@ -62,12 +63,12 @@ func _init(in_hub: BeltHub, of_place: String, rack_at: Vector3) -> void:
 func settle() -> void:
 	hub.add_child(self)
 	add_child(_rack)
-	Art.piece(_rack, "Frame", Art.rack)
+	_build_rack()
 	CuteLook.add_blob_shadow(_rack, Vector2(1.9, 0.6), 0.4)
 	_rack.add_child(hub._unseen(hub._part("Solid", Vector3(0, 0.95, 0), Vector3(3.1, 1.9, 0.6), Color.GRAY, true)))
-	_rack.add_child(hub._label(DriftFinds.word("rack_sign"), Vector3(0, 3.5, 0)))
+	_rack.add_child(hub._label(_word("rack_sign"), Vector3(0, 3.5, 0)))
 	rack_click = hub._clickable(Clickable.new(), _rack.position + Vector3.UP * 0.6, Vector3(3.2, 3.2, 1.0),
-			DriftFinds.word("rack_hint"), DriftFinds.word("rack_verb"), func() -> bool: return pick() == rack_click)
+			_word("rack_hint"), _word("rack_verb"), func() -> bool: return pick() == rack_click)
 	rack_click.name = "RackClick"
 	rack_click.clicked.connect(_look_at_rack)
 	for i: int in DriftFinds.per_day(place):
@@ -75,6 +76,37 @@ func settle() -> void:
 	GameState.belt_finds_changed.connect(refresh)
 	GameState.farm_loaded.connect(lay_out)
 	lay_out()
+
+
+func _word(key: String) -> String:
+	return DriftFinds.word(key, place)
+
+
+func _build_rack() -> void:
+	Art.piece(_rack, "Frame", Art.rack)
+
+
+## What a find is in until somebody takes it.
+func _cover(parent: Node3D, index: int) -> Node3D:
+	return Art.piece(parent, "Dust", [Art.dust_round, Art.dust_long, Art.dust_lobes][index % 3])
+
+
+func _find(parent: Node3D, kind: String) -> Node3D:
+	return Art.find(parent, kind)
+
+
+## Where its middle is, above the ground.
+func _height() -> float:
+	return HEIGHT_M
+
+
+func _burst(at: Vector3) -> void:
+	Art.puff(self, at)
+
+
+## Whether one can see what is inside before taking it.
+func _clear() -> bool:
+	return false
 
 
 func _add_lump(index: int) -> void:
@@ -87,12 +119,17 @@ func _add_lump(index: int) -> void:
 	lump.body = Node3D.new()
 	lump.body.name = "Body"
 	lump.root.add_child(lump.body)
-	lump.dust = Art.piece(lump.body, "Dust", [Art.dust_round, Art.dust_long, Art.dust_lobes][index % 3])
-	lump.click = hub._clickable(Clickable.new(), Vector3.ZERO, Vector3(1.3, 1.6, 1.3), DriftFinds.word("hint"), DriftFinds.word("verb"),
-			func() -> bool: return pick() == lump.click)
+	lump.dust = _cover(lump.body, index)
+	lump.click = hub._clickable(Clickable.new(), Vector3.ZERO, Vector3(1.3, 1.6, 1.3), _word("hint"), _word("verb"),
+			_works.bind(lump))
 	lump.click.name = "LumpClick%d" % index
 	lump.click.clicked.connect(grab.bind(lump))
 	lumps.append(lump)
+
+
+## Not a lambda in _add_lump: one that holds on to `lump` keeps a class built from this one from loading (Godot 4.7).
+func _works(lump: Lump) -> bool:
+	return pick() == lump.click
 
 
 ## Puts today's lumps in their places.
@@ -107,11 +144,11 @@ func lay_out() -> void:
 		lump.show_s = -1.0
 		lump.mine = false
 		lump.gone = false
-		lump.click.position = lump.home + Vector3.UP * HEIGHT_M
+		lump.click.position = lump.home + Vector3.UP * _height()
 		if lump.find != null:
 			lump.find.free()
-		lump.find = Art.find(lump.body, lump.kind)
-		lump.find.visible = false
+		lump.find = _find(lump.body, lump.kind)
+		lump.find.visible = _clear()
 		lump.dust.visible = true
 		lump.body.scale = Vector3.ONE
 	refresh(false)
@@ -126,7 +163,7 @@ func refresh(seen: bool = true) -> void:
 			continue
 		var gone: bool = lump.id in taken
 		if gone and not lump.gone and seen and is_inside_tree():
-			Art.puff(self, lump.body.global_position)
+			_burst(lump.body.global_position)
 		lump.gone = gone
 		lump.root.visible = not gone
 		lump.click.enabled = not gone
@@ -179,14 +216,14 @@ func grab(lump: Lump) -> void:
 	hub._busy = false
 	if day != asked:
 		# These are new lumps by now, so there is nothing to show, only to say.
-		hub._toast(DriftFinds.line(kind, is_new) if said == "" else said)
+		hub._toast(DriftFinds.line(kind, is_new, place) if said == "" else said)
 		return
 	if said != "":
 		lump.mine = false
 		refresh(false)
 		hub._toast(said)
 		return
-	lump.line = DriftFinds.line(kind, is_new)
+	lump.line = DriftFinds.line(kind, is_new, place)
 	lump.from = lump.body.global_position
 	lump.show_s = 0.0
 	lump.shadow.visible = false
@@ -243,8 +280,14 @@ func _show(lump: Lump, delta: float) -> void:
 	if was < SHAKE_S:
 		lump.dust.visible = false
 		lump.find.visible = true
-		Art.puff(self, lump.body.global_position)
+		_burst(lump.body.global_position)
 		hub._toast(lump.line)
+	_hold(lump, now)
+
+
+## The find over the walker for all to see, until it goes into the bag.
+func _hold(lump: Lump, now: float) -> void:
+	var calm := GameSettings.reduced_effects()
 	# It turns a little to each side, with its front to the camera.
 	lump.body.global_rotation = Vector3(0, Art.FRONT_TURN + (0.0 if calm else sin((now - SHAKE_S) * 2.2) * 0.45), 0)
 	var grown := 1.0 if calm else 1.0 + 0.35 * sin(MoonAnimal.beat(now, SHAKE_S, SHAKE_S + 0.3) * PI)
@@ -266,7 +309,7 @@ func _fill_rack() -> void:
 	var all := DriftFinds.kinds(place)
 	for i: int in all.size():
 		if all[i] in have:
-			var kept: Node3D = Art.find(_rack, all[i])
+			var kept: Node3D = _find(_rack, all[i])
 			kept.name = "Kept_" + all[i]
 			kept.position = Art.box_at(i)
 			kept.scale = Vector3.ONE * Art.KEPT_SIZE

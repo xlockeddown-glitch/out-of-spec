@@ -1,10 +1,30 @@
 {
-  "_note": "Slice 1051. Dusty lumps that float around an outpost every day (DriftFinds). `deal` is how often a kind comes up against the others, `good` is what goes into the store. Counts are [PLACEHOLDER].",
+  "_note": "Slices 1051 and 1052. Small finds around an outpost, new ones every day (DriftFinds): dusty lumps that float at the belt, ice bubbles on the ground at Frostline. `deal` is how often a kind comes up against the others, `good` is what goes into the store. A place may have its own `words`; the rest come from `words` below. Counts are [PLACEHOLDER].",
   "places": {
     "asteroid_belt": {
       "per_day": 8,
       "same_a_day": 2,
       "kinds": ["gray_stone", "iron_lump", "sooty_stone", "dirty_snowball", "green_crystal", "glass_drop", "seed_packet", "lost_glove", "frozen_tomato", "rubber_duck"]
+    },
+    "outer_moons": {
+      "per_day": 6,
+      "same_a_day": 1,
+      "kinds": ["sea_pebble", "blue_ice_ball", "striped_stone", "ice_star", "pea_pod", "purple_quartz", "soup_tin", "strawberry", "salt_cubes", "snow_globe"],
+      "words": {
+        "verb": "Pop it",
+        "hint": "There's something inside this ice bubble",
+        "new": "That's a new one for your shelf!",
+        "gone": "Somebody already popped that one.",
+        "moved": "Those bubbles have melted since then. Look around for the new ones.",
+        "rack_hint": "One of everything you've found in the ice bubbles here",
+        "rack_none": "Your shelf is still empty. Pop the ice bubbles on the ground around here, and one of each kind goes on it.",
+        "rack_some": "You've found {found} of the {all} kinds of things that turn up in the ice bubbles here.",
+        "rack_all": "You've found all {all} kinds of things that turn up in the ice bubbles here. What a collection!",
+        "left_none": "All of today's bubbles are popped. New ones will grow overnight.",
+        "left_one": "There's one bubble left to pop today.",
+        "left_some": "There are {left} bubbles left to pop today.",
+        "book_hint": "Pop the ice bubbles on the ground at Frostline Base."
+      }
     }
   },
   "words": {
@@ -46,6 +66,26 @@
     "frozen_tomato": { "name": "Frozen tomato", "deal": 3, "good": "walk_collectibles/hydro_tomato",
       "line": "Somebody's tomato got away from them. It's frozen solid, and it still looks delicious." },
     "rubber_duck": { "name": "Rubber duck", "deal": 2, "good": "crystal_ore",
-      "line": "It's a rubber duck in a tiny space helmet, sitting on a crystal. Nobody here will say whose it is." }
+      "line": "It's a rubber duck in a tiny space helmet, sitting on a crystal. Nobody here will say whose it is." },
+    "sea_pebble": { "name": "Smooth pebble", "deal": 10, "good": "stone",
+      "line": "There's a sea under the ice here. Its water rolled this pebble around until it was smooth." },
+    "blue_ice_ball": { "name": "Ball of blue ice", "deal": 8, "good": "walk_collectibles/ice_shard",
+      "line": "This ice is so old that the air has been squeezed out of it. That's why it looks blue." },
+    "striped_stone": { "name": "Striped stone", "deal": 7, "good": "stone",
+      "line": "Every stripe is a layer of mud that sank to the sea floor and slowly turned into stone." },
+    "ice_star": { "name": "Ice star", "deal": 7, "good": "walk_collectibles/ice_shard",
+      "line": "It's a snow crystal as big as your hand. It has six arms, like every snow crystal." },
+    "pea_pod": { "name": "Frozen pea pod", "deal": 5, "good": "walk_collectibles/seed_stock",
+      "line": "Somebody at the base grows peas and dropped this one. The peas in it will still sprout." },
+    "purple_quartz": { "name": "Purple quartz", "deal": 5, "good": "crystal_ore",
+      "line": "Purple quartz is called amethyst. This piece grew where hot water comes up under the ice." },
+    "soup_tin": { "name": "Tin of soup", "deal": 5, "good": "walk_collectibles/nutrient_pack",
+      "line": "It's a tin of tomato soup from the base kitchen. It's frozen, but it's still good." },
+    "strawberry": { "name": "Frozen strawberry", "deal": 3, "good": "walk_collectibles/hydro_berries",
+      "line": "It's a whole strawberry, frozen solid. Let it thaw before you take a bite." },
+    "salt_cubes": { "name": "Pink salt cubes", "deal": 3, "good": "walk_collectibles/ice_salt",
+      "line": "This is salt from the sea under the ice. Salt grows in cubes all by itself." },
+    "snow_globe": { "name": "Snow globe", "deal": 2, "good": "crystal_ore",
+      "line": "There's a tiny Frostline Base in this snow globe. Shake it, and it snows on the roof." }
   }
 }
