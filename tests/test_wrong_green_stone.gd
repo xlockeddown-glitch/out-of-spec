@@ -347,6 +347,38 @@ func test_a_wrong_answer_survives_a_save_and_is_not_charged_again() -> String:
 		return why)
 
 
+## Each of these waits a frame before it paints or looks, and its node can be freed first.
+func test_a_room_freed_before_its_paint_is_left_alone() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	await tree.process_frame  # anything earlier tests left waiting runs unheard
+	var log := Failed.new()
+	OS.add_logger(log)
+	var blocks := MultiMeshInstance3D.new()
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.mesh = BoxMesh.new()
+	multi.instance_count = 1
+	blocks.multimesh = multi
+	CaveLedge.add_to(blocks, [Transform3D.IDENTITY], [0], func(_i: int, _salt: int) -> float: return 0.5)
+	blocks.free()
+	var rock := TunnelRock.new()
+	var stones := MultiMeshInstance3D.new()
+	rock._paint_pebbles.call_deferred(stones)
+	rock._cute_rock_means.call_deferred(stones, null)
+	stones.free()
+	var closeup := TankCloseup.new()
+	var click := Clickable.new()
+	closeup._look.call_deferred(click)
+	click.free()
+	await tree.process_frame
+	await tree.process_frame
+	OS.remove_logger(log)
+	rock.free()
+	closeup.free()
+	return "" if log.calls.is_empty() else "A freed node was passed on: %s" % ", ".join(log.calls)
+
+
 ## The room can be gone by the time a closed page hands over to the next speaker.
 func test_a_page_that_closes_with_its_room_opens_nothing() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
