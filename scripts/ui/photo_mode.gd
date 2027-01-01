@@ -479,7 +479,7 @@ func _build() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 14)
 	_panel.add_child(column)
-	_panel_title = PlanBoardUI._label("", SkillsUI.TEAL, 30)
+	_panel_title = PlanBoardUI._label("", ScopeTheme.TEAL, 30)
 	column.add_child(_panel_title)
 	_shown_card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shown_card.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -489,7 +489,7 @@ func _build() -> void:
 	_grid.add_theme_constant_override(&"h_separation", 14)
 	_grid.add_theme_constant_override(&"v_separation", 14)
 	column.add_child(_grid)
-	_panel_note = PlanBoardUI._label("", SkillsUI.TEXT, 20)
+	_panel_note = PlanBoardUI._label("", ScopeTheme.INK, 20)
 	column.add_child(_panel_note)
 	for words: Label in [_panel_title, _panel_note]:
 		words.autowrap_mode = TextServer.AUTOWRAP_OFF  # one line each, so _fit_card() knows their height
@@ -520,9 +520,9 @@ func _build_bar() -> void:
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(words)
-	_hint = PlanBoardUI._label("", SkillsUI.TEXT, 20)
+	_hint = PlanBoardUI._label("", ScopeTheme.INK, 20)
 	words.add_child(_hint)
-	words.add_child(PlanBoardUI._label(RUNS_ON, SkillsUI.DIM, 18))
+	words.add_child(PlanBoardUI._label(RUNS_ON, ScopeTheme.INK_MUTED, 18))
 	for button: Button in [_add_button(row, ALBUM, _show_page.bind(Page.ALBUM)), _add_button(row, BACK, close), _add_button(row, TAKE, take)]:
 		button.focus_mode = Control.FOCUS_NONE
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
