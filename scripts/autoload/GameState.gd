@@ -20075,7 +20075,7 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
 	if Structures.Lots.cells().has(at):
-		return Structures.Lots.KEEP
+		return Structures.Lots.keep_text(at)
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
@@ -20155,7 +20155,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
 	if Structures.Lots.cells().has(at):
-		return Structures.Lots.KEEP
+		return Structures.Lots.keep_text(at)
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
@@ -24720,6 +24720,10 @@ func umbra_ride(post: int, player_id: String = "") -> Dictionary:
 
 func nought_enter(player_id: String = "") -> Dictionary:
 	return NumberNought.enter(self, _player(player_id))
+
+
+func circus_enter(player_id: String = "") -> Dictionary:
+	return CircusTank.enter(self, _player(player_id))
 
 
 # --- The Singing Cave (slice 462) ---------------------------------------------------

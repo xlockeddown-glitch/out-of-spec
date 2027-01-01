@@ -78,6 +78,7 @@ func start(for_player: String, of_kind: String, with_commands: Node, with_words:
 		"burrow_": [BurrowCase.HATCH_AT, BurrowEnd.ID],
 		"cupboard_": [CupboardCrack.FRONT],
 		"white_walk_": [SnowBank.FRONT],
+		"circus_": [CircusFront.FRONT],
 		"umbra_": [UmbraCamp.CENTER + Vector2(0, 1.5)],  # the desk's south side (slice 561)
 		"maybe_": [MaybeCase.AREA],
 		"door_": [DoorGrease.spot()],

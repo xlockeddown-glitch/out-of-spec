@@ -12,7 +12,7 @@ const VEINS: Dictionary[String, Color] = {
 func test_only_the_crawl_mesh_uses_soft_rock() -> String:
 	var met_white := false
 	for id: String in WalkArea.ids():
-		if UmbraStone.post_of(id) > 0:
+		if UmbraStone.post_of(id) > 0 or id == CircusTank.ID:  # these draw their own ground
 			continue
 		var area: WalkArea = WalkArea.get_area(id)
 		var root := Node3D.new()

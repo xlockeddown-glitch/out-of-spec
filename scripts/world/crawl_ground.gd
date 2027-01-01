@@ -52,6 +52,8 @@ var _rng := RandomNumberGenerator.new()
 static func lay(root: Node3D, area: WalkArea, grate: Material) -> void:
 	if UmbraStone.post_of(area.id) > 0:
 		return  # Open ground: UmbraStonePlace draws all of it.
+	if area.id == CircusTank.ID:
+		return  # One round ring under canvas: CircusTankRoom draws it.
 	var key: String = _key(area)
 	if not _laid.has(key):
 		while _laid.size() >= MOST_LAID:

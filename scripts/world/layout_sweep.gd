@@ -348,6 +348,7 @@ static func _targets(world: Node3D) -> Dictionary[String, Vector2]:
 	result["Quill ship"] = SecondCase.spot(SecondCase.CLOCK_KEEPER) + Vector2(0.0, 1.5)  # in front of Ballast, not inside it  # slice 408: a player on foot goes the last 2 m
 	result["snow patch"] = SnowPlay.CENTER
 	result["snow bank"] = SnowBank.FRONT + Vector2.DOWN * 2
+	result["circus tank"] = CircusFront.FRONT + Vector2.DOWN * 3
 	result["landing slab"] = LandingDressing.SLAB_AT
 	result["shuttle arrival"] = Shuttle.RETURN_AT
 	# Lifts begin below the surface. Their surface routes lead to the zone entrances above.

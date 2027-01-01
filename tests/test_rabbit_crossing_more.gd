@@ -1,4 +1,4 @@
 extends "res://tests/rabbit_crossing.gd"
 
 func test_00_ground() -> String:
-	return _ground(range(12, 26))
+	return await preload("res://tests/helpers/before_circus.gd").run(_ground.bind(range(12, 26)))

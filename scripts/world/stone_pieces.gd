@@ -54,7 +54,7 @@ static func problem(cell: Vector2i, kind: int, pieces: Dictionary[Vector2i, int]
 	if not is_kind(kind):
 		return "There is no such piece."
 	if Structures.Lots.cells().has(cell):
-		return Structures.Lots.KEEP
+		return Structures.Lots.keep_text(cell)
 	# Level ground holds the plot, the pads, the gates, the props, the relay and
 	# the spawn; the land's edge and what is near a rock go too.
 	if not Terrain.can_dig(cell) or HillDressing.is_at_rock(cell, world_seed):

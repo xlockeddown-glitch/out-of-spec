@@ -245,6 +245,10 @@ func _ready() -> void:
 		_torch.visible = false
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 		NumberNoughtRoom.build(self)
+	if area.id == CircusTank.ID:
+		_torch.visible = false
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+		CircusTankRoom.build(self)
 	if area.id == AquiferCrawl.ID:
 		HairbreadthRoom.build_arch(self)
 	if area.id == Hairbreadth.ID:
