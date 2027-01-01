@@ -238,12 +238,6 @@ static func _fit_hint(state: Dictionary, choice: String) -> String:
 	return ""
 
 
-## What `who` of PEOPLE says at the camp on `day`. The lines go round in order.
-static func daily_line(who: String, day: int) -> String:
-	var said: Array = DataManager.get_value(TABLE, "daily/" + who, [])
-	return "" if said.is_empty() else str(said[posmod(day, said.size())])
-
-
 ## Why a saved state can't be used, or "".
 static func problem(raw: Variant) -> String:
 	if not raw is Dictionary:

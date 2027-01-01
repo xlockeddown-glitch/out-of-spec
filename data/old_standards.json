@@ -22,7 +22,7 @@
     "mass": {
       "tab": "R-1",
       "name": "R-1, the old 1 kg mass",
-      "against": "Against: Bram's 1 kg travelling weight. Its certificate is in date. It's the same brass as R-1, so the air lifts both alike.",
+      "against": "Against: Bram's 1 kg traveling weight. Its certificate is in date. It's the same brass as R-1, so the air lifts both alike.",
       "scope": "This shows its mass today. It can't show when the mass was lost.",
       "a": "Bram's weight first, then R-1",
       "b": "R-1 first, then Bram's weight",
@@ -78,7 +78,7 @@
   "need_all": "Check all three old standards first.",
   "effect_already": "You have worked that out already.",
   "filed_already": "R-1's record is written. It's on the shelf.",
-  "heard": "Bram: \"My travelling weight's in date. Vance stood there and watched until it was. The case is yours for the week. Do two passes each, Doc, and swap the order.\"",
+  "heard": "Bram: \"My traveling weight's in date. Vance stood there and watched until it was. The case is yours for the week. Do two passes each, Doc, and swap the order.\"",
   "heard_again": "Bram: \"Put it on first, then do it again and put it on second. The balance creeps as it warms up, and that's how you catch it.\"",
   "effect_heavy": "A scale set on R-1 treats R-1 as exactly 1 kg. R-1 is short, so a true 1 kg reads %s g. That is %s %% heavy.",
   "effect_hint_light": "Your own pass says otherwise. With the balance set on R-1, Bram's good weight read %s g.",

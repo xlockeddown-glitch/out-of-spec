@@ -93,6 +93,7 @@ const DATA_FILES: Dictionary = {
 	&"give_or_take": "res://data/give_or_take.json",
 	&"chet_shifts": "res://data/chet_shifts.json",
 	&"form_t4": "res://data/form_t4.json",
+	&"everyday_talk": "res://data/everyday_talk.json",
 	&"form_c1": "res://data/form_c1.json",
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",

@@ -240,6 +240,8 @@
     "the_tank_that_wasnt_leaking": {"asked": "laundry_pod", "dry": "laundry_pod", "dipped": "laundry_pod", "mean": "laundry_pod", "why": "laundry_pod", "jacked": "laundry_pod", "chosen": "laundry_pod"},
     "the_soup_is_never_hot": {"asked": "quiet_house_door", "pointed": "quiet_house_door", "taped": "quiet_house_door", "dipped": "quiet_house_door", "why": "quiet_house_door", "off": "quiet_house_door", "served": "quiet_house_door"},
     "wendells_ruler": {"asked": "b_shift_hatch", "looked": "b_shift_hatch", "counted": "b_shift_hatch", "sum": "b_shift_hatch", "height": "b_shift_hatch", "kept": "b_shift_hatch"},
+    "dados_picture_wall": {"asked": "aquifer_pad", "trying": "aquifer_pad", "count": "aquifer_pad", "more": "aquifer_pad", "why": "aquifer_pad", "choice": "aquifer_pad", "kept": "aquifer_pad"},
+    "twenty_bricks": {"asked": "aquifer_pad", "predicted": "aquifer_pad", "laid": "aquifer_pad", "worst": "aquifer_pad", "likely": "aquifer_pad", "kept": "aquifer_pad"},
     "mind_the_net": {"asked": "circus_tank_door", "dropped": "circus_tank_door", "safe": "circus_tank_door", "seen": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "ten_swings": {"asked": "circus_tank_door", "ones": "circus_tank_door", "ten": "circus_tank_door", "divide": "circus_tank_door", "why": "circus_tank_door", "heavy": "circus_tank_door", "both": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"}
   },

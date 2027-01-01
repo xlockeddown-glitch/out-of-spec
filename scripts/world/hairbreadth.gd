@@ -14,13 +14,13 @@ const INSIDE := Vector2i(1, 5)
 const INSIDE_LAND := Vector2i(2, 5)
 const CELLS: Dictionary[String, Vector2i] = {
 	"hod": Vector2i(10, 5), "sun": Vector2i(9, 2), "kiln": Vector2i(12, 2), "channel": Vector2i(7, 5),
-	"tower": Vector2i(11, 3), "lintel": Vector2i(9, 3), "dado": Vector2i(7, 3)}
+	"tower": Vector2i(11, 3), "lintel": Vector2i(9, 3), "dado": Vector2i(7, 3), "bench": Vector2i(5, 8), "pictures": Vector2i(12, 7)}
 ## The people of the town, who turn to visitors and talk (data/brick_town.json).
 const PEOPLE: Array[String] = ["hod", "lintel", "dado"]
 const SEE: Dictionary[String, String] = {
 	"hod": "Talk to Hod", "sun": "Look at the brick sun", "kiln": "Look at the kiln",
 	"channel": "Look at the water", "tower": "Look at the tower",
-	"lintel": "Talk to Lintel", "dado": "Talk to Dado"}
+	"lintel": "Talk to Lintel", "dado": "Talk to Dado", "bench": "Look at the long bench", "pictures": "Look at the picture wall"}
 const SAID: Dictionary[String, String] = {
 	"sun": "The builders made this sun from glazed bricks and put lamps behind it. It stays on all day.",
 	"kiln": "The kiln is still warm. A fresh row of bricks is drying next to it.",
@@ -41,15 +41,15 @@ static func build() -> WalkArea:
 		"##............##",
 		"##.............#",
 		"#..............#",
-		"#...##.##.....##",
+		"#...##.##..#####",
 		"##...........###",
 		"##.......##...##",
-		"###....####..###",
+		"###########..###",
 		"################"])
 	area.nodes = [
 		_loose("coral", "Loose coral bricks", Vector2i(4, 3), 2, 1, Color("#e98672")),
 		_loose("sage", "Loose sage bricks", Vector2i(3, 8), 2, 1, Color("#9dbb84")),
-		_loose("blue", "Loose blue bricks", Vector2i(13, 5), 2, 1, Color("#7f9fc4")),
+		_loose("blue", "Loose blue bricks", Vector2i(13, 4), 2, 1, Color("#7f9fc4")),
 		_loose("fresh", "Fresh bricks", Vector2i(13, 2), 4, 2, Color("#d97f55"))]
 	area.look = {"wall": Color("#8d6a78"), "floor": Color("#b98a72"), "ambient": Color("#ffe3cf"),
 		"bg": Color("#2f2538"), "ambient_energy": 0.62}
