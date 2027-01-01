@@ -177,6 +177,16 @@ func _glow() -> String:
 	return "" if track.pulse == 0 and track.count == 3 else "A background refresh flashed or missed a step."
 
 
+## "" when PATHS is the main key just when `wanted`, both by its mark and by the face it draws.
+func _paths_is_main(wanted: bool) -> String:
+	if FieldPanel.is_primary(_view._page) != wanted:
+		return "PATHS should be marked as the main key only with points to spend."
+	var main := _view.get_theme_stylebox(&"normal", ScopeTheme.MAIN_KEY) as StyleBoxFlat
+	if (_face(_view._page, &"normal").bg_color == main.bg_color) != wanted:
+		return "PATHS should draw the main key's face only with points to spend."
+	return ""
+
+
 func test_group_colors_and_level_bars() -> String:
 	return await _run(_groups)
 
@@ -201,8 +211,10 @@ func _groups() -> String:
 		for child: Node in card.get_child(0).get_children():
 			if child is Label and _contrast(child.get_theme_color(&"font_color"), _face(card).bg_color) < 4.5:
 				return "Dim skill text on " + id
-	if seen.size() != 6 or not _view._page.has_theme_stylebox_override(&"normal"):
-		return "Expected six groups and a prominent PATHS key."
+	if seen.size() != 6:
+		return "Expected six groups."
+	if _paths_is_main(true) != "":
+		return _paths_is_main(true)
 	var words: Node = _view._cards["calibration"].get_child(0)
 	var meter := words.get_node("LevelBar") as ProgressBar
 	var top: int = GameState.xp_for_level(GameState.max_skill_level())
@@ -214,8 +226,8 @@ func _groups() -> String:
 		_view._refresh()
 		if not is_equal_approx(meter.ratio, cases[xp]) or (words.get_child(0) as Label).text.contains("top level") != (xp == top):
 			return "Wrong bar or top level text at %d XP." % xp
-		if _view._page.has_theme_stylebox_override(&"normal") != (xp == top):
-			return "PATHS emphasis didn't follow points."
+		if _paths_is_main(xp == top) != "":
+			return "At %d XP: %s" % [xp, _paths_is_main(xp == top)]
 		var chip: StyleBoxFlat = _face(_view._points, &"normal")
 		if (chip.bg_color == ScopeTheme.ENAMEL_TOP) != (xp == top):
 			return "The points chip should light up only with points to spend."
