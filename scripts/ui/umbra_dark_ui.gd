@@ -4,6 +4,8 @@ extends Control
 const CHOICE_WAIT_S := 0.6
 ## Walking this far from where a choice was picked drops the pick. The picking tap itself walks up to about a metre.
 const PICK_KEPT_M := 1.5
+## On a small window the words are at least this many pixels of the screen.
+const SMALL_WORDS := 12.0
 
 var ledge: UmbraLedge
 var story: VBoxContainer
@@ -22,6 +24,7 @@ var _asked := false
 var _asked_s := 0.0
 var _picked := false
 var _picked_from := Vector2.ZERO
+var _pixels := 0.0
 var _last: Array = []
 var _lines: Array = DataManager.get_value(UmbraCase.TABLE, "dark/lines", [])
 
@@ -78,15 +81,38 @@ func _shrink(frame: Control) -> void:
 
 
 func _fit() -> void:
+	_pixels = PhoneZoom.pixels()
+	var small := PhoneZoom.is_small()
 	var width := minf(size.x * 0.34, 430.0)
+	# A small window needs larger words, so wider panels. The sky between them stays open.
+	var wide := minf(size.x * 0.38, 760.0) if small else width
 	story.get_parent().offset_left = 8
-	story.get_parent().offset_right = width
+	story.get_parent().offset_right = wide
 	meter.get_parent().offset_right = -8
-	meter.get_parent().offset_left = -minf(width, 260.0)
+	meter.get_parent().offset_left = -(minf(size.x * 0.3, 560.0) if small else minf(width, 260.0))
+	var words := ceili(SMALL_WORDS / _pixels) if small else 0
 	for label: Label in [speaker, speech, readings, hint]:
-		label.add_theme_font_size_override(&"font_size", 18 if size.y < 480 else 23)
+		label.add_theme_font_size_override(&"font_size", words if small else 18 if size.y < 480 else 23)
+	# The keys' pixel font only grows in whole steps, so take the next step up.
+	var step := ScopeTheme.display_pixel_size
+	var key_words := ceili(float(words) / step) * step if step > 0 else words
 	for button: Button in keys.values():
-		button.add_theme_font_size_override(&"font_size", 16 if size.y < 480 else 20)
+		button.add_theme_font_size_override(&"font_size", key_words if small else 16 if size.y < 480 else 20)
+		button.custom_minimum_size.y = maxf(40, PhoneZoom.key_height())
+	for column: VBoxContainer in [story, meter]:
+		column.get_parent().size.y = 0
+
+
+# On a small window the line saying who is in is large, so the panels start under it.
+func _make_room() -> void:
+	var top := 8.0
+	if PhoneZoom.is_small() and ledge.coop.strip_bottom() > 0.0:
+		top = ledge.coop.strip_bottom() + 8.0
+	for column: VBoxContainer in [story, meter]:
+		var frame: Control = column.get_parent()
+		if not is_equal_approx(frame.offset_top, top):
+			frame.offset_top = top
+			frame.size.y = 0
 
 
 func _label(parent: Control, color: Color = ScopeTheme.INK) -> Label:
@@ -99,7 +125,6 @@ func _key(parent: Control, id: String, text: String, act: Callable) -> void:
 	var button := ScopeTheme.button(text)
 	button.theme_type_variation = ScopeTheme.PHONE_KEY
 	button.add_theme_stylebox_override(&"focus", ScopeTheme.box(Color.TRANSPARENT, ScopeTheme.TEAL, 3, 8, 0))
-	button.custom_minimum_size.y = 40
 	if id == "keep":
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -146,6 +171,9 @@ func _send(at: int, value: float) -> void:
 
 
 func tick(delta: float, at: int, watching: bool) -> void:
+	if PhoneZoom.pixels() != _pixels:
+		_fit()
+	_make_room()
 	# The arrows walk too, so a pick made on the way past must not answer later.
 	if _picked and _spot().distance_to(_picked_from) > PICK_KEPT_M:
 		_picked = false

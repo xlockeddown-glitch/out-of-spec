@@ -1014,18 +1014,22 @@ func _replay_opening() -> String:
 	return ""
 
 
+# `room` stays untyped: a room freed with its page cannot be passed to a Node.
+static func _hand_on(open: Callable, room: Variant) -> void:
+	if is_instance_valid(room):
+		open.call(room)
+
+
 ## Slice 483: Odile's page opens once this talk is gone: beside another panel it stays shut.
 func _to_pucker_bench() -> String:
-	var scene: Node = get_parent()
-	tree_exited.connect(func() -> void: PuckerBenchUI.open_for.call_deferred(scene), CONNECT_ONE_SHOT)
+	tree_exited.connect(_hand_on.bind(PuckerBenchUI.open_for, get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	close()
 	return ""
 
 
 ## Slice 571: the same way over to Hester's quest page.
 func _to_umbra_quest() -> String:
-	var scene: Node = get_parent()
-	tree_exited.connect(func() -> void: UmbraTalkUI.open_for.call_deferred(scene, UmbraQuests.HESTER), CONNECT_ONE_SHOT)
+	tree_exited.connect(_hand_on.bind(UmbraTalkUI.open_for.bind(UmbraQuests.HESTER), get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	close()
 	return ""
 

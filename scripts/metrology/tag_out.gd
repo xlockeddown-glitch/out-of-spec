@@ -18,22 +18,22 @@ const NO_READING: String = "--"
 ## What a player reads before and after tagging it: what waits, and that it comes back.
 ## Robot sensors are listed by their model [PLACEHOLDER wording].
 const STOPS: Dictionary = {
-	"hygrometer": "No spider webs, in the dome or in any tank. No Sentinel can be caught. No pairing can start, and one that has started carries on without readings. Spiders are safe and carry on when the tag is off.",
-	"terrarium_thermometer": "No spider webs, in the dome or in any tank. No Thermal-Vent spider can be caught. No pairing can start, and one that has started carries on without readings. Spiders are safe and carry on when the tag is off. The Larder cannot use it as a reference.",
+	"hygrometer": "Spiders stop making webs, in the dome and in every tank. No Sentinel can be caught. You can't start a pairing, and one that has started carries on without readings. The spiders are safe, and they carry on when the tag is off.",
+	"terrarium_thermometer": "Spiders stop making webs, in the dome and in every tank. No Thermal-Vent spider can be caught. You can't start a pairing, and one that has started carries on without readings. The spiders are safe, and they carry on when the tag is off. The Larder cannot use it as a reference.",
 	"dome_pressure": "You can't run a pressure hold on the dome door. The Larder cannot use it as a reference.",
-	"rover_steering_encoder": "No ore surveys and no claim lines. The heading readout goes blank. The rover still drives, and still pulls to one side if it did before.",
-	"rover_tire_pressure": "No tire pressure reading and no tire check. The rover still drives.",
+	"rover_steering_encoder": "You can't survey for ore or lay out claim lines. The heading readout goes blank. The rover still drives, and still pulls to one side if it did before.",
+	"rover_tire_pressure": "You can't read the tire pressure or do a tire check. The rover still drives.",
 	"relay_dish_azimuth": "The autopilot waits out flare days, even with a relay spool. Other days are as usual.",
-	"relay_timebase": "No belt samples can be weighed: there is nothing to time the swing with.",
-	"soil_probe": "No soil readings. The farm stops watering, so CROPS STOP GROWING until the tag is off. No crop is lost or marked down for it. A sitter does not trim setpoints.",
-	"field_hanging_scale": "No animals and no belt samples can be weighed on it. The Larder cannot use it as a reference.",
-	"inertial_balance": "No belt samples can be weighed on it. The Larder cannot use it as a reference.",
-	"dose_badge": "No dose can be logged. Your badge still counts, and you can log it when the tag is off.",
-	"refractometer": "No gems can be measured or named. You can still sell your stones.",
-	"carat_balance": "No stones can be weighed. You can still sell your stones.",
-	"facet_gauge": "No stones can be cut. You can still clean them, and you can still sell your stones.",
-	"forge_thermometer": "No tools can be forged or reworked. You can still give away or scrap the tools you have.",
-	"hardness_tester": "You cannot test a tool's hardness while this tag is on.",
+	"relay_timebase": "You can't weigh belt samples, because there is nothing to time the swing with.",
+	"soil_probe": "You get no soil readings. The farm stops watering, so CROPS STOP GROWING until the tag is off. No crop is lost or marked down for it. A sitter does not trim setpoints.",
+	"field_hanging_scale": "You can't weigh animals or belt samples on it. The Larder cannot use it as a reference.",
+	"inertial_balance": "You can't weigh belt samples on it. The Larder cannot use it as a reference.",
+	"dose_badge": "You can't log a dose. Your badge still counts, and you can log it when the tag is off.",
+	"refractometer": "You can't measure or name gems. You can still sell your stones.",
+	"carat_balance": "You can't weigh stones. You can still sell your stones.",
+	"facet_gauge": "You can't cut stones. You can still clean them, and you can still sell your stones.",
+	"forge_thermometer": "You can't forge or rework tools. You can still give away or scrap the tools you have.",
+	"hardness_tester": "You can't test a tool's hardness while this tag is on.",
 	"rover_fuel_gauge": "The fuel readout goes blank, WITH NO LOW FUEL WARNING. The autopilot will not start a route. The rover still drives, and you can still dip the tank.",
 	"pump_meter": "The farm pump is locked. Fuel cans still pour. The meter can still be proved and adjusted.",
 	"robot_joint_encoder": "This robot does no watering, collecting or calibrating. Its other work carries on.",
@@ -45,8 +45,8 @@ const STOPS: Dictionary = {
 const STANDARD_STOPS: String = "Nothing can be calibrated against it, and no job can use it."
 ## What one standard does besides [PLACEHOLDER].
 const ALSO: Dictionary = {
-	"field_meter_dc": "No rover battery checks.",
-	"reference_gauge": "No pressure checks on the well, the river pump, the plant filter or the marmalade line.",
+	"field_meter_dc": "You can't check the rover's battery.",
+	"reference_gauge": "You can't check the pressure on the well, the river pump, the plant filter or the marmalade line.",
 	"fuel_dipstick": "The rover's tank cannot be dipped.",
 	"fuel_prover": "The pump meter cannot be proved.",
 }
@@ -68,7 +68,7 @@ static func stops(farm: Node, instrument_id: String) -> String:
 	if sensor == null:
 		return ""
 	if sensor.role != "standard":
-		return str(STOPS.get(instrument_id.get_slice("@", 0), "Nothing reads it now."))
+		return str(STOPS.get(instrument_id.get_slice("@", 0), "Nothing on the farm is using it now."))
 	var text: String = STANDARD_STOPS
 	if ALSO.has(instrument_id):
 		text += " " + str(ALSO[instrument_id])

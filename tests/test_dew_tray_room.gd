@@ -2,6 +2,9 @@ extends "res://tests/coop_farm.gd"
 # A dew tray must not be dealt under flowers or behind a rock while a spare has room.
 # The dressing is measured by its drawn meshes. Headless MultiMesh reads return
 # identity, so keep the poses used to write the batches.
+const Clearance = preload("res://scripts/world/stand_clearance.gd")
+const SUMMER_DAY := 8
+const WINTER_DAY := 22
 var _drawn: Dictionary[Vector2i, Array] = {}
 var _vertices: Dictionary[Mesh, PackedVector3Array] = {}
 
@@ -93,18 +96,6 @@ func _covers(box: AABB, at: Vector2, y: float, gap: float) -> bool:
 			return true
 	return Geometry2D.is_point_in_polygon(at, hull)
 
-# The shared ground reserves seasonal scatter even when it isn't drawn today.
-func _reserved(ground: FarmBorders.Taken, at: Vector2, gap: float) -> bool:
-	var bucket := Vector2i((at / 8).floor())
-	for point: Vector3 in ground.occupied.get(bucket, []):
-		if at.distance_to(Vector2(point.x, point.y)) < gap + point.z:
-			return true
-	for i: int in ground.near.get(bucket, []):
-		var piece := ground.pieces[i]
-		if at.distance_to(piece.at) < gap + piece.radius:
-			return true
-	return false
-
 func _touches(at: Vector2, gap: float, day: int) -> bool:
 	var y := Terrain.height(at, {}, true)
 	for row: Dictionary in _drawn.get(Vector2i((at / 4).floor()), []):
@@ -136,7 +127,7 @@ func _sweep(worlds: Array) -> String:
 	for world: int in worlds:
 		GameState.world_seed = world
 		_dressing(world)
-		for day: int in range(1, 11):
+		for day: int in range(1, 11) + [WINTER_DAY]:
 			var sites := DewTrays.spots(world, day)
 			var placed: Array[Vector2] = []
 			for slot: int in DewTrays.COUNT:
@@ -154,4 +145,34 @@ func _sweep(worlds: Array) -> String:
 				if DewTrays.place(GameState, slot, day) != placed[slot]:
 					return "Seed %d day %d: a dig moved the tray at %s." % [world, day, placed[slot]]
 			GameState.dug.clear()
+	return ""
+
+func test_winter_leaves_no_poppy_in_the_way() -> String:
+	if EnvScatter.season_for_day(SUMMER_DAY) != &"summer" or EnvScatter.season_for_day(WINTER_DAY) != &"winter":
+		return "The season days are wrong."
+	Clearance._index(357)
+	for plant: HillDressing.Placed in HillDressing.plants(357):
+		if plant.plant != HillDressing.Plant.POPPY:
+			continue
+		var origin := plant.place().origin
+		var at := Vector2(origin.x, origin.z)
+		if not Clearance._room(at, 0.0, SUMMER_DAY) and Clearance._room(at, 0.0, WINTER_DAY):
+			return ""
+	return "No poppy gives up its spot in winter."
+
+# Scatter the other season keeps for itself is not drawn, so it moves no tray.
+func test_only_the_scatter_drawn_that_day_takes_room() -> String:
+	Clearance._index(357)
+	var drawn: Dictionary[Vector2, bool] = {}
+	for prop: Dictionary in EnvScatter.seasonal_props(357, 1):
+		drawn[prop.at] = true
+	var freed := 0
+	for prop: Dictionary in EnvScatter._seasonal_for(357, &"winter", true):
+		if prop.at not in drawn and Clearance._room(prop.at, 0.0, 1):
+			freed += 1
+	if freed == 0:
+		return "Winter scatter still takes room on a spring day."
+	for prop: Dictionary in EnvScatter.seasonal_props(357, WINTER_DAY):
+		if not DrawnPaths.on_drawn_path(prop.at, EnvScatter.path_gap(prop.model, float(prop.scale))) and Clearance._room(prop.at, 0.0, WINTER_DAY):
+			return "Scatter drawn on a winter day takes no room at %s." % [prop.at]
 	return ""
