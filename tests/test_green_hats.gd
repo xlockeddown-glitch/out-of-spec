@@ -51,6 +51,8 @@ func _reach(farm: Node, who: String, to: String) -> String:
 			["both", &"side_answer", _right("day"), "day"], ["sorted", &"side_answer", _right("both"), "day"]]:
 		if farm.side_state[ID].stage == to:
 			return ""
+		if ["", "lamp", "day", "both", "sorted"].find(farm.side_state[ID].stage) >= ["", "lamp", "day", "both", "sorted"].find(press[0]):
+			continue  # Done on an earlier call.
 		_stand(farm, who, press[3])
 		var reply: Dictionary = farm.callv(press[1], [ID, press[2]])
 		if not reply.ok or farm.side_state[ID].stage != press[0]:
@@ -282,10 +284,14 @@ func test_one_at_the_lamp_and_one_at_the_window() -> String:
 		var why := _reach(farm, farm.local_player_id, "both")
 		_stand(farm, farm.local_player_id, "lamp")
 		_stand(farm, who, "day")
+		# In play the host sends what changed every frame. Here it has to be told to.
+		net._host_sync.send_farm()
 		if not net._both(func() -> bool: return guest.commands.state.side_state[ID] == farm.side_state[ID]):
 			return "The guest never saw the last round."
-		if why != "" or not farm.side_answer(ID, Q.MOVE - 5).ok or not net._ask(guest, &"side_answer", [ID, Q.MOVE - 11]).ok:
-			return "One of them can't move a hat. " + why
+		var a: Variant = farm.side_answer(ID, Q.MOVE - 5)
+		var b: Variant = net._ask(guest, &"side_answer", [ID, Q.MOVE - 11])
+		if why != "" or not a.ok or not b is Dictionary or not b.ok:
+			return "One of them can't move a hat. %s host %s guest %s" % [why, a, b]
 		var value: float = farm.side_state[ID].value
 		if Q.row_of(value, 1) != 2 or Q.row_of(value, 3) != 2:
 			return "One move undid the other: %s" % farm.side_state[ID]
@@ -354,6 +360,7 @@ func test_there_is_room_to_walk() -> String:
 		GameState.side_quests()
 		for stage: String in ["lamp", "day"]:
 			_say(_row(stage))
+			scene.walker.global_position = scene.area.cell_to_world(Vector2i(7, 6))
 			for i: int in 3:
 				await scene.get_tree().physics_frame
 			if hats._body.collision_layer != 1:
@@ -543,7 +550,7 @@ func test_every_page_fits() -> String:
 					for part: Control in _page._stops + [_page._shell.panel, _page._lines]:
 						var area := part.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, part.size)
 						if not window.encloses(area):
-							return "%s %s is cut off in %s: %s" % [size, part, state, area]
+							return "%s %s is cut off in %s: %s window %s panel %s view %s lines %s actions %s" % [size, part, state, area, window, _page._shell.panel.get_global_rect(), _page.view.get_global_rect(), _page._lines.get_global_rect(), _page._actions.get_global_rect()]
 						if part is Button and (part.size.y * px.y < 48 or part.size.x * px.x < 48):
 							return "%s: a button of %s in %s." % [size, part.size * px, state]
 					var all := _page._shell.body.get_global_rect().grow(1)

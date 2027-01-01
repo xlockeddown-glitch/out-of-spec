@@ -138,6 +138,8 @@ func _build(row: Dictionary) -> void:
 			_stops.append(grip)
 	for arg: Variant in page.choices:
 		_button(keys, page.choices[arg], _press.bind(page.action, arg))
+	# The one button keeps its room when it comes back after a page that had none.
+	_actions.custom_minimum_size.x = 190.0 if page.choices.size() == 1 else 0.0
 	_actions.visible = not page.choices.is_empty()
 	_stops.append(_close)
 	var ring := ScopeTheme.focus_box()
@@ -158,7 +160,7 @@ func _show() -> void:
 	var wrong: Array[int] = []
 	if row.found & Q.SLIP:
 		wrong = Q.wrong_pair(row.value, row.stage)
-	view.show_hats(row.value, Q.rows_in(row.stage), light, wrong, row.stage == "given" or (row.stage in ["both", "sorted"] and light == "lamp"), not _here(row))
+	view.show_hats(row.value, Q.rows_in(row.stage), light, wrong, row.stage == "given" or (row.stage in ["both", "sorted"] and light == "lamp"), not _here(row), not _can_move(row))
 	FieldPanel.set_lines(_lines, Q.card(row, light, _friends()).lines, "", 16, ScopeTheme.INK, ScopeTheme.AMBER)
 
 

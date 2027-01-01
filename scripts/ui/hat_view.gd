@@ -7,6 +7,8 @@ const Q := preload("res://scripts/quest/green_hats_quest.gd")
 const WIDE := Vector2(776, 176)
 ## Room above the top shelf for the top row's pompoms.
 const HEAD := 8.0
+## The height of a picture with no hats to press, which leaves room for longer words and buttons below.
+const LOW := 136.0
 const DARK := GreenHats.DARK
 const CREAM := GreenHats.CREAM
 const RING := GreenHats.RING
@@ -29,6 +31,7 @@ var lit := -1
 ## Wool lies here in place of the hats.
 var wool := false
 var bare := false
+var tall := WIDE.y
 ## The row every hat is drawn in, which follows `value`.
 var _at: Array[float] = []
 
@@ -39,7 +42,9 @@ func _ready() -> void:
 	set_process(false)
 
 
-func show_hats(now: float, in_rows: int, in_light: String, wrong: Array[int], as_wool: bool, none: bool) -> void:
+func show_hats(now: float, in_rows: int, in_light: String, wrong: Array[int], as_wool: bool, none: bool, low: bool = false) -> void:
+	tall = LOW if low else WIDE.y
+	custom_minimum_size.y = tall
 	var fresh: bool = _at.is_empty() or in_rows != rows or in_light != light or GameSettings.reduced_effects()
 	value = now
 	rows = in_rows
@@ -79,7 +84,7 @@ func center(hat: int, row: float) -> Vector2:
 
 ## From one shelf down to the next.
 func _high() -> float:
-	return (WIDE.y - HEAD) / rows
+	return (tall - HEAD) / rows
 
 
 func _big() -> float:
@@ -101,7 +106,7 @@ func _card(area: Rect2, tint: Color, round_px: float) -> void:
 
 
 func _draw() -> void:
-	_card(Rect2(Vector2.ZERO, WIDE), WALLS[light], 14)
+	_card(Rect2(0, 0, WIDE.x, tall), WALLS[light], 14)
 	var glow: Color = LIT[light]
 	if light == "lamp":
 		for i: int in 5:
@@ -109,7 +114,7 @@ func _draw() -> void:
 	else:
 		for i: int in 3:
 			var x := 90.0 + i * 250
-			draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 110, 0), Vector2(x + 50, WIDE.y), Vector2(x - 100, WIDE.y)]), Color(glow, 0.3))
+			draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 110, 0), Vector2(x + 50, tall), Vector2(x - 100, tall)]), Color(glow, 0.3))
 	var high := _high()
 	for row: int in rows:
 		_card(Rect2(8, HEAD + high * (row + 1) - 11, WIDE.x - 16, 9), DARK, 4)
