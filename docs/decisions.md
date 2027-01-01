@@ -4250,7 +4250,7 @@ All 18 quiet milestones now have rewards. The host uses the acting player's step
 
 ## 2026-12-31 - The first days always name a next thing (slice 1070)
 
-- On days 1 to 4, when no quest, pin, errand or map target leads, the phone's NEXT line and the arrow show the top WHAT NOW? idea. Nothing is chosen for the player, and from day 5 it works as before. The number of days is `early_days` in `data/quest_places.json` [PLACEHOLDER].
+- On days 1 to 4, when no quest, pin, errand or map target leads, the phone's NEXT line and the arrow show the top WHAT NOW? idea. Nothing is chosen for the player. From day 5 on, slice 1142 (below) replaces "it works as before": the newest open story quest leads. The number of days is `early_days` in `data/quest_places.json` [PLACEHOLDER]; slice 1141 (below) gives the idea on the NEXT line its own number, `idea_days`.
 - The first clothes picker and the "Your first days" sheet stop the clock while they are open, for solo and host. A guest never stops the host's clock.
 - Days 1 to 3 have no dust storm (`Weather.CALM_DAYS`) [PLACEHOLDER]. Later storms stay on the same days as before.
 - WHAT NOW? is a row in the actions menu. Until the first calibration is on file, the dome's line names the calibration bench.
@@ -4345,3 +4345,29 @@ Between level 10 and level 30 most skills gave nothing new. Eight skills whose r
 - **Levels 10, 30, 60 and 99 give what they gave.** A saved player over level 20 has the step at once: it is worked out from the level, and nothing new is saved.
 - **Rewards counted in whole things have no step here**, such as extra lamp strings and the extra weight set.
 - The numbers are placeholders in `data/skills.json`.
+## 2027-01-01 - Bigger jobs for a big lab (slice 1148)
+
+A large lab had six Accredited jobs among 23 others, so most mornings its big areas had nothing to do. Now there are fourteen, and one offer in three is Accredited.
+
+- **Eight new Accredited jobs**, 290 to 480 CR, at eight lab levels from 46 to 61 that opened nothing. They work like the new customers of slice 1145: the level-up line names them, and they have a sure place on the board at first.
+- **Two need a Tier 2 standard**: a voltmeter for the multi-source calibrator and a torque wrench for the torque standard.
+- **Two need the rubidium reference.** They are oscillators, in a new work area called frequency. The reference can judge them because it compares frequencies. It can't judge a stopwatch or a clock face, so there is no such job.
+- **Nobody sells the rubidium reference.** One is in the last cache of the Olympus Mons vents, and the phone and the offer say so while the lab has none.
+- **One offer in three** (`accredited_one_in` in `data/economy.json`) counts from the day the large lab stands. The Accredited jobs take turns among themselves. They don't take the first place, which a new customer may need, or the last, which a recovery job may need.
+- A small or medium lab has the board in the old order. All numbers are placeholders.
+## 2027-01-01 - The newest open story quest leads the player (slice 1142)
+
+From day 5 the phone named no quest step and showed no arrow unless the player pinned a quest. Now something leads on every day, in this order: an errand, a place picked on the map, a chosen WHAT NOW? idea, the pinned quest, the opening quests and the Long Recal, the newest open story quest, and then the first days' top idea. This replaces the last part of the slice 1070 entry ("from day 5 it works as before").
+
+- **It is worked out each time** (`scripts/quests/quest_lead.gd`). Nothing is pinned, saved or sent for it, so an older save and a guest get it too, and each player has their own. The player's own pin always wins, "Not now" on a quest passes it over, and "Show the way" off hides it.
+- **Which one:** story quests come before side quests, lab quests and personal quests. Among those the newest comes first. When two came on the same day, the one that goes on from the quest finished last comes first.
+- **A step with nothing to do yet is passed over** and the next quest leads. `waits` in `data/quest_places.json` lists the steps that wait for a day, an hour or Kestrel. A step behind a shut gate or at a pad the farm can't use yet is found from the farm itself. A new quest step that only waits needs a row there.
+- **A guest in their first days** (slice 1071) is still not led to an opening quest they can't do right now. The newest open story quest comes next for them too, and then their first idea.
+- WHAT NOW? has the same step as its one "Goal" row. The farm map marks its place with a star and the quest's title, also when the map doesn't list that place otherwise.
+
+## 2027-01-01 - The phone says what is next at the lab (slice 1141)
+
+- The phone's lab card has a second line: what the next lab level that opens something opens, the XP left, and what a clean audit gives. Levels that open nothing are skipped, at most two things are named, and the line goes away after the last one. The words are `next` on each row of `lab_gates` in `data/skills.json`. A new row that opens something needs them, and a secret says "something new". A row that only takes a warning away has none.
+- When no quest leads, the top WHAT NOW? idea now stands in through day 40 of the farm instead of day 4 (`idea_days` in `data/quest_places.json`) [PLACEHOLDER]. A new guest on an older farm still gets it in their own first days. `early_days` stays 4: it is how long anyone's first days are (`FirstDays`), with their sheet and quiet mornings. "Show the way" off hides the idea. The lab line stays, because it reports progress and points nowhere.
+- The ideas are still worked out at most once a second, and no longer while a quest or anything else leads.
+- Nothing new is saved or sent. A guest and an older save get both.
