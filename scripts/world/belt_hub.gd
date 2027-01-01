@@ -79,8 +79,6 @@ const SIGN_BENCH: String = "BALANCE AND SCALE"
 var table_click: Clickable
 ## The dusty lumps that float around here, and the rack for them. Only the belt has them so far.
 var drift: DriftField
-## Somebody to talk to on some days (slice 1054).
-var chance_person: ChancePerson
 var camp_click: Clickable
 var dock_click: Clickable
 ## The shop's gear clicks by gear id (their hints say what is owned).
@@ -541,8 +539,6 @@ func _on_console() -> void:
 ## The drifting lumps and their rack, next to what the other hubs have.
 func _nearby_pick() -> Clickable:
 	var pick: Clickable = super()
-	if pick == null and chance_person != null:
-		pick = chance_person.pick()
 	return pick if pick != null or drift == null else drift.pick()
 
 
