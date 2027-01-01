@@ -82,7 +82,7 @@
       "id": "ask_about_tea",
       "text": "What's in the tea?",
       "replies": {
-        "steady": "Leaves, water and a squeeze of lemon. Here's yours. You'll taste the lemon about a minute after everything else.",
+        "steady": "Leaves, water and a squeeze of lemon. Here's yours. You'll taste the lemon about a minute before you sip.",
         "upbeat": "Mint! Try some. Your cup smells like the garden just before it rains. Mine smells like the shed just after."
       },
       "moods": ["steady", "upbeat"],

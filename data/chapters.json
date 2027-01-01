@@ -27,8 +27,8 @@
     {
       "id": "bearer",
       "title": "True to the Line",
-      "line": "Your spider's family is written down all the way back, like a calibration record. This one has eight legs and a ribbon.",
-      "hint": "Breed spiders for three generations, and measure the whole family."
+      "line": "Your spider's family is written down all the way back, like a calibration record. Yours has eight legs and a ribbon.",
+      "hint": "Breed spiders for three generations, measure the whole family, and name one that fits the standard."
     },
     {
       "id": "breeder",
@@ -40,7 +40,7 @@
       "id": "wild",
       "title": "No Further Stickers",
       "line": "Your dome has a sign that says no further stickers are required. You put your feet up, and so did the spiders.",
-      "hint": "BNH has a sign for your dome. You don't have to hang it."
+      "hint": "Stay ROGUE long enough and BNH offers you a sign. This opens if you hang it at your calibration bench."
     },
     {
       "id": "export",

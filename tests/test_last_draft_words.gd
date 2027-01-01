@@ -323,7 +323,7 @@ const NUMBERS: Dictionary[String, String] = {
 	"show_tarantulas/lines/not_tamed": "one",
 	"pets/species/3/speech/0": "eight one",
 	"pets/species/6/name": "two",
-	"pets/species/6/blurb": "pair one",
+	"pets/species/6/blurb": "pair",
 	"pets/species/6/speech/2": "one",
 	"pets/species/7/speech/3": "once",
 }

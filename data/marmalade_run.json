@@ -14,7 +14,7 @@
   "ui_drum": "Drum",
   "ui_seal": "Seal drum",
   "ui_prices": "Bram pays per kg · A %s · B %s · C %s CR",
-  "ui_fill": "Seal it at %s kg or more. Stay in the green for clear wax.",
+  "ui_fill": "Seal it at %s kg or more. Pump in the green for clear wax.",
   "ui_pad": "Stamped %s kg. Park your tractor here and load the drum on foot.",
   "ui_loaded": "Stamped %s kg. Take the tractor to Bram’s bay.",
   "ui_sheet": "Last sale",
