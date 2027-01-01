@@ -22,6 +22,9 @@ const PART_HINTS: Dictionary[String, String] = {
 	"cores": "Somebody will visit your farm and show you how to join split drill cores",
 	"laundry": "Somebody will visit your farm and show you how to peg loose laundry"}
 
+## Games that the caves have as well, and whose rounds there count for the same skill and parts.
+const CAVE_GAMES: Array[String] = ["core_halves", "grit_sieve", "frost_zippers"]
+
 static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 ## True while the day is dealt, so that every place can be looked at.
 static var _dealing: bool = false
@@ -76,6 +79,21 @@ static func deal(farm: Node) -> Array:
 	return [] if now.is_empty() else [now.from, now.day, now.out]
 
 
+## What "Ways to train" says for a game nobody has shown this farm yet, where the caves have it too.
+static func cave_way(source: String) -> String:
+	for game: String in CAVE_GAMES:
+		if source.begins_with(COUNTED[game]):
+			return data.cave_ways[game]
+	return ""
+
+
+## What still has to be done for a vehicle part whose game nobody has shown this farm yet.
+static func part_hint(farm: Node, part: String) -> String:
+	if PART_GAMES[part] in CAVE_GAMES and QuestEngine.is_done(farm, "the_gate_key"):
+		return data.cave_part_hints[part]
+	return PART_HINTS[part]
+
+
 ## The source of skill XP is a small game nobody has shown this farm yet.
 static func hides_source(farm: Node, source: String) -> bool:
 	if entry(farm).is_empty():
@@ -120,10 +138,12 @@ static func spot(farm: Node, game: String, slot: int, day: int) -> Vector2:
 
 # --- The host: a new farm, an old save, a round played, a new morning ---------------------------
 
-## A new farm knows no game, and its first visitor comes the next morning.
+## A new farm knows no game, and its first visitor comes the next morning. "from" lies before the oldest
+## gem order on its board, so that no order there asks for a river gem yet (GemOrders.board_for).
 static func begin(farm: Node) -> void:
 	var day: int = GameClock.get_day_index()
-	_keep(farm, {"known": {}, "last": {}, "open": {}, "next": day + 1, "from": day, "day": day, "out": {}})
+	_keep(farm, {"known": {}, "last": {}, "open": {}, "next": day + 1,
+		"from": day - int(GemOrders.data.duration), "day": day, "out": {}})
 
 
 ## When a save is opened. An old one keeps each game anybody on it has played, and today's spots stay.
@@ -132,8 +152,18 @@ static func mend(farm: Node) -> void:
 	var now: Dictionary = entry(farm)
 	if now.is_empty():
 		_keep(farm, {"known": _played(farm, day), "last": {}, "open": {}, "next": day + 1, "from": day + 1, "day": day, "out": {}})
-	elif now.day < day:
-		dawn(farm, day)
+		return
+	# A date that hasn't come yet is damage, and waiting for it would leave the farm without games.
+	now = now.duplicate(true)
+	if now.day > day:
+		now.day = -1
+	now.next = mini(now.next, day + int(data.gap_days))
+	now.from = mini(now.from, day + 1)
+	for game: String in now.known:
+		now.known[game] = mini(now.known[game], day)
+	if now != entry(farm):
+		_keep(farm, now)
+	dawn(farm, day)
 
 
 static func _played(farm: Node, day: int) -> Dictionary:
@@ -187,7 +217,7 @@ static func dawn(farm: Node, day: int) -> void:
 		if visit(id).kinds.all(func(game: String) -> bool: return now.known.has(game)):
 			now.open.erase(id)
 	if not now.open.keys().any(func(id: String) -> bool: return _can_show(visit(id), now, places)):
-		_invite(now, places, wanted, day)
+		_invite(farm, now, places, wanted, day)
 	now.out = _deal(farm, now, places, wanted, day)
 	for game: String in now.out:
 		now.last[game] = day
@@ -211,16 +241,32 @@ static func _can_show(row: Dictionary, now: Dictionary, places: Dictionary) -> b
 	return row.kinds.any(func(game: String) -> bool: return not now.known.has(game) and not places[game].is_empty())
 
 
+## A quest keeps this person at their own place for now.
+static func _has_to_stay(farm: Node, who: String) -> bool:
+	match who:
+		"ilse":
+			return ElevenHooksQuest.offered(farm)
+		"noor":
+			return GreenHatsQuest.offered(farm)
+		"mungo":
+			return farm.quest_state.has(WeighGoatQuest.ID) and not QuestEngine.is_done(farm, WeighGoatQuest.ID)
+		TryoutCorner.NETTIE:
+			return TryoutCorner.page_for(farm) != ""
+	return false
+
+
 ## Opens the next visit. One that a player's vehicle needs comes before the others and before its day.
-static func _invite(now: Dictionary, places: Dictionary, wanted: Array[String], day: int) -> void:
+## Somebody a quest keeps at their own place comes only when nobody else can, so that every game gets its turn.
+static func _invite(farm: Node, now: Dictionary, places: Dictionary, wanted: Array[String], day: int) -> void:
 	if day < now.next:
 		return
-	for early: bool in [true, false]:
-		for row: Dictionary in data.visits:
-			var due: bool = row.kinds.any(func(game: String) -> bool: return game in wanted) if early else day >= int(row.from_day)
-			if due and not now.open.has(row.id) and _can_show(row, now, places):
-				now.open[row.id] = day
-				return
+	for kept_there: bool in [false, true]:
+		for early: bool in [true, false]:
+			for row: Dictionary in data.visits:
+				var due: bool = row.kinds.any(func(game: String) -> bool: return game in wanted) if early else day >= int(row.from_day)
+				if due and _has_to_stay(farm, row.who) == kept_there and not now.open.has(row.id) and _can_show(row, now, places):
+					now.open[row.id] = day
+					return
 
 
 ## Games that earn a part of a vehicle somebody here can build now.
@@ -237,8 +283,29 @@ static func _wanted(farm: Node) -> Array[String]:
 	return games
 
 
-## One spot of each game that is being shown, the nearest to the dome. The rest go around the games
-## the farm knows, the ones that were out longest ago first.
+## Spots that are out whenever there is one: a heap on the river bank, because orders ask for river gems
+## and the farm has no others, and stands with a mug puzzle the farm still needs for its set.
+static func _sure(farm: Node, now: Dictionary, places: Dictionary, roll: int, day: int) -> Dictionary:
+	var sure: Dictionary = {}
+	if now.known.has("grit_sieve"):
+		var river: Array = places.grit_sieve.keys().filter(func(slot: int) -> bool: return GritSieve.by_river(places.grit_sieve[slot]))
+		if not river.is_empty():
+			sure.grit_sieve = [river[ZoneDepth.draw(roll, 200, river.size())]]
+	if now.known.has("mug_trays") and not FinishedSets.is_done(farm, "mugs"):
+		var missing: Array[String] = FinishedSets.missing_mugs(farm)
+		var stands: Array = []
+		for slot: int in places.mug_trays:
+			var puzzle: String = MugCall.deal(farm.world_seed, day, slot).get("id", "")
+			if puzzle in missing and stands.size() < int(data.set_spots):
+				missing.erase(puzzle)
+				stands.append(slot)
+		if not stands.is_empty():
+			sure.mug_trays = stands
+	return sure
+
+
+## One spot of each game that is being shown: the nearest to the dome with room for the visitor. Then the
+## sure ones. The rest go around the games the farm knows, the ones that were out longest ago first.
 static func _deal(farm: Node, now: Dictionary, places: Dictionary, wanted: Array[String], day: int) -> Dictionary:
 	var spots: Dictionary = {}
 	var left: int = int(data.spots_per_day)
@@ -250,9 +317,14 @@ static func _deal(farm: Node, now: Dictionary, places: Dictionary, wanted: Array
 			var slots: Array = places[game].keys()
 			slots.sort_custom(func(a: int, b: int) -> bool:
 				return door.distance_squared_to(places[game][a]) < door.distance_squared_to(places[game][b]))
-			spots[game] = [slots[0]]
+			var roomy: Array = slots.filter(func(slot: int) -> bool: return GameVisitor.spot_by(farm, places[game][slot]).is_finite())
+			spots[game] = [slots[0] if roomy.is_empty() else roomy[0]]
 			left -= 1
 	var roll: int = ZoneDepth.stream(farm.world_seed, "small_games", 0, day)
+	var sure: Dictionary = _sure(farm, now, places, roll, day)
+	for game: String in sure:
+		spots[game] = sure[game]
+		left -= sure[game].size()
 	var turns: Array = []
 	for i: int in COUNTED.size():
 		var game: String = COUNTED.keys()[i]
@@ -262,13 +334,11 @@ static func _deal(farm: Node, now: Dictionary, places: Dictionary, wanted: Array
 	for pass_no: int in int(data.most_of_one):
 		for turn: Array in turns:
 			var game: String = turn[4]
-			var slots: Array = places[game].keys()
-			if left <= 0 or pass_no >= slots.size():
+			var had: Array = spots.get(game, [])
+			var slots: Array = places[game].keys().filter(func(slot: int) -> bool: return slot not in had)
+			if left <= 0 or had.size() > pass_no or slots.is_empty():
 				continue
-			var first: int = ZoneDepth.draw(roll, 100 + int(turn[3]), slots.size())
-			if not spots.has(game):
-				spots[game] = []
-			spots[game].append(slots[(first + pass_no) % slots.size()])
+			spots[game] = had + [slots[ZoneDepth.draw(roll, 100 + int(turn[3]) + pass_no * COUNTED.size(), slots.size())]]
 			left -= 1
 	return spots
 

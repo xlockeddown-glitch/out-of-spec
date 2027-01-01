@@ -151,7 +151,7 @@ static func hint(farm: Node, who: String, part: Dictionary) -> String:
 	if part.source == "to_the_click" and not farm.wheels_due():
 		return "The nuts are due after %s m more driving" % SP811.integer(ceili(farm.wheel_service_due_m() - farm.wheel_meters))
 	if ShownFirst.PART_GAMES.has(part.source) and not ShownFirst.known(farm, ShownFirst.PART_GAMES[part.source]):
-		return ShownFirst.PART_HINTS[part.source]
+		return ShownFirst.part_hint(farm, part.source)
 	return part.hint
 
 

@@ -15,6 +15,8 @@ const SIDES: Array[Vector2] = [Vector2(0.94, -0.34), Vector2(-0.34, 0.94), Vecto
 ## The width of a person, and how far in front of them something tall would hide them.
 const BODY_M: float = 0.45
 const HIDDEN_M: Array[float] = [1.2, 2.4]
+## Where to look for room, in times the usual distance from the spot.
+const FURTHER: Array[float] = [1.0, 1.5, 2.0]
 ## How much of the way from the camera toward the spot they turn.
 const TURN: float = 0.3
 
@@ -63,6 +65,8 @@ func _arrive() -> void:
 	if not at.is_finite():
 		return
 	var stand: Vector2 = spot_by(GameState, at)
+	if not stand.is_finite():
+		return
 	position = ForageView._ground(stand)
 	var figure := NpcFigure.make(now.who)
 	figure.rotation.y = lerp_angle(ChancePerson.REST, atan2(stand.x - at.x, stand.y - at.y), TURN)
@@ -88,14 +92,18 @@ func _arrive() -> void:
 	add_child(guest)
 
 
-## Where the visitor of the spot at `at` stands. Best with nothing in front of them, else with room to stand.
+## Where the visitor of the spot at `at` stands: best with nothing in front of them, else with room to stand,
+## and a little further off when there is none close by. INF when there is no room at all.
 static func spot_by(farm: Node, at: Vector2) -> Vector2:
 	var away: float = ShownFirst.data.stand_m
 	var ground := FarmBorders.open_ground(farm.world_seed)
 	var free := func(here: Vector2) -> bool:
 		return OldShapes.open(farm, here) and ground.is_free(here, BODY_M, {Terrain.cell_at(here): true}) and Terrain.water_depth_m(here, true) <= 0.0
-	var room: Array = SIDES.map(func(side: Vector2) -> Vector2: return at + side.normalized() * away).filter(free)
-	for here: Vector2 in room:
-		if HIDDEN_M.all(func(far: float) -> bool: return free.call(here + FRONT * far)):
-			return here
-	return at + SIDES[0].normalized() * away if room.is_empty() else room[0]
+	for further: float in FURTHER:
+		var room: Array = SIDES.map(func(side: Vector2) -> Vector2: return at + side.normalized() * away * further).filter(free)
+		for here: Vector2 in room:
+			if HIDDEN_M.all(func(far: float) -> bool: return free.call(here + FRONT * far)):
+				return here
+		if not room.is_empty():
+			return room[0]
+	return Vector2.INF

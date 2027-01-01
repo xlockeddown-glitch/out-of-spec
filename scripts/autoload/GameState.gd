@@ -6407,8 +6407,8 @@ func skill_ways_text(skill_id: String) -> String:
 	var ways: PackedStringArray = []
 	for source: Dictionary in DataManager.get_records(SKILLS_TABLE, "xp_sources"):
 		var how: String = skill_way(source) if source.get("skill", "") == skill_id else ""
-		if ShownFirst.hides_source(self, source.get("id", "")):
-			continue
+		if how != "" and ShownFirst.hides_source(self, source.get("id", "")):
+			how = ShownFirst.cave_way(source.id)
 		if how != "" and not how in ways:
 			ways.append(how)
 	var groups: Array = DataManager.get_value(SKILLS_TABLE, "ways_groups/" + skill_id, [])

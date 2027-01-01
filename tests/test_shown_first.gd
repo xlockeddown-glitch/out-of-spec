@@ -242,6 +242,18 @@ func test_hints_wait_for_the_visit() -> String:
 			var said: String = BuiltWheels.hint(GameState, HOST, {"source": part, "count": 3})
 			if not said.contains(ShownFirst.PART_HINTS[part]):
 				return "The hint for %s is %s." % [part, said]
+		# The caves have three of the games too, and their rounds count the same.
+		for row: Array in [["earthworks", "core_halves"], ["earthworks", "grit_sieve"], ["scavenging", "frost_zippers"]]:
+			if not GameState.skill_ways_text(row[0]).to_lower().contains(ShownFirst.data.cave_ways[row[1]].to_lower()):
+				return "%s doesn't name the cave way." % row[0]
+		if ShownFirst.cave_way("knock_common") != "" or ShownFirst.cave_way("frost_rare") != ShownFirst.data.cave_ways.frost_zippers:
+			return "The wrong games have a cave way."
+		GameState.quest_state["the_gate_key"] = {"done": 1}
+		if not QuestEngine.is_done(GameState, "the_gate_key"):
+			return "The mine isn't open."
+		var cores: String = BuiltWheels.hint(GameState, HOST, {"source": "cores", "count": 3})
+		if not cores.contains(ShownFirst.data.cave_part_hints.cores):
+			return "With the mine open the motor hint is %s." % cores
 		return "")
 
 
@@ -251,7 +263,7 @@ func test_a_wanted_part_brings_its_visitor_first() -> String:
 		var places: Dictionary = {}
 		for game: String in ShownFirst.COUNTED:
 			places[game] = {0: Vector2.ZERO}
-		ShownFirst._invite(now, places, ["core_halves"] as Array[String], 2)
+		ShownFirst._invite(GameState, now, places, ["core_halves"] as Array[String], 2)
 		return "" if now.open.keys() == ["alfs_core"] else "First came %s." % [now.open])
 
 
@@ -307,3 +319,132 @@ func test_a_guest_sees_the_same_spots_and_can_learn_for_all() -> String:
 		if late == null:
 			return "Nobody else could join."
 		return "" if ShownFirst.entry(late.commands.state) == ShownFirst.entry(farm) else "A late guest has other spots.")
+
+
+func test_a_day_that_has_not_come_yet_is_mended() -> String:
+	return await _farm(func() -> String:
+		_morning(2)
+		_play_round(GameState, "knock_stones")
+		var now: Dictionary = ShownFirst.entry(GameState).duplicate(true)
+		now.merge({"day": 900, "next": 900, "from": 900, "known": {"knock_stones": 900}, "out": {}}, true)
+		GameState.gem_state[ShownFirst.KEY] = now
+		ShownFirst.mend(GameState)
+		now = ShownFirst.entry(GameState)
+		if now.day != 2 or now.next > 2 + int(ShownFirst.data.gap_days) or now.from > 3 or now.known.knock_stones != 2:
+			return "It stayed %s." % [now]
+		return "" if not _seen(GameState, 2).is_empty() else "There are no games.")
+
+
+func test_river_heaps_and_missing_mugs_are_out() -> String:
+	return await _farm(func() -> String:
+		var now: Dictionary = ShownFirst.entry(GameState).duplicate(true)
+		for game: String in ShownFirst.COUNTED:
+			now.known[game] = 1
+		ShownFirst._keep(GameState, now)
+		var river_days: int = 0
+		for day: int in range(2, 32):
+			ShownFirst._dealing = true
+			var places: Dictionary = ShownFirst._places(GameState, day)
+			ShownFirst._dealing = false
+			_morning(day)
+			var out: Dictionary = ShownFirst.entry(GameState).out
+			if places.grit_sieve.values().any(GritSieve.by_river):
+				river_days += 1
+				if not out.get("grit_sieve", []).any(func(slot: int) -> bool: return GritSieve.by_river(places.grit_sieve[slot])):
+					return "Day %d has a river heap and it isn't out." % day
+			var missing: Array[String] = FinishedSets.missing_mugs(GameState)
+			var puzzle: Callable = func(slot: int) -> String: return MugCall.deal(GameState.world_seed, day, slot).id
+			if places.mug_trays.keys().any(func(slot: int) -> bool: return puzzle.call(slot) in missing) and not out.get("mug_trays", []).any(func(slot: int) -> bool: return puzzle.call(slot) in missing):
+				return "Day %d has no mug stand the set needs." % day
+			if _seen(GameState, day).size() > int(ShownFirst.data.spots_per_day):
+				return "Day %d has too many spots." % day
+			for game: String in out:
+				for slot: int in out[game]:
+					if out[game].count(slot) > 1:
+						return "Day %d has %s %d twice." % [day, game, slot]
+		return "" if river_days > 3 else "Only %d days had a river heap." % river_days)
+
+
+func test_orders_wait_for_the_sieve() -> String:
+	return await _farm(func() -> String:
+		for seed_value: int in [1, 7, 42, 384, 983, 1953, 2026, 77777]:
+			GameState.set_world_seed(seed_value)
+			ShownFirst.begin(GameState)
+			for day: int in range(1, 50):
+				var notes: Array[Dictionary] = GemOrders.board_for(GameState, day)
+				if notes.size() != GemOrders.board(seed_value, day).size():
+					return "Day %d has %d notes." % [day, notes.size()]
+				var seen: Dictionary = {}
+				for note: Dictionary in notes:
+					if not Gems.data().gems[note.gem].places.has(Gems.POCKET_PLACE):
+						return "Day %d asks for %s." % [day, note.gem]
+					if seen.has(note.person):
+						return "%s has two notes on day %d." % [note.person, day]
+					seen[note.person] = true
+			# What is up stays as it is, and from then on the board is the usual one.
+			var before: Array[Dictionary] = GemOrders.board_for(GameState, 20).duplicate(true)
+			var now: Dictionary = ShownFirst.entry(GameState).duplicate(true)
+			now.known.grit_sieve = 20
+			ShownFirst._keep(GameState, now)
+			if GemOrders.board_for(GameState, 20) != before:
+				return "The notes changed when they learned it."
+			var river: bool = false
+			for day: int in range(28, 120):
+				river = river or GemOrders.board_for(GameState, day).any(func(note: Dictionary) -> bool: return note.gem == "tidestone")
+			if not river:
+				return "Nobody ever asks for a river gem."
+			# An old save keeps the board it has.
+			now.from = 21
+			now.known.erase("grit_sieve")
+			ShownFirst._keep(GameState, now)
+			if GemOrders.board_for(GameState, 20) != GemOrders.board(seed_value, 20):
+				return "An old save's board changed."
+		return "")
+
+
+func test_nobody_stands_in_two_places() -> String:
+	return await _farm(func() -> String:
+		_morning(2)
+		GameState.finished_sets = {"gems": {"stage": 2, "day": 2, "all": 14, "by": [HOST], "spot": "", "party": 2}}
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 18.5)
+		var party := SetsParty.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(party)
+		var came: Array = party.guests.keys()
+		party.free()
+		if came.size() != 2 or "ilse" in came:
+			return "At the party are %s." % [came]
+		var now: Dictionary = ShownFirst.entry(GameState).duplicate(true)
+		now.open = {"netties_egg_run": 2}
+		for row: Dictionary in ShownFirst.data.visits:
+			if row.who == TryoutCorner.NETTIE:
+				now.open = {row.id: 2}
+				now.out = {row.kinds[0]: [0]}
+		ShownFirst._keep(GameState, now)
+		var corner := TryoutCornerProps.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(corner)
+		var gone: bool = not corner._stand.visible and corner._solids[0].collision_layer == 0
+		now = now.duplicate(true)
+		now.open = {}
+		now.out = {}
+		ShownFirst._keep(GameState, now)
+		GameState.gem_pouch_changed.emit()
+		var back: bool = corner._stand.visible
+		corner.free()
+		return "" if gone and back else "Nettie at her corner: gone %s, back %s." % [gone, back])
+
+
+func test_a_visitor_without_room_is_not_drawn_into_something() -> String:
+	return await _farm(func() -> String:
+		var rock: Vector2 = Vector2.INF
+		var open_ground: int = 0
+		for x: int in range(-60, 61, 3):
+			for y: int in range(-60, 61, 3):
+				var at := Vector2(x, y)
+				var stand: Vector2 = GameVisitor.spot_by(GameState, at)
+				if not stand.is_finite():
+					rock = at
+				else:
+					open_ground += 1
+					if stand.distance_to(at) > float(ShownFirst.data.stand_m) * GameVisitor.FURTHER[-1] + 0.01:
+						return "The visitor of %s stands at %s." % [at, stand]
+		return "" if rock.is_finite() and open_ground > 50 else "Full places: %s, open ones: %d." % [rock, open_ground])

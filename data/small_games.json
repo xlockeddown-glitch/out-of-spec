@@ -1,9 +1,18 @@
 {
-  "_note": "How the 14 small games come to the farm (scripts/systems/shown_first.gd, slice 1238). Each game is shown by somebody first, and after that its spots take turns with the others. spots_per_day: how many are out on one day, the one somebody is showing included. most_of_one: how many of one game. gap_days: how long after a game is learned the next visitor may come. visits are in order. from_day: the earliest day of that visit. kinds: the games it shows. before and after: what the visitor says beside the spot, before and after a round has been played. The quest with the same id as the visit is in data/quests.json.",
+  "_note": "How the 14 small games come to the farm (scripts/systems/shown_first.gd, slice 1238). Each game is shown by somebody first, and after that its spots take turns with the others. spots_per_day: how many are out on one day, the one somebody is showing included. most_of_one: how many of one game. set_spots: how many mug stands with a puzzle the farm still needs for its set are out for certain on one day. cave_ways and cave_part_hints: what the ways to train and the vehicle parts say while the farm does not know a game that the caves have as well. gap_days: how long after a game is learned the next visitor may come. visits are in order. from_day: the earliest day of that visit. kinds: the games it shows. before and after: what the visitor says beside the spot, before and after a round has been played. The quest with the same id as the visit is in data/quests.json.",
   "spots_per_day": 7,
   "most_of_one": 3,
   "gap_days": 2,
+  "set_spots": 2,
   "stand_m": 1.9,
+  "cave_ways": {
+    "core_halves": "join a split drill core in the mine crawlspace",
+    "grit_sieve": "sift wet grit in the Aquifer crawlspace",
+    "frost_zippers": "peel a frost ribbon in the Ice Caves crawlspace"
+  },
+  "cave_part_hints": {
+    "cores": "Join split drill cores in the mine crawlspace. Somebody will also visit your farm and show you one there"
+  },
   "visits": [
     {
       "id": "ilses_stone", "who": "ilse", "from_day": 2, "kinds": ["knock_stones"],

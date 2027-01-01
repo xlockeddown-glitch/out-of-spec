@@ -47,6 +47,14 @@ static func _items(farm: Node, id: String) -> Dictionary:
 	return out
 
 
+## Mug puzzles of the set that nobody here has solved yet.
+static func missing_mugs(farm: Node) -> Array[String]:
+	var items: Dictionary = _items(farm, "mugs")
+	var out: Array[String] = []
+	out.assign(items.keys().filter(func(puzzle: String) -> bool: return items[puzzle].is_empty()))
+	return out
+
+
 static func _counted(farm: Node, source: String) -> Array:
 	return farm.action_counts.keys().filter(func(who: String) -> bool: return farm.action_counts[who].has(source))
 
