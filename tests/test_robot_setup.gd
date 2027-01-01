@@ -263,7 +263,7 @@ func test_setup_round_hint_tooltip_result_and_skip() -> String:
 			var game: TorqueToSpec = page.game as TorqueToSpec
 			if game == null or not game.is_playing() or game.practice:
 				return "No real round."
-			var said: String = Page.PAID_SKIP if paid else "Esc/Skip gives Standard."
+			var said: String = MinigameScore.practice_hint(Page.PAID_SKIP if paid else Page.FIRST_SKIP, false)
 			if not said in game._hint_label.text or game._skip_button.tooltip_text != said or "Bram" in game._hint_label.text + game._skip_button.tooltip_text:
 				return "Wrong skip words. " + game._hint_label.text
 			game._score = 98

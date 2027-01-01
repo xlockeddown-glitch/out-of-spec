@@ -4250,7 +4250,7 @@ All 18 quiet milestones now have rewards. The host uses the acting player's step
 
 ## 2026-12-31 - The first days always name a next thing (slice 1070)
 
-- On days 1 to 4, when no quest, pin, errand or map target leads, the phone's NEXT line and the arrow show the top WHAT NOW? idea. Nothing is chosen for the player, and from day 5 it works as before. The number of days is `early_days` in `data/quest_places.json` [PLACEHOLDER].
+- On days 1 to 4, when no quest, pin, errand or map target leads, the phone's NEXT line and the arrow show the top WHAT NOW? idea. Nothing is chosen for the player. From day 5 on, slice 1142 (below) replaces "it works as before": the newest open story quest leads. The number of days is `early_days` in `data/quest_places.json` [PLACEHOLDER]; slice 1141 (below) gives the idea on the NEXT line its own number, `idea_days`.
 - The first clothes picker and the "Your first days" sheet stop the clock while they are open, for solo and host. A guest never stops the host's clock.
 - Days 1 to 3 have no dust storm (`Weather.CALM_DAYS`) [PLACEHOLDER]. Later storms stay on the same days as before.
 - WHAT NOW? is a row in the actions menu. Until the first calibration is on file, the dome's line names the calibration bench.
@@ -4294,6 +4294,14 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - **The multi-source calibrator is for electrical jobs only.** The temperature jobs on the board are thermometers that need heat at the probe, and the calibrator can't give that.
 - **A new customer has a sure place on the board** at that lab level and the next one, until the lab has done the job once. This counts only on days when the lab could take the job, so a missing standard never blocks a place.
 
+## 2027-01-01 - The moons, Hullabaloo and the Belt claim with a controller (slice 1221)
+
+- **The left stick only walks.** In the moon hubs and Hullabaloo it used to step the selection as well, so walking up to a person changed what A would use. The dome keeps its stick, because nobody walks there with it.
+- **A uses the nearest thing in reach**, with the usual prompt. The D-pad can still select something farther away. Walking lets go of that selection. The mouse pointer has no say while the controller is in use. The keyboard and mouse work as before.
+- **The tether is on X.** It was on D-pad left, which then could not select. X digs on the farm and in the Basalt Tunnels and does nothing on a moon, so no moon button had to move. Holding D-pad left for the tether was the other choice, but a button that does two things depending on how long it is held is harder to explain. The D-pad is now refused for the tether in the key settings, and a saved D-pad button for it goes back to X. If a player had put another action on X that can't share with the tether, that one change goes back to its default.
+- **The Belt claim and the Moon's cave had no controller selection or prompt at all.** They have both now. At the claim A never pushes off by itself: the D-pad chooses the grip and A pushes off toward it. What is at the grip in hand, such as the hatch or ore, is used with A alone.
+- **A hard push reads the run button** (Shift or L3), not the Shift key. The lines name the button of the device in use.
+
 ## 2027-01-01 - The first certificates run out one at a time (slice 1140)
 
 - On a new farm the certificates of the rotary table, the gravimetric kit and the humidity generator run out on days 20, 25 and 30, which are pod days (`first_due_day` in `data/sensor_drift_config.json` [PLACEHOLDER]). Before, all three ran out on day 30. Every later certificate lasts the usual 30 days.
@@ -4309,3 +4317,57 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - **The audit load stays small.** Each robot adds four sensors to the audit list, 130 minutes of bench time a round. New sensors come due after 5 days and settle at 15, so that is about 26 minutes a day in the first week and 9 later. CALIBRATE cards, open since level 42, can take some of it.
 - A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
 - The deep belt (78), the deep ice on the outer moons (94) and the recommended levels for both places stay as they are. The recommended levels are Ryan's numbers, and a deep part should not open below them.
+
+## 2027-01-01 - The quests of lab 12 and lab 20 take turns (slice 1146)
+
+Lab level 12 used to open up to four quests on one morning, and level 20 three. Now at most two new ones come a morning, as in the first weeks.
+
+- **Five quests wait in the morning queue** (`"queue": true` in `data/quests.json`): Old Props, Something Knocks Back, Going Up, Bring a Poncho and Someone Stays Down. None of them has a last day.
+- **The others at those levels come at once, as before**: Paperwork from Orbit at 12, and Greenhouse Four and the shuttle exam at 20.
+- **The next quest of a line never waits in the queue.** Floor by Floor still comes the morning after Going Up is done.
+- A farm with five or more quests open gets one from the queue every three days, as the queue always did. A farm that already has these quests keeps them.
+
+## 2027-01-01 - A small skill step at level 20 (slice 1147)
+
+Between level 10 and level 30 most skills gave nothing new. Eight skills whose reward is a percentage now have a small step at level 20 as well.
+
+| Skill | Level 10 | Level 20 | Level 30 |
+|---|---|---|---|
+| Piloting, shuttle fares | 5 % less | 7.5 % less | 10 % less |
+| Relationships, friendship and chime XP | 10 % more | 15 % more | 20 % more |
+| Bypass, presses on a stray case | 15 % more | 22 % more | 30 % more |
+| Spelunking, lamp reach | 15 % farther | 22 % farther | 30 % farther |
+| Climbing, tiring | 10 % slower | 15 % slower | 20 % slower |
+| Stamina, tiring when running | 10 % slower | 15 % slower | the same |
+| Suit Ops, air | 10 % less | 15 % less | 20 % less |
+| Scavenging, chance of an extra item | 10 % | 12 % | 15 % |
+
+- **Levels 10, 30, 60 and 99 give what they gave.** A saved player over level 20 has the step at once: it is worked out from the level, and nothing new is saved.
+- **Rewards counted in whole things have no step here**, such as extra lamp strings and the extra weight set.
+- The numbers are placeholders in `data/skills.json`.
+## 2027-01-01 - Bigger jobs for a big lab (slice 1148)
+
+A large lab had six Accredited jobs among 23 others, so most mornings its big areas had nothing to do. Now there are fourteen, and one offer in three is Accredited.
+
+- **Eight new Accredited jobs**, 290 to 480 CR, at eight lab levels from 46 to 61 that opened nothing. They work like the new customers of slice 1145: the level-up line names them, and they have a sure place on the board at first.
+- **Two need a Tier 2 standard**: a voltmeter for the multi-source calibrator and a torque wrench for the torque standard.
+- **Two need the rubidium reference.** They are oscillators, in a new work area called frequency. The reference can judge them because it compares frequencies. It can't judge a stopwatch or a clock face, so there is no such job.
+- **Nobody sells the rubidium reference.** One is in the last cache of the Olympus Mons vents, and the phone and the offer say so while the lab has none.
+- **One offer in three** (`accredited_one_in` in `data/economy.json`) counts from the day the large lab stands. The Accredited jobs take turns among themselves. They don't take the first place, which a new customer may need, or the last, which a recovery job may need.
+- A small or medium lab has the board in the old order. All numbers are placeholders.
+## 2027-01-01 - The newest open story quest leads the player (slice 1142)
+
+From day 5 the phone named no quest step and showed no arrow unless the player pinned a quest. Now something leads on every day, in this order: an errand, a place picked on the map, a chosen WHAT NOW? idea, the pinned quest, the opening quests and the Long Recal, the newest open story quest, and then the first days' top idea. This replaces the last part of the slice 1070 entry ("from day 5 it works as before").
+
+- **It is worked out each time** (`scripts/quests/quest_lead.gd`). Nothing is pinned, saved or sent for it, so an older save and a guest get it too, and each player has their own. The player's own pin always wins, "Not now" on a quest passes it over, and "Show the way" off hides it.
+- **Which one:** story quests come before side quests, lab quests and personal quests. Among those the newest comes first. When two came on the same day, the one that goes on from the quest finished last comes first.
+- **A step with nothing to do yet is passed over** and the next quest leads. `waits` in `data/quest_places.json` lists the steps that wait for a day, an hour or Kestrel. A step behind a shut gate or at a pad the farm can't use yet is found from the farm itself. A new quest step that only waits needs a row there.
+- **A guest in their first days** (slice 1071) is still not led to an opening quest they can't do right now. The newest open story quest comes next for them too, and then their first idea.
+- WHAT NOW? has the same step as its one "Goal" row. The farm map marks its place with a star and the quest's title, also when the map doesn't list that place otherwise.
+
+## 2027-01-01 - The phone says what is next at the lab (slice 1141)
+
+- The phone's lab card has a second line: what the next lab level that opens something opens, the XP left, and what a clean audit gives. Levels that open nothing are skipped, at most two things are named, and the line goes away after the last one. The words are `next` on each row of `lab_gates` in `data/skills.json`. A new row that opens something needs them, and a secret says "something new". A row that only takes a warning away has none.
+- When no quest leads, the top WHAT NOW? idea now stands in through day 40 of the farm instead of day 4 (`idea_days` in `data/quest_places.json`) [PLACEHOLDER]. A new guest on an older farm still gets it in their own first days. `early_days` stays 4: it is how long anyone's first days are (`FirstDays`), with their sheet and quiet mornings. "Show the way" off hides the idea. The lab line stays, because it reports progress and points nowhere.
+- The ideas are still worked out at most once a second, and no longer while a quest or anything else leads.
+- Nothing new is saved or sent. A guest and an older save get both.

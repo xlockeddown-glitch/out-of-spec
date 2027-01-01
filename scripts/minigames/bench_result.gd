@@ -46,7 +46,7 @@ func _draw() -> void:
 		for side: int in [-1, 1]:
 			for i: int in 5:
 				_star(mid + Vector2(side * (175 + i * 42), 0), 9 + 10 * sin(PI * clampf(t * 1.6 - i * 0.13, 0, 1)))
-		draw_string(get_theme_default_font(), mid + Vector2(-160, 11), MinigameScore.RARE, HORIZONTAL_ALIGNMENT_CENTER, 320, 34, ScopeTheme.ENAMEL_TOP)
+		draw_string(get_theme_default_font(), mid + Vector2(-160, 11), MinigameScore.RARE, HORIZONTAL_ALIGNMENT_CENTER, 320, PhoneZoom.drawn(self, 34), ScopeTheme.ENAMEL_TOP)
 		return
 	draw_rect(Rect2(Vector2.ZERO, size).grow(2), ScopeTheme.GLASS_DEEP)
 	var hub: Vector2 = mid + Vector2(0, 31)
@@ -77,7 +77,7 @@ func _draw() -> void:
 	draw_circle(hub, 6, ScopeTheme.TERRA_DARK)
 	if lamps >= 3:
 		var start: Vector2 = mid + Vector2(152, 12)
-		draw_string(get_theme_default_font(), start - Vector2(0, 20), "%d in a row!" % lamps, 0, -1, 21, ScopeTheme.INK)
+		draw_string(get_theme_default_font(), start - Vector2(0, 20), "%d in a row!" % lamps, 0, -1, PhoneZoom.drawn(self, 21), ScopeTheme.INK)
 		for i: int in mini(lamps, 6):
 			var bulb: Vector2 = start + Vector2(10 + 20 * i, 0)
 			draw_circle(bulb, 8, ScopeTheme.GOLD)

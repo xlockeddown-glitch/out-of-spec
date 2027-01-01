@@ -38,6 +38,7 @@ func _init() -> void:
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(_line)
+	PhoneZoom.over_world(_line)
 	_show()
 
 

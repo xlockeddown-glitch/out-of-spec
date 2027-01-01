@@ -557,6 +557,12 @@ func _nearby_pick() -> Clickable:
 	return pick if pick != null or drift == null else drift.pick()
 
 
+func _only_pick() -> Clickable:
+	if _hint_asleep:
+		return camp_click
+	return cat.pick() if cat != null and cat.stage == StationCat.Stage.PLAY else null
+
+
 func _small_finds() -> DriftField:
 	return DriftField.new(self, BELT, RACK_AT)
 
@@ -608,7 +614,7 @@ func _open_table() -> void:
 		get_node("UI").add_child(FalseWeightUI.new())
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not PlaytestNotes.is_typing() and _near_table() and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and not QuestsUI.other_panel_open(get_tree()):
+	if not _from_pad(event) and not PlaytestNotes.is_typing() and _near_table() and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_open_table()
 	else:
@@ -624,7 +630,7 @@ func _process(delta: float) -> void:
 	if _console_day != GameClock.get_day_index():
 		_refresh_console_hint()
 	super(delta)
-	if _near_table() and _toast_left <= 0 and _pad_pointer.active_selection() == null and Clickable.hovered == null:
+	if _near_table() and not Controls.shown_pad() and _toast_left <= 0 and _pad_pointer.active_selection() == null and Clickable.hovered == null:
 		_hint.text = "%s   %s" % [Controls.prompt(&"interact"), table_click.verb]
 
 

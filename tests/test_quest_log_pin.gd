@@ -370,7 +370,7 @@ func test_field_phone_hud_shows_pinned_open_quest_and_hides_otherwise() -> Strin
 	GameState.world_seed = 444
 	GameState.quest_state = { ids[0]: _open_entry() }
 	GameState.player_quest_state = {}
-	GameClock.elapsed_days = 4.0  # Day 5: on the first days an idea fills an empty step line.
+	GameClock.elapsed_days = 59.0  # Day 60: through day 40 an idea fills an empty step line.
 
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
 	_root().add_child(hud)
