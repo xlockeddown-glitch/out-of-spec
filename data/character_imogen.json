@@ -1,0 +1,166 @@
+{
+  "_note": "Character writing for Imogen Vale (slice 1081), one of the people met by chance on the far moons. Age: 33. What they say about each place is in data/far_talks.json.",
+  "id": "imogen",
+  "name": "Imogen Vale",
+  "role": "Painter",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "The light is good, and the paint is still wet.",
+      "price_scale": 1.0,
+      "lines": [
+        "Careful, that bit's wet. So is that bit. Actually, it's all wet.",
+        "I came out here for one afternoon. That was in the spring.",
+        "I've got paint on my nose, haven't I? Please don't tell me what color.",
+        "You can talk while I paint. I'll answer whenever I need to look up."
+      ],
+      "friend_lines": [
+        "It's you! Good. Tell me honestly if this looks like a planet.",
+        "I've started signing my pictures at the front. You said you couldn't find my name."
+      ]
+    },
+    "sunny": {
+      "label": "Sunny",
+      "icon": "!",
+      "reason": "She mixed the right color on the first try.",
+      "price_scale": 1.0,
+      "lines": [
+        "I got the color right on the first try! I'm not touching it again. I'm just going to look at it.",
+        "Somebody bought a painting today. I've been smiling at rocks all morning."
+      ],
+      "friend_lines": [
+        "I was just telling this brush about you. I've been out here too long.",
+        "Look at that light! Stand next to me. It's best from right here."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "sunny",
+      "chance": 12,
+      "strength": 20,
+      "reason": "She mixed the right color on the first try."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Watched her paint for a while."
+    },
+    {
+      "on": "choice",
+      "is": "ask_colors",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about the colors."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Did what they said they would."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "sunny",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody brought her something good to look at."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "It was a nice present, and it only got a little paint on it."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "It gets into the brushes, but it was a nice thought."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How's your day?",
+      "replies": {
+        "steady": "The light's been good, so I forgot to eat lunch. That's how I know it's a good day."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_painting",
+      "text": "How is the painting going?",
+      "replies": {
+        "steady": "It's at the ugly stage. They all have one. I keep going until I like it or I run out of paint."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_colors",
+      "text": "Where do your colors come from?",
+      "replies": {
+        "steady": "Rocks, mostly. I grind them up myself. That's why I've got one strong arm and one ordinary one."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_teach",
+      "text": "Could you teach me to paint?",
+      "replies": {
+        "steady": "Look at a thing until you're bored. Then keep looking. Now draw that. Good, that's the whole first year."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "suncatch_squash"
+    ],
+    "disliked": [
+      "biscuit_reed"
+    ],
+    "dishes": {
+      "liked": {
+        "squash_soup": "Look at that yellow! I'm going to eat it, but I have to look at it first.",
+        "cumin_stew": "It's warm and it's brown, and for once I don't have to paint it. Thank you!"
+      },
+      "neutral": "Food! I forgot about food. What time is it? Never mind. Thank you.",
+      "disliked": {
+        "lensberry_mush": "It's the exact purple I've been trying to mix all week. I'm going to paint with it. I'm so sorry."
+      }
+    },
+    "replies": {
+      "liked": "A suncatch squash! I'll paint it first and eat it second. I have to be quick, though, because I'm hungry.",
+      "neutral": "That's so nice of you. I'll put it somewhere it won't get paint on it. Well, I'll try to.",
+      "disliked": "Oh, biscuit reed. It gets stuck in my brushes. I don't even know how. Thank you, though."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I painted your present before I ate it. It came out better than Mars did.",
+    "gift_disliked": "I used yours to hold the easel down. It's been very useful, honestly.",
+    "quest_done": "You actually did it! I've never finished anything that fast in my life.",
+    "quest_declined": "That's all right. I say no to things and then do them anyway. It's a bad habit.",
+    "quest_ignored": "I thought you'd forgotten about it, and then I forgot about it, too."
+  },
+  "quests": []
+}

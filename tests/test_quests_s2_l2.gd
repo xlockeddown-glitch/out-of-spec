@@ -318,7 +318,7 @@ func _check_l2(gs: GameStateScript) -> String:
 	gs.update_quests()
 	if gs.lab_level() != 12 or not gs.quest_state.has(L2) or QuestEngine.is_done(gs, L2):
 		return "L2 is offered at lab level 12: %s" % [gs.quest_state]
-	if _lines(gs, "OIRM: New quest, Paperwork From Orbit.") != 1 or _lines(gs, "Open an OIRM account.") != 1:
+	if _lines(gs, "OIRM: New quest, Paperwork From Orbit.") != 1 or _lines(gs, "At the bench, send OIRM a standard you bought from Bram.") != 1:
 		return "The offer names the first step: %s" % [gs.phone_log]
 	# A founding standard's trip opens no account, so no step moves.
 	if not gs.send_to_oirm("rotary_table").get("ok", false):

@@ -5,6 +5,8 @@ extends RefCounted
 ## scroll; a hello with every skill; the protocol pin. Every GameState is freed
 ## and the clock is put back.
 
+## The skills with a small step at level 20 as well (slice 1147).
+const SMALL_STEP: Array[String] = ["piloting", "relationships", "bypass", "stamina", "climbing", "spelunking", "suit_ops", "scavenging"]
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const GROUPS: Array[String] = ["Lab", "Farm", "Field", "On foot", "Craft", "Social"]
 const ME: String = "player_1"
@@ -56,7 +58,7 @@ func test_thirty_two_skills_each_have_a_group_a_description_and_four_milestones(
 			levels.append(int(row.get("level", 0)))
 			if str(row.get("text", "")).strip_edges() == "":
 				problems.append("%s milestone %s has no text." % [id, row.get("level", 0)])
-		if levels != ([10, 30, 60, 99] as Array[int]):
+		if levels != ([10, 20, 30, 60, 99] as Array[int] if id in SMALL_STEP else [10, 30, 60, 99] as Array[int]):
 			problems.append("%s milestones are at %s." % [id, levels])
 	_done(gs)
 	return "\n".join(problems)

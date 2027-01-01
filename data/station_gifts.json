@@ -2,7 +2,7 @@
   "_note": "Gifts to the station, a page of Kestrel's Long List: things a rich farm gives the place it lives in (scripts/world/station_gifts.gd). They earn nothing and can't be taken back. Every price, name, size and line is a [PLACEHOLDER]. plaza is a plaza in data/station_layout.json. Each part stands at a fixed place [x, z] in meters with its front turned 'turn' degrees from south toward east; size is [wide, deep] and height is in meters. The places are off every road, path, lamp, sign, truck and walker (tests/test_station_gifts.gd checks each), so move one only with that test at hand. people: who has something to say about it, by character id, or posy for the coffee truck. Their lines tell no story: they may come before or after any of them.",
   "words": {
     "tab": "FOR THE STATION",
-    "intro": "For the station, from your farm. Your name goes on a brass plate.",
+    "intro": "For the station, from your farm. Your farm's name goes on a brass plate.",
     "none": "There is no such gift on the list.",
     "given": "The farm has given that one already.",
     "short": "That costs %s CR. You have %s CR.",

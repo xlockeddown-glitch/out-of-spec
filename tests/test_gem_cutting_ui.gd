@@ -415,7 +415,7 @@ func test_cutting_again_says_what_it_costs_and_stops_at_the_floor() -> String:
 	var floor_now: int = int(GemCutting.numbers().recut_floor)
 	return await _page([_ready_stone("ruby", {"cut_tenths": 20, "cut_grade": 40}), _ready_stone("ruby", {"cut_tenths": floor_now, "cut_grade": 40, "day": 6})],
 			func(page: GemCuttingUI, _root: Window) -> String:
-		if not _words(page).contains("Cutting it again makes it 5 % smaller."):
+		if not _words(page).contains("Cutting it again takes off about 5 % of its weight, and never less than 0.1 carat."):
 			return "It does not say what another cut costs: " + _words(page)
 		page._cut_again()
 		if not _words(page).contains("1.9 carats will be left."):

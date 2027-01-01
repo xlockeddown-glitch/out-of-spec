@@ -45,6 +45,7 @@ func _ready() -> void:
 	_label(sign, Vector3(0, 3.65, 0), "PATCH A SUIT", 0.013)
 	_label(leaders, Vector3(6.65, 4.85, 0), "", NAME_SIZE)
 	leaders.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	BoardWords.over([leaders])
 	var board := BoxMesh.new()
 	board.material = StandardMaterial3D.new()
 	board.material.albedo_color = Color("#4b3f78")

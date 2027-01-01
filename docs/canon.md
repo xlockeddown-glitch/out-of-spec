@@ -80,9 +80,11 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Ilse Varga | Teacher at the colony school, 44 (slice 1054) | Collects rocks for her eleven pupils in the mine, the lava tubes and the Olympus vents; patient, curious, easily delighted; she/her |
 | Noor Haddad | Water and ice sampler for the lab, 29 (slice 1054) | Fills bottles in the aquifer, the ice caves and the polar hut; cheerful, always cold, knits; has a brother with nine hats; she/her |
 | Mungo Reyes | Freight pilot, 55 (slice 1054) | Flies cargo to the asteroid belt and walks in the canyon to stretch his legs; friendly, glad of company, proud of his daughter, who is a new pilot; he/him |
+| Alf Tranter | Ran the elevator in a department store for 41 years, 68, now retired (slice 1081) | Visits small moons because he has finally had enough of standing still; wears his old cap with the brass nine on it; unhurried, polite, counts floors; he/him |
+| Imogen Vale | Painter, 33 (slice 1081) | Paints what she can see from your own moon, Phobos and Deimos, and always has paint on her suit; quick, honest, never sure a picture is done; she/her |
 | Edda Fairweather | Keeps Roz's gauge book at the Marmalade Patch | Tips her own wax into the tank to make the books come out right. |
 | Tallulah Pym | Painter | Carries a brush and a pot of paint, with another brush behind her ear. |
-| Winifred Threlkeld | Mail pilot, 74, Philippa's sister | Has six minutes to spare over the Quiet House. The moustache on the photograph is Philippa's work. |
+| Winifred Threlkeld | Mail pilot, 74, Philippa's sister | Has six minutes to spare over the Quiet House. The moustache on the photograph is Philippa's work. Flies the mail to the far moons and hands it over herself (slice 1081); brisk, warm, on time; she/her |
 | Odalys Brandt | BNH Dispatch | Every message BNH sends you goes through her desk first. Even the recovery bill ends “Warmly, Dispatch.” |
 | Fennimore “Fizz” Aldous | Sells gadgets in boxes he designs | Wears nine different hats in nine of the ten customer photographs. |
 | Ottoline “Otto” Marsh-Yeboah | Retired metrologist at the Prove-It Bench | “I have retired from paperwork. The boxes have yet to hear.” |
@@ -186,6 +188,9 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Nana Was Not Speeding | Nana Bea | Ballast takes back the ticket. Nana keeps a reset speedometer, a card by the dial or the ticket framed on the ship's wall. |
 | The Tank That Wasn't Leaking | Ferro | A flat stone holds the camp tank level. The patches stay on, get painted or lose one to Ferro's new badge. |
 | Thank You, Bed 114 | Tamsin | The ring has no bed 114. One sheet carries 5.3 kg at the pod's 2.7 m/s and the pod was 600 kg, so it took about 113 sheets: 114 is the number of the sheet. A 6 m drop pole stays behind the pod, and Tamsin's thank-you card hangs by the sheet. |
+| Nearest the Peg | Dov | Ferro's 30 cm bag has the nearer edge (20 cm against 24) and Dov's 10 cm bag the nearer middle (29 cm against 35), so each won by his own way of measuring. The camp keeps one rule on the sign, and there is a round every day. Dov finds a cord tagged 113. |
+| Posy Waved at a Cloud | Posy | The cloud was the rest of the parachute, 21 m wide. Her 7 cm mitten, 60 cm from her eye, just covered it, so it was 180 m away. Bram had put it over a rover, and he brings sheets 1 to 113 back, or 4 to 113 if he may keep three. They are all sewn with the same blue thread. |
+| Room for Everyone | Tamsin | Six of the sheets make a blanket of 4.8 by 3.6 m. Its pegs had the right sides, but the corners weren't square until both tapes from corner to corner read 6 m. Steward Quade sewed the parachute at night with the blue thread for her socks. She was one sheet short and took number 114 off Tamsin's own bed. |
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 | Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
 | Mind the Net | Zaza | The net is tested, and the tries can be watched again. The Tollivers know Bruno isn't the problem. |

@@ -74,8 +74,7 @@ static func _paths(farm: Node, walking: bool) -> Dictionary[Vector2i, bool]:
 		_last = key.duplicate(true)
 		_routes.clear()
 	if not _routes.has(walking):
-		if _fixed.is_empty():
-			_fixed = LayoutSweep.fixed_cells()
+		_fixed = LayoutSweep.fixed_cells(farm.world_seed)  # This farm's rocks, not the last one's.
 		var blocked: Dictionary[Vector2i, String] = _fixed.duplicate()
 		for prop: Dictionary in BigScatter.props(farm.world_seed):
 			if prop.cells.any(SnowBank.on_footprint) or prop.cells.any(func(cell: Vector2i) -> bool: return cell in SnowPlay.cells()):

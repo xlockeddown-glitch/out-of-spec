@@ -47,7 +47,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Walk (forward, left, back, right)", "move": [
 			&"rover_forward", &"rover_steer_left", &"rover_reverse", &"rover_steer_right"] },
 		{ "verb": "Run (tires you only in caves and other on-foot areas)", "action": &"walk_run" },
-		{ "verb": "Jump (on Phobos and Deimos)", "action": &"rover_till" },
+		{ "verb": "Jump (on the moons)", "action": &"rover_till" },
 		{ "verb": "Tether on or off (moons: flat steps, no jump)", "action": &"moon_tether" },
 	] },
 	{ "title": "FARMING", "lines": [
@@ -426,6 +426,7 @@ func _refresh() -> void:
 		for entry: Dictionary in group["lines"]:
 			_rows.add_child(_line(entry["verb"], key_text(entry), pad_text(entry), TEXT, 18))
 			if entry.get("action") == &"walk_run" and group.title == "ON FOOT":
+				_rows.add_child(_line("Push off hard (at the Belt claim)", key_text(entry), pad_text(entry), TEXT, 18))
 				_rows.add_child(_line("Pick a ride, then use it", FarmToolbar.ride_hint(), "RS left or right", TEXT, 18))
 			# The toolbar shares the bay numbers. It has no separate binding to change.
 			if entry.get("action") == &"interact" and group.title == "DRIVING":
