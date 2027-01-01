@@ -97,7 +97,7 @@ const BUILT: Dictionary[String, Array] = {
 	"eleven_hooks": [["end_%s", "card", ["names", "rocks", "animals"]], ["%s", "card", ["names", "rocks", "animals"]],
 		["grip_%s", "_build", ["near", "hook"]]],
 	"the_tank_that_wasnt_leaking": [["end_%s", "card", ["leave", "paint", "badge"]], ["%s", "card", ["leave", "paint", "badge"]]],
-	"six_minutes_for_the_mail": [["end_%s", "card", ["ring", "daisy"]]],
+	"six_minutes_for_the_mail": [["end_%s", "card", ["ring", "daisy"]], ["mail_%d", "mail_line", [0, 1, 2]]],
 	"the_soup_is_never_hot": [["end_%s", "card", ["sorry", "more", "note"]],
 		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
 	"bird_in_the_wall": [["end_%s", "choose", ["pip", "peaches"]], ["%s", "juniper_card", ["pip", "peaches"]], ["name_%s", "pipe_card", ["pip", "peaches"]]],
