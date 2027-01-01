@@ -48,6 +48,8 @@ func _init() -> void:
 	add_theme_constant_override(&"outline_size", OUTLINE_PX)
 	add_theme_font_size_override(&"font_size", FONT_SIZE)
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	PhoneZoom.over_world(self)
+	theme_changed.connect(reset_size, CONNECT_DEFERRED)
 	visible = false
 
 

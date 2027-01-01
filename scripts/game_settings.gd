@@ -69,14 +69,20 @@ static func _save_cards() -> void:
 static func put_away() -> bool:
 	if is_instance_valid(bus().offer_phone):
 		return false
-	var kept: Variant = _config().get_value("phone", "put_away", true)
+	var kept: Variant = _config().get_value("phone", _put_away_key(), true)
 	# A missing or broken setting means the same thing: the phone stays in the pocket.
 	return kept if kept is bool else true
 
 
+## On a small window the open phone covers half of the view, so one left open on a large window
+## does not open there too. Each size keeps its own choice.
+static func _put_away_key() -> String:
+	return "put_away_small" if PhoneZoom.is_small() else "put_away"
+
+
 static func toggle_phone() -> void:
 	# A press acts on what is visible, even during a temporary offer.
-	_config().set_value("phone", "put_away", not put_away())
+	_config().set_value("phone", _put_away_key(), not put_away())
 	bus().offer_phone = null
 	_keep_local("phone")
 	bus().phone_changed.emit()

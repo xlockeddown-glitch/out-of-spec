@@ -734,7 +734,7 @@ class _MapCanvas extends Control:
 		var rect: Rect2 = FarmMapGround.land_rect(size)
 		var font: Font = ScopeTheme.body_font()
 		var grow: float = _ui._grown
-		_draw_compass(font, FarmMapUI.MAP_TEXT)
+		_draw_compass(font, PhoneZoom.drawn(self, FarmMapUI.MAP_TEXT))
 		# All the small squares go down first, even the picked ones.
 		for row: Dictionary in _ui._rows:
 			if row.kind == "today":
@@ -767,7 +767,7 @@ class _MapCanvas extends Control:
 				draw_set_transform(me_px, facing, Vector2.ONE * float(layer[0]) * grow)
 				draw_colored_polygon(QuestGuide.arrow_shape(), layer[1])
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		_draw_labels(rect, font, roundi(FarmMapUI.MAP_TEXT * grow), pose, friends)
+		_draw_labels(rect, font, PhoneZoom.drawn(self, roundi(FarmMapUI.MAP_TEXT * grow)), pose, friends)
 
 	func _draw_tractor(at: Vector2, grow: float) -> void:
 		draw_set_transform(at, 0.0, Vector2.ONE * grow)

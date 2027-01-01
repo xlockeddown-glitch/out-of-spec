@@ -7,6 +7,7 @@ const Tool = FarmTools.Tool
 const HEIGHT: float = 128.0
 const WIDTH: float = 104.0
 const LIFT: float = 8.0
+const NAME_PX: int = 18
 const BANNER_PX: int = 19
 ## Nodes in this group (a stone throw in progress) keep the wheel and stick off the bar.
 const BUSY_GROUP: StringName = &"farm_toolbar_busy"
@@ -54,6 +55,7 @@ var _time: float = 0.0
 var _hop: float = 0.0
 var _press: float = 0.0
 var _wiggle: float = 0.0
+var _larger: float = 1.0
 var _area: Rect2
 var _base := ScopeTheme.box(ScopeTheme.ENAMEL_LIP, ScopeTheme.CARD_INK_MUTED, 2, 20)
 var _face := ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.INK, 2, 18)
@@ -142,6 +144,15 @@ func sync(driving: bool) -> void:
 func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	var crop: String = tools.crop
 	var count: int = FarmTools.seed_count(crop)
+	var larger: float = height() / HEIGHT
+	if larger != _larger:
+		_larger = larger
+		# So much larger, it would stand over the signs behind it.
+		if larger > 1.0:
+			add_to_group(ZoomLabel.COVER)
+		elif is_in_group(ZoomLabel.COVER):
+			remove_from_group(ZoomLabel.COVER)
+		_area = Rect2()
 	var changed: bool = false
 	for tool: Tool in FarmTools.RIDES:
 		var kind: String = FarmTools.RIDES[tool]
@@ -170,9 +181,14 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 		return
 	_area = area
 	size = Vector2(WIDTH * _slots.size(), HEIGHT)
-	scale = Vector2.ONE * minf(1.0, (area.size.x - 16.0) / size.x)
+	scale = Vector2.ONE * minf(_larger, (area.size.x - 16.0) / size.x)
 	# Rounding down keeps the strip's last pixel row inside the area.
 	position = Vector2(area.get_center().x - size.x * scale.x * 0.5, area.end.y - HEIGHT * scale.y).floor()
+
+
+## How high the bar stands. It is larger on a small screen, so a finger finds its tool.
+static func height() -> float:
+	return HEIGHT * PhoneZoom.words_scale(NAME_PX)
 
 
 func slot_rect(index: int) -> Rect2:
@@ -269,12 +285,12 @@ func _draw() -> void:
 		var count: Rect2 = _count_badge(tool)
 		if count.has_area():
 			draw_style_box(_empty_count, count)
-			draw_string(ScopeTheme.body_font(), Vector2(count.position.x, 66), "0", HORIZONTAL_ALIGNMENT_CENTER, count.size.x, 17, ScopeTheme.INK)
-			draw_string(ScopeTheme.body_font(), Vector2(0, 66), title, HORIZONTAL_ALIGNMENT_CENTER, 76, 18, ink)
+			draw_string(ScopeTheme.body_font(), Vector2(count.position.x, 66), "0", HORIZONTAL_ALIGNMENT_CENTER, count.size.x, 17 if _larger == 1.0 else NAME_PX, ScopeTheme.INK)
+			draw_string(ScopeTheme.body_font(), Vector2(0, 66), title, HORIZONTAL_ALIGNMENT_CENTER, 76, NAME_PX, ink)
 		else:
 			if tool == Tool.SEEDS:
 				title += " " + SP811.integer(_count)
-			draw_string(ScopeTheme.body_font(), Vector2(0, 66), title, HORIZONTAL_ALIGNMENT_CENTER, 100, 18, ink)
+			draw_string(ScopeTheme.body_font(), Vector2(0, 66), title, HORIZONTAL_ALIGNMENT_CENTER, 100, NAME_PX, ink)
 	draw_set_transform(Vector2.ZERO)
 
 

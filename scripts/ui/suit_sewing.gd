@@ -196,7 +196,12 @@ func _answer(answer: String) -> void:
 
 
 func _button(i: int) -> Rect2:
-	return Rect2(464, 212 + i * 65, 394, 54)
+	return Rect2(464, 212 + i * 68, 394, 58) if PhoneZoom.is_small() else Rect2(464, 212 + i * 65, 394, 54)
+
+
+## Where a tap counts: the gap between two keys belongs to them on a small screen.
+func _tap(i: int) -> Rect2:
+	return _button(i).grow(5) if PhoneZoom.is_small() else _button(i)
 
 
 func _mouse(at: Vector2, press: bool) -> void:
@@ -209,7 +214,7 @@ func _mouse(at: Vector2, press: bool) -> void:
 			_pick(int((at.x - 464) / 80))
 	else:
 		for i: int in 4:
-			if _button(i).has_point(at):
+			if _tap(i).has_point(at):
 				focus = 2 + i
 				if press:
 					_press()
@@ -250,7 +255,7 @@ func _input(event: InputEvent) -> void:
 		# Only leaving works while the answer is on its way. close() keeps what is being sent.
 		var click := event as InputEventMouseButton
 		if event.is_action_pressed(&"ui_cancel") or (click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT \
-				and _button(3).has_point((click.position - size / 2) / _zoom() + SIZE / 2)):
+				and _tap(3).has_point((click.position - size / 2) / _zoom() + SIZE / 2)):
 			close()
 		return
 	queue_redraw()
@@ -278,12 +283,14 @@ func _input(event: InputEvent) -> void:
 
 
 func _zoom() -> float:
-	return minf(1.0, minf(size.x / SIZE.x, size.y / SIZE.y))
+	return PhoneZoom.page_scale(SIZE, size)
 
 
 func _words(words: String, x: float, y: float, width: float, ink: Color, height: int = 24) -> void:
 	var font: Font = get_theme_default_font()
-	while font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x > width and height > 12:
+	var least: int = PhoneZoom.drawn(self, 12, _zoom())
+	height = maxi(height, least)
+	while font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x > width and height > least:
 		height -= 1
 	draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_CENTER, width, height, ink)
 
@@ -308,7 +315,7 @@ func _cloth(index: int, pos: Vector2, width: float, fade: float = 1.0) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.15, 0.83))
-	draw_set_transform((size - SIZE * _zoom()) / 2, 0, Vector2.ONE * _zoom())
+	PhoneZoom.lay(self, (size - SIZE * _zoom()) / 2, _zoom())
 	var cream := Fabric.CREAM
 	var ink := Fabric.INK
 	var highlight := Color("#ffe770")
