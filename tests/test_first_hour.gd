@@ -226,7 +226,7 @@ func _play_on(held: Array, runs: bool, saves: bool) -> String:
 func _errand(held: Array, runs: bool, saves: bool) -> String:
 	var farm: Node = held[0]
 	var pad: Vector2 = GameState.tractor_errand_at()
-	if GameState.tractor_job != GameState.TRACTOR_JOB_WALK or _hint(farm) != "Use W, A, S and D to walk to the field cal pad  ·  " + GameState.TRACTOR_LOCK_TEXT and _hint(farm) != "Use W, A, S and D to walk to the field cal pad":
+	if GameState.tractor_job != GameState.TRACTOR_JOB_WALK or _hint(farm) != "Use W, A, S and D to walk to the field cal pad":
 		return "The first line reads '%s'." % _hint(farm)
 	if not _arrow(farm).begins_with("Field cal pad  "):
 		return "The first arrow reads '%s'." % _arrow(farm)
@@ -399,7 +399,7 @@ func test_the_arrow_obeys_show_the_way_and_the_seat() -> String:
 		var line: String = _hint(farm)
 		GameSettings.set_show_the_way(true)
 		_shut(farm)
-		if off != "" or not line.contains("Field cal pad: "):
+		if off != "" or not line.begins_with("Use W, A, S and D to walk to the field cal pad. The pad is ") or not line.ends_with(" m away."):
 			return "With SHOW THE WAY off: arrow '%s', line '%s'." % [off, line]
 		var pad: Vector2 = GameState.tractor_errand_at()
 		CoopWalkers.out.clear()

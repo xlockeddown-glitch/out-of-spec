@@ -97,8 +97,8 @@ func _errand_line_problem() -> String:
 	var pad: Vector2 = gs.tractor_errand_at()
 	if pad != StationLayout.FIELD_CAL_PAD:
 		return "The errand place is %s, want the field cal pad" % pad
-	var want: String = "Field cal pad: %d m" % roundi(from.distance_to(pad))
-	if want == "Field cal pad: 0 m":
+	var want: String = "The pad is %d m away." % roundi(from.distance_to(pad))
+	if want == "The pad is 0 m away.":
 		return "The errand line reads '%s'" % want
 	for job: int in range(gs.TRACTOR_JOB_WALK, gs.TRACTOR_JOB_DONE + 1):
 		var shows: bool = job <= gs.TRACTOR_JOB_PICK_UP
@@ -116,7 +116,7 @@ func _errand_line_problem() -> String:
 
 func test_errand_line_replaces_only_the_rover_distance_caption() -> String:
 	var away: String = "%s 12 m away." % FarmWalkers.AWAY_PREFIX
-	if away != "On foot. The rover is 12 m away.":
+	if away != "The rover is 12 m away.":
 		return "The rover-distance caption changed: '%s'" % away
 	var gs: Node = GameState
 	for job: int in range(gs.TRACTOR_JOB_WALK, gs.TRACTOR_JOB_DONE):
