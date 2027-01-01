@@ -472,9 +472,10 @@ func _refresh() -> void:
 		_button(entry if _wide else _actions, SideCase.words("answer"), _answer)
 	elif action in [&"side_step", &"side_read", &"side_answer", &"side_choose"]:
 		var side_by_side: Control = _actions
-		if not bench.is_empty():  # The picture takes the room of two rows of buttons. Four short ones stand under what they name.
+		if not bench.is_empty() or card.has("columns"):  # The picture takes the room of two rows of buttons. Four short ones stand under what they name.
 			side_by_side = GridContainer.new()
-			side_by_side.columns = 4 if choices.size() == 4 else 2
+			side_by_side.columns = card.get("columns", 4 if choices.size() == 4 else 2)
+			side_by_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_actions.add_child(side_by_side)
 		for arg: Variant in choices:
 			if arg is String and arg == "later" and Structures.Lots.ROWS.has(quest):
