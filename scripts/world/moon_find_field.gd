@@ -36,6 +36,7 @@ const TAKEN: Dictionary[String, Array] = {
 		Vector3(-2.0, 7.0, 2.0), # where one arrives
 		Vector3(0.3, 0.8, 2.8), # out of sight behind the rack
 		Vector3(7.8, 7.8, 6.6), # the hamster
+		Vector3(11.0, 1.5, 6.2), # the water bear
 	],
 	Shuttle.DEIMOS: [
 		Vector3(-14.0, 1.0, 6.9), # the shuttle and its wings
@@ -49,6 +50,7 @@ const TAKEN: Dictionary[String, Array] = {
 		Vector3(-2.0, 7.0, 2.0), # where one arrives
 		Vector3(-0.2, 0.8, 2.8), # out of sight behind the rack
 		Vector3(-2.5, 13.0, 6.6), # the raccoon
+		Vector3(13.5, 1.5, 6.2), # the crab
 	],
 }
 ## A dust bunny gives a little hop every so often, high and slow, because Deimos pulls so weakly.
