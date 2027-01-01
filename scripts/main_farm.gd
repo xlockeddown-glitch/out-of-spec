@@ -653,6 +653,7 @@ func _ready() -> void:
 	# not quest or job notices, so a scene change does not paint those again.
 	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES), GameState.phone_replay_times, GameState.phone_replay_unread)
 	GameState.phone_message.connect(_log_phone_line)
+	GameState.phone_line_waits.connect(_log_phone_line.bind(true))
 	# After GameState's own morning, which rolls whether the Sentinel is out.
 	GameClock.day_started.connect(_tell_sentinel.unbind(1))
 	_tell_sentinel()
@@ -691,6 +692,7 @@ func _ready() -> void:
 	_polar_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
 	_notice_pad.rover_entered.connect(func() -> void: _hud.push_log("FARM NOTICE BOARD: press " + Controls.prompt(&"interact") + " to read it."))
 	_hud.trade_pressed.connect(_try_trade)
+	_hud.sell_pressed.connect(_sell_to_lin)
 	_hud.wheel_service_pressed.connect(_try_wheel_service)
 	_hud.fuel_can_pressed.connect(_buy_can_from_phone)
 	GameState.wheels_changed.connect(_on_wheels_changed)
@@ -2919,8 +2921,9 @@ func _process(delta: float) -> void:
 	var hovered: Clickable = Clickable.hovered
 	var hover_text: String = hovered.hint if is_instance_valid(hovered) else ""
 	_mouse_still_s += delta
-	if get_viewport().get_mouse_position() != _mouse_at:
-		_mouse_at = get_viewport().get_mouse_position()
+	var mouse: Vector2 = Pads.mouse_at(get_viewport(), _mouse_at)
+	if mouse != _mouse_at:
+		_mouse_at = mouse
 		_mouse_still_s = 0.0
 	_hover_left -= delta
 	if hover_text != _hover_said:
@@ -3199,10 +3202,13 @@ func _on_relay_changed(_slotted: bool) -> void:
 
 
 ## A live phone line: logged, and marked shown so the next scene does not replay it.
-func _log_phone_line(text: String) -> void:
+func _log_phone_line(text: String, waits: bool = false) -> void:
 	if text == GameState.TRACTOR_BOARDED_LINE and GameState.local_player_id == GameState.HOST_PLAYER_ID:
 		text = GameState.tractor_controls_line()
-	_hud.push_log(text)
+	if waits:
+		_hud.list_waiting(text)
+	else:
+		_hud.push_log(text)
 	GameState.phone_mark_shown()
 
 

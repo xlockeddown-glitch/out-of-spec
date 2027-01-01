@@ -88,9 +88,11 @@ static func add_to(blocks: MultiMeshInstance3D, rocks: Array[Transform3D], paren
 
 
 ## Once the zone has painted its blocks, each hanging rock takes the color of the one it hangs from.
-static func _paint(node: MultiMeshInstance3D, parents: PackedInt32Array, hash: Callable) -> void:
-	if not is_instance_valid(node) or not node.is_inside_tree():
+# Untyped: a freed node can't be passed to a typed parameter, and the zone may be gone by now.
+static func _paint(waiting: Variant, parents: PackedInt32Array, hash: Callable) -> void:
+	if not is_instance_valid(waiting) or not waiting.is_inside_tree():
 		return
+	var node := waiting as MultiMeshInstance3D
 	var blocks := node.get_parent() as MultiMeshInstance3D
 	for i: int in node.multimesh.instance_count:
 		var color: Color = blocks.multimesh.get_instance_color(parents[i])
