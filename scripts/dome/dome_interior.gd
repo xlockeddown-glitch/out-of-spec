@@ -51,7 +51,7 @@ var _odalys_mug_click: Clickable
 ## Form T-4, the night bench and Odalys (TransferSpot).
 var _transfer: TransferSpot
 ## The line under a reading whose tool has never been calibrated on this farm.
-const CAME_EXPIRED: String = "The %s arrived with its calibration out of date, which is normal."
+const CAME_EXPIRED: String = "The %s arrived out of date, which is normal."
 ## Once she is here her own mug has the ring, and the lab-99 one stands this far to your side.
 const YOUR_SIDE := Vector3(-0.2, 0.0, 0.02)
 

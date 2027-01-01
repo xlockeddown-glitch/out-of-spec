@@ -114,7 +114,7 @@ func test_the_dome_names_the_tool_that_arrived_out_of_date() -> String:
 		tool.error = was[1]
 		tool.observed_error = was[2]
 		GameState.cal_log.assign(was[3])
-		if not "hygrometer" in new_farm[0] or new_farm[1] != "The hygrometer arrived with its calibration out of date, which is normal.":
+		if not "hygrometer" in new_farm[0] or new_farm[1] != "The hygrometer arrived out of date, which is normal.":
 			return "A new farm's dome says '%s', '%s'." % [new_farm[0], new_farm[1]]
 		if not str(new_farm[2]).begins_with("Calibrate the hygrometer at the calibration bench"):
 			return "It does not say what to do: " + new_farm[2]
