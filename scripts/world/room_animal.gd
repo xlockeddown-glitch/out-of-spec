@@ -133,9 +133,6 @@ func _look(delta: float) -> void:
 
 ## How far to the side of the player it stays in sight, from where the camera is.
 const CLEAR_M: float = 1.15
-## To the right in the picture, along the floor.
-const ACROSS := Vector3(0.7071, 0.0, -0.7071)
-const TO_CAMERA := Vector3(0.7071, 0.0, 0.7071)
 
 
 ## Whether the player stands between it and the camera when it is at `at`.

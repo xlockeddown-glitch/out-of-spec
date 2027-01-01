@@ -11,6 +11,9 @@ const NOTICE_M: float = 5.5
 const FAR_M: float = 9.0
 const TURN_RAD_S: float = 5.0
 const CLOSER_PER_S: float = 1.7
+## To the right in the picture, along the floor, and toward the camera.
+const ACROSS := Vector3(0.7071, 0.0, -0.7071)
+const TO_CAMERA := Vector3(0.7071, 0.0, 0.7071)
 
 var hub: PhobosHub
 var kind: String = ""

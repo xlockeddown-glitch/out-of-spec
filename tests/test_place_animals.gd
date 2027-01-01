@@ -114,16 +114,16 @@ func test_their_words_fit() -> String:
 func test_the_notebook_says_where_to_look() -> String:
 	return await StateHelper.new()._with_state(func() -> String:
 		GameState.local_player_id = ME
-		var held: Dictionary = GameState.animals_met.duplicate(true)
-		GameState.animals_met = {}
+		var held: Dictionary = GameState.action_counts.duplicate(true)
+		GameState.action_counts = {}
 		var text := ""
 		for page: Dictionary in Notebook.PAGES:
 			text += str(Notebook.sections(page.id, GameState, ME))
-		GameState.animals_met = {"station_cat": {ME: [1, 2]}, "brick_tortoise": {ME: [1, 2]}}
+		GameState.action_counts = {ME: {"meet_station_cat": 1, "meet_brick_tortoise": 1}}
 		var later := ""
 		for page: Dictionary in Notebook.PAGES:
 			later += str(Notebook.sections(page.id, GameState, ME))
-		GameState.animals_met = held
+		GameState.action_counts = held
 		if text.count("Somewhere at the asteroid belt.") != 1 or "Station cat" in text or "Slipper hedgehog" in text:
 			return "No hint for the cat, or its name before one has met it."
 		if "Slipper hedgehog" in later or not "Station cat" in later or not "Brick tortoise" in later:
@@ -366,7 +366,7 @@ func _follow(scene: WalkAreaScene, hog: SlipperHedgehog, mps: float, most: float
 
 func _start_hog(scene: WalkAreaScene, hog: SlipperHedgehog, way: String = "click") -> bool:
 	_run(hog, func() -> bool: return hog._way.is_empty() and hog.stage == MoonAnimal.Stage.IDLE)
-	_walk_to(scene, hog.global_position + Vector3(1.0, 0, 0.8 if hog.global_position.z < 0 else -0.8))
+	_walk_to(scene, hog.global_position + Vector3(0, 0, 1.1 if hog.global_position.z < 0 else -1.1))
 	hog._process(0.05)
 	hog._process(0.05)
 	_step(way, hog.click)
@@ -401,6 +401,10 @@ func test_running_makes_it_curl_up_and_costs_nothing() -> String:
 		if not _start_hog(scene, hog):
 			return "It does not start."
 		for nth: int in 3:
+			_run(hog, func() -> bool: return hog.doing == SlipperHedgehog.Do.LISTEN)
+			# From the other side of the room.
+			_walk_to(scene, hog.global_position + Vector3(0, 0, 5.0 if hog.global_position.z < 0 else -5.0))
+			hog._process(0.05)
 			if _follow(scene, hog, 6.4, 9.0):
 				return "Nobody hears it when one runs the whole way."
 			if nth < 2 and (hog.doing != SlipperHedgehog.Do.ROLLED or not _run(hog, func() -> bool: return hog.doing == SlipperHedgehog.Do.LISTEN)):

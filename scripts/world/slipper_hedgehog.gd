@@ -6,7 +6,7 @@ extends RoomAnimal
 const Props: GDScript = preload("res://scripts/world/place_animal_models.gd")
 const SCALE: float = 0.046
 ## The corners of MoonMeetings.CORNERS: three along the back wall and three along the front.
-const CORNERS: Array[Vector3] = [Vector3(-5.6, 0, -2.3), Vector3(0.1, 0, -2.3), Vector3(4.7, 0, -2.6),
+const CORNERS: Array[Vector3] = [Vector3(-4.0, 0, -2.3), Vector3(0.1, 0, -2.3), Vector3(3.0, 0, -2.0),
 		Vector3(-4.6, 0, 3.0), Vector3(-0.2, 0, 3.0), Vector3(5.3, 0, 3.0)]
 ## It goes from the back to the front between the two armchairs, and never through them.
 const CROSS_X: float = -0.5
@@ -14,6 +14,9 @@ const TROT_MPS: float = 3.4
 const ROLLED_S: float = 1.4
 const SHOW_S: float = 3.8
 const BESIDE_M: float = 0.95
+## Toward the camera, and how far it turns away from there to look at the player.
+const FRONT: float = PI * 1.25
+const TURNS_RAD: float = 0.8
 
 enum Do { TROT, LISTEN, ROLLED }
 
@@ -273,7 +276,8 @@ func _pose(delta: float) -> void:
 		_turn = PI * 1.25
 		return
 	if _gait == 0.0:
-		_turn = MeetingsView.move_toward_angle(_turn, heading(global_position, PI * 1.25), delta * TURN_RAD_S)
+		var off := clampf(wrapf(heading(global_position, FRONT) - FRONT, -PI, PI), -TURNS_RAD, TURNS_RAD)
+		_turn = MeetingsView.move_toward_angle(_turn, FRONT + off, delta * TURN_RAD_S)
 	var up := 0.0
 	var nod := 0.0 if calm else sin(_life * 1.6) * 0.04
 	var tilt := 0.0

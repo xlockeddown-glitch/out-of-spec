@@ -45,6 +45,7 @@ var _nod: float = 0.0
 var _toy_at: Vector3
 var _asleep: bool = true
 var _beside: Vector3
+var _side: float = 1.0
 
 
 func _ready() -> void:
@@ -281,8 +282,10 @@ func _pose(delta: float) -> void:
 	if show and plan.id in ["boot", "lean"]:
 		# It goes over to the player.
 		if _clock < delta * 1.5:
-			_beside = to_you - to_you.normalized() * (0.34 if plan.id == "boot" else 0.5)
-			_beside = at + (_beside - at).limit_length(2.6)
+			# On the side where it is already, so the player never stands in front of it.
+			_side = 1.0 if (at - to_you).dot(ACROSS) >= 0.0 else -1.0
+			_beside = to_you + ACROSS * _side * (0.62 if plan.id == "boot" else 0.72) + TO_CAMERA * 0.16
+			_beside = at + (_beside - at).limit_length(3.2)
 		var gone := smoothstep(0.2, 1.1, _clock)
 		at = at.lerp(_beside, gone) + Vector3.UP * absf(sin(gone * PI * 3.0)) * 0.1
 	var toy := _toy_spot(calm)
@@ -313,6 +316,8 @@ func _pose(delta: float) -> void:
 		_toy.position = at + Vector3(0.34, 0.1, 0.42) if show else _toy_at
 		return
 	var look := _turn_to(toy, at, to_you)
+	if show and plan.id in ["boot", "lean"]:
+		look = REST + clampf(look - REST, -0.8, 0.8) * (1.0 if plan.id == "boot" else 0.3)
 	_turn = MeetingsView.move_toward_angle(_turn, look, delta * (9.0 if leaping() else TURN_RAD_S))
 	rig.position = at
 	rig.rotation = Vector3(0, _turn, 0)
@@ -345,8 +350,8 @@ func _pose(delta: float) -> void:
 				nod = 0.3
 				shut = shut or _clock > 2.2
 			"lean":
-				tilt = 0.38 * smoothstep(0.9, 1.3, _clock)
-				rig.rotation.z = 0.2 * smoothstep(0.9, 1.3, _clock)
+				tilt = -0.3 * _side * smoothstep(0.9, 1.3, _clock)
+				rig.rotation.z = -0.2 * _side * smoothstep(0.9, 1.3, _clock)
 				shut = _clock > 1.2
 				if not calm and _clock > 1.2:
 					rig.position.x += sin(_life * 42.0) * 0.004
