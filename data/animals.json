@@ -152,7 +152,7 @@
         {"id": "hug", "line": "It walks over and holds on to your boot, because the boot is warm too."},
         {"id": "roll", "line": "It rolls onto its back so that the lamp can warm its belly as well."},
         {"id": "sneeze", "line": "It sneezes so hard that its hat comes off for a moment."},
-        {"id": "yawn", "line": "It yawns for a long time. It had been asleep in the ice for three weeks."},
+        {"id": "yawn", "line": "It yawns for a long time, because it was fast asleep in the ice."},
         {"id": "hat", "line": "It takes off its hat, bows to you and puts the hat back on."},
         {"id": "lap", "line": "It runs around the lamp once to find out if all eight legs still work."}
       ]},

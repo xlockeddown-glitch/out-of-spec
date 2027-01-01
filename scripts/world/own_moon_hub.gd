@@ -266,8 +266,8 @@ func _nearby_pick() -> Clickable:
 	return pick if pick != null else super()
 
 
-func _only_pick() -> Clickable:
-	return mouse.pick() if mouse != null and mouse.stage == MoonMouse.Stage.PLAY else null
+func _playing_animal() -> MoonAnimal:
+	return mouse if mouse != null and mouse.is_playing() else super()
 
 
 ## The ground has no inside to be in: whoever a slow frame or a friend's landing put under it is on it again.

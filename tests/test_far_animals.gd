@@ -24,8 +24,78 @@ func _step(way: String, click: Clickable) -> void:
 func _animal_ready(hub: PhobosHub) -> MoonAnimal:
 	var animal: MoonAnimal = hub.animal
 	animal.set_process(false)
-	_stand_by(hub, animal.global_position, Vector3(1.9, 0.1, 1.9))
+	# The crab is met on the side away from the tunnel's hatch.
+	_stand_by(hub, animal.global_position, Vector3(-1.9, 0.1, -1.9) if animal is CrateCrab else Vector3(1.9, 0.1, 1.9))
 	return animal
+
+
+# --- The button while a game is on ----------------------------------------------------
+
+## The animals of the hubs, the older ones too.
+const AT_HUBS: Dictionary[String, StringName] = {
+	"water_bear": &"animal", "crate_crab": &"animal", "moon_mouse": &"mouse", "station_cat": &"cat", "snow_weasel": &"weasel"}
+
+
+## Counts the presses that reach anything here but the animal.
+func _count_others(hub: PhobosHub, animal: MoonAnimal, hits: Array) -> void:
+	var own: Array = [animal.click, animal.get("lamp_click"), animal.get("knock_click")]
+	if animal is SnowWeasel:
+		own.append_array(animal.hole_clicks)
+	for found: Node in hub.find_children("*", "Clickable", true, false):
+		var click := found as Clickable
+		if not click in own:
+			click.clicked.connect(func() -> void: hits.append(click.verb if click.verb != "" else String(click.name)))
+
+
+func _two_presses(hub: PhobosHub, kind: String, pad: bool) -> String:
+	var animal: MoonAnimal = hub.get(AT_HUBS[kind])
+	animal.set_process(false)
+	var hits: Array = []
+	_count_others(hub, animal, hits)
+	var tried: bool = false
+	for turn: int in 8:
+		_stand_by(hub, animal.global_position, Vector3(animal.near_m * 0.9, 0.1, 0.0).rotated(Vector3.UP, turn * PI / 4.0))
+		animal.go(MoonAnimal.Stage.IDLE)
+		if (hub._nearest_pick() if pad else hub._nearby_pick()) != animal.click:
+			continue  # something else is nearer from there
+		_press(pad)
+		if animal.stage != MoonAnimal.Stage.READY:
+			return "The %s does not start." % kind
+		_press(pad)
+		if not hits.is_empty() or hub._leaving:
+			return "The second press beside the %s goes to something else: %s" % [kind, hits]
+		for stage: MoonAnimal.Stage in [MoonAnimal.Stage.READY, MoonAnimal.Stage.CHOOSE]:
+			animal.go(stage)
+			if animal is SnowWeasel and stage == MoonAnimal.Stage.CHOOSE:
+				continue  # its holes can be picked then
+			for i: int in 3:  # a hint that was cut short comes back once
+				hub._toast_left = 0.0
+				hub._process(0.0)
+			if hub._verb_prompt.visible:
+				return "While the %s is busy the words hang over something else: %s" % [kind, hub._verb_prompt._shown_verb]
+			if hub._hint.text != String(animal.words().name):
+				return "While the %s is busy the line names something else: %s" % [kind, hub._hint.text]
+			_press(pad)
+		if not hits.is_empty() or hub._leaving:
+			return "While the %s waits a press goes to something else: %s" % [kind, hits]
+		tried = true
+	return "" if tried else "Nowhere beside the %s does the button start it." % kind
+
+
+func test_a_second_press_goes_to_nothing_else() -> String:
+	var device: Controls.Device = Controls.last_device
+	var present: bool = Controls.pad_present_override
+	var problems: Array[String] = []
+	for pad: bool in [true, false]:
+		Controls.pad_present_override = pad
+		for kind: String in AT_HUBS:
+			Controls.last_device = Controls.Device.PAD if pad else Controls.Device.KEY
+			var said: String = await _on(MoonMeetings.KINDS[kind].place, func(hub: PhobosHub) -> String: return _two_presses(hub, kind, pad))
+			if said != "":
+				problems.append("%s: %s" % ["Pad" if pad else "Key", said])
+	Controls.pad_present_override = present
+	Controls.last_device = device
+	return " ".join(problems)
 
 
 # --- What a day deals -------------------------------------------------------------
@@ -256,7 +326,7 @@ func test_the_crab_comes_out_for_the_key_the_pad_and_a_click() -> String:
 			if crab.stage != stage.READY or not _run(crab, func() -> bool: return crab.stage == stage.PLAY):
 				return "The %s does not start it." % way
 			_step(way, crab.knock_click)
-			if crab.knocked != 0 or hub._nearby_pick() != null or crab.sign.visible:
+			if crab.knocked != 0 or hub._key_pick() != null or crab.sign.visible:
 				return "One can knock while the crab is knocking."
 			var lid := crab._lid.rotation.x
 			for i: int in crab.plan.rounds.size():
