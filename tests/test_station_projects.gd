@@ -104,7 +104,7 @@ func test_one_project_is_open_at_a_time() -> String:
 			return "An unknown project, or one in caves nobody can reach yet, must not start."
 		if commands.execute(PAL, &"start_station_project", [BRIDGE]) != "" or StationProjects.open_id(farm) != BRIDGE:
 			return "The friend may pick one."
-		farm.zones_unlocked["ice_caves"] = true
+		farm.zones_unlocked.append("ice_caves")
 		if commands.execute(ME, &"start_station_project", [LAMPS]) != StationProjects.word("one_open") or StationProjects.open_id(farm) != BRIDGE:
 			return "A second one must wait."
 		farm.station_projects = StationProjects.fresh()
@@ -322,7 +322,7 @@ func test_a_farm_goes_through_a_file() -> String:
 		farm.station_projects.day = 7
 		farm.station_projects.today = {BRIDGE: [ME]}
 		farm.project_hold = {"id": LAMPS, "stage": 1, "by": ME, "at": 5}
-		var data: Dictionary = JSON.parse_string(JSON.stringify(farm.farm_to_dict()))
+		var data: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
 		var problem: String = next.farm_dict_problem(data)
 		if problem == "":
 			next.farm_from_dict(data)
