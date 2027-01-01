@@ -29,6 +29,12 @@ class WatchedFarm extends "res://scripts/main_farm.gd":
 		searches += 1
 		return super()
 
+	# The glints on the ground ask for themselves, a few times a second.
+	func _show_pickups(signs: PickupGlint) -> void:
+		var before: int = searches
+		super(signs)
+		searches = before
+
 	func _survey_hint() -> String:
 		asked.append("survey")
 		return super() if said == "" else said
@@ -140,6 +146,8 @@ func _on_farm(body: Callable, local: String = HOST) -> String:
 	_clean()
 	var out: Variant = SaveGame.start_new(PATH)
 	SaveGame.farm_open = false
+	# Always the same finds in the same places, as the nearest one wins the prompt.
+	GameState.world_seed = 1173
 	GameState.local_player_id = local
 	FarmCommands.guest = false
 	GameClock.paused = true
@@ -153,6 +161,8 @@ func _on_farm(body: Callable, local: String = HOST) -> String:
 	var farm: Node = FarmScene.instantiate()
 	farm.set_script(WatchedFarm)
 	_tree().root.add_child(farm)
+	# The tractor stays where a case puts it.
+	farm.get(&"_rover").set_physics_process(false)
 	await _settle()
 	if out == "":
 		out = await body.call(farm)
@@ -404,7 +414,7 @@ func test_a_press_after_a_step_in_the_same_frame_asks_again() -> String:
 		farm.set_process(false)
 		farm.call(&"_process", 0.01)
 		if farm.get(&"_kept_target").get("action") != &"get_out_in":
-			return "The farm line should keep the tractor's answer, got %s." % [farm.get(&"_kept_target")]
+			return "The farm line should keep the tractor's answer, got %s (%s, %s)." % [farm.get(&"_kept_target"), farm.get(&"_verb_prompt").text, farm.get(&"_walkers").hint()]
 		_stand(prop_at)
 		if not farm.verb_target().has("prop"):
 			return "A search after the step should find the prop, got %s." % [farm.verb_target()]

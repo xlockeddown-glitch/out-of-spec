@@ -2681,7 +2681,6 @@ func _chosen_pickup(verb: Dictionary) -> Array:
 	return [verb.get("core"), verb.get("frost"), verb.get("asterisk"), verb.get("display"), verb.get("grit"), verb.get("radio"), verb.get("rabbit"), verb.get("tortoise"), verb.get("dew"), verb.get("pollen"), verb.get("wash"), verb.get("puff"), verb.get("egg"), verb.get("mug"), verb.get("knock"), verb.get("shape"), verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
 
 
-## Folding the labels leaves every action on its own key.
 ## Slice 1173: what the key does here, for the farm line. verb_target() is a long search, so while
 ## _process works out the line it asks once and keeps the answer for this frame's prompt.
 func _line_target() -> Dictionary:
@@ -2709,6 +2708,7 @@ func _update_frame_prompt() -> void:
 	_update_verb_prompt(Time.get_ticks_msec(), _prompt_target())
 
 
+## Folding the labels leaves every action on its own key.
 func _update_verb_prompt(now: int = Time.get_ticks_msec(), verb: Dictionary = verb_target()) -> void:
 	# Slice 443: until the first drive the errand is the one thing to do, so nothing asks this
 	# player to look closer or to see to the fuel.
