@@ -90,7 +90,7 @@ func test_an_old_save_keeps_its_days_and_gets_one_note_for_all() -> String:
 		var saved: Dictionary = SaveGame.snapshot()
 		GameState.new_farm()
 		_old_days(GameState)
-		var old: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.snapshot()))
+		var old: Dictionary = bytes_to_var(var_to_bytes(SaveGame.snapshot()))
 		GameState.new_farm()
 		var problem: String = SaveGame.restore(old)
 		if problem == "":
@@ -126,7 +126,7 @@ func test_one_that_cannot_go_is_left_out() -> String:
 		var problem: String = ""
 		if StandardsDue.to_send(farm, 20) != [ROTARY]:
 			problem = "Expected the rotary table: %s" % [StandardsDue.to_send(farm, 20)]
-		farm.tagged_instruments[ROTARY] = {}
+		farm.tagged_instruments.append(ROTARY)
 		if not StandardsDue.to_send(farm, 20).is_empty():
 			problem = "A tagged standard was listed."
 		farm.tagged_instruments.clear()
@@ -207,8 +207,9 @@ func test_a_guest_reads_the_note_sees_the_row_and_sends_it() -> String:
 		farm.drop_pod_present = true
 		farm.drop_pod_changed.emit(true)
 		farm.post_phone(StandardsDue.pod_note(farm, 20))
+		_host_sync.send_farm()
 		if not _both(func() -> bool: return copy.drop_pod_present and copy.credits == farm.credits and not _notes(copy, 0).is_empty()):
-			return "The guest never heard of the pod and the note."
+			return "The guest never heard of the pod and the note: %s, %s CR, %s, sent %s" % [copy.drop_pod_present, copy.credits, copy.phone_log, farm.phone_log]
 		var wanted: Array[String] = ["send/" + ROTARY]
 		var row: Dictionary = WhatNow._farm(copy, who, wanted)
 		if row.get("id") != "send/" + ROTARY or row.why != StandardsDue.row_why(farm, ROTARY, 20):
