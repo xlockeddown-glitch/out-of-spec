@@ -252,6 +252,11 @@ static func _before_opening(farm: Node) -> void:
 
 
 ## The quest waits in the morning queue, so the calendar's quests ahead of it are done here.
+static func _before_posy_wave(farm: Node) -> void:
+	_before_peg(farm)
+	_done(farm, BeanbagQuest.ID)
+
+
 static func _before_peg(farm: Node) -> void:
 	_before_hill(farm)
 	_done(farm, Bed114Quest.ID)
@@ -608,6 +613,7 @@ func _cases() -> Array:
 		["mind_the_net", _before_circus, "vote_stage", ""],
 		["thank_you_bed_114", _before_hill, "groundfall_stage", "landed"],
 		["nearest_the_peg", _before_peg, "groundfall_stage", "landed"],
+		["posy_waved_at_a_cloud", _before_posy_wave, "groundfall_stage", "landed"],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],

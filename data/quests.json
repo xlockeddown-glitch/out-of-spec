@@ -2845,6 +2845,25 @@
       "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "The court stays up. Ferro and I throw every morning, so come and try to beat us."}
     },
     {
+      "id": "posy_waved_at_a_cloud", "kind": "story", "giver": "posy", "title": "Posy Waved at a Cloud", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nearest_the_peg"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "I waved at our parachute by mistake. I'd like to find it, but I don't know how far away it was. Can you help?",
+      "steps": [
+        {"id": "asked", "text": "Ask Posy about the cloud at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["asked", "fits", "half", "told", "chosen"]},
+        {"id": "fits", "text": "Slide the wires on Posy's stick until the pod just fits.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["fits", "half", "told", "chosen"]},
+        {"id": "half", "text": "Say how wide the pod looks from twice as far away.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["half", "told", "chosen"]},
+        {"id": "told", "text": "Work out how far away the parachute was.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Answer Bram about the sheets he found.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "Bram brought the sheets back in a basket! I left the stick on its post so everybody can try it."}
+    },
+    {
       "id": "the_soup_is_never_hot", "kind": "story", "giver": "philippa", "title": "The Soup Is Never Hot", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
       "offer": {"when": "flag", "flag": "met_bertram"},

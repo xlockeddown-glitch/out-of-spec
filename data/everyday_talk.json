@@ -35,7 +35,8 @@
     ] },
     { "season": "spring", "lines": ["POSY: It’s spring! Nothing looks any different yet, but I got up early to check."] },
     { "season": "winter", "lines": ["POSY: I wrapped my scarf around Gerald’s pot last night because of the cold. My neck’s freezing, but his leaves look great."] },
-    { "quest": "geralds_thirty", "lines": ["POSY: I go and look at the pea trough every morning. You put them all in so neatly. I’d have been there all day saying sorry."] }
+    { "quest": "geralds_thirty", "lines": ["POSY: I go and look at the pea trough every morning. You put them all in so neatly. I’d have been there all day saying sorry."] },
+    { "quest": "posy_waved_at_a_cloud", "lines": ["POSY: I looked at my own hand through the distance stick. It’s huge! I had to go and have a sit down."] }
   ],
   "dov": [
     { "lines": [

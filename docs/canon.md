@@ -184,6 +184,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | The Tank That Wasn't Leaking | Ferro | A flat stone holds the camp tank level. The patches stay on, get painted or lose one to Ferro's new badge. |
 | Thank You, Bed 114 | Tamsin | The ring has no bed 114. One sheet carries 5.3 kg at the pod's 2.7 m/s and the pod was 600 kg, so it took about 113 sheets: 114 is the number of the sheet. A 6 m drop pole stays behind the pod, and Tamsin's thank-you card hangs by the sheet. |
 | Nearest the Peg | Dov | Ferro's 30 cm bag has the nearer edge (20 cm against 24) and Dov's 10 cm bag the nearer middle (29 cm against 35), so each won by his own way of measuring. The camp keeps one rule on the sign, and there is a round every day. Dov finds a cord tagged 113. |
+| Posy Waved at a Cloud | Posy | The cloud was the rest of the parachute, 21 m wide. Her 7 cm mitten, 60 cm from her eye, just covered it, so it was 180 m away. Bram had put it over a rover, and he brings sheets 1 to 113 back. They are all sewn with the same blue thread. |
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 | Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
 | Mind the Net | Zaza | The net is tested, and the tries can be watched again. The Tollivers know Bruno isn't the problem. |
