@@ -321,7 +321,7 @@ func _numbers() -> Array[Array]:
 			out.append([perk.skill, int(step.level), wording[perk.id], amount])
 	# The title a certificate carries is the skill's own name with the level that gives it.
 	for skill: Dictionary in skills["skills"]:
-		var line: String = str(skill["milestones"][3]["text"])
+		var line: String = str(skill["milestones"][-1]["text"])
 		if line.begins_with("Your certificates"):
 			out.append([skill["id"], 99, "title %s %%s" % skill["display_name"], Cosmetics.CERT_TITLE_LEVEL])
 	return out
@@ -329,7 +329,7 @@ func _numbers() -> Array[Array]:
 
 ## A number as a milestone writes it: including half percents and multipliers.
 func _written(value: float, skill: String) -> String:
-	if skill in ["agronomy", "navigation", "archaeology"]:
+	if skill in ["agronomy", "navigation", "archaeology", "piloting"]:
 		return String.num(snappedf(value, 0.1), 1).trim_suffix(".0")
 	return str(roundi(value + 0.000001))
 

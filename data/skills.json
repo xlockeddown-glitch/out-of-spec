@@ -29,7 +29,7 @@
   },
   "old_curve": { "max_level": 10, "base_xp": 50, "xp_factor": 5 },
   "calibration_tier_xp": [1.0, 1.5, 2.5, 4.0],
-  "_skills_note": "Slice 319, one more in slice 977: 32 skills in six groups (skill_groups, in the order the skills view shows them; the skills are listed here in that order too). Each skill has a group, a one-line description and four milestones (levels 10, 30, 60, 99) that say what the level does. The seven skills from before keep their real effects and unlocks, and their milestones say what those are. A milestone says only what the game does at that level now, and \"Nothing new yet.\" where it does nothing; Driving now owns steering_usage. An effect's legacy_skill is the skill that had it before: skill_factor uses the larger share of the two (each with its floor), so a save from before loses nothing. A source's how is the short text the skills view shows under Ways to train (every source has one); a skill no source names shows coming soon. drive_distance gives its xp for each per_m meters a player drives a rover (not the autopilot, not fast travel), from a running total per player; walk_on_foot the same for meters walked, counted on the host, a jump (a flood, a rescue) not counting. talk_npc is once per NPC per day per player. place_structure pays once per stone cell, Olympus marker cell and new lab-area space, so taking up and building again gives nothing. Decorating was added last. training is each skill's table of activity tiers: min_level, xp and source (an id in xp_sources); Ryan's rule is a new activity every 2 to 5 levels from 1 to 99, never ten levels of the same thing, and GameState.training_gaps lists the ten-level bands with fewer than two sources (a test warns). The unlocks list may carry requires: { skill id: level, ... }, which every named skill must meet (loft: Building 50 and Decorating 30). The milestone texts were finished in slice 677; every number is a [PLACEHOLDER].",
+  "_skills_note": "[PLACEHOLDER] Slice 1147: eight skills with a percentage also have a small step at level 20. Slice 319, one more in slice 977: 32 skills in six groups (skill_groups, in the order the skills view shows them; the skills are listed here in that order too). Each skill has a group, a one-line description and four milestones (levels 10, 30, 60, 99) that say what the level does. The seven skills from before keep their real effects and unlocks, and their milestones say what those are. A milestone says only what the game does at that level now, and \"Nothing new yet.\" where it does nothing; Driving now owns steering_usage. An effect's legacy_skill is the skill that had it before: skill_factor uses the larger share of the two (each with its floor), so a save from before loses nothing. A source's how is the short text the skills view shows under Ways to train (every source has one); a skill no source names shows coming soon. drive_distance gives its xp for each per_m meters a player drives a rover (not the autopilot, not fast travel), from a running total per player; walk_on_foot the same for meters walked, counted on the host, a jump (a flood, a rescue) not counting. talk_npc is once per NPC per day per player. place_structure pays once per stone cell, Olympus marker cell and new lab-area space, so taking up and building again gives nothing. Decorating was added last. training is each skill's table of activity tiers: min_level, xp and source (an id in xp_sources); Ryan's rule is a new activity every 2 to 5 levels from 1 to 99, never ten levels of the same thing, and GameState.training_gaps lists the ten-level bands with fewer than two sources (a test warns). The unlocks list may carry requires: { skill id: level, ... }, which every named skill must meet (loft: Building 50 and Decorating 30). The milestone texts were finished in slice 677; every number is a [PLACEHOLDER].",
   "_chimes_note": "[PLACEHOLDER] Three tunes of 4, 5 and 7 notes pay 2, 3 and 4 Relationships XP. The corner grows at 1, 5, 12, 24 and 40 tunes.",
   "_lamp_note": "[PLACEHOLDER] Each player gets 3 strings of 16 lamps per day. One of the last two has two breaks. Neat within 4 touches per break pays 3 Electrics XP, tidy within 6 pays 2, done pays 1. A day pays at most 9, below one breaker (15) or three common stones (12). Hang lights at 1, 5, 12, 24 and 40, then name up to 3 menders.",
   "_suit_note": "[PLACEHOLDER] Suit patch XP by grade.",
@@ -270,6 +270,7 @@
       "description": "Flying the shuttle to the moons and back.",
       "milestones": [
         { "level": 10, "text": "Shuttle fares cost 5 % less." },
+        { "level": 20, "text": "Shuttle fares cost 7.5 % less." },
         { "level": 30, "text": "Shuttle fares cost 10 % less." },
         { "level": 60, "text": "Shuttle fares cost 15 % less." },
         { "level": 99, "text": "Your certificates can carry the title Piloting 99." } ] },
@@ -404,6 +405,7 @@
       "description": "Finding your way through caves and tunnels on foot.",
       "milestones": [
         { "level": 10, "text": "Your lamp reaches 15 % farther." },
+        { "level": 20, "text": "Your lamp reaches 22 % farther." },
         { "level": 30, "text": "Your lamp reaches 30 % farther." },
         { "level": 60, "text": "Your lamp reaches 50 % farther." },
         { "level": 99, "text": "Your certificates can carry the title Spelunking 99." } ] },
@@ -414,6 +416,7 @@
       "description": "Climbing ledges, shafts and cliffs.",
       "milestones": [
         { "level": 10, "text": "Climbing tires you 10 % slower." },
+        { "level": 20, "text": "Climbing tires you 15 % slower." },
         { "level": 30, "text": "Climbing tires you 20 % slower." },
         { "level": 60, "text": "Climbing tires you 30 % slower." },
         { "level": 99, "text": "Your certificates can carry the title Climbing 99." } ] },
@@ -431,6 +434,7 @@
       "description": "Looking after your suit: air, heat and seals.",
       "milestones": [
         { "level": 10, "text": "Your suit uses 10 % less air." },
+        { "level": 20, "text": "Your suit uses 15 % less air." },
         { "level": 30, "text": "Your suit uses 20 % less air." },
         { "level": 60, "text": "1 extra air refill per visit." },
         { "level": 99, "text": "Your certificates can carry the title Suit Ops 99." } ] },
@@ -441,6 +445,7 @@
       "description": "Getting past locked doors and stuck hatches.",
       "milestones": [
         { "level": 10, "text": "Stray cases allow 15 % more presses." },
+        { "level": 20, "text": "Stray cases allow 22 % more presses." },
         { "level": 30, "text": "Stray cases allow 30 % more presses." },
         { "level": 60, "text": "Stray cases allow 50 % more presses." },
         { "level": 99, "text": "Your certificates can carry the title Bypass 99." } ] },
@@ -514,6 +519,7 @@
       "description": "Finding useful things that people left behind.",
       "milestones": [
         { "level": 10, "text": "10 % chance of one extra item." },
+        { "level": 20, "text": "12 % chance of one extra item." },
         { "level": 30, "text": "15 % chance of one extra item." },
         { "level": 60, "text": "25 % chance of one extra item." },
         { "level": 99, "text": "Your certificates can carry the title Scavenging 99." } ] },
@@ -532,6 +538,7 @@
       "description": "Walking farther and carrying more on foot.",
       "milestones": [
         { "level": 10, "text": "Running tires you 10 % slower." },
+        { "level": 20, "text": "Running tires you 15 % slower." },
         { "level": 30, "text": "Stamina returns 20 % faster." },
         { "level": 60, "text": "Running tires you 25 % slower." },
         { "level": 99, "text": "Your certificates can carry the title Stamina 99." } ] },
@@ -633,6 +640,7 @@
       "description": "Getting to know the people of the colony.",
       "milestones": [
         { "level": 10, "text": "10 % more friendship from chats and gifts, 10 % more chime XP." },
+        { "level": 20, "text": "15 % more friendship from chats and gifts, 15 % more chime XP." },
         { "level": 30, "text": "20 % more friendship from chats and gifts, 20 % more chime XP." },
         { "level": 60, "text": "30 % more friendship from chats and gifts, 30 % more chime XP." },
         { "level": 99, "text": "Your certificates can carry the title Relationships 99." } ] },
@@ -1236,9 +1244,9 @@
     { "id": "weight_hint", "skill": "metrology_theory", "base": 1.0, "steps": [
       { "level": 10, "value": 0.6666666666666666 }, { "level": 30, "value": 0.5 } ] },
     { "id": "shuttle_fare", "skill": "piloting", "base": 1.0, "steps": [
-      { "level": 10, "value": 0.95 }, { "level": 30, "value": 0.9 }, { "level": 60, "value": 0.85 } ] },
+      { "level": 10, "value": 0.95 }, { "level": 20, "value": 0.925 }, { "level": 30, "value": 0.9 }, { "level": 60, "value": 0.85 } ] },
     { "id": "social_gain", "skill": "relationships", "base": 1.0, "steps": [
-      { "level": 10, "value": 1.1 }, { "level": 30, "value": 1.2 }, { "level": 60, "value": 1.3 } ] },
+      { "level": 10, "value": 1.1 }, { "level": 20, "value": 1.15 }, { "level": 30, "value": 1.2 }, { "level": 60, "value": 1.3 } ] },
     { "id": "rare_shape", "skill": "archaeology", "base": 1.0, "steps": [
       { "level": 60, "value": 1.5 } ] },
     { "id": "tidy_neat", "skill": "electrics", "base": 0, "steps": [
@@ -1246,23 +1254,23 @@
     { "id": "extra_strings", "skill": "electrics", "base": 0, "steps": [
       { "level": 10, "value": 1 }, { "level": 60, "value": 2 } ] },
     { "id": "case_presses", "skill": "bypass", "base": 1.0, "steps": [
-      { "level": 10, "value": 1.15 }, { "level": 30, "value": 1.3 }, { "level": 60, "value": 1.5 } ] },
+      { "level": 10, "value": 1.15 }, { "level": 20, "value": 1.22 }, { "level": 30, "value": 1.3 }, { "level": 60, "value": 1.5 } ] },
     { "id": "vent_trail", "skill": "navigation", "base": 1.0, "steps": [
       { "level": 30, "value": 1.5 }, { "level": 60, "value": 2.0 } ] },
     { "id": "run_drain", "skill": "stamina", "base": 1.0, "steps": [
-      { "level": 10, "value": 0.9 }, { "level": 60, "value": 0.75 } ] },
+      { "level": 10, "value": 0.9 }, { "level": 20, "value": 0.85 }, { "level": 60, "value": 0.75 } ] },
     { "id": "stamina_refill", "skill": "stamina", "base": 1.0, "steps": [
       { "level": 30, "value": 1.2 } ] },
     { "id": "climb_drain", "skill": "climbing", "base": 1.0, "steps": [
-      { "level": 10, "value": 0.9 }, { "level": 30, "value": 0.8 }, { "level": 60, "value": 0.7 } ] },
+      { "level": 10, "value": 0.9 }, { "level": 20, "value": 0.85 }, { "level": 30, "value": 0.8 }, { "level": 60, "value": 0.7 } ] },
     { "id": "lamp_reach", "skill": "spelunking", "base": 1.0, "steps": [
-      { "level": 10, "value": 1.15 }, { "level": 30, "value": 1.3 }, { "level": 60, "value": 1.5 } ] },
+      { "level": 10, "value": 1.15 }, { "level": 20, "value": 1.22 }, { "level": 30, "value": 1.3 }, { "level": 60, "value": 1.5 } ] },
     { "id": "air_use", "skill": "suit_ops", "base": 1.0, "steps": [
-      { "level": 10, "value": 0.9 }, { "level": 30, "value": 0.8 } ] },
+      { "level": 10, "value": 0.9 }, { "level": 20, "value": 0.85 }, { "level": 30, "value": 0.8 } ] },
     { "id": "extra_refills", "skill": "suit_ops", "base": 0, "steps": [
       { "level": 60, "value": 1 } ] },
     { "id": "extra_find", "skill": "scavenging", "base": 0, "steps": [
-      { "level": 10, "value": 0.10 }, { "level": 30, "value": 0.15 }, { "level": 60, "value": 0.25 } ] }
+      { "level": 10, "value": 0.10 }, { "level": 20, "value": 0.12 }, { "level": 30, "value": 0.15 }, { "level": 60, "value": 0.25 } ] }
   ],
   "effects": [
     { "id": "repair_cost", "display_name": "Repair credit cost", "skill": "mechanics", "full": 0.35, "floor": 0.65 },

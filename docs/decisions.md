@@ -4318,3 +4318,22 @@ Lab level 12 used to open up to four quests on one morning, and level 20 three. 
 - **The others at those levels come at once, as before**: Paperwork from Orbit at 12, and Greenhouse Four and the shuttle exam at 20.
 - **The next quest of a line never waits in the queue.** Floor by Floor still comes the morning after Going Up is done.
 - A farm with five or more quests open gets one from the queue every three days, as the queue always did. A farm that already has these quests keeps them.
+
+## 2027-01-01 - A small skill step at level 20 (slice 1147)
+
+Between level 10 and level 30 most skills gave nothing new. Eight skills whose reward is a percentage now have a small step at level 20 as well.
+
+| Skill | Level 10 | Level 20 | Level 30 |
+|---|---|---|---|
+| Piloting, shuttle fares | 5 % less | 7.5 % less | 10 % less |
+| Relationships, friendship and chime XP | 10 % more | 15 % more | 20 % more |
+| Bypass, presses on a stray case | 15 % more | 22 % more | 30 % more |
+| Spelunking, lamp reach | 15 % farther | 22 % farther | 30 % farther |
+| Climbing, tiring | 10 % slower | 15 % slower | 20 % slower |
+| Stamina, tiring when running | 10 % slower | 15 % slower | the same |
+| Suit Ops, air | 10 % less | 15 % less | 20 % less |
+| Scavenging, chance of an extra item | 10 % | 12 % | 15 % |
+
+- **Levels 10, 30, 60 and 99 give what they gave.** A saved player over level 20 has the step at once: it is worked out from the level, and nothing new is saved.
+- **Rewards counted in whole things have no step here**, such as extra lamp strings and the extra weight set.
+- The numbers are placeholders in `data/skills.json`.

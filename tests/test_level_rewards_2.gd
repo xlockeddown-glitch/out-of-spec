@@ -1,7 +1,7 @@
 extends "res://tests/coop_farm.gd"
 
 const HOST: String = GameState.HOST_PLAYER_ID
-const LEVELS: Array[int] = [9, 10, 29, 30, 59, 60]
+const LEVELS: Array[int] = [9, 10, 19, 20, 29, 30, 59, 60]
 
 
 func _levels(farm: GameStateScript, who: String, skill: String, level: int) -> void:
@@ -35,8 +35,8 @@ func test_case_press_limits() -> String:
 		preload("res://tests/test_stray_cases.gd").new()._stand(farm, who)
 		var day: int = GameClock.get_day_index()
 		var limits: Array = [
-			[[11, 17], [13, 20], [13, 20], [14, 22], [14, 22], [17, 26]],
-			[[17, 27], [20, 31], [20, 31], [22, 35], [22, 35], [26, 41]]]
+			[[11, 17], [13, 20], [13, 20], [13, 21], [13, 21], [14, 22], [14, 22], [17, 26]],
+			[[17, 27], [20, 31], [20, 31], [21, 33], [21, 33], [22, 35], [22, 35], [26, 41]]]
 		for which: int in 2:
 			var keys: String = "".join(StrayCases.pins(farm.world_seed, day, which))
 			for i: int in LEVELS.size():
@@ -187,9 +187,11 @@ func test_chats_gifts_and_chimes_over_ten_days() -> String:
 				if not reply.ok or reply.xp != farm.skill_xp("relationships", who) - prior:
 					return "Chime receipt disagrees with XP."
 				xp += reply.xp
-			var factor: int = [10, 11, 11, 12, 12, 13][i]
+			# Two points for a chat and five for a gift, each spread in tenths over the ten days.
+			var chatted: int = [20, 22, 22, 23, 23, 24, 24, 26][i]
+			var given: int = [50, 55, 55, 58, 58, 60, 60, 65][i]
 			var bond: int = NpcMoods.bond(farm, "bram", who).friendship
-			if chats != 2 * factor or xp != chats or bond != 7 * factor:
+			if chats != chatted or xp != chats or bond != chatted + given:
 				return "Relationships %d got %d chats, %d total and %d XP." % [LEVELS[i], chats, bond, xp]
 		return "")
 
@@ -213,7 +215,7 @@ func test_shuttle_page_matches_guest_booking() -> String:
 			GameState.player_skill_xp = copy.player_skill_xp.duplicate(true)
 			_walk(HOST, Shuttle.TERMINAL_AT)
 			_walk(who, Shuttle.TERMINAL_AT)
-			var fare: int = [40, 38, 38, 36, 36, 34][i]
+			var fare: int = [40, 38, 38, 37, 37, 36, 36, 34][i]
 			var party: Array[String] = ["Guest"]
 			var lines: Array[String] = ShuttleUI.party_lines(true, party)
 			var page: ShuttleUI = preload("res://tests/test_shuttle_ui.gd").new()._open_panel()
@@ -318,11 +320,11 @@ func test_the_extra_weight_keeps_its_own_answer() -> String:
 
 const NUMBERS: Dictionary = {
 	"navigation": ["", "1.5 times", "2 times"],
-	"bypass": ["15 %", "30 %", "50 %"],
+	"bypass": ["15 %", "22 %", "30 %", "50 %"],
 	"electrics": ["1 extra", "1 neat", "2 extra"],
 	"archaeology": ["", "", "1.5 times"],
-	"relationships": ["10 %", "20 %", "30 %"],
-	"piloting": ["5 %", "10 %", "15 %"],
+	"relationships": ["10 %", "15 %", "20 %", "30 %"],
+	"piloting": ["5 %", "7.5 %", "10 %", "15 %"],
 	"metrology_theory": ["1/3", "1/2", "1 extra"],
 }
 
@@ -341,7 +343,7 @@ func test_all_announcements_fit_the_large_phone() -> String:
 		var errors: Array[String] = []
 		for skill: String in NUMBERS:
 			var rows: Array = DataManager.get_record(&"skills", skill, "skills").milestones
-			for i: int in 3:
+			for i: int in NUMBERS[skill].size():
 				var number: String = NUMBERS[skill][i]
 				var level: int = rows[i].level
 				var words: String = rows[i].text
