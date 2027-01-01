@@ -1122,7 +1122,7 @@
       "gates": { "lab_gate": "larder" },
       "offer": { "when": "always" },
       "offer_line": "npcs/odalys/quests/larder_offer",
-      "_note": "[PLACEHOLDER] Slice 63. Dock the crate and calibrate the bed instruments on Phobos. Release pays 1500 credits and 13840 lab XP (larder.md Q5a, about one level at 60).",
+      "_note": "[PLACEHOLDER] Slice 63. Dock the crate and calibrate the bed instruments on Phobos. Release pays 1500 credits and 13840 lab XP (larder.md Q5a, about a level and a half at 56).",
       "steps": [
         { "id": "colony", "text": "Hold 6 whole Orbital Silk-Spinner spools. Kestrel sells the spider on solar flare nights.",
           "check": "silk_stock", "species": "orbital_silk_spinner", "at_least": 6 },

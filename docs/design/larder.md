@@ -1,5 +1,7 @@
 # The Larder: the level-60 story beat on Phobos (design proposal)
 
+**Moved to lab level 56 (Ryan, 2027-01-01, slice 1230).** The gate, the offer and the last chapter now open at 56, about day 100 instead of 120. Where this design says 60, read 56. The reward is unchanged (13 840 lab XP), which is about a level and a half there.
+
 Status: **design, 2026-11-30. Ryan answered §9 the same day (§9.1): every recommended option.** This PR changes no code and no data. Every number, name and rule below is a [PLACEHOLDER] or an [ASSUMPTION] until Ryan sets it.
 
 Slice 43. The Larder is the one story beat that needs a zone (`docs/design/quests_levels_story.md` §3.4, row 60). The unlock table calls it "NEW" and gives it no design. This doc fills that row.

@@ -16,6 +16,8 @@ const DEFAULT_CURVE: Dictionary = {
 	"trades_per_line_day": 10, "max_units": 99,
 	# This many units earn one deal's XP; only this many per line per day earn any.
 	"xp_batch_units": 10, "xp_units_per_line_day": 100,
+	# A purchase earns this share of its deal's XP. A sale or a swap earns all of it.
+	"xp_buy_share": 0.5,
 }
 
 
@@ -36,6 +38,8 @@ static func clean_curve(key: String, value: Variant) -> float:
 		return clampf(number, FACTOR_MIN, 1.0)
 	if key.begins_with("buy_"):
 		return maxf(number, FACTOR_MIN)
+	if key == "xp_buy_share":
+		return clampf(number, 0.0, 1.0)
 	return number
 
 
@@ -75,10 +79,16 @@ static func xp_units_per_day() -> int:
 	return maxi(0, int(_curve("xp_units_per_line_day")))
 
 
+## One deal's XP for a kind of trade, out of `xp` in data/skills.json. Bought goods
+## count half, so buying a pile of ice is not the quick way up (Ryan, Jan 1).
+static func deal_xp(kind: String, xp: float) -> float:
+	return xp * _curve("xp_buy_share") if kind == "buy" else xp
+
+
 ## XP earned by a day's first `units` units of a line. Floored over the running total,
 ## so splitting a sale never changes the pay.
-static func xp_for_units(units: int, deal_xp: float, bonus: float) -> int:
-	return floori(float(mini(units, xp_units_per_day())) * deal_xp * bonus / float(xp_batch()) + 0.000001)
+static func xp_for_units(units: int, per_deal: float, bonus: float) -> int:
+	return floori(float(mini(units, xp_units_per_day())) * per_deal * bonus / float(xp_batch()) + 0.000001)
 
 
 static func buy_cost(value: int, units: int, level: int) -> int:
@@ -283,7 +293,8 @@ static func execute(farm: Node, line_id: String, kind: String, units: int, playe
 	var before := _log(farm, player_id, line_id, units, day)
 	var source := DataManager.get_record(&"skills", line.source, "xp_sources")
 	var bonus := SkillPaths.xp(farm, source, player_id)
-	var earned := xp_for_units(before + units, float(source.xp), bonus) - xp_for_units(before, float(source.xp), bonus)
+	var per_deal := deal_xp(kind, float(source.xp))
+	var earned := xp_for_units(before + units, per_deal, bonus) - xp_for_units(before, per_deal, bonus)
 	if earned > 0:
 		farm.add_skill_xp(player_id, "trading", earned, line.source)
 	else:

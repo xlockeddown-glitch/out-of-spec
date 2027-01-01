@@ -25816,7 +25816,7 @@ func larder_colony_held(species_id: StringName = LARDER_SPECIES) -> bool:
 	return whole_spools_of(species_id) >= LARDER_COLONY_SIZE
 
 
-## True once Odalys's `larder` quest is on this farm's books (offered at lab level 60, accepted at once):
+## True once Odalys's `larder` quest is on this farm's books (offered at lab level 56, accepted at once):
 ## the soft gate. Only then can Lin seal a crate (larder.md section 3). The bench button follows it.
 func larder_crate_open() -> bool:
 	return quest_state.get(QUEST_LARDER, null) is Dictionary

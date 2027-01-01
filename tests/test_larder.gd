@@ -34,9 +34,9 @@ func _with_farm(body: Callable) -> String:
 	return result
 
 
-## Lab level 60: Odalys's quest is on the books.
+## Lab level 56: Odalys's quest is on the books.
 func _open(farm: GameStateScript) -> void:
-	farm.lab_xp = farm.xp_for_level(60)
+	farm.lab_xp = farm.xp_for_level(56)
 	farm.update_quests()
 
 
@@ -320,23 +320,23 @@ func test_the_quest_ships_with_its_rewards_and_a_lines() -> String:
 	if QuestEngine.data_problem(quest) != "":
 		return "The larder quest has a data problem: %s." % QuestEngine.data_problem(quest)
 	if int(quest["rewards"].get("lab_xp", 0)) != 13840 or int(quest["rewards"].get("credits", 0)) <= 0:
-		return "The larder pays about one level at 60 (13840 lab XP) and some credits."
+		return "The larder pays 13840 lab XP and some credits."
 	for line: String in [str(quest["offer_line"]), str(quest["rewards"]["phone"])]:
 		if QuestEngine.phone_line(line) == line:
 			return "The phone line %s has no text." % line
 	var row: Dictionary = DataManager.get_record(&"skills", &"larder", "lab_gates")
-	if row.is_empty() or not bool(row.get("built", false)) or int(row.get("level", 0)) != 60:
-		return "The larder gate row is built at level 60."
+	if row.is_empty() or not bool(row.get("built", false)) or int(row.get("level", 0)) != 56:
+		return "The larder gate row is built at level 56."
 	return ""
 
 
 func test_the_quest_steps_advance_with_the_colony_the_crate_and_the_trip() -> String:
 	return _with_farm(func(farm: GameStateScript, commands: Node) -> String:
 		var none: Array[String] = []
-		farm.lab_xp = farm.xp_for_level(60)
+		farm.lab_xp = farm.xp_for_level(56)
 		farm.update_quests()
 		if not farm.quest_state.has(QUEST_ID):
-			return "The larder must be offered at lab level 60."
+			return "The larder must be offered at lab level 56."
 		var done: Array = farm.quest_state[QUEST_ID]["steps_done"]
 		if not done.is_empty():
 			return "No step is done on offer: %s." % [done]
@@ -762,7 +762,7 @@ func test_the_deck_scene_refreshes_the_bulkhead_crate_and_beds() -> String:
 
 ## Seals, docks and enters the wing as OTHER on deck 1; returns "" or what failed.
 func _wing_setup(farm: GameStateScript, commands: Node) -> String:
-	farm.lab_xp = farm.xp_for_level(60)
+	farm.lab_xp = farm.xp_for_level(56)
 	_colony(farm)
 	farm._set_place(OTHER, Shuttle.PHOBOS, 0)
 	if commands.execute(HOST, &"larder_crate", []) != "" or commands.execute(OTHER, &"enter_phobos_deep", []) != "":

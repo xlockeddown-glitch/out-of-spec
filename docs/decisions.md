@@ -4371,3 +4371,11 @@ From day 5 the phone named no quest step and showed no arrow unless the player p
 - When no quest leads, the top WHAT NOW? idea now stands in through day 40 of the farm instead of day 4 (`idea_days` in `data/quest_places.json`) [PLACEHOLDER]. A new guest on an older farm still gets it in their own first days. `early_days` stays 4: it is how long anyone's first days are (`FirstDays`), with their sheet and quiet mornings. "Show the way" off hides the idea. The lab line stays, because it reports progress and points nowhere.
 - The ideas are still worked out at most once a second, and no longer while a quest or anything else leads.
 - Nothing new is saved or sent. A guest and an older save get both.
+
+## 2027-01-01 - The last chapter at 56, and bought goods count half (slice 1230)
+
+Ryan's two answers from the late-game study.
+
+- **The Larder opens at lab level 56**, not 60: about day 100 of the model farm instead of day 120. The row moved up in `lab_gates` (`data/skills.json`), and the quest, the chapter and the phone's "next at the lab" line follow it. The reward stays the same. A farm already between 56 and 60 gets Odalys's call the next time the quests are checked.
+- **A purchase earns half its Trading XP.** `xp_buy_share` in `data/trade_rates.json` is 0.5 [PLACEHOLDER]. A sale or a swap earns all of it, because the player gives up goods of their own. The XP of a deal in `data/skills.json` is unchanged, and so is every price. Trading XP already earned stays.
+- Nothing new is saved or sent. The host counts the XP.
