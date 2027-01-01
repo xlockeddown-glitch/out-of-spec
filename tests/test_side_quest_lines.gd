@@ -34,6 +34,7 @@ const ALSO: Dictionary[String, String] = {
 	"mind_the_net": "circus_tank circus_tank_room main_farm",
 	"ten_swings": "circus_tank_room swing_watch",
 	"stand_up": "circus_tank_room rope_watch",
+	"gus_learns_to_wait": "circus_tank_room gus_watch cut_watch",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -90,6 +91,8 @@ const BUILT: Dictionary[String, Array] = {
 	"stand_up": [["job_%s", "job", ["asked", "rope", "done"]], ["chat_%d", "chat", [0, 1, 2]],
 		["%s", "_hint", ["why_wrong_1", "why_wrong_2", "rule_wrong_1", "rule_wrong_2", "dream_wrong_1", "dream_wrong_2"]],
 		["%s", "card", ["why_pick_0", "why_pick_1", "why_pick_2", "rule_pick_0", "rule_pick_1", "rule_pick_2"]]],
+	"gus_learns_to_wait": [["job_%s", "job", ["asked", "cut", "beat", "done"]], ["why_wrong_%d", "_hint", [1, 2]],
+		["why_pick_%d", "card", [0, 1, 2]], ["catch_%s", "show_name", ["flip", "dell", "zaza"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

@@ -17,6 +17,8 @@ const HOLD := {"hand": Vector3(-0.05, 0.06, -0.27), "elbow": Vector3(1, -0.8, 0)
 ## Upside down from the knees, arms down to whoever is coming.
 const KNEES := {"hand": Vector3(-0.03, 0.42, -0.10), "elbow": Vector3(1, 0, -0.3), "thigh": 0.12, "shin": -2.05, "apart": 0.07, "head": 0.42}
 
+## Hanging from Bruno's hands with the knees up, clear of the net (slice 1033).
+const KNEES_UP := {"hand": Vector3(-0.02, 0.435, -0.03), "elbow": Vector3(1, 0, -0.3), "thigh": 1.55, "shin": -1.75, "apart": 0.05, "head": 0.0}
 ## On his feet on the bar, a hand on each rope (slice 1032).
 const STAND := {"hand": Vector3(0.30, 0.20, -0.02), "elbow": Vector3(0.2, -1, 0.3), "thigh": 0.0, "shin": 0.0, "apart": 0.02, "head": 0.04}
 
@@ -135,9 +137,22 @@ func hang_by_knees(bar: Vector3, angle: float) -> void:
 
 
 ## Puts one palm on a place given in the figure's parent's space, as far as the arm reaches.
-func hand_to(i: int, at: Vector3) -> void:
+func hand_to(i: int, at: Vector3, much: float = 1.0) -> void:
 	var local: Vector3 = figure._upper.transform.affine_inverse() * (figure._body.transform.affine_inverse() * (figure.transform.affine_inverse() * at))
-	_rig._hand(i, local, Vector3(NpcFigure.SIDES[i], -0.3, 0), 0.0, 1.0)
+	_rig._hand(i, local, Vector3(NpcFigure.SIDES[i], -0.3, 0), 0.0, much)
+
+
+## The shape for each moment of a catch that works.
+static func catch_shape(part: String, along: float) -> Dictionary:
+	match part:
+		"fly":
+			return blend(blend(HANG, LIFT, 0.7), REACH, smoothstep(0.0, 0.45, along))
+		"caught":  # Long at both ends of the swing, knees up whenever the net is close below.
+			var low: float = maxf(1.0 - absf(along - 1.0 / 3.0) / 0.24, (along - 0.78) / 0.22)
+			return blend(blend(REACH, HANG, smoothstep(0.0, 0.14, along)), KNEES_UP, smoothstep(0.0, 0.8, low))
+		"drop":
+			return blend(KNEES_UP, LIE, smoothstep(0.1, 1.0, along))
+	return shape_for(part, along, 0, false)
 
 
 ## The shape for each moment of a try. `pair` is for two who hold on to each other.

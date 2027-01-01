@@ -13,6 +13,8 @@ const WINCH := Vector3(-4.9, 0, 0.72)
 const BAG_MIDDLE_M: float = 0.30
 const BAG_RING_M: float = 0.76
 const ROPE_Z: float = 0.56
+## Slice 1033. With the shorter ropes the flyers start this much farther out, on a walkway.
+const WALK_M: float = 4.1
 const CORD := Color("#f3e6c4")
 const RED := Color("#c8402f")
 const TEAL := Color("#1f8a8c")
@@ -44,6 +46,8 @@ void fragment() {
 	ROUGHNESS = 0.9;
 }"
 
+## The ropes as they hang now, from CleanCatch.rig. The tries of the first day are always shown on the old ones.
+var ropes: Dictionary = {}
 var people: Dictionary[String, NpcFigure] = {}
 var _poses: Dictionary[String, TrapezePoses] = {}
 var _bars: Array[Node3D] = []
@@ -69,6 +73,7 @@ func _init() -> void:
 		add_child(bar)
 		RoundKit.node(bar, "Ropes", "catch_bar_%d" % side, _bar.bind(side))
 		_bars.append(bar)
+	hang_ropes(false)
 	_make_net()
 	_bag = RoundKit.node(self, "Sandbag", "catch_bag", _draw_bag)
 	_bag_line = RoundKit.node(self, "BagLine", "catch_bag_line", _draw_bag_line)
@@ -78,6 +83,35 @@ func _init() -> void:
 	_rope = RoundKit.node(self, "LiftRope", "catch_lift_rope", _draw_rope, LIFT)
 	_hook = RoundKit.node(_rope, "LiftHook", "catch_lift_hook", _draw_hook, Vector3.DOWN)
 	hang_bag(0.0, 0.0)
+
+
+## Hangs the old ropes or the shorter ones. The shorter ones are made when they are first needed, with a
+## walkway out to where the flyers have to stand now.
+func hang_ropes(short: bool) -> void:
+	if not ropes.is_empty() and ropes.short == short:
+		return
+	ropes = CleanCatch.rig(short)
+	if short and not has_node(^"ShortRig"):
+		RoundKit.node(self, "ShortRig", "catch_short_rig", _short_rig.bind(ropes))
+		for side: int in 2:
+			RoundKit.node(_bars[side], "ShortRopes", "catch_short_bar_%d" % side, _bar.bind(side, ropes))
+	for side: int in 2:
+		_bars[side].position = CleanCatch.down_rope(ropes, -1.0 if side == 0 else 1.0, 0.0, 0.0)
+		(_bars[side].get_node(^"Ropes") as Node3D).visible = not short
+		if has_node(^"ShortRig"):
+			(_bars[side].get_node(^"ShortRopes") as Node3D).visible = short
+	if has_node(^"ShortRig"):
+		(get_node(^"ShortRig") as Node3D).visible = short
+
+
+## Where the flyers' bar is, or Bruno's, when its ropes are at `angle`.
+func _bar_at(side: int, angle: float) -> Vector3:
+	return CleanCatch.down_rope(ropes, -1.0, angle, ropes.bar_m) if side == 0 else CleanCatch.down_rope(ropes, 1.0, angle, ropes.bruno_bar_m)
+
+
+## Where a flyer stands to take the bar.
+func _edge() -> Vector3:
+	return FLYER_M + Vector3(WALK_M if ropes.short else 0.0, 0, 0)
 
 
 ## Puts everybody in. `zaza` is only on the stage while she flies: on the floor she is a person to talk to.
@@ -103,14 +137,14 @@ func _tags(shown: bool) -> void:
 ## middle of the bag hangs, or 0 while it isn't there.
 func rest(time_s: float, dropped: bool, angles: Dictionary[String, float] = {}, rope_m: float = 0.0) -> void:
 	_drop_hat()
-	var angle: float = CatchAct.bruno_angle(time_s) * (CALM if GameSettings.reduced_effects() else 1.0)
+	var angle: float = CleanCatch.swing_angle(ropes, time_s) * (CALM if GameSettings.reduced_effects() else 1.0)
 	_bruno(angle if angles.is_empty() else angles.get("bruno", 0.0))
 	_bars[0].rotation.z = 0.0
 	for who: String in WAITS:
 		if who == "flip" and angles.has("stand"):
 			_poses[who].figure.set_process(false)
 			_bars[0].rotation.z = angles["stand"]
-			_poses[who].stand_on(CatchAct.down_rope(-1.0, angles["stand"], CatchAct.tune().bar_m), angles["stand"], ROPE_Z)
+			_poses[who].stand_on(_bar_at(0, angles["stand"]), angles["stand"], ROPE_Z)
 		elif angles.has(who):
 			_swing(who, angles[who])
 		else:
@@ -141,12 +175,12 @@ func _swing(who: String, angle: float) -> void:
 	pose.figure.set_process(false)
 	pose.shape(TrapezePoses.HANG)
 	_bars[0].rotation.z = angle
-	pose.hang(CatchAct.down_rope(-1.0, angle, CatchAct.tune().bar_m), angle)
+	pose.hang(_bar_at(0, angle), angle)
 
 
 func _bruno(angle: float) -> void:
 	_bars[1].rotation.z = angle
-	_poses["bruno"].hang_by_knees(CatchAct.down_rope(1.0, angle, CatchAct.tune().bruno_bar_m), angle)
+	_poses["bruno"].hang_by_knees(_bar_at(1, angle), angle)
 
 
 ## The test bag `s` seconds after it is let go. Before 0 it still hangs from its line.
@@ -168,15 +202,12 @@ func bag(s: float) -> void:
 func show_try(attempt: int, t: float) -> void:
 	var plan: Dictionary = CatchAct.tune().tries[attempt]
 	var now: Dictionary = CatchAct.at(attempt, t)
-	hang_bag(0.0, 0.0)
-	_bag.visible = false
-	_bag_line.visible = false
-	_pole.visible = false
+	hang_ropes(false)
+	_clear()
 	_bruno(now.bruno)
 	_bars[0].rotation.z = now.bar
 	var pair: bool = plan.who.size() > 1
 	var to: Dictionary = TrapezePoses.shape_for(now.part, now.along, int(plan.turns), pair)
-	var bar: Vector3 = CatchAct.down_rope(-1.0, now.bar, CatchAct.tune().bar_m)
 	var hits: Array[Vector3] = []
 	people["zaza"].visible = "zaza" in plan.who
 	for who: String in WAITS:
@@ -191,14 +222,7 @@ func show_try(attempt: int, t: float) -> void:
 		pose.shape(to)
 		match now.part:
 			"stand", "swing":
-				var on: float = smoothstep(0.0, 0.16, now.along) if now.part == "swing" else 0.0
-				pose.hang(bar + aside, now.bar)
-				if on < 1.0:
-					var held: Transform3D = pose.figure.transform
-					var stood := Transform3D(Basis(Vector3.UP, -PI * 0.5), FLYER_M + aside)
-					pose.figure.transform = Transform3D(Basis(stood.basis.get_rotation_quaternion().slerp(held.basis.get_rotation_quaternion(), on)), stood.origin.lerp(held.origin, on))
-					for hand: int in 2:
-						pose.hand_to(hand, bar + aside + Vector3(0, 0, NpcFigure.SIDES[1 - hand] * -0.16))
+				_on_bar(pose, now, aside)
 			_:
 				var turned: float = smoothstep(0.0, 0.45, now.along) if now.part == "fly" else 1.0
 				# Lying on their sides, the twins are a shoulder's width higher in the net.
@@ -211,6 +235,82 @@ func show_try(attempt: int, t: float) -> void:
 		_steal_hat(attempt, t)
 	else:
 		_drop_hat()
+
+
+## The bag and its pole are out of the way while somebody flies.
+func _clear() -> void:
+	hang_bag(0.0, 0.0)
+	_bag.visible = false
+	_bag_line.visible = false
+	_pole.visible = false
+
+
+## The catch that works, at `t` seconds: everybody where CleanCatch says.
+func show_catch(who: String, t: float) -> void:
+	var now: Dictionary = CleanCatch.at(ropes, t)
+	_clear()
+	_drop_hat()
+	_bruno(now.bruno)
+	_bars[0].rotation.z = now.bar
+	people["zaza"].visible = who == "zaza"
+	for other: String in WAITS:
+		if other != who:
+			_wait(other)
+	var pose: TrapezePoses = _poses[who]
+	pose.figure.set_process(false)
+	pose.shape(TrapezePoses.catch_shape(now.part, now.along))
+	match now.part:
+		"stand", "swing":
+			_on_bar(pose, now, Vector3.ZERO)
+		"fly":
+			pose.set_down(now.at, now.tilt)
+			_reach(pose, smoothstep(0.35, 1.0, now.along))
+		"caught":
+			# From where they met into a long hang from his hands.
+			pose.hang(_hands(), now.bruno)
+			var firm: float = smoothstep(0.0, CleanCatch.GRIP_S, t - CleanCatch.catch_s(ropes))
+			if firm < 1.0:
+				var held: Transform3D = pose.figure.transform
+				var came: Dictionary = CleanCatch.at(ropes, CleanCatch.catch_s(ropes) - 0.0001)
+				pose.set_down(came.at, came.tilt)
+				pose.figure.transform = pose.figure.transform.interpolate_with(held, firm)
+			_reach(pose, 1.0)
+		_:
+			pose.set_down(now.at, now.tilt)
+	var hits: Array[Vector3] = []
+	if now.part == "net":
+		hits.append(now.net)
+	_sag(hits)
+
+
+## Halfway between Bruno's palms.
+func _hands() -> Vector3:
+	return (_hand(0) + _hand(1)) * 0.5
+
+
+func _hand(i: int) -> Vector3:
+	return people["bruno"].transform * _poses["bruno"].palm(i)
+
+
+## Puts both palms into Bruno's, or `k` of the way there. The two face each other, so left takes right.
+func _reach(pose: TrapezePoses, k: float) -> void:
+	for i: int in 2:
+		var mine: Vector3 = pose.figure.transform * pose.palm(i)
+		var his: Vector3 = _hand(0) if (_hand(0).z - _hands().z) * (mine.z - pose.figure.position.z) > 0.0 else _hand(1)
+		pose.hand_to(i, mine.lerp(his, k))
+
+
+## On the platform with the bar in hand, and then hanging from it. `aside` is for two on one bar.
+func _on_bar(pose: TrapezePoses, now: Dictionary, aside: Vector3) -> void:
+	var bar: Vector3 = _bar_at(0, now.bar)
+	var on: float = smoothstep(0.0, 0.16, now.along) if now.part == "swing" else 0.0
+	pose.hang(bar + aside, now.bar)
+	if on < 1.0:
+		var held: Transform3D = pose.figure.transform
+		var stood := Transform3D(Basis(Vector3.UP, -PI * 0.5), _edge() + aside)
+		pose.figure.transform = Transform3D(Basis(stood.basis.get_rotation_quaternion().slerp(held.basis.get_rotation_quaternion(), on)), stood.origin.lerp(held.origin, on))
+		for hand: int in 2:
+			pose.hand_to(hand, bar + aside + Vector3(0, 0, NpcFigure.SIDES[1 - hand] * -0.16))
 
 
 func _wait(who: String) -> void:
@@ -341,8 +441,8 @@ static func _draw_posts(kit: RoundKit, half: Vector2, high: float) -> void:
 			kit.can(0.07, 0.04, 0.14, WOOD, Vector3(x * (half.x + 1.1), 0, z * (half.y + 0.2)))
 
 
-static func _bar(kit: RoundKit, side: int) -> void:
-	var long: float = CatchAct.tune().bar_m if side == 0 else CatchAct.tune().bruno_bar_m
+static func _bar(kit: RoundKit, side: int, lengths: Dictionary = CatchAct.tune()) -> void:
+	var long: float = lengths.bar_m if side == 0 else lengths.bruno_bar_m
 	for z: float in [-ROPE_Z, ROPE_Z]:
 		kit.rod(Vector3(0, 0, z), Vector3(0, -long, z), 0.017, CORD, 6)
 		kit.ring(0.045, 0.016, STEEL, Vector3(0, -0.02, z), Vector3(90, 0, 0), 12)
@@ -363,6 +463,32 @@ static func _rig(kit: RoundKit) -> void:
 			kit.ball(Vector3.ONE * 0.24, GOLD, at + Vector3(0, 0, z))
 			kit.rod(at + Vector3(0, 0.05, z), Vector3(at.x * 0.72, t.hook_m + 2.6, t.row_z_m + z * 0.6), 0.018, STEEL, 6)
 	kit.rod(CatchAct.hook(-1.0) + Vector3(0, 0.2, 0), CatchAct.hook(1.0) + Vector3(0, 0.2, 0), 0.05, STEEL, 10)
+
+
+## What the shorter ropes need: a beam for each bar, hung from the long rod between the old hooks, and the
+## walkway from the platform out to the flyers' bar.
+static func _short_rig(kit: RoundKit, on: Dictionary) -> void:
+	var t: Dictionary = CatchAct.tune()
+	for side: float in [-1.0, 1.0]:
+		var at: Vector3 = CleanCatch.down_rope(on, side, 0.0, 0.0) + Vector3.UP * 0.11
+		for i: int in 6:
+			kit.rod(at + Vector3(0, 0, -0.9 + i * 0.3), at + Vector3(0, 0, -0.6 + i * 0.3), 0.07, RED if i % 2 == 0 else CANVAS, 12)
+		kit.ring(0.09, 0.022, GOLD, Vector3(at.x, t.hook_m + 0.2, at.z), Vector3(0, 0, 90), 14)
+		for z: float in [-0.9, 0.9]:
+			kit.ball(Vector3.ONE * 0.19, GOLD, at + Vector3(0, 0, z))
+			kit.rod(at + Vector3(0, 0.04, z * 0.95), Vector3(at.x, t.hook_m + 0.15, at.z), 0.018, STEEL, 6)
+	var from: float = PLATFORM.x + 0.66
+	var to: float = FLYER_M.x + WALK_M + 0.32
+	var floor_at := Vector3((from + to) * 0.5, PLATFORM.y, PLATFORM.z)
+	kit.box(Vector3(to - from, 0.08, 0.95), WOOD, floor_at + Vector3(0, -0.04, 0), Vector3.ZERO, 0.10, 0.03)
+	kit.box(Vector3(to - from + 0.03, 0.10, 0.99), RED, floor_at + Vector3(0, -0.12, 0), Vector3.ZERO, 0.10, 0.04)
+	var planks: int = 13
+	for i: int in planks:
+		kit.square_box(Vector3(0.012, 0.004, 0.86), WOOD.darkened(0.28), Vector3(lerpf(from, to, (i + 0.5) / planks), PLATFORM.y + 0.001, PLATFORM.z))
+	for x: float in [from + 1.1, to - 0.14]:
+		for z: float in [-0.47, 0.47]:
+			kit.rod(Vector3(x, PLATFORM.y - 0.12, PLATFORM.z + z), Vector3(x, t.hook_m + 0.13, PLATFORM.z + z * 1.9), 0.016, CORD, 6)
+			kit.ball(Vector3.ONE * 0.11, GOLD, Vector3(x, PLATFORM.y - 0.10, PLATFORM.z + z))
 
 
 static func _platform(kit: RoundKit) -> void:
