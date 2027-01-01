@@ -18,7 +18,7 @@ const LINES: Array[String] = [
 	"The handle unscrews. Inside is a tiny apology.",
 	"It was a doorstop until the door won.",
 	"A prospector struck gold and needed somewhere to hide it.",
-	"The apprentice cast this one in the shape of the mould.",
+	"The apprentice cast this one in the shape of the mold.",
 	"It came back from the laundry with a sock inside.",
 ]
 

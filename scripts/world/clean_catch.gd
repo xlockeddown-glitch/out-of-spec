@@ -110,26 +110,25 @@ static func _net_y() -> float:
 	return CatchAct.tune().net_cm / 100.0 + CatchAct.BACK_M
 
 
+## Falling into the net: [seconds in the air, how fast they land, how deep the net goes, seconds from then
+## until everything is still]. A soft landing pushes the net down less than a miss does.
+static func _fall(from: Vector3, speed: Vector3) -> Array[float]:
+	var land: float = sqrt(speed.y * speed.y + 2.0 * MoonGravity.MARS_FALL_MPS2 * (from.y - _net_y()))
+	var deep: float = CatchAct.tune().sag_m * minf(land / CatchAct.landing_speed(1), 1.0)
+	return [(speed.y + land) / MoonGravity.MARS_FALL_MPS2, land, deep,
+		PI * deep / land + 2.0 * land * CatchAct.BOUNCE / MoonGravity.MARS_FALL_MPS2 + CatchAct.REST_S]
+
+
 static func air_s(on: Dictionary) -> float:
-	return sqrt(2.0 * (_let_down(on)[0].y - _net_y()) / MoonGravity.MARS_FALL_MPS2)
+	return _fall(_let_down(on)[0], _let_down(on)[1])[0]
 
 
 static func lands_s(on: Dictionary) -> float:
 	return drop_s(on) + air_s(on)
 
 
-static func _landing(on: Dictionary) -> float:
-	return air_s(on) * MoonGravity.MARS_FALL_MPS2
-
-
-## A soft landing pushes the net down less than a miss does.
-static func _deep(on: Dictionary) -> float:
-	return CatchAct.tune().sag_m * minf(_landing(on) / CatchAct.landing_speed(1), 1.0)
-
-
 static func length_s(on: Dictionary) -> float:
-	var speed: float = _landing(on)
-	return lands_s(on) + PI * _deep(on) / speed + 2.0 * speed * CatchAct.BOUNCE / MoonGravity.MARS_FALL_MPS2 + CatchAct.REST_S
+	return lands_s(on) + _fall(_let_down(on)[0], _let_down(on)[1])[3]
 
 
 ## Everything at `t` seconds, as in CatchAct.at. `part` is stand, swing, fly, caught, drop or net.
@@ -156,19 +155,44 @@ static func at(on: Dictionary, t: float) -> Dictionary:
 		out.tilt = out.bruno
 		return out
 	var from: Array[Vector3] = _let_down(on)
-	var air: float = air_s(on)
-	var s: float = t - drop_s(on)
-	if s < air:
-		out.part = "drop"
-		out.along = s / air
-		out.at = from[0] + from[1] * s + Vector3.DOWN * MoonGravity.MARS_FALL_MPS2 * s * s * 0.5
-		out.tilt = PI * 0.5 * smoothstep(0.0, 1.0, out.along)
-		return out
-	s -= air
-	var bob: Vector2 = CatchAct.bounce(_landing(on), s, _deep(on))
-	out.part = "net"
-	out.along = clampf(s / (length_s(on) - lands_s(on)), 0.0, 1.0)
-	out.at = Vector3(from[0].x + from[1].x * air - 0.35 * (1.0 - exp(-s * 2.0)), _net_y() + bob.x, from[0].z)
-	out.tilt = PI * 0.5 - 0.25 * clampf(bob.x, 0.0, 1.0)
-	out.net = Vector3(out.at.x, out.at.z, bob.y)
+	out.merge(_into_net(from[0], from[1], 0.0, t - drop_s(on)), true)
 	return out
+
+
+## `s` seconds after somebody lost their hold at `from`, with their body at `tilt`. They turn onto their back
+## in the air.
+static func _into_net(from: Vector3, speed: Vector3, tilt: float, s: float) -> Dictionary:
+	var fall: Array[float] = _fall(from, speed)
+	var air: float = fall[0]
+	if s < air:
+		return {"part": "drop", "along": s / air, "at": from + speed * s + Vector3.DOWN * MoonGravity.MARS_FALL_MPS2 * s * s * 0.5,
+			"tilt": lerpf(tilt, PI * 0.5, smoothstep(0.0, 1.0, s / air)), "net": Vector3.ZERO}
+	s -= air
+	var bob: Vector2 = CatchAct.bounce(fall[1], s, fall[2])
+	var at := Vector3(from.x + speed.x * air + signf(speed.x) * 0.35 * (1.0 - exp(-s * 2.0)), _net_y() + bob.x, from.z)
+	return {"part": "net", "along": clampf(s / fall[3], 0.0, 1.0), "at": at,
+		"tilt": PI * 0.5 - 0.25 * clampf(bob.x, 0.0, 1.0), "net": Vector3(at.x, at.z, bob.y)}
+
+
+## Where a flyer is, how fast, and how far over, who loses the catcher's hands `slips_s` after the two met.
+static func _slipped(on: Dictionary, slips_s: float) -> Array:
+	var last: Dictionary = at(on, catch_s(on) + slips_s - 0.0001)
+	var before: Dictionary = at(on, catch_s(on) + slips_s - 0.0101)
+	return [last.at, (last.at - before.at) / 0.01, last.tilt]
+
+
+## As `at`, but the flyer isn't held, or only for `slips_s`, and falls into the net from there (slice 1035).
+static func missed(on: Dictionary, t: float, slips_s: float) -> Dictionary:
+	var falls_s: float = t - catch_s(on) - slips_s
+	if falls_s < 0.0:
+		return at(on, t)
+	var from: Array = _slipped(on, slips_s)
+	var out: Dictionary = {"bruno": swing_angle(on, t - FIRST_S), "bar": bar_angle(on, t), "gap": 0.0, "missed": true}
+	out.merge(_into_net(from[0], from[1], from[2], falls_s))
+	return out
+
+
+## As _fall, for such a miss.
+static func miss_times(on: Dictionary, slips_s: float) -> Array[float]:
+	var from: Array = _slipped(on, slips_s)
+	return _fall(from[0], from[1])

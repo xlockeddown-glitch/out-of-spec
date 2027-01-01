@@ -4,7 +4,7 @@ extends Node
 
 const ENDED: String = "The host closed the farm or the connection was lost."
 ## [PLACEHOLDER] Said on the way back in after a gap in the line.
-const GOING_BACK_IN: String = "The line was gone for a moment. Going back in."
+const GOING_BACK_IN: String = "The connection dropped for a moment. Joining again."
 ## Said on everyone's screen, the newcomer's own apart [PLACEHOLDER].
 const JOINED_LINE: String = "%s joined."
 const LEFT_LINE: String = "%s left."

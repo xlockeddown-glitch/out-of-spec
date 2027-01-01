@@ -115,7 +115,7 @@ func test_water_uses_the_bank_and_names_no_fish() -> String:
 			if not Fishing.at_spot(gs, ME, LAKE) or here.get("stage") != stage or here.get("side") != side or here.get("mouth") != PuckerLake.at_mouth(at):
 				problems.append("Wrong bank at %s: %s." % [at, here])
 			var said: String = Fishing.water_text(gs, ME, LAKE).to_lower()
-			if not said.begins_with("inside the floats." if side == "refuge" else "open water."):
+			if not said.begins_with("the water inside the floats is" if side == "refuge" else "the open water is"):
 				problems.append("Unclear water at %s: %s." % [at, said])
 			for id: StringName in Fishing.all_species_ids():
 				if str(Fishing.species(String(id))["name"]).to_lower() in said or String(id) in said:

@@ -163,10 +163,10 @@ func _workbench() -> void:
 					greeting = RIDES_FINE
 			else:
 				top.merge({"id": "calibrate" if is_trail else "calibrate_" + kind, "key": "Calibrate the wheel nuts", "action": &"calibrate_ride",
-					"args": [kind], "reply": "Clicked, not cranked. She'll %s for it." % ("roll faster" if kind == BuiltWheels.MINE_CART else "go further")}, true)
+					"args": [kind], "reply": "The wheel nuts are done, Doc. She'll %s now." % ("roll faster" if kind == BuiltWheels.MINE_CART else "go further")}, true)
 		elif got == ride.parts.size():
 			greeting = "All here, Doc. Even the washer I dropped."
-			var built_reply := "Four parts, one board, no invoice. Accounting is unwell." if is_trail else "All four wheels on the ground, Doc. No invoice."
+			var built_reply := "That's four parts and a board, Doc. No charge." if is_trail else "All four wheels on the ground, Doc. No invoice."
 			if kind == BuiltWheels.MOTORCYCLE:
 				built_reply = "Three wheels and a spare seat, Doc. Pick somebody who screams politely."
 			elif kind == BuiltWheels.MINE_CART:

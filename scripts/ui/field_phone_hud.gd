@@ -1155,10 +1155,10 @@ func _map_lead_line(place_id: String) -> String:
 
 
 func _early_days() -> bool:
-	return GameClock.get_day_index() <= int(DataManager.get_number(QuestGuide.TABLE, "early_days", 0.0))
+	return FirstDays.is_new(GameState, GameState.local_player_id)
 
 
-## On a farm's first days the top WHAT NOW? idea stands in when nothing else leads, so the
+## In a player's first days the top WHAT NOW? idea stands in when nothing else leads, so the
 ## phone always names a next thing to do. {} later on, and with "Show the way" off.
 func early_idea() -> Dictionary:
 	if not _early_days() or not GameSettings.show_the_way() or _ideas.is_empty() or _ideas[0].kind == "Rest":

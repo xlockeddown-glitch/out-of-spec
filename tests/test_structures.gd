@@ -534,7 +534,7 @@ func test_building_gate_and_training() -> String:
 		problems.append("The second storey still needs Building 55 and Decorating 40.")
 	var storey: Dictionary = DataManager.get_record(&"skills", BuildingGate.HOUSE_STOREY, "unlocks")
 	var effects: String = GameState.skill_effects_text("building", ME)
-	if int(storey.get("level", 0)) != 55 or not effects.contains("Level 55: A second storey") or effects.count("A second storey") != 1:
+	if int(storey.get("level", 0)) != 55 or not effects.contains("Level 55: A second story") or effects.count("A second story") != 1:
 		problems.append("Building should list the second storey once at level 55. " + effects)
 	if BuildingGate.level_text({ "building": 50, "decorating": 30 }) != "Building 50 + Decorating 30":
 		problems.append("Level text was %s" % BuildingGate.level_text({ "building": 50, "decorating": 30 }))
