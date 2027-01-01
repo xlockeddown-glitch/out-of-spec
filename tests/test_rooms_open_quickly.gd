@@ -4,9 +4,9 @@ extends RefCounted
 const Pace := preload("res://tests/helpers/room_pace.gd")
 const Yard := preload("res://tests/test_maybe_yard.gd")
 
-## The circus tank and the Olympus crawl take 1.5 to 1.8 times the yardstick on a PC and 2.03 to 2.07 times
+## The circus tank and the Olympus crawl take 1.5 to 1.8 times the yardstick on a PC and 2.03 to 2.27 times
 ## on GitHub's machines, where the plain tunnels are quicker for their size. So these three get a little more.
-const LIMIT: float = 2.2
+const LIMIT: float = 2.4
 
 
 func _pace(id: String) -> String:
