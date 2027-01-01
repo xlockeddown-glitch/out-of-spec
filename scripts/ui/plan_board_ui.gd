@@ -109,7 +109,7 @@ func _build() -> void:
 	_prices_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	areas.add_child(_prices_label)
 	# The largest lab has more areas than a big text size leaves room for, so they scroll there.
-	_areas_box = _shell.list(areas, 0.46, 0.0)
+	_areas_box = _shell.list(areas, 0.42, 0.0)
 	_result_label = ScopeTheme.label("", AMBER, 20)
 	_column.add_child(_result_label)
 
