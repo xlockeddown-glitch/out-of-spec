@@ -1284,7 +1284,7 @@
       "gates": {},
       "offer": { "when": "day_at_least", "day": 1 },
       "after": { "first_water": "", "read_the_probe": "" },
-      "offer_line_ahead": "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', and Dr. Lin's notes say you managed it: ground tilled, seed in, probe read. - Desk 4, MASA",
+      "offer_line_ahead": "Welcome to Pavonis Shelf. We are MASA, the space agency that built this station. Dr. Lin's notes say you have tilled the ground, planted a seed and read the soil probe, so your orientation is already done. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_public_lease_offer",
       "steps": [
         { "id": "till", "text": "Till a cell of the plot with the rover.", "prompt": "rover_till",
