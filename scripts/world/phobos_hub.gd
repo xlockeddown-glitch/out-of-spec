@@ -46,6 +46,8 @@ const SIGN_BOARD: String = "NOTICE BOARD"
 const SIGN_DESK: String = "RESEARCH DESK"
 const SIGN_HATCH: String = "SERVICE TUNNEL"
 const SIGN_SLAB: String = "PRACTICE SLAB"
+const SIGN_LAB: String = "INSTRUMENT ROOM"
+const LAB_DOOR := Vector3(2.0, 1.4, -10.45)
 const VERB_CAMP: String = "Camp"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
@@ -67,6 +69,7 @@ var board_click: Clickable
 var hatch_click: Clickable
 var rope_click: Clickable
 var slab_click: Clickable
+var lab_click: Clickable
 var hook_click: Inspectable
 var desk_click: Clickable
 ## The day's small finds on Phobos and Deimos (MoonFindField). Null on every other ground that is built on this class.
@@ -155,6 +158,8 @@ func _update_verb_prompt(pick: Clickable) -> void:
 	if get_viewport().get_camera_3d() == null or (_without_mouse(shown) if Controls.shown_pad() else shown.call()) == null:
 		_verb_prompt.clear()
 		return
+	# Only the instrument room's own sign stands where its prompt goes. A person keeps their name.
+	_verb_prompt.label_camera = camera if pick == lab_click else null
 	_verb_prompt.point_at(_pad_pointer.screen_point(pick), pick.verb)
 
 
@@ -287,6 +292,9 @@ func _nearby_pick() -> Clickable:
 	if slab_click != null and Clickable.hovered in [null, slab_click] and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and slab_near():
 		return slab_click
+	if Clickable.hovered in [null, lab_click] and not RoverController.input_blocked and not PlaytestNotes.is_typing() \
+			and not QuestsUI.other_panel_open(get_tree()) and lab_near():
+		return lab_click
 	return someone
 
 
@@ -310,6 +318,22 @@ func _open_slab() -> void:
 		get_node("UI").add_child(SlabUI.new(self))
 	else:
 		_toast(Shuttle.text("hub_too_far"))
+
+
+## At the door of the instrument room (LabVisits). The host asks the same of its own record.
+func lab_near() -> bool:
+	return lab_click != null and not _busy and not _leaving and not _entering_deep and _has_trip() \
+			and not SceneSwitcher.swap_pending() and not CoopWalkers.is_riding(GameState.local_player_id) \
+			and Vector2(walker.global_position.x - LAB_DOOR.x, walker.global_position.z - LAB_DOOR.z).length() <= LabVisits.place(MOON).reach
+
+
+func _open_lab() -> void:
+	if QuestsUI.other_panel_open(get_tree()) or RoverController.input_blocked:
+		return
+	if not lab_near():
+		_toast(Shuttle.text("hub_too_far"))
+	elif not LabVisitUI.open_for(self, MOON):
+		_toast(LabVisits.place(MOON).door_look)
 
 
 ## Sends a finished climb for the slab screen. A refusal that comes after the
@@ -563,6 +587,10 @@ func _build_world() -> void:
 		slab_click.clicked.connect(_open_slab)
 		# In front of the mat, below the bell and the pennants and left of the climbers' board.
 		add_child(_label(SIGN_SLAB, PracticeSlab.SITE + SlabProp.TURN * Vector3(-1.0, 1.1, 2.2)))
+		# The Umbra Society's instrument room is behind the station's door (slice 1200).
+		lab_click = _clickable(Clickable.new(), LAB_DOOR, Vector3(2.2, 2.8, 0.8), "Look into the instrument room", "Look inside", lab_near)
+		lab_click.clicked.connect(_open_lab)
+		add_child(_label(SIGN_LAB, LAB_DOOR + Vector3(0, 1.9, 0.3)))
 
 
 ## Which family the hub's props are built in (slice 495): the console and the hatch follow it. The player's own

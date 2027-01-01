@@ -76,6 +76,10 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 			goal = _idea("Goal", key, words, row.title, place)
 	if not goal.is_empty():
 		rows.append(goal)
+	var visit: Dictionary = LabVisits.open_visit(farm)
+	if not visit.is_empty():
+		var lab: Dictionary = LabVisits.place(visit.place)
+		asks.append(_idea("Today", "visit/%d" % visit.n, LabVisits.line("today_words").format(lab), LabVisits.line("today_why").format(lab)))
 	if home:
 		var chore: Dictionary = _farm(farm, player_id, wanted)
 		if not chore.is_empty():
@@ -128,7 +132,7 @@ static func waits(farm: Node, who: String, choice: Dictionary) -> bool:
 	if farm.place_of(who) == ZonePresence.FARM:
 		return false
 	var id: String = choice.id
-	if choice.kind in ["Farm", "Little"] or id.begins_with("bench/") or id.begins_with("job/") or id.begins_with("house_call/"):
+	if choice.kind in ["Farm", "Little"] or id.begins_with("bench/") or id.begins_with("job/") or id.begins_with("house_call/") or id.begins_with("visit/"):
 		return not _done(farm, who, choice)
 	for row: Dictionary in QuestLog.of(farm, who).open:
 		if not id.begins_with(row.id + "/"):
@@ -185,6 +189,8 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 			return not farm.job_board.any(func(job: Dictionary) -> bool: return job.id == name)
 		"house_call":
 			return not HouseCall.is_open(farm) or HouseCall.call_of(farm).id != name
+		"visit":
+			return LabVisits.open_visit(farm).get("n", 0) != name.to_int()
 		"talk":
 			return farm.talked_today(name, who)
 		"fish":

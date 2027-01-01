@@ -49,7 +49,7 @@ const ACTIONS: Array[StringName] = [
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_zone_sign",
 	&"umbra_view", &"umbra_set", &"umbra_do", &"umbra_answer", &"umbra_match", &"umbra_now", &"umbra_staff", &"umbra_dark",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_last", &"burrow_zone_sign",
-	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step", &"house_call_step", &"house_call_write",
+	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step", &"house_call_step", &"house_call_write", &"lab_visit_step",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
 	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
@@ -127,7 +127,7 @@ const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not 
 ## up are the expedition camp's: GameState refuses a bed to a day-trip traveller.
 const ON_A_MOON: Array[StringName] = [&"skip_first", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"set_poncho", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence",
 	&"land_long_jump", &"sit_seesaw", &"push_seesaw", &"leave_seesaw",
-	&"umbra_staff", &"umbra_dark", &"climb_slab", &"plant_moon_flag", &"meet_moon_animal", &"grab_drifter", &"play_it_back", &"mend_lamps", &"take_hullabaloo_find", &"test_curio", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
+	&"umbra_staff", &"umbra_dark", &"lab_visit_step", &"climb_slab", &"plant_moon_flag", &"meet_moon_animal", &"grab_drifter", &"play_it_back", &"mend_lamps", &"take_hullabaloo_find", &"test_curio", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
 	&"knob_start", &"knob_read", &"knob_predict", &"knob_label", &"knob_log", &"knob_turn", &"knob_choose",
 	# Whom one may talk to from there, npc_reach_problem says: only somebody who lives there.
@@ -290,6 +290,9 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 	if not remote.is_valid():
 		return "Not connected to the host."
 	if CaveJobs.is_action(action, "cancel") or action in [&"stop_pitch", &"stop_kite", &"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"pole_cancel", &"fish_cancel", &"mine_cancel", &"marble_cancel", &"cook_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"frost_cancel", &"core_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel"]:
+		return ""
+	# Closing a lab visit puts the clipboard down, also while the answer that brings it is on its way.
+	if action == &"lab_visit_step" and arguments[0] == "leave":
 		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:

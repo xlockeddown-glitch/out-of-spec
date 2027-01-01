@@ -89,6 +89,7 @@ signal dials_changed
 signal socks_changed
 signal sticks_changed  # B Shift (slice 420)
 signal certainty_changed  # Certainty Plus, the stickers (story acts, slice 11)
+signal lab_visits_changed  # A small lab asked the pair to look it over (LabVisits, slice 1200)
 signal quiet_changed  # The Quiet House (slice 422)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
@@ -1125,6 +1126,8 @@ var vote_choice: String:
 		return VoteCase.ending_of(self)
 ## Certainty Plus (CertaintyCase): empty until the company calls. Nothing in it is a secret.
 var certainty_state: Dictionary = {}
+## The labs that ask for a visit (LabVisits): empty until the morning after the master audit.
+var lab_visits: Dictionary = {}
 var certainty_stage: String:
 	get:
 		return CertaintyCase.stage_of(self)
@@ -2628,7 +2631,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"recal_state",
 	"transfer_state",
 	"credential_state", "credential_secret",
-	"certainty_state",
+	"certainty_state", "lab_visits",
 	"downstream_state", "pucker_state", "elevator_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
 	"side_state",
@@ -3178,6 +3181,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return CoffeeOrders.book_problem(data["coffee_book"])
 	if data.has("certainty_state") and CertaintyCase.problem(data["certainty_state"]) != "":
 		return CertaintyCase.problem(data["certainty_state"])
+	if data.has("lab_visits") and LabVisits.problem(data["lab_visits"]) != "":
+		return LabVisits.problem(data["lab_visits"])
 	if ChetErrands.trip_problem(data) != "":
 		return ChetErrands.trip_problem(data)
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
@@ -3994,6 +3999,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	groundfall_changed.emit()
 	sticks_changed.emit()
 	certainty_changed.emit()
+	lab_visits_changed.emit()
 	quiet_changed.emit()
 	# No *_quests() here: each offers its quest at once, ahead of the queue (QuestEngine.update
 	# with only_offer), so a close and reopen offered them hours early. A load's own look,
@@ -10213,6 +10219,7 @@ func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest and StandardsDue.pod_note(self, day) != "":
 		post_phone(StandardsDue.pod_note(self, day))
 	_run_master_audit(day)
+	LabVisits.dawn(self, day)
 	RecoveryChain.dawn(self, day)  # The strict audit someone asked for, after the regular ones.
 	_morning = false
 	_note_exposure(true, day)
@@ -26476,6 +26483,12 @@ func pet_quest_complete(player_id: String) -> void:
 ## Certainty Plus, by the dome's radio (CertaintyCase): hear, subscribe or cancel.
 func certainty_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return CertaintyCase.do_step(self, player_id, job)
+
+
+## One step of a visit to a small lab (LabVisits): take, mark, pair, sign or leave. `visit` is the one
+## on the sender's page, so a late press is never for the next one. Returns { ok, line, done }.
+func lab_visit_step(job: String, visit: int, unit: int, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return LabVisits.do_step(self, player_id, job, visit, unit, pick)
 
 
 ## The walk-in at the airlock (CollapseCase): take what they brought, or decline.

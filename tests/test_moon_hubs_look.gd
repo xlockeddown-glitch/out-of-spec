@@ -431,8 +431,8 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 	var p_lights: int = _count_type(phobos, "OmniLight3D")
 	if p_static != 10 + 1:
 		problem = "PhobosHub StaticBody3D count changed: expected 11 (one is the practice slab, one the finds' rack), got %d." % p_static
-	elif p_area != 5 + 1 + 1 + 5 or phobos.slab_click == null or phobos.rope_click == null or phobos.get_node_or_null("LedgeRope") != phobos.rope_click:
-		problem = "PhobosHub needs the five deck targets, the ledge rope, the practice slab, the finds' rack and four finds, got %d." % p_area
+	elif p_area != 5 + 1 + 1 + 5 + 1 or phobos.lab_click == null or phobos.slab_click == null or phobos.rope_click == null or phobos.get_node_or_null("LedgeRope") != phobos.rope_click:
+		problem = "PhobosHub needs the five deck targets, the ledge rope, the practice slab, the finds' rack, four finds and the instrument room's door, got %d." % p_area
 	elif p_lights > 2:
 		problem = "PhobosHub added too many lights: %d (max 2)." % p_lights
 	elif phobos._spots() != {

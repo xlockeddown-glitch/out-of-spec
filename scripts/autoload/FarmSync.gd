@@ -197,6 +197,7 @@ const SHOWN_BY: Dictionary = {
 	&"dials_changed": ["dial_days"],
 	&"socks_changed": ["odd_socks"],
 	&"certainty_changed": ["certainty_state"],
+	&"lab_visits_changed": ["lab_visits"],
 	&"quiet_changed": ["quiet_state"],
 	&"barrel_changed": ["barrel_state"],
 	&"tractor_job_changed": ["tractor_job"],

@@ -112,6 +112,7 @@ const DATA_FILES: Dictionary = {
 	&"bridge": "res://data/bridge.json",
 	&"vote": "res://data/vote.json",
 	&"certainty": "res://data/certainty.json",
+	&"lab_visits": "res://data/lab_visits.json",
 	&"on_behalf": "res://data/on_behalf.json",
 	&"chet_errands": "res://data/chet_errands.json",
 	&"first_barrel": "res://data/first_barrel.json",

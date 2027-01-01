@@ -6,6 +6,8 @@ const Props: GDScript = preload("res://tests/test_burrow_props.gd")
 const Shells = preload("res://tests/test_pucker_props.gd")
 const LIMIT: int = 40000
 const FLOOR_BOTTOM: float = -0.05
+# The glass wall of the porch stands low before the round door to the back room, which shows above it.
+const PORCH_GLASS := AABB(Vector3(-6.3, -0.01, -7.01), Vector3(0.6, 2.4, 6.3))
 # The south lamp's shade, bulb and end of the neck already hung over the hatch in this view.
 const HATCH_LAMP := AABB(Vector3(-10.71, 2.28, 2.69), Vector3(1.02, 0.88, 0.62))
 const COUNTS: Dictionary[String, int] = {
@@ -146,6 +148,12 @@ func _geometry(scene: WalkAreaScene, room: BurrowEndRoom, parts: Array[MeshInsta
 	var way: Vector3 = back.basis * scene.camera.global_basis.z
 	if way.x <= 0 or way.y <= 0 or way.z <= 0:
 		return "Expected the room camera above the open corner."
+	if keys[-1] != "burrow_end:back_room":
+		return "The glass is let off for the back room's door only, and that is the last click."
+	# A press on the picture of the round door lands on its click box.
+	var door: Vector3 = room.get_node("BackDoor").position + Vector3(0, 0.83, 0.1)
+	if clicks[-1].intersects_segment(door, door + way * 3.0) == null:
+		return "A press on the round door misses it."
 	var total: int = 0
 	for piece: MeshInstance3D in parts:
 		var place: Transform3D = back * piece.global_transform
@@ -195,6 +203,8 @@ func _faces(points: PackedVector3Array, normals: PackedVector3Array, indices: Pa
 			if face.end.x < box.position.x or face.end.y < box.position.y or face.end.z < box.position.z:
 				continue
 			if lamp and box == clicks[0] and HATCH_LAMP.encloses(face):
+				continue
+			if box == clicks[-1] and PORCH_GLASS.encloses(face):
 				continue
 			if _covers_click(box, axes, a, b, c):
 				return "In front of the click at %s." % box.get_center()

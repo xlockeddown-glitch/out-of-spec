@@ -290,9 +290,12 @@
     "bench": "Look at the potting bench",
     "stove": "Look at the stove",
     "chairs": "Look at the chairs",
-    "sign": "Read the sign"
+    "sign": "Read the sign",
+    "back_room": "Look into the back room"
   },
   "says": {
+    "back_room_sign": "BACK ROOM",
+    "back_room": "Taddy's back room. He keeps his gauges and his notebooks in here.",
     "bays": "The soil is deep and damp. Nobody lives here yet.",
     "bays_home": "The soil is deep and damp, and somebody is home.",
     "cards_kinds": "Your card is in the big frame in the middle, with Taddy's little drawings around it. Hatched here so far: %s.",
