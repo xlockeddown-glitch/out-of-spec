@@ -20,7 +20,7 @@ const CAUSES: Array[String] = ["careless", "stick", "temperature"]
 const RIGHT_CAUSE: String = "temperature"
 const CHOICES: Array[String] = ["bar", "cards"]
 const GAPS: int = 3
-## Open ground south of the hatch, clear of roads, water and every other site (test_bridge_site.gd).
+## Open ground north of the hatch, clear of roads, water and every other site (test_bridge_site.gd).
 const CENTER := Vector2(82.0, -49.0)
 const FOOTPRINT := Vector2(4.0, 16.0)  # Half sizes, m.
 const TABLE_AT := Vector2(85.0, -34.6)

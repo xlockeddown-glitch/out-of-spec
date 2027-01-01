@@ -32,13 +32,13 @@
     "battery": [-6, "Less battery use"],
     "tire": [-6, "Less tire gauge drift"],
     "fuel": [-7, "Less fuel use"],
-    "stride": [6, "Faster walking XP"],
+    "stride": [6, "More Stamina XP for walking"],
     "forage_": [7, "More foraging XP"],
     "hand_mining": [6, "More hand mining XP"],
-    "suit_wear": [-6, "Less suit wear mining"],
-    "trade_sell_": [5, "More trade XP selling"],
-    "trade_buy_": [6, "More trade XP buying"],
-    "trade_barter_": [6, "More trade XP swapping"],
+    "suit_wear": [-6, "Less suit wear when mining"],
+    "trade_sell_": [5, "More Trading XP for selling"],
+    "trade_buy_": [6, "More Trading XP for buying"],
+    "trade_barter_": [6, "More Trading XP for swapping"],
     "gift_pay": [8, "More pay for animal gifts"]
   }
 }

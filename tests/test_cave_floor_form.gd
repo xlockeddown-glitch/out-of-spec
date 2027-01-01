@@ -23,6 +23,12 @@ const FITTINGS: Dictionary[String, Array] = {
 		["box", Vector3(2, 0.7, 2), Vector3(0.45, 1.4, 0.45)],
 		["box", Vector3(4.86, 0.7, 2), Vector3(0.72, 1.4, 1.3)],
 		["box", Vector3(6, 0.7, 2), Vector3(0.45, 1.4, 0.45), Vector3.ZERO, true],
+		["box", Vector3(-1.9, 0.46, 4.9), Vector3(2.66, 0.92, 0.5), Vector3.ZERO, true],
+		["box", Vector3(1.9, 0.46, 4.9), Vector3(2.66, 0.92, 0.5), Vector3.ZERO, true],
+		["box", Vector3(-1.9, 0.46, 6.3), Vector3(2.66, 0.92, 0.5), Vector3.ZERO, true],
+		["box", Vector3(1.9, 0.46, 6.3), Vector3(2.66, 0.92, 0.5), Vector3.ZERO, true],
+		["box", Vector3(-4.2, 0.5, 3.4), Vector3(3.2, 1, 0.6), Vector3.ZERO, true],
+		["box", Vector3(2.4, 0.8, 0.9), Vector3(0.45, 1.6, 0.45), Vector3.ZERO, true],
 	],
 	"deep_lockers": [
 		["box", Vector3(6, 0, 0), Vector3(2, 1, 2)],
@@ -90,6 +96,7 @@ const FITTINGS: Dictionary[String, Array] = {
 		["box", Vector3(-6.782, 1.435, -1.86), Vector3(4.28, 2.87, 0.435), Vector3(0, 1.571, 0)],
 	],
 	"hairbreadth": [
+		["box", Vector3(-10.3, 0.8, 2.3), Vector3(0.95, 1.6, 1.5)],
 		["drum", Vector3(5, 0.8, 0), Vector3(0.8, 1.6, 0.8)],
 		["drum", Vector3(3, 0.8, -4), Vector3(0.8, 1.6, 0.8)],
 		["drum", Vector3(-1, 0.8, -4), Vector3(0.8, 1.6, 0.8)],
