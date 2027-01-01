@@ -111,7 +111,9 @@ static func is_alone(farm: Node) -> bool:
 
 ## What is still missing, for a player at the radio or at the ring.
 static func need(farm: Node, inside: bool) -> String:
-	return line(("need_eyes" if inside else "need_radio") + ("_alone" if is_alone(farm) else ""))
+	if is_alone(farm):
+		return line("need_eyes_alone" if inside else "need_radio_alone")
+	return line("need_eyes" if inside else "need_radio")
 
 
 ## The mail comes again every few days, counted from the day the stones were painted.
