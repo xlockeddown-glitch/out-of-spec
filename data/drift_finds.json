@@ -21,7 +21,7 @@
     "rack_none": "Your rack is still empty. Grab the dusty lumps that float around here, and one of each kind goes on it.",
     "rack_some": "You've found {found} of the {all} kinds of things that float around here.",
     "rack_all": "You've found all {all} kinds of things that float around here. What a collection!",
-    "left_none": "You have all of today's lumps. More will drift in overnight.",
+    "left_none": "All of today's lumps have been grabbed. More will drift in overnight.",
     "left_one": "There's one lump left to grab today.",
     "left_some": "There are {left} lumps left to grab today.",
     "book_hint": "Grab the dusty lumps that float around the belt outpost."

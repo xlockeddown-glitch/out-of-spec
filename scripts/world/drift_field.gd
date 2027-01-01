@@ -168,6 +168,7 @@ func grab(lump: Lump) -> void:
 		hub._toast(Shuttle.text("hub_too_far"))
 		return
 	var asked := day
+	var kind := lump.kind # a new day gives this lump another one
 	var is_new: bool = not lump.kind in DriftFinds.found(GameState, place, GameState.local_player_id)
 	lump.mine = true
 	lump.click.enabled = false
@@ -177,13 +178,15 @@ func grab(lump: Lump) -> void:
 		return
 	hub._busy = false
 	if day != asked:
+		# These are new lumps by now, so there is nothing to show, only to say.
+		hub._toast(DriftFinds.line(kind, is_new) if said == "" else said)
 		return
 	if said != "":
 		lump.mine = false
 		refresh(false)
 		hub._toast(said)
 		return
-	lump.line = DriftFinds.line(lump.kind, is_new)
+	lump.line = DriftFinds.line(kind, is_new)
 	lump.from = lump.body.global_position
 	lump.show_s = 0.0
 	lump.shadow.visible = false

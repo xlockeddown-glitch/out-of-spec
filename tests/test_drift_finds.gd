@@ -155,11 +155,15 @@ func test_it_saves_and_old_or_broken_saves_are_told_apart() -> String:
 		old.erase("belt_finds_taken")
 		if farm.farm_from_dict(old) != "" or not farm.belt_finds_taken.is_empty():
 			return "An old save does not load."
-		for bad: Variant in [[], { "day": DAY }, { "day": -1, "ids": [] }, { "day": "1", "ids": [] }, { "day": DAY, "ids": ["asteroid_belt:8"] },
+		for bad: Variant in [[], { "day": DAY }, { "day": -1, "ids": [] }, { "day": "1", "ids": [] }, { "day": DAY, "ids": ["asteroid_belt:40"] },
 				{ "day": DAY, "ids": ["asteroid_belt:1", "asteroid_belt:1"] }, { "day": DAY, "ids": [3] }, { "day": DAY, "ids": [], "more": 1 }]:
 			old.belt_finds_taken = bad
 			if not farm.farm_from_dict(old).contains("belt_finds_taken"):
 				return "Loaded %s." % [bad]
+		# A save from a time when a day had more lumps.
+		old.belt_finds_taken = { "day": DAY, "ids": ["asteroid_belt:39", "asteroid_belt:2"] }
+		if DriftFinds.per_day(BELT) > DriftFinds.MOST_A_DAY or farm.farm_from_dict(old) != "" or DriftFinds.left(farm, BELT) != 7:
+			return "With fewer lumps a day, an older save no longer loads."
 		if farm.farm_from_dict(book) != "":
 			return "The good save no longer loads."
 		GameClock.elapsed_days = DAY + 0.2
@@ -172,7 +176,7 @@ func test_it_saves_and_old_or_broken_saves_are_told_apart() -> String:
 # --- At the outpost ---------------------------------------------------------------
 
 ## Runs `body(hub)` with this player at the belt outpost, and puts everything back.
-func _on(body: Callable) -> String:
+func _on(body: Callable, world_seed: int = GameState.world_seed) -> String:
 	var picking: bool = _tree().root.physics_object_picking
 	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
 	var taken: Dictionary = GameState.belt_finds_taken.duplicate(true)
@@ -182,6 +186,7 @@ func _on(body: Callable) -> String:
 		GameState.local_player_id = ME
 		GameState.belt_finds_taken = {}
 		GameState.action_counts = {}
+		GameState.world_seed = world_seed
 		GameClock.elapsed_days = DAY - 0.8
 		GameState.shuttle_trips = { ME: _trip() }
 		GameState.player_places[ME] = [BELT, 0]
@@ -348,6 +353,146 @@ func test_a_new_day_brings_new_lumps_even_during_the_show() -> String:
 			return "Yesterday's lumps again."
 		drift.grab(lump)
 		return "")
+
+
+## The belt has three outlines of pits. With each, nothing stands in the rack.
+func test_the_rack_stands_clear_of_pits_rocks_and_props() -> String:
+	var seeds: Dictionary = {}
+	for world_seed: int in range(1, 60):
+		seeds[MoonPlans.variant(BELT, world_seed)] = world_seed
+	if seeds.size() != MoonPlans.PLANS:
+		return "Not every outline is looked at."
+	for world_seed: int in seeds.values():
+		var said: String = await _on(func(hub: BeltHub) -> String:
+			var at := BeltHub.RACK_AT
+			for pit: Vector3 in MoonPlans.craters(BELT, world_seed):
+				if Vector2(pit.x - at.x, pit.y - at.z).length() < pit.z + MoonPlans.RIM_REACH_M + 2.0:
+					return "A pit at %s." % pit
+			for rock: Dictionary in BeltHub.deck_rocks(MoonPlans.craters(BELT, world_seed)):
+				if Vector2(rock.at.x - at.x, rock.at.z - at.z).length() < rock.wide * 0.5 + 2.0:
+					return "A rock at %s." % rock.at
+			var rack: Node3D = hub.drift._rack
+			var frame: MeshInstance3D = rack.get_node("Frame")
+			var box := (frame.global_transform * frame.get_aabb()).grow(0.2)
+			var looked: int = 0
+			for mesh: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
+				var other := mesh.global_transform * mesh.get_aabb()
+				# The ground reaches under everything, and the sky is round everything.
+				if rack.is_ancestor_of(mesh) or hub.walker.is_ancestor_of(mesh) or other.end.y < 0.25 or other.size.x > 20.0:
+					continue
+				looked += 1
+				if not box.intersects(other):
+					continue
+				var corners := mesh.mesh.get_faces()
+				for i: int in range(0, corners.size(), 3):
+					var face := AABB(mesh.global_transform * corners[i], Vector3.ZERO)
+					face = face.expand(mesh.global_transform * corners[i + 1]).expand(mesh.global_transform * corners[i + 2])
+					if box.intersects(face):
+						return "%s stands in the rack." % hub.get_path_to(mesh)
+			return "" if looked > 30 else "Only %d things were looked at." % looked, world_seed)
+		if said != "":
+			return "Farm %d: %s" % [world_seed, said]
+	return ""
+
+
+# --- A guest's screen --------------------------------------------------------------
+
+## Runs `body` (hub, the host) as a guest of a host who answers when the test says so: `host.asked` holds the grabs
+## that went out, and `host.reply` gives an answer, null for one that got lost.
+func _as_guest(body: Callable) -> String:
+	var guest: bool = FarmCommands.guest
+	var remote: Callable = FarmCommands.remote
+	var host := Host.new()
+	var said: String = await _on(func(hub: BeltHub) -> String:
+		FarmCommands.guest = true
+		FarmCommands.remote = host.answer
+		var told: String = await body.call(hub, host)
+		host.reply.emit(null)
+		FarmCommands.guest = guest
+		FarmCommands.remote = remote
+		return told)
+	return said
+
+
+class Host extends RefCounted:
+	signal reply(said: Variant)
+	var asked: Array = []
+
+	func answer(action: StringName, arguments: Array) -> Variant:
+		if action != &"grab_drifter":
+			return ""
+		asked.append(arguments)
+		return await reply
+
+
+func test_a_guests_screen_follows_the_hosts_lumps() -> String:
+	return await _as_guest(func(hub: BeltHub, host: Host) -> String:
+		var drift := hub.drift
+		var lump := drift.lumps[3]
+		GameState.belt_finds_taken = { "day": DAY, "ids": [lump.id] }
+		GameState.belt_finds_changed.emit()
+		if lump.root.visible or lump.click.enabled or hub.drift.find_children("DustPuff*", "", false, false).is_empty():
+			return "The host's lump stays on the guest's screen."
+		if drift.lumps.filter(func(l: DriftField.Lump) -> bool: return l.root.visible and l.click.enabled).size() != 7:
+			return "More than one is gone."
+		var own := drift.lumps[1]
+		_stand_by(hub, own.home, Vector3(1.2, 0.1, 0))
+		_press()
+		if host.asked != [[own.id, DAY]] or not own.mine or own.show_s >= 0.0 or hub._hint.text == DriftFinds.line(own.kind, true):
+			return "The guest does not wait for the host: %s" % [host.asked]
+		host.reply.emit("")
+		if own.show_s < 0.0 or hub._busy:
+			return "The host's yes shows nothing."
+		_run(drift, 4.0)
+		if own.root.visible or hub._hint.text != DriftFinds.line(own.kind, true):
+			return "After the show: %s" % hub._hint.text
+		GameClock.elapsed_days = DAY + 0.2
+		drift._process(0.05)
+		var deal := DriftFinds.deal(GameState.world_seed, BELT, DAY + 1)
+		for i: int in drift.lumps.size():
+			var other := drift.lumps[i]
+			if not other.root.visible or not other.click.enabled or other.kind != deal[i]:
+				return "In the morning %s is not there." % other.id
+		return "")
+
+
+func test_a_guest_hears_the_answer_when_the_day_ends_first() -> String:
+	return await _as_guest(func(hub: BeltHub, host: Host) -> String:
+		var drift := hub.drift
+		# What the host answers on the new day, and what the guest then reads. A lost answer is null.
+		for answer: Variant in ["", DriftFinds.word("gone"), null]:
+			GameClock.elapsed_days = DAY - 0.8
+			drift.lay_out()
+			var at: int = 0
+			while drift.lumps[at].kind == DriftFinds.deal(GameState.world_seed, BELT, DAY + 1)[at]:
+				at += 1
+			var lump := drift.lumps[at]
+			var read := DriftFinds.line(lump.kind, true) if answer == "" else str(answer) if answer != null else FarmCommands.MAYBE_DONE_TEXT
+			_stand_by(hub, lump.home, Vector3(1.2, 0.1, 0))
+			drift.grab(lump)
+			GameClock.elapsed_days = DAY + 0.2
+			drift._process(0.05)
+			hub._hint.text = ""
+			host.reply.emit(answer)
+			if hub._hint.text != read:
+				return "After %s they read: %s" % [answer, hub._hint.text]
+			if hub._busy or lump.mine or lump.show_s >= 0.0 or not lump.root.visible or not lump.click.enabled:
+				return "After %s the new day's lump is not to be had." % [answer]
+		return "")
+
+
+func test_a_lost_answer_gives_the_guest_the_lump_back() -> String:
+	return await _as_guest(func(hub: BeltHub, host: Host) -> String:
+		var lump := hub.drift.lumps[0]
+		_stand_by(hub, lump.home, Vector3(1.2, 0.1, 0))
+		hub.drift.grab(lump)
+		host.reply.emit(null)
+		if hub._busy or lump.mine or not lump.click.enabled or hub._hint.text != FarmCommands.MAYBE_DONE_TEXT:
+			return "It hangs: %s" % hub._hint.text
+		# The host had done it after all, and the news comes late.
+		GameState.belt_finds_taken = { "day": DAY, "ids": [lump.id] }
+		GameState.belt_finds_changed.emit()
+		return "It is still there." if lump.root.visible or lump.click.enabled else "")
 
 
 func test_the_rack_fills_up_and_counts() -> String:

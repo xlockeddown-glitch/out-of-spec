@@ -8,6 +8,8 @@ extends RefCounted
 const TABLE: StringName = &"drift_finds"
 ## One XP source per kind, so that a player's own counts say which kinds they have found.
 const SOURCE: String = "drift_"
+## No place ever has more lumps in a day. Saves are checked against this and not against `per_day`, which is tuning.
+const MOST_A_DAY: int = 40
 
 
 static func word(key: String) -> String:
@@ -120,16 +122,16 @@ static func line(kind: String, is_new: bool) -> String:
 	return "%s %s" % [out, word("new")] if is_new else out
 
 
-## Every lump there can be: what a saved `belt_finds_taken` may hold beside the claims' samples.
+## Every lump there can be, whatever `per_day` is now, so a save from a day with more of them still loads: what a saved `belt_finds_taken` may hold beside the claims' samples.
 static func all_ids() -> Array[String]:
 	var out: Array[String] = []
 	for place: String in DataManager.get_value(TABLE, "places"):
-		out.append_array(_ids(place))
+		out.append_array(_ids(place, MOST_A_DAY))
 	return out
 
 
-static func _ids(place: String) -> Array[String]:
+static func _ids(place: String, many: int = per_day(place)) -> Array[String]:
 	var out: Array[String] = []
-	for i: int in per_day(place):
+	for i: int in many:
 		out.append(find_id(place, i))
 	return out
