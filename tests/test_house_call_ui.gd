@@ -191,11 +191,6 @@ func test_e_opens_it_on_the_real_farm_and_the_stand_comes_and_goes() -> String:
 		if stand == null or page == null or stand.get_child_count() > 0:
 			return "The farm has the stand and the page, and nothing stands there without a call."
 		for place: Dictionary in HouseCall.rows():
-			for turn: int in 8:
-				await world._stand(HouseCall.spot(place) + Vector2.from_angle(TAU * (turn + 1) / 8.0) * 1.9)
-				# A look at a bush gives way to it.
-				if not farm.verb_target().is_empty() and not farm.verb_target().has("scenery"):
-					return "%s: E is taken there already: %s" % [place.id, farm.verb_target()]
 			await world._stand(HouseCall.spot(place) + Vector2(1.0, 1.0))
 			HouseCall.start(GameState, place.id, GameClock.get_day_index())
 			await world._frames(2)
@@ -204,6 +199,12 @@ func test_e_opens_it_on_the_real_farm_and_the_stand_comes_and_goes() -> String:
 			var verb: Dictionary = farm.verb_target()
 			if not verb.has("house_call"):
 				return "%s: E should be the house call, not %s." % [place.id, verb]
+			# The nearest thing gets E, so nothing may be nearer than the gauges from any side.
+			for turn: int in 8:
+				await world._stand(HouseCall.spot(place) + Vector2.from_angle(TAU * (turn + 1) / 8.0) * 1.9)
+				if not farm.verb_target().has("house_call"):
+					return "%s: from side %d, E goes to %s." % [place.id, turn, farm.verb_target()]
+			await world._stand(HouseCall.spot(place) + Vector2(1.0, 1.0))
 			_tree().root.push_input(world._press(KEY_E))
 			await world._frames(4)
 			if not page.visible or HouseCall.side_of(GameState, HOST) != HouseCall.GAUGE:
