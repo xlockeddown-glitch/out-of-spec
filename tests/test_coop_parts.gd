@@ -653,7 +653,7 @@ func test_a_farm_too_big_to_send_whole_leaves_the_other_guests_in() -> String:
 ## Slice 1231: a very late farm is over 4 MB and a friend can still join it.
 func test_a_farm_over_four_megabytes_reaches_a_late_guest() -> String:
 	return _play_together(func(host: Node, _guest: Node, _host_sync: Node, _guest_sync: Node) -> String:
-		var row: Dictionary = { "instrument_id": "scale_1", "mpe": 5.0, "as_found": 1.0, "as_found_in_tolerance": true,
+		var row: Dictionary = { "instrument_id": "scale_1", "standard_id": "mass_set", "result": "pass", "mpe": 5.0, "acceptance_limit": 4.0, "as_found": 1.0, "as_left": 0.0, "as_found_in_tolerance": true,
 			"days_in_service": 3, "day": 1, "due_day": 6, "on_time": true, "half_run": true, "interval_evidence": true }
 		var each: int = var_to_bytes(row).size()
 		var log: Array = host.commands.state.cal_log

@@ -32,7 +32,7 @@ const SIDES: Array[String] = [GAUGE, REF]
 const STEPS: Array[String] = ["open", "look", "leave", "swap", "friend", "next", "back", "pass", "close", "fail"]
 const VERDICTS: Dictionary[String, String] = { "pass": CalUncertainty.PASS, "close": CalUncertainty.INDETERMINATE, "fail": CalUncertainty.FAIL }
 const DEFAULTS: Dictionary[String, float] = { "every_days": 3.0, "hours": 1.0, "wrong_cut_pct": 15.0, "most_cut_pct": 45.0,
-	"settle_s": 2.5, "reach_m": 2.6, "slack_m": 0.8, "pass_share": 45.0, "close_share": 25.0, "fail_share": 30.0 }
+	"settle_s": 2.5, "changed_note_s": 4.0, "reach_m": 2.6, "slack_m": 0.8, "pass_share": 45.0, "close_share": 25.0, "fail_share": 30.0 }
 ## The reference shows tenths.
 const REF_STEP: float = 0.1
 const TRIES: int = 2000
