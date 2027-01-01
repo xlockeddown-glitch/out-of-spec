@@ -279,6 +279,8 @@ func _screen(hub: DeimosHub, tree: SceneTree) -> String:
 	Input.action_release(&"ui_right")
 	await tree.process_frame
 	var page := hub.get_node("StrayCase") as StrayCaseUI
+	if not page.message.text.ends_with("until another pin clicks into place."):
+		return "The hint reads as a mouse click: %s" % page.message.text
 	var motion := InputEventJoypadMotion.new()
 	motion.axis = JOY_AXIS_LEFT_X
 	motion.axis_value = 0.95

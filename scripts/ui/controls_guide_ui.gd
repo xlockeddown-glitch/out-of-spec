@@ -437,6 +437,7 @@ func _refresh() -> void:
 	for term: String in terms():
 		var label: Label = _cell("    " + term, TEXT, 18)
 		label.custom_minimum_size.y = ROW_H
+		_keep_in_column(label, VERB_WIDTH + KEY_WIDTH * 2.0)
 		_rows.add_child(label)
 	_light_device()
 
@@ -451,9 +452,17 @@ func _light_device() -> void:
 		(cell["pads"] as Label).add_theme_color_override(&"font_color", color if _pad_bright else DIM)
 
 
+## The phone's words for Certainty Plus, once the lab subscribes.
+const CERTAINTY_TERM: String = "CERTAINTY PLUS: what they say about your lab. A sticker changes no instrument. The DRIFT line comes from the real due days."
+
+
 ## The term lines, with live key names.
 static func terms() -> Array[String]:
-	return [FieldPhoneHUD.drift_term_text(), FieldPhoneHUD.MPE_TERM, FieldPhoneHUD.ACCEPT_TERM, FieldPhoneHUD.CRED_TERM]
+	var lines: Array[String] = [FieldPhoneHUD.drift_term_text(), FieldPhoneHUD.MPE_TERM, FieldPhoneHUD.ACCEPT_TERM,
+		FieldPhoneHUD.CRED_TERM, FieldPhoneHUD.EXPOSURE_TERM]
+	if GameState.certainty_stage == "subscribed":
+		lines.append(CERTAINTY_TERM)
+	return lines
 
 
 func _line(verb: String, key: String, pad: String, color: Color, size: int) -> HBoxContainer:

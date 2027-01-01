@@ -400,6 +400,7 @@ func _input(event: InputEvent) -> void:
 	if not Controls.panel_input(event):
 		return
 	if is_instance_valid(_game) and _game.is_playing():
+		_stick_push.repeat(event)  # Still watched: a stick let go now must count as let go.
 		return  # Its keys now. What it leaves, _unhandled_input takes.
 	get_viewport().set_input_as_handled()
 	if _stick_push.repeat(event):

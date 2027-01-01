@@ -131,3 +131,27 @@ func test_a_stick_already_held_when_a_page_opens_is_not_a_push() -> String:
 	Input.flush_buffered_events()
 	Pads.list = list
 	return "" if again else "A stick held from before the page opened counted as a push."
+
+
+class Playing extends Control:
+	func is_playing() -> bool:
+		return true
+
+
+func test_a_stick_let_go_during_form_c1_s_game_is_seen() -> String:
+	var made: Dictionary = _open("form_c1_ui")
+	var page: Node = made.page
+	var stops: Array[Button] = made.stops
+	for i: int in 2:
+		await _tree().process_frame
+	stops[0].grab_focus()
+	_stick(page, JOY_AXIS_LEFT_Y, PUSH)
+	var game := Playing.new()
+	page.add_child(game)
+	page.set(&"_game", game)
+	_stick(page, JOY_AXIS_LEFT_Y, [0.0])
+	page.set(&"_game", null)
+	_stick(page, JOY_AXIS_LEFT_Y, PUSH)
+	var two: int = _focus_at(stops)
+	page.free()
+	return "" if two == 2 else "After the game, the next push left the focus on %d, not 2." % two
