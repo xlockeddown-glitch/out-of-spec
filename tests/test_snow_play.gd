@@ -444,6 +444,23 @@ func _escape(view: SnowPlayView, link: Link, said: Array[String]) -> String:
 		return "A removal sent a needless cancel."
 	return "" if said.is_empty() else "Said %s." % str(said)
 
+## Play test: an angel was made and the game said nothing.
+func test_an_angel_says_what_happened() -> String:
+	return _on_view(_angel_told)
+
+func _angel_told(view: SnowPlayView, link: Link, said: Array[String]) -> String:
+	for xp: Dictionary in [{"stamina": 1}, {}]:
+		said.clear()
+		view.use({"snow": -1, "reason": ""})
+		link.reply.emit({"ok": true, "ticket": 9})
+		CoopWalkers.angels[GameState.local_player_id] = {"at": P, "start": Time.get_ticks_msec()}
+		view._process(3.1)
+		link.reply.emit({"ok": true, "got": {"xp": xp}})
+		var expected := "You made a snow angel. " + ("Only the first one each day earns XP." if xp.is_empty() else "You earned 1 Stamina XP.")
+		if said != [expected]:
+			return "An angel said %s." % str(said)
+	return ""
+
 func test_late_refusal_is_told() -> String:
 	return _on_view(_refused_late)
 
@@ -460,7 +477,8 @@ func _refused_late(view: SnowPlayView, link: Link, said: Array[String]) -> Strin
 		CoopSession.late_answer.emit(&"snow_finish", [8, 0], {"ok": false, "reason": "Other."})
 		CoopSession.late_answer.emit(&"snow_finish", [9, 0], {"ok": good, "reason": "Too close."})
 		CoopSession.late_answer.emit(&"snow_finish", [9, 0], {"ok": good, "reason": "Too close."})
-		if said.size() != (1 if good else 2) or (not good and said[1] != "Too close."):
+		var late: String = SnowPlayView.angel_words({"ok": true}) if good else "Too close."
+		if said.size() != 2 or said[1] != late:
 			return "Late answer said %s." % str(said)
 	return ""
 

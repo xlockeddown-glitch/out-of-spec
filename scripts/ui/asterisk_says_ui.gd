@@ -4,6 +4,10 @@ extends GatherPanel
 const Mode := MinigameSettings.Mode
 const INK := PaperPanel.INK
 const COLORS := [NotebookSticker.COLOURS[0], NotebookSticker.COLOURS[5], NotebookSticker.COLOURS[3]]
+const IDLE := "Nobody pressed anything for 3 minutes, so the goat wandered off. Walk up to her to play again."
+## A press this long after the last one to the host asks it to hold the turn again. With the
+## host's answer wait (10 seconds) on top, its hold then always outlasts this page's.
+const HOLD_AGAIN := 10.0
 
 var _page_id := -get_instance_id()
 var _slot: int
@@ -15,12 +19,12 @@ var _tier: String
 var _rest := true
 var _axes: Dictionary[int, int] = {}
 var _lost := false
-var _age := 0.0
+var _age := 0.0  # since the player last pressed something
+var _since_host := 0.0  # since the host last started the turn's clock
 var _rows: Array[String] = []
 var _round := 0
 var _phase := ""
 var _shown := 0
-var _missed := false
 var _mine := ""
 var _picks := 0
 ## How often the player asked to see the moves again. Each time costs a little XP.
@@ -160,6 +164,8 @@ func _request() -> void:
 	_lost = false
 	_show_phase("wait", "Checking with the host...")
 	_cancel_args = [_ticket if _ticket else _page_id]
+	if not _ticket:
+		_since_host = 0
 	var reply: Variant = await FarmCommands.request(&"asterisk_finish" if _ticket else &"asterisk_start",
 		([_ticket, _picks] + ([_looks] if _looks else [])) if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
@@ -205,6 +211,7 @@ func _leading() -> bool:
 func _next() -> void:
 	if _rest or _closed or not _go.visible:
 		return
+	_touched()
 	if _phase in ["retry", "off"]:
 		_request()
 	else:
@@ -229,13 +236,11 @@ func _beat() -> void:
 func _choose(move: int) -> void:
 	if _rest or _closed or _phase != "copy":
 		return
+	_touched()
 	var word: String = GoatSteps.MOVES[move - 1]
 	if not _leading() and str(move) != _rows[_round][_mine.length()]:
-		_missed = true
-		_strip.queue_redraw()
-		_hint.text = "%s? Try the circled sign again." % word
+		_hint.text = "%s isn't the one. Try again, or press Show me again." % word
 		return
-	_missed = false
 	_mine += str(move)
 	_hint.text = "%s! She saw that." % word
 	_strip.queue_redraw()
@@ -248,6 +253,19 @@ func _choose(move: int) -> void:
 		_watch()
 	else:
 		_matched()
+
+## The player is still here. The host counts from the turn's start, so tell it too.
+func _touched() -> void:
+	_age = 0
+	if _pending and _ticket and _since_host >= HOLD_AGAIN:
+		_since_host = 0
+		FarmCommands.request(&"asterisk_start", [_slot, _day, _mode, _page_id])
+
+## The move whose sign shows in this place of the row, or 0 for a blank one.
+func _sign_at(i: int) -> int:
+	if _phase != "watch" and i < _mine.length():
+		return int(_mine[i])
+	return int(_rows[_round][i]) if _phase == "watch" and i < _shown else 0
 
 func _matched() -> void:
 	_time = 0
@@ -322,11 +340,7 @@ func _draw_signs() -> void:
 		var watch := _phase == "watch"
 		var hit := not watch and i < _mine.length()
 		var next := (watch and i == _shown - 1) or (_phase == "copy" and i == _mine.length())
-		var move := 0
-		if hit:
-			move = int(_mine[i])
-		elif (watch and i < _shown) or (_phase == "copy" and not _leading() and next and _missed):
-			move = int(row[i])
+		var move := _sign_at(i)
 		_strip.draw_circle(pos, r, COLORS[move - 1] if move else PaperPanel.off_fill(), true, -1, true)
 		_strip.draw_circle(pos, r, INK if next else NotebookPaper.RULE, false, 3 if next else 1, true)
 		if hit:
@@ -376,10 +390,13 @@ func _process(delta: float) -> void:
 		return
 	_rest = _rest and Pads.is_anything_down()
 	_age += delta
+	_since_host += delta
 	var who := GameState.local_player_id
 	if _lost and _ticket and _day == GameState.asterisk_says.get("day") and _slot in GameState.asterisk_says.done.get(who, []):
 		_finish(Winnings.LOST)
-	if _age >= GoatSteps.WAIT or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
+	if _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close(GoatSteps.LATER if _pending else "")
+	elif _age >= GoatSteps.WAIT:
+		close(IDLE if _pending else "")
 	elif _phase in ["watch", "matched"]:
 		_advance(delta)

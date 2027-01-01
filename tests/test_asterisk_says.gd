@@ -347,6 +347,8 @@ func test_panel() -> String:
 		if problem != "":
 			break
 	if problem == "":
+		problem = await _idle(root)
+	if problem == "":
 		problem = await _replies(root)
 		FarmCommands.guest = false
 		FarmCommands.remote = Callable()
@@ -449,8 +451,10 @@ func _buttons(page: TestPage, mode: int) -> String:
 		if not lead:
 			page.notes.clear()
 			input._press(page._keys.get_child(int(row[0]) % 3), "mouse")
-			if page._mine != "" or not page._missed:
+			if page._mine != "":
 				return "A miss advanced."
+			if page._sign_at(0) != 0 or "isn't the one. Try again" not in page._hint.text:
+				return "A miss showed the right sign: " + page._hint.text
 			if not page.notes.is_empty():
 				return "A miss played a move."
 			var looked := page._looks
@@ -478,6 +482,31 @@ func _buttons(page: TestPage, mode: int) -> String:
 			return "An extra tap lost the matched row."
 		page._process(3.2)
 	return "" if page._phase == "done" and "Husbandry XP" in page._hint.text and not page._sound.playing else "Failed or made noise."
+
+## Play test: the page closed 180 seconds after it opened, whatever the player was doing.
+func _idle(root: Window) -> String:
+	var input := Clicks.new()
+	MinigameSettings.set_mode(Mode.STANDARD)
+	GameState.asterisk_says = {}
+	var page := await _open(root, GameClock.get_day_index())
+	var said: Array[String] = []
+	page.done.connect(func(words: String) -> void: said.append(words))
+	page._process(0.1)
+	input._press(page._go, "key")
+	while page._phase == "watch":
+		page._process(2)
+	await root.get_tree().process_frame
+	var wrong := page._keys.get_child(int(page._rows[0][0]) % 3) as Button
+	for i: int in 3:
+		page._process(100)
+		if page._closed:
+			return "Closed on a player who was pressing."
+		GameState._asterisk_turns[ME].until = Time.get_ticks_msec() + 500
+		input._press(wrong, "mouse")
+		if GameState._asterisk_turns[ME].until < Time.get_ticks_msec() + 175000:
+			return "The host was not told to hold the turn."
+	page._process(GoatSteps.WAIT + 1)
+	return "" if page._closed and said == [AsteriskSaysUI.IDLE] and ME not in GameState._asterisk_turns else "Left alone, it should close and say why: %s" % str(said)
 
 func _replies(root: Window) -> String:
 	var input := Clicks.new()
