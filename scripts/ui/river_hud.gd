@@ -221,9 +221,14 @@ func _press_watch() -> void:
 	elif boat.gone == INF:
 		seconds = 0.0
 		await _send(RiverSpeedQuest.RICK_ROWS, false)
-	else:
+	elif not _too_late():
 		seconds = 0.0
 		running = true
+
+
+## The boat has passed the first post and nobody started this watch, so the time would be wrong.
+func _too_late() -> bool:
+	return not running and boat.gone != INF and boat.gone >= RiverSpeedQuest.first_post_s(_stage) + 1.0
 
 
 ## Leaving in the middle of a run ends it, so that the boat is free for the next one.
@@ -392,7 +397,7 @@ func _show() -> void:
 	if watches:
 		does = "watch_stop" if running else "ask_rick" if boat.gone == INF else "watch_start"
 	main_key.text = "%s  %s" % [Controls.prompt(&"interact"), RiverSpeedQuest.line(does)]
-	main_key.disabled = _busy or _leaving_s > 0.0 or (out and by_itself())
+	main_key.disabled = _busy or _leaving_s > 0.0 or (out and by_itself()) or (watches and _too_late())
 	turn_key.text = "%s  %s" % [Controls.prompt(&"get_out_in"), RiverSpeedQuest.line("turn")]
 	turn_key.disabled = not out or _turning_s > 0.0
 	away.text = "%s  %s" % [Controls.prompt(&"ui_cancel"), RiverSpeedQuest.line("put_away" if watches else "leave")]
@@ -405,7 +410,7 @@ func _job(out: bool) -> String:
 	if watches:
 		if boat.gone == INF:
 			return RiverSpeedQuest.line("watch_ready")
-		if running or boat.gone < RiverSpeedQuest.first_post_s(_stage) + 1.0:
+		if not _too_late():
 			var who: String = "Rick" if RiverSpeedQuest.rick_rows(_row()) else CoopUI.player_name(_row().by)
 			return RiverSpeedQuest.line("rows", {"who": who}) + " " + RiverSpeedQuest.line("watch_runs")
 		return RiverSpeedQuest.line("watch_late")

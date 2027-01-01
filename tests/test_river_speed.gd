@@ -527,6 +527,19 @@ func test_rick_rows_and_the_player_has_the_watch() -> String:
 		return "" if scene._river_pump_site.rill.visible and _stage() == "sums" else "Rick is not back at the pump.")
 
 
+## Starting the watch after the first post would only give a wrong time.
+func test_a_watch_started_late_is_refused() -> String:
+	return await _on_farm("down", func(_scene: Node, boat: RiverBoat) -> String:
+		await World.new()._stand(Q.STAND)
+		var hud: RiverHud = await _open(boat)
+		hud.press()
+		_run(boat, 0.1)
+		_run(boat, Q.first_post_s("down") + 1.5)
+		hud.press()
+		_run(boat, 0.1)
+		return "" if hud.main_key.disabled and not hud.running and hud._caption.text == PlayerText.glue(Q.line("watch_late")) else "It says %s." % hud._caption.text)
+
+
 ## A friend is at the oars: their name is shown, Rick's key is gone, and the friend may leave.
 func test_the_watch_follows_a_friends_boat() -> String:
 	return await _on_farm("down", func(_scene: Node, boat: RiverBoat) -> String:
