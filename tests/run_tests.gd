@@ -267,14 +267,17 @@ static func _stale_look_argument(args: PackedStringArray) -> String:
 	return ""
 
 
+## start_screen() adds the keys with a deferred call. Freeing them while that call was still
+## waiting crashed the engine in about half the runs, in whichever file came next. So first
+## let the call finish, then free them at once.
 func _drop_screen_keys() -> void:
 	var settings: GDScript = load("res://scripts/game_settings.gd") as GDScript
 	var keys: Variant = settings.get(&"_screen_keys")
 	if is_instance_valid(keys):
-		# Queued, so one still waiting to be added is added first.
-		(keys as Node).queue_free()
-		settings.set(&"_screen_keys", null)
-		await process_frame
+		if not (keys as Node).is_inside_tree():
+			await process_frame
+		(keys as Node).free()
+	settings.set(&"_screen_keys", null)
 
 
 ## Every setting back to a new player's, in files of the runner's own.
