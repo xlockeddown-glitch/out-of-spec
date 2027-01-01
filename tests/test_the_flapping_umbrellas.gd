@@ -157,7 +157,7 @@ func test_replays_are_free_and_say_what_happened() -> String:
 		var clock: float = GameClock.elapsed_days
 		for marks: Vector2i in [Vector2i(50, 50), Vector2i(50, 40), Vector2i(70, 30), Vector2i(50, 10), Vector2i(20, 0), Vector2i(60, 30)]:
 			var reply: Dictionary = farm.side_answer(ID, Q.value_of(marks))
-			if reply.ok or reply.line != Q.said_of(marks) or reply.line not in Q.card(farm.side_state[ID]).lines or farm.side_state[ID].stage != "marks":
+			if not reply.ok or reply.line != Q.said_of(marks) or reply.line not in Q.card(farm.side_state[ID]).lines or farm.side_state[ID].stage != "marks":
 				return "%s: %s." % [marks, reply]
 			if Q.marks_now(farm) != Vector2i(50, 50):
 				return "A replay should not move the umbrellas outside."
@@ -265,7 +265,15 @@ func _start() -> void:
 
 
 func test_the_real_way_through_it_with_e() -> String:
-	return await Ground.new()._on_the_farm(_by_hand, _start)
+	# The test window is tiny without a screen, so the mouse needs a real size to aim at.
+	var root: Window = Engine.get_main_loop().root
+	var held: Array = [root.size, root.content_scale_size]
+	root.size = Vector2i(1280, 720)
+	root.content_scale_size = GameSettings.units_for(root.size)
+	var why: String = await Ground.new()._on_the_farm(_by_hand, _start)
+	root.size = held[0]
+	root.content_scale_size = held[1]
+	return why
 
 
 func _by_hand(world: RefCounted, farm: Node) -> String:

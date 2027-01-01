@@ -222,7 +222,8 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 		var right: bool = verdict(marks_of(value)) == "right"
 		if right:
 			return {"right": true, "found": 0, "value": value, "stage": "fit", "line": said_of(marks_of(value))}
-		return {"right": false, "line": "", "hint": said_of(marks_of(value)), "hint_bit": HINT}
+		# A replay that goes wrong is no wrong answer: it takes no time, and the page stays.
+		return {"right": true, "found": HINT, "value": value, "stage": "marks", "line": said_of(marks_of(value))}
 	if absf(value - shake()) <= tune().off:
 		return {"right": true, "found": 0, "value": 0.0, "stage": "marks", "line": line("shake_right", _numbers())}
 	return {"right": false, "line": "", "hint": hint(value), "hint_bit": HINT}
