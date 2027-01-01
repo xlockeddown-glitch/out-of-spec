@@ -6,8 +6,14 @@ const COUNT := 4
 const GOAL := 5
 const WAIT := 180
 const OVER := "That breeze has passed."
+const AWAY := "You walked away from the pot. Its puffs will still be here if you come back today."
 const CART := "A cart is in the way."
 const CART_GRACE_MS := 1000
+const NEAREST_M := 2.5  # of a puff from its pot
+const FARTHEST_M := [4.5, 5.25, 6.0]  # from the start, and from skill level 10 and 25
+const APART_M := 2.5  # of a puff from the one before
+const AREA_M := 9.0  # farther from the pot than this, the player has walked away
+const TRIES := 30
 const Mode := MinigameSettings.Mode
 # Three corners of the crop plot and the vents by the dome. Each has its own
 # quadrant, so losing a place to a new building cannot move another pot.
@@ -27,18 +33,69 @@ static func deal(world: int, day: int, slot: int, level: int) -> Dictionary:
 		if face < 0:
 			rarity = tier
 			break
-	var wind := Vector2.RIGHT.rotated(ZoneDepth.draw(roll, 1, 4) * PI / 2).round()
-	var winds: Array[Vector2] = []
-	for i: int in GOAL:
-		if (level >= 10 and i == 2) or (level >= 25 and i == 4):
-			wind = -wind
-		winds.append(wind)
-	return {"winds": winds, "rarity": rarity, "gold": rarity in ["rare", "legendary"],
+	# The ground a pot needs to either side, whatever its puffs do.
+	var span := Vector2.RIGHT.rotated(ZoneDepth.draw(roll, 1, 4) * PI / 2).round() * 2.0
+	var row := {"span": span, "rarity": rarity, "gold": rarity in ["rare", "legendary"],
 		"shower": ZoneDepth.draw(roll, 2, 8) == 0}
+	return with_puffs(row, drift(world, day, slot, level, span, func(_p: Vector2) -> bool: return true))
 
-# Even steps face upwind. Odd steps bring the loaded paddle back to the pot.
+# Where each puff drifts to, from the pot. Every one has its own way and distance, and none comes
+# twice in a row to the same place. `open` says whether someone can walk straight there.
+static func drift(world: int, day: int, slot: int, level: int, span: Vector2, open: Callable) -> Array[Vector2]:
+	var roll := ZoneDepth.stream(world, "pollen_drift", slot, day)
+	var far: float = FARTHEST_M[int(level >= 10) + int(level >= 25)]
+	var puffs: Array[Vector2] = []
+	for i: int in GOAL:
+		# The pot's own ground is open to both sides if nothing else is.
+		var found := span if i > 0 and span.distance_to(puffs[-1]) >= 2.0 else -span
+		for n: int in TRIES:
+			var draw := (i * TRIES + n) * 2
+			var p := Vector2.RIGHT.rotated(ZoneDepth.draw(roll, draw, 360) * PI / 180) \
+				* lerpf(NEAREST_M, far, ZoneDepth.draw(roll, draw + 1, 101) * 0.01)
+			if (i == 0 or p.distance_to(puffs[-1]) >= APART_M) and open.call(p):
+				found = p
+				break
+		puffs.append(found)
+	return puffs
+
+# The host looks at the ground once, when a turn starts. What changes nearby later moves no puff.
+static func drift_here(farm: Node, at: Vector2, day: int, slot: int, level: int, span: Vector2) -> Array[Vector2]:
+	if _traffic.is_empty():
+		_lanes()
+	var paths := SurveyNails.paths(farm)
+	return drift(farm.world_seed, day, slot, level, span, func(p: Vector2) -> bool:
+		if Terrain.cell_at(at + p) in _traffic or not clear_of_cart_at(farm, at + p):
+			return false
+		var steps := ceili(p.length() / 0.5)
+		for i: int in steps + 1:
+			var spot := at + p * i / steps
+			if Terrain.cell_at(spot) not in paths or not OldShapes.open(farm, spot) or Terrain.water_depth_m(spot, true) > 0 \
+					or FarmBoulders.clear_of_rocks(spot, farm.world_seed) != spot:
+				return false
+		return true)
+
+static func with_puffs(row: Dictionary, puffs: Array) -> Dictionary:
+	row.puffs = puffs
+	return row
+
+# The host's answer holds plain numbers only, so each puff goes as its two measures.
+static func told(row: Dictionary) -> Array:
+	var out := []
+	for p: Vector2 in row.puffs:
+		out.append_array([p.x, p.y])
+	return out
+
+# The puffs in an answer, or nothing if they make no sense.
+static func heard(words: Variant) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if words is Array and words.size() == GOAL * 2 and words.all(func(n: Variant) -> bool: return n is float and absf(n) < AREA_M):
+		for i: int in GOAL:
+			out.append(Vector2(words[i * 2], words[i * 2 + 1]))
+	return out
+
+# Even steps walk out to a puff. Odd steps bring the loaded paddle back to the pot.
 static func goal(row: Dictionary, step: int) -> Vector2:
-	return Vector2.ZERO if step % 2 else row.winds[step / 2] * 2.0
+	return Vector2.ZERO if step % 2 else row.puffs[step / 2]
 
 static func delay(row: Dictionary, step: int, mode: int) -> float:
 	if mode == Mode.OFF:
@@ -52,7 +109,7 @@ static func aligned(row: Dictionary, step: int, mode: int, offset: Vector2, yaw:
 	if offset.distance_to(goal(row, step)) > reach:
 		return false
 	var facing := Vector2(-sin(yaw), -cos(yaw))
-	return step % 2 == 1 or facing.dot(row.winds[step / 2]) >= (0.65 if mode == Mode.SHARP else 0.4)
+	return step % 2 == 1 or facing.dot(row.puffs[step / 2].normalized()) >= (0.65 if mode == Mode.SHARP else 0.4)
 
 # Cell centers only. Keep out of every automatic trip, including departures
 # from the different parking positions in the bay.
@@ -134,14 +191,20 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 
 # Keep the ground search cached. A cart can cross either leg between two steps.
 static func clear_of_carts(farm: Node, at: Vector2, row: Dictionary) -> bool:
-	var half := goal(row, 0).abs() + Vector2.ONE * Walker.RADIUS_M
+	return _carts_clear(farm, at, row.span.abs() + Vector2.ONE * Walker.RADIUS_M)
+
+# A puff can lie outside the pot's own ground.
+static func clear_of_cart_at(farm: Node, point: Vector2) -> bool:
+	return _carts_clear(farm, point, Vector2.ONE * Walker.RADIUS_M)
+
+static func _carts_clear(farm: Node, at: Vector2, half: Vector2) -> bool:
 	for cart: Transform3D in farm._cart_places():
 		if GolfCart.depth(at, Vector2.RIGHT, half, GolfCart.flat(cart.origin), GolfCart.flat(cart.basis.x), GolfCart.flat(GolfCart.SIZE) * 0.5) > 0:
 			return false
 	return true
 
 static func cart_timed_out(farm: Node, turn: Dictionary) -> bool:
-	if clear_of_carts(farm, turn.at, turn.row):
+	if clear_of_carts(farm, turn.at, turn.row) and clear_of_cart_at(farm, turn.at + goal(turn.row, turn.answer.step)):
 		turn.erase("cart_since")
 		return false
 	var now := Time.get_ticks_msec()
@@ -159,7 +222,7 @@ static func _search(farm: Node, slot: int, day: int, moving := true) -> Vector2:
 	sites.append_array([SurveyNails.POST, SurveyNails.BOARD, LandMeasure.AIRLOCK, Vector2(21.2, 1.6), Vector2(-37, 18.6)])
 	var paths := SurveyNails.paths(farm)
 	var ground := FarmBorders.open_ground(farm.world_seed)
-	var span := goal(deal(farm.world_seed, day, slot, 1), 0)
+	var span: Vector2 = deal(farm.world_seed, day, slot, 1).span
 	var home := _home(farm.world_seed, day, slot) if moving else Vector2.INF
 	var shared: Array[Vector2] = []
 	var corner: Vector2 = CORNERS[slot]

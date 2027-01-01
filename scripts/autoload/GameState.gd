@@ -23027,7 +23027,8 @@ func _prune_knocks() -> void:
 		for who: String in turns.keys():
 			var turn: Dictionary = turns[who]
 			if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
-					or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at) \
+					or who in _walkers().rolling or who in _walkers().driving \
+					or not OldShapes.near(self, who, turn.at, PollenPuffs.AREA_M + 1.0 if is_same(turns, _pollen_turns) else Forage.REACH_M) \
 					or (is_same(turns, _pollen_turns) and PollenPuffs.cart_timed_out(self, turn)):
 				cancel_turn(who)
 
@@ -23226,7 +23227,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		var ticket := Time.get_ticks_usec()
 		var level := skill_level("agronomy", who)
 		var row := PollenPuffs.deal(world_seed, day, slot, level)
-		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": level, "step": 0}
+		PollenPuffs.with_puffs(row, PollenPuffs.drift_here(self, at, day, slot, level, row.span))
+		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": level, "step": 0, "puffs": PollenPuffs.told(row)}
 		_pollen_answers.erase(who)
 		_pollen_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket, "row": row,
 			"from": now + roundi(1000 * PollenPuffs.delay(row, 0, mode)), "until": deadline, "answer": answer}

@@ -99,10 +99,10 @@ static func valid(book: Variant, players: Array) -> bool:
 				return false
 	return true
 
-static func near(farm: Node, who: String, at: Vector2) -> bool:
+static func near(farm: Node, who: String, at: Vector2, reach_m: float = Forage.REACH_M) -> bool:
 	var walkers: Node = farm._walkers()
 	return farm.place_of(who) == ZonePresence.FARM and walkers.is_out_on_farm(who) and not walkers.is_in_area(who) \
-		and not walkers.is_riding(who) and who not in farm._beds().in_bed and ClaimCase.foot_of(farm, who).distance_to(at) <= Forage.REACH_M
+		and not walkers.is_riding(who) and who not in farm._beds().in_bed and ClaimCase.foot_of(farm, who).distance_to(at) <= reach_m
 
 static func open(farm: Node, at: Vector2) -> bool:
 	return Terrain.cell_at(at) not in farm.dug and not farm.forage_covered(at)
