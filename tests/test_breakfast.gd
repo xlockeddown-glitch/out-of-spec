@@ -27,7 +27,7 @@ func test_log_and_rate_come_from_the_same_two_counts() -> String:
 		return "The signals should be one sol apart."
 	if BreakfastCase.shortfall() != 2375.0 or BreakfastCase.gain() != 12.0:
 		return "The setting and the gain should have separate differences."
-	for part: String in ["2375 s", "39 min 35 s", "12 s", "135 parts per million"]:
+	for part: String in ["2375 s", "39 minutes 35 seconds", "12 s", "135 parts per million"]:
 		if not BreakfastCase.verdict().contains(part):
 			return "Missing from the working: " + part
 	for day: float in [2370.0, 2375.0, 2380.0]:

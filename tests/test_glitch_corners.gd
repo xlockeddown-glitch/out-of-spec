@@ -220,7 +220,7 @@ func test_the_words_name_the_probe_and_how_long() -> String:
 			return "Corners on a round one."
 		_overdue(farm, PROBE, 6)
 		for text: String in [farm.crop_status_text(CELL), farm.soil_probe_card(), Glitches.corners_note(farm, PROBE, DAY)]:
-			if not text.contains("Soil probe: overdue 6 d") or not text.to_lower().contains("corners") or text.contains("OFF SPEC"):
+			if not text.contains("Soil probe: overdue 6 days") or not text.to_lower().contains("corners") or text.contains("OFF SPEC"):
 				return "It reads: %s" % text
 		# A green sticker over the date hides nothing.
 		farm.certainty_state = CertaintyCase.begin(1)

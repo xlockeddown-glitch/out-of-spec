@@ -530,7 +530,7 @@ func test_the_four_stories_and_their_still_pictures() -> String:
 							"turn":
 								if at.is_equal_approx(picture.swimmer.transform) != still or escort_at.is_equal_approx(picture.escort.transform) != still:
 									return "Wrong motion at reduced effects %s." % still
-								if picture.captions.clock.text != ("4 min 12 s" if still else "2 min 06 s"):
+								if picture.captions.clock.text != ("4:12" if still else "2:06"):
 									return "Wrong stopwatch on the turn."
 						if cue == "sign" and picture.captions.clock.text != "4 min 12 s":
 							return "Wrong finish time."

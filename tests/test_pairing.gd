@@ -292,7 +292,7 @@ func test_the_steps_in_order() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		_set_error(farm, GameState.HYGROMETER_ID, 0.0)
 		_set_error(farm, GameState.THERMOMETER_ID, 0.0)
-		if _start(farm) != "" or farm.pairing_state["stage"] != Pairing.COURTING or Pairing.progress_text(farm) != "Mating, 6 h left":
+		if _start(farm) != "" or farm.pairing_state["stage"] != Pairing.COURTING or Pairing.progress_text(farm) != "Mating, 6 hours left":
 			return "They court first: %s, '%s'." % [farm.pairing_state["stage"], Pairing.progress_text(farm)]
 		var steps: Array = [[0.2, Pairing.COURTING, "Mating, 2 h left", "on loan from another keeper"], [0.1, Pairing.GRAVID, "Laying in 2.7 d", "on his way home"],
 			[2.6, Pairing.GRAVID, "Laying in 0.1 d", ""], [0.2, Pairing.SAC, "Hatching in 1.9 d", "has laid"], [0.8, Pairing.SAC, "Hatching in 1.1 d", ""],
@@ -392,7 +392,7 @@ func test_the_next_calibration_says_what_the_as_found_error_was() -> String:
 			return "The thermometer has nothing to do with it."
 		farm.get_sensor("humidity_generator").error = 0.0
 		farm.calibrate(GameState.HYGROMETER_ID, HOST)
-		if not _said(farm, "The hygrometer's as-found error was +2.20 percentage points (U = 0.82, k = 2). It drifts about 0.30 a day, so it was nearer +2.10 percentage points when she gave up, 0.3 d ago. While it read 68.0 %, the air got to about 65.9 %. Her eggs needed (65.9 to 70.1) %."):
+		if not _said(farm, "The hygrometer's as-found error was +2.20 percentage points (U = 0.82, k = 2). It drifts about 0.30 a day, so it was nearer +2.10 percentage points when she gave up, 0.3 days ago. While it read 68.0 %, the air got to about 65.9 %. Her eggs needed (65.9 to 70.1) %."):
 			return "The as-found error explains it: %s." % [farm.phone_log.slice(-3)]
 		if _said(farm, "doesn't explain it") or not farm.pairing_state["suspect"].is_empty():
 			return "It is explained, once."
@@ -412,7 +412,7 @@ func test_a_late_calibration_takes_off_the_drift_since_the_loss() -> String:
 		_pass(farm, 9.0)
 		farm.get_sensor("humidity_generator").error = 0.0
 		farm.calibrate(GameState.HYGROMETER_ID, HOST)
-		if not _said(farm, "as-found error was +4.90 percentage points") or not _said(farm, "nearer +2.10 percentage points when she gave up, 9.3 d ago"):
+		if not _said(farm, "as-found error was +4.90 percentage points") or not _said(farm, "nearer +2.10 percentage points when she gave up, 9.3 days ago"):
 			return "The error then, not the error now: %s." % [farm.phone_log.slice(-3)]
 		if not _said(farm, "the air got to about 65.9 %") or _said(farm, "doesn't explain it"):
 			return "She gave up when the air reached the edge: %s." % [farm.phone_log.slice(-3)]

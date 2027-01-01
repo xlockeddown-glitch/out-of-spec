@@ -159,7 +159,7 @@ func _saved() -> void:
 	var paid := C.paid(GameState.crockery, GameState.local_player_id, day)
 	if item in paid and fixed.size() < 6 and is_inside_tree() and not is_queued_for_deletion():
 		clink.play()
-		_finish(paid[item])
+		_finish(paid[item], {"ok": true} if busy else null) # Still asking is not lost.
 
 func _finish(grade: int, reply: Variant = null) -> void:
 	fixed.assign(range(6))

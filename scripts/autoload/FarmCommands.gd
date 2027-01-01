@@ -702,11 +702,19 @@ func _execute(player_id: String, action: StringName, arguments: Array) -> Varian
 	elif shovel and action == &"dig":
 		result = _farm()._dig(arguments[0], player_id, false)
 	else:
+		if str(action).ends_with("_start"): # A new round has its own winnings.
+			_got.erase("%s/%s" % [player_id, str(action).replace("_start", "_finish")])
 		var held: Dictionary = Winnings.held(_farm(), player_id) if action in Winnings.FINISHES else {}
 		result = (self if action in DONE_HERE else _farm()).callv(action, passed)
 		# Counted before the quests look: what they pay is theirs to tell.
 		if not held.is_empty() and result is Dictionary and result.get("ok", false):
-			_got["%s/%s" % [player_id, action]] = [sent_as, Winnings.since(_farm(), player_id, held)]
+			var key: String = "%s/%s" % [player_id, action]
+			var more: Dictionary = Winnings.since(_farm(), player_id, held)
+			var before: Array = _got.get(key, [])
+			# A finish asked again is answered from the farm's receipt and pays nothing more,
+			# so what the first answer gave still stands.
+			if not more.is_empty() or before.is_empty() or before[0] != sent_as:
+				_got[key] = [sent_as, more]
 	if action == &"skip_first":
 		return result
 	if action in [&"npc_joke", &"snow_start", &"snow_cancel", &"snow_remove", &"drive_cart", &"buy_cart", &"mug_start", &"egg_start", &"frost_start", &"core_start", &"asterisk_start", &"display_start", &"grit_start", &"radio_start", &"rabbit_start", &"tortoise_start", &"dew_start", &"pollen_start", &"pollen_step", &"bath_start", &"bath_rub", &"wash_start", &"wobble_start", &"wobble_step", &"wobble_help", &"puff_start", &"knock_start", &"shape_start", &"mug_cancel", &"egg_cancel", &"frost_cancel", &"core_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"puff_sail", &"puff_help", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"marble_start", &"marble_cancel", &"marble_finish", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):

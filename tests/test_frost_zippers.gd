@@ -359,7 +359,7 @@ func test_page() -> String:
 		host.hold = mode >= 4
 		host.wait_for = &"frost_finish" if mode == 7 else &"frost_start"
 		host.sent.clear()
-		host.replies = [null, {"ok": false, "reason": "A moment."}, {"ok": true, "ticket": 77, "xp": 10}]
+		host.replies = [null, {"ok": false, "reason": "A moment."}, {"ok": true, "ticket": 77, "xp": 10, "got": {"xp": {"scavenging": 10}}}]
 		MinigameSettings.set_mode(mode % 4)
 		GameSettings.set_reduced_effects(mode == 1)
 		var page := await _open_page(root, [21, 1, 7, 3][mode % 4])
