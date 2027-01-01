@@ -18,16 +18,15 @@ static func _banks_for(ground: FarmBorders.Taken) -> Array[Array]:
 	_banks = [[], [], []]
 	var traffic: Dictionary[Vector2i, bool] = {}
 	for id: String in NpcRounds.ids():
-		var points := NpcRounds.route_points(id)
+		var points := FirstDome.route(id)
 		for i: int in points.size():
 			if points[i].zone == "farm" and points[i-1].zone == "farm":
 				SurfaceScatter._mark_lane(traffic, points[i-1].at, points[i].at, 3.0)
 	# Every rover leg lies inside the outline of all stops and turning points.
 	var corners := PackedVector2Array()
-	for box: PackedVector2Array in RoverAutopilot.solid_outlines():
+	for box: PackedVector2Array in FirstDome.outlines():
 		corners.append_array(box)
-	for id: String in RoverAutopilot.stop_ids():
-		var stop := RoverAutopilot.stop_position(id)
+	for stop: Vector3 in FirstDome.stops():
 		corners.append(Vector2(stop.x, stop.z))
 	var hull := Geometry2D.convex_hull(corners)
 	for i: int in range(1, hull.size()):

@@ -2,10 +2,11 @@ extends "res://tests/coop_farm.gd"
 
 signal finish_answer(reply: Dictionary)
 
+const FirstMug := preload("res://tests/helpers/first_mug.gd")
 const ME := GameState.HOST_PLAYER_ID
 # Before the nests, including trays, one hash per seed of all twenty daily layouts and the three scatters.
 # One hash per world seed (the last is 384), each on that seed's own hill rocks (slice 1104).
-const BEFORE := [3971220754, 927414948, 1510122835, 1285730004, 1701258979, 3868672210, 1817506456, 2766428392, 513598257, 416150657, 292729248, 2529585498, 1333508757, 1032700813, 534507827, 1490813599, 2168685057, 1256201512, 728114185, 274207504, 1927482956, 1854406071, 3371402728, 3430198556, 3341353933, 3279294026, 2609581289, 827777311, 2183457776, 586149124, 3897607177, 3890383465, 1390348340, 3915570103, 3075702386, 1835051942, 2603832908, 2175372232, 3426606604, 2206072805]
+const BEFORE := [3560977745, 1063114555, 2166642269, 2540021945, 1686343239, 3308054501, 3704203091, 3276841622, 2525399905, 4214873866, 3785643250, 1078204810, 3082525845, 4176704902, 2857370889, 4260765540, 3505524096, 730169010, 560954263, 2383490006, 316811606, 680165394, 2987415123, 1651692839, 3775044262, 3284435034, 3524678984, 4279314438, 1533707938, 2305942050, 1932843495, 2975497153, 3151951745, 4192735088, 4066414065, 1937902864, 2282968401, 1616187850, 746617938, 1454659550]
 
 func _routes() -> Dictionary:
 	var lanes: Array = []
@@ -58,10 +59,11 @@ func test_routes() -> String:
 func _layout(world: int, day: int) -> Array:
 	return [Forage.layout(world, day), Forage.layout(world, day, true)] + _stops(world, day)
 
-# The older stops of a day, without the forage finds.
+# The older stops of a day, without the forage finds. The mug stand by the lab's door moved with the door (slice 1239),
+# so its first place is counted: nothing but that stand may have moved.
 func _stops(world: int, day: int) -> Array:
 	return [OldShapes.sites(world, day), SurveyNails.spots(GameState, day), KnockStones.spots(world, day),
-		range(4).map(func(i: int) -> Vector2: return MugTrays.place(GameState, i, day))]
+		range(4).map(func(i: int) -> Vector2: return FirstMug.place(world, day) if i == 0 else MugTrays.place(GameState, i, day))]
 
 func _scatter(world: int) -> Array:
 	return [BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.layout(world)]

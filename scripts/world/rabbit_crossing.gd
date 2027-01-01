@@ -12,16 +12,14 @@ static var _lanes := PackedVector2Array()
 # Every automatic leg lies inside the outline of its stops and possible corners.
 static func clear_route(at: Vector2) -> bool:
 	if _lanes.is_empty():
-		RoverAutopilot._prepare()
-		var points := RoverAutopilot._nodes.duplicate()
-		for id: String in RoverAutopilot.stop_ids():
-			var stop := RoverAutopilot.stop_position(id)
+		var points := FirstDome.nodes().duplicate()
+		for stop: Vector3 in FirstDome.stops():
 			points.append(Vector2(stop.x, stop.z))
 		_lanes = Geometry2D.convex_hull(points)
 		for i: int in range(1, _lanes.size()):
 			_walks.append([_lanes[i - 1], _lanes[i]])
 		for id: String in NpcRounds.ids():
-			var route := NpcRounds.route_points(id)
+			var route := FirstDome.route(id)
 			for i: int in route.size():
 				if route[i].zone == "farm" and route[i - 1].zone == "farm":
 					_walks.append([route[i].at, route[i - 1].at])

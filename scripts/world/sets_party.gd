@@ -66,7 +66,7 @@ static func spot(farm: Node) -> Vector2:
 static func _free(farm: Node, at: Vector2) -> bool:
 	for x: float in [-ROOM_M, 0.0, ROOM_M]:
 		for y: float in [-1.0, 0.0, 0.7]:
-			if not OldShapes.open(farm, at + Vector2(x, y)):
+			if not OldShapes.bare_ground(farm, at + Vector2(x, y)):
 				return false
 	return true
 

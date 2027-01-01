@@ -1,6 +1,8 @@
 class_name MugTrays
 extends RefCounted
 
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
+
 # The whole stand fits inside one soil cell. The two eastern spares by the
 # tin are only available on farms where RockC rolled somewhere else.
 const POINTS := [
@@ -35,12 +37,18 @@ static func place(farm: Node, tray: int, day: int) -> Vector2:
 static func _pick(farm: Node, tray: int, day: int) -> Vector2:
 	var sites := _sites(farm.world_seed, day) + SurveyNails.spots(farm, day)
 	var paths := SurveyNails.paths(farm)
-	for at: Vector2 in POINTS[tray]:
+	var free: Array = POINTS[tray].filter(func(at: Vector2) -> bool:
 		var cell := Terrain.cell_at(at)
-		if cell in paths and OldShapes.open(farm, at) and not WellRig.on_pad(farm.well_state, cell) \
-				and not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) <= GAP_M):
-			return at
-	return Vector2.INF
+		return cell in paths and OldShapes.bare_ground(farm, at) and not WellRig.on_pad(farm.well_state, cell) \
+				and not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) <= GAP_M))
+	if tray == 0:
+		# This stand moved when the lab dome grew, and the other small games were dealt without it.
+		# It gives way to one that is already there, and only stands close to it if all its places are taken.
+		var games := PollenPuffs.dealt(farm.world_seed, day)
+		for at: Vector2 in free:
+			if not FarmSpots.near(games, at, FarmSpots.APART_M):
+				return at
+	return Vector2.INF if free.is_empty() else free[0]
 
 # Send the case and exact stand. The pose can arrive before the farm.
 static func pose_id(turn: Dictionary) -> String:

@@ -1,10 +1,12 @@
 extends RefCounted
 
 const TREE := Vector2(29, 7)
-## Where it stood before the dome grew (slice 1239). Ore is still drawn round that cell.
+## Where it stood before the dome grew (slice 1239). Ore and the night's lights are still drawn round it.
 const FIRST_TREE := Vector2(25, 7)
 const REACH: float = 1.6
 const SHELF: float = 2.5
+## No light comes nearer the tree than this.
+const TREE_GAP_M: float = 6.0
 const ALL: int = 31
 const LIMIT: int = 10000000
 const STEPS: Array[int] = [1, 10, 25, 50, 100]
@@ -98,7 +100,9 @@ static func _pick(farm: Node, day: int) -> Array[Vector2]:
 	var ground := FarmBorders.open_ground(farm.world_seed)
 	var walk := reachable(farm, ground)
 	var layout := Forage.layout(farm.world_seed, day)
-	var home: Vector2 = shelf(farm)
+	# Dealt round the tree's first place, so no night's lights moved when the tree did.
+	var home: Vector2 = OTHER_TREE if farm.forage_covered(FIRST_TREE) else FIRST_TREE
+	var tree: Vector2 = shelf(farm)
 	# No light on one of Lin's stands: two prompts would share one ring.
 	var stands := LinsDisplay.spots(farm.world_seed, day)
 	var roll: int = ZoneDepth.stream(farm.world_seed, "glow", 0, day)
@@ -107,29 +111,41 @@ static func _pick(farm: Node, day: int) -> Array[Vector2]:
 	var seen := PackedByteArray()
 	seen.resize(CELLS)
 	var picks: Array[Vector2] = []
+	var find := func(slot: int, limit: float, others: Array[Vector2], clear: Vector2) -> Vector2:
+		var start: int = ZoneDepth.draw(roll, slot, CELLS)
+		for attempt: int in CELLS:
+			var index: int = (start + attempt * 1931) % CELLS
+			var at := Vector2(index % 116 * 2 - 115, index / 116 * 2 - 115)
+			var away: float = at.distance_to(home)
+			if away < TREE_GAP_M or away > limit or seen[index] == 2 or not _apart(others, at) or at.distance_to(clear) < TREE_GAP_M \
+					or stands.any(func(p: Vector2) -> bool: return p.distance_to(at) < REACH):
+				continue
+			if seen[index] == 0:
+				var fine: bool = Terrain.cell_at(at) in walk and Forage._free(at, ground, layout.finds, layout.homes) \
+					and not farm.forage_covered(at) and not DrawnPaths.on_drawn_path(at, 1)
+				seen[index] = 1 if fine else 2
+				if not fine:
+					continue
+			return at
+		return Vector2.INF
 	for limit: float in RANGES:
 		# Lights already found nearer stay; only the missing ones look farther out.
 		for slot: int in range(picks.size(), 5):
-			var start: int = ZoneDepth.draw(roll, slot, CELLS)
-			for attempt: int in CELLS:
-				var index: int = (start + attempt * 1931) % CELLS
-				var at := Vector2(index % 116 * 2 - 115, index / 116 * 2 - 115)
-				var away: float = at.distance_to(home)
-				if away < 6 or away > limit or seen[index] == 2 or not _apart(picks, at) \
-						or stands.any(func(p: Vector2) -> bool: return p.distance_to(at) < REACH):
-					continue
-				if seen[index] == 0:
-					var fine: bool = Terrain.cell_at(at) in walk and Forage._free(at, ground, layout.finds, layout.homes) \
-						and not farm.forage_covered(at) and not DrawnPaths.on_drawn_path(at, 1)
-					seen[index] = 1 if fine else 2
-					if not fine:
-						continue
-				picks.append(at)
+			var at: Vector2 = find.call(slot, limit, picks, home)
+			if not at.is_finite():
 				break
-			if picks.size() <= slot:
-				break
+			picks.append(at)
 		if picks.size() == 5:
 			break
+	# Only a light the tree now stands beside looks for another place. The others keep theirs.
+	for slot: int in picks.size():
+		if picks[slot].distance_to(tree) >= TREE_GAP_M:
+			continue
+		for limit: float in RANGES:
+			var at: Vector2 = find.call(slot, limit, picks, tree)
+			if at.is_finite():
+				picks[slot] = at
+				break
 	return picks
 
 static func done(farm: Node, who: String, day: int) -> int:

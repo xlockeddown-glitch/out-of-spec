@@ -186,3 +186,58 @@ func test_no_boulder_lies_on_the_jar_tree() -> String:
 		why += "The tree moved on a farm with no boulder there."
 	farm.free()
 	return why
+
+
+## The coffee truck's whole body, all the way round its line, and everybody's place at its stops.
+func test_the_coffee_truck_drives_clear_of_it() -> String:
+	var loop: PackedVector2Array = CoffeeTruck.loop_points()
+	var porch: PackedVector2Array = LabDome.porch(0.0)
+	for i: int in loop.size():
+		var way: Vector2 = loop[i].direction_to(loop[(i + 1) % loop.size()])
+		var body: PackedVector2Array = CoffeeTruck.box_corners(loop[i], atan2(way.x, way.y))
+		for k: int in body.size():
+			var end: Vector2 = body[(k + 1) % body.size()]
+			var gap: float = LabDome.CENTER.distance_to(Geometry2D.get_closest_point_to_segment(LabDome.CENTER, body[k], end)) - LabDome.R
+			for n: int in porch.size():
+				var near: PackedVector2Array = Geometry2D.get_closest_points_between_segments(body[k], end, porch[n], porch[(n + 1) % porch.size()])
+				gap = minf(gap, near[0].distance_to(near[1]))
+			if gap < 3.0:
+				return "At %s the truck is %.1f m from the wall." % [loop[i], gap]
+	for stop: Dictionary in CoffeeTruck.stops():
+		for at: Vector2 in [stop.at, stop.hatch, stop.post]:
+			if at.is_finite() and LabDome.CENTER.distance_to(at) < LabDome.R + 15.0:
+				return "People at %s stand by the dome." % stop.id
+	return ""
+
+
+## The bigger dome takes no ground that a find, a home, a stone or a small game was dealt to, so none had to move.
+func test_nothing_was_dealt_to_its_ground() -> String:
+	var held: int = GameState.world_seed
+	var why: String = ""
+	for world: int in [0, 31, 384]:
+		GameState.world_seed = world
+		var bare: Node = FirstDome.bare(world)
+		var places: Array[Vector2] = []
+		for stone: Variant in FarmBorders.open_ground(world).border_stones:
+			places.append(stone.at if stone is Dictionary else Vector2(stone.x, stone.y))
+		if places.is_empty():
+			why = "Farm %d has no border stones to check." % world
+		for day: int in 8:
+			var layout: Dictionary = Forage.layout(world, day)
+			for row: Dictionary in layout.finds:
+				places.append(row.at)
+			for i: int in EggRuns.COUNT:
+				places.append(EggRuns.place(bare, i, day))
+			for i: int in MugTrays.COUNT:
+				places.append(MugTrays.place(bare, i, day))
+			for i: int in PollenPuffs.COUNT:
+				places.append(PollenPuffs.place(bare, i, day))
+			for i: int in KnockStones.COUNT:
+				places.append(KnockStones.place(bare, i, day))
+			places.append_array(SurveyNails.spots(bare, day))
+		for at: Vector2 in places:
+			if at.is_finite() and FirstDome.at_the_dome(at, 0.1):
+				why = "Something was dealt to %s on farm %d." % [at, world]
+		bare.free()
+	GameState.world_seed = held
+	return why

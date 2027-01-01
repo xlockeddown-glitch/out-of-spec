@@ -149,7 +149,7 @@ static func keep_clear(world_seed: int, ways: bool = true) -> Dictionary[Vector2
 	SurfaceScatter._mark_box(out, Vector2.ZERO, Vector2.ONE * (BiomeData.PLOT_HALF_M + 1.0))
 	for id: StringName in BiomeData.ids():
 		SurfaceScatter._mark_box(out, BiomeData.marker(id), Vector2.ONE * (BiomeData.PAD_HALF_M + 1.0))
-	for box: Vector4 in BiomeData.spots(world_seed):
+	for box: Vector4 in BiomeData.first_spots(world_seed):
 		SurfaceScatter._mark_box(out, Vector2(box.x, box.y), Vector2(box.z, box.w))
 	for places: Dictionary in [FarmYard.landmark_footprints(), MaybeShed.landmark_footprints(), ClaimPatch.landmark_footprints(),
 			RiverPumpSite.landmark_footprints(), SurveyPins.landmark_footprints(), GroundfallCamp.landmark_footprints(),

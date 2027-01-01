@@ -171,6 +171,27 @@ static func _prepare() -> void:
 		return
 	var shapes: Array[Array] = SOLID_BOXES.duplicate()
 	shapes.append([DOME_AT, Vector2(-1.0, DOME_R), 0.0])
+	_lay_out(shapes)
+
+
+## Runs `work` as if `solids` stood on the farm, then puts the real ones back.
+static func among(solids: Array[Array], work: Callable) -> void:
+	var kept := [_raw, _snug, _grown, _nodes, _dist]
+	_raw = []
+	_snug = []
+	_grown = []
+	_nodes = PackedVector2Array()
+	_dist = PackedFloat64Array()
+	_lay_out(solids)
+	work.call()
+	_raw = kept[0]
+	_snug = kept[1]
+	_grown = kept[2]
+	_nodes = kept[3]
+	_dist = kept[4]
+
+
+static func _lay_out(shapes: Array[Array]) -> void:
 	for shape: Array in shapes:
 		_raw.append(_outline(shape[0], shape[1], shape[2], 0.0))
 		_snug.append(_outline(shape[0], shape[1], shape[2], SNUG_M))

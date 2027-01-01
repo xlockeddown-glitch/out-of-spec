@@ -12,30 +12,12 @@ static var _traffic: Array[Array] = []
 # Keep the whole walk clear, including the last leg back to the first stop.
 static func _routes() -> void:
 	for id: String in NpcRounds.ids():
-		var route := NpcRounds.route_points(id)
+		var route := FirstDome.route(id)
 		for i: int in route.size():
 			if route[i].zone == NpcRounds.FARM and route[i - 1].zone == NpcRounds.FARM:
 				_traffic.append([route[i - 1].at, route[i].at, 3.0])
-	var stops: Array[Vector3] = []
-	for id: String in RoverAutopilot.stop_ids():
-		stops.append(RoverAutopilot.stop_position(id))
-	# Include starts along the parking strip at Bram's bay.
-	for x: float in [14.9, 16.0, 17.0, 19.0, 21.0]:
-		for z: float in [-3.0, -2.0, -1.0]:
-			stops.append(Vector3(x, 0.05, z))
-	for start: Vector3 in stops:
-		for goal: Vector3 in stops:
-			var here := start
-			for hop: int in 12:
-				var next := RoverAutopilot.waypoint(here, goal)
-				if here.is_equal_approx(next):
-					break
-				var leg := [Vector2(here.x, here.z), Vector2(next.x, next.z), Terrain.ROVER_HALF_WIDTH_M + RADIUS]
-				if leg not in _traffic:
-					_traffic.append(leg)
-				if next.is_equal_approx(goal):
-					break
-				here = next
+	for leg: Array in FirstDome.legs():
+		_traffic.append([leg[0], leg[1], Terrain.ROVER_HALF_WIDTH_M + RADIUS])
 
 static func _clear(at: Vector2) -> bool:
 	for leg: Array in _traffic:
@@ -54,7 +36,7 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	free.assign(FarmSpots.open(world, day).filter(func(at: Vector2) -> bool: return _clear(at)))
 	# Favor the shady side of the lab and the cave approaches. A remote
 	# spare carries its own condenser elbow. Deal all mains before spares.
-	var anchors: Array[Vector2] = [RoverAutopilot.DOME_AT + Vector2.UP * RoverAutopilot.DOME_R]
+	var anchors: Array[Vector2] = [FirstDome.CENTER + Vector2.UP * FirstDome.R]
 	for pad: Vector3 in [GameState.MINE_PAD, GameState.AQUIFER_PAD, GameState.ICE_PAD]:
 		anchors.append(Vector2(pad.x, pad.z))
 	var roll := ZoneDepth.stream(world, "rime", 0, day)

@@ -247,7 +247,7 @@ static func _fixed_for_driving() -> Dictionary[Vector2i, bool]:
 static func _layout_cells(world_seed: int) -> Dictionary[Vector2i, bool]:
 	if _layout_seed != world_seed or _layout_clear.is_empty():
 		var blocked: Dictionary[Vector2i, bool] = {}
-		for box: Vector4 in BiomeData.spots(world_seed):
+		for box: Vector4 in BiomeData.first_spots(world_seed):
 			_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
 		for plant: HillDressing.Placed in LandingDressing.plants(world_seed):
 			_mark_box(blocked, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())

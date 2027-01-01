@@ -126,12 +126,16 @@ const SCENE_SPOTS: Array[Vector4] = [
 
 ## The rows that were different before the dome grew (slice 1239): that box to its box then. A farm's
 ## boulders and ore are still drawn round those, so that nothing moves on a farm already saved.
-static func first_spots(world_seed: int) -> Array[Vector4]:
-	var out: Array[Vector4] = spots(world_seed)
+static func first_scene() -> Array[Vector4]:
+	var out: Array[Vector4] = SCENE_SPOTS.duplicate()
 	out[1] = Vector4(18.5, 7, 5.5, 5.5)
 	out[2] = Vector4(21.5, 10.2, 2.0, 2.0)
 	out[out.find(Vector4(27.5, 11.3, 1.0, 1.0))] = Vector4(20, 13, 1.0, 1.0)
 	return out
+
+
+static func first_spots(world_seed: int) -> Array[Vector4]:
+	return first_scene() + spots(world_seed).slice(SCENE_SPOTS.size())
 
 static var _cache: Array[Dictionary] = []
 static var _loaded: bool = false

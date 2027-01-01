@@ -15,25 +15,12 @@ static func _lanes() -> void:
 	_traffic = BigScatter.lane_cells(1.0)
 	_traffic.merge(BigScatter.branch_cells(1.0))
 	for id: String in NpcRounds.ids():
-		var points := NpcRounds.route_points(id)
+		var points := FirstDome.route(id)
 		for i: int in points.size():
 			if points[i].zone == "farm" and points[i-1].zone == "farm":
 				BigScatter._mark_strip(_traffic, points[i].at, points[i-1].at, 3.1)
-	var stops: Array[Vector3] = []
-	for id: String in RoverAutopilot.stop_ids():
-		stops.append(RoverAutopilot.stop_position(id))
-	for x: float in [14.9, 16.0, 17.0, 19.0, 21.0]:
-		for z: float in [-3.0, -2.0, -1.0]:
-			stops.append(Vector3(x, 0.05, z))
-	for start: Vector3 in stops:
-		for goal: Vector3 in stops:
-			var here := start
-			for hop: int in 12:
-				var next := RoverAutopilot.waypoint(here, goal)
-				BigScatter._mark_strip(_traffic, Vector2(here.x, here.z), Vector2(next.x, next.z), Terrain.ROVER_HALF_WIDTH_M + 1.0)
-				here = next
-				if here.is_equal_approx(goal):
-					break
+	for leg: Array in FirstDome.legs():
+		BigScatter._mark_strip(_traffic, leg[0], leg[1], Terrain.ROVER_HALF_WIDTH_M + 1.0)
 
 # Try a window first, then the irrigation lines out from the dome. Deal two
 # rounds of spares before looking at any player work, so only its own tray moves.
@@ -45,8 +32,7 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	var ground := FarmBorders.open_ground(world)
 	var roll := ZoneDepth.stream(world, "trays", 0, day)
 	var taken := FarmSpots.fixed(world, day)
-	var bare: Node = GameState.get_script().new()
-	bare.world_seed = world
+	var bare := FirstDome.bare(world)
 	var paths := SurveyNails.paths(bare)
 	bare.free()
 	var deck: Array[Vector2] = []

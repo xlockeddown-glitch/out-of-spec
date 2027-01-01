@@ -1,6 +1,6 @@
 class_name HonestyTin
 extends Inspectable
-## Bram's honesty tin and its sign, on open ground about 6.7 m south of his fuel stand while he is away from his bay (slice 463). It is not beside the stand: the farm camera looks from the south-east, so anywhere within 4 m of the stand has the stand or RockC in front of the tin, or the drive, a road or a trail under it.
+## Bram's honesty tin and its sign, on open ground just north-west of his bay while he is away from it (slice 463). It is not beside the stand: the farm camera looks from the south-east, so there the stand, RockC or the lab dome is in front of the tin, or the drive, a road or a trail is under it. Until slice 1239 it stood south of the stand, which the bigger dome now hides (FirstDome.TIN_AT).
 ## His trade works without him: this only says so. No CR goes through it.
 ##
 ## Scenery: no body, nothing saved or sent. Host and guest both read it off the figure's own place
@@ -8,12 +8,12 @@ extends Inspectable
 
 const TABLE: StringName = &"honesty_tin"
 const BRAM: String = "bram"
-## The tin, south of the stand where the farm camera sees it clear, off the bay's drive, every road and trail, the
+## The tin, by the bay's far corner where the farm camera sees it clear, off the bay's drive, every road and trail, the
 ## autopilot's lanes round the stand and Bram's rounds. The sign stands 0.95 m from it (this offset is turned by the tin's yaw).
-const AT := Vector2(21.2, 1.6)
+const AT := Vector2(10.25, -7.5)
 const SIGN_AT := Vector3(0.672, 0.0, 0.672)
 ## The ground both stand on.
-const FOOTPRINT := Rect2(19.70, 0.50, 1.95, 1.6)
+const FOOTPRINT := Rect2(8.75, -8.60, 1.95, 1.6)
 ## This near his stop he is at his bay: a rover in the way moves him up to SIDE_MAX_M aside.
 const AT_BAY_M: float = NpcRounds.SIDE_MAX_M + 1.0
 const REFRESH_S: float = 1.0

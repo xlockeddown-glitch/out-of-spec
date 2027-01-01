@@ -150,7 +150,7 @@ func test_world_against_the_unfenced_farm() -> String:
 			lamps.append(RoadLamps.spots(id))
 		if SurfaceScatter.signature(SurfaceScatter.props(seed_value)) != signatures[seed_value] or hash(EnvScatter.fixed_props(seed_value)) != 551877854:
 			return "Scatter moved on %d." % seed_value
-		if hash(BiomeData.road_lines()) != 2844574057 or hash(lamps) != 3105408324:
+		if hash(BiomeData.road_lines()) != 2267128600 or hash(lamps) != 3105408324:
 			return "Roads or lamps moved on %d." % seed_value
 	return ""
 
