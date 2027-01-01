@@ -271,14 +271,15 @@ Built mostly from things that exist or are already designed in `docs/design/equi
 | 35 | Second robot; a second OIRM contract | first contract complete (for the contract) | designed / exists |
 | 40 | Tier 3 standards (HB-700, LS-8.5, Rb-2D) | traceable lab, certified Tier 2 | exists |
 | 42 | CALIBRATE card | | designed |
+| 43 | Robot paint and nameplates | | built (cosmetic) |
 | 45 | Large lab (8 areas); Accredited jobs | 1 500 CR, 8 ore; Accredited | exists |
 | 48 | The relay dish azimuth and the Gossamer link | Orbital Silk-Spinner reticle silk (`story.md`) | built (quest + 20 % lag cut; Loom panel left out) |
+| 50 | Third robot | | built |
 | 52 | The master audit can be asked for | Trusted, 3 clean audits in a row | built (two-morning audit, Jig-3 beat, lab quest + bench button) |
 | 56 | The intrinsic silk standard contract | master audit passed | built (lab quest + conservatory chain root) |
+| 58 | Fourth robot, and any after it | | built |
 | 60 | The Larder (design proposal: `docs/design/larder.md`) | | NEW |
-| 65 | Third robot; job board shows 5 jobs | | NEW |
-| 68 | Fourth robot | | NEW |
-| 85 | Robot paint and nameplates | | built (cosmetic) |
+| 65 | Job board shows 5 jobs | | NEW |
 | 92 | A plaque for the wall: "HALFWAY THERE" | | built (cosmetic) |
 | 99 | Gold border on every certificate the lab prints; Odalys sends her mug | | built (cosmetic) |
 

@@ -170,6 +170,8 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 		"cal":
 			var sensor: DriftingSensor = farm.get_sensor(name)
 			return sensor == null or not sensor.is_overdue(day)
+		"send":
+			return name not in StandardsDue.to_send(farm, day)
 		"water":
 			return farm.cistern_liters > 0
 		"bench":
@@ -306,6 +308,9 @@ static func _bench(farm: Node, who: String, overdue: bool, only: String = "") ->
 static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 	var rows: Array[Dictionary] = []
 	var rover: String = farm.rover_for(who)
+	# The pod leaves in the evening, so a standard that needs it comes before a crop that can wait.
+	if farm.drop_pod_present:
+		_add_standards(farm, rows, wanted)
 	if farm.tractor_lock_for(who) == "" and not farm.rover_is_away(rover):
 		for cell: Vector3i in farm.plantings:
 			if farm.is_crop_ready(cell):
@@ -337,7 +342,20 @@ static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 			and farm.tractor_lock_for(who) == "" and not farm.rover_is_away(rover):
 		var crops: bool = farm.harvest_bin.any(func(entry: Dictionary) -> bool: return not entry.has("gift_id"))
 		rows.append(_idea("Farm", "sell", "Sell your crops to Lin" if crops else "Sell the gifts to Lin", "Drive the rover into Bram's bay.", "bram_bay"))
+	# Without a pod the trip costs more, and many will wait for the next one.
+	if not farm.drop_pod_present:
+		_add_standards(farm, rows, wanted)
 	return _first(rows, wanted)
+
+
+## The next standard to send to OIRM, if the farm can pay for the trip. Another one only when it is wanted.
+static func _add_standards(farm: Node, rows: Array[Dictionary], wanted: Array[String]) -> void:
+	if farm.credits < farm.oirm_trip_fee():
+		return
+	var day: int = GameClock.get_day_index()
+	for id: String in StandardsDue.to_send(farm, day):
+		if rows.is_empty() or "send/" + id in wanted:
+			rows.append(_idea("Farm", "send/" + id, StandardsDue.row_words(farm, id), StandardsDue.row_why(farm, id, day), "cal_lab"))
 
 
 ## All a player can see of the water plant today. A refusal is remembered with it, so the
@@ -445,7 +463,7 @@ static func _game(farm: Node, who: String, day: int) -> Dictionary:
 	var pick: Dictionary = {}
 	var best := books.size()
 	for row: Dictionary in TodaySpots.read(farm, who, day).rows:
-		if not WithinReach.ideas_open(farm) and row.id.trim_prefix(TodaySpots.PREFIX) in LATER_GAMES:
+		if not WithinReach.ideas_open(farm, who) and row.id.trim_prefix(TodaySpots.PREFIX) in LATER_GAMES:
 			continue
 		var rank := posmod(books.find(row.id.trim_prefix(TodaySpots.PREFIX)) - start, books.size())
 		if rank < best:
@@ -490,7 +508,7 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 			and (chosen == "gnats" or (GameState.Gnats.outside(farm, who) and farm.gnat_jars.get(who, {}).get("mask", 0) == 0)):
 		picks.append(_idea("Little", "gnats", "Look for glow gnats", "Jars are by the tree.", "gnats"))
 	var sand: Dictionary = farm.sand_castles
-	if (chosen == "sand" or not sand.get("players", {}).is_empty() or WithinReach.ideas_open(farm)) and sand.get("plots", {}).size() < 4 and sand.get("players", {}).get(who, [-1])[0] != day and GameState.Castles.site(farm).is_finite():
+	if (chosen == "sand" or not sand.get("players", {}).is_empty() or WithinReach.ideas_open(farm, who)) and sand.get("plots", {}).size() < 4 and sand.get("players", {}).get(who, [-1])[0] != day and GameState.Castles.site(farm).is_finite():
 		picks.append(_idea("Little", "sand", "Build a sandcastle", "A bucket is waiting.", "sand"))
 	var pet: String = farm.active_pet(who)
 	if farm.fetch_books.get(who, {}).get("day") != day and (PetFetch.ready(farm, who, pet) or (chosen == "fetch" and pet != "")):

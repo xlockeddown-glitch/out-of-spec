@@ -1286,7 +1286,7 @@ Ryan's answers to the equipment, skills and robots design (`docs/design/equipmen
 
 Built per §1.6, §1.7 and §5 item 2 of `docs/design/equipment_skills_robots.md`. Everything below that the spec doesn't fix is a placeholder or an assumption.
 
-- **Founding certificates.** Each Tier 0 standard starts with a day-0 "founding stock" OIRM certificate, due at the end of its first interval (day 30). It has no as-found on file.
+- **Founding certificates.** Each Tier 0 standard starts with a day-0 "founding stock" OIRM certificate, due at the end of its first interval (day 30). It has no as-found on file. (Since slice 1140 three of them have a shorter first certificate; see 2027-01-01.)
 - **Courier.** (Superseded by Ryan's answers below: a courier now runs on other days too.) A standard can be sent only while the drop pod is on the pad (audit day, until departure). It comes back on the next audit pod, gets certified before Vance inspects, and its interval restarts from that day. OIRM does not change the interval.
 - **Fee.** The OIRM fee is 150 CR (placeholder, `oirm/fee_credits`).
 - **While a standard is away,** the bench refuses every calibration that needs it. The remote zero still works, untraceable.
@@ -4261,9 +4261,51 @@ All 18 quiet milestones now have rewards. The host uses the acting player's step
 - The first failed audit costs no trust. `warning_audit_points` in `data/economy.json` goes from -5 to 0 [PLACEHOLDER]. It stays a one-time warning with no fine, and it is still not a clean audit. Later audits are as before.
 - In the dome, a tool that has never been calibrated on this farm says it arrived out of date and that this is normal. A tool that goes overdue later keeps the OUT OF TOLERANCE line.
 
+## 2026-12-31 - A guest's own first days (slice 1071)
+
+- The host writes down the farm day when a new guest first joins. It goes in `action_counts` under `joined_farm`, which is saved and sent already, because `SAVED_LATER` may not grow. As with `today:lay_substrate`, its "count" is a day.
+- `FirstDays.is_new(farm, player)` answers whether a player is in their first days: the farm is that young, or they came as a guest in the last four days. Help for a person asks it. Storms, audits, prices and quests keep to the farm's day.
+- A guest the farm already knew has no day written down, so they count as an old hand. A new name on an old farm counts as new.
+- On the phone's NEXT line, an opening quest only leads a new guest on the farm while its step can be done right now. This goes for a guest who joins on days 1 to 4 too. The Long Recal leads them unless its next step is a wait. Its steps that earn credits or levels still lead. When neither leads, the line names their first idea.
+- A new guest's phone rings at most twice at wake-up on their first three mornings here, as on a new farm. The ideas that wait for day 5 wait for them too. The late rows of the actions menu keep to the farm: they ask what the farm has done, and two players on one farm should find the same menu.
+- On a farm they have not been to, a new guest gets one sheet about what is shared and what is their own. It waits until they are on foot, nothing is open and no key is down. Each PC remembers which farms have shown it.
+
 ## 2026-12-31 - Late rows wait until they are close (slice 1071)
 
 On the first morning the actions menu listed 21 rows a new player can't use yet, such as the Loom and the wheel service. Such a row now shows once the farm is near it, has an open quest for it or has used it before, whichever player did that. `scripts/systems/within_reach.gd` has the rules and `data/within_reach.json` the numbers, all placeholders.
 
 - **Only the showing changes.** Keys and controller buttons work as before, and the rows keep their order.
 - **A new menu row that only matters later** goes into `WithinReach.GROUPS`. `tests/test_within_reach.gd` then asks for a way that brings it out.
+
+## 2027-01-01 - A late press never counts for the next question (slice 1160)
+
+Two players can have the same side quest page open. When one of them moved the quest on, the other's press used to be judged in the next stage, so a right answer could cost an hour there. Now a guest's `side_step`, `side_read`, `side_answer` and `side_choose` also carry the stage in its synced `side_state`. `FarmCommands.request` adds it, so no page has to. If the host's quest is in another stage, `SideCase.act` changes nothing and answers with the quest's own line, such as the result of the solved question, or with `card/moved_on`.
+
+- **New side quests get this for free.** They no longer need their own number for every answer across stages, or a "together" window to stay safe. Steps repeated inside one stage, such as swings and cuts, still need their own numbers.
+- **The stage is optional.** The host's own presses and direct calls leave it out (`SideCase.ANY_STAGE`).
+- `tests/test_late_press.gd` walks every registered side quest.
+
+## 2027-01-01 - New customers between the big lab levels (slice 1145)
+
+Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer to the job board. The level-up line on the phone names the customer and the item.
+
+- **`lab_level` on a job** in `data/economy.json` is the lab level that brings it. Levels, pay and minutes are placeholders. All eight need the Trusted band.
+- **Three of them need a Tier 2 standard.** One is a voltmeter for the multi-source calibrator and two are torque wrenches for the torque standard. Before this, a Tier 2 standard opened no job. Torque is a new work area, so a lab has to give it a space.
+- **The multi-source calibrator is for electrical jobs only.** The temperature jobs on the board are thermometers that need heat at the probe, and the calibrator can't give that.
+- **A new customer has a sure place on the board** at that lab level and the next one, until the lab has done the job once. This counts only on days when the lab could take the job, so a missing standard never blocks a place.
+
+## 2027-01-01 - The first certificates run out one at a time (slice 1140)
+
+- On a new farm the certificates of the rotary table, the gravimetric kit and the humidity generator run out on days 20, 25 and 30, which are pod days (`first_due_day` in `data/sensor_drift_config.json` [PLACEHOLDER]). Before, all three ran out on day 30. Every later certificate lasts the usual 30 days.
+- The calibrated mass set and the radiation dose source are left alone. They do not age until their instruments are in service, so they never ran out together with the other three.
+- On a pod morning OIRM sends one phone note that names every standard whose certificate runs out before the next pod. Sending a standard on its due day is in time. The note comes again on later pod mornings while one is still overdue.
+- WHAT NOW? has a row for the most urgent one. It comes first while the pod is here. Without a pod it comes only when a certificate has already run out, and it names the courier and the next pod day. It is left out when the farm cannot pay for the trip and during the Long Recal, which has steps of its own.
+- An older save keeps its saved due days and gets the note and the row. Nothing new is saved or sent.
+
+## 2027-01-01 - Late lab prizes open sooner (slice 1180)
+
+- At about 2,000 lab XP a day, the levels past 65 take months, so few farms would see the prizes there. Three of them move into the quiet levels between 42 and 60: robot paint 85 to 43, the third robot 65 to 50 and the fourth robot 68 to 58. All of them stay [PLACEHOLDER]. Old saves only gain.
+- **Robots don't pay more for coming sooner.** All robots share one round of the tanks, one spool a tank a day, so a third or fourth robot brings in no extra silk.
+- **The audit load stays small.** Each robot adds four sensors to the audit list, 130 minutes of bench time a round. New sensors come due after 5 days and settle at 15, so that is about 26 minutes a day in the first week and 9 later. CALIBRATE cards, open since level 42, can take some of it.
+- A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
+- The deep belt (78), the deep ice on the outer moons (94) and the recommended levels for both places stay as they are. The recommended levels are Ryan's numbers, and a deep part should not open below them.

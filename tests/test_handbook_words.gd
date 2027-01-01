@@ -252,6 +252,8 @@ func _numbers() -> Array[Array]:
 		["robotics", 30, "CALIBRATE at %s", calibrate["robotics"]],
 		["robotics", 60, "%s robots", _robots(60)],
 		["robotics", 99, "%s robots", _robots(99)],
+		["robotics", 60, "level %s", _record(skills["lab_gates"], "robot_4")["level"]],
+		["robotics", 99, "level %s", _record(skills["lab_gates"], "robot_4")["level"]],
 		["husbandry", 10, "level %s", _record(skills["unlocks"], "molt_on_phone")["level"]],
 		["hydroponics", 10, "level %s", HydroRules.SLOT_LEVELS[1]],
 		["hydroponics", 30, "level %s", HydroRules.SLOT_LEVELS[2]],

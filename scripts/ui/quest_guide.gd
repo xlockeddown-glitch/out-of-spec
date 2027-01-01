@@ -453,11 +453,28 @@ static func suggested(farm: Node, player_id: String) -> String:
 	if not GameSettings.show_the_way() or (farm.tractor_job < GameState.TRACTOR_JOB_DONE and player_id == GameState.HOST_PLAYER_ID):
 		return ""
 	for id: Variant in DataManager.get_value(TABLE, "opening", []):
-		if not QuestPin.declined(str(id)) and _is_open(farm, player_id, str(id)):
+		if not QuestPin.declined(str(id)) and _is_open(farm, player_id, str(id)) and _is_for(farm, player_id, str(id)):
 			return str(id)
-	if RecoveryChain.is_running(farm) and not QuestPin.declined(RecoveryChain.QUEST) and _is_open(farm, player_id, RecoveryChain.QUEST):
+	if RecoveryChain.is_running(farm) and not QuestPin.declined(RecoveryChain.QUEST) and _is_open(farm, player_id, RecoveryChain.QUEST) \
+			and _is_for(farm, player_id, RecoveryChain.QUEST):
 		return RecoveryChain.QUEST
 	return ""
+
+
+## Slice 1071: a guest in their first days here, on a new farm or an old one, is only led to an opening
+## quest whose step they can do right now, and not to a Long Recal that has to wait. Its steps that earn
+## credits or levels still lead. Anyone else is led as before, and so is a guest who is not on the farm.
+static func _is_for(farm: Node, player_id: String, id: String) -> bool:
+	if not FirstDays.is_newcomer(farm, player_id) or farm.place_of(player_id) != ZonePresence.FARM:
+		return true
+	if id == RecoveryChain.QUEST:
+		return not RecoveryChain.next_step(farm).get("action", "wait") in ["audit", "wait", "away", "fuel_wait"]
+	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+	for row: Dictionary in QuestLog.of(farm, player_id)[QuestLog.OPEN]:
+		if row["id"] == id:
+			var step: Dictionary = QuestLog.open_step(quest, farm.quest_state.get(id, {"steps_done": []}))
+			return WhatNow._ready_now(farm, player_id, quest, step, maxi(1, row["need"] - row["have"]))
+	return false
 
 
 static func _is_open(farm: Node, player_id: String, id: String) -> bool:
