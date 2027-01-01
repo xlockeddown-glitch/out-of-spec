@@ -10,8 +10,8 @@ const HINT: int = 1
 ## The stages before the joint is put right: everything runs.
 const LOUD: Array[String] = ["", "walk", "fix"]
 ## Joint 1, and from each joint to the next.
-const FIRST := Vector2(24.5, 44.7)
-const NEXT := Vector2(1.5, -0.07)
+const FIRST := Vector2(24.0, 45.1)
+const NEXT := Vector2(1.4, -0.1)
 const REACH_M: float = 1.5
 const LAG_M: float = 0.8
 
