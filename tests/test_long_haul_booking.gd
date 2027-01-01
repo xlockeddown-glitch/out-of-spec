@@ -531,6 +531,42 @@ func test_a_guest_on_a_haul_calls_the_flight_through_the_door() -> String:
 	return "\n".join(problems)
 
 
+## Slice 1029: everybody reads the phone, so "you" in one player's line told the other that they were flying home too.
+func test_the_phone_names_who_bought_and_who_flies_home_when_it_was_a_friend() -> String:
+	var problem: String = ""
+	var held: Array = CoopSession.players.duplicate()
+	for who: String in [HOST, GUEST]:
+		var gs: GameStateScript = _state()
+		if who == GUEST:
+			CoopSession.players.assign([HOST, GUEST])
+		GameClock.elapsed_days = _open_day()
+		var said: Array[String] = []
+		for place: String in [Shuttle.OUTER_MOONS, PLACE]:
+			gs.shuttle_trips[who] = { "moon": place, "ends_at": GameClock.elapsed_days + 3.5, "expedition": true }
+			gs.player_places[who] = [place, 0]
+			gs.phone_log.clear()
+			var replies: Array[String] = [
+				gs.buy_zone_gear(BeltHazards.SHIELDED_BAG if place == PLACE else BeltHazards.ICE_CLEATS, who),
+				gs.buy_heater(who) if place == Shuttle.OUTER_MOONS else "", gs.call_recovery_flight(who)]
+			if replies != ["", "", ""]:
+				problem = "%s at %s: %s" % [who, place, replies]
+			GameClock.elapsed_days = float(gs.shuttle_trips[who]["ends_at"])
+			gs._end_due_trips()
+			said.append_array(gs.phone_log.filter(func(line: String) -> bool: return line.contains(" CR") or line.contains("home")))
+			GameClock.elapsed_days = _open_day()
+		var you := RegEx.create_from_string("(?i)\\byou\\b|is yours")
+		for line: String in said:
+			if (you.search(line) != null) != (who == HOST) and not line.contains("cartridge fitted") or line.contains("PLAYER 2") != (who == GUEST):
+				problem = "%s alone at the lab reads: '%s'" % [who, line]
+		if said.size() < 7:
+			problem = "%s: %d lines, %s" % [who, said.size(), said]
+		CoopSession.players.assign(held)
+		_done(gs)
+		if problem != "":
+			break
+	return problem
+
+
 # --- No free way home -----------------------------------------------------------------------
 
 func test_a_traveller_has_no_free_way_home_from_a_haul() -> String:
