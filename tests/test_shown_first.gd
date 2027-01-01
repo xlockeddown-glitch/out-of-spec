@@ -50,6 +50,8 @@ func test_a_new_farm_learns_the_games_one_visit_at_a_time() -> String:
 	return await _farm(func() -> String:
 		if not _seen(GameState, 1).is_empty():
 			return "Day 1 already has %s." % [_seen(GameState, 1)]
+		if TodaySpots.read(GameState, HOST, 1).finished:
+			return "The map says all is done on day 1."
 		var met: Array[String] = []
 		var came: Array[int] = []
 		var full: int = 0
