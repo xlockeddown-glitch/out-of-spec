@@ -22,6 +22,8 @@ const TEXT_SIZE_NAMES: Array[String] = ["Normal", "Larger", "Largest"]
 ## Wide enough for the longest words of a switch, so nothing moves when one is pressed.
 const COLUMN_WIDTH: float = 480.0
 const FONT_TEXT: int = 18
+## How far a column's card reaches past its rows, on paper.
+const CARD_EDGE: int = 16
 
 var full_screen: CheckButton
 var vsync: CheckButton
@@ -74,6 +76,26 @@ func _init(brochure: bool = ComicLook.PLACES_IN_BUILD) -> void:
 	_side(reduced_effects, phone)
 	_lead_focus()
 	refresh()
+
+
+## The same rows on the notebook's paper (PaperTheme): dark ink, and a pastel card under each column.
+func paper() -> void:
+	add_theme_constant_override(&"separation", CARD_EDGE * 2 + 16)
+	for label: Label in find_children("*", "Label", true, false):
+		var hint: bool = label.get_theme_color(&"font_color") == ScopeTheme.INK_MUTED
+		label.add_theme_color_override(&"font_color", PaperTheme.MUTED if hint else PaperTheme.INK)
+	for slider: HSlider in [volume, music]:
+		var caption := slider.get_parent().get_child(0) as Label
+		# Lambdas, because a second connection of the same method with other values is refused.
+		slider.focus_entered.connect(func() -> void: caption.add_theme_color_override(&"font_color", ScopeTheme.CARD_ALERT))
+		slider.focus_exited.connect(func() -> void: caption.add_theme_color_override(&"font_color", PaperTheme.INK))
+	var fills: Array[Color] = [PaperTheme.BLUE.lightened(0.3), PaperTheme.LILAC.lightened(0.35)]
+	for column: Node in get_children():
+		if column is VBoxContainer:
+			var card: StyleBoxFlat = PaperTheme.card_box(fills.pop_front())
+			card.border_color = card.bg_color.darkened(0.14)
+			(column as VBoxContainer).draw.connect(func() -> void:
+				(column as VBoxContainer).draw_style_box(card, Rect2(Vector2.ZERO, (column as VBoxContainer).size).grow(CARD_EDGE)))
 
 
 func _enter_tree() -> void:

@@ -55,7 +55,7 @@
  "scripts/ui/elevator_ride_ui.gd | PlanBoardUI/SkillsUI helper": 3,
  "scripts/ui/elevator_ride_ui.gd | raw color": 18,
  "scripts/ui/elevator_tape_ui.gd | em-dash in a text": 1,
- "scripts/ui/end_day_page.gd | PlanBoardUI/SkillsUI helper": 8,
+ "scripts/ui/end_day_page.gd | PlanBoardUI/SkillsUI helper": 5,
  "scripts/ui/fab_bench_ui.gd | raw color": 2,
  "scripts/ui/false_weight_ui.gd | raw color": 12,
  "scripts/ui/field_panel.gd | raw color": 1,
