@@ -1286,7 +1286,7 @@ Ryan's answers to the equipment, skills and robots design (`docs/design/equipmen
 
 Built per §1.6, §1.7 and §5 item 2 of `docs/design/equipment_skills_robots.md`. Everything below that the spec doesn't fix is a placeholder or an assumption.
 
-- **Founding certificates.** Each Tier 0 standard starts with a day-0 "founding stock" OIRM certificate, due at the end of its first interval (day 30). It has no as-found on file.
+- **Founding certificates.** Each Tier 0 standard starts with a day-0 "founding stock" OIRM certificate, due at the end of its first interval (day 30). It has no as-found on file. (Since slice 1140 three of them have a shorter first certificate; see 2027-01-01.)
 - **Courier.** (Superseded by Ryan's answers below: a courier now runs on other days too.) A standard can be sent only while the drop pod is on the pad (audit day, until departure). It comes back on the next audit pod, gets certified before Vance inspects, and its interval restarts from that day. OIRM does not change the interval.
 - **Fee.** The OIRM fee is 150 CR (placeholder, `oirm/fee_credits`).
 - **While a standard is away,** the bench refuses every calibration that needs it. The remote zero still works, untraceable.
@@ -4267,3 +4267,11 @@ On the first morning the actions menu listed 21 rows a new player can't use yet,
 
 - **Only the showing changes.** Keys and controller buttons work as before, and the rows keep their order.
 - **A new menu row that only matters later** goes into `WithinReach.GROUPS`. `tests/test_within_reach.gd` then asks for a way that brings it out.
+
+## 2027-01-01 - The first certificates run out one at a time (slice 1140)
+
+- On a new farm the certificates of the rotary table, the gravimetric kit and the humidity generator run out on days 20, 25 and 30, which are pod days (`first_due_day` in `data/sensor_drift_config.json` [PLACEHOLDER]). Before, all three ran out on day 30. Every later certificate lasts the usual 30 days.
+- The calibrated mass set and the radiation dose source are left alone. They do not age until their instruments are in service, so they never ran out together with the other three.
+- On a pod morning OIRM sends one phone note that names every standard whose certificate runs out before the next pod. Sending a standard on its due day is in time. The note comes again on later pod mornings while one is still overdue.
+- WHAT NOW? has a row for the most urgent one. It comes first while the pod is here. Without a pod it comes only when a certificate has already run out, and it names the courier and the next pod day. It is left out when the farm cannot pay for the trip and during the Long Recal, which has steps of its own.
+- An older save keeps its saved due days and gets the note and the row. Nothing new is saved or sent.
