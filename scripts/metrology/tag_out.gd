@@ -116,7 +116,9 @@ static func real_sticker(farm: Node, instrument_id: String, day: int) -> String:
 		return "Overdue %d d" % (day - sensor.cal_due_day)
 	if sensor.is_past_distance():
 		return "Overdue %s m" % SP811.integer(sensor.metres_over())
-	return "Due " + sensor.due_words()
+	var due: String = sensor.due_words()
+	# In words, so that today's is told from a later one by more than its color.
+	return "Due " + (due.replace("day %d" % day, "today") if day == sensor.cal_due_day else due)
 
 
 ## What the tag itself says.

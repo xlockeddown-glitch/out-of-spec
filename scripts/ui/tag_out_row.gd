@@ -12,9 +12,12 @@ const TALL: float = 74.0
 const WORDS: int = 22
 const SMALL: int = 19
 const TAG_SIZE := Vector2(168, 52)
+## A sticker with more to say than fits in this width breaks its line, and the row grows with it.
+const STICKER_WIDEST: float = 300.0
 ## How far a tag hangs askew, and how far it swings when it is hung, in degrees.
 const TAG_LEAN: float = -3.0
 const TAG_SWING: float = 16.0
+const TAG_SWING_S: float = 0.9
 ## What the sticker says, to its color and its ink.
 const STICKERS: Dictionary[StringName, Array] = {
 	&"good": [NotebookSticker.COLOURS[5], ScopeTheme.CARD_INK],
@@ -25,8 +28,9 @@ const STICKERS: Dictionary[StringName, Array] = {
 }
 
 
-## `asked` is the row that waits for its second press. `fresh` is the one just tagged.
-func _init(row: Dictionary, asked: bool, fresh: bool = false) -> void:
+## `asked` is the row that waits for its second press. `hung_for` is how many seconds ago its tag
+## was hung, so a row that is made anew goes on with the swing where the last one was.
+func _init(row: Dictionary, asked: bool, hung_for: float = INF) -> void:
 	text = TagOutUI.confirm_text(row) if asked else TagOutUI.row_text(row)
 	disabled = row["away"] and not row["tagged"]
 	set_meta(&"row", row["id"])
@@ -53,6 +57,7 @@ func _init(row: Dictionary, asked: bool, fresh: bool = false) -> void:
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	line.offset_left = 12
 	line.offset_right = -12
+	line.minimum_size_changed.connect(func() -> void: custom_minimum_size.y = maxf(TALL, line.get_combined_minimum_size().y + 12.0))
 	var picture: PaperSticker = PaperSticker.of_instrument(row["id"], TALL - 14.0)
 	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(picture)
@@ -61,10 +66,14 @@ func _init(row: Dictionary, asked: bool, fresh: bool = false) -> void:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(name_label)
 	if row["tagged"]:
-		line.add_child(HungTag.new(fresh))
+		line.add_child(HungTag.new(hung_for))
 	if not asked:
 		var look: Array = STICKERS[row["look"]]
-		line.add_child(_chip(row["sticker"], look[0], look[1]))
+		var sticker: Label = _chip(row["sticker"], look[0], look[1])
+		if sticker.get_combined_minimum_size().x > STICKER_WIDEST:
+			sticker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sticker.custom_minimum_size.x = STICKER_WIDEST
+		line.add_child(sticker)
 	if asked:
 		line.add_child(_chip("CONFIRM", ScopeTheme.CARD_ALERT, Color.WHITE))
 	elif row["tagged"]:
@@ -99,10 +108,11 @@ static func _chip(words: String, fill: Color, ink: Color, raised: bool = false) 
 
 ## The red DO NOT USE tag, hung on a string from the top of the row.
 class HungTag extends Control:
-	var _fresh: bool
+	const ROOM: float = TAG_SIZE.x - 32.0
+	var _hung_for: float
 
-	func _init(fresh: bool) -> void:
-		_fresh = fresh
+	func _init(hung_for: float) -> void:
+		_hung_for = hung_for
 		custom_minimum_size = TAG_SIZE
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -114,9 +124,11 @@ class HungTag extends Control:
 		(get_parent() as Container).sort_children.connect(func() -> void:
 			if rotation_degrees == 0.0:
 				rotation_degrees = TAG_LEAN)
-		if _fresh and not GameSettings.reduced_effects():
+		if _hung_for < TAG_SWING_S and not GameSettings.reduced_effects():
 			rotation_degrees = TAG_SWING
-			create_tween().tween_property(self, ^"rotation_degrees", TAG_LEAN, 0.9).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			var swing: Tween = create_tween()
+			swing.tween_property(self, ^"rotation_degrees", TAG_LEAN, TAG_SWING_S).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			swing.custom_step(_hung_for)
 
 	func _draw() -> void:
 		var to: Vector2 = TAG_SIZE
@@ -128,8 +140,13 @@ class HungTag extends Control:
 		draw_arc(Vector2(4, to.y / 2.0 - 12), 12.0, PI * 0.9, PI * 2.35, 16, NotebookSticker.INK, 2.0, true)
 		draw_circle(Vector2(14, to.y / 2.0), 5.0, NotebookPaper.PAPER, true, -1.0, true)
 		var font: Font = ScopeTheme.body_font()
-		var wide: float = to.x - 32.0
-		var size_now: int = SMALL
-		while size_now > 12 and font.get_string_size(TagOut.TAG, HORIZONTAL_ALIGNMENT_LEFT, -1, size_now).x > wide:
-			size_now -= 1
+		var wide: float = ROOM
+		var size_now: int = letters()
 		draw_string(font, Vector2(25, to.y / 2.0 + size_now * 0.36), TagOut.TAG, HORIZONTAL_ALIGNMENT_CENTER, wide, size_now, Color.WHITE)
+
+	## The size of its words: what the tag has room for.
+	static func letters() -> int:
+		var out: int = SMALL
+		while out > 12 and ScopeTheme.body_font().get_string_size(TagOut.TAG, HORIZONTAL_ALIGNMENT_LEFT, -1, out).x > ROOM:
+			out -= 1
+		return out

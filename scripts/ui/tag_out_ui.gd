@@ -28,8 +28,10 @@ var _asked: String = ""
 ## A tag has been asked of the host and its answer has not come.
 var _waiting: bool = false
 var _blocked_before: bool = false
-## The instrument tagged by the last press: its tag still swings.
+## The instrument the last press tags, and when its tag was first seen here (0: not yet). A guest
+## gets the host's answer and the farm's news in either order, and each makes the rows anew.
 var _fresh: String = ""
+var _hung_at: int = 0
 
 
 ## The rows: every instrument and standard in service. A row: id, name, sticker, tagged,
@@ -227,7 +229,12 @@ func _refresh() -> void:
 		_say("")
 	for row: Dictionary in listed:
 		var id: String = row["id"]
-		var button := TagOutRow.new(row, id == _asked, id == _fresh)
+		var hung_for: float = INF
+		if id == _fresh and row["tagged"]:
+			if _hung_at == 0:
+				_hung_at = Time.get_ticks_msec()
+			hung_for = (Time.get_ticks_msec() - _hung_at) / 1000.0
+		var button := TagOutRow.new(row, id == _asked, hung_for)
 		if row["tagged"]:
 			button.pressed.connect(_set_tag.bind(id, false))
 		elif id == _asked:
@@ -258,6 +265,8 @@ func _set_tag(instrument_id: String, on: bool) -> void:
 		return
 	_waiting = true
 	_asked = ""
+	_fresh = instrument_id if on else ""
+	_hung_at = 0
 	var problem: Variant = await FarmCommands.request(&"set_tag_out", [instrument_id, on])
 	_waiting = false
 	if not problem is String:
@@ -265,9 +274,7 @@ func _set_tag(instrument_id: String, on: bool) -> void:
 	elif problem != "":
 		_say(problem)
 	elif on:
-		_fresh = instrument_id
 		_say("Tagged. %s" % TagOut.tag_text(GameState, instrument_id, GameClock.get_day_index()))
 	else:
 		_say("The tag is off. %s is back in use." % GameState.instrument_name(instrument_id, true))
 	_refresh()
-	_fresh = ""

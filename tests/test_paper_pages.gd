@@ -92,6 +92,70 @@ func test_a_row_shows_the_tag_only_while_tagged() -> String:
 	return ""
 
 
+func test_the_sticker_says_today_in_words() -> String:
+	var farm: GameStateScript = GameStateScript.new()
+	farm._set_up_farm(1090)
+	var due: int = int(farm.get_sensor("hygrometer").cal_due_day)
+	var says: Array = [due - 1, due].map(func(day: int) -> String: return TagOut.sticker(farm, "hygrometer", day))
+	farm.free()
+	return "" if says == ["Due day %d" % due, "Due today"] else "The day before and the day itself: %s." % [says]
+
+
+## The fullest row there can be: the longest name, a Certainty Plus sticker, a tag and its key, on
+## every size of screen and at the largest text size.
+func test_the_fullest_row_keeps_its_name_in_sight() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var before: Array = [root.size, root.content_scale_size, root.content_scale_factor, RoverController.input_blocked]
+	var problem: String = ""
+	for dim: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720), PHONE]:
+		for grown: float in [1.0, GameSettings.TEXT_SIZES.back()]:
+			root.size = dim
+			root.content_scale_size = GameSettings.units_for(dim)
+			root.content_scale_factor = grown
+			var zoom := PhoneZoom.new()
+			root.add_child(zoom)
+			var view := TagOutUI.new()
+			root.add_child(view)
+			view.open()
+			var row := TagOutRow.new({"id": "multi_cal", "name": "Halvorsen-Mbeki HM-3 Multi-Source Calibrator", "sticker": CertaintyCase.line("sticker"),
+				"tagged": true, "away": false, "stickered": true, "look": &"plus"}, false)
+			view._rows.add_child(row)
+			view._rows.move_child(row, 0)
+			await _frames(20)
+			var at: String = "At %s, text %s, " % [dim, grown]
+			var name_label: Label = row.find_children("*", "Label", true, false)[0]
+			if problem == "" and (name_label.get_line_count() > 2 or name_label.size.x < 260.0):
+				problem = at + "the name has %d units and %d lines." % [name_label.size.x, name_label.get_line_count()]
+			for part: Control in row.get_child(0).get_children():
+				if problem == "" and not row.get_global_rect().grow(1.0).encloses(part.get_global_rect()) and not part is TagOutRow.HungTag:
+					problem = at + "%s is out of its row." % part
+			var tag_px: float = TagOutRow.HungTag.letters() * row.get_global_transform().get_scale().y * PhoneZoom.pixels()
+			if problem == "" and dim == PHONE and tag_px < 11.9:
+				problem = at + "the tag's words are %.1f px high." % tag_px
+			view.free()
+			zoom.free()
+			RoverController.input_blocked = before[3]
+	root.size = before[0]
+	root.content_scale_size = before[1]
+	root.content_scale_factor = before[2]
+	return problem
+
+
+## A guest's rows are made anew by the host's answer and by the farm's news, in either order.
+func test_the_tag_goes_on_swinging_when_the_rows_are_made_anew() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var row: Dictionary = {"id": "hygrometer", "name": "Hygrometer", "sticker": "Due day 9", "tagged": true, "away": false, "stickered": false, "look": &"good"}
+	var leans: Array[float] = []
+	for hung_for: float in [0.0, 0.05, 2.0, INF]:
+		var made := TagOutRow.new(row, false, hung_for)
+		root.add_child(made)
+		leans.append((made.find_children("*", "Control", true, false).filter(func(node: Node) -> bool: return node is TagOutRow.HungTag)[0] as Control).rotation_degrees)
+		made.free()
+	if leans[0] < TagOutRow.TAG_SWING - 1.0 or leans[1] >= leans[0] or not is_equal_approx(leans[2], TagOutRow.TAG_LEAN) or not is_equal_approx(leans[3], TagOutRow.TAG_LEAN):
+		return "0, 0.05 and 2 seconds on, and never hung here, it leans %s." % [leans]
+	return ""
+
+
 ## The warning, the row it is about and BACK, without moving the page.
 func test_on_a_phone_the_warning_is_in_sight() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
