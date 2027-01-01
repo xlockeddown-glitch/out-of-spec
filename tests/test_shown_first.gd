@@ -47,6 +47,9 @@ func _games(spots: Array) -> Dictionary:
 
 
 func test_a_new_farm_learns_the_games_one_visit_at_a_time() -> String:
+	# The plan asks for about 6 to 8 spots a day.
+	if int(ShownFirst.data.spots_per_day) not in [6, 7, 8]:
+		return "%d spots a day is not 6 to 8." % int(ShownFirst.data.spots_per_day)
 	return await _farm(func() -> String:
 		if not _seen(GameState, 1).is_empty():
 			return "Day 1 already has %s." % [_seen(GameState, 1)]
