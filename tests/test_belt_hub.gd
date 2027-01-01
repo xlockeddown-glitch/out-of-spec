@@ -331,6 +331,14 @@ func test_the_hub_scene_builds_with_its_dock_console_board_and_camp() -> String:
 			else:
 				spots[target] = click.global_position
 		problems.append_array(_spot_problems(spots))
+		# The kettle room has its own, shorter reach. Wherever it works, it is the nearest thing, so the key is its own.
+		var kettle: Vector2 = StationProjects.site_at(KettleRoom.PROJECT)
+		for turn: int in 16:
+			var edge: Vector2 = kettle + Vector2.from_angle(TAU * turn / 16.0) * StationProjects.number("hold", "reach_m")
+			var feet := Vector3(edge.x, 0.0, edge.y)
+			for spot: String in spots:
+				if feet.distance_to(spots[spot]) < feet.distance_to(hub.kettle_click.global_position) + 1.0:
+					problems.append("By the kettle room, at %s, %s is as near." % [edge, spot])
 		if hub._moon() != PLACE or hub._title() != Shuttle.text("belt_hub_title"):
 			problems.append("The hub is the belt and says so.")
 		if hub.walker.moon != PLACE:

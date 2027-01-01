@@ -9,6 +9,7 @@ extends "res://scripts/basalt_tunnels.gd"
 const SIGN: String = "sign"
 ## The hatch down into the on-foot crawlspace (slice 322).
 const CRAWL: String = "crawl_hatch"
+const PROJECT: String = "project"
 ## The brass door to the elevator's lobby (slice 531).
 const ELEVATOR: String = "elevator"
 ## The stem's x range (columns 10 to 12), kept clear of walls and talus.
@@ -30,6 +31,7 @@ var _told_air_step: int = -1
 var _told_warn: bool = false
 ## The wind state last told: -1 nothing yet, else gust (2) or calm (1) plus 10 when sheltered.
 var _told_wind: int = -1
+var picnic: PicnicSpot
 var _decor: Node3D
 ## What the air call had last told when the elevator's door was used, so coming out does not
 ## call it again.
@@ -63,6 +65,10 @@ func _build_zone() -> void:
 		_draw_walls()
 		_draw_sign()
 		_build_hub_decor()
+		picnic = PicnicSpot.new()
+		picnic.position = Vector3(VallesDepth.picnic_at().x, 0.0, VallesDepth.picnic_at().y)
+		picnic.said.connect(func(text: String) -> void: _hud.push_log("PICNIC SPOT: " + text))
+		_decor.add_child(picnic)
 		_rover.get_parent().add_child(CampProps.new(VallesDepth.ZONE))
 		if _climbed_out and ZoneDepth.arrive_from == ElevatorRooms.LOBBY_ID and not _told_at_door.is_empty():
 			_told_air_step = _told_at_door[0]
@@ -196,6 +202,12 @@ func _valles_near() -> Dictionary:
 		reach.append([{ "kind": CRAWL, "id": "" }, VallesCrawl.hub_position()])
 	if ElevatorDoor.near_hub(at):
 		reach.append([{ "kind": ELEVATOR, "id": "" }, ElevatorDoor.hub_position()])
+	var me: String = GameState.local_player_id
+	var work: String = StationProjects.site_state(GameState, me, StationProjects.PICNIC_SPOT)
+	if work != "":
+		var peg: int = StationProjects.peg_by(GameState, me, StationProjects.PICNIC_SPOT) if work == "peg" else -1
+		var place: Vector2 = VallesDepth.picnic_at() + (StationProjects.peg_spots()[peg] if peg >= 0 else Vector2.ZERO)
+		reach.append([{ "kind": PROJECT, "id": work }, Vector3(place.x, 0.0, place.y)])
 	var camp: Dictionary = _camp_near()
 	if not camp.is_empty():
 		reach.append([camp, Camp.position(VallesDepth.ZONE)])
@@ -272,11 +284,17 @@ func _tell_hub() -> void:
 			_hud.push_log("NOTICE SIGN: press " + Controls.prompt(&"interact") + " to read it.")
 		CAMP:
 			_tell_camp()
+		PROJECT:
+			var verb: String = StationProjects.site_verb(GameState, StationProjects.PICNIC_SPOT, _hub_near["id"])
+			if verb != "":
+				_hud.push_log("PICNIC SPOT: press %s to %s." % [Controls.prompt(&"interact"), verb])
 
 
 func _hub_verb(target: Dictionary) -> String:
 	if target.get("kind", "") == CRAWL:
 		return "Climb into the crawlspace" if _crawl_problem() == "" else ""
+	if target.get("kind", "") == PROJECT:
+		return StationProjects.prompt(StationProjects.site_verb(GameState, StationProjects.PICNIC_SPOT, target["id"]))
 	if target.get("kind", "") == ELEVATOR:
 		return "Go into the elevator lobby" if _crawl_problem() == "" else ""
 	if target.get("kind", "") == HATCH and GameState.valles_depth_problem(_built_depth + 1) != "":
@@ -290,12 +308,20 @@ func _use_hub(target: Dictionary) -> void:
 			_go_crawl()
 		ELEVATOR:
 			_go_elevator()
+		PROJECT:
+			_use_picnic()
 		SIGN:
 			for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
 					GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", VallesDepth.ZONE):
 				_hud.push_log(line)
 		_:
 			super._use_hub(target)
+
+
+func _use_picnic() -> void:
+	var told: String = await StationProjects.press_site(GameState, StationProjects.PICNIC_SPOT)
+	if is_inside_tree() and told != "":
+		_hud.push_log("PICNIC SPOT: " + told)
 
 
 func _gate_name() -> String:

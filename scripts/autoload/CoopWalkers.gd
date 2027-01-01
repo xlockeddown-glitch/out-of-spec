@@ -1887,6 +1887,7 @@ func forget() -> void:
 	suit_lamps.clear()
 	in_zone.clear()
 	on_moon.clear()
+	my_room = {}
 	_station_last.clear()
 	in_dome.clear()
 	_dome_hidden.clear()
@@ -3216,6 +3217,8 @@ const MOON_SILENT_MS: int = 3500
 ## also "at" (ms, when the pose was taken), "heard" (ms) and "left" (m, of the burst). A
 ## guest's own screen is not in its own table. Session-only: never saved.
 var on_moon: Dictionary = {}
+## This screen's own walker in such a room: { "moon", "pose" }, or {}. Session-only: never saved.
+var my_room: Dictionary = {}
 
 static var _moon_rooms: Dictionary[String, Dictionary] = {}
 ## Tag -> room id, or MOON_GONE.
@@ -3290,6 +3293,7 @@ func moon_poses(room: String) -> Dictionary:
 func moon_moved(room: String, at: Vector3, yaw: float, speed_mps: float, now: int = Time.get_ticks_msec()) -> void:
 	step_off(farm.local_player_id)
 	var pose: Array = [at.x, at.y, at.z, yaw, clampf(speed_mps, 0.0, moon_rooms()[room]["mps"])]
+	my_room = { "moon": room, "pose": pose }
 	if _is_guest():
 		_send_room_pose(pose, moon_tag(room), now)
 	elif _is_in_moon_room(farm.local_player_id, room):
@@ -3298,6 +3302,7 @@ func moon_moved(room: String, at: Vector3, yaw: float, speed_mps: float, now: in
 
 ## This screen's walker left its room, for another or for home: the others hear it at once.
 func moon_left() -> void:
+	my_room = {}
 	on_moon.erase(farm.local_player_id)
 	if _is_guest():
 		session.walk([0.0, 0.0, 0.0, 0.0, 0.0, moon_tag(MOON_GONE)])
