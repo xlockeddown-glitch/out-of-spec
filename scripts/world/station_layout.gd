@@ -179,6 +179,8 @@ static func site_at(id: String) -> Vector2:
 			return TryoutCorner.NETTIE_AT
 		"dust_meter":
 			return UmbrellaQuest.METER
+		"boot_washer":
+			return WasherQuest.FRONT
 		"cold_bridge":
 			return BridgeCase.spot(GameState)
 		"quiet_house_door":

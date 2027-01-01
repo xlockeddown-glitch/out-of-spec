@@ -392,6 +392,11 @@ static func _before_umbrellas(farm: Node) -> void:
 	_done(farm, BeetleQuest.ID)
 
 
+static func _before_washer(farm: Node) -> void:
+	_before_umbrellas(farm)
+	_done(farm, UmbrellaQuest.ID)
+
+
 ## The first brick on the tower.
 static func _before_bricks(farm: Node) -> void:
 	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
@@ -631,6 +636,7 @@ func _cases() -> Array:
 		["opening_night", _before_opening_night, "vote_stage", ""],
 		["how_many_beetles", _before_beetles, "vote_stage", ""],
 		["the_flapping_umbrellas", _before_umbrellas, "vote_stage", ""],
+		["four_times_the_boot_washer", _before_washer, "vote_stage", ""],
 	]
 
 

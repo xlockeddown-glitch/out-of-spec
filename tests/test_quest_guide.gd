@@ -738,6 +738,13 @@ func test_the_umbrella_steps_lead_to_nettie_or_the_meter() -> String:
 	return ""
 
 
+func test_the_washer_steps_lead_to_the_washer() -> String:
+	for step: String in DataManager.get_value(QuestGuide.TABLE, "steps/" + WasherQuest.ID):
+		if QuestGuide.place_of(WasherQuest.ID, step) != {"plug": "tryout_corner"}.get(step, "boot_washer"):
+			return "The wrong place at " + step
+	return ""
+
+
 func test_the_beetles_stay_at_the_tryout_corner() -> String:
 	for step: String in DataManager.get_value(QuestGuide.TABLE, "steps/" + BeetleQuest.ID):
 		if QuestGuide.place_of(BeetleQuest.ID, step) != "tryout_corner":
