@@ -74,6 +74,7 @@ func test_every_hint_and_hour() -> String:
 	return Town.Duel.new()._with(func(farm: Node, who: String) -> String:
 		_offer(farm)
 		for stage: String in ["asked", "noted"]:
+			farm.side_state[ID] = SideCase.EMPTY.duplicate()
 			var why := _play_to(farm, who, stage)
 			if why != "":
 				return why
@@ -246,6 +247,9 @@ func _card_of(hub: HullabalooHub) -> SideCardUI:
 
 func _town(hub: HullabalooHub, _left: Array[String]) -> String:
 	var plank := hub.weigh_plank
+	# A mouse left lying over the town would win over whoever stands nearest.
+	hub.get_tree().root.physics_object_picking = false
+	Clickable.hovered = null
 	if plank.visible or plank.clicks[0].enabled or plank.solids[0].collision_layer or plank.weighing():
 		return "The scales arrived before the offer."
 	# Somebody may be walking right where the scales appear.
