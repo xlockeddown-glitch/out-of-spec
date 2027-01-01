@@ -118,6 +118,37 @@ func test_the_town_is_the_same_on_every_visit() -> String:
 		return "" if drawn[0] == drawn[1] else "The town was built differently the second time.")
 
 
+## Everything that stands there after both quests and with half a tower. Only what changed is drawn anew.
+func test_a_later_visit_draws_nothing_again() -> String:
+	var yard := Yard.new()
+	return await yard._held(func() -> String:
+		var quests: Array[String] = [BrickRowQuest.ID, PictureWallQuest.ID]
+		var was: Array = [GameState.walk_areas.duplicate(true), GameState.side_state.duplicate(true)]
+		for id: String in quests:
+			GameState.side_state[id].merge({"stage": "kept", "pick": ""}, true)
+		var drawn: Array = []
+		for laid: int in [20, 20, 21]:
+			GameState.walk_areas.get_or_add(H.ID, {})["tower"] = {"laid": laid, "day": 1, "today": 0}
+			var town: WalkAreaScene = yard._scene(H.ID)
+			var seen: Dictionary[String, Mesh] = {}
+			var room: Node = town._root.get_node(^"Hairbreadth")
+			for part: MeshInstance3D in room.find_children("*", "MeshInstance3D", true, false):
+				seen["%d %s" % [seen.size(), part.name if not part.name.begins_with("@") else &"Brick"]] = part.mesh
+			drawn.append(seen)
+			town.free()
+		GameState.walk_areas = was[0]
+		for id: String in quests:
+			GameState.side_state[id] = was[1][id]
+		if drawn[0].size() < 40:
+			return "Only %d parts were looked at." % drawn[0].size()
+		for visit: int in [1, 2]:
+			for part: String in drawn[0]:
+				var anew: bool = drawn[visit].get(part) != drawn[0][part]
+				if anew != (visit == 2 and part.ends_with(" Tower")):
+					return "Visit %d, %s: drawn again is %s." % [visit + 1, part, anew]
+		return "")
+
+
 func test_loose_bricks_can_be_taken_and_come_back() -> String:
 	return Claim.new()._with_farm(_take)
 
