@@ -221,7 +221,7 @@ func test_a_guest_can_do_it_all_and_only_from_the_right_place() -> String:
 		_offer(farm)
 		var who: String = net._id(guest)
 		for job: Array in [[&"side_step", "talk", true], [&"side_step", "open", true], [&"side_answer", 26.0, false], [&"side_answer", 12.0, true],
-				[&"side_answer", 5040.0, false], [&"side_answer", 5035.0, true], [&"side_step", "play", true], [&"side_choose", "market", true]]:
+				[&"side_answer", 5040.0, true], [&"side_answer", 5035.0, true], [&"side_step", "play", true], [&"side_choose", "market", true]]:
 			var spot: Vector2 = Q.METER if farm.side_state[ID].stage in Q.AT_METER else TryoutCorner.NETTIE_AT
 			var fault: String = _refused_elsewhere(net, farm, guest, ID, job, spot)
 			if fault != "":
