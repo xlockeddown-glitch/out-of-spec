@@ -50,9 +50,9 @@ func test_every_reading_ends_in_a_right_answer() -> String:
 		if Q._slip(row, tenths / 10.0) != 0 or Q._slip(row, 9.0) != 1:
 			return "The wrong hint for %.1f." % (tenths / 10.0)
 		_put(row, "heavy", got.value)
-		var both: Dictionary = Q._reading(row, 79.0)
+		var both: Dictionary = Q._reading(row, 79.9)
 		_put(row, both.stage, both.value)
-		if not is_equal_approx(Q.ten_s(row, true), 79.0) or roundi(Q.ten_s(row, false) * 10) != tenths:
+		if not is_equal_approx(Q.ten_s(row, true), 79.9) or roundi(Q.ten_s(row, false) * 10) != tenths:
 			return "Bruno's time spoils Dell's %.1f." % (tenths / 10.0)
 		if absf(row.value) > 1e6:
 			return "Too large to save."
@@ -135,8 +135,8 @@ func test_a_save_from_before_gets_the_quest() -> String:
 func test_a_bad_reading_is_free_and_says_what_it_was() -> String:
 	return _with_quest(func(farm: Node, _w: Node) -> String:
 		var one: float = Q.swing_s()
-		for case: Array in [["asked", 0.5, "half"], ["asked", 2.0, "other_count"], ["asked", 0.05, "between"], ["ten", 1.0, "just_one"], ["ten", 9.0, "one_short"],
-				["ten", 11.0, "one_over"], ["heavy", 9.5, "between"], ["heavy", 7.0, "other_count"]]:
+		for case: Array in [["asked", 0.5, "half"], ["asked", 2.0, "other_count"], ["asked", 0.05, "between"], ["asked", 0.76, "near_one"], ["asked", 0.84, "near_one"], ["asked", 1.16, "near_one"], ["asked", 1.24, "near_one"], ["ten", 1.0, "just_one"], ["ten", 9.0, "one_short"],
+				["ten", 11.0, "one_over"], ["ten", 9.86, "near_ten"], ["heavy", 10.2, "near_ten"], ["heavy", 9.5, "between"], ["heavy", 7.0, "other_count"]]:
 			var row: Dictionary = farm.side_state[ID]
 			_put(row, case[0], 52100.0 if case[0] == "heavy" else 0.0)
 			var before: Dictionary = row.duplicate()
@@ -149,9 +149,64 @@ func test_a_bad_reading_is_free_and_says_what_it_was() -> String:
 			row = farm.side_state[ID]
 			if row.stage != before.stage or row.value != before.value or GameClock.elapsed_days != clock:
 				return "A bad reading changes something."
-			if bool(row.found & Q.HELP) != (case[0] != "asked"):
+			if bool(row.found & Q.HELP) != (case[0] != "asked" and case[2] != "near_ten"):
 				return "Flip counts at the wrong time."
 		return "")
+
+
+## Dell's ten may be early at both ends and Bruno's late, or the other way round.
+func test_the_two_times_always_look_alike() -> String:
+	var ten: float = 10.0 * Q.swing_s()
+	var low: float = ceilf((ten - Q.tune().ten_off_s) * 10.0) / 10.0
+	var high: float = floorf((ten + Q.tune().ten_off_s) * 10.0) / 10.0
+	for times: Array in [[low, high], [high, low], [low, low]]:
+		for ones: float in [838178.0, 808080.0, 808180.0, 919070.0]:
+			var row: Dictionary = SideCase.EMPTY.duplicate()
+			_put(row, "ones", ones)
+			var apart: float = Q.apart_s(row)
+			for value: float in [0.0, -times[0], times[0] / 10.0, 0.0, -times[1]]:
+				var out: Dictionary = Q.new().judge(null, row, value)
+				_put(row, out.stage, out.value, out.found)
+			if row.stage != "both":
+				return "%s ends at %s." % [times, row.stage]
+			var gap: float = Q.gap_s(row)
+			if absf(gap - absf(times[0] - times[1]) / 10.0) > 0.001 or gap > 0.17:
+				return "%s are %s s apart." % [times, gap]
+			var says: String = Q.card(row).lines[1]
+			var names_singles: bool = Q.seconds_text(apart) + " s apart" in says
+			if names_singles != (gap > 0.0 and apart >= 2.0 * gap) or (gap == 0.0) != (says == Q.line("no_gap")):
+				return "%s after singles %s s apart: %s" % [times, apart, says]
+	return ""
+
+
+func test_the_page_and_the_judge_see_the_same_tenths() -> String:
+	return _with_quest(func(farm: Node, _w: Node) -> String:
+		for tenths: int in range(798, 808):
+			for more: float in [-0.049, 0.0, 0.049]:
+				_put(farm.side_state[ID], "done")
+				var xp: int = farm.lab_xp
+				var reply: Dictionary = farm.side_answer(ID, -(tenths / 10.0 + more))
+				var shown: float = tenths / 100.0
+				var good: bool = absf(shown - Q.swing_s()) <= Q.tune().warm_off_s
+				var says: String = Q.line("warm_good" if good else "warm_more", {"s": Q.seconds_text(tenths / 10.0), "n": "10", "one": Q.seconds_text(shown, 2)})
+				if reply.line != says or (farm.lab_xp > xp) != good:
+					return "%s s: %s, not %s" % [tenths / 10.0 + more, reply, says]
+		return "")
+
+
+func test_zaza_can_time_all_of_it() -> String:
+	return _with_quest(func(farm: Node, _w: Node) -> String:
+		farm.side_step(ID, "talk")
+		for next: String in ["asked", "asked", "ones", "ten", "divide", "why", "heavy", "both"]:
+			var row: Dictionary = farm.side_state[ID]
+			var times_it: bool = Q.may_time(row)
+			farm.side_answer(ID, -Q.zaza_s(row) if times_it else 8.03 if row.stage == "divide" else Q.RIGHT)
+			if farm.side_state[ID].stage != next or (next == "ones" and Q.apart_s(farm.side_state[ID]) == 0.0):
+				return "%s comes before %s." % [farm.side_state[ID], next]
+		_put(farm.side_state[ID], "done")
+		var xp: int = farm.lab_xp
+		farm.side_answer(ID, -Q.zaza_s(farm.side_state[ID]))
+		return "" if farm.lab_xp == xp + Q.tune().warm_xp else "Her warm-up doesn't count.")
 
 
 func test_wrong_answers_cost_an_hour_once_and_say_why() -> String:
@@ -342,6 +397,47 @@ func test_three_readings_bring_the_page_back() -> String:
 		return "" if scene.camera.current and scene.walker.camera == scene.camera and scene._hint.visible else "The view stays turned.")
 
 
+## With the mini-games off nobody has to press at the right moment.
+func test_one_press_is_enough_with_the_games_off() -> String:
+	var kept: int = MinigameSettings.mode()
+	MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+	var why: String = await _in_room("ten", 50000.0, func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		if Q.line("zaza_times") not in room.swing_page(GameState.side_state[ID]).lines:
+			return "The page doesn't say that Zaza can do it."
+		await _take(scene, room)
+		if Q.line("watch_zaza") not in room.watch.start_stop.text:
+			return "The button says %s." % room.watch.start_stop.text
+		room_tests._press(&"interact")
+		await _frames(2)
+		return "" if GameState.side_state[ID].stage == "divide" and not room.watch.running else "One press leaves it at %s." % GameState.side_state[ID].stage)
+	MinigameSettings.set_mode(kept)
+	return why
+
+
+func test_the_tries_can_still_be_watched_again() -> String:
+	return await _in_room("", 0.0, func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		for stage: String in [""] + Q.new().stages():
+			_put(GameState.side_state[ID], stage, {"": 0.0, "asked": 8081.0, "ones": 838178.0, "ten": 50000.0, "done": 0.0}.get(stage, 52419.0))
+			if room.swing_page(GameState.side_state[ID]).get("extra", {}).has(MindTheNetQuest.line("again")) == (stage in Q.ASKING):
+				return "Watching again is wrong at '%s'." % stage
+		_put(GameState.side_state[ID], "asked")
+		room.use("zaza")
+		await _frames(2)
+		room._watch_again(room_tests._card(scene))
+		for i: int in 20:
+			room._process(0.05)
+			await _frames(1)
+		return "" if room.act != null else "The tries don't start.")
+
+
+func test_start_does_nothing_once_a_friend_has_finished_the_step() -> String:
+	return await _in_room("ten", 50000.0, func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		await _take(scene, room)
+		_put(GameState.side_state[ID], "divide", 52400.0)
+		room.watch.press()  # Before the watch has looked at the quest again.
+		return "" if not room.watch.running else "The watch starts for a step that is over.")
+
+
 func test_a_friends_reading_puts_the_watch_away() -> String:
 	return await _in_room("ten", 50000.0, func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
 		await _take(scene, room)
@@ -383,6 +479,16 @@ func test_keys_put_it_away_and_space_is_still_a_hop() -> String:
 
 ## The keys are large enough for a finger, and neither the watch nor the edge of the screen hides a swing.
 func test_the_watch_fits_a_phone() -> String:
+	var kept: int = MinigameSettings.mode()
+	var why: String = ""
+	for mode: int in [MinigameSettings.Mode.OFF, MinigameSettings.Mode.STANDARD]:
+		MinigameSettings.set_mode(mode)
+		why += await _fits()
+	MinigameSettings.set_mode(kept)
+	return why
+
+
+func _fits() -> String:
 	return await _in_room("heavy", 52400.0, func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
 		var root: Window = scene.get_tree().root
 		var was: Vector2i = root.size
@@ -394,7 +500,7 @@ func test_the_watch_fits_a_phone() -> String:
 			room._turned = 1.0
 			for i: int in 60:
 				room._process(0.05)
-			room.watch.say(Q.line("one_short", {"s": "88.8", "n": "11"}))
+			room.watch.say(Q.line("near_ten", {"s": "88.8"}))
 			await _frames(3)
 			var plate: Rect2 = room.watch.away.get_parent().get_parent().get_parent().get_global_rect()
 			var pixels: float = root.get_stretch_transform().get_scale().y

@@ -90,6 +90,19 @@ static func ten_s(row: Dictionary, bruno: bool) -> float:
 	return tune().ten_from_s + (int(row.value) if bruno else int(row.value) / 100) % 100 / 10.0
 
 
+## How far apart one of Dell's swings and one of Bruno's came out.
+static func gap_s(row: Dictionary) -> float:
+	return snappedf(absf(ten_s(row, false) - ten_s(row, true)) / TEN, 0.01)
+
+
+## The two times never come out exactly alike by hand. Says how little that is.
+static func _close(row: Dictionary) -> String:
+	var gap: float = gap_s(row)
+	if gap == 0.0:
+		return line("no_gap")
+	return line("gap" if apart_s(row) >= gap * 2.0 else "gap_hand", figures(row))
+
+
 static func _tenths(seconds: float) -> int:
 	return roundi(seconds * 10.0)
 
@@ -108,7 +121,7 @@ static func figures(row: Dictionary) -> Dictionary:
 		if all.size() == SINGLES:
 			out.apart = seconds_text(apart_s(row))
 	elif row.stage not in ["", "ten", "done"]:
-		out = {"apart": seconds_text(apart_s(row)), "ten": seconds_text(ten_s(row, false)),
+		out = {"apart": seconds_text(apart_s(row)), "ten": seconds_text(ten_s(row, false)), "gap": seconds_text(gap_s(row), 2),
 			"dell": seconds_text(ten_s(row, false) / TEN, 2), "bruno": seconds_text(ten_s(row, true) / TEN, 2)}
 	return out
 
@@ -152,7 +165,7 @@ static func _slip(row: Dictionary, value: float) -> int:
 	var one: float = ten_s(row, false) / TEN
 	if absf(value - one) <= tune().divide_off_s:
 		return -1
-	return 0 if absf(value - one * TEN) <= tune().ten_off_s else 1
+	return 0 if absf(value - one * TEN) <= tune().near_off_s else 1
 
 
 static func _hint(row: Dictionary, slip: int) -> String:
@@ -161,7 +174,9 @@ static func _hint(row: Dictionary, slip: int) -> String:
 
 func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	if value < 0.0:
-		return _warm_up(row, -value) if row.stage == "done" else _reading(row, -value)
+		# The watch shows tenths, so tenths are what counts.
+		var seconds: float = snappedf(-value, 0.1)
+		return _warm_up(row, seconds) if row.stage == "done" else _reading(row, seconds)
 	var slip: int = _slip(row, value)
 	if slip >= 0:
 		return {"right": false, "line": "", "hint": _hint(row, slip), "hint_bit": SLIPS[slip], "value": row.value}
@@ -178,7 +193,7 @@ static func _reading(row: Dictionary, seconds: float) -> Dictionary:
 	var wanted: int = TIMING[row.stage]
 	if absf(seconds - wanted * swing_s()) > (tune().one_off_s if wanted == 1 else tune().ten_off_s):
 		out.line = _miscounted(seconds, wanted)
-		if wanted == TEN:
+		if wanted == TEN and roundi(seconds / swing_s()) != TEN:
 			out.found |= HELP
 		return out
 	var with: Dictionary = {"s": seconds_text(seconds)}
@@ -204,8 +219,10 @@ static func _miscounted(seconds: float, wanted: int) -> String:
 	var with: Dictionary = {"s": seconds_text(seconds), "n": SP811.integer(whole)}
 	if wanted == 1 and absf(swings - 0.5) < 0.2:
 		return line("half", with)
-	if absf(seconds - whole * swing_s()) > tune().ten_off_s or whole < 1:
+	if absf(seconds - whole * swing_s()) > tune().near_off_s or whole < 1:
 		return line("between", with)
+	if whole == wanted:
+		return line("near_one" if wanted == 1 else "near_ten", with)
 	if whole == 1:
 		return line("just_one", with)
 	if whole == wanted - 1:
@@ -223,7 +240,7 @@ static func timed_today(row: Dictionary) -> bool:
 static func _warm_up(row: Dictionary, seconds: float) -> Dictionary:
 	var out: Dictionary = {"right": true, "found": row.found, "value": row.value, "stage": "done"}
 	var whole: int = roundi(seconds / swing_s())
-	if whole < 1 or absf(seconds - whole * swing_s()) > tune().ten_off_s:
+	if whole < 1 or absf(seconds - whole * swing_s()) > tune().near_off_s:
 		out.line = line("between", {"s": seconds_text(seconds)})
 		return out
 	var one: float = seconds / whole
@@ -243,6 +260,13 @@ static func _warm_up(row: Dictionary, seconds: float) -> Dictionary:
 
 static func may_time(row: Dictionary) -> bool:
 	return TIMING.has(row.stage) or row.stage == "done"
+
+
+## What Zaza reads when she holds the stopwatch, for players who have switched the mini-games off.
+## Her hand isn't perfect either, so her three single readings differ as well.
+static func zaza_s(row: Dictionary) -> float:
+	var reads: Array = tune().zaza[row.stage]
+	return reads[mini(singles(row).size(), reads.size() - 1) if row.stage == "asked" else 0]
 
 
 ## What there is to time now.
@@ -285,7 +309,7 @@ static func card(row: Dictionary) -> Dictionary:
 		"heavy":
 			page.lines = [line("shared"), line("bruno"), line("counted" if row.found & HELP else "together")]
 		"both":
-			page.lines = [line("two_answers", with), line("question_both")]
+			page.lines = [line("two_answers", with), _close(row), line("question_both")]
 		"told":
 			page.lines = [line("weight"), line("glad")]
 			page.choices = {"serve": line("say")}

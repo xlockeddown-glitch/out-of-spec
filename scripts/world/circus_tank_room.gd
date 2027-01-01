@@ -255,8 +255,13 @@ func swing_page(row: Dictionary) -> Dictionary:
 	if TenSwingsQuest.may_time(row):
 		var done: bool = row.stage == "done"
 		out.extra = {TenSwingsQuest.line("warm" if done else "take"): _take_watch}
-		if done:
-			out.extra[MindTheNetQuest.line("again")] = _watch_again
+		if SwingWatch.by_zaza():
+			out.lines.append(TenSwingsQuest.line("zaza_times"))
+	# A question has its answers on the page, and no room for more.
+	if row.stage not in TenSwingsQuest.ASKING:
+		var extra: Dictionary = out.get("extra", {})
+		extra[MindTheNetQuest.line("again")] = _watch_again
+		out.extra = extra
 	return out
 
 

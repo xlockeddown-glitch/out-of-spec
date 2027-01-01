@@ -93,11 +93,18 @@ func say(text: String, for_s: float = READ_S) -> void:
 	_said_s = for_s
 
 
+## With the mini-games off, Zaza takes the time and one press is enough.
+static func by_zaza() -> bool:
+	return MinigameSettings.mode() == MinigameSettings.Mode.OFF
+
+
 ## Starts the watch, or stops it and sends what it shows.
 func press() -> void:
-	if _busy or _leaving_s > 0.0:
+	if _busy or _leaving_s > 0.0 or (not running and _row().stage != _stage):
 		return
-	if not running:
+	if not running and by_zaza():
+		seconds = TenSwingsQuest.zaza_s(_row())
+	elif not running:
 		running = true
 		seconds = 0.0
 		_said_s = 0.0
@@ -149,7 +156,7 @@ func _chat(before: float) -> void:
 
 func _show() -> void:
 	_clock.text = PlayerText.glue(TenSwingsQuest.line("watch_reads", {"s": TenSwingsQuest.seconds_text(seconds)}))
-	start_stop.text = "%s  %s" % [Controls.prompt(&"interact"), TenSwingsQuest.line("watch_stop" if running else "watch_start")]
+	start_stop.text = "%s  %s" % [Controls.prompt(&"interact"), TenSwingsQuest.line("watch_stop" if running else "watch_zaza" if by_zaza() else "watch_start")]
 	start_stop.disabled = _busy or _leaving_s > 0.0
 	if _said_s <= 0.0 and _leaving_s <= 0.0:
 		_caption.text = PlayerText.glue(TenSwingsQuest.job(_row()))

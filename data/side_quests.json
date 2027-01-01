@@ -1277,12 +1277,15 @@
       "bruno": "BRUNO: Would you time me too? I weigh twice as much as Dell, so I must be slower.",
       "together": "ZAZA: Up you go, both of you. The ropes are equally long. Count ten of Bruno's swings.",
       "two_answers": "One of Dell's swings takes {dell} s, and one of Bruno's takes {bruno} s.",
+      "gap": "The two are only {gap} s apart. Your three single readings were {apart} s apart.",
+      "gap_hand": "The two are only {gap} s apart. That much comes from pressing a little early or late.",
+      "no_gap": "The two are exactly the same.",
       "question_both": "What does Bruno's weight do to the time of a swing?",
       "both_pick_0": "Nothing",
       "both_pick_1": "It makes his swings slower",
       "both_pick_2": "It makes his swings faster",
-      "both_wrong_1": "If he were slower, he would fall behind Dell. They stay side by side, and the two times agree.",
-      "both_wrong_2": "If he were faster, he would get ahead of Dell. They stay side by side, and the two times agree.",
+      "both_wrong_1": "If he were slower, he would fall behind Dell. They stay side by side, and the two times are almost the same.",
+      "both_wrong_2": "If he were faster, he would get ahead of Dell. They stay side by side, and the two times are almost the same.",
       "weight": "Mars pulls twice as hard on Bruno, but he is also twice as hard to get moving. So the two swing in step.",
       "glad": "BRUNO: So I'm not slow at all? I've worried about that since I was twelve.",
       "say": "Tell Zaza the two times",
@@ -1304,6 +1307,8 @@
       "half": "{s} s is only half a swing. Wait until the swing is back at the end where you started.",
       "between": "{s} s ends in the middle of a swing. Press Start and Stop at the same end.",
       "just_one": "{s} s is just one swing. This time we want ten in a row.",
+      "near_one": "{s} s is a little off for one swing. Press right when the swing is at its end.",
+      "near_ten": "{s} s is ten swings, but you pressed a little early or late. Time all ten once more.",
       "one_short": "{s} s is nine swings. Say zero when you press Start, not one.",
       "one_over": "{s} s is eleven swings. Press Stop when you say ten.",
       "other_count": "{s} s is {n} swings. Check how many we want this time.",
@@ -1322,6 +1327,8 @@
       "friend_first": "A friend has just timed this one, so it's done.",
       "watch_reads": "{s} s",
       "watch_start": "Start",
+      "watch_zaza": "Let Zaza time it",
+      "zaza_times": "ZAZA: I can take the time for you. Press the button once, and I do the rest.",
       "watch_stop": "Stop",
       "watch_away": "Put it away"
     }
@@ -1381,10 +1388,11 @@
     "slip_mm": 0.5, "slip_cm": 0.1, "start_cm": 10, "age": 24
   },
   "ten_swings_tuning": {
-    "_note": "Slice 1031. gentle_deg: how far the timed swings go. *_off_s: how far a reading or an answer may be off. chat: when the family talks during a long timing.",
-    "gentle_deg": 12, "one_off_s": 1.2, "ten_off_s": 2.0, "ten_from_s": 78.0, "divide_off_s": 0.051,
+    "_note": "Slice 1031. gentle_deg: how far the timed swings go. *_off_s: how far a reading or an answer may be off; near_off_s: still that many swings, but timed badly. chat: when the family talks during a long timing. zaza: what she reads for players who have the mini-games off, in seconds.",
+    "gentle_deg": 12, "one_off_s": 1.2, "ten_off_s": 0.8, "near_off_s": 2.0, "ten_from_s": 78.0, "divide_off_s": 0.051,
     "warm_off_s": 0.05, "warm_xp": 5,
     "chat": {"ten": [12, 50, 57], "heavy": [14, 34, 41]},
+    "zaza": {"asked": [7.8, 8.4, 8.1], "ten": [80.3], "heavy": [79.9], "done": [40.2]},
     "order": {"ones": [1, 0, 2], "why": [1, 2, 0], "both": [1, 0, 2]}
   },
   "the_catch": {
