@@ -42,6 +42,7 @@ var yields: bool = false
 var lift_m: float = 0.0
 var _row_m: float = 0.0
 var _shows: bool = true
+var _phone_sized: bool = false
 
 
 static func make(named: String, close: bool = false) -> NameTag:
@@ -86,6 +87,13 @@ func _process(delta: float) -> void:
 
 ## Larger on a small screen, and up from its foot, so it does not come down over the face.
 func _fit_phone(camera: Camera3D) -> void:
+	if not PhoneZoom.is_small():
+		if _phone_sized:
+			_phone_sized = false
+			scale = Vector3.ONE
+			offset.y = 0.0
+		return
+	_phone_sized = true
 	scale = Vector3.ONE
 	var by: float = LabelZoom.for_phone(self, camera)
 	scale *= by

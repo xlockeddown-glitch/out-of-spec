@@ -133,3 +133,42 @@ func test_a_prompt_can_be_read_and_stays_on_the_screen() -> String:
 		var size: int = prompt.get_theme_font_size(&"font_size")
 		prompt.free()
 		return "" if size == VerbPrompt.FONT_SIZE else "the prompt keeps %d on a larger window" % size)
+
+
+## A sign and a name over somebody's head, near the camera and far from it.
+func test_signs_and_names_are_exactly_their_own_size_again_on_a_larger_window() -> String:
+	var phone: RefCounted = PhoneTest.new()
+	return await phone._on_a_phone(func(_zoom: PhoneZoom) -> String:
+		phone._resize(PhoneTest.LAPTOP)
+		var place := Node3D.new()
+		_tree().root.add_child(place)
+		var camera := Camera3D.new()
+		camera.position = Vector3(0, 0, 30)
+		place.add_child(camera)
+		camera.make_current()
+		var words: Array[Label3D] = [ZoomLabel.new(), NameTag.make("Juniper")]
+		for i: int in 2:
+			words[i].text = "Juniper"
+			words[i].position = Vector3(i * 6 - 3, 0, 0)
+			place.add_child(words[i])
+		var sizes := func() -> Array:
+			return words.map(func(it: Label3D) -> Array: return [it.scale, it.offset, it.pixel_size, it.font_size, it.position])
+		await phone._frames(12)
+		var own: Array = sizes.call()
+		phone._resize(PhoneTest.PHONE)
+		await phone._frames(12)
+		var small: Array = sizes.call()
+		phone._resize(PhoneTest.LAPTOP)
+		await phone._frames(12)
+		var after: Array = sizes.call()
+		# On a larger window a name is left alone: somebody else may size it.
+		words[1].scale = Vector3.ONE * 1.25
+		await phone._frames(3)
+		var left: Vector3 = words[1].scale
+		place.free()
+		for i: int in 2:
+			if small[i] == own[i]:
+				return "Words %d are not larger on a phone: %s." % [i, own[i]]
+			if after[i] != own[i]:
+				return "Words %d were %s and are %s on the larger window again." % [i, own[i], after[i]]
+		return "" if left.is_equal_approx(Vector3.ONE * 1.25) else "A name is sized every frame on a larger window.")
