@@ -3006,6 +3006,31 @@
           "check": "side_stage", "quest": "fifteen_swings", "is": ["done"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "We let the lanterns go again after supper, just for us. Nobody said a word for two minutes, and you know how much Flip talks."}
+    },
+    {
+      "id": "opening_night", "kind": "story", "giver": "zaza", "title": "Opening Night", "scope": "farm",
+      "side": true, "gates": {"lab_level": 34, "quest_done": "fifteen_swings"},
+      "offer": {"when": "always"},
+      "offer_line": "Zaza here. We want to open, and everybody is invited! Before that I need somebody who can calculate and isn't afraid of heights.",
+      "steps": [
+        {"id": "asked", "text": "Talk to Zaza in the circus tank about the opening night.",
+          "check": "side_stage", "quest": "opening_night", "is": ["asked", "seats", "plank", "bar", "try", "show", "told", "done"]},
+        {"id": "seats", "text": "Work out how many guests the circus tank has air for.",
+          "check": "side_stage", "quest": "opening_night", "is": ["seats", "plank", "bar", "try", "show", "told", "done"]},
+        {"id": "plank", "text": "Set down the four benches on Dell's marks in front of the net.",
+          "check": "side_stage", "quest": "opening_night", "is": ["plank", "bar", "try", "show", "told", "done"]},
+        {"id": "bar", "text": "Lie down on Flip's plank and find the middle of your body.",
+          "check": "side_stage", "quest": "opening_night", "is": ["bar", "try", "show", "told", "done"]},
+        {"id": "try", "text": "Work out how much higher than Bruno's your bar has to hang.",
+          "check": "side_stage", "quest": "opening_night", "is": ["try", "show", "told", "done"]},
+        {"id": "show", "text": "Climb up to your bar and catch Zaza in the rehearsal.",
+          "check": "side_stage", "quest": "opening_night", "is": ["show", "told", "done"]},
+        {"id": "told", "text": "Begin the show, and catch Zaza in front of the guests.",
+          "check": "side_stage", "quest": "opening_night", "is": ["told", "done"]},
+        {"id": "done", "text": "Take a bow with the Flying Tollivers.",
+          "check": "side_stage", "quest": "opening_night", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "Somebody left a note on the front bench: same seats next week, please. I've hung it up beside the drum, where we can all see it.", "decor": "decor_rope_swing"}
     }
   ],
   "keepsakes": [
