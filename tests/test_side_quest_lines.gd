@@ -45,6 +45,7 @@ const ALSO: Dictionary[String, String] = {
 	"how_many_beetles": "tryout_corner_props brush_beetles quest/tryout_corner",
 	"the_flapping_umbrellas": "square_umbrellas ui/umbrella_section",
 	"four_times_the_boot_washer": "boot_washer ui/washer_section quest/tryout_corner",
+	"how_fast_is_the_river": "river_boat ui/river_hud ui/river_page ui/river_section",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -123,6 +124,8 @@ const BUILT: Dictionary[String, Array] = {
 	"four_times_the_boot_washer": [["verb_%s", "target", ["plug", "fill"]], ["question_%s", "card", ["soap", "water"]], ["unit_%s", "card", ["soap", "water"]], ["%s_right", "judge", ["tiles", "soap", "water"]],
 		["%s_other", "hint", ["soap", "water"]], ["%s", "card", ["boots", "wheels", "foam"]], ["end_%s", "choose", ["boots", "wheels", "foam"]],
 		["%s", "hint", ["soap_four", "soap_tiles", "soap_roz", "soap_boxes", "soap_six", "water_four", "water_roz", "water_boxes", "water_tiles"]]],
+	"how_fast_is_the_river": [["sums_way_%s", "_way", ["down", "up"]], ["right_%s", "judge", ["sums", "why"]], ["why_pick_%d", "card", [0, 1, 2]],
+		["%s", "_hint", ["sums_wrong_1", "sums_wrong_2", "why_wrong_1", "why_wrong_2"]], ["take_%s", "wanted", ["boat", "watch"]], ["ready_%s", "_job", ["down", "up"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

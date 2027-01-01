@@ -584,6 +584,11 @@ static func _before_opening_night(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(34))
 
 
+static func _before_river_speed(farm: Node) -> void:
+	_done(farm, "in_equals_out")
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(22))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -681,6 +686,7 @@ func _cases() -> Array:
 		["how_many_beetles", _before_beetles, "vote_stage", ""],
 		["the_flapping_umbrellas", _before_umbrellas, "vote_stage", ""],
 		["four_times_the_boot_washer", _before_washer, "vote_stage", ""],
+		["how_fast_is_the_river", _before_river_speed, "vote_stage", ""],
 	]
 
 

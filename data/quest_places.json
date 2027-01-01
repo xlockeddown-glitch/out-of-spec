@@ -28,6 +28,7 @@
     "claim_board": { "name": "Claim board" },
     "roz_claim": { "name": "Roz's claim" },
     "buying_meter": { "name": "Buying meter" },
+    "river_landing": {"name": "Boat landing"},
     "river_bank": { "name": "West River" },
     "lake_shore": { "name": "Lake shore" },
     "river_pump": { "name": "River pump" },
@@ -263,7 +264,8 @@
     "opening_night": {"asked": "circus_tank_door", "seats": "circus_tank_door", "plank": "circus_tank_door", "bar": "circus_tank_door", "try": "circus_tank_door", "show": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "how_many_beetles": {"first": "tryout_corner", "mark": "tryout_corner", "second": "tryout_corner", "count": "tryout_corner", "hooks": "tryout_corner", "chosen": "tryout_corner"},
     "the_flapping_umbrellas": {"strip": "tryout_corner", "shake": "dust_meter", "marks": "tryout_corner", "fit": "tryout_corner", "home": "dust_meter", "chosen": "tryout_corner"},
-    "four_times_the_boot_washer": {"plug": "tryout_corner", "tiles": "boot_washer", "soap": "boot_washer", "water": "boot_washer", "fill": "boot_washer", "home": "boot_washer", "chosen": "boot_washer"}
+    "four_times_the_boot_washer": {"plug": "tryout_corner", "tiles": "boot_washer", "soap": "boot_washer", "water": "boot_washer", "fill": "boot_washer", "home": "boot_washer", "chosen": "boot_washer"},
+    "how_fast_is_the_river": {"down": "rick", "up": "river_landing", "sums": "river_landing", "why": "rick", "hold": "rick", "told": "river_landing", "done": "rick"}
   },
   "rover_far_m": 40.0,
   "waits": {
