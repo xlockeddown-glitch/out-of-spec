@@ -886,6 +886,17 @@ func test_the_hint_line_says_what_a_click_does_up_close_and_how_to_go_back() -> 
 			return "On the pad the hint names the pad's buttons, got '%s'." % _look.hint_text()
 		if not label.text.contains(back) or not label.text.contains("step back"):
 			return "On the pad the hint line must still say how to go back, got '%s'." % label.text
+		# The cup in hand on the pad: nothing to click there, so the line names the pad's buttons.
+		_take_cup()
+		_dome._toast_left = 0.0
+		if _dome._pad_pointer != null:
+			_dome._pad_pointer.clear_selection()
+		await _frame()
+		await _frame()
+		if label.text != TankCloseup.HINT_CUP_PAD % [Controls.prompt(&"interact"), back] or label.text.contains("lick"):
+			return "On the pad with the cup the line names the pad's buttons, got '%s'." % label.text
+		feeder._on_box()
+		_dome._toast_left = 0.0
 		Controls.last_device = Controls.Device.KEY
 		Controls.pad_present_override = false
 		Controls.reset_shown()

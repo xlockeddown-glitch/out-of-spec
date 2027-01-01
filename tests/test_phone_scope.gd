@@ -338,7 +338,7 @@ func _full_trusted_phone_fits_1080() -> String:
 	hud.set_encoder_wrap(true, true)
 	hud.set_credibility("TRUSTED (120)", "CONTRACT: Deliver 3 gauge sets to the Foundry by day 14", "Lab bench certified, Tier 1 standards open")
 	hud.set_gauge_set("GAUGE SET: 2 of 3 certified")
-	hud.set_molt("SILK READY: click the tank")
+	hud.set_molt("SILK READY: take it from the tank")
 	hud.set_lights(true)
 	hud.set_ore(14)
 	hud.show_wheel_service("WHEELS: service due in 2 days", true)

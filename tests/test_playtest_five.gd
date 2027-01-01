@@ -32,7 +32,7 @@ func _state() -> GameStateScript:
 	return gs
 
 
-# --- 1. "SILK READY: click the tank" ---------------------------------------------
+# --- 1. "SILK READY: take it from the tank" ---------------------------------------------
 
 func _ripen(tank: Terrarium) -> void:
 	if tank.species_id == "":
@@ -157,7 +157,7 @@ func test_mouse_and_pad_are_told_that_the_click_takes_the_silk() -> String:
 		var usual: String = label.text
 		_ripen(t._dome.get_node("Terrarium"))
 		await _frames()
-		if not GameState.molt_text().contains("click the tank") or not label.text.contains("silk") or label.text == usual:
+		if not GameState.molt_text().contains("take it from the tank") or not label.text.contains("silk") or label.text == usual:
 			return "With the mouse on her the line says that a click takes the silk: '%s'." % label.text
 		click.set_hover(false)
 		Controls.pad_present_override = true

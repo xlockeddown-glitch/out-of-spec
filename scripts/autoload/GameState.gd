@@ -15569,7 +15569,7 @@ func molt_text() -> String:
 
 static func _molt_line(progress: float, at: MoltStage, pause_reason: String) -> String:
 	if at == MoltStage.MOLTED:
-		return "SILK READY: click the tank"
+		return "SILK READY: take it from the tank"
 	return ("WEBBING PAUSED: " + pause_reason if pause_reason != ""
 		else "WEBBING  %s %%" % SP811.number(progress * 100.0, 0))
 
