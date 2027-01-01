@@ -92,7 +92,9 @@ func test_the_table_opens_are_checked() -> String:
 
 
 func test_lamps_are_lit_to_match_the_state() -> String:
-	return _with_state(1, 0, func() -> String:
+	var days: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22.0)  # road lamps glow at night
+	var result: String = _with_state(1, 0, func() -> String:
 		var lamps: RoadLamps = _built()
 		if lamps.is_lit(&"basalt_ridge") or lamps.is_lit(&"lab_quarter") or lamps.is_lit(&"frost_flats"):
 			return "Closed biomes are lit at lab 1 with no audit"
@@ -103,6 +105,8 @@ func test_lamps_are_lit_to_match_the_state() -> String:
 		if dark == null or warm == null or dark == warm or not warm.emission_enabled or dark.emission_enabled:
 			return "A lit head must glow and a dark one must not"
 		return "")
+	GameClock.elapsed_days = days
+	return result
 
 
 func test_a_lab_xp_change_relights_without_a_reload() -> String:

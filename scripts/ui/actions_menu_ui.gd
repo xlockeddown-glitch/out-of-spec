@@ -109,6 +109,8 @@ const BUY_ACTIONS: Array[StringName] = [
 const JOB_ACTIONS: Array[StringName] = [&"accept_job_1", &"accept_job_2", &"accept_job_3", &"accept_job_4", &"accept_job_5"]
 ## Hands the keys or the pad to the phone, to turn its pages.
 const PHONE_PAGES: StringName = &"phone_pages"
+const WHAT_NOW: StringName = &"what_now"
+const WHAT_NOW_LABEL: String = "WHAT NOW?"
 ## The phone's own buttons that the tunnels show too (slice 355): the wrap is the farm's only.
 const PHONE_ACTIONS: Array[StringName] = [&"install_spool", &"open_loom"]
 ## What the dome has, and the tunnels under their phone verbs: no farm verbs there.
@@ -224,6 +226,7 @@ func rows() -> Array[Dictionary]:
 	var groups: Dictionary[String, Array] = {
 		DAY_HEADING: [{ "action": END_DAY, "label": EndDayPage.GET_UP if EndDayPage.asleep() else EndDayPage.TITLE }] }
 	if offered.has(&"install_spool"):
+		groups[DAY_HEADING].append({"action": WHAT_NOW, "label": WHAT_NOW_LABEL})
 		groups[DAY_HEADING].append({"action": &"phone_toggle", "label": "PHONE: TAKE OUT" if GameSettings.put_away() else "PHONE: PUT AWAY"})
 		groups[DAY_HEADING].append({"action": &"phone_cards", "label": "PHONE"})
 		groups[DAY_HEADING].append({"action": PHONE_PAGES, "label": "PHONE: TURN PAGES"})
@@ -575,9 +578,11 @@ func _pick(action: StringName, offer_id: String = "") -> void:
 	if action == &"phone_cards":
 		SettingsRows.open_phone(self)
 		return
-	if action == PHONE_PAGES:
+	if action in [PHONE_PAGES, WHAT_NOW]:
 		for phone: Node in get_tree().get_nodes_in_group(FieldPhoneHUD.PHONE_GROUP):
 			if (phone as FieldPhoneHUD).enter_keys():
+				if action == WHAT_NOW:
+					(phone as FieldPhoneHUD).show_ideas()
 				return
 		return
 	if action == MESSAGES:
