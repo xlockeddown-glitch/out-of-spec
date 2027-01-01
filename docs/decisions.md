@@ -4309,3 +4309,13 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - **The audit load stays small.** Each robot adds four sensors to the audit list, 130 minutes of bench time a round. New sensors come due after 5 days and settle at 15, so that is about 26 minutes a day in the first week and 9 later. CALIBRATE cards, open since level 42, can take some of it.
 - A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
 - The deep belt (78), the deep ice on the outer moons (94) and the recommended levels for both places stay as they are. The recommended levels are Ryan's numbers, and a deep part should not open below them.
+
+## 2027-01-01 - Something for a finished collection (slice 1182)
+
+- The game counts five sets of little things: outpost finds (belt, Frostline and Hullabaloo), mug puzzles, star pictures, fish and gems. Finishing one used to give nothing. Now a finished set puts a piece on a new shelf in the dome, and one evening three people the farm knows come by with a cake. Halfway there is a phone message.
+- **The counts are the farm's**, so what any player found counts once. The shelf says who helped.
+- **Fish are a set for each place.** All fish in the game is too much for one goal, so the place closest to done counts, if at least six kinds live there.
+- **No money and no XP.** The pieces already paid when they were found.
+- A set with three or fewer things missing can be one of the ideas on WHAT NOW?, every second day.
+- **Old saves get their pieces quietly**, without messages or visits. The mug puzzles are the exception: older saves never kept which ones were solved, so they count from now on.
+- The evening waits for a day without a storm, and only one set is visited in an evening. That day the three visitors aren't in the caves.

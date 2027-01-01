@@ -56,8 +56,10 @@ static func at_place(world_seed: int, day: int, place: String) -> Dictionary:
 	return (FarTalks.for_day(world_seed, day) if place in FarTalks.PLACES else for_day(world_seed, day)).get(place, {})
 
 
-## Where this person is today, or "".
+## Where this person is today, or "". On a day they come to see a finished set they stay out of the caves.
 static func place_of(farm: Node, npc_id: String) -> String:
+	if FinishedSets.party_on(farm, GameClock.get_day_index()) != "":
+		return ""
 	var day := GameClock.get_day_index()
 	var today := FarTalks.for_day(farm.world_seed, day) if npc_id in FarTalks.PEOPLE else for_day(farm.world_seed, day)
 	for place: String in today:

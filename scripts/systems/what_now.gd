@@ -87,6 +87,15 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 		if rows.size() == 2 and not picked.is_empty():
 			rows.append(_game_idea(picked, day))
 			return rows
+	var near_set: Dictionary = _near_set(farm, wanted, day) if home else {}
+	if near_set.get("id", "") in wanted:
+		if rows.size() == 3:
+			var out: int = rows.rfind_custom(func(row: Dictionary) -> bool: return row.id not in wanted)
+			if out >= 0 or near_set.id == chosen:
+				rows.remove_at(out if out >= 0 else 2)
+		if rows.size() < 3:
+			rows.append(near_set)
+		near_set = {}
 	if home and (rows.size() < 3 or wanted.any(func(id: String) -> bool: return not _has(rows, id))):
 		var little: Dictionary = _little(farm, player_id, day, wanted, chosen, rows)
 		if rows.size() == 3 and little.get("id") in wanted:
@@ -95,6 +104,8 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 				rows.remove_at(out if out >= 0 else 2)
 		if rows.size() < 3 and not little.is_empty():
 			rows.append(little)
+		if rows.size() < 3 and not near_set.is_empty():
+			rows.append(near_set)
 		if rows.size() < 3:
 			var game := _game(farm, player_id, day) if picked.is_empty() else _game_idea(picked, day)
 			if not game.is_empty():
@@ -102,6 +113,15 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 	if rows.is_empty():
 		rows.append(_idea("Rest", "rest", "Nothing needs doing now.", "Nothing pressing here."))
 	return rows
+
+
+## A set with only a few things missing (FinishedSets). It takes turns with the day's game: every second day.
+static func _near_set(farm: Node, wanted: Array[String], day: int) -> Dictionary:
+	var ideas: Array[Dictionary] = []
+	for row: Array in FinishedSets.nearly(farm):
+		ideas.append(_idea("Little", "set/" + row[0], FinishedSets.goal(row), FinishedSets.data.sets[row[0]].why))
+	var idea: Dictionary = _first(ideas, wanted)
+	return idea if day % 2 == 0 or idea.get("id", "") in wanted else {}
 
 
 static func _has(rows: Array[Dictionary], id: String) -> bool:
@@ -157,6 +177,8 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 	match head:
 		"today":
 			return choice.get("day", day) != day or TodaySpots.row(farm, who, day, id).is_empty()
+		"set":
+			return FinishedSets.is_done(farm, name) or FinishedSets.left(farm, name) == 0
 		"crop":
 			return not farm.plantings.keys().any(farm.is_crop_ready)
 		"sell":

@@ -1,0 +1,111 @@
+{
+  "_note": "Slice 1182: what the farm gets for a finished set of little things (FinishedSets). Pieces stand on the sets shelf in the dome. {have}, {all}, {left}, {names} and {spot} are filled in. The three visitors are the people of data/chance_talks.json. All numbers and words are placeholders for Ryan.",
+  "party_from_hour": 18,
+  "party_to_hour": 22,
+  "near": 3,
+  "fish_kinds": 6,
+  "visitors": [
+    "ilse",
+    "noor",
+    "mungo"
+  ],
+  "sign": "PARTY",
+  "visit": "Noor, Mungo and I would love to see {it}. We'll bring a cake and wait by the dome door from {from} to {to} tonight.",
+  "visit_later": "Noor, Mungo and I would love to see {it}. There's a storm on the way, so we'll come on the first clear evening.",
+  "visit_now": "Noor, Mungo and I are coming tonight to see {it}. We'll be by the dome door with a cake from {from} to {to}.",
+  "from": "[Ilse Varga, Colony School] ",
+  "shelf_none": "The shelf is for finished sets, and none of them is finished yet.",
+  "shelf_done": "Finished: {list}.",
+  "shelf_left": "Still to finish: {list}.",
+  "shelf_count": "{name} ({have} of {all})",
+  "shelf_by": " {names} did it together.",
+  "shelf_by_one": " {names} did it.",
+  "sets": {
+    "drift": {
+      "name": "outpost finds",
+      "how": "Grab the floating lumps at the belt outpost, pop the ice bubbles at Frostline Base and lift the top hats on Hullabaloo.",
+      "it": "your outpost finds",
+      "half": "I hear you've found half of the things that turn up around the outposts. That's {have} of {all} kinds! My class has started a list on the wall.",
+      "done": "You found all {all} kinds of things that turn up around the outposts! I've sent you something for the sets shelf in your dome.",
+      "one": "Find one more kind of thing at the outposts",
+      "more": "Find {left} more kinds of things at the outposts",
+      "why": "Look around the belt outpost, Frostline Base and Hullabaloo.",
+      "lines": {
+        "ilse": "My class is going to ask me about every one of these. Could I write down their names before I go?",
+        "noor": "I brought soup, too. I thought you'd be cold after all that time outside.",
+        "mungo": "I've flown past thousands of those lumps. I never once thought of stopping to pick one up."
+      }
+    },
+    "mugs": {
+      "name": "mug puzzles",
+      "how": "Look for the stands on the farm that say \"Lost mugs\".",
+      "it": "your gold mug",
+      "half": "I hear you've solved half of the mug puzzles. That's {have} of {all}! I may borrow a few for my class.",
+      "done": "You solved all {all} mug puzzles! I've sent you a gold mug for the sets shelf in your dome.",
+      "one": "Solve one more new mug puzzle",
+      "more": "Solve {left} more new mug puzzles",
+      "why": "Look for the stands that say \"Lost mugs\".",
+      "lines": {
+        "ilse": "I do a mug puzzle with my class every Friday. They're much faster at it than I am.",
+        "noor": "You solved all of them? I still get stuck on the ones with two handles.",
+        "mungo": "I brought my own mug tonight. I'd let you guess which one it is, but I'm holding it."
+      }
+    },
+    "stars": {
+      "name": "star pictures",
+      "how": "Look through the telescope at night.",
+      "it": "the star pictures",
+      "half": "You've found half of the star pictures, {have} of {all}! I show my class one every week, so you'll catch up with us soon.",
+      "done": "You found all {all} star pictures! I've sent you something for the sets shelf in your dome.",
+      "one": "Find one more star picture",
+      "more": "Find {left} more star pictures",
+      "why": "Look through the telescope at night.",
+      "lines": {
+        "ilse": "You've seen all of them! I only knew three when I started teaching.",
+        "noor": "I brought a blanket, so we can sit out here while you show me where they all are.",
+        "mungo": "I look at stars all day at work, and I can't name a single picture. Which one do you like best?"
+      }
+    },
+    "fish": {
+      "name": "fish in {spot}",
+      "how": "Catch every kind of fish in {spot}. The Notebook shows which ones are missing.",
+      "it": "your fish list",
+      "half": "I hear you've caught half of the kinds of fish in {spot}. That's {have} of {all}! One of my pupils wants to know if they have names.",
+      "done": "You caught all {all} kinds of fish that live in {spot}! I've sent you something for the sets shelf in your dome.",
+      "one": "Catch one more kind of fish in {spot}",
+      "more": "Catch {left} more kinds of fish in {spot}",
+      "why": "The Notebook shows which ones are missing.",
+      "lines": {
+        "ilse": "I told my class I was coming here. They gave me eleven questions about fish, and I've only got one pencil.",
+        "noor": "I spend all day taking water samples, and I've never caught a thing except a cold.",
+        "mungo": "I only ever caught one fish, and my daughter let it go. She still tells people it was enormous."
+      }
+    },
+    "gems": {
+      "name": "gems",
+      "how": "Cut one of every kind and put it in the gem case.",
+      "it": "the gem case",
+      "half": "I hear your gem case is half full. That's {have} of {all} kinds! I'd love to draw it for my class.",
+      "done": "You've had all {all} kinds of gems in your gem case! I've sent you something for the sets shelf in your dome.",
+      "one": "Put one more kind of gem in the case",
+      "more": "Put {left} more kinds of gems in the case",
+      "why": "The gem case is in the dome.",
+      "lines": {
+        "ilse": "I told my class I'd describe every gem to them. I think it would be easier to bring the class.",
+        "noor": "I've been looking at them so long that my tea went cold. I don't even mind.",
+        "mungo": "I must have flown a hundred crates of gems, and nobody ever let me look inside one."
+      }
+    }
+  },
+  "places": {
+    "farm_tank": "the aquaponics tank",
+    "aquifer_pool": "the aquifer pool",
+    "cave_pool": "the cave pool",
+    "ice_hole": "the ice hole",
+    "frost_hole": "the ice hole on Frost Flats",
+    "west_river": "the West River",
+    "pucker_lake": "Pucker Lake",
+    "lava_pool": "the hot basalt pool",
+    "ford_pool": "the ford pool"
+  }
+}
