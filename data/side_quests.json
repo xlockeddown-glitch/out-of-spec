@@ -1522,6 +1522,7 @@
       "hint_late": "She let go exactly over the ring. Think about how fast the bag was already moving at that moment.",
       "lesson": "The hopper flew {slow} m every second, and the bag kept that speed. It took {fall} seconds to fall.",
       "faster": "WINIFRED (radio): I have four minutes left, so I'll come round faster this time, at {fast} m every second.",
+      "numbers": "This time Winifred flies {fast} m every second, and the bag takes {fall} seconds to fall.",
       "how_far": "How far before the ring should she let go?",
       "hint_slow": "That was right for the first pass. She's flying faster now, so the bag goes further while it falls.",
       "hint_one": "That's how far she flies in one second. The bag is in the air for longer than that.",

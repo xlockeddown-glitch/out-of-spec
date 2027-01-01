@@ -7,10 +7,13 @@ extends SideRules
 const ID := "six_minutes_for_the_mail"
 const STAGES: Array[String] = ["asked", "first", "why", "set", "landed", "kept"]
 const PICKS: Array[String] = ["ring", "daisy"]
-## Below zero, so a sentence can never be the answer to the number.
-const WIND := -1.0
-const FORWARD := -2.0
-const LATE := -3.0
+## Numbers that nobody types, so a sentence can never be the answer to the number.
+const WIND := -100001.0
+const FORWARD := -100002.0
+const LATE := -100003.0
+## A sandbag that missed is told to the host as this plus its distance. The row keeps the distance in `value`.
+const MISSED := -200000.0
+const MOST_OFF := 200.0
 ## The bits of `found`: the first bag has been measured, a player watches, Philippa helps, a wrong answer.
 const MEASURED := 0
 const PLAYER := 5
@@ -76,6 +79,23 @@ static func at_ring(farm: Node, who: String, slack: float = LAG_M) -> bool:
 		return false
 	var foot: Vector2 = ClaimCase.foot_of(farm, who)
 	return foot.is_finite() and foot.distance_to(RING_AT) <= REACH_M + slack
+
+
+## How far off the last sandbag landed: past the ring above zero, short of it below zero, and 0 when none lies there.
+static func sandbag(row: Dictionary) -> int:
+	if row.stage == "first":
+		return carry(tune().slow_m_s)
+	return int(row.value) if row.stage == "set" else 0
+
+
+static func miss_line(off: int) -> String:
+	return line("long" if off > 0 else "short") % SP811.integer(absi(off))
+
+
+## The distance in an answer that tells of a miss, or 0 for any other answer.
+static func miss_in(answer: float) -> int:
+	var off := answer - MISSED
+	return int(off) if off == roundf(off) and absf(off) <= MOST_OFF else 0
 
 
 ## By Philippa's chair, where her radio is.
@@ -158,14 +178,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 					if helped:
 						return line("has_it")
 					return line("friend_there") if is_watched(farm) and _watcher != who else ""
-				"open":
-					if helped:
-						return ""
-					if not inside:
-						return need(farm, false)
-					if is_watched(farm):
-						return ""
-					return line("unwatched") if found & (1 << PLAYER) and not is_alone(farm) else need(farm, true)
+				"open": return signal_problem(farm, inside)
 		"read":
 			return "" if stage == "first" and arg == MEASURED and not inside else no
 		"answer":
@@ -173,11 +186,29 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 				return line("lesson")  # A friend answered a moment earlier.
 			if stage == "set" and arg == float(lead()):
 				return line("set")
-			if stage == "first" and found & (1 << MEASURED) and arg in [WIND, FORWARD, LATE] or stage == "why" and arg > 0.0:
+			if stage == "set" and miss_in(arg) != 0:
+				return signal_problem(farm, inside)
+			if stage == "first" and found & (1 << MEASURED) and arg in [WIND, FORWARD, LATE] or stage == "why" and arg not in [WIND, LATE]:
 				return hint(stage, arg) if found & HINT and farm.side_state[ID].value == arg else ""
 		"choose":
 			return "" if stage == "landed" else no
 	return no
+
+
+## Why nobody can give the signal, or "" when one is at the radio and another at the ring.
+static func signal_problem(farm: Node, inside: bool) -> String:
+	var found: int = farm.side_state[ID].found
+	if found & (1 << PHILIPPA):
+		return ""
+	if not inside:
+		return need(farm, false)
+	if is_watched(farm):
+		return ""
+	return line("unwatched") if found & (1 << PLAYER) and not is_alone(farm) else need(farm, true)
+
+
+func costs(value: float) -> bool:
+	return miss_in(value) == 0
 
 
 func step(farm: Node, row: Dictionary, job: String) -> Dictionary:
@@ -219,10 +250,12 @@ static func hint(stage: String, value: float) -> String:
 
 
 func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
+	if row.stage == "set":
+		return {"right": true, "stage": "set", "value": float(miss_in(value)), "line": miss_line(miss_in(value))}
 	var why: bool = row.stage == "first"
 	if value != (FORWARD if why else float(lead())):
 		return {"right": false, "line": "", "hint": hint(row.stage, value), "hint_bit": HINT}
-	return {"right": true, "stage": "why" if why else "set", "found": row.found & 1 << PHILIPPA, "line": line("lesson" if why else "set")}
+	return {"right": true, "stage": "why" if why else "set", "found": row.found & 1 << PHILIPPA, "value": 0.0, "line": line("lesson" if why else "set")}
 
 
 func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
@@ -263,6 +296,9 @@ static func card(row: Dictionary, inside: bool = true, mine: bool = true) -> Dic
 				if not inside and not is_alone(GameState):
 					page.choices["serve"] = line("watch")
 				page.choices["play"] = line("ask_eyes" if inside else "ask_radio")
+			if not inside and row.stage == "set" and sandbag(row) != 0:
+				# Where to say "now" is only for whoever gives the signal, and there is room for two lines.
+				page.lines[1 if found & (1 << PHILIPPA) else 0] = miss_line(sandbag(row))
 		"first":
 			if found & (1 << MEASURED):
 				page.lines = [line("measured"), line("question")]
@@ -284,7 +320,11 @@ static func card(row: Dictionary, inside: bool = true, mine: bool = true) -> Dic
 	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	if found & HINT:
 		page.explanation = hint(row.stage, row.value)
-		page.lines[0] = page.explanation
+		if row.stage == "first":
+			page.lines[0] = page.explanation
+		else:
+			# The numbers are still needed, in one line, so that the page does not scroll.
+			page.lines = [page.explanation, line("numbers"), line("how_far")]
 	return page
 
 
@@ -512,13 +552,25 @@ class Page extends SideCardUI:
 		_refresh()
 
 	func _on_landed(off: int) -> void:
-		if absf(off) <= Flight.window():
+		var hit := absf(off) <= Flight.window()
+		if not hit:
+			_shell.note.text = MailDropQuest.miss_line(off)
+		# The answer to another press can still be on its way, and then the host's news of this bag waits for it.
+		var action := &"side_step" if hit else &"side_answer"
+		var arg: Variant = "open" if hit else MailDropQuest.MISSED + off  # A miss is for whoever watches the ring.
+		while _busy or FarmCommands.local_refusal(action, [quest, arg]) == FarmCommands.WAITING_TEXT:
+			await get_tree().process_frame
+			if not is_inside_tree() or is_queued_for_deletion():
+				return
+		if GameState.side_state[quest].stage != "set":
+			return
+		if hit:
 			_hold_until = 0  # News from a friend must not swallow the bag that just landed.
-			await super._send(&"side_step", "open")
+			await super._send(action, arg)
 			if is_inside_tree() and _shell.note.text in _said:
 				_shell.note.text = ""
 		else:
-			_shell.note.text = MailDropQuest.line("long" if off > 0 else "short") % SP811.integer(absi(off))
+			FarmCommands.request(action, [quest, arg])
 
 
 ## `others` opens whatever else Philippa has to talk about.

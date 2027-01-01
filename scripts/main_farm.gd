@@ -1958,9 +1958,10 @@ func _use_tryout(aimed: Dictionary) -> void:
 ## Slice 1198: the ring of stones by the Quiet House, while Winifred practices or her mail lies there.
 func _mail_target() -> Dictionary:
 	var row: Dictionary = GameState.side_state[MailDropQuest.ID]
-	var mail: bool = row.stage == "kept" and MailDropQuest.mail_in_ring(row, GameClock.get_day_index())
-	if row.stage == "" or (row.stage == "kept" and not mail) or (row.stage != "kept" and not MailDropQuest.offered(GameState)) or not CoopWalkers.on_foot() \
-			or not MailDropQuest.at_ring(GameState, GameState.local_player_id, 0.0):
+	if row.stage == "" or not CoopWalkers.on_foot() or not MailDropQuest.at_ring(GameState, GameState.local_player_id, 0.0):
+		return {}
+	var mail: bool = row.stage == "kept"
+	if not (MailDropQuest.mail_in_ring(row, GameClock.get_day_index()) if mail else MailDropQuest.offered(GameState)):
 		return {}
 	return {"at": ClaimPatch.ground(MailDropQuest.RING_AT) + Vector3.UP, "verb": MailDropQuest.line("use_mail" if mail else "use_ring"), "action": &"interact", "mail": true}
 

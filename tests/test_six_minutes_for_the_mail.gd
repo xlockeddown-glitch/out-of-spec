@@ -46,10 +46,10 @@ func test_the_numbers_come_from_the_flight() -> String:
 		return "The bag does not fall %s m in %d s." % [tune.height_m, MailDropQuest.fall_s()]
 	if [MailDropQuest.fall_s(), MailDropQuest.carry(tune.slow_m_s), MailDropQuest.lead()] != [4, 40, 60]:
 		return "The numbers changed: %s" % [[MailDropQuest.fall_s(), MailDropQuest.carry(tune.slow_m_s), MailDropQuest.lead()]]
-	for need: Array in [["measured", "40 m"], ["lesson", "10 m"], ["lesson", "4 seconds"], ["faster", "15 m"], ["set", "60 m"], ["end_ring", "3 days"], ["end_daisy", "3 days"]]:
+	for need: Array in [["measured", "40 m"], ["lesson", "10 m"], ["lesson", "4 seconds"], ["numbers", "4 seconds"], ["numbers", "15 m"], ["faster", "15 m"], ["set", "60 m"], ["end_ring", "3 days"], ["end_daisy", "3 days"]]:
 		if need[1] not in MailDropQuest.line(need[0]):
 			return "%s does not say %s." % need
-	for key: String in ["how_far", "hint_slow", "hint_one", "hint_number", "faster", "lesson"]:
+	for key: String in ["how_far", "hint_slow", "hint_one", "hint_number", "faster", "lesson", "numbers"]:
 		if "60" in MailDropQuest.line(key):
 			return "%s gives the answer away." % key
 	# Every mode leaves a place to hit, and it never reaches the next flag.
@@ -106,7 +106,7 @@ func test_alone_with_philippa() -> String:
 					return issue
 			if not farm.side_answer(ID, MailDropQuest.FORWARD).ok or farm.side_state[ID].stage != "why":
 				return "The reason was refused."
-			for wrong: Array in [[40.0, "hint_slow"], [15.0, "hint_one"], [4.0, "hint_number"], [59.0, "hint_number"]]:
+			for wrong: Array in [[40.0, "hint_slow"], [15.0, "hint_one"], [4.0, "hint_number"], [59.0, "hint_number"], [0.0, "hint_number"], [-7.0, "hint_number"]]:
 				var issue := _miss(farm, wrong)
 				if issue != "":
 					return issue
@@ -130,7 +130,54 @@ func _miss(farm: Node, wrong: Array) -> String:
 		return "Wrong hint for %s: %s" % [wrong[0], reply]
 	if not is_equal_approx(GameClock.elapsed_days - time, SideCase.WRONG_DAYS):
 		return "The same wrong answer should cost one hour once."
-	return "" if reply.line in MailDropQuest.card(farm.side_state[ID]).lines else "The card forgot the hint."
+	var lines: Array = MailDropQuest.card(farm.side_state[ID]).lines
+	var words := " ".join(lines)
+	if farm.side_state[ID].stage == "why" and not ("4 seconds" in words and "15 m" in words):
+		return "The hint took the place of the numbers."
+	return "" if reply.line in lines else "The card forgot the hint."
+
+
+## A miss stays on the ground for everybody: on the card at the ring, in a save and for a friend.
+func test_a_miss_is_kept_for_the_watcher() -> String:
+	var why := _solo(func(farm: Node) -> String:
+		farm.side_state[ID].merge({"stage": "set", "found": 0, "value": 0.0}, true)
+		if farm.side_answer(ID, MailDropQuest.MISSED + 30).ok:
+			return "A bag fell without a signal."
+		farm.side_state[ID].found = 1 << MailDropQuest.PHILIPPA
+		for off: int in [30, -25, 30]:
+			var time := GameClock.elapsed_days
+			var reply: Dictionary = farm.side_answer(ID, MailDropQuest.MISSED + off)
+			var row: Dictionary = farm.side_state[ID]
+			if not reply.ok or row.stage != "set" or row.found != 1 << MailDropQuest.PHILIPPA or GameClock.elapsed_days != time:
+				return "A miss should only be told: %s %s" % [reply, row]
+			if MailDropQuest.sandbag(row) != off or MailDropQuest.miss_line(off) not in MailDropQuest.card(row, false).lines:
+				return "The card at the ring does not tell of %s m." % off
+			if (MailDropQuest.line("long" if off > 0 else "short") % str(absi(off))) != MailDropQuest.miss_line(off):
+				return "The wrong side of the ring."
+		for odd: float in [MailDropQuest.MISSED, MailDropQuest.MISSED + 0.5, MailDropQuest.MISSED + 900, 60.0, 30.0]:
+			if farm.side_answer(ID, odd).ok:
+				return "%s is no distance." % odd
+		var broken: String = farm.farm_from_dict(Offers.new()._saved(farm))
+		if broken != "" or MailDropQuest.sandbag(farm.side_state[ID]) != 30:
+			return "The save lost the sandbag. " + broken
+		_inside(farm, HOST)
+		if not farm.side_step(ID, "open").ok or MailDropQuest.sandbag(farm.side_state[ID]) != 0:
+			return "The sandbag should be gone when the mail is there."
+		farm.side_state[ID].merge({"stage": "why", "found": 1 << MailDropQuest.PHILIPPA}, true)
+		return "" if farm.side_answer(ID, 60.0).ok and MailDropQuest.sandbag(farm.side_state[ID]) == 0 else "The 60 m look like a miss.")
+	if why != "":
+		return why
+	return net._play(func(farm: Node, guest: Node) -> String:
+		_ready_farm(farm)
+		_inside(farm, net._id(guest))
+		_outside(farm, HOST)
+		farm.side_state[ID].stage = "set"
+		if not farm.side_step(ID, "serve").ok or not net._see([guest]):
+			return "The host could not watch."
+		var reply: Variant = net._ask(guest, &"side_answer", [ID, MailDropQuest.MISSED - 12])
+		if not reply is Dictionary or not reply.ok or MailDropQuest.sandbag(farm.side_state[ID]) != -12:
+			return "The host at the ring never heard of the guest's miss: %s" % reply
+		return "" if net._see([guest]) and MailDropQuest.sandbag(guest.commands.state.side_state[ID]) == -12 else "The guest does not see the sandbag.")
 
 
 func test_an_old_save_gets_an_empty_row() -> String:
@@ -385,6 +432,8 @@ func test_say_now_on_every_device() -> String:
 						return "A miss should cost nothing."
 					if page._shell.note.text != PlayerText.glue(MailDropQuest.line("long" if off > 0 else "short") % "30"):
 						return "The miss was not explained: " + page._shell.note.text
+					if MailDropQuest.sandbag(GameState.side_state[ID]) != off:
+						return "Nobody at the ring hears of the miss."
 			return "" if GameState.side_state[ID].stage == "landed" else "The bag in the ring did not count.")
 		if why != "":
 			return mode + ": " + why
@@ -419,8 +468,8 @@ func test_pages_fit_and_tell_their_cost() -> String:
 				_friend_comes()
 			root.size = size
 			GameSettings.fill(root)
-			for row: Array in [["", 0, 0], ["asked", 0, 0], ["asked", 64, 0], ["asked", 32, 0], ["first", 0, 0], ["first", 65, 0], ["first", 193, -1], ["first", 193, -3],
-					["why", 0, 0], ["why", 128, 40], ["why", 128, 4], ["set", 0, 0], ["set", 32, 0], ["set", 64, 0], ["landed", 0, 0]]:
+			for row: Array in [["", 0, 0], ["asked", 0, 0], ["asked", 64, 0], ["asked", 32, 0], ["first", 0, 0], ["first", 65, 0], ["first", 193, MailDropQuest.WIND], ["first", 193, MailDropQuest.LATE],
+					["why", 0, 0], ["why", 128, 40], ["why", 128, 4], ["why", 128, -7], ["why", 128, 15], ["set", 0, 0], ["set", 0, 30], ["set", 32, 0], ["set", 32, -30], ["set", 64, 0], ["set", 64, 30], ["landed", 0, 0]]:
 				for inside: bool in [true, false]:
 					if (row[0] == "" and not inside) or (view_no < 2 and row[1] == 32):
 						continue
@@ -538,6 +587,26 @@ func test_a_hit_counts_right_after_news() -> String:
 		return "" if GameState.side_state[ID].stage == "landed" else "The bag in the ring was lost.")
 
 
+## The answer to another press is still on its way when the bag lands.
+func test_a_landing_waits_for_the_other_answer() -> String:
+	return await _in_lounge(func(scene: Node, _root: Window) -> String:
+		GameState.side_state[ID].merge({"stage": "set", "found": 1 << MailDropQuest.PHILIPPA}, true)
+		var page := await _open(scene)
+		for off: int in [-30, 0]:
+			page._busy = true
+			page.flight.landed.emit(off)
+			await keys._frames()
+			if GameState.side_state[ID].stage != "set" or GameState.side_state[ID].value != 0.0:
+				return "It did not wait."
+			page._busy = false
+			await keys._frames()
+			if off != 0:
+				if MailDropQuest.sandbag(GameState.side_state[ID]) != off:
+					return "The miss was lost."
+				GameState.side_state[ID].value = 0.0
+		return "" if GameState.side_state[ID].stage == "landed" else "The bag in the ring was lost.")
+
+
 ## At the ring: a watcher, a friend beside them and a player who is alone each read their own words.
 func test_the_ring_knows_who_watches() -> String:
 	var why := await guide._on_farm(func(scene: Node, _guide: QuestGuide) -> String:
@@ -594,6 +663,41 @@ func _at_ring(scene: Node) -> SideCardUI:
 
 func _keys(page: SideCardUI) -> Array:
 	return page.describe.call(GameState.side_state[ID]).choices.keys()
+
+
+## The sandbag lies past the ring or short of it, falls when it is new, and a guest's mail comes and goes at six.
+func test_sandbags_and_a_guests_morning() -> String:
+	return await guide._on_farm(func(scene: Node, _guide: QuestGuide) -> String:
+		_ready_farm(GameState)
+		var ring := scene.find_child("MailRing", true, false) as MailRing
+		var middle := ClaimPatch.ground(MailDropQuest.RING_AT)
+		for step: Array in [["asked", 0, 0], ["first", 0, 1], ["why", 0, 0], ["set", 0, 0], ["set", -30, -1], ["set", 45, 1], ["landed", 45, 0]]:
+			ring._fall = null
+			GameState.side_state[ID].merge({"stage": step[0], "value": float(step[1])}, true)
+			GameState.side_changed.emit()
+			if ring._sack.visible != (step[2] != 0):
+				return "Wrong sandbag at %s." % [step]
+			if step[2] == 0:
+				continue
+			if ring.is_dropping() == GameSettings.reduced_effects():
+				return "The sandbag did not fall at %s." % [step]
+			if ring._fall:
+				ring._fall.custom_step(3.0)
+			var way := Vector2(ring._sack.position.x - middle.x, ring._sack.position.z - middle.z).dot(MailRing.ALONG)
+			if signf(way) != step[2] or absf(way) < 1.8 or absf(way) > 4.0:
+				return "The sandbag lies %s m along at %s." % [way, step]
+		ring._loaded()
+		var day_one := GameClock.elapsed_days
+		GameState.side_state[ID].merge({"stage": "kept", "pick": "ring", "wait_until": float(GameClock.get_day_index())}, true)
+		GameState.side_changed.emit()
+		if not ring._bag.visible:
+			return "No mail on the first day."
+		for days: int in [1, MailDropQuest.tune().every_days]:
+			GameClock.elapsed_days = day_one + days
+			GameClock.guest_time_shown.emit()
+			if ring._bag.visible != (days != 1):
+				return "A guest sees the wrong mail after %s days." % days
+		return "")
 
 
 ## On the farm: the ring appears, can be used on foot, and never hides the front door.
