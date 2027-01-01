@@ -72,14 +72,19 @@ func _with(job: Dictionary, mode: int, body: Callable) -> String:
 	var path := MinigameSettings.path
 	MinigameSettings.path = "user://test_hand_work.cfg"
 	MinigameSettings.set_mode(mode)
+	# Without a window the screen has no size, and then no mouse can reach the key.
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var kept := root.size
+	root.size = Vector2i(1280, 720)
 	var page := Page.new()
 	page.quest = RulerQuest.ID
 	page.describe = func(_row: Dictionary) -> Dictionary: return {"title": "Job", "lines": ["A line."], "choices": {}, "bench": job}
-	(Engine.get_main_loop() as SceneTree).root.add_child(page)
+	root.add_child(page)
 	page._hold_until = 0
 	await page.get_tree().process_frame
 	var why: String = await body.call(page, of(page))
 	page.free()
+	root.size = kept
 	MinigameSettings.set_mode(Mode.STANDARD)
 	MinigameSettings.path = path
 	return why
@@ -216,7 +221,8 @@ func test_holding_on_every_device() -> String:
 				for i: int in 3:
 					await page.get_tree().process_frame
 				if held <= 0.0 or page._shell.note.text != "Too low.":
-					return "Holding with %s gave %s and '%s'." % [device, held, page._shell.note.text]
+					return "Holding with %s gave %s and '%s': the key at %s, the mouse over %s." % [device, held, page._shell.note.text,
+						work.key.get_global_rect(), page.get_tree().root.gui_get_hovered_control()]
 				return "")
 	Input.emulate_mouse_from_touch = touch
 	return why
