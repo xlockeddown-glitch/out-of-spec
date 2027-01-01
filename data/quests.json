@@ -2941,6 +2941,18 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Bertram sat down and had supper with me tonight. Thank you for taking my figures seriously."}
     },
     {
+      "id": "six_minutes_for_the_mail", "kind": "story", "giver": "philippa", "title": "Six Minutes for the Mail", "scope": "farm", "side": true, "queue": true, "gates": {"quest_done": "seven_watches"}, "offer": {"when": "flag", "flag": "met_bertram"}, "offer_line": "Winifred dropped the mail on the wrong side of the hill again. Would you come and help her aim?",
+      "steps": [
+        {"id": "asked", "text": "Ask Philippa in the Quiet House lounge about the mail.", "check": "side_stage", "quest": "six_minutes_for_the_mail", "is": ["asked", "first", "why", "set", "landed", "kept"]},
+        {"id": "first", "text": "Have someone watch the ring of stones, and say \"now\" on Philippa's radio.", "check": "side_stage", "quest": "six_minutes_for_the_mail", "is": ["first", "why", "set", "landed", "kept"]},
+        {"id": "why", "text": "Measure how far off the sandbag landed and explain why it missed.", "check": "side_stage", "quest": "six_minutes_for_the_mail", "is": ["why", "set", "landed", "kept"]},
+        {"id": "set", "text": "Work out how far before the ring Winifred has to let go.", "check": "side_stage", "quest": "six_minutes_for_the_mail", "is": ["set", "landed", "kept"]},
+        {"id": "landed", "text": "Say \"now\" when the hopper is over the right flag. Someone has to watch the ring.", "check": "side_stage", "quest": "six_minutes_for_the_mail", "is": ["landed", "kept"]},
+        {"id": "kept", "text": "Choose how to paint the stones.", "check": "side_stage", "quest": "six_minutes_for_the_mail", "is": ["kept"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Winifred wrote to say thank you. Her letter landed in the ring, and I didn't even need my coat."}
+    },
+    {
       "id": "wendells_ruler", "kind": "story", "giver": "wendell", "title": "Wendell's Ruler", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "eight_months_late"},
       "offer": {"when": "state_is", "state": "sticks_stage", "is": ["knocked", "met", "greeted"]},
