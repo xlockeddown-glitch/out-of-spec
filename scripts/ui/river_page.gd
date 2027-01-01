@@ -29,6 +29,15 @@ func redraw() -> void:
 			section.show_speeds()
 
 
+## Less room beside the words, so that none of them breaks on a phone.
+static func _slim(key: Control) -> void:
+	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
+		var box: StyleBox = key.get_theme_stylebox(state).duplicate()
+		box.content_margin_left = 6.0
+		box.content_margin_right = 6.0
+		key.add_theme_stylebox_override(state, box)
+
+
 ## The keys for the two speeds stand side by side, over the one that answers.
 func _refresh() -> void:
 	super()
@@ -46,6 +55,7 @@ func _refresh() -> void:
 	for key: Control in keys:
 		key.reparent(grid)
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_slim(key)
 	# Close, the four speeds, the answer and the other talk: the order that the page shows.
 	_stops.assign([_stops[0]] + keys + [_stops[1]] + _stops.slice(6))
 	(held if held in _stops and held != _close else keys[0]).grab_focus()

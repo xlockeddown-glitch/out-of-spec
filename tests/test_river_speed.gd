@@ -666,6 +666,13 @@ func test_the_speeds_are_tried_out_on_ricks_page() -> String:
 			for key: Button in page.find_children("*", "Button", true, false):
 				if size.y == 390 and key.is_visible_in_tree() and key.get_global_rect().size.y * root.get_stretch_transform().get_scale().y < 47.9:
 					why = "%s is too small." % key.text
+				for word: String in key.text.split(" "):
+					var room: float = key.size.x - key.get_theme_stylebox(&"normal").get_minimum_size().x
+					if key.is_visible_in_tree() and key.get_theme_font(&"font").get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, key.get_theme_font_size(&"font_size")).x > room:
+						why = "%s breaks inside a word at %s." % [key.text, size]
+			for section: Node in page._lines.get_parent().get_children():
+				if section.has_method(&"show_speeds") and not page._scroll.get_global_rect().grow(1.0).encloses((section as Control).get_global_rect()):
+					why = "Only one of the two ways is in view at %s." % size
 		root.size = was
 		await world._frames(2)
 		_key(page, Q.line("answer_sums")).pressed.emit()

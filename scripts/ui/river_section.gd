@@ -3,12 +3,13 @@ extends Control
 ## other on the way up. Under each is the time that the two speeds would take, beside the one on the watch.
 
 const WIDE := 300.0
-const HIGH := 292.0
+const HIGH := 252.0
 const PER_MS := 54.0
 
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(WIDE, HIGH)
+	size_flags_vertical = SIZE_SHRINK_BEGIN  # Both ways are in view on a phone.
 	mouse_filter = MOUSE_FILTER_IGNORE
 	GameState.side_changed.connect(queue_redraw)
 
@@ -24,7 +25,7 @@ func _draw() -> void:
 	var speeds := Vector2(RiverSpeedQuest.tune().boat_ms, RiverSpeedQuest.river_ms()) if known else Vector2(RiverSpeedQuest.tried) / 10.0
 	var tries: bool = known or row.stage == "sums"
 	_way("down", 0.0, speeds, tries, row.stage not in ["", "down"])
-	_way("up", 148.0, speeds, tries, row.stage not in ["", "down", "up"])
+	_way("up", 136.0, speeds, tries, row.stage not in ["", "down", "up"])
 
 
 func _way(way: String, top: float, speeds: Vector2, tries: bool, timed: bool) -> void:
