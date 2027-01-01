@@ -84,10 +84,12 @@ func test_shared_depths_and_races() -> String:
 		var who: String = guest.commands.state.local_player_id
 		farm.side_state[ID].stage = "asked"
 		for id: String in [who, Solo.Host]: Solo.stand(farm, id, "gauge")
+		net._see([guest])
 		for i: int in 4:
 			var answer: Dictionary = farm.side_read(ID, i) if i < 2 else net._ask(guest, &"side_read", [ID, i])
 			if not answer.ok: return "Missing depth."
 		var start: float = GameClock.elapsed_days
+		net._see([guest])
 		var pending: Array = net._request(guest, &"side_answer", [ID, 15.0])
 		var first: Dictionary = farm.side_answer(ID, 15.0)
 		if not net._both(func() -> bool: return not pending.is_empty()) or pending[0].line != P.line("together") or not first.line.contains(P.line("end")):
@@ -95,6 +97,7 @@ func test_shared_depths_and_races() -> String:
 		if absf((GameClock.elapsed_days - start) * 1440 - 60) > 1e-6 or not farm.side_answer(ID, 7.7).ok: return "Wrong cost or retry."
 		for id: String in [who, Solo.Host]: Solo.stand(farm, id, "stake")
 		farm.side_state[ID].stage = "told"
+		net._see([guest])
 		var choice: Array = net._request(guest, &"side_choose", [ID, "share"])
 		if not farm.side_choose(ID, "back").ok or not net._both(func() -> bool: return not choice.is_empty()) or choice[0].ok: return "Two choices."
 		return "" if _same(farm, guest) and farm.side_state[ID].pick == "back" else "Different signs.")
