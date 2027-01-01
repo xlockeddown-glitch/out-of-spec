@@ -188,7 +188,7 @@ func _ready() -> void:
 		paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_scroll.add_child(paper)
 		paper.add_child(ScopeTheme.label(_paper.text, ScopeTheme.CARD_INK, 24))
-		_close = _shell.close_key("Esc  Close", queue_free)
+		_close = _shell.close_key("Close", queue_free)
 		_stops.append(_close)
 		_close.grab_focus()
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS

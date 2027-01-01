@@ -48,6 +48,8 @@ var _suit: WalkerModel
 var _claim: Node3D
 var _day: int
 var _samples: Dictionary[String, Clickable] = {}
+## The grips of this claim: their hint names the button of the device in use.
+var _grips: Array[Clickable] = []
 ## The slice 52 targets: the drifting kit (rebuilt from the host's record), the station.
 var _floats: Array[Node] = []
 var _station: Clickable
@@ -153,6 +155,7 @@ func _build_claim(from_deeper: bool) -> void:
 	_claim = Node3D.new()
 	add_child(_claim)
 	_samples.clear()
+	_grips.clear()
 	_day = GameClock.get_day_index()
 	var layout: Dictionary = BeltDepth.layout(GameState.world_seed, local_depth, _day)
 	drift.depth = local_depth
@@ -163,7 +166,7 @@ func _build_claim(from_deeper: bool) -> void:
 		var rock: Node3D = rock_for(at, index)
 		_claim.add_child(rock)
 		_add_ore_chunk(at, index)
-		_add_target("Grip", at, Vector3(0.85, 0.35, 0.85), GRIP_COLOUR, "belt_claim_hold", _push_to.bind(index))
+		_grips.append(_add_target("Grip", at, Vector3(0.85, 0.35, 0.85), GRIP_COLOUR, "belt_claim_hold", _push_to.bind(index)))
 	_add_hatch(0, local_depth - 1, "belt_claim_hub" if local_depth == 1 else "belt_claim_up")
 	WayUpBeacon.add_at(_claim, drift.holds[0] + WAY_UP_OFFSET)
 	if local_depth < BeltDepth.MAX_DEPTH:
@@ -318,6 +321,8 @@ func _add_ore_chunk(at: Vector3, index: int) -> void:
 
 
 func _process(delta: float) -> void:
+	for grip: Clickable in _grips:
+		grip.hint = Shuttle.text("belt_claim_hold") % Controls.prompt(&"walk_run")
 	super(delta)
 	if _leaving:
 		return
@@ -331,7 +336,14 @@ func _process(delta: float) -> void:
 	if BeltHazards.in_pass(local_depth, GameClock.elapsed_days):
 		_tell_tip(&"debris")
 	if _toast_left <= 0.0 and (Clickable.hovered == null or Clickable.hovered.hint == ""):
-		_hint.text = Shuttle.text("belt_claim_controls")
+		_hint.text = controls_text()
+
+
+## How to get about here, with the buttons of the device in use.
+static func controls_text() -> String:
+	if Controls.shown_pad():
+		return Shuttle.text("belt_claim_controls_pad") % [Controls.prompt(&"interact"), Controls.move_prompt()]
+	return Shuttle.text("belt_claim_controls") % Controls.move_prompt()
 
 
 func _physics_process(delta: float) -> void:
@@ -345,7 +357,7 @@ func _physics_process(delta: float) -> void:
 func _push_to(index: int) -> void:
 	if _busy or _leaving or not _seen_trip:
 		return
-	var charge: float = 1.0 if not PlaytestNotes.is_typing() and Pads.is_physical_key_down(KEY_SHIFT) else 0.5
+	var charge: float = 1.0 if not PlaytestNotes.is_typing() and Pads.running() else 0.5
 	drift.push_off(drift.holds[index] - drift.position, charge)
 
 

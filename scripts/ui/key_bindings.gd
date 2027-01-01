@@ -43,7 +43,7 @@ const UNUSABLE_KEYS: Array[int] = [
 ## use them and is told. [PLACEHOLDER] words.
 const NUMBER_NOTE: String = "Keys 1 to 4 also pick numbered replies."
 const KEY_NOTES: Dictionary[int, String] = {
-	KEY_SHIFT: "Shift also repairs a structure in build mode and pushes harder at the Belt claim.",
+	KEY_SHIFT: "Shift also repairs a structure in build mode.",
 }
 
 const SHOULDERS: Array[int] = [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]

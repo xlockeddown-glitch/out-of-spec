@@ -128,7 +128,7 @@
   "level_bad": "The dipstick shows %s L; the sensor shows %s L. They do not agree.",
   "dip_first": "Dip the tank first.",
   "level_fine": "The sensor agrees with the dipstick. Leave it as it is.",
-  "zeroed": "You set the level sensor to zero. Dip the tank again to check it.",
+  "zeroed": "You've fixed the level sensor's error, so it should show the real level now. Dip the tank again to check it.",
   "not_ready": "Finish the river pump first. Check both gauges, get the water running steadily, and check the meter with the tank.",
   "balance_ok": "Over %s h: in %s L, clean %s L, waste %s L. The gap is %s L, which is small enough. Everything adds up.",
   "balance_high": "Over %s h: in %s L, clean %s L, waste %s L. Gap %s L. More went in than came out: the panel may read high or the tank sensor low.",
