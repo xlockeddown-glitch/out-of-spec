@@ -21,6 +21,8 @@ class Leaky extends "res://scripts/autoload/GameState.gd":
 func _farm(script: GDScript = GameState.get_script()) -> Node:
 	var farm: Node = script.new()
 	farm._set_up_farm(7)
+	# A real new farm is loaded once (new_farm), which moves ore off the sand nobody can dig.
+	RiverSave.clear_sand_ore(farm)
 	return farm
 
 

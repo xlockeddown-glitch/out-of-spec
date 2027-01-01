@@ -197,6 +197,9 @@ func _play(by_pad: bool) -> String:
 func _run(by_pad: bool) -> String:
 	_tree = Engine.get_main_loop() as SceneTree
 	var scale := _tree.root.content_scale_factor
+	# Without a screen the window is tiny, and the page would grow past its edges.
+	var window := _tree.root.size
+	_tree.root.size = Vector2i(1920, 1080)
 	var old_out := CoopWalkers.out.duplicate(true)
 	var old_block := RoverController.input_blocked
 	var old_waits := GameClock.morning_waits
@@ -215,6 +218,7 @@ func _run(by_pad: bool) -> String:
 			why = "At %s: %s" % [size, why]
 			break
 	_tree.root.content_scale_factor = scale
+	_tree.root.size = window
 	_holder.free()
 	CoopWalkers.out = old_out
 	RoverController.input_blocked = old_block
