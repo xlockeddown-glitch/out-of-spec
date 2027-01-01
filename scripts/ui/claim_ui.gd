@@ -467,7 +467,7 @@ class ClaimMap extends Control:
 		return Vector2(float(pair[0]), float(pair[1]))
 
 	func _font_px() -> int:
-		return maxi(18, int(size.x / 30.0))
+		return PhoneZoom.drawn(self, maxi(18, int(size.x / 30.0)))
 
 	func _label(at: Vector2, text: String, color: Color, px: int = -1, centred: bool = false) -> void:
 		var font: Font = get_theme_default_font()
@@ -511,7 +511,7 @@ class ClaimMap extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), ScopeTheme.ENAMEL_LIP, false, 3.0)
 
 	func _props(s: float) -> void:
-		var small: int = maxi(16, _font_px() - 4)
+		var small: int = PhoneZoom.drawn(self, maxi(16, _font_px() - 4))
 		draw_circle(to_px(ClaimCase.PUDDLE_AT), ClaimCase.PUDDLE_W * 0.5 * s, Color(ORANGE, 0.75))
 		var rover: Vector2 = to_px(ClaimCase.ROVER_AT)
 		draw_rect(Rect2(rover - Vector2(1.2, 0.8) * s, Vector2(2.4, 1.6) * s), Color("#5b6470"))

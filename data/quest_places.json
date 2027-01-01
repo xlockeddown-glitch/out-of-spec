@@ -238,6 +238,7 @@
     "how_thick_is_the_ice": {"asked": "quill_ship", "tapped": "shuttle_terminal", "speed": "shuttle_terminal", "thick": "shuttle_terminal", "why": "shuttle_terminal", "mapped": "shuttle_terminal"},
     "a_lamp_for_one_pea": {"asked": "laundry_pod", "seen": "shuttle_terminal", "leaf": "shuttle_terminal", "why": "shuttle_terminal", "hours": "shuttle_terminal", "lit": "shuttle_terminal"},
     "nana_was_not_speeding": {"asked": "nana_home", "read": "nana_home", "rolled": "nana_home", "turn": "nana_home", "speed": "nana_home", "cleared": "nana_home"},
+    "thank_you_bed_114": {"asked": "laundry_pod", "bells": "laundry_pod", "beans": "laundry_pod", "count": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
     "the_tank_that_wasnt_leaking": {"asked": "laundry_pod", "dry": "laundry_pod", "dipped": "laundry_pod", "mean": "laundry_pod", "why": "laundry_pod", "jacked": "laundry_pod", "chosen": "laundry_pod"},
     "the_soup_is_never_hot": {"asked": "quiet_house_door", "pointed": "quiet_house_door", "taped": "quiet_house_door", "dipped": "quiet_house_door", "why": "quiet_house_door", "off": "quiet_house_door", "served": "quiet_house_door"},
     "wendells_ruler": {"asked": "b_shift_hatch", "looked": "b_shift_hatch", "counted": "b_shift_hatch", "sum": "b_shift_hatch", "height": "b_shift_hatch", "kept": "b_shift_hatch"},
@@ -247,7 +248,8 @@
     "ten_swings": {"asked": "circus_tank_door", "ones": "circus_tank_door", "ten": "circus_tank_door", "divide": "circus_tank_door", "why": "circus_tank_door", "heavy": "circus_tank_door", "both": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "stand_up": {"asked": "circus_tank_door", "why": "circus_tank_door", "rope": "circus_tank_door", "rule": "circus_tank_door", "dream": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "gus_learns_to_wait": {"asked": "circus_tank_door", "why": "circus_tank_door", "choose": "circus_tank_door", "ready": "circus_tank_door", "caught": "circus_tank_door", "done": "circus_tank_door"},
-    "fifteen_swings": {"asked": "circus_tank_door", "cut": "circus_tank_door", "swing": "circus_tank_door", "all": "circus_tank_door", "why": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"}
+    "fifteen_swings": {"asked": "circus_tank_door", "cut": "circus_tank_door", "swing": "circus_tank_door", "all": "circus_tank_door", "why": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
+    "opening_night": {"asked": "circus_tank_door", "seats": "circus_tank_door", "plank": "circus_tank_door", "bar": "circus_tank_door", "try": "circus_tank_door", "show": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"}
   },
   "rover_far_m": 40.0,
   "finds": {

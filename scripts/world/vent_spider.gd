@@ -23,7 +23,7 @@ const CUP_MIN_C: float = 0.0
 const CUP_MAX_C: float = 50.0
 
 const WORDS: Dictionary = {
-	"rules": "VENT SPIDER: She sits on this vent's rim in its cool half, until the grate glows again. Stop beside the vent, not on it. The cup goes by temperature.",
+	"rules": "VENT SPIDER: She sits on this vent's rim in its cool half, until the grate glows again. Stop beside the vent, not on it. Warm or cool the catch cup to her ideal temperature, then close it.",
 	"reach": "VENT SPIDER: in reach for %d min. Press %s for the catch cup.",
 	"gone": "VENT SPIDER: The vent is warming, and she went down. She is back in its next cool half.",
 	"caught": "VENT SPIDER: caught. She goes to her tank in the dome.",

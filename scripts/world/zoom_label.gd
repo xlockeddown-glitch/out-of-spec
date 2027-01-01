@@ -81,6 +81,7 @@ func _process(delta: float) -> void:
 
 func _fit(camera: Camera3D) -> void:
 	scale = _base_scale * _factor(camera) * GameSettings.text_size()
+	scale *= LabelZoom.for_phone(self, camera)
 
 
 func _factor(camera: Camera3D) -> float:
@@ -151,7 +152,7 @@ static func _settle(camera: Camera3D) -> void:
 			taken.append(cover.get_global_rect())
 		elif view.get_parent() is PhoneWorldView and view.get_parent().get_viewport() == cover.get_viewport():
 			# The farm hint lives beside the world view, in the same screen units.
-			taken.append(Rect2(cover.global_position - (view.get_parent() as PhoneWorldView).global_position, cover.size))
+			taken.append(Rect2(cover.global_position - (view.get_parent() as PhoneWorldView).global_position, cover.get_global_rect().size))
 	for entry: Dictionary in near:
 		var box: Rect2 = entry["box"]
 		var room: bool = not taken.any(box.intersects)

@@ -145,7 +145,7 @@ func test_dawn_with_a_lost_answer() -> String:
 		chart._process(0.1)
 		var line: String = said[0] if said.size() == 1 else str(said)
 		released.emit()
-		return "" if line == "New day! The last chart still awaits word." else "Dawn with a reply on its way said %s." % line)
+		return "" if line == "New day! The last chart hasn't been confirmed yet." else "Dawn with a reply on its way said %s." % line)
 
 
 func test_reply_in_flight_over_a_load_and_a_lost_session() -> String:

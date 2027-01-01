@@ -2434,7 +2434,7 @@ func build_registry() -> void:
 		var sensor: DriftingSensor = DriftingSensor.from_config(id)
 		sensor.max_error = sensor.mpe * MAX_ERROR_MPE_MULTIPLE
 		sensor.cal_interval_days = sensor.initial_interval_days if sensor.initial_interval_days > 0 else initial_interval
-		sensor.cal_due_day = sensor.cal_interval_days
+		sensor.cal_due_day = sensor.first_due_day if sensor.first_due_day > 0 else sensor.cal_interval_days
 		sensors[id] = sensor
 		if sensor.role == "standard" and sensor.tier <= 0:
 			owned_standards[id] = 0
@@ -6281,15 +6281,27 @@ func skill_description(skill_id: String) -> String:
 	return str(DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("description", ""))
 
 
-## "Ways to train: ..." from every xp source that names the skill, or
+## "Ways to train: ..." from every xp source that names the skill, each
+## activity once whatever its rarities, or
 ## "Ways to train: coming soon" when none does yet.
 func skill_ways_text(skill_id: String) -> String:
 	var ways: PackedStringArray = []
 	for source: Dictionary in DataManager.get_records(SKILLS_TABLE, "xp_sources"):
-		var how: String = str(source.get("how", ""))
-		if source.get("skill", "") == skill_id and how != "" and not how in ways:
+		var how: String = skill_way(source) if source.get("skill", "") == skill_id else ""
+		if how != "" and not how in ways:
 			ways.append(how)
 	return "Ways to train: %s" % ("coming soon" if ways.is_empty() else ", ".join(ways))
+
+
+## What a source's "how" says to do, worded to sit in a list: "Pet your hen." is "pet your hen".
+func skill_way(source: Dictionary) -> String:
+	var how: String = str(source.get("how", "")).trim_suffix(".")
+	for rarity: String in ["common", "uncommon", "rare", "legendary"]:
+		how = how.trim_suffix(" (%s)" % rarity)
+	var parts: PackedStringArray = []
+	for part: String in how.split("  ", false):  # an animal scene's name and its choice
+		parts.append(part.left(1).to_lower() + part.substr(1))
+	return ": ".join(parts)
 
 
 ## The next milestone over the player's level, "Level 10: ...", or the last
@@ -6349,6 +6361,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		if robots.has(_player(player_id)):
 			return "Only players can talk to characters."
 		return "" if at == Shuttle.HULLABALOO else Hullabaloo.line(npc_id + "_far")
+	if npc_id in ChanceTalk.PEOPLE:
+		return ChanceTalk.reach_problem(self, _player(player_id), npc_id)
 	if Shuttle.is_away_place(at):
 		return FarmCommands.MOON_REFUSAL
 	if npc_id == "tibby":
@@ -6431,6 +6445,8 @@ func npc_choose(npc_id: String, choice_id: String, player_id: String = "") -> St
 		return "Only players can talk to characters."
 	if npc_id in UmbraTalk.PEOPLE and choice_id.begins_with("umbra_"):
 		return UmbraTalk.choose(self, npc_id, choice_id, who)
+	if npc_id in ChanceTalk.PEOPLE and choice_id.begins_with("chance_"):
+		return ChanceTalk.choose(self, npc_id, choice_id, who)
 	for choice: Dictionary in NpcMoods.available_choices(self, npc_id, who):
 		if choice["id"] == choice_id:
 			NpcMoods.event(self, "choice", choice_id, who, npc_id)
@@ -6595,6 +6611,7 @@ func let_in_guest(key: String, brought: Dictionary, players: Array[String], reco
 			player_id = "player_%d" % next_player_number
 			next_player_number += 1
 		guest_ids[hashed] = player_id
+		FirstDays.note_joined(self, player_id)
 	_restore_trip_on_return(player_id)
 	if not player_skill_xp.has(player_id):
 		player_skill_xp[player_id] = {}
@@ -7102,7 +7119,7 @@ const KEEP_ROBOT_FIELD: String = "[keep current]"
 
 
 ## Host: sets a robot's paint color and sanitized nameplate once lab gate
-## `robot_paint` (level 85) is open. Robots are farm-shared, so any player may
+## `robot_paint` (level 43) is open. Robots are farm-shared, so any player may
 ## paint or name any robot (keep `player_id` name for FarmCommands).
 func set_robot_cosmetic(robot_id: String, paint_id: String, nameplate: String, player_id: String = "") -> String:
 	var gate: String = lab_gate_problem(Cosmetics.GATE_ROBOT_PAINT, "Robot paint and nameplates")
@@ -10096,6 +10113,8 @@ func _on_day_started(day: int) -> void:
 	ChetErrands.dawn(self, day)
 	var cadence: int = int(_schedule("cadence_days", 5.0))
 	_audit_morning(day, cadence)
+	if not FarmCommands.guest and StandardsDue.pod_note(self, day) != "":
+		post_phone(StandardsDue.pod_note(self, day))
 	_run_master_audit(day)
 	RecoveryChain.dawn(self, day)  # The strict audit someone asked for, after the regular ones.
 	_morning = false
@@ -10864,6 +10883,20 @@ func oirm_trip_back() -> int:
 	return next_audit_day(today) if drop_pod_present else today + oirm_courier_days()
 
 
+## Why a bought standard can't go to OIRM yet, or "". The trip that would open the account
+## (has_oirm_account) waits for its row.
+func oirm_account_problem(standard_id: String) -> String:
+	if get_sensor(standard_id).tier < 1 or has_oirm_account() or lab_gate_open("oirm_account"):
+		return ""
+	return lab_gate_problem("oirm_account", "An OIRM account")
+
+
+## When the drop pod leaves on a day it is here: "18:00".
+func drop_pod_leaves_text() -> String:
+	var minutes: int = roundi(_schedule("drop_pod_departs_hour", 18.0) * 60.0)
+	return "%02d:%02d" % [minutes / 60 % 24, minutes % 60]
+
+
 ## Sends a standard to OIRM. With the drop pod on the pad it rides the pod
 ## for the fee and comes back on the next audit pod. On any other day it goes
 ## by courier for the fee plus a surcharge and comes back a fixed number of
@@ -10887,9 +10920,9 @@ func _send_to_oirm(standard_id: String, chet: bool) -> Dictionary:
 		return { "ok": false, "reason": "You don't have the %s." % instrument_name(standard_id, true) }
 	if at_oirm.has(standard_id):
 		return { "ok": false, "reason": "Already at OIRM until day %d." % at_oirm[standard_id] }
-	# The trip that would open the account (has_oirm_account) waits for its row.
-	if sensor.tier >= 1 and not has_oirm_account() and not lab_gate_open("oirm_account"):
-		return { "ok": false, "reason": lab_gate_problem("oirm_account", "An OIRM account") }
+	var no_account: String = oirm_account_problem(standard_id)
+	if no_account != "":
+		return { "ok": false, "reason": no_account }
 	# No pod on the pad: it goes by courier for a surcharge (Ryan, 2026-11-22).
 	var courier: bool = not drop_pod_present
 	var fee: int = ChetErrands.fee(self) if chet else oirm_trip_fee()
@@ -18636,7 +18669,7 @@ const SILK_FADE_MAX_PCT: float = 50.0
 ## From here on it is nearly spent, and the Gossamer link stutters. [PLACEHOLDER]
 const SILK_SPENT_PCT: float = 40.0
 ## Said on a morning when it fades. No instrument, no amount and no direction. [PLACEHOLDER]
-const SILK_FADES_LINE: String = "The relay silk is losing its hold. She isn't herself either."
+const SILK_FADES_LINE: String = "The relay silk is getting weaker. The spider who spun it isn't well."
 
 
 ## How much of its effect the relay's silk has lost, in % of fresh.
@@ -22201,7 +22234,8 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	return _finish_meeting(meeting, lines[posmod(layout_day - 1, lines.size())] if not lines.is_empty() else "", who)
 
 
-## A try with an animal on a moon (MoonMeetings): `answer` is the time read, in milliseconds, or the hole looked in.
+## A try with an animal on a moon or in a room (MoonMeetings): `answer` is the time read, in milliseconds, or the hole
+## looked in, and for the others what their plan calls the answer.
 ## Only a right answer is a meeting. After a wrong one the next `turn` may be tried at once.
 func meet_moon_animal(id: String, layout_day: int, turn: int, answer: int, player_id: String = "") -> String:
 	var who := _player(player_id)
@@ -22211,7 +22245,11 @@ func meet_moon_animal(id: String, layout_day: int, turn: int, answer: int, playe
 		return words.moved
 	if met_today(id, who):
 		return words.met
-	if place_of(who) != MoonMeetings.KINDS[id].place or depth_of(who) != 0 or not shuttle_trips.has(who):
+	var home: Dictionary = MoonMeetings.KINDS[id]
+	if home.has("area"):
+		if not _walkers().is_in_area(who, home.area):
+			return words.closer
+	elif place_of(who) != home.place or depth_of(who) != 0 or not shuttle_trips.has(who):
 		return words.closer
 	var reply := MoonMeetings.reply(MoonMeetings.plan(world_seed, id, layout_day, turn), answer)
 	if not reply.good:
@@ -26305,17 +26343,17 @@ func side_quests() -> void:
 	if not ids.is_empty() and QuestEngine.update(self, players_present(), true, {}, ids):
 		quests_changed.emit()
 
-func side_step(quest: String, step: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return SideCase.act(self, player_id, quest, "step", step)
+func side_step(quest: String, step: String, player_id: String = HOST_PLAYER_ID, shown: String = SideCase.ANY_STAGE) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "step", step, shown)
 
-func side_read(quest: String, thing: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return SideCase.act(self, player_id, quest, "read", thing)
+func side_read(quest: String, thing: int, player_id: String = HOST_PLAYER_ID, shown: String = SideCase.ANY_STAGE) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "read", thing, shown)
 
-func side_answer(quest: String, value: float, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return SideCase.act(self, player_id, quest, "answer", value)
+func side_answer(quest: String, value: float, player_id: String = HOST_PLAYER_ID, shown: String = SideCase.ANY_STAGE) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "answer", value, shown)
 
-func side_choose(quest: String, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return SideCase.act(self, player_id, quest, "choose", pick)
+func side_choose(quest: String, pick: String, player_id: String = HOST_PLAYER_ID, shown: String = SideCase.ANY_STAGE) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "choose", pick, shown)
 
 
 # --- Slice 563: the Umbra Society's light meters --------------------------------------

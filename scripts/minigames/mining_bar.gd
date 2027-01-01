@@ -11,12 +11,12 @@ const OFF_SCORE: int = 750
 const SURPRISES: Array[String] = [
 	"Knock, knock. The rock knocks back.", "A fossil! It looks just like a bolt.",
 	"One stone fits your hand exactly.", "A puff of dust. You sneeze twice.",
-	"A tiny cave with room for one pea.", "That pebble has a little brother.",
+	"A tiny cave with room for one pea.", "Two pebbles look exactly alike.",
 	"A stripe runs all the way around it.", "One chip lands right in your pocket.",
 ]
 const NOTES: Dictionary = {"ore": "A bright bead tucked into a plain rock.",
 	"ice": "A little star in the ice. All six points came out together.",
-	"crystal": "Inside the crystal was a smaller crystal. I stopped there."}
+	"crystal": "There was a smaller crystal inside this one."}
 
 var style: String
 var pace: float

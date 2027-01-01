@@ -709,6 +709,16 @@ func station_name(item: Clickable) -> String:
 	return (words if words != "" else VerbPrompt.verb_of(item)).to_upper()
 
 
+## `words` broken at the space nearest to their middle, or as they are when there is none.
+static func _two_lines(words: String) -> String:
+	var middle: int = words.length() / 2
+	var at: int = -1
+	for i: int in words.length():
+		if words[i] == " " and (at < 0 or absi(i - middle) < absi(at - middle)):
+			at = i
+	return words if at < 0 else words.left(at) + "\n" + words.substr(at + 1)
+
+
 func show_target(prompt: VerbPrompt, card: Control, silk: Callable) -> void:
 	var item: Clickable = hovered()
 	if item == null:
@@ -725,6 +735,10 @@ func show_target(prompt: VerbPrompt, card: Control, silk: Callable) -> void:
 	sign.global_position = camera.project_position(pixel, 4.0)
 	sign._fit(camera)
 	var half: Vector2 = sign.box_on(camera).size * 0.5
+	if PhoneZoom.is_small() and (pixel.x - half.x < area.position.x or pixel.x + half.x > area.end.x):
+		# Large words pushed in from the edge of a small screen end up over the next stand. Two lines stay beside it.
+		sign.text = _two_lines(sign.text)
+		half = sign.box_on(camera).size * 0.5
 	var verb: String = silk.call(item)
 	prompt.point_at(pixel, verb if verb != "" else VerbPrompt.verb_of(item))
 	var below: float = prompt.size.y + 12.0 if prompt.visible else 0.0

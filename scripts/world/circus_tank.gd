@@ -14,6 +14,10 @@ const CELLS: Dictionary[String, Vector2i] = {"zaza": Vector2i(6, 6), "pole": Vec
 const WINCH := Vector2i(3, 5)
 ## Slice 1033: where Gus stands at his drum.
 const GUS := Vector2i(8, 6)
+## Slice 1035: where the four benches are set down, and the plank over the barrel. These are only there to
+## use while "Opening Night" needs them.
+const MARKS: Array[String] = ["mark_1", "mark_2", "mark_3", "mark_4"]
+const LATER: Dictionary[String, Vector2i] = {"mark_1": Vector2i(4, 7), "mark_2": Vector2i(6, 7), "mark_3": Vector2i(4, 8), "mark_4": Vector2i(6, 8), "plank": Vector2i(3, 7)}
 
 
 static func line(key: String) -> String:

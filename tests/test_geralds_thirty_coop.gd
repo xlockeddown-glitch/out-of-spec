@@ -126,6 +126,8 @@ func test_races_across_both_questions_and_the_pot() -> String:
 			PeasQuest._last_ms = -HillQuests.TOGETHER_MS
 			for end: Node in [guest, other]:
 				Solo.stand(farm._walkers(), end.commands.state.local_player_id, "wall" if choice else "tray")
+			if not net._see([guest, other]):
+				return "They don't see the question."
 			for link: Dictionary in net._host_end._links.values():
 				link.tokens = float(CoopSession.BURST)
 			var old: Array = _state(farm)

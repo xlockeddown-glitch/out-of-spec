@@ -66,7 +66,7 @@
   "note_read": "The note, in very firm handwriting: 'Gone to find them. They are lost. I am FINE. Tea is in the pot. Do not touch the wool. B.'",
   "after_pim": "PIM: She isn't lost, she's out looking for us. That's my job! And this is the best map I've ever done, even if the rings were yours.",
   "after_ondine": "ONDINE QUILL: So Mother is out there looking for us. I am going to sit down for a moment. I am quite all right. I am only sitting.",
-  "after_cable": "PIM: The plate was right! The other %s µs was Nana. She wound %s m of spare aerial cable round the teapot to hold the cosy on. Every call went round it first.",
+  "after_cable": "PIM: The plate was right! The other %s µs was Nana. She wound %s m of spare aerial cable round the teapot to hold the cozy on. Every call went round it first.",
   "after_ballast": "BALLAST: There are rover tracks. She left at a sensible speed, or a smidge over. The second track is where she landed.",
   "ui_title": "The ping set",
   "ui_intro": "Each post times a call to the pod and back. Take off the pod's own delay, halve the rest, and it is a distance. The posts keep time by your colony's rubidium clock, so a hundredth of a microsecond means something: 1.5 m of ring.",
