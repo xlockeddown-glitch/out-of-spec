@@ -861,7 +861,7 @@
       "result": "The tape was {mm} mm short. The red stretch spans {actual} m, so the {length} m rope has {slack} cm to spare.",
       "walk_ask": "Nana Bea on the radio: Before you tie it off, would you try it out for me? Go to the far end of the red stretch.",
       "far": "Go to the far end of the red stretch first.",
-      "hood_ask": "Nana Bea on the radio: Pull your hood down until you only see your boots. Then follow the rope back to the striped post.",
+      "hood_ask": "Nana Bea on the radio: Pull your hood down low, so you only see a few steps ahead. Then follow the rope back to the striped post.",
       "hood": "Pull your hood low",
       "walking": "You can only see a few steps ahead. Follow the red rope back to the striped post.",
       "hood_off": "You push your hood back and can see all around again.",

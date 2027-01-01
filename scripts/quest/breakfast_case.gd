@@ -72,7 +72,7 @@ static func turned(which: String) -> String:
 
 
 static func question() -> String:
-	return line("question") % SP811.number(number("wrong_hours"), 0)
+	return line("question") % Shuttle.span_text(number("wrong_hours"))
 
 
 static func choice(which: String) -> String:
