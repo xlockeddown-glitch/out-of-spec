@@ -530,6 +530,94 @@ func stack(at: Vector3, tint: Color, turn: float = 0.0) -> void:
 	frame = was
 
 
+## An open crate for bricks, 2.1 m long and 1.1 m deep. Its cream front board is free for a sign.
+func crate(at: Vector3) -> void:
+	var wood := Color("#c99a63")
+	box(Vector3(2.1, 0.1, 1.06), wood.darkened(0.25), at + Vector3.UP * 0.05, Vector3.ZERO, 0.02)
+	for z: float in [-0.515, 0.515]:
+		box(Vector3(2.1, 0.38, 0.07), CREAM if z > 0 else wood, at + Vector3(0, 0.25, z), Vector3.ZERO, 0.03)
+	for x: float in [-1.04, 1.04]:
+		box(Vector3(0.07, 0.38, 1.06), wood.darkened(0.08), at + Vector3(x, 0.25, 0), Vector3.ZERO, 0.03)
+		for z: float in [-0.5, 0.5]:
+			box(Vector3(0.14, 0.5, 0.14), wood.darkened(0.16), at + Vector3(x, 0.27, z), Vector3.ZERO, 0.045)
+
+
+## The second brick press: two posts on a brick base, a beam with a sign, and a tray for the new brick.
+func press(at: Vector3) -> void:
+	for n: int in 2:
+		brick(at + Vector3(n * 0.76 - 0.38, 0, 0), shade(CORAL, n, 4), 0.0, Vector3(0.76, 0.42, 1.0), false)
+	box(Vector3(1.0, 0.1, 0.72), PLUM, at + Vector3.UP * 0.46, Vector3.ZERO, 0.05)
+	box(Vector3(0.7, 0.08, 0.5), DUSK, at + Vector3(-0.35, 0.44, 0.62), Vector3.ZERO, 0.05)
+	for x: float in [-0.6, 0.6]:
+		can(0.13, 0.11, 1.15, SAGE, at + Vector3(x, 0.4, 0), Vector3.ZERO, 14)
+		can(0.17, 0.17, 0.1, MUSTARD, at + Vector3(x, 0.42, 0), Vector3.ZERO, 14)
+		ball(Vector3(0.24, 0.2, 0.24), MUSTARD, at + Vector3(x, 1.9, 0), Vector3.ZERO, 12)
+	box(Vector3(1.5, 0.36, 0.44), SAGE.darkened(0.08), at + Vector3.UP * 1.69, Vector3.ZERO, 0.1)
+	box(Vector3(1.3, 0.25, 0.05), CREAM, at + Vector3(0, 1.69, 0.22), Vector3.ZERO, 0.05)
+
+
+## The part of the press that goes up and down, from the middle of its plate.
+func press_plate() -> void:
+	box(Vector3(0.9, 0.16, 0.6), PLUM.lightened(0.14), Vector3.ZERO, Vector3.ZERO, 0.06)
+	can(0.1, 0.1, 1.05, MUSTARD.darkened(0.1), Vector3.UP * 0.05, Vector3.ZERO, 12)
+	ring(0.36, 0.06, CORAL, Vector3.UP * 1.08, Vector3.ZERO, 20)
+	for turn: float in [0.0, 60.0, 120.0]:
+		box(Vector3(0.7, 0.05, 0.07), CORAL.darkened(0.1), Vector3.UP * 1.08, Vector3(0, turn, 0), 0.03)
+	ball(Vector3(0.2, 0.14, 0.2), CREAM, Vector3.UP * 1.1, Vector3.ZERO, 12)
+
+
+## Dado's pictures, one for each opening, flat on a brick's front: 0.72 m wide and 0.46 m high around the middle.
+func picture(nth: int) -> void:
+	var ground: Color = [Color("#cfe3c4"), Color("#bfe0ee"), Color("#8fc9d6"), Color("#5a5288"), Color("#f4cdbf"), Color("#47517e")][nth]
+	box(Vector3(0.68, 0.46, 0.02), ground, Vector3.ZERO, Vector3.ZERO, 0.07)
+	match nth:
+		0:
+			_spot(Vector2(0, -0.13), Vector2(0.035, 0.2), LEAF)
+			for side: float in [-1.0, 1.0]:
+				_spot(Vector2(side * 0.08, -0.12), Vector2(0.16, 0.07), LEAF, side * 28)
+			for n: int in 6:
+				_spot(Vector2.from_angle(TAU * n / 6.0) * 0.095 + Vector2(0, 0.05), Vector2(0.125, 0.125), CORAL)
+			_spot(Vector2(0, 0.05), Vector2(0.11, 0.11), MUSTARD, 0.0, 2)
+		1:
+			for n: int in 10:
+				var way: float = TAU * n / 10.0
+				_spot(Vector2.from_angle(way) * 0.155, Vector2(0.11, 0.045), MUSTARD, rad_to_deg(way))
+			_spot(Vector2.ZERO, Vector2(0.22, 0.22), Color("#ffd05c"), 0.0, 1)
+			for x: float in [-0.045, 0.045]:
+				_spot(Vector2(x, 0.02), Vector2(0.025, 0.035), INK, 0.0, 2)
+			_spot(Vector2(0, -0.035), Vector2(0.07, 0.022), CORAL.darkened(0.15), 0.0, 2)
+		2:
+			for side: float in [-1.0, 1.0]:
+				_spot(Vector2(0.17, side * 0.055), Vector2(0.15, 0.085), CORAL, side * 38)
+			_spot(Vector2(-0.03, 0), Vector2(0.32, 0.2), Color("#f09a5e"), 0.0, 1)
+			_spot(Vector2(0.02, 0), Vector2(0.04, 0.15), CREAM, 0.0, 2)
+			_spot(Vector2(-0.12, 0.03), Vector2(0.04, 0.045), INK, 0.0, 2)
+			for bubble: Vector3 in [Vector3(-0.24, 0.06, 0.04), Vector3(-0.27, 0.13, 0.055)]:
+				_spot(Vector2(bubble.x, bubble.y), Vector2.ONE * bubble.z, CREAM)
+		3:
+			for n: int in 5:
+				var way: float = TAU * n / 5.0 + PI * 0.5
+				_spot(Vector2.from_angle(way) * 0.085, Vector2(0.2, 0.09), Color("#ffd873"), rad_to_deg(way))
+			_spot(Vector2.ZERO, Vector2(0.15, 0.15), Color("#ffd873"), 0.0, 1)
+			for dot: Vector2 in [Vector2(-0.26, 0.13), Vector2(0.25, 0.1), Vector2(-0.22, -0.13), Vector2(0.27, -0.12)]:
+				_spot(dot, Vector2(0.035, 0.035), CREAM)
+		4:
+			for side: float in [-1.0, 1.0]:
+				_spot(Vector2(side * 0.06, 0.045), Vector2(0.155, 0.155), Color("#d9586a"))
+				_spot(Vector2(side * 0.048, -0.045), Vector2(0.13, 0.215), Color("#d9586a"), side * -42)
+			_spot(Vector2(-0.075, 0.075), Vector2(0.05, 0.035), CREAM, 30.0, 2)
+		5:
+			_spot(Vector2(-0.02, 0), Vector2(0.3, 0.3), Color("#ffe9a8"))
+			_spot(Vector2(0.065, 0.045), Vector2(0.24, 0.24), ground, 0.0, 1)
+			for dot: Vector2 in [Vector2(0.24, 0.13), Vector2(0.13, -0.02), Vector2(0.25, -0.12), Vector2(-0.26, 0.12)]:
+				_spot(dot, Vector2(0.035, 0.035), CREAM, 0.0, 2)
+
+
+## A flat dab of paint. A higher `coat` lies over a lower one.
+func _spot(at: Vector2, size: Vector2, tint: Color, turn: float = 0.0, coat: int = 0) -> void:
+	ball(Vector3(size.x, size.y, 0.018), tint, Vector3(at.x, at.y, 0.009 + coat * 0.007), Vector3(0, 0, turn), 10)
+
+
 ## The sun over the town: glazed bricks laid in rows inside a circle, and rays round it. It looks along +Z.
 func sun(at: Vector3, wide: float) -> void:
 	for row: int in range(-5, 6):
