@@ -31,6 +31,8 @@ var _sent: bool = false
 ## A push that got lost is sent again from here on, on `clock`.
 var _again_s: float = 0.0
 var _asking: bool = false
+## Whoever only sits is told once that it was too late, until they push again.
+var _told_late: bool = false
 var _rang: bool = false
 var _seated: bool = false
 var _seat_s: float = 0.0
@@ -119,12 +121,13 @@ func can_push() -> bool:
 	return my_seat() >= 0 and flyer() == my_seat() and pushed == "" and not _sent and MinigameSettings.mode() != MinigameSettings.Mode.OFF
 
 
+## From a seat the key always pushes, whatever the mouse rests on.
 func pick() -> Clickable:
-	if not is_free() or Clickable.hovered not in [null, click]:
+	if not is_free():
 		return null
 	if my_seat() >= 0:
 		return click if can_push() else null
-	return click if is_near() and "" in riders() else null
+	return click if Clickable.hovered in [null, click] and is_near() and "" in riders() else null
 
 
 func use() -> void:
@@ -164,12 +167,21 @@ func free_seat() -> int:
 func push() -> void:
 	if not can_push():
 		return
+	_told_late = false
 	var off := clock - air_s()
 	if absf(off) <= MoonPlay.window_s(MinigameSettings.mode()):
 		pushed = "good"
 	else:
 		pushed = "early" if off < 0.0 else "late"
-		hub._toast(MoonPlay.word("seesaw_" + pushed))
+		_say_off(pushed)
+
+
+## Says that a push was early or late. Not on the hop after the bell, which comes down just the same however one pushes.
+func _say_off(how: String) -> bool:
+	if int(GameState.seesaw.get("level", 0)) >= int(MoonPlay.number("seesaw", "top")):
+		return false
+	hub._toast(MoonPlay.word("seesaw_" + how))
+	return true
 
 
 func _heard() -> void:
@@ -188,6 +200,7 @@ func _heard() -> void:
 	if seated == _seated:
 		return
 	_seated = seated
+	_told_late = false
 	_seat_s = 0.0
 	var walker: PhobosWalker = hub.walker
 	walker.set_physics_process(not seated)
@@ -306,7 +319,8 @@ func _maybe_send() -> void:
 		return
 	if own and not off and pushed == "":
 		pushed = "late"
-		hub._toast(MoonPlay.word("seesaw_late"))
+		if not _told_late:
+			_told_late = _say_off(pushed)
 	_sent = true
 	_sound(&"thump")
 	var n: int = GameState.seesaw.n

@@ -57,6 +57,7 @@ static func record_problem(kept: Variant) -> String:
 	if kept.size() != 5 or not kept.has_all(["day", "jumps", "ring", "bell", "record"]) or not _whole(kept.day, 0, 1 << 30) \
 			or not kept.jumps is Dictionary or not kept.record is Dictionary:
 		return "moon_play has the wrong parts"
+	# Saves hold jumps up to most_m, so it may be raised but never lowered: a record that was allowed once has to load.
 	var most := roundi(number("jump", "most_m") * 100.0)
 	for who: Variant in kept.jumps:
 		if not who is String or not _whole(kept.jumps[who], 1, most):

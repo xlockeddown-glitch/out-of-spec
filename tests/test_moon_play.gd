@@ -74,8 +74,9 @@ func _play_on(place: String, body: Callable) -> String:
 func test_every_ring_can_be_reached_and_the_line_pays() -> String:
 	var std := MinigameSettings.Mode.STANDARD
 	var fall := MoonGravity.fall_mps2(Shuttle.DEIMOS)
-	var plain := PhobosWalker.SPEED_MPS * 2.0 * MoonGravity.jump_mps(Shuttle.DEIMOS) / fall
-	var best := PhobosWalker.SPEED_MPS * 2.0 * (MoonGravity.jump_mps(Shuttle.DEIMOS) + MoonPlay.number("jump", "spring_mps")) / fall
+	var pace := MoonGravity.speed_mps(Shuttle.DEIMOS)
+	var plain := pace * 2.0 * MoonGravity.jump_mps(Shuttle.DEIMOS) / fall
+	var best := pace * 2.0 * (MoonGravity.jump_mps(Shuttle.DEIMOS) + MoonPlay.number("jump", "spring_mps")) / fall
 	var seen: Dictionary = {}
 	for day: int in 200:
 		var ring := MoonPlay.ring_m(77, day)
@@ -237,15 +238,16 @@ func test_it_is_saved_and_an_old_save_loads() -> String:
 # --- The long jump, played --------------------------------------------------------
 
 ## Runs up and jumps `short_m` before the line (INF: no key at all). Gives how far it went, or -1.
-func _run_up(hub: DeimosHub, short_m: float, beside_m: float = 0.0) -> int:
+## At `quick` 1 the key is pressed to the tick, and `stick` is how far the stick is pushed.
+func _run_up(hub: DeimosHub, short_m: float, beside_m: float = 0.0, quick: float = 3.0, stick: float = 1.0) -> int:
 	var tree := _tree()
 	hub.jump.last_cm = -1
 	hub.walker.global_position = MoonPlay.lane_point(-6.0, beside_m) + Vector3.UP * 0.05
 	hub.walker.velocity = Vector3.ZERO
-	Engine.time_scale = 3.0
+	Engine.time_scale = quick
 	for i: int in 20:
 		await tree.physics_frame
-	Input.action_press(&"rover_steer_right")
+	Input.action_press(&"rover_steer_right", stick)
 	var pressed := false
 	for i: int in 900:
 		await tree.physics_frame
@@ -280,6 +282,54 @@ func test_a_jump_from_the_line_goes_farther() -> String:
 			return "The flag stands somewhere else."
 		if await _run_up(hub, -0.5) != -1:
 			return "A jump from over the line counts."
+		return "")
+
+
+func _ring_is_farthest(hub: DeimosHub) -> void:
+	while hub.jump.ring_m() < MoonPlay.number("jump", "ring_to_m") - 0.01:
+		GameClock.elapsed_days += 1.0
+		GameState.shuttle_trips[ME].ends_at += 1
+	GameState.moon_play = {}
+	hub.jump.refresh()
+
+
+## A tenth of a second and more too soon is still good enough for the farthest ring, and SHARP gets there too.
+func test_the_farthest_ring_is_won_with_fairly_good_timing() -> String:
+	return await _play_on(Shuttle.DEIMOS, func(hub: DeimosHub) -> String:
+		PhobosWalker.tethered = false
+		_ring_is_farthest(hub)
+		for turn: Array in [[MinigameSettings.Mode.STANDARD, 0.5], [MinigameSettings.Mode.SHARP, 0.3]]:
+			GameState.moon_play = {}
+			MinigameSettings.set_mode(turn[0])
+			var cm: int = await _run_up(hub, turn[1], 0.0, 1.0)
+			if ME not in MoonPlay.today(GameState).ring:
+				return "%s m before the line goes %d cm, and the ring is at %s m." % [turn[1], cm, hub.jump.ring_m()]
+		return "")
+
+
+func test_a_stick_pushed_halfway_gets_there_with_the_minigames_off() -> String:
+	return await _play_on(Shuttle.DEIMOS, func(hub: DeimosHub) -> String:
+		PhobosWalker.tethered = false
+		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+		_ring_is_farthest(hub)
+		var top := [0.0]
+		var watch := func() -> void: top[0] = maxf(top[0], hub.walker.global_position.y)
+		_tree().physics_frame.connect(watch)
+		var cm: int = await _run_up(hub, -INF, 1.0, 3.0, 0.6)
+		_tree().physics_frame.disconnect(watch)
+		if top[0] > 4.0 or top[0] < 1.0:
+			return "It goes %s m up." % top[0]
+		if absf(cm / 100.0 - hub.jump.ring_m()) > 0.4 or ME not in MoonPlay.today(GameState).ring:
+			return "It lands at %d cm and the ring is at %s m." % [cm, hub.jump.ring_m()]
+		return "")
+
+
+func test_a_jump_beside_the_sand_is_told() -> String:
+	return await _play_on(Shuttle.DEIMOS, func(hub: DeimosHub) -> String:
+		PhobosWalker.tethered = false
+		hub.jump._land(Vector2(7.0, 3.4))
+		if hub._hint.text != MoonPlay.word("jump_beside") or hub.jump.last_cm != -1 or not GameState.moon_play.is_empty():
+			return "Beside the sand: '%s', %s." % [hub._hint.text, GameState.moon_play]
 		return "")
 
 
@@ -464,6 +514,50 @@ func test_a_push_at_the_wrong_time_drops_a_step() -> String:
 		if ME not in GameState.moon_play.get("bell", []):
 			return "It does not get to the bells by itself: %s." % GameState.seesaw
 		return "")
+
+
+func test_the_seesaw_only_says_what_helps() -> String:
+	return await _play_on(Shuttle.OWN, func(hub: OwnMoonHub) -> String:
+		var seesaw := hub.seesaw
+		if not _sit_down(hub):
+			return "The key does not find the seesaw."
+		seesaw.use()
+		var late := MoonPlay.word("seesaw_late")
+		# Who only sits hears it once, and again after a push.
+		for turn: Array in [[false, late], [false, ""], [true, MoonPlay.word("seesaw_early")], [false, late], [false, ""]]:
+			hub._hint.text = ""
+			_fly(seesaw, -0.6)
+			if turn[0]:
+				seesaw.use()
+			_fly(seesaw, 1.0)
+			if hub._hint.text != turn[1]:
+				return "%s: it says '%s'." % [turn, hub._hint.text]
+			_fly(seesaw, 1.0)
+		# The hop after the bell comes down however one pushes, so nothing is said about it.
+		for push: bool in [true, false]:
+			GameState.seesaw.level = int(MoonPlay.number("seesaw", "top"))
+			_fly(seesaw, -0.6)
+			hub._hint.text = ""
+			if push:
+				seesaw.use()
+			_fly(seesaw, 1.0)
+			if hub._hint.text != "":
+				return "After the bell it says '%s'." % hub._hint.text
+			_fly(seesaw, 1.0)
+		return "")
+
+
+func test_the_key_pushes_whatever_the_mouse_rests_on() -> String:
+	return await _play_on(Shuttle.OWN, func(hub: OwnMoonHub) -> String:
+		var seesaw := hub.seesaw
+		if not _sit_down(hub):
+			return "The key does not find the seesaw."
+		seesaw.use()
+		_fly(seesaw, -0.05)
+		Clickable.hovered = hub.console_click
+		_press()
+		Clickable.hovered = null
+		return "" if seesaw.pushed == "good" else "The key does not push: '%s'." % seesaw.pushed)
 
 
 func test_it_stands_level_and_clear_on_every_rock() -> String:

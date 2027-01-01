@@ -22,6 +22,8 @@ var ring: Node3D
 ## The last jump that counted, past the line. -1 before the first one.
 var last_cm: int = -1
 var flying: bool = false
+## With the minigames off: the flat velocity that the jump keeps until it lands.
+var _carried := Vector3.ZERO
 var flags: Dictionary[String, Node3D] = {}
 var record_flag: Node3D
 var _record_words: Label3D
@@ -169,11 +171,13 @@ func _physics_process(_delta: float) -> void:
 		if down:
 			flying = false
 			_land(at)
+		elif _carried != Vector3.ZERO:
+			walker.velocity = Vector3(_carried.x, walker.velocity.y, _carried.z)
 	elif _was_down and not down and walker.velocity.y > BELOW_MPS and along > BELOW_MPS and _on_board(_from):
 		if _from.x > MoonPlay.number("jump", "over_m"):
 			hub._toast(MoonPlay.word("jump_over"))
 		else:
-			_take_off(_from.x, along)
+			_take_off(_from)
 	elif down and _on_board(at):
 		if walker.tethered:
 			if not _told:
@@ -182,19 +186,25 @@ func _physics_process(_delta: float) -> void:
 		elif MinigameSettings.mode() == MinigameSettings.Mode.OFF and along > 1.0 and at.x >= -AUTO_M and at.x <= 0.1:
 			walker.velocity.y = BELOW_MPS
 			walker.move_and_slide()
-			_take_off(at.x, along)
+			_take_off(at)
 			down = false
 	_was_down = down
 	if down:
 		_from = at
 
 
-## The board gives the jump more, the closer to the line it began. With the minigames off it gives just what the ring takes.
-func _take_off(from_m: float, along: float) -> void:
+## The board gives the jump more, the closer to the line it began. With the minigames off it gives just what the ring takes,
+## at full walking pace however far the stick is pushed, and carries the player all the way.
+func _take_off(from: Vector2) -> void:
 	var mode: int = MinigameSettings.mode()
-	var up: float = MoonGravity.jump_mps(Shuttle.DEIMOS) + MoonPlay.number("jump", "spring_mps") * MoonPlay.spring(maxf(-from_m, 0.0), mode)
+	var up: float = MoonGravity.jump_mps(Shuttle.DEIMOS) + MoonPlay.number("jump", "spring_mps") * MoonPlay.spring(maxf(-from.x, 0.0), mode)
+	_carried = Vector3.ZERO
 	if mode == MinigameSettings.Mode.OFF:
-		up = (ring_m() - from_m) / along * MoonGravity.fall_mps2(Shuttle.DEIMOS) * 0.5
+		var way := MoonPlay.lane_point(ring_m()) - MoonPlay.lane_point(from.x, from.y)
+		var pace := MoonGravity.speed_mps(Shuttle.DEIMOS)
+		_carried = way.normalized() * pace
+		up = way.length() / pace * MoonGravity.fall_mps2(Shuttle.DEIMOS) * 0.5
+		hub.walker.velocity = _carried
 	hub.walker.velocity.y = up
 	flying = true
 	_give = 1.0
@@ -203,7 +213,10 @@ func _take_off(from_m: float, along: float) -> void:
 
 func _land(at: Vector2) -> void:
 	var most := MoonPlay.number("jump", "most_m")
-	if at.x < 0.01 or at.x > most or absf(at.y) > MoonPlay.number("jump", "half_width_m") + 1.2:
+	if at.x < 0.01 or at.x > most:
+		return
+	if absf(at.y) > MoonPlay.number("jump", "half_width_m") + 1.2:
+		hub._toast(MoonPlay.word("jump_beside"))
 		return
 	var me: String = GameState.local_player_id
 	var day := GameClock.get_day_index()
