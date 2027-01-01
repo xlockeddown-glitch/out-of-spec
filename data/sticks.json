@@ -62,7 +62,7 @@
     "AGGIE: Are you a relief?"
   ],
   "aggie_log": [
-    "AGGIE: I’m Aggie Tolliver, and I run B Shift. We’re not lost down here, we’re on shift.",
+    "AGGIE: I’m Aggie Tolliver, and I run B Shift. We’re not lost down here. We’re on shift.",
     "AGGIE: Wendell’s log is on the desk. It’s all in there."
   ],
   "aggie_talk": [
@@ -139,7 +139,7 @@
   },
   "daily": {
     "aggie": [
-      "AGGIE: You did your boots before I had to ask. You’re learning.",
+      "AGGIE: You wiped your boots. You’re learning.",
       "AGGIE: The other twelve are up the tunnel, working. I’ll tell them you said hello.",
       "AGGIE: There’s a job down here we never got to finish. I’ll show you when you’ve got the time. We’ve got plenty.",
       "AGGIE: If anyone up there asks, we’re not lost. We’re on shift."

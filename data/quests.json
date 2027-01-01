@@ -1317,7 +1317,7 @@
       "steps": [
         { "id": "calibrate", "text": "Calibrate the hygrometer with the humidity generator. The Sentinel is out some mornings.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true },
-        { "id": "catch", "text": "MASA will call. Walk with your lamp off and give it room. Set the cup to the hygrometer.",
+        { "id": "catch", "text": "MASA calls on Sentinel days. Walk, lamp off, give it room. Set the cup to the hygrometer.",
           "check": "caught_species", "species": "cobalt_sentinel" }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_sticky_catch_done" }
@@ -2514,7 +2514,7 @@
       "steps": [
         { "id": "left", "text": "At the commissioning card in the lobby, work out how much shaft is left over.",
           "check": "state_is", "state": "elevator_left", "is": ["done"] },
-        { "id": "why", "text": "At the same card, check everything that could explain the shaft that is left over.",
+        { "id": "why", "text": "At the same card, try every excuse for the shaft that is left over.",
           "check": "state_is", "state": "elevator_why", "is": ["done"] },
         { "id": "stop", "text": "At the card, work out how high the last stop is from the lobby.",
           "check": "state_is", "state": "elevator_stage", "is": ["counted", "top"] }

@@ -1159,7 +1159,7 @@ const OLD_NOTICES: Array[String] = [
 	"ODILE: Fan's off and the water's",
 	"ODILE: There's a lifeguard chair for",
 	"AUD-1T: *chime* Calibration received. This unit's",
-	"AUD-1T: *chime* The envelope is under your airlock",
+	"AUD-1T: *chime* The envelope is under your airlock again. The gauge is",
 	"POSY: I told Gerald. He leaned a bit. I think that means",
 	"RICK: What a fish.",
 	"RICK: I wrote him down. One Old",
