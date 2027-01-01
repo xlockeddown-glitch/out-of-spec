@@ -40,6 +40,8 @@ const ALL_DONE := "All done for today. Nice work!"
 
 static var _map_rows_cache: Array[Dictionary] = []
 static var _map_rows_loaded: bool = false
+static var _known_rows_cache: Array[Dictionary] = []
+static var _known_loaded: bool = false
 
 var selected_id: String = ""
 var _shell: FieldPanel
@@ -92,6 +94,33 @@ static func map_entries() -> Array[Dictionary]:
 				if row is Dictionary:
 					_map_rows_cache.append(row as Dictionary)
 	return _map_rows_cache
+
+
+## The places of `known` in data/farm_map.json that this player has a reason to know: an open step
+## points there, or a step there is done. Quest state is shared with guests, so each sees their own.
+static func known_entries() -> Array[Dictionary]:
+	if not _known_loaded:
+		_known_loaded = true
+		var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+		if raw is Dictionary:
+			for row: Variant in (raw as Dictionary).get("known", []):
+				if row is Dictionary:
+					_known_rows_cache.append(row as Dictionary)
+	var who: String = GameState.local_player_id
+	var known: Dictionary = {}
+	var own: Dictionary = GameState.player_quest_state.get(who, {})
+	for state: Dictionary in [GameState.quest_state, own]:
+		for id: String in state:
+			for step_id: Variant in state[id].get("steps_done", []):
+				known[QuestGuide.place_of(id, str(step_id))] = true
+	for row: Dictionary in QuestLog.of(GameState, who).open:
+		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")
+		var entry: Dictionary = own[row.id] if quest.get("scope") == QuestEngine.SCOPE_PLAYER else GameState.quest_state[row.id]
+		# A day's errand points nowhere until it is taken up.
+		if QuestEngine.is_daily(quest) and entry.accepted != GameClock.get_day_index():
+			continue
+		known[QuestGuide.place_of(row.id, QuestLog.open_step(quest, entry).id)] = true
+	return _known_rows_cache.filter(func(row: Dictionary) -> bool: return known.has(row.id))
 
 
 ## World (x, z) -> pixel point inside `rect`. North (-z) is up, east (+x) is right.
@@ -247,7 +276,7 @@ static func resolved_places(today: Dictionary = {}) -> Array[Dictionary]:
 	var quest: Dictionary = quest_row()
 	if not quest.is_empty():
 		out.append(quest)
-	for entry: Dictionary in map_entries():
+	for entry: Dictionary in map_entries() + known_entries():
 		var id: String = str(entry.get("id", ""))
 		if id == quest.get("id", ""):
 			continue
