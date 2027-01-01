@@ -231,7 +231,7 @@ func test_tape_edges_and_errors() -> String:
 		GameClock.elapsed_days = 103.0 * MINUTE
 		st.readings = [_books._row("f1", "first", 103)]
 		got = _do(&"elevator_tape", ["f1", 103, -1])
-		if got.ok or got.line != "The pen hasn't come round.":
+		if got.ok or got.line != "The recorder's pen hasn't got that far yet. Try again in a little while.":
 			return "Line to come: %s." % got
 		# Advance to 120: 2 minutes off succeeds once, 3 minutes off refused free.
 		GameClock.elapsed_days = 120.0 * MINUTE
