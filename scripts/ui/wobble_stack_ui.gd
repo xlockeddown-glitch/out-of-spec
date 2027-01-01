@@ -27,6 +27,7 @@ var _fall := 0
 var _offset := 0.0
 var _pushed := false
 var _won := false
+var _xp: int
 var _watch := ""
 var _seen: Dictionary = {}
 var _said_until := 0
@@ -84,6 +85,7 @@ func _start_turn() -> void:
 	_turn = {}
 	_fall = 0
 	_began = Time.get_ticks_msec()
+	_xp = GameState.skill_xp("spelunking", GameState.local_player_id)
 	_pending = true
 	_cancel_args = [_page_id]
 	_send(&"wobble_start", [_slot, _day, MinigameSettings.mode(), _page_id])
@@ -332,7 +334,9 @@ func _process(_delta: float) -> void:
 	elif not _watch.is_empty():
 		_spectate()
 	elif _retry and _retry[0] == &"wobble_finish" and _day == GameState.wobble_stacks.get("day") and _slot in GameState.wobble_stacks.done.get(who, []):
-		_win()
+		# The finish counted but its answer never came: the synced farm still says what it paid.
+		var paid := GameState.skill_xp("spelunking", who) - _xp
+		_win({"got": {"xp": {"spelunking": paid}}} if paid > 0 else null)
 	elif not _waiting and not _turn.is_empty() and (_pending or _won):
 		var live := WobbleStack.playing(_slot, _day, who)
 		if _pending and live.get("ticket") == _turn.ticket and live.step > _turn.step and not live.lean and live.height > _turn.height:
