@@ -92,51 +92,50 @@ func test_urgent_lines_and_other_times_ring_at_once() -> String:
 		return "" if _rang.size() == MORNING.size() else "Day 5 should be as before.")
 
 
-func test_only_a_new_quest_still_rings_the_next_morning() -> String:
+func test_what_did_not_ring_never_rings_the_next_morning() -> String:
 	return await _at_dawn(2, func() -> String:
-		GameState.post_phone("LIN: New quest, One.")
-		GameState.post_phone("LIN: New quest, Two.")
+		GameState.phone_replay_lines(40)
 		_post_morning()
 		_to(2, 6.1)
 		GameClock.elapsed_days = 2.0
-		GameState.post_phone("ODALYS: New quest, The Audit on File.")
+		GameState.post_phone("BRAM: New quest, The Pit.")
 		_to(3, 6.1)
-		if _rang.slice(2) != [MORNING[3], MORNING[4]]:
-			return "Morning 3 rang for %s" % [_rang.slice(2)]
 		for hour: int in range(8, 22):
 			_to(3, hour)
-		if _rang.slice(4) != ["ODALYS: New quest, The Audit on File."]:
-			return "Day 3 also rang for %s" % [_rang.slice(4)]
+		if _rang.slice(2) != ["BRAM: New quest, The Pit."]:
+			return "Day 3 rang for %s" % [_rang.slice(2)]
 		for line: String in MORNING:
 			if not line in GameState.phone_log:
-				return "This line left the log: " + line
-		for line: String in GameState.phone_replay_lines(40):
-			if line == MORNING[1]:
-				return "A scene change brought yesterday's line back."
-		return "")
+				return "This line left the farm's log: " + line
+		# A player who was in the dome all day finds the lines in the phone's log back on the farm.
+		return "" if MORNING[1] in GameState.phone_replay_lines(40) else "A line that never rang is in no log.")
 
 
-func test_day_five_is_no_pile_when_a_quest_is_left_over() -> String:
-	return await _at_dawn(4, func() -> String:
-		for title: String in ["One", "Two", "Three", "Four", "Five"]:
+## Day 5 is the first audit. Nothing that waited on day 4 may make that morning slow.
+func test_the_first_audit_rings_at_once_with_day_four_left_over() -> String:
+	return await _at_dawn(1, func() -> String:
+		GameClock.elapsed_days = 0.0
+		GameState.new_farm()
+		GameState.audit_grace_used = true
+		GameState.get_sensor(GameState.TIRE_ID).error = 40.0
+		MorningPost.forget()
+		GameClock.elapsed_days = 3.0
+		for title: String in ["One", "Two", "Three", "Four"]:
 			GameState.post_phone("BRAM: New quest, %s." % title)
-		GameState.post_phone("QUEST DONE: Old.")
 		_to(4, 6.1)
-		GameClock.elapsed_days = 4.0
-		_post_morning()
-		if _rang.size() != 2:
-			return "Day 5 rang for its own lines on top: %s" % [_rang.slice(2)]
-		_to(5, 6.1)
-		if _rang.slice(2) != [MORNING[3], "BRAM: New quest, Three."]:
-			return "Morning 5 rang for %s" % [_rang.slice(2)]
-		_to(5, 7.2)
-		if _rang.size() != 5:
-			return "The fifth message did not come an hour later."
-		for hour: int in range(9, 22):
-			_to(5, hour)
-		if "QUEST DONE: Old." in _rang:
-			return "A line from day 4 rang on day 5."
-		return "" if _rang.size() == 2 + 3 + MORNING.size() else "Day 5 rang for %s" % [_rang.slice(2)])
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(4, 23.0)
+		if not MorningPost.waits(GameState.phone_count):
+			return "Nothing was left over, so this shows nothing."
+		_rang.clear()
+		var before: int = GameState.phone_count
+		GameClock.skip_to_next_morning()
+		var posted: Array = Array(GameState.phone_log.slice(before - GameState.phone_count))
+		if _rang != Array(posted, TYPE_STRING, &"", null):
+			return "The audit morning posted %s and rang for %s" % [posted, _rang]
+		for start: String in ["AUDIT DAY 5", AuditReport.PHONE_FAILED.get_slice("%", 0), "TOTAL FINE"]:
+			if not _rang.any(func(line: String) -> bool: return line.begins_with(start)):
+				return "The audit did not say '%s': %s" % [start, _rang]
+		return "")
 
 
 func test_the_first_two_ring_while_the_clock_stands_still() -> String:
@@ -161,23 +160,28 @@ func test_a_clock_jump_does_not_ring_for_everything() -> String:
 
 func test_each_urgent_line_rings_at_once_at_wake_up() -> String:
 	for line: String in [StormForecast.LINE, "STORM TODAY: dust in the air.", "AUDIT DAY 3: Inspector Vance and AUD-1T have landed.",
-			"Sold 4 Sulfur Wheat for 80 CR.", "LIN: Bought 2 wheat seeds for 10 CR.", "NOT ACCEPTED: the probe is out of tolerance."]:
+			"Sold 4 Sulfur Wheat for 80 CR.", "LIN: Bought 2 wheat seeds for 10 CR.",
+			AuditReport.PHONE_FAILED % "Steering (overdue)", "TOTAL FINE 90 CR. Balance 10 CR.", "MANAGER: Caught it before Vance got in: Steering.",
+			"AUD-1T: This unit is leaving now.", "ROBOT: Pip has stopped work: Probe out of tolerance.", "LAB: Scale, 90 m since its last calibration. It is OVERDUE from here on.",
+			"TRACTOR: Fuel low. Less than a quarter tank left.", "AUTOPILOT: The way is blocked. Route stopped.", "FUEL: The can is on the rack.", "PUMP: Meter 5 L into tractor."]:
 		var problem: String = await _at_dawn(3, func() -> String:
 			_post_morning()
 			GameState.post_phone(line)
 			return "" if _rang == [line] else "After '%s' the phone had rung for %s" % [line, _rang])
 		if problem != "":
 			return problem
-	return ""
+	return await _at_dawn(3, func() -> String:
+		GameState.post_phone("VANCE: New quest, STORM and AUDIT.")
+		return "" if _rang.is_empty() else "An offer counted as urgent because of its words.")
 
 
-func test_a_waiting_message_is_not_replayed_and_a_load_lets_it_go() -> String:
+func test_a_scene_change_lists_waiting_messages_once_and_a_load_lets_them_go() -> String:
 	return await _at_dawn(2, func() -> String:
 		GameState.phone_replay_lines(40)
 		_post_morning()
-		for line: String in GameState.phone_replay_lines(40):
-			if line in MORNING:
-				return "A scene change rang for a waiting message: " + line
+		var listed: PackedStringArray = GameState.phone_replay_lines(40)
+		if Array(listed.slice(-MORNING.size())) != Array(MORNING) or not _rang.is_empty():
+			return "A scene change should list every waiting message and ring for none: %s %s" % [listed, _rang]
 		_to(2, 6.1)
 		var bytes: PackedByteArray = SaveGame.to_file_bytes(SaveGame.snapshot())
 		var found: Dictionary = SaveGame.from_file_bytes(bytes, "user://quiet_morning_test.save")
@@ -241,31 +245,64 @@ func test_a_real_night_on_a_new_farm_rings_twice() -> String:
 			var before: int = GameState.phone_count
 			GameClock.skip_to_next_morning()
 			GameClock.advance(0.1 / 24.0)
-			var dawn: Array[String] = _rang.filter(func(line: String) -> bool: return not MorningPost._holds_any(line, DataManager.get_raw(MorningPost.TABLE).at_once))
-			if GameState.phone_count <= before:
-				return "Morning %d had no message to test with." % day
+			var today: PackedStringArray = GameState.phone_log.slice(before - GameState.phone_count) if GameState.phone_count > before else PackedStringArray()
+			var dawn: Array[String] = _rang.filter(func(line: String) -> bool: return not MorningPost.is_urgent(line))
+			if Array(today).filter(func(line: String) -> bool: return not MorningPost.is_urgent(line)).size() < 2:
+				return "Morning %d had too few messages to test with: %s" % [day, today]
+			for line: String in dawn:
+				if not line in today:
+					return "Morning %d rang for a message of the day before: %s" % [day, line]
 			if dawn.is_empty() or dawn.size() > 2:
 				return "Morning %d rang for %d messages: %s" % [day, dawn.size(), dawn]
 		return "")
 
 
-## On the real farm: the phone's log shows what rang, and coming back to the farm rings for nothing twice.
-func test_the_farms_phone_shows_what_rang_and_keeps_the_rest_back() -> String:
+## On the real farm, phone in hand or put away: the log lists a message at once and without a sound, and
+## it is still there only once after it rings.
+func test_the_farms_phone_lists_every_message_at_once_and_only_once() -> String:
 	return await (preload("res://tests/test_first_hour.gd").new() as RefCounted)._on_farm(func(farm: Node, _guide: QuestGuide) -> String:
+		var hud: Control = farm.get(&"_hud")
+		var was: bool = hud.put_away
+		var problem: String = ""
+		for away: bool in [false, true]:
+			hud.put_away = away
+			problem = _watch_the_log(hud)
+			if problem != "":
+				problem = "%s: %s" % ["Put away" if away else "In hand", problem]
+				break
+		hud.put_away = was
 		MorningPost.forget()
-		GameClock.elapsed_days = 1.0
-		_post_morning()
-		_to(2, 6.1)
-		var shown: String = "\n".join(farm.get(&"_hud")._log_lines)
-		var again: PackedStringArray = GameState.phone_replay_lines(40)
-		_to(2, 7.2)
-		var later: String = "\n".join(farm.get(&"_hud")._log_lines)
-		MorningPost.forget()
-		if not "The Thirsty Probe" in shown or not "The Sticky Catch" in shown:
-			return "The phone does not show the two first messages: " + shown
-		if "Welcome to Pavonis" in shown:
-			return "The phone shows a message that has not rung."
-		for line: String in again:
-			if line in [MORNING[3], MORNING[4], MORNING[1]]:
-				return "A scene change would list this line wrongly: " + line
-		return "" if "Welcome to Pavonis" in later else "The third message never reached the phone.")
+		return problem)
+
+
+func _watch_the_log(hud: Control) -> String:
+	MorningPost.forget()
+	hud._log_lines.clear()
+	hud._comms_entries.clear()
+	hud.strip._lines.clear()
+	GameState.phone_forget_unread()
+	GameClock.elapsed_days = 1.0
+	_post_morning()
+	var shown: Array = Array(hud._log_lines)
+	if shown != MORNING.map(_as_shown):
+		return "Before anything rang the log shows %s" % [shown]
+	if not hud.strip._lines.is_empty():
+		return "The watch announced a message that waits: %s" % [hud.strip._lines]
+	if not GameState.phone_unread_log or not hud._comms_entries.all(func(entry: Dictionary) -> bool: return entry.unread):
+		return "The waiting messages are not marked unread."
+	_to(2, 6.1)
+	_to(2, 7.2)
+	var order: Array = [0, 1, 5, 3, 4, 2].map(func(i: int) -> String: return _as_shown(MORNING[i]))
+	if Array(hud._log_lines) != order or hud._comms_entries.map(func(entry: Dictionary) -> String: return entry.raw) != order:
+		return "After three rang the log shows %s" % [hud._log_lines]
+	if hud.put_away and hud.strip._lines.map(func(line: Dictionary) -> String: return line.text).filter(func(text: String) -> bool: return "Thirsty Probe" in text).is_empty():
+		return "The watch did not announce a message that rang: %s" % [hud.strip._lines]
+	var again: PackedStringArray = GameState.phone_replay_lines(40)
+	for i: int in [1, 3, 4]:
+		if MORNING[i] in again:
+			return "A scene change would list this line as new: " + MORNING[i]
+	return ""
+
+
+func _as_shown(line: String) -> String:
+	return PlayerText.glue(PlayerText.clean(line))

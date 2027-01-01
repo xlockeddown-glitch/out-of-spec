@@ -2,15 +2,15 @@ class_name MorningPost
 extends RefCounted
 ## On a new farm's early days the phone does not ring ten times at 06:00 (slice 1071). The messages that
 ## arrive with the morning wait here: new quests and the other useful ones ring first, and the rest follow
-## one by one over the day. Each machine does this for its own player. The farm's own log
-## (GameState.phone_log) and the Messages page have every line at once, so nothing is hidden and nothing
-## here is saved.
+## one by one over the day. Each machine does this for its own player. Nothing is hidden while it waits:
+## the phone's log lists a waiting line without a sound as soon as it arrives (GameState.phone_line_waits).
+## A line that has not rung when the next day starts never rings. Nothing here is saved.
 
 const TABLE: StringName = &"morning_post"
 const MORNING_HOUR: float = 6.0
 const NEW_QUEST: String = "New quest,"
 
-## The waiting lines in the order they were posted: { "text", "serial", "day" }.
+## The waiting lines in the order they were posted: { "text", "serial" }.
 static var _waiting: Array[Dictionary] = []
 ## The day the lines below are about, and whether its messages are handed out slowly.
 static var _day: int = -1
@@ -20,7 +20,8 @@ static var _first_left: int = 0
 static var _first_rang: bool = false
 ## When the next one rings, in GameClock.elapsed_days.
 static var _next_at: float = 0.0
-static var _ringing: bool = false
+## True while a line that waited rings, so a log that lists it already does not list it twice.
+static var ringing: bool = false
 ## The real-time wait for the rest of the morning's lines. A new number cancels the one that runs.
 static var _wait: int = 0
 static var _wait_runs: bool = false
@@ -41,16 +42,21 @@ static func waits(serial: int) -> bool:
 
 ## True if `text` was kept for later, so the phone must not ring for it now.
 static func keep(farm: Node, text: String, serial: int) -> bool:
-	if _ringing:
+	if ringing:
 		return false
-	var table: Dictionary = DataManager.get_raw(TABLE)
-	_turn_to_today(farm, table)
-	if not _slow or not _with_the_morning(table) or _holds_any(text, table.at_once):
+	if not is_quiet(text):
 		return false
 	if not waits(serial):
-		_waiting.append({"text": text, "serial": serial, "day": _day})
-	_ring_first_soon(farm, table)
+		_waiting.append({"text": text, "serial": serial})
+	_ring_first_soon(farm, DataManager.get_raw(TABLE))
 	return true
+
+
+## True while a line that arrives now is listed without a sound and rings later.
+static func is_quiet(text: String) -> bool:
+	var table: Dictionary = DataManager.get_raw(TABLE)
+	_turn_to_today(table)
+	return _slow and _with_the_morning(table) and not is_urgent(text)
 
 
 ## Rings what is due. Called whenever the clock moves, on a guest too.
@@ -58,7 +64,7 @@ static func tick(farm: Node) -> void:
 	if _waiting.is_empty():
 		return
 	var table: Dictionary = DataManager.get_raw(TABLE)
-	_turn_to_today(farm, table)
+	_turn_to_today(table)
 	# A late guest's lines can come in more than one packet, so its first ones wait for the others.
 	if _before(float(table.wake_minutes)) or (FarmCommands.guest and _wait_runs):
 		return
@@ -68,9 +74,9 @@ static func tick(farm: Node) -> void:
 		_ring(farm, 1)
 
 
-## On a new day only yesterday's new quests still wait. They are in front of the new morning's own lines
-## and count as its first ones, also on the day after last_day.
-static func _turn_to_today(farm: Node, table: Dictionary) -> void:
+## A new day lets go of the lines that still wait. They are in the phone's log already, and carrying them
+## over would make the next morning slow too, which on day 5 would hold back the first audit.
+static func _turn_to_today(table: Dictionary) -> void:
 	var day: int = GameClock.get_day_index()
 	if day == _day:
 		return
@@ -79,12 +85,8 @@ static func _turn_to_today(farm: Node, table: Dictionary) -> void:
 	_first_rang = false
 	_wait += 1
 	_wait_runs = false
-	for line: Dictionary in _waiting.duplicate():
-		if line.day != day - 1 or not line.text.contains(NEW_QUEST):
-			_waiting.erase(line)
-			farm.phone_mark_shown(line.serial)
-	_slow = not _waiting.is_empty() or (day >= int(table.first_day) and day <= int(table.last_day))
-	_ring_first_soon(farm, table)
+	_waiting.clear()
+	_slow = day >= int(table.first_day) and day <= int(table.last_day)
 
 
 ## A guest can get the morning's lines late, with its clock already past the wake-up minutes. They still
@@ -127,9 +129,9 @@ static func _ring(farm: Node, count: int) -> void:
 	for i: int in mini(count, _waiting.size()):
 		var line: Dictionary = _next(table.order)
 		_waiting.erase(line)
-		_ringing = true
+		ringing = true
 		farm.phone_deliver(line.text, line.serial)
-		_ringing = false
+		ringing = false
 
 
 static func _next(order: Array) -> Dictionary:
@@ -147,8 +149,9 @@ static func _rank(text: String, order: Array) -> int:
 	return order.find("")
 
 
-static func _holds_any(text: String, words: Array) -> bool:
-	return words.any(func(word: String) -> bool: return text.contains(word))
+## A line that must not wait. An offer can, whoever makes it and whatever its title says.
+static func is_urgent(text: String) -> bool:
+	return not text.contains(NEW_QUEST) and DataManager.get_raw(TABLE).at_once.any(func(word: String) -> bool: return text.contains(word))
 
 
 ## "" if the table can be used.

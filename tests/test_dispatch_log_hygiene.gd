@@ -206,6 +206,8 @@ func test_a_scene_change_does_not_replay_quest_or_job_notices() -> String:
 			return "%s must replay through phone_replay_lines." % path
 		if source.contains("phone_message.connect(_hud.push_log)") or not source.contains("GameState.phone_mark_shown()"):
 			return "%s must mark a live line shown." % path
+		if not source.contains("phone_line_waits.connect(_log_phone_line"):
+			return "%s must list a line that rings later." % path
 	return ""
 
 
