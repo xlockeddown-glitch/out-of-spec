@@ -73,7 +73,7 @@ func _build() -> void:
 	for at: Vector3 in [Vector3(-1.86, 0.08, -1.28), Vector3(-1.86, 0.08, 1.28), Vector3(0.02, 0.08, -1.28), Vector3(0.02, 0.08, 1.28)]:
 		_coils.append(Models.piece(self, "Coil", Models.coil, at))
 	Models.piece(self, "Pit", Models.pit)
-	ring = Models.piece(self, "Ring", Models.ring)
+	ring = _moving(Models.piece(self, "Ring", Models.ring))
 	var half := MoonPlay.number("jump", "half_width_m") + 0.55
 	for m: int in PEGS:
 		Models.piece(self, "Peg%d" % m, Models.peg, Vector3(m, 0, -half))
@@ -86,11 +86,17 @@ func _build() -> void:
 	_snail = Models.piece(self, "Snail", Models.snail, Vector3(SNAIL_HOME_M, 0, SNAIL_BESIDE_M))
 	_tape = Models.piece(self, "Tape", Models.tape, Vector3(0, 0.25, SNAIL_BESIDE_M))
 	Models.piece(self, "Hook", Models.hook, Vector3(0, 0.19, SNAIL_BESIDE_M))
-	record_flag = Models.piece(self, "RecordFlag", Models.flag_best)
+	record_flag = _moving(Models.piece(self, "RecordFlag", Models.flag_best))
 	_record_words = TunnelLook.label("", Vector3(0, 2.35, 0), Models.GOLD)
 	record_flag.add_child(_record_words)
 	GameState.stray_cases_changed.connect(refresh)
 	refresh()
+
+
+## The ring and the flags stand somewhere else every day, so the hub's trail must not go by them.
+func _moving(piece: Node3D) -> Node3D:
+	piece.set_meta(ZoneTrailsOpen.DAILY_META, true)
+	return piece
 
 
 func ring_m() -> float:
@@ -113,7 +119,7 @@ func refresh() -> void:
 	var row := 0
 	for who: String in now.jumps:
 		if not flags.has(who):
-			flags[who] = Models.piece(self, "Flag", Models.flag)
+			flags[who] = _moving(Models.piece(self, "Flag", Models.flag))
 			flags[who].add_child(TunnelLook.label("", Vector3.ZERO, MoonLook.SCREEN_GLOW))
 		flags[who].position = Vector3(now.jumps[who] / 100.0, 0, far)
 		var words := flags[who].get_child(0) as Label3D
