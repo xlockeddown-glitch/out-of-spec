@@ -49,6 +49,7 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	_shell = DomeShell.new(self, FastTravel.text("title"), DomeShell.WIDE, &"map", PaperTheme.GREEN)
 	var places: VBoxContainer = DomeShell.card(_shell.body)
+	places.add_theme_constant_override(&"separation", 12)
 	places.add_child(ScopeTheme.label(FastTravel.text("hint"), PaperTheme.MUTED, 18))
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 12)

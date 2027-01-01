@@ -153,6 +153,16 @@ func _card_ring() -> String:
 	return "test setup: no skill card with a ring"
 
 
+func test_steps_keep_their_capitals() -> String:
+	return await _run(func() -> String:
+		_view._flip()
+		for row: Array in [["trade_sell_", "5 % more Trading XP for selling"], ["suit_wear", "6 % less suit wear when mining"],
+				["sweet", "6 % wider band in Zero and Hold"]]:
+			if (_view._steps[row[0]] as Button).text.get_slice("\n", 1) != row[1]:
+				return "%s says %s." % [row[0], _view._steps[row[0]].text]
+		return "")
+
+
 func test_glow_only_after_own_take() -> String:
 	return await _run(_glow)
 
