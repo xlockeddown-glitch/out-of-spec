@@ -14,6 +14,10 @@ const BLUE: Color = NotebookSticker.COLOURS[2]
 const HONEY: Color = NotebookSticker.COLOURS[3]
 const LILAC: Color = NotebookSticker.COLOURS[4]
 const MINT: Color = NotebookSticker.COLOURS[5]
+## How a thing stands, in words on paper: it is well, it needs care, it is wrong.
+const GOOD: Color = ScopeTheme.CARD_OK
+const WARN: Color = ScopeTheme.CARD_WARN
+const BAD: Color = ScopeTheme.CARD_ALERT
 const TITLE_SIZE: int = 46
 const HEADING_SIZE: int = 26
 ## The picture beside a title, and the one beside a heading.
@@ -60,6 +64,36 @@ static func _build(from: Theme) -> Theme:
 		for part: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color", &"font_hover_pressed_color"]:
 			t.set_color(part, kind, INK)
 		t.set_color(&"font_disabled_color", kind, PaperPanel.off_ink())
+	# A flat key for a long list, the page's one main key, and the small key of a phone or a card.
+	for state: StringName in STATES:
+		var row: StyleBoxFlat = _key(state, NotebookPaper.PAPER, 14.0, 14.0)
+		row.border_width_bottom = mini(row.border_width_bottom, 4)
+		t.set_stylebox(state, ScopeTheme.ROW_KEY, row)
+		t.set_stylebox(state, ScopeTheme.MAIN_KEY, _main(state))
+		t.set_stylebox(state, ScopeTheme.PHONE_KEY, _key(state, HONEY, 10.0, 10.0))
+	for kind: StringName in [ScopeTheme.ROW_KEY, ScopeTheme.MAIN_KEY, ScopeTheme.PHONE_KEY]:
+		t.set_font(&"font", kind, ScopeTheme.body_font())
+		for part: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color", &"font_hover_pressed_color"]:
+			t.set_color(part, kind, INK)
+		t.set_color(&"font_disabled_color", kind, PaperPanel.off_ink())
+	# A place to write in, and the list that drops down.
+	t.set_stylebox(&"normal", &"LineEdit", ScopeTheme.box(Color.WHITE, NotebookPaper.PAPER_EDGE.darkened(0.3), 2, 12, 10))
+	t.set_stylebox(&"read_only", &"LineEdit", ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.PAPER_EDGE, 2, 12, 10))
+	t.set_stylebox(&"focus", &"LineEdit", ring())
+	t.set_color(&"font_color", &"LineEdit", INK)
+	for part: StringName in [&"font_placeholder_color", &"font_uneditable_color"]:
+		t.set_color(part, &"LineEdit", MUTED)
+	t.set_color(&"caret_color", &"LineEdit", TITLE_INK)
+	t.set_color(&"selection_color", &"LineEdit", Color(HONEY, 0.7))
+	t.set_icon(&"arrow", &"OptionButton", _arrow())
+	for way: String in ["up", "down"]:
+		for state: String in ["", "_hover", "_pressed"]:
+			t.set_color(way + state + "_icon_modulate", &"SpinBox", TITLE_INK)
+		t.set_color(way + "_disabled_icon_modulate", &"SpinBox", PaperPanel.off_ink())
+	t.set_stylebox(&"panel", &"PopupMenu", ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 3, 10, 8))
+	t.set_stylebox(&"hover", &"PopupMenu", ScopeTheme.box(NotebookUI.HIGHLIGHTER, NotebookPaper.CLOTH, 0, 8, 4))
+	for part: StringName in [&"font_color", &"font_hover_color"]:
+		t.set_color(part, &"PopupMenu", INK)
 	# A switch: a card with the slide of the switch on it, green when it is on.
 	for state: StringName in STATES:
 		var face: Color = NotebookPaper.PAPER if state in [&"normal", &"pressed"] else NotebookUI.HIGHLIGHTER
@@ -116,6 +150,16 @@ static func _key(state: StringName, face: Color, left: float, right: float) -> S
 	return _flat(fill, edge, 2 if state == &"disabled" else 5, left, right)
 
 
+## The main key: green with a dark edge, so it stands out among the honey ones without its color too.
+static func _main(state: StringName) -> StyleBoxFlat:
+	var out: StyleBoxFlat = _key(state, GREEN, 22.0, 22.0)
+	if state != &"disabled":
+		out.border_color = GOOD
+		out.set_border_width_all(3)
+		out.border_width_bottom = 6
+	return out
+
+
 ## Gives one key its own color. `left` and `right` are the room beside its words.
 static func tint(button: Button, face: Color, left: float = 22.0, right: float = 22.0) -> void:
 	for state: StringName in STATES:
@@ -133,6 +177,19 @@ static func mark(button: Button, face: Color, on: bool) -> void:
 			var edge := button.get_theme_stylebox(state) as StyleBoxFlat
 			edge.border_color = NotebookPaper.CLOTH_DARK
 			edge.set_border_width_all(4)
+
+
+## For a key that is off because its choice is the one in use: it keeps its color, and a dark edge.
+static func keep_on(button: Button, face: Color) -> void:
+	var used: StyleBoxFlat = _flat(face, NotebookPaper.CLOTH_DARK, 4, 14.0, 14.0)
+	used.set_border_width_all(4)
+	button.add_theme_stylebox_override(&"disabled", used)
+	button.add_theme_color_override(&"font_disabled_color", INK)
+
+
+## A light color made for the dark glass, as words on paper: the same hue, dark enough to read.
+static func ink_of(color: Color) -> Color:
+	return color.darkened(0.62)
 
 
 ## The pad's button on a key, in ink: the shell's teal letters have a dark edge made for enamel.
@@ -160,13 +217,6 @@ static func dress_title(title: Label, picture: StringName, color: Color) -> Pape
 	return sticker
 
 
-## Lays the paper over a page FieldPanel has just built.
-static func dress(host: Control, shell: FieldPanel, picture: StringName, color: Color) -> PaperSticker:
-	host.theme = theme()
-	shell.note.add_theme_color_override(&"font_color", MUTED)
-	return dress_title(shell.title, picture, color)
-
-
 ## A heading in a list, hand-lettered, with its picture.
 static func heading(words: String, picture: StringName, color: Color) -> Label:
 	var out: Label = ScopeTheme.label(words, TITLE_INK, HEADING_SIZE)
@@ -192,6 +242,18 @@ static func pin(on: Control, sticker: Control, x: float) -> void:
 	sticker.offset_bottom = side.y / 2.0
 
 
+## Gives a card FieldPanel.card() made, or any panel, a pastel of its own. `inside` may be the column in it.
+static func paint(inside: Control, color: Color) -> void:
+	var holder := (inside if inside is PanelContainer else inside.get_parent()) as PanelContainer
+	holder.add_theme_stylebox_override(&"panel", pastel_box(color))
+
+
+static func pastel_box(color: Color) -> StyleBoxFlat:
+	var out: StyleBoxFlat = card_box(color.lerp(Color.WHITE, 0.62))
+	out.border_color = color.darkened(0.12)
+	return out
+
+
 ## A small colored label, like the sticker on an instrument.
 static func tag_box(fill: Color) -> StyleBoxFlat:
 	var out: StyleBoxFlat = ScopeTheme.box(fill, fill.darkened(0.28), 2, 9, 3)
@@ -200,7 +262,7 @@ static func tag_box(fill: Color) -> StyleBoxFlat:
 	return out
 
 
-# --- The switch's slide and the slider's knob ------------------------------------------
+# --- The switch's slide, the slider's knob and the list's arrow ------------------------------------------
 
 ## Drawn once, in code, at twice the size it is shown.
 static func _switch(on: bool) -> Texture2D:
@@ -213,6 +275,14 @@ static func _switch(on: bool) -> Texture2D:
 		if knob < 1.0:
 			fill = fill.lerp(Color.WHITE, clampf(0.5 - knob, 0.0, 1.0))
 		return Color(fill, clampf(0.5 - body, 0.0, 1.0)))
+
+
+## The small point on a key that drops a list down.
+static func _arrow() -> Texture2D:
+	return _drawn(Vector2(24, 24), func(at: Vector2) -> Color:
+		var side: float = absf(at.x - 12.0)
+		var far: float = at.distance_to(Vector2(12.0 + signf(at.x - 12.0) * clampf((side - at.y + 16.0) / 2.0, 0.0, 7.0), 16.0 - clampf((side - at.y + 16.0) / 2.0, 0.0, 7.0)))
+		return Color(TITLE_INK, clampf(2.4 - far, 0.0, 1.0)))
 
 
 static func _knob() -> Texture2D:

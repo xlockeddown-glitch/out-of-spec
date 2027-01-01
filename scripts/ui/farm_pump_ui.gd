@@ -3,10 +3,10 @@ extends Control
 ## The farm fuel pump's screen (slice 375). On foot within reach of the pump, the
 ## interact key opens it. Every button asks through FarmCommands, so guests work.
 
-const TEAL: Color = ScopeTheme.TEAL
-const AMBER: Color = ScopeTheme.AMBER
-const TEXT: Color = ScopeTheme.INK
-const DIM: Color = ScopeTheme.INK_MUTED
+const TEAL: Color = PaperTheme.GOOD
+const AMBER: Color = PaperTheme.WARN
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
 ## The on-foot verb at the pump.
 const VERB: String = "Use the fuel pump"
 const EXPLAIN: String = "Warm fuel takes up more room. The meter counts liters as they are now; the tank counts them at 15 °C, so the same load reads more at noon than at dawn."
@@ -22,6 +22,8 @@ const COSTS_CREDITS: Array[StringName] = [&"order"]
 
 ## [PLACEHOLDER] What each pair of buttons is about, in front of it.
 const PAIRS: Array[String] = ["FARM TANK", "TRACTOR", "CAN", "METER"]
+## The picture beside each of them, and its color.
+const PICTURES: Array[Array] = [[&"fuel", PaperTheme.GREEN], [&"wheel", PaperTheme.HONEY], [&"drop", PaperTheme.PEACH], [&"meter", PaperTheme.BLUE]]
 
 ## The props in the world, for the meter's last run. Null in tests: the meter reads 0.
 var station: FarmFuelStation = null
@@ -78,16 +80,19 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shell: FieldPanel = FieldPanel.build(self, "FARM FUEL PUMP", 1180.0)
+	var shell: FieldPanel = FieldPanel.build(self, "FARM FUEL PUMP", 1180.0, false, &"fuel", PaperTheme.GREEN)
 	var top: HBoxContainer = FieldPanel.side_by_side(shell.body)
 	var readings: VBoxContainer = FieldPanel.card(top)
 	(readings.get_parent() as Control).size_flags_stretch_ratio = 2.0
+	PaperTheme.paint(readings, PaperTheme.GREEN)
 	_readings = ScopeTheme.label("", TEXT, FieldPanel.SMALL)
 	_readings.name = "Readings"
 	readings.add_child(_readings)
 	var explain: Label = ScopeTheme.label(EXPLAIN, DIM, 17)
 	explain.name = "Explain"
-	FieldPanel.card(top).add_child(explain)
+	var aside: VBoxContainer = FieldPanel.card(top)
+	PaperTheme.paint(aside, PaperTheme.HONEY)
+	aside.add_child(explain)
 	_grid = GridContainer.new()
 	_grid.columns = 3
 	_grid.add_theme_constant_override(&"h_separation", 10)
@@ -95,8 +100,7 @@ func _ready() -> void:
 	shell.body.add_child(_grid)
 	for i: int in BUTTONS.size():
 		if i % 2 == 0:
-			var about: Label = FieldPanel.heading(PAIRS[i / 2])
-			about.autowrap_mode = TextServer.AUTOWRAP_OFF
+			var about: Label = PaperTheme.heading(PAIRS[i / 2], PICTURES[i / 2][0], PICTURES[i / 2][1])
 			_grid.add_child(about)
 		var id: StringName = BUTTONS[i]
 		var button: Button = ScopeTheme.button("", 18)

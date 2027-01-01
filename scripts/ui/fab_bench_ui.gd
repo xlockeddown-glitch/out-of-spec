@@ -54,15 +54,17 @@ static func place_bench(station: Node3D, ui_layer: CanvasLayer) -> void:
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shell: FieldPanel = FieldPanel.build(self, "FABRICATION BENCH", 900.0, true)
+	var shell: FieldPanel = FieldPanel.build(self, "FABRICATION BENCH", 900.0, true, &"wrench", PaperTheme.BLUE)
 	FieldPanel.dress_tabs(_tabs)
 	shell.body.add_child(_tabs)
 	var fabrication: VBoxContainer = FieldPanel.stack(_tabs, 12)
 	fabrication.name = "Fabrication"
 	fabrication.add_child(_gap())
 	fabrication.add_child(_recipes)
-	FieldPanel.card(fabrication).add_child(_details)
-	_craft_why = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.BODY)
+	var takes: VBoxContainer = FieldPanel.card(fabrication)
+	PaperTheme.paint(takes, PaperTheme.HONEY)
+	takes.add_child(_details)
+	_craft_why = ScopeTheme.label("", PaperTheme.WARN, FieldPanel.BODY)
 	fabrication.add_child(_craft_why)
 	for recipe: Dictionary in DataManager.get_records(&"fab_recipes", "recipes"):
 		_recipes.add_item("%s · Level %d" % [recipe.display_name, int(recipe.min_level)])
@@ -72,18 +74,19 @@ func _ready() -> void:
 	mechanics.name = "Mechanics"
 	mechanics.add_child(_gap())
 	mechanics.add_child(_equipment)
-	_condition = ScopeTheme.label("", ScopeTheme.INK, FieldPanel.BODY)
+	_condition = ScopeTheme.label("", PaperTheme.INK, FieldPanel.BODY)
 	mechanics.add_child(_condition)
 	mechanics.add_child(_jobs)
 	var job_card: VBoxContainer = FieldPanel.card(mechanics)
-	_job_name = ScopeTheme.label("", ScopeTheme.INK, FieldPanel.BODY)
+	_job_name = ScopeTheme.label("", PaperTheme.INK, FieldPanel.BODY)
+	PaperTheme.paint(job_card, PaperTheme.BLUE)
 	job_card.add_child(_job_name)
 	job_card.add_child(_cost)
-	_service_why = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.BODY)
+	_service_why = ScopeTheme.label("", PaperTheme.WARN, FieldPanel.BODY)
 	mechanics.add_child(_service_why)
 	for pick: OptionButton in [_recipes, _equipment, _jobs]:
 		pick.add_theme_font_size_override(&"font_size", 22)
-	_result = ScopeTheme.label("", ScopeTheme.TEAL, FieldPanel.BODY)
+	_result = ScopeTheme.label("", PaperTheme.GOOD, FieldPanel.BODY)
 	shell.body.add_child(_result)
 	# Each tab has its own main key, and only that one shows.
 	_craft = shell.key("Craft", _make)
@@ -229,7 +232,7 @@ func _refresh() -> void:
 		return
 	var condition: float = MechRules.condition(GameState, _target(), _rover())
 	_condition.text = "Condition · %.1f %%" % condition
-	_condition.add_theme_color_override(&"font_color", ScopeTheme.AMBER if condition < MechRules.WARN_AT else ScopeTheme.INK)
+	_condition.add_theme_color_override(&"font_color", PaperTheme.WARN if condition < MechRules.WARN_AT else PaperTheme.INK)
 	if condition < MechRules.WARN_AT:
 		_condition.text += " · Repair to fix slow, wobbly driving." if _target() == MechRules.ROVER_TARGET else " · Service recommended"
 	var repair: bool = _jobs.selected == 0
@@ -272,5 +275,5 @@ func _request(action: Callable, success: String) -> void:
 	var reply: Variant = await action.call()
 	_busy = false
 	_result.text = success if reply == "" else str(reply)
-	_result.add_theme_color_override(&"font_color", ScopeTheme.TEAL if reply == "" else ScopeTheme.AMBER)
+	_result.add_theme_color_override(&"font_color", PaperTheme.GOOD if reply == "" else PaperTheme.WARN)
 	_refresh()

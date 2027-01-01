@@ -4,6 +4,7 @@ extends RefCounted
 ## same actions the keys do.
 
 ## Keyboard-only on purpose: the pad reaches these through the actions menu.
+const WithinReachTest := preload("res://tests/test_within_reach.gd")
 const MENU_ONLY: Array[StringName] = [
 	&"end_day",
 	&"ping_here", &"ping_help", &"ping_wait", &"ping_wave",
@@ -326,6 +327,8 @@ func _shoulder(index: JoyButton, pressed: bool) -> InputEventJoypadButton:
 
 func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	var sent: Array[StringName] = []
+	var farm: Dictionary = SaveGame.snapshot().duplicate(true)
+	WithinReachTest.grow()
 	var menu: ActionsMenuUI = _menu(ActionsMenuUI.farm_actions(), sent)
 	var problem: String = ""
 	menu._input(_shoulder(JOY_BUTTON_LEFT_SHOULDER, true))
@@ -343,6 +346,7 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 		if menu.visible or RoverController.input_blocked or sent != [&"survey"]:
 			problem = "A pick must close it, free the rover and send its action: %s" % [sent]
 	menu.free()
+	SaveGame.restore(farm)
 	RoverController.input_blocked = false
 	return problem
 
@@ -361,6 +365,7 @@ func test_the_stone_row_names_the_current_build_action() -> String:
 	return await preload("res://tests/test_quest_guide.gd").new()._on_farm(func(farm: Node, _guide: QuestGuide) -> String:
 		for panel: Node in farm.get_tree().get_nodes_in_group(QuestsUI.MODAL_GROUP):
 			if panel is ActionsMenuUI and farm.is_ancestor_of(panel):
+				GameState.stone = 1
 				farm._build_on = true
 				farm._build_kind = "shed"
 				var before: Dictionary[Vector2i, Dictionary] = GameState.structures
@@ -388,6 +393,8 @@ func test_the_stone_row_names_the_current_build_action() -> String:
 
 func test_the_dome_menu_has_only_the_panels_and_b_closes_it() -> String:
 	var sent: Array[StringName] = []
+	var farm: Dictionary = SaveGame.snapshot().duplicate(true)
+	WithinReachTest.grow()
 	var menu: ActionsMenuUI = _menu(ActionsMenuUI.PANEL_ACTIONS, sent)
 	menu.open()
 	var problem: String = ""
@@ -401,6 +408,7 @@ func test_the_dome_menu_has_only_the_panels_and_b_closes_it() -> String:
 	if menu.visible or RoverController.input_blocked:
 		problem = "B must close it."
 	menu.free()
+	SaveGame.restore(farm)
 	RoverController.input_blocked = false
 	return problem
 

@@ -57,7 +57,7 @@ var _close_button: Button
 var _rows: Array[Dictionary] = []
 var _finished_today := false
 var _row_buttons: Array[Button] = []
-var _ring := ScopeTheme.focus_box()
+var _ring: StyleBoxFlat = PaperTheme.ring()
 var _blocked_before: bool = false
 var _focus_before: Control
 var _closing: bool = false
@@ -275,7 +275,8 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(_root)
-	_shell = FieldPanel.build(_root, TITLE, WIDTH, true)
+	_shell = FieldPanel.build(_root, TITLE, WIDTH, true, &"map", PaperTheme.GREEN)
+	PaperTheme.paint(_shell.body, PaperTheme.GREEN)
 	var columns: HBoxContainer = FieldPanel.side_by_side(_shell.body)
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override(&"separation", 6)
@@ -288,7 +289,7 @@ func _ready() -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override(&"separation", 6)
 	columns.add_child(right)
-	_status_label = ScopeTheme.label("", ScopeTheme.TEAL, FieldPanel.SMALL)
+	_status_label = ScopeTheme.label("", PaperTheme.GOOD, FieldPanel.SMALL)
 	_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	right.add_child(_status_label)
 	_scroll = ScrollContainer.new()
@@ -304,8 +305,6 @@ func _ready() -> void:
 	FieldPanel.says_why(_lead_button)
 	_stop_button = _shell.key(STOP_TEXT, _on_stop_pressed)
 	_close_button = _shell.close_key("CLOSE", close)
-	_ring.draw_center = false
-	_ring.shadow_size = 0
 	for button: Button in [_lead_button, _stop_button, _close_button]:
 		button.add_theme_stylebox_override(&"focus", _ring)
 	_fit()
@@ -342,7 +341,7 @@ func _make_legend() -> HFlowContainer:
 		var item := HBoxContainer.new()
 		item.add_theme_constant_override(&"separation", 7)
 		item.add_child(_LegendIcon.new(kind))
-		var word: Label = ScopeTheme.label(str(KIND_LABELS[kind]), ScopeTheme.INK, LEGEND_TEXT)
+		var word: Label = ScopeTheme.label(str(KIND_LABELS[kind]), PaperTheme.INK, LEGEND_TEXT)
 		word.autowrap_mode = TextServer.AUTOWRAP_OFF
 		item.add_child(word)
 		_legend_words.append(word)
@@ -407,7 +406,7 @@ func _rebuild_list() -> void:
 	var heading := false
 	for row: Dictionary in _rows:
 		if row.kind == "today" and not heading:
-			_list_box.add_child(FieldPanel.heading(KIND_LABELS.today))
+			_list_box.add_child(PaperTheme.heading(KIND_LABELS.today, &"clock", PaperTheme.HONEY))
 			heading = true
 		var id: String = str(row["id"])
 		var present: bool = bool(row["present"])
@@ -428,7 +427,7 @@ func _rebuild_list() -> void:
 		if focused_id != "" and focused_id == id and not btn.disabled:
 			btn.grab_focus()
 	if _finished_today:
-		_list_box.add_child(FieldPanel.heading(KIND_LABELS.today))
+		_list_box.add_child(PaperTheme.heading(KIND_LABELS.today, &"clock", PaperTheme.HONEY))
 		_list_box.add_child(ScopeTheme.label(ALL_DONE))
 
 
@@ -498,12 +497,12 @@ func _refresh_controls() -> void:
 		FieldPanel.set_primary(btn, is_sel and not btn.disabled)
 	if not on_farm:
 		_status_label.text = AWAY_NOTE
-		_status_label.add_theme_color_override(&"font_color", ScopeTheme.AMBER)
+		_status_label.add_theme_color_override(&"font_color", PaperTheme.WARN)
 		_lead_button.text = LEAD_TEXT
 		_lead_button.disabled = true
 	elif not show_way:
 		_status_label.text = picked.get("line", picked.get("name", "")) if can_pick else ""
-		_status_label.add_theme_color_override(&"font_color", ScopeTheme.INK)
+		_status_label.add_theme_color_override(&"font_color", PaperTheme.INK)
 		_lead_button.text = WAY_OFF_WHY
 		_lead_button.disabled = true
 	else:
@@ -514,7 +513,7 @@ func _refresh_controls() -> void:
 			_status_label.text = PlaceBearing.line(str(picked["name"]), pose["at"], picked["at"])
 		else:
 			_status_label.text = str(picked.get("name", ""))
-		_status_label.add_theme_color_override(&"font_color", ScopeTheme.TEAL)
+		_status_label.add_theme_color_override(&"font_color", PaperTheme.GOOD)
 		_lead_button.text = LEAD_TEXT
 		_lead_button.disabled = not can_pick
 	FieldPanel.set_primary(_lead_button, not _lead_button.disabled)

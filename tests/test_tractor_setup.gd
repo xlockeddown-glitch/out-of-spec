@@ -531,7 +531,7 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
 		page.proceed.pressed.emit()
 		await size._frames()
-		if not "Once-in-a-Sol" in page.line.text or page.line.get_visible_line_count() != page.line.get_line_count() or page.line.get_theme_color(&"font_color") != MinigameScore.grade_color(MinigameScore.RARE):
+		if not "Once-in-a-Sol" in page.line.text or page.line.get_visible_line_count() != page.line.get_line_count() or page.line.get_theme_color(&"font_color") != PaperTheme.ink_of(MinigameScore.grade_color(MinigameScore.RARE)):
 			return "Clipped or wrong reveal. " + page.line.text
 		var hud: FieldPhoneHUD = TextSize.HudScene.instantiate()
 		holder.add_child(hud)

@@ -233,7 +233,11 @@ static func rubber_duck(kit: RoundKit) -> void:
 # --- The rack ---------------------------------------------------------------------
 
 static func rack(kit: RoundKit) -> void:
-	var frame := Color("#f0b24a")
+	stand(kit, Color("#f0b24a"), Color("#e8604c"))
+
+
+## Ten boxes on legs under a little roof.
+static func stand(kit: RoundKit, frame: Color, roof: Color) -> void:
 	var inside := Color("#4d5f86")
 	var board := Color("#f7e7c8")
 	for s: int in [-1, 1]:
@@ -248,6 +252,6 @@ static func rack(kit: RoundKit) -> void:
 		var side := i == 0 or i == 5
 		kit.box(Vector3(0.11 if side else 0.055, 1.38, 0.52 if side else 0.44), frame if side else board, Vector3(x, 1.17, 0.03 if side else 0.0), Vector3.ZERO, 0.03, 0.03)
 	# A little roof with a rounded edge, and a lamp at each end.
-	kit.box(Vector3(3.34, 0.12, 0.74), Color("#e8604c"), Vector3(0, 1.97, 0.04), Vector3.ZERO, 0.06, 0.05)
+	kit.box(Vector3(3.34, 0.12, 0.74), roof, Vector3(0, 1.97, 0.04), Vector3.ZERO, 0.06, 0.05)
 	for s: int in [-1, 1]:
 		kit.ball(Vector3.ONE * 0.16, Color("#fff0a8"), Vector3(s * 1.5, 2.08, 0.2), Vector3.ZERO, 12)

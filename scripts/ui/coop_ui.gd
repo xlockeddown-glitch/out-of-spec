@@ -3,8 +3,9 @@ extends Control
 ## Co-op on the farm and in the dome: a line saying who is in, and a panel to
 ## host, stop hosting or leave. F7 opens and closes the panel.
 
-const TEAL: Color = ScopeTheme.TEAL
-const TEXT: Color = ScopeTheme.INK
+## The line at the top stands over the world, not on the page.
+const STRIP_INK: Color = ScopeTheme.TEAL
+const TEXT: Color = PaperTheme.INK
 const STRIP_TOP: float = 8.0
 const STRIP_WORDS: int = 18
 ## On a small window a page may ask for words of at least this many pixels of the screen.
@@ -60,7 +61,7 @@ var _bed_armed: bool = false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_strip = ScopeTheme.label("", TEAL, STRIP_WORDS)
+	_strip = ScopeTheme.label("", STRIP_INK, STRIP_WORDS)
 	if readable_when_small:
 		_strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_strip.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -74,20 +75,24 @@ func _ready() -> void:
 	## Only the panel counts as a modal, not the always-shown strip.
 	_panel.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(_panel)
-	var shell: FieldPanel = FieldPanel.build(_panel, "CO-OP", PANEL_WIDTH)
-	_state_chip = ScopeTheme.chip("", TEAL, TEAL, 20)
+	var shell: FieldPanel = FieldPanel.build(_panel, "CO-OP", PANEL_WIDTH, false, &"heart", PaperTheme.PEACH)
+	_state_chip = FieldPanel.chip()
 	_state_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	shell.header.add_child(_state_chip)
 	_about = ScopeTheme.label("", TEXT, FieldPanel.BODY)
-	FieldPanel.card(shell.body).add_child(_about)
+	var about: VBoxContainer = FieldPanel.card(shell.body)
+	PaperTheme.paint(about, PaperTheme.BLUE)
+	about.add_child(_about)
 	var below: HBoxContainer = FieldPanel.side_by_side(shell.body)
 	var here: VBoxContainer = FieldPanel.card(below)
-	here.add_child(FieldPanel.heading("WHO IS HERE")) # [PLACEHOLDER]
+	PaperTheme.paint(here, PaperTheme.PEACH)
+	here.add_child(PaperTheme.heading("WHO IS HERE", &"hand", PaperTheme.PEACH)) # [PLACEHOLDER]
 	_who = ScopeTheme.label("", TEXT, FieldPanel.BODY)
 	here.add_child(_who)
 	(here.get_parent() as Control).size_flags_stretch_ratio = 1.4
 	var bed: VBoxContainer = FieldPanel.card(below)
-	bed.add_child(FieldPanel.heading("THE NIGHT")) # [PLACEHOLDER]
+	PaperTheme.paint(bed, PaperTheme.LILAC)
+	bed.add_child(PaperTheme.heading("THE NIGHT", &"moon", PaperTheme.LILAC)) # [PLACEHOLDER]
 	_night = ScopeTheme.label("", TEXT, FieldPanel.BODY)
 	bed.add_child(_night)
 	_bed = shell.key("", _on_bed)
@@ -151,15 +156,15 @@ func _refresh() -> void:
 	if FarmCommands.guest:
 		_action.text = "LEAVE THIS FARM"
 		about = "You are on a friend's farm. It is saved on the host's PC, not on this one."
-		FieldPanel.set_chip(_state_chip, "GUEST", TEAL) # [PLACEHOLDER], as the other three
+		FieldPanel.set_chip(_state_chip, "GUEST", PaperTheme.BLUE) # [PLACEHOLDER], as the other three
 	elif CoopSession.is_hosting():
 		_action.text = "STOP HOSTING"
 		about = host_text(CoopSession.port(), _addresses, _public_ip)
-		FieldPanel.set_chip(_state_chip, "HOSTING", TEAL)
+		FieldPanel.set_chip(_state_chip, "HOSTING", PaperTheme.GREEN)
 	else:
 		_action.text = "HOST THIS FARM"
 		about = _problem if _problem != "" else "Hosting lets friends join this farm while you play. Anyone who knows your address can join, so share it only with friends."
-		FieldPanel.set_chip(_state_chip, "ON YOUR OWN" if SaveGame.farm_open else "NO FARM OPEN", ScopeTheme.ENAMEL_TOP)
+		FieldPanel.set_chip(_state_chip, "ON YOUR OWN" if SaveGame.farm_open else "NO FARM OPEN", NotebookPaper.PAPER_EDGE)
 	_swap.visible = TwoScreens.is_on()
 	if TwoScreens.is_on():
 		about = TwoScreens.ABOUT_SECOND if TwoScreens.second else TwoScreens.ABOUT_FIRST

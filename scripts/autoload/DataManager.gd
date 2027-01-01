@@ -125,6 +125,7 @@ const DATA_FILES: Dictionary = {
 	&"decor": "res://data/decor.json",
 	&"finishes": "res://data/finishes.json",
 	&"quest_places": "res://data/quest_places.json",
+	&"within_reach": "res://data/within_reach.json",
 	&"coffee_truck": "res://data/coffee_truck.json",
 	&"showpieces": "res://data/showpieces.json",
 	&"show_tarantulas": "res://data/show_tarantulas.json",

@@ -250,7 +250,8 @@ func _check_walk(hub: MoonHub) -> String:
 	var spots := hub._spots().values() + [Camp.position(Q.ZONE), MoonHub.SHELTER_AT, SuitPatches.AT,
 		FrostlineClock.AT, GlowQuest.AT, Vector3(11, 0, 14.6)]
 	for click: Clickable in hub.find_children("*", "Clickable", true, false):
-		if click != hub.pea_click:
+		# A bubble is somewhere else every day; test_ice_bubbles.gd keeps it out of this one's own reach.
+		if click != hub.pea_click and not click.name.begins_with("LumpClick"):
 			spots.append(hub.to_local(click.global_position))
 	var reach: float = Q.tune().reach_m
 	for rock: Vector3 in Art.ROCKS:
@@ -258,7 +259,9 @@ func _check_walk(hub: MoonHub) -> String:
 			return "Rock by the pot."
 	for goal: Vector3 in spots:
 		goal.y = 0
-		if at.distance_to(goal) <= PhobosHub.REACH_M + reach:
+		# The shelf of finds has its own, shorter reach.
+		var theirs: float = DriftField.RACK_REACH_M if goal == MoonHub.SHELF_AT else PhobosHub.REACH_M
+		if at.distance_to(goal) <= theirs + reach:
 			return "Shared prompt with " + str(goal)
 		for start: Vector3 in [BeltHub.DOCK_ARRIVE_AT, BeltHub.BELT_SPOTS.Hatch + PhobosHub.HATCH_ARRIVE_OFFSET]:
 			if at.distance_to(Geometry3D.get_closest_point_to_segment(at, start, goal)) <= reach + ZoneTrailsOpen.BODY_M:

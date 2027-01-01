@@ -60,9 +60,7 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(_root)
-	_shell = FieldPanel.build(_root, "MESSAGES", WIDTH, true)
-	(_root.get_child(0) as ColorRect).color = PaperPanel.SHADE
-	PaperTheme.dress(_root, _shell, &"letter", PaperTheme.BLUE)
+	_shell = FieldPanel.build(_root, "MESSAGES", WIDTH, true, &"letter", PaperTheme.BLUE)
 	_names.add_theme_constant_override(&"h_separation", 8)
 	_names.add_theme_constant_override(&"v_separation", 8)
 	_shell.body.add_child(_names)

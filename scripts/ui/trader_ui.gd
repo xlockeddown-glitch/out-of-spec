@@ -55,12 +55,12 @@ static func place_stall(station: Node3D, ui_layer: CanvasLayer) -> void:
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shell: FieldPanel = FieldPanel.build(self, "TRADER", 900.0, true)
+	var shell: FieldPanel = FieldPanel.build(self, "TRADER", 900.0, true, &"coin", PaperTheme.HONEY)
 	var column: VBoxContainer = shell.body
-	column.add_child(FieldPanel.heading("WHAT TO TRADE")) # [PLACEHOLDER]
+	column.add_child(PaperTheme.heading("WHAT TO TRADE", &"truck", PaperTheme.PEACH)) # [PLACEHOLDER]
 	_lines.add_theme_font_size_override(&"font_size", 22)
 	column.add_child(_lines)
-	column.add_child(FieldPanel.heading("HOW MANY")) # [PLACEHOLDER]
+	column.add_child(PaperTheme.heading("HOW MANY", &"weights", PaperTheme.LILAC)) # [PLACEHOLDER]
 	_units.min_value = 1
 	_units.max_value = TradeRules.max_units()
 	_units.value = 1
@@ -88,18 +88,20 @@ func _ready() -> void:
 	steps.back().focus_neighbor_right = ^"."
 	var cards: HBoxContainer = FieldPanel.side_by_side(column)
 	var price: VBoxContainer = FieldPanel.card(cards)
-	_quote_says = ScopeTheme.label("", ScopeTheme.INK_MUTED, FieldPanel.SMALL)
+	PaperTheme.paint(price, PaperTheme.HONEY)
+	_quote_says = ScopeTheme.label("", PaperTheme.MUTED, FieldPanel.SMALL)
 	price.add_child(_quote_says)
-	_quote = ScopeTheme.label("", ScopeTheme.INK, 28)
+	_quote = ScopeTheme.label("", PaperTheme.INK, 28)
 	price.add_child(_quote)
 	var held: VBoxContainer = FieldPanel.card(cards)
-	_held_says = ScopeTheme.label("YOU HOLD", ScopeTheme.INK_MUTED, FieldPanel.SMALL)
+	PaperTheme.paint(held, PaperTheme.GREEN)
+	_held_says = ScopeTheme.label("YOU HOLD", PaperTheme.MUTED, FieldPanel.SMALL)
 	held.add_child(_held_says)
-	_held = ScopeTheme.label("", ScopeTheme.INK, 28)
+	_held = ScopeTheme.label("", PaperTheme.INK, 28)
 	held.add_child(_held)
-	_why = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.BODY)
+	_why = ScopeTheme.label("", PaperTheme.WARN, FieldPanel.BODY)
 	column.add_child(_why)
-	_result = ScopeTheme.label("", ScopeTheme.TEAL, FieldPanel.BODY)
+	_result = ScopeTheme.label("", PaperTheme.GOOD, FieldPanel.BODY)
 	column.add_child(_result)
 	_trade = shell.key("", _do_trade)
 	_trade.custom_minimum_size.x = 260
@@ -221,5 +223,5 @@ func _late_trade(action: StringName, _args: Array, reply: Variant) -> void:
 
 func _show_result(reply: Variant) -> void:
 	_result.text = "Done." if reply == "" else str(reply)
-	_result.add_theme_color_override(&"font_color", ScopeTheme.TEAL if reply == "" else ScopeTheme.AMBER)
+	_result.add_theme_color_override(&"font_color", PaperTheme.GOOD if reply == "" else PaperTheme.WARN)
 	_refresh()

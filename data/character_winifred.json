@@ -95,7 +95,16 @@
   ],
   "choices": [
     {
-      "id": "ask_mail",
+      "id": "ask_day",
+      "text": "How was your flight?",
+      "replies": {
+        "steady": "Smooth all the way. I sang two whole songs and nobody asked me to stop."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_mail",
       "text": "Is there any mail for me?",
       "replies": {
         "steady": "Not today, and I looked twice. I can write you one, if you like. I've got good handwriting."

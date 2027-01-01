@@ -277,7 +277,7 @@ func test_one_talk_leads_to_the_next() -> String:
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
 		if day == 100:
 			for quest: String in ["which_winter", "the_frostline_clock"]:
-				farm.quest_state[quest] = {"done": 90}
+				farm.quest_state[quest] = {"accepted": 80, "done": 90, "steps_done": [], "players": [], "base": {}, "shown": {}}
 		for place: String in FarTalks.for_day(384, day):
 			var who: String = ChanceTalk.at_place(384, day, place).who
 			var talk := ChanceTalk.topic(farm, who, HOST)

@@ -95,7 +95,16 @@
   ],
   "choices": [
     {
-      "id": "ask_painting",
+      "id": "ask_day",
+      "text": "How's your day?",
+      "replies": {
+        "steady": "The light's been good, so I forgot to eat lunch. That's how I know it's a good day."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_painting",
       "text": "How is the painting going?",
       "replies": {
         "steady": "It's at the ugly stage. They all have one. I keep going until I like it or I run out of paint."

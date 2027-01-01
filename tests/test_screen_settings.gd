@@ -185,6 +185,18 @@ func test_the_title_sets_it_up() -> String:
 		return "" if said == (["full", "vsync"] as Array[String]) and there else "Opening the title did %s, listener there: %s." % [said, there])
 
 
+## The runner lets go of them between two files. Adding them after that put freed memory in the tree.
+func test_keys_let_go_before_they_are_in_stay_out() -> String:
+	return await _apart(func(_fake: FakeScreen) -> String:
+		GameSettings.start_screen()
+		var keys: Node = GameSettings._screen_keys
+		GameSettings._screen_keys = null
+		await _frames()
+		var added: bool = keys.is_inside_tree()
+		keys.free()
+		return "They were added though nobody holds them." if added else "")
+
+
 # --- The window -------------------------------------------------------------------------------
 
 func test_the_window_fits_the_screen_in_its_own_shape() -> String:
