@@ -170,6 +170,8 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 		"cal":
 			var sensor: DriftingSensor = farm.get_sensor(name)
 			return sensor == null or not sensor.is_overdue(day)
+		"send":
+			return name not in StandardsDue.to_send(farm, day)
 		"water":
 			return farm.cistern_liters > 0
 		"bench":
@@ -306,6 +308,9 @@ static func _bench(farm: Node, who: String, overdue: bool, only: String = "") ->
 static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 	var rows: Array[Dictionary] = []
 	var rover: String = farm.rover_for(who)
+	# The pod leaves in the evening, so a standard that needs it comes before a crop that can wait.
+	if farm.drop_pod_present:
+		_add_standards(farm, rows, wanted)
 	if farm.tractor_lock_for(who) == "" and not farm.rover_is_away(rover):
 		for cell: Vector3i in farm.plantings:
 			if farm.is_crop_ready(cell):
@@ -337,7 +342,20 @@ static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 			and farm.tractor_lock_for(who) == "" and not farm.rover_is_away(rover):
 		var crops: bool = farm.harvest_bin.any(func(entry: Dictionary) -> bool: return not entry.has("gift_id"))
 		rows.append(_idea("Farm", "sell", "Sell your crops to Lin" if crops else "Sell the gifts to Lin", "Drive the rover into Bram's bay.", "bram_bay"))
+	# Without a pod the trip costs more, and many will wait for the next one.
+	if not farm.drop_pod_present:
+		_add_standards(farm, rows, wanted)
 	return _first(rows, wanted)
+
+
+## The next standard to send to OIRM, if the farm can pay for the trip. Another one only when it is wanted.
+static func _add_standards(farm: Node, rows: Array[Dictionary], wanted: Array[String]) -> void:
+	if farm.credits < farm.oirm_trip_fee():
+		return
+	var day: int = GameClock.get_day_index()
+	for id: String in StandardsDue.to_send(farm, day):
+		if rows.is_empty() or "send/" + id in wanted:
+			rows.append(_idea("Farm", "send/" + id, StandardsDue.row_words(farm, id), StandardsDue.row_why(farm, id, day), "cal_lab"))
 
 
 ## All a player can see of the water plant today. A refusal is remembered with it, so the

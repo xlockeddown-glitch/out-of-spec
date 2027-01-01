@@ -60,6 +60,9 @@ var _rope: Node3D
 var _hook: Node3D
 var _hat: Node3D
 var _hat_s: float = -1.0
+## Slice 1035. Who hangs from the catcher's bar instead of Bruno, or null. Bruno is in the ring then.
+var catcher: PlayerFigure
+var _ringmaster: bool = false
 
 
 func _init() -> void:
@@ -97,11 +100,38 @@ func hang_ropes(short: bool) -> void:
 			RoundKit.node(_bars[side], "ShortRopes", "catch_short_bar_%d" % side, _bar.bind(side, ropes))
 	for side: int in 2:
 		_bars[side].position = CleanCatch.down_rope(ropes, -1.0 if side == 0 else 1.0, 0.0, 0.0)
-		(_bars[side].get_node(^"Ropes") as Node3D).visible = not short
-		if has_node(^"ShortRig"):
-			(_bars[side].get_node(^"ShortRopes") as Node3D).visible = short
+	_show_ropes()
 	if has_node(^"ShortRig"):
 		(get_node(^"ShortRig") as Node3D).visible = short
+
+
+## The ropes that are in use now. The player's bar hangs higher than Bruno's, as they worked out.
+func _show_ropes() -> void:
+	var own: String = "OwnShortRopes" if ropes.short else "OwnRopes"
+	if catcher != null and not _bars[1].has_node(own):
+		var lengths: Dictionary = ropes.duplicate()
+		lengths.bruno_bar_m = _own_bar_m()
+		RoundKit.node(_bars[1], own, "catch_own_bar_%d" % int(ropes.short), _bar.bind(1, lengths))
+	for side: int in 2:
+		for node: Node in _bars[side].get_children():
+			if String(node.name).ends_with("Ropes"):
+				(node as Node3D).visible = node.name == (own if side == 1 and catcher != null else "ShortRopes" if ropes.short else "Ropes")
+
+
+func _own_bar_m() -> float:
+	return ropes.swing_m - OpeningNightQuest.tune().body_cm / 100.0
+
+
+## Hangs `who` in Bruno's place, or with null gives it back to him.
+func take_catcher(who: PlayerFigure) -> void:
+	if who == catcher:
+		return
+	if catcher != null:
+		catcher.visible = false
+	catcher = who
+	if catcher != null:
+		catcher.visible = true
+	_show_ropes()
 
 
 ## Where the flyers' bar is, or Bruno's, when its ropes are at `angle`.
@@ -178,8 +208,26 @@ func _swing(who: String, angle: float) -> void:
 	pose.hang(_bar_at(0, angle), angle)
 
 
+## Puts Bruno on his feet in the ring, turned by `yaw`. He stays there until bruno_climbs.
+func bruno_walks(at: Vector3, yaw: float, tilt: float = 0.0, speed_mps: float = 0.0) -> void:
+	if not _ringmaster:
+		_ringmaster = true
+		_poses["bruno"].stand()
+	people["bruno"].transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, tilt), at)
+	people["bruno"].speed_mps = speed_mps
+
+
+func bruno_climbs() -> void:
+	_ringmaster = false
+	people["bruno"].speed_mps = 0.0
+
+
 func _bruno(angle: float) -> void:
 	_bars[1].rotation.z = angle
+	if catcher != null:
+		catcher.hang(CleanCatch.down_rope(ropes, 1.0, angle, _own_bar_m()), angle)
+	if _ringmaster:
+		return
 	_poses["bruno"].hang_by_knees(_bar_at(1, angle), angle)
 
 
@@ -247,7 +295,18 @@ func _clear() -> void:
 
 ## The catch that works, at `t` seconds: everybody where CleanCatch says.
 func show_catch(who: String, t: float) -> void:
-	var now: Dictionary = CleanCatch.at(ropes, t)
+	take_catcher(null)
+	_fly(who, CleanCatch.at(ropes, t), t - CleanCatch.catch_s(ropes), true)
+
+
+## A turn of the player as the catcher, with Zaza.
+func show_turn(turn: CatcherTurn, who: PlayerFigure) -> void:
+	take_catcher(who)
+	_fly("zaza", turn.now(), turn.act_s() - CleanCatch.catch_s(ropes), turn.meet())
+
+
+## `held_s` is how long the two have held each other. Unless they `meet`, they don't reach for each other.
+func _fly(who: String, now: Dictionary, held_s: float, meet: bool) -> void:
 	_clear()
 	_drop_hat()
 	_bruno(now.bruno)
@@ -259,22 +318,31 @@ func show_catch(who: String, t: float) -> void:
 	var pose: TrapezePoses = _poses[who]
 	pose.figure.set_process(false)
 	pose.shape(TrapezePoses.catch_shape(now.part, now.along))
+	if now.has("missed"):
+		pose.shape(TrapezePoses.blend(TrapezePoses.REACH, TrapezePoses.LIE, smoothstep(0.0, 0.8, now.along)))
+	# The player's palms are not exactly where Bruno's would be, so the flyer comes to them.
+	var aside := Vector3.ZERO
+	if catcher != null and meet:
+		aside = _hands() - CleanCatch.bruno_palms(ropes, now.bruno)
 	match now.part:
 		"stand", "swing":
 			_on_bar(pose, now, Vector3.ZERO)
 		"fly":
-			pose.set_down(now.at, now.tilt)
-			_reach(pose, smoothstep(0.35, 1.0, now.along))
+			pose.set_down(now.at + aside * smoothstep(0.5, 1.0, now.along), now.tilt)
+			if meet:
+				_reach(pose, smoothstep(0.35, 1.0, now.along))
 		"caught":
 			# From where they met into a long hang from his hands.
 			pose.hang(_hands(), now.bruno)
-			var firm: float = smoothstep(0.0, CleanCatch.GRIP_S, t - CleanCatch.catch_s(ropes))
+			var firm: float = smoothstep(0.0, CleanCatch.GRIP_S, held_s)
 			if firm < 1.0:
 				var held: Transform3D = pose.figure.transform
 				var came: Dictionary = CleanCatch.at(ropes, CleanCatch.catch_s(ropes) - 0.0001)
-				pose.set_down(came.at, came.tilt)
+				pose.set_down(came.at + aside, came.tilt)
 				pose.figure.transform = pose.figure.transform.interpolate_with(held, firm)
 			_reach(pose, 1.0)
+		"drop":
+			pose.set_down(now.at + aside * (1.0 - smoothstep(0.0, 0.4, now.along)), now.tilt)
 		_:
 			pose.set_down(now.at, now.tilt)
 	var hits: Array[Vector3] = []
@@ -283,16 +351,18 @@ func show_catch(who: String, t: float) -> void:
 	_sag(hits)
 
 
-## Halfway between Bruno's palms.
+## Halfway between the catcher's palms.
 func _hands() -> Vector3:
 	return (_hand(0) + _hand(1)) * 0.5
 
 
 func _hand(i: int) -> Vector3:
+	if catcher != null:
+		return catcher.palm(i)
 	return people["bruno"].transform * _poses["bruno"].palm(i)
 
 
-## Puts both palms into Bruno's, or `k` of the way there. The two face each other, so left takes right.
+## Puts both palms into the catcher's, or `k` of the way there. The two face each other, so left takes right.
 func _reach(pose: TrapezePoses, k: float) -> void:
 	for i: int in 2:
 		var mine: Vector3 = pose.figure.transform * pose.palm(i)

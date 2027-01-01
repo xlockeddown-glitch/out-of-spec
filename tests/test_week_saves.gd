@@ -17,7 +17,7 @@ const NEW_QUESTS: Array[String] = ["the_wrong_green_stone", "pims_big_tunnel", "
 	"thousand_year_glow", "gerald_underground", "sorry_bolt", "which_winter", "warm_for_six_hours", "how_thick_is_the_ice",
 	"a_lamp_for_one_pea", "nana_was_not_speeding", "the_tank_that_wasnt_leaking", "the_soup_is_never_hot", "wendells_ruler",
 	"twenty_bricks", "dados_picture_wall", "mind_the_net", "ten_swings", "stand_up", "gus_learns_to_wait", "fifteen_swings",
-	"thank_you_bed_114"]
+	"thank_you_bed_114", "opening_night"]
 
 
 func _clean_files() -> void:
@@ -192,12 +192,12 @@ func test_a_save_from_before_this_week_opens() -> String:
 		return _there_and_back())
 
 
-## What was grabbed at the belt and at Frostline stays grabbed after the load, and comes back overnight.
+## What was grabbed at the belt, at Frostline and at the circus stays grabbed after the load, and comes back overnight.
 func test_todays_small_finds_stay_found() -> String:
 	return _on_farm(func() -> String:
 		var who: String = GameState.local_player_id
 		var ids: Array[String] = []
-		for place: String in [Shuttle.BELT, Shuttle.OUTER_MOONS]:
+		for place: String in [Shuttle.BELT, Shuttle.OUTER_MOONS, Shuttle.HULLABALOO]:
 			ids.append_array([DriftFinds.find_id(place, 0), DriftFinds.find_id(place, 2)])
 			var counts: Dictionary = GameState.action_counts.get_or_add(who, {})
 			counts[DriftFinds.SOURCE + str(DriftFinds.kinds(place)[0])] = { "count": 1, "xp": 4 }
@@ -205,12 +205,12 @@ func test_todays_small_finds_stay_found() -> String:
 		var problem: String = _there_and_back()
 		if problem != "":
 			return problem
-		for place: String in [Shuttle.BELT, Shuttle.OUTER_MOONS]:
+		for place: String in [Shuttle.BELT, Shuttle.OUTER_MOONS, Shuttle.HULLABALOO]:
 			if DriftFinds.left(GameState, place) != DriftFinds.per_day(place) - 2 or DriftFinds.found(GameState, place, who).size() != 1:
 				return "%s forgot what was found." % place
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(DAY + 1, 7.0)
 		problem = _there_and_back_later()
-		for place: String in [Shuttle.BELT, Shuttle.OUTER_MOONS]:
+		for place: String in [Shuttle.BELT, Shuttle.OUTER_MOONS, Shuttle.HULLABALOO]:
 			if problem == "" and (DriftFinds.left(GameState, place) != DriftFinds.per_day(place) or DriftFinds.found(GameState, place, who).size() != 1):
 				problem = "%s has no new finds the next day." % place
 		return problem)
