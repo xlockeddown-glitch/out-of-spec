@@ -381,10 +381,10 @@ func test_the_line_follows_the_real_morning_s_roll() -> String:
 	return await _on_farm(func(_farm: Node) -> String:
 		GameState.enclosures.erase("cobalt_sentinel")
 		GameState.sentinel_days_unseen = GameState.SENTINEL_DAYS_MAX  # certain
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 5.0) + 1.0
-		GameClock.advance(GameClock.elapsed_at_hour(3, 7.0) - GameClock.elapsed_days)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 5.0) + 1.0
+		GameClock.advance(GameClock.elapsed_at_hour(4, 7.0) - GameClock.elapsed_days)
 		if not GameState.sentinel_out or not GameState.quest_state.has(STICKY):
-			return "Setup: a certain morning on day 3 with the quest open: %s %s" % [GameState.sentinel_out, GameState.quest_state.keys()]
+			return "Setup: a certain morning on day 4 with the quest open: %s %s" % [GameState.sentinel_out, GameState.quest_state.keys()]
 		return "" if _told() == 1 else "The real morning should bring the line once, got %d: %s" % [_told(), GameState.phone_log])
 
 

@@ -197,9 +197,11 @@ func pick_tail() -> String:
 	return HINT_PICK % Controls.prompt(&"ui_cancel")
 
 
-func _look(click: Clickable) -> void:
-	if not is_instance_valid(click) or not is_inside_tree():
+# Untyped: the tank can be freed while the click waits.
+func _look(waiting: Variant) -> void:
+	if not is_instance_valid(waiting) or not is_inside_tree():
 		return
+	var click := waiting as Clickable
 	var free: Rect2 = free_rect(click)
 	if _pose(click, free).is_empty():
 		# Nobody to look at there (an empty tank, a spider in her burrow or away, no room by the panel).
