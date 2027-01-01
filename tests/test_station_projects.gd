@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 1185: the rules of the station projects. Deliveries, the two ends, the small daily thing and the save.
+## Slices 1185 and 1186: the rules of the station projects. Deliveries, the two ends, the small daily thing and the save.
 
 const Commands := preload("res://scripts/autoload/FarmCommands.gd")
 const Farm := preload("res://scripts/autoload/GameState.gd")
@@ -10,6 +10,9 @@ const ME: String = "player_1"
 const PAL: String = "player_2"
 const BRIDGE: String = StationProjects.FOOTBRIDGE
 const LAMPS: String = StationProjects.LAMP_LINE
+const KETTLE: String = StationProjects.KETTLE_ROOM
+const PICNIC: String = StationProjects.PICNIC_SPOT
+const BELT: String = "asteroid_belt"
 const SEEDS: Array[int] = [1, 424242, 7, 990017]
 
 
@@ -71,8 +74,8 @@ func _ready_at(farm: Node, id: String, stage: int) -> void:
 # --- The table ------------------------------------------------------------------
 
 func test_each_stage_takes_two_things_and_each_project_all_three_places() -> String:
-	if StationProjects.ids() != ([BRIDGE, LAMPS] as Array[String]):
-		return "Two projects, got %s." % [StationProjects.ids()]
+	if StationProjects.ids() != ([BRIDGE, LAMPS, KETTLE, PICNIC] as Array[String]):
+		return "Four projects, got %s." % [StationProjects.ids()]
 	for id: String in StationProjects.ids():
 		var from: Dictionary = {}
 		if StationProjects.stages(id).size() != 3:
@@ -360,7 +363,10 @@ func test_only_a_sound_save_is_taken() -> String:
 			{"done": {"footbridge": "x"}}, {"today": {"footbridge": "me"}}, {"today": {"footbridge": [1]}}, {"day": NAN}, {"more": 1}]:
 		if StationProjects.saved_problem(good.merged(change, true)) == "":
 			return "This must be refused: %s." % change
-	for bad: Variant in [[], {"id": BRIDGE}, {"id": "x", "stage": 0, "by": ME, "at": 1}, {"id": BRIDGE, "stage": 9, "by": ME, "at": 1}]:
+	for bad: Variant in [[], {"id": BRIDGE}, {"id": "x", "stage": 0, "by": ME, "at": 1}, {"id": BRIDGE, "stage": 9, "by": ME, "at": 1},
+			{"id": PICNIC, "stage": 1, "by": ME, "at": 1}, {"id": PICNIC, "stage": 1, "by": ME, "at": 1, "work": [0, 0, 4, 0], "mate": ""}, {"id": PICNIC, "stage": 1, "by": ME, "at": 1, "work": [0, 0, 0], "mate": ""},
+			{"id": KETTLE, "stage": 2, "by": ME, "at": 1, "work": [NAN, 0], "mate": ""}, {"id": KETTLE, "stage": 2, "by": ME, "at": 1, "work": [20.0, 0], "mate": 2},
+			{"id": KETTLE, "stage": 0, "by": ME, "at": 1, "work": [20.0, 0], "mate": ""}]:
 		if StationProjects.hold_problem(bad) == "":
 			return "This hold must be refused: %s." % [bad]
 	var over: Dictionary = StationProjects.fresh()
@@ -449,6 +455,195 @@ func test_nobody_digs_or_builds_there() -> String:
 		# The ground beside the board is still the players'.
 		var beside: String = Structures.problem(Terrain.cell_at(StationProjects.board_at()) + Vector2i(0, -2), "fence", 0, {}, {}, [], {}, farm.world_seed, [], 99)
 		return "" if beside == "" else "Beside the board: %s" % beside)
+
+
+# --- Another kind of work at the end of a stage ----------------------------------------------
+
+## `who` walks about at the belt hub, at `at`.
+func _at_belt(farm: Node, who: String, at: Vector2) -> void:
+	farm.player_places[who] = [BELT, 0]
+	farm.shuttle_trips[who] = {"moon": BELT, "ends_at": GameClock.elapsed_days + 2.0, "expedition": true}
+	var pose: Array = [at.x, 0.0, at.y, 0.0, 0.0]
+	if who == ME:
+		farm._walkers().my_room = {"moon": BELT, "pose": pose}
+	else:
+		farm._walkers().on_moon[who] = {"moon": BELT, "pose": pose}
+
+
+## `who` walks about on the floor of Valles Marineris, `off` from the picnic spot.
+func _at_valles(farm: Node, who: String, off: Vector2) -> void:
+	var at: Vector2 = StationProjects.site_at(PICNIC) + off
+	farm.rover_zone = "valles_marineris"
+	farm.rover_depth = 0
+	farm.trip_on_foot = true
+	farm.player_places[who] = ["valles_marineris", 0]
+	farm._walkers().out.erase(who)
+	farm._walkers().in_zone[who] = {"zone": "valles_marineris", "depth": 0, "pose": [at.x, 0.0, at.y, 0.0, 0.0]}
+
+
+func test_one_player_knocks_in_all_four_pegs() -> String:
+	return _with(func(farm: Node, commands: Node) -> String:
+		_ready_at(farm, PICNIC, 1)
+		_at_valles(farm, ME, Vector2.ZERO)
+		if StationProjects.site_state(farm, ME, PICNIC) != "corner" or commands.execute(ME, &"hold_station_project", [PICNIC, 1]) != StationProjects.word("peg_far") or not farm.project_hold.is_empty():
+			return "In the middle there is no peg: %s." % StationProjects.site_state(farm, ME, PICNIC)
+		var spots: Array[Vector2] = StationProjects.peg_spots()
+		var full: int = int(StationProjects.number("pegs", "knocks"))
+		for i: int in spots.size():
+			_at_valles(farm, ME, spots[i])
+			if StationProjects.site_state(farm, ME, PICNIC) != "peg" or StationProjects.peg_by(farm, ME, PICNIC) != i:
+				return "Peg %d: %s." % [i, StationProjects.site_state(farm, ME, PICNIC)]
+			for knock: int in full:
+				if StationProjects.built(farm, PICNIC) != 1 or commands.execute(ME, &"hold_station_project", [PICNIC, 1]) != "":
+					return "Peg %d, knock %d." % [i, knock]
+				if StationProjects.hold_problem(farm.project_hold) != "":
+					return "A guest would refuse %s." % farm.project_hold
+				StationProjects.tidy(farm, farm.project_hold.get("at", 0) + 90000)
+			if i < 3 and (StationProjects.pegs_in(farm, PICNIC) != i + 1 or StationProjects.peg_by(farm, ME, PICNIC) == i):
+				return "Peg %d is in: %s." % [i, farm.project_hold]
+			StationProjects.let_go(farm, ME)
+		return "" if StationProjects.built(farm, PICNIC) == 2 and farm.project_hold.is_empty() and "all four pegs" in farm.phone_log[-1] else "The awning is up: %s, %s" % [farm.station_projects, farm.phone_log[-1]])
+
+
+func test_a_friend_does_the_other_pegs() -> String:
+	return _with(func(farm: Node, commands: Node) -> String:
+		_ready_at(farm, PICNIC, 1)
+		var spots: Array[Vector2] = StationProjects.peg_spots()
+		for i: int in spots.size():
+			var who: String = [ME, PAL][i % 2]
+			_at_valles(farm, who, spots[i])
+			for knock: int in int(StationProjects.number("pegs", "knocks")):
+				if commands.execute(who, &"hold_station_project", [PICNIC, 1]) != "":
+					return "Peg %d by %s." % [i, who]
+		if StationProjects.built(farm, PICNIC) != 2 or not "knocked in the pegs" in farm.phone_log[-1]:
+			return "Both did it: %s" % farm.phone_log[-1]
+		return "" if commands.execute(ME, &"hold_station_project", [PICNIC, 1]) == StationProjects.word("late") else "A late knock is harmless.")
+
+
+## Plays the bellows by hand with a clock of its own. Returns how many seconds the stage took, or -1.
+func _pumps(farm: Node, damped: bool, limit_s: float) -> float:
+	var now_ms: int = 1000
+	StationProjects.hold(farm, ME, KETTLE, 2, now_ms)
+	if damped:
+		StationProjects.hold(farm, PAL, KETTLE, 2, now_ms)
+	while now_ms < 1000 + int(limit_s * 1000.0):
+		now_ms += 100
+		StationProjects.tidy(farm, now_ms)
+		if StationProjects.is_done(farm, KETTLE):
+			return (now_ms - 1000) / 1000.0
+		if StationProjects._fire_now(farm.project_hold, now_ms).x < 62.0 and now_ms % 300 == 0:
+			StationProjects.hold(farm, ME, KETTLE, 2, now_ms)
+	return -1.0
+
+
+func test_the_bellows_work_alone_and_take_fewer_pushes_with_a_friend() -> String:
+	return _with(func(farm: Node, _commands: Node) -> String:
+		var pushes: Array[int] = []
+		for damped: bool in [false, true]:
+			_ready_at(farm, KETTLE, 2)
+			_at_belt(farm, ME, StationProjects.site_at(KETTLE))
+			_at_belt(farm, PAL, StationProjects.site_at(KETTLE) + Vector2(0.5, 0.0))
+			var n: Array[int] = [0]
+			var count := func() -> void: n[0] += 1
+			farm.project_hold_changed.connect(count)
+			var took: float = _pumps(farm, damped, 30.0)
+			farm.project_hold_changed.disconnect(count)
+			pushes.append(n[0])
+			if took < StationProjects.number("pump", "good_s") or took > 20.0:
+				return "With a friend (%s) it took %s s." % [damped, took]
+			if not ("held the damper" if damped else "got the fire going") in farm.phone_log[-1]:
+				return "It is told: %s" % farm.phone_log[-1]
+		return "" if pushes[1] < pushes[0] else "The damper should save pushes: %s." % [pushes])
+
+
+func test_too_hot_spills_and_a_cold_fire_is_left_alone() -> String:
+	return _with(func(farm: Node, commands: Node) -> String:
+		_ready_at(farm, KETTLE, 2)
+		_at_belt(farm, ME, StationProjects.site_at(KETTLE))
+		for i: int in 8:
+			StationProjects.hold(farm, ME, KETTLE, 2, 1000)
+			if StationProjects.hold_problem(farm.project_hold) != "":
+				return "A guest would refuse %s." % farm.project_hold
+		if farm.project_hold.work[0] != StationProjects.number("pump", "spilled"):
+			return "Eight pushes at once are too many: %s." % farm.project_hold
+		StationProjects.tidy(farm, 1000 + 5000)
+		if farm.project_hold.is_empty() or StationProjects.is_done(farm, KETTLE):
+			return "It only cools."
+		StationProjects.tidy(farm, 1000 + 60000)
+		if not farm.project_hold.is_empty() or StationProjects.is_done(farm, KETTLE):
+			return "A cold fire nobody works is out: %s." % farm.project_hold
+		if StationProjects.site_state(farm, ME, KETTLE) != "pump" or commands.execute(ME, &"hold_station_project", [KETTLE, 2]) != "":
+			return "And can be started again."
+		_at_belt(farm, ME, StationProjects.site_at(KETTLE) + Vector2(12.0, 0.0))
+		StationProjects.tidy(farm, farm.project_hold.at + 100)
+		return "" if farm.project_hold.is_empty() and StationProjects.dropped_text(farm, KETTLE) == StationProjects.word("pump_left") else "Walking off lets go: %s." % farm.project_hold)
+
+
+func test_the_damper_has_one_hand_and_whoever_stays_keeps_the_fire() -> String:
+	return _with(func(farm: Node, commands: Node) -> String:
+		_ready_at(farm, KETTLE, 2)
+		var third: String = "player_3"
+		farm.ensure_player_rover(third)
+		farm.guest_ids["third".sha256_text()] = third
+		farm._walkers().session.players.append(third)
+		for who: String in [ME, PAL, third]:
+			_at_belt(farm, who, StationProjects.site_at(KETTLE))
+		commands.execute(ME, &"hold_station_project", [KETTLE, 2])
+		if StationProjects.site_state(farm, PAL, KETTLE) != "damper" or commands.execute(PAL, &"hold_station_project", [KETTLE, 2]) != "" or farm.project_hold.mate != PAL:
+			return "The friend takes the damper: %s." % farm.project_hold
+		var heat: float = farm.project_hold.work[0]
+		if commands.execute(PAL, &"hold_station_project", [KETTLE, 2]) != "" or farm.project_hold.work[0] > heat:
+			return "The one at the damper doesn't pump."
+		if commands.execute(third, &"hold_station_project", [KETTLE, 2]) != StationProjects.word("pump_full") or StationProjects.site_state(farm, third, KETTLE) != "full":
+			return "There is work for two."
+		_at_belt(farm, ME, StationProjects.site_at(KETTLE) + Vector2(12.0, 0.0))
+		StationProjects.tidy(farm, farm.project_hold.at + 100)
+		if farm.project_hold.get("by", "") != PAL or farm.project_hold.mate != "" or StationProjects.site_state(farm, PAL, KETTLE) != "pump":
+			return "The friend keeps it: %s." % farm.project_hold
+		return "")
+
+
+func test_the_belt_project_waits_for_a_first_trip_and_a_player_there() -> String:
+	return _with(func(farm: Node, commands: Node) -> String:
+		_put(farm, ME, StationProjects.board_at())
+		if not "the asteroid belt" in commands.execute(ME, &"start_station_project", [KETTLE]):
+			return "Nobody has been there yet."
+		if not "way to Valles" in commands.execute(ME, &"start_station_project", [PICNIC]):
+			return "The canyon is closed."
+		farm.action_counts[PAL] = {farm.REACHED_PREFIX + BELT: {"count": 1, "xp": 0}}
+		if commands.execute(ME, &"start_station_project", [KETTLE]) != "":
+			return "One of us has been there: %s" % StationProjects.start_problem(farm, KETTLE)
+		_ready_at(farm, KETTLE, 0)
+		_put(farm, ME, StationProjects.site_at(KETTLE))
+		if commands.execute(ME, &"hold_station_project", [KETTLE, 0]) != StationProjects.word("far_site"):
+			return "The same spot on the farm isn't the belt."
+		_at_belt(farm, ME, StationProjects.site_at(KETTLE))
+		if commands.execute(ME, &"hold_station_project", [KETTLE, 0]) != "":
+			return "At the hub it works."
+		farm.shuttle_trips[ME].ends_at = GameClock.elapsed_days - 0.1
+		return "" if not StationProjects.by_site(farm, ME, KETTLE) else "The flight home has left.")
+
+
+func test_tea_and_pie_once_a_day_for_each() -> String:
+	return _with(func(farm: Node, commands: Node) -> String:
+		var day: int = GameClock.get_day_index()
+		for id: String in [KETTLE, PICNIC]:
+			farm.station_projects = StationProjects.fresh()
+			farm.station_projects.done[id] = day
+			for who: String in [ME, PAL]:
+				if id == KETTLE:
+					_at_belt(farm, who, StationProjects.site_at(id))
+				else:
+					_at_valles(farm, who, Vector2.ZERO)
+				var verb: String = StationProjects.site_verb(farm, id, StationProjects.site_state(farm, who, id))
+				if verb != StationProjects.row(id).daily["verb" if who == ME else "verb_after_friend"]:
+					return "%s at %s reads '%s'." % [who, id, verb]
+				var first: String = commands.execute(who, &"visit_station_project", [id, day])
+				if first != "" or commands.execute(who, &"visit_station_project", [id, day]) != StationProjects.row(id).daily.again:
+					return "%s has one at %s: %s %s" % [who, id, first, farm.station_projects]
+			if StationProjects.today(farm, id) != [ME, PAL] or not "left" in StationProjects.visit_text(farm, PAL, id, false):
+				return "%s: %s" % [id, StationProjects.visit_text(farm, PAL, id, false)]
+		return "")
 
 
 # --- What is said -------------------------------------------------------------------

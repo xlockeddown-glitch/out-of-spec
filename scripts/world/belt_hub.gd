@@ -79,6 +79,9 @@ const SIGN_CLAIMS: String = "CLAIMS"
 const SIGN_BENCH: String = "BALANCE AND SCALE"
 
 var table_click: Clickable
+var kettle_room: KettleRoom
+var kettle_click: Clickable
+var _kettle_state: String = ""
 ## The day's small finds around here, and the rack for them: dusty lumps, or ice bubbles at Frostline.
 var drift: DriftField
 var cat: StationCat
@@ -228,6 +231,18 @@ func _build_world() -> void:
 		table_click = _clickable(Clickable.new(), FalseWeight.TABLE + Vector3.UP*1.3, Vector3(2.3,2.5,2.3), verb, verb, _near_table)
 		table_click.enabled = false
 		table_click.clicked.connect(_open_table)
+		kettle_room = KettleRoom.new()
+		add_child(kettle_room)
+		kettle_room.said.connect(_toast)
+		kettle_click = _clickable(Clickable.new(), KettleRoom.MIDDLE + Vector3.UP * 3.2, Vector3(1.6, 0.6, 1.6), StationProjects.row(KettleRoom.PROJECT).name, "", _near_kettle)
+		# The prompt marks the first box, up by the sign, so it never covers the gauge. The second is the floor.
+		var floor_box := CollisionShape3D.new()
+		floor_box.shape = BoxShape3D.new()
+		floor_box.shape.size = Vector3(3.6, 1.6, 3.6)
+		floor_box.position.y = -2.4
+		kettle_click.add_child(floor_box)
+		kettle_click.enabled = false
+		kettle_click.clicked.connect(_use_kettle)
 		cat = StationCat.new(self, "station_cat", CAT_AT)
 		cat.settle(Vector3(1.3, 2.4, 2.2))
 	drift = _small_finds()
@@ -592,6 +607,7 @@ func _standing() -> Array[Vector3]:
 		keep.call(RACK_AT, 3.2)
 		keep.call(CAT_AT, 3.6)
 		keep.call(FalseWeight.TABLE, 4.2)
+		keep.call(KettleRoom.MIDDLE, 4.6)
 		keep.call(FalseWeight.TABLE + Vector3(-2.8, 0, 2.8), 3.6) # its stand
 		keep.call(FalseWeight.TABLE + Vector3(-5.0, 0, 0.5), 3.0)
 	keep.call(HAB_AT, 6.5)
@@ -611,6 +627,36 @@ func _near_table() -> bool:
 	return table_click != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
 		and walker.global_position.distance_to(FalseWeight.TABLE) <= FalseWeight.REACH
 
+
+## Kept up to date by _process: what this player can do at the kettle room, "" when they are away from it.
+func _near_kettle() -> bool:
+	return kettle_click != null and _kettle_state != "" and not _busy and not _leaving and not hatch_pending and not _hint_asleep
+
+
+## Every push on the bellows counts, so this never waits for the last one to come back.
+func _use_kettle() -> void:
+	if not _near_kettle() or not _has_trip() or QuestsUI.other_panel_open(get_tree()):
+		return
+	var text: String = await StationProjects.press_site(GameState, StationProjects.KETTLE_ROOM)
+	if is_inside_tree() and text != "":
+		_toast(text)
+
+
+## The kettle room shows its prompt to the keyboard too, when nothing else is as near.
+func _key_pick() -> Clickable:
+	var pick: Clickable = super()
+	return kettle_click if pick == null and kettle_click != null and kettle_click.enabled else pick
+
+
+func _watch_kettle() -> void:
+	_kettle_state = StationProjects.site_state(GameState, GameState.local_player_id, StationProjects.KETTLE_ROOM)
+	var verb: String = StationProjects.site_verb(GameState, StationProjects.KETTLE_ROOM, _kettle_state)
+	kettle_click.verb = StationProjects.prompt(verb)
+	var live: bool = verb != "" and _near_kettle()
+	if kettle_click.enabled != live:
+		kettle_click.enabled = live
+
+
 func _open_table() -> void:
 	if _near_table() and _has_trip() and not QuestsUI.other_panel_open(get_tree()):
 		get_node("UI").add_child(FalseWeightUI.new())
@@ -619,6 +665,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _from_pad(event) and not PlaytestNotes.is_typing() and _near_table() and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_open_table()
+	elif not _from_pad(event) and not PlaytestNotes.is_typing() and _near_kettle() and event.is_action_pressed(&"interact") and not event.is_echo() and _pad_pointer.active_selection() == null and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_use_kettle()
 	else:
 		super(event)
 
@@ -627,6 +676,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if table_click != null and table_click.enabled != _near_table():
 		table_click.enabled = _near_table()
+	if kettle_click != null:
+		_watch_kettle()
 	if CoopBeds.in_bed.has(GameState.local_player_id) != _hint_asleep:
 		_refresh_camp_hint()
 	if _console_day != GameClock.get_day_index():

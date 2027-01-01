@@ -1,6 +1,8 @@
 {
-  "_note": "Station projects: the players fix up one old place together (scripts/world/station_projects.gd holds the rules, scripts/ui/project_board_ui.gd the page). Every amount, name, time and line is a [PLACEHOLDER]. One project is open at a time and has three stages. needs: the item (a crop id, or stone, crystal_ore, silk, ice_core), how many, and what it is for. hold: what the two players lift together at the end of a stage. at: where that is done, [x, z] in meters; daily.at: where the small daily thing is. zone: farm or the id of a zone; needs_zone has to be unlocked before the project can start. More projects are rows here, plus a look for their place.",
+  "_note": "Station projects: the players fix up one old place together (scripts/world/station_projects.gd holds the rules, scripts/ui/project_board_ui.gd the page). Every amount, name, time and line is a [PLACEHOLDER]. One project is open at a time and has three stages. needs: the item (a crop id, or stone, crystal_ore, silk, ice_core), how many, and what it is for. hold: what the two players lift together at the end of a stage. at: where that is done, [x, z] in meters; daily.at: where the small daily thing is. zone: farm or the id of a zone; needs_zone has to be unlocked, or a moon or belt hub visited once, before the project can start; needs_name is how the page names it. act: how a stage ends, when that is not lifting. pegs: the knocks each peg takes, how near to stand, and where the pegs are, in meters from the site. pump: what one push adds to the fire (0 to 100), how fast it cools, what is left of that with the damper held, the green part, the heat after the lid hopped, the seconds in the green it takes, and when a cold fire counts as left alone. The picnic spot counts its places from the open corner of the canyon's own outline (VallesDepth.HUB_PLANS). More projects are rows here, plus a look for their place.",
   "hold": { "alone_s": 7, "reach_m": 2.6, "slack_m": 1.4 },
+  "pegs": { "knocks": 3, "reach_m": 2.2, "at": [[-0.78, 2.62], [2.62, -0.78], [0.07, -3.32], [-3.32, 0.07]] },
+  "pump": { "push": 14, "fall_per_s": 9, "damped": 0.5, "low": 55, "high": 85, "spilled": 40, "good_s": 5, "idle_s": 6 },
   "board": { "at": [7.5, 54.8], "turn": 45, "reach_m": 2.8 },
   "xp": { "stage": "station_project_stage", "daily": "station_project_daily" },
   "items": {
@@ -11,7 +13,8 @@
     "biscuit_reed": { "name": "Biscuit Reed", "one": "Biscuit Reed", "from": "the fields" },
     "dust_turnip": { "name": "Dust Turnips", "one": "Dust Turnip", "from": "the fields" },
     "bubble_pods": { "name": "Bubble Pods", "one": "Bubble Pods", "from": "the fields" },
-    "suncatch_squash": { "name": "Suncatch Squash", "one": "Suncatch Squash", "from": "the fields" }
+    "suncatch_squash": { "name": "Suncatch Squash", "one": "Suncatch Squash", "from": "the fields" },
+    "lensberry": { "name": "Lensberries", "one": "Lensberry", "from": "the fields" }
   },
   "words": {
     "title": "STATION PROJECTS",
@@ -29,12 +32,17 @@
     "worst_first": "Off-spec crops and damaged spools are fine. They go first.",
     "tip_list": "Only one project can be open at a time. The ones you leave stay on the board for later.",
     "tip_ready": "Lifting it takes two people. If you are on your own, a wooden prop takes the other end.",
+    "tip_ready_pegs": "There is a peg at each of the four corners. Take two each, or all four if you are on your own.",
+    "tip_ready_pump": "One of you pumps the bellows while a friend holds the damper. It also works on your own.",
+    "go_there_pegs": "Everything is here. Go and peg down the awning at the place itself: %s.",
+    "go_there_pump": "Everything is here. Go and get the fire going at the place itself: %s.",
     "go_there": "Everything is here. Put it up at the place itself: %s.",
     "where": "Where: %s",
     "gives": "When it is done: %s",
     "done": "Done on day %s. %s",
     "all_done": "Every project on the board is finished.",
-    "closed": "The way to the %s is still closed, so this one has to wait.",
+    "closed": "The way to %s is still closed, so this one has to wait.",
+    "not_been": "Nobody from this farm has been to %s yet, so this one has to wait.",
     "short": "There is nothing left on the farm to bring for that.",
     "changed": "Your friend got there first. Look again.",
     "far_board": "Walk up to the project board.",
@@ -44,6 +52,18 @@
     "held": "You have this end. A friend can take the other, or the prop takes it in a moment.",
     "both": "%s and %s put it up together.",
     "alone": "The prop held the other end for %s.",
+    "both_pegs": "%s and %s knocked in the pegs.",
+    "alone_pegs": "%s knocked in all four pegs.",
+    "both_pump": "%s pumped the bellows and %s held the damper.",
+    "alone_pump": "%s got the fire going.",
+    "corner": "%s of the %s pegs are in. Walk to a loose corner and knock in its peg.",
+    "peg_first": "Every peg takes three knocks. Then walk on to the next loose corner. A friend can start on the other side.",
+    "peg_far": "Walk up to a loose corner first.",
+    "pump_first": "The fire gets hotter with every push. Keep the needle in the green part until all the little lamps are on.",
+    "pump_spilled": "That was too hot, and the lid hopped off. Let the needle come back to the green part.",
+    "pump_damping": "You hold the damper, so the fire cools more slowly. Stay here while your friend pumps.",
+    "pump_full": "Two people are at the stove already.",
+    "pump_left": "You walked off and the fire went out. Press again to start over.",
     "let_go": "You walked off, so %s is back on the ground. Press again to lift it.",
     "late": "That part is finished already.",
     "started": "New station project: %s. The list of what it needs is on the project board south of Station Square.",
@@ -51,6 +71,10 @@
     "verb_board": "look at the station projects",
     "verb_hold": "lift %s",
     "verb_help": "take the other end",
+    "verb_corner": "look at the loose corners",
+    "verb_peg": "knock in the peg",
+    "verb_pump": "pump the bellows",
+    "verb_damper": "hold the damper",
     "verb_look": "see what is missing",
     "verb_ruin": "look at what is left",
     "ruin": "%s You can start fixing this place at the project board south of Station Square.",
@@ -113,6 +137,7 @@
       "place": "the ice caves, along the wall of the first hall",
       "zone": "ice_caves",
       "needs_zone": "ice_caves",
+      "needs_name": "the Polar Ice Caves",
       "at": [-4.5, -1.2],
       "about": "The ice caves had lamps along the wall once. All that is left are the holes for the posts.",
       "gives": "warm lamps all along the hall. Light them once a day and warm your hands.",
@@ -155,6 +180,110 @@
         "said": "The lamps come on one after another, all the way down the hall.",
         "friend": "%s lit the lamps today. You warm your hands on the first one.",
         "again": "You have been to the lamps today. They stay on until morning."
+      }
+    },
+    {
+      "id": "kettle_room",
+      "name": "The kettle room",
+      "place": "the hub in the asteroid belt, a few steps from the claim hatch",
+      "zone": "asteroid_belt",
+      "needs_zone": "asteroid_belt",
+      "needs_name": "the asteroid belt",
+      "at": [11.5, 12.3],
+      "about": "There is nowhere warm to sit at the belt hub. Somebody laid a round floor for a stove and never came back to finish it.",
+      "gives": "a warm corner with a stove, and a hot cup of tea for each of you once a day.",
+      "stages": [
+        {
+          "name": "Stove",
+          "needs": [
+            { "item": "stone", "n": 24, "for": "a thick stove that keeps its heat" },
+            { "item": "crystal_ore", "n": 16, "for": "the door, the pipe and the kettle" }
+          ],
+          "hold": "the kettle",
+          "done": "The stove stands in the middle of the floor with its kettle on top. Next it needs a wall around it, to keep the warm air in."
+        },
+        {
+          "name": "Wall and benches",
+          "needs": [
+            { "item": "biscuit_reed", "n": 24, "for": "a woven wall" },
+            { "item": "silk", "n": 6, "for": "cushions and a rug" }
+          ],
+          "hold": "the last piece of the wall",
+          "done": "There is a wall now, and a soft bench to sit on. All that is missing is the first fire."
+        },
+        {
+          "name": "First fire",
+          "needs": [
+            { "item": "ice_core", "n": 4, "for": "water for the kettle" },
+            { "item": "lensberry", "n": 12, "for": "tea" }
+          ],
+          "act": "pump",
+          "hold": "the bellows",
+          "done": "The fire burns and the water is hot. Once a day there is a cup of tea here for each of you."
+        }
+      ],
+      "daily": {
+        "at": [11.5, 12.3],
+        "verb": "pour a hot cup of tea",
+        "verb_after_friend": "take a hot cup of tea",
+        "pressed": "",
+        "low_s": 0,
+        "high_s": 0,
+        "said": "You pour yourself a hot cup of Lensberry tea. Your hands are warm again.",
+        "friend": "%s made tea today and left a cup for you. It is still hot.",
+        "again": "You have had your tea today. There will be a fresh pot tomorrow."
+      }
+    },
+    {
+      "id": "picnic_spot",
+      "name": "The canyon picnic spot",
+      "place": "Valles Marineris, on the canyon floor near the elevator",
+      "zone": "valles_marineris",
+      "needs_zone": "valles_marineris",
+      "needs_name": "Valles Marineris",
+      "at": [0, 0],
+      "about": "The view in the canyon is lovely, and there is nowhere to sit and look at it. Somebody once cleared a patch of ground here.",
+      "gives": "a table in the shade, and a slice of pie for each of you once a day.",
+      "stages": [
+        {
+          "name": "Table",
+          "needs": [
+            { "item": "stone", "n": 20, "for": "a table foot that stands still in the wind" },
+            { "item": "bubble_pods", "n": 12, "for": "four soft seats" }
+          ],
+          "hold": "the table top",
+          "done": "The table stands, with four soft seats around it. The sun is strong down here, so some shade comes next."
+        },
+        {
+          "name": "Awning",
+          "needs": [
+            { "item": "silk", "n": 8, "for": "the cloth" },
+            { "item": "crystal_ore", "n": 20, "for": "the poles and the pegs" }
+          ],
+          "act": "pegs",
+          "hold": "the awning",
+          "done": "The awning is up, and the wind can't take it. Now all you need is something to eat."
+        },
+        {
+          "name": "Picnic basket",
+          "needs": [
+            { "item": "biscuit_reed", "n": 18, "for": "a big woven basket" },
+            { "item": "suncatch_squash", "n": 10, "for": "squash pie" }
+          ],
+          "hold": "the picnic basket",
+          "done": "The table is set. Once a day there is a slice of pie here for each of you."
+        }
+      ],
+      "daily": {
+        "at": [0, 0],
+        "verb": "eat a slice of pie",
+        "verb_after_friend": "take the slice that is left for you",
+        "pressed": "",
+        "low_s": 0,
+        "high_s": 0,
+        "said": "You eat a slice of squash pie and look out over the canyon.",
+        "friend": "%s cut the pie today and left a slice for you.",
+        "again": "You have had your pie today. There will be a fresh one tomorrow."
       }
     }
   ]

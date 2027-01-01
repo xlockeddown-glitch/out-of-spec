@@ -495,6 +495,7 @@ static func belt_keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
 	_add_belt_circle(clear, cells, Vector2(dock.x, dock.z), BELT_DOCK_CLEAR_M)
 	_add_belt_circle(clear, cells, Vector2(FalseWeight.TABLE.x, FalseWeight.TABLE.z), FalseWeight.REACH)
 	_add_belt_circle(clear, cells, Vector2(15.25, 4.75), 2.6)
+	_add_belt_circle(clear, cells, Vector2(KettleRoom.MIDDLE.x, KettleRoom.MIDDLE.z), KettleRoom.CLEAR_M)
 	_add_belt_circle(clear, cells, Vector2(BeltHub.HAB_AT.x, BeltHub.HAB_AT.z), BELT_HAB_CLEAR_M)
 	_add_belt_circle(clear, cells, Vector2(BeltHub.CAT_AT.x, BeltHub.CAT_AT.z), BELT_CAT_CLEAR_M)
 	var pits: Array[Vector3] = MoonPlans.craters(BeltDepth.ZONE, world_seed)
@@ -667,6 +668,7 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			_add_grid_circle(plain, Vector3(valles_sign.x + 3.0, 0.0, valles_sign.z), 1.5)
 			var valles_hatch: Vector3 = _cell_centre(valles_plan["hatch"])
 			_add_grid_circle(plain, Vector3(valles_hatch.x, 0.0, valles_hatch.z - 1.6), 2.5)
+			_add_grid_circle(plain, _cell_centre(valles_plan["picnic"]), PicnicSpot.CLEAR_M)
 		elif zone_id == OlympusDepth.ZONE:
 			fixtures.append(OlympusDepth.plan_for(world_seed)["sign"])
 			fixtures.append(OlympusDepth.plan_for(world_seed)["skylight"])
