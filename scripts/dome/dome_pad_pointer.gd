@@ -7,6 +7,9 @@ extends Node
 
 signal selection_changed(selected: Clickable)
 
+## Whether the left stick steps the pick too. Not where it walks somebody about (the moons).
+var stick_steps: bool = true
+
 ## [PLACEHOLDER] How far the left stick must be pushed to step selection, and
 ## how far back it must return before it can step again (one step per push).
 const STICK_STEP: float = 0.6
@@ -205,7 +208,10 @@ func handle_unhandled_input(event: InputEvent) -> void:
 				JOY_BUTTON_DPAD_RIGHT:
 					direction = Vector2i.RIGHT
 	elif event is InputEventJoypadMotion:
+		# Read either way: a panel that opens asks which way the stick is held.
 		direction = stick_direction(event as InputEventJoypadMotion)
+		if not stick_steps:
+			direction = Vector2i.ZERO
 	if direction != Vector2i.ZERO:
 		get_viewport().set_input_as_handled()
 		step(Vector2(direction))

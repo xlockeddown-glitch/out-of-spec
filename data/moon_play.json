@@ -1,0 +1,44 @@
+{
+  "_note": "MoonPlay: the long jump on Deimos and the seesaw on the farm's own moon. Lengths in meters, times in seconds. 'line' is where the jump is measured from, and the lane runs to the right in the picture from there. The best jump from the line goes about 11.5 m (Deimos is walked at 3.4 m/s), so ring_to_m stays below that. Never lower most_m: saves hold jumps up to it. All numbers are first guesses.",
+  "jump": {
+    "line": [-0.4, 24.4], "run_up_m": 6.5, "board_m": 1.7, "over_m": 0.15, "half_width_m": 1.6,
+    "pit_from_m": 4.5, "pit_to_m": 14.5,
+    "sweet_m": 0.35, "spring_mps": 1.2,
+    "ring_from_m": 7.0, "ring_to_m": 11.0, "ring_step_m": 0.5, "ring_m": 0.8, "ring_widest_m": 2.4,
+    "most_m": 18.0, "slack_m": 3.5
+  },
+  "seesaw": {
+    "at": [3.0, -7.6], "arm_m": 1.75, "sit_m": 3.4, "slack_m": 1.5,
+    "hop_m": 0.25, "hop_step_m": 0.36,
+    "window_s": 0.24, "top": 5, "after_bell": 2, "drop": 1
+  },
+  "words": {
+    "jump_sign": "LONG JUMP",
+    "jump_verb": "How it works",
+    "jump_hint": "Today's ring is at %s",
+    "jump_how": "Run to the right and press %s on the orange board, close to the white line. Today's ring is at %s.",
+    "jump_how_off": "Run to the right over the orange board. It jumps for you. Today's ring is at %s.",
+    "jump_tether": "You can't jump with the tether on. Press %s to take it off.",
+    "jump_over": "You jumped after the white line, so this one doesn't count.",
+    "jump_beside": "You landed too far to the side, so this one doesn't count.",
+    "jump_ring": "%s, and you landed in today's ring!",
+    "jump_best": "%s. That is your best jump today.",
+    "jump_plain": "%s. Your best today is %s.",
+    "jump_record": "LONGEST JUMP\n%s, %s",
+    "jump_record_gone": "LONGEST JUMP\n%s",
+    "jump_late": "A new day has started, so the ring has moved.",
+    "jump_away": "Jump from the orange board on Deimos.",
+    "seesaw_sign": "SEESAW",
+    "seesaw_verb": "Hop on",
+    "seesaw_hint": "Seesaw for one or two",
+    "seesaw_push": "Push",
+    "seesaw_ready": "Press %s when you land. Walk to get off.",
+    "seesaw_ready_off": "It pushes for you. Walk to get off.",
+    "seesaw_early": "Too early. Push when you touch down.",
+    "seesaw_late": "Too late. Push when you touch down.",
+    "seesaw_bell": "The bell rang! That was as high as it goes.",
+    "seesaw_full": "Both ends are taken.",
+    "seesaw_away": "Walk over to the seesaw first.",
+    "seesaw_old": "That push was for an earlier hop."
+  }
+}

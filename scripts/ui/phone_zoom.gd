@@ -27,6 +27,8 @@ const OWN_FIT: StringName = &"phone_own_fit"
 const NO_CLOSE: StringName = &"phone_no_close"
 ## A page with this meta belongs to play: it keeps to the right, so the middle of the world stays in view.
 const AT_RIGHT: StringName = &"phone_at_right"
+## A bar with this meta stays at the bottom of the screen, off the view it is used with.
+const AT_BOTTOM: StringName = &"phone_at_bottom"
 ## A page with this meta asks for a press at the right moment: it is only made as large as still fits
 ## on the screen whole, so its key never has to be scrolled to.
 const WHOLE: StringName = &"phone_whole"
@@ -475,6 +477,8 @@ func _place() -> void:
 	var corner := Vector2((left - inside.size.x * zoom) / 2.0, EDGE - _down if over > 0.0 else (room.y - tall) / 2.0)
 	if _host.has_meta(AT_RIGHT):
 		corner.x = left - inside.size.x * zoom - EDGE
+	if _panel.has_meta(AT_BOTTOM) and over == 0.0:
+		corner.y = room.y - tall - EDGE
 	_host.scale = Vector2.ONE * zoom
 	get_tree().root.oversampling_override = pixels() * zoom  # or the letters are blurred
 	_host.global_position = corner - inside.position * zoom

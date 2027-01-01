@@ -116,6 +116,7 @@ const DATA_FILES: Dictionary = {
 	&"first_barrel": "res://data/first_barrel.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
+	&"moon_play": "res://data/moon_play.json",
 	&"farm_stops": "res://data/farm_stops.json",
 	&"npc_rounds": "res://data/npc_rounds.json",
 	&"town_rounds": "res://data/town_rounds.json",

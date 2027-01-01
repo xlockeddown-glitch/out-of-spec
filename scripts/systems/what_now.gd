@@ -29,11 +29,14 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 	var rows: Array[Dictionary] = []
 	var day: int = GameClock.get_day_index()
 	var guided: String = QuestGuide.guided(farm, player_id)
+	var open_rows: Array = QuestLog.of(farm, player_id).open
+	# The quest that leads with nothing pinned is the goal here too, also with "Show the way" off.
+	var lead: String = QuestLead.of(farm, player_id, open_rows) if guided == "" else ""
 	var goal: Dictionary = {}
 	var asks: Array[Dictionary] = []
 	var best: float = INF
 	var home: bool = farm.place_of(player_id) == ZonePresence.FARM
-	for row: Dictionary in QuestLog.of(farm, player_id).open:
+	for row: Dictionary in open_rows:
 		var id: String = row.id
 		if QuestPin.declined(id) or (row.kind == "first" and guided != "" and id != guided):
 			continue
@@ -54,15 +57,17 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 			words = next.text
 			place = next.place
 			key += "/%s/%s" % [next.action, next.instrument]
-		elif not _ready_now(farm, player_id, quest, step, maxi(1, row.need - row.have)):
-			continue
+		elif id != lead and not _ready_now(farm, player_id, quest, step, maxi(1, row.need - row.have)):
+			# One that was the goal stays chosen when a newer quest takes the lead.
+			if key not in wanted or step.has("counter") or daily or QuestLead.waits(farm, player_id, quest):
+				continue
 		if daily and id != guided:
 			asks.push_front(_idea("Today", key, words, "Asked by " + row.giver, place))
 			continue
 		var left: float = quest.steps.size() - entry.steps_done.size() - float(row.have) / maxi(row.need, 1)
 		if key == chosen:
 			left = -2.0
-		elif id == guided:
+		elif id == guided or id == lead:
 			left = -1.0
 		elif key in keep:
 			left = -0.5

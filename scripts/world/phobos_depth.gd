@@ -71,7 +71,10 @@ const DUSTY_WIPED_TEXT: String = "Dusty optics wiped. Full find pay restored."
 const ALREADY_WIPED_TEXT: String = "Optics already wiped clean."
 const WIPE_HINT: String = "Wipe stop: clear Phobos dust from lens and encoder"
 const HATCH_UP_HINT: String = "Hatch up to Phobos service tunnel"
-const AMBIENT_HINT: String = "Station deck 1. Click a find to collect, the wipe stop to clear dust, the lift to go down, or the hatch to climb up."
+## Ends the line "Press E to ..." at a wipe stop, on both moons.
+const WIPE_DO: String = "wipe the dust off your lens and encoder"
+## %s is the key or button (NearUse.line).
+const AMBIENT_HINT: String = "This is Station deck 1. The lift goes down, the hatch goes up, and the wipe stop cleans off the dust. Walk up to one of them, or to a find, and press %s."
 const LIFT_DOWN_HINT: String = "Lift down to Station deck 2: the old crew's workrooms"
 const TOO_FAR_TEXT: String = "Move closer."
 

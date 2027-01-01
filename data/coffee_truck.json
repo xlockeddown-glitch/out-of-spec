@@ -162,11 +162,11 @@
 			"buy": "There you go, one iced coffee. Drink it while it's cold.",
 			"poor": "You're a bit short on credits, love. Come back when you've got them.",
 			"limit": "That's your lot for today. My arm needs a rest.",
-			"next_stop": "I'll have more shifts for you at the next stop!",
+			"next_stop": "No more shifts at this stop. Try another one!",
 			"shift_done": "That was a good shift. Thanks for the help, love.",
 			"in_spec": "Right on the lines. They've left you a tip.",
 			"off_spec": "It's a bit off the lines, but it's cold. They'll still drink it.",
-			"closed": "The hatch is shut. Catch me at the next stop.",
+			"closed": "The hatch is shut. Catch me at another stop.",
 			"far": "Come a bit closer, love. I can't reach that far.",
 			"busy": "One cup at a time, love.",
 			"welcome": "Hello, love. What can I get you?"
@@ -224,7 +224,7 @@
 				"id": "roz",
 				"name": "Roz Tandy",
 				"lines": [
-					"A big one, please, Maple. I've been digging all morning.",
+					"A big one, please, Maple. I've been digging since I got up.",
 					"Something cold, and lots of it. My boots are full of water."
 				],
 				"thanks": [
@@ -257,7 +257,7 @@
 				"name": "Rick Stewart",
 				"lines": [
 					"Just a cold one, thanks. I'm taking it for a walk by the river.",
-					"Whatever's coldest, please. I've been fixing the pump all morning."
+					"Whatever's coldest, please. I've been fixing the pump since I got up."
 				],
 				"thanks": [
 					"That's just right. Thank you.",
