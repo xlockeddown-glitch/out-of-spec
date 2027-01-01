@@ -86,7 +86,7 @@ func test_endpoints_and_distances() -> String:
 		"bench": [BuyingMeter.BENCH_AT + Vector2(1.1, 0.7), PathNetwork.node_at("tunnel_exit")],
 		"cistern": [Vector2(-13.6, 4), Vector2(-12.9, 13.2)],
 		"stall": [Vector2(16, 0.4), StationLayout.FIELD_CAL_PAD + Vector2.UP * 2],
-		"airlock": [Vector2(13.5, 13), LandMeasure.AIRLOCK + Vector2(0.3, 1.0)],
+		"airlock": [Vector2(20, 15.7), LandMeasure.AIRLOCK + Vector2(0.5, 1.3)],
 	}
 	var roads: Array[Array] = PathNetwork.lines()
 	var before: Array = roads.duplicate(true)

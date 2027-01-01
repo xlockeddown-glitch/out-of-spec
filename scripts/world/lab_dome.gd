@@ -16,11 +16,11 @@ const TOP_M: float = 9.9
 const PORCH_AT := Vector2(24.365, 13.081)
 const PORCH_HALF := Vector2(2.21, 1.17)
 const PORCH_TURN: float = -PI * 0.25
-## A cell this close to a wall can't be built on or dug.
+## A cell this close to a wall can't be built on.
 const CLEAR_M: float = 0.3
 const KEEP: String = "The dome stands here. Pick a spot a little farther away."
 const KEEP_TREE: String = "Keep the jar tree clear."
-const CLEARED: String = "COLONY WORKS: The lab dome is bigger now. What you had built where its new wall stands is back in your stock, paid in full, and the holes there are filled in."
+const CLEARED: String = "COLONY WORKS: The lab dome is bigger now. What you had built where its new wall stands is back in your stock, paid in full."
 const MOVED: String = "COLONY WORKS: The lab dome is bigger now, so we moved what was parked beside it out of the way."
 
 static var _cells: Dictionary[Vector2i, bool] = {}

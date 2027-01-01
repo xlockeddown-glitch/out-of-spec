@@ -141,24 +141,22 @@ static func _settle_circus(gs: Node) -> int:
 	return built + filled + moved + _move_pockets(gs, mine)
 
 
-## The lab dome grew (slice 1239), over ground that was free before.
+## The lab dome grew (slice 1239), over ground that was free before. Nothing can be dug or laid in
+## stone this near the farm, so there are no holes, walls or ore there. What is built on the new spot
+## of the gnats' tree stays: they take their other tree.
 static func _settle_dome(gs: Node) -> int:
 	var mine: Callable = LabDome.on_footprint
-	var built: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false)
-	# The gnats' tree moved as well. What is built on its new spot stays: they take their other tree.
-	var tree: Callable = func(cell: Vector2i) -> bool: return mine.call(cell) or cell == Terrain.cell_at(GameState.Gnats.TREE)
-	var filled: int = _fill_holes(gs, tree)
-	if built + filled > 0:
-		gs._lift_to_ground()
+	var built: int = _take_up_structures(gs, mine)
 	var moved: int = _move_well_rig(gs, mine)
-	for plan: PackedVector2Array in [LabDome.circle(), LabDome.porch()]:
+	# A hand inside the walls, so a rover parked up against them later on stays where it is.
+	for plan: PackedVector2Array in [LabDome.circle(-0.2), LabDome.porch(-0.2)]:
 		moved += _rovers_off(gs, plan, LabDome.DOOR) + _walkers_off(gs, plan)
 	if gs.is_inside_tree():
-		if built + filled > 0:
+		if built > 0:
 			gs.post_phone(LabDome.CLEARED)
 		if moved > 0:
 			gs.post_phone(LabDome.MOVED)
-	return built + filled + moved + _move_pockets(gs, tree)
+	return built + moved
 
 
 ## A well rig whose pad is under the dome goes to the nearest clear pad, with its work kept.

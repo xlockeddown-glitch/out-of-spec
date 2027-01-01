@@ -1,0 +1,162 @@
+extends RefCounted
+## The bigger lab dome (slice 1239): the scene, the numbers in LabDome and the ground round it agree,
+## and a farm saved before it grew loses nothing and traps nobody.
+
+const Farm: GDScript = preload("res://scripts/autoload/GameState.gd")
+const LAB: String = "WorldView/WorldViewport/World/Airlock"
+
+
+func _farm() -> Node:
+	var farm: Node = Farm.new()
+	farm.build_registry()
+	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	return farm
+
+
+## The parts of the scene read without running it.
+func _place(scene: Node, path: String) -> Transform3D:
+	var at: Node = scene
+	var out := Transform3D.IDENTITY
+	for part: String in path.split("/"):
+		at = at.get_node(part)
+		if at is Node3D:
+			out *= (at as Node3D).transform
+	return out
+
+
+func test_the_scene_matches_the_numbers() -> String:
+	var scene: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+	var why: String = ""
+	var door: Vector3 = _place(scene, LAB).origin
+	var dome: Transform3D = _place(scene, LAB + "/Lab/Body/Dome")
+	var porch: Transform3D = _place(scene, LAB + "/Lab/Body/Vestibule")
+	var can: CylinderShape3D = scene.get_node(LAB + "/Lab/Body/Dome").shape
+	var box: BoxShape3D = scene.get_node(LAB + "/Lab/Body/Vestibule").shape
+	if Vector2(door.x, door.z).distance_to(LabDome.DOOR) > 0.01:
+		why = "The door is at %s." % door
+	elif Vector2(dome.origin.x, dome.origin.z).distance_to(LabDome.CENTER) > 0.02 or not is_equal_approx(can.radius, LabDome.R):
+		why = "The round part is at %s, %s m." % [dome.origin, can.radius]
+	elif Vector2(porch.origin.x, porch.origin.z).distance_to(LabDome.PORCH_AT) > 0.02 or not Vector2(box.size.x, box.size.z).is_equal_approx(LabDome.PORCH_HALF * 2.0):
+		why = "The porch is at %s, %s." % [porch.origin, box.size]
+	elif absf(absf(Vector2(porch.basis.x.x, porch.basis.x.z).normalized().dot(Vector2.from_angle(LabDome.PORCH_TURN))) - 1.0) > 0.001:
+		why = "The porch is turned another way."
+	elif not is_equal_approx(scene.get_node(LAB + "/Lab").model_scale, 0.2 * LabDome.SCALE):
+		why = "The model is another size."
+	elif absf(StationLayout.site_at("cal_lab").x - LabDome.DOOR.x) > 0.01 or absf(float(DoorGrease.num("DOOR_X")) - LabDome.DOOR.x) > 0.01 or absf(float(DoorGrease.num("DOOR_Z")) - LabDome.DOOR.y) > 0.01:
+		why = "The map or Bram's door test has the old door."
+	# What stands beside it is not in it.
+	for path: String in ["Airlock/Lab/ChillerModel", "FieldCalPad/Tripod", "FieldCalPad/SignModel"]:
+		var at: Vector3 = _place(scene, "WorldView/WorldViewport/World/" + path).origin
+		if why == "" and (Vector2(at.x, at.z).distance_to(LabDome.CENTER) < LabDome.R + 0.3 or Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), LabDome.porch(0.4))):
+			why = "%s is in the wall, at %s." % [path, at]
+	scene.free()
+	return why
+
+
+func test_nothing_else_stands_in_it() -> String:
+	for world_seed: int in range(0, 40):
+		for id: StringName in FarmBoulders.ROCKS:
+			var at: Vector2 = FarmBoulders.position_of(id, world_seed)
+			var half: Vector2 = FarmBoulders.half_size(id)
+			if LabDome.CENTER.distance_to(LabDome.CENTER.clamp(at - half, at + half)) < LabDome.R:
+				return "%s is in it on farm %d." % [id, world_seed]
+	var spots: Array[Vector2] = [GameState.Gnats.TREE]
+	spots.append_array(CollapseCase.SPOTS)
+	for row: Array in MugTrays.POINTS:
+		spots.append_array(row)
+	for at: Vector2 in spots:
+		if Geometry2D.is_point_in_polygon(at, LabDome.circle(0.5)) or Geometry2D.is_point_in_polygon(at, LabDome.porch(0.5)):
+			return "%s is in it." % at
+	return ""
+
+
+func test_old_farms_keep_their_rocks_and_ore() -> String:
+	var old: Array[Vector4] = BiomeData.first_spots(0)
+	var now: Array[Vector4] = BiomeData.spots(0)
+	var changed: int = 0
+	for i: int in now.size():
+		if old[i] != now[i]:
+			changed += 1
+	if changed != 3 or not Vector4(18.5, 7, 5.5, 5.5) in old or not Vector4(21.5, 10.2, 2, 2) in old or not Vector4(20, 13, 1, 1) in old:
+		return "%d rows differ: the draws would move." % changed
+	return ""
+
+
+func test_no_building_or_digging_there() -> String:
+	var farm: Node = _farm()
+	var why: String = ""
+	for cell: Vector2i in LabDome.cells():
+		if Terrain.can_dig(cell):
+			why = "%s can be dug: a farm could have a hole, a wall or ore under the dome." % cell
+	var wall: Array[Vector2] = [LabDome.CENTER, LabDome.PORCH_AT, Vector2(19, 15), Vector2(25, 9), Vector2(23, 15)]
+	for at: Vector2 in wall:
+		var cell: Vector2i = Terrain.cell_at(at)
+		if Structures.bare_ground_problem(cell, 0) != LabDome.KEEP or farm.dig_problem(cell) == "":
+			why = "%s can be used." % at
+	for at: Vector2 in [Vector2(29, 11), Vector2(29, 13)]:
+		if LabDome.on_footprint(Terrain.cell_at(at)):
+			why = "%s is kept for no reason." % at
+	farm.free()
+	return why
+
+
+func test_an_old_farm_loses_nothing() -> String:
+	var farm: Node = _farm()
+	var stock: int = farm.stone
+	var credits: int = farm.credits
+	var crate: Dictionary = Structures.cost_of("storage_crate")
+	for at: Vector2 in [Vector2(19, 15), Vector2(25, 9), Vector2(29, 9)]:
+		farm.structures[Terrain.cell_at(at)] = {"kind": "storage_crate", "rot": 0, "day_built": 1, "wear": 0}
+	stock += int(crate.get("stone", 0)) * 2
+	credits += int(crate.get("credits", 0)) * 2
+	var why: String = ""
+	for i: int in 2:
+		why += farm.farm_from_dict(farm.farm_to_dict())
+		if farm.structures.size() != 1 or farm.stone != stock or farm.credits != credits:
+			why += "Load %d: %s left, stone %d of %d, credits %d of %d. " % [i, farm.structures.keys(), farm.stone, stock, farm.credits, credits]
+		if farm.phone_log.count(LabDome.CLEARED) != 1:
+			why += "Load %d: told %d times. " % [i, farm.phone_log.count(LabDome.CLEARED)]
+	farm.free()
+	return why
+
+
+func test_nobody_is_left_inside() -> String:
+	var farm: Node = _farm()
+	var why: String = ""
+	for at: Vector2 in [Vector2(20, 14.4), Vector2(25.2, 9.0), Vector2(24.4, 13.0), Vector2(22.6, 14.0)]:
+		farm.rover_transforms["player_1"] = Transform3D(Basis(Vector3.UP, 0.4), Vector3(at.x, 0.05, at.y))
+		CoopWalkers.out["player_1"] = [at.x, 0.0, at.y, 0.0, 0.0]
+		RiverSave.settle(farm)
+		var pose: Vector3 = farm.rover_transforms["player_1"].origin
+		var on_foot: Array = CoopWalkers.out["player_1"]
+		for now: Vector2 in [Vector2(pose.x, pose.z), Vector2(on_foot[0], on_foot[2])]:
+			if Geometry2D.is_point_in_polygon(now, LabDome.circle(0.2)) or Geometry2D.is_point_in_polygon(now, LabDome.porch(0.2)):
+				why += "%s is still in the wall at %s. " % [at, now]
+			elif now.distance_to(at) > 12.0:
+				why += "%s was sent far off to %s. " % [at, now]
+		var before: Transform3D = farm.rover_transforms["player_1"]
+		RiverSave.settle(farm)
+		if farm.rover_transforms["player_1"] != before:
+			why += "It moved twice. "
+	CoopWalkers.out.erase("player_1")
+	farm.free()
+	return why
+
+
+func test_a_well_rig_there_moves_with_its_work() -> String:
+	var farm: Node = _farm()
+	var cell0: Vector2i = Terrain.cell_at(Vector2(25, 9))
+	var site: Vector2 = WellRig.site_of(cell0)
+	farm.well_state = {"stage": "drill", "site": [site.x, site.y], "cell0": [cell0.x, cell0.y], "pipes": 2, "depth": 3}
+	var moved: int = RiverSave._move_well_rig(farm, LabDome.on_footprint)
+	var now := Vector2i(farm.well_state.cell0[0], farm.well_state.cell0[1])
+	var at := Vector2(farm.well_state.site[0], farm.well_state.site[1])
+	var why: String = ""
+	if moved != 1 or WellRig.pad_cells(now).any(LabDome.on_footprint) or at != WellRig.site_of(now):
+		why = "The rig is at %s." % at
+	elif farm.well_state.pipes != 2 or farm.well_state.depth != 3 or farm.well_state.stage != "drill":
+		why = "Its work is lost."
+	elif RiverSave._move_well_rig(farm, LabDome.on_footprint) != 0:
+		why = "It moved twice."
+	farm.free()
+	return why

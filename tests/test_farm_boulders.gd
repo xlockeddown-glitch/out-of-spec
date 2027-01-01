@@ -26,7 +26,7 @@ func test_seed_changes_layout_and_reset_repeats_it() -> String:
 
 ## [PLACEHOLDER] Check the placement distances independently of the sampler.
 func test_clearance_across_seeds() -> String:
-	var boxes: Array[Vector4] = BiomeData.spots(0)
+	var boxes: Array[Vector4] = BiomeData.first_spots(0)
 	for box: Vector4 in FarmBoulders.ROCKS.values():
 		boxes.erase(box)
 	for world_seed: int in range(1, 13):

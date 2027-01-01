@@ -7,7 +7,7 @@ extends Node3D
 signal inspected(text: String)
 
 ## Where the table may stand, from the dome's door. The first place with nothing on it is used.
-const SPOTS: Array[Vector2] = [Vector2(4, 0), Vector2(4, -2), Vector2(4, 3), Vector2(-4, 3), Vector2(4, 5), Vector2(-4, 5), Vector2(0, 5), Vector2(6, 3), Vector2(-6, 3)]
+const SPOTS: Array[Vector2] = [Vector2(4, 1.5), Vector2(4, 3), Vector2(-4, 3), Vector2(4, 5), Vector2(-4, 5), Vector2(0, 5), Vector2(6, 3), Vector2(-6, 3)]
 const STANDS: Array[Vector3] = [Vector3(-1.45, 0, 0.1), Vector3(0, 0, -1.0), Vector3(1.45, 0, 0.1)]
 const ROOM_M: float = 1.7
 const SIGN_M: float = 2.75
