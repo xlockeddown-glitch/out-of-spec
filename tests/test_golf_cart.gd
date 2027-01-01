@@ -181,9 +181,11 @@ func test_work_from_seat() -> String:
 	for play: Array in [[&"land_long_jump", [0, 800, true]], [&"sit_seesaw", [0]], [&"push_seesaw", [1, true]], [&"leave_seesaw", []]]:
 		if w.session.commands.execute(PAL, play[0], play[1]) != GolfCart.OUT:
 			return net._end_with("Played on a moon from the driver seat.")
+	if w.session.commands.execute(PAL, &"lab_visit_step", ["take", 1, 0, "left"]).get("reason") != GolfCart.OUT:
+		return net._end_with("Took a clipboard from the driver seat.")
 	if w.session.commands.execute(PAL, &"circus_enter", []).get("reason") != GolfCart.OUT:
 		return net._end_with("Entering the circus tank from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 426:
+	if CoopWalkers.ON_FOOT.size() != 427:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:
