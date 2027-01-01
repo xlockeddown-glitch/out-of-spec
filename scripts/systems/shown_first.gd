@@ -3,7 +3,7 @@ extends RefCounted
 ## The small games on the farm come one at a time. Somebody visits, stands next to the first spot of a
 ## game and shows how it goes, and from the next morning on its spots take turns with the others.
 ## Every morning the host deals which spots are out that day. Words and numbers: data/small_games.json.
-## A farm with no entry has every spot out. That is what old saves are until they are opened.
+## A farm with no entry has every spot out. That is what an old save is until its first new morning.
 
 const PATH: String = "res://data/small_games.json"
 ## Saved and synced inside gem_state, because SAVED_LATER may not grow.
@@ -146,17 +146,16 @@ static func begin(farm: Node) -> void:
 		"from": day - int(GemOrders.data.duration), "day": day, "out": {}})
 
 
-## When a save is opened. An old one keeps each game anybody on it has played, and today's spots stay.
+## When a save is opened. An old one stays as it is for the rest of the day, and dawn() reads what it played.
 static func mend(farm: Node) -> void:
 	var day: int = GameClock.get_day_index()
 	var now: Dictionary = entry(farm)
 	if now.is_empty():
-		_keep(farm, {"known": _played(farm, day), "last": {}, "open": {}, "next": day + 1, "from": day + 1, "day": day, "out": {}})
 		return
 	# A date that hasn't come yet is damage, and waiting for it would leave the farm without games.
 	now = now.duplicate(true)
 	if now.day > day:
-		now.day = -1
+		now.day = 0
 	now.next = mini(now.next, day + int(data.gap_days))
 	now.from = mini(now.from, day + 1)
 	for game: String in now.known:
@@ -200,8 +199,11 @@ static func notice(farm: Node) -> void:
 	_keep(farm, now)
 
 
+## The first morning of an old save: it knows each game anybody on it played up to last night.
 static func dawn(farm: Node, day: int) -> void:
-	if entry(farm).is_empty() or entry(farm).day >= day:
+	if entry(farm).is_empty():
+		_keep(farm, {"known": _played(farm, day - 1), "last": {}, "open": {}, "next": day, "from": day, "day": day - 1, "out": {}})
+	if entry(farm).day >= day:
 		return
 	var now: Dictionary = entry(farm).duplicate(true)
 	# A place written down before the deal was looked for while nothing was out.
@@ -359,10 +361,11 @@ static func mended(saved: Variant) -> Dictionary:
 			var slots: Array = range(TodaySpots.GAMES[game][0].COUNT).filter(func(slot: int) -> bool: return slot in was[game])
 			if not slots.is_empty():
 				spots[game] = slots
-	var dated: bool = saved.get("day") is int and was is Dictionary
+	# Without a day that can be right, the spots are dealt again as on a new morning.
+	var dated: bool = saved.get("day") is int and saved.day >= 0 and saved.day <= BurrowCase.MAX_DAY and was is Dictionary
 	return {"known": _days(saved.known, is_game), "last": _days(saved.get("last"), is_game),
 		"open": _days(saved.get("open"), is_visit), "next": saved.next if saved.get("next") is int else 0,
-		"from": saved.from if saved.get("from") is int else 0, "day": saved.day if dated else -1, "out": spots}
+		"from": saved.from if saved.get("from") is int else 0, "day": saved.day if dated else 0, "out": spots}
 
 
 static func _days(saved: Variant, fits: Callable) -> Dictionary:

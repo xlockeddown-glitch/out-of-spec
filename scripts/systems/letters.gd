@@ -29,6 +29,7 @@ const PEOPLE: Dictionary[String, String] = {
 	"TAMSIN": "Tamsin", "FERRO": "Ferro", "POSY": "Posy", "DOV": "Dov", "QUADE": "Quade", "AGGIE": "Aggie", "WENDELL": "Wendell", "LINTEL": "Lintel", "DADO": "Dado",
 	"JUNIPER": "Juniper", "PHILIPPA": "Philippa", "BERTRAM": "Bertram", "HUSH": "Hush", "BUNTING": "Bunting", "FIZZ": "Fizz", "GUS": "Gus", "OTTO": "Otto", "PRU": "Pru",
 	"ODILE": "Odile", "ODILE BRACK": "Odile", "TADDY MARROW": "Taddy Marrow", "HESTER": "Hester", "ZAZA": "Nonna Zaza", "NETTIE": "Nettie", "ILSE": "Ilse", "NOOR": "Noor", "DESMOND": "Desmond",
+	"IMOGEN": "Imogen", "WINIFRED": "Winifred", "ALF": "Alf",
 	"VOICE ON THE TAG'S EXTENSION": "Unknown voice",
 }
 ## These also send receipts, so theirs counts only where it is a quest's.

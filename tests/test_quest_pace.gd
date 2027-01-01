@@ -35,12 +35,19 @@ func _to_day(farm: GameStateScript, day: int) -> void:
 		_morning(farm)
 
 
+## The open quests, without the one of whoever is showing a small game (_visits).
 func _open(farm: GameStateScript) -> Array[String]:
 	var out: Array[String] = []
 	for id: String in farm.quest_state:
-		if int(farm.quest_state[id]["done"]) < 0:
+		if int(farm.quest_state[id]["done"]) < 0 and ShownFirst.visit(id).is_empty():
 			out.append(id)
 	return out
+
+
+## The open quests of visitors who show a small game. They are side quests with a pace of their own
+## (ShownFirst): one visitor at a time, beside what the morning brings.
+func _visits(farm: GameStateScript) -> Array:
+	return farm.quest_state.keys().filter(func(id: String) -> bool: return int(farm.quest_state[id]["done"]) < 0 and not ShownFirst.visit(id).is_empty())
 
 
 ## The farm's quests that came this morning and still ask for something.
@@ -117,6 +124,8 @@ func test_a_farm_where_nobody_does_anything() -> String:
 				return "Day %d brought %s." % [day, _fresh(farm)]
 			if day == 2 and _fresh(farm) != (["first_calibration", "warmly_dispatch"] as Array[String]):
 				return "Day 2 brought %s." % [_fresh(farm)]
+			if _visits(farm) != ["ilses_stone"]:
+				return "On day %d these visitors wait: %s." % [day, _visits(farm)]
 			for id: String in before:
 				if not farm.quest_state.has(id):
 					return "%s was taken away on day %d." % [id, day]
