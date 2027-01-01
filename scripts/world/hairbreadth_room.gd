@@ -270,6 +270,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Scenery"
 	var art := Art.new()
+	art.still = true
 	_ground(art, area)
 	_cliffs(art)
 	_houses(art)
@@ -277,7 +278,6 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	_gardens(art, area)
 	BrickRow.scenery(art)
 	PictureWall.scenery(art)
-	art.trim()
 	var solid := MeshInstance3D.new()
 	solid.name = "Solid"
 	solid.mesh = art.mesh()
