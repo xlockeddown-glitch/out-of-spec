@@ -38,18 +38,18 @@ var _route_note: Label
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	_shell = DomeShell.new(self, "LOOM", DomeShell.WIDE)
-	var rovers: VBoxContainer = DomeShell.card(_shell.body)
-	_route_note = _headed(rovers, "ROVERS")
+	_shell = DomeShell.new(self, "LOOM", DomeShell.WIDE, &"wheel", PaperTheme.PEACH)
+	var rovers: VBoxContainer = DomeShell.card(_shell.body, PaperTheme.PEACH)
+	_route_note = _headed(rovers, "ROVERS", &"wheel", PaperTheme.PEACH)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 8)
 	rovers.add_child(_rows)
-	var benches: VBoxContainer = DomeShell.card(_shell.body)
-	_bench_note = _headed(benches, "BENCHES")
+	var benches: VBoxContainer = DomeShell.card(_shell.body, PaperTheme.BLUE)
+	_bench_note = _headed(benches, "BENCHES", &"balance", PaperTheme.BLUE)
 	_bench_rows = _shell.list(benches, 0.18, 260.0)
 	_robots_button = DomeShell.key("PROGRAM ROBOTS")
 	_robots_button.pressed.connect(_open_robots)
-	DomeShell.card(_shell.body).add_child(DomeShell.row(DomeShell.head("ROBOTS"), [_robots_button]))
+	DomeShell.card(_shell.body, PaperTheme.HONEY).add_child(DomeShell.row(DomeShell.head("ROBOTS", &"wrench", PaperTheme.HONEY), [_robots_button]))
 	_close_button = _shell.close
 	_close_button.pressed.connect(hide)
 	GameState.routes_changed.connect(_on_routes_changed)
@@ -63,10 +63,10 @@ func _ready() -> void:
 
 
 ## A card's heading with its note beside it: on a low screen there is no line to spare under the rows.
-func _headed(card: VBoxContainer, heading: String) -> Label:
-	var title: Label = DomeShell.head(heading)
+func _headed(card: VBoxContainer, heading: String, picture: StringName, color: Color) -> Label:
+	var title: Label = DomeShell.head(heading, picture, color)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	var note: Label = ScopeTheme.label("", ScopeTheme.AMBER, 16)
+	var note: Label = ScopeTheme.label("", PaperTheme.WARN, 16)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 16)
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -94,7 +94,7 @@ func open() -> void:
 	for id: String in _rover_ids():
 		if _rows.get_child_count() > 0:
 			_rows.add_child(HSeparator.new())
-		_status_labels[id] = ScopeTheme.label("", ScopeTheme.INK, 18)
+		_status_labels[id] = ScopeTheme.label("", PaperTheme.INK, 18)
 		_status_chips[id] = DomeShell.chip("", DomeShell.OFF)
 		var drive: Button = DomeShell.primary(DomeShell.key("DRIVE"))
 		drive.custom_minimum_size.x = KEY_WIDE
@@ -262,7 +262,7 @@ func _rebuild_benches() -> void:
 	_bench_labels.clear()
 	_bench_chips.clear()
 	for id: String in bench_instrument_ids():
-		_bench_labels[id] = ScopeTheme.label("", ScopeTheme.INK, 18)
+		_bench_labels[id] = ScopeTheme.label("", PaperTheme.INK, 18)
 		_bench_chips[id] = DomeShell.chip("", DomeShell.OFF)
 		var btn: Button = DomeShell.key("CALIBRATE")
 		btn.custom_minimum_size.x = KEY_WIDE
@@ -353,7 +353,7 @@ func _add_route_controls(id: String) -> void:
 		stops_row.add_child(btn)
 		per_stop[stop_id] = btn
 	_stop_buttons[id] = per_stop
-	_route_draft_labels[id] = ScopeTheme.label("", ScopeTheme.INK_MUTED, 16)
+	_route_draft_labels[id] = ScopeTheme.label("", PaperTheme.MUTED, 16)
 	_route_start_buttons[id] = DomeShell.key("START")
 	_route_start_buttons[id].pressed.connect(_start_route.bind(id))
 	_route_clear_buttons[id] = DomeShell.key("CLEAR")

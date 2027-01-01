@@ -6,10 +6,12 @@ extends Control
 ## The phone fills the screen from this fraction of its width (field_phone_hud.tscn).
 const PHONE_LEFT_ANCHOR: float = FieldPhoneHUD.LEFT_ANCHOR
 const Setup: GDScript = preload("res://scripts/ui/tractor_setup_ui.gd")
-const TEAL: Color = ScopeTheme.TEAL
-const AMBER: Color = ScopeTheme.AMBER
-const TEXT: Color = ScopeTheme.INK
-const DIM: Color = ScopeTheme.INK_MUTED
+const TEAL: Color = PaperTheme.GOOD
+const AMBER: Color = PaperTheme.WARN
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
+## The robots' cards take these in turn.
+const PASTELS: Array[Color] = [PaperTheme.MINT, PaperTheme.LILAC, PaperTheme.PEACH, PaperTheme.BLUE, PaperTheme.GREEN]
 
 ## The Loom uses the same card editor without the bay controls.
 var cards_only: bool = false
@@ -27,6 +29,8 @@ var _shell: DomeShell
 var _rows: VBoxContainer
 ## The card that is being filled: one for ordering, one for each robot.
 var _card: VBoxContainer
+## Its pastel.
+var _color: Color = PaperTheme.HONEY
 var _result: Label
 var _close_button: Button
 var _keyboard: PadKeyboard
@@ -42,7 +46,7 @@ var _typed: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	_shell = DomeShell.new(self, "ROBOTS", DomeShell.WIDE)
+	_shell = DomeShell.new(self, "ROBOTS", DomeShell.WIDE, &"wrench", PaperTheme.HONEY)
 	# Centered in the area left of the phone, not the whole screen.
 	GameSettings.bus().phone_changed.connect(_stay_beside_phone)
 	_stay_beside_phone()
@@ -143,21 +147,27 @@ func _build_rows() -> void:
 		for key: Variant in GameState.robots:
 			var id: String = str(key)
 			if GameState.robots[key]["state"] == "released":
-				_card = DomeShell.card(_rows)
+				_next_card()
 				_add_head(GameState.robot_display_name(id), id)
 				_add_card_rows(id)
 		if _rows.get_child_count() == 0:
 			_rows.add_child(ScopeTheme.label("You have no released robots yet.", DIM, 18))
 		return
-	_card = DomeShell.card(_rows)
-	_funds = ScopeTheme.label("You have %s CR, %s crystal ore and %s silk." % [SP811.integer(GameState.credits),
-		SP811.integer(GameState.crystal_ore), GameState.spool_count_text()], TEXT, 20)
+	_card = DomeShell.card(_rows, PaperTheme.HONEY)
+	_funds = DomeShell.words("You have %s CR, %s crystal ore and %s silk." % [SP811.integer(GameState.credits),
+		SP811.integer(GameState.crystal_ore), GameState.spool_count_text()], &"coin", PaperTheme.HONEY)
 	_card.add_child(_funds)
 	for frame: Dictionary in DataManager.get_records(&"robots", "frames"):
 		_card.add_child(_order_row(frame))
 	for id: Variant in GameState.robots:
-		_card = DomeShell.card(_rows)
+		_next_card()
 		_add_robot_rows(str(id))
+
+
+## The next robot's card, in the next pastel.
+func _next_card() -> void:
+	_color = PASTELS[_rows.get_child_count() % PASTELS.size()]
+	_card = DomeShell.card(_rows, _color)
 
 
 ## A robot's name with its state: the words of the line and a chip.
@@ -175,7 +185,7 @@ func _add_head(text: String, id: String) -> void:
 				state = DomeShell.chip("RELEASED", DomeShell.GOOD)
 		_:
 			state = DomeShell.chip("COMMISSIONING", DomeShell.CARE)
-	_card.add_child(DomeShell.row(ScopeTheme.label(text, TEXT, 22), [state]))
+	_card.add_child(DomeShell.row(DomeShell.words(text, &"wrench", _color, 22), [state]))
 
 
 func _order_row(frame: Dictionary) -> Button:
@@ -215,7 +225,7 @@ func _add_robot_rows(id: String) -> void:
 
 func _add_joint_rows(id: String) -> void:
 	var grade: String = GameState.robot_grade(id)
-	_card.add_child(ScopeTheme.label("Grade: " + grade, MinigameScore.grade_color(grade), 20))
+	_card.add_child(ScopeTheme.label("Grade: " + grade, PaperTheme.ink_of(MinigameScore.grade_color(grade)), 20))
 	var chance: String = GameState.robots[id].get("overhaul", "")
 	if grade != MinigameScore.RARE and chance != "used":
 		var buy: bool = grade != MinigameScore.UNGRADED and chance != "pending"
@@ -388,7 +398,7 @@ func _add_card_rows(id: String) -> void:
 		for text: String in ReviewPlan.panel_lines(GameState.robots[id]):
 			_card.add_child(ScopeTheme.label(text, TEXT, 18))
 	var card_keys: Array[String] = _card_keys(cards)
-	_card.add_child(DomeShell.row(DomeShell.head("JOB CARDS"), [DomeShell.chip("%s OF %s IN USE" % [
+	_card.add_child(DomeShell.row(DomeShell.head("JOB CARDS", &"paper", _color), [DomeShell.chip("%s OF %s IN USE" % [
 		SP811.integer(cards.size()), SP811.integer(GameState.robot_card_slots())], DomeShell.GOOD if not cards.is_empty() else DomeShell.OFF)]))
 	for i: int in cards.size():
 		var kind: String = GameState.robot_card_kind(cards[i])

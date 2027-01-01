@@ -21,10 +21,10 @@ func test_a_spool_leaves_no_old_skin() -> String:
 	return "" if not ready_skin and not left else "Silk never comes with an old skin."
 
 
-func test_the_ready_line_tells_the_player_to_click_the_tank() -> String:
+func test_the_ready_line_tells_the_player_to_take_it_from_the_tank() -> String:
 	var line: String = GameStateScript._molt_line(1.0, GameStateScript.MoltStage.MOLTED, "")
-	if not line.begins_with("SILK READY") or not line.contains("click the tank"):
-		return "The ready line must tell the player to click the tank, got: " + line
+	if not line.begins_with("SILK READY") or not line.contains("take it from the tank"):
+		return "The ready line must tell the player to take it from the tank, got: " + line
 	for progress: float in [0.0, 0.5, 0.9]:
 		line = GameStateScript._molt_line(progress, GameStateScript._molt_stage_at(progress), "")
 		if line.to_upper().contains("MOLT") or not line.begins_with("WEBBING"):

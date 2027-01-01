@@ -383,7 +383,7 @@ func _grown_phone(size: float, credibility: String) -> FieldPhoneHUD:
 	hud.set_credibility("ACCREDITED", credibility, "level 59")
 	hud.set_exposure("DRIFT: IN SPEC. Unverified dependence: 0 %")
 	hud.set_gauge_set("GAUGE SET 11/81, worst piece grade 1")
-	hud.set_molt("MOLTED: optical silk spool ready, click the tank")
+	hud.set_molt("MOLTED: optical silk spool ready, take it from the tank")
 	hud.set_loom("")
 	hud._pinned_label.text = "PINNED: Terracotta Knee - Wrap the steering encoder"
 	hud._pinned_label.show()

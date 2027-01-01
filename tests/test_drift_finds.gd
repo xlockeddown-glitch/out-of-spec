@@ -99,7 +99,7 @@ func test_the_host_gives_each_lump_once() -> String:
 		var deal := DriftFinds.deal(77, BELT, DAY)
 		var words: Dictionary = DataManager.get_value(DriftFinds.TABLE, "words")
 		for bad: Array in [["asteroid_belt:0", DAY - 1], ["asteroid_belt:0", DAY + 1], ["asteroid_belt:8", DAY], ["asteroid_belt:-1", DAY],
-				["asteroid_belt", DAY], ["phobos:0", DAY], ["", DAY], ["asteroid_belt:0:1", DAY]]:
+				["asteroid_belt", DAY], ["ceres:0", DAY], ["", DAY], ["asteroid_belt:0:1", DAY]]:
 			if farm.grab_drifter(bad[0], bad[1], ME) != words.moved:
 				return "%s was there to grab." % [bad]
 		for away: Callable in [func() -> void: farm.player_places[ME] = ["farm", 0], func() -> void: farm.player_places[ME] = [BELT, 1],
@@ -109,6 +109,8 @@ func test_the_host_gives_each_lump_once() -> String:
 				return "Grabbed from somewhere else."
 			farm.player_places[ME] = [BELT, 0]
 			farm.shuttle_trips[ME] = _trip()
+		if farm.grab_drifter("phobos:0", DAY, ME) != words.closer:
+			return "Grabbed from the next station."
 		if not farm.belt_finds_taken.is_empty() or farm.skill_xp("scavenging", ME) != 0:
 			return "A refusal left something behind."
 		var xp: int = 0
@@ -184,7 +186,13 @@ func test_it_saves_and_old_or_broken_saves_are_told_apart() -> String:
 ## Where each place with small finds is.
 const SCENES: Dictionary[String, String] = {
 	BELT: SceneSwitcher.BELT_SCENE, Shuttle.OUTER_MOONS: SceneSwitcher.MOON_HUB_SCENE, Shuttle.HULLABALOO: SceneSwitcher.HULLABALOO_SCENE,
+	Shuttle.PHOBOS: SceneSwitcher.PHOBOS_SCENE, Shuttle.DEIMOS: SceneSwitcher.DEIMOS_SCENE,
 }
+
+
+## The finds of a hub. Those of the two moons of Mars have another name, for a claim at the belt is built on the same class.
+func _field(hub: PhobosHub) -> DriftField:
+	return hub.finds if hub.finds != null else hub.get("drift")
 
 
 ## Runs `body(hub)` with this player at the belt outpost, Frostline or Hullabaloo, and puts everything back.
@@ -205,7 +213,8 @@ func _on(body: Callable, world_seed: int = GameState.world_seed, place: String =
 		var hub := (load(SCENES[place]) as PackedScene).instantiate() as PhobosHub
 		hub.change_scene = func(_path: String) -> void: pass
 		_tree().root.add_child(hub)
-		(hub.get("drift") as DriftField).set_process(false)
+		if _field(hub) != null:
+			_field(hub).set_process(false)
 		var said: String = await body.call(hub)
 		hub.free()
 		return said)
@@ -236,6 +245,8 @@ func _press(pad: bool = false) -> void:
 func _stand_by(hub: PhobosHub, at: Vector3, off: Vector3) -> void:
 	hub.walker.global_position = at + off
 	hub.walker.velocity = Vector3.ZERO
+	# The mouse lies in a corner of the window, and something there may be one to click on.
+	Clickable.hovered = null
 
 
 func _run(drift: DriftField, seconds: float) -> void:
@@ -249,7 +260,7 @@ func test_lumps_float_where_one_can_walk() -> String:
 
 
 func _check_spots(hub: PhobosHub, many: int) -> String:
-	var drift: DriftField = hub.get("drift")
+	var drift := _field(hub)
 	var place := drift.place
 	await _tree().physics_frame
 	await _tree().physics_frame
@@ -303,9 +314,9 @@ func _check_trail(place: String) -> String:
 	var trails: Array[Array] = []
 	var homes: Dictionary = {}
 	for day: int in [DAY, DAY + 1, DAY + 9]:
-		var problem: String = await _on(func(hub: BeltHub) -> String:
+		var problem: String = await _on(func(hub: PhobosHub) -> String:
 			trails.append(hub.get_node("ZoneTrail").get_meta(ZoneTrail.PLACED_META))
-			homes[hub.drift.lumps[0].home] = true
+			homes[_field(hub).lumps[0].home] = true
 			return "", 4242, place, day)
 		if problem != "":
 			return problem
@@ -337,7 +348,8 @@ func test_one_can_walk_to_every_lump_of_every_day() -> String:
 		return await _check_walk(hub))
 
 
-func _check_walk(hub: BeltHub) -> String:
+func _check_walk(hub: PhobosHub, from: Vector3 = BeltHub.DOCK_ARRIVE_AT) -> String:
+	var drift := _field(hub)
 	await _tree().physics_frame
 	await _tree().physics_frame
 	var space := hub.get_world_3d().direct_space_state
@@ -346,11 +358,11 @@ func _check_walk(hub: BeltHub) -> String:
 	ask.shape.radius = 0.4
 	ask.collision_mask = 1
 	ask.exclude = [hub.walker.get_rid()]
-	for lump: DriftField.Lump in hub.drift.lumps: # today's own solid ones are not in the way of another day's
+	for lump: DriftField.Lump in drift.lumps: # today's own solid ones are not in the way of another day's
 		var solid := lump.root.get_node_or_null("Solid") as CollisionObject3D
 		if solid != null:
 			ask.exclude = ask.exclude + [solid.get_rid()]
-	var start := Vector2i(roundi(BeltHub.DOCK_ARRIVE_AT.x * 2.0), roundi(BeltHub.DOCK_ARRIVE_AT.z * 2.0))
+	var start := Vector2i(roundi(from.x * 2.0), roundi(from.z * 2.0))
 	var seen: Dictionary[Vector2i, bool] = { start: true }
 	var open: Array[Vector2i] = [start]
 	while not open.is_empty():
@@ -369,17 +381,61 @@ func _check_walk(hub: BeltHub) -> String:
 			open.append(next)
 	if seen.size() < 2000:
 		return "There is too little room to walk: %d cells." % seen.size()
-	var free := hub.free_ground()
+	var free := drift.free_ground()
 	var bad: Dictionary = {}
 	for world_seed: int in [1, 77, 40312, 9000001]:
 		for day: int in 120:
-			for at: Vector2 in DriftFinds.spots(world_seed, hub.drift.place, day, DriftField.FIELD_M, DriftField.APART_M, free):
+			for at: Vector2 in DriftFinds.spots(world_seed, drift.place, day, drift._field_m(), DriftField.APART_M, free):
 				var middle := Vector2i(roundi(at.x * 2.0), roundi(at.y * 2.0))
 				# Room all round it: the cell it is on, and the ones a meter off on every side.
 				for off: Vector2i in [Vector2i.ZERO, Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
 					if not seen.has(middle + off):
 						bad[at] = true
 	return "" if bad.is_empty() else "%d places can't be walked to, or stand in a wall or over the edge: %s" % [bad.size(), str(bad.keys().slice(0, 12))]
+
+
+## Billboards, arches and signs are not solid, so what one of them hides is only found by looking at the models themselves.
+func _check_seen(hub: PhobosHub, least: int) -> String:
+	var drift := _field(hub)
+	var faces := PackedVector3Array()
+	for mesh: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
+		if mesh.mesh == null:
+			continue
+		var box := mesh.global_transform * mesh.get_aabb()
+		if (drift.is_ancestor_of(mesh) and not drift._rack.is_ancestor_of(mesh)) or hub.walker.is_ancestor_of(mesh) or not mesh.is_visible_in_tree() \
+				or box.end.y < 1.3 or box.size.x > 50.0 or box.position.length() > 70.0:
+			continue
+		faces.append_array(mesh.global_transform * mesh.mesh.get_faces())
+	if faces.size() < 10000:
+		return "Only %d corners were looked at." % faces.size()
+	var body := StaticBody3D.new()
+	body.collision_layer = 1 << 20
+	var solid := CollisionShape3D.new()
+	solid.shape = ConcavePolygonShape3D.new()
+	solid.shape.backface_collision = true
+	solid.shape.set_faces(faces)
+	body.add_child(solid)
+	hub.add_child(body)
+	await _tree().physics_frame
+	await _tree().physics_frame
+	var space := hub.get_world_3d().direct_space_state
+	var camera := hub.get_viewport().get_camera_3d().global_basis
+	var free := drift.free_ground()
+	var bad: Array[String] = []
+	var looked: int = 0
+	for x: int in range(-56, 57):
+		for z: int in range(-56, 57):
+			var at := Vector2(x, z) * 0.5
+			if not free.call(at):
+				continue
+			looked += 1
+			var hidden: int = 0
+			for off: float in [-0.4, 0.0, 0.4]:
+				var from := Vector3(at.x, 1.1, at.y) + camera.x * off
+				hidden += int(not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + camera.z * 60.0, 1 << 20)).is_empty())
+			if hidden > 1:
+				bad.append("%.1f, %.1f" % [at.x, at.y])
+	return "" if bad.is_empty() and looked > least else "%d of %d are hidden: %s" % [bad.size(), looked, "; ".join(bad.slice(0, 200))]
 
 
 func test_a_lump_is_grabbed_with_the_key_the_pad_and_a_finger() -> String:
@@ -486,14 +542,14 @@ func test_the_rack_stands_clear_of_pits_rocks_and_props() -> String:
 
 ## What stands in the rack or right against it, or "" for nothing.
 func _stands_in_rack(hub: PhobosHub) -> String:
-	var rack: Node3D = (hub.get("drift") as DriftField)._rack
+	var rack: Node3D = _field(hub)._rack
 	var frame: MeshInstance3D = rack.get_node("Frame")
 	var box := (frame.global_transform * frame.get_aabb()).grow(0.2)
 	var looked: int = 0
 	for mesh: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
 		var other := mesh.global_transform * mesh.get_aabb()
 		# The ground reaches under everything, and the sky is round everything.
-		if rack.is_ancestor_of(mesh) or hub.walker.is_ancestor_of(mesh) or other.end.y < 0.25 or other.size.x > 20.0:
+		if rack.is_ancestor_of(mesh) or mesh.get_viewport() != hub.get_viewport() or hub.camera.is_ancestor_of(mesh) or hub.walker.is_ancestor_of(mesh) or other.end.y < 0.25 or other.size.x > 20.0:
 			continue
 		looked += 1
 		if not box.intersects(other):

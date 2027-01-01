@@ -247,8 +247,8 @@ func _groups() -> String:
 			return "Strip and level bar should match " + group
 		if _contrast(heading.get_theme_color(&"font_color"), _face(_view._scroll.get_parent() as Control).bg_color) < 4.5:
 			return "Dim group heading for " + group
-		for child: Node in card.get_child(0).get_children():
-			if child is Label and _contrast(child.get_theme_color(&"font_color"), _face(card).bg_color) < 4.5:
+		for child: Node in card.find_children("*", "Label", true, false):
+			if _contrast(child.get_theme_color(&"font_color"), _face(card).bg_color) < 4.5:
 				return "Dim skill text on " + id
 	if seen.size() != 6:
 		return "Expected six groups."
