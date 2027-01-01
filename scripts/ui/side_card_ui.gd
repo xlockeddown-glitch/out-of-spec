@@ -19,6 +19,8 @@ var _aside := false  # _again leaves this quest, so focus waits on Close instead
 var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
+## Why the last answer was wrong, on the pages that show that at the top.
+var _reason: String = ""
 var _shown: Array = []
 var _notice: String = ""  # The card's own note, so a stale one can be dropped.
 var _said: Array = []  # The lines this page shows, as printed.
@@ -333,6 +335,12 @@ func _refresh() -> void:
 	elif _gauge:
 		_gauge.free()
 		_gauge = null
+	# A new reason stands at the top of Nettie's pages, so go up to it.
+	var reason: String = card.get("explanation", "") if TryoutCorner.PICTURES.has(quest) else ""
+	var go_up: bool = reason not in ["", _reason]
+	_reason = reason
+	if go_up:
+		_scroll.set_deferred("scroll_vertical", 0)
 	var choices: Dictionary = card.get("choices", {})
 	if card.get("core", false):
 		if _shown.is_empty():
@@ -375,7 +383,7 @@ func _refresh() -> void:
 	var same_page: bool = not _shown.is_empty() and _shown[0] == row.stage
 	var held: Control = get_viewport().gui_get_focus_owner() if same_page else null
 	var held_text: String = (held as Button).text if held is Button else ""
-	var held_scroll: int = _scroll.scroll_vertical
+	var held_scroll: int = 0 if go_up else _scroll.scroll_vertical
 	if not _shown.is_empty():
 		# A friend can advance the card while our last hint is still visible.
 		if _shown[0] != row.stage:

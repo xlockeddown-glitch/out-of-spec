@@ -20,7 +20,7 @@ const SLIPS: Array[int] = [256, 512]
 const STEPS: Dictionary[String, Array] = {"": ["talk", "first"], "loose": ["open", "second"], "hooks": ["play", "home"]}
 ## Heaps of dust the beetles have swept together, and which beetle sweeps round which.
 const HEAPS: Array[Vector2] = [Vector2(6.3, 25.9), Vector2(9.5, 35.5), Vector2(2.5, 30.0),
-	Vector2(-39.5, -55.0), Vector2(6.5, -47.0), Vector2(-9.5, 88.5), Vector2(90.0, 23.0)]
+	Vector2(-39.5, -55.0), Vector2(2.6, -42.0), Vector2(-9.5, 88.5), Vector2(90.0, 23.0)]
 const SQUARE_HEAPS: int = 3
 const AT_THE_SQUARE: int = 15
 const EACH_PLAZA: int = 3
@@ -169,6 +169,9 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		if arg not in [0.0, 1.0, 2.0]:
 			return no
 		return line("mark_wrong_%d" % arg) if arg > 0.0 and row.found & SLIPS[int(arg) - 1] else ""
+	# A late catch is a number below nothing. It is no count, and it takes no time.
+	if arg < 0.0:
+		return no
 	return hint(arg) if row.found & HINT and row.value == arg else ""
 
 
@@ -260,7 +263,7 @@ static func card(row: Dictionary) -> Dictionary:
 			for i: int in SLIPS.size():
 				if row.found & SLIPS[i]:
 					page.explanation = line("mark_wrong_%d" % (i + 1))
-					page.lines.append(page.explanation)
+					page.lines.push_front(page.explanation)
 			for pick: int in [1, 0, 2]:
 				if pick == 0 or not row.found & SLIPS[pick - 1]:
 					page.choices[float(pick)] = line("mark_pick_%d" % pick)
@@ -277,7 +280,7 @@ static func card(row: Dictionary) -> Dictionary:
 			page.unit = line("unit")
 			if row.found & HINT:
 				page.explanation = hint(row.value)
-				page.lines.append(page.explanation)
+				page.lines.push_front(page.explanation)  # First, so a phone shows all of it.
 		"hooks":
 			page.lines = [line("count_right"), line("unsure"), line("hang")]
 			page.choices = {"play": line("ring")}

@@ -45,6 +45,8 @@ var _heaps: Array[Node3D] = []
 ## Seconds since each beetle's mode changed.
 var _since: Array[float] = []
 var _hop_from: Array[Vector3] = []
+## The hook of each beetle that rests: side by side from the top.
+var _hooks: Array[int] = []
 var _time: float = 0.0
 var _ready_once: bool = false
 
@@ -86,6 +88,7 @@ func _beetle(id: int) -> void:
 	modes.append("gone")
 	_since.append(INF)
 	_hop_from.append(Vector3.ZERO)
+	_hooks.append(0)
 
 
 ## A scrubbing brush for a body, with its bristles down and a round painted back. Its head is at +Z.
@@ -181,6 +184,13 @@ func refresh() -> void:
 		elif row.stage in ["home", "chosen"]:
 			mode = "rack"
 		_set_mode(id, mode)
+	var nth: int = 0
+	for id: int in BeetleQuest.COUNT:
+		if modes[id] == "rack":
+			_hooks[id] = nth
+			nth += 1
+			if _since[id] == INF:
+				_put(id, rack_slot.call(_hooks[id]), RACK_SCALE)
 	var swept: bool = not BeetleQuest.offered(GameState) or row.stage in ["home", "chosen"]
 	for heap: Node3D in _heaps:
 		heap.visible = not swept
@@ -213,15 +223,30 @@ func _process(delta: float) -> void:
 		var beetle: Node3D = beetles[id]
 		match modes[id]:
 			"run":
+				if here is Vector3 and _is_far(id, here):
+					continue
 				_run(id, delta)
 			"crate":
 				_put(id, crate_slot.call(crated.find(id)), CRATE_SCALE)
 				_dots[id].visible = _in_crate_with_dot(id)
 			"rack":
-				_go_home(id, delta)
+				if _since[id] < INF:  # One that hangs on its hook already stays as it is.
+					_go_home(id, delta)
 		beetle.visible = modes[id] != "gone" and (not here is Vector3 or (here as Vector3).distance_to(beetle.position) < SEEN_M)
 		if beetle.visible:
 			_wiggle(id)
+
+
+## A beetle that nobody here can see, and that isn't on its way into view, only keeps its place.
+func _is_far(id: int, here: Vector3) -> bool:
+	var beetle: Node3D = beetles[id]
+	var to: Vector2 = BeetleQuest.at(id, GameClock.elapsed_days)
+	var me := Vector2(here.x, here.z)
+	if me.distance_to(to) < SEEN_M or me.distance_to(Vector2(beetle.position.x, beetle.position.z)) < SEEN_M:
+		return false
+	beetle.position = Vector3(to.x, beetle.position.y, to.y)
+	beetle.visible = false
+	return true
 
 
 ## Nettie has painted the first six. Of the next ten, she found a dot under some.
@@ -255,11 +280,8 @@ func _put(id: int, slot: Transform3D, size: float) -> void:
 
 ## Out of wherever it was and up to the rack. Those from the other plazas come in a little later.
 func _go_home(id: int, delta: float) -> void:
-	var slot: Transform3D = rack_slot.call(_hook_of(id))
+	var slot: Transform3D = rack_slot.call(_hooks[id])
 	var beetle: Node3D = beetles[id]
-	if _since[id] == INF:
-		_put(id, slot, RACK_SCALE)
-		return
 	var foot := Vector2(TryoutCorner.RACK.x, TryoutCorner.RACK.y) + Vector2(0.5, 0.5)
 	var at := Vector2(beetle.position.x, beetle.position.z)
 	if at.distance_to(foot) > FAR_M:
@@ -282,14 +304,6 @@ func _go_home(id: int, delta: float) -> void:
 	if _since[id] >= HOP_S:
 		beetle.remove_meta("hangs")
 		_since[id] = INF
-
-
-## Its hook: the ones that rest hang side by side from the top.
-func _hook_of(id: int) -> int:
-	var nth: int = 0
-	for other: int in id:
-		nth += int(modes[other] == "rack")
-	return nth
 
 
 ## The key turns and the legs go, on the ground and in the crate. On its hook a beetle has run down.

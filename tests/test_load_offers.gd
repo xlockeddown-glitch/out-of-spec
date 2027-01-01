@@ -383,11 +383,11 @@ static func _before_ruler(farm: Node) -> void:
 	farm.side_state["eight_months_late"].merge({"stage": "rung"}, true)
 
 
-## The first brick on the tower.
 static func _before_beetles(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(4))
 
 
+## The first brick on the tower.
 static func _before_bricks(farm: Node) -> void:
 	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
 

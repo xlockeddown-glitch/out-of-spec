@@ -149,8 +149,13 @@ func test_wrong_numbers_say_why() -> String:
 				return "%s: %s." % [case, reply]
 			if farm.side_answer(ID, case[0]).ok or not is_equal_approx(GameClock.elapsed_days - clock, SideCase.WRONG_DAYS):
 				return "%s should cost one hour, once." % [case]
-		if farm.side_answer(ID, -5.0).ok:
-			return "A catch is no answer here."
+		# A friend's catch that arrives once the crate is full is no count: no hour, no reason, nothing kept.
+		for late: float in [-1.0, -5.0, -27.0]:
+			var before: Dictionary = farm.side_state[ID].duplicate()
+			var then: float = GameClock.elapsed_days
+			var reply: Dictionary = farm.side_answer(ID, late)
+			if reply.ok or farm.side_state[ID] != before or GameClock.elapsed_days != then or reply.get("line", "") == Q.line("wrong_low"):
+				return "A late catch of %s changed something: %s." % [late, reply]
 		return "" if farm.side_answer(ID, 30.4).ok and farm.side_state[ID].stage == "hooks" else "30 should be right.")
 
 
@@ -368,7 +373,7 @@ func _home(world: RefCounted, farm: Node) -> String:
 	var places: Dictionary[Vector3, int] = {}
 	for id: int in Q.COUNT:
 		var at: Vector3 = beetles.beetles[id].position
-		if at.distance_to(corner.rack_slot(beetles._hook_of(id)).origin) > 0.01 or places.has(at):
+		if at.distance_to(corner.rack_slot(beetles._hooks[id]).origin) > 0.01 or places.has(at):
 			return "Beetle %d has no hook of its own after 20 s: %s." % [id, at]
 		places[at] = id
 	for pick: String in Q.PICKS:
@@ -383,7 +388,16 @@ func _home(world: RefCounted, farm: Node) -> String:
 ## The corner and the heaps stand clear of lamps, signs, rounds, the truck, roads and the other gifts.
 func test_nothing_is_in_anybodys_way() -> String:
 	return in_the_way([["Nettie", TryoutCorner.NETTIE_AT, 0.35], ["the bench", TryoutCorner.BENCH, 0.75], ["the crate", TryoutCorner.CRATE, 0.7], ["the rack", TryoutCorner.RACK, 0.95]],
-		Array(Q.HEAPS).map(func(at: Vector2) -> Array: return ["the heap at %s" % at, at, 0.6]))
+		range(Q.HEAPS.size()).map(func(heap: int) -> Array: return ["the beetles round %s" % Q.HEAPS[heap], Q.HEAPS[heap], _circle_of(heap)]))
+
+
+## How far from the middle of `heap` its beetles really come in a whole day, with half a beetle more.
+static func _circle_of(heap: int) -> float:
+	var out: float = 0.0
+	for id: int in range(Q.COUNT).filter(func(one: int) -> bool: return Q.heap_of(one) == heap):
+		for i: int in 2000:
+			out = maxf(out, Q.at(id, i / 2000.0).distance_to(Q.HEAPS[heap]))
+	return out + 0.15 * BrushBeetles.RUN_SCALE
 
 
 ## Every [name, spot, half width] in `things` against what already stands there. The ones in `low` may be walked over.
@@ -495,7 +509,9 @@ func _pages(world: RefCounted, farm: Node) -> String:
 			GameState.side_state[ID].merge({"stage": sample[0], "value": sample[1], "found": sample[2], "pick": "plazas" if sample[0] == "chosen" else ""}, true)
 			GameState.side_changed.emit()
 			await world._frames(5)
-			var why: String = await Fit.new()._fits(page, false)
+			var why: String = reason_in_view(page) if sample[2] != 0 else ""
+			if why == "":
+				why = await Fit.new()._fits(page, false)
 			if why != "":
 				return "%s %s: %s" % [size, sample, why]
 		while Time.get_ticks_msec() < page._hold_until:  # A page that has just changed takes no press yet.
@@ -512,6 +528,15 @@ func _pages(world: RefCounted, farm: Node) -> String:
 			return "Could not ring the bell at %s." % size
 		page.free()
 	return ""
+
+
+## The reason for a wrong answer is on the page whole as soon as it is there.
+static func reason_in_view(page: SideCardUI) -> String:
+	var view: Rect2 = page._scroll.get_global_rect()
+	for label: Node in page._lines.get_children():
+		if label is Label and label.text == PlayerText.glue(page.describe.call(GameState.side_state[page.quest].duplicate()).explanation):
+			return "" if view.grow(1.0).encloses(label.get_global_rect()) else "The reason is at %s, and the page shows %s from %d." % [label.get_global_rect(), view, page._scroll.scroll_vertical]
+	return "No reason on the page."
 
 
 func test_nettie_talks_when_there_is_nothing_to_do() -> String:
