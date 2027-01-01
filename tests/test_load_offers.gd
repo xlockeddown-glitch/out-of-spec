@@ -444,6 +444,11 @@ static func _before_hooks(farm: Node) -> void:
 	_turn_of(farm, "eleven_hooks")
 
 
+static func _before_button(farm: Node) -> void:
+	_before_washer(farm)
+	_done(farm, WasherQuest.ID)
+
+
 ## The first brick on the tower.
 static func _before_bricks(farm: Node) -> void:
 	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
@@ -704,6 +709,7 @@ func _cases() -> Array:
 		["the_flapping_umbrellas", _before_umbrellas, "vote_stage", ""],
 		["four_times_the_boot_washer", _before_washer, "vote_stage", ""],
 		["how_fast_is_the_river", _before_river_speed, "vote_stage", ""],
+		["one_button_for_everything", _before_button, "vote_stage", ""],
 	]
 
 

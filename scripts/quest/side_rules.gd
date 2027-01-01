@@ -8,6 +8,10 @@ func stages() -> Array[String]:
 func picks(_stage: String) -> Array[String]:
 	return []
 
+## Whether the quest may be offered right after somebody did something. Else it waits for a morning.
+func comes_at_once(_farm: Node) -> bool:
+	return true
+
 ## Check the sender's walker, stage and task here. For a solved question return its result.
 func place_problem(_farm: Node, _who: String, _stage: String, _act: String, _arg: Variant) -> String:
 	return SideCase.words("refused")

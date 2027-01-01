@@ -17,6 +17,7 @@ const PICTURES: Dictionary[String, String] = {
 	BeetleQuest.ID: "res://scripts/ui/beetle_section.gd",
 	UmbrellaQuest.ID: "res://scripts/ui/umbrella_section.gd",
 	WasherQuest.ID: "res://scripts/ui/washer_section.gd",
+	ButtonQuest.ID: "res://scripts/ui/button_section.gd",
 }
 
 
@@ -42,6 +43,8 @@ static func page_for(farm: Node) -> String:
 		return UmbrellaQuest.ID
 	if WasherQuest.offered(farm) and WasherQuest.row_of(farm).stage == "":
 		return WasherQuest.ID
+	if ButtonQuest.offered(farm):
+		return ButtonQuest.ID
 	return ""
 
 
@@ -51,6 +54,8 @@ static func card(quest: String) -> Callable:
 			return UmbrellaQuest.card
 		WasherQuest.ID:
 			return WasherQuest.card
+		ButtonQuest.ID:
+			return ButtonQuest.card
 	return BeetleQuest.card
 
 

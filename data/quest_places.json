@@ -45,6 +45,7 @@
     "tryout_corner": { "name": "Try-Out Corner" },
     "dust_meter": { "name": "Dust Meter" },
     "boot_washer": { "name": "Boot Washer" },
+    "helper_line": { "name": "Helper Line" },
     "cold_bridge": { "name": "The cold gap" },
     "on_behalf_next": { "name": "Dot Plimsoll’s list" },
     "quiet_house_door": { "name": "The Quiet House" },
@@ -267,7 +268,8 @@
     "how_many_beetles": {"first": "tryout_corner", "mark": "tryout_corner", "second": "tryout_corner", "count": "tryout_corner", "hooks": "tryout_corner", "chosen": "tryout_corner"},
     "the_flapping_umbrellas": {"strip": "tryout_corner", "shake": "dust_meter", "marks": "tryout_corner", "fit": "tryout_corner", "home": "dust_meter", "chosen": "tryout_corner"},
     "four_times_the_boot_washer": {"plug": "tryout_corner", "tiles": "boot_washer", "soap": "boot_washer", "water": "boot_washer", "fill": "boot_washer", "home": "boot_washer", "chosen": "boot_washer"},
-    "how_fast_is_the_river": {"down": "rick", "up": "river_landing", "sums": "river_landing", "why": "rick", "hold": "rick", "told": "river_landing", "done": "rick"}
+    "how_fast_is_the_river": {"down": "rick", "up": "river_landing", "sums": "river_landing", "why": "rick", "hold": "rick", "told": "river_landing", "done": "rick"},
+    "one_button_for_everything": {"walk": "tryout_corner", "fix": "helper_line", "count": "helper_line", "home": "tryout_corner", "chosen": "tryout_corner"}
   },
   "rover_far_m": 40.0,
   "waits": {

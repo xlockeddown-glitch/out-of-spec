@@ -320,7 +320,8 @@ func _button(parent: Control, text: String, press: Callable) -> void:
 	parent.add_child(button)
 	_stops.append(button)
 
-## A notice about a parked rover has no signal of its own, so look again twice a second.
+## A notice about a parked rover or the end of an hour has no signal of its own. A card with a notice, even an
+## empty one, is looked at again twice a second.
 var _look: float = 0.0
 
 func _process(delta: float) -> void:
@@ -400,7 +401,7 @@ func _refresh() -> void:
 		if notice != _notice:
 			if _shell.note.text in ["", _notice]: _shell.note.text = notice
 			_notice = notice
-			set_process(_notice != "")
+			set_process(card.has("notice"))
 		return
 	# News on the same page leaves the focus and the scroll where the player put them.
 	var same_page: bool = not _shown.is_empty() and _shown[0] == row.stage
@@ -413,6 +414,8 @@ func _refresh() -> void:
 			_shell.note.text = ""
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	_shown = shown.duplicate(true)
+	if _drawn != null:
+		_drawn.queue_redraw()
 	_stops = [_close]
 	if _drawn != null and _drawn.has_method(&"stops"):
 		_stops.append_array(_drawn.stops())
@@ -436,7 +439,7 @@ func _refresh() -> void:
 			if not same_page: _scroll.scroll_vertical = 0
 	if _shell.note.text == _notice: _shell.note.text = ""
 	_notice = notice
-	set_process(_notice != "")
+	set_process(card.has("notice"))
 	if card.has("notice"):
 		_shell.note.text = card.notice
 	_wait_on().grab_focus()

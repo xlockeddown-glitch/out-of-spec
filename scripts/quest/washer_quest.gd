@@ -89,6 +89,8 @@ static func hint(stage: String, value: float) -> String:
 
 ## How much of the foam is left in the yard, 0 to 1.
 static func foam(farm: Node) -> float:
+	if ButtonQuest.all_on(farm):
+		return 1.0
 	match row_of(farm).stage:
 		"", "plug":
 			return 1.0
