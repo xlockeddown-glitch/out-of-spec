@@ -261,7 +261,7 @@ func _text(x: float, y: float, words: String, px: int = 25, color: Color = MILK)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.77))
-	draw_set_transform(size / 2 - HALF * _zoom(), 0, Vector2.ONE * _zoom())
+	PhoneZoom.lay(self, size / 2 - HALF * _zoom(), _zoom())
 	_pill(Rect2(Vector2.ZERO, HALF * 2), INK)
 	# Swing the same funnel between the three mouths.
 	for i: int in 3:

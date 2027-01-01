@@ -42,6 +42,8 @@ const OVER_WORLD: StringName = &"phone_over_world"
 ## What paints its own words, and how large its units were when it last did. See `drawn`.
 const DRAWN: StringName = &"phone_drawn_words"
 const DRAWN_AT: StringName = &"phone_drawn_at"
+## Where a page that paints all of itself put its card, and how large, when it last painted. See `lay`.
+const LAID: StringName = &"phone_laid"
 
 static var _shown: PhoneZoom  # the one with its keys on the screen
 
@@ -147,6 +149,13 @@ static func _drawn_at(on: CanvasItem) -> float:
 ## on a larger window, and as large as fits on a small one.
 static func page_scale(made: Vector2, room: Vector2) -> float:
 	return minf(MOST if is_small() else 1.0, minf(room.x / made.x, room.y / made.y))
+
+
+## Everything a page paints after this is from `corner` on and `zoom` times as large. Called while it
+## paints, and written down on the page, so a test can see where it was painted.
+static func lay(on: CanvasItem, corner: Vector2, zoom: float) -> void:
+	on.draw_set_transform(corner, 0, Vector2.ONE * zoom)
+	on.set_meta(LAID, Transform2D(0, Vector2.ONE * zoom, 0, corner))
 
 
 ## How high a key has to be on a screen that has no page to make larger. 0 on a larger window.

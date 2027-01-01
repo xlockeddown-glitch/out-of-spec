@@ -315,7 +315,7 @@ func _cloth(index: int, pos: Vector2, width: float, fade: float = 1.0) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.15, 0.83))
-	draw_set_transform((size - SIZE * _zoom()) / 2, 0, Vector2.ONE * _zoom())
+	PhoneZoom.lay(self, (size - SIZE * _zoom()) / 2, _zoom())
 	var cream := Fabric.CREAM
 	var ink := Fabric.INK
 	var highlight := Color("#ffe770")

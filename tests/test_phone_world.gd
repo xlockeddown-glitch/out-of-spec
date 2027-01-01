@@ -172,3 +172,47 @@ func test_signs_and_names_are_exactly_their_own_size_again_on_a_larger_window() 
 			if after[i] != own[i]:
 				return "Words %d were %s and are %s on the larger window again." % [i, own[i], after[i]]
 		return "" if left.is_equal_approx(Vector3.ONE * 1.25) else "A name is sized every frame on a larger window.")
+
+
+const LONG_HINT: String = "A long line of hint text that has to break over several lines, because it says far more than one line of this size has room for on the farm's picture, whether the phone is open or put away."
+
+
+## The farm's bottom hint ends before the N, and before the phone: each where it is drawn, and on a
+## small screen both are drawn larger. Also after the window changes size.
+func test_the_farms_hint_ends_before_the_north_mark_and_the_phone() -> String:
+	var phone: RefCounted = PhoneTest.new()
+	return await phone._on_a_phone(phone._own_settings.bind(func(_zoom: PhoneZoom) -> String:
+		var bad: PackedStringArray = []
+		phone._resize(PhoneTest.LAPTOP)
+		var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+		_tree().root.add_child(farm)
+		await phone._frames(12)
+		farm.set_process(false)  # it would set its own words
+		var hint: Label = farm._hover_hint
+		var hud: FieldPhoneHUD = farm._hud
+		var chip: Control = farm.find_child("HintChip", true, false)
+		var mark: Control = farm.find_child("NorthMark", true, false)
+		hint.text = LONG_HINT
+		for away: bool in [false, true]:
+			for key: String in ["put_away", "put_away_small"]:
+				GameSettings._config().set_value("phone", key, away)
+			GameSettings.bus().phone_changed.emit()
+			for size: Vector2i in [PhoneTest.LAPTOP, PhoneTest.PHONE, PhoneTest.LAPTOP, PhoneTest.PHONE]:
+				phone._resize(size)
+				await phone._frames(20)
+				var at: String = "at %s, put away: %s" % [size, away]
+				var words: Rect2 = hint.get_global_rect()
+				var north: Rect2 = mark.get_global_rect()
+				var beside: Rect2 = hud.get_global_rect()
+				var screen: Rect2 = _tree().root.get_visible_rect()
+				if hud.put_away != away or not chip.visible or not screen.encloses(chip.get_global_rect()) or words.size.x < 400.0:
+					bad.append("%s: nothing is tested, or the line is off the screen: %s" % [at, words])
+				if size == PhoneTest.PHONE and (mark.scale.x <= 1.0 or not away and hud.scale.x <= 1.0):
+					bad.append("%s: the N or the phone is not drawn larger" % at)
+				for box: Rect2 in [words, chip.get_global_rect()]:
+					if box.intersects(north) or not away and box.intersects(beside):
+						bad.append("%s: the line %s is under the N %s or the phone %s" % [at, box, north, beside])
+				if size == PhoneTest.LAPTOP and (hint.anchor_right != (1.0 if away else hud.anchor_left) or hint.offset_right != -24.0 - NorthMark.BOX_PX):
+					bad.append("%s: the line is not as it was, it ends at %.1f" % [at, words.end.x])
+		farm.free()
+		return ", ".join(bad)))

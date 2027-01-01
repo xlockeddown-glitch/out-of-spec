@@ -102,6 +102,8 @@ var _other_rovers: Dictionary = {}
 var _verb_prompt: VerbPrompt
 var _toolbar: FarmToolbar
 var _hint_foot: float = 0.0
+var _hint_right: float = 0.0
+var _north: NorthMark
 var _shovel: FarmShovel
 var _scenery: LookAround = LookAround.new()
 ## The fuel-can key's own verb. It never replaces E.
@@ -859,9 +861,10 @@ func _ready() -> void:
 	var guide: QuestGuide = QuestGuide.make(_hud, _world_camera as IsoCamera)
 	_hud.get_parent().add_child(guide)
 	_hud.get_parent().move_child(guide, _hud.get_index())
-	var north: NorthMark = NorthMark.make(_hud, _world_camera as IsoCamera)
-	_hud.get_parent().add_child(north)
-	_hud.get_parent().move_child(north, _hud.get_index())
+	_north = NorthMark.make(_hud, _world_camera as IsoCamera)
+	_north.item_rect_changed.connect(_fit_hint)
+	_hud.get_parent().add_child(_north)
+	_hud.get_parent().move_child(_north, _hud.get_index())
 
 
 ## The hint line is centred, bigger and in Scope ink; the verb prompt floats over the target.
@@ -877,7 +880,7 @@ func _setup_hint_and_prompt() -> void:
 	$WorldView/WorldViewport/World/DigOutline.shovel = _shovel
 	_hint_foot = _hover_hint.offset_bottom
 	PhoneZoom.over_world(_hover_hint)
-	_hover_hint.offset_right -= NorthMark.BOX_PX
+	_hint_right = _hover_hint.offset_right - NorthMark.BOX_PX
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
@@ -3908,6 +3911,11 @@ func _fit_hint() -> void:
 	_hover_hint.offset_bottom = _hint_foot - FarmToolbar.height()
 	_hover_hint.offset_top = _hover_hint.offset_bottom - high
 	_hover_hint.anchor_right = 1.0 if _hud.put_away else _hud.anchor_left
+	_hover_hint.offset_right = _hint_right
+	if PhoneZoom.is_small() and _north != null:
+		# The phone and the N beside it are drawn larger here, so the line ends where the N is drawn.
+		_hover_hint.anchor_right = 1.0
+		_hover_hint.offset_right = _north.global_position.x - NorthMark.GAP_PX - get_viewport().get_visible_rect().size.x
 
 
 func _use_tool(target: Dictionary) -> bool:

@@ -244,7 +244,7 @@ func _text(words: String, x: float, y: float, font_size: int = 22, color: Color 
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.03,0.04,0.08,0.74))
-	draw_set_transform(origin(),0,Vector2.ONE*_zoom())
+	PhoneZoom.lay(self, origin(), _zoom())
 	draw_style_box(ScopeTheme.box(INK,GOLD,4,32),Rect2(Vector2.ZERO,CARD))
 	var n: int = game.marks.size()
 	_text("Find the false weight",660,48,34,GOLD)

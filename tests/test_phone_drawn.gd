@@ -211,6 +211,10 @@ const CLICKS: Dictionary[String, Array] = {
 }
 
 
+## What no click on the echo chart picks: two of its answers below are the same.
+const UNTOUCHED: int = -99
+
+
 func _says(name: String, page: Control) -> int:
 	return page.get({"slab": "which", "echo": "picked", "weights": "left", "sewing": "turn"}[name])
 
@@ -239,12 +243,20 @@ func test_an_open_page_is_painted_again_when_the_window_keeps_its_shape() -> Str
 			for i: int in 3:
 				if i > 0:
 					painted[0] = 0
+					page.remove_meta(PhoneZoom.LAID)
 					phone._resize(TWICE if i == 1 else PhoneTest.PHONE)
 					await phone._frames(3)
 					if page.size != units or not page.is_visible_in_tree():
 						errors.append("%s moved or closed, so nothing is tested." % name)
 					if painted[0] != 1:
 						errors.append("%s is painted %d times after resize %d." % [name, painted[0], i])
+				# The card itself, where it was painted last, is where the clicks below are counted.
+				var laid: Transform2D = root.get_stretch_transform() * page.get_global_transform() * page.get_meta(PhoneZoom.LAID, Transform2D())
+				for corner: Vector2 in [Vector2.ZERO, MADE[name]]:
+					if (laid * corner).distance_to(_pixel(name, corner)) > 1.0:
+						errors.append("%s is painted with %s at %s after resize %d, not at %s." % [name, corner, laid * corner, i, _pixel(name, corner)])
+				if name == "echo":
+					page.picked = UNTOUCHED
 				var at: Vector2 = CLICKS[name][i * 2]
 				if name == "weights":
 					at.x = 660 - page.game.marks.size() * 71 + at.x * 142 + 14
@@ -285,18 +297,27 @@ func test_a_picture_without_words_is_not_painted_every_frame() -> String:
 			painted[0] += 1
 			if painted[0] == 1:
 				PhoneZoom.drawn(word, 15))
+		# Godot paints everything again by itself when the window changes: this one shows how often.
+		var others: Array[int] = [0]
+		var other := Control.new()
+		other.draw.connect(func() -> void: others[0] += 1)
 		phone._resize(TWICE)
 		phone._tree().root.add_child(word)
+		phone._tree().root.add_child(other)
 		await phone._frames(3)
 		var said: String = ""
 		for size: Vector2i in [PhoneTest.PHONE, TWICE]:
-			phone._resize(size)
-			await phone._frames(4)
-			var once: int = painted[0]
-			await phone._frames(8)
-			if painted[0] != once:
-				said = "Painted %d more times in 8 frames at %s." % [painted[0] - once, size]
+			for frames: int in [4, 8]:
+				var before: int = painted[0]
+				others[0] = 0
+				if frames == 4:
+					phone._resize(size)
+				await phone._frames(frames)
+				var asked: int = painted[0] - before - others[0]
+				if asked != (1 if frames == 4 else 0) or frames == 8 and others[0] > 0:
+					said += "Asked to paint %d times in %d frames at %s, where Godot painted %d times. " % [asked, frames, size, others[0]]
 		word.free()
+		other.free()
 		return said)
 
 

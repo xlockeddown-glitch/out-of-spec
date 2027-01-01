@@ -254,7 +254,7 @@ func _hold(p: Vector2, k: int, r: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.75))
-	draw_set_transform(size / 2 - MIDDLE * _zoom(), 0, Vector2.ONE * _zoom())
+	PhoneZoom.lay(self, size / 2 - MIDDLE * _zoom(), _zoom())
 	_pill(MIDDLE, 880, 720, INK)
 	_pill(Vector2(213, 350), 342, 618, Color("#534f77"))
 	_pill(Vector2(213, 665), 354, 42, SlabProp.PAINT[2])
