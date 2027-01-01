@@ -11,7 +11,7 @@ const ROPE := Color("fff0d0")
 const TOP := Color("dc9a62")
 const WEAVE: Array[Color] = [Color("e0b066"), Color("cf9850")]
 const CRUST := Color("d9924f")
-const FILLING := Color("ff9f3d")
+const FILLING := Color("ff9f3e")
 const PLATE := Color("fdfaf2")
 const BRASS := Color("ffd98a")
 
