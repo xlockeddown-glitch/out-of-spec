@@ -66,8 +66,15 @@ class WatchedFarm extends "res://scripts/main_farm.gd":
 		var at_ms: int = Time.get_ticks_msec()
 		_update_verb_prompt(at_ms, _prompt_target())
 		var now: String = prompts()
+		var now_at: Array[Vector2] = places()
 		_update_verb_prompt(at_ms, super.verb_target())
 		var was: String = prompts()
+		var was_at: Array[Vector2] = places()
+		# A label's size can differ by a hair from one layout to the next.
+		for i: int in mini(now_at.size(), was_at.size()):
+			if now_at[i].distance_to(was_at[i]) > 0.1:
+				now += " at %s" % now_at[i]
+				was += " at %s" % was_at[i]
 		if was != now and wrong == "":
 			wrong = "the prompt is %s, and it was %s" % [now, was]
 		frames_compared += 1
@@ -76,10 +83,17 @@ class WatchedFarm extends "res://scripts/main_farm.gd":
 		var out: String = ""
 		for node: Node in _hover_hint.get_parent().get_children():
 			if node is VerbPrompt and node.visible:
-				out += "[%s %s]" % [node.text, (node.get_rect().position * 100.0).round()]
+				out += "[%s]" % node.text
 		for node: Node in _toolbar.find_children("*", "Label", true, false):
 			if node.is_visible_in_tree():
 				out += "|" + node.text
+		return out
+
+	func places() -> Array[Vector2]:
+		var out: Array[Vector2] = []
+		for node: Node in _hover_hint.get_parent().get_children():
+			if node is VerbPrompt and node.visible:
+				out.append(node.get_rect().position)
 		return out
 
 	func old_line() -> String:
@@ -219,7 +233,7 @@ func _by_a_prop(farm: Node) -> Vector2:
 	return Vector2.INF
 
 
-## Every case as [name, what the prompt has to name ("" for no rule), setup]. Each starts in _plain.
+## Every case as [name, what the prompt has to name ("-" for no prompt), setup]. Each starts in _plain.
 func _cases(farm: Node) -> Array[Array]:
 	var tools: FarmTools = farm.get(&"_toolbar").tools
 	var grid: FarmGrid = (farm.get(&"_rover") as RoverController).soil_grid
@@ -230,40 +244,42 @@ func _cases(farm: Node) -> Array[Array]:
 		GameState.tilled_cells[CELL] = true
 		GameState.plantings[CELL] = {"crop_id": CROP, "days_grown": 0, "out_of_band_days": 0, "setpoint": 0.2}
 	return [
-		["empty hands on open ground", "", func() -> void: pass],
-		["empty hands by a prop", "", func() -> void: _stand(_by_a_prop(farm))],
-		["the probe in hand", "", func() -> void:
+		["empty hands on open ground", "-", func() -> void: pass],
+		["empty hands by a prop", "Look", func() -> void: _stand(_by_a_prop(farm))],
+		["the probe in hand", "-", func() -> void:
 			tools.pick(FarmTools.Tool.PROBE)
 			_stand(cell_at)],
-		["the seeds in hand by a crop", "", func() -> void:
+		["the seeds in hand by a crop", "-", func() -> void:
 			crop.call()
 			tools.pick(FarmTools.Tool.SEEDS)
 			_stand(cell_at)],
-		["a crop with empty hands", "", func() -> void:
+		["a crop with empty hands", "-", func() -> void:
 			crop.call()
 			_stand(cell_at)],
-		["the dome's door", "", func() -> void: _stand(GameState.dome_door_spot() + Vector2(1.0, 0.0))],
-		["placing a building", "", func() -> void: farm.set(&"_build_on", true)],
-		["the fuel pump", "", func() -> void: _stand(_flat(FarmFuel.PUMP_SPOT) + Vector2(1.0, 0.0))],
-		["a person", "", func() -> void: _stand(DownstreamCase.RILL_AT + Vector2(1.0, 0.0))],
+		["the dome's door", "Enter dome", func() -> void: _stand(GameState.dome_door_spot() + Vector2(1.0, 0.0))],
+		["placing a building", "-", func() -> void: farm.set(&"_build_on", true)],
+		["the fuel pump", "Use the fuel pump", func() -> void: _stand(_flat(FarmFuel.PUMP_SPOT) + Vector2(1.0, 0.0))],
+		["a person", "Talk to", func() -> void: _stand(DownstreamCase.RILL_AT + Vector2(1.0, 0.0))],
 		["their own tractor", "Get in", func() -> void: _stand(mine + Vector2(2.0, 0.0))],
 		["their own tractor by the fuel pump", "Use the fuel pump", func() -> void:
 			var pump: Vector2 = _flat(FarmFuel.PUMP_SPOT)
 			(farm.get(&"_rover") as Node3D).global_position = Vector3(pump.x - 4.0, 0.05, pump.y)
 			_stand(pump - Vector2(2.0, 0.0))],
-		["in the seat", "", func() -> void: CoopWalkers.out.clear()],
+		["in the seat", "-", func() -> void: CoopWalkers.out.clear()],
 		["the cart", "Drive the cart", func() -> void:
 			var at := Vector2(6.0, 40.0)
 			GameState.carts[GameState.local_player_id] = {"at": Transform3D(Basis.IDENTITY, GolfCart.ground(GameState, at)), "used": 0.0}
 			_stand(at + Vector2(1.5, 0.0))],
-		["the other player's tractor", "", func() -> void: _stand(theirs + Vector2(2.0, 0.0))],
+		["the other player's tractor", "Ride with", func() -> void: _stand(theirs + Vector2(2.0, 0.0))],
 		["riding with the other player", "Hop off", func() -> void:
+			# Nothing to catch beside the tractor they ride on.
+			(farm.get(&"_pollen") as PollenPuffsView).left.clear()
 			CoopWalkers.out.clear()
 			CoopWalkers.riding[GameState.local_player_id] = GameState.rover_for(GUEST if GameState.local_player_id == HOST else HOST)],
-		["the part for the tractor", "", func() -> void:
+		["the part for the tractor", "Pick up the", func() -> void:
 			GameState.tractor_job = GameState.TRACTOR_JOB_PICK_UP
 			_stand(GameState.tractor_errand_at())],
-		["the tractor with the part in hand", "", func() -> void:
+		["the tractor with the part in hand", "Fit the drive coupling", func() -> void:
 			GameState.tractor_job = GameState.TRACTOR_JOB_FIT
 			_stand(mine + Vector2(2.0, 0.0))],
 		["a page open by the tractor", "-", func() -> void:
@@ -331,10 +347,9 @@ func test_the_cases_show_the_prompts_they_are_named_for() -> String:
 			await _settle()
 			var prompt: VerbPrompt = farm.get(&"_verb_prompt")
 			var shown: String = prompt.text if prompt.visible else ""
-			print("CASE %s: '%s' / '%s'" % [entry[0], shown, farm.get(&"_hover_hint").text])
 			if entry[1] == "-" and shown != "":
 				return "%s: the prompt should be hidden, got '%s'." % [entry[0], shown]
-			if entry[1] not in ["", "-"] and not shown.contains(entry[1]):
+			if entry[1] != "-" and not shown.contains(entry[1]):
 				return "%s: the prompt should say '%s', got '%s'." % [entry[0], entry[1], shown]
 		return "")
 
