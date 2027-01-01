@@ -42,6 +42,7 @@ var _key: Array = []
 var _sites: Dictionary[String, Dictionary] = {}
 var _pages: Dictionary[String, Dictionary] = {}
 var _carts_changed := false
+var _deal: Array = []
 
 
 ## A page with no rows can mean either a quiet farm or a job well done.
@@ -93,11 +94,21 @@ func _watch(farm: Node) -> void:
 			farm.well_changed, farm.boulders_changed]:
 		changed.connect(_forget)
 	farm.carts_changed.connect(_check_carts)
+	_deal = ShownFirst.deal(farm)
+	farm.gem_pouch_changed.connect(_check_deal.bind(farm))
 
 
 func _forget() -> void:
 	_sites.clear()
 	_pages.clear()
+
+
+## Gems are in the same book as the day's deal, and they change much more often.
+func _check_deal(farm: Node) -> void:
+	var now := ShownFirst.deal(farm)
+	if now != _deal:
+		_deal = now
+		_forget()
 
 
 func _check_carts() -> void:

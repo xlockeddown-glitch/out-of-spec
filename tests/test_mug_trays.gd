@@ -50,6 +50,7 @@ func test_ground() -> String:
 
 func _ground_before_circus() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var counts := [Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO]
 	var first: Array = []
 	# The gate sweeps three farms. After moving a tray or changing any daily layout, run with MUG_FULL_SWEEP=1.
@@ -153,6 +154,7 @@ func _drawn(rows: Array) -> String:
 
 func test_cases() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var rows := DataManager.get_records(&"mug_cases")
 	if rows.size() < 24:
 		return "Missing cases."
@@ -446,6 +448,7 @@ func _pair(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 1]}}
 	GameState.mug_trays = book
@@ -479,6 +482,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.mug_trays.done:
 		return "Forgotten friend kept a mug."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.mug_trays.is_empty() else "Mugs carried across farms."
 
 # A button may act on release. The press must never reach the farm behind it.
@@ -520,6 +524,7 @@ func test_panel() -> String:
 	var old := [MinigameSettings.mode(), GameSettings.reduced_effects(), GameSettings.text_size(), GameSettings.sound_volume()]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true
@@ -643,6 +648,7 @@ func test_page_replies() -> String:
 	var old := [MinigameSettings.mode(), GameSettings.reduced_effects(), GameSettings.text_size(), GameSettings.sound_volume()]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true

@@ -44,6 +44,8 @@ static func lasting(farm: Node, id: String) -> Vector2:
 
 ## Where `slot` of a small game is today. `pick(farm, slot, day)` finds a place on the ground as it is now.
 static func today(farm: Node, book: String, slot: int, day: int, pick: Callable) -> Vector2:
+	if not ShownFirst.out(farm, book, slot, day):
+		return Vector2.INF
 	var kept: Dictionary = _book(farm)
 	if kept.get("day") == day and kept.today.has(book):
 		if not kept.today[book].has(slot):

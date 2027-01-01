@@ -15,7 +15,7 @@ func _ready() -> void:
 		stones.append(MeshInstance3D.new())
 		add_child(stones.back())
 	for changed: Signal in [GameState.knock_stones_changed, GameState.world_seed_changed, GameState.farm_loaded,
-			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
+			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed, GameState.gem_pouch_changed]:
 		changed.connect(refresh)
 	GameSettings.bus().reduced_effects_changed.connect(refresh.unbind(1))
 	gone = ClearedSpots.of(self, KnockStones.COUNT, func() -> Dictionary: return KnockStones.today(GameState.knock_stones, day),

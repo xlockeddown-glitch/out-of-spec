@@ -2449,6 +2449,7 @@ func new_farm() -> void:
 		_phone_shown = 0
 		_phone_shown_ahead.clear()
 		_forget_phone_session()
+		ShownFirst.begin(self)
 
 
 ## A new farm gets a new seed once; everything random follows from it.
@@ -4312,6 +4313,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			if field == "gem_state":
 				if gem_state.has(KeptSpots.KEY):
 					gem_state[KeptSpots.KEY] = KeptSpots.mended(gem_state[KeptSpots.KEY])
+				if gem_state.has(ShownFirst.KEY):
+					gem_state[ShownFirst.KEY] = ShownFirst.mended(gem_state[ShownFirst.KEY])
 				station_projects = StationProjects.clean(station_projects)
 		else:
 			set(field, value)
@@ -6404,6 +6407,8 @@ func skill_ways_text(skill_id: String) -> String:
 	var ways: PackedStringArray = []
 	for source: Dictionary in DataManager.get_records(SKILLS_TABLE, "xp_sources"):
 		var how: String = skill_way(source) if source.get("skill", "") == skill_id else ""
+		if ShownFirst.hides_source(self, source.get("id", "")):
+			continue
 		if how != "" and not how in ways:
 			ways.append(how)
 	var groups: Array = DataManager.get_value(SKILLS_TABLE, "ways_groups/" + skill_id, [])
@@ -7688,6 +7693,7 @@ func update_quests(present: Array[String] = [], offers: bool = true, played: Dic
 	HullabalooCase.notice(self)
 	_pucker_notice()
 	_downstream_notice()
+	ShownFirst.notice(self)
 	var here: Array[String] = players_present() if present.is_empty() else present
 	if QuestEngine.update(self, here, offers, played):
 		quests_changed.emit()
@@ -7715,6 +7721,7 @@ func update_quests_on_load() -> void:
 	CurioCase.mend(self)
 	HouseCall.mend(self)
 	ElevatorCase.mend(self)
+	ShownFirst.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	BirthdayQuest.dawn(self, GameClock.get_day_index())
 	HullabalooCase.notice(self)
@@ -10115,6 +10122,7 @@ func _age_structures() -> void:
 
 func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest:
+		ShownFirst.dawn(self, day)
 		GemOrders.expire(self, day)
 		FinishedSets.dawn(self, day)
 		LinBasket.dawn(self, day)

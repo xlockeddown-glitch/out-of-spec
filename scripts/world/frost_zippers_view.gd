@@ -18,7 +18,7 @@ func _ready() -> void:
 		_patches.append(patch)
 	for changed: Signal in [GameState.frost_zippers_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed,
-			GameState.nails_changed, GameState.well_changed]:
+			GameState.nails_changed, GameState.well_changed, GameState.gem_pouch_changed]:
 		changed.connect(refresh)
 	gone = ClearedSpots.of(self, FrostZippers.COUNT, func() -> Dictionary: return KnockStones.today(GameState.frost_zippers, day),
 		func(slot: int) -> Node3D: return _patches[slot])

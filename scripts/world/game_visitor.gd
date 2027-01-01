@@ -1,0 +1,90 @@
+class_name GameVisitor
+extends Node3D
+## Slice 1238: the person who shows the farm a small game (ShownFirst) stands next to its spot all day.
+## Press them and they say how it goes, and after a round they say what they thought of it. They aren't
+## solid, so nobody gets stuck behind them.
+
+signal inspected(text: String)
+
+## Which way from the spot they stand, the first one with room. In front of it is best, where they don't cover it.
+const SIDES: Array[Vector2] = [Vector2(0.8, 0.6), Vector2(-0.8, 0.6), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1),
+	Vector2(0.7, -0.7), Vector2(-0.7, -0.7), Vector2(0, -1)]
+const NEAR_TURN: float = 0.45
+
+var now: Dictionary = {}
+var guest: SetsParty.Guest
+
+
+func _ready() -> void:
+	name = "GameVisitor"
+	GameState.gem_pouch_changed.connect(refresh)
+	GameState.farm_loaded.connect(refresh)
+	GameState.terrain_changed.connect(_check_ground)
+	GameClock.day_started.connect(func(_day: int) -> void: refresh())
+	refresh()
+
+
+func refresh() -> void:
+	var next: Dictionary = ShownFirst.today(GameState)
+	if next == now:
+		return
+	var moved: bool = next.get("id") != now.get("id") or next.get("game") != now.get("game") or next.get("slot") != now.get("slot")
+	now = next
+	if moved:
+		_arrive()
+	elif guest != null:
+		guest.line = _line()
+
+
+func _check_ground() -> void:
+	if not now.is_empty():
+		_arrive()
+
+
+func _line() -> String:
+	return "%s: %s" % [NpcFigure.NAMES[now.who], ShownFirst.line(now)]
+
+
+func _arrive() -> void:
+	guest = null
+	for node: Node in get_children():
+		remove_child(node)
+		node.queue_free()
+	if now.is_empty():
+		return
+	var at: Vector2 = ShownFirst.spot(GameState, now.game, now.slot, GameClock.get_day_index())
+	if not at.is_finite():
+		return
+	var stand: Vector2 = spot_by(GameState, at)
+	position = ForageView._ground(stand)
+	var figure := NpcFigure.make(now.who)
+	figure.rotation.y = signf(at.x - stand.x) * NEAR_TURN
+	add_child(figure)
+	# The prompt says who it is.
+	for extra: NodePath in [^"MoodIcon", ^"NameTag"]:
+		var node := figure.get_node_or_null(extra) as Node3D
+		if node != null:
+			node.visible = false
+	CuteLook.add_blob_shadow(figure, Vector2(0.75, 0.75))
+	guest = SetsParty.Guest.new()
+	guest.name = "Guest_" + String(now.who)
+	guest.line = _line()
+	guest.verb = "Talk to %s" % NpcFigure.NAMES[now.who]
+	guest.hint = NpcFigure.NAMES[now.who]
+	guest.position = Vector3.UP
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.9, 2.0, 0.9)
+	shape.shape = box
+	guest.add_child(shape)
+	guest.inspected.connect(func(text: String) -> void: inspected.emit(text))
+	add_child(guest)
+
+
+## Where the visitor of the spot at `at` stands.
+static func spot_by(farm: Node, at: Vector2) -> Vector2:
+	var away: float = ShownFirst.data.stand_m
+	for side: Vector2 in SIDES:
+		if OldShapes.open(farm, at + side * away):
+			return at + side * away
+	return at + SIDES[0] * away

@@ -353,6 +353,7 @@ func _friends(farm: GameStateScript, guest: Node, walker: Walker) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 3]}}
 	GameState.pollen_puffs = book
@@ -387,6 +388,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.pollen_puffs.done:
 		return "Forgotten guest kept a pot."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.pollen_puffs.is_empty() else "Pots carried to a new farm."
 
 func test_panel() -> String:
@@ -395,6 +397,7 @@ func test_panel() -> String:
 		GameSettings.reduced_effects(), MinigameSettings.mode(), FarmCommands.remote, FarmCommands.guest, RoverController.input_blocked]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)

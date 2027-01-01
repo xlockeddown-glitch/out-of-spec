@@ -17,6 +17,7 @@ func _ground_before_circus() -> String:
 	SurveyNails._fixed = {}
 	SurveyNails._last = []
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var old := Nests.new()
 	var lanes := BigScatter.lane_cells()
 	lanes.merge(BigScatter.branch_cells())
@@ -346,6 +347,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 1, 3]}}
 	GameState.core_halves = book
@@ -383,6 +385,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.core_halves.done or GameState._core_turns or GameState._core_answers:
 		return "Forgotten player kept a core."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.core_halves.is_empty() else "Cores carried to a new farm."
 
 func _page(root: Window, slot: int) -> CoreHalvesUI:
@@ -421,6 +424,7 @@ func test_panel() -> String:
 		MinigameSettings.mode(), GameSettings.reduced_effects(), GameClock.elapsed_days, GameClock.paused, FarmCommands.guest, FarmCommands.remote]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)

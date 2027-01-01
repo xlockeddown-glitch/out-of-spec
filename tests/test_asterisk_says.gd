@@ -17,6 +17,7 @@ func _ground_before_circus() -> String:
 	SurveyNails._fixed = {}
 	SurveyNails._last = []
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var old := Eggs.new()
 	var routes := old._routes()
 	# Run ASTERISK_FULL_SWEEP=1 before merging changes to the ground or traffic.
@@ -283,6 +284,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 1, 2, 3]}}
 	GameState.asterisk_says = book
@@ -316,6 +318,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.asterisk_says.done:
 		return "Forgotten friend kept a turn."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.asterisk_says.is_empty() else "Turns crossed farms."
 
 func test_panel() -> String:
@@ -324,6 +327,7 @@ func test_panel() -> String:
 		GameSettings.text_size(), GameSettings.sound_volume(), GameClock.paused, GameClock.elapsed_days, RoverController.input_blocked]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true
