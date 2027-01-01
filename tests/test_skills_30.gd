@@ -503,9 +503,10 @@ func test_ways_to_train_come_from_the_data() -> String:
 		problems.append("Expected one mug lesson.")
 	if earthworks.count("open a knock-knock stone") != 1:
 		problems.append("Expected one knock-knock stone lesson.")
-	if not GameState.skill_ways_text("taming").contains("goat on a rock: say hello, "):
-		problems.append("Taming: %s" % GameState.skill_ways_text("taming"))
+	var grouped: Dictionary = DataManager.get_value(&"skills", "ways_groups")
 	for skill: Dictionary in DataManager.get_records(&"skills", "skills"):
+		if grouped.has(skill.id):
+			continue
 		var ways: String = GameState.skill_ways_text(skill.id).trim_prefix("Ways to train: ")
 		var listed: PackedStringArray = ways.split(", ")
 		for way: String in listed:
@@ -521,10 +522,55 @@ func test_ways_to_train_come_from_the_data() -> String:
 	for source: Dictionary in DataManager.get_records(&"skills", "xp_sources"):
 		if str(source.get("how", "")) == "":
 			problems.append("Source %s has no how text." % source.get("id", "?"))
-		elif not GameState.skill_ways_text(str(source["skill"])).contains(GameState.skill_way(source)):
+		elif not grouped.has(source["skill"]) and not GameState.skill_ways_text(str(source["skill"])).contains(GameState.skill_way(source)):
 			problems.append("%s's ways miss %s." % [source["skill"], source["how"]])
 	if not GameState.skill_milestone_text("cooking", "nobody_here").begins_with("Level 10: "):
 		problems.append("The next milestone at level 1 is level 10's: %s" % GameState.skill_milestone_text("cooking", "nobody_here"))
+	return "\n".join(problems)
+
+
+## A skill with many ways shows a line for each kind of activity. Every way has its kind, and every
+## kind has a way.
+func test_many_ways_to_train_come_in_groups() -> String:
+	var problems: Array[String] = []
+	var grouped: Dictionary = DataManager.get_value(&"skills", "ways_groups")
+	for id: String in ["taming", "hand_mining", "fishing", "fabrication", "decorating"]:
+		if not grouped.has(id):
+			problems.append("%s has no groups." % id)
+	for id: String in grouped:
+		var text: String = GameState.skill_ways_text(id)
+		var lines: PackedStringArray = text.split("\n")
+		if lines[0] != "Ways to train:" or lines.size() < 4 or lines.size() > 12:
+			problems.append("%s needs a few lines: %s" % [id, text])
+		var used: Dictionary[int, bool] = {}
+		for source: Dictionary in DataManager.get_records(&"skills", "xp_sources"):
+			if source["skill"] != id:
+				continue
+			var way: String = GameState.skill_way(source)
+			var kind: int = (grouped[id] as Array).find_custom(func(group: Dictionary) -> bool:
+				return RegEx.create_from_string(group["like"]).search(way) != null)
+			used[kind] = true
+			if kind < 0:
+				problems.append("%s: no group takes \"%s\"." % [id, way])
+				continue
+			var found: RegExMatch = RegEx.create_from_string(grouped[id][kind]["like"]).search(way)
+			var start: String = str(grouped[id][kind]["say"]).replace("{place}", found.get_string("place"))
+			var said: bool = false
+			for line: String in lines:
+				var what: String = found.get_string("what")
+				said = said or (line.contains(start) and (what == "" or line.contains(what)))
+			if not said:
+				problems.append("%s misses \"%s\"." % [id, way])
+		for kind: int in (grouped[id] as Array).size():
+			if not used.has(kind):
+				problems.append("%s: nothing is in \"%s\"." % [id, grouped[id][kind]["say"]])
+	var mining: String = GameState.skill_ways_text("hand_mining")
+	if not mining.contains("Mine in the singing cave: drip stone, humming quartz, bell crystal, echo stone\n"):
+		problems.append("Hand Mining: %s" % mining)
+	# A way that no group knows keeps a line of its own.
+	var lines: PackedStringArray = TrainingWays.lines(["mine ice", "sing a song"], [{ "say": "Mine", "like": "^mine (?<what>.+)$" }])
+	if lines != PackedStringArray(["Mine: ice", "Sing a song"]):
+		problems.append("An unknown way: %s" % [lines])
 	return "\n".join(problems)
 
 

@@ -6283,13 +6283,17 @@ func skill_description(skill_id: String) -> String:
 
 ## "Ways to train: ..." from every xp source that names the skill, each
 ## activity once whatever its rarities, or
-## "Ways to train: coming soon" when none does yet.
+## "Ways to train: coming soon" when none does yet. A skill with "ways_groups" in
+## data/skills.json has a line for each group instead of one long list.
 func skill_ways_text(skill_id: String) -> String:
 	var ways: PackedStringArray = []
 	for source: Dictionary in DataManager.get_records(SKILLS_TABLE, "xp_sources"):
 		var how: String = skill_way(source) if source.get("skill", "") == skill_id else ""
 		if how != "" and not how in ways:
 			ways.append(how)
+	var groups: Array = DataManager.get_value(SKILLS_TABLE, "ways_groups/" + skill_id, [])
+	if not groups.is_empty():
+		return "Ways to train:" + TrainingWays.DOT + TrainingWays.DOT.join(TrainingWays.lines(ways, groups))
 	return "Ways to train: %s" % ("coming soon" if ways.is_empty() else ", ".join(ways))
 
 

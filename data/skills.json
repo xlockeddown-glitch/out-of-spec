@@ -631,6 +631,39 @@
         { "level": 60, "text": "36 decor slots. With Fabrication 66, you can make the Crystal Arch. With Building 55, you can add a second floor." },
         { "level": 99, "text": "55 decor slots, and you can place every decor piece." } ] }
   ],
+  "_ways_groups_note": "Skills with many ways to train show them in groups, one line each (TrainingWays). like: a pattern for the ways of one kind, as the list words them (lower case, no period). say: how the line starts. (?<what>...) is what the line lists, and (?<place>...) makes one line for each place. A way that fits no group gets a line of its own.",
+  "ways_groups": {
+    "taming": [
+      { "say": "Stop for the wild animals you meet, and choose what to do", "like": "^[^:]+: " },
+      { "say": "Leave feed for a wild group", "like": "^leave feed for the wild (?<what>.+) group$" },
+      { "say": "Try to tame a wild animal", "like": "^make a valid attempt to tame an? (?<what>.+)$" },
+      { "say": "Meet the two special companions", "like": "^(?<what>(?:earn|find) .+)$" },
+      { "say": "Pet your own animals", "like": "^pet your (?<what>.+)$" },
+      { "say": "Ask one of them for a small hint", "like": "^ask your (?<what>.+) for a small hint$" },
+      { "say": "Take one of them into a pet-friendly walk area", "like": "^take your (?<what>.+) into a pet-friendly walk area$" } ],
+    "hand_mining": [
+      { "say": "Roll drip marbles", "like": "^roll drip marbles$" },
+      { "say": "Mine in the {place}", "like": "^mine (?<what>.+) in the (?<place>.+)$" } ],
+    "fishing": [
+      { "say": "Fish in these waters", "like": "^fish (?<what>.+)$" },
+      { "say": "Enjoy the small moments", "like": "^(?<what>(?:watch|catch|skip|reel in) .+)$" },
+      { "say": "Land an uncommon or a rare fish anywhere", "like": "^land an? (?:uncommon|rare) fish$" },
+      { "say": "Land an uncommon fish from one of these", "like": "^land an uncommon fish from (?<what>.+)$" },
+      { "say": "Land a rare fish from one of these", "like": "^land a rare fish from (?<what>.+)$" },
+      { "say": "Land a fine fish", "like": "^land (?<what>a (?:fish|10 star fish|legendary fish).*)$" },
+      { "say": "Land a fish with a name of its own", "like": "^land (?<what>.+)$" },
+      { "say": "Fill your fish log", "like": "^(?<what>(?:log|finish) .+)$" } ],
+    "fabrication": [
+      { "say": "Fabricate tools", "like": "^fabricate (?<what>.+ pickaxe)$" },
+      { "say": "Fabricate parts", "like": "^fabricate (?<what>.+ (?:bracket|coupling|fitting|set|housing|manifold|link|mount))$" },
+      { "say": "Fabricate decor for a wall", "like": "^fabricate (?<what>wall vine|.+ (?:plaque|mosaic|hanging))$" },
+      { "say": "Fabricate decor for the floor", "like": "^fabricate (?<what>.+)$" } ],
+    "decorating": [
+      { "say": "Put your first one of these in the house", "like": "^(?:place|hang|lay) a first (?<what>.+?)(?: in the house)?$" },
+      { "say": "Show off what you caught and cooked", "like": "^(?:mount|display) (?<what>.+?)(?: in the house)?$" },
+      { "say": "Place these", "like": "^place (?<what>.+)$" },
+      { "say": "Fill the whole house", "like": "^(?<what>(?:finish|fill|have) .+)$" } ]
+  },
   "xp_sources": [
     { "id": "chet_common", "skill": "calibration", "xp": 5, "how": "Tune a path radio (common)" },
     { "id": "chet_uncommon", "skill": "calibration", "xp": 7, "how": "Tune a path radio (uncommon)" },
