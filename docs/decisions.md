@@ -4316,4 +4316,6 @@ The chapter quests, the pumps, the well, the marmalade table and the turning pie
 
 - **A new shared press** that is judged, costs something, or turns something on goes into `LatePress.TAKES` if a second one is not already refused, with what it depends on in `key()`. Work that adds to an `hours` count needs no key of its own.
 - **Left alone:** presses that are free and only add one more reading or move a mark (both players may listen to one row of Nana's, until one more could send her off), a player's own signature, and a second calibration at the bench, which is a real calibration again.
+- **Accepted:** the same wrong answer to Chet from both players costs its quarter of an hour twice. It changes nothing that is saved, so the key can't tell the two apart, and it is not worth a new saved field.
+- **Not in a key:** a number that moves by itself, like the dial of the barrel while the pump runs. A guest sees it a second late, so an honest press would be refused.
 - `tests/late_walk.gd` plays a story with the other player always one page behind. A new chapter quest gets a walk in `tests/test_late_press_chapters.gd`.

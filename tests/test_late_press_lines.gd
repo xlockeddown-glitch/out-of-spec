@@ -191,7 +191,7 @@ func test_marmalade() -> String:
 		var rid: String = farm.ensure_player_rover(HOST)
 		farm.owned_standards[WellRig.WD1_ID] = 1
 		var at := func(action: StringName, more: Array = []) -> Callable: return func() -> Array: return [action, more + [farm.marmalade_state.round, farm.marmalade_state.valve]]
-		return Late.play(farm, [["marmalade_next", []], func() -> void: farm.marmalade_secret.settle = 0, at.call("marmalade_valve", [8]), at.call("marmalade_listen"), at.call("marmalade_check"),
+		return Late.play(farm, [["marmalade_next", []], func() -> void: farm.marmalade_secret.settle = 0, at.call("marmalade_valve", [8]), at.call("marmalade_listen"), at.call("marmalade_check"), at.call("marmalade_trim"),
 			func() -> void: case._full(farm),
 			func() -> Array:
 				farm.park_rover(rid, Transform3D(Basis.IDENTITY, pad))

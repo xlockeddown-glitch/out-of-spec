@@ -37,12 +37,14 @@ static func key(farm: Node, action: StringName, arguments: Array) -> String:
 			# Both may listen to one row, as long as that can't run past its end and send her off.
 			if action == &"nana_listen":
 				seen.append(maxi(nana.reads.size(), NanaCase.ROW_MIN - NanaCase.STITCH_PINGS))
+			else:  # A wrong answer costs time and leaves the question as it was.
+				seen.append(int(nana.tries))
 		&"maybe_read":  # Not the readings: two players may take different ones at once.
 			seen = [farm.maybe_state.open, farm.maybe_state.case.get("stage", "")]
 		&"maybe_tea":  # The button names the part of the day that the tea lasts to.
 			seen = [GameClock.get_day_index(), MaybeCase.day_part(GameClock.get_hour())]
-		&"barrel_wait":
-			seen = [farm.barrel_state.get("reads", 0.0), farm.barrel_state.get("pumping", false)]
+		&"barrel_wait":  # Not the dial: it climbs by itself while the pump runs.
+			seen = [snappedf(float(farm.barrel_state.get("hours", 0.0)), 0.001), farm.barrel_state.get("pumping", false)]
 		&"turn_walk_valve", &"use_walk_piece":
 			var area: WalkAreaState = farm.walk_area_state(arguments[0])
 			if area != null:

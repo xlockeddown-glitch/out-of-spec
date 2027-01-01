@@ -69,7 +69,7 @@ func test_the_drill() -> String:
 		farm.owned_standards[case.WD1] = 0
 		case._walk(walkers, HOST, case._stake(farm))
 		var steps: Array = [["well_setup", []], func() -> void: case._walk(walkers, HOST, Vector2(farm.well_state.site[0], farm.well_state.site[1])),
-			["well_bolt", []], ["well_check", []], ["well_trim", []]]
+			["well_bolt", []], ["well_reset", [0, 0, 0]], ["well_check", []], ["well_trim", []]]
 		var push := func() -> Array:
 			var seen: Dictionary = farm.well_state
 			return ["well_push", [seen.valve, seen.pipes, seen.depth]]
@@ -94,6 +94,38 @@ func test_first_barrel() -> String:
 					if farm.barrel_state.pumping:
 						farm.barrel_wait(),
 			press.call(&"barrel_sell", [])]))
+
+
+## The dial climbs between what the guest sees and the press. A lone press counts all the same, its twin does not.
+func test_the_pump_runs_on_while_a_guest_presses() -> String:
+	return _on("barrel_case", func(farm: Node, walkers: Node, case: RefCounted) -> String:
+		case._well(farm, walkers)
+		farm.well_pipe(HOST)
+		farm.barrel_setup()
+		farm.barrel_pump(true)
+		var faults: PackedStringArray = []
+		for action: StringName in [&"barrel_wait", &"barrel_pump"]:
+			var state: Dictionary = farm.barrel_state
+			var sent: Array = [] if action == &"barrel_wait" else [false, state.reads, state.span, state.weight, state.pumping]
+			var held: Node = FarmCommands.state
+			FarmCommands.state = farm
+			var sheet: Array = FarmCommands.with_stage(action, sent)
+			FarmCommands.state = held
+			var reads: float = state.reads
+			while state.reads == reads and state.pumping:
+				BarrelCase.fill(farm, 0.001)
+			if not state.pumping or state.reads == reads:
+				faults.append("The dial did not climb before %s." % action)
+			# The host hands on the guest's press, and then the same one again.
+			faults.append(Late.play(farm, [func() -> String:
+				Late.stand_with_host(farm)
+				var said: Dictionary = FarmCommands.execute(Late.GUEST, action, sheet)
+				if not said.ok:
+					return "A lone %s was told %s." % [action, said]
+				var before: Dictionary = Late.all(farm)
+				said = FarmCommands.execute(Late.GUEST, action, sheet)
+				return "" if not said.ok and Late.word(said) != "" and Late.change(before, Late.all(farm)) == "" else "A second %s was told %s." % [action, said]]))
+		return "\n".join(faults).strip_edges())
 
 
 func test_short_measure() -> String:
@@ -196,6 +228,22 @@ func test_a_late_listen_does_not_send_nana_off() -> String:
 		while case._book(farm).reads.size() < NanaCase.ROW_MIN - NanaCase.STITCH_PINGS:
 			farm.nana_listen()
 		return Late.play(farm, [["nana_listen", []]]))
+
+
+## The same wrong answer from both players costs its quarter of an hour once.
+func test_a_wrong_answer_to_nana_costs_once() -> String:
+	return _on("nana_case", func(farm: Node, walkers: Node, case: RefCounted) -> String:
+		case._ask_for_it(farm)
+		var here := func() -> void: case._here(farm, walkers)
+		var steps: Array = [here, ["nana_call", []], here]
+		var chase: Dictionary = {}
+		var fork := func() -> void: chase.assign(farm.second_state.duplicate(true))
+		var why: String = Late.play(farm, steps + [fork, ["nana_choose", ["park"]], here, ["nana_listen", []], ["nana_fix", []]], ["nana_listen"])
+		if why != "" or int(case._book(farm).tries) != 1:
+			return "By the park: %s %s" % [why, case._book(farm)]
+		farm.second_state = chase
+		why = Late.play(farm, [here, ["nana_choose", ["chase"]], here, ["nana_listen", []], func() -> Array: return ["nana_aim", [0, case._circle(farm)]]])
+		return "" if why == "" and int(case._book(farm).tries) == 1 else "By the road: %s %s" % [why, case._book(farm)])
 
 
 func _nana(road: String) -> String:
