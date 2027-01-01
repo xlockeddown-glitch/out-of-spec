@@ -12,7 +12,8 @@ static func default_hint() -> String:
 
 
 const TOAST_SECONDS: float = 3.0
-const SETS_SHELF := Vector3(-2.28, 2.45, -3.55)
+## High on the wall, clear of the door and of the old hygrometer panel, which only shows during its quest.
+const SETS_SHELF := Vector3(-1.7, 3.75, -3.55)
 ## Long messages (dispatches, audit lines) stay up longer.
 const TOAST_SECONDS_PER_CHAR: float = 0.04
 

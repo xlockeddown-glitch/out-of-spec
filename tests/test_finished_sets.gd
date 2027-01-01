@@ -33,7 +33,8 @@ func _give(farm: Node, id: String, who: String, from: int, to: int) -> void:
 			"mugs", "drift":
 				farm.action_counts.get_or_add(who, {})[item] = {"count": 1, "xp": 0}
 			"gems":
-				farm.gem_state.get_or_add(GemCase.KEY, {})[item] = {"gem": item, "by": who}
+				farm.gem_state.get_or_add(GemCase.KEY, {})[item] = {"gem": item, "by": who, "carat_tenths": 30, "clarity": 812,
+					"place": "mine_crawl", "day": 3, "clean": true, "named": item, "cut_tenths": 18, "cut_grade": 90, "density": 400}
 			"fish":
 				farm.fish_log.get_or_add(who, {})[item] = {"count": 1, "best_cm": 10, "best_kg": 1, "best_stars": 1}
 
@@ -96,8 +97,13 @@ func test_half_then_done_once_each() -> String:
 	var farm := _farm()
 	var problem := ""
 	var day := _clear_day(farm, 20)
+	FinishedSets.dawn(farm, day)
+	if farm.gem_state.has(FinishedSets.KEY):
+		problem = "A farm without any finds keeps a list."
 	_give(farm, "stars", HOST, 0, 5)
 	FinishedSets.dawn(farm, day)
+	if not farm.gem_state.has(FinishedSets.KEY):
+		problem = "The farm would count as an old save."
 	if not _posts(farm).is_empty() or not farm.finished_sets.is_empty():
 		problem = "Five of twelve sent a message."
 	_give(farm, "stars", HOST, 5, 6)

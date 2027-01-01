@@ -127,9 +127,15 @@ static func _put(farm: Node, id: String, entry: Dictionary) -> void:
 	farm.finished_sets = sets
 
 
+## A farm that has found anything keeps its list, even an empty one. Without one it counts as an old save.
+static func _keep(farm: Node) -> void:
+	if IDS.any(func(id: String) -> bool: return count(farm, id).have > 0):
+		farm.finished_sets = farm.finished_sets
+
+
 ## Host, each morning: what was finished or half done by yesterday, and whose evening is today.
 static func dawn(farm: Node, day: int) -> void:
-	farm.finished_sets = farm.finished_sets
+	_keep(farm)
 	var before: int = farm.finished_sets.hash()
 	var news: Dictionary[String, String] = {}
 	for id: String in IDS:
@@ -171,7 +177,7 @@ static func _entry(row: Dictionary, day: int, party: int) -> Dictionary:
 
 ## A save from before this slice keeps what its players had done, with no messages and no visits.
 static func settle_old(farm: Node) -> void:
-	farm.finished_sets = {}
+	_keep(farm)
 	for id: String in IDS:
 		var row: Dictionary = count(farm, id)
 		if row.all > 0 and row.have >= row.all:
