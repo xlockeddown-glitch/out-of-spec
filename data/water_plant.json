@@ -104,7 +104,7 @@
   "ui_dip": "Dipstick at the last dip: %s L",
   "ui_dip_none": "Not dipped yet.",
   "ui_dip_button": "Dip the tank (%s h)",
-  "ui_zero": "Zero the level sensor (%s h)",
+  "ui_zero": "Fix the level sensor (%s h)",
   "ui_deliver_word": "Deliver clean water",
   "ui_liters": "Liters to deliver: %s L",
   "ui_liters_end": "You can't set it any further than this.",

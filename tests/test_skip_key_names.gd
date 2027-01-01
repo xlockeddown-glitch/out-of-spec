@@ -4,6 +4,7 @@ extends RefCounted
 
 const GAMES: Array[String] = ["hold_the_reading", "set_the_zero", "thread_the_spool", "torque_to_spec", "wring_the_blocks"]
 const SetupPage: GDScript = preload("res://scripts/ui/tractor_setup_ui.gd")
+const Wring: GDScript = preload("res://tests/test_wring_the_blocks.gd")
 
 
 func _use(pad: bool) -> void:
@@ -43,7 +44,7 @@ func test_every_older_game_names_the_button_in_use() -> String:
 					game.practice = practice
 					var args: Array = [0.0, MinigameSettings.Mode.STANDARD, 5, "The probe"]
 					if id == "wring_the_blocks":
-						args.insert(3, {"target": 1})
+						args.insert(3, GaugeStack.target(Wring.HELD, Wring.SEED))
 					game.callv(&"play", args)
 					var problem: String = _wrong(game, pad)
 					if problem == "":

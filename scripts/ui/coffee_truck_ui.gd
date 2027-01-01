@@ -282,7 +282,8 @@ func _refresh() -> void:
 	if _buttons.has("shift"):
 		var late: bool = _too_late()
 		_buttons["shift"].disabled = _busy or late
-		_buttons["shift"].text = CoffeeOrders.say("next_stop") if late else "Work a shift  (%d drinks left today)" % orders_left(GameState.local_player_id)
+		var left: int = orders_left(GameState.local_player_id)
+		_buttons["shift"].text = CoffeeOrders.say("next_stop") if late else "Work a shift  (%d %s left today)" % [left, "drink" if left == 1 else "drinks"]
 		if late and _buttons["shift"].has_focus():
 			_buttons["bye"].grab_focus()
 	_stops.clear()
