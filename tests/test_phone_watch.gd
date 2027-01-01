@@ -304,7 +304,7 @@ func test_notices_only_for_new_things() -> String:
 func test_a_heading_is_a_reading() -> String:
 	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
 		var watch: Control = hud.strip
-		hud.set_molt("SILK READY: click the tank")
+		hud.set_molt("SILK READY: take it from the tank")
 		hud.show_jobs([], [{"id":"a", "text":"Check", "disabled":false}], "")
 		watch.clear()
 		var told: int = hud._log_lines.size()
@@ -320,14 +320,14 @@ func test_a_heading_is_a_reading() -> String:
 		var wide: float = watch.hint.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, watch.hint.get_theme_font_size("font_size")).x
 		if wide * watch.hint.scale.x > 226.1: return "The heading's metres are cut off."
 		# Back up in the hall the molt line is the one already told.
-		hud.set_molt("SILK READY: click the tank")
+		hud.set_molt("SILK READY: take it from the tank")
 		return "" if watch.unread == 0 and watch.hint.text == "Offers: Jobs" else "Old news on the way up.")
 
 
 ## Nothing on the row is a first line too: the molt that ends after it is news, once per farm.
 func test_the_first_molt_after_an_empty_row_is_told() -> String:
 	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
-		var ready: String = "SILK READY: click the tank"
+		var ready: String = "SILK READY: take it from the tank"
 		hud.set_molt("")
 		hud.set_molt(ready)
 		if hud._log_lines.size() != 1: return "The first molt was told %d times." % hud._log_lines.size()

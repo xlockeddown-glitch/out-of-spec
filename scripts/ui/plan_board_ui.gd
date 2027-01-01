@@ -9,10 +9,17 @@ extends Control
 
 signal closed
 
-const TEAL: Color = Color("38E1C6")
-const AMBER: Color = Color("F5A623")
-const TEXT: Color = Color(0.85, 0.95, 0.88)
-const DIM: Color = Color(0.6, 0.68, 0.63)
+const TEAL: Color = PaperTheme.GOOD
+const AMBER: Color = PaperTheme.WARN
+## The picture and the strip's colour of each discipline's row.
+const PICTURES: Dictionary = {
+	"angle": [&"angle", PaperTheme.LILAC],
+	"electrical": [&"meter", PaperTheme.HONEY],
+	"humidity": [&"drop", PaperTheme.BLUE],
+	"pressure": [&"dial", PaperTheme.MINT],
+	"soil moisture": [&"soil", PaperTheme.GREEN],
+	"temperature": [&"thermometer", PaperTheme.PEACH],
+}
 ## Both words of the fit-out key are as wide as each other, so the row's chips stand in one line [PLACEHOLDER].
 const FIT_WIDE: float = 184.0
 
@@ -78,13 +85,13 @@ func close() -> void:
 
 
 func _build() -> void:
-	_shell = DomeShell.new(self, "DOME PLAN BOARD", DomeShell.WIDE)
+	_shell = DomeShell.new(self, "DOME PLAN BOARD", DomeShell.WIDE, &"house", PaperTheme.BLUE)
 	_shell.close.pressed.connect(close)
 	_close_button = _shell.close
 	_column = _shell.body
 
-	var lab: VBoxContainer = DomeShell.card(_column)
-	_size_label = ScopeTheme.label("", ScopeTheme.INK, 22)
+	var lab: VBoxContainer = DomeShell.card(_column, PaperTheme.BLUE)
+	_size_label = ScopeTheme.label("", PaperTheme.INK, 22)
 	_build_chip = DomeShell.chip("BUILDING", DomeShell.CARE)
 	lab.add_child(DomeShell.row(_size_label, [_build_chip]))
 	_build_label = ScopeTheme.label("", AMBER, 20)
@@ -95,10 +102,9 @@ func _build() -> void:
 	PadPlace.tag(_grow_button, "grow", true)
 	lab.add_child(_grow_button)
 	var areas: VBoxContainer = DomeShell.card(_column)
-	areas.add_child(ScopeTheme.label("AREAS: each space takes one job at a time. The biggest jobs need a large area.", ScopeTheme.INK_MUTED, 18))
-	_areas_box = VBoxContainer.new()
-	_areas_box.add_theme_constant_override(&"separation", 6)
-	areas.add_child(_areas_box)
+	areas.add_child(ScopeTheme.label("AREAS: each space takes one job at a time. The biggest jobs need a large area.", PaperTheme.MUTED, 18))
+	# The largest lab has more areas than a big text size leaves room for, so they scroll there.
+	_areas_box = _shell.list(areas, 0.46, 0.0)
 	_result_label = ScopeTheme.label("", AMBER, 20)
 	_column.add_child(_result_label)
 
@@ -172,7 +178,8 @@ func _area_row(discipline: String, spaces: int, busy: int) -> HBoxContainer:
 		text = "%s: %s area, %s space%s, %s job%s in progress" % [discipline,
 			GameState.lab_area_size(spaces).to_upper(), SP811.integer(spaces), "" if spaces == 1 else "s",
 			SP811.integer(busy), "" if busy == 1 else "s"]
-	var name_label: Label = ScopeTheme.label(text, ScopeTheme.INK if spaces > 0 else ScopeTheme.INK_MUTED, 20)
+	var look: Array = PICTURES.get(discipline, [&"tag", PaperTheme.LILAC])
+	var name_label: Label = DomeShell.words(text, look[0], look[1])
 	var state: PanelContainer = DomeShell.chip("NO AREA", DomeShell.OFF)
 	if spaces > 0:
 		state = DomeShell.chip("READY" if busy == 0 else "IN USE" if busy < spaces else "FULL", DomeShell.GOOD if busy < spaces else DomeShell.CARE)
@@ -186,7 +193,7 @@ func _area_row(discipline: String, spaces: int, busy: int) -> HBoxContainer:
 	clear.disabled = spaces <= 0
 	PadPlace.tag(clear, "clear:" + discipline, true)
 	clear.pressed.connect(_on_clear_pressed.bind(discipline))
-	return DomeShell.row(name_label, [state, fit, clear])
+	return DomeShell.strip(DomeShell.row(name_label, [state, fit, clear]), look[1])
 
 
 func _on_grow_pressed() -> void:

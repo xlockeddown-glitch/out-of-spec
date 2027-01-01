@@ -183,7 +183,7 @@ func test_work_from_seat() -> String:
 			return net._end_with("Played on a moon from the driver seat.")
 	if w.session.commands.execute(PAL, &"circus_enter", []).get("reason") != GolfCart.OUT:
 		return net._end_with("Entering the circus tank from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 426:
+	if CoopWalkers.ON_FOOT.size() != 429:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:

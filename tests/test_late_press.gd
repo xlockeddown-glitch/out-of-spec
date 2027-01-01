@@ -144,7 +144,8 @@ func test_the_command_takes_a_stage() -> String:
 	return ""
 
 
-## Wendell's Ruler asks three numbers in a row. Six is the first answer, and a wrong one to the second.
+## Wendell's Ruler asks two numbers in a row: how many millimeters it reads too much, then the real height.
+## 18 is the first answer, and a wrong one to the second.
 func test_a_late_right_answer_over_the_network() -> String:
 	var ruler := preload("res://tests/test_wendells_ruler.gd").new()
 	var quest: String = RulerQuest.ID
@@ -156,18 +157,18 @@ func test_a_late_right_answer_over_the_network() -> String:
 		farm.side_quests()
 		for who: String in [ruler.HOST, ruler.net._id(guest)]:
 			ruler.keys._home(farm, who)
-		if not ruler._compare(farm) or not synced.call(farm, guest):
+		if not ruler._compare(farm) or not farm.side_answer(quest, 3.0).ok or not ruler._lay(farm) or not synced.call(farm, guest):
 			return "The guest doesn't see the first question."
-		if not farm.side_answer(quest, 6.0).ok:
+		if not farm.side_answer(quest, 18.0).ok:
 			return "The host's answer failed."
 		var clock: float = GameClock.elapsed_days
 		var row: Dictionary = farm.side_state[quest].duplicate()
-		var reply: Variant = ruler.net._ask(guest, &"side_answer", [quest, 6.0])
+		var reply: Variant = ruler.net._ask(guest, &"side_answer", [quest, 18.0])
 		if not reply is Dictionary or reply.ok or reply.line != SideCase.words("moved_on"):
 			return "The late answer was told %s." % reply
 		if farm.side_state[quest] != row or GameClock.elapsed_days != clock:
 			return "The late answer was judged as an answer to the second question."
 		if not synced.call(farm, guest):
 			return "The guest doesn't see the second question."
-		reply = ruler.net._ask(guest, &"side_answer", [quest, 18.0])
-		return "" if reply is Dictionary and reply.ok and farm.side_state[quest].stage == "sum" else "The next answer was told %s." % reply)
+		reply = ruler.net._ask(guest, &"side_answer", [quest, 163.2])
+		return "" if reply is Dictionary and reply.ok and farm.side_state[quest].stage == "height" else "The next answer was told %s." % reply)

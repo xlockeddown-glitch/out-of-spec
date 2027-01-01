@@ -871,7 +871,7 @@ func _refresh_status() -> void:
 
 	_molt_bar.value = GameState.molt_progress
 	# On the same row: one more would push the panel over the bench signs. [PLACEHOLDER]
-	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "SILK READY, silk shelf full: click the tank"
+	var molt: String = GameState.molt_text() if GameState.silk_shelf_line("main") == "" else "SILK READY, silk shelf full: take it from the tank"
 	_molt_label.text = molt + (GameState.substrate_line("main") if _card_whole else "")
 	var relay_text: String = "STOCK" if not GameState.relay_slotted else "DAMAGED SILK" if GameState.slotted_spool_damaged else "OPTICAL SILK"
 	if GameState.relay_silk_word() != "":
@@ -1180,7 +1180,7 @@ func _hang_guest_tanks() -> void:
 # --- A click on a tank whose silk is ready ------------------------------------------
 
 ## [PLACEHOLDER] The hint line with the mouse on such a tank, and the pad's name and verb for it.
-const SILK_HINT: String = "Her silk is ready. Click the tank to take it."
+const SILK_HINT: String = "Her silk is ready. Take it from the tank."
 const SILK_NAME: String = "Silk ready"
 const VERB_SILK: String = "Take the silk"
 ## The tanks whose silk was asked for and is still there: a friend's farm waits for the host, or the
@@ -1188,7 +1188,8 @@ const VERB_SILK: String = "Take the silk"
 var _silk_asked: Dictionary[Terrarium, bool] = {}
 
 
-## The status lines say to click the tank, so the click takes what its spool holds. The cup in hand
+## The status lines say to take it from the tank, so a click or press on the tank takes what its
+## spool holds. The cup in hand
 ## (FeederBox) comes first: it has the click then, and this leaves it alone.
 func _offer_silk() -> void:
 	for tank: Terrarium in _moody_tanks:

@@ -2,7 +2,7 @@ class_name DriftField
 extends Node3D
 ## The day's dusty lumps (DriftFinds) floating around an outpost, and the rack with one of everything this player
 ## has found. A lump that is grabbed comes up over the walker, the dust flies off, and there it is.
-## What the finds of another place look like and do is for a class built from this one (IceBubbleField, TopHatField).
+## What the finds of another place look like and do is for a class built from this one (IceBubbleField, TopHatField, MoonFindField).
 
 const Art: GDScript = preload("res://scripts/world/drift_find_models.gd")
 const REACH_M: float = 2.3
@@ -69,10 +69,10 @@ func settle() -> void:
 	hub.add_child(self)
 	add_child(_rack)
 	_build_rack()
-	CuteLook.add_blob_shadow(_rack, Vector2(1.9, 0.6), 0.4)
-	_rack.add_child(hub._unseen(hub._part("Solid", Vector3(0, 0.95, 0), Vector3(3.1, 1.9, 0.6), Color.GRAY, true)))
+	CuteLook.add_blob_shadow(_rack, Vector2(_rack_wide() * 0.5 + 0.35, 0.6), 0.4)
+	_rack.add_child(hub._unseen(hub._part("Solid", Vector3(0, 0.95, 0), Vector3(_rack_wide(), 1.9, 0.6), Color.GRAY, true)))
 	_rack.add_child(hub._label(_word("rack_sign"), Vector3(0, 3.5, 0)))
-	rack_click = hub._clickable(Clickable.new(), _rack.position + Vector3.UP * 0.6, Vector3(3.2, 3.2, 1.0),
+	rack_click = hub._clickable(Clickable.new(), _rack.position + Vector3.UP * 0.6, Vector3(_rack_wide() + 0.1, 3.2, 1.0),
 			_word("rack_hint"), _word("rack_verb"), func() -> bool: return pick() == rack_click)
 	rack_click.name = "RackClick"
 	rack_click.rotation.y = _rack.rotation.y
@@ -89,6 +89,15 @@ func scatter() -> void:
 
 func _word(key: String) -> String:
 	return DriftFinds.word(key, place)
+
+
+## How many boxes there are in a row. There are two rows, with one box for each kind.
+func _columns() -> int:
+	return 5
+
+
+func _rack_wide() -> float:
+	return Art.rack_wide(_columns())
 
 
 func _build_rack() -> void:
@@ -360,7 +369,7 @@ func _fill_rack() -> void:
 		if all[i] in have:
 			var kept: Node3D = _find(_rack, all[i])
 			kept.name = "Kept_" + all[i]
-			kept.position = Art.box_at(i)
+			kept.position = Art.box_at(i, _columns())
 			kept.scale = Vector3.ONE * Art.KEPT_SIZE
 			# A bit toward the camera, unless the whole rack is turned to it.
 			kept.rotation.y = Art.KEPT_TURN if _rack.rotation.y == 0.0 else 0.0

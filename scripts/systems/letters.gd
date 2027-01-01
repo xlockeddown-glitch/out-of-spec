@@ -21,14 +21,14 @@ const DISPATCH: String = "Dispatch"
 const PEOPLE: Dictionary[String, String] = {
 	"BRAM": "Bram", "LIN": "Lin", "DR. LIN": "Lin", "KESTREL": "Kestrel", "VANCE": "Vance", "MANAGER": "Manager",
 	"ODALYS": "Odalys", "O.": "Odalys", "ODALYS BRANDT": "Odalys", "DISPATCH": DISPATCH, "MASA": "Masa",
-	"RICK": "Rick", "ROZ": "Roz", "ROZ TANDY": "Roz", "ORIN": "Orin", "CHET": "Chet",
+	"RICK": "Rick", "ROZ": "Roz", "ROZ TANDY": "Roz", "ORIN": "Orin", "CHET": "Chet", "MUNGO": "Mungo",
 	"DR. OVERTON": "Dr. Overton", "TIBBY": "Dr. Overton", "ONDINE QUILL": "Ondine Quill", "PIM": "Pim", "NANA BEA": "Nana Bea", "NANA": "Nana Bea", "BALLAST": "Ballast",
 	"SORA-7": "Sora-7", "DOT PLIMSOLL": "Dot Plimsoll", "COURIER": "Courier", "COLONY WORKS": "Colony Works",
 	"PHOBOS DESK": "Phobos desk", "PHOBOS STORES": "Phobos stores", "DEIMOS STORES": "Deimos stores",
 	"DEIMOS WATCH": "Deimos watch", "BELT KITCHEN": "Belt kitchen", "BELT DOCK": "Belt dock",
 	"TAMSIN": "Tamsin", "FERRO": "Ferro", "POSY": "Posy", "DOV": "Dov", "QUADE": "Quade", "AGGIE": "Aggie", "WENDELL": "Wendell", "LINTEL": "Lintel", "DADO": "Dado",
 	"JUNIPER": "Juniper", "PHILIPPA": "Philippa", "BERTRAM": "Bertram", "HUSH": "Hush", "BUNTING": "Bunting", "FIZZ": "Fizz", "GUS": "Gus", "OTTO": "Otto", "PRU": "Pru",
-	"ODILE": "Odile", "ODILE BRACK": "Odile", "TADDY MARROW": "Taddy Marrow", "HESTER": "Hester", "ZAZA": "Nonna Zaza", "NETTIE": "Nettie",
+	"ODILE": "Odile", "ODILE BRACK": "Odile", "TADDY MARROW": "Taddy Marrow", "HESTER": "Hester", "ZAZA": "Nonna Zaza", "NETTIE": "Nettie", "ILSE": "Ilse",
 	"VOICE ON THE TAG'S EXTENSION": "Unknown voice",
 }
 ## These also send receipts, so theirs counts only where it is a quest's.

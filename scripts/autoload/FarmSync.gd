@@ -261,7 +261,7 @@ static func snapshot(farm: Node = GameState, borrow: bool = false) -> Dictionary
 	taken.erase("claim_secret")
 	taken.erase("hygro_secret")  # What the old hygrometer hides is the host's alone.
 	taken.erase("survey_secret")  # Where Orin's pins really are is host-only (slice 406).
-	taken.erase("second_secret")  # The ship clock's true error and each tick's scatter are host-only (slice 408).
+	taken.erase("second_secret")  # The ship clock's true error and each tick's scatter are host-only (slice 408). So is what a house call's gauges show (slice 1190).
 	taken.erase("well_secret")  # The well gauge's offset is the host's alone too (slice 384).
 	taken.erase("river_secret")  # River gauge and meter errors are host-only (slice 389).
 	taken.erase("marmalade_secret")

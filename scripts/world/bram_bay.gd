@@ -5,8 +5,12 @@ const Parts: GDScript = preload("res://scripts/world/cute_props.gd")
 const BOARD := Vector3(1.5, 0, 4.4)
 const BOARD_SIZE := Vector3(1.94, 1.8, 0.3)
 const BOARD_TURN := 25.0
+## Dr. Lin's big basket stands at the end of Bram's stall, where she talks with him in the morning.
+## It is behind the back corner, out of the way of a rover driving in or out.
+const BASKET := Vector3(1.0, 0, -3.3)
 const GROUP: StringName = &"bram_bay"
 var board: StaticBody3D
+var basket: LinBasketProp
 var papers: Array[MeshInstance3D] = []
 
 
@@ -43,6 +47,10 @@ func _ready() -> void:
 		for line: int in 2:
 			Parts.block(note, Vector3(0, 0.02 - line * 0.1, 0.03), Vector3(0.2, 0.04, 0.02), Parts.INK)
 		papers.append(note)
+	basket = LinBasketProp.new()
+	basket.name = "LinBasket"
+	basket.position = BASKET
+	add_child(basket)
 	GameState.jobs_changed.connect(_pin)
 	GameState.farm_loaded.connect(_pin)
 	_pin()

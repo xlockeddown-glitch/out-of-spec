@@ -308,6 +308,13 @@ func _draw() -> void:
 			_disc(Vector2(-4, -4), 12.0, pale)
 			draw_arc(Vector2(-4, -4), 8.5, 0, TAU, 32, deep, 1.5, true)
 			_face(Vector2(-4, -5), 3.5)
+		&"leaf":
+			_line([Vector2(0, 14), Vector2(0, 2), Vector2(-1, -3)], 2.5)
+			_line([Vector2(-9, 14), Vector2(9, 14)], 3.0)
+			_shape([Vector2(-1, -3), Vector2(-9, -3), Vector2(-14, -8), Vector2(-16, -15), Vector2(-8, -15), Vector2(-3, -11)])
+			_shape([Vector2(0, 4), Vector2(1, -4), Vector2(6, -9), Vector2(15, -9), Vector2(13, -1), Vector2(8, 4)])
+			_line([Vector2(-3, -5), Vector2(-10, -11)], 1.5, deep)
+			_line([Vector2(3, 1), Vector2(10, -5)], 1.5, deep)
 		&"echo":
 			draw_circle(Vector2(-10, 9), 3.5, INK, true, -1.0, true)
 			for reach: float in [9.0, 16.0, 23.0]:

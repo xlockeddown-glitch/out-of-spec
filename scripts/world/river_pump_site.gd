@@ -434,6 +434,7 @@ static func filter_roll(kpa: float) -> float:
 
 func _ready() -> void:
 	GameState.river_changed.connect(_on_changed)
+	GameState.side_changed.connect(_on_changed)  # what it says about the river
 	GameState.farm_loaded.connect(_wake_and_refresh)
 	GameState.npc_moods_changed.connect(_mood)
 	GameSettings.bus().reduced_effects_changed.connect(_show_steam)
@@ -518,6 +519,9 @@ func refresh_plant(view: Dictionary) -> void:
 		flow = SP811.number(float(balance["in"]) / maxf(WaterPlant.num("BALANCE_HOURS") * 60.0, 0.01), 1)
 	var shown_l: float = float(view.get("level_shown", level.get("shown", 0.0)))
 	_screen_lines.text = "FILTER dP %s kPa\nFLOW %s L/min\nLEVEL %s L" % [SP811.number(gauge, 1), flow, SP811.number(shown_l, 1)]
+	var river: String = RiverSpeedQuest.screen_line(GameState)
+	if river != "":
+		_screen_lines.text += "\n" + river
 	var running: bool = bool(view.get("running", false))
 	_screen_status.text = "STATUS %s" % (STATUS_OK if running else STATUS_WAIT)
 	_screen_status.modulate = SCREEN_OK_COLOR if running else SCREEN_WAIT_COLOR

@@ -62,7 +62,7 @@ signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
 signal survey_changed  # Orin's five survey pins (slice 406)
 signal breakfast_changed  # the Quills' galley clock (slice 472)
-signal second_changed  # the Quills' ship and its clock (slice 408)
+signal second_changed  # the Quills' ship and its clock (slice 408), and a house call (slice 1190)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
@@ -484,6 +484,8 @@ var last_molts: Dictionary = {}
 ## The caught tarantulas, each in a tank of its own beside the main terrarium.
 ## Species id (String) -> { molt_progress, molt_stage, exuvia_until_day }.
 var enclosures: Dictionary = {}
+## What the tanks showed when _tick_enclosures() last told of them. Empty while none is webbing.
+var _tanks_told: Array = []
 ## Shared loose stock by substrate id, and the bed in each tank ("main" or caught species id).
 var substrate_stock: Dictionary = {}
 var tank_substrates: Dictionary = {}
@@ -590,6 +592,15 @@ signal gem_notice(words: String)
 ## lost to a full pouch, so a guest can be told }. A cleaned stone also has clean, and a cut stone
 ## has cut_tenths and cut_grade. Host-run, saved (SAVED_LATER: an old save loads {}).
 var gem_state: Dictionary = {}
+## Dr. Lin's big basket: this list, the next one and who brought what (see LinBasket). Host-run, saved and synced in gem_state.
+var basket_state: Dictionary:
+	get:
+		return gem_state.get(LinBasket.KEY, {})
+	set(value):
+		if value.is_empty():
+			gem_state.erase(LinBasket.KEY)
+		else:
+			gem_state[LinBasket.KEY] = value
 ## Order id to the player who filled it. Saved and synced in gem_state. Open orders are derived from the clock.
 var gem_orders_filled: Dictionary:
 	get:
@@ -827,6 +838,22 @@ var breakfast_stage: String = ""
 ## Wrong Address (slice 408): the clock check at the Quills' ship. The secret is the host's.
 var second_state: Dictionary = SecondCase.clean()
 var second_secret: Dictionary = {}
+## House calls (slice 1190, HouseCall): the open one, and the last that was finished. What the gauges
+## really show is the host's alone, and so is when the needle stops (msec, not saved).
+var house_call_state: Dictionary:
+	get:
+		return second_state.get(HouseCall.KEY, HouseCall.clean())
+	set(value):
+		second_state[HouseCall.KEY] = value
+var house_call_secret: Dictionary:
+	get:
+		return second_secret.get(HouseCall.KEY, {})
+	set(value):
+		if value.is_empty():
+			second_secret.erase(HouseCall.KEY)
+		else:
+			second_secret[HouseCall.KEY] = value
+var house_call_still_at: int = 0
 var second_stage: String:
 	get:
 		return SecondCase.stage(second_state)
@@ -2138,6 +2165,11 @@ func fill_gem_order(buyer: String, order_id: String, row_stamp: String, player_i
 	return Fishing._no_sale(away) if away != "" else GemOrders.fill(self, who, buyer, order_id, row_stamp)
 
 
+## Host: puts what this player has for one line of Dr. Lin's list in her basket. "" when it worked.
+func put_in_basket(n: int, slot: int, seen: String, player_id: String = "") -> String:
+	return LinBasket.put(self, _player(player_id), n, slot, seen)
+
+
 ## Host: names one of the player's own stones at the refractometer. `line` is in thousandths. "" when it worked.
 func name_gem(index: int, row_seen: String, gem: String, line: int, player_id: String = "") -> String:
 	return Refractometer.name_gem(self, _player(player_id), index, row_seen, gem, line)
@@ -2623,6 +2655,9 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"_tanks_told",
+	"house_call_state", "house_call_secret",  # Saved inside second_state and second_secret (HouseCall.KEY).
+	"house_call_still_at",
 	"bunting_caller", "bunting_welcome_seen",
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
 	"gnat_jars", "kite_air", "seesaw", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
@@ -2641,7 +2676,7 @@ const NOT_SAVED: Array[String] = [
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_walk_m_left", "_drive_m_left",  # Views into _travel_m_left.
-	"gem_case", "moon_play", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
+	"basket_state", "gem_case", "moon_play", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
@@ -3001,6 +3036,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var order_problem := GemOrders.state_problem(data.get("gem_state", {}).get(GemOrders.KEY, {}))
 	if order_problem != "":
 		return "'gem_state' %s" % order_problem
+	var basket_problem := LinBasket.state_problem(data.get("gem_state", {}).get(LinBasket.KEY, {}))
+	if basket_problem != "":
+		return "'gem_state' basket %s" % basket_problem
 	if CurioCase.boasts_problem(data.get("boasts", {})) != "":
 		return "'boasts' %s" % CurioCase.boasts_problem(data["boasts"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
@@ -3769,6 +3807,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 				carts[who].at = safe
 	_skid_last = []
 	GemOrders.expire(self, GameClock.get_day_index(), false)
+	basket_state = LinBasket.settle(basket_state)
 	finds_taken = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
 	pools_drained = ZoneDepth.prune(pools_drained, GameClock.get_day_index())
 	valves_shut = ZoneDepth.prune(valves_shut, GameClock.get_day_index())
@@ -6302,13 +6341,17 @@ func skill_description(skill_id: String) -> String:
 
 ## "Ways to train: ..." from every xp source that names the skill, each
 ## activity once whatever its rarities, or
-## "Ways to train: coming soon" when none does yet.
+## "Ways to train: coming soon" when none does yet. A skill with "ways_groups" in
+## data/skills.json has a line for each group instead of one long list.
 func skill_ways_text(skill_id: String) -> String:
 	var ways: PackedStringArray = []
 	for source: Dictionary in DataManager.get_records(SKILLS_TABLE, "xp_sources"):
 		var how: String = skill_way(source) if source.get("skill", "") == skill_id else ""
 		if how != "" and not how in ways:
 			ways.append(how)
+	var groups: Array = DataManager.get_value(SKILLS_TABLE, "ways_groups/" + skill_id, [])
+	if not groups.is_empty():
+		return "Ways to train:" + TrainingWays.DOT + TrainingWays.DOT.join(TrainingWays.lines(ways, groups))
 	return "Ways to train: %s" % ("coming soon" if ways.is_empty() else ", ".join(ways))
 
 
@@ -6670,7 +6713,7 @@ func _take_guest_record(player_id: String, record: Dictionary) -> void:
 	var rewards: Dictionary = {}
 	for quest: Dictionary in QuestEngine.quests():
 		# A daily ask and its certificate stay on their farm: a record names none.
-		if QuestEngine.data_problem(quest) == "" and not QuestEngine.is_daily(quest):
+		if QuestEngine.is_sound(quest) and not QuestEngine.is_daily(quest):
 			rewards[str(quest["id"])] = quest.get("rewards", {})
 	var quests_moved: bool = false
 	var certificates_moved: bool = false
@@ -7551,7 +7594,7 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 func skip_first(quest_id: String, player_id: String) -> String:
 	var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, quest_id, QuestEngine.SECTION)
 	var entry: Dictionary = player_quest_state.get(player_id, {}).get(quest_id, {})
-	if FarmCommands.guest or quest.get("kind") != "first" or QuestEngine.data_problem(quest) != "" \
+	if FarmCommands.guest or quest.get("kind") != "first" or not QuestEngine.is_sound(quest) \
 			or entry.get("done") != -1 or not entry.steps_done.is_empty():
 		return "That card is no longer open."
 	entry.done = entry.accepted
@@ -7606,6 +7649,7 @@ func update_quests_on_load() -> void:
 	SticksCase.mend(self)
 	dial_days = DailyDials.clean(dial_days, [HOST_PLAYER_ID] + guest_ids.values())
 	CurioCase.mend(self)
+	HouseCall.mend(self)
 	ElevatorCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	BirthdayQuest.dawn(self, GameClock.get_day_index())
@@ -10007,6 +10051,7 @@ func _age_structures() -> void:
 func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest:
 		GemOrders.expire(self, day)
+		LinBasket.dawn(self, day)
 	# Even the first reward can open the board. Wait for the audit to settle it.
 	_morning = true
 	if int(fish_market.get("day", day)) < day:
@@ -10180,6 +10225,7 @@ func _on_day_started(day: int) -> void:
 	_morning = false
 	_note_exposure(true, day)
 	ZoneSign.dawn(self)
+	HouseCall.dawn(self, day)
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
@@ -12298,6 +12344,7 @@ func forget_place(player_id: String) -> void:
 	_last_talk.erase(player_id)
 	_last_shift.erase(player_id)
 	_air_stay.erase(player_id)
+	HouseCall.free_seats(self, player_id)
 	MarmaladeRun.return_drum(self, rover_for(player_id))
 	var was: String = place_of(player_id) if player_places.has(player_id) else ""
 	var transit: Variant = _in_transit.get(player_id)
@@ -12363,6 +12410,7 @@ func _fold_guest_doses() -> void:
 func clear_other_places() -> void:
 	_fold_guest_doses()
 	_clear_visits("" if FarmCommands.guest else local_player_id)
+	HouseCall.free_seats(self)
 	var mine: Variant = player_places.get(local_player_id)
 	var my_transit: Variant = _in_transit.get(local_player_id)
 	var others: bool = false
@@ -13946,11 +13994,19 @@ func fuel_actor_near(player_id: String, rover_id: String) -> bool:
 
 
 func at_job_board(player_id: String) -> bool:
+	return _on_foot_in_bay(player_id, BramBay.BOARD)
+
+
+func at_basket(player_id: String) -> bool:
+	return _walkers().is_out_on_farm(player_id) and _on_foot_in_bay(player_id, BramBay.BASKET)
+
+
+func _on_foot_in_bay(player_id: String, spot: Vector3) -> bool:
 	var w: Node = _walkers()
 	if place_of(player_id) != ZonePresence.FARM or w.is_in_area(player_id) or w.is_riding(player_id):
 		return false
 	var point: Variant = standing_at(player_id)
-	return point is Vector3 and _flat_near(point, BramBay.pose() * BramBay.BOARD, NoticeBoard.FOOT_REACH_M)
+	return point is Vector3 and _flat_near(point, BramBay.pose() * spot, NoticeBoard.FOOT_REACH_M)
 
 
 ## On foot near Bram's bay, or aboard a rover parked in it. A parked rover does not
@@ -15546,7 +15602,7 @@ func molt_text() -> String:
 
 static func _molt_line(progress: float, at: MoltStage, pause_reason: String) -> String:
 	if at == MoltStage.MOLTED:
-		return "SILK READY: click the tank"
+		return "SILK READY: take it from the tank"
 	return ("WEBBING PAUSED: " + pause_reason if pause_reason != ""
 		else "WEBBING  %s %%" % SP811.number(progress * 100.0, 0))
 
@@ -18450,6 +18506,8 @@ func enclosure_text(species_id: String) -> String:
 	return line + bed
 
 
+## The webbing moves every frame. enclosures_changed comes only when a tank shows something new: its line
+## on the phone (the whole percent, why it waits, its bed), a thread of its web, or a spool ready to take.
 func _tick_enclosures(delta_days: float) -> void:
 	var webbed: bool = false
 	for id: String in enclosures:
@@ -18459,6 +18517,13 @@ func _tick_enclosures(delta_days: float) -> void:
 		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days * SpiderCare.pace(self, id) / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
 		webbed = true
+	var shows: Array = []
+	if webbed:
+		for id: String in enclosures:
+			shows.append([enclosure_text(id), TankSilk.spun(enclosures[id]["molt_progress"]), enclosures[id]["molt_stage"]])
+	if shows == _tanks_told:
+		return
+	_tanks_told = shows
 	if webbed:
 		enclosures_changed.emit()
 
@@ -26436,6 +26501,24 @@ func walk_in_step(job: String, day: int, player_id: String = HOST_PLAYER_ID) -> 
 ## The colony's own instruments (OnBehalfCase): a talk with the caretaker, or a step at one of them.
 func on_behalf_step(job: String, step: int, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return OnBehalfCase.do_step(self, player_id, job, step, pick)
+
+
+## A house call (HouseCall, slice 1190): take a gauge, step through the points and decide. `seen` is the
+## count that the page showed, so a late press changes nothing.
+func house_call_step(job: String, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return HouseCall.step(self, player_id, job, seen)
+
+
+## The number this player writes on its sheet, and what stood there before (-1 for nothing).
+func house_call_write(value: float, was: float, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return HouseCall.write(self, player_id, value, was, seen)
+
+
+## Host: lab XP once, and Calibration XP for everyone who was at a gauge.
+func house_call_xp(crew: Array, paid: int) -> void:
+	_award_lab_xp("lab_job", str(crew[0]), paid)
+	for who: String in crew:
+		_award_xp("job_done", who, paid)
 
 
 ## Host: its quests may be offered or move on at once.

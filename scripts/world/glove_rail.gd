@@ -9,6 +9,8 @@ const HEAT := Color("#FF8127")
 const SNOW := Color("#EBF8FF")
 const WOOLS := [Color("#E33154"), Color("#00A89F"), Color("#9252DC"), Color("#FFA525")]
 var writing: Label3D
+## The glove whose battery lies out on the ice during the test.
+var _test: Node3D
 
 func _ready() -> void:
 	name = "GloveRail"
@@ -21,6 +23,7 @@ func _ready() -> void:
 	writing.font_size = 48
 	writing.width = 484
 	writing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_test = RoundKit.node(self, "IceTest", "warmer_ice_test", _ice_test, Vector3(0, 0, 0.72))
 	add_child(TunnelLook.label("HAND WARMERS", Vector3.UP * 4.1))
 	var glow := OmniLight3D.new()
 	glow.light_color = HEAT
@@ -34,6 +37,7 @@ func _ready() -> void:
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[WarmerQuest.ID]
 	visible = row.stage != ""
+	_test.visible = row.found & 2 and row.stage in ["asked", "ran", "hours", "why"]
 	writing.text = WarmerQuest.line(row.pick if row.pick in WarmerQuest.PICKS else "original")
 	writing.modulate = Color("#254F9C") if row.pick == "ice" else INK
 
@@ -41,6 +45,15 @@ static func _box(k: RoundKit) -> void:
 	k.box(Vector3(1.55, 0.85, 0.4), WOOLS[0], Vector3.ZERO)
 	k.box(Vector3(1.59, 0.15, 0.44), HONEY, Vector3.UP * 0.4)
 	k.box(Vector3(1.42, 0.66, 0.04), YARN, Vector3(0, -0.03, 0.2))
+
+static func _ice_test(k: RoundKit) -> void:
+	k.ball(Vector3(1.5, 0.2, 0.62), SNOW, Vector3(0, 0.03, 0))
+	k.frame = RoundKit.pose(Vector3(-0.3, 0.26, 0), Vector3(-90, 0, 0))
+	_glove(k, Vector3.ZERO, WOOLS[2], 1)
+	k.frame = Transform3D.IDENTITY
+	k.box(Vector3(0.28, 0.17, 0.36), WOOLS[1], Vector3(0.5, 0.2, 0.02), Vector3(0, -14, 0), 0.06, 0.05)
+	k.box(Vector3(0.13, 0.1, 0.07), INK, Vector3(0.54, 0.2, -0.19), Vector3(0, -14, 0), 0.03, 0.02)
+	k.tube(RoundKit.curve([Vector3(0.53, 0.21, -0.22), Vector3(0.4, 0.14, -0.3), Vector3(0.12, 0.16, -0.27), Vector3(-0.1, 0.3, -0.2)]), 0.024, INK)
 
 static func _rail(k: RoundKit) -> void:
 	for side: int in [-1, 1]:

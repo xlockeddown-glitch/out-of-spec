@@ -230,6 +230,13 @@ func test_every_goat_step_leads_back_to_the_shuttle() -> String:
 	return ""
 
 
+func test_every_weighing_step_leads_back_to_the_shuttle() -> String:
+	for step: String in WeighGoatQuest.STAGES:
+		if QuestGuide.place_of(WeighGoatQuest.ID, step) != "shuttle_terminal":
+			return "Missing the way back to Asterisk for " + step
+	return ""
+
+
 func test_every_survey_step_leads_back_to_the_shuttle() -> String:
 	for step: String in ["asked", "seen", "shuffled", "tasted", "judged", "chosen"]:
 		if QuestGuide.place_of("nine_out_of_ten", step) != "shuttle_terminal":
@@ -718,6 +725,13 @@ func test_camp_quests_stay_at_camp() -> String:
 	return ""
 
 
+func test_the_coat_hooks_stay_in_the_lava_tubes() -> String:
+	for step: String in ["asked", "slid", "middle", "level", "hung"]:
+		if QuestGuide.place_of(ElevenHooksQuest.ID, step) != "tunnel_pad":
+			return "Lost the hooks at " + step
+	return ""
+
+
 func test_the_tank_stays_at_camp() -> String:
 	for step: String in ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
 		if QuestGuide.place_of("the_tank_that_wasnt_leaking", step) != "laundry_pod":
@@ -729,6 +743,20 @@ func test_the_soup_stays_in_the_lounge() -> String:
 	for step: String in SilverBowlQuest.STAGES:
 		if QuestGuide.place_of(SilverBowlQuest.ID, step) != "quiet_house_door":
 			return "Left the lounge at " + step
+	return ""
+
+
+func test_the_umbrella_steps_lead_to_nettie_or_the_meter() -> String:
+	for step: String in DataManager.get_value(QuestGuide.TABLE, "steps/" + UmbrellaQuest.ID):
+		if QuestGuide.place_of(UmbrellaQuest.ID, step) != {"shake": "dust_meter", "home": "dust_meter"}.get(step, "tryout_corner"):
+			return "The wrong place at " + step
+	return ""
+
+
+func test_the_washer_steps_lead_to_the_washer() -> String:
+	for step: String in DataManager.get_value(QuestGuide.TABLE, "steps/" + WasherQuest.ID):
+		if QuestGuide.place_of(WasherQuest.ID, step) != {"plug": "tryout_corner"}.get(step, "boot_washer"):
+			return "The wrong place at " + step
 	return ""
 
 

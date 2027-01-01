@@ -206,6 +206,12 @@ const OFFER_LINE_AHEAD: String = "offer_line_ahead"
 const JOB_TEXTS: Array[String] = ["id", "customer", "item", "discipline"]
 
 
+## The quests is_sound() has found clean, by id, in the table they were read from.
+static var _sound: Dictionary = {}
+static var _sound_table: Dictionary = {}
+static var _sound_size: int = 0
+
+
 static func quests() -> Array[Dictionary]:
 	return DataManager.get_records(TABLE, SECTION)
 
@@ -221,7 +227,7 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 	var changed: bool = false
 	var all: Array[Dictionary] = []
 	for quest: Dictionary in quests():
-		if data_problem(quest) == "":
+		if is_sound(quest):
 			all.append(quest)
 	# One map for the whole call: quest id -> (phone line -> first owner who posted it),
 	# so an owner finishing in a later round still does not repeat another owner's line.
@@ -296,7 +302,7 @@ static func offer_lapsed(offer: Dictionary, farm_state: Dictionary) -> bool:
 static func offer_board(farm: Node, present: Array[String]) -> bool:
 	var taken: bool = false
 	for quest: Dictionary in quests():
-		if str(quest.get(BOARD_KEY, "")) == NoticeBoard.FARM and data_problem(quest) == "" \
+		if str(quest.get(BOARD_KEY, "")) == NoticeBoard.FARM and is_sound(quest) \
 				and not farm.quest_state.has(str(quest["id"])):
 			if _update_one(farm, quest, farm.quest_state, present, true, ""):
 				taken = true
@@ -318,7 +324,7 @@ static func is_daily_id(quest_id: String) -> bool:
 static func daily_quests() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for quest: Dictionary in quests():
-		if is_daily(quest) and data_problem(quest) == "":
+		if is_daily(quest) and is_sound(quest):
 			out.append(quest)
 	return out
 
@@ -579,7 +585,7 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 static func settle_bases(farm: Node, present: Array[String]) -> void:
 	for quest: Dictionary in quests():
 		var id: String = str(quest.get("id", ""))
-		if data_problem(quest) != "":
+		if not is_sound(quest):
 			continue
 		if str(quest.get("scope", SCOPE_FARM)) == SCOPE_FARM:
 			_settle_entry(farm, quest, farm.quest_state.get(id, {}), present, "")
@@ -655,7 +661,7 @@ static func complete_now(farm: Node, quest_id: String, present: Array[String]) -
 	if is_done(farm, quest_id):
 		return false
 	for quest: Dictionary in quests():
-		if str(quest.get("id", "")) != quest_id or data_problem(quest) != "":
+		if str(quest.get("id", "")) != quest_id or not is_sound(quest):
 			continue
 		var entry: Dictionary = farm.quest_state.get(quest_id, {})
 		if entry.is_empty():
@@ -987,7 +993,7 @@ static func keepsakes_of(farm: Node, player_id: String) -> Array[String]:
 	var out: Array[String] = []
 	for quest: Dictionary in quests():
 		var keepsake: String = str((quest.get("rewards", {}) as Dictionary).get(KEEPSAKE, ""))
-		if keepsake != "" and data_problem(quest) == "" and not keepsake in out and is_done(farm, str(quest["id"]), player_id):
+		if keepsake != "" and is_sound(quest) and not keepsake in out and is_done(farm, str(quest["id"]), player_id):
 			out.append(keepsake)
 		var ending_keepsake: String = _ending_keepsake(farm, quest, player_id)
 		if ending_keepsake != "" and not ending_keepsake in out:
@@ -1011,7 +1017,7 @@ static func _ending_keepsake(farm: Node, quest: Dictionary, player_id: String) -
 	var endings: Variant = quest.get(ENDINGS, [])
 	if not endings is Array or not endings.any(func(ending: Variant) -> bool: return ending is Dictionary and ending.has(KEEPSAKE)):
 		return ""
-	if data_problem(quest) != "" or not is_done(farm, str(quest["id"]), player_id):
+	if not is_sound(quest) or not is_done(farm, str(quest["id"]), player_id):
 		return ""
 	for ending: Dictionary in endings:
 		if offer_holds(farm, ending, [], player_id):
@@ -1282,6 +1288,24 @@ static func new_quest_line(giver: String, title: String, said: String, step: Str
 	if signed:
 		line += "\n" + MASA_TAIL.strip_edges()
 	return line
+
+
+## Whether data_problem() finds nothing wrong with `quest`. The data file does not change while the game
+## runs and every look at the quests asks this of all of them, so a clean quest is remembered until the
+## table or the quest itself is another one. A quest with a problem is checked again each time.
+static func is_sound(quest: Dictionary) -> bool:
+	var table: Dictionary = DataManager._section_index(TABLE, SECTION)
+	if not is_same(table, _sound_table) or table.size() != _sound_size:
+		_sound_table = table
+		_sound_size = table.size()
+		_sound.clear()
+	var id: Variant = quest.get("id")
+	if _sound.has(id) and is_same(_sound[id], quest):
+		return true
+	if data_problem(quest) != "":
+		return false
+	_sound[id] = quest
+	return true
 
 
 ## "" or what is wrong with a quest as the data file has it. update() leaves
@@ -1617,7 +1641,7 @@ static func giver_is_busy(farm: Node, quest: Dictionary, state: Dictionary, pres
 			older = false
 			continue
 		if str(other.get("giver", "")) != giver or str(other.get("kind", "")) != "story" \
-				or str(other.get("scope", SCOPE_FARM)) != SCOPE_FARM or other.get("accept", false) or data_problem(other) != "":
+				or str(other.get("scope", SCOPE_FARM)) != SCOPE_FARM or other.get("accept", false) or not is_sound(other):
 			continue
 		if state.has(str(other["id"])):
 			if int((state[str(other["id"])] as Dictionary)["done"]) < 0:
@@ -1718,7 +1742,7 @@ static func _opening_busy(farm: Node, who: String) -> bool:
 static func _first_blocked(own: Dictionary) -> bool:
 	var day: int = GameClock.get_day_index()
 	for quest: Dictionary in quests():
-		if quest.get("kind") != "first" or data_problem(quest) != "" or not own.has(quest.id):
+		if quest.get("kind") != "first" or not is_sound(quest) or not own.has(quest.id):
 			continue
 		var entry: Dictionary = own[quest.id]
 		if entry.done < 0 or (day > 2 and entry.accepted == day):
@@ -1737,7 +1761,7 @@ static func next_first(farm: Node, who: String) -> void:
 		return
 	var next: Dictionary = {}
 	for quest: Dictionary in quests():
-		if quest.get("kind") != "first" or data_problem(quest) != "" or own.has(quest.id):
+		if quest.get("kind") != "first" or not is_sound(quest) or own.has(quest.id):
 			continue
 		var rule: Dictionary = quest.first
 		if not _knows(farm, who, rule["from"]) or _knows(farm, who, rule.uses):
@@ -1759,7 +1783,7 @@ static func settle_first(farm: Node) -> void:
 		var own: Dictionary = farm.player_quest_state.get(who, {})
 		var opened: bool = false
 		for quest: Dictionary in quests():
-			if quest.get("kind") != "first" or data_problem(quest) != "":
+			if quest.get("kind") != "first" or not is_sound(quest):
 				continue
 			if own.has(quest.id):
 				if own[quest.id].done < 0:
@@ -1868,7 +1892,7 @@ static func _met_lapsed_starter(farm: Node, id: String, present: Array[String]) 
 	if id not in ["first_calibration", "read_the_probe"] or farm.quest_state.has(id):
 		return false
 	var starter: Dictionary = DataManager.get_record(TABLE, id, SECTION)
-	if data_problem(starter) != "" or not offer_lapsed(starter.get("offer", {}), farm.quest_state):
+	if not is_sound(starter) or not offer_lapsed(starter.get("offer", {}), farm.quest_state):
 		return false
 	var step: Dictionary = starter.steps[0]
 	return check_value(farm, step, present) >= step_need(step)
@@ -2416,7 +2440,7 @@ static func has_minigame_step(farm: Node, minigame: String, instrument_id: Strin
 	if instrument_id == "" and not bare:
 		return false
 	for quest: Dictionary in quests():
-		if data_problem(quest) != "":
+		if not is_sound(quest):
 			continue
 		var state: Dictionary = farm.quest_state
 		if str(quest.get("scope", SCOPE_FARM)) == SCOPE_PLAYER:
@@ -2549,7 +2573,7 @@ static func player_state_problem(states: Dictionary) -> String:
 static func player_quests() -> Dictionary:
 	var out: Dictionary = {}
 	for quest: Dictionary in quests():
-		if str(quest.get("scope", SCOPE_FARM)) == SCOPE_PLAYER and not is_daily(quest) and data_problem(quest) == "":
+		if str(quest.get("scope", SCOPE_FARM)) == SCOPE_PLAYER and not is_daily(quest) and is_sound(quest):
 			out[str(quest["id"])] = quest
 	return out
 
@@ -2576,7 +2600,7 @@ static func travelling(farm: Node, player_id: String) -> Dictionary:
 	# A use before the first pickup teaches the player too. Action counts stay
 	# on this farm, so carry that knowledge as an unpaid closure.
 	for quest: Dictionary in quests():
-		if quest.get("kind") == "first" and not own.has(quest.id) and data_problem(quest) == "" and _knows(farm, player_id, quest.first.uses):
+		if quest.get("kind") == "first" and not own.has(quest.id) and is_sound(quest) and _knows(farm, player_id, quest.first.uses):
 			out[quest.id] = {"done": true, "steps": [], "counts": {}}
 	return out
 

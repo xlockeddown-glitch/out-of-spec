@@ -13,7 +13,11 @@ const RACK := Vector2(9.6, 26.3)
 const TALK_M: float = 2.2
 const LAG_M: float = 0.8
 ## What is drawn beside her words, for each of her quests.
-const PICTURES: Dictionary[String, String] = {BeetleQuest.ID: "res://scripts/ui/beetle_section.gd"}
+const PICTURES: Dictionary[String, String] = {
+	BeetleQuest.ID: "res://scripts/ui/beetle_section.gd",
+	UmbrellaQuest.ID: "res://scripts/ui/umbrella_section.gd",
+	WasherQuest.ID: "res://scripts/ui/washer_section.gd",
+}
 
 
 ## Where `who` stands out on the farm, or INF for anybody indoors, riding, camping or on the way.
@@ -32,14 +36,27 @@ static func is_at(farm: Node, who: String) -> bool:
 
 ## The quest Nettie has a page for now, or "".
 static func page_for(farm: Node) -> String:
-	return BeetleQuest.ID if BeetleQuest.offered(farm) else ""
+	if BeetleQuest.offered(farm):
+		return BeetleQuest.ID
+	if UmbrellaQuest.offered(farm):
+		return UmbrellaQuest.ID
+	if WasherQuest.offered(farm) and WasherQuest.row_of(farm).stage == "":
+		return WasherQuest.ID
+	return ""
 
 
 static func card(quest: String) -> Callable:
+	match quest:
+		UmbrellaQuest.ID:
+			return UmbrellaQuest.card
+		WasherQuest.ID:
+			return WasherQuest.card
 	return BeetleQuest.card
 
 
 ## What she says when there is nothing to do with her.
 static func small_talk(farm: Node) -> String:
+	if WasherQuest.offered(farm):
+		return WasherQuest.line("wait_talk")
 	return NpcMoods.daily_line(farm.world_seed, GameClock.get_day_index(), NETTIE, "corner",
 		DataManager.get_value(&"side_quests", "nettie_talk"))

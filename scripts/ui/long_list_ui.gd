@@ -26,7 +26,6 @@ var _state: Label
 var _act: Button
 var _note: Label
 var _close_button: Button
-var _glyph: Label
 var _stand: LongListStand
 var _yard: VBoxContainer
 var _tabs: HBoxContainer
@@ -101,9 +100,8 @@ func _ready() -> void:
 	_close_button = ScopeTheme.button("BACK  (%s)" % Controls.key_label(&"ui_cancel"), 20)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(step_back)
-	_glyph = ScopeTheme.badge(&"ui_cancel")
-	_close_button.add_child(_glyph)
 	column.add_child(_close_button)
+	FieldPanel.close_badge(_close_button)
 	GameState.credits_changed.connect(_on_changed.unbind(1))
 	GameState.structures_changed.connect(_on_changed)
 	GameState.farm_loaded.connect(_on_changed)
@@ -155,11 +153,6 @@ func _detail() -> VBoxContainer:
 func _exit_tree() -> void:
 	if visible:
 		RoverController.input_blocked = _blocked_before
-
-
-func _process(_delta: float) -> void:
-	if visible:
-		ScopeTheme.refresh_badge(_glyph)
 
 
 func _unhandled_input(event: InputEvent) -> void:
