@@ -255,6 +255,7 @@
     "eleven_hooks": {"asked": "tunnel_pad", "slid": "tunnel_pad", "middle": "tunnel_pad", "level": "tunnel_pad", "hung": "tunnel_pad"},
     "the_tank_that_wasnt_leaking": {"asked": "laundry_pod", "dry": "laundry_pod", "dipped": "laundry_pod", "mean": "laundry_pod", "why": "laundry_pod", "jacked": "laundry_pod", "chosen": "laundry_pod"},
     "the_soup_is_never_hot": {"asked": "quiet_house_door", "pointed": "quiet_house_door", "taped": "quiet_house_door", "dipped": "quiet_house_door", "why": "quiet_house_door", "off": "quiet_house_door", "served": "quiet_house_door"},
+    "six_minutes_for_the_mail": {"asked": "quiet_house_door", "first": "quiet_house_door", "why": "quiet_house_door", "set": "quiet_house_door", "landed": "quiet_house_door", "kept": "quiet_house_door"},
     "wendells_ruler": {"asked": "b_shift_hatch", "looked": "b_shift_hatch", "worn": "b_shift_hatch", "counted": "b_shift_hatch", "sum": "b_shift_hatch", "height": "b_shift_hatch", "kept": "b_shift_hatch"},
     "bird_in_the_wall": {"asked": "b_shift_hatch", "fan": "b_shift_hatch", "found": "b_shift_hatch", "kept": "b_shift_hatch"},
     "dados_picture_wall": {"asked": "aquifer_pad", "trying": "aquifer_pad", "count": "aquifer_pad", "more": "aquifer_pad", "why": "aquifer_pad", "choice": "aquifer_pad", "kept": "aquifer_pad"},

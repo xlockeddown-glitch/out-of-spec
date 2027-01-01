@@ -251,6 +251,9 @@ func test_philippas_other_page_and_the_lounge_key() -> String:
 	var why: String = await rooms.held(func() -> String:
 		GameClock.elapsed_days = 5.0
 		_offer(GameState, GameState.local_player_id)
+		# The mail (slice 1198) has its own way to this page, with its own test.
+		GameState.quest_state[MailDropQuest.ID].done = 0
+		GameState.side_state[MailDropQuest.ID].merge({"stage": "kept", "pick": "ring"}, true)
 		var scene := rooms.yard._scene(QuietHouse.ID, QuietHouse.CELLS.philippa)
 		CoopWalkers.area_moved(QuietHouse.ID, scene.walker.position, 0, 0)
 		scene.use_nearest()

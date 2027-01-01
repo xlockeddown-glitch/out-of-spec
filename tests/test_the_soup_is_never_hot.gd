@@ -193,6 +193,9 @@ func _lounge(body: Callable) -> String:
 		GameClock.elapsed_days = 5.0
 		Solo.Offers._before_winter(GameState)
 		GameState.side_quests()
+		# The mail (slice 1198) has its own way to these pages, with its own test.
+		GameState.quest_state[MailDropQuest.ID].done = 0
+		GameState.side_state[MailDropQuest.ID].merge({"stage": "kept", "pick": "ring"}, true)
 		var scene := rooms.yard._scene(QuietHouse.ID, QuietHouse.CELLS.philippa)
 		CoopWalkers.area_moved(QuietHouse.ID, scene.walker.position, 0, 0)
 		var problem: String = await body.call(scene)

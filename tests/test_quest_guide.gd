@@ -739,6 +739,13 @@ func test_the_tank_stays_at_camp() -> String:
 	return ""
 
 
+func test_every_mail_step_leads_to_philippa() -> String:
+	for step: String in MailDropQuest.STAGES:
+		if QuestGuide.place_of(MailDropQuest.ID, step) != "quiet_house_door":
+			return "Missing the way to Philippa for " + step
+	return ""
+
+
 func test_the_soup_stays_in_the_lounge() -> String:
 	for step: String in SilverBowlQuest.STAGES:
 		if QuestGuide.place_of(SilverBowlQuest.ID, step) != "quiet_house_door":
