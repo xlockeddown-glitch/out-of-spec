@@ -509,26 +509,27 @@ func _push(action: StringName) -> void:
 func test_the_fullest_meter_pages_fit_without_scrolling() -> String:
 	return await _run(func(_from: Node) -> void:
 		var proof := {"seconds": 120.0, "tare_kg": 20.0, "gross_kg": 180.5, "meter_l": 166.5, "spilled": true, "ok": false, "error_pct": 10.5}
-		for last: String in ["prove_short", "meter_set", ""]:
-			for turning: String in ["on", "off"]:
-				GameState.river_state.last = last
-				GameState.river_state.proof = {} if last == "meter_set" else proof.duplicate()
-				GameState.river_state.flowing = "none" if turning == "off" else GameState.river_state.get("flowing", "none")
-				var viewport := SubViewport.new()
-				viewport.size = Vector2i(1920, 1080)
-				viewport.disable_3d = true
-				_tree.root.add_child(viewport)
-				var screen := RiverPumpUI.new()
-				screen.set("_spot", RiverPump.METER_AT)
-				screen.set("_at_meter", true)
-				_stand(RiverPump.METER_AT)
-				viewport.add_child(screen)
-				(screen.get("_message") as Label).text = PlayerText.glue(RiverPump.line("no_wd1"))
-				for i: int in 4:
-					await _tree.process_frame
-				var panel: Control = screen.get("_panel") as Control
-				var needs: Vector2 = panel.get_combined_minimum_size()
-				if not Rect2(12, 12, 1896, 1056).encloses(panel.get_global_rect()):
-					_problems.append("After '%s', water %s: the meter page needs %s, more than the screen holds." % [last, turning, needs])
-				screen.free()
-				viewport.free())
+		for size: float in GameSettings.TEXT_SIZES:  # Larger text leaves fewer units.
+			for last: String in ["prove_short", "meter_set", ""]:
+				for turning: String in ["on", "off"]:
+					GameState.river_state.last = last
+					GameState.river_state.proof = {} if last == "meter_set" else proof.duplicate()
+					GameState.river_state.flowing = "none" if turning == "off" else GameState.river_state.get("flowing", "none")
+					var viewport := SubViewport.new()
+					viewport.size = Vector2i(roundi(1920 / size), roundi(1080 / size))
+					viewport.disable_3d = true
+					_tree.root.add_child(viewport)
+					var screen := RiverPumpUI.new()
+					screen.set("_spot", RiverPump.METER_AT)
+					screen.set("_at_meter", true)
+					_stand(RiverPump.METER_AT)
+					viewport.add_child(screen)
+					(screen.get("_message") as Label).text = PlayerText.glue(RiverPump.line("no_wd1"))
+					for i: int in 4:
+						await _tree.process_frame
+					var panel: Control = screen.get("_panel") as Control
+					var needs: Vector2 = panel.get_combined_minimum_size()
+					if not Rect2(12, 12, viewport.size.x - 24, viewport.size.y - 24).encloses(panel.get_global_rect()):
+						_problems.append("Text %s, after '%s', water %s: the meter page needs %s, more than the screen holds." % [size, last, turning, needs])
+					screen.free()
+					viewport.free())

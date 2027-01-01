@@ -499,34 +499,35 @@ func test_the_fullest_pages_fit_without_scrolling() -> String:
 			longest = WellRig.line(id)
 	var why: String = await _run(func() -> void:
 		CoopSession.players.assign([me, "a friend with a long name"])
-		for stage: String in ["", "set", "drilling"]:
-			for crew: Dictionary in [{}, { "drill": me, "valve": "a friend with a long name", "run": true, "dial": 165.0 }, { "drill": "a friend with a long name", "valve": me, "run": true, "dial": 165.0 }]:
-				for owns: bool in [false, true]:
-					if stage != "drilling" and not crew.is_empty():
-						continue
-					GameState.well_state = {} if stage == "" else { "stage": stage, "site": [_seam().x, _seam().y], "cell0": [9, 9],
-						"valve": 12, "pipes": 2, "depth": 2, "mud": 6, "tries": 10, "burps": 10, "cracks": 10, "trim": 0.0,
-						"dial": 145.0, "ref": 145.25 if owns else -1.0, "last": "", "hours": 0.0 }
-					GameState.well_crew = crew.duplicate()
-					if owns:
-						GameState.owned_standards[WD1] = 0
-					else:
-						GameState.owned_standards.erase(WD1)
-					var viewport := SubViewport.new()
-					viewport.size = Vector2i(1920, 1080)
-					viewport.disable_3d = true
-					_tree.root.add_child(viewport)
-					var screen := WellUI.new()
-					viewport.add_child(screen)
-					(screen.get("_message") as Label).text = PlayerText.glue(longest)
-					for i: int in 4:
-						await _tree.process_frame
-					var panel: Control = screen.get("_panel") as Control
-					var needs: Vector2 = panel.get_combined_minimum_size()
-					if not Rect2(12, 12, 1896, 1056).encloses(panel.get_global_rect()):
-						_problems.append("Stage '%s', crew %s, WD-1 %s: the page needs %s, more than the screen holds." % [stage, crew, owns, needs])
-					screen.free()
-					viewport.free()
+		for size: float in GameSettings.TEXT_SIZES:  # Larger text leaves fewer units.
+			for stage: String in ["", "set", "drilling"]:
+				for crew: Dictionary in [{}, { "drill": me, "valve": "a friend with a long name", "run": true, "dial": 165.0 }, { "drill": "a friend with a long name", "valve": me, "run": true, "dial": 165.0 }]:
+					for owns: bool in [false, true]:
+						if stage != "drilling" and not crew.is_empty():
+							continue
+						GameState.well_state = {} if stage == "" else { "stage": stage, "site": [_seam().x, _seam().y], "cell0": [9, 9],
+							"valve": 12, "pipes": 2, "depth": 2, "mud": 6, "tries": 10, "burps": 10, "cracks": 10, "trim": 0.0,
+							"dial": 145.0, "ref": 145.25 if owns else -1.0, "last": "", "hours": 0.0 }
+						GameState.well_crew = crew.duplicate()
+						if owns:
+							GameState.owned_standards[WD1] = 0
+						else:
+							GameState.owned_standards.erase(WD1)
+						var viewport := SubViewport.new()
+						viewport.size = Vector2i(roundi(1920 / size), roundi(1080 / size))
+						viewport.disable_3d = true
+						_tree.root.add_child(viewport)
+						var screen := WellUI.new()
+						viewport.add_child(screen)
+						(screen.get("_message") as Label).text = PlayerText.glue(longest)
+						for i: int in 4:
+							await _tree.process_frame
+						var panel: Control = screen.get("_panel") as Control
+						var needs: Vector2 = panel.get_combined_minimum_size()
+						if not Rect2(12, 12, viewport.size.x - 24, viewport.size.y - 24).encloses(panel.get_global_rect()):
+							_problems.append("Text %s, stage '%s', crew %s, WD-1 %s: the page needs %s, more than the screen holds." % [size, stage, crew, owns, needs])
+						screen.free()
+						viewport.free()
 	)
 	GameState.well_crew = held_crew
 	CoopSession.players.assign(held_players)
