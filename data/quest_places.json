@@ -248,6 +248,7 @@
     "stand_up": {"asked": "circus_tank_door", "why": "circus_tank_door", "rope": "circus_tank_door", "rule": "circus_tank_door", "dream": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "gus_learns_to_wait": {"asked": "circus_tank_door", "why": "circus_tank_door", "choose": "circus_tank_door", "cut": "circus_tank_door", "beat": "circus_tank_door", "ready": "circus_tank_door", "caught": "circus_tank_door", "done": "circus_tank_door"}
   },
+  "rover_far_m": 40.0,
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},
     "the_hill_breathes": {"found": "Finding the gap the hill breathes through is the puzzle.", "measured": "Work out the size of the room behind the wall."},

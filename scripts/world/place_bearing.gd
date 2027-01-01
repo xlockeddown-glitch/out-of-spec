@@ -6,7 +6,7 @@ extends RefCounted
 
 ## The eight compass words, clockwise from north.
 const WORDS: Array[String] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-## What the tractor errand's place is called at the start of the hint's line.
+## What the tractor errand's place is called on the arrow.
 const ERRAND_LABEL: String = "Field cal pad"
 ## Text after the name when the place is less than half a metre away.
 const HERE: String = "here"
@@ -31,7 +31,7 @@ static func line(place_name: String, from: Vector2, to: Vector2) -> String:
 	return "%s: %s m %s" % [place_name, SP811.integer(metres), word]
 
 
-## The errand's extra hint line for the farm's bottom hint: how far the errand place is from
+## The sentence added to the errand's hint in the farm's bottom hint: how far the errand place is from
 ## the walker, only while the host is on the way to it or picking up there. Slice 443: the arrow
 ## beside the phone says the same with a direction, so this shows only with SHOW THE WAY off.
 ## `from` is the walker's (x, z), Vector2.INF when not on foot; `pad` is the errand place.
@@ -41,7 +41,7 @@ static func errand_line(job: int, is_host: bool, from: Vector2, pad: Vector2) ->
 	var away_m: float = from.distance_to(pad)
 	if job > GameState.TRACTOR_JOB_PICK_UP or away_m <= GameState.TRACTOR_REACH_M:
 		return ""
-	return "%s: %s m" % [ERRAND_LABEL, SP811.integer(roundi(away_m))]
+	return "The pad is %s m away." % SP811.integer(roundi(away_m))
 
 
 ## Whether the walkers' own caption steps aside: the host's errand says what to do, so how far
