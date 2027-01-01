@@ -308,6 +308,9 @@ var _led_line: String = ""
 var _has_pin: bool = false
 var _idea_day: int = -1
 var _idea_wait: float = 0.0
+## The quest and place that led a second ago (_watch_lead).
+var _lead_seen: Array = []
+var _lead_wait: float = 0.0
 var _tasks_page: VBoxContainer
 var _comms_page: VBoxContainer
 var _footer_bar: HBoxContainer
@@ -789,6 +792,10 @@ func _process(delta: float) -> void:
 		if _idea_wait <= 0.0:
 			_refresh_ideas()
 			_refresh_strip()
+	_lead_wait -= delta
+	if _lead_wait <= 0.0:
+		_lead_wait = 1.0
+		_watch_lead()
 	if QuestGuide.map_target() != "":
 		_map_wait -= delta
 		if _map_wait <= 0.0:
@@ -1149,6 +1156,20 @@ func early_idea() -> Dictionary:
 	return _ideas[0]
 
 
+## The quest that leads by itself changes with the hour too, when its step starts or stops waiting
+## (QuestLead.waits), and nothing else tells the phone and its arrow of that.
+func _watch_lead() -> void:
+	var active: Dictionary = _active_target()
+	var now: Array = [active.source, active.place, active.get("quest", "")]
+	if now == _lead_seen:
+		return
+	_lead_seen = now
+	_find_step()
+	_refresh_quests_card()
+	_refresh_strip()
+	idea_changed.emit()
+
+
 func _active_target() -> Dictionary:
 	return QuestGuide.active_target(GameState, GameState.local_player_id, _choice, early_idea())
 
@@ -1172,7 +1193,7 @@ func _find_step() -> void:
 			"early":
 				var idea: Dictionary = active.idea
 				line = "%s: %s - %s" % ([NEXT, idea.why, idea.text] if idea.kind == "Goal" else [NEXT, idea.text, idea.why])
-			"pin", "opening":
+			"pin", "opening", "quest":
 				for row: Dictionary in QuestLog.of(GameState, GameState.local_player_id).open:
 					if row.id == active.quest:
 						var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
@@ -1346,7 +1367,9 @@ func _refresh_quests_card() -> void:
 		return
 	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
 	var open_rows: Array = lists.get(QuestLog.OPEN, [])
-	var guided_id: String = _active_target().get("quest", "")
+	var active: Dictionary = _active_target()
+	# A quest that leads by itself keeps its row, so it can still be pinned here.
+	var guided_id: String = "" if active.source == "quest" else str(active.get("quest", ""))
 	var pinned_id: String = QuestPin.pinned()
 	if _pinned_label.visible:
 		_tasks_pinned_label.text = _pinned_label.text

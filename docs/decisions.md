@@ -4250,7 +4250,7 @@ All 18 quiet milestones now have rewards. The host uses the acting player's step
 
 ## 2026-12-31 - The first days always name a next thing (slice 1070)
 
-- On days 1 to 4, when no quest, pin, errand or map target leads, the phone's NEXT line and the arrow show the top WHAT NOW? idea. Nothing is chosen for the player, and from day 5 it works as before. The number of days is `early_days` in `data/quest_places.json` [PLACEHOLDER].
+- On days 1 to 4, when no quest, pin, errand or map target leads, the phone's NEXT line and the arrow show the top WHAT NOW? idea. Nothing is chosen for the player. From day 5 on, slice 1142 (below) replaces "it works as before": the newest open story quest leads. The number of days is `early_days` in `data/quest_places.json` [PLACEHOLDER].
 - The first clothes picker and the "Your first days" sheet stop the clock while they are open, for solo and host. A guest never stops the host's clock.
 - Days 1 to 3 have no dust storm (`Weather.CALM_DAYS`) [PLACEHOLDER]. Later storms stay on the same days as before.
 - WHAT NOW? is a row in the actions menu. Until the first calibration is on file, the dome's line names the calibration bench.
@@ -4275,3 +4275,12 @@ On the first morning the actions menu listed 21 rows a new player can't use yet,
 - On a pod morning OIRM sends one phone note that names every standard whose certificate runs out before the next pod. Sending a standard on its due day is in time. The note comes again on later pod mornings while one is still overdue.
 - WHAT NOW? has a row for the most urgent one. It comes first while the pod is here. Without a pod it comes only when a certificate has already run out, and it names the courier and the next pod day. It is left out when the farm cannot pay for the trip and during the Long Recal, which has steps of its own.
 - An older save keeps its saved due days and gets the note and the row. Nothing new is saved or sent.
+
+## 2027-01-01 - The newest open story quest leads the player (slice 1142)
+
+From day 5 the phone named no quest step and showed no arrow unless the player pinned a quest. Now something leads on every day, in this order: an errand, a place picked on the map, a chosen WHAT NOW? idea, the pinned quest, the opening quests and the Long Recal, the newest open story quest, and then the first days' top idea. This replaces the last part of the slice 1070 entry ("from day 5 it works as before").
+
+- **It is worked out each time** (`scripts/quests/quest_lead.gd`). Nothing is pinned, saved or sent for it, so an older save and a guest get it too, and each player has their own. The player's own pin always wins, "Not now" on a quest passes it over, and "Show the way" off hides it.
+- **Which one:** story quests come before side quests, lab quests and personal quests. Among those the newest comes first. When two came on the same day, the one that goes on from the quest finished last comes first.
+- **A step with nothing to do yet is passed over** and the next quest leads. `waits` in `data/quest_places.json` lists the steps that wait for a day, an hour or Kestrel. A step behind a shut gate or at a pad the farm can't use yet is found from the farm itself. A new quest step that only waits needs a row there.
+- WHAT NOW? has the same step as its one "Goal" row. The farm map marks its place with a star and the quest's title, also when the map doesn't list that place otherwise.

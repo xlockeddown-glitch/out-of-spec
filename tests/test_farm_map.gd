@@ -725,8 +725,8 @@ const DEW := "today/dew_trays"
 
 
 func test_today_has_its_own_outline_and_legend_word() -> String:
-	if FarmMapUI.KINDS != ["home", "work", "travel", "water", "people", "today"] or FarmMapUI.KIND_LABELS.today != "Today":
-		return "Keep the five signs in order and add Today."
+	if FarmMapUI.KINDS != ["quest", "home", "work", "travel", "water", "people", "today"] or FarmMapUI.KIND_LABELS.today != "Today":
+		return "Keep the signs in order, your quest first and Today last."
 	var square := FarmMapUI._MapCanvas.outline("today")
 	if square.size() != 4 or not Geometry2D.is_point_in_polygon(Vector2(0.8, 0.8), square):
 		return "Today's square needs four corners."
