@@ -33,7 +33,6 @@ var _marker: Node3D
 var _step: int = 0
 var _ducked: float = 0.0
 var _seen: bool = false
-## Its place sign. Gone while the key's own words hang there, and while it plays.
 var sign: Label3D
 
 
@@ -65,8 +64,7 @@ func _ready() -> void:
 
 func settle(size: Vector3) -> void:
 	super(size)
-	sign = hub._label(words().sign, position + Vector3.UP * 3.0)
-	hub.add_child(sign)
+	sign = make_sign(3.0)
 	var look: String = words().look
 	for i: int in holes.size():
 		var hole := hub._clickable(Clickable.new(), position + holes[i].position + Vector3.UP * 0.3, Vector3(1.3, 0.9, 1.3), look, look,
@@ -166,7 +164,7 @@ func _rest_s(i: int) -> float:
 
 
 func _move(delta: float) -> void:
-	sign.visible = stage == Stage.IDLE and not (hub._verb_prompt.visible and distance() <= near_m)
+	sign.visible = shows_sign()
 	var near := distance() < NOTICE_M
 	var out := HALF
 	var back := 0.0

@@ -22139,7 +22139,8 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	return _finish_meeting(meeting, lines[posmod(layout_day - 1, lines.size())] if not lines.is_empty() else "", who)
 
 
-## A try with an animal on a moon (MoonMeetings): `answer` is the time read, in milliseconds, or the hole looked in.
+## A try with an animal on a moon or in a room (MoonMeetings): `answer` is the time read, in milliseconds, or the hole
+## looked in, and for the others what their plan calls the answer.
 ## Only a right answer is a meeting. After a wrong one the next `turn` may be tried at once.
 func meet_moon_animal(id: String, layout_day: int, turn: int, answer: int, player_id: String = "") -> String:
 	var who := _player(player_id)
@@ -22149,7 +22150,11 @@ func meet_moon_animal(id: String, layout_day: int, turn: int, answer: int, playe
 		return words.moved
 	if met_today(id, who):
 		return words.met
-	if place_of(who) != MoonMeetings.KINDS[id].place or depth_of(who) != 0 or not shuttle_trips.has(who):
+	var home: Dictionary = MoonMeetings.KINDS[id]
+	if home.has("area"):
+		if not _walkers().is_in_area(who, home.area):
+			return words.closer
+	elif place_of(who) != home.place or depth_of(who) != 0 or not shuttle_trips.has(who):
 		return words.closer
 	var reply := MoonMeetings.reply(MoonMeetings.plan(world_seed, id, layout_day, turn), answer)
 	if not reply.good:

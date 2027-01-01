@@ -37,6 +37,8 @@ const GANTRY_OFFSET := Vector3(-7.2, 2.0, 0.0)
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
 ## The outpost hab's middle.
 const HAB_AT := Vector3(10.0, 0.0, -12.0)
+## The middle of the station cat's warm pipes, which come out of the hab's side.
+const CAT_AT := Vector3(15.0, 0.0, -13.0)
 ## The deck's half width (m): the rim stands here so nobody walks off the rock.
 const HALF_M: float = 25.0
 
@@ -79,6 +81,7 @@ const SIGN_BENCH: String = "BALANCE AND SCALE"
 var table_click: Clickable
 ## The dusty lumps that float around here, and the rack for them. Only the belt has them so far.
 var drift: DriftField
+var cat: StationCat
 var camp_click: Clickable
 var dock_click: Clickable
 ## The shop's gear clicks by gear id (their hints say what is owned).
@@ -227,6 +230,8 @@ func _build_world() -> void:
 		table_click.clicked.connect(_open_table)
 		drift = DriftField.new(self, BELT, RACK_AT)
 		drift.settle()
+		cat = StationCat.new(self, "station_cat", CAT_AT)
+		cat.settle(Vector3(1.3, 2.4, 2.2))
 	# Small clutter with no collision (ZoneScatter); the Outer Moons deck, built from this one, gets none.
 	var clutter: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if not clutter.is_empty():
@@ -533,9 +538,11 @@ func _on_console() -> void:
 		_toast(problem if problem != "" else Shuttle.text("recovery_called_text"))
 
 
-## The drifting lumps and their rack, next to what the other hubs have.
+## The cat, and the drifting lumps and their rack, next to what the other hubs have.
 func _nearby_pick() -> Clickable:
-	var pick: Clickable = super()
+	var pick: Clickable = cat.pick() if cat != null else null
+	if pick == null:
+		pick = super()
 	return pick if pick != null or drift == null else drift.pick()
 
 
@@ -554,6 +561,7 @@ func free_ground() -> Callable:
 	for side: float in [-2.6, 2.6]: # the long shop counter
 		keep.call(BELT_SPOTS["Shop"] + Vector3(side, 0, 0), 3.2)
 	keep.call(HAB_AT, 6.5)
+	keep.call(CAT_AT, 3.6)
 	# The camera looks from the south-east, so the ground behind a tall thing is out of sight.
 	keep.call(HAB_AT + Vector3(-3.5, 0, -3.5), 6.5)
 	keep.call(FalseWeight.TABLE + Vector3(-5.0, 0, 0.5), 3.0)

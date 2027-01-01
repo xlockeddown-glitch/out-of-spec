@@ -430,6 +430,13 @@ func test_a_guest_goes_from_the_crawl_to_the_brick_town_and_back_up_the_hatch() 
 		_until(func() -> bool: return not answer.is_empty())
 		if answer != [""] or _hw.farm.colony_item_count(Hairbreadth.BRICK) != had + int(row["count"]):
 			return _done("The guest could not pick up a brick: %s" % [answer])
+		if on_foot:
+			# The tortoise that lives there (slice 1055) plays with somebody who never was on the farm.
+			var made := MoonMeetings.plan(_hw.farm.world_seed, "brick_tortoise", GameClock.get_day_index(), 0)
+			var said: Array = _request(_gw.session, &"meet_moon_animal", ["brick_tortoise", GameClock.get_day_index(), 0, made.answer])
+			_until(func() -> bool: return not said.is_empty())
+			if said.is_empty() or not str(said[0]).begins_with(made.line) or not _hw.farm.met_today("brick_tortoise", _gid):
+				return _done("The tortoise does not know the guest: %s" % [said])
 		_walk(Hairbreadth.ID, Hairbreadth.INSIDE_LAND)
 		_leave()
 		_walk(AquiferCrawl.ID, Hairbreadth.ARCH_LAND)
