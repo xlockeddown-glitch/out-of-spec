@@ -142,6 +142,7 @@ func _held(zone: String, depth: int, seed_value: int, day: int) -> Array[Vector2
 		if zone == ZoneDepth.ZONE:
 			fixed = [LavaHub.RACK_CELL, LavaHub.BOARD_CELL, Vector2i(3, 2)]
 			fixed.append_array(LavaHub.SPOTS.values())
+			fixed.append_array(ElevenHooksQuest.CELLS)
 		elif zone == AquiferDepth.ZONE:
 			fixed = [AquiferDepth.CRATE_CELL, AquiferDepth.SIGN_CELL, AquiferDepth.HATCH_CELL]
 		elif zone == MineDepth.ZONE:

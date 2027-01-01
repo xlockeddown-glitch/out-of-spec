@@ -31,6 +31,8 @@ const CRATE_TURN: float = 100.0
 
 var nettie: NpcFigure
 var beetles: BrushBeetles
+var umbrellas: SquareUmbrellas
+var washer: BootWasher
 var _stand: Node3D
 var _bench: Node3D
 var _crate: Node3D
@@ -82,6 +84,10 @@ func _ready() -> void:
 	beetles.crate_slot = crate_slot
 	beetles.rack_slot = rack_slot
 	add_child(beetles)
+	umbrellas = SquareUmbrellas.new()
+	add_child(umbrellas)
+	washer = BootWasher.new()
+	add_child(washer)
 	GameState.npc_moods_changed.connect(_mood)
 	GameState.side_changed.connect(refresh)
 	GameState.quests_changed.connect(refresh)
@@ -156,13 +162,26 @@ func target() -> Dictionary:
 	var id: int = beetles.nearest(foot)
 	if id >= 0:
 		return {"at": beetles.beetles[id].position + Vector3.UP * 0.5, "verb": "Catch the beetle", "action": &"interact", "tryout": id}
-	if foot.distance_to(TryoutCorner.NETTIE_AT) > TryoutCorner.TALK_M:
-		return {}
+	# Each later invention has its own thing to use, and the nearest of them and Nettie gets the key.
+	var out := {}
+	var near: float = INF
+	for thing: Node in [umbrellas, washer]:
+		var found: Dictionary = thing.target()
+		if not found.is_empty() and foot.distance_to(Vector2(found.at.x, found.at.z)) < near:
+			out = found
+			near = foot.distance_to(Vector2(found.at.x, found.at.z))
+	var to_nettie: float = foot.distance_to(TryoutCorner.NETTIE_AT)
+	if to_nettie > TryoutCorner.TALK_M or to_nettie > near:
+		return out
 	return {"at": _stand.position + Vector3.UP * 1.2, "verb": "Talk to Nettie", "action": &"interact", "tryout": -1}
 
 
 ## E on a target: what is said, for the log, or "" once Nettie's page is open.
 func use(aimed: Dictionary, parent: Node) -> String:
+	if aimed.has("meter"):
+		return await umbrellas.use(aimed)
+	if aimed.has("washer"):
+		return await washer.use(aimed, parent)
 	if aimed.tryout < 0:
 		var quest: String = TryoutCorner.page_for(GameState)
 		if quest == "":

@@ -48,6 +48,22 @@ func _count_type(node: Node, type_name: String) -> int:
 	return total
 
 
+## The same for the animal of a deck, with the two targets that hang on the deck itself: one to begin, one to play.
+func _animal_type(hub: PhobosHub, type_name: String) -> int:
+	var targets: Array[Node] = [hub.animal.click, hub.animal.get("lamp_click" if hub.animal is WaterBear else "knock_click")]
+	return _count_type(hub.animal, type_name) + _count_type(targets[0], type_name) + _count_type(targets[1], type_name)
+
+
+## And for the deck without it.
+func _deck_type(hub: PhobosHub, type_name: String) -> int:
+	return _count_type(hub, type_name) - _animal_type(hub, type_name)
+
+
+func _animal_problem(hub: PhobosHub) -> String:
+	var has: Array[int] = [_animal_type(hub, "StaticBody3D"), _animal_type(hub, "Area3D"), _animal_type(hub, "CollisionShape3D")]
+	return "" if has == [1, 2, 3] else "The animal has %s bodies, targets and shapes." % [has]
+
+
 func test_phobos_and_deimos_hubs_build_deterministically() -> String:
 	var problem: String = ""
 	for path: String in [SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.DEIMOS_SCENE]:
@@ -410,13 +426,13 @@ func test_boxes_and_a_drum_pad_stand_in_for_missing_models() -> String:
 func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE)
-	var p_static: int = _count_type(phobos, "StaticBody3D")
-	var p_area: int = _count_type(phobos, "Area3D")
+	var p_static: int = _deck_type(phobos, "StaticBody3D")
+	var p_area: int = _deck_type(phobos, "Area3D")
 	var p_lights: int = _count_type(phobos, "OmniLight3D")
-	if p_static != 10:
-		problem = "PhobosHub StaticBody3D count changed: expected 10 (one is the practice slab), got %d." % p_static
-	elif p_area != 5 + 1 + 1 or phobos.slab_click == null or phobos.rope_click == null or phobos.get_node_or_null("LedgeRope") != phobos.rope_click:
-		problem = "PhobosHub needs the five deck targets, the ledge rope and the practice slab, got %d." % p_area
+	if p_static != 10 + 1:
+		problem = "PhobosHub StaticBody3D count changed: expected 11 (one is the practice slab, one the finds' rack), got %d." % p_static
+	elif p_area != 5 + 1 + 1 + 5 or phobos.slab_click == null or phobos.rope_click == null or phobos.get_node_or_null("LedgeRope") != phobos.rope_click:
+		problem = "PhobosHub needs the five deck targets, the ledge rope, the practice slab, the finds' rack and four finds, got %d." % p_area
 	elif p_lights > 2:
 		problem = "PhobosHub added too many lights: %d (max 2)." % p_lights
 	elif phobos._spots() != {
@@ -427,18 +443,20 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 		"Desk": Vector3(5.0, 0.0, -4.5),
 	}:
 		problem = "PhobosHub _spots() changed."
+	if problem == "":
+		problem = _animal_problem(phobos)
 	_drop(phobos)
 	if problem != "":
 		return problem
 
 	var deimos: PhobosHub = _open(SceneSwitcher.DEIMOS_SCENE)
-	var d_static: int = _count_type(deimos, "StaticBody3D")
-	var d_area: int = _count_type(deimos, "Area3D")
+	var d_static: int = _deck_type(deimos, "StaticBody3D")
+	var d_area: int = _deck_type(deimos, "Area3D")
 	var d_lights: int = _count_type(deimos, "OmniLight3D")
-	if d_static != 13:
-		problem = "DeimosHub StaticBody3D count changed: expected 13, got %d." % d_static
-	elif d_area != 8:
-		problem = "DeimosHub Area3D count changed: expected 8 (camp, deep stores hatch, stray cases, long jump), got %d." % d_area
+	if d_static != 13 + 1:
+		problem = "DeimosHub StaticBody3D count changed: expected 14 (one is the finds' rack), got %d." % d_static
+	elif d_area != 7 + 7 + 1:
+		problem = "DeimosHub Area3D count changed: expected 15 (camp, deep stores hatch, stray cases, the long jump's sign, the finds' rack and six finds among them), got %d." % d_area
 	elif d_lights > 3:
 		problem = "DeimosHub added too many lights: %d (max 3: two of its own and the camp's lantern)." % d_lights
 	elif deimos._spots() != {
@@ -448,6 +466,8 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 		"Pod": Vector3(16.0, 0.0, -2.5),
 	}:
 		problem = "DeimosHub _spots() changed."
+	if problem == "":
+		problem = _animal_problem(deimos)
 	_drop(deimos)
 	return problem
 

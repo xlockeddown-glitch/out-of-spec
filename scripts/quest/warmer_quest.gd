@@ -14,6 +14,7 @@ const LESS := -2.0
 const OFF := -3.0
 const COAT := -4.0
 const CUFF := -5.0
+const TWO := -6.0
 
 func stages() -> Array[String]:
 	return STAGES
@@ -38,7 +39,8 @@ static func line(key: String) -> String:
 		return words
 	var d := tune()
 	return words.format({"warm": SP811.integer(d.warm_c), "cold": SP811.integer(d.cold_c),
-		"full": SP811.integer(d.full_wh), "used": SP811.integer(d.cold_wh), "power": SP811.integer(d.power_w),
+		"full": SP811.integer(d.full_wh), "used": SP811.integer(d.cold_wh),
+		"double": SP811.integer(d.cold_wh * 2), "twice": SP811.integer(roundi(hours(false) * 2)), "power": SP811.integer(d.power_w),
 		"short": SP811.number(hours(false), 1), "long": SP811.number(hours(true), 0)})
 
 static func offered(farm: Node) -> bool:
@@ -72,7 +74,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return "" if act == "choose" and arg in PICKS else no
 	if act != "answer" or stage not in ["ran", "hours", "why"]:
 		return no
-	if (stage == "hours" and arg not in [MORE, LESS, OFF]) or (stage == "why" and arg not in [COAT, CUFF]):
+	if (stage == "hours" and arg not in [MORE, LESS, OFF]) or (stage == "why" and arg not in [COAT, CUFF, TWO]):
 		return no
 	return hint(stage, arg) if row.found & HINT and row.value == arg else ""
 
@@ -90,7 +92,7 @@ static func hint(stage: String, value: float) -> String:
 		return line("six" if value == hours(true) else "divide")
 	if stage == "hours":
 		return line("steady" if value == MORE else "alone")
-	return line("sleeve")
+	return line("double" if value == TWO else "sleeve")
 
 func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	var next := ""
@@ -134,8 +136,9 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 					page.lines = [line("test"), line("clip")]
 					page.choices[1] = line("probe")
 				3:
-					page.lines = [line("test"), line("cold")]
-					page.choices[2] = line("run")
+					page.lines = [line("cold")]
+					page.bench = {"id": "watch", "kind": "run", "key": line("run"), "run_key": line("stop"), "read": 2,
+						"low": line("early"), "art": HandPictures.gloves}.merged(tune().watch)
 				7:
 					page.lines = [line("cold"), line("stopped")]
 					page.choices[3] = line("meter")
@@ -149,7 +152,7 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 		"why":
 			page.lines = [line("reason")]
 			page.action = &"side_answer"
-			page.choices = {COAT: line("coat"), CUFF: line("cuff")}
+			page.choices = {TWO: line("two"), COAT: line("coat"), CUFF: line("cuff")}
 		"moved":
 			page.lines = [line("result"), line("box")]
 			for pick: String in PICKS:

@@ -472,6 +472,8 @@ func _make_next_card() -> void:
 	if id != LAB:
 		lines.assign(["", "", "    " + GameState.skill_description(id), "    " + GameState.skill_ways_text(id), ""])
 	var card: PanelContainer = _skill_card(lines, _focus_under(), thread)
+	if id != LAB:
+		_dot_ways(card.get_child(0))
 	card.hide()
 	var before: PanelContainer = _cards.values()[-1] if at >= 0 else null
 	_cards[id] = card
@@ -481,6 +483,28 @@ func _make_next_card() -> void:
 	if before != null:
 		card.focus_neighbor_top = card.get_path_to(before)
 		before.focus_neighbor_bottom = before.get_path_to(card)
+
+
+## A skill with many ways has a line for each kind. A line that wraps stays beside its dot.
+func _dot_ways(words: Node) -> void:
+	var line := words.get_child(3) as Label
+	var ways: PackedStringArray = line.text.split(TrainingWays.DOT)
+	if ways.size() == 1:
+		return
+	var box: VBoxContainer = FieldPanel.stack(words, 2)
+	words.move_child(box, 3)
+	line.text = ways[0]
+	line.reparent(box, false)
+	for i: int in range(1, ways.size()):
+		var row := HBoxContainer.new()
+		box.add_child(row)
+		var dot: Label = ScopeTheme.label(TrainingWays.DOT.trim_prefix("\n").rstrip(" "), DIM, 16)
+		dot.autowrap_mode = TextServer.AUTOWRAP_OFF
+		dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(dot)
+		var way: Label = ScopeTheme.label(ways[i], DIM, 16)
+		way.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(way)
 
 
 ## Shows the next `count` cards. To lay out all of them at once takes longer than a frame has.

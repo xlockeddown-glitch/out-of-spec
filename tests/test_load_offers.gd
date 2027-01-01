@@ -427,6 +427,23 @@ static func _before_bird(farm: Node) -> void:
 	farm.side_state[RulerQuest.ID].merge({"stage": "kept", "pick": "hang"}, true)
 
 
+static func _before_umbrellas(farm: Node) -> void:
+	_before_beetles(farm)
+	_done(farm, BeetleQuest.ID)
+
+
+static func _before_washer(farm: Node) -> void:
+	_before_umbrellas(farm)
+	_done(farm, UmbrellaQuest.ID)
+
+
+static func _before_hooks(farm: Node) -> void:
+	_before_survey(farm)
+	farm.lab_xp = farm.xp_for_level(23)
+	farm.zones_unlocked.append(ZoneDepth.ZONE)
+	_turn_of(farm, "eleven_hooks")
+
+
 ## The first brick on the tower.
 static func _before_bricks(farm: Node) -> void:
 	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
@@ -541,6 +558,14 @@ static func _before_ten_swings(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(14))
 
 
+## Slice 1196: Fizz has his new poster.
+static func _before_weighing(farm: Node) -> void:
+	_before_survey(farm)
+	_done(farm, FizzSurvey.ID)
+	farm.quest_state[FizzSurvey.ID].steps_done = FizzSurvey.new().stages()
+	farm.side_state[FizzSurvey.ID].merge({"stage": "chosen", "pick": "four"}, true)
+
+
 ## Slice 1032: Dell and Bruno have been timed.
 static func _before_stand_up(farm: Node) -> void:
 	_before_ten_swings(farm)
@@ -574,6 +599,11 @@ static func _before_opening_night(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(34))
 
 
+static func _before_river_speed(farm: Node) -> void:
+	_done(farm, "in_equals_out")
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(22))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -586,6 +616,7 @@ func _cases() -> Array:
 		["eight_months_late", _before_birthday, "bridge_stage", "relieved"],
 		["twelve_hundred_tall", _before_tower, "knob_stage", "chosen"],
 		["nine_out_of_ten", _before_survey, "knob_stage", "chosen"],
+		["weighing_asterisk", _before_weighing, "knob_stage", "chosen"],
 		["the_goat_ate_the_small_print", _before_goat, "knob_stage", "chosen"],
 		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
 		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],
@@ -657,6 +688,7 @@ func _cases() -> Array:
 		["nearest_the_peg", _before_peg, "groundfall_stage", "landed"],
 		["posy_waved_at_a_cloud", _before_posy_wave, "groundfall_stage", "landed"],
 		["room_for_everyone", _before_blanket, "groundfall_stage", "landed"],
+		["eleven_hooks", _before_hooks, "vote_stage", ""],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
@@ -669,6 +701,9 @@ func _cases() -> Array:
 		["fifteen_swings", _before_fifteen_swings, "vote_stage", ""],
 		["opening_night", _before_opening_night, "vote_stage", ""],
 		["how_many_beetles", _before_beetles, "vote_stage", ""],
+		["the_flapping_umbrellas", _before_umbrellas, "vote_stage", ""],
+		["four_times_the_boot_washer", _before_washer, "vote_stage", ""],
+		["how_fast_is_the_river", _before_river_speed, "vote_stage", ""],
 	]
 
 

@@ -60,20 +60,20 @@ func _ready() -> void:
 	shade.color = Color(0, 0, 0, 0.55)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	_shell = DomeShell.new(self, "HYDROPONIC TRAYS", DomeShell.NARROW)
+	_shell = DomeShell.new(self, "HYDROPONIC TRAYS", DomeShell.NARROW, &"leaf", PaperTheme.GREEN)
 	_column = _shell.body
-	var tray: VBoxContainer = DomeShell.card(_column)
+	var tray: VBoxContainer = DomeShell.card(_column, PaperTheme.MINT)
 	tray.add_child(_slots)
 	_chip = DomeShell.chip("", DomeShell.OFF)
 	tray.add_child(DomeShell.row(_status, [_chip, _harvest]))
 	_harvest.text = "Harvest"
 	_harvest.pressed.connect(_do_harvest)
-	var plant: VBoxContainer = DomeShell.card(_column)
+	var plant: VBoxContainer = DomeShell.card(_column, PaperTheme.GREEN)
 	plant.add_child(_crops)
 	plant.add_child(DomeShell.row(_planting, [_plant]))
 	_plant.text = "Plant"
 	_plant.pressed.connect(_do_plant)
-	var tend: VBoxContainer = DomeShell.card(_column)
+	var tend: VBoxContainer = DomeShell.card(_column, PaperTheme.PEACH)
 	tend.add_child(_treatments)
 	tend.add_child(DomeShell.row(_treating, [_tend]))
 	_tend.text = "Tend"

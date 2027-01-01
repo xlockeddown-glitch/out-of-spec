@@ -123,6 +123,18 @@ func test_gem_order_records_the_local_player() -> String:
 	return "" if reply.ok and by == "player_2" else "The order recorded the wrong player: %s" % str(reply)
 
 
+func test_lins_basket_records_the_local_player() -> String:
+	var gs := _make_state()
+	gs.local_player_id = "player_2"
+	gs.basket_state = {"first": 0, "n": 0, "filled": 0, "note": 0, "rows": [LinBasket._row("crop", "dust_turnip", 2)],
+		"next": {"note": 1, "rows": [LinBasket._row("crop", "lensberry", 2)]}}
+	gs.harvest_bin.append({"crop_id": "dust_turnip", "in_spec": true})
+	var reply := gs.put_in_basket(0, 0, LinBasket.offer(gs, "player_2", 0).seen)
+	var by: Dictionary = gs.basket_state.rows[0].by
+	gs.free()
+	return "" if reply == "" and by == {"player_2": 1} else "The basket recorded the wrong player: %s %s" % [reply, by]
+
+
 func test_the_forge_and_tester_record_the_local_player() -> String:
 	var saved: float = GameClock.elapsed_days
 	var gs := _make_state()

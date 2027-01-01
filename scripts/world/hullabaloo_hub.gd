@@ -48,6 +48,7 @@ var _heard_stops: Dictionary[String, bool] = {}
 var zip_line := ZipLine.new()
 var survey := FizzStand.new()
 var goat_boards: GoatBoards
+var weigh_plank := WeighPlank.new()
 var big_loud: BigLoud
 var loud_clicks: Dictionary[String, Clickable] = {}
 var mountain: ReturnsMountain
@@ -154,6 +155,7 @@ func _build_world() -> void:
 	zip_line.build(self, town)
 	goat_boards = GoatBoards.build(self, town)
 	survey.build(self, town)
+	weigh_plank.build(self, town)
 	_spots()["LampCrate"] = HullabalooTown.spot(Lamps.AT)
 	var box := _clickable(Clickable.new(), HullabalooTown.spot(Lamps.AT, 0.52), Vector3(1.3, 1.04, 0.95),
 		Lamps.VERB, Lamps.VERB, can_mend)
@@ -555,6 +557,9 @@ func _on_place(key: String) -> void:
 		return
 	if key == "Goat" and goat_boards.goat.transform != goat_boards.pen:
 		_toast(GoatPrint.line("away"))
+		return
+	if key == "Goat" and weigh_plank.weighing():
+		_toast(WeighGoatQuest.line("away"))
 		return
 	if key == "Junk":
 		_toast(mountain.notice())

@@ -108,8 +108,8 @@ func test_the_quests_are_sound_and_every_line_is_there() -> String:
 		seen.append(quest["id"])
 		if QuestEngine.data_problem(quest) != "":
 			return "%s: %s" % [quest["id"], QuestEngine.data_problem(quest)]
-	if seen != DownstreamCase.QUESTS:
-		return "Rick should give the seven quests in order: %s" % [seen]
+	if seen != DownstreamCase.QUESTS + [RiverSpeedQuest.ID]:
+		return "Rick should give the seven quests in order, and then the boat: %s" % [seen]
 	var keys: Array[String] = ["not_host", "not_now", "too_far", "players_only", "now_done", "reply_tap_running", "ask_read", "read_line", "read_trust", "read_check",
 		"ask_clean", "reply_clean", "roe_line"]
 	for mark: String in DownstreamCase.ORDER:

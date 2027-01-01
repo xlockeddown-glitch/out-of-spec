@@ -91,6 +91,7 @@ func test_one_shared_mesh_on_two_visits() -> String:
 		return "The top room did not reuse its mesh."
 	# A cache hit alone would hide a random change in the drawing.
 	var fresh := FrameCheck.new()
+	fresh.shares = true  # as the shared one was drawn
 	ElevatorTopArt._draw(fresh)
 	if fresh.skewed:
 		return "An uneven frame skews the top room normals."

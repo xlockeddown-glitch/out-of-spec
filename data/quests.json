@@ -1708,6 +1708,18 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Sales are exactly the same! I've never been so proud of a number!"}
     },
     {
+      "id": "weighing_asterisk", "kind": "story", "giver": "mungo", "title": "Weighing Asterisk", "scope": "farm", "side": true, "queue": true, "gates": {"quest_done": "nine_out_of_ten"}, "offer": {"when": "always"}, "offer_line": "I fly freight, and my next passenger is a goat. Could you meet me by her pen in Ta-Dah and help me weigh her?",
+      "steps": [
+        {"id": "asked", "text": "Talk to Mungo by Asterisk's pen in Ta-Dah on Hullabaloo.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["asked", "checked", "laid", "noted", "weighed", "chosen"]},
+        {"id": "checked", "text": "Put the crate on both scales in Ta-Dah and find out what one number stands for.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["checked", "laid", "noted", "weighed", "chosen"]},
+        {"id": "laid", "text": "Find a way to get all of Asterisk on the scales in Ta-Dah.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["laid", "noted", "weighed", "chosen"]},
+        {"id": "noted", "text": "Stand by one dial in Ta-Dah and call “now” three times.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["noted", "weighed", "chosen"]},
+        {"id": "weighed", "text": "At one of the scales in Ta-Dah, work out how much Asterisk weighs.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["weighed", "chosen"]},
+        {"id": "chosen", "text": "Tell Mungo in Ta-Dah where Asterisk should stand in the photo.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Asterisk ate the form, so I filled in a second one. I'm keeping it in my boot until we land."}
+    },
+    {
       "_note": "Lines finished by slice 676.",
       "id": "the_hill_breathes", "kind": "story", "giver": "ferro", "title": "The Hill Breathes", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "the_vote"},
@@ -2663,7 +2675,7 @@
       "steps": [
         {"id": "asked", "text": "Borrow Ferro's wrench at the laundry pod camp.",
           "check": "side_stage", "quest": "sorry_bolt", "is": ["asked", "loose", "hung", "why", "worked", "tight"]},
-        {"id": "loose", "text": "Check the swing bolts just west of the Olympus caves entrance.",
+        {"id": "loose", "text": "Find the swing bolt that held, just west of the Olympus caves entrance.",
           "check": "side_stage", "quest": "sorry_bolt", "is": ["loose", "hung", "why", "worked", "tight"]},
         {"id": "hung", "text": "Hang the weight on the wrench by the swing.",
           "check": "side_stage", "quest": "sorry_bolt", "is": ["hung", "why", "worked", "tight"]},
@@ -2743,11 +2755,13 @@
       "id": "a_lamp_for_one_pea", "kind": "story", "giver": "posy", "title": "A Lamp for One Pea", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "geralds_thirty", "lab_gate": "expedition_permit"},
       "offer": {"when": "always"},
-      "offer_line": "Could you stop by camp? I have a pea for Frostline Base, and I think I picked the wrong lamp.",
+      "offer_line": "Could you stop by camp? I sent two peas to Frostline Base, and one isn't growing well.",
       "steps": [
-        {"id": "asked", "text": "Pick up the pea and plant-light meter from Posy at the laundry pod camp.",
-          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["asked", "seen", "leaf", "why", "hours", "lit"]},
-        {"id": "seen", "text": "Use the base meter under both plant lamps on the east side of Frostline Base.",
+        {"id": "asked", "text": "Pick up Posy's plant-light meter at the laundry pod camp.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["asked", "pots", "seen", "leaf", "why", "hours", "lit"]},
+        {"id": "pots", "text": "Use the base meter under both plant lamps on the east side of Frostline Base.",
+          "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["pots", "seen", "leaf", "why", "hours", "lit"]},
+        {"id": "seen", "text": "At Frostline Base, look at both peas and tell Posy which one has grown better.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["seen", "leaf", "why", "hours", "lit"]},
         {"id": "leaf", "text": "At Frostline Base, use Posy's plant-light meter under both lamps.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["leaf", "why", "hours", "lit"]},
@@ -2776,7 +2790,7 @@
           "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["turn", "speed", "cleared"]},
         {"id": "speed", "text": "Find Nana Bea's real speed when Ballast gave her the ticket.",
           "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["speed", "cleared"]},
-        {"id": "cleared", "text": "Choose what to do about the dial or the ticket.",
+        {"id": "cleared", "text": "Drive past Ballast's radar. Then choose what to do about the dial or the ticket.",
           "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["cleared"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you for checking, dear. Nobody else even looked at the tires."}
@@ -2885,6 +2899,25 @@
       "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Everybody had a seat at supper! We're leaving the blanket out, so come and sit on it whenever you like."}
     },
     {
+      "id": "eleven_hooks", "kind": "story", "giver": "ilse", "title": "Eleven Hooks for Eleven Coats", "scope": "farm",
+      "side": true, "queue": true, "gates": {"lab_level": 23},
+      "offer": {"when": "zone_visited", "zone": "lava_tubes"},
+      "offer_line": "My class put up a row of coat hooks in the lava tubes. They say the rail is straight and the ledge is wrong. Could you help me find out?",
+      "steps": [
+        {"id": "asked", "text": "Ask Ilse about the coat hooks in the Lava Tubes hub.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["asked", "slid", "hose", "middle", "level", "hung"]},
+        {"id": "slid", "text": "Level the coat rail in the Lava Tubes by eye, then hang a coat on it.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["slid", "hose", "middle", "level", "hung"]},
+        {"id": "middle", "text": "Use the clear hose in the Lava Tubes to set the last hook level with the first.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["middle", "level", "hung"]},
+        {"id": "level", "text": "Set the middle hook in the Lava Tubes level with the other two.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["level", "hung"]},
+        {"id": "hung", "text": "Choose how the children find their own hooks in the Lava Tubes.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["hung"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I told the class that their hooks are straight now. They want to come down and check it themselves."}
+    },
+    {
       "id": "the_soup_is_never_hot", "kind": "story", "giver": "philippa", "title": "The Soup Is Never Hot", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
       "offer": {"when": "flag", "flag": "met_bertram"},
@@ -2914,10 +2947,12 @@
       "offer_line": "Would you join us in B Shift, please? Juniper and I can't agree on how tall she is.",
       "steps": [
         {"id": "asked", "text": "Ask Wendell about Juniper's birthday marks in B Shift.",
-          "check": "side_stage", "quest": "wendells_ruler", "is": ["asked", "looked", "counted", "sum", "height", "kept"]},
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["asked", "looked", "worn", "counted", "sum", "height", "kept"]},
         {"id": "looked", "text": "Lay Wendell's ruler beside the steel tape.",
-          "check": "side_stage", "quest": "wendells_ruler", "is": ["looked", "counted", "sum", "height", "kept"]},
-        {"id": "counted", "text": "Count how many times Wendell laid down his ruler.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["looked", "worn", "counted", "sum", "height", "kept"]},
+        {"id": "worn", "text": "Find how much of the end of Wendell's ruler has worn away.",
+          "check": "side_stage", "quest": "wendells_ruler", "is": ["worn", "counted", "sum", "height", "kept"]},
+        {"id": "counted", "text": "Measure Juniper against the wall with Wendell's ruler.",
           "check": "side_stage", "quest": "wendells_ruler", "is": ["counted", "sum", "height", "kept"]},
         {"id": "sum", "text": "Find how many millimeters the worn end added in all.",
           "check": "side_stage", "quest": "wendells_ruler", "is": ["sum", "height", "kept"]},
@@ -3142,6 +3177,74 @@
           "check": "side_stage", "quest": "how_many_beetles", "is": ["chosen"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "You're in my book of inventions now, on the page with the beetles. Bram has drawn a picture of you running after one."}
+    },
+    {
+      "id": "the_flapping_umbrellas", "kind": "story", "giver": "nettie", "title": "The Flapping Umbrellas", "scope": "farm",
+      "side": true, "gates": {"quest_done": "how_many_beetles"},
+      "offer": {"when": "always"},
+      "offer_line": "It's Nettie Larkspur. We have three new umbrellas at Station Square, and they won't stop opening and shutting. Could you come and look?",
+      "steps": [
+        {"id": "strip", "text": "Ask Nettie at Station Square about the umbrellas.",
+          "check": "side_stage", "quest": "the_flapping_umbrellas", "is": ["strip", "shake", "marks", "fit", "home", "chosen"]},
+        {"id": "shake", "text": "Take the paper strip out of the dust meter.",
+          "check": "side_stage", "quest": "the_flapping_umbrellas", "is": ["shake", "marks", "fit", "home", "chosen"]},
+        {"id": "marks", "text": "Find out with Nettie how far the needle moves at night.",
+          "check": "side_stage", "quest": "the_flapping_umbrellas", "is": ["marks", "fit", "home", "chosen"]},
+        {"id": "fit", "text": "Move the two marks until the umbrellas open only once a day.",
+          "check": "side_stage", "quest": "the_flapping_umbrellas", "is": ["fit", "home", "chosen"]},
+        {"id": "home", "text": "Set the two marks on the dust meter.",
+          "check": "side_stage", "quest": "the_flapping_umbrellas", "is": ["home", "chosen"]},
+        {"id": "chosen", "text": "Choose with Nettie what to do with the umbrellas.",
+          "check": "side_stage", "quest": "the_flapping_umbrellas", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "I had soup under your umbrella today. It opened once, and it stayed open until I was done. Tibby wants to frame the paper strip."}
+    },
+    {
+      "id": "four_times_the_boot_washer", "kind": "story", "giver": "nettie", "title": "Four Times the Boot Washer", "scope": "farm",
+      "side": true, "gates": {"quest_done": "the_flapping_umbrellas"},
+      "offer": {"when": "always"},
+      "offer_line": "It's Nettie Larkspur. There's foam in the Works Yard, and there's more of it every hour. Could you come to my corner first?",
+      "steps": [
+        {"id": "plug", "text": "Ask Nettie at Station Square about the foam.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["plug", "tiles", "soap", "water", "fill", "home", "chosen"]},
+        {"id": "tiles", "text": "Pull the drain plug of the boot washer at the Works Yard.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["tiles", "soap", "water", "fill", "home", "chosen"]},
+        {"id": "soap", "text": "Cover one side of the big washer with sides of the little one.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["soap", "water", "fill", "home", "chosen"]},
+        {"id": "water", "text": "Work out how much soap the big washer needs.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["water", "fill", "home", "chosen"]},
+        {"id": "fill", "text": "Work out how much water the big washer needs.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["fill", "home", "chosen"]},
+        {"id": "home", "text": "Fill the boot washer again.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["home", "chosen"]},
+        {"id": "chosen", "text": "Choose what the boot washer is used for.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "My boots have never been this clean. Roz asked me to check her next plan before she builds it. I said yes before she could change her mind."}
+    },
+    {
+      "id": "how_fast_is_the_river", "kind": "story", "giver": "rill", "title": "How Fast Is the River?", "scope": "farm",
+      "side": true, "gates": {"lab_level": 22, "quest_done": "in_equals_out"},
+      "offer": {"when": "always"},
+      "offer_line": "Rick here. I've borrowed a rowboat, and I'd like to find out how fast the river really is. One of us has to row and one has to keep time.",
+      "steps": [
+        {"id": "down", "text": "Talk to Rick at the pump house about the river.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["down", "up", "sums", "why", "hold", "told", "done"]},
+        {"id": "up", "text": "Row from the first post down to the second while somebody times it.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["up", "sums", "why", "hold", "told", "done"]},
+        {"id": "sums", "text": "Row back up between the two posts while somebody times it.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["sums", "why", "hold", "told", "done"]},
+        {"id": "why", "text": "Work out with Rick how fast the boat and the river go.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["why", "hold", "told", "done"]},
+        {"id": "hold", "text": "Tell Rick why his shorter way comes out too low.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["hold", "told", "done"]},
+        {"id": "told", "text": "Hold the boat in one place by the first post for 10 seconds.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["told", "done"]},
+        {"id": "done", "text": "Talk to Rick about his panel.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1,
+        "phone": "I showed the leaf to the panel this morning. Then I remembered that it can't see. The number is right now, though!"}
     }
   ],
   "keepsakes": [
