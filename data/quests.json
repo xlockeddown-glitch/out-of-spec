@@ -3027,6 +3027,30 @@
           "check": "side_stage", "quest": "fifteen_swings", "is": ["done"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "We let the lanterns go again after supper, just for us. Nobody said a word for two minutes, and you know how much Flip talks."}
+    },
+    {
+      "id": "how_fast_is_the_river", "kind": "story", "giver": "rill", "title": "How Fast Is the River?", "scope": "farm",
+      "side": true, "gates": {"lab_level": 22, "quest_done": "in_equals_out"},
+      "offer": {"when": "always"},
+      "offer_line": "Rick here. I've borrowed a rowboat, and I'd like to find out how fast the river really is. One of us has to row and one has to keep time.",
+      "steps": [
+        {"id": "down", "text": "Talk to Rick at the pump house about the river.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["down", "up", "sums", "why", "hold", "told", "done"]},
+        {"id": "up", "text": "Row from the first post down to the second while somebody times it.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["up", "sums", "why", "hold", "told", "done"]},
+        {"id": "sums", "text": "Row back up between the two posts while somebody times it.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["sums", "why", "hold", "told", "done"]},
+        {"id": "why", "text": "Work out with Rick how fast the boat and the river go.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["why", "hold", "told", "done"]},
+        {"id": "hold", "text": "Tell Rick why his shorter way comes out too low.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["hold", "told", "done"]},
+        {"id": "told", "text": "Hold the boat in one place by the first post for 10 seconds.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["told", "done"]},
+        {"id": "done", "text": "Talk to Rick about his panel.",
+          "check": "side_stage", "quest": "how_fast_is_the_river", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1,
+        "phone": "I showed the leaf to the panel this morning. Then I remembered that it can't see. The number is right now, though!"}
     }
   ],
   "keepsakes": [

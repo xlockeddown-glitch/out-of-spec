@@ -27,6 +27,7 @@
     "claim_board": { "name": "Claim board" },
     "roz_claim": { "name": "Roz's claim" },
     "buying_meter": { "name": "Buying meter" },
+    "river_landing": {"name": "Boat landing"},
     "river_bank": { "name": "West River" },
     "lake_shore": { "name": "Lake shore" },
     "river_pump": { "name": "River pump" },
@@ -248,7 +249,8 @@
     "ten_swings": {"asked": "circus_tank_door", "ones": "circus_tank_door", "ten": "circus_tank_door", "divide": "circus_tank_door", "why": "circus_tank_door", "heavy": "circus_tank_door", "both": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "stand_up": {"asked": "circus_tank_door", "why": "circus_tank_door", "rope": "circus_tank_door", "rule": "circus_tank_door", "dream": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "gus_learns_to_wait": {"asked": "circus_tank_door", "why": "circus_tank_door", "choose": "circus_tank_door", "ready": "circus_tank_door", "caught": "circus_tank_door", "done": "circus_tank_door"},
-    "fifteen_swings": {"asked": "circus_tank_door", "cut": "circus_tank_door", "swing": "circus_tank_door", "all": "circus_tank_door", "why": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"}
+    "fifteen_swings": {"asked": "circus_tank_door", "cut": "circus_tank_door", "swing": "circus_tank_door", "all": "circus_tank_door", "why": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
+    "how_fast_is_the_river": {"down": "rick", "up": "river_landing", "sums": "river_landing", "why": "rick", "hold": "rick", "told": "river_landing", "done": "rick"}
   },
   "rover_far_m": 40.0,
   "finds": {

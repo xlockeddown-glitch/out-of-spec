@@ -190,6 +190,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Stand Up | Zaza | Flip stands on the bar and takes 6.8 s for one swing. A quarter of the rope gives half the time. The test bag hangs from a winch and can be set to Flip's tune every day. |
 | Gus Learns to Wait | Gus | He drums every 4.9 s, as on Earth, but one swing takes 8.0 s on Mars. The player hangs 2.25 m ropes or teaches Gus the slower beat, and Bruno catches Dell. He can be given the signs every day, and then somebody flies. |
 | Fifteen Swings | Nonna Zaza | The opening number: fifteen paper lanterns on fifteen ropes make 15 to 29 swings in 120 s. The player works out and cuts the last rope (1.61 m) and the middle one (2.80 m), then gives Gus the sign for each straight line at 30, 60, 90 and 120 s. Gus likes to practice the first minute every day. |
+| How Fast Is the River? | Rick Stewart | Rick's panel gives the river 3 m/s, because he timed a boat going down. One player rows 30 m down (10 s) and back up (15 s), and another stands on the bank with the stopwatch; Rick takes the part that nobody has. Both times together give 2.5 m/s for the boat and 0.5 m/s for the river, and the boat then stays beside a post for ten seconds as the check. What stays: the rowboat Leaf for everybody at the landing, a board with the best time there and back (Rick starts it with 26.0 s), and the right speed on Rick's panel. |
 
 ## Status palette
 
