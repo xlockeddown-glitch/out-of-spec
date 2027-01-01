@@ -989,3 +989,18 @@ func _today_keys(ui: FarmMapUI) -> String:
 			if not key.has_focus():
 				return "Could not reach " + key.text
 	return ""
+
+
+## The dome's picture is larger than a marker: it stands between the roads, never on one.
+func test_the_dome_hides_no_road() -> String:
+	var foot: Vector2 = FarmMapGround._dome_foot()
+	var wide: float = FarmMapGround.DOME_M
+	var half: float = FarmMapGround.ROAD_M * 0.5 + FarmMapGround.ROAD_EDGE_M
+	var base := Rect2(foot + Vector2(-wide - 1.0, -0.6), Vector2(wide * 2.0 + 2.0, 2.4))
+	for line: PackedVector2Array in FarmMapGround.shapes()["roads"]:
+		for i: int in line.size() - 1:
+			for step: int in 9:
+				var at: Vector2 = line[i].lerp(line[i + 1], step / 8.0)
+				if at.distance_to(at.clamp(base.position, base.end)) < half or (at.y <= foot.y and at.distance_to(foot) < wide + half):
+					return "The dome is drawn over a road at %s." % at
+	return ""

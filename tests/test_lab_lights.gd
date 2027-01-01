@@ -96,7 +96,7 @@ func test_night_boundaries_are_exact() -> String:
 func test_beacon_part_follows_the_clock() -> String:
 	var lab := LabExterior.new()
 	lab.model_path = "res://assets/voxels/geodesic_lab.glb"
-	lab.model_scale = 0.2
+	lab.model_scale = 0.2 * LabDome.SCALE
 	_root().add_child(lab)
 	var beacon := lab.find_child(LabExterior.BEACON_PART, true, false) as Node3D
 	if beacon == null:

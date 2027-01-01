@@ -104,8 +104,8 @@ static func _make_targets() -> Dictionary[String, Dictionary]:
 		"farm/gate_north": {"at": Vector2(9.4, -plot_m), "out": Vector2.UP, "cut": plot},
 		"farm/gate_south": {"at": Vector2(8.0, plot_m), "out": Vector2.DOWN, "cut": plot},
 		"farm/works_gate": {"at": Vector2(plot_m, -9.6), "out": Vector2.RIGHT, "cut": plot},
-		"cal_lab": {"at": LandMeasure.AIRLOCK, "out": diagonal, "half": 1.65, "tuck": 1.2,
-			"cut": LandmarkDressing.footprint(Vector2(18.5, 7.0), Vector2.ONE * 5.0), "round": true},
+		"cal_lab": {"at": LandMeasure.AIRLOCK, "out": diagonal, "half": 1.65 * LabDome.SCALE, "tuck": 1.2 * LabDome.SCALE,
+			"cut": LandmarkDressing.footprint(LabDome.CENTER, Vector2.ONE * LabDome.R), "round": true},
 		"field_cal_pad": _pad_edge("field_cal_pad", Vector2.RIGHT, {
 			"lead": 3.0, "fork": ["gate_south", "lab_yard", 0, 25.2]}),
 		"notice_board": _edge(LandmarkDressing.footprint(board, Vector2(1.35, 0.25)), Vector2.DOWN).merged({

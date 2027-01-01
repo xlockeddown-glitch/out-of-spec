@@ -16,11 +16,11 @@ const PAD_HEIGHT_M: float = 4.5
 ## The gantry's label clears its 5 m beams.
 const GANTRY_HEIGHT_M: float = 6.5
 ## The middle of the lab dome (main_farm.tscn's Airlock/Lab), and its name's height.
-const DOME_AT := Vector2(18.5, 7.0)
-const DOME_HEIGHT_M: float = 8.1
+const DOME_AT := LabDome.CENTER
+const DOME_HEIGHT_M: float = 8.1 * LabDome.SCALE
 ## The dome's name hangs before its front, over the door: on the picture it lies on the
 ## glass, between the cap and the windows. Over the top it stood at Bram's feet, like a name tag.
-const DOME_FRONT := Vector2(4.0, 4.0)
+const DOME_FRONT := Vector2(4.0, 4.0) * LabDome.SCALE
 const DOME_NAME: String = "DOME"  # [PLACEHOLDER] as the phone's ENTER DOME button says it
 ## A plaza's name clears the iced coffee truck parked on it (slice 425).
 const PLAZA_HEIGHT_M: float = 6.0

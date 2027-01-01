@@ -17,7 +17,7 @@ const TRIES := 30
 const Mode := MinigameSettings.Mode
 # Three corners of the crop plot and the vents by the dome. Each has its own
 # quadrant, so losing a place to a new building cannot move another pot.
-const CORNERS := [Vector2(-13, -13), Vector2(13, -13), Vector2(-13, 13), Vector2(25, 13)]
+const CORNERS := [Vector2(-13, -13), Vector2(13, -13), Vector2(-13, 13), Vector2(29, 15)]
 static var _key: Array = []
 static var _places: Dictionary[int, Vector2] = {}
 static var _home_key: Array = []

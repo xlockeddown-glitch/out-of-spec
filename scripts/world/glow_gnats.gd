@@ -1,6 +1,8 @@
 extends RefCounted
 
-const TREE := Vector2(25, 7)
+const TREE := Vector2(29, 7)
+## Where it stood before the dome grew (slice 1239). Ore is still drawn round that cell.
+const FIRST_TREE := Vector2(25, 7)
 const REACH: float = 1.6
 const SHELF: float = 2.5
 const ALL: int = 31
@@ -23,9 +25,22 @@ const KINDS: Array[String] = [
 	"Moon Crumpet. Full of little windows.",
 ]
 
-# Old farms could build here. The other shoulder of the dome already excludes buildings.
+## The other side of the dome, where no boulder reaches and nothing can be built.
+const OTHER_TREE := Vector2(13, 3)
+
+# Old farms could build here, and on some farms a boulder was drawn here before the tree moved.
 static func shelf(farm: Node) -> Vector2:
-	return Vector2(13, 3) if farm.forage_covered(TREE) else TREE
+	return OTHER_TREE if under_boulder(farm.world_seed) or farm.forage_covered(TREE) else TREE
+
+## Broken or not, so the tree never jumps away from somebody holding a jar. The seed alone decides
+## it, so the host and every guest find the same tree.
+static func under_boulder(world_seed: int) -> bool:
+	for id: StringName in FarmBoulders.ROCKS:
+		var at: Vector2 = FarmBoulders.position_of(id, world_seed)
+		var half: Vector2 = FarmBoulders.half_size(id)
+		if TREE.distance_to(TREE.clamp(at - half, at + half)) < REACH:
+			return true
+	return false
 
 static func count(bits: int) -> int:
 	var n: int = 0

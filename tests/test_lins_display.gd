@@ -89,30 +89,30 @@ func test_host() -> String:
 func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	var walkers: Node = farm.walkers_node
 	walkers.farm = farm
-	var at := LinsDisplay.place(farm, 0, 3)
+	var at := LinsDisplay.place(farm, 1, 3)
 	walkers.stand(ME, ForageView._ground(at + Vector2.RIGHT * 4))
-	if farm.display_start(0, 3, 0).ok:
+	if farm.display_start(1, 3, 0).ok:
 		return "Packed from afar."
 	walkers.stand(ME, ForageView._ground(at))
 	walkers.riding[ME] = "rover_1"
-	if farm.display_start(0, 3, 0).ok:
+	if farm.display_start(1, 3, 0).ok:
 		return "Packed from a rover."
 	walkers.riding.clear()
-	if farm.display_start(-1, 3, 0).ok or farm.display_start(4, 3, 0).ok or farm.display_start(0, 2, 0).ok or farm.display_start(0, 3, 4).ok:
+	if farm.display_start(-1, 3, 0).ok or farm.display_start(4, 3, 0).ok or farm.display_start(0, 2, 0).ok or farm.display_start(1, 3, 4).ok:
 		return "Bad place, day or mode."
-	var start := farm.display_start(0, 3, 0, ME, -11)
+	var start := farm.display_start(1, 3, 0, ME, -11)
 	if not start.ok or not walkers.hands_busy(ME) or farm.fish_bite("farm_tank").ok or farm.mine_start("", "", 0).ok:
 		return "No turn or no reservation."
 	var turn: Dictionary = farm._display_turns[ME]
 	turn.until = Time.get_ticks_msec() + 500
-	if start != farm.display_start(0, 3, 3, ME, -12) or turn.until < Time.get_ticks_msec() + 170000:
+	if start != farm.display_start(1, 3, 3, ME, -12) or turn.until < Time.get_ticks_msec() + 170000:
 		return "Lost ticket or deadline."
 	farm.display_cancel(-11)
 	var answer := _answer(VegBasket.deal(384, 3, 0, start.level))
 	if not farm.holding_turn(ME) or farm.display_finish(start.ticket, answer).ok:
 		return "Late cancel or early pay."
 	farm.display_cancel(-12)
-	var fresh := farm.display_start(0, 3, 0)
+	var fresh := farm.display_start(1, 3, 0)
 	farm.display_cancel(start.ticket)
 	if not fresh.ok or fresh.ticket == start.ticket or farm.display_finish(start.ticket, answer).ok:
 		return "Reused ticket."
@@ -124,26 +124,26 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	farm.prune_shapes()
 	if walkers.hands_busy(ME):
 		return "Expired turn."
-	var off := farm.display_start(0, 3, 3)
+	var off := farm.display_start(1, 3, 3)
 	var cell := Terrain.cell_at(at)
 	farm.dug[cell] = 1
 	if farm.display_finish(off.ticket, 0).ok or walkers.hands_busy(ME):
 		return "Stand moved but the ticket stood."
-	var spare := LinsDisplay.place(farm, 0, 3)
+	var spare := LinsDisplay.place(farm, 1, 3)
 	if not spare.is_finite() or spare == at:
 		return "No spare site."
 	var next := Terrain.cell_at(spare)
 	farm.plantings[Vector3i(next.x, 0, next.y)] = {}
-	if LinsDisplay.place(farm, 0, 3) == spare:
+	if LinsDisplay.place(farm, 1, 3) == spare:
 		return "Covered a crop."
 	farm.dug.clear()
 	farm.plantings.clear()
-	off = farm.display_start(0, 3, 3)
+	off = farm.display_start(1, 3, 3)
 	walkers.out.erase(ME)
 	if farm.display_finish(off.ticket, 0).ok:
 		return "Paid after leaving the scene."
 	walkers.stand(ME, ForageView._ground(at))
-	off = farm.display_start(0, 3, 3)
+	off = farm.display_start(1, 3, 3)
 	GameClock.elapsed_days += 1
 	return "Paid yesterday's ticket." if farm.display_finish(off.ticket, 0).ok else ""
 

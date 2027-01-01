@@ -84,8 +84,8 @@ const FIELDS: Dictionary = {
 ## own rocks are read from HillDressing.ROCKS, not listed here.
 const SCENE_SPOTS: Array[Vector4] = [
 	Vector4(0, 2, 1.2, 1.6),        # rover start
-	Vector4(18.5, 7, 5.5, 5.5),     # the lab dome, its airlock and chiller
-	Vector4(21.5, 10.2, 2.0, 2.0),  # the lab's airlock vestibule
+	Vector4(LabDome.CENTER.x, LabDome.CENTER.y, LabDome.R, LabDome.R),  # the lab dome
+	Vector4(LabDome.PORCH_AT.x, LabDome.PORCH_AT.y, 2.4, 2.4),  # the lab's airlock vestibule
 	Vector4(13.5, 14.5, 3.5, 3.0),  # field calibration pad, with its tripod, jig and table
 	Vector4(-3, 14, 2.0, 2.0),      # drop pod
 	Vector4(1.5, 17.5, 3.5, 3.5),   # farm notice board (its pad is 7 by 7)
@@ -116,13 +116,22 @@ const SCENE_SPOTS: Array[Vector4] = [
 	Vector4(-14, 1, 0.7, 0.6),      # sorting skip
 	Vector4(-17, -4.6, 0.4, 0.4),   # seismic thumper
 	Vector4(-14, -14, 1.0, 1.0),    # cobbles A
-	Vector4(20, 13, 1.0, 1.0),      # cobbles B
+	Vector4(27.5, 11.3, 1.0, 1.0),  # cobbles B
 	Vector4(-1, -25, 7.0, 1.5),     # the gulch, x -8 to 6
 	Vector4(0, -30, 10.0, 1.5),     # the plateau rim
 	Vector4(46, 8, 1.5, 1.5), Vector4(52, 14, 1.5, 1.5), Vector4(46, 20, 1.5, 1.5),
 	Vector4(56, 22, 1.5, 1.5), Vector4(50, 28, 1.5, 1.5), Vector4(44, 32, 1.5, 1.5),
 	Vector4(58, 30, 1.5, 1.5), Vector4(52, 36, 1.5, 1.5),  # ore fissures, in the Badlands
 ]
+
+## The rows that were different before the dome grew (slice 1239): that box to its box then. A farm's
+## boulders and ore are still drawn round those, so that nothing moves on a farm already saved.
+static func first_spots(world_seed: int) -> Array[Vector4]:
+	var out: Array[Vector4] = spots(world_seed)
+	out[1] = Vector4(18.5, 7, 5.5, 5.5)
+	out[2] = Vector4(21.5, 10.2, 2.0, 2.0)
+	out[out.find(Vector4(27.5, 11.3, 1.0, 1.0))] = Vector4(20, 13, 1.0, 1.0)
+	return out
 
 static var _cache: Array[Dictionary] = []
 static var _loaded: bool = false

@@ -52,7 +52,7 @@ static func layout(world_seed: int) -> Dictionary[StringName, Vector2]:
 
 
 static func _place(world_seed: int, result: Dictionary[StringName, Vector2]) -> void:
-	var boxes: Array[Vector4] = BiomeData.spots(0)
+	var boxes: Array[Vector4] = BiomeData.first_spots(0)
 	for box: Vector4 in ROCKS.values():
 		boxes.erase(box)
 	var posts: Array[Vector2] = []

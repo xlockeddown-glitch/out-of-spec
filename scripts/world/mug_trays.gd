@@ -4,7 +4,7 @@ extends RefCounted
 # The whole stand fits inside one soil cell. The two eastern spares by the
 # tin are only available on farms where RockC rolled somewhere else.
 const POINTS := [
-	[Vector2(23, 15.3), Vector2(25, 7), Vector2(29, 13)],
+	[Vector2(33, 17), Vector2(29, 21), Vector2(29, 23)],
 	[Vector2(23.3, 1), Vector2(25, 1), Vector2(25, 3)],
 	[Vector2(-39, 15), Vector2(-37, 15), Vector2(-39, 17)],
 	[Vector2(7, -3), Vector2(9, -3), Vector2(7, -1)]]

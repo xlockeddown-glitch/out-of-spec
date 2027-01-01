@@ -395,6 +395,10 @@ static func pad_for(farm: Node, who: String = "") -> Dictionary:
 			if str(id) != who and w.is_out_on_farm(str(id)):
 				var at: Vector3 = w.spot(w.out[id])
 				walkers.append(Vector2(at.x, at.z))
+	return pad_near(farm, seam, rovers, walkers)
+
+
+static func pad_near(farm: Node, seam: Vector2, rovers: Array, walkers: Array) -> Dictionary:
 	var middle: Vector2i = Terrain.cell_at(seam)
 	var judged: Dictionary = {}
 	for ring: int in PAD_SEARCH + 1:

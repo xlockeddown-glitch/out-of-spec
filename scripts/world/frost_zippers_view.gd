@@ -36,7 +36,7 @@ func refresh() -> void:
 			continue
 		patch.position = ForageView._ground(at)
 		var kind := 0
-		if at.distance_to(RoverAutopilot.DOME_AT) < 15:
+		if at.distance_to(RoverAutopilot.DOME_AT) < 16.5:
 			kind = 1
 		for pad: Vector3 in [GameState.ICE_PAD, GameState.MINE_PAD, GameState.AQUIFER_PAD]:
 			if at.distance_to(Vector2(pad.x, pad.z)) < 16:
