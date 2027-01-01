@@ -203,6 +203,8 @@ func test_two_clean_mornings_pass_pay_once_and_certificate_wall() -> String:
 
 
 func _check_clean_pass(gs: GameStateScript) -> String:
+	# Done long ago, so its reward is not in the sum below.
+	gs.quest_state["masa_audit_eve"] = { "accepted": 3, "steps_done": ["calibrate"], "base": {}, "shown": {}, "players": [], "done": 4 }
 	var credits_before: int = gs.credits
 	var xp_before: int = gs.lab_xp
 	gs.update_quests()

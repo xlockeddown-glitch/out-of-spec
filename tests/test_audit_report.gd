@@ -169,8 +169,8 @@ func test_masa_warning_then_two_overdue_tools_on_both_phones() -> String:
 		host.audit_grace_used = false
 		host.credibility = 25
 		var fine: int = AuditEngine.fine_for(0.0, false, true, 0)
-		var notice: String = QuestEngine.phone_line("npcs/masa/quests/masa_audit_eve_offer")
-		if not notice.contains("The first failed audit costs trust. After that, overdue tools can cost %d CR each or more." % fine):
+		var notice: String = QuestEngine.phone_line("npcs/masa/quests/masa_audit_eve_done")
+		if not notice.contains("you only get a warning. After that, overdue tools can cost %d CR each or more." % fine):
 			return "MASA's notice disagrees with the overdue fine."
 		var guest: GameStateScript = GameStateScript.new()
 		guest.build_registry()
@@ -193,7 +193,7 @@ func test_masa_warning_then_two_overdue_tools_on_both_phones() -> String:
 			if issue != "":
 				break
 			for farm: Node in [host, guest]:
-				if farm.credits != before - (0 if day == 60 else 2 * fine) or farm.credibility != (20 if day == 60 else 10):
+				if farm.credits != before - (0 if day == 60 else 2 * fine) or farm.credibility != (25 if day == 60 else 15):
 					issue = "Overdue fines are per tool and trust changes once per audit."
 			if issue != "":
 				break

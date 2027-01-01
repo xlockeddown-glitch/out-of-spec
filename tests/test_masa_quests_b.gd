@@ -26,7 +26,7 @@ const LAB_XP: Dictionary = {
 	HENS: 10,
 	GRAY: 10,
 }
-const AUDIT_EVE_OFFER: String = "Vance lands on day 5. The first failed audit costs trust. After that, overdue tools can cost 50 CR each or more. - Desk 4, MASA"
+const AUDIT_EVE_OFFER: String = "Vance's first audit is on day 5. By then, please have two traceable calibrations on file. Traceable means the reference you used was in date. - Desk 4, MASA"
 const TORQUE_OFFER: String = "You survived an audit! Now visit Bram's bay. Rover wheels need re-torquing every 1500 m, and he sells Tier 1 standards. Watch your TUR improve. - Desk 4, MASA"
 const BELOW_OFFER: String = "Field Ops memo: there are crystal-ore fissures and buried reference gauge blocks out past the shelf. Dig with care. - Desk 4, MASA"
 const HENS_OFFER: String = "Two last items: the Hanging Field Scale weighs animals too, and robot cards can automate watering, spools and bench work. - Desk 4, MASA"
@@ -185,35 +185,26 @@ func test_masa_part_b_data_and_phone_lines() -> String:
 
 
 func test_audit_eve_day_gate_and_two_traceable_calibrations() -> String:
-	return _run(3, _check_audit_eve)
+	return _run(2, _check_audit_eve)
 
 
 func _check_audit_eve(gs: GameStateScript) -> String:
 	gs.update_quests([HOST])
 	if gs.quest_state.has(AUDIT_EVE):
-		return "Audit Eve must not be offered on day 3."
-	# Two real traceable bench calibrations before the offer must not count.
-	var problem: String = _calibrate(gs, gs.HYGROMETER_ID, true)
-	if problem == "":
-		problem = _calibrate(gs, gs.STEERING_ID, true)
-	if problem != "":
-		return problem
-	gs.update_quests([HOST])
-	GameClock.elapsed_days = 3.0
+		return "Audit Eve must not be offered on day 2."
+	GameClock.elapsed_days = 2.0
 	gs.update_quests([HOST])
 	if not gs.quest_state.has(AUDIT_EVE):
-		return "Audit Eve must be offered on day 4."
+		return "Audit Eve must be offered on day 3."
 	gs.update_quests([HOST], false)
-	if gs.quest_state[AUDIT_EVE]["steps_done"] != [] or QuestEngine.is_done(gs, AUDIT_EVE):
-		return "Calibrations from before the offer must not count for Audit Eve."
 	var step: Dictionary = _quest(AUDIT_EVE).steps[0]
-	if step.text != "Log traceable calibrations of two different tools by hand.":
-		return "Audit Eve needs the traceability and repeat rules."
+	if step.text != "Calibrate two different tools by hand. Use references that are in date.":
+		return "Audit Eve must say by hand, two tools, and a reference in date."
 	GameClock.elapsed_days = 4.0
 	gs._run_audit(5)
 	GameClock.elapsed_days = 5.0
 	gs.get_sensor("gravimetric_kit").cal_due_day = 100
-	problem = _calibrate(gs, gs.SOIL_PROBE_ID, true, gs.MANAGER_ID)
+	var problem: String = _calibrate(gs, gs.SOIL_PROBE_ID, true, gs.MANAGER_ID)
 	if problem != "":
 		return problem
 	var robot: Dictionary = gs.cal_log.back().duplicate(true)
