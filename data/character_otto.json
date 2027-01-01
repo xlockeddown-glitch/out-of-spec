@@ -74,7 +74,7 @@
       "mood": "pleased",
       "strength": 20,
       "friendship": 5,
-      "reason": "A good present. No label. I trust it."
+      "reason": "A good present, with no claims on the label."
     },
     {
       "on": "gift",
@@ -82,7 +82,7 @@
       "mood": "dry",
       "strength": 0,
       "friendship": 2,
-      "reason": "A present. Thoughtful, within limits."
+      "reason": "A thoughtful present, mostly."
     },
     {
       "on": "gift",
@@ -90,7 +90,7 @@
       "mood": "dry",
       "strength": 0,
       "friendship": 1,
-      "reason": "A present with a very wide tolerance."
+      "reason": "A present that was a bit off the mark."
     }
   ],
   "choices": [
@@ -165,13 +165,13 @@
   "quests": [],
   "stages": {
     "met_bunting": "Every box here is very sure of itself. Go see Fizz for a free sample, and we'll find out.",
-    "sampled": "You have two numbers, a bath of ice and a bath of warm. That's a line. Draw me the line.",
+    "sampled": "You have two readings now, one in ice and one in warm water. Draw me a line through them.",
     "read_two": "Use that line to correct the third bath. Then check the repeat reading.",
-    "told_fizz": "Try this scale and clock. And the gray box. Open it last.",
+    "told_fizz": "Now try this scale and this clock. There's a gray box too, but open that last.",
     "three_boxes": "Test the scale and the clock in either order. Open the gray box last.",
     "scale_done": "Now try the clock against relay time.",
     "clock_done": "Open the gray box now. See whether the handwritten label holds up.",
-    "gray_done": "No claim, no color, handwritten. Of course it's the good one. Pin its Truth Stamp on the Brag Shelf.",
-    "shelved": "A good claim is one you can check."
+    "gray_done": "It's plain gray with a handwritten label and no slogan. Of course it's the good one. Pin its Truth Stamp on the Brag Shelf.",
+    "shelved": "It's on the shelf. If anybody asks whether it works, they can come and check."
   }
 }
