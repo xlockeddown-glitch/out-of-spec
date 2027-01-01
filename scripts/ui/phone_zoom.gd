@@ -34,6 +34,8 @@ const OLD_PLACE: StringName = &"phone_zoom_place"
 const TALL_KEYS: StringName = &"phone_tall_key"
 const OLD_TALL: StringName = &"phone_zoom_tall"
 const SMALL_X: StringName = &"phone_small_x"
+## Words that stand over the world, on no page. See `over_world`.
+const OVER_WORLD: StringName = &"phone_over_world"
 
 static var _shown: PhoneZoom  # the one with its keys on the screen
 
@@ -49,7 +51,7 @@ var _focused: Control
 var _wanted: Control  # a row to bring into view
 const OWN_PRESS: StringName = &"phone_close_press"
 var _steered: bool = false  # the last press came from the keyboard or a pad
-var _stretched: bool = false  # a tall key is taller than its page made it
+var _stretched: bool = false  # a tall key or words over the world are larger than they were made
 var _keys := VBoxContainer.new()
 var _close_key: Button
 var _up_key: Button
@@ -96,6 +98,16 @@ static func tall(key: Control, small_x: float = NAN) -> void:
 	key.add_to_group(TALL_KEYS)
 	if not is_nan(small_x):
 		key.set_meta(SMALL_X, small_x)
+
+
+## Marks words that stand over the world, on no page: they are made larger where they stand.
+static func over_world(words: Control) -> void:
+	words.add_to_group(OVER_WORLD)
+
+
+## How much larger words of this many units have to be on a small screen. 1 on a larger window.
+static func words_scale(units: float) -> float:
+	return maxf(1.0, WORDS / (units * pixels())) if is_small() else 1.0
 
 
 ## How high a key has to be on a screen that has no page to make larger. 0 on a larger window.
@@ -156,6 +168,12 @@ func _stretch_keys() -> void:
 				y = minf(y, page.size.y - high)
 			key.position = Vector2(key.get_meta(SMALL_X, old[2].x), y)
 		_enlarge(key, ceili(WORDS / (pixels() * scaled)))
+	for node: Node in get_tree().get_nodes_in_group(OVER_WORLD):
+		var words := node as Control
+		var scaled: float = words.get_global_transform().get_scale().y
+		if scaled > 0.0 and words.get_viewport() == get_tree().root:
+			_stretched = true
+			_enlarge(words, ceili(WORDS / (pixels() * scaled)))
 
 
 func _shorten_keys() -> void:
@@ -173,6 +191,8 @@ func _shorten_keys() -> void:
 		if not key.get_parent() is Container:
 			key.size.y = old[1]
 			key.position = old[2]
+	for node: Node in get_tree().get_nodes_in_group(OVER_WORLD):
+		_give_back_words(node as Control)
 
 
 func _input(event: InputEvent) -> void:

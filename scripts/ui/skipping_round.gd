@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 		_caption.text = use.verb if use.has("hint") else ("Hold " if use.has("throw") else "") + VerbPrompt.text_for(use.verb, ACTION)
 	var room := world.clear_rect().size
 	size = Vector2(minf(380, room.x - 24), 84 if slot >= 0 else 46)
-	position = Vector2((room.x - size.x) * 0.5, room.y - FarmToolbar.HEIGHT - 8 - size.y)
+	position = Vector2((room.x - size.x) * 0.5, room.y - FarmToolbar.height() - 8 - size.y)
 	_caption.size = Vector2(size.x, 44)
 	show()
 	queue_redraw()
