@@ -246,6 +246,8 @@ func _process(delta: float) -> void:
 		var run := _turn
 		var args: Array = [_ticket, 0]
 		var answer: Dictionary = await FarmCommands.request(&"snow_finish", args)
+		if answer.ok:
+			line.emit(angel_words(answer))
 		if run == _turn:
 			_ticket = 0
 			_waiting = false
@@ -257,13 +259,20 @@ func _told(action: StringName, args: Array, answer: Dictionary) -> void:
 		_lost = [action, args]
 	line.emit(answer.reason)
 
-# A late success shows by itself in the snow.
+## What to tell the player once their angel is in the snow.
+static func angel_words(reply: Variant) -> String:
+	var got := Winnings.xp_words(reply)
+	return "You made a snow angel. " + (got if got != "" else "Only the first one each day earns XP.")
+
 func _late(action: StringName, args: Array, reply: Variant) -> void:
 	if _lost != [action, args]:
 		return
 	_lost.clear()
-	if reply is Dictionary and not reply.ok:
-		line.emit(reply.reason)
+	if reply is Dictionary:
+		if not reply.ok:
+			line.emit(reply.reason)
+		elif action == &"snow_finish":
+			line.emit(angel_words(reply))
 
 static func sound(parent: Node, stream: AudioStream) -> void:
 	var audio := AudioStreamPlayer.new()

@@ -180,6 +180,9 @@ func _alone(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	farm.walk_collectibles[item] = WalkAreaState.COUNT_MAX
 	if not off.ok or farm.bath_rub(off.ticket, 0).ok or not farm.bath_finish(off.ticket, 0).full or farm.walk_collectibles[item] != WalkAreaState.COUNT_MAX:
 		return "Quick rinse overflowed a pack."
+	var said := TradeRules.room_problem(farm, "walk_collectibles/" + item, 1)
+	if said != "The farm stores can't hold any more %s. Use some to make room." % TradeRules.good_name("walk_collectibles/" + item):
+		return "Full stores said: " + said
 	GameClock.elapsed_days += 1
 	var next := farm.bath_start(5, 0)
 	GameClock.elapsed_days += 1
@@ -333,10 +336,21 @@ func _pages(root: Window) -> String:
 		for frame: int in 4:
 			await root.get_tree().process_frame
 		var why := _scrub(page, mode)
+		if why == "" and mode == 0:
+			why = await _full_stores(page)
 		page.close()
 		if why != "":
 			return why
 	return await _replies(root)
+
+## Play test: a full store said "Your pack is full", but the find goes to the farm stores.
+func _full_stores(page: BotBathUI) -> String:
+	page._thanks({"ok": true, "full": true, "shared": false})
+	await page.get_tree().process_frame
+	var item := TradeRules.good_name(page._row.good)
+	if not page._hint.text.ends_with("The farm stores can't hold any more %s, so the find was left behind. Use some to make room." % item):
+		return "Full stores said: " + page._hint.text
+	return "" if page.get_viewport_rect().grow(1).encloses(page._panel.get_global_rect()) else "The full-stores words don't fit."
 
 func _scrub(page: BotBathUI, mode: int) -> String:
 	if not page.get_viewport_rect().grow(1).encloses(page._panel.get_global_rect()) or not page._track.has_focus() or not page._ticket:

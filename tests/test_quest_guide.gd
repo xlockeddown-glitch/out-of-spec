@@ -577,6 +577,25 @@ func test_the_chosen_task_says_where_and_which_way() -> String:
 		return "" if "Dome airlock" not in said else "A row that was let go still says where.")
 
 
+## Play test: a pinned quest had no line saying where and how far, and it stays true while walking.
+func test_a_pinned_quest_says_where_and_which_way() -> String:
+	return await _on_farm(func(farm: Node, _guide: QuestGuide) -> String:
+		var hud: FieldPhoneHUD = farm.get(&"_hud") as FieldPhoneHUD
+		var label: Label = hud.get(&"_tasks_pinned_label")
+		var where: Dictionary = QuestGuide.where_is("soil_probe")
+		await _walk_to(farm, Vector2(0.0, 40.0))
+		_pin("masa_public_lease", ["till"])
+		for at: Vector2 in [Vector2(0.0, 40.0), Vector2(0.0, 60.0)]:
+			await _walk_to(farm, at)
+			hud.call(&"_refresh_ideas")
+			var expected: String = "%s, %d m %s. An arrow now points the way." % [where["name"], roundi(at.distance_to(where["at"])), PlaceBearing.long_word(at, where["at"])]
+			if not label.text.begins_with("PINNED: ") or not label.text.ends_with("\n" + expected):
+				return "The pinned line read: %s" % label.text.c_escape()
+		QuestPin.unpin()
+		GameState.quests_changed.emit()
+		return "" if not label.text.contains("PINNED") else "Nothing is pinned, and the line still says so.")
+
+
 func test_the_probe_quest_says_where_the_probe_stands() -> String:
 	if Rect2(GameState.PLOT).has_point(StationLayout.SOIL_PROBE_AT):
 		return "The probe is in the plot now: the words may say so."
