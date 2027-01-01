@@ -26339,7 +26339,7 @@ func side_quests() -> void:
 	if FarmCommands.guest:
 		return
 	var ids: Array[String] = SideCase.KEYS.filter(func(id: String) -> bool:
-		return DataManager.has_record(QuestEngine.TABLE, id, QuestEngine.SECTION))
+		return DataManager.has_record(QuestEngine.TABLE, id, QuestEngine.SECTION) and SideCase.rules(id).comes_at_once(self))
 	if not ids.is_empty() and QuestEngine.update(self, players_present(), true, {}, ids):
 		quests_changed.emit()
 

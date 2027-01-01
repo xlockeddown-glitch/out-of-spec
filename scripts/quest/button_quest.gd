@@ -24,6 +24,11 @@ func picks(stage: String) -> Array[String]:
 	return PICKS if stage in ["home", "chosen"] else ([] as Array[String])
 
 
+## On the day the washer is put right the colony stays quiet. Everything starts on a later morning.
+func comes_at_once(farm: Node) -> bool:
+	return int(farm.quest_state.get(WasherQuest.ID, {}).get("done", -1)) < GameClock.get_day_index()
+
+
 static func tune() -> Dictionary:
 	return DataManager.get_value(&"side_quests", "button_tuning")
 

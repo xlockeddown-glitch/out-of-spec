@@ -265,6 +265,13 @@ func test_it_comes_after_the_washer() -> String:
 		if stuck != "" or farm.quest_state.has(ID):
 			return stuck + " The button came too early."
 		farm.side_choose(Washer.ID, "foam")
+		farm.side_quests()
+		if farm.quest_state.has(ID) or WasherQuest.foam(farm) != 0.0:
+			return "The colony should be quiet on the day the washer is put right."
+		GameClock.advance(1.0)
+		farm.side_quests()
+		if not farm.quest_state.has(ID):
+			return "The button should come on the next day."
 		farm.update_quests()
 		return "" if farm.quest_state.has(ID) and TryoutCorner.page_for(farm) == ID else "The button should come after the washer.")
 
@@ -487,6 +494,8 @@ func _pages(world: RefCounted, farm: Node) -> String:
 			await world._frames(1)
 		for stop: Control in page._stops:
 			if stop is Button and stop.text == PlayerText.glue(Q.line("start")):
+				page._scroll.ensure_control_visible(stop)  # The look at the lines left the page at its top.
+				await world._frames(3)
 				touch._tap(stop)
 				break
 		await world._frames(4)
