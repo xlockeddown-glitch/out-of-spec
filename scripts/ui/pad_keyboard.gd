@@ -30,6 +30,15 @@ const KEY_ROWS: Array = [
 	[KEY_SPACE, KEY_BACKSPACE, KEY_DONE],
 ]
 
+## The keys for a friend's IP address, which is digits and dots.
+const ADDRESS_TITLE: String = "ENTER ADDRESS"
+const ADDRESS_ROWS: Array = [
+	["1", "2", "3"],
+	["4", "5", "6"],
+	["7", "8", "9"],
+	[".", "0", KEY_BACKSPACE, KEY_DONE],
+]
+
 ## Panel width, in pixels [PLACEHOLDER].
 const PANEL_WIDTH: float = 820.0
 ## Vertical separation between sections, in pixels [PLACEHOLDER].
@@ -58,6 +67,8 @@ const KEY_MARGIN: int = 6
 const STICK_STEP: float = 0.6
 const STICK_REST: float = 0.35
 
+var _rows: Array = KEY_ROWS
+var _title: String = TITLE
 var _buffer: String = ""
 var _max_length: int = Loadout.MAX_NAME
 var _caps: bool = false
@@ -76,6 +87,12 @@ var _shift_on_style: StyleBoxFlat
 
 func _init() -> void:
 	name = &"PadKeyboard"
+
+
+## Digits and a dot in place of the letters. Call it before adding the keyboard.
+func use_address_keys() -> void:
+	_rows = ADDRESS_ROWS
+	_title = ADDRESS_TITLE
 
 
 func _ready() -> void:
@@ -103,7 +120,7 @@ func _ready() -> void:
 	var header := PanelContainer.new()
 	header.theme_type_variation = ScopeTheme.HEADER
 	var title := Label.new()
-	title.text = TITLE
+	title.text = _title
 	title.theme_type_variation = ScopeTheme.TITLE
 	title.add_theme_font_size_override(&"font_size", TITLE_FONT_SIZE)
 	header.add_child(title)
@@ -131,19 +148,19 @@ func _ready() -> void:
 	rows_box.add_theme_constant_override(&"separation", KEY_SEPARATION)
 	card.add_child(rows_box)
 
-	for r: int in KEY_ROWS.size():
+	for r: int in _rows.size():
 		var hbox := HBoxContainer.new()
 		hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 		hbox.add_theme_constant_override(&"separation", KEY_SEPARATION)
 		rows_box.add_child(hbox)
 		var row_buttons: Array[Button] = []
-		var tokens: Array = KEY_ROWS[r]
+		var tokens: Array = _rows[r]
 		for c: int in tokens.size():
 			var token: String = str(tokens[c])
 			var btn := Button.new()
 			btn.name = "Key_%d_%d" % [r, c]
 			btn.focus_mode = Control.FOCUS_NONE
-			btn.custom_minimum_size = ACTION_KEY_SIZE if r == KEY_ROWS.size() - 1 else KEY_SIZE
+			btn.custom_minimum_size = ACTION_KEY_SIZE if token in [KEY_SPACE, KEY_BACKSPACE, KEY_DONE] else KEY_SIZE
 			btn.add_theme_font_size_override(&"font_size", KEY_FONT_SIZE)
 			btn.pressed.connect(_on_button_clicked.bind(r, c))
 			hbox.add_child(btn)
@@ -208,7 +225,7 @@ func open(initial: String = "", max_length: int = Loadout.MAX_NAME) -> void:
 	_max_length = maxi(max_length, 1)
 	_buffer = initial.left(_max_length)
 	_caps = false
-	_row = 1
+	_row = 1 if _rows == KEY_ROWS else 0
 	_col = 0
 	_stick_held.clear()
 	var held: Vector2 = Pads.left_stick()
@@ -229,11 +246,11 @@ func close() -> void:
 ## Moves the highlighted key by `(dr, dc)` with wrap-around at edges.
 func move(dr: int, dc: int) -> void:
 	if dr != 0:
-		_row = posmod(_row + dr, KEY_ROWS.size())
-		var row_len: int = (KEY_ROWS[_row] as Array).size()
+		_row = posmod(_row + dr, _rows.size())
+		var row_len: int = (_rows[_row] as Array).size()
 		_col = mini(_col, row_len - 1)
 	if dc != 0:
-		var row_len: int = (KEY_ROWS[_row] as Array).size()
+		var row_len: int = (_rows[_row] as Array).size()
 		_col = posmod(_col + dc, row_len)
 	_refresh_visuals()
 
@@ -289,7 +306,7 @@ func cursor() -> Vector2i:
 
 
 func current_token() -> String:
-	return str((KEY_ROWS[_row] as Array)[_col])
+	return str((_rows[_row] as Array)[_col])
 
 
 func is_shifted() -> bool:
@@ -359,7 +376,7 @@ func _refresh_visuals() -> void:
 		_count_label.text = "%d / %d" % [_buffer.length(), _max_length]
 	for r: int in _buttons.size():
 		var row_buttons: Array = _buttons[r]
-		var tokens: Array = KEY_ROWS[r]
+		var tokens: Array = _rows[r]
 		for c: int in row_buttons.size():
 			var btn: Button = row_buttons[c] as Button
 			var token: String = str(tokens[c])

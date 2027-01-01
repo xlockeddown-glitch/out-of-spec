@@ -460,3 +460,52 @@ func test_the_join_box_starts_with_the_last_farm() -> String:
 		if empty != "" or not typed.is_empty():
 			return "Only an address that let the player in is kept: %s" % [typed]
 		return "" if first == "203.0.113.9" and picks.size() == 2 and picked == "203.0.113.8" else "Got %s, %d, %s" % [first, picks.size(), picked])
+
+
+## A pad player with no keyboard: A on the address box, digits and dots, DONE, then A joins.
+func test_a_controller_types_the_address() -> String:
+	return _with_title(func() -> String:
+		var asked: Array[String] = []
+		var title: Control = TitleScript.new()
+		title.ask = func(to: String) -> String:
+			asked.append(to)
+			return ""
+		(Engine.get_main_loop() as SceneTree).root.add_child(title)
+		title._show_join()
+		var pad := func(index: JoyButton) -> void:
+			for pressed: bool in [true, false]:
+				var event := InputEventJoypadButton.new()
+				event.button_index = index
+				event.pressed = pressed
+				Input.parse_input_event(event)
+				Input.flush_buffered_events()
+		pad.call(JOY_BUTTON_A)
+		var keys := title.get_node_or_null(^"PadKeyboard") as PadKeyboard
+		if keys == null or not keys.visible:
+			title.free()
+			return "A on the address box must put keys on screen"
+		var problem: String = "" if keys.current_token() == "1" else "The keys start at 1, not '%s'" % keys.current_token()
+		pad.call(JOY_BUTTON_A)  # 1
+		pad.call(JOY_BUTTON_DPAD_RIGHT)
+		pad.call(JOY_BUTTON_A)  # 2
+		pad.call(JOY_BUTTON_B)  # takes the 2 back
+		pad.call(JOY_BUTTON_DPAD_DOWN)
+		pad.call(JOY_BUTTON_DPAD_DOWN)
+		pad.call(JOY_BUTTON_DPAD_DOWN)
+		pad.call(JOY_BUTTON_DPAD_LEFT)
+		pad.call(JOY_BUTTON_A)  # .
+		pad.call(JOY_BUTTON_DPAD_RIGHT)
+		pad.call(JOY_BUTTON_A)  # 0
+		var typed: String = keys.text()
+		pad.call(JOY_BUTTON_START)  # done
+		var focus: Control = title.get_viewport().gui_get_focus_owner()
+		var box: String = title._address.text
+		var shut: bool = not keys.visible
+		var on_join: bool = focus == title._join_button
+		pad.call(JOY_BUTTON_A)
+		title.free()
+		if problem != "":
+			return problem
+		if typed != "1.0" or box != "1.0" or not shut or not on_join:
+			return "Typed '%s', box '%s', closed %s, focus on JOIN %s" % [typed, box, shut, on_join]
+		return "" if asked.size() == 1 and asked[0] == "1.0" else "A on JOIN asked %s" % [asked])
