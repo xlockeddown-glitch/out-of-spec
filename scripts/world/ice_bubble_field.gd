@@ -9,8 +9,6 @@ const MIDDLE_M: float = 0.6
 ## How big a find is inside its bubble, against how it is over the walker.
 const INSIDE: float = 0.66
 const POP_S: float = 0.42
-## A new bubble only gets solid when the walker is this far from its middle, so nobody gets stuck in one.
-const ROOM_M: float = 1.1
 
 
 func _build_rack() -> void:
@@ -41,24 +39,7 @@ func _add_lump(index: int) -> void:
 	super(index)
 	var lump: Lump = lumps[-1]
 	Art.piece(lump.root, "Frost", Look.frost_ring)
-	# One walks round a bubble, not through it.
-	var solid := StaticBody3D.new()
-	solid.name = "Solid"
-	var shape := CollisionShape3D.new()
-	shape.name = "Shape"
-	shape.shape = CylinderShape3D.new()
-	shape.shape.radius = 0.5
-	shape.shape.height = 1.2
-	shape.position.y = MIDDLE_M
-	shape.disabled = true
-	solid.add_child(shape)
-	lump.root.add_child(solid)
-
-
-func lay_out() -> void:
-	super()
-	for lump: Lump in lumps:
-		lump.root.get_node("Solid/Shape").set_deferred(&"disabled", true)
+	_add_solid(lump, MIDDLE_M * 2.0)
 
 
 ## A bubble stays where it is; what is inside turns a little to each side.
@@ -67,9 +48,7 @@ func _float() -> void:
 	for i: int in lumps.size():
 		var lump := lumps[i]
 		var whole: bool = not lump.gone and lump.show_s < 0.0
-		var shape: CollisionShape3D = lump.root.get_node("Solid/Shape")
-		if shape.disabled == whole and (not whole or hub.walker != null and _distance(lump.home) > ROOM_M):
-			shape.set_deferred(&"disabled", not whole)
+		_keep_solid(lump, whole)
 		if not whole:
 			continue
 		var t: float = 0.0 if still else _life

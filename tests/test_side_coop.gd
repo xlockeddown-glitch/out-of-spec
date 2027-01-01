@@ -50,6 +50,8 @@ func test_two_answers_in_flight() -> String:
 		for end: Node in [guest, other]:
 			net._host_walkers().stand(net._id(end), Vector3.ZERO)
 		farm.side_state[ID].stage = "ask"
+		if not net._see([guest, other]):
+			return "A guest doesn't see the question."
 		var writes: Array = []
 		farm.side_changed.connect(func() -> void: writes.append(farm.side_state[ID].by))
 		for value: float in [4.0, 6.0]:

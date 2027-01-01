@@ -6,6 +6,7 @@
     "number": "Enter a number.",
     "refused": "You can't do that here yet.",
     "late": "The day has ended. Your choice stands.",
+    "moved_on": "The quest has already moved on. Look at what comes next.",
     "cost": "A wrong answer takes an hour.",
     "reading": "{name}  {value} {unit}"
   },

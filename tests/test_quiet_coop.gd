@@ -105,6 +105,10 @@ func test_a_guest_goes_in_and_out_on_foot() -> String:
 		_say(guest, Vector2i(4, 3))
 		if not _inside(guest):
 			return "Walking about inside needs no second pass."
+		var made := MoonMeetings.plan(farm.world_seed, "slipper_hedgehog", GameClock.get_day_index(), 0)
+		var said: Variant = _net._ask(guest, &"meet_moon_animal", ["slipper_hedgehog", GameClock.get_day_index(), 0, made.answer])
+		if not str(said).begins_with(made.line) or not farm.met_today("slipper_hedgehog", who):
+			return "The hedgehog does not know the guest: %s" % [said]
 		# Out again: the room's scene says it is gone, and the guest stands by the door.
 		walkers.area_walked(who, [0.0, 0.0, 0.0, 0.0, 0.0, ""], Time.get_ticks_msec())
 		if walkers.is_in_area(who) or not walkers.is_out_on_farm(who):

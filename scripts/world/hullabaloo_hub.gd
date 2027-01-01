@@ -69,6 +69,8 @@ var _stands: Dictionary[String, Node3D] = {}
 var _spot_names: Dictionary[String, String] = {}
 var _hailed_people: Dictionary[String, bool] = {}
 var _where: Dictionary[String, Vector3] = {}
+## The day's top hats, and the shelf for what was under them.
+var drift: TopHatField
 
 
 func _moon() -> String:
@@ -165,6 +167,9 @@ func _build_world() -> void:
 	chime_click.rotation_degrees.y = HullabalooTown.TURN_DEG
 	chime_click.clicked.connect(_play)
 	GameState.farm_loaded.connect(func() -> void: concert = null)
+	drift = TopHatField.new(self)
+	drift.settle()
+	drift.scatter()
 
 const Chimes := preload("res://scripts/world/play_it_back.gd")
 const Music := preload("res://scripts/ui/chime_panel.gd")
@@ -503,6 +508,15 @@ func _keyboard_pick() -> Clickable:
 			best = click
 			near_m = away_m
 	return best
+
+
+## A hat, unless somebody or something else is nearer.
+func _nearby_pick() -> Clickable:
+	var pick := super()
+	if pick != null or drift == null:
+		return pick
+	var find := drift.pick()
+	return find if find != null and _keyboard_pick() == find else null
 
 
 func _update_verb_prompt(pick: Clickable) -> void:

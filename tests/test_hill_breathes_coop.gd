@@ -77,6 +77,7 @@ func test_two_friends_share_the_readings_and_one_miss() -> String:
 		Solo._go(walkers, _id(guest), "room")
 		Solo._go(walkers, _id(other), "barometer")
 		for ask: Array in [[guest, 5], [other, 6], [other, 7]]:
+			net._see([ask[0]])
 			var answer: Variant = net._ask(ask[0], &"side_read", [ID, ask[1]])
 			if not answer is Dictionary or not answer.ok:
 				return "Reading %d: %s" % [ask[1], answer]
@@ -85,6 +86,7 @@ func test_two_friends_share_the_readings_and_one_miss() -> String:
 		Solo._go(walkers, _id(other), "room")
 		var before: float = GameClock.elapsed_days
 		var lines: Array = []
+		net._see([guest, other])
 		for answer: Variant in net._race(guest, other, &"side_answer", [ID, 7200.0]):
 			if not answer is Dictionary or answer.ok:
 				return "7,200 was taken: %s" % [answer]

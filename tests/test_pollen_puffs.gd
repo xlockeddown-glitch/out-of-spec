@@ -5,57 +5,30 @@ const Eggs := preload("res://tests/test_egg_runs.gd")
 const Press := preload("res://tests/test_mug_trays.gd")
 const Mode := MinigameSettings.Mode
 
-func test_00_ground() -> String:
-	return await preload("res://tests/helpers/before_circus.gd").run(_ground_before_circus)
-
-
-func _ground_before_circus() -> String:
-	LayoutSweep._fixed_cells = {}
-	SurveyNails._fixed = {}
-	SurveyNails._last = []
-	GameState.new_farm()
-	var old := Eggs.new()
-	for world: int in range(39) + [384]:
-		GameState.world_seed = world
-		var marks: Array = []
-		old._layout(world, 0)
-		var scatter := hash(old._scatter(world))
-		for day: int in 20:
-			var before := hash(old._layout(world, day))
-			var nests: Array[Vector2] = []
-			for i: int in EggRuns.COUNT:
-				nests.append(EggRuns.place(GameState, i, day))
-			var sites := MugTrays._sites(world, day).duplicate()
-			sites.append_array(SurveyNails.spots(GameState, day))
-			sites.append_array(nests)
-			for i: int in MugTrays.COUNT:
-				sites.append(MugTrays.place(GameState, i, day))
-			var count := 0
-			for slot: int in PollenPuffs.COUNT:
-				var at := PollenPuffs.place(GameState, slot, day)
-				if not at.is_finite():
-					continue
-				count += 1
-				var span := PollenPuffs.goal(PollenPuffs.deal(world, day, slot, 25), 0)
-				for p: Vector2 in [at, at + span, at - span]:
-					var cell := Terrain.cell_at(p)
-					if cell not in SurveyNails.paths(GameState) or cell in PollenPuffs._traffic or GameState.forage_covered(p) \
-							or BiomeData.on_road(p) or DrawnPaths.on_drawn_path(p, 0.9) or Terrain.water_depth_m(p, true) > 0:
-						return "Blocked trip at %s on %d, day %d." % [p, world, day]
-					if sites.any(func(q: Vector2) -> bool: return q.distance_to(p) < 3):
-						return "Shared a stop at %s." % p
-				sites.append(at)
-			if count < 3 or count > 5:
-				return "%d pots on seed %d, day %d." % [count, world, day]
-			for i: int in EggRuns.COUNT:
-				if nests[i] != EggRuns.place(GameState, i, day):
-					return "Pollen moved a nest."
-			if hash(old._layout(world, day)) != before:
-				return "Pollen moved a find."
-			marks.append(before)
-		marks.append(hash(old._scatter(world)))
-		if marks.back() != scatter or hash(marks) != Eggs.BEFORE[mini(world, 39)]:
-			return "Scatter or a pinned daily layout moved on seed %d." % world
+## The rules for a day's stands. test_stands_walk_*.gd calls this for every recorded farm day.
+func stands_problem(world: int, day: int, _before: Array, nests: Array) -> String:
+	var sites := MugTrays._sites(world, day).duplicate()
+	sites.append_array(SurveyNails.spots(GameState, day))
+	sites.append_array(nests)
+	for i: int in MugTrays.COUNT:
+		sites.append(MugTrays.place(GameState, i, day))
+	var count := 0
+	for slot: int in PollenPuffs.COUNT:
+		var at := PollenPuffs.place(GameState, slot, day)
+		if not at.is_finite():
+			continue
+		count += 1
+		var span := PollenPuffs.goal(PollenPuffs.deal(world, day, slot, 25), 0)
+		for p: Vector2 in [at, at + span, at - span]:
+			var cell := Terrain.cell_at(p)
+			if cell not in SurveyNails.paths(GameState) or cell in PollenPuffs._traffic or GameState.forage_covered(p) \
+					or BiomeData.on_road(p) or DrawnPaths.on_drawn_path(p, 0.9) or Terrain.water_depth_m(p, true) > 0:
+				return "Blocked trip at %s on %d, day %d." % [p, world, day]
+			if sites.any(func(q: Vector2) -> bool: return q.distance_to(p) < 3):
+				return "Shared a stop at %s." % p
+		sites.append(at)
+	if count < 3 or count > 5:
+		return "%d pots on seed %d, day %d." % [count, world, day]
 	return ""
 
 func test_every_trip() -> String:
