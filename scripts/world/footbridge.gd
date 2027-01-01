@@ -145,7 +145,7 @@ func _init() -> void:
 func _ready() -> void:
 	_day = GameClock.get_day_index()
 	_raced = StationProjects.today(GameState, PROJECT).duplicate()
-	GameState.station_projects_changed.connect(refresh)
+	GameState.gem_pouch_changed.connect(refresh)
 	GameState.project_hold_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
 	refresh()

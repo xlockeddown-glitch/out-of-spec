@@ -64,7 +64,7 @@ func _ready() -> void:
 	_close.custom_minimum_size.x = 190
 	_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 	get_viewport().size_changed.connect(_fit)
-	GameState.station_projects_changed.connect(_refresh)
+	GameState.gem_pouch_changed.connect(_refresh)
 	GameState.project_hold_changed.connect(_refresh)
 	for stock: Signal in [GameState.stone_changed, GameState.crops_changed, GameState.ore_changed, GameState.oirm_changed]:
 		stock.connect(_refresh)
@@ -180,7 +180,7 @@ func _show_list() -> void:
 		var gap := Control.new()
 		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.add_child(gap)
-		var start: Button = _key(card, StationProjects.word("start"), _ask.bind(&"start_station_project", [id]), DONE)
+		var start: Button = _key(card, StationProjects.word("start"), func() -> void: _ask(&"start_station_project", [id]), DONE)
 		_buttons["start_" + id] = start
 
 
@@ -239,7 +239,7 @@ func _show_need(parent: Control, id: String, stage: int, need: Dictionary) -> vo
 	_text(words, counted, SMALL, ScopeTheme.CARD_INK_MUTED)
 	var n: int = StationProjects.can_bring(GameState, need.item)
 	var key: Button = _key(row, StationProjects.word("brought") if here >= need.n else StationProjects.word("bring") % SP811.integer(n) if n > 0 else StationProjects.word("none_left"),
-			_ask.bind(&"bring_station_project", [id, stage, need.item, here]), DONE)
+			func() -> void: _ask(&"bring_station_project", [id, stage, need.item, here]), DONE)
 	key.custom_minimum_size.x = 210
 	key.size_flags_horizontal = Control.SIZE_SHRINK_END
 	key.disabled = n <= 0

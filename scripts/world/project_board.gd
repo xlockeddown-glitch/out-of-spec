@@ -57,7 +57,7 @@ func _ready() -> void:
 	hull.position.y = SIZE.y * 0.5
 	_body.add_child(hull)
 	add_child(_body)
-	GameState.station_projects_changed.connect(refresh)
+	GameState.gem_pouch_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
 	GameState.terrain_changed.connect(_settle)
 	_settle()

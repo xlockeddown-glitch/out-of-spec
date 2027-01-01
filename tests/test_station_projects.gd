@@ -71,7 +71,7 @@ func _ready_at(farm: Node, id: String, stage: int) -> void:
 # --- The table ------------------------------------------------------------------
 
 func test_each_stage_takes_two_things_and_each_project_all_three_places() -> String:
-	if StationProjects.ids() != [BRIDGE, LAMPS] as Array[String]:
+	if StationProjects.ids() != ([BRIDGE, LAMPS] as Array[String]):
 		return "Two projects, got %s." % [StationProjects.ids()]
 	for id: String in StationProjects.ids():
 		var from: Dictionary = {}

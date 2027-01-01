@@ -503,4 +503,4 @@ static func visit_text(farm: Node, who: String, id: String, again: bool = true) 
 
 static func _keep(farm: Node, now: Dictionary) -> void:
 	farm.station_projects = now
-	farm.station_projects_changed.emit()
+	farm.gem_pouch_changed.emit()

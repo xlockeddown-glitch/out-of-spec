@@ -26,7 +26,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	GameState.station_projects_changed.connect(refresh)
+	GameState.gem_pouch_changed.connect(refresh)
 	GameState.project_hold_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
 	GameClock.day_started.connect(_on_day)

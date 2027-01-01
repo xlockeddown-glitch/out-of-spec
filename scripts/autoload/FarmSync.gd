@@ -56,7 +56,6 @@ const SHOWN_BY: Dictionary = {
 	&"castles_changed": ["sand_castles"],
 	&"skipping_changed": ["skip_day", "skip_records"],
 	&"gnats_changed": ["gnat_books", "gnat_total", "gnat_jars"],
-	&"station_projects_changed": ["gem_state"],
 	&"project_hold_changed": ["project_hold"],
 	&"kites_changed": ["kite_books", "kite_best", "kite_air"],
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],

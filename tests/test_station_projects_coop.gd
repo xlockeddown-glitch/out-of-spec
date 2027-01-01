@@ -18,7 +18,7 @@ func _ready_stage(farm: GameStateScript, stage: int) -> void:
 	farm.station_projects.stage = stage
 	for need: Dictionary in StationProjects.needs(BRIDGE, stage):
 		farm.station_projects.brought[need.item] = int(need.n)
-	farm.station_projects_changed.emit()
+	farm.gem_pouch_changed.emit()
 
 
 func test_both_bring_and_both_see_it() -> String:
@@ -106,7 +106,7 @@ func test_each_of_us_has_our_own_visit() -> String:
 		var day: int = GameClock.get_day_index()
 		farm.station_projects = StationProjects.fresh()
 		farm.station_projects.done[BRIDGE] = 2
-		farm.station_projects_changed.emit()
+		farm.gem_pouch_changed.emit()
 		for who: String in [me, pal]:
 			_walk(who, StationProjects.site_at(BRIDGE, true))
 		if _ask(guest, &"visit_station_project", [BRIDGE, day]) != "" or _ask(guest, &"visit_station_project", [BRIDGE, day]) == "":

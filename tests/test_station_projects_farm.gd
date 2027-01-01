@@ -24,7 +24,7 @@ func _state(id: String, stage: int, brought: bool = false, today: Array = []) ->
 			for need: Dictionary in StationProjects.needs(id, stage):
 				now.brought[need.item] = int(need.n)
 	GameState.station_projects = now
-	GameState.station_projects_changed.emit()
+	GameState.gem_pouch_changed.emit()
 
 
 ## Runs `body` with a live scene, and puts the farm, clock and walkers back.
@@ -74,19 +74,21 @@ func test_each_stage_looks_different_and_only_the_last_one_carries() -> String:
 		if bridge == null or board == null:
 			return "The farm needs the bridge and the board."
 		var counts: Array[int] = []
+		var looks: Dictionary = {}
 		for stage: int in 4:
 			if stage == 0:
 				GameState.station_projects = {}
-				GameState.station_projects_changed.emit()
+				GameState.gem_pouch_changed.emit()
 			else:
 				_state(BRIDGE, stage)
 			await _tree().physics_frame
-			counts.append(bridge.find_children("*", "MeshInstance3D", true, false).filter(func(node: Node) -> bool: return not node.is_queued_for_deletion()).size())
+			var drawn: Array = bridge.find_children("*", "MeshInstance3D", true, false).filter(func(node: Node) -> bool: return not node.is_queued_for_deletion() and node.mesh != null)
+			counts.append(drawn.size())
+			looks[drawn.reduce(func(sum: int, node: MeshInstance3D) -> int: return sum + node.mesh.get_faces().size(), 0)] = stage
 			if Footbridge.carries(Footbridge.MIDDLE) != (stage == 3):
 				return "Stage %d carries: %s." % [stage, Footbridge.carries(Footbridge.MIDDLE)]
-		for i: int in 3:
-			if counts[i] == counts[i + 1]:
-				return "Stage %d looks like the one before: %s." % [i + 1, counts]
+		if looks.size() != 4:
+			return "Two stages look the same: %s." % looks
 		if counts.max() > 24:
 			return "Too many meshes for one bridge: %s." % [counts]
 		return "")
@@ -94,11 +96,11 @@ func test_each_stage_looks_different_and_only_the_last_one_carries() -> String:
 
 ## A real walker goes from one bank to the other over the finished bridge, and is stopped without it.
 func test_a_walker_crosses_the_finished_bridge_and_not_the_river() -> String:
-	return await _live("res://scenes/main_farm.tscn", "", func(_farm: Node) -> String:
+	return await _live("res://scenes/main_farm.tscn", "", func(farm: Node) -> String:
 		for finished: bool in [false, true]:
 			_state(BRIDGE, 3 if finished else 2)
 			await _stand(Footbridge.world_of(7.2))
-			var walker: Walker = CoopWalkers._own
+			var walker: Walker = farm._own_walker() as Walker
 			if walker == null:
 				return "Precondition: a walker on the farm."
 			var way: Vector2 = (Footbridge.world_of(-1.0) - Footbridge.world_of(0.0)).normalized()

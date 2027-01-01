@@ -146,8 +146,7 @@ signal ore_changed(ore: int)
 ## A load replaced the farm. Rovers move to where it parked them.
 signal gnats_changed
 signal kites_changed
-## Station projects (StationProjects): a delivery, a finished stage or a visit; and who holds one end now.
-signal station_projects_changed
+## Station projects (StationProjects): who holds one end now. The rest is in gem_state: gem_pouch_changed.
 signal project_hold_changed
 signal farm_loaded
 signal fissures_changed
@@ -3970,7 +3969,6 @@ func restore_checked_farm(data: Dictionary) -> void:
 	stray_cases_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
-	station_projects_changed.emit()
 	project_hold_changed.emit()
 	forage_changed.emit()
 	marble_days_changed.emit()
@@ -6813,7 +6811,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 				gem_pouch_changed.emit()
 			Smithing.forget(self, player_id)
 			if StationProjects.forget(self, player_id):
-				station_projects_changed.emit()
+				gem_pouch_changed.emit()
 			if built_rides.erase(player_id):
 				built_rides_changed.emit()
 			if ride_used.erase(player_id):
