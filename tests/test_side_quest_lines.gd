@@ -36,6 +36,7 @@ const ALSO: Dictionary[String, String] = {
 	"stand_up": "circus_tank_room rope_watch",
 	"gus_learns_to_wait": "circus_tank_room gus_watch cut_watch",
 	"fifteen_swings": "circus_tank_room lantern_watch rope_cut_watch",
+	"opening_night": "circus_opening plank_watch catch_watch",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -98,6 +99,7 @@ const BUILT: Dictionary[String, Array] = {
 		["last_%s", "_made_text", ["fits", "long", "short"]], ["middle_%s", "_made_text", ["fits", "long", "short", "halfway"]],
 		["sign_%s", "_sign", ["three", "two", "line"]], ["job_%s", "job", ["three", "two", "line"]],
 		["why_pick_%d", "card", [0, 1, 2]], ["wave_%d", "_comment", [1, 2, 3, 4]]],
+	"opening_night": [["asked_wrong_%d", "_hint", [1, 2, 3]], ["bar_wrong_%d", "_hint", [1, 2, 3]], ["right_%s", "judge", ["asked", "bar"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 
