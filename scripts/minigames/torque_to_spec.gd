@@ -68,7 +68,7 @@ const STEP_S: float = 1.0 / 60.0
 ## Rounding slack, so 0.05 s is three steps and not two and a carry.
 const STEP_SLACK_S: float = 0.000001
 ## Shown under the view: what SKIP does in Bram's bay.
-const SKIP_HINT: String = "Esc/Skip has Bram do the nuts without the game."
+const SKIP_HINT: String = "%s/Skip has Bram do the nuts without the game."
 
 const COLOR_BAR := Color(0.03, 0.06, 0.04)
 const COLOR_EDGE := Color(0.3, 0.45, 0.33)
@@ -107,6 +107,8 @@ var bucket_pins := false
 var setup_hint: String = ""
 var _carry_s: float = 0.0
 var _last_usec: int = 0
+## The cancel key or pad button the hint names now.
+var _skip_key: String = "Esc"
 
 var _base_title: String = ""
 
@@ -202,6 +204,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	show()
 	_carry_s = 0.0
 	_last_usec = Time.get_ticks_usec()
+	_name_keys()
 	set_process(true)
 
 
@@ -255,12 +258,19 @@ func closenesses() -> Array[int]:
 	return _closeness.duplicate()
 
 
+## The hint and the keys name the button of the device the player uses now.
+func _name_keys() -> void:
+	_skip_key = MinigameScore.name_skip_key(_hint_label, _skip_button, _skip_key)
+	MinigameScore.name_key(_hold_button, &"ui_accept")
+
+
 ## Real seconds, not the farm's: a faster or stopped farm clock (Engine.time_scale)
 ## must not move the game.
 func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	advance(frame_step((now - _last_usec) / 1000000.0))
 	_last_usec = now
+	_name_keys()
 
 
 ## Moves the game on by `seconds`. Tests call it in place of frames. The game

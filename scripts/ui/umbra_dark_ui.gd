@@ -285,7 +285,7 @@ func _input(event: InputEvent) -> void:
 	var index := PadPlace.button_index(stops, get_viewport().gui_get_focus_owner())
 	if event is InputEventJoypadMotion:
 		return
-	# D-pad left is the tether too. Left to pass, the GUI would also move focus with it.
+	# The tether keeps its button while this is open. Left to pass, it could also be one of the GUI's.
 	if event is InputEventJoypadButton and event.is_action(&"moon_tether"):
 		if event.is_action_pressed(&"moon_tether"):
 			ledge.scene.walker.set_tether(not PhobosWalker.tethered)

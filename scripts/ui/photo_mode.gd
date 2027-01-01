@@ -513,6 +513,7 @@ func _build_bar() -> void:
 	_bar.offset_right = -24.0
 	_bar.offset_bottom = -20.0
 	_bar.offset_top = -20.0
+	_bar.set_meta(PhoneZoom.AT_BOTTOM, true)
 	_root.add_child(_bar)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)

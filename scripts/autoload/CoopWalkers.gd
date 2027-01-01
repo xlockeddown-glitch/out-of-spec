@@ -66,6 +66,7 @@ const ON_FOOT: Array[StringName] = [
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
 	&"start_station_project", &"bring_station_project", &"hold_station_project", &"visit_station_project",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
+	&"land_long_jump", &"sit_seesaw", &"push_seesaw", &"leave_seesaw",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
 	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"mug_start", &"egg_start", &"core_start", &"asterisk_start", &"display_start", &"grit_start", &"radio_start", &"rabbit_start", &"tortoise_start", &"dew_start", &"pollen_start", &"pollen_step", &"bath_start", &"bath_rub", &"wash_start", &"wobble_start", &"wobble_step", &"wobble_help", &"puff_start", &"knock_start", &"mug_finish", &"egg_finish", &"frost_start", &"core_finish", &"frost_finish", &"asterisk_finish", &"display_finish", &"grit_finish", &"radio_finish", &"rabbit_finish", &"tortoise_finish", &"dew_finish", &"pollen_finish", &"bath_finish", &"wash_finish", &"wobble_finish", &"puff_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"core_cancel", &"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"puff_sail", &"puff_help", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"meet_moon_animal", &"grab_drifter", &"setup_tractor", &"overhaul_tractor",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
@@ -1664,6 +1665,7 @@ func tick(now: int) -> void:
 		farm.fetch_runs.clear()
 		farm.kite_air.clear()
 		farm.project_hold = {}
+		farm.seesaw = {}
 		forget()  # left the host's farm
 	_was_guest = guest
 	if not in_dome.is_empty():
@@ -1714,6 +1716,7 @@ func tick(now: int) -> void:
 			farm.stop_kite(who)
 	if not guest:
 		StationProjects.tidy(farm, now)
+	MoonPlay.tidy(farm)
 	_hold_for_quiet_links(now)
 	for player_id: String in out.keys() + in_zone.keys():
 		if player_id == farm.local_player_id:
@@ -2754,6 +2757,7 @@ func _on_player_left(player_id: String) -> void:
 	suit_lamps.erase(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
+	MoonPlay.get_off(farm, player_id)
 	_hatch_pass.erase(player_id)
 	_cave_pass.erase(player_id)
 	_house_pass.erase(player_id)

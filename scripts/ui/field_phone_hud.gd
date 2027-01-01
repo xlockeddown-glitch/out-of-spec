@@ -24,6 +24,8 @@ signal accept_job_pressed(index: int)
 ## How big the phone is, as a fraction of its original size. Fonts, fixed
 ## sizes, margins and the width all follow this one number.
 const PHONE_SCALE: float = 0.8 # [PLACEHOLDER] Ryan: 20 % smaller
+## Until the cards are laid out again without being asked, s.
+const READINGS_S: float = 0.25
 ## The phone's width on the screen before PHONE_SCALE (0.32 of the screen).
 const BASE_WIDTH_FRACTION: float = 0.32
 ## Where the phone starts, as a fraction of the width of a 16:9 screen (left_anchor() for others).
@@ -245,6 +247,7 @@ var _low_battery: bool
 var _low_fuel: bool
 ## The fuel gauge is tagged out: its row reads "--" and stays up with the power card on.
 var _fuel_tagged: bool
+var _readings_wait: float = READINGS_S
 var _battery_color: Color
 var _fuel_color: Color
 var _slide: Tween
@@ -302,12 +305,16 @@ var _idea_buttons: Array[Button] = []
 var _idea_hint: Label
 var _ideas: Array[Dictionary] = []
 var _choice: Dictionary = {}
-## The first days' idea as it was last shown, so it also goes when those days are over.
+## The top idea that stands in when nothing else leads, as it was last shown, so it also goes when
+## those days (early_days) are over.
 var _led: Dictionary = {}
 var _led_line: String = ""
 var _has_pin: bool = false
 var _idea_day: int = -1
 var _idea_wait: float = 0.0
+## The quest and place that led a second ago (_watch_lead).
+var _lead_seen: Array = []
+var _lead_wait: float = 0.0
 var _tasks_page: VBoxContainer
 var _comms_page: VBoxContainer
 var _footer_bar: HBoxContainer
@@ -661,7 +668,7 @@ func _refresh_strip() -> void:
 	if not _jobs_active.is_empty():
 		job = PlayerText.glue(("%d jobs: " % _jobs_active.size() if _jobs_active.size() > 1 else "") + _jobs_active[0])
 	var pinned: String = _pinned_label.text if _pinned_label != null and _pinned_label.visible else ""
-	# The first days' idea keeps its own small line on the watch, as every idea does.
+	# The idea that stands in when nothing else leads keeps its own small line on the watch, as every idea does.
 	if pinned == _led_line: pinned = ""
 	# One line for the goal: the pinned step, or else the job under way. The second line takes turns.
 	var next: String = pinned if pinned != "" else job
@@ -800,11 +807,15 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 
 
 func _process(delta: float) -> void:
-	if put_away or _early_days() or not _led.is_empty() or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
+	if put_away or _idea_may_lead() or (not _led.is_empty() and not _idea_days()) or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
 		_idea_wait -= delta
 		if _idea_wait <= 0.0:
 			_refresh_ideas()
 			_refresh_strip()
+	_lead_wait -= delta
+	if _lead_wait <= 0.0:
+		_lead_wait = 1.0
+		_watch_lead()
 	if QuestGuide.map_target() != "":
 		_map_wait -= delta
 		if _map_wait <= 0.0:
@@ -817,6 +828,10 @@ func _process(delta: float) -> void:
 		_refresh_keys()
 	_commit_los()
 	_scroll_log_stick(delta)
+	# A lesson, the day or a level can bring out the steering card or the Loom's key with no word to the phone.
+	_readings_wait -= delta
+	if _readings_wait <= 0.0:
+		_show_readings()
 
 
 func _refresh_keys() -> void:
@@ -1125,6 +1140,10 @@ func _refresh_pinned() -> void:
 	var pin: String = QuestPin.pinned()
 	_has_pin = pin != "" and QuestGuide._is_open(GameState, GameState.local_player_id, pin)
 	_refresh_ideas()
+	var now: Array = _lead_now()
+	if now != _lead_seen:
+		_lead_seen = now
+		idea_changed.emit()
 	_find_step()
 	_refresh_quests_card()
 	_show_readings()
@@ -1154,16 +1173,42 @@ func _map_lead_line(place_id: String) -> String:
 	return label
 
 
-func _early_days() -> bool:
-	return FirstDays.is_new(GameState, GameState.local_player_id)
+## Whether the top idea may stand in when nothing else leads: through the farm's first forty days,
+## and in a new guest's first days on an older farm.
+func _idea_days() -> bool:
+	return GameClock.get_day_index() <= int(DataManager.get_number(QuestGuide.TABLE, "idea_days", 0.0)) or FirstDays.is_newcomer(GameState, GameState.local_player_id)
 
 
-## In a player's first days the top WHAT NOW? idea stands in when nothing else leads, so the
+## Whether the top idea is what the phone is left with, so it has to stay fresh. While a quest or
+## anything else leads (_watch_lead), the ideas cost nothing.
+func _idea_may_lead() -> bool:
+	return _idea_days() and (_lead_seen.is_empty() or _lead_seen[0] in ["", "early"])
+
+
+## Through those days the top WHAT NOW? idea stands in when nothing else leads, so the
 ## phone always names a next thing to do. {} later on, and with "Show the way" off.
 func early_idea() -> Dictionary:
-	if not _early_days() or not GameSettings.show_the_way() or _ideas.is_empty() or _ideas[0].kind == "Rest":
+	if not _idea_days() or not GameSettings.show_the_way() or _ideas.is_empty() or _ideas[0].kind == "Rest":
 		return {}
 	return _ideas[0]
+
+
+## The quest that leads by itself changes with the hour too, when its step starts or stops waiting
+## (QuestLead.waits), and nothing else tells the phone and its arrow of that.
+func _watch_lead() -> void:
+	var now: Array = _lead_now()
+	if now == _lead_seen:
+		return
+	_lead_seen = now
+	_find_step()
+	_refresh_quests_card()
+	_refresh_strip()
+	idea_changed.emit()
+
+
+func _lead_now() -> Array:
+	var active: Dictionary = _active_target()
+	return [active.source, active.place, active.get("quest", "")]
 
 
 func _active_target() -> Dictionary:
@@ -1189,7 +1234,7 @@ func _find_step() -> void:
 			"early":
 				var idea: Dictionary = active.idea
 				line = "%s: %s - %s" % ([NEXT, idea.why, idea.text] if idea.kind == "Goal" else [NEXT, idea.text, idea.why])
-			"pin", "opening":
+			"pin", "opening", "quest":
 				for row: Dictionary in QuestLog.of(GameState, GameState.local_player_id).open:
 					if row.id == active.quest:
 						var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
@@ -1363,7 +1408,9 @@ func _refresh_quests_card() -> void:
 		return
 	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
 	var open_rows: Array = lists.get(QuestLog.OPEN, [])
-	var guided_id: String = _active_target().get("quest", "")
+	var active: Dictionary = _active_target()
+	# A quest that leads by itself keeps its row, so it can still be pinned here.
+	var guided_id: String = "" if active.source == "quest" else str(active.get("quest", ""))
 	var pinned_id: String = QuestPin.pinned()
 	if _pinned_label.visible:
 		_tasks_pinned_label.text = _pinned_label.text
@@ -1445,9 +1492,6 @@ func _settle_on_quest(y: float) -> void:
 func _refresh_tanks_card() -> void:
 	if _tanks_card == null or _extra_tanks_box == null:
 		return
-	for child: Node in _extra_tanks_box.get_children():
-		_extra_tanks_box.remove_child(child)
-		child.queue_free()
 	var extra_count: int = 0
 	for id: String in GameState.enclosures.keys():
 		if not GameState.is_caught(id) or StringName(id) in GameState.NO_DOME_TANK:
@@ -1455,13 +1499,19 @@ func _refresh_tanks_card() -> void:
 		var line: String = GameState.enclosure_text(id)
 		if line == "":
 			continue
-		var lbl := Label.new()
-		lbl.text = PlayerText.glue(line)
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_size_override(&"font_size", scaled_font(14))
-		_ink(lbl)
-		_extra_tanks_box.add_child(lbl)
+		# The webbing percent brings this here all day long, so a row is kept and only its words change.
+		if extra_count == _extra_tanks_box.get_child_count():
+			var fresh := Label.new()
+			fresh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			fresh.add_theme_font_size_override(&"font_size", scaled_font(14))
+			_ink(fresh)
+			_extra_tanks_box.add_child(fresh)
+		(_extra_tanks_box.get_child(extra_count) as Label).text = PlayerText.glue(line)
 		extra_count += 1
+	while _extra_tanks_box.get_child_count() > extra_count:
+		var old: Node = _extra_tanks_box.get_child(-1)
+		_extra_tanks_box.remove_child(old)
+		old.queue_free()
 	# Drift counts the extra dome tanks, not their progress. The first draw already reads it.
 	if _dome_tanks != extra_count:
 		var first: bool = _dome_tanks < 0
@@ -1520,7 +1570,18 @@ func _card_caption(text: String) -> Label:
 	return lbl
 
 
+## Writes `label` only when its words change, and says whether they did.
+func _say(label: Label, words: String) -> bool:
+	if label.text == words:
+		return false
+	label.text = words
+	return true
+
+
+## Setting a color again restyles the label even when it is the same one, and some rows ask every frame.
 func _ink(label: Label, color: Color = ScopeTheme.CARD_INK) -> void:
+	if label.has_theme_color_override(&"font_color") and label.get_theme_color(&"font_color") == color:
+		return
 	label.add_theme_color_override(&"font_color", color)
 
 
@@ -2334,18 +2395,22 @@ func set_speed(mps: float) -> void:
 	var text: String = "SPEED  %.1f m/s" % absf(mps)
 	if _speed_label.text != text:
 		_speed_label.text = text
+	var shown: Array[bool] = [_readings.visible, _speed_label.visible]
 	_speed_label.visible = _driving and GameSettings.phone_card("tractor")
 	if _speed_label.visible:
 		_readings.show()
+	if shown != [_readings.visible, _speed_label.visible]:
+		_show_readings()
 
 
 ## The rover's battery sensor: `charge` is 0..1 (GameState.rover_charge). The pack's
 ## voltage is amber when low and red when nearly flat.
 func set_battery(charge: float) -> void:
-	var last: String = _battery_label.text
-	_battery_label.text = "BATTERY  " + RoverBattery.text(RoverBattery.shown_voltage(charge))
-	if RoverBattery.is_empty(charge):
-		_battery_label.text += "  EMPTY"
+	# The farm calls this every frame. The row is written in one go, and the cards are laid out
+	# again only when a row comes or goes.
+	var shown: Array[bool] = [_readings.visible, _battery_label.visible]
+	var volts: String = RoverBattery.text(RoverBattery.shown_voltage(charge))
+	var changed: bool = _say(_battery_label, "BATTERY  " + volts + ("  EMPTY" if RoverBattery.is_empty(charge) else ""))
 	var color: Color = COLOR_OK
 	match RoverBattery.band(charge):
 		RoverBattery.WARN:
@@ -2357,11 +2422,12 @@ func set_battery(charge: float) -> void:
 		_ink(_battery_label, ScopeTheme.on_card(color))
 	_readings.show()
 	_battery_label.visible = color != COLOR_OK or GameSettings.phone_card("power")
-	if last != _battery_label.text: _watch_readings()
+	if changed: _watch_readings()
 	if _low_battery != (color != COLOR_OK):
 		_low_battery = color != COLOR_OK
 		_refresh_strip()
-	_show_readings()
+	if shown != [_readings.visible, _battery_label.visible]:
+		_show_readings()
 
 
 func _dome_words() -> String:
@@ -2383,30 +2449,27 @@ func set_dome_usable(usable: bool, away_line: String = "") -> void:
 ## No rover here to read.
 func set_battery_away() -> void:
 	_battery_color = Color.TRANSPARENT
-	if _battery_label.text != "BATTERY  --":
-		_battery_label.text = "BATTERY  --"
+	if _say(_battery_label, "BATTERY  --"):
 		_watch_readings()
 	_ink(_battery_label, ScopeTheme.CARD_INK_MUTED)
+	var shown: bool = _battery_label.visible
 	_battery_label.hide()
 	if _low_battery:
 		_low_battery = false
 		_refresh_strip()
-	_show_readings()
+	if shown:
+		_show_readings()
 
 
 func set_fuel(liters: float, with_can: bool = false) -> void:
-	var last: String = _fuel_label.text
 	if GameState.is_tagged(GameState.FUEL_GAUGE_ID):
-		set_fuel_away()
-		_fuel_tagged = true
-		_fuel_label.visible = GameSettings.phone_card("power")
-		_show_readings()
+		_no_fuel_reading(true)
 		return
 	_fuel_tagged = false
-	_fuel_label.text = RoverFuel.fuel_row(liters, with_can)
+	var shown: Array[bool] = [_readings.visible, _fuel_label.visible]
 	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
-	if gauge != null and gauge.is_overdue(GameClock.get_day_index()):
-		_fuel_label.text += " ?"
+	var overdue: bool = gauge != null and gauge.is_overdue(GameClock.get_day_index())
+	var changed: bool = _say(_fuel_label, RoverFuel.fuel_row(liters, with_can) + (" ?" if overdue else ""))
 	var color: Color = COLOR_OK
 	match RoverFuel.band(liters):
 		RoverFuel.WARN:
@@ -2419,25 +2482,32 @@ func set_fuel(liters: float, with_can: bool = false) -> void:
 	_readings.show()
 	# The "?" stays up with the power card off, on purpose: an overdue gauge is not to be trusted.
 	_fuel_label.visible = color != COLOR_OK or GameSettings.phone_card("power") or _fuel_label.text.ends_with("?")
-	if last != _fuel_label.text: _watch_readings()
+	if changed: _watch_readings()
 	if _low_fuel != (color != COLOR_OK):
 		_low_fuel = color != COLOR_OK
 		_refresh_strip()
-	_show_readings()
+	if shown != [_readings.visible, _fuel_label.visible]:
+		_show_readings()
 
 
 func set_fuel_away() -> void:
-	_fuel_tagged = false
+	_no_fuel_reading(false)
+
+
+## "--" for the tank. A `tagged` gauge keeps its row, as the tag is something to see; a rover elsewhere has none.
+func _no_fuel_reading(tagged: bool) -> void:
+	_fuel_tagged = tagged
 	_fuel_color = Color.TRANSPARENT
-	if _fuel_label.text != "FUEL  --":
-		_fuel_label.text = "FUEL  --"
+	if _say(_fuel_label, "FUEL  --"):
 		_watch_readings()
 	_ink(_fuel_label, ScopeTheme.CARD_INK_MUTED)
-	_fuel_label.hide()
+	var shown: bool = _fuel_label.visible
+	_fuel_label.visible = tagged and GameSettings.phone_card("power")
 	if _low_fuel:
 		_low_fuel = false
 		_refresh_strip()
-	_show_readings()
+	if shown != _fuel_label.visible:
+		_show_readings()
 
 
 ## The rover is in the other scene, so there is no link or speed to show.
@@ -2562,7 +2632,7 @@ func set_credits(credits: int) -> void:
 
 ## e.g. "TRUSTED, 40 % to ACCREDITED" from GameState.credibility_text(), and
 ## the open contract objective (GameState.contract_text()) on a second line.
-## `lab` is the lab's level (GameState.lab_phone_text()), on a line between them.
+## `lab` is the lab's level and what opens next (GameState.lab_card_text()), on lines between them.
 func set_credibility(text: String, contract: String = "", lab: String = "") -> void:
 	_credibility_label.visible = text != ""
 	_credibility_label.text = PlayerText.glue("CRED: %s" % text + ("" if lab == "" else "\nLAB: " + lab) + ("" if contract == "" else "\n" + contract))
@@ -2752,6 +2822,7 @@ func set_driving(driving: bool) -> void:
 
 
 func _show_readings() -> void:
+	_readings_wait = READINGS_S
 	if _drift_card == null:
 		return
 	var compact: bool = _linked and size.y < ROOMY_PX

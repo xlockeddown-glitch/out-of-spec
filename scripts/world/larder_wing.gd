@@ -159,3 +159,13 @@ static func control_hint(id: String, crate: String, calibrated: bool) -> String:
 		"release":
 			return ALREADY_RELEASED if crate == "consumed" else "Release the colony"
 	return ALREADY_CALIBRATED % id if calibrated else "Calibrate the bed %s" % id
+
+
+## The prompt's verb and the end of the line "Press E to ...". A thing that is done can still be read.
+static func control_words(id: String, crate: String, calibrated: bool) -> PackedStringArray:
+	match id:
+		"dock":
+			return ["Unload", "unload the colony crate"] if crate == "sealed" else ["Look", "look at the colony dock"]
+		"release":
+			return ["Look", "look at the colony's bed"] if crate == "consumed" else ["Release", "release the colony"]
+	return ["Look", "look at the bed %s" % id] if calibrated else ["Calibrate", "calibrate the bed %s" % id]

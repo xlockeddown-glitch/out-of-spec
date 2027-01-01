@@ -75,7 +75,8 @@ const DUSTY_START_TEXT: String = "Dusty: fine Deimos dust on optics (15 % less c
 const DUSTY_WIPED_TEXT: String = "Dusty optics wiped. Full crate pay restored."
 const ALREADY_WIPED_TEXT: String = "Optics already wiped clean."
 const LOCKED_REFUSAL_TEXT: String = "Locked crate. Needs Kestrel's proof."
-const AMBIENT_HINT: String = "Deep stores. Click a crate to open, the wipe stop to clear dust, or the hatch to climb up."
+## %s is the key or button (NearUse.line).
+const AMBIENT_HINT: String = "These are the deep stores. The hatch goes up, and the wipe stop cleans off the dust. Walk up to one of them, or to a crate, and press %s."
 const TOO_FAR_TEXT: String = "Move closer."
 
 
@@ -256,6 +257,11 @@ static func crate_hint(kind: String, locked: bool) -> String:
 	if locked:
 		return "Open locked crate (%s)" % label
 	return "Open crate (%s)" % label
+
+
+## Ends the line "Press E to ..." at a crate. What it is marked may be wrong, as in its hint.
+static func crate_do(kind: String, locked: bool) -> String:
+	return "open the %scrate marked %s" % ["locked " if locked else "", str(NAMES.get(kind, kind))]
 
 
 static func reward_text(kind: String, locked: bool = false, mislabeled: bool = false, dusty: bool = false) -> String:
