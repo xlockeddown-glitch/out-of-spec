@@ -27,6 +27,9 @@ const OWN_FIT: StringName = &"phone_own_fit"
 const NO_CLOSE: StringName = &"phone_no_close"
 ## A page with this meta belongs to play: it keeps to the right, so the middle of the world stays in view.
 const AT_RIGHT: StringName = &"phone_at_right"
+## A page with this meta asks for a press at the right moment: it is only made as large as still fits
+## on the screen whole, so its key never has to be scrolled to.
+const WHOLE: StringName = &"phone_whole"
 const OLD_KEY: StringName = &"phone_zoom_key"
 const OLD_WORDS: StringName = &"phone_zoom_words"
 const OLD_PLACE: StringName = &"phone_zoom_place"
@@ -36,10 +39,14 @@ const OLD_TALL: StringName = &"phone_zoom_tall"
 const SMALL_X: StringName = &"phone_small_x"
 ## Words that stand over the world, on no page. See `over_world`.
 const OVER_WORLD: StringName = &"phone_over_world"
+## What paints its own words, and how large its units were when it last did. See `drawn`.
+const DRAWN: StringName = &"phone_drawn_words"
+const DRAWN_AT: StringName = &"phone_drawn_at"
 
 static var _shown: PhoneZoom  # the one with its keys on the screen
 
 var _on: bool = false  # a page that is gone leaves nothing in _host to ask
+var _whole: bool = false  # see WHOLE
 var _host: Control
 var _panel: Control
 var _down: float = 0.0
@@ -110,6 +117,26 @@ static func words_scale(units: float) -> float:
 	return maxf(1.0, WORDS / (units * pixels())) if is_small() else 1.0
 
 
+## The size for words that `on` paints itself: `units`, or more where a small screen needs more.
+## `zoom` is how much larger it paints by itself. It paints again when the window or the page changes size.
+static func drawn(on: CanvasItem, units: int, zoom: float = 1.0) -> int:
+	on.add_to_group(DRAWN)
+	var at: float = _drawn_at(on)
+	on.set_meta(DRAWN_AT, at)
+	return maxi(units, ceili(WORDS / (at * zoom))) if at > 0.0 else units
+
+
+## Pixels of the screen to one of its units. 0 on a larger window, where nothing changes.
+static func _drawn_at(on: CanvasItem) -> float:
+	return pixels() * on.get_global_transform().get_scale().y if is_small() else 0.0
+
+
+## How large a page that paints all of itself may be to fit in `room`: never more than it was made
+## on a larger window, and as large as fits on a small one.
+static func page_scale(made: Vector2, room: Vector2) -> float:
+	return minf(MOST if is_small() else 1.0, minf(room.x / made.x, room.y / made.y))
+
+
 ## How high a key has to be on a screen that has no page to make larger. 0 on a larger window.
 static func key_height() -> float:
 	return ceilf(KEY / pixels()) if is_small() else 0.0
@@ -125,6 +152,10 @@ static func pixels() -> float:
 
 
 func _process(delta: float) -> void:
+	for node: Node in get_tree().get_nodes_in_group(DRAWN):
+		var on := node as CanvasItem
+		if on.is_visible_in_tree() and not is_equal_approx(_drawn_at(on), on.get_meta(DRAWN_AT)):
+			on.queue_redraw()
 	if not is_small():
 		if _on:
 			_let_go()
@@ -258,6 +289,7 @@ func _look(pages: Array[Node]) -> void:
 			panel = found
 			host = host_of(found, node)
 			_close_key.visible = not node.has_meta(NO_CLOSE)
+			_whole = node.has_meta(WHOLE)
 	if host == null and _on or host != _host or panel != _panel:
 		for page: Variant in _under.keys():
 			if not is_instance_valid(page) or not (page as Control).is_visible_in_tree():
@@ -398,7 +430,9 @@ static func _word_parts(it: Control) -> Array[StringName]:
 func _zoom() -> float:
 	var room: Vector2 = _keys.get_viewport_rect().size
 	var wide: float = minf(MOST, (room.x - EDGE * 2.0) / maxf(1.0, _panel.size.x))
-	if _panel.size.y * wide > room.y - EDGE * 2.0:
+	if _whole:
+		wide = minf(wide, (room.y - EDGE * 2.0) / maxf(1.0, _panel.size.y))
+	elif _panel.size.y * wide > room.y - EDGE * 2.0:
 		wide = minf(MOST, (room.x - EDGE * 3.0 - KEY / pixels()) / maxf(1.0, _panel.size.x))
 	return maxf(1.0, wide)
 
