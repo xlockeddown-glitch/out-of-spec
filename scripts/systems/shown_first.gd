@@ -317,7 +317,7 @@ static func _deal(farm: Node, now: Dictionary, places: Dictionary, wanted: Array
 			var slots: Array = places[game].keys()
 			slots.sort_custom(func(a: int, b: int) -> bool:
 				return door.distance_squared_to(places[game][a]) < door.distance_squared_to(places[game][b]))
-			var roomy: Array = slots.filter(func(slot: int) -> bool: return GameVisitor.spot_by(farm, places[game][slot]).is_finite())
+			var roomy: Array = slots.filter(func(slot: int) -> bool: return GameVisitor.spot_by(farm, places[game][slot], day).is_finite())
 			spots[game] = [slots[0] if roomy.is_empty() else roomy[0]]
 			left -= 1
 	var roll: int = ZoneDepth.stream(farm.world_seed, "small_games", 0, day)

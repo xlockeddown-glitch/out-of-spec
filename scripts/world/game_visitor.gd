@@ -6,6 +6,7 @@ extends Node3D
 
 signal inspected(text: String)
 
+const StandClearance := preload("res://scripts/world/stand_clearance.gd")
 ## Toward the camera on the ground.
 const FRONT := Vector2(0.7071, 0.7071)
 ## Which way from the spot they stand, the first one with room. To the left or right on the screen is best,
@@ -93,14 +94,23 @@ func _arrive() -> void:
 
 
 ## Where the visitor of the spot at `at` stands: best with nothing in front of them, else with room to stand,
-## and a little further off when there is none close by. INF when there is no room at all.
-static func spot_by(farm: Node, at: Vector2) -> Vector2:
-	var away: float = ShownFirst.data.stand_m
+## and a little further off when there is none close by. Ground that is kept clear of scenery comes second,
+## because something of the farm may stand there. INF when there is no room at all.
+static func spot_by(farm: Node, at: Vector2, day: int = GameClock.get_day_index()) -> Vector2:
 	var ground := FarmBorders.open_ground(farm.world_seed)
-	var free := func(here: Vector2) -> bool:
-		return OldShapes.open(farm, here) and ground.is_free(here, BODY_M, {Terrain.cell_at(here): true}) and Terrain.water_depth_m(here, true) <= 0.0
+	var dry := func(here: Vector2) -> bool:
+		return OldShapes.open(farm, here) and Terrain.water_depth_m(here, true) <= 0.0
+	var best: Vector2 = _room_by(at, func(here: Vector2) -> bool:
+		return dry.call(here) and ground.is_free(here, BODY_M, {Terrain.cell_at(here): true}))
+	if best.is_finite():
+		return best
+	return _room_by(at, func(here: Vector2) -> bool:
+		return dry.call(here) and StandClearance.person_fits(farm.world_seed, day, here, BODY_M))
+
+
+static func _room_by(at: Vector2, free: Callable) -> Vector2:
 	for further: float in FURTHER:
-		var room: Array = SIDES.map(func(side: Vector2) -> Vector2: return at + side.normalized() * away * further).filter(free)
+		var room: Array = SIDES.map(func(side: Vector2) -> Vector2: return at + side.normalized() * float(ShownFirst.data.stand_m) * further).filter(free)
 		for here: Vector2 in room:
 			if HIDDEN_M.all(func(far: float) -> bool: return free.call(here + FRONT * far)):
 				return here

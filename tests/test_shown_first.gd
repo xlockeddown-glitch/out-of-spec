@@ -448,3 +448,19 @@ func test_a_visitor_without_room_is_not_drawn_into_something() -> String:
 					if stand.distance_to(at) > float(ShownFirst.data.stand_m) * GameVisitor.FURTHER[-1] + 0.01:
 						return "The visitor of %s stands at %s." % [at, stand]
 		return "" if rock.is_finite() and open_ground > 50 else "Full places: %s, open ones: %d." % [rock, open_ground])
+
+
+func test_every_visitor_shows_up() -> String:
+	return await _farm(func() -> String:
+		for world: int in [357, 384, 424242]:
+			GameState.set_world_seed(world)
+			for day: int in [2, 15, 40]:
+				ShownFirst._dealing = true
+				var places: Dictionary = ShownFirst._places(GameState, day)
+				ShownFirst._dealing = false
+				for row: Dictionary in ShownFirst.data.visits:
+					for game: String in row.kinds:
+						if not places[game].is_empty() and not places[game].values().any(func(at: Vector2) -> bool:
+								return GameVisitor.spot_by(GameState, at, day).is_finite()):
+							return "On farm %d, day %d, %s has nowhere to stand for %s." % [world, day, row.who, game]
+		return "")

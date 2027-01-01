@@ -148,11 +148,15 @@ class Taken:
 
 	## Whether a piece `reach` wide may lie at `at`.
 	func is_free(at: Vector2, reach: float, cells: Dictionary[Vector2i, bool]) -> bool:
-		if maxf(absf(at.x), absf(at.y)) + reach > Terrain.HALF_M - 1.0 or at.distance_to(HOUSE_AT) < HOUSE_CLEAR_M + reach:
-			return false
 		for cell: Vector2i in cells:
 			if (reach > SMALL_M * 1.2 and blocked.has(cell)) or not cell_open(cell):
 				return false
+		return clear_of_things(at, reach)
+
+	## The same without the cells that are only kept clear of scenery: people can stand on those.
+	func clear_of_things(at: Vector2, reach: float) -> bool:
+		if maxf(absf(at.x), absf(at.y)) + reach > Terrain.HALF_M - 1.0 or at.distance_to(HOUSE_AT) < HOUSE_CLEAR_M + reach:
+			return false
 		var bucket := Vector2i((at / 8.0).floor())
 		for other: Vector3 in occupied.get(bucket, []):
 			if at.distance_to(Vector2(other.x, other.y)) < reach + other.z:
