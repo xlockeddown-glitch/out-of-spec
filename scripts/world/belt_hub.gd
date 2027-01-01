@@ -37,6 +37,8 @@ const GANTRY_OFFSET := Vector3(-7.2, 2.0, 0.0)
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
 ## The outpost hab's middle.
 const HAB_AT := Vector3(10.0, 0.0, -12.0)
+## The middle of the station cat's warm pipes, which come out of the hab's side.
+const CAT_AT := Vector3(15.0, 0.0, -13.0)
 ## The deck's half width (m): the rim stands here so nobody walks off the rock.
 const HALF_M: float = 25.0
 
@@ -81,6 +83,7 @@ var table_click: Clickable
 var drift: DriftField
 ## Somebody to talk to on some days (slice 1054).
 var chance_person: ChancePerson
+var cat: StationCat
 var camp_click: Clickable
 var dock_click: Clickable
 ## The shop's gear clicks by gear id (their hints say what is owned).
@@ -227,6 +230,8 @@ func _build_world() -> void:
 		table_click = _clickable(Clickable.new(), FalseWeight.TABLE + Vector3.UP*1.3, Vector3(2.3,2.5,2.3), verb, verb, _near_table)
 		table_click.enabled = false
 		table_click.clicked.connect(_open_table)
+		cat = StationCat.new(self, "station_cat", CAT_AT)
+		cat.settle(Vector3(1.3, 2.4, 2.2))
 	drift = _small_finds()
 	drift.settle()
 	# Small clutter with no collision (ZoneScatter); the Outer Moons deck, built from this one, gets none.
@@ -539,9 +544,18 @@ func _on_console() -> void:
 		_toast(problem if problem != "" else Shuttle.text("recovery_called_text"))
 
 
-## The drifting lumps and their rack, next to what the other hubs have.
+## While one plays with the cat, the words hang over its head.
+func _update_verb_prompt(pick: Clickable) -> void:
+	super(pick)
+	if cat != null and pick == cat.pull_click and _verb_prompt.visible:
+		_verb_prompt.point_at(camera.unproject_position(cat.words_at()), pick.verb)
+
+
+## The cat, whoever is here to talk to, and the drifting lumps and their rack, next to what the other hubs have.
 func _nearby_pick() -> Clickable:
-	var pick: Clickable = super()
+	var pick: Clickable = cat.pick() if cat != null else null
+	if pick == null:
+		pick = super()
 	if pick == null and chance_person != null:
 		pick = chance_person.pick()
 	return pick if pick != null or drift == null else drift.pick()
@@ -572,6 +586,7 @@ func _standing() -> Array[Vector3]:
 		for spot: Array in ChanceTalk.value("places/%s/cells" % BELT, []):
 			keep.call(Vector3(spot[0], 0, spot[1]), 3.2)
 		keep.call(RACK_AT, 3.2)
+		keep.call(CAT_AT, 3.6)
 		keep.call(FalseWeight.TABLE, 4.2)
 		keep.call(FalseWeight.TABLE + Vector3(-2.8, 0, 2.8), 3.6) # its stand
 		keep.call(FalseWeight.TABLE + Vector3(-5.0, 0, 0.5), 3.0)

@@ -334,7 +334,7 @@ static func _animals(farm: Node) -> Array[Dictionary]:
 		var known: bool = farm.action_counts.values().any(func(done: Dictionary) -> bool: return done.has("meet_" + kind))
 		var hint: String = words.room if kind in Meetings.ROOMS else words.underground
 		if kind in MoonMeetings.KINDS:
-			hint = words.moon
+			hint = words[kind].get("hint", words.moon)
 		if not spec.is_empty():
 			hint = words.night if spec.night else (words.ring if spec.ring else words.near)
 		out.append(_row(kind, known, words[kind].name, words[kind].verb, hint))
