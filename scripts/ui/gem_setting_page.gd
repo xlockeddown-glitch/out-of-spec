@@ -9,7 +9,7 @@ const EFFECTS := {
 	"heat": "You get up to %d %% more protection from heat.",
 	"cold": "You get up to %d %% more protection from cold.",
 	"light": "You get up to %d %% more light.",
-	"stamina": "You use up to %d %% less stamina.",
+	"stamina": "You use up to %d %% less stamina when you climb.",
 }
 
 var view := GemSettingView.new()
@@ -117,7 +117,7 @@ func update() -> void:
 	mount.text = "Take the gem out" if set_already else "Set the gem"
 	carry.visible = tool_id != 0
 	carry.text = "Put it away" if carried else "Carry this tool"
-	_screen._message.text = PlayerText.glue(_screen._said if _screen._said != "" else "A gem helps only you and only while you carry its tool. You can carry one tool at a time.")
+	_screen._message.text = PlayerText.glue(_screen._said if _screen._said != "" else "A gem works only while you carry its tool. You can carry one tool at a time. A water gem saves water for the whole farm.")
 	_screen._calibrated.visible = true
 	_screen._calibrated.text = "A better cut and a tool in its best hardness range give you more."
 

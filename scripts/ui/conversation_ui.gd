@@ -250,7 +250,7 @@ func _where() -> String:
 			return WalkArea.get_area(place.area).title
 	if npc_id in Hullabaloo.PEOPLE:
 		return ZonePresence.label(Shuttle.HULLABALOO)
-	if npc_id in ChanceTalk.PEOPLE:
+	if ChanceTalk.covers(GameState, npc_id, GameState.local_player_id):
 		return ChanceTalk.title(ChanceTalk.place_of(GameState, npc_id))
 	if npc_id == "lin" and BurrowVisits.lin(GameState) != "":
 		return WalkArea.get_area(BurrowEnd.ID).title
@@ -351,7 +351,7 @@ func _process(delta: float) -> void:
 		elif now - _said_at >= GameState.TALK_REFRESH_MS:
 			_pulse += 1
 			_ask_hold()
-	if npc_id == "kestrel" and not GameState.kestrel_present():
+	if npc_id == "kestrel" and not GameState.kestrel_present() and not ChanceTalk.covers(GameState, npc_id, GameState.local_player_id):
 		close()
 	elif _has_left() or (_over and not _left_dome and not _busy):
 		_refresh()
@@ -863,13 +863,17 @@ func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void
 	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
 	var gift: String = StationGifts.said_by(npc_id, GameState.station_gifts, day, GameState.world_seed)
-	var chance: Array = ChanceTalk.topic(GameState, npc_id, who).get("lines", []) if npc_id in ChanceTalk.PEOPLE else []
+	var far: bool = ChanceTalk.covers(GameState, npc_id, who)
+	var chance: Array = ChanceTalk.topic(GameState, npc_id, who).get("lines", []) if far else []
+	var idle: String = FarTalks.idle(npc_id, day) if far else ""
 	if errand != "":
 		_hear(_label(errand, PaperPanel.INK, 24))
 	elif not chance.is_empty():
 		_story(" ".join(chance))
 	elif gift != "":
 		_hear(_label(gift, PaperPanel.INK, 24))
+	elif idle != "":
+		_hear(_label(idle, PaperPanel.INK, 24))
 	else:
 		var friendly: Array = definition["friend_lines"] if friendship >= int(_character["friend_at"]) else []
 		_hear(_label(NpcMoods.daily_line(GameState.world_seed, day, npc_id, mood["mood"], definition["lines"], friendly), PaperPanel.INK, 24))
@@ -938,10 +942,9 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			for i: int in 2:
 				_add_action(UmbraTalk.value(asked + "/say")[i], FarmCommands.request.bind(&"npc_choose",
 						[npc_id, "umbra_%s_%d" % [asked, i + 1]]), UmbraTalk.value(asked + "/reply")[i])
-	if npc_id in ChanceTalk.PEOPLE:
-		var talk: Dictionary = ChanceTalk.topic(GameState, npc_id, who)
-		for i: int in talk.get("say", []).size():
-			_add_action(talk.say[i], FarmCommands.request.bind(&"npc_choose", [npc_id, ChanceTalk.choice_id(talk, i)]), talk.reply[i])
+	var talk: Dictionary = ChanceTalk.topic(GameState, npc_id, who) if ChanceTalk.covers(GameState, npc_id, who) else {}
+	for i: int in talk.get("say", []).size():
+		_add_action(talk.say[i], FarmCommands.request.bind(&"npc_choose", [npc_id, ChanceTalk.choice_id(talk, i)]), talk.reply[i]).set_meta(&"safe", true)
 	if not offer.is_empty():
 		# Dropped again if the buttons land on a page that is not this one.
 		for label: Label in [_label(str(offer["title"]), PaperPanel.STAMP, 22),
@@ -953,7 +956,8 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
 	var talk_count: int = 0
 	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
-		if talk_count >= (3 if gifts.is_empty() else 2):
+		# Their small talk waits until you have answered what they just told you about.
+		if talk_count >= (3 if gifts.is_empty() else 2) or not talk.is_empty():
 			break
 		talk_count += 1
 		var replies: Dictionary = choice["replies"]

@@ -299,5 +299,50 @@
       "colony:bread": "I can nearly smell it. Everything smells of engine on my ship.",
       "tarantulas:orbital_silk_spinner": "If it can hang a web up there, it's a better pilot than I am."
     }
+  },
+  "winifred": {
+    "fish": "I had to deliver a live one of those once. I flew very gently.",
+    "animals": "What a sweet face. I had a cat who rode along with me, but she hated the landings.",
+    "colony": "You find all sorts of things, don't you? I only ever find stamps.",
+    "tarantulas": "I don't mind spiders, dear. They don't bark at the mail.",
+    "remember": "You've shown me this one. I'm old, but I don't forget a face.",
+    "favorite": "animals:valles_goat",
+    "reply": "A goat! One of those ate eleven letters and a parcel on my old route. I miss him.",
+    "things": {
+      "fish:koi_carp": "My sister has a teapot with that fish on it. I broke the lid.",
+      "animals:tortoise": "That's how the other pilot flies.",
+      "colony:tape": "I wouldn't have a single parcel in one piece without that.",
+      "tarantulas:banded_regolith_runner": "It looks quick. Can it read an address?"
+    }
+  },
+  "alf": {
+    "fish": "That one looks as if it's waiting for the doors to open.",
+    "animals": "I'd have let that one ride for free.",
+    "colony": "Now that's interesting. Where did you find it? I've walked past nothing but rocks.",
+    "tarantulas": "Eight boots! I wouldn't like to pay for that.",
+    "remember": "Yes, I remember that one. I thought about it for two kilometers.",
+    "favorite": "colony:ladder",
+    "reply": "Ah, the competition! I never minded ladders. They've got no buttons and no music.",
+    "things": {
+      "fish:channel_catfish": "I used to take a man up to the sixth floor who looked just like him. He sold hats.",
+      "animals:sleepers": "They've got the right idea. I'll join them when I've done my steps.",
+      "colony:bread": "That would make a very good sandwich. I'm something of an expert by now.",
+      "tarantulas:terracotta_knee": "Those are fine knees. I wish mine were that good."
+    }
+  },
+  "imogen": {
+    "fish": "Look at how the color changes along its side! I could never get that right.",
+    "animals": "Would it sit still for me? No? They never do.",
+    "colony": "I like that. It's got a good shape. I'd put it on a table next to a lemon.",
+    "tarantulas": "Oh, hello! Look at all those browns. People think brown is only one color.",
+    "remember": "You've shown me that one, and I still want to paint it.",
+    "favorite": "tarantulas:crystal_weaver",
+    "reply": "I've been trying to paint something see-through for years, and there it is with legs on!",
+    "things": {
+      "fish:glass_catfish": "How would I even paint that? I'd have to paint everything behind it.",
+      "animals:hen": "White feathers are the hardest thing there is. I had one chicken that took me a month.",
+      "colony:decor_old_plaque": "I love the green on old metal. You can't buy that green anywhere.",
+      "tarantulas:brass_glint_reticle": "It shines! I'd need gold paint for that, and I've only ever had yellow."
+    }
   }
 }
