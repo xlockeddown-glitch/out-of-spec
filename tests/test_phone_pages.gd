@@ -16,8 +16,11 @@ func _own(body: Callable) -> String:
 	GameState.phone_forget_unread()
 	var day: float = GameClock.elapsed_days
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 9.0)  # steering is on the phone from the first days on
+	var gates: Array = GameState.lab_gates_kept.duplicate()
+	GameState.lab_gates_kept.append(GameState.LOOM_GATE)
 	var out: String = await body.call()
 	GameClock.elapsed_days = day
+	GameState.lab_gates_kept.assign(gates)
 	GameState.phone_forget_unread()
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = _kept_path

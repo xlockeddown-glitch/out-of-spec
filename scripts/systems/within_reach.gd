@@ -105,7 +105,7 @@ static func _cheapest() -> int:
 static func _counted(farm: Node, counters: Array) -> bool:
 	for counts: Dictionary in farm.action_counts.values():
 		for counter: String in counters:
-			if counts.has(counter):
+			if counts.keys().any(func(source: String) -> bool: return source.begins_with(counter)):
 				return true
 	return false
 

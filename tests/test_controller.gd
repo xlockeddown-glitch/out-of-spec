@@ -365,6 +365,7 @@ func test_the_stone_row_names_the_current_build_action() -> String:
 	return await preload("res://tests/test_quest_guide.gd").new()._on_farm(func(farm: Node, _guide: QuestGuide) -> String:
 		for panel: Node in farm.get_tree().get_nodes_in_group(QuestsUI.MODAL_GROUP):
 			if panel is ActionsMenuUI and farm.is_ancestor_of(panel):
+				GameState.stone = 1
 				farm._build_on = true
 				farm._build_kind = "shed"
 				var before: Dictionary[Vector2i, Dictionary] = GameState.structures

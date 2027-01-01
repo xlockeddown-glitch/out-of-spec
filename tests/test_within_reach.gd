@@ -85,7 +85,8 @@ func _unlocks() -> Dictionary[StringName, Dictionary]:
 			"the other player placed one": _count.bind("place_structure")},
 		&"blocks": {
 			"a block": func() -> void: GameState.found_blocks[Vector2i.ZERO] = true,
-			"the other player's quest": _ask.bind("missing_blocks", GUEST), "today's ask": _ask.bind("daily_odalys_block", HOST)},
+			"the other player's quest": _ask.bind("missing_blocks", GUEST), "today's ask": _ask.bind("daily_odalys_block", HOST),
+			"an earlier check": _count.bind("check_with_block:length")},
 		&"battery": {
 			"the meter": func() -> void: GameState.owned_standards[GameState.FM3_ID] = {},
 			"Bram sells it": func() -> void: GameState.tier1_unlocked = true, "an earlier check": _count.bind(GameState.BATTERY_CHECK_COUNT)},
