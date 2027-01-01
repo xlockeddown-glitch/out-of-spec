@@ -388,6 +388,12 @@ static func _before_bricks(farm: Node) -> void:
 	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
 
 
+static func _before_pictures(farm: Node) -> void:
+	_before_bricks(farm)
+	_done(farm, "twenty_bricks")
+	farm.side_state["twenty_bricks"].merge({"stage": "kept", "pick": "mixed"}, true)
+
+
 static func _before_frostline(farm: Node) -> void:
 	_before_ruler(farm)
 	if not farm.lab_gates_kept.has("expedition_permit"):
@@ -565,6 +571,7 @@ func _cases() -> Array:
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
 		["twenty_bricks", _before_bricks, "lab_xp", 0],
+		["dados_picture_wall", _before_pictures, "lab_xp", 0],
 	]
 
 

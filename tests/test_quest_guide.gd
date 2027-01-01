@@ -731,4 +731,7 @@ func test_twenty_bricks_stays_in_the_brick_town() -> String:
 	for step: String in BrickRowQuest.STAGES:
 		if QuestGuide.place_of(BrickRowQuest.ID, step) != "aquifer_pad":
 			return "Lost the way to the brick town at " + step
+	for step: String in PictureWallQuest.STAGES:
+		if QuestGuide.place_of(PictureWallQuest.ID, step) != "aquifer_pad":
+			return "Lost the way to the picture wall at " + step
 	return ""
