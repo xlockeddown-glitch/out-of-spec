@@ -33,7 +33,12 @@ func step(_farm: Node, _row: Dictionary, _step: String) -> Dictionary:
 func read(_farm: Node, _row: Dictionary, _thing: int) -> Dictionary:
 	return {}
 
-## Return {right, line, hint, stage}. Check the accepted range before the slips.
+## Whether a wrong answer of this kind takes an hour.
+func costs(_value: float) -> bool:
+	return true
+
+## Return {right, line, hint, stage}. Check the accepted range before the slips. With `value`, that is
+## written down instead of the answer. `lab_xp` is paid once the row is good.
 func judge(_farm: Node, _row: Dictionary, _value: float) -> Dictionary:
 	return {}
 

@@ -79,7 +79,7 @@ func test_the_discount_is_used_once_by_the_next_standard_bought() -> String:
 		problem = "The purchase must go through: %s" % gs.standard_purchase_problem(FM3, HOST)
 	if problem == "" and (gs.credits != 100000 - off or gs.one_use_count(gs.ONE_USE_DISCOUNT, HOST) != 0 or gs.one_use_held.has(HOST)):
 		problem = "It charges the discounted price and the discount is spent: %d, %s" % [gs.credits, gs.one_use_held]
-	if problem == "" and _lines(gs, "That one is spent") != 1:
+	if problem == "" and _lines(gs, "used that one now") != 1:
 		problem = "The phone says the discount was used, once."
 	_done(gs)
 	return problem
@@ -220,7 +220,7 @@ func test_a_quest_reward_grants_them() -> String:
 		var problem: String = ""
 		if gs.one_use_count(gs.ONE_USE_DISCOUNT, HOST) != 1 or gs.one_use_count(gs.ONE_USE_REFIT) != 1:
 			problem = "Both are held once paid: %s" % gs.one_use_held
-		if problem == "" and (_lines(gs, "Ten percent off") != 1 or _lines(gs, "costs nothing") != 1):
+		if problem == "" and (_lines(gs, "You get ten percent off") != 1 or _lines(gs, "costs nothing") != 1):
 			problem = "The phone says each was given."
 		gs.update_quests([HOST] as Array[String])
 		if problem == "" and (gs.one_use_count(gs.ONE_USE_DISCOUNT, HOST) != 1 or gs.one_use_count(gs.ONE_USE_REFIT) != 1):

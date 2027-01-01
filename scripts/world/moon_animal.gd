@@ -1,0 +1,196 @@
+class_name MoonAnimal
+extends Node3D
+## An animal one can meet on a moon (MoonMeetings): it stands about, turns to whoever comes near, and has a small
+## game. Each screen moves its own. The host says whether a try was right (GameState.meet_moon_animal). Whoever has
+## met it today can go on playing, for nothing.
+
+enum Stage { IDLE, READY, PLAY, CHOOSE, SHOW }
+
+const Art: GDScript = preload("res://scripts/world/moon_animal_models.gd")
+const NOTICE_M: float = 5.5
+const FAR_M: float = 9.0
+const TURN_RAD_S: float = 5.0
+const CLOSER_PER_S: float = 1.7
+
+var hub: PhobosHub
+var kind: String = ""
+var click: Clickable
+var stage: Stage = Stage.IDLE
+var turn: int = 0
+var day: int = -1
+var plan: Dictionary = {}
+var near_m: float = 3.2
+var good: bool = false
+## Seconds in this stage, and since it was built.
+var _clock: float = 0.0
+var _life: float = 0.0
+var _close: float = 0.0
+var _wide_m: float = 0.0
+var _answered: bool = false
+var _reply: String = ""
+
+
+func _init(in_hub: PhobosHub, of_kind: String, at: Vector3) -> void:
+	hub = in_hub
+	kind = of_kind
+	name = of_kind.to_pascal_case()
+	position = at
+
+
+## Adds it to its hub, with the box one clicks on.
+func settle(size: Vector3) -> void:
+	hub.add_child(self)
+	var say := words()
+	click = hub._clickable(Clickable.new(), position + Vector3.UP * size.y * 0.5, size, say.verb, say.verb,
+			func() -> bool: return has_prompt() and pick() == click)
+	click.name = name + "Click"
+	click.clicked.connect(use)
+
+
+## Whether the words with the key hang over it.
+func has_prompt() -> bool:
+	return true
+
+
+func words() -> Dictionary:
+	return MoonMeetings.words(kind)
+
+
+func distance() -> float:
+	if hub.walker == null:
+		return INF
+	var off := hub.walker.global_position - global_position
+	return Vector2(off.x, off.z).length()
+
+
+func is_playing() -> bool:
+	return stage in [Stage.READY, Stage.PLAY, Stage.CHOOSE]
+
+
+## Whether the player is free to do anything with it.
+func is_free() -> bool:
+	return not hub._leaving and not hub._busy and not hub.walker.asleep and not RoverController.input_blocked \
+			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree())
+
+
+## What the key works on now. Null when that is nothing of this animal's.
+func pick() -> Clickable:
+	if stage != Stage.IDLE or not is_free() or distance() > near_m or Clickable.hovered not in [null, click]:
+		return null
+	return click
+
+
+## The click, the key and the pad all end up here.
+func use() -> void:
+	if stage != Stage.IDLE or not is_free():
+		return
+	if distance() > near_m:
+		hub._toast(Shuttle.text("hub_too_far"))
+		return
+	make_plan()
+	go(Stage.READY)
+	hub._toast(words().ready)
+
+
+func make_plan() -> void:
+	day = GameClock.get_day_index()
+	plan = MoonMeetings.plan(GameState.world_seed, kind, day, turn)
+
+
+func go(to: Stage) -> void:
+	stage = to
+	_clock = 0.0
+	arm()
+
+
+## Lets only that be clicked on which does something in this stage.
+func arm() -> void:
+	click.enabled = stage == Stage.IDLE
+
+
+## Asks the host about `answer`. A second go on the same day is only for fun, so nobody is asked.
+func ask(answer: int) -> void:
+	_answered = false
+	var hoped := MoonMeetings.reply(plan, answer)
+	var said: String = hoped.line
+	if not GameState.met_today(kind, GameState.local_player_id):
+		said = await FarmCommands.request(&"meet_moon_animal", [kind, day, turn, answer])
+	if not is_inside_tree() or not is_playing():
+		return
+	_reply = said
+	good = hoped.good and said.begins_with(hoped.line)
+	_answered = true
+
+
+func show_reply(puff_at: Vector3) -> void:
+	hub._toast(_reply)
+	go(Stage.SHOW)
+	if good:
+		MeetingsView.puff(self, puff_at)
+
+
+func finish() -> void:
+	turn = (turn + 1) % (MoonMeetings.MOST_TURNS + 1)
+	go(Stage.IDLE)
+
+
+func give_up() -> void:
+	hub._toast(words().far)
+	finish()
+
+
+func _process(delta: float) -> void:
+	_life += delta
+	_clock += delta
+	if is_playing() and distance() > FAR_M:
+		give_up()
+	_move(delta)
+	_look(delta)
+
+
+## What the animal does this frame.
+func _move(_delta: float) -> void:
+	pass
+
+
+## The picture comes closer while one plays, and goes back after.
+func _look(delta: float) -> void:
+	var camera := hub.camera
+	if camera == null:
+		return
+	if _wide_m == 0.0:
+		_wide_m = camera.ortho_size_m
+	var want := float(stage != Stage.IDLE and not hub._leaving)
+	var was := _close
+	_close = want if GameSettings.reduced_effects() else move_toward(_close, want, delta * CLOSER_PER_S)
+	if _close == 0.0 and was == 0.0:
+		return
+	var share := smoothstep(0.0, 1.0, _close)
+	camera.show_height(lerpf(_wide_m, view_m(), share))
+	_aim(camera, share)
+
+
+func view_m() -> float:
+	return 11.0
+
+
+func _aim(_camera: IsoCamera, _share: float) -> void:
+	pass
+
+
+## The way it turns to: the player when they are near, or else wherever it likes to look.
+func heading(from: Vector3, idle_turn: float) -> float:
+	var off := hub.walker.global_position - from
+	off.y = 0.0
+	if off.length() > NOTICE_M or off.length() < 0.3:
+		return idle_turn
+	return atan2(-off.x, -off.z)
+
+
+## True for a moment every few seconds.
+func blinks(later_s: float = 0.0) -> bool:
+	return fposmod(_life + later_s, 3.7) < 0.13 or fposmod(_life + later_s, 9.1) < 0.12
+
+
+static func beat(at: float, from: float, to: float) -> float:
+	return clampf((at - from) / (to - from), 0.0, 1.0)
