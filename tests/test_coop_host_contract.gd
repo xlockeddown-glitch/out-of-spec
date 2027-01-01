@@ -892,7 +892,7 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			args[2] = LinBasket.offer(farm, GUEST, 0).seen
 			near = BramBay.pose() * BramBay.BASKET
 			commands.walkers.stand(GUEST, FAR, 0)
-			reason = "Walk to Lin's basket in Bram's bay first."
+			reason = "Walk to Lin's basket by Bram's stall first."
 		"notice board":
 			near = NoticeBoard.FARM_POSITION
 			commands.walkers.stand(GUEST, FAR, 0)

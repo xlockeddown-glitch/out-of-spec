@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 1181: the basket by the job board and the paper with its list.
+## Slice 1181: the basket at the end of Bram's stall and the paper with its list.
 
 const Panels: GDScript = preload("res://tests/test_panel_pad.gd")
 const Stall: GDScript = preload("res://tests/test_bram_stall.gd")

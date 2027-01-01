@@ -5,8 +5,8 @@ const Parts: GDScript = preload("res://scripts/world/cute_props.gd")
 const BOARD := Vector3(1.5, 0, 4.4)
 const BOARD_SIZE := Vector3(1.94, 1.8, 0.3)
 const BOARD_TURN := 25.0
-## Dr. Lin's big basket stands beside the board.
-const BASKET := Vector3(3.5, 0, 5.6)
+## Dr. Lin's big basket stands at the end of Bram's stall, where she talks with him in the morning.
+const BASKET := Vector3(5.5, 0, -4.2)
 const GROUP: StringName = &"bram_bay"
 var board: StaticBody3D
 var basket: LinBasketProp

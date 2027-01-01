@@ -8,7 +8,7 @@
   "dishes": 2,
   "gem_chance": 34,
   "bonus": 1.5,
-  "intro": "I have put a big basket by the job board in Bram's bay. When somebody needs a lot of food at once, I hang their list on it. I pay half as much again for everything that goes in.",
+  "intro": "I have put a big basket at the end of Bram's stall. When somebody needs a lot of food at once, I hang their list on it. I pay half as much again for everything that goes in.",
   "waiting": "I will put a list on this basket when the farm has sold %s crops in spec. You have sold %s.",
   "notes": [
     "Somebody at Frostline Base has a birthday this week.",

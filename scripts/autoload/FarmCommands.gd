@@ -110,7 +110,7 @@ const FAR_REFUSAL: String = "That spot is too far from the rover."
 const WAITING_TEXT: String = "Still waiting for the host."
 ## A walker too far from the board.
 const JOB_BOARD_WALK: String = "On foot. Walk to the job board first."
-const BASKET_WALK: String = "Walk to Lin's basket in Bram's bay first."
+const BASKET_WALK: String = "Walk to Lin's basket by Bram's stall first."
 const MAYBE_DONE_TEXT: String = "No answer from the host yet. It may have worked: look before you press again." # [PLACEHOLDER]
 const NO_ANSWER_SALE_TEXT: String = "No answer from the host yet. The sale may have gone through: look at your stock and your CR before you sell again." # [PLACEHOLDER]
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
