@@ -53,6 +53,8 @@ func _on_farm(body: Callable) -> String:
 	return await Small.new()._own(func() -> String:
 		GameSettings.set_reduced_effects(true)
 		return await Photo.new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
+			# The news on the watch must not run out or take turns while two sizes are compared.
+			farm._hud.strip.process_mode = Node.PROCESS_MODE_DISABLED
 			return await Wide.new()._shaped(LAPTOP, body.bind(farm))))
 
 
