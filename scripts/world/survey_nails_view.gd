@@ -168,7 +168,13 @@ func refresh() -> void:
 			nail.position = ForageView._ground(placed[i])
 			var index: int = row.total - ids.length() + ids.find(str(i))
 			nail.get_child(0).text = str(SurveyNails.number(GameState.world_seed, index))
-	gone.tidy()
+	if gone != null:
+		# The nail that ends the set has only just come up. It stands a moment like the others.
+		if before != "" and ids.begins_with(before):
+			for slot: int in nails.size():
+				if str(slot) in ids and str(slot) not in before:
+					gone.stood(slot)
+		gone.tidy()
 	# While a farm is being put in, its clock and seed can signal before its rows are here.
 	if GameState._putting_farm:
 		return

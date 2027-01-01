@@ -39,6 +39,11 @@ func cleared(slot: int) -> bool:
 	return slot in _hid or slot in _going
 
 
+## `slot` was finished in the same moment its thing came up, so it still gets its goodbye.
+func stood(slot: int) -> void:
+	_out[slot] = true
+
+
 ## The view has just put its things where they belong today. A view that only builds a thing when it
 ## has a place, and keeps it between refreshes, passes `keeps`: it never shows again what we hid.
 func tidy(keeps: bool = false) -> void:
