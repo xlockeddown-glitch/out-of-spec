@@ -8,6 +8,7 @@ const WATER := Color("59cfed")
 const BLUE := Color("367ca8")
 const GOLD := MugTraysView.HONEY
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var day: int
 var _stands: Array[MeshInstance3D] = []
 
@@ -18,6 +19,8 @@ func _ready() -> void:
 	for changed: Signal in [GameState.dew_trays_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
+	gone = ClearedSpots.of(self, DewTrays.COUNT, func() -> Dictionary: return KnockStones.today(GameState.dew_trays, day),
+		func(slot: int) -> Node3D: return _stands[slot])
 	refresh()
 
 func _process(_delta: float) -> void:
@@ -40,6 +43,7 @@ func refresh() -> void:
 		stand.rotation.y = PI / 4
 		var window := at in DewTrays.WINDOWS
 		stand.mesh = RoundKit.made("dew_%s_%s" % [window, slot in done], _tray.bind(window, slot in done))
+	gone.tidy()
 
 func target() -> Dictionary:
 	for slot: int in left:

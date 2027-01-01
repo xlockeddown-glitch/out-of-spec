@@ -7,6 +7,7 @@ const EDGE := Color("477697")
 const BRASS := EggRunsView.HONEY
 var day: int
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var _patches: Array[MeshInstance3D] = []
 
 func _ready() -> void:
@@ -19,6 +20,8 @@ func _ready() -> void:
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed,
 			GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
+	gone = ClearedSpots.of(self, FrostZippers.COUNT, func() -> Dictionary: return KnockStones.today(GameState.frost_zippers, day),
+		func(slot: int) -> Node3D: return _patches[slot])
 	refresh()
 
 func refresh() -> void:
@@ -42,6 +45,7 @@ func refresh() -> void:
 		patch.mesh = RoundKit.made("zipper%d_%s" % [kind, tier], _body.bind(kind, tier))
 		if slot not in done:
 			left[slot] = at
+	gone.tidy()
 
 func _process(_delta: float) -> void:
 	if day != GameClock.get_day_index():

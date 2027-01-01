@@ -5,6 +5,7 @@ var pieces: Array[MeshInstance3D] = []
 var patches: Array[MeshInstance3D] = []
 var lamps: Array[MeshInstance3D] = []
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var forage: ForageView
 var glimmer: MeshInstance3D
 var day: int
@@ -30,6 +31,8 @@ func _ready() -> void:
 		changed.connect(refresh)
 	GameState.skill_leveled.connect(_level_up)
 	GameSettings.bus().reduced_effects_changed.connect(refresh.unbind(1))
+	gone = ClearedSpots.of(self, 3, func() -> Dictionary: return OldShapes.today(GameState.old_shapes, day),
+		func(slot: int) -> Node3D: return patches[slot])
 	refresh()
 
 static func _place(i: int) -> Vector3:
@@ -88,6 +91,7 @@ func refresh() -> void:
 				if forage and OldShapes.layer(GameState.world_seed, day, slot, 1, false, rare_rate) == 3:
 					glimmer = forage._shimmer(sites[slot])
 					glimmer.position.y += 0.6
+	gone.tidy()
 
 func target() -> Dictionary:
 	var who := GameState.local_player_id

@@ -6,6 +6,7 @@ const RIM := EggRunsView.ENAMEL
 const EDGE := EggRunsView.FELT
 const BRASS := EggRunsView.HONEY
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var day: int
 var _piles: Array[MeshInstance3D] = []
 
@@ -17,6 +18,8 @@ func _ready() -> void:
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed,
 			GameState.nails_changed, GameState.well_changed, GameState.boulders_changed]:
 		changed.connect(refresh)
+	gone = ClearedSpots.of(self, GritSieve.COUNT, func() -> Dictionary: return KnockStones.today(GameState.grit_sieve, day),
+		func(slot: int) -> Node3D: return _piles[slot])
 	refresh()
 
 func _process(_delta: float) -> void:
@@ -39,6 +42,7 @@ func refresh() -> void:
 		pile.mesh = RoundKit.made("grit_%s_%s" % [bank, slot in done], _heap.bind(bank, slot in done))
 		if slot not in done:
 			left[slot] = at
+	gone.tidy()
 
 func target() -> Dictionary:
 	for slot: int in left:
