@@ -691,6 +691,7 @@ func _cases() -> Array:
 		["eleven_hooks", _before_hooks, "vote_stage", ""],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
+		["six_minutes_for_the_mail", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
 		["bird_in_the_wall", _before_bird, "sticks_stage", "greeted"],
 		["twenty_bricks", _before_bricks, "lab_xp", 0],

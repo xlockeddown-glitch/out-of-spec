@@ -462,6 +462,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_sticks_bridge)
 	_quiet_house_door = QuietHouseDoor.build()  # slice 422: refreshes itself on quiet_changed and load
 	$WorldView/WorldViewport/World.add_child(_quiet_house_door)
+	$WorldView/WorldViewport/World.add_child(MailRing.build())  # slice 1198
 	_burrow_end_door = BurrowEndDoor.build()  # slice 510: refreshes itself on burrow_end_changed and load
 	$WorldView/WorldViewport/World.add_child(_burrow_end_door)
 	_lots = Structures.Lots.new()
@@ -1329,7 +1330,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _boat_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _mail_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _boat_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -1952,6 +1953,25 @@ func _use_tryout(aimed: Dictionary) -> void:
 	var said: String = await _tryout.use(aimed, self)
 	if said != "" and is_inside_tree() and not _moving:
 		_hud.push_log(said)
+
+
+## Slice 1198: the ring of stones by the Quiet House, while Winifred practices or her mail lies there.
+func _mail_target() -> Dictionary:
+	var row: Dictionary = GameState.side_state[MailDropQuest.ID]
+	if row.stage == "" or not CoopWalkers.on_foot() or not MailDropQuest.at_ring(GameState, GameState.local_player_id, 0.0):
+		return {}
+	var mail: bool = row.stage == "kept"
+	if not (MailDropQuest.mail_in_ring(row, GameClock.get_day_index()) if mail else MailDropQuest.offered(GameState)):
+		return {}
+	return {"at": ClaimPatch.ground(MailDropQuest.RING_AT) + Vector3.UP, "verb": MailDropQuest.line("use_mail" if mail else "use_ring"), "action": &"interact", "mail": true}
+
+
+func _use_mail() -> void:
+	var row: Dictionary = GameState.side_state[MailDropQuest.ID]
+	if row.stage == "kept":
+		_hud.push_log(MailDropQuest.mail_line(row, GameClock.get_day_index()))
+	else:
+		MailDropQuest.open(self, false)
 
 
 ## Slice 607: Ferro, the crack, the barometer or Dov, when the hill's quest waits there.
@@ -4577,6 +4597,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("peas") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_use_peas(verb_target()["peas"])
+	elif event.is_action_pressed(&"interact") and verb_target().has("mail") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 1198
+		_use_mail()
 	elif event.is_action_pressed(&"interact") and verb_target().has("hill") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_use_hill(verb_target()["hill"])
