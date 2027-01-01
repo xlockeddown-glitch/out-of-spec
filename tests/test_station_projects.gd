@@ -419,7 +419,7 @@ func test_nobody_digs_or_builds_there() -> String:
 		for spot: Array in [[Footbridge.world_of(5.0), Footbridge.DIG_REFUSAL], [StationProjects.board_at(), ProjectBoard.DIG_REFUSAL]]:
 			var cell: Vector2i = Terrain.cell_at(spot[0])
 			_put(farm, ME, spot[0])
-			var dug: String = farm.dig_problem(cell)
-			if dug == "":
-				return "Somebody could dig at %s." % [spot[0]]
+			for said: String in [farm.dig_problem(cell), farm.place_stone(Vector3i(cell.x, 0, cell.y), StonePieces.PAD)]:
+				if said != spot[1]:
+					return "At %s: %s" % [spot[0], said]
 		return "")
