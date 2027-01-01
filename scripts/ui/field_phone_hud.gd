@@ -308,6 +308,9 @@ var _led_line: String = ""
 var _has_pin: bool = false
 var _idea_day: int = -1
 var _idea_wait: float = 0.0
+## The quest and place that led a second ago (_watch_lead).
+var _lead_seen: Array = []
+var _lead_wait: float = 0.0
 var _tasks_page: VBoxContainer
 var _comms_page: VBoxContainer
 var _footer_bar: HBoxContainer
@@ -575,6 +578,12 @@ func _switch(animate: bool = true) -> void:
 		_slide.tween_method(_slide_by, 22.0, 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
+## A small window and a large one each keep their own choice.
+func _switch_for_the_window() -> void:
+	if put_away != GameSettings.put_away():
+		_switch(false)
+
+
 # Keep the original insets while the glass settles to its new minimum size.
 func _slide_by(px: float) -> void:
 	position.x += px - offset_left
@@ -765,15 +774,24 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 
 ## The one rule for every key that acts on a row, a shortcut or the focused one: the whole row is
 ## inside the page window, or fills it when the row is the taller one. What does not scroll is in view.
+## On a small window the phone is higher than the screen, so the row has to be on the screen too.
 func _row_in_view(row: Control) -> bool:
 	if not row.is_visible_in_tree():
 		return false
-	if not _page_scroll.is_ancestor_of(row):
+	var scrolls: bool = _page_scroll.is_ancestor_of(row)
+	if not scrolls and not PhoneZoom.is_small():
 		return true
-	var window: Rect2 = _page_scroll.get_global_rect()
+	var window: Rect2 = _page_scroll.get_global_rect() if scrolls else get_viewport_rect()
 	var box: Rect2 = row.get_global_rect()
+	# Measured before the window is cut off at the edge of the screen, or half a row would do.
+	var needed: float = minf(box.size.y, window.size.y)
+	if PhoneZoom.is_small():
+		needed = minf(needed, get_viewport_rect().size.y - PhoneZoom.EDGE * 2.0)
+		window = window.intersection(get_viewport_rect())
+		if not window.has_area():
+			return false
 	var seen: float = minf(box.end.y, window.end.y) - maxf(box.position.y, window.position.y)
-	return seen >= minf(box.size.y, window.size.y) - 2.0
+	return seen >= needed - 2.0
 
 
 func _focus_row(scroll: ScrollContainer, row: Control) -> void:
@@ -781,6 +799,7 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 	await get_tree().process_frame
 	if is_instance_valid(row) and row.is_visible_in_tree():
 		scroll.ensure_control_visible(row)
+		PhoneZoom.bring(row)
 
 
 func _process(delta: float) -> void:
@@ -789,6 +808,10 @@ func _process(delta: float) -> void:
 		if _idea_wait <= 0.0:
 			_refresh_ideas()
 			_refresh_strip()
+	_lead_wait -= delta
+	if _lead_wait <= 0.0:
+		_lead_wait = 1.0
+		_watch_lead()
 	if QuestGuide.map_target() != "":
 		_map_wait -= delta
 		if _map_wait <= 0.0:
@@ -853,6 +876,7 @@ func _ready() -> void:
 	add_to_group(PHONE_GROUP)
 	_keep_width()
 	get_viewport().size_changed.connect(_keep_width)
+	get_viewport().size_changed.connect(_switch_for_the_window)
 	# On a small window an open phone is made larger all the time, and not only while the keys are in it.
 	add_to_group(PhoneZoom.GROUP)
 	set_meta(PhoneZoom.AT_RIGHT, true)
@@ -1108,6 +1132,10 @@ func _refresh_pinned() -> void:
 	var pin: String = QuestPin.pinned()
 	_has_pin = pin != "" and QuestGuide._is_open(GameState, GameState.local_player_id, pin)
 	_refresh_ideas()
+	var now: Array = _lead_now()
+	if now != _lead_seen:
+		_lead_seen = now
+		idea_changed.emit()
 	_find_step()
 	_refresh_quests_card()
 	_show_readings()
@@ -1138,15 +1166,33 @@ func _map_lead_line(place_id: String) -> String:
 
 
 func _early_days() -> bool:
-	return GameClock.get_day_index() <= int(DataManager.get_number(QuestGuide.TABLE, "early_days", 0.0))
+	return FirstDays.is_new(GameState, GameState.local_player_id)
 
 
-## On a farm's first days the top WHAT NOW? idea stands in when nothing else leads, so the
+## In a player's first days the top WHAT NOW? idea stands in when nothing else leads, so the
 ## phone always names a next thing to do. {} later on, and with "Show the way" off.
 func early_idea() -> Dictionary:
 	if not _early_days() or not GameSettings.show_the_way() or _ideas.is_empty() or _ideas[0].kind == "Rest":
 		return {}
 	return _ideas[0]
+
+
+## The quest that leads by itself changes with the hour too, when its step starts or stops waiting
+## (QuestLead.waits), and nothing else tells the phone and its arrow of that.
+func _watch_lead() -> void:
+	var now: Array = _lead_now()
+	if now == _lead_seen:
+		return
+	_lead_seen = now
+	_find_step()
+	_refresh_quests_card()
+	_refresh_strip()
+	idea_changed.emit()
+
+
+func _lead_now() -> Array:
+	var active: Dictionary = _active_target()
+	return [active.source, active.place, active.get("quest", "")]
 
 
 func _active_target() -> Dictionary:
@@ -1172,7 +1218,7 @@ func _find_step() -> void:
 			"early":
 				var idea: Dictionary = active.idea
 				line = "%s: %s - %s" % ([NEXT, idea.why, idea.text] if idea.kind == "Goal" else [NEXT, idea.text, idea.why])
-			"pin", "opening":
+			"pin", "opening", "quest":
 				for row: Dictionary in QuestLog.of(GameState, GameState.local_player_id).open:
 					if row.id == active.quest:
 						var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
@@ -1346,7 +1392,9 @@ func _refresh_quests_card() -> void:
 		return
 	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
 	var open_rows: Array = lists.get(QuestLog.OPEN, [])
-	var guided_id: String = _active_target().get("quest", "")
+	var active: Dictionary = _active_target()
+	# A quest that leads by itself keeps its row, so it can still be pinned here.
+	var guided_id: String = "" if active.source == "quest" else str(active.get("quest", ""))
 	var pinned_id: String = QuestPin.pinned()
 	if _pinned_label.visible:
 		_tasks_pinned_label.text = _pinned_label.text
@@ -2025,6 +2073,7 @@ func _take_first_stop() -> void:
 func _show_stop(stop: Control) -> void:
 	if _page_scroll.is_ancestor_of(stop):
 		_page_scroll.ensure_control_visible(stop)
+	PhoneZoom.bring(stop)
 
 
 ## The phone's own key that has the focus, if any.
@@ -3029,6 +3078,7 @@ func _log_page_step() -> int:
 func _scroll_log_by(pixels: int) -> void:
 	var before: int = _log_scroll.scroll_vertical
 	_log_scroll.scroll_vertical = clampi(before + pixels, 0, _log_scroll_limit())
+	PhoneZoom.push(_log_scroll, before + pixels - _log_scroll.scroll_vertical)
 	# _restore_place puts the reader back from _place_kept once the new entry has its
 	# height. A key or the stick in that window has to live in the kept value, or the
 	# restore wipes it and the page jumps.

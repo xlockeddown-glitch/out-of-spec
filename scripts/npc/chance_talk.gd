@@ -1,0 +1,129 @@
+class_name ChanceTalk
+extends RefCounted
+## Slice 1054: now and then somebody is down in a cave or out at the belt. Who, where and what about.
+## Each of these people picks one of three places a day, so a place has company about one day in three.
+## Moods, gifts and friendship are NpcMoods'. A heard talk is this player's own: the day it was
+## answered, under "chance:<place>:<talk>" in their bond's `fired`. ChancePerson draws them.
+## Words and cells: data/chance_talks.json.
+
+const TABLE: StringName = &"chance_talks"
+const BELT: String = BeltHub.BELT
+## Person -> where they may be. "" is a day at home.
+const PEOPLE: Dictionary[String, Array] = {
+	"ilse": [MineCrawl.ID, LavaCrawl.ID, OlympusCrawl.ID],
+	"noor": [AquiferCrawl.ID, IceCrawl.ID, PolarCrawl.ID],
+	"mungo": [VallesCrawl.ID, BELT, ""],
+}
+## An animal and a person in one cave keep this many cells between them.
+const APART: float = 2.0
+
+
+static func value(key: String, fallback: Variant = "") -> Variant:
+	return DataManager.get_value(TABLE, key, fallback)
+
+
+static func words(key: String, npc_id: String) -> String:
+	return str(value("words/" + key)).format({"name": NpcMoods.definition(npc_id).name.get_slice(" ", 0)})
+
+
+# --- Who is where ---------------------------------------------------------------------------
+
+## Everybody who is out on `day`: place -> {who, cell, at}. The same for every player of a farm.
+static func for_day(world_seed: int, day: int) -> Dictionary[String, Dictionary]:
+	var out: Dictionary[String, Dictionary] = {}
+	var people := PEOPLE.keys()
+	var animals := Meetings.cave_for_day(world_seed, day)
+	for i: int in people.size():
+		var roll := ZoneDepth.stream(world_seed, "chance_talk", i, day)
+		var places: Array = PEOPLE[people[i]]
+		var place: String = places[ZoneDepth.draw(roll, 0, places.size())]
+		if place == "":
+			continue
+		var spots: Array[Vector2] = []
+		for cell: Array in value("places/%s/cells" % place, []):
+			var spot := Vector2(cell[0], cell[1])
+			if animals.all(func(m: Dictionary) -> bool: return m.area != place or spot.distance_to(m.cell) >= APART):
+				spots.append(spot)
+		if spots.is_empty():
+			continue
+		var spot := spots[ZoneDepth.draw(roll, 1, spots.size())]
+		var at := Vector3(spot.x, 0, spot.y) if place == BELT else WalkArea.get_area(place).cell_to_world(Vector2i(spot))
+		out[place] = {"who": people[i], "cell": Vector2i(spot), "at": at}
+	return out
+
+
+static func at_place(world_seed: int, day: int, place: String) -> Dictionary:
+	return for_day(world_seed, day).get(place, {})
+
+
+## Where this person is today, or "".
+static func place_of(farm: Node, npc_id: String) -> String:
+	var today := for_day(farm.world_seed, GameClock.get_day_index())
+	for place: String in today:
+		if today[place].who == npc_id:
+			return place
+	return ""
+
+
+static func title(place: String) -> String:
+	if place == "":
+		return ""
+	return ZonePresence.label(place) if place == BELT else WalkArea.get_area(place).title
+
+
+## "" or why `who` can't talk to them now. The host's answer counts.
+static func reach_problem(farm: Node, who: String, npc_id: String) -> String:
+	var walkers: Node = farm._walkers()
+	if who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present() or walkers.is_riding(who):
+		return "Only players can talk to characters."
+	var place := place_of(farm, npc_id)
+	if place == "":
+		return words("away", npc_id)
+	# The host isn't told where on a deck somebody stands, as with the belt's desk and shop.
+	if place == BELT:
+		return "" if farm.place_of(who) == BELT and farm.depth_of(who) == 0 else words("away", npc_id)
+	if walkers._area_of(who) != place:
+		return words("away", npc_id)
+	var away: Vector3 = walkers.spot(walkers.in_area[who].pose) - at_place(farm.world_seed, GameClock.get_day_index(), place).at
+	return "" if Vector2(away.x, away.z).length() <= WalkArea.REACH_M else words("far", npc_id)
+
+
+# --- What they talk about -------------------------------------------------------------------
+
+static func _key(place: String, talk: Dictionary) -> String:
+	return "chance:%s:%s" % [place, talk.id]
+
+
+## The talk this person has for this player today, or {}. One a day; what hasn't been heard comes
+## first, then what was heard longest ago.
+static func topic(farm: Node, npc_id: String, who: String) -> Dictionary:
+	var place := place_of(farm, npc_id)
+	if place == "":
+		return {}
+	var heard: Dictionary = NpcMoods.bond(farm, npc_id, who).get("fired", {})
+	var today := GameClock.get_day_index()
+	var best: Dictionary = {}
+	var oldest := today
+	for talk: Dictionary in value("places/%s/talks" % place, []):
+		var day := int(heard.get(_key(place, talk), -1))
+		if day == today:
+			return {}
+		if day < oldest:
+			oldest = day
+			best = talk
+	return best
+
+
+static func choice_id(talk: Dictionary, pick: int) -> String:
+	return "chance_%s_%d" % [talk.id, pick + 1]
+
+
+## Host: an answer ends the talk for today.
+static func choose(farm: Node, npc_id: String, choice: String, who: String) -> String:
+	var talk := topic(farm, npc_id, who)
+	for pick: int in talk.get("say", []).size():
+		if choice == choice_id(talk, pick):
+			NpcMoods.bond(farm, npc_id, who, true).fired[_key(place_of(farm, npc_id), talk)] = GameClock.get_day_index()
+			farm.npc_moods_changed.emit()
+			return ""
+	return "That choice is not available."

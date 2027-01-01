@@ -1,0 +1,157 @@
+{
+  "_note": "Character writing for Ilse Varga (slice 1054), one of the people met by chance underground. Age: 44. What she says about each place is in data/chance_talks.json.",
+  "id": "ilse",
+  "name": "Ilse Varga",
+  "role": "Teacher at the colony school",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "Her satchel is filling up nicely.",
+      "price_scale": 1.0,
+      "lines": [
+        "I've written the place and the date on every label. My class always asks.",
+        "I have eleven pupils and one rock hammer. We take turns.",
+        "I only take small pieces. I have to carry them all home.",
+        "I told my class I'd be back with something good, so now I have to find it."
+      ],
+      "friend_lines": [
+        "I told my class about you. They want to know if you have a favorite rock.",
+        "It's nice to see you again. I saved you the good spot by the wall."
+      ]
+    },
+    "pleased": {
+      "label": "Pleased",
+      "icon": "*",
+      "reason": "Somebody brought her something.",
+      "price_scale": 1.0,
+      "lines": [
+        "I've had a lovely day down here. I even found my spare pencil.",
+        "I think this is the best piece I've collected all month. Look at the edges!"
+      ],
+      "friend_lines": [
+        "You always turn up when I've found something worth showing.",
+        "I was hoping it would be you. Come and see what I've got."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "pleased",
+      "chance": 12,
+      "strength": 20,
+      "reason": "She found a good one."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Had a chat about rocks."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_school",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about the school."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Kept a promise."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "pleased",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody brought her something."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A kind gift for the satchel."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "It was meant kindly, and it popped."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "How is your day going?",
+      "replies": {
+        "steady": "Very well, thank you. Nobody has asked me a question in two hours, so I've been asking myself some."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_school",
+      "text": "What do you teach?",
+      "replies": {
+        "steady": "Everything, because there's only one of me. Rocks are on Tuesdays, and those are my favorite."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_find",
+      "text": "What's your best find?",
+      "replies": {
+        "steady": "A stone with a stripe all the way around it. A boy named Teo asked to hold it for the whole lesson."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "dust_turnip"
+    ],
+    "disliked": [
+      "bubble_pods"
+    ],
+    "dishes": {
+      "liked": {
+        "roast_turnip": "A proper hot lunch, down here! Thank you. I'll eat it while it's warm.",
+        "reed_loaf": "Fresh bread! I only brought crackers. This is much better."
+      },
+      "neutral": "That's kind of you. I'll have it on the way home.",
+      "disliked": {
+        "five_alarm_chilli": "Thank you. I may need to give this to the headmaster. Oh, wait, that's me as well."
+      }
+    },
+    "replies": {
+      "liked": "A dust turnip! We grew these in class, but ours never got this big. Thank you.",
+      "neutral": "Thank you, that's thoughtful. There's room in the satchel.",
+      "disliked": "Thank you. The last time I had one of these it popped all over the homework."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I showed the class what you gave me. They were very impressed.",
+    "gift_disliked": "I've nearly got the sticky spots off the homework now.",
+    "quest_done": "You did what you said you would. I'll use you as an example in class.",
+    "quest_declined": "That's all right. You have plenty of your own work to do.",
+    "quest_ignored": "I waited a while, and then I had to get back for school. Don't worry about it."
+  },
+  "quests": []
+}

@@ -2,7 +2,8 @@ class_name QuestGuide
 extends PanelContainer
 ## Which Way: while a quest is pinned, a small arrow beside the phone's PINNED line that
 ## points, on this screen, to where its current step is done, with the place and how far.
-## With nothing pinned, the first days' quests are guided by themselves (`suggested`).
+## With nothing pinned, the first days' quests are guided by themselves (`suggested`), and after them
+## the newest open story quest (`leading`).
 ## Where a step is done is data/quest_places.json; a step with no place has no arrow, and
 ## one on the `finds` list, where finding it is the puzzle, never gets one.
 ##
@@ -234,7 +235,8 @@ static func _notify_map_listeners() -> void:
 
 ## The single priority order for what the arrow and phone lead toward:
 ## 1. tractor errand, 2. player's newest own choice (map place or What Now idea;
-## choosing one lets go of the other), 3. pinned quest, 4. opening quests.
+## choosing one lets go of the other), 3. pinned quest, 4. opening quests, 5. the newest open
+## story quest (QuestLead), 6. the top WHAT NOW? idea (`early`).
 static func active_target(farm: Node, player_id: String, idea_choice: Dictionary = {}, early: Dictionary = {}) -> Dictionary:
 	if on_errand():
 		return {"source": "errand", "place": ""}
@@ -242,12 +244,16 @@ static func active_target(farm: Node, player_id: String, idea_choice: Dictionary
 		return {"source": "map", "place": map_target()}
 	if not idea_choice.is_empty():
 		return {"source": "idea", "place": str(idea_choice.get("place", "")), "idea": idea_choice}
+	var open_rows: Array = QuestLog.of(farm, player_id)[QuestLog.OPEN]
 	var pin: String = QuestPin.pinned()
-	if pin != "" and _is_open(farm, player_id, pin):
+	if pin != "" and _has(open_rows, pin):
 		return {"source": "pin", "place": _place_for_quest(farm, player_id, pin), "quest": pin}
-	var open_id: String = suggested(farm, player_id)
+	var open_id: String = suggested(farm, player_id, open_rows)
 	if open_id != "":
 		return {"source": "opening", "place": _place_for_quest(farm, player_id, open_id), "quest": open_id}
+	var lead: String = leading(farm, player_id, open_rows)
+	if lead != "":
+		return {"source": "quest", "place": _place_for_quest(farm, player_id, lead), "quest": lead}
 	if not early.is_empty():
 		return {"source": "early", "place": str(early.place), "idea": early}
 	return {"source": "", "place": ""}
@@ -449,19 +455,62 @@ static func guided(farm: Node, player_id: String) -> String:
 
 ## The first of the opening quests (data/quest_places.json) that is open and that the player has not
 ## unpinned, or "". Off with "Show the way", and not before the host's tractor runs: that errand has its own arrow.
-static func suggested(farm: Node, player_id: String) -> String:
-	if not GameSettings.show_the_way() or (farm.tractor_job < GameState.TRACTOR_JOB_DONE and player_id == GameState.HOST_PLAYER_ID):
+## `open_rows` are their QuestLog.of(...).open when the caller has them already.
+static func suggested(farm: Node, player_id: String, open_rows: Variant = null) -> String:
+	if not _may_suggest(farm, player_id):
 		return ""
+	var rows: Array = open_rows if open_rows is Array else QuestLog.of(farm, player_id)[QuestLog.OPEN]
 	for id: Variant in DataManager.get_value(TABLE, "opening", []):
-		if not QuestPin.declined(str(id)) and _is_open(farm, player_id, str(id)):
+		if not QuestPin.declined(str(id)) and _has(rows, str(id)) and _is_for(farm, player_id, str(id), rows):
 			return str(id)
-	if RecoveryChain.is_running(farm) and not QuestPin.declined(RecoveryChain.QUEST) and _is_open(farm, player_id, RecoveryChain.QUEST):
+	if RecoveryChain.is_running(farm) and not QuestPin.declined(RecoveryChain.QUEST) and _has(rows, RecoveryChain.QUEST) \
+			and _is_for(farm, player_id, RecoveryChain.QUEST, rows):
 		return RecoveryChain.QUEST
 	return ""
 
 
+## The quest that leads `player_id` when they pinned none and no opening quest does: QuestLead's
+## newest open story quest. Off with "Show the way", as `suggested` is.
+static func leading(farm: Node, player_id: String, open_rows: Variant = null) -> String:
+	return QuestLead.of(farm, player_id, open_rows) if _may_suggest(farm, player_id) else ""
+
+
+## The quest whose place the map marks and whose card the quest list brings up.
+static func followed(farm: Node, player_id: String) -> String:
+	var id: String = guided(farm, player_id)
+	return id if id != "" else leading(farm, player_id)
+
+
+static func followed_place(farm: Node, player_id: String) -> String:
+	return _place_for_quest(farm, player_id, followed(farm, player_id))
+
+
+static func _may_suggest(farm: Node, player_id: String) -> bool:
+	return GameSettings.show_the_way() and (farm.tractor_job >= GameState.TRACTOR_JOB_DONE or player_id != GameState.HOST_PLAYER_ID)
+
+
+## Slice 1071: a guest in their first days here, on a new farm or an old one, is only led to an opening
+## quest whose step they can do right now, and not to a Long Recal that has to wait. Its steps that earn
+## credits or levels still lead. Anyone else is led as before, and so is a guest who is not on the farm.
+static func _is_for(farm: Node, player_id: String, id: String, open_rows: Array) -> bool:
+	if not FirstDays.is_newcomer(farm, player_id) or farm.place_of(player_id) != ZonePresence.FARM:
+		return true
+	if id == RecoveryChain.QUEST:
+		return not RecoveryChain.next_step(farm).get("action", "wait") in ["audit", "wait", "away", "fuel_wait"]
+	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+	for row: Dictionary in open_rows:
+		if row["id"] == id:
+			var step: Dictionary = QuestLog.open_step(quest, farm.quest_state.get(id, {"steps_done": []}))
+			return WhatNow._ready_now(farm, player_id, quest, step, maxi(1, row["need"] - row["have"]))
+	return false
+
+
 static func _is_open(farm: Node, player_id: String, id: String) -> bool:
-	return (QuestLog.of(farm, player_id)[QuestLog.OPEN] as Array).any(func(row: Dictionary) -> bool: return row["id"] == id)
+	return _has(QuestLog.of(farm, player_id)[QuestLog.OPEN], id)
+
+
+static func _has(open_rows: Array, id: String) -> bool:
+	return open_rows.any(func(row: Dictionary) -> bool: return row["id"] == id)
 
 
 ## The place of the step `player_id`'s guided quest is at, as the phone's quest line shows it, or "".
@@ -513,4 +562,5 @@ static func problems(table: Dictionary) -> Array[String]:
 					out.append("%s/%s: no place %s" % [quest_id, step_id, quests[quest_id][step_id]])
 				if part == "steps" and (table.get("finds", {}) as Dictionary).get(quest_id, {}).has(step_id):
 					out.append("%s/%s is a find and has a place" % [quest_id, step_id])
+	out.append_array(QuestLead.problems(table, GameState))
 	return out

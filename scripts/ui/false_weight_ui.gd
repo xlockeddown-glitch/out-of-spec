@@ -166,12 +166,17 @@ func press(other_pan: bool = false) -> void:
 		cursor = 0
 
 func origin() -> Vector2:
-	return (size-CARD)*0.5
+	return (size-CARD*_zoom())*0.5
+
+func _zoom() -> float:
+	return PhoneZoom.page_scale(CARD,size)
 
 func slot(i: int) -> Rect2:
 	var n: int = game.marks.size()
 	if i < n:
 		return Rect2(660 - n*71 + i*142,422,138,196)
+	if PhoneZoom.is_small():
+		return Rect2(24+(i-n)*213,674,204,96)  # down to the foot of the card, for a finger
 	return Rect2(24+(i-n)*213,690,204,58)
 
 func _input(event: InputEvent) -> void:
@@ -180,7 +185,7 @@ func _input(event: InputEvent) -> void:
 	var n: int = game.marks.size()
 	var step: int = 0
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-		var at: Vector2 = event.position - origin()
+		var at: Vector2 = (event.position - origin()) / _zoom()
 		for i: int in n+6:
 			if slot(i).has_point(at):
 				cursor = i
@@ -232,13 +237,14 @@ func _input(event: InputEvent) -> void:
 
 func _text(words: String, x: float, y: float, font_size: int = 22, color: Color = PAPER, width: float = 1260) -> void:
 	var font: Font = ThemeDB.fallback_font
+	font_size = PhoneZoom.drawn(self,font_size,_zoom())
 	while font_size > 12 and font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x > width:
 		font_size -= 1
 	draw_string(font, Vector2(x-width/2,y),words,HORIZONTAL_ALIGNMENT_CENTER,width,font_size,color)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.03,0.04,0.08,0.74))
-	draw_set_transform(origin())
+	PhoneZoom.lay(self, origin(), _zoom())
 	draw_style_box(ScopeTheme.box(INK,GOLD,4,32),Rect2(Vector2.ZERO,CARD))
 	var n: int = game.marks.size()
 	_text("Find the false weight",660,48,34,GOLD)
@@ -263,9 +269,14 @@ func _draw() -> void:
 		_text("LEFT" if side<0 else "RIGHT",center.x,center.y+20,17,INK)
 	draw_circle(Vector2(450,151),19,Color.CORAL)
 	_text("Weighings   %d" % history.size(),1060,127,22,GOLD)
+	var small: bool = PhoneZoom.is_small()
 	for i: int in mini(8,history.size()-page*8):
 		var index: int = history.size()-page*8-i
-		_text("%d.   %s" % [index,history[index-1]],1060,156+26*i,19,PAPER,410)
+		var row: String = "%d.   %s" % [index,history[index-1]]
+		if small:
+			_text(row.replace("     ","   ").replace("   vs   "," vs "),1054,156+26*i,19,PAPER,510)
+		else:
+			_text(row,1060,156+26*i,19,PAPER,410)
 	_text(message if message else "Put equal numbers on the pans, then press Weigh.",660,396,24,MINT)
 	for i: int in n:
 		var center: Vector2 = slot(i).get_center()
@@ -286,12 +297,15 @@ func _draw() -> void:
 			var h: int = 1 if mark == 1 else -1
 			draw_colored_polygon([p+Vector2(0,-13*h),p+Vector2(12,9*h),p+Vector2(-12,9*h)],color)
 		_text(MARKS[mark],center.x,center.y+63,19,color,136)
-		_text("Left   |   Right" if pan == "" else pan+"   •   Return",center.x,center.y+92,17,PAPER,133)
+		var choice: String = "Left   |   Right" if pan == "" else pan+"   •   Return"
+		_text(choice.replace("   "," ") if small else choice,center.x,center.y+92,17,PAPER,140 if small else 133)
 	_text("Enter or A for left    •    X for right    •    Press again to return    •    Click either half",660,660,21)
 	var claim: String = "That's the one" if game.count()==1 else "%d possible" % game.count()
 	var labels: Array[String] = ["Weigh","Saved" if saved else ("Send again" if retry else claim),"Start again",sets[_next_set()],"More results","Close"]
 	for i: int in labels.size():
 		var rect: Rect2 = slot(n+i)
+		if small:
+			rect = rect.grow_individual(0,-4,0,-10)
 		var disabled: bool = (i<3 and (saved or sending)) or (i==0 and game.count()==1) or (i==1 and game.count()!=1) or (i==4 and history.size()<=8)
 		draw_style_box(ScopeTheme.box(Color("304861"),MINT if cursor==n+i else WOOD,5 if cursor==n+i else 1,15),rect)
-		_text(labels[i],rect.get_center().x,727,22,Color.LIGHT_SLATE_GRAY if disabled else PAPER,191)
+		_text(labels[i],rect.get_center().x,rect.get_center().y+8,22,Color.LIGHT_SLATE_GRAY if disabled else PAPER,191)

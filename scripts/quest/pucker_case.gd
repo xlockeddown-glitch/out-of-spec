@@ -202,7 +202,7 @@ static func refuge_of(state: Dictionary) -> String:
 
 # --- Where the jobs are done ----------------------------------------------------
 
-## The lake end of a stream's groove, on the shore.
+## The middle of a stream's groove, back from the shore.
 static func stream_at(id: String) -> Vector2:
 	match id:
 		"rust":
@@ -212,6 +212,15 @@ static func stream_at(id: String) -> Vector2:
 		"clean":
 			return PuckerLake.GROOVES[1][2]
 	return Vector2.INF
+
+
+## The closest point of a stream to `at`, from its mouth at the lake up to its middle.
+## The bucket and the meter can go in anywhere along there.
+static func bank_at(id: String, at: Vector2) -> Vector2:
+	var groove: Array = PuckerLake.GROOVES[["rust", "clean", "middling"].find(id)]
+	var low: Vector2 = Geometry2D.get_closest_point_to_segment(at, groove[0], groove[1])
+	var high: Vector2 = Geometry2D.get_closest_point_to_segment(at, groove[1], groove[2])
+	return low if at.distance_to(low) < at.distance_to(high) else high
 
 
 static func quest_open(farm: Node, id: String) -> bool:
@@ -339,8 +348,8 @@ static func use_at(farm: Node, at: Vector2) -> Dictionary:
 		if not mark in JOBS[job][0]:
 			continue
 		for id: String in STREAMS:
-			if not id in _list(state, job) and at.distance_to(stream_at(id)) <= STREAM_M:
-				return {"job": job, "value": id, "at": stream_at(id), "verb": line("verb_" + job)}
+			if not id in _list(state, job) and at.distance_to(bank_at(id, at)) <= STREAM_M:
+				return {"job": job, "value": id, "at": bank_at(id, at), "verb": line("verb_" + job)}
 	return {}
 
 
@@ -1232,7 +1241,7 @@ static func _shore_problem(farm: Node, job: String, value: String, who: String) 
 			return line("pipe_far") if at.distance_to(PuckerLook.pipe_at(value)) > PIPE_M else ""
 		"fan", "gate":
 			return line("door_far") if at.distance_to(PuckerLook.doorway_at()) > DOOR_M else ""
-	return line("stream_far") if at.distance_to(stream_at(value)) > STREAM_M else ""
+	return line("stream_far") if at.distance_to(bank_at(value, at)) > STREAM_M else ""
 
 
 ## Nobody, on foot or in a rover, is where the pan or drum will stand.

@@ -89,7 +89,7 @@ static func _build() -> Dictionary[StringName, Array]:
 	]
 	# [PLACEHOLDER] numbers. Each part trades one thing for another; 1 is today.
 	out[POWER] = [
-		_part(&"thermal_diesel_block", "Thermal Diesel Block", "As it is today.", {}, [], 1.0),
+		_part(&"thermal_diesel_block", "Thermal Diesel Block", "The standard engine.", {}, [], 1.0),
 		_part(&"twin_cell_battery_pack", "Twin-Cell Battery Pack", "+ acceleration, + range, − top speed", {&"accel": 1.2, &"speed": 0.95}, [
 			_box(-0.3, 0.95, 1.1, 0.4, 0.3, 0.5, ScopeTheme.TEAL), _box(0.3, 0.95, 1.1, 0.4, 0.3, 0.5, ScopeTheme.TEAL)], 1.5),
 		_part(&"folding_solar_array", "Folding Solar Array", "+ top speed, + range, − acceleration", {&"speed": 1.1, &"accel": 0.7}, [
@@ -98,7 +98,7 @@ static func _build() -> Dictionary[StringName, Array]:
 			_box(0.0, 1.05, 1.15, 0.5, 0.5, 0.5, ScopeTheme.ENAMEL_TOP), _box(0.0, 1.05, 1.15, 0.6, 0.1, 0.6, ScopeTheme.AMBER)], 0.8),
 	]
 	out[WHEELS] = [
-		_part(&"standard_ag_tires", "Standard Ag Tires", "As it is today.", {}, []),
+		_part(&"standard_ag_tires", "Standard Ag Tires", "The standard tires.", {}, []),
 		_part(&"wide_crawler_tracks", "Wide Crawler Tracks", "+ wading, − top speed, − turning", {&"wade": 1.25, &"speed": 0.85, &"turn": 0.8}, [
 			_box(-0.95, 0.35, 0.0, 0.5, 0.7, 2.4, ScopeTheme.SHADOW), _box(0.95, 0.35, 0.0, 0.5, 0.7, 2.4, ScopeTheme.SHADOW)]),
 		_part(&"rock_climber_wheels", "Rock-Climber Wheels", "+ wading, + turning, − top speed", {&"wade": 1.15, &"turn": 1.1, &"speed": 0.9}, [

@@ -6,6 +6,8 @@ const STAGES: Array[String] = ["asked", "ran", "hours", "why", "moved", "boxed"]
 const PICKS: Array[String] = ["pocket", "ice", "both"]
 const READINGS := ["test", "cold", "stopped", "empty"]
 const HINT := 1 << 4
+# Fizz asks these two himself, so he takes the answers at his stand as well as by radio.
+const TALKS: Array[String] = ["hours", "moved"]
 # Disjoint button values keep a late answer from solving the next question.
 const MORE := -1.0
 const LESS := -2.0
@@ -43,16 +45,23 @@ static func offered(farm: Node) -> bool:
 	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID) \
 		and QuestEngine.is_done(farm, GlowQuest.ID) and PolarDepth.ZONE in farm.zones_unlocked
 
+## Whether Fizz has something to ask whoever comes to his stand.
+static func wants_talk(farm: Node) -> bool:
+	return offered(farm) and (farm.side_state[ID].stage == "" or farm.side_state[ID].stage in TALKS)
+
+static func _by_fizz(farm: Node, who: String) -> bool:
+	if who in farm._in_transit or who in farm._beds().in_bed or farm._walkers().is_riding(who):
+		return false
+	var pose := FarStop.pose(farm, who, Shuttle.HULLABALOO, 0)
+	return not pose.is_empty() and TownRounds.in_reach(Hullabaloo.FIZZ, Vector2(pose[0], pose[2]), HullabalooHub.NEAR_M + 0.5)
+
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
 	if not offered(farm):
 		return no
 	if stage == "":
-		if act != "step" or arg != "talk" or who in farm._in_transit or who in farm._beds().in_bed or farm._walkers().is_riding(who):
-			return no
-		var pose := FarStop.pose(farm, who, Shuttle.HULLABALOO, 0)
-		return "" if not pose.is_empty() and TownRounds.in_reach(Hullabaloo.FIZZ, Vector2(pose[0], pose[2]), HullabalooHub.NEAR_M + 0.5) else no
-	if not at_hub_stop(farm, who, PolarDepth.ZONE, stop(), tune().reach_m):
+		return "" if act == "step" and arg == "talk" and _by_fizz(farm, who) else no
+	if not (stage in TALKS and _by_fizz(farm, who)) and not at_hub_stop(farm, who, PolarDepth.ZONE, stop(), tune().reach_m):
 		return line("near")
 	var row: Dictionary = farm.side_state[ID]
 	# A friend may press for a reading that was just taken.
@@ -106,7 +115,8 @@ func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 
 static func card(row: Dictionary, home: bool = false) -> Dictionary:
 	var page := {"title": line("title"), "again": line("again"), "lines": [], "choices": {}}
-	if home and row.stage != "":
+	page.in_person = home
+	if home and row.stage not in ["", "boxed"] + TALKS:
 		page.lines = [line("away")]
 		return page
 	match row.stage:

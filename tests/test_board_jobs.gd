@@ -244,3 +244,163 @@ func test_the_phone_lists_five_offers_and_scrolls() -> String:
 	(Engine.get_main_loop() as SceneTree).root.remove_child(hud)
 	hud.free()
 	return problem
+
+
+# --- New customers at lab levels that open nothing else (slice 1145) ------------
+
+func _new_jobs(gs: GameStateScript) -> Array[Dictionary]:
+	return gs._job_templates().filter(func(job: Dictionary) -> bool: return job.has("lab_level"))
+
+
+## Every standard owned, here and in date, so any job can be taken.
+func _equip(gs: GameStateScript) -> void:
+	for listed: Array in gs.job_disciplines().values():
+		for id: String in listed:
+			gs.owned_standards[id] = 0
+			gs.get_sensor(id).cal_due_day = GameClock.get_day_index() + 99
+			gs._issue_certificate(id, GameClock.get_day_index(), null, 0.0, false, "the maker", "MKR")
+
+
+func test_new_customers_come_at_levels_that_open_nothing_else() -> String:
+	var gs: GameStateScript = _state()
+	var levels: Array = _new_jobs(gs).map(func(job: Dictionary) -> int: return int(job.lab_level))
+	var tier2: int = _new_jobs(gs).filter(func(job: Dictionary) -> bool: return int(job.min_tier) == 2).size()
+	var problem: String = "" if levels.size() == 8 and tier2 == 3 else "Eight new jobs, three for Tier 2 standards: %s, %d." % [levels, tier2]
+	for row: Dictionary in DataManager.get_records(gs.SKILLS_TABLE, "lab_gates"):
+		if row.get("built", true) and int(row.get("level", 0)) in levels:
+			problem = "Lab level %d already opens '%s'." % [int(row.level), row.id]
+	gs.free()
+	return problem
+
+
+func test_a_new_customer_waits_for_the_level_and_then_has_a_sure_place() -> String:
+	var gs: GameStateScript = _state()
+	_equip(gs)
+	var problem: String = ""
+	for job: Dictionary in _new_jobs(gs):
+		var level: int = int(job.lab_level)
+		gs.job_log.clear()
+		for day: int in range(1, 41):
+			_at(gs, level - 1)
+			gs.refresh_job_board(day)
+			if job.id in _ids(gs):
+				problem = "'%s' is on the board at lab level %d." % [job.id, level - 1]
+			for now: int in [level, level + 1]:
+				_at(gs, now)
+				gs.refresh_job_board(day)
+				var ids: Array = _ids(gs)
+				if ids.count(job.id) != 1 or ids.size() != gs.job_board_size():
+					problem = "Day %d, lab level %d: '%s' should be there once: %s." % [day, now, job.id, ids]
+		# Done once, or two levels on: it takes turns with the rest.
+		for late: bool in [false, true]:
+			_at(gs, level + (2 if late else 0))
+			if not late:
+				gs.job_log.append({ "customer": job.customer, "item": job.item, "day": 1 })
+			var days: int = 0
+			for day: int in range(1, 41):
+				gs.refresh_job_board(day)
+				days += int(job.id in _ids(gs))
+			if days == 0 or days > 20:
+				problem = "'%s' must take turns then, and was there on %d of 40 days." % [job.id, days]
+		if problem != "":
+			break
+	gs.free()
+	return problem
+
+
+func test_a_job_the_lab_cannot_take_holds_no_place() -> String:
+	var gs: GameStateScript = _state()
+	_equip(gs)
+	gs.owned_standards.erase("torque_standard")
+	_at(gs, 29)
+	var days: int = 0
+	for day: int in range(1, 41):
+		gs.refresh_job_board(day)
+		days += int("zaza_rigging_wrench" in _ids(gs))
+	var why: String = gs.job_accept_problem(_new_jobs(gs)[4])
+	gs.free()
+	if days == 0 or days > 20:
+		return "Without the TW-6 the torque job only takes turns: %d of 40 days." % days
+	return "" if why == "Needs your own torque standard (Tier 2 or better)." else "It should say what is missing: '%s'" % why
+
+
+## A stamped lab's recovery job keeps the last place, and the new customer the first.
+func test_a_new_customer_and_a_recovery_job_share_the_board() -> String:
+	var gs: GameStateScript = _state()
+	_equip(gs)
+	_at(gs, 19)
+	var problem: String = ""
+	gs.recal_state["stamps"] = [1]
+	for day: int in range(1, 20):
+		gs.refresh_job_board(day)
+		var ids: Array = _ids(gs)
+		if not "tamsin_laundry_hygrometer" in ids or not gs.job_board[-1].get("recovery", false):
+			problem = "Day %d: %s" % [day, ids]
+	gs.free()
+	return problem
+
+
+func test_the_level_up_names_the_new_customer() -> String:
+	var gs: GameStateScript = _state()
+	var problem: String = ""
+	var said: Array[String] = []
+	gs.phone_message.connect(func(text: String) -> void: said.append(text))
+	for pair: Array in [[18, "New customer for the job board: Tamsin Oduya, with a laundry room hygrometer."],
+			[28, "New customer for the job board: Nonna Zaza Tolliver, with a trapeze rigging torque wrench. It needs your own torque standard, Tier 2 or better."]]:
+		_at(gs, pair[0])
+		said.clear()
+		gs.give_lab_xp(gs.xp_for_level(int(pair[0]) + 1) - gs.lab_xp)
+		if said.is_empty() or not said[0].begins_with("LAB LEVEL UP") or not said[0].ends_with(" " + pair[1]):
+			problem = "Lab level %d says: %s" % [int(pair[0]) + 1, said]
+	# A lab without the credibility for the job hears nothing about it, and neither does a level without one.
+	gs.credibility = 0
+	if problem == "" and gs.lab_jobs_opened_text(18, 19) != "":
+		problem = "The board is shut, and the phone still names a customer."
+	gs.credibility = 9999
+	if problem == "" and gs.lab_jobs_opened_text(19, 20) != "":
+		problem = "Level 20 brings nobody: '%s'" % gs.lab_jobs_opened_text(19, 20)
+	gs.free()
+	return problem
+
+
+## A farm from before these jobs loads as it was; the offer crosses to a save, and so to a guest, whole.
+func test_new_customers_in_an_old_save_and_on_a_guests_phone() -> String:
+	var host: GameStateScript = _state()
+	_equip(host)
+	_at(host, 31)
+	host.refresh_job_board(2)
+	var fresh: Dictionary = host.farm_to_dict()
+	var old: Dictionary = fresh.duplicate(true)
+	old.job_board = old.job_board.filter(func(job: Dictionary) -> bool: return not job.has("lab_level"))
+	var before: Array = old.job_board.map(func(job: Dictionary) -> String: return job.id)
+	var wrong: Dictionary = fresh.duplicate(true)
+	wrong.job_board[0]["lab_level"] = []
+	var loaded: GameStateScript = _state()
+	var guest: GameStateScript = _state()
+	var problem: String = ""
+	if loaded.farm_from_dict(old) != "" or _ids(loaded) != before:
+		problem = "An old save keeps its offers: %s, not %s." % [before, _ids(loaded)]
+	elif guest.farm_from_dict(fresh) != "" or guest.job_board != host.job_board or not "hester_scope_inclinometer" in _ids(guest):
+		problem = "A guest sees the host's offers: %s and %s." % [_ids(host), _ids(guest)]
+	elif guest.farm_dict_problem(wrong) == "":
+		problem = "A lab level of the wrong type must be refused."
+	else:
+		loaded.refresh_job_board(3)
+		if not "hester_scope_inclinometer" in _ids(loaded):
+			problem = "An old farm at lab level 31 gets the new customer the next morning: %s." % [_ids(loaded)]
+	for gs: GameStateScript in [host, loaded, guest]:
+		gs.free()
+	return problem
+
+
+func test_a_walk_in_brings_no_job_from_a_later_level() -> String:
+	var gs: GameStateScript = _state()
+	_equip(gs)
+	_at(gs, 20)
+	var problem: String = ""
+	var later: Array = _new_jobs(gs).filter(func(job: Dictionary) -> bool: return int(job.lab_level) > 20).map(func(job: Dictionary) -> String: return job.id)
+	for day: int in range(1, 41):
+		if CollapseCase._pick(gs, day) in later:
+			problem = "Day %d at lab level 20: the walk-in brings %s." % [day, CollapseCase._pick(gs, day)]
+	gs.free()
+	return problem

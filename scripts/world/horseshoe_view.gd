@@ -12,11 +12,11 @@ const PAST := " past"
 const OUT_MS := 1800
 const GLIMPSE_MS := 600
 const ASIDES := [
-	["The sand caught it.", "Uncertainty: one horseshoe, more or less.", "A small crater. Our very own."],
-	["Close counts here. Quality has filed a complaint.", "Within tolerance. The stake disagrees."],
-	["Leaner. Technically still in contact with the standard.", "The stake offered a shoulder."],
+	["The sand caught it.", "That one missed the stake.", "You made a small crater."],
+	["Close counts here, whatever Quality says.", "That's close enough to score."],
+	["It's a leaner! It's still touching the stake.", "It's leaning on the stake."],
 	["Right on the button.", "A perfect fit. Keep the receipt."],
-	["One for each ear.", "The stake asked for an encore."]]
+	["One for each ear.", "You got two on the stake!"]]
 const BRAM_LINES := [
 	["Doc, that's where I keep my spare nuts.", "Good catch, sand. You're hired."],
 	["One washer short, Doc.", "I'd count it. My wrench is wider."],

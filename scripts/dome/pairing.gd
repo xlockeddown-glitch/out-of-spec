@@ -250,7 +250,7 @@ static func tick(farm: Node, days: float, before: Dictionary) -> void:
 				_say_step(farm, state)
 		var legs_at: float = float(state["started"]) + num("legs_days")
 		if legs_at > now - days + EPS and legs_at <= now + EPS and legs_at <= lost_at:
-			farm.post_phone("PAIRING TANK: Halfway. The eggs have grown legs. They are still very much eggs.")
+			farm.post_phone("PAIRING TANK: The eggs are halfway there. They have legs now, but they won't hatch for a while.")
 		var hatch_at: float = float(state["started"]) + num("hatch_days")
 		if hatch_at <= now + EPS and hatch_at <= lost_at:
 			_hatch(farm, hatch_at)

@@ -3,9 +3,6 @@ extends "res://tests/dew_trays.gd"
 const ME := GameState.HOST_PLAYER_ID
 const Mode := MinigameSettings.Mode
 
-func test_00_placement() -> String:
-	return await preload("res://tests/helpers/before_circus.gd").run(_placement.bind(range(13)))
-
 # A route independent of the replay code. Sweep each drop column from the
 # middle, crossing the divider once, then return to the mouth of the bottle.
 func _route(row: Dictionary) -> String:

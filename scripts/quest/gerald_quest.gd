@@ -47,8 +47,9 @@ static func offered(farm: Node) -> bool:
 	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID) \
 		and QuestEngine.is_done(farm, PeasQuest.ID) and ZONE in farm.zones_unlocked
 
+## Posy offers the quest at her pod. Once the sample is weighed she also hears there why the probe read high.
 static func can_ask() -> bool:
-	return offered(GameState) and GameState.side_state[ID].stage == "" \
+	return offered(GameState) and GameState.side_state[ID].stage in ["", "percent"] \
 		and HillQuests.is_at(GameState, GameState.local_player_id, "posy")
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
@@ -57,7 +58,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return no
 	if stage == "":
 		return "" if act == "step" and arg == "talk" and HillQuests.is_at(farm, who, "posy") else no
-	if not at_hub_stop(farm, who, ZONE, stop(), tune().reach_m):
+	if not (stage == "percent" and HillQuests.is_at(farm, who, "posy")) and not at_hub_stop(farm, who, ZONE, stop(), tune().reach_m):
 		return line("near")
 	var row: Dictionary = farm.side_state[ID]
 	if stage == "asked":
@@ -115,7 +116,8 @@ func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 
 static func card(row: Dictionary, home: bool = false) -> Dictionary:
 	var page := {"title": line("title"), "lines": [], "choices": {}, "again": line("again")}
-	if home and row.stage != "":
+	page.in_person = home
+	if home and row.stage not in ["", "percent"]:
 		page.lines = [line("away")]
 		return page
 	match row.stage:

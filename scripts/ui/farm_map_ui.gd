@@ -26,8 +26,9 @@ const STOP_TEXT: String = "Stop leading me"
 const SKIP_TEXT: String = "Skip %s"
 const HINT: String = "%s / %s  Pick    %s / %s  Keys    %s  Close"
 
-const KINDS: Array[String] = ["home", "work", "travel", "water", "people", "today"]
+const KINDS: Array[String] = ["quest", "home", "work", "travel", "water", "people", "today"]
 const KIND_LABELS: Dictionary = {
+	"quest": "Your quest",
 	"home": "Home",
 	"work": "Work",
 	"travel": "Travel",
@@ -213,26 +214,50 @@ static func _today() -> Dictionary:
 	return TodaySpots.read(GameState, GameState.local_player_id, GameClock.get_day_index())
 
 
-## Keep the farm places in their usual order, then one row for each game.
+## The place of the quest this player follows: pinned, or leading by itself. Its row comes first and
+## has the quest's title, and it is here also when the list of places has no such place. {} for none.
+static func quest_row() -> Dictionary:
+	var who: String = GameState.local_player_id
+	var id: String = QuestGuide.followed(GameState, who)
+	var place: String = QuestGuide.followed_place(GameState, who) if id != "" else ""
+	var where: Dictionary = QuestGuide.where_is(place) if place != "" else {}
+	if where.is_empty():
+		return {}
+	var row: Dictionary = _place_row(place, "quest", where)
+	row["mark"] = str(DataManager.get_record(&"quests", id, "quests").get("title", id))
+	row["label"] = "%s: %s" % [row.mark, row.name]
+	return row
+
+
+static func _place_row(id: String, kind: String, where: Dictionary) -> Dictionary:
+	var present: bool = where.has("at") and (where["at"] as Vector2).is_finite()
+	return {
+		"id": id,
+		"kind": kind,
+		"name": str(where.get("name", id)),
+		"at": where["at"] if present else Vector2.INF,
+		"within_m": float(where.get("within_m", QuestGuide.WITHIN_M)),
+		"present": present,
+	}
+
+
+## The followed quest's place, the farm places in their usual order, then one row for each game.
 static func resolved_places(today: Dictionary = {}) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var quest: Dictionary = quest_row()
+	if not quest.is_empty():
+		out.append(quest)
 	for entry: Dictionary in map_entries():
 		var id: String = str(entry.get("id", ""))
+		if id == quest.get("id", ""):
+			continue
 		var kind: String = str(entry.get("kind", "work"))
 		var where: Dictionary = QuestGuide.where_is(id)
 		if where.is_empty():
 			continue
-		var present: bool = where.has("at") and (where["at"] as Vector2).is_finite()
-		if not present and kind != "people":
-			continue
-		out.append({
-			"id": id,
-			"kind": kind,
-			"name": str(where.get("name", id)),
-			"at": where["at"] if present else Vector2.INF,
-			"within_m": float(where.get("within_m", QuestGuide.WITHIN_M)),
-			"present": present,
-		})
+		var row: Dictionary = _place_row(id, kind, where)
+		if row.present or kind == "people":
+			out.append(row)
 	if today.is_empty():
 		today = _today()
 	for game: Dictionary in today.rows:
@@ -243,6 +268,8 @@ static func resolved_places(today: Dictionary = {}) -> Array[Dictionary]:
 
 static func kind_color(kind: String) -> Color:
 	match kind:
+		"quest":
+			return ScopeTheme.GOLD
 		"home":
 			return ScopeTheme.TEAL
 		"work":
@@ -410,7 +437,9 @@ func _rebuild_list() -> void:
 			heading = true
 		var id: String = str(row["id"])
 		var present: bool = bool(row["present"])
-		var label_text: String = row.get("label", row.name) if present else "%s - %s" % [str(row["name"]), NOT_HERE]
+		var label_text: String = row.get("label", row.name)
+		if not present:
+			label_text = "%s - %s" % [label_text, NOT_HERE]
 		var btn: Button = FieldPanel.row_key(label_text, 34.0)
 		btn.add_theme_stylebox_override(&"focus", _ring)
 		btn.add_theme_font_size_override(&"font_size", _row_text())
@@ -733,7 +762,7 @@ class _MapCanvas extends Control:
 		var rect: Rect2 = FarmMapGround.land_rect(size)
 		var font: Font = ScopeTheme.body_font()
 		var grow: float = _ui._grown
-		_draw_compass(font, FarmMapUI.MAP_TEXT)
+		_draw_compass(font, PhoneZoom.drawn(self, FarmMapUI.MAP_TEXT))
 		# All the small squares go down first, even the picked ones.
 		for row: Dictionary in _ui._rows:
 			if row.kind == "today":
@@ -766,7 +795,7 @@ class _MapCanvas extends Control:
 				draw_set_transform(me_px, facing, Vector2.ONE * float(layer[0]) * grow)
 				draw_colored_polygon(QuestGuide.arrow_shape(), layer[1])
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		_draw_labels(rect, font, roundi(FarmMapUI.MAP_TEXT * grow), pose, friends)
+		_draw_labels(rect, font, PhoneZoom.drawn(self, roundi(FarmMapUI.MAP_TEXT * grow)), pose, friends)
 
 	func _draw_tractor(at: Vector2, grow: float) -> void:
 		draw_set_transform(at, 0.0, Vector2.ONE * grow)
@@ -819,7 +848,7 @@ class _MapCanvas extends Control:
 					marks.append(FarmMapUI.world_to_map(at, rect))
 				continue
 			marks.append(FarmMapUI.world_to_map(row["at"], rect))
-			var item: Dictionary = {"text": str(row["name"]), "at": row["at"], "picked": str(row["id"]) == _ui.selected_id}
+			var item: Dictionary = {"text": str(row.get("mark", row.name)), "at": row["at"], "picked": str(row["id"]) == _ui.selected_id}
 			if item["picked"]:
 				candidates.push_front(item)
 			else:
@@ -897,6 +926,11 @@ class _MapCanvas extends Control:
 	## Round markers are drawn as circles above.
 	static func outline(kind: String) -> PackedVector2Array:
 		match kind:
+			"quest":
+				var star := PackedVector2Array()
+				for i: int in 10:
+					star.append(Vector2.UP.rotated(i * PI / 5.0) * (1.55 if i % 2 == 0 else 0.7))
+				return star
 			"home":
 				return PackedVector2Array([Vector2(0, -1.2), Vector2(1.1, -0.2), Vector2(0.8, -0.2), Vector2(0.8, 0.95), Vector2(-0.8, 0.95), Vector2(-0.8, -0.2), Vector2(-1.1, -0.2)])
 			"travel":

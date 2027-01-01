@@ -163,6 +163,7 @@ static func frame_step(real_seconds: float) -> float:
 func _ready() -> void:
 	theme = ScopeTheme.calibration_fonts()
 	add_to_group(QuestsUI.MODAL_GROUP)
+	set_meta(PhoneZoom.WHOLE, true)
 	_base_title = _title_label.text
 	hide()
 	set_process(false)
@@ -437,7 +438,7 @@ func _draw_view() -> void:
 			var side := Vector2(-out.y, out.x) * 7.0
 			var tail: Vector2 = hub + out * (rim + 4.0)
 			_view.draw_colored_polygon(PackedVector2Array([at + out * 21.0, tail + side, tail - side]), COLOR_MARK)
-		_view.draw_string(font, at + Vector2(-13.0, 6.0), str(turn + 1), HORIZONTAL_ALIGNMENT_CENTER, 26.0, 16, COLOR_FILL if done or place == next else COLOR_TICK)
+		_view.draw_string(font, at + Vector2(-13.0, 6.0), str(turn + 1), HORIZONTAL_ALIGNMENT_CENTER, 26.0, PhoneZoom.drawn(_view, 16), COLOR_FILL if done or place == next else COLOR_TICK)
 	# The torque bar, on the right: slack at the left end, the click line with
 	# its sweet spot, and the torque filling toward it.
 	var left: float = h + 30.0
@@ -458,8 +459,8 @@ func _draw_view() -> void:
 	_view.draw_line(Vector2(click_x, bar_y - 14.0), Vector2(click_x, bar_y + bar_h + 14.0), COLOR_TICK, 2.0)
 	for notch_y: float in [bar_y - 14.0, bar_y + bar_h + 14.0]:
 		_view.draw_line(Vector2(click_x - 8.0, notch_y), Vector2(click_x + 8.0, notch_y), COLOR_TICK, 2.0)
-	_view.draw_string(font, Vector2(click_x - 60.0, bar_y - 22.0), "CLICK", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, COLOR_TICK)
-	_view.draw_string(font, Vector2(left, bar_y + bar_h + 22.0), "SLACK", HORIZONTAL_ALIGNMENT_LEFT, 120.0, 14, COLOR_TICK)
+	_view.draw_string(font, Vector2(click_x - 60.0, bar_y - 22.0), "CLICK", HORIZONTAL_ALIGNMENT_CENTER, 120.0, PhoneZoom.drawn(_view, 18), COLOR_TICK)
+	_view.draw_string(font, Vector2(left, bar_y + bar_h + 22.0), "SLACK", HORIZONTAL_ALIGNMENT_LEFT, 120.0, PhoneZoom.drawn(_view, 14), COLOR_TICK)
 	# In words too.
 	if _stage == Stage.SET or _stage == Stage.RESULT:
 		_view.draw_string(font, Vector2(left, h - 14.0), _said(), HORIZONTAL_ALIGNMENT_LEFT, bar_w, 22, mark)

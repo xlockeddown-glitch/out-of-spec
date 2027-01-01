@@ -577,7 +577,7 @@ func _timeout(root: Window, _day: int, _at: Vector3) -> String:
 		page._process(0)
 		if not page._closed or ME in GameState._stack_turns:
 			problem = "Timeout did not cancel the ticket."
-		elif hub._hud._log_lines.is_empty() or hub._hud._log_lines[-1] != "The stones can wait.":
+		elif hub._hud._log_lines.is_empty() or hub._hud._log_lines[-1] != "You can stack the stones later.":
 			problem = "Timeout did not reach the phone."
 		else:
 			problem = ""
