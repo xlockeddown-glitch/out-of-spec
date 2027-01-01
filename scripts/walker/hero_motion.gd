@@ -178,12 +178,12 @@ func _walk(hero: HeroBody, speed: float) -> void:
 	var bank: float = clampf(_turning * 0.018, -0.20, 0.20)
 	_to[HIP_X] = -0.018 * sin(a) * hero.number("sway") * (1.0 - 0.6 * r)
 	_to[HIP_Y] = lerpf(-0.012, -0.030, r)
-	_to[PITCH] = -lerpf(0.06, 0.27, r) * lean + brake
+	_to[PITCH] = -lerpf(0.06, 0.36, r) * lean + brake
 	_to[YAW] = twist * lerpf(0.12, 0.20, r)
 	_to[ROLL] = -sin(a) * 0.03 + bank
 	_to[STRETCH] = bounce * lerpf(0.012, 0.030, r) * cos(2.0 * (a - TAU * lerpf(0.31, 0.43, r)))
 	_to[HEAD_YAW] = -twist * lerpf(0.10, 0.17, r)
-	_to[HEAD_PITCH] = lerpf(0.03, 0.17, r) * lean + 0.035 * sin(2.0 * a) * bounce - brake * 0.6
+	_to[HEAD_PITCH] = lerpf(0.03, 0.25, r) * lean + 0.035 * sin(2.0 * a) * bounce - brake * 0.6
 	_to[HEAD_ROLL] = sin(a) * 0.03 - bank * 0.5
 	var style: String = hero.tune.run_arms
 	var own: float = smoothstep(ARMS_FROM_MPS, ARMS_TO_MPS, speed)
@@ -224,7 +224,9 @@ func _idle(hero: HeroBody, drinking: bool) -> void:
 		var i: int = ARMS + side * ARM_SIZE
 		_to[i + SWING] = deg_to_rad(3.0 + 2.5 * breath + lean * (-3.0 if side == 0 else 3.0))
 		_to[i + OUT] = deg_to_rad(hero.number("arms_out") + 1.6 * breath)
-		_to[i + BEND] = deg_to_rad(16.0 + 3.0 * breath)
+		_to[i + BEND] = deg_to_rad(hero.number("arms_bend") + 3.0 * breath)
+		_to[i + TURN] = deg_to_rad(hero.number("arms_in") * (1.0 if side == 0 else -1.0))
+		_to[i + HAND] = deg_to_rad(-0.25 * hero.number("arms_bend"))
 	if drinking or shows_meter():
 		return
 	var n: int = int(_time / LOOK_S)
@@ -256,6 +258,7 @@ func _habit(model: WalkerModel, hero: HeroBody, wants: Array[bool]) -> void:
 			_to[HEAD_PITCH] = lerpf(_to[HEAD_PITCH], 0.10, e)
 			_to[HEAD_YAW] = lerpf(_to[HEAD_YAW], 0.45 * sin((at - 0.5) * 2.6), e)
 			_to[YAW] += 0.14 * sin((at - 0.5) * 2.6) * e
+			_to[right + HAND] = lerpf(_to[right + HAND], deg_to_rad(38.0), e)
 			_to[left + SWING] = lerpf(_to[left + SWING], deg_to_rad(-25.0), e)
 			_to[left + OUT] = lerpf(_to[left + OUT], deg_to_rad(24.0), e)
 			_toes = e

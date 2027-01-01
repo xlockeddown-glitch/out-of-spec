@@ -20,7 +20,7 @@ SOCK, TIP, POUCH = A([.066, .985, .105]), A([.170, .790, .262]), A([-.176, .600,
 hero = Hero("mika", both({
     "torso": (0, .545, 0), "head": (0, 1.015, .008), "arm_l": SHOULDER * M, "fore_l": ELBOW * M, "hand_l": WRIST * M,
     "leg_l": HIP * M, "shin_l": KNEE * M, "foot_l": ANKLE * M}) | {
-    "head__loose_Swoop": SWOOP * M, "head__loose_Flick": FLICK * M, "head__loose_Whirl": WHIRL * M,
+    "head__loose_Swoop": SWOOP * M, "head__loose_Flick": FLICK * M, "head__loose_Whirl": WHIRL * M, "Whirl__loose_Spoons": (WHIRL + [-.022, .150, .004]) * M,
     "torso__loose_Sock": SOCK * M, "Sock__loose_Tip": TIP * M, "torso__loose_Pouch": POUCH * M}, SUIT, SUIT_DARK, SUIT_LIT, BOOT)
 add = hero.add
 
@@ -269,7 +269,7 @@ def hair():
 
 
 def whirl():
-    """Three measuring spoons on a bent wire, held in her hair with a clothes peg."""
+    """Three measuring spoons on a bent wire, held in her hair with a clothes peg. They turn on their own."""
     part, o = "head__loose_Whirl", WHIRL
     hub = o + [-.022, .150, .004]
     blown(part, STEEL, sweep(smooth_path(A([o + [.004, -.020, 0], o + [-.016, .030, 0], o + [-.002, .075, 0], hub]), 4), .0058, sides=6), "metal")
@@ -282,10 +282,10 @@ def whirl():
         t = .5 + i * 2 * pi / 3
         d, side = A([cos(t), 0, sin(t)]), A([-sin(t), 0, cos(t)])
         c = hub + d * .104
-        blown(part, color, sweep([hub, hub + d * .05, c - d * .030], A([.0065, .0060, .0085]), .0050, 6, Y), "satin")
+        blown("Whirl__loose_Spoons", color, sweep([hub, hub + d * .05, c - d * .030], A([.0065, .0060, .0085]), .0050, 6, Y), "satin")
         rot = np.column_stack([d, side, np.cross(d, side)])
         cup = cut(.005, egg(c, (.046, .044, .046)), egg(c + side * .016, (.034, .040, .034)), lambda p, c=c, side=side: .012 - (p - c) @ side)
-        blown(part, color, skin(cup, c - .066, c + .066, .0068, 150), "satin")
+        blown("Whirl__loose_Spoons", color, skin(cup, c - .066, c + .066, .0068, 150), "satin")
 
 
 

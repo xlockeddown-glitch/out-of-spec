@@ -25,7 +25,7 @@ const SIT_ANKLE_M: float = 0.05
 const LAP := Vector3(0.0, 0.075, 0.03)
 ## The steepest it stands on its toes, before the feet leave the ground.
 const TIPTOE_RAD: float = 1.1
-const LOOSE := { "hz": 2.5, "damp": 0.25, "most": 30.0, "inward": 6.0, "wind": 0.3 }
+const LOOSE := { "hz": 2.5, "damp": 0.25, "most": 30.0, "inward": 6.0, "spin": 0.0, "wind": 0.3 }
 
 static var _models: Dictionary[String, Dictionary] = {}
 
@@ -74,6 +74,8 @@ class Loose:
 	var most: float
 	var inward_sin: float
 	var wind: float
+	## How fast the air turns it round, standing still and at a full run.
+	var spin: float
 	var at := Vector3.INF
 	var going: Vector3
 	var was: Vector3
@@ -359,6 +361,7 @@ func _swinging(mesh: MeshInstance3D, part: String, from: Vector3) -> Node3D:
 	bit.most = deg_to_rad(float(row.most))
 	bit.inward_sin = sin(deg_to_rad(float(row.inward)))
 	bit.wind = float(row.wind)
+	bit.spin = TAU * float(row.spin)
 	var middle: Vector3 = mesh.mesh.get_aabb().get_center()
 	bit.tip = middle * 2.0 if middle.length() > 0.02 else Vector3(0, -0.12, 0)
 	var beside: Vector3 = (place_at + bit.tip - from) * Vector3(1, 0, 1)
@@ -442,6 +445,8 @@ func _swing(delta: float) -> void:
 			bit.node.quaternion = Quaternion.IDENTITY
 			bit.at = Vector3.INF
 			continue
+		if bit.spin > 0.0:
+			(bit.node.get_child(0) as Node3D).rotation.y += bit.spin * (0.15 + absf(_model.speed_mps) / RUN_MPS) * delta
 		var here: Transform3D = (bit.node.get_parent() as Node3D).global_transform * Transform3D(Basis.IDENTITY, bit.node.position)
 		var rest: Vector3 = here * bit.tip
 		if not bit.at.is_finite() or rest.distance_squared_to(bit.was) > MOVED_M * MOVED_M:

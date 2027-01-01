@@ -621,3 +621,21 @@ func test_each_body_holds_the_oars_all_the_way() -> String:
 					return "%s: at %.1f of the stroke a hand is %.2f m off its oar." % [id, pulled, Vector2(hand.y, hand.z).length()]
 		boat.free()
 	return ""
+
+
+func test_the_wind_spoons_turn_faster_when_mika_runs() -> String:
+	var model := WalkerModel.new("", "mika")
+	(Engine.get_main_loop() as SceneTree).root.add_child(model)
+	var spoons: Node3D = null
+	for bit: HeroBody.Loose in model._hero.loose:
+		if bit.spin > 0.0:
+			spoons = bit.node.get_child(0) as Node3D
+	if spoons == null:
+		model.free()
+		return "Mika has no spoons that turn."
+	_wait(model, 0.5, 0.0)
+	var calm: float = spoons.rotation.y
+	_wait(model, 0.5, 6.0)
+	var quick: float = spoons.rotation.y - calm
+	model.free()
+	return "" if calm > 0.0 and quick > calm * 3.0 else "They turn %.2f standing and %.2f running." % [calm, quick]
