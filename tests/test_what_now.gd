@@ -648,7 +648,7 @@ func test_the_errand_leads_the_arrow_and_the_watch() -> String:
 		while Weather.storm_on(GameState.world_seed, GameClock.get_day_index()):
 			GameClock.elapsed_days += 1.0
 		hud.set_storm_badge(StormForecast.badge_now())
-		hud._ideas.assign([{"id": "talk/bram", "text": "Talk to Bram", "why": "No hello yet today.", "place": "bram", "kind": "Little"}])
+		hud._ideas.assign([{"id": "talk/bram", "text": "Talk to Bram", "why": "You haven't talked today.", "place": "bram", "kind": "Little"}])
 		hud._idea_buttons[0].pressed.emit()
 		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
 		if not hud.put_away:

@@ -174,9 +174,9 @@ static func _row(id: String, found: bool, name: String, text: String, hint: Stri
 
 static func _castles(farm: Node, player: String) -> Array[Dictionary]:
 	var names: Array = GameState.Castles.SHAPES + ["Two flags", "Perfect castle", "Proud heap"] + GameState.Castles.FINDS
-	var notes := ["No corners to dust.", "Four corners to dust.", "Five points. No night sky needed.",
-		"Two flags share a breeze.", "Three pats, just right.", "A good place for a royal nap.",
-		"The river did the sanding.", "A tiny fan made of stone.", "The new tenant waves both claws."]
+	var notes := ["A round one with no corners.", "A square one with four corners.", "A star with five points.",
+		"You built this one with a friend.", "All three pats were just right.", "It's lumpy, but it's yours.",
+		"The river wore it smooth.", "A tiny fan made of stone.", "It moved in and waved both claws."]
 	var tally: PackedInt32Array = farm.sand_castles.get("players", {}).get(player, PackedInt32Array([0, 0, 0]))
 	var rows: Array[Dictionary] = []
 	for i: int in names.size():
@@ -444,7 +444,7 @@ static func _snow(farm: Node, player: String) -> Dictionary:
 	var found: Array = farm.snow_play.get(player, {}).get("found", [])
 	var names := ["Snow angel", "Holding hands", "Tall friend", "Round friend", "Tiny friend", "The lean", "Hat guest"]
 	var notes := ["A whole set of wings.", "Two friends, four wings.", "Can see over the others.", "Ready to roll.",
-		"Just the right size.", "Practicing for a hill.", "A bird helped with the top."]
+		"Just the right size.", "It leans a little to one side.", "A bird helped with the top."]
 	var rows: Array[Dictionary] = []
 	for i: int in SnowPlay.FINDS.size():
 		var hint := "Try the soft snow east of the snowbank." if i < 2 else "Visit the stands by the snowbank."
@@ -472,7 +472,7 @@ static func _crockery(farm: Node) -> Array[Dictionary]:
 static func _lists(farm: Node) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for paper: Dictionary in DataManager.get_records(&"shopping_lists", "lists"):
-		rows.append(_row(paper.id, paper.id in farm.shopping_lists, paper.title, paper.text, "The wind has it. Look around the farm."))
+		rows.append(_row(paper.id, paper.id in farm.shopping_lists, paper.title, paper.text, "You haven't found this list yet. Look around the farm."))
 	return rows
 
 

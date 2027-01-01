@@ -7,7 +7,7 @@ const HOLD: Array[String] = ["", "door", "friend", "pair"]
 const POINTS: Array[String] = ["", "check", "return"]
 const SURPRISES: Array[String] = [
 	"Two paws peek over the edge.", "Dust drifts off the shelf.", "A kettle whistles down the hall.",
-	"A spring sneezes.", "A tiny moth checks the lamp.", "Your pencil rolls uphill.",
+	"A spring rolls under the bench.", "A tiny moth checks the lamp.", "Your pencil rolls uphill.",
 	"A loose nut spins to a stop.", "Something under the bench purrs."]
 const LESSONS: Dictionary = {
 	MinigameScore.SET_THE_ZERO: "A zero check shows what the instrument reads with no input.",

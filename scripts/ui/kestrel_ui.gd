@@ -116,7 +116,7 @@ func _on_sell_pressed() -> void:
 	else:
 		_armed_id = ""
 		var problem: String = await FarmCommands.request(&"sell_slings")
-		_result.text = problem if problem != "" else "Sold. She is already counting legs." # [PLACEHOLDER]
+		_result.text = problem if problem != "" else "Sold. She's already counting them." # [PLACEHOLDER]
 		_result.add_theme_color_override(&"font_color", AMBER if problem != "" else TEAL)
 	_refresh()
 

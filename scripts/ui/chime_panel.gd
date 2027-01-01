@@ -160,7 +160,7 @@ func _start() -> void:
 		delay = 0.6 if message.text else 0.25
 	else:
 		panel.note.text = ""
-		status.text = "Play anything. No more buttons today."
+		status.text = "Play anything you like. There are no more buttons to earn today."
 
 func _slow() -> void:
 	if PlaytestNotes.is_typing():
