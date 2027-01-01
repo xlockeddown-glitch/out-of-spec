@@ -1173,6 +1173,11 @@ const OLD_NOTICES: Array[String] = [
 	"HESTER: We have seats for the next one. All",
 	"ORIN: Merritt filed the sheet and ordered",
 	"BRAM: Ten percent off the next standard",
+	"CHET: Well, it is back. Late, or",
+	"OIRM: Two clean mornings on file. The master audit certificate is issued. Mars has a",
+	"MASA: A field zero is a courtesy",
+	"MASA: Uplink is clean.",
+	"ODALYS: Returned to spec. I have filed it",
 ]
 
 

@@ -174,9 +174,11 @@ func test_work_from_seat() -> String:
 	for pair: Array in [[&"set_gem", [1, ""]], [&"unset_gem", [1]], [&"carry_tool", [0]]]:
 		if w.session.commands.execute(PAL, pair[0], pair[1]) != GolfCart.OUT:
 			return net._end_with("Changed a tool or gem from the driver seat.")
+	if w.session.commands.execute(PAL, &"meet_moon_animal", ["snow_weasel", 0, 0, 0]) != GolfCart.OUT:
+		return net._end_with("Met a moon animal from the driver seat.")
 	if w.session.commands.execute(PAL, &"circus_enter", []).get("reason") != GolfCart.OUT:
 		return net._end_with("Entering the circus tank from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 420:
+	if CoopWalkers.ON_FOOT.size() != 421:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:

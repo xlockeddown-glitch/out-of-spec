@@ -25,6 +25,8 @@ const CONTROL_RESULTS: Dictionary = {
 	"Done. You melted down the hoe and got back 1 stone.": [&"scrap_tool"],
 	"The stone is now 1.8 carats. The cut is brilliant.": [
 		&"cut_gem"],
+	"It ran the whole way, and now it is out of breath. There's something by its feet: Seed Stock.": [
+		&"meet_moon_animal"],
 	"Take a closer look first.": [
 		&"take_forage"],
 	"Needs Building 54.": [
@@ -39,7 +41,7 @@ const CONTROL_RESULTS: Dictionary = {
 		&"hut_leave"],
 	"Nobody is calling.": [
 		&"certainty_step"],
-	"There is nothing to come back from.": [
+	"The Long Recal isn't open right now.": [
 		&"recal_start"],
 	"The Long Recal is not under way.": [
 		&"recal_send", &"recal_ask", &"recal_stop"],
@@ -93,17 +95,17 @@ const CONTROL_RESULTS: Dictionary = {
 		&"walk_mine_node"],
 	"The keypad is dead. No power.": [
 		&"enter_walk_keypad"],
-	"The gauges need a reference to check against. Rick has a WD-1 to lend once you're working on the pump together, and Bram sells them.": [
+	"The gauges have to be compared with a gauge you can trust, the WD-1. Rick will lend you one once you're working on the pump together, and Bram sells them.": [
 		&"river_test", &"river_trim"],
 	"No water is moving, so there is nothing to catch. Turn the pump on, or turn it up.": [
 		&"river_prove"],
 	"Run the weighed tank test first.": [
 		&"river_set_meter"],
-	"The filter gauge needs a reference to check against. Rick has a WD-1 to lend once you're working on the pump together, and Bram sells them.": [
+	"The filter gauge has to be compared with a gauge you can trust, the WD-1. Rick will lend you one once you're working on the pump together, and Bram sells them.": [
 		&"plant_filter_check"],
 	"Check the filter with WD-1 first.": [
 		&"plant_filter_service"],
-	"The river pump has to be proved first: both gauges true, water steady, the meter proved.": [
+	"Finish the river pump first. Check both gauges, get the water running steadily, and check the meter with the tank.": [
 		&"plant_balance"],
 	"Dip the tank first.": [
 		&"plant_zero_level"],
@@ -169,13 +171,13 @@ const CONTROL_RESULTS: Dictionary = {
 		&"burrow_last"],
 	"Needs Building 40 + Decorating 20.": [
 		&"upgrade_house"],
-	"The well gauge needs a reference to check against. Bram sells the WD-1 reference gauge. Until then, listen to the well.": [
+	"The well gauge has to be compared with a gauge you can trust. Bram sells one, the WD-1. Until you have it, listen to the well.": [
 		&"well_check"],
 	"Check the gauge against the WD-1 first, at this valve setting.": [
 		&"well_trim"],
 	"Drill a section before you add pipe.": [
 		&"well_pipe"],
-	"Starting a section together takes one on the drill and one on the valve.": [
+	"To start a section together, one of you takes the drill and the other takes the valve.": [
 		&"well_lean"],
 	"ODALYS: Bring an in-service Dome pressure with a current calibration for the bed gauge.": [
 		&"larder_calibrate"],
@@ -540,6 +542,7 @@ const ROWS: Array[Dictionary] = [
 	{"site": "place only", "checks": ["place"], "place": Shuttle.PHOBOS,
 		"reason": "The old station log is on Phobos.", "args": [], "actions": [&"read_station_log"]},
 	{"site": "phobos find", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"take_phobos_find"]},
+	{"site": "moon animal", "checks": ["place"], "args": [], "actions": [&"meet_moon_animal"]},
 	{"site": "rover boarding", "checks": ["far"], "actions": {
 		&"get_out_of_rover": [2.0, 0.0], &"get_into_rover": [], &"ride_rover": [Farm.ROVER],
 		&"hop_off_rover": [2.0, 0.0],
@@ -978,6 +981,12 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			correct_place = row.place
 			if correct_place == ZonePresence.FARM:
 				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+		"moon animal":
+			correct_place = MoonMeetings.KINDS.snow_weasel.place
+			var day: int = GameClock.get_day_index()
+			args.assign(["snow_weasel", day, 0, MoonMeetings.plan(SEED, "snow_weasel", day, 0).answer])
+			farm.shuttle_trips[GUEST] = {"moon": correct_place, "ends_at": day + 3.0, "expedition": true}
+			reason = DataManager.get_value(&"animals", "meetings/closer")
 		"phobos find":
 			correct_place = Shuttle.PHOBOS
 			var day: int = GameClock.get_day_index()
