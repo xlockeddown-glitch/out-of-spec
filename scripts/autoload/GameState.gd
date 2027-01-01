@@ -7097,6 +7097,30 @@ func lab_gates_opened_text(after: int, upto: int) -> String:
 	return "; ".join(parts)
 
 
+## The next lab level that opens something, for the phone's lab card: "Next at the lab: the deep
+## Colony Mine at level 24. 620 XP to go. A clean audit gives 250 XP." "" once nothing is left.
+## A row says what it opens in `next`, which for a secret is "something new". A row without it only
+## takes a warning away. At most two things are named.
+func lab_next_text() -> String:
+	var next: int = 0
+	var things: Array[String] = []
+	var now: int = lab_level()
+	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "lab_gates"):
+		var level: int = int(row.get("level", 0))
+		if not row.has("next") or not row.get("built", true) or level <= now or (next > 0 and level > next) or str(row["id"]) in lab_gates_kept:
+			continue
+		if level != next:
+			next = level
+			things.clear()
+		if not str(row["next"]) in things:
+			things.append(str(row["next"]))
+	if things.is_empty():
+		return ""
+	var named: String = things[0] if things.size() == 1 else "%s and %s" % [things[0], things[1]] if things.size() == 2 else "%s, %s and more" % [things[0], things[1]]
+	return "Next at the lab: %s at level %s. %s XP to go. A clean audit gives %s XP." % [named, SP811.integer(next),
+		SP811.integer(xp_for_level(next) - lab_xp), SP811.integer(roundi(_lab_source_xp("lab_clean_audit") * lab_xp_scale()))]
+
+
 ## The customers who come to the job board from level `after` + 1 to `upto`, one sentence each, with a
 ## space in front: " New customer for the job board: Lin, with a soil probe.". "" if none, or if the
 ## lab can't have their jobs yet.
@@ -7371,6 +7395,12 @@ func lab_effects_text() -> String:
 ## For the phone's row: "level 2".
 func lab_phone_text() -> String:
 	return "level %s" % SP811.integer(lab_level())
+
+
+## For the phone's lab card: the level, and under it what the next one opens.
+func lab_card_text() -> String:
+	var next: String = lab_next_text()
+	return lab_phone_text() + ("" if next == "" else "\n" + next)
 
 
 ## A save from before the lab level (section 9, step 3). The lab is credited for

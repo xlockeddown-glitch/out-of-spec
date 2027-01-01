@@ -302,7 +302,8 @@ var _idea_buttons: Array[Button] = []
 var _idea_hint: Label
 var _ideas: Array[Dictionary] = []
 var _choice: Dictionary = {}
-## The first days' idea as it was last shown, so it also goes when those days are over.
+## The top idea that stands in when nothing else leads, as it was last shown, so it also goes when
+## those days (early_days) are over.
 var _led: Dictionary = {}
 var _led_line: String = ""
 var _has_pin: bool = false
@@ -664,7 +665,7 @@ func _refresh_strip() -> void:
 	if not _jobs_active.is_empty():
 		job = PlayerText.glue(("%d jobs: " % _jobs_active.size() if _jobs_active.size() > 1 else "") + _jobs_active[0])
 	var pinned: String = _pinned_label.text if _pinned_label != null and _pinned_label.visible else ""
-	# The first days' idea keeps its own small line on the watch, as every idea does.
+	# The idea that stands in when nothing else leads keeps its own small line on the watch, as every idea does.
 	if pinned == _led_line: pinned = ""
 	# One line for the goal: the pinned step, or else the job under way. The second line takes turns.
 	var next: String = pinned if pinned != "" else job
@@ -803,7 +804,7 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 
 
 func _process(delta: float) -> void:
-	if put_away or _early_days() or not _led.is_empty() or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
+	if put_away or _idea_may_lead() or (not _led.is_empty() and not _idea_days()) or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
 		_idea_wait -= delta
 		if _idea_wait <= 0.0:
 			_refresh_ideas()
@@ -1165,14 +1166,22 @@ func _map_lead_line(place_id: String) -> String:
 	return label
 
 
-func _early_days() -> bool:
-	return FirstDays.is_new(GameState, GameState.local_player_id)
+## Whether the top idea may stand in when nothing else leads: through the farm's first forty days,
+## and in a new guest's first days on an older farm.
+func _idea_days() -> bool:
+	return GameClock.get_day_index() <= int(DataManager.get_number(QuestGuide.TABLE, "idea_days", 0.0)) or FirstDays.is_newcomer(GameState, GameState.local_player_id)
 
 
-## In a player's first days the top WHAT NOW? idea stands in when nothing else leads, so the
+## Whether the top idea is what the phone is left with, so it has to stay fresh. While a quest or
+## anything else leads (_watch_lead), the ideas cost nothing.
+func _idea_may_lead() -> bool:
+	return _idea_days() and (_lead_seen.is_empty() or _lead_seen[0] in ["", "early"])
+
+
+## Through those days the top WHAT NOW? idea stands in when nothing else leads, so the
 ## phone always names a next thing to do. {} later on, and with "Show the way" off.
 func early_idea() -> Dictionary:
-	if not _early_days() or not GameSettings.show_the_way() or _ideas.is_empty() or _ideas[0].kind == "Rest":
+	if not _idea_days() or not GameSettings.show_the_way() or _ideas.is_empty() or _ideas[0].kind == "Rest":
 		return {}
 	return _ideas[0]
 
@@ -2593,7 +2602,7 @@ func set_credits(credits: int) -> void:
 
 ## e.g. "TRUSTED, 40 % to ACCREDITED" from GameState.credibility_text(), and
 ## the open contract objective (GameState.contract_text()) on a second line.
-## `lab` is the lab's level (GameState.lab_phone_text()), on a line between them.
+## `lab` is the lab's level and what opens next (GameState.lab_card_text()), on lines between them.
 func set_credibility(text: String, contract: String = "", lab: String = "") -> void:
 	_credibility_label.visible = text != ""
 	_credibility_label.text = PlayerText.glue("CRED: %s" % text + ("" if lab == "" else "\nLAB: " + lab) + ("" if contract == "" else "\n" + contract))

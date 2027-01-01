@@ -202,7 +202,7 @@ func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
 		return "The choice beat a pin."
 	QuestPin.unpin()
 	hud._choose(0)
-	GameClock.elapsed_days += 4.0
+	GameClock.elapsed_days += 40.0  # Through day 40 the top idea would take the line.
 	hud._refresh_ideas()
 	if not hud._choice.is_empty() or hud._pinned_label.visible:
 		return "The choice or its phone line outlived its day."
