@@ -241,7 +241,8 @@
     "the_soup_is_never_hot": {"asked": "quiet_house_door", "pointed": "quiet_house_door", "taped": "quiet_house_door", "dipped": "quiet_house_door", "why": "quiet_house_door", "off": "quiet_house_door", "served": "quiet_house_door"},
     "wendells_ruler": {"asked": "b_shift_hatch", "looked": "b_shift_hatch", "counted": "b_shift_hatch", "sum": "b_shift_hatch", "height": "b_shift_hatch", "kept": "b_shift_hatch"},
     "mind_the_net": {"asked": "circus_tank_door", "dropped": "circus_tank_door", "safe": "circus_tank_door", "seen": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
-    "ten_swings": {"asked": "circus_tank_door", "ones": "circus_tank_door", "ten": "circus_tank_door", "divide": "circus_tank_door", "why": "circus_tank_door", "heavy": "circus_tank_door", "both": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"}
+    "ten_swings": {"asked": "circus_tank_door", "ones": "circus_tank_door", "ten": "circus_tank_door", "divide": "circus_tank_door", "why": "circus_tank_door", "heavy": "circus_tank_door", "both": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
+    "stand_up": {"asked": "circus_tank_door", "why": "circus_tank_door", "rope": "circus_tank_door", "rule": "circus_tank_door", "dream": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"}
   },
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},
