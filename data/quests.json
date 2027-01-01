@@ -595,11 +595,11 @@
           "check": "state_is", "state": "hygro_stage", "is": ["open", "clues", "tied", "fixed", "named", "done"] },
         { "id": "clues", "text": "At the old hygrometer, radio Dr. Lin, send for the file and check all three points.",
           "check": "state_is", "state": "hygro_stage", "is": ["clues", "tied", "fixed", "named", "done"] },
-        { "id": "tie", "text": "Say what ties today's errors to a night two years ago.",
+        { "id": "tie", "text": "At the old hygrometer, say what ties today's errors to a night two years ago.",
           "check": "state_is", "state": "hygro_stage", "is": ["tied", "fixed", "named", "done"] },
-        { "id": "log", "text": "Correct that night's log with the errors you found.",
+        { "id": "log", "text": "At the old hygrometer, correct that night's log with the errors you found.",
           "check": "state_is", "state": "hygro_stage", "is": ["fixed", "named", "done"] },
-        { "id": "verdict", "text": "Say what went wrong in Greenhouse Four, and what would have caught it.",
+        { "id": "verdict", "text": "At the old hygrometer, say what went wrong and what would have caught it.",
           "check": "state_is", "state": "hygro_stage", "is": ["done"] }
       ],
       "rewards": { "lab_xp": 120, "phone": "I read it twice, and the second time I was sitting in the greenhouse. I owe several apologies. Some of them are to spiders." }
@@ -725,7 +725,7 @@
       "steps": [
         { "id": "sight", "text": "Sight the pin from crosses 1 to 4: 135 m NW, 112 m NE, 129 m SW, 100 m S of the farm.",
           "check": "state_is", "state": "survey_stage", "is": ["sighted", "marked", "found", "told"] },
-        { "id": "mark", "text": "On the survey board, name the kind of error. The board marks where that puts pin 5.",
+        { "id": "mark", "text": "Read the survey board at a cross you sighted from and name the error. It marks pin 5.",
           "check": "state_is", "state": "survey_stage", "is": ["marked", "found", "told"] },
         { "id": "dig", "text": "Dig where the survey board shows the mark. If the hole is empty, ask the board again.",
           "check": "state_is", "state": "survey_stage", "is": ["found", "told"] },
@@ -1481,7 +1481,7 @@
           "check": "state_is", "state": "loud_stage", "is": ["checked", "measured", "powered", "verdict", "shrunk"] },
         { "id": "measured", "text": "Take a reading at the mark by BIG LOUD's feet, then work out the real level.",
           "check": "state_is", "state": "loud_stage", "is": ["measured", "powered", "verdict", "shrunk"] },
-        { "id": "powered", "text": "Work out how many times the real sound power BIG LOUD's claim would need.",
+        { "id": "powered", "text": "By BIG LOUD on the ring road, work out how many times more sound power his claim needs.",
           "check": "state_is", "state": "loud_stage", "is": ["powered", "verdict", "shrunk"] },
         { "id": "verdict", "text": "Walk to the crowd's mark and work out the level there before you look at the meter.",
           "check": "state_is", "state": "loud_stage", "is": ["verdict", "shrunk"] },
@@ -1499,13 +1499,13 @@
       "steps": [
         { "id": "asked", "text": "Talk to Pru at the Field House in Ta-Dah.",
           "check": "state_is", "state": "knob_stage", "is": ["asked", "dial_read", "doubled", "dial_labelled", "honest_hour", "chosen"] },
-        { "id": "dial_read", "text": "Read the window light at all five working positions.",
+        { "id": "dial_read", "text": "Read the light at all five working positions at the Field House window in Ta-Dah.",
           "check": "state_is", "state": "knob_stage", "is": ["dial_read", "doubled", "dial_labelled", "honest_hour", "chosen"] },
-        { "id": "doubled", "text": "Work out what the next position will read. Watch how the light changes at each click.",
+        { "id": "doubled", "text": "At the Field House window, work out what the dial's next position will read.",
           "check": "state_is", "state": "knob_stage", "is": ["doubled", "dial_labelled", "honest_hour", "chosen"] },
-        { "id": "dial_labelled", "text": "Label the dial and check the old setting against the logbook.",
+        { "id": "dial_labelled", "text": "At the Field House window, label the dial and check the old setting in the logbook.",
           "check": "state_is", "state": "knob_stage", "is": ["dial_labelled", "honest_hour", "chosen"] },
-        { "id": "honest_hour", "text": "Let Pru turn down the Field for an Honest Hour.",
+        { "id": "honest_hour", "text": "At the Field House window, let Pru turn down the Field for an Honest Hour.",
           "check": "state_is", "state": "knob_stage", "is": ["honest_hour", "chosen"] },
         { "id": "chosen", "text": "Choose an edition for Ta-Dah at the Field House window.",
           "check": "state_is", "state": "knob_stage", "is": ["chosen"] }
@@ -1537,8 +1537,8 @@
       "offer_line": "I'm back at the hut for a week. I made soup, and I made enough for two.",
       "steps": [
         {"id": "called", "text": "Read the card at the post through the snow bank in the Frost Flats.", "check": "side_stage", "quest": "soup_for_two", "is": ["called", "packed", "planned", "first", "second", "arrived", "eaten", "home"]},
-        {"id": "packed", "text": "Choose what you brought from the dome.", "check": "side_stage", "quest": "soup_for_two", "is": ["packed", "planned", "first", "second", "arrived", "eaten", "home"]},
-        {"id": "planned", "text": "Read Chet's measurements at the post.", "check": "side_stage", "quest": "soup_for_two", "is": ["planned", "first", "second", "arrived", "eaten", "home"]},
+        {"id": "packed", "text": "At the post in the Frost Flats, choose what you brought from the dome.", "check": "side_stage", "quest": "soup_for_two", "is": ["packed", "planned", "first", "second", "arrived", "eaten", "home"]},
+        {"id": "planned", "text": "At the post, read Chet's measurements and answer the question about the walk.", "check": "side_stage", "quest": "soup_for_two", "is": ["planned", "first", "second", "arrived", "eaten", "home"]},
         {"id": "first", "text": "Count to the first cairn.", "check": "side_stage", "quest": "soup_for_two", "is": ["first", "second", "arrived", "eaten", "home"]},
         {"id": "second", "text": "Start from zero and count to the second cairn.", "check": "side_stage", "quest": "soup_for_two", "is": ["second", "arrived", "eaten", "home"]},
         {"id": "arrived", "text": "Start from zero and count to the hut door.", "check": "side_stage", "quest": "soup_for_two", "is": ["arrived", "eaten", "home"]},
@@ -1557,9 +1557,9 @@
           "check": "side_stage", "quest": "colder_said_the_robot", "is": ["agreed", "halved", "bolted", "found"]},
         {"id": "halved", "text": "In the Lower Gallery, check the tea lamp’s tape and ask at post A. Compare at post A.",
           "check": "side_stage", "quest": "colder_said_the_robot", "is": ["halved", "bolted", "found"]},
-        {"id": "bolted", "text": "Ask at two posts. Check the map and look behind a curtain.",
+        {"id": "bolted", "text": "In the Lower Gallery, ask at two posts. Check the map and look behind a curtain.",
           "check": "side_stage", "quest": "colder_said_the_robot", "is": ["bolted", "found"]},
-        {"id": "found", "text": "Pim ran off! Ask at two posts again and find his new nook.",
+        {"id": "found", "text": "Pim ran off! Ask at two posts in the Lower Gallery and find his new nook.",
           "check": "side_stage", "quest": "colder_said_the_robot", "is": ["found"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Again! Let's play again tomorrow!"}
@@ -1572,10 +1572,10 @@
       "steps": [
         {"id": "heard", "text": "Ask Nana Bea by the ship.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["heard", "apart", "one", "two", "three", "played"]},
         {"id": "apart", "text": "Play the first pair in the Lower Gallery and count the swells.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["apart", "one", "two", "three", "played"]},
-        {"id": "one", "text": "Try a teaspoon in the first pair.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["one", "two", "three", "played"]},
-        {"id": "two", "text": "Tune the second pair.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["two", "three", "played"]},
-        {"id": "three", "text": "Tune the third pair.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["three", "played"]},
-        {"id": "played", "text": "Play the goodnight tune.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["played"]}
+        {"id": "one", "text": "At the tubes in the Lower Gallery, try a teaspoon in the first pair.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["one", "two", "three", "played"]},
+        {"id": "two", "text": "At the tubes in the Lower Gallery, tune the second pair.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["two", "three", "played"]},
+        {"id": "three", "text": "At the tubes in the Lower Gallery, tune the third pair.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["three", "played"]},
+        {"id": "played", "text": "At the tubes in the Lower Gallery, play the goodnight tune.", "check": "side_stage", "quest": "nana_says_its_in_tune", "is": ["played"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The cave went quiet in the second verse, and I nodded off as well. It's a good tune."}
     },
@@ -1586,10 +1586,10 @@
       "offer_line": "My sister flies over at two with her radio open. I've been cross with her for years, and I'd like to be on time for it. Could you tell me what time it is?",
       "steps": [
         {"id": "asked", "text": "Ask Philippa in the Quiet House lounge.", "check": "side_stage", "quest": "seven_watches", "is": ["asked", "counted", "timed", "clear", "proved", "spoken", "chosen"]},
-        {"id": "counted", "text": "Read the seven watches and count the separate clocks.", "check": "side_stage", "quest": "seven_watches", "is": ["counted", "timed", "clear", "proved", "spoken", "chosen"]},
+        {"id": "counted", "text": "At the hall clock in the Quiet House, read the seven watches and count the clocks.", "check": "side_stage", "quest": "seven_watches", "is": ["counted", "timed", "clear", "proved", "spoken", "chosen"]},
         {"id": "timed", "text": "Work out how many seconds slow the hall clock is.", "check": "side_stage", "quest": "seven_watches", "is": ["timed", "clear", "proved", "spoken", "chosen"]},
         {"id": "clear", "text": "Turn the roof crank in the winter garden.", "check": "side_stage", "quest": "seven_watches", "is": ["clear", "proved", "spoken", "chosen"]},
-        {"id": "proved", "text": "Check the brass noon line from 11:00 to 13:00.", "check": "side_stage", "quest": "seven_watches", "is": ["proved", "spoken", "chosen"]},
+        {"id": "proved", "text": "In the winter garden, check the brass noon line from 11:00 to 13:00.", "check": "side_stage", "quest": "seven_watches", "is": ["proved", "spoken", "chosen"]},
         {"id": "spoken", "text": "Meet Philippa at the garden radio from 14:00 to 15:00.", "check": "side_stage", "quest": "seven_watches", "is": ["spoken", "chosen"]},
         {"id": "chosen", "text": "Choose what to do with the hall clock.", "check": "side_stage", "quest": "seven_watches", "is": ["chosen"]}
       ],
@@ -1608,7 +1608,7 @@
           "check": "side_stage", "quest": "a_small_cloud", "is": ["loose", "timed", "lagged", "baked", "settled"]},
         {"id": "timed", "text": "Read the plate on the oven. Time a thermometer in the dip baths.",
           "check": "side_stage", "quest": "a_small_cloud", "is": ["timed", "lagged", "baked", "settled"]},
-        {"id": "lagged", "text": "Work out how far behind the oven's thermometer runs.",
+        {"id": "lagged", "text": "At the cloud oven in the Test Yard, work out how far behind its thermometer runs.",
           "check": "side_stage", "quest": "a_small_cloud", "is": ["lagged", "baked", "settled"]},
         {"id": "baked", "text": "Open the oven door at the right reading.",
           "check": "side_stage", "quest": "a_small_cloud", "is": ["baked", "settled"]},
@@ -1652,9 +1652,9 @@
           "check": "side_stage", "quest": "soup_for_a_spider", "is": ["refused", "read", "known", "set", "served"]},
         {"id": "read", "text": "Look at the thermometer on its hook in the thimble kitchen.",
           "check": "side_stage", "quest": "soup_for_a_spider", "is": ["read", "known", "set", "served"]},
-        {"id": "known", "text": "Work out how warm the soup was at the table.",
+        {"id": "known", "text": "In the Test Yard's thimble kitchen, work out how warm the soup was at the table.",
           "check": "side_stage", "quest": "soup_for_a_spider", "is": ["known", "set", "served"]},
-        {"id": "set", "text": "Find the dial reading for the untouched thimble.",
+        {"id": "set", "text": "In the thimble kitchen, find the dial reading for the untouched thimble.",
           "check": "side_stage", "quest": "soup_for_a_spider", "is": ["set", "served"]},
         {"id": "served", "text": "Serve the right thimble again in the Test Yard.",
           "check": "side_stage", "quest": "soup_for_a_spider", "is": ["served"]}
@@ -1870,9 +1870,9 @@
           "check": "side_stage", "quest": "the_honest_dipstick", "is": ["looked", "caught", "marked", "known", "given"]},
         {"id": "caught", "text": "Find the visitor at the tank after dark.",
           "check": "side_stage", "quest": "the_honest_dipstick", "is": ["caught", "marked", "known", "given"]},
-        {"id": "marked", "text": "Pour the cans and mark the new stick.",
+        {"id": "marked", "text": "At the tank in Old Number Nought, pour the cans and mark the new stick.",
           "check": "side_stage", "quest": "the_honest_dipstick", "is": ["marked", "known", "given"]},
-        {"id": "known", "text": "Work out what the tank holds a quarter of the way up.",
+        {"id": "known", "text": "At the tank in Old Number Nought, work out what it holds a quarter of the way up.",
           "check": "side_stage", "quest": "the_honest_dipstick", "is": ["known", "given"]},
         {"id": "given", "text": "Give Edda the new stick at the tank.",
           "check": "side_stage", "quest": "the_honest_dipstick", "is": ["given"]}
@@ -1892,9 +1892,9 @@
           "check": "side_stage", "quest": "the_wrong_green_stone", "is": ["read", "checked", "fixed", "told"]},
         {"id": "checked", "text": "Test Chet's instrument over the radio in the dome.",
           "check": "side_stage", "quest": "the_wrong_green_stone", "is": ["checked", "fixed", "told"]},
-        {"id": "fixed", "text": "Correct the names in Chet's sales book.",
+        {"id": "fixed", "text": "On Chet's radio in the dome, correct the names in his sales book.",
           "check": "side_stage", "quest": "the_wrong_green_stone", "is": ["fixed", "told"]},
-        {"id": "told", "text": "Decide how Chet makes it right.",
+        {"id": "told", "text": "On Chet's radio in the dome, decide how he makes it right.",
           "check": "side_stage", "quest": "the_wrong_green_stone", "is": ["told"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you for testing my brooch. I have entered it in my notes as a tidestone."}
@@ -2098,9 +2098,9 @@
       "offer_line": "We have come down for Juniper's birthday. She turns 24 on Tuesday. Might you hold the other end of the bunting? In triplicate, if possible.",
       "steps": [
         {"id": "asked", "text": "Help Wendell hang the bunting down in B Shift.", "check": "side_stage", "quest": "eight_months_late", "is": ["asked", "aged", "told", "gathered", "party", "rung"]},
-        {"id": "aged", "text": "Compare the timecards with the shift log. How many extra Earth days has Juniper lived?", "check": "side_stage", "quest": "eight_months_late", "is": ["aged", "told", "gathered", "party", "rung"]},
+        {"id": "aged", "text": "In B Shift, compare the timecards with the shift log. How many extra Earth days are there?", "check": "side_stage", "quest": "eight_months_late", "is": ["aged", "told", "gathered", "party", "rung"]},
         {"id": "told", "text": "Tell Wendell quietly at the shift log.", "check": "side_stage", "quest": "eight_months_late", "is": ["told", "gathered", "party", "rung"]},
-        {"id": "gathered", "text": "Go down the ladder to the Deep Lockers. Find six parcels put by for the right day.", "check": "side_stage", "quest": "eight_months_late", "is": ["gathered", "party", "rung"]},
+        {"id": "gathered", "text": "Go down the ladder in B Shift to the Deep Lockers. Find six parcels for the right day.", "check": "side_stage", "quest": "eight_months_late", "is": ["gathered", "party", "rung"]},
         {"id": "party", "text": "Bring the presents to Juniper in B Shift.", "check": "side_stage", "quest": "eight_months_late", "is": ["party", "rung"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you. We shall celebrate on Earth time from now on."}
@@ -2171,7 +2171,7 @@
     {"id": "forty_eight_beds", "kind": "story", "giver": "odalys", "title": "Forty-Eight Beds", "scope": "farm", "gates": {"quest_done": "the_meter_that_cant_shout"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/forty_eight_beds_offer",
       "steps": [
         {"id": "count", "text": "Go to the shelter sign in the Quiet House and count its 48 places with Bertram.", "check": "state_is", "state": "beds_stage", "is": ["counted", "placed", "heard", "chosen", "night", "morning", "settled"]},
-        {"id": "places", "text": "Work out how many people the shelter’s air can keep, and promise the low end.", "check": "state_is", "state": "beds_stage", "is": ["placed", "heard", "chosen", "night", "morning", "settled"]},
+        {"id": "places", "text": "At the shelter sign, work out how many people the air can keep. Promise the low end.", "check": "state_is", "state": "beds_stage", "is": ["placed", "heard", "chosen", "night", "morning", "settled"]},
         {"id": "choose", "text": "Ask Philippa, Bertram and Hush, then choose one shelter or two at the sign.", "check": "state_is", "state": "beds_stage", "is": ["chosen", "night", "morning", "settled"]},
         {"id": "night", "text": "When you’re ready, say so to anyone in the house, and sit out the storm.", "check": "state_is", "state": "beds_stage", "is": ["morning", "settled"]},
         {"id": "letters", "text": "Hand out the letters from the post room.", "check": "state_is", "state": "beds_stage", "is": ["settled"]}
@@ -2502,7 +2502,7 @@
           "check": "state_is", "state": "elevator_swap", "is": ["done"] },
         { "id": "vigil", "text": "Look in on Mrs. Bell in the evening, from 18:00, on Floor 3.",
           "check": "state_is", "state": "elevator_vigil", "is": ["done"] },
-        { "id": "morning", "text": "Look in on her in the morning.",
+        { "id": "morning", "text": "Look in on Mrs. Bell on Floor 3 again the next morning.",
           "check": "state_is", "state": "elevator_stage", "is": ["agreed", "counted", "top"] }
       ],
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 130, "phone": "Leopold has taken his wreath home and is very happy about it. The hotel is halfway now. Aurelia says it always was." }
@@ -2585,9 +2585,9 @@
           "check": "side_stage", "quest": "the_frostline_clock", "is": ["asked", "read", "trip", "offset", "set", "ahead", "heard", "pair"]},
         {"id": "read", "text": "Read the clock and radio log west of the notice board at Frostline Base.",
           "check": "side_stage", "quest": "the_frostline_clock", "is": ["trip", "offset", "set", "ahead", "heard", "pair"]},
-        {"id": "trip", "text": "Work out how many minutes the radio signal takes each way.",
+        {"id": "trip", "text": "At the base clock, work out how many minutes the radio signal takes each way.",
           "check": "side_stage", "quest": "the_frostline_clock", "is": ["offset", "set", "ahead", "heard", "pair"]},
-        {"id": "offset", "text": "Check whether the base clock is slow, fast, or right.",
+        {"id": "offset", "text": "Check whether the clock at Frostline Base is slow, fast, or right.",
           "check": "side_stage", "quest": "the_frostline_clock", "is": ["set", "ahead", "heard", "pair"]},
         {"id": "set", "text": "Choose how the crew will keep time at Frostline Base.",
           "check": "side_stage", "quest": "the_frostline_clock", "is": ["ahead", "heard", "pair"]}
@@ -2606,7 +2606,7 @@
           "check": "side_stage", "quest": "a_hands_width", "is": ["hung", "why", "worked", "tied"]},
         {"id": "why", "text": "Take both readings at the post and explain why the rope is too long.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["why", "worked", "tied"]},
-        {"id": "worked", "text": "Work out how short the cold tape was in millimeters.",
+        {"id": "worked", "text": "At the striped post, work out how short the cold tape was in millimeters.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["worked", "tied"]},
         {"id": "tied", "text": "Choose how to take up the slack at the striped post.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["tied"]}
@@ -2623,13 +2623,13 @@
           "check": "side_stage", "quest": "thousand_year_glow", "is": ["asked", "read", "clean", "halved", "lasts", "boxed"]},
         {"id": "read", "text": "Read the tube and meter by the green lamps south of the dock at Frostline Base.",
           "check": "side_stage", "quest": "thousand_year_glow", "is": ["read", "clean", "halved", "lasts", "boxed"]},
-        {"id": "clean", "text": "Find how much light comes from the lamp alone.",
+        {"id": "clean", "text": "At the first green lamp at Frostline Base, find how much light comes from the lamp alone.",
           "check": "side_stage", "quest": "thousand_year_glow", "is": ["clean", "halved", "lasts", "boxed"]},
-        {"id": "halved", "text": "Work out how many years it takes the lamp to get half as bright.",
+        {"id": "halved", "text": "At the first green lamp, work out how many years it takes to get half as bright.",
           "check": "side_stage", "quest": "thousand_year_glow", "is": ["halved", "lasts", "boxed"]},
-        {"id": "lasts", "text": "Find how many more years the lamp can light the path.",
+        {"id": "lasts", "text": "At the first green lamp, find how many more years it can light the path.",
           "check": "side_stage", "quest": "thousand_year_glow", "is": ["lasts", "boxed"]},
-        {"id": "boxed", "text": "Choose a new line for Fizz's box over the radio.",
+        {"id": "boxed", "text": "At the first green lamp, choose a new line for Fizz's box over the radio.",
           "check": "side_stage", "quest": "thousand_year_glow", "is": ["boxed"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put your line on the front! Thanks for helping me get every word right."}
@@ -2644,13 +2644,13 @@
           "check": "side_stage", "quest": "gerald_underground", "is": ["asked", "weighed", "percent", "why", "watered", "named"]},
         {"id": "weighed", "text": "Check the soil under the lamp on the left as you enter the big hall on Olympus.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["weighed", "percent", "why", "watered", "named"]},
-        {"id": "percent", "text": "Find the water weight as a percentage of the dry soil weight.",
+        {"id": "percent", "text": "At the pot on Olympus, find the water weight as a percentage of the dry soil weight.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["percent", "why", "watered", "named"]},
         {"id": "why", "text": "Tell Posy why the probe read high, at the laundry pod or by radio at the pot on Olympus.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["why", "watered", "named"]},
-        {"id": "watered", "text": "Work out how many grams of water to add to the pot.",
+        {"id": "watered", "text": "At the pot on Olympus, work out how many grams of water to add.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["watered", "named"]},
-        {"id": "named", "text": "Write a name for the seedling on the tag.",
+        {"id": "named", "text": "At the pot on Olympus, write a name for the seedling on the tag.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["named"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I took a picture of the new leaves. Thank you for helping me grow peas underground."}
@@ -2667,11 +2667,11 @@
           "check": "side_stage", "quest": "sorry_bolt", "is": ["loose", "hung", "why", "worked", "tight"]},
         {"id": "hung", "text": "Hang the weight on the wrench by the swing.",
           "check": "side_stage", "quest": "sorry_bolt", "is": ["hung", "why", "worked", "tight"]},
-        {"id": "why", "text": "Read the check card and explain why the bolts came loose.",
+        {"id": "why", "text": "At the swing, read the check card and explain why the bolts came loose.",
           "check": "side_stage", "quest": "sorry_bolt", "is": ["why", "worked", "tight"]},
-        {"id": "worked", "text": "Work out how much turning force the weight gives on Mars.",
+        {"id": "worked", "text": "At the swing, work out how much turning force the weight gives on Mars.",
           "check": "side_stage", "quest": "sorry_bolt", "is": ["worked", "tight"]},
-        {"id": "tight", "text": "Reset the wrench, tighten the bolts and choose a seat.",
+        {"id": "tight", "text": "At the swing, reset the wrench, tighten the bolts and choose a seat.",
           "check": "side_stage", "quest": "sorry_bolt", "is": ["tight"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I took the long way home so I could try the swing. Thanks for fixing it!"}
@@ -2688,9 +2688,9 @@
           "check": "side_stage", "quest": "which_winter", "is": ["counted", "checked", "why", "dated", "opened"]},
         {"id": "checked", "text": "Count down to the thick storm line and check the log beside the tube.",
           "check": "side_stage", "quest": "which_winter", "is": ["checked", "why", "dated", "opened"]},
-        {"id": "why", "text": "Explain why the count puts the storm too far back.",
+        {"id": "why", "text": "At the tall tube, explain why the count puts the storm too far back.",
           "check": "side_stage", "quest": "which_winter", "is": ["why", "dated", "opened"]},
-        {"id": "dated", "text": "Work out how many winters ago the bag fell.",
+        {"id": "dated", "text": "At the tall tube, work out how many winters ago the bag fell.",
           "check": "side_stage", "quest": "which_winter", "is": ["dated", "opened"]},
         {"id": "opened", "text": "At the tall tube on the Polar Caps, ask Philippa by radio how to deliver her letter.",
           "check": "side_stage", "quest": "which_winter", "is": ["opened"]}
@@ -2707,11 +2707,11 @@
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["asked", "ran", "hours", "why", "moved", "boxed"]},
         {"id": "ran", "text": "Test a hand warmer at the glove rail west of the drill hut at the Polar Caps.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["ran", "hours", "why", "moved", "boxed"]},
-        {"id": "hours", "text": "Use the meter reading to find how many hours the warmer lasted.",
+        {"id": "hours", "text": "At the glove rail, use the meter reading to find how many hours the warmer lasted.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["hours", "why", "moved", "boxed"]},
         {"id": "why", "text": "Tell Fizz why the warmer went cold so soon, at his stand or by radio at the glove rail.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["why", "moved", "boxed"]},
-        {"id": "moved", "text": "Choose where to put the battery and check the time again.",
+        {"id": "moved", "text": "At the glove rail, choose where to put the battery and check the time again.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["moved", "boxed"]},
         {"id": "boxed", "text": "Choose a line for the new box with Fizz, at his stand or by radio at the glove rail.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["boxed"]}
@@ -2728,7 +2728,7 @@
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["asked", "tapped", "speed", "thick", "why", "mapped"]},
         {"id": "tapped", "text": "Read the tag and tap twice by Pim's flag south of the ice hatch at Frostline Base.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["tapped", "speed", "thick", "why", "mapped"]},
-        {"id": "speed", "text": "Use the echo at the drill hole to find the speed of sound in the ice.",
+        {"id": "speed", "text": "At Pim's flag, use the echo from the drill hole to find the speed of sound in the ice.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["speed", "thick", "why", "mapped"]},
         {"id": "thick", "text": "Work out how thick the ice is at Pim's flag.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["thick", "why", "mapped"]},
@@ -2749,13 +2749,13 @@
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["asked", "seen", "leaf", "why", "hours", "lit"]},
         {"id": "seen", "text": "Use the base meter under both plant lamps on the east side of Frostline Base.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["seen", "leaf", "why", "hours", "lit"]},
-        {"id": "leaf", "text": "Use Posy's plant-light meter under both lamps.",
+        {"id": "leaf", "text": "At Frostline Base, use Posy's plant-light meter under both lamps.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["leaf", "why", "hours", "lit"]},
-        {"id": "why", "text": "Explain why the two meters disagree.",
+        {"id": "why", "text": "At the Frostline plant lamps, explain why the two meters disagree.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["why", "hours", "lit"]},
-        {"id": "hours", "text": "Work out how many hours a day the pea needs under the pink lamp.",
+        {"id": "hours", "text": "At the Frostline plant lamps, work out how many hours a day the pea needs the pink one.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["hours", "lit"]},
-        {"id": "lit", "text": "Set the timer and choose a name for the pea's label.",
+        {"id": "lit", "text": "At the Frostline plant lamps, set the timer and choose a name for the pea's label.",
           "check": "side_stage", "quest": "a_lamp_for_one_pea", "is": ["lit"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew sent me a photo of the pea. I could see a new leaf when I made the picture bigger!"}
@@ -2996,7 +2996,7 @@
           "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["why", "choose", "cut", "beat", "ready", "caught", "done"]},
         {"id": "choose", "text": "Work out where Bruno is when Gus hits the drum.",
           "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["choose", "cut", "beat", "ready", "caught", "done"]},
-        {"id": "ready", "text": "Hang ropes that fit Gus's beat, or teach him a beat that fits the ropes.",
+        {"id": "ready", "text": "At the winch, cut ropes that fit Gus's beat, or teach him a beat that fits the ropes.",
           "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["ready", "caught", "done"]},
         {"id": "caught", "text": "Watch Dell fly to Bruno on the new count.",
           "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["caught", "done"]},
@@ -3015,7 +3015,7 @@
           "check": "side_stage", "quest": "fifteen_swings", "is": ["asked", "cut", "swing", "all", "why", "told", "done"]},
         {"id": "cut", "text": "Work out how long one swing of the last lantern may take.",
           "check": "side_stage", "quest": "fifteen_swings", "is": ["cut", "swing", "all", "why", "told", "done"]},
-        {"id": "swing", "text": "Cut ropes for the last and the middle lantern, and let them go.",
+        {"id": "swing", "text": "Cut the last and middle ropes at the winch, then let the lanterns go at the pole.",
           "check": "side_stage", "quest": "fifteen_swings", "is": ["swing", "all", "why", "told", "done"]},
         {"id": "all", "text": "Find the ropes that bring all three lanterns into one line.",
           "check": "side_stage", "quest": "fifteen_swings", "is": ["all", "why", "told", "done"]},
