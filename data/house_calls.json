@@ -3,7 +3,7 @@
   "model": { "every_days": 3, "hours": 1.0, "wrong_cut_pct": 15, "most_cut_pct": 45, "settle_s": 2.5, "reach_m": 2.6, "slack_m": 0.8, "pass_share": 45, "close_share": 25, "fail_share": 30 },
   "calls": [
     {
-      "id": "river_intake", "place": "river_pump", "friend": "Rick", "needs": "", "spot": [-36.5, 18.2], "face_deg": 45, "look": "pressure",
+      "id": "river_intake", "place": "river_pump", "friend": "Rick", "needs": "", "spot": [-31, 18], "face_deg": 45, "look": "pressure",
       "where": "the river pump", "title": "Intake pressure gauge", "item": "intake pressure gauge", "gauge_name": "the pressure gauge",
       "unit": "kPa", "full": 100, "mark": 2, "big_mark": 20, "step": 1, "points": [20, 50, 80, 50, 20],
       "allowed": 4.0, "ref_spec": 1.2, "holds": 0.65, "sets_within": 1.5, "pay": 320,
