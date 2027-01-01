@@ -118,14 +118,21 @@ static func height(at: Vector2, for_post: int) -> float:
 	tall *= smoothstep(2.2, 5.0, at.distance_to(Vector2(5, 4)))
 	tall += 0.85 * ridge_part(at)
 	var off: Vector2 = (at.abs() - FLOOR_HALF).max(Vector2.ZERO)
-	# The rise is lower on the camera's side, where it would stand before the view.
-	var side: float = lerpf(0.4, 1.0, smoothstep(-6.0, 6.0, at.dot(AWAY)))
-	tall += smoothstep(0.0, 5.0, off.length()) * side * (0.9 + 0.25 * sin(at.x * 0.7) * cos(at.y * 0.6))
+	if off != Vector2.ZERO:
+		# The rise is lower on the camera's side, where it would stand before the view.
+		var side: float = lerpf(0.4, 1.0, smoothstep(-6.0, 6.0, at.dot(AWAY)))
+		tall += smoothstep(0.0, 5.0, off.length()) * side * (0.9 + 0.25 * sin(at.x * 0.7) * cos(at.y * 0.6))
 	return tall + _far(at, for_post)
+
+
+## The ridge reaches no farther than this from its middle line, m.
+const RIDGE_MOST_M: float = 3.01
 
 
 ## The low ridge in the west, 0 to 1.
 static func ridge_part(at: Vector2) -> float:
+	if absf(at.x + 8.4) > RIDGE_MOST_M or absf(at.y) >= 13.0:
+		return 0.0
 	var wide: float = 2.1 + 0.9 * (exp(-pow((at.y + 4.0) / 1.6, 2.0)) + exp(-pow((at.y - 4.0) / 1.6, 2.0)))
 	var off: float = clampf(absf(at.x + 8.4) / wide, 0.0, 1.0)
 	return pow(cos(off * PI * 0.5), 2.0) * smoothstep(13.0, 7.0, absf(at.y))
