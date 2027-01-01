@@ -27,6 +27,7 @@ var dusty: bool = true
 
 var _deck_root: Node3D
 var _hint: Label
+var _near_use: NearUse
 var _clock: Label
 var _toast_left: float = 0.0
 var _built_day: int = -1
@@ -96,8 +97,7 @@ func _process(delta: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:
-		var hovered: Clickable = Clickable.hovered
-		_hint.text = hovered.hint if hovered != null and hovered.hint != "" else DeimosDepth.AMBIENT_HINT + "  " + PhobosWalker.hint_text()
+		_hint.text = _near_use.line(DeimosDepth.AMBIENT_HINT)
 	if not _seen_trip and not _asking:
 		_since_s += delta
 		if _since_s > GRACE_S:
@@ -246,8 +246,10 @@ func _build_deck(day: int) -> void:
 
 	hatch_up_click = _build_hatch_up(DeimosDepth.cell_to_world(DeimosDepth.HATCH_CELL))
 	hatch_up_click.clicked.connect(_on_hatch_up)
+	NearUse.offer(hatch_up_click, "Go up", "climb up to the Deimos hub", _in_reach.bind(DeimosDepth.cell_to_world(DeimosDepth.HATCH_CELL)))
 	wipe_click = _build_wipe_stop(DeimosDepth.cell_to_world(DeimosDepth.WIPE_CELL))
 	wipe_click.clicked.connect(_on_wipe_stop)
+	NearUse.offer(wipe_click, "Wipe", PhobosDepth.WIPE_DO, _in_reach.bind(DeimosDepth.cell_to_world(DeimosDepth.WIPE_CELL)))
 	_build_crates(day)
 
 
@@ -342,6 +344,7 @@ func _build_crates(day: int) -> void:
 		click.add_child(shape)
 		click.position = at + Vector3(0.0, 0.55, 0.0)
 		click.clicked.connect(_on_crate_clicked.bind(at, cid, kind, locked, mislabeled, day))
+		NearUse.offer(click, DeimosHub.VERB_OPEN, DeimosDepth.crate_do(kind, locked), _in_reach.bind(at))
 		group.add_child(click)
 
 		crate_nodes.append(prop)
@@ -415,12 +418,17 @@ func _build_hud() -> void:
 	ui.add_child(_hint)
 	PhoneZoom.over_world(_hint)
 	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.SIGNAL_ACTIONS))
+	_near_use = NearUse.join(self, walker, camera, _hint, func() -> bool: return _leaving)
 
 
 # --- Use ------------------------------------------------------------------------
 
+func _in_reach(at: Vector3) -> bool:
+	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= DeimosDepth.REACH_M
+
+
 func _near(at: Vector3) -> bool:
-	if Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= DeimosDepth.REACH_M:
+	if _in_reach(at):
 		return true
 	_toast(DeimosDepth.TOO_FAR_TEXT)
 	return false
