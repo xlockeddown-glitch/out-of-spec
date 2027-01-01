@@ -234,7 +234,7 @@ func _build_world() -> void:
 		kettle_room = KettleRoom.new()
 		add_child(kettle_room)
 		kettle_room.said.connect(_toast)
-		kettle_click = _clickable(Clickable.new(), KettleRoom.MIDDLE + Vector3.UP * 3.2, Vector3(1.6, 0.6, 1.6), StationProjects.row(KettleRoom.PROJECT).name, "", _near_kettle)
+		kettle_click = _clickable(Clickable.new(), KettleRoom.MIDDLE + Vector3.UP * 3.2, Vector3(1.6, 0.6, 1.6), StationProjects.row(KettleRoom.PROJECT).name, StationProjects.prompt(StationProjects.word("verb_ruin")), _near_kettle)
 		# The prompt marks the first box, up by the sign, so it never covers the gauge. The second is the floor.
 		var floor_box := CollisionShape3D.new()
 		floor_box.shape = BoxShape3D.new()
@@ -651,7 +651,8 @@ func _key_pick() -> Clickable:
 func _watch_kettle() -> void:
 	_kettle_state = StationProjects.site_state(GameState, GameState.local_player_id, StationProjects.KETTLE_ROOM)
 	var verb: String = StationProjects.site_verb(GameState, StationProjects.KETTLE_ROOM, _kettle_state)
-	kettle_click.verb = StationProjects.prompt(verb)
+	if verb != "":
+		kettle_click.verb = StationProjects.prompt(verb)
 	var live: bool = verb != "" and _near_kettle()
 	if kettle_click.enabled != live:
 		kettle_click.enabled = live

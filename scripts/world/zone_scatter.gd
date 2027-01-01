@@ -58,7 +58,7 @@ const BELT_HALF_M: float = 21.0
 ## The Belt has no density row in data/zones.json, so its grade is here; its kinds are
 ## ZoneEnvDressing's [PLACEHOLDER].
 const BELT_GRADE: int = 5
-const BELT_ROLLS: int = 2
+const BELT_ROLLS: int = 4
 ## Kept clear on the Belt deck (m) [PLACEHOLDER]: round each site and the way in, round the dock's
 ## pad (8.6 m across its rim) and hab, and to each side of the straight walk from the dock to a site.
 const BELT_SITE_CLEAR_M: float = 3.0
