@@ -365,9 +365,10 @@ func _visit(moon: String, farm: int) -> String:
 	var counts := [135, 87, 92, 103, 106] if moon == Shuttle.PHOBOS else [55, 35, 44, 36, 51]
 	if slot < 0 or raw.size() != counts[slot]:
 		return "Unexpected roll count %d." % raw.size()
-	var list := raw.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab) if moon == Shuttle.PHOBOS else raw.filter(StrayShelf.away)
+	var list := raw.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab) if moon == Shuttle.PHOBOS else raw.filter(StrayShelf.away).filter(DeimosJump.away)
 	var path := SceneSwitcher.PHOBOS_SCENE if moon == Shuttle.PHOBOS else SceneSwitcher.DEIMOS_SCENE
 	var first := []
+	list = list.filter(PhobosHub.clear_of_animal.bind(moon))
 	var baseline := []
 	for guest: bool in [false, true]:
 		FarmCommands.guest = guest

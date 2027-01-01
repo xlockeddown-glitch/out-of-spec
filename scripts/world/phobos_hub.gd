@@ -570,9 +570,7 @@ func _add_scatter() -> void:
 		list = list.filter(StrayShelf.away).filter(DeimosJump.away)
 	if ANIMALS_AT.has(_moon()):
 		_add_animal()
-		list = list.filter(func(prop: Dictionary) -> bool:
-			var off := ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin - animal.position
-			return Vector2(off.x, off.z).length() > ANIMAL_ROOM_M)
+		list = list.filter(clear_of_animal.bind(_moon()))
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The trail goes round the finds' rack, and the finds lie beside the trail.
@@ -583,6 +581,12 @@ func _add_scatter() -> void:
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 	if finds != null:
 		finds.scatter()
+
+
+## Whether a loose stone leaves the animal of that moon its room.
+static func clear_of_animal(prop: Dictionary, moon: String) -> bool:
+	var off: Vector3 = ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin - ANIMALS_AT[moon]
+	return Vector2(off.x, off.z).length() > ANIMAL_ROOM_M
 
 
 func _add_animal() -> void:
