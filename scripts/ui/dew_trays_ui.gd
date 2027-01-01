@@ -194,7 +194,7 @@ func _tilt(i: int) -> void:
 		_act.text = "Pour"
 	elif _moves.length() == CoopSession.MAX_TEXT:
 		_arrows.hide()
-		_hint.text = "That's a long trip for one drop. Give it a fresh start."
+		_hint.text = "That's too many tilts. Start over and try a shorter way."
 		_act.text = "Start over"
 	elif _row.drops.is_empty():
 		_hint.text = "Take the big drop to the bottle."

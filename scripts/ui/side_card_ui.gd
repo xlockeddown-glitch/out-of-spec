@@ -204,7 +204,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID] or TryoutCorner.PICTURES.has(quest)
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID] or TryoutCorner.PICTURES.has(quest)
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	if quest == TankQuest.ID:
@@ -320,7 +320,7 @@ func _refresh() -> void:
 	_shell.title.text = SideCase.titled(card.title, card)
 	var lines: Array = []
 	for line: String in card.get("lines", []):
-		lines.append(PlayerText.glue(line))
+		lines.append(PlayerText.glue(_spoken(line, card)))
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
@@ -506,7 +506,7 @@ func _send(action: StringName, arg: Variant) -> void:
 	_busy = false
 	# The farm's news can redraw this page before the reply arrives (always, for the host).
 	# The reply still belongs to whoever pressed, less any line the new page already says.
-	var said: String = PlayerText.glue(WellUI.said_by(answer))
+	var said: String = PlayerText.glue(_spoken(WellUI.said_by(answer), describe.call(GameState.side_state[quest].duplicate())))
 	if _again != null:
 		for line: String in _said:
 			said = said.replace(line, "") if line != "" else said
@@ -531,6 +531,10 @@ func _send(action: StringName, arg: Variant) -> void:
 		return
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	_wait_on().grab_focus()
+
+## Someone who stands in front of you is not on the radio.
+func _spoken(line: String, card: Dictionary) -> String:
+	return line.replace(" (radio):", ":") if card.get("in_person", false) else line
 
 func _wait_on() -> Button:
 	return _again if _again != null and _again.visible and not _aside else _close

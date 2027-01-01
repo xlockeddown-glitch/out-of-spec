@@ -50,6 +50,7 @@ func _act(farm: Node, guest: Node, task: Array) -> bool:
 	var who: String = net._id(guest)
 	Town.stand(farm, who, task[2])
 	var count: int = writes
+	net._see([guest])
 	var reply: Variant = net._ask(guest, task[0], [ID, task[1]])
 	var row: Dictionary = farm.side_state[ID]
 	return reply is Dictionary and reply.ok and row.by == who and row.stage == task[3] and writes == count + 1
@@ -111,6 +112,7 @@ func test_split_and_races() -> String:
 func _race(farm: Node, a: Node, b: Node, task: Array, order: String) -> String:
 	for end: Node in [a, b]:
 		Town.stand(farm, net._id(end), task[2])
+	net._see([a, b])
 	var before: float = GameClock.elapsed_days
 	var count: int = writes
 	var rewards: Array = _rewards(farm)

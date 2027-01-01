@@ -7,7 +7,7 @@ const SHAKERS: Array[String] = ["Circle Salt", "Box Spice", "Star Herb"]
 const SURPRISES: Array[String] = [
 	"A carrot looks just like Chet. Nice hat.", "A square bubble pops into eight little cubes.",
 	"The spoon rings a perfect A.", "A pet sits down to watch.", "Two peas trade places.",
-	"A noodle ties itself in a bow.", "The lid hiccups.", "A tiny cloud rains back into the pot."]
+	"A noodle ties itself in a bow.", "The lid rattles.", "A tiny cloud rains back into the pot."]
 const OFF_SCORE: int = MiningBar.OFF_SCORE
 
 var style: String
