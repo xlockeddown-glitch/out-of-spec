@@ -9,8 +9,8 @@ var job: L
 var host := Control.new()
 var board := Control.new()
 var panel: FieldPanel
-var status := ScopeTheme.label("", ScopeTheme.INK, 23)
-var result := ScopeTheme.label("", ScopeTheme.TEAL, 23)
+var status := ScopeTheme.label("", PaperTheme.INK, 23)
+var result := ScopeTheme.label("", PaperTheme.GOOD, 23)
 var close: Button
 var index := 8
 var testing := true
@@ -31,7 +31,8 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
-	panel = FieldPanel.build(host, L.VERB, 900, true)
+	panel = FieldPanel.build(host, L.VERB, 900, true, &"lamp", PaperTheme.HONEY)
+	PaperTheme.paint(panel.body, PaperTheme.HONEY)
 	panel.title.add_theme_font_size_override(&"font_size", 38)
 	panel.body.add_child(status)
 	board.focus_mode = Control.FOCUS_ALL
@@ -41,7 +42,7 @@ func _ready() -> void:
 	board.gui_input.connect(_mouse)
 	panel.body.add_child(board)
 	panel.body.add_child(result)
-	panel.body.add_child(ScopeTheme.label("Test a gap above the wire. Move down to swap a lamp. A miss counts as one touch.", ScopeTheme.INK_MUTED, 20))
+	panel.body.add_child(ScopeTheme.label("Test a gap above the wire. Move down to swap a lamp. A miss counts as one touch.", PaperTheme.MUTED, 20))
 	close = panel.close_key("Close", queue_free)
 	board.focus_exited.connect(board.queue_redraw)
 	board.focus_entered.connect(board.queue_redraw)
@@ -94,13 +95,13 @@ func _paint() -> void:
 		var at := point(i, false)
 		var wire := at - Vector2(0, 46)
 		var lit := mended or i < job.low
-		var ink := ScopeTheme.TEAL if lit else ScopeTheme.RED if i >= job.high else ScopeTheme.INK_MUTED
+		var ink := PaperTheme.GOOD if lit else PaperTheme.BAD if i >= job.high else PaperTheme.MUTED
 		if i > 0:
 			var gap := point(i, true)
 			var mark := gap_mark(i)
-			var tone := ScopeTheme.TEAL if mark > 0 else ScopeTheme.RED if mark < 0 else ScopeTheme.INK_MUTED
+			var tone := PaperTheme.GOOD if mark > 0 else PaperTheme.BAD if mark < 0 else PaperTheme.MUTED
 			board.draw_line(point(i - 1, false) - Vector2(0, 46), wire, tone, 4, true)
-			board.draw_circle(gap, 11, ScopeTheme.GLASS_DEEP)
+			board.draw_circle(gap, 11, Color.WHITE)
 			board.draw_circle(gap, 10, tone, false, 2, true)
 			if mark > 0:
 				board.draw_circle(gap, 5, tone)
@@ -110,14 +111,14 @@ func _paint() -> void:
 					board.draw_line(gap - slash, gap + slash, tone, 3)
 		board.draw_line(wire, at, ink, 3, true)
 		board.draw_rect(Rect2(at - Vector2(8, radius + 9), Vector2(16, 13)), ink)
-		board.draw_circle(at, radius, ScopeTheme.AMBER if mended else ScopeTheme.GLASS_DEEP, true, -1, true)
+		board.draw_circle(at, radius, ScopeTheme.AMBER if mended else Color.WHITE, true, -1, true)
 		board.draw_circle(at, radius, ink, false, 3, true)
-		board.draw_circle(at - Vector2(5, 5), 3, ScopeTheme.INK)
-		board.draw_string(board.get_theme_default_font(), at + Vector2(-20, radius + 22), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 40, 18, ScopeTheme.INK)
+		board.draw_circle(at - Vector2(5, 5), 3, Color.WHITE if mended else NotebookPaper.PAPER_EDGE)
+		board.draw_string(board.get_theme_default_font(), at + Vector2(-20, radius + 22), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 40, 18, PaperTheme.INK)
 	if board.has_focus() and mended and not won:
-		board.draw_rect(Rect2(Vector2.ONE * 2, board.size - Vector2.ONE * 4), ScopeTheme.AMBER, false, 4)
+		board.draw_rect(Rect2(Vector2.ONE * 2, board.size - Vector2.ONE * 4), NotebookPaper.CLOTH_DARK, false, 4)
 	elif board.has_focus() and not won:
-		board.draw_circle(point(index, testing), 17 if testing else radius + 6, ScopeTheme.AMBER, false, 4, true)
+		board.draw_circle(point(index, testing), 17 if testing else radius + 6, NotebookPaper.CLOTH_DARK, false, 4, true)
 
 func _mouse(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT or waiting or won:

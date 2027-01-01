@@ -1,0 +1,157 @@
+{
+  "_note": "Character writing for Mungo Reyes (slice 1054), one of the people met by chance underground. Age: 55. What he says about each place is in data/chance_talks.json.",
+  "id": "mungo",
+  "name": "Mungo Reyes",
+  "role": "Freight pilot",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "He has nothing to do until the cargo is ready.",
+      "price_scale": 1.0,
+      "lines": [
+        "I've been sitting in a cockpit for three weeks. It's nice to stand up.",
+        "My cabin is four steps long. I've counted it in both directions.",
+        "I always bring my own mug. The one on the ship has a hole in it.",
+        "I'm not in anybody's way here, am I? Good. I'll stay a bit longer, then."
+      ],
+      "friend_lines": [
+        "There you are! I've been saving up things to say since the last time.",
+        "You should see my ship some day. It won't take long. It's a small ship."
+      ]
+    },
+    "sunny": {
+      "label": "Sunny",
+      "icon": "!",
+      "reason": "The coffee is hot and he has company.",
+      "price_scale": 1.0,
+      "lines": [
+        "The coffee came out right this morning, so I'm having a fine day.",
+        "I got a letter from my daughter. She's passed her pilot's test!"
+      ],
+      "friend_lines": [
+        "I told my daughter about you in my last letter. She says hello.",
+        "Pull up a rock and sit down. I've got all the time in the world."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "sunny",
+      "chance": 12,
+      "strength": 20,
+      "reason": "The coffee is hot and he has company."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Passed the time with him."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_cargo",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about the cargo."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Did what they said they would."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "sunny",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody brought him something good."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A kind gift, strapped in with the mail."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "He's had enough of those, but it was kind."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "Have you been busy?",
+      "replies": {
+        "steady": "Not at all. I'm early, so I've got nothing to do until somebody else is finished."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_cargo",
+      "text": "What do you carry?",
+      "replies": {
+        "steady": "Mostly rocks one way and mail the other way. People are always happier to see me with the mail."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_lonely",
+      "text": "Does it get lonely?",
+      "replies": {
+        "steady": "It does, some nights. That's why I talk to everybody I meet on the ground. You may have noticed."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "biscuit_reed"
+    ],
+    "disliked": [
+      "dust_turnip"
+    ],
+    "dishes": {
+      "liked": {
+        "reed_porridge": "Hot porridge! I've only had cold coffee since this morning. Thank you.",
+        "five_alarm_chilli": "Now that will keep me awake on the night leg. Thank you!"
+      },
+      "neutral": "Real food! Everything on my ship comes in a tube. Thank you.",
+      "disliked": {
+        "two_berry_trifle": "It's beautiful, but it won't survive the launch. I'd better eat it here, I suppose."
+      }
+    },
+    "replies": {
+      "liked": "Biscuit reed goes very well with coffee. You're a good person to know.",
+      "neutral": "Well, thank you! I'll strap it in next to the mail.",
+      "disliked": "Thanks. I ate those for a whole winter once, but it was kind of you to bring it."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I made what you gave me last all the way out and back.",
+    "gift_disliked": "I gave it to a friend who likes them. He was very happy.",
+    "quest_done": "You did it! I told them about you at three different docks.",
+    "quest_declined": "That's fine. I can't do half the things people ask me, either.",
+    "quest_ignored": "I had to leave before I heard from you. The cargo was ready."
+  },
+  "quests": []
+}

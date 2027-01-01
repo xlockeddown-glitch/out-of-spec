@@ -8,9 +8,9 @@ extends Control
 ## key or pad press reaches the farm behind it, and the rover and the walker stand
 ## still. The pad scrolls it with the D-pad or stick.
 
-const TEAL: Color = SkillsUI.TEAL
-const TEXT: Color = SkillsUI.TEXT
-const DIM: Color = SkillsUI.DIM
+const TEAL: Color = PaperTheme.GOOD
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
 ## [PLACEHOLDER] words.
 const TITLE: String = "CONTROLS"
 ## Filled with the actions menu's key (F2) and ActionsMenuUI.CHORD_TEXT.
@@ -47,7 +47,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Walk (forward, left, back, right)", "move": [
 			&"rover_forward", &"rover_steer_left", &"rover_reverse", &"rover_steer_right"] },
 		{ "verb": "Run (tires you only in caves and other on-foot areas)", "action": &"walk_run" },
-		{ "verb": "Jump (on Phobos and Deimos)", "action": &"rover_till" },
+		{ "verb": "Jump (on the moons)", "action": &"rover_till" },
 		{ "verb": "Tether on or off (moons: flat steps, no jump)", "action": &"moon_tether" },
 	] },
 	{ "title": "FARMING", "lines": [
@@ -129,6 +129,7 @@ const VERB_WIDTH: float = 520.0
 const KEY_WIDTH: float = 150.0
 
 var _first_days: bool = false
+var _calm_s: float = 0.0
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
 var _close_button: Button
@@ -159,7 +160,8 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shell: FieldPanel = FieldPanel.build(self, TITLE, 1000.0)
+	var shell: FieldPanel = FieldPanel.build(self, TITLE, 1000.0, false, &"pad", PaperTheme.BLUE)
+	PaperTheme.paint(shell.body, PaperTheme.BLUE)
 	_chord_line = ScopeTheme.label("", DIM, 18)
 	shell.body.add_child(_chord_line)
 	_scroll = ScrollContainer.new()
@@ -178,9 +180,13 @@ func _ready() -> void:
 	shell.key(HandbookUI.TITLE, HandbookUI.open_from.bind(self))
 	shell.key(KeyBindingsUI.TITLE, KeyBindingsUI.open_from.bind(self))
 	_close_button = shell.close_key("", close)
-	_first_days = QuickStart.offer_next and not FarmCommands.guest and not QuickStart.seen()
+	# A new farm asks for the sheet from the title menu. A guest new to this farm gets it too.
+	var new_here: bool = FirstDays.is_new(GameState, GameState.local_player_id) if FarmCommands.guest else QuickStart.offer_next
+	_first_days = new_here and not QuickStart.seen()
 	QuickStart.offer_next = false
-	GameState.farm_loaded.connect(func() -> void: _first_days = false)
+	GameState.farm_loaded.connect(func() -> void:
+		if not FarmCommands.guest:
+			_first_days = false)
 	hide()
 
 
@@ -189,13 +195,31 @@ func _fit() -> void:
 	_scroll.custom_minimum_size.y = clampi(floori((size.y - CHROME_PX) / ROW_H), 4, VISIBLE_ROWS) * ROW_H
 
 
+## The sheets that open by themselves, one at a time and only on foot with nothing else open: a
+## guest's welcome to this farm, then the first-days sheet.
+func _offer_sheets(delta: float) -> void:
+	var welcome: bool = GuestWelcome.due()
+	if not welcome and not _first_days:
+		return
+	if RoverController.input_blocked or not CoopWalkers.on_foot() or SceneSwitcher.swap_pending() \
+			or get_tree().paused or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree()):
+		_calm_s = 0.0
+		return
+	if welcome:
+		# The farm is already busy when a guest comes: wait until they let go of everything.
+		_calm_s = 0.0 if Pads.is_anything_down() else _calm_s + delta
+		if _calm_s >= GuestWelcome.CALM_S:
+			_calm_s = 0.0
+			GuestWelcome.welcome(self)
+		return
+	_first_days = false
+	if not QuickStart.seen():
+		QuickStart.open_from(self, true)
+
+
 ## The D-pad, the stick and the arrow keys scroll it smoothly while held.
 func _process(delta: float) -> void:
-	if _first_days and not RoverController.input_blocked and CoopWalkers.on_foot() and not SceneSwitcher.swap_pending() \
-			and not get_tree().paused and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()):
-		_first_days = false
-		if not QuickStart.seen():
-			QuickStart.open_from(self, true)
+	_offer_sheets(delta)
 	if not visible:
 		return
 	if Controls.shown_pad() != _pad_bright:
@@ -397,8 +421,7 @@ func _refresh() -> void:
 	_cells.clear()
 	_rows.add_child(_line("", "KEY", "PAD", DIM, 16))
 	for group: Dictionary in GROUPS:
-		var title: Label = _cell(group["title"], TEAL, 20)
-		title.custom_minimum_size.y = ROW_H
+		var title: Label = _title(group["title"])
 		_rows.add_child(title)
 		for entry: Dictionary in group["lines"]:
 			_rows.add_child(_line(entry["verb"], key_text(entry), pad_text(entry), TEXT, 18))
@@ -408,8 +431,7 @@ func _refresh() -> void:
 			if entry.get("action") == &"interact" and group.title == "DRIVING":
 				_rows.add_child(_line("Pick a farm tool (or click its slot)", FarmToolbar.pick_hint(1, 6), "RS left or right", TEXT, 18))
 				_rows.add_child(_line("Use the tool when there is no prompt", key_text(entry), pad_text(entry), TEXT, 18))
-	var terms_title: Label = _cell(TERMS_TITLE, TEAL, 20)
-	terms_title.custom_minimum_size.y = ROW_H
+	var terms_title: Label = _title(TERMS_TITLE)
 	_rows.add_child(terms_title)
 	for term: String in terms():
 		var label: Label = _cell("    " + term, TEXT, 18)
@@ -458,6 +480,20 @@ func _keep_in_column(label: Label, width: float) -> void:
 	var tall: float = label.get_theme_font(&"font").get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(width, maxi(1, ceili(tall / ROW_H)) * ROW_H)
+
+
+## A group's name, hand-lettered, as tall as any other row.
+func _title(text: String) -> Label:
+	var label: Label = _cell(text, PaperTheme.TITLE_INK, 24)
+	# The hand's own line is 34 high at this size: less room above and below makes it a row's 30.
+	var hand := FontVariation.new()
+	hand.base_font = NotebookUI.hand_font()
+	hand.variation_embolden = 0.5
+	hand.set_spacing(TextServer.SPACING_TOP, -2)
+	hand.set_spacing(TextServer.SPACING_BOTTOM, -2)
+	label.add_theme_font_override(&"font", hand)
+	label.custom_minimum_size.y = ROW_H
+	return label
 
 
 ## One line of text, centred in its row, not wrapped (_keep_in_column wraps the ones in a column).

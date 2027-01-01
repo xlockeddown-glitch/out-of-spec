@@ -357,12 +357,14 @@ class ClimateStrip extends Control:
 
 	func _draw() -> void:
 		var font: Font = get_theme_default_font()
+		var font_px: int = PhoneZoom.drawn(self, FONT_PX)
+		var row_px: float = ROW_PX + font_px - FONT_PX
 		for i: int in bands.size():
-			var y: float = i * ROW_PX
+			var y: float = (i + 1) * row_px - ROW_PX
 			_bar(bands[i], y + 13.0, 4.0, PARENT)
 			var at: float = x_of(bands[i][0]) + 4.0
-			draw_string(font, Vector2(at, y + 11.0), str(names[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_PX, PARENT.lightened(0.35))
-		var top: float = bands.size() * ROW_PX + 8.0
+			draw_string(font, Vector2(at, y + 11.0), str(names[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, PARENT.lightened(0.35))
+		var top: float = bands.size() * row_px + 8.0
 		var tall: float = size.y - top - 4.0
 		draw_rect(Rect2(0.0, top, size.x, tall), TRACK)
 		_bar(band, top, tall, AMBER)

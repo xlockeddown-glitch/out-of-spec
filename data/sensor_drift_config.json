@@ -151,7 +151,8 @@
       "certificate_uncertainty": 0.02,
       "certificate_k": 2,
       "initial_interval_days": 30,
-      "_note": "Tier 0 angle standard (Ryan, 2026-11-22). Name picked by Ryan 2026-11-22 (no trademark search yet); every number here is a game placeholder, not from a datasheet. spec_confidence_pct null = no stated confidence, so the spec is rectangular (half-width / √3)."
+      "first_due_day": 20,
+      "_note": "first_due_day [PLACEHOLDER]: a new farm's first certificates run out on three different pod days (slice 1140). Tier 0 angle standard (Ryan, 2026-11-22). Name picked by Ryan 2026-11-22 (no trademark search yet); every number here is a game placeholder, not from a datasheet. spec_confidence_pct null = no stated confidence, so the spec is rectangular (half-width / √3)."
     },
     "humidity_generator": {
       "role": "standard",
@@ -164,7 +165,8 @@
       "certificate_uncertainty": 0.3,
       "certificate_k": 2,
       "initial_interval_days": 30,
-      "_note": "Tier 0 humidity standard, two-pressure generator class (Ryan, 2026-11-22). Name picked by Ryan 2026-11-22 (no trademark search yet); every number here is a game placeholder, not from a datasheet."
+      "first_due_day": 30,
+      "_note": "first_due_day [PLACEHOLDER]: a new farm's first certificates run out on three different pod days (slice 1140). Tier 0 humidity standard, two-pressure generator class (Ryan, 2026-11-22). Name picked by Ryan 2026-11-22 (no trademark search yet); every number here is a game placeholder, not from a datasheet."
     },
     "field_meter_dc": {
       "role": "standard",
@@ -323,7 +325,8 @@
       "certificate_uncertainty": 0.3,
       "certificate_k": 2,
       "initial_interval_days": 30,
-      "_note": "Tier 0 reference for the soil probe: soil samples weighed wet, oven-dried and weighed again (the gravimetric method), with a certified balance. Agent's proposal, not yet Ryan's; no maker name. Every number is [PLACEHOLDER]; drift takes it to its MPE in about 60 days like the other Tier 0 standards."
+      "first_due_day": 25,
+      "_note": "first_due_day [PLACEHOLDER]: a new farm's first certificates run out on three different pod days (slice 1140). Tier 0 reference for the soil probe: soil samples weighed wet, oven-dried and weighed again (the gravimetric method), with a certified balance. Agent's proposal, not yet Ryan's; no maker name. Every number is [PLACEHOLDER]; drift takes it to its MPE in about 60 days like the other Tier 0 standards."
     },
     "field_hanging_scale": {
       "first_grade": true,

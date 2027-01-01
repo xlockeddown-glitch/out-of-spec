@@ -184,6 +184,11 @@ func _build_stones() -> void:
 	add_child(stones)
 
 
+## The height of the ground under a place.
+func ground_y(at: Vector3) -> float:
+	return OwnMoonGround.height(_rock, Vector2(at.x, at.z))
+
+
 static func _is_free(at: Vector2) -> bool:
 	for spot: String in OwnMoonGround.LEVELS:
 		if at.distance_to(OwnMoonGround.LEVELS[spot][0]) < float(OwnMoonGround.LEVELS[spot][1]) + 1.6:

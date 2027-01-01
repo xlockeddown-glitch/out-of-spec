@@ -87,6 +87,10 @@ static func _turn_to_today(table: Dictionary) -> void:
 	_wait_runs = false
 	_waiting.clear()
 	_slow = day >= int(table.first_day) and day <= int(table.last_day)
+	# A guest who is new to an older farm gets quiet mornings too, from the one after they came.
+	var me: String = GameState.local_player_id
+	if FirstDays.is_newcomer(GameState, me) and day > GameState.action_count(FirstDays.JOINED, me):
+		_slow = true
 
 
 ## A guest can get the morning's lines late, with its clock already past the wake-up minutes. They still

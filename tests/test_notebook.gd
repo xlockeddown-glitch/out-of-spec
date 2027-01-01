@@ -730,7 +730,7 @@ func _find_all(farm: Node, player: String) -> void:
 	farm.stray_cases = {"total": 40, "players": {player: {"day": 20, "mask": 3, "opened": 40, "clean": 12}}}
 	farm.bottle_post = {"total": 3, "readers": {player: PackedInt32Array([0, 1, 2])}}
 	farm.false_weights = FalseWeight.record({}, player, 0, 0, "neat")
-	for kind: String in DriftFinds.kinds(Shuttle.BELT):
+	for kind: String in DriftFinds.kinds(Shuttle.BELT) + DriftFinds.kinds(Shuttle.OUTER_MOONS) + DriftFinds.kinds(Shuttle.HULLABALOO):
 		farm.action_counts.get_or_add(player, {})[DriftFinds.SOURCE + kind] = {"count": 1, "xp": 0}
 	farm.suit_rows[player] = SuitPatches.record({}, 0, 0, true)
 	farm.suits_mended = 1

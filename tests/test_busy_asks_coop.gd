@@ -18,7 +18,7 @@ func test_the_live_ask_names_the_player_and_an_old_ask_stays_out_of_replay() -> 
 		copy.phone_message.connect(func(line: String) -> void: heard.append(line))
 		QuestEngine._update_dailies(farm, [hens], [HOST], true)
 		QuestEngine._update_dailies(farm, [hello], [who], true)
-		var mine: String = "Today's ask: %s, leave feed for the hens." % CoopUI.player_name(HOST, farm)
+		var mine: String = "Today's ask: %s, leave feed for the hens west of the plot." % CoopUI.player_name(HOST, farm)
 		var theirs: String = "Today's ask: Fern, talk to two different people today."
 		if not _synced(farm, copy, who):
 			return "The asks did not sync."
@@ -54,7 +54,7 @@ func test_same_shared_chore_names_both_players() -> String:
 		farm.feed_animals("dome_hen", HOST)
 		QuestEngine._update_dailies(farm, asks, both, false)
 		for player: String in both:
-			var text: String = "Today's ask: %s, leave feed for the hens." % CoopUI.player_name(player, farm)
+			var text: String = "Today's ask: %s, leave feed for the hens west of the plot." % CoopUI.player_name(player, farm)
 			if not "\n".join(copy.phone_log).contains(text) or not QuestEngine.daily_done(farm, player):
 				return "The shared chore missed " + player
 		return "")

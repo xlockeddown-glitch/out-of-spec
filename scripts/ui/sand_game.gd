@@ -8,7 +8,7 @@ const FLAG := preload("res://assets/sounds/sand_flag.wav")
 var sound := AudioStreamPlayer.new()
 var page := Control.new()
 var shell: FieldPanel
-var message := ScopeTheme.label("", ScopeTheme.INK, 22)
+var message := ScopeTheme.label("", PaperTheme.INK, 22)
 var meter := Control.new()
 var buttons: Array[Button] = []
 var close: Button
@@ -38,7 +38,8 @@ func _ready() -> void:
 	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	page.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(page)
-	shell = FieldPanel.build(page, "Sand castles", 680, true)
+	shell = FieldPanel.build(page, "Sand castles", 680, true, &"castle", PaperTheme.HONEY)
+	PaperTheme.paint(shell.body, PaperTheme.HONEY)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shell.body.add_child(message)
 	meter.custom_minimum_size.y = 88
@@ -265,17 +266,19 @@ func _draw() -> void:
 		for i: int in 6:
 			var origin := Vector2(w * (i + 0.5) / 6 - 21, 20)
 			if flag == i:
-				meter.draw_rect(Rect2(origin - Vector2(14, 10), Vector2(73, 67)), ScopeTheme.INK, false, 3)
+				meter.draw_rect(Rect2(origin - Vector2(14, 10), Vector2(73, 67)), PaperTheme.INK, false, 3)
 			var cloth := PackedVector2Array()
 			for p: Vector2 in Art.outline(i):
 				cloth.append(origin + p * 45 + Vector2(0, 22.5))
 			meter.draw_colored_polygon(cloth, Art.COLORS[i])
+			cloth.append(cloth[0])
+			meter.draw_polyline(cloth, PaperTheme.INK, 2, true)
 		return
-	meter.draw_rect(Rect2(0, 20, w, 48), ScopeTheme.GLASS_CARD)
-	meter.draw_rect(Rect2(w * (0.6 - width), 20, w * width * 2, 48), ScopeTheme.TEAL)
-	meter.draw_rect(Rect2(0, 38, w * fill, 12), ScopeTheme.AMBER)
+	meter.draw_rect(Rect2(0, 20, w, 48), Color.WHITE)
+	meter.draw_rect(Rect2(w * (0.6 - width), 20, w * width * 2, 48), PaperTheme.GREEN)
+	meter.draw_rect(Rect2(0, 38, w * fill, 12), ScopeTheme.GOLD)
 	for pos: float in [0.6 - width, 0.6 + width, fill]:
-		meter.draw_line(Vector2(w * pos, 10), Vector2(w * pos, 78), ScopeTheme.INK, 4)
+		meter.draw_line(Vector2(w * pos, 10), Vector2(w * pos, 78), PaperTheme.INK, 4)
 
 
 func _unhandled_input(event: InputEvent) -> void:

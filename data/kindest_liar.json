@@ -40,8 +40,8 @@
   "owned": "Ballast puts down the polishing cloth.",
   "ballast_owns": "BALLAST: I divide by %s. Every morning. The eye is good to ± %s m, and I write ± %s m, because it looks so much calmer.",
   "ballast_why": "BALLAST: Big numbers kept Nana Bea up at night. So I made them small, and she slept, and I was very proud.",
-  "ballast_ask": "BALLAST: The captain plans by my log, so she must be told. Would you tell her? Or may I do it myself in the morning? I should like to practise first.",
-  "morning_practise": "BALLAST: Thank you. I shall practise on the crates tonight. They don't give much away.",
+  "ballast_ask": "BALLAST: The captain plans by my log, so she must be told. Would you tell her? Or may I do it myself in the morning? I should like to practice first.",
+  "morning_practise": "BALLAST: Thank you. I shall practice on the crates tonight. They don't give much away.",
   "chosen_now": "You tell the captain. She takes it kindly.",
   "chosen_morning": "Ballast will tell the captain itself, first thing in the morning.",
   "now_ballast": "BALLAST: You told her. I hid behind the crate at first. Then I came out and stood in front of it, and I count that as progress.",
@@ -82,7 +82,7 @@
   "ui_now": "Tell Ondine now. She has the true log today.",
   "ui_morning": "Let Ballast tell her itself, in the morning. That takes a day.",
   "ui_choice_note": "Either way is fine.",
-  "ui_waiting": "Ballast is practising on the crates. It tells the captain at first light.",
+  "ui_waiting": "Ballast is practicing on the crates. It tells the captain at first light.",
   "ui_stays_now": "Pinned up beside the ship: the page, put right in the captain's pencil.",
   "ui_stays_morning": "Beside the ship: Ballast's own chalk board, and Pim's wool rosette."
 }

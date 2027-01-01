@@ -266,7 +266,8 @@ func _check_walk(hub: MoonHub) -> String:
 		return "Check all deck layouts and solids."
 	var spots := hub._spots().values() + [Camp.position(Q.ZONE), MoonHub.SHELTER_AT, SuitPatches.AT, FrostlineClock.AT, GlowQuest.AT]
 	for click: Clickable in hub.find_children("*", "Clickable", true, false):
-		if click != hub.ice_click:
+		# A bubble is somewhere else every day; test_ice_bubbles.gd keeps it out of this one's own reach.
+		if click != hub.ice_click and not click.name.begins_with("LumpClick"):
 			spots.append(hub.to_local(click.global_position))
 	for goal: Vector3 in spots:
 		goal.y = 0
@@ -355,3 +356,28 @@ func _page_at(size: Vector2i) -> String:
 	Controls.last_device = held[3]
 	GameState.player_places = held[4]
 	return why + SaveGame.restore(saved)
+
+
+## The steps say "Tell Pim", so he takes both answers at the ship and not only by radio.
+func test_pim_hears_both_answers_at_the_ship() -> String:
+	return _solo(func(farm: Node) -> String:
+		if not _read(farm):
+			return "Could not tap the ice."
+		var ship: Vector3 = ClaimPatch.ground(SecondCase.spot("pim"))
+		for answer: float in [Q.speed(), Q.thickness()]:
+			_stand(farm, HOST)
+			if not farm.side_answer(ID, answer).ok:
+				return "Could not work out %s." % answer
+		_home(farm, ship + Vector3(9.0, 0.0, 9.0))
+		if farm.side_answer(ID, Q.BOTH).ok:
+			return "Told Pim from too far away."
+		_home(farm, ship)
+		var card: Dictionary = Q.card(farm.side_state[ID], false)
+		if not card.in_person or not card.cost or not farm.side_answer(ID, Q.BOTH).ok:
+			return "Pim would not hear why."
+		return "" if farm.side_choose(ID, Q.PICKS[0]).ok else "Pim would not take the picture.")
+
+func _home(farm: Node, at: Vector3) -> void:
+	farm.player_places[HOST] = [ZonePresence.FARM, 0]
+	farm._walkers().on_moon.erase(HOST)
+	farm._walkers().stand(HOST, at)

@@ -343,6 +343,43 @@ func test_lists_real_destinations_and_player_facing_text() -> String:
 	return "\n".join(problems)
 
 
+## A place is found by its name first. Its picture and color help, so no two places share both.
+func test_each_place_has_its_own_picture_and_words_that_can_be_read() -> String:
+	var held: Dictionary = _snap()
+	var ids: Array[String] = []
+	ids.assign(ZoneData.ids().map(func(id: StringName) -> String: return String(id)))
+	_setup_dome_day(ids, 5)
+	var problems: Array[String] = []
+	var ui := _open_ui()
+	var seen: Array = []
+	for place: Dictionary in ui._shown:
+		var look: Array = FastTravelUI.PICTURES.get(place["id"], [])
+		if look.is_empty() or look in seen:
+			problems.append("%s needs a picture and color of its own." % place["name"])
+			continue
+		seen.append(look)
+		var strip: Color = PaperTheme.pastel_box(look[1]).bg_color
+		var row := ui._rows.get_child(seen.size() - 1)
+		if not (row.get_child(0) as Node).get_children().any(func(one: Node) -> bool: return one is PaperSticker):
+			problems.append("%s shows no picture." % place["name"])
+		if _contrast((row.get_child(0) as Label).get_theme_color(&"font_color"), strip) < 4.5:
+			problems.append("%s is hard to read on its strip." % place["name"])
+	for box: Node in ui.find_children("*", "PanelContainer", true, false):
+		if box.get_child_count() == 1 and box.get_child(0) is Label:
+			var words := box.get_child(0) as Label
+			if _contrast(words.get_theme_color(&"font_color"), ((box as Control).get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color) < 4.5:
+				problems.append("'%s' is hard to read." % words.text)
+	_free_ui(ui)
+	_restore(held)
+	return "\n".join(problems)
+
+
+func _contrast(ink: Color, background: Color) -> float:
+	var a: float = ink.srgb_to_linear().get_luminance() + 0.05
+	var b: float = background.srgb_to_linear().get_luminance() + 0.05
+	return maxf(a, b) / minf(a, b)
+
+
 func test_travel_direct_destination_updates_state_and_scene() -> String:
 	var held: Dictionary = _snap()
 	_setup_dome_day([ZONE_TUBES], 5)
@@ -764,6 +801,33 @@ func test_coop_guest_timeout_without_rover_zone_sync_clears_wait_and_shows_no_zo
 		ui._status.text = ""
 		if not _same(_snap(), before) or _tree().current_scene != scene_before or SceneSwitcher.is_busy():
 			problems.append("A timed-out guest trip must change no local state and start no swap: %s" % _diff(before, _snap()))
+	_free_ui(ui)
+	_restore(held)
+	return "\n".join(problems)
+
+
+## A guest hears no day_started, only the host's time (slice 1028). The row used to keep yesterday's offer, so
+## Book asked for another day than it showed.
+func test_a_guests_sitter_row_follows_the_hosts_midnight() -> String:
+	var held: Dictionary = _snap()
+	_setup_dome_day([ZONE_TUBES])
+	FarmCommands.guest = true
+	var ui := _open_ui()
+	var problems: Array[String] = []
+	GameClock.elapsed_days += 1.0
+	GameClock.guest_time_shown.emit()
+	var offer: String = LabSitter.days_text(LabSitter.new_booking(ui._sitter_day()))
+	if not ui._sitter_label.text.contains(offer):
+		problems.append("After midnight the row should offer %s: '%s'" % [offer, ui._sitter_label.text])
+	# Her last day has begun, so there is nothing left to cancel.
+	GameState.lab_sitter = LabSitter.new_booking(ui._sitter_day())
+	ui._refresh_sitter()
+	if ui._cancel_button.disabled:
+		problems.append("A day that has not begun can be cancelled")
+	GameClock.elapsed_days += 1.0
+	GameClock.guest_time_shown.emit()
+	if not ui._cancel_button.disabled:
+		problems.append("A day that has begun can't be cancelled, so the button should be grey")
 	_free_ui(ui)
 	_restore(held)
 	return "\n".join(problems)

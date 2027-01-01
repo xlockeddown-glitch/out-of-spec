@@ -67,6 +67,8 @@ var rope_click: Clickable
 var slab_click: Clickable
 var hook_click: Inspectable
 var desk_click: Clickable
+## Somebody to talk to on some days (slices 1054 and 1081).
+var chance_person: ChancePerson
 
 var _hint: Label
 var _clock: Label
@@ -91,6 +93,9 @@ func _ready() -> void:
 	_build_world()
 	_build_walker()
 	_build_hud()
+	if _moon() in FarTalks.PLACES:
+		chance_person = ChancePerson.new(_moon())
+		add_child(chance_person)
 	# Used up even with no pad to land on (a belt claim and a moon's cave are built on this
 	# scene), so no later hub shows a landing for it.
 	var inbound: bool = SceneSwitcher.take_flight_inbound()
@@ -154,7 +159,7 @@ func _nearby_pick() -> Clickable:
 	if slab_click != null and Clickable.hovered in [null, slab_click] and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and slab_near():
 		return slab_click
-	return null
+	return chance_person.pick() if chance_person != null else null
 
 
 func slab_near() -> bool:
@@ -497,6 +502,7 @@ func _build_hud() -> void:
 	_clock.position = Vector2(16.0, 12.0)
 	_clock.add_theme_font_size_override(&"font_size", 22)
 	ui.add_child(_clock)
+	PhoneZoom.over_world(_clock)
 	_hint = Label.new()
 	_hint.name = "HintLabel"
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -507,6 +513,7 @@ func _build_hud() -> void:
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(_hint)
+	PhoneZoom.over_world(_hint)
 	# The two underground scenes also build this HUD, but have no hub console.
 	if console_click != null:
 		_pad_pointer = DomePadPointer.new()
@@ -514,6 +521,8 @@ func _build_hud() -> void:
 		add_child(_pad_pointer)
 		_verb_prompt = VerbPrompt.new()
 		_verb_prompt.floor_px = -_hint.offset_top
+		# Two lines of larger words reach higher.
+		_hint.resized.connect(func() -> void: _verb_prompt.floor_px = maxf(-_hint.offset_top, _hint.size.y) if PhoneZoom.is_small() else -_hint.offset_top)
 		ui.add_child(_verb_prompt)
 	ui.add_child(SkillsUI.new())
 	ui.add_child(TagOutUI.new())

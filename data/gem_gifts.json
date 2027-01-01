@@ -119,6 +119,48 @@
         "emberheart": "It looks hot and it isn't! I've been told I can't have fire at my bench, but nobody said anything about this."
       },
       "neutral": "It's so shiny! I'll put it somewhere safe, and I'll write down where."
+    },
+    "ilse": {
+      "liked": {
+        "watermelon_tourmaline": "It's pink in the middle and green outside! My class will never believe this one. Thank you.",
+        "peridot": "What a clear green. I'll let everybody hold it up to the window."
+      },
+      "neutral": "Thank you! I'll give it a label of its own, with your name on it."
+    },
+    "noor": {
+      "liked": {
+        "emberheart": "It looks warm! I know it isn't, but I'm going to hold it all the same.",
+        "frostlight": "It looks like the ice I work with, except this won't melt in my pocket. Thank you."
+      },
+      "neutral": "It's beautiful. I'll wrap it in a hat so it doesn't get scratched."
+    },
+    "mungo": {
+      "liked": {
+        "alexandrite": "It was green a moment ago, and now it's red! I'm putting it next to my seat.",
+        "ringlight": "It reminds me of the view on the long run. Thank you. I'll look after it."
+      },
+      "neutral": "For me? Thank you. I'll send a picture of it to my daughter."
+    },
+    "winifred": {
+      "liked": {
+        "ruby": "It matches my coat! I'll have it put on a pin, and my sister can be jealous of it.",
+        "cats_eye": "It's got a bright line down the middle, like a landing strip. I'll keep it by the controls."
+      },
+      "neutral": "Goodness, that's pretty. I'm more used to delivering these than getting one. Thank you, dear."
+    },
+    "alf": {
+      "liked": {
+        "emerald": "It's as green as the button for the ground floor! I pressed that one more than any other. Thank you.",
+        "dustrose": "It's the same pink as the sky in the evening down on Mars. I'll send it to my daughter."
+      },
+      "neutral": "Well, look at that. I'll carry it with me, and then it'll have been around a moon, too."
+    },
+    "imogen": {
+      "liked": {
+        "opal": "It's every color at once! I'm going to be looking at this all night. Thank you!",
+        "alexandrite": "It was green a second ago, and now it's red. That's cheating, and I love it."
+      },
+      "neutral": "Oh, that's a lovely color. I'm going to try to mix it. I'll get close, I think."
     }
   }
 }

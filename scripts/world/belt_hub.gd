@@ -37,6 +37,8 @@ const GANTRY_OFFSET := Vector3(-7.2, 2.0, 0.0)
 const DOCK_ARRIVE_AT := Vector3(-9.0, 0.0, 5.0)
 ## The outpost hab's middle.
 const HAB_AT := Vector3(10.0, 0.0, -12.0)
+## The middle of the station cat's warm pipes, which come out of the hab's side.
+const CAT_AT := Vector3(15.0, 0.0, -13.0)
 ## The deck's half width (m): the rim stands here so nobody walks off the rock.
 const HALF_M: float = 25.0
 
@@ -77,8 +79,9 @@ const SIGN_CLAIMS: String = "CLAIMS"
 const SIGN_BENCH: String = "BALANCE AND SCALE"
 
 var table_click: Clickable
-## The dusty lumps that float around here, and the rack for them. Only the belt has them so far.
+## The day's small finds around here, and the rack for them: dusty lumps, or ice bubbles at Frostline.
 var drift: DriftField
+var cat: StationCat
 var camp_click: Clickable
 var dock_click: Clickable
 ## The shop's gear clicks by gear id (their hints say what is owned).
@@ -225,14 +228,20 @@ func _build_world() -> void:
 		table_click = _clickable(Clickable.new(), FalseWeight.TABLE + Vector3.UP*1.3, Vector3(2.3,2.5,2.3), verb, verb, _near_table)
 		table_click.enabled = false
 		table_click.clicked.connect(_open_table)
-		drift = DriftField.new(self, BELT, RACK_AT)
-		drift.settle()
+		cat = StationCat.new(self, "station_cat", CAT_AT)
+		cat.settle(Vector3(1.3, 2.4, 2.2))
+	drift = _small_finds()
+	drift.settle()
 	# Small clutter with no collision (ZoneScatter); the Outer Moons deck, built from this one, gets none.
 	var clutter: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if not clutter.is_empty():
 		ZoneScatter.build_scatter(self, clutter, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
+	if _moon() == BELT:
+		chance_person = ChancePerson.new(BELT)
+		add_child(chance_person)
+	drift.scatter()
 
 
 ## Props only a hub built from this one has. Called before the trail is laid, so the dashes go round them.
@@ -533,30 +542,53 @@ func _on_console() -> void:
 		_toast(problem if problem != "" else Shuttle.text("recovery_called_text"))
 
 
-## The drifting lumps and their rack, next to what the other hubs have.
+## While one plays with the cat, the words hang over its head.
+func _update_verb_prompt(pick: Clickable) -> void:
+	super(pick)
+	if cat != null and pick == cat.pull_click and _verb_prompt.visible:
+		_verb_prompt.point_at(camera.unproject_position(cat.words_at()), pick.verb)
+
+
+## The cat, whoever is here to talk to, and the drifting lumps and their rack, next to what the other hubs have.
 func _nearby_pick() -> Clickable:
-	var pick: Clickable = super()
+	var pick: Clickable = cat.pick() if cat != null else null
+	if pick == null:
+		pick = super()
 	return pick if pick != null or drift == null else drift.pick()
+
+
+func _small_finds() -> DriftField:
+	return DriftField.new(self, BELT, RACK_AT)
 
 
 ## Says of a spot (Vector2) whether a lump may float there: nothing stands there, and it is not in a pit.
 func free_ground() -> Callable:
-	# What stands here as (x, z, how far to stay away).
+	var full := _standing()
+	return func(at: Vector2) -> bool:
+		return full.all(func(thing: Vector3) -> bool: return at.distance_to(Vector2(thing.x, thing.y)) >= thing.z)
+
+
+## What stands here as (x, z, how far to stay away).
+func _standing() -> Array[Vector3]:
 	var full: Array[Vector3] = []
 	var keep := func(at: Vector3, away: float) -> void: full.append(Vector3(at.x, at.z, away))
 	for spot: String in BELT_SPOTS:
 		keep.call(BELT_SPOTS[spot], 8.0 if spot == "Dock" else 3.2)
-	keep.call(RACK_AT, 3.2)
 	keep.call(BELT_SPOTS["Dock"] + GANTRY_OFFSET, 5.0)
 	keep.call(Camp.position(_moon()), 4.5)
-	keep.call(FalseWeight.TABLE, 4.2)
-	keep.call(FalseWeight.TABLE + Vector3(-2.8, 0, 2.8), 3.6) # its stand
 	for side: float in [-2.6, 2.6]: # the long shop counter
 		keep.call(BELT_SPOTS["Shop"] + Vector3(side, 0, 0), 3.2)
+	if _moon() == BELT:
+		for spot: Array in ChanceTalk.value("places/%s/cells" % BELT, []):
+			keep.call(Vector3(spot[0], 0, spot[1]), 3.2)
+		keep.call(RACK_AT, 3.2)
+		keep.call(CAT_AT, 3.6)
+		keep.call(FalseWeight.TABLE, 4.2)
+		keep.call(FalseWeight.TABLE + Vector3(-2.8, 0, 2.8), 3.6) # its stand
+		keep.call(FalseWeight.TABLE + Vector3(-5.0, 0, 0.5), 3.0)
 	keep.call(HAB_AT, 6.5)
 	# The camera looks from the south-east, so the ground behind a tall thing is out of sight.
 	keep.call(HAB_AT + Vector3(-3.5, 0, -3.5), 6.5)
-	keep.call(FalseWeight.TABLE + Vector3(-5.0, 0, 0.5), 3.0)
 	for prop: Array in DRESS_PROPS:
 		keep.call(Vector3(prop[1], 0, prop[2]), 3.0)
 	var pits := MoonPlans.craters(_moon(), GameState.world_seed)
@@ -564,8 +596,7 @@ func free_ground() -> Callable:
 		full.append(Vector3(pit.x, pit.y, pit.z + MoonPlans.RIM_REACH_M + 0.8))
 	for rock: Dictionary in deck_rocks(pits):
 		keep.call(rock.at, rock.wide * 0.5 + 1.2)
-	return func(at: Vector2) -> bool:
-		return full.all(func(thing: Vector3) -> bool: return at.distance_to(Vector2(thing.x, thing.y)) >= thing.z)
+	return full
 
 
 func _near_table() -> bool:

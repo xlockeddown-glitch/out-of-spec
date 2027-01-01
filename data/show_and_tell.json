@@ -254,5 +254,95 @@
       "colony:ladder": "Somebody itemized a ladder! Now that's a page I could frame.",
       "tarantulas:banded_regolith_runner": "Neat stripes, evenly spaced. It could keep a ledger."
     }
+  },
+  "ilse": {
+    "fish": "May I tell my class about it? They'll want to know what it eats.",
+    "animals": "How sweet! We have a class snail, but this is better.",
+    "colony": "We could make one of those at school. I'd better bring extra glue.",
+    "tarantulas": "You gave it eight legs, which is right. I've had that argument with a seven-year-old.",
+    "remember": "You showed me that one before, and I'm happy to see it again.",
+    "favorite": "colony:rock",
+    "reply": "You kept a page about a rock! I'm so pleased. Most people walk straight past them.",
+    "things": {
+      "fish:channel_catfish": "Look at those whiskers! Somebody in my class will draw it with a hat.",
+      "animals:mine_hen": "I think I met her! She walked right through my sorted pile.",
+      "colony:glue": "We get through a great deal of this at school.",
+      "tarantulas:crystal_weaver": "It's a spider that sparkles. I can already hear the questions."
+    }
+  },
+  "noor": {
+    "fish": "I'm glad it likes the cold water more than I do.",
+    "animals": "Is it warm? I'd like to borrow it for an hour.",
+    "colony": "That's a nice thing to come home to after a day in the ice.",
+    "tarantulas": "It has eight feet. I couldn't keep that many warm.",
+    "remember": "I remember this one. I told my brother about it.",
+    "favorite": "colony:socks",
+    "reply": "Somebody made a whole list for socks! Finally, a person who understands me.",
+    "things": {
+      "fish:clear_icefish": "You can see right through it. It looks as cold as I feel.",
+      "animals:aquifer_rabbits": "I've seen those two! They don't mind me filling bottles next to them.",
+      "colony:soup": "Hot soup for everybody. I'd have been first in line.",
+      "tarantulas:curlyhair": "It's wearing its own sweater. I'm jealous."
+    }
+  },
+  "mungo": {
+    "fish": "That's a good one. I only see fish in tins these days.",
+    "animals": "I'd love one on the ship, but it would float around and be sick.",
+    "colony": "My cabin could use one of those. I'd have to take the chair out first.",
+    "tarantulas": "I've carried a few crates of those. I don't open them.",
+    "remember": "You showed me that one before. I liked it then, too.",
+    "favorite": "tarantulas:tin_can_drifter",
+    "reply": "It lives in a can and drifts around in space! That one and I have a lot in common.",
+    "things": {
+      "fish:two_moon_loach": "I've flown past both moons, and I never once saw a fish.",
+      "animals:lookout": "It stands there looking out all day. That's my job too, only I get paid.",
+      "colony:bread": "I can nearly smell it. Everything smells of engine on my ship.",
+      "tarantulas:orbital_silk_spinner": "If it can hang a web up there, it's a better pilot than I am."
+    }
+  },
+  "winifred": {
+    "fish": "I had to deliver a live one of those once. I flew very gently.",
+    "animals": "What a sweet face. I had a cat who rode along with me, but she hated the landings.",
+    "colony": "You find all sorts of things, don't you? I only ever find stamps.",
+    "tarantulas": "I don't mind spiders, dear. They don't bark at the mail.",
+    "remember": "You've shown me this one. I'm old, but I don't forget a face.",
+    "favorite": "animals:valles_goat",
+    "reply": "A goat! One of those ate eleven letters and a parcel on my old route. I miss him.",
+    "things": {
+      "fish:koi_carp": "My sister has a teapot with that fish on it. I broke the lid.",
+      "animals:tortoise": "That's how the other pilot flies.",
+      "colony:tape": "I wouldn't have a single parcel in one piece without that.",
+      "tarantulas:banded_regolith_runner": "It looks quick. Can it read an address?"
+    }
+  },
+  "alf": {
+    "fish": "That one looks as if it's waiting for the doors to open.",
+    "animals": "I'd have let that one ride for free.",
+    "colony": "Now that's interesting. Where did you find it? I've walked past nothing but rocks.",
+    "tarantulas": "Eight boots! I wouldn't like to pay for that.",
+    "remember": "Yes, I remember that one. I thought about it for two kilometers.",
+    "favorite": "colony:ladder",
+    "reply": "Ah, the competition! I never minded ladders. They've got no buttons and no music.",
+    "things": {
+      "fish:channel_catfish": "I used to take a man up to the sixth floor who looked just like him. He sold hats.",
+      "animals:sleepers": "They've got the right idea. I'll join them when I've done my steps.",
+      "colony:bread": "That would make a very good sandwich. I'm something of an expert by now.",
+      "tarantulas:terracotta_knee": "Those are fine knees. I wish mine were that good."
+    }
+  },
+  "imogen": {
+    "fish": "Look at how the color changes along its side! I could never get that right.",
+    "animals": "Would it sit still for me? No? They never do.",
+    "colony": "I like that. It's got a good shape. I'd put it on a table next to a lemon.",
+    "tarantulas": "Oh, hello! Look at all those browns. People think brown is only one color.",
+    "remember": "You've shown me that one, and I still want to paint it.",
+    "favorite": "tarantulas:crystal_weaver",
+    "reply": "I've been trying to paint something see-through for years, and there it is with legs on!",
+    "things": {
+      "fish:glass_catfish": "How would I even paint that? I'd have to paint everything behind it.",
+      "animals:hen": "White feathers are the hardest thing there is. I had one chicken that took me a month.",
+      "colony:decor_old_plaque": "I love the green on old metal. You can't buy that green anywhere.",
+      "tarantulas:brass_glint_reticle": "It shines! I'd need gold paint for that, and I've only ever had yellow."
+    }
   }
 }

@@ -40,10 +40,14 @@ func test_a_day_deals_a_few_of_each_and_every_kind_comes_up() -> String:
 
 
 func test_every_kind_has_its_words_its_good_and_its_look() -> String:
+	return _check_kinds(BELT, Art.find)
+
+
+func _check_kinds(place: String, find: Callable) -> String:
 	var shelf := Node3D.new()
-	for kind: String in DriftFinds.kinds(BELT):
+	for kind: String in DriftFinds.kinds(place):
 		var spec := DriftFinds.spec(kind)
-		var line := DriftFinds.line(kind, true)
+		var line := DriftFinds.line(kind, true, place)
 		if line.length() > 200 or spec.line.length() > 110 or "{" in line or "—" in line:
 			return "%s: %d letters: %s" % [kind, line.length(), line]
 		if TradeRules.good_name(spec.good) in ["", spec.good]:
@@ -51,13 +55,13 @@ func test_every_kind_has_its_words_its_good_and_its_look() -> String:
 		var source: Dictionary = DataManager.get_record(&"skills", DriftFinds.SOURCE + kind, "xp_sources")
 		if source.get("skill") != "scavenging" or source.xp < 4:
 			return "%s teaches nothing." % kind
-		var look := Art.find(shelf, kind) as MeshInstance3D
+		var look: MeshInstance3D = find.call(shelf, kind)
 		var box := look.mesh.get_aabb()
 		if box.size.length() < 0.8 or box.size.length() > 1.9 or absf(box.position.x + box.size.x * 0.5) > 0.16:
 			return "%s is %s at %s." % [kind, box.size, box.position]
 	shelf.free()
 	for key: String in DataManager.get_value(DriftFinds.TABLE, "words"):
-		var say := DriftFinds.word(key)
+		var say := DriftFinds.word(key, place)
 		if "—" in say or say.length() > 160 or (key.ends_with("verb") and say.length() > 24):
 			return "Too long or odd: %s" % say
 	return ""
@@ -65,17 +69,19 @@ func test_every_kind_has_its_words_its_good_and_its_look() -> String:
 
 # --- The host ---------------------------------------------------------------------
 
-func _trip() -> Dictionary:
-	return { "moon": BELT, "ends_at": DAY + 3.0, "expedition": true }
+func _trip(place: String = BELT) -> Dictionary:
+	var trip: Dictionary = { "moon": place, "ends_at": DAY + 3.0 }
+	# Hullabaloo is a day trip.
+	return trip.merged({ "expedition": true }) if Shuttle.is_long_haul(place) else trip
 
 
-func _farm() -> State:
+func _farm(place: String = BELT) -> State:
 	var farm := State.new()
 	farm.world_seed = 77
 	farm.local_player_id = ME
 	for who: String in [ME, PAL]:
-		farm.player_places[who] = [BELT, 0]
-		farm.shuttle_trips[who] = _trip()
+		farm.player_places[who] = [place, 0]
+		farm.shuttle_trips[who] = _trip(place)
 	return farm
 
 
@@ -175,8 +181,14 @@ func test_it_saves_and_old_or_broken_saves_are_told_apart() -> String:
 
 # --- At the outpost ---------------------------------------------------------------
 
-## Runs `body(hub)` with this player at the belt outpost, and puts everything back.
-func _on(body: Callable, world_seed: int = GameState.world_seed) -> String:
+## Where each place with small finds is.
+const SCENES: Dictionary[String, String] = {
+	BELT: SceneSwitcher.BELT_SCENE, Shuttle.OUTER_MOONS: SceneSwitcher.MOON_HUB_SCENE, Shuttle.HULLABALOO: SceneSwitcher.HULLABALOO_SCENE,
+}
+
+
+## Runs `body(hub)` with this player at the belt outpost, Frostline or Hullabaloo, and puts everything back.
+func _on(body: Callable, world_seed: int = GameState.world_seed, place: String = BELT, day: int = DAY) -> String:
 	var picking: bool = _tree().root.physics_object_picking
 	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
 	var taken: Dictionary = GameState.belt_finds_taken.duplicate(true)
@@ -187,13 +199,13 @@ func _on(body: Callable, world_seed: int = GameState.world_seed) -> String:
 		GameState.belt_finds_taken = {}
 		GameState.action_counts = {}
 		GameState.world_seed = world_seed
-		GameClock.elapsed_days = DAY - 0.8
-		GameState.shuttle_trips = { ME: _trip() }
-		GameState.player_places[ME] = [BELT, 0]
-		var hub := (load(SceneSwitcher.BELT_SCENE) as PackedScene).instantiate() as BeltHub
+		GameClock.elapsed_days = day - 0.8
+		GameState.shuttle_trips = { ME: _trip(place) }
+		GameState.player_places[ME] = [place, 0]
+		var hub := (load(SCENES[place]) as PackedScene).instantiate() as PhobosHub
 		hub.change_scene = func(_path: String) -> void: pass
 		_tree().root.add_child(hub)
-		hub.drift.set_process(false)
+		(hub.get("drift") as DriftField).set_process(false)
 		var said: String = await body.call(hub)
 		hub.free()
 		return said)
@@ -221,7 +233,7 @@ func _press(pad: bool = false) -> void:
 		_tree().root.push_input(event)
 
 
-func _stand_by(hub: BeltHub, at: Vector3, off: Vector3) -> void:
+func _stand_by(hub: PhobosHub, at: Vector3, off: Vector3) -> void:
 	hub.walker.global_position = at + off
 	hub.walker.velocity = Vector3.ZERO
 
@@ -233,46 +245,141 @@ func _run(drift: DriftField, seconds: float) -> void:
 
 func test_lumps_float_where_one_can_walk() -> String:
 	return await _on(func(hub: BeltHub) -> String:
-		await _tree().physics_frame
-		await _tree().physics_frame
-		var space := hub.get_world_3d().direct_space_state
-		var to_camera := hub.get_viewport().get_camera_3d().global_basis.z
-		# Every spot a lump could ever take is clear of solid things and in sight of the camera.
-		var bad: Array[String] = []
-		var open: int = 0
-		var here := hub.free_ground()
-		for x: int in range(-38, 39):
-			for z: int in range(-38, 39):
-				var at := Vector2(x, z) * 0.5
-				if not here.call(at):
-					continue
-				open += 1
-				var ask := PhysicsShapeQueryParameters3D.new()
-				ask.shape = SphereShape3D.new()
-				ask.shape.radius = 0.9
-				ask.transform.origin = Vector3(at.x, 1.0, at.y)
-				ask.collision_mask = 1
-				ask.exclude = [hub.walker.get_rid()]
-				var hit := space.intersect_shape(ask, 1)
-				var cover := space.intersect_ray(PhysicsRayQueryParameters3D.create(ask.transform.origin, ask.transform.origin + to_camera * 40.0, 1, [hub.walker.get_rid()]))
-				if not hit.is_empty():
-					bad.append("%s is inside %s" % [at, hub.get_path_to(hit[0].collider)])
-				elif not cover.is_empty():
-					bad.append("%s is behind %s" % [at, hub.get_path_to(cover.collider)])
-		if not bad.is_empty():
-			return "%d of %d spots: %s" % [bad.size(), open, "; ".join(bad.slice(0, 40))]
-		for world_seed: int in [1, 77, 40312, 9000001]:
-			GameState.world_seed = world_seed
-			var free := hub.free_ground()
-			for day: int in 25:
-				var spots := DriftFinds.spots(world_seed, BELT, day, DriftField.FIELD_M, DriftField.APART_M, free)
-				if spots.size() != 8 or spots != DriftFinds.spots(world_seed, BELT, day, DriftField.FIELD_M, DriftField.APART_M, free):
-					return "Farm %d, day %d has %d places." % [world_seed, day, spots.size()]
-				for at: Vector2 in spots:
-					for other: Vector2 in spots:
-						if other != at and other.distance_to(at) < 2.6:
-							return "Two lumps in one place, farm %d day %d: %s." % [world_seed, day, at.distance_to(other)]
-		return "")
+		return await _check_spots(hub, 8))
+
+
+func _check_spots(hub: PhobosHub, many: int) -> String:
+	var drift: DriftField = hub.get("drift")
+	var place := drift.place
+	await _tree().physics_frame
+	await _tree().physics_frame
+	var space := hub.get_world_3d().direct_space_state
+	var to_camera := hub.get_viewport().get_camera_3d().global_basis.z
+	# Every spot a lump could ever take is clear of solid things and in sight of the camera.
+	var bad: Array[String] = []
+	var open: int = 0
+	var here := drift.free_ground()
+	var reach := ceili(drift._field_m() * 2.0)
+	for x: int in range(-reach, reach + 1):
+		for z: int in range(-reach, reach + 1):
+			var at := Vector2(x, z) * 0.5
+			if not here.call(at):
+				continue
+			open += 1
+			var ask := PhysicsShapeQueryParameters3D.new()
+			ask.shape = SphereShape3D.new()
+			ask.shape.radius = 0.9
+			ask.transform.origin = Vector3(at.x, 1.0, at.y)
+			ask.collision_mask = 1
+			ask.exclude = [hub.walker.get_rid()]
+			var hit := space.intersect_shape(ask, 1)
+			var cover := space.intersect_ray(PhysicsRayQueryParameters3D.create(ask.transform.origin, ask.transform.origin + to_camera * 40.0, 1, [hub.walker.get_rid()]))
+			if not hit.is_empty():
+				bad.append("%s is inside %s" % [at, hub.get_path_to(hit[0].collider)])
+			elif not cover.is_empty():
+				bad.append("%s is behind %s" % [at, hub.get_path_to(cover.collider)])
+	if not bad.is_empty():
+		return "%d of %d spots: %s" % [bad.size(), open, "; ".join(bad.slice(0, 40))]
+	for world_seed: int in [1, 77, 40312, 9000001]:
+		GameState.world_seed = world_seed
+		var free := drift.free_ground()
+		for day: int in 25:
+			var spots := drift.spots_on(day, free)
+			if spots.size() != many or spots != drift.spots_on(day, free):
+				return "Farm %d, day %d has %d places." % [world_seed, day, spots.size()]
+			for at: Vector2 in spots:
+				for other: Vector2 in spots:
+					if other != at and other.distance_to(at) < 2.6:
+						return "Two lumps in one place, farm %d day %d: %s." % [world_seed, day, at.distance_to(other)]
+	return ""
+
+
+## The trail goes round what always stands here. The day's finds are somewhere else tomorrow, so it does not see them.
+func test_the_trail_is_the_same_on_every_day() -> String:
+	return await _check_trail(BELT)
+
+
+func _check_trail(place: String) -> String:
+	var trails: Array[Array] = []
+	var homes: Dictionary = {}
+	for day: int in [DAY, DAY + 1, DAY + 9]:
+		var problem: String = await _on(func(hub: BeltHub) -> String:
+			trails.append(hub.get_node("ZoneTrail").get_meta(ZoneTrail.PLACED_META))
+			homes[hub.drift.lumps[0].home] = true
+			return "", 4242, place, day)
+		if problem != "":
+			return problem
+	if homes.size() != 3 or trails[0].is_empty():
+		return "The days are all the same, or there is no trail."
+	return "" if trails[0] == trails[1] and trails[0] == trails[2] else "The trail depends on the day the hub was built."
+
+
+func test_the_next_day_s_lump_has_its_shadow_again() -> String:
+	return await _on(func(hub: BeltHub) -> String:
+		return _check_shadow(hub))
+
+
+func _check_shadow(hub: BeltHub) -> String:
+	var lump := hub.drift.lumps[0]
+	_stand_by(hub, lump.home, Vector3(1.2, 0.1, 0.9))
+	hub.drift.grab(lump)
+	if lump.show_s < 0.0 or lump.shadow.visible:
+		return "It is not picked up, or its shadow stayed."
+	_run(hub.drift, 6.0)
+	GameClock.elapsed_days += 1.0
+	hub.drift.lay_out()
+	return "" if lump.root.visible and lump.shadow.visible else "The next day's find has no shadow."
+
+
+## Every place of many days, for a few farms, is on the deck, and one can walk from the dock to within reach of it.
+func test_one_can_walk_to_every_lump_of_every_day() -> String:
+	return await _on(func(hub: BeltHub) -> String:
+		return await _check_walk(hub))
+
+
+func _check_walk(hub: BeltHub) -> String:
+	await _tree().physics_frame
+	await _tree().physics_frame
+	var space := hub.get_world_3d().direct_space_state
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = SphereShape3D.new()
+	ask.shape.radius = 0.4
+	ask.collision_mask = 1
+	ask.exclude = [hub.walker.get_rid()]
+	for lump: DriftField.Lump in hub.drift.lumps: # today's own solid ones are not in the way of another day's
+		var solid := lump.root.get_node_or_null("Solid") as CollisionObject3D
+		if solid != null:
+			ask.exclude = ask.exclude + [solid.get_rid()]
+	var start := Vector2i(roundi(BeltHub.DOCK_ARRIVE_AT.x * 2.0), roundi(BeltHub.DOCK_ARRIVE_AT.z * 2.0))
+	var seen: Dictionary[Vector2i, bool] = { start: true }
+	var open: Array[Vector2i] = [start]
+	while not open.is_empty():
+		var cell: Vector2i = open.pop_back()
+		for way: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+			var next := cell + way
+			if seen.has(next) or maxi(absi(next.x), absi(next.y)) > 60:
+				continue
+			ask.transform.origin = Vector3(next.x * 0.5, 0.7, next.y * 0.5)
+			if not space.intersect_shape(ask, 1).is_empty():
+				continue
+			var down := PhysicsRayQueryParameters3D.create(ask.transform.origin, ask.transform.origin + Vector3.DOWN * 1.2, 1, ask.exclude)
+			if space.intersect_ray(down).is_empty():
+				continue
+			seen[next] = true
+			open.append(next)
+	if seen.size() < 2000:
+		return "There is too little room to walk: %d cells." % seen.size()
+	var free := hub.free_ground()
+	var bad: Dictionary = {}
+	for world_seed: int in [1, 77, 40312, 9000001]:
+		for day: int in 120:
+			for at: Vector2 in DriftFinds.spots(world_seed, hub.drift.place, day, DriftField.FIELD_M, DriftField.APART_M, free):
+				var middle := Vector2i(roundi(at.x * 2.0), roundi(at.y * 2.0))
+				# Room all round it: the cell it is on, and the ones a meter off on every side.
+				for off: Vector2i in [Vector2i.ZERO, Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+					if not seen.has(middle + off):
+						bad[at] = true
+	return "" if bad.is_empty() else "%d places can't be walked to, or stand in a wall or over the edge: %s" % [bad.size(), str(bad.keys().slice(0, 12))]
 
 
 func test_a_lump_is_grabbed_with_the_key_the_pad_and_a_finger() -> String:
@@ -371,46 +478,51 @@ func test_the_rack_stands_clear_of_pits_rocks_and_props() -> String:
 			for rock: Dictionary in BeltHub.deck_rocks(MoonPlans.craters(BELT, world_seed)):
 				if Vector2(rock.at.x - at.x, rock.at.z - at.z).length() < rock.wide * 0.5 + 2.0:
 					return "A rock at %s." % rock.at
-			var rack: Node3D = hub.drift._rack
-			var frame: MeshInstance3D = rack.get_node("Frame")
-			var box := (frame.global_transform * frame.get_aabb()).grow(0.2)
-			var looked: int = 0
-			for mesh: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
-				var other := mesh.global_transform * mesh.get_aabb()
-				# The ground reaches under everything, and the sky is round everything.
-				if rack.is_ancestor_of(mesh) or hub.walker.is_ancestor_of(mesh) or other.end.y < 0.25 or other.size.x > 20.0:
-					continue
-				looked += 1
-				if not box.intersects(other):
-					continue
-				var corners := mesh.mesh.get_faces()
-				for i: int in range(0, corners.size(), 3):
-					var face := AABB(mesh.global_transform * corners[i], Vector3.ZERO)
-					face = face.expand(mesh.global_transform * corners[i + 1]).expand(mesh.global_transform * corners[i + 2])
-					if box.intersects(face):
-						return "%s stands in the rack." % hub.get_path_to(mesh)
-			return "" if looked > 30 else "Only %d things were looked at." % looked, world_seed)
+			return _stands_in_rack(hub), world_seed)
 		if said != "":
 			return "Farm %d: %s" % [world_seed, said]
 	return ""
+
+
+## What stands in the rack or right against it, or "" for nothing.
+func _stands_in_rack(hub: PhobosHub) -> String:
+	var rack: Node3D = (hub.get("drift") as DriftField)._rack
+	var frame: MeshInstance3D = rack.get_node("Frame")
+	var box := (frame.global_transform * frame.get_aabb()).grow(0.2)
+	var looked: int = 0
+	for mesh: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
+		var other := mesh.global_transform * mesh.get_aabb()
+		# The ground reaches under everything, and the sky is round everything.
+		if rack.is_ancestor_of(mesh) or hub.walker.is_ancestor_of(mesh) or other.end.y < 0.25 or other.size.x > 20.0:
+			continue
+		looked += 1
+		if not box.intersects(other):
+			continue
+		var corners := mesh.mesh.get_faces()
+		for i: int in range(0, corners.size(), 3):
+			var face := AABB(mesh.global_transform * corners[i], Vector3.ZERO)
+			face = face.expand(mesh.global_transform * corners[i + 1]).expand(mesh.global_transform * corners[i + 2])
+			if box.intersects(face):
+				return "%s stands in the rack." % hub.get_path_to(mesh)
+	return "" if looked > 30 else "Only %d things were looked at." % looked
 
 
 # --- A guest's screen --------------------------------------------------------------
 
 ## Runs `body` (hub, the host) as a guest of a host who answers when the test says so: `host.asked` holds the grabs
 ## that went out, and `host.reply` gives an answer, null for one that got lost.
-func _as_guest(body: Callable) -> String:
+func _as_guest(body: Callable, place: String = BELT) -> String:
 	var guest: bool = FarmCommands.guest
 	var remote: Callable = FarmCommands.remote
 	var host := Host.new()
-	var said: String = await _on(func(hub: BeltHub) -> String:
+	var said: String = await _on(func(hub: PhobosHub) -> String:
 		FarmCommands.guest = true
 		FarmCommands.remote = host.answer
 		var told: String = await body.call(hub, host)
 		host.reply.emit(null)
 		FarmCommands.guest = guest
 		FarmCommands.remote = remote
-		return told)
+		return told, GameState.world_seed, place)
 	return said
 
 

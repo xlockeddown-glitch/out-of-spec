@@ -710,6 +710,13 @@ func test_nanas_ticket_stays_at_the_ship() -> String:
 	return ""
 
 
+func test_bed_114_stays_at_camp() -> String:
+	for step: String in Bed114Quest.new().stages():
+		if QuestGuide.place_of(Bed114Quest.ID, step) != "laundry_pod":
+			return "Lost the camp at " + step
+	return ""
+
+
 func test_the_tank_stays_at_camp() -> String:
 	for step: String in ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
 		if QuestGuide.place_of("the_tank_that_wasnt_leaking", step) != "laundry_pod":
@@ -721,6 +728,13 @@ func test_the_soup_stays_in_the_lounge() -> String:
 	for step: String in SilverBowlQuest.STAGES:
 		if QuestGuide.place_of(SilverBowlQuest.ID, step) != "quiet_house_door":
 			return "Left the lounge at " + step
+	return ""
+
+
+func test_the_beetles_stay_at_the_tryout_corner() -> String:
+	for step: String in DataManager.get_value(QuestGuide.TABLE, "steps/" + BeetleQuest.ID):
+		if QuestGuide.place_of(BeetleQuest.ID, step) != "tryout_corner":
+			return "Left the Try-Out Corner at " + step
 	return ""
 
 

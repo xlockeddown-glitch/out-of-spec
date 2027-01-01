@@ -107,7 +107,8 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(host)
-	var shell: FieldPanel = FieldPanel.build(host, line("ui_title"), WIDTH, true)
+	var shell: FieldPanel = FieldPanel.build(host, line("ui_title"), WIDTH, true, &"spool", PaperTheme.PEACH)
+	PaperTheme.paint(shell.body, PaperTheme.PEACH)
 	_panel = shell.panel
 	_title = shell.title
 	_side = ScrollContainer.new()
@@ -251,7 +252,7 @@ func _refresh() -> void:
 func _card(parent: Control, color: Color = PAPER) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(color, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(color, color.darkened(0.14), 2, 16, 14))
 	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 8)

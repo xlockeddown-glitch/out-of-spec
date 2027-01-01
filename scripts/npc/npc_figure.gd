@@ -15,7 +15,14 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow",
 	"hester": "Hester Loveday", "desmond": "Desmond Oakes", "umbra_member": "Umbra Society",
 	"edda": "Edda Fairweather", "tallulah": "Tallulah Pym",
-	"zaza": "Nonna Zaza", "bruno": "Bruno Tolliver", "flip": "Flip Tolliver", "dell": "Dell Tolliver", "gus": "Gus Tolliver"}
+	"zaza": "Nonna Zaza", "bruno": "Bruno Tolliver", "flip": "Flip Tolliver", "dell": "Dell Tolliver", "gus": "Gus Tolliver",
+	"ilse": "Ilse Varga", "noor": "Noor Haddad", "mungo": "Mungo Reyes",
+	"nettie": "Nettie Larkspur",
+	"winifred": "Winifred Threlkeld", "alf": "Alf Tranter", "imogen": "Imogen Vale"}
+## Slice 1054: the people met in the underground places and at the Belt, with the height of
+## their name tags in meters. They are models only, and keep their pose like the camp people.
+const CAVE_PEOPLE: Dictionary[String, float] = {"ilse": 1.95, "noor": 2.05, "mungo": 1.95,
+	"winifred": 1.95, "alf": 2.05, "imogen": 1.95}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -68,6 +75,13 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"flip": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
 	"dell": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
 	"gus": [Vector2(0.55, 0.55), Vector2(0.15, 0.15)],
+	"ilse": [Vector2.ZERO, Vector2(0.35, 0.35)],
+	"noor": [Vector2.ZERO, Vector2(0.35, 0.35)],
+	"mungo": [Vector2.ZERO, Vector2(0.35, 0.35)],
+	"nettie": [Vector2(0.55, 0.55), Vector2(0.15, 0.15)],
+	"winifred": [Vector2(0.35, 0.35), Vector2.ZERO],
+	"alf": [Vector2(0.35, 0.35), Vector2.ZERO],
+	"imogen": [Vector2.ZERO, Vector2.ZERO],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.
@@ -108,6 +122,8 @@ const CAMPERS := {
 	"flip": {"scale": 0.72, "cloth": Color("#1f8a8c"), "pants": Color("#f4ead2"), "boots": Color("#1f8a8c"), "skin": Color("#efae82"), "hair": Color("#b9522a"), "trim": Color("#e8b23c")},
 	"dell": {"scale": 0.72, "cloth": Color("#e2543f"), "pants": Color("#f4ead2"), "boots": Color("#e2543f"), "skin": Color("#efae82"), "hair": Color("#b9522a"), "trim": Color("#e8b23c")},
 	"gus": {"scale": 0.73, "cloth": Color("#a8323a"), "pants": Color("#36405c"), "boots": Color("#2b2a33"), "skin": Color("#d08c62"), "hair": Color("#4a3a36"), "trim": Color("#e8b23c")},
+	# Nettie Larkspur of the Try-Out Corner (slice 1130) [PLACEHOLDER].
+	"nettie": {"scale": 0.68, "cloth": Color("#2f9e97"), "pants": Color("#5d6a8c"), "boots": Color("#e0705c"), "skin": Color("#8a5638"), "hair": Color("#d9dae2"), "trim": Color("#e3b04b")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -128,6 +144,9 @@ var npc_id: String
 var speed_mps: float = 0.0
 var look_yaw: float = 0.0  # Slice 516b: the head alone turns this far to the left, over any pose.
 var _body: Node3D
+## Slice 1081: how somebody who is busy moves the arm they work with, and how much of that shows now (0 to 1).
+var work: Dictionary = {}
+var busy: float = 0.0
 var _upper: Node3D
 var _head: Node3D
 var _legs: Array[Node3D] = []
@@ -214,7 +233,7 @@ func advance(delta: float) -> void:
 			_legs[i].position.z = side * front * STRIDE_M
 			_legs[i].rotation.x = -side * front * STRIDE_TURN
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
-	if CAMPERS.has(npc_id) and _modelled:
+	if (CAMPERS.has(npc_id) or CAVE_PEOPLE.has(npc_id)) and _modelled:
 		_camp_pose(front, reach, spread)
 	elif CAMPERS.has(npc_id):
 		StoryPeople.pose(npc_id, _arms, _legs, front, reach, spread, _time)
@@ -257,6 +276,9 @@ func advance(delta: float) -> void:
 			_arms[i].rotation = Vector3(hug, 0, SIDES[i] * clampf(spread - 0.04, 0.0, 0.04))
 	if npc_id == "odile":
 		PuckerPeople.walk(_legs, _phase)
+	if busy > 0.0:
+		_arms[int(work.arm)].rotation.x += busy * (float(work.lift) + float(work.swing) * sin(_time * float(work.rate)))
+		_head.rotation.x += busy * float(work.nod)
 	if _poses != null:
 		_poses.apply(delta, _time)
 	_head.rotation.y += look_yaw
@@ -285,7 +307,7 @@ func _camp_pose(front: float, reach: float, spread: float) -> void:
 		var give: Vector2 = CAMP_GIVE[npc_id][i]
 		_legs[i].position.z = side * front * CAMP_STRIDE_M
 		_legs[i].rotation.x = -side * front * STRIDE_TURN
-		if npc_id == "tallulah":  # Short legs and big shoes: she picks her foot up as it swings.
+		if npc_id in ["tallulah", "nettie"]:  # Short legs and big shoes: she picks her foot up as it swings.
 			_legs[i].position.y = _hip_m + 0.05 * maxf(side * front, 0.0)
 		if npc_id in CAMP_LEANERS:
 			var step: float = side * front * LEAN_M
@@ -335,6 +357,8 @@ func _billboards(close: bool, shown: String) -> void:
 		tag.position.y = HullabalooPeople.TAG_M[npc_id]
 	elif PuckerPeople.TAG_M.has(npc_id):
 		tag.position.y = PuckerPeople.TAG_M[npc_id]
+	elif CAVE_PEOPLE.has(npc_id):
+		tag.position.y = CAVE_PEOPLE[npc_id]
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	if not close:

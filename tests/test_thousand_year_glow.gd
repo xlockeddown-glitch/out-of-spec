@@ -136,6 +136,7 @@ func test_two_players_at_once() -> String:
 		for i: int in 3:
 			if not farm.side_read(ID, i).ok:
 				return "The host could not take reading %d." % i
+			net._see([guest])
 			var again: Variant = net._ask(guest, &"side_read", [ID, i])
 			if not again is Dictionary or not again.ok or farm.side_state[ID].found != (2 << i) - 1:
 				return "A friend's second press of reading %d was refused: %s" % [i, again]
@@ -147,6 +148,7 @@ func test_two_players_at_once() -> String:
 				or farm.side_state[ID].stage != "clean" or farm.side_state[ID].found & G.HINT:
 			return "A late copy of the right answer cost an hour: %s" % [late]
 		G._last_ms -= 1000
+		net._see([guest])
 		var next: Variant = net._ask(guest, &"side_answer", [ID, 12.3])
 		return "" if next is Dictionary and next.ok else "The friend could not answer next: %s" % [next])
 
@@ -319,7 +321,8 @@ func _clearance(hub: MoonHub) -> String:
 		return "The lamp prompt or the printed line did not follow the book."
 	var spots := hub._spots().values() + [Camp.position(G.ZONE), MoonHub.SHELTER_AT, SuitPatches.AT, FrostlineClock.AT]
 	for area: Area3D in hub.find_children("*", "Area3D", true, false):
-		if area is Clickable and area != hub.lamp_click:
+		# A bubble is somewhere else every day; test_ice_bubbles.gd keeps it out of this one's own reach.
+		if area is Clickable and area != hub.lamp_click and not area.name.begins_with("LumpClick"):
 			spots.append(hub.to_local(area.global_position))
 	for goal: Vector3 in spots:
 		goal.y = 0

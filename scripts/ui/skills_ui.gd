@@ -8,9 +8,12 @@ extends Control
 ## The cards are made once, a frame at a time before the view is first opened, and stay. A change
 ## is noted and shown once a frame, and only the card of a skill whose XP moved gets new words.
 
-const TEAL: Color = ScopeTheme.TEAL
-const TEXT: Color = ScopeTheme.INK
-const DIM: Color = ScopeTheme.INK_MUTED
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
+## The picture beside each group's heading.
+const GROUP_PICTURES: Dictionary[String, StringName] = {
+	"Lab": &"dial", "Farm": &"soil", "Field": &"map", "On foot": &"person", "Craft": &"wrench", "Social": &"cup",
+}
 ## The scroll's height, as a share of the screen's [PLACEHOLDER].
 const SCROLL_SHARE: float = 0.7
 ## Pixels a second the right stick scrolls at full tilt [PLACEHOLDER].
@@ -75,7 +78,7 @@ var cards_written: int = 0
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -91,24 +94,19 @@ func _ready() -> void:
 	panel.add_child(column)
 	var header := PanelContainer.new()
 	header.theme_type_variation = ScopeTheme.HEADER
-	var plate := theme.get_stylebox(&"panel", ScopeTheme.HEADER).duplicate() as StyleBoxFlat
-	plate.bg_color = ScopeTheme.TERRA_DARK
-	plate.border_color = ScopeTheme.TERRA_DARK.darkened(0.25)
-	header.add_theme_stylebox_override(&"panel", plate)
 	var header_row := HBoxContainer.new()
 	header.add_child(header_row)
 	var title := Label.new()
 	title.text = "SKILLS"
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 50)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(title)
-	_points = ScopeTheme.label("", ScopeTheme.ENAMEL_TOP, 20)
+	PaperTheme.dress_title(title, &"badge", PaperTheme.HONEY)
+	_points = ScopeTheme.label("", TEXT, 20)
 	_points.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_row.add_child(_points)
 	header_row.add_theme_constant_override(&"separation", 24)
-	_total_label = ScopeTheme.label("", ScopeTheme.ENAMEL_TOP, 20)
+	_total_label = ScopeTheme.label("", TEXT, 20)
 	_total_label.name = &"TotalLevelLabel"
 	_total_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_total_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -135,29 +133,31 @@ func _ready() -> void:
 	_spend_row = HBoxContainer.new()
 	_spend_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_spend_row)
-	_hint = ScopeTheme.label("", ScopeTheme.CARD_INK, 17)
+	_hint = ScopeTheme.label("", TEXT, 17)
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.hide()
 	bottom.add_child(_hint)
 	_action = ScopeTheme.button("Take", 20)
+	PaperTheme.tint(_action, PaperTheme.GREEN)
 	_action.hide()
 	_action.pressed.connect(_choose)
 	FieldPanel.says_why(_action)
-	_action.add_theme_color_override(&"font_disabled_color", ScopeTheme.CARD_INK)
+	_action.add_theme_color_override(&"font_disabled_color", TEXT)
 	bottom.add_child(_action)
 	_page = ScopeTheme.button("PATHS")
-	_page.add_theme_stylebox_override(&"focus", _selection_ring())
 	_page.pressed.connect(_flip)
 	bottom.add_child(_page)
 	_close_button = ScopeTheme.button("CLOSE  (%s or %s)" % [Controls.key_label(&"open_skills"), Controls.key_label(&"ui_cancel")], 22)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(close)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
+	PaperTheme.ink_badge(_glyph)
 	_close_button.add_child(_glyph)
 	bottom.add_child(_close_button)
 	var notices := CanvasLayer.new()
 	add_child(notices)
-	_toast = ScopeTheme.chip("You have a skill point to spend.", ScopeTheme.GLASS_LINE, TEXT, 20)
+	_toast = ScopeTheme.chip("You have a skill point to spend.", PaperTheme.HONEY, TEXT, 20)
+	_toast.add_theme_stylebox_override(&"panel", PaperTheme.tag_box(PaperTheme.HONEY))
 	notices.add_child(_toast)
 	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_toast.position.y = 32
@@ -387,12 +387,8 @@ func _refresh(live: bool = false) -> void:
 	var left: int = SkillPaths.left(GameState, GameState.local_player_id)
 	var bright: bool = left > 0
 	_points.text = "Points to spend: %d" % left
-	_points.add_theme_color_override(&"font_color", ScopeTheme.CARD_INK if bright else TEXT)
-	var chip: Color = ScopeTheme.ENAMEL_TOP if bright else ScopeTheme.TERRA_DARK
-	_points.add_theme_stylebox_override(&"normal", ScopeTheme.chip_box(chip, chip))
+	_points.add_theme_stylebox_override(&"normal", PaperTheme.tag_box(PaperTheme.HONEY if bright else NotebookPaper.PAPER))
 	FieldPanel.set_primary(_page, bright and not _paths.visible)
-	if bright and not _paths.visible:
-		_page.add_theme_color_override(&"font_hover_color", TEXT)
 	if _paths.visible:
 		_refresh_paths()
 	_fit()
@@ -468,7 +464,7 @@ func _make_next_card() -> void:
 	var group: String = "Lab" if id == LAB else GameState.skill_group(id)
 	var thread: Color = ScopeTheme.SKILL_GROUPS[group]
 	if at >= 0 and (at == 0 or group != GameState.skill_group(_ids[at - 1])):
-		var heading: Label = ScopeTheme.label(group.to_upper(), thread, 18)
+		var heading: Label = PaperTheme.heading(group.to_upper(), GROUP_PICTURES[group], thread.lightened(0.2))
 		heading.name = "Group_%s" % group.replace(" ", "_")
 		heading.hide()
 		_rows.add_child(heading)
@@ -559,11 +555,13 @@ class LevelBar extends ProgressBar:
 			if width > 0.0:
 				draw_style_box(get_theme_stylebox(&"fill"), Rect2(0, 0, size.x * width, size.y))
 			if gained:
-				draw_rect(Rect2(Vector2.ZERO, size), Color(ScopeTheme.INK, 0.38 * sin(PI * fraction)))
+				draw_rect(Rect2(Vector2.ZERO, size), Color(NotebookPaper.PAPER, 0.6 * sin(PI * fraction)))
 
 
+## A card with a strip of its color down the left, and a little of it all over.
 func _striped_face(edge: Color) -> StyleBoxFlat:
-	var face := ScopeTheme.card_box(edge)
+	var face := PaperTheme.card_box(Color.WHITE.lerp(edge, 0.2))
+	face.border_color = edge
 	face.set_border_width_all(1)
 	face.border_width_left = 8
 	face.content_margin_left = 20
@@ -571,8 +569,8 @@ func _striped_face(edge: Color) -> StyleBoxFlat:
 
 
 ## A card of `lines`: the first is the heading, the rest smaller under it. It
-## takes focus (`focus`) with a ScopeTheme ring, and lets the wheel reach the scroll.
-func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = ScopeTheme.GLASS_LINE) -> PanelContainer:
+## takes focus (`focus`) with a ring, and lets the wheel reach the scroll.
+func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.theme_type_variation = ScopeTheme.CARD
 	card.focus_mode = focus
@@ -590,12 +588,17 @@ func _skill_card(lines: Array[String], focus: Control.FocusMode, edge: Color = S
 	bar.name = &"LevelBar"
 	bar.show_percentage = false
 	bar.step = 0.0
-	bar.custom_minimum_size.y = 5
+	bar.custom_minimum_size.y = 9
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_theme_stylebox_override(&"background", ScopeTheme.box(ScopeTheme.GLASS_LINE, Color.TRANSPARENT, 0, 3, 0))
-	bar.add_theme_stylebox_override(&"fill", ScopeTheme.box(edge, Color.TRANSPARENT, 0, 3, 0))
+	bar.add_theme_stylebox_override(&"background", ScopeTheme.box(Color.WHITE, _line_of(edge), 1, 4, 0))
+	bar.add_theme_stylebox_override(&"fill", ScopeTheme.box(edge, _line_of(edge), 1, 4, 0))
 	box.add_child(bar)
+	# The list cuts off what is outside a card, so its ring lies on its edge.
 	var ring: Panel = _add_ring(card)
+	var around := ring.get_theme_stylebox(&"panel") as StyleBoxFlat
+	var face := card.get_theme_stylebox(&"panel") as StyleBoxFlat
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		around.set_expand_margin(side, face.get_margin(side))
 	card.focus_entered.connect(ring.show)
 	card.focus_exited.connect(ring.hide)
 	return card
@@ -678,20 +681,16 @@ func _flip() -> void:
 		_arrive()
 
 
-## An overlay sits above the ink. Keep the usual ring but leave its centre clear.
-func _selection_ring() -> StyleBoxFlat:
-	var ring := ScopeTheme.focus_box()
-	ring.draw_center = false
-	ring.shadow_size = 0
-	ring.set_expand_margin_all(ScopeTheme.FOCUS_BORDER + 1)
-	return ring
+## A thread dark enough to follow on paper.
+static func _line_of(thread: Color) -> Color:
+	return thread.darkened(0.4)
 
 
 func _add_ring(parent: Control) -> Panel:
 	var ring := Panel.new()
 	ring.name = &"FocusRing"
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.add_theme_stylebox_override(&"panel", _selection_ring())
+	ring.add_theme_stylebox_override(&"panel", PaperTheme.ring())
 	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ring.hide()
 	parent.add_child(ring)
@@ -700,7 +699,6 @@ func _add_ring(parent: Control) -> Panel:
 
 ## The display font has no check mark. Leave it clear of the cost in the top right.
 class HeldMark extends Control:
-	var ink: Color = ScopeTheme.GLASS_DEEP
 
 	func _init() -> void:
 		name = &"HeldMark"
@@ -714,13 +712,14 @@ class HeldMark extends Control:
 
 	func _draw() -> void:
 		var points := PackedVector2Array([Vector2(2, 9), Vector2(8, 15), Vector2(18, 3)])
-		draw_polyline(points, ink, 4, true)
+		draw_polyline(points, PaperTheme.INK, 4, true)
 
 
 ## A branch ends at each key's centre. The short lead-in belongs to the first step.
 class PathTrack extends Control:
 	var path: Dictionary
 	var thread: Color
+	var line: Color
 	var pin := Control.new()
 	var stitch: StyleBoxFlat
 	var keys: Array[Button] = []
@@ -738,12 +737,13 @@ class PathTrack extends Control:
 	func _init(data: Dictionary) -> void:
 		path = data
 		thread = Color(path.color)
+		line = SkillsUI._line_of(thread)
 		custom_minimum_size.y = 12
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pin.custom_minimum_size = Vector2(24, 28)
 		pin.draw.connect(_draw_pin)
-		stitch = ScopeTheme.box(thread, thread.lightened(0.55), 1, 2, 0)
+		stitch = ScopeTheme.box(thread, line, 1, 2, 0)
 		solid = stitch.duplicate() as StyleBoxFlat
 		stitch.draw_center = false
 		outline = stitch.duplicate() as StyleBoxFlat
@@ -778,10 +778,10 @@ class PathTrack extends Control:
 			var tip := Vector2(pin.size.x, 3)
 			var ray: float = 5 * sin(PI * (progress - 0.7) / 0.3)
 			for axis: Vector2 in [Vector2.RIGHT, Vector2.UP]:
-				pin.draw_line(tip - axis * ray, tip + axis * ray, thread, 2)
+				pin.draw_line(tip - axis * ray, tip + axis * ray, line, 2)
 
 	func segment_color(index: int) -> Color:
-		return thread if index < count else ScopeTheme.GLASS_LINE.lerp(thread, 0.24)
+		return line if index < count else NotebookPaper.PAPER_EDGE.darkened(0.1)
 
 	# The row can finish distributing its space after the first draw.
 	func align_keys() -> void:
@@ -797,11 +797,11 @@ class PathTrack extends Control:
 			var ink: Color = segment_color(i)
 			if i == moving:
 				var spot := start.lerp(end, smoothstep(0.0, 0.48, progress))
-				draw_line(start, spot, thread, 4)
+				draw_line(start, spot, line, 4)
 				draw_line(spot, end, segment_color(count), 4)
-				ink = thread if progress >= 0.48 else segment_color(count)
+				ink = line if progress >= 0.48 else segment_color(count)
 				if pulse > 0 and progress < 0.48:
-					draw_circle(spot, 5, ScopeTheme.INK, true, -1, true)
+					draw_circle(spot, 5, PaperTheme.INK, true, -1, true)
 			else:
 				draw_line(start, end, ink, 4)
 			draw_line(end, end + Vector2(0, 13), ink, 4)
@@ -813,9 +813,8 @@ class PathTrack extends Control:
 		progress = 1.0 if reverse else 0.0
 		pulse = 1.0 - progress
 		if reverse:
-			# The real mark is already off. Lift its imprint from the dark face.
+			# The real mark is already off. Lift its imprint from the paper.
 			mark = HeldMark.new()
-			mark.ink = ScopeTheme.INK
 			keys[moving].add_child(mark)
 		else:
 			mark = keys[moving].get_node("HeldMark") as HeldMark
@@ -864,12 +863,11 @@ func _build_paths() -> void:
 		track.card = _path_cards.back()
 		track.card.pivot_offset_ratio = Vector2.ONE * 0.5
 		_tracks[path.name] = track
-		var face := _striped_face(track.thread)
-		face.bg_color = ScopeTheme.GLASS_DEEP.lerp(track.thread, 0.09)
-		track.card.add_theme_stylebox_override(&"panel", face)
+		track.card.add_theme_stylebox_override(&"panel", _striped_face(track.thread))
 		var title := FieldPanel.side_by_side(card)
 		title.add_child(track.pin)
-		var words := ScopeTheme.label(path.name, track.thread.lightened(0.25), 20)
+		var words := ScopeTheme.label(path.name, PaperTheme.ink_of(track.thread), 26)
+		words.add_theme_font_override(&"font", NotebookUI.hand_font())
 		words.autowrap_mode = TextServer.AUTOWRAP_OFF
 		title.add_child(words)
 		var purpose := ScopeTheme.label("·   " + path.purpose, TEXT, 18)
@@ -887,7 +885,7 @@ func _build_paths() -> void:
 			edge.name = &"ReadyEdge"
 			edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			edge.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color.TRANSPARENT, track.thread.lightened(0.3), 3, 8, 0))
+			edge.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color.TRANSPARENT, track.thread, 4, 12, 0))
 			key.add_child(edge)
 			# Keep the ring when focus moves down to Take.
 			_add_ring(key)
@@ -941,7 +939,7 @@ func _refresh_paths() -> void:
 		if available:
 			_edges.append(edge)
 		var words: String = "%d point%s  %s\n%d %% %s" % [cost, "" if cost == 1 else "s",
-			state, absi(int(step[0])), str(step[1]).to_lower()]
+			state, absi(int(step[0])), str(step[1]).left(1).to_lower() + str(step[1]).substr(1)]
 		if key.text != words:
 			key.text = words
 			(key.get_node("HeldMark") as HeldMark).visible = taken
@@ -950,15 +948,15 @@ func _refresh_paths() -> void:
 
 
 func _step_face(key: Button, thread: Color, taken: bool, available: bool) -> void:
-	var ink: Color = ScopeTheme.GLASS_DEEP if taken else (TEXT if available else DIM)
-	var fill: Color = thread.lightened(0.2) if taken else ScopeTheme.GLASS_DEEP
-	var edge: Color = thread if taken or available else ScopeTheme.GLASS_LINE.lerp(thread, 0.3)
-	var face := ScopeTheme.box(fill, edge, 3 if taken or available else 1, 8, 6)
+	var ink: Color = TEXT if taken or available else DIM
+	var fill: Color = thread.lightened(0.5) if taken else NotebookPaper.PAPER
+	var edge: Color = _line_of(thread) if taken or available else NotebookPaper.PAPER_EDGE.darkened(0.16)
+	var face := ScopeTheme.box(fill, edge, 3 if taken or available else 1, 12, 6)
 	face.content_margin_left = 12
 	# The check mark sits in this corner.
 	face.content_margin_right = 34 if taken else 12
 	var hover := face.duplicate() as StyleBoxFlat
-	hover.bg_color = fill.lightened(0.09 if taken else 0.04)
+	hover.bg_color = fill.lerp(NotebookUI.HIGHLIGHTER, 0.45)
 	for state: StringName in [&"normal", &"pressed", &"hover", &"hover_pressed"]:
 		key.add_theme_stylebox_override(state, hover if state in [&"hover", &"hover_pressed"] else face)
 	for color: StringName in [&"font_color", &"font_focus_color", &"font_pressed_color", &"font_hover_color", &"font_hover_pressed_color"]:

@@ -238,9 +238,10 @@ func test_saves() -> String:
 func test_guest_answers_at_the_post() -> String:
 	return net._play(func(farm: Node, guest: Node) -> String:
 		var who: String = net._id(guest)
-		if not _start(farm, who) or not net._ask(guest, &"side_read", [ID, 1]).ok:
+		if not _start(farm, who) or not net._see([guest]) or not net._ask(guest, &"side_read", [ID, 1]).ok:
 			return "The guest could not read the tape."
 		for task: Array in [[Q.SHORT, "why"], [115.0, "worked"]]:
+			net._see([guest])
 			var reply: Variant = net._ask(guest, &"side_answer", [ID, task[0]])
 			var row: Dictionary = farm.side_state[ID]
 			if not (reply is Dictionary and reply.ok) or row.stage != task[1] or row.by != who or row.value != task[0]:

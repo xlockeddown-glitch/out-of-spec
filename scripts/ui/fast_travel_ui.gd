@@ -10,6 +10,16 @@ extends Control
 const WAIT_S: float = 3.0
 ## How wide a "Go" is, so it is easy to hit [PLACEHOLDER].
 const GO_WIDE: float = 90.0
+## Each place's picture and color, so a place is found again at a glance. Its name is beside them.
+const PICTURES: Dictionary = {
+	"lava_tubes": [&"fuel", PaperTheme.PEACH], "flooded_aquifer": [&"drop", PaperTheme.BLUE],
+	"colony_mine": [&"wrench", PaperTheme.HONEY], "ice_caves": [&"thermometer", PaperTheme.MINT],
+	"valles_marineris": [&"map", PaperTheme.GREEN], "olympus_caves": [&"angle", PaperTheme.LILAC],
+	"polar_caps": [&"thermometer", PaperTheme.BLUE],
+}
+const PICTURE_PX: float = 36.0
+## How far a place's strip of color goes past its row.
+const STRIP := Vector2(9, 3)
 
 var _rows: VBoxContainer
 var _status: Label
@@ -28,6 +38,8 @@ var _warned: String = ""
 var _going: bool = false
 ## True while a booking waits for the host.
 var _booking: bool = false
+## The day the sitter's row was told for.
+var _day: int = -1
 ## The destinations the rows were built from, so a rover update that changes none
 ## of them leaves the rows (and the button with focus) alone.
 var _shown: Array[Dictionary] = []
@@ -35,17 +47,19 @@ var _shown: Array[Dictionary] = []
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	_shell = DomeShell.new(self, FastTravel.text("title"), DomeShell.WIDE)
+	_shell = DomeShell.new(self, FastTravel.text("title"), DomeShell.WIDE, &"map", PaperTheme.GREEN)
 	var places: VBoxContainer = DomeShell.card(_shell.body)
-	places.add_child(ScopeTheme.label(FastTravel.text("hint"), ScopeTheme.INK_MUTED, 18))
+	places.add_theme_constant_override(&"separation", 12)
+	places.add_child(ScopeTheme.label(FastTravel.text("hint"), PaperTheme.MUTED, 18))
 	_rows = VBoxContainer.new()
-	_rows.add_theme_constant_override(&"separation", 6)
+	_rows.add_theme_constant_override(&"separation", 12)
 	places.add_child(_rows)
 	var sitter: VBoxContainer = DomeShell.card(_shell.body)
-	_sitter_chip = DomeShell.chip("", DomeShell.OFF)
-	sitter.add_child(DomeShell.row(DomeShell.head(LabSitter.text("title")), [_sitter_chip]))
-	_sitter_label = ScopeTheme.label("", ScopeTheme.INK, 18)
-	var days_label: Label = ScopeTheme.label(LabSitter.text("days_label"), ScopeTheme.INK, 18)
+	PaperTheme.paint(sitter, PaperTheme.LILAC)
+	_sitter_chip = FieldPanel.chip()
+	sitter.add_child(DomeShell.row(PaperTheme.heading(LabSitter.text("title"), &"person", PaperTheme.PEACH), [_sitter_chip]))
+	_sitter_label = ScopeTheme.label("", PaperTheme.INK, 18)
+	var days_label: Label = ScopeTheme.label(LabSitter.text("days_label"), PaperTheme.INK, 18)
 	# "Days" sits beside an expanding line. Autowrap would collapse it to one letter wide.
 	days_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_sitter_days = OptionButton.new()
@@ -56,8 +70,9 @@ func _ready() -> void:
 	_cancel_button.pressed.connect(_on_cancel_sitter)
 	_sitter_button = DomeShell.key(LabSitter.text("book"))
 	_sitter_button.pressed.connect(_on_book_sitter)
+	PaperTheme.tint(_sitter_button, PaperTheme.GREEN, 10.0, 10.0)
 	sitter.add_child(DomeShell.row(_sitter_label, [days_label, _sitter_days, _cancel_button, _sitter_button]))
-	_status = ScopeTheme.label("", ScopeTheme.INK, 18)
+	_status = ScopeTheme.label("", PaperTheme.INK, 18)
 	_shell.body.add_child(_status)
 	_close_button = _shell.close
 	_close_button.pressed.connect(close)
@@ -65,7 +80,8 @@ func _ready() -> void:
 	GameState.lifts_changed.connect(_on_place_changed)  # A friend went deeper.
 	GameState.lab_sitter_changed.connect(_on_sitter_changed)
 	GameState.one_use_changed.connect(_refresh_sitter)
-	GameClock.day_started.connect(_on_day_started)
+	GameClock.day_started.connect(_new_day.unbind(1))
+	GameClock.guest_time_shown.connect(_new_day)  # A guest gets no day_started.
 	hide()
 
 
@@ -129,7 +145,7 @@ func _refresh() -> void:
 		child.queue_free()
 	_shown = _places()
 	if _shown.is_empty():
-		_rows.add_child(ScopeTheme.label(FastTravel.text("none"), ScopeTheme.INK_MUTED, 20))
+		_rows.add_child(ScopeTheme.label(FastTravel.text("none"), PaperTheme.MUTED, 20))
 		if focused >= 0:
 			_close_button.grab_focus()
 		return
@@ -138,14 +154,36 @@ func _refresh() -> void:
 		var go: Button = DomeShell.key(FastTravel.text("go"))
 		go.custom_minimum_size.x = GO_WIDE
 		go.pressed.connect(_on_go.bind(place))
-		var state: PanelContainer = DomeShell.chip("READY", DomeShell.GOOD) if place["warning"] == "" else DomeShell.chip("LAB LEVEL LOW", DomeShell.CARE)
+		PaperTheme.tint(go, PaperTheme.GREEN, 10.0, 10.0)
+		var ready: bool = place["warning"] == ""
+		var state: PanelContainer = _chip("READY" if ready else "LAB LEVEL LOW", PaperTheme.GREEN if ready else PaperTheme.HONEY)
 		var after: Array[Control] = [state, go]
 		if place["deepest"] > 0:
-			after.push_front(DomeShell.chip("DEEPEST: %d" % place["deepest"], DomeShell.OFF))
-		_rows.add_child(DomeShell.row(ScopeTheme.label(str(place["name"]), ScopeTheme.INK, 22), after))
+			after.push_front(_chip("DEEPEST: %d" % place["deepest"], NotebookPaper.PAPER))
+		_rows.add_child(_strip(place, after))
 		buttons.append(go)
 	if focused >= 0:
 		buttons[mini(focused, buttons.size() - 1)].grab_focus()
+
+
+## One place's row, on a strip of its own color, with its picture before its name.
+func _strip(place: Dictionary, after: Array[Control]) -> HBoxContainer:
+	var look: Array = PICTURES.get(place["id"], [&"rocket", PaperTheme.LILAC])
+	var words: Label = ScopeTheme.label(str(place["name"]), PaperTheme.INK, 22)
+	var room := StyleBoxEmpty.new()
+	room.content_margin_left = PICTURE_PX + 10.0
+	words.add_theme_stylebox_override(&"normal", room)
+	PaperTheme.pin(words, PaperSticker.new(look[0], look[1], PICTURE_PX), 0.0)
+	var row: HBoxContainer = DomeShell.row(words, after)
+	var face: StyleBoxFlat = PaperTheme.pastel_box(look[1])
+	row.draw.connect(func() -> void: row.draw_style_box(face, Rect2(-STRIP, row.size + STRIP * 2.0)))
+	return row
+
+
+static func _chip(words: String, color: Color) -> PanelContainer:
+	var out: PanelContainer = FieldPanel.chip()
+	FieldPanel.set_chip(out, words, color)
+	return out
 
 
 func _on_go(place: Dictionary) -> void:
@@ -198,8 +236,9 @@ func _on_sitter_changed() -> void:
 
 
 ## A new day moves "tomorrow", so the row is told again.
-func _on_day_started(_day: int) -> void:
-	_refresh_sitter()
+func _new_day() -> void:
+	if _day != GameClock.get_day_index():
+		_refresh_sitter()
 
 
 ## The day a booking made now would cover, as this screen shows it.
@@ -217,6 +256,7 @@ func _picked_days() -> int:
 func _refresh_sitter() -> void:
 	if not is_instance_valid(_sitter_label):
 		return
+	_day = GameClock.get_day_index()
 	var booking: Dictionary = GameState.lab_sitter
 	var booked: bool = LabSitter.is_booked(booking)
 	if booked:
@@ -231,7 +271,7 @@ func _refresh_sitter() -> void:
 		var price: String = LabSitter.text("free_text") if free else LabSitter.text("total_text") % SP811.integer(LabSitter.total_fee(days))
 		var first: Dictionary = LabSitter.new_booking(_sitter_day(), days)
 		_sitter_label.text = LabSitter.text("offer_text") % [LabSitter.sitter_name(), LabSitter.days_text(first), price]
-	DomeShell.set_chip(_sitter_chip, "BOOKED" if booked else "NOT BOOKED", DomeShell.GOOD if booked else DomeShell.OFF)
+	FieldPanel.set_chip(_sitter_chip, "BOOKED" if booked else "NOT BOOKED", PaperTheme.GREEN if booked else NotebookPaper.PAPER)
 	_sitter_button.disabled = booked or _booking or _going
 	_sitter_days.disabled = booked or _booking or _going
 	_cancel_button.disabled = not booked or _booking or _going or LabSitter.future_days(booking, GameClock.get_day_index()) <= 0

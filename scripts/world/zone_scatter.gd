@@ -64,6 +64,7 @@ const BELT_ROLLS: int = 2
 const BELT_SITE_CLEAR_M: float = 3.0
 const BELT_DOCK_CLEAR_M: float = 9.0
 const BELT_HAB_CLEAR_M: float = 5.0
+const BELT_CAT_CLEAR_M: float = 2.6
 const BELT_WALK_CLEAR_M: float = 1.0
 ## Room for one of the deck's hand-placed props.
 const BELT_PROP_CLEAR_M: float = 1.2
@@ -495,6 +496,7 @@ static func belt_keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
 	_add_belt_circle(clear, cells, Vector2(FalseWeight.TABLE.x, FalseWeight.TABLE.z), FalseWeight.REACH)
 	_add_belt_circle(clear, cells, Vector2(15.25, 4.75), 2.6)
 	_add_belt_circle(clear, cells, Vector2(BeltHub.HAB_AT.x, BeltHub.HAB_AT.z), BELT_HAB_CLEAR_M)
+	_add_belt_circle(clear, cells, Vector2(BeltHub.CAT_AT.x, BeltHub.CAT_AT.z), BELT_CAT_CLEAR_M)
 	var pits: Array[Vector3] = MoonPlans.craters(BeltDepth.ZONE, world_seed)
 	for pit: Vector3 in pits:
 		_add_belt_circle(clear, cells, Vector2(pit.x, pit.y), pit.z + MoonPlans.RIM_REACH_M)

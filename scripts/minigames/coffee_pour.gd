@@ -128,8 +128,8 @@ func _point_done(point_score_value: int) -> void:
 	elif _stage == Stage.RESULT:
 		var graded: Dictionary = CoffeeOrders.grade(_order, _levels)
 		_stage_label.text = "POURED"
-		_set_hint("Right on every line. That is a tip." if graded["in_spec"] \
-			else ("Close to the lines. A small tip." if graded["close"] else "Wobbly, but it is cold."), false)
+		_set_hint("You hit every line, so you get a full tip." if graded["in_spec"] \
+			else ("You came close to the lines, so you get a small tip." if graded["close"] else "You missed the lines. They'll still pay for the drink."), false)
 
 
 func _result_arm() -> float:
@@ -165,13 +165,16 @@ func _draw_ticket(box: Rect2) -> void:
 	var font: Font = get_theme_default_font()
 	var x: float = box.position.x + 14.0
 	var y: float = box.position.y + 28.0
-	_scale.draw_string(font, Vector2(x, y), "ORDER %d: %s" % [int(_order["number"]), str(_order["customer"]).to_upper()], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28.0, 20, INK_ON_CREAM)
+	_scale.draw_string(font, Vector2(x, y), "ORDER %d: %s" % [int(_order["number"]), str(_order["customer"]).to_upper()], HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28.0, PhoneZoom.drawn(_scale, 20), INK_ON_CREAM)
 	y += 26.0
-	_scale.draw_string(font, Vector2(x, y), str(_order["drink"]), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28.0, 18, ORANGE)
+	_scale.draw_string(font, Vector2(x, y), str(_order["drink"]), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28.0, PhoneZoom.drawn(_scale, 18), ORANGE)
 	y += 12.0
 	var said: String = '"%s"' % str(_order["line"])
-	_scale.draw_multiline_string(font, Vector2(x, y + 14.0), said, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28.0, 16, 3, INK_ON_CREAM)
-	y += 74.0
+	# Larger letters on a small screen can need a fourth line, and the steps move down for it.
+	var words: int = PhoneZoom.drawn(_scale, 16)
+	var lines: int = 3 if words == 16 else 4
+	_scale.draw_multiline_string(font, Vector2(x, y + 14.0), said, HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 28.0, words, lines, INK_ON_CREAM)
+	y += 74.0 + font.get_height(words) * lines - font.get_height(16) * 3.0
 	for i: int in (_order["steps"] as Array).size():
 		var step: Dictionary = _order["steps"][i]
 		var done: bool = i < _levels.size()
@@ -180,7 +183,7 @@ func _draw_ticket(box: Rect2) -> void:
 		_scale.draw_rect(Rect2(x, y - 12.0, 14.0, 14.0), _layer_color(str(step["what"])))
 		_scale.draw_rect(Rect2(x, y - 12.0, 14.0, 14.0), INK_ON_CREAM, false, 1.5)
 		_scale.draw_string(font, Vector2(x + 22.0, y), "%s%s  %d mL" % [mark, str(step["what"]).capitalize(), int(step["to_ml"])],
-			HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 60.0, 18, ORANGE if here else INK_ON_CREAM)
+			HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 60.0, PhoneZoom.drawn(_scale, 18), ORANGE if here else INK_ON_CREAM)
 		y += 24.0
 
 
@@ -239,4 +242,4 @@ func _draw_cup(box: Rect2) -> void:
 		var edge: float = half_at.call(line_ml)
 		_scale.draw_line(Vector2(mid_x - edge - 8.0, line_y), Vector2(mid_x + edge + 8.0, line_y), ORANGE if now else Color(ORANGE, 0.4), 3.0 if now else 1.5)
 		if now:
-			_scale.draw_string(font, Vector2(mid_x + edge + 12.0, line_y + 6.0), "%d mL" % int(line_ml), HORIZONTAL_ALIGNMENT_LEFT, 90.0, 16, ORANGE)
+			_scale.draw_string(font, Vector2(mid_x + edge + 12.0, line_y + 6.0), "%d mL" % int(line_ml), HORIZONTAL_ALIGNMENT_LEFT, 90.0, PhoneZoom.drawn(_scale, 16), ORANGE)

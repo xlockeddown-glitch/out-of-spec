@@ -285,7 +285,7 @@ func _graph_scale() -> float:
 
 func _write(sheet: Control, at: Vector2, said: String, color: Color, middle: bool = false) -> void:
 	var font: Font = _said.get_theme_font(&"font")
-	var size: int = _layout.graph_text
+	var size: int = PhoneZoom.drawn(sheet, _layout.graph_text)
 	var wide: float = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	sheet.draw_string(font, at + Vector2(-wide / 2.0 if middle else 0.0, size * 0.36), said, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 

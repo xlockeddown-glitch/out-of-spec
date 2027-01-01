@@ -377,3 +377,30 @@ func test_the_waiting_sign_can_be_read_on_a_phone() -> String:
 		if high < 11.0:
 			return "the words are %.1f pixels high" % high
 		return "" if large == HostWaitSign.WORDS else "on a large window the words are %d" % large)
+
+
+## A page remembers how far it was moved while another one covers it, once.
+func test_an_old_place_does_not_come_back_with_the_window() -> String:
+	return await _on(PHONE, func(tree: SceneTree, zoom: PhoneZoom, page: Page) -> String:
+		var settle := func() -> void: await tree.create_timer(PhoneZoom.LOOK_EVERY * 2).timeout
+		await settle.call()
+		if not zoom._keys.visible:
+			return "the page needs no moving, so nothing is tested"
+		var far: float = 60.0
+		zoom._down = far
+		var above := Page.new()
+		tree.root.add_child(above)
+		await settle.call()
+		if zoom._down != 0.0:
+			above.free()
+			return "the page on top does not open at its top"
+		above.free()
+		await settle.call()
+		if zoom._down != far:
+			return "the page under it was not given its place back: %s" % zoom._down
+		zoom._down = 0.0
+		_resize(tree.root, LAPTOP)
+		await settle.call()
+		_resize(tree.root, PHONE)
+		await settle.call()
+		return "" if zoom._down == 0.0 and zoom._under.is_empty() else "an old place came back: %s, %s" % [zoom._down, zoom._under])

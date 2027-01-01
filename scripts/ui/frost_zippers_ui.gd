@@ -205,7 +205,7 @@ func _process(delta: float) -> void:
 	var who := GameState.local_player_id
 	var still_near: bool = OldShapes.near(GameState, who, _at) if _site.is_empty() else _site.near.call(who)
 	if _age >= FrostPeel.WAIT or _day != GameClock.get_day_index() or not still_near:
-		close(_site.get("later", "The frost will wait.") if _pending else "")
+		close(_site.get("later", "You can try the frost again later.") if _pending else "")
 		return
 	var already_done: bool = _site.done.call(_slot, _day) if not _site.is_empty() \
 			else _day == GameState.frost_zippers.get("day") and _slot in GameState.frost_zippers.done.get(who, [])

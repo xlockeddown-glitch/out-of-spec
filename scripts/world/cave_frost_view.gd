@@ -42,5 +42,5 @@ static func site(cell: Vector2i, at: Vector3) -> Dictionary:
 		"goal": "Pull along the crack with no gaps. Cave ice squeaks!",
 		"lost_finish": "No reply yet. The cave frost may be off.",
 		"done_line": "Peeled! The wall feels lighter.",
-		"later": "The cave frost will wait.",
+		"later": "You can try the cave frost again later.",
 	})
