@@ -49,7 +49,7 @@ func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 	banner = _mesh(wall, paper)
 	poster = town._words("", Vector3(0, 4.04, 0.4), 39, T.CREAM, wall, 5.24)
 	wall.add_child(photos)
-	green_sign = town._words("", Vector3(0, 4.69, 0.27), 25, T.CREAM, wall)
+	green_sign = town._words("", Vector3(0, 4.65, 0.33), 25, T.PLUM, wall)
 	for i: int in HATS.size():
 		var frame := _photo(i)
 		frame.name = HATS[i]

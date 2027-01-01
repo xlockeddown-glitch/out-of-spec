@@ -103,10 +103,14 @@ func test_offered_after_the_survey_and_a_visit_to_the_polar_caps() -> String:
 		farm.zones_unlocked.append(ZONE)
 		var survey: Dictionary = farm.quest_state.nine_out_of_ten
 		farm.quest_state.erase("nine_out_of_ten")
+		# The survey would be offered again and finish at once with its old answers.
+		var answers: Dictionary = farm.side_state.nine_out_of_ten
+		farm.side_state.nine_out_of_ten = SideCase.EMPTY.duplicate()
 		farm.side_quests()
 		if farm.quest_state.has(ID):
 			return "Offered before Nine out of Ten was done."
 		farm.quest_state.nine_out_of_ten = survey
+		farm.side_state.nine_out_of_ten = answers
 		farm.side_quests()
 		return "" if farm.quest_state.has(ID) else "Never offered.")
 
@@ -278,6 +282,8 @@ func test_one_at_the_lamp_and_one_at_the_window() -> String:
 		var why := _reach(farm, farm.local_player_id, "both")
 		_stand(farm, farm.local_player_id, "lamp")
 		_stand(farm, who, "day")
+		if not net._both(func() -> bool: return guest.commands.state.side_state[ID] == farm.side_state[ID]):
+			return "The guest never saw the last round."
 		if why != "" or not farm.side_answer(ID, Q.MOVE - 5).ok or not net._ask(guest, &"side_answer", [ID, Q.MOVE - 11]).ok:
 			return "One of them can't move a hat. " + why
 		var value: float = farm.side_state[ID].value

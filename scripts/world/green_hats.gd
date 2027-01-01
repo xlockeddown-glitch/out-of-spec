@@ -51,6 +51,7 @@ static func build(in_scene: WalkAreaScene) -> Array[Node3D]:
 
 func _ready() -> void:
 	name = "GreenHats"
+	set_process(false)
 	for changed: Signal in [GameState.side_changed, GameState.quests_changed, GameState.farm_loaded]:
 		changed.connect(layout)
 	layout()

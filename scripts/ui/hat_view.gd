@@ -4,7 +4,9 @@ extends Control
 ## where this player stands. The light changes the green of a wool and which specks show in it.
 
 const Q := preload("res://scripts/quest/green_hats_quest.gd")
-const WIDE := Vector2(776, 186)
+const WIDE := Vector2(776, 176)
+## Room above the top shelf for the top row's pompoms.
+const HEAD := 8.0
 const DARK := GreenHats.DARK
 const CREAM := GreenHats.CREAM
 const RING := GreenHats.RING
@@ -72,12 +74,16 @@ static func column(hat: int) -> Rect2:
 
 ## The middle of a hat in this row.
 func center(hat: int, row: float) -> Vector2:
-	var high: float = WIDE.y / rows
-	return Vector2(column(hat).get_center().x, high * (row + 1) - 10 - 24 * _big())
+	return Vector2(column(hat).get_center().x, HEAD + _high() * (row + 1) - 10 - 24 * _big())
+
+
+## From one shelf down to the next.
+func _high() -> float:
+	return (WIDE.y - HEAD) / rows
 
 
 func _big() -> float:
-	return minf(1.35, (WIDE.y / rows - 6) / 56)
+	return minf(1.3, (_high() - 3) / 60)
 
 
 static func hat_at(at: Vector2) -> int:
@@ -104,10 +110,10 @@ func _draw() -> void:
 		for i: int in 3:
 			var x := 90.0 + i * 250
 			draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 110, 0), Vector2(x + 50, WIDE.y), Vector2(x - 100, WIDE.y)]), Color(glow, 0.3))
-	var high: float = WIDE.y / rows
+	var high := _high()
 	for row: int in rows:
-		_card(Rect2(8, high * (row + 1) - 11, WIDE.x - 16, 9), DARK, 4)
-		_card(Rect2(8, high * (row + 1) - 12, WIDE.x - 16, 7), SHELVES[light], 3)
+		_card(Rect2(8, HEAD + high * (row + 1) - 11, WIDE.x - 16, 9), DARK, 4)
+		_card(Rect2(8, HEAD + high * (row + 1) - 12, WIDE.x - 16, 7), SHELVES[light], 3)
 	if bare:
 		return
 	if lit >= 0:

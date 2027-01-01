@@ -2906,13 +2906,13 @@
       "steps": [
         {"id": "lamp", "text": "Find Noor in the buried drill hut at the Polar Caps.",
           "check": "side_stage", "quest": "green_hats", "is": ["lamp", "day", "both", "sorted", "given"]},
-        {"id": "day", "text": "Sort the hats by Noor's lamp.",
+        {"id": "day", "text": "Sort the hats by Noor's lamp at the Polar Caps.",
           "check": "side_stage", "quest": "green_hats", "is": ["day", "both", "sorted", "given"]},
-        {"id": "both", "text": "Sort the hats again under the roof window.",
+        {"id": "both", "text": "Sort the hats again under the roof window at the Polar Caps.",
           "check": "side_stage", "quest": "green_hats", "is": ["both", "sorted", "given"]},
-        {"id": "sorted", "text": "Make rows that match by the lamp and in daylight.",
+        {"id": "sorted", "text": "At the Polar Caps, make rows that match by the lamp and in daylight.",
           "check": "side_stage", "quest": "green_hats", "is": ["sorted", "given"]},
-        {"id": "given", "text": "Choose where each set of hats should match.",
+        {"id": "given", "text": "At the Polar Caps, choose where each set of hats should match.",
           "check": "side_stage", "quest": "green_hats", "is": ["given"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "My brother and Fizz's tasters are wearing the hats in Ta-Dah. Look at the top of the poster wall when you're there!"}

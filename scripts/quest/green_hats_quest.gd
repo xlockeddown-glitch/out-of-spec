@@ -172,6 +172,9 @@ static func _move(row: Dictionary, arg: float) -> Vector2i:
 static func _standing(farm: Node, who: String, at_stage: String) -> String:
 	var walkers: Node = farm._walkers()
 	var entry: Dictionary = walkers.in_area.get(who, {})
+	# Somebody who left, made camp or is on the way somewhere is not in the hut any more.
+	if farm.place_of(who) != PolarDepth.ZONE or farm.is_camping(who) or farm._in_transit.has(who):
+		return ""
 	if entry.get("area") != PolarCrawl.ID or not walkers.is_pose(entry.get("pose")):
 		return ""
 	return place_at(walkers.spot(entry.pose), at_stage, WalkArea.REACH_M + 0.5).get("light", "")
