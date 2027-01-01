@@ -33,6 +33,7 @@ const TAKEN: Dictionary[String, Array] = {
 		Vector3(9.7, -8.5, 3.2), # the hook
 		Vector3(14.0, -2.0, 3.6), # the hatch
 		Vector3(3.0, 19.0, 5.5), # the slab
+		Vector3(2.0, -10.45, 3.2), # the instrument room's door (PhobosHub.LAB_DOOR)
 		Vector3(-2.0, 7.0, 2.0), # where one arrives
 		Vector3(0.3, 0.8, 2.8), # out of sight behind the rack
 		Vector3(7.8, 7.8, 6.6), # the hamster
