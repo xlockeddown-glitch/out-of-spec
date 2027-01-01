@@ -268,6 +268,8 @@ func test_new_customers_come_at_levels_that_open_nothing_else() -> String:
 	for job: Dictionary in _new_jobs(gs):
 		if int(job.lab_level) in levels:
 			problem = "Lab level %d brings two customers." % int(job.lab_level)
+		if levels.any(func(other: int) -> bool: return absi(other - int(job.lab_level)) < gs.NEW_JOB_LEVELS):
+			problem = "Lab level %d is too near another: only one customer at a time has the sure place." % int(job.lab_level)
 		levels.append(int(job.lab_level))
 	for want: Array in [["Trusted", 8, 3, 0], ["Accredited", 8, 2, 2]]:
 		var jobs: Array = _new_jobs(gs).filter(func(job: Dictionary) -> bool: return job.min_band == want[0])
