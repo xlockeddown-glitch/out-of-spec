@@ -174,15 +174,19 @@ func test_a_mouse_left_lying_on_something_has_no_say() -> String:
 		return await _on_pad(func() -> String:
 			var under: Clickable = Clickable.hovered
 			hub.walker.global_position = hub._spots()["Bunting"] + Vector3(0.0, 0.1, 1.2)
+			# Animals and lumps of ice step back for whatever the mouse is on.
+			var near: Clickable = Clickable.new()
+			hub._clickable(near, hub.walker.global_position, Vector3.ONE * 0.2, "Look", "Look",
+				func() -> bool: return Clickable.hovered in [null, near])
 			Clickable.hovered = hub.console_click
 			hub._process(0.0)
 			var pick: Clickable = hub._nearest_pick()
 			var kept: bool = Clickable.hovered == hub.console_click
 			var line: String = hub._hint.text
 			Clickable.hovered = under
-			if pick != hub.bunting_click or not kept:
+			if pick != near or not kept:
 				return "The button would use %s." % ("nothing" if pick == null else pick.verb)
-			return "" if line.contains(hub.bunting_click.hint) else "The line says '%s'." % line))
+			return "" if line == "Look: press %s." % Controls.prompt(&"interact") else "The line says '%s'." % line))
 
 
 # --- The Belt claim ---------------------------------------------------------------
@@ -271,10 +275,15 @@ func test_the_button_uses_the_hatch_one_holds_at_and_never_a_grip() -> String:
 		claim._process(0.0)
 		if not claim._hint.text.contains(claim._idle_hint()):
 			return "The line must still say how to push off: '%s'." % claim._hint.text
+		# With nothing else at the grips there is nothing for the button to use.
+		for click: Clickable in claim._verb_checks.keys():
+			if not click in claim._grips:
+				click.enabled = false
 		claim.drift.hold_on(1)
 		claim._word_grips()
-		pick = claim._nearest_pick()
-		return "" if pick == null or not pick in claim._grips else "The button alone would push off.")
+		if not claim._may_push_to(0):
+			return "The first grip can be pushed to from the second."
+		return "" if claim._nearest_pick() == null else "The button alone would push off.")
 
 
 # --- The Moon's cave --------------------------------------------------------------
@@ -298,7 +307,7 @@ func test_the_button_works_the_hatch_in_the_moon_cave() -> String:
 		else:
 			cave._build_depth()
 			for click: Variant in cave._verb_checks.keys() + cave._looks:
-				if not is_instance_valid(click):
+				if not (click as Clickable).is_inside_tree():
 					fault = "A target of the old room is still asked about."
 		cave.free()
 		return fault)
