@@ -100,7 +100,7 @@ static func _draw_food(kit: RoundKit, what: String) -> void:
 		"squash":
 			for i: int in 6:
 				var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6.0)
-				kit.ball(Vector3(0.19, 0.23, 0.19), Color("#f0963c") if i % 2 else Color("#f5a74d"), way * 0.075, Vector3.ZERO, 10)
+				kit.ball(Vector3(0.19, 0.23, 0.19), Color("#f0963c") if i % 2 else Color("#f5a74e"), way * 0.075, Vector3.ZERO, 10)
 			kit.rod(Vector3.UP * 0.09, Vector3(0.02, 0.17, 0), 0.026, Color("#6f8f46"))
 		"pods":
 			for i: int in 3:
