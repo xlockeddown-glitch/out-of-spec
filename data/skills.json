@@ -1276,7 +1276,7 @@
     { "id": "far_drive_mine", "skill": "driving", "xp": 250, "how": "drive down to level 4 of the Colony Mine (once a day from level 30)", "on": ["drive:colony_mine:4"] },
     { "id": "far_fly_deimos", "skill": "piloting", "xp": 300, "how": "fly to Deimos (once a day from level 30)", "on": ["fly:deimos"] },
     { "id": "far_fly_belt", "skill": "piloting", "xp": 400, "how": "fly to the asteroid belt or the outer moons (once a day from level 30)", "on": ["fly:asteroid_belt", "fly:outer_moons"] },
-    { "id": "far_station_stage", "skill": "building", "xp": 250, "how": "finish a stage of a station project (once a day from level 30)", "on": ["station_project_stage"] },
+    { "id": "far_station_stage", "skill": "building", "xp": 250, "how": "get a bonus for a station project's stage (once a day from level 30)", "on": ["station_project_stage"] },
     { "id": "far_big_build", "skill": "building", "xp": 250, "how": "upgrade a structure, or build a greenhouse or another large one (once a day from level 30)", "on": ["upgrade_structure", "build_greenhouse", "build_large"] },
     { "id": "far_lava_deep", "skill": "spelunking", "xp": 250, "how": "go down to level 4 of the Lava Tubes (once a day from level 30)", "on": ["depth:lava_tubes:4"] },
     { "id": "far_valles", "skill": "spelunking", "xp": 250, "how": "go down to level 2 of the Valles Marineris canyon (once a day from level 30)", "on": ["depth:valles_marineris:2"] },
