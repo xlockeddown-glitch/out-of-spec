@@ -170,7 +170,26 @@ func _walls() -> void:
 ## The way in, the sign over it, and the airlock: glass, so the porch can be seen from the room.
 func _porch() -> void:
 	var porch: BurrowEndProps = _put(self, "porch", "Porch")
-	_words(porch, BurrowCase.line("says/sign"), Vector3(_spot("sign").x, 1.7, BACK_Z + 0.12), 0.0042, 4.1)
+	_words(porch, BurrowCase.line("says/sign"), Vector3(_spot("sign").x - 0.28, 1.7, BACK_Z + 0.12), 0.004, 3.5)
+	_back_door()
+
+
+## The round door to Taddy's back room, where he keeps his gauges (slice 1200). It never opens in
+## here: LabVisitUI shows what is behind it.
+func _back_door() -> void:
+	var root: Node3D = _named("BackDoor", Vector3(_spot("back_room").x + 0.4, 0, BACK_Z + 0.1))
+	root.scale = Vector3.ONE * 0.9
+	RoundKit.node(root, "Door", "burrow back door", func(kit: RoundKit) -> void:
+		kit.can(0.84, 0.84, 0.1, WOOD.darkened(0.45), Vector3(0, 0.92, 0), Vector3(90, 0, 0), 28)
+		kit.ring(0.82, 0.1, FRAME, Vector3(0, 0.92, 0.08), Vector3(90, 0, 0), 28)
+		kit.can(0.74, 0.74, 0.1, Color("#5f8f7c"), Vector3(0, 0.92, 0.04), Vector3(90, 0, 0), 28)
+		for x: float in [-0.25, 0.25]:
+			kit.rod(Vector3(x, 0.28, 0.14), Vector3(x, 1.56, 0.14), 0.012, Color("#456b5e"))
+		kit.can(0.2, 0.2, 0.06, WARM, Vector3(0, 1.22, 0.12), Vector3(90, 0, 0), 18, -1.0, RoundKit.GLOW)
+		kit.ring(0.2, 0.035, FRAME, Vector3(0, 1.22, 0.17), Vector3(90, 0, 0), 18)
+		kit.ball(Vector3(0.13, 0.13, 0.13), Color("#e0b352"), Vector3(0.48, 0.9, 0.2))
+		kit.box(Vector3(1.2, 0.08, 0.5), CLAY, Vector3(0, 0.02, 0.28)))
+	add_child(TunnelLook.label(BurrowCase.line("says/back_room_sign"), root.position + Vector3(0, 2.0, 0.1), CREAM))
 
 
 func _red_lamp() -> void:

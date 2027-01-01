@@ -1196,6 +1196,7 @@
     { "id": "calibrate_standard", "xp": 100 },
     { "id": "lab_job", "xp": 0.5, "per": "credit paid" },
     { "id": "lab_clean_audit", "xp": 250 },
+    { "id": "lab_visit", "xp": 150 },
     { "id": "lab_certificate", "xp": 200 },
     { "id": "lab_spool", "xp": 25 },
     { "id": "burrow_home", "xp": 25 },

@@ -75,7 +75,7 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Odile Brack | Lifeguard of Pucker Lake, 61 (slices 480 to 491) | Broad shoulders, faded red jacket, white bathing cap, whistle, binoculars; calm, watchful, dry; talks as if the beach were full; certified by post and can't swim (hinted); she/her |
 | The Commodore | Odile's elderly fish friend in Pucker Lake (slices 480 to 491) | Pearly, round, serious; patrols the south shore and speaks in bubbles |
 | Hester Loveday | President of the Umbra Society, 71 (everyday talk: slice 571) | Brisk and hopeful; organizes hope like a picnic and counts her misses out loud; she/her |
-| Desmond Oakes | Treasurer of the Umbra Society, 49 (everyday talk: slice 571) | Careful, dry, kind; says what things cost; is afraid of the dark and never says so (hinted); he/him |
+| Desmond Oakes | Treasurer of the Umbra Society, 49 (everyday talk: slice 571; asks for lab visits: slice 1200) | Careful, dry, kind; says what things cost; is afraid of the dark and never says so (hinted); he/him |
 | Ilse Varga | Teacher at the colony school, 44 (slice 1054) | Collects rocks for her eleven pupils in the mine, the lava tubes and the Olympus vents; patient, curious, easily delighted; she/her |
 | Noor Haddad | Water and ice sampler for the lab, 29 (slice 1054) | Fills bottles in the aquifer, the ice caves and the polar hut; cheerful, always cold, knits; has a brother with nine hats; she/her |
 | Mungo Reyes | Freight pilot, 55 (slice 1054) | Flies cargo to the asteroid belt and walks in the canyon to stretch his legs; friendly, glad of company, proud of his daughter, who is a new pilot; he/him |
@@ -194,6 +194,10 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 ## Status palette
 
 In band `#38E1C6`, guard band `#F5A623`, out of tolerance `#FF5A5F` (`DriftingSensor`).
+
+## Visits to small labs
+
+After the farm passes its master audit, small labs ask the two players to look them over (slice 1200). Taddy Marrow keeps his gauges in the back room of Burrow End. Desmond Oakes keeps the Umbra Society's instruments in a room beside the slab on Phobos. Both asked because they'd rather hear about a mistake than work on with it, and both are glad of the list. More labs are rows in `data/lab_visits.json`.
 
 ## The Umbra Society
 

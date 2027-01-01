@@ -2433,6 +2433,8 @@ func _on_burrow_station(station: String) -> void:
 			and BurrowCase.ORDER.find(GameState.burrow_end_stage) >= BurrowCase.ORDER.find("met") \
 			and BurrowBedUI.open_for(self, station):
 		return
+	if station == "back_room" and LabVisitUI.open_for(self, BurrowEnd.ID):
+		return
 	var text: String = BurrowCase.station_line(GameState, station)
 	_toast(text)
 	_toast_left = maxf(TOAST_SECONDS, text.length() * TIP_SECONDS_PER_CHAR)

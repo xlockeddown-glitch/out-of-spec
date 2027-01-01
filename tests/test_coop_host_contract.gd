@@ -494,6 +494,8 @@ const ROWS: Array[Dictionary] = [
 	}},
 	{"site": "burrow room", "checks": ["far", "nobody", "place"], "station": "chairs",
 		"args": [], "actions": [&"burrow_last"]},
+	{"site": "lab visit", "checks": ["far", "nobody", "place"],
+		"args": ["take", 1, 0, "left"], "actions": [&"lab_visit_step"]},
 	{"site": "side card", "checks": ["far", "nobody", "place"], "actions": {
 		&"side_step": ["talk"], &"side_read": [0], &"side_answer": [1.0], &"side_choose": ["four"],
 	}},
@@ -894,6 +896,14 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			near = room.cell_to_world(BurrowEnd.CELLS[row.station])
 			_area_pose(commands, BurrowEnd.ID, room.cell_to_world(room.spawn_cell))
 			reason = BurrowCase.line("too_far_" + row.station)
+		"lab visit":
+			farm.lab_visits = LabVisits.begin(20)
+			farm.lab_visits.open = {"place": BurrowEnd.ID, "n": 1, "day": 0, "hold": {"left": "", "right": ""},
+				"marks": ["", "", "", "", "", "", "", ""], "pair": "", "signed": [], "rev": 0}
+			var hall := WalkArea.get_area(BurrowEnd.ID)
+			near = hall.cell_to_world(BurrowEnd.CELLS.back_room)
+			_area_pose(commands, BurrowEnd.ID, hall.cell_to_world(hall.spawn_cell))
+			reason = LabVisits.line("too_far")
 		"side card":
 			args.push_front(FizzSurvey.ID)
 			correct_place = Shuttle.HULLABALOO
@@ -1356,7 +1366,7 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 				farm.rover_transforms[Farm.ROVER] = Transform3D.IDENTITY
 		"side card":
 			_moon_pose(commands, fixture.correct_place, fixture.near)
-		"burrow room":
+		"burrow room", "lab visit":
 			_area_pose(commands, BurrowEnd.ID, fixture.near)
 		"bath":
 			commands.walkers.in_dome[GUEST] = {"pose": [0.0, 0.0, 0.0, 0.0, 0.0], "heard": 0}
@@ -1652,7 +1662,7 @@ func _move_away(commands: Commands, row: Dictionary, fixture: Dictionary) -> voi
 		_park(farm, GUEST, FAR)
 	elif row.site == "area":
 		_area_pose(commands, fixture.area.id, fixture.area.far)
-	elif row.site == "burrow room":
+	elif row.site in ["burrow room", "lab visit"]:
 		var room := WalkArea.get_area(BurrowEnd.ID)
 		_area_pose(commands, BurrowEnd.ID, room.cell_to_world(room.spawn_cell))
 	elif walkers.out.has(GUEST):
@@ -1693,6 +1703,8 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 		"burrow room":
 			_area_pose(commands, MineCrawl.ID, fixture.near)
 			reason = BurrowCase.line("not_inside")
+		"lab visit":
+			_area_pose(commands, MineCrawl.ID, fixture.near)
 		"notice board":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
 			reason = "The farm notice board is on the farm."
@@ -1746,6 +1758,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 		match row.site:
 			"counter": reason = "Only a player at the counter can sell."
 			"burrow room": reason = BurrowCase.line("players_only")
+			"lab visit": reason = LabVisits.line("players_only")
 			"groundfall": reason = GroundfallCase.line("players_only")
 			"phobos find": reason = "Finds lie in the Phobos station decks."
 			"round":
@@ -1755,7 +1768,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 
 
 func _line_reply(row: Dictionary) -> bool:
-	return row.site in ["river pump", "water plant", "claim", "groundfall", "well", "side card", "burrow room"]
+	return row.site in ["river pump", "water plant", "claim", "groundfall", "well", "side card", "burrow room", "lab visit"]
 
 
 func _answer(row: Dictionary, result: Variant) -> Variant:
