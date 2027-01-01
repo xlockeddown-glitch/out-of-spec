@@ -26257,17 +26257,17 @@ func side_quests() -> void:
 	if not ids.is_empty() and QuestEngine.update(self, players_present(), true, {}, ids):
 		quests_changed.emit()
 
-func side_step(quest: String, step: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return SideCase.act(self, player_id, quest, "step", step)
+func side_step(quest: String, step: String, player_id: String = HOST_PLAYER_ID, shown: String = SideCase.ANY_STAGE) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "step", step, shown)
 
-func side_read(quest: String, thing: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return SideCase.act(self, player_id, quest, "read", thing)
+func side_read(quest: String, thing: int, player_id: String = HOST_PLAYER_ID, shown: String = SideCase.ANY_STAGE) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "read", thing, shown)
 
-func side_answer(quest: String, value: float, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return SideCase.act(self, player_id, quest, "answer", value)
+func side_answer(quest: String, value: float, player_id: String = HOST_PLAYER_ID, shown: String = SideCase.ANY_STAGE) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "answer", value, shown)
 
-func side_choose(quest: String, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return SideCase.act(self, player_id, quest, "choose", pick)
+func side_choose(quest: String, pick: String, player_id: String = HOST_PLAYER_ID, shown: String = SideCase.ANY_STAGE) -> Dictionary:
+	return SideCase.act(self, player_id, quest, "choose", pick, shown)
 
 
 # --- Slice 563: the Umbra Society's light meters --------------------------------------

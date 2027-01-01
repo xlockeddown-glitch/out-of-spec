@@ -4267,3 +4267,11 @@ On the first morning the actions menu listed 21 rows a new player can't use yet,
 
 - **Only the showing changes.** Keys and controller buttons work as before, and the rows keep their order.
 - **A new menu row that only matters later** goes into `WithinReach.GROUPS`. `tests/test_within_reach.gd` then asks for a way that brings it out.
+
+## 2027-01-01 - A late press never counts for the next question (slice 1160)
+
+Two players can have the same side quest page open. When one of them moved the quest on, the other's press used to be judged in the next stage, so a right answer could cost an hour there. Now a guest's `side_step`, `side_read`, `side_answer` and `side_choose` also carry the stage in its synced `side_state`. `FarmCommands.request` adds it, so no page has to. If the host's quest is in another stage, `SideCase.act` changes nothing and answers with the quest's own line, such as the result of the solved question, or with `card/moved_on`.
+
+- **New side quests get this for free.** They no longer need their own number for every answer across stages, or a "together" window to stay safe. Steps repeated inside one stage, such as swings and cuts, still need their own numbers.
+- **The stage is optional.** The host's own presses and direct calls leave it out (`SideCase.ANY_STAGE`).
+- `tests/test_late_press.gd` walks every registered side quest.

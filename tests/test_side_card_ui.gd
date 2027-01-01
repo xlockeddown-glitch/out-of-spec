@@ -70,7 +70,7 @@ func _exercise(pad: bool) -> String:
 	_press(KEY_ENTER, accept)
 	for i: int in 3:
 		await root.get_tree().process_frame
-	if sent != [[&"side_answer", [ID, 6.0]]] or root.gui_get_focus_owner() != page._close:
+	if sent != [[&"side_answer", [ID, 6.0, "ask"]]] or root.gui_get_focus_owner() != page._close:
 		return "Expected one answer and focus on Close. Got %s." % [sent]
 	_press(KEY_DOWN, go)
 	_press(KEY_ENTER, accept)
@@ -82,7 +82,7 @@ func _exercise(pad: bool) -> String:
 	_press(KEY_ENTER, accept)
 	for i: int in 3:
 		await root.get_tree().process_frame
-	if sent.size() != 2 or sent.back() != [&"side_choose", [ID, "pea"]] or root.gui_get_focus_owner() != page._close:
+	if sent.size() != 2 or sent.back() != [&"side_choose", [ID, "pea", "pick"]] or root.gui_get_focus_owner() != page._close:
 		return "Choice or focus failed."
 	GameState.side_state[ID].stage = "many"
 	GameState.side_changed.emit()
@@ -149,7 +149,7 @@ func _mouse() -> String:
 	_click(page._stops[2])
 	for i: int in 3:
 		await root.get_tree().process_frame
-	return "" if sent == [[&"side_choose", [ID, "bean"]]] else "Expected one choice from the mouse. Got %s." % [sent]
+	return "" if sent == [[&"side_choose", [ID, "bean", "pick"]]] else "Expected one choice from the mouse. Got %s." % [sent]
 
 func _run(body: Callable) -> String:
 	root = (Engine.get_main_loop() as SceneTree).root

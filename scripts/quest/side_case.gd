@@ -75,6 +75,7 @@ static var RULES: Dictionary = {
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
+const ANY_STAGE: String = "*"  # For a caller that has no page open. "" is the stage of a quest nobody began.
 const THINGS: int = 10
 const MAX_FOUND: int = (1 << THINGS) - 1
 const MAX_VALUE: float = 1000000.0
@@ -100,6 +101,10 @@ static func rules(quest: String) -> SideRules:
 	if rule is LotQuest:
 		rule.id = quest
 	return rule
+
+## The stage a quest is in, or "" for one that is not in the book.
+static func stage_of(farm: Node, quest: String) -> String:
+	return str(farm.side_state.get(quest, EMPTY).stage)
 
 static func words(key: String) -> String:
 	return str(DataManager.get_value(&"side_quests", "card/" + key))
@@ -165,7 +170,7 @@ static func valid_check(check: Dictionary) -> bool:
 			return false
 	return true
 
-static func act(farm: Node, who: String, quest: String, action: String, arg: Variant) -> Dictionary:
+static func act(farm: Node, who: String, quest: String, action: String, arg: Variant, shown: String = ANY_STAGE) -> Dictionary:
 	var refused: Dictionary = {"ok": false, "line": words("refused")}
 	if FarmCommands.guest or who == farm.MANAGER_ID or farm.robots.has(who) or who not in farm.players_present():
 		return refused
@@ -178,6 +183,10 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 		return refused
 	var old: Dictionary = farm.side_state[quest]
 	var why: String = rule.place_problem(farm, who, old.stage, action, arg)
+	# The sender's page was still showing an earlier stage: nothing it asks may touch this one. A line of the
+	# quest's own, such as the result of the solved question, says more than the plain one.
+	if shown not in [ANY_STAGE, old.stage] and why in ["", refused.line]:
+		why = words("moved_on")
 	if why != "":
 		return {"ok": false, "line": why}
 	var row: Dictionary = old.duplicate()
