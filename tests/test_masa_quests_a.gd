@@ -16,7 +16,7 @@ const CREDITS: Dictionary = {
 const OFFER_DAYS: Dictionary = {
 	ORIENTATION: 1,
 	AS_FOUND: 2,
-	"masa_sticky_catch": 2,
+	"masa_sticky_catch": 4,
 	STEERING: 3,
 	"masa_silk_in_the_uplink": 3,
 }
@@ -152,6 +152,7 @@ func test_sticky_catch_needs_a_traceable_hygrometer_calibration_then_the_catch()
 func _check_sticky_catch(gs: GameStateScript) -> String:
 	const QUEST: String = "masa_sticky_catch"
 	_lin_first(gs)
+	GameClock.elapsed_days = float(OFFER_DAYS[QUEST] - 1)
 	_offer(gs, QUEST)
 	if gs.quest_state[QUEST]["steps_done"] != []:
 		return "The Sticky Catch must start with no steps done."
