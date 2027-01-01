@@ -171,7 +171,6 @@ const SHOWN_BY: Dictionary = {
 	&"survey_changed": ["survey_state"],
 	&"breakfast_changed": ["breakfast_stage"],
 	&"second_changed": ["second_state"],
-	&"house_calls_changed": ["second_state"],
 	&"claim_changed": ["claim_state"],
 	&"well_changed": ["well_state", "well_crew"],
 	&"river_changed": ["river_state"],

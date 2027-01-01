@@ -86,6 +86,9 @@ func test_one_player_gets_through_it_with_the_keys_on_the_page() -> String:
 			await _frames(3)
 			if not page._dial.visible or page._lab.visible or page._keys["friend"].visible or not page._keys["write"].disabled:
 				return "%s: alone you start at the friend's gauge and wait for it to settle." % id
+			page._process(9.0)
+			if _tree().root.gui_get_focus_owner() != page._keys["write"]:
+				return "%s: once it has settled Enter should write the number down." % id
 			var problem: String = await _read_all(page)
 			if problem != "":
 				return "%s: %s" % [id, problem]
@@ -190,7 +193,8 @@ func test_e_opens_it_on_the_real_farm_and_the_stand_comes_and_goes() -> String:
 		for place: Dictionary in HouseCall.rows():
 			for turn: int in 8:
 				await world._stand(HouseCall.spot(place) + Vector2.from_angle(TAU * (turn + 1) / 8.0) * 1.9)
-				if not farm.verb_target().is_empty():
+				# A look at a bush gives way to it.
+				if not farm.verb_target().is_empty() and not farm.verb_target().has("scenery"):
 					return "%s: E is taken there already: %s" % [place.id, farm.verb_target()]
 			await world._stand(HouseCall.spot(place) + Vector2(1.0, 1.0))
 			HouseCall.start(GameState, place.id, GameClock.get_day_index())
@@ -211,7 +215,7 @@ func test_e_opens_it_on_the_real_farm_and_the_stand_comes_and_goes() -> String:
 			if farm.verb_target().has("house_call") or not farm._house_call_hint().begins_with(HouseCall.line("hint")):
 				return "%s: from 9 m it is only a hint, got %s." % [place.id, farm._house_call_hint()]
 			GameState.house_call_state = HouseCall.clean()
-			GameState.house_calls_changed.emit()
+			GameState.second_changed.emit()
 			await world._frames(2)
 			if stand.get_child_count() > 0:
 				return "%s: the stand should be packed up." % place.id

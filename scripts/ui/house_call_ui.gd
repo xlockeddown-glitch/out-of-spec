@@ -7,7 +7,7 @@ extends Control
 ## The rules are in HouseCall, the words in data/house_calls.json. Sizes are [PLACEHOLDER].
 
 const WIDTH: float = 1520.0
-const FACE_SIZE := Vector2(380, 272)
+const FACE_SIZE := Vector2(380, 264)
 const STICKERS: Dictionary[String, StringName] = { "pressure": &"dial", "scale": &"balance", "bath": &"thermometer" }
 const ANSWERS: Array[String] = ["pass", "close", "fail"]
 
@@ -107,7 +107,7 @@ func _ready() -> void:
 	_keys["leave"] = _shell.close_key("%s  (%s)" % [HouseCall.line("key_leave"), Controls.key_label(&"ui_cancel")], hide)
 	hide()
 	hidden.connect(_on_hidden)
-	_state().house_calls_changed.connect(_on_changed)
+	_state().second_changed.connect(_on_changed)
 
 
 func _key(id: String, text: String, pressed: Callable) -> void:

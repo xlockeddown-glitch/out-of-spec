@@ -60,8 +60,7 @@ signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
 signal survey_changed  # Orin's five survey pins (slice 406)
 signal breakfast_changed  # the Quills' galley clock (slice 472)
-signal house_calls_changed  # a house call (slice 1190): its sheet, who reads what, or how it ended
-signal second_changed  # the Quills' ship and its clock (slice 408)
+signal second_changed  # the Quills' ship and its clock (slice 408), and a house call (slice 1190)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
 signal river_changed  # The river pump on the west bank (slice 389)
@@ -3932,7 +3931,6 @@ func restore_checked_farm(data: Dictionary) -> void:
 	hygro_changed.emit()
 	survey_changed.emit()
 	second_changed.emit()
-	house_calls_changed.emit()
 	breakfast_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()

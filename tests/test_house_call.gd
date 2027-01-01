@@ -114,6 +114,9 @@ func test_words_are_there_and_fit() -> String:
 	for verdict: String in HouseCall.VERDICTS.values():
 		if HouseCall.line("wrong_" + verdict) == "" or HouseCall.line("done_" + verdict) == "":
 			return "No words for %s." % verdict
+		# It takes the place of the to-do line, which has one row on a phone.
+		if HouseCall.line("wrong_" + verdict).length() > 125:
+			return "wrong_%s is %d characters." % [verdict, HouseCall.line("wrong_" + verdict).length()]
 	for place: Dictionary in HouseCall.rows():
 		for key: String in ["end_pass", "end_indeterminate", "end_fail", "up", "down", "phone"]:
 			if str(place.get(key, "")) == "" or key != "phone" and str(place[key]).length() > 145:

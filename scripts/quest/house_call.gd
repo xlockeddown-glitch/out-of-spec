@@ -511,7 +511,7 @@ static func _reply(farm: Node, who: String, ok: bool, said: String) -> Dictionar
 
 
 static func _changed(farm: Node) -> void:
-	farm.house_calls_changed.emit()
+	farm.second_changed.emit()
 
 
 # --- Words for the page and the signs -------------------------------------------

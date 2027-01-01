@@ -31,7 +31,7 @@ static func install(world: Node) -> HouseCallProps:
 
 
 func _ready() -> void:
-	GameState.house_calls_changed.connect(refresh)
+	GameState.second_changed.connect(refresh)
 	refresh()
 
 
@@ -58,7 +58,7 @@ func refresh() -> void:
 			RoundKit.node(self, "Gauge", "house_call_bath", bath, Vector3(1.05, 0, 0))
 		_:
 			RoundKit.node(self, "Gauge", "house_call_pressure", pressure, Vector3(0.34, TABLE_TOP, 0))
-	_sign(Vector3(-1.1, 0, 0.1))
+	_sign(Vector3(-1.2, 0, 0.1))
 
 
 func _sign(at: Vector3) -> void:
@@ -76,9 +76,9 @@ func _sign(at: Vector3) -> void:
 
 ## Cream letters on a clay board: the sun is behind it in the morning, and a pale board went gray then.
 static func board(k: RoundKit) -> void:
-	k.box(Vector3(1.1, 0.42, 0.06), CampSurveyArt.TWINE, Vector3.ZERO, Vector3(0, 0, 1.5), 0.15, 0.025)
-	k.box(Vector3(1.0, 0.32, 0.03), CampSurveyArt.CLAY, Vector3(0, 0, 0.025), Vector3(0, 0, 1.5), 0.11, 0.012)
-	for x: float in [-0.44, 0.44]:
+	k.box(Vector3(1.24, 0.44, 0.06), CampSurveyArt.TWINE, Vector3.ZERO, Vector3(0, 0, 1.5), 0.15, 0.025)
+	k.box(Vector3(1.14, 0.34, 0.03), CampSurveyArt.CLAY, Vector3(0, 0, 0.025), Vector3(0, 0, 1.5), 0.11, 0.012)
+	for x: float in [-0.51, 0.51]:
 		k.ball(Vector3(0.045, 0.045, 0.03), CampSurveyArt.BRASS, Vector3(x, 0.1 * signf(x), 0.042))
 
 
