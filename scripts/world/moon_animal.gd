@@ -137,9 +137,20 @@ func is_playing() -> bool:
 	return stage in [Stage.READY, Stage.PLAY, Stage.CHOOSE]
 
 
+## Whether the key and the button are for it alone. Also while it shows how the try went, for somebody who still stands
+## there: one press too many on the last card or lamp must not fly them home.
+func holds_key() -> bool:
+	return is_playing() or (stage == Stage.SHOW and distance() <= near_m)
+
+
+## Another animal of the same hub that has a game on. None in a room, which has one animal.
+func _other_playing() -> bool:
+	return hub != null and hub._playing_animal() not in [null, self]
+
+
 ## Whether the player is free to do anything with it.
 func is_free() -> bool:
-	return not is_leaving() and not is_busy() and not is_asleep() and not RoverController.input_blocked \
+	return not _other_playing() and not is_leaving() and not is_busy() and not is_asleep() and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree())
 
 
@@ -243,6 +254,9 @@ func _look(delta: float) -> void:
 		return
 	if _wide_m == 0.0:
 		_wide_m = camera.ortho_size_m
+	if stage == Stage.IDLE and _other_playing():
+		_close = 0.0  # the picture is for the other one now
+		return
 	var want := float(wants_close() and not is_leaving())
 	var was := _close
 	_close = want if GameSettings.reduced_effects() else move_toward(_close, want, delta * CLOSER_PER_S)

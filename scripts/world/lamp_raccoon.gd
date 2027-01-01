@@ -101,6 +101,11 @@ func settle(size: Vector3) -> void:
 		lamp_clicks.append(lamp)
 
 
+## The time one lamp takes. The games' own setting makes it longer or shorter.
+func beat_s() -> float:
+	return plan.beat_s / maxf(MinigameSettings.speed_factor(MinigameSettings.mode()), 0.4)
+
+
 func pick() -> Clickable:
 	return super() if stage != Stage.CHOOSE or _asked else nearest_click(lamp_clicks)
 
@@ -169,13 +174,13 @@ func _move(delta: float) -> void:
 				go(Stage.PLAY)
 		Stage.PLAY:
 			var which: int = plan.order[_step]
-			var share: float = _clock / plan.beat_s
+			var share: float = _clock / beat_s()
 			turned = REST
 			to = which - 1.0
 			press = sin(smoothstep(0.3, 0.9, share) * PI)
 			if not _hit and share >= 0.5:
 				_hit = true
-				_lit[which] = minf(LIT_S, plan.beat_s * 0.5)
+				_lit[which] = minf(LIT_S, beat_s() * 0.5)
 			if share >= 1.0:
 				_step += 1
 				_hit = false
@@ -187,6 +192,10 @@ func _move(delta: float) -> void:
 			if _asked and _answered and _clock >= LIT_S:
 				_answered = false
 				show_reply(Vector3.UP * 1.6)
+			elif not _asked and MinigameSettings.mode() == MinigameSettings.Mode.OFF and (calm or fposmod(_clock, 0.9) > 0.4):
+				# With the games' timing switched off the next lamp of its order lights up by itself.
+				var next: int = plan.order[touched.size()]
+				_lit[next] = maxf(_lit[next], 0.2)
 		Stage.SHOW:
 			up = absf(sin(_clock * 7.0)) * 0.13 * float(_clock < 1.3 and good)
 			if good:

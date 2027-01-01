@@ -256,7 +256,7 @@ func _only_pick() -> Clickable:
 ## second press while it gets ready must not open the hatch next to it.
 func _playing_animal() -> MoonAnimal:
 	for one: MoonAnimal in [animal, station_animal]:
-		if one != null and one.is_playing():
+		if one != null and one.holds_key():
 			return one
 	return null
 

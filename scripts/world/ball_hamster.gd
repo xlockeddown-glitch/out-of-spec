@@ -102,6 +102,11 @@ func make_plan() -> void:
 		numbers[i].text = str(plan.cards[i])
 
 
+## The time one seed takes. The games' own setting makes it longer or shorter.
+func beat_s() -> float:
+	return plan.beat_s / maxf(MinigameSettings.speed_factor(MinigameSettings.mode()), 0.4)
+
+
 func pick() -> Clickable:
 	return super() if stage != Stage.CHOOSE or picked >= 0 else nearest_click(card_clicks)
 
@@ -161,7 +166,7 @@ func _move(delta: float) -> void:
 			if _clock >= 0.9:
 				go(Stage.PLAY)
 		Stage.PLAY:
-			var share: float = _clock / plan.beat_s
+			var share: float = _clock / beat_s()
 			var puts: int = plan.puts[_step]
 			if puts > 0:
 				lean = 0.3 * sin(clampf(share * 2.0, 0.0, 1.0) * PI)
@@ -236,8 +241,13 @@ func _move(delta: float) -> void:
 	for i: int in cards.size():
 		cards[i].visible = out > 0.02
 		cards[i].scale = Vector3.ONE * SCALE * maxf(out, 0.02)
-		var hops: bool = stage == Stage.SHOW and plan.cards[i] == plan.answer
+		var right: bool = plan.cards[i] == plan.answer
+		var hops := stage == Stage.SHOW and right
 		cards[i].position.y = absf(sin(_clock * 6.0)) * 0.22 * float(_clock < 2.1) if hops else 0.0
+		if stage == Stage.CHOOSE and right and MinigameSettings.mode() == MinigameSettings.Mode.OFF:
+			# With the games' timing switched off it points out the right card.
+			cards[i].position.y = 0.0 if calm else absf(sin(_clock * 4.0)) * 0.22
+			cards[i].scale *= 1.2
 		if stage == Stage.SHOW and not hops:
 			cards[i].scale *= 0.8
 

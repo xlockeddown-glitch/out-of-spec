@@ -232,9 +232,9 @@ func _case_waiting() -> bool:
 	return _by_cases() and _opened_today() != 3
 
 
-## The trolley answers the interact key: nothing else is pointed at and the keys are free.
+## The trolley answers the interact key: nothing else is pointed at, the keys are free and no animal's game is on.
 func _case_in_reach() -> bool:
-	return stray_click != null and Clickable.hovered in [null, stray_click] and not RoverController.input_blocked \
+	return stray_click != null and _playing_animal() == null and Clickable.hovered in [null, stray_click] and not RoverController.input_blocked \
 		and not PlaytestNotes.is_typing() and _case_waiting()
 
 
@@ -259,8 +259,9 @@ func _update_verb_prompt(pick: Clickable) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# As the words on the screen have it: what stands nearer, such as the raccoon, goes before the cases.
 	if not _from_pad(event) and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and _case_in_reach() \
-			and not QuestsUI.other_panel_open(get_tree()):
+			and _key_pick() in [null, stray_click] and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_open_case()
 		return
