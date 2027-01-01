@@ -173,6 +173,8 @@ static func site_at(id: String) -> Vector2:
 			return VoteCase.TABLE_AT
 		"b_shift_hatch":
 			return SticksCase.HATCH_AT
+		"circus_tank_door":
+			return CircusFront.FRONT
 		"cold_bridge":
 			return BridgeCase.spot(GameState)
 		"quiet_house_door":

@@ -25,6 +25,7 @@ const HERE: Dictionary[String, Array] = {
 	MaybeYard.ID: [&"thunder", &"pour"],
 	Shuttle.HULLABALOO: [&"bleat", &"cups"],
 	NumberNought.ID: [&"drum", &"pour"],
+	CircusTank.ID: [&"drum"],
 }
 
 var _sounds: SceneSounds

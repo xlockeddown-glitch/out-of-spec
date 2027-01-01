@@ -478,6 +478,10 @@ static func _before_ticket(farm: Node) -> void:
 		"marks": [0, 0, 0], "round": 0, "found": 0, "met": true, "home": true}, true)
 
 
+static func _before_circus(farm: Node) -> void:
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(CircusTank.LAB_LEVEL))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -556,6 +560,7 @@ func _cases() -> Array:
 		["how_thick_is_the_ice", _before_ice_echo, "somewhere_stage", "done"],
 		["a_lamp_for_one_pea", _before_lamp, "vote_stage", "settled"],
 		["nana_was_not_speeding", _before_ticket, "echo_stage", "done"],
+		["mind_the_net", _before_circus, "vote_stage", ""],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],

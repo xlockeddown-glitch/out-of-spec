@@ -47,6 +47,7 @@ static func _build() -> void:
 	rows.append_array(WinterGarden.doors())
 	rows.append_array(LowerGallery.doors())
 	rows.append_array(NumberNought.doors())
+	rows.append_array(CircusTank.doors())
 	rows.append_array(Hairbreadth.doors())
 	for entry: Dictionary in rows:
 		register(entry)

@@ -67,6 +67,10 @@ func test_routes() -> String:
 	return ""
 
 func test_00_ground() -> String:
+	return await preload("res://tests/helpers/before_circus.gd").run(_ground_before_circus)
+
+
+func _ground_before_circus() -> String:
 	LayoutSweep._fixed_cells = {}
 	SurveyNails._fixed = {}
 	SurveyNails._last = []

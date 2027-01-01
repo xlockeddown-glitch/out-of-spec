@@ -14,6 +14,10 @@ static func _layout(world: int, day: int) -> Array:
 		SurveyNails.spots(GameState, day), BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.layout(world)]
 
 func test_world_ground() -> String:
+	return await preload("res://tests/helpers/before_circus.gd").run(_world_ground_before_circus)
+
+
+func _world_ground_before_circus() -> String:
 	GameState.new_farm()
 	var missing := 0
 	for world: int in range(39) + [384]:

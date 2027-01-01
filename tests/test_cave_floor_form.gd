@@ -16,6 +16,10 @@ const FITTINGS: Dictionary[String, Array] = {
 		["box", Vector3(3.966, 0.255, 0.034), Vector3(2.722, 0.75, 1.182)],
 		["box", Vector3(-7.998, 0.285, -9.778), Vector3(3.272, 0.65, 0.677)],
 	],
+	"circus_tank": [
+		["box", Vector3(0, 1, -0.55), Vector3(13.4, 2, 1.4)],
+		["box", Vector3(2, 0.7, 2), Vector3(0.45, 1.4, 0.45)],
+	],
 	"deep_lockers": [
 		["box", Vector3(6, 0, 0), Vector3(2, 1, 2)],
 		["box", Vector3(6, 0, -2), Vector3(2, 1, 2)],
@@ -263,6 +267,7 @@ func _cell_of(area: WalkArea, at: Vector3) -> Vector2i:
 # These rooms build their own terrain. Check the surface under every cell against
 # the real support, including raised ground where a flat cave floor would float.
 func _own_ground(area: WalkArea, called: String) -> String:
+	var flat: bool = area.id in [RelayHut.ID, CircusTank.ID, Hairbreadth.ID]
 	var previous: String = WalkAreaScene.area_id
 	var arrival: Vector2i = WalkAreaScene.arrive_cell
 	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate()
@@ -292,10 +297,10 @@ func _own_ground(area: WalkArea, called: String) -> String:
 			var cell := Vector2i(x, y)
 			if area.is_solid(cell):
 				continue
-			var ray: Vector3 = area.cell_to_world(cell) + Vector3.UP * (0.04 if area.id in [RelayHut.ID, Hairbreadth.ID] else 5.0)
+			var ray: Vector3 = area.cell_to_world(cell) + (Vector3(0.013, 0.04, 0.017) if flat else Vector3.UP * 5.0)
 			var hit: Dictionary = drawn.intersect_ray(ray, Vector3.DOWN)
 			var at: float = 0.0
-			if area.id not in [RelayHut.ID, Hairbreadth.ID]:
+			if not flat:
 				var base: Dictionary = support.intersect_ray(ray, Vector3.DOWN)
 				if base.is_empty():
 					return "%s lacks support at %s" % [area.id, cell]
@@ -312,6 +317,8 @@ func _floor_name(id: String) -> String:
 		return "CrawlGroundSastrugi"
 	if id == RelayHut.ID:
 		return "CrawlGroundBoards"
+	if id == CircusTank.ID:
+		return "Ring"
 	if id == Hairbreadth.ID:
 		return "Solid"
 	return "CrawlGround"
@@ -326,7 +333,7 @@ func test_ground_is_low_where_people_walk() -> String:
 			if problem != "":
 				return problem
 		var root: Node3D = _laid(area)
-		if skin == "Ground":
+		if skin in ["Ground", "Ring"]:
 			if root.get_child_count() != 0:
 				root.free()
 				return "Two ground builders in " + id
@@ -419,8 +426,8 @@ func _solids(scene: WalkAreaScene) -> Array[Dictionary]:
 func _wanted_solids(area: WalkArea, opened: bool) -> Array[Dictionary]:
 	var wanted: Array[Dictionary] = []
 	for row: Array in FITTINGS.get(area.id, []):
-		# A click goes past the elevator's furniture to the station behind it.
-		wanted.append(_solid(row[0], row[1], row[2], row[3] if row.size() > 3 else Vector3.ZERO, false, 1, not ElevatorRooms.has(area.id)))
+		# A click goes past the elevator's furniture and the circus net to the station behind it.
+		wanted.append(_solid(row[0], row[1], row[2], row[3] if row.size() > 3 else Vector3.ZERO, false, 1, not ElevatorRooms.has(area.id) and area.id != CircusTank.ID))
 	if area.id == UmbraLedge.ID:
 		return wanted  # Its slope is a solid of its own and its walls stand on it, so all of them are listed.
 	wanted.append(_solid("box", Vector3(0.0, -0.5, 0.0), Vector3(area.width() * 2.0 + 2.0, 1.0, area.height() * 2.0 + 2.0)))
