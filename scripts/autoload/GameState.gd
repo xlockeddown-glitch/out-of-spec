@@ -25,6 +25,9 @@ signal star_pictures_changed
 signal echo_changed
 signal slab_changed
 signal stray_cases_changed
+## The long jump on Deimos or the seesaw's bell (MoonPlay).
+signal moon_play_changed
+signal seesaw_changed
 signal false_weights_changed
 signal suits_changed
 signal forage_changed
@@ -692,6 +695,8 @@ var gnat_jars: Dictionary = {}
 var kite_books: Dictionary = {}
 var kite_best: Dictionary = {}
 var kite_air: Dictionary = {}
+## Who is on the seesaw on the farm's own moon, just for this visit (MoonPlay).
+var seesaw: Dictionary = {}
 var suits_mended: int = 0
 var suit_rows: Dictionary = {}
 var forage_taken: Dictionary = {}
@@ -773,6 +778,16 @@ var echo_total: int = 0
 var slab_climbs: Dictionary = {}
 var slab_total: int = 0
 var stray_cases: Dictionary = {}
+## Today's long jumps and bells, and the farm's longest jump (MoonPlay). Saved and synced in stray_cases, the other game on Deimos.
+var moon_play: Dictionary:
+	get:
+		return stray_cases.get(MoonPlay.KEY, {})
+	set(value):
+		stray_cases = stray_cases.duplicate()
+		if value.is_empty():
+			stray_cases.erase(MoonPlay.KEY)
+		else:
+			stray_cases[MoonPlay.KEY] = value
 var survey_rows: Dictionary = {}
 var survey_total: int = 0
 var shopping_lists: Array[String] = []
@@ -2611,7 +2626,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 const NOT_SAVED: Array[String] = [
 	"bunting_caller", "bunting_welcome_seen",
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
-	"gnat_jars", "kite_air", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"gnat_jars", "kite_air", "seesaw", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -3234,6 +3249,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Invalid chimes record."
 	if not StrayCases.valid(data.get("stray_cases", {}), data.get("guest_ids", {})):
 		return "Invalid stray_cases record."
+	var moon_play_problem: String = MoonPlay.record_problem(data.get("stray_cases", {}).get(MoonPlay.KEY, {}))
+	if moon_play_problem != "":
+		return moon_play_problem
 	if not FalseWeight.valid(data.get("false_weights", {})):
 		return "Invalid false_weights record."
 	var dof: Variant = data.get("dome_on_foot", {})
@@ -3952,6 +3970,8 @@ func restore_checked_farm(data: Dictionary) -> void:
 	chimes_changed.emit()
 	brick_tower_changed.emit()
 	stray_cases_changed.emit()
+	moon_play_changed.emit()
+	seesaw_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
 	forage_changed.emit()
@@ -4056,6 +4076,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	pitch_runs = data.get("pitch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	fetch_runs = data.get("fetch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
+	seesaw = data.get("seesaw", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
@@ -6744,6 +6765,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			field_calibrations.erase(player_id)
 			if stray_cases.get("players", {}).erase(player_id):
 				stray_cases_changed.emit()
+			if MoonPlay.forget(self, player_id):
+				moon_play_changed.emit()
 			if suit_rows.erase(player_id):
 				suits_changed.emit()
 			player_skill_xp.erase(player_id)
@@ -22101,6 +22124,22 @@ func change_belt_depth(depth: int, player_id: String = "") -> String:
 	return ""
 
 
+func land_long_jump(day: int, cm: int, in_ring: bool, player_id: String = "") -> String:
+	return MoonPlay.land(self, _player(player_id), day, cm, in_ring)
+
+
+func sit_seesaw(seat: int, player_id: String = "") -> String:
+	return MoonPlay.sit(self, _player(player_id), seat)
+
+
+func push_seesaw(n: int, good: bool, player_id: String = "") -> String:
+	return MoonPlay.push(self, _player(player_id), n, good)
+
+
+func leave_seesaw(player_id: String = "") -> String:
+	return MoonPlay.get_off(self, _player(player_id))
+
+
 func meetings_today() -> Dictionary:
 	return animals_met if animals_met.get("day", -1) == GameClock.get_day_index() else {}
 
@@ -22283,7 +22322,7 @@ func open_stray_case(day: int, which: int, presses: String, _claim: String, play
 	var inside := StrayCases.inside(world_seed, opened)
 	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(grade == "clean"),
 		"day": day, "mask": mask | (1 << which)}
-	stray_cases = {"total": total + 1, "players": players}
+	stray_cases = stray_cases.merged({"total": total + 1, "players": players}, true)
 	_award_xp("stray_" + grade, who)
 	stray_cases_changed.emit()
 	return {"ok": true, "grade": grade, "inside": inside}

@@ -443,7 +443,7 @@ func _add_scatter() -> void:
 	if _moon() == MOON:
 		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
 	elif _moon() == Shuttle.DEIMOS:
-		list = list.filter(StrayShelf.away)
+		list = list.filter(StrayShelf.away).filter(DeimosJump.away)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The faint wayfinding trail (slice 211), round the props built above.

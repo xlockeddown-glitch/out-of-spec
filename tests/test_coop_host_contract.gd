@@ -544,6 +544,7 @@ const ROWS: Array[Dictionary] = [
 	{"site": "phobos find", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"take_phobos_find"]},
 	{"site": "moon animal", "checks": ["place"], "args": [], "actions": [&"meet_moon_animal"]},
 	{"site": "drifting lump", "checks": ["place"], "args": [], "actions": [&"grab_drifter"]},
+	{"site": "moon play", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"land_long_jump", &"sit_seesaw", &"push_seesaw"]},
 	{"site": "rover boarding", "checks": ["far"], "actions": {
 		&"get_out_of_rover": [2.0, 0.0], &"get_into_rover": [], &"ride_rover": [Farm.ROVER],
 		&"hop_off_rover": [2.0, 0.0],
@@ -572,7 +573,7 @@ const ANYWHERE: Array[Dictionary] = [
 	]},
 	{"reason": "Call for recovery from anywhere on your current long haul.", "actions": [&"call_recovery_flight"]},
 	{"reason": "Clear your own hatch, ride or bed state when leaving it.", "actions": [
-		&"leave_deimos_deep", &"leave_phobos_deep", &"get_up",
+		&"leave_deimos_deep", &"leave_phobos_deep", &"get_up", &"leave_seesaw",
 	]},
 	{"reason": "Record a menu being seen or a dialogue UI being closed.", "actions": [
 		&"tractor_inventory_opened", &"npc_offer_seen",
@@ -993,6 +994,25 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			args.assign(["asteroid_belt:0", GameClock.get_day_index()])
 			farm.shuttle_trips[GUEST] = {"moon": correct_place, "ends_at": GameClock.get_day_index() + 3.0, "expedition": true}
 			reason = DriftFinds.word("closer")
+		"moon play":
+			var day: int = GameClock.get_day_index()
+			if action == &"land_long_jump":
+				correct_place = Shuttle.DEIMOS
+				var ring: float = MoonPlay.ring_m(farm.world_seed, day)
+				args.assign([day, roundi(ring * 100.0), true])
+				near = MoonPlay.lane_point(ring)
+				reason = MoonPlay.word("jump_away")
+			else:
+				correct_place = Shuttle.OWN
+				var at := MoonPlay.spot("seesaw", "at")
+				near = Vector3(at.x + 1.0, 0.0, at.y)
+				reason = MoonPlay.word("seesaw_away")
+				args.assign([0])
+				if action == &"push_seesaw":
+					args.assign([1, true])
+					farm.seesaw = {"riders": [GUEST, ""], "n": 1, "flyer": 0, "level": 0, "at": Time.get_ticks_msec() - 60000}
+			farm.player_places[GUEST] = [correct_place, 0]
+			_moon_pose(commands, correct_place, FAR)
 		"phobos find":
 			correct_place = Shuttle.PHOBOS
 			var day: int = GameClock.get_day_index()
@@ -1354,7 +1374,7 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 				commands.walkers.stand(GUEST, fixture.near, 0)
 			elif action == &"hop_off_rover":
 				farm.rover_transforms[Farm.ROVER] = Transform3D.IDENTITY
-		"side card":
+		"side card", "moon play":
 			_moon_pose(commands, fixture.correct_place, fixture.near)
 		"burrow room":
 			_area_pose(commands, BurrowEnd.ID, fixture.near)

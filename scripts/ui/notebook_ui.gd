@@ -152,7 +152,7 @@ func _ready() -> void:
 	for changed: Signal in [GameState.cooking_changed, GameState.pets_changed, GameState.fetch_changed, GameState.animals_changed,
 			GameState.house_changed, GameState.blocks_changed, GameState.farm_loaded,
 			GameState.certainty_changed, GameState.oirm_changed, GameState.larder_changed, GameState.line_changed,
-			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.crockery_changed, GameState.old_shapes_changed, GameState.snow_play_changed, GameState.false_weights_changed, GameState.forage_changed, GameState.stray_cases_changed, GameState.socks_changed,
+			GameState.burrow_end_changed, GameState.fish_paid_changed, GameState.crockery_changed, GameState.old_shapes_changed, GameState.snow_play_changed, GameState.false_weights_changed, GameState.forage_changed, GameState.stray_cases_changed, GameState.moon_play_changed, GameState.socks_changed,
 			GameState.skipping_changed, GameState.gnats_changed, GameState.kites_changed, GameState.star_pictures_changed, GameState.lamps_changed, GameState.slab_changed, GameState.suits_changed, GameState.nails_changed, GameState.echo_changed, GameState.chimes_changed, GameState.bottles_changed, GameState.castles_changed]:
 		changed.connect(_on_changed)
 	# Talk, gifts and moods change often; only a new favorite mark on this page changes the book.

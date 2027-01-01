@@ -93,6 +93,9 @@ static func mask(row: Dictionary, day: int) -> int:
 static func valid(book: Variant, guests: Dictionary) -> bool:
 	if not book is Dictionary or book.is_typed():
 		return false
+	# The long jump and the seesaw are kept in here too. MoonPlay checks its own part.
+	book = book.duplicate()
+	book.erase(MoonPlay.KEY)
 	if book.is_empty():
 		return true
 	if book.size() != 2 or not book.get("total") is int or book.total < 1 or book.total > MAX_COUNT:
