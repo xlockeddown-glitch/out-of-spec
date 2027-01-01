@@ -21,8 +21,8 @@
   "shelf_count": "{name} ({have} of {all})",
   "shelf_by": " {names} helped.",
   "shelf_by_one": " {names} did it.",
-  "fish_others": "A fish that another player caught counts here too, even if your own Notebook doesn't have it.",
-  "mugs_before": "Mug puzzles you solved before this shelf came don't count, because nobody wrote down which ones they were.",
+  "fish_others": "Fish that another player caught count here too.",
+  "mugs_before": "Mug puzzles you solved before this shelf came aren't counted.",
   "sets": {
     "drift": {
       "name": "outpost finds",

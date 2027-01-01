@@ -124,7 +124,7 @@ func test_the_fish_line_is_true_for_two_players() -> String:
 	if FinishedSets.shelf_text(farm).contains("another player"):
 		problem = "Alone it says: " + FinishedSets.shelf_text(farm)
 	_give(farm, "fish", GUEST, 3, 5)
-	if not FinishedSets.shelf_text(farm).contains("the ice hole (5 of 6)") or not FinishedSets.shelf_text(farm).contains("A fish that another player caught counts here too"):
+	if not FinishedSets.shelf_text(farm).contains("the ice hole (5 of 6)") or not FinishedSets.shelf_text(farm).contains("Fish that another player caught count here too"):
 		problem = "Together it says: " + FinishedSets.shelf_text(farm)
 	farm.free()
 	return problem
