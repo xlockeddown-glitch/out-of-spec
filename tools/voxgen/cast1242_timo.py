@@ -8,7 +8,7 @@ SUIT, GOLD, CREAM = "#F39732", "#FFD568", "#FFF1CE"
 INK, DENIM, SEA, MINT = "#253047", "#465479", "#207779", "#7EE4CA"
 CORAL, LEATHER = "#F35A47", "#814536"
 T, H = "torso", "head"
-CURL, SOCK = "head__loose_Curl", "head__loose_Sock"
+CAP, CURL, SOCK = "head__Cap", "head__loose_Curl", "head__loose_Sock"
 SCARF, POCKET = "torso__loose_Scarf", "leg_r__loose_Pocket"
 
 JOINTS = both({T: (0, .545, 0), H: (0, 1.025, 0),
@@ -16,7 +16,7 @@ JOINTS = both({T: (0, .545, 0), H: (0, 1.025, 0),
                "leg_l": (-.090, .545, 0), "shin_l": (-.104, .303, 0), "foot_l": (-.108, .082, .009),
                CURL: (.071, 1.378, -.153), SOCK: (-.253, 1.566, .020),
                SCARF: (.071, .908, -.181), POCKET: (.180, .423, -.025)})
-hero = Hero("timo", JOINTS, SUIT)
+hero = Hero("timo", JOINTS, SUIT, boot=SEA)
 add, J = hero.add, hero.joints
 
 
@@ -88,17 +88,17 @@ def field_cap():
     p[:, 2] *= .935 * (1 - inset)
     p[:, 0] += .16 * p[:, 1]
     crown = (p @ tilt.T + base).reshape(len(profile), 48, 3)
-    add(H, SUIT, sheet(crown, first=-tilt @ Y, last=tilt @ Y, out=base), tint=lambda v, n: 1 - inset * 2)
+    add(CAP, SUIT, sheet(crown, first=-tilt @ Y, last=tilt @ Y, out=base), tint=lambda v, n: 1 - inset * 2)
     a = np.linspace(0, 2 * pi, 37)
     band = np.c_[.240 * np.cos(a), a * 0, .224 * np.sin(a)] @ tilt.T + base
-    add(H, SEA, loop(band, .029, .036, 10, tilt @ Y))
-    add(H, GOLD, bead(base + tilt @ A([.032, .199, 0]), (.035, .021, .035), rot=tilt), "satin")
+    add(CAP, SEA, loop(band, .029, .036, 10, tilt @ Y))
+    add(CAP, GOLD, bead(base + tilt @ A([.032, .199, 0]), (.035, .021, .035), rot=tilt), "satin")
 
     # A little hoop on a bent wire holds open the mouth of the windsock.
     post = [(-.232, 1.38, .012), (-.288, 1.482, .012), J[SOCK]]
-    add(H, INK, sweep(smooth_path(post, 4), .0095, sides=9), "metal")
-    add(H, GOLD, bead(post[0], (.029, .035, .026), 12, 7), "metal")
-    add(H, MINT, bead(J[SOCK], (.020, .020, .020), 12, 7), "satin")
+    add(CAP, INK, sweep(smooth_path(post, 4), .0095, sides=9), "metal")
+    add(CAP, GOLD, bead(post[0], (.029, .035, .026), 12, 7), "metal")
+    add(CAP, MINT, bead(J[SOCK], (.020, .020, .020), 12, 7), "satin")
     path = smooth_path([J[SOCK], (-.285, 1.572, .082), (-.340, 1.544, .165),
                         (-.372, 1.480, .228)], 4)
     r = np.linspace(.059, .027, len(path))

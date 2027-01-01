@@ -21,7 +21,7 @@ hero = Hero("mika", both({
     "torso": (0, .545, 0), "head": (0, 1.015, .008), "arm_l": SHOULDER * M, "fore_l": ELBOW * M, "hand_l": WRIST * M,
     "leg_l": HIP * M, "shin_l": KNEE * M, "foot_l": ANKLE * M}) | {
     "head__loose_Swoop": SWOOP * M, "head__loose_Flick": FLICK * M, "head__loose_Whirl": WHIRL * M,
-    "torso__loose_Sock": SOCK * M, "Sock__loose_Tip": TIP * M, "torso__loose_Pouch": POUCH * M}, SUIT, SUIT_DARK, SUIT_LIT)
+    "torso__loose_Sock": SOCK * M, "Sock__loose_Tip": TIP * M, "torso__loose_Pouch": POUCH * M}, SUIT, SUIT_DARK, SUIT_LIT, BOOT)
 add = hero.add
 
 

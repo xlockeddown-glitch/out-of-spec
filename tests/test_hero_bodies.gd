@@ -399,3 +399,112 @@ func test_every_pose_keeps_the_feet_near_the_ground() -> String:
 				return "%s: the lower foot hangs %.3f m in the air." % [pose, feet.x]
 		return ""
 	)
+
+
+const OUTFITS: Dictionary[String, Dictionary] = {
+	"cap and workpants": {&"head": &"mechanic_cap_goggles", &"upper": &"mechanic_coverall", &"lower": &"mechanic_workpants"},
+	"sun hat and waders": {&"head": &"sun_brim_hat", &"upper": &"botanist_field_vest", &"lower": &"botanist_waders"},
+	"hood and greaves": {&"head": &"canyon_respirator_hood", &"upper": &"calibration_lab_coat", &"lower": &"thermal_basalt_greaves"},
+}
+
+
+func test_clothes_fit_each_body() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		var bare: AABB = _bounds(model._figure, model)
+		for outfit: String in OUTFITS:
+			model.set_loadout(OUTFITS[outfit])
+			if model._dressing.size() < 7:
+				return "%s: only %d pieces are on." % [outfit, model._dressing.size()]
+			for piece: MeshInstance3D in model._dressing:
+				if not piece.is_visible_in_tree():
+					return "%s: %s is hidden." % [outfit, piece.name]
+				var box: AABB = model.global_transform.affine_inverse() * piece.global_transform * piece.get_aabb()
+				if not bare.grow(0.16).encloses(box):
+					return "%s: %s lies off the body, at %s." % [outfit, piece.name, box]
+				if box.position.y < -0.02:
+					return "%s: %s hangs %.2f m into the ground." % [outfit, piece.name, -box.position.y]
+			_wait(model, 0.5, 6.0)
+			if not _finite(model):
+				return "%s: a part flew off on a run." % outfit
+			_wait(model, 0.5)
+		return "")
+
+
+func test_clothes_come_off_without_a_trace() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		model.set_loadout({})
+		var before: Array[String] = _shape(model)
+		for outfit: String in OUTFITS:
+			model.set_loadout(OUTFITS[outfit])
+			model.set_coat_color(Cosmetics.COAT_COLORS[1].id)
+			model.set_poncho(UmbraPeople.PONCHOS.keys()[0])
+			model.set_coat_color("")
+			model.set_poncho("")
+			model.set_loadout({})
+			if _shape(model) != before:
+				return "%s left something behind or took something along." % outfit
+		return "")
+
+
+func test_a_wader_goes_over_the_foot_and_the_trim_of_the_boot() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		model.set_boots("blue")
+		for waders: bool in [true, false]:
+			model.set_loadout(OUTFITS["sun hat and waders" if waders else "cap and workpants"])
+			for side: int in 2:
+				if (model._hero.feet[side].get_child(0) as MeshInstance3D).visible == waders:
+					return "With waders %s, its own foot is %s." % [waders, "shown" if waders else "gone"]
+				if model._boot_trims[side].visible == waders:
+					return "With waders %s, the trim of its boot is %s." % [waders, "shown" if waders else "gone"]
+		return "")
+
+
+func test_the_ears_and_the_tail_of_tuss_come_through_everything() -> String:
+	var model := WalkerModel.new("", "tuss")
+	(Engine.get_main_loop() as SceneTree).root.add_child(model)
+	var problem: String = ""
+	for outfit: String in OUTFITS:
+		model.set_loadout(OUTFITS[outfit])
+		model.set_poncho(UmbraPeople.PONCHOS.keys()[0])
+		for part: String in ["EarLeft", "EarRight", "Tail"]:
+			if not model._hero._named[part].is_visible_in_tree():
+				problem = "%s: %s is gone." % [outfit, part]
+		var hat: AABB
+		for piece: MeshInstance3D in model._dressing:
+			if piece.get_parent() == model._head:
+				hat = piece.global_transform * piece.get_aabb()
+		for part: String in ["EarLeft", "EarRight"]:
+			var ear: AABB = _bounds(model._hero._named[part], model)
+			if ear.end.y < hat.end.y + 0.04:
+				problem = "%s: %s only comes to %.2f, and the hat to %.2f." % [outfit, part, ear.end.y, hat.end.y]
+	model.free()
+	return problem
+
+
+## The colors that are drawn on the left foot.
+func _foot_colors(model: WalkerModel) -> Array[Color]:
+	var skin := model._hero.feet[0].get_child(0) as MeshInstance3D
+	var all: Array[Color] = []
+	for surface: int in skin.mesh.get_surface_count():
+		all.append((skin.get_active_material(surface) as StandardMaterial3D).albedo_color)
+	return all
+
+
+func test_boot_paint_and_suit_bands_sit_on_each_body() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		var plain: Array[Color] = _foot_colors(model)
+		model.set_boots("coral")
+		if _foot_colors(model) == plain or model._boot_trims.size() != 2:
+			return "Painted boots look the same."
+		model.set_boots("")
+		if _foot_colors(model) != plain or not model._boot_trims.is_empty():
+			return "The paint does not wash off."
+		model.set_suit_finish("suit_graphite")
+		if model._bands.size() != 2:
+			return "The suit has %d bands." % model._bands.size()
+		for side: int in 2:
+			var at: Vector3 = model._bands[side].global_position / model._figure.scale.y
+			var hip: Vector3 = model._hero.hips[side]
+			if absf(at.x - hip.x) > 0.06 or at.y < 0.1 or at.y > hip.y:
+				return "A band is at %s, and the leg starts at %s." % [at, hip]
+		return "")

@@ -12,6 +12,9 @@ const AHEAD := Vector3(0, 0, -1)
 ## The gray the suit's plain shade is sculpted in. The dye makes it the suit's own color.
 const SHADE := Color("#d9d9d9")
 const SUIT_SURFACE: String = "suit"
+const BOOT_SURFACE: String = "boot"
+## What a piece of clothing's leg says about which joint it hangs on.
+const LEG_PIECES: Array[String] = ["", "_shin", "_foot"]
 const RUN_MPS: float = 4.5
 ## A loose part that jumps this far in a frame was moved there, not swung.
 const MOVED_M: float = 1.5
@@ -27,6 +30,10 @@ var id: String
 var tune: Dictionary
 ## The material every part in the suit's color wears.
 var suit: StandardMaterial3D
+## The leather of the boots. A body with bare feet has its wraps in the suit's color instead.
+var boots: StandardMaterial3D
+## The arms and forearms as they hang, [side * 2 + part]: sleeves lie along them.
+var sleeves: Array[Node3D] = []
 var hips: Array[Vector3] = []
 var thighs: Array[Node3D] = []
 var shins: Array[Node3D] = []
@@ -48,6 +55,7 @@ var _straps: MeshInstance3D
 var _foot_from_leg: Array[Vector3] = []
 var _long: Array[Vector2] = []
 var _rest_ways: Array[Basis] = []
+var _named: Dictionary[String, Node3D] = {}
 
 
 ## A part that swings on a spring. It follows the point `tip`, which trails behind the move.
@@ -103,10 +111,9 @@ func _init(model: WalkerModel, body: String) -> void:
 	process_priority = 50
 	tune = DataManager.get_record(TABLE, StringName(body), "bodies")
 	arm_out = deg_to_rad(number("arm_out"))
-	suit = OperatorArt.edged(StandardMaterial3D.new())
-	suit.roughness = 0.86
-	suit.vertex_color_use_as_albedo = true
-	suit.vertex_color_is_srgb = true
+	suit = _gray(0.86)
+	boots = _gray(0.55)
+	paint_boots("")
 
 
 func at(part: String) -> Vector3:
@@ -126,6 +133,8 @@ func made(part: String, from: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	for surface: int in piece.mesh.get_surface_count():
 		if piece.mesh.surface_get_material(surface).resource_name == SUIT_SURFACE:
 			piece.set_surface_override_material(surface, suit)
+		elif piece.mesh.surface_get_material(surface).resource_name == BOOT_SURFACE:
+			piece.set_surface_override_material(surface, boots)
 	return piece
 
 
@@ -140,8 +149,91 @@ func place(key: String) -> Vector3:
 
 ## The suit in `color`. The sculpted shades stay lighter and darker than it.
 func dye(color: Color) -> void:
+	_tint(suit, color)
+
+
+## The boots in `color` (html), or in their own one for "".
+func paint_boots(color: String) -> void:
+	var own: String = str(tune.boot)
+	if own != "":
+		_tint(boots, Color(own if color == "" else color))
+		return
+	for foot: Node3D in feet:
+		var skin := foot.get_child(0) as MeshInstance3D
+		for surface: int in skin.mesh.get_surface_count():
+			if skin.mesh.surface_get_material(surface).resource_name == SUIT_SURFACE:
+				skin.set_surface_override_material(surface, suit if color == "" else boots)
+	if color != "":
+		_tint(boots, Color(color))
+
+
+static func _gray(rough: float) -> StandardMaterial3D:
+	var cloth := OperatorArt.edged(StandardMaterial3D.new())
+	cloth.roughness = rough
+	cloth.vertex_color_use_as_albedo = true
+	cloth.vertex_color_is_srgb = true
+	return cloth
+
+
+## The sculpt is gray, so that its plain shade comes out as `color`.
+static func _tint(cloth: StandardMaterial3D, color: Color) -> void:
 	var deep: Color = color.srgb_to_linear() * (1.0 / SHADE.srgb_to_linear().r)
-	suit.albedo_color = Color(deep.r, deep.g, deep.b).linear_to_srgb()
+	cloth.albedo_color = Color(deep.r, deep.g, deep.b).linear_to_srgb()
+
+
+## The joint of a part of leg `side`: `leg`, `shin` or `foot`.
+func leg_part(part: String, side: int) -> Node3D:
+	return { "leg": thighs, "shin": shins, "foot": feet }[part][side]
+
+
+## Where the band of a suit finish goes on its joint: round the leg, across its bone.
+func band_at(side: int) -> Transform3D:
+	var row: Array = tune.band
+	var way: Vector3 = at(("shin" if row[0] == "leg" else "foot") + SIDES[side]) - at(row[0] + SIDES[side])
+	return Transform3D(Basis(Quaternion(Vector3.DOWN, way.normalized())), way.normalized() * -float(row[1]))
+
+
+## Hangs the piece of clothing `part`, if one is cut for this body, and returns what it hung: a trouser
+## leg is a thigh, a shin and maybe a foot.
+func wear(part: String) -> Array[MeshInstance3D]:
+	var hung: Array[MeshInstance3D] = []
+	var side: int = SIDES.find(part.right(2))
+	if side >= 0 and has_part(part.left(-2) + LEG_PIECES[1] + SIDES[side]):
+		for i: int in LEG_PIECES.size():
+			var piece: String = part.left(-2) + LEG_PIECES[i] + SIDES[side]
+			if has_part(piece):
+				hung.append(_hang([thighs, shins, feet][i][side], piece, at(piece)))
+	elif has_part(part):
+		if side >= 0:
+			hung.append(_hang(sleeves[side * 2 + int("cuff" in part)], part, at(part)))
+		elif at(part).is_equal_approx(at("head")):
+			hung.append(_hang(_model._head, part, at(part)))
+		else:
+			hung.append(_hang(_model._hem, part, -_model._upper_from_ground()))
+	return hung
+
+
+func _hang(joint: Node3D, part: String, from: Vector3) -> MeshInstance3D:
+	var piece := made(part, from)
+	joint.add_child(piece)
+	return piece
+
+
+## Puts away the parts of the body that what it wears (`hat`, `coat`, `trousers`, `poncho`) would cut through.
+func tuck(worn: Array[String]) -> void:
+	for look: String in tune.under:
+		for part: String in tune.under[look]:
+			_named[part].visible = true
+	for look: String in worn:
+		for part: String in tune.under.get(look, []):
+			_named[part].visible = false
+	# A boot of the clothes goes over the whole foot and over the trim of the boot under it.
+	for side: int in feet.size():
+		var bare: bool = not _model._dressing.any(
+			func(piece: MeshInstance3D) -> bool: return piece.get_parent() == feet[side])
+		(feet[side].get_child(0) as MeshInstance3D).visible = bare
+		if side < _model._boot_trims.size():
+			_model._boot_trims[side].visible = bare
 
 
 ## The box of the foot of leg `side`, round its ankle.
@@ -202,6 +294,7 @@ func put_on() -> Array[Node]:
 		_model._arms[side].add_child(arm)
 		_model._elbows[side].add_child(fore)
 		_model._elbows[side].add_child(wrists[side])
+		sleeves.append_array([arm, fore])
 		hung.append_array([arm, fore, wrists[side]])
 		var palm: Vector3 = place("palm")
 		_model._hands[side].position = wrists[side].position + Vector3(palm.x * (1.0 if side == 0 else -1.0), palm.y, palm.z)
@@ -235,6 +328,7 @@ func put_on() -> Array[Node]:
 				on[names[1].substr(6)] = piece
 				from[names[1].substr(6)] = at(part)
 			on[names[0]].add_child(piece)
+			_named[names[1].trim_prefix("loose_")] = piece
 			hung.append(piece)
 	_model._pack.position = place("pack") + ground
 	return hung

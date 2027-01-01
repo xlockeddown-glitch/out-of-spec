@@ -8,6 +8,8 @@
       "arm_out": 8.0, "can": 0.86, "tag_m": 0.0,
       "gesture": "look_far", "gesture_every_s": 6.0, "run_arms": "wide",
       "stride": 1.05, "stands": 1.0, "bounce": 1.2, "lean": 1.1, "sway": 1.0, "look": 1.15, "arms_out": 12.0,
+      "boot": "#F4B23C", "boot_trim": ["foot", 0.056, 0.073, 0.073, 0.022], "band": ["shin", -0.045, 0.066],
+      "under": { "hat": ["Whirl", "Swoop"], "hood": ["Flick"], "coat": ["Pouch"], "trousers": [], "poncho": ["Pouch"] },
       "loose": {
         "Swoop": { "hz": 2.4, "damp": 0.24, "most": 30, "inward": 5, "wind": 0.4 },
         "Flick": { "hz": 2.9, "damp": 0.24, "most": 34, "inward": 6, "wind": 0.5 },
@@ -24,6 +26,8 @@
       "arm_out": 12.0, "can": 0.82, "tag_m": 0.0,
       "gesture": "tap_foot", "gesture_every_s": 7.2, "run_arms": "pump",
       "stride": 1.0, "stands": 1.0, "bounce": 1.13, "lean": 1.0, "sway": 1.08, "look": 1.0, "arms_out": 17.0,
+      "boot": "#207779", "boot_trim": ["shin", -0.117, 0.083, 0.083, 0.0], "band": ["leg", -0.190, 0.089],
+      "under": { "hat": ["Cap", "Sock", "Curl"], "coat": [], "trousers": ["Pocket"], "poncho": ["Scarf"] },
       "loose": {
         "Curl": { "hz": 3.6, "damp": 0.32, "most": 16, "inward": 4, "wind": 0.1 },
         "Sock": { "hz": 2.35, "damp": 0.3, "most": 37, "inward": 5, "wind": 0.62 },
@@ -38,6 +42,8 @@
       "arm_out": 12.0, "can": 0.72, "tag_m": 0.0,
       "gesture": "hop", "gesture_every_s": 5.0, "run_arms": "back",
       "stride": 1.15, "stands": 0.88, "bounce": 1.9, "lean": 1.3, "sway": 0.8, "look": 1.3, "arms_out": 13.0,
+      "boot": "", "boot_trim": ["shin", -0.110, 0.062, 0.062, 0.0], "band": ["leg", -0.070, 0.124],
+      "under": { "hat": ["Lamp"], "coat": ["Wrench"], "trousers": ["Wrench"], "poncho": ["Wrench", "Knot", "Scarf"] },
       "loose": {
         "EarLeft": { "hz": 2.6, "damp": 0.17, "most": 42, "inward": 14, "wind": 0.55 },
         "EarRight": { "hz": 3.0, "damp": 0.17, "most": 38, "inward": 14, "wind": 0.5 },

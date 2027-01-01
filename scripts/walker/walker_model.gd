@@ -1027,15 +1027,16 @@ func set_suit_finish(id: String) -> void:
 	if not FinishLook.entry(id).has("bands"):
 		return
 	var tint := Color(str(FinishLook.entry(id)["bands"]["color"]))
-	for leg: MeshInstance3D in _legs:
+	for side: int in 2:
+		var leg: Node3D = _legs[side] if _hero == null else _hero.leg_part(_hero.tune.band[0], side)
 		var band := MeshInstance3D.new()
 		var ring := CylinderMesh.new()
-		ring.top_radius = KNEE_RADIUS_M
-		ring.bottom_radius = KNEE_RADIUS_M
+		ring.top_radius = KNEE_RADIUS_M if _hero == null else float(_hero.tune.band[2])
+		ring.bottom_radius = ring.top_radius
 		ring.height = KNEE_HIGH_M
 		ring.material = OperatorArt.edged(_material(tint))
 		band.mesh = ring
-		band.position.y = KNEE_M
+		band.transform = Transform3D(Basis.IDENTITY, Vector3.UP * KNEE_M) if _hero == null else _hero.band_at(side)
 		leg.add_child(band)
 		_bands.append(band)
 
@@ -1049,6 +1050,14 @@ func set_boots(paint_id: String) -> void:
 	for trim: MeshInstance3D in _boot_trims:
 		trim.free()
 	_boot_trims.clear()
+	if _hero != null:
+		_hero.paint_boots("" if clean == "" else "#" + TowerTop.paint(clean).to_html(false))
+		for side: int in 2 if clean != "" else 0:
+			var row: Array = _hero.tune.boot_trim
+			_boot_trims.append(RoundKit.node(_hero.leg_part(row[0], side), "BootTrim", "boot_trim_" + _hero.id,
+				_boot_wave.bind(Vector2(row[2], row[3])), Vector3(0.0, row[1], row[4])))
+		_hero.tuck(_worn())
+		return
 	var coat: StandardMaterial3D = null if clean == "" else OperatorArt.edged(_material(TowerTop.paint(clean)))
 	for leg: MeshInstance3D in _legs:
 		var boot := leg.get_child(0) as MeshInstance3D
@@ -1144,7 +1153,23 @@ func set_loadout(parts: Dictionary) -> void:
 	_dressing.clear()
 	for slot: StringName in [Loadout.HEAD, Loadout.UPPER, Loadout.LOWER]:
 		_wear_cute(slot, cleaned[slot])
-	_cover_clothes()
+	_dressed()
+
+
+## The kinds of clothing it has on, for the parts of the body that have to make room.
+func _worn() -> Array[String]:
+	var on: Array[String] = []
+	if OperatorArt.has(_parts.get(Loadout.HEAD, "")):
+		on.append("hat")
+		if str(_parts[Loadout.HEAD]).ends_with("_hood"):
+			on.append("hood")
+	if OperatorArt.has(_parts.get(Loadout.UPPER, "")) or _coat_color_id != "":
+		on.append("coat")
+	if OperatorArt.has(str(_parts.get(Loadout.LOWER, "")) + "_l"):
+		on.append("trousers")
+	if _poncho_id != "":
+		on.append("poncho")
+	return on
 
 
 ## The fitted pieces of a part: one on the head; one on the body with its sleeves on the arms
@@ -1166,7 +1191,9 @@ func _wear_cute(slot: StringName, part_id: StringName) -> void:
 
 
 func _put_on(joint: Node3D, piece: String, from: Vector3) -> void:
-	if OperatorArt.has(piece):
+	if _hero != null and not piece.ends_with("_roll"):
+		_dressing.append_array(_hero.wear(piece))
+	elif OperatorArt.has(piece):
 		_dressing.append(OperatorArt.made(piece, from))
 		joint.add_child(_dressing[-1])
 
@@ -1215,6 +1242,7 @@ func set_coat_color(color_id: String) -> void:
 	for sleeve: MeshInstance3D in _coat_sleeves:
 		sleeve.free()
 	_coat_sleeves.clear()
+	_dressed()
 	if clean == "":
 		return
 	var tint: Color = Cosmetics.coat_color(clean)
@@ -1222,18 +1250,22 @@ func set_coat_color(color_id: String) -> void:
 	_coat_root.name = "LabCoatColor"
 	_place_coat()
 	add_child(_coat_root)
+	var dye := OperatorArt.edged(_material(tint))
 	for panel: String in ["back_panel", "left_panel", "right_panel"]:
-		var cloth: MeshInstance3D = OperatorArt.made(panel, -_upper_from_ground())
-		cloth.material_override = OperatorArt.edged(_material(tint))
+		var cloth: MeshInstance3D = OperatorArt.made(panel, -_upper_from_ground()) if _hero == null else _hero.made(panel, -_upper_from_ground())
+		cloth.material_override = dye
 		_coat_root.add_child(cloth)
 	for side: int in 2:
 		var end: String = OperatorArt.SIDES[side]
+		if _hero != null:
+			_coat_sleeves.append_array(_hero.wear("sleeve" + end) + _hero.wear("cuff" + end))
+			continue
 		_arms[side].add_child(OperatorArt.made("sleeve" + end, _shoulder(side)))
 		_elbows[side].add_child(OperatorArt.made("cuff" + end, _bend(side)))
-		for joint: Node3D in [_arms[side], _elbows[side]]:
-			_coat_sleeves.append(joint.get_child(-1))
-			_coat_sleeves[-1].material_override = OperatorArt.edged(_material(tint))
-	_cover_clothes()
+		_coat_sleeves.append_array([_arms[side].get_child(-1), _elbows[side].get_child(-1)])
+	for sleeve: MeshInstance3D in _coat_sleeves:
+		sleeve.material_override = dye
+	_dressed()
 
 
 func coat_color() -> String:
@@ -1249,7 +1281,7 @@ func set_poncho(color_id: String) -> void:
 	if clean == _poncho_id:
 		return
 	_poncho_id = clean
-	_cover_clothes()
+	_dressed()
 	if clean == "":
 		for part: MeshInstance3D in _poncho_parts:
 			part.free()
@@ -1258,9 +1290,12 @@ func set_poncho(color_id: String) -> void:
 	if _poncho_parts.is_empty():
 		# The lap has its own cut, so it follows the body without the coat's seated squash.
 		for piece: String in ["poncho_front", "poncho_lap", "poncho_back"]:
-			_poncho_parts.append(OperatorArt.made(piece, -_upper_from_ground()))
+			_poncho_parts.append((OperatorArt.made(piece, -_upper_from_ground())) if _hero == null else _hero.made(piece, -_upper_from_ground()))
 			_upper.add_child(_poncho_parts[-1])
 		for side: int in 2:
+			if _hero != null:
+				_poncho_parts.append_array(_hero.wear("poncho" + OperatorArt.SIDES[side]))
+				continue
 			_poncho_parts.append(OperatorArt.made("poncho" + OperatorArt.SIDES[side], _shoulder(side)))
 			_arms[side].add_child(_poncho_parts[-1])
 		_place_poncho()
@@ -1289,8 +1324,14 @@ func _place_poncho() -> void:
 			kept = CART_HEM if _in_cart() else SAT_ON_HEM
 		front.scale.y = kept
 		# The front hangs at the body's joint, so its collar is measured from there.
-		var at: Vector3 = OperatorArt.at("poncho_front")
+		var at: Vector3 = OperatorArt.at("poncho_front") if _hero == null else _hero.at("poncho_front")
 		front.position = at + _upper_from_ground() + Vector3(0.0, (COLLAR_M - at.y) * (1.0 - kept), 0.0)
+
+
+func _dressed() -> void:
+	if _hero != null:
+		_hero.tuck(_worn())
+	_cover_clothes()
 
 
 func _cover_clothes() -> void:
@@ -1299,7 +1340,7 @@ func _cover_clothes() -> void:
 		piece.visible = show_under
 	for piece: MeshInstance3D in _dressing:
 		var joint: Node = piece.get_parent()
-		if joint == _hem or joint in _arms or joint in _elbows:
+		if joint == _hem or joint in _arms or joint in _elbows or (_hero != null and joint in _hero.sleeves):
 			piece.visible = show_under
 	if _coat_root != null:
 		_coat_root.visible = show_under
