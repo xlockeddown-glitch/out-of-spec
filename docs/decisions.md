@@ -4309,3 +4309,14 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - **The audit load stays small.** Each robot adds four sensors to the audit list, 130 minutes of bench time a round. New sensors come due after 5 days and settle at 15, so that is about 26 minutes a day in the first week and 9 later. CALIBRATE cards, open since level 42, can take some of it.
 - A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
 - The deep belt (78), the deep ice on the outer moons (94) and the recommended levels for both places stay as they are. The recommended levels are Ryan's numbers, and a deep part should not open below them.
+
+## 2027-01-01 - Bigger jobs for a big lab (slice 1148)
+
+A large lab had six Accredited jobs among 23 others, so most mornings its big areas had nothing to do. Now there are fourteen, and one offer in three is Accredited.
+
+- **Eight new Accredited jobs**, 290 to 480 CR, at eight lab levels from 46 to 61 that opened nothing. They work like the new customers of slice 1145: the level-up line names them, and they have a sure place on the board at first.
+- **Two need a Tier 2 standard**: a voltmeter for the multi-source calibrator and a torque wrench for the torque standard.
+- **Two need the rubidium reference.** They are oscillators, in a new work area called frequency. The reference can judge them because it compares frequencies. It can't judge a stopwatch or a clock face, so there is no such job.
+- **Nobody sells the rubidium reference.** One is in the last cache of the Olympus Mons vents, and the phone and the offer say so while the lab has none.
+- **One offer in three** (`accredited_one_in` in `data/economy.json`) counts from the day the large lab stands. The Accredited jobs take turns among themselves. They don't take the first place, which a new customer may need, or the last, which a recovery job may need.
+- A small or medium lab has the board in the old order. All numbers are placeholders.

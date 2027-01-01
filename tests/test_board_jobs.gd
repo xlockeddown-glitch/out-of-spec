@@ -246,7 +246,7 @@ func test_the_phone_lists_five_offers_and_scrolls() -> String:
 	return problem
 
 
-# --- New customers at lab levels that open nothing else (slice 1145) ------------
+# --- New customers at lab levels that open nothing else (slices 1145 and 1148) --
 
 func _new_jobs(gs: GameStateScript) -> Array[Dictionary]:
 	return gs._job_templates().filter(func(job: Dictionary) -> bool: return job.has("lab_level"))
@@ -263,9 +263,18 @@ func _equip(gs: GameStateScript) -> void:
 
 func test_new_customers_come_at_levels_that_open_nothing_else() -> String:
 	var gs: GameStateScript = _state()
-	var levels: Array = _new_jobs(gs).map(func(job: Dictionary) -> int: return int(job.lab_level))
-	var tier2: int = _new_jobs(gs).filter(func(job: Dictionary) -> bool: return int(job.min_tier) == 2).size()
-	var problem: String = "" if levels.size() == 8 and tier2 == 3 else "Eight new jobs, three for Tier 2 standards: %s, %d." % [levels, tier2]
+	var levels: Array = []
+	var problem: String = ""
+	for job: Dictionary in _new_jobs(gs):
+		if int(job.lab_level) in levels:
+			problem = "Lab level %d brings two customers." % int(job.lab_level)
+		levels.append(int(job.lab_level))
+	for want: Array in [["Trusted", 8, 3, 0], ["Accredited", 8, 2, 2]]:
+		var jobs: Array = _new_jobs(gs).filter(func(job: Dictionary) -> bool: return job.min_band == want[0])
+		var tier2: int = jobs.filter(func(job: Dictionary) -> bool: return int(job.min_tier) == 2).size()
+		var clocks: int = jobs.filter(func(job: Dictionary) -> bool: return job.discipline == "frequency").size()
+		if [jobs.size(), tier2, clocks] != want.slice(1):
+			problem = "%s: %d new jobs, %d for Tier 2 and %d for the rubidium reference." % [want[0], jobs.size(), tier2, clocks]
 	for row: Dictionary in DataManager.get_records(gs.SKILLS_TABLE, "lab_gates"):
 		if row.get("built", true) and int(row.get("level", 0)) in levels:
 			problem = "Lab level %d already opens '%s'." % [int(row.level), row.id]
@@ -317,7 +326,7 @@ func test_a_job_the_lab_cannot_take_holds_no_place() -> String:
 	for day: int in range(1, 41):
 		gs.refresh_job_board(day)
 		days += int("zaza_rigging_wrench" in _ids(gs))
-	var why: String = gs.job_accept_problem(_new_jobs(gs)[4])
+	var why: String = gs.job_accept_problem(_new_jobs(gs).filter(func(job: Dictionary) -> bool: return job.id == "zaza_rigging_wrench")[0])
 	gs.free()
 	if days == 0 or days > 20:
 		return "Without the TW-6 the torque job only takes turns: %d of 40 days." % days
@@ -404,3 +413,111 @@ func test_a_walk_in_brings_no_job_from_a_later_level() -> String:
 			problem = "Day %d at lab level 20: the walk-in brings %s." % [day, CollapseCase._pick(gs, day)]
 	gs.free()
 	return problem
+
+
+# --- Accredited jobs for the large lab (slice 1148) -----------------------------
+
+func _tight(gs: GameStateScript) -> Array:
+	return gs.job_board.filter(func(job: Dictionary) -> bool: return job.min_band == "Accredited")
+
+
+## One offer in three, whatever the size of the board, and each Accredited job as often as the next.
+func test_a_large_lab_has_one_accredited_offer_in_three() -> String:
+	var gs: GameStateScript = _state()
+	var problem: String = ""
+	for pair: Array in [[45, 4, 6], [64, 4, 14], [70, 5, 14]]:
+		_at(gs, pair[0])
+		var seen: Dictionary = {}
+		var tight: int = 0
+		for day: int in range(1, 85):
+			gs.refresh_job_board(day)
+			var ids: Array = _ids(gs)
+			if ids.size() != pair[1] or ids.any(func(id: String) -> bool: return ids.count(id) > 1):
+				problem = "Lab level %d, day %d: %s" % [pair[0], day, ids]
+			for job: Dictionary in _tight(gs):
+				tight += 1
+				seen[job.id] = int(seen.get(job.id, 0)) + 1
+			if problem == "" and (_tight(gs).is_empty() or gs.job_board[0].min_band == "Accredited" or gs.job_board[-1].min_band == "Accredited"):
+				problem = "Lab level %d, day %d: the first and last places stay with the other jobs: %s" % [pair[0], day, ids]
+		if problem == "" and (tight != 84 * int(pair[1]) / 3 or seen.size() != pair[2] or seen.values().max() - seen.values().min() > 1):
+			problem = "Lab level %d: %d Accredited offers in 84 days, %s." % [pair[0], tight, seen]
+	gs.free()
+	return problem
+
+
+## Before the large lab the board goes through the whole list in order, as it always did.
+func test_a_medium_lab_keeps_the_old_order() -> String:
+	var gs: GameStateScript = _state()
+	gs.lab_size -= 1
+	_at(gs, 70)
+	var all: Array = gs._job_templates().map(func(job: Dictionary) -> String: return job.id)
+	var problem: String = ""
+	for day: int in range(1, 20):
+		gs.refresh_job_board(day)
+		for i: int in 5:
+			if gs.job_board[i].id != all[(day * 5 + i) % all.size()]:
+				problem = "Day %d: %s" % [day, _ids(gs)]
+	gs.free()
+	return problem
+
+
+## A large lab that isn't Accredited, or has taken most of the jobs, still gets a full board.
+func test_a_large_lab_without_enough_accredited_jobs_fills_the_board() -> String:
+	var gs: GameStateScript = _state()
+	_at(gs, 44)
+	var problem: String = ""
+	for day: int in range(1, 10):
+		gs.refresh_job_board(day)
+		if gs.job_board.size() != 4 or not _tight(gs).is_empty():
+			problem = "Lab level 44, day %d: %s" % [day, _ids(gs)]
+	_at(gs, 70)
+	for band: String in ["Trusted", "Accredited"]:
+		gs.refresh_job_board(20)
+		for job: Dictionary in gs._job_templates():
+			if job.min_band == band:
+				gs._board_taken.append(str(job.id))
+		gs.refresh_job_board(20)
+		if gs.job_board.size() != 5 or gs.job_board.any(func(job: Dictionary) -> bool: return job.min_band == band):
+			problem = "With every %s job taken: %s" % [band, _ids(gs)]
+		gs._board_taken.clear()
+	gs.free()
+	return problem
+
+
+## The saved offers stay as they are on load, and a second player has no part in who is picked.
+func test_an_old_save_of_a_large_lab_gets_the_new_mix_the_next_morning() -> String:
+	var gs: GameStateScript = _state()
+	_at(gs, 70)
+	gs.refresh_job_board(6)
+	gs.job_board.assign(gs._jobs_in_turn(gs._job_templates(), 0, 5))
+	var before: Array = _ids(gs)
+	var loaded: GameStateScript = _state()
+	var problem: String = loaded.farm_from_dict(gs.farm_to_dict())
+	if problem == "" and _ids(loaded) != before:
+		problem = "The saved offers changed on load: %s" % [_ids(loaded)]
+	loaded.refresh_job_board(7)
+	gs.refresh_job_board(7)
+	if problem == "" and (_ids(loaded) != _ids(gs) or _tight(loaded).size() != 2):
+		problem = "The next morning: %s and %s." % [_ids(loaded), _ids(gs)]
+	gs.free()
+	loaded.free()
+	return problem
+
+
+## Nobody sells the Rb-2D, so the level-up and the offer both say where one is. A lab that has it hears less.
+func test_a_clock_job_says_where_the_rubidium_reference_is() -> String:
+	var gs: GameStateScript = _state()
+	_at(gs, 59)
+	var hint: String = " You can find one in the last cache of the Olympus Mons vents."
+	var said: String = gs.lab_jobs_opened_text(58, 59)
+	var job: Dictionary = gs._job_templates().filter(func(row: Dictionary) -> bool: return row.id == "winifred_beacon_oscillator")[0]
+	var why: String = gs.job_accept_problem(job)
+	_equip(gs)
+	var after: String = gs.lab_jobs_opened_text(58, 59)
+	var can: String = gs.job_accept_problem(job)
+	gs.free()
+	if said != " New customer for the job board: Winifred Threlkeld, with a radio beacon oscillator (tight tolerance). It needs your own frequency standard, Tier 3 or better." + hint:
+		return "The level-up says: '%s'" % said
+	if why != "Needs your own frequency standard (Tier 3 or better)." + hint:
+		return "The offer says: '%s'" % why
+	return "" if after == said.trim_suffix(hint) and can == "" else "With the Rb-2D: '%s', '%s'" % [after, can]
