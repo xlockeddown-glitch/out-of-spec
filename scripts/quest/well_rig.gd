@@ -583,6 +583,7 @@ static func setup(farm: Node, who: String) -> Dictionary:
 	var site: Vector2 = pad.site
 	var cell0: Vector2i = pad.cell0
 	ensure_secret(farm)  # Before the rig stands: a new farm's draw is salted.
+	farm._keep_spots()
 	farm.well_state = { "stage": "set", "site": [site.x, site.y], "cell0": [cell0.x, cell0.y], "valve": 0, "pipes": 0,
 		"depth": 0, "mud": whole("MUD_MAX"), "tries": 0, "burps": 0, "cracks": 0, "trim": 0.0, "dial": 0.0, "ref": -1.0,
 		"last": "", "hours": 0.0 }

@@ -1,6 +1,6 @@
 # Red sand castles
 
-Walk to the striped red sand on the east bank of the West River. Look for a teal bucket and spade. Old digging, crops, stones or buildings there send it to another shelf on the river or its lake, and the castles move with it. If every shelf is full, the colony notebook says how to make room.
+Walk to the striped red sand on the east bank of the West River. Look for a teal bucket and spade. The castles take the first open shelf on the river or its lake, and the farm keeps that spot for good: digging, filling or building nearby never moves them, and the sand under them can't be dug or built on (`scripts/systems/kept_spots.gd`). If every shelf is full before one is kept, the colony notebook says how to make room.
 
 Choose an open plot and a bucket. Hold Pack with a mouse button, Space, Enter or the controller's accept button. Let go between the marks. Three good pats make a perfect castle. Miss three times for a proud heap. Relaxed widens the band. Off packs for you. Choose a flag to finish.
 

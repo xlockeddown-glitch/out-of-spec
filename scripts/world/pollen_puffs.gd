@@ -92,6 +92,9 @@ static func _open(farm: Node, at: Vector2, paths: Dictionary, ground: FarmBorder
 		and not sites.any(func(p: Vector2) -> bool: return p.distance_squared_to(at) < 9.0)
 
 static func site(farm: Node, slot: int, day: int) -> Vector2:
+	return KeptSpots.today(farm, "pollen_puffs", slot, day, _pick)
+
+static func _pick(farm: Node, slot: int, day: int) -> Vector2:
 	var key: Array = [farm.world_seed, day, farm.structures, farm.stone_pieces, farm.dug, farm.plantings.keys(), farm.well_state]
 	if key != _key:
 		_key = key.duplicate(true)

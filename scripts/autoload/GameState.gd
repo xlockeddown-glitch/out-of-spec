@@ -3067,6 +3067,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var sets_problem := FinishedSets.state_problem(data.get("gem_state", {}).get(FinishedSets.KEY, {}))
 	if sets_problem != "":
 		return "'gem_state' sets %s" % sets_problem
+	var spots_problem := KeptSpots.state_problem(data.get("gem_state", {}).get(KeptSpots.KEY, {}))
+	if spots_problem != "":
+		return "'gem_state' places %s" % spots_problem
 	var basket_problem := LinBasket.state_problem(data.get("gem_state", {}).get(LinBasket.KEY, {}))
 	if basket_problem != "":
 		return "'gem_state' basket %s" % basket_problem
@@ -20314,8 +20317,15 @@ func digger_pass(cell: Vector3i, heading: int, deeper: bool, who: String, games_
 	return ""
 
 
+## The ground is about to change: every place picked by open ground is kept first (KeptSpots).
+func _keep_spots() -> void:
+	if not FarmCommands.guest and is_inside_tree():
+		KeptSpots.settle(self)
+
+
 func _dig(cell: Vector3i, player_id: String, by_tractor: bool) -> String:
 	var at := Vector2i(cell.x, cell.z)
+	_keep_spots()
 	var problem: String = dig_problem(at) if cell.y == 0 else "This ground can't be dug."
 	if problem == "":
 		dug[at] = dug.get(at, 0) + 1
@@ -20416,6 +20426,9 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return Fishing.COUNTER_CLEAR
 	if Fishing.on_bench(at):  # slice 785: also for an ore pocket
 		return Fishing.BENCH_REFUSAL
+	var kept_here: String = KeptSpots.problem(self, at)
+	if kept_here != "":
+		return kept_here
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if _built_at(at):
@@ -20451,11 +20464,16 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		var returned: int = StonePieces.cost(stone_pieces[at])
 		if stone + returned > StonePieces.MAX_STONE:
 			return "Make room for the stone first."
+		_keep_spots()
 		stone_pieces.erase(at)
 		_store_stone(returned, player_id)
 		_level_pads(true)
 		stone_changed.emit()
 		return ""
+	_keep_spots()
+	var kept_here: String = KeptSpots.problem(self, at, true)
+	if kept_here != "":
+		return kept_here
 	SaveGame.saving.emit()  # rovers say where they are
 	var rovers: Array[Transform3D] = []
 	for id: String in rover_transforms:
@@ -20528,6 +20546,7 @@ func place_structure(cell: Vector3i, kind: String, rot: int, player_id: String =
 	if cell.y != 0:
 		return "Nothing can be built here."
 	var origin := Vector2i(cell.x, cell.z)
+	_keep_spots()
 	SaveGame.saving.emit()
 	if structures.size() >= Structures.MAX_STRUCTURES:
 		return "The farm can hold no more."
@@ -20562,6 +20581,7 @@ func remove_structure(cell: Vector3i, player_id: String = "") -> String:
 	if origin == Structures.NO_ORIGIN:
 		return "Nothing is built here."
 	var kind: String = str(structures[origin].get("kind", ""))
+	_keep_spots()
 	structures.erase(origin)
 	_refund_structure(Structures.refund_of(kind), player_id)
 	structures_changed.emit()
@@ -20581,6 +20601,7 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 	if dest == origin and rot == int(kept.get("rot", 0)):
 		return "It is already there."
 	var kind: String = str(kept.get("kind", ""))
+	_keep_spots()
 	structures.erase(origin)
 	SaveGame.saving.emit()
 	var why: String = _structure_problem(dest, kind, rot, player_id)
@@ -21198,6 +21219,9 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 		for cell: Vector2i in Structures.footprint(origin, kind, rot):
 			if WellRig.on_pad(well_state, cell):  # slice 384
 				return WellRig.PAD_REFUSAL
+			var kept_here: String = KeptSpots.problem(self, cell, true)
+			if kept_here != "":
+				return kept_here
 	var rovers: Array[Transform3D] = []
 	for id: String in rover_transforms:
 		if id != TUNNEL_ROVER and not rover_is_away(id):
@@ -21514,6 +21538,7 @@ func fill(cell: Vector3i, player_id: String = "") -> String:
 	var at := Vector2i(cell.x, cell.z)
 	var problem := fill_problem(at, cell.y)
 	if problem == "":
+		_keep_spots()
 		dug[at] -= 1
 		if dug[at] == 0:
 			dug.erase(at)
@@ -21551,6 +21576,7 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 	var advance: int = 0
 	if credits < cost:
 		advance = cost
+	_keep_spots()
 	# Write the planting before any signal, so listeners see the cell occupied.
 	plantings[cell] = {
 		"crop_id": crop_id,

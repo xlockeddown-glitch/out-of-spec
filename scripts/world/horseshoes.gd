@@ -46,7 +46,11 @@ static func cells(at: Vector2, extra: float = 0.1) -> Dictionary[Vector2i, bool]
 # Five seeds, sampled every 0.1 m through the far line. At the square the
 # sand rises 0.053 m, with 1.53 m to the drawn road and 4.94 m to a lamp.
 # Keep the rack on its own feet. The whole slope rises 0.64 m.
+# Picked once for a farm and then kept (KeptSpots).
 static func site(farm: Node) -> Vector2:
+	var kept := KeptSpots.lasting(farm, KeptSpots.PIT)
+	if kept in SITES:
+		return kept
 	if _seed != farm.world_seed or _sites.is_empty():
 		_seed = farm.world_seed
 		_sites.clear()
@@ -62,6 +66,10 @@ static func site(farm: Node) -> Vector2:
 		if _clear(farm, at):
 			return at
 	return Vector2.INF
+
+
+static func by_pit(at: Vector2) -> bool:
+	return SITES.any(func(pit: Vector2) -> bool: return lane(pit).grow(2).has_point(at))
 
 
 static func _clear(farm: Node, at: Vector2) -> bool:
