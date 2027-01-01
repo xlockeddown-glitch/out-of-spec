@@ -550,6 +550,8 @@ func test_building_gate_and_training() -> String:
 		var record: Dictionary = DataManager.get_record(&"skills", source, "xp_sources")
 		if record.is_empty():
 			problems.append("Missing source %s" % source)
+		if source == "station_project_stage":  # slice 1185: everyone can help from level 1, so it is no step of the ladder
+			continue
 		var gap: int = int(tier["min_level"]) - last
 		if last > 0 and (gap < 2 or gap > 5):
 			problems.append("Tier gap %d at level %s" % [gap, tier["min_level"]])
@@ -611,6 +613,12 @@ func _do_building_training(gs: Node, at: Vector3i, source: String, level: int) -
 			return gs.repair_structure(at)
 		"upgrade_structure":
 			return gs.upgrade_structure(at)
+		"station_project_stage":  # slice 1185
+			var project: Dictionary = StationProjects.fresh()
+			project.open = StationProjects.FOOTBRIDGE
+			gs.station_projects = project
+			StationProjects._finish_stage(gs, [ME])
+			return ""
 	for kind: String in Structures.kinds():
 		if Structures.source_of(kind) == source and Structures.level_of(kind) <= level:
 			return gs.place_structure(at, kind, 0)

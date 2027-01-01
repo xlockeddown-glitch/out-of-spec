@@ -142,6 +142,8 @@ func test_place_labels_name_every_landmark_plaza_and_the_dome_at_their_spots() -
 		"WORKS YARD": Vector2(6.0, -43.0),
 		"MARKET SQUARE": Vector2(-14.0, 88.0),
 		"EAST POST": Vector2(90.0, 28.0),
+		StationProjects.word("title"): StationProjects.board_at(),
+		"FOOTBRIDGE": Footbridge.MIDDLE,
 	}
 	# A plaza added to the layout data gets its name without a change here.
 	for plaza: Dictionary in StationLayout.plazas():

@@ -26,7 +26,7 @@ func test_receiver_meets_the_beam() -> String:
 	for node: Node in farm.find_children("*", "", true, false):
 		if node is CollisionObject3D or node is CollisionShape3D or (node is CSGShape3D and node.use_collision):
 			solids += 1
-	if solids != 1015:  # Includes the rod bench, slice 833's diner counter and its shape, and slice 1130's Try-Out Corner (four solids with their shapes) and slice 1131's three tables and dust meter there and slice 1132's two boot washers and slice 1181's basket for Dr. Lin, as in test_cute_floors.
+	if solids != 1017:  # Includes the rod bench, slice 833's diner counter and its shape, and slice 1130's Try-Out Corner (four solids with their shapes) and slice 1131's three tables and dust meter there and slice 1132's two boot washers and slice 1181's basket for Dr. Lin and slice 1185's project board with its shape, as in test_cute_floors.
 		result = "Farm inventory has %d solid entries." % solids
 	farm.free()
 	GameState.new_farm()

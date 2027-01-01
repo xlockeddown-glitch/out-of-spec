@@ -364,6 +364,7 @@
         { "level": 99, "text": "You can mine the glacial crystal deposit." } ] },
     { "id": "building", "display_name": "Building", "scope": "player", "group": "Field", "training": [
         { "min_level": 1, "xp": 8, "source": "build_fence" },
+        { "min_level": 1, "xp": 40, "source": "station_project_stage" },
         { "min_level": 4, "xp": 10, "source": "place_structure" },
         { "min_level": 8, "xp": 8, "source": "build_path" },
         { "min_level": 11, "xp": 6, "source": "repair_structure" },
@@ -540,7 +541,7 @@
         { "level": 30, "text": "Only the odd patches still need careful dusting." },
         { "level": 60, "text": "Rare shapes turn up 1.5 times as often." },
         { "level": 99, "text": "Your certificates can carry the title Archaeology 99." } ] },
-    { "id": "stamina", "display_name": "Stamina", "scope": "player", "group": "On foot", "training": [ { "min_level": 1, "xp": 1, "source": "walk_on_foot" }, { "min_level": 1, "xp": 1, "source": "fly_kite" }, { "min_level": 1, "xp": 10, "source": "moon_long_jump" }, { "min_level": 1, "xp": 10, "source": "moon_seesaw_bell" } ],
+    { "id": "stamina", "display_name": "Stamina", "scope": "player", "group": "On foot", "training": [ { "min_level": 1, "xp": 1, "source": "walk_on_foot" }, { "min_level": 1, "xp": 1, "source": "fly_kite" }, { "min_level": 1, "xp": 8, "source": "station_project_daily" }, { "min_level": 1, "xp": 10, "source": "moon_long_jump" }, { "min_level": 1, "xp": 10, "source": "moon_seesaw_bell" } ],
       "description": "Walking farther and carrying more on foot.",
       "milestones": [
         { "level": 10, "text": "Running tires you 10 % slower." },
@@ -1010,6 +1011,7 @@
     { "id": "gift_npc", "skill": "relationships", "xp": 25, "how": "give gifts" },
     { "id": "place_structure", "skill": "building", "xp": 10, "how": "place stone, beacons and markers, fit the lab, shore mine rooms" },
     { "id": "lay_brick", "skill": "building", "xp": 4, "how": "lay bricks on the tower in the brick town" },
+    { "id": "station_project_stage", "skill": "building", "xp": 40, "how": "finish a stage of a station project" },
     { "id": "build_fence", "skill": "building", "xp": 8, "how": "build fences" },
     { "id": "build_path", "skill": "building", "xp": 8, "how": "lay paths" },
     { "id": "build_shed", "skill": "building", "xp": 14, "how": "raise sheds" },
@@ -1115,6 +1117,7 @@
     { "id": "drift_mars_marble", "skill": "scavenging", "xp": 12, "how": "find a Mars marble under a dust bunny" },
     { "id": "snow_angel", "skill": "stamina", "xp": 1, "how": "make a snow angel" },
     { "id": "snow_friend", "skill": "stamina", "xp": 2, "how": "build a snow friend" },
+    { "id": "station_project_daily", "skill": "stamina", "xp": 8, "how": "visit a finished station project once a day" },
     { "id": "fly_kite", "skill": "stamina", "xp": 1, "how": "fly a kite by the wind sock" },
     { "id": "moon_long_jump", "skill": "stamina", "xp": 10, "how": "land in the ring at the long jump on Deimos" },
     { "id": "moon_seesaw_bell", "skill": "stamina", "xp": 10, "how": "ring the seesaw's bell on your own moon" },

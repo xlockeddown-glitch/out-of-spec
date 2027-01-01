@@ -48,6 +48,8 @@ static func surface(pos: Vector3, grid: FarmGrid, zone: String) -> StringName:
 		VallesDepth.ZONE: return &"dust"
 	if zone != "":
 		return &"stone"
+	if Footbridge.carries(at):
+		return &"stone"
 	if Terrain.water_depth_m(at) > 0.0 or PitWater.is_wading(at):
 		return &"wet"
 	if grid != null:

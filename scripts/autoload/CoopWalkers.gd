@@ -64,6 +64,7 @@ const ON_FOOT: Array[StringName] = [
 	&"dig", &"fill",
 	&"skip_first",
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
+	&"start_station_project", &"bring_station_project", &"hold_station_project", &"visit_station_project",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
 	&"land_long_jump", &"sit_seesaw", &"push_seesaw", &"leave_seesaw",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
@@ -553,7 +554,7 @@ func ride_problem(who: String, kind: String = "") -> String:
 	if finders.has(who) or hands_busy(who):
 		return "Finish what you're doing first."
 	var at: Vector3 = spot(out[who])
-	return "Step out of the water." if FirstWheels.wading(Vector2(at.x, at.z)) else ""
+	return "Step out of the water." if Footbridge.wades(Vector2(at.x, at.z)) else ""
 
 
 func toggle_ride(who: String, kind: String) -> void:
@@ -1663,6 +1664,7 @@ func tick(now: int) -> void:
 		farm.pitch_runs.clear()
 		farm.fetch_runs.clear()
 		farm.kite_air.clear()
+		farm.project_hold = {}
 		farm.seesaw = {}
 		forget()  # left the host's farm
 	_was_guest = guest
@@ -1712,6 +1714,8 @@ func tick(now: int) -> void:
 	for who: String in farm.kite_air.keys():
 		if not Kites.allowed(farm, who) or now - farm.kite_air[who].start > 45000:
 			farm.stop_kite(who)
+	if not guest:
+		StationProjects.tidy(farm, now)
 	MoonPlay.tidy(farm)
 	_hold_for_quiet_links(now)
 	for player_id: String in out.keys() + in_zone.keys():
@@ -2440,7 +2444,7 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	var heard: int = int(_heard_at.get(player_id, now))
 	_heard_at[player_id] = now
 	if kind != "" and (not on_farm(player_id) or not FirstWheels.owns(farm.rides, player_id, kind)
-			or hands_busy(player_id) or not is_pose(pose) or FirstWheels.wading(Vector2(pose[0], pose[2]))):
+			or hands_busy(player_id) or not is_pose(pose) or Footbridge.wades(Vector2(pose[0], pose[2]))):
 		kind = ""
 	var limit: float = _ride_limit(player_id, kind, now)
 	if pose.size() != 5 or not is_pose(pose) or absf(pose[4]) > limit:
@@ -2749,6 +2753,7 @@ func _on_player_left(player_id: String) -> void:
 	CaveJobs.forget_answers(farm, player_id)
 	last_ride.erase(player_id)
 	farm.return_jar(player_id)
+	StationProjects.let_go(farm, player_id)
 	suit_lamps.erase(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
@@ -2967,7 +2972,7 @@ func _send_crew(reliable: bool) -> void:
 
 
 func _on_land(at: Vector3) -> bool:
-	return maxf(absf(at.x), absf(at.z)) <= Terrain.HALF_M and not Terrain.is_deep(Vector2(at.x, at.z))
+	return maxf(absf(at.x), absf(at.z)) <= Terrain.HALF_M and not Footbridge.is_deep(Vector2(at.x, at.z))
 
 
 ## True if `what` changed and MOVING_MS went by, or STILL_MS did. Who is in the first talk at

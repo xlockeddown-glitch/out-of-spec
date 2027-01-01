@@ -185,6 +185,7 @@ func test_every_saved_variable_has_a_signal_or_is_named_as_without() -> String:
 	expected.append("hut_holder")
 	expected.append("bunting_caller")
 	expected.append("kite_air")
+	expected.append("project_hold")
 	expected.append("seesaw")
 	expected.append("fetch_runs")
 	expected.append("pitch_runs")
