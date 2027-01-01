@@ -5,8 +5,8 @@ extends CanvasLayer
 ## the room, so a dropped frame costs nobody a tenth.
 ##
 ## A stop sends the reading to the host, who says what it was. CircusTankRoom opens and closes this.
-## RopeWatch is the same stopwatch for the quest after this one, and GusWatch and CutWatch belong to the
-## quest after that.
+## RopeWatch is the same stopwatch for the quest after this one. GusWatch and CutWatch belong to the
+## quest after that, and RopeCutWatch and LanternWatch to the one with the lanterns.
 
 ## The player has read what the last reading made, and the page should come back.
 signal finished

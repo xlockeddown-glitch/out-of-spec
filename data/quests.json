@@ -1284,7 +1284,7 @@
       "gates": {},
       "offer": { "when": "day_at_least", "day": 1 },
       "after": { "first_water": "", "read_the_probe": "" },
-      "offer_line_ahead": "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', and Dr. Lin's notes say you managed it: ground tilled, seed in, probe read. - Desk 4, MASA",
+      "offer_line_ahead": "Welcome to Pavonis Shelf. We are MASA, the space agency that built this station. Dr. Lin's notes say you have tilled the ground, planted a seed and read the soil probe, so your orientation is already done. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_public_lease_offer",
       "steps": [
         { "id": "till", "text": "Till a cell of the plot with the rover.", "prompt": "rover_till",
@@ -2983,6 +2983,29 @@
           "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["done"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "I told everybody at supper that it was my drum and never Bruno. He had three helpings. Come by any day and give me the signs."}
+    },
+    {
+      "id": "fifteen_swings", "kind": "story", "giver": "zaza", "title": "Fifteen Swings", "scope": "farm",
+      "side": true, "gates": {"lab_level": 30, "quest_done": "gus_learns_to_wait"},
+      "offer": {"when": "always"},
+      "offer_line": "Zaza here. We want to open our tent to everybody soon, and Gus has an idea for the start. It needs fifteen ropes and somebody who can calculate.",
+      "steps": [
+        {"id": "asked", "text": "Talk to Zaza in the circus tank about the start of the show.",
+          "check": "side_stage", "quest": "fifteen_swings", "is": ["asked", "cut", "swing", "all", "why", "told", "done"]},
+        {"id": "cut", "text": "Work out how long one swing of the last lantern may take.",
+          "check": "side_stage", "quest": "fifteen_swings", "is": ["cut", "swing", "all", "why", "told", "done"]},
+        {"id": "swing", "text": "Cut ropes for the last and the middle lantern, and let them go.",
+          "check": "side_stage", "quest": "fifteen_swings", "is": ["swing", "all", "why", "told", "done"]},
+        {"id": "all", "text": "Find the ropes that bring all three lanterns into one line.",
+          "check": "side_stage", "quest": "fifteen_swings", "is": ["all", "why", "told", "done"]},
+        {"id": "why", "text": "Give Gus a sign each time the fifteen lanterns are in straight lines.",
+          "check": "side_stage", "quest": "fifteen_swings", "is": ["why", "told", "done"]},
+        {"id": "told", "text": "Work out why the red lanterns were across from the others.",
+          "check": "side_stage", "quest": "fifteen_swings", "is": ["told", "done"]},
+        {"id": "done", "text": "Tell the Flying Tollivers what you think of it.",
+          "check": "side_stage", "quest": "fifteen_swings", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "We let the lanterns go again after supper, just for us. Nobody said a word for two minutes, and you know how much Flip talks."}
     }
   ],
   "keepsakes": [
