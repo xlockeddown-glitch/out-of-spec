@@ -9,6 +9,8 @@ const INK := Color("#24213e")
 const CREAM := Color("#fff5df")
 const GOLD := Color("#ffda65")
 const BUTTON_Y := [128, 194, 526, 594]
+const PHONE_Y := [120, 209, 516, 605]  # room for a finger on a small screen
+const MIDDLE := Vector2(440, 360)
 const ACTIONS := [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_accept", &"ui_cancel"]
 var hub: PhobosHub
 var day: int = GameClock.get_day_index()
@@ -212,16 +214,25 @@ func _input(event: InputEvent) -> void:
 		return
 
 func _point(i: int) -> Vector2:
-	return Vector2(626, BUTTON_Y[i - EASY]) if i >= EASY else Vector2(127, 86) + route.points[i] * 86
+	return Vector2(626, (PHONE_Y if PhoneZoom.is_small() else BUTTON_Y)[i - EASY]) if i >= EASY else Vector2(127, 86) + route.points[i] * 86
+
+func _zoom() -> float:
+	return PhoneZoom.page_scale(MIDDLE * 2, size)
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		var at: Vector2 = event.position - size / 2 + Vector2(440, 360)
-		for i: int in CLOSE + 1:
-			var delta := (at - _point(i)).abs()
-			if (delta.length() < 38 if i < EASY else delta.x < 181 and delta.y < 28):
-				pick(i)
-				return
+		var i: int = _hit((event.position - size / 2) / _zoom() + MIDDLE)
+		if i >= 0:
+			pick(i)
+
+## The hold or key under a place on the page, or -1. A finger gets more room on a small screen.
+func _hit(at: Vector2) -> int:
+	var small: bool = PhoneZoom.is_small()
+	for i: int in CLOSE + 1:
+		var delta := (at - _point(i)).abs()
+		if (delta.length() < (43 if small else 38) if i < EASY else delta.x < 181 and delta.y < (44.5 if small else 28.0)):
+			return i
+	return -1
 
 func _pill(at: Vector2, w: float, h: float, color: Color) -> void:
 	var style := StyleBoxFlat.new()
@@ -230,6 +241,7 @@ func _pill(at: Vector2, w: float, h: float, color: Color) -> void:
 	draw_style_box(style, Rect2(at - Vector2(w, h) / 2, Vector2(w, h)))
 
 func _words(at: Vector2, line: String, color: Color = CREAM, px: int = 23) -> void:
+	px = PhoneZoom.drawn(self, px, _zoom())
 	draw_string(ThemeDB.fallback_font, at + Vector2(-190, px * 0.34), line, HORIZONTAL_ALIGNMENT_CENTER, 380, px, color)
 
 func _hold(p: Vector2, k: int, r: float) -> void:
@@ -242,8 +254,8 @@ func _hold(p: Vector2, k: int, r: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.75))
-	draw_set_transform(size / 2 - Vector2(440, 360))
-	_pill(Vector2(440, 360), 880, 720, INK)
+	draw_set_transform(size / 2 - MIDDLE * _zoom(), 0, Vector2.ONE * _zoom())
+	_pill(MIDDLE, 880, 720, INK)
 	_pill(Vector2(213, 350), 342, 618, Color("#534f77"))
 	_pill(Vector2(213, 665), 354, 42, SlabProp.PAINT[2])
 	var center := _point(state[1 - hand])
@@ -268,17 +280,18 @@ func _draw() -> void:
 		draw_circle(_point(cursor), 40, CREAM, false, 3, true)
 	_words(Vector2(626, 58), "Practice slab", GOLD, 34)
 	var labels: Array[String] = ["Easy", "Harder", "Send again" if retry else "Let go", "Close"]
+	var high: int = 70 if PhoneZoom.is_small() else 54
 	for i: int in labels.size():
 		var p := _point(EASY + i)
 		if i < 2 and paid[i]:
 			labels[i] += "   " + (PracticeSlab.GRADES[paid[i] - 1] if paid[i] <= PracticeSlab.GRADES.size() else "done")
 		if cursor == EASY + i:
-			_pill(p, 374, 64, GOLD)
-		_pill(p, 362, 54, SlabProp.PAINT[0] if i == which else CREAM)
+			_pill(p, 374, high + 10, GOLD)
+		_pill(p, 362, high, SlabProp.PAINT[0] if i == which else CREAM)
 		_words(p, ("*  " if i == which else "") + labels[i], INK)
 	_words(Vector2(626, 263), "Pick a hand, then a hold.", GOLD)
 	for k: int in 3:
 		_hold(Vector2(464, 310 + 43 * k), k, 16)
 		_words(Vector2(643, 310 + 43 * k), ["Jug   Always safe", "Edge   Rest one move", "Sloper   Needs a jug"][k])
 	_words(Vector2(626, 460), "%s   Ring the bell!" % PracticeSlab.count(moves, "move"))
-	draw_multiline_string(ThemeDB.fallback_font, Vector2(416, 665), note, HORIZONTAL_ALIGNMENT_CENTER, 420, 20, 2, GOLD)
+	draw_multiline_string(ThemeDB.fallback_font, Vector2(416, 665), note, HORIZONTAL_ALIGNMENT_CENTER, 420, PhoneZoom.drawn(self, 20, _zoom()), 2, GOLD)

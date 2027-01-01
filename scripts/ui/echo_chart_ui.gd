@@ -205,10 +205,9 @@ func _input(event: InputEvent) -> void:
 			push = base + int(event.axis_value > 0)
 	elif event is InputEventMouseButton:
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var at: Vector2 = (event.position - size / 2) / _zoom() + HALF
-			for i: int in 6:
-				if _box(i).has_point(at):
-					pick(i)
+			var i: int = _hit(event.position)
+			if i >= 0:
+				pick(i)
 		return
 	elif event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction:
 		for i: int in ACTIONS.size():
@@ -233,10 +232,22 @@ func _input(event: InputEvent) -> void:
 	queue_redraw()
 
 func _zoom() -> float:
-	return minf(1.0, minf(size.x / 960, size.y / 690))
+	return PhoneZoom.page_scale(HALF * 2, size)
 
 func _box(i: int) -> Rect2:
 	return Rect2(36 + i * 225, 244, 213, 288) if i < SHOUT else Rect2(180 + (i - SHOUT) * 320, 604, 280, 60)
+
+## Where a tap counts. On a small screen the two keys reach to the foot of the page.
+func _tap(i: int) -> Rect2:
+	return _box(i).grow_individual(0, 7, 0, 26) if i >= SHOUT and PhoneZoom.is_small() else _box(i)
+
+## The drawing or key under a place on the screen, or -1.
+func _hit(place: Vector2) -> int:
+	var at: Vector2 = (place - size / 2) / _zoom() + HALF
+	for i: int in 6:
+		if _tap(i).has_point(at):
+			return i
+	return -1
 
 func _pill(rect: Rect2, color: Color) -> void:
 	var style := StyleBoxFlat.new()
@@ -245,6 +256,7 @@ func _pill(rect: Rect2, color: Color) -> void:
 	draw_style_box(style, rect)
 
 func _text(x: float, y: float, words: String, px: int = 25, color: Color = MILK) -> void:
+	px = PhoneZoom.drawn(self, px, _zoom())
 	draw_string(ThemeDB.fallback_font, Vector2(x - 450, y + px * 0.34), words, HORIZONTAL_ALIGNMENT_CENTER, 900, px, color)
 
 func _draw() -> void:

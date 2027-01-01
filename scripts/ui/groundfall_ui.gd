@@ -12,6 +12,7 @@ const EDGE: float = 12.0
 const SCROLL_STEP: int = 120
 const BODY: int = 24
 const SMALL: int = 22
+const CAPTION: int = 20  # words painted beside a bar or a bottle
 const SOUND_DB: float = -8.0  # [PLACEHOLDER]
 const SOUNDS: Dictionary[String, AudioStream] = {
 	"page": preload("res://assets/sounds/door_wipe.wav"),
@@ -275,16 +276,29 @@ static func picture(parent: Control, height: float, paint: Callable, width: floa
 	var art := Control.new()
 	art.custom_minimum_size = Vector2(width, height)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art.draw.connect(func() -> void: paint.call(art))
+	art.draw.connect(func() -> void:
+		var grown: float = _grown(art)
+		art.custom_minimum_size = Vector2(width, height) * grown
+		art.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * grown)
+		paint.call(art))
 	if width == 0:
 		art.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(art)
 	return art
 
 
+## How much larger a picture is painted, so its words can be read on a small screen.
+static func _grown(art: Control) -> float:
+	return PhoneZoom.drawn(art, CAPTION) / float(CAPTION)
+
+
+static func _wide(art: Control) -> float:
+	return art.size.x / _grown(art)
+
+
 static func bar(art: Control, y: float, caption: String, fraction: float, tint: Color) -> void:
-	art.draw_string(art.get_theme_default_font(), Vector2(0, y + 18), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ScopeTheme.INK)
-	var track := Rect2(130, y + 4, art.size.x - 140, 16)
+	art.draw_string(art.get_theme_default_font(), Vector2(0, y + 18), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION, ScopeTheme.INK)
+	var track := Rect2(130, y + 4, _wide(art) - 140, 16)
 	art.draw_rect(track, ScopeTheme.GLASS_DEEP)
 	track.size.x *= fraction
 	art.draw_rect(track, tint)
@@ -294,7 +308,7 @@ func _draw_limits(art: Control) -> void:
 	var before: float = GroundfallCase.shown_ppm("shelter")
 	bar(art, 0, "Before", 1.0, ScopeTheme.RED)
 	bar(art, 30, "After", float(GameState.groundfall_state.air) / before, ScopeTheme.TEAL)
-	var x: float = 130 + (art.size.x - 140) * GroundfallCase.num("LIMIT_PPM") / before
+	var x: float = 130 + (_wide(art) - 140) * GroundfallCase.num("LIMIT_PPM") / before
 	art.draw_line(Vector2(x, 0), Vector2(x, 56), ScopeTheme.INK, 4)
 
 
@@ -305,7 +319,7 @@ func _draw_pressure(art: Control) -> void:
 
 func _draw_bottles(art: Control) -> void:
 	for i: int in 2:
-		var x: float = art.size.x * (0.25 + i * 0.5)
+		var x: float = _wide(art) * (0.25 + i * 0.5)
 		var read: bool = GroundfallCase.has_read(GameState.groundfall_state, "zero" if i == 0 else "span")
 		art.draw_rect(Rect2(x - 13, 3, 26, 10), ScopeTheme.ENAMEL)
 		art.draw_rect(Rect2(x - 26, 14, 52, 60), ScopeTheme.INK, false, 3)
@@ -316,7 +330,7 @@ func _draw_bottles(art: Control) -> void:
 		var words: String = "Empty: right" if i == 0 else "Test: too high"
 		if not read:
 			words = "Empty: ?" if i == 0 else "Test: ?"
-		art.draw_string(art.get_theme_default_font(), Vector2(x - 100, 101), words, HORIZONTAL_ALIGNMENT_CENTER, 200, 20, ScopeTheme.INK)
+		art.draw_string(art.get_theme_default_font(), Vector2(x - 100, 101), words, HORIZONTAL_ALIGNMENT_CENTER, 200, CAPTION, ScopeTheme.INK)
 
 
 func _draw_pick(art: Control, choice: String) -> void:

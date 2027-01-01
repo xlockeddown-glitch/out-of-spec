@@ -1,0 +1,258 @@
+extends RefCounted
+## Words and keys that a page paints itself (slice 1061): large enough on a phone, the same as ever
+## on a laptop.
+
+const PhoneTest := preload("res://tests/test_phone_readable.gd")
+const World := preload("res://tests/test_claim_world.gd")
+const Stones := preload("res://tests/test_skipping_stones.gd")
+const Blocks := preload("res://tests/test_wring_the_blocks.gd")
+
+var phone = PhoneTest.new()
+
+
+func test_painted_words_grow_and_go_back() -> String:
+	return await phone._on_a_phone(func(_zoom: PhoneZoom) -> String:
+		var sizes: Array[int] = []
+		var page := Control.new()
+		var word := Control.new()
+		page.scale = Vector2.ONE * 1.5
+		page.add_child(word)
+		word.draw.connect(func() -> void: sizes.append(PhoneZoom.drawn(word, 15)))
+		phone._tree().root.add_child(page)
+		await phone._frames(3)
+		var errors: Array[String] = []
+		if sizes.is_empty() or sizes[-1] * 1.5 * PhoneZoom.pixels() < PhoneTest.LEAST_WORDS:
+			errors.append("Painted words are too small on a phone: %s." % [sizes])
+		page.scale = Vector2.ONE * 2.0
+		await phone._frames(3)
+		if sizes.size() != 2 or sizes[-1] >= sizes[0]:
+			errors.append("They are not painted again when the page grows: %s." % [sizes])
+		phone._resize(PhoneTest.LAPTOP)
+		await phone._frames(3)
+		if sizes[-1] != 15:
+			errors.append("They are not their own size again on a laptop: %s." % [sizes])
+		page.free()
+		return " ".join(errors))
+
+
+## Each page that paints all of itself, held open. The scene behind it is not asked anything.
+func _painted(body: Callable) -> String:
+	return await phone._on_a_phone(func(_zoom: PhoneZoom) -> String:
+		var root: Window = phone._tree().root
+		var who: String = GameState.local_player_id
+		GameState.shuttle_trips[who] = {"moon": Shuttle.BELT, "ends_at": GameClock.get_day_index() + 2}
+		var belt: Node = (load("res://scenes/belt_hub.tscn") as PackedScene).instantiate()
+		var moon: Node = (load("res://scenes/moon_hub.tscn") as PackedScene).instantiate()
+		var cave := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+		for scene: Node in [belt, moon, cave]:
+			root.add_child(scene)
+		var slab := SlabUI.new(null)
+		var echo := EchoChartUI.new(cave)
+		var weights := FalseWeightUI.new()
+		for scene: Node in [belt, moon, cave]:
+			scene.process_mode = Node.PROCESS_MODE_DISABLED
+		root.add_child(slab)
+		cave.get_node("UI").add_child(echo)
+		belt.get_node("UI").add_child(weights)
+		moon.sewing.open()
+		var pages: Dictionary[String, Control] = {"slab": slab, "echo": echo, "weights": weights, "sewing": moon.sewing}
+		for page: Control in pages.values():
+			page.set_process(false)
+			page.hide()
+		await phone._frames(2)
+		var said: String = await body.call(pages)
+		for made: Node in [slab, belt, moon, cave]:
+			made.free()
+		RoverController.input_blocked = false
+		return said)
+
+
+## The keys of a page, as places on it: where a tap on them counts.
+func _keys(name: String, page: Control) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	match name:
+		"slab":
+			# Asked of the page itself: up and down from the middle until it is another key.
+			for i: int in range(SlabUI.EASY, SlabUI.CLOSE + 1):
+				var at: Vector2 = page._point(i)
+				var up: float = 0.0
+				var down: float = 0.0
+				while page._hit(at - Vector2(0, up + 0.5)) == i:
+					up += 0.5
+				while page._hit(at + Vector2(0, down + 0.5)) == i:
+					down += 0.5
+				out.append(Rect2(at - Vector2(181, up), Vector2(362, up + down)))
+		"echo":
+			for i: int in 6:
+				out.append(page._tap(i))
+		"weights":
+			var marks: int = page.game.marks.size()
+			for i: int in marks + 6:
+				out.append(page.slot(i))
+		"sewing":
+			for i: int in 4:
+				out.append(page._tap(i))
+	return out
+
+
+const MADE: Dictionary[String, Vector2] = {"slab": Vector2(880, 720), "echo": Vector2(960, 690), "weights": Vector2(1320, 770), "sewing": Vector2(900, 548)}
+
+
+func test_painted_pages_fill_a_phone_and_their_keys_fit_a_finger() -> String:
+	return await _painted(func(pages: Dictionary) -> String:
+		var errors: Array[String] = []
+		for name: String in pages:
+			var page: Control = pages[name]
+			page.show()
+			await phone._frames(2)
+			var px: float = page._zoom() * PhoneZoom.pixels()
+			var room: Vector2 = page.size * PhoneZoom.pixels()
+			if MADE[name].x * px > room.x + 0.5 or MADE[name].y * px > room.y + 0.5 or MADE[name].y * px < room.y * 0.97:
+				errors.append("%s is %s of %s." % [name, MADE[name] * px, room])
+			for key: Rect2 in _keys(name, page):
+				if key.size.y * px < PhoneTest.LEAST_KEY or not Rect2(Vector2.ZERO, MADE[name]).encloses(key):
+					errors.append("%s has a key of %.1f pixels at %s." % [name, key.size.y * px, key])
+				for other: Rect2 in _keys(name, page):
+					if other != key and other.grow(-0.1).intersects(key):
+						errors.append("Two keys of %s share a place: %s %s." % [name, key, other])
+			page.hide()
+		phone._resize(PhoneTest.LAPTOP)
+		await phone._frames(2)
+		for name: String in pages:
+			if pages[name]._zoom() != 1.0:
+				errors.append("%s is not its own size on a laptop." % name)
+		if pages.slab._point(SlabUI.CLOSE).y != 594.0 or pages.sewing._button(3) != Rect2(464, 407, 394, 54) \
+				or pages.echo._tap(4) != Rect2(180, 604, 280, 60) or pages.weights.slot(pages.weights.game.marks.size()) != Rect2(24, 690, 204, 58):
+			errors.append("A key moved on a laptop.")
+		return " ".join(errors))
+
+
+## A tap near the edge of a key reaches it, so the page counts taps where it paints.
+func test_taps_land_where_the_page_is_painted() -> String:
+	return await _painted(func(pages: Dictionary) -> String:
+		var errors: Array[String] = []
+		var tap := func(page: Control, made: Vector2, at: Vector2) -> InputEventMouseButton:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = true
+			click.position = page.size / 2 + (at - made / 2) * page._zoom()
+			return click
+		var near := Vector2(0.95, 0.95)
+		var echo: Control = pages.echo
+		echo.show()
+		for i: int in 6:
+			var key: Rect2 = echo._tap(i)
+			if echo._hit(tap.call(echo, MADE.echo, key.position + key.size * near).position) != i:
+				errors.append("Key %d of the echo chart is not where it is painted." % i)
+		echo.hide()
+		var weights: Control = pages.weights
+		weights.show()
+		weights._input(tap.call(weights, MADE.weights, weights.slot(1).position + weights.slot(1).size * Vector2(0.1, 0.95)))
+		if weights.left != 2:
+			errors.append("The second weight is not on the left pan.")
+		weights.hide()
+		var sewing: Control = pages.sewing
+		sewing.show()
+		sewing._input(tap.call(sewing, MADE.sewing, sewing._tap(0).position + sewing._tap(0).size * near))
+		if sewing.turn != 1:
+			errors.append("The patch did not turn.")
+		sewing.hide()
+		var slab: Control = pages.slab
+		slab.show()
+		slab._gui_input(tap.call(slab, MADE.slab, slab._point(SlabUI.EASY + 1) + Vector2(170, 43)))
+		if slab.which != 1:
+			errors.append("The harder route was not picked.")
+		return " ".join(errors))
+
+
+## The rounds that stand over the farm: horseshoes, the pet's toy and the flat stones. Each is one
+## long key with its words on it, and horseshoes has a corner that closes it.
+func test_rounds_over_the_farm_fit_a_finger() -> String:
+	return await phone._on_a_phone(func(_zoom: PhoneZoom) -> String:
+		var world := World.new()
+		GameState.pucker_state.mark = "q7"
+		GameState.grant_pet("hen", "gift", GameState.local_player_id)
+		GameState.set_active_pet("hen", GameState.local_player_id)
+		var farm: Node = await world._open_farm()
+		var errors: Array[String] = []
+		var rounds: Dictionary[String, Array] = {
+			"horseshoes": [farm._pitch, Vector2(13, 50.3)],
+			"fetch": [farm._hud.get_parent().get_node("FetchRound"), Vector2(0, 38)],
+			"stones": [farm._skipping, Stones.EDGE],
+		}
+		for name: String in rounds:
+			var panel: Control = rounds[name][0]
+			await world._stand(rounds[name][1])
+			for size: Vector2i in [PhoneTest.PHONE, PhoneTest.LAPTOP]:
+				phone._resize(size)
+				await phone._frames(3)
+				if not panel.visible:
+					errors.append("%s is not there." % name)
+					continue
+				var px: float = panel.scale.x * PhoneZoom.pixels()
+				var words: int = panel.get_script().get_script_constant_map()["WORDS"]
+				if size == PhoneTest.LAPTOP:
+					var high: float = {"horseshoes": 86.0, "fetch": 50.0, "stones": 46.0}[name]
+					if panel.scale != Vector2.ONE or panel.size.y != high:
+						errors.append("%s is not its own size on a laptop: %s, %s." % [name, panel.size, panel.scale])
+				elif words * px < PhoneTest.LEAST_WORDS or panel.size.y * px < PhoneTest.LEAST_KEY:
+					errors.append("%s is too small: words %.1f, key %.1f." % [name, words * px, panel.size.y * px])
+				elif not panel.get_viewport_rect().encloses(panel.get_global_rect()):
+					errors.append("%s leaves the screen: %s." % [name, panel.get_global_rect()])
+		var pitch: Control = farm._pitch
+		await world._stand(rounds.horseshoes[1])
+		phone._resize(PhoneTest.PHONE)
+		await phone._frames(3)
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		var box: Rect2 = pitch.get_global_rect()
+		click.position = Vector2(box.end.x, box.position.y) + Vector2(-46, 46) / PhoneZoom.pixels()
+		pitch._input(click)
+		if pitch.held != null or not pitch.dismissed:
+			errors.append("A tap 46 pixels into the corner does not close horseshoes.")
+		world._end_farm(farm)
+		return " ".join(errors))
+
+
+const GAMES: Array[String] = ["coffee_pour", "fixed_points", "hold_the_reading", "pump_to_points", "quiet_needle", "set_the_zero", "thread_the_spool", "torque_to_spec", "wring_the_blocks"]
+
+
+## The bench games ask for a press at the right moment, so the whole game is on the screen: its key
+## never has to be scrolled to.
+func test_bench_games_are_whole_on_a_phone() -> String:
+	return await phone._on_a_phone(func(zoom: PhoneZoom) -> String:
+		var errors: Array[String] = []
+		for file: String in GAMES:
+			phone._resize(PhoneTest.PHONE)
+			var layer := CanvasLayer.new()
+			phone._tree().root.add_child(layer)
+			var scene: String = "res://ui/minigames/%s.tscn" % file
+			var game: Control = load(scene).instantiate() if ResourceLoader.exists(scene) else QuietNeedle.new()
+			layer.add_child(game)
+			if game is CoffeePour:
+				game.setup(CoffeeOrders.order(385, 1, 2))
+			if game is WringTheBlocks:
+				game.play(0.5, 0, 5, GaugeStack.target(Blocks.HELD, 5), "Gauge blocks")
+			else:
+				game.play(0.5, 0, 5, "Test gauge")
+			# Taller keys make the page taller, so it takes a few looks until both fit.
+			await phone._tree().create_timer(PhoneZoom.LOOK_EVERY * 5).timeout
+			var px: float = game.scale.y * PhoneZoom.pixels()
+			var view: Rect2 = game.get_viewport_rect().grow(0.5)
+			if zoom._keys.visible:
+				errors.append("%s has to be scrolled." % file)
+			for node: Node in game.find_children("*", "Control", true, false):
+				var it := node as Control
+				if not it.is_visible_in_tree():
+					continue
+				if it is BaseButton and (it.size.y * px < PhoneTest.LEAST_KEY or not view.encloses(it.get_global_rect())):
+					errors.append("%s: the key %s is %.1f pixels high at %s." % [file, it.text, it.size.y * px, it.get_global_rect()])
+				if it is Label and it.text != "" and it.get_theme_font_size(&"font_size") * px < PhoneTest.LEAST_WORDS:
+					errors.append("%s: \"%s\" is too small." % [file, it.text.left(20)])
+			phone._resize(PhoneTest.LAPTOP)
+			await phone._frames(3)
+			if game.scale != Vector2.ONE or game.size != game.get_viewport_rect().size:
+				errors.append("%s is not its own size on a laptop." % file)
+			layer.free()
+		return " ".join(errors))

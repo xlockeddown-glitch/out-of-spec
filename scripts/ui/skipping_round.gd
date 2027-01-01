@@ -4,6 +4,7 @@ extends Control
 const View: GDScript = preload("res://scripts/world/skipping_view.gd")
 const Rules: GDScript = preload("res://scripts/world/skipping_stones.gd")
 const ACTION: StringName = &"rover_till"
+const WORDS: int = 22
 var beach: View
 var world: PhoneWorldView
 var slot: int = -1
@@ -23,7 +24,7 @@ func _ready() -> void:
 	beach.usable = _can_take
 	theme = ScopeTheme.theme()
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_caption.add_theme_font_size_override(&"font_size", 22)
+	_caption.add_theme_font_size_override(&"font_size", WORDS)
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_caption.mouse_filter = MOUSE_FILTER_IGNORE
@@ -71,9 +72,10 @@ func _process(delta: float) -> void:
 			return
 		_caption.text = use.verb if use.has("hint") else ("Hold " if use.has("throw") else "") + VerbPrompt.text_for(use.verb, ACTION)
 	var room := world.clear_rect().size
-	size = Vector2(minf(380, room.x - 24), 84 if slot >= 0 else 46)
-	position = Vector2((room.x - size.x) * 0.5, room.y - FarmToolbar.height() - 8 - size.y)
-	_caption.size = Vector2(size.x, 44)
+	scale = Vector2.ONE * PhoneZoom.words_scale(WORDS)
+	size = Vector2(minf(380, (room.x - 24) / scale.x), 84.0 if slot >= 0 else maxf(46, PhoneZoom.key_height() / scale.y))
+	position = Vector2((room.x - size.x * scale.x) * 0.5, room.y - FarmToolbar.height() - 8 - size.y * scale.y)
+	_caption.size = Vector2(size.x, 44.0 if slot >= 0 else size.y - 2)
 	show()
 	queue_redraw()
 
