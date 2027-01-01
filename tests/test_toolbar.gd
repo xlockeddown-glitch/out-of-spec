@@ -250,7 +250,7 @@ func test_key_click_wheel_and_each_players_stick() -> String:
 	var problem: Dictionary[Tool, String] = {Tool.SEEDS: "Needs tilled soil"}
 	bar.present(world, "Read soil probe", problem)
 	var hint: String = bar._get_tooltip(bar.slot_rect(2).get_center())
-	if not hint.contains("prepaid") or not hint.contains(problem[Tool.SEEDS]):
+	if not hint.contains(FarmTools.seed_price_line(bar._crop)) or not hint.contains(problem[Tool.SEEDS]):
 		bar.free()
 		return "The seed slot must say what it counts and why it is off."
 	var click := InputEventMouseButton.new()

@@ -1,0 +1,16 @@
+{
+  "_note": "When the late rows of the actions menu and the phone first show (scripts/systems/within_reach.gd). Each number is the day, level or share from which a row is close enough to be a goal. All [PLACEHOLDER].",
+  "days": {
+    "build": 4,
+    "fuel": 3,
+    "steering": 3,
+    "pets": 3,
+    "audit": 3,
+    "long_list": 7,
+    "ideas": 5
+  },
+  "lab_levels_before": 5,
+  "fuel_share": 0.5,
+  "wheel_share": 0.5,
+  "long_list_share": 0.5
+}
