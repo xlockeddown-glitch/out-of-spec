@@ -53,7 +53,9 @@ func test_build_mode_names_the_player_s_own_repair_key() -> String:
 	Controls.last_device = device
 	Controls.pad_present_override = pad
 	Controls.reset_shown()
-	return "" if said == ["Shift+Backspace repairs", "", "Shift+F repairs", ""] else "Default, no key, F and a pad: %s." % [said]
+	var menu_way: String = "To repair: %s, then REPAIR STRUCTURE"
+	var with_keys: String = menu_way % OS.get_keycode_string(KEY_F2)
+	return "" if said == ["Shift+Backspace repairs", with_keys, "Shift+F repairs", menu_way % ActionsMenuUI.CHORD_TEXT] else "Default, no key, F and a pad: %s." % [said]
 
 
 func test_the_thermometer_s_tag_names_the_spider_it_stops() -> String:

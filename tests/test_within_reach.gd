@@ -152,7 +152,7 @@ func test_build_mode_brings_its_rows() -> String:
 		words[0] = "BUILD SHED"
 		var on: Array = menu.rows().map(func(row: Dictionary) -> StringName: return row.action)
 		menu.free()
-		for action: StringName in [&"place_stone", &"build_mode", &"build_next", &"build_rotate", &"build_remove"]:
+		for action: StringName in [&"place_stone", &"build_mode", &"build_next", &"build_rotate", &"build_remove", &"build_repair"]:
 			if action in off or action not in on:
 				return "%s: %s without Build Mode, %s in it." % [action, action in off, action in on]
 		return "")

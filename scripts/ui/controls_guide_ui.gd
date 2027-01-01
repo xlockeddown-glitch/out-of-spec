@@ -68,7 +68,8 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Build mode (farm structures)", "action": &"build_mode" },
 		{ "verb": "Next structure", "action": &"build_next" },
 		{ "verb": "Turn a structure or a house piece (in build mode)", "action": &"build_rotate" },
-		{ "verb": "Take down a structure (Shift repairs)", "action": &"build_remove" },
+		{ "verb": "Take down a structure", "action": &"build_remove" },
+		{ "verb": "Repair a structure (in build mode)", "action": &"build_repair" },
 	] },
 	{ "title": "MENUS", "lines": [
 		{ "verb": "Pause", "action": &"open_pause" },
@@ -381,7 +382,7 @@ static func key_text(line: Dictionary) -> String:
 		for action: StringName in line["move"]:
 			keys.append(Controls.key_label(action))
 		return " ".join(keys)
-	var keys: String = Controls.key_labels(line["action"])
+	var keys: String = ActionsMenuUI.key_text(line["action"], false) if line["action"] == &"build_repair" else Controls.key_labels(line["action"])
 	# A verb with no key at all: the actions menu's key is the way to it.
 	return keys if keys != "" else "%s menu" % Controls.key_label(&"open_actions")
 
