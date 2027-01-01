@@ -155,7 +155,7 @@ static func mend(farm: Node) -> void:
 	# A date that hasn't come yet is damage, and waiting for it would leave the farm without games.
 	now = now.duplicate(true)
 	if now.day > day:
-		now.day = -1
+		now.day = 0
 	now.next = mini(now.next, day + int(data.gap_days))
 	now.from = mini(now.from, day + 1)
 	for game: String in now.known:
@@ -361,10 +361,11 @@ static func mended(saved: Variant) -> Dictionary:
 			var slots: Array = range(TodaySpots.GAMES[game][0].COUNT).filter(func(slot: int) -> bool: return slot in was[game])
 			if not slots.is_empty():
 				spots[game] = slots
-	var dated: bool = saved.get("day") is int and was is Dictionary
+	# Without a day that can be right, the spots are dealt again as on a new morning.
+	var dated: bool = saved.get("day") is int and saved.day >= 0 and saved.day <= BurrowCase.MAX_DAY and was is Dictionary
 	return {"known": _days(saved.known, is_game), "last": _days(saved.get("last"), is_game),
 		"open": _days(saved.get("open"), is_visit), "next": saved.next if saved.get("next") is int else 0,
-		"from": saved.from if saved.get("from") is int else 0, "day": saved.day if dated else -1, "out": spots}
+		"from": saved.from if saved.get("from") is int else 0, "day": saved.day if dated else 0, "out": spots}
 
 
 static func _days(saved: Variant, fits: Callable) -> Dictionary:
