@@ -469,6 +469,7 @@ func _on_page(stage: String, body: Callable, size: Vector2i = Vector2i(1280, 720
 	_root.add_child(_page)
 	await _frames(3)
 	var result: Variant = await body.call()
+	await _frames(4)  # An answer still on its way would land in the next test's page.
 	if is_instance_valid(_page):
 		_page.free()
 	_root.size = held[0]
@@ -602,21 +603,16 @@ func test_page_with_a_finger() -> String:
 			var start: Vector2 = view.get_global_transform_with_canvas() * Vector2(side[1], 180)
 			var px: float = view.px_per_cm(side[0]) * (view.get_global_transform_with_canvas().get_scale().y)
 			var way: int = side[2] - _page._at[side[0]]
-			var log := [side, GameState.side_state[ID].value, _page._at.duplicate(), way, px, start, _root.get_visible_rect()]
 			_mouse(start, true)
-			log.append(_page._drag)
 			for i: int in 8:
 				_mouse(start - Vector2(0, way * px * (i + 1) / 8.0), null)
 				await _frames(1)
 			if not _sent.is_empty():
 				return "The host heard about it before the finger let go."
 			_mouse(start - Vector2(0, way * px), false)
-			var dbg := [[_page._drag, _page._unsent.duplicate(), _page._busy, _page._at.duplicate(), GameState.side_state[ID].value, FarmCommands.guest]]
-			for i: int in 4:
-				await _frames(1)
-				dbg.append([_page._unsent.duplicate(), _page._busy, _page._at.near, GameState.side_state[ID].value, _sent.duplicate(), _page._shell.note.text])
+			await _frames(4)
 			if _page._at[side[0]] != side[2] or _sent.size() != 1:
-				return "Dragged %s to %s with %s. DBG %s" % [side[0], _page._at, _sent, [log, dbg[0], dbg[4]]]
+				return "Dragged %s to %s and sent %s." % [side[0], _page._at, _sent]
 		var late: int = Time.get_ticks_msec() + 6000
 		while not view.still() and Time.get_ticks_msec() < late:
 			await _frames(1)

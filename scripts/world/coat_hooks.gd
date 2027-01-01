@@ -69,7 +69,7 @@ func _ready() -> void:
 	lamp.omni_range = 4.2
 	lamp.light_energy = 1.3
 	_fixed.add_child(lamp)
-	sign = TunnelLook.label(Q.line("sign"), Vector3(-1.5, 2.75, 0.5), SIGN_TINT)
+	sign = TunnelLook.label(Q.line("sign"), Vector3(-1.5, 3.2, 0.5), SIGN_TINT)
 	_fixed.add_child(sign)
 	GameState.side_changed.connect(show_row)
 	GameState.quests_changed.connect(show_row)

@@ -125,7 +125,7 @@ func _source(quest: String) -> String:
 	var source: String = SideCase.RULES[quest].source_code
 	var others: String = ALSO.get(quest, "")
 	for file: String in others.split(" ", false):
-		var path: String = file if "/" in file or file == "main_farm" else "world/" + file
+		var path: String = file if "/" in file or file in ["main_farm", "basalt_tunnels"] else "world/" + file
 		source += FileAccess.get_file_as_string("res://scripts/%s.gd" % path)
 	var code: PackedStringArray = []
 	for line: String in source.split("\n"):
