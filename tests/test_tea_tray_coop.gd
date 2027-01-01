@@ -112,6 +112,7 @@ func test_two_guest_packets_in_flight() -> String:
 		for end: Node in [guest, other]:
 			Case.Cloud.stand(farm, net._id(end), "tea_tray")
 		var before: Array = _book(farm)
+		net._see([guest, other])
 		FarmCommands.guest = true
 		var first: Array = net._send(guest, &"side_answer", [ID, 4.0])
 		var second: Array = net._send(other, &"side_answer", [ID, 12.0])

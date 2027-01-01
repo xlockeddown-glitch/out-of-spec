@@ -139,6 +139,7 @@ func test_two_guest_packets_in_flight() -> String:
 			Case.Cloud.stand(farm, net._id(end), Case.SPOT)
 		for stage: String in ["read", "known"]:
 			var before: Array = _book(farm)
+			net._see([guest, other])
 			FarmCommands.guest = true
 			var first: Array = net._send(guest, &"side_answer", [ID, 30.0])
 			var second: Array = net._send(other, &"side_answer", [ID, 26.0])

@@ -26,6 +26,7 @@ func _do(farm: Node, end: Node, task: Array) -> bool:
 		_stand(end, RelayHut.CELLS.table, RelayHut.ID)
 	else:
 		_stand(end, ROAD[task[0]])
+	net._see([end])
 	var reply: Variant = net._ask(end, task[1], [ID, task[2]])
 	var row: Dictionary = farm.side_state[ID]
 	return reply is Dictionary and reply.ok and row.stage == task[3] and row.by == net._id(end)
@@ -169,6 +170,7 @@ func test_two_answers_to_the_card() -> String:
 		if not _refused(farm, guest, &"side_answer", 3.0):
 			return "Accepted a guess outside the card."
 		var now: float = GameClock.elapsed_days
+		net._see([guest])
 		FarmCommands.guest = true
 		var queued: Array = net._send(guest, &"side_answer", [ID, 4.3])
 		FarmCommands.guest = false
@@ -194,6 +196,7 @@ func _behind(farm: Node, guest: Node, late: float) -> String:
 			return "Could not open the question."
 	_stand(net._host_end, ROAD[0])
 	var now: float = GameClock.elapsed_days
+	net._see([guest])
 	FarmCommands.guest = true
 	var queued: Array = net._send(guest, &"side_answer", [ID, late])
 	FarmCommands.guest = false
@@ -220,6 +223,7 @@ func _race(farm: Node, guest: Node, pair: Array) -> String:
 	_stand(guest, pair[1])
 	var now: float = GameClock.elapsed_days
 	# Queue the guest, then resolve the host before polling the network.
+	net._see([guest])
 	FarmCommands.guest = true
 	var queued: Array = net._send(guest, &"side_answer", [ID, 1.0])
 	FarmCommands.guest = false

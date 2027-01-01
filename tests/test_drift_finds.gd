@@ -70,7 +70,9 @@ func _check_kinds(place: String, find: Callable) -> String:
 # --- The host ---------------------------------------------------------------------
 
 func _trip(place: String = BELT) -> Dictionary:
-	return { "moon": place, "ends_at": DAY + 3.0, "expedition": true }
+	var trip: Dictionary = { "moon": place, "ends_at": DAY + 3.0 }
+	# Hullabaloo is a day trip.
+	return trip.merged({ "expedition": true }) if Shuttle.is_long_haul(place) else trip
 
 
 func _farm(place: String = BELT) -> State:
@@ -179,7 +181,13 @@ func test_it_saves_and_old_or_broken_saves_are_told_apart() -> String:
 
 # --- At the outpost ---------------------------------------------------------------
 
-## Runs `body(hub)` with this player at the belt outpost or Frostline, and puts everything back.
+## Where each place with small finds is.
+const SCENES: Dictionary[String, String] = {
+	BELT: SceneSwitcher.BELT_SCENE, Shuttle.OUTER_MOONS: SceneSwitcher.MOON_HUB_SCENE, Shuttle.HULLABALOO: SceneSwitcher.HULLABALOO_SCENE,
+}
+
+
+## Runs `body(hub)` with this player at the belt outpost, Frostline or Hullabaloo, and puts everything back.
 func _on(body: Callable, world_seed: int = GameState.world_seed, place: String = BELT, day: int = DAY) -> String:
 	var picking: bool = _tree().root.physics_object_picking
 	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
@@ -194,10 +202,10 @@ func _on(body: Callable, world_seed: int = GameState.world_seed, place: String =
 		GameClock.elapsed_days = day - 0.8
 		GameState.shuttle_trips = { ME: _trip(place) }
 		GameState.player_places[ME] = [place, 0]
-		var hub := (load(SceneSwitcher.BELT_SCENE if place == BELT else SceneSwitcher.MOON_HUB_SCENE) as PackedScene).instantiate() as BeltHub
+		var hub := (load(SCENES[place]) as PackedScene).instantiate() as PhobosHub
 		hub.change_scene = func(_path: String) -> void: pass
 		_tree().root.add_child(hub)
-		hub.drift.set_process(false)
+		(hub.get("drift") as DriftField).set_process(false)
 		var said: String = await body.call(hub)
 		hub.free()
 		return said)
@@ -225,7 +233,7 @@ func _press(pad: bool = false) -> void:
 		_tree().root.push_input(event)
 
 
-func _stand_by(hub: BeltHub, at: Vector3, off: Vector3) -> void:
+func _stand_by(hub: PhobosHub, at: Vector3, off: Vector3) -> void:
 	hub.walker.global_position = at + off
 	hub.walker.velocity = Vector3.ZERO
 
@@ -240,8 +248,9 @@ func test_lumps_float_where_one_can_walk() -> String:
 		return await _check_spots(hub, 8))
 
 
-func _check_spots(hub: BeltHub, many: int) -> String:
-	var place := hub.drift.place
+func _check_spots(hub: PhobosHub, many: int) -> String:
+	var drift: DriftField = hub.get("drift")
+	var place := drift.place
 	await _tree().physics_frame
 	await _tree().physics_frame
 	var space := hub.get_world_3d().direct_space_state
@@ -249,9 +258,10 @@ func _check_spots(hub: BeltHub, many: int) -> String:
 	# Every spot a lump could ever take is clear of solid things and in sight of the camera.
 	var bad: Array[String] = []
 	var open: int = 0
-	var here := hub.free_ground()
-	for x: int in range(-38, 39):
-		for z: int in range(-38, 39):
+	var here := drift.free_ground()
+	var reach := ceili(drift._field_m() * 2.0)
+	for x: int in range(-reach, reach + 1):
+		for z: int in range(-reach, reach + 1):
 			var at := Vector2(x, z) * 0.5
 			if not here.call(at):
 				continue
@@ -272,10 +282,10 @@ func _check_spots(hub: BeltHub, many: int) -> String:
 		return "%d of %d spots: %s" % [bad.size(), open, "; ".join(bad.slice(0, 40))]
 	for world_seed: int in [1, 77, 40312, 9000001]:
 		GameState.world_seed = world_seed
-		var free := hub.free_ground()
+		var free := drift.free_ground()
 		for day: int in 25:
-			var spots := DriftFinds.spots(world_seed, place, day, DriftField.FIELD_M, DriftField.APART_M, free)
-			if spots.size() != many or spots != DriftFinds.spots(world_seed, place, day, DriftField.FIELD_M, DriftField.APART_M, free):
+			var spots := drift.spots_on(day, free)
+			if spots.size() != many or spots != drift.spots_on(day, free):
 				return "Farm %d, day %d has %d places." % [world_seed, day, spots.size()]
 			for at: Vector2 in spots:
 				for other: Vector2 in spots:
@@ -475,8 +485,8 @@ func test_the_rack_stands_clear_of_pits_rocks_and_props() -> String:
 
 
 ## What stands in the rack or right against it, or "" for nothing.
-func _stands_in_rack(hub: BeltHub) -> String:
-	var rack: Node3D = hub.drift._rack
+func _stands_in_rack(hub: PhobosHub) -> String:
+	var rack: Node3D = (hub.get("drift") as DriftField)._rack
 	var frame: MeshInstance3D = rack.get_node("Frame")
 	var box := (frame.global_transform * frame.get_aabb()).grow(0.2)
 	var looked: int = 0
@@ -505,7 +515,7 @@ func _as_guest(body: Callable, place: String = BELT) -> String:
 	var guest: bool = FarmCommands.guest
 	var remote: Callable = FarmCommands.remote
 	var host := Host.new()
-	var said: String = await _on(func(hub: BeltHub) -> String:
+	var said: String = await _on(func(hub: PhobosHub) -> String:
 		FarmCommands.guest = true
 		FarmCommands.remote = host.answer
 		var told: String = await body.call(hub, host)
