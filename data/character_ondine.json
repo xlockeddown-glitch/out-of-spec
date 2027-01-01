@@ -26,7 +26,7 @@
     "cheerful": {
       "label": "Cheerful",
       "icon": "!",
-      "reason": "A number came out the way numbers should.",
+      "reason": "Her sums came out right today.",
       "price_scale": 1.0,
       "lines": [
         "I do like a sum that comes out even. So many of them just trail off.",
@@ -42,7 +42,7 @@
     "wary": {
       "label": "Wary",
       "icon": "?",
-      "reason": "Two answers, and only one piece of ground.",
+      "reason": "She measured the same ground twice and got two answers.",
       "price_scale": 1.0,
       "lines": [
         "I have added it up three ways and got three numbers. I was hoping for one.",
@@ -112,7 +112,7 @@
       "replies": {
         "steady": "Level, mostly. The deck leans a little, so the tea does too.",
         "cheerful": "Splendid. I have been right twice before lunch.",
-        "wary": "I have measured the same thing four times. I am waiting for it to settle."
+        "wary": "I have measured the same thing four times, and it has not settled yet. I am waiting for it."
       },
       "moods": [],
       "min_friendship": 0
@@ -132,7 +132,7 @@
       "id": "ask_ship",
       "text": "How did the leg get bent?",
       "replies": {
-        "steady": "A rock was where the chart said sand. I have corrected the chart. The leg can stay as a reminder."
+        "steady": "The chart said sand, and there was a rock. I have corrected the chart. The leg can stay bent as a reminder."
       },
       "moods": [
         "steady",
@@ -151,12 +151,12 @@
     ],
     "dishes": {
       "liked": {
-        "berry_broth": "Hot, and it stays in the mug when the deck tilts. Ours always tilts. You have thought about this.",
-        "trail_bar": "A ration that fits a coat pocket. I have nine pockets and now one of them has a purpose."
+        "berry_broth": "It is hot, and it stays in the mug when the deck tilts. Ours always tilts. You have thought about this.",
+        "trail_bar": "This fits in a coat pocket. I have nine pockets, and now there is something good in one of them."
       },
-      "neutral": "Cooked, and still warm. The galley thanks you. The galley is a shelf, but it thanks you.",
+      "neutral": "It is cooked, and it is still warm. The galley thanks you. The galley is a shelf, but it thanks you.",
       "disliked": {
-        "reed_porridge": "Porridge. We ate porridge from one moon to the next. Ballast will be so pleased to see it again."
+        "reed_porridge": "Oh, porridge. We ate porridge all the way from one moon to the next. Ballast will be so pleased to see it again."
       }
     },
     "replies": {
