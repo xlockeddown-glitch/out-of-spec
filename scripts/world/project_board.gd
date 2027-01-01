@@ -1,6 +1,6 @@
 class_name ProjectBoard
 extends Node3D
-## The project board by Station Square: the plan of the open station project (StationProjects) pinned up, three
+## The project board on the path south of Station Square: the plan of the open station project (StationProjects) pinned up, three
 ## pegs that fill as its stages are finished, and a crate for what has been brought. Everybody sees the same.
 
 const SIZE := Vector3(2.3, 2.0, 0.55)
