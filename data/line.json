@@ -94,7 +94,7 @@
   "ui_tab_measure": "MEASURE",
   "ui_tab_pair": "PAIR",
   "ui_tab_line": "THE LINE",
-  "ui_none": "Tarantula species do not cross, so a line is one species, bred true. The first clutch that hatches in the pairing tank starts yours. Six of the slings stay with you and get cards of their own.",
+  "ui_none": "Keepers don't cross tarantula species, so a line is one species, bred true. The first clutch that hatches in the pairing tank starts yours. Six of the slings stay with you and get cards of their own.",
   "ui_how": "A reading: red laser light (%s µm) past one thread on the PX-1 rotary table. Width = wavelength / sin(angle to the first dark band).",
   "ui_error": "More readings shrink the scatter (%s µm for one reading), never the table's and the laser's own error (up to %s µm). Both at k = 2.",
   "ui_pick": "Pick a card.",

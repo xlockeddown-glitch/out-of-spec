@@ -18,6 +18,7 @@ func _ready() -> void:
 		label.font_size = 54
 		label.outline_size = 12
 		label.modulate = LIP
+		BoardWords.over([label])
 	board.position = Vector3(-0.42, 2.13, 0)
 	board.text = "SHOUT HERE"
 	board.pixel_size = 0.0068

@@ -15,9 +15,8 @@ const RACKS: Dictionary[String, Vector3] = {
 	Shuttle.PHOBOS: Vector3(1.0, 0, 2.0),
 	Shuttle.DEIMOS: Vector3(1.0, 0, 2.0),
 }
-## A strip of open ground on Deimos that runs toward the camera, kept free for a long jump [PLACEHOLDER].
-const STRIP: Array[Vector2] = [Vector2(11, 13), Vector2(-3, 27)]
-const STRIP_M: float = 4.3
+## No find this close to the long jump's lane on Deimos (DeimosJump) [PLACEHOLDER].
+const LANE_M: float = 4.3
 ## No find lies farther back than this, where the stations' walls are [PLACEHOLDER].
 const BACK_M: float = -8.6
 ## Ground where no find lies, as (x, z, how wide), by moon [PLACEHOLDER]. Everything with a key of its own keeps it, and
@@ -108,8 +107,10 @@ func is_free() -> bool:
 ## so the host and a guest get the same ground.
 func free_ground() -> Callable:
 	var full := _standing()
+	var from := MoonPlay.lane_point(-MoonPlay.number("jump", "run_up_m"))
+	var to := MoonPlay.lane_point(MoonPlay.number("jump", "pit_to_m"))
 	return func(at: Vector2) -> bool:
-		if place == Shuttle.DEIMOS and at.distance_to(Geometry2D.get_closest_point_to_segment(at, STRIP[0], STRIP[1])) < STRIP_M:
+		if place == Shuttle.DEIMOS and at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(from.x, from.z), Vector2(to.x, to.z))) < LANE_M:
 			return false
 		var away := ZoneTrailsOpen.away_from_trail(hub, at)
 		return at.y >= BACK_M and away >= TRAIL_NEAR_M and away <= TRAIL_FAR_M \

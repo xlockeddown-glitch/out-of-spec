@@ -30,6 +30,7 @@ const SIMPLE := {
 	"flip": [Vector3(0.568, 1.510, 0.582), Vector3(-0.188, 0.728, -0.012), Vector3(0.188, 0.728, -0.012), {}, ["", ""]],
 	"dell": [Vector3(0.558, 1.510, 0.582), Vector3(-0.183, 0.728, -0.012), Vector3(0.183, 0.728, -0.012), {}, ["", ""]],
 	"gus": [Vector3(0.618, 1.520, 0.582), Vector3(-0.213, 0.726, -0.012), Vector3(0.213, 0.726, -0.012), {}, ["", ""]],
+	"nettie": [Vector3(0.588, 1.450, 0.582), Vector3(-0.198, 0.675, -0.012), Vector3(0.198, 0.675, -0.012), {}, ["", ""]],
 }
 const SIMPLE_PARTS: Array[String] = ["ArmL/Arm0", "ArmR/Arm1", "Head/Face", "LegL/Leg0", "LegR/Leg1", "Upper/Torso"]
 ## Whose arms swing in a walk without a model, left and right. Everybody else holds still.
@@ -63,7 +64,7 @@ func _bounds(figure: Node3D, from: Node = figure) -> AABB:
 
 
 func test_everyone_is_there_with_the_right_thing_at_a_sane_height() -> String:
-	if StoryPeople.SHAPE.keys().size() != 25 or not StoryPeople.SHAPE.has_all(NpcFigure.CAMPERS.keys()) or not StoryPeople.MARK.has_all(NpcFigure.CAMPERS.keys()):
+	if StoryPeople.SHAPE.keys().size() != 26 or not StoryPeople.SHAPE.has_all(NpcFigure.CAMPERS.keys()) or not StoryPeople.MARK.has_all(NpcFigure.CAMPERS.keys()):
 		return "All story people need a shape and a mark."
 	var seen: Dictionary = {}
 	for id: String in NpcFigure.CAMPERS:
@@ -144,7 +145,7 @@ func test_a_second_one_costs_no_new_shapes() -> String:
 		one.free()
 		two.free()
 		# The Tollivers have elbows and knees that bend, four shapes more, for the trapeze.
-		var most: int = 13 if id in CircusPeople.IDS else 12
+		var most: int = 13 if id in CircusPeople.IDS or id == "nettie" else 12
 		if first != second or first.size() > most:
 			return "%s: %d meshes, and both should share them." % [id, first.size()]
 	return ""
@@ -178,7 +179,7 @@ func _gap(figure: Node3D, arm: MeshInstance3D, thing: MeshInstance3D) -> float:
 
 
 func test_without_a_model_each_has_the_whole_simple_body() -> String:
-	if SIMPLE.size() != 25 or not SIMPLE.has_all(NpcFigure.CAMPERS.keys()):
+	if SIMPLE.size() != 26 or not SIMPLE.has_all(NpcFigure.CAMPERS.keys()):
 		return "Every one of them needs a measured simple body."
 	for id: String in NpcFigure.CAMPERS:
 		var figure: NpcFigure = _simple(id)

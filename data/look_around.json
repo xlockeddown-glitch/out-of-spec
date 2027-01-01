@@ -31,7 +31,7 @@
     ]},
     "crater": {"name":"Crater", "keys":["env_crater_rim_small","cracked_crater"], "lines":[
       {"type":"fact","text":"Some craters on Mars hold layers of rock made from old sediment."},
-      {"type":"hint","when":"night","text":"Fallen stars are out now. Pick one up while it still shines."},
+      {"type":"hint","when":"night","text":"Fallen stars come out at night. Pick one up while it still shines."},
       {"type":"banter","text":"Whatever landed here came in a little fast."}
     ]},
     "mesa": {"name":"Mesa", "keys":["mesa"], "lines":[

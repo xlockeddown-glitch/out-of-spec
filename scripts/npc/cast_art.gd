@@ -56,6 +56,28 @@ static func build(id: String, body: Node3D, upper: Node3D, head: Node3D, arms: A
 	return hip.y
 
 
+## Something one of them brought along, as one piece with its feet at zero.
+static func prop(id: String) -> Node3D:
+	var out := Node3D.new()
+	out.name = "Prop"
+	var parts := _read(id)
+	for part_name: String in parts:
+		var part := MeshInstance3D.new()
+		part.name = part_name.to_pascal_case()
+		part.mesh = parts[part_name]["mesh"]
+		part.position = parts[part_name]["at"]
+		out.add_child(part)
+	return out
+
+
+static func box_of(piece: Node3D) -> AABB:
+	var out := AABB()
+	for part: MeshInstance3D in piece.find_children("*", "MeshInstance3D", false, false):
+		var box := part.transform * part.mesh.get_aabb()
+		out = box if out.size == Vector3.ZERO else out.merge(box)
+	return out
+
+
 ## Opens or shuts the eyes for this moment of `time`.
 static func blink(head: Node3D, time: float) -> void:
 	var shut: MeshInstance3D = head.get_node_or_null("EyesShut")

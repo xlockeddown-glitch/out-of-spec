@@ -166,10 +166,10 @@ func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> 
 	var deimos: DeimosHub = _open(SceneSwitcher.DEIMOS_SCENE) as DeimosHub
 	if _count_type(deimos, "StaticBody3D") != 13 + 1:
 		problem = "DeimosHub StaticBody3D count changed: expected 14 (one is the finds' rack), got %d." % _count_type(deimos, "StaticBody3D")
-	elif _count_type(deimos, "Area3D") != 7 + 7:
-		problem = "DeimosHub Area3D count changed: expected 14 (the finds' rack and six finds among them), got %d." % _count_type(deimos, "Area3D")
-	elif _count_type(deimos, "CollisionShape3D") != 20 + 8:
-		problem = "DeimosHub CollisionShape3D count changed: expected 28, got %d." % _count_type(deimos, "CollisionShape3D")
+	elif _count_type(deimos, "Area3D") != 7 + 7 + 1:
+		problem = "DeimosHub Area3D count changed: expected 15 (the long jump's sign, the finds' rack and six finds among them), got %d." % _count_type(deimos, "Area3D")
+	elif _count_type(deimos, "CollisionShape3D") != 20 + 8 + 1:
+		problem = "DeimosHub CollisionShape3D count changed: expected 29, got %d." % _count_type(deimos, "CollisionShape3D")
 	elif DeimosHub.ARRIVE_AT != Vector3(-2.0, 0.0, 7.0) or not is_equal_approx(DeimosHub.REACH_M, 9.0):
 		problem = "DeimosHub ARRIVE_AT or REACH_M changed."
 	elif deimos._spots() != {

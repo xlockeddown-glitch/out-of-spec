@@ -137,7 +137,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
-				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _shapes(farm), _snow(farm, player), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
+				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _shapes(farm), _snow(farm, player), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)), _section("LONG JUMP", FARMS, _long_jump(farm)),
 				_section("PHOBOS STATION", YOURS, _small_finds(farm, Shuttle.PHOBOS, player)), _section("DEIMOS OUTPOST", YOURS, _small_finds(farm, Shuttle.DEIMOS, player)),
 				_section("BELT OUTPOST", YOURS, belt), _section("FROSTLINE BASE", YOURS, _small_finds(farm, Shuttle.OUTER_MOONS, player)),
 				_section("HULLABALOO", YOURS, _small_finds(farm, Shuttle.HULLABALOO, player)),
@@ -502,6 +502,10 @@ static func _cases(farm: Node, player: String) -> Array[Dictionary]:
 	var counts := "%s opened, %s clean, %d of 12 things" % [SP811.integer(n), SP811.integer(row.get("clean", 0)), mini(12, n)]
 	return [_row("stray_cases", n > 0, "Stray cases", counts, "Try the luggage trolley on Deimos.")]
 
+
+static func _long_jump(farm: Node) -> Array[Dictionary]:
+	var cm: int = int(farm.moon_play.get("record", {}).get("cm", 0))
+	return [_row("moon_long_jump", cm > 0, "Long jump", "The farm's longest jump is %s." % MoonPlay.meters(cm), "Try the long jump on Deimos.")]
 
 
 

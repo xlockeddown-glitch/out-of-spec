@@ -4,6 +4,7 @@ extends RefCounted
 ## the parcels on their ribbons, the dust bunnies and the racks.
 
 const Belt: GDScript = preload("res://tests/test_drift_finds.gd")
+const Pad: GDScript = preload("res://tests/test_moon_pad.gd")
 const State := preload("res://scripts/autoload/GameState.gd")
 const Look: GDScript = preload("res://scripts/world/moon_find_models.gd")
 const ME: String = "player_1"
@@ -107,7 +108,7 @@ func test_finds_lie_where_one_can_walk_and_see_them() -> String:
 
 
 ## A visit to Phobos is an hour long, so a find is never far from the trail, and nothing else with a key is so near that
-## it is in the way. The belt of open ground that Deimos keeps for a long jump stays clear, too.
+## it is in the way. The lane of the long jump on Deimos stays clear, too.
 func test_finds_are_near_the_trail_and_in_nobodys_way() -> String:
 	return await _on(func(hub: PhobosHub) -> String:
 		var own: Array = hub.finds.lumps.map(func(lump: DriftField.Lump) -> Clickable: return lump.click)
@@ -121,8 +122,9 @@ func test_finds_are_near_the_trail_and_in_nobodys_way() -> String:
 				for at: Vector2 in hub.finds.spots_on(day, free):
 					if ZoneTrailsOpen.away_from_trail(hub, at) > 5.0 or at.length() > 27.0:
 						return "A find at %s is far from the trail." % at
-					if hub.finds.place == Shuttle.DEIMOS and at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(11, 13), Vector2(-3, 27))) < 4.0:
-						return "A find at %s is in the long jump's belt." % at
+					var lane := MoonPlay.on_lane(Vector3(at.x, 0, at.y))
+					if hub.finds.place == Shuttle.DEIMOS and absf(lane.y) < 4.0 and lane.x > -7.0 and lane.x < 15.0:
+						return "A find at %s is in the long jump's lane." % at
 					for other: Node3D in others:
 						if at.distance_to(Vector2(other.global_position.x, other.global_position.z)) < DriftField.REACH_M + 0.5:
 							return "A find at %s is next to %s." % [at, other.name]
@@ -184,6 +186,42 @@ func test_a_find_is_taken_with_the_key_the_pad_and_a_finger() -> String:
 			if foil and (not (lump.root.get_node("Ribbon") as Node3D).visible or (lump.root.get_node("Peg") as Node3D).scale != Vector3.ONE):
 				return "The next day's parcel has no ribbon."
 		return "")
+
+
+## With a controller: the stick walks up to a find, the prompt names it, and A takes it. The mouse may lie anywhere.
+func test_the_stick_walks_to_a_find_and_a_takes_it() -> String:
+	var pad: RefCounted = Pad.new()
+	return await _on(func(hub: PhobosHub) -> String:
+		return await pad._on_pad(func() -> String:
+			var lump := hub.finds.lumps[0]
+			_belt._run(hub.finds, 0.1)
+			hub.walker.global_position = lump.home + (Vector3(0, 0.1, 7) - lump.home).normalized() * 4.5
+			hub.camera.global_position = hub.camera._desired_position()
+			await _tree().physics_frame
+			await _tree().process_frame
+			if hub._nearest_pick() == lump.click:
+				return "The walk starts too near."
+			Clickable.hovered = hub.console_click
+			for frame: int in Pad.WALK_FRAMES:
+				var way: Vector3 = lump.click.global_position - hub.walker.global_position
+				var view: Basis = hub.get_viewport().get_camera_3d().global_basis
+				pad._stick(Vector2(way.dot(Vector3(view.x.x, 0, view.x.z).normalized()), way.dot(Vector3(view.z.x, 0, view.z.z).normalized())).normalized())
+				await _tree().physics_frame
+				if hub._nearest_pick() == lump.click:
+					break
+			pad._stick(Vector2.ZERO)
+			await _tree().process_frame
+			await _tree().process_frame
+			if hub._nearest_pick() != lump.click or not hub._verb_prompt.visible or hub._verb_prompt.text != VerbPrompt.text_for(lump.click.verb):
+				return "At the find A works on %s, and the prompt says '%s'." % [hub._nearest_pick(), hub._verb_prompt.text]
+			pad._press(JOY_BUTTON_A)
+			if GameState.belt_finds_taken.ids != [lump.id]:
+				return "A took %s." % [GameState.belt_finds_taken.ids]
+			if hub._nearest_pick() == lump.click:
+				return "A still works on a find that is taken."
+			_belt._run(hub.finds, 4.0)
+			_belt._stand_by(hub, hub.finds._rack.position, Vector3(1.0, 0.1, 1.0))
+			return "" if hub._nearest_pick() == hub.finds.rack_click else "A does not read the rack."))
 
 
 ## Whatever else has the key keeps it, and nobody takes a find on the way into the cave.
