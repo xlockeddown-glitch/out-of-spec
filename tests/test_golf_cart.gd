@@ -189,7 +189,7 @@ func test_work_from_seat() -> String:
 			[&"hold_station_project", ["footbridge", 0]], [&"visit_station_project", ["footbridge", 0]]]:
 		if w.session.commands.execute(PAL, pair[0], pair[1]) != GolfCart.OUT:
 			return net._end_with("Worked on a station project from the driver seat.")
-	if CoopWalkers.ON_FOOT.size() != 434:
+	if CoopWalkers.ON_FOOT.size() != 435:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:
