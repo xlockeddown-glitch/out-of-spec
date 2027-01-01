@@ -104,8 +104,11 @@ func test_alone_with_wendell() -> String:
 				return "Wrong hint or cost for %s: %s" % [wrong[0], reply]
 			if reply.line not in BirdWallQuest.pipe_card(farm.side_state[ID]).lines:
 				return "The card forgot the hint."
-		if not farm.side_answer(ID, 4.0).ok or farm.side_state[ID].stage != "found" or farm.side_choose(ID, "pip").ok:
-			return "The bird was not found, or named from across the room."
+		if not farm.side_answer(ID, 4.0).ok or farm.side_state[ID].stage != "found":
+			return "The bird was not found."
+		_stand(farm, HOST, BirdWallQuest.SWITCH_CELL)
+		if farm.side_choose(ID, "pip").ok:
+			return "The bird was named from across the room."
 		_stand(farm, HOST, BShift.CELLS.juniper)
 		if farm.side_choose(ID, "gerald").ok or not farm.side_choose(ID, "pip").ok or not QuestEngine.is_done(farm, ID):
 			return "Could not name it."
@@ -149,6 +152,8 @@ func test_two_players_share_the_work() -> String:
 			return why
 		_stand(farm, who, BirdWallQuest.SWITCH_CELL)
 		_stand(farm, HOST, BirdWallQuest.PIPE_CELL)
+		if not net._see([guest]):
+			return "The guest never saw the fan."
 		var reply: Variant = net._ask(guest, &"side_step", [ID, "serve"])
 		if not reply is Dictionary or not reply.ok:
 			return "The guest could not hold the switch: %s" % reply
@@ -159,6 +164,8 @@ func test_two_players_share_the_work() -> String:
 		var taken: Dictionary = farm.side_step(ID, "serve")
 		if taken.ok or taken.line != BirdWallQuest.line("friend_has_it") or farm.side_step(ID, "open").ok:
 			return "The host took the switch from the guest's hand."
+		if not net._see([guest]):
+			return "The guest never saw what the host heard."
 		reply = net._ask(guest, &"side_step", [ID, "open"])
 		if not reply is Dictionary or not reply.ok or BirdWallQuest.is_held(farm):
 			return "The guest could not let go: %s" % reply
@@ -170,6 +177,8 @@ func test_two_players_share_the_work() -> String:
 		if farm.side_answer(ID, 4.0).line != BirdWallQuest.line("found"):
 			return "The host's late answer should hear the same news."
 		_stand(farm, who, BShift.CELLS.juniper)
+		if not net._see([guest]):
+			return "The guest never saw the bird."
 		reply = net._ask(guest, &"side_choose", [ID, "peaches"])
 		if not reply is Dictionary or not reply.ok:
 			return "The guest could not name it: %s" % reply
@@ -317,6 +326,10 @@ func test_the_room_follows_the_quest() -> String:
 		var room := scene.find_child("BShiftRoom", true, false) as BShiftRoom
 		if not room._people.wendell.position.is_equal_approx(BirdPipe.HELPER_AT):
 			return "Wendell is not at the switch."
+		scene.walker.position = Vector3(BirdPipe.HELPER_AT.x, scene.walker.position.y, BirdPipe.HELPER_AT.z)
+		await keys._physics()
+		if scene.nearest_target().get("hint", "") != pipe.switch_click.hint:
+			return "The key talks to Wendell while both his hands are on the switch."
 		page = await _use(scene, BirdWallQuest.PIPE_CELL)
 		if page == null or page.station != "pipe" or not page._dials.visible:
 			return "The pipe has no dials."
