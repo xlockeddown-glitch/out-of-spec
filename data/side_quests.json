@@ -1832,7 +1832,7 @@
       "sums_wrong_1": "RICK: The way down doesn't fit. Boat and river push the same way there, and together they have to do 30 m in 10 s.",
       "sums_wrong_2": "RICK: The way up doesn't fit. The river pushes against the boat there, and the 30 m have to take 15 s.",
       "right_sums": "RICK: The boat does 2.5 m/s and the river does 0.5 m/s. That fits both ways!",
-      "shortcut": "RICK: I tried a shorter way. It's 60 m there and back, and it took 25 s. That makes 2.4 m/s, but the boat does 2.5.",
+      "shortcut": "RICK: I tried a shorter way. 60 m there and back in 25 s makes 2.4 m/s, but the boat does 2.5.",
       "question_why": "RICK: Why does my shorter way come out too low?",
       "why_pick_0": "More seconds on the slow way",
       "why_pick_1": "The rower got tired",
