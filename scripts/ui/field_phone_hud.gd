@@ -12,6 +12,8 @@ signal wrap_encoder_pressed
 signal enter_dome_pressed
 signal loom_pressed
 signal trade_pressed
+## Slice 1071-D: the SELL button at the top of Bram's bay.
+signal sell_pressed
 signal wheel_service_pressed
 signal fuel_can_pressed
 ## A Tier 1 standard's buy button (milestone 3a).
@@ -331,6 +333,7 @@ var _entry_id: int = 0
 var _bay_page: VBoxContainer
 var _bay_title_label: Label
 var _bay_back_button: Button
+var _sell_key: SellKey
 var _bay_banner_button: Button
 var _bay_present: bool = false
 var _bay_open: bool = false
@@ -1754,6 +1757,14 @@ func _build_pages() -> void:
 	_bay_back_button.pressed.connect(close_bay)
 	bay_head.add_child(_bay_back_button)
 	bay_head_rows.add_child(bay_head)
+	_sell_key = SellKey.new()
+	_sell_key.name = "SellButton"
+	_sell_key.theme_type_variation = ScopeTheme.PHONE_KEY
+	_sell_key.custom_minimum_size.y = scaled(92.0)
+	_size_key(_sell_key, 24)
+	_sell_key.pressed.connect(func() -> void: sell_pressed.emit())
+	PhoneZoom.tall(_sell_key)
+	_bay_page.add_child(_sell_key)
 	var bay_body_rows := _make_card("BayBodyCard")
 	_bay_page.add_child(bay_body_rows.get_parent())
 	_bram_scroll.reparent(bay_body_rows, false)
@@ -1948,7 +1959,7 @@ func has_keys() -> bool:
 func _set_stops(mode: Control.FocusMode) -> void:
 	var all: Array[Node] = _open_quests_box.get_children()
 	all.append_array(_page_buttons)
-	all.append_array([_goal_button, _stop_map_button, _bay_banner_button, _bay_back_button])
+	all.append_array([_goal_button, _stop_map_button, _bay_banner_button, _bay_back_button, _sell_key])
 	for stop: Control in all:
 		stop.focus_mode = mode
 	for button: Button in _idea_buttons:
@@ -1981,7 +1992,7 @@ func _held_stop() -> Control:
 ## What up and down move over: the page names as one row, then the open page's keys.
 func _stops() -> Array[Control]:
 	var stops: Array[Control] = [_page_buttons[_page]]
-	var rows: Array[Control] = [_bay_back_button, _bay_banner_button, _goal_button, _stop_map_button]
+	var rows: Array[Control] = [_bay_back_button, _sell_key, _bay_banner_button, _goal_button, _stop_map_button]
 	rows.append_array(_idea_buttons)
 	rows.append_array(_open_quests_box.get_children())
 	for row: Control in rows:

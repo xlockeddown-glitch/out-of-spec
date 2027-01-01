@@ -683,6 +683,7 @@ func _ready() -> void:
 	_polar_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
 	_notice_pad.rover_entered.connect(func() -> void: _hud.push_log("FARM NOTICE BOARD: press " + Controls.prompt(&"interact") + " to read it."))
 	_hud.trade_pressed.connect(_try_trade)
+	_hud.sell_pressed.connect(_sell_to_lin)
 	_hud.wheel_service_pressed.connect(_try_wheel_service)
 	_hud.fuel_can_pressed.connect(_buy_can_from_phone)
 	GameState.wheels_changed.connect(_on_wheels_changed)
