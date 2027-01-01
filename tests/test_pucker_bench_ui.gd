@@ -1421,7 +1421,7 @@ func test_the_count_ends_on_the_measured_value() -> String:
 	for id: String in PuckerCase.STREAMS:
 		var full: String = PuckerStopwatch.shown("flow", id, 1.0)
 		var seconds: int = roundi(float(DataManager.get_value(&"pucker", "streams", {})[id]["bucket_min"]) * 60.0)
-		if full != "%d min %02d s" % [seconds / 60, seconds % 60]:
+		if full != "%d:%02d" % [seconds / 60, seconds % 60]:
 			return "The bucket at %s ends at '%s'." % [id, full]
 		var ph: float = DataManager.get_value(&"pucker", "streams", {})[id]["ph"]
 		if PuckerStopwatch.shown("ph", id, 1.0) != "pH " + SP811.number(ph, 1):

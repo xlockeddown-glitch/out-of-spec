@@ -165,7 +165,7 @@
   "ui_span": "Cut the beam to %s",
   "ui_span_ask": "The gap read %s. How big is it really?",
   "ui_cut": "Cut it and drop it on the pins",
-  "ui_cost": "A wrong cut costs %s h.",
+  "ui_cost": "A wrong cut costs %s.",
   "ui_pins_long": "%s mm too long",
   "ui_pins_short": "%s mm too short",
   "ui_pins_hole": "pin hole",

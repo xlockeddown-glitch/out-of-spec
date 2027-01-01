@@ -239,7 +239,7 @@
   "ui_alarm_truth": "When the dial says that, the truth is about %s counts/s.",
   "ui_alarm_unknown": "When the dial says that, the truth is: ?",
   "ui_alarm_send": "Set the bell and test it",
-  "ui_cost": "A wrong answer takes %s h.",
+  "ui_cost": "A wrong answer takes %s.",
   "ui_plot_axis": "Distance to the source",
   "ui_plot_y": "counts/s",
   "ui_plot_guide": "four times per halving",

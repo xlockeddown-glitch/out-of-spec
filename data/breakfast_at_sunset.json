@@ -33,7 +33,7 @@
     "read_first": "Read both counters at the first signal",
     "read_next": "Read both counters at the next signal",
     "counts": "PIM: I kept counting past midnight. Otherwise we'd lose a whole day down the back of the clock.",
-    "instructions": "Type or turn with up and down. Left and right move across. Enter or A moves on. A wrong pair costs %s h.",
+    "instructions": "Type or turn with up and down. Left and right move across. Enter or A moves on. A wrong pair costs %s.",
     "short": "How far short of a sol is the day setting?",
     "gain": "How much does the spare gain in a sol?",
     "seconds": "s",
@@ -44,7 +44,7 @@
     "negative": "%s s is below zero. Give both the shortfall and the extra ticks as positive amounts.",
     "miss_short": "Check your %s s. How many seconds would you add to the Earth day to make one sol?",
     "miss_gain": "Your shortfall is right. For %s s, count only the spare's extra ticks past the relay.",
-    "solved": "The day is %s s short (%s min %s s). The spare also gains %s s per sol, about %s parts per million. Tell Captain Quill.",
+    "solved": "The day is %s s short (%s minutes %s seconds). The spare also gains %s s per sol, about %s parts per million. Tell Captain Quill.",
     "thanks": "PIM: Breakfast is back where it belongs. I've left the soup bowl on the map. Just in case."
   }
 }

@@ -136,9 +136,9 @@ func test_the_window_line_is_short_and_says_when() -> String:
 	var down: String = Shuttle.window_line(Shuttle.DEIMOS, _h(70.0))
 	if not down.begins_with("Deimos: down, up again in 2 days"):
 		problems.append("Deimos down: '%s'" % down)
-	if Shuttle.span_text(0.2) != "12 min" or Shuttle.span_text(3.0 + 10.0 / 60.0) != "3 h 10 min":
+	if Shuttle.span_text(0.2) != "12 minutes" or Shuttle.span_text(3.0 + 10.0 / 60.0) != "3 hours 10 minutes":
 		problems.append("A span of hours reads in hours and minutes.")
-	if Shuttle.span_text(23.99) != "1 day" or Shuttle.span_text(24.0) != "1 day" or Shuttle.span_text(23.9833) != "23 h 59 min":
+	if Shuttle.span_text(23.99) != "1 day" or Shuttle.span_text(24.0) != "1 day" or Shuttle.span_text(23.9833) != "23 hours 59 minutes":
 		problems.append("The gap just under a day: '%s', '%s', '%s'" % [Shuttle.span_text(23.99), Shuttle.span_text(24.0), Shuttle.span_text(23.9833)])
 	return "\n".join(problems)
 

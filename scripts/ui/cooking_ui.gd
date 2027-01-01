@@ -279,7 +279,7 @@ func _count_words(id: String, left: int) -> String:
 func _buff_line(r: Dictionary) -> String:
 	var buff: Dictionary = r["buff"]
 	var seconds: int = int(buff["duration_s"])
-	var duration: String = "%d s" % seconds if seconds % 60 != 0 else "%d min" % (seconds / 60.0)
+	var duration: String = "%d seconds" % seconds if seconds % 60 != 0 else Shuttle.span_text(seconds / 3600.0)
 	return "%s +%d %% for %s" % [str(buff["kind"]).replace("_", " "), roundi(float(buff["magnitude"]) * 100.0), duration]
 
 

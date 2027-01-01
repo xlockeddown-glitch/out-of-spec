@@ -3236,7 +3236,7 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 		return
 	var schedule: String = ("No standard: not a calibration, still due day %d" % record.get("due_day", 0)
 		if not record.get("traceable", true)
-		else "Next due day %d (%d d)" % [record.get("due_day", 0), record.get("interval_days", 0)])
+		else "Next due day %d (days: %d)" % [record.get("due_day", 0), record.get("interval_days", 0)])
 	_hud.push_log("As-found %s°  As-left %s°  %s" % [
 		SP811.signed(record.get("as_found", 0.0)), SP811.signed(record.get("as_left", 0.0)), schedule])
 
@@ -5135,7 +5135,7 @@ func _field_cal_one(id: String) -> void:
 		_hud.push_log("Tire gauge unit grade: %s." % record.unit_grade + by)
 	var verdict: String = ("NOT TRACEABLE (standard %s)" % record["standard_problem"] if record.get("standard_problem", "") != ""
 		else str(record["result"]).to_upper())
-	_hud.push_log("FIELD CAL %s %s  As-found %s  As-left %s  Due %s  (%d min)" % [
+	_hud.push_log("FIELD CAL %s %s  As-found %s  As-left %s  Due %s  (minutes: %d)" % [
 		label, verdict, sensor.format_value(record["as_found"]), sensor.format_value(record["as_left"]),
 		DriftingSensor.record_due_words(record), roundi(record.get("bench_minutes", 0.0))])
 

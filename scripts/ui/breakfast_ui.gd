@@ -99,7 +99,7 @@ func _ready() -> void:
 		var unit := _label(row, line("seconds"), ScopeTheme.TEAL, 32)
 		unit.autowrap_mode = TextServer.AUTOWRAP_OFF
 		unit.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_label(_answers, line("instructions") % SP811.number(BreakfastCase.number("wrong_hours"), 0), ScopeTheme.INK)
+	_label(_answers, line("instructions") % Shuttle.span_text(BreakfastCase.number("wrong_hours")), ScopeTheme.INK)
 	_check = _button(_answers, "check", _ask)
 	_message = _label(column, "", ScopeTheme.AMBER)
 	get_viewport().size_changed.connect(_fit)

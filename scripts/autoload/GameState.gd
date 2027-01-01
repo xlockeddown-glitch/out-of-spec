@@ -10618,7 +10618,7 @@ func master_audit_problem() -> String:
 	var today: int = GameClock.get_day_index()
 	var until: int = int(master_audit.get("cooldown_until", 0))
 	if until > today:
-		return "Master audit on cooldown until day %s (%s d remaining)." % [
+		return "Master audit on cooldown until day %s (days remaining: %s)." % [
 			SP811.integer(until), SP811.integer(until - today)]
 	for rid: Variant in robots:
 		if is_interlock_overridden(str(rid)):
@@ -10771,7 +10771,7 @@ func _run_master_audit(day: int) -> void:
 				interlock_violated = true
 				break
 	if interlock_violated:
-		findings.append("Finding: Robot safety interlock overridden within the last %s d." % SP811.integer(MASTER_AUDIT_INTERLOCK_DAYS))
+		findings.append("Finding: Robot safety interlock overridden within the last %s days." % SP811.integer(MASTER_AUDIT_INTERLOCK_DAYS))
 	# 3. Conservatory climate in band at the morning check.
 	var climate_causes: PackedStringArray = molt_pause_causes()
 	if not climate_causes.is_empty():

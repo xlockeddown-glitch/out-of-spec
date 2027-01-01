@@ -432,7 +432,7 @@ static func pairing_started(farm: Node, mother: String) -> String:
 	farm.line_changed.emit()
 	if pair.is_empty() or int(pair[1]) <= 0:
 		return ""
-	return line("pairing_own") % [name_of(state, pair[0]), name_of(state, pair[1]), SP811.number(Pairing.num("court_days") * 24.0, 0)]
+	return line("pairing_own") % [name_of(state, pair[0]), name_of(state, pair[1]), Shuttle.span_text(Pairing.num("court_days") * 24.0)]
 
 
 ## The pairing ended with no clutch. Nobody is hurt; the plan stands.

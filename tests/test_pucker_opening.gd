@@ -525,7 +525,7 @@ func test_the_four_stories_and_their_still_pictures() -> String:
 							"swim":
 								at = picture.swimmer.transform
 								escort_at = picture.escort.transform
-								if not picture.captions.clock.visible or picture.captions.clock.text != ("4 min 12 s" if still else "0 min 00 s"):
+								if not picture.captions.clock.visible or picture.captions.clock.text != ("4:12" if still else "0:00"):
 									return "Wrong stopwatch at the start."
 							"turn":
 								if at.is_equal_approx(picture.swimmer.transform) != still or escort_at.is_equal_approx(picture.escort.transform) != still:

@@ -357,7 +357,7 @@ static func _legal(view: Dictionary, key: String) -> bool:
 
 
 static func _hours(view: Dictionary, job: String) -> String:
-	return SP811.number(float((view.get("hours", {}) as Dictionary).get(job, 0.0)), 2)
+	return Shuttle.span_text(float((view.get("hours", {}) as Dictionary).get(job, 0.0)))
 
 
 ## The plant's own summary, on every page: running or not and what its instruments say.
