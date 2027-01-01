@@ -24,8 +24,8 @@ const BACK: String = "BACK"
 const DONE: String = "DONE"
 const SAVED: String = "Kept as %s in your postcards folder."
 const EMPTY: String = "No postcards yet. The mail is slow out here."
-const NO_VIEW: String = "There is nothing here to point the camera at. It stays in its case."
-const PUT_AWAY: String = "The camera went back in its case. Something wants you."
+const NO_VIEW: String = "There is nothing to take a picture of here."
+const PUT_AWAY: String = "You put the camera away because something needs your attention."
 
 ## How far the view moves from where the game holds it, m, by the kind of place.
 const FARM_M: float = 8.0

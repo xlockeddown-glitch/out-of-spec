@@ -18624,7 +18624,7 @@ const SILK_FADE_MAX_PCT: float = 50.0
 ## From here on it is nearly spent, and the Gossamer link stutters. [PLACEHOLDER]
 const SILK_SPENT_PCT: float = 40.0
 ## Said on a morning when it fades. No instrument, no amount and no direction. [PLACEHOLDER]
-const SILK_FADES_LINE: String = "The relay silk is losing its hold. She isn't herself either."
+const SILK_FADES_LINE: String = "The relay silk is getting weaker. The spider who spun it isn't well."
 
 
 ## How much of its effect the relay's silk has lost, in % of fresh.

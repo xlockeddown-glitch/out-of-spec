@@ -107,7 +107,7 @@ func test_quit_needs_two_presses_alone_with_guests_and_as_a_guest() -> String:
 	var cases: Array = [
 		[["player_1"], false, "Press again to save and quit.", ["save", "quit"]],
 		[["player_1", "player_2"], false, "Guests will be dropped. Press again to save and quit.", ["save", "quit"]],
-		[["player_1", "player_2"], true, "Press again to leave. The farm runs on at the host's.", ["quit"]],
+		[["player_1", "player_2"], true, "Press again to leave. The farm keeps going for the host.", ["quit"]],
 	]
 	for case: Array in cases:
 		var calls: Array[String] = []

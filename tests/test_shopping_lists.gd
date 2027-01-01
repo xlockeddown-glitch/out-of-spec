@@ -48,7 +48,7 @@ func _book(farm: Farm) -> String:
 		if row.id in farm.shopping_lists:
 			if not row.found or row.name != paper.title or row.text != paper.text:
 				return "The notebook lost %s." % row.id
-		elif row.found or row.name != "???" or row.text != "The wind has it. Look around the farm.":
+		elif row.found or row.name != "???" or row.text != "You haven't found this list yet. Look around the farm.":
 			return "The notebook spoiled %s." % row.id
 	return ""
 

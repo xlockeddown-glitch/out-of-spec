@@ -128,8 +128,8 @@ func _point_done(point_score_value: int) -> void:
 	elif _stage == Stage.RESULT:
 		var graded: Dictionary = CoffeeOrders.grade(_order, _levels)
 		_stage_label.text = "POURED"
-		_set_hint("Right on every line. That is a tip." if graded["in_spec"] \
-			else ("Close to the lines. A small tip." if graded["close"] else "Wobbly, but it is cold."), false)
+		_set_hint("You hit every line, so you get a full tip." if graded["in_spec"] \
+			else ("You came close to the lines, so you get a small tip." if graded["close"] else "You missed the lines. They'll still pay for the drink."), false)
 
 
 func _result_arm() -> float:

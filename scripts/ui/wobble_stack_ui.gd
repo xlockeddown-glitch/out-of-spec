@@ -330,7 +330,7 @@ func _process(_delta: float) -> void:
 	var foot: Variant = GameState.tunnel_actor(GameState.local_player_id, Vector3.INF)
 	if _day != GameClock.get_day_index() or not CoopWalkers.is_in_zone(who, WobbleStack.ZONES[_slot]) or foot == null \
 			or _at.distance_to(foot) > WobbleStack.REACH or (_pending and now - _began >= WobbleStack.WAIT * 1000):
-		close("The stones can wait." if _pending else "")
+		close("You can stack the stones later." if _pending else "")
 	elif not _watch.is_empty():
 		_spectate()
 	elif _retry and _retry[0] == &"wobble_finish" and _day == GameState.wobble_stacks.get("day") and _slot in GameState.wobble_stacks.done.get(who, []):

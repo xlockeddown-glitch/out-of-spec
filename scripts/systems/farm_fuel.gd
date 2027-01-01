@@ -27,7 +27,7 @@ const THERMAL_EXPANSION_PER_C: float = 0.00083
 ## Sight tube and book/tube clue [PLACEHOLDER].
 const TUBE_STEP_L: float = 2.0
 const DISAGREE_L: float = 4.0
-const DISAGREE_CLUE: String = "Book and tube disagree. Prove the meter."
+const DISAGREE_CLUE: String = "The book and the sight tube don't match. Prove the meter."
 
 ## Farm placement (on clear flat ground outside the plot, bays and roads) and reach [PLACEHOLDER].
 const TANK_SPOT := Vector3(-16.0, 0.0, 4.0)

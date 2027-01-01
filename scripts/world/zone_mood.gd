@@ -81,14 +81,14 @@ const LINES: Dictionary[String, Dictionary] = {
 	IceDepth.ZONE: {
 		FROST: "DISPATCH: The frost is on your window, not on the floor. I have filed it under winter, with the rest.",
 		BLUE_DUSK: "DISPATCH: The ice is blue today. Blue is not a temperature, but the form had room for it.",
-		BREATH: "DISPATCH: The fog is 1 m deep, give or take 1 m. It is not a white-out. A white-out would have written ahead.",
+		BREATH: "DISPATCH: The fog is 1 m deep, give or take 1 m. It is only fog, so you can keep driving.",
 		GLITTER: "DISPATCH: I counted the sparkles twice and got two numbers. I have filed the average.",
 		AURORA: "DISPATCH: There is an aurora down there, under a roof. The instrument that says so is due for calibration. Enjoy it. Warmly, Dispatch.",
 	},
 	AquiferDepth.ZONE: {
 		STEAM: "VANCE: Steam is not a violation. I looked into it at length, and now my form is damp.",
-		VISOR_DRIPS: "VANCE: The drops are on your visor. A reading taken through a drop is a reading of the drop.",
-		RIPPLES: "VANCE: The light on the walls moves. The walls were measured this morning and do not.",
+		VISOR_DRIPS: "VANCE: There are drops on your visor. Wipe it before you write down a reading.",
+		RIPPLES: "VANCE: The light on the walls is moving. I measured the walls this morning, and they are not.",
 		FLICKER: "VANCE: The lamp cable was certified for dry use. I have certified it again, as wet.",
 		DIVE_CAMERA: "VANCE: Your camera is certified to 30 m. The bubbles come from the camera. Do not cite the bubbles.",
 	},
