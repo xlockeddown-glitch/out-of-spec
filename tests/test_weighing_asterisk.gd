@@ -364,11 +364,15 @@ func _calm(hub: HullabalooHub, _left: Array[String]) -> String:
 	var plank := hub.weigh_plank
 	if not plank.weighing() or not plank.goat.visible:
 		return "She isn't on the plank."
-	plank.walk(0.1, true)
+	plank._time = 0.0
+	plank.walk(1.5, true)
 	var at := plank.goat.position
-	plank.walk(0.1, true)
+	plank.walk(1.5, true)
 	if plank.goat.position != at:
 		return "She should stand still between steps."
+	plank.walk(1.5, true)
+	if plank.goat.position == at:
+		return "She should be at her next place by now."
 	GameState.side_state[ID].stage = "asked"
 	GameState.farm_loaded.emit()
 	return "" if hub.goat_boards.goat.visible and not plank.goat.visible else "She didn't go back to her pen."
