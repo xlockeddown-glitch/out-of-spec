@@ -365,7 +365,7 @@ func test_the_pad_rules() -> String:
 	return await _safely(func() -> String:
 		var no: Array[Array] = [
 			[&"rover_dig", JOY_BUTTON_START], [&"rover_dig", JOY_BUTTON_LEFT_SHOULDER], [&"interact", JOY_BUTTON_RIGHT_SHOULDER],
-			[&"rover_dig", JOY_BUTTON_GUIDE], [&"swap_scene", JOY_BUTTON_DPAD_UP], [&"interact", JOY_BUTTON_DPAD_LEFT],
+			[&"rover_dig", JOY_BUTTON_GUIDE], [&"swap_scene", JOY_BUTTON_DPAD_UP], [&"interact", JOY_BUTTON_DPAD_LEFT], [&"moon_tether", JOY_BUTTON_DPAD_LEFT],
 			# The other half of the swap would break a rule: dig can't have LB, View can't go to the D-pad.
 			[&"setpoint_down", JOY_BUTTON_X], [&"rover_lights", JOY_BUTTON_BACK],
 			# Quests has no button of its own to give in return.
@@ -404,6 +404,8 @@ func test_what_may_share_a_key() -> String:
 			return "What project.godot shares is never a clash."
 		if _give(&"moon_tether", _press(KEY_C)) != "set":
 			return "The tether is only for the moons and the seed only for the farm: they may share."
+		if not KeyBindings.may_share(Kind.PAD, &"moon_tether", &"rover_dig") or not KeyBindings.may_share(Kind.PAD, &"rover_fill", &"moon_tether"):
+			return "Nobody digs on a moon: the tether may share with dig and fill."
 		if KeyBindings.may_share(Kind.KEY, &"get_out_in", &"rover_lights"):
 			return "Those two share a pad button by a rule of the pad: not a key."
 		if KeyBindings.may_share(Kind.KEY, &"rover_dig", &"rover_fill"):

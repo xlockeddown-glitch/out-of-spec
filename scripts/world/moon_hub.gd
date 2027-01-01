@@ -399,13 +399,13 @@ func _process(delta: float) -> void:
 	if patch_click == null:
 		return
 	patch_click.enabled = _can_patch()
-	if patch_click.enabled and _pad_pointer.active_selection() == null and Clickable.hovered in [null, patch_click]:
+	if patch_click.enabled and not Controls.shown_pad() and _pad_pointer.active_selection() == null and Clickable.hovered in [null, patch_click]:
 		_update_verb_prompt(patch_click)
 	rail.sign.visible = not (patch_click.enabled and _verb_prompt.visible)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if patch_click != null and event.is_action_pressed(&"interact") and _can_patch() \
+	if patch_click != null and not _from_pad(event) and event.is_action_pressed(&"interact") and _can_patch() \
 			and _pad_pointer.active_selection() == null and Clickable.hovered in [null, patch_click]:
 		get_viewport().set_input_as_handled()
 		_patch()
