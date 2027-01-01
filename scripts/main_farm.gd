@@ -3493,7 +3493,7 @@ func _cycle_stone_kind() -> void:
 
 
 func _build_pressed(event: InputEvent) -> bool:
-	return event.is_action_pressed(&"build_next") or event.is_action_pressed(&"build_rotate") or event.is_action_pressed(&"build_remove") or event.is_action_pressed(&"place_stone")
+	return event.is_action_pressed(&"build_next") or event.is_action_pressed(&"build_rotate") or event.is_action_pressed(&"build_remove") or event.is_action_pressed(&"build_repair") or event.is_action_pressed(&"place_stone")
 
 
 ## The cell in front of the rover, or one step in front of the walker when this
@@ -3594,10 +3594,13 @@ func _build_hud(kind: String, why: String, base: String = "") -> String:
 
 
 ## The repair verb with the player's own key, as _build_remove_or_repair reads it: Shift held
-## with the take-down key. "" on a pad, which has no Shift, and with no key set.
+## with the take-down key. A pad has no Shift, and with no key set there is none to hold: then
+## it names the actions menu's row.
 static func _repair_words() -> String:
-	if Controls.shown_pad() or Controls.key_label(&"build_remove") == "":
-		return ""
+	if Controls.shown_pad():
+		return "To repair: %s, then REPAIR STRUCTURE" % ActionsMenuUI.CHORD_TEXT
+	if Controls.key_label(&"build_remove") == "":
+		return "To repair: %s, then REPAIR STRUCTURE" % Controls.prompt(&"open_actions")
 	return "Shift+%s repairs" % Controls.prompt(&"build_remove")
 
 
@@ -3623,7 +3626,7 @@ func _handle_build(event: InputEvent) -> void:
 		_build_rot = 1 - _build_rot
 		_update_build_preview()
 		return
-	if event.is_action_pressed(&"build_remove"):
+	if event.is_action_pressed(&"build_remove") or event.is_action_pressed(&"build_repair"):
 		_build_remove_or_repair(event)
 		return
 	if event.is_action_pressed(&"place_stone"):
@@ -3640,7 +3643,7 @@ func _build_remove_or_repair(event: InputEvent) -> void:
 		return
 	var at: Vector2i = _build_cell()
 	var key := event as InputEventKey
-	var repair: bool = key != null and key.shift_pressed
+	var repair: bool = event.is_action_pressed(&"build_repair") or (key != null and key.shift_pressed)
 	var problem: String
 	if repair:
 		problem = await FarmCommands.request(&"repair_structure", [Vector3i(at.x, 0, at.y)])

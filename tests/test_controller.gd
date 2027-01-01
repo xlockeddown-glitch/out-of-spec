@@ -8,7 +8,7 @@ const WithinReachTest := preload("res://tests/test_within_reach.gd")
 const MENU_ONLY: Array[StringName] = [
 	&"end_day",
 	&"ping_here", &"ping_help", &"ping_wait", &"ping_wave",
-	&"place_stone", &"build_mode", &"build_next", &"build_rotate", &"build_remove", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery", &"fuel_can", &"fuel_can_rack", &"dip_fuel_tank", &"calibrate_fuel_gauge",
+	&"place_stone", &"build_mode", &"build_next", &"build_rotate", &"build_remove", &"build_repair", &"check_block", &"block_stack", &"survey", &"sell_lin", &"wheel_service", &"check_battery", &"fuel_can", &"fuel_can_rack", &"dip_fuel_tank", &"calibrate_fuel_gauge",
 	&"open_robots", &"open_quests", &"open_skills", &"open_pets", &"open_tags", &"inventory", &"open_picker", &"open_coop", &"open_controls",
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9",
 	# Slice 355: the phone's own buttons.
@@ -342,7 +342,7 @@ func test_the_menu_opens_on_both_shoulders_and_sends_the_pick() -> String:
 	elif menu.buttons().size() != ActionsMenuUI.ENTRIES.size() + 11 or not menu.buttons()[0].has_focus():
 		problem = "It must list every entry and focus the first."
 	else:
-		menu.buttons()[13].pressed.emit()  # Survey follows the day group (end day, WHAT NOW?, the phone's three rows) and Wave.
+		menu.buttons()[14].pressed.emit()  # Survey follows the day group (end day, WHAT NOW?, the phone's three rows) and Wave.
 		if menu.visible or RoverController.input_blocked or sent != [&"survey"]:
 			problem = "A pick must close it, free the rover and send its action: %s" % [sent]
 	menu.free()
