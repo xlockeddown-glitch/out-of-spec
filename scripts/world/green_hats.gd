@@ -5,23 +5,23 @@ extends Node3D
 ## Afterwards some of each wool stays on both, so anyone can sort it again.
 
 const Q := preload("res://scripts/quest/green_hats_quest.gd")
-const WOOD := Color("D9904A")
-const WOOD_DARK := Color("A9673A")
-const BRASS := Color("FFB03D")
-const CREAM := Color("FFF8DA")
-const INK := Color("402746")
-const SNOW := Color("F2FBFF")
-const ICE := Color("9FD8F2")
+const WOOD := Color("#D9904B")
+const WOOD_DARK := Color("#A9673B")
+const BRASS := Color("#FFB03D")
+const CREAM := Color("#FFF8DA")
+const INK := Color("#402746")
+const SNOW := Color("#F2FBFF")
+const ICE := Color("#9FD8F2")
 const SIGN_TINT := Color("ffe3a3")
-const DARK := Color("3A2A4A")
-const RING := Color("FF7A59")
+const DARK := Color("#3A2A4B")
+const RING := Color("#FF7A59")
 ## The wall, the light on it and the shelf boards on the page, in each light.
-const WALLS: Dictionary[String, Color] = {"lamp": Color("8A4F3D"), "day": Color("8FC4DE")}
-const LIT: Dictionary[String, Color] = {"lamp": Color("FFC46B"), "day": Color("FFFFFF")}
-const SHELVES: Dictionary[String, Color] = {"lamp": Color("E8A255"), "day": Color("E3B887")}
+const WALLS: Dictionary[String, Color] = {"lamp": Color("#8A4F3D"), "day": Color("#8FC4DE")}
+const LIT: Dictionary[String, Color] = {"lamp": Color("#FFC46B"), "day": Color("#FFFFFF")}
+const SHELVES: Dictionary[String, Color] = {"lamp": Color("#E8A255"), "day": Color("#E3B887")}
 ## The two greens that can be told apart in each light, and the specks in them.
-const GREENS: Dictionary[String, Array] = {"lamp": [Color("A9B23A"), Color("5E8B34")], "day": [Color("35B08A"), Color("8CC63F")]}
-const SPECKS: Dictionary[String, Array] = {"lamp": [Color("5A3A1E"), Color("FFE9A8")], "day": [Color("FFF8DA"), Color("2F5E2A")]}
+const GREENS: Dictionary[String, Array] = {"lamp": [Color("#A9B23B"), Color("#5E8B34")], "day": [Color("#35B08B"), Color("#8CC63F")]}
+const SPECKS: Dictionary[String, Array] = {"lamp": [Color("#5A3A1E"), Color("#FFE9A8")], "day": [Color("#FFF8DA"), Color("#2F5E2B")]}
 ## The shelf boards, from the top row down, and how far apart the hats are.
 const BOARDS: Array[float] = [1.22, 0.84, 0.46]
 const APART := 0.2
@@ -186,7 +186,7 @@ func _build_shelf(light: String) -> void:
 	if light == "lamp":
 		RoundKit.node(shelf, "Lamp", "green_lamp", _lamp, Vector3(0, 0, BACK))
 		glow.position = Vector3(0, 1.75, BACK + 0.75)
-		glow.light_color = Color("FFB45C")
+		glow.light_color = Color("#FFB45C")
 		glow.light_energy = 1.5
 	else:
 		RoundKit.node(shelf, "Window", "green_window", _window, Vector3(0, 0, BACK))
@@ -220,16 +220,16 @@ static func _boards(k: RoundKit) -> void:
 	for i: int in 4:
 		k.ring(0.185 + i * 0.01, 0.02, WOOD_DARK, Vector3(-0.55, 0.06 + i * 0.055, 0.16))
 	for i: int in 3:
-		k.ball(Vector3.ONE * 0.16, [Color("F58FB4"), Color("3FA7E0"), CREAM][i], Vector3(-0.64 + i * 0.09, 0.3 + i % 2 * 0.03, 0.14 + i % 2 * 0.06))
+		k.ball(Vector3.ONE * 0.16, [Color("#F58FB4"), Color("#3FA7E0"), CREAM][i], Vector3(-0.64 + i * 0.09, 0.3 + i % 2 * 0.03, 0.14 + i % 2 * 0.06))
 	for side: int in [-1, 1]:
 		k.rod(Vector3(-0.55, 0.28, 0.17), Vector3(-0.55 + side * 0.13, 0.44, 0.2), 0.012, CREAM, 6)
 
 
 static func _lamp(k: RoundKit) -> void:
 	k.tube(RoundKit.curve([Vector3(0, 1.45, 0.0), Vector3(0, 1.86, 0.02), Vector3(0, 1.98, 0.22), Vector3(0, 1.88, 0.36)] as Array[Vector3]), 0.026, BRASS, 8)
-	k.can(0.24, 0.08, 0.2, Color("F4564E"), Vector3(0, 1.8, 0.36), Vector3.ZERO, 18)
+	k.can(0.24, 0.08, 0.2, Color("#F4564E"), Vector3(0, 1.8, 0.36), Vector3.ZERO, 18)
 	k.ring(0.235, 0.022, CREAM, Vector3(0, 1.71, 0.36))
-	k.ball(Vector3.ONE * 0.17, Color("FFE08A"), Vector3(0, 1.69, 0.36), Vector3.ZERO, 12, RoundKit.GLOW)
+	k.ball(Vector3.ONE * 0.17, Color("#FFE08B"), Vector3(0, 1.69, 0.36), Vector3.ZERO, 12, RoundKit.GLOW)
 
 
 ## Two panes under the snow, leaning in over the shelf, with daylight behind them.
@@ -238,7 +238,7 @@ static func _window(k: RoundKit) -> void:
 	var at := Vector3(0, 1.78, -0.02)
 	k.box(Vector3(1.7, 0.66, 0.08), WOOD, at, lean, 0.08, 0.035)
 	for side: int in [-1, 1]:
-		k.box(Vector3(0.7, 0.5, 0.05), Color("D6F1FF"), at + Vector3(side * 0.39, 0.02, 0.04), lean, 0.06, 0.02, RoundKit.GLOW)
+		k.box(Vector3(0.7, 0.5, 0.05), Color("#D6F1FF"), at + Vector3(side * 0.39, 0.02, 0.04), lean, 0.06, 0.02, RoundKit.GLOW)
 	for i: int in 6:
 		k.ball(Vector3(0.4, 0.2, 0.3) * (0.85 + 0.25 * sin(i * 2.3)), SNOW.lerp(ICE, 0.12 * (i % 3)), Vector3(-0.85 + i * 0.34, 2.06 + 0.03 * sin(i * 1.7), -0.24), Vector3(0, i * 30, 0), 12)
 	for side: int in [-1, 1]:
