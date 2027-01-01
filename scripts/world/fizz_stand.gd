@@ -3,6 +3,7 @@ extends Node3D
 
 const S := preload("res://scripts/quest/fizz_survey.gd")
 const T := preload("res://scripts/world/hullabaloo_town.gd")
+const Green := preload("res://scripts/quest/green_hats_quest.gd")
 const HATS := ["Bowler", "TopHat", "Party", "Bobble", "Crown", "Chef", "Straw", "HardHat", "Visor", "Asterisk"]
 const SIZE := Vector3(5.9, 4.85, 0.48)
 const RADIUS := 1.32
@@ -11,6 +12,10 @@ const RADIUS := 1.32
 ## first stretch behind it, where the paint is too near to cut away.
 const CLICK_UP := 2.3
 const SHADE_M := 1.3
+## Noor's hats on top of the wall: how big, how far apart, and the gap between two sets.
+const GREEN_SIZE := 2.5
+const GREEN_APART := 0.56
+const GREEN_GAP := 0.3
 var hub: HullabalooHub
 var wall := StaticBody3D.new()
 var table := StaticBody3D.new()
@@ -18,6 +23,8 @@ var photos := Node3D.new()
 var counters := Node3D.new()
 var poster: Label3D
 var banner: MeshInstance3D
+var green_hats := MeshInstance3D.new()
+var green_sign: Label3D
 var clicks: Array[Clickable] = []
 var tops: Dictionary[Clickable, Vector3] = {}
 
@@ -42,6 +49,7 @@ func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 	banner = _mesh(wall, paper)
 	poster = town._words("", Vector3(0, 4.04, 0.4), 39, T.CREAM, wall, 5.24)
 	wall.add_child(photos)
+	green_sign = town._words("", Vector3(0, 4.69, 0.27), 25, T.CREAM, wall)
 	for i: int in HATS.size():
 		var frame := _photo(i)
 		frame.name = HATS[i]
@@ -94,7 +102,33 @@ func refresh() -> void:
 	banner.scale.y = 1.0 if photos.visible else 3.16
 	poster.position.y = banner.position.y
 	poster.font_size = 39 if photos.visible else 62
+	show_green_hats()
 	poster.text = S.line(row.pick if not photos.visible and row.pick in S.POSTERS else "old")
+
+## Noor's nine hats (slice 1211) stand on the wall in the sets the players picked.
+func show_green_hats() -> void:
+	if green_hats.get_parent() == null:
+		green_hats.name = "GreenHats"
+		green_hats.mesh = ArrayMesh.new()
+		green_hats.position.y = SIZE.y - 0.02
+		wall.add_child(green_hats)
+	var row: Dictionary = GameState.side_state[Green.ID]
+	green_hats.visible = row.stage == "given" and row.pick in Green.PICKS
+	green_sign.visible = green_hats.visible
+	if green_hats.visible:
+		green_sign.text = Green.line("hats_" + row.pick)
+		green_hats.mesh = RoundKit.made("fizz_green_" + row.pick, _green_row.bind(row.pick))
+		OccluderFade.convert_mesh(green_hats.mesh)
+
+static func _green_row(k: RoundKit, pick: String) -> void:
+	var sets := Green.sets(pick)
+	var x := -0.5 * (GREEN_APART * (Green.count() - 1) + GREEN_GAP * (sets.size() - 1))
+	for one: Array in sets:
+		for hat: int in one:
+			var look := Green.look(hat, "day")
+			GreenHats.hat(k, HatView.GREENS.day[look], HatView.SPECKS.day[look], Vector3(x, 0, 0), GREEN_SIZE)
+			x += GREEN_APART
+		x += GREEN_GAP
 
 ## The lettering is solid (text cannot take the paint's cut-out), so it fades as a whole: as much as the
 ## paint is cut away anywhere over its box.
@@ -103,13 +137,17 @@ func _process(_delta: float) -> void:
 		fade_lettering()
 
 func fade_lettering() -> void:
-	var box := poster.get_aabb()
+	for label: Label3D in [poster, green_sign]:
+		_fade(label)
+
+func _fade(label: Label3D) -> void:
+	var box := label.get_aabb()
 	var cut := 0.0
 	for x: float in [box.position.x, box.get_center().x, box.end.x]:
 		for y: float in [box.position.y, box.get_center().y, box.end.y]:
-			var point: Vector3 = poster.global_transform * Vector3(x, y, 0.0)
+			var point: Vector3 = label.global_transform * Vector3(x, y, 0.0)
 			cut = maxf(cut, OccluderFade.amount(point, OccluderFade.last_target, OccluderFade.last_axis, OccluderFade.last_strength))
-	poster.modulate.a = 1.0 - cut
+	label.modulate.a = 1.0 - cut
 
 ## The wall and its photographs stand between the camera and the walkers behind them, so their paint is
 ## the shared see-through kind (the cut-out of OccluderFade), the way tall rocks are.

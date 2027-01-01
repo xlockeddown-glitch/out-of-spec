@@ -2899,6 +2899,25 @@
       "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Everybody had a seat at supper! We're leaving the blanket out, so come and sit on it whenever you like."}
     },
     {
+      "id": "green_hats", "kind": "story", "giver": "noor", "title": "Noor and the Nine Green Hats", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nine_out_of_ten"},
+      "offer": {"when": "zone_visited", "zone": "polar_caps"},
+      "offer_line": "I knitted my brother nine green hats by the lamp in the drill hut. In daylight they don't all match. Could you help me sort them?",
+      "steps": [
+        {"id": "lamp", "text": "Find Noor in the buried drill hut at the Polar Caps.",
+          "check": "side_stage", "quest": "green_hats", "is": ["lamp", "day", "both", "sorted", "given"]},
+        {"id": "day", "text": "Sort the hats by Noor's lamp.",
+          "check": "side_stage", "quest": "green_hats", "is": ["day", "both", "sorted", "given"]},
+        {"id": "both", "text": "Sort the hats again under the roof window.",
+          "check": "side_stage", "quest": "green_hats", "is": ["both", "sorted", "given"]},
+        {"id": "sorted", "text": "Make rows that match by the lamp and in daylight.",
+          "check": "side_stage", "quest": "green_hats", "is": ["sorted", "given"]},
+        {"id": "given", "text": "Choose where each set of hats should match.",
+          "check": "side_stage", "quest": "green_hats", "is": ["given"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "My brother and Fizz's tasters are wearing the hats in Ta-Dah. Look at the top of the poster wall when you're there!"}
+    },
+    {
       "id": "eleven_hooks", "kind": "story", "giver": "ilse", "title": "Eleven Hooks for Eleven Coats", "scope": "farm",
       "side": true, "queue": true, "gates": {"lab_level": 23},
       "offer": {"when": "zone_visited", "zone": "lava_tubes"},

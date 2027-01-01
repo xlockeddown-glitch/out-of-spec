@@ -56,9 +56,9 @@ static func at_place(world_seed: int, day: int, place: String) -> Dictionary:
 	return (FarTalks.for_day(world_seed, day) if place in FarTalks.PLACES else for_day(world_seed, day)).get(place, {})
 
 
-## Ilse waits by the coat hooks for as long as that quest runs, and not in a cave as well.
+## Ilse waits by the coat hooks and Noor by her hats for as long as those quests run, and not elsewhere as well.
 static func busy(farm: Node, npc_id: String) -> bool:
-	return npc_id == "ilse" and ElevenHooksQuest.offered(farm)
+	return npc_id == "ilse" and ElevenHooksQuest.offered(farm) or npc_id == "noor" and GreenHatsQuest.offered(farm)
 
 
 ## Where this person is today, or "".
