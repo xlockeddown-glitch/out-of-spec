@@ -586,11 +586,11 @@ static func _move_bay_rovers(gs: Node) -> int:
 static func _in_frame(at: Vector2, turn: Basis) -> bool:
 	if not Rect2(11, -8, 12, 11).has_point(at):
 		return false
-	# The bay's frame and the fuel stand, and the air dryer's spot beside them.
+	# The bay's frame and the fuel stand, and the air dryer's spot and Lin's basket beside them.
 	for box: Rect2 in [Rect2(13.5, -4, 0.2, 4), Rect2(19, -5.5, 1.4, 0.8), Rect2(14, -5.5, 1, 0.8),
 			Rect2(13.5, -4.4, 0.6, 0.6), Rect2(13.5, -0.2, 0.6, 0.6),
 			Rect2(15.3, -4.4, 0.2, 0.2), Rect2(15.3, 0.2, 0.2, 0.2),
-			Rect2(16.9, -4.4, 0.6, 0.6), Rect2(16.9, -0.2, 0.6, 0.6)]:
+			Rect2(16.9, -4.4, 0.6, 0.6), Rect2(16.9, -0.2, 0.6, 0.6), LinBasketProp.footprint()]:
 		var plan := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
 		if _touches(plan, at, 0.01, turn):
 			return true

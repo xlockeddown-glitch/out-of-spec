@@ -51,7 +51,7 @@ BramBay/Visual/Frame S5,0 16 0 -2 y90
 	| FrontL 17.2 1.3 0.1 Box 0.6 2.6 0.6
 	| FrontR 17.2 1.3 -4.1 Box 0.6 2.6 0.6
 BramBay/JobBoard S5,0 17.5 0 2.4 y25 | Shape 17.5 0.9 2.4 Box 1.94 1.8 0.3
-BramBay/LinBasket S5,0 21.4 0 -7 | Shape 21.4 0.33 -7 Can 0.56 0.66
+BramBay/LinBasket S5,0 17 0 -5.3 | Shape 17 0.33 -5.3 Can 0.56 0.66
 Rover C2,1 0 0.05 2 | CollisionShape3D 0 0.55 2 Box 1.6 1 2.4
 IrrigationJunctionModel/Inspect A8,0 -9 0.4 13.2 y-180 | Shape -9 0.4 13.2 Box 1.2 0.8 1.2
 SoilProbeModel/Inspect A8,0 -7.8 0.3 12.5 y-180 | Shape -7.8 0.3 12.5 Box 0.3 0.6 0.3

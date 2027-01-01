@@ -1,6 +1,6 @@
 class_name LinBasketProp
 extends StaticBody3D
-## Dr. Lin's big wicker basket by the job board, which fills up as people put things in (see LinBasket).
+## Dr. Lin's big wicker basket beside Bram's stall, which fills up as people put things in (see LinBasket).
 
 const RADIUS_M := 0.56
 const HEIGHT_M := 0.66
