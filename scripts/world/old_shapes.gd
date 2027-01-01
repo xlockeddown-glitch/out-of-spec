@@ -61,7 +61,13 @@ static func layer(world: int, day: int, slot: int, level: int, ordinary: bool = 
 	# Keep the original two winning faces (0 and 3). The perk adds a third.
 	var face: int = ZoneDepth.draw(roll, 1, 6)
 	var rank_of_face: int = (face % 3) * 2 + int(face >= 3)
-	if not ordinary and rank == 2 and rank_of_face < roundi(2 * rare_rate):
+	# A rate that is no whole number of faces wins the next face on some days only, so each
+	# better rate keeps every rare patch of the one before.
+	var faces: int = floori(2.0 * rare_rate + 0.001)
+	var part: int = roundi((2.0 * rare_rate - faces) * 100.0)
+	if rank_of_face == faces and ZoneDepth.draw(roll, 2, 100) < part:
+		faces += 1
+	if not ordinary and rank == 2 and rank_of_face < faces:
 		return 3
 	return maxi(0, int(level >= 5) + int(level >= 12) - rank)
 

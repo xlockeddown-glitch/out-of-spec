@@ -57,8 +57,8 @@ func _patch(k: RoundKit, done: bool) -> void:
 	k.rod(foot, foot + pole, 0.045, CrockeryView.INK)
 	k.box(Vector3(0.54, 0.36, 0.1), CrockeryView.CORAL, foot + pole + (Vector3(0, 0, 0.17) if done else Vector3(0.22, -0.15, 0)), Vector3(90 if done else 0, 0, 0))
 
-func _level_up(who: String, skill: String, level: int) -> void:
-	if who == GameState.local_player_id and skill == "archaeology" and level >= 60 and rare_rate == 1.0:
+func _level_up(who: String, skill: String, _level: int) -> void:
+	if who == GameState.local_player_id and skill == "archaeology" and rare_rate != GameState.skill_perk("rare_shape", GameState.local_player_id):
 		refresh()
 
 func refresh() -> void:

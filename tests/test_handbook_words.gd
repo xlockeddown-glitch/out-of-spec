@@ -309,13 +309,22 @@ func _numbers() -> Array[Array]:
 		"shuttle_fare": "Shuttle fares cost %s % less.",
 		"weight_hint": "About 1/%s fewer possible weights.",
 		"extra_weight": "%s extra weight set a day.",
+		"spare_touch": "Each lamp string allows %s more touch",
+		"fuel_use": "Your driving uses %s % less fuel.",
+		"battery_use": "battery drains %s % slower",
+		"dig_wear": "Digging wears your rover %s % less.",
+		"repair_price": "Repairing a structure costs %s % less.",
+		"bed_price": "Tank beds from Lin cost %s % less.",
 	}
 	for perk: Dictionary in skills.perks:
 		for step: Dictionary in perk.steps:
 			var amount: float = step.value
 			if perk.id == "weight_hint":
 				amount = 1.0 / (1.0 - amount)
-			elif perk.id not in ["extra_refills", "extra_strings", "tidy_neat", "extra_weight", "vent_trail", "rare_shape"]:
+				if not is_equal_approx(amount, roundf(amount)):
+					out.append([perk.skill, int(step.level), "About %s/5 fewer possible weights.", (1.0 - step.value) * 5.0])
+					continue
+			elif perk.id not in ["extra_refills", "extra_strings", "tidy_neat", "extra_weight", "vent_trail", "rare_shape", "spare_touch"]:
 				amount = absf(amount - perk.base) * 100.0
 			if perk.id == "social_gain":
 				out.append([perk.skill, int(step.level), "%s % more chime XP.", amount])
@@ -330,7 +339,9 @@ func _numbers() -> Array[Array]:
 
 ## A number as a milestone writes it: including half percents and multipliers.
 func _written(value: float, skill: String) -> String:
-	if skill in ["agronomy", "navigation", "archaeology", "piloting"]:
+	if skill in ["navigation", "archaeology"]:
+		return String.num(snappedf(value, 0.01), 2).trim_suffix(".0")
+	if skill in ["agronomy", "piloting"]:
 		return String.num(snappedf(value, 0.1), 1).trim_suffix(".0")
 	return str(roundi(value + 0.000001))
 
@@ -393,8 +404,8 @@ func test_skills_share_only_the_line_for_a_level_that_does_nothing() -> String:
 	var lines: Dictionary[String, String] = _milestones()
 	for skill: Dictionary in _raw(SKILLS)["skills"]:
 		lines["%s description" % skill["id"]] = str(skill["description"])
-	if lines.size() != 168:
-		return "%d lines were read, not 32 skills with 5 each and 8 steps at level 20." % lines.size()
+	if lines.size() != 185:
+		return "%d lines were read, not 32 skills with 5 each, 8 steps at level 20 and 17 at level 45." % lines.size()
 	var said: Dictionary[String, String] = {}
 	for path: String in lines:
 		var line: String = lines[path]

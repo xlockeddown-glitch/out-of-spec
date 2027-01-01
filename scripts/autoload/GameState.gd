@@ -6040,18 +6040,18 @@ func _perk_step(perk: Dictionary, level: int) -> Dictionary:
 				or typeof(step.get("value")) not in [TYPE_INT, TYPE_FLOAT]:
 			return {}
 		var value: float = step.value
-		if float(step.level) not in [10.0, 20.0, 30.0, 60.0] or step.level <= previous or not is_finite(value) or value <= 0.0:
+		if float(step.level) not in [10.0, 20.0, 30.0, 45.0, 60.0] or step.level <= previous or not is_finite(value) or value <= 0.0:
 			return {}
 		previous = int(step.level)
 		match perk.id:
 			"extra_strings":
 				if value not in [1.0, 2.0]:
 					return {}
-			"extra_weight", "tidy_neat", "extra_refills":
+			"extra_weight", "tidy_neat", "extra_refills", "spare_touch":
 				if value != 1.0:
 					return {}
 			"weight_hint", "shuttle_fare":
-				if value < 0.5 or value >= 1.0:
+				if value < 0.4 or value >= 1.0:
 					return {}
 			"vent_trail", "case_presses", "rare_shape", "social_gain":
 				if value <= 1.0 or value > 2.0:
@@ -6079,7 +6079,15 @@ const PERK_BASES: Dictionary[String, Array] = {
 	"shuttle_fare": ["piloting", 1.0],
 	"weight_hint": ["metrology_theory", 1.0],
 	"extra_weight": ["metrology_theory", 0.0],
+	"spare_touch": ["electrics", 0.0],
+	"fuel_use": ["driving", 1.0],
+	"battery_use": ["field_ops", 1.0],
+	"dig_wear": ["earthworks", 1.0],
+	"repair_price": ["building", 1.0],
+	"bed_price": ["husbandry", 1.0],
 }
+## Skills whose only perk comes at level 45. Their other milestones tell of an effect or an unlock.
+const LATE_PERK_SKILLS: Array[String] = ["driving", "field_ops", "earthworks", "building", "husbandry"]
 
 
 ## The unknown ids already told: a card asks again each time it is written.
@@ -6269,10 +6277,11 @@ func _milestones(skill_id: String) -> Array[Dictionary]:
 			if row is Dictionary and typeof(row.get("level")) in [TYPE_INT, TYPE_FLOAT] and row.get("text") is String:
 				out.append({"level": int(row.level), "text": row.text})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.level < b.level)
+	var of_perks: Array = [45] if skill_id in LATE_PERK_SKILLS else [10, 20, 30, 45, 60]
 	for perk_id: String in PERK_BASES:
 		if PERK_BASES[perk_id][0] == skill_id:
 			return out.filter(func(row: Dictionary) -> bool:
-				return row.level not in [10, 20, 30, 60] or row.level in _perk_levels(skill_id, row.level))
+				return row.level not in of_perks or row.level in _perk_levels(skill_id, row.level))
 	return out
 
 
@@ -6296,7 +6305,9 @@ func skill_up_text(skill_id: String, level: int) -> String:
 	line += " " + top.text
 	# The Skills page lists the perks in use. A better rate replaces the one before
 	# it, so that one is not a reward missed. Other skills' rewards are not listed there.
-	var perks: Array[int] = _perk_levels(skill_id, level)
+	var perks: Array[int] = []
+	if skill_id not in LATE_PERK_SKILLS:
+		perks = _perk_levels(skill_id, level)
 	if not perks.is_empty():
 		passed = passed.filter(func(row: Dictionary) -> bool: return row.level in perks)
 	if passed.is_empty():
@@ -6328,7 +6339,7 @@ func _perk_levels(skill_id: String, level: int) -> Array[int]:
 func _perk_text(skill_id: String, player_id: String) -> String:
 	var level: int = skill_level(skill_id, player_id)
 	if level < 10:
-		return skill_milestone_text(skill_id, player_id) if not _perk_levels(skill_id, max_skill_level()).is_empty() else ""
+		return skill_milestone_text(skill_id, player_id) if skill_id not in LATE_PERK_SKILLS and not _perk_levels(skill_id, max_skill_level()).is_empty() else ""
 	var levels: Array[int] = _perk_levels(skill_id, level)
 	var lines: PackedStringArray = []
 	for row: Dictionary in _milestones(skill_id):
@@ -6439,6 +6450,7 @@ func add_skill_xp(player_id: String, skill_id: String, amount: int, source: Stri
 		done["count"] = int(done["count"]) + 1
 		done["xp"] = int(done["xp"]) + amount
 	give_skill_xp(skill_id, amount, player)
+	FieldXp.note(self, player, source)
 
 
 ## The saved day each player last talked to each NPC: {player: {npc: day}}.
@@ -6533,6 +6545,10 @@ func talk_to_npc(npc_id: String, player_id: String = "") -> String:
 	own[npc_id] = day
 	NpcMoods.event(self, "talk", "", who, npc_id)
 	_award_xp("talk_npc", who)
+	if npc_id in Hullabaloo.PEOPLE:
+		FieldXp.note(self, who, "talk:hullabaloo")
+	if NpcMoods.bond(self, npc_id, who).friendship >= int(NpcMoods.definition(npc_id).get("friend_at", 101)):
+		FieldXp.note(self, who, "talk:friend")
 	return ""
 
 
@@ -9576,6 +9592,7 @@ func _fly_party(party: Array[String], moon: String, ends_at: float, expedition: 
 			var counts: Dictionary = action_counts.get_or_add(flyer, {}) as Dictionary
 			var reached: Dictionary = counts.get_or_add(REACHED_PREFIX + moon, { "count": 0, "xp": 0 })
 			reached["count"] = int(reached["count"]) + 1
+			FieldXp.note(self, flyer, "fly:" + moon)
 			if expedition and moon == Shuttle.DEIMOS:
 				var booked: Dictionary = counts.get_or_add(EXPEDITION_BOOKED, { "count": 0, "xp": 0 })
 				booked["count"] = int(booked["count"]) + 1
@@ -11802,8 +11819,8 @@ func add_rover_usage(meters: float, player_id: String = "", rover_id: String = "
 	if zone_rover and rover_zone == IceDepth.ZONE:
 		heat *= IceDepth.drift_multiplier(cold_of(player_id if player_id != "" else local_player_id))
 	var filaments: float = terracotta_usage_multiplier() if count_driving and not zone_rover else 1.0
-	drain_rover_battery(rover_id, meters * SkillPaths.factor(self, "battery", player_id))
-	drain_rover_fuel(rover_id, meters * SkillPaths.factor(self, "fuel", player_id), player_id, meters * heat)
+	drain_rover_battery(rover_id, meters * SkillPaths.factor(self, "battery", player_id) * skill_perk("battery_use", player_id))
+	drain_rover_fuel(rover_id, meters * SkillPaths.factor(self, "fuel", player_id) * skill_perk("fuel_use", player_id), player_id, meters * heat)
 	if count_driving:
 		_award_distance_xp("drive_distance", meters, player_id, _drive_m_left)
 	steering.add_usage(meters * heat * skill_factor("steering_usage", player_id) * filaments)
@@ -12788,6 +12805,7 @@ func _note_player_depth(who: String, zone: String, depth: int) -> void:
 	var entry: Dictionary = counts.get_or_add(DEPTH_PREFIX + zone, { "count": 0, "xp": 0 })
 	if depth > int(entry["count"]):
 		entry["count"] = depth
+	FieldXp.note_depth(self, who, "depth:" + zone, depth)
 
 
 ## Records `depth` for `acting_player` only. The rover's depth moves no one else: a passenger
@@ -12796,6 +12814,8 @@ func _note_zone_depth(zone: String, depth: int, acting_player: String = "") -> v
 	if zone == "" or depth <= 0:
 		return
 	_note_player_depth(_player(acting_player), zone, depth)
+	if not trip_on_foot:
+		FieldXp.note_depth(self, _player(acting_player), "drive:" + zone, depth)
 
 
 ## Records a first visit to `zone` (a ZoneData zone) for `who`, once; no XP.
@@ -13157,6 +13177,7 @@ func place_marker(player_id: String = "") -> String:
 	var cell: Vector2i = AquiferDepth.cell_in(today["grid"], at)
 	olympus_markers = OlympusDepth.with_marker(olympus_markers, who, rover_depth, day, cell)
 	_pay_building("marker:%d:%d,%d" % [rover_depth, cell.x, cell.y], who)
+	FieldXp.note(self, who, "olympus_marker")
 	olympus_changed.emit()
 	return ""
 
@@ -15573,6 +15594,11 @@ func substrate_line(tank: String) -> String:
 	return "\n" + label + (" - " + Substrates.sooner(factor) if factor < 1.0 else "")
 
 
+## What Lin asks this player for a bed.
+func substrate_price(row: Dictionary, player_id: String = "") -> int:
+	return maxi(1, roundi(int(row["price"]) * skill_perk("bed_price", player_id)))
+
+
 ## Buys one bed from Lin for the farm's stock. "" when done, otherwise the reason.
 func buy_substrate(id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
@@ -15583,7 +15609,7 @@ func buy_substrate(id: String, player_id: String = "") -> String:
 	var row: Dictionary = Substrates.bed(id)
 	if row.is_empty():
 		return "Lin does not sell that substrate."
-	var price: int = int(row["price"])
+	var price: int = substrate_price(row, player_id)
 	if credits < price:
 		return "That costs %s CR. You have %s CR." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)
@@ -16351,7 +16377,7 @@ func mend_lamps(day: int, slot: int, actions: String, _claim: String, player_id:
 	var job := Lamps.new(Lamps.draw(world_seed, day, slot))
 	if not job.replay(actions):
 		return {"ok": false, "reason": "Check the string again."}
-	var grade: String = job.grade(skill_perk("tidy_neat", who) > 0)
+	var grade: String = job.grade(skill_perk("tidy_neat", who) > 0, int(skill_perk("spare_touch", who)))
 	var players: Dictionary = lamp_strings.get("players", {}).duplicate()
 	var row: Dictionary = players.get(who, {})
 	players[who] = {"day": day, "mask": mask | (1 << slot), "count": row.get("count", 0) + 1,
@@ -16764,6 +16790,8 @@ func visit_walk_area(area_id: String, player_id: String) -> void:
 	var companion := active_pet(player_id)
 	if not FarmCommands.guest and area != null and companion != "" and pet_out_allowed(area, player_id):
 		_award_pet_daily("outing", companion, player_id)
+	if area != null:
+		FieldXp.note(self, player_id, "walk_into:" + area_id)
 	var state := walk_area_state(area_id)
 	if FarmCommands.guest or state == null or state.area.pieces.is_empty() or player_id in state.visitors:
 		return
@@ -16859,7 +16887,7 @@ func _prospect_xp(player_id: String, activity: String, key: String, once: bool =
 func _wear_own_rover(player_id: String, amount: float) -> void:
 	var rid: String = _walkers().borrowed.get(_player(player_id), rover_for(player_id))
 	if rid in farm_rover_ids():
-		MechRules.wear(self, MechRules.ROVER_TARGET, amount * SkillPaths.factor(self, "dig_wear", player_id), rid)
+		MechRules.wear(self, MechRules.ROVER_TARGET, amount * SkillPaths.factor(self, "dig_wear", player_id) * skill_perk("dig_wear", player_id), rid)
 
 
 ## Repairs `target` ("rover", "suit" or "robot"). `rover_id` names which rover (slice 380):
@@ -17423,6 +17451,7 @@ func _count_quest_action(who: String, counter: String) -> void:
 		return
 	var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(counter, { "count": 0, "xp": 0 })
 	done["count"] = int(done["count"]) + 1
+	FieldXp.note(self, who, counter)
 
 
 ## Today's opened Deimos depth-1 crates as { "day", "ids" }, or {} when another day's.
@@ -17964,6 +17993,7 @@ func shore_room(rockfall_id: String, layout_day: int, player_id: String = "") ->
 		var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(SHORE_COUNT, { "count": 0, "xp": 0 })
 		done["count"] = int(done["count"]) + 1
 	_award_xp("place_structure", who)
+	FieldXp.note(self, who, "shore_room")
 	mine_changed.emit()
 	return ""
 
@@ -18080,6 +18110,7 @@ func clear_loose_basalt(layout_day: int, player_id: String = "") -> String:
 	if who != MANAGER_ID:
 		var done: Dictionary = (action_counts.get_or_add(who, {}) as Dictionary).get_or_add(BASALT_CLEAR_COUNT, { "count": 0, "xp": 0 })
 		done["count"] = int(done["count"]) + 1
+	FieldXp.note(self, who, "clear_basalt")
 	lava_changed.emit()
 	return ""
 
@@ -18124,6 +18155,7 @@ func use_pump(pool_id: String, layout_day: int, player_id: String = "") -> Strin
 	if reason != "":
 		return _reach_words(reason, who)
 	pools_drained = ZoneDepth.with_taken(pools_drained, AquiferDepth.ZONE, day, AquiferDepth.storage_id(rover_depth, pool_id))
+	FieldXp.note(self, who, "aquifer_pump")
 	pump_changed.emit()
 	return ""
 
@@ -18596,6 +18628,7 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 	_award_xp("robot_job" if by_robot else "collect_spool", player_id)
 	if not by_robot:
 		_award_lab_xp("lab_spool", player_id)
+		FieldXp.note(self, _player(player_id), "caught_spool")
 	silk_changed.emit(optical_silk_spools)
 	enclosures_changed.emit()
 	return true
@@ -18603,10 +18636,13 @@ func collect_enclosure_spool(species_id: String, player_id: String = "", by_robo
 
 ## Host: puts a tarantula in the pairing tank, with a male on loan, and holds its readings at these set
 ## points. "" when done, otherwise why not (Pairing).
-func start_pairing(mother: String, temp_c: float, humidity_pct: float) -> String:
+func start_pairing(mother: String, temp_c: float, humidity_pct: float, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host starts a pairing."
-	return Pairing.start(self, mother, temp_c, humidity_pct)
+	var problem: String = Pairing.start(self, mother, temp_c, humidity_pct)
+	if problem == "":
+		FieldXp.note(self, _player(player_id), "start_pairing")
+	return problem
 
 
 ## Host: sells every sling in stock to Kestrel, their only buyer. "" when done, otherwise why not.
@@ -21148,7 +21184,7 @@ func repair_structure(cell: Vector3i, player_id: String = "") -> String:
 	if int(rec.get("wear", 0)) <= 0:
 		return "It does not need repair."
 	var kind: String = str(rec.get("kind", ""))
-	var price: int = Structures.repair_cost(kind)
+	var price: int = maxi(1, roundi(Structures.repair_cost(kind) * skill_perk("repair_price", player_id)))
 	if credits < price:
 		return "Needs %s CR; carrying %s." % [SP811.integer(price), SP811.integer(credits)]
 	add_credits(-price)

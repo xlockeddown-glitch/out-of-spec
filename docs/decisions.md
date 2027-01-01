@@ -4400,3 +4400,35 @@ Ryan's two answers from the late-game study.
 - **The Larder opens at lab level 56**, not 60: about day 100 of the model farm instead of day 120. The row moved up in `lab_gates` (`data/skills.json`), and the quest, the chapter and the phone's "next at the lab" line follow it. The reward stays the same. A farm already between 56 and 60 gets Odalys's call the next time the quests are checked.
 - **A purchase earns half its Trading XP.** `xp_buy_share` in `data/trade_rates.json` is 0.5 [PLACEHOLDER]. A sale or a swap earns all of it, because the player gives up goods of their own. The XP of a deal in `data/skills.json` is unchanged, and so is every price. Trading XP already earned stays.
 - Nothing new is saved or sent. The host counts the XP.
+
+## 2027-01-01 - Skills that keep growing after level 30 (slice 1187)
+
+After about level 30 the fieldwork and place skills earned the same small XP as on day 1, while each level cost more. Level 45 was months away. Seventeen skills now have two bigger ways to train that open at level 30, and a small reward at level 45.
+
+- **Each new way pays 250 XP, once a day for each player** (Piloting: 300 to Deimos, 400 to the belt or the outer moons). Each belongs to a place met later, so it takes a real trip.
+- **Level 45 comes around day 100** for a player who uses the skill. Level 30 is 7,432 XP and level 45 is 32,632. With 150 XP a day from the old ways, level 30 comes near day 50. Both new ways on two days of three add about 330 a day, which makes level 45 near day 102. Skills whose ways can't be used that often take longer: Piloting (flights have open days), Building (stages and upgrades run out), Husbandry (a pair takes over a week) and Metrology Theory (both ways are on the moons).
+
+| Skill | New ways to train | Level 45 |
+|---|---|---|
+| Field Ops | probe the Ice Caves; water samples in the Flooded Aquifer | the rover's battery drains 5 % slower |
+| Earthworks | shore a Colony Mine room; clear loose basalt in the lava tubes | digging wears the rover 10 % less |
+| Driving | Olympus Mons caves level 2; Colony Mine level 4 | 5 % less fuel |
+| Piloting | Deimos; the belt or the outer moons | fares 12.5 % less |
+| Building | a stage of a station project; a big structure or an upgrade | repairs cost 25 % less |
+| Spelunking | lava tubes level 4; Valles Marineris level 2 | lamp reaches 40 % farther |
+| Climbing | the lower Olympus vent; the Valles crawl | climbing tires 25 % slower |
+| Navigation | a marker in the Olympus caves; the Flooded Aquifer level 4 | vent map dots 1.75 times as wide |
+| Suit Ops | finds in the Olympus caves; ice cores | 25 % less air |
+| Bypass | Deimos crates; cases in the Flooded Aquifer | 40 % more presses on a stray case |
+| Electrics | old charges in the Colony Mine; the aquifer pump | 1 more touch on a lamp string is still neat |
+| Scavenging | gear in the Flooded Aquifer; scrap in the Colony Mine | 20 % chance of an extra item |
+| Archaeology | Valles sediment; colonist cases in the Colony Mine | rare shapes 1.25 times as often |
+| Stamina | lava tubes level 3; the stone seam in the mine crawl | running tires 20 % slower |
+| Relationships | the people of the Hullabaloo; a friend | 25 % more friendship and chime XP |
+| Husbandry | silk from a caught spider's tank; starting a pair | tank beds cost 10 % less |
+| Metrology Theory | lost standards on Deimos; station data on Phobos | 3/5 fewer possible weights |
+
+- **Fifteen skills are as they were**, because their jobs already grow with the level: Trading, Prospecting, Hydroponics, Mechanics, Fabrication, Hand Mining, Taming, Cooking, Fishing, Decorating, Smithing, Agronomy, Calibration, Uncertainty and Robotics.
+- **Nothing else changed.** Every old way pays what it paid. Suit Ops at level 60 now keeps the 25 % of level 45 instead of 20 %.
+- **How it works.** A row of `xp_sources` in `data/skills.json` may name the events that pay it (`on`). The host pays the player who did it (`FieldXp`). The day it last paid is in that player's action counts, so the save has no new part.
+- All numbers are placeholders.

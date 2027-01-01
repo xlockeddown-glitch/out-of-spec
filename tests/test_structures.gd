@@ -7,6 +7,8 @@ const MainFarmScript: GDScript = preload("res://scripts/main_farm.gd")
 const SEED: int = 424242
 const OTHER: int = 7
 const ME: String = "player_1"
+## Extras on top of these jobs, once a day from Building 30 (slice 1187): no steps of the ladder.
+const DAILY_EXTRAS: Array[String] = ["far_station_stage", "far_big_build"]
 
 var _scanned: bool = false
 var _ok: Dictionary = {}
@@ -390,6 +392,16 @@ func test_cap_stone_overlap_and_free_move() -> String:
 	return "\n".join(problems)
 
 
+## What a job pays on top the first time that day.
+func _daily_extra(source: String, level: int) -> int:
+	var out: int = 0
+	for id: String in DAILY_EXTRAS:
+		var extra: Dictionary = DataManager.get_record(&"skills", id, "xp_sources")
+		if level >= 30 and source in extra.on:
+			out += int(extra.xp)
+	return out
+
+
 func test_repair_upgrade_and_xp_once() -> String:
 	var scan: String = _scan()
 	if scan != "":
@@ -415,7 +427,7 @@ func test_repair_upgrade_and_xp_once() -> String:
 	var credits: int = gs.credits
 	if gs.repair_structure(_at(open)) != "" or int(gs.structures[open]["wear"]) != 0:
 		problems.append("Repair must clear wear.")
-	if gs.credits != credits - Structures.repair_cost("fence"):
+	if gs.credits != credits - 3:  # 4 CR, a quarter less from Building 45
 		problems.append("Repair must spend its credits.")
 	var repaired: int = gs.skill_xp("building", ME)
 	gs.structures[open]["wear"] = 12
@@ -427,7 +439,7 @@ func test_repair_upgrade_and_xp_once() -> String:
 	var xp: int = gs.skill_xp("building", ME)
 	if gs.upgrade_structure(_at(open)) != "" or str(gs.structures[open]["kind"]) != "tool_barn":
 		problems.append("A shed must become a tool barn.")
-	if gs.stone != stone - 6 or gs.skill_xp("building", ME) != xp + 12:
+	if gs.stone != stone - 6 or gs.skill_xp("building", ME) != xp + 12 + _daily_extra("upgrade_structure", 90):
 		problems.append("The upgrade must spend the difference and pay once: stone %d xp %d" % [gs.stone, gs.skill_xp("building", ME)])
 	xp = gs.skill_xp("building", ME)
 	if gs.upgrade_structure(_at(open)) == "" or gs.skill_xp("building", ME) != xp:
@@ -550,6 +562,8 @@ func test_building_gate_and_training() -> String:
 		var record: Dictionary = DataManager.get_record(&"skills", source, "xp_sources")
 		if record.is_empty():
 			problems.append("Missing source %s" % source)
+		if source in DAILY_EXTRAS:
+			continue
 		if source == "station_project_stage":  # slice 1185: everyone can help from level 1, so it is no step of the ladder
 			continue
 		var gap: int = int(tier["min_level"]) - last
@@ -583,9 +597,11 @@ func test_each_building_training_tier_awards_its_xp_at_its_level() -> String:
 	var table: Array = DataManager.get_record(&"skills", "building", "skills").get("training", [])
 	var problems: PackedStringArray = []
 	for tier: Dictionary in table:
+		var source: String = str(tier["source"])
+		if source in DAILY_EXTRAS:
+			continue
 		var gs: Node = _make()
 		var level: int = int(tier["min_level"])
-		var source: String = str(tier["source"])
 		_level(gs, level)
 		gs.stone = 100
 		gs.credits = 500
@@ -599,8 +615,8 @@ func test_each_building_training_tier_awards_its_xp_at_its_level() -> String:
 		var xp_before: int = gs.skill_xp("building", ME)
 		var result: String = setup if setup != "" else _do_building_training(gs, at, source, level)
 		var gained: int = gs.skill_xp("building", ME) - xp_before
-		if result != "" or gained != int(tier["xp"]):
-			problems.append("Building %d %s earned %d of %d XP. %s" % [level, source, gained, int(tier["xp"]), result])
+		if result != "" or gained != int(tier["xp"]) + _daily_extra(source, level):
+			problems.append("Building %d %s earned %d of %d XP. %s" % [level, source, gained, int(tier["xp"]) + _daily_extra(source, level), result])
 		gs.free()
 	return "\n".join(problems)
 
