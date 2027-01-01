@@ -128,6 +128,8 @@ func _clock_in_reach() -> bool:
 
 
 func _nearby_pick() -> Clickable:
+	if weasel != null and weasel.pick() != null:
+		return weasel.pick()
 	for pick: Clickable in [clock_click, lamp_click, ice_click, pea_click]:
 		if pick != null and Clickable.hovered in [null, pick] and not RoverController.input_blocked \
 				and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(pick):
@@ -305,6 +307,10 @@ const Rail := preload("res://scripts/world/suit_rail.gd")
 const Sewing := preload("res://scripts/ui/suit_sewing.gd")
 var rail: Rail
 var patch_click: Clickable
+## On the open ground between the notice board and the shelter. The path lamps, the ice flag, the clock and the plant
+## lamps are read from REACH_M away, so it stays out of their reach, and no walk to it goes through the lamps.
+const WEASEL_AT := Vector3(1.0, 0.0, -15.0)
+var weasel: SnowWeasel
 var sewing: Sewing
 
 
@@ -314,6 +320,8 @@ func _build_hud() -> void:
 		return
 	rail = Rail.new()
 	add_child(rail)
+	weasel = SnowWeasel.new(self, "snow_weasel", WEASEL_AT)
+	weasel.settle(Vector3(4.4, 1.2, 4.4))
 	# Reaches over the basket in front too, so a click on it finds the prompt.
 	patch_click = _clickable(Clickable.new(), SuitPatches.AT + Vector3.UP * 1.45 + rail.basis * Vector3(0, 0, 0.45), Vector3(4.2, 2.9, 1.9),
 		"Patch an old suit", "Patch an old suit", _can_patch)

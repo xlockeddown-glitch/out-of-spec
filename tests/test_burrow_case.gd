@@ -346,7 +346,7 @@ func test_the_quest_is_offered_at_open_and_paid_once_at_met() -> String:
 
 func test_the_words_are_hers() -> String:
 	var letter: String = BurrowCase.line("letter")
-	if not letter.begins_with("TADDY MARROW: ") or not letter.ends_with("It doesn't show in a letter.") or letter.contains("["):
+	if not letter.begins_with("TADDY MARROW: ") or not letter.ends_with("I whisper, but you can't tell that from a letter.") or letter.contains("["):
 		return "The letter is hers, whole, and has no tag in it: '%s'." % letter
 	return "" if Letters.read(letter)[0] == TADDY else "The messages list does not know her."
 

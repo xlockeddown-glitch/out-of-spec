@@ -76,6 +76,18 @@ const HEADINGS: Dictionary[StringName, String] = {
 }
 ## [PLACEHOLDER] words. The co-op signals (CoopPing), with a heading of their own under the day's.
 const FRIENDS_HEADING: String = "TO YOUR FRIENDS"
+## The picture and the color of each heading's group.
+const GROUP_LOOKS: Dictionary[String, Array] = {
+	HERE: [&"hand", PaperTheme.HONEY],
+	DAY_HEADING: [&"moon", PaperTheme.BLUE],
+	FRIENDS_HEADING: [&"heart", PaperTheme.PEACH],
+	"BUILD AND MEASURE": [&"wrench", PaperTheme.GREEN],
+	ROVER_HEADING: [&"truck", PaperTheme.HONEY],
+	BAY_HEADING: [&"block", PaperTheme.LILAC],
+	"SILK AND LOOM": [&"spool", PaperTheme.LILAC],
+	"PANELS": [&"panel", PaperTheme.MINT],
+	JOBS_HEADING: [&"paper", PaperTheme.PEACH],
+}
 const FRIEND_ENTRIES: Array[Dictionary] = [
 	{ "action": &"ping_here", "label": "LOOK HERE (the spot in front of you)" },
 	{ "action": &"ping_help", "label": "HELP" },
@@ -122,6 +134,7 @@ var _stick: Vector2
 var _wait_for_rest: bool = false
 var _accept_down: bool = false
 var _title: Label
+var _title_sticker: PaperSticker
 var _scroll: ScrollContainer
 var _rows: VBoxContainer
 var _end_day: EndDayPage
@@ -158,6 +171,7 @@ func _ready() -> void:
 	var shell: FieldPanel = FieldPanel.build(self, "", WIDTH)
 	_title = shell.title
 	_hint = shell.note
+	_title_sticker = PaperTheme.dress(self, shell, &"hand", PaperTheme.HONEY)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
@@ -172,6 +186,7 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(_loaded)
 	GameClock.day_started.connect(_on_day_started.unbind(1))
 	_close_button = shell.key("", close)
+	PaperTheme.tint(_close_button, PaperTheme.PEACH)
 	_name_keys()
 	hide()
 
@@ -394,8 +409,9 @@ func open() -> void:
 	for row: Dictionary in rows():
 		if row["heading"] != heading:
 			heading = row["heading"]
-			_rows.add_child(FieldPanel.heading(heading))
-		var button: Button = FieldPanel.row_key(row["label"])
+			_rows.add_child(PaperTheme.heading(heading, GROUP_LOOKS[heading][0], GROUP_LOOKS[heading][1]))
+		var button: Button = FieldPanel.row_key(row["label"], 42.0)
+		PaperTheme.tint(button, (GROUP_LOOKS[heading][1] as Color).lightened(0.35), 16, 14)
 		button.set_meta(&"action", row["action"])
 		if heading == HERE:
 			_here.append(row.offer)
@@ -411,6 +427,7 @@ func open() -> void:
 	_teach_here = _pad_keys and not _here.is_empty() and HazardHints.first_time("here|" + GameState.local_player_id)
 	_name_keys()
 	_title.text = "ACTIONS"
+	_title_sticker.show_as(&"hand", PaperTheme.HONEY)
 	_end_day.hide()
 	_scroll.show()
 	_close_button.show()
@@ -472,8 +489,9 @@ func _fit() -> void:
 
 ## The row's key at its right end, and room for it beside the words.
 func _add_key_cap(button: Button) -> void:
-	var cap: PanelContainer = ScopeTheme.chip("", ScopeTheme.GLASS_LINE, ScopeTheme.ENAMEL_TOP, 18)
+	var cap: PanelContainer = ScopeTheme.chip("", NotebookPaper.CLOTH, PaperTheme.TITLE_INK, 18)
 	cap.name = "KeyCap"
+	cap.add_theme_stylebox_override(&"panel", PaperTheme.tag_box(NotebookPaper.PAPER.lightened(0.6)))
 	cap.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	cap.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	cap.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -508,6 +526,7 @@ static func key_text(action: StringName, pad: bool) -> String:
 ## The page takes the list's place until the player picks, or the menu closes.
 func _show_end_day() -> void:
 	_title.text = EndDayPage.TITLE
+	_title_sticker.show_as(&"moon", PaperTheme.LILAC)
 	_scroll.hide()
 	_close_button.hide()
 	_end_day.open()
