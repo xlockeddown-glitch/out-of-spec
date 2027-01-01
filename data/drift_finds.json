@@ -94,7 +94,7 @@
     "striped_stone": { "name": "Striped stone", "deal": 7, "good": "stone",
       "line": "Every stripe is a layer of mud that sank to the sea floor and slowly turned into stone." },
     "ice_star": { "name": "Ice star", "deal": 7, "good": "walk_collectibles/ice_shard",
-      "line": "It's a snow crystal as big as your hand. It has six arms, like every snow crystal." },
+      "line": "It's a snow crystal as big as your hand. It has six arms, like many snow crystals." },
     "pea_pod": { "name": "Frozen pea pod", "deal": 5, "good": "walk_collectibles/seed_stock",
       "line": "Somebody at the base grows peas and dropped this one. The peas in it will still sprout." },
     "purple_quartz": { "name": "Purple quartz", "deal": 5, "good": "crystal_ore",
