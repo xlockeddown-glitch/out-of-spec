@@ -4267,3 +4267,11 @@ On the first morning the actions menu listed 21 rows a new player can't use yet,
 
 - **Only the showing changes.** Keys and controller buttons work as before, and the rows keep their order.
 - **A new menu row that only matters later** goes into `WithinReach.GROUPS`. `tests/test_within_reach.gd` then asks for a way that brings it out.
+
+## 2026-12-31 - A guest's own first days (slice 1071)
+
+- The host writes down the farm day when a new guest first joins. It goes in `action_counts` under `joined_farm`, which is saved and sent already, because `SAVED_LATER` may not grow. As with `today:lay_substrate`, its "count" is a day.
+- `FirstDays.is_new(farm, player)` answers whether a player is in their first days: the farm is that young, or they came as a guest in the last four days. Help for a person asks it. Storms, audits, prices and quests keep to the farm's day.
+- A guest the farm already knew has no day written down, so they count as an old hand. A new name on an old farm counts as new.
+- On the phone's NEXT line, an opening quest or the Long Recal only leads a new guest on the farm while its step can be done right now. Otherwise the line names their first idea.
+- On a farm they have not been to, a new guest gets one sheet about what is shared and what is their own. It waits until they are on foot, nothing is open and no key is down. Each PC remembers which farms have shown it.
