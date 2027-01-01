@@ -61,7 +61,14 @@ func _lines(card: Node) -> Array:
 	var bar := rows.pop_back() as ProgressBar
 	if bar == null or bar.name != &"LevelBar":
 		return ["Missing level bar after the skill text."]
-	return rows.map(func(line: Label) -> String: return line.text)
+	return rows.map(func(line: Control) -> String:
+		if line is Label:
+			return (line as Label).text
+		var ways: PackedStringArray = []  # A line for each way: a dot and its words.
+		for part: Label in line.find_children("*", "Label", true, false):
+			if part.text.strip_edges() != TrainingWays.DOT.strip_edges():
+				ways.append(part.text)
+		return TrainingWays.DOT.join(ways))
 
 
 # --- One refresh a frame -----------------------------------------------------------

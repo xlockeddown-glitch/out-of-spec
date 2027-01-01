@@ -230,7 +230,7 @@ func ground() -> ArrayMesh:
 	tints.resize(n * n)
 	for k: int in n * n:
 		var at := Vector2(verts[k].x, verts[k].z)
-		var free: float = 1.0 - kept_flat(at) if absf(at.x) < 11.0 and absf(at.y) < 11.0 else 1.0
+		var free: float = 1.0 - kept_flat(at) if lift[k] > 0.0 and absf(at.x) < 11.0 and absf(at.y) < 11.0 else 1.0
 		var part: float = clampf(lift[k], 0.0, 1.0) * free
 		var up: float = part * lerpf(LIFT_M, WILD_M, smoothstep(0.4, 2.5, _off_floor(at)))
 		# Far out the grid is too wide for drifts.

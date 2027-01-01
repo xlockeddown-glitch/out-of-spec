@@ -9,6 +9,11 @@ const HINT := 2
 const EARTH := -1.0
 const ROCK := -2.0
 const MASS := -3.0
+# The choices for the bolt that held, from left to right.
+const BOLTS: Array[float] = [-4.0, -5.0, -6.0, -7.0]
+# Readings 2 to 5 stand for the tightened bolts.
+const FIRST := 2
+const ALL := 15 << FIRST
 
 func stages() -> Array[String]:
 	return ["asked", "loose", "hung", "why", "worked", "tight"]
@@ -22,6 +27,15 @@ static func tune() -> Dictionary:
 static func stop() -> Vector3:
 	var at: Array = tune().stop_m
 	return Vector3(at[0], 0, at[1])
+
+## The one bolt that hasn't turned. Every farm has its own.
+static func held(farm: Node) -> int:
+	return SideCase.seeded(farm, ID, 0).randi_range(0, BOLTS.size() - 1)
+
+## Which bolts stand straight, one bit for each.
+static func straight(farm: Node) -> int:
+	var row: Dictionary = farm.side_state[ID]
+	return 15 if row.stage == "tight" else 1 << held(farm) | (row.found >> FIRST & 15 if row.stage == "worked" else 0)
 
 static func torque(gravity: float = MoonGravity.MARS_FALL_MPS2) -> float:
 	var t := tune()
@@ -55,7 +69,8 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	var row: Dictionary = farm.side_state[ID]
 	match stage:
 		"asked":
-			return "" if act == "step" and arg == "open" else no
+			if act != "answer" or arg not in BOLTS:
+				return no
 		"loose":
 			return "" if act == "step" and arg == "play" else no
 		"hung":
@@ -69,7 +84,9 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			if arg < 0:
 				return line("negative")
 		"worked":
-			return "" if act == "choose" and arg in PICKS else no
+			if act == "read":
+				return "" if arg >= FIRST and arg < FIRST + BOLTS.size() else no
+			return "" if act == "choose" and arg in PICKS and row.found & ALL == ALL else no
 		_:
 			return no
 	return hint(arg) if row.found & HINT and row.value == arg else ""
@@ -78,18 +95,24 @@ func step(_farm: Node, row: Dictionary, action: String) -> Dictionary:
 	if action == "talk":
 		row.stage = "asked"
 		return {"row": row, "line": line("lend")}
-	row.stage = "loose" if action == "open" else "hung"
-	return {"row": row, "line": line("turned" if action == "open" else "dial")}
+	row.stage = "hung"
+	return {"row": row, "line": line("dial")}
 
-func read(_farm: Node, row: Dictionary, _thing: int) -> Dictionary:
-	return {"row": row, "line": line("card")}
+func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
+	return {"row": row, "line": line("card" if thing == 0 else "held")}
 
 static func hint(value: float) -> String:
+	if value in BOLTS:
+		return line("crooked")
 	if value < 0:
 		return line("solid" if value == ROCK else "same")
 	return line("earth_hint" if absf(value - torque(tune().earth_mps2)) <= tune().tolerance_nm else "hint")
 
-func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
+func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
+	if row.stage == "asked":
+		if value == BOLTS[held(farm)]:
+			return {"right": true, "stage": "loose", "found": 0, "line": line("turned")}
+		return {"right": false, "line": "", "hint": hint(value), "hint_bit": HINT}
 	var cause: bool = row.stage == "hung"
 	var tolerance: float = tune().tolerance_nm
 	var right := value == EARTH if cause else value >= torque() - tolerance and value <= torque() + tolerance
@@ -113,8 +136,10 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 			page.choices = {"talk": line("take")}
 		"asked":
 			page.lines = [line("look")]
-			page.action = &"side_step"
-			page.choices = {"open": line("check")}
+			page.action = &"side_answer"
+			for i: int in BOLTS.size():
+				page.choices[BOLTS[i]] = line(["first", "second", "third", "fourth"][i])
+			page.bench = {"id": "bolts", "art": HandPictures.bolts.bind(straight(GameState), -1)}
 		"loose":
 			page.lines = [line("turned")]
 			page.action = &"side_step"
@@ -122,9 +147,9 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 		"hung":
 			page.lines = [line("dial")]
 			if row.found & CARD:
-				page.lines.append_array([line("card"), line("question")])
+				page.lines = [line("card"), line("small"), line("question")]
 				page.action = &"side_answer"
-				page.choices = {EARTH: line("earth"), ROCK: line("rock"), MASS: line("mass")}
+				page.choices = {ROCK: line("rock"), EARTH: line("earth"), MASS: line("mass")}
 			else:
 				page.action = &"side_read"
 				page.choices = {0: line("read")}
@@ -132,9 +157,18 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 			page.lines = [line("reason"), line("work")]
 			page.unit = "N·m"
 		"worked":
-			page.lines = [line("result"), line("fix")]
-			for pick: String in PICKS:
-				page.choices[pick] = line(pick)
+			if row.found & ALL == ALL:
+				page.lines = [line("seat")]
+				for pick: String in PICKS:
+					page.choices[pick] = line(pick)
+			else:
+				var next := FIRST
+				while row.found & (1 << next):
+					next += 1
+				page.lines = [line("result"), line("fix")]
+				page.bench = {"id": "pull%d" % next, "kind": "hold", "key": line("pull"), "off_key": line("pull_off"), "read": next,
+					"low": line("loose"), "high": line("over"),
+					"art": HandPictures.bolts.bind(straight(GameState), next - FIRST)}.merged(tune().pull)
 		"tight":
 			page.lines = [line("end_" + row.pick), line("thanks")]
 	page.cost = page.has("unit") or page.get("action") == &"side_answer"

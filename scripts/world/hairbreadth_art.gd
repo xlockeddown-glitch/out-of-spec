@@ -131,6 +131,7 @@ static func _mold(key: String, draw: Callable) -> Mold:
 
 ## Hands everything drawn here to a kit that keeps shapes by name. Not for a still drawing, which makes its own mesh.
 func give_to(kit: RoundKit) -> void:
+	kit.shares = false
 	for kind: int in KINDS:
 		kit._points[kind].append_array(_points[kind])
 		kit._normals[kind].append_array(_normals[kind])

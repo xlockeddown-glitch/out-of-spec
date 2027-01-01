@@ -428,7 +428,7 @@ func _check_dome() -> String:
 		var remote := FarmCommands.remote
 		FarmCommands.guest = true
 		FarmCommands.remote = func(action: StringName, args: Array) -> String:
-			return "Stock just ran out." if action == &"lay_substrate" and args == [SENTINEL, SAND] else "Wrong request."
+			return "Stock just ran out." if action == &"lay_substrate" and args.slice(0, 2) == [SENTINEL, SAND] else "Wrong request."
 		sand = helper._find_button(panel, "Lay rust sand")
 		if sand != null:
 			sand.pressed.emit()

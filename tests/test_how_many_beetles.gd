@@ -535,6 +535,8 @@ static func reason_in_view(page: SideCardUI) -> String:
 	var view: Rect2 = page._scroll.get_global_rect()
 	for label: Node in page._lines.get_children():
 		if label is Label and label.text == PlayerText.glue(page.describe.call(GameState.side_state[page.quest].duplicate()).explanation):
+			if label.size.x < 200.0:
+				return "The words have only %d px of width." % label.size.x
 			return "" if view.grow(1.0).encloses(label.get_global_rect()) else "The reason is at %s, and the page shows %s from %d." % [label.get_global_rect(), view, page._scroll.scroll_vertical]
 	return "No reason on the page."
 
@@ -547,4 +549,4 @@ func test_nettie_talks_when_there_is_nothing_to_do() -> String:
 		if stuck != "" or TryoutCorner.page_for(farm) != ID:
 			return stuck + " Her page belongs to the beetles."
 		farm.side_choose(ID, "rest")
-		return "" if TryoutCorner.page_for(farm) == "" else "The beetles are finished.")
+		return "" if TryoutCorner.page_for(farm) != ID else "The beetles are finished.")

@@ -17,9 +17,6 @@ const PICTURES: Dictionary = {
 	"valles_marineris": [&"map", PaperTheme.GREEN], "olympus_caves": [&"angle", PaperTheme.LILAC],
 	"polar_caps": [&"thermometer", PaperTheme.BLUE],
 }
-const PICTURE_PX: float = 36.0
-## How far a place's strip of color goes past its row.
-const STRIP := Vector2(9, 3)
 
 var _rows: VBoxContainer
 var _status: Label
@@ -54,10 +51,9 @@ func _ready() -> void:
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 12)
 	places.add_child(_rows)
-	var sitter: VBoxContainer = DomeShell.card(_shell.body)
-	PaperTheme.paint(sitter, PaperTheme.LILAC)
-	_sitter_chip = FieldPanel.chip()
-	sitter.add_child(DomeShell.row(PaperTheme.heading(LabSitter.text("title"), &"person", PaperTheme.PEACH), [_sitter_chip]))
+	var sitter: VBoxContainer = DomeShell.card(_shell.body, PaperTheme.LILAC)
+	_sitter_chip = DomeShell.chip("", DomeShell.OFF)
+	sitter.add_child(DomeShell.row(DomeShell.head(LabSitter.text("title"), &"person", PaperTheme.PEACH), [_sitter_chip]))
 	_sitter_label = ScopeTheme.label("", PaperTheme.INK, 18)
 	var days_label: Label = ScopeTheme.label(LabSitter.text("days_label"), PaperTheme.INK, 18)
 	# "Days" sits beside an expanding line. Autowrap would collapse it to one letter wide.
@@ -68,9 +64,8 @@ func _ready() -> void:
 	_sitter_days.item_selected.connect(func(_index: int) -> void: _refresh_sitter())
 	_cancel_button = DomeShell.key(LabSitter.text("cancel"))
 	_cancel_button.pressed.connect(_on_cancel_sitter)
-	_sitter_button = DomeShell.key(LabSitter.text("book"))
+	_sitter_button = DomeShell.go(DomeShell.key(LabSitter.text("book")))
 	_sitter_button.pressed.connect(_on_book_sitter)
-	PaperTheme.tint(_sitter_button, PaperTheme.GREEN, 10.0, 10.0)
 	sitter.add_child(DomeShell.row(_sitter_label, [days_label, _sitter_days, _cancel_button, _sitter_button]))
 	_status = ScopeTheme.label("", PaperTheme.INK, 18)
 	_shell.body.add_child(_status)
@@ -151,39 +146,19 @@ func _refresh() -> void:
 		return
 	var buttons: Array[Button] = []
 	for place: Dictionary in _shown:
-		var go: Button = DomeShell.key(FastTravel.text("go"))
+		var go: Button = DomeShell.go(DomeShell.key(FastTravel.text("go")))
 		go.custom_minimum_size.x = GO_WIDE
 		go.pressed.connect(_on_go.bind(place))
-		PaperTheme.tint(go, PaperTheme.GREEN, 10.0, 10.0)
 		var ready: bool = place["warning"] == ""
-		var state: PanelContainer = _chip("READY" if ready else "LAB LEVEL LOW", PaperTheme.GREEN if ready else PaperTheme.HONEY)
+		var state: PanelContainer = DomeShell.chip("READY" if ready else "LAB LEVEL LOW", DomeShell.GOOD if ready else DomeShell.CARE)
 		var after: Array[Control] = [state, go]
 		if place["deepest"] > 0:
-			after.push_front(_chip("DEEPEST: %d" % place["deepest"], NotebookPaper.PAPER))
-		_rows.add_child(_strip(place, after))
+			after.push_front(DomeShell.chip("DEEPEST: %d" % place["deepest"], DomeShell.OFF))
+		var look: Array = PICTURES.get(place["id"], [&"rocket", PaperTheme.LILAC])
+		_rows.add_child(DomeShell.strip(DomeShell.row(DomeShell.words(str(place["name"]), look[0], look[1], 22), after), look[1]))
 		buttons.append(go)
 	if focused >= 0:
 		buttons[mini(focused, buttons.size() - 1)].grab_focus()
-
-
-## One place's row, on a strip of its own color, with its picture before its name.
-func _strip(place: Dictionary, after: Array[Control]) -> HBoxContainer:
-	var look: Array = PICTURES.get(place["id"], [&"rocket", PaperTheme.LILAC])
-	var words: Label = ScopeTheme.label(str(place["name"]), PaperTheme.INK, 22)
-	var room := StyleBoxEmpty.new()
-	room.content_margin_left = PICTURE_PX + 10.0
-	words.add_theme_stylebox_override(&"normal", room)
-	PaperTheme.pin(words, PaperSticker.new(look[0], look[1], PICTURE_PX), 0.0)
-	var row: HBoxContainer = DomeShell.row(words, after)
-	var face: StyleBoxFlat = PaperTheme.pastel_box(look[1])
-	row.draw.connect(func() -> void: row.draw_style_box(face, Rect2(-STRIP, row.size + STRIP * 2.0)))
-	return row
-
-
-static func _chip(words: String, color: Color) -> PanelContainer:
-	var out: PanelContainer = FieldPanel.chip()
-	FieldPanel.set_chip(out, words, color)
-	return out
 
 
 func _on_go(place: Dictionary) -> void:
@@ -271,7 +246,7 @@ func _refresh_sitter() -> void:
 		var price: String = LabSitter.text("free_text") if free else LabSitter.text("total_text") % SP811.integer(LabSitter.total_fee(days))
 		var first: Dictionary = LabSitter.new_booking(_sitter_day(), days)
 		_sitter_label.text = LabSitter.text("offer_text") % [LabSitter.sitter_name(), LabSitter.days_text(first), price]
-	FieldPanel.set_chip(_sitter_chip, "BOOKED" if booked else "NOT BOOKED", PaperTheme.GREEN if booked else NotebookPaper.PAPER)
+	DomeShell.set_chip(_sitter_chip, "BOOKED" if booked else "NOT BOOKED", DomeShell.GOOD if booked else DomeShell.OFF)
 	_sitter_button.disabled = booked or _booking or _going
 	_sitter_days.disabled = booked or _booking or _going
 	_cancel_button.disabled = not booked or _booking or _going or LabSitter.future_days(booking, GameClock.get_day_index()) <= 0

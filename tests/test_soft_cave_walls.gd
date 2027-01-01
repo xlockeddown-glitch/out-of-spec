@@ -125,7 +125,7 @@ func test_the_wall_surface_has_no_seams_or_overhang() -> String:
 			spans.append(Vector2i(start, start + CELL_INDICES))
 			var center: Vector3 = vertices[_grid_point(index, start, 3, 3)]
 			var home: Vector3 = area.cell_to_world(cell)
-			var top: float = grid._top_at(grid.heights, home - origin)
+			var top: float = grid._top_at(grid.heights, cell.x, cell.y)
 			var high: float = _old_center(area, cell, top, lumps.get_noise_2d(home.x, home.z), broad.get_noise_2d(home.x, home.z))
 			if absf(center.y - high) > 0.001:
 				return "%s moved the crown of %s to %s" % [id, cell, center]
@@ -239,7 +239,7 @@ class WhiteReference extends CrawlGround:
 					var tint: Color
 					if walled:
 						var up: float = smoothstep(0.0, 0.72, away - 0.16 * clampf(0.5 + small, 0.0, 1.0))
-						var high: float = _top_at(tops, at - corner) * (1.0 + 0.3 * small + 0.25 * big)
+						var high: float = _top_at(tops, (at - corner).x / WalkArea.CELL_M - 0.5, (at - corner).z / WalkArea.CELL_M - 0.5) * (1.0 + 0.3 * small + 0.25 * big)
 						at.y = lerpf(at.y, high, up)
 						at.y -= 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
 						light = lerpf(form, at.y, up)

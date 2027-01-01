@@ -51,6 +51,7 @@ BramBay/Visual/Frame S5,0 16 0 -2 y90
 	| FrontL 17.2 1.3 0.1 Box 0.6 2.6 0.6
 	| FrontR 17.2 1.3 -4.1 Box 0.6 2.6 0.6
 BramBay/JobBoard S5,0 17.5 0 2.4 y25 | Shape 17.5 0.9 2.4 Box 1.94 1.8 0.3
+BramBay/LinBasket S5,0 21.4 0 -7 | Shape 21.4 0.33 -7 Can 0.56 0.66
 Rover C2,1 0 0.05 2 | CollisionShape3D 0 0.55 2 Box 1.6 1 2.4
 IrrigationJunctionModel/Inspect A8,0 -9 0.4 13.2 y-180 | Shape -9 0.4 13.2 Box 1.2 0.8 1.2
 SoilProbeModel/Inspect A8,0 -7.8 0.3 12.5 y-180 | Shape -7.8 0.3 12.5 Box 0.3 0.6 0.3
@@ -329,6 +330,12 @@ TryoutCorner/Rack/Solid S0,0 9.6 0 26.3 y-135 | @ 9.6 0.95 26.3 Box 1.8 1.9 0.3
 TryoutCorner/Bench/Solid S0,0 9.9 0 27.35 y-135 | @ 9.9 0.45 27.35 Box 1.2 0.9 0.62
 TryoutCorner/Crate/Solid S0,0 11.9 0 25.7 y-100 | @ 11.9 0.2 25.7 Box 1.2 0.4 0.75
 TryoutCorner/Nettie/Solid S0,0 11.1 0 26.4 y-135 | @ 11.1 0.7 26.4 Box 0.5 1.4 0.5
+TryoutCorner/SquareUmbrellas/Umbrella0/Solid S0,0 11 0 23.2 y-20 | @ 11 0.5 23.2 Box 0.93 1 0.93
+TryoutCorner/SquareUmbrellas/Umbrella1/Solid S0,0 15.4 0.004844 30.6 y-70 | @ 15.4 0.504844 30.6 Box 0.93 1 0.93
+TryoutCorner/SquareUmbrellas/Umbrella2/Solid S0,0 10 0.013281 39.6 y-120 | @ 10 0.513281 39.6 Box 0.93 1 0.93
+TryoutCorner/SquareUmbrellas/DustMeter/Solid S0,0 13.6 0 24.2 y-135 | @ 13.6 0.8 24.2 Box 0.5 1.6 0.4
+TryoutCorner/BootWasher/Big/Solid S0,0 -2.6 -0.192188 -42.4 y-135 | @ -2.6 0.607812 -42.4 Box 1.8 1.6 1.4
+TryoutCorner/BootWasher/Little/Solid S0,0 -3.8 -0.157813 -41.2 y-135 | @ -3.8 0.267187 -41.2 Box 0.5 0.85 0.45
 FarmFuelStation/FarmFuelTank S5,0 -16 0 4 | Shape -16 0.7 4 Box 2 1.4 1.1
 FarmFuelStation/FarmFuelPump S5,0 -14.5 0 4 | Shape -14.5 0.75 4 Box 0.6 1.5 0.5
 """
@@ -732,7 +739,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 					return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
 			elif typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 1001 and real.size() == 1001 else "%d solid things are written and %d stand, not 1001" % [written.size(), real.size()]
+	return "" if written.size() == 1015 and real.size() == 1015 else "%d solid things are written and %d stand, not 1015" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:
