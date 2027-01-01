@@ -7,14 +7,20 @@ extends Control
 ##
 ## It shows due days and tags only, never whether an instrument has drifted.
 
-const TEXT: Color = ScopeTheme.INK
-const DIM: Color = ScopeTheme.INK_MUTED
-## The scroll's height, as a share of the screen's [PLACEHOLDER].
-const SCROLL_SHARE: float = 0.4
+const INTRO: String = "A tagged instrument is out of use. It adds nothing to Drift Exposure, and anything that needs its readings has to wait." # [PLACEHOLDER]
+## PhoneZoom makes the page as wide as a phone, and at this width a row is a fingertip high [PLACEHOLDER].
+const WIDTH: float = 1200.0
+## The scroll's height, as a share of the screen's, and on a phone in px, where the slip, the
+## list and BACK must all be in sight at once [PLACEHOLDER].
+const SCROLL_SHARE: float = 0.54
+const PHONE_LIST_PX: float = 218.0
 
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
+var _intro: Label
 var _note: Label
+## The slip of paper over the list: yellow while it has something to say.
+var _slip: PanelContainer
 var _close_button: Button
 var _glyph: Label
 ## The instrument clicked once and not yet confirmed, or "".
@@ -22,10 +28,12 @@ var _asked: String = ""
 ## A tag has been asked of the host and its answer has not come.
 var _waiting: bool = false
 var _blocked_before: bool = false
+## The instrument tagged by the last press: its tag still swings.
+var _fresh: String = ""
 
 
 ## The rows: every instrument and standard in service. A row: id, name, sticker, tagged,
-## and away (at OIRM, so there is nothing here to hang a tag on).
+## away (at OIRM, so there is nothing here to hang a tag on), and the look of its sticker.
 static func rows(farm: Node, day: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id: String in farm.bench_unit_ids() + farm.standard_ids():
@@ -36,8 +44,24 @@ static func rows(farm: Node, day: int) -> Array[Dictionary]:
 			"tagged": farm.is_tagged(id),
 			"away": farm.at_oirm.has(id),
 			"stickered": CertaintyCase.is_stickered(farm, id),
+			"look": sticker_look(farm, id, day),
 		})
 	return out
+
+
+## Which of TagOutRow.STICKERS the sticker is. It goes by what TagOut.sticker() goes by, in its
+## order, so the color never says more than the words.
+static func sticker_look(farm: Node, id: String, day: int) -> StringName:
+	if farm.at_oirm.has(id):
+		return &"away"
+	if CertaintyCase.is_stickered(farm, id):
+		return &"plus"
+	var sensor: DriftingSensor = farm.get_sensor(id)
+	if sensor == null:
+		return &"good"
+	if farm.suspect_units.has(id) or sensor.is_overdue(day):
+		return &"late"
+	return &"today" if sensor.cal_due_day == day else &"good"
 
 
 ## One row's button, as it is before any click [PLACEHOLDER wording].
@@ -54,7 +78,7 @@ static func confirm_text(row: Dictionary) -> String:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -62,7 +86,7 @@ func _ready() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = ScopeTheme.SHELL
-	panel.custom_minimum_size = Vector2(760, 0)
+	panel.custom_minimum_size = Vector2(WIDTH, 0)
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
@@ -72,8 +96,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "TAG OUT"
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 30)
 	header.add_child(title)
+	PaperTheme.dress_title(title, &"tag", PaperTheme.PEACH)
 	column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
@@ -81,7 +105,13 @@ func _ready() -> void:
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override(&"separation", 8)
 	glass.add_child(inner)
-	inner.add_child(ScopeTheme.label("A tagged instrument is out of use. It adds nothing to Drift Exposure, and anything that needs its readings has to wait.", DIM, 16)) # [PLACEHOLDER]
+	_slip = PanelContainer.new()
+	inner.add_child(_slip)
+	_intro = ScopeTheme.label(INTRO, PaperTheme.MUTED, 19)
+	_slip.add_child(_intro)
+	_note = ScopeTheme.label("", ScopeTheme.CARD_INK, 19)
+	_note.name = &"Note"
+	_slip.add_child(_note)
 	_scroll = ScrollContainer.new()
 	_scroll.name = &"InstrumentsScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -90,20 +120,20 @@ func _ready() -> void:
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 6)
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(_rows)
-	_note = ScopeTheme.label("", TEXT, 18)
-	_note.name = &"Note"
-	inner.add_child(_note)
+	FieldPanel.ring_room(_scroll).add_child(_rows)
 	_close_button = ScopeTheme.button("BACK  (%s)" % Controls.key_label(&"ui_cancel"), 20)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(step_back)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_close_button.add_child(_glyph)
+	PaperTheme.tint(_close_button, PaperTheme.PEACH, 38, 38)
+	PaperTheme.ink_badge(_glyph)
 	column.add_child(_close_button)
 	for changed: Signal in [GameState.drift_exposure_changed, GameState.oirm_changed, GameState.lab_changed, GameState.certainty_changed]:
 		changed.connect(_on_changed)
 	GameState.calibration_recorded.connect(_on_changed.unbind(1))
 	GameState.farm_loaded.connect(_on_farm_loaded)
+	_say("")
 	hide()
 
 
@@ -134,12 +164,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	_asked = ""
-	_note.text = ""
+	_say("")
 	if not visible:
 		_blocked_before = RoverController.input_blocked
 		RoverController.input_blocked = true
 	if is_inside_tree():
-		_scroll.custom_minimum_size.y = roundf(get_viewport_rect().size.y * SCROLL_SHARE)
+		_scroll.custom_minimum_size.y = PHONE_LIST_PX if PhoneZoom.is_small() else roundf(get_viewport_rect().size.y * SCROLL_SHARE)
 	_refresh()
 	show()
 	_scroll.scroll_vertical = 0
@@ -150,7 +180,7 @@ func open() -> void:
 func step_back() -> void:
 	if _asked != "":
 		_asked = ""
-		_note.text = ""
+		_say("")
 		_refresh()
 		_close_button.grab_focus()
 	elif visible:
@@ -158,9 +188,22 @@ func step_back() -> void:
 		RoverController.input_blocked = _blocked_before
 
 
+## What the slip over the list says. With nothing to say it tells what a tag does.
+func _say(words: String) -> void:
+	_note.text = words
+	_note.visible = words != ""
+	_intro.visible = words == ""
+	var box: StyleBoxFlat = ScopeTheme.box(Color.TRANSPARENT, Color.TRANSPARENT, 2, 9, 3)
+	if words != "":
+		box = PaperTheme.tag_box(NotebookUI.NOTE)
+		box.content_margin_top = 8
+		box.content_margin_bottom = 8
+	_slip.add_theme_stylebox_override(&"panel", box)
+
+
 func _on_farm_loaded() -> void:
 	_asked = ""
-	_note.text = ""
+	_say("")
 	_on_changed()
 
 
@@ -181,22 +224,16 @@ func _refresh() -> void:
 	if _asked != "" and not listed.any(func(row: Dictionary) -> bool:
 			return row["id"] == _asked and not row["tagged"] and not row["away"]):
 		_asked = ""
-		_note.text = ""
+		_say("")
 	for row: Dictionary in listed:
 		var id: String = row["id"]
-		var button: Button = ScopeTheme.button(confirm_text(row) if id == _asked else row_text(row), 18)
-		button.disabled = row["away"] and not row["tagged"]
-		button.set_meta(&"row", id)
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var button := TagOutRow.new(row, id == _asked, id == _fresh)
 		if row["tagged"]:
-			button.add_theme_color_override(&"font_color", ScopeTheme.CARD_ALERT)
 			button.pressed.connect(_set_tag.bind(id, false))
 		elif id == _asked:
 			button.pressed.connect(_set_tag.bind(id, true))
 		else:
 			button.pressed.connect(_ask.bind(id))
-		if row["stickered"]:
-			button.add_theme_color_override(&"font_color", CertaintyUI.GREEN_ON_PAPER)
 		_rows.add_child(button)
 	if was == "" or not visible:
 		return
@@ -212,7 +249,7 @@ func _ask(instrument_id: String) -> void:
 	if _waiting:
 		return
 	_asked = instrument_id
-	_note.text = "While it is tagged: " + TagOut.warning(GameState, instrument_id)
+	_say("While it is tagged: " + TagOut.warning(GameState, instrument_id))
 	_refresh()
 
 
@@ -224,11 +261,13 @@ func _set_tag(instrument_id: String, on: bool) -> void:
 	var problem: Variant = await FarmCommands.request(&"set_tag_out", [instrument_id, on])
 	_waiting = false
 	if not problem is String:
-		_note.text = "The host gave no answer."
+		_say("The host gave no answer.")
 	elif problem != "":
-		_note.text = problem
+		_say(problem)
 	elif on:
-		_note.text = "Tagged. %s" % TagOut.tag_text(GameState, instrument_id, GameClock.get_day_index())
+		_fresh = instrument_id
+		_say("Tagged. %s" % TagOut.tag_text(GameState, instrument_id, GameClock.get_day_index()))
 	else:
-		_note.text = "The tag is off. %s is back in use." % GameState.instrument_name(instrument_id, true)
+		_say("The tag is off. %s is back in use." % GameState.instrument_name(instrument_id, true))
 	_refresh()
+	_fresh = ""

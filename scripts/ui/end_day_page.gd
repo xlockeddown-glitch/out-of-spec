@@ -35,11 +35,11 @@ var _recount_in: float = RECOUNT_S
 
 func _ready() -> void:
 	add_theme_constant_override(&"separation", 12)
-	_what = PlanBoardUI._label("", SkillsUI.TEXT, 20)
+	_what = PlanBoardUI._label("", PaperTheme.INK, 22)
 	add_child(_what)
-	_undone = PlanBoardUI._label("", SkillsUI.TEXT, 20)
+	_undone = PlanBoardUI._label("", PaperTheme.INK, 22)
 	add_child(_undone)
-	_note = PlanBoardUI._label("", PlanBoardUI.AMBER, 20)
+	_note = PlanBoardUI._label("", ScopeTheme.CARD_WARN, 20)
 	add_child(_note)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_END
@@ -49,6 +49,7 @@ func _ready() -> void:
 	_back.pressed.connect(finished.emit)
 	buttons.add_child(_back)
 	_go = PlanBoardUI._button(GO)
+	PaperTheme.tint(_go, PaperTheme.LILAC)
 	_go.pressed.connect(_on_go)
 	buttons.add_child(_go)
 	hide()
