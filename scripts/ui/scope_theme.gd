@@ -342,6 +342,8 @@ static func _list_keys(t: Theme) -> void:
 		t.set_type_variation(kind, &"Button")
 		for part: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
 			t.set_color(part, kind, INK if kind == ROW_KEY else ENAMEL_TOP)
+	# The main key is lighter under the mouse, so its words are too.
+	t.set_color(&"font_hover_color", MAIN_KEY, INK)
 	t.set_color(&"font_disabled_color", ROW_KEY, INK_MUTED)
 	var fills: Dictionary[StringName, Color] = { &"normal": GLASS_CARD, &"hover": GLASS_LINE, &"pressed": GLASS_DEEP, &"disabled": SHADOW }
 	for state: StringName in fills:
