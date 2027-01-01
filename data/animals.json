@@ -75,13 +75,14 @@
       "look": "Look in this hole",
       "far": "You walked away, so the weasel came back out. Come back to watch it dig.",
       "empty": "That hole is empty. The weasel looks out of a different one.",
+      "bend_one_in": 3,
       "tries": [
         {"id": "tall", "moves": [3, 4], "beat_s": 0.95, "line": "It stands up straight so you can measure it. It is 94 cm tall with its helmet on."},
         {"id": "tail", "moves": [3, 5], "beat_s": 0.9, "line": "It turns around and lets you measure its tail. The tail is 40 cm long."},
         {"id": "heap", "moves": [3, 5], "beat_s": 0.9, "line": "It comes out with a heap of snow on its helmet and doesn't notice."},
         {"id": "backward", "moves": [4, 5], "beat_s": 0.85, "line": "It comes out facing the wrong way and looks for you over there first."},
         {"id": "peek", "moves": [4, 5], "beat_s": 0.8, "line": "It had looked out once on the way to see if you were still watching."},
-        {"id": "sister", "moves": [3, 4], "beat_s": 0.95, "line": "There were two weasels under the snow. Its sister comes out of another hole."},
+        {"id": "sister", "bends": false, "moves": [3, 4], "beat_s": 0.95, "line": "There were two weasels under the snow. Its sister comes out of another hole."},
         {"id": "asleep", "moves": [3, 4], "beat_s": 1.1, "line": "It is curled up in the hole and already asleep, so you whisper goodnight."},
         {"id": "hurry", "moves": [5, 6], "beat_s": 0.55, "line": "It ran the whole way, and now it is out of breath."}
       ]}

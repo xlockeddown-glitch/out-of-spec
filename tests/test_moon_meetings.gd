@@ -416,6 +416,49 @@ func test_the_digging_can_be_followed() -> String:
 		return "")
 
 
+## With two bumps in the snow, one can always tell which is which.
+func test_the_sisters_bump_never_meets_the_weasels() -> String:
+	return await _on(Shuttle.OUTER_MOONS, func(hub: MoonHub) -> String:
+		var weasel := hub.weasel
+		weasel.set_process(false)
+		_stand_by(hub, weasel.global_position, Vector3(0, 0, 3.0))
+		var watched := 0
+		for day: int in 60:
+			var dig := MoonMeetings.plan(77, "snow_weasel", day, 0)
+			if dig.id != "sister":
+				continue
+			watched += 1
+			weasel.use()
+			weasel.plan = dig
+			var nearest := [INF]
+			_run(weasel, func() -> bool:
+				if weasel.bumps[0].visible and weasel.bumps[1].visible:
+					nearest[0] = minf(nearest[0], weasel.bumps[0].position.distance_to(weasel.bumps[1].position))
+				return weasel.stage == MoonAnimal.Stage.CHOOSE)
+			if nearest[0] == INF or nearest[0] < 1.25:
+				return "On day %d the two bumps come within %.2f m." % [day, nearest[0]]
+			weasel.give_up()
+		return "" if watched >= 5 else "The sister came %d times only." % watched)
+
+
+## A new try starts in the hole the snow moves away from, however soon the key is pressed again.
+func test_a_quick_second_try_dives_where_the_snow_starts() -> String:
+	return await _on(Shuttle.OUTER_MOONS, func(hub: MoonHub) -> String:
+		var weasel := hub.weasel
+		weasel.set_process(false)
+		_stand_by(hub, weasel.global_position, Vector3(0, 0, 3.0))
+		for off: int in [1, 2]:
+			weasel.make_plan()
+			weasel.sits = (weasel.plan.path[0] + off) % MoonMeetings.HOLES
+			weasel._out = 0.5
+			weasel.use()
+			weasel._process(0.05)
+			if weasel.stage != MoonAnimal.Stage.READY or weasel.sits != weasel.plan.path[0]:
+				return "It dives in hole %d and the snow starts at hole %d." % [weasel.sits, weasel.plan.path[0]]
+			weasel.give_up()
+		return "")
+
+
 ## On a small screen the key is 48 pixels high or more, and nothing is cut off.
 func test_the_watch_fits_small_and_large_windows() -> String:
 	return await _on(Shuttle.OWN, func(hub: OwnMoonHub) -> String:

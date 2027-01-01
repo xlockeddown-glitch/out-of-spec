@@ -131,6 +131,14 @@ func look_in(which: int) -> void:
 	ask(which)
 
 
+func go(to: Stage) -> void:
+	# The key may be pressed again before it has changed holes. Then it comes up in the new one and dives there.
+	if to == Stage.READY and sits != plan.path[0]:
+		sits = plan.path[0]
+		_out = 0.0
+	super(to)
+
+
 func give_up() -> void:
 	sits = plan.path[_step] if _step < plan.path.size() else plan.answer
 	super()

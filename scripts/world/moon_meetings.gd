@@ -49,14 +49,15 @@ static func plan(world_seed: int, kind: String, day: int, turn: int) -> Dictiona
 		made.answer = _between(roll, 0, spec.seconds)
 		made.wait_ms = _between(roll, 1, words(kind).wait_s)
 		return made
-	# Every hole it goes to is one of the other two. Now and then it goes there by way of the middle.
+	# Every hole it goes to is one of the other two. Now and then it goes there by way of the middle,
+	# but never when there are two of them: they would meet there, and nobody could tell which is which.
 	var at := ZoneDepth.draw(roll, 0, HOLES)
 	var path: Array[int] = [at]
 	var bends: Array[bool] = [false]
 	for i: int in int(spec.moves[0]) + ZoneDepth.draw(roll, 1, int(spec.moves[1]) - int(spec.moves[0]) + 1):
 		at = (at + 1 + ZoneDepth.draw(roll, 10 + i, HOLES - 1)) % HOLES
 		path.append(at)
-		bends.append(ZoneDepth.draw(roll, 30 + i, 3) == 0)
+		bends.append(spec.get("bends", true) and ZoneDepth.draw(roll, 30 + i, int(words(kind).bend_one_in)) == 0)
 	made.path = path
 	made.bends = bends
 	made.beat_s = float(spec.beat_s)
