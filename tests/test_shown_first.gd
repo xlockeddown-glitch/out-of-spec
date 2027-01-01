@@ -164,14 +164,24 @@ func test_an_old_save_keeps_what_it_played() -> String:
 		GameState.action_counts = {"GUEST_1": {"knock_rare": {"count": 1, "xp": 9}}, HOST: {"egg_common": {"count": 4, "xp": 9}}}
 		GameState.mug_trays = {"day": 30, "done": {HOST: [1]}}
 		var before: Array = _seen(GameState, 30)
+		var whole: PackedByteArray = var_to_bytes(GameState.farm_to_dict())
 		ShownFirst.mend(GameState)
 		if _seen(GameState, 30) != before or before.size() < 30:
 			return "Today's spots changed from %d to %d." % [before.size(), _seen(GameState, 30).size()]
+		if var_to_bytes(GameState.farm_to_dict()) != whole:
+			return "Opening the save changed it."
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(31, 9.0)
+		var held: Dictionary = GameState.farm_to_dict()
+		_morning(31)
 		var known: Array = ShownFirst.entry(GameState).known.keys()
 		known.sort()
 		if known != ["egg_runs", "knock_stones", "mug_trays"]:
 			return "It knows %s." % [known]
-		_morning(31)
+		# Only the list itself is new, and nothing anybody owns is touched.
+		var after: Dictionary = GameState.farm_to_dict()
+		after.gem_state.erase(ShownFirst.KEY)
+		if var_to_bytes(after) != var_to_bytes(held):
+			return "The first morning changed something else: %s." % [after.keys().filter(func(key: Variant) -> bool: return var_to_bytes(after[key]) != var_to_bytes(held[key]))]
 		var now: Dictionary = ShownFirst.today(GameState)
 		if now.get("id") != "noors_boat" or _seen(GameState, 31).size() > int(ShownFirst.data.spots_per_day):
 			return "Day 31 has %s and %s." % [now, _seen(GameState, 31)]
@@ -190,6 +200,7 @@ func test_a_round_played_today_in_an_old_save_teaches_it() -> String:
 		GameState.gem_state.erase(ShownFirst.KEY)
 		ShownFirst.mend(GameState)
 		_play_round(GameState, "puff_boats")
+		_morning(2)
 		return "" if ShownFirst.known(GameState, "puff_boats") and not ShownFirst.known(GameState, "egg_runs") else "The boat was not learned.")
 
 
@@ -337,6 +348,7 @@ func test_a_day_that_has_not_come_yet_is_mended() -> String:
 
 func test_river_heaps_and_missing_mugs_are_out() -> String:
 	return await _farm(func() -> String:
+		GameState.set_world_seed(384)  # A few farms have a river heap on only 1 day in 30.
 		var now: Dictionary = ShownFirst.entry(GameState).duplicate(true)
 		for game: String in ShownFirst.COUNTED:
 			now.known[game] = 1
