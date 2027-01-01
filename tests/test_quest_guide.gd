@@ -355,8 +355,8 @@ func test_a_person_is_where_they_stand_now() -> String:
 
 func test_it_shows_on_the_farm_and_hides_when_it_should() -> String:
 	return await _on_farm(func(farm: Node, guide: QuestGuide) -> String:
-		# On the first days the top idea leads when nothing else does (slice 1070).
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 11.0)
+		# Through day 40 the top idea leads when nothing else does (slices 1070 and 1141).
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(41, 11.0)
 		(farm.get(&"_hud") as FieldPhoneHUD)._refresh_ideas()
 		await _walk_to(farm, Vector2(0.0, 40.0))
 		if guide.visible:
