@@ -146,7 +146,8 @@ func _process(delta: float) -> void:
 
 
 func _update_verb_prompt(pick: Clickable) -> void:
-	if pick == null or get_viewport().get_camera_3d() == null or not _can_prompt(pick):
+	var shown := func() -> Clickable: return pick if pick != null and _can_prompt(pick) else null
+	if get_viewport().get_camera_3d() == null or (_without_mouse(shown) if Controls.shown_pad() else shown.call()) == null:
 		_verb_prompt.clear()
 		return
 	_verb_prompt.point_at(_pad_pointer.screen_point(pick), pick.verb)

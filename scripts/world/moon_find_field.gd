@@ -12,11 +12,14 @@ const TRAIL_NEAR_M: float = 1.3
 const TRAIL_FAR_M: float = 5.0
 ## Where the racks stand, by moon [PLACEHOLDER].
 const RACKS: Dictionary[String, Vector3] = {
-	Shuttle.PHOBOS: Vector3(1.0, 0, 2.0),
+	Shuttle.PHOBOS: Vector3(1.5, 0, 2.0),
 	Shuttle.DEIMOS: Vector3(1.0, 0, 2.0),
 }
 ## No find this close to the long jump's lane on Deimos (DeimosJump) [PLACEHOLDER].
 const LANE_M: float = 4.3
+## No find this close to where someone may stand for a talk (FarTalks): one who talks to them from a step and a half
+## away has no find in reach, so the key is theirs [PLACEHOLDER].
+const VISITOR_M: float = 3.9
 ## No find lies farther back than this, where the stations' walls are [PLACEHOLDER].
 const BACK_M: float = -8.6
 ## Ground where no find lies, as (x, z, how wide), by moon [PLACEHOLDER]. Everything with a key of its own keeps it, and
@@ -31,7 +34,7 @@ const TAKEN: Dictionary[String, Array] = {
 		Vector3(14.0, -2.0, 3.6), # the hatch
 		Vector3(3.0, 19.0, 5.5), # the slab
 		Vector3(-2.0, 7.0, 2.0), # where one arrives
-		Vector3(-0.2, 0.8, 2.8), # out of sight behind the rack
+		Vector3(0.3, 0.8, 2.8), # out of sight behind the rack
 	],
 	Shuttle.DEIMOS: [
 		Vector3(-14.0, 1.0, 6.9), # the shuttle and its wings
@@ -121,6 +124,8 @@ func _standing() -> Array[Vector3]:
 	var full: Array[Vector3] = [Vector3(_rack.position.x, _rack.position.z, RACK_REACH_M + 0.6)]
 	for ring: Vector3 in TAKEN[place]:
 		full.append(ring)
+	for spot: Vector2 in FarTalks.cells(place):
+		full.append(Vector3(spot.x, spot.y, VISITOR_M))
 	for pit: Vector3 in MoonPlans.craters(place, GameState.world_seed):
 		full.append(Vector3(pit.x, pit.y, pit.z + MoonPlans.RIM_REACH_M + 0.5))
 	for prop: Dictionary in ZoneScatter.zone_props(place, 0, GameState.world_seed, 0):
