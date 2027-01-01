@@ -12,7 +12,7 @@ const ZONE: String = Shuttle.OUTER_MOONS
 const MAX_DEPTH: int = 6 # [PLACEHOLDER]
 ## Depths from this one on are the deep ice: the hard gate stands in front of them (section 5.9).
 const FIRST_DEEP: int = 5 # [PLACEHOLDER]
-const DEEP_LAB_LEVEL: int = 63 # [PLACEHOLDER]
+const DEEP_LAB_LEVEL: int = 94 # [PLACEHOLDER]
 ## The lift is at depth 3 (ZoneDepth.LIFT_EVERY); its repair is `lifts_repaired["outer_moons"]`.
 const LIFT_DEPTH: int = 3
 ## The bottom: the sealed window onto the ocean. A view, not a swim; the dose rate here is zero.

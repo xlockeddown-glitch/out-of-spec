@@ -276,11 +276,9 @@ Built mostly from things that exist or are already designed in `docs/design/equi
 | 48 | The relay dish azimuth and the Gossamer link | Orbital Silk-Spinner reticle silk (`story.md`) | built (quest + 20 % lag cut; Loom panel left out) |
 | 50 | Third robot | | built |
 | 52 | The master audit can be asked for | Trusted, 3 clean audits in a row | built (two-morning audit, Jig-3 beat, lab quest + bench button) |
-| 54 | Deep belt claims | the tether station repaired | built |
 | 56 | The intrinsic silk standard contract | master audit passed | built (lab quest + conservatory chain root) |
 | 58 | Fourth robot, and any after it | | built |
 | 60 | The Larder (design proposal: `docs/design/larder.md`) | | NEW |
-| 63 | Deep ice on the outer moons | the lift at depth 3 repaired | built |
 | 65 | Job board shows 5 jobs | | NEW |
 | 92 | A plaque for the wall: "HALFWAY THERE" | | built (cosmetic) |
 | 99 | Gold border on every certificate the lab prints; Odalys sends her mug | | built (cosmetic) |
