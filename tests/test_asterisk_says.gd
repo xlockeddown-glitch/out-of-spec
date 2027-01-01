@@ -294,6 +294,8 @@ func _guest_press(farm: GameStateScript, guest: Node) -> String:
 	var held := [MinigameSettings.mode(), FarmCommands.remote]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	# Every spot is out, as on an old save: a new farm has not been shown the game yet.
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	var problem := ""
