@@ -12,6 +12,8 @@ const SMALL: float = 0.55
 const TINY: float = 0.15
 ## How high a key has to be, in pixels of the screen.
 const KEY: float = 48.0
+## How high words have to be, in pixels of the screen.
+const WORDS: float = 12.0
 ## Never larger than this, however narrow the page is.
 const MOST: float = 2.6
 const EDGE: float = 12.0
@@ -23,7 +25,10 @@ const GROUP: StringName = &"phone_zoom_page"
 const OWN_FIT: StringName = &"phone_own_fit"
 ## A page with this meta has nothing behind it, so there is no key to close it.
 const NO_CLOSE: StringName = &"phone_no_close"
+## A page with this meta belongs to play: it keeps to the right, so the middle of the world stays in view.
+const AT_RIGHT: StringName = &"phone_at_right"
 const OLD_KEY: StringName = &"phone_zoom_key"
+const OLD_WORDS: StringName = &"phone_zoom_words"
 const OLD_PLACE: StringName = &"phone_zoom_place"
 ## Keys a page places by hand, or keeps tall on a page that sizes itself. See `tall`.
 const TALL_KEYS: StringName = &"phone_tall_key"
@@ -133,6 +138,7 @@ func _stretch_keys() -> void:
 			if page != null and page.size.y >= high:
 				y = minf(y, page.size.y - high)
 			key.position = Vector2(key.get_meta(SMALL_X, old[2].x), y)
+		_enlarge(key, ceili(WORDS / (pixels() * scaled)))
 
 
 func _shorten_keys() -> void:
@@ -145,6 +151,7 @@ func _shorten_keys() -> void:
 		var key := node as Control
 		var old: Array = key.get_meta(OLD_TALL)
 		key.remove_meta(OLD_TALL)
+		_give_back_words(key)
 		key.custom_minimum_size.y = old[0]
 		if not key.get_parent() is Container:
 			key.size.y = old[1]
@@ -166,7 +173,8 @@ func _still_open() -> bool:
 
 ## Every page that is not hidden. Many are made once and only shown when they are needed.
 func _pages() -> Array[Node]:
-	return (get_tree().get_nodes_in_group(QuestsUI.MODAL_GROUP) + get_tree().get_nodes_in_group(GROUP)).filter(func(it: Node) -> bool:
+	# Of two on the same layer the last is taken, and that has to be the one over the game.
+	return (get_tree().get_nodes_in_group(GROUP) + get_tree().get_nodes_in_group(QuestsUI.MODAL_GROUP)).filter(func(it: Node) -> bool:
 		if it is CanvasItem:
 			return (it as CanvasItem).is_visible_in_tree()
 		return not it is CanvasLayer or (it as CanvasLayer).visible)
@@ -207,6 +215,7 @@ func _look(pages: Array[Node]) -> void:
 	if _on:
 		layer = top + 1
 		_grow_keys()
+		_grow_words()
 
 
 ## The largest panel of a page that does not fill the screen. Null when the page has none, or
@@ -269,14 +278,62 @@ static func host_of(panel: Control, page: Node) -> Control:
 
 func _grow_keys() -> void:
 	var least: float = ceilf(KEY / (pixels() * _zoom()))
-	for node: Node in _panel.find_children("*", "BaseButton", true, false):
-		var key := node as BaseButton
+	for node: Node in _panel.find_children("*", "Control", true, false):
+		var key := node as Control
+		if not (key is BaseButton or key is Slider or key is LineEdit):
+			continue
 		# One with a place of its own is part of a picture.
 		if not key.get_parent() is Container or key.custom_minimum_size.y >= least:
 			continue
 		if not key.has_meta(OLD_KEY):
 			key.set_meta(OLD_KEY, key.custom_minimum_size.y)
 		key.custom_minimum_size.y = least
+
+
+## A wide page is not made much larger, so its smallest words are given a larger letter. One with a
+## place of its own keeps its size: there may be no room around it.
+func _grow_words() -> void:
+	var least: int = ceili(WORDS / (pixels() * _zoom()))
+	for node: Node in _panel.find_children("*", "Control", true, false):
+		if node.get_parent() is Container:
+			_enlarge(node as Control, least)
+
+
+## Only ever larger than the page made them, and smaller again when the page itself is made larger.
+static func _enlarge(it: Control, least: int) -> void:
+	for part: StringName in _word_parts(it):
+		var now: int = it.get_theme_font_size(part)
+		var old: Dictionary = it.get_meta(OLD_WORDS, {})
+		if not old.has(part) or now != old[part].given:
+			if now >= least:
+				continue
+			old[part] = { "own": now if it.has_theme_font_size_override(part) else 0, "size": now, "given": now }
+			it.set_meta(OLD_WORDS, old)
+		var next: int = maxi(least, old[part].size)
+		if next != now:
+			old[part].given = next
+			it.add_theme_font_size_override(part, next)
+
+
+static func _give_back_words(it: Control) -> void:
+	var old: Dictionary = it.get_meta(OLD_WORDS, {})
+	for part: StringName in old:
+		if it.get_theme_font_size(part) != old[part].given:
+			continue  # the page has given it another size since
+		if old[part].own > 0:
+			it.add_theme_font_size_override(part, old[part].own)
+		else:
+			it.remove_theme_font_size_override(part)
+	if not old.is_empty():
+		it.remove_meta(OLD_WORDS)
+
+
+static func _word_parts(it: Control) -> Array[StringName]:
+	if it is Label or it is Button or it is LineEdit or it is TextEdit:
+		return [&"font_size"]
+	if it is RichTextLabel:
+		return [&"normal_font_size", &"bold_font_size", &"italics_font_size", &"bold_italics_font_size"]
+	return []
 
 
 func _zoom() -> float:
@@ -298,6 +355,8 @@ func _place() -> void:
 	_down = clampf(_down, 0.0, over)
 	var left: float = room.x - (side + EDGE if over > 0.0 else 0.0)
 	var corner := Vector2((left - inside.size.x * zoom) / 2.0, EDGE - _down if over > 0.0 else (room.y - tall) / 2.0)
+	if _host.has_meta(AT_RIGHT):
+		corner.x = left - inside.size.x * zoom - EDGE
 	_host.scale = Vector2.ONE * zoom
 	get_tree().root.oversampling_override = pixels() * zoom  # or the letters are blurred
 	_host.global_position = corner - inside.position * zoom
@@ -354,10 +413,11 @@ func _let_go() -> void:
 		get_tree().root.oversampling_override = 0.0
 	if is_instance_valid(_host):
 		_host.scale = Vector2.ONE
-		for node: Node in _host.find_children("*", "BaseButton", true, false):
+		for node: Node in _host.find_children("*", "Control", true, false):
 			if node.has_meta(OLD_KEY):
 				(node as Control).custom_minimum_size.y = node.get_meta(OLD_KEY)
 				node.remove_meta(OLD_KEY)
+			_give_back_words(node as Control)
 		# The offsets and not the position: the window may have another size by now.
 		if _host.has_meta(OLD_PLACE):
 			var old: Array = _host.get_meta(OLD_PLACE)
