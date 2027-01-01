@@ -484,6 +484,8 @@ var last_molts: Dictionary = {}
 ## The caught tarantulas, each in a tank of its own beside the main terrarium.
 ## Species id (String) -> { molt_progress, molt_stage, exuvia_until_day }.
 var enclosures: Dictionary = {}
+## What the tanks showed when _tick_enclosures() last told of them. Empty while none is webbing.
+var _tanks_told: Array = []
 ## Shared loose stock by substrate id, and the bed in each tank ("main" or caught species id).
 var substrate_stock: Dictionary = {}
 var tank_substrates: Dictionary = {}
@@ -2623,6 +2625,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"_tanks_told",
 	"bunting_caller", "bunting_welcome_seen",
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
 	"gnat_jars", "kite_air", "seesaw", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
@@ -6670,7 +6673,7 @@ func _take_guest_record(player_id: String, record: Dictionary) -> void:
 	var rewards: Dictionary = {}
 	for quest: Dictionary in QuestEngine.quests():
 		# A daily ask and its certificate stay on their farm: a record names none.
-		if QuestEngine.data_problem(quest) == "" and not QuestEngine.is_daily(quest):
+		if QuestEngine.is_sound(quest) and not QuestEngine.is_daily(quest):
 			rewards[str(quest["id"])] = quest.get("rewards", {})
 	var quests_moved: bool = false
 	var certificates_moved: bool = false
@@ -7551,7 +7554,7 @@ func give_skill_xp(skill: String, gained: int, player_id: String) -> void:
 func skip_first(quest_id: String, player_id: String) -> String:
 	var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, quest_id, QuestEngine.SECTION)
 	var entry: Dictionary = player_quest_state.get(player_id, {}).get(quest_id, {})
-	if FarmCommands.guest or quest.get("kind") != "first" or QuestEngine.data_problem(quest) != "" \
+	if FarmCommands.guest or quest.get("kind") != "first" or not QuestEngine.is_sound(quest) \
 			or entry.get("done") != -1 or not entry.steps_done.is_empty():
 		return "That card is no longer open."
 	entry.done = entry.accepted
@@ -18437,6 +18440,8 @@ func enclosure_text(species_id: String) -> String:
 	return line + bed
 
 
+## The webbing moves every frame. enclosures_changed comes only when a tank shows something new: its line
+## on the phone (the whole percent, why it waits, its bed), a thread of its web, or a spool ready to take.
 func _tick_enclosures(delta_days: float) -> void:
 	var webbed: bool = false
 	for id: String in enclosures:
@@ -18446,6 +18451,13 @@ func _tick_enclosures(delta_days: float) -> void:
 		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days * SpiderCare.pace(self, id) / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
 		webbed = true
+	var shows: Array = []
+	if webbed:
+		for id: String in enclosures:
+			shows.append([enclosure_text(id), TankSilk.spun(enclosures[id]["molt_progress"]), enclosures[id]["molt_stage"]])
+	if shows == _tanks_told:
+		return
+	_tanks_told = shows
 	if webbed:
 		enclosures_changed.emit()
 
