@@ -132,8 +132,8 @@ static func line(key: String, more: Dictionary = {}) -> String:
 	var d := tune()
 	return words.format(more).format({"bricks": SP811.integer(count()), "drawn": SP811.integer(d.drawn_mm),
 		"drawn_row": SP811.number(drawn_row(), 0), "typical_row": SP811.number(typical_row(), 0),
-		"typical": SP811.number(d.drawn_mm + d.typical / 10.0, 1), "give": SP811.number(give_mm(), 1),
-		"most": SP811.number(most_mm(), 0), "usual": SP811.number(usual_mm(), 1), "root": SP811.number(sqrt(count()), 1),
+		"give": SP811.number(give_mm(), 1),
+		"most": SP811.number(most_mm(), 0), "usual": SP811.number(usual_mm(), 1),
 		"own": SP811.number(length_mm(sizes("own")), 1),
 		"gap_mixed": SP811.integer(d.gap_mm.mixed), "gap_longest": SP811.integer(d.gap_mm.longest)})
 
@@ -226,9 +226,9 @@ func step(_farm: Node, row: Dictionary, task: String) -> Dictionary:
 	if task == "talk":
 		row.stage = "asked"
 		return {"row": row, "line": line("thanks")}
-	row.found |= 1 << next_bit(row.found)
+	row.found |= 1 << maxi(next_bit(row.found), 0)
 	var bricks := lying(row)
-	if row.found & ALL == ALL:
+	if bricks.size() >= count() or row.found & ALL == ALL:
 		row.stage = "laid"
 		row.found = 0
 	return {"row": row, "line": line("so_far", {"count": SP811.integer(bricks.size()),
@@ -287,14 +287,11 @@ static func card(row: Dictionary, with_lintel: bool = true) -> Dictionary:
 			page.action = &"side_step"
 			page.choices["talk"] = line("ask")
 		"asked":
-			page.lines = [line("asked")]
-			for nth: int in FIVE:
-				if row.found & (1 << nth):
-					page.lines.append(measured(nth))
 			if row.found & ALL == ALL:
-				page.lines = [line("asked"), line("question_asked")]
+				page.lines = [line("question_asked")]
 				page.unit = "mm"
 			else:
+				page.lines = [line("asked")]
 				page.action = &"side_read"
 				page.choices[next_bit(row.found)] = line("measure")
 		"predicted":
@@ -313,24 +310,20 @@ static func card(row: Dictionary, with_lintel: bool = true) -> Dictionary:
 			page.lines = [line("end_" + row.pick)] if with_lintel else [line("sorted")]
 	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	if page.cost and row.found & HINT:
-		page.explanation = hint(row.stage, row.value)
-		page.lines.append(page.explanation)
+		page.notice = hint(row.stage, row.value)
 	return page
 
 
 static func _worst(page: Dictionary, row: Dictionary) -> void:
-	for nth: int in FIVE:
-		if row.found & (1 << nth):
-			page.lines.append(row_line(nth))
 	if row.found & ALL == ALL:
-		page.lines = page.lines.slice(2)
-		page.lines.append(line("question_worst"))
+		var off: Array = [sizes("own"), sizes(2), sizes(3), sizes(4)].map(func(bricks: Array[int]) -> String:
+			return SP811.number(absf(length_mm(bricks) - typical_row()), 1))
+		page.lines = [line("mixed_rows", {"off": ", ".join(off.slice(0, -1)), "last": off[-1]}), line("question_worst")]
 		page.action = &"side_answer"
 		for mm: float in [most_mm(), give_mm(), usual_mm()]:
 			page.choices[mm] = line("about", {"mm": SP811.number(mm, 1)})
 		return
-	if page.lines.is_empty():
-		page.lines = [line("worst")]
+	page.lines = [line("dots" if row.found & ALL else "worst")]
 	page.action = &"side_read"
 	for nth: int in 2:
 		if not row.found & (1 << nth):
@@ -344,11 +337,9 @@ static func _worst(page: Dictionary, row: Dictionary) -> void:
 class Drawing extends Control:
 	var row: Dictionary = {}
 
-	func _ready() -> void:
-		custom_minimum_size.y = 128
-
 	func show_row(now: Dictionary) -> void:
 		row = now.duplicate()
+		custom_minimum_size.y = 112 if row.stage == "asked" else 90
 		queue_redraw()
 
 	func _draw() -> void:
@@ -370,15 +361,15 @@ class Drawing extends Control:
 			face.set_corner_radius_all(5)
 			draw_style_box(face, box)
 			if known:
-				draw_string(ScopeTheme.body_font(), Vector2(8 + size.x * 0.68, box.end.y - 3),
-					SP811.number(BrickRowQuest.tune().drawn_mm + bricks[nth] / 10.0, 1) + " mm", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ScopeTheme.INK)
+				draw_string(ScopeTheme.body_font(), Vector2(8 + size.x * 0.68, box.end.y + 1),
+					SP811.number(BrickRowQuest.tune().drawn_mm + bricks[nth] / 10.0, 1) + " mm", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ScopeTheme.INK)
 		draw_dashed_line(Vector2(8 + drawn, 0), Vector2(8 + drawn, size.y), ScopeTheme.INK, 2, 6)
 
 	func _at(mm: float) -> float:
 		return 24 + (mm + 4) / 16.0 * (size.x - 48)
 
 	func _dial() -> void:
-		var base: float = 78
+		var base: float = 50
 		draw_line(Vector2(_at(-4), base), Vector2(_at(12), base), ScopeTheme.INK, 3)
 		for mm: int in range(-4, 13):
 			var up: float = 14 if mm % 4 == 0 else 7
@@ -411,7 +402,7 @@ class Page extends SideCardUI:
 			left.add_child(drawing)
 			_lines.reparent(left)
 		drawing.show_row(GameState.side_state[quest])
-		drawing.visible = GameState.side_state[quest].stage not in ["", "predicted", "kept"]
+		drawing.visible = GameState.side_state[quest].stage in ["asked", "worst", "likely"]
 		_actions.visible = _actions.get_child_count() > 0
 		if _shell.note.text in _said:
 			_shell.note.text = ""

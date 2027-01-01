@@ -43,6 +43,7 @@ static func build(room: Node3D, scene: WalkAreaScene) -> BrickRow:
 	row._needle.add_child(_part(art, "Hand"))
 	row._marks = MeshInstance3D.new()
 	row._marks.name = "Dots"
+	row._marks.mesh = ArrayMesh.new()
 	row.add_child(row._marks)
 	row._show(false)
 	GameState.side_changed.connect(row.refresh)
@@ -136,7 +137,7 @@ func _mark() -> void:
 		before.append(over)
 		var at: float = deg_to_rad(way(over))
 		art.ball(Vector3(0.16, 0.16, 0.1), Art.size_tint(over / Q.count() * 10.0), Vector3(sin(at), cos(at), 0) * (1.0 + near * 0.17) + Vector3.BACK * 0.1, Vector3.ZERO, 8)
-	_marks.mesh = art.mesh() if not _dots.is_empty() else null
+	_marks.mesh = art.mesh() if not _dots.is_empty() else ArrayMesh.new()
 
 
 ## After the quest the row stays, with flags over it and a sign with the length that Lintel builds with.
@@ -168,7 +169,6 @@ static func scenery(art: Art) -> void:
 	for n: int in 5:
 		art.brick(Vector3(START.x + (n + 0.5) * long / 5.0, 0.38, START.z), Art.shade(Art.CREAM.darkened(0.1), n, 3, 0.04), 0.0, Vector3(long / 5.0, 0.14, 0.74), false)
 	art.brick(START + Vector3(-0.13, -0.14, 0), Art.PLUM, 90.0, Vector3(0.74, 0.56, 0.24), true)
-	art.stack(Vector3(-5.1, 0, 8.72), Art.CREAM, 14.0)
 	for step: int in 3:
 		art.brick(Vector3(DIAL.x, step * 0.24, DIAL.z - 0.1), Art.shade(Art.SAGE, step, 5), 45.0, Vector3(0.8 - step * 0.12, 0.24, 0.44), false)
 	art.frame = RoundKit.pose(DIAL, FACING)

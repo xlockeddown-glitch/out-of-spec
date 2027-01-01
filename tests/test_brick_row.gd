@@ -127,7 +127,7 @@ func test_wrong_answers_explain_and_cost_once() -> String:
 				var reply: Dictionary = farm.side_answer(ID, value)
 				var hint := Q.line(question[1][value])
 				var again: Dictionary = farm.side_answer(ID, value)
-				if reply.ok or again.ok or reply.line != hint or again.line != hint or hint not in Q.card(farm.side_state[ID], false).lines \
+				if reply.ok or again.ok or reply.line != hint or again.line != hint or hint != Q.card(farm.side_state[ID], false).get("notice", "") \
 						or not is_equal_approx(GameClock.elapsed_days - time, SideCase.WRONG_DAYS):
 					return "%s got '%s', then '%s'." % [value, reply.line, again.line]
 		return _go(farm, ROUTE.size(), done))
@@ -287,7 +287,8 @@ func _in_town(dim: Vector2i, body: Callable) -> String:
 
 
 func _use(town: WalkAreaScene, spot: String) -> void:
-	_stand(GameState, HOST)
+	town.walker.global_position = town.area.cell_to_world(H.CELLS[spot])
+	await keys._physics()
 	town._interactions["hairbreadth:" + spot][0].call()
 	await keys._frames()
 
@@ -380,6 +381,6 @@ func test_the_row_and_the_dial_agree() -> String:
 				if not brick.visible or not brick.position.is_equal_approx(BrickRow.place(n)) or brick.mesh != BrickRow._mesh(Q.sizes(row)[n]):
 					return "Brick %d of row %d is at %s." % [n, row, brick.position]
 			var turned: float = -rad_to_deg((bench._needle.get_node(^"Hand") as Node3D).rotation.z)
-			if absf(turned - (Q.length_mm(Q.sizes(row)) - 5004.0) * BrickRow.TURN) > 0.1 or bench._dots.size() != 2 or bench._marks.mesh == null:
+			if absf(turned - (Q.length_mm(Q.sizes(row)) - 5004.0) * BrickRow.TURN) > 0.1 or bench._dots.size() != 2 or bench._marks.mesh.get_surface_count() == 0:
 				return "Row %d turned the needle %s degrees." % [row, turned]
 		return "")
