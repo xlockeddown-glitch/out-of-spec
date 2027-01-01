@@ -283,7 +283,7 @@ static func card(row: Dictionary) -> Dictionary:
 			page.lines = [line("says", with), line("question_divide")]
 			page.unit = line("unit")
 		"why":
-			page.lines = [line("one_is", with), line("question_why", with)]
+			page.lines = [line("one_is", with), line("question_why")]
 		"heavy":
 			page.lines = [line("shared"), line("bruno"), line("counted" if row.found & HELP else "together")]
 		"both":
