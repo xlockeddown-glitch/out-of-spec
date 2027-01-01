@@ -419,12 +419,12 @@ func test_pad_tether_passes_the_panel() -> String:
 		for focused: Button in [ui.keys.keep, ui.keys.take]:
 			focused.grab_focus()
 			var before := PhobosWalker.tethered
-			_pad(JOY_BUTTON_DPAD_LEFT)
+			_pad(JOY_BUTTON_X)
 			if PhobosWalker.tethered == before or not focused.has_focus() or ui._picked:
 				PhobosWalker.tethered = was
-				return "D-pad left didn't just toggle the tether."
+				return "X didn't just toggle the tether."
 		PhobosWalker.tethered = was
-		for button: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP]:
+		for button: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP]:
 			var held: Control = ui.get_viewport().gui_get_focus_owner()
 			_pad(button)
 			if ui.get_viewport().gui_get_focus_owner() == held:

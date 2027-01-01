@@ -4294,6 +4294,14 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - **The multi-source calibrator is for electrical jobs only.** The temperature jobs on the board are thermometers that need heat at the probe, and the calibrator can't give that.
 - **A new customer has a sure place on the board** at that lab level and the next one, until the lab has done the job once. This counts only on days when the lab could take the job, so a missing standard never blocks a place.
 
+## 2027-01-01 - The moons, Hullabaloo and the Belt claim with a controller (slice 1221)
+
+- **The left stick only walks.** In the moon hubs and Hullabaloo it used to step the selection as well, so walking up to a person changed what A would use. The dome keeps its stick, because nobody walks there with it.
+- **A uses the nearest thing in reach**, with the usual prompt. The D-pad can still select something farther away. Walking lets go of that selection. The mouse pointer has no say while the controller is in use. The keyboard and mouse work as before.
+- **The tether is on X.** It was on D-pad left, which then could not select. X digs on the farm and in the Basalt Tunnels and does nothing on a moon, so no moon button had to move. Holding D-pad left for the tether was the other choice, but a button that does two things depending on how long it is held is harder to explain. The D-pad is now refused for the tether in the key settings, and a saved D-pad button for it goes back to X. If a player had put another action on X that can't share with the tether, that one change goes back to its default.
+- **The Belt claim and the Moon's cave had no controller selection or prompt at all.** They have both now. At the claim A never pushes off by itself: the D-pad chooses the grip and A pushes off toward it. What is at the grip in hand, such as the hatch or ore, is used with A alone.
+- **A hard push reads the run button** (Shift or L3), not the Shift key. The lines name the button of the device in use.
+
 ## 2027-01-01 - The first certificates run out one at a time (slice 1140)
 
 - On a new farm the certificates of the rotary table, the gravimetric kit and the humidity generator run out on days 20, 25 and 30, which are pod days (`first_due_day` in `data/sensor_drift_config.json` [PLACEHOLDER]). Before, all three ran out on day 30. Every later certificate lasts the usual 30 days.

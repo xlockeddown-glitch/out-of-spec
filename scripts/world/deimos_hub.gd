@@ -254,12 +254,16 @@ func _update_verb_prompt(pick: Clickable) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and _case_in_reach() \
+	if not _from_pad(event) and event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null and _case_in_reach() \
 			and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_open_case()
 		return
 	super(event)
+
+
+func _only_pick() -> Clickable:
+	return camp_click if _hint_asleep else null
 
 
 func _prop_family() -> StringName:

@@ -266,6 +266,10 @@ func _nearby_pick() -> Clickable:
 	return pick if pick != null else super()
 
 
+func _only_pick() -> Clickable:
+	return mouse.pick() if mouse != null and mouse.stage == MoonMouse.Stage.PLAY else null
+
+
 ## The ground has no inside to be in: whoever a slow frame or a friend's landing put under it is on it again.
 func _physics_process(_delta: float) -> void:
 	var at: Vector3 = walker.global_position
