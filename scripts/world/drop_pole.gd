@@ -30,7 +30,7 @@ func _ready() -> void:
 	add_child(_pole)
 	RoundKit.node(_pole, "Bells", "drop_pole", _build_pole)
 	RoundKit.node(_pole, "Sheet", "drop_sheet", _build_sheet, Vector3(ARM, Bed114Quest.tune().bells + 0.1, 0))
-	_pole.add_child(TunnelLook.label(Bed114Quest.line("sign"), Vector3(0, 2.6, 0), LavaHubProps.CYAN))
+	_pole.add_child(TunnelLook.label(Bed114Quest.line("sign"), Vector3(0, Bed114Quest.tune().bells + 1.3, 0), LavaHubProps.CYAN))
 	var rope := Node3D.new()
 	rope.name = "OnTheLine"
 	rope.position = ClaimPatch.ground(GroundfallCamp.LINE_AT)
