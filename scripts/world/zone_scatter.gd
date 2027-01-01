@@ -484,7 +484,7 @@ static func belt_keep_clear(world_seed: int) -> Dictionary[Vector2i, bool]:
 	var out_at: Vector3 = BeltHub.BELT_SPOTS["Hatch"] + PhobosHub.HATCH_ARRIVE_OFFSET
 	_add_belt_circle(clear, cells, Vector2(out_at.x, out_at.z), BELT_SITE_CLEAR_M)
 	var spots: Array = BeltHub.BELT_SPOTS.values()
-	spots.append(Camp.position(BeltDepth.ZONE))
+	spots.append_array([Camp.position(BeltDepth.ZONE), BeltHub.RACK_AT])
 	for spot: Vector3 in spots:
 		var at := Vector2(spot.x, spot.z)
 		_add_belt_circle(clear, cells, at, BELT_SITE_CLEAR_M)

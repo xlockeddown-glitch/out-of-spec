@@ -134,6 +134,7 @@ const DATA_FILES: Dictionary = {
 	&"brick_town": "res://data/brick_town.json",
 	&"loudest": "res://data/loudest.json",
 	&"honesty_tin": "res://data/honesty_tin.json",
+	&"drift_finds": "res://data/drift_finds.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.

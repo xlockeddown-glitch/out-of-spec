@@ -543,6 +543,7 @@ const ROWS: Array[Dictionary] = [
 		"reason": "The old station log is on Phobos.", "args": [], "actions": [&"read_station_log"]},
 	{"site": "phobos find", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"take_phobos_find"]},
 	{"site": "moon animal", "checks": ["place"], "args": [], "actions": [&"meet_moon_animal"]},
+	{"site": "drifting lump", "checks": ["place"], "args": [], "actions": [&"grab_drifter"]},
 	{"site": "rover boarding", "checks": ["far"], "actions": {
 		&"get_out_of_rover": [2.0, 0.0], &"get_into_rover": [], &"ride_rover": [Farm.ROVER],
 		&"hop_off_rover": [2.0, 0.0],
@@ -987,6 +988,11 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			args.assign(["snow_weasel", day, 0, MoonMeetings.plan(SEED, "snow_weasel", day, 0).answer])
 			farm.shuttle_trips[GUEST] = {"moon": correct_place, "ends_at": day + 3.0, "expedition": true}
 			reason = DataManager.get_value(&"animals", "meetings/closer")
+		"drifting lump":
+			correct_place = Shuttle.BELT
+			args.assign(["asteroid_belt:0", GameClock.get_day_index()])
+			farm.shuttle_trips[GUEST] = {"moon": correct_place, "ends_at": GameClock.get_day_index() + 3.0, "expedition": true}
+			reason = DriftFinds.word("closer")
 		"phobos find":
 			correct_place = Shuttle.PHOBOS
 			var day: int = GameClock.get_day_index()
