@@ -287,6 +287,9 @@ func local_refusal(action: StringName, arguments: Array = []) -> String:
 		return "Not connected to the host."
 	if CaveJobs.is_action(action, "cancel") or action in [&"stop_pitch", &"stop_kite", &"hut_leave", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"pole_cancel", &"fish_cancel", &"mine_cancel", &"marble_cancel", &"cook_cancel", &"snow_cancel", &"mug_cancel", &"egg_cancel", &"frost_cancel", &"core_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"knock_cancel", &"shape_cancel", &"forage_cancel", &"tame_step", &"tame_cancel"]:
 		return ""
+	# Closing a lab visit puts the clipboard down, also while the answer that brings it is on its way.
+	if action == &"lab_visit_step" and arguments[0] == "leave":
+		return ""
 	# A second press before the answer must not act twice.
 	if _waiting_side.has(_side_key(action, arguments)) if action in SIDE_ACTIONS else _waiting:
 		return WAITING_TEXT

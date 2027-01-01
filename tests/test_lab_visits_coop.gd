@@ -207,6 +207,23 @@ func test_a_player_who_leaves_holds_nobody_up() -> String:
 		return "" if _step(_host_end, "sign", farm.lab_visits.open.rev).done else "One player can finish what two began.")
 
 
+func test_leaving_before_the_answer_still_puts_the_clipboard_down() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var wrong: String = _ready_room(farm, guest)
+		if wrong != "":
+			return wrong
+		var held: bool = FarmCommands.guest
+		FarmCommands.guest = true
+		var took: Array = _send(guest, &"lab_visit_step", ["take", 1, 0, "left"])
+		var left: Array = _send(guest, &"lab_visit_step", ["leave", 1, 0, ""])
+		FarmCommands.guest = held
+		if not took.is_empty() or not left.is_empty():
+			return "Setup: both are on their way: %s, %s" % [took, left]
+		if not _both(func() -> bool: return not took.is_empty() and not left.is_empty()):
+			return "No answer: %s, %s" % [took, left]
+		return "" if took[0].ok and left[0].ok and farm.lab_visits.open.hold.left == "" else "The clipboard is free again: %s, %s, %s" % [took, left, farm.lab_visits.open.hold])
+
+
 func test_a_partner_who_leaves_after_one_name_ends_the_wait() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var wrong: String = _ready_room(farm, guest)

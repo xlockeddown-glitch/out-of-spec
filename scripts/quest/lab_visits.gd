@@ -326,7 +326,7 @@ static func answer(world_seed: int, visit: Dictionary) -> Dictionary:
 		if got == "false":
 			extra = line("fine")
 			if visit.marks[i] == "sticker" and unit.soon:
-				extra = line("soon").format({ "due": SP811.integer(unit.sticker.due) })
+				extra = line("soon").format({ "due": SP811.integer(unit.sticker.due), "today": SP811.integer(visit.day) })
 			elif visit.marks[i] == "book" and unit.struck:
 				extra = line("struck")
 		rows.append({ "unit": i, "verdict": got, "fact": fact(unit, visit.day), "says": says.get(unit.fault, ""), "extra": extra })

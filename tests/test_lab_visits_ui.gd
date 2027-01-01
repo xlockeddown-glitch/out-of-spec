@@ -7,6 +7,9 @@ const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd"
 const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(844, 390)]
 const FRIEND: String = "friend"
 
+## Lets go of the answer a slow host is holding back.
+signal answer_comes
+
 var _problems: Array[String] = []
 var _page: LabVisitUI
 var _shots: String = ""
@@ -279,6 +282,133 @@ func test_closing_puts_the_clipboard_down_and_keeps_the_marks() -> String:
 		if not LabVisitUI.open_for(root, BurrowEnd.ID) or LabVisitUI.open_for(root, "phobos") and root.get_tree().get_nodes_in_group(LabVisitUI.GROUP).size() > 1:
 			_problems.append("It opens again, once.")
 		_page = root.get_tree().get_first_node_in_group(LabVisitUI.GROUP))
+
+
+## This page is a guest's. The host does `slow` at once, but its answer waits for answer_comes.
+func _as_guest(slow: String, sent: Array) -> void:
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+		sent.append([action, args])
+		if action != &"lab_visit_step":
+			return ""
+		var answer: Dictionary = _on_the_host(args, GameState.local_player_id)
+		if args[0] == slow:
+			await answer_comes
+		return answer
+
+
+## The host's own book only changes on the host.
+func _on_the_host(args: Array, who: String) -> Dictionary:
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = false
+	var answer: Dictionary = GameState.lab_visit_step(args[0], args[1], args[2], args[3], who)
+	FarmCommands.guest = held
+	return answer
+
+
+func _as_host() -> void:
+	FarmCommands.remote = Callable()
+	FarmCommands.guest = false
+
+
+## A guest who closes the page before the host's answer is there doesn't keep the clipboard.
+func test_a_guest_who_closes_while_the_answer_is_on_its_way_keeps_no_clipboard() -> String:
+	_shots = ""
+	var was_remote: Callable = FarmCommands.remote
+	var wrong: String = await _at(BurrowEnd.ID, SIZES[0], func(root: Window) -> void:
+		var sent: Array = []
+		_as_guest("take", sent)
+		await _hit(root, "take_left", "keyboard")
+		if GameState.lab_visits.open.hold.left != GameState.local_player_id or not _page._busy:
+			_problems.append("Setup: the host gave the clipboard, and the answer is on its way.")
+		if FarmCommands.local_refusal(&"lab_visit_step", ["take", 1, 0, "right"]) != FarmCommands.WAITING_TEXT:
+			_problems.append("Anything but leaving waits for the answer.")
+		_send(root, KEY_ESCAPE, JOY_BUTTON_B, "keyboard")
+		await _wait()
+		if is_instance_valid(_page):
+			_problems.append("The page closes.")
+		if sent.filter(func(row: Array) -> bool: return row[1][0] == "leave").size() != 1 or GameState.lab_visits.open.hold.left != "":
+			_problems.append("The host hears that the guest left: %s, %s" % [sent, GameState.lab_visits.open.hold])
+		answer_comes.emit()
+		await _wait()
+		if GameState.lab_visits.open.hold.left != "" or FarmCommands._waiting:
+			_problems.append("The late answer changes nothing.")
+		_as_host())
+	FarmCommands.remote = was_remote
+	FarmCommands.guest = false
+	return wrong
+
+
+## A list that changes after this player signed needs their name again, and the page says so: also
+## when the change comes before the answer to the signing.
+func test_a_changed_list_asks_for_the_name_again() -> String:
+	var was_remote: Callable = FarmCommands.remote
+	for dim: Vector2i in SIZES:
+		for slow: bool in [false, true]:
+			_shots = "" if slow else "changed_%d" % dim.x
+			var wrong: String = await _at(BurrowEnd.ID, dim, func(root: Window) -> void:
+				CoopSession.players.assign([GameState.local_player_id, FRIEND] as Array[String])
+				Rules.at_door(GameState, FRIEND)
+				CoopWalkers._heard_at[FRIEND] = Time.get_ticks_msec() + 600000
+				GameState.lab_visit_step("take", 1, 0, "right", FRIEND)
+				await _hit(root, "take_left", "keyboard")
+				var marks: Array[String] = Rules.best(GameState)
+				for i: int in LabVisits.UNITS:
+					GameState.lab_visit_step("mark", 1, i, marks[i], FRIEND if i >= 4 else GameState.local_player_id)
+				GameState.lab_visit_step("pair", 1, 0, LabVisits.NONE, FRIEND)
+				await _wait()
+				await _hit(root, "compare", "keyboard")
+				if slow:
+					_as_guest("sign", [])
+				await _hit(root, "sign", "keyboard")
+				if not slow and (_page._message.text != PlayerText.glue(LabVisits.line("signed_wait")) or not _page._find_key("sign").disabled):
+					_problems.append("Signed: %s" % _page._message.text)
+				_on_the_host(["mark", 1, 5, "use" if marks[5] != "use" else "book"], FRIEND)
+				if slow:
+					answer_comes.emit()
+				await _check("1again")
+				var again: String = LabVisitUI.ui("sign_again")
+				if _page._message.text != again or _page._find_key("sign").disabled:
+					_problems.append("The name is gone, so the page says to sign again: %s" % _page._message.text)
+				# The partner's name under the new list doesn't hide it, and neither does a look at one thing.
+				_on_the_host(["sign", 1, GameState.lab_visits.open.rev, ""], FRIEND)
+				await _wait()
+				await _hit(root, "unit_0", "keyboard")
+				_page._step_back()
+				await _wait()
+				if _page._message.text != again:
+					_problems.append("It still says so: %s" % _page._message.text)
+				if slow:
+					_as_host()
+				await _hit(root, "sign", "keyboard")
+				if _page.stage != "result":
+					_problems.append("Both names are on the same list now: %s" % [GameState.lab_visits.open])
+				CoopWalkers._heard_at.erase(FRIEND))
+			FarmCommands.remote = was_remote
+			FarmCommands.guest = false
+			if wrong != "":
+				return "%s, slow %s: %s" % [dim, slow, wrong]
+	return ""
+
+
+## A visit that runs past midnight keeps its own day, and no words on the page call that day today.
+func test_a_visit_over_midnight_shows_the_day_of_the_visit() -> String:
+	for dim: Vector2i in SIZES:
+		_shots = "midnight_%d" % dim.x
+		var days: float = GameClock.elapsed_days
+		var wrong: String = await _at(BurrowEnd.ID, dim, func(root: Window) -> void:
+			await _hit(root, "take_left", "keyboard")
+			var day: int = GameState.lab_visits.open.day
+			GameClock.elapsed_days += 1.0
+			GameState.lab_visits_changed.emit()
+			await _hit(root, "unit_0", "keyboard")
+			await _check("1unit")
+			if day != GameClock.get_day_index() - 1 or _page._today.text != "This visit is for Day %s" % SP811.integer(day):
+				_problems.append("Visit of day %d, today is %d: %s" % [day, GameClock.get_day_index(), _page._today.text]))
+		GameClock.elapsed_days = days
+		if wrong != "":
+			return wrong
+	return ""
 
 
 func test_nobody_asked_so_nothing_opens() -> String:

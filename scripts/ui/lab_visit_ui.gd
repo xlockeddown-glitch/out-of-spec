@@ -25,6 +25,10 @@ var _n: int = 0
 var _made: Dictionary = {}
 var _answer: Dictionary = {}
 var _said: String = ""
+## The list this player's name went under. -1 while there is none.
+var _signed_rev: int = -1
+## Somebody changed the list after that, so the name is gone and this player has to sign again.
+var _sign_again: bool = false
 var _busy: bool = false
 var _closing: bool = false
 var _back_to_lists: bool = false
@@ -319,7 +323,22 @@ func _changed() -> void:
 	_catch_up()
 	if stage != before:
 		_said = ""
+	_look_at_names()
 	refresh(stage != before)
+
+
+## "You signed" may not stay on the page once the host has taken the name off a changed list.
+func _look_at_names() -> void:
+	var visit: Dictionary = _visit()
+	if visit.is_empty():
+		return
+	if GameState.local_player_id in visit.signed:
+		_signed_rev = visit.rev
+		_sign_again = false
+	elif _signed_rev >= 0 and visit.rev != _signed_rev:
+		_signed_rev = -1
+		_sign_again = true
+		_said = ""
 
 
 # --- Drawing it -----------------------------------------------------------------------------------
@@ -595,14 +614,14 @@ func _two_lists() -> Array[VBoxContainer]:
 
 func _draw_lists(visit: Dictionary) -> void:
 	if _said == "":
-		_message.text = ui("both")
+		_message.text = ui("sign_again" if _sign_again else "both")
 	var lists: Array[VBoxContainer] = _two_lists()
 	for i: int in LabVisits.UNITS:
 		_unit_key(i, visit, lists[int(i >= LabVisits.HALF)], true)
 	var numbers: Button = _key("numbers", "%s: %s" % [ui("numbers"), _pair_words(visit)], _open_numbers, PaperTheme.HONEY)
 	_side.add_child(numbers)
 	var signed: bool = GameState.local_player_id in visit.signed
-	if not visit.signed.is_empty() and not signed:
+	if not visit.signed.is_empty() and not signed and not _sign_again:
 		_message.text = ui("partner_signed")
 	var why: String = ui("sign_wait") if visit.pair == "" else ui("sign_done") if signed else ""
 	var sign_key: Button = _foot("sign", ui("sign"), _sign, PaperTheme.GREEN, why, true)
@@ -748,6 +767,7 @@ func _after(fresh: bool) -> void:
 		return
 	var before: String = stage
 	_catch_up()
+	_look_at_names()
 	refresh(fresh or stage != before)
 
 
@@ -789,8 +809,11 @@ func _pair_picked() -> void:
 
 ## Signs the list as it reads on this page. When somebody changed it meanwhile the host says so.
 func _sign() -> void:
-	var ok: bool = await _ask("sign", int(_visit().get("rev", 0)))
+	var rev: int = _visit().get("rev", 0)
+	var ok: bool = await _ask("sign", rev)
 	if ok:
+		_signed_rev = rev
+		_sign_again = false
 		_clink.play()
 	_after(ok)
 

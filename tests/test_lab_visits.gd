@@ -150,6 +150,45 @@ func test_the_numbers_are_true() -> String:
 	return ""
 
 
+## A reference has to fit what is compared with it: a weight inside every scale's range and truer than
+## the scale, a thermometer or pressure gauge over the whole range of the others.
+func test_a_reference_fits_what_it_checks() -> String:
+	for place: Dictionary in LabVisits.places():
+		for reference: Dictionary in place.units.filter(func(unit: Dictionary) -> bool: return unit.get("ref", false)):
+			var checked: int = 0
+			for unit: Dictionary in place.units:
+				if unit.get("ref", false) or unit.unit != reference.unit:
+					continue
+				checked += 1
+				var one: bool = reference.lo == reference.hi
+				if one and (reference.lo < unit.lo or reference.hi > unit.hi) or not one and (reference.lo > unit.lo or reference.hi < unit.hi):
+					return "%s: %s can't check %s from %s to %s." % [place.id, reference.no, unit.no, unit.lo, unit.hi]
+				if reference.give * 3.0 > unit.give:
+					return "%s: %s is no truer than %s." % [place.id, reference.no, unit.no]
+			if checked == 0:
+				return "%s checks nothing." % reference.no
+	return ""
+
+
+## The host keeps the day of the visit, so no fact may call it today.
+func test_the_facts_name_the_day_of_the_visit() -> String:
+	for key: String in ["facts/expired", "facts/ahead", "lines/soon", "lines/ui/today"]:
+		var words: String = LabVisits.text(key)
+		if "his visit is for Day {" not in words or "oday is" in words:
+			return "%s: %s" % [key, words]
+	return ""
+
+
+## A player may make the whole visit alone, so nobody is thanked or asked as two.
+func test_the_hosts_of_a_visit_speak_to_one_or_two() -> String:
+	for place: Dictionary in LabVisits.places():
+		for key: String in ["phone", "phone_again", "close_all", "close_some", "close_none"]:
+			var words: String = str(place.get(key, "")).to_lower()
+			if "both" in words or "you two" in words or "two of you" in words:
+				return "%s %s: %s" % [place.id, key, words]
+	return ""
+
+
 func test_the_next_visit_brings_other_mistakes() -> String:
 	for place: Dictionary in LabVisits.places():
 		for world_seed: int in SEEDS:
