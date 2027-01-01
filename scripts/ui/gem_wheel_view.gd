@@ -406,12 +406,14 @@ func _gauge() -> void:
 	draw_arc(hub, SCALE_R, from, to, 48, DARK, 42, true)
 	draw_arc(hub, SCALE_R, from + 0.01, to - 0.01, 48, Color.WHITE, 37, true)
 	var font: Font = NotebookUI.hand_font()
+	var font_size: int = PhoneZoom.drawn(self, 19)
+	var grown: float = font_size / 19.0
 	for degree: int in range(ceili(low), floori(high) + 1):
 		var way := Vector2.from_angle(PI / 2.0 + deg_to_rad(degree))
 		var long: float = 17.0 if degree % 5 == 0 else 9.0
 		draw_line(hub + way * (SCALE_R + 18), hub + way * (SCALE_R + 18 - long), DARK, 2.4 if degree % 5 == 0 else 1.3, true)
 		if degree % 10 == 0:
-			draw_string(font, hub + way * (SCALE_R - 10) + Vector2(-12, 7), str(degree), HORIZONTAL_ALIGNMENT_CENTER, 24, 19, DARK)
+			draw_string(font, hub + way * (SCALE_R - 10) + Vector2(-12, 7) * grown, str(degree), HORIZONTAL_ALIGNMENT_CENTER, 24.0 * grown, font_size, DARK)
 	var arm := Vector2.from_angle(PI / 2.0 + _tilt())
 	var end: Vector2 = hub + arm * ARM
 	draw_line(hub, end, DARK, 15, true)
@@ -481,7 +483,7 @@ func _block() -> void:
 	draw_polyline(PackedVector2Array([foot, top, base, foot]), DARK, 3, true)
 	draw_line(foot + Vector2(12, -5), top + Vector2(2, 11), Color(Color.WHITE, 0.75), 3, true)
 	var words: String = "%s degrees" % SP811.number(int(GemCutting.numbers().block_tenths) / 10.0, 1)
-	draw_string(NotebookUI.hand_font(), foot + Vector2(-16, 27), words, HORIZONTAL_ALIGNMENT_CENTER, 180, 25, DARK)
+	draw_string(NotebookUI.hand_font(), foot + Vector2(-16, 27), words, HORIZONTAL_ALIGNMENT_CENTER, 180, PhoneZoom.drawn(self, 25), DARK)
 
 
 ## The gap between the arm and the block, many times larger.

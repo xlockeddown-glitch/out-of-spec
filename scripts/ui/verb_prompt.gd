@@ -126,6 +126,9 @@ func point_at(screen: Vector2, verb: String, action: StringName = &"interact", t
 		clear()
 		return false
 	set_words(verb, action, tail)
+	# A label measures its new letters only when it is next drawn, so after a small screen it is still too tall.
+	if size != get_combined_minimum_size():
+		reset_size()
 	visible = true
 	position = box_at(screen).position
 	_clear_labels_under()

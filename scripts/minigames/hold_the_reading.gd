@@ -54,7 +54,7 @@ const STEP_S: float = 1.0 / 60.0
 ## Rounding slack, so 0.05 s is three steps and not two and a carry.
 const STEP_SLACK_S: float = 0.000001
 ## Shown under the chart: what SKIP does at the bench.
-const SKIP_HINT: String = "Esc/Skip calibrates without the game."
+const SKIP_HINT: String = "%s/Skip calibrates without the game."
 ## How much of the run the chart's trace shows, in seconds.
 const TRACE_S: float = 4.0
 ## A friend at the bench: sits down at the first time, nods off, and wakes to one hold this long. Asleep, the reading nods
@@ -115,6 +115,8 @@ var _score: int = MinigameScore.SKIPPED
 ## Time given to advance() and not yet stepped.
 var _carry_s: float = 0.0
 var _last_usec: int = 0
+## The cancel key or pad button the hint names now.
+var _skip_key: String = "Esc"
 
 var _base_title: String = ""
 
@@ -211,6 +213,7 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	show()
 	_carry_s = 0.0
 	_last_usec = Time.get_ticks_usec()
+	_name_keys()
 	set_process(true)
 
 
@@ -262,6 +265,12 @@ func travel() -> float:
 	return _travel
 
 
+## The hint and the keys name the button of the device the player uses now.
+func _name_keys() -> void:
+	_skip_key = MinigameScore.name_skip_key(_hint_label, _skip_button, _skip_key)
+	MinigameScore.name_key(_hold_button, &"ui_accept")
+
+
 ## Real seconds, not the farm's: a faster or stopped farm clock (Engine.time_scale)
 ## must not move the game.
 func _process(_delta: float) -> void:
@@ -270,6 +279,7 @@ func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	advance(frame_step((now - _last_usec) / 1000000.0))
 	_last_usec = now
+	_name_keys()
 
 
 ## Moves the game on by `seconds`. Tests call it in place of frames. The game

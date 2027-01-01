@@ -652,3 +652,51 @@ func test_a_hold_is_bounded_when_the_scene_never_changes() -> String:
 	ZonePresence.hatch_hold_max_s = bound
 	_restore_scene_state(held)
 	return "" if after == 0 else "A hub report held past the bound must be sent (host depth %d)." % after
+
+
+## A hard push is on the run key: Shift, or L3 on a pad. The hints name the one in use.
+func test_the_hard_push_works_on_both_devices_and_the_hint_names_it() -> String:
+	var held: Dictionary = _scene_state()
+	var device: Array = [Controls.last_device, Controls.pad_present_override]
+	_arrive(GameState, GameState.local_player_id)
+	BeltClaim.local_depth = 1
+	var claim: BeltClaim = (load(BeltClaim.SCENE_PATH) as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(claim)
+	claim._seen_trip = true
+	var problem: String = ""
+	for pad: bool in [false, true]:
+		Controls.last_device = Controls.Device.PAD if pad else Controls.Device.KEY
+		Controls.pad_present_override = pad
+		claim._process(0.016)
+		var wanted: String = "Push off toward this grip. Hold %s for a hard push." % ("L3" if pad else "Shift")
+		if problem == "" and (claim._grips.size() != claim.drift.holds.size() or claim._grips[1].hint != wanted):
+			problem = "The grip says '%s'." % claim._grips[1].hint
+		var about: String = claim._idle_hint()
+		if problem == "" and ("D-pad and press A" in about and "the left stick" in about) != pad or ("Click" in about) == pad:
+			problem = "The claim's hint says '%s'." % about
+		var speeds: Array[float] = []
+		for hard: bool in [false, true]:
+			claim.drift.hold_on(0)
+			claim.drift.velocity = Vector3.ZERO
+			var press: InputEvent = InputEventJoypadButton.new() if pad else InputEventKey.new()
+			if pad:
+				press.button_index = JOY_BUTTON_LEFT_STICK
+			else:
+				press.physical_keycode = KEY_SHIFT
+				press.keycode = KEY_SHIFT
+			press.pressed = hard
+			Input.parse_input_event(press)
+			Input.flush_buffered_events()
+			claim._push_to(1)
+			speeds.append(claim.drift.velocity.length())
+			press = press.duplicate()
+			press.pressed = false
+			Input.parse_input_event(press)
+			Input.flush_buffered_events()
+		if problem == "" and (speeds[0] <= 0.0 or speeds[1] <= speeds[0]):
+			problem = "%s: the pushes are %s." % ["Pad" if pad else "Keys", speeds]
+	claim.free()
+	Controls.last_device = device[0]
+	Controls.pad_present_override = device[1]
+	_restore_scene_state(held)
+	return problem

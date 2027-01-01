@@ -153,7 +153,7 @@ class Bars extends Control:
 			var height := (size.y - 6) * light / GlowQuest.brightness()
 			draw_rect(Rect2(x + width * 0.16, size.y - height, width * 0.22, height), ScopeTheme.TEAL)
 			draw_string(ScopeTheme.body_font(), Vector2(x + width * 0.43, size.y - 6),
-				SP811.integer(light), HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(size.y * 0.43), ScopeTheme.INK)
+				SP811.integer(light), HORIZONTAL_ALIGNMENT_LEFT, -1, PhoneZoom.drawn(self, roundi(size.y * 0.43)), ScopeTheme.INK)
 			x += width
 			light >>= 1
 
