@@ -342,6 +342,8 @@ func targets() -> Array:
 	if id == BShift.ID:
 		for station: String in BShift.CELLS:
 			out.append(["b_shift", station, BShift.CELLS[station]])
+		out.append(["b_shift", "bird_switch", BirdWallQuest.SWITCH_CELL])
+		out.append(["b_shift", "bird_pipe", BirdWallQuest.PIPE_CELL])
 	if id == QuietHouse.ID:
 		for station: String in QuietHouse.CELLS:
 			out.append(["quiet_house", station, QuietHouse.CELLS[station]])

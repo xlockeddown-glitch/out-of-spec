@@ -99,19 +99,7 @@ func _make(called: String) -> Node3D:
 
 
 func pick() -> Clickable:
-	if stage != Stage.CHOOSE or looked >= 0:
-		return super()
-	if not is_free() or distance() > near_m:
-		return null
-	if Clickable.hovered in hole_clicks:
-		return Clickable.hovered
-	if Clickable.hovered != null:
-		return null
-	var best: Clickable = null
-	for hole: Clickable in hole_clicks:
-		if best == null or hole.position.distance_squared_to(hub.walker.position) < best.position.distance_squared_to(hub.walker.position):
-			best = hole
-	return best
+	return super() if stage != Stage.CHOOSE or looked >= 0 else nearest_click(hole_clicks)
 
 
 func arm() -> void:

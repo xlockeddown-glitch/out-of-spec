@@ -101,7 +101,7 @@ func _park_away(farm: GameStateScript, who: String = HOST) -> void:
 
 ## Completes the slice 62-63 `larder` quest up to stage 5 (released on today's day).
 func _release_larder(farm: GameStateScript, commands: Node) -> String:
-	farm.lab_xp = farm.xp_for_level(60)
+	farm.lab_xp = farm.xp_for_level(56)
 	farm.update_quests()
 	for i: int in GameState.LARDER_COLONY_SIZE:
 		farm._add_spool(SPECIES, false)

@@ -46,6 +46,8 @@ const SIGN_BOARD: String = "NOTICE BOARD"
 const SIGN_DESK: String = "RESEARCH DESK"
 const SIGN_HATCH: String = "SERVICE TUNNEL"
 const SIGN_SLAB: String = "PRACTICE SLAB"
+const SIGN_LAB: String = "INSTRUMENT ROOM"
+const LAB_DOOR := Vector3(2.0, 1.4, -10.45)
 const VERB_CAMP: String = "Camp"
 const VERB_SLEEP: String = "Sleep"
 const VERB_GET_UP: String = "Get up"
@@ -58,6 +60,13 @@ const SPOTS: Dictionary[String, Vector3] = {
 	"Hatch": Vector3(14.0, 0.0, -2.0),
 	"Desk": Vector3(5.0, 0.0, -4.5),
 }
+## The animal one meets at each of those two stations, and where.
+const ANIMALS_AT: Dictionary[String, Vector3] = {
+	Shuttle.PHOBOS: Vector3(7.8, 0, 7.8),
+	Shuttle.DEIMOS: Vector3(-2.5, 0, 13.0),
+}
+## No stones this close to it [PLACEHOLDER].
+const ANIMAL_ROOM_M: float = 3.0
 
 var walker: PhobosWalker
 var camera: IsoCamera
@@ -67,6 +76,7 @@ var board_click: Clickable
 var hatch_click: Clickable
 var rope_click: Clickable
 var slab_click: Clickable
+var lab_click: Clickable
 var hook_click: Inspectable
 var desk_click: Clickable
 ## The day's small finds on Phobos and Deimos (MoonFindField). Null on every other ground that is built on this class.
@@ -75,6 +85,8 @@ var finds: MoonFindField
 var chance_person: ChancePerson
 ## The animal one can meet out here on Phobos or Deimos (slice 1085).
 var animal: MoonAnimal
+## The second one there (slice 1216): the hamster, or the raccoon. Null on every other ground.
+var station_animal: MoonAnimal
 
 var _hint: Label
 var _clock: Label
@@ -155,6 +167,8 @@ func _update_verb_prompt(pick: Clickable) -> void:
 	if get_viewport().get_camera_3d() == null or (_without_mouse(shown) if Controls.shown_pad() else shown.call()) == null:
 		_verb_prompt.clear()
 		return
+	# Only the instrument room's own sign stands where its prompt goes. A person keeps their name.
+	_verb_prompt.label_camera = camera if pick == lab_click else null
 	_verb_prompt.point_at(_pad_pointer.screen_point(pick), pick.verb)
 
 
@@ -246,7 +260,10 @@ func _only_pick() -> Clickable:
 ## The animal this player has begun something with. Until that is over, the button and the key are for it alone: a
 ## second press while it gets ready must not open the hatch next to it.
 func _playing_animal() -> MoonAnimal:
-	return animal if animal != null and animal.is_playing() else null
+	for one: MoonAnimal in [animal, station_animal]:
+		if one != null and one.holds_key():
+			return one
+	return null
 
 
 ## What the key works on now.
@@ -273,21 +290,33 @@ func _rope_in_reach() -> bool:
 
 
 func _nearby_pick() -> Clickable:
-	var beast: Clickable = animal.pick() if animal != null else null
 	var someone: Clickable = chance_person.pick() if chance_person != null else null
+	var beast: MoonAnimal = _nearest_animal()
 	if beast != null:
 		# With somebody standing close by as well, the key is for whoever is nearer.
-		return someone if someone != null and chance_person._off(walker.global_position) < animal.distance() else beast
+		return someone if someone != null and chance_person._off(walker.global_position) < beast.distance() else beast.pick()
 	if _rope_in_reach():
 		return rope_click
-	# A find is only ever within two steps, and the slab within nine, so the find goes first.
+	# A find is only ever within a few steps, and the slab within nine, so the find goes first.
 	var find: Clickable = finds.pick() if finds != null else null
 	if find != null:
 		return find
 	if slab_click != null and Clickable.hovered in [null, slab_click] and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and slab_near():
 		return slab_click
+	if Clickable.hovered in [null, lab_click] and not RoverController.input_blocked and not PlaytestNotes.is_typing() \
+			and not QuestsUI.other_panel_open(get_tree()) and lab_near():
+		return lab_click
 	return someone
+
+
+## Of the two animals here, the nearer one the key could begin with now.
+func _nearest_animal() -> MoonAnimal:
+	var best: MoonAnimal = null
+	for one: MoonAnimal in [animal, station_animal]:
+		if one != null and one.pick() != null and (best == null or one.distance() < best.distance()):
+			best = one
+	return best
 
 
 ## The water bear. Deimos has the crab in its crate.
@@ -310,6 +339,22 @@ func _open_slab() -> void:
 		get_node("UI").add_child(SlabUI.new(self))
 	else:
 		_toast(Shuttle.text("hub_too_far"))
+
+
+## At the door of the instrument room (LabVisits). The host asks the same of its own record.
+func lab_near() -> bool:
+	return lab_click != null and not _busy and not _leaving and not _entering_deep and _has_trip() \
+			and not SceneSwitcher.swap_pending() and not CoopWalkers.is_riding(GameState.local_player_id) \
+			and Vector2(walker.global_position.x - LAB_DOOR.x, walker.global_position.z - LAB_DOOR.z).length() <= LabVisits.place(MOON).reach
+
+
+func _open_lab() -> void:
+	if QuestsUI.other_panel_open(get_tree()) or RoverController.input_blocked:
+		return
+	if not lab_near():
+		_toast(Shuttle.text("hub_too_far"))
+	elif not LabVisitUI.open_for(self, MOON):
+		_toast(LabVisits.place(MOON).door_look)
 
 
 ## Sends a finished climb for the slab screen. A refusal that comes after the
@@ -563,6 +608,10 @@ func _build_world() -> void:
 		slab_click.clicked.connect(_open_slab)
 		# In front of the mat, below the bell and the pennants and left of the climbers' board.
 		add_child(_label(SIGN_SLAB, PracticeSlab.SITE + SlabProp.TURN * Vector3(-1.0, 1.1, 2.2)))
+		# The Umbra Society's instrument room is behind the station's door (slice 1200).
+		lab_click = _clickable(Clickable.new(), LAB_DOOR, Vector3(2.2, 2.8, 0.8), "Look into the instrument room", "Look inside", lab_near)
+		lab_click.clicked.connect(_open_lab)
+		add_child(_label(SIGN_LAB, LAB_DOOR + Vector3(0, 1.9, 0.3)))
 
 
 ## Which family the hub's props are built in (slice 495): the console and the hatch follow it. The player's own
@@ -584,6 +633,9 @@ func _add_scatter() -> void:
 		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
 	elif _moon() == Shuttle.DEIMOS:
 		list = list.filter(StrayShelf.away).filter(DeimosJump.away)
+	if ANIMALS_AT.has(_moon()):
+		_add_station_animal()
+		list = list.filter(clear_of_animal.bind(_moon()))
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The trail goes round the finds' rack, and the finds lie beside the trail.
@@ -594,6 +646,22 @@ func _add_scatter() -> void:
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 	if finds != null:
 		finds.scatter()
+
+
+## Whether a loose stone leaves the animal of that moon its room.
+static func clear_of_animal(prop: Dictionary, moon: String) -> bool:
+	var off: Vector3 = ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin - ANIMALS_AT[moon]
+	return Vector2(off.x, off.z).length() > ANIMAL_ROOM_M
+
+
+func _add_station_animal() -> void:
+	var at: Vector3 = ANIMALS_AT[_moon()]
+	if _moon() == MOON:
+		station_animal = BallHamster.new(self, "station_hamster", at)
+		station_animal.settle(Vector3(2.4, 2.4, 2.4))
+	else:
+		station_animal = LampRaccoon.new(self, "cargo_raccoon", at)
+		station_animal.settle(Vector3(1.4, 1.5, 1.4))
 
 
 func _build_walker() -> void:

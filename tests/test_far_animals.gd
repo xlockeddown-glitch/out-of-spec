@@ -33,7 +33,7 @@ func _animal_ready(hub: PhobosHub) -> MoonAnimal:
 
 ## The animals of the hubs, the older ones too.
 const AT_HUBS: Dictionary[String, StringName] = {
-	"water_bear": &"animal", "crate_crab": &"animal", "moon_mouse": &"mouse", "station_cat": &"cat", "snow_weasel": &"weasel"}
+	"water_bear": &"animal", "crate_crab": &"animal", "station_hamster": &"station_animal", "cargo_raccoon": &"station_animal", "moon_mouse": &"mouse", "station_cat": &"cat", "snow_weasel": &"weasel"}
 
 
 ## Counts the presses that reach anything here but the animal.
@@ -41,10 +41,16 @@ func _count_others(hub: PhobosHub, animal: MoonAnimal, hits: Array) -> void:
 	var own: Array = [animal.click, animal.get("lamp_click"), animal.get("knock_click")]
 	if animal is SnowWeasel:
 		own.append_array(animal.hole_clicks)
+	own.append_array(_choices(animal))
 	for found: Node in hub.find_children("*", "Clickable", true, false):
 		var click := found as Clickable
 		if not click in own:
 			click.clicked.connect(func() -> void: hits.append(click.verb if click.verb != "" else String(click.name)))
+
+
+## The cards or the lamps one picks from.
+func _choices(animal: MoonAnimal) -> Array:
+	return animal.card_clicks if animal is BallHamster else animal.lamp_clicks if animal is LampRaccoon else []
 
 
 func _two_presses(hub: PhobosHub, kind: String, pad: bool) -> String:
@@ -64,10 +70,14 @@ func _two_presses(hub: PhobosHub, kind: String, pad: bool) -> String:
 		_press(pad)
 		if not hits.is_empty() or hub._leaving:
 			return "The second press beside the %s goes to something else: %s" % [kind, hits]
-		for stage: MoonAnimal.Stage in [MoonAnimal.Stage.READY, MoonAnimal.Stage.CHOOSE]:
+		for stage: MoonAnimal.Stage in [MoonAnimal.Stage.READY, MoonAnimal.Stage.PLAY, MoonAnimal.Stage.CHOOSE, MoonAnimal.Stage.SHOW]:
+			# The older ones show how it went for a moment, and the bear and the crab are used while they play.
+			if (stage == MoonAnimal.Stage.PLAY and AT_HUBS[kind] != &"station_animal") \
+					or (stage == MoonAnimal.Stage.SHOW and not AT_HUBS[kind] in [&"animal", &"station_animal"]):
+				continue
 			animal.go(stage)
-			if animal is SnowWeasel and stage == MoonAnimal.Stage.CHOOSE:
-				continue  # its holes can be picked then
+			if stage == MoonAnimal.Stage.CHOOSE and (animal is SnowWeasel or not _choices(animal).is_empty()):
+				continue  # its holes, cards or lamps can be picked then
 			for i: int in 3:  # a hint that was cut short comes back once
 				hub._toast_left = 0.0
 				hub._process(0.0)

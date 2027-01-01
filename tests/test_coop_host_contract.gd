@@ -495,6 +495,8 @@ const ROWS: Array[Dictionary] = [
 	}},
 	{"site": "burrow room", "checks": ["far", "nobody", "place"], "station": "chairs",
 		"args": [], "actions": [&"burrow_last"]},
+	{"site": "lab visit", "checks": ["far", "nobody", "place"],
+		"args": ["take", 1, 0, "left"], "actions": [&"lab_visit_step"]},
 	{"site": "side card", "checks": ["far", "nobody", "place"], "actions": {
 		&"side_step": ["talk"], &"side_read": [0], &"side_answer": [1.0], &"side_choose": ["four"],
 	}},
@@ -517,6 +519,14 @@ const ROWS: Array[Dictionary] = [
 	}},
 	{"site": "house call", "checks": ["far", "nobody"], "actions": {
 		&"house_call_step": ["open", 0], &"house_call_write": [1.0, -1.0, 0],
+	}},
+	{"site": "project board", "checks": ["far", "nobody", "place"], "actions": {
+		&"start_station_project": ["footbridge"],
+		&"bring_station_project": ["footbridge", 0, "stone", 0],
+	}},
+	{"site": "project place", "checks": ["far", "nobody", "place"], "actions": {
+		&"hold_station_project": ["footbridge", 0],
+		&"visit_station_project": ["footbridge", 7],
 	}},
 	{"site": "well", "checks": ["far", "nobody"], "actions": {
 		&"well_bolt": [], &"well_check": [], &"well_trim": [], &"well_valve": [1],
@@ -863,6 +873,23 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 				args = [float(farm.house_call_step("look", 0, GUEST).shows), -1.0, int(opened.seen)]
 			commands.walkers.stand(GUEST, FAR, 0)
 			reason = HouseCall.line("too_far")
+		"project board", "project place":
+			var finished: bool = action == &"visit_station_project"
+			if action != &"start_station_project":
+				farm.station_projects = StationProjects.fresh()
+				if finished:
+					farm.station_projects.done["footbridge"] = 1
+					args[1] = GameClock.get_day_index()
+				else:
+					farm.station_projects.open = "footbridge"
+			if action == &"bring_station_project":
+				farm.stone = 5
+			elif action == &"hold_station_project":
+				for need: Dictionary in StationProjects.needs("footbridge", 0):
+					farm.station_projects.brought[need.item] = int(need.n)
+			var place: Vector2 = StationProjects.board_at() if row.site == "project board" else StationProjects.site_at("footbridge", finished)
+			near = Vector3(place.x, 0.0, place.y)
+			reason = StationProjects.word("far_board" if row.site == "project board" else "far_site")
 		"river pump", "water plant", "claim", "groundfall":
 			var spot: Vector2 = row.spot
 			near = Vector3(spot.x, 0.0, spot.y)
@@ -922,6 +949,14 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			near = room.cell_to_world(BurrowEnd.CELLS[row.station])
 			_area_pose(commands, BurrowEnd.ID, room.cell_to_world(room.spawn_cell))
 			reason = BurrowCase.line("too_far_" + row.station)
+		"lab visit":
+			farm.lab_visits = LabVisits.begin(20)
+			farm.lab_visits.open = {"place": BurrowEnd.ID, "n": 1, "day": 0, "hold": {"left": "", "right": ""},
+				"marks": ["", "", "", "", "", "", "", ""], "pair": "", "signed": [], "rev": 0}
+			var hall := WalkArea.get_area(BurrowEnd.ID)
+			near = hall.cell_to_world(BurrowEnd.CELLS.back_room)
+			_area_pose(commands, BurrowEnd.ID, hall.cell_to_world(hall.spawn_cell))
+			reason = LabVisits.line("too_far")
 		"side card":
 			args.push_front(FizzSurvey.ID)
 			correct_place = Shuttle.HULLABALOO
@@ -1404,7 +1439,7 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 				farm.rover_transforms[Farm.ROVER] = Transform3D.IDENTITY
 		"side card", "moon play":
 			_moon_pose(commands, fixture.correct_place, fixture.near)
-		"burrow room":
+		"burrow room", "lab visit":
 			_area_pose(commands, BurrowEnd.ID, fixture.near)
 		"bath":
 			commands.walkers.in_dome[GUEST] = {"pose": [0.0, 0.0, 0.0, 0.0, 0.0], "heard": 0}
@@ -1418,7 +1453,7 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 				commands.walkers.stand(GUEST, fixture.near, 0)
 		"tube walker":
 			_tube_pose(commands, farm.rover_depth, fixture.near)
-		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "house call", "well", "job board", "basket", "notice board", "counter", "cart", "beside rover":
+		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "house call", "well", "job board", "basket", "notice board", "counter", "cart", "beside rover", "project board", "project place":
 			commands.walkers.stand(GUEST, fixture.near, 0)
 		"on foot":
 			commands.walkers.out.erase(GUEST)
@@ -1700,7 +1735,7 @@ func _move_away(commands: Commands, row: Dictionary, fixture: Dictionary) -> voi
 		_park(farm, GUEST, FAR)
 	elif row.site == "area":
 		_area_pose(commands, fixture.area.id, fixture.area.far)
-	elif row.site == "burrow room":
+	elif row.site in ["burrow room", "lab visit"]:
 		var room := WalkArea.get_area(BurrowEnd.ID)
 		_area_pose(commands, BurrowEnd.ID, room.cell_to_world(room.spawn_cell))
 	elif walkers.out.has(GUEST):
@@ -1741,6 +1776,8 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 		"burrow room":
 			_area_pose(commands, MineCrawl.ID, fixture.near)
 			reason = BurrowCase.line("not_inside")
+		"lab visit":
+			_area_pose(commands, MineCrawl.ID, fixture.near)
 		"notice board":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
 			reason = "The farm notice board is on the farm."
@@ -1751,7 +1788,7 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 		"phobos find":
 			farm._on_phobos_deck.erase(GUEST)
 			reason = "Go down to Station deck 1 first."
-		"bram", "pump", "larder pad", "shuttle terminal", "cart", "bay sale", "basket":
+		"bram", "pump", "larder pad", "shuttle terminal", "cart", "bay sale", "basket", "project board", "project place":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
 		"counter":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
@@ -1794,6 +1831,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 		match row.site:
 			"counter": reason = "Only a player at the counter can sell."
 			"burrow room": reason = BurrowCase.line("players_only")
+			"lab visit": reason = LabVisits.line("players_only")
 			"groundfall": reason = GroundfallCase.line("players_only")
 			"house call": reason = HouseCall.line("players_only")
 			"phobos find": reason = "Finds lie in the Phobos station decks."
@@ -1804,7 +1842,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 
 
 func _line_reply(row: Dictionary) -> bool:
-	return row.site in ["river pump", "water plant", "claim", "groundfall", "house call", "well", "side card", "burrow room"]
+	return row.site in ["river pump", "water plant", "claim", "groundfall", "house call", "well", "side card", "burrow room", "lab visit"]
 
 
 func _answer(row: Dictionary, result: Variant) -> Variant:

@@ -148,6 +148,8 @@ signal ore_changed(ore: int)
 ## A load replaced the farm. Rovers move to where it parked them.
 signal gnats_changed
 signal kites_changed
+## Station projects (StationProjects): who holds one end now. The rest is in gem_state: gem_pouch_changed.
+signal project_hold_changed
 signal farm_loaded
 signal fissures_changed
 signal upgrades_changed
@@ -592,6 +594,12 @@ signal gem_notice(words: String)
 ## lost to a full pouch, so a guest can be told }. A cleaned stone also has clean, and a cut stone
 ## has cut_tenths and cut_grade. Host-run, saved (SAVED_LATER: an old save loads {}).
 var gem_state: Dictionary = {}
+## The farm's sets of little things that are half done or finished, and when their visitors come (see FinishedSets). Host-run, saved and synced in gem_state.
+var finished_sets: Dictionary:
+	get:
+		return gem_state.get(FinishedSets.KEY, {})
+	set(value):
+		gem_state[FinishedSets.KEY] = value
 ## Dr. Lin's big basket: this list, the next one and who brought what (see LinBasket). Host-run, saved and synced in gem_state.
 var basket_state: Dictionary:
 	get:
@@ -610,6 +618,17 @@ var gem_orders_filled: Dictionary:
 			gem_state.erase(GemOrders.KEY)
 		else:
 			gem_state[GemOrders.KEY] = value
+## Station projects (StationProjects has the form). Saved and synced in gem_state.
+var station_projects: Dictionary:
+	get:
+		return gem_state.get(StationProjects.KEY, {})
+	set(value):
+		if value.is_empty():
+			gem_state.erase(StationProjects.KEY)
+		else:
+			gem_state[StationProjects.KEY] = value
+## Who holds one end of a project's heavy part now. Only for this visit, never saved.
+var project_hold: Dictionary = {}
 ## Saved and synced in gem_state so both sides of a swap travel together.
 var gem_case: Dictionary:
 	get:
@@ -1125,6 +1144,15 @@ var vote_choice: String:
 		return VoteCase.ending_of(self)
 ## Certainty Plus (CertaintyCase): empty until the company calls. Nothing in it is a secret.
 var certainty_state: Dictionary = {}
+## The labs that ask for a visit (LabVisits): empty until the morning after the master audit. Saved and synced in gem_state.
+var lab_visits: Dictionary:
+	get:
+		return gem_state.get(LabVisits.KEY, {})
+	set(value):
+		if value.is_empty():
+			gem_state.erase(LabVisits.KEY)
+		else:
+			gem_state[LabVisits.KEY] = value
 var certainty_stage: String:
 	get:
 		return CertaintyCase.stage_of(self)
@@ -2660,7 +2688,7 @@ const NOT_SAVED: Array[String] = [
 	"house_call_still_at",
 	"bunting_caller", "bunting_welcome_seen",
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
-	"gnat_jars", "kite_air", "seesaw", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"gnat_jars", "kite_air", "station_projects", "lab_visits", "project_hold", "seesaw", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2676,7 +2704,7 @@ const NOT_SAVED: Array[String] = [
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_walk_m_left", "_drive_m_left",  # Views into _travel_m_left.
-	"basket_state", "gem_case", "moon_play", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
+	"basket_state", "finished_sets", "gem_case", "moon_play", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
@@ -3036,9 +3064,14 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var order_problem := GemOrders.state_problem(data.get("gem_state", {}).get(GemOrders.KEY, {}))
 	if order_problem != "":
 		return "'gem_state' %s" % order_problem
+	var sets_problem := FinishedSets.state_problem(data.get("gem_state", {}).get(FinishedSets.KEY, {}))
+	if sets_problem != "":
+		return "'gem_state' sets %s" % sets_problem
 	var basket_problem := LinBasket.state_problem(data.get("gem_state", {}).get(LinBasket.KEY, {}))
 	if basket_problem != "":
 		return "'gem_state' basket %s" % basket_problem
+	if StationProjects.saved_problem(data.get("gem_state", {}).get(StationProjects.KEY, {})) != "":
+		return "'gem_state' station projects: %s" % StationProjects.saved_problem(data["gem_state"][StationProjects.KEY])
 	if CurioCase.boasts_problem(data.get("boasts", {})) != "":
 		return "'boasts' %s" % CurioCase.boasts_problem(data["boasts"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
@@ -3178,6 +3211,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return CoffeeOrders.book_problem(data["coffee_book"])
 	if data.has("certainty_state") and CertaintyCase.problem(data["certainty_state"]) != "":
 		return CertaintyCase.problem(data["certainty_state"])
+	var visits_problem := LabVisits.problem(data.get("gem_state", {}).get(LabVisits.KEY, {}))
+	if visits_problem != "":
+		return "'gem_state' lab visits %s" % visits_problem
 	if ChetErrands.trip_problem(data) != "":
 		return ChetErrands.trip_problem(data)
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
@@ -3807,6 +3843,9 @@ func restore_checked_farm(data: Dictionary) -> void:
 				carts[who].at = safe
 	_skid_last = []
 	GemOrders.expire(self, GameClock.get_day_index(), false)
+	FinishedSets.settle(finished_sets)
+	if not FarmCommands.guest and not data.get("gem_state", {}).has(FinishedSets.KEY):
+		FinishedSets.settle_old(self)
 	basket_state = LinBasket.settle(basket_state)
 	finds_taken = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
 	pools_drained = ZoneDepth.prune(pools_drained, GameClock.get_day_index())
@@ -3994,6 +4033,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	groundfall_changed.emit()
 	sticks_changed.emit()
 	certainty_changed.emit()
+	gem_pouch_changed.emit()
 	quiet_changed.emit()
 	# No *_quests() here: each offers its quest at once, ahead of the queue (QuestEngine.update
 	# with only_offer), so a close and reopen offered them hours early. A load's own look,
@@ -4011,6 +4051,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	seesaw_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
+	project_hold_changed.emit()
 	forage_changed.emit()
 	marble_days_changed.emit()
 	CaveJobs.emit_all(self)
@@ -4113,6 +4154,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	pitch_runs = data.get("pitch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	fetch_runs = data.get("fetch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
+	project_hold = data.get("project_hold", {}).duplicate() if FarmCommands.guest else {}
 	seesaw = data.get("seesaw", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
@@ -4267,6 +4309,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
 			set(field, (value as Dictionary).duplicate(true))
+			if field == "gem_state":
+				station_projects = StationProjects.clean(station_projects)
 		else:
 			set(field, value)
 	if not part or "plantings" in came:
@@ -6855,6 +6899,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if gem_state.erase(player_id):
 				gem_pouch_changed.emit()
 			Smithing.forget(self, player_id)
+			if StationProjects.forget(self, player_id):
+				gem_pouch_changed.emit()
 			if built_rides.erase(player_id):
 				built_rides_changed.emit()
 			if ride_used.erase(player_id):
@@ -10043,6 +10089,7 @@ func _age_structures() -> void:
 func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest:
 		GemOrders.expire(self, day)
+		FinishedSets.dawn(self, day)
 		LinBasket.dawn(self, day)
 	# Even the first reward can open the board. Wait for the audit to settle it.
 	_morning = true
@@ -10213,6 +10260,7 @@ func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest and StandardsDue.pod_note(self, day) != "":
 		post_phone(StandardsDue.pod_note(self, day))
 	_run_master_audit(day)
+	LabVisits.dawn(self, day)
 	RecoveryChain.dawn(self, day)  # The strict audit someone asked for, after the regular ones.
 	_morning = false
 	_note_exposure(true, day)
@@ -20321,6 +20369,10 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if Footbridge.on_footprint(at):  # slice 1185
+		return Footbridge.DIG_REFUSAL
+	if ProjectBoard.on_footprint(at):
+		return ProjectBoard.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(at):  # slice 416
@@ -20401,6 +20453,10 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if Footbridge.on_footprint(at):  # slice 1185
+		return Footbridge.DIG_REFUSAL
+	if ProjectBoard.on_footprint(at):
+		return ProjectBoard.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(at):  # slice 416
@@ -20563,6 +20619,55 @@ func give_to_station(id: String, player_id: String = "") -> String:
 	station_gifts[id] = { "by": _player(player_id), "day": GameClock.get_day_index(), "farm": "" if others.is_empty() else str(others[0]["farm"]) }
 	station_gifts_changed.emit()
 	return ""
+
+
+# --- Station projects (StationProjects) -----------------------------------------
+
+## Opens the project `id` at the project board. "" or why not.
+func start_station_project(id: String, player_id: String = "") -> String:
+	return StationProjects.start(self, _player(player_id), id)
+
+
+## Brings what the farm has of `item` to the open project. `seen` is how many the board showed.
+func bring_station_project(id: String, stage: int, item: String, seen: int, player_id: String = "") -> String:
+	return StationProjects.bring(self, _player(player_id), id, stage, item, seen)
+
+
+## Takes one end of the heavy part at the project's place. The second player's press puts it up.
+func hold_station_project(id: String, stage: int, player_id: String = "") -> String:
+	return StationProjects.hold(self, _player(player_id), id, stage, Time.get_ticks_msec())
+
+
+## The small thing for each day at a finished project.
+func visit_station_project(id: String, day: int, player_id: String = "") -> String:
+	return StationProjects.visit(self, _player(player_id), id, day)
+
+
+func take_project_ore(n: int) -> void:
+	crystal_ore -= n
+	ore_changed.emit(crystal_ore)
+
+
+## Damaged spools go first.
+func take_project_silk(n: int) -> void:
+	for i: int in n:
+		_take_spool(true)
+	silk_changed.emit(optical_silk_spools)
+
+
+func take_project_ice(n: int) -> void:
+	ice_cores_held -= n
+	oirm_changed.emit()
+
+
+## Off-spec crops go first. Gifts and crops sold ahead stay in the bin.
+func take_project_crops(crop_id: String, n: int) -> void:
+	for in_spec: bool in [false, true]:
+		for index: int in range(harvest_bin.size() - 1, -1, -1):
+			if n > 0 and StationProjects.is_loose(harvest_bin[index], crop_id) and bool(harvest_bin[index].get("in_spec", false)) == in_spec:
+				harvest_bin.remove_at(index)
+				n -= 1
+	crops_changed.emit()
 
 
 ## Host: puts the farm's name on the plates, all alike. The name is the host's (FarmShelf).
@@ -23172,6 +23277,7 @@ func mug_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	_mug_answers[who] = answer
 	var row := DataManager.get_record(&"mug_cases", turn.answer.id)
 	_award_xp("mug_" + row.rarity, who)
+	FinishedSets.solved_mug(self, who, row.id)
 	_walkers().mining_pose(who, "mug", MugTrays.pose_id(turn), "cheer")
 	mug_trays_changed.emit()
 	return answer.duplicate()
@@ -25881,7 +25987,7 @@ func larder_colony_held(species_id: StringName = LARDER_SPECIES) -> bool:
 	return whole_spools_of(species_id) >= LARDER_COLONY_SIZE
 
 
-## True once Odalys's `larder` quest is on this farm's books (offered at lab level 60, accepted at once):
+## True once Odalys's `larder` quest is on this farm's books (offered at lab level 56, accepted at once):
 ## the soft gate. Only then can Lin seal a crate (larder.md section 3). The bench button follows it.
 func larder_crate_open() -> bool:
 	return quest_state.get(QUEST_LARDER, null) is Dictionary
@@ -26478,6 +26584,12 @@ func certainty_step(job: String, player_id: String = HOST_PLAYER_ID) -> Dictiona
 	return CertaintyCase.do_step(self, player_id, job)
 
 
+## One step of a visit to a small lab (LabVisits): take, mark, pair, sign or leave. `visit` is the one
+## on the sender's page, so a late press is never for the next one. Returns { ok, line, done }.
+func lab_visit_step(job: String, visit: int, unit: int, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return LabVisits.do_step(self, player_id, job, visit, unit, pick)
+
+
 ## The walk-in at the airlock (CollapseCase): take what they brought, or decline.
 func walk_in_step(job: String, day: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return CollapseCase.do_step(self, player_id, job, day)
@@ -26520,7 +26632,7 @@ func side_quests() -> void:
 	if FarmCommands.guest:
 		return
 	var ids: Array[String] = SideCase.KEYS.filter(func(id: String) -> bool:
-		return DataManager.has_record(QuestEngine.TABLE, id, QuestEngine.SECTION))
+		return DataManager.has_record(QuestEngine.TABLE, id, QuestEngine.SECTION) and SideCase.rules(id).comes_at_once(self))
 	if not ids.is_empty() and QuestEngine.update(self, players_present(), true, {}, ids):
 		quests_changed.emit()
 

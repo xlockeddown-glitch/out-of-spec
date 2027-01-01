@@ -19,6 +19,8 @@ const DIAL_UP_M: float = 1.28
 const DIAL_TURN: float = 1.9
 const DARK_FROM_H: float = 18.5
 const DARK_TO_H: float = 6.5
+## Slice 1133: with the joint crossed they open and shut this often.
+const WILD_S: float = 4.0
 
 var umbrellas: Array[Node3D] = []
 ## How far each one is open, 0 to 1.
@@ -111,6 +113,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _should_open() -> bool:
+	if ButtonQuest.all_on(GameState):
+		return fmod(GameClock.elapsed_days * GameClock.DEFAULT_SECONDS_PER_DAY, WILD_S * 2.0) < WILD_S
 	return UmbrellaQuest.is_open(UmbrellaQuest.marks_now(GameState), GameClock.get_hour())
 
 

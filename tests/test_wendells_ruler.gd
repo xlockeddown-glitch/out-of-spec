@@ -316,6 +316,7 @@ func _after_party(scene: WalkAreaScene, bridge: SticksBridge) -> String:
 func _endings_in_room(room: BShiftRoom, bridge: SticksBridge) -> String:
 	var open_quest: Variant = GameState.quest_state[ID].duplicate(true)
 	var locker: Label3D
+	Offers._done(GameState, BirdWallQuest.ID)  # Juniper's next quest would keep them both below.
 	for sign: Node in room.get_children():
 		if sign is Label3D and sign.text == SticksCase.line("sign_juniper"):
 			locker = sign

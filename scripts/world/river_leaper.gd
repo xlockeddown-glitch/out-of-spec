@@ -26,7 +26,7 @@ static func spots() -> PackedVector3Array:
 	var line: Array[Vector3] = WestRiver.line_points()
 	for i: int in line.size() - 1:
 		var at := Vector2(line[i].x, line[i].y)
-		if Terrain.is_deep(at) and not WestRiver.on_bridge(at, 2.0):
+		if Terrain.is_deep(at) and not WestRiver.on_bridge(at, 2.0) and not Footbridge.is_over(at, 2.0):
 			out.append(Vector3(at.x, WestRiver.level_m(at), at.y))
 	return out
 

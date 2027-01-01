@@ -1,0 +1,161 @@
+{
+  "_note": "Station projects: the players fix up one old place together (scripts/world/station_projects.gd holds the rules, scripts/ui/project_board_ui.gd the page). Every amount, name, time and line is a [PLACEHOLDER]. One project is open at a time and has three stages. needs: the item (a crop id, or stone, crystal_ore, silk, ice_core), how many, and what it is for. hold: what the two players lift together at the end of a stage. at: where that is done, [x, z] in meters; daily.at: where the small daily thing is. zone: farm or the id of a zone; needs_zone has to be unlocked before the project can start. More projects are rows here, plus a look for their place.",
+  "hold": { "alone_s": 7, "reach_m": 2.6, "slack_m": 1.4 },
+  "board": { "at": [7.5, 54.8], "turn": 45, "reach_m": 2.8 },
+  "xp": { "stage": "station_project_stage", "daily": "station_project_daily" },
+  "items": {
+    "stone": { "name": "Stone", "one": "stone", "from": "the mine" },
+    "crystal_ore": { "name": "Crystal ore", "one": "crystal ore", "from": "the mine" },
+    "silk": { "name": "Silk spools", "one": "silk spool", "from": "the spider dome" },
+    "ice_core": { "name": "Ice cores", "one": "ice core", "from": "the ice caves" },
+    "biscuit_reed": { "name": "Biscuit Reed", "one": "Biscuit Reed", "from": "the fields" },
+    "dust_turnip": { "name": "Dust Turnips", "one": "Dust Turnip", "from": "the fields" },
+    "bubble_pods": { "name": "Bubble Pods", "one": "Bubble Pods", "from": "the fields" },
+    "suncatch_squash": { "name": "Suncatch Squash", "one": "Suncatch Squash", "from": "the fields" }
+  },
+  "words": {
+    "title": "STATION PROJECTS",
+    "intro": "Pick one old place to fix up. Everyone on the farm can help.",
+    "one_open": "One project at a time. Finish this one and you can pick the next.",
+    "start": "START THIS ONE",
+    "bring": "BRING %s",
+    "none_left": "NONE ON HAND",
+    "brought": "ALL HERE",
+    "step": "%s. %s",
+    "step_done": "%s. %s: done",
+    "step_now": "%s. %s: now",
+    "here": "%s of %s here.",
+    "needed": "The farm has %s. They come from %s.",
+    "worst_first": "Off-spec crops and damaged spools are fine. They go first.",
+    "tip_list": "Only one project can be open at a time. The ones you leave stay on the board for later.",
+    "tip_ready": "Lifting it takes two people. If you are on your own, a wooden prop takes the other end.",
+    "go_there": "Everything is here. Put it up at the place itself: %s.",
+    "where": "Where: %s",
+    "gives": "When it is done: %s",
+    "done": "Done on day %s. %s",
+    "all_done": "Every project on the board is finished.",
+    "closed": "The way to the %s is still closed, so this one has to wait.",
+    "short": "There is nothing left on the farm to bring for that.",
+    "changed": "Your friend got there first. Look again.",
+    "far_board": "Walk up to the project board.",
+    "far_site": "Walk closer to the work.",
+    "still": "Still needed: %s. Bring it to the project board south of Station Square.",
+    "holding": "You are holding %s. A friend can take the other end. If nobody comes, a wooden prop will hold it in %s seconds.",
+    "held": "You have this end. A friend can take the other, or the prop takes it in a moment.",
+    "both": "%s and %s put it up together.",
+    "alone": "The prop held the other end for %s.",
+    "let_go": "You walked off, so %s is back on the ground. Press again to lift it.",
+    "late": "That part is finished already.",
+    "started": "New station project: %s. The list of what it needs is on the project board south of Station Square.",
+    "stage_done": "[Station projects] %s: %s %s",
+    "verb_board": "look at the station projects",
+    "verb_hold": "lift %s",
+    "verb_help": "take the other end",
+    "verb_look": "see what is missing",
+    "verb_ruin": "look at what is left",
+    "ruin": "%s You can start fixing this place at the project board south of Station Square.",
+    "use": "%s for %s",
+    "close": "CLOSE"
+  },
+  "projects": [
+    {
+      "id": "footbridge",
+      "name": "The river footbridge",
+      "place": "the river, downstream from the pump house",
+      "zone": "farm",
+      "needs_zone": "",
+      "at": [-59.1, 41.6],
+      "about": "The old footbridge washed away years ago. Only its two landings are left.",
+      "gives": "a way over the river on foot, and a twig race off the rail once a day.",
+      "stages": [
+        {
+          "name": "Footings",
+          "needs": [
+            { "item": "stone", "n": 16, "for": "two stone piers" },
+            { "item": "dust_turnip", "n": 8, "for": "turnip paste to set the stones" }
+          ],
+          "hold": "the last big stone",
+          "done": "Both piers stand in the river now. The frame comes next."
+        },
+        {
+          "name": "Frame",
+          "needs": [
+            { "item": "silk", "n": 4, "for": "rope to tie the beams" },
+            { "item": "crystal_ore", "n": 14, "for": "bolts" }
+          ],
+          "hold": "one end of the long beam",
+          "done": "The beams reach right across. There are no boards on them yet, so don't try to walk over."
+        },
+        {
+          "name": "Boards and rails",
+          "needs": [
+            { "item": "biscuit_reed", "n": 18, "for": "pressed reed boards" },
+            { "item": "suncatch_squash", "n": 6, "for": "lanterns on the posts" }
+          ],
+          "hold": "the handrail",
+          "done": "The footbridge is open. You can walk straight over the river."
+        }
+      ],
+      "daily": {
+        "at": [-63.757, 36.763],
+        "verb": "drop a twig off the bridge",
+        "low_s": 6,
+        "high_s": 15,
+        "pressed": "Your twig is in the water. Watch the other side of the bridge.",
+        "said": "Your twig took %s seconds to come out the other side.",
+        "friend": "%s's twig took %s.",
+        "again": "You have raced your twig today: %s seconds. There will be another one tomorrow."
+      }
+    },
+    {
+      "id": "lamp_line",
+      "name": "The ice cave lamp line",
+      "place": "the ice caves, along the wall of the first hall",
+      "zone": "ice_caves",
+      "needs_zone": "ice_caves",
+      "at": [-4.5, -1.2],
+      "about": "The ice caves had lamps along the wall once. All that is left are the holes for the posts.",
+      "gives": "warm lamps all along the hall. Light them once a day and warm your hands.",
+      "stages": [
+        {
+          "name": "Posts",
+          "needs": [
+            { "item": "stone", "n": 10, "for": "a heavy foot for each post" },
+            { "item": "bubble_pods", "n": 8, "for": "soft pads, so the ice doesn't crack" }
+          ],
+          "hold": "the tallest post",
+          "done": "Five posts stand along the wall. They need a cable now."
+        },
+        {
+          "name": "Cable",
+          "needs": [
+            { "item": "silk", "n": 5, "for": "a cover for the cable" },
+            { "item": "crystal_ore", "n": 12, "for": "the wire and the hooks" }
+          ],
+          "hold": "one end of the cable",
+          "done": "The cable hangs from post to post. All that is missing are the lamps."
+        },
+        {
+          "name": "Lamps",
+          "needs": [
+            { "item": "suncatch_squash", "n": 8, "for": "lamp shades" },
+            { "item": "ice_core", "n": 2, "for": "clear windows for the lamps" }
+          ],
+          "hold": "the string of lamps",
+          "done": "All five lamps are up. Once a day you can light them."
+        }
+      ],
+      "daily": {
+        "at": [-4.5, -1.2],
+        "verb": "light the lamps",
+        "verb_after_friend": "warm your hands at the lamps",
+        "pressed": "",
+        "low_s": 0,
+        "high_s": 0,
+        "said": "The lamps come on one after another, all the way down the hall.",
+        "friend": "%s lit the lamps today. You warm your hands on the first one.",
+        "again": "You have been to the lamps today. They stay on until morning."
+      }
+    }
+  ]
+}

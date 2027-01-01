@@ -780,7 +780,10 @@ func nearest_target() -> Dictionary:
 			continue
 		var at: Vector3 = area.cell_to_world(target[2])
 		if target[0] == BShift.ID:
-			at = _interactions["b_shift:" + target[1]][1].position
+			var station: Clickable = _interactions["b_shift:" + target[1]][1]
+			if not station.enabled:  # Wendell at the fan's switch, or the pipe before Juniper asks.
+				continue
+			at = station.position
 		var d: float = _dist(at)
 		if d <= best_d:
 			best_d = d
@@ -2452,6 +2455,8 @@ func _on_burrow_station(station: String) -> void:
 	if station in [BurrowBedUI.BENCH, BurrowBedUI.BAYS] \
 			and BurrowCase.ORDER.find(GameState.burrow_end_stage) >= BurrowCase.ORDER.find("met") \
 			and BurrowBedUI.open_for(self, station):
+		return
+	if station == "back_room" and LabVisitUI.open_for(self, BurrowEnd.ID):
 		return
 	var text: String = BurrowCase.station_line(GameState, station)
 	_toast(text)

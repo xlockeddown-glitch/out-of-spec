@@ -76,7 +76,7 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Odile Brack | Lifeguard of Pucker Lake, 61 (slices 480 to 491) | Broad shoulders, faded red jacket, white bathing cap, whistle, binoculars; calm, watchful, dry; talks as if the beach were full; certified by post and can't swim (hinted); she/her |
 | The Commodore | Odile's elderly fish friend in Pucker Lake (slices 480 to 491) | Pearly, round, serious; patrols the south shore and speaks in bubbles |
 | Hester Loveday | President of the Umbra Society, 71 (everyday talk: slice 571) | Brisk and hopeful; organizes hope like a picnic and counts her misses out loud; she/her |
-| Desmond Oakes | Treasurer of the Umbra Society, 49 (everyday talk: slice 571) | Careful, dry, kind; says what things cost; is afraid of the dark and never says so (hinted); he/him |
+| Desmond Oakes | Treasurer of the Umbra Society, 49 (everyday talk: slice 571; asks for lab visits: slice 1200) | Careful, dry, kind; says what things cost; is afraid of the dark and never says so (hinted); he/him |
 | Ilse Varga | Teacher at the colony school, 44 (slice 1054) | Collects rocks for her eleven pupils in the mine, the lava tubes and the Olympus vents; patient, curious, easily delighted; she/her |
 | Noor Haddad | Water and ice sampler for the lab, 29 (slice 1054) | Fills bottles in the aquifer, the ice caves and the polar hut; cheerful, always cold, knits; has a brother with nine hats; she/her |
 | Mungo Reyes | Freight pilot, 55 (slice 1054) | Flies cargo to the asteroid belt and walks in the canyon to stretch his legs; friendly, glad of company, proud of his daughter, who is a new pilot; he/him |
@@ -155,7 +155,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 
 **The circus tank** stands east of the landing field and opens at lab level 10. It is an old propellant tank with a striped roof. The Flying Tollivers are Aggie Tolliver's family: she left the circus to work underground. They haven't made one clean catch on Mars, because Gus's tape cues every jump at the speed of Earth. Nobody in the tank knew that until the player worked it out with Gus in "Gus Learns to Wait" and chose what had to change, the ropes or his beat. Since then Bruno catches them. In "Opening Night" he becomes the ringmaster, the player hangs in his place, and there is a show every week. Aggie watches the first one from the back row if the player knows her.
 
-**The Try-Out Corner** is a workbench with a thick book at the north-east edge of Station Square. Nettie Larkspur keeps it. Anybody in the colony may try an invention there if they clean up after it. Dr. Tibby Overton’s dust meter stands beside it, and it opens and shuts three dust umbrellas over the picnic tables at the square (slice 1131). Roz Tandy’s boot washer stands at the Works Yard, next to the little one it was copied from.
+**The Try-Out Corner** is a workbench with a thick book at the north-east edge of Station Square. Nettie Larkspur keeps it. Anybody in the colony may try an invention there if they clean up after it. Dr. Tibby Overton’s dust meter stands beside it, and it opens and shuts three dust umbrellas over the picnic tables at the square (slice 1131). Roz Tandy’s boot washer stands at the Works Yard, next to the little one it was copied from. Nettie’s own helper line has one button and 16 numbered joints, and runs across the open ground south of Station Square (slice 1133).
 
 | Quest | Who asks | What stays |
 |---|---|---|
@@ -195,6 +195,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Eleven Hooks for Eleven Coats | Ilse Varga | Eleven coat hooks hang level over the sloping ledge in the Lava Tubes hub, with names, rocks or painted animals above them. Brine stands equally high at both ends of a hose, and an 8 cm bubble of air in it makes the end above the air stand 8 cm too high. The pupils' coats hang there on the days the class is in the crawlspace. |
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 | Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
+| Juniper's Bird in the Wall | Juniper | A drip in the big pipe lands on a peach tin in B Shift. It has a name tag, and it chirps every evening while the fan is off. |
 | Mind the Net | Zaza | The net is tested, and the tries can be watched again. The Tollivers know Bruno isn't the problem. |
 | Ten Swings | Zaza | One gentle swing on the 6 m ropes takes 8.0 s on Mars and 4.9 s on Earth, for Dell and for Bruno alike. One of the family warms up every day and can be timed. |
 | Stand Up | Zaza | Flip stands on the bar and takes 6.8 s for one swing. A quarter of the rope gives half the time. The test bag hangs from a winch and can be set to Flip's tune every day. |
@@ -205,10 +206,15 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | The Flapping Umbrellas | Nettie | Dr. Tibby’s three dust umbrellas open and shut 32 times a day, because her needle jumps by 12 in still air. Two marks further apart than that stop it: they open once in the morning and shut once late in the afternoon. Afterwards they stay at the square, one goes to Market Square, or each gets a lamp. |
 | Four Times the Boot Washer | Nettie | Roz’s boot washer is four times as wide, deep and high as the little one. It needs 16 times the soap and 64 times the water, and she guessed both, so the Works Yard filled with foam. Afterwards it washes boots, muddy rover wheels, or boots with one heap of foam left for jumping. |
 | How Fast Is the River? | Rick Stewart | Rick's panel gives the river 3 m/s, because he timed a boat going down. One player rows 30 m down (10 s) and back up (15 s), and another stands on the bank with the stopwatch; Rick takes the part that nobody has. Both times together give 2.5 m/s for the boat and 0.5 m/s for the river, and the boat then stays beside a post for ten seconds as the check. What stays: the rowboat Leaf for everybody at the landing, a board with the best time there and back (Rick starts it with 26.0 s), and the right speed on Rick's panel. |
+| One Button for Everything | Nettie | Nettie’s own invention: one line with a button for the beetles, the umbrellas and the washer. One of its 16 joints was crossed, so everything ran at once. Four tests found it by halving. The button now rings for supper, lights lanterns, or stops every invention. |
 
 ## Status palette
 
 In band `#38E1C6`, guard band `#F5A623`, out of tolerance `#FF5A5F` (`DriftingSensor`).
+
+## Visits to small labs
+
+After the farm passes its master audit, small labs ask the two players to look them over (slice 1200). Taddy Marrow keeps his gauges in the back room of Burrow End. Desmond Oakes keeps the Umbra Society's instruments in a room beside the slab on Phobos. Both asked because they'd rather hear about a mistake than work on with it, and both are glad of the list. More labs are rows in `data/lab_visits.json`.
 
 ## The Umbra Society
 

@@ -35,6 +35,7 @@ const ALSO: Dictionary[String, String] = {
 	"the_tank_that_wasnt_leaking": "ui/groundfall_ui camp_tank",
 	"the_soup_is_never_hot": "quiet_house_room",
 	"wendells_ruler": "b_shift_room quest/frostline_clock_quest quest/bridge_case",
+	"bird_in_the_wall": "bird_pipe b_shift_room quest/bridge_case",
 	"twenty_bricks": "hairbreadth_room",
 	"dados_picture_wall": "hairbreadth_room picture_wall",
 	"mind_the_net": "circus_tank circus_tank_room main_farm",
@@ -47,6 +48,7 @@ const ALSO: Dictionary[String, String] = {
 	"the_flapping_umbrellas": "square_umbrellas ui/umbrella_section",
 	"four_times_the_boot_washer": "boot_washer ui/washer_section quest/tryout_corner",
 	"how_fast_is_the_river": "river_boat ui/river_hud ui/river_page ui/river_section",
+	"one_button_for_everything": "helper_line ui/button_section",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -97,6 +99,7 @@ const BUILT: Dictionary[String, Array] = {
 	"the_tank_that_wasnt_leaking": [["end_%s", "card", ["leave", "paint", "badge"]], ["%s", "card", ["leave", "paint", "badge"]]],
 	"the_soup_is_never_hot": [["end_%s", "card", ["sorry", "more", "note"]],
 		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
+	"bird_in_the_wall": [["end_%s", "choose", ["pip", "peaches"]], ["%s", "juniper_card", ["pip", "peaches"]], ["name_%s", "pipe_card", ["pip", "peaches"]]],
 	"wendells_ruler": [["end_%s", "choose", ["ten", "hang", "give"]], ["%s", "card", ["ten", "hang", "give"]],
 		["question_%s", "card", ["looked", "counted", "sum"]]],
 	"dados_picture_wall": [["end_%s", "choose", ["sort", "old", "fix"]], ["%s", "card", ["sort", "old", "fix"]],
@@ -129,6 +132,8 @@ const BUILT: Dictionary[String, Array] = {
 		["%s", "hint", ["soap_four", "soap_tiles", "soap_roz", "soap_boxes", "soap_six", "water_four", "water_roz", "water_boxes", "water_tiles"]]],
 	"how_fast_is_the_river": [["sums_way_%s", "_way", ["down", "up"]], ["right_%s", "judge", ["sums", "why"]], ["why_pick_%d", "card", [0, 1, 2]],
 		["%s", "_hint", ["sums_wrong_1", "sums_wrong_2", "why_wrong_1", "why_wrong_2"]], ["take_%s", "wanted", ["boat", "watch"]], ["ready_%s", "_job", ["down", "up"]]],
+	"one_button_for_everything": [["%s", "card", ["bell", "lights", "stop"]], ["end_%s", "choose", ["bell", "lights", "stop"]],
+		["%s", "hint", ["wrong_double", "wrong_same", "wrong_half", "wrong_all", "wrong_each"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

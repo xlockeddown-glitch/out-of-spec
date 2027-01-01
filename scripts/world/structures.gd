@@ -360,6 +360,11 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 	var site: String = site_problem(cell, world_seed)
 	if site != "":
 		return site
+	# Here and not in site_problem: ore pockets are drawn with that one, and a farm's pockets may not move.
+	if Footbridge.on_footprint(cell):  # slice 1185
+		return Footbridge.DIG_REFUSAL
+	if ProjectBoard.on_footprint(cell):
+		return ProjectBoard.DIG_REFUSAL
 	var scatter: String = SurfaceScatter.ground_edit_problem(cell, _typed(dug), _typed(pieces), world_seed)
 	if scatter != "":
 		return scatter

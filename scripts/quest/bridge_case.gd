@@ -89,7 +89,7 @@ static func is_built(farm: Node) -> bool:
 ## True once `who` of B Shift has come up from the tunnel: Aggie and Wendell for the beam,
 ## Juniper when the form is signed.
 static func is_up(farm: Node, who: String) -> bool:
-	if BirthdayQuest.is_below(farm, who) or (who in ["wendell", "juniper"] and RulerQuest.offered(farm)):
+	if BirthdayQuest.is_below(farm, who) or (who in ["wendell", "juniper"] and (RulerQuest.offered(farm) or BirdWallQuest.offered(farm))):
 		return false
 	return stage_of(farm) == "relieved" if who == "juniper" else not state_of(farm).is_empty()
 
@@ -380,6 +380,8 @@ static func talk(farm: Node, day: int, chooser: String = "") -> String:
 				return BirthdayQuest.D.line("bridge_note")
 			if RulerQuest.offered(farm):
 				return RulerQuest.line("away") + "\n" + after_line(farm, day)
+			if BirdWallQuest.offered(farm):
+				return BirdWallQuest.line("away") + "\n" + after_line(farm, day)
 			var state: Dictionary = state_of(farm)
 			if int(state.signed) != day:
 				return after_line(farm, day)
@@ -392,7 +394,7 @@ static func after_line(farm: Node, day: int) -> String:
 	var all: Array = DataManager.get_value(TABLE, "after/" + choice_of(farm), [])
 	var said: PackedStringArray = []
 	for who: String in SticksCase.PEOPLE:
-		if RulerQuest.offered(farm) and not is_up(farm, who):
+		if (RulerQuest.offered(farm) or BirdWallQuest.offered(farm)) and not is_up(farm, who):
 			continue
 		var own: Array = all.filter(func(words: String) -> bool: return words.begins_with(who.to_upper() + ":"))
 		said.append(NpcMoods.everyday_line(farm, who, day, own))
