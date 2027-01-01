@@ -362,3 +362,24 @@ func _pages(scene: Node, wide: bool) -> String:
 		if why != "":
 			return "'%s' %s %s: %s" % [row[0], row[1], row[2], why]
 	return ""
+
+
+## The step says "Tell Posy", so she takes the answer at her pod and not only by radio.
+func test_posy_hears_why_at_her_pod() -> String:
+	return Peas.Hill.First.new()._with_farm(func(farm: Node, walkers: Node) -> String:
+		if not _start(farm):
+			return "Could not weigh the soil."
+		Peas.stand(walkers, HOST, "posy")
+		if Q.can_ask() or farm.side_answer(ID, 12).ok:
+			return "The sum is done at the pot."
+		_arrive(farm)
+		farm.side_answer(ID, 12)
+		var stage: String = farm.side_state[ID].stage
+		farm.player_places[HOST] = [ZonePresence.FARM, 0]
+		walkers.on_moon.erase(HOST)
+		Peas.Hill._stand(walkers, HOST, GroundfallCamp.stand_at("posy") + Vector2(0, 12))
+		if stage != "percent" or farm.side_answer(ID, Q.SALT).ok:
+			return "Told Posy from across the camp."
+		Peas.stand(walkers, HOST, "posy")
+		var card: Dictionary = Q.card(farm.side_state[ID], true)
+		return "" if card.in_person and card.cost and farm.side_answer(ID, Q.SALT).ok else "Posy would not hear why.")
