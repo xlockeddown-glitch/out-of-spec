@@ -177,6 +177,7 @@ func _ready() -> void:
 	# Replay first, then listen (see main_farm.gd).
 	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES), GameState.phone_replay_times, GameState.phone_replay_unread)
 	GameState.phone_message.connect(_log_phone_line)
+	GameState.phone_line_waits.connect(_log_phone_line.bind(true))
 	GameState.skill_leveled.connect(_on_skill_leveled)
 	SaveGame.save_failed.connect(_hud.push_log)
 	GameState.rover_place_changed.connect(_on_rover_place_changed)
@@ -1613,8 +1614,11 @@ func _on_relay_changed(_slotted: bool) -> void:
 
 
 ## A live phone line: logged, and marked shown so the next scene does not replay it.
-func _log_phone_line(text: String) -> void:
-	_hud.push_log(text)
+func _log_phone_line(text: String, waits: bool = false) -> void:
+	if waits:
+		_hud.list_waiting(text)
+	else:
+		_hud.push_log(text)
 	GameState.phone_mark_shown()
 
 

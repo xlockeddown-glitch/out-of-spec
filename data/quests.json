@@ -1284,7 +1284,7 @@
       "gates": {},
       "offer": { "when": "day_at_least", "day": 1 },
       "after": { "first_water": "", "read_the_probe": "" },
-      "offer_line_ahead": "Welcome to Pavonis Shelf. BNH's lease says you're 'self-orienting', and Dr. Lin's notes say you managed it: ground tilled, seed in, probe read. - Desk 4, MASA",
+      "offer_line_ahead": "Welcome to Pavonis Shelf. We are MASA, the space agency that built this station. Dr. Lin's notes say you have tilled the ground, planted a seed and read the soil probe, so your orientation is already done. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_public_lease_offer",
       "steps": [
         { "id": "till", "text": "Till a cell of the plot with the rover.", "prompt": "rover_till",
@@ -1310,7 +1310,7 @@
     {
       "id": "masa_sticky_catch", "kind": "story", "giver": "masa", "title": "The Sticky Catch", "scope": "farm",
       "gates": {},
-      "offer": { "when": "day_at_least", "day": 2 },
+      "offer": { "when": "day_at_least", "day": 4 },
       "after": { "first_calibration": "" },
       "offer_line_ahead": "Your hygrometer was overdue when you got it, and you have calibrated it since. The Sentinel is out in the tunnels some mornings. We'll call when we spot it. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_sticky_catch_offer",
@@ -1352,12 +1352,13 @@
     {
       "id": "masa_audit_eve", "kind": "story", "giver": "masa", "title": "Audit Eve", "scope": "farm",
       "gates": {},
-      "offer": { "when": "day_at_least", "day": 4 },
+      "offer": { "when": "day_at_least", "day": 3 },
       "queue": false,
       "offer_line": "npcs/masa/quests/masa_audit_eve_offer",
+      "offer_line_ahead": "npcs/masa/quests/masa_audit_eve_ahead",
       "steps": [
-        { "id": "calibrate", "text": "Log traceable calibrations of two different tools by hand.",
-          "check": "count", "log": "cal_log", "distinct": "instrument_id", "where": { "not_instrument_id": ["rover_fuel_gauge", "pump_meter"], "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "at_least": 2 }
+        { "id": "calibrate", "text": "Calibrate two different tools by hand. Use references that are in date.",
+          "check": "count", "log": "cal_log", "distinct": "instrument_id", "where": { "not_instrument_id": ["rover_fuel_gauge", "pump_meter"], "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "at_least": 2, "ever": true }
       ],
       "rewards": { "credits": 100, "lab_xp": 0, "phone": "npcs/masa/quests/masa_audit_eve_done" }
     },

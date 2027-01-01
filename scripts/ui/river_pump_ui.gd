@@ -26,6 +26,7 @@ var _closing := false
 var _busy := false
 var _panel := PanelContainer.new()
 var _header := HBoxContainer.new()
+var _column := VBoxContainer.new()
 var _body := HBoxContainer.new()
 var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
 var _stops: Array[Button] = []
@@ -106,19 +107,16 @@ func _ready() -> void:
 	var style := PlanBoardUI._panel_style()
 	style.bg_color = Color("#243337")
 	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	shade.add_child(_panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	_panel.add_child(column)
-	column.add_child(_header)
+	_panel.add_child(_column)
+	_column.add_child(_header)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override(&"separation", 18)
-	column.add_child(_body)
+	_column.add_child(_body)
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override(&"separation", 12)
-	column.add_child(footer)
+	_column.add_child(footer)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -138,11 +136,18 @@ func _ready() -> void:
 
 func _fit() -> void:
 	var extent := get_viewport().get_visible_rect().size
+	# Larger text leaves fewer units: close up the edges so the fullest page still fits.
+	(_panel.get_theme_stylebox(&"panel") as StyleBoxFlat).set_content_margin_all(10 if _tight() else 18)
+	_column.add_theme_constant_override(&"separation", 6 if _tight() else 12)
 	_panel.size = Vector2(minf(1400, extent.x - 24), minf(860, extent.y - 24))
 	_panel.position = (extent - _panel.size) * 0.5
 	for dial: PressureDial in _dials:
 		if is_instance_valid(dial):
 			dial.custom_minimum_size = Vector2.ONE * _dial_side()
+
+
+func _tight() -> bool:
+	return get_viewport().get_visible_rect().size.y < 900.0
 
 
 func _dial_side() -> float:

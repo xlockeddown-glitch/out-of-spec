@@ -612,9 +612,11 @@ func _add_pebbles(places: Array[Vector3]) -> void:
 
 
 ## The stones take the floor's own colour, a little paler, once a zone has painted it.
-func _paint_pebbles(node: MultiMeshInstance3D) -> void:
-	if not is_instance_valid(node) or not node.get_parent() is MultiMeshInstance3D:
+# Untyped here and below: a rebuild can free the stones before this runs.
+func _paint_pebbles(waiting: Variant) -> void:
+	if not is_instance_valid(waiting) or not waiting.get_parent() is MultiMeshInstance3D:
 		return
+	var node := waiting as MultiMeshInstance3D
 	var skin: ShaderMaterial = ((node.get_parent() as MultiMeshInstance3D).multimesh.mesh as PrimitiveMesh).material as ShaderMaterial
 	if skin == null or skin.get_shader_parameter("floor_mean") == null:
 		return
@@ -623,9 +625,10 @@ func _paint_pebbles(node: MultiMeshInstance3D) -> void:
 		node.multimesh.set_instance_color(i, tone.lightened(0.10 + 0.22 * _hash(i, 31)))
 
 
-func _cute_rock_means(node: MultiMeshInstance3D, cute: ShaderMaterial) -> void:
-	if not is_instance_valid(node):
+func _cute_rock_means(waiting: Variant, cute: ShaderMaterial) -> void:
+	if not is_instance_valid(waiting):
 		return
+	var node := waiting as MultiMeshInstance3D
 	var multi: MultiMesh = node.multimesh
 	var sums: Array[Color] = [Color(0, 0, 0, 0), Color(0, 0, 0, 0)]
 	for i: int in multi.instance_count:
