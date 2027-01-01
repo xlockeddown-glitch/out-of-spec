@@ -23,7 +23,7 @@ func _open(body: Callable) -> String:
 func test_giving_takes_two_presses_and_says_it_is_for_good() -> String:
 	return await _open(func(list: LongListUI, page: LongListGifts) -> String:
 		page.pick("market_clock")
-		if not page._state.text.contains("Market Square") or not page._state.text.contains("can't be taken back"):
+		if not page._state.text.contains("Market Square") or not page._state.text.contains("can't take it back"):
 			return "Before any press it says where it goes and that it is for good: '%s'." % page._state.text
 		page._act.pressed.emit()
 		if GameState.credits != 100000 or not page._act.text.begins_with("PRESS AGAIN") or not page._act.text.contains("3500"):

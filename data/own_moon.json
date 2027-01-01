@@ -12,8 +12,8 @@
   "least_hours": 1.0,
   "lines": {
     "tab": "LOTS",
-    "intro": "Small moons, one owner or none. I know somebody with a tug.",
-    "heard": "[Kestrel] You can fly now, so I can show you the back page. My Long List, under LOTS. Bring a jar.",
+    "intro": "These are small moons with one owner or none. I know somebody with a tug.",
+    "heard": "[Kestrel] You can fly now, so I can show you the back page of my Long List. Look under LOTS, and bring a jar.",
     "none": "Kestrel has no such rock.",
     "signed_already": "The farm already has its moon.",
     "short": "A coin costs %s CR. You have %s CR.",
@@ -28,15 +28,15 @@
     "sign_hint": "The jar is full. Pick your rock, name it and sign.",
     "last_word": "You can't undo this. The jar goes to Kestrel, and %s is yours for good.",
     "name_hint": "Its name",
-    "full": "[Kestrel] The jar is full. I have sharpened a pen. Long List, LOTS.",
-    "sold": "[Kestrel] Signed, and I have bitten every coin. The tug leaves tonight. %s is over your farm the morning of day %s.",
+    "full": "[Kestrel] The jar is full, and I have sharpened a pen. Go to LOTS on my Long List to sign.",
+    "sold": "[Kestrel] Signed, and I have bitten every coin. The tug leaves tonight. %s will be over your farm on the morning of day %s.",
     "deed_title": "BILL OF SALE",
     "deed_item": "One moon, small, as found",
     "deed_by": "Signed by %s on day %s",
     "deed_comes": "Comes on day %s, in the morning",
     "deed_here": "Here since day %s",
-    "deed_when": "It goes over your farm every night, over the plot at about %s. No tickets.",
-    "deed_wait": "The tug has it. There is a line on the phone each morning.",
+    "deed_when": "It goes over your farm every night, over the plot at about %s. You do not need a ticket.",
+    "deed_wait": "The tug is bringing it. There is a line on the phone each morning.",
     "post_wait": "An empty hook. The tag says: reserved for %s, day %s.",
     "post": "A model of %s, to scale. It does not say what scale.",
     "card": "YOUR MOON",
@@ -83,12 +83,12 @@
     {
       "id": "snowball",
       "name": "The round one",
-      "blurb": "Ice, nearly all of it. Rounder than most things I sell as round."
+      "blurb": "It is nearly all ice. It is rounder than most things I sell as round."
     },
     {
       "id": "potato",
       "name": "The long one",
-      "blurb": "Rust, right through. It turns end over end. It has done that for a long time and I would not try to stop it."
+      "blurb": "It is rust right through, and it turns end over end. It has done that for a long time, and I would not try to stop it."
     },
     {
       "id": "thimble",

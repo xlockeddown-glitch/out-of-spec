@@ -247,7 +247,7 @@ func _after_party(scene: WalkAreaScene, bridge: SticksBridge) -> String:
 			problems.append("Aggie should be at the bridge on " + when)
 		for later: int in 4:
 			var said := BridgeCase.talk(GameState, GameClock.get_day_index() + later)
-			if not said.begins_with(RulerQuest.line("away") + "\nAGGIE: "):
+			if not said.begins_with(RulerQuest.line("away") + "\nAGGIE: ") or said.count("\n") != 1:
 				problems.append("On %s the bridge says: %s" % [when, said])
 		await _beside(scene, room._people.wendell)
 		scene.use_nearest()
@@ -290,7 +290,7 @@ func _endings_in_room(room: BShiftRoom, bridge: SticksBridge) -> String:
 		var day := GameClock.get_day_index()
 		for later: int in 4:
 			if BridgeCase.talk(GameState, day + later) != BridgeCase.after_line(GameState, day + later) \
-					or ("AGGIE:" in BridgeCase.talk(GameState, day + later)) != (posmod(day + later, 4) == 1):
+					or not ["AGGIE: ", "WENDELL: ", "JUNIPER: "].all(func(who: String) -> bool: return BridgeCase.talk(GameState, day + later).count(who) == 1):
 				return "The daily lines did not come back after " + pick
 	return ""
 

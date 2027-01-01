@@ -341,6 +341,14 @@ const THANKS_BEFORE_960: Array[String] = [
 	"ODILE: Half's in, and the lake's gone turquoise. The Commodore is pretending not to look.",
 	"ODILE: Fan's off and the water's back over the rock. The drum can eat like a normal drum again.",
 	"ODILE: There's a lifeguard chair for the dome. Mind the ceiling.",
+	"LIN: Entry received. In spec. It is the best line on the page.",
+	"LIN: Traceable. Every link. I read the whole chain and enjoyed it more than I should admit.",
+	"KESTREL: Reading is in. It holds. My name is still off it.",
+	"KESTREL: Soil probe row is traceable. I can stand next to a number like that.",
+	"KESTREL: Two digs. I asked for two. You would be surprised how rare that is.",
+	"KESTREL: Rover repaired. Good. That is one less person on foot.",
+	"BRAM: 400 meters. Two boots. Nothing for my parts tray. Grand.",
+	"BRAM: Suit patched. A seam that stays shut is a rare thing out here.",
 ]
 
 

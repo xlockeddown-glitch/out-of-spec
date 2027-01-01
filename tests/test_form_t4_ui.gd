@@ -116,7 +116,7 @@ func test_the_kettle_is_one_click() -> String:
 		_need(dome._toast_text.contains("“"), "She says something: %s" % dome._toast_text)
 		_need(spot.mug.position.is_equal_approx(spot._mug_rest()) or spot.mug.position.distance_to(spot._mug_rest()) < 0.6, "The mug is on its way down.")
 		spot.odalys_click.activate()
-		_need(dome._toast_text == TransferCase.talk_line(GameClock.get_day_index()), "Then she talks.")
+		_need(dome._toast_text == TransferCase.talk_line(GameState, GameClock.get_day_index()), "Then she talks.")
 		dome.queue_free()
 		await _tree.process_frame)
 

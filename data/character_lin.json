@@ -282,7 +282,7 @@
       ],
       "rewards": {
         "credits": 20,
-        "phone": "Entry received. In spec. It is the best line on the page."
+        "phone": "Your entry arrived, and it is in spec. It is the best line on the page."
       }
     },
     {
@@ -424,7 +424,7 @@
       "rewards": {
         "credits": 40,
         "lab_xp": 25,
-        "phone": "Traceable. Every link. I read the whole chain and enjoyed it more than I should admit."
+        "phone": "Every link is traceable. I read the whole chain and enjoyed it more than I should admit."
       }
     },
     {

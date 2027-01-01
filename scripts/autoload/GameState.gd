@@ -21597,7 +21597,9 @@ func sell_harvest_to_lin(player_id: String = "") -> int:
 			SP811.integer(square), SP811.number(Glitches.square_share() * 100.0, 0)]
 	if advanced > 0:
 		note += " I took out %s CR for seed." % SP811.integer(advanced)
-	var what: String = "crops" if gift_count == 0 else ("gifts" if crop_count == 0 else "items")
+	var what: String = "crop" if gift_count == 0 else ("gift" if crop_count == 0 else "item")
+	if count != 1:
+		what += "s"
 	post_phone("LIN: Bought %s %s for %s CR. %s%s" % [SP811.integer(count), what, SP811.integer(total), quote, note])
 	NpcMoods.event(self, "sale", "", _player(player_id), "lin")
 	return total

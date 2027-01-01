@@ -328,9 +328,9 @@
   "done_q6": "For {years} years that fan fed air to wet pyrite, just what it needed to make acid. Now the rock's under water, and water holds about {oxygen} times less oxygen than air. The drum's down to {low_kg} kg a day. A hopper lasts {days_low} days.",
   "tag_top": "KEEP ON.",
   "tag_rest": "Item 9. Initial daily.",
-  "say_fan_aggie": "Twenty-six years we kept that on.",
+  "say_fan_aggie": "We kept that fan on for twenty-six years.",
   "say_fan_odile": "You kept it on beautifully.",
-  "say_fan_wendell": "Item nine. Fan. Keep on. Reason: blank. I've initialed it {initials} times.",
+  "say_fan_wendell": "Item nine says to keep the fan on, and the reason is blank. I've initialed it {initials} times.",
   "say_fan_unmet": "Voice on the tag's extension: Item nine is off? Well. I don't know what I'll do with my mornings.",
   "fan_nine": {
     "log_kg": [1.15, 2.30, 4.60],

@@ -101,7 +101,7 @@ func _shortcuts_ring_and_menu() -> String:
 		if is_instance_valid(page) or not GameSettings.phone_card("power"): return "Reset or close failed."
 		var menu: ActionsMenuUI = Photo.new()._menu(farm)
 		menu.open()
-		menu.buttons()[2].pressed.emit()
+		menu.buttons()[3].pressed.emit()
 		page = tree.get_first_node_in_group(&"phone_page")
 		if page == null: return "Actions did not open PHONE."
 		page.free()

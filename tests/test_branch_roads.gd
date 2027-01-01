@@ -300,6 +300,8 @@ func test_an_old_save_with_digging_and_stone_on_a_branch_loads_and_can_be_put_ri
 
 
 func test_each_branch_lights_when_its_own_zone_opens() -> String:
+	var days: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22.0)  # road lamps glow at night
 	var lamps := RoadLamps.new()
 	lamps.build({})
 	var before: int = GameState.lab_xp
@@ -320,6 +322,7 @@ func test_each_branch_lights_when_its_own_zone_opens() -> String:
 			fail = "%s lights with the Badlands" % zone
 		if fail != "":
 			break
+	GameClock.elapsed_days = days
 	GameState.lab_xp = before
 	lamps.free()
 	return fail

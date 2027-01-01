@@ -127,7 +127,7 @@ func _on_farm_changed() -> void:
 
 func _process(_delta: float) -> void:
 	var me: Vector2 = _me()
-	if _source == "idea" and _place.begins_with(TodaySpots.PREFIX) and not _still_here(_fixed):
+	if _source in ["idea", "early"] and _place.begins_with(TodaySpots.PREFIX) and not _still_here(_fixed):
 		_fixed = where_is(_place)
 		if _fixed.is_empty():
 			_place = ""
@@ -172,11 +172,12 @@ func _fuel_changed() -> void:
 func _refresh_place() -> void:
 	_fuel_seen = RecoveryChain.fuel_marks(GameState) if RecoveryChain.is_running(GameState) else []
 	var idea: Dictionary = _hud._choice if _hud is FieldPhoneHUD else {}
-	var target: Dictionary = active_target(GameState, GameState.local_player_id, idea)
+	var early: Dictionary = (_hud as FieldPhoneHUD).early_idea() if _hud is FieldPhoneHUD else {}
+	var target: Dictionary = active_target(GameState, GameState.local_player_id, idea, early)
 	_source = str(target.get("source", ""))
 	_place = str(target.get("place", ""))
 	_fixed = {}
-	if _source == "idea" and (_place in ["gnats", "sand"] or _place.begins_with(TodaySpots.PREFIX)):
+	if _source in ["idea", "early"] and (_place in ["gnats", "sand"] or _place.begins_with(TodaySpots.PREFIX)):
 		# Resolve scattered sites once, never search the ground in a play frame.
 		_fixed = where_is(_place)
 		if _fixed.is_empty():
@@ -234,7 +235,7 @@ static func _notify_map_listeners() -> void:
 ## The single priority order for what the arrow and phone lead toward:
 ## 1. tractor errand, 2. player's newest own choice (map place or What Now idea;
 ## choosing one lets go of the other), 3. pinned quest, 4. opening quests.
-static func active_target(farm: Node, player_id: String, idea_choice: Dictionary = {}) -> Dictionary:
+static func active_target(farm: Node, player_id: String, idea_choice: Dictionary = {}, early: Dictionary = {}) -> Dictionary:
 	if on_errand():
 		return {"source": "errand", "place": ""}
 	if map_target() != "":
@@ -247,6 +248,8 @@ static func active_target(farm: Node, player_id: String, idea_choice: Dictionary
 	var open_id: String = suggested(farm, player_id)
 	if open_id != "":
 		return {"source": "opening", "place": _place_for_quest(farm, player_id, open_id), "quest": open_id}
+	if not early.is_empty():
+		return {"source": "early", "place": str(early.place), "idea": early}
 	return {"source": "", "place": ""}
 
 
