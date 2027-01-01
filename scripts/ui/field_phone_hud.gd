@@ -24,6 +24,8 @@ signal accept_job_pressed(index: int)
 ## How big the phone is, as a fraction of its original size. Fonts, fixed
 ## sizes, margins and the width all follow this one number.
 const PHONE_SCALE: float = 0.8 # [PLACEHOLDER] Ryan: 20 % smaller
+## Until the cards are laid out again without being asked, s.
+const READINGS_S: float = 0.25
 ## The phone's width on the screen before PHONE_SCALE (0.32 of the screen).
 const BASE_WIDTH_FRACTION: float = 0.32
 ## Where the phone starts, as a fraction of the width of a 16:9 screen (left_anchor() for others).
@@ -245,6 +247,7 @@ var _low_battery: bool
 var _low_fuel: bool
 ## The fuel gauge is tagged out: its row reads "--" and stays up with the power card on.
 var _fuel_tagged: bool
+var _readings_wait: float = READINGS_S
 var _battery_color: Color
 var _fuel_color: Color
 var _slide: Tween
@@ -817,6 +820,10 @@ func _process(delta: float) -> void:
 		_refresh_keys()
 	_commit_los()
 	_scroll_log_stick(delta)
+	# A lesson, the day or a level can bring out the steering card or the Loom's key with no word to the phone.
+	_readings_wait -= delta
+	if _readings_wait <= 0.0:
+		_show_readings()
 
 
 func _refresh_keys() -> void:
@@ -1445,9 +1452,6 @@ func _settle_on_quest(y: float) -> void:
 func _refresh_tanks_card() -> void:
 	if _tanks_card == null or _extra_tanks_box == null:
 		return
-	for child: Node in _extra_tanks_box.get_children():
-		_extra_tanks_box.remove_child(child)
-		child.queue_free()
 	var extra_count: int = 0
 	for id: String in GameState.enclosures.keys():
 		if not GameState.is_caught(id) or StringName(id) in GameState.NO_DOME_TANK:
@@ -1455,13 +1459,19 @@ func _refresh_tanks_card() -> void:
 		var line: String = GameState.enclosure_text(id)
 		if line == "":
 			continue
-		var lbl := Label.new()
-		lbl.text = PlayerText.glue(line)
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.add_theme_font_size_override(&"font_size", scaled_font(14))
-		_ink(lbl)
-		_extra_tanks_box.add_child(lbl)
+		# The webbing percent brings this here all day long, so a row is kept and only its words change.
+		if extra_count == _extra_tanks_box.get_child_count():
+			var fresh := Label.new()
+			fresh.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			fresh.add_theme_font_size_override(&"font_size", scaled_font(14))
+			_ink(fresh)
+			_extra_tanks_box.add_child(fresh)
+		(_extra_tanks_box.get_child(extra_count) as Label).text = PlayerText.glue(line)
 		extra_count += 1
+	while _extra_tanks_box.get_child_count() > extra_count:
+		var old: Node = _extra_tanks_box.get_child(-1)
+		_extra_tanks_box.remove_child(old)
+		old.queue_free()
 	# Drift counts the extra dome tanks, not their progress. The first draw already reads it.
 	if _dome_tanks != extra_count:
 		var first: bool = _dome_tanks < 0
@@ -1520,7 +1530,18 @@ func _card_caption(text: String) -> Label:
 	return lbl
 
 
+## Writes `label` only when its words change, and says whether they did.
+func _say(label: Label, words: String) -> bool:
+	if label.text == words:
+		return false
+	label.text = words
+	return true
+
+
+## Setting a color again restyles the label even when it is the same one, and some rows ask every frame.
 func _ink(label: Label, color: Color = ScopeTheme.CARD_INK) -> void:
+	if label.has_theme_color_override(&"font_color") and label.get_theme_color(&"font_color") == color:
+		return
 	label.add_theme_color_override(&"font_color", color)
 
 
@@ -2334,18 +2355,22 @@ func set_speed(mps: float) -> void:
 	var text: String = "SPEED  %.1f m/s" % absf(mps)
 	if _speed_label.text != text:
 		_speed_label.text = text
+	var shown: Array[bool] = [_readings.visible, _speed_label.visible]
 	_speed_label.visible = _driving and GameSettings.phone_card("tractor")
 	if _speed_label.visible:
 		_readings.show()
+	if shown != [_readings.visible, _speed_label.visible]:
+		_show_readings()
 
 
 ## The rover's battery sensor: `charge` is 0..1 (GameState.rover_charge). The pack's
 ## voltage is amber when low and red when nearly flat.
 func set_battery(charge: float) -> void:
-	var last: String = _battery_label.text
-	_battery_label.text = "BATTERY  " + RoverBattery.text(RoverBattery.shown_voltage(charge))
-	if RoverBattery.is_empty(charge):
-		_battery_label.text += "  EMPTY"
+	# The farm calls this every frame. The row is written in one go, and the cards are laid out
+	# again only when a row comes or goes.
+	var shown: Array[bool] = [_readings.visible, _battery_label.visible]
+	var volts: String = RoverBattery.text(RoverBattery.shown_voltage(charge))
+	var changed: bool = _say(_battery_label, "BATTERY  " + volts + ("  EMPTY" if RoverBattery.is_empty(charge) else ""))
 	var color: Color = COLOR_OK
 	match RoverBattery.band(charge):
 		RoverBattery.WARN:
@@ -2357,11 +2382,12 @@ func set_battery(charge: float) -> void:
 		_ink(_battery_label, ScopeTheme.on_card(color))
 	_readings.show()
 	_battery_label.visible = color != COLOR_OK or GameSettings.phone_card("power")
-	if last != _battery_label.text: _watch_readings()
+	if changed: _watch_readings()
 	if _low_battery != (color != COLOR_OK):
 		_low_battery = color != COLOR_OK
 		_refresh_strip()
-	_show_readings()
+	if shown != [_readings.visible, _battery_label.visible]:
+		_show_readings()
 
 
 func _dome_words() -> String:
@@ -2383,30 +2409,27 @@ func set_dome_usable(usable: bool, away_line: String = "") -> void:
 ## No rover here to read.
 func set_battery_away() -> void:
 	_battery_color = Color.TRANSPARENT
-	if _battery_label.text != "BATTERY  --":
-		_battery_label.text = "BATTERY  --"
+	if _say(_battery_label, "BATTERY  --"):
 		_watch_readings()
 	_ink(_battery_label, ScopeTheme.CARD_INK_MUTED)
+	var shown: bool = _battery_label.visible
 	_battery_label.hide()
 	if _low_battery:
 		_low_battery = false
 		_refresh_strip()
-	_show_readings()
+	if shown:
+		_show_readings()
 
 
 func set_fuel(liters: float, with_can: bool = false) -> void:
-	var last: String = _fuel_label.text
 	if GameState.is_tagged(GameState.FUEL_GAUGE_ID):
-		set_fuel_away()
-		_fuel_tagged = true
-		_fuel_label.visible = GameSettings.phone_card("power")
-		_show_readings()
+		_no_fuel_reading(true)
 		return
 	_fuel_tagged = false
-	_fuel_label.text = RoverFuel.fuel_row(liters, with_can)
+	var shown: Array[bool] = [_readings.visible, _fuel_label.visible]
 	var gauge: DriftingSensor = GameState.get_sensor(GameState.FUEL_GAUGE_ID)
-	if gauge != null and gauge.is_overdue(GameClock.get_day_index()):
-		_fuel_label.text += " ?"
+	var overdue: bool = gauge != null and gauge.is_overdue(GameClock.get_day_index())
+	var changed: bool = _say(_fuel_label, RoverFuel.fuel_row(liters, with_can) + (" ?" if overdue else ""))
 	var color: Color = COLOR_OK
 	match RoverFuel.band(liters):
 		RoverFuel.WARN:
@@ -2419,25 +2442,32 @@ func set_fuel(liters: float, with_can: bool = false) -> void:
 	_readings.show()
 	# The "?" stays up with the power card off, on purpose: an overdue gauge is not to be trusted.
 	_fuel_label.visible = color != COLOR_OK or GameSettings.phone_card("power") or _fuel_label.text.ends_with("?")
-	if last != _fuel_label.text: _watch_readings()
+	if changed: _watch_readings()
 	if _low_fuel != (color != COLOR_OK):
 		_low_fuel = color != COLOR_OK
 		_refresh_strip()
-	_show_readings()
+	if shown != [_readings.visible, _fuel_label.visible]:
+		_show_readings()
 
 
 func set_fuel_away() -> void:
-	_fuel_tagged = false
+	_no_fuel_reading(false)
+
+
+## "--" for the tank. A `tagged` gauge keeps its row, as the tag is something to see; a rover elsewhere has none.
+func _no_fuel_reading(tagged: bool) -> void:
+	_fuel_tagged = tagged
 	_fuel_color = Color.TRANSPARENT
-	if _fuel_label.text != "FUEL  --":
-		_fuel_label.text = "FUEL  --"
+	if _say(_fuel_label, "FUEL  --"):
 		_watch_readings()
 	_ink(_fuel_label, ScopeTheme.CARD_INK_MUTED)
-	_fuel_label.hide()
+	var shown: bool = _fuel_label.visible
+	_fuel_label.visible = tagged and GameSettings.phone_card("power")
 	if _low_fuel:
 		_low_fuel = false
 		_refresh_strip()
-	_show_readings()
+	if shown != _fuel_label.visible:
+		_show_readings()
 
 
 ## The rover is in the other scene, so there is no link or speed to show.
@@ -2752,6 +2782,7 @@ func set_driving(driving: bool) -> void:
 
 
 func _show_readings() -> void:
+	_readings_wait = READINGS_S
 	if _drift_card == null:
 		return
 	var compact: bool = _linked and size.y < ROOMY_PX
