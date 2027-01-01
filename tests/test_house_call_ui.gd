@@ -131,6 +131,132 @@ func test_closing_it_frees_the_gauge_and_walking_off_closes_it() -> String:
 		return "")
 
 
+## A host that answers when the test says so, as over a slow line. The page reads the farm of this game,
+## which stands for a guest's own copy: it changes only when the test changes it.
+class SlowHost extends Node:
+	signal answered(answer: Variant)
+	var asked: Array = []
+
+	func request(action: StringName, arguments: Array) -> Variant:
+		asked.append([action] + arguments)
+		return await answered
+
+	func last() -> String:
+		return str(asked[-1][1]) if not asked.is_empty() else ""
+
+
+## The page of a guest with its first question on the way.
+func _far_page(holder: Node, slow: SlowHost) -> HouseCallUI:
+	_begin("river_intake")
+	var page: HouseCallUI = _page(holder)
+	holder.add_child(slow)
+	page.set_farm(GameState, slow)
+	page.open()
+	return page
+
+
+static func _said(side: String, shows: float, seen: int) -> Dictionary:
+	return { "ok": true, "line": "", "side": side, "seen": seen, "shows": shows, "still_ms": 0 }
+
+
+## The host's news of who reads what reaches this copy.
+static func _news(side: String) -> void:
+	HouseCall._seat(GameState, side, GameState.local_player_id)
+	GameState.second_changed.emit()
+
+
+func test_closing_before_the_host_answers_still_frees_the_gauge() -> String:
+	return await PadTest.new()._on_a_farm(func(holder: Node) -> String:
+		var slow := SlowHost.new()
+		var page: HouseCallUI = _far_page(holder, slow)
+		var seen: int = HouseCall.seen_of(GameState) + 1
+		page.hide()
+		slow.answered.emit(_said("ref", 20.0, seen))
+		await _frames(1)
+		if slow.last() != "leave" or int(slow.asked[-1][2]) < seen:
+			return "It asked %s." % [slow.asked]
+		# Nothing came back at all, and the news says the gauge is theirs.
+		slow.answered.emit(null)
+		_news("ref")
+		page._process(2.0)
+		if slow.asked.size() != 3 or slow.last() != "leave" or int(slow.asked[-1][2]) < HouseCall.seen_of(GameState):
+			return "A lost answer: it asked %s." % [slow.asked]
+		page.free()
+		slow.free()
+		return "")
+
+
+func test_an_old_reading_can_not_be_written_down() -> String:
+	return await PadTest.new()._on_a_farm(func(holder: Node) -> String:
+		var slow := SlowHost.new()
+		var page: HouseCallUI = _far_page(holder, slow)
+		slow.answered.emit({ "ok": false, "line": "Busy." })
+		page._process(2.0)
+		if slow.asked.size() != 2 or slow.last() != "open":
+			return "A page that got no gauge asks again: %s" % [slow.asked]
+		slow.answered.emit(_said("ref", 20.0, HouseCall.seen_of(GameState) + 1))
+		_news("ref")
+		if page._keys["write"].disabled:
+			return "The first reading can't be written down."
+		HouseCall.call_of(GameState).point = 1  # The partner went on.
+		HouseCall._raise(GameState)
+		GameState.second_changed.emit()
+		if slow.last() != "look" or not page._keys["write"].disabled:
+			return "The old reading can be written at the new point, asked %s." % [slow.asked]
+		slow.answered.emit(null)
+		if not page._keys["write"].disabled or not is_nan(page._shows):
+			return "After a lost answer the old reading is still there: %s" % page._shows
+		var asked: int = slow.asked.size()
+		page._process(2.0)
+		if slow.asked.size() != asked + 1 or slow.last() != "look":
+			return "It does not ask again: %s" % [slow.asked]
+		slow.answered.emit(_said("ref", 100.0, HouseCall.seen_of(GameState)))
+		if page._keys["write"].disabled or page._shows != 100.0:
+			return "The new reading can't be written down."
+		page.free()
+		slow.free()
+		return "")
+
+
+func test_the_end_shows_this_call_before_the_farm_has_heard_of_it() -> String:
+	return await PadTest.new()._on_a_farm(func(holder: Node) -> String:
+		for later: bool in [false, true]:
+			var slow := SlowHost.new()
+			GameState.house_call_state.ended = { "id": "pucker_bath", "verdict": "pass", "worst": 0.1, "pay": 111, "day": 1 }
+			var page: HouseCallUI = _far_page(holder, slow)
+			slow.answered.emit(_said("ref", 20.0, HouseCall.seen_of(GameState) + 1))
+			_news("ref")
+			var ended: Dictionary = { "id": "river_intake", "verdict": "fail", "worst": 7.5, "pay": 222, "day": 7 }
+			if later:  # The partner decided, and the next call was open before this page heard of either.
+				GameState.house_call_state.ended = ended
+				HouseCall.start(GameState, "claim_hook", 10)
+			else:
+				page._step("fail")
+				slow.answered.emit({ "ok": true, "line": "Done.", "ended": ended })
+			if not page._ended.visible or not page._ended.text.contains("222") or page._todo.text != PlayerText.glue(HouseCall.end_line(ended)):
+				return "It shows: %s %s" % [page._todo.text, page._ended.text]
+			page.free()
+			slow.free()
+		return "")
+
+
+func test_the_page_says_which_number_was_copied_wrong() -> String:
+	return await PadTest.new()._on_a_farm(func(holder: Node) -> String:
+		_begin("river_intake")
+		var page: HouseCallUI = _page(holder)
+		page.open()
+		await _frames(3)
+		var problem: String = await _read_all(page)
+		if problem != "":
+			return problem
+		HouseCall.call_of(GameState).rows[2].gauge += 4.0
+		problem = await _press(page, "pass")
+		if problem != "" or int(HouseCall.call_of(GameState).point) != 2 or not page._todo.text.contains("row 3"):
+			return "%s The page says: %s" % [problem, page._todo.text]
+		page.free()
+		return "")
+
+
 ## Every state of the page, for the two checks below.
 func _each_state(holder: Node, check: Callable) -> String:
 	for id: String in ["river_intake", "claim_hook", "pucker_bath"]:

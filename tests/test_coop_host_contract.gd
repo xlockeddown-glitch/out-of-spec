@@ -515,7 +515,7 @@ const ROWS: Array[Dictionary] = [
 		&"burrow_step": ["enter"], &"star_sight": ["left"],
 	}},
 	{"site": "house call", "checks": ["far", "nobody"], "actions": {
-		&"house_call_step": ["open", 0], &"house_call_write": [1.0, 0],
+		&"house_call_step": ["open", 0], &"house_call_write": [1.0, -1.0, 0],
 	}},
 	{"site": "well", "checks": ["far", "nobody"], "actions": {
 		&"well_bolt": [], &"well_check": [], &"well_trim": [], &"well_valve": [1],
@@ -852,11 +852,11 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			near = Vector3(stand.x, 0.0, stand.y)
 			if action == &"house_call_write":
 				commands.walkers.stand(GUEST, near, 0)
-				var opened: Dictionary = farm.house_call_step("open", 0, GUEST)
+				var opened: Dictionary = farm.house_call_step("open", HouseCall.seen_of(farm), GUEST)
 				if not opened.ok:
 					return {}
 				farm.house_call_still_at = 0
-				args = [float(farm.house_call_step("look", 0, GUEST).shows), int(opened.seen)]
+				args = [float(farm.house_call_step("look", 0, GUEST).shows), -1.0, int(opened.seen)]
 			commands.walkers.stand(GUEST, FAR, 0)
 			reason = HouseCall.line("too_far")
 		"river pump", "water plant", "claim", "groundfall":

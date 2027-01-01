@@ -9,6 +9,8 @@ extends Control
 const WIDTH: float = 1520.0
 const FACE_SIZE := Vector2(380, 264)
 const STICKERS: Dictionary[String, StringName] = { "pressure": &"dial", "scale": &"balance", "bath": &"thermometer" }
+## How long after a question that failed the page asks again.
+const ASK_AGAIN_S: float = 1.0
 const ANSWERS: Array[String] = ["pass", "close", "fail"]
 
 ## The farm's verb_target, so the key opens the page only when the house call is the verb shown.
@@ -41,8 +43,18 @@ var _looking: bool = false
 var _place: Dictionary = {}
 var _rows: Array = []
 var _done: bool = false
-## What the host told this player about their own gauge: [call id, day, seen], and what it shows.
-var _told: Array = []
+## How it ended, from the host's answer or from the farm, whichever came first.
+var _result: Dictionary = {}
+## Which call this page is about: its `from`. Another one may be open by the time the page hears of the end.
+var _visit: int = 0
+## The host gave this player a gauge here, which they have not given back.
+var _seated: bool = false
+## The highest `seen` the host has answered with. The farm may not have come that far here yet.
+var _newest: int = 0
+## Counts down to asking the host again, for what is still missing then.
+var _again_s: float = 0.0
+## What the host told this player about their own gauge: what it shows, and the `seen` that was for.
+var _told: int = 0
 var _shows: float = NAN
 var _from: float = 0.0
 var _left_s: float = 0.0
@@ -186,11 +198,20 @@ func _build_sheet(parent: Node) -> void:
 
 
 func _process(delta: float) -> void:
+	_again_s -= delta
 	if not visible:
+		if _again_s <= 0.0:  # A gauge that came late, or a leave that got lost.
+			_again_s = ASK_AGAIN_S
+			_on_hidden()
 		return
 	if not _done and not can_open():
 		hide()
 		return
+	if _again_s <= 0.0 and not _done and not _busy and not _looking:
+		if _seated:
+			_see()
+		else:
+			_step("open")
 	if _left_s > 0.0:
 		_left_s = maxf(_left_s - delta, 0.0)
 		_show_reading()
@@ -225,7 +246,12 @@ func open() -> bool:
 	if visible or not can_open():
 		return false
 	_done = false
-	_told = []
+	_result = {}
+	_visit = int(HouseCall.call_of(_state()).from)
+	_seated = false
+	_newest = 0
+	_again_s = ASK_AGAIN_S
+	_told = 0
 	_shows = NAN
 	_from = 0.0
 	_left_s = 0.0
@@ -238,16 +264,23 @@ func open() -> bool:
 	return true
 
 
-## However the page goes away, the gauge is free for somebody else.
+## However the page goes away, the gauge is free for somebody else. While a question is on its way, its
+## answer comes first: it may be the one that gives this player a gauge.
 func _on_hidden() -> void:
-	if not _done and HouseCall.side_of(_state(), _me()) != "":
-		_asker().request(&"house_call_step", ["leave", 0])
+	if not _busy and not _looking:
+		_leave()
+
+
+func _leave() -> void:
+	if not _done and (_seated or HouseCall.side_of(_state(), _me()) != ""):
+		_seated = false
+		_asker().request(&"house_call_step", ["leave", maxi(_stamp(), _newest)])
 
 
 func _on_changed() -> void:
 	if not visible or _done:
 		return
-	if int(_stamp()[2]) > _against_at:
+	if _stamp() > _against_at:
 		_against = ""
 	_see()
 	_refresh()
@@ -256,35 +289,45 @@ func _on_changed() -> void:
 ## Keeps the sheet, notices the end, and asks what this player's gauge shows whenever something moved.
 func _see() -> void:
 	var farm: Node = _state()
-	if not HouseCall.is_open(farm):
-		_end()
+	if not HouseCall.is_open(farm) or int(HouseCall.call_of(farm).from) != _visit:
+		_end(farm.house_call_state.ended)
 		return
 	_place = HouseCall.row_of(farm)
 	_rows = (HouseCall.call_of(farm).rows as Array).duplicate(true)
-	var now: Array = _stamp()
-	if _busy or _looking or HouseCall.side_of(farm, _me()) == "" or now == _told:
+	if _busy or _looking or HouseCall.side_of(farm, _me()) == "" or HouseCall.is_judging(farm):
 		return
-	if _told.size() == 3 and _told[0] == now[0] and _told[1] == now[1] and int(now[2]) < int(_told[2]):
-		return  # The host's answer came before its news.
+	if _told >= _stamp():
+		return  # Also when the host's answer came before its news.
 	_looking = true
-	var answer: Variant = await _asker().request(&"house_call_step", ["look", int(now[2])])
+	var answer: Variant = await _asker().request(&"house_call_step", ["look", _stamp()])
 	_looking = false
-	if is_inside_tree() and visible and not _done:
-		_told = now
-		_hear(answer)
-		_on_changed()
+	if not is_inside_tree():
+		return
+	_hear(answer)
+	if not visible:
+		_leave()
+	elif not _done:
+		if not answer is Dictionary or not (answer as Dictionary).has("shows"):
+			_shows = NAN  # What it showed before says nothing about now.
+			_left_s = 0.0
+			_again_s = ASK_AGAIN_S
+			_refresh()
+		else:
+			_on_changed()
 
 
-func _stamp() -> Array:
-	var open: Dictionary = HouseCall.call_of(_state())
-	return [str(open.get("id", "")), int(open.get("day", 0)), int(open.get("seen", 0))]
+func _stamp() -> int:
+	return HouseCall.seen_of(_state())
 
 
 ## The host's word on what this player's own gauge shows.
 func _hear(answer: Variant) -> void:
-	if not answer is Dictionary or not (answer as Dictionary).has("shows"):
+	if not answer is Dictionary or int(answer.get("seen", 0)) < _newest:
 		return
-	_told = [_stamp()[0], _stamp()[1], int(answer.seen)]
+	_newest = int(answer.get("seen", _newest))
+	if not (answer as Dictionary).has("shows"):
+		return
+	_told = _newest
 	var shows: float = float(answer.shows)
 	var moving: float = int(answer.still_ms) / 1000.0
 	if shows != _shows or moving > _left_s + 0.5:
@@ -308,16 +351,17 @@ func _show_reading() -> void:
 	_lab.set_reading(_needle(), str(_place.get("unit", "")), is_nan(_shows), _left_s > 0.0)
 
 
-func _end() -> void:
+func _end(ended: Dictionary) -> void:
 	_done = true
+	_result = ended.duplicate()
 	_left_s = 0.0
 
 
 # --- Keys -------------------------------------------------------------------------------
 
 func _step(job: String) -> void:
-	await _ask(&"house_call_step", [job, int(_stamp()[2])])
-	if not visible or not is_inside_tree():
+	await _ask(&"house_call_step", [job, _stamp()])
+	if not visible or not is_inside_tree() or job == "open" and not _seated:
 		return
 	match job:
 		"open", "next", "back", "swap", "friend":
@@ -327,7 +371,8 @@ func _step(job: String) -> void:
 
 
 func _write() -> void:
-	await _ask(&"house_call_write", [_value, int(_stamp()[2])])
+	var was: float = float(HouseCall.row_now(_state()).get(HouseCall.writes(_state(), _me()), -1.0))
+	await _ask(&"house_call_write", [_value, was, _stamp()])
 	if visible and is_inside_tree():
 		_focus_on("next")
 
@@ -336,22 +381,25 @@ func _ask(action: StringName, arguments: Array) -> void:
 	if _busy:
 		return
 	_busy = true
+	_again_s = ASK_AGAIN_S
 	_refresh()
 	var answer: Variant = await _asker().request(action, arguments)
 	_busy = false
 	if not is_inside_tree():
 		return
-	if not visible:
-		# Closed while the host was still giving this player a gauge.
-		_on_hidden()
-		return
 	_hear(answer)
-	if answer is Dictionary and bool(answer.get("ended", false)):
-		_end()
+	var ok: bool = answer is Dictionary and bool(answer.get("ok", false))
+	if ok and arguments[0] is String and arguments[0] == "open":
+		_seated = true
+	if ok and answer.has("ended") and not _done:
+		_end(answer.ended)
+	if not visible:
+		_leave()
+		return
 	if not _done:
 		_see()
-		_against = "" if answer is Dictionary and bool(answer.get("ok", false)) else WellUI.said_by(answer)
-		_against_at = int(answer.get("seen", _stamp()[2])) if answer is Dictionary else int(_stamp()[2])
+		_against = "" if ok else WellUI.said_by(answer)
+		_against_at = maxi(_newest, _stamp())
 	_refresh()
 
 
@@ -401,7 +449,7 @@ func _refresh() -> void:
 	_stepper.visible = not judging and side != ""
 	_ended.visible = _done
 	if _done:
-		_refresh_end(farm)
+		_refresh_end()
 	elif _against != "":
 		_todo.text = PlayerText.glue(_against)
 	else:
@@ -420,7 +468,7 @@ func _refresh() -> void:
 	_keys["next"].disabled = not ready or _busy
 	for id: String in ["back", "swap", "friend", "pass", "close", "fail"]:
 		_keys[id].disabled = _busy
-	_keys["write"].disabled = _busy or moving or is_nan(_shows)
+	_keys["write"].disabled = _busy or moving or is_nan(_shows) or _told != _stamp()
 	FieldPanel.set_primary(_keys["next"], ready)
 	FieldPanel.set_primary(_keys["write"], not ready)
 	# While the host answers every key is grey; the press that waits for it hands the focus on.
@@ -498,7 +546,7 @@ func _fill(index: int, cells: Array, color: Color, now: bool) -> void:
 func _refresh_stepper(farm: Node) -> void:
 	var writes: String = HouseCall.writes(farm, _me())
 	var point: int = int(HouseCall.call_of(farm).point)
-	var for_now: Array = [_stamp()[0], _stamp()[1], point, writes]
+	var for_now: Array = [_stamp(), writes]
 	if for_now != _value_for:
 		_value_for = for_now
 		_value = float((_rows[point] as Dictionary).get(writes, _place.points[point]))
@@ -509,12 +557,11 @@ func _refresh_stepper(farm: Node) -> void:
 		_steps[i].disabled = _busy
 
 
-func _refresh_end(farm: Node) -> void:
-	var ended: Dictionary = farm.house_call_state.ended
-	_todo.text = PlayerText.glue(HouseCall.end_line(farm))
-	_heading.text = HouseCall.line("done_" + str(ended.get("verdict", "pass")))
-	_ended.text = "%s\n%s" % [HouseCall.line("done_worst").format({ "worst": HouseCall.signed(float(ended.get("worst", 0.0))) + " " + str(_place.unit),
-		"allowed": HouseCall.amount(_place, float(_place.allowed)) }), HouseCall.line("done_pay").format({ "pay": SP811.integer(int(ended.get("pay", 0))) })]
+func _refresh_end() -> void:
+	_todo.text = PlayerText.glue(HouseCall.end_line(_result))
+	_heading.text = HouseCall.line("done_" + str(_result.get("verdict", "pass")))
+	_ended.text = "%s\n%s" % [HouseCall.line("done_worst").format({ "worst": HouseCall.signed(float(_result.get("worst", 0.0))) + " " + str(_place.unit),
+		"allowed": HouseCall.amount(_place, float(_place.allowed)) }), HouseCall.line("done_pay").format({ "pay": SP811.integer(int(_result.get("pay", 0))) })]
 
 
 ## The lab's own reference: a rounded orange case with a display that reads in tenths.

@@ -28,7 +28,7 @@ static func stand(farm: Node, who: String, at: Vector2) -> void:
 static func begin(farm: Node, id: String = "river_intake") -> Dictionary:
 	HouseCall.start(farm, id, GameClock.get_day_index())
 	stand(farm, HOST, HouseCall.spot(HouseCall.row(id)))
-	return farm.house_call_step("open", 0)
+	return farm.house_call_step("open", _seen(farm))
 
 
 ## The needle has stopped.
@@ -41,7 +41,7 @@ static func read_all(farm: Node) -> String:
 	for i: int in HouseCall.points(HouseCall.row_of(farm)).size():
 		settle(farm)
 		var seen: Dictionary = farm.house_call_step("look", 0)
-		var wrote: Dictionary = farm.house_call_write(float(seen.shows), int(seen.seen))
+		var wrote: Dictionary = farm.house_call_write(float(seen.shows), -1.0, int(seen.seen))
 		if not wrote.ok:
 			return "Point %d: %s" % [i, wrote.line]
 		var moved: Dictionary = farm.house_call_step("next", _seen(farm))
@@ -51,7 +51,7 @@ static func read_all(farm: Node) -> String:
 
 
 static func _seen(farm: Node) -> int:
-	return int(HouseCall.call_of(farm).get("seen", 0))
+	return HouseCall.seen_of(farm)
 
 
 static func right_job(farm: Node) -> String:
@@ -195,7 +195,7 @@ func test_one_player_alone_reads_writes_decides_and_is_paid() -> String:
 			return "Paid %d of %d, lab XP %d." % [farm.credits - 1000, pay, farm.lab_xp - xp]
 		if not is_equal_approx(GameClock.elapsed_days - hour, 1.0 / 24.0):
 			return "It took %.3f days." % (GameClock.elapsed_days - hour)
-		if farm.house_call_step("pass", 0).ok or farm.house_call_write(5.0, 0).ok or farm.credits != 1000 + pay:
+		if farm.house_call_step("pass", 0).ok or farm.house_call_write(5.0, -1.0, 0).ok or farm.credits != 1000 + pay:
 			return "A finished call took another press."
 		return "" if farm.house_call_secret.is_empty() and not farm.second_secret.has(HouseCall.KEY) else "The secret stayed.")
 
@@ -209,12 +209,12 @@ func test_a_wrong_number_goes_back_to_its_point_and_costs_nothing() -> String:
 			return why
 		HouseCall.call_of(farm).rows[2].gauge = float(farm.house_call_secret.gauges[2]) + 3.0
 		var said: Dictionary = farm.house_call_step(right_job(farm), _seen(farm))
-		if said.get("ended", false) or int(HouseCall.call_of(farm).point) != 2 or HouseCall.row_now(farm).has("gauge") or not str(said.line).contains("row 3"):
+		if said.ok or said.has("ended") or int(HouseCall.call_of(farm).point) != 2 or HouseCall.row_now(farm).has("gauge") or not str(said.line).contains("row 3"):
 			return "The wrong number gave %s." % [said]
 		if HouseCall.pay_now(farm, HOST) != full:
 			return "A slip of the pen cost money."
 		settle(farm)
-		farm.house_call_write(float(farm.house_call_secret.gauges[2]), _seen(farm))
+		farm.house_call_write(float(farm.house_call_secret.gauges[2]), -1.0, _seen(farm))
 		for i: int in 3:
 			if not farm.house_call_step("next", _seen(farm)).ok:
 				return "The rows after it were lost."
@@ -230,13 +230,20 @@ func test_a_wrong_decision_is_told_plainly_and_costs_a_little() -> String:
 			if why != "":
 				return why
 			var had: int = farm.credits
+			var lower: String = HouseCall.line("pay_lower")
 			var said: Dictionary = farm.house_call_step(wrong_job(farm), _seen(farm))
 			if said.ok or not HouseCall.is_judging(farm) or str(said.line).contains("{") or str(said.line).length() > 170:
 				return "A wrong decision said %s." % [said]
 			if farm.credits != had or absi(HouseCall.pay_now(farm, HOST) - roundi(full * 0.85)) > 2:
 				return "It pays %d of %d now." % [HouseCall.pay_now(farm, HOST), full]
 			for i: int in 6:
-				farm.house_call_step(wrong_job(farm), _seen(farm))
+				var was: int = HouseCall.pay_now(farm, HOST)
+				var again: String = str(said.line)
+				if again.ends_with(lower) == (i >= 3) or i >= 3 and not again.ends_with(HouseCall.line("pay_floor")):
+					return "After %d wrong decisions it said: %s" % [i + 1, again]
+				said = farm.house_call_step(wrong_job(farm), _seen(farm))
+				if str(said.line).ends_with(lower) != (HouseCall.pay_now(farm, HOST) < was):
+					return "The pay went from %d to %d: %s" % [was, HouseCall.pay_now(farm, HOST), said.line]
 			if absi(HouseCall.pay_now(farm, HOST) - roundi(full * 0.55)) > 2:
 				return "The pay fell to %d of %d." % [HouseCall.pay_now(farm, HOST), full]
 			if not farm.house_call_step(right_job(farm), _seen(farm)).ok:
@@ -246,37 +253,72 @@ func test_a_wrong_decision_is_told_plainly_and_costs_a_little() -> String:
 
 func test_what_is_not_possible_says_so() -> String:
 	return _lab_farm(func(farm: Node) -> String:
-		if farm.house_call_step("open", 0).ok:
+		if farm.house_call_step("open", _seen(farm)).ok:
 			return "There is no call."
 		begin(farm)
 		stand(farm, HOST, AWAY)
-		if farm.house_call_step("look", 0).ok or farm.house_call_write(20.0, _seen(farm)).ok:
+		if farm.house_call_step("look", 0).ok or farm.house_call_write(20.0, -1.0, _seen(farm)).ok:
 			return "It works from far away."
-		if not farm.house_call_step("leave", 0).ok or HouseCall.side_of(farm, HOST) != "":
+		if not farm.house_call_step("leave", _seen(farm)).ok or HouseCall.side_of(farm, HOST) != "":
 			return "You can't leave from far away."
 		farm._walkers().out.erase(HOST)  # In a rover.
-		var riding: Dictionary = farm.house_call_step("open", 0)
+		var riding: Dictionary = farm.house_call_step("open", _seen(farm))
 		if riding.ok or str(riding.line) != HouseCall.line("on_foot"):
 			return "From a rover it said %s." % [riding]
 		begin(farm)
 		var seen: int = _seen(farm)
-		if farm.house_call_write(20.0, seen).ok:
+		if farm.house_call_write(20.0, -1.0, seen).ok:
 			return "A number was written while the needle moved."
 		settle(farm)
 		for bad: float in [NAN, INF, -1.0, 9999.0]:
-			if farm.house_call_write(bad, seen).ok:
+			if farm.house_call_write(bad, -1.0, seen).ok:
 				return "%s was written." % bad
-		if farm.house_call_step("fly", seen).ok or farm.house_call_step("back", seen).ok or farm.house_call_write(20.0, seen + 1).ok:
+		if farm.house_call_step("fly", seen).ok or farm.house_call_step("back", seen).ok or farm.house_call_write(20.0, -1.0, seen + 1).ok:
 			return "A press that makes no sense worked."
-		if not farm.house_call_write(float(farm.house_call_secret.gauges[0]), seen).ok:
+		if not farm.house_call_write(float(farm.house_call_secret.gauges[0]), -1.0, seen).ok:
 			return "The right number was not written."
 		if farm.house_call_step("swap", seen).ok:
 			return "Changing places with a number down."
 		if not farm.house_call_step("next", seen).ok or farm.house_call_step("next", seen).ok:
 			return "The second press of NEXT went on again."
-		if farm.house_call_write(50.0, _seen(farm)).ok:
+		if farm.house_call_write(50.0, -1.0, _seen(farm)).ok:
 			return "A moving needle was read."
 		return "" if farm.house_call_step("back", _seen(farm)).ok and int(HouseCall.call_of(farm).point) == 0 else "There is no way back.")
+
+
+func test_a_press_from_an_earlier_visit_changes_nothing() -> String:
+	return _lab_farm(func(farm: Node) -> String:
+		begin(farm)
+		var old: int = _seen(farm)
+		farm.house_call_step("leave", old)
+		farm.house_call_step("open", _seen(farm))
+		farm.house_call_step("leave", old)
+		if HouseCall.side_of(farm, HOST) == "":
+			return "An old leave took the gauge away after opening it again."
+		old = _seen(farm)
+		HouseCall.start(farm, "river_intake", GameClock.get_day_index() + 3)
+		if farm.house_call_step("open", old).ok:
+			return "An old open took a gauge in the next call."
+		farm.house_call_step("open", _seen(farm))
+		settle(farm)
+		for seen: int in range(0, _seen(farm)):  # Whatever number an old one may have carried.
+			for job: String in ["leave", "open", "swap", "next", "back"]:
+				farm.house_call_step(job, seen)
+			farm.house_call_write(20.0, -1.0, seen)
+			if HouseCall.side_of(farm, HOST) != HouseCall.GAUGE or not HouseCall.is_fresh(farm) or _seen(farm) != old + 2:
+				return "A press from %d changed the new call: %s" % [seen, farm.house_call_state]
+		return "")
+
+
+func test_an_old_number_never_comes_back_over_a_corrected_one() -> String:
+	return _lab_farm(func(farm: Node) -> String:
+		begin(farm)
+		settle(farm)
+		var seen: int = _seen(farm)
+		if not farm.house_call_write(22.0, -1.0, seen).ok or not farm.house_call_write(24.0, 22.0, seen).ok:
+			return "A number could not be corrected."
+		var late: Dictionary = farm.house_call_write(22.0, -1.0, seen)
+		return "" if not late.ok and float(HouseCall.row_now(farm).gauge) == 24.0 else "The old one came back: %s" % [HouseCall.row_now(farm)])
 
 
 func test_late_at_night_it_waits_for_tomorrow() -> String:
@@ -307,7 +349,7 @@ func test_an_open_call_and_an_old_save_load() -> String:
 	return _lab_farm(func(farm: Node) -> String:
 		begin(farm)
 		settle(farm)
-		farm.house_call_write(float(farm.house_call_secret.gauges[0]), _seen(farm))
+		farm.house_call_write(float(farm.house_call_secret.gauges[0]), -1.0, _seen(farm))
 		farm.house_call_step("next", _seen(farm))
 		var secret: Dictionary = farm.house_call_secret.duplicate(true)
 		var rows: Array = HouseCall.call_of(farm).rows.duplicate(true)
@@ -327,18 +369,33 @@ func test_an_open_call_and_an_old_save_load() -> String:
 		return "")
 
 
+## The host's numbers for the river, with these two in the first row.
+static func _shows(gauge: float, ref: float = -1.0) -> Dictionary:
+	var out: Dictionary = { "gauges": [], "refs": [] }
+	for point: Variant in HouseCall.points(HouseCall.row("river_intake")):
+		out.gauges.append(float(point))
+		out.refs.append(float(point))
+	out.gauges[0] = gauge
+	if ref >= 0.0:
+		out.refs[0] = ref
+	return out
+
+
 func test_lost_parts_start_the_sheet_again() -> String:
 	return _lab_farm(func(farm: Node) -> String:
-		for broken: Variant in [null, 5, {}, { "refs": [1.0], "gauges": [1.0] }, { "refs": "x", "gauges": [] }]:
+		for broken: Variant in [null, 5, {}, { "refs": [1.0], "gauges": [1.0] }, { "refs": "x", "gauges": [] },
+				# Numbers, and as many as there should be, but nothing these two gauges could ever show.
+				_shows(999.0, 999.0), _shows(999.0), _shows(-10.0), _shows(20.7), _shows(20.0, 190.0), _shows(20.0, 20.04)]:
 			begin(farm)
 			settle(farm)
-			farm.house_call_write(float(farm.house_call_secret.gauges[0]), _seen(farm))
+			farm.house_call_write(float(farm.house_call_secret.gauges[0]), -1.0, _seen(farm))
 			var why: String = _again(farm, func(saved: Dictionary) -> void:
 				saved.second_secret[HouseCall.KEY] = broken)
 			if why != "" or not HouseCall.is_open(farm) or not HouseCall.is_fresh(farm) or farm.house_call_secret.refs.size() != 5:
 				return "A lost secret (%s) gave %s, %s." % [broken, farm.house_call_state, why]
-			if not begin(farm).ok or read_all(farm) != "":
-				return "It couldn't be done afterwards."
+			# The same call, not a new one: it would be in the way of every later one.
+			if not farm.house_call_step("open", _seen(farm)).ok or read_all(farm) != "" or not farm.house_call_step(right_job(farm), _seen(farm)).ok:
+				return "With %s it couldn't be done afterwards." % [broken]
 		begin(farm)
 		var gone: String = _again(farm, func(saved: Dictionary) -> void:
 			saved.second_state[HouseCall.KEY].call.id = "a_place_that_was_taken_out")
@@ -357,6 +414,9 @@ func test_a_damaged_sheet_is_refused() -> String:
 			func(state: Dictionary) -> void: state.call.roles = {},
 			func(state: Dictionary) -> void: state.call.point = 99,
 			func(state: Dictionary) -> void: state.ended = { "id": 3 },
+			func(state: Dictionary) -> void: state.seen = -1,
+			func(state: Dictionary) -> void: state.call.from = int(state.seen) + 1,
+			func(state: Dictionary) -> void: state.call.since.gauge = int(state.seen) + 1,
 		]
 		for i: int in changes.size():
 			var bad: Dictionary = good.duplicate(true)

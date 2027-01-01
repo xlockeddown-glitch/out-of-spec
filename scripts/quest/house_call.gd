@@ -10,10 +10,13 @@ extends RefCounted
 ##
 ## `house_call_state` is saved and sent to everyone; absent parts mean "not yet":
 ##   last    the day the latest call came, done how many were finished, recent the id of the last one
-##   call    {} or { id, day, point, rows, roles, cuts, seen }
+##   seen    goes up with every step and every change at a gauge, and never starts again. A command names
+##           the one its page showed, so a late one changes nothing, also not in the next visit
+##   call    {} or { id, from, point, rows, roles, since, cuts }
+##     from    what `seen` was when the call began
 ##     rows    one for each point: { gauge, ref }, each only once it is written down
 ##     roles   { gauge, ref } -> the player at it, or "" for the friend
-##     seen    goes up with every step, so a press made before it changes nothing
+##     since   { gauge, ref } -> what `seen` was when that player got there
 ##   ended   { id, verdict, worst, pay, day } of the last finished call
 ## What the two gauges really show is in `house_call_secret`, the host's alone ({ refs, gauges }). Each
 ## player is only told their own, in the answer to their own command.
@@ -33,7 +36,7 @@ const DEFAULTS: Dictionary[String, float] = { "every_days": 3.0, "hours": 1.0, "
 ## The reference shows tenths.
 const REF_STEP: float = 0.1
 const TRIES: int = 2000
-const MOST_SEEN: int = 1000000
+const MOST_SEEN: int = 1000000000000
 
 
 static func num(key: String) -> float:
@@ -57,7 +60,7 @@ static func row(id: String) -> Dictionary:
 
 
 static func clean() -> Dictionary:
-	return { "last": 0, "done": 0, "recent": "", "call": {}, "ended": {} }
+	return { "last": 0, "done": 0, "recent": "", "seen": 0, "call": {}, "ended": {} }
 
 
 static func call_of(farm: Node) -> Dictionary:
@@ -196,7 +199,8 @@ static func start(farm: Node, id: String, day: int) -> void:
 	farm.house_call_state = state  # The first one ever: it has to be kept.
 	state.last = day
 	state.recent = id
-	state.call = { "id": id, "day": day, "point": 0, "rows": _blank(row(id)), "roles": { GAUGE: "", REF: "" }, "cuts": 0, "seen": 1 }
+	state.call = { "id": id, "from": _raise(farm), "point": 0, "rows": _blank(row(id)), "roles": { GAUGE: "", REF: "" },
+		"since": { GAUGE: 0, REF: 0 }, "cuts": 0 }
 	farm.house_call_secret = draw(row(id), ClaimCase.host_salted(farm.world_seed))
 	_changed(farm)
 
@@ -216,7 +220,7 @@ static func _secret(farm: Node) -> Dictionary:
 		var open: Dictionary = call_of(farm)
 		open.rows = _blank(place)
 		open.point = 0
-		open.seen = int(open.seen) + 1
+		_raise(farm)
 	return farm.house_call_secret
 
 
@@ -233,12 +237,28 @@ static func mend(farm: Node) -> void:
 		farm.house_call_state.call = {}
 		farm.house_call_secret = {}
 		return
-	call_of(farm).roles = { GAUGE: "", REF: "" }  # Nobody is at the gauges yet.
-	var size: int = points(place).size()
-	var secret: Dictionary = farm.house_call_secret
-	if (call_of(farm).rows as Array).size() != size or (secret.get("refs", []) as Array).size() != size:
+	for side: String in SIDES:
+		_seat(farm, side, "")  # Nobody is at the gauges yet.
+	if (call_of(farm).rows as Array).size() != points(place).size() or not _can_show(place, farm.house_call_secret):
 		farm.house_call_secret = {}
 	_secret(farm)
+
+
+## Whether the two gauges of this place can show these numbers. Others could never be written down.
+static func _can_show(place: Dictionary, secret: Dictionary) -> bool:
+	var refs: Array = secret.get("refs", [])
+	var gauges: Array = secret.get("gauges", [])
+	if refs.size() != points(place).size() or gauges.size() != refs.size():
+		return false
+	for i: int in refs.size():
+		if absf(float(refs[i]) - float(points(place)[i])) > float(place.sets_within) + REF_STEP or not _on_step(refs[i], REF_STEP) \
+				or float(gauges[i]) < 0.0 or float(gauges[i]) > float(place.full) or not _on_step(gauges[i], float(place.step)):
+			return false
+	return true
+
+
+static func _on_step(value: float, each: float) -> bool:
+	return absf(snappedf(value, each) - value) < 0.001
 
 
 # --- Who reads what -------------------------------------------------------------
@@ -247,6 +267,34 @@ static func mend(farm: Node) -> void:
 static func holder(farm: Node, side: String) -> String:
 	var who: String = str((call_of(farm).get("roles", {}) as Dictionary).get(side, ""))
 	return who if who != "" and who in farm.players_present() else ""
+
+
+static func seen_of(farm: Node) -> int:
+	return int(farm.house_call_state.get("seen", 0))
+
+
+## Host: one further, so what was pressed before this is late.
+static func _raise(farm: Node) -> int:
+	farm.house_call_state.seen = seen_of(farm) + 1
+	return seen_of(farm)
+
+
+## Host: every change of who is at a gauge comes through here or "swap". It changes which number each
+## player writes, so it raises `seen`.
+static func _seat(farm: Node, side: String, who: String) -> void:
+	call_of(farm).roles[side] = who
+	call_of(farm).since[side] = _raise(farm)
+
+
+## Host: gives back the gauges of players who are no longer in the game, and of `gone`, who just left.
+static func free_seats(farm: Node, gone: String = "") -> void:
+	if FarmCommands.guest or not is_open(farm):
+		return
+	for side: String in SIDES:
+		var who: String = str(call_of(farm).roles[side])
+		if who != "" and (who == gone or who not in farm.players_present()):
+			_seat(farm, side, "")
+			_changed(farm)
 
 
 static func side_of(farm: Node, who: String) -> String:
@@ -316,34 +364,36 @@ static func reach_problem(farm: Node, who: String, slack: float = 0.0) -> String
 static func step(farm: Node, who: String, job: String, seen: int) -> Dictionary:
 	var why: String = _guard(farm, who)
 	if why != "" or job not in STEPS:
-		return _reply(farm, who, false, why if why != "" else line("unknown"))
+		return _no(why if why != "" else line("unknown"))
+	free_seats(farm)
 	if job == "leave":  # Also from far away.
-		_give_up(farm, who)
-		return _reply(farm, who, true, "")
+		_give_up(farm, who, seen)
+		return { "ok": true, "line": "" }
 	why = reach_problem(farm, who, num("slack_m"))
 	if why != "":
-		return _reply(farm, who, false, why)
+		return _no(why)
 	_secret(farm)
 	if job == "open":
-		return _open(farm, who)
+		return _open(farm, who) if seen >= int(call_of(farm).from) else _no(line("moved_on"))
 	var side: String = side_of(farm, who)
 	if side == "":
 		return _reply(farm, who, false, line("not_yours").format(words(farm)))
 	if job == "look":
 		return _reply(farm, who, true, "")
-	var open: Dictionary = call_of(farm)
-	if seen != int(open.seen):
+	if seen != seen_of(farm):
 		return _reply(farm, who, false, line("moved_on"))
+	var open: Dictionary = call_of(farm)
 	match job:
 		"swap":
 			if not is_fresh(farm):
 				return _reply(farm, who, false, line("no_swap"))
-			open.roles = { GAUGE: holder(farm, REF), REF: holder(farm, GAUGE) }
+			open.roles = { GAUGE: open.roles[REF], REF: open.roles[GAUGE] }
+			open.since = { GAUGE: open.since[REF], REF: open.since[GAUGE] }
 			return _go_to(farm, who, int(open.point), line("swapped"))
 		"friend":
 			if holder(farm, other(side)) == "":
 				return _reply(farm, who, false, line("friend_already").format(words(farm)))
-			open.roles[other(side)] = ""
+			_seat(farm, other(side), "")
 			_friend_writes(farm, side)
 			return _go_to(farm, who, int(open.point), line("friend_reads").format(words(farm)))
 		"back":
@@ -361,19 +411,21 @@ static func step(farm: Node, who: String, job: String, seen: int) -> Dictionary:
 	return _decide(farm, who, job)
 
 
-## The number this player was told, or read themselves when the friend has the other gauge.
-static func write(farm: Node, who: String, value: float, seen: int) -> Dictionary:
+## The number this player was told, or read themselves when the friend has the other gauge. `was` is what
+## stood in its place on their page, or -1: both may write at once, and an old number never comes back
+## over a corrected one.
+static func write(farm: Node, who: String, value: float, was: float, seen: int) -> Dictionary:
 	var why: String = _guard(farm, who)
 	if why == "":
 		why = reach_problem(farm, who, num("slack_m"))
 	if why != "":
-		return _reply(farm, who, false, why)
+		return _no(why)
+	free_seats(farm)
 	_secret(farm)
 	var side: String = writes(farm, who)
-	var open: Dictionary = call_of(farm)
 	if side == "":
 		why = line("not_yours").format(words(farm))
-	elif seen != int(open.seen):
+	elif seen != seen_of(farm) or not absf(float(row_now(farm).get(side, -1.0)) - was) < 0.01:
 		why = line("moved_on")
 	elif is_judging(farm):
 		why = line("decide_now")
@@ -398,37 +450,33 @@ static func _friend_writes(farm: Node, side: String) -> void:
 
 
 static func _open(farm: Node, who: String) -> Dictionary:
-	var open: Dictionary = call_of(farm)
-	if side_of(farm, who) != "":
-		return _reply(farm, who, true, "")
-	if is_fresh(farm) and SIDES.all(func(side: String) -> bool: return holder(farm, side) == ""):
+	var mine: String = side_of(farm, who)
+	if mine == "" and is_fresh(farm) and SIDES.all(func(side: String) -> bool: return holder(farm, side) == ""):
 		_set_moving(farm)  # Whoever is there first turns it up to the first point.
 	for side: String in SIDES:
-		if holder(farm, side) == "":
-			open.roles[side] = who
-			open.seen = int(open.seen) + 1  # The other player writes a different number from here on.
+		if side == mine or mine == "" and holder(farm, side) == "":
+			_seat(farm, side, who)
 			_changed(farm)
 			return _reply(farm, who, true, "")
-	return _reply(farm, who, false, line("full"))
+	return _no(line("full"))
 
 
-static func _give_up(farm: Node, who: String) -> void:
-	var roles: Dictionary = call_of(farm).roles
+## Only if they have not sat down again since.
+static func _give_up(farm: Node, who: String, seen: int) -> void:
 	for side: String in SIDES:
-		if roles[side] == who:
-			roles[side] = ""
-			call_of(farm).seen = int(call_of(farm).seen) + 1
+		if call_of(farm).roles[side] == who and seen >= int(call_of(farm).since[side]):
+			_seat(farm, side, "")
 			_changed(farm)
 
 
-static func _go_to(farm: Node, who: String, point: int, said: String) -> Dictionary:
+static func _go_to(farm: Node, who: String, point: int, said: String, ok: bool = true) -> Dictionary:
 	var open: Dictionary = call_of(farm)
 	if point != int(open.point) and point < (open.rows as Array).size():
 		_set_moving(farm)
 	open.point = point
-	open.seen = int(open.seen) + 1
+	_raise(farm)
 	_changed(farm)
-	return _reply(farm, who, true, said)
+	return _reply(farm, who, ok, said)
 
 
 static func _set_moving(farm: Node) -> void:
@@ -447,25 +495,34 @@ static func _decide(farm: Node, who: String, job: String) -> Dictionary:
 	var place: Dictionary = row_of(farm)
 	var secret: Dictionary = _secret(farm)
 	# A number that is not what the gauge showed: back to that point, and nothing lost. The friend, who
-	# may have taken over halfway, has looked at their own again.
+	# may have taken over halfway, puts their own right, and then this answer was to another sheet.
+	var fixed: bool = false
+	var slip: Array = []
 	for i: int in (open.rows as Array).size():
 		for side: String in SIDES:
-			if holder(farm, side) == "":
-				open.rows[i][side] = float((secret.gauges if side == GAUGE else secret.refs)[i])
 			var shown: float = float((secret.gauges if side == GAUGE else secret.refs)[i])
-			if absf(float(open.rows[i].get(side, -1.0)) - shown) > 0.01:
-				open.rows[i].erase(side)
-				return _go_to(farm, who, i, line("check_row").format({ "n": SP811.integer(i + 1), "friend": friend_name(place),
-					"which": str(place.gauge_name) if side == GAUGE else line("the_reference") }))
+			if absf(float(open.rows[i].get(side, -1.0)) - shown) < 0.01:
+				continue
+			if holder(farm, side) == "":
+				open.rows[i][side] = shown
+				fixed = true
+			elif slip.is_empty():
+				slip = [i, side]
+	if fixed:
+		return _go_to(farm, who, int(open.point), line("sheet_fixed").format(words(farm)), false)
+	if not slip.is_empty():
+		open.rows[slip[0]].erase(slip[1])
+		return _go_to(farm, who, slip[0], line("check_row").format({ "n": SP811.integer(slip[0] + 1), "friend": friend_name(place),
+			"which": str(place.gauge_name) if slip[1] == GAUGE else line("the_reference") }), false)
 	var right: String = verdict(place, secret.gauges, secret.refs)
 	var most: float = worst(secret.gauges, secret.refs)
 	var said: Dictionary = words(farm)
 	said.merge({ "worst": amount(place, absf(most)), "way": line("high") if most > 0.0 else line("low") })
 	if VERDICTS[job] != right:
+		var before: int = pay_now(farm, who)
 		open.cuts = int(open.cuts) + 1
-		open.seen = int(open.seen) + 1
-		_changed(farm)
-		return _reply(farm, who, false, line("wrong_" + right).format(said))
+		var pay: String = line("pay_lower" if pay_now(farm, who) < before else "pay_floor")
+		return _go_to(farm, who, int(open.point), line("wrong_" + right).format(said) + " " + pay, false)
 	var hours: float = num("hours") / GameClock.HOURS_PER_DAY
 	if GameClock.waits_within(hours):
 		return _reply(farm, who, false, farm.NO_TIME_TONIGHT)
@@ -476,13 +533,14 @@ static func _decide(farm: Node, who: String, job: String) -> Dictionary:
 	state.ended = { "id": str(place.id), "verdict": right, "worst": most, "pay": paid, "day": GameClock.get_day_index() }
 	state.done = int(state.done) + 1
 	state.call = {}
+	_raise(farm)
 	farm.house_call_secret = {}
 	farm.add_credits(paid)
 	farm.house_call_xp(crew, paid)
 	farm.post_phone(line("paid").format({ "friend": friend_name(place), "pay": SP811.integer(paid), "item": str(place.item) }))
 	_changed(farm)
 	GameClock.advance(hours)
-	return { "ok": true, "line": end_line(farm), "ended": true }
+	return { "ok": true, "line": end_line(state.ended), "ended": (state.ended as Dictionary).duplicate() }
 
 
 ## What it pays now: less for each wrong decision, down to a floor.
@@ -496,15 +554,22 @@ static func reading(farm: Node, side: String) -> float:
 	return float((secret.gauges if side == GAUGE else secret.refs)[int(call_of(farm).point)])
 
 
-## Every answer tells the asker what their own gauge shows, and nothing about the other one.
+## To somebody who may not do it, or not from there: nothing about the gauges.
+static func _no(said: String) -> Dictionary:
+	return { "ok": false, "line": said }
+
+
+## Every other answer tells the asker what their own gauge shows, and nothing about the other one.
 static func _reply(farm: Node, who: String, ok: bool, said: String) -> Dictionary:
 	var out: Dictionary = { "ok": ok, "line": said }
 	if FarmCommands.guest or not is_open(farm) or (farm.house_call_secret as Dictionary).is_empty():
 		return out
 	var side: String = side_of(farm, who)
-	if side != "" and not is_judging(farm):
-		out.side = side
-		out.seen = int(call_of(farm).seen)
+	if side == "":
+		return out
+	out.side = side
+	out.seen = seen_of(farm)
+	if not is_judging(farm):
 		out.shows = reading(farm, side)
 		out.still_ms = still_ms(farm)
 	return out
@@ -573,9 +638,8 @@ static func limit_lines(place: Dictionary) -> Array[String]:
 	return out
 
 
-## How the last one ended: what the friend says about it.
-static func end_line(farm: Node) -> String:
-	var ended: Dictionary = farm.house_call_state.ended
+## What the friend says at the end. `ended` is the state's own, or the one in the host's answer.
+static func end_line(ended: Dictionary) -> String:
 	var place: Dictionary = row(str(ended.get("id", "")))
 	return "" if place.is_empty() else str(place["end_" + str(ended.verdict)])
 
@@ -600,7 +664,7 @@ static func problem(raw: Variant) -> String:
 	if not raw is Dictionary:
 		return "'house_call_state' is not a dictionary."
 	var state: Dictionary = raw
-	if state.size() != clean().size() or not state.has_all(clean().keys()) or not _whole(state.last) or not _whole(state.done) \
+	if state.size() != clean().size() or not state.has_all(clean().keys()) or not _whole(state.last) or not _whole(state.done) or not _whole(state.seen) \
 			or not state.recent is String or not state.call is Dictionary or not state.ended is Dictionary:
 		return "'house_call_state' has the wrong keys or types."
 	var ended: Dictionary = state.ended
@@ -610,11 +674,12 @@ static func problem(raw: Variant) -> String:
 	var open: Dictionary = state.call
 	if open.is_empty():
 		return ""
-	if open.size() != 7 or not open.get("id") is String or not _whole(open.get("day")) or not open.get("rows") is Array \
-			or not open.get("roles") is Dictionary or not _whole(open.get("cuts")) or not _whole(open.get("seen")) \
+	if open.size() != 7 or not open.get("id") is String or not _whole(open.get("from"), int(state.seen)) or not open.get("rows") is Array \
+			or not open.get("roles") is Dictionary or not open.get("since") is Dictionary or not _whole(open.get("cuts")) \
 			or not _whole(open.get("point"), (open.rows as Array).size()) or (open.rows as Array).is_empty() or (open.rows as Array).size() > 20:
 		return "'house_call_state' has a bad call."
-	if open.roles.size() != 2 or not SIDES.all(func(side: String) -> bool: return open.roles.get(side) is String):
+	if open.roles.size() != 2 or not SIDES.all(func(side: String) -> bool: return open.roles.get(side) is String) \
+			or open.since.size() != 2 or not SIDES.all(func(side: String) -> bool: return _whole(open.since.get(side), int(state.seen))):
 		return "'house_call_state' has a bad reader."
 	for each: Variant in open.rows:
 		if not each is Dictionary or not (each as Dictionary).keys().all(func(side: Variant) -> bool: return side in SIDES and _number(each[side])):

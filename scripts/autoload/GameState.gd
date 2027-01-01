@@ -12258,6 +12258,7 @@ func forget_place(player_id: String) -> void:
 	_last_talk.erase(player_id)
 	_last_shift.erase(player_id)
 	_air_stay.erase(player_id)
+	HouseCall.free_seats(self, player_id)
 	MarmaladeRun.return_drum(self, rover_for(player_id))
 	var was: String = place_of(player_id) if player_places.has(player_id) else ""
 	var transit: Variant = _in_transit.get(player_id)
@@ -12323,6 +12324,7 @@ func _fold_guest_doses() -> void:
 func clear_other_places() -> void:
 	_fold_guest_doses()
 	_clear_visits("" if FarmCommands.guest else local_player_id)
+	HouseCall.free_seats(self)
 	var mine: Variant = player_places.get(local_player_id)
 	var my_transit: Variant = _in_transit.get(local_player_id)
 	var others: bool = false
@@ -26346,14 +26348,14 @@ func on_behalf_step(job: String, step: int, pick: String, player_id: String = HO
 
 
 ## A house call (HouseCall, slice 1190): take a gauge, step through the points and decide. `seen` is the
-## call's own count that the page showed, so a late press changes nothing.
+## count that the page showed, so a late press changes nothing.
 func house_call_step(job: String, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return HouseCall.step(self, player_id, job, seen)
 
 
-## The number this player writes on its sheet.
-func house_call_write(value: float, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
-	return HouseCall.write(self, player_id, value, seen)
+## The number this player writes on its sheet, and what stood there before (-1 for nothing).
+func house_call_write(value: float, was: float, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return HouseCall.write(self, player_id, value, was, seen)
 
 
 ## Host: lab XP once, and Calibration XP for everyone who was at a gauge.
