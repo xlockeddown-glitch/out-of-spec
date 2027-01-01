@@ -8,6 +8,8 @@ const STRAP: float = 7.0
 const RADIUS: float = 17.0
 const EXTRA: float = 66.0
 const ROW: float = 20.0
+## The size of the watch's smallest words, once their row has made them fit.
+const SMALLEST: float = 12.0
 const TURN: float = 3.0
 const SHOWN_MAX: int = 3
 const SQUEEZE_MIN: float = 0.6
@@ -36,6 +38,7 @@ var _turn := Timer.new()
 var _growth: Tween
 var _level: int
 var _font := FontVariation.new()
+var _small: bool = false
 var _case := ScopeTheme.box(ScopeTheme.ENAMEL, ScopeTheme.TERRA_DARK, 3, 17, 0)
 var _glass := ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.GLASS_LINE, 2, 11, 0)
 
@@ -45,6 +48,8 @@ func _ready() -> void:
 	offset_left = -WIDTH - 12
 	offset_right = -12
 	offset_top = 5
+	pivot_offset = Vector2(WIDTH, 0)
+	get_viewport().size_changed.connect(_fit_window)
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	mouse_filter = MOUSE_FILTER_STOP
 	face.mouse_filter = MOUSE_FILTER_IGNORE
@@ -79,8 +84,36 @@ func _ready() -> void:
 	_turn.timeout.connect(_next_hint)
 	add_child(_turn)
 	if _hints.size() > 1: _turn.start()
-	_flow()
+	_fit_window()
 	clear()
+
+
+## On a small window the watch is made larger, out from its corner, until its smallest words can be read.
+func _fit_window() -> void:
+	_small = PhoneZoom.is_small()
+	var larger: float = maxf(1.0, PhoneZoom.WORDS / (PhoneZoom.pixels() * SMALLEST)) if _small else 1.0
+	scale = Vector2.ONE * larger
+	for label: Label in face.get_children():
+		# Small letters made larger are blurred, so they are drawn large and made smaller.
+		var own: int = label.get_meta("letters")
+		var drawn: int = ceili(own * larger)
+		label.add_theme_font_size_override("font_size", drawn)
+		var fit: Array = label.get_meta("fit")
+		fit[0] = minf(float(own) / drawn, _room(label) / label.get_line_height())
+		label.scale = Vector2.ONE * fit[0]
+		label.size = Vector2(fit[1] / fit[0], 0)
+		if label.has_meta("least"):
+			_squeeze(label, label.get_meta("least"))
+	suggest(suggestion.text)
+	_flow()
+
+
+static func _sharper(label: Label) -> float:
+	return float(label.get_meta("letters")) / label.get_theme_font_size("font_size")
+
+
+func _room(label: Label) -> float:
+	return 22 if label == heading else 20
 
 
 func _place(label: Label, x: float, y: float, width: float) -> void:
@@ -91,21 +124,22 @@ func _place(label: Label, x: float, y: float, width: float) -> void:
 	label.add_theme_font_override("font", _font)
 	label.add_theme_constant_override("line_spacing", 0)
 	face.add_child(label)
-	var room: float = 22 if label == heading else 20
-	var factor: float = minf(1.0, room / label.get_line_height())
+	var factor: float = minf(1.0, _room(label) / label.get_line_height())
 	label.scale = Vector2.ONE * factor
 	label.size = Vector2(width / factor, 0)
 	label.set_meta("fit", [factor, width])
+	label.set_meta("letters", label.get_theme_font_size("font_size"))
 
 
 ## A reading that is too wide for its place shrinks to fit, so EMPTY, +CAN and a "?" are never cut off.
 func _squeeze(label: Label, least: float = SQUEEZE_MIN) -> void:
+	label.set_meta("least", least)
 	var fit: Array = label.get_meta("fit")
 	var factor: float = fit[0]
 	var room: float = fit[1]
 	var wide: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 	if wide * factor > room:
-		factor = maxf(minf(least, factor), room / wide)
+		factor = maxf(minf(least * _sharper(label), factor), room / wide)
 	label.scale = Vector2.ONE * factor
 	label.size = Vector2(room / factor, 0)
 
@@ -170,17 +204,19 @@ func tell(time: String, money: String, storm: bool, goal: String, alert: String,
 	queue_redraw()
 
 
-## Borrow the spare end of the PHONE row. The watch never grows for a suggestion.
+## Borrow the spare end of the PHONE row. The watch never grows for a suggestion, but on a small
+## window the words would be too small there, so they have a row of their own.
 func suggest(words: String) -> void:
-	var room: float = 96 if unread else 146
+	var room: float = 226 if _small else 96 if unread else 146
 	if suggestion.text == words and suggestion.get_meta("fit")[1] == room:
 		return
 	suggestion.text = words
 	suggestion.visible = words != ""
-	key.get_meta("fit")[1] = 76 if suggestion.visible else 170
+	key.get_meta("fit")[1] = 76 if suggestion.visible and not _small else 170
 	suggestion.get_meta("fit")[1] = room
 	_squeeze(key, 0.5)
 	_squeeze(suggestion)
+	if _small: _flow()
 
 
 func _next_hint() -> void:
@@ -223,8 +259,9 @@ func _flow() -> void:
 		fuel.position.y = y + ROW
 		y += 2 * ROW + 5
 	key.position.y = y
-	suggestion.position.y = y
 	badge.position.y = y
+	if _small and suggestion.visible: y += ROW
+	suggestion.position = Vector2(15 if _small else 95, y)
 	sender.position.y = y + 23
 	body.position.y = y + 43
 	_resize()
@@ -234,7 +271,7 @@ func _resize(animate: bool = false) -> void:
 	if _growth:
 		_growth.kill()
 		_growth = null
-	var height: float = key.position.y + 25
+	var height: float = suggestion.position.y + 25
 	if not _lines.is_empty():
 		height += EXTRA + ROW * maxi(0, mini(body.get_line_count(), body.max_lines_visible) - 2)
 	if animate and not GameSettings.reduced_effects() and height != face.size.y:

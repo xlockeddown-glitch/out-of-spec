@@ -14,7 +14,8 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"odile": "Odile Brack",
 	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow",
 	"hester": "Hester Loveday", "desmond": "Desmond Oakes", "umbra_member": "Umbra Society",
-	"edda": "Edda Fairweather", "tallulah": "Tallulah Pym"}
+	"edda": "Edda Fairweather", "tallulah": "Tallulah Pym",
+	"zaza": "Nonna Zaza", "bruno": "Bruno Tolliver", "flip": "Flip Tolliver", "dell": "Dell Tolliver", "gus": "Gus Tolliver"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -62,6 +63,11 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"umbra_member": [Vector2.ZERO, Vector2.ZERO],
 	"edda": [Vector2.ZERO, Vector2.ZERO],
 	"tallulah": [Vector2.ZERO, Vector2.ZERO],
+	"zaza": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
+	"bruno": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
+	"flip": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
+	"dell": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
+	"gus": [Vector2(0.55, 0.55), Vector2(0.15, 0.15)],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.
@@ -96,6 +102,12 @@ const CAMPERS := {
 	# The side quests (slice 621) [PLACEHOLDER].
 	"edda": {"scale": 0.8, "cloth": Color("#21544a"), "pants": Color("#532e21"), "boots": Color("#343039"), "skin": Color("#cd8c65"), "hair": Color("#c8d2d5"), "trim": Color("#e07136")},
 	"tallulah": {"scale": 0.7, "cloth": Color("#355385"), "pants": Color("#355385"), "boots": Color("#00b5a5"), "skin": Color("#b86641"), "hair": Color("#361b28"), "trim": Color("#ffe3ab")},
+	# The Tollivers (slice 1030) [PLACEHOLDER].
+	"zaza": {"scale": 0.66, "cloth": Color("#6e2a63"), "pants": Color("#f4ead2"), "boots": Color("#6e2a63"), "skin": Color("#d8925f"), "hair": Color("#e8e9ee"), "trim": Color("#e8b23c")},
+	"bruno": {"scale": 0.75, "cloth": Color("#f4ead2"), "pants": Color("#c8402f"), "boots": Color("#5b3428"), "skin": Color("#b06c45"), "hair": Color("#33231f"), "trim": Color("#c8402f")},
+	"flip": {"scale": 0.72, "cloth": Color("#1f8a8c"), "pants": Color("#f4ead2"), "boots": Color("#1f8a8c"), "skin": Color("#efae82"), "hair": Color("#b9522a"), "trim": Color("#e8b23c")},
+	"dell": {"scale": 0.72, "cloth": Color("#e2543f"), "pants": Color("#f4ead2"), "boots": Color("#e2543f"), "skin": Color("#efae82"), "hair": Color("#b9522a"), "trim": Color("#e8b23c")},
+	"gus": {"scale": 0.73, "cloth": Color("#a8323a"), "pants": Color("#36405c"), "boots": Color("#2b2a33"), "skin": Color("#d08c62"), "hair": Color("#4a3a36"), "trim": Color("#e8b23c")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {

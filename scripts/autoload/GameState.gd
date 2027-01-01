@@ -571,6 +571,7 @@ const Lamps := preload("res://scripts/world/lamp_strings.gd")
 signal lamps_changed
 var lamp_strings: Dictionary = {}
 const Chimes := preload("res://scripts/world/play_it_back.gd")
+signal brick_tower_changed  # a brick was laid in Hairbreadth, or the stock of bricks changed (see BrickTower)
 signal chimes_changed
 var chimes: Dictionary = {}
 
@@ -3945,6 +3946,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	skill_picks_changed.emit()
 	slab_changed.emit()
 	chimes_changed.emit()
+	brick_tower_changed.emit()
 	stray_cases_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
@@ -5719,7 +5721,7 @@ func _on_time_advanced(delta_days: float) -> void:
 	if drop_pod_present and GameClock.elapsed_days >= _drop_pod_departure_at:
 		drop_pod_present = false
 		drop_pod_changed.emit(false)
-		post_phone("AUD-1T: Departing. Please remain compliant in our absence.")
+		post_phone("AUD-1T: This unit is leaving now. Please remain compliant while we are away.")
 	_end_due_trips()
 	_tick_expeditions()
 	_tick_recall()
@@ -8072,7 +8074,7 @@ func build_robot(frame_id: String, player_id: String = "") -> String:
 		"done_day": GameClock.get_day_index() + maxi(int(frame.get("assembly_days", 1)), 1),
 		"ordered_by": player_id,
 	}
-	post_phone("ROBOT: %s is being assembled, ready the morning of day %s." % [
+	post_phone("ROBOT: %s is being assembled. It will be ready on the morning of day %s." % [
 		robots[id]["name"], SP811.integer(robots[id]["done_day"])])
 	robots_changed.emit()
 	return ""
@@ -8898,12 +8900,12 @@ func _update_interlock(robot_id: String) -> void:
 		if was_stopped:
 			robot["holding"] = false
 			robot["override"] = false
-			post_phone("ROBOT: %s: all sensors in %stolerance. Interlock armed." % [robot["name"],
-				"use in " if robot_sensor_ids(robot_id).any(is_tagged) else ""])
+			post_phone("ROBOT: All of %s's sensors %sare in tolerance. Its interlock is armed again." % [robot["name"],
+				"in use " if robot_sensor_ids(robot_id).any(is_tagged) else ""])
 			robots_changed.emit()
 	elif not was_stopped:
 		robot["holding"] = true
-		post_phone("ROBOT: %s has stopped work: %s out of tolerance. Calibrate what is out and it starts again." % [robot["name"], robot_bad_sensor_names(robot_id)])
+		post_phone("ROBOT: %s has stopped work: %s out of tolerance. Calibrate whatever is out, and it will start again." % [robot["name"], robot_bad_sensor_names(robot_id)])
 		robots_changed.emit()
 
 
@@ -8916,9 +8918,9 @@ func set_interlock_override(robot_id: String, on: bool, player_id: String = "") 
 		return problem
 	var robot: Dictionary = robots[robot_id]
 	if on and not is_robot_holding(robot_id):
-		return "%s is not holding." % robot["name"]
+		return "%s hasn't stopped work, so there is nothing to override." % robot["name"]
 	if not on and not is_interlock_overridden(robot_id):
-		return "%s's interlock is armed." % robot["name"]
+		return "%s's interlock is already armed." % robot["name"]
 	robot["override"] = on
 	robot["holding"] = not on and not robot_out_of_tolerance(robot_id).is_empty()
 	var override_day_changed: bool = false
@@ -8929,7 +8931,7 @@ func set_interlock_override(robot_id: String, on: bool, player_id: String = "") 
 		if last_interlock_override_day != today:
 			last_interlock_override_day = today
 			override_day_changed = true
-	post_phone("ROBOT: %s: interlock %s." % [robot["name"], "OVERRIDDEN" if on else "armed"])
+	post_phone("ROBOT: %s's interlock is %s." % [robot["name"], "OVERRIDDEN" if on else "armed again"])
 	robots_changed.emit()
 	if override_day_changed:
 		oirm_changed.emit()
@@ -10164,7 +10166,7 @@ func _run_audit(day: int) -> void:
 		drop_pod_present = true
 		drop_pod_changed.emit(true)
 	else:
-		post_phone("AUD-1T: Departing. Please remain compliant in our absence.")
+		post_phone("AUD-1T: This unit is leaving now. Please remain compliant while we are away.")
 	# Every reading, certificate and chain is on the report's own page (AuditReportUI). The phone
 	# keeps few lines, so it says only what failed, and what was let be.
 	for line: Dictionary in report["lines"]:
@@ -16739,6 +16741,10 @@ func mine_cancel(player_id: String = "") -> String:
 	return ""
 
 
+func lay_brick(area_id: String, spot: String, player_id: String = "") -> String:
+	return BrickTower.lay(self, area_id, spot, _player(player_id))
+
+
 func walk_mine_node(area_id: String, node_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can mine a deposit."
@@ -20069,7 +20075,7 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
 	if Structures.Lots.cells().has(at):
-		return Structures.Lots.KEEP
+		return Structures.Lots.keep_text(at)
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
@@ -20149,7 +20155,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
 	if Structures.Lots.cells().has(at):
-		return Structures.Lots.KEEP
+		return Structures.Lots.keep_text(at)
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
@@ -24714,6 +24720,10 @@ func umbra_ride(post: int, player_id: String = "") -> Dictionary:
 
 func nought_enter(player_id: String = "") -> Dictionary:
 	return NumberNought.enter(self, _player(player_id))
+
+
+func circus_enter(player_id: String = "") -> Dictionary:
+	return CircusTank.enter(self, _player(player_id))
 
 
 # --- The Singing Cave (slice 462) ---------------------------------------------------

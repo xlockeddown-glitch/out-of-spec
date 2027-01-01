@@ -11,6 +11,10 @@ const FARM: Dictionary[int, int] = {0: 2077443288, 7: 196556319, 99: 3359460117,
 
 
 func test_sixty_days() -> String:
+	return await preload("res://tests/helpers/before_circus.gd").run(_sixty_days_before_circus)
+
+
+func _sixty_days_before_circus() -> String:
 	var seen: Dictionary = {}
 	for world_seed: int in FARM:
 		var days: Array[int] = []

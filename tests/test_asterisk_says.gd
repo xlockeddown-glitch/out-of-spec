@@ -9,6 +9,10 @@ func _nests(day: int) -> Array:
 	return range(EggRuns.COUNT).map(func(i: int) -> Vector2: return EggRuns.place(GameState, i, day))
 
 func test_00_ground() -> String:
+	return await preload("res://tests/helpers/before_circus.gd").run(_ground_before_circus)
+
+
+func _ground_before_circus() -> String:
 	LayoutSweep._fixed_cells = {}
 	SurveyNails._fixed = {}
 	SurveyNails._last = []

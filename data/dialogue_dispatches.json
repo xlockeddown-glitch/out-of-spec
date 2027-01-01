@@ -446,9 +446,9 @@
     "aud1t": {
       "name": "AUD-1T",
       "quests": {
-        "aud1t_gauge_offer": "*chime* This unit's tire gauge has fined you for years. It was never calibrated. This unit requests calibration. An envelope is under your airlock.",
-        "aud1t_gauge_again": "*chime* The envelope is under your airlock again. The gauge is still uncalibrated. This unit is still waiting.",
-        "aud1t_gauge_done": "*chime* Calibration received. This unit's gauge now reads true. Its fines will be correct. Please remain compliant."
+        "aud1t_gauge_offer": "*chime* This unit has fined you for years with a tire gauge that was never calibrated. Please calibrate it. There is an envelope under your airlock.",
+        "aud1t_gauge_again": "*chime* The envelope is under your airlock again. The tire gauge still needs its calibration, and this unit is still waiting.",
+        "aud1t_gauge_done": "*chime* Thank you for the calibration. This unit's gauge now reads true, so from now on its fines will be correct. Please remain compliant."
       }
     },
     "kestrel": {

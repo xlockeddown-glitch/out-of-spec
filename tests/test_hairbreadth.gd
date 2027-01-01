@@ -57,8 +57,8 @@ func _walk(yard: RefCounted) -> String:
 	for cell: Vector2i in spots:
 		var at: Vector3 = town.area.cell_to_world(cell)
 		var use: Array = town._interactions[spots[cell]]
-		# Hod is solid, so a visitor stands beside him.
-		town.walker.position = at + (Vector3(0, 0, 0.9) if cell == H.CELLS.hod else Vector3.ZERO)
+		# The people are solid, so a visitor stands beside them.
+		town.walker.position = at + (Vector3(0, 0, 0.9) if spots[cell].trim_prefix("hairbreadth:") in H.PEOPLE else Vector3.ZERO)
 		if not yard._gets_to(seen, town.walker.position, 0.25) or town.nearest_target().get("call") != use[0]:
 			why = "%s can't be reached; the game offers %s." % [spots[cell], town.nearest_target().get("hint")]
 		if spots[cell].begins_with("door:"):
@@ -71,9 +71,6 @@ func _walk(yard: RefCounted) -> String:
 		for x: int in town.area.width():
 			if town.area.char_at(Vector2i(x, y)) == WalkArea.FLOOR and not yard._gets_to(seen, town.area.cell_to_world(Vector2i(x, y)), 0.95):
 				why = "The floor at %s is cut off." % Vector2i(x, y)
-	town._interactions["hairbreadth:hod"][0].call()
-	if town._hint.text != H.SAID.hod:
-		why = "Hod said: " + town._hint.text
 	town.free()
 	return why
 

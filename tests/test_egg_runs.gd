@@ -63,6 +63,10 @@ func _scatter(world: int) -> Array:
 	return [BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.layout(world)]
 
 func test_00_ground() -> String:
+	return await preload("res://tests/helpers/before_circus.gd").run(_ground_before_circus)
+
+
+func _ground_before_circus() -> String:
 	# The route sweep takes fixed scene colliders from its first farm. Use seed zero as the original sweep did.
 	LayoutSweep._fixed_cells = {}
 	SurveyNails._fixed = {}
