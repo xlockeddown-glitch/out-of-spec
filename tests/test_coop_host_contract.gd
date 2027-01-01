@@ -356,6 +356,7 @@ const ROWS: Array[Dictionary] = [
 		&"turn_walk_valve": ["valves"], &"step_walk_plate": ["plates"], &"pull_walk_switch": ["pair_switches"],
 		&"use_walk_piece": ["pieces"], &"throw_walk_breaker": ["breakers"], &"enter_walk_keypad": ["keypads"],
 		&"pry_walk_bulkhead": ["bulkheads"], &"read_walk_log": ["logs"], &"use_walk_aid": ["refills"], &"lay_brick": ["tower"],
+		&"paint_boots": ["sage"], &"build_brick_piece": ["bench"],
 	}},
 	{"site": "tunnel lift", "checks": ["place"], "actions": {
 		&"repair_lift": [], &"use_lift": [0], &"change_depth": [1],
@@ -542,6 +543,7 @@ const ROWS: Array[Dictionary] = [
 		"reason": "The old station log is on Phobos.", "args": [], "actions": [&"read_station_log"]},
 	{"site": "phobos find", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"take_phobos_find"]},
 	{"site": "moon animal", "checks": ["place"], "args": [], "actions": [&"meet_moon_animal"]},
+	{"site": "drifting lump", "checks": ["place"], "args": [], "actions": [&"grab_drifter"]},
 	{"site": "rover boarding", "checks": ["far"], "actions": {
 		&"get_out_of_rover": [2.0, 0.0], &"get_into_rover": [], &"ride_rover": [Farm.ROVER],
 		&"hop_off_rover": [2.0, 0.0],
@@ -986,6 +988,11 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			args.assign(["snow_weasel", day, 0, MoonMeetings.plan(SEED, "snow_weasel", day, 0).answer])
 			farm.shuttle_trips[GUEST] = {"moon": correct_place, "ends_at": day + 3.0, "expedition": true}
 			reason = DataManager.get_value(&"animals", "meetings/closer")
+		"drifting lump":
+			correct_place = Shuttle.BELT
+			args.assign(["asteroid_belt:0", GameClock.get_day_index()])
+			farm.shuttle_trips[GUEST] = {"moon": correct_place, "ends_at": GameClock.get_day_index() + 3.0, "expedition": true}
+			reason = DriftFinds.word("closer")
 		"phobos find":
 			correct_place = Shuttle.PHOBOS
 			var day: int = GameClock.get_day_index()
@@ -1257,6 +1264,11 @@ func _area_target(farm: Node, action: StringName, objects: String) -> Dictionary
 		farm.walk_collectibles[Hairbreadth.BRICK] = 1
 		var town := WalkArea.get_area(Hairbreadth.ID)
 		return {"args": [town.id, objects], "near": town.cell_to_world(Hairbreadth.CELLS[objects]), "far": town.cell_to_world(town.spawn_cell), "id": town.id}
+	if action in [&"paint_boots", &"build_brick_piece"]:
+		farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": BrickTower.wanted(), "day": 1, "today": 1}}
+		farm.walk_collectibles[Hairbreadth.BRICK] = TowerTop.cost("bench")
+		var top := WalkArea.get_area(TowerTop.ID)
+		return {"args": [top.id, objects], "near": top.cell_to_world(TowerTop.CELLS[objects]), "far": top.cell_to_world(top.spawn_cell), "id": top.id}
 	for id: String in WalkArea.ids():
 		if Meetings.has_room(id):
 			continue

@@ -133,7 +133,7 @@ func _setup_clean_farm(fixtures: Array = [], replace_table: bool = true) -> void
 	GameState.one_use_held = {}
 	GameState.contract_run = 0
 	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
-	GameClock.elapsed_days = 0.0
+	GameClock.elapsed_days = 4.0  # Day 5: on the first days an idea fills an empty step line.
 	CoopSession.players.clear()
 	FarmCommands.guest = false
 	if replace_table:

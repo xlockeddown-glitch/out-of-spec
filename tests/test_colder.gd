@@ -82,7 +82,7 @@ func test_guards_and_paid_hints() -> String:
 		var card: Dictionary = Q.card(farm.side_state[Q.ID], "A", farm)
 		if Q.line("ratio") in card.lines or card.unit != "meters" or not card.lines[0].contains("12.0 meters"):
 			return "Free hint or missing units."
-		for miss: Array in [[0.0, "over what"], [0.4, "Undo"], [0.6, "Undo"], [1.0, "Six,"], [6.0, "six more"], [3.0, "over what"]]:
+		for miss: Array in [[0.0, "Divide what"], [0.4, "Undo"], [0.6, "Undo"], [1.0, "Six,"], [6.0, "six more"], [3.0, "Divide what"]]:
 			var issue: String = _miss(farm, miss[0], miss[1])
 			if issue != "":
 				return issue

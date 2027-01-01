@@ -20,7 +20,7 @@ var _fixtures := Fixtures.new()
 
 
 func _old() -> Array[String]:
-	return House.piece_ids().filter(func(id: String) -> bool: return not DecorLook.HEIGHTS.has(id))
+	return House.piece_ids().filter(func(id: String) -> bool: return not DecorLook.HEIGHTS.has(id) and not DecorLookBricks.HEIGHTS.has(id))
 
 
 func _extra(id: String) -> Dictionary:

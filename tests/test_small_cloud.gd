@@ -115,7 +115,7 @@ func test_the_numbers_and_the_fixed_lines() -> String:
 		YardQuests.reading(YardQuests.PLATE): "The oven climbs 0.50 °C every second. Clouds want 180 °C.",
 		YardQuests.reading(YardQuests.DIP): "70.6 °C after 60 seconds. That's 63.2 % of the way.",
 		YardQuests.line("again") % YardQuests.DIPPED_C: "Stop at 70.6 °C. Dip it again.",
-		YardQuests.line("behind"): "It isn't lying! It's telling the truth about a minute ago!",
+		YardQuests.line("behind"): "So it isn't lying! It's telling the truth about a minute ago!",
 	}
 	for said: String in words:
 		if said != words[said]:
@@ -147,7 +147,7 @@ func test_every_slip_its_hour_and_its_hint_after_a_save() -> String:
 		var seconds: String = "Those are the seconds. The card asks for degrees."
 		var divided: String = "Half a degree each second. How many degrees in all those seconds?"
 		var climb: String = "How far does the oven climb while the thermometer catches up?"
-		var thunder: String = "The dial said 180. It was really 210. Thunder."
+		var thunder: String = "The dial said 180, but the oven was really at 210, so the cloud came out as thunder."
 		var added: String = "The oven is ahead of its dial already. Go the other way."
 		var really: String = "What does the dial say when the oven is really at 180?"
 		var slips: Dictionary = {

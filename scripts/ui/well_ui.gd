@@ -37,6 +37,7 @@ var _closing := false
 var _busy := false
 var _panel := PanelContainer.new()
 var _header := HBoxContainer.new()
+var _column := VBoxContainer.new()
 var _body := HBoxContainer.new()
 var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
 var _stops: Array[Button] = []
@@ -103,19 +104,16 @@ func _ready() -> void:
 	var style := PlanBoardUI._panel_style()
 	style.bg_color = Color("#243337")
 	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	shade.add_child(_panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
-	_panel.add_child(column)
-	column.add_child(_header)
+	_panel.add_child(_column)
+	_column.add_child(_header)
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override(&"separation", 18)
-	column.add_child(_body)
+	_column.add_child(_body)
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override(&"separation", 12)
-	column.add_child(footer)
+	_column.add_child(footer)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -136,10 +134,17 @@ func _ready() -> void:
 
 func _fit() -> void:
 	var extent := get_viewport().get_visible_rect().size
+	# Larger text leaves fewer units: close up the edges so the fullest page still fits.
+	(_panel.get_theme_stylebox(&"panel") as StyleBoxFlat).set_content_margin_all(10 if _tight() else 18)
+	_column.add_theme_constant_override(&"separation", 6 if _tight() else 12)
 	_panel.size = Vector2(minf(1400, extent.x - 24), minf(860, extent.y - 24))
 	_panel.position = (extent - _panel.size) * 0.5
 	if is_instance_valid(_dial):
 		_dial.custom_minimum_size = Vector2.ONE * _dial_side()
+
+
+func _tight() -> bool:
+	return get_viewport().get_visible_rect().size.y < 900.0
 
 
 func _dial_side() -> float:
@@ -231,7 +236,7 @@ func _refresh() -> void:
 		_body.add_child(_dial)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.add_theme_constant_override(&"separation", 10)
+	side.add_theme_constant_override(&"separation", 6 if _tight() else 10)
 	_body.add_child(side)
 	var card := _card(side)
 	for said: String in status_lines(view):
@@ -240,7 +245,7 @@ func _refresh() -> void:
 	jobs.columns = 2
 	jobs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jobs.add_theme_constant_override(&"h_separation", 10)
-	jobs.add_theme_constant_override(&"v_separation", 10)
+	jobs.add_theme_constant_override(&"v_separation", 6 if _tight() else 10)
 	side.add_child(jobs)
 	var legal: Array = view.legal
 	if "valve" in legal:

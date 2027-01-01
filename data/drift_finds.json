@@ -1,0 +1,51 @@
+{
+  "_note": "Slice 1051. Dusty lumps that float around an outpost every day (DriftFinds). `deal` is how often a kind comes up against the others, `good` is what goes into the store. Counts are [PLACEHOLDER].",
+  "places": {
+    "asteroid_belt": {
+      "per_day": 8,
+      "same_a_day": 2,
+      "kinds": ["gray_stone", "iron_lump", "sooty_stone", "dirty_snowball", "green_crystal", "glass_drop", "seed_packet", "lost_glove", "frozen_tomato", "rubber_duck"]
+    }
+  },
+  "words": {
+    "verb": "Grab it",
+    "hint": "A dusty lump is floating here",
+    "new": "That's a new one for your rack!",
+    "got": "You got: {good}.",
+    "gone": "Somebody already grabbed that one.",
+    "moved": "The lumps have drifted on since then. Look around for the new ones.",
+    "closer": "Walk a little closer.",
+    "rack_sign": "YOUR FINDS",
+    "rack_verb": "Look at your finds",
+    "rack_hint": "One of everything you've found floating around here",
+    "rack_none": "Your rack is still empty. Grab the dusty lumps that float around here, and one of each kind goes on it.",
+    "rack_some": "You've found {found} of the {all} kinds of things that float around here.",
+    "rack_all": "You've found all {all} kinds of things that float around here. What a collection!",
+    "left_none": "All of today's lumps have been grabbed. More will drift in overnight.",
+    "left_one": "There's one lump left to grab today.",
+    "left_some": "There are {left} lumps left to grab today.",
+    "book_hint": "Grab the dusty lumps that float around the belt outpost."
+  },
+  "kinds": {
+    "gray_stone": { "name": "Plain gray stone", "deal": 10, "good": "stone",
+      "line": "It's a plain gray stone. It has been floating around for about four billion years." },
+    "iron_lump": { "name": "Lump of iron", "deal": 8, "good": "stone",
+      "line": "It's a lump of iron and nickel, with a dent where it bumped into something a long time ago." },
+    "sooty_stone": { "name": "Sooty stone", "deal": 7, "good": "stone",
+      "line": "This stone is black and crumbly, and now your gloves are black too." },
+    "dirty_snowball": { "name": "Dirty snowball", "deal": 6, "good": "walk_collectibles/ice_shard",
+      "line": "It's mostly ice, with some gravel in it. Please don't throw it at anyone." },
+    "green_crystal": { "name": "Green crystal", "deal": 6, "good": "crystal_ore",
+      "line": "There's a green crystal inside. It's called olivine, and many asteroids have some." },
+    "glass_drop": { "name": "Drop of glass", "deal": 5, "good": "crystal_ore",
+      "line": "Two rocks hit each other so hard that they melted, and this drop of glass flew off." },
+    "seed_packet": { "name": "Lost seed packet", "deal": 5, "good": "walk_collectibles/seed_stock",
+      "line": "A supply ship must have lost this. The seeds stayed cold the whole time, so they're still good." },
+    "lost_glove": { "name": "Lost glove", "deal": 4, "good": "walk_collectibles/nutrient_pack",
+      "line": "It's a left glove. Somebody put a snack in it for later and then let go of it." },
+    "frozen_tomato": { "name": "Frozen tomato", "deal": 3, "good": "walk_collectibles/hydro_tomato",
+      "line": "Somebody's tomato got away from them. It's frozen solid, and it still looks delicious." },
+    "rubber_duck": { "name": "Rubber duck", "deal": 2, "good": "crystal_ore",
+      "line": "It's a rubber duck in a tiny space helmet, sitting on a crystal. Nobody here will say whose it is." }
+  }
+}

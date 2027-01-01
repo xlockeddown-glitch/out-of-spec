@@ -497,6 +497,23 @@ static func _before_ten_swings(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(14))
 
 
+## Slice 1032: Dell and Bruno have been timed.
+static func _before_stand_up(farm: Node) -> void:
+	_before_ten_swings(farm)
+	_done(farm, TenSwingsQuest.ID)
+	farm.quest_state[TenSwingsQuest.ID].steps_done = TenSwingsQuest.new().stages()
+	farm.side_state[TenSwingsQuest.ID].merge({"stage": "done"}, true)
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(18))
+
+
+static func _before_gus_waits(farm: Node) -> void:
+	_before_stand_up(farm)
+	_done(farm, StandUpQuest.ID)
+	farm.quest_state[StandUpQuest.ID].steps_done = StandUpQuest.new().stages()
+	farm.side_state[StandUpQuest.ID].merge({"stage": "done", "value": 9.0}, true)
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(24))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -582,6 +599,8 @@ func _cases() -> Array:
 		["twenty_bricks", _before_bricks, "lab_xp", 0],
 		["dados_picture_wall", _before_pictures, "lab_xp", 0],
 		["ten_swings", _before_ten_swings, "vote_stage", ""],
+		["stand_up", _before_stand_up, "vote_stage", ""],
+		["gus_learns_to_wait", _before_gus_waits, "vote_stage", ""],
 	]
 
 

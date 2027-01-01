@@ -49,6 +49,7 @@ func _snapshot() -> Dictionary:
 		"quest_state": GameState.quest_state.duplicate(true),
 		"player_quest_state": GameState.player_quest_state.duplicate(true),
 		"contract_run": GameState.contract_run,
+		"elapsed_days": GameClock.elapsed_days,
 		"pad_override": Controls.pad_present_override,
 		"last_device": Controls.last_device,
 	}
@@ -65,6 +66,7 @@ func _restore(snap: Dictionary) -> void:
 	GameState.quest_state = snap["quest_state"]
 	GameState.player_quest_state = snap["player_quest_state"]
 	GameState.contract_run = int(snap["contract_run"])
+	GameClock.elapsed_days = snap["elapsed_days"]
 	Controls.pad_present_override = bool(snap["pad_override"])
 	Controls.last_device = snap["last_device"]
 	Controls.reset_shown()
@@ -368,6 +370,7 @@ func test_field_phone_hud_shows_pinned_open_quest_and_hides_otherwise() -> Strin
 	GameState.world_seed = 444
 	GameState.quest_state = { ids[0]: _open_entry() }
 	GameState.player_quest_state = {}
+	GameClock.elapsed_days = 4.0  # Day 5: on the first days an idea fills an empty step line.
 
 	var hud: FieldPhoneHUD = HudScene.instantiate() as FieldPhoneHUD
 	_root().add_child(hud)

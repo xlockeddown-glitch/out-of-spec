@@ -157,6 +157,8 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 			return choice.get("day", day) != day or TodaySpots.row(farm, who, day, id).is_empty()
 		"crop":
 			return not farm.plantings.keys().any(farm.is_crop_ready)
+		"sell":
+			return farm.harvest_bin.is_empty()
 		"fuel":
 			return not farm.is_tagged(GameState.FUEL_GAUGE_ID) and not _fuel_low(farm, farm.rover_for(who))
 		"feed":
@@ -323,11 +325,16 @@ static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 	for only: String in tools:
 		var tool: String = _bench(farm, who, true, only)
 		if tool != "" and not _has(rows, "cal/" + tool):
-			rows.append(_idea("Farm", "cal/" + tool, "Check " + farm.instrument_name(tool), "Past its due date.", "cal_lab"))
+			rows.append(_idea("Farm", "cal/" + tool, "Check " + farm.instrument_name(tool), "It is overdue at the dome bench, so its readings may be wrong.", "cal_lab"))
 	# Last: whether the plant's tank holds any is for its own screen to say.
 	if (rows.is_empty() or "water" in wanted) and farm.cistern_liters <= 0 and not farm.plantings.is_empty() \
 			and WaterPlant.legal(farm).plant_deliver_farm and farm._tank_refused != tank_mark(farm):
 		rows.append(_idea("Farm", "water", "Check the clean tank", "The cistern is dry.", "plant_tank"))
+	# A full bin can wait, so selling comes after everything that can't.
+	if (rows.is_empty() or "sell" in wanted) and not farm.harvest_bin.is_empty() \
+			and farm.tractor_lock_for(who) == "" and not farm.rover_is_away(rover):
+		var crops: bool = farm.harvest_bin.any(func(entry: Dictionary) -> bool: return not entry.has("gift_id"))
+		rows.append(_idea("Farm", "sell", "Sell your crops to Lin" if crops else "Sell the gifts to Lin", "Drive the rover into Bram's bay.", "bram_bay"))
 	return _first(rows, wanted)
 
 

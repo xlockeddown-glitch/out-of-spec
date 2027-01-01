@@ -10,6 +10,10 @@ const LAB_LEVEL: int = 10
 const IN := Vector2i(2, 6)
 const OUT := Vector2i(1, 6)
 const CELLS: Dictionary[String, Vector2i] = {"zaza": Vector2i(6, 6), "pole": Vector2i(4, 6)}
+## Slice 1032: the winch stands apart from the two above, which a question can be answered from.
+const WINCH := Vector2i(3, 5)
+## Slice 1033: where Gus stands at his drum.
+const GUS := Vector2i(8, 6)
 
 
 static func line(key: String) -> String:

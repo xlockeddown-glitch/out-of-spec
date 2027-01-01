@@ -50,6 +50,8 @@ var _odalys_mug: Node3D
 var _odalys_mug_click: Clickable
 ## Form T-4, the night bench and Odalys (TransferSpot).
 var _transfer: TransferSpot
+## The line under a reading whose tool has never been calibrated on this farm.
+const CAME_EXPIRED: String = "The %s arrived out of date. That is normal."
 ## Once she is here her own mug has the ring, and the lab-99 one stands this far to your side.
 const YOUR_SIDE := Vector3(-0.2, 0.0, 0.02)
 
@@ -760,7 +762,23 @@ func _plain_hint() -> String:
 		return ""
 	if walk.hint_left > 0.0:
 		return "Walk with %s. Press %s at a station." % [Controls.move_prompt(), Controls.prompt(&"interact")]
+	if not _calibrated_once():
+		if _came_expired(GameState.hygrometer):
+			return "Calibrate the hygrometer at the calibration bench, the green table right of the round door.  ·  %s: back to farm" % Controls.prompt(&"swap_scene")
+		return "The calibration bench is the green table right of the round door.  ·  %s: back to farm" % Controls.prompt(&"swap_scene")
 	return _default_text
+
+
+## A new farm's hygrometer arrives with its date already past (due day 0, GameState._set_up_farm), and
+## keeps it until somebody calibrates it.
+static func _came_expired(sensor: DriftingSensor) -> bool:
+	return sensor.cal_due_day < 1
+
+
+## Whether the log holds a calibration the First Calibration quest counts. The phone's steering zero is not one.
+func _calibrated_once() -> bool:
+	var counts: Dictionary = DataManager.get_record(&"quests", "first_calibration", "quests").steps[0].where
+	return GameState.cal_log.any(func(row: Dictionary) -> bool: return QuestEngine._matches_row(row, counts))
 
 
 ## Rebuilds the prompt wording when the settled device (Controls.shown_pad, which
@@ -842,14 +860,14 @@ func _refresh_status() -> void:
 	_clock_label.text = "%s   %s CR" % [GameClock.format_now(), SP811.integer(GameState.credits)]
 	var species: Dictionary = GameState.get_dome_species()
 	_show_reading(GameState.hygrometer, species.get("ideal_humidity_pct"), " %",
-		"RELATIVE HUMIDITY", _hygro_label, _hygro_band_label)
+		"HUMIDITY (hygrometer)", _hygro_label, _hygro_band_label)
 	# The thermometer reads once the FM-3 is on the colony to calibrate it.
 	var thermo_on: bool = GameState.is_in_service(GameState.THERMOMETER_ID)
 	_temp_label.visible = thermo_on
 	_temp_band_label.visible = thermo_on
 	if thermo_on:
 		_show_reading(GameState.get_sensor(GameState.THERMOMETER_ID), species.get("ideal_temp_c"), " °C",
-			"TEMPERATURE", _temp_label, _temp_band_label)
+			"TEMPERATURE (thermometer)", _temp_label, _temp_band_label)
 
 	_molt_bar.value = GameState.molt_progress
 	# On the same row: one more would push the panel over the bench signs. [PLACEHOLDER]
@@ -877,6 +895,10 @@ func _show_reading(sensor: DriftingSensor, ideal: Variant, unit: String, title: 
 	if typeof(ideal) == TYPE_FLOAT or typeof(ideal) == TYPE_INT:
 		reading = SP811.number(float(ideal) + sensor.observed_error, 1) + unit
 	value_label.text = "%s  %s" % [title, reading]
+	if _came_expired(sensor):
+		band_label.text = CAME_EXPIRED % sensor.short_name.to_lower()
+		band_label.add_theme_color_override("font_color", DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
+		return
 	var band: int = sensor.get_observed_band()
 	var due_text: String = ("CAL " + DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(GameClock.get_day_index())
 		else "cal due day %d" % sensor.cal_due_day)

@@ -73,15 +73,20 @@ static func lay(farm: Node, area_id: String, spot: String, who: String) -> Strin
 	var state: Dictionary = town.tower
 	var today: int = int(state.get("today", 0)) if int(state.get("day", -1)) == day else 0
 	town.tower = {"laid": laid(state) + 1, "day": day, "today": today + 1}
-	var left: int = farm.colony_item_count(Hairbreadth.BRICK) - 1
-	if left > 0:
-		farm.walk_collectibles[Hairbreadth.BRICK] = left
-	else:
-		farm.walk_collectibles.erase(Hairbreadth.BRICK)
+	take_bricks(farm, 1)
 	farm._walk_xp("building", int(DataManager.get_record(&"skills", SOURCE, "xp_sources").xp), who)
 	farm.save_walk_area(area_id, town)  # Also tells the notebook, the one page that lists bricks, about the stock.
 	farm.brick_tower_changed.emit()
 	return ""
+
+
+## Host: takes bricks out of the shared stock, which has that many.
+static func take_bricks(farm: Node, count: int) -> void:
+	var left: int = farm.colony_item_count(Hairbreadth.BRICK) - count
+	if left > 0:
+		farm.walk_collectibles[Hairbreadth.BRICK] = left
+	else:
+		farm.walk_collectibles.erase(Hairbreadth.BRICK)
 
 
 ## What the player reads after laying a brick.

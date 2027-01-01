@@ -51,6 +51,8 @@ const BUY_ACTIONS: Array[StringName] = [
 	&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"]
 ## A clicked prop's text stays in the hover label this long, like the dome's toast.
 const INSPECT_SECONDS: float = 3.0
+## A prop counts as pointed at when the mouse moved within this long before.
+const MOUSE_MOVED_S: float = 0.5
 ## Long descriptions stay up longer.
 const INSPECT_SECONDS_PER_CHAR: float = 0.04
 ## The prop whose inspect text also carries the plot's soil readings.
@@ -247,6 +249,12 @@ var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
 ## Seconds left showing a clicked prop's text in the hover label.
 var _inspect_left: float = 0.0
+## The prop words last under the mouse, how long they still keep the bottom line, and how long
+## the mouse has lain still: a prop the walk brings under a still mouse takes nothing over.
+var _hover_said: String = ""
+var _hover_left: float = 0.0
+var _mouse_at: Vector2 = Vector2.INF
+var _mouse_still_s: float = INF
 ## Ryan (2026-11-22): buying a standard takes two presses. The first press
 ## (key or button) arms the offer and shows the price; a second press on the
 ## same offer buys it. Leaving the bay or pressing another offer re-arms.
@@ -648,6 +656,7 @@ func _ready() -> void:
 	# not quest or job notices, so a scene change does not paint those again.
 	_hud.replay_log(GameState.phone_replay_lines(LOG_REPLAY_LINES), GameState.phone_replay_times, GameState.phone_replay_unread)
 	GameState.phone_message.connect(_log_phone_line)
+	GameState.phone_line_waits.connect(_log_phone_line.bind(true))
 	# After GameState's own morning, which rolls whether the Sentinel is out.
 	GameClock.day_started.connect(_tell_sentinel.unbind(1))
 	_tell_sentinel()
@@ -686,6 +695,7 @@ func _ready() -> void:
 	_polar_pad.rover_exited.connect(func() -> void: _tunnel_warned_day = -1)
 	_notice_pad.rover_entered.connect(func() -> void: _hud.push_log("FARM NOTICE BOARD: press " + Controls.prompt(&"interact") + " to read it."))
 	_hud.trade_pressed.connect(_try_trade)
+	_hud.sell_pressed.connect(_sell_to_lin)
 	_hud.wheel_service_pressed.connect(_try_wheel_service)
 	_hud.fuel_can_pressed.connect(_buy_can_from_phone)
 	GameState.wheels_changed.connect(_on_wheels_changed)
@@ -2911,22 +2921,49 @@ func _process(delta: float) -> void:
 	if _inspect_left > 0.0:
 		_inspect_left -= delta
 		return
-	# The bottom hint is the farm's own status lines. A prop under the mouse
-	# (only mouse hover sets Clickable.hovered on the farm) adds its text in front but no longer owns the line.
+	# One message at a time. What the mouse has just been moved onto comes first; once it has been
+	# read, a resting mouse gives the line back to whatever the farm has to say.
 	var hovered: Clickable = Clickable.hovered
 	var hover_text: String = hovered.hint if is_instance_valid(hovered) else ""
-	_hover_hint.add_theme_color_override(&"font_color", hint_color(hover_text) if hover_text != "" else ScopeTheme.INK)
-	var lines: PackedStringArray = []
-	# Slice 349: with SHOW THE WAY off the hint says how far the errand's place is. During the
-	# errand the walkers' own caption steps aside for the hint, so one thing to do shows.
-	var errand: String = PlaceBearing.errand_line(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, _walkers.own_at(), GameState.tractor_errand_at())
+	_mouse_still_s += delta
+	var mouse: Vector2 = Pads.mouse_at(get_viewport(), _mouse_at)
+	if mouse != _mouse_at:
+		_mouse_at = mouse
+		_mouse_still_s = 0.0
+	_hover_left -= delta
+	if hover_text != _hover_said:
+		_hover_said = hover_text
+		_hover_left = _reading_time(hover_text) if _mouse_still_s < MOUSE_MOVED_S else 0.0
+	var farm_line: String = _farm_line() if _hover_left <= 0.0 or hover_text == "" else ""
+	_hover_hint.add_theme_color_override(&"font_color", hint_color(hover_text) if farm_line == "" and hover_text != "" else ScopeTheme.INK)
+	_hover_hint.text = farm_line if farm_line != "" else hover_text
+
+
+## The one thing the bottom line says: an empty tank, the tractor errand, what is in front of the
+## player, where the rover went, the next place of an open quest, and last how far the rover is.
+func _farm_line() -> String:
+	var host: bool = GameState.local_player_id == GameState.HOST_PLAYER_ID
+	var errand: String = tractor_hint_line()
+	# Slice 349: with SHOW THE WAY off the hint says how far the errand's place is.
+	var pad: String = PlaceBearing.errand_line(GameState.tractor_job, host, _walkers.own_at(), GameState.tractor_errand_at())
+	if errand != "" and pad != "":
+		errand += ". " + pad
 	var caption: String = walker_caption()
-	if PlaceBearing.drops_caption(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, caption):
+	if PlaceBearing.drops_caption(GameState.tractor_job, host, caption):
 		caption = ""
-	for line: String in [hover_text,_rover.away_text(), _flat_text(), tractor_hint_line(), errand, _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), _nana_hint(), _echo_hint(), _somewhere_hint(), caption, _terminal_prompt(), _weigh_prompt()]:
+	var far: String = ""
+	if caption.begins_with(FarmWalkers.AWAY_PREFIX):
+		far = caption
+		caption = ""
+	var in_front: Array[String] = [_terminal_prompt(), _weigh_prompt(), caption]
+	# The host's errand is their own job. A guest's line only tells how their rover drives, so it can wait.
+	var lines: Array[String] = [_flat_text()]
+	lines.append_array([errand] + in_front if host else in_front + [errand])
+	lines.append_array([_rover.away_text(), _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), _nana_hint(), _echo_hint(), _somewhere_hint(), far])
+	for line: String in lines:
 		if line != "":
-			lines.append(line)
-	_hover_hint.text = "  ·  ".join(lines)
+			return line
+	return ""
 
 
 ## The errand's hint, or "" for the host while something else on screen already names that
@@ -2957,13 +2994,15 @@ func _first_plant_hint() -> String:
 
 
 ## The walkers' caption line, or "" when the world prompt on screen already says the
-## same (get in, ride with, hop off): one prompt, not two. Locked, "No free seat" and
-## "N m away" lines have no world prompt, and the caption returns whenever the prompt
-## is hidden or names another verb.
+## same (get in, ride with, hop off): one prompt, not two. Locked and "No free seat" lines
+## have no world prompt, and the caption returns whenever the prompt is hidden or names
+## another verb. How far the rover is steps aside for any world prompt.
 func walker_caption() -> String:
 	var caption: String = _walkers.hint()
 	if caption == "" or _verb_prompt == null or not _verb_prompt.visible:
 		return caption
+	if caption.begins_with(FarmWalkers.AWAY_PREFIX):
+		return ""
 	var target: Dictionary = verb_target()
 	if target.get("action", &"") != &"get_out_in":
 		return caption
@@ -2986,7 +3025,11 @@ static func hint_color(text: String) -> Color:
 func _show_inspect(text: String) -> void:
 	_hover_hint.text = text
 	_hover_hint.add_theme_color_override(&"font_color", hint_color(text))
-	_inspect_left = maxf(INSPECT_SECONDS, text.length() * INSPECT_SECONDS_PER_CHAR)
+	_inspect_left = _reading_time(text)
+
+
+static func _reading_time(text: String) -> float:
+	return maxf(INSPECT_SECONDS, text.length() * INSPECT_SECONDS_PER_CHAR)
 
 
 func _on_uplink_changed(has_los: bool, quality: float, lag_s: float) -> void:
@@ -3164,10 +3207,13 @@ func _on_relay_changed(_slotted: bool) -> void:
 
 
 ## A live phone line: logged, and marked shown so the next scene does not replay it.
-func _log_phone_line(text: String) -> void:
+func _log_phone_line(text: String, waits: bool = false) -> void:
 	if text == GameState.TRACTOR_BOARDED_LINE and GameState.local_player_id == GameState.HOST_PLAYER_ID:
 		text = GameState.tractor_controls_line()
-	_hud.push_log(text)
+	if waits:
+		_hud.list_waiting(text)
+	else:
+		_hud.push_log(text)
 	GameState.phone_mark_shown()
 
 
@@ -3715,7 +3761,7 @@ func _show_tools(target: Dictionary) -> void:
 		var blocked: bool = not _shovel.pose.is_empty() and GameState.dig_problem(_shovel.pose.cell, true) != ""
 		line = off.get(FarmTools.Tool.SHOVEL, "%s %s   %s Fill" % [Controls.prompt(&"rover_dig"), "Dig blocked" if blocked else "Dig", Controls.prompt(&"rover_fill")])
 	elif picked == FarmTools.Tool.HANDS and line == "Nothing in reach" and not CoopWalkers.away_from_own_rover():
-		line = "%s Dig   %s Fill" % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_fill")] if _rover.has_digger() else "Dig on foot or build a digger at Bram's"
+		line = _seat_line(cell)
 	elif line != "":
 		line = VerbPrompt.text_for(off.get(picked, line))
 	var who := GameState.local_player_id
@@ -3723,6 +3769,22 @@ func _show_tools(target: Dictionary) -> void:
 		var charge := ceili(100.0 * (1.0 - GameState.carts[who].used / GolfCart.RANGE_M))
 		line = "Cart %d %%" % charge if charge else "Cart 0 %. Slow until tomorrow."
 	_toolbar.present(_world_view.clear_rect(), line, off)
+
+
+## What the till key does to the cell under the rover, or the digger's keys away from the field.
+## "" when neither has a job here, and while the bottom line teaches the first tilling and planting.
+func _seat_line(cell: Vector3i) -> String:
+	if _flat_text() != "" or _first_plant_hint() != "":
+		return ""
+	var verb: String = ""
+	if GameState.plantings.has(cell):
+		verb = ("Harvest %s" if GameState.is_crop_ready(cell) else "Check on %s") % GameState.crop_name(GameState.plantings[cell].crop_id)
+	elif GameState.field_problem(cell) == "":
+		var seed: String = GameState.current_seed()
+		verb = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))] if GameState.tilled_cells.has(cell) else "Till the soil"
+	if verb != "":
+		return VerbPrompt.text_for(verb, &"rover_till")
+	return "%s Dig   %s Fill" % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_fill")] if _rover.has_digger() else ""
 
 
 ## Q: puts the dish (at the relay) or the rover's steering encoder against a block.

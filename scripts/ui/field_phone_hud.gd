@@ -12,6 +12,8 @@ signal wrap_encoder_pressed
 signal enter_dome_pressed
 signal loom_pressed
 signal trade_pressed
+## Slice 1071-D: the SELL button at the top of Bram's bay.
+signal sell_pressed
 signal wheel_service_pressed
 signal fuel_can_pressed
 ## A Tier 1 standard's buy button (milestone 3a).
@@ -300,6 +302,9 @@ var _idea_buttons: Array[Button] = []
 var _idea_hint: Label
 var _ideas: Array[Dictionary] = []
 var _choice: Dictionary = {}
+## The first days' idea as it was last shown, so it also goes when those days are over.
+var _led: Dictionary = {}
+var _led_line: String = ""
 var _has_pin: bool = false
 var _idea_day: int = -1
 var _idea_wait: float = 0.0
@@ -331,6 +336,7 @@ var _entry_id: int = 0
 var _bay_page: VBoxContainer
 var _bay_title_label: Label
 var _bay_back_button: Button
+var _sell_key: SellKey
 var _bay_banner_button: Button
 var _bay_present: bool = false
 var _bay_open: bool = false
@@ -459,7 +465,8 @@ func _latest(arrived: bool = false) -> void:
 	var letters: Array[Dictionary] = Letters.of(GameState, GameState.local_player_id)
 	var latest: Dictionary = letters[0] if not letters.is_empty() else {}
 	if arrived and not latest.is_empty() and latest != _letter:
-		if put_away:
+		# A line that waits for its turn comes up on the watch when it rings.
+		if put_away and not MorningPost.is_quiet(latest.text):
 			strip.notify_line(latest.who, PlayerText.glue(latest.text))
 		if not _comms_seen() or not GameSettings.phone_card("messages"):
 			GameState.phone_unread_letter = true
@@ -654,6 +661,8 @@ func _refresh_strip() -> void:
 	if not _jobs_active.is_empty():
 		job = PlayerText.glue(("%d jobs: " % _jobs_active.size() if _jobs_active.size() > 1 else "") + _jobs_active[0])
 	var pinned: String = _pinned_label.text if _pinned_label != null and _pinned_label.visible else ""
+	# The first days' idea keeps its own small line on the watch, as every idea does.
+	if pinned == _led_line: pinned = ""
 	# One line for the goal: the pinned step, or else the job under way. The second line takes turns.
 	var next: String = pinned if pinned != "" else job
 	# The Long Recal's own short line, whole, and only while it is the quest that leads the way.
@@ -672,7 +681,7 @@ func _refresh_strip() -> void:
 	# The arrow and watch follow one order: QuestGuide.active_target.
 	var lead: String = ""
 	if GameSettings.phone_card("step"):
-		var active: Dictionary = QuestGuide.active_target(GameState, GameState.local_player_id, _choice)
+		var active: Dictionary = _active_target()
 		match str(active.get("source", "")):
 			"errand":
 				lead = QuestGuide.errand_words()
@@ -786,7 +795,7 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 
 
 func _process(delta: float) -> void:
-	if put_away or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
+	if put_away or _early_days() or not _led.is_empty() or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
 		_idea_wait -= delta
 		if _idea_wait <= 0.0:
 			_refresh_ideas()
@@ -1140,10 +1149,26 @@ func _map_lead_line(place_id: String) -> String:
 	return label
 
 
+func _early_days() -> bool:
+	return GameClock.get_day_index() <= int(DataManager.get_number(QuestGuide.TABLE, "early_days", 0.0))
+
+
+## On a farm's first days the top WHAT NOW? idea stands in when nothing else leads, so the
+## phone always names a next thing to do. {} later on, and with "Show the way" off.
+func early_idea() -> Dictionary:
+	if not _early_days() or not GameSettings.show_the_way() or _ideas.is_empty() or _ideas[0].kind == "Rest":
+		return {}
+	return _ideas[0]
+
+
+func _active_target() -> Dictionary:
+	return QuestGuide.active_target(GameState, GameState.local_player_id, _choice, early_idea())
+
+
 func _find_step() -> void:
 	if _pinned_label == null:
 		return
-	var active: Dictionary = QuestGuide.active_target(GameState, GameState.local_player_id, _choice)
+	var active: Dictionary = _active_target()
 	var line: String = ""
 	var map_id: String = QuestGuide.map_target()
 	if GameSettings.phone_card("step"):
@@ -1156,6 +1181,9 @@ func _find_step() -> void:
 				line = "MAP: " + _map_lead_line(map_id)
 			"idea":
 				line = NEXT + ": " + str(active.idea.text)
+			"early":
+				var idea: Dictionary = active.idea
+				line = "%s: %s - %s" % ([NEXT, idea.why, idea.text] if idea.kind == "Goal" else [NEXT, idea.text, idea.why])
 			"pin", "opening":
 				for row: Dictionary in QuestLog.of(GameState, GameState.local_player_id).open:
 					if row.id == active.quest:
@@ -1171,6 +1199,7 @@ func _find_step() -> void:
 			_stop_map_button.text = FarmMapUI.stop_text()
 	if line != "":
 		_pinned_label.text = PlayerText.glue(line)
+		_led_line = _pinned_label.text if active.source == "early" else ""
 		_update_goal_way_chip()
 
 
@@ -1237,6 +1266,7 @@ func _refresh_ideas(reopen: bool = false) -> void:
 		return
 	_idea_wait = 1.0
 	var previous: String = _choice.get("text", "")
+	var led: Dictionary = _led
 	var day: int = GameClock.get_day_index()
 	if _idea_day < 0 and GameState._idea_choice.get("day") == day:
 		_choice = GameState._idea_choice.row
@@ -1278,10 +1308,13 @@ func _refresh_ideas(reopen: bool = false) -> void:
 				fresh[at] = fresh[i]
 				fresh[i] = swap
 	_ideas = fresh
+	_led = early_idea()
 	_draw_ideas()
-	if previous != _choice.get("text", ""):
+	if previous != _choice.get("text", "") or _led != led:
 		_find_step()
 		_refresh_quests_card()
+	if _led.get("place", "") != led.get("place", ""):
+		idea_changed.emit()
 
 
 ## A row that does nothing (a pin leads, or it is the rest) is only there to be read.
@@ -1325,7 +1358,7 @@ func _refresh_quests_card() -> void:
 		return
 	var lists: Dictionary = QuestLog.of(GameState, GameState.local_player_id)
 	var open_rows: Array = lists.get(QuestLog.OPEN, [])
-	var guided_id: String = QuestGuide.active_target(GameState, GameState.local_player_id, _choice).get("quest", "")
+	var guided_id: String = _active_target().get("quest", "")
 	var pinned_id: String = QuestPin.pinned()
 	if _pinned_label.visible:
 		_tasks_pinned_label.text = _pinned_label.text
@@ -1771,6 +1804,14 @@ func _build_pages() -> void:
 	_bay_back_button.pressed.connect(close_bay)
 	bay_head.add_child(_bay_back_button)
 	bay_head_rows.add_child(bay_head)
+	_sell_key = SellKey.new()
+	_sell_key.name = "SellButton"
+	_sell_key.theme_type_variation = ScopeTheme.PHONE_KEY
+	_sell_key.custom_minimum_size.y = scaled(92.0)
+	_size_key(_sell_key, 24)
+	_sell_key.pressed.connect(func() -> void: sell_pressed.emit())
+	PhoneZoom.tall(_sell_key)
+	_bay_page.add_child(_sell_key)
 	var bay_body_rows := _make_card("BayBodyCard")
 	_bay_page.add_child(bay_body_rows.get_parent())
 	_bram_scroll.reparent(bay_body_rows, false)
@@ -1946,6 +1987,17 @@ func enter_keys() -> bool:
 	return true
 
 
+## Turns to the WHAT NOW? list with the keys on its first idea that does something.
+func show_ideas() -> void:
+	set_page(Page.TASKS)
+	for button: Button in _idea_buttons:
+		if button.is_visible_in_tree() and not button.disabled:
+			button.grab_focus()
+			_show_stop(button)
+			return
+	_take_first_stop()
+
+
 func leave_keys() -> void:
 	if not _keys_in:
 		return
@@ -1965,7 +2017,7 @@ func has_keys() -> bool:
 func _set_stops(mode: Control.FocusMode) -> void:
 	var all: Array[Node] = _open_quests_box.get_children()
 	all.append_array(_page_buttons)
-	all.append_array([_goal_button, _stop_map_button, _bay_banner_button, _bay_back_button])
+	all.append_array([_goal_button, _stop_map_button, _bay_banner_button, _bay_back_button, _sell_key])
 	for stop: Control in all:
 		stop.focus_mode = mode
 	for button: Button in _idea_buttons:
@@ -1999,7 +2051,7 @@ func _held_stop() -> Control:
 ## What up and down move over: the page names as one row, then the open page's keys.
 func _stops() -> Array[Control]:
 	var stops: Array[Control] = [_page_buttons[_page]]
-	var rows: Array[Control] = [_bay_back_button, _bay_banner_button, _goal_button, _stop_map_button]
+	var rows: Array[Control] = [_bay_back_button, _sell_key, _bay_banner_button, _goal_button, _stop_map_button]
 	rows.append_array(_idea_buttons)
 	rows.append_array(_open_quests_box.get_children())
 	for row: Control in rows:
@@ -3285,8 +3337,30 @@ func _keep_unread() -> void:
 	_trim_comms_capacity()
 
 
+## A line that rings later (MorningPost) is in the log at once, with the unread dot and nothing else.
+func list_waiting(line: String) -> void:
+	var clean: String = PlayerText.glue(PlayerText.clean(line))
+	_log_lines.append(clean)
+	_comms_entries.append(_parse_comms_entry(clean, GameClock.format_now()))
+	if not _comms_seen() or not _log_on():
+		_comms_entries[-1].unread = true
+		GameState.phone_note_unread()
+		_update_comms_dot()
+	if put_away:
+		_keep_unread()
+		return
+	_trim_comms_capacity()
+	_draw_log()
+	_queue_fit_to_viewport()
+
+
 func push_log(line: String, refused: bool = false) -> void:
 	var clean: String = PlayerText.glue(PlayerText.clean(line))
+	# When a listed line rings, its entry moves up to now instead of showing twice.
+	var listed: int = _log_lines.rfind(clean) if MorningPost.ringing else -1
+	if listed >= 0:
+		_log_lines.remove_at(listed)
+		_comms_entries.remove_at(listed)
 	# The same line twice in a row within a moment (a signal firing twice) shows once.
 	var now_msec: int = Time.get_ticks_msec()
 	if not _log_lines.is_empty() and _log_lines[-1] == clean and now_msec - _last_log_msec < DUPLICATE_LOG_MSEC:

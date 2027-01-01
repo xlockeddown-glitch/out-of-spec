@@ -224,7 +224,7 @@ static func has(piece_id: String) -> bool:
 
 
 static func height(piece_id: String) -> float:
-	return HEIGHTS.get(piece_id, DecorLookFurniture.HEIGHTS.get(piece_id, DecorLookFinds.HEIGHTS.get(piece_id, 0.0)))
+	return HEIGHTS.get(piece_id, DecorLookFurniture.HEIGHTS.get(piece_id, DecorLookFinds.HEIGHTS.get(piece_id, DecorLookBricks.HEIGHTS.get(piece_id, 0.0))))
 
 
 ## The piece, its foot at the middle of its cells and its front toward +Z. A wall piece has the
@@ -232,6 +232,9 @@ static func height(piece_id: String) -> float:
 static func build(piece_id: String, extra: Dictionary = {}) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Look"
+	if DecorLookBricks.HEIGHTS.has(piece_id):
+		DecorLookBricks.build(piece_id, root)
+		return root
 	var shapes := Shapes.new()
 	if DecorLookFurniture.HEIGHTS.has(piece_id):
 		DecorLookFurniture.build(piece_id, root, shapes, extra)

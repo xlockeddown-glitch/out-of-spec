@@ -113,12 +113,12 @@ func _toggle_and_click_the_world() -> String:
 		if not hud.put_away: return "The case key did not put the phone away."
 		var menu: ActionsMenuUI = Photo.new()._menu(farm)
 		menu.open()
-		if menu.buttons()[1].text != "PHONE: TAKE OUT": return "Missing phone action."
-		menu.buttons()[1].pressed.emit()
+		if menu.buttons()[2].text != "PHONE: TAKE OUT": return "Missing phone action."
+		menu.buttons()[2].pressed.emit()
 		if hud.put_away: return "Menu did not take out the phone."
 		menu.open()
-		if menu.buttons()[1].text != "PHONE: PUT AWAY": return "Wrong phone action."
-		menu.buttons()[1].pressed.emit()
+		if menu.buttons()[2].text != "PHONE: PUT AWAY": return "Wrong phone action."
+		menu.buttons()[2].pressed.emit()
 		hud.push_log("A picture")
 		var mode: PhotoMode = PhotoMode.open_from(farm)
 		if hud.strip.get_global_transform_with_canvas().origin.length() < 3000:
