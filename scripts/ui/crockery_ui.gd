@@ -43,7 +43,8 @@ func _ready() -> void:
 		item = pot
 		if pot not in paid:
 			break
-	shell = FieldPanel.build(host, item, 960, true)
+	shell = FieldPanel.build(host, item, 960, true, &"cup", PaperTheme.PEACH)
+	PaperTheme.paint(shell.body, PaperTheme.PEACH)
 	shell.body.add_child(board)
 	board.draw.connect(_draw_tray)
 	board.gui_input.connect(_click)
@@ -58,7 +59,7 @@ func _ready() -> void:
 	clink.volume_db = -21
 	add_child(clink)
 	var pair := C.pair(GameState.world_seed, day)
-	var count := ScopeTheme.label("Tray %d of %d" % [pair.find(item) + 1, pair.size()], ScopeTheme.INK, 22)
+	var count := ScopeTheme.label("Tray %d of %d" % [pair.find(item) + 1, pair.size()], PaperTheme.INK, 22)
 	count.autowrap_mode = TextServer.AUTOWRAP_OFF
 	shell.header.add_child(count)
 	# A stick already pushed when the screen opens counts only after it has been let go.
@@ -266,14 +267,14 @@ func _draw_tray() -> void:
 	var scale_by := Vector2.ONE * _scale()
 	var offset := board.size / 2 - Vector2(480, 262) * _scale()
 	board.draw_set_transform(offset, 0, scale_by)
-	board.draw_style_box(ScopeTheme.box(Color("#784338"), Color("#d48b58"), 9, 34, 0), Rect2(0, 0, 462, 524))
+	board.draw_style_box(ScopeTheme.box(Color("#9c6249"), Color("#dba878"), 9, 34, 0), Rect2(0, 0, 462, 524))
 	for i: int in 6:
 		var edge := shapes[i]
 		var locked := i in fixed
 		var rim := edge + PackedVector2Array([edge[0]])
 		board.draw_set_transform(offset + ORIGIN * scale_by, 0, scale_by)
-		board.draw_colored_polygon(edge, CrockeryView.CREAM if locked else Color(1, 0.92, 0.8, 0.12))
-		board.draw_polyline(rim, GOLD if i == place and not locked else Color("#967f79"), 6 if i == place else 2, true)
+		board.draw_colored_polygon(edge, CrockeryView.CREAM if locked else Color(CrockeryView.PUZZLE_INK, 0.1))
+		board.draw_polyline(rim, PaperTheme.WARN if i == place and not locked else Color("#967f79"), 7 if i == place else 2, true)
 		if not locked:
 			var angle: float = (turns[i] - C.turn(item, i)) * PI / 2
 			var size: Vector2 = scale_by * (0.68 if i in [2, 3] else 0.77)

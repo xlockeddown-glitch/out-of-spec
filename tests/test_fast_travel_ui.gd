@@ -767,3 +767,30 @@ func test_coop_guest_timeout_without_rover_zone_sync_clears_wait_and_shows_no_zo
 	_free_ui(ui)
 	_restore(held)
 	return "\n".join(problems)
+
+
+## A guest hears no day_started, only the host's time (slice 1028). The row used to keep yesterday's offer, so
+## Book asked for another day than it showed.
+func test_a_guests_sitter_row_follows_the_hosts_midnight() -> String:
+	var held: Dictionary = _snap()
+	_setup_dome_day([ZONE_TUBES])
+	FarmCommands.guest = true
+	var ui := _open_ui()
+	var problems: Array[String] = []
+	GameClock.elapsed_days += 1.0
+	GameClock.guest_time_shown.emit()
+	var offer: String = LabSitter.days_text(LabSitter.new_booking(ui._sitter_day()))
+	if not ui._sitter_label.text.contains(offer):
+		problems.append("After midnight the row should offer %s: '%s'" % [offer, ui._sitter_label.text])
+	# Her last day has begun, so there is nothing left to cancel.
+	GameState.lab_sitter = LabSitter.new_booking(ui._sitter_day())
+	ui._refresh_sitter()
+	if ui._cancel_button.disabled:
+		problems.append("A day that has not begun can be cancelled")
+	GameClock.elapsed_days += 1.0
+	GameClock.guest_time_shown.emit()
+	if not ui._cancel_button.disabled:
+		problems.append("A day that has begun can't be cancelled, so the button should be grey")
+	_free_ui(ui)
+	_restore(held)
+	return "\n".join(problems)

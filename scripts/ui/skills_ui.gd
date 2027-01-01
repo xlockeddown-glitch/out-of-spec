@@ -391,8 +391,6 @@ func _refresh(live: bool = false) -> void:
 	var chip: Color = ScopeTheme.ENAMEL_TOP if bright else ScopeTheme.TERRA_DARK
 	_points.add_theme_stylebox_override(&"normal", ScopeTheme.chip_box(chip, chip))
 	FieldPanel.set_primary(_page, bright and not _paths.visible)
-	if bright and not _paths.visible:
-		_page.add_theme_color_override(&"font_hover_color", TEXT)
 	if _paths.visible:
 		_refresh_paths()
 	_fit()

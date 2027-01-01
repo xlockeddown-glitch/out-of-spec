@@ -131,7 +131,8 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(host)
-	var shell: FieldPanel = FieldPanel.build(host, _heading(), WIDTH, true)
+	var shell: FieldPanel = FieldPanel.build(host, _heading(), WIDTH, true, &"echo", PaperTheme.LILAC)
+	PaperTheme.paint(shell.body, PaperTheme.LILAC)
 	_panel = shell.panel
 	_title = shell.title
 	_side = ScrollContainer.new()
@@ -256,7 +257,7 @@ func _refresh() -> void:
 func _card(parent: Control, color: Color = PAPER) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(color, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(color, color.darkened(0.14), 2, 16, 14))
 	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 8)
@@ -508,11 +509,12 @@ func _pages(notes: Control, said: Array[String], last: String, request: Callable
 	for at: int in range(_page * LINES_A_PAGE, mini(said.size(), (_page + 1) * LINES_A_PAGE)):
 		var nana: bool = said[at].begins_with("NANA BEA")
 		_text(_card(notes, BLUSH if nana else PAPER), said[at], BODY + 2, RUST if nana else INK)
-	_text(notes, line("ui_page") % [SP811.integer(_page + 1), SP811.integer(pages)], SMALL).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var foot: VBoxContainer = _card(notes)
+	_text(foot, line("ui_page") % [SP811.integer(_page + 1), SP811.integer(pages)], SMALL).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if _page < pages - 1:
-		_button(notes, "next", line("ui_next"), _turn_page)
+		_button(foot, "next", line("ui_next"), _turn_page)
 	else:
-		_button(notes, "next", line(last), _ask.bind(request))
+		_button(foot, "next", line(last), _ask.bind(request))
 
 
 func _turn_page() -> void:
