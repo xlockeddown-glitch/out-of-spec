@@ -56,6 +56,16 @@ func give_to(kit: RoundKit) -> void:
 		kit._colors[kind].append_array(_colors[kind])
 
 
+## The mesh called `key`, drawn by `draw(art)` once and kept for later visits. `trimmed` is for things that stand still.
+static func kept(key: String, draw: Callable, trimmed: bool) -> ArrayMesh:
+	return RoundKit.made("hairbreadth_" + key, func(kit: RoundKit) -> void:
+		var art := HairbreadthArt.new()
+		draw.call(art)
+		if trimmed:
+			art.trim()
+		art.give_to(kit))
+
+
 ## Leaves out every face that looks away from the camera, which never turns. Only for things that stand still.
 func trim() -> void:
 	var back: Vector3 = Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0)).z

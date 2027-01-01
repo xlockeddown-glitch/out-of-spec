@@ -17,7 +17,6 @@ const FACE: float = 0.66
 const TURN: float = 13.5
 const DROP_S: float = 0.26
 const APART_S: float = 0.05
-static var _meshes: Dictionary[int, ArrayMesh] = {}
 var _shown: Array[int] = []
 var _bricks: Array[MeshInstance3D] = []
 var _dots: Array[float] = []
@@ -37,10 +36,9 @@ static func build(room: Node3D, scene: WalkAreaScene) -> BrickRow:
 	row._needle.name = "Needle"
 	row._needle.transform = RoundKit.pose(DIAL, FACING)
 	row.add_child(row._needle)
-	var art := Art.new()
-	art.box(Vector3(0.055, 0.66, 0.03), Art.PLUM, Vector3(0, 0.2, 0.17), Vector3.ZERO, 0.02)
-	art.ball(Vector3(0.17, 0.17, 0.1), Art.MUSTARD, Vector3(0, 0, 0.18), Vector3.ZERO, 10)
-	row._needle.add_child(_part(art, "Hand"))
+	row._needle.add_child(_part("Hand", Art.kept("needle", func(art: Art) -> void:
+		art.box(Vector3(0.055, 0.66, 0.03), Art.PLUM, Vector3(0, 0.2, 0.17), Vector3.ZERO, 0.02)
+		art.ball(Vector3(0.17, 0.17, 0.1), Art.MUSTARD, Vector3(0, 0, 0.18), Vector3.ZERO, 10), false)))
 	row._marks = MeshInstance3D.new()
 	row._marks.name = "Dots"
 	row._marks.mesh = ArrayMesh.new()
@@ -50,21 +48,16 @@ static func build(room: Node3D, scene: WalkAreaScene) -> BrickRow:
 	return row
 
 
-static func _part(art: Art, named: String) -> MeshInstance3D:
+static func _part(named: String, mesh: ArrayMesh) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.name = named
-	part.mesh = art.mesh()
+	part.mesh = mesh
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	return part
 
 
 static func _mesh(size: int) -> ArrayMesh:
-	if not _meshes.has(size):
-		var art := Art.new()
-		art.brick(Vector3.ZERO, Art.size_tint(size), 0.0, SIZE)
-		art.trim()
-		_meshes[size] = art.mesh()
-	return _meshes[size]
+	return Art.kept("row_brick_%d" % size, func(art: Art) -> void: art.brick(Vector3.ZERO, Art.size_tint(size), 0.0, SIZE), true)
 
 
 func refresh() -> void:
@@ -130,7 +123,10 @@ static func way(over: float) -> float:
 
 ## A painted dot outside the dial for every row that was measured. Dots that would touch go further out.
 func _mark() -> void:
-	var art := Art.new()
+	_marks.mesh = Art.kept("dots_" + str(_dots), _paint_dots, false) if not _dots.is_empty() else ArrayMesh.new()
+
+
+func _paint_dots(art: Art) -> void:
 	art.frame = RoundKit.pose(DIAL, FACING)
 	var before: Array[float] = []
 	for over: float in _dots:
@@ -138,7 +134,6 @@ func _mark() -> void:
 		before.append(over)
 		var at: float = deg_to_rad(way(over))
 		art.ball(Vector3(0.16, 0.16, 0.1), Art.size_tint(over / Q.count() * 10.0), Vector3(sin(at), cos(at), 0) * (1.0 + near * 0.17) + Vector3.BACK * 0.1, Vector3.ZERO, 8)
-	_marks.mesh = art.mesh() if not _dots.is_empty() else ArrayMesh.new()
 
 
 ## After the quest the row stays, with flags over it and a sign with the length that Lintel builds with.
@@ -146,7 +141,11 @@ func _dress(pick: String) -> void:
 	_end = Node3D.new()
 	_end.name = "Kept"
 	add_child(_end)
-	var art := Art.new()
+	_end.add_child(_part("Flags", Art.kept("row_flags", _flags, true)))
+	Props.words(_end, Q.sign_text(pick), Vector3(-6.85, 0.28, 8.385), Props.INK, 0.0032)
+
+
+static func _flags(art: Art) -> void:
 	var from := START + Vector3(-0.35, 1.0, -0.42)
 	var to := START + Vector3(Q.count() * SIZE.x + 0.1, 1.0, -0.42)
 	for post: Vector3 in [from, to]:
@@ -154,9 +153,6 @@ func _dress(pick: String) -> void:
 		art.ball(Vector3.ONE * 0.13, Art.CORAL, post, Vector3.ZERO, 8)
 	art.flags(from, to, 0.16)
 	art.brick(Vector3(-6.85, 0.1, 8.32), Art.CREAM, 0.0, Vector3(2.5, 0.36, 0.1), false)
-	art.trim()
-	_end.add_child(_part(art, "Flags"))
-	Props.words(_end, Q.sign_text(pick), Vector3(-6.85, 0.28, 8.385), Props.INK, 0.0032)
 
 
 # --- What always stands here -----------------------------------------------------------
