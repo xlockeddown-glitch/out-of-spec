@@ -31,6 +31,8 @@ static func _items(farm: Node, id: String) -> Dictionary:
 					out[kind] = _counted(farm, DriftFinds.SOURCE + kind)
 		"mugs":
 			for row: Dictionary in DataManager.get_records(&"mug_cases"):
+				if row.rarity == data.mug_leave_out:
+					continue  # one turns up every eight days or so; waiting for all four of them takes about two months
 				out[row.id] = _counted(farm, MUG_COUNT + row.id)
 		"stars":
 			for row: Dictionary in StarPictures.pictures():
@@ -60,8 +62,57 @@ static func _holders(books: Dictionary, id: String) -> Array:
 
 
 ## {have, all, by, spot}: how far the farm is with a set, and who found something for it.
+## Outpost finds also say `where` to look next.
 static func count(farm: Node, id: String) -> Dictionary:
-	return _fish(farm) if id == "fish" else _sum(_items(farm, id))
+	if id == "fish":
+		return _fish(farm)
+	var items: Dictionary = _items(farm, id)
+	var row: Dictionary = _sum(items)
+	if id == "drift":
+		row.where = _where(farm, items)
+	return row
+
+
+## The outpost the farm knows where the most kinds are missing, in the words of its Notebook page.
+static func _where(farm: Node, items: Dictionary) -> String:
+	var best: String = ""
+	var most: int = 0
+	for place: String in DataManager.get_raw(DriftFinds.TABLE).places:
+		var missing: int = DriftFinds.kinds(place).filter(func(kind: String) -> bool: return items[kind].is_empty()).size()
+		if missing > most and _knows(farm, place):
+			best = place
+			most = missing
+	return data.sets.drift.elsewhere if best == "" else DriftFinds.word("book_hint", best)
+
+
+## Somebody has been to this outpost. The long trips keep no such note, so a find from there counts as well.
+static func _knows(farm: Node, place: String) -> bool:
+	return farm.has_reached(place) or DriftFinds.kinds(place).any(func(kind: String) -> bool:
+		return not _counted(farm, DriftFinds.SOURCE + kind).is_empty() and _only_there(kind, place))
+
+
+static func _only_there(kind: String, place: String) -> bool:
+	var places: Dictionary = DataManager.get_raw(DriftFinds.TABLE).places
+	return places.keys().all(func(other: String) -> bool: return other == place or kind not in DriftFinds.kinds(other))
+
+
+## The shelf doesn't name the outposts to a farm that has never been to one.
+static func _shown(farm: Node, id: String, row: Dictionary) -> bool:
+	return id != "drift" or row.have > 0 or DataManager.get_raw(DriftFinds.TABLE).places.keys().any(func(place: String) -> bool: return farm.has_reached(place))
+
+
+## Somebody solved mug puzzles before the farm wrote down which ones. Those can't count for the set.
+static func _older_mugs(farm: Node) -> bool:
+	for who: String in farm.action_counts:
+		var solved: int = 0
+		for source: String in farm.action_counts[who]:
+			if source.begins_with(MUG_COUNT):
+				solved -= int(farm.action_counts[who][source].count)
+			elif source.begins_with("mug_"):
+				solved += int(farm.action_counts[who][source].count)
+		if solved > 0:
+			return true
+	return false
 
 
 static func _sum(items: Dictionary, spot: String = "") -> Dictionary:
@@ -76,18 +127,22 @@ static func _sum(items: Dictionary, spot: String = "") -> Dictionary:
 	return {"have": have, "all": items.size(), "by": by, "spot": spot}
 
 
-## The fish of one place are a set. This is the place where the fewest kinds are missing.
+## The fish of one place are a set. This is the place where the farm is closest to all of them, among
+## the tank and the places where it has caught a fish that lives nowhere else. Small fry don't count:
+## the Notebook keeps those a secret until one is caught.
 static func _fish(farm: Node) -> Dictionary:
 	var best: Dictionary = {}
 	for spot: Dictionary in DataManager.get_records(&"fish", "spots"):
 		var items: Dictionary = {}
+		var known: bool = false
 		for fish: Dictionary in DataManager.get_records(&"fish", "species"):
-			if spot.id in fish.spots:
+			if spot.id in fish.spots and fish.get("page") != "fry":
 				items[fish.id] = _holders(farm.fish_log, fish.id)
+				known = known or fish.spots.size() == 1 and not items[fish.id].is_empty()
 		if items.size() < int(data.fish_kinds):
 			continue
 		var row: Dictionary = _sum(items, spot.id)
-		if best.is_empty() or _share(row) > _share(best):
+		if best.is_empty() or known and _share(row) > _share(best):
 			best = row
 	return best
 
@@ -154,7 +209,7 @@ static func dawn(farm: Node, day: int) -> void:
 		if tonight != "":
 			farm.finished_sets[tonight].party = day
 	for id: String in news:
-		farm.post_phone(data.from + news[id] + _visit(id, "visit" if id == tonight else "visit_later" if tonight == "" else ""))
+		farm.post_phone(data.from + news[id] + _visit(id, "visit" if id == tonight else "visit_later" if tonight == "" and id == _next_waiting(farm) else ""))
 	if tonight != "" and not news.has(tonight):
 		farm.post_phone(data.from + _visit(tonight, "visit_now").strip_edges())
 	if farm.finished_sets.hash() != before:
@@ -231,7 +286,7 @@ static func party_now(farm: Node) -> String:
 
 static func _say(id: String, key: String, row: Dictionary) -> String:
 	return str(data.sets[id][key]).format({"have": SP811.integer(row.have), "all": SP811.integer(row.all),
-		"left": SP811.integer(row.all - row.have), "spot": data.places.get(row.spot, "")})
+		"left": SP811.integer(row.all - row.have), "spot": data.places.get(row.spot, ""), "where": row.get("where", "")})
 
 
 static func _visit(id: String, key: String) -> String:
@@ -271,6 +326,8 @@ static func shelf_text(farm: Node) -> String:
 					by.append(who)
 			continue
 		var row: Dictionary = count(farm, id)
+		if not _shown(farm, id, row):
+			continue
 		open.append(str(data.shelf_count).format({"name": _say(id, "name", row), "have": SP811.integer(row.have), "all": SP811.integer(row.all)}))
 		if best == "" or _share(row) > _share(best_row):
 			best = id
@@ -281,11 +338,20 @@ static func shelf_text(farm: Node) -> String:
 	if best != "":
 		lines.append(str(data.shelf_left).format({"list": _list(open)}))
 		lines.append(_say(best, "how", best_row))
+		if best == "fish" and best_row.by.any(func(who: String) -> bool: return who != farm.local_player_id):
+			lines[-1] += " " + str(data.fish_others)
+	if not is_done(farm, "mugs") and _older_mugs(farm):
+		lines.append(data.mugs_before)
 	return "\n".join(lines)
 
 
 static func _list(out: PackedStringArray) -> String:
 	return out[0] if out.size() == 1 else ", ".join(out.slice(0, -1)) + " and " + out[-1]
+
+
+## Where to look for the rest, for WHAT NOW?
+static func why(row: Array) -> String:
+	return _say(row[0], "why", row[2])
 
 
 ## "Find two more star pictures", for WHAT NOW?

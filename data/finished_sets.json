@@ -4,6 +4,7 @@
   "party_to_hour": 22,
   "near": 3,
   "fish_kinds": 6,
+  "mug_leave_out": "legendary",
   "visitors": [
     "ilse",
     "noor",
@@ -18,18 +19,21 @@
   "shelf_done": "Finished: {list}.",
   "shelf_left": "Still to finish: {list}.",
   "shelf_count": "{name} ({have} of {all})",
-  "shelf_by": " {names} did it together.",
+  "shelf_by": " {names} helped.",
   "shelf_by_one": " {names} did it.",
+  "fish_others": "A fish that another player caught counts here too, even if your own Notebook doesn't have it.",
+  "mugs_before": "Mug puzzles you solved before this shelf came don't count, because nobody wrote down which ones they were.",
   "sets": {
     "drift": {
       "name": "outpost finds",
-      "how": "Grab the floating lumps at the belt outpost, pop the ice bubbles at Frostline Base and lift the top hats on Hullabaloo.",
+      "how": "{where}",
+      "elsewhere": "The rest turn up around the other outposts.",
       "it": "your outpost finds",
       "half": "I hear you've found half of the things that turn up around the outposts. That's {have} of {all} kinds! My class has started a list on the wall.",
       "done": "You found all {all} kinds of things that turn up around the outposts! I've sent you something for the sets shelf in your dome.",
       "one": "Find one more kind of thing at the outposts",
       "more": "Find {left} more kinds of things at the outposts",
-      "why": "Look around the belt outpost, Frostline Base and Hullabaloo.",
+      "why": "{where}",
       "lines": {
         "ilse": "My class is going to ask me about every one of these. Could I write down their names before I go?",
         "noor": "I brought soup, too. I thought you'd be cold after all that time outside.",
@@ -38,16 +42,16 @@
     },
     "mugs": {
       "name": "mug puzzles",
-      "how": "Look for the stands on the farm that say \"Lost mugs\".",
+      "how": "Look for the stands on the farm that say \"Lost mugs\". The rare puzzles with a tiny mug inside a big one don't count for this set.",
       "it": "your gold mug",
-      "half": "I hear you've solved half of the mug puzzles. That's {have} of {all}! I may borrow a few for my class.",
-      "done": "You solved all {all} mug puzzles! I've sent you a gold mug for the sets shelf in your dome.",
+      "half": "I hear you've solved half of the mug puzzles on my list. That's {have} of {all}! I may borrow a few for my class.",
+      "done": "You solved all {all} mug puzzles on my list! I've sent you a gold mug for the sets shelf in your dome.",
       "one": "Solve one more new mug puzzle",
       "more": "Solve {left} more new mug puzzles",
       "why": "Look for the stands that say \"Lost mugs\".",
       "lines": {
         "ilse": "I do a mug puzzle with my class every Friday. They're much faster at it than I am.",
-        "noor": "You solved all of them? I still get stuck on the ones with two handles.",
+        "noor": "You solved that many? I still get stuck on the ones with two handles.",
         "mungo": "I brought my own mug tonight. I'd let you guess which one it is, but I'm holding it."
       }
     },
@@ -68,13 +72,13 @@
     },
     "fish": {
       "name": "fish in {spot}",
-      "how": "Catch every kind of fish in {spot}. The Notebook shows which ones are missing.",
+      "how": "Catch every kind of fish in {spot}. Your Notebook shows which ones you haven't caught yet.",
       "it": "your fish list",
       "half": "I hear you've caught half of the kinds of fish in {spot}. That's {have} of {all}! One of my pupils wants to know if they have names.",
       "done": "You caught all {all} kinds of fish that live in {spot}! I've sent you something for the sets shelf in your dome.",
       "one": "Catch one more kind of fish in {spot}",
       "more": "Catch {left} more kinds of fish in {spot}",
-      "why": "The Notebook shows which ones are missing.",
+      "why": "Your Notebook shows which ones you haven't caught yet.",
       "lines": {
         "ilse": "I told my class I was coming here. They gave me eleven questions about fish, and I've only got one pencil.",
         "noor": "I spend all day taking water samples, and I've never caught a thing except a cold.",
@@ -85,7 +89,7 @@
       "name": "gems",
       "how": "Cut one of every kind and put it in the gem case.",
       "it": "the gem case",
-      "half": "I hear your gem case is half full. That's {have} of {all} kinds! I'd love to draw it for my class.",
+      "half": "I hear you've had {have} of the {all} kinds of gems in your gem case. That's half of them! I'd love to draw them for my class.",
       "done": "You've had all {all} kinds of gems in your gem case! I've sent you something for the sets shelf in your dome.",
       "one": "Put one more kind of gem in the case",
       "more": "Put {left} more kinds of gems in the case",
@@ -105,7 +109,6 @@
     "frost_hole": "the ice hole on Frost Flats",
     "west_river": "the West River",
     "pucker_lake": "Pucker Lake",
-    "lava_pool": "the hot basalt pool",
-    "ford_pool": "the ford pool"
+    "lava_pool": "the hot basalt pool"
   }
 }

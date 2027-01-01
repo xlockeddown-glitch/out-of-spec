@@ -12,16 +12,21 @@ func _all(id: String) -> Array:
 		"stars":
 			return StarPictures.pictures().map(func(row: Dictionary) -> String: return row.id)
 		"mugs":
-			return DataManager.get_records(&"mug_cases").map(func(row: Dictionary) -> String: return FinishedSets.MUG_COUNT + row.id)
+			return DataManager.get_records(&"mug_cases").filter(func(row: Dictionary) -> bool: return row.rarity != "legendary").map(func(row: Dictionary) -> String: return FinishedSets.MUG_COUNT + row.id)
 		"drift":
 			var out: Array = []
 			for place: String in DataManager.get_raw(DriftFinds.TABLE).places:
-				out.append_array(DriftFinds.kinds(place).map(func(kind: String) -> String: return DriftFinds.SOURCE + kind))
+				for kind: String in DriftFinds.kinds(place):
+					if DriftFinds.SOURCE + kind not in out:
+						out.append(DriftFinds.SOURCE + kind)
 			return out
 		"gems":
 			return Gems.data().gems.keys()
-	return DataManager.get_records(&"fish", "species").filter(func(row: Dictionary) -> bool: return "ice_hole" in row.spots).map(
-		func(row: Dictionary) -> String: return row.id)
+	return _kinds_in("ice_hole").map(func(row: Dictionary) -> String: return row.id)
+
+
+func _kinds_in(spot: String) -> Array:
+	return DataManager.get_records(&"fish", "species").filter(func(row: Dictionary) -> bool: return spot in row.spots and row.get("page") != "fry")
 
 
 ## Gives `who` the first `many` things of a set.
@@ -77,7 +82,7 @@ func test_every_set_has_its_words_and_things() -> String:
 		if not FileAccess.file_exists("res://data/finished_sets.json") or FinishedSets.shelf_text(farm).contains("{"):
 			problem = "%s has a gap in its text." % id
 	for spot: Dictionary in DataManager.get_records(&"fish", "spots"):
-		var kinds: int = DataManager.get_records(&"fish", "species").filter(func(row: Dictionary) -> bool: return spot.id in row.spots).size()
+		var kinds: int = _kinds_in(spot.id).size()
 		if kinds >= int(FinishedSets.data.fish_kinds) and not FinishedSets.data.places.has(spot.id):
 			problem = "%s needs a name for the middle of a sentence." % spot.id
 	farm.free()
@@ -91,6 +96,88 @@ func test_two_players_finds_count_once_together() -> String:
 	var row: Dictionary = FinishedSets.count(farm, "stars")
 	farm.free()
 	return "" if row.have == 12 and row.by == ([HOST, GUEST] as Array[String]) else "Two players' finds made %s." % row
+
+
+## Small fry are a surprise: the Notebook shows one only after somebody caught it.
+func test_small_fry_stay_a_secret() -> String:
+	var farm := _farm()
+	var problem := ""
+	var kinds := _kinds_in("farm_tank")
+	for row: Dictionary in DataManager.get_records(&"fish", "species"):
+		if row in kinds or row.get("page") == "fry":
+			farm.fish_log.get_or_add(HOST, {})[row.id] = {"count": 1, "best_cm": 10, "best_kg": 1, "best_stars": 1}
+	var count: Dictionary = FinishedSets.count(farm, "fish")
+	if count.spot != "farm_tank" or count.all != kinds.size() or count.have != kinds.size():
+		problem = "With the small fry: %s, not %d kinds." % [count, kinds.size()]
+	farm.fish_log = {}
+	if FinishedSets.count(farm, "fish").all != kinds.size():
+		problem = "Without them: %s." % FinishedSets.count(farm, "fish")
+	farm.free()
+	return problem
+
+
+## Another player's catch counts for the farm, and only the reader's own are in their Notebook.
+func test_the_fish_line_is_true_for_two_players() -> String:
+	var farm := _farm()
+	var problem := ""
+	_give(farm, "fish", farm.local_player_id, 0, 3)
+	if FinishedSets.shelf_text(farm).contains("another player"):
+		problem = "Alone it says: " + FinishedSets.shelf_text(farm)
+	_give(farm, "fish", GUEST, 3, 5)
+	if not FinishedSets.shelf_text(farm).contains("the ice hole (5 of 6)") or not FinishedSets.shelf_text(farm).contains("A fish that another player caught counts here too"):
+		problem = "Together it says: " + FinishedSets.shelf_text(farm)
+	farm.free()
+	return problem
+
+
+## Kinds that live in several places don't name a place where the farm may never have been.
+func test_a_shared_fish_names_no_new_place() -> String:
+	var farm := _farm()
+	for row: Dictionary in _kinds_in("ice_hole"):
+		if row.spots.size() > 1:
+			farm.fish_log.get_or_add(HOST, {})[row.id] = {"count": 1, "best_cm": 10, "best_kg": 1, "best_stars": 1}
+	var spot: String = FinishedSets.count(farm, "fish").spot
+	farm.free()
+	return "" if spot == "farm_tank" else "It named %s." % spot
+
+
+func test_mugs_solved_before_the_shelf_get_a_line() -> String:
+	var farm := _farm()
+	var problem := ""
+	FinishedSets.solved_mug(farm, HOST, "spoon")
+	farm.action_counts[HOST]["mug_legendary"] = {"count": 1, "xp": 14}
+	if FinishedSets.count(farm, "mugs") != {"have": 0, "all": 20, "by": [] as Array[String], "spot": ""}:
+		problem = "A legendary puzzle counted: %s" % FinishedSets.count(farm, "mugs")
+	if FinishedSets.shelf_text(farm).contains("before this shelf"):
+		problem = "A new farm reads: " + FinishedSets.shelf_text(farm)
+	farm.action_counts[HOST]["mug_common"] = {"count": 4, "xp": 20}
+	if not FinishedSets.shelf_text(farm).ends_with("\n" + FinishedSets.data.mugs_before):
+		problem = "An old farm reads: " + FinishedSets.shelf_text(farm)
+	_give(farm, "mugs", HOST, 0, 99)
+	FinishedSets.dawn(farm, 20)
+	if FinishedSets.shelf_text(farm).contains("before this shelf"):
+		problem = "It stayed after the set was finished."
+	farm.free()
+	return problem
+
+
+func test_outposts_are_named_once_somebody_has_been_there() -> String:
+	var farm := _farm()
+	var problem := ""
+	if FinishedSets.shelf_text(farm).contains("outpost") or not FinishedSets.shelf_text(farm).contains("mug puzzles"):
+		problem = "A new farm reads: " + FinishedSets.shelf_text(farm)
+	farm.action_counts[HOST] = {"reached_phobos": {"count": 1, "xp": 0}}
+	if not FinishedSets.shelf_text(farm).contains("outpost finds (0 of ") or FinishedSets.count(farm, "drift").where != DriftFinds.word("book_hint", "phobos"):
+		problem = "After Phobos: %s, %s" % [FinishedSets.shelf_text(farm), FinishedSets.count(farm, "drift")]
+	for kind: String in DriftFinds.kinds("phobos"):
+		farm.action_counts[HOST][DriftFinds.SOURCE + kind] = {"count": 1, "xp": 0}
+	if FinishedSets.count(farm, "drift").where != FinishedSets.data.sets.drift.elsewhere:
+		problem = "With all of Phobos it sends you to: " + FinishedSets.count(farm, "drift").where
+	farm.action_counts[HOST]["drift_ice_star"] = {"count": 1, "xp": 0}
+	if FinishedSets.count(farm, "drift").where != DriftFinds.word("book_hint", "outer_moons"):
+		problem = "After a find at Frostline it sends you to: " + FinishedSets.count(farm, "drift").where
+	farm.free()
+	return problem
 
 
 func test_half_then_done_once_each() -> String:
@@ -134,7 +221,8 @@ func test_one_evening_a_day_and_none_in_a_storm() -> String:
 	for id: String in ["stars", "drift"]:
 		_give(farm, id, HOST, 0, 99)
 	FinishedSets.dawn(farm, day)
-	if FinishedSets.party_on(farm, day) != "" or _posts(farm).size() != 2 or not _posts(farm)[0].contains("first clear evening"):
+	if FinishedSets.party_on(farm, day) != "" or _posts(farm).size() != 2 or not _posts(farm)[0].contains("first clear evening") \
+			or _posts(farm)[1].contains("first clear evening"):
 		problem = "On a stormy day: %s, %s" % [farm.finished_sets, _posts(farm)]
 	var first := _clear_day(farm, day + 1)
 	FinishedSets.dawn(farm, first)
@@ -208,6 +296,7 @@ func test_the_visitors_stay_out_of_the_caves_that_day() -> String:
 		var saved: Dictionary = SaveGame.snapshot()
 		GameState.new_farm()
 		var problem := ""
+		var met: Dictionary = {}
 		for day: int in range(20, 60):
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12.0)
 			GameState.finished_sets = {}
@@ -215,6 +304,17 @@ func test_the_visitors_stay_out_of_the_caves_that_day() -> String:
 			GameState.finished_sets = {"stars": {"stage": 2, "day": day, "all": 12, "by": [HOST], "spot": "", "party": day}}
 			if out.any(func(who: String) -> bool: return ChanceTalk.place_of(GameState, who) != ""):
 				problem = "Somebody is in two places on day %d." % day
+			GameState.finished_sets = {}
+			var far: Dictionary = {}
+			for who: String in FarTalks.PEOPLE:
+				far[who] = ChanceTalk.place_of(GameState, who)
+				met[who] = met.get(who, false) or far[who] != ""
+			GameState.finished_sets = {"stars": {"stage": 2, "day": day, "all": 12, "by": [HOST], "spot": "", "party": day}}
+			for who: String in far:
+				if who not in FinishedSets.data.visitors and ChanceTalk.place_of(GameState, who) != far[who]:
+					problem = "%s left %s on day %d." % [who, far[who], day]
+		if met.values().count(true) < 3:
+			problem = "Too few people were out to tell: %s" % met
 		SaveGame.restore(saved)
 		return problem)
 
@@ -267,7 +367,7 @@ func test_the_shelf_shows_what_is_done() -> String:
 		if shelf.shown() != (["stars"] as Array[String]):
 			problem = "The shelf shows %s." % [shelf.shown()]
 		if heard.size() != 2 or not heard[0].contains("star pictures (5 of 12)") \
-				or not heard[0].ends_with("\nLook through the telescope at night.") or not heard[1].begins_with("Finished: star pictures.\nStill to finish: outpost finds (0 of ") \
+				or not heard[0].ends_with("\nLook through the telescope at night.") or not heard[1].begins_with("Finished: star pictures.\nStill to finish: mug puzzles (0 of 20)") \
 				or heard.any(func(text: String) -> bool: return text.count("\n") != 2):
 			problem = "The shelf said %s." % [heard]
 		shelf.free()

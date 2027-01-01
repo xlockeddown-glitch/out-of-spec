@@ -124,7 +124,7 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 static func _near_set(farm: Node, wanted: Array[String], day: int) -> Dictionary:
 	var ideas: Array[Dictionary] = []
 	for row: Array in FinishedSets.nearly(farm):
-		ideas.append(_idea("Little", "set/" + row[0], FinishedSets.goal(row), FinishedSets.data.sets[row[0]].why))
+		ideas.append(_idea("Little", "set/" + row[0], FinishedSets.goal(row), FinishedSets.why(row)))
 	var idea: Dictionary = _first(ideas, wanted)
 	return idea if day % 2 == 0 or idea.get("id", "") in wanted else {}
 
