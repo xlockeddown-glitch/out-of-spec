@@ -246,6 +246,9 @@ func test_philippa_measures_too() -> String:
 		farm.side_state[ID].merge({"stage": "first", "found": 0}, true)
 		if farm.side_read(ID, MailDropQuest.MEASURED).ok or not farm.side_step(ID, "play").ok:
 			return "Philippa did not say what she saw."
+		if not farm.side_answer(ID, MailDropQuest.FORWARD).ok:
+			return "What she saw does not count as measured."
+		farm.side_state[ID].stage = "first"
 		farm.side_state[ID].found = 0
 		_outside(farm, HOST)
 		return "" if farm.side_read(ID, MailDropQuest.MEASURED).ok and farm.side_answer(ID, MailDropQuest.FORWARD).ok else "Could not measure at the ring.")
