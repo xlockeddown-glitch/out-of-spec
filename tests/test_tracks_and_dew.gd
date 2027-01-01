@@ -16,6 +16,10 @@ const BASE: Dictionary[int, String] = {
 
 
 func test_old_places_and_whole_trails() -> String:
+	return await preload("res://tests/helpers/before_circus.gd").run(_old_places_and_whole_trails_before_circus)
+
+
+func _old_places_and_whole_trails_before_circus() -> String:
 	for world_seed: int in BASE:
 		var rows: Array[String] = []
 		var ground := FarmBorders.open_ground(world_seed)

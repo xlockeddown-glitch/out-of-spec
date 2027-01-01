@@ -89,7 +89,12 @@ static func footprints() -> Dictionary[String, Rect2]:
 	var boxes: Dictionary[String, Rect2] = {}
 	for id: String in ROWS:
 		boxes[id] = ground(id)
+	boxes[CircusTank.ID] = CircusFront.footprint()  # Kept the same way, but a circus stands on it.
 	return boxes
+
+## Why nothing may be built or dug at this kept cell.
+static func keep_text(cell: Vector2i) -> String:
+	return CircusTank.line("keep") if CircusFront.on_footprint(cell) else KEEP
 
 static func cells() -> Dictionary[Vector2i, bool]:
 	if _cells.is_empty():
@@ -114,7 +119,7 @@ static func covers(at: Vector2, extra: float) -> bool:
 	for id: String in ROWS:
 		if ground(id).grow(extra).has_point(at):
 			return true
-	return false
+	return CircusFront.covers(at, extra)
 
 static func obstruction(farm: Node, id: String) -> String:
 	# Only nearby origins can reach the lot, even with a shed turned sideways.

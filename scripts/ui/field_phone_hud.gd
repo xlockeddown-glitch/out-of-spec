@@ -346,6 +346,7 @@ func _shortcut(words: String, act: Callable) -> Button:
 	key.add_theme_font_override(&"font", ScopeTheme.body_font())
 	key.focus_mode = FOCUS_NONE
 	key.pressed.connect(act)
+	PhoneZoom.tall(key)
 	_shortcuts.add_child(key)
 	return key
 
@@ -564,7 +565,8 @@ func _switch(animate: bool = true) -> void:
 		_slide.kill()
 		_slide = null
 	_slide_by(0.0)
-	if animate and not GameSettings.reduced_effects():
+	# On a small window PhoneZoom places the phone.
+	if animate and not GameSettings.reduced_effects() and not PhoneZoom.is_small():
 		_slide = create_tween()
 		_slide.tween_method(_slide_by, 22.0, 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
@@ -842,6 +844,10 @@ func _ready() -> void:
 	add_to_group(PHONE_GROUP)
 	_keep_width()
 	get_viewport().size_changed.connect(_keep_width)
+	# On a small window an open phone is made larger all the time, and not only while the keys are in it.
+	add_to_group(PhoneZoom.GROUP)
+	set_meta(PhoneZoom.AT_RIGHT, true)
+	set_meta(PhoneZoom.NO_CLOSE, true)
 	theme = ScopeTheme.theme()
 	_style_case()
 	_refresh_keys()
@@ -1942,6 +1948,7 @@ func enter_keys() -> bool:
 			return false
 	_keys_in = true
 	add_to_group(QuestsUI.MODAL_GROUP)
+	remove_meta(PhoneZoom.NO_CLOSE)
 	_stick_spent.clear()
 	for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
 		if absf(Pads.left_stick()[axis]) >= STICK_REST:
@@ -1967,6 +1974,7 @@ func leave_keys() -> void:
 		return
 	_keys_in = false
 	remove_from_group(QuestsUI.MODAL_GROUP)
+	set_meta(PhoneZoom.NO_CLOSE, true)
 	var held: Control = _held_stop()
 	if held != null:
 		held.release_focus()

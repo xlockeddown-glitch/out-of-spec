@@ -61,6 +61,7 @@ func _ready() -> void:
 	_sky.draw.connect(_draw)
 	_sky.gui_input.connect(_click)
 	_sky.resized.connect(_fit)
+	get_window().size_changed.connect(_fit)  # another size of the same shape
 	_next.pressed.connect(_advance)
 	_close.pressed.connect(queue_free)
 	GameState.farm_loaded.connect(queue_free)
@@ -80,16 +81,21 @@ func _fit() -> void:
 	var extent: Vector2 = _sky.size
 	_radius = minf(extent.y * 0.445, extent.x * 0.29)
 	_centre = Vector2(extent.x * 0.32, extent.y * 0.5)
-	var h: float = minf(650, extent.y - 48)
+	var small: bool = PhoneZoom.is_small()
+	var key_high: float = maxf(52, PhoneZoom.key_height())
+	var h: float = minf(extent.y if small else 650.0, extent.y - 48)
 	_card = Rect2(extent.x * 0.645, (extent.y - h) / 2, extent.x * 0.33, h)
 	_title.position = _card.position + Vector2(12, 20)
 	_words.position = _card.position + Vector2(15, h * 0.58)
 	_title.size = Vector2(_card.size.x - 24, 48)
-	_words.size = Vector2(_card.size.x - 30, maxf(60, h * 0.42 - 78))
-	_next.position = _card.position + Vector2(14, h - 72)
-	_next.size = Vector2(_card.size.x * 0.55, 52)
-	_close.position = _card.position + Vector2(_card.size.x * 0.62, h - 72)
-	_close.size = Vector2(_card.size.x * 0.38 - 14, 52)
+	_words.size = Vector2(_card.size.x - 30, maxf(60, h * 0.42 - 26 - key_high))
+	_next.position = _card.position + Vector2(14, h - 20 - key_high)
+	_next.size = Vector2(_card.size.x * 0.55, key_high)
+	_close.position = _card.position + Vector2(_card.size.x * 0.62, h - 20 - key_high)
+	_close.size = Vector2(_card.size.x * 0.38 - 14, key_high)
+	_title.add_theme_font_size_override(&"font_size", 48 if small else 32)
+	for key: Button in [_next, _close]:
+		key.add_theme_font_size_override(&"font_size", 40 if small else 24)
 	if _words.text != "":
 		_say(_words.text)
 	_sky.queue_redraw()
@@ -99,7 +105,7 @@ func _fit() -> void:
 func _say(text: String) -> void:
 	_words.text = text
 	var font: Font = _words.get_theme_font(&"font")
-	for px: int in [25, 22, 19, 16]:
+	for px: int in [42, 38, 34] if PhoneZoom.is_small() else [25, 22, 19, 16]:
 		_words.add_theme_font_size_override(&"font_size", px)
 		if font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _words.size.x, px).y <= _words.size.y:
 			return

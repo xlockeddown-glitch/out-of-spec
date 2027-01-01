@@ -571,6 +571,7 @@ const Lamps := preload("res://scripts/world/lamp_strings.gd")
 signal lamps_changed
 var lamp_strings: Dictionary = {}
 const Chimes := preload("res://scripts/world/play_it_back.gd")
+signal brick_tower_changed  # a brick was laid in Hairbreadth, or the stock of bricks changed (see BrickTower)
 signal chimes_changed
 var chimes: Dictionary = {}
 
@@ -3945,6 +3946,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	skill_picks_changed.emit()
 	slab_changed.emit()
 	chimes_changed.emit()
+	brick_tower_changed.emit()
 	stray_cases_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
@@ -16739,6 +16741,10 @@ func mine_cancel(player_id: String = "") -> String:
 	return ""
 
 
+func lay_brick(area_id: String, spot: String, player_id: String = "") -> String:
+	return BrickTower.lay(self, area_id, spot, _player(player_id))
+
+
 func walk_mine_node(area_id: String, node_id: String, player_id: String = "") -> String:
 	if FarmCommands.guest:
 		return "Only the host can mine a deposit."
@@ -20069,7 +20075,7 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
 	if Structures.Lots.cells().has(at):
-		return Structures.Lots.KEEP
+		return Structures.Lots.keep_text(at)
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
@@ -20149,7 +20155,7 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	if BurrowEndDoor.on_footprint(at):  # slice 510
 		return BurrowEndDoor.DIG_REFUSAL
 	if Structures.Lots.cells().has(at):
-		return Structures.Lots.KEEP
+		return Structures.Lots.keep_text(at)
 	if UmbraCamp.on_footprint(at):  # slice 561
 		return UmbraCamp.DIG_REFUSAL
 	if CupboardCrack.on_footprint(at):
@@ -24716,6 +24722,10 @@ func umbra_ride(post: int, player_id: String = "") -> Dictionary:
 
 func nought_enter(player_id: String = "") -> Dictionary:
 	return NumberNought.enter(self, _player(player_id))
+
+
+func circus_enter(player_id: String = "") -> Dictionary:
+	return CircusTank.enter(self, _player(player_id))
 
 
 # --- The Singing Cave (slice 462) ---------------------------------------------------

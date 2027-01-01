@@ -1,0 +1,59 @@
+{
+  "_note": "Slice 1016. The tower in Hairbreadth and what the people there say. Counts are [PLACEHOLDER].",
+  "tower": { "_note": "Rows count the ones that stood there before anyone helped. The mortar carries `rows_a_day` new rows, for all players together.",
+    "in_a_row": 12, "started_rows": 2, "rows": 12, "rows_a_day": 2 },
+  "talks": {
+    "_note": "One set per person and per state of the tower. The day picks where a talk starts and each talk moves on by one.",
+    "hod": {
+      "early": { "lines": [
+        "Hello, I'm Hod! Take any loose brick you find. The press makes more every night.",
+        "If you have bricks, lay them on the tower next to the kiln. Anyone who visits can help build it.",
+        "I carry bricks from the press to the tower. I can take four at a time if I walk slowly."] },
+      "half": { "lines": [
+        "The tower is taller than me now. I have to throw the bricks up to Lintel.",
+        "You've been a big help with the tower. It took us a month to lay the first two rows.",
+        "I swept the square this morning. Brick dust gets into my motor if I leave it."] },
+      "late": { "lines": [
+        "We only need a few more rows. I've been saving the best bricks for the top.",
+        "You can see the tower from the gate now. I like coming home and seeing it there.",
+        "There are still loose bricks around town, so please keep picking them up."] },
+      "done": { "lines": [
+        "The tower is finished! I still collect loose bricks, because Lintel wants to build something else.",
+        "I stood back this morning and looked at the whole tower. I carried most of that.",
+        "Thank you for helping with the tower. Come by any time, even if you have no bricks."] } },
+    "lintel": {
+      "early": { "lines": [
+        "I'm Lintel, and I'm in charge of the tower. Lay your brick flat and press it down until it stops moving.",
+        "We can add two rows a day. The mortar has to dry before it can carry more.",
+        "I check every corner with my square and they're fine. My long walls still come out too long, and I don't know why."] },
+      "half": { "lines": [
+        "The door fits. I measured it three times, because last year I had to take a whole wall down.",
+        "The wave on top of each brick fits the groove under the next one. That stops the rows from sliding.",
+        "The coral bricks move over by one in every row. That's how you get a stripe that goes around."] },
+      "late": { "lines": [
+        "We're close to the top, so I check that the wall is still upright after every row.",
+        "I've drawn the roof. It will be coral, to match the stripe.",
+        "Take your time with these last rows. People will look at the top the most."] },
+      "done": { "lines": [
+        "The tower is upright, it's dry and the roof is on. I've checked it twice and I'm happy with it.",
+        "I'd like to build a long wall next, once I know why my long walls never fit.",
+        "Thank you for your help. I'd be glad to build with you again."] } },
+    "dado": {
+      "early": { "lines": [
+        "Hi, I'm Dado! I'm painting flowers on this wall. I'll stop when I run out of wall.",
+        "I mix my paint from clay and a little oil. Blue is the hardest color to get right.",
+        "I asked for a coral stripe on the tower. Lintel said yes the ninth time I asked."] },
+      "half": { "lines": [
+        "The stripe on the tower looks great! I can see it from here while I paint.",
+        "I painted Hod's front door green while he was out. He likes it, so I can tell people now.",
+        "Do you paint? I have a spare brush, but it's about as long as your thumb."] },
+      "late": { "lines": [
+        "The tower is so tall now that I'll need a longer ladder for the window frames.",
+        "I have one pot of coral left and I'm saving it for the roof.",
+        "I get paint on my feet every day. You can follow me around town by the footprints."] },
+      "done": { "lines": [
+        "I painted the window frames on the tower blue. It took me all night and I'd do it again.",
+        "People ask if the tower is my best work. I still like this wall more.",
+        "Now that the tower is done, I'm looking for the next thing to paint. Your boots are safe."] } }
+  }
+}

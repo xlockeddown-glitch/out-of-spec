@@ -68,6 +68,7 @@ const AREA_AIRS: Dictionary[String, StringName] = {
 	LowerGallery.ID: &"drips",
 	UmbraLedge.ID: &"suit",
 	NumberNought.ID: &"timber",
+	CircusTank.ID: &"timber",  # Ropes, poles and canvas.
 	Hairbreadth.ID: &"drips",
 	"elevator_lobby": &"hum", "elevator_car": &"hum", "elevator_f1": &"hum", "elevator_f2": &"hum",
 	"elevator_f3": &"hum", "elevator_f4": &"hum", "elevator_f5": &"hum", "elevator_top": &"hum",
@@ -80,6 +81,7 @@ const DEEPEST: int = 6
 const CRAWL: Dictionary[StringName, Array] = {
 	&"lever": [preload("res://assets/sounds/place_lever.wav"), DB[&"lever"], 0.3, false],
 	&"door": [preload("res://assets/sounds/place_door.wav"), DB[&"door"], 0.5, false],
+	&"thump": [preload("res://assets/sounds/place_thump.wav"), DB[&"thump"], 0.2, false],
 }
 const MOONS: Dictionary[StringName, Array] = {
 	&"take": [preload("res://assets/sounds/place_take.wav"), DB[&"take"], 0.3, false],

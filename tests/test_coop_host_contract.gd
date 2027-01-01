@@ -353,7 +353,7 @@ const ROWS: Array[Dictionary] = [
 		&"walk_mine_node": ["nodes"], &"mine_start": ["nodes"], &"loot_walk_cache": ["caches"], &"pull_walk_lever": ["levers"],
 		&"turn_walk_valve": ["valves"], &"step_walk_plate": ["plates"], &"pull_walk_switch": ["pair_switches"],
 		&"use_walk_piece": ["pieces"], &"throw_walk_breaker": ["breakers"], &"enter_walk_keypad": ["keypads"],
-		&"pry_walk_bulkhead": ["bulkheads"], &"read_walk_log": ["logs"], &"use_walk_aid": ["refills"],
+		&"pry_walk_bulkhead": ["bulkheads"], &"read_walk_log": ["logs"], &"use_walk_aid": ["refills"], &"lay_brick": ["tower"],
 	}},
 	{"site": "tunnel lift", "checks": ["place"], "actions": {
 		&"repair_lift": [], &"use_lift": [0], &"change_depth": [1],
@@ -401,7 +401,7 @@ const ROWS: Array[Dictionary] = [
 		&"knob_read": [0], &"knob_log": [0], &"knob_predict": [0.0], &"knob_label": [0.0],
 	}},
 	{"site": "away", "checks": ["place"], "args": [], "actions": [
-		&"echo_enter", &"cupboard_enter", &"white_walk_enter", &"nought_enter",
+		&"echo_enter", &"cupboard_enter", &"white_walk_enter", &"nought_enter", &"circus_enter",
 		&"echo_tea", &"echo_home",
 	]},
 	{"site": "away", "checks": ["place"], "actions": {
@@ -1244,6 +1244,10 @@ func _dome_reason(row: Dictionary, fallback: String) -> String:
 
 
 func _area_target(farm: Node, action: StringName, objects: String) -> Dictionary:
+	if action == &"lay_brick":
+		farm.walk_collectibles[Hairbreadth.BRICK] = 1
+		var town := WalkArea.get_area(Hairbreadth.ID)
+		return {"args": [town.id, objects], "near": town.cell_to_world(Hairbreadth.CELLS[objects]), "far": town.cell_to_world(town.spawn_cell), "id": town.id}
 	for id: String in WalkArea.ids():
 		if Meetings.has_room(id):
 			continue
@@ -1576,6 +1580,9 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 		&"nought_enter":
 			farm.side_state[PatchQuests.ID].stage = "open"
 			_stand_at(commands, fixture, PatchQuests.HATCH_AT)
+		&"circus_enter":
+			farm.lab_xp = 100000000
+			_stand_at(commands, fixture, CircusFront.FRONT)
 		&"burrow_step":
 			farm.burrow_end_state.stage = "open"
 			_stand_at(commands, fixture, BurrowCase.HATCH_AT)

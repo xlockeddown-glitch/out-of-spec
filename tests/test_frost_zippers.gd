@@ -6,7 +6,7 @@ const ME := GameState.HOST_PLAYER_ID
 const Buttons := preload("res://tests/test_mug_trays.gd")
 
 func test_00_sites() -> String:
-	return _sites(range(12))
+	return await preload("res://tests/helpers/before_circus.gd").run(_sites.bind(range(12)))
 
 func test_view() -> String:
 	var clock := GameClock.elapsed_days

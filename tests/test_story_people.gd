@@ -25,6 +25,11 @@ const SIMPLE := {
 	"umbra_member": [Vector3(0.578, 1.460, 0.582), Vector3(-0.193, 0.675, -0.012), Vector3(0.193, 0.675, -0.012), {}, ["", ""]],
 	"edda": [Vector3(0.588, 1.710, 0.582), Vector3(-0.197, 0.874, -0.012), Vector3(0.197, 0.874, -0.012), {}, ["", ""]],
 	"tallulah": [Vector3(0.578, 1.430, 0.582), Vector3(-0.193, 0.648, -0.012), Vector3(0.193, 0.648, -0.012), {}, ["", ""]],
+	"zaza": [Vector3(0.557, 1.430, 0.582), Vector3(-0.183, 0.660, -0.012), Vector3(0.183, 0.660, -0.012), {}, ["", ""]],
+	"bruno": [Vector3(0.698, 1.658, 0.619), Vector3(-0.252, 0.794, -0.012), Vector3(0.252, 0.794, -0.012), {}, ["", ""]],
+	"flip": [Vector3(0.568, 1.510, 0.582), Vector3(-0.188, 0.728, -0.012), Vector3(0.188, 0.728, -0.012), {}, ["", ""]],
+	"dell": [Vector3(0.558, 1.510, 0.582), Vector3(-0.183, 0.728, -0.012), Vector3(0.183, 0.728, -0.012), {}, ["", ""]],
+	"gus": [Vector3(0.618, 1.520, 0.582), Vector3(-0.213, 0.726, -0.012), Vector3(0.213, 0.726, -0.012), {}, ["", ""]],
 }
 const SIMPLE_PARTS: Array[String] = ["ArmL/Arm0", "ArmR/Arm1", "Head/Face", "LegL/Leg0", "LegR/Leg1", "Upper/Torso"]
 ## Whose arms swing in a walk without a model, left and right. Everybody else holds still.
@@ -58,7 +63,7 @@ func _bounds(figure: Node3D, from: Node = figure) -> AABB:
 
 
 func test_everyone_is_there_with_the_right_thing_at_a_sane_height() -> String:
-	if StoryPeople.SHAPE.keys().size() != 20 or not StoryPeople.SHAPE.has_all(NpcFigure.CAMPERS.keys()) or not StoryPeople.MARK.has_all(NpcFigure.CAMPERS.keys()):
+	if StoryPeople.SHAPE.keys().size() != 25 or not StoryPeople.SHAPE.has_all(NpcFigure.CAMPERS.keys()) or not StoryPeople.MARK.has_all(NpcFigure.CAMPERS.keys()):
 		return "All story people need a shape and a mark."
 	var seen: Dictionary = {}
 	for id: String in NpcFigure.CAMPERS:
@@ -138,7 +143,9 @@ func test_a_second_one_costs_no_new_shapes() -> String:
 		var second: Array = two.find_children("*", "MeshInstance3D", true, false).map(func(node: MeshInstance3D) -> Mesh: return node.mesh)
 		one.free()
 		two.free()
-		if first != second or first.size() > 12:
+		# The Tollivers have elbows and knees that bend, four shapes more, for the trapeze.
+		var most: int = 13 if id in CircusPeople.IDS else 12
+		if first != second or first.size() > most:
 			return "%s: %d meshes, and both should share them." % [id, first.size()]
 	return ""
 
@@ -171,7 +178,7 @@ func _gap(figure: Node3D, arm: MeshInstance3D, thing: MeshInstance3D) -> float:
 
 
 func test_without_a_model_each_has_the_whole_simple_body() -> String:
-	if SIMPLE.size() != 20 or not SIMPLE.has_all(NpcFigure.CAMPERS.keys()):
+	if SIMPLE.size() != 25 or not SIMPLE.has_all(NpcFigure.CAMPERS.keys()):
 		return "Every one of them needs a measured simple body."
 	for id: String in NpcFigure.CAMPERS:
 		var figure: NpcFigure = _simple(id)

@@ -56,6 +56,30 @@ func give_to(kit: RoundKit) -> void:
 		kit._colors[kind].append_array(_colors[kind])
 
 
+## Leaves out every face that looks away from the camera, which never turns. Only for things that stand still.
+func trim() -> void:
+	var back: Vector3 = Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0)).z
+	for kind: int in KINDS:
+		var points: PackedVector3Array = _points[kind]
+		var normals: PackedVector3Array = _normals[kind]
+		var colors: PackedColorArray = _colors[kind]
+		var kept: int = 0
+		for i: int in range(0, points.size(), 3):
+			if (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).dot(back) <= 0.0:
+				continue
+			for n: int in 3:
+				points[kept] = points[i + n]
+				normals[kept] = normals[i + n]
+				colors[kept] = colors[i + n]
+				kept += 1
+		points.resize(kept)
+		normals.resize(kept)
+		colors.resize(kept)
+		_points[kind] = points
+		_normals[kind] = normals
+		_colors[kind] = colors
+
+
 ## Eight points round a rectangle with its corners cut by `cut`.
 static func _eight(wide: float, deep: float, cut: float, up: float) -> PackedVector3Array:
 	var x: float = wide * 0.5
@@ -281,8 +305,12 @@ func tower(at: Vector3, wide: float, rows: int, tint: Color, roof: Color, from: 
 			_stamp(_mold("front%.2f/%.2f" % [snappedf(each, 0.01), HIGH], _front.bind(each - GAP, HIGH - GAP)),
 				pose(at + way_out * wide + Vector3.UP * (row + 0.5) * HIGH) * Transform3D(Basis.from_euler(Vector3(0, deg_to_rad(way), 0)) * Basis.from_euler(Vector3(PI * 0.5, 0, 0)), Vector3.ZERO),
 				shade(CREAM if row % 5 == 4 else tint, n + row * 17, row))
-	var ring_wide: float = wide + 0.12
-	var y: float = at.y + rows * HIGH
+	_cap(at + Vector3.UP * rows * HIGH, wide + 0.12, roof)
+
+
+## A roof of brick rings, each smaller than the one below.
+func _cap(at: Vector3, ring_wide: float, roof: Color) -> void:
+	var y: float = at.y
 	var step: int = 0
 	while ring_wide > 0.35:
 		var count: int = maxi(5, roundi(TAU * ring_wide / 0.8))
@@ -415,17 +443,76 @@ func mouth(at: Vector3, side: float) -> void:
 
 
 ## The tower Hod is still building: a ring of bricks that is higher at the back than in front.
-func started_tower(at: Vector3) -> void:
-	for row: int in 5:
+## The town's own tower (slice 1016), `standing` bricks high. Row by row, so every brick someone lays can be seen.
+const TOWER_WIDE: float = 1.6
+
+
+## Where the `nth` brick of the tower goes, and its turn in degrees: [spot, turn].
+static func tower_spot(nth: int, in_a_row: int) -> Array:
+	var row: int = nth / in_a_row
+	var way: float = 360.0 * (nth % in_a_row + 0.5 * (row % 2)) / in_a_row
+	return [Vector3(sin(deg_to_rad(way)), 0, cos(deg_to_rad(way))) * TOWER_WIDE + Vector3.UP * row * HIGH, way]
+
+
+static func tower_tint(nth: int, in_a_row: int) -> Color:
+	var row: int = nth / in_a_row
+	if row < 2:
+		return shade(CLAY, nth, row, 0.08)
+	# Two stripes go round: coral moves over by one brick in every row.
+	return shade(CORAL if posmod(nth % in_a_row - row, in_a_row / 2) == 0 else CREAM, nth * 5, row, 0.07)
+
+
+func town_tower(standing: int, in_a_row: int, rows: int) -> void:
+	var size := Vector3(snappedf(TAU * TOWER_WIDE / in_a_row, 0.01), HIGH, DEEP)
+	for nth: int in standing:
+		var spot: Array = tower_spot(nth, in_a_row)
+		brick(spot[0], tower_tint(nth, in_a_row), spot[1], size, nth + in_a_row >= standing)
+	var full: int = standing / in_a_row
+	var done: bool = full >= rows
+	can(TOWER_WIDE - 0.12, TOWER_WIDE - 0.12, maxf(full - 1.4, 0.08) * HIGH, CLAY.lightened(0.12), Vector3.ZERO, Vector3.ZERO, 16, 0.0)
+	var was: Transform3D = frame
+	# The door and the windows go in once the wall round them stands.
+	for hole: Array in [[6, 24.0, 0.0], [8, 66.0, 1.9], [11, 18.0, 3.1]]:
+		if full < hole[0]:
+			continue
+		frame = was * pose(Vector3.ZERO, Vector3(0, hole[1], 0)) * pose(Vector3(0, hole[2], TOWER_WIDE + DEEP * 0.5 + (0.05 if hole[2] == 0.0 else -0.02)))
+		if hole[2] == 0.0:
+			box(Vector3(1.24, 2.0, 0.3), CREAM.darkened(0.12), Vector3(0, 1.0, -0.14), Vector3.ZERO, 0.02)
+		if hole[2] == 0.0:
+			door(Vector3.ZERO, BLUE)
+		else:
+			window(Vector3.ZERO, 0.62, 0.72, BLUE)
+	frame = was
+	if done:
+		_cap(Vector3.UP * rows * HIGH, TOWER_WIDE + 0.14, CORAL)
+	else:
+		_ladder(full * HIGH + 0.55)
+
+
+## Leans on the side that the camera sees.
+func _ladder(high: float) -> void:
+	var was: Transform3D = frame
+	frame = was * pose(Vector3.ZERO, Vector3(0, 112, 0)) * pose(Vector3(0, 0, TOWER_WIDE + 0.62), Vector3(-rad_to_deg(atan2(0.34, high)), 0, 0))
+	for x: float in [-0.24, 0.24]:
+		box(Vector3(0.07, high, 0.07), MUSTARD.darkened(0.2), Vector3(x, high * 0.5, 0), Vector3.ZERO, 0.02)
+	for n: int in floori(high / 0.3):
+		box(Vector3(0.46, 0.055, 0.06), MUSTARD, Vector3(0, 0.2 + n * 0.3, 0.01), Vector3.ZERO, 0.02)
+	frame = was
+
+
+## A round bed with a tree, two rows high.
+func round_bed(at: Vector3) -> void:
+	for row: int in 2:
 		for n: int in 12:
-			var way: float = 30.0 * (n + 0.5 * (row % 2))
-			var behind: float = (1.0 - cos(deg_to_rad(way - 225.0))) * 0.5
-			if row > roundi(1.0 + (1.0 - behind) * 3.6):
-				continue
-			var top: bool = row + 1 > roundi(1.0 + (1.0 - behind) * 3.6) - 1
-			var spot := Vector3(sin(deg_to_rad(way)), 0, cos(deg_to_rad(way))) * 1.42
-			brick(at + spot + Vector3.UP * row * 0.36, shade(MUSTARD if row % 2 else CREAM, n, row, 0.07), way, Vector3(0.76, 0.36, 0.42), top)
-	can(1.2, 1.2, 0.06, CLAY.lightened(0.15), at, Vector3.ZERO, 16, 0.0)
+			var way: float = 30.0 * (n + 0.5 * row)
+			brick(at + Vector3(sin(deg_to_rad(way)), 0, cos(deg_to_rad(way))) * 1.42 + Vector3.UP * row * 0.3,
+				shade(MUSTARD if row else CREAM, n, row, 0.07), way, Vector3(0.76, 0.3, 0.42), row == 1)
+	can(1.25, 1.25, 0.5, SAGE.darkened(0.08), at, Vector3.ZERO, 16, 0.0)
+	tree(at + Vector3.UP * 0.48, 0.8, Color("#e7a2a0"))
+	for n: int in 7:
+		var spot := at + Vector3(cos(n * 0.9), 0, sin(n * 0.9)) * 0.92 + Vector3.UP * 0.55
+		lump(spot, Vector3(0.42, 0.34, 0.4), shade(LEAF, n, 4))
+		lump(spot + Vector3(0.04, 0.17, 0.08), Vector3.ONE * 0.15, [CORAL, MUSTARD, CREAM][n % 3])
 
 
 ## Bricks stacked for the next row.
@@ -525,10 +612,102 @@ static func loose(kit: RoundKit, row: Dictionary, gone: bool) -> void:
 
 
 ## Hod, looking along +Z: two bricks and a small one for each hand and foot. The wave on his head is his hair.
-static func hod(kit: RoundKit) -> void:
+static func person(kit: RoundKit, who: String) -> void:
 	var art := HairbreadthArt.new()
-	art._hod()
+	art.call("_" + who)
 	art.give_to(kit)
+
+
+## Two eyes with a light in them, cheeks, brows and a smile on the front of a head at `at`.
+func _looks(at: Vector3, apart: float, brow: Color, tilt: float = 0.0, size: float = 1.0) -> void:
+	for side: float in [-1.0, 1.0]:
+		var eye := at + Vector3(side * apart, 0, 0)
+		ball(Vector3(0.15, 0.2, 0.08) * size, INK, eye, Vector3.ZERO, 12)
+		ball(Vector3(0.055, 0.065, 0.03) * size, Color.WHITE, eye + Vector3(0.03, 0.04, 0.035) * size, Vector3.ZERO, 8)
+		ball(Vector3(0.03, 0.03, 0.02) * size, Color.WHITE, eye + Vector3(-0.03, -0.04, 0.037) * size, Vector3.ZERO, 6)
+		ball(Vector3(0.16, 0.09, 0.03) * size, CORAL.lerp(Color("#ff6f6f"), 0.4), at + Vector3(side * apart * 1.62, -0.12 * size, -0.005), Vector3.ZERO, 8)
+		tube(curve([eye + Vector3(-0.07, 0.145 - side * tilt, 0.005) * size, eye + Vector3(0, 0.17, 0.012) * size, eye + Vector3(0.07, 0.145 + side * tilt, 0.005) * size] as Array[Vector3], 3), 0.014 * size, brow, 5)
+	tube(curve([at + Vector3(-0.075, -0.12, 0.006) * size, at + Vector3(0, -0.155, 0.015) * size, at + Vector3(0.075, -0.12, 0.006) * size] as Array[Vector3], 4), 0.016 * size, INK, 5)
+
+
+## Lintel: one tall brick on end, cream, with a flat cap, round glasses and a square in one hand.
+func _lintel() -> void:
+	var body := CREAM.darkened(0.05)
+	for x: float in [-0.14, 0.14]:
+		box(Vector3(0.21, 0.18, 0.32), PLUM, Vector3(x, 0.09, 0.05), Vector3.ZERO, 0.09, 0.06)
+		box(Vector3(0.16, 0.24, 0.18), BLUE.darkened(0.25), Vector3(x, 0.27, 0), Vector3.ZERO, 0.06, 0.04)
+	# A blue work coat with a pocket and two buttons.
+	box(Vector3(0.56, 0.62, 0.42), BLUE, Vector3(0, 0.67, 0), Vector3.ZERO, 0.13, 0.09)
+	box(Vector3(0.2, 0.05, 0.2), body.lightened(0.2), Vector3(0, 0.88, 0.2), Vector3(90, 0, 0), 0.05, 0.02)
+	box(Vector3(0.17, 0.05, 0.16), BLUE.darkened(0.16), Vector3(0.15, 0.6, 0.205), Vector3(90, 0, 0), 0.04, 0.02)
+	box(Vector3(0.035, 0.2, 0.035), MUSTARD, Vector3(0.17, 0.72, 0.235), Vector3(0, 0, -8), 0.01)
+	for y: float in [0.56, 0.7]:
+		ball(Vector3(0.06, 0.06, 0.03), CREAM, Vector3(-0.04, y, 0.225), Vector3.ZERO, 8)
+	# The head is a brick on end.
+	box(Vector3(0.6, 0.78, 0.54), body, Vector3(0, 1.37, 0.01), Vector3.ZERO, 0.22, 0.18)
+	_looks(Vector3(0, 1.34, 0.275), 0.145, PLUM, 0.03, 0.9)
+	for x: float in [-0.145, 0.145]:
+		var ring: Array[Vector3] = []
+		for n: int in 13:
+			ring.append(Vector3(x + cos(TAU * n / 12.0) * 0.12, 1.34 + sin(TAU * n / 12.0) * 0.125, 0.315))
+		tube(PackedVector3Array(ring), 0.014, MUSTARD.darkened(0.15), 5)
+	tube(PackedVector3Array([Vector3(-0.03, 1.35, 0.322), Vector3(0.03, 1.35, 0.322)]), 0.013, MUSTARD.darkened(0.15), 5)
+	# A mustache made of the wave on every brick, and a flat cap.
+	wave(pose(Vector3(0, 1.185, 0.29), Vector3(90, 0, 0)), 0.3, PLUM.lightened(0.12), 0.06, 0.035)
+	box(Vector3(0.66, 0.17, 0.6), DUSK, Vector3(0, 1.79, 0), Vector3(-3, 0, 0), 0.24, 0.08)
+	box(Vector3(0.5, 0.06, 0.3), DUSK.darkened(0.12), Vector3(0, 1.735, 0.34), Vector3(9, 0, 0), 0.12, 0.025)
+	# One hand is behind the back, and the other holds the square up.
+	tube(curve([Vector3(-0.28, 0.86, 0), Vector3(-0.44, 0.7, -0.04), Vector3(-0.34, 0.56, -0.2)] as Array[Vector3], 4), 0.07, BLUE, 8)
+	tube(curve([Vector3(0.28, 0.86, 0), Vector3(0.46, 0.76, 0.08), Vector3(0.48, 0.92, 0.26)] as Array[Vector3], 4), 0.07, BLUE, 8)
+	box(Vector3(0.17, 0.17, 0.17), body, Vector3(0.48, 0.98, 0.3), Vector3.ZERO, 0.07, 0.06)
+	box(Vector3(0.07, 0.62, 0.035), MUSTARD, Vector3(0.48, 1.24, 0.34), Vector3.ZERO, 0.012)
+	box(Vector3(0.38, 0.09, 0.055), CLAY, Vector3(0.6, 0.98, 0.34), Vector3.ZERO, 0.02)
+
+
+## Dado: half a brick, sage, with a leaf green scarf, a paint brush as tall as he is and paint on his face.
+func _dado() -> void:
+	var skin_tint := SAGE.lightened(0.16)
+	for x: float in [-0.13, 0.13]:
+		box(Vector3(0.2, 0.17, 0.28), CORAL.darkened(0.1), Vector3(x, 0.085, 0.04), Vector3.ZERO, 0.09, 0.06)
+	box(Vector3(0.48, 0.32, 0.38), CREAM, Vector3(0, 0.32, 0), Vector3.ZERO, 0.12, 0.09)
+	for blot: Array in [[Vector3(-0.12, 0.33, 0.19), CORAL], [Vector3(0.09, 0.26, 0.19), BLUE], [Vector3(0.13, 0.39, 0.185), MUSTARD]]:
+		ball(Vector3(0.1, 0.08, 0.03), blot[1], blot[0], Vector3.ZERO, 8)
+	# The head is half a brick, nearly a cube, with a tuft of wave on top.
+	box(Vector3(0.62, 0.54, 0.52), skin_tint, Vector3(0, 0.77, 0.01), Vector3.ZERO, 0.22, 0.18)
+	_looks(Vector3(0, 0.79, 0.265), 0.15, LEAF.darkened(0.3), -0.02, 1.05)
+	ball(Vector3(0.1, 0.07, 0.025), BLUE, Vector3(0.23, 0.93, 0.25), Vector3(0, 20, 20), 8)
+	for z: float in [-0.08, 0.08]:
+		wave(pose(Vector3(0, 1.025, z)), 0.5, LEAF, 0.1, 0.06)
+	# A scarf round the neck.
+	tube(curve([Vector3(-0.23, 0.5, 0.1), Vector3(0, 0.47, 0.235), Vector3(0.23, 0.5, 0.1)] as Array[Vector3], 5), 0.055, CORAL, 8)
+	box(Vector3(0.12, 0.2, 0.05), CORAL.darkened(0.06), Vector3(0.14, 0.38, 0.23), Vector3(0, 0, 10), 0.03, 0.02)
+	# A pot of paint in one hand and the big brush in the other.
+	tube(curve([Vector3(-0.24, 0.42, 0), Vector3(-0.36, 0.36, 0.06), Vector3(-0.38, 0.3, 0.15)] as Array[Vector3], 4), 0.06, skin_tint, 8)
+	can(0.115, 0.13, 0.19, PLUM.lightened(0.2), Vector3(-0.4, 0.05, 0.2), Vector3.ZERO, 12)
+	can(0.115, 0.115, 0.012, CORAL, Vector3(-0.4, 0.235, 0.2), Vector3.ZERO, 12, 0.0)
+	tube(curve([Vector3(-0.51, 0.23, 0.2), Vector3(-0.4, 0.36, 0.2), Vector3(-0.29, 0.23, 0.2)] as Array[Vector3], 4), 0.012, INK, 5)
+	tube(curve([Vector3(0.24, 0.42, 0), Vector3(0.38, 0.42, 0.05), Vector3(0.42, 0.55, 0.13)] as Array[Vector3], 4), 0.06, skin_tint, 8)
+	box(Vector3(0.14, 0.14, 0.14), skin_tint, Vector3(0.43, 0.6, 0.15), Vector3.ZERO, 0.06, 0.05)
+	tube(PackedVector3Array([Vector3(0.43, 0.12, 0.17), Vector3(0.44, 1.02, 0.17)]), 0.032, MUSTARD.darkened(0.1), 8)
+	box(Vector3(0.2, 0.09, 0.09), DUSK, Vector3(0.44, 1.05, 0.17), Vector3.ZERO, 0.03, 0.02)
+	box(Vector3(0.19, 0.2, 0.08), CREAM, Vector3(0.44, 1.18, 0.17), Vector3.ZERO, 0.035, 0.02)
+	box(Vector3(0.195, 0.09, 0.085), CORAL, Vector3(0.44, 1.27, 0.17), Vector3.ZERO, 0.04, 0.02)
+
+
+## Painted flowers on a wall that looks along +Z, the last one only begun.
+func flowers() -> void:
+	for row: Array in [[0.0, 0.5, CORAL], [0.42, 0.72, CREAM], [0.86, 0.44, BLUE], [1.3, 0.66, CORAL], [1.72, 0.46, Color.TRANSPARENT]]:
+		var high: float = row[1]
+		var head := Vector3(row[0], high + 0.1, 0.0)
+		box(Vector3(0.05, high, 0.02), LEAF, Vector3(row[0], high * 0.5 + 0.1, 0), Vector3.ZERO, 0.0)
+		for side: float in [-1.0, 1.0]:
+			ball(Vector3(0.2, 0.1, 0.025), LEAF, Vector3(row[0] + side * 0.1, high * 0.4 + side * 0.04, 0), Vector3(0, 0, side * 32), 8)
+		if row[2] == Color.TRANSPARENT:
+			continue
+		for n: int in 5:
+			ball(Vector3(0.17, 0.17, 0.03), row[2], head + Vector3(cos(TAU * n / 5.0), sin(TAU * n / 5.0), 0) * 0.12, Vector3.ZERO, 8)
+		ball(Vector3(0.13, 0.13, 0.045), CREAM if row[2] == CORAL else CORAL, head + Vector3.BACK * 0.01, Vector3.ZERO, 8)
+
 
 
 func _hod() -> void:
