@@ -1115,8 +1115,10 @@ func _refresh_pinned() -> void:
 	var pin: String = QuestPin.pinned()
 	_has_pin = pin != "" and QuestGuide._is_open(GameState, GameState.local_player_id, pin)
 	_refresh_ideas()
-	if _lead_seen.is_empty():
-		_lead_seen = _lead_now()
+	var now: Array = _lead_now()
+	if now != _lead_seen:
+		_lead_seen = now
+		idea_changed.emit()
 	_find_step()
 	_refresh_quests_card()
 	_show_readings()
