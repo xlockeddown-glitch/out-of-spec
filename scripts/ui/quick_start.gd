@@ -26,6 +26,8 @@ static func open_from(guide: ControlsGuideUI, automatic: bool = false) -> QuickS
 		guide.close()
 		sheet._guide = guide
 	guide.get_parent().add_child(sheet)
+	if automatic:
+		GameClock.hold_for(sheet)
 	return sheet
 
 
@@ -91,13 +93,13 @@ func _refresh() -> void:
 	_lines[0].text = "Walk with %s. Look for a sign by your feet." % Controls.move_prompt()
 	_lines[1].text = "Stand by someone and press %s to talk." % Controls.prompt(&"interact")
 	_lines[2].text = tractor_line()
-	_lines[3].text = "Your instruments drift over time. Check them at the dome bench."
+	_lines[3].text = "Your instruments slowly go wrong, and crops go by what they say. Check them at the dome bench."
 	var menu: String = ActionsMenuUI.CHORD_TEXT if _pad else Controls.prompt(&"open_actions")
 	var sleep: String = Controls.short_prompt(&"end_day")
 	if sleep in ["", Controls.SHORT_MENU]:
 		sleep = menu + ", then " + EndDayPage.TITLE
 	_lines[4].text = "Sleep to save. Press %s." % sleep
-	_lines[5].text = "Not sure what to do next? Open %s, choose PHONE: TURN PAGES, and look for WHAT NOW? under TASKS." % menu
+	_lines[5].text = "Not sure what to do next? Open the menu with %s and choose %s" % [menu, ActionsMenuUI.WHAT_NOW_LABEL]
 	_close.text = "Close  [%s]" % Controls.prompt(&"ui_cancel")
 
 

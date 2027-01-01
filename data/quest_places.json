@@ -1,5 +1,6 @@
 {
-  "_note": "Which Way: where the arrow for a pinned quest points (scripts/ui/quest_guide.gd). In its own file so quest branches don't meet here. places: id -> { name, and either nothing more (the id is a QuestGuide._site_at id) or person (someone who walks a round in npc_rounds.json, or roz or rill, who stand still) }, with within_m where the arrow hides further out than the usual distance. steps: quest -> { step: place }. A step that is done anywhere, on the phone or with animals that move about has no place and so no arrow. A zone under the ground, far off or on a moon is shown by the pad or terminal that takes you there. finds: quest -> { step: why }, the steps where finding it is the puzzle: they never get an arrow, whatever steps says, and a test keeps the list. opening: the first days' quests in order; with nothing pinned, the first of them that is open is guided as if it were pinned. Every distance is [PLACEHOLDER]; the names were finished in slice 682.",
+  "_note": "Which Way: where the arrow for a pinned quest points (scripts/ui/quest_guide.gd). In its own file so quest branches don't meet here. places: id -> { name, and either nothing more (the id is a QuestGuide._site_at id) or person (someone who walks a round in npc_rounds.json, or roz or rill, who stand still) }, with within_m where the arrow hides further out than the usual distance. steps: quest -> { step: place }. A step that is done anywhere, on the phone or with animals that move about has no place and so no arrow. A zone under the ground, far off or on a moon is shown by the pad or terminal that takes you there. finds: quest -> { step: why }, the steps where finding it is the puzzle: they never get an arrow, whatever steps says, and a test keeps the list. opening: the first days' quests in order; with nothing pinned, the first of them that is open is guided as if it were pinned. early_days: through this day, the top WHAT NOW? idea leads when nothing else does [PLACEHOLDER]. Every distance is [PLACEHOLDER]; the names were finished in slice 682.",
+  "early_days": 4,
   "opening": ["first_water", "read_the_probe", "first_calibration"],
   "places": {
     "west_lot": {"name": "West mailbox"},
@@ -248,6 +249,7 @@
     "gus_learns_to_wait": {"asked": "circus_tank_door", "why": "circus_tank_door", "choose": "circus_tank_door", "cut": "circus_tank_door", "beat": "circus_tank_door", "ready": "circus_tank_door", "caught": "circus_tank_door", "done": "circus_tank_door"},
     "fifteen_swings": {"asked": "circus_tank_door", "cut": "circus_tank_door", "swing": "circus_tank_door", "all": "circus_tank_door", "why": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"}
   },
+  "rover_far_m": 40.0,
   "finds": {
     "soup_for_two": {"first": "Count to the first lantern.", "second": "Count to the second lantern.", "arrived": "Find the door by counting the lanterns.", "home": "Follow the rope."},
     "the_hill_breathes": {"found": "Finding the gap the hill breathes through is the puzzle.", "measured": "Work out the size of the room behind the wall."},

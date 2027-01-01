@@ -56,6 +56,8 @@ const DIAL_TILT_RAD: float = 0.3
 const PALE: float = 0.55
 ## The knee bands of a finish on the cute legs, and the pack's rolled blanket by its material.
 const KNEE_M: float = 0.13
+## How far below the top of a painted boot its wave runs.
+const BOOT_TRIM_M: float = 0.02
 const KNEE_RADIUS_M: float = 0.15
 const KNEE_HIGH_M: float = 0.09
 const PACK_ROLL: String = "7E8757"
@@ -74,6 +76,8 @@ var _figure := Node3D.new()
 var _soles: Array[AABB] = []
 var _upper: Node3D = Node3D.new()
 var _legs: Array[MeshInstance3D] = []
+var _boot_paint: String = ""
+var _boot_trims: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
 var _suit_materials: Array[StandardMaterial3D] = []
 var _suit: Color = SUIT
@@ -916,6 +920,34 @@ func set_suit_finish(id: String) -> void:
 		_bands.append(band)
 
 
+## Paint on both boots, with a cream wave round the top. "" is the plain leather.
+func set_boots(paint_id: String) -> void:
+	var clean: String = paint_id if TowerTop.is_paint(paint_id) else ""
+	if clean == _boot_paint:
+		return
+	_boot_paint = clean
+	for trim: MeshInstance3D in _boot_trims:
+		trim.free()
+	_boot_trims.clear()
+	var coat: StandardMaterial3D = null if clean == "" else OperatorArt.edged(_material(TowerTop.paint(clean)))
+	for leg: MeshInstance3D in _legs:
+		var boot := leg.get_child(0) as MeshInstance3D
+		boot.material_override = coat
+		if clean == "":
+			continue
+		var top: AABB = boot.transform * boot.get_aabb()
+		_boot_trims.append(RoundKit.node(leg, "BootTrim", "boot_trim", _boot_wave.bind(Vector2(top.size.x, top.size.z) * 0.5),
+			Vector3(top.get_center().x, top.end.y - BOOT_TRIM_M, top.get_center().z)))
+
+
+static func _boot_wave(kit: RoundKit, half: Vector2) -> void:
+	var path: Array[Vector3] = []
+	for i: int in 33:
+		var way: float = TAU * i / 32.0
+		path.append(Vector3(cos(way) * half.x, sin(way * 6.0) * 0.008, sin(way) * half.y) )
+	kit.tube(path, 0.013, HairbreadthArt.CREAM, 6)
+
+
 func suit_finish() -> String:
 	return _finish
 
@@ -928,6 +960,7 @@ func dress_suit(player_id: String) -> void:
 	set_suit(suit_for(player_id, CoopSession.players))
 	set_suit_finish(GameState.finish_worn(FinishLook.SUIT, player_id))
 	set_poncho(GameState.poncho(player_id))
+	set_boots(GameState.boots(player_id))
 
 
 ## Wears the finished-path pins of `player_id` and leaves the suit as it is (the picker's preview).

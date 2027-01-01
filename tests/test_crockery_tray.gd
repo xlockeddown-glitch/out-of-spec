@@ -249,6 +249,9 @@ func _play(world: World, farm: Node) -> String:
 	if is_instance_valid(page) or not GameState.crockery.is_empty():
 		return "Kept a draft."
 	for reason: String in ["move", "ride", "menu", "talk", "lost", "storm", "dawn", "bed", "refusal"]:
+		if reason == "storm":
+			# A farm's first days never have one.
+			GameClock.elapsed_days = Weather.CALM_DAYS + 1.2
 		page = CrockeryUI.new()
 		farm.add_child(page)
 		var modal := Control.new()

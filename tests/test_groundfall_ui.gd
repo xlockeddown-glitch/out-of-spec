@@ -146,7 +146,7 @@ func _play(world: ClaimWorld, farm: Node) -> String:
 		if not camp._people[id].is_visible_in_tree():
 			return "%s should be standing at the camp." % id
 		why = await _press(world, screen, id, GroundfallCase.PEOPLE)
-		if why == "" and screen._said.text != PlayerText.glue(GroundfallCase.daily_line(id, GameClock.get_day_index())):
+		if why == "" and screen._said.text != PlayerText.glue(VoteCase.daily_line(GameState, id, GameClock.get_day_index())):
 			why = "%s said something else: %s" % [id, screen._said.text]
 		if why != "":
 			return why

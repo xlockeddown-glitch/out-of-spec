@@ -24,7 +24,7 @@
 		},
 		"landing_notice": {
 			"title": "Upper landing notice",
-			"text": "Stairwell lights are on the greenhouse circuit. If the greenhouse is dark, so are you. Report this to Facilities. Facilities is also dark."
+			"text": "Stairwell lights are on the greenhouse circuit. If the greenhouse loses power, the stairs go dark too. Please report this to Facilities. Facilities is on the same circuit."
 		},
 		"greenhouse_blight": {
 			"title": "Greenhouse log: the blight",
@@ -32,7 +32,7 @@
 		},
 		"greenhouse_terminal": {
 			"title": "Greenhouse terminal: dosing",
-			"text": "Nutrient dose computed from tray mass. Tray mass computed from the lab scale. Every tray got slightly less than it needed, every day, for ninety sols. The plants were precise. They were precisely starving."
+			"text": "Nutrient dose computed from tray mass. Tray mass computed from the lab scale. Every tray got slightly less than it needed, every day, for ninety sols. The doses were very precise, and every one of them was too small."
 		},
 		"command_last": {
 			"title": "Commander's last entry",
@@ -40,15 +40,15 @@
 		},
 		"hut_bunk_notice": {
 			"title": "Bunk room notice",
-			"text": "They called us home. Nothing is wrong with the hut, the ice or any of us. The money ran out, which is the quietest thing that can happen to a drill crew. Take your own mug. The heater stays: the generator room door has frozen shut again, and the heater is the only one it listens to."
+			"text": "They called us home. Nothing is wrong with the hut, the ice or any of us. The money ran out, and that is all that happened. Take your own mug. The heater stays: the generator room door has frozen shut again, and only the heater will get it open."
 		},
 		"hut_generator_log": {
 			"title": "Generator room: last entry",
-			"text": "Generator serviced, breaker left off. Throw it and the core store unlocks and the keypad down the well wakes up. The good things are in the locker. The code is the tag of the one thermometer on the string that we stopped believing, all four digits. Dunn wanted to use a birthday. Dunn was outvoted."
+			"text": "Generator serviced, breaker left off. Throw it and the core store unlocks and the keypad down the well comes on. The good things are in the locker. The code is the tag of the one thermometer on the string that we stopped believing, all four digits. Dunn wanted to use a birthday. Dunn was outvoted."
 		},
 		"hut_core_store": {
 			"title": "Core store: about the string",
-			"text": "Eight thermometers hang in the borehole. That far down the seasons never arrive, and this ice gets warmer with depth, slowly and evenly. One of the eight didn't get the memo. Please don't write down how wrong it is. Its neighbors only tell us that it doesn't fit. Recalibrate it before anyone quotes it."
+			"text": "Eight thermometers hang in the borehole. That far down, summer and winter feel the same, and this ice gets warmer with depth, slowly and evenly. One of the eight doesn't follow the pattern. Please don't write down how wrong it is. Its neighbors only tell us that it doesn't fit. Recalibrate it before anyone quotes it."
 		},
 		"hut_string_log": {
 			"title": "By the well: the string, last reading",

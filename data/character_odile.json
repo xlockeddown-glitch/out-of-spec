@@ -16,7 +16,7 @@
         "Please leave a gap between towels. I need a clear run to the telephone.",
         "Whoever is digging that hole, take it with you when you leave.",
         "No running. I can hear it with my eyes shut.",
-        "The whistle works. I test it on Mondays, so nobody has to hear it.",
+        "The whistle works. I test it on Monday mornings, before anybody is here to jump.",
         "Nobody in the deep end without a buddy. Those are the rules.",
         "The Commodore has been patrolling the south shelf since dawn. He's keeping a list."
       ],
@@ -24,7 +24,7 @@
         "You can watch the chair while I stretch. If it moves, whistle.",
         "Good morning. The towels are folded and the shelf is clear.",
         "You actually read the board. Most visitors only look at the water.",
-        "Sit a minute if you like. Everything out there is accounted for."
+        "Sit a minute if you like. I've counted everybody, and nobody is missing."
       ]
     },
     "pleased": {
@@ -33,13 +33,13 @@
       "reason": "Somebody brought a sensible lunch and minded the sign.",
       "price_scale": 1.0,
       "lines": [
-        "All the lost property has been claimed. The wind came back for a hat.",
+        "All the lost property has been claimed, except one hat. The wind brought that, so I don't expect anybody.",
         "Excellent line at the hut. Nobody has tried to get ahead of anybody.",
-        "Orderly. I appreciate orderly."
+        "It's been an orderly day. I do appreciate an orderly day."
       ],
       "friend_lines": [
         "The Commodore came up for a word. I told him you were here. He stayed up.",
-        "There's room beside me. The crowd thins out considerably at this end of the chair.",
+        "There's room beside me. It's much less crowded up at this end of the beach.",
         "The Commodore approves of you. He blew two bubbles when you walked up."
       ]
     }
@@ -148,14 +148,14 @@
   "after": [
     {"quest": "pucker_up", "lines": [
       "I took your reading down in ink. The Commodore prefers a permanent record.",
-      "The floats you helped me put out are for the public. The public is on this side."
+      "The floats you helped me put out are holding. So far everybody has stayed on the right side of them."
     ]},
     {"quest": "ten_times_sourer", "lines": [
-      "I asked for the worst stream. You told me by how much. That's going in the next course.",
-      "Since you put that pan in, the Rust has been leaving some of its luggage at the door."
+      "I asked for the worst stream, and you told me how bad it was too. I'm putting that in the next course.",
+      "Since you put that pan in, the Rust drops some of its mud there instead of in my lake."
     ]},
     {"quest": "the_stone_that_quit", "lines": [
-      "You caught the stones wearing coats to be weighed. Same trick as the children.",
+      "You noticed the stones were being weighed with their rust on. The children try that with their coats.",
       "Your drum saves me a job. I was considering a scrub brush on a very long stick."
     ]},
     {"quest": "how_much_lake", "lines": [
@@ -179,8 +179,8 @@
     "gift_liked": "That lunch you brought was very sensible. I mentioned it to The Commodore.",
     "gift_disliked": "That parcel of yours is still in the hut. I'm keeping an eye on it.",
     "quest_done": "You followed the signs and checked the water properly.",
-    "quest_declined": "Fair enough. The chair isn't going anywhere.",
-    "quest_ignored": "I took that note off the board. The board is for rules."
+    "quest_declined": "Fair enough. I'll still be here in the chair if you change your mind.",
+    "quest_ignored": "I took that note off the board. It had been up so long that people had stopped reading it."
   },
   "quests": []
 }

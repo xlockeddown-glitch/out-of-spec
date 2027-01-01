@@ -127,7 +127,7 @@
       "id": "ask_about_floors",
       "text": "What do you do between floors?",
       "replies": {
-        "steady": "I stand. It takes practice. Most people fidget."
+        "steady": "I stand. It takes more practice than you'd think. Most people fidget."
       },
       "moods": [],
       "min_friendship": 0
@@ -151,12 +151,12 @@
     ],
     "dishes": {
       "liked": {
-        "berry_broth": "It stays in the cup. Thank you.",
-        "lantern_toast": "Toast I can hold level. How thoughtful."
+        "berry_broth": "It stays in the cup when the car moves. Thank you.",
+        "lantern_toast": "This is toast I can hold level. How thoughtful."
       },
       "neutral": "A hot lunch. I may even sit down for it.",
       "disliked": {
-        "five_alarm_chilli": "It is a small car."
+        "five_alarm_chilli": "Thank you, dear. It smells very strong, and this is a small car."
       }
     },
     "replies": {

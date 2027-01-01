@@ -52,11 +52,11 @@
       "replies":{"wary":"Asterisk ate the corner of my proof. I do hope it was the blank one.",
         "pleased":"All the names fit on the page. Even Bunting's."}},
     {"id":"ask_about_kerning", "text":"What's kerning?", "moods":[], "min_friendship":0,
-      "replies":{"wary":"The space you give a pair of letters. The a likes to tuck under the T a little.",
+      "replies":{"wary":"It's how much space you leave between two letters. The a likes to tuck in under the T a little.",
         "pleased":"Look at Ta-Dah. That T is holding an umbrella over the a. I did that."}},
     {"id":"ask_home", "text":"What's on the last page?", "moods":[], "min_friendship":10,
-      "replies":{"wary":"The walk home. I left the lights on in all the windows.",
-        "pleased":"Our street at supper. You can see Otto setting a second plate."}}
+      "replies":{"wary":"It's the walk home. I left the lights on in all the windows.",
+        "pleased":"It's our street at supper. You can see Otto setting a second plate."}}
   ],
   "gifts": {
     "liked": [], "disliked": [],
@@ -68,7 +68,7 @@
     },
     "replies": {"liked":"Oh, that's beautiful. Right by the window, I think.",
       "neutral":"For me? Let me move these papers.",
-      "disliked":"A little tricky to place. Thank you for thinking of me."}
+      "disliked":"It's a little tricky to find a place for. Thank you for thinking of me."}
   },
   "friend_at": 20,
   "after": [

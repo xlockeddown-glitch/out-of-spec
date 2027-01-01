@@ -104,7 +104,7 @@
       "id": "two_rats",
       "name": "Two Rats",
       "price": 1500,
-      "blurb": "They came as a pair and mean to stay one. They share everything, and argue about it.",
+      "blurb": "They came as a pair and they want to stay together. They share everything, and argue about it.",
       "speech": [
         "Squeak.",
         "We shared it. Mostly.",
@@ -116,7 +116,7 @@
       "id": "tortoise",
       "name": "Tortoise",
       "price": 2500,
-      "blurb": "Older than the colony and in no hurry. Keeps up with you anyway. Nobody has seen how.",
+      "blurb": "Older than the colony and never in a hurry. It still keeps up with you somehow, and nobody has seen how.",
       "speech": [
         "No hurry.",
         "I was going this way anyway.",
@@ -128,7 +128,7 @@
       "id": "robot_vacuum",
       "name": "Old Robot Vacuum",
       "price": 2000,
-      "blurb": "It has been told that all of Mars is dust. It has not given up.",
+      "blurb": "Somebody told it that all of Mars is dust. It is still trying to clean up.",
       "speech": [
         "Dust found.",
         "More dust found.",

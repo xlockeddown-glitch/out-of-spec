@@ -69,7 +69,7 @@
       "text": "What's in the ledger?",
       "replies": {
         "steady": "This week? Two tins of tea, 30 m of rope, some sugar. And 40 batteries. Those are for the meters.",
-        "pleased": "All sorts. Sugar, rope, and 40 batteries. For the meters."
+        "pleased": "All sorts. There's sugar, rope and 40 batteries. The batteries are for the meters."
       },
       "moods": [],
       "min_friendship": 0
@@ -78,7 +78,7 @@
       "id": "ask_cooler",
       "text": "What's in the cooler?",
       "replies": {
-        "steady": "Sandwiches, with initials on. Mine says D. Nobody has taken it yet.",
+        "steady": "Sandwiches, with everybody's initials on. Mine says D, and nobody has taken it yet.",
         "pleased": "Sandwiches. I made a spare one for you. It says G, for guest."
       },
       "moods": [],
@@ -95,20 +95,20 @@
       },
       "neutral": "You brought lunch? Thank you. That's very kind.",
       "disliked": {
-        "pod_hotpot": "It's still popping. Thank you. I'll wait until it stops."
+        "pod_hotpot": "Thank you. It's still popping, so I'll wait until it stops."
       }
     },
     "replies": {
       "liked": "That's very generous. Are you sure?",
       "neutral": "Thank you. I'll find a place for it.",
-      "disliked": "Those are the ones that pop, aren't they? I sleep in that tent."
+      "disliked": "Thank you. Those are the ones that pop, aren't they? It's just that I sleep in that tent."
     }
   },
   "friend_at": 20,
   "after": [
     { "quest": "bring_a_poncho", "lines": [
       "You marked every viewer and wrote it all down. I've kept the page.",
-      "I gave Hester my viewer. I didn't really need it. I was looking at my shoes."
+      "I gave Hester my viewer. I didn't really need it, because I was looking at my shoes."
     ] },
     { "quest": "blink", "lines": [
       "I've filed the recordings from that eclipse. Hester has asked to see them twice.",
@@ -123,13 +123,13 @@
       "I washed the flag and folded it up. We'll want it again."
     ] },
     { "quest": "the_wrong_side_of_the_moon", "lines": [
-      "That was three tickets to the wrong side, and no refund. I wish we'd met you sooner.",
+      "We bought three tickets to the wrong side, and there was no refund. I wish we'd met you sooner.",
       "I checked your minutes against the timetable, and they match. I had a cup of tea to celebrate."
     ] },
     { "quest": "dark", "lines": [
       "I keep thinking about the ledge. I didn't know there'd be so many stars.",
       "I switched the tent lamp off last night, just to see. It was quite nice, actually.",
-      "We didn't need many batteries this week. Hester noticed. She didn't say anything."
+      "We didn't need many batteries this week. Hester noticed, but she didn't say anything."
     ] }
   ],
   "memory_lines": {
@@ -137,7 +137,7 @@
     "gift_disliked": "I think the pods have stopped popping. I moved them two tents along.",
     "quest_done": "Thank you for finishing that job. You were very thorough.",
     "quest_declined": "That's all right. You can always change your mind.",
-    "quest_ignored": "I've crossed that one out. We managed."
+    "quest_ignored": "I've crossed that job off the list. Don't worry, we managed."
   },
   "quests": []
 }

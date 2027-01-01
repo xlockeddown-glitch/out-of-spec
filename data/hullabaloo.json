@@ -6,12 +6,12 @@
     "voucher_total": "To Hullabaloo: %s CR in total, on the leaflet's voucher.",
     "phobos_first": "The shuttle has no chart for Hullabaloo yet. Fly to Phobos once, and the chart comes with it.",
     "fizz_far": "Fizz is up on Hullabaloo, selling boxes to anyone who stands still.",
-    "pru_far": "Pru is up on Hullabaloo, at the Field House, straightening a margin.",
+    "pru_far": "Pru is up on Hullabaloo, at the Field House, fixing a crooked margin.",
     "pru_hint": "Pru Glossop, layout artist",
     "otto_far": "Otto is up on Hullabaloo, checking the thermometer again.",
     "bunting_far": "Bunting is up on Hullabaloo. If you listen hard, you can nearly hear them.",
     "console": "BROCHURE EXPRESS",
-    "console_hint": "Brochure Express. Departs when it feels ready. Returns when it remembers. Home is free, any time.",
+    "console_hint": "Brochure Express. Take it home for free, any time. The timetable is only for show.",
     "town_sign": "TA-DAH",
     "talk_hint": "Bunting Okafor-Lund, the town's voice",
     "fizz_hint": "Fennimore \"Fizz\" Aldous, gadget seller",
@@ -23,7 +23,7 @@
     "empty_pile": "Returns Mountain is empty! Fresh returns tomorrow!",
     "shelf_sign": "BRAG SHELF",
     "shelf_hint": "Brag Shelf. Read again for the next verdict.",
-    "empty_shelf": "Nothing to brag about yet. The shelf is very proud of its dust.",
+    "empty_shelf": "Nothing to brag about yet. So far the shelf only has dust on it.",
     "shelf_piece": "%s of %s. %s %s. %s"
   },
   "places": {
@@ -43,19 +43,19 @@
       "sign": "FIELD HOUSE",
       "verb": "Read",
       "hint": "The door of the Field House",
-      "says": "The Brochure Field lives here. It makes everything look printed. Please do not feed it. Tours start when we find the light switch."
+      "says": "The Brochure Field is kept in here. It makes everything look printed. There will be tours as soon as somebody finds the light switch."
     },
     "Gantry": {
       "sign": "THE GANTRY",
       "verb": "Read",
       "hint": "A tower with a very big horn",
-      "says": "Reserved for something loud. The horn came first. We are waiting for the rest."
+      "says": "This tower is reserved for something loud. So far we only have the horn. We're waiting for the rest."
     },
     "Goat": {
       "sign": "ASTERISK",
       "verb": "Look",
       "hint": "The goat",
-      "says": "Asterisk the goat. Terms and conditions apply."
+      "says": "This is Asterisk the goat. Keep hold of anything made of paper."
     },
     "Homes": {
       "sign": "HOMES",
@@ -73,13 +73,13 @@
       "sign": "FREE SCENERY",
       "verb": "Look",
       "hint": "More scenery, no charge",
-      "says": "That is Mars. It is not ours, but the view is, and the view is free."
+      "says": "That's Mars over there. It isn't ours, but you can look at it for free."
     },
     "FreeC": {
       "sign": "FREE SCENERY",
       "verb": "Look",
       "hint": "Scenery with rocks in it",
-      "says": "Genuine orange rocks. Painted twice, so you know they are genuine."
+      "says": "These are genuine orange rocks. We painted them twice to make sure."
     }
   },
   "billboards": [

@@ -128,7 +128,8 @@ func test_every_thing_to_use_in_a_hub_has_a_sign() -> String:
 		for node: Node in scene.find_children("*", "Clickable", true, false):
 			var click := node as Clickable
 			# An Inspectable is there to be looked at or found: Deimos' cache has no sign on purpose.
-			if click is Inspectable or not click.enabled:
+			# The belt's drifting lumps are for the player to find too, and they float about.
+			if click is Inspectable or not click.enabled or click.name.begins_with("LumpClick"):
 				continue
 			var named: bool = signs.any(func(sign: ZoomLabel) -> bool:
 				return Vector2(sign.global_position.x - click.global_position.x, sign.global_position.z - click.global_position.z).length() < (7.5 if click.name == "Dock" else 2.6))

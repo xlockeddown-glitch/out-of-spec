@@ -68,7 +68,7 @@
   ],
   "philippa_letters": [
     "PHILIPPA: %s letters! And nine of them are for me.",
-    "PHILIPPA: Ask Hush for a real number. It will offer you a blanket, so ask again. I never have. One gets so comfortable."
+    "PHILIPPA: Ask Hush for a real number. It will offer you a blanket, so ask again. I never have. I always get too comfortable."
   ],
   "philippa_asked": [
     "PHILIPPA: You asked twice, and that’s all it took? I’ve been polite to that wall for three years.",
@@ -116,7 +116,7 @@
   ],
   "hush_once": [
     "HUSH: I’ve warmed the floor under you by a little. You needn’t say thank you.",
-    "It’s waiting. It almost sounds as if it wants you to keep going."
+    "It’s waiting. It almost sounds as if it wants you to ask again."
   ],
   "hush_asked": [
     "HUSH: Do ask. It turns out I like it."
@@ -132,8 +132,8 @@
     "There’s a sealed check source in the case, and strips of tape on the floor at 4 m, 2 m and 1 m."
   ],
   "meter_done": [
-    "The bell is set to ring at %s counts/s, and it can.",
-    "A new card, in Hush’s small careful print, says: IF THIS RINGS, GO IN. AT THE TOP OF THE DIAL, READ IT AS “AT LEAST”."
+    "The bell is set to ring at %s counts/s, and the meter can read that high.",
+    "A new card, in Hush’s small careful print, says: IF THIS RINGS, GO IN. IF THE DIAL IS AT THE TOP, THE REAL NUMBER IS THAT HIGH OR HIGHER."
   ],
   "sign": [
     "STORM SHELTER. %s PLACES. Under it, in the same soft letters: YOU WON’T NEED IT."
@@ -162,13 +162,13 @@
   "most_low": "It can go higher. Think of the fastest it could ever click: one click, one silence, the next click at once. How many of those fit into a second?",
   "most_high": "There isn’t room. After every click comes a silence. How many of those silences fit into one second?",
   "alarm_good": "You ease the source in with the tongs, a little closer than 1 m. The dial creeps up to %s and the bell rings. It’s very loud. Philippa claps.",
-  "alarm_never": "HUSH: It can’t say that number. It would like to.",
+  "alarm_never": "HUSH: The meter can’t show a number that high, so that bell would never ring. I’m sorry.",
   "alarm_late": "It can say %s counts/s, but by then the truth is about %s. The shelter call is at %s, so that bell rings late.",
   "alarm_early": "It would ring before the shelter call at a true %s counts/s. A bell that rings too often gets a blanket put over it. Set it higher.",
   "daily": {
     "philippa": [
       "PHILIPPA: A bell! I jumped. I haven’t jumped in three years. I may do it again.",
-      "PHILIPPA: My nine letters can wait on their shelf a little longer. I’m practising being impatient.",
+      "PHILIPPA: My nine letters can wait on their shelf a little longer. I’m practicing being impatient.",
       "PHILIPPA: Hush told me the soup was 61.40 °C. We’re both enjoying ourselves.",
       "PHILIPPA: The storm’s still two days off, they say. I’ve found my good shoes."
     ],
@@ -179,7 +179,7 @@
       "BERTRAM: (whispering) I’ve written the bell’s number on the kitchen wall, so I can learn it by heart."
     ],
     "hush": [
-      "HUSH: I have been practising. The kettle is at 84.20 °C. That is not tea yet. There.",
+      "HUSH: I have been practicing. The kettle is at 84.20 °C, and that is not tea yet. There, I said it.",
       "HUSH: I tested the bell again. I was so proud of it, and this time it was for the right reason.",
       "HUSH: Somebody in room nine is worried. I haven’t changed the subject. I am finding that difficult.",
       "HUSH: The storm watch is still up. I wanted to say it nicely. It is a storm."
