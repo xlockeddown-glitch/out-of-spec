@@ -176,7 +176,7 @@ func _build_tin() -> void:
 		k.ball(Vector3(0.09, 0.12, 0.09), BShiftProps.BLUE), Vector3(0, DROP_Y, 0))
 	_note = _letter("\u266a", Vector3(0.1, 0.95, 0), 0.006, BShiftRoom.YELLOW, _tin)
 	_note.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_tag = _letter("", Vector3(0, 0.08, 0) + TO_CAMERA * 0.3, 0.0032, BShiftRoom.CREAM, _tin)
+	_tag = _letter("", Vector3(0, -0.13, 0) + TO_CAMERA * 0.36, 0.003, BShiftRoom.CREAM, _tin)
 	_tag.outline_size = 14
 	_tag.outline_modulate = BShiftRoom.INK
 
