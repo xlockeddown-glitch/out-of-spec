@@ -21,9 +21,15 @@ const DROP_Y := 0.48
 const TIN_Y := 0.22
 const CHIRP: AudioStream = preload("res://assets/sounds/daily_chirp.wav")
 const CHIRP_DB := -20.0
+## How long to wait before letting go of the switch is said again.
+const AGAIN_S := 0.5
 
 var switch_click: Clickable
 var pipe_click: Clickable
+## Whether this player has the switch, as the host last answered, and the page they hold it from.
+var holding := false
+var page: Node
+var _asked_s := 0.0
 var _scene: WalkAreaScene
 var _blades: MeshInstance3D
 var _lever: MeshInstance3D
@@ -61,6 +67,7 @@ func build(scene: WalkAreaScene) -> void:
 	var cells := scene.area
 	switch_click = scene._click(cells.cell_to_world(BirdWallQuest.SWITCH_CELL), "", _visit.bind("switch"), "b_shift:bird_switch")
 	pipe_click = scene._click(cells.cell_to_world(BirdWallQuest.PIPE_CELL), "", _visit.bind("pipe"), "b_shift:bird_pipe")
+	FarmCommands.answered.connect(_answered)
 	refresh()
 
 
@@ -93,18 +100,27 @@ func wendell_helps() -> bool:
 	return _row().stage == "fan" and _row().found & (1 << BirdWallQuest.WENDELL) != 0
 
 
-func _somebody_at_switch() -> bool:
-	var spot := switch_click.position
-	var people: Array = _scene.friends.values()
-	people.append(_scene.walker)
-	for person: Node3D in people:
-		if Vector2(person.position.x - spot.x, person.position.z - spot.z).length() <= WalkArea.REACH_M + 0.5:
-			return true
-	return false
+func _somebody_holds() -> bool:
+	return _row().stage == "fan" and _row().found & (1 << BirdWallQuest.PLAYER) != 0
 
 
 func is_down() -> bool:
-	return wendell_helps() or (_row().stage == "fan" and _row().found & (1 << BirdWallQuest.PLAYER) != 0 and _somebody_at_switch())
+	return wendell_helps() or _somebody_holds()
+
+
+func _answered(action: StringName, arguments: Array, answer: Variant) -> void:
+	if action == &"side_step" and arguments[0] == BirdWallQuest.ID and (answer.ok or arguments[1] == "serve" or not _somebody_holds()):
+		holding = arguments[1] == "serve" and answer.ok
+		_asked_s = 0.0
+
+
+## The switch is on a spring, so closing the page lets go of it. The host may still be busy with the last
+## request, or the page may have closed before the answer came, so this is said until the host has heard it.
+func _let_go(delta: float) -> void:
+	_asked_s = maxf(_asked_s - delta, 0.0)
+	if holding and _asked_s <= 0.0 and (not is_instance_valid(page) or page.is_queued_for_deletion()):
+		_asked_s = AGAIN_S
+		FarmCommands.request(&"side_step", [BirdWallQuest.ID, "open"])
 
 
 func sings() -> bool:
@@ -112,6 +128,7 @@ func sings() -> bool:
 
 
 func _process(delta: float) -> void:
+	_let_go(delta)
 	var down := is_down()
 	_lever.rotation.x = lerpf(_lever.rotation.x, -0.75 if down else 0.25, 1.0 - exp(-12.0 * delta))
 	var calm := GameSettings.reduced_effects()

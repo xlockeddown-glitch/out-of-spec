@@ -394,7 +394,7 @@ static func after_line(farm: Node, day: int) -> String:
 	var all: Array = DataManager.get_value(TABLE, "after/" + choice_of(farm), [])
 	var said: PackedStringArray = []
 	for who: String in SticksCase.PEOPLE:
-		if RulerQuest.offered(farm) and not is_up(farm, who):
+		if (RulerQuest.offered(farm) or BirdWallQuest.offered(farm)) and not is_up(farm, who):
 			continue
 		var own: Array = all.filter(func(words: String) -> bool: return words.begins_with(who.to_upper() + ":"))
 		said.append(NpcMoods.everyday_line(farm, who, day, own))

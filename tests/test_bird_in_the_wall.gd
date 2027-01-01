@@ -115,6 +115,19 @@ func test_alone_with_wendell() -> String:
 		return "" if [farm.lab_xp - 80, farm.credits, farm.quest_point_total(HOST) - 1] == paid else "Wrong pay.")
 
 
+## The bridge's talk names only those who are up there.
+func test_nobody_below_talks_at_the_bridge() -> String:
+	return keys._solo(func(farm: Node) -> String:
+		_ready_farm(farm)
+		if BridgeCase.stage_of(farm) != "relieved" or not BirdWallQuest.offered(farm):
+			return "The bridge should be relieved with the bird waiting."
+		for later: int in 4:
+			var said := BridgeCase.talk(farm, GameClock.get_day_index() + later)
+			if not said.begins_with(BirdWallQuest.line("away") + "\nAGGIE: ") or said.count("\n") != 1:
+				return "The bridge says: " + said
+		return "")
+
+
 ## Nothing is kept about who held the switch, so a load frees it.
 func test_a_load_frees_the_switch() -> String:
 	return keys._solo(func(farm: Node) -> String:
@@ -127,8 +140,15 @@ func test_a_load_frees_the_switch() -> String:
 		_stand(farm, HOST, BirdWallQuest.SWITCH_CELL)
 		if why != "" or BirdWallQuest.is_held(farm):
 			return "Somebody still holds the switch after a load. " + why
-		if not farm.side_step(ID, "open").ok or farm.side_state[ID].found != 0:
+		if farm.side_state[ID].found != 1 << BirdWallQuest.PLAYER:
+			return "The save was not from the moment when somebody held the switch."
+		BirdWallQuest.spring_back(farm)
+		if farm.side_state[ID].found != 0 or BirdWallQuest.line("fan_on") not in BirdWallQuest.pipe_card(farm.side_state[ID]).lines:
 			return "A switch from before the load should let go."
+		_stand(farm, HOST, BirdWallQuest.PIPE_CELL)
+		if farm.side_read(ID, 0).line != BirdWallQuest.line("too_loud"):
+			return "The pipe should say that the fan is too loud after a load."
+		_stand(farm, HOST, BirdWallQuest.SWITCH_CELL)
 		return "" if farm.side_step(ID, "serve").ok and farm.side_step(ID, "open").ok and farm.side_step(ID, "play").ok else "The switch is stuck.")
 
 
@@ -200,6 +220,11 @@ func test_a_friend_who_leaves_strands_nobody() -> String:
 		var reply: Dictionary = farm.side_read(ID, 1)
 		if reply.ok or reply.line != BirdWallQuest.line("sprung"):
 			return "The switch stayed down after the guest walked out."
+		BirdWallQuest.spring_back(farm)
+		if farm.side_state[ID].found != 1:
+			return "The switch is still marked as held after the guest walked out."
+		if not net._see([guest]) or guest.commands.state.side_state[ID].found != 1:
+			return "The guest never heard that the switch came up."
 		_stand(farm, HOST, BirdWallQuest.SWITCH_CELL)
 		if not farm.side_step(ID, "play").ok:
 			return "Wendell could not step in."
@@ -247,6 +272,7 @@ func _in_room(body: Callable) -> String:
 	var saved := SaveGame.snapshot()
 	var root := yard._tree().root
 	var held := [root.size, root.content_scale_size, root.content_scale_aspect, Controls.last_device, GameState.player_places.duplicate(true)]
+	var players: Array[String] = CoopSession.players.duplicate()
 	var why := await yard._held(func() -> String:
 		root.size = Vector2i(1280, 720)
 		GameSettings.fill(root)
@@ -266,6 +292,7 @@ func _in_room(body: Callable) -> String:
 	root.content_scale_aspect = held[2]
 	Controls.last_device = held[3]
 	GameState.player_places = held[4]
+	CoopSession.players.assign(players)
 	return why + SaveGame.restore(saved)
 
 
@@ -314,6 +341,12 @@ func test_the_room_follows_the_quest() -> String:
 			return why
 		if not pipe.is_down() or not BirdWallQuest.is_held(GameState):
 			return "Holding the switch did not stop the fan."
+		if PlayerText.glue(BirdWallQuest.line("held_alone")) not in page._said or PlayerText.glue(BirdWallQuest.line("held")) in page._said:
+			return "A player alone is told about a friend: %s" % [page._said]
+		page._hold_until = Time.get_ticks_msec() + 60000
+		page._send(&"side_step", "open")
+		if not pipe.is_down():
+			return "A press right after the first one should do nothing."
 		page.queue_free()
 		await keys._frames()
 		if GameState.side_state[ID].found != 0 or pipe.is_down():
@@ -347,7 +380,92 @@ func test_the_room_follows_the_quest() -> String:
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(6, 21.0 if evening else 12.0)
 			if pipe.sings() != evening or BirdWallQuest.evening(GameClock.get_hour()) != evening:
 				return "The tin sings at the wrong time: %s" % GameClock.get_hour()
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(6, 17.9)
+		page = await _use(scene, BirdWallQuest.PIPE_CELL)
+		for hour: float in [17.9, 18.1, 23.0, 6.1]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(6, hour)
+			GameClock.time_advanced.emit(0.0)
+			var words := BirdWallQuest.line("singing" if hour in [18.1, 23.0] else "resting").format({"name": "Pip"})
+			if PlayerText.glue(words) not in page._said:
+				return "The open page missed the change at %s: %s" % [GameClock.get_hour(), page._said]
+		page.free()
 		return "")
+
+
+## A friend at the switch: the page of somebody else says so, and everything is free again once they're gone.
+func test_the_page_knows_who_holds_the_switch() -> String:
+	var why := await _in_room(func(scene: WalkAreaScene, _root: Window) -> String:
+		CoopSession.players.assign([HOST, "friend"])
+		for leaves: String in ["walks off", "disconnects"]:
+			CoopSession.players.assign([HOST, "friend"])
+			var at := scene.area.cell_to_world(BirdWallQuest.SWITCH_CELL)
+			CoopWalkers.in_area["friend"] = {"area": BShift.ID, "pose": [at.x, at.y, at.z, 0.0, 0.0]}
+			CoopWalkers._heard_at["friend"] = Time.get_ticks_msec() + 60000
+			GameState.side_state[ID].merge({"stage": "fan", "found": 0}, true)
+			if not GameState.side_step(ID, "serve", "friend").ok:
+				return "The friend could not hold the switch."
+			var page := await _use(scene, BirdWallQuest.SWITCH_CELL)
+			if GameState.side_state[ID].found != 1 << BirdWallQuest.PLAYER:
+				return "The switch came up in the friend's hand."
+			var keys_there: Array = page.describe.call(GameState.side_state[ID]).choices.keys()
+			if page._said != [PlayerText.glue(BirdWallQuest.line("friend_has_it"))] or keys_there != ["play"]:
+				return "The page talks as if the reader held it: %s %s" % [page._said, keys_there]
+			page.free()
+			page = await _use(scene, BirdWallQuest.PIPE_CELL)
+			if PlayerText.glue(BirdWallQuest.line("quiet")) not in page._said:
+				return "The fan should have stopped: %s" % [page._said]
+			if leaves == "walks off":
+				at = scene.area.cell_to_world(BirdWallQuest.PIPE_CELL)
+				CoopWalkers.in_area.friend.pose = [at.x, at.y, at.z, 0.0, 0.0]
+			else:
+				CoopSession.players.erase("friend")
+			await keys._frames()
+			if GameState.side_state[ID].found != 0 or PlayerText.glue(BirdWallQuest.line("fan_on")) not in page._said:
+				return "When the friend %s the pipe still says: %s" % [leaves, page._said]
+			page.free()
+			page = await _use(scene, BirdWallQuest.SWITCH_CELL)
+			var issue: String = await keys._use_button(page, BirdWallQuest.line("hold"), "pad")
+			if issue != "" or not BirdWallQuest.is_held(GameState):
+				return "The switch is not free when the friend %s. %s" % [leaves, issue]
+			if leaves == "walks off" and PlayerText.glue(BirdWallQuest.line("held")) not in page._said:
+				return "The holder is not told that they hold it: %s" % [page._said]
+			page.free()
+			await keys._frames()
+			if GameState.side_state[ID].found != 0:
+				return "Closing the page should let go."
+		return "")
+	CoopWalkers.in_area.erase("friend")
+	CoopWalkers._heard_at.erase("friend")
+	return why
+
+
+## A guest's page can close before the host has answered, and the host can be busy when it lets go.
+func test_letting_go_is_said_until_it_is_heard() -> String:
+	return await _in_room(func(scene: WalkAreaScene, _root: Window) -> String:
+		var pipe := scene.find_child("BirdPipe", true, false) as BirdPipe
+		GameState.side_state[ID].merge({"stage": "fan", "found": 0}, true)
+		await _go(scene, BirdWallQuest.SWITCH_CELL)
+		# The answer to Hold comes in after the page has closed.
+		if not GameState.side_step(ID, "serve").ok:
+			return "Could not hold the switch."
+		pipe._answered(&"side_step", [ID, "serve"], {"ok": true})
+		# The first try finds the line busy.
+		var held: Callable = FarmCommands.remote
+		FarmCommands.guest = true
+		FarmCommands.remote = Callable()
+		pipe._let_go(0.0)
+		FarmCommands.guest = false
+		FarmCommands.remote = held
+		if not pipe.holding or GameState.side_state[ID].found == 0:
+			return "Gave up after one try."
+		pipe._let_go(BirdPipe.AGAIN_S)
+		if pipe.holding or GameState.side_state[ID].found != 0:
+			return "The switch stayed down."
+		# A friend asked Wendell in the meantime, so there is nothing left to let go of.
+		pipe.holding = true
+		GameState.side_state[ID].found = 1 << BirdWallQuest.WENDELL
+		pipe._let_go(BirdPipe.AGAIN_S)
+		return "" if not pipe.holding and pipe.is_down() else "Still letting go of a switch that Wendell has.")
 
 
 func test_pages_fit_and_tell_their_cost() -> String:
@@ -357,8 +475,13 @@ func test_pages_fit_and_tell_their_cost() -> String:
 			GameSettings.fill(root)
 			for row: Array in [["juniper", "", 0], ["juniper", "asked", 0], ["juniper", "fan", 0], ["juniper", "found", 0],
 					["pipe", "asked", 0], ["pipe", "asked", 31], ["pipe", "fan", 0], ["pipe", "fan", 64 + 7], ["pipe", "fan", 64 + 31], ["pipe", "fan", 128 + 64 + 31], ["pipe", "found", 0],
-					["switch", "fan", 0], ["switch", "fan", 32 + 3], ["switch", "fan", 64]]:
+					["switch", "fan", 0], ["switch", "fan", 32 + 3], ["switch", "fan", 32 + 3, "mine"], ["switch", "fan", 64]]:
 				GameState.side_state[ID].merge({"stage": row[1], "found": row[2], "value": 5.0, "pick": ""}, true)
+				if row[2] == 32 + 3:
+					await _go(scene, BirdWallQuest.SWITCH_CELL)
+					GameState.side_step(ID, "serve")
+				scene.find_child("BirdPipe", true, false).holding = row.size() > 3
+				CoopSession.players.assign([HOST, "friend"] if row[2] == 32 + 3 else [HOST])
 				GameState.side_changed.emit()
 				if not BirdWallQuest.open(scene, row[0]):
 					return "No page for %s." % [row]
@@ -372,6 +495,8 @@ func test_pages_fit_and_tell_their_cost() -> String:
 						issue = "%s is too small or outside at %s: %s" % [stop.get("text"), size, stop.get_global_rect()]
 				if row == ["pipe", "fan", 64 + 31] and not page.describe.call(GameState.side_state[ID]).get("cost", false):
 					issue = "No word about the hour a wrong number costs."
+				if row[2] == 32 + 3 and GameState.side_state[ID].found != 32 + 3:
+					issue = "The switch came up."
 				if page._scroll.get_v_scroll_bar().visible:
 					issue = "%s scrolls at %s." % [row, size]
 				page.free()

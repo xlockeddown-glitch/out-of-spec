@@ -86,6 +86,17 @@ static func is_held(farm: Node) -> bool:
 	return _holder != "" and _last_farm == farm.get_instance_id() and farm.players_present().has(_holder) and _at(farm, _holder, SWITCH_CELL)
 
 
+## On the host, all the time. The switch comes up when whoever held it has walked off or gone home, or when
+## the save is from a moment when somebody held it.
+static func spring_back(farm: Node) -> void:
+	var row: Dictionary = farm.side_state[ID]
+	if row.stage != "fan" or not row.found & (1 << PLAYER) or is_held(farm):
+		return
+	farm.side_state[ID] = row.merged({"found": row.found & ~(1 << PLAYER)}, true)
+	_holder = ""
+	farm.side_changed.emit()
+
+
 static func evening(hour: float) -> bool:
 	return hour >= tune().rest_from or hour < tune().rest_to
 
@@ -151,7 +162,7 @@ func step(farm: Node, row: Dictionary, task: String) -> Dictionary:
 			row.found |= 1 << PLAYER
 			_holder = _who
 			_last_farm = farm.get_instance_id()
-			return {"row": row, "line": line("held")}
+			return {"row": row, "line": line("held" if farm.players_present().size() > 1 else "held_alone")}
 		"play":
 			row.found |= 1 << WENDELL
 			return {"row": row, "line": line("wendell_holds")}
@@ -240,15 +251,20 @@ static func pipe_card(row: Dictionary) -> Dictionary:
 	return page
 
 
-static func switch_card(row: Dictionary) -> Dictionary:
+## `mine`: whether the player who reads this is the one holding the switch.
+static func switch_card(row: Dictionary, mine: bool) -> Dictionary:
 	var page := {"title": line("switch_title"), "lines": [], "choices": {}, "action": &"side_step"}
 	if row.stage != "fan":
 		page.lines = [line("switch_idle")]
 		page.erase("action")
 	elif row.found & (1 << WENDELL):
 		page.lines = [line("wendell_holds")]
+	elif row.found & (1 << PLAYER) and not mine:
+		page.lines = [line("friend_has_it")]
+		page.choices = {"play": line("ask_wendell")}
 	elif row.found & (1 << PLAYER):
-		page.lines = [line("held"), line("listening").format({"done": SP811.integer(heard_count(row.found))})]
+		page.lines = [line("held"), line("listening").format({"done": SP811.integer(heard_count(row.found))})] \
+			if GameState.players_present().size() > 1 else [line("held_alone"), line("wendell_offer")]
 		page.choices = {"open": line("release"), "play": line("ask_wendell")}
 	else:
 		page.lines = [line("switch"), line("wendell_offer")]
@@ -319,8 +335,25 @@ class Dials extends Control:
 class Page extends SideCardUI:
 	var station: String
 	var usual: Button
+	var pipe: BirdPipe
 	var _dials: Dials
-	var _mine := false
+	var _asking := false
+	var _evening := false
+
+	func _ready() -> void:
+		_evening = BirdWallQuest.evening(GameClock.get_hour())
+		super()
+		GameClock.time_advanced.connect(_new_day.unbind(1))
+
+	## The fan also goes off and on again during the day.
+	func _new_day() -> void:
+		super()
+		if _evening != BirdWallQuest.evening(GameClock.get_hour()):
+			_evening = not _evening
+			_refresh()
+
+	func switch_words(row: Dictionary) -> Dictionary:
+		return BirdWallQuest.switch_card(row, _asking or (pipe != null and pipe.holding))
 
 	func _refresh() -> void:
 		super()
@@ -366,17 +399,13 @@ class Page extends SideCardUI:
 			_scroll.custom_minimum_size.y -= _dials.custom_minimum_size.y + 8
 
 	func _send(action: StringName, arg: Variant) -> void:
-		if station == "switch" and arg is String:
-			_mine = arg == "serve"
+		if not _busy:
+			_asking = station == "switch" and arg == "serve"
 		await super(action, arg)
-		if is_inside_tree() and _shell.note.text in _said:
-			_shell.note.text = ""
-
-	## The switch is on a spring. Walking off lets go of it.
-	func _exit_tree() -> void:
-		super()
-		if _mine and GameState.side_state.get(quest, {}).get("stage") == "fan":
-			FarmCommands.request(&"side_step", [quest, "open"])
+		if not is_inside_tree() or _busy:
+			return
+		_asking = false
+		_refresh()
 
 
 static func open(from: Node, station: String) -> bool:
@@ -387,6 +416,9 @@ static func open(from: Node, station: String) -> bool:
 	var page := Page.new()
 	page.station = station
 	page.quest = ID
-	page.describe = {"juniper": juniper_card, "pipe": pipe_card, "switch": switch_card}[station]
+	page.describe = {"juniper": juniper_card, "pipe": pipe_card, "switch": page.switch_words}[station]
+	page.pipe = from.find_child("BirdPipe", true, false)
+	if station == "switch" and page.pipe:
+		page.pipe.page = page
 	from.add_child(page)
 	return true
