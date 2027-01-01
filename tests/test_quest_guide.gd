@@ -710,10 +710,11 @@ func test_nanas_ticket_stays_at_the_ship() -> String:
 	return ""
 
 
-func test_bed_114_stays_at_camp() -> String:
-	for step: String in Bed114Quest.new().stages():
-		if QuestGuide.place_of(Bed114Quest.ID, step) != "laundry_pod":
-			return "Lost the camp at " + step
+func test_camp_quests_stay_at_camp() -> String:
+	for quest: SideRules in [Bed114Quest.new(), BeanbagQuest.new()]:
+		for step: String in quest.stages():
+			if QuestGuide.place_of(quest.ID, step) != "laundry_pod":
+				return "Lost the camp at %s, %s" % [quest.ID, step]
 	return ""
 
 

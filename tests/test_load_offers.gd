@@ -252,6 +252,11 @@ static func _before_opening(farm: Node) -> void:
 
 
 ## The quest waits in the morning queue, so the calendar's quests ahead of it are done here.
+static func _before_peg(farm: Node) -> void:
+	_before_hill(farm)
+	_done(farm, Bed114Quest.ID)
+
+
 static func _before_hill(farm: Node) -> void:
 	for id: String in ["thirsty_probe", "warmly_dispatch", "masa_public_lease", "masa_sticky_catch",
 			"masa_pulling_to_starboard", "masa_silk_in_the_uplink"]:
@@ -602,6 +607,7 @@ func _cases() -> Array:
 		["nana_was_not_speeding", _before_ticket, "echo_stage", "done"],
 		["mind_the_net", _before_circus, "vote_stage", ""],
 		["thank_you_bed_114", _before_hill, "groundfall_stage", "landed"],
+		["nearest_the_peg", _before_peg, "groundfall_stage", "landed"],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],

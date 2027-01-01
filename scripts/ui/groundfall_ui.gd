@@ -173,7 +173,9 @@ func _build_talk(parent: Control) -> void:
 	var jobs := _row(page)
 	_button(jobs, SorryBoltQuest.ID, SorryBoltQuest.line("ask")).pressed.connect(_open_card.bind(SorryBoltQuest.ID, SorryBoltQuest.card.bind(true)))
 	_button(jobs, TankQuest.ID, TankQuest.line("ask")).pressed.connect(_open_card.bind(TankQuest.ID, TankQuest.card))
-	_button(_row(page), Bed114Quest.ID, Bed114Quest.line("ask")).pressed.connect(_open_card.bind(Bed114Quest.ID, Bed114Quest.card))
+	var camp_jobs := _row(page)
+	_button(camp_jobs, Bed114Quest.ID, Bed114Quest.line("ask")).pressed.connect(_open_card.bind(Bed114Quest.ID, Bed114Quest.card))
+	_button(camp_jobs, BeanbagQuest.ID, BeanbagQuest.line("ask")).pressed.connect(_open_card.bind(BeanbagQuest.ID, BeanbagQuest.card))
 
 
 func _open_card(id: String, card: Callable) -> void:
@@ -345,7 +347,7 @@ func _draw_pick(art: Control, choice: String) -> void:
 
 ## A page that offers a side quest needs bigger words and keys on a phone.
 func _has_offer() -> bool:
-	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[TankQuest.ID].visible or _buttons[Bed114Quest.ID].visible or _peas.visible)
+	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[TankQuest.ID].visible or _buttons[Bed114Quest.ID].visible or _buttons[BeanbagQuest.ID].visible or _peas.visible)
 
 
 func _fit() -> void:
@@ -356,7 +358,7 @@ func _fit() -> void:
 	var zoom := get_viewport().get_screen_transform().get_scale().y
 	var words: int = ceili(15 / zoom) if _roomy else 0
 	var tall: float = ceilf(49.0 / zoom) if _roomy else 0.0
-	for key: String in GroundfallCase.PEOPLE + ["meet", SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID, TankQuest.ID, Bed114Quest.ID]:
+	for key: String in GroundfallCase.PEOPLE + ["meet", SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID]:
 		_buttons[key].custom_minimum_size.y = maxf(50, tall)
 		_buttons[key].add_theme_font_size_override(&"font_size", maxi(SMALL, words))
 	_close.custom_minimum_size.y = maxf(52, tall)
@@ -542,6 +544,10 @@ func _refresh() -> void:
 		elif key == Bed114Quest.ID:
 			button.visible = stage == "landed" and Bed114Quest.offered(GameState) \
 				and HillQuests.is_at(GameState, GameState.local_player_id, "tamsin")
+		elif key == BeanbagQuest.ID:
+			button.text = PlayerText.glue(BeanbagQuest.line("again" if BeanbagQuest.open_daily(GameState) else "ask"))
+			button.visible = (BeanbagQuest.offered(GameState) or BeanbagQuest.open_daily(GameState)) \
+				and HillQuests.is_at(GameState, GameState.local_player_id, "dov")
 		elif key in [SorryBoltQuest.ID, TankQuest.ID]:
 			var offered := SorryBoltQuest.offered(GameState) if key == SorryBoltQuest.ID else TankQuest.offered(GameState)
 			button.visible = stage == "landed" and offered \

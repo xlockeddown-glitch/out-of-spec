@@ -2826,6 +2826,25 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The card's up next to the sheet. Posy has read it out loud to Gerald twice."}
     },
     {
+      "id": "nearest_the_peg", "kind": "story", "giver": "dov", "title": "Nearest the Peg", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "thank_you_bed_114"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "Ferro and I both won the same game of beanbags last night. Can you come and measure it for us?",
+      "steps": [
+        {"id": "asked", "text": "Ask Dov about the beanbag game at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["asked", "taped", "depends", "told", "chosen"]},
+        {"id": "taped", "text": "Measure both bags to their near edges and their middles.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["taped", "depends", "told", "chosen"]},
+        {"id": "depends", "text": "Work out who was nearer to the peg.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["depends", "told", "chosen"]},
+        {"id": "told", "text": "Turn the near edge of the bag into its middle.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Choose the camp's rule for measuring beanbags.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "The court stays up. Ferro and I throw every morning, so come and try to beat us."}
+    },
+    {
       "id": "the_soup_is_never_hot", "kind": "story", "giver": "philippa", "title": "The Soup Is Never Hot", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
       "offer": {"when": "flag", "flag": "met_bertram"},

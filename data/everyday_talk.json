@@ -47,7 +47,8 @@
     ] },
     { "season": "summer", "lines": ["DOV: I said we’d get dust this season, and we did. I was hoping somebody would be impressed."] },
     { "season": "autumn", "lines": ["DOV: They tell me it’s autumn. The rocks look the same as last week to me, but I’m willing to wait."] },
-    { "quest": "the_hill_breathes", "lines": ["DOV: I did our sum for the hill again last night, right from the start. I got the same answer, so I had a cookie."] }
+    { "quest": "the_hill_breathes", "lines": ["DOV: I did our sum for the hill again last night, right from the start. I got the same answer, so I had a cookie."] },
+    { "quest": "nearest_the_peg", "lines": ["DOV: I practiced with the beanbags before breakfast. Ferro was doing the same thing behind the tank."] }
   ],
   "quade_stay": [
     { "lines": [
