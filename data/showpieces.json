@@ -2,7 +2,7 @@
   "_note": "Kestrel's Long List: big things for the yard, for money alone. They earn nothing. The lines were finished in slice 682. Every price and size here is a [PLACEHOLDER], but the_stack's coefficient (see its note). wide and deep are 2 m cells (Structures), height is in meters.",
   "seller": {
     "title": "KESTREL'S LONG LIST",
-    "intro": "These are too big for my case. Pay here, and it is on your farm before you put the pen down.",
+    "intro": "These are too big for my case. Pay here, and it goes straight to your shed. You can put it up in build mode.",
     "bought": "[Kestrel] %s, %s CR. Sold. It is in your shed. Build mode puts it up.",
     "none": "Kestrel has no such thing on the list.",
     "owned": "The farm has that one already.",

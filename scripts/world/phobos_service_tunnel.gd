@@ -11,7 +11,8 @@ extends Node3D
 
 const SCENE_PATH: String = "res://scenes/phobos_service_tunnel.tscn"
 const TITLE_TEXT: String = "PHOBOS // SERVICE TUNNEL"
-const AMBIENT_HINT: String = "Warm station conduit. Click the ladder to climb back up, or inspect a stray."
+## %s is the key or button (NearUse.line).
+const AMBIENT_HINT: String = "The ladder goes up to the hub, the hatch goes down to deck 1, and the strays here can be caught. Walk up to one of them and press %s."
 const LADDER_HINT: String = "Ladder up to Phobos hub"
 const DEEP_HATCH_HINT: String = "Hatch down to Station deck 1"
 const STRAY_HINT: String = "Banded Regolith Runner (stray). %s"
@@ -61,6 +62,7 @@ var stray_indices: Array[int] = []
 var _catching: bool = false
 
 var _hint: Label
+var _near_use: NearUse
 var _clock: Label
 var _toast_left: float = 0.0
 var _idle_t: float = 0.0
@@ -124,8 +126,7 @@ func _process(delta: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:
-		var hovered: Clickable = Clickable.hovered
-		_hint.text = hovered.hint if hovered != null and hovered.hint != "" else AMBIENT_HINT + "  " + PhobosWalker.hint_text()
+		_hint.text = _near_use.line(AMBIENT_HINT)
 	if not _seen_trip and not _asking:
 		_since_s += delta
 		if _since_s > GRACE_S:
@@ -206,8 +207,10 @@ func _build_world() -> void:
 	ServiceTunnelLook.fixed(mouth, &"Collar", ServiceTunnelLook.collar)
 	ladder_click = _build_ladder()
 	ladder_click.clicked.connect(_on_ladder)
+	NearUse.offer(ladder_click, "Go up", "climb the ladder up to the Phobos hub", _in_reach.bind(LADDER_AT))
 	deep_hatch_click = _build_deep_hatch()
 	deep_hatch_click.clicked.connect(_on_deep_hatch)
+	NearUse.offer(deep_hatch_click, PhobosHub.VERB_DOWN, "go down the hatch to Station deck 1", _in_reach.bind(DEEP_HATCH_AT))
 	_build_strays(GameClock.get_day_index())
 
 
@@ -311,6 +314,7 @@ func _build_strays(day: int) -> void:
 		click.add_child(shape)
 		click.position = spot + Vector3(0.0, 0.3, 0.0)
 		click.clicked.connect(_on_stray_clicked.bind(spot, indices[i], day))
+		NearUse.offer(click, "Catch", "catch the Banded Regolith Runner", _in_reach.bind(spot))
 		group.add_child(click)
 		stray_clicks.append(click)
 	GameState.strays_changed.connect(_show_strays)
@@ -383,12 +387,17 @@ func _build_hud() -> void:
 	ui.add_child(_hint)
 	PhoneZoom.over_world(_hint)
 	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.SIGNAL_ACTIONS))
+	_near_use = NearUse.join(self, walker, camera, _hint, func() -> bool: return _leaving)
 
 
 # --- Use ------------------------------------------------------------------------
 
+func _in_reach(at: Vector3) -> bool:
+	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= REACH_M
+
+
 func _near(at: Vector3) -> bool:
-	if Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= REACH_M:
+	if _in_reach(at):
 		return true
 	_toast(TOO_FAR_TEXT)
 	return false

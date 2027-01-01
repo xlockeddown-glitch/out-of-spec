@@ -35,6 +35,8 @@ func _ready() -> void:
 	_name = _line(column, NAME_SIZE, 14)
 	_name.add_theme_font_override(&"font", ScopeTheme.display_font())
 	_under = _line(column, 20, 4)
+	for small: Label in [_over, _under]:
+		PhoneZoom.over_world(small)
 	hide()
 	set_process(false)
 

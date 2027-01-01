@@ -22,6 +22,7 @@ var lamps: Array[OmniLight3D] = []
 
 var _deck_root: Node3D
 var _hint: Label
+var _near_use: NearUse
 var _clock: Label
 var _toast_left: float = 0.0
 var _built_day: int = -1
@@ -82,8 +83,7 @@ func _process(delta: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:
-		var hovered: Clickable = Clickable.hovered
-		_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosDepth2.AMBIENT_HINT + "  " + PhobosWalker.hint_text()
+		_hint.text = _near_use.line(PhobosDepth2.AMBIENT_HINT)
 	if not _seen_trip and not _asking:
 		_since_s += delta
 		if _since_s > GRACE_S:
@@ -220,6 +220,7 @@ func _build_deck(day: int) -> void:
 
 	lift_up_click = _build_lift_up(PhobosDepth2.cell_to_world(PhobosDepth2.LIFT_CELL))
 	lift_up_click.clicked.connect(_on_lift_up)
+	NearUse.offer(lift_up_click, "Go up", "ride the lift up to Station deck 1", _in_reach.bind(PhobosDepth2.cell_to_world(PhobosDepth2.LIFT_CELL)))
 	_build_finds(day)
 
 
@@ -235,6 +236,7 @@ func _build_finds(day: int) -> void:
 		group.add_child(prop)
 		var click: Clickable = PhobosDeep.find_click(fid, kind, at)
 		click.clicked.connect(_on_find_clicked.bind(at, find, day))
+		NearUse.offer(click, "Take", PhobosDeep.find_do(kind), _find_near.bind(find["cell"]))
 		group.add_child(click)
 		find_nodes.append(prop)
 		find_clicks.append(click)
@@ -481,12 +483,17 @@ func _build_hud() -> void:
 	ui.add_child(_hint)
 	PhoneZoom.over_world(_hint)
 	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.SIGNAL_ACTIONS))
+	_near_use = NearUse.join(self, walker, camera, _hint, func() -> bool: return _leaving)
 
 
 # --- Use ------------------------------------------------------------------------
 
+func _in_reach(at: Vector3) -> bool:
+	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= PhobosDepth2.REACH_M
+
+
 func _near(at: Vector3) -> bool:
-	if Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= PhobosDepth2.REACH_M:
+	if _in_reach(at):
 		return true
 	_toast(PhobosDepth2.TOO_FAR_TEXT)
 	return false
@@ -499,6 +506,10 @@ func _on_lift_up() -> void:
 	_leaving = true
 	PhobosDeep.arrive_at_lift = true
 	_swap_to(PhobosDeep.SCENE_PATH)
+
+
+func _find_near(cell: Vector2i) -> bool:
+	return PhobosDeep.find_in_reach(layout_data, cell, walker.global_position)
 
 
 func _on_find_clicked(_at: Vector3, find: Dictionary, layout_day: int) -> void:

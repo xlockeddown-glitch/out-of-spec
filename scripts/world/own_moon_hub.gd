@@ -38,6 +38,7 @@ var flag_click: Clickable
 var pebble: OwnMoonPebble
 var pebble_click: Clickable
 var mouse: MoonMouse
+var seesaw: MoonSeesaw
 var _flag_sign: Label3D
 var _rock: String = ""
 var _places: Dictionary[String, Vector3] = {}
@@ -255,11 +256,18 @@ func _build_hud() -> void:
 		words.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	mouse = MoonMouse.new(self, "moon_mouse", _spots()["Mouse"])
 	mouse.settle(Vector3(1.5, 1.7, 1.5))
+	seesaw = MoonSeesaw.add(self, _spots()["Seesaw"])
 
 
 func _nearby_pick() -> Clickable:
-	var pick := mouse.pick() if mouse != null else null
+	var pick := seesaw.pick() if seesaw != null else null
+	if pick == null and mouse != null:
+		pick = mouse.pick()
 	return pick if pick != null else super()
+
+
+func _only_pick() -> Clickable:
+	return mouse.pick() if mouse != null and mouse.stage == MoonMouse.Stage.PLAY else null
 
 
 ## The ground has no inside to be in: whoever a slow frame or a friend's landing put under it is on it again.
