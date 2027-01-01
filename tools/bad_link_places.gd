@@ -4,7 +4,7 @@ extends "res://tools/bad_link_scenes.gd"
 
 const OPEN_DAY: float = 75.4
 ## Spots that lead out of the place. The scenes use the doors themselves.
-const WAYS_OUT: String = "(?i)hatch|ladder|go home|go back|go out|way out|outside|leave|shuttle|elevator|recovery flight|down the|stairs|turn in for the night|press e\\.$"
+const WAYS_OUT: String = "(?i)hatch|ladder|go home|go back|back to farm|airlock|go out|way out|outside|leave|shuttle|elevator|recovery flight|down the|stairs|turn in for the night|press e\\.$"
 ## Buttons that shut a page, or that end the game.
 const SHUTS: String = "(?i)^(close|done|back|leave|cancel|not now|stop|ok|×|x|quit.*|save.*)( \\(.*\\))?$"
 const WAITS: String = "No answer|no answer|[Ww]aiting for|Asking|One moment|didn.t answer"
@@ -64,10 +64,11 @@ func _fill() -> void:
 
 
 ## Four rubies and the practice to work them and to smith.
+## No two stones are alike in the game, so each player's have a day of their own.
 func kit(who: String) -> void:
 	GameState.gem_state[who] = {"missed": 0, "stones": []}
 	for i: int in 4:
-		GameState.gem_state[who]["stones"].append({"gem": "ruby", "carat_tenths": 24 + i, "clarity": 500, "place": "mine_crawl", "day": 0})
+		GameState.gem_state[who]["stones"].append({"gem": "ruby", "carat_tenths": 24 + i, "clarity": 500, "place": "mine_crawl", "day": GameState.gem_state.size()})
 	GameState.player_skill_xp.get_or_add(who, {})["smithing"] = GameState.xp_for_level(20)
 	GameState.gem_pouch_changed.emit()
 	GameState.skill_xp_changed.emit(who, "smithing")
@@ -758,15 +759,17 @@ func scene_midnight() -> void:
 		var opened: Variant = await there("open_spot", [key])
 		if not opened is Array or opened.is_empty():
 			continue
-		# Real midnight is three quarters into the game's day; the day's number changes at 06:00.
+		# Midnight is three quarters into the game's day. With two players the morning waits for the
+		# last one to go to bed, so then both are put there, as the crew does at 02:00.
 		var day: int = GameClock.get_day_index()
 		GameClock.elapsed_days = float(day) - 0.25 - 0.0005
 		await _clock_at(float(day) - 0.25)
 		_report("friend", "00:00 with %s open" % [opened], await there_long("finish_pages"))
 		opened = await there("open_spot", [key])
-		GameClock.elapsed_days = float(day) - 0.0005
+		for who: String in [friend, GameState.local_player_id]:
+			CoopBeds.recall_to_bed(who)
 		await _clock_at(float(day))
-		_report("friend", "06:00 with %s open" % [opened], await there_long("finish_pages"))
+		_report("friend", "the new day with %s open" % [opened], await there_long("finish_pages"))
 		say("  day before, then host, friend", [day, GameClock.get_day_index(), (await there("how"))["day"]])
 		await compare("after the night at " + key)
 	await _both_out()
