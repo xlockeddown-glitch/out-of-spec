@@ -6,10 +6,17 @@ extends Node3D
 
 signal inspected(text: String)
 
-## Which way from the spot they stand, the first one with room. In front of it is best, where they don't cover it.
-const SIDES: Array[Vector2] = [Vector2(0.8, 0.6), Vector2(-0.8, 0.6), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1),
-	Vector2(0.7, -0.7), Vector2(-0.7, -0.7), Vector2(0, -1)]
-const NEAR_TURN: float = 0.45
+## Toward the camera on the ground.
+const FRONT := Vector2(0.7071, 0.7071)
+## Which way from the spot they stand, the first one with room. To the left or right on the screen is best,
+## a little in front, where neither hides the other. Right in front of the spot comes last.
+const SIDES: Array[Vector2] = [Vector2(0.94, -0.34), Vector2(-0.34, 0.94), Vector2(0.71, -0.71), Vector2(-0.71, 0.71),
+	Vector2(0, -1), Vector2(-1, 0), Vector2(-0.71, -0.71), Vector2(1, 0), Vector2(0, 1), Vector2(0.71, 0.71)]
+## The width of a person, and how far in front of them something tall would hide them.
+const BODY_M: float = 0.45
+const HIDDEN_M: Array[float] = [1.2, 2.4]
+## How much of the way from the camera toward the spot they turn.
+const TURN: float = 0.3
 
 var now: Dictionary = {}
 var guest: SetsParty.Guest
@@ -58,7 +65,7 @@ func _arrive() -> void:
 	var stand: Vector2 = spot_by(GameState, at)
 	position = ForageView._ground(stand)
 	var figure := NpcFigure.make(now.who)
-	figure.rotation.y = signf(at.x - stand.x) * NEAR_TURN
+	figure.rotation.y = lerp_angle(ChancePerson.REST, atan2(stand.x - at.x, stand.y - at.y), TURN)
 	add_child(figure)
 	# The prompt says who it is.
 	for extra: NodePath in [^"MoodIcon", ^"NameTag"]:
@@ -81,10 +88,14 @@ func _arrive() -> void:
 	add_child(guest)
 
 
-## Where the visitor of the spot at `at` stands.
+## Where the visitor of the spot at `at` stands. Best with nothing in front of them, else with room to stand.
 static func spot_by(farm: Node, at: Vector2) -> Vector2:
 	var away: float = ShownFirst.data.stand_m
-	for side: Vector2 in SIDES:
-		if OldShapes.open(farm, at + side * away):
-			return at + side * away
-	return at + SIDES[0] * away
+	var ground := FarmBorders.open_ground(farm.world_seed)
+	var free := func(here: Vector2) -> bool:
+		return OldShapes.open(farm, here) and ground.is_free(here, BODY_M, {Terrain.cell_at(here): true}) and Terrain.water_depth_m(here, true) <= 0.0
+	var room: Array = SIDES.map(func(side: Vector2) -> Vector2: return at + side.normalized() * away).filter(free)
+	for here: Vector2 in room:
+		if HIDDEN_M.all(func(far: float) -> bool: return free.call(here + FRONT * far)):
+			return here
+	return at + SIDES[0].normalized() * away if room.is_empty() else room[0]

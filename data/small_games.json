@@ -13,7 +13,7 @@
     {
       "id": "noors_boat", "who": "noor", "from_day": 4, "kinds": ["puff_boats"],
       "before": {"puff_boats": "My brother and I used to race boats like this one, and he always splashed me. Puff it along and steer it to the flag. I'd do it myself, but my teeth are chattering."},
-      "after": "You got it to the flag! My brother would have tipped it over by now. More little boats will turn up on your river, so keep an eye out for them."
+      "after": "You got it to the flag! My brother would have tipped it over by now. More little boats will turn up on the water near your farm, so keep an eye out for them."
     },
     {
       "id": "imogens_laundry", "who": "imogen", "from_day": 6, "kinds": ["wash_lines"],

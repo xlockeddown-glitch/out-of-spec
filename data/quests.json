@@ -3308,11 +3308,11 @@
     {
       "id": "noors_boat", "kind": "story", "giver": "noor", "title": "A Boat for Noor", "scope": "farm", "side": true, "queue": false,
       "offer": {"when": "game_visit", "visit": "noors_boat"},
-      "offer_line": "It's Noor Haddad. There's a little boat on your river and nobody is sailing it. Do you want to see how it works?",
+      "offer_line": "It's Noor Haddad. There's a little boat on the water near your farm and nobody is sailing it. Do you want to see how it works?",
       "steps": [
-        {"id": "sail", "text": "Puff Noor's little boat along the river to the flag.", "check": "game_known", "game": "puff_boats"}
+        {"id": "sail", "text": "Puff Noor's little boat across the water to the flag.", "check": "game_known", "game": "puff_boats"}
       ],
-      "rewards": {"credits": 25, "lab_xp": 25, "phone": "I told my brother how well you sailed, and now he wants a race. More little boats will turn up on your river, so you can practice."}
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "I told my brother how well you sailed, and now he wants a race. More little boats will turn up on the water near your farm, so you can practice."}
     },
     {
       "id": "imogens_laundry", "kind": "story", "giver": "imogen", "title": "Everything Has Paint on It", "scope": "farm", "side": true, "queue": false,
