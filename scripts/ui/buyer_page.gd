@@ -228,7 +228,7 @@ func _show_orders(id: String, page: int = 0) -> void:
 
 
 func _order_rows(who: String, place: Dictionary) -> void:
-	var board := GemOrders.board(GameState.world_seed, _day)
+	var board := GemOrders.board_for(GameState, _day)
 	var fallback := _orders_tab if is_instance_valid(_orders_tab) else _close
 	var selected: Dictionary = {}
 	for order: Dictionary in board:

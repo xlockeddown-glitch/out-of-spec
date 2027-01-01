@@ -1121,7 +1121,7 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 				farm.gem_state[GUEST] = {"stones": [{"gem": "ruby", "carat_tenths": 30, "clarity": 500, "place": "mine_crawl", "day": 3}]}
 				args = ["diner", 0, Gems.stamp(Gems.pouch(farm, GUEST)[0])]
 			elif action == &"fill_gem_order":
-				var order: Dictionary = GemOrders.board(farm.world_seed, GameClock.get_day_index())[0]
+				var order: Dictionary = GemOrders.board_for(farm, GameClock.get_day_index())[0]
 				var stone := (preload("res://tests/test_gem_orders.gd") as GDScript).stone(order.gem) as Dictionary
 				farm.gem_state[GUEST] = {"stones": [stone]}
 				args = ["diner", order.id, Gems.stamp(stone)]

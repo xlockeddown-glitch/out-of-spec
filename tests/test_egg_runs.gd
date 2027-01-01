@@ -76,6 +76,7 @@ func _ground_before_circus() -> String:
 	SurveyNails._fixed = {}
 	SurveyNails._last = []
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var counts := [Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO]
 	var first := {}
 	# Every seed takes 13 minutes, so the gate sweeps one with the main points, one with a spare and the far seed.
@@ -365,6 +366,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 1]}}
 	GameState.egg_runs = book
@@ -398,6 +400,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.egg_runs.done:
 		return "Forgotten friend kept an egg."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.egg_runs.is_empty() else "Eggs carried across farms."
 
 func test_rules() -> String:
@@ -466,6 +469,7 @@ func test_friend_at_finished_nest() -> String:
 	var reduced := GameSettings.reduced_effects()
 	GameSettings.set_reduced_effects(false)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true
@@ -512,6 +516,7 @@ func test_arrows() -> String:
 	var mode := MinigameSettings.mode()
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true
@@ -572,6 +577,7 @@ func test_panel() -> String:
 	var old := [MinigameSettings.mode(), GameSettings.reduced_effects(), GameSettings.text_size(), GameSettings.sound_volume()]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true
@@ -894,6 +900,7 @@ func test_nest_prompts_on_eight_sides() -> String:
 	var saved := world._saved()
 	var paused := GameClock.paused
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)

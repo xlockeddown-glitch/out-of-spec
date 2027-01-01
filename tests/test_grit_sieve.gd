@@ -285,6 +285,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 3]}}
 	GameState.grit_sieve = book
@@ -320,6 +321,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.grit_sieve.done or not GameState._grit_turns.is_empty() or not GameState._grit_answers.is_empty():
 		return "Forgotten friend kept a turn."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.grit_sieve.is_empty() else "Carried finds across farms."
 
 func test_panel() -> String:
@@ -331,6 +333,7 @@ func test_panel() -> String:
 	var old := [MinigameSettings.mode(), GameSettings.reduced_effects(), GameSettings.text_size(), GameSettings.sound_volume(),
 		GameClock.paused, GameClock.elapsed_days, RoverController.input_blocked]
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameSettings.set_sound_volume(0)

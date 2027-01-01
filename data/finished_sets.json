@@ -42,7 +42,7 @@
     },
     "mugs": {
       "name": "mug puzzles",
-      "how": "Look for the stands on the farm that say \"Lost mugs\". The rare puzzles with a tiny mug inside a big one don't count for this set.",
+      "how": "Look for the stands on the farm that say \"Lost mugs\". The rare puzzles with a tiny mug inside a big one don't count for this set.", "how_before": "Somebody will visit your farm soon and show you a mug puzzle. After that you can find more of them.",
       "it": "your gold mug",
       "half": "I hear you've solved half of the mug puzzles on my list. That's {have} of {all}! I may borrow a few for my class.",
       "done": "You solved all {all} mug puzzles on my list! I've sent you a gold mug for the sets shelf in your dome.",
