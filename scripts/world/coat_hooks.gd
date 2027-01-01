@@ -143,12 +143,12 @@ static func _ledge(k: RoundKit) -> void:
 	for i: int in 6:
 		var x := -5.1 + i * 1.7
 		var tall := 2.5 + sin(i * 2.3) * 0.18
-		k.box(Vector3(2.0, tall, 0.5), DUSK.lerp(RUST, 0.3 + 0.2 * sin(i * 1.7)), Vector3(x, tall * 0.5 - 0.05, -0.02), lean + Vector3(0, sin(i * 3.1) * 3, 0), 0.22, 0.16)
+		k.box(Vector3(2.0, tall, 0.5), DUSK.lerp(RUST, 0.3 + 0.2 * sin(i * 1.7)), Vector3(x, tall * 0.5 - 0.05, 0.05), lean + Vector3(0, sin(i * 3.1) * 3, 0), 0.22, 0.16)
 	for i: int in 3:
 		var path: Array[Vector3] = []
 		for j: int in 12:
 			var x := -5.9 + j * 0.87
-			path.append(Vector3(x, _ledge_top(x) + 0.5 + i * 0.52 + sin(j * 0.9 + i * 2.0) * 0.025, 0.2))
+			path.append(Vector3(x, _ledge_top(x) + 0.5 + i * 0.52 + sin(j * 0.9 + i * 2.0) * 0.025, 0.26))
 		k.tube(path, [0.1, 0.07, 0.085][i], [CLAY, WARM, CLAY][i], 8)
 	for i: int in 8:
 		var x := -5.1 + i * 1.21

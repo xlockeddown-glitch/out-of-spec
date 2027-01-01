@@ -276,7 +276,7 @@ static func card(row: Dictionary, friends: bool = false) -> Dictionary:
 			page.choices = {TAP: line("tap"), CHECK: line("screw")}
 		"level":
 			page.action = &"side_choose"
-			page.lines = [line("straight"), line("ask_pick")]
+			page.lines = [line("ask_pick")]
 			for pick: String in PICKS:
 				page.choices[pick] = line(pick)
 		"hung":

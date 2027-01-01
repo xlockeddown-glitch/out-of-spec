@@ -41,7 +41,7 @@ static func _choose(world: int, day: int, slot: int) -> Vector3:
 					return at
 		return Vector3.INF
 	if zone == ZoneDepth.ZONE:
-		for cell: Vector2i in LavaHub.SPOTS.values() + [LavaCrawl.HUB_HATCH_CELL, LavaHub.RACK_CELL, LavaHub.BOARD_CELL] + ElevenHooksQuest.CELLS:
+		for cell: Vector2i in LavaHub.SPOTS.values() + [LavaCrawl.HUB_HATCH_CELL, LavaHub.RACK_CELL, LavaHub.BOARD_CELL]:
 			avoid.append(TunnelRock.at_in(grid, cell))
 	else:
 		avoid.append(TunnelRock.at_in(grid, VallesCrawl.HUB_HATCH_CELL))
