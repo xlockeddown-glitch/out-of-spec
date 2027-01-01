@@ -1,7 +1,7 @@
 class_name LabDome
 extends RefCounted
 ## Where the lab dome stands on the farm and how big it is (slice 1239). scenes/main_farm.tscn draws it:
-## tests/test_lab_dome.gd checks that the two agree.
+## tests/test_bigger_dome.gd checks that the two agree.
 
 ## How much bigger it is than the one the farm opened with.
 const SCALE: float = 1.3
