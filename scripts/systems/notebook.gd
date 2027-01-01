@@ -138,6 +138,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
 				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _shapes(farm), _snow(farm, player), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
+				_section("PHOBOS STATION", YOURS, _small_finds(farm, Shuttle.PHOBOS, player)), _section("DEIMOS OUTPOST", YOURS, _small_finds(farm, Shuttle.DEIMOS, player)),
 				_section("BELT OUTPOST", YOURS, belt), _section("FROSTLINE BASE", YOURS, _small_finds(farm, Shuttle.OUTER_MOONS, player)),
 				_section("HULLABALOO", YOURS, _small_finds(farm, Shuttle.HULLABALOO, player)),
 				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player)),

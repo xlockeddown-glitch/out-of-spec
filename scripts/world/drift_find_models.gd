@@ -38,9 +38,9 @@ static func find(parent: Node3D, kind: String) -> Node3D:
 
 
 ## The middle of box `index` of the rack: the top row from left to right, then the one below.
-static func box_at(index: int) -> Vector3:
+static func box_at(index: int, columns: int = 5) -> Vector3:
 	@warning_ignore("integer_division")
-	return Vector3((index % 5 - 2) * BOX_WIDE, ROWS_AT[index / 5] - 0.02, 0.08)
+	return Vector3((index % columns - (columns - 1) * 0.5) * BOX_WIDE, ROWS_AT[index / columns] - 0.02, 0.08)
 
 
 ## A burst of dust.
@@ -236,22 +236,28 @@ static func rack(kit: RoundKit) -> void:
 	stand(kit, Color("#f0b24a"), Color("#e8604c"))
 
 
-## Ten boxes on legs under a little roof.
-static func stand(kit: RoundKit, frame: Color, roof: Color) -> void:
+## Two rows of `columns` boxes on legs under a little roof.
+static func stand(kit: RoundKit, frame: Color, roof: Color, columns: int = 5) -> void:
 	var inside := Color("#4d5f86")
 	var board := Color("#f7e7c8")
+	var half := rack_wide(columns) * 0.5
 	for s: int in [-1, 1]:
-		kit.rod(Vector3(s * 1.35, 0.05, 0.16), Vector3(s * 1.35, 0.55, 0.1), 0.07, frame.darkened(0.2))
-		kit.rod(Vector3(s * 1.35, 0.05, -0.2), Vector3(s * 1.35, 0.55, -0.1), 0.07, frame.darkened(0.2))
-		kit.ball(Vector3(0.2, 0.1, 0.56), frame.darkened(0.3), Vector3(s * 1.35, 0.06, -0.02), Vector3.ZERO, 10)
-	kit.box(Vector3(3.06, 1.44, 0.12), inside, Vector3(0, 1.17, -0.17), Vector3.ZERO, 0.04, 0.04)
+		var leg := s * (half - 0.2)
+		kit.rod(Vector3(leg, 0.05, 0.16), Vector3(leg, 0.55, 0.1), 0.07, frame.darkened(0.2))
+		kit.rod(Vector3(leg, 0.05, -0.2), Vector3(leg, 0.55, -0.1), 0.07, frame.darkened(0.2))
+		kit.ball(Vector3(0.2, 0.1, 0.56), frame.darkened(0.3), Vector3(leg, 0.06, -0.02), Vector3.ZERO, 10)
+	kit.box(Vector3(half * 2.0 - 0.04, 1.44, 0.12), inside, Vector3(0, 1.17, -0.17), Vector3.ZERO, 0.04, 0.04)
 	for row: float in [0.5, 1.17, 1.84]:
-		kit.box(Vector3(3.1, 0.085, 0.52), board if row == 1.17 else frame, Vector3(0, row, 0.03), Vector3.ZERO, 0.04, 0.035)
-	for i: int in 6:
-		var x := (i - 2.5) * BOX_WIDE
-		var side := i == 0 or i == 5
+		kit.box(Vector3(half * 2.0, 0.085, 0.52), board if row == 1.17 else frame, Vector3(0, row, 0.03), Vector3.ZERO, 0.04, 0.035)
+	for i: int in columns + 1:
+		var x := (i - columns * 0.5) * BOX_WIDE
+		var side := i == 0 or i == columns
 		kit.box(Vector3(0.11 if side else 0.055, 1.38, 0.52 if side else 0.44), frame if side else board, Vector3(x, 1.17, 0.03 if side else 0.0), Vector3.ZERO, 0.03, 0.03)
 	# A little roof with a rounded edge, and a lamp at each end.
-	kit.box(Vector3(3.34, 0.12, 0.74), roof, Vector3(0, 1.97, 0.04), Vector3.ZERO, 0.06, 0.05)
+	kit.box(Vector3(half * 2.0 + 0.24, 0.12, 0.74), roof, Vector3(0, 1.97, 0.04), Vector3.ZERO, 0.06, 0.05)
 	for s: int in [-1, 1]:
-		kit.ball(Vector3.ONE * 0.16, Color("#fff0a8"), Vector3(s * 1.5, 2.08, 0.2), Vector3.ZERO, 12)
+		kit.ball(Vector3.ONE * 0.16, Color("#fff0a8"), Vector3(s * (half - 0.05), 2.08, 0.2), Vector3.ZERO, 12)
+
+
+static func rack_wide(columns: int) -> float:
+	return columns * BOX_WIDE + 0.2

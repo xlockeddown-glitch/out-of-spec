@@ -67,6 +67,8 @@ var rope_click: Clickable
 var slab_click: Clickable
 var hook_click: Inspectable
 var desk_click: Clickable
+## The day's small finds on Phobos and Deimos (MoonFindField). Null on every other ground that is built on this class.
+var finds: MoonFindField
 
 var _hint: Label
 var _clock: Label
@@ -151,6 +153,10 @@ func _rope_in_reach() -> bool:
 func _nearby_pick() -> Clickable:
 	if _rope_in_reach():
 		return rope_click
+	# A find is only ever within two steps, and the slab within nine, so the find goes first.
+	var find: Clickable = finds.pick() if finds != null else null
+	if find != null:
+		return find
 	if slab_click != null and Clickable.hovered in [null, slab_click] and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and slab_near():
 		return slab_click
@@ -446,8 +452,14 @@ func _add_scatter() -> void:
 		list = list.filter(StrayShelf.away)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
+	# The trail goes round the finds' rack, and the finds lie beside the trail.
+	if MoonFindField.RACKS.has(_moon()):
+		finds = MoonFindField.new(self, _moon())
+		finds.settle()
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
+	if finds != null:
+		finds.scatter()
 
 
 func _build_walker() -> void:
