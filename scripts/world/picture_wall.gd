@@ -22,7 +22,6 @@ const PICTURES: int = 6
 const NEXT_S: float = 0.5
 const HOP_S: float = 0.5
 const PAINT_S: float = 0.3
-static var _meshes: Dictionary[Vector2i, ArrayMesh] = {}
 var _shown: Array[int] = []
 var _bricks: Array[MeshInstance3D] = []
 var _plate: Node3D
@@ -40,9 +39,7 @@ static func build(room: Node3D, scene: WalkAreaScene) -> PictureWall:
 	wall._plate.name = "Plate"
 	wall._plate.position = PRESS + Vector3.UP * 1.02
 	wall.add_child(wall._plate)
-	var art := Art.new()
-	art.press_plate()
-	wall._plate.add_child(BrickRow._part(art, "Screw"))
+	wall._plate.add_child(BrickRow._part("Screw", Art.kept("press_plate", func(art: Art) -> void: art.press_plate(), false)))
 	wall._show(false)
 	GameState.side_changed.connect(wall.refresh)
 	return wall
@@ -67,13 +64,8 @@ static func place(of: Array[int], nth: int) -> Array:
 	return [crate + Vector3((before % 5 - 2) * 0.405, 0.1 + before / 5 * 0.58, 0), -1]
 
 
-static func _mesh(size: int, flat: bool) -> ArrayMesh:
-	var key := Vector2i(size, int(flat))
-	if not _meshes.has(key):
-		var art := Art.new()
-		art.brick(Vector3.ZERO, tint(size), 0.0, BRICK + Vector3(size * MORE, 0, 0))
-		_meshes[key] = art.mesh()
-	return _meshes[key]
+static func _mesh(size: int) -> ArrayMesh:
+	return Art.kept("wall_brick_%d" % size, func(art: Art) -> void: art.brick(Vector3.ZERO, tint(size), 0.0, BRICK + Vector3(size * MORE, 0, 0)), false)
 
 
 func refresh() -> void:
@@ -109,15 +101,13 @@ func _show(moving: bool) -> void:
 func _add(nth: int) -> void:
 	var to: Array = place(_shown, nth)
 	var brick := MeshInstance3D.new()
-	brick.mesh = _mesh(_shown[nth], false)
+	brick.mesh = _mesh(_shown[nth])
 	brick.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	add_child(brick)
 	_bricks.append(brick)
 	if to[1] >= 0:
-		var art := Art.new()
-		art.picture(to[1] % PICTURES)
-		art.trim()
-		var picture := BrickRow._part(art, "Picture")
+		var which: int = to[1] % PICTURES
+		var picture := BrickRow._part("Picture", Art.kept("picture_%d" % which, func(art: Art) -> void: art.picture(which), true))
 		picture.position = Vector3(0, BRICK.y * 0.5, BRICK.z * 0.5 - 0.012)
 		brick.add_child(picture)
 	_settle(nth)
@@ -179,7 +169,11 @@ func _dress(pick: String) -> void:
 	_end = Node3D.new()
 	_end.name = "Kept"
 	add_child(_end)
-	var art := Art.new()
+	_end.add_child(BrickRow._part("Flags", Art.kept("wall_flags", _flags, true)))
+	Props.words(_end, Q.line("sign_" + pick), Vector3(9.0, 1.61, 1.965), Props.INK, 0.0032)
+
+
+static func _flags(art: Art) -> void:
 	var from := Vector3(6.15, 2.02, 1.5)
 	var to := Vector3(11.85, 2.02, 1.5)
 	for post: Vector3 in [from, to]:
@@ -187,9 +181,6 @@ func _dress(pick: String) -> void:
 		art.ball(Vector3.ONE * 0.13, Art.CORAL, post, Vector3.ZERO, 8)
 	art.flags(from, to, 0.06)
 	art.box(Vector3(2.5, 0.24, 0.05), Art.CREAM, Vector3(9.0, 1.61, 1.935), Vector3.ZERO, 0.05)
-	art.trim()
-	_end.add_child(BrickRow._part(art, "Flags"))
-	Props.words(_end, Q.line("sign_" + pick), Vector3(9.0, 1.61, 1.965), Props.INK, 0.0032)
 
 
 # --- What always stands here -----------------------------------------------------------

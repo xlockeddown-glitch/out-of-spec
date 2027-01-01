@@ -16,11 +16,11 @@ const CREDITS: Dictionary = {
 const OFFER_DAYS: Dictionary = {
 	ORIENTATION: 1,
 	AS_FOUND: 2,
-	"masa_sticky_catch": 2,
+	"masa_sticky_catch": 4,
 	STEERING: 3,
 	"masa_silk_in_the_uplink": 3,
 }
-const ORIENTATION_OFFER: String = "Welcome to Pavonis Shelf. BNH's lease calls you 'self-orienting', so start at the farm board. Dr. Lin left your first notices there. - Desk 4, MASA"
+const ORIENTATION_OFFER: String = "Welcome to Pavonis Shelf. We are MASA, the space agency that built this station. Dr. Lin left your first jobs on the farm board. - Desk 4, MASA"
 
 
 func _quest(id: String) -> Dictionary:
@@ -152,6 +152,7 @@ func test_sticky_catch_needs_a_traceable_hygrometer_calibration_then_the_catch()
 func _check_sticky_catch(gs: GameStateScript) -> String:
 	const QUEST: String = "masa_sticky_catch"
 	_lin_first(gs)
+	GameClock.elapsed_days = float(OFFER_DAYS[QUEST] - 1)
 	_offer(gs, QUEST)
 	if gs.quest_state[QUEST]["steps_done"] != []:
 		return "The Sticky Catch must start with no steps done."

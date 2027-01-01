@@ -91,7 +91,7 @@ static func taken_problem(taken: Variant) -> String:
 	var ids: Variant = taken.get("ids")
 	if taken.size() != 2 or not day is int or day < 0 or not ids is Array:
 		return "'belt_finds_taken' is not a day and its taken finds."
-	var valid: Array[String] = []
+	var valid: Array[String] = DriftFinds.all_ids()
 	for depth: int in range(1, MAX_DEPTH + 1):
 		for index: int in FINDS_PER_CLAIM:
 			valid.append(ZoneDepth.find_id(index, depth))

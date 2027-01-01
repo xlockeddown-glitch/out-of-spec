@@ -28,6 +28,8 @@ static var KEYS: Array[String] = [
 	"dados_picture_wall",
 	"mind_the_net",
 	"ten_swings",
+	"stand_up",
+	"gus_learns_to_wait",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -64,6 +66,8 @@ static var RULES: Dictionary = {
 	"dados_picture_wall": preload("res://scripts/quest/picture_wall_quest.gd"),
 	"mind_the_net": preload("res://scripts/quest/mind_the_net_quest.gd"),
 	"ten_swings": preload("res://scripts/quest/ten_swings_quest.gd"),
+	"stand_up": preload("res://scripts/quest/stand_up_quest.gd"),
+	"gus_learns_to_wait": preload("res://scripts/quest/gus_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

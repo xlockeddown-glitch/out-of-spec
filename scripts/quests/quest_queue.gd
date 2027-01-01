@@ -7,7 +7,7 @@ extends RefCounted
 ## Queued: a farm quest that no act of a player opens. It has no gates, its offer is `always`
 ## or `day_at_least`, it closes on nothing, and it answers no other quest (`after`). A quest
 ## may say it itself with "queue": true (Roz calls on a day of her own) or false (the word
-## about the first audit, which must come the evening before). Everything else is never held
+## about the first audit, which must come in time for it). Everything else is never held
 ## back: quests a gate or an act opens, those with a last day, daily asks, players' own.
 ##
 ## A morning offers queued quests in the file's order while there is room (has_room). The

@@ -185,7 +185,7 @@ func _page_problem(page: SideCardUI, bars: bool) -> String:
 	var scale := minf(root.size.x / units.x, root.size.y / units.y)
 	var screen := root.get_visible_rect().grow(0.5)
 	if not screen.encloses(page._shell.panel.get_global_rect()):
-		return "The page is larger than the window."
+		return "The page is larger than the window: panel %s, window %s, screen %s, note '%s'." % [page._shell.panel.get_global_rect(), root.size, units, page._shell.note.text]
 	for stop: Control in page._stops:
 		if stop.size.x * scale < 47.9 or stop.size.y * scale < 47.9:
 			return "'%s' is under 48 px: %s" % [stop.text, stop.size * scale]
