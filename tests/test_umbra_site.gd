@@ -529,8 +529,8 @@ func test_ore_grown_under_the_camp_moves_off_it() -> String:
 	FarmCommands.guest = false
 	var farm: Node = GameStateScript.new()
 	farm.build_registry()
-	farm.set_world_seed(561)
 	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	farm.set_world_seed(561)  # joining the tree draws a seed of its own
 	var under: Vector2i = Terrain.cell_at(UmbraCamp.CENTER)
 	farm.new_pockets.assign([under])
 	var phoned: int = farm.phone_count
