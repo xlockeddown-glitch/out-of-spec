@@ -118,7 +118,7 @@ static func within_grace(left: float, now: float) -> bool:
 
 
 static func cold_out_reply() -> String:
-	return Shuttle.text("moon_cold_out")
+	return Shuttle.text("moon_cold_out") % Shuttle.span_text(Shuttle.number("moon_cold_grace_hours", 1.0))
 
 
 static func dose_out_reply() -> String:

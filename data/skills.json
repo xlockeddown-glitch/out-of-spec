@@ -54,8 +54,8 @@
     { "id": "robotics", "display_name": "Robotics", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 250, "source": "build_robot" }, { "min_level": 1, "xp": 125, "source": "commission_robot" }, { "min_level": 1, "xp": 5, "source": "robot_job" }, { "min_level": 1, "xp": 25, "source": "calibrate_robot" }, { "min_level": 1, "xp": 25, "source": "service_wheels"  }, { "min_level": 1, "xp": 5, "source": "bath_common" }, { "min_level": 1, "xp": 7, "source": "bath_uncommon" }, { "min_level": 1, "xp": 10, "source": "bath_rare" }, { "min_level": 1, "xp": 14, "source": "bath_legendary" } ],
       "description": "Building, commissioning and running the farm's robots and their job cards.",
       "milestones": [
-        { "level": 10, "text": "No new card yet: the CALIBRATE card opens at Robotics 15 (with Calibration 10)." },
-        { "level": 30, "text": "Every robot card is open (WATER at 1, COLLECT SPOOL at 2, CALIBRATE at 15)." },
+        { "level": 10, "text": "No new card yet. The CALIBRATE card opens at Robotics 15, with Calibration 10 and lab level 42." },
+        { "level": 30, "text": "You have the Robotics level for every card. COLLECT SPOOL and CALIBRATE also need a high enough lab level." },
         { "level": 60, "text": "You can run up to 7 robots, if the lab level allows them too." },
         { "level": 99, "text": "You can run up to 11 robots, if the lab level allows them too." } ] },
     { "id": "metrology_theory", "display_name": "Metrology Theory", "scope": "player", "group": "Lab", "training": [
@@ -236,14 +236,14 @@
         { "min_level": 85, "xp": 400, "source": "fish_legend_lava_lamp_leviathan" },
         { "min_level": 90, "xp": 600, "source": "fish_log_complete" },
         { "min_level": 95, "xp": 800, "source": "fish_grand_slam" } ],
-      "description": "Catching what lives in the aquifer's cold water.",
+      "description": "Catching fish in the farm's tank, the river, and pools all over Mars.",
       "milestones": [
         { "level": 10, "text": "You can fish the aquifer pool (from level 3)." },
         { "level": 30, "text": "You can fish the cave pool (from level 12) and the ice hole (from level 22)." },
         { "level": 60, "text": "You can fish the Frost Flats ice hole (from level 35) and the hot basalt pool (from level 50)." },
         { "level": 99, "text": "No fish is above your level, not even the rarest." } ] },
     { "id": "field_ops", "display_name": "Field Ops", "scope": "player", "group": "Field", "training": [ { "min_level": 1, "xp": 1, "source": "survey_nail" }, { "min_level": 1, "xp": 5, "source": "wash_common" }, { "min_level": 1, "xp": 7, "source": "wash_uncommon" }, { "min_level": 1, "xp": 10, "source": "wash_rare" }, { "min_level": 1, "xp": 10, "source": "mine_fissure"  }, { "min_level": 1, "xp": 14, "source": "wash_legendary" } ],
-      "description": "Working out in the zones. You earn it by mining fissures. Driving now handles steering drift.",
+      "description": "Working out in the zones. For steering drift, the game uses your Driving or Field Ops, whichever is higher.",
       "milestones": [
         { "level": 10, "text": "Steering drift −7 %, unless Driving already gives you more." },
         { "level": 30, "text": "Steering drift −14 %, unless Driving already gives you more." },
@@ -1160,7 +1160,7 @@
     { "id": "medium_lab", "level": 20, "opens": "Medium lab" },
     { "id": "shuttle_license", "level": 20, "opens": "The shuttle license: day trips to Phobos", "needs": "an OIRM account", "built": true },
     { "id": "mine_deep", "level": 24, "opens": "Colony Mine depth 4 and below", "needs": "the lift at depth 3 repaired", "built": true },
-    { "id": "robot_1", "level": 25, "opens": "The first robot and its WATER card", "needs": "Robotics and a torque standard" },
+    { "id": "robot_1", "level": 25, "opens": "The first robot and its WATER card", "needs": "Robotics and a standard for each of its four sensors" },
     { "id": "deimos_hub", "level": 26, "opens": "Deimos hub (warning below this level)", "needs": "the shuttle license", "built": true },
     { "id": "board_4_jobs", "level": 28, "opens": "A fourth job on the board", "built": true },
     { "id": "collect_spool_card", "level": 30, "opens": "COLLECT SPOOL cards", "needs": "Robotics" },

@@ -160,7 +160,7 @@
 		"row": "{place}   ·   {source}   ·   down {down} s   ·   up {up} s   ·   clock {offset} s",
 		"phone": "phone",
 		"accepted": "Goodness. That's fast enough to lose a hat.",
-		"width": "At camp, the two times were {time} s apart. Multiply that by your speed. How wide was the shadow?",
+		"width": "At camp, the two times were {time} s apart. Multiply that by your speed. How far across was the shadow where it passed over camp?",
 		"speed_unit": "km/s",
 		"width_unit": "km",
 		"out": "One of the meters is still out in a field, dear.",
