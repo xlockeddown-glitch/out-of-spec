@@ -135,7 +135,7 @@ func target() -> Dictionary:
 	var stage: String = WasherQuest.row_of(GameState).stage
 	if stage == "" or ClaimCase.foot_of(GameState, GameState.local_player_id).distance_to(WasherQuest.FRONT) > WasherQuest.REACH_M:
 		return {}
-	return {"at": big.position + Vector3.UP * 1.3, "verb": WasherQuest.line("verb_" + (stage if stage in WasherQuest.BY_HAND else "look")), "action": &"interact", "tryout": -1,
+	return {"at": big.position + Vector3.UP * 1.3, "verb": WasherQuest.line("verb_" + stage if stage in WasherQuest.BY_HAND else "verb_look"), "action": &"interact", "tryout": -1,
 		"washer": WasherQuest.STEPS[stage][0] if stage in WasherQuest.BY_HAND else ""}
 
 
