@@ -20,10 +20,13 @@ func test_pocket_default() -> String:
 func _with_watch(body: Callable) -> String:
 	return await Small.new()._own(func() -> String:
 		GameSettings.set_reduced_effects(true)
+		var day: float = GameClock.elapsed_days
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 9.0)  # steering is on the watch from the first days on
 		var hud: FieldPhoneHUD = Small.Phone.instantiate()
 		tree.root.add_child(hud)
 		var result: Variant = await body.call(hud)
 		hud.free()
+		GameClock.elapsed_days = day
 		return result if result is String else "Watch check stopped.")
 
 

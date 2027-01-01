@@ -219,7 +219,7 @@ func _has_point(at: Vector2) -> bool:
 func _get_tooltip(at: Vector2) -> String:
 	var slot: int = _slot_at(at)
 	if slot == Tool.SEEDS:
-		var bag: String = "%s, %s prepaid" % [GameState.crop_name(_crop), SP811.integer(_count)]
+		var bag: String = "%s. %s" % [GameState.crop_name(_crop), FarmTools.seed_price_line(_crop)]
 		return bag + ("\n" + _off[slot] if _off.has(slot) else "")
 	return _off.get(slot, "")
 

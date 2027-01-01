@@ -1,6 +1,6 @@
 class_name CircusTankRoom
 extends Node3D
-## Inside the circus tank (slices 1030 to 1033). Draws the room, and shows each new try to everybody in it:
+## Inside the circus tank (slices 1030 to 1034). Draws the room, and shows each new try to everybody in it:
 ## the saved book says which tries were watched, and CatchAct says what each one looks like.
 ## The act itself is only a picture. It ends or is skipped without changing anything.
 
@@ -26,6 +26,15 @@ const WATCH_HEIGHT_M: float = 11.5
 ## "Stand Up" needs more of the room in view: the winch's wheel is high up.
 const ROPE_AT := Vector3(0, 5.0, -1.0)
 const ROPE_HEIGHT_M: float = 14.0
+## The lanterns hang further back and higher up. This leaves the floor in view, too.
+const LANTERNS_AT := Vector3(0, 5.15, -2.0)
+const LANTERNS_HEIGHT_M: float = 13.0
+## On a phone the keys take more of the screen, so there the view shows more above the lanterns.
+const LANTERNS_PHONE_AT := Vector3(0, 5.7, -2.0)
+const LANTERNS_PHONE_HEIGHT_M: float = 14.6
+## Where the rope for a lantern leaves the winch, and how high the player holds its end.
+const PULLED_FROM_M: float = 0.95
+const PULLED_TO_M: float = 0.75
 ## How fast the winch moves the bag.
 const ROPE_M_S: float = 1.5
 const TURN_S: float = 0.7
@@ -38,12 +47,17 @@ var view: IsoCamera
 var _scene: WalkAreaScene
 var _zaza: NpcFigure
 var drummer := GusAtDrum.new()
+var lanterns := LanternRow.new()
+## The rope between the winch and the player who cuts one for a lantern.
+var _pulled: Node3D
 var _east: Array[Node3D] = []
 var _time: float = 0.0
 var _found: int = 0
 var _was: String = ""
 ## What was last seen of Gus's quest: its stage and what is written down.
 var _gus_was: Array = ["", 0.0]
+## What was last seen of the lanterns' quest, as in _seen_lanterns.
+var _lanterns_was: Array = ["", 0, 0]
 ## What is still to be shown, one after the other: [the tries, what follows them]. See _go_on.
 var _waiting: Array[Array] = []
 var _then := Callable()
@@ -59,6 +73,8 @@ var _since: Dictionary[String, float] = {}
 var _rope_m: float = 0.0
 ## Where the test bag is in its swing, in radians. It goes on evenly while the rope gets shorter or longer.
 var _bag_turn: float = 0.0
+## When Bruno stopped swinging for somebody's watch because of the lanterns. He comes to rest, too.
+var _bruno_rests: float = -INF
 var _view_at: Vector3 = WATCH_AT
 var _view_height_m: float = WATCH_HEIGHT_M
 
@@ -175,6 +191,9 @@ func _furnish() -> void:
 		add_child(light)
 	add_child(stage)
 	stage.cast()
+	add_child(lanterns)
+	_pulled = RoundKit.node(self, "PulledRope", "lantern_rope", LanternRow._draw_rope)
+	_pulled.visible = false
 	_zaza = NpcFigure.make("zaza", true)
 	_zaza.name = "FloorZaza"
 	add_child(_zaza)
@@ -235,6 +254,7 @@ func _forget() -> void:
 	_put_away()
 	_drop_view()
 	_since.clear()
+	_bruno_rests = -INF
 	for who: String in _swingers():
 		_since[who] = _time - WARM_S
 	_rope_m = _rope_set_m()
@@ -246,12 +266,17 @@ func _forget() -> void:
 	_gus_was = [_gus().stage, _gus().value]
 	_beat_at = INF
 	_gus_comes()
+	_lanterns_was = _seen_lanterns()
+	lanterns.still()
+	_hang_lanterns()
+	_join_lanterns()
 
 
 ## A new try, or the bag, is shown to everybody here. Whoever asked gets the page back afterwards.
 ## A friend who is watching or reading something finishes that first.
 func _changed() -> void:
 	_gus_changed()
+	_lanterns_changed()
 	var row: Dictionary = _row()
 	var shows: Array[int] = []
 	if _was == "asked" and row.stage == "dropped":
@@ -297,6 +322,133 @@ func _gus_changed() -> void:
 			_scene._toast(GusWaitsQuest.line("have_her")))
 
 
+func _lantern_row() -> Dictionary:
+	return GameState.side_state[FifteenSwingsQuest.ID]
+
+
+func _about_lanterns() -> bool:
+	return FifteenSwingsQuest.offered(GameState)
+
+
+## [stage, how often they were let go, the signs Gus has]. The count only matters while it can change.
+func _seen_lanterns() -> Array:
+	var row: Dictionary = _lantern_row()
+	var times: int = 0
+	if row.stage in FifteenSwingsQuest.SIGNING:
+		times = int(row.value) if row.stage == "all" else int(row.value) % FifteenSwingsQuest.TIMES
+	return [row.stage, times, FifteenSwingsQuest.given(row)]
+
+
+func _hang_lanterns() -> void:
+	var row: Dictionary = _lantern_row()
+	lanterns.hang(FifteenSwingsQuest.hung(row))
+	var goes: bool = row.stage in FifteenSwingsQuest.SIGNING or (row.stage == "cut" and FifteenSwingsQuest.next_cut(row) == 0)
+	var words: String = CircusTank.line("pole")
+	if goes:
+		words = FifteenSwingsQuest.line("pole")
+	elif row.stage == "swing":
+		words = FifteenSwingsQuest.line("pole_talk")
+	_scene._interactions["circus:pole"][1].hint = "[%s] %s" % [Controls.prompt(&"interact"), words]
+
+
+## Everybody in the tank sees the lanterns go, and hears Gus when a friend gives him a sign.
+func _lanterns_changed() -> void:
+	var was: Array = _lanterns_was
+	var now: Array = _seen_lanterns()
+	if now == was:
+		_hang_lanterns()  # A rope may have been cut.
+		return
+	_lanterns_was = now
+	var row: Dictionary = _lantern_row()
+	var mine: bool = row.by == GameState.local_player_id
+	if now[0] != was[0] and now[0] != "why":
+		lanterns.still()
+	_hang_lanterns()
+	var lets_go: bool = (was[0] == "cut" and now[0] == "swing") or (now[0] == was[0] and now[1] != was[1])
+	if lets_go:
+		_let_lanterns_go()
+		if now[0] == "swing" and mine:
+			_close_page(FifteenSwingsQuest.ID)
+			_put_away()
+			_then = _hold_lanterns
+		elif not mine and not watch is LanternWatch:
+			_scene._toast(FifteenSwingsQuest.line("friends"))
+	elif not mine and (now[0] == "why" or now[2] != was[2]) and lanterns.running():
+		gus_hits()
+
+
+func _let_lanterns_go() -> void:
+	var run: Vector2 = FifteenSwingsQuest.run_of(_lantern_row())
+	lanterns.go(run.x, run.y, _lantern_row().stage == "swing")
+
+
+## Whoever comes in while the lanterns swing sees them where they are by now, and can help with the rest.
+func _join_lanterns() -> void:
+	var now_s: float = FifteenSwingsQuest.under_way_s(_lantern_row()) - LanternRow.HELD_S
+	if now_s < INF:
+		_let_lanterns_go()
+		lanterns.time_s = now_s
+		# Since then Gus may have got signs, and the run would begin later now.
+		lanterns.begins_s = minf(lanterns.begins_s, now_s)
+
+
+## Lets the three lanterns go at the pole.
+func _start_lanterns() -> void:
+	var answer: Variant = await FarmCommands.request(&"side_step", [FifteenSwingsQuest.ID, "play"])
+	if is_inside_tree() and not (answer as Dictionary).get("ok", false):
+		_scene._toast(WellUI.said_by(answer))
+
+
+func _hold_lanterns() -> void:
+	_hold(LanternWatch.new(), false)
+	_view_at = LANTERNS_PHONE_AT if PhoneZoom.is_small() else LANTERNS_AT
+	_view_height_m = LANTERNS_PHONE_HEIGHT_M if PhoneZoom.is_small() else LANTERNS_HEIGHT_M
+
+
+## The page of the lanterns' quest. While three of them swing, there is more to see above than on it.
+func open_lanterns() -> void:
+	if not is_inside_tree():
+		return
+	if _lantern_row().stage == "swing" and lanterns.running():
+		_hold_lanterns()
+	else:
+		SideCardUI.open_for(_scene, FifteenSwingsQuest.ID, lantern_page)
+
+
+func lantern_page(row: Dictionary) -> Dictionary:
+	var out: Dictionary = FifteenSwingsQuest.card(row)
+	out.extra = {}
+	if row.stage == "swing":
+		out.extra[FifteenSwingsQuest.line("see_again")] = func(card: SideCardUI) -> void:
+			card.queue_free()
+			_let_lanterns_go()
+			_then = _hold_lanterns
+	elif row.stage in FifteenSwingsQuest.SIGNING:
+		out.extra[FifteenSwingsQuest.line("pole")] = func(card: SideCardUI) -> void:
+			card.queue_free()
+			_then = _hold_lanterns
+	return out
+
+
+func tell(text: String) -> void:
+	_scene._toast(text)
+
+
+## How much rope is between the winch and the player.
+func pulled_m() -> float:
+	var to: Vector3 = _scene.walker.position - CatchStage.WINCH
+	return Vector2(to.x, to.z).length()
+
+
+func _pull_rope() -> void:
+	_pulled.visible = watch is RopeCutWatch
+	if not _pulled.visible:
+		return
+	_pulled.position = CatchStage.WINCH + Vector3.UP * PULLED_FROM_M
+	var to: Vector3 = _scene.walker.position + Vector3.UP * PULLED_TO_M - _pulled.position
+	_pulled.basis = Basis(Quaternion(Vector3.DOWN, to.normalized())) * Basis.from_scale(Vector3(1.6, maxf(to.length(), 0.05), 1.6))
+
+
 func _close_page(quest: String = MindTheNetQuest.ID) -> void:
 	for page: Node in _scene.find_children("*", "SideCardUI", false, false):
 		if (page as SideCardUI).quest == quest:
@@ -323,6 +475,8 @@ func use(spot: String) -> void:
 			_scene._toast(CircusTank.line("drum_idle"))
 		return
 	_put_away()
+	if spot == "pole" and _use_lanterns():
+		return
 	var at: String = MindTheNetQuest.stage(GameState)
 	if spot == "pole" and at not in ["asked", "dropped"]:
 		_scene._toast(MindTheNetQuest.worded(CircusTank.line("pole_idle")))
@@ -332,12 +486,28 @@ func use(spot: String) -> void:
 		open()
 
 
+## The pole lets the lanterns go, once there are any. Says whether it did anything.
+func _use_lanterns() -> bool:
+	var row: Dictionary = _lantern_row()
+	if row.stage == "all":
+		_then = _hold_lanterns
+	elif row.stage == "cut" and FifteenSwingsQuest.next_cut(row) == 0:
+		_start_lanterns()
+	elif row.stage in ["swing", "done"]:
+		open_lanterns()
+	else:
+		return false
+	return true
+
+
 func _use_winch() -> void:
 	var row: Dictionary = GameState.side_state[StandUpQuest.ID]
-	if watch is RopeWatch:
+	if watch is RopeWatch or watch is RopeCutWatch:
 		return
 	_put_away()
-	if _gus().stage == "cut":
+	if FifteenSwingsQuest.next_cut(_lantern_row()) != 0:
+		_then = _hold_cutter
+	elif _gus().stage == "cut":
 		_then = _hold_gus
 	elif row.stage in StandUpQuest.LOOSE:
 		_then = _hold_watch.bind(true)
@@ -351,7 +521,9 @@ func _use_winch() -> void:
 func open(after: int = BAG_TRY) -> void:
 	if not is_inside_tree():
 		return
-	if _about_gus():
+	if _about_lanterns():
+		open_lanterns()
+	elif _about_gus():
 		open_gus()
 	elif StandUpQuest.stage(GameState) != "" or StandUpQuest.offered(GameState):
 		SideCardUI.open_for(_scene, StandUpQuest.ID, stand_page)
@@ -438,6 +610,10 @@ func _hold_watch(rope: bool = false) -> void:
 	_hold(RopeWatch.new() if rope else SwingWatch.new(), rope)
 
 
+func _hold_cutter() -> void:
+	_hold(RopeCutWatch.new(), false)
+
+
 ## `high` shows the winch's wheel as well.
 func _hold(new_watch: SwingWatch, high: bool) -> void:
 	watch = new_watch
@@ -500,6 +676,8 @@ func _drop_view() -> void:
 func _swingers() -> Array[String]:
 	if watch != null and watch.quest() == TenSwingsQuest.ID:
 		return TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
+	if _lanterns_only():
+		return []  # Everybody is looking at the lanterns.
 	if watch is GusWatch or (_about_gus() and _gus().stage in ["asked", "why", "choose", "beat"]):
 		return ["bruno"]
 	if _gus().stage == "cut":
@@ -510,6 +688,11 @@ func _swingers() -> Array[String]:
 	if row.stage in ["rope", "rule", "dream", "told"] or (row.stage == "done" and watch is RopeWatch):
 		return ["bag"]
 	return TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
+
+
+## Whether nobody swings because of the lanterns. Whoever times the bag or Bruno goes on seeing them.
+func _lanterns_only() -> bool:
+	return watch is LanternWatch or (_about_lanterns() and not watch is RopeWatch and not watch is GusWatch)
 
 
 func _rope_set_m() -> float:
@@ -544,10 +727,15 @@ func _angles() -> Dictionary[String, float]:
 	for who: String in _since.keys():
 		if who not in now:
 			_since.erase(who)
+			if who == "bruno":
+				_bruno_rests = _time
 	for who: String in now:
 		if not _since.has(who):
 			_since[who] = _time
 		out[who] = deg_to_rad(TenSwingsQuest.tune().gentle_deg) * smoothstep(0.0, WARM_S, _time - _since[who]) * cos(_turn_of(who))
+	# Without any angle at all he would swing as in the act.
+	if _lanterns_only():
+		out["bruno"] = deg_to_rad(TenSwingsQuest.tune().gentle_deg) * (1.0 - smoothstep(0.0, WARM_S, _time - _bruno_rests)) * cos(_turn_of("bruno"))
 	return out
 
 
@@ -603,6 +791,7 @@ func _drum(delta: float) -> void:
 		_sound(&"drum")
 		_beat_at = _next_beat()
 	var signing: bool = watch is GusWatch and (watch as GusWatch).signing()
+	signing = signing or (watch is LanternWatch and (watch as LanternWatch).signing() and lanterns.running())
 	drummer.pose(_time, delta, _beat_at, signing)
 
 
@@ -690,6 +879,8 @@ func _end() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_wind(delta)
+	lanterns.tick(delta)
+	_pull_rope()
 	if watch != null:
 		watch.tick(delta)
 	_go_on(delta)

@@ -186,6 +186,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Ten Swings | Zaza | One gentle swing on the 6 m ropes takes 8.0 s on Mars and 4.9 s on Earth, for Dell and for Bruno alike. One of the family warms up every day and can be timed. |
 | Stand Up | Zaza | Flip stands on the bar and takes 6.8 s for one swing. A quarter of the rope gives half the time. The test bag hangs from a winch and can be set to Flip's tune every day. |
 | Gus Learns to Wait | Gus | He drums every 4.9 s, as on Earth, but one swing takes 8.0 s on Mars. The player hangs 2.25 m ropes or teaches Gus the slower beat, and Bruno catches Dell. He can be given the signs every day, and then somebody flies. |
+| Fifteen Swings | Nonna Zaza | The opening number: fifteen paper lanterns on fifteen ropes make 15 to 29 swings in 120 s. The player works out and cuts the last rope (1.61 m) and the middle one (2.80 m), then gives Gus the sign for each straight line at 30, 60, 90 and 120 s. Gus likes to practice the first minute every day. |
 
 ## Status palette
 
