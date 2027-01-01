@@ -6,7 +6,7 @@ const BOARD := Vector3(1.5, 0, 4.4)
 const BOARD_SIZE := Vector3(1.94, 1.8, 0.3)
 const BOARD_TURN := 25.0
 ## Dr. Lin's big basket stands at the end of Bram's stall, where she talks with him in the morning.
-const BASKET := Vector3(5.5, 0, -4.2)
+const BASKET := Vector3(5.4, 0, -5.0)
 const GROUP: StringName = &"bram_bay"
 var board: StaticBody3D
 var basket: LinBasketProp
