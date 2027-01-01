@@ -8,6 +8,7 @@ const Chance: GDScript = preload("res://tests/test_chance_talks.gd")
 const Signs: GDScript = preload("res://tests/test_place_signs.gd")
 const PanelPad: GDScript = preload("res://tests/test_panel_pad.gd")
 const TextSize: GDScript = preload("res://tests/test_text_size.gd")
+const Phone := preload("res://tests/test_phone_readable.gd")
 const State: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const MOON: Dictionary = {"jar": 0, "rock": "potato", "name": "Crumb", "by": HOST, "signed_day": 1, "arrives_day": 2, "first_landing": {"day": 3, "who": ["Ada"]}}
@@ -209,26 +210,24 @@ func test_nothing_moves_by_itself_with_reduced_effects() -> String:
 
 
 func test_the_page_on_a_phone_and_with_a_controller() -> String:
-	var root := _tree().root
-	var size := root.size
 	var moon := GameState.own_moon
-	root.size = Vector2i(844, 390)
-	GameState.own_moon = MOON.duplicate(true)
-	var problem: String = await PanelPad.new()._on_a_farm(func(holder: Node) -> String:
-		for place: String in FarTalks.PLACES:
-			for who: String in FarTalks.PEOPLE:
-				if place in FarTalks.PEOPLE[who]:
-					var fault := await _page_fault(holder, place, who)
-					if fault != "":
-						return "%s at %s: %s" % [who, place, fault]
-		return "")
+	var phone := Phone.new()
+	var problem: String = await phone._on_a_phone(func(zoom: PhoneZoom) -> String:
+		return await PanelPad.new()._on_a_farm(func(holder: Node) -> String:
+			GameState.own_moon = MOON.duplicate(true)
+			for place: String in FarTalks.PLACES:
+				for who: String in FarTalks.PEOPLE:
+					if place in FarTalks.PEOPLE[who]:
+						var fault := await _page_fault(holder, place, who, phone, zoom)
+						if fault != "":
+							return "%s at %s: %s" % [who, place, fault]
+			return ""))
 	GameState.own_moon = moon
-	root.size = size
 	return problem
 
 
 ## The first talk, its answer and what they say once it is over.
-func _page_fault(holder: Node, place: String, who: String) -> String:
+func _page_fault(holder: Node, place: String, who: String, phone: Phone, zoom: PhoneZoom) -> String:
 	GameState.npc_bonds.clear()
 	GameState._talked_on.clear()
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(_day(GameState.world_seed, place, who), 12)
@@ -244,7 +243,8 @@ func _page_fault(holder: Node, place: String, who: String) -> String:
 	if not _chance._says(page, talk.lines[0]) or not _chance._says(page, ChanceTalk.title(place)):
 		problem = "the page does not say %s or %s" % [talk.id, ChanceTalk.title(place)]
 	if problem == "":
-		problem = TextSize.new()._outside(page)
+		await phone._frames(16)
+		problem = phone._wrong([page] as Array[Node], zoom)
 	if problem == "":
 		problem = await PanelPad.new()._reaches_all(page, talk.id)
 	if problem == "":
