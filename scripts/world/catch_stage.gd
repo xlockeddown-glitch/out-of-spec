@@ -6,6 +6,13 @@ extends Node3D
 const PLATFORM := Vector3(-8.0, 4.95, -2.0)
 const WAITS: Dictionary[String, Vector3] = {"flip": Vector3(-7.85, 4.95, -2.5), "dell": Vector3(-7.95, 4.95, -1.45)}
 const FLYER_M := Vector3(-7.45, 4.95, -2.0)
+## Slice 1032. The test bag hangs here from the winch, in front of the flyers' bar.
+const LIFT := Vector3(-4.0, 8.5, -0.8)
+const WINCH := Vector3(-4.9, 0, 0.72)
+## From the lowest point of the bag up to its middle and up to the ring it hangs by.
+const BAG_MIDDLE_M: float = 0.30
+const BAG_RING_M: float = 0.76
+const ROPE_Z: float = 0.56
 const CORD := Color("#f3e6c4")
 const RED := Color("#c8402f")
 const TEAL := Color("#1f8a8c")
@@ -42,8 +49,11 @@ var _poses: Dictionary[String, TrapezePoses] = {}
 var _bars: Array[Node3D] = []
 var _net: ShaderMaterial
 var _bag: Node3D
+var _bag_line: Node3D
 var _pole: Node3D
 var _slide: Node3D
+var _rope: Node3D
+var _hook: Node3D
 var _hat: Node3D
 var _hat_s: float = -1.0
 
@@ -61,8 +71,13 @@ func _init() -> void:
 		_bars.append(bar)
 	_make_net()
 	_bag = RoundKit.node(self, "Sandbag", "catch_bag", _draw_bag)
+	_bag_line = RoundKit.node(self, "BagLine", "catch_bag_line", _draw_bag_line)
 	_pole = RoundKit.node(self, "Pole", "catch_pole", _draw_pole, Vector3(CatchAct.tune().bag_x_m, 0, CatchAct.tune().row_z_m))
 	_slide = RoundKit.node(_pole, "Slide", "catch_slide", _draw_slide)
+	RoundKit.node(self, "Winch", "catch_winch", _draw_winch)
+	_rope = RoundKit.node(self, "LiftRope", "catch_lift_rope", _draw_rope, LIFT)
+	_hook = RoundKit.node(_rope, "LiftHook", "catch_lift_hook", _draw_hook, Vector3.DOWN)
+	hang_bag(0.0, 0.0)
 
 
 ## Puts everybody in. `zaza` is only on the stage while she flies: on the floor she is a person to talk to.
@@ -84,18 +99,41 @@ func _tags(shown: bool) -> void:
 
 ## Nobody jumps: Bruno swings, the twins wait on the platform. `dropped` leaves the bag in the net.
 ## While somebody is being timed, `angles` says how far they swing and everybody else keeps still.
-func rest(time_s: float, dropped: bool, angles: Dictionary[String, float] = {}) -> void:
+## "stand" is Flip on his feet, and "bag" is the test bag. `rope_m` is how far below the winch's wheel the
+## middle of the bag hangs, or 0 while it isn't there.
+func rest(time_s: float, dropped: bool, angles: Dictionary[String, float] = {}, rope_m: float = 0.0) -> void:
 	_drop_hat()
 	var angle: float = CatchAct.bruno_angle(time_s) * (CALM if GameSettings.reduced_effects() else 1.0)
 	_bruno(angle if angles.is_empty() else angles.get("bruno", 0.0))
 	_bars[0].rotation.z = 0.0
 	for who: String in WAITS:
-		if angles.has(who):
+		if who == "flip" and angles.has("stand"):
+			_poses[who].figure.set_process(false)
+			_bars[0].rotation.z = angles["stand"]
+			_poses[who].stand_on(CatchAct.down_rope(-1.0, angles["stand"], CatchAct.tune().bar_m), angles["stand"], ROPE_Z)
+		elif angles.has(who):
 			_swing(who, angles[who])
 		else:
 			_wait(who)
 	people["zaza"].visible = false
 	bag(CatchAct.bag_s() if dropped else -1.0)
+	hang_bag(rope_m, angles.get("bag", 0.0))
+
+
+## Hangs the test bag from the winch with its middle `meters` below the wheel. With 0 only the hook is there.
+func hang_bag(meters: float, angle: float) -> void:
+	_bag.rotation.z = 0.0
+	var long: float = maxf(meters - (BAG_RING_M - BAG_MIDDLE_M), 0.35)
+	_rope.rotation.z = angle
+	_rope.scale = Vector3(1, long, 1)
+	_hook.scale = Vector3(1, 1.0 / long, 1)
+	if meters <= 0.0:
+		return
+	_bag.visible = true
+	_bag_line.visible = false
+	_bag.rotation.z = angle
+	_bag.position = LIFT + Basis(Vector3.BACK, angle) * Vector3.DOWN * (meters + BAG_MIDDLE_M)
+	_sag([])
 
 
 func _swing(who: String, angle: float) -> void:
@@ -116,6 +154,7 @@ func bag(s: float) -> void:
 	var at: float = CatchAct.BAG_FROM_M if s < 0.0 else CatchAct.bag(s)
 	var net: float = CatchAct.tune().net_cm / 100.0
 	_bag.visible = true
+	_bag_line.visible = s < 0.0
 	_pole.visible = true
 	_bag.position = Vector3(CatchAct.tune().bag_x_m, at, CatchAct.tune().row_z_m)
 	_sag([Vector3(CatchAct.tune().bag_x_m, CatchAct.tune().row_z_m, maxf(net - at, 0.0))])
@@ -129,7 +168,9 @@ func bag(s: float) -> void:
 func show_try(attempt: int, t: float) -> void:
 	var plan: Dictionary = CatchAct.tune().tries[attempt]
 	var now: Dictionary = CatchAct.at(attempt, t)
+	hang_bag(0.0, 0.0)
 	_bag.visible = false
+	_bag_line.visible = false
 	_pole.visible = false
 	_bruno(now.bruno)
 	_bars[0].rotation.z = now.bar
@@ -302,7 +343,7 @@ static func _draw_posts(kit: RoundKit, half: Vector2, high: float) -> void:
 
 static func _bar(kit: RoundKit, side: int) -> void:
 	var long: float = CatchAct.tune().bar_m if side == 0 else CatchAct.tune().bruno_bar_m
-	for z: float in [-0.56, 0.56]:
+	for z: float in [-ROPE_Z, ROPE_Z]:
 		kit.rod(Vector3(0, 0, z), Vector3(0, -long, z), 0.017, CORD, 6)
 		kit.ring(0.045, 0.016, STEEL, Vector3(0, -0.02, z), Vector3(90, 0, 0), 12)
 		kit.can(0.026, 0.026, 0.26, RED if side == 0 else TEAL, Vector3(0, -long + 0.01, z))
@@ -351,6 +392,51 @@ static func _draw_bag(kit: RoundKit) -> void:
 	kit.ring(0.075, 0.022, RED, Vector3(0, 0.57, 0), Vector3.ZERO, 16)
 	kit.on_ball(0.302, Vector3(0, 0, 1), Vector2(0.24, 0.20), CANVAS, Vector3(0, 0.25, 0))
 	kit.ring(0.05, 0.014, CORD, Vector3(0, 0.76, 0), Vector3(90, 0, 0), 12)
+
+
+## What the bag hangs from before it is dropped: a line from the long bar between the two hooks.
+static func _draw_bag_line(kit: RoundKit) -> void:
+	var t: Dictionary = CatchAct.tune()
+	kit.rod(Vector3(t.bag_x_m, CatchAct.BAG_FROM_M + BAG_RING_M, t.row_z_m), Vector3(t.bag_x_m, t.hook_m + 0.2, t.row_z_m), 0.02, CORD, 8)
+	kit.ring(0.07, 0.02, STEEL, Vector3(t.bag_x_m, t.hook_m + 0.2, t.row_z_m), Vector3(0, 0, 90), 14)
+
+
+## One meter of rope, hanging down. It is stretched to the length it should have.
+static func _draw_rope(kit: RoundKit) -> void:
+	kit.rod(Vector3.ZERO, Vector3.DOWN, 0.02, CORD, 8)
+
+
+static func _draw_hook(kit: RoundKit) -> void:
+	kit.ball(Vector3(0.10, 0.12, 0.10), RED, Vector3(0, 0.05, 0))
+	kit.ring(0.045, 0.014, STEEL, Vector3(0, -0.02, 0), Vector3(90, 0, 90), 12)
+
+
+## The winch on the floor, its rope up to the wheel, and the wheel on its bracket under the beam.
+static func _draw_winch(kit: RoundKit) -> void:
+	var beam: float = CatchAct.tune().hook_m + 0.13
+	var top: Vector3 = LIFT + Vector3(0, 0.13, 0)
+	for side: float in [-0.11, 0.11]:
+		kit.rod(LIFT + Vector3(0, 0, side), Vector3(LIFT.x, beam, LIFT.z + side), 0.024, STEEL, 8)
+		kit.can(0.15, 0.15, 0.022, TEAL, LIFT + Vector3(0, 0, side - 0.011), Vector3(90, 0, 0))
+	kit.rod(Vector3(LIFT.x, beam, LIFT.z - 0.17), Vector3(LIFT.x, beam, LIFT.z + 0.17), 0.105, STEEL, 12)
+	kit.rod(LIFT + Vector3(0, 0, -0.15), LIFT + Vector3(0, 0, 0.15), 0.03, GOLD, 10)
+	kit.ring(0.10, 0.035, WOOD, LIFT, Vector3(90, 0, 0), 20)
+	var drum: Vector3 = WINCH + Vector3(0, 0.58, 0)
+	kit.rod(top, drum + Vector3(0, 0.12, 0), 0.018, CORD, 6)
+	kit.box(Vector3(0.78, 0.09, 0.62), WOOD, WINCH + Vector3(0, 0.045, 0), Vector3.ZERO, 0.12, 0.03)
+	for side: float in [-1.0, 1.0]:
+		var foot := Vector3(side * 0.27, 0.07, 0)
+		kit.rod(WINCH + foot + Vector3(0, 0, -0.22), drum + Vector3(side * 0.27, 0, 0), 0.042, RED, 10)
+		kit.rod(WINCH + foot + Vector3(0, 0, 0.22), drum + Vector3(side * 0.27, 0, 0), 0.042, RED, 10)
+		kit.ball(Vector3.ONE * 0.15, GOLD, drum + Vector3(side * 0.27, 0, 0))
+		kit.can(0.19, 0.19, 0.03, TEAL, drum + Vector3(side * 0.20 - 0.015, 0, 0), Vector3(0, 0, -90))
+	kit.rod(drum + Vector3(-0.2, 0, 0), drum + Vector3(0.2, 0, 0), 0.085, WOOD, 16)
+	for i: int in 9:
+		kit.ring(0.105, 0.02, CORD, drum + Vector3(-0.16 + i * 0.04, 0, 0), Vector3(0, 0, 90), 16)
+	# The handle is on the side where the player stands.
+	kit.rod(drum + Vector3(0.27, 0, 0), drum + Vector3(0.42, 0, 0), 0.026, STEEL, 8)
+	kit.rod(drum + Vector3(0.42, 0, 0), drum + Vector3(0.42, 0.20, 0.12), 0.026, STEEL, 8)
+	kit.rod(drum + Vector3(0.40, 0.20, 0.12), drum + Vector3(0.58, 0.20, 0.12), 0.036, GOLD, 10)
 
 
 ## The outer half of the measuring pole, on its foot.

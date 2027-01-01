@@ -1,6 +1,6 @@
 class_name CircusTankRoom
 extends Node3D
-## Inside the circus tank (slices 1030 and 1031). Draws the room, and shows each new try to everybody in it:
+## Inside the circus tank (slices 1030 to 1032). Draws the room, and shows each new try to everybody in it:
 ## the saved book says which tries were watched, and CatchAct says what each one looks like.
 ## The act itself is only a picture. It ends or is skipped without changing anything.
 
@@ -13,6 +13,11 @@ const AFTER_S: float = 0.5
 const WATCH_AT := Vector3(0, 3.7, -1.0)
 const WATCH_PITCH: float = -14.0
 const WATCH_HEIGHT_M: float = 11.5
+## "Stand Up" needs more of the room in view: the winch's wheel is high up.
+const ROPE_AT := Vector3(0, 5.0, -1.0)
+const ROPE_HEIGHT_M: float = 14.0
+## How fast the winch moves the bag.
+const ROPE_M_S: float = 1.5
 const TURN_S: float = 0.7
 const WARM_S: float = 3.0
 
@@ -35,6 +40,12 @@ var _reading_s: float = 0.0
 var _turned: float = 0.0
 ## When each person who is being timed began to swing.
 var _since: Dictionary[String, float] = {}
+## How far below the wheel the test bag hangs now, on its way to where the winch was set, or 0 if it isn't there.
+var _rope_m: float = 0.0
+## Where the test bag is in its swing, in radians. It goes on evenly while the rope gets shorter or longer.
+var _bag_turn: float = 0.0
+var _view_at: Vector3 = WATCH_AT
+var _view_height_m: float = WATCH_HEIGHT_M
 
 
 ## The screen while a try is shown: a caption and one button. It holds the walker still like any page.
@@ -112,6 +123,7 @@ static func build(scene: WalkAreaScene) -> CircusTankRoom:
 	for spot: String in CircusTank.CELLS:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), CircusTank.line(spot)]
 		scene._click(area.cell_to_world(CircusTank.CELLS[spot]), hint, room.use.bind(spot), "circus:" + spot, true)
+	scene._click(area.cell_to_world(CircusTank.WINCH), "[%s] %s" % [Controls.prompt(&"interact"), CircusTank.line("winch")], room.use.bind("winch"), "circus:winch", true)
 	GameState.side_changed.connect(room._changed)
 	GameState.farm_loaded.connect(room._forget)
 	room._forget()
@@ -152,6 +164,7 @@ func _furnish() -> void:
 	# The net's edge and Zaza are solid. The ground under the net is out of bounds anyway.
 	_solid(Vector3(CatchAct.tune().net_x_m * 2.0 + 0.4, 2.0, 1.4), Vector3(0, 1.0, -0.55))
 	_solid(Vector3(0.45, 1.4, 0.45), _zaza.position + Vector3.UP * 0.7)
+	_solid(Vector3(0.8, 1.2, 0.62), CatchStage.WINCH + Vector3.UP * 0.6)
 	for part: Node3D in _east:
 		part.visible = false
 
@@ -185,8 +198,9 @@ func _forget() -> void:
 	_put_away()
 	_drop_view()
 	_since.clear()
-	for who: String in TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID]):
+	for who: String in _swingers():
 		_since[who] = _time - WARM_S
+	_rope_m = _rope_set_m()
 	_waiting.clear()
 	_then = Callable()
 	_reading_s = 0.0
@@ -230,6 +244,9 @@ func _shown(attempt: int, mine: bool) -> void:
 
 
 func use(spot: String) -> void:
+	if spot == "winch":
+		_use_winch()
+		return
 	_put_away()
 	var at: String = MindTheNetQuest.stage(GameState)
 	if spot == "pole" and at not in ["asked", "dropped"]:
@@ -240,11 +257,26 @@ func use(spot: String) -> void:
 		open()
 
 
+func _use_winch() -> void:
+	var row: Dictionary = GameState.side_state[StandUpQuest.ID]
+	if watch is RopeWatch:
+		return
+	_put_away()
+	if row.stage in StandUpQuest.LOOSE:
+		_then = _hold_watch.bind(true)
+	elif StandUpQuest.hung(row):
+		_scene._toast(CircusTank.line("winch_holds").format({"m": SP811.number(_rope_set_m(), 1)}))
+	else:
+		_scene._toast(CircusTank.line("winch_idle"))
+
+
 ## Opens the page. After a try, it starts with what the flyer says about it.
 func open(after: int = BAG_TRY) -> void:
 	if not is_inside_tree():
 		return
-	if TenSwingsQuest.stage(GameState) != "" or TenSwingsQuest.offered(GameState):
+	if StandUpQuest.stage(GameState) != "" or StandUpQuest.offered(GameState):
+		SideCardUI.open_for(_scene, StandUpQuest.ID, stand_page)
+	elif TenSwingsQuest.stage(GameState) != "" or TenSwingsQuest.offered(GameState):
 		SideCardUI.open_for(_scene, TenSwingsQuest.ID, swing_page)
 	else:
 		SideCardUI.open_for(_scene, MindTheNetQuest.ID, page.bind(after))
@@ -265,13 +297,31 @@ func swing_page(row: Dictionary) -> Dictionary:
 	return out
 
 
-func _take_watch(card: SideCardUI) -> void:
+func stand_page(row: Dictionary) -> Dictionary:
+	var out: Dictionary = StandUpQuest.card(row)
+	out.extra = {}
+	if row.stage in StandUpQuest.TIMING:
+		out.extra[StandUpQuest.line("take")] = _take_watch.bind(true)
+		if SwingWatch.by_zaza():
+			out.lines.append(TenSwingsQuest.line("zaza_times"))
+	if row.stage not in StandUpQuest.ASKING:
+		out.extra[TenSwingsQuest.line("warm")] = _take_watch
+		out.extra[MindTheNetQuest.line("again")] = _watch_again
+	return out
+
+
+func _take_watch(card: SideCardUI, rope: bool = false) -> void:
 	card.queue_free()
-	_then = _hold_watch
+	_then = _hold_watch.bind(rope)
 
 
-func _hold_watch() -> void:
-	watch = SwingWatch.new()
+## The stopwatch for "Ten Swings", or with `rope` the one for "Stand Up".
+func _hold_watch(rope: bool = false) -> void:
+	watch = RopeWatch.new() if rope else SwingWatch.new()
+	if rope:
+		(watch as RopeWatch).room = self
+	_view_at = ROPE_AT if rope else WATCH_AT
+	_view_height_m = ROPE_HEIGHT_M if rope else WATCH_HEIGHT_M
 	watch.finished.connect(func() -> void:
 		_put_away()
 		_then = open)
@@ -304,9 +354,9 @@ func _look(delta: float) -> void:
 		_scene.walker.camera = view
 	var k: float = smoothstep(0.0, 1.0, _turned)
 	view.rotation_degrees = Vector3(lerpf(usual.pitch_deg, WATCH_PITCH, k), lerpf(usual.yaw_deg, 0.0, k), 0)
-	view.show_height(lerpf(usual.ortho_size_m, WATCH_HEIGHT_M, k))
+	view.show_height(lerpf(usual.ortho_size_m, _view_height_m, k))
 	var from: Vector3 = usual.global_position - usual.global_basis.z * usual.distance_m
-	view.global_position = from.lerp(to_global(WATCH_AT), k) + view.global_basis.z * view.distance_m
+	view.global_position = from.lerp(to_global(_view_at), k) + view.global_basis.z * view.distance_m
 	for part: Node3D in _east:
 		part.visible = k > 0.7
 
@@ -323,18 +373,60 @@ func _drop_view() -> void:
 		part.visible = false
 
 
-## How far everybody who can be timed swings now. They all keep the same time, so two of them stay side by side.
+## Everybody who swings evenly now, so that they can be timed. Whoever times the warm-up goes on seeing it,
+## whatever a friend starts meanwhile.
+func _swingers() -> Array[String]:
+	if watch != null and not watch is RopeWatch:
+		return TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
+	var row: Dictionary = GameState.side_state[StandUpQuest.ID]
+	if row.stage in ["asked", "why"]:
+		return ["stand"]
+	if row.stage in ["rope", "rule", "dream", "told"] or (row.stage == "done" and watch is RopeWatch):
+		return ["bag"]
+	return TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
+
+
+func _rope_set_m() -> float:
+	var row: Dictionary = GameState.side_state[StandUpQuest.ID]
+	return StandUpQuest.length_m(StandUpQuest.place_of(row)) if StandUpQuest.hung(row) else 0.0
+
+
+func rope_settled() -> bool:
+	return is_equal_approx(_rope_m, _rope_set_m())
+
+
+## Whether this player is near enough to turn the winch's handle.
+func at_winch() -> bool:
+	var to: Vector3 = _scene.walker.position - _scene.area.cell_to_world(CircusTank.WINCH)
+	return Vector2(to.x, to.z).length() <= WalkArea.REACH_M
+
+
+## The winch moves the bag, and the bag goes on swinging.
+func _wind(delta: float) -> void:
+	var to: float = _rope_set_m()
+	_rope_m = move_toward(_rope_m, to, ROPE_M_S * delta) if _rope_m > 0.0 and to > 0.0 else to
+	if _rope_m > 0.0:
+		_bag_turn = fposmod(_bag_turn + TAU * delta / StandUpQuest.period_s(_rope_m), TAU)
+
+
+## How far everybody who can be timed swings now. Dell and Bruno keep the same time, so they stay side by side.
 func _angles() -> Dictionary[String, float]:
 	var out: Dictionary[String, float] = {}
-	var now: Array[String] = TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
+	var now: Array[String] = _swingers()
 	for who: String in _since.keys():
 		if who not in now:
 			_since.erase(who)
 	for who: String in now:
 		if not _since.has(who):
 			_since[who] = _time
-		out[who] = deg_to_rad(TenSwingsQuest.tune().gentle_deg) * smoothstep(0.0, WARM_S, _time - _since[who]) * cos(TAU * _time / TenSwingsQuest.swing_s())
+		out[who] = deg_to_rad(TenSwingsQuest.tune().gentle_deg) * smoothstep(0.0, WARM_S, _time - _since[who]) * cos(_turn_of(who))
 	return out
+
+
+func _turn_of(who: String) -> float:
+	if who == "bag":
+		return _bag_turn
+	return TAU * _time / (StandUpQuest.standing_s() if who == "stand" else TenSwingsQuest.swing_s())
 
 
 func page(row: Dictionary, after: int = BAG_TRY) -> Dictionary:
@@ -413,12 +505,13 @@ func _end() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_wind(delta)
 	if watch != null:
 		watch.tick(delta)
 	_go_on(delta)
 	if act == null:
 		_look(delta)
-		stage.rest(_time, MindTheNetQuest.dropped(GameState), _angles())
+		stage.rest(_time, MindTheNetQuest.dropped(GameState), _angles(), _rope_m)
 		return
 	act.t += delta
 	var attempt: int = act.shows[0]

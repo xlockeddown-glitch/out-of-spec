@@ -2938,6 +2938,29 @@
           "check": "side_stage", "quest": "ten_swings", "is": ["done"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Dell times everything now. Tonight she timed the soup. Come by any morning and time our warm-up."}
+    },
+    {
+      "id": "stand_up", "kind": "story", "giver": "zaza", "title": "Stand Up", "scope": "farm",
+      "side": true, "gates": {"lab_level": 18, "quest_done": "ten_swings"},
+      "offer": {"when": "always"},
+      "offer_line": "It's Zaza. Flip stands up on his bar now and says he swings faster that way. Could you come and time him?",
+      "steps": [
+        {"id": "asked", "text": "Talk to Zaza in the circus tank about Flip's new swing.",
+          "check": "side_stage", "quest": "stand_up", "is": ["asked", "why", "rope", "rule", "dream", "told", "done"]},
+        {"id": "why", "text": "Time at least five of Flip's swings while he stands on the bar.",
+          "check": "side_stage", "quest": "stand_up", "is": ["why", "rope", "rule", "dream", "told", "done"]},
+        {"id": "rope", "text": "Work out why Flip swings faster when he stands.",
+          "check": "side_stage", "quest": "stand_up", "is": ["rope", "rule", "dream", "told", "done"]},
+        {"id": "rule", "text": "Change the rope at the winch until one swing of the test bag takes 4.0 s.",
+          "check": "side_stage", "quest": "stand_up", "is": ["rule", "dream", "told", "done"]},
+        {"id": "dream", "text": "Tell Zaza how much of the rope half the time needs.",
+          "check": "side_stage", "quest": "stand_up", "is": ["dream", "told", "done"]},
+        {"id": "told", "text": "Work out how much rope a swing of 16 s needs.",
+          "check": "side_stage", "quest": "stand_up", "is": ["told", "done"]},
+        {"id": "done", "text": "Tell Zaza what you found out about the rope.",
+          "check": "side_stage", "quest": "stand_up", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 95, "quest_points": 1, "phone": "Flip has started asking everybody how high their roof is. Come by any day and set the bag to his tune."}
     }
   ],
   "keepsakes": [
