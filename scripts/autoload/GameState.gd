@@ -7141,6 +7141,13 @@ func poncho(player_id: String = "") -> String:
 	return str(id) if Cosmetics.is_poncho(id) else ""
 
 
+## The paint on someone's boots, from the top of the brick tower ("" when they have none).
+func boots(player_id: String = "") -> String:
+	var kept: Variant = player_loadouts.get(_player(player_id), {})
+	var id: Variant = kept.get("boots", "") if kept is Dictionary else ""
+	return str(id) if TowerTop.is_paint(id) else ""
+
+
 func _set_cloth(player_id: String, key: String, color_id: String) -> String:
 	if not player_loadouts.has(player_id) and player_loadouts.size() > MAX_KNOWN_GUESTS:
 		return "This farm can't remember any more players."
@@ -7732,7 +7739,7 @@ func loadout_of(player_id: String = "") -> Dictionary:
 	var name_text: Variant = (kept as Dictionary).get("name", "") if kept is Dictionary else ""
 	var raw_coat: Variant = (kept as Dictionary).get("coat_color", "") if kept is Dictionary else ""
 	var coat: String = str(raw_coat) if Cosmetics.is_coat_color(raw_coat) else ""
-	return { "name": Loadout.clean_name(name_text), "parts": Loadout.clean((kept as Dictionary).get("parts", {}) if kept is Dictionary else {}), "coat_color": coat, "poncho": poncho(player_id) }
+	return { "name": Loadout.clean_name(name_text), "parts": Loadout.clean((kept as Dictionary).get("parts", {}) if kept is Dictionary else {}), "coat_color": coat, "poncho": poncho(player_id), "boots": boots(player_id) }
 
 
 ## Sets the character's name and parts for `player_id` only (a request carries no
@@ -16743,6 +16750,14 @@ func mine_cancel(player_id: String = "") -> String:
 
 func lay_brick(area_id: String, spot: String, player_id: String = "") -> String:
 	return BrickTower.lay(self, area_id, spot, _player(player_id))
+
+
+func paint_boots(area_id: String, pot: String, player_id: String = "") -> String:
+	return TowerTop.paint_boots(self, area_id, pot, _player(player_id))
+
+
+func build_brick_piece(area_id: String, spot: String, player_id: String = "") -> String:
+	return TowerTop.build_piece(self, area_id, spot, _player(player_id))
 
 
 func walk_mine_node(area_id: String, node_id: String, player_id: String = "") -> String:

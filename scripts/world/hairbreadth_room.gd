@@ -227,7 +227,12 @@ func _say_hint() -> void:
 	var click: Clickable = _scene._interactions["hairbreadth:" + BrickTower.SPOT][1]
 	var held: int = GameState.colony_item_count(H.BRICK)
 	var text: String = H.SEE[BrickTower.SPOT]
-	if held > 0 and not BrickTower.is_done(BrickTower.of(GameState)):
+	var done: bool = BrickTower.is_done(BrickTower.of(GameState))
+	# The finished tower has a door there instead (TowerTop.doors).
+	click.enabled = not done
+	click.visible = not done
+	click.collision_layer = 0 if done else 8
+	if held > 0 and not done:
 		text = "Lay a brick (you have %s)" % SP811.integer(held)
 	click.hint = "[%s] %s" % [Controls.prompt(&"interact"), text]
 	_scene._hint_dirty = true
