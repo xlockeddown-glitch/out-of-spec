@@ -6,6 +6,8 @@ const PadStays: GDScript = preload("res://tests/test_pad_stays.gd")
 const TextSize: GDScript = preload("res://tests/test_text_size.gd")
 const PairingTest: GDScript = preload("res://tests/test_pairing_ui.gd")
 ## The seven panels of this look.
+## The panels that stand on the notebook's paper. The others keep the enamel and the glass.
+var _on_paper: Array[GDScript] = [FastTravelUI]
 var _seven: Array[GDScript] = [CookingUI, PlanBoardUI, RobotsUI, LoomUI, FastTravelUI, PairingUI, HydroTrayUI]
 const FRIEND: String = "player_7"
 const COBALT: String = "cobalt_sentinel"
@@ -73,8 +75,8 @@ func test_the_seven_panels_share_one_frame() -> String:
 			var panel: Control = _open(kind, holder)
 			await _frames()
 			var what: String = kind.get_global_name()
-			if panel.theme != ScopeTheme.theme():
-				problems.append("%s has no ScopeTheme." % what)
+			if panel.theme != (PaperTheme.theme() if kind in _on_paper else ScopeTheme.theme()):
+				problems.append("%s has the wrong theme." % what)
 			for look: StringName in [ScopeTheme.SHELL, ScopeTheme.HEADER, ScopeTheme.TITLE, ScopeTheme.GLASS]:
 				if _with_look(panel, look).size() != 1:
 					problems.append("%s needs one %s, has %d." % [what, look, _with_look(panel, look).size()])
@@ -93,7 +95,7 @@ func test_the_seven_panels_share_one_frame() -> String:
 func test_close_stands_in_the_same_corner_with_its_key() -> String:
 	return await _on_a_farm(1.0, func(holder: Node) -> String:
 		var problems: PackedStringArray = []
-		var corner := Vector2.INF
+		var corners: Dictionary = {}  # The sheet of paper has a wider edge than the shell.
 		for kind: GDScript in _seven:
 			var panel: Control = _open(kind, holder)
 			await _frames()
@@ -103,8 +105,7 @@ func test_close_stands_in_the_same_corner_with_its_key() -> String:
 				problems.append("%s needs a CLOSE with its key." % kind.get_global_name())
 			else:
 				var at: Vector2 = shells[0].get_global_rect().end - close.get_global_rect().end
-				if corner == Vector2.INF:
-					corner = at
+				var corner: Vector2 = corners.get_or_add(panel.theme, at)
 				if not at.is_equal_approx(corner):
 					problems.append("%s: CLOSE is %s from the corner, not %s." % [kind.get_global_name(), at, corner])
 				close.pressed.emit()

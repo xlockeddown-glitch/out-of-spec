@@ -68,6 +68,7 @@ func test_two_guests_answer_together() -> String:
 		farm.side_changed.connect(func() -> void: writes.append(farm.side_state[ID].value))
 		var before: float = GameClock.elapsed_days
 		for guesses: Vector2 in [Vector2(10, 1200), Vector2(12, 12)]:
+			net._see([guest, other])
 			FarmCommands.guest = true
 			var a: Array = net._send(guest, &"side_answer", [ID, guesses.x])
 			var b: Array = net._send(other, &"side_answer", [ID, guesses.y])

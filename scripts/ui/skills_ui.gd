@@ -939,7 +939,7 @@ func _refresh_paths() -> void:
 		if available:
 			_edges.append(edge)
 		var words: String = "%d point%s  %s\n%d %% %s" % [cost, "" if cost == 1 else "s",
-			state, absi(int(step[0])), str(step[1]).to_lower()]
+			state, absi(int(step[0])), str(step[1]).left(1).to_lower() + str(step[1]).substr(1)]
 		if key.text != words:
 			key.text = words
 			(key.get_node("HeldMark") as HeldMark).visible = taken

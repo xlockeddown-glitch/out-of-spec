@@ -46,6 +46,7 @@ func _check(farm: Node, guest: Node, task: Array) -> String:
 			farm.side_state[quest] = fresh.duplicate(true)
 			GameClock.elapsed_days = start + check[0] / GameClock.seconds_per_day
 			Town.stand(farm, who, check[1])
+			net._see([guest])
 			var saved: Dictionary = farm.farm_to_dict()
 			var reply: Variant = net._ask(end, action, args)
 			if not reply is Dictionary or reply.ok != check[2]:
@@ -64,6 +65,7 @@ func _check(farm: Node, guest: Node, task: Array) -> String:
 	GameClock.elapsed_days = start + 0.75 / 24.0
 	Town.stand(farm, net._id(guest), away)
 	Town.stand(farm, net._id(net._host_end), away)
+	net._see([guest])
 	FarmCommands.guest = true
 	var changes: Array[bool] = []
 	farm.side_changed.connect(func() -> void: changes.append(true))

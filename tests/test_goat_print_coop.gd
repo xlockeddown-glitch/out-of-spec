@@ -110,6 +110,8 @@ func _race(farm: Node, a: Node, b: Node, action: StringName, pair: Array, xp: in
 	var count: int = writes.size()
 	var before: float = GameClock.elapsed_days
 	var earned: int = farm.lab_xp
+	if not net._see([a, b]):
+		return false
 	FarmCommands.guest = true
 	var first: Array = net._send(a, action, [ID, pair[0]])
 	var second: Array = net._send(b, action, [ID, pair[1]])
@@ -150,6 +152,7 @@ func _split(farm: Node, guest: Node, pair: Array) -> String:
 		if not _race(farm, friend, late, STEP, ["open", "open"], 0) or farm.side_state[ID].value != -12:
 			return "Two undos should clear one miss."
 		var old: Array = _snapshot(farm)
+		net._see([guest, friend])
 		net._ask(guest, ANSWER, [ID, 12.0])
 		if old != _snapshot(farm):
 			return "Stale roll after undo."
@@ -158,7 +161,7 @@ func _split(farm: Node, guest: Node, pair: Array) -> String:
 	for code: float in [22.0, 31.0, 41.0, 52.0]:
 		var actor: Node = guest if code in [22.0, 41.0] else friend
 		Town.stand(farm, net._id(actor), _at(code))
-		if farm.side_state[ID].stage == "loose" or not net._ask(actor, ANSWER, [ID, code]).ok:
+		if farm.side_state[ID].stage == "loose" or not net._see([actor]) or not net._ask(actor, ANSWER, [ID, code]).ok:
 			return "Split play stopped at %s." % code
 	if not _race(farm, guest, friend, ANSWER, [63.0, 63.0], 80) or not QuestEngine.is_done(farm, ID):
 		return "Two last repairs should pay once."

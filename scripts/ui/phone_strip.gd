@@ -77,6 +77,8 @@ func _ready() -> void:
 	_place(sender, 15, 132, 226)
 	_place(body, 15, 152, 226)
 	body.max_lines_visible = 2
+	# The words are measured again when they are next drawn. If they then need fewer lines, the box gets shorter too.
+	body.minimum_size_changed.connect(func() -> void: body.size.y = 0)
 	# The scroll wheel stays with the world, as on the phone itself.
 	mouse_force_pass_scroll_events = false
 	_turn.wait_time = TURN
