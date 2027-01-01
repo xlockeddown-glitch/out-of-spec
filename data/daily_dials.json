@@ -4,13 +4,13 @@
   "hint": "Not quite. Find the nearest number, then count the small marks from there.",
   "written": "Written down. Same time tomorrow?",
   "again": "Today's is in the book.",
-  "fresh": "That was yesterday's needle. It has moved.",
+  "fresh": "That was yesterday's number. The needle has moved since then.",
   "book": "The book",
   "dials": [
     {
       "id": "camp_glass", "place": "farm", "prompt": "Read the glass", "title": "Air pressure",
       "unit": "kPa", "low": 0.50, "high": 0.70, "mark": 0.01, "middle": 0.60, "spread": 7, "decimals": 2,
-      "words": ["Thin, but it's ours.", "The post leans. The glass doesn't mind.", "Somebody has drawn a small sun next to the high numbers."]
+      "words": ["The air outside is as thin as ever.", "The post leans a little, but the glass still works.", "Somebody has drawn a small sun next to the high numbers."]
     },
     {
       "id": "quiet_warm", "place": "quiet_house", "prompt": "Read the thermometer", "title": "Room warmth",
@@ -20,12 +20,12 @@
     {
       "id": "hut_cold", "place": "relay_hut", "prompt": "Read the cold", "title": "The cold outside",
       "unit": "°C", "low": -120, "high": -20, "mark": 5, "middle": -70, "spread": 7,
-      "words": ["That's outside. Stay on this side of the glass.", "Cold enough that the needle takes its time.", "Chet's note says: colder than soup."]
+      "words": ["That's how cold it is outside. Stay on this side of the glass.", "It's so cold out there that the needle moves slowly.", "Chet's note says: colder than soup."]
     },
     {
       "id": "garden_damp", "place": "winter_garden", "prompt": "Read the damp", "title": "Damp in the soil",
       "unit": "%", "low": 0, "high": 100, "mark": 5, "middle": 50, "spread": 7,
-      "words": ["The beds are happy.", "You wipe the glass. It was only fog.", "Damp, said with approval."]
+      "words": ["The plants look well today.", "You wipe the glass. It was only fog.", "Somebody has drawn a small leaf next to the middle numbers."]
     }
   ]
 }

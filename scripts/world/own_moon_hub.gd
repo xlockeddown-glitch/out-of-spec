@@ -3,15 +3,16 @@ extends PhobosHub
 ## The farm's own moon, landed on (OwnMoon, part 2): a rock so small that all of it is in the picture, black
 ## sky behind it and Mars filling a corner. The shuttle takes up a good part of it. The first one there plants
 ## the flag, and from then on a plaque says who came on the first landing. Every time there is a pebble to kick,
-## which goes round the moon and comes back.
+## which goes round the moon and comes back, and a mouse whose hops can be timed (MoonMouse).
 ##
 ## Booking (GameState.book_own_moon), the way home, the trip's end and a guest following the host are as on the
-## other moons (PhobosHub). It is a treat: no work, no finds, no dose, no cold, no level. Nothing here is saved
-## but the first landing, in GameState.own_moon. Every shape, colour and line is a [PLACEHOLDER].
+## other moons (PhobosHub). It is a treat: no work, no finds, no dose, no cold, no level. Only the first landing is
+## saved here, in GameState.own_moon, and who met the mouse today, in GameState.animals_met. Every shape, colour and line is a [PLACEHOLDER].
 
 ## Where things stand (x, z); the ground says how high. Part 3's four are only level ground so far.
 const FLAG_AT := Vector2(2.8, -0.6)
 const PEBBLE_AT := Vector2(6.9, -0.6)
+const MOUSE_AT := Vector2(0.8, 5.0)
 const ARRIVE_FLAT := Vector2(-4.0, 3.9)
 ## The flag and the pebble are used from close by: the usual reach is half of this moon.
 const NEAR_M: float = 3.2
@@ -36,6 +37,7 @@ var flag: OwnMoonFlag
 var flag_click: Clickable
 var pebble: OwnMoonPebble
 var pebble_click: Clickable
+var mouse: MoonMouse
 var _flag_sign: Label3D
 var _rock: String = ""
 var _places: Dictionary[String, Vector3] = {}
@@ -43,8 +45,13 @@ var _places: Dictionary[String, Vector3] = {}
 
 ## Shows the moon whole: it goes only part of the way with whoever walks on it.
 class Eye extends IsoCamera:
+	## While the mouse is played with: how far it has gone over to `spot`, 0 to 1.
+	var close: float = 0.0
+	var spot: Vector3 = Vector3.ZERO
+
 	func _desired_position() -> Vector3:
-		return LOOK_AT + (target.global_position - LOOK_AT) * FOLLOW + global_transform.basis.z * distance_m
+		var middle := LOOK_AT + (target.global_position - LOOK_AT) * FOLLOW
+		return middle.lerp(spot, close) + global_transform.basis.z * distance_m
 
 
 func _moon() -> String:
@@ -58,7 +65,7 @@ func _title() -> String:
 func _spots() -> Dictionary[String, Vector3]:
 	if _places.is_empty():
 		_rock = str(GameState.own_moon.get("rock", OwnMoon.rocks()[0]))
-		_places = { "Flag": OwnMoonGround.on(_rock, FLAG_AT), "Pebble": OwnMoonGround.on(_rock, PEBBLE_AT),
+		_places = { "Flag": OwnMoonGround.on(_rock, FLAG_AT), "Pebble": OwnMoonGround.on(_rock, PEBBLE_AT), "Mouse": OwnMoonGround.on(_rock, MOUSE_AT),
 			"Arrive": OwnMoonGround.on(_rock, ARRIVE_FLAT) }
 		for spot: String in OwnMoonGround.LEVELS:
 			_places[spot] = OwnMoonGround.on(_rock, OwnMoonGround.LEVELS[spot][0])
@@ -181,7 +188,8 @@ static func _is_free(at: Vector2) -> bool:
 	for spot: String in OwnMoonGround.LEVELS:
 		if at.distance_to(OwnMoonGround.LEVELS[spot][0]) < float(OwnMoonGround.LEVELS[spot][1]) + 1.6:
 			return false
-	return at.distance_to(FLAG_AT) > 3.4 and at.distance_to(PEBBLE_AT) > 2.0 and at.distance_to(ARRIVE_FLAT) > 2.0
+	return at.distance_to(FLAG_AT) > 3.4 and at.distance_to(PEBBLE_AT) > 2.0 and at.distance_to(ARRIVE_FLAT) > 2.0 \
+			and at.distance_to(MOUSE_AT) > 2.2
 
 
 ## Mars' dark band as a strip of a ball a hair bigger than Mars, so its edges lie on the ground there.
@@ -240,6 +248,13 @@ func _build_hud() -> void:
 	for words: Label in [_clock, _hint]:
 		words.add_theme_constant_override(&"outline_size", 6)
 		words.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
+	mouse = MoonMouse.new(self, "moon_mouse", _spots()["Mouse"])
+	mouse.settle(Vector3(1.5, 1.7, 1.5))
+
+
+func _nearby_pick() -> Clickable:
+	var pick := mouse.pick() if mouse != null else null
+	return pick if pick != null else super()
 
 
 ## The ground has no inside to be in: whoever a slow frame or a friend's landing put under it is on it again.

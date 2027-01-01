@@ -67,6 +67,11 @@ var open_scene: String = SceneSwitcher.FARM_SCENE
 var _autosave_queued: bool = false
 ## Reads a file just written, to see that it is whole. Only tests set another.
 var read_back: Callable = FileAccess.get_file_as_bytes
+## Path -> the hash of the farm write() last put there, and the hash of the last bytes written.
+var _good: Dictionary = {}
+var _last_written: PackedByteArray = []
+## How many save files have been unpacked, for the test of what a save reads again.
+var unpacked: int = 0
 
 
 ## The user arguments of this launch. A test seam: tests set it to ask for
@@ -473,6 +478,7 @@ func write(path: String = "") -> String:
 		return "The farm can't be saved: " + problem
 	problem = _write_data(data, path)
 	if problem == "":
+		_good[path] = _last_written  # checked above, and read back
 		_note_farm(path, data)
 	return problem
 
@@ -504,6 +510,7 @@ func _write_data(data: Dictionary, path: String) -> String:
 	if file == null:
 		return "Could not write %s (error %d)." % [temp, FileAccess.get_open_error()]
 	var bytes: PackedByteArray = to_file_bytes(data)
+	_last_written = _hash(bytes)
 	file.store_buffer(bytes)
 	var write_error: Error = file.get_error()
 	file.close()
@@ -515,7 +522,7 @@ func _write_data(data: Dictionary, path: String) -> String:
 	if FileAccess.file_exists(path):
 		# A file this game can't read (damaged, or from a newer version) is set
 		# aside: it must not replace a good backup, or be lost.
-		var aside: String = path + ".bak" if read_file(path).has("data") else _unreadable_path(path)
+		var aside: String = path + ".bak" if _loads(path) else _unreadable_path(path)
 		var aside_error: Error = DirAccess.rename_absolute(path, aside)
 		if aside_error != OK:
 			return "Could not back up %s (error %d)." % [path, aside_error]
@@ -524,6 +531,13 @@ func _write_data(data: Dictionary, path: String) -> String:
 	if move_error != OK:
 		return "Could not replace %s (error %d)." % [path, move_error]
 	return ""
+
+
+## Whether the farm file at `path` can be opened. One this game wrote itself, and that has not
+## changed since, needs no second reading: that takes longer the older the farm is.
+func _loads(path: String) -> bool:
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+	return _good.get(path) == _hash(bytes) or from_file_bytes(bytes, path).has("data")
 
 
 ## A name for a file that can't be read. One set aside earlier is kept.
@@ -615,6 +629,7 @@ func from_file_bytes(bytes: PackedByteArray, path: String) -> Dictionary:
 	var size: int = bytes.decode_u32(start)
 	if size <= 0 or size > MOST_UNPACKED:
 		return { "problem": "%s is damaged." % path }
+	unpacked += 1
 	var payload: PackedByteArray = bytes.slice(start + 4).decompress(size, FileAccess.COMPRESSION_ZSTD)
 	if payload.size() != size:
 		return { "problem": "%s is damaged." % path }

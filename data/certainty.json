@@ -14,10 +14,10 @@
   "hear_first": "Answer the radio first.",
   "heard": "“You’re through to Certainty Plus, Regional. It’s me, Chet. I’ve got a call sign now.”",
   "no_money": "The first morning costs %s CR, and the farm doesn’t have it.",
-  "subscribed": "Subscribed. The stickers go on tomorrow at 06:00. Cancel here on any day.",
+  "subscribed": "You’re subscribed. The stickers go on tomorrow at 06:00, and you can cancel here on any day.",
   "already_on": "The farm is subscribed already.",
   "already_off": "The farm isn’t subscribed.",
-  "cancelled": "Cancelled. The stickers are off, and the due days are where they always were.",
+  "cancelled": "You’ve canceled. The stickers are off, and the due days are the same as they always were.",
   "phone_on": "CERTAINTY PLUS: “Welcome! From 06:00 you can stop wondering.” %s CR each morning.",
   "phone_off": "CERTAINTY PLUS: “We’re certain you’ll be back.” Subscription ended. %s",
   "phone_off_none": "No stickers were on.",
@@ -27,14 +27,14 @@
   "phone_morning_none": "CERTAINTY PLUS: %s CR. Nothing was overdue, so there was nothing to put a sticker on. “You’re welcome!”",
   "phone_peeled": "%s: the sticker is off. %s",
   "lin_warning": "LIN: Every sticker is green, and two of my spiders have turned to face the wall. They go by the air, not by the stickers. Please look at the due days underneath.",
-  "audit_unit": "%s: sticker accepted, as BNH instructs. Not judged.",
-  "audit_verdict": "VANCE: BNH instructs me to accept these stickers. I accept them. As evidence. It passes. It does not count as a clean audit.",
+  "audit_unit": "%s: sticker accepted, as BNH instructs, so it was not judged.",
+  "audit_verdict": "VANCE: BNH instructs me to accept these stickers, so I accept them, as evidence. The audit passes, but it does not count as a clean one.",
   "toast": "AUDIT DAY %s: PASS, with %s not judged. Not a clean audit.",
   "job_item": "%s with a Certainty Plus sticker",
   "job_withdrawn": "WITHDRAWN: %s, %s, %s CR. “Presumed in tolerance.” In its place: %s, %s, %s CR. They’d like it checked anyway.",
   "record": "Sticker: PRESUMED IN TOLERANCE. As-found: %s, limit ±%s. %s",
   "record_pass": "In tolerance.",
-  "record_indeterminate": "Inside the limit, too close to it to call.",
+  "record_indeterminate": "Inside the limit, but too close to it to call.",
   "record_fail": "Out of tolerance.",
   "phone_label": "CERTAINTY PLUS: “ALL GREEN”\n%s under a sticker, %s CR a day",
   "phone_term": "What Certainty Plus says. A sticker changes no instrument. The DRIFT line under it is worked out from the real due days.",
@@ -55,19 +55,19 @@
   "ui_ringing": "The radio is ringing. The little card in its window used to say CHET, in three fonts. Now it says CERTAINTY PLUS, REGIONAL, in one.",
   "ui_answer": "Answer it",
   "ui_offer": [
-    "“They bought me! The whole van. I’m a Regional Certainty Lead. There’s a vest, and it’s got my name on it, nearly.”",
-    "“I’ve got to read you this bit. ‘Your gauges are fine. All gauges are fine. That is the product.’ Then I say the price and smile. You can’t see it.”",
+    "“They bought me, and the whole van too! I’m a Regional Certainty Lead now. They gave me a vest, and it’s nearly got my name on it.”",
+    "“I’ve got to read you this bit. ‘Your gauges are fine. All gauges are fine. That is the product.’ Then I say the price and smile, but you can’t see that over the radio.”",
     "“I did ask them what the uncertainty was. They said there isn’t any, and that’s the whole idea. I wrote that in my notebook with a question mark by it.”"
   ],
   "ui_on": [
-    "“That’s you on the list. Green all the way down!”",
-    "“After the training I went round the can, the kettle and the bucket. They’d got stickers on. I measured them anyway. Don’t tell anyone.”"
+    "“You’re on the list now, and it’s green all the way down!”",
+    "“After the training I went back to the can, the kettle and the bucket. They all had stickers on, but I measured them anyway. Don’t tell anyone.”"
   ],
   "ui_terms": [
-    "%s CR at 06:00, every morning. Each overdue instrument gets a green sticker. Standards don’t.",
-    "A regular audit has to accept them. It passes, but it isn’t a clean one: no streak and no trust. A DO NOT USE tag does that for nothing, and stops the readings too.",
+    "You pay %s CR at 06:00 every morning. Each overdue instrument gets a green sticker, but standards don’t.",
+    "A regular audit has to accept the stickers. It passes, but it isn’t a clean audit, so you get no streak and no trust. A DO NOT USE tag does the same for free, and it stops the readings too.",
     "A sticker changes no instrument, no error and no uncertainty. Everything drifts on under it, and the bench shows the real due day.",
-    "Stop on any day. If a morning can’t be paid, it ends by itself and nothing is owed."
+    "You can stop on any day. If you can’t pay one morning, it ends by itself and you owe nothing."
   ],
   "ui_subscribe": "Subscribe, %s CR a day",
   "ui_cancel": "Cancel the subscription",
@@ -82,13 +82,13 @@
   "ui_folder_more": "And %s before these.",
   "found_one": "1 as-found",
   "found_many": "%s as-founds",
-  "collapse_dispatch": "DISPATCH: Good morning! Every instrument Certainty Plus ever put a sticker on is suspect as of 06:00, all over the colony. Doors, scales, rovers. Please enjoy your approximate Tuesday. Warmly, Dispatch.",
+  "collapse_dispatch": "DISPATCH: Good morning! Every instrument Certainty Plus ever put a sticker on is suspect as of 06:00, all over the colony. That includes doors, scales and rovers. Please enjoy your approximate Tuesday. Warmly, Dispatch.",
   "collapse_company": "CERTAINTY PLUS: “We are experiencing a high volume of certainty.” Subscriptions are closed.",
-  "collapse_recall": "RECALL: %s wore a Certainty Plus sticker and nobody has calibrated it since: suspect. Redo it before the audit on day %s and nothing is fined for the recall.",
-  "collapse_recall_many": "RECALL: %s wore Certainty Plus stickers and nobody has calibrated them since: suspect. Redo them before the audit on day %s and nothing is fined for the recall.",
-  "collapse_recall_away": "RECALL: %s wore a Certainty Plus sticker and nobody has calibrated it since: suspect. Its standard is at OIRM until day %s, so redo it once that is back. Nothing is fined for it before the audit on day %s.",
-  "audit_waits": "%s: recalled while its standard was at OIRM (back day %s). Not judged. Calibrate it before the audit on day %s.",
-  "audit_waits_verdict": "VANCE: Nothing to fine. What waits for a standard at OIRM can’t be judged yet. It passes. It does not count as a clean audit.",
+  "collapse_recall": "RECALL: %s wore a Certainty Plus sticker and nobody has calibrated it since, so it is suspect. Calibrate it before the audit on day %s and nothing is fined for the recall.",
+  "collapse_recall_many": "RECALL: %s wore Certainty Plus stickers and nobody has calibrated them since, so they are suspect. Calibrate them before the audit on day %s and nothing is fined for the recall.",
+  "collapse_recall_away": "RECALL: %s wore a Certainty Plus sticker and nobody has calibrated it since, so it is suspect. Its standard is at OIRM until day %s, so calibrate it once that is back. Nothing is fined for it before the audit on day %s.",
+  "audit_waits": "%s: recalled while its standard was at OIRM (back day %s), so it was not judged. Calibrate it before the audit on day %s.",
+  "audit_waits_verdict": "VANCE: There is nothing to fine. I can’t judge an instrument while it waits for a standard at OIRM. The audit passes, but it does not count as a clean one.",
   "collapse_redone": "LIN: I went through your stickers. Each one came off for a real calibration, so none of yours is suspect. I checked twice, because I enjoyed it.",
   "collapse_redone_but": "LIN: I went through your stickers. Each one came off for a real calibration, so nothing is recalled for that. What was overdue or suspect here yesterday still is.",
   "collapse_redo": "%s: redone after the recall. %s",
@@ -112,14 +112,14 @@
   "folded_none": "DISPATCH: Certainty Plus has folded. The doors work and the scales commit to a number. Orbit sent people. Warmly, Dispatch.",
   "wall_one": "The Green Island: 1 walk-in, traceable",
   "wall_many": "The Green Island: %s walk-ins, all traceable",
-  "vance_folder": "VANCE: BNH instructs me to accept this sticker. I accept it. As evidence. He peels it off, and reads from your folder: %s. %s",
-  "vance_plain": "VANCE: BNH instructs me to accept this sticker. I accept it. As evidence. He peels it off the light switch and puts it in a bag.",
+  "vance_folder": "VANCE: BNH instructs me to accept this sticker, so I accept it, as evidence. He peels it off and reads from your folder: %s. %s",
+  "vance_plain": "VANCE: BNH instructs me to accept this sticker, so I accept it, as evidence. He peels it off the light switch and puts it in a bag.",
   "stand_hint_wonky": "A recorded message, on repeat",
   "stand_hint_folded": "The line is dead",
   "verb_listen": "Listen",
   "ui_recording": "The radio",
   "ui_wonky": [
-    "“You’ve reached Certainty Plus. All our gauges are fine. All gauges are fine. Please hold.” Then a tune, a little flat. Then it starts again.",
+    "“You’ve reached Certainty Plus. All our gauges are fine. All gauges are fine. Please hold.” Then a slightly flat tune plays, and it all starts again.",
     "Nobody picks up. The subscription is closed and nothing more is charged."
   ],
   "ui_folded": [
@@ -130,14 +130,14 @@
   "ui_suspect_row": "%s: recalled day %s",
   "wonky": {
     "rover": { "name": "Somebody’s rover", "text": "It was told to turn right on the morning of day %s. It is still turning left. The driver waves each time round." },
-    "scale": { "name": "The canteen scale", "mark": "Mass: approx.", "text": "The display reads “Mass: approx.” Under it, smaller: “Please enjoy your approx. stew.”" },
+    "scale": { "name": "The canteen scale", "mark": "Mass: approx.", "text": "The display reads “Mass: approx.” Under that, in smaller letters, it says: “Please enjoy your approx. stew.”" },
     "door": { "name": "Airlock 2, out for repair", "mark": "After you", "text": "“After you,” it says, and slides open on the wrong side. That side is the mop cupboard. It is very polite about it." }
   },
   "walk_ins": [
     { "id": "nell", "name": "Nell Farrow", "line": "“I run the canteen. I asked for three hundred grams and got ‘approx.’ I’ve brought you the thing I need most.”" },
     { "id": "imre", "name": "Imre Vass", "line": "“I fix the doors. I’ve been through eleven airlocks this morning and nine were cupboards. Would you check this one? No rush, I’m not going back out there.”" },
-    { "id": "hattie", "name": "Hattie Quill", "line": "“Laundry. The sticker says it’s fine. So did the sticker on the dryer.”" },
-    { "id": "oskar", "name": "Oskar Lund", "line": "“Night shift. I’d have come sooner, but the rover only does left.”" },
-    { "id": "teodor", "name": "Teodor Sol", "line": "“I kept the old certificate. It’s from before. I thought you might like to see one.”" }
+    { "id": "hattie", "name": "Hattie Quill", "line": "“I do the laundry. The sticker says this is fine, but so did the sticker on the dryer.”" },
+    { "id": "oskar", "name": "Oskar Lund", "line": "“I work the night shift. I’d have come sooner, but the rover only turns left.”" },
+    { "id": "teodor", "name": "Teodor Sol", "line": "“I kept the old certificate, from before all the stickers. I thought you might like to see one.”" }
   ]
 }

@@ -383,6 +383,17 @@ static func _before_ruler(farm: Node) -> void:
 	farm.side_state["eight_months_late"].merge({"stage": "rung"}, true)
 
 
+## The first brick on the tower.
+static func _before_bricks(farm: Node) -> void:
+	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
+
+
+static func _before_pictures(farm: Node) -> void:
+	_before_bricks(farm)
+	_done(farm, "twenty_bricks")
+	farm.side_state["twenty_bricks"].merge({"stage": "kept", "pick": "mixed"}, true)
+
+
 static func _before_frostline(farm: Node) -> void:
 	_before_ruler(farm)
 	if not farm.lab_gates_kept.has("expedition_permit"):
@@ -477,6 +488,15 @@ static func _before_circus(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(CircusTank.LAB_LEVEL))
 
 
+## Slice 1031: the net is tested, and the lab is far enough to time things.
+static func _before_ten_swings(farm: Node) -> void:
+	_before_circus(farm)
+	_done(farm, MindTheNetQuest.ID)
+	farm.quest_state[MindTheNetQuest.ID].steps_done = MindTheNetQuest.new().stages()
+	farm.side_state[MindTheNetQuest.ID].merge({"stage": "done", "found": MindTheNetQuest.SEEN}, true)
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(14))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -559,6 +579,9 @@ func _cases() -> Array:
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
+		["twenty_bricks", _before_bricks, "lab_xp", 0],
+		["dados_picture_wall", _before_pictures, "lab_xp", 0],
+		["ten_swings", _before_ten_swings, "vote_stage", ""],
 	]
 
 
