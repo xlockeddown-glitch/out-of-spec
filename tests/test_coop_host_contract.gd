@@ -25,6 +25,8 @@ const CONTROL_RESULTS: Dictionary = {
 	"Done. You melted down the hoe and got back 1 stone.": [&"scrap_tool"],
 	"The stone is now 1.8 carats. The cut is brilliant.": [
 		&"cut_gem"],
+	"It ran the whole way, and now it is out of breath. There's something by its feet: Seed Stock.": [
+		&"meet_moon_animal"],
 	"Take a closer look first.": [
 		&"take_forage"],
 	"Needs Building 54.": [
@@ -539,6 +541,7 @@ const ROWS: Array[Dictionary] = [
 	{"site": "place only", "checks": ["place"], "place": Shuttle.PHOBOS,
 		"reason": "The old station log is on Phobos.", "args": [], "actions": [&"read_station_log"]},
 	{"site": "phobos find", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"take_phobos_find"]},
+	{"site": "moon animal", "checks": ["place"], "args": [], "actions": [&"meet_moon_animal"]},
 	{"site": "rover boarding", "checks": ["far"], "actions": {
 		&"get_out_of_rover": [2.0, 0.0], &"get_into_rover": [], &"ride_rover": [Farm.ROVER],
 		&"hop_off_rover": [2.0, 0.0],
@@ -977,6 +980,12 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			correct_place = row.place
 			if correct_place == ZonePresence.FARM:
 				farm.player_places[GUEST] = [ZonePresence.DOME, 0]
+		"moon animal":
+			correct_place = MoonMeetings.KINDS.snow_weasel.place
+			var day: int = GameClock.get_day_index()
+			args.assign(["snow_weasel", day, 0, MoonMeetings.plan(SEED, "snow_weasel", day, 0).answer])
+			farm.shuttle_trips[GUEST] = {"moon": correct_place, "ends_at": day + 3.0, "expedition": true}
+			reason = DataManager.get_value(&"animals", "meetings/closer")
 		"phobos find":
 			correct_place = Shuttle.PHOBOS
 			var day: int = GameClock.get_day_index()
