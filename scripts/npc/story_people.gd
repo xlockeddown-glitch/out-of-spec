@@ -22,7 +22,8 @@ const MARK := {"tamsin": "Clipboard", "ferro": "Spanner", "posy": "SeedlingJar",
 	"merritt": "PillboxCap", "aurelia": "GuestBook", "leopold": "Towels", "taddy": "NightLamp",
 	"hester": "BadgeTin", "desmond": "Ledger", "umbra_member": "Mug",
 	"edda": "Dipstick", "tallulah": "Brush",
-	"zaza": "StarComb", "bruno": "RoundHat", "flip": "Headband", "dell": "HairRing", "gus": "Drumsticks"}
+	"zaza": "StarComb", "bruno": "RoundHat", "flip": "Headband", "dell": "HairRing", "gus": "Drumsticks",
+	"nettie": "Pencil"}
 
 ## hip: how high the legs are. body: hips to neck. shoulder, waist, hips: half widths. leg: its
 ## half width. head: its size. free: how much the left and the right arm swing in a walk.
@@ -57,6 +58,7 @@ const SHAPE := {
 	"flip": {"hip": 5.9, "body": 4.5, "shoulder": 1.65, "waist": 1.45, "hips": 1.55, "leg": 0.86, "head": 0.98, "free": [0.0, 0.0]},
 	"dell": {"hip": 5.9, "body": 4.5, "shoulder": 1.6, "waist": 1.4, "hips": 1.55, "leg": 0.86, "head": 0.98, "free": [0.0, 0.0]},
 	"gus": {"hip": 5.8, "body": 4.7, "shoulder": 1.9, "waist": 1.95, "hips": 1.95, "leg": 0.95, "head": 0.98, "free": [0.0, 0.0]},
+	"nettie": {"hip": 5.35, "body": 4.5, "shoulder": 1.75, "waist": 1.75, "hips": 1.8, "leg": 0.92, "head": 0.98, "free": [0.0, 0.0]},
 }
 ## Juniper points this long, then rests her arm this long. The bent arm falls through REST_RAD.
 const POINT_S: float = 9.0
@@ -280,7 +282,7 @@ func _torso() -> void:
 			_clay.tube([_on(0.4, 0, 0.14), _on(0.7, 0, 0.14), _on(0.95, 0, 0.3)], [0.09, 0.09, 0.09], STEEL, 6)
 			for side: float in NpcFigure.SIDES:
 				_strap(side, PATCH, 0.24)
-		"quade", "hester", "desmond", "umbra_member", "edda", "tallulah", "zaza", "bruno", "flip", "dell", "gus":
+		"quade", "hester", "desmond", "umbra_member", "edda", "tallulah", "zaza", "bruno", "flip", "dell", "gus", "nettie":
 			_wrap(-0.2, 1.0, PI, 0.12, cloth, 0.0, 0.3)
 			_wrap(0.26, 0.34, PI, 0.24, DARK)
 			_wrap(0.9, 1.05, PI, 0.32, cloth.darkened(0.15))
@@ -357,7 +359,7 @@ func _leg(side: float) -> void:
 		[hem * 0.96, hem, leg * 1.02, float(_shape["hips"]) * 0.56], pants, 14)
 	if _id in ["ferro", "aggie", "wendell", "juniper"]:  # The turn-up.
 		_clay.tube([Vector3(0, low - 0.1, 0.08), Vector3(0, low + 0.3, 0.06)], [hem * 1.08, hem * 1.08], pants.lightened(0.09), 14)
-	if _id in ["quade", "philippa", "bertram"] or _id in ElevatorPeople.IDS or _id in BurrowPeople.IDS or _id in UmbraPeople.IDS or _id in SidePeople.IDS or _id in CircusPeople.IDS:
+	if _id in ["quade", "philippa", "bertram"] or _id in ElevatorPeople.IDS or _id in BurrowPeople.IDS or _id in UmbraPeople.IDS or _id in SidePeople.IDS or _id in CircusPeople.IDS or _id == "nettie":
 		return
 	if _id != "chet":
 		var knee: float = maxf(hip * 0.5, low + 0.7)
@@ -426,7 +428,7 @@ func _arm(i: int) -> void:
 		"dov":
 			_sleeve(side, [Vector3(side * (s + 0.62), b * 0.42, -0.7)], cloth, 0.72, false, cloth, false)
 			_clay.ball(Vector3(side * 0.9, -b * 0.42, -0.4), Vector3(0.8, 1.0, 1.0), PATCH)
-		"quade", "hester", "desmond", "umbra_member", "edda", "tallulah", "zaza", "bruno", "flip", "dell", "gus":
+		"quade", "hester", "desmond", "umbra_member", "edda", "tallulah", "zaza", "bruno", "flip", "dell", "gus", "nettie":
 			_sleeve(side, [Vector3(side * (s + 0.5), b * 0.4, 0.1), Vector3(side * (s + 0.45), -0.1, -0.35)], cloth, 0.72, false, trim)
 		"aggie":  # Hands on hips.
 			_sleeve(side, [Vector3(side * (s + 1.75), b * 0.38, 0.35), Vector3(side * (s + 0.55), b * 0.12, -0.75)], cloth, 1.05, true, cloth.lightened(0.15))
@@ -600,7 +602,7 @@ func _face() -> void:
 			_mouth(0.95, -0.12, -0.05)
 			_cap(hair, Vector3(4.4, 3.4, 4.0), Vector3(0, 3.05, 0.4))
 			_locks(54, hair, CURL, [0.5, 0.48, 0.42, 0.34, 0.12], -0.25, 3)
-		"quade", "hester", "desmond", "umbra_member", "edda", "tallulah", "zaza", "bruno", "flip", "dell", "gus":
+		"quade", "hester", "desmond", "umbra_member", "edda", "tallulah", "zaza", "bruno", "flip", "dell", "gus", "nettie":
 			_eyes(Color("#4d5a4a"), 0.3)
 			_brows(hair.darkened(0.25), [2.84, 2.84], [2.84, 2.84], 0.15)
 			_mouth(1.0, 0.02)

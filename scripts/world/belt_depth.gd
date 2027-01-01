@@ -117,4 +117,4 @@ static func within_grace(left: float, now: float) -> bool:
 
 
 static func air_out_reply() -> String:
-	return Shuttle.text("belt_air_out")
+	return Shuttle.text("belt_air_out") % Shuttle.span_text(Shuttle.number("belt_air_grace_hours", 0.75))

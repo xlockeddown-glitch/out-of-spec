@@ -516,8 +516,8 @@ func test_the_whole_carry_out_charges_moves_the_rover_and_puts_the_player_to_bed
 		gs._tick_recall()
 		return "")
 	var done: bool = gs.credits == 150 and gs.crystal_ore == 7 and not gs.rover_in_tunnels and beds.put_to_bed == [gs.local_player_id] and gs._rescue_notes.size() == 1
-	if problem == "" and "in bed until 06:00" not in "\n".join(gs.phone_log):
-		problem = "The overnight rescue should still say when the player wakes up."
+	if problem == "" and TunnelRecall.text("bed_text") not in "\n".join(gs.phone_log):
+		problem = "The overnight rescue should still say that the player is in bed."
 	var got: String = "%d CR, %d ore, tunnels %s, bed %s" % [gs.credits, gs.crystal_ore, gs.rover_in_tunnels, beds.put_to_bed]
 	gs.free()
 	return problem if problem != "" else ("" if done else "Charged, rover home, in bed: %s" % got)

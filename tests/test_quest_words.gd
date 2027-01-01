@@ -18,7 +18,6 @@ const PERCENTS: Dictionary[String, int] = {
 const MAY_REPEAT: Dictionary[String, String] = {
 	"On foot, walk up to the soil probe just south of the plot and look at what it says.": "read_the_probe and masa_public_lease",
 	"Re-torque the rover's wheel nuts in Bram's bay.": "to_the_click and its daily",
-	"Seat a silk spool in the uplink relay.": "a_clean_line and masa_silk_in_the_uplink",
 }
 ## [quest, text, the words with the number, where the quest itself keeps that number].
 const PROMISES: Array[Array] = [
@@ -50,7 +49,7 @@ const PROMISES: Array[Array] = [
 	["three_veins", "steps/veins/text", "three different kinds", "steps/veins/at_least"],
 	["belt_balance_job", "steps/weigh_samples/text", "three different days", "steps/weigh_samples/at_least"],
 	["masa_audit_eve", "steps/calibrate/text", "two different tools", "steps/calibrate/at_least"],
-	["presumed_innocent", "steps/folder/text", "8 traceable as-founds", "steps/folder/at_least"],
+	["presumed_innocent", "steps/folder/text", "Calibrate 8 things", "steps/folder/at_least"],
 	["presumed_innocent", "rewards/phone", "You found eight", "steps/folder/at_least"],
 	["daily_belt_pair", "steps/take/text", "two metal samples", "steps/take/at_least"],
 ]
@@ -64,7 +63,6 @@ const FACT_WORDS: Array[Array] = [
 	["going_up", "steps/door/text", "2 game hours", "drive"],
 	["going_up", "steps/ride/text", "all five floors", "floors"],
 	["floor_by_floor", "steps/order/text", "the five tags", "floors"],
-	["someone_stays_down", "steps/ports/text", "at most 5 minutes", "sheet"],
 	["someone_stays_down", "steps/sheet/text", "the five heights", "floors"],
 	["tenants_meeting", "steps/vigil/text", "from 18:00", "dusk"],
 ]
@@ -154,7 +152,6 @@ func _facts() -> Dictionary[String, float]:
 		"top": float(ElevatorCase.TOP_M),
 		"drive": VallesDepth.FIRST_DRIVE_HOURS,
 		"floors": float(ElevatorCase.FLOORS.size()),
-		"sheet": float(ElevatorCase.SHEET_MIN),
 		"dusk": ElevatorMeeting.DUSK_H,
 	}
 
@@ -258,7 +255,7 @@ func test_a_short_step_keeps_the_rule_that_fails_it() -> String:
 	var raw: Dictionary = _raw(FILE)
 	for row: Array in [
 			["masa_sticky_catch", "Set the cup to the hygrometer", ["Walk", "lamp off", "room"]],  # Running scares her off for the day.
-			["stand_in_a_line", "East Stone", ["the same pass at camp and East Stone", "meter or friend", "speed and width"]]]:  # Only a pair counts.
+			["stand_in_a_line", "East Stone", ["Drive", "meter or friend", "the same pass there and at camp", "Hester"]]]:  # Only a pair counts.
 		var steps: Array = (_at(raw, "quests/%s/steps" % row[0]) as Array).filter(func(step: Dictionary) -> bool: return row[1] in step["text"])
 		if steps.size() != 1:
 			return "%s: %d steps say '%s'." % [row[0], steps.size(), row[1]]

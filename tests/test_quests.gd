@@ -137,7 +137,7 @@ func _check_l1(gs: GameStateScript) -> String:
 	gs.update_quests()
 	if not gs.quest_state.has(L1) or _is_done(gs, L1) or gs.quest_state.has(L3):
 		return "The first audit brings L1 and not L3: %s" % [gs.quest_state]
-	if not _has_line(gs, "VANCE: New quest, Every Sticker Counts. Pass an audit with no findings."):
+	if not _has_line(gs, "VANCE: New quest, Every Sticker Counts. Pass an audit with everything in date, and no tags or Certainty Plus stickers."):
 		return "The offer must be a phone line: %s" % [gs.phone_log]
 	gs.update_quests()
 	if _lines(gs, "New quest") != 1:

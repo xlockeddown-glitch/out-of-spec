@@ -179,7 +179,7 @@
       "word": "Drift",
       "bench": [],
       "plain": "A slow change in an instrument's error over time, because the instrument itself is changing.",
-      "more": "Drift is why you have to calibrate again and again. For example, a hygrometer that drifts 0.3 points a day is about 3 points off after ten days, even if the air in the tank stayed the same all along. On this farm, use adds to it: every meter you drive wears on the steering and the tire gauge. An adjustment does not stop drift. It brings the error back close to zero, and then the drift goes on from there.",
+      "more": "Drift is why you have to calibrate again and again. For example, a hygrometer that drifts 0.3 points a day is about 3 points off after ten days, even if the air in the tank stayed the same all along. On this farm, use adds to it: every meter you drive wears on the steering, the tire gauge and the fuel gauge. An adjustment does not stop drift. It brings the error back close to zero, and then the drift goes on from there.",
       "see": [
         "as_left",
         "as_found",
