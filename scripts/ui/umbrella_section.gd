@@ -171,7 +171,7 @@ func _draw_hours(from_h: float, to_h: float, every: int) -> void:
 
 ## Midnight to six, drawn large, with a line at the lowest and the highest reading.
 func _draw_night() -> void:
-	_draw_hours(0, 6, 2)
+	_draw_hours(0, 6, 3)
 	var night: Vector2i = UmbrellaQuest.night()
 	for which: int in 2:
 		var y: float = remap(night[1 - which], NIGHT_LOW, NIGHT_TOP, _bottom(), ABOVE)
