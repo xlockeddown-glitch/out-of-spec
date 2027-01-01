@@ -3117,6 +3117,25 @@
           "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["chosen"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "My boots have never been this clean. Roz asked me to check her next plan before she builds it. I said yes before she could change her mind."}
+    },
+    {
+      "id": "one_button_for_everything", "kind": "story", "giver": "nettie", "title": "One Button for Everything", "scope": "farm",
+      "side": true, "gates": {"quest_done": "four_times_the_boot_washer"},
+      "offer": {"when": "always"},
+      "offer_line": "It's Nettie Larkspur. I pressed a button, and now all the inventions are running at once. This time it was me. Could you come?",
+      "steps": [
+        {"id": "walk", "text": "Ask Nettie at Station Square why everything started at once.",
+          "check": "side_stage", "quest": "one_button_for_everything", "is": ["walk", "fix", "count", "home", "chosen"]},
+        {"id": "fix", "text": "Find the crossed joint. Clip the lamp on at a joint of the line.",
+          "check": "side_stage", "quest": "one_button_for_everything", "is": ["fix", "count", "home", "chosen"]},
+        {"id": "count", "text": "Uncross the wires in the joint you found.",
+          "check": "side_stage", "quest": "one_button_for_everything", "is": ["count", "home", "chosen"]},
+        {"id": "home", "text": "Work out how many tests a longer line needs.",
+          "check": "side_stage", "quest": "one_button_for_everything", "is": ["home", "chosen"]},
+        {"id": "chosen", "text": "Choose what the button does.",
+          "check": "side_stage", "quest": "one_button_for_everything", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "I pressed the button this morning, and only one thing happened. I wrote that in the book, too. Come by for tea when you can."}
     }
   ],
   "keepsakes": [

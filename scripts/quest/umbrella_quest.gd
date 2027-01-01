@@ -160,7 +160,7 @@ static func marks_now(farm: Node) -> Vector2i:
 
 
 static func is_calm(farm: Node) -> bool:
-	return row_of(farm).stage in ["home", "chosen"]
+	return row_of(farm).stage in ["home", "chosen"] and not ButtonQuest.all_on(farm)
 
 
 ## Whether the umbrellas are open at `hour`.

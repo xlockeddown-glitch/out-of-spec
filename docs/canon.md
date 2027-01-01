@@ -153,7 +153,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 
 **The circus tank** stands east of the landing field and opens at lab level 10. It is an old propellant tank with a striped roof. The Flying Tollivers are Aggie Tolliver's family: she left the circus to work underground. They haven't made one clean catch on Mars, because Gus's tape cues every jump at the speed of Earth. Nobody in the tank knew that until the player worked it out with Gus in "Gus Learns to Wait" and chose what had to change, the ropes or his beat. Since then Bruno catches them. In "Opening Night" he becomes the ringmaster, the player hangs in his place, and there is a show every week. Aggie watches the first one from the back row if the player knows her.
 
-**The Try-Out Corner** is a workbench with a thick book at the north-east edge of Station Square. Nettie Larkspur keeps it. Anybody in the colony may try an invention there if they clean up after it. Dr. Tibby Overton’s dust meter stands beside it, and it opens and shuts three dust umbrellas over the picnic tables at the square (slice 1131). Roz Tandy’s boot washer stands at the Works Yard, next to the little one it was copied from.
+**The Try-Out Corner** is a workbench with a thick book at the north-east edge of Station Square. Nettie Larkspur keeps it. Anybody in the colony may try an invention there if they clean up after it. Dr. Tibby Overton’s dust meter stands beside it, and it opens and shuts three dust umbrellas over the picnic tables at the square (slice 1131). Roz Tandy’s boot washer stands at the Works Yard, next to the little one it was copied from. Nettie’s own helper line has one button and 16 numbered joints, and runs across the open ground south of Station Square (slice 1133).
 
 | Quest | Who asks | What stays |
 |---|---|---|
@@ -197,6 +197,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | How Many Brush Beetles? | Nettie | Bram’s wind-up beetles sweep dust. The player paints six, catches ten and says there are about 30. Nettie’s rack has 40 hooks for the 27 that came home. Six go on sweeping the square, two sweep each plaza, or all of them rest. |
 | The Flapping Umbrellas | Nettie | Dr. Tibby’s three dust umbrellas open and shut 32 times a day, because her needle jumps by 12 in still air. Two marks further apart than that stop it: they open once in the morning and shut once late in the afternoon. Afterwards they stay at the square, one goes to Market Square, or each gets a lamp. |
 | Four Times the Boot Washer | Nettie | Roz’s boot washer is four times as wide, deep and high as the little one. It needs 16 times the soap and 64 times the water, and she guessed both, so the Works Yard filled with foam. Afterwards it washes boots, muddy rover wheels, or boots with one heap of foam left for jumping. |
+| One Button for Everything | Nettie | Nettie’s own invention: one line with a button for the beetles, the umbrellas and the washer. One of its 16 joints was crossed, so everything ran at once. Four tests found it by halving. The button now rings for supper, lights lanterns, or stops every invention. |
 
 ## Status palette
 
