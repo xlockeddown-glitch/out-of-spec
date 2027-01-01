@@ -50,9 +50,10 @@ func _varied(panel: Node, variation: StringName) -> Array[Node]:
 
 
 func test_each_stands_in_the_shell() -> String:
-	return await _each(func(_what: String, panel: Control) -> String:
-		if panel.theme != ScopeTheme.theme():
-			return "its theme is not ScopeTheme's"
+	return await _each(func(what: String, panel: Control) -> String:
+		# The actions menu is on the notebook's paper; its parts are the same.
+		if panel.theme != (PaperTheme.theme() if what == "Actions menu" else ScopeTheme.theme()):
+			return "its theme is not the one it should have"
 		for variation: StringName in [ScopeTheme.SHELL, ScopeTheme.HEADER, ScopeTheme.TITLE, ScopeTheme.GLASS]:
 			if _varied(panel, variation).size() != 1:
 				return "it needs one %s, it has %d" % [variation, _varied(panel, variation).size()]

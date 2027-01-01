@@ -22118,6 +22118,31 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 		return words.closer
 	elif ClaimCase.foot_of(self, who).distance_to(meeting.at) > Forage.REACH_M + Meetings.KINDS[meeting.kind].radius:
 		return words.closer
+	var lines: Array = words[meeting.kind].lines
+	return _finish_meeting(meeting, lines[posmod(layout_day - 1, lines.size())] if not lines.is_empty() else "", who)
+
+
+## A try with an animal on a moon (MoonMeetings): `answer` is the time read, in milliseconds, or the hole looked in.
+## Only a right answer is a meeting. After a wrong one the next `turn` may be tried at once.
+func meet_moon_animal(id: String, layout_day: int, turn: int, answer: int, player_id: String = "") -> String:
+	var who := _player(player_id)
+	var words: Dictionary = DataManager.get_value(&"animals", "meetings")
+	if FarmCommands.guest or layout_day != GameClock.get_day_index() or not MoonMeetings.KINDS.has(id) \
+			or turn < 0 or turn > MoonMeetings.MOST_TURNS:
+		return words.moved
+	if met_today(id, who):
+		return words.met
+	if place_of(who) != MoonMeetings.KINDS[id].place or depth_of(who) != 0 or not shuttle_trips.has(who):
+		return words.closer
+	var reply := MoonMeetings.reply(MoonMeetings.plan(world_seed, id, layout_day, turn), answer)
+	if not reply.good:
+		return reply.line
+	return _finish_meeting({"id": id, "kind": id, "gift": MoonMeetings.gift(world_seed, id, layout_day)}, reply.line, who)
+
+
+## Writes the meeting down, with something for whoever is first there today. Says `line`, or why there is no room.
+func _finish_meeting(meeting: Dictionary, line: String, who: String) -> String:
+	var id: String = meeting.id
 	var players: Dictionary = meetings_today().get("players", {})
 	var good: String = ""
 	if meeting.gift != "" and not players.values().any(func(ids: Array) -> bool: return id in ids):
@@ -22126,12 +22151,10 @@ func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 		if full != "":
 			return full
 	players.get_or_add(who, []).append(id)
-	animals_met = {"day": layout_day, "players": players}
-	var lines: Array = words[meeting.kind].lines
-	var line: String = lines[posmod(layout_day - 1, lines.size())] if not lines.is_empty() else ""
+	animals_met = {"day": GameClock.get_day_index(), "players": players}
 	if good != "":
 		TradeRules._add(self, good, 1, who)
-		line += " " + words.gift.format({"good": TradeRules.good_name(good)})
+		line += " " + DataManager.get_value(&"animals", "meetings/gift").format({"good": TradeRules.good_name(good)})
 		TradeRules._announce(self, good)
 	_award_xp("meet_" + meeting.kind, who)
 	meetings_changed.emit()

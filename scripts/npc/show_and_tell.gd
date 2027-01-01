@@ -37,7 +37,7 @@ static func static_catalog() -> Dictionary:
 			out["%s:%s" % [Notebook.SPIDERS, id]] = Notebook.UNKNOWN
 	var animals: Array = []
 	animals.append_array(DataManager.get_ids(GameState.ANIMALS_TABLE, "groups"))
-	animals.append_array(Meetings.KINDS.keys() + Meetings.CAVES.keys() + Meetings.ROOMS.keys())
+	animals.append_array(Meetings.KINDS.keys() + Meetings.CAVES.keys() + Meetings.ROOMS.keys() + MoonMeetings.KINDS.keys())
 	# Bought pets have no row until they come home, but they can be shown once they do.
 	animals.append_array(DataManager.get_ids(Pets.TABLE, "species"))
 	for id: Variant in animals:

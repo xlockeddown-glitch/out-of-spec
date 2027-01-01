@@ -72,9 +72,17 @@ static func open_for(from: Node) -> bool:
 ## "rows" }, and a row { "cells", "marked": the column that `ink` colours, "ink" }.
 static func page(farm: Node) -> Dictionary:
 	var rows: Array[Dictionary] = []
+	# The book sorted by instrument once: reading all of it again for each one grows with the farm.
+	var pages_of: Dictionary = {}
+	var none: Array[Dictionary] = []
+	for record: Dictionary in farm.cal_log:
+		var whose: Variant = record.get("instrument_id")
+		if not pages_of.has(whose):
+			pages_of[whose] = none.duplicate()
+		pages_of[whose].append(record)
 	for id: String in farm.unit_ids():
 		var sensor: DriftingSensor = farm.get_sensor(id)
-		var found: Dictionary = Reliability.of(farm.cal_log, id, sensor.cal_interval_days, sensor.due_by_distance)
+		var found: Dictionary = Reliability.of(pages_of.get(id, none), id, sensor.cal_interval_days, sensor.due_by_distance)
 		found["name"] = farm.instrument_name(id) + (" *" if sensor.usage_drift_rate > 0.0 else "")
 		found["interval"] = sensor.cal_interval_days
 		found["sensor"] = sensor
