@@ -151,6 +151,7 @@ func _build_walker() -> void:
 	GameState.moon_finds_changed.connect(_show_finds)
 	GameState.lifts_changed.connect(_dress_lift_beacon)
 	GameState.enclosures_changed.connect(_show_finds)
+	GameClock.day_started.connect(_show_finds.unbind(1))
 	GameState.prestige_changed.connect(_show_finds)
 
 

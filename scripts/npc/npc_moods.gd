@@ -489,7 +489,7 @@ static func _offer_holds(farm: Node, quest: Dictionary, who: String, day: int) -
 	var id: String = quest["id"]
 	var own: Dictionary = bond(farm, quest["giver"], who)
 	var present: Array[String] = [who]
-	return QuestEngine.data_problem(quest) == "" and not farm.player_quest_state.get(who, {}).has(id) and int(own["declined"].get(id, -1)) != day and QuestEngine.is_offered(farm, quest, present, who)
+	return QuestEngine.is_sound(quest) and not farm.player_quest_state.get(who, {}).has(id) and int(own["declined"].get(id, -1)) != day and QuestEngine.is_offered(farm, quest, present, who)
 
 
 static func offer_seen(farm: Node, npc_id: String, who: String) -> void:

@@ -12,6 +12,8 @@ const DIM: Color = ScopeTheme.INK_MUTED
 const TITLES: Dictionary = { Pairing.HUMIDITY: "RELATIVE HUMIDITY", Pairing.TEMPERATURE: "TEMPERATURE" }
 ## How far each side of her own band the scale runs, as a share of its width.
 const MARGIN: float = 0.1
+## Until the cards are looked at again without being asked, s.
+const REFRESH_S: float = 0.25
 
 var _mother := OptionButton.new()
 var _male: Label
@@ -30,6 +32,7 @@ var _chip: PanelContainer
 var _gauges: Dictionary = {}
 var _busy: bool = false
 var _shown_progress: String = ""
+var _refresh_wait: float = 0.0
 
 
 func _ready() -> void:
@@ -144,9 +147,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The days left move with the clock.
-func _process(_delta: float) -> void:
-	if visible and Pairing.progress_text(GameState) != _shown_progress:
+## The days left move with the clock, and so do a tarantula's rest and what the instruments are worth.
+func _process(delta: float) -> void:
+	_refresh_wait -= delta
+	if visible and (_refresh_wait <= 0.0 or Pairing.progress_text(GameState) != _shown_progress):
+		_refresh_wait = REFRESH_S
 		_refresh()
 	if visible:
 		_shell.fit()  # the status card may have grown a line
