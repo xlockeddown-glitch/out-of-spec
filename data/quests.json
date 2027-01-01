@@ -2849,7 +2849,7 @@
     },
     {
       "id": "twenty_bricks", "kind": "story", "giver": "lintel", "title": "Twenty Bricks", "scope": "farm",
-      "side": true, "queue": true,
+      "side": true, "queue": false,
       "offer": {"when": "flag", "flag": "started_brick_tower"},
       "offer_line": "Could you visit me in the brick town? My long walls keep coming out too long, and I can't find out why.",
       "steps": [

@@ -7,7 +7,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
-const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "geralds_thirty", "west_lot", "south_lot", "east_lot", "far_south_lot", "the_hill_breathes", "eight_months_late", "nine_out_of_ten", "the_goat_ate_the_small_print", "a_small_cloud", "the_tray_that_stood_still", "soup_for_a_spider", "seven_watches", "nana_says_its_in_tune", "colder_said_the_robot", "the_honest_dipstick", "soup_for_two", "the_well_that_wandered", "the_wrong_green_stone", "pims_big_tunnel", "the_frostline_clock", "a_hands_width", "thousand_year_glow", "gerald_underground", "sorry_bolt", "which_winter", "warm_for_six_hours", "how_thick_is_the_ice", "a_lamp_for_one_pea", "nana_was_not_speeding", "the_tank_that_wasnt_leaking", "the_soup_is_never_hot", "wendells_ruler", "twenty_bricks"]
+const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "geralds_thirty", "west_lot", "south_lot", "east_lot", "far_south_lot", "the_hill_breathes", "eight_months_late", "nine_out_of_ten", "the_goat_ate_the_small_print", "a_small_cloud", "the_tray_that_stood_still", "soup_for_a_spider", "seven_watches", "nana_says_its_in_tune", "colder_said_the_robot", "the_honest_dipstick", "soup_for_two", "the_well_that_wandered", "the_wrong_green_stone", "pims_big_tunnel", "the_frostline_clock", "a_hands_width", "thousand_year_glow", "gerald_underground", "sorry_bolt", "which_winter", "warm_for_six_hours", "how_thick_is_the_ice", "a_lamp_for_one_pea", "nana_was_not_speeding", "the_tank_that_wasnt_leaking", "the_soup_is_never_hot", "wendells_ruler"]
 const STARTERS: Array[String] = ["first_water", "read_the_probe"]
 
 
@@ -468,7 +468,7 @@ func test_what_waits_and_what_does_not() -> String:
 	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:
 		if not id in queued:
 			return "%s opens by its day alone and must wait its turn." % id
-	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "r1_reads_light", "stand_in_a_line"]:
+	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "twenty_bricks", "r1_reads_light", "stand_in_a_line"]:
 		if id in queued:
 			return "%s must never be held back." % id
 	return ""
