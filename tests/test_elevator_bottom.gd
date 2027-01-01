@@ -87,7 +87,10 @@ func test_quest_at_lab_20_alone_with_recorder_and_paid_once() -> String:
 		if _do(&"elevator_leave", ["fetch", ""]).ok:
 			return "Cannot fetch before the quest is taken."
 		GameState.lab_xp = GameState.xp_for_level(20)
-		_morning()
+		for _day: int in 30:  # It takes its turn with the other quests of a new farm.
+			_morning()
+			if _taken(Q3):
+				break
 		if not _taken(Q3) or _done(Q3):
 			return "Lab 20 should offer Someone Stays Down."
 		# Fetch starts the front and sets second_at = "lobby" in one write.

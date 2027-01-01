@@ -51,6 +51,7 @@ func _ready() -> void:
 	sign.modulate = CREAM
 	sign.outline_size = 0
 	add_child(sign)
+	BoardWords.over([sign])
 	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
 			GameState.crops_changed, GameState.farm_loaded, GameState.world_seed_changed]:
 		changed.connect(_place)

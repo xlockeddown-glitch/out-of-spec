@@ -371,7 +371,7 @@ func _at_offer(check: Callable) -> String:
 			room.walker.position = Vector3(3.35, room.walker.position.y, 2.8)
 			room._process(0.01)
 			room._process(0.7)
-			return check.call(room)))
+			return await check.call(room)))
 
 
 func test_a_small_window_gets_readable_words_and_finger_keys() -> String:
@@ -419,12 +419,12 @@ func test_pad_tether_passes_the_panel() -> String:
 		for focused: Button in [ui.keys.keep, ui.keys.take]:
 			focused.grab_focus()
 			var before := PhobosWalker.tethered
-			_pad(JOY_BUTTON_DPAD_LEFT)
+			_pad(JOY_BUTTON_X)
 			if PhobosWalker.tethered == before or not focused.has_focus() or ui._picked:
 				PhobosWalker.tethered = was
-				return "D-pad left didn't just toggle the tether."
+				return "X didn't just toggle the tether."
 		PhobosWalker.tethered = was
-		for button: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP]:
+		for button: JoyButton in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_UP]:
 			var held: Control = ui.get_viewport().gui_get_focus_owner()
 			_pad(button)
 			if ui.get_viewport().gui_get_focus_owner() == held:

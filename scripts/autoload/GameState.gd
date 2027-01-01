@@ -25,6 +25,8 @@ signal star_pictures_changed
 signal echo_changed
 signal slab_changed
 signal stray_cases_changed
+## Somebody sat down on the seesaw of the farm's own moon, hopped or got off (MoonPlay).
+signal seesaw_changed
 signal false_weights_changed
 signal suits_changed
 signal forage_changed
@@ -692,6 +694,8 @@ var gnat_jars: Dictionary = {}
 var kite_books: Dictionary = {}
 var kite_best: Dictionary = {}
 var kite_air: Dictionary = {}
+## Who is on the seesaw on the farm's own moon, just for this visit (MoonPlay).
+var seesaw: Dictionary = {}
 var suits_mended: int = 0
 var suit_rows: Dictionary = {}
 var forage_taken: Dictionary = {}
@@ -773,6 +777,16 @@ var echo_total: int = 0
 var slab_climbs: Dictionary = {}
 var slab_total: int = 0
 var stray_cases: Dictionary = {}
+## Today's long jumps and bells, and the farm's longest jump (MoonPlay). Saved and synced in stray_cases, the other game on Deimos.
+var moon_play: Dictionary:
+	get:
+		return stray_cases.get(MoonPlay.KEY, {})
+	set(value):
+		stray_cases = stray_cases.duplicate()
+		if value.is_empty():
+			stray_cases.erase(MoonPlay.KEY)
+		else:
+			stray_cases[MoonPlay.KEY] = value
 var survey_rows: Dictionary = {}
 var survey_total: int = 0
 var shopping_lists: Array[String] = []
@@ -2611,7 +2625,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 const NOT_SAVED: Array[String] = [
 	"bunting_caller", "bunting_welcome_seen",
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
-	"gnat_jars", "kite_air", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"gnat_jars", "kite_air", "seesaw", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2627,7 +2641,7 @@ const NOT_SAVED: Array[String] = [
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_walk_m_left", "_drive_m_left",  # Views into _travel_m_left.
-	"gem_case", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
+	"gem_case", "moon_play", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
@@ -3234,6 +3248,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return "Invalid chimes record."
 	if not StrayCases.valid(data.get("stray_cases", {}), data.get("guest_ids", {})):
 		return "Invalid stray_cases record."
+	var moon_play_problem: String = MoonPlay.record_problem(data.get("stray_cases", {}).get(MoonPlay.KEY, {}))
+	if moon_play_problem != "":
+		return moon_play_problem
 	if not FalseWeight.valid(data.get("false_weights", {})):
 		return "Invalid false_weights record."
 	var dof: Variant = data.get("dome_on_foot", {})
@@ -3952,6 +3969,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	chimes_changed.emit()
 	brick_tower_changed.emit()
 	stray_cases_changed.emit()
+	seesaw_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
 	forage_changed.emit()
@@ -4056,6 +4074,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	pitch_runs = data.get("pitch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	fetch_runs = data.get("fetch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
+	seesaw = data.get("seesaw", {}).duplicate(true) if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
@@ -5938,7 +5957,7 @@ func _perk_step(perk: Dictionary, level: int) -> Dictionary:
 				or typeof(step.get("value")) not in [TYPE_INT, TYPE_FLOAT]:
 			return {}
 		var value: float = step.value
-		if float(step.level) not in [10.0, 30.0, 60.0] or step.level <= previous or not is_finite(value) or value <= 0.0:
+		if float(step.level) not in [10.0, 20.0, 30.0, 60.0] or step.level <= previous or not is_finite(value) or value <= 0.0:
 			return {}
 		previous = int(step.level)
 		match perk.id:
@@ -6170,7 +6189,7 @@ func _milestones(skill_id: String) -> Array[Dictionary]:
 	for perk_id: String in PERK_BASES:
 		if PERK_BASES[perk_id][0] == skill_id:
 			return out.filter(func(row: Dictionary) -> bool:
-				return row.level not in [10, 30, 60] or row.level in _perk_levels(skill_id, row.level))
+				return row.level not in [10, 20, 30, 60] or row.level in _perk_levels(skill_id, row.level))
 	return out
 
 
@@ -6756,6 +6775,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			dome_on_foot.erase(player_id)
 			field_calibrations.erase(player_id)
 			if stray_cases.get("players", {}).erase(player_id):
+				stray_cases_changed.emit()
+			if MoonPlay.forget(self, player_id):
 				stray_cases_changed.emit()
 			if suit_rows.erase(player_id):
 				suits_changed.emit()
@@ -22182,6 +22203,22 @@ func change_belt_depth(depth: int, player_id: String = "") -> String:
 	return ""
 
 
+func land_long_jump(day: int, cm: int, in_ring: bool, player_id: String = "") -> String:
+	return MoonPlay.land(self, _player(player_id), day, cm, in_ring)
+
+
+func sit_seesaw(seat: int, player_id: String = "") -> String:
+	return MoonPlay.sit(self, _player(player_id), seat)
+
+
+func push_seesaw(n: int, good: bool, player_id: String = "") -> String:
+	return MoonPlay.push(self, _player(player_id), n, good)
+
+
+func leave_seesaw(player_id: String = "") -> String:
+	return MoonPlay.get_off(self, _player(player_id))
+
+
 func meetings_today() -> Dictionary:
 	return animals_met if animals_met.get("day", -1) == GameClock.get_day_index() else {}
 
@@ -22369,7 +22406,7 @@ func open_stray_case(day: int, which: int, presses: String, _claim: String, play
 	var inside := StrayCases.inside(world_seed, opened)
 	players[who] = {"opened": opened + 1, "clean": int(row.get("clean", 0)) + int(grade == "clean"),
 		"day": day, "mask": mask | (1 << which)}
-	stray_cases = {"total": total + 1, "players": players}
+	stray_cases = stray_cases.merged({"total": total + 1, "players": players}, true)
 	_award_xp("stray_" + grade, who)
 	stray_cases_changed.emit()
 	return {"ok": true, "grade": grade, "inside": inside}
