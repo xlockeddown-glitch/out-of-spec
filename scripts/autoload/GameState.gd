@@ -23864,7 +23864,10 @@ func asterisk_finish(ticket: int, picks: int, player_id: String = "") -> Diction
 	var done: Dictionary = asterisk_says.get_or_add("done", {})
 	done.get_or_add(who, []).append(turn.slot)
 	var before := skill_xp("husbandry", who)
-	_award_xp("asterisk_" + tier, who)
+	# Asking to see the moves again takes a little off, and never all of it.
+	var row := DataManager.get_record(SKILLS_TABLE, "asterisk_" + tier, "xp_sources")
+	var full := float(row.xp)
+	_award_xp("asterisk_" + tier, who, maxf(1.0, full - float(row.get("again_cost", 0)) * int(turn.get("looks", 0))) / full)
 	var answer := {"ok": true, "ticket": ticket, "xp": skill_xp("husbandry", who) - before}
 	_asterisk_answers[who] = answer
 	_walkers().mining_pose(who, "asterisk", AsteriskSays.pose_id(turn), "cheer")

@@ -367,6 +367,12 @@ func _execute(player_id: String, action: StringName, arguments: Array) -> Varian
 		if arguments[-1] != LatePress.key(_farm(), action, arguments):
 			return refusal(action, LatePress.words())
 		arguments = arguments.slice(0, -1)
+	# How often the player asked to see the goat's moves again comes last, if they did.
+	if reason == "" and action == &"asterisk_finish" and arguments.size() == 3:
+		var turn: Dictionary = _farm()._asterisk_turns.get(player_id, {})
+		if turn.get("ticket") == arguments[0]:
+			turn.looks = arguments[2]
+		arguments = arguments.slice(0, 2)
 	# A refused request may not carry a ticket and picks to read.
 	var cave_replay: Variant = CaveJobs.replay_answer(_farm(), player_id, action, arguments) if reason == "" else null
 	if cave_replay != null:
@@ -1032,6 +1038,10 @@ func problem(action: StringName, arguments: Array) -> String:
 		if not arguments[1] is int or arguments[1] < 0 or arguments[1] > 3 or (given == 3 and not arguments[2] is bool):
 			return "Invalid digger heading or mode."
 		given = 1
+	if action == &"asterisk_finish" and given == 3:
+		if typeof(arguments[2]) != TYPE_INT or arguments[2] < 1:
+			return "'asterisk_finish' has a bad count."
+		given = 2
 	if action == &"calibrate_digger" and (given == 0 or not arguments[0] is int or arguments[0] < 0 or arguments[0] > MinigameScore.MAX_SCORE):
 		return "'calibrate_digger' has a bad score."
 	if action == &"calibrate_ride" and arguments.size() >= 2 and arguments[0] == MineCart.ID:
