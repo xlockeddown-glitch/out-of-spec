@@ -6,8 +6,6 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 ## List only actions whose screen is planned for a later slice. Keep empty when every action has a screen.
 const NO_SCREEN_YET: Array[StringName] = [
-	# Slice 375 part 1: part 2 wires the farm scene and pump UI.
-	&"order_bulk_fuel", &"pour_into_farm_tank", &"pump_into_tractor", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter",
 	# The forge's screen comes in a later step.
 	&"forge_tool", &"reforge_tool", &"give_tool", &"scrap_tool", &"test_tool", &"set_gem", &"unset_gem", &"carry_tool",
 ]
@@ -332,9 +330,10 @@ func test_a_refused_till_is_not_shown() -> String:
 
 ## The actions a script asks for: named in the request itself (either side of an "if ... else"), kept in a
 ## variable that the same function sets, or handed to a function that passes its first argument on.
+## A screen whose tests give it a stand-in for FarmCommands asks through its _asker().
 ## `heirs` is the text of the scripts that extend this one: they may set the variable or call the function instead.
 static func _asked_in(text: String, heirs: String = "") -> Array[StringName]:
-	var request: RegEx = RegEx.create_from_string(r"FarmCommands\.request(?:\.bind)?\(([^,()\[\]]*)")
+	var request: RegEx = RegEx.create_from_string(r"(?:FarmCommands|\b_asker\(\))\.request(?:\.bind)?\(([^,()\[\]]*)")
 	var literal: RegEx = RegEx.create_from_string(r"&\"(\w+)\"")
 	var word: RegEx = RegEx.create_from_string(r"^\w+$")
 	var out: Array[StringName] = []
@@ -362,6 +361,8 @@ func test_the_scan_knows_how_a_screen_asks() -> String:
 		["func a():\n\tFarmCommands.request(&\"dig\" if held else &\"fill\", [1])", [&"dig", &"fill"]],
 		["func a():\n\t_pending = &\"dig\"\n\tawait FarmCommands.request(_pending, [1])\n\t_pending = &\"\"", [&"dig"]],
 		["func a():\n\t_ask(&\"dig\", [])\nfunc _ask(action: StringName, args: Array):\n\tFarmCommands.request(action, args)", [&"dig"]],
+		["func a():\n\tawait _asker().request(&\"dig\", [1])", [&"dig"]],
+		["func a():\n\t_ask(&\"dig\", [])\nfunc _ask(action: StringName, args: Array):\n\t_asker().request(action, args)", [&"dig"]],
 		# A name that never reaches a request does not count.
 		["func a():\n\t_pending = &\"dig\"\nfunc b():\n\tFarmCommands.request(_pending, [1])", []],
 		["func a():\n\t_show(&\"dig\")\nfunc _show(action: StringName):\n\tprint(action)", []],

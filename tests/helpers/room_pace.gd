@@ -53,10 +53,10 @@ static func problem(id: String, open: Callable) -> String:
 	return first(id, open) + later(id, open)
 
 
-static func first(id: String, open: Callable) -> String:
+static func first(id: String, open: Callable, limit: float = FIRST_LIMIT) -> String:
 	return _compare("first", id, func(one: String) -> int:
 		forget()
-		return open.call(one), FIRST_LIMIT)
+		return open.call(one), limit)
 
 
 static func later(id: String, open: Callable) -> String:
