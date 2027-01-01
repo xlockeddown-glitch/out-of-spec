@@ -332,7 +332,7 @@ func test_the_hoard_takes_the_worst_two_at_rogue() -> String:
 		farm.exposure_tier = 3
 		if Glitches.of(farm, DAY)["hoard"] != [PROBE, HYGRO]:
 			return "ROGUE has %s." % [Glitches.of(farm, DAY)["hoard"]]
-		if not HYGRO in Glitches.of(farm, DAY)["stickers"] or TagOut.sticker(farm, HYGRO, DAY) != "Overdue 8 d":
+		if not HYGRO in Glitches.of(farm, DAY)["stickers"] or TagOut.sticker(farm, HYGRO, DAY) != "Overdue 8 days":
 			return "The date stopped counting: %s." % TagOut.sticker(farm, HYGRO, DAY)
 		farm.tagged_instruments.append(PROBE)
 		if PROBE in Glitches.of(farm, DAY)["hoard"]:
