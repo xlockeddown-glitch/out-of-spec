@@ -418,7 +418,7 @@ func test_their_keys_stay_clear_of_everybody_elses() -> String:
 		if not MoonMeetings.KINDS[kind].has("place"):
 			continue
 		var why: String = await _on(MoonMeetings.KINDS[kind].place, func(hub: PhobosHub) -> String:
-			var animal: MoonAnimal = hub.get({"moon_mouse": "mouse", "snow_weasel": "weasel", "station_cat": "cat"}.get(kind, "animal"))
+			var animal: MoonAnimal = hub.get({"moon_mouse": "mouse", "snow_weasel": "weasel", "station_cat": "cat", "station_hamster": "station_animal", "cargo_raccoon": "station_animal"}.get(kind, "animal"))
 			var own: Array[Clickable] = [animal.click]
 			if animal is StationCat:
 				own.append((animal as StationCat).pull_click)
@@ -428,6 +428,10 @@ func test_their_keys_stay_clear_of_everybody_elses() -> String:
 				own.append((animal as CrateCrab).knock_click)
 			if animal is SnowWeasel:
 				own.append_array((animal as SnowWeasel).hole_clicks)
+			if animal is BallHamster:
+				own.append_array((animal as BallHamster).card_clicks)
+			if animal is LampRaccoon:
+				own.append_array((animal as LampRaccoon).lamp_clicks)
 			var others: int = 0
 			for area: Node in hub.find_children("*", "Area3D", true, false):
 				var other := area as Clickable

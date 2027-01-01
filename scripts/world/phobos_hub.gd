@@ -60,6 +60,13 @@ const SPOTS: Dictionary[String, Vector3] = {
 	"Hatch": Vector3(14.0, 0.0, -2.0),
 	"Desk": Vector3(5.0, 0.0, -4.5),
 }
+## The animal one meets at each of those two stations, and where.
+const ANIMALS_AT: Dictionary[String, Vector3] = {
+	Shuttle.PHOBOS: Vector3(7.8, 0, 7.8),
+	Shuttle.DEIMOS: Vector3(-2.5, 0, 13.0),
+}
+## No stones this close to it [PLACEHOLDER].
+const ANIMAL_ROOM_M: float = 3.0
 
 var walker: PhobosWalker
 var camera: IsoCamera
@@ -78,6 +85,8 @@ var finds: MoonFindField
 var chance_person: ChancePerson
 ## The animal one can meet out here on Phobos or Deimos (slice 1085).
 var animal: MoonAnimal
+## The second one there (slice 1216): the hamster, or the raccoon. Null on every other ground.
+var station_animal: MoonAnimal
 
 var _hint: Label
 var _clock: Label
@@ -251,7 +260,10 @@ func _only_pick() -> Clickable:
 ## The animal this player has begun something with. Until that is over, the button and the key are for it alone: a
 ## second press while it gets ready must not open the hatch next to it.
 func _playing_animal() -> MoonAnimal:
-	return animal if animal != null and animal.is_playing() else null
+	for one: MoonAnimal in [animal, station_animal]:
+		if one != null and one.holds_key():
+			return one
+	return null
 
 
 ## What the key works on now.
@@ -278,14 +290,14 @@ func _rope_in_reach() -> bool:
 
 
 func _nearby_pick() -> Clickable:
-	var beast: Clickable = animal.pick() if animal != null else null
 	var someone: Clickable = chance_person.pick() if chance_person != null else null
+	var beast: MoonAnimal = _nearest_animal()
 	if beast != null:
 		# With somebody standing close by as well, the key is for whoever is nearer.
-		return someone if someone != null and chance_person._off(walker.global_position) < animal.distance() else beast
+		return someone if someone != null and chance_person._off(walker.global_position) < beast.distance() else beast.pick()
 	if _rope_in_reach():
 		return rope_click
-	# A find is only ever within two steps, and the slab within nine, so the find goes first.
+	# A find is only ever within a few steps, and the slab within nine, so the find goes first.
 	var find: Clickable = finds.pick() if finds != null else null
 	if find != null:
 		return find
@@ -296,6 +308,15 @@ func _nearby_pick() -> Clickable:
 			and not QuestsUI.other_panel_open(get_tree()) and lab_near():
 		return lab_click
 	return someone
+
+
+## Of the two animals here, the nearer one the key could begin with now.
+func _nearest_animal() -> MoonAnimal:
+	var best: MoonAnimal = null
+	for one: MoonAnimal in [animal, station_animal]:
+		if one != null and one.pick() != null and (best == null or one.distance() < best.distance()):
+			best = one
+	return best
 
 
 ## The water bear. Deimos has the crab in its crate.
@@ -612,6 +633,9 @@ func _add_scatter() -> void:
 		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
 	elif _moon() == Shuttle.DEIMOS:
 		list = list.filter(StrayShelf.away).filter(DeimosJump.away)
+	if ANIMALS_AT.has(_moon()):
+		_add_station_animal()
+		list = list.filter(clear_of_animal.bind(_moon()))
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The trail goes round the finds' rack, and the finds lie beside the trail.
@@ -622,6 +646,22 @@ func _add_scatter() -> void:
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 	if finds != null:
 		finds.scatter()
+
+
+## Whether a loose stone leaves the animal of that moon its room.
+static func clear_of_animal(prop: Dictionary, moon: String) -> bool:
+	var off: Vector3 = ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin - ANIMALS_AT[moon]
+	return Vector2(off.x, off.z).length() > ANIMAL_ROOM_M
+
+
+func _add_station_animal() -> void:
+	var at: Vector3 = ANIMALS_AT[_moon()]
+	if _moon() == MOON:
+		station_animal = BallHamster.new(self, "station_hamster", at)
+		station_animal.settle(Vector3(2.4, 2.4, 2.4))
+	else:
+		station_animal = LampRaccoon.new(self, "cargo_raccoon", at)
+		station_animal.settle(Vector3(1.4, 1.5, 1.4))
 
 
 func _build_walker() -> void:

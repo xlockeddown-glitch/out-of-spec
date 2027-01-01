@@ -89,6 +89,22 @@ func make_click(at: Vector3, size: Vector3, verb: String) -> Clickable:
 	return hub._clickable(made, position + at, size, verb, verb, func() -> bool: return has_prompt() and pick() == made)
 
 
+## Stops whoever walks into it, as a post `wide_m` across and as high as the walker.
+func make_solid(wide_m: float, at: Vector3 = Vector3.ZERO) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.input_ray_pickable = false
+	body.collision_layer = 1
+	body.position = at + Vector3.UP
+	var shape := CollisionShape3D.new()
+	var post := CylinderShape3D.new()
+	post.radius = wide_m * 0.5
+	post.height = 2.0
+	shape.shape = post
+	body.add_child(shape)
+	add_child(body)
+
+
 ## Its place sign.
 func make_sign(high_m: float) -> Label3D:
 	var made := TunnelLook.label(words().sign, position + Vector3.UP * high_m, MoonLook.SCREEN_GLOW)
@@ -121,9 +137,20 @@ func is_playing() -> bool:
 	return stage in [Stage.READY, Stage.PLAY, Stage.CHOOSE]
 
 
+## Whether the key and the button are for it alone. Also while it shows how the try went, for somebody who still stands
+## there: one press too many on the last card or lamp must not fly them home.
+func holds_key() -> bool:
+	return is_playing() or (stage == Stage.SHOW and distance() <= near_m)
+
+
+## Another animal of the same hub that has a game on. None in a room, which has one animal.
+func _other_playing() -> bool:
+	return hub != null and hub._playing_animal() not in [null, self]
+
+
 ## Whether the player is free to do anything with it.
 func is_free() -> bool:
-	return not is_leaving() and not is_busy() and not is_asleep() and not RoverController.input_blocked \
+	return not _other_playing() and not is_leaving() and not is_busy() and not is_asleep() and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree())
 
 
@@ -132,6 +159,19 @@ func pick() -> Clickable:
 	if stage != Stage.IDLE or not is_free() or distance() > near_m or Clickable.hovered not in [null, click]:
 		return null
 	return click
+
+
+## What the key works on when there is more than one thing to choose: the one under the mouse, or else the nearest.
+func nearest_click(clicks: Array[Clickable]) -> Clickable:
+	if not is_free() or distance() > near_m:
+		return null
+	if Clickable.hovered != null:
+		return Clickable.hovered if Clickable.hovered in clicks else null
+	var best: Clickable = null
+	for one: Clickable in clicks:
+		if best == null or one.position.distance_squared_to(player().position) < best.position.distance_squared_to(player().position):
+			best = one
+	return best
 
 
 ## The click, the key and the pad all end up here.
@@ -214,6 +254,9 @@ func _look(delta: float) -> void:
 		return
 	if _wide_m == 0.0:
 		_wide_m = camera.ortho_size_m
+	if stage == Stage.IDLE and _other_playing():
+		_close = 0.0  # the picture is for the other one now
+		return
 	var want := float(wants_close() and not is_leaving())
 	var was := _close
 	_close = want if GameSettings.reduced_effects() else move_toward(_close, want, delta * CLOSER_PER_S)

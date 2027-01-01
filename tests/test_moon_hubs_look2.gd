@@ -145,14 +145,14 @@ func _second_pass_problem() -> String:
 func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
-	if _deck_type(phobos, "StaticBody3D") != 10 + 1:
-		problem = "PhobosHub StaticBody3D count changed: expected 11 (one is the practice slab, one the finds' rack), got %d." % _deck_type(phobos, "StaticBody3D")
-	elif _deck_type(phobos, "Area3D") != 5 + 1 + 1 + 5 + 1 or phobos.lab_click == null:
-		problem = "PhobosHub needs the five deck targets, one rope, the practice slab, the finds' rack, four finds and the instrument room's door."
+	if _deck_type(phobos, "StaticBody3D") != 10 + 1 + 1:
+		problem = "PhobosHub StaticBody3D count changed: expected 12 (one is the practice slab, one the finds' rack, one the hamster), got %d." % _deck_type(phobos, "StaticBody3D")
+	elif _deck_type(phobos, "Area3D") != 5 + 1 + 1 + 5 + 1 + 4 or phobos.lab_click == null:
+		problem = "PhobosHub needs the five deck targets, one rope, the practice slab, the finds' rack, four finds, the instrument room's door and the hamster with its three cards."
 	elif phobos.rope_click == null or _count_type(phobos.rope_click, "CollisionShape3D") != 2:
 		problem = "Both the rope post and cord must take clicks."
-	elif _deck_type(phobos, "CollisionShape3D") != 14 + 2 + 2 + 6 + 1:
-		problem = "PhobosHub needs the original 14 shapes, two for the rope, two for the practice slab (wall and click), two for the finds' rack, four for the finds and one for the instrument room's door."
+	elif _deck_type(phobos, "CollisionShape3D") != 14 + 2 + 2 + 6 + 1 + 5:
+		problem = "PhobosHub needs the original 14 shapes, two for the rope, two for the practice slab (wall and click), two for the finds' rack, four for the finds, one for the instrument room's door and five for the hamster."
 	elif PhobosHub.ARRIVE_AT != Vector3(-2.0, 0.0, 7.0) or not is_equal_approx(PhobosHub.REACH_M, 9.0):
 		problem = "PhobosHub ARRIVE_AT or REACH_M changed."
 	elif phobos._spots() != {
@@ -182,12 +182,12 @@ func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> 
 		return problem
 
 	var deimos: DeimosHub = _open(SceneSwitcher.DEIMOS_SCENE) as DeimosHub
-	if _deck_type(deimos, "StaticBody3D") != 13 + 1:
-		problem = "DeimosHub StaticBody3D count changed: expected 14 (one is the finds' rack), got %d." % _deck_type(deimos, "StaticBody3D")
-	elif _deck_type(deimos, "Area3D") != 7 + 7 + 1:
-		problem = "DeimosHub Area3D count changed: expected 15 (the long jump's sign, the finds' rack and six finds among them), got %d." % _deck_type(deimos, "Area3D")
-	elif _deck_type(deimos, "CollisionShape3D") != 20 + 8 + 1:
-		problem = "DeimosHub CollisionShape3D count changed: expected 29, got %d." % _deck_type(deimos, "CollisionShape3D")
+	if _deck_type(deimos, "StaticBody3D") != 13 + 1 + 1:
+		problem = "DeimosHub StaticBody3D count changed: expected 15 (one is the finds' rack, one the raccoon), got %d." % _deck_type(deimos, "StaticBody3D")
+	elif _deck_type(deimos, "Area3D") != 7 + 7 + 1 + 4:
+		problem = "DeimosHub Area3D count changed: expected 19 (the long jump's sign, the finds' rack, six finds and the raccoon with its three lamps among them), got %d." % _deck_type(deimos, "Area3D")
+	elif _deck_type(deimos, "CollisionShape3D") != 20 + 8 + 1 + 5:
+		problem = "DeimosHub CollisionShape3D count changed: expected 34, got %d." % _deck_type(deimos, "CollisionShape3D")
 	elif DeimosHub.ARRIVE_AT != Vector3(-2.0, 0.0, 7.0) or not is_equal_approx(DeimosHub.REACH_M, 9.0):
 		problem = "DeimosHub ARRIVE_AT or REACH_M changed."
 	elif deimos._spots() != {
