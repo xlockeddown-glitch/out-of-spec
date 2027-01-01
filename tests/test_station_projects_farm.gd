@@ -122,7 +122,7 @@ func test_a_walker_crosses_the_finished_bridge_and_not_the_river() -> String:
 func test_the_board_and_the_place_say_what_the_key_does() -> String:
 	return await _live("res://scenes/main_farm.tscn", "", func(farm: Node) -> String:
 		await _stand(StationProjects.board_at() + Vector2(1.0, 1.0))
-		if farm.verb_target().get("verb", "") != StationProjects.word("verb_board"):
+		if farm.verb_target().get("verb", "") != StationProjects.prompt(StationProjects.word("verb_board")):
 			return "At the board: %s." % farm.verb_target()
 		await _stand(StationProjects.site_at(BRIDGE))
 		var want: Dictionary = {"ruin": "verb_ruin", "missing": "verb_look"}
@@ -134,7 +134,8 @@ func test_the_board_and_the_place_say_what_the_key_does() -> String:
 			if StationProjects.site_state(GameState, ME, BRIDGE) != state:
 				return "Precondition: %s, got %s." % [state, StationProjects.site_state(GameState, ME, BRIDGE)]
 			var verb: String = farm.verb_target().get("verb", "")
-			if verb != (StationProjects.word(want[state]) if want.has(state) else StationProjects.word("verb_hold") % StationProjects.stages(BRIDGE)[1].hold):
+			var words: String = StationProjects.word(want[state]) if want.has(state) else StationProjects.word("verb_hold") % StationProjects.stages(BRIDGE)[1].hold
+			if verb != StationProjects.prompt(words) or verb.left(1) != verb.left(1).to_upper():  # as "Read the job board"
 				return "%s: %s." % [state, verb]
 		var told: String = await StationProjects.press_site(GameState, BRIDGE)
 		if GameState.project_hold.get("by", "") != ME or not StationProjects.stages(BRIDGE)[1].hold in told:
@@ -145,9 +146,58 @@ func test_the_board_and_the_place_say_what_the_key_does() -> String:
 			return "The prop finishes it."
 		await _stand(StationProjects.site_at(BRIDGE, true))
 		_state(BRIDGE, 3)
-		if farm.verb_target().get("verb", "") != StationProjects.row(BRIDGE).daily.verb:
+		if farm.verb_target().get("verb", "") != StationProjects.prompt(StationProjects.row(BRIDGE).daily.verb):
 			return "On the bridge: %s." % farm.verb_target()
 		return "")
+
+
+## A guest presses while the host, whose hold isn't on the guest's screen yet, has the other end: the stage is up
+## when the answer comes.
+func test_nobody_is_told_to_hold_a_part_that_is_up() -> String:
+	return await _live("res://scenes/main_farm.tscn", "", func(_farm: Node) -> String:
+		_state(BRIDGE, 1, true)
+		await _stand(StationProjects.site_at(BRIDGE))
+		var kept: Array = [FarmCommands.guest, FarmCommands.remote]
+		FarmCommands.guest = true
+		FarmCommands.remote = func(_command: StringName, _args: Array) -> String:
+			_state(BRIDGE, 2)
+			return ""
+		var told: String = await StationProjects.press_site(GameState, BRIDGE)
+		FarmCommands.guest = kept[0]
+		FarmCommands.remote = kept[1]
+		if StationProjects.built(GameState, BRIDGE) != 2:
+			return "Precondition: the host finished it."
+		return "" if told == "" else "It is up: %s" % told)
+
+
+## Ore and silk come and go while the page is open: dug by a friend, or traded.
+func test_the_open_page_follows_ore_and_silk() -> String:
+	return await _live("res://scenes/main_farm.tscn", "", func(farm: Node) -> String:
+		var kept: Array = [GameState.crystal_ore, GameState.optical_silk_spools]
+		GameState.crystal_ore = 0
+		GameState.optical_silk_spools = 0
+		_state(BRIDGE, 1)
+		await _stand(StationProjects.board_at() + Vector2(1.0, 1.0))
+		ProjectBoardUI.open_for(farm)
+		for i: int in 3:
+			await _tree().process_frame
+		var page: ProjectBoardUI = _tree().get_first_node_in_group(ProjectBoardUI.GROUP)
+		var said: String = "" if page != null else "It opens at the board."
+		for thing: Array in [["crystal_ore", "crystal_ore", GameState.ore_changed], ["silk", "optical_silk_spools", GameState.silk_changed]]:
+			for n: int in [3, 0]:
+				if said != "":
+					break
+				GameState.set(thing[1], n)
+				(thing[2] as Signal).emit(n)
+				for i: int in 3:
+					await _tree().process_frame
+				var bring: Button = page.button_for("bring_" + thing[0])
+				var can: bool = bring != null and not bring.disabled
+				if can != (n > 0):
+					said = "With %d %s on the farm the key works: %s." % [n, thing[0], can]
+		GameState.crystal_ore = kept[0]
+		GameState.optical_silk_spools = kept[1]
+		return said)
 
 
 func test_the_page_starts_and_brings_by_key_and_fits() -> String:

@@ -424,13 +424,71 @@ func test_the_ground_is_free_on_every_farm() -> String:
 	return "\n".join(problems.slice(0, 12))
 
 
+## The board, both ends of the bridge, the spot to lift from and the part that lies there: every kind of structure,
+## every digging and every stone piece is refused on each cell a player needs free.
 func test_nobody_digs_or_builds_there() -> String:
 	return _with(func(farm: Node, _commands: Node) -> String:
 		farm.diggers[ME] = 0
-		for spot: Array in [[Footbridge.world_of(5.0), Footbridge.DIG_REFUSAL], [StationProjects.board_at(), ProjectBoard.DIG_REFUSAL]]:
+		var bridge: Array[Vector2] = [StationProjects.site_at(BRIDGE), Footbridge.world_of(Footbridge.PART_AT.x, Footbridge.PART_AT.y)]
+		for along: float in [-7.4, -6.6, -5.0, 0.0, 5.0, 6.6, 7.4]:
+			bridge.append(Footbridge.world_of(along))
+		var spots: Array = [[StationProjects.board_at(), ProjectBoard.DIG_REFUSAL]]
+		for at: Vector2 in bridge:
+			spots.append([at, Footbridge.DIG_REFUSAL])
+		for spot: Array in spots:
 			var cell: Vector2i = Terrain.cell_at(spot[0])
 			_put(farm, ME, spot[0])
 			for said: String in [farm.dig_problem(cell), farm.place_stone(Vector3i(cell.x, 0, cell.y), StonePieces.PAD)]:
 				if said != spot[1]:
 					return "At %s: %s" % [spot[0], said]
+			for kind: Dictionary in Structures.KINDS:
+				for rot: int in 2:
+					var said: String = Structures.problem(cell, kind.id, rot, {}, {}, [], {}, farm.world_seed, [], 99)
+					if said == "" or (spot[1] == ProjectBoard.DIG_REFUSAL and said != spot[1]):
+						return "%s at %s: '%s'" % [kind.id, spot[0], said]
+		# The ground beside the board is still the players'.
+		var beside: String = Structures.problem(Terrain.cell_at(StationProjects.board_at()) + Vector2i(0, -2), "fence", 0, {}, {}, [], {}, farm.world_seed, [], 99)
+		return "" if beside == "" else "Beside the board: %s" % beside)
+
+
+# --- What is said -------------------------------------------------------------------
+
+func test_each_finished_stage_is_told_in_whole_sentences() -> String:
+	return _with(func(farm: Node, _commands: Node) -> String:
+		for id: String in StationProjects.ids():
+			for stage: int in StationProjects.stages(id).size():
+				for hands: Array in [[ME], [ME, PAL]]:
+					_ready_at(farm, id, stage)
+					var before: int = farm.phone_count
+					StationProjects._finish_stage(farm, hands)
+					var told: String = farm.phone_log[-1]
+					var row: Dictionary = StationProjects.stages(id)[stage]
+					if farm.phone_count == before or not row.name in told or not row.done in told:
+						return "%s, stage %d isn't told: %s" % [id, stage, told]
+					if ".." in told or "  " in told or not told.ends_with(".") or "%" in told:
+						return "%s, stage %d: %s" % [id, stage, told]
 		return "")
+
+
+func test_only_walking_off_is_called_walking_off() -> String:
+	return _with(func(farm: Node, _commands: Node) -> String:
+		_ready_at(farm, BRIDGE, 0)
+		_put(farm, ME, StationProjects.site_at(BRIDGE))
+		if StationProjects.dropped_text(farm, BRIDGE) != "":
+			return "Still at the spot: %s" % StationProjects.dropped_text(farm, BRIDGE)
+		_put(farm, ME, StationProjects.site_at(BRIDGE) + Vector2(9.0, 0.0))
+		return "" if "walked off" in StationProjects.dropped_text(farm, BRIDGE) else "Nine meters away is walking off.")
+
+
+func test_lamps_a_friend_lit_are_not_offered_to_light_again() -> String:
+	return _with(func(farm: Node, _commands: Node) -> String:
+		farm.station_projects = StationProjects.fresh()
+		farm.station_projects.done = {LAMPS: 2, BRIDGE: 2}
+		farm.station_projects.day = GameClock.get_day_index()
+		var daily: Dictionary = StationProjects.row(LAMPS).daily
+		if StationProjects.site_verb(farm, LAMPS, "visit") != daily.verb:
+			return "Dark lamps can be lit: %s" % StationProjects.site_verb(farm, LAMPS, "visit")
+		farm.station_projects.today = {LAMPS: [PAL], BRIDGE: [PAL]}
+		if StationProjects.site_verb(farm, LAMPS, "visit") != daily.verb_after_friend or "light" in daily.verb_after_friend:
+			return "They burn already: %s" % StationProjects.site_verb(farm, LAMPS, "visit")
+		return "" if StationProjects.site_verb(farm, BRIDGE, "visit") == StationProjects.row(BRIDGE).daily.verb else "A twig race is the same for the second one.")

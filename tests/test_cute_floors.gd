@@ -321,6 +321,7 @@ SurfaceScatter/BigScatter/@StaticBody3D@ S1,0 70 2.6875 86 | @ 70 2.6875 86 Box 
 SurfaceScatter/BigScatter/@StaticBody3D@ S1,0 -70 2.234375 94 | @ -70 2.234375 94 Box 2.5 2.5 3
 LostNails/Post S1,0 11.6 0 18.4 | @ 11.6 0.95 18.4 Box 0.62 1.9 0.62
 LostNails/Board S1,0 14.9 0 18.75 | @ 14.9 1.475 18.75 Box 3.6 2.95 0.68
+ProjectBoard/Body S0,0 7.5 1.754297 54.8 y45 | @ 7.5 2.754297 54.8 Box 2.3 2 0.55
 @Node3D@/@StaticBody3D@ S1,1 26.4 0 -0.55 | @ 26.4 0.5 -0.55 Box 0.7 1 0.4
 GlowGnats/Tree/Shelf S1,1 25 0 7 y45 | @ 25 0.7 7 Box 1.35 1.4 0.74
 CoffeeTruckView/Truck/TruckSolid S0,0 0 0 0 | @ 0 1.2 0 Box 2.2 2.4 4.4
@@ -732,7 +733,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 					return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
 			elif typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 1001 and real.size() == 1001 else "%d solid things are written and %d stand, not 1001" % [written.size(), real.size()]
+	return "" if written.size() == 1003 and real.size() == 1003 else "%d solid things are written and %d stand, not 1003" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:

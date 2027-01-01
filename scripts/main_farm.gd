@@ -2479,12 +2479,12 @@ func _projects_target() -> Dictionary:
 		return {}
 	var me: String = GameState.local_player_id
 	if StationProjects.by_board(GameState, me):
-		return {"at": ClaimPatch.ground(StationProjects.board_at()) + Vector3.UP, "verb": StationProjects.word("verb_board"), "action": &"interact", "project": ""}
+		return {"at": ClaimPatch.ground(StationProjects.board_at()) + Vector3.UP, "verb": StationProjects.prompt(StationProjects.word("verb_board")), "action": &"interact", "project": ""}
 	var verb: String = StationProjects.site_verb(GameState, StationProjects.FOOTBRIDGE, StationProjects.site_state(GameState, me, StationProjects.FOOTBRIDGE))
 	if verb == "":
 		return {}
 	var at: Vector2 = ClaimCase.foot_of(GameState, me)
-	return {"at": Vector3(at.x, Footbridge.ground(at, GameState.dug) + 1.0, at.y), "verb": verb, "action": &"interact", "project": StationProjects.FOOTBRIDGE}
+	return {"at": Vector3(at.x, Footbridge.ground(at, GameState.dug) + 1.0, at.y), "verb": StationProjects.prompt(verb), "action": &"interact", "project": StationProjects.FOOTBRIDGE}
 
 
 func _use_project(id: String) -> void:

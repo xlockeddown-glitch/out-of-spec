@@ -66,8 +66,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	GameState.gem_pouch_changed.connect(_refresh)
 	GameState.project_hold_changed.connect(_refresh)
-	for stock: Signal in [GameState.stone_changed, GameState.crops_changed, GameState.ore_changed, GameState.oirm_changed]:
+	for stock: Signal in [GameState.stone_changed, GameState.crops_changed, GameState.oirm_changed]:
 		stock.connect(_refresh)
+	for stock: Signal in [GameState.ore_changed, GameState.silk_changed]:  # these two send the new count
+		stock.connect(_refresh.unbind(1))
 	_fit()
 	_refresh()
 

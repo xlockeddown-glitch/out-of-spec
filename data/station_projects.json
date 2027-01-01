@@ -47,7 +47,7 @@
     "let_go": "You walked off, so %s is back on the ground. Press again to lift it.",
     "late": "That part is finished already.",
     "started": "New station project: %s. The list of what it needs is on the project board south of Station Square.",
-    "stage_done": "[Station projects] %s: %s. %s",
+    "stage_done": "[Station projects] %s: %s %s",
     "verb_board": "look at the station projects",
     "verb_hold": "lift %s",
     "verb_help": "take the other end",
@@ -148,6 +148,7 @@
       "daily": {
         "at": [-4.5, -1.2],
         "verb": "light the lamps",
+        "verb_after_friend": "warm your hands at the lamps",
         "pressed": "",
         "low_s": 0,
         "high_s": 0,

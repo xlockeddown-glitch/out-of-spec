@@ -19,6 +19,10 @@ const STEPS: int = 6
 const DECK_M: float = 0.5
 const RAIL_TOP_M: float = 2.75
 const LOOK_EVERY_S: float = 0.2
+## Where the part to lift lies, along and across.
+const PART_AT := Vector2(HALF_M + 1.1, 1.9)
+## Around that part, the spot to lift it from and the two ends, so that people can walk there.
+const CLEAR_M: float = 2.0
 const DIG_REFUSAL: String = "The footbridge stands here. Keep its ends clear so everyone can get across."
 
 ## The river's own blocks under the deck, which reach above it: the walker on the deck passes through them.
@@ -93,9 +97,11 @@ static func let_through(walker: PhysicsBody3D) -> void:
 				walker.remove_collision_exception_with(block)
 
 
-## The ground it keeps free, its landings with it.
+## The ground it keeps free, with its landings and the spot where players lift the parts.
 static func on_footprint(cell: Vector2i) -> bool:
-	return is_over((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M, 1.3)
+	var at: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+	var clear: Array[Vector2] = [world_of(HALF_M + 1.0), world_of(-HALF_M - 1.0), world_of(PART_AT.x, PART_AT.y), StationProjects.site_at(PROJECT)]
+	return is_over(at, 1.3) or clear.any(func(spot: Vector2) -> bool: return at.distance_to(spot) < CLEAR_M)
 
 
 static func footprint() -> Rect2:
@@ -185,7 +191,7 @@ func _draw(built: int) -> void:
 	_look.rotation.y = YAW
 	add_child(_look)
 	if not _hold_drawn.is_empty():
-		var at: Vector2 = world_of(HALF_M + 1.1, 1.9)
+		var at: Vector2 = world_of(PART_AT.x, PART_AT.y)
 		var part: Node3D = ProjectPart.build(PROJECT, _hold_drawn[0], _hold_drawn[1])
 		part.position = Vector3(at.x, Terrain.height(at, GameState.dug), at.y)
 		part.rotation.y = YAW + 0.5 * PI

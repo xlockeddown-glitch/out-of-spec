@@ -417,8 +417,14 @@ static func site_verb(farm: Node, id: String, state: String) -> String:
 		"help":
 			return word("verb_help")
 		"visit":
-			return row(id)["daily"]["verb"]
+			var daily: Dictionary = row(id)["daily"]
+			return daily["verb"] if today(farm, id).is_empty() else daily.get("verb_after_friend", daily["verb"])
 	return ""
+
+
+## Those words as they start a prompt.
+static func prompt(verb: String) -> String:
+	return verb.left(1).to_upper() + verb.substr(1)
 
 
 ## Presses the key at `id` for this PC's player, and returns what to tell them, or "".
@@ -435,7 +441,8 @@ static func press_site(farm: Node, id: String) -> String:
 		"hold", "help":
 			var stage: int = int(kept(farm).stage)
 			var problem: String = await FarmCommands.request(&"hold_station_project", [id, stage])
-			if problem != "" or state == "help":
+			# The stage is up when a friend, unseen on this screen, held the other end already.
+			if problem != "" or not holds(farm, me, id):
 				return problem
 			return word("holding") % [stages(id)[stage]["hold"], SP811.integer(int(number("hold", "alone_s")))]
 		"visit":
@@ -454,9 +461,12 @@ static func holds(farm: Node, who: String, id: String) -> bool:
 	return farm.project_hold.get("id", "") == id and farm.project_hold.by == who
 
 
-## For a player who held the part at `id` and doesn't any more: what to tell them when it isn't up, or "".
+## For this PC's player, who held the part at `id` and doesn't any more: what to tell them when that is because
+## they walked off, or "". A guest hears that the hold ended a moment before hearing that the stage is up.
 static func dropped_text(farm: Node, id: String) -> String:
-	return word("let_go") % stages(id)[int(kept(farm).stage)]["hold"] if is_ready(farm, id) else ""
+	if not is_ready(farm, id) or by_site(farm, farm.local_player_id, id, number("hold", "slack_m")):
+		return ""
+	return word("let_go") % stages(id)[int(kept(farm).stage)]["hold"]
 
 
 # --- The small thing for each day -------------------------------------------------

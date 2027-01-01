@@ -381,8 +381,7 @@ func _hub_verb(target: Dictionary) -> String:
 		POD:
 			return "" if GameState.test_pod_opened_today() else "Open the pod"
 		PROJECT:
-			var verb: String = StationProjects.site_verb(GameState, StationProjects.LAMP_LINE, target["id"])
-			return verb.left(1).to_upper() + verb.substr(1)
+			return StationProjects.prompt(StationProjects.site_verb(GameState, StationProjects.LAMP_LINE, target["id"]))
 	return super._hub_verb(target)
 
 
