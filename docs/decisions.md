@@ -4306,6 +4306,18 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
 - The deep belt (78), the deep ice on the outer moons (94) and the recommended levels for both places stay as they are. The recommended levels are Ryan's numbers, and a deep part should not open below them.
 
+## 2027-01-01 - Something for a finished collection (slice 1182)
+
+- The game counts five sets of little things: outpost finds (belt, Frostline, Hullabaloo, Phobos and Deimos), mug puzzles, star pictures, fish and gems. Finishing one used to give nothing. Now a finished set puts a piece on a new shelf in the dome, and one evening three people the farm knows come by with a cake. Halfway there is a phone message.
+- **The counts are the farm's**, so what any player found counts once. The shelf says who helped.
+- **Fish are a set for each place.** All fish in the game is too much for one goal, so the place closest to done counts, if at least six kinds live there and the farm has caught one that lives nowhere else. Small fry are left out, because the Notebook keeps them a secret until one is caught.
+- **The four legendary mug puzzles (a tiny mug inside a big one) are left out.** Somebody who plays all four stands every day has the other 20 after about 25 days, but all 24 only after about 63, and one farm in ten needs more than 130.
+- **The shelf leaves outpost finds out** until somebody has been to an outpost, and only sends players to outposts they know.
+- **No money and no XP.** The pieces already paid when they were found.
+- A set with three or fewer things missing can be one of the ideas on WHAT NOW?, every second day.
+- **Old saves get their pieces quietly**, without messages or visits. The mug puzzles are the exception: older saves never kept which ones were solved, so they count from now on, and the shelf says so on a farm where it matters.
+- The evening waits for a day without a storm, and only one set is visited in an evening. That day the three visitors aren't in the caves. Everybody else stays where they are. If two sets are finished on one stormy morning, only the first is promised the next clear evening.
+
 ## 2027-01-01 - The quests of lab 12 and lab 20 take turns (slice 1146)
 
 Lab level 12 used to open up to four quests on one morning, and level 20 three. Now at most two new ones come a morning, as in the first weeks.

@@ -43,6 +43,7 @@ func _ready() -> void:
 	scene = get_parent() as Node3D
 	GameState.world_seed_changed.connect(layout)
 	GameState.npc_moods_changed.connect(_mood)
+	GameState.gem_pouch_changed.connect(_party)
 	# An empty place sleeps until the host or the guest clock shows another day.
 	GameClock.day_started.connect(_new_day.unbind(1))
 	GameClock.guest_time_shown.connect(_new_day)
@@ -51,6 +52,12 @@ func _ready() -> void:
 
 func _new_day() -> void:
 	if person.is_empty() and day != GameClock.get_day_index():
+		layout()
+
+
+## The host's word that they are at the farm today can come after the new day did.
+func _party() -> void:
+	if not person.is_empty() and person.who in FinishedSets.data.visitors and FinishedSets.party_on(GameState, day) != "":
 		layout()
 
 

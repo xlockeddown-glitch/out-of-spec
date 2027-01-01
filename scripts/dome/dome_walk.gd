@@ -32,6 +32,8 @@ const HEAD_M: float = 2.0
 ## How far a boot comes to the lens in a stride, and the share of the picture's height that it keeps.
 const TOE_M: float = 0.6
 const LENS_LOW: float = 0.98
+## The old hygrometer panel counts as this much closer, so the sets shelf above it does not take its place, m [PLACEHOLDER].
+const PANEL_FORWARD_M: float = 0.5
 var model := WalkerModel.new(GameState.local_player_id)
 var friends: Dictionary[String, WalkerModel] = {}
 var waves: PingMarkers
@@ -607,6 +609,8 @@ func point(item: Clickable) -> Vector3:
 		at.z -= (at.y - 3.0) * 0.48
 	elif item.get_parent().get_parent() is CertificateWall:
 		at.z -= (at.y - 2.25) * 0.75
+	elif item.get_parent() is HygrometerPanel:
+		at.z += PANEL_FORWARD_M
 	return at
 
 

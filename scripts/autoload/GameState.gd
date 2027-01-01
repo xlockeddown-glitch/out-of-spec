@@ -595,6 +595,12 @@ signal gem_notice(words: String)
 ## lost to a full pouch, so a guest can be told }. A cleaned stone also has clean, and a cut stone
 ## has cut_tenths and cut_grade. Host-run, saved (SAVED_LATER: an old save loads {}).
 var gem_state: Dictionary = {}
+## The farm's sets of little things that are half done or finished, and when their visitors come (see FinishedSets). Host-run, saved and synced in gem_state.
+var finished_sets: Dictionary:
+	get:
+		return gem_state.get(FinishedSets.KEY, {})
+	set(value):
+		gem_state[FinishedSets.KEY] = value
 ## Dr. Lin's big basket: this list, the next one and who brought what (see LinBasket). Host-run, saved and synced in gem_state.
 var basket_state: Dictionary:
 	get:
@@ -2692,7 +2698,7 @@ const NOT_SAVED: Array[String] = [
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_walk_m_left", "_drive_m_left",  # Views into _travel_m_left.
-	"basket_state", "gem_case", "moon_play", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
+	"basket_state", "finished_sets", "gem_case", "moon_play", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
@@ -3052,6 +3058,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var order_problem := GemOrders.state_problem(data.get("gem_state", {}).get(GemOrders.KEY, {}))
 	if order_problem != "":
 		return "'gem_state' %s" % order_problem
+	var sets_problem := FinishedSets.state_problem(data.get("gem_state", {}).get(FinishedSets.KEY, {}))
+	if sets_problem != "":
+		return "'gem_state' sets %s" % sets_problem
 	var basket_problem := LinBasket.state_problem(data.get("gem_state", {}).get(LinBasket.KEY, {}))
 	if basket_problem != "":
 		return "'gem_state' basket %s" % basket_problem
@@ -3827,6 +3836,9 @@ func restore_checked_farm(data: Dictionary) -> void:
 				carts[who].at = safe
 	_skid_last = []
 	GemOrders.expire(self, GameClock.get_day_index(), false)
+	FinishedSets.settle(finished_sets)
+	if not FarmCommands.guest and not data.get("gem_state", {}).has(FinishedSets.KEY):
+		FinishedSets.settle_old(self)
 	basket_state = LinBasket.settle(basket_state)
 	finds_taken = ZoneDepth.prune(finds_taken, GameClock.get_day_index())
 	pools_drained = ZoneDepth.prune(pools_drained, GameClock.get_day_index())
@@ -10070,6 +10082,7 @@ func _age_structures() -> void:
 func _on_day_started(day: int) -> void:
 	if not FarmCommands.guest:
 		GemOrders.expire(self, day)
+		FinishedSets.dawn(self, day)
 		LinBasket.dawn(self, day)
 	# Even the first reward can open the board. Wait for the audit to settle it.
 	_morning = true
@@ -23257,6 +23270,7 @@ func mug_finish(ticket: int, picks: int, player_id: String = "") -> Dictionary:
 	_mug_answers[who] = answer
 	var row := DataManager.get_record(&"mug_cases", turn.answer.id)
 	_award_xp("mug_" + row.rarity, who)
+	FinishedSets.solved_mug(self, who, row.id)
 	_walkers().mining_pose(who, "mug", MugTrays.pose_id(turn), "cheer")
 	mug_trays_changed.emit()
 	return answer.duplicate()

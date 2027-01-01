@@ -56,9 +56,11 @@ static func at_place(world_seed: int, day: int, place: String) -> Dictionary:
 	return (FarTalks.for_day(world_seed, day) if place in FarTalks.PLACES else for_day(world_seed, day)).get(place, {})
 
 
-## Ilse waits by the coat hooks for as long as that quest runs, and not in a cave as well.
+## Ilse waits by the coat hooks for as long as that quest runs, and not in a cave as well. The three
+## who come to see a finished set (FinishedSets) stay out of the caves that day.
 static func busy(farm: Node, npc_id: String) -> bool:
-	return npc_id == "ilse" and ElevenHooksQuest.offered(farm)
+	return npc_id == "ilse" and ElevenHooksQuest.offered(farm) \
+		or npc_id in FinishedSets.data.visitors and FinishedSets.party_on(farm, GameClock.get_day_index()) != ""
 
 
 ## Where this person is today, or "".
