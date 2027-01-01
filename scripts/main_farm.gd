@@ -385,9 +385,10 @@ func _ready() -> void:
 			_rover.set_rover_id(CoopWalkers.driven_rover(GameState.local_player_id))
 		if from_side["word"] != "":
 			_hud.push_log(from_side["word"])
-	elif ColonyRuin.take_arrival() or MaybeShed.take_arrival():
-		if not GameState.rover_is_away(_rover.rover_id):
-			_rover.global_transform = ZoneDepth.arrive_at
+	elif ColonyRuin.take_arrival():
+		_leave_by_door(ColonyRuin.ID)
+	elif MaybeShed.take_arrival():
+		_leave_by_door(MaybeShed.ID)
 	elif BShift.take_arrival():
 		_climb_out_of_b_shift()
 	elif QuietHouse.take_arrival():
@@ -1340,7 +1341,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_dome_door_target(), _hill_target(), _mail_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _projects_target(), _boat_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _mail_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _walk_in_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _projects_target(), _boat_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -1745,6 +1746,9 @@ func _second_target() -> Dictionary:
 	elif use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
 		use.second = "breakfast"
 		use.verb = BreakfastCase.line("verb")
+	elif use.who == SecondCase.CLOCK_KEEPER and BreakfastCase.shares(GameState):
+		use.second = "relay"
+		use.verb = BreakfastCase.line("relay_verb")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "second": use["second"], "who": use["who"]}
 
 
@@ -1756,6 +1760,8 @@ func _use_second(use: Dictionary) -> void:
 			PimMapUI.show_page(self)
 		"breakfast":
 			BreakfastUI.open_for(self)
+		"relay":
+			_hud.push_log(BreakfastCase.relay_call())
 		"clock":
 			ClockUI.open_for(self)
 		"talk":
@@ -1763,7 +1769,7 @@ func _use_second(use: Dictionary) -> void:
 		_:
 			var answer: Variant = await FarmCommands.request(&"second_meet", [str(use["who"])])
 			if is_inside_tree():
-				_hud.push_log(WellUI.said_by(answer))
+				_hear({"ondine": "Captain Ondine Quill", "pim": "Pim", "ballast": "Ballast"}.get(str(use["who"]), ""), answer)
 
 
 ## Slice 453: E at a stand of the star scope, or at Pim's sign once it is up.
@@ -1954,7 +1960,7 @@ func _use_peas(job: String) -> void:
 	elif job == "talk":
 		var reply: Variant = await FarmCommands.request(&"side_step", [PeasQuest.ID, job])
 		if is_inside_tree() and not _moving:
-			_hud.push_log(WellUI.said_by(reply))
+			_hear("Posy", reply)
 	else:
 		_hud.push_log(PeasQuest.line("photo" if job == "frame" else job))
 
@@ -2007,10 +2013,13 @@ func _use_hill(job: String) -> void:
 	if job == "page":
 		SideCardUI.open_for(self, HillQuests.ID, HillQuests.barometer_card)
 		return
+	var who: String = "Ferro" if GameState.side_state[HillQuests.ID].stage == "" else "Dov and Quade"
 	var answer: Variant = await FarmCommands.request(&"side_step", [HillQuests.ID, job])
 	if is_inside_tree() and not _moving:
 		for line: String in WellUI.said_by(answer).split("\n"):  # Dov, and then Quade.
 			_hud.push_log(line)
+		if job == "talk" and answer is Dictionary and answer.get("ok", false):
+			SideCardUI.open_words(self, who, WellUI.said_by(answer))
 
 
 func _patch_target() -> Dictionary:
@@ -2024,12 +2033,12 @@ func _use_patch(job: String) -> void:
 	if _moving or _patch_pending or QuestsUI.other_panel_open(get_tree()): return
 	if job == "edda":
 		if GameState.side_state[DipstickQuest.ID].stage == "given":
-			_hud.push_log(DipstickQuest.line("seat"))
+			_hear("Edda", DipstickQuest.line("seat"))
 		else:
 			_patch_pending = true
 			var said: Variant = await FarmCommands.request(&"side_step", [DipstickQuest.ID, "talk"])
 			_patch_pending = false
-			if is_inside_tree() and not _moving: _hud.push_log(WellUI.said_by(said))
+			if is_inside_tree() and not _moving: _hear("Edda", said)
 		return
 	var row: Dictionary = GameState.side_state[PatchQuests.ID]
 	if job in ["look", "sign"]:
@@ -2049,6 +2058,8 @@ func _use_patch(job: String) -> void:
 		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 	else:
 		for line: String in WellUI.said_by(answer).split("\n"): _hud.push_log(line)
+		if job == "talk" and answer is Dictionary and answer.get("ok", false):
+			SideCardUI.open_words(self, "Roz and Chet", WellUI.said_by(answer))
 
 
 ## The crack or the rope, if the player on foot is near one.
@@ -2443,6 +2454,30 @@ func _leave_quiet_house() -> void:
 		CoopWalkers.stand(GameState.local_player_id, QuietHouse.door_spot(GameState.dug))
 
 
+## Slice 1237: E on foot at the door of The Maybe or of the colony ruin goes in.
+func _walk_in_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not CoopWalkers.is_out_on_farm(GameState.local_player_id):
+		return {}
+	var door: Dictionary = FootDoor.door_near(ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if door.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(door.at) + Vector3.UP, "verb": door.verb, "action": &"interact", "walk_in": door.area}
+
+
+## Out of The Maybe or the ruin, the way this player came in: on foot in front of the door, or in
+## the rover where it was parked.
+func _leave_by_door(area_id: String) -> void:
+	if not GameState.rover_is_away(_rover.rover_id):
+		_rover.global_transform = ZoneDepth.arrive_at
+	if not FootDoor.on_foot or GameState.place_of(GameState.local_player_id) != ZonePresence.FARM:
+		return
+	var at: Vector3 = FootDoor.spot_of(area_id, GameState.dug)
+	if FarmCommands.guest:
+		CoopWalkers.went_out(at.x, at.z)
+	else:
+		CoopWalkers.stand(GameState.local_player_id, at)
+
+
 ## Slice 510: E on foot at Burrow End's door. While the lamp is dark, the answer says so.
 func _burrow_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or BurrowCase.reach_problem(GameState, GameState.local_player_id) != "":
@@ -2650,6 +2685,14 @@ func _claim_survey() -> void:
 	_survey_line.forget()
 	for said: String in ClaimPatch.survey_log(record):
 		_hud.push_log(said)
+
+
+## Somebody's words go on a speech card, and stay in the log as well.
+func _hear(who: String, answer: Variant) -> void:
+	var words: String = WellUI.said_by(answer)
+	_hud.push_log(words)
+	if not (answer is Dictionary and not answer.get("ok", true)):
+		SideCardUI.open_words(self, who, words)
 
 
 ## The character the interact key would talk to now ("" for none): only when it is the
@@ -3223,7 +3266,7 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 		return
 	var schedule: String = ("No standard: not a calibration, still due day %d" % record.get("due_day", 0)
 		if not record.get("traceable", true)
-		else "Next due day %d (%d d)" % [record.get("due_day", 0), record.get("interval_days", 0)])
+		else "Next due day %d, in %s" % [record.get("due_day", 0), Shuttle.days_text(str(record.get("interval_days", 0)))])
 	_hud.push_log("As-found %s°  As-left %s°  %s" % [
 		SP811.signed(record.get("as_found", 0.0)), SP811.signed(record.get("as_left", 0.0)), schedule])
 
@@ -3492,8 +3535,8 @@ func _on_pockets_changed() -> void:
 	for cell: Vector2i in GameState.found_pockets:
 		if not cell in _pockets_told:
 			_pockets_told.append(cell)
-			if Fishing.on_counter(GameState, cell):
-				continue  # moved from under the counter, not dug (RiverSave.clear_counter_ore)
+			if Fishing.on_counter(GameState, cell) or KeptSpots.sand().has(cell):
+				continue  # moved from under the counter or the sand, not dug (RiverSave._clear_ore)
 			_hud.push_log("FOUND AN ORE POCKET: +%s crystal ore" % SP811.integer(OrePocket.ORE))
 
 
@@ -4578,6 +4621,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("quiet") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 422: the Quiet House
 		_ask_into_quiet_house()
+	elif event.is_action_pressed(&"interact") and verb_target().has("walk_in") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 1237: The Maybe and the ruin, on foot
+		_go_inside(verb_target()["walk_in"])
 	elif event.is_action_pressed(&"interact") and verb_target().has("burrow") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 510: Burrow End
 		_ask_into_burrow_end()
@@ -4614,7 +4660,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		var spot: Dictionary = verb_target()
 		if spot.has("said"):
-			_hud.push_log(spot.said)
+			_hear(spot.who, spot.said)
 		else:
 			_lots.open(spot)
 	elif event.is_action_pressed(&"interact") and verb_target().has("meeting") and not QuestsUI.other_panel_open(get_tree()):
@@ -4818,9 +4864,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not MaybeShed.parked_at_entrance(_rover.global_position, 0.0 if _rover.is_stopped() else INF):
 			_hud.push_log("Stop the rover on the pad first.")  # [PLACEHOLDER]
 			return
-		_moving = true
-		WalkAreaScene.begin(MaybeShed.ID, _rover.global_transform)
-		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+		_go_inside(MaybeShed.ID)
 	elif event.is_action_pressed(&"interact") and _ice_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_zone(ICE_ZONE)
@@ -5122,9 +5166,10 @@ func _field_cal_one(id: String) -> void:
 		_hud.push_log("Tire gauge unit grade: %s." % record.unit_grade + by)
 	var verdict: String = ("NOT TRACEABLE (standard %s)" % record["standard_problem"] if record.get("standard_problem", "") != ""
 		else str(record["result"]).to_upper())
-	_hud.push_log("FIELD CAL %s %s  As-found %s  As-left %s  Due %s  (%d min)" % [
+	_hud.push_log("FIELD CAL %s %s  As-found %s  As-left %s  Due %s.  It took %s." % [
 		label, verdict, sensor.format_value(record["as_found"]), sensor.format_value(record["as_left"]),
-		DriftingSensor.record_due_words(record), roundi(record.get("bench_minutes", 0.0))])
+		DriftingSensor.record_due_words(record),
+		Shuttle.span_text(record.get("bench_minutes", 0.0) / 60.0)])
 
 
 func _on_rover_exited_bay() -> void:
@@ -5585,16 +5630,22 @@ func _say_if_away() -> void:
 
 
 ## Slice 324: park at the colony ruin's airlock and walk in. The rover stays parked on the
-## farm; the walk area's exit brings the farm back with the rover at this pose. Only from
-## the driver's seat: someone on foot (or riding) beside the pad does not go in.
+## farm; the walk area's exit brings the farm back with the rover at this pose. This is the
+## driver's way in. Someone on foot uses the door itself (_walk_in_target).
 func _enter_ruin() -> void:
 	if _moving or _refuse_on_foot():
 		return
 	if not ColonyRuin.parked_at_entrance(_rover.global_position, 0.0 if _rover.is_stopped() else INF):
 		_hud.push_log("%s: stop the rover on the pad first." % ColonyRuin.ENTRANCE_LABEL)
 		return
+	_go_inside(ColonyRuin.ID)
+
+
+func _go_inside(area_id: String) -> void:
+	if _moving:
+		return
 	_moving = true
-	WalkAreaScene.begin(ColonyRuin.ID, _rover.global_transform)
+	WalkAreaScene.begin(area_id, _rover.global_transform)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 

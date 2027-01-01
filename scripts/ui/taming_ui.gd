@@ -167,7 +167,7 @@ func _finish(score: int) -> void:
 		reply = await FarmCommands.request(&"tame_finish", [score])
 	if _accepted(reply, false):
 		_pending = false
-		_show_result(str(reply.get("words", LOST)), false)
+		_show_result((str(reply.get("words", LOST)) + " " + Winnings.xp_words(reply)).strip_edges(), false)
 
 
 func _show_result(words: String, failed: bool) -> void:

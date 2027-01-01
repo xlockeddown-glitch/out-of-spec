@@ -54,13 +54,13 @@ static func last_hint(state: Dictionary) -> String:
 static func _wait(state: Dictionary) -> String:
 	var left: int = ceili((float(state.wait_until) - GameClock.elapsed_days - UmbraCase.TIME_SLACK) * 1440.0)
 	if state.stage == "blinked":
-		return line("wait").format({"n": SP811.integer(maxi(1, left))})
+		return line("wait").format({"n": Shuttle.span_text(maxi(1, left) / 60.0)})
 	if state.stage == "timed":
-		return UmbraEdge.line("wait").format({"n": SP811.integer(maxi(1, left))})
+		return UmbraEdge.line("wait").format({"n": Shuttle.span_text(maxi(1, left) / 60.0)})
 	if state.stage == "centered":
-		return UmbraWidest.line("wait").format({"n": SP811.integer(maxi(1, left))})
+		return UmbraWidest.line("wait").format({"n": Shuttle.span_text(maxi(1, left) / 60.0)})
 	var key := "marks" if state.stage == "camped" else ("moon" if int(state.seen) & WIDTH else "loss")
-	return words("wait/" + key).format({"n": SP811.integer(maxi(1, left))})
+	return words("wait/" + key).format({"n": Shuttle.span_text(maxi(1, left) / 60.0)})
 
 
 static func paired(state: Dictionary) -> bool:

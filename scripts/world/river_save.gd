@@ -47,7 +47,7 @@ static func settle(gs: Node) -> int:
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
 	return taken + moved + pucker + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
-		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + _settle_circus(gs) + way_taken + off_lots + _settle_counter(gs)
+		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + _settle_circus(gs) + way_taken + off_lots + _settle_counter(gs) + clear_sand_ore(gs)
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
@@ -153,10 +153,19 @@ static func _settle_counter(gs: Node) -> int:
 ## This is farm state and not the seed's draw (OrePocket.cells): ore on the spot not in use stays,
 ## no other pocket moves, and a guest hears of it like of any pocket.
 static func clear_counter_ore(gs: Node) -> int:
-	var under: Array[Vector2i] = Fishing.counter_cells(Fishing.counter(gs))
+	return _clear_ore(gs, Fishing.counter_cells(Fishing.counter(gs)))
+
+
+## The same for the sand of the castle and the horseshoe pit, which can't be dug (slice 1237). Every
+## place either can have is cleared, so it doesn't matter which one this farm uses.
+static func clear_sand_ore(gs: Node) -> int:
+	return _clear_ore(gs, KeptSpots.sand().keys())
+
+
+static func _clear_ore(gs: Node, under: Array[Vector2i]) -> int:
 	var count: int = _move_grown(gs, func(cell: Vector2i) -> bool: return cell in under)
-	for cell: Vector2i in under:
-		if gs.found_pockets.has(cell) or not cell in OrePocket.cells(gs.world_seed):
+	for cell: Vector2i in OrePocket.cells(gs.world_seed):
+		if gs.found_pockets.has(cell) or not cell in under:
 			continue
 		gs.found_pockets[cell] = true
 		gs.pocket_pending[cell] = GameClock.get_day_index()

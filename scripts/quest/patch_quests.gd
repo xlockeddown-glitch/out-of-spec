@@ -48,6 +48,9 @@ static func offered(farm: Node) -> bool:
 
 static func stake_at(farm: Node) -> Vector2:
 	var site: Vector2 = ClaimCase._v(farm.well_state.site)
+	var kept := KeptSpots.lasting(farm, KeptSpots.STAKE)
+	if kept.is_finite() and absf(kept.distance_to(site) - LINE_M) < 0.1:
+		return kept  # the same patch as when the stake went in
 	var key: Array = [site, farm.world_seed, farm.structures.hash(), farm.stone_pieces.hash(), farm.dug.hash()]
 	var cached: Array = farm.get_meta(&"patch_stake", [])
 	if cached and cached[0] == key:

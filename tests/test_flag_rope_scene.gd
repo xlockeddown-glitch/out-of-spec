@@ -142,17 +142,65 @@ func test_the_post_at_the_polar_hub() -> String:
 		var page := _card(scene)
 		if page == null or not page._said.has(PlayerText.glue(Q.line("post"))):
 			return "The key did not open the card."
-		for step: Array in [["hang", "hung"], ["ruler", "hung"], ["probe", "hung"], ["short", "why"]]:
+		for step: Array in [["hang", "hung"], ["", "hung"], ["ruler", "hung"], ["probe", "hung"], ["short", "why"]]:
+			if step[0] == "":
+				var work: HandWork = page.find_children("*", "HandWork", true, false)[0]
+				work.value = 50.0
+				work._judge()
+				if GameState.side_state[ID].found != 0 or page._shell.note.text != PlayerText.glue(Q.line("loose")):
+					return "A short pull counted."
+				work.value = 85.0
+				await work._finish()
+				await _settle()
+				continue
 			if not await _press(page, Q.line(step[0])) or GameState.side_state[ID].stage != step[1]:
 				return "The card stopped at '%s': %s" % [step[0], page._shell.note.text]
 		for digit: String in ["1", "1", "5"]:
 			await _press(page, digit)
 		if not await _press(page, SideCase.words("answer")) or GameState.side_state[ID].stage != "worked":
 			return "The keypad's answer did not count."
-		if not await _press(page, Q.line("pompom")) or GameState.side_state[ID].pick != "pompom":
+		if _key(page, Q.line("pompom")) != null:
+			return "Tied off before the walk."
+		page.free()
+		var why := await _hooded_walk(scene)
+		if why != "":
+			return why
+		await _drive(scene, post)
+		if scene._hood == null:
+			return "The hood came up before the end."
+		await _press_interact()
+		page = _card(scene)
+		if page == null or not await _press(page, Q.line("pompom")) or GameState.side_state[ID].pick != "pompom":
 			return "Could not finish the rope."
 		page.free()
+		await _settle(2)
+		if scene._hood != null or not "\n".join(scene._hud._log_lines).contains(Q.line("hood_off")):
+			return "The hood stayed down."
 		return "")
+
+## At the second striped post the player pulls the hood down and sees only the next few steps.
+func _hooded_walk(scene: Node) -> String:
+	await _drive(scene, PolarHub.Rope.red_end())
+	if scene._hub_near != {"kind": ID, "id": "far"} or scene._hood != null:
+		return "There is no prompt at the far end."
+	await _press_interact()
+	var page := _card(scene)
+	if page == null or not await _press(page, Q.line("hood")) or not Q.hooded(GameState, _who):
+		return "Could not pull the hood down."
+	page.free()
+	await _settle(2)
+	if scene._hood == null or not scene._hood.is_inside_tree() or scene._hood.get_viewport() != scene._rover.get_viewport():
+		return "The hood hides nothing."
+	var rim: Control = scene._hood.get_child(0)
+	var me: Vector2 = scene._rover.get_viewport().get_camera_3d().unproject_position(scene._rover.global_position)
+	if rim.get_rect().get_center().distance_to(me) > 100 or not rim.get_rect().encloses(scene._rover.get_viewport().get_visible_rect()):
+		return "The hood opens away from the player, or leaves an edge."
+	GameState.side_state[ID].by = "pal"
+	await _settle(2)
+	var friend: bool = scene._hood != null
+	GameState.side_state[ID].by = _who
+	await _settle(2)
+	return "The friend's hood hides the view too." if friend else ""
 
 ## Each stage has its own look, and it is what the hub shows.
 func test_the_rope_changes_with_each_stage() -> String:
@@ -281,8 +329,8 @@ func _card_fits(scene: Node) -> String:
 			phone = hud
 	if phone == null:
 		return "The phone is not out."
-	for row: Array in [["asked", 0, 0], ["hung", 0, 0], ["hung", 3 | Q.HINT, Q.COUNT], ["why", 3, 0], ["why", 3 | Q.HINT, 300], ["worked", 3, 0]]:
-		GameState.side_state[ID].merge({"stage": row[0], "found": row[1], "value": float(row[2])}, true)
+	for row: Array in [["asked", 0, 0], ["hung", 0, 0], ["hung", Q.PULLED, 0], ["hung", 3 | Q.HINT, Q.COUNT], ["why", 3, 0], ["why", 3 | Q.HINT, 300], ["worked", 3, 0], ["worked", Q.BOTH | Q.WALKING, 0]]:
+		GameState.side_state[ID].merge({"stage": row[0], "found": row[1], "value": float(row[2]), "by": _who}, true)
 		scene._use_hub({"kind": ID, "id": ""})
 		await _settle()
 		var page := _card(scene)

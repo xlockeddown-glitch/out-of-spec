@@ -173,7 +173,7 @@ func _build_table(parent: Control) -> void:
 	for by: int in NUDGES:
 		_button(steps, "span_%d" % by, BridgeCase.say(by) if by < 0 else "+" + BridgeCase.say(by)).pressed.connect(_nudge.bind(by))
 	_button(cut, "cut", line("ui_cut")).pressed.connect(_send.bind("span", ""))
-	_text(cut, line("ui_cost") % BridgeCase.say(BridgeCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
+	_text(cut, line("ui_cost") % Shuttle.span_text(BridgeCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
 
 
 ## Both endings as cards, what each keeps and what it costs, with one button each.

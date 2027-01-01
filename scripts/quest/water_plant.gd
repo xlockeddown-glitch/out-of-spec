@@ -470,7 +470,7 @@ static func balance(farm: Node, who: String) -> Dictionary:
 	RiverPump._changed(farm, before)
 	var key: String = "balance_ok" if ok else ("balance_high" if gap > 0.0 else "balance_low")
 	var shown: Dictionary = plant.balance
-	return reply(farm, true, line(key) % [_n(num("BALANCE_HOURS")), _n(float(shown["in"])), _n(float(shown.clean)),
+	return reply(farm, true, line(key) % [Shuttle.span_text(num("BALANCE_HOURS")), _n(float(shown["in"])), _n(float(shown.clean)),
 		_n(float(shown.waste)), _n(float(shown.gap))])
 
 

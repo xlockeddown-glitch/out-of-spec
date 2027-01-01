@@ -392,7 +392,7 @@ static func marker_refused_reply() -> String:
 
 
 ## The eight points of the compass; north is up the screen (towards -z).
-const COMPASS: Array[String] = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+const COMPASS: Array[String] = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"]
 
 
 ## The phone's line: which way and how far the skylight is from `from`, in metres on the floor.

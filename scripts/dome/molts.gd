@@ -89,8 +89,8 @@ static func pairing_problem(farm: Node, species_id: String) -> String:
 			else "is about to molt, and would shed what he leaves with her. Let her molt and harden first"
 	if why == "":
 		return ""
-	return "The %s %s: %s d." % [Substrates.species_name(species_id), why,
-		SP811.number(ceilf((over - GameClock.elapsed_days) * 10.0 - EPS) / 10.0, 1)]
+	return "The %s %s: %s." % [Substrates.species_name(species_id), why,
+		Shuttle.days_text(SP811.number(ceilf((over - GameClock.elapsed_days) * 10.0 - EPS) / 10.0, 1))]
 
 
 # --- The rule --------------------------------------------------------------------

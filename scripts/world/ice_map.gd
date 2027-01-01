@@ -1,5 +1,5 @@
 extends Node3D
-## One click covers the tagged hole, the hammer plate and the flag. No solid bodies.
+## One click covers the tagged hole, the hammer plate and the flag, and one the bucket. No solid bodies.
 
 const INK := Color8(34, 44, 92)
 const RED := Color8(246, 40, 64)
@@ -45,7 +45,23 @@ static func _gear(k: RoundKit) -> void:
 	k.box(Vector3(0.58, 0.29, 0.07), GOLD, Vector3(1.51, 0.32, 0.63), Vector3(-25, 0, 0))
 	for x: float in [-0.8, 1.24]:
 		k.box(Vector3(0.22, 1.8, 0.24), WOOD, Vector3(x, 0.76, -0.84))
-	# Hammer on the plate, with a cable leading to the pickup.
+	_tools(k)
+
+## Pim's blue bucket stands upside down on the second spot.
+static func bucket() -> Node3D:
+	var spot := Node3D.new()
+	spot.name = "IceBucket"
+	spot.position = IceEchoQuest.bucket()
+	spot.rotation_degrees.y = 45
+	RoundKit.node(spot, "Gear", "ice_echo_bucket", func(k: RoundKit) -> void:
+		k.can(0.52, 0.38, 0.86, BLUE, Vector3(-0.1, 0.33, -0.55))
+		k.ring(0.52, 0.06, GOLD, Vector3(-0.1, 0.0, -0.55))
+		k.ring(0.39, 0.05, GOLD, Vector3(-0.1, 0.76, -0.55))
+		_tools(k))
+	return spot
+
+## Hammer on the plate, with a cable leading to the pickup.
+static func _tools(k: RoundKit) -> void:
 	k.can(0.57, 0.54, 0.25, INK, Vector3(-1, -0.08, 0.53))
 	k.can(0.49, 0.49, 0.06, MoonLook.CREAM, Vector3(-1, 0.17, 0.53))
 	k.rod(Vector3(-1.23, 0.36, 0.45), Vector3(-0.27, 0.27, 0.86), 0.07, GOLD)

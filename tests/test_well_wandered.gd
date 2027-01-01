@@ -267,6 +267,8 @@ func test_pump_and_gauge() -> String:
 	world._tree().root.push_input(world._press(KEY_E))
 	await world._frames()
 	if GameState.side_state[P.ID].stage != "asked": why += " E did not call Chet."
+	world._tree().root.push_input(world._press(KEY_ESCAPE)) # Put his speech card away.
+	await world._frames(3)
 	world._tree().root.push_input(world._press(KEY_F))
 	await world._frames(3)
 	if CoopWalkers.on_foot() or farm.verb_target().has("patch"): why += " Rover lost F."

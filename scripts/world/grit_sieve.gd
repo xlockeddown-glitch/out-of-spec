@@ -113,6 +113,9 @@ static func _on_detour(farm: Node, at: Vector2) -> bool:
 	return false
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
+	return KeptSpots.today(farm, "grit_sieve", slot, day, _pick)
+
+static func _pick(farm: Node, slot: int, day: int) -> Vector2:
 	var sites := spots(farm.world_seed, day)
 	var paths := SurveyNails.paths(farm)
 	var nails := SurveyNails.spots(farm, day)

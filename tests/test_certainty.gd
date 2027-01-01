@@ -229,7 +229,7 @@ func test_calibrate_cancel_tag_and_an_empty_wallet_take_it_off() -> String:
 			if way == "calibrate":
 				if row.get("sticker", "") != CertaintyCase.SOURCE or not text.begins_with("Due day") or farm.hygrometer.cal_due_day <= GameClock.get_day_index():
 					return "Calibrated: %s, '%s'" % [row, text]
-			elif farm.hygrometer.cal_due_day != due or text != "Overdue %d d" % (GameClock.get_day_index() - due):
+			elif farm.hygrometer.cal_due_day != due or text != "Overdue %s" % Shuttle.days_text(str(GameClock.get_day_index() - due)):
 				return "%s: '%s', due day %d for %d." % [way, text, farm.hygrometer.cal_due_day, due]
 		return "")
 

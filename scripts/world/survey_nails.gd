@@ -105,6 +105,10 @@ static func _paths(farm: Node, walking: bool) -> Dictionary[Vector2i, bool]:
 # the day's finds or 1 m off the grid, takes the nail. They swap sides and order each day. A slot with no site is Vector2.INF.
 # One layout change is worked out once, for the dig and for every screen.
 static func spots(farm: Node, day: int) -> Array[Vector2]:
+	return KeptSpots.today_list(farm, KeptSpots.NAILS, day, _pick)
+
+
+static func _pick(farm: Node, day: int) -> Array[Vector2]:
 	var key: Array = [day, farm.world_seed, farm.structures, farm.stone_pieces, farm.dug, farm.plantings.keys(), farm.well_state]
 	if key == _spots_key:
 		return _spots

@@ -52,6 +52,9 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	return _spots
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
+	return KeptSpots.today(farm, "say_again_chet", slot, day, _pick)
+
+static func _pick(farm: Node, slot: int, day: int) -> Vector2:
 	var sites := spots(farm.world_seed, day)
 	var nails := SurveyNails.spots(farm, day)
 	var paths := SurveyNails.paths(farm)

@@ -1770,7 +1770,7 @@
           "check": "side_stage", "quest": "south_lot", "is": ["picked", "pegs", "level", "carrying", "waiting", "home"]},
         {"id": "pegs", "text": "Pick who moves in, then start work at the mailbox.",
           "check": "side_stage", "quest": "south_lot", "is": ["pegs", "level", "carrying", "waiting", "home"]},
-        {"id": "level", "text": "One peg reading is off. Spot it at the mailbox.",
+        {"id": "level", "text": "Lay two planks over the ditch by the south mailbox.",
           "check": "side_stage", "quest": "south_lot", "is": ["level", "carrying", "waiting", "home"]},
         {"id": "carrying", "text": "Pick up the parcel by the soil probe.",
           "check": "side_stage", "quest": "south_lot", "is": ["carrying", "waiting", "home"]},
@@ -1779,7 +1779,7 @@
         {"id": "home", "text": "Sleep and leave the south lot clear for the builders.",
           "check": "side_stage", "quest": "south_lot", "is": ["home"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The south house passed its inspection. Even the doormat came out level."}
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The cart got over your planks without a wobble, and the south house is up. Even the doormat came out level."}
     },
     {
       "id": "east_lot", "kind": "story", "giver": "bram", "title": "An Open Door", "scope": "farm",
@@ -2263,13 +2263,13 @@
       "steps": [
         { "id": "offered", "text": "Ask Captain Quill about breakfast at the ship.",
           "check": "state_is", "state": "breakfast_stage", "is": ["offered", "read_one", "read_two", "solved", "told"] },
-        { "id": "read_one", "text": "With Pim at the ship, read the spare at the first relay signal.",
+        { "id": "read_one", "text": "With Pim at the ship, catch the first relay signal.",
           "check": "state_is", "state": "breakfast_stage", "is": ["read_one", "read_two", "solved", "told"] },
-        { "id": "read_two", "text": "Read the next morning signal in Pim's log.",
+        { "id": "read_two", "text": "With Pim at the ship, catch the next morning's signal.",
           "check": "state_is", "state": "breakfast_stage", "is": ["read_two", "solved", "told"] },
-        { "id": "solved", "text": "With Pim, work out how far the day setting falls short and how much the clock gains.",
+        { "id": "solved", "text": "With Pim at the ship, set the spare to the relay and say what moved breakfast.",
           "check": "state_is", "state": "breakfast_stage", "is": ["solved", "told"] },
-        { "id": "told", "text": "Tell Captain Quill how to set the spare.",
+        { "id": "told", "text": "Tell Captain Quill at the ship that the spare is right.",
           "check": "state_is", "state": "breakfast_stage", "is": ["told"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/breakfast_at_sunset_done" }
@@ -2616,11 +2616,11 @@
           "check": "side_stage", "quest": "a_hands_width", "is": ["asked", "hung", "why", "worked", "tied"]},
         {"id": "hung", "text": "Hang the rope at the striped post just inside the Polar Caps.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["hung", "why", "worked", "tied"]},
-        {"id": "why", "text": "Take both readings at the post and explain why the rope is too long.",
+        {"id": "why", "text": "Pull the rope tight at the striped post, take both readings and explain the extra rope.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["why", "worked", "tied"]},
         {"id": "worked", "text": "At the striped post, work out how short the cold tape was in millimeters.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["worked", "tied"]},
-        {"id": "tied", "text": "Choose how to take up the slack at the striped post.",
+        {"id": "tied", "text": "Walk the red rope back from its far end to the striped post, then take up the slack.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["tied"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I can see the flags in all that snow. Come by for tea when you're home."}
@@ -2744,7 +2744,7 @@
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["speed", "thick", "why", "mapped"]},
         {"id": "thick", "text": "Work out how thick the ice is at Pim's flag.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["thick", "why", "mapped"]},
-        {"id": "why", "text": "Tell Pim why he got twice the thickness, by radio at his flag or at the Quills' ship.",
+        {"id": "why", "text": "Tap by Pim's blue bucket at Frostline Base, then tell him why he got twice as much.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["why", "mapped"]},
         {"id": "mapped", "text": "Choose what Pim draws below the ice, by radio at his flag or at the Quills' ship.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["mapped"]}

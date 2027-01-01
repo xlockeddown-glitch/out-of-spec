@@ -37,7 +37,7 @@ var _restart: Button
 
 
 static func open_for(from: Node) -> bool:
-	return open_page(from, GROUP, func() -> bool: return GameState.is_in_service(Smithing.ID), SmithForgeUI.new)
+	return open_page(from, GROUP, func() -> bool: return GameState.is_in_service(Smithing.ID), func() -> Node: return SmithForgeUI.new())
 
 
 func _ready() -> void:

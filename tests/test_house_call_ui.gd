@@ -381,6 +381,10 @@ func test_e_opens_it_on_the_real_farm_and_the_stand_comes_and_goes() -> String:
 			await world._frames(2)
 			# The friend beside it keeps their own E.
 			await world._stand(HouseCall.spot(place) + Vector2(9.0, 0.0))
+			# The walker itself moves on the next physics step.
+			for i: int in 3:
+				await _tree().physics_frame
+			await world._frames()
 			if farm.verb_target().has("house_call") or not farm._house_call_hint().begins_with(HouseCall.line("hint")):
 				return "%s: from 9 m it is only a hint, got %s." % [place.id, farm._house_call_hint()]
 			GameState.house_call_state = HouseCall.clean()

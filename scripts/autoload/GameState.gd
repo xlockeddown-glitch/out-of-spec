@@ -4310,6 +4310,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		elif value is Dictionary:
 			set(field, (value as Dictionary).duplicate(true))
 			if field == "gem_state":
+				if gem_state.has(KeptSpots.KEY):
+					gem_state[KeptSpots.KEY] = KeptSpots.mended(gem_state[KeptSpots.KEY])
 				station_projects = StationProjects.clean(station_projects)
 		else:
 			set(field, value)
@@ -10635,8 +10637,8 @@ func master_audit_problem() -> String:
 	var today: int = GameClock.get_day_index()
 	var until: int = int(master_audit.get("cooldown_until", 0))
 	if until > today:
-		return "Master audit on cooldown until day %s (%s d remaining)." % [
-			SP811.integer(until), SP811.integer(until - today)]
+		return "You can request the next master audit on day %s, in %s." % [
+			SP811.integer(until), Shuttle.days_text(SP811.integer(until - today))]
 	for rid: Variant in robots:
 		if is_interlock_overridden(str(rid)):
 			return "A robot safety interlock is overridden; arm it before requesting the master audit."
@@ -10788,7 +10790,7 @@ func _run_master_audit(day: int) -> void:
 				interlock_violated = true
 				break
 	if interlock_violated:
-		findings.append("Finding: Robot safety interlock overridden within the last %s d." % SP811.integer(MASTER_AUDIT_INTERLOCK_DAYS))
+		findings.append("Finding: Robot safety interlock overridden within the last %s days." % SP811.integer(MASTER_AUDIT_INTERLOCK_DAYS))
 	# 3. Conservatory climate in band at the morning check.
 	var climate_causes: PackedStringArray = molt_pause_causes()
 	if not climate_causes.is_empty():
@@ -20284,9 +20286,9 @@ func till(cell: Vector3i, player_id: String = "") -> bool:
 
 
 ## The diner's counter goes back to its own spot once the ground there is free, and ore under it
-## could then never be dug.
+## could then never be dug. Nor could ore under the sand castle or the horseshoe pit.
 func _clear_counter_ore() -> void:
-	if not FarmCommands.guest and RiverSave.clear_counter_ore(self) > 0:
+	if not FarmCommands.guest and RiverSave.clear_counter_ore(self) + RiverSave.clear_sand_ore(self) > 0:
 		pockets_changed.emit()
 
 
@@ -20350,8 +20352,15 @@ func digger_pass(cell: Vector3i, heading: int, deeper: bool, who: String, games_
 	return ""
 
 
+## The ground is about to change: every place picked by open ground is kept first (KeptSpots).
+func _keep_spots() -> void:
+	if not FarmCommands.guest and is_inside_tree():
+		KeptSpots.settle(self)
+
+
 func _dig(cell: Vector3i, player_id: String, by_tractor: bool) -> String:
 	var at := Vector2i(cell.x, cell.z)
+	_keep_spots()
 	var problem: String = dig_problem(at) if cell.y == 0 else "This ground can't be dug."
 	if problem == "":
 		dug[at] = dug.get(at, 0) + 1
@@ -20452,6 +20461,9 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return Fishing.COUNTER_CLEAR
 	if Fishing.on_bench(at):  # slice 785: also for an ore pocket
 		return Fishing.BENCH_REFUSAL
+	var kept_here: String = KeptSpots.problem(self, at)
+	if kept_here != "":
+		return kept_here
 	if stone_pieces.has(at):
 		return STONE_IN_THE_WAY
 	if _built_at(at):
@@ -20487,11 +20499,16 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		var returned: int = StonePieces.cost(stone_pieces[at])
 		if stone + returned > StonePieces.MAX_STONE:
 			return "Make room for the stone first."
+		_keep_spots()
 		stone_pieces.erase(at)
 		_store_stone(returned, player_id)
 		_level_pads(true)
 		stone_changed.emit()
 		return ""
+	_keep_spots()
+	var kept_here: String = KeptSpots.problem(self, at, true)
+	if kept_here != "":
+		return kept_here
 	SaveGame.saving.emit()  # rovers say where they are
 	var rovers: Array[Transform3D] = []
 	for id: String in rover_transforms:
@@ -20564,6 +20581,7 @@ func place_structure(cell: Vector3i, kind: String, rot: int, player_id: String =
 	if cell.y != 0:
 		return "Nothing can be built here."
 	var origin := Vector2i(cell.x, cell.z)
+	_keep_spots()
 	SaveGame.saving.emit()
 	if structures.size() >= Structures.MAX_STRUCTURES:
 		return "The farm can hold no more."
@@ -20598,6 +20616,7 @@ func remove_structure(cell: Vector3i, player_id: String = "") -> String:
 	if origin == Structures.NO_ORIGIN:
 		return "Nothing is built here."
 	var kind: String = str(structures[origin].get("kind", ""))
+	_keep_spots()
 	structures.erase(origin)
 	_refund_structure(Structures.refund_of(kind), player_id)
 	structures_changed.emit()
@@ -20617,6 +20636,7 @@ func move_structure(from_cell: Vector3i, to_cell: Vector3i, rot: int, player_id:
 	if dest == origin and rot == int(kept.get("rot", 0)):
 		return "It is already there."
 	var kind: String = str(kept.get("kind", ""))
+	_keep_spots()
 	structures.erase(origin)
 	SaveGame.saving.emit()
 	var why: String = _structure_problem(dest, kind, rot, player_id)
@@ -21234,6 +21254,9 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 		for cell: Vector2i in Structures.footprint(origin, kind, rot):
 			if WellRig.on_pad(well_state, cell):  # slice 384
 				return WellRig.PAD_REFUSAL
+			var kept_here: String = KeptSpots.problem(self, cell, true)
+			if kept_here != "":
+				return kept_here
 	var rovers: Array[Transform3D] = []
 	for id: String in rover_transforms:
 		if id != TUNNEL_ROVER and not rover_is_away(id):
@@ -21550,6 +21573,7 @@ func fill(cell: Vector3i, player_id: String = "") -> String:
 	var at := Vector2i(cell.x, cell.z)
 	var problem := fill_problem(at, cell.y)
 	if problem == "":
+		_keep_spots()
 		dug[at] -= 1
 		if dug[at] == 0:
 			dug.erase(at)
@@ -21587,6 +21611,7 @@ func plant_crop(cell: Vector3i, crop_id: String = "", offset_steps: int = OFFSET
 	var advance: int = 0
 	if credits < cost:
 		advance = cost
+	_keep_spots()
 	# Write the planting before any signal, so listeners see the cell occupied.
 	plantings[cell] = {
 		"crop_id": crop_id,
@@ -21846,6 +21871,7 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 	# Settled here too: taking the sign down before the sale doesn't bring the full price back.
 	if ZoneSign.is_up(self):
 		entry["zone"] = true
+	_keep_spots()
 	plantings.erase(cell)
 	harvest_bin.append(entry)
 	var byproduct: String = str(crop(planting["crop_id"]).get("substrate_byproduct", ""))
@@ -23037,7 +23063,8 @@ func _prune_knocks() -> void:
 		for who: String in turns.keys():
 			var turn: Dictionary = turns[who]
 			if turn.day != GameClock.get_day_index() or Time.get_ticks_msec() > turn.until or who not in players_present() \
-					or who in _walkers().rolling or who in _walkers().driving or not OldShapes.near(self, who, turn.at) \
+					or who in _walkers().rolling or who in _walkers().driving \
+					or not OldShapes.near(self, who, turn.at, PollenPuffs.AREA_M + 1.0 if is_same(turns, _pollen_turns) else Forage.REACH_M) \
 					or (is_same(turns, _pollen_turns) and PollenPuffs.cart_timed_out(self, turn)):
 				cancel_turn(who)
 
@@ -23236,7 +23263,8 @@ func _start_turn(slot: int, day: int, mode: int, who: String, page: int, places:
 		var ticket := Time.get_ticks_usec()
 		var level := skill_level("agronomy", who)
 		var row := PollenPuffs.deal(world_seed, day, slot, level)
-		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": level, "step": 0}
+		PollenPuffs.with_puffs(row, PollenPuffs.drift_here(self, at, day, slot, level, row.span))
+		var answer := {"ok": true, "ticket": ticket, "mode": mode, "level": level, "step": 0, "puffs": PollenPuffs.told(row)}
 		_pollen_answers.erase(who)
 		_pollen_turns[who] = {"slot": slot, "day": day, "at": at, "page": page, "ticket": ticket, "row": row,
 			"from": now + roundi(1000 * PollenPuffs.delay(row, 0, mode)), "until": deadline, "answer": answer}
@@ -23900,7 +23928,10 @@ func asterisk_finish(ticket: int, picks: int, player_id: String = "") -> Diction
 	var done: Dictionary = asterisk_says.get_or_add("done", {})
 	done.get_or_add(who, []).append(turn.slot)
 	var before := skill_xp("husbandry", who)
-	_award_xp("asterisk_" + tier, who)
+	# Asking to see the moves again takes a little off, and never all of it.
+	var row := DataManager.get_record(SKILLS_TABLE, "asterisk_" + tier, "xp_sources")
+	var full := float(row.xp)
+	_award_xp("asterisk_" + tier, who, maxf(1.0, full - float(row.get("again_cost", 0)) * int(turn.get("looks", 0))) / full)
 	var answer := {"ok": true, "ticket": ticket, "xp": skill_xp("husbandry", who) - before}
 	_asterisk_answers[who] = answer
 	_walkers().mining_pose(who, "asterisk", AsteriskSays.pose_id(turn), "cheer")

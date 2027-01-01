@@ -298,7 +298,7 @@ func test_panel() -> String:
 		GameSettings.set_reduced_effects(mode == 0)
 		host.hold = how in ["esc", "back", "close", "load"]
 		host.sent.clear()
-		host.replies = [null, {"ok": false, "reason": "Wait a moment."}, {"ok": true, "ticket": 77}]
+		host.replies = [null, {"ok": false, "reason": "Wait a moment."}, {"ok": true, "ticket": 77, "got": {"xp": {"agronomy": 10}}}]
 		var page := LinsDisplayUI.new()
 		root.add_child(page)
 		page.set_process(false)

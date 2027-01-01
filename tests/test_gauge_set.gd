@@ -24,10 +24,12 @@ func _block_cells(seed_value: int = SEED) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	# Nobody digs on the two lots kept for neighbors' houses (slice 765).
 	var lots: Dictionary[Vector2i, bool] = Structures.Lots.cells()
+	# Nor in the sand of the castle and the horseshoe pit (slice 1237). Any 81 blocks fill the set.
+	var sand: Dictionary[Vector2i, bool] = KeptSpots.sand()
 	for x: int in range(-60, 60):
 		for z: int in range(-60, 60):
 			var cell := Vector2i(x, z)
-			if not lots.has(cell) and Terrain.dig_problem(cell, none, seed_value, {}) == "" and not ReferenceBlock.at(seed_value, cell).is_empty():
+			if not lots.has(cell) and not sand.has(cell) and Terrain.dig_problem(cell, none, seed_value, {}) == "" and not ReferenceBlock.at(seed_value, cell).is_empty():
 				out.append(cell)
 	return out
 

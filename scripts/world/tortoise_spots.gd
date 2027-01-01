@@ -46,6 +46,9 @@ static func _level(at: Vector2, dug: Dictionary[Vector2i, int], natural: bool) -
 	return true
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
+	return KeptSpots.today(farm, "tortoise_days", slot, day, _pick)
+
+static func _pick(farm: Node, slot: int, day: int) -> Vector2:
 	var sites := spots(farm.world_seed, day)
 	var nails := SurveyNails.spots(farm, day)
 	var paths := SurveyNails.paths(farm)

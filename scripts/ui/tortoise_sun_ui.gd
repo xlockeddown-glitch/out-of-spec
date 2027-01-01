@@ -164,7 +164,7 @@ func _request() -> void:
 		_pending = false
 		_run = TortoiseSun.RUNS
 		_go.text = "All warm!"
-		_hint.text = ("Even the little one woke up!" if _stand.baby else "A stretch and a very long blink.") + "  +%d Husbandry XP" % reply.xp
+		_hint.text = ("Even the little one woke up!" if _stand.baby else "A stretch and a very long blink.") + "\n" + Winnings.words(reply)
 		_show()
 		_back.grab_focus()
 	else:

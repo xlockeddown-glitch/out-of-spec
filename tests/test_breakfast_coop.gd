@@ -29,9 +29,9 @@ func test_guest_takes_every_step_and_the_host_checks_and_charges() -> String:
 			if _net._does(guest, &"breakfast_read", [step[0]]) != "" or not _same(guest, step[1]):
 				return "A guest reading was lost: %s" % [step]
 		var before := GameClock.elapsed_days
-		var wrong: Dictionary = _net._ask(guest, &"breakfast_answer", [2387.0, 0.0])
-		if not wrong.ok or wrong.line != BreakfastCase.hint(2387, 0) or not _same(guest, "read_two"):
-			return "The guest didn't get the host's hint."
+		var wrong: Dictionary = _net._ask(guest, &"breakfast_answer", BreakfastCase.pair("rate"))
+		if not wrong.ok or wrong.line != BreakfastCase.line("wrong") % ["12", "6"] or not _same(guest, "read_two"):
+			return "The guest didn't get the host's answer."
 		if not is_equal_approx((GameClock.elapsed_days - before) * GameClock.HOURS_PER_DAY, 1.0):
 			return "The host should take one hour once."
 		if _net._does(guest, &"breakfast_answer", [2375.0, 12.0]) != "" or not _same(guest, "solved"):
@@ -41,6 +41,9 @@ func test_guest_takes_every_step_and_the_host_checks_and_charges() -> String:
 			return "The guest couldn't finish."
 		if not QuestEngine.is_done(copy, BreakfastCase.QUEST_ID) or stages != BreakfastCase.STAGES.slice(1):
 			return "Expected one signal per step, got %s." % [stages]
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(GameClock.get_day_index() + 1, 7)
+		if not BreakfastCase.served(farm) or not BreakfastCase.served(copy):
+			return "Both should find the table set the next morning."
 		return "")
 
 
@@ -63,7 +66,7 @@ func test_late_join_shared_steps_and_simultaneous_presses() -> String:
 		if _net._does(late, &"breakfast_answer", [2375.0, 12.0]) != "" or not _same(guest, "solved"):
 			return "The late guest could not solve for everybody."
 		var before := GameClock.elapsed_days
-		if _net._does(guest, &"breakfast_answer", [100.0, 0.0]) == "" or GameClock.elapsed_days != before:
+		if _net._does(guest, &"breakfast_answer", BreakfastCase.pair("rate")) == "" or GameClock.elapsed_days != before:
 			return "A stale answer cost time."
 		_net._walk(farm.local_player_id, SecondCase.spot("ondine"))
 		farm.breakfast_talk("solved")

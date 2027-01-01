@@ -145,7 +145,7 @@ static func clock_text(elapsed_days: float) -> String:
 	return "%02d:%02d" % [minutes / 60, minutes % 60]
 
 
-## "3 h 10 min", "40 min", or from a day on "1.5 days" (a span in game hours).
+## "3 hours 10 minutes", "40 minutes", or from a day on "1.5 days" (a span in game hours).
 static func span_text(hours: float) -> String:
 	if ceili(hours * 60.0 - EPSILON_H * 60.0) >= 24 * 60:
 		var days: float = snappedf(hours / 24.0, 0.5)
@@ -155,10 +155,19 @@ static func span_text(hours: float) -> String:
 	@warning_ignore("integer_division")
 	var whole: int = minutes / 60
 	if whole == 0:
-		return "%d min" % minutes
+		return _count(minutes, "minute")
 	if minutes % 60 == 0:
-		return "%d h" % whole
-	return "%d h %d min" % [whole, minutes % 60]
+		return _count(whole, "hour")
+	return "%s %s" % [_count(whole, "hour"), _count(minutes % 60, "minute")]
+
+
+static func _count(many: int, one: String) -> String:
+	return "%d %s%s" % [many, one, "" if many == 1 else "s"]
+
+
+## "1 day", "1.4 days": a count of days already written as a number.
+static func days_text(number: String) -> String:
+	return number + (" day" if number in ["1", "1.0"] else " days")
 
 
 ## The short phone or terminal line for a moon at `elapsed_days`:

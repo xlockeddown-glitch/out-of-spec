@@ -190,7 +190,9 @@ func use(aimed: Dictionary, parent: Node) -> String:
 	if aimed.tryout < 0:
 		var quest: String = TryoutCorner.page_for(GameState)
 		if quest == "":
-			return "NETTIE: " + TryoutCorner.small_talk(GameState)
+			var words: String = TryoutCorner.small_talk(GameState)
+			SideCardUI.open_words(parent, "Nettie", words)
+			return "NETTIE: " + words
 		SideCardUI.open_for(parent, quest, TryoutCorner.card(quest))
 		return ""
 	if _pending:

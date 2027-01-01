@@ -140,7 +140,7 @@ func test_free_refusals_edges_and_slips_survive_a_reload() -> String:
 			var what: int = UmbraQuests.question(farm)
 			var no: Dictionary = farm.umbra_answer(what, row[0], 0)
 			var until: float = farm.umbra_state.wait_until
-			if no.ok or UmbraCase.hint(row[1]) not in no.said or "60 min" not in no.said or absf(until - GameClock.elapsed_days - 1.0 / 24.0) > 0.00001:
+			if no.ok or UmbraCase.hint(row[1]) not in no.said or "1 hour" not in no.said or absf(until - GameClock.elapsed_days - 1.0 / 24.0) > 0.00001:
 				return "Wrong slip or cost: %s." % no
 			var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
 			farm.umbra_state = UmbraCase.clean()
@@ -182,7 +182,7 @@ func test_viewer_hints_and_no_sun() -> String:
 				marks |= (3 if safe else 1) << (2 * i)
 			farm.umbra_state.viewers = marks
 			var result: Dictionary = farm.umbra_do(UmbraQuests.MARKS)
-			if UmbraQuests.say(farm, UmbraQuests.DESMOND) != UmbraQuests.words("desmond/marks") or "60 min" not in UmbraQuests.say(farm, UmbraQuests.HESTER):
+			if UmbraQuests.say(farm, UmbraQuests.DESMOND) != UmbraQuests.words("desmond/marks") or "1 hour" not in UmbraQuests.say(farm, UmbraQuests.HESTER):
 				return "Missing wait dialogue."
 			if result.ok or UmbraCase.hint(hint) not in result.said or farm.umbra_state.viewers != marks or not UmbraQuests.waiting(farm.umbra_state):
 				return "Viewer hint %s: %s." % [hint, result]

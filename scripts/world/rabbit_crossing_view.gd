@@ -9,6 +9,7 @@ const RIM := EggRunsView.FELT
 
 var day: int
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var _shown: Dictionary[int, Node3D] = {}
 var _hinges: Dictionary[int, Node3D] = {}
 
@@ -16,6 +17,8 @@ func _ready() -> void:
 	for changed: Signal in [GameState.rabbit_crossings_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
+	gone = ClearedSpots.of(self, RabbitCrossing.COUNT, func() -> Dictionary: return KnockStones.today(GameState.rabbit_crossings, day),
+		func(slot: int) -> Node3D: return _shown.get(slot))
 	refresh()
 
 func refresh() -> void:
@@ -54,6 +57,7 @@ func refresh() -> void:
 			if row.asleep:
 				var nap := RoundKit.node(root, "Nap", "rabbit_nap", _nap, Vector3(0, 0.06, 0.46))
 				nap.scale *= 0.023
+	gone.tidy(true)
 
 func target() -> Dictionary:
 	for slot: int in left:

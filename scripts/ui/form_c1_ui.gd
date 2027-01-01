@@ -211,7 +211,7 @@ func _build_exam() -> void:
 			_text(card, line("ui_exam_body"))
 			_text(card, line("ui_en"))
 		if FormC1.has_capsule(GameState):
-			_button(card, "measure", line("ui_measure") % SP811.number(FormC1.num("HOURS"), 1))
+			_button(card, "measure", line("ui_measure") % Shuttle.span_text(FormC1.num("HOURS")))
 		else:
 			_text(card, line("ui_coming") % SP811.integer(state.arrive_day), BODY)
 		return

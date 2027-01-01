@@ -1399,8 +1399,18 @@ func _draw_ideas() -> void:
 		var title: String = "Little things" if row.kind == "Little" else row.kind
 		var mark: String = "Chosen · " if _choice.get("id") == row.id else ""
 		button.text = "%s%s · %s\n%s" % [mark, title, row.text, row.why]
+		if mark != "":
+			var way: String = _way_words(str(row.get("place", "")))
+			if way != "":
+				button.text += "\n" + way
 	if held in _idea_buttons and not held.has_focus():
 		_mind_the_keys()
+
+
+## Which way the chosen task is. Only the farm has an arrow (QuestGuide), so only there.
+func _way_words(place: String) -> String:
+	var guide := get_tree().get_first_node_in_group(QuestGuide.GROUP) as QuestGuide if is_inside_tree() else null
+	return "" if guide == null else guide.way_words(place)
 
 
 func _refresh_quests_card() -> void:

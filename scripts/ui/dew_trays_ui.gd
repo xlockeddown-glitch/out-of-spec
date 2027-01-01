@@ -120,7 +120,7 @@ func _request() -> void:
 		_retry = true
 		_act.text = "Check again" if _lost else "Try again"
 	elif _ticket:
-		_finish(reply.xp)
+		_finish(reply)
 		return
 	else:
 		_ticket = reply.ticket
@@ -136,14 +136,14 @@ func _request() -> void:
 	_act.show()
 	(_back if _mode == Mode.OFF and not _retry else _act).grab_focus()
 
-func _finish(xp: int) -> void:
+func _finish(reply: Variant = null) -> void:
 	_full = true
 	_pending = false
 	_lost = false
 	_retry = false
 	_act.hide()
 	_back.grab_focus()
-	_hint.text = "%s dew bottled! +%d Scavenging XP" % [_row.tier.capitalize(), xp]
+	_hint.text = "%s dew bottled!\n%s" % [_row.tier.capitalize(), Winnings.words(reply)]
 	_track.queue_redraw()
 
 func _switch_text() -> String:
@@ -249,7 +249,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	var who := GameState.local_player_id
 	if _lost and _ticket and _day == GameState.dew_trays.get("day") and _slot in GameState.dew_trays.done.get(who, []):
-		_finish(int(DataManager.get_record(&"skills", "dew_" + _row.tier, "xp_sources").xp))
+		_finish()
 	if _age >= DewTilt.WAIT or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close(DewTilt.LATER if _pending else "")
 	elif _slide > 0:

@@ -119,7 +119,7 @@ func _request() -> void:
 		_turn = reply
 		_cancel_args = [_turn.ticket]
 		if _turn.paid:
-			_finish("All pegged! You got %d Field Ops XP." % _turn.xp)
+			_finish("All pegged! " + Winnings.words(reply))
 			return
 		_goal.text = "%d of %d pegged" % [_turn.pinned, _row.items.size()]
 		_beat = WashLine.swing(_row, _turn.pinned, _turn.level, _turn.mode)
@@ -204,7 +204,7 @@ func _process(delta: float) -> void:
 	if _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at) or who in CoopWalkers.rolling:
 		close(WashLine.LATER if _pending else "")
 	elif _pending and _lost and not _turn.is_empty() and GameState.wash_lines.get("day") == _day and _slot in GameState.wash_lines.done.get(who, []):
-		_finish("All pegged! You got Field Ops XP.")
+		_finish("All pegged! " + Winnings.LOST)
 	elif _pending and not _waiting:
 		if _age > WashLine.WAIT:
 			close(WashLine.LATER)

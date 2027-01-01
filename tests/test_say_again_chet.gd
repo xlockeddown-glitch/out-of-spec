@@ -269,7 +269,7 @@ func test_page() -> String:
 		root.add_child(page)
 		page.set_process(false)
 		var sent := []
-		var replies := [null, {"ok": false, "reason": "Give the caller a moment."}, {"ok": true, "ticket": 77, "choice": 0}]
+		var replies := [null, {"ok": false, "reason": "Give the caller a moment."}, {"ok": true, "ticket": 77, "choice": 0, "got": {"xp": {"calibration": 14}}}]
 		FarmCommands.guest = true
 		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
 			if action == &"radio_start":

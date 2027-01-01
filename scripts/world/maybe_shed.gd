@@ -82,7 +82,7 @@ static func build() -> WalkArea:
 	area.spawn_cell = Vector2i(2, 4)
 	area.hatch_cell = Vector2i(1, 4)
 	area.exit_scene = SceneSwitcher.FARM_SCENE
-	area.exit_text = "Back to the rover"
+	area.exit_text = "Go outside"
 	area.look = {"wall": Color("#ffe8bb"), "floor": Color("#d99c56"),
 		"ambient": Color("#fff0d8"), "bg": Color("#573842")}
 	return area

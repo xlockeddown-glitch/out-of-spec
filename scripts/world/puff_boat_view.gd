@@ -163,6 +163,7 @@ class Run extends Node3D:
 		return fleet
 
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var runs: Dictionary[int, Run] = {}
 var day: int
 var _age := 0.0
@@ -171,6 +172,8 @@ func _ready() -> void:
 	for changed: Signal in [GameState.puff_boats_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
+	gone = ClearedSpots.of(self, PuffBoat.COUNT, func() -> Dictionary: return KnockStones.today(GameState.puff_boats, day),
+		func(slot: int) -> Node3D: return runs.get(slot))
 	refresh()
 
 func refresh() -> void:
@@ -191,6 +194,7 @@ func refresh() -> void:
 		runs[slot] = run
 		add_child(run)
 		run.build(slot, at, PuffRun.deal(GameState.world_seed, day, slot, 1, 0), false)
+	gone.tidy()
 
 func target() -> Dictionary:
 	for slot: int in runs:

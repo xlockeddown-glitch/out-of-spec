@@ -3,6 +3,7 @@ extends Node3D
 
 var day: int
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var _sets: Array[MeshInstance3D] = []
 
 func _ready() -> void:
@@ -14,6 +15,8 @@ func _ready() -> void:
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed,
 			GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
+	gone = ClearedSpots.of(self, SayAgainChet.COUNT, func() -> Dictionary: return KnockStones.today(GameState.say_again_chet, day),
+		func(slot: int) -> Node3D: return _sets[slot])
 	refresh()
 
 func _process(_delta: float) -> void:
@@ -35,6 +38,7 @@ func refresh() -> void:
 		radio.mesh = RoundKit.made("path_radio_%s" % (slot in done), _body.bind(slot in done))
 		if slot not in done:
 			left[slot] = at
+	gone.tidy()
 
 func target() -> Dictionary:
 	for slot: int in left:

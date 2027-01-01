@@ -185,8 +185,8 @@ func test_an_old_save_has_the_way_cleared_once_with_everything_paid_back() -> St
 	FarmCommands.guest = false
 	var gs: Node = GameStateScript.new()
 	gs.build_registry()
-	gs.set_world_seed(SEED)
 	(Engine.get_main_loop() as SceneTree).root.add_child(gs)
+	gs.set_world_seed(SEED)  # joining the tree draws a seed of its own
 	var problem: String = ""
 	if RiverSave.settle(gs) != 0:
 		problem = "A new farm has nothing to clear."

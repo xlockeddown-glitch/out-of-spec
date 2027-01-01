@@ -111,7 +111,7 @@ func _share(farm: GameStateScript, guest: Node) -> String:
 		guest.answer_timeout_ms = -1
 		told.clear()
 		var lost := _request(guest, &"snow_finish", [turn.ticket, 0])
-		if not _both(func() -> bool: return not told.is_empty()) or lost[0].reason != FarmCommands.MAYBE_DONE_TEXT or told[0] != [&"snow_finish", [turn.ticket, 0], {"ok": true}]:
+		if not _both(func() -> bool: return not told.is_empty()) or lost[0].reason != FarmCommands.MAYBE_DONE_TEXT or told[0].slice(0, 2) != [&"snow_finish", [turn.ticket, 0]] or not told[0][2].ok or not told[0][2].has("got"):
 			return "No late finish."
 		guest.answer_timeout_ms = 3000
 		_walk(who, P + Vector2.DOWN * 2)

@@ -42,6 +42,8 @@ func test_clear_ground() -> String:
 
 const Hill := preload("res://tests/test_hill_breathes.gd")
 const Net := preload("res://tests/test_claim_coop.gd")
+const Lot := preload("res://scripts/quest/lot_quest.gd")
+const Jobs := preload("res://tests/test_hand_work.gd")
 const HOST := GameState.HOST_PLAYER_ID
 
 func _offer(farm: Node, id: String = "west_lot") -> void:
@@ -77,6 +79,9 @@ func _play(farm: Node, walkers: Node, id: String) -> String:
 		if issue != "": return issue
 	if farm.side_step(id, "serve").ok or farm.side_choose(id, names[0]).ok or farm.side_state[id].pick != names[1]:
 		return "Changed the pick after starting work."
+	if id == "south_lot":
+		var ditch := _cross(farm)
+		return ditch if ditch != "" else _deliver(farm, walkers, id)
 	var marks := rule.readings(farm)
 	var bad := float(marks.find(marks.back()) + 1)
 	var before: float = GameClock.elapsed_days
@@ -88,7 +93,10 @@ func _play(farm: Node, walkers: Node, id: String) -> String:
 	if why != "": return why
 	for n: int in 3:
 		if marks[n] != marks.back() and not farm.side_answer(id, float(n + 1)).ok: return "Right peg refused."
-	why = _save(farm, "level")
+	return _deliver(farm, walkers, id)
+
+func _deliver(farm: Node, walkers: Node, id: String) -> String:
+	var why := _save(farm, "level")
 	if why != "": return why
 	if farm.side_step(id, "talk").ok: return "Picked up the parcel at home."
 	Hill._stand(walkers, HOST, Lots.ROWS[id].errand)
@@ -105,12 +113,152 @@ func _play(farm: Node, walkers: Node, id: String) -> String:
 	if not Lots.due(farm, id, row): return "Missed a morning."
 	return _save(farm, "waiting")
 
+## Alone: the tape on a peg, then both planks, in that order and no other.
+func _cross(farm: Node) -> String:
+	const ID := "south_lot"
+	var row: Dictionary = farm.side_state[ID]
+	for early: int in [0, 1, 9, Lot.READ, Lot.LONG, Lot.SHORT]:
+		if farm.side_read(ID, early).ok: return "Did %d before measuring." % early
+	if farm.side_answer(ID, 1.0).ok: return "The south lot still asks for a peg."
+	var page := (SideCase.rules(ID) as SideCase.LotQuest).card(row, false)
+	if page.choices.keys() != [Lot.PEG] or page.lines != [_word("ditch")]: return "Alone, the page says %s." % [page]
+	if not farm.side_read(ID, Lot.PEG).ok: return "Could not hook the tape on a peg."
+	if farm.side_read(ID, Lot.SHORT).ok: return "The short plank went first."
+	for thing: int in [Lot.LONG, Lot.SHORT]:
+		if farm.side_state[ID].stage != "pegs": return "Left the ditch early."
+		var why := _save(farm, "plank %d" % thing)
+		if why != "": return why
+		if not farm.side_read(ID, thing).ok: return "Plank %d refused." % thing
+	return "" if farm.side_state[ID].stage == "level" else "The cart is not over."
+
+func _word(key: String) -> String:
+	return DataManager.get_value(&"side_quests", "quests/south_lot/" + key)
+
+## The width on the page is the one the planks have to cover. Too short says so, too far drops the plank.
+func test_planks_cover_the_ditch() -> String:
+	var held: Dictionary = GameState.side_state
+	var world_seed: int = GameState.world_seed
+	GameState.side_state = SideCase.clean()
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var rule := SideCase.rules("south_lot") as SideCase.LotQuest
+	var widths := {}
+	var why := ""
+	for try_seed: int in 60:
+		GameState.world_seed = try_seed
+		var wide := Lot.ditch_cm(GameState)
+		widths[wide] = true
+		for second: int in 2:
+			var row: Dictionary = SideCase.EMPTY.merged({"stage": "pegs", "pick": "ida", "wait_until": 1.0,
+				"found": 1 << Lot.PEG | (1 << Lot.LONG) * second}, true)
+			var page := rule.card(row, false)
+			var job: Dictionary = page.bench
+			if not page.lines[0].contains("%d cm wide" % wide) or not page.lines[1].contains("%d cm long" % job.top):
+				why = "The page says %s." % [page.lines]
+			if job.from < wide + 20 or job.to > job.top - 20 or job.to - job.from < 20: why = "No room to stop: %s." % [job]
+			if job.read != Lot.LONG + second: why = "The wrong plank goes over."
+			if try_seed: continue
+			var card := Jobs.Page.new()
+			card.quest = "south_lot"
+			card.describe = func(_row: Dictionary) -> Dictionary: return page
+			root.add_child(card)
+			var work := Jobs.of(card)
+			var mode := MinigameSettings.mode()
+			MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+			for stop: Array in [[wide - 5.0, "low"], [job.to + 4.0, "high"]]:
+				while work.value < stop[0]: work.tick(0.02, true)
+				work.tick(0.02, false)
+				if card._shell.note.text != PlayerText.glue(_word(stop[1])) or work._done:
+					why = "Let go at %s, and the page says '%s'." % [stop[0], card._shell.note.text]
+			if work.value != 0.0: why = "The plank stays in the ditch."
+			while work.value < wide + 30.0: work.tick(0.02, true)
+			work.tick(0.02, false)
+			if not work._done: why = "A plank that reaches far enough does not count."
+			MinigameSettings.set_mode(mode)
+			card.free()
+	if why == "" and widths.size() < 5: why = "Every farm has the same ditch."
+	GameState.world_seed = world_seed
+	GameState.side_state = held
+	return why
+
+## One holds the far end and the other reads. Whoever holds can't read it, and left alone can still go on.
+func test_two_players_measure_the_ditch() -> String:
+	var net := Net.new()
+	return net._play(func(farm: Node, guest: Node) -> String:
+		const ID := "south_lot"
+		_offer(farm, ID)
+		var who: String = guest.commands.state.local_player_id
+		var copy: Node = guest.commands.state
+		farm.side_state[ID].merge({"stage": "pegs", "pick": "ida", "wait_until": 1.0, "by": HOST}, true)
+		for walker: String in [HOST, who]: net._walk(walker, Lots.mailbox(ID))
+		net._host_sync.send_farm()
+		var same := func() -> bool: return copy.side_state[ID] == farm.side_state[ID]
+		if not net._both(same): return "The guest has an old page."
+		var rule := SideCase.rules(ID) as SideCase.LotQuest
+		if rule.card(farm.side_state[ID], false).choices.keys() != [Lot.HELD]: return "With two players nobody is asked to hold the tape."
+		if farm.side_read(ID, Lot.PEG).ok: return "Hooked the tape on a peg with a friend standing there."
+		var hold: Variant = net._ask(guest, &"side_read", [ID, Lot.HELD])
+		if not hold is Dictionary or not hold.ok or farm.side_state[ID].by != who: return "The guest can't hold the tape: %s" % [hold]
+		if not net._both(same): return "The guest does not see the tape."
+		var alone: Variant = net._ask(guest, &"side_read", [ID, Lot.READ])
+		if not alone is Dictionary or alone.ok: return "The guest holds one end and reads the other."
+		var row: Dictionary = farm.side_state[ID]
+		if rule.card(row, false).choices.keys() != [Lot.READ]: return "The friend is not asked to read."
+		if rule.card(row.merged({"by": GameState.local_player_id}, true), false).choices.keys() != [Lot.PEG]: return "The holder is stuck without the friend."
+		var before := row.duplicate()
+		if not farm.side_read(ID, Lot.READ).ok: return "The friend can't read the tape."
+		farm.side_state[ID] = before
+		net._host_sync.send_farm()
+		net._both(same)
+		for thing: int in [Lot.PEG, Lot.LONG, Lot.SHORT]:
+			var reply: Variant = net._ask(guest, &"side_read", [ID, thing])
+			if not reply is Dictionary or not reply.ok: return "The guest is refused at %d: %s" % [thing, reply]
+			if not net._both(same): return "The guest does not see plank %d." % thing
+		return "" if copy.side_state[ID].stage == "level" else "The guest's planks did not get the cart over.")
+
+## Saves from when the south lot had pegs: with none, one or two wrong pegs, and after the right one.
+func test_south_save_from_before_the_ditch() -> String:
+	return Hill.First.new()._with_farm(func(farm: Node, walkers: Node) -> String:
+		const ID := "south_lot"
+		_offer(farm, ID)
+		for old: Dictionary in [{}, {"found": 2, "value": 1.0}, {"found": 10, "value": 3.0}, {"stage": "level", "found": 4, "value": 1.0}]:
+			Hill._stand(walkers, HOST, Lots.mailbox(ID))
+			farm.side_state[ID] = SideCase.EMPTY.merged({"stage": "pegs", "pick": "ida", "wait_until": 1.0}, true).merged(old, true)
+			var why := _save(farm, str(old))
+			if why == "" and farm.side_state[ID].stage == "pegs": why = _cross(farm)
+			if why == "": why = _deliver(farm, walkers, ID)
+			if why != "": return "%s: %s" % [old, why]
+		for bad: Dictionary in [{"stage": "picked", "found": 16}, {"found": 1}, {"found": 512}]:
+			if SideCase.problem({ID: {"stage": "pegs", "pick": "ida", "wait_until": 1.0}.merged(bad, true)}, 0.0) == "": return "Accepted %s." % bad
+		if SideCase.problem({"west_lot": {"stage": "pegs", "pick": "juna", "wait_until": 1.0, "found": 16}}, 0.0) == "": return "West has a ditch."
+		return "")
+
+## The ditch is there while the cart has to get over it. Each plank lies across it once it has been pushed over.
+func test_ditch_and_planks_on_the_lot() -> String:
+	var held: Dictionary = GameState.side_state
+	GameState.side_state = SideCase.clean()
+	var lots := Lots.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(lots)
+	var why := ""
+	for look: Array in [["picked", 0, -1], ["pegs", 0, 0], ["pegs", 1 << Lot.PEG | 1 << Lot.LONG, 1], ["level", 4, 2], ["waiting", 496, 2], ["home", 496, -1]]:
+		GameState.side_state.south_lot.merge({"stage": look[0], "found": look[1], "pick": "ida"}, true)
+		lots.refresh()
+		var ditch := lots.get_node_or_null("south_lot/Ditch") as Node3D
+		var planks := -1 if ditch == null or not ditch.visible else 0
+		if planks == 0:
+			for plank: Node3D in ditch.get_children(): planks += int(plank.visible)
+			var box := ditch.transform * (ditch as MeshInstance3D).get_aabb()
+			if not Lots.ground("south_lot").encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)): why = "The ditch sticks out of the string."
+		if planks != look[2]: why = "At %s the lot shows %d planks." % [look, planks]
+	lots.free()
+	GameState.side_state = held
+	return why
+
 func test_one_wrong_peg() -> String:
 	var farm: Node = Hill.Offers.new()._farm()
 	for world_seed: int in 120:
 		farm.world_seed = world_seed
 		var seen: Array[int] = []
-		for id: String in ORIGINAL:
+		for id: String in ["west_lot"]:
 			var rule := SideCase.rules(id) as SideCase.LotQuest
 			var marks := rule.readings(farm)
 			for i: int in 3:
@@ -118,9 +266,9 @@ func test_one_wrong_peg() -> String:
 			if marks.count(marks.back()) != 3:
 				farm.free()
 				return "Ambiguous readings."
-		if seen.size() != 2 or seen.front() == seen.back():
+		if seen.size() != 1:
 			farm.free()
-			return "Wrong peg count or repeated peg."
+			return "Wrong peg count."
 	farm.free()
 	return ""
 

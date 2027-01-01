@@ -555,6 +555,28 @@ func test_the_arrow_shows_for_an_opening_quest_with_nothing_pinned() -> String:
 		return "" if guide.visible and _text(guide) != "" else "No arrow to the soil probe.")
 
 
+## The play test: the phone was open and the arrow went unseen, so the row says it too.
+func test_the_chosen_task_says_where_and_which_way() -> String:
+	return await _on_farm(func(farm: Node, guide: QuestGuide) -> String:
+		var hud: FieldPhoneHUD = farm.get(&"_hud") as FieldPhoneHUD
+		var ideas: Array[Dictionary] = [{"id": "probe", "kind": "Goal", "text": "Calibrate the soil probe.", "why": "The Thirsty Probe", "place": "cal_lab"}]
+		hud.set(&"_ideas", ideas)
+		await _walk_to(farm, Vector2(0.0, 40.0))
+		hud.call(&"_choose", 0)
+		var said: String = (hud.get(&"_idea_buttons") as Array)[0].text
+		var where: Dictionary = QuestGuide.where_is("cal_lab")
+		var away: int = roundi(Vector2(0.0, 40.0).distance_to(where["at"]))
+		var expected: String = "Dome airlock, %d m %s. An arrow now points the way." % [away, PlaceBearing.long_word(Vector2(0.0, 40.0), where["at"])]
+		if not said.ends_with("\n" + expected):
+			return "The chosen row read: %s" % said.c_escape()
+		await _frames(1)
+		if not guide.visible or not _text(guide).begins_with("Dome airlock"):
+			return "The arrow did not show once the task was chosen."
+		hud.call(&"_choose", 0)
+		said = (hud.get(&"_idea_buttons") as Array)[0].text
+		return "" if "Dome airlock" not in said else "A row that was let go still says where.")
+
+
 func test_the_probe_quest_says_where_the_probe_stands() -> String:
 	if Rect2(GameState.PLOT).has_point(StationLayout.SOIL_PROBE_AT):
 		return "The probe is in the plot now: the words may say so."

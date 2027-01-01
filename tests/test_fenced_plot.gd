@@ -270,24 +270,10 @@ func _crossings(farm: Node, rover: RoverController) -> String:
 	if built != "":
 		return built
 	var reduced: bool = GameSettings.reduced_effects()
-	var rail: Fence.Piece
-	for piece: Fence.Piece in fence.pieces:
-		if piece.batch == fence._bays and piece.near(Vector2(-9, 4), 0.01):
-			rail = piece
-	if rail == null:
-		return "Missing west rail."
-	GameSettings.set_reduced_effects(false)
-	rover.position = Vector3(-9, 0, 4)
-	fence._process(0.03)
-	var sank: bool = rail.down > 0.0 and rail.down < 1.0
-	GameSettings.set_reduced_effects(true)
-	fence._process(0.001)
-	var gone: bool = rail.down == 1.0
-	rover.position = Vector3.ZERO
-	fence._process(0.001)
+	var swung: String = _gate_in_the_rails(fence, rover)
 	GameSettings.set_reduced_effects(reduced)
-	if not sank or not gone or rail.down != 0.0:
-		return "The rail should sink softly or disappear at once with reduced effects."
+	if swung != "":
+		return swung
 	for gate: Vector2 in gates:
 		var normal: Vector2 = Vector2(signf(gate.x), 0) if absf(gate.x) == 9 else Vector2(0, signf(gate.y))
 		for piece: Fence.Piece in fence.pieces:
@@ -333,7 +319,7 @@ func _crossings(farm: Node, rover: RoverController) -> String:
 	if seen == 0 or grid.takes_work(OUT) or grid._crop_models.has(OUT) or GroundSounds.surface(Vector3(9, 0, 3), grid, "") == &"soil":
 		return "A harvested mound still shows or sounds like soil."
 	for piece: Fence.Piece in fence.pieces:
-		if piece.near(Vector2(9, 3), 0.01) and piece.down != 0.0:
+		if piece.near(Vector2(9, 3), 0.01) and (piece.occupied or piece.down != 0.0):
 			return "The rail did not come back."
 	var yields: String = _rails_for_animals(farm, fence)
 	if yields != "":
@@ -368,7 +354,113 @@ func _posts_and_leaves(fence: Fence) -> String:
 	return ""
 
 
-## The farm's own lists feed the fence: whatever is in them makes the rail sink, and it comes back after.
+## Moves `body` in even steps at `mps`, as the farm would, and calls `each` after every frame.
+func _go(fence: Fence, body: Node3D, from: Vector2, to: Vector2, mps: float, each: Callable = Callable()) -> void:
+	var steps: int = maxi(1, ceili(from.distance_to(to) / mps * 60.0))
+	for i: int in steps + 1:
+		var at: Vector2 = from.lerp(to, float(i) / steps)
+		body.global_position = Vector3(at.x, body.global_position.y, at.y)
+		if from != to:
+			body.global_basis = Basis.looking_at(Vector3(to.x - from.x, 0, to.y - from.y))
+		fence._process(1.0 / 60.0)
+		if each.is_valid():
+			each.call(at)
+
+
+func _wait(fence: Fence, seconds: float) -> void:
+	for i: int in ceili(seconds * 60.0):
+		fence._process(1.0 / 60.0)
+
+
+func _open_bays(fence: Fence) -> int:
+	var open: int = 0
+	for run: Fence.Run in fence.runs:
+		for door: Fence.Door in run.doors:
+			open += door.last - door.first + 1
+	return open
+
+
+## Slice 1237: beside the fence nothing moves. Only the piece somebody goes through opens, and it closes behind them.
+func _gate_in_the_rails(fence: Fence, rover: RoverController) -> String:
+	GameSettings.set_reduced_effects(false)
+	rover.position = Vector3.ZERO
+	var body := Node3D.new()
+	fence.get_parent().add_child(body)
+	fence.pets["test"] = body
+	var found: Array[String] = [""]
+	var still := func(_at: Vector2) -> void:
+		if _open_bays(fence) > 0:
+			found[0] = "The fence opened for somebody who only walks beside it."
+	# Along the rails on both sides, near enough to touch them, and standing there.
+	for x: float in [-8.6, -9.45]:
+		_go(fence, body, Vector2(x, 1.0), Vector2(x, 7.0), 3.0, still)
+		_go(fence, body, Vector2(x, 7.0), Vector2(x, 7.0), 3.0, still)
+	# Walking up to it and stopping: it may start to open, but it doesn't stay open.
+	_go(fence, body, Vector2(-6, 4), Vector2(-8.5, 4), 3.0)
+	_wait(fence, 1.5)
+	if found[0] == "" and _open_bays(fence) > 0:
+		found[0] = "The fence stays open for somebody who stands beside it."
+	# Through the middle of a piece, both ways.
+	var bay: Fence.Piece
+	for run: Fence.Run in fence.runs:
+		for piece: Fence.Piece in run.bays:
+			if piece.near(Vector2(-9, 4), 0.01):
+				bay = piece
+	var z: float = (bay.a.y + bay.b.y) * 0.5
+	for way: int in [1, -1]:
+		var most: Array[int] = [0]
+		var at_rails: Array[float] = [-1.0]
+		_go(fence, body, Vector2(-9 + 3 * way, z), Vector2(-9 - 3 * way, z), 3.0, func(at: Vector2) -> void:
+			most[0] = maxi(most[0], _open_bays(fence))
+			if at_rails[0] < 0.0 and (at.x + 9.0) * way <= 0.3:
+				at_rails[0] = fence.open_at(Vector2(-9, z))
+				# The far end of the piece has swung to the side they walk to.
+				var tip: Transform3D = bay.shown
+				if (tip.origin.x + 9.0) * way > -0.6:
+					found[0] = "The piece doesn't swing ahead of them: its middle is at %s." % tip.origin)
+		if found[0] == "" and (most[0] != 1 or at_rails[0] < 0.9):
+			found[0] = "Going through opened %d pieces, %.2f open on arrival." % [most[0], at_rails[0]]
+		_wait(fence, 1.0)
+		if found[0] == "" and (_open_bays(fence) > 0 or bay.shown.origin.distance_to(bay.pose.origin) > 0.001):
+			found[0] = "The piece didn't close behind them."
+	# Somebody who stops just inside doesn't keep it open.
+	_go(fence, body, Vector2(-11, z), Vector2(-7.6, z), 3.0)
+	_wait(fence, 0.2)
+	if found[0] == "" and fence.open_at(Vector2(-9, z)) != 1.0:
+		found[0] = "The piece swings back into somebody who is still in its way."
+	_wait(fence, 2.0)
+	if found[0] == "" and _open_bays(fence) > 0:
+		found[0] = "The piece stays open for somebody who stopped inside."
+	# At a post two pieces part like a double gate, and the post goes with one of them.
+	var most_two: Array[int] = [0]
+	_go(fence, body, Vector2(-6, bay.a.y), Vector2(-12, bay.a.y), 3.0, func(_at: Vector2) -> void: most_two[0] = maxi(most_two[0], _open_bays(fence)))
+	_wait(fence, 1.0)
+	if found[0] == "" and (most_two[0] != 2 or _open_bays(fence) > 0):
+		found[0] = "At a post %d pieces opened." % most_two[0]
+	# The tractor at road speed has room in time.
+	fence.pets.erase("test")
+	var road: Array[float] = [-1.0]
+	_go(fence, rover, Vector2(-4, z), Vector2(-14, z), 8.0, func(at: Vector2) -> void:
+		if road[0] < 0.0 and at.x <= -7.8:
+			road[0] = fence.open_at(Vector2(-9, z)))
+	if found[0] == "" and road[0] < 0.9:
+		found[0] = "The tractor meets rails that are %.2f open." % road[0]
+	_wait(fence, 1.0)
+	# With fewer effects it opens and closes at once.
+	GameSettings.set_reduced_effects(true)
+	rover.position = Vector3(-9, 0, z)
+	fence._process(0.001)
+	if found[0] == "" and fence.open_at(Vector2(-9, z)) != 1.0:
+		found[0] = "With reduced effects the piece should be open at once."
+	rover.position = Vector3.ZERO
+	fence._process(0.001)
+	if found[0] == "" and _open_bays(fence) > 0:
+		found[0] = "With reduced effects the piece should close at once."
+	body.free()
+	return found[0]
+
+
+## The farm's own lists feed the fence: whatever is in them opens the rails it stands in.
 func _rails_for_animals(farm: Node, fence: Fence) -> String:
 	var pet := PetFollower.new()
 	pet.species_id = "hen"
@@ -379,33 +471,21 @@ func _rails_for_animals(farm: Node, fence: Fence) -> String:
 	var problem: String = ""
 	for body: Node3D in [pet, animal]:
 		var who: String = "pet" if body == pet else "wild animal"
-		body.global_position = Vector3(5, 0, 3)
-		fence._process(1.0)
-		if _down_at(fence, Vector2(9, 3)) != 0.0:
-			problem = "The rail sank with the %s far away." % who
-		body.global_position = Vector3(9, 0, 3)
-		fence._process(1.0)
-		if _down_at(fence, Vector2(9, 3)) != 1.0:
-			problem = "The rail stayed up for a %s." % who
-		if _down_at(fence, Vector2(-9, 4)) != 0.0:
-			problem = "The rail across the field sank for a %s." % who
-		body.global_position = Vector3(20, 0, 3)
-		fence._process(1.0)
-		if _down_at(fence, Vector2(9, 3)) != 0.0:
-			problem = "The rail did not come back after a %s." % who
+		for stop: Array in [[Vector3(5, 0, 3), 0.0, "opened with the %s far away"], [Vector3(9, 0, 3), 1.0, "stayed shut for a %s"], [Vector3(20, 0, 3), 0.0, "did not close after a %s"]]:
+			body.global_position = stop[0]
+			fence._process(1.0)
+			if fence.open_at(Vector2(9, 3)) != stop[1]:
+				problem = "The rails " + stop[2] % who
+			if fence.open_at(Vector2(-9, 4)) != 0.0:
+				problem = "The rails across the field opened for a %s." % who
+			if problem != "":
+				break
 		if problem != "":
 			break
 	animal.position = home
 	farm._pet_followers.erase("player_2")
 	pet.free()
 	return problem
-
-
-func _down_at(fence: Fence, at: Vector2) -> float:
-	for piece: Fence.Piece in fence.pieces:
-		if piece.batch == fence._bays and piece.near(at, 0.01):
-			return piece.down
-	return -1.0
 
 
 func _drive(rover: RoverController, start: Vector2, end: Vector2) -> bool:

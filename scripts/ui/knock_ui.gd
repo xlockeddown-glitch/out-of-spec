@@ -266,6 +266,7 @@ func _open(answer: Dictionary) -> void:
 		_hint.text += "\nThe stores already have this one, but you still get to look at it."
 	elif answer.get("full", false):
 		_hint.text += "\nThe stores are full."
+	_hint.text += "\n" + Winnings.words(answer)
 	for key: Button in _keys:
 		key.hide()
 	_wedge.text = "Skip"

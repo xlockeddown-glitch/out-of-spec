@@ -156,6 +156,10 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	await world._frames()
 	if GameState.side_state[ID].stage != "heard":
 		return "No offer at Posy."
+	var said: SideCardUI = Hill._card(farm)
+	if said == null:
+		return "Posy's words should be on a card."
+	said.free()
 	await world._stand(PeasQuest.CLOTH + Vector2(0.65, 0.4))
 	keys._press(KEY_E)
 	await world._frames()
