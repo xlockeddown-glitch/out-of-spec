@@ -13,7 +13,7 @@ const MAX_SAVED_ROWS: int = 200
 const MAX_SAVED_CARAT_TENTHS: int = 1000
 const NOTICE_SECONDS: float = 6.0
 ## Entries in `gem_state` that belong to the farm, not a player.
-const SHARED_KEYS: Array[String] = [GemCase.KEY, GemOrders.KEY, Smithing.KEY]
+const SHARED_KEYS: Array[String] = [GemCase.KEY, GemOrders.KEY, Smithing.KEY, StationProjects.KEY]
 
 static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 

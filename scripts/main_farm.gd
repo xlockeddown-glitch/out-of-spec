@@ -626,6 +626,13 @@ func _ready() -> void:
 	gifts.said.connect(_show_inspect)
 	gifts.local_spots = _coffee_truck_guard_spots
 	$WorldView/WorldViewport/World.add_child(gifts)
+	var board := ProjectBoard.new()
+	board.local_spots = _coffee_truck_guard_spots
+	$WorldView/WorldViewport/World.add_child(board)
+	var footbridge := Footbridge.new()
+	footbridge.local_spots = _coffee_truck_guard_spots
+	footbridge.said.connect(_show_inspect)
+	$WorldView/WorldViewport/World.add_child(footbridge)
 	GameState.station_gifts_changed.connect(_name_station_gifts)
 	_name_station_gifts()
 	_stone_told = GameState.stone
@@ -1308,7 +1315,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _projects_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -2448,6 +2455,29 @@ func _bridge_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or BridgeUI.reach_problem() != "":
 		return {}
 	return {"at": SticksBridge.work_at(), "verb": BridgeUI.verb(), "action": &"interact", "bridge": true}
+
+
+## The project board by Station Square, and the footbridge it can build (StationProjects).
+func _projects_target() -> Dictionary:
+	if not CoopWalkers.on_foot():
+		return {}
+	var me: String = GameState.local_player_id
+	if StationProjects.by_board(GameState, me):
+		return {"at": ClaimPatch.ground(StationProjects.board_at()) + Vector3.UP, "verb": StationProjects.word("verb_board"), "action": &"interact", "project": ""}
+	var verb: String = StationProjects.site_verb(GameState, StationProjects.FOOTBRIDGE, StationProjects.site_state(GameState, me, StationProjects.FOOTBRIDGE))
+	if verb == "":
+		return {}
+	var at: Vector2 = ClaimCase.foot_of(GameState, me)
+	return {"at": Vector3(at.x, Footbridge.ground(at, GameState.dug) + 1.0, at.y), "verb": verb, "action": &"interact", "project": StationProjects.FOOTBRIDGE}
+
+
+func _use_project(id: String) -> void:
+	if id == "":
+		ProjectBoardUI.open_for(self)
+		return
+	var told: String = await StationProjects.press_site(GameState, id)
+	if is_inside_tree() and told != "":
+		_show_inspect(told)
 
 
 func _ring_target() -> Dictionary:
@@ -4428,6 +4458,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("bridge") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 421: the cold gap, and the bridge over it
 		BridgeUI.open_for(self)
+	elif event.is_action_pressed(&"interact") and verb_target().has("project") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_use_project(verb_target()["project"])
 	elif event.is_action_pressed(&"interact") and verb_target().has("vote") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 418: the camp table
 		VoteUI.open_for(self)

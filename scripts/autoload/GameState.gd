@@ -146,6 +146,9 @@ signal ore_changed(ore: int)
 ## A load replaced the farm. Rovers move to where it parked them.
 signal gnats_changed
 signal kites_changed
+## Station projects (StationProjects): a delivery, a finished stage or a visit; and who holds one end now.
+signal station_projects_changed
+signal project_hold_changed
 signal farm_loaded
 signal fissures_changed
 signal upgrades_changed
@@ -597,6 +600,17 @@ var gem_orders_filled: Dictionary:
 			gem_state.erase(GemOrders.KEY)
 		else:
 			gem_state[GemOrders.KEY] = value
+## Station projects (StationProjects has the form). Saved and synced in gem_state.
+var station_projects: Dictionary:
+	get:
+		return gem_state.get(StationProjects.KEY, {})
+	set(value):
+		if value.is_empty():
+			gem_state.erase(StationProjects.KEY)
+		else:
+			gem_state[StationProjects.KEY] = value
+## Who holds one end of a project's heavy part now. Only for this visit, never saved.
+var project_hold: Dictionary = {}
 ## Saved and synced in gem_state so both sides of a swap travel together.
 var gem_case: Dictionary:
 	get:
@@ -2611,7 +2625,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 const NOT_SAVED: Array[String] = [
 	"bunting_caller", "bunting_welcome_seen",
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
-	"gnat_jars", "kite_air", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"gnat_jars", "kite_air", "station_projects", "project_hold", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -2987,6 +3001,8 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var order_problem := GemOrders.state_problem(data.get("gem_state", {}).get(GemOrders.KEY, {}))
 	if order_problem != "":
 		return "'gem_state' %s" % order_problem
+	if StationProjects.saved_problem(data.get("gem_state", {}).get(StationProjects.KEY, {})) != "":
+		return "'gem_state' station projects: %s" % StationProjects.saved_problem(data["gem_state"][StationProjects.KEY])
 	if CurioCase.boasts_problem(data.get("boasts", {})) != "":
 		return "'boasts' %s" % CurioCase.boasts_problem(data["boasts"])
 	if data.has("house_state") and House.saved_problem(data["house_state"]) != "":
@@ -3954,6 +3970,8 @@ func restore_checked_farm(data: Dictionary) -> void:
 	stray_cases_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
+	station_projects_changed.emit()
+	project_hold_changed.emit()
 	forage_changed.emit()
 	marble_days_changed.emit()
 	CaveJobs.emit_all(self)
@@ -4056,6 +4074,7 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	pitch_runs = data.get("pitch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	fetch_runs = data.get("fetch_runs", {}).duplicate(true) if FarmCommands.guest else {}
 	kite_air = data.get("kite_air", {}).duplicate(true) if FarmCommands.guest else {}
+	project_hold = data.get("project_hold", {}).duplicate() if FarmCommands.guest else {}
 	well_crew = (data.get("well_crew", {}) as Dictionary).duplicate() if FarmCommands.guest else {}
 	well_kick = 0
 	var from_layout: int = int(data.get("layout_version", 0))  # a save from before slice 334 has none
@@ -4209,6 +4228,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			(get(field) as Dictionary).assign(value)
 		elif value is Dictionary:
 			set(field, (value as Dictionary).duplicate(true))
+			if field == "gem_state":
+				station_projects = StationProjects.clean(station_projects)
 		else:
 			set(field, value)
 	if not part or "plantings" in came:
@@ -6778,6 +6799,8 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if gem_state.erase(player_id):
 				gem_pouch_changed.emit()
 			Smithing.forget(self, player_id)
+			if StationProjects.forget(self, player_id):
+				station_projects_changed.emit()
 			if built_rides.erase(player_id):
 				built_rides_changed.emit()
 			if ride_used.erase(player_id):
@@ -20093,6 +20116,10 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if Footbridge.on_footprint(at):  # slice 1185
+		return Footbridge.DIG_REFUSAL
+	if ProjectBoard.on_footprint(at):
+		return ProjectBoard.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(at):  # slice 416
@@ -20173,6 +20200,10 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return ColonyRuin.DIG_REFUSAL
 	if MaybeShed.on_footprint(at):
 		return MaybeShed.DIG_REFUSAL
+	if Footbridge.on_footprint(at):  # slice 1185
+		return Footbridge.DIG_REFUSAL
+	if ProjectBoard.on_footprint(at):
+		return ProjectBoard.DIG_REFUSAL
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(at):  # slice 416
@@ -20335,6 +20366,55 @@ func give_to_station(id: String, player_id: String = "") -> String:
 	station_gifts[id] = { "by": _player(player_id), "day": GameClock.get_day_index(), "farm": "" if others.is_empty() else str(others[0]["farm"]) }
 	station_gifts_changed.emit()
 	return ""
+
+
+# --- Station projects (StationProjects) -----------------------------------------
+
+## Opens the project `id` at the project board. "" or why not.
+func start_station_project(id: String, player_id: String = "") -> String:
+	return StationProjects.start(self, _player(player_id), id)
+
+
+## Brings what the farm has of `item` to the open project. `seen` is how many the board showed.
+func bring_station_project(id: String, stage: int, item: String, seen: int, player_id: String = "") -> String:
+	return StationProjects.bring(self, _player(player_id), id, stage, item, seen)
+
+
+## Takes one end of the heavy part at the project's place. The second player's press puts it up.
+func hold_station_project(id: String, stage: int, player_id: String = "") -> String:
+	return StationProjects.hold(self, _player(player_id), id, stage, Time.get_ticks_msec())
+
+
+## The small thing for each day at a finished project.
+func visit_station_project(id: String, day: int, player_id: String = "") -> String:
+	return StationProjects.visit(self, _player(player_id), id, day)
+
+
+func take_project_ore(n: int) -> void:
+	crystal_ore -= n
+	ore_changed.emit(crystal_ore)
+
+
+## Damaged spools go first.
+func take_project_silk(n: int) -> void:
+	for i: int in n:
+		_take_spool(true)
+	silk_changed.emit(optical_silk_spools)
+
+
+func take_project_ice(n: int) -> void:
+	ice_cores_held -= n
+	oirm_changed.emit()
+
+
+## Off-spec crops go first. Gifts and crops sold ahead stay in the bin.
+func take_project_crops(crop_id: String, n: int) -> void:
+	for in_spec: bool in [false, true]:
+		for index: int in range(harvest_bin.size() - 1, -1, -1):
+			if n > 0 and StationProjects.is_loose(harvest_bin[index], crop_id) and bool(harvest_bin[index].get("in_spec", false)) == in_spec:
+				harvest_bin.remove_at(index)
+				n -= 1
+	crops_changed.emit()
 
 
 ## Host: puts the farm's name on the plates, all alike. The name is the host's (FarmShelf).

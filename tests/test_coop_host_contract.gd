@@ -514,6 +514,14 @@ const ROWS: Array[Dictionary] = [
 	{"site": "away", "checks": ["place"], "actions": {
 		&"burrow_step": ["enter"], &"star_sight": ["left"],
 	}},
+	{"site": "project board", "checks": ["far", "nobody", "place"], "actions": {
+		&"start_station_project": ["footbridge"],
+		&"bring_station_project": ["footbridge", 0, "stone", 0],
+	}},
+	{"site": "project place", "checks": ["far", "nobody", "place"], "actions": {
+		&"hold_station_project": ["footbridge", 0],
+		&"visit_station_project": ["footbridge", 7],
+	}},
 	{"site": "well", "checks": ["far", "nobody"], "actions": {
 		&"well_bolt": [], &"well_check": [], &"well_trim": [], &"well_valve": [1],
 		&"well_listen": [false], &"well_push": [-1, -1, -1, false], &"well_pipe": [],
@@ -843,6 +851,23 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 					farm.well_state.stage = "bolted"
 			commands.walkers.stand(GUEST, FAR, 0)
 			reason = WellRig.line("too_far")
+		"project board", "project place":
+			var finished: bool = action == &"visit_station_project"
+			if action != &"start_station_project":
+				farm.station_projects = StationProjects.fresh()
+				if finished:
+					farm.station_projects.done["footbridge"] = 1
+					args[1] = GameClock.get_day_index()
+				else:
+					farm.station_projects.open = "footbridge"
+			if action == &"bring_station_project":
+				farm.stone = 5
+			elif action == &"hold_station_project":
+				for need: Dictionary in StationProjects.needs("footbridge", 0):
+					farm.station_projects.brought[need.item] = int(need.n)
+			var place: Vector2 = StationProjects.board_at() if row.site == "project board" else StationProjects.site_at("footbridge", finished)
+			near = Vector3(place.x, 0.0, place.y)
+			reason = StationProjects.word("far_board" if row.site == "project board" else "far_site")
 		"river pump", "water plant", "claim", "groundfall":
 			var spot: Vector2 = row.spot
 			near = Vector3(spot.x, 0.0, spot.y)
@@ -1370,7 +1395,7 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 				commands.walkers.stand(GUEST, fixture.near, 0)
 		"tube walker":
 			_tube_pose(commands, farm.rover_depth, fixture.near)
-		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board", "counter", "cart", "beside rover":
+		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board", "counter", "cart", "beside rover", "project board", "project place":
 			commands.walkers.stand(GUEST, fixture.near, 0)
 		"on foot":
 			commands.walkers.out.erase(GUEST)
@@ -1703,7 +1728,7 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 		"phobos find":
 			farm._on_phobos_deck.erase(GUEST)
 			reason = "Go down to Station deck 1 first."
-		"bram", "pump", "larder pad", "shuttle terminal", "cart", "bay sale":
+		"bram", "pump", "larder pad", "shuttle terminal", "cart", "bay sale", "project board", "project place":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
 		"counter":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]

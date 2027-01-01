@@ -38,6 +38,8 @@ static func entries() -> Array[Dictionary]:
 	out.append({"name": "LANDING GANTRY", "at": Vector2(0.0, LandingDressing.GANTRY_Z_M), "height_m": GANTRY_HEIGHT_M})
 	out.append({"name": "BRAM'S STALL", "at": StationLayout.site_at(StationLayout.BRAM_BAY_STOP), "height_m": HEIGHT_M})
 	out.append({"name": "RIVER PUMP", "at": RiverPumpSite.HOUSE_AT, "height_m": HEIGHT_M})
+	out.append({"name": StationProjects.word("title"), "at": StationProjects.board_at(), "height_m": HEIGHT_M})
+	out.append({"name": "FOOTBRIDGE", "at": Footbridge.MIDDLE, "height_m": HEIGHT_M + 1.6})
 	out.append({"name": DOME_NAME, "at": DOME_AT + DOME_FRONT, "height_m": DOME_HEIGHT_M})
 	# Over the plaza's middle, not its sign: the sign stands at the rim, wherever the drawn paths leave room.
 	for plaza: Dictionary in StationLayout.plazas():

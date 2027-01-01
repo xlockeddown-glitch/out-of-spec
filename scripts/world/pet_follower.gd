@@ -118,7 +118,7 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 		_bubble.hide()
 		global_position = target.global_position + PetMoment.SIDE * 1.4
 		if GameState.place_of(player) == ZonePresence.FARM:
-			global_position.y = Terrain.height(Vector2(global_position.x, global_position.z), GameState.dug)
+			global_position.y = Footbridge.ground(Vector2(global_position.x, global_position.z), GameState.dug)
 		rotation.y = PI * 0.75
 		moment.point = global_position
 		PlushSpider.walk(_visual, 0.0, false)
@@ -187,7 +187,7 @@ func follow(target: Node3D, area: WalkArea, delta: float, player: String = "") -
 	else:
 		global_position = previous.lerp(at, 1.0 - exp(-FOLLOW_RATE * delta))
 	if area == null:
-		global_position.y = Terrain.height(Vector2(global_position.x, global_position.z), GameState.dug)
+		global_position.y = Footbridge.ground(Vector2(global_position.x, global_position.z), GameState.dug)
 	var travel := Vector2(global_position.x - previous.x, global_position.z - previous.z)
 	var moving := travel.length_squared() > 0.0001
 	if moving:

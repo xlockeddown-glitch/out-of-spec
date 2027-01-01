@@ -76,7 +76,7 @@ func _physics_process(delta: float) -> void:
 
 ## Lifts it out of ground that rose under it. To ground that sank it falls.
 func keep_above_ground() -> void:
-	var ground_m: float = Terrain.height(Vector2(global_position.x, global_position.z), GameState.dug)
+	var ground_m: float = Footbridge.ground(Vector2(global_position.x, global_position.z), GameState.dug)
 	global_position.y = maxf(global_position.y, ground_m)
 
 
@@ -87,7 +87,7 @@ func leave_deep_water() -> void:
 	var to: Vector2 = clear_of_deep_water(here)
 	if to == here:
 		return
-	global_position = Vector3(to.x, Terrain.height(to, GameState.dug), to.y)
+	global_position = Vector3(to.x, Footbridge.ground(to, GameState.dug), to.y)
 	velocity = Vector3.ZERO
 	# Said at once, or the farm takes this screen's walker back to where it was.
 	CoopWalkers.moved(global_position, rotation.y, 0.0)
@@ -115,16 +115,18 @@ static func clear_of_deep_water(at: Vector2) -> Vector2:
 
 ## Metres from `at` to the nearest deep water, 0 in it.
 static func _water_gap_m(at: Vector2) -> float:
+	if Footbridge.carries(at):
+		return INF
 	return minf(PitWater.gap_m(at), minf(Ford.gap_m(at), minf(WestRiver.gap_m(at), PuckerLake.gap_m(at))))
 
 
 static func _is_stuck(at: Vector2) -> bool:
-	return Terrain.is_deep(at) or _water_gap_m(at) < INSIDE_M
+	return Footbridge.is_deep(at) or _water_gap_m(at) < INSIDE_M
 
 
 static func _is_free(at: Vector2) -> bool:
 	var edge_m: float = Terrain.HALF_M - RADIUS_M
-	if maxf(absf(at.x), absf(at.y)) > edge_m or Terrain.is_deep(at):
+	if maxf(absf(at.x), absf(at.y)) > edge_m or Footbridge.is_deep(at):
 		return false
 	if _water_gap_m(at) < FREE_M or HillDressing.clear_of_rocks(at) != at:
 		return false
@@ -193,10 +195,11 @@ func walk(to: Vector3, delta: float) -> void:
 			add_collision_exception_with(cart)
 		else:
 			remove_collision_exception_with(cart)
+	Footbridge.let_through(self)
 	var fall: float = 0.0 if is_on_floor() else velocity.y - FALL_MPS2 * delta
 	var who: String = GameState.local_player_id
 	var here := Vector2(global_position.x, global_position.z)
-	var wet: bool = FirstWheels.wading(here)
+	var wet: bool = Footbridge.wades(here)
 	if CoopWalkers.rolling.has(who) and (wet or not CoopWalkers.on_farm(who) or CoopWalkers.hands_busy(who)):
 		CoopWalkers.step_off(who)
 	if CoopWalkers.rolling.has(who):
@@ -211,18 +214,18 @@ func walk(to: Vector3, delta: float) -> void:
 	var before: Vector3 = global_position
 	move_and_slide()
 	# The host refuses deep water by its exact edge; the blocks are coarser.
-	if Terrain.is_deep(Vector2(global_position.x, global_position.z)) and not Terrain.is_deep(Vector2(before.x, before.z)):
+	if Footbridge.is_deep(Vector2(global_position.x, global_position.z)) and not Footbridge.is_deep(Vector2(before.x, before.z)):
 		global_position = Vector3(before.x, global_position.y, before.z)
 	var edge_m: float = Terrain.HALF_M - RADIUS_M
 	global_position.x = clampf(global_position.x, -edge_m, edge_m)
 	global_position.z = clampf(global_position.z, -edge_m, edge_m)
-	var ground_m: float = Terrain.height(Vector2(global_position.x, global_position.z), GameState.dug)
+	var ground_m: float = Footbridge.ground(Vector2(global_position.x, global_position.z), GameState.dug)
 	if global_position.y < ground_m - UNDER_M:
 		global_position.y = ground_m
 		velocity.y = 0.0
 	var speed: Vector3 = get_real_velocity()
 	model.speed_mps = Vector2(speed.x, speed.z).length()
-	if CoopWalkers.rolling.has(who) and FirstWheels.wading(Vector2(global_position.x, global_position.z)):
+	if CoopWalkers.rolling.has(who) and Footbridge.wades(Vector2(global_position.x, global_position.z)):
 		# Host: count the last stretch on wheels before reporting a stop in the water.
 		if not FarmCommands.guest:
 			CoopWalkers.moved(global_position, rotation.y, model.speed_mps)

@@ -11,6 +11,8 @@ const SIGN: String = "sign"
 const POD: String = "pod"
 ## The hatch down into the on-foot crawlspace (slice 322).
 const CRAWL: String = "crawl_hatch"
+## The lamp line (StationProjects): its id is what a press does there now.
+const PROJECT: String = "project"
 const POD_OPENED_TEXT: String = "The pod unseals with a breath of warm air."
 
 ## The cold reading last told, in steps of COLD_STEP percent, and whether it was past the threshold.
@@ -74,6 +76,9 @@ func _build_hub_decor() -> void:
 	IceLook.add_frozen_probe(_decor, Vector3(4.6, 0.0, 19.2), -28.0)
 	IceLook.add_drill_rack(_decor, Vector3(-6.2, 0.0, 15.4), 0.0)
 	_build_crawl_hatch()
+	var lamps := LampLine.new()
+	lamps.said.connect(func(text: String) -> void: _hud.push_log("LAMP LINE: " + text))
+	_decor.add_child(lamps)
 
 
 ## A frosted plate with a label over the crawlspace hatch (slice 322) [PLACEHOLDER].
@@ -290,6 +295,9 @@ func _ice_near() -> Dictionary:
 		return { "kind": POD, "id": "" }
 	if IceCrawl.near_hub_hatch(at):
 		return { "kind": CRAWL, "id": "" }
+	var lamps: String = StationProjects.site_state(GameState, GameState.local_player_id, StationProjects.LAMP_LINE)
+	if lamps != "":
+		return { "kind": PROJECT, "id": lamps }
 	return _camp_near()
 
 
@@ -352,6 +360,10 @@ func _tell_hub() -> void:
 			_hud.push_log("CRAWLSPACE: press %s to climb in on foot (cold: it drains your suit)." % Controls.prompt(&"interact") if shut_crawl == "" else "CRAWLSPACE: " + shut_crawl)
 		POD:
 			_hud.push_log("TEST POD: " + IceDepth.POD_LINE + (" Opened today." if GameState.test_pod_opened_today() else " Press " + Controls.prompt(&"interact") + " to open it."))
+		PROJECT:
+			var verb: String = StationProjects.site_verb(GameState, StationProjects.LAMP_LINE, _hub_near["id"])
+			if verb != "":
+				_hud.push_log("LAMP LINE: press %s to %s." % [Controls.prompt(&"interact"), verb])
 		CAMP:
 			_tell_camp()
 
@@ -368,6 +380,9 @@ func _hub_verb(target: Dictionary) -> String:
 			return "Buy a heater"
 		POD:
 			return "" if GameState.test_pod_opened_today() else "Open the pod"
+		PROJECT:
+			var verb: String = StationProjects.site_verb(GameState, StationProjects.LAMP_LINE, target["id"])
+			return verb.left(1).to_upper() + verb.substr(1)
 	return super._hub_verb(target)
 
 
@@ -383,6 +398,8 @@ func _use_hub(target: Dictionary) -> void:
 				_hud.push_log(line)
 		POD:
 			_use_pod()
+		PROJECT:
+			_use_lamp_line()
 		_:
 			super._use_hub(target)
 
@@ -424,6 +441,12 @@ func _use_pod() -> void:
 		return
 	_told_hub = ""
 	_hud.push_log("TEST POD: " + (reply if reply != "" else POD_OPENED_TEXT))
+
+
+func _use_lamp_line() -> void:
+	var told: String = await StationProjects.press_site(GameState, StationProjects.LAMP_LINE)
+	if is_inside_tree() and told != "":
+		_hud.push_log("LAMP LINE: " + told)
 
 
 func _use_crate() -> void:

@@ -27,7 +27,8 @@ static func fixed(world: int, day: int) -> Array:
 	for row: Array in MugTrays.POINTS + EggRuns.POINTS:
 		taken.append_array(row)
 	taken.append_array([LandMeasure.AIRLOCK, SurveyNails.POST, SurveyNails.BOARD, HonestyTin.AT,
-		Fishing.RACK, Fishing.BENCH, Fishing.DINER, Fishing.FALLBACK, Vector2(21.2, 1.6), Vector2(-37, 18.6)])
+		Fishing.RACK, Fishing.BENCH, Fishing.DINER, Fishing.FALLBACK, Vector2(21.2, 1.6), Vector2(-37, 18.6),
+		StationProjects.board_at(), StationProjects.site_at(StationProjects.FOOTBRIDGE), StationProjects.site_at(StationProjects.FOOTBRIDGE, true)])
 	var bare := _bare(world)
 	taken.append_array(SurveyNails.spots(bare, day))
 	taken.append_array(LinsDisplay.spots(world, day))

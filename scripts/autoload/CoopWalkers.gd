@@ -64,6 +64,7 @@ const ON_FOOT: Array[StringName] = [
 	&"dig", &"fill",
 	&"skip_first",
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
+	&"start_station_project", &"bring_station_project", &"hold_station_project", &"visit_station_project",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
 	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"mug_start", &"egg_start", &"core_start", &"asterisk_start", &"display_start", &"grit_start", &"radio_start", &"rabbit_start", &"tortoise_start", &"dew_start", &"pollen_start", &"pollen_step", &"bath_start", &"bath_rub", &"wash_start", &"wobble_start", &"wobble_step", &"wobble_help", &"puff_start", &"knock_start", &"mug_finish", &"egg_finish", &"frost_start", &"core_finish", &"frost_finish", &"asterisk_finish", &"display_finish", &"grit_finish", &"radio_finish", &"rabbit_finish", &"tortoise_finish", &"dew_finish", &"pollen_finish", &"bath_finish", &"wash_finish", &"wobble_finish", &"puff_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"core_cancel", &"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"puff_sail", &"puff_help", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"meet_moon_animal", &"grab_drifter", &"setup_tractor", &"overhaul_tractor",
@@ -552,7 +553,7 @@ func ride_problem(who: String, kind: String = "") -> String:
 	if finders.has(who) or hands_busy(who):
 		return "Finish what you're doing first."
 	var at: Vector3 = spot(out[who])
-	return "Step out of the water." if FirstWheels.wading(Vector2(at.x, at.z)) else ""
+	return "Step out of the water." if Footbridge.wades(Vector2(at.x, at.z)) else ""
 
 
 func toggle_ride(who: String, kind: String) -> void:
@@ -1662,6 +1663,7 @@ func tick(now: int) -> void:
 		farm.pitch_runs.clear()
 		farm.fetch_runs.clear()
 		farm.kite_air.clear()
+		farm.project_hold = {}
 		forget()  # left the host's farm
 	_was_guest = guest
 	if not in_dome.is_empty():
@@ -1710,6 +1712,8 @@ func tick(now: int) -> void:
 	for who: String in farm.kite_air.keys():
 		if not Kites.allowed(farm, who) or now - farm.kite_air[who].start > 45000:
 			farm.stop_kite(who)
+	if not guest:
+		StationProjects.tidy(farm, now)
 	_hold_for_quiet_links(now)
 	for player_id: String in out.keys() + in_zone.keys():
 		if player_id == farm.local_player_id:
@@ -2437,7 +2441,7 @@ func _on_walked(player_id: String, pose: Array, now: int = Time.get_ticks_msec()
 	var heard: int = int(_heard_at.get(player_id, now))
 	_heard_at[player_id] = now
 	if kind != "" and (not on_farm(player_id) or not FirstWheels.owns(farm.rides, player_id, kind)
-			or hands_busy(player_id) or not is_pose(pose) or FirstWheels.wading(Vector2(pose[0], pose[2]))):
+			or hands_busy(player_id) or not is_pose(pose) or Footbridge.wades(Vector2(pose[0], pose[2]))):
 		kind = ""
 	var limit: float = _ride_limit(player_id, kind, now)
 	if pose.size() != 5 or not is_pose(pose) or absf(pose[4]) > limit:
@@ -2746,6 +2750,7 @@ func _on_player_left(player_id: String) -> void:
 	CaveJobs.forget_answers(farm, player_id)
 	last_ride.erase(player_id)
 	farm.return_jar(player_id)
+	StationProjects.let_go(farm, player_id)
 	suit_lamps.erase(player_id)
 	if farm.kite_air.erase(player_id):
 		farm.kites_changed.emit()
@@ -2963,7 +2968,7 @@ func _send_crew(reliable: bool) -> void:
 
 
 func _on_land(at: Vector3) -> bool:
-	return maxf(absf(at.x), absf(at.z)) <= Terrain.HALF_M and not Terrain.is_deep(Vector2(at.x, at.z))
+	return maxf(absf(at.x), absf(at.z)) <= Terrain.HALF_M and not Footbridge.is_deep(Vector2(at.x, at.z))
 
 
 ## True if `what` changed and MOVING_MS went by, or STILL_MS did. Who is in the first talk at

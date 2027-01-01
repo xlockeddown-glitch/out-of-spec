@@ -56,6 +56,8 @@ const SHOWN_BY: Dictionary = {
 	&"castles_changed": ["sand_castles"],
 	&"skipping_changed": ["skip_day", "skip_records"],
 	&"gnats_changed": ["gnat_books", "gnat_total", "gnat_jars"],
+	&"station_projects_changed": ["gem_state"],
+	&"project_hold_changed": ["project_hold"],
 	&"kites_changed": ["kite_books", "kite_best", "kite_air"],
 	&"star_pictures_changed": ["star_finds", "star_night", "star_board"],
 	&"snow_play_changed": ["snow_play"],
@@ -210,7 +212,7 @@ const SHOWN_BY: Dictionary = {
 	&"fish_paid_changed": ["fish_paid"],
 }
 ## Shown fields that farm_to_dict() leaves out (just for this visit); update() adds them to "before".
-const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "gnat_jars", "fetch_runs", "pitch_runs", "bunting_caller"]
+const VISIT_ONLY: Array[String] = ["maybe_holder", "well_crew", "hut_holder", "kite_air", "project_hold", "gnat_jars", "fetch_runs", "pitch_runs", "bunting_caller"]
 ## These also show the day.
 const SHOW_THE_DAY: Array[StringName] = [&"marble_days_changed", &"skipping_changed", &"nails_changed", &"snow_play_changed", &"mug_trays_changed", &"egg_runs_changed", &"core_halves_changed", &"cave_cores_changed", &"cave_frost_changed", &"cave_sieve_changed", &"frost_zippers_changed", &"asterisk_says_changed", &"lins_display_changed", &"grit_sieve_changed", &"say_again_chet_changed", &"rabbit_crossings_changed", &"tortoise_days_changed", &"dew_trays_changed", &"pollen_puffs_changed", &"bot_baths_changed", &"wash_lines_changed", &"wobble_stacks_changed", &"puff_boats_changed", &"knock_stones_changed", &"old_shapes_changed", &"forage_changed", &"meetings_changed", &"npc_moods_changed", &"molt_changed", &"enclosures_changed", &"fissures_changed", &"jobs_changed", &"larder_changed", &"maybe_changed", &"marmalade_changed", &"drift_exposure_changed", &"door_changed", &"groundfall_changed", &"transfer_changed", &"credential_changed", &"sticks_changed", &"certainty_changed", &"quiet_changed", &"recal_changed", &"line_changed", &"star_pictures_changed"]
 ## The variables some of them carry.
@@ -254,6 +256,7 @@ static func snapshot(farm: Node = GameState, borrow: bool = false) -> Dictionary
 	taken["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	taken["fetch_runs"] = farm.fetch_runs.duplicate(true)
 	taken["kite_air"] = farm.kite_air.duplicate(true)
+	taken["project_hold"] = farm.project_hold.duplicate()
 	taken["well_crew"] = (farm.well_crew as Dictionary).duplicate()  # The same: who is on the drill rig.
 	# Where Roz's seams are is the host's alone, for the join and every update (slice 381).
 	taken.erase("claim_secret")
@@ -432,6 +435,7 @@ static func update(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	before["pitch_runs"] = farm.pitch_runs.duplicate(true)
 	before["fetch_runs"] = farm.fetch_runs.duplicate(true)
 	before["kite_air"] = farm.kite_air.duplicate(true)
+	before["project_hold"] = farm.project_hold.duplicate()
 	before["well_crew"] = (farm.well_crew as Dictionary).duplicate()
 	# Compare the guest's live table even if a clock packet already advanced its day.
 	before["_debris_judged"] = farm.get("_debris_judged")
@@ -541,7 +545,8 @@ static func _read_part(bytes: PackedByteArray, farm: Node) -> Dictionary:
 		came[field] = came.get(field, 0)
 	if not joined["maybe_holder"] is String or not joined["hut_holder"] is String or not joined["bunting_caller"] is String:
 		return { "problem": LACKS }
-	if not GameState.Gnats.valid(joined.gnat_jars, 0, joined.guest_ids, true) or not Kites.valid_air(joined.kite_air):
+	if not GameState.Gnats.valid(joined.gnat_jars, 0, joined.guest_ids, true) or not Kites.valid_air(joined.kite_air) \
+			or StationProjects.hold_problem(joined.project_hold) != "":
 		return {"problem": LACKS}
 	problem = WellRig.crew_problem(joined["well_crew"])
 	if problem == "":
@@ -580,7 +585,7 @@ static func _read(bytes: PackedByteArray) -> Dictionary:
 		return { "problem": UNREADABLE }
 	if not GameState.Gnats.valid(got.data.farm.get("gnat_jars", {}), 0, got.data.farm.get("guest_ids", {}), true):
 		return {"problem": UNREADABLE}
-	if not Kites.valid_air(got.data.farm.get("kite_air", {})):
+	if not Kites.valid_air(got.data.farm.get("kite_air", {})) or StationProjects.hold_problem(got.data.farm.get("project_hold", {})) != "":
 		return {"problem": UNREADABLE}
 	var problem: String = _clock_problem(got["data"]["clock"])
 	if problem == "":

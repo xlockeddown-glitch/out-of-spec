@@ -180,7 +180,11 @@ func test_work_from_seat() -> String:
 		return net._end_with("Grabbed a drifting lump from the driver seat.")
 	if w.session.commands.execute(PAL, &"circus_enter", []).get("reason") != GolfCart.OUT:
 		return net._end_with("Entering the circus tank from the seat.")
-	if CoopWalkers.ON_FOOT.size() != 422:
+	for pair: Array in [[&"start_station_project", ["footbridge"]], [&"bring_station_project", ["footbridge", 0, "stone", 0]],
+			[&"hold_station_project", ["footbridge", 0]], [&"visit_station_project", ["footbridge", 0]]]:
+		if w.session.commands.execute(PAL, pair[0], pair[1]) != GolfCart.OUT:
+			return net._end_with("Worked on a station project from the driver seat.")
+	if CoopWalkers.ON_FOOT.size() != 426:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:
