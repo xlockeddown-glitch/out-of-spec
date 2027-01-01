@@ -4309,3 +4309,31 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - **The audit load stays small.** Each robot adds four sensors to the audit list, 130 minutes of bench time a round. New sensors come due after 5 days and settle at 15, so that is about 26 minutes a day in the first week and 9 later. CALIBRATE cards, open since level 42, can take some of it.
 - A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
 - The deep belt (78), the deep ice on the outer moons (94) and the recommended levels for both places stay as they are. The recommended levels are Ryan's numbers, and a deep part should not open below them.
+
+## 2027-01-01 - The quests of lab 12 and lab 20 take turns (slice 1146)
+
+Lab level 12 used to open up to four quests on one morning, and level 20 three. Now at most two new ones come a morning, as in the first weeks.
+
+- **Five quests wait in the morning queue** (`"queue": true` in `data/quests.json`): Old Props, Something Knocks Back, Going Up, Bring a Poncho and Someone Stays Down. None of them has a last day.
+- **The others at those levels come at once, as before**: Paperwork from Orbit at 12, and Greenhouse Four and the shuttle exam at 20.
+- **The next quest of a line never waits in the queue.** Floor by Floor still comes the morning after Going Up is done.
+- A farm with five or more quests open gets one from the queue every three days, as the queue always did. A farm that already has these quests keeps them.
+
+## 2027-01-01 - A small skill step at level 20 (slice 1147)
+
+Between level 10 and level 30 most skills gave nothing new. Eight skills whose reward is a percentage now have a small step at level 20 as well.
+
+| Skill | Level 10 | Level 20 | Level 30 |
+|---|---|---|---|
+| Piloting, shuttle fares | 5 % less | 7.5 % less | 10 % less |
+| Relationships, friendship and chime XP | 10 % more | 15 % more | 20 % more |
+| Bypass, presses on a stray case | 15 % more | 22 % more | 30 % more |
+| Spelunking, lamp reach | 15 % farther | 22 % farther | 30 % farther |
+| Climbing, tiring | 10 % slower | 15 % slower | 20 % slower |
+| Stamina, tiring when running | 10 % slower | 15 % slower | the same |
+| Suit Ops, air | 10 % less | 15 % less | 20 % less |
+| Scavenging, chance of an extra item | 10 % | 12 % | 15 % |
+
+- **Levels 10, 30, 60 and 99 give what they gave.** A saved player over level 20 has the step at once: it is worked out from the level, and nothing new is saved.
+- **Rewards counted in whole things have no step here**, such as extra lamp strings and the extra weight set.
+- The numbers are placeholders in `data/skills.json`.

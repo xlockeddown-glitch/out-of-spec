@@ -5957,7 +5957,7 @@ func _perk_step(perk: Dictionary, level: int) -> Dictionary:
 				or typeof(step.get("value")) not in [TYPE_INT, TYPE_FLOAT]:
 			return {}
 		var value: float = step.value
-		if float(step.level) not in [10.0, 30.0, 60.0] or step.level <= previous or not is_finite(value) or value <= 0.0:
+		if float(step.level) not in [10.0, 20.0, 30.0, 60.0] or step.level <= previous or not is_finite(value) or value <= 0.0:
 			return {}
 		previous = int(step.level)
 		match perk.id:
@@ -6189,7 +6189,7 @@ func _milestones(skill_id: String) -> Array[Dictionary]:
 	for perk_id: String in PERK_BASES:
 		if PERK_BASES[perk_id][0] == skill_id:
 			return out.filter(func(row: Dictionary) -> bool:
-				return row.level not in [10, 30, 60] or row.level in _perk_levels(skill_id, row.level))
+				return row.level not in [10, 20, 30, 60] or row.level in _perk_levels(skill_id, row.level))
 	return out
 
 
