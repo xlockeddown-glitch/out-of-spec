@@ -25,6 +25,7 @@ static var KEYS: Array[String] = [
 	"the_soup_is_never_hot",
 	"wendells_ruler",
 	"twenty_bricks",
+	"dados_picture_wall",
 	"mind_the_net",
 ]
 static var RULES: Dictionary = {
@@ -59,6 +60,7 @@ static var RULES: Dictionary = {
 	"the_soup_is_never_hot": preload("res://scripts/quest/silver_bowl_quest.gd"),
 	"wendells_ruler": preload("res://scripts/quest/ruler_quest.gd"),
 	"twenty_bricks": preload("res://scripts/quest/brick_row_quest.gd"),
+	"dados_picture_wall": preload("res://scripts/quest/picture_wall_quest.gd"),
 	"mind_the_net": preload("res://scripts/quest/mind_the_net_quest.gd"),
 }
 static var test_rules: Dictionary = {}

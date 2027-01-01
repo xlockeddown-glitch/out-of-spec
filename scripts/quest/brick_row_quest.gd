@@ -392,7 +392,9 @@ class Drawing extends Control:
 
 
 class Page extends SideCardUI:
-	var drawing := Drawing.new()
+	var drawing: Control = Drawing.new()
+	## The stages with a drawing on their page.
+	var drawn: Array[String] = ["asked", "worst", "likely"]
 	var with_lintel: bool = false
 
 	func _refresh() -> void:
@@ -407,7 +409,7 @@ class Page extends SideCardUI:
 			left.add_child(drawing)
 			_lines.reparent(left)
 		drawing.show_row(GameState.side_state[quest])
-		drawing.visible = GameState.side_state[quest].stage in ["asked", "worst", "likely"]
+		drawing.visible = GameState.side_state[quest].stage in drawn
 		_actions.visible = _actions.get_child_count() > 0
 		if _shell.note.text in _said:
 			_shell.note.text = ""

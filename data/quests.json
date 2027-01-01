@@ -2869,6 +2869,29 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Now I know how to plan my long wall. Thank you for measuring all those bricks with me!"}
     },
     {
+      "id": "dados_picture_wall", "kind": "story", "giver": "dado", "title": "Dado's Picture Wall", "scope": "farm",
+      "side": true, "queue": false, "gates": {"quest_done": "twenty_bricks"},
+      "offer": {"when": "always"},
+      "offer_line": "Could you come and look at my picture wall in the brick town? Most of my bricks don't fit, and I don't know why.",
+      "steps": [
+        {"id": "asked", "text": "Ask Dado about the picture wall in the brick town.",
+          "check": "side_stage", "quest": "dados_picture_wall", "is": ["asked", "trying", "count", "more", "why", "choice", "kept"]},
+        {"id": "trying", "text": "Measure five bricks and work out their average length.",
+          "check": "side_stage", "quest": "dados_picture_wall", "is": ["trying", "count", "more", "why", "choice", "kept"]},
+        {"id": "count", "text": "Try ten bricks in the picture wall.",
+          "check": "side_stage", "quest": "dados_picture_wall", "is": ["count", "more", "why", "choice", "kept"]},
+        {"id": "more", "text": "Work out how many bricks it will take to fill the wall.",
+          "check": "side_stage", "quest": "dados_picture_wall", "is": ["more", "why", "choice", "kept"]},
+        {"id": "why", "text": "Fill the rest of the openings.",
+          "check": "side_stage", "quest": "dados_picture_wall", "is": ["why", "choice", "kept"]},
+        {"id": "choice", "text": "Find out why more bricks from the old press fit.",
+          "check": "side_stage", "quest": "dados_picture_wall", "is": ["choice", "kept"]},
+        {"id": "kept", "text": "Tell Dado what to do for the next picture wall.",
+          "check": "side_stage", "quest": "dados_picture_wall", "is": ["kept"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "People keep stopping to look at my picture wall. Lintel likes the fish best. Thank you for helping me fill it!"}
+    },
+    {
       "id": "mind_the_net", "kind": "story", "giver": "zaza", "title": "Mind the Net", "scope": "farm",
       "side": true, "gates": {"lab_level": 10},
       "offer": {"when": "always"},
