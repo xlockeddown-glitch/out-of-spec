@@ -27,6 +27,8 @@ var _size_label: Label
 var _build_label: Label
 var _grow_button: Button
 var _areas_box: VBoxContainer
+## The prices of the rows' two keys, in sight: a controller cannot hover over them.
+var _prices_label: Label
 var _column: VBoxContainer
 var _shell: DomeShell
 var _build_chip: PanelContainer
@@ -103,8 +105,11 @@ func _build() -> void:
 	lab.add_child(_grow_button)
 	var areas: VBoxContainer = DomeShell.card(_column)
 	areas.add_child(ScopeTheme.label("AREAS: each space takes one job at a time. The biggest jobs need a large area.", PaperTheme.MUTED, 18))
+	_prices_label = ScopeTheme.label("", PaperTheme.INK, 18)
+	_prices_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	areas.add_child(_prices_label)
 	# The largest lab has more areas than a big text size leaves room for, so they scroll there.
-	_areas_box = _shell.list(areas, 0.46, 0.0)
+	_areas_box = _shell.list(areas, 0.42, 0.0)
 	_result_label = ScopeTheme.label("", AMBER, 20)
 	_column.add_child(_result_label)
 
@@ -153,6 +158,7 @@ func _refresh() -> void:
 			GameState.lab_cost_text(int(next.get("credits", 0)), int(next.get("ore", 0))),
 			SP811.integer(days), "" if days == 1 else "s"]
 		_grow_button.disabled = false
+	_prices_label.text = "FIT OUT costs nothing. CLEAR ONE costs %s." % GameState.lab_refit_text()
 	var areas: Array = _areas()
 	if areas != _shown_areas or _areas_box.get_child_count() == 0:
 		_shown_areas = areas

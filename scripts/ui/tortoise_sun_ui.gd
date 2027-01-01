@@ -5,7 +5,7 @@ const Mode := MinigameSettings.Mode
 const INK := PaperPanel.INK
 const PAPER := PaperPanel.PAPER
 const PAINT := NotebookSticker.COLOURS
-const HELP := "Turn the lid or drag the light to keep it on the shell."
+const HELP := "Turn the lid or move the light to keep it on the shell."
 
 var _page := -get_instance_id()
 var _slot: int

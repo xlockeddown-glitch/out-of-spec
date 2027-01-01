@@ -83,7 +83,7 @@ func _start() -> void:
 		button.pressed.connect(_press.bind(i))
 	swap.text = "Try %d pins" % StrayCases.SIZES[1 - which]
 	swap.visible = both
-	message.text = "Press a pin. A cross rules it out until the next click."
+	message.text = "Press a pin. A cross rules it out until another pin clicks into place."
 	shell.note.text = "Set all %d pins." % buttons.size()
 	buttons[buttons.size() / 2].grab_focus()
 
