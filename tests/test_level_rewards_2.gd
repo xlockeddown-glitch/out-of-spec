@@ -277,7 +277,7 @@ func test_weights_share_answers_but_not_hints_or_limits() -> String:
 			copy.player_skill_xp = farm.player_skill_xp.duplicate(true)
 			for kind: int in 3:
 				var game: FalseWeight = FalseWeight.puzzle(copy, who, day, kind)
-				var expected: int = [9, 6, 6, 5, 5, 5][i] - int(kind == 1)
+				var expected: int = [9, 6, 6, 6, 6, 5, 5, 5][i] - int(kind == 1)
 				if game.count() != expected or game.hidden != FalseWeight.puzzle(farm, HOST, day, kind).hidden:
 					return "Wrong hint or answer at %d." % LEVELS[i]
 				# Compare each suspect to a known true weight when the hints supply one.

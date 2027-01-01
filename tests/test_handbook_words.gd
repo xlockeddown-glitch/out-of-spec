@@ -392,8 +392,8 @@ func test_skills_share_only_the_line_for_a_level_that_does_nothing() -> String:
 	var lines: Dictionary[String, String] = _milestones()
 	for skill: Dictionary in _raw(SKILLS)["skills"]:
 		lines["%s description" % skill["id"]] = str(skill["description"])
-	if lines.size() != 160:
-		return "%d lines were read, not 32 skills with 5 each." % lines.size()
+	if lines.size() != 168:
+		return "%d lines were read, not 32 skills with 5 each and 8 steps at level 20." % lines.size()
 	var said: Dictionary[String, String] = {}
 	for path: String in lines:
 		var line: String = lines[path]
