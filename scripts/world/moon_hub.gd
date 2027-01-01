@@ -11,6 +11,11 @@ const ICE_PLATE := Color(0.39, 0.57, 0.66)
 const VERB_CHECK_DOSE: String = "Check dose" # [PLACEHOLDER]
 const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 
+## The shelf with one of everything found in the ice bubbles here (slice 1052) [PLACEHOLDER].
+const SHELF_AT := Vector3(17.0, 0.0, -8.0)
+## How far the middle of a bubble keeps from the trail [PLACEHOLDER].
+const TRAIL_CLEAR_M: float = 1.3
+
 var shelter_click: Clickable
 var clock_click: Clickable
 var lamp_click: Clickable
@@ -104,6 +109,37 @@ func _dress_own_props() -> void:
 			SideCardUI.open_for(self, PeaLampQuest.ID, PeaLampQuest.card))
 
 
+func _small_finds() -> DriftField:
+	return IceBubbleField.new(self, _moon(), SHELF_AT)
+
+
+## A bubble grows out of the reach of everything else with a key: what each thing needs, and a bubble's own reach. The
+## clock reads from REACH_M away, so there is none near it and none behind it, where the way there would pass it.
+func _standing() -> Array[Vector3]:
+	var full := super()
+	var keep := func(at: Vector3, away: float) -> void: full.append(Vector3(at.x, at.z, away))
+	keep.call(SHELF_AT, DriftField.RACK_REACH_M + DriftField.REACH_M + 0.1)
+	keep.call(SHELF_AT + Vector3(-2.2, 0, -2.2), 3.0) # out of sight behind it
+	keep.call(WEASEL_AT, SnowWeasel.KEY_M + DriftField.REACH_M + 0.1)
+	keep.call(FrostlineClock.AT, REACH_M + 0.2)
+	keep.call(FrostlineClock.AT + FrostlineClock.PAIR, 4.5)
+	keep.call(Vector3(-7.0, 0, -17.0), 9.0)
+	keep.call(Vector3(-19.0, 0, -19.0), 4.0)
+	keep.call(SuitPatches.AT, SuitPatches.REACH + DriftField.REACH_M)
+	keep.call(GlowQuest.AT, float(GlowQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
+	for i: int in 4: # the lamps in their row
+		keep.call(GlowQuest.AT + Vector3(1.18 + 1.25 * i, 0, -0.6 - 0.8 * i), 2.4)
+	keep.call(IceEchoQuest.flag(), float(IceEchoQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
+	keep.call(PeaLampQuest.stop(), float(PeaLampQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
+	return full
+
+
+## Nor does one grow on the trail, where people walk.
+func free_ground() -> Callable:
+	var clear: Callable = super()
+	return func(at: Vector2) -> bool: return clear.call(at) and ZoneTrailsOpen.away_from_trail(self, at) >= TRAIL_CLEAR_M
+
+
 func _near_ice() -> bool:
 	var at := IceEchoQuest.flag()
 	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
@@ -130,6 +166,9 @@ func _clock_in_reach() -> bool:
 func _nearby_pick() -> Clickable:
 	if weasel != null and weasel.pick() != null:
 		return weasel.pick()
+	var bubble: Clickable = drift.pick() if drift != null else null
+	if bubble != null:
+		return bubble
 	for pick: Clickable in [clock_click, lamp_click, ice_click, pea_click]:
 		if pick != null and Clickable.hovered in [null, pick] and not RoverController.input_blocked \
 				and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(pick):

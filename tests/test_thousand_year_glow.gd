@@ -319,7 +319,8 @@ func _clearance(hub: MoonHub) -> String:
 		return "The lamp prompt or the printed line did not follow the book."
 	var spots := hub._spots().values() + [Camp.position(G.ZONE), MoonHub.SHELTER_AT, SuitPatches.AT, FrostlineClock.AT]
 	for area: Area3D in hub.find_children("*", "Area3D", true, false):
-		if area is Clickable and area != hub.lamp_click:
+		# A bubble is somewhere else every day; test_ice_bubbles.gd keeps it out of this one's own reach.
+		if area is Clickable and area != hub.lamp_click and not area.name.begins_with("LumpClick"):
 			spots.append(hub.to_local(area.global_position))
 	for goal: Vector3 in spots:
 		goal.y = 0
