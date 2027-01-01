@@ -198,7 +198,7 @@ func test_dish_fish_and_gem() -> String:
 		one_line(farm, "gem", "ruby", 1)
 		var fake: Dictionary = Orders.stone("cats_eye")
 		fake.named = "ruby"
-		farm.gem_state = {HOST: {"stones": [Orders.stone("opal"), fake]}}
+		farm.gem_state[HOST] = {"stones": [Orders.stone("opal"), fake]}
 		credits = farm.credits
 		deal = LinBasket.offer(farm, HOST, 0)
 		if farm.put_in_basket(n, 0, deal.seen, HOST) != Gems.WRONG_TEXT % "a ruby" or farm.credits != credits or Gems.pouch(farm, HOST).size() != 2:
