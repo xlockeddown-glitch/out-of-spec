@@ -309,17 +309,18 @@ func _rows(card: Control, rows: Array) -> void:
 func _draw_jars(shelf: Control, jars: Array) -> void:
 	var font: Font = shelf.get_theme_default_font()
 	var wide: float = shelf.size.x / jars.size()
+	var font_px: int = PhoneZoom.drawn(shelf, JAR_FONT)
 	for i: int in jars.size():
 		var jar: Dictionary = jars[i]
 		var box := Rect2(i * wide + 6.0, 6.0, wide - 12.0, 52.0)
 		shelf.draw_rect(Rect2(box.position + Vector2(0, 12), box.size - Vector2(0, 12)), RUST.lerp(Color.WHITE, float(jar.thin)))
 		shelf.draw_rect(box, NAVY, false, 3.0 if jar.mark != "" else 1.5)
-		shelf.draw_string(font, Vector2(i * wide, 80), jar.label, HORIZONTAL_ALIGNMENT_CENTER, wide, JAR_FONT, INK)
+		shelf.draw_string(font, Vector2(i * wide, 80), jar.label, HORIZONTAL_ALIGNMENT_CENTER, wide, font_px, INK)
 		if jar.mark != "":
 			# A name is wider than its jar; the jars beside a named one have none.
-			var mark_w: float = font.get_string_size(jar.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, JAR_FONT).x
+			var mark_w: float = font.get_string_size(jar.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px).x
 			var left: float = clampf((i + 0.5) * wide - mark_w * 0.5, 0.0, maxf(0.0, shelf.size.x - mark_w))
-			shelf.draw_string(font, Vector2(left, 106), jar.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, JAR_FONT, GREEN)
+			shelf.draw_string(font, Vector2(left, 106), jar.mark, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, GREEN)
 
 
 # --- The right side: the question --------------------------------------------------

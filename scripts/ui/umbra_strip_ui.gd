@@ -239,7 +239,7 @@ class Plot extends Control:
 		var font: Font = get_theme_default_font()
 		var edge: float = layout.edge
 		var left: float = layout.left
-		var px: int = layout.graph_text
+		var px: int = PhoneZoom.drawn(self, layout.graph_text)
 		var bottom: float = size.y - float(layout.seconds_height)
 		draw_line(Vector2(left, edge), Vector2(left, bottom), ScopeTheme.INK_MUTED, layout.stroke)
 		draw_line(Vector2(left, bottom), Vector2(size.x - edge, bottom), ScopeTheme.INK_MUTED, layout.stroke)

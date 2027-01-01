@@ -266,7 +266,8 @@ func _check_walk(hub: MoonHub) -> String:
 		return "Check all deck layouts and solids."
 	var spots := hub._spots().values() + [Camp.position(Q.ZONE), MoonHub.SHELTER_AT, SuitPatches.AT, FrostlineClock.AT, GlowQuest.AT]
 	for click: Clickable in hub.find_children("*", "Clickable", true, false):
-		if click != hub.ice_click:
+		# A bubble is somewhere else every day; test_ice_bubbles.gd keeps it out of this one's own reach.
+		if click != hub.ice_click and not click.name.begins_with("LumpClick"):
 			spots.append(hub.to_local(click.global_position))
 	for goal: Vector3 in spots:
 		goal.y = 0

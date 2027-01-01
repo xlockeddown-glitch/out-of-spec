@@ -609,6 +609,7 @@ func _cases() -> Array:
 		["a_lamp_for_one_pea", _before_lamp, "vote_stage", "settled"],
 		["nana_was_not_speeding", _before_ticket, "echo_stage", "done"],
 		["mind_the_net", _before_circus, "vote_stage", ""],
+		["thank_you_bed_114", _before_hill, "groundfall_stage", "landed"],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
