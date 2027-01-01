@@ -44,6 +44,7 @@ static func forget() -> void:
 	WinterGardenRoom._scenery = null
 	NumberNoughtRoom._scenery = null
 	HairbreadthRoom._scenery = null
+	TowerTopRoom._scenery = null
 	HairbreadthArt._molds.clear()
 
 

@@ -2,6 +2,14 @@
   "_note": "Slice 1016. The tower in Hairbreadth and what the people there say. Counts are [PLACEHOLDER].",
   "tower": { "_note": "Rows count the ones that stood there before anyone helped. The mortar carries `rows_a_day` new rows, for all players together.",
     "in_a_row": 12, "started_rows": 2, "rows": 12, "rows_a_day": 2 },
+  "top": { "_note": "Slice 1019. The room at the top: boot paints, clay bricks for each house piece, and what visitors see. [PLACEHOLDER]",
+    "paints": { "blue": "#6f97cf", "mustard": "#e9b04a", "coral": "#e5796a", "sage": "#86b274" },
+    "pieces": { "bench": 8, "planter": 7, "tower": 12, "lamp": 6 },
+    "view": [
+      "You can see the whole town from up here. Hod, Lintel and Dado look very small.",
+      "From here you can see the whole garden on the flat roof. It's hard to see from the square.",
+      "From up here you can follow the water right through the town.",
+      "The brick sun looks small from up here, but it still lights up the whole square."] },
   "talks": {
     "_note": "`hello` is the first thing a person says to a player, once, so it has to be true at any time. After that there is one set per state of the tower. The day picks where a talk starts and each talk moves on by one.",
     "hod": {
@@ -57,6 +65,6 @@
       "done": { "lines": [
         "I painted the window frames on the tower blue. It took me all night and I'd do it again.",
         "People ask if the tower is my best work. I still like this wall more.",
-        "Now that the tower is done, I'm looking for the next thing to paint. Your boots are safe."] } }
+        "I put four pots of paint in the top room. Go up and paint your boots! I can't reach yours from down here."] } }
   }
 }

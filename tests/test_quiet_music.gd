@@ -17,7 +17,7 @@ func test_where_and_when() -> String:
 			return "Wrong tune for %s" % [row]
 	for area: String in [QuietHouse.ID, SingingCave.ID, MaybeShed.ID, BShift.ID, BurrowEnd.ID,
 			DeepLockers.ID, WhiteWalk.ID, LowerGallery.ID, AiringCupboard.ID, MaybeYard.ID,
-			WinterGarden.ID, NumberNought.ID, Hairbreadth.ID, "unknown"] + ElevatorRooms.IDS:
+			WinterGarden.ID, NumberNought.ID, Hairbreadth.ID, TowerTop.ID, "unknown"] + ElevatorRooms.IDS:
 		if QuietMusic.tune(ROOM, area, 19.0) != "":
 			return "Music over " + area
 	return ""

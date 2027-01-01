@@ -12,10 +12,10 @@
       "reason": "The lid came off this morning in one go!",
       "price_scale": 1.0,
       "lines": [
-        "Pocket model! Fits right in the pocket I cut for it!",
+        "This is the pocket model! It fits perfectly in the pocket! I cut the pocket to fit it!",
         "Try the finder! It beeps when you lose it! You do have to press the button!",
-        "Waterproof instructions! Read them on shore to find out why!",
-        "Accurate to the nearest probably! It's on the box, in writing, in a very small box on the box.",
+        "The instructions are waterproof! The gadget isn't, but the instructions are!",
+        "It's probably accurate! It says 'probably' right here on the box, in very small writing!",
         "Satisfaction guaranteed! I'm satisfied with every single one!",
         "This one does EVERYTHING! It says so right here! I wrote it myself, so I know it's true!",
         "Everything on this table has been loved by somebody, for up to thirty days!"
@@ -23,7 +23,7 @@
       "friend_lines": [
         "I made you a box with a little window so you could see what you were getting! Then I put a bow over it!",
         "There you are! You have to see this one! I don't know what it does, but the box is GORGEOUS!",
-        "Friends get the small print read out loud! There isn't any today. I ran out of small.",
+        "Friends get the small print read out loud! There isn't any today. I ran out of room on the box.",
         "You're the only customer who comes back to say how it went. I've started looking forward to it."
       ]
     },
@@ -35,12 +35,12 @@
       "lines": [
         "You know the bit of tape you can't get hold of? I think about that bit a lot!",
         "It clicked! That's the sound I drew on the box!",
-        "What a day! Brand new! Barely opened!",
+        "What a day! I haven't had a single return since breakfast!",
         "Somebody LIKED something! I'm putting that on a box!"
       ],
       "friend_lines": [
         "You kept the box! I hoped you would! I did the inside for you!",
-        "I put you down as a satisfied customer! Of the chat! You can just come in for the chat!",
+        "I put you down as a satisfied customer! You don't even have to buy anything! You can just come in for the chat!",
         "I'd sell this feeling, if I could find a box the right shape!"
       ]
     }
@@ -152,8 +152,8 @@
       "The zip line's open! I went up to see your work and came down before I finished saying WOW!"
     ]},
     {"quest": "the_goat_ate_the_small_print", "lines": [
-      "You put 'results may vary' back on my claim! Now I can sell the variety!",
-      "Asterisk ate my disclaimer and you fixed it! That's a customer service department!"
+      "You put 'results may vary' back on my claim! Now I can tell people it does something different every time!",
+      "Asterisk ate my disclaimer and you fixed it! I've never had a customer service department before!"
     ]}
   ],
   "memory_lines": {
@@ -166,9 +166,9 @@
   "quests": [],
   "stages": {
     "met_otto": "The Whisperer is yours! Free! It's the best price I've ever thought of!",
-    "solved": "It's reading high! High is a direction. High is aspirational. It's a feature I hadn't described!",
+    "solved": "It reads high? High is good! Everybody likes high! I'm going to put that on the box as a feature!",
     "sampled": "Give the Whisperer a dip at Otto’s bench!",
-    "read_two": "A reading in every bath! I call that versatility!",
+    "read_two": "It gave you a reading in every bath! I call that versatile!",
     "told_fizz": "I knew the box needed more adjectives!"
   }
 }

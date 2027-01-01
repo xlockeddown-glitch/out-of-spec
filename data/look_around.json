@@ -3,9 +3,9 @@
   "remarks": {
     "bram": ["Good eye, Doc. I drove right past.", "I'd leave that where it is.", "Looks sound. No need to fetch me a wrench.",
       "I like that bit. Don't tell the other rocks.", "There's a dent in my bumper about that shape."],
-    "lin": ["Please leave the dust. I am going to sample it.", "I have a page for that.", "You look at things the way I take field notes.",
-      "Hold still. I am borrowing your shade.", "I should have brought a label."],
-    "kestrel": ["Too big for the case.", "People pay extra to see that from orbit.", "You keep it. I have plenty of dust already.",
+    "lin": ["Please leave the dust. I am going to sample it.", "I have a page for that in my notebook.", "You look at things the way I take field notes.",
+      "Hold still. I am borrowing your shade.", "I should have brought a label for that."],
+    "kestrel": ["That is too big for my case.", "People pay extra to see that from orbit.", "You keep it. I have plenty of dust already.",
       "I cannot write you a receipt for a view.", "Good find. I will leave it off the manifest."]
   },
   "kinds": {
@@ -17,7 +17,7 @@
     "rock": {"name":"Rock", "keys":["boulder","boulder_a","boulder_b","fallen_slab","broken_ledge","rock","slab","env_ventifact_rock","env_ventifact_rock_b","env_layered_outcrop","env_lichen_crust_rock","SplitBoulder"], "lines":[
       {"type":"fact","text":"Rust in the dust gives Mars its red tint."},
       {"type":"hint","text":"Keep an eye out for loose striped pebbles. You can pick those up."},
-      {"type":"banter","text":"A good place to sit, if you and the rock can agree on a side."}
+      {"type":"banter","text":"This would be a good place to sit, if you can find a flat side."}
     ]},
     "basalt": {"name":"Basalt", "keys":["basalt_block","flow_ridge","env_basalt_rubble_variant","basalt_column_cluster","basalt_organ","basalt_fault","basalt_arch","zone_basalt_pillar_stub","CooledFlow"], "lines":[
       {"type":"fact","text":"Basalt is a dark volcanic rock."},
@@ -71,7 +71,7 @@
     ]},
     "fern": {"name":"Fern", "keys":["fern"], "lines":[
       {"type":"fact","text":"A fern grows from a spore. A fern leaf is called a frond."},
-      {"type":"banter","text":"A tiny forest if you get down low enough."},
+      {"type":"banter","text":"It looks like a tiny forest if you get down low enough."},
       {"type":"banter","text":"Look at all those little folds. That must have taken a while."}
     ]},
     "grass": {"name":"Grass", "keys":["grass_a","grass_b","tall_grass"], "lines":[
@@ -117,8 +117,8 @@
     "wind": {"name":"Wind marker", "keys":["wind_spinner","env_wind_sock_mast"], "lines":[
       {"type":"hint","when":"clear","text":"Try the kite rack by the wind sock. Lean against the gusts to keep climbing."},
       {"type":"hint","when":"storm","text":"Too dusty for a kite. The rack will still be there after the storm."},
-      {"type":"banter","text":"The wind would like a bit more string."},
-      {"type":"banter","text":"It takes its job very seriously."}
+      {"type":"banter","text":"The wind is pulling at it so hard that you check the knots."},
+      {"type":"banter","text":"It's been out here in the wind all day, and it hasn't complained once."}
     ]},
     "survey": {"name":"Field gear", "keys":["field_survey_tripod","env_survey_stake_flag","plateau_weather_mast","bench_telescope","ProbeMast","env_storm_marker_beacon"], "lines":[
       {"type":"fact","text":"A meter can give the same wrong reading every time."},

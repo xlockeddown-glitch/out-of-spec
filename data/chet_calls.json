@@ -11,7 +11,7 @@
     {"text": "Open a sample jar", "reply": "I got a whole jarful. There's enough left on the floor for a second one."},
     {"text": "Check your cuffs", "reply": "It was in my cuffs. Both of them. I'll call that the travel size."},
     {"text": "Use a damp cloth", "reply": "Now it's mud. I'm selling it at the same price."}]},
-  {"id": "boot", "band": "solo", "caller": "Chet", "opening": "I sold somebody a pair of quiet boots, and the left one whistles.", "line": "Kestrel: One note. Wind is steady.", "choices": [
+  {"id": "boot", "band": "solo", "caller": "Chet", "opening": "I sold somebody a pair of quiet boots, and the left one whistles.", "line": "Kestrel: It is one note. The wind is steady.", "choices": [
     {"text": "Teach it a tune", "reply": "It only knows one note. The customer has to hum the rest."},
     {"text": "Try a thicker sock", "reply": "That fixed it. I'm going to sell the sock as well."},
     {"text": "Add a bell on the right", "reply": "Now the left one whistles and the right one rings. The customer's dancing."}]},
@@ -19,15 +19,15 @@
     {"text": "Put it to bed", "reply": "I've tucked it in with a blanket. We're closed."},
     {"text": "Turn it sideways", "reply": "It's hard to read now. One very thin customer still came in."},
     {"text": "Cover it with a hat", "reply": "Somebody bought the hat, so now I'm open again."}]},
-  {"id": "crate", "band": "solo", "caller": "Chet", "opening": "I sell silence by the box, and one of my empty boxes rattles.", "line": "Bram: Found all but one washer.", "choices": [
+  {"id": "crate", "band": "solo", "caller": "Chet", "opening": "I sell silence by the box, and one of my empty boxes rattles.", "line": "Bram: I found all but one washer.", "choices": [
     {"text": "Look under the lid", "reply": "There was a washer stuck in the lid. Tell Bram I've got it."},
     {"text": "Pad it with socks", "reply": "That worked. You can only hear the socks."},
     {"text": "Shake it to a beat", "reply": "It's got a good beat. I'll sell it as a drum."}]},
-  {"id": "stamp", "band": "solo", "caller": "Chet", "opening": "My stamp of approval is stuck to a turnip, and I've got inspections soon.", "line": "Dr. Lin: Roots intact. Ink fresh.", "choices": [
+  {"id": "stamp", "band": "solo", "caller": "Chet", "opening": "My stamp of approval is stuck to a turnip, and I've got inspections soon.", "line": "Dr. Lin: The roots are intact. The ink is fresh.", "choices": [
     {"text": "Inspect the turnip", "reply": "It's a very good turnip. I've passed it."},
     {"text": "Use a potato instead", "reply": "That made a nice clean stamp. I might keep the potato."},
     {"text": "Stamp with the turnip", "reply": "It works! You get my seal with a bit of leaf round the edge."}]},
-  {"id": "chair", "band": "solo", "caller": "Chet", "opening": "My office chair rolls toward lunch every time I sit down.", "line": "Rick: The floor slopes toward soup.", "choices": [
+  {"id": "chair", "band": "solo", "caller": "Chet", "opening": "My office chair rolls toward lunch every time I sit down.", "line": "Rick: The floor slopes toward the soup.", "choices": [
     {"text": "Give it a desk on wheels", "reply": "Now the whole office rolls to lunch. I got a lot of work done on the way."},
     {"text": "Park it on a rug", "reply": "That stopped it. Somebody had to bring me my soup."},
     {"text": "Follow its lead", "reply": "I was first in line. That chair knows what it's doing."}]},
@@ -47,15 +47,15 @@
     {"text": "Ask it to wait", "reply": "It squeaked once more and then it stopped. It's got good manners."},
     {"text": "Give it a practice press", "reply": "It squeaked for me. People are lining up to have a go, so I'm charging."},
     {"text": "Put a cushion on top", "reply": "That's quiet now. I sat on it by mistake, and it's comfortable too."}]},
-  {"id": "soup", "band": "solo", "caller": "Chet", "opening": "My soup comes with a free spoon, and the spoon's sunk.", "line": "Dr. Lin: Depth exceeds one spoon.", "choices": [
+  {"id": "soup", "band": "solo", "caller": "Chet", "opening": "My soup comes with a free spoon, and the spoon's sunk.", "line": "Dr. Lin: It is deeper than one spoon.", "choices": [
     {"text": "Send in a fork", "reply": "Now the fork's gone in after it. I'll sell the soup with a set."},
     {"text": "Drink to the bottom", "reply": "Found it! I was so full I nearly didn't care."},
     {"text": "Float a cracker", "reply": "The cracker floated right over to the handle. Then I ate it."}]},
-  {"id": "socks", "band": "solo", "caller": "Chet", "opening": "I've got three socks and two feet, and I promised a perfect fit.", "line": "Rick: I counted heels twice.", "choices": [
+  {"id": "socks", "band": "solo", "caller": "Chet", "opening": "I've got three socks and two feet, and I promised a perfect fit.", "line": "Rick: I counted the heels twice.", "choices": [
     {"text": "Save one for tomorrow", "reply": "Good idea. Now I only have to find one tomorrow."},
     {"text": "Dress the mic", "reply": "I put it on the microphone. Do I sound warmer?"},
     {"text": "Double up on one foot", "reply": "That foot's lovely and warm now. I can't get the boot on."}]},
-  {"id": "paint", "band": "solo", "caller": "Chet", "opening": "I painted a line to my booth. I think I sat in it, because it ends on me.", "line": "Kestrel: Red stripe. Due west.", "choices": [
+  {"id": "paint", "band": "solo", "caller": "Chet", "opening": "I painted a line to my booth. I think I sat in it, because it ends on me.", "line": "Kestrel: The stripe is red. It runs due west.", "choices": [
     {"text": "Walk backward", "reply": "I followed it and walked right into my first customer."},
     {"text": "Wear a tall arrow", "reply": "Now everybody can find me. I can't get through the door."},
     {"text": "Sit by the booth", "reply": "If I don't move, the line's right. I'll stay here all day."}]},
@@ -63,19 +63,19 @@
     {"text": "Turn the fan around", "reply": "Now they all land on the next desk. They've asked me to stop."},
     {"text": "Fold paper planes", "reply": "They fly very well. One's in Roz's office."},
     {"text": "Use heavier paper", "reply": "They stay put now. They're so heavy that nobody can carry one home."}]},
-  {"id": "kettle", "band": "guest", "caller": "Bram", "opening": "Doc, there's a nut in my kettle, and it's the last one I need.", "line": "Chet: Hardware tea. Fresh batch.", "choices": [
+  {"id": "kettle", "band": "guest", "caller": "Bram", "opening": "Doc, there's a nut in my kettle, and it's the last one I need.", "line": "Chet: It's hardware tea. This is a fresh batch.", "choices": [
     {"text": "Fish with a magnet", "reply": "Got it, Doc. I picked my spoon up on the way."},
     {"text": "Pour through a strainer", "reply": "There's my nut. And there's a washer I quit looking for."},
     {"text": "Tip it over a rag", "reply": "Got it. It didn't even bounce. I'll put the kettle back on."}]},
-  {"id": "log", "band": "guest", "caller": "Rick", "opening": "A page blew off my clipboard, and I need it to check off my rounds.", "line": "Chet: Loose leaf. Buy by the sheet.", "choices": [
+  {"id": "log", "band": "guest", "caller": "Rick", "opening": "A page blew off my clipboard, and I need it to check off my rounds.", "line": "Chet: It's loose leaf. You buy it by the sheet.", "choices": [
     {"text": "Check by the pump", "reply": "Found it! It landed in the wet, right on the box for water."},
     {"text": "Check your sleeve", "reply": "It was in my cuff. I went the whole round with it!"},
     {"text": "Start a new list", "reply": "The first job on it is to find the old list."}]},
-  {"id": "sprout", "band": "guest", "caller": "Dr. Lin", "opening": "A sprout has grown through my notes, and it is covering the last word.", "line": "Chet: Garden paper. Plant it today.", "choices": [
+  {"id": "sprout", "band": "guest", "caller": "Dr. Lin", "opening": "A sprout has grown through my notes, and it is covering the last word.", "line": "Chet: It's garden paper. You can plant it today.", "choices": [
     {"text": "Read between the leaves", "reply": "It is a small word. The sprout got bigger while I was reading it."},
     {"text": "Hold it to the light", "reply": "I can read it now. I can also see all the veins in the leaf."},
     {"text": "Let the sprout finish", "reply": "It left one drop of water at the end, like a period."}]},
-  {"id": "toast", "band": "guest", "caller": "Tibby", "opening": "My toast popped out sideways! I need to see where it lands.", "line": "Chet: Flying breakfast. Catch two.", "choices": [
+  {"id": "toast", "band": "guest", "caller": "Tibby", "opening": "My toast popped out sideways! I need to see where it lands.", "line": "Chet: It's a flying breakfast. Catch two!", "choices": [
     {"text": "Set a plate on edge", "reply": "It bounced off! We need a second plate!"},
     {"text": "Follow the crumbs", "reply": "The crumbs go all the way to my pocket. It's in there!"},
     {"text": "Try a softer landing", "reply": "It landed in the butter and left a perfect dent! I'm keeping the dent."}]},

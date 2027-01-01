@@ -47,7 +47,7 @@
       "price_scale": 1.0,
       "lines": [
         "You are staying a little while, aren't you? Of course you are.",
-        "I wouldn't call it quiet. I'd call it exclusive.",
+        "I tell people we're exclusive this week. It sounds better than quiet.",
         "I've turned the guest book to a fresh page. Do sign it.",
         "Leopold: I've put a towel on every chair, dear. It makes the place look fuller."
       ],
@@ -152,11 +152,11 @@
     "dishes": {
       "liked": {
         "lensberry_mush": "On our menu this is a mousse.",
-        "two_berry_trifle": "Layers. At last, somebody understands."
+        "two_berry_trifle": "It has layers! At last, somebody understands dessert."
       },
-      "neutral": "Room service, in reverse. Leopold, make a note.",
+      "neutral": "You've brought room service to the hotel. Leopold, make a note.",
       "disliked": {
-        "trail_bar": "Leopold. Somebody's hiking."
+        "trail_bar": "A trail bar. Leopold, I think our guest has been hiking."
       }
     },
     "replies": {

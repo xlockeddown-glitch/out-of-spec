@@ -32,13 +32,13 @@
   },
   "kestrel": {
     "groans": ["dust", "rovers", "colony"],
-    "right": "Ha. Same orbit.",
-    "wrong": "Ha. Keep that one. Good trade.",
-    "laugh": "Heh. Worth the landing.",
+    "right": "Ha. That is how I tell it too.",
+    "wrong": "Ha. I like yours. I may sell it on.",
+    "laugh": "Heh. That was worth landing for.",
     "groan": "Ugh. That one needs a heat shield.",
-    "ask": "One joke. Light enough to take up.",
+    "ask": "I have room for one joke on the way up. Do you have one?",
     "rows": {
-      "parcel": ["dust", "Cheapest way to ship dust?", "Open the box here.", "Send it downwind.", "Bill the next storm."],
+      "parcel": ["dust", "What is the cheapest way to ship dust?", "Open the box here.", "Send it downwind.", "Bill the next storm."],
       "orbit": ["rovers", "Why take a rover into orbit?", "No tire wear.", "Best view of the parking lot.", "Shorter line at the pump."],
       "cargo": ["goats", "Why charge a goat twice for freight?", "It ate the first receipt.", "One fare per horn.", "It checked a hill."],
       "stamp": ["colony", "What did the airlock put on my passport?", "A nice round dent.", "Half a glove print.", "Please close me."],
@@ -77,7 +77,7 @@
   },
   "ondine": {
     "groans": ["colony", "crops", "rovers"],
-    "right": "Ha. We arrived together.",
+    "right": "Ha. You got there before I did.",
     "wrong": "Ha! I like the view from your route.",
     "laugh": "Oh, I shall have to log that laugh.",
     "groan": "Ohhh. That carried all the way to the stern.",
@@ -92,7 +92,7 @@
   },
   "nana": {
     "groans": ["spiders", "crops", "goats"],
-    "right": "Ha! Two needles, one stitch.",
+    "right": "Ha! You knew that one, didn't you?",
     "wrong": "Ha! Yours is going on a pillow.",
     "laugh": "Ha! Mind you, I can laugh and knit at once.",
     "groan": "Oh, my wool. I dropped a whole row.",
@@ -111,7 +111,7 @@
     "wrong": "Ha! Yours can stay in the deep end.",
     "laugh": "Ha. Good thing I took the whistle out.",
     "groan": "Ugh. I could hear that one coming from shore.",
-    "ask": "Your turn. Keep it above water.",
+    "ask": "Your turn. Keep it clean, please. There are bathers about.",
     "rows": {
       "chair": ["dust", "Why did I give the dust a swimming lesson?", "It was already in my chair.", "It came in waves.", "It brought its own beach."],
       "buoy": ["crops", "Why put a melon on the swimming rope?", "It floats until lunch.", "It marks the snack lane.", "The peas kept diving."],

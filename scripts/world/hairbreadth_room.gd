@@ -31,6 +31,8 @@ const PICTURES := Rect2i(11, 6, 4, 1)
 const LOW := Rect2i(2, 10, 7, 1)
 const LAMPS: Array[Vector2i] = [Vector2i(13, 7), Vector2i(12, 10), Vector2i(2, 9), Vector2i(10, 10)]
 static var _scenery: PackedScene
+## The name of the tower that was drawn last. Only that one is kept: it changes with every brick.
+static var _tower_key: String = ""
 var _people: Dictionary[String, Node3D] = {}
 var _tower: MeshInstance3D
 var _drawn: int = -1
@@ -211,10 +213,13 @@ func _show_tower() -> void:
 
 
 func _draw_tower(standing: int) -> void:
-	var art := Art.new()
-	art.town_tower(standing, BrickTower.in_a_row(), BrickTower.number("rows"))
-	art.trim()
-	_tower.mesh = art.mesh()
+	var in_a_row: int = BrickTower.in_a_row()
+	var rows: int = BrickTower.number("rows")
+	var key: String = "tower_%d_%d_%d" % [standing, in_a_row, rows]
+	if key != _tower_key:
+		RoundKit._made.erase("hairbreadth_" + _tower_key)
+		_tower_key = key
+	_tower.mesh = Art.kept(key, func(art: Art) -> void: art.town_tower(standing, in_a_row, rows), true)
 
 
 ## The tower's button says what it does now.
@@ -222,7 +227,12 @@ func _say_hint() -> void:
 	var click: Clickable = _scene._interactions["hairbreadth:" + BrickTower.SPOT][1]
 	var held: int = GameState.colony_item_count(H.BRICK)
 	var text: String = H.SEE[BrickTower.SPOT]
-	if held > 0 and not BrickTower.is_done(BrickTower.of(GameState)):
+	var done: bool = BrickTower.is_done(BrickTower.of(GameState))
+	# The finished tower has a door there instead (TowerTop.doors).
+	click.enabled = not done
+	click.visible = not done
+	click.collision_layer = 0 if done else 8
+	if held > 0 and not done:
 		text = "Lay a brick (you have %s)" % SP811.integer(held)
 	click.hint = "[%s] %s" % [Controls.prompt(&"interact"), text]
 	_scene._hint_dirty = true

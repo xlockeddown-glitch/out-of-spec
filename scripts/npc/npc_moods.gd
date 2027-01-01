@@ -11,6 +11,7 @@ const GIFTS: Array[String] = ["liked", "neutral", "disliked"]
 ## A bond's "fired" stamp for a thing this player has given this character: this and its id, with
 ## the day of the last time. It is how the gift list can say how it went.
 const GAVE: String = "gave:"
+const EVERYDAY: StringName = &"everyday_talk"
 const MAX_GAIN: int = 10
 const MAX_MEMORY: int = 6
 
@@ -28,13 +29,16 @@ static func daily_line(world: int, day: int, npc_id: String, mood: String, lines
 	var pool: Array = friend_lines + lines
 	if pool.is_empty():
 		return ""
-	var key: int = hash([world, npc_id, mood, not friend_lines.is_empty()])
+	_shuffle(pool, hash([world, npc_id, mood, not friend_lines.is_empty()]))
+	return pool[posmod(day, pool.size())]
+
+
+static func _shuffle(pool: Array, key: int) -> void:
 	for i: int in range(pool.size() - 1, 0, -1):
 		var j: int = posmod(hash([key, i]), i + 1)
-		var swap: String = pool[i]
+		var swap: Variant = pool[i]
 		pool[i] = pool[j]
 		pool[j] = swap
-	return pool[posmod(day, pool.size())]
 
 
 static func _fields(raw: Variant, required: Array, optional: Array = []) -> String:
@@ -305,6 +309,58 @@ static func after_line(farm: Node, npc_id: String, who: String, day: int) -> Str
 	@warning_ignore("integer_division")
 	var turn: int = slot - slot / 3
 	return daily_line(farm.world_seed, turn, npc_id, "after", pool)
+
+
+# --- Small talk on the story pages (slice 1080) ----------------------------------------
+
+## What `id` of data/everyday_talk.json says on `day`: the lines their own page already has (`said`)
+## and the ones in that file, in one shuffle. Every line keeps its place in the round whether or not it
+## can be heard yet, and a line that can't has the same stand-in every time. So a finished quest or a new
+## season moves nothing else, and nobody says again what they said a few days ago. Nothing is saved.
+static func everyday_line(farm: Node, id: String, day: int, said: Array) -> String:
+	var talk: Array = []
+	for line: Variant in said:
+		talk.append({"line": str(line), "always": true, "now": true})
+	for entry: Dictionary in DataManager.get_value(EVERYDAY, id, []):
+		var always: bool = not entry.has("quest") and not entry.has("season")
+		var now: bool = str(entry.get("season", Weather.season_for_day(day))) == str(Weather.season_for_day(day)) \
+				and (not entry.has("quest") or _reached(farm, entry, farm.local_player_id))
+		for line: String in entry["lines"]:
+			talk.append({"line": line, "always": always, "now": now})
+	if talk.is_empty():
+		return ""
+	_shuffle(talk, hash([farm.world_seed, id, "everyday"]))
+	var turn: int = posmod(day, talk.size())
+	if not talk[turn].now:
+		turn = _stand_in(talk, turn)
+	return "" if turn < 0 else str(talk[turn].line)
+
+
+## The place of the line heard at `turn` while its own can't be: one that is always in the round, as far
+## as can be from every other turn it is heard on. -1 when no line is always there.
+static func _stand_in(talk: Array, turn: int) -> int:
+	var heard: Dictionary[int, Array] = {}
+	for i: int in talk.size():
+		if talk[i].always:
+			heard[i] = [i]
+	if heard.is_empty():
+		return -1
+	for i: int in talk.size():
+		if talk[i].always:
+			continue
+		var best: int = -1
+		var most: int = -1
+		for line: int in heard:
+			var gap: int = talk.size()
+			for at: int in heard[line]:
+				gap = mini(gap, mini(posmod(i - at, talk.size()), posmod(at - i, talk.size())))
+			if gap > most:
+				most = gap
+				best = line
+		heard[best].append(i)
+		if i == turn:
+			return best
+	return -1
 
 
 static func _text_map_problem(raw: Variant, keys: Array) -> String:
