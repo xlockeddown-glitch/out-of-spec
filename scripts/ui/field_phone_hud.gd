@@ -465,7 +465,8 @@ func _latest(arrived: bool = false) -> void:
 	var letters: Array[Dictionary] = Letters.of(GameState, GameState.local_player_id)
 	var latest: Dictionary = letters[0] if not letters.is_empty() else {}
 	if arrived and not latest.is_empty() and latest != _letter:
-		if put_away:
+		# A line that waits for its turn comes up on the watch when it rings.
+		if put_away and not MorningPost.is_quiet(latest.text):
 			strip.notify_line(latest.who, PlayerText.glue(latest.text))
 		if not _comms_seen() or not GameSettings.phone_card("messages"):
 			GameState.phone_unread_letter = true
@@ -3317,8 +3318,30 @@ func _keep_unread() -> void:
 	_trim_comms_capacity()
 
 
+## A line that rings later (MorningPost) is in the log at once, with the unread dot and nothing else.
+func list_waiting(line: String) -> void:
+	var clean: String = PlayerText.glue(PlayerText.clean(line))
+	_log_lines.append(clean)
+	_comms_entries.append(_parse_comms_entry(clean, GameClock.format_now()))
+	if not _comms_seen() or not _log_on():
+		_comms_entries[-1].unread = true
+		GameState.phone_note_unread()
+		_update_comms_dot()
+	if put_away:
+		_keep_unread()
+		return
+	_trim_comms_capacity()
+	_draw_log()
+	_queue_fit_to_viewport()
+
+
 func push_log(line: String, refused: bool = false) -> void:
 	var clean: String = PlayerText.glue(PlayerText.clean(line))
+	# When a listed line rings, its entry moves up to now instead of showing twice.
+	var listed: int = _log_lines.rfind(clean) if MorningPost.ringing else -1
+	if listed >= 0:
+		_log_lines.remove_at(listed)
+		_comms_entries.remove_at(listed)
 	# The same line twice in a row within a moment (a signal firing twice) shows once.
 	var now_msec: int = Time.get_ticks_msec()
 	if not _log_lines.is_empty() and _log_lines[-1] == clean and now_msec - _last_log_msec < DUPLICATE_LOG_MSEC:

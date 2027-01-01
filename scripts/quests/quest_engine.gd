@@ -1043,6 +1043,7 @@ static func phone_line(reward: String) -> String:
 const OLD_NOTICES: Array[String] = [
 	"MASA: Audit Eve filed. The Manager's note",
 	"ODALYS: Your first audit is on file. The form",
+	"MASA: Orientation filed. The lease still",
 	"CHET: The customer says it reads right, and",
 	"CHET: Well, it is back. Not when I said it",
 	"BRAM: Two rooms wedged tight and the depth 3 lift running again. That",

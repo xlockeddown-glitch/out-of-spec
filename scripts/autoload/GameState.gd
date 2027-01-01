@@ -137,6 +137,8 @@ signal shuttle_trips_changed
 signal relay_changed(slotted: bool)
 signal calibration_recorded(record: Dictionary)
 signal phone_message(text: String)
+## A line that rings later (MorningPost): a log lists it now, without a sound.
+signal phone_line_waits(text: String)
 signal credits_changed(credits: int)
 signal audit_completed(report: Dictionary)
 signal drop_pod_changed(present: bool)
@@ -2347,6 +2349,8 @@ func _ready() -> void:
 		changed.connect(_forget_pad_problems)
 	downstream_changed.connect(func() -> void: DownstreamCase.guest_synced(self))
 	GameClock.time_advanced.connect(_on_time_advanced)
+	GameClock.time_advanced.connect(func(_days: float) -> void: MorningPost.tick(self))
+	GameClock.guest_time_shown.connect(MorningPost.tick.bind(self))
 	GameClock.clock_ran.connect(_tick_molt)
 	GameClock.clock_ran.connect(_on_clock_ran_npc_rounds)
 	GameClock.clock_ran.connect(_on_clock_ran_coffee_truck)
@@ -9043,17 +9047,23 @@ func post_phone(text_in: String, owner_id: String = "") -> void:
 
 ## Emit a retained line with its serial, including when FarmSync delivers a batch.
 func phone_deliver(text: String, serial: int) -> void:
+	var later: bool = is_inside_tree() and MorningPost.keep(self, text, serial)
 	var previous: int = _phone_delivery_serial
 	_phone_delivery_serial = serial
 	_phone_times[serial] = GameClock.format_now()
 	_phone_times.erase(serial - PHONE_LOG_MAX)
 	_phone_unread.erase(serial - PHONE_LOG_MAX)
-	phone_message.emit(text)
+	if later:
+		phone_line_waits.emit(text)
+	else:
+		phone_message.emit(text)
 	_phone_delivery_serial = previous
 
 
 func _forget_phone_session() -> void:
 	_phone_times.clear()
+	if is_inside_tree():
+		MorningPost.forget()
 	phone_forget_unread()
 
 
