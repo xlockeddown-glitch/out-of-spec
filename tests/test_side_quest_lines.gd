@@ -3,6 +3,7 @@ extends RefCounted
 const ALSO: Dictionary[String, String] = {
 	"soup_for_two": "white_air white_walk walk_area_scene",
 	"nine_out_of_ten": "fizz_stand hullabaloo_hub",
+	"weighing_asterisk": "weigh_plank hullabaloo_hub",
 	"the_goat_ate_the_small_print": "goat_boards",
 	"eight_months_late": "deep_lockers deep_lockers_room b_shift_room walk_area_scene quest/bridge_case",
 	"twelve_hundred_tall": "hullabaloo_hub zip_line",
@@ -67,6 +68,7 @@ const BUILT: Dictionary[String, Array] = {
 	"the_wrong_green_stone": [["buyer_%s", "done_line", ["lin", "bram", "rick", "roz"]]],
 	"a_hands_width": [["tied_%s", "card", ["knot", "pompom", "pocket"]],
 		["%s", "card", ["knot", "pompom", "pocket"]]],
+	"weighing_asterisk": [["mungo_%s", "mungo_card", ["asked", "checked", "laid", "noted"]], ["chosen_%s", "choose", ["front", "middle"]]],
 	"thousand_year_glow": [["end_%s", "ending", ["years", "half", "boots"]]],
 	"gerald_underground": [["end_%s", "ending", ["geraldine", "second", "other"]]],
 	"sorry_bolt": [["end_%s", "card", ["plank", "tractor", "bucket"]],

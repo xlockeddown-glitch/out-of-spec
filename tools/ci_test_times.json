@@ -1044,6 +1044,7 @@
 "test_wayfinding.gd": 0.69,
 "test_wayfinding_audit.gd": 54.34,
 "test_weather.gd": 0.05,
+"test_weighing_asterisk.gd": 6.0,
 "test_well_coop.gd": 1.39,
 "test_well_crew.gd": 1.35,
 "test_well_rig.gd": 7.83,

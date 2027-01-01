@@ -157,6 +157,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Twelve Hundred Tall | Bunting | The tower gives its units, in paint or on a footnote, and the zip line is open. |
 | The Goat Ate the Small Print | Pru | Asterisk is back in her pen and all three claims have their footnotes back. |
 | Nine Out of Ten | Otto | A new poster takes the place of the ten photographs at Fizz's stand. |
+| Weighing Asterisk | Mungo | Asterisk weighs 52 kg. The scales stay by her pen with something new on them each day, and a photo of her with eleven children hangs on her fence. |
 | A Small Cloud Follows You Home | Tibby | Two white clouds live over the yard, or one moves to the dome. |
 | The Tray That Stood Still | Tibby | The tray turns once a minute. The tea stays in the cups. |
 | Soup for a Spider | Tibby | A web in the Test Yard says “OK”. |
