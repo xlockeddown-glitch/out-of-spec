@@ -7119,7 +7119,7 @@ const KEEP_ROBOT_FIELD: String = "[keep current]"
 
 
 ## Host: sets a robot's paint color and sanitized nameplate once lab gate
-## `robot_paint` (level 85) is open. Robots are farm-shared, so any player may
+## `robot_paint` (level 43) is open. Robots are farm-shared, so any player may
 ## paint or name any robot (keep `player_id` name for FarmCommands).
 func set_robot_cosmetic(robot_id: String, paint_id: String, nameplate: String, player_id: String = "") -> String:
 	var gate: String = lab_gate_problem(Cosmetics.GATE_ROBOT_PAINT, "Robot paint and nameplates")

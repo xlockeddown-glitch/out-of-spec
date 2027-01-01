@@ -4301,3 +4301,11 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - On a pod morning OIRM sends one phone note that names every standard whose certificate runs out before the next pod. Sending a standard on its due day is in time. The note comes again on later pod mornings while one is still overdue.
 - WHAT NOW? has a row for the most urgent one. It comes first while the pod is here. Without a pod it comes only when a certificate has already run out, and it names the courier and the next pod day. It is left out when the farm cannot pay for the trip and during the Long Recal, which has steps of its own.
 - An older save keeps its saved due days and gets the note and the row. Nothing new is saved or sent.
+
+## 2027-01-01 - Late lab prizes open sooner (slice 1180)
+
+- At about 2,000 lab XP a day, the levels past 65 take months, so few farms would see the prizes there. Three of them move into the quiet levels between 42 and 60: robot paint 85 to 43, the third robot 65 to 50 and the fourth robot 68 to 58. All of them stay [PLACEHOLDER]. Old saves only gain.
+- **Robots don't pay more for coming sooner.** All robots share one round of the tanks, one spool a tank a day, so a third or fourth robot brings in no extra silk.
+- **The audit load stays small.** Each robot adds four sensors to the audit list, 130 minutes of bench time a round. New sensors come due after 5 days and settle at 15, so that is about 26 minutes a day in the first week and 9 later. CALIBRATE cards, open since level 42, can take some of it.
+- A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
+- The deep belt (78), the deep ice on the outer moons (94) and the recommended levels for both places stay as they are. The recommended levels are Ryan's numbers, and a deep part should not open below them.
