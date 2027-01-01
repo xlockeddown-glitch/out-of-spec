@@ -524,8 +524,8 @@
     "masa": {
       "name": "MASA",
       "quests": {
-        "masa_public_lease_offer": "Welcome to Pavonis Shelf. BNH's lease calls you 'self-orienting', so start at the farm board. Dr. Lin left your first notices there. - Desk 4, MASA",
-        "masa_public_lease_done": "Orientation filed. The lease still calls your rover 'self-orienting equipment'. - Desk 4, MASA",
+        "masa_public_lease_offer": "Welcome to Pavonis Shelf. We are MASA, the space agency that built this station. Dr. Lin left your first jobs on the farm board. - Desk 4, MASA",
+        "masa_public_lease_done": "Your orientation is filed, and we need nothing more from you for it. The lease still calls your rover 'self-orienting equipment'. - Desk 4, MASA",
         "masa_as_found_offer": "If the probe is off, crops grow dry or waterlogged and sell for less. Calibrate the soil probe at the bench. Freeze the as-found reading first. - Desk 4, MASA",
         "masa_as_found_done": "As-found reading on file. That is the whole job. - Desk 4, MASA",
         "masa_sticky_catch_offer": "Your hygrometer came expired. We'll call when the Sentinel is out in the tunnels. - Desk 4, MASA",

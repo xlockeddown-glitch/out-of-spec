@@ -1,0 +1,14 @@
+{
+  "_note": "How the phone hands out the messages that arrive together when a new farm's early days start (scripts/systems/morning_post.gd, slice 1071). Each number is a [PLACEHOLDER].",
+  "first_day": 2,
+  "last_day": 4,
+  "wake_minutes": 4,
+  "at_wake": 2,
+  "gap_hours": 1.0,
+  "_at_once": "A line that holds one of these words is never kept back.",
+  "at_once": ["STORM", "Storm", "FORECAST", "AUDIT", "Sold ", "LIN: Bought ", "NOT ACCEPTED"],
+  "_order": "The line that holds the earliest of these words comes first. A line with none of them stands where the empty word is. A sender's own lines keep their order.",
+  "order": ["LIN: New quest", "New quest", "", "QUEST DONE", "LEVEL UP", "Today's ask", "DAY "],
+  "_today_only": "Not rung any more once the day is over. The line stays in the phone's log and, if a person sent it, on the Messages page.",
+  "today_only": ["Today's ask", "DAY "]
+}

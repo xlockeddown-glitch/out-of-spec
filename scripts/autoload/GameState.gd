@@ -2347,6 +2347,8 @@ func _ready() -> void:
 		changed.connect(_forget_pad_problems)
 	downstream_changed.connect(func() -> void: DownstreamCase.guest_synced(self))
 	GameClock.time_advanced.connect(_on_time_advanced)
+	GameClock.time_advanced.connect(func(_days: float) -> void: MorningPost.tick(self))
+	GameClock.guest_time_shown.connect(MorningPost.tick.bind(self))
 	GameClock.clock_ran.connect(_tick_molt)
 	GameClock.clock_ran.connect(_on_clock_ran_npc_rounds)
 	GameClock.clock_ran.connect(_on_clock_ran_coffee_truck)
@@ -9036,6 +9038,8 @@ func post_phone(text_in: String, owner_id: String = "") -> void:
 
 ## Emit a retained line with its serial, including when FarmSync delivers a batch.
 func phone_deliver(text: String, serial: int) -> void:
+	if is_inside_tree() and MorningPost.keep(text, serial):
+		return
 	var previous: int = _phone_delivery_serial
 	_phone_delivery_serial = serial
 	_phone_times[serial] = GameClock.format_now()
@@ -9047,7 +9051,14 @@ func phone_deliver(text: String, serial: int) -> void:
 
 func _forget_phone_session() -> void:
 	_phone_times.clear()
+	if is_inside_tree():
+		MorningPost.forget()
 	phone_forget_unread()
+
+
+## True while a line of this morning has not rung yet.
+func _phone_waits(serial: int) -> bool:
+	return is_inside_tree() and MorningPost.waits(serial)
 
 
 ## Opening COMMS reads the cards it shows. A new farm clears both.
@@ -9108,7 +9119,7 @@ func phone_replay_lines(count: int) -> PackedStringArray:
 	var first_unheard: int = phone_log.size()
 	for index: int in phone_log.size():
 		var serial: int = first_serial + index
-		if serial <= _phone_shown or _phone_shown_ahead.has(serial):
+		if serial <= _phone_shown or _phone_shown_ahead.has(serial) or _phone_waits(serial):
 			continue
 		first_unheard = mini(first_unheard, index)
 		out.append(phone_log[index])
@@ -9123,7 +9134,7 @@ func phone_replay_lines(count: int) -> PackedStringArray:
 	var oldest_heard: int = maxi(phone_log.size() - count * 2, 0)
 	for index: int in range(first_unheard - 1, oldest_heard - 1, -1):
 		var line: String = phone_log[index]
-		if not is_quest_or_job_notice(line) and not dialogue.has(line) and not QuestEngine.is_old_notice(line):
+		if not _phone_waits(first_serial + index) and not is_quest_or_job_notice(line) and not dialogue.has(line) and not QuestEngine.is_old_notice(line):
 			out.insert(0, line)
 			phone_replay_times.insert(0, _phone_times.get(first_serial + index, ""))
 			phone_replay_unread.insert(0, _phone_unread.has(first_serial + index))
