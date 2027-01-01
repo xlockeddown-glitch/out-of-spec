@@ -373,6 +373,24 @@ func test_the_rail_shows_what_was_done() -> String:
 		return "Ilse should be back with her class." if hooks.ilse != null else "")
 
 
+func test_only_the_tortoise_is_painted_twice() -> String:
+	if CoatHooks.ANIMALS.size() != Q.tune().hooks:
+		return "Every hook needs an animal."
+	for kind: int in CoatHooks.ANIMALS:
+		if CoatHooks.ANIMALS.count(kind) != (2 if kind == 2 else 1):
+			return "Animal %d is painted %d times." % [kind, CoatHooks.ANIMALS.count(kind)]
+	# No two of them may be the same picture.
+	var sizes: Array = []
+	for kind: int in 10:
+		var kit := RoundKit.new()
+		CoatHooks._animal(kit, kind, Color.WHITE, Vector3.ZERO)
+		sizes.append(kit.mesh().get_aabb())
+	for kind: int in 10:
+		if sizes.count(sizes[kind]) != 1:
+			return "Animal %d looks like another one." % kind
+	return ""
+
+
 func test_coats_hang_here_on_the_days_the_class_is_below() -> String:
 	return await _in_hub(func(hub: Node) -> String:
 		var hooks := _hooks(hub)
@@ -621,6 +639,17 @@ func test_page_with_a_finger() -> String:
 			_mouse(screw.get_global_rect().get_center() if screw.get_canvas_layer_node() == null else screw.get_global_transform_with_canvas() * (screw.size * 0.5), down)
 		await _frames(4)
 		return "" if GameState.side_state[ID].stage == "middle" else "The finger couldn't screw it on: %s" % GameState.side_state[ID], Vector2i(844, 390))
+
+
+func test_the_brine_is_drawn_equally_high_at_the_end() -> String:
+	return await _on_page("middle", func() -> String:
+		if _page.view.far_range() == HoseView.NEAR_CM:
+			return "The brine can be read straight across while the hook is being set."
+		GameState.side_state[ID] = _row("hung", NEAR_MIDDLE, 150)
+		GameState.side_state[ID].pick = "animals"
+		GameState.side_changed.emit()
+		await _frames(2)
+		return "" if _page.view.far_range() == HoseView.NEAR_CM else "The two ends are drawn at different heights.")
 
 
 func test_no_answer_while_the_brine_still_moves() -> String:

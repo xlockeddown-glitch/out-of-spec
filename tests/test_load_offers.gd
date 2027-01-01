@@ -423,6 +423,7 @@ static func _before_hooks(farm: Node) -> void:
 	_before_survey(farm)
 	farm.lab_xp = farm.xp_for_level(23)
 	farm.zones_unlocked.append(ZoneDepth.ZONE)
+	_turn_of(farm, "eleven_hooks")
 
 
 ## The first brick on the tower.

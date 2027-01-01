@@ -115,10 +115,16 @@ static func _y(cm: float, range_cm: Vector2) -> float:
 	return (range_cm.x - cm) / (range_cm.x - range_cm.y) * WINDOW.y
 
 
+## The heights in the window of the far end. While the hooks are being set its scale is its own, so the brine can't be
+## read straight across. At the end both windows show the same heights, and the brine is seen to stand equally high.
+func far_range() -> Vector2:
+	return NEAR_CM if row.stage == "hung" else FAR_CM
+
+
 func px_per_cm(handle: String) -> float:
 	if not hose_out():
 		return METER_PX / 100.0
-	var range_cm := NEAR_CM if handle == "near" else FAR_CM
+	var range_cm: Vector2 = NEAR_CM if handle == "near" else far_range()
 	return WINDOW.y / (range_cm.x - range_cm.y)
 
 
@@ -132,7 +138,7 @@ func handle_center(handle: String) -> Vector2:
 		return _rail(10.0) + Vector2(18, 0)
 	if handle == "near":
 		return Vector2(38, _y(near, NEAR_CM))
-	return Vector2(WIDE.x - WINDOW.x + 48, _y(hook, FAR_CM))
+	return Vector2(WIDE.x - WINDOW.x + 48, _y(hook, far_range()))
 
 
 ## A spot on the rail `m` meters from the first hook, on the page where the ledge lies flat.
@@ -147,7 +153,7 @@ func _rail(m: float) -> Vector2:
 func _draw() -> void:
 	if hose_out():
 		_draw_end(0.0, NEAR_CM, 38, 196, 116)
-		_draw_end(WIDE.x - WINDOW.x, FAR_CM, 219, 48, 160)
+		_draw_end(WIDE.x - WINDOW.x, far_range(), 219, 48, 160)
 	else:
 		_draw_wall()
 
@@ -309,8 +315,13 @@ func _draw_end(x: float, cm: Vector2, hose_x: float, hook_x: float, lens_x: floa
 		_glove(Vector2(hose_x, top + 14), GLOVE, 1.15)
 		_arrows(Vector2(hose_x + 31, top + 14), "near", 12)
 	else:
-		_glove(Vector2(hose_x, top + 14), MITTEN, 1.15)
-		if row.stage != "hung":
+		if row.stage == "hung":  # Nobody from the class has to be here, so a clip on the wall holds this end.
+			_pill(Vector2(hose_x - 20, top + 14), Vector2(hose_x + 20, top + 14), 17, DARK)
+			_pill(Vector2(hose_x - 20, top + 14), Vector2(hose_x + 20, top + 14), 13, BRASS)
+			for side: int in [-1, 1]:
+				draw_circle(Vector2(hose_x + side * 20, top + 14), 3, DARK, true, -1, true)
+		else:
+			_glove(Vector2(hose_x, top + 14), MITTEN, 1.15)
 			_arrows(Vector2(hook_x - 32, hook_at.y), "hook", 12)
 	_lens(Vector2(x + lens_x, 42), level - hook_cm, here)
 	var place: String = "first" if here else ("last" if row.stage == "hose" else "middle")

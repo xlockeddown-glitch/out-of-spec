@@ -2892,13 +2892,13 @@
       "steps": [
         {"id": "asked", "text": "Ask Ilse about the coat hooks in the Lava Tubes hub.",
           "check": "side_stage", "quest": "eleven_hooks", "is": ["asked", "slid", "hose", "middle", "level", "hung"]},
-        {"id": "slid", "text": "Level the rail by eye, then hang a coat on it.",
+        {"id": "slid", "text": "Level the coat rail in the Lava Tubes by eye, then hang a coat on it.",
           "check": "side_stage", "quest": "eleven_hooks", "is": ["slid", "hose", "middle", "level", "hung"]},
-        {"id": "middle", "text": "Set the last hook level with the first, using the clear hose.",
+        {"id": "middle", "text": "Use the clear hose in the Lava Tubes to set the last hook level with the first.",
           "check": "side_stage", "quest": "eleven_hooks", "is": ["middle", "level", "hung"]},
-        {"id": "level", "text": "Set the middle hook level with the other two.",
+        {"id": "level", "text": "Set the middle hook in the Lava Tubes level with the other two.",
           "check": "side_stage", "quest": "eleven_hooks", "is": ["level", "hung"]},
-        {"id": "hung", "text": "Choose how the children find their own hooks.",
+        {"id": "hung", "text": "Choose how the children find their own hooks in the Lava Tubes.",
           "check": "side_stage", "quest": "eleven_hooks", "is": ["hung"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I told the class that their hooks are straight now. They want to come down and check it themselves."}

@@ -35,6 +35,8 @@ const PAGE_AIR_EDGE := Color("#9CCFCB")
 const PAGE_LENS_BACK := Color("#E9F4F1")
 const ROCKS: Array[Color] = [Color("#9A7BE0"), Color("#3FA7E0"), Color("#F4564E"), Color("#58C27D"), Color("#FFB03D"),
 	Color("#F58FB4"), Color("#2FC4B8"), Color("#F7D154"), Color("#D9648F"), Color("#7FB8F0"), Color("#FF8A4C")]
+## What is painted over each hook: a hen, a cat, a tortoise, a rabbit, a fish, a mouse, a snail, the tortoise again, a bee, an elephant and a hedgehog.
+const ANIMALS: Array[int] = [0, 1, 2, 3, 4, 5, 6, 2, 7, 8, 9]
 ## Where the first hook is. The rail ends before the arch, which hides what is under it from the camera.
 const FIRST_X := -5.0
 ## Where Ilse stands, on the low end of the ledge, so she needs no room on the floor.
@@ -225,10 +227,10 @@ static func _mark_all(k: RoundKit, pick: String) -> void:
 				k.ball(Vector3(0.2, 0.15, 0.12), tint, at + Vector3(0, 0, 0.03), Vector3(0, 0, i * 31), 7)
 				k.ball(Vector3(0.07, 0.05, 0.04), tint.lightened(0.5), at + Vector3(-0.04, 0.035, 0.085), Vector3(0, 0, i * 31), 7)
 			"animals":
-				_animal(k, 2 if i == 7 else i % 5, tint, at)
+				_animal(k, ANIMALS[i], tint, at)
 
 
-## A hen, a cat, a tortoise, a rabbit or a fish, painted thick.
+## One of the ANIMALS, painted thick.
 static func _animal(k: RoundKit, kind: int, tint: Color, at: Vector3) -> void:
 	k.ball(Vector3(0.17, 0.12, 0.03), tint, at + Vector3(0, -0.015, 0), Vector3.ZERO, 14)
 	var head := at + Vector3(0.085, 0.045, 0.004)
@@ -255,6 +257,29 @@ static func _animal(k: RoundKit, kind: int, tint: Color, at: Vector3) -> void:
 			for side: int in [-1, 1]:
 				k.ball(Vector3(0.026, 0.085, 0.02), tint.lightened(0.15), head + Vector3(side * 0.018 - 0.01, 0.06, 0), Vector3(0, 0, side * -12), 8)
 			k.ball(Vector3(0.045, 0.045, 0.03), PAINT, at + Vector3(-0.09, 0, 0.004), Vector3.ZERO, 8)
+		5:
+			for side: int in [-1, 1]:
+				k.ball(Vector3(0.06, 0.06, 0.02), tint.darkened(0.15), head + Vector3(side * 0.036 - 0.008, 0.04, -0.002), Vector3.ZERO, 10)
+			k.tube(RoundKit.curve([at + Vector3(-0.07, -0.05, 0), at + Vector3(-0.12, -0.07, 0), at + Vector3(-0.14, -0.02, 0), at + Vector3(-0.16, -0.04, 0)] as Array[Vector3]), 0.006, tint.darkened(0.15), 6)
+		6:
+			k.ball(Vector3(0.15, 0.15, 0.05), tint.darkened(0.25), at + Vector3(-0.04, 0.03, 0.006), Vector3.ZERO, 14)
+			k.ring(0.035, 0.008, tint.lightened(0.4), at + Vector3(-0.04, 0.03, 0.032), Vector3(90, 0, 0), 14)
+			for side: int in [-1, 1]:
+				k.tube([head + Vector3(side * 0.015, 0.02, 0), head + Vector3(side * 0.03 + 0.005, 0.07, 0)] as Array[Vector3], 0.006, tint, 6)
+		7:
+			for i: int in 2:
+				k.ball(Vector3(0.022, 0.108, 0.02), INK, at + Vector3(-0.045 + i * 0.045, -0.015, 0.012), Vector3.ZERO, 8)
+			for side: int in [-1, 1]:
+				k.ball(Vector3(0.045, 0.085, 0.02), Color("#A9DCEC"), at + Vector3(-0.025 + side * 0.024, 0.066, 0.002), Vector3(0, 0, side * -22), 8)
+		8:
+			k.ball(Vector3(0.075, 0.095, 0.02), tint.darkened(0.2), head + Vector3(-0.045, -0.002, 0.012), Vector3.ZERO, 10)
+			k.tube(RoundKit.curve([head + Vector3(0.03, -0.01, 0), head + Vector3(0.06, -0.05, 0), head + Vector3(0.05, -0.1, 0), head + Vector3(0.075, -0.115, 0)] as Array[Vector3]), 0.012, tint.lightened(0.15), 6)
+			for side: int in [-1, 1]:
+				k.ball(Vector3(0.035, 0.06, 0.02), tint, at + Vector3(side * 0.045 - 0.01, -0.075, 0), Vector3.ZERO, 8)
+		9:
+			for i: int in 7:
+				var way := Vector3(0, 1, 0).rotated(Vector3.BACK, -0.35 + i * 0.33)
+				k.tube([at + Vector3(-0.02, -0.01, 0) + way * 0.03, at + Vector3(-0.02, -0.01, 0) + way * Vector3(0.12, 0.1, 0)] as Array[Vector3], 0.016, tint.darkened(0.3), 6, 0.2)
 
 
 static func _coats(k: RoundKit) -> void:
