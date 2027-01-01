@@ -1,0 +1,542 @@
+{
+  "_note": "Slice 1054. Short talks with the people who are down there on some days (ChanceTalk): who it is, the cells they stand on (the belt: x and z in meters) and what they say. A talk is heard once it is answered; the next one comes on another day. Every fact here is true of the place. An answer that is a question ends with a question mark, any other has no mark. What a player can change (a lever, a locker, a bridge, a stone taken today) is never said to be one way or the other.",
+  "words": {
+    "away": "{name} isn't here today.",
+    "far": "Walk a little closer to {name}."
+  },
+  "places": {
+    "mine_crawl": {
+      "who": "ilse",
+      "cells": [
+        [1, 3],
+        [3, 4],
+        [1, 5]
+      ],
+      "talks": [
+        {
+          "id": "school",
+          "lines": [
+            "Oh, hello! I didn't expect company down here.",
+            "Half my class thinks all rocks are red, so I'm collecting some that aren't."
+          ],
+          "say": [
+            "What have you found so far?",
+            "Are you allowed down here?"
+          ],
+          "reply": [
+            "Plenty of plain gray stone. You don't even need a pickaxe for it. You can pull it out of the wall with your hands.",
+            "I asked first! They said yes, as long as I don't bring eleven children with me."
+          ]
+        },
+        {
+          "id": "cores",
+          "lines": [
+            "The crew that dug this mine left some broken drill cores behind.",
+            "Each core was one long stick of rock, and the stripes still line up if you put the pieces back in order."
+          ],
+          "say": [
+            "Could I try that?",
+            "Why did they drill them?"
+          ],
+          "reply": [
+            "Please do! Turn each piece until the stripes run straight through to the next one. I seem to find different ones every day.",
+            "To see what was inside the rock before they started digging. It's much less work than digging first."
+          ]
+        },
+        {
+          "id": "lever",
+          "lines": [
+            "There's a lever by the wall that opens a door further in.",
+            "I haven't touched it, because it isn't mine."
+          ],
+          "say": [
+            "I'll go and have a look"
+          ],
+          "reply": [
+            "Good idea. It's your mine, after all. If you ever find a nice rock down here, I'd love to see it."
+          ]
+        },
+        {
+          "id": "hen",
+          "lines": [
+            "Did you know there's a hen down here some days?",
+            "She walked past me last week as though she worked here."
+          ],
+          "say": [
+            "Where does she come from?",
+            "Did you say hello?"
+          ],
+          "reply": [
+            "I have no idea. I asked around, and nobody is missing one.",
+            "Of course I did. She looked at my satchel, decided it wasn't food, and moved on."
+          ]
+        }
+      ]
+    },
+    "lava_crawl": {
+      "who": "ilse",
+      "cells": [
+        [1, 5],
+        [4, 5],
+        [6, 7]
+      ],
+      "talks": [
+        {
+          "id": "warm",
+          "lines": [
+            "Put your hand on the floor for a moment. It's warm!",
+            "Lava ran through this tunnel once, like water through a pipe. Then it drained away and left the pipe behind."
+          ],
+          "say": [
+            "Is there any lava left?",
+            "Would your class like it here?"
+          ],
+          "reply": [
+            "Not in here, but something below us is still hot. There's a pool in these tunnels that never cools down, and people fish in it.",
+            "They'd love it. They'd take their shoes off, and I'd never get them home again."
+          ]
+        },
+        {
+          "id": "echo",
+          "lines": [
+            "There's a hole near the entrance that answers when you shout into it.",
+            "If you listen to how long each echo takes, you can work out where the ledges are inside."
+          ],
+          "say": [
+            "What did you shout?",
+            "How does that work?"
+          ],
+          "reply": [
+            "\"Good morning, class!\" It was nice to get an answer for once.",
+            "Sound needs time to get there and back. If the echo comes back late, the ledge is further down."
+          ]
+        },
+        {
+          "id": "goats",
+          "lines": [
+            "I met two goats in here last week. They'd found the warmest spot on the whole floor.",
+            "I sat down next to them to label my rocks, and I fell asleep as well."
+          ],
+          "say": [
+            "Did they wake you up?"
+          ],
+          "reply": [
+            "One of them did. It was eating my labels."
+          ]
+        },
+        {
+          "id": "glass",
+          "lines": [
+            "Have you seen the black stone that shines? That's obsidian.",
+            "A volcano made it, but it's really a kind of glass. My little hammer just bounces off it."
+          ],
+          "say": [
+            "What would I need for it?",
+            "Is it sharp?"
+          ],
+          "reply": [
+            "A crystal pickaxe, and a lot of practice. The round lumps of basalt are much easier. Those come out by hand.",
+            "Very. I've put it on the list of things my class may look at from over there."
+          ]
+        }
+      ]
+    },
+    "olympus_crawl": {
+      "who": "ilse",
+      "cells": [
+        [6, 4],
+        [11, 4],
+        [13, 5]
+      ],
+      "talks": [
+        {
+          "id": "air",
+          "lines": [
+            "I'm just standing still for a minute. There isn't much air in here, and I walked too fast.",
+            "There are three places in these vents where you can fill up again. I know, because I've needed all of them."
+          ],
+          "say": [
+            "Should we go back up?",
+            "Is it worth the walk?"
+          ],
+          "reply": [
+            "Not yet. Fill up at every one you pass, even if you don't think you need it, and you'll be fine.",
+            "It's the tallest volcano anybody has ever found, and I teach children about rocks. I'd have crawled here."
+          ]
+        },
+        {
+          "id": "pumice",
+          "lines": [
+            "Here, hold this stone. It hardly weighs anything!",
+            "It's called pumice. It was full of gas when it cooled, so now it's mostly little holes."
+          ],
+          "say": [
+            "Is it hard to dig out?",
+            "Does it float?"
+          ],
+          "reply": [
+            "Not at all. It comes loose by hand. I've got six pieces in my bag, and I can't feel any of them.",
+            "It does! We tried it in the school sink, and the whole class cheered."
+          ]
+        },
+        {
+          "id": "poem",
+          "lines": [
+            "One of my pupils asked me why a mountain would need vents.",
+            "I said it was so the mountain could breathe out. Now she's written a poem about it."
+          ],
+          "say": [
+            "Is that how it works?",
+            "Is the poem any good?"
+          ],
+          "reply": [
+            "It's close enough. Hot gas came up through here for a very long time, and it left the yellow sulfur behind.",
+            "It rhymes \"lava\" with \"guava.\" I gave it a gold star."
+          ]
+        }
+      ]
+    },
+    "aquifer_crawl": {
+      "who": "noor",
+      "cells": [
+        [10, 3],
+        [4, 7]
+      ],
+      "talks": [
+        {
+          "id": "bottles",
+          "lines": [
+            "Oh, hi! Watch the edge, it's wet all along here.",
+            "I'm filling a few bottles for the lab. We test the water every week to see if anything has changed."
+          ],
+          "say": [
+            "Has anything changed?",
+            "Can you drink it?"
+          ],
+          "reply": [
+            "Not once in two years. That's good news, but it makes for a very short report.",
+            "The rabbits do. I boil mine first, and then I put tea in it."
+          ]
+        },
+        {
+          "id": "grit",
+          "lines": [
+            "Have you seen the piles of wet grit on the floor? The water leaves new ones every night.",
+            "I sifted one last week. I only wanted a small sample, and I was still sitting there an hour later."
+          ],
+          "say": [
+            "Did you find anything?"
+          ],
+          "reply": [
+            "A few pretty things, and a lot of mud up my sleeves. You should try one while they're still wet."
+          ]
+        },
+        {
+          "id": "eel",
+          "lines": [
+            "Somebody told me there's an enormous old eel in this pool. They call her Old Mother Eel.",
+            "I've been putting my bare hands in that water for two years!"
+          ],
+          "say": [
+            "I'd like to catch her",
+            "Has she ever bitten you?"
+          ],
+          "reply": [
+            "You'll need years of practice for that one. I'd start with the loaches. They're small, and they're not very clever.",
+            "No. I like to think we have an understanding."
+          ]
+        },
+        {
+          "id": "steps",
+          "lines": [
+            "Listen to the roof for a second. It's always dripping somewhere.",
+            "I tried to knit in time with it once, and I ended up with a very strange sleeve."
+          ],
+          "say": [
+            "Is the roof safe?",
+            "Where does the pale stone come from?"
+          ],
+          "reply": [
+            "It's fine. The water only comes through a drop at a time.",
+            "From the drips! Each drop leaves a tiny bit of stone behind. That's travertine, and it's soft enough to pull off by hand."
+          ]
+        }
+      ]
+    },
+    "ice_crawl": {
+      "who": "noor",
+      "cells": [
+        [3, 3],
+        [6, 5]
+      ],
+      "talks": [
+        {
+          "id": "cold",
+          "lines": [
+            "You're shivering too! That makes me feel better.",
+            "I only stay down here for a few minutes at a time. When I can't feel my fingers, I go up and get warm."
+          ],
+          "say": [
+            "What if you stay too long?",
+            "Do you want my gloves?"
+          ],
+          "reply": [
+            "Then they send you back up, whether you're finished or not. It's happened to me twice, and I had one bottle left both times.",
+            "I've already got two pairs on, but that's the nicest thing anybody has said to me all day."
+          ]
+        },
+        {
+          "id": "heater",
+          "lines": [
+            "A door can freeze shut down here. I once pushed on one for ten minutes before I had a better idea.",
+            "If you carry a heater over to it and wait a little, the ice lets go."
+          ],
+          "say": [
+            "Is it heavy?"
+          ],
+          "reply": [
+            "Not too bad. I walked very slowly with it, because it was the only warm thing in the whole cave."
+          ]
+        },
+        {
+          "id": "mirrors",
+          "lines": [
+            "There's a lamp deeper in that shines right through the ice. It's the prettiest thing down here.",
+            "Somebody put up two mirrors in front of it, and you can turn them both."
+          ],
+          "say": [
+            "What are the mirrors for?",
+            "Did you take a picture?"
+          ],
+          "reply": [
+            "They send the light around the corner to a door. When the light hits the right spot beside it, the door opens.",
+            "I took forty. In thirty-nine of them you can mostly see my thumb."
+          ]
+        },
+        {
+          "id": "frost",
+          "lines": [
+            "The frost on these walls grows back every night, in long strips.",
+            "If you go slowly, you can peel one off in a single piece. I can't walk past them any more."
+          ],
+          "say": [
+            "What do you do with it?",
+            "Is that part of your job?"
+          ],
+          "reply": [
+            "I put it in a bottle and write \"frost\" on the label. Then it melts, and I have to write \"water\" instead.",
+            "No. Please don't tell the lab."
+          ]
+        }
+      ]
+    },
+    "polar_crawl": {
+      "who": "noor",
+      "cells": [
+        [4, 6],
+        [10, 6],
+        [15, 6]
+      ],
+      "talks": [
+        {
+          "id": "snow",
+          "lines": [
+            "Can you believe this hut used to stand on top of the snow?",
+            "It kept snowing for years, and nobody was here to shovel."
+          ],
+          "say": [
+            "Does that worry you?",
+            "Where did the crew go?"
+          ],
+          "reply": [
+            "A little. I shake the snow off the hatch every time I come in, and I do it again when I leave.",
+            "They were called home when the money ran out. They left everything so tidy. I think they hoped to come back."
+          ]
+        },
+        {
+          "id": "mug",
+          "lines": [
+            "The last crew left a note in the bunk room. It says to take your own mug when you go.",
+            "They all did. I've looked everywhere, and there isn't a single mug left in this hut."
+          ],
+          "say": [
+            "Did you bring one?",
+            "I could bring you one"
+          ],
+          "reply": [
+            "I do now. The first time I was here, I had to drink my tea out of a sample bottle.",
+            "Would you? I'd leave it on the shelf for whoever comes next."
+          ]
+        },
+        {
+          "id": "thermometers",
+          "lines": [
+            "There are eight thermometers hanging down the drill hole, one below the other.",
+            "It gets warmer the deeper you go. I always thought it would be the other way around."
+          ],
+          "say": [
+            "Why is it warmer down there?",
+            "Do they all work?"
+          ],
+          "reply": [
+            "The planet is still a bit warm inside, and the ice keeps that heat in like a blanket.",
+            "Seven of them do, I think. One doesn't fit in with its neighbors. I'd have a good look at that one if I were you."
+          ]
+        },
+        {
+          "id": "cores",
+          "lines": [
+            "The racks in the core store are full of ice. Each stick is snow that fell on top of older snow.",
+            "The ice at the bottom fell before there was anybody around to see it."
+          ],
+          "say": [
+            "Have you ever tasted it?",
+            "Is that what you collect?"
+          ],
+          "reply": [
+            "Just once. It tasted of dust, and my tongue got stuck.",
+            "I only take the bits that broke off. I'd never cut one of theirs. They worked so hard on those."
+          ]
+        }
+      ]
+    },
+    "valles_crawl": {
+      "who": "mungo",
+      "cells": [
+        [3, 7],
+        [5, 7],
+        [6, 7]
+      ],
+      "talks": [
+        {
+          "id": "walk",
+          "lines": [
+            "Don't mind me, I'm only out for a walk.",
+            "This canyon goes on for four thousand kilometers. I had to come and see it for myself."
+          ],
+          "say": [
+            "How far have you walked?",
+            "What do you fly?"
+          ],
+          "reply": [
+            "About four hundred meters. Then I found a nice place to stand.",
+            "A little freighter, out to the asteroid belt and back. If you're ever out at the outpost, come and say hello."
+          ]
+        },
+        {
+          "id": "winch",
+          "lines": [
+            "Have you tried that winch over there? It's for the bridge across the gap.",
+            "It takes both hands, and I don't like to put my coffee down."
+          ],
+          "say": [
+            "What's on the other side?",
+            "Would you go across?"
+          ],
+          "reply": [
+            "There's a ladder for climbing up to the ledges above us. You let it down from the bottom.",
+            "Not with a full mug. I'll think about it again when it's empty."
+          ]
+        },
+        {
+          "id": "slip",
+          "lines": [
+            "Watch your feet around here. I slipped on some loose stones this morning.",
+            "I landed sitting down, and the only thing I lost was my coffee."
+          ],
+          "say": [
+            "Are you all right?",
+            "You should be careful"
+          ],
+          "reply": [
+            "I'm fine, thank you. Be careful on the ledges, though. If you slip off one, you end up back down here and have to climb up again.",
+            "You sound just like my daughter. She's right as well."
+          ]
+        },
+        {
+          "id": "berries",
+          "lines": [
+            "Have you seen the little round stones around here? People call them blueberries.",
+            "I picked a whole pocketful before somebody told me they aren't fruit."
+          ],
+          "say": [
+            "What are they really?",
+            "Did you eat one?"
+          ],
+          "reply": [
+            "Hematite. That's iron, more or less. They come loose by hand, so they're easy to pick, at least.",
+            "I tried. I don't recommend it."
+          ]
+        }
+      ]
+    },
+    "asteroid_belt": {
+      "who": "mungo",
+      "cells": [
+        [-7.5, -3]
+      ],
+      "talks": [
+        {
+          "id": "wait",
+          "lines": [
+            "My cargo isn't ready yet, so I'm just standing around.",
+            "They told me it would take an hour. That was yesterday."
+          ],
+          "say": [
+            "What are you waiting for?",
+            "Would you like some company?"
+          ],
+          "reply": [
+            "Forty crates of rock. Somebody has a claim out there, and they've been very busy.",
+            "I'd love some. I've been talking to the ship since Tuesday, and it's not much of a listener."
+          ]
+        },
+        {
+          "id": "weights",
+          "lines": [
+            "Have you seen the table with the brass weights? One of them is a fake.",
+            "I've been at it all morning. I was sure it was the big one."
+          ],
+          "say": [
+            "How do you find it?",
+            "Can't you just tell me?"
+          ],
+          "reply": [
+            "Put a few on each side and see which way the scale tips. If it stays level, the fake is one you left out.",
+            "I would if I could! They change them every day."
+          ]
+        },
+        {
+          "id": "lumps",
+          "lines": [
+            "Have you seen the dusty lumps that float by out there? I used to think they were all trash.",
+            "Then I cracked one open, and there was a rubber duck inside."
+          ],
+          "say": [
+            "Where did it come from?",
+            "Can I take one?"
+          ],
+          "reply": [
+            "Nobody knows. It sits next to my seat now, and it's very good company.",
+            "Take as many as you can reach! More of them drift in overnight."
+          ]
+        },
+        {
+          "id": "mail",
+          "lines": [
+            "I brought the mail in with me this morning. That's the best part of the job.",
+            "There was a letter for somebody who moved away six years ago. I'm keeping it safe until I find them."
+          ],
+          "say": [
+            "That's kind of you",
+            "Who is it from?"
+          ],
+          "reply": [
+            "Somebody took the time to write it. I can carry one more envelope.",
+            "Their grandmother. That's why I'm not giving up."
+          ]
+        }
+      ]
+    }
+  }
+}
