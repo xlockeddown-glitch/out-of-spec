@@ -98,9 +98,11 @@ static func happened(row: Dictionary) -> int:
 	return int(row.value) % COUNT if row.stage in CATCHING or row.stage == "told" else NOTHING
 
 
+## What has happened of this week's show. One that has begun goes on until somebody catches her, even if the
+## week ends while they are on the bar.
 static func _evening(row: Dictionary) -> int:
 	var at: int = int(row.value) / SHOW
-	return at % WEEK if row.stage == "done" and at / WEEK == this_week() else 0
+	return at % WEEK if row.stage == "done" and (at / WEEK == this_week() or at % WEEK == SHOWN) else 0
 
 
 ## Whether the lanterns have opened this evening, and the guests wait for the catch.
@@ -211,7 +213,7 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 static func _happens(row: Dictionary, what: int, out: Dictionary) -> void:
 	var evening: int = int(row.value) / SHOW
 	out.line = line(said(what))
-	if row.stage == "done" and evening / WEEK != this_week():
+	if row.stage == "done" and _evening(row) == 0:
 		evening = this_week() * WEEK
 	if what == OPENING:
 		if row.stage == "show":

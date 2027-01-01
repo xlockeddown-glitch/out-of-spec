@@ -68,6 +68,23 @@ func test_each_way_to_catch_or_miss() -> String:
 	return ""
 
 
+## Calling just when the player turns around at the far end is good enough, on long ropes and on short ones.
+func test_a_call_at_the_far_turn_counts() -> String:
+	for short: bool in [false, true]:
+		var turn := CatcherTurn.new(CleanCatch.rig(short))
+		var far: float = turn.ideal_s(0) - 1.0
+		for i: int in 200:
+			var at: float = turn.ideal_s(0) - 1.0 + i * 0.01
+			if CleanCatch.swing_angle(turn.on, at - CleanCatch.FIRST_S) > CleanCatch.swing_angle(turn.on, far - CleanCatch.FIRST_S):
+				far = at
+		turn.called_s = far - 0.02
+		turn.closed_s = turn.meets_s()
+		turn.t = turn.meets_s() + 0.1
+		if far <= turn.ideal_s(0) - 0.9 or turn.kind() != Q.CAUGHT:
+			return "A call at the far turn, %.3f s off, ends as %d." % [turn.off_s(), turn.kind()]
+	return ""
+
+
 ## A friend sees the same kind of turn that it was.
 func test_a_replay_ends_as_it_did() -> String:
 	for short: bool in [false, true]:
@@ -257,6 +274,30 @@ func test_one_show_every_week() -> String:
 				return why
 		# The number stays small enough to save, even after 20,000 days.
 		return "" if (20000.0 / 7.0 + 2.0) * Q.WEEK * Q.SHOW < 1e6 else "Too large to save.")
+
+
+## A show that began on the last evening of the week still counts when she is caught after midnight.
+func test_a_show_goes_on_past_the_end_of_the_week() -> String:
+	return _with_quest(func(farm: Node, _w: Node) -> String:
+		GameClock.elapsed_days = 30.5
+		_put(farm.side_state[ID], "done", Q.SHOW * Q.WEEK * (Q.this_week() - 1))
+		var week: int = Q.this_week()
+		if not farm.side_answer(ID, -6.0).ok:
+			return "The show doesn't begin."
+		for hour: int in 200:
+			if Q.this_week() == week:
+				GameClock.elapsed_days += 1.0 / 24.0
+		var row: Dictionary = farm.side_state[ID]
+		if Q.this_week() != week + 1 or not Q.opened(row) or not Q.may_catch(row):
+			return "Week %d ends the show: %s" % [week, row]
+		var xp: int = farm.lab_xp
+		if not farm.side_answer(ID, -3.0).ok or not farm.side_answer(ID, -1.0).ok or farm.lab_xp != xp + int(Q.tune().show_xp):
+			return "The catch doesn't count: %s" % farm.side_state[ID]
+		# The new week has its own show.
+		row = farm.side_state[ID]
+		if not Q.is_due(row) or Q.opened(row) or not farm.side_answer(ID, -6.0).ok or not farm.side_answer(ID, -1.0).ok or farm.lab_xp != xp + 2 * int(Q.tune().show_xp):
+			return "The new week has no show: %s" % farm.side_state[ID]
+		return "" if not Q.is_due(farm.side_state[ID]) else "There is a third show.")
 
 
 func test_no_line_keeps_a_blank() -> String:
@@ -547,6 +588,8 @@ func test_the_hands_meet() -> String:
 			await _catch(room)
 			for i: int in 60:
 				room._process(STEP)
+				# Whatever moves by itself has to leave the arms alone.
+				await _frames(2)
 				for side: int in 2:
 					var hers: Vector3 = room.stage.people["zaza"].transform * room.stage._poses["zaza"].palm(side)
 					var near: float = minf(hers.distance_to(room.opening._rider.palm(0)), hers.distance_to(room.opening._rider.palm(1)))
@@ -554,6 +597,21 @@ func test_the_hands_meet() -> String:
 						return "Her hand is %.2f m from the player's after %.1f s." % [near, room.opening.turn.t - room.opening.turn.meets_s()]
 			room._put_away()
 			await _frames(2)
+		return "")
+
+
+## On the plank both arms lie stretched out beside the head, and they stay there. At the sides the palms
+## would be less than a meter from the soles.
+func test_the_arms_are_stretched_out_on_the_plank() -> String:
+	return await _in_room("plank", 0.0, 0, func(_scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		room.opening.lie_down()
+		await _ready_watch(room)
+		await _frames(5)
+		var lying: PlayerFigure = room.opening._lying
+		for side: int in 2:
+			var from_soles: float = lying.palm(side).x - lying.position.x
+			if from_soles < 1.35:
+				return "A palm is %.2f m from the soles." % from_soles
 		return "")
 
 
@@ -708,6 +766,81 @@ func test_friends_see_the_turn() -> String:
 		_by(GameState.local_player_id, Q.CAUGHT)
 		_run(room, 0.5)
 		return "" if room.act == null and room._waiting.is_empty() else "The player has to watch their own turn again.")
+
+
+func _stands(scene: WalkAreaScene, who: String) -> bool:
+	return scene.friends[who].visible
+
+
+## With three players two friends can take their turns one right after the other. Each of them is gone from
+## the floor only while their own turn is shown.
+func test_two_friends_one_after_the_other() -> String:
+	return await _in_room("show", 0.0, Q.OPENED, func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		for who: String in ["ann", "bo"]:
+			Net.stand(GameState, who, CircusTank.WINCH + (Vector2i.RIGHT if who == "bo" else Vector2i.LEFT))
+		# Without a session nobody else is kept, so the scene mustn't look for them again.
+		scene._show_friends(STEP)
+		scene.set_process(false)
+		_by("ann", Q.HANDS_LATE)
+		_run(room, 6.0)
+		if room.act == null or _stands(scene, "ann") or not _stands(scene, "bo"):
+			return "Ann's turn isn't shown."
+		_by("bo", Q.CAUGHT)
+		_run(room, 0.5)
+		if room.opening._who != "ann" or _stands(scene, "ann") or not _stands(scene, "bo"):
+			return "Bo's catch changes Ann's turn."
+		room.act.skip.pressed.emit()
+		await _frames(3)
+		if not _stands(scene, "ann"):
+			return "Ann stays away."
+		_run(room, 6.0)
+		if room.act == null or room.opening._who != "bo" or _stands(scene, "bo") or not _stands(scene, "ann"):
+			return "Bo's turn isn't shown."
+		# A load in the middle of it.
+		room._forget()
+		await _frames(3)
+		_run(room, 0.2)
+		if room.act != null or not _stands(scene, "bo") or not _stands(scene, "ann") or not scene.walker.model.visible or not room._zaza.visible:
+			return "Somebody stays away after a load."
+		return "")
+
+
+## The rehearsal has no guests. They come in when the turn is over, for the player and for a friend who sees it.
+func test_guests_wait_until_the_rehearsal_is_over() -> String:
+	return await _in_room("try", 0.0, 0, func(_scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		room.opening.climb()
+		await _ready_watch(room)
+		await _catch(room)
+		if GameState.side_state[ID].stage != "show":
+			return "No catch."
+		for i: int in 1200:
+			if room.watch == null:
+				break
+			if room.opening.seats.seated():
+				return "The guests come in while the player holds her."
+			room._process(STEP)
+			await _frames(1)
+		_run(room, 0.1)
+		if room.watch != null or not room.opening.seats.seated():
+			return "The guests don't come."
+		_put(GameState.side_state[ID], "try")
+		room._close_page(ID)
+		room._forget()
+		await _frames(3)
+		_run(room, 0.1)
+		if room.opening.seats.seated():
+			return "The guests are here for a rehearsal."
+		_by("friend", Q.CAUGHT)
+		var seen: bool = false
+		for i: int in 3000:
+			room._process(STEP)
+			seen = seen or room.act != null
+			if seen and room.act == null:
+				break
+			if room.opening.seats.seated():
+				return "The guests come in while the friend holds her."
+		_run(room, 0.1)
+		return "" if seen and room.opening.seats.seated() else "The guests don't come after a friend's catch.")
 
 
 ## In the last week's show the guests stay until the turn is over, although it is paid at the catch.

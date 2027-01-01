@@ -16,9 +16,14 @@ var _worn: String = ""
 func _init() -> void:
 	name = "PlayerFigure"
 	add_child(model)
-	model.set_process(false)
 	model._shadow.visible = false
 	visible = false
+
+
+## Otherwise the walker's own movement puts the arms of somebody who stands back at their sides. A script
+## with _process starts again when it gets ready, so this can't be done any earlier.
+func _ready() -> void:
+	model.set_process(false)
 
 
 func dress(player_id: String) -> void:

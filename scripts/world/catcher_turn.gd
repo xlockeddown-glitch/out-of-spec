@@ -2,8 +2,8 @@ class_name CatcherTurn
 extends RefCounted
 ## One turn of the player as the catcher (slice 1035), as plain arithmetic. The player swings from their
 ## boots, and everything else waits for two presses: one calls Zaza off the platform, and one closes the
-## hands. Zaza's way takes a little less time than one whole swing, so a good call comes just after the
-## player has turned around at the far end, and the two meet on one of Gus's beats.
+## hands. Zaza's way takes a little less time than the player's way back from the far end, so a good call
+## comes just after the player has turned around there, and the two meet on one of Gus's beats.
 ##
 ## A good call may be off by a little. Zaza then flies that much faster or slower, so that she still meets
 ## the player exactly on the beat, and nobody sees two people catch hold of each other past an empty gap.

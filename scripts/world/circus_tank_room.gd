@@ -850,8 +850,9 @@ func _watch_again(card: SideCardUI) -> void:
 	play(watched(_row()), open)
 
 
-func play(shows: Array[int], after: Callable) -> void:
-	_waiting.append([shows, after])
+## `of` is what CircusOpening needs to know about its own shows.
+func play(shows: Array[int], after: Callable, of: Dictionary = {}) -> void:
+	_waiting.append([shows, after, of])
 
 
 ## Opens what comes next, once nothing holds the screen or the walker any more. A page or a try that is
@@ -882,7 +883,7 @@ func _start(next: Array) -> void:
 			opening.over(show))
 	add_child(view)
 	if show >= CircusOpening.TURN:
-		view.caption.text = opening.begins(show)
+		view.caption.text = opening.begins(show, next[2])
 	var camera := IsoCamera.new()
 	camera.pitch_deg = -10.0
 	camera.yaw_deg = 0.0

@@ -1782,7 +1782,7 @@
       "say": "Take a bow with them",
       "weekly": "ZAZA: We play every week now, and your place on the bar is always free.",
       "tonight": "ZAZA: The guests are here for this week's show. Begin whenever you're ready.",
-      "next_week": "ZAZA: This week's show is over, and the next one is in a few days. If you want to practice the catch, climb up.",
+      "next_week": "ZAZA: This week's show is over, and the next one is next week. If you want to practice the catch, climb up.",
       "show_done": "ZAZA: You've got me! Listen to them clap! See you again at next week's show.",
       "mark": "Set a bench down here",
       "plank_hint": "Lie down on the plank",
@@ -1924,7 +1924,7 @@
     "_note": "Slice 1035. air_lps: liters of fresh air a second, and breath_lps: how much of it one person needs. body_cm: from the player's soles to the middle of their body. level_cm: how far off the plank still lies level. plank_from_cm and plank_to_cm: how far the player can slide. tip_deg_cm: how far the plank tips for each centimeter, up to tip_deg. call_off_s and hands_off_s: how far a call and a catch may be off. ready_s: how long before it Flip says so, after `tries` misses. open_s: how long the lanterns swing at the start of the show before they meet, and bruno_s how long Bruno is in the ring. clap_s: how long the guests clap. show_xp: lab XP for each week's show.",
     "air_lps": 220, "breath_lps": 10, "body_cm": 82, "level_cm": 2,
     "plank_from_cm": 56, "plank_to_cm": 104, "tip_deg_cm": 0.9, "tip_deg": 11.0,
-    "call_off_s": 0.55, "hands_off_s": 0.32, "ready_s": 1.0, "tries": 2,
+    "call_off_s": 0.6, "hands_off_s": 0.32, "ready_s": 1.0, "tries": 2,
     "open_s": 7.0, "bruno_s": 4.5, "clap_s": 4.0, "show_xp": 10
   },
   "the_catch": {

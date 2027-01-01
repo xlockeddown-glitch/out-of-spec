@@ -44,14 +44,11 @@ var _bruno_solid: CollisionShape3D
 var _rider: PlayerFigure
 var _lying: PlayerFigure
 var _was: Dictionary = {}
-## Who hangs there, whether the guests watch, and whether she came down and they clapped yet.
+## Whose turn is shown, whether the guests watch, and whether she came down and they clapped yet.
 var _who: String = ""
 var _night: bool = false
 var _landed: bool = false
 var _clapped: bool = false
-## Whether what is still to be shown belongs to an evening with guests. They stay until it is over,
-## although the week's show is already paid.
-var _stay: bool = false
 var _hidden: bool = false
 
 
@@ -82,7 +79,6 @@ static func about() -> bool:
 func forget() -> void:
 	ends()
 	_was = row().duplicate()
-	_stay = false
 	_set_up()
 
 
@@ -139,13 +135,12 @@ func changed() -> void:
 	var night: bool = OpeningNightQuest.is_due(was)
 	var mine: bool = now.by == GameState.local_player_id
 	if what == OpeningNightQuest.OPENING:
-		_stay = true
 		if mine:
 			room._close_page(OpeningNightQuest.ID)
 			room._reading_s = 0.0
 		room.play([OPENING], func() -> void:
 			if mine:
-				room.open())
+				room.open(), {"who": now.by, "night": true})
 	elif mine:
 		return  # They hung there themselves.
 	elif night or (what == OpeningNightQuest.CAUGHT and was.stage == "try"):
@@ -157,11 +152,8 @@ func changed() -> void:
 ## A friend's turn. Only the newest one waits, because trying again takes less time than watching.
 func _show_friend(who: String, what: int, night: bool) -> void:
 	room._waiting = room._waiting.filter(func(next: Array) -> bool: return next[0][0] < TURN or next[0][0] == OPENING)
-	_who = who
-	_night = night
-	_stay = night
 	room.play([TURN + what], func() -> void:
-		room.tell(OpeningNightQuest.line(OpeningNightQuest.said(what))))
+		room.tell(OpeningNightQuest.line(OpeningNightQuest.said(what))), {"who": who, "night": night})
 
 
 # --- What the player does --------------------------------------------------------
@@ -220,6 +212,7 @@ func _leads_to(card: SideCardUI, then: Callable) -> void:
 ## Starts a turn with `player_id` on the bar.
 func hang(new_turn: CatcherTurn, player_id: String, night: bool) -> void:
 	turn = new_turn
+	_who = player_id
 	_night = night
 	_landed = false
 	_clapped = false
@@ -233,6 +226,8 @@ func hang(new_turn: CatcherTurn, player_id: String, night: bool) -> void:
 ## Gives Bruno his bar back, and everybody their place.
 func ends() -> void:
 	turn = null
+	_friend_stands(true)
+	_who = ""
 	room.stage.take_catcher(null)
 	room.stage.people["bruno"].visible = true
 	if _lying != null:
@@ -250,12 +245,19 @@ func _hide_walker(on: bool) -> void:
 	room._zaza.visible = not (on and turn != null) and room.act == null
 
 
+## The same for a friend whose turn is shown.
+func _friend_stands(on: bool) -> void:
+	var friend: Node3D = room._scene.friends.get(_who)
+	if friend != null:
+		friend.visible = on
+
+
 func bruno_is_down() -> bool:
 	return turn != null or OpeningNightQuest.opened(row())
 
 
 func tick(delta: float) -> void:
-	if seats.seated() != (_night_on() or OpeningNightQuest.has_guests(row())):
+	if seats.seated() != _guests_stay():
 		seats.seat(not seats.seated())
 	if seats.tick(delta):
 		room._sound(&"clap")
@@ -272,14 +274,17 @@ func tick(delta: float) -> void:
 	_bruno_solid.disabled = not down
 
 
-func _night_on() -> bool:
+## Nobody sits down or goes home while somebody is on the bar, or before everybody has seen that turn. The
+## row already says what comes after it.
+func _guests_stay() -> bool:
 	if room.watch is CatchWatch:
 		return (room.watch as CatchWatch).night
-	return _stay and (_is_ours(room.act.shows) if room.act != null else room._waiting.any(func(next: Array) -> bool: return _is_ours(next[0])))
-
-
-static func _is_ours(shows: Array) -> bool:
-	return shows[0] >= TURN
+	if room.act != null and room.act.shows[0] >= TURN:
+		return _night
+	for next: Array in room._waiting:
+		if next[0][0] >= TURN:
+			return next[2].night
+	return OpeningNightQuest.has_guests(row())
 
 
 ## The player's own turn or their rest on the plank. Says whether the trapeze is taken.
@@ -310,18 +315,17 @@ func _pose_turn() -> void:
 
 # --- What everybody is shown -----------------------------------------------------
 
-## Gets ready to show `show`, and says what is written above it.
-func begins(show: int) -> String:
+## Gets ready to show `show`, and says what is written above it. `of` says who did it and whether there
+## are guests. Another friend may do something meanwhile, so that belongs to each show.
+func begins(show: int, of: Dictionary) -> String:
+	_night = of.night
 	_landed = false
 	_clapped = false
 	if show == OPENING:
 		var meets: float = FifteenSwingsQuest.tune().span_s
 		room.lanterns.go(meets - OpeningNightQuest.tune().open_s, meets + OpeningNightQuest.tune().clap_s * 0.5, false)
 		return OpeningNightQuest.line("lanterns_open")
-	hang(CatcherTurn.replay(room.stage.ropes, show - TURN), _who, _night)
-	var friend: Node3D = room._scene.friends.get(_who)
-	if friend != null:
-		friend.visible = false
+	hang(CatcherTurn.replay(room.stage.ropes, show - TURN), of.who, of.night)
 	return PlayerText.glue(OpeningNightQuest.line("friend_hangs", {"who": CoopUI.player_name(_who)}))
 
 
@@ -329,9 +333,6 @@ func begins(show: int) -> String:
 func over(show: int) -> void:
 	if show == OPENING:
 		room.lanterns.still()
-	var friend: Node3D = room._scene.friends.get(_who)
-	if friend != null:
-		friend.visible = true
 	ends()
 
 
@@ -359,6 +360,7 @@ func pose_show(show: int, t: float) -> void:
 		_pose_opening(t)
 	else:
 		turn.t = t
+		_friend_stands(false)
 		room.stage.bruno_walks(BRUNO_AT, BRUNO_YAW)
 		_pose_turn()
 
