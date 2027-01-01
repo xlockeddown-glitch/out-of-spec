@@ -304,18 +304,28 @@ func test_a_goal_out_of_the_window_is_shown_before_it_pins() -> String:
 		return "")
 
 
-func test_back_out_of_the_window_is_shown_before_it_closes_the_bay() -> String:
+func test_sell_out_of_the_window_is_shown_before_it_sells() -> String:
 	return await _in_view(Vector2i(1200, 640), func(hud: FieldPhoneHUD) -> String:
 		hud.show_bram("Bring ore for treads. ".repeat(40), 4, 5, false)
-		var acted: Callable = func() -> bool: return not hud.is_bay_open()
+		var bin: Array[Dictionary] = GameState.harvest_bin.duplicate(true)
+		GameState.harvest_bin.assign([{"gift_id": "egg"}])
+		GameState.crops_changed.emit()
+		var sold: Array[bool] = []
+		hud.sell_pressed.connect(func() -> void: sold.append(true))
+		var acted: Callable = func() -> bool: return not sold.is_empty()
+		var trouble: String = ""
 		for press: Callable in _presses():
+			sold.clear()
 			hud.open_bay(false)
 			await _wait(8)
 			hud.enter_keys()
-			var problem: String = await _shown_then_acts(hud, hud._bay_back_button, press, acted)
-			if problem != "":
-				return "BACK: " + problem
+			trouble = await _shown_then_acts(hud, hud._sell_key, press, acted)
+			if trouble != "":
+				break
 			hud.leave_keys()
+		GameState.harvest_bin.assign(bin)
+		if trouble != "":
+			return "SELL: " + trouble
 		# The keys that start in a bay scrolled past BACK start with it in view.
 		hud.open_bay(false)
 		await _wait(8)
