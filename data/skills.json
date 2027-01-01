@@ -55,7 +55,7 @@
       "description": "Building, commissioning and running the farm's robots and their job cards.",
       "milestones": [
         { "level": 10, "text": "No new card yet. The CALIBRATE card opens at Robotics 15, with Calibration 10 and lab level 42." },
-        { "level": 30, "text": "You have the Robotics level for every card. COLLECT SPOOL and CALIBRATE also need a high enough lab level." },
+        { "level": 30, "text": "You have the Robotics for every card: WATER at 1, COLLECT SPOOL at 2, CALIBRATE at 15. The last two also need a lab level." },
         { "level": 60, "text": "You can run up to 7 robots, if the lab level allows them too." },
         { "level": 99, "text": "You can run up to 11 robots, if the lab level allows them too." } ] },
     { "id": "metrology_theory", "display_name": "Metrology Theory", "scope": "player", "group": "Lab", "training": [
