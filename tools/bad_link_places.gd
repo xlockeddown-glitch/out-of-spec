@@ -7,6 +7,8 @@ const OPEN_DAY: float = 75.4
 const WAYS_OUT: String = "(?i)hatch|ladder|go home|go back|back to farm|airlock|go out|way out|outside|leave|shuttle|elevator|recovery flight|down the|stairs|turn in for the night|press e\\.$"
 ## Buttons that shut a page, or that end the game.
 const SHUTS: String = "(?i)^(close|done|back|leave|cancel|not now|stop|ok|×|x|quit.*|save.*)( \\(.*\\))?$"
+## Buttons that take the player out of the room, so the other spots there would be missed.
+const LEAVES: String = "(?i)^(drive|go)$"
 const WAITS: String = "No answer|no answer|[Ww]aiting for|Asking|One moment|didn.t answer"
 ## Shown by each game for itself, or moving all the time.
 const OWN: Array[String] = ["_travel_m_left", "npc_rounds", "coffee_truck"]
@@ -294,8 +296,7 @@ func touch(key: String, presses: int = FULL_PAGE_PRESSES) -> Dictionary:
 		await wait(1.0)
 	await _no_waiting(out)
 	out["words"] = page_words()
-	for page: Node in pages():
-		await _shut(page, out)
+	await _shut_all(out)
 	await wait(0.3)
 	if pages().is_empty() and RoverController.input_blocked:
 		await wait(6.0)
@@ -318,7 +319,8 @@ func _next_button(page: Node, pressed: Dictionary) -> Button:
 	var shuts := RegEx.create_from_string(SHUTS)
 	for button: Button in page.find_children("*", "Button", true, false):
 		if button.is_visible_in_tree() and not button.disabled and button.text.strip_edges() != "" \
-				and not pressed.has(button.text) and shuts.search(button.text.strip_edges()) == null:
+				and not pressed.has(button.text) and shuts.search(button.text.strip_edges()) == null \
+				and RegEx.create_from_string(LEAVES).search(button.text.strip_edges()) == null:
 			return button
 	return null
 
@@ -336,6 +338,14 @@ func _no_waiting(out: Dictionary) -> void:
 			return
 		await wait(0.5)
 	out["wrong"].append("still on the page after 11 s: " + last)
+
+
+## The top page first. Shutting one can bring back the page it was opened from.
+func _shut_all(out: Dictionary) -> void:
+	for i: int in 6:
+		if pages().is_empty():
+			return
+		await _shut(pages()[-1], out)
 
 
 func _shut(page: Node, out: Dictionary) -> void:
@@ -809,8 +819,7 @@ func finish_pages() -> Dictionary:
 		button.pressed.emit()
 		await wait(1.0)
 	await _no_waiting(out)
-	for page: Node in pages():
-		await _shut(page, out)
+	await _shut_all(out)
 	await wait(0.5)
 	if pages().is_empty() and RoverController.input_blocked:
 		out["wrong"].append("no page is open and walking is locked")
