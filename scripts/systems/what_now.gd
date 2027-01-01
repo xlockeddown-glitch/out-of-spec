@@ -100,7 +100,7 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 			if not game.is_empty():
 				rows.append(game)
 	if rows.is_empty():
-		rows.append(_idea("Rest", "rest", "A fine time to rest.", "Nothing pressing here."))
+		rows.append(_idea("Rest", "rest", "Nothing needs doing now.", "Nothing pressing here."))
 	return rows
 
 
@@ -481,7 +481,7 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 			people.append(_person(farm, who, id.trim_prefix("talk/")))
 	for person: String in people:
 		if person != "" and not _has(picks, "talk/" + person):
-			picks.append(_idea("Little", "talk/" + person, "Talk to " + NpcFigure.NAMES[person], "No hello yet today.", person))
+			picks.append(_idea("Little", "talk/" + person, "Talk to " + NpcFigure.NAMES[person], "You haven't talked today.", person))
 	if Fishing.cast_problem(farm, who, Fishing.WEST_RIVER) == "" and not _caught_today(farm, who):
 		picks.append(_idea("Little", "fish", "Fish the West River", "Your pole is ready.", "river_bank"))
 	if farm.tractor_lock_for(who) == "" and not farm.rover_is_away(farm.rover_for(who)) and _mine(farm, who):

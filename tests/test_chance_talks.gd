@@ -224,6 +224,55 @@ func _walk_up(world: World, scene: Node, place: String) -> String:
 	return ""
 
 
+## On ice a runner stops for the talk. Whoever is carried off anyway keeps the page, and is told to come closer.
+func test_a_talk_on_slippery_ice() -> String:
+	return await _in_the_world(func(world: World) -> String:
+		var scene := _open("ice_crawl") as WalkAreaScene
+		var problem := await _slide(world, scene)
+		for page: Node in world._tree().get_nodes_in_group(ConversationUI.GROUP):
+			page.free()
+		scene.free()
+		return problem)
+
+
+func _slide(world: World, scene: WalkAreaScene) -> String:
+	var person := _person(scene)
+	var who: String = person.person.who
+	GameState.npc_bonds = {}
+	GameState._talked_on = {}
+	if scene.walker.slick_accel <= 0:
+		return "The ice is not slippery."
+	_stand(scene, person.position + Vector3.BACK * 1.5)
+	await world._frames(2)
+	scene.walker.velocity = Vector3.BACK * 6
+	person._talk()
+	if scene.walker.velocity != Vector3.ZERO:
+		return "The walker slides on while they talk."
+	await world._frames(4)
+	var page := world._tree().get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	if page == null or person._off(scene.walker.position) > 1.7:
+		return "No page, or the walker moved %.1f m." % person._off(scene.walker.position)
+	var talk := ChanceTalk.topic(GameState, who, GameState.local_player_id)
+	_stand(scene, person.position + Vector3.BACK * (WalkArea.REACH_M + 1))
+	await world._frames(4)
+	if not is_instance_valid(page) or _button(page, talk.say[0]) == null:
+		return "The page closed when the walker slid away."
+	_button(page, talk.say[0]).pressed.emit()
+	await world._frames(3)
+	if not is_instance_valid(page) or not _says(page, ChanceTalk.words("far", who)) or _button(page, talk.say[0]) == null:
+		return "The page does not say that they are too far away."
+	_stand(scene, person.position + Vector3.BACK * 1.5)
+	await world._frames(2)
+	_button(page, talk.say[0]).pressed.emit()
+	await world._frames(3)
+	return "" if _says(page, talk.reply[0]) else "No answer after coming back."
+
+
+func _stand(scene: WalkAreaScene, at: Vector3) -> void:
+	scene.walker.position = at
+	CoopWalkers.in_area[HOST] = {"area": scene.area.id, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
+
+
 func test_the_page_on_a_phone_and_with_a_controller() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	var size := root.size

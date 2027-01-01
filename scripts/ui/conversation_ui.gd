@@ -71,6 +71,8 @@ var _pushed: Dictionary[int, int] = {}
 var _seen_offer: String = ""
 var _seen_day: int = -1
 var _drawn_day: int = -1
+## Where one of ChanceTalk's people was when the page opened.
+var _chance_place: String = ""
 ## If today's hello counted yet. A guest's comes with the host's farm, maybe after the page.
 var _drawn_hello: bool = false
 var _closing: bool = false
@@ -131,6 +133,7 @@ static func open_for(from: Node, npc_id: String) -> bool:
 func _ready() -> void:
 	add_to_group(GROUP)
 	layer = 90
+	_chance_place = ChanceTalk.place_of(GameState, npc_id)
 	_blocked_before = RoverController.input_blocked
 	RoverController.input_blocked = true
 	_focus_before = get_viewport().gui_get_focus_owner()
@@ -354,7 +357,7 @@ func _process(delta: float) -> void:
 		_refresh()
 	elif _picking_show and not _busy and GameState.npc_reach_problem(npc_id, GameState.local_player_id) != "":
 		close()
-	elif npc_id in ChanceTalk.PEOPLE and GameState.npc_reach_problem(npc_id, GameState.local_player_id) != "":
+	elif npc_id in ChanceTalk.PEOPLE and ChanceTalk.place_of(GameState, npc_id) != _chance_place:
 		if not _busy:  # They went home at 06:00. What was asked before that is still answered.
 			close()
 	elif GameClock.get_day_index() != _drawn_day or (not _busy and GameState.talked_today(npc_id, GameState.local_player_id) != _drawn_hello):

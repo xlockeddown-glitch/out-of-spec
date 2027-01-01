@@ -14,7 +14,7 @@ const TIER_PRICES: Array[int] = [0, 400, 750, 1200]
 ## The BuildingGate unlock each tier over the base room needs (index = tier).
 const TIER_UNLOCKS: Array[String] = ["", BuildingGate.HOUSE_BIGGER, BuildingGate.HOUSE_LOFT, BuildingGate.HOUSE_STOREY]
 ## Tier names for the HOUSE panel (index = tier).
-const TIER_NAMES: Array[String] = ["Base room", "Bigger footprint", "Loft", "Second storey"]
+const TIER_NAMES: Array[String] = ["Base room", "Bigger footprint", "Loft", "Second story"]
 const MAX_PIECES: int = 128
 ## Rooms bought with credits alone, in any order, in the order the panel lists them. Each is a
 ## floor of its own with places of its own. Every name, size, price and count is a [PLACEHOLDER].
@@ -66,7 +66,7 @@ static func rooms(tier: int) -> Dictionary:
 		out[1] = { "name": "Loft", "w": 6, "h": 3 }
 	if tier >= 3:
 		out[1] = { "name": "Loft", "w": 8, "h": 4 }
-		out[2] = { "name": "Second storey", "w": 8, "h": 4 }
+		out[2] = { "name": "Second story", "w": 8, "h": 4 }
 	return out
 
 
@@ -94,7 +94,7 @@ static func floors(state: Dictionary) -> Dictionary:
 
 ## Every floor there can be, by number: { floor: name }.
 static func floor_names() -> Dictionary:
-	var out: Dictionary = { 0: "House (ground)", 1: "Loft", 2: "Second storey" }
+	var out: Dictionary = { 0: "House (ground)", 1: "Loft", 2: "Second story" }
 	for id: String in BOUGHT_ROOMS:
 		out[int(BOUGHT_ROOMS[id]["floor"])] = BOUGHT_ROOMS[id]["name"]
 	return out

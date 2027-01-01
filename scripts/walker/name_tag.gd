@@ -42,6 +42,7 @@ var yields: bool = false
 var lift_m: float = 0.0
 var _row_m: float = 0.0
 var _shows: bool = true
+var _phone_sized: bool = false
 
 
 static func make(named: String, close: bool = false) -> NameTag:
@@ -75,12 +76,28 @@ func _process(delta: float) -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null or not is_visible_in_tree():
 		return
+	_fit_phone(camera)
 	if not yields:
 		_clear_the_rest(camera, delta)
 	elif camera.is_position_in_frustum(global_position):
 		_shows = _has_room(camera)
 	modulate.a = move_toward(modulate.a, 1.0 if _shows else 0.0, FADE_PER_S * delta)
 	outline_modulate.a = modulate.a
+
+
+## Larger on a small screen, and up from its foot, so it does not come down over the face.
+func _fit_phone(camera: Camera3D) -> void:
+	if not PhoneZoom.is_small():
+		if _phone_sized:
+			_phone_sized = false
+			scale = Vector3.ONE
+			offset.y = 0.0
+		return
+	_phone_sized = true
+	scale = Vector3.ONE
+	var by: float = LabelZoom.for_phone(self, camera)
+	scale *= by
+	offset.y = ROW_M / pixel_size * 0.5 * (1.0 - 1.0 / by)
 
 
 ## For one of the farm's people: true where no name that goes before theirs is in the way.
@@ -150,5 +167,5 @@ func _signals() -> bool:
 ## Where the tag is on the camera's own plane, in metres, y up, with the tag `up_m` up.
 func _on_screen(camera: Camera3D, up_m: float) -> Rect2:
 	var at: Vector3 = global_position + Vector3.UP * (up_m - lift_m)
-	var wide: float = get_aabb().size.x
-	return Rect2(at.dot(camera.global_basis.x) - wide / 2.0, at.dot(camera.global_basis.y) - ROW_M / 2.0, wide, ROW_M)
+	var wide: float = get_aabb().size.x * scale.x
+	return Rect2(at.dot(camera.global_basis.x) - wide / 2.0, at.dot(camera.global_basis.y) - ROW_M / 2.0, wide, ROW_M * scale.y)

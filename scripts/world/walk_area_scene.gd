@@ -2564,12 +2564,14 @@ func _build_hud() -> void:
 	_readout.position = Vector2(16.0, 12.0)
 	_readout.add_theme_font_size_override(&"font_size", 22)
 	ui.add_child(_readout)
+	PhoneZoom.over_world(_readout)
 	_bar = StaminaBar.new()
 	_bar.name = "StaminaBar"
 	_bar.position = Vector2(16.0, 48.0)
 	_bar.custom_minimum_size = Vector2(220.0, 18.0)
 	_bar.size = Vector2(220.0, 18.0)
 	ui.add_child(_bar)
+	_readout.resized.connect(func() -> void: _bar.position.y = maxf(48.0, _readout.get_rect().end.y) if PhoneZoom.is_small() else 48.0)
 	_hint = Label.new()
 	_hint.name = "HintLabel"
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -2578,7 +2580,9 @@ func _build_hud() -> void:
 	_hint.add_theme_font_size_override(&"font_size", 20)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	ui.add_child(_hint)
+	PhoneZoom.over_world(_hint)
 	if area.id == VentMaze.ID:
 		vent_map = VentMap.new(area)
 		ui.add_child(vent_map)
@@ -2600,6 +2604,7 @@ func _build_hud() -> void:
 	log_label.custom_minimum_size = Vector2(540.0, 0.0)
 	log_label.add_theme_font_size_override(&"font_size", 18)
 	log_panel.add_child(log_label)
+	PhoneZoom.over_world(log_label)
 	ui.add_child(log_panel)
 
 

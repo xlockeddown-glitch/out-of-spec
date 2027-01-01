@@ -414,7 +414,7 @@ func test_a_page_that_closes_with_its_room_opens_nothing() -> String:
 			"bench": page._to_pucker_bench()
 			"quest": page._to_umbra_quest()
 			"posy": page._ask_posy(PeaLampQuest.open_home)
-			"ferro": page._ask_ferro(TankQuest.ID, TankQuest.card)
+			"ferro": page._open_card(TankQuest.ID, TankQuest.card)
 			"soup":
 				var house := QuietHouseRoom.new()
 				house._scene = WalkAreaScene.new()

@@ -52,7 +52,7 @@ func _threads() -> String:
 		var track: SkillsUI.PathTrack = _view._tracks[path.name]
 		var strip: StyleBoxFlat = _face(track.get_parent().get_parent() as Control)
 		var thread := Color(path.color)
-		if strip.border_color != thread or thread in colors or strip.bg_color == ScopeTheme.GLASS_CARD:
+		if strip.border_color != thread or thread in colors or strip.bg_color in [NotebookPaper.PAPER, Color.WHITE]:
 			return "%s needs its own strip and tinted card." % path.name
 		colors.append(thread)
 		var title := track.pin.get_parent().get_child(1) as Label
@@ -78,11 +78,14 @@ func _lines() -> String:
 	_view._flip()
 	for path: Dictionary in SkillPaths.book().paths:
 		var track: SkillsUI.PathTrack = _view._tracks[path.name]
+		var card: StyleBoxFlat = _face(track.card)
+		if _contrast(track.line, card.bg_color) < 3.0 or not is_equal_approx(track.line.h, Color(path.color).h):
+			return "The line of %s should show on its card, in its color." % path.name
 		for count: int in range(5):
 			GameState.skill_picks = {_who: path.steps.slice(0, count)}
 			_view._refresh_paths()
 			for i: int in path.steps.size():
-				if (track.segment_color(i) == Color(path.color)) != (i < count):
+				if (track.segment_color(i) == track.line) != (i < count):
 					return "%s segment %d with %d held." % [path.name, i + 1, count]
 	return ""
 
@@ -109,17 +112,17 @@ func _steps() -> String:
 				if mark.visible != (i < count):
 					return "Selected step has the wrong held mark on " + id
 				if i < count:
-					if not key.text.contains("Held") or normal.bg_color != Color(path.color).lightened(0.2):
+					if not key.text.contains("Held") or normal.bg_color != Color(path.color).lightened(0.5):
 						return "Selected step lost its held mark or fill on " + id
 				elif key.text.contains("Ready") != (i == count) or (normal.border_width_left > 1) != (i == count):
 					return "Ready and later steps need different shapes and words on " + id
-				if i == count and normal.border_color != Color(path.color):
+				if i == count and normal.border_color != (_view._tracks[path.name] as SkillsUI.PathTrack).line:
 					return "Ready edge lost its thread on " + id
 				for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 					var token: String = "font_color" if state == "normal" else "font_%s_color" % state
 					var ink: Color = key.get_theme_color(token)
 					var face: StyleBoxFlat = normal if state == "focus" else _face(key, state)
-					if _contrast(ink, face.bg_color) < 4.5 or ink not in [ScopeTheme.GLASS_DEEP, ScopeTheme.INK, ScopeTheme.INK_MUTED]:
+					if _contrast(ink, face.bg_color) < 4.5 or ink not in [PaperTheme.INK, PaperTheme.MUTED]:
 						return "%s numbers need neutral, readable ink in %s with %d held." % [id, state, count]
 	GameState.player_skill_xp = {}
 	GameState.skill_picks = {}
@@ -128,6 +131,26 @@ func _steps() -> String:
 		if key.text.contains("Ready") or _face(key, &"normal").border_width_left > 1:
 			return "An unaffordable step looks ready."
 	return ""
+
+
+func test_a_cards_ring_goes_around_its_words() -> String:
+	return await _run(_card_ring)
+
+
+func _card_ring() -> String:
+	for ring: Node in _view._scroll.find_children("FocusRing", "Panel", true, false):
+		var card := ring.get_parent() as PanelContainer
+		if card == null:
+			continue
+		card.grab_focus()
+		await _tree.process_frame
+		await _tree.process_frame
+		var line: StyleBoxFlat = _face(ring as Control)
+		var around: Rect2 = (ring as Control).get_global_rect().grow_individual(line.expand_margin_left, line.expand_margin_top, line.expand_margin_right, line.expand_margin_bottom)
+		if not (ring as Control).is_visible_in_tree() or not around.grow(-line.border_width_left).encloses((card.get_child(0) as Control).get_global_rect()):
+			return "The ring lies on the words of a card."
+		return ""
+	return "test setup: no skill card with a ring"
 
 
 func test_glow_only_after_own_take() -> String:
@@ -187,6 +210,11 @@ func _paths_is_main(wanted: bool) -> String:
 	return ""
 
 
+## The color of the paper the page's own words stand on.
+func _sheet() -> Color:
+	return _face(_view._panel).bg_color
+
+
 func test_group_colors_and_level_bars() -> String:
 	return await _run(_groups)
 
@@ -201,12 +229,13 @@ func _groups() -> String:
 		var bar := card.get_child(0).get_node("LevelBar") as ProgressBar
 		if bar.focus_mode != Control.FOCUS_NONE or bar.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 			return "Level bar intercepted input on " + id
-		if seen.get(thread, group) != group or heading.get_theme_color(&"font_color") != thread:
-			return "Missing or shared heading color for " + group
+		var pictures: Array[Node] = heading.find_children("*", "Control", false, false).filter(func(child: Node) -> bool: return child is PaperSticker)
+		if seen.get(thread, group) != group or pictures.size() != 1 or not is_equal_approx((pictures[0] as PaperSticker)._colour.h, thread.h):
+			return "Missing or shared heading picture or color for " + group
 		seen[thread] = group
 		if _face(card).border_color != thread or _face(bar, &"fill").bg_color != thread:
 			return "Strip and level bar should match " + group
-		if _contrast(thread, ScopeTheme.SHADOW) < 4.5:
+		if _contrast(heading.get_theme_color(&"font_color"), _face(_view._scroll.get_parent() as Control).bg_color) < 4.5:
 			return "Dim group heading for " + group
 		for child: Node in card.get_child(0).get_children():
 			if child is Label and _contrast(child.get_theme_color(&"font_color"), _face(card).bg_color) < 4.5:
@@ -229,12 +258,11 @@ func _groups() -> String:
 		if _paths_is_main(xp == top) != "":
 			return "At %d XP: %s" % [xp, _paths_is_main(xp == top)]
 		var chip: StyleBoxFlat = _face(_view._points, &"normal")
-		if (chip.bg_color == ScopeTheme.ENAMEL_TOP) != (xp == top):
+		if (chip.bg_color == PaperTheme.HONEY) != (xp == top):
 			return "The points chip should light up only with points to spend."
 		if _contrast(_view._points.get_theme_color(&"font_color"), chip.bg_color) < 4.5:
 			return "Unreadable points chip."
-		var header := _view._total_label.get_parent().get_parent() as Control
-		if _contrast(_view._total_label.get_theme_color(&"font_color"), _face(header).bg_color) < 4.5:
+		if _contrast(_view._total_label.get_theme_color(&"font_color"), _sheet()) < 4.5:
 			return "Unreadable total level."
 		for state: String in ["normal", "pressed", "hover", "focus"]:
 			var token: String = "font_color" if state == "normal" else "font_%s_color" % state

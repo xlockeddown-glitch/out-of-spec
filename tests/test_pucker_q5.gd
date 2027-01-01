@@ -413,7 +413,7 @@ func test_the_five_are_always_within_reach_of_the_shore() -> String:
 				if not Fishing.at_spot(gs, ME, WATER) or here != weird:
 					return "%s at %s: the refuge's bank gives %s." % [home, mark, here]
 				var words: String = Fishing.water_text(gs, ME, WATER)
-				if home == "drip" and words != "Under the old drain's roof. Still red, still sour.":
+				if home == "drip" and words != "The water under the old drain's roof is still red and sour.":
 					return "The Drip says '%s'." % words
 				if mark == "q5" and not ("roof" if home == "drip" else "floats") in PuckerCase.now_line(gs):
 					return "Odile missed the home at %s." % home

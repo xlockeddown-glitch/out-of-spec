@@ -154,6 +154,7 @@ func pick() -> Clickable:
 
 func _talk() -> void:
 	if _near():
+		scene.walker.velocity = Vector3.ZERO  # Nobody slides out of a talk on ice.
 		NpcTalk.talk(self, person.who)
 
 

@@ -27,7 +27,7 @@
     { "id": "pollinate", "display_name": "Hand pollinate", "min_level": 61, "source": "hydro_tend_pollinate" },
     { "id": "prune_shoots", "display_name": "Prune shoots", "min_level": 66, "source": "hydro_tend_prune" },
     { "id": "calibrate_ec", "display_name": "Calibrate EC meter", "min_level": 76, "source": "hydro_tend_ec" },
-    { "id": "sterilise_tray", "display_name": "Sterilise tray edges", "min_level": 81, "source": "hydro_tend_sterilise" },
+    { "id": "sterilise_tray", "display_name": "Sterilize tray edges", "min_level": 81, "source": "hydro_tend_sterilise" },
     { "id": "balance_micros", "display_name": "Balance micronutrients", "min_level": 91, "source": "hydro_tend_micros" },
     { "id": "chill_reservoir", "display_name": "Chill the reservoir", "min_level": 96, "source": "hydro_tend_chill" },
     { "id": "feed_nutrient_pack", "display_name": "Feed a Nutrient Pack", "min_level": 6, "source": "hydro_tend_top_up", "needs": { "nutrient_pack": 1 }, "yield_bonus": 1 }
