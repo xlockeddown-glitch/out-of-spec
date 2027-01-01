@@ -11,7 +11,7 @@ const ZERO_C_K: float = 273.15
 const KEYS: Array[String] = ["step", "wax", "before", "after", "done"]
 const HOLD_KEYS: Array[String] = ["hours", "p1", "t1", "p2", "t2"]
 const SECRET_KEYS: Array[String] = ["leak", "clear", "cloudy"]
-const DEFAULTS: Dictionary = { "DOOR_X": 22.6, "DOOR_Z": 11.1, "REACH_M": 4.5,
+const DEFAULTS: Dictionary = { "DOOR_X": LabDome.DOOR.x, "DOOR_Z": LabDome.DOOR.y, "REACH_M": 4.5,
 	"LEAK_MIN": 0.05, "LEAK_MAX": 0.08, "CLEAR_MIN": 0.05, "CLEAR_MAX": 0.1, "CLOUDY_MIN": 0.4, "CLOUDY_MAX": 0.5,
 	"P_MIN": 99.5, "P_MAX": 100.5, "T_MIN": 20, "T_MAX": 22, "SWING": 0.3, "T_REF": 20,
 	"NOISE": 0.0087, "AIR": 0.05, "T_STEP": 0.1, "K": 2 }

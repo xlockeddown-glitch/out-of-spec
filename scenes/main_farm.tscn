@@ -128,11 +128,11 @@ metallic = 0.5
 roughness = 0.7
 
 [sub_resource type="CylinderShape3D" id="LabDomeShape"]
-height = 6.0
-radius = 5.0
+height = 7.8
+radius = 6.35
 
 [sub_resource type="BoxShape3D" id="LabVestibuleShape"]
-size = Vector3(3.4, 3, 1.8)
+size = Vector3(4.42, 3.9, 2.34)
 
 [sub_resource type="BoxShape3D" id="Inspect_dome_hvac_chiller"]
 size = Vector3(2, 1.6, 1.6)
@@ -141,7 +141,7 @@ size = Vector3(2, 1.6, 1.6)
 size = Vector3(1.6, 1.8, 0.6)
 
 [sub_resource type="BoxShape3D" id="AirlockShape"]
-size = Vector3(3, 3, 1.2)
+size = Vector3(3.9, 3.9, 1.4)
 
 [sub_resource type="BoxMesh" id="CabReadoutMesh"]
 size = Vector3(0.2, 0.1, 0.1)
@@ -379,7 +379,7 @@ material = SubResource("MatRock")
 
 [node name="Airlock" type="Area3D" parent="WorldView/WorldViewport/World"]
 unique_name_in_owner = true
-position = Vector3(22.6, 0, 11.1)
+position = Vector3(25.1, 0, 14)
 rotation_degrees = Vector3(0, 45, 0)
 collision_layer = 8
 collision_mask = 0
@@ -387,24 +387,24 @@ script = ExtResource("7_click")
 hint = "Enter dome"
 
 [node name="Shape" type="CollisionShape3D" parent="WorldView/WorldViewport/World/Airlock"]
-position = Vector3(0, 1.5, 0)
+position = Vector3(0, 1.95, 0)
 shape = SubResource("AirlockShape")
 
 [node name="Frame" type="CSGBox3D" parent="WorldView/WorldViewport/World/Airlock"]
-position = Vector3(0, 1.5, -0.25)
-size = Vector3(3, 3, 0.6)
+position = Vector3(0, 1.95, -0.33)
+size = Vector3(3.9, 3.9, 0.78)
 material = SubResource("MatRelay")
 
 [node name="Door" type="CSGBox3D" parent="WorldView/WorldViewport/World/Airlock"]
-position = Vector3(0, 1.25, 0.12)
-size = Vector3(1.8, 2.3, 0.15)
+position = Vector3(0, 1.63, 0.16)
+size = Vector3(2.34, 2.99, 0.2)
 material = SubResource("MatCyanGlow")
 
 [node name="Lab" type="Node3D" parent="WorldView/WorldViewport/World/Airlock" node_paths=PackedStringArray("greybox")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -5.8)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, -7.54)
 script = ExtResource("38_lab")
 model_path = "res://assets/voxels/geodesic_lab.glb"
-model_scale = 0.2
+model_scale = 0.26
 fade_when_hiding = true
 greybox = [NodePath("../Frame"), NodePath("../Door")]
 
@@ -413,16 +413,16 @@ collision_layer = 5
 collision_mask = 0
 
 [node name="Dome" type="CollisionShape3D" parent="WorldView/WorldViewport/World/Airlock/Lab/Body"]
-position = Vector3(0, 3, 0)
+position = Vector3(0, 3.9, 0)
 shape = SubResource("LabDomeShape")
 
 [node name="Vestibule" type="CollisionShape3D" parent="WorldView/WorldViewport/World/Airlock/Lab/Body"]
-position = Vector3(-0.1, 1.5, -4.9)
+position = Vector3(-0.13, 1.95, -6.37)
 shape = SubResource("LabVestibuleShape")
 
 [node name="ChillerModel" type="Node3D" parent="WorldView/WorldViewport/World/Airlock/Lab"]
-position = Vector3(-5.9, 0, 0)
-rotation_degrees = Vector3(0, 90, 0)
+position = Vector3(-4.36, 0, -5.77)
+rotation_degrees = Vector3(0, 37, 0)
 script = ExtResource("39_lamp")
 model_path = "res://assets/voxels/dome_hvac_chiller.glb"
 model_scale = 0.2
@@ -474,7 +474,7 @@ size = Vector3(0.2, 0.03, 3.6)
 material = SubResource("MatCyanGlow")
 
 [node name="Tripod" type="Node3D" parent="WorldView/WorldViewport/World/FieldCalPad"]
-position = Vector3(2.6, 0, -2.6)
+position = Vector3(2.5, 0, -0.8)
 script = ExtResource("12_slot")
 model_path = "res://assets/voxels/field_survey_tripod.glb"
 model_scale = 0.1
@@ -1178,7 +1178,7 @@ model_path = "res://assets/voxels/scatter_pebbles_cluster.glb"
 model_scale = 0.2
 
 [node name="CobblesB" type="Node3D" parent="WorldView/WorldViewport/World/Clutter"]
-transform = Transform3D(-0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, -0.8660254, 20, 0, 13)
+transform = Transform3D(-0.8660254, 0, 0.5, 0, 1, 0, -0.5, 0, -0.8660254, 27.5, 0, 11.3)
 script = ExtResource("12_slot")
 model_path = "res://assets/voxels/scatter_pebbles_cluster.glb"
 model_scale = 0.2

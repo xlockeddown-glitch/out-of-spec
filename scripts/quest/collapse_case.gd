@@ -25,7 +25,7 @@ const WALK_IN: String = "walk_in_"
 const JOBS: Array[String] = ["take", "decline"]
 const DEFAULTS: Dictionary = { "DAYS_AFTER_CALL": 10.0, "AUDIT_LEAD": 3.0, "WALK_INS": 4.0, "MORNINGS": 10.0, "PAY_FACTOR": 1.1, "OIRM_MORNINGS": 10.0 }
 ## Where a walk-in stands (x, z), beside the dome's airlock. The first spot nobody built or dug on.
-const SPOTS: Array[Vector2] = [Vector2(23.2, 15.2), Vector2(28.6, 12.4), Vector2(20.6, 15.0)]
+const SPOTS: Array[Vector2] = [Vector2(28.6, 12.4), Vector2(22.3, 16.3), Vector2(29.2, 10.6)]
 const REACH_M: float = 2.6
 const PAY_STEP: int = 5
 

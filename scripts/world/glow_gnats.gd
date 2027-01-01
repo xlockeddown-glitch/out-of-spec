@@ -1,6 +1,8 @@
 extends RefCounted
 
-const TREE := Vector2(25, 7)
+const TREE := Vector2(29, 7)
+## Where it stood before the dome grew (slice 1239). Ore is still drawn round that cell.
+const FIRST_TREE := Vector2(25, 7)
 const REACH: float = 1.6
 const SHELF: float = 2.5
 const ALL: int = 31

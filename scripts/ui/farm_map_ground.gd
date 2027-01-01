@@ -11,7 +11,7 @@ const WATER_CELLS: int = 120
 const ROAD_M: float = 2.6
 const ROAD_EDGE_M: float = 1.0
 const RIM_M: float = 1.5
-const DOME_M: float = 9.5
+const DOME_M: float = 9.5 * LabDome.SCALE
 ## The field is drawn a little larger than it is, so its rows can be seen.
 const FIELD_M: float = 14.0
 const SEED: int = 822

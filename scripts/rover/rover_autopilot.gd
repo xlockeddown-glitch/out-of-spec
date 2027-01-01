@@ -121,15 +121,15 @@ const SOLID_BOXES: Array[Array] = [
 	[Vector2(15.5, -4.1), Vector2(2.0, 0.3), 0.0],
 	[Vector2(15.5, 0.1), Vector2(2.0, 0.3), 0.0],
 	[Vector2(19.7, -5.1), Vector2(0.7, 0.4), 0.0],
-	[Vector2(22.035, 10.393), Vector2(1.7, 0.9), -PI * 0.25],
+	[LabDome.PORCH_AT, LabDome.PORCH_HALF, LabDome.PORCH_TURN],
 	[Vector2(27.0, 3.0), Vector2(2.0, 2.0), 0.0],
 	[Vector2(26.4, -0.55), Vector2(0.35, 0.2), 0.0],
-	[Vector2(25.0, 7.0), Vector2(0.675, 0.37), -PI * 0.25],
+	[Vector2(29.0, 7.0), Vector2(0.675, 0.37), -PI * 0.25],
 	[Vector2(17.5, 2.4), Vector2(0.97, 0.15), -PI * 25.0 / 180.0],  # The job board by Bram's bay.
 	[Vector2(17.0, -5.3), Vector2(-1.0, 0.56), 0.0],  # Dr. Lin's basket (BramBay.BASKET): a round one.
 ]
-const DOME_AT := Vector2(18.5, 7.0)
-const DOME_R: float = 5.0
+const DOME_AT := LabDome.CENTER
+const DOME_R: float = LabDome.R
 ## Room kept round a solid: Terrain.ROVER_REACH_M less a hair, so a turn on the spot never touches it.
 const CLEAR_M: float = 1.2
 ## Room kept when an end is already within CLEAR_M of it: the tractor's half width and a hair.

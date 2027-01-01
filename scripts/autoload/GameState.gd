@@ -20422,6 +20422,10 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return Footbridge.DIG_REFUSAL
 	if ProjectBoard.on_footprint(at):
 		return ProjectBoard.DIG_REFUSAL
+	if LabDome.on_footprint(at):  # slice 1239
+		return LabDome.KEEP
+	if at == Terrain.cell_at(Gnats.TREE):
+		return LabDome.KEEP_TREE
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(at):  # slice 416
@@ -20506,6 +20510,10 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 		return Footbridge.DIG_REFUSAL
 	if ProjectBoard.on_footprint(at):
 		return ProjectBoard.DIG_REFUSAL
+	if LabDome.on_footprint(at):  # slice 1239
+		return LabDome.KEEP
+	if at == Terrain.cell_at(Gnats.TREE):
+		return LabDome.KEEP_TREE
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(at):  # slice 416
