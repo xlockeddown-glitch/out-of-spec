@@ -82,11 +82,6 @@ func _ready() -> void:
 	lamp.add_child(_hood)
 	Art.piece(_hood, "Hood", Props.lamp_hood)
 	_glow = Art.piece(_hood, "Bulb", Props.lamp_bulb)
-	_light = OmniLight3D.new()
-	_light.position = Vector3(0, -0.4, 0)
-	_light.light_color = Color("#ffb45e")
-	_light.omni_range = 2.6
-	_hood.add_child(_light)
 	var gauge := Node3D.new()
 	gauge.name = "Gauge"
 	gauge.position = ACROSS * GAUGE_AT
@@ -138,6 +133,16 @@ func switch() -> void:
 
 func _light_up(on: bool) -> void:
 	lamp_on = on
+	# There is a light only while the lamp is on: the deck may have just two of its own.
+	if _light != null and not on:
+		_light.queue_free()
+		_light = null
+	elif _light == null and on:
+		_light = OmniLight3D.new()
+		_light.position = Vector3(0, -0.4, 0)
+		_light.light_color = Color("#ffb45e")
+		_light.omni_range = 2.6
+		_hood.add_child(_light)
 	lamp_click.verb = words().off if on else words().on
 	lamp_click.hint = lamp_click.verb
 
@@ -347,8 +352,8 @@ func _show(calm: bool, _at: Vector3) -> bool:
 
 
 func _lamp_and_gauge() -> void:
-	_light.visible = lamp_on
-	_light.light_energy = 1.6 + (0.0 if GameSettings.reduced_effects() else sin(_life * 3.1) * 0.1)
+	if lamp_on:
+		_light.light_energy = 1.6 + (0.0 if GameSettings.reduced_effects() else sin(_life * 3.1) * 0.1)
 	_glow.material_override = _hot_bulb() if lamp_on else null
 	var span := green()
 	_green.position.y = Props.TUBE_LOW_M + Props.TUBE_M * span.x

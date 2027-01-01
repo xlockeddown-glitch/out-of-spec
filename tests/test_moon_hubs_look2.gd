@@ -30,14 +30,19 @@ func _count_type(node: Node, type_name: String) -> int:
 	return total
 
 
-## The same for a deck without its animal, which is checked on its own.
+## The same for the animal of a deck, with the two targets that hang on the deck itself: one to begin, one to play.
+func _animal_type(hub: PhobosHub, type_name: String) -> int:
+	var targets: Array[Node] = [hub.animal.click, hub.animal.get("lamp_click" if hub.animal is WaterBear else "knock_click")]
+	return _count_type(hub.animal, type_name) + _count_type(targets[0], type_name) + _count_type(targets[1], type_name)
+
+
+## And for the deck without it.
 func _deck_type(hub: PhobosHub, type_name: String) -> int:
-	return _count_type(hub, type_name) - _count_type(hub.animal, type_name)
+	return _count_type(hub, type_name) - _animal_type(hub, type_name)
 
 
-## One solid body, and two targets to click: one to begin and one to play with.
 func _animal_problem(hub: PhobosHub) -> String:
-	var has: Array[int] = [_count_type(hub.animal, "StaticBody3D"), _count_type(hub.animal, "Area3D"), _count_type(hub.animal, "CollisionShape3D")]
+	var has: Array[int] = [_animal_type(hub, "StaticBody3D"), _animal_type(hub, "Area3D"), _animal_type(hub, "CollisionShape3D")]
 	return "" if has == [1, 2, 3] else "The animal has %s bodies, targets and shapes." % [has]
 
 
