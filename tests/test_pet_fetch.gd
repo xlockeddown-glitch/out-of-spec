@@ -285,7 +285,7 @@ func _room(world: World, scene: Node, panel: Control) -> String:
 		picture._process(18.5)
 		await world._frames(4)
 		var top: float = panel.world.clear_rect().size.y - picture.caption_height()
-		problem = "" if panel.visible and picture.caption_height() > scene._hint_clear() and panel.position.y + panel.size.y < top \
+		problem = "" if panel.visible and picture.caption_height() > scene._hint_clear() and panel.get_global_rect().end.y < top \
 			else "Over the caption: %s, %s, %s." % [panel.visible, picture.caption_height(), panel.get_rect()]
 		picture.finish()
 	GameState.pucker_state = lake

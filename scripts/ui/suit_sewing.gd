@@ -288,7 +288,9 @@ func _zoom() -> float:
 
 func _words(words: String, x: float, y: float, width: float, ink: Color, height: int = 24) -> void:
 	var font: Font = get_theme_default_font()
-	while font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x > width and height > 12:
+	var least: int = PhoneZoom.drawn(self, 12, _zoom())
+	height = maxi(height, least)
+	while font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, height).x > width and height > least:
 		height -= 1
 	draw_string(font, Vector2(x, y), words, HORIZONTAL_ALIGNMENT_CENTER, width, height, ink)
 
