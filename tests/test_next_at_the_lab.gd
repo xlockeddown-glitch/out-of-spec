@@ -48,7 +48,7 @@ func test_every_row_says_what_it_opens() -> String:
 
 func test_a_kept_gate_and_a_bigger_lab_count() -> String:
 	var farm: Node = _bare(21)
-	farm.lab_gates_kept = ["mine_deep"]
+	farm.lab_gates_kept.assign(["mine_deep"])
 	var said: String = farm.lab_next_text()
 	farm.free()
 	return "" if said.begins_with("Next at the lab: your first robot at level 25.") else "A gate the farm kept is open already: '%s'" % said
