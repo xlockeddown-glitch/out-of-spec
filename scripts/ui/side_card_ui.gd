@@ -176,7 +176,7 @@ func _ready() -> void:
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
 	if not _paper.is_empty():
-		_shell = FieldPanel.build(host, _paper.title, 620.0, true)
+		_shell = FieldPanel.build_scope(host, _paper.title, 620.0)
 		_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_shell.note.text = "List %d of %d" % [GameState.shopping_lists.size(), Forage.LIST_COUNT]
 		_shell.body.add_child(_scroll)
@@ -197,7 +197,7 @@ func _ready() -> void:
 		GameSettings.bus().phone_changed.connect(_fit)
 		_fit()
 		return
-	_shell = FieldPanel.build(host, "", 960.0, true)
+	_shell = FieldPanel.build_scope(host, "", 960.0)
 	_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -318,7 +318,8 @@ func _refresh() -> void:
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
-	FieldPanel.set_lines(_lines, lines, PlayerText.glue(card.get("explanation", "")), 18 if _wide else 22)
+	FieldPanel.set_lines(_lines, lines, PlayerText.glue(card.get("explanation", "")), 18 if _wide else 22,
+		ScopeTheme.INK, ScopeTheme.AMBER)
 	if card.has("gauge"):
 		if not _gauge:
 			_gauge = LotGauge.new()

@@ -99,13 +99,15 @@ func test_the_theme_loads_with_a_big_focus_style() -> String:
 	return ""
 
 
-func test_the_bench_and_the_quest_board_use_the_theme() -> String:
+func test_the_bench_and_the_quest_board_use_their_themes() -> String:
 	var bench: CalBenchUI = _bench()
 	var ui := QuestsUI.new()
 	_root().add_child(ui)
 	var problem: String = ""
-	if (bench.get_node("Panel") as Control).theme != ScopeTheme.theme() or ui.theme != ScopeTheme.theme():
-		problem = "Both panels must carry ScopeTheme."
+	if (bench.get_node("Panel") as Control).theme != ScopeTheme.theme():
+		problem = "The bench must carry ScopeTheme."
+	elif ui.theme != PaperTheme.theme():
+		problem = "The quest board must carry PaperTheme."
 	elif (bench.get_node("Panel") as Control).theme_type_variation != ScopeTheme.SHELL:
 		problem = "The bench panel must be the shell."
 	_free(bench)

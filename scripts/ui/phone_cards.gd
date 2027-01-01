@@ -19,7 +19,8 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
-	var shell: FieldPanel = FieldPanel.build(host, "PHONE", 720, true)
+	var shell: FieldPanel = FieldPanel.build(host, "PHONE", 720, true, &"phone", PaperTheme.BLUE)
+	PaperTheme.paint(shell.body, PaperTheme.BLUE)
 	for id: String in GameSettings.PHONE_CARDS:
 		var button: Button = FieldPanel.row_key("")
 		shell.body.add_child(button)
@@ -52,6 +53,7 @@ func _close() -> void:
 func _name_card(button: Button) -> void:
 	var id: String = button.get_meta("card")
 	button.text = GameSettings.PHONE_CARDS[id] + "    " + ("Always on" if button.disabled else "On" if GameSettings.phone_card(id) else "Off")
+	PaperTheme.tint(button, PaperTheme.GREEN if GameSettings.phone_card(id) else NotebookPaper.PAPER, 14.0, 14.0)
 
 
 func _pick(id: String) -> void:

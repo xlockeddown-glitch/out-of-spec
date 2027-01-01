@@ -54,8 +54,8 @@ var hub: HullabalooHub
 var concert: Concert
 var host := Control.new()
 var panel: FieldPanel
-var status := ScopeTheme.label("", ScopeTheme.INK, 23)
-var message := ScopeTheme.label("", ScopeTheme.TEAL, 22)
+var status := ScopeTheme.label("", PaperTheme.INK, 23)
+var message := ScopeTheme.label("", PaperTheme.GOOD, 22)
 var keys: Array[Button] = []
 var again: Button
 var slower: Button
@@ -86,7 +86,8 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
-	panel = FieldPanel.build(host, C.VERB, 860, true)
+	panel = FieldPanel.build(host, C.VERB, 860, true, &"bell", PaperTheme.LILAC)
+	PaperTheme.paint(panel.body, PaperTheme.LILAC)
 	panel.title.add_theme_font_size_override(&"font_size", 34)
 	panel.body.add_child(status)
 	var row := FieldPanel.side_by_side(panel.body)
@@ -299,8 +300,6 @@ func _draw_bar(key: Button, i: int) -> void:
 			for x: int in [-6, 6]:
 				key.draw_circle(p + Vector2(x, -5), 3, paint)
 			key.draw_circle(p + Vector2(0, 7), 5, paint)
-	if key.has_focus():
-		key.draw_rect(Rect2(Vector2.ZERO, key.size).grow(-2), ScopeTheme.AMBER, false, 3)
 
 func _input(event: InputEvent) -> void:
 	if is_queued_for_deletion() or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), host) or event is InputEventMouse:
