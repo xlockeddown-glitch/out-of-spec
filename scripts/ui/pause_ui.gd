@@ -25,7 +25,7 @@ var quitter: Callable
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if not saver.is_valid():
 		saver = SaveGame.write
@@ -48,31 +48,42 @@ func _ready() -> void:
 	_title = Label.new()
 	_title.text = "PAUSED"
 	_title.theme_type_variation = ScopeTheme.TITLE
-	_title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(_title)
+	PaperTheme.dress_title(_title, &"cup", PaperTheme.MINT)
 	column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
+	# The two cards of the settings stand on the sheet itself.
+	glass.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color.TRANSPARENT, Color.TRANSPARENT, 0, 0, SettingsRows.CARD_EDGE))
 	column.add_child(glass)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override(&"separation", 10)
+	body.add_theme_constant_override(&"separation", 12)
 	glass.add_child(body)
-	_text = ScopeTheme.label("", ScopeTheme.INK_MUTED, 18)
+	_text = ScopeTheme.label("", PaperTheme.MUTED, 18)
 	body.add_child(_text)
-	_note = ScopeTheme.label("", ScopeTheme.AMBER, 20)
+	_note = ScopeTheme.label("", ScopeTheme.CARD_WARN, 20)
 	body.add_child(_note)
 	var notes: Button = ScopeTheme.button("Open playtest notes folder", 18)
+	PaperTheme.tint(notes, NotebookPaper.PAPER.lightened(0.6))
 	notes.pressed.connect(PlaytestNotes.open_notes_folder)
 	body.add_child(notes)
+	# The cards are drawn around the settings, so they need room under the key above.
+	var room := Control.new()
+	room.custom_minimum_size.y = SettingsRows.CARD_EDGE - 12
+	body.add_child(room)
 	_rows = SettingsRows.new()
+	_rows.paper()
 	body.add_child(_rows)
 	_resume_button = ScopeTheme.button("RESUME  (%s)" % Controls.key_label(&"ui_cancel"), 20)
 	_resume_button.pressed.connect(close)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
 	_resume_button.add_child(_glyph)
+	PaperTheme.tint(_resume_button, PaperTheme.GREEN)
+	PaperTheme.ink_badge(_glyph)
 	column.add_child(_resume_button)
 	_rows.lead_down_to(_resume_button)
 	_quit_button = ScopeTheme.button("SAVE AND QUIT", 20)
+	PaperTheme.tint(_quit_button, PaperTheme.PEACH)
 	_quit_button.pressed.connect(_on_quit)
 	_quit_button.focus_exited.connect(_disarm)
 	column.add_child(_quit_button)
@@ -173,15 +184,20 @@ func close() -> void:
 ## Forgets a first QUIT press and its note.
 func _disarm() -> void:
 	_armed = false
-	if _note != null:
-		_note.text = ""
+	_say("")
+
+
+## What QUIT says before it does it, on a yellow slip. The line keeps its place when empty.
+func _say(words: String) -> void:
+	_note.text = words
+	_note.add_theme_stylebox_override(&"normal", PaperTheme.tag_box(NotebookUI.NOTE) if words != "" else ScopeTheme.box(Color.TRANSPARENT, Color.TRANSPARENT, 2, 9, 3))
 
 
 ## The first press only arms and says what the second will do.
 func _on_quit() -> void:
 	if not _armed:
 		_armed = true
-		_note.text = _arm_note()
+		_say(_arm_note())
 		return
 	if FarmCommands.guest:
 		quitter.call()
@@ -190,7 +206,7 @@ func _on_quit() -> void:
 		var problem: String = saver.call()
 		if problem != "":
 			# Stays armed: the next press tries the save again.
-			_note.text = "SAVE FAILED: " + problem
+			_say("SAVE FAILED: " + problem)
 			return
 	quitter.call()
 
