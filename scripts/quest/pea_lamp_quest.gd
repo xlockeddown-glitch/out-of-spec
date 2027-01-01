@@ -3,7 +3,7 @@ extends SideRules
 
 const ID := "a_lamp_for_one_pea"
 const ZONE := Shuttle.OUTER_MOONS
-const STAGES: Array[String] = ["asked", "seen", "leaf", "why", "hours", "lit"]
+const STAGES: Array[String] = ["asked", "pots", "seen", "leaf", "why", "hours", "lit"]
 const PICKS: Array[String] = ["dot", "clover", "sunday"]
 const RESULTS := ["white_lux", "pink_lux", "white_leaf", "pink_leaf"]
 const READINGS := 15
@@ -13,6 +13,9 @@ const TIMER := 32
 const DISTANCE := -1.0
 const EYES := -2.0
 const HEAT := -3.0
+# Which pea has grown better?
+const WHITE := -4.0
+const PINK := -5.0
 
 static func tune() -> Dictionary:
 	return DataManager.get_value(&"side_quests", "pea_lamp")
@@ -68,7 +71,8 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		if row.found & TIMER:
 			return "" if act == "choose" and arg in PICKS else no
 		return "" if act == "step" and arg == "open" else no
-	if act != "answer" or stage not in ["leaf", "why"] or (stage == "leaf") != (arg in [DISTANCE, EYES, HEAT]):
+	if act != "answer" or stage not in ["pots", "leaf", "why"] or (stage == "leaf") != (arg in [DISTANCE, EYES, HEAT]) \
+			or (stage == "pots") != (arg in [WHITE, PINK]):
 		return no
 	return hint(stage, arg) if row.found & HINT and row.value == arg else ""
 
@@ -81,19 +85,23 @@ func step(_farm: Node, row: Dictionary, job: String) -> Dictionary:
 
 func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
 	if row.found == 3:
-		row.stage = "seen"
-		return {"row": row, "line": line("plant")}
+		row.stage = "pots"
+		return {"row": row, "line": line("grown")}
 	if row.found == READINGS:
 		row.stage = "leaf"
 		return {"row": row, "line": line("leaf")}
 	return {"row": row, "line": line(RESULTS[thing])}
 
 static func hint(stage: String, value: float) -> String:
+	if stage == "pots":
+		return line("leaves")
 	if stage == "leaf":
 		return line("distance" if value == DISTANCE else "heat")
 	return line("white_time" if is_equal_approx(value, hours(tune().white_umol)) else "divide")
 
 func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
+	if row.stage == "pots" and value == PINK:
+		return {"right": true, "stage": "seen", "found": 3, "line": line("plant")}
 	if row.stage == "leaf" and value == EYES:
 		return {"right": true, "stage": "why", "found": READINGS, "line": line("eyes")}
 	if row.stage == "why" and absf(value - hours(tune().pink_umol)) <= tune().slip_h + 1e-9:
@@ -123,6 +131,11 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 					page.lines.append(line(RESULTS[i]))
 				else:
 					page.choices[i] = line("read_white" if i % 2 == 0 else "read_pink")
+		"pots":
+			page.lines = [line("white_lux"), line("pink_lux"), line("grown")]
+			page.action = &"side_answer"
+			page.choices = {WHITE: line("pea_white"), PINK: line("pea_pink")}
+			page.bench = {"id": "peas", "art": HandPictures.peas}
 		"leaf":
 			page.lines = [line("lux"), line("leaf"), line("why")]
 			page.action = &"side_answer"

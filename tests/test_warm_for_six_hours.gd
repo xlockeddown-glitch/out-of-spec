@@ -3,6 +3,7 @@ extends RefCounted
 const Q := preload("res://scripts/quest/warmer_quest.gd")
 const Rail := preload("res://scripts/world/glove_rail.gd")
 const Solo := preload("res://tests/test_loud_case.gd")
+const Hands := preload("res://tests/test_hand_work.gd")
 const Town := preload("res://tests/test_twelve_hundred_tall.gd")
 const Offers := Solo.Offers
 const ID := Q.ID
@@ -21,7 +22,7 @@ func test_numbers_on_the_card_and_meter() -> String:
 	if cold != 2.5 or warm != 6 or Q.hours(false) != cold or Q.hours(true) != warm:
 		return "The two times should be energy divided by power."
 	for fact: Array in [["test", "24 Wh"], ["test", "4 W"], ["cold", SP811.integer(d.cold_c) + " °C"],
-			["empty", "10 Wh"], ["time", "2.5 h"], ["result", "20 °C"], ["result", "24 Wh"], ["result", "6 h"]]:
+			["empty", "10 Wh"], ["time", "2.5 h"], ["cold", "20 °C"], ["result", "24 Wh"], ["result", "6 h"]]:
 		if not Q.line(fact[0]).contains(fact[1]):
 			return "Missing " + fact[1]
 	return ""
@@ -90,7 +91,7 @@ func test_misses_and_retries() -> String:
 		if not _run(farm, who):
 			return "Could not run the warmer."
 		for task: Array in [[{6.0: "six", 2.39: "divide", 2.61: "divide"}, 2.5],
-				[{Q.MORE: "steady", Q.OFF: "alone"}, Q.LESS], [{Q.CUFF: "sleeve"}, Q.COAT]]:
+				[{Q.MORE: "steady", Q.OFF: "alone"}, Q.LESS], [{Q.CUFF: "sleeve", Q.TWO: "double"}, Q.COAT]]:
 			var stage: String = farm.side_state[ID].stage
 			for miss: float in task[0]:
 				var before := GameClock.elapsed_days
@@ -289,12 +290,16 @@ func test_flat_rover_keeps_the_tow_and_the_box_keeps_its_label() -> String:
 	hub.free()
 	var rail := Rail.new()
 	rail._ready()
-	ok = ok and rail.writing.text == Q.line("original")
+	ok = ok and rail.writing.text == Q.line("original") and not rail._test.visible
+	for found: int in [1, 3, 15]:
+		row.found = found
+		GameState.side_changed.emit()
+		ok = ok and rail._test.visible == (found > 1)
 	ok = ok and rail.find_children("*", "ZoomLabel", true, false).any(func(sign: Label3D) -> bool: return sign.text == "HAND WARMERS")
 	for pick: String in Q.PICKS:
 		row.merge({"stage": "boxed", "pick": pick}, true)
 		GameState.side_changed.emit()
-		ok = ok and rail.visible and rail.writing.text == Q.line(pick)
+		ok = ok and rail.visible and not rail._test.visible and rail.writing.text == Q.line(pick)
 	rail.free()
 	var restore := SaveGame.restore(saved)
 	return restore if ok else "Missing rail prompt, tow or printed label."
@@ -360,7 +365,7 @@ func _page_at(size: Vector2i) -> String:
 		why = "Missing warmer page."
 	var labels := [Q.line("card"), Q.line("probe"), Q.line("run"), Q.line("meter"),
 		"6", SideCase.words("answer"), SideCase.words("clear"), "2", ".", "5", SideCase.words("answer"),
-		Q.line("off"), Q.line("less"), Q.line("cuff"), Q.line("coat"), Q.line("ice")]
+		Q.line("off"), Q.line("less"), Q.line("two"), Q.line("cuff"), Q.line("coat"), Q.line("ice")]
 	for i: int in labels.size():
 		if why != "":
 			break
@@ -375,6 +380,9 @@ func _page_at(size: Vector2i) -> String:
 		if page._scroll.get_v_scroll_bar().visible:
 			why = "The page needs scrolling before " + labels[i]
 			break
+		if labels[i] == Q.line("run"):
+			why = await Hands.finish(page)
+			continue
 		why = await keys._use_button(page, labels[i], ["keys", "pad", "mouse"][i % 3])
 	if why == "" and (GameState.side_state[ID].pick != "ice" or not page._said.has(Q.line("end_ice"))):
 		why = "Buttons did not reach the ice label."

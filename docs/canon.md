@@ -179,7 +179,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Which Winter | Philippa | Winifred's patched mailbag hangs as a letter box by the polar core rack. A flag marks the winter it fell. |
 | Warm for Six Hours | Fizz | The ice crew hangs the gloves on a snowy peg rail by the drill hut. Fizz puts the line you chose on his new box. |
 | How Thick Is the Ice? | Pim | His map by the red flag at Frostline Base shows the thickness, a fish with lunch or a waving robot. |
-| A Lamp for One Pea | Posy | A pea grows under the pink lamp at Frostline Base. Its pot says Dot, Clover or Sunday. |
+| A Lamp for One Pea | Posy | Two peas from one packet grow under pink lamps at Frostline Base. The small one's pot says Dot, Clover or Sunday. |
 | Nana Was Not Speeding | Nana Bea | Ballast takes back the ticket. Nana keeps a reset speedometer, a card by the dial or the ticket framed on the ship's wall. |
 | The Tank That Wasn't Leaking | Ferro | A flat stone holds the camp tank level. The patches stay on, get painted or lose one to Ferro's new badge. |
 | Thank You, Bed 114 | Tamsin | The ring has no bed 114. One sheet carries 5.3 kg at the pod's 2.7 m/s and the pod was 600 kg, so it took about 113 sheets: 114 is the number of the sheet. A 6 m drop pole stays behind the pod, and Tamsin's thank-you card hangs by the sheet. |

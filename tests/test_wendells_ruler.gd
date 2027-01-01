@@ -3,6 +3,7 @@ extends RefCounted
 const ID := RulerQuest.ID
 const HOST := GameState.HOST_PLAYER_ID
 const Offers := preload("res://tests/test_load_offers.gd")
+const Hands := preload("res://tests/test_hand_work.gd")
 const Clock := preload("res://tests/test_frostline_clock.gd")
 var keys := Clock.new()
 var net := preload("res://tests/test_burrow_coop.gd").new()
@@ -44,12 +45,39 @@ func _compare(farm: Node) -> bool:
 	keys._home(farm, HOST)
 	return farm.side_step(ID, "talk").ok and farm.side_step(ID, "open").ok and farm.side_state[ID].stage == "looked"
 
+## Marks every length on the wall.
+func _lay(farm: Node, who: String = HOST) -> bool:
+	for i: int in RulerQuest.count():
+		if farm.side_state[ID].stage != "worn" or not farm.side_read(ID, i + 1, who).ok:
+			return false
+	return farm.side_state[ID].stage == "counted"
+
+func test_lengths_in_order_by_either_player() -> String:
+	return keys._solo(func(farm: Node) -> String:
+		if not _compare(farm) or farm.side_read(ID, 1).ok or not farm.side_answer(ID, 3.0).ok:
+			return "Could not find the worn end."
+		for i: int in RulerQuest.count():
+			var row: Dictionary = farm.side_state[ID].duplicate()
+			if RulerQuest.laid(row.found) != i or farm.side_read(ID, i + 2).ok or farm.side_read(ID, 0).ok or farm.side_answer(ID, 18.0).ok:
+				return "Skipped a length after %d." % i
+			if i > 0 and (not farm.side_read(ID, i).ok or farm.side_state[ID] != row):
+				return "A friend's late press should change nothing."
+			var reply: Dictionary = farm.side_read(ID, i + 1)
+			if not reply.ok or not ("%d of %d" % [i + 1, RulerQuest.count()]) in reply.line:
+				return "Length %d: %s" % [i + 1, reply]
+			if i == 2:
+				var why: String = farm.farm_from_dict(Offers.new()._saved(farm))
+				keys._home(farm, HOST)
+				if why != "" or RulerQuest.laid(farm.side_state[ID].found) != 3:
+					return "Lost the lengths on load. " + why
+		return "" if farm.side_state[ID].stage == "counted" and not farm.side_read(ID, 6).ok else "Still measuring.")
+
 func test_endings_and_limits() -> String:
 	for i: int in 3:
 		var why := keys._solo(func(farm: Node) -> String:
 			var pick: String = ["ten", "hang", "give"][i]
 			var before := [farm.lab_xp, farm.credits, farm.quest_point_total(HOST), GameClock.elapsed_days]
-			if not _compare(farm) or not farm.side_answer(ID, 6.0).ok or not farm.side_answer(ID, 17.5 + i * 0.5).ok \
+			if not _compare(farm) or not farm.side_answer(ID, 2.5 + i * 0.5).ok or not _lay(farm) or not farm.side_answer(ID, 17.5 + i * 0.5).ok \
 					or not farm.side_answer(ID, [163.1, 163.2, 163.3][i]).ok:
 				return "Stopped before " + pick
 			var reply: Dictionary = farm.side_choose(ID, pick)
@@ -66,7 +94,7 @@ func test_mistakes_and_retries() -> String:
 	return keys._solo(func(farm: Node) -> String:
 		if not _compare(farm):
 			return "No comparison."
-		for question: Array in [[6.0, {5.0: "five", 6.01: "pieces"}], [18.0, {3.0: "once", 17.49: "multiply", 18.51: "multiply"}],
+		for question: Array in [[3.0, {2.49: "spaces", 3.51: "spaces", 7.0: "spaces"}], [18.0, {3.0: "once", 17.49: "multiply", 18.51: "multiply"}],
 				[163.2, {166.8: "added", 163.09: "convert", 163.31: "convert"}]]:
 			for value: float in question[1]:
 				var time := GameClock.elapsed_days
@@ -77,11 +105,13 @@ func test_mistakes_and_retries() -> String:
 					return "Wrong hint or cost for " + str(value)
 			if not farm.side_answer(ID, question[0]).ok or farm.side_state[ID].found:
 				return "The correction failed."
+			if question[0] == 3.0 and not _lay(farm):
+				return "Could not measure Juniper."
 		return "")
 
 func test_save_and_old_book() -> String:
 	return keys._solo(func(farm: Node) -> String:
-		if not _compare(farm) or not farm.side_answer(ID, 6.0).ok or farm.side_answer(ID, 3.0).ok:
+		if not _compare(farm) or not farm.side_answer(ID, 3.0).ok or not _lay(farm) or farm.side_answer(ID, 3.0).ok:
 			return "No mistake to save."
 		var save := Offers.new()._saved(farm)
 		var row: Dictionary = farm.side_state[ID]
@@ -101,9 +131,11 @@ func test_guest_at_each_step() -> String:
 		farm.side_quests()
 		var who: String = net._id(guest)
 		keys._home(farm, who)
-		if farm.side_answer(ID, 6.0, who).ok or farm.side_choose(ID, "give", who).ok:
+		if farm.side_answer(ID, 3.0, who).ok or farm.side_choose(ID, "give", who).ok:
 			return "Skipped ahead."
-		for cmd: Array in [[&"side_step", "talk", "asked"], [&"side_step", "open", "looked"], [&"side_answer", 6.0, "counted"],
+		for cmd: Array in [[&"side_step", "talk", "asked"], [&"side_step", "open", "looked"], [&"side_answer", 3.0, "worn"],
+				[&"side_read", 1, "worn"], [&"side_read", 2, "worn"], [&"side_read", 3, "worn"],
+				[&"side_read", 4, "worn"], [&"side_read", 5, "worn"], [&"side_read", 6, "counted"],
 				[&"side_answer", 18.0, "sum"], [&"side_answer", 163.2, "height"], [&"side_choose", "give", "kept"]]:
 			var before: Dictionary = farm.side_state[ID].duplicate()
 			farm._walkers().in_area.erase(who)
@@ -334,12 +366,12 @@ func _visit(scene: WalkAreaScene, ruler_first: bool) -> String:
 		return "The clock trip hid the ruler."
 	var answer := SideCase.words("answer")
 	var clear := SideCase.words("clear")
-	var buttons := [RulerQuest.line("compare"), "5", answer, clear, "6", answer, "3", answer, clear, "1", "8", answer,
+	var buttons := [RulerQuest.line("compare"), "5", answer, clear, "3", answer, "lay", "lay", "lay", "lay", "lay", "lay", "3", answer, clear, "1", "8", answer,
 		"0", answer, clear, "1", "6", "3", ".", "2", answer, RulerQuest.line("hang")]
 	for i: int in buttons.size():
 		if page._scroll.get_v_scroll_bar().visible:
 			return "The page scrolls before " + buttons[i]
-		if buttons[i] == clear or i == 0 or i == buttons.size() - 1:
+		if buttons[i] in [clear, "lay"] or i == 0 or i == buttons.size() - 1:
 			var why := await keys._fits(page)
 			if why != "":
 				return why
@@ -362,6 +394,11 @@ func _visit(scene: WalkAreaScene, ruler_first: bool) -> String:
 				await keys._frames()
 			if not page.comparison.visible:
 				return "Touch did not open the comparison."
+			continue
+		if buttons[i] == "lay":
+			var laid := await Hands.finish(page)
+			if laid != "":
+				return laid
 			continue
 		var issue := await keys._use_button(page, buttons[i], ["keys", "mouse", "pad"][i % 3])
 		if issue != "":
