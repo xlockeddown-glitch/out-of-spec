@@ -141,6 +141,8 @@ func _update_verb_prompt(pick: Clickable) -> void:
 	if pick == null or get_viewport().get_camera_3d() == null or not _can_prompt(pick):
 		_verb_prompt.clear()
 		return
+	# Only the instrument room's own sign stands where its prompt goes. A person keeps their name.
+	_verb_prompt.label_camera = camera if pick == lab_click else null
 	_verb_prompt.point_at(_pad_pointer.screen_point(pick), pick.verb)
 
 
@@ -546,7 +548,6 @@ func _build_hud() -> void:
 		_pad_pointer.name = "DomePadPointer"
 		add_child(_pad_pointer)
 		_verb_prompt = VerbPrompt.new()
-		_verb_prompt.label_camera = camera
 		_verb_prompt.floor_px = -_hint.offset_top
 		# Two lines of larger words reach higher.
 		_hint.resized.connect(func() -> void: _verb_prompt.floor_px = maxf(-_hint.offset_top, _hint.size.y) if PhoneZoom.is_small() else -_hint.offset_top)

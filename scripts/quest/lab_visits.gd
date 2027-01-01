@@ -95,6 +95,7 @@ static func dawn(farm: Node, day: int) -> void:
 	if farm.lab_visits.is_empty():
 		farm.lab_visits = begin(maxi(int(farm.master_audit.get("passed_day", day)) + int(num("FIRST_AFTER")), 1))
 	var state: Dictionary = farm.lab_visits
+	state.next = mini(state.next, day + int(num("EVERY_DAYS")))  # No save may put the next request out of reach.
 	if not state.open.is_empty() or day < state.next:
 		return
 	var row: Dictionary = _next_place(farm)
@@ -531,6 +532,6 @@ static func problem(raw: Variant) -> String:
 			return BAD
 	var last: Dictionary = raw.last
 	if not last.is_empty() and (last.size() != LAST_KEYS.size() or not last.has_all(LAST_KEYS) or not last.place is String or place(last.place).is_empty() or not _whole(last.n, 1) or last.n > raw.n \
-			or not _whole(last.day, 1) or not _whole(last.paid, 0) or not _whole(last.xp, 0) or not _marks_ok(last.marks, true) or not _pair_ok(last.pair, true)):
+			or not _whole(last.day, 1) or last.day > raw.next or not _whole(last.paid, 0) or not _whole(last.xp, 0) or not _marks_ok(last.marks, true) or not _pair_ok(last.pair, true)):
 		return BAD
 	return ""

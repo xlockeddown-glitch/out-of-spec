@@ -324,6 +324,18 @@ func test_an_open_visit_survives_a_save_and_a_bad_one_is_turned_away() -> String
 			bad.call(raw)
 			if LabVisits.problem(raw) == "":
 				return "This must not load: %s" % raw
+		var far: Dictionary = farm.lab_visits.duplicate(true)
+		far.last = { "place": far.open.place, "n": 1, "day": far.next, "marks": ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"], "pair": "none", "paid": 240, "xp": 0 }
+		if LabVisits.problem(far) != "":
+			return "This must load: %s" % far
+		far.last.day = far.next + 1
+		if LabVisits.problem(far) == "":
+			return "A visit signed after the next one is due must not load."
+		farm.lab_visits = LabVisits.begin(100000)
+		LabVisits.dawn(farm, 40)
+		LabVisits.dawn(farm, 50)
+		if LabVisits.open_visit(farm).is_empty():
+			return "A request in the far future never comes: %s" % farm.lab_visits
 		return "")
 
 
