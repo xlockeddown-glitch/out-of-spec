@@ -211,6 +211,7 @@ func test_an_old_farm_that_built_there_gets_it_all_back() -> String:
 	farm.build_registry()
 	farm.set_world_seed(510)
 	(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+	RiverSave.settle(farm)  # what any new farm moves goes first, so only what is built here counts
 	var hole: Vector2i = Terrain.cell_at(BurrowCase.DOOR_AT)
 	var fence: Vector2i = Terrain.cell_at(BurrowCase.CENTER)
 	var wall: Vector2i = Terrain.cell_at(ON_PATH)
