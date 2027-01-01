@@ -4392,3 +4392,11 @@ The chapter quests, the pumps, the well, the marmalade table and the turning pie
 - **Lin pays half as much again as her normal price** for each thing, right away. There is no extra prize for filling the basket, and nothing is lost when the time runs out.
 - **The host decides.** A press names the list, the line and what the player saw, so a late or second press takes and pays nothing.
 - Crops in the basket count as sold in spec and give the same XP as at Lin's. The basket is not a board job and does not count as one.
+
+## 2027-01-01 - The last chapter at 56, and bought goods count half (slice 1230)
+
+Ryan's two answers from the late-game study.
+
+- **The Larder opens at lab level 56**, not 60: about day 100 of the model farm instead of day 120. The row moved up in `lab_gates` (`data/skills.json`), and the quest, the chapter and the phone's "next at the lab" line follow it. The reward stays the same. A farm already between 56 and 60 gets Odalys's call the next time the quests are checked.
+- **A purchase earns half its Trading XP.** `xp_buy_share` in `data/trade_rates.json` is 0.5 [PLACEHOLDER]. A sale or a swap earns all of it, because the player gives up goods of their own. The XP of a deal in `data/skills.json` is unchanged, and so is every price. Trading XP already earned stays.
+- Nothing new is saved or sent. The host counts the XP.

@@ -257,10 +257,10 @@ func _finish_gossamer(farm: GameStateScript, commands: Node) -> String:
 
 
 func test_the_larder_can_be_finished() -> String:
-	return _with_farm(60, func(farm: GameStateScript, commands: Node) -> String:
+	return _with_farm(56, func(farm: GameStateScript, commands: Node) -> String:
 		farm.update_quests()
 		if not farm.quest_state.has("larder"):
-			return "The Larder must be offered at lab level 60."
+			return "The Larder must be offered at lab level 56."
 		if commands.execute(HOST, BUY, [SPINNER]) != "":
 			return "Kestrel must sell the Silk-Spinner."
 		var problem: String = _spin(farm, commands, SPINNER, GameState.LARDER_COLONY_SIZE)

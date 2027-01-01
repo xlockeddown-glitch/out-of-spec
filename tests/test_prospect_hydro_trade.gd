@@ -180,7 +180,7 @@ func test_trader_data_cannot_loop_credits_or_xp() -> String:
 
 func test_split_and_bulk_trades_pay_the_same_with_skill_bonuses() -> String:
 	var problems: Array[String] = []
-	for row: Array in [["sell_greens", "sell", 21], ["buy_stone", "buy", 33], ["barter_ore_ice", "barter", 83]]:
+	for row: Array in [["sell_greens", "sell", 21], ["buy_stone", "buy", 16], ["barter_ore_ice", "barter", 83]]:
 		for split: Array in [[8], [2, 1, 5], [1, 1, 1, 1, 1, 1, 1, 1]]:
 			var farm := _farm()
 			_level(farm, "trading", 16)
@@ -196,6 +196,29 @@ func test_split_and_bulk_trades_pay_the_same_with_skill_bonuses() -> String:
 			if gained != int(row[2]) or TradeRules.traded_today(farm, ME, row[0], 3) != split.size():
 				problems.append("%s split %s paid %d XP or counted the wrong number of trades." % [row[0], split, gained])
 			farm.free()
+	return "\n".join(problems)
+
+
+## Every line's first ten units of the day: a sale or a swap pays the deal's XP, a purchase half of it.
+func test_bought_goods_count_half_for_trading() -> String:
+	var problems: Array[String] = []
+	var kinds: Dictionary = {}
+	for line: Dictionary in DataManager.get_records(&"trade_rates", "lines"):
+		var farm := _farm()
+		_level(farm, "trading", 99)
+		farm.credits = 100000
+		if line.kind != "buy":
+			TradeRules._add(farm, line.good, 10)
+		var before := farm.skill_xp("trading", ME)
+		var refusal := TradeRules.execute(farm, line.id, line.kind, 10, ME, 3)
+		var full := _xp(line.source)
+		var want: int = floori(full * 0.5) if line.kind == "buy" else full
+		if refusal != "" or farm.skill_xp("trading", ME) - before != want:
+			problems.append("Ten units of %s paid %d XP, not %d. %s" % [line.id, farm.skill_xp("trading", ME) - before, want, refusal])
+		kinds[line.kind] = true
+		farm.free()
+	if kinds.size() != 3:
+		problems.append("The lines should cover buying, selling and swapping.")
 	return "\n".join(problems)
 
 

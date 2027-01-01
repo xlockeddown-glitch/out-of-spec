@@ -278,7 +278,7 @@ Built mostly from things that exist or are already designed in `docs/design/equi
 | 52 | The master audit can be asked for | Trusted, 3 clean audits in a row | built (two-morning audit, Jig-3 beat, lab quest + bench button) |
 | 56 | The intrinsic silk standard contract | master audit passed | built (lab quest + conservatory chain root) |
 | 58 | Fourth robot, and any after it | | built |
-| 60 | The Larder (design proposal: `docs/design/larder.md`) | | NEW |
+| 60 | The Larder (design: `docs/design/larder.md`). **Opens at 56 since slice 1230** | | NEW |
 | 65 | Job board shows 5 jobs | | NEW |
 | 92 | A plaque for the wall: "HALFWAY THERE" | | built (cosmetic) |
 | 99 | Gold border on every certificate the lab prints; Odalys sends her mug | | built (cosmetic) |

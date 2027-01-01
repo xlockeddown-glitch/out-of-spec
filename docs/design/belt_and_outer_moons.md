@@ -14,7 +14,7 @@ Markers, as in `zones.md`, `biomes.md` and `larder.md`:
 Rules this doc keeps:
 
 - **A zone is somewhere to go, never somewhere you must go.** Nothing a story beat needs lives here.
-- **No story beat above lab level 60.** The belt (70 to 85) and the outer moons (85 to 99) are for repeatable work, prestige and cosmetics. The Larder at level 60 is the last beat.
+- **No story beat above lab level 60.** The belt (70 to 85) and the outer moons (85 to 99) are for repeatable work, prestige and cosmetics. The Larder at level 56 is the last beat (moved from 60 on 2027-01-01).
 - **The metrology stays honest.** A hazard can knock an instrument out of tolerance. It never changes a reading after the fact. You find out at the bench, as found.
 - **No death.** A bad day costs time, items and wear (`zones.md` §5).
 - **Gates warn, they do not wall,** except the deep depths and the permit (`zones.md` §7.2).
