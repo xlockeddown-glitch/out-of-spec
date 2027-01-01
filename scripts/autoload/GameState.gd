@@ -671,7 +671,7 @@ var _npc_detour_dirty: bool = true
 var _npc_detour_key: Array = []
 var _npc_detour_revision: int = 0
 const NPC_SCAN_S: float = 0.1
-## Daily belt finds, shared by every traveller.
+## Daily belt finds, shared by every traveller: the claims' samples and the lumps drifting round the outpost (DriftFinds).
 var belt_finds_taken: Dictionary = {}
 ## Moon depth finds taken today (MoonDepth): { "day", "ids" }. Pruned to today on save and load;
 ## host-run, synced via moon_finds_changed.
@@ -22138,6 +22138,11 @@ func meet_moon_animal(id: String, layout_day: int, turn: int, answer: int, playe
 	if not reply.good:
 		return reply.line
 	return _finish_meeting({"id": id, "kind": id, "gift": MoonMeetings.gift(world_seed, id, layout_day)}, reply.line, who)
+
+
+## One of today's dusty lumps at an outpost (DriftFinds). "" when it is theirs.
+func grab_drifter(id: String, layout_day: int, player_id: String = "") -> String:
+	return DriftFinds.take(self, id, layout_day, _player(player_id))
 
 
 ## Writes the meeting down, with something for whoever is first there today. Says `line`, or why there is no room.
