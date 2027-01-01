@@ -69,7 +69,7 @@
         {"id": "asleep", "seconds": [4.4, 5.6], "line": "It fell asleep on the way down, and the landing woke it up."},
         {"id": "feint", "seconds": [3.0, 4.4], "line": "The first time it only pretended to jump, and you didn't fall for it."}
       ]},
-    "snow_weasel": {"name": "Snow weasel", "verb": "Watch it dig",
+    "snow_weasel": {"name": "Snow weasel", "sign": "SNOW WEASEL", "verb": "Watch it dig",
       "ready": "Watch the moving snow. The weasel is under it.",
       "choose": "Which hole is it in?",
       "look": "Look in this hole",

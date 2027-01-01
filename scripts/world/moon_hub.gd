@@ -307,8 +307,8 @@ const Rail := preload("res://scripts/world/suit_rail.gd")
 const Sewing := preload("res://scripts/ui/suit_sewing.gd")
 var rail: Rail
 var patch_click: Clickable
-## Clear of the shop, the hatch and the shelter, and of the ways between them.
-const WEASEL_AT := Vector3(15.6, 0.0, -5.4)
+## On the open ground a short walk from where one arrives, out of reach of everything else that has a key.
+const WEASEL_AT := Vector3(-3.0, 0.0, 15.0)
 var weasel: SnowWeasel
 var sewing: Sewing
 
