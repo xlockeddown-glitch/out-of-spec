@@ -131,7 +131,7 @@
       {
         "person": "Odile",
         "gem": "tidestone",
-        "note": "I'd like to keep a sample at the lake hut. People bring me green stones all the time, and I want to show them how to compare the weights.",
+        "note": "I want a sample at the lake hut. People bring me green stones all the time, and I'd like to show them how heavy each kind is for its size.",
         "color": "green",
         "rough": "Rough green stone",
         "density": 285,
@@ -140,7 +140,7 @@
       {
         "person": "Merritt",
         "gem": "tidestone",
-        "note": "I'm taking a box of samples between floors for the school. I could use a heavier green sample for their balance lesson.",
+        "note": "I'm taking a box of samples between floors for the school. I could use a green stone that's heavy for its size for their balance lesson.",
         "color": "green",
         "rough": "Rough green stone",
         "density": 285,

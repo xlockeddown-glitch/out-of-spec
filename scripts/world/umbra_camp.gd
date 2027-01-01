@@ -22,7 +22,7 @@ const PEG_M: float = 6.2  # Each way, so the pegs stand just inside the circle.
 
 # The words move to data/umbra.json in slice 564.
 const DIG_REFUSAL: String = "The Society has asked for this ground. It's flat, and it faces the right way up."  # [PLACEHOLDER]
-const SETTLE_PHONE: String = "COLONY WORKS: The ground behind your radio mast is spoken for. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
+const SETTLE_PHONE: String = "COLONY WORKS: The ground behind your relay mast is spoken for. Holes there were filled in, and what you had built there is back in your stock."  # [PLACEHOLDER]
 const MAP_LABEL: String = "UMBRA SOCIETY"  # [PLACEHOLDER]
 const KEEP_CLEAR: String = "KEEP CLEAR"  # [PLACEHOLDER]
 

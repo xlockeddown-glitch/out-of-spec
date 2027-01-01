@@ -26,6 +26,7 @@ func _ready() -> void:
 		signpost.rotation_degrees = PITCH
 		signpost.outline_size = 9
 		add_child(signpost)
+		BoardWords.over([signpost])
 	board.text = "FIND THE\nFALSE WEIGHT"
 	GameState.false_weights_changed.connect(refresh)
 	GameState.loadouts_changed.connect(refresh)

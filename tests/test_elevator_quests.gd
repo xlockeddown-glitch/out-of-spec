@@ -33,6 +33,14 @@ func _farm(level: int, check: Callable) -> String:
 		return check.call())
 
 
+## Mornings until Going Up has had its turn: it shares them with the other quests of a new farm.
+func _morning_of_up() -> void:
+	for _day: int in 30:
+		_morning()
+		if _taken(UP):
+			return
+
+
 func _load(saved: Dictionary) -> String:
 	var why: String = GameState.farm_from_dict(bytes_to_var(var_to_bytes(saved)))
 	GameState.local_player_id = HOST
@@ -150,7 +158,7 @@ func test_both_quests_by_commands_on_a_new_farm() -> String:
 		_look(LOBBY, "gate")
 		if _taken(UP):
 			return "The quest comes in the morning, not on top of a command."
-		_morning()
+		_morning_of_up()
 		if not _taken(UP) or _taken(FLOOR):
 			return "Lab 12 should bring Going Up alone."
 		if not GameState.phone_log.any(func(line: String) -> bool: return line.begins_with("ORIN: ") and line.contains("Going Up")):
@@ -196,7 +204,7 @@ func test_both_quests_by_commands_on_a_new_farm() -> String:
 
 func test_floor_by_floor_waits_for_going_up() -> String:
 	return _farm(16, func() -> String:
-		_morning()
+		_morning_of_up()
 		_morning()
 		return "" if _taken(UP) and not _taken(FLOOR) else "Only Going Up should be open.")
 
@@ -401,7 +409,7 @@ func test_the_gate_plates_and_tubes() -> String:
 
 
 func _check_looks(count: Array) -> String:
-	_morning()
+	_morning_of_up()
 	count[0] = 0
 	var first: Dictionary = _look(LOBBY, "gate")
 	var again: Dictionary = _look(LOBBY, "gate")

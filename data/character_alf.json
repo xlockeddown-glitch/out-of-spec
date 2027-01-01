@@ -1,0 +1,166 @@
+{
+  "_note": "Character writing for Alf Tranter (slice 1081), one of the people met by chance on the far moons. Age: 68. What they say about each place is in data/far_talks.json.",
+  "id": "alf",
+  "name": "Alf Tranter",
+  "role": "Retired elevator operator",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "He has all day, and the ground is nice and level.",
+      "price_scale": 1.0,
+      "lines": [
+        "I don't have to be anywhere, and I'm walking there slowly.",
+        "These are good boots. I bought them the day I retired, and they've nearly worn in.",
+        "I turn around now and then to see how far I've come. It always looks farther from the other side.",
+        "I only ever saw the sky through the roof hatch at work. It's much bigger out here."
+      ],
+      "friend_lines": [
+        "Hello again! I was hoping it would be you. I've kept the better cup clean.",
+        "Walk with me for a bit, if you have time. I'm not fast, but I'm good company."
+      ]
+    },
+    "sunny": {
+      "label": "Sunny",
+      "icon": "!",
+      "reason": "His boots are dry and his knees don't hurt.",
+      "price_scale": 1.0,
+      "lines": [
+        "My knees don't hurt at all today! I went up a hill just because I could.",
+        "I did two thousand steps before breakfast. Then I had a big breakfast."
+      ],
+      "friend_lines": [
+        "I told my daughter that I've made a friend out here. She's very relieved.",
+        "What a fine day! It's the same as every other day here, but I slept well."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "sunny",
+      "chance": 12,
+      "strength": 20,
+      "reason": "His boots are dry and his knees don't hurt."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Stopped to talk to a man on a long walk."
+    },
+    {
+      "on": "choice",
+      "is": "ask_daughter",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about his daughter."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Did what they said they would."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "sunny",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody brought him something for the road."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A kind present, and he had a pocket for it."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "They make him hiccup, but it was a kind thought."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "Are you having a good walk?",
+      "replies": {
+        "steady": "Very good, thanks. I've stopped twice for tea, and I'm about to stop again."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_walk",
+      "text": "Why do you walk so far?",
+      "replies": {
+        "steady": "I went up and down in the same spot for forty-one years. I wanted to see what was next to it."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_daughter",
+      "text": "Is that your daughter's scarf?",
+      "replies": {
+        "steady": "It is! She knitted it for me so that she could find me in a crowd. There's no crowd here, but it's warm."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_favorite",
+      "text": "Which moon is the best one?",
+      "replies": {
+        "steady": "The one I'm on. I say that on all of them, and so far I've meant it every time."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "biscuit_reed"
+    ],
+    "disliked": [
+      "bubble_pods"
+    ],
+    "dishes": {
+      "liked": {
+        "trail_bar": "A bar for the road! I'll eat half now, and the other half when I've earned it.",
+        "turnip_soup": "Turnip soup! Our canteen served it every Tuesday for 41 years, and I never got tired of it."
+      },
+      "neutral": "A hot meal, all the way out here? Thank you. I'll find a nice rock to sit on.",
+      "disliked": {
+        "thin_air_broth": "Oh. There isn't very much to it, is there? I'll drink it, though. Thank you."
+      }
+    },
+    "replies": {
+      "liked": "Biscuit reed! That goes in the flask pocket. It's just the thing with tea.",
+      "neutral": "That's very good of you. I've got a pocket left that'll fit it.",
+      "disliked": "Bubble pods make me hiccup, and then I lose count of my steps. Thank you anyway."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I had what you gave me at the top of a hill. I picked a good hill for it.",
+    "gift_disliked": "I gave those to the people at the station. They don't count steps, so it's all right.",
+    "quest_done": "Well done! I knew you'd get there. You looked like somebody who would.",
+    "quest_declined": "You can't do everything. I've only just started doing anything.",
+    "quest_ignored": "I never heard back from you about that. I was out walking, so perhaps I missed you."
+  },
+  "quests": []
+}

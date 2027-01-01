@@ -45,7 +45,10 @@ func _sizes(scene: Node) -> Dictionary[String, Array]:
 	var found: Dictionary[String, Array] = {}
 	for node: Node in scene.find_children("*", "Control", true, false):
 		var it := node as Control
-		if it.is_in_group(PhoneZoom.OVER_WORLD):
+		if it is VerbPrompt:
+			# It follows a thing in the world, so only its own size is compared.
+			found[String(scene.get_path_to(it))] = [it.get_theme_font_size(&"font_size"), it.size.y]
+		elif it.is_in_group(PhoneZoom.OVER_WORLD):
 			found[String(scene.get_path_to(it))] = [it.get_theme_font_size(&"font_size"), it.offset_top, it.offset_bottom, it.grow_vertical]
 		elif it is FarmToolbar or it is NorthMark:
 			found[String(scene.get_path_to(it))] = [it.scale, it.size, it.is_in_group(ZoomLabel.COVER)]

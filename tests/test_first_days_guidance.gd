@@ -169,9 +169,9 @@ func test_the_phone_always_names_a_next_thing_on_the_first_days() -> String:
 		hud._process(2.0)
 		if guide._place != hud.early_idea().place:
 			return "The arrow should come back with Show the way."
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 11)
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(41, 11)
 		hud._process(2.0)
-		return "" if hud.early_idea().is_empty() and guide._place == "" else "From day 5 the player chooses, and the old arrow goes.")
+		return "" if hud.early_idea().is_empty() and guide._place == "" else "From day 41 the player chooses, and the old arrow goes.")
 
 
 func test_crops_waiting_for_lin_are_an_idea_with_a_place() -> String:

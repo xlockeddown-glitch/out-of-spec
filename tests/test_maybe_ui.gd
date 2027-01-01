@@ -510,7 +510,7 @@ func _notebook_units() -> void:
 	_open("machine")
 	var temp := MaybeCase.kinds_of(door, MaybeCase._find(door.tests, "door_temp"))
 	var width := MaybeCase.kinds_of(door, MaybeCase._find(door.tests, "door_width"))
-	for line: String in ["Door is at   12.0 °C", "Cut for   20.0 °C", "Difference   −8.0 °C", "Door width   1199.5 mm",
+	for line: String in ["Door is at   12.0 °C", "Drawing is for   20.0 °C", "Difference   −8.0 °C", "Door width   1199.5 mm",
 			"Frame opening   1200.0 mm", "Difference   −0.5 mm"]:
 		if not _shows(line):
 			_problems.append("Notebook is missing: " + line)

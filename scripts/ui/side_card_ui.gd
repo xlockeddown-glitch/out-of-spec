@@ -19,6 +19,8 @@ var _aside := false  # _again leaves this quest, so focus waits on Close instead
 var _number: LineEdit
 var _busy: bool = false
 var _hold_until: int = 0
+## Why the last answer was wrong, on the pages that show that at the top.
+var _reason: String = ""
 var _shown: Array = []
 var _notice: String = ""  # The card's own note, so a stale one can be dropped.
 var _said: Array = []  # The lines this page shows, as printed.
@@ -26,6 +28,7 @@ var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
 var _before: Control
 var _wide: bool
+var _day: int
 
 ## Only a guessed angle steps. The two observations never move.
 class Pictures extends Control:
@@ -188,7 +191,7 @@ func _ready() -> void:
 		paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_scroll.add_child(paper)
 		paper.add_child(ScopeTheme.label(_paper.text, ScopeTheme.CARD_INK, 24))
-		_close = _shell.close_key("Esc  Close", queue_free)
+		_close = _shell.close_key("Close", queue_free)
 		_stops.append(_close)
 		_close.grab_focus()
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
@@ -202,13 +205,21 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID]
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID] or TryoutCorner.PICTURES.has(quest)
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	if quest == TankQuest.ID:
 		column.add_child(preload("res://scripts/ui/tank_section.gd").new())
 	elif quest == Bed114Quest.ID:
 		column.add_child(preload("res://scripts/ui/drop_section.gd").new())
+	elif quest == BeanbagQuest.ID:
+		column.add_child(preload("res://scripts/ui/beanbag_section.gd").new())
+	elif quest == CloudQuest.ID:
+		column.add_child(preload("res://scripts/ui/cloud_section.gd").new())
+	elif quest == BlanketQuest.ID:
+		column.add_child(preload("res://scripts/ui/blanket_section.gd").new())
+	if TryoutCorner.PICTURES.has(quest):
+		column.add_child(load(TryoutCorner.PICTURES[quest]).new())
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
@@ -221,6 +232,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	GameSettings.bus().phone_changed.connect(_fit)
 	GameState.side_changed.connect(_refresh)
+	# Some pages have something new every day. A guest gets no day_started.
+	_day = GameClock.get_day_index()
+	GameClock.day_started.connect(_new_day.unbind(1))
+	GameClock.guest_time_shown.connect(_new_day)
 	# A neighbor's lot can clear while the card is open.
 	for change: Signal in [GameState.structures_changed, GameState.terrain_changed, GameState.stone_changed]:
 		change.connect(_refresh)
@@ -268,7 +283,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID, Bed114Quest.ID] else WIDE_ROOM):
+		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID] or TryoutCorner.PICTURES.has(quest) else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
@@ -308,6 +323,11 @@ func _process(delta: float) -> void:
 	_look = 0.0
 	_refresh()
 
+func _new_day() -> void:
+	if _day != GameClock.get_day_index():
+		_day = GameClock.get_day_index()
+		_refresh()
+
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	var card: Dictionary = describe.call(row.duplicate())
@@ -331,6 +351,12 @@ func _refresh() -> void:
 	elif _gauge:
 		_gauge.free()
 		_gauge = null
+	# A new reason stands at the top of Nettie's pages, so go up to it.
+	var reason: String = card.get("explanation", "") if TryoutCorner.PICTURES.has(quest) else ""
+	var go_up: bool = reason not in ["", _reason]
+	_reason = reason
+	if go_up:
+		_scroll.set_deferred("scroll_vertical", 0)
 	var choices: Dictionary = card.get("choices", {})
 	if card.get("core", false):
 		if _shown.is_empty():
@@ -373,7 +399,7 @@ func _refresh() -> void:
 	var same_page: bool = not _shown.is_empty() and _shown[0] == row.stage
 	var held: Control = get_viewport().gui_get_focus_owner() if same_page else null
 	var held_text: String = (held as Button).text if held is Button else ""
-	var held_scroll: int = _scroll.scroll_vertical
+	var held_scroll: int = 0 if go_up else _scroll.scroll_vertical
 	if not _shown.is_empty():
 		# A friend can advance the card while our last hint is still visible.
 		if _shown[0] != row.stage:

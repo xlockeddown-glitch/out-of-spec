@@ -27,6 +27,9 @@ const ALSO: Dictionary[String, String] = {
 	"a_lamp_for_one_pea": "main_farm ui/groundfall_ui moon_hub pea_lamp",
 	"nana_was_not_speeding": "main_farm ui/rover_dial",
 	"thank_you_bed_114": "ui/groundfall_ui drop_pole",
+	"nearest_the_peg": "ui/groundfall_ui beanbag_court",
+	"posy_waved_at_a_cloud": "ui/groundfall_ui distance_stick",
+	"room_for_everyone": "ui/groundfall_ui supper_blanket",
 	"the_tank_that_wasnt_leaking": "ui/groundfall_ui camp_tank",
 	"the_soup_is_never_hot": "quiet_house_room",
 	"wendells_ruler": "b_shift_room quest/frostline_clock_quest quest/bridge_case",
@@ -38,6 +41,7 @@ const ALSO: Dictionary[String, String] = {
 	"gus_learns_to_wait": "circus_tank_room gus_watch cut_watch",
 	"fifteen_swings": "circus_tank_room lantern_watch rope_cut_watch",
 	"opening_night": "circus_opening plank_watch catch_watch",
+	"how_many_beetles": "tryout_corner_props brush_beetles quest/tryout_corner",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -77,6 +81,11 @@ const BUILT: Dictionary[String, Array] = {
 	"a_lamp_for_one_pea": [["end_%s", "choose", ["dot", "clover", "sunday"]], ["%s", "card", ["dot", "clover", "sunday"]]],
 	"nana_was_not_speeding": [["end_%s", "card", ["dial", "card", "frame"]], ["%s", "card", ["dial", "card", "frame"]]],
 	"thank_you_bed_114": [["end_%s", "card", ["sheets", "all", "whose"]], ["%s", "card", ["sheets", "all", "whose"]]],
+	"room_for_everyone": [["end_%s", "_end", ["names", "thanks"]], ["tag_%s", "_refresh", ["names", "thanks", "seat"]], ["%s", "card", ["names", "thanks", "seat"]],
+		["%s_stay", "by_quade", ["sewed", "took", "end_seat", "socks"]], ["%s_down", "by_quade", ["sewed", "took", "end_seat", "socks"]]],
+	"posy_waved_at_a_cloud": [["end_%s", "card", ["keep", "trade", "invite"]], ["%s", "card", ["keep", "trade", "invite"]]],
+	"nearest_the_peg": [["end_%s", "card_of", ["edge", "middle"]], ["%s", "card_of", ["edge", "middle"]], ["sign_%s", "card_of", ["edge", "middle"]],
+		["lay_%s", "card_of", ["ferro_edge", "ferro_middle", "dov_edge", "dov_middle"]], ["read_%s", "judge", ["ferro_edge", "ferro_middle", "dov_edge", "dov_middle"]]],
 	"the_tank_that_wasnt_leaking": [["end_%s", "card", ["leave", "paint", "badge"]], ["%s", "card", ["leave", "paint", "badge"]]],
 	"the_soup_is_never_hot": [["end_%s", "card", ["sorry", "more", "note"]],
 		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
@@ -102,6 +111,9 @@ const BUILT: Dictionary[String, Array] = {
 		["sign_%s", "_sign", ["three", "two", "line"]], ["job_%s", "job", ["three", "two", "line"]],
 		["why_pick_%d", "card", [0, 1, 2]], ["wave_%d", "_comment", [1, 2, 3, 4]]],
 	"opening_night": [["asked_wrong_%d", "_hint", [1, 2, 3]], ["bar_wrong_%d", "_hint", [1, 2, 3]], ["right_%s", "judge", ["asked", "bar"]]],
+	"how_many_beetles": [["mark_wrong_%d", "judge", [1, 2]], ["mark_pick_%d", "card", [0, 1, 2]], ["%s", "card", ["sweep", "plazas", "rest"]],
+		["end_%s", "choose", ["sweep", "plazas", "rest"]], ["full_%s", "_catch", ["first", "second"]],
+		["%s", "hint", ["wrong_met", "wrong_sum", "wrong_one_dot", "wrong_three_dots", "wrong_twice", "wrong_part"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

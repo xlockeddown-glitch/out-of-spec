@@ -268,13 +268,15 @@ func _draw_dial() -> void:
 	_dial.draw_circle(center, radius + 4, INK, true, -1, true)
 	_dial.draw_circle(center, radius, HONEY, true, -1, true)
 	_dial.draw_circle(center, radius - 8, _card_color, true, -1, true)
+	var font_size: int = PhoneZoom.drawn(_dial, 20)
+	var grown: float = font_size / 20.0
 	for i: int in 21:
 		var hrc := lerpf(_book.reading_min_tenths, _book.reading_max_tenths, i / 20.0) / 10.0
 		var ray := Vector2.UP.rotated(-_angle(hrc))
 		_dial.draw_line(center + ray * (radius - 37), center + ray * (radius - (50 if i % 4 == 0 else 44)), INK, 3, true)
 		if i % 4 == 0:
-			var at := center + ray * (radius - 23) + Vector2(-22, 7)
-			_dial.draw_string(font, at, SP811.integer(roundi(hrc)), HORIZONTAL_ALIGNMENT_CENTER, 44, 20, INK)
+			var at := center + ray * (radius - 23) + Vector2(-22, 7) * grown
+			_dial.draw_string(font, at, SP811.integer(roundi(hrc)), HORIZONTAL_ALIGNMENT_CENTER, 44.0 * grown, font_size, INK)
 	if not _check and _tool != 0:
 		var band: Array = _book.kinds[_kind].band_hrc
 		var start := -PI / 2 - _angle(band[0])
@@ -287,7 +289,7 @@ func _draw_dial() -> void:
 	var words := "HRC"
 	if _stage == Stage.DONE or (_check and _check_reading != 0.0):
 		words = "%s HRC" % SP811.number(_check_reading if _check else _target, 1)
-	_dial.draw_string(font, center + Vector2(-70, radius * 0.62), words, HORIZONTAL_ALIGNMENT_CENTER, 140, 23, INK)
+	_dial.draw_string(font, center + Vector2(-70, radius * 0.62), words, HORIZONTAL_ALIGNMENT_CENTER, 140, PhoneZoom.drawn(_dial, 23), INK)
 
 
 func _fallback() -> Control:

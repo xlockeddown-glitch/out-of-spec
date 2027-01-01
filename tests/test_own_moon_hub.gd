@@ -235,7 +235,7 @@ func _skin_problem(rock: String, arrays: Array) -> String:
 			if absi(colors[i].r8 - tint.r8) > 1 or absi(colors[i].g8 - tint.g8) > 1 or absi(colors[i].b8 - tint.b8) > 1 or colors[i].a8 != 255:
 				return "Hollow at %s is %s, expected %s." % [p, colors[i], tint]
 			tinted += 1
-	if walked < 1500 or rim < 30 or levels.size() != 6 or tinted == 0:
+	if walked < 1500 or rim < 30 or levels.size() != 7 or tinted == 0:
 		return "%d on top, %d at rim, %s level spots, %d hollow samples." % [walked, rim, levels.keys(), tinted]
 	return _seam_problem(HALF[rock], points, indices)
 
@@ -472,6 +472,7 @@ func test_the_console_flies_home_and_the_name_is_on_the_screen() -> String:
 
 
 ## Everything stands on this moon's own ground, and nothing one could trip over but the ship and the console.
+## Whoever drops in (slice 1081) is as solid as their things.
 func test_nothing_floats_and_only_two_things_are_solid() -> String:
 	for rock: String in OwnMoon.rocks():
 		var problem: String = await _on(SIGNED.merged({ "rock": rock }, true), func(hub: OwnMoonHub) -> String:
@@ -484,7 +485,8 @@ func test_nothing_floats_and_only_two_things_are_solid() -> String:
 			if not is_equal_approx(hub.flag.position.y, hub._spots()["Flag"].y):
 				return "The flag stands on it."
 			for body: Node in hub.find_children("*", "StaticBody3D", true, false):
-				if body.name != "Ground" and not hub.shuttle.is_ancestor_of(body) and not hub.get_node("ConsoleDesk").is_ancestor_of(body):
+				if body.name != "Ground" and not hub.shuttle.is_ancestor_of(body) and not hub.get_node("ConsoleDesk").is_ancestor_of(body) \
+						and not (hub.chance_person != null and hub.chance_person.is_ancestor_of(body)):
 					return "%s is solid." % hub.get_path_to(body)
 			return "")
 		if problem != "":

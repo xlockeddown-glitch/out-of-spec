@@ -86,6 +86,9 @@ const MARKS: Dictionary[String, String] = {
 	"economy/shuttle/terminal_exp_book": "%s",
 	"economy/shuttle/belt_claim_title": "%s %s",
 	"economy/shuttle/belt_claim_reward": "%s",
+	"economy/shuttle/belt_claim_hold": "%s",
+	"economy/shuttle/belt_claim_controls": "%s %s",
+	"economy/shuttle/belt_claim_controls_pad": "%s %s %s",
 	"economy/shuttle/belt_deep_level": "%s",
 	"economy/shuttle/belt_board_return": "%s %s",
 	"economy/shuttle/belt_gear_hint": "%s %s %s",
@@ -93,8 +96,10 @@ const MARKS: Dictionary[String, String] = {
 	"economy/shuttle/belt_weigh_ok": "%s",
 	"economy/shuttle/belt_float_hint": "%s",
 	"economy/shuttle/belt_debris_hit": "%s",
+	"economy/shuttle/belt_air_out": "%s",
 	"economy/shuttle/belt_station_hint": "%s %s",
 	"economy/shuttle/belt_station_short": "%s %s",
+	"economy/shuttle/moon_cold_out": "%s",
 	"economy/shuttle/moon_shelter_reading": "%s %%",
 	"economy/shuttle/moon_depth_title": "%s %s %s",
 	"economy/shuttle/moon_find_reward": "%s",
@@ -356,6 +361,9 @@ func _texts() -> Dictionary[String, String]:
 	var out: Dictionary[String, String] = {}
 	for file: String in FILES:
 		_walk(_raw(file), file, out)
+	for path: String in out.keys():
+		if path.begins_with("quest_places/waits/"):  # rules for the code, not words for the player
+			out.erase(path)
 	return out
 
 
