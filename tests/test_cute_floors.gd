@@ -270,7 +270,7 @@ WonkyColony/Scale A8,0 3.5 0.011719 37 y-135 | @ 3.5 0.811719 37 Box 0.8 1.6 0.6
 WonkyColony/Door A8,0 1 -0.130859 -40.5 y-135 | @ 1 0.989141 -40.5 Box 1.96 2.24 1.68
 WonkyColony/WalkIn A8,0 28.6 0 12.4 | @ 28.6 0.95 12.4 Box 1.4 1.9 1.2
 WonkyColony/OnBehalf/Dot A8,0 0 0 0 | @ 0 0.95 0 Box 1.4 1.9 1.2
-HonestyTin A8,0 10.25 0 -7.5 y-135 | @ 10.25 0.375 -7.5 Box 0.5 0.75 0.5
+HonestyTin A8,0 10.75 0 -8 y-135 | @ 10.75 0.375 -8 Box 0.5 0.75 0.5
 IceRampPad A0,2 -12 0 -74.5 | @ -12 1.5 -74.5 Box 5 3 3
 CanyonRoad/SlotCanyon/@StaticBody3D@ S1,0 0 0 0 | @ 0 0 0 Faces 4.611023 2.352393 4.753537
 CanyonRoadPad A0,2 76 0 17.5 | @ 76 1.5 17.5 Box 5 3 3

@@ -105,11 +105,16 @@ static var _made_occupied: Dictionary[Vector2i, Array] = {}
 
 ## The shared drawn-path check (DrawnPaths, slice 364), plus every pad and target floor.
 static func on_drawn_path(at: Vector2, margin: float) -> bool:
+	return DrawnPaths.on_drawn_path(at, margin) or _on_path(at, margin, true)
+
+
+## The same for whatever is dealt over the farm. See DrawnPaths.dealt_inset.
+static func on_dealt_path(at: Vector2, margin: float) -> bool:
 	return _on_path(at, margin, true)
 
 
 static func _on_path(at: Vector2, margin: float, walks: bool) -> bool:
-	if (DrawnPaths.inset_at(at) if walks else DrawnPaths.road_inset(at)) > -margin:
+	if DrawnPaths.dealt_inset(at, walks) > -margin:
 		return true
 	if _pads.is_empty():
 		_pads = RoadSurface.pad_rects()
@@ -236,7 +241,7 @@ func _try_piece(biome: StringName, at: Vector2, model: String, r: float, yaw: fl
 		var gap := GAP if i < start else 0.04
 		if at.distance_to(other.at) < r + float(other.radius) + gap:
 			return false
-	if on_drawn_path(at, r + (2.5 if site != "" else 0.82)):
+	if on_dealt_path(at, r + (2.5 if site != "" else 0.82)):
 		return false
 	# A spoke wins within its reach on its side of the nearest-centre
 	# bisector. Check the full disc, including between the slope samples.

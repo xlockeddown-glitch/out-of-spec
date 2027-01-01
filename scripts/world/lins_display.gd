@@ -43,7 +43,7 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 		var cell := Terrain.cell_at(at)
 		if cell in ground.dressing or not ground.is_free(at, RADIUS_M, {cell: true}) or not Forage._free(at, ground, [], []):
 			continue
-		if BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, RADIUS_M):
+		if BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_dealt_path(at, RADIUS_M):
 			continue
 		if taken.any(func(p: Vector2) -> bool: return p.distance_to(at) <= 4) or not clear_lane(at):
 			continue

@@ -65,7 +65,7 @@ static func _walkable(world: int) -> Array[Vector2]:
 		var cell := Terrain.cell_at(at)
 		if cell not in paths or cell in ground.dressing or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
 			continue
-		if GameState.Castles.by_sand(at) or GolfCart.SITE.has_point(cell) or DrawnPaths.on_drawn_path(at, 0.96):
+		if GameState.Castles.by_sand(at) or GolfCart.SITE.has_point(cell) or DrawnPaths.on_dealt_path(at, 0.96):
 			continue
 		if FarmEdges._cell_open(cell, kept) and ground.is_free(at, 0.96, {}) and RabbitCrossing.clear_route(at) and not AsteriskSays._traffic(at):
 			_base.append(at)

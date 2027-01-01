@@ -8,12 +8,13 @@ extends Inspectable
 
 const TABLE: StringName = &"honesty_tin"
 const BRAM: String = "bram"
-## The tin, by the bay's far corner where the farm camera sees it clear, off the bay's drive, every road and trail, the
-## autopilot's lanes round the stand and Bram's rounds. The sign stands 0.95 m from it (this offset is turned by the tin's yaw).
-const AT := Vector2(10.25, -7.5)
+## The tin, in the lane outside the field's fence, by the bay's far corner where the farm camera sees it clear,
+## off the bay's drive, every road and trail, the autopilot's lanes round the stand and Bram's rounds.
+## The sign stands 0.95 m from it (this offset is turned by the tin's yaw).
+const AT := Vector2(10.75, -8.0)
 const SIGN_AT := Vector3(0.672, 0.0, 0.672)
 ## The ground both stand on.
-const FOOTPRINT := Rect2(8.75, -8.60, 1.95, 1.6)
+const FOOTPRINT := Rect2(9.25, -9.10, 1.95, 1.6)
 ## This near his stop he is at his bay: a rover in the way moves him up to SIDE_MAX_M aside.
 const AT_BAY_M: float = NpcRounds.SIDE_MAX_M + 1.0
 const REFRESH_S: float = 1.0
@@ -150,7 +151,14 @@ func _ready() -> void:
 
 
 func refresh() -> void:
-	show_it(away(GameState.npc_pose(BRAM), GameState.npc_detour(BRAM)) and not _crowded)
+	show_it(away(GameState.npc_pose(BRAM), GameState.npc_detour(BRAM)) and not _crowded and not _overgrown())
+
+
+## An old farm can still have a crop from before the fence here. It stays until it is picked, so the tin waits.
+static func _overgrown() -> bool:
+	var size := Vector2.ONE * Terrain.CELL_M
+	return GameState.plantings.keys().any(func(cell: Vector3i) -> bool:
+		return cell.y == 0 and FOOTPRINT.intersects(Rect2(Vector2(cell.x, cell.z) * Terrain.CELL_M, size)))
 
 
 ## Where a player has built on this ground there is no room for the tin.

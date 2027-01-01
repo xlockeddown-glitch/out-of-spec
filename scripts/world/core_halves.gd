@@ -40,7 +40,7 @@ static func _banks_for(ground: FarmBorders.Taken) -> Array[Array]:
 			continue
 		var gap := BiomeData.road_gap(at)
 		var shaft := at.distance_to(mouth) <= 13
-		if (gap > 14 and not shaft) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, RADIUS_M):
+		if (gap > 14 and not shaft) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_dealt_path(at, RADIUS_M):
 			continue
 		# FarmSpots keeps these off lanes and finds. Here only standing things matter.
 		if ground.is_free(at, RADIUS_M, {}):

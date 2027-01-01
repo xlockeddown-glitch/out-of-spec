@@ -56,6 +56,11 @@ static var _step_list: Array[Dictionary] = []
 ## Each doorstep's place (x, z) and a bit more than its size, in _step_list's order.
 static var _step_reach := PackedVector3Array()
 static var _buckets: Dictionary[Vector2i, PackedInt32Array] = {}
+## The same drawing as it was by the first, smaller dome (FirstDome): [strokes, buckets, field, steps, step reach].
+## Only the day's dealing reads it, so that no find, stone or game on a saved farm shifts.
+static var _first: Array = []
+## Farther than this from the dome the two drawings are the same, FAR_M off any path included.
+const FIRST_NEAR_M: float = 24.0
 
 
 ## Forget everything when the layout table has been read again.
@@ -67,6 +72,7 @@ static func _sync() -> void:
 	_targets = _make_targets()
 	_protected.clear()
 	_buckets.clear()
+	_first.clear()
 	_field = null
 	_stone = null
 	_cuts = null
@@ -84,7 +90,7 @@ static func _pad_edge(id: String, out: Vector2, more: Dictionary = {}) -> Dictio
 	return _edge(LandmarkDressing.footprint(PathNetwork.node_at(id), Vector2.ONE * BiomeData.PAD_HALF_M), out).merged(more)
 
 
-static func _make_targets() -> Dictionary[String, Dictionary]:
+static func _make_targets(first: bool = false) -> Dictionary[String, Dictionary]:
 	var plot := LandmarkDressing.footprint(Vector2.ZERO, Vector2.ONE * BiomeData.PLOT_HALF_M)
 	var plot_m: float = BiomeData.PLOT_HALF_M
 	var board: Vector2 = PathNetwork.node_at("notice_board")
@@ -99,13 +105,16 @@ static func _make_targets() -> Dictionary[String, Dictionary]:
 	var ruin: Rect2 = LandmarkDressing.footprint(ColonyRuin.FOOTPRINT_AT, ColonyRuin.FOOTPRINT_HALF)
 	var to_aquifer: Vector2 = (PathNetwork.node_at("gate_northwest") - aquifer).normalized()
 	var diagonal: Vector2 = Vector2.ONE.normalized()
+	var wide: float = 1.0 if first else LabDome.SCALE
+	var dome: Rect2 = LandmarkDressing.footprint(FirstDome.CENTER, Vector2.ONE * FirstDome.R) if first \
+		else LandmarkDressing.footprint(LabDome.CENTER, Vector2.ONE * LabDome.R)
 	return {
 		"farm/gate_west": {"at": Vector2(-plot_m, -2.5), "out": Vector2.LEFT, "cut": plot},
 		"farm/gate_north": {"at": Vector2(9.4, -plot_m), "out": Vector2.UP, "cut": plot},
 		"farm/gate_south": {"at": Vector2(8.0, plot_m), "out": Vector2.DOWN, "cut": plot},
 		"farm/works_gate": {"at": Vector2(plot_m, -9.6), "out": Vector2.RIGHT, "cut": plot},
-		"cal_lab": {"at": FirstDome.DOOR, "out": diagonal, "half": 1.65, "tuck": 1.2,
-			"cut": LandmarkDressing.footprint(FirstDome.CENTER, Vector2.ONE * FirstDome.R), "round": true},
+		"cal_lab": {"at": FirstDome.DOOR if first else LandMeasure.AIRLOCK, "out": diagonal, "half": 1.65 * wide, "tuck": 1.2 * wide,
+			"cut": dome, "round": true},
 		"field_cal_pad": _pad_edge("field_cal_pad", Vector2.RIGHT, {
 			"lead": 3.0, "fork": ["gate_south", "lab_yard", 0, 25.2]}),
 		"notice_board": _edge(LandmarkDressing.footprint(board, Vector2(1.35, 0.25)), Vector2.DOWN).merged({
@@ -342,6 +351,55 @@ static func inset_at(at: Vector2) -> float:
 ## The one shared check: is `at` on the drawn path, or within `margin_m` of it?
 static func on_drawn_path(at: Vector2, margin_m: float = 0.0) -> bool:
 	return inset_at(at) > -margin_m
+
+
+## on_drawn_path for whatever is dealt or scattered over the farm. See dealt_inset.
+static func on_dealt_path(at: Vector2, margin_m: float = 0.0) -> bool:
+	return dealt_inset(at) > -margin_m
+
+
+## inset_at for whatever is dealt or scattered over the farm: by the lab it goes by the path as it was
+## drawn to the first dome's door. The real path only differs in front of the real door. That is road
+## ground, where nothing is dealt anyway.
+static func dealt_inset(at: Vector2, walks: bool = true) -> float:
+	if at.distance_to(LabDome.CENTER) > FIRST_NEAR_M:
+		return inset_at(at) if walks else road_inset(at)
+	field_image()
+	if _first.is_empty():
+		_bake_first()
+	_swap_first()
+	var inset: float = inset_at(at) if walks else road_inset(at)
+	_swap_first()
+	return inset
+
+
+static func _swap_first() -> void:
+	var now: Array = [_strokes, _buckets, _field, _step_list, _step_reach]
+	_strokes = _first[0]
+	_buckets = _first[1]
+	_field = _first[2]
+	_step_list = _first[3]
+	_step_reach = _first[4]
+	_first = now
+
+
+static func _bake_first() -> void:
+	var real: Array = [_targets, _drawn, _stone, _cuts]
+	var strokes_then: Array[Array] = []
+	var buckets_then: Dictionary[Vector2i, PackedInt32Array] = {}
+	var steps_then: Array[Dictionary] = []
+	_first = [strokes_then, buckets_then, null, steps_then, PackedVector3Array()]
+	_targets = _make_targets(true)
+	_drawn = []
+	for i: int in real[1].size():
+		_drawn.append(_make_line(i))
+	_swap_first()
+	_bake()
+	_swap_first()
+	_targets = real[0]
+	_drawn = real[1]
+	_stone = real[2]
+	_cuts = real[3]
 
 
 static func stroke_inset(at: Vector2, a: Vector2, b: Vector2, from: float, to: float) -> float:

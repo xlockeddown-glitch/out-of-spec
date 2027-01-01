@@ -132,7 +132,7 @@ static func _open(farm: Node, at: Vector2, paths: Dictionary, ground: FarmBorder
 	return cell in paths and cell not in _traffic and cell not in ground.dressing and not GolfCart.SITE.has_point(cell) \
 		and maxf(absf(at.x), absf(at.y)) > 9 and FarmBoulders.clear_of_rocks(at, farm.world_seed) == at \
 		and OldShapes.open(farm, at) and not BiomeData.on_road(at) and Terrain.water_depth_m(at, true) == 0 \
-		and ground.is_free(at, 0.96, {}) and not DrawnPaths.on_drawn_path(at, 0.95) \
+		and ground.is_free(at, 0.96, {}) and not DrawnPaths.on_dealt_path(at, 0.95) \
 		and not sites.any(func(p: Vector2) -> bool: return p.distance_squared_to(at) < 9.0)
 
 static func site(farm: Node, slot: int, day: int) -> Vector2:

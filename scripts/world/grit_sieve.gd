@@ -59,7 +59,7 @@ static func _survey(world: int, ground: FarmBorders.Taken) -> void:
 			continue
 		if at.distance_to(SurveyNails.POST) < 6 or at.distance_to(SurveyNails.BOARD) < 6 or CoffeeTruck.on_lane(cell):
 			continue
-		if BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, RADIUS_M):
+		if BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_dealt_path(at, RADIUS_M):
 			continue
 		if by_drain(at):
 			_banks.append(at)

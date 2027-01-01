@@ -241,7 +241,7 @@ static func _fits(at: Vector2, cells: Dictionary[Vector2i, bool], open: Dictiona
 			open[cell] = _cell_open(cell, kept)
 		if not open[cell]:
 			return false
-	return not (Terrain.is_deep(at, true) or PuckerLake.reserved(at, 1.0) or OuterFill.on_drawn_path(at, 0.7))
+	return not (Terrain.is_deep(at, true) or PuckerLake.reserved(at, 1.0) or OuterFill.on_dealt_path(at, 0.7))
 
 
 ## The boulders past the edge, all of them outside the land: `at`, `size` (half widths and height), `turn`, `tone`, `kind`, `shape`.

@@ -41,7 +41,7 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 		var at: Vector2 = WINDOWS[(roll + i) % WINDOWS.size()]
 		var cell := Terrain.cell_at(at)
 		if cell in paths and cell not in ground.dressing and cell not in _traffic and not FarmSpots.near(taken, at, 4) \
-				and not DrawnPaths.on_drawn_path(at, 0.96) and ground.is_free(at, 0.96, {}):
+				and not DrawnPaths.on_dealt_path(at, 0.96) and ground.is_free(at, 0.96, {}):
 			deck.append(at)
 	for at: Vector2 in FarmSpots.shuffled("trays", world, day):
 		if Terrain.cell_at(at) not in _traffic:

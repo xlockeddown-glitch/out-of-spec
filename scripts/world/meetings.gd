@@ -160,7 +160,7 @@ static func _homes(world_seed: int, day: int, finds: Array[Dictionary], ground: 
 				# Scatter margins apply to the home. Check actual footprints across the whole circle.
 				if not ground.is_free(at, CLEAR, {Terrain.cell_at(at): true}):
 					continue
-				if OuterFill.on_drawn_path(at, CLEAR) or BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + CLEAR:
+				if OuterFill.on_dealt_path(at, CLEAR) or BiomeData.road_gap(at) <= BiomeData.ROAD_HALF_M + CLEAR:
 					continue
 				if FarmBorders._cells(at, CLEAR, 0).keys().any(func(c: Vector2i) -> bool: return ground.dressing.has(c)):
 					continue

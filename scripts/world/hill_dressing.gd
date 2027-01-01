@@ -554,7 +554,7 @@ static func _plants_for(world_seed: int, natural_only := false) -> Array[Placed]
 			for z: int in range(first.y, last.y + 1):
 				if BiomeData.is_road_cell(Vector2i(x, z)):
 					on_road = true
-		if not on_road and not DrawnPaths.on_drawn_path(at, placed.half_m()):
+		if not on_road and not DrawnPaths.on_dealt_path(at, placed.half_m()):
 			kept.append(placed)
 	return kept
 

@@ -176,7 +176,7 @@ class Taken:
 		if Terrain._out(at, Terrain.WASH_AT, Terrain.WASH_RADII + Vector2.ONE * (reach + 0.5)) < 1.0 or Terrain.is_deep(at, true):
 			return false
 		if not far_from_paths.has(bucket):
-			far_from_paths[bucket] = not OuterFill.on_drawn_path((Vector2(bucket) + Vector2.ONE * 0.5) * 8.0, 8.0)
+			far_from_paths[bucket] = not OuterFill.on_dealt_path((Vector2(bucket) + Vector2.ONE * 0.5) * 8.0, 8.0)
 		return far_from_paths[bucket] or not OuterFill._on_path(at, reach + 0.6, not defer_walks)
 
 	## Whether it also stands clear of the stones laid before it.
@@ -301,8 +301,8 @@ static func layout(world_seed: int, clear: Dictionary[Vector2i, bool], outer: Ou
 			if taken.is_free(at, 1.3 * scale, cells):
 				var over: Vector2 = _over(at)
 				earth.append({"at": at, "turn": atan2(over.x, over.y) + 0.6 * (dice.randf() - 0.5), "scale": scale, "cells": cells.keys()})
-	laid = laid.filter(func(s: Dictionary) -> bool: return not DrawnPaths.on_drawn_path(s.at, 1.2 * s.size.x))
-	earth = earth.filter(func(d: Dictionary) -> bool: return not DrawnPaths.on_drawn_path(d.at, 1.3 * d.scale))
+	laid = laid.filter(func(s: Dictionary) -> bool: return not DrawnPaths.on_dealt_path(s.at, 1.2 * s.size.x))
+	earth = earth.filter(func(d: Dictionary) -> bool: return not DrawnPaths.on_dealt_path(d.at, 1.3 * d.scale))
 	return {"stones": laid, "drifts": earth}
 
 

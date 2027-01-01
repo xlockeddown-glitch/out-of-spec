@@ -110,7 +110,7 @@ static func _work_out(world_seed: int, raw: bool) -> Array[Dictionary]:
 			var prop: Dictionary = _cell_prop(world_seed, Vector2i(x, z), roll, packed, weights, blocked, packed_blocked, raw)
 			if not prop.is_empty():
 				var size: Vector3 = prop.size
-				if raw or not DrawnPaths.on_drawn_path(prop.at, Vector2(size.x, size.z).length() * 0.5):
+				if raw or not DrawnPaths.on_dealt_path(prop.at, Vector2(size.x, size.z).length() * 0.5):
 					out.append(prop)
 	return out
 

@@ -32,7 +32,7 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	var farther: Array[Vector2] = []
 	for at: Vector2 in FarmSpots.shuffled("radio", world, day):
 		if Terrain.cell_at(at) not in _traffic:
-			(verge if DrawnPaths.on_drawn_path(at, 7) else farther).append(at)
+			(verge if DrawnPaths.on_dealt_path(at, 7) else farther).append(at)
 	_spots = FarmSpots.deal(&"radio", world, day, verge + farther, COUNT * 3, 8)
 	_spots.make_read_only()
 	_key = [world, day]

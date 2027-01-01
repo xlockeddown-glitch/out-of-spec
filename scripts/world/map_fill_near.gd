@@ -182,7 +182,7 @@ static func _index_plazas() -> void:
 
 ## Distance to the paths, plazas and doorsteps as the cute look draws them (up to 8 m).
 static func path_gap(at: Vector2) -> float:
-	return -DrawnPaths.inset_at(at)
+	return -DrawnPaths.dealt_inset(at)
 
 
 static func _pad(at: Vector2, half: Vector2) -> void:

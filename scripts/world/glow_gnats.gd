@@ -122,7 +122,7 @@ static func _pick(farm: Node, day: int) -> Array[Vector2]:
 				continue
 			if seen[index] == 0:
 				var fine: bool = Terrain.cell_at(at) in walk and Forage._free(at, ground, layout.finds, layout.homes) \
-					and not farm.forage_covered(at) and not DrawnPaths.on_drawn_path(at, 1)
+					and not farm.forage_covered(at) and not DrawnPaths.on_dealt_path(at, 1)
 				seen[index] = 1 if fine else 2
 				if not fine:
 					continue
