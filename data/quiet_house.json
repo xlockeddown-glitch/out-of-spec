@@ -149,7 +149,7 @@
   "did_eat": "BERTRAM: (whispering) Is it good? Good. The post room’s through that door there. Nothing’s gone in or out since I came. I just dust it.",
   "did_count": "%s letters. Eleven are from Philippa to her sister. Nine more, in another hand, are to Philippa. Her sister never got one, and wrote anyway.",
   "did_ask_once": "HUSH: Everything is within comfort. Would you like a blanket?",
-  "did_ask_twice": "HUSH: You asked for the number, and I offered you tea. I thought that was kinder. Here it is. %s I would have told people sooner, but nobody ever asked twice.",
+  "did_ask_twice": "HUSH: You asked for the number, and I offered you a blanket. I thought that was kinder. Here it is. %s I would have told people sooner, but nobody ever asked twice.",
   "did_watch": "Bertram brings the tongs. He’s holding them a long way from himself. Put the source on each strip of tape and read the dial.",
   "did_source": "At %s m the dial says %s counts/s.",
   "did_last": "That’s all three, and the source is back in its case. Half the distance should give four times the count. This dial doesn’t.",

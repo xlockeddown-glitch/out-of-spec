@@ -202,7 +202,7 @@ func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
 		return "The choice beat a pin."
 	QuestPin.unpin()
 	hud._choose(0)
-	GameClock.elapsed_days += 4.0
+	GameClock.elapsed_days += 40.0  # Through day 40 the top idea would take the line.
 	hud._refresh_ideas()
 	if not hud._choice.is_empty() or hud._pinned_label.visible:
 		return "The choice or its phone line outlived its day."
@@ -631,7 +631,9 @@ func test_a_choice_done_while_away_is_cleared() -> String:
 			case[2].call()
 			_tick(hud)
 			var row: Array[Dictionary] = hud._ideas.filter(func(idea: Dictionary) -> bool: return idea.id == case[0])
-			if hud._choice.get("id") != case[0] or row.size() != 1 or row[0].why != "Choose again to let go.":
+			# The newest open quest is the goal down there too (slice 1142).
+			var why: String = "The Missing Blocks" if case[0] == "missing_blocks/find" else "Choose again to let go."
+			if hud._choice.get("id") != case[0] or row.size() != 1 or row[0].why != why:
 				return "%s does not wait in the tunnels: %s" % [case[0], hud._ideas]
 			case[3].call()
 			_tick(hud)

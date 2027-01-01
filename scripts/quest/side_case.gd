@@ -34,6 +34,9 @@ static var KEYS: Array[String] = [
 	"thank_you_bed_114",
 	"opening_night",
 	"how_many_beetles",
+	"nearest_the_peg",
+	"posy_waved_at_a_cloud",
+	"room_for_everyone",
 	"how_fast_is_the_river",
 ]
 static var RULES: Dictionary = {
@@ -77,6 +80,9 @@ static var RULES: Dictionary = {
 	"thank_you_bed_114": preload("res://scripts/quest/bed_114_quest.gd"),
 	"opening_night": preload("res://scripts/quest/opening_night_quest.gd"),
 	"how_many_beetles": preload("res://scripts/quest/beetle_quest.gd"),
+	"nearest_the_peg": preload("res://scripts/quest/beanbag_quest.gd"),
+	"posy_waved_at_a_cloud": preload("res://scripts/quest/cloud_quest.gd"),
+	"room_for_everyone": preload("res://scripts/quest/blanket_quest.gd"),
 	"how_fast_is_the_river": preload("res://scripts/quest/river_speed_quest.gd"),
 }
 static var test_rules: Dictionary = {}
@@ -90,10 +96,11 @@ const MAX_DAY: float = 9007199254740991.0  # Last day before doubles skip whole 
 const MAX_ID: int = 64
 const WRONG_DAYS: float = 1.0 / GameClock.HOURS_PER_DAY
 
-## A page's title. When the page asks a question, it also warns that a wrong answer takes an hour.
+## A page's title. When the page asks a question, it also warns that a wrong answer takes an hour. A page that
+## says for itself whether it has a `cost` is believed.
 static func titled(title: String, page: Dictionary) -> String:
-	var asks: bool = page.has("unit") or page.get("cost", false) \
-		or (page.get("action") == &"side_answer" and not page.get("choices", {}).is_empty())
+	var asks: bool = page.get("cost", page.has("unit") \
+		or (page.get("action") == &"side_answer" and not page.get("choices", {}).is_empty()))
 	return PlayerText.glue(title + ("    " + words("cost") if asks else ""))
 
 static func _static_init() -> void:

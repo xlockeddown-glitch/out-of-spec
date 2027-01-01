@@ -4,8 +4,8 @@ extends Control
 const ZERO: PackedScene = preload("res://ui/minigames/set_the_zero.tscn")
 const TORQUE: PackedScene = preload("res://ui/minigames/torque_to_spec.tscn")
 ## What Esc/Skip does in the round, shown under it.
-const FIRST_SKIP: String = "Esc/Skip gives Standard."
-const PAID_SKIP: String = "Esc/Skip keeps your grade and uses up the try."
+const FIRST_SKIP: String = "%s/Skip gives Standard."
+const PAID_SKIP: String = "%s/Skip keeps your grade and uses up the try."
 
 var rover_id: String
 var robot_id: String

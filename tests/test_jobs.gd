@@ -321,6 +321,7 @@ func test_abandoned_job_is_cancelled_after_grace() -> String:
 func test_accepted_offer_leaves_the_board_and_caps_active() -> String:
 	var gs: GameStateScript = _make_state()
 	var max_active: int = gs.lab_space("soil moisture")
+	preload("res://tests/test_board_jobs.gd").new()._equip(gs)  # whatever the board offers first
 	gs.refresh_job_board(1)
 	var size: int = gs.job_board.size()
 	var first_id: String = str(gs.job_board[0]["id"])
@@ -351,6 +352,7 @@ func test_accepted_offer_leaves_the_board_and_caps_active() -> String:
 
 func test_job_taken_today_is_not_reposted_on_promotion() -> String:
 	var gs: GameStateScript = _make_state(58)
+	preload("res://tests/test_board_jobs.gd").new()._equip(gs)  # whatever the board offers first
 	var day: int = GameClock.get_day_index()
 	gs.refresh_job_board(day)
 	var taken_id: String = str(gs.job_board[0]["id"])
