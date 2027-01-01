@@ -757,6 +757,8 @@ func nearest_target() -> Dictionary:
 	for target: Array in area.targets():
 		if target[0] == "cupboard" and not _interactions["cupboard:" + target[1]][1].enabled:
 			continue
+		if target[0] == "circus" and not _interactions["circus:" + target[1]][1].enabled:
+			continue
 		if target[0] == DeepLockers.ID and not _interactions[area.id + ":" + target[1]][1].enabled:
 			continue
 		if area.id == QuietHouse.ID and target[0] == "watches" and BedsCase.is_night(GameState.quiet_state):

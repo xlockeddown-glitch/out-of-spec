@@ -1,6 +1,6 @@
 class_name CircusTankRoom
 extends Node3D
-## Inside the circus tank (slices 1030 to 1034). Draws the room, and shows each new try to everybody in it:
+## Inside the circus tank (slices 1030 to 1035). Draws the room, and shows each new try to everybody in it:
 ## the saved book says which tries were watched, and CatchAct says what each one looks like.
 ## The act itself is only a picture. It ends or is skipped without changing anything.
 
@@ -48,6 +48,8 @@ var _scene: WalkAreaScene
 var _zaza: NpcFigure
 var drummer := GusAtDrum.new()
 var lanterns := LanternRow.new()
+## Everything of the last quest: seats, guests, the plank, and the player on the bar.
+var opening := CircusOpening.new()
 ## The rope between the winch and the player who cuts one for a lantern.
 var _pulled: Node3D
 var _east: Array[Node3D] = []
@@ -104,7 +106,7 @@ class ActView extends CanvasLayer:
 		plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 20)
 		plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		host.add_child(plate)
-		caption = ScopeTheme.label("", ScopeTheme.INK, 24)
+		caption = ScopeTheme.label("", ScopeTheme.INK, SwingWatch.size_for(24))
 		caption.autowrap_mode = TextServer.AUTOWRAP_OFF
 		plate.add_child(caption)
 		skip = ScopeTheme.button(MindTheNetQuest.line("skip"), SwingWatch.size_for(24))
@@ -119,6 +121,8 @@ class ActView extends CanvasLayer:
 
 	func show_name() -> void:
 		var attempt: int = shows[0]
+		if attempt >= CircusOpening.TURN:
+			return  # CircusOpening says it.
 		if attempt >= CATCH:
 			caption.text = GusWaitsQuest.line("catch_" + FLYERS[attempt - CATCH])
 			return
@@ -159,6 +163,7 @@ static func build(scene: WalkAreaScene) -> CircusTankRoom:
 		scene._click(area.cell_to_world(CircusTank.CELLS[spot]), hint, room.use.bind(spot), "circus:" + spot, true)
 	scene._click(area.cell_to_world(CircusTank.WINCH), "[%s] %s" % [Controls.prompt(&"interact"), CircusTank.line("winch")], room.use.bind("winch"), "circus:winch", true)
 	scene._click(area.cell_to_world(CircusTank.GUS), "", room.use.bind("gus"), "circus:gus", true)
+	room.opening.build(room)
 	GameState.side_changed.connect(room._changed)
 	GameState.farm_loaded.connect(room._forget)
 	room._forget()
@@ -209,7 +214,14 @@ func _furnish() -> void:
 		part.visible = false
 
 
-func _solid(size: Vector3, at: Vector3) -> void:
+## Something solid that isn't there yet.
+func hidden_solid(size: Vector3, at: Vector3) -> CollisionShape3D:
+	var shape: CollisionShape3D = _solid(size, at)
+	shape.disabled = true
+	return shape
+
+
+func _solid(size: Vector3, at: Vector3) -> CollisionShape3D:
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -219,6 +231,7 @@ func _solid(size: Vector3, at: Vector3) -> void:
 	body.input_ray_pickable = false
 	body.add_child(shape)
 	add_child(body)
+	return shape
 
 
 ## Zaza's name and the key hint would lie across the net, so they go away while the act is on.
@@ -270,6 +283,7 @@ func _forget() -> void:
 	lanterns.still()
 	_hang_lanterns()
 	_join_lanterns()
+	opening.forget()
 
 
 ## A new try, or the bag, is shown to everybody here. Whoever asked gets the page back afterwards.
@@ -277,6 +291,7 @@ func _forget() -> void:
 func _changed() -> void:
 	_gus_changed()
 	_lanterns_changed()
+	opening.changed()
 	var row: Dictionary = _row()
 	var shows: Array[int] = []
 	if _was == "asked" and row.stage == "dropped":
@@ -521,7 +536,9 @@ func _use_winch() -> void:
 func open(after: int = BAG_TRY) -> void:
 	if not is_inside_tree():
 		return
-	if _about_lanterns():
+	if CircusOpening.about():
+		SideCardUI.open_for(_scene, OpeningNightQuest.ID, opening.page)
+	elif _about_lanterns():
 		open_lanterns()
 	elif _about_gus():
 		open_gus()
@@ -633,6 +650,7 @@ func _put_away() -> void:
 	if watch != null:
 		watch.queue_free()
 		watch = null
+		opening.ends()
 		_scene._hint.visible = true
 
 
@@ -736,6 +754,8 @@ func _angles() -> Dictionary[String, float]:
 	# Without any angle at all he would swing as in the act.
 	if _lanterns_only():
 		out["bruno"] = deg_to_rad(TenSwingsQuest.tune().gentle_deg) * (1.0 - smoothstep(0.0, WARM_S, _time - _bruno_rests)) * cos(_turn_of("bruno"))
+	if opening.bruno_is_down():
+		out["bruno"] = 0.0
 	return out
 
 
@@ -756,10 +776,14 @@ func _next_beat() -> float:
 	if act != null:
 		if act.shows[0] < CATCH:
 			return INF
+		if act.shows[0] >= CircusOpening.TURN:
+			return _time + opening.next_beat_s(act.shows[0], act.t) - act.t
 		for beat: float in [CleanCatch.FIRST_S, CleanCatch.catch_s(stage.ropes)]:
 			if beat > act.t:
 				return _time + beat - act.t
 		return INF
+	if opening.turn != null:
+		return _time + opening.turn.next_beat_s() - opening.turn.t
 	var at: String = _gus().stage
 	if at not in ["asked", "why"] or not _about_gus():
 		return INF
@@ -850,10 +874,15 @@ func _start(next: Array) -> void:
 	var view := ActView.new()
 	act = view
 	view.shows.assign(next[0])
+	var show: int = view.shows[0]
 	view.over.connect(func() -> void:
 		_then = next[1]
-		_end())
+		_end()
+		if show >= CircusOpening.TURN:
+			opening.over(show))
 	add_child(view)
+	if show >= CircusOpening.TURN:
+		view.caption.text = opening.begins(show)
 	var camera := IsoCamera.new()
 	camera.pitch_deg = -10.0
 	camera.yaw_deg = 0.0
@@ -884,11 +913,13 @@ func _process(delta: float) -> void:
 	if watch != null:
 		watch.tick(delta)
 	_go_on(delta)
+	opening.tick(delta)
 	if act == null:
 		_look(delta)
 		_drum(delta)
 		stage.hang_ropes(GusWaitsQuest.hung_short(_gus()))
-		stage.rest(_time, MindTheNetQuest.dropped(GameState), _angles(), _rope_m)
+		if not opening.pose():
+			stage.rest(_time, MindTheNetQuest.dropped(GameState), _angles(), _rope_m)
 		return
 	act.t += delta
 	var attempt: int = act.shows[0]
@@ -906,6 +937,8 @@ func _process(delta: float) -> void:
 
 
 func _lands_s(attempt: int) -> float:
+	if attempt >= CircusOpening.TURN:
+		return INF  # CircusOpening hears it.
 	if attempt >= CATCH:
 		return CleanCatch.lands_s(stage.ropes)
 	if attempt == BAG_TRY:
@@ -914,6 +947,8 @@ func _lands_s(attempt: int) -> float:
 
 
 func _length_s(attempt: int) -> float:
+	if attempt >= CircusOpening.TURN:
+		return opening.length_s(attempt)
 	if attempt >= CATCH:
 		return CleanCatch.length_s(stage.ropes)
 	return CatchAct.tune().wait_s + CatchAct.bag_s() if attempt == BAG_TRY else CatchAct.length_s(attempt)
@@ -926,7 +961,10 @@ func _pose_act() -> void:
 	if attempt >= CATCH:
 		# The whole act and the drummer, without moving the view.
 		stage.hang_ropes(GusWaitsQuest.hung_short(_gus()))
-		stage.show_catch(FLYERS[attempt - CATCH], minf(act.t, _length_s(attempt)))
+		if attempt >= CircusOpening.TURN:
+			opening.pose_show(attempt, act.t)
+		else:
+			stage.show_catch(FLYERS[attempt - CATCH], minf(act.t, _length_s(attempt)))
 		act.camera.rotation_degrees.y = 0.0
 		act.camera.position = Vector3(0, 4.8, CatchAct.tune().row_z_m) + act.camera.basis.z * 40.0
 		return
