@@ -156,6 +156,30 @@ func test_every_miss() -> String:
 		return "" if farm.side_answer(ID, 113.0).ok else "Could not put the count right.")
 
 
+## Two players can press at almost the same time. The second press arrives at the next question, where it
+## changes nothing and costs nothing.
+func test_a_late_press_changes_nothing() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _dropped(farm, who):
+			return "No drop."
+		for stop: Array in [[Q.LAST, "beans"], [Q.SAME, "count"], [114.0, "told"]]:
+			if stop[1] == "count" and not (_load(farm, Q.right_scoops()) and farm.side_answer(ID, Q.DROP).ok):
+				return "Could not load the bag."
+			var right: Dictionary = farm.side_answer(ID, stop[0])
+			var row: Dictionary = farm.side_state[ID].duplicate()
+			if not right.ok or row.stage != stop[1]:
+				return "Could not answer up to " + stop[1]
+			if stop[1] == "beans" and right.line != Q.line("steady"):
+				return "Tamsin has to say why those bells are right."
+			var time := GameClock.elapsed_days
+			for late: float in [Q.LAST, Q.WHOLE, Q.FIRST, Q.SAME, 0.0] + ([114.0] if stop[1] == "told" else []):
+				if late == Q.SAME and stop[1] == "beans":
+					continue
+				if farm.side_answer(ID, late).ok or farm.side_state[ID] != row or GameClock.elapsed_days != time:
+					return "A late %s changed something at %s." % [late, stop[1]]
+		return "")
+
+
 func test_saved_in_the_middle_and_an_old_book() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
 		if not _dropped(farm, who) or not farm.side_answer(ID, Q.LAST).ok or not _load(farm, 6) or not farm.side_answer(ID, Q.DROP).ok:
@@ -333,20 +357,30 @@ func _pages(world: RefCounted, farm: Node) -> String:
 			var why: String = await Fit.new()._fits(page, false)
 			if why != "":
 				return "%s %s: %s" % [size, sample, why]
+		GameState.side_state[ID].merge({"stage": "bells", "value": 0.0, "found": Q.DROPPED, "pick": ""}, true)
+		GameState.side_changed.emit()
+		await world._frames(3)
+		await _press(page, Q.line("last_two"), size, mouse, touch, world)
+		if page._shell.note.text != PlayerText.glue(Q.line("steady")) or page._scroll.get_v_scroll_bar().visible:
+			return "The reason for the last bells needs room at %s: %s" % [size, page._shell.note.text]
 		GameState.side_state[ID].merge({"stage": "beans", "value": Q.right_scoops() - 1.0, "found": 0, "pick": ""}, true)
 		GameState.side_changed.emit()
 		await world._frames(3)
 		for caption: String in [Q.line("more"), Q.line("drop"), Q.line("same"), "1", "1", "4", SideCase.words("answer")]:
-			page._hold_until = 0
-			for stop: Control in page._stops:
-				if stop is Button and stop.text == PlayerText.glue(caption):
-					if size.x == 844:
-						touch._tap(stop)
-					else:
-						mouse._click(stop)
-					break
-			await world._frames(4)
+			await _press(page, caption, size, mouse, touch, world)
 		if GameState.side_state[ID].stage != "told":
 			return "Could not load, drop and count at %s: %s" % [size, GameState.side_state[ID]]
 		page.free()
 	return ""
+
+
+func _press(page: SideCardUI, caption: String, size: Vector2i, mouse: RefCounted, touch: RefCounted, world: RefCounted) -> void:
+	page._hold_until = 0
+	for stop: Control in page._stops:
+		if stop is Button and stop.text == PlayerText.glue(caption):
+			if size.x == 844:
+				touch._tap(stop)
+			else:
+				mouse._click(stop)
+			break
+	await world._frames(4)

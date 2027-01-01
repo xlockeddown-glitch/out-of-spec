@@ -1085,7 +1085,7 @@
       "title": "Thank You, Bed 114",
       "ask": "Ask Tamsin about bed 114",
       "intro": "TAMSIN: The sheet that slowed our pod down has 114 sewn on it. I want to find whoever sleeps in bed 114 and thank them.",
-      "nobody": "TAMSIN: I asked the Steward. Our beds all have a deck and a letter, like 3C. Nobody on the ring has a bed 114.",
+      "nobody": "TAMSIN: I asked the Steward. Our beds up there all had a deck and a letter, like 3C. There was never a bed 114.",
       "start": "Help her find out what it means",
       "one_sheet": "FERRO: I always thought that one sheet did all the work. Tamsin says one sheet could never hold up a whole pod.",
       "pole": "TAMSIN: So we put up a pole with a bell at every meter. A falling sheet rings each one, and Ferro's recorder times it.",
@@ -1124,7 +1124,7 @@
       "end_sheets": "TAMSIN: I like that it has the number in it. If we're wrong, whoever sewed it can come and tell me.",
       "end_all": "TAMSIN: That thanks everyone who gave up a sheet. I'll add their names when I find out who they are.",
       "end_whose": "TAMSIN: Then I'd better start planning a supper. I'll make a list tonight.",
-      "others": "FERRO: So somebody sewed all those sheets together for us! We've only got the one. The rest must be out there somewhere.",
+      "others": "FERRO: So somebody sewed all those sheets together for us! We only found a couple. The rest must be out there somewhere.",
       "sign": "DROP POLE"
     },
     "the_tank_that_wasnt_leaking": {

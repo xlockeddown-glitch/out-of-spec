@@ -4,7 +4,8 @@ extends SideRules
 ## player drops a sheet with a bag of beans past a row of bells, and changes the beans until it falls as
 ## fast as the pod did. What one sheet carries then tells how many sheets the pod had.
 ##
-## Work at the pole comes in below zero, so it is never taken for an answer, and it costs no time.
+## Only a count comes in above zero. Work at the pole costs no time. Every other answer has a number of its
+## own below zero, so one that arrives late is never taken for an answer to the next question.
 
 const ID := "thank_you_bed_114"
 const PICKS: Array[String] = ["sheets", "all", "whose"]
@@ -12,11 +13,12 @@ const MORE := -1.0
 const LESS := -2.0
 const DROP := -3.0
 ## The bells to time between.
-const LAST := 0.0
-const WHOLE := 1.0
-const FIRST := 2.0
+const LAST := -5.0
+const WHOLE := -6.0
+const FIRST := -7.0
 ## "It falls like the pod did."
-const SAME := 1.0
+const SAME := -4.0
+const ANSWERS: Array[float] = [LAST, WHOLE, FIRST, SAME]
 ## Bits of `found`. DROPPED: the sheet fell with these beans, so the bells have their times.
 const DROPPED := 1
 const SLIP_WHOLE := 2
@@ -35,7 +37,7 @@ func picks(at_stage: String) -> Array[String]:
 
 
 func costs(value: float) -> bool:
-	return value >= 0.0
+	return value >= 0.0 or value in ANSWERS
 
 
 static func tune() -> Dictionary:
@@ -157,6 +159,8 @@ func place_problem(farm: Node, who: String, at_stage: String, act: String, arg: 
 			if arg == SAME and row.found & DROPPED:
 				return _hint(row, arg) if row.found & SLIP_SAME else ""
 			return "" if arg == DROP and not row.found & DROPPED else no
+	if arg in ANSWERS:
+		return no
 	if arg <= 0.0:
 		return line("negative")
 	return _hint(row, arg) if row.found & SLIP_COUNT and row.value == arg else ""
@@ -184,7 +188,7 @@ static func _hint(row: Dictionary, value: float) -> String:
 
 
 func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
-	if value < 0.0:
+	if value in [MORE, LESS, DROP]:
 		var out: Dictionary = {"right": true, "stage": row.stage, "value": row.value, "found": row.found}
 		if value == DROP:
 			out.found |= DROPPED
@@ -207,7 +211,8 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	# The bells keep the times of the drop that was just read.
 	next.found = DROPPED
 	next.value = float(tune().start) if row.stage == "bells" else 0.0
-	return {"right": true, "found": next.found, "stage": next.stage, "value": next.value, "line": card(next).lines[0]}
+	return {"right": true, "found": next.found, "stage": next.stage, "value": next.value,
+		"line": line("steady") if row.stage == "bells" else card(next).lines[0]}
 
 
 func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
@@ -241,8 +246,6 @@ static func card(row: Dictionary) -> Dictionary:
 			page.action = &"side_answer"
 			page.keep_focus = true
 			page.lines = [line("match", with), line("compare" if row.found & DROPPED else "weighs", with)]
-			if row.value == tune().start and not row.found & DROPPED:
-				page.lines.push_front(line("steady"))
 			page.choices = {MORE: line("more"), LESS: line("less")}
 			if row.found & DROPPED:
 				page.choices[SAME] = line("same")

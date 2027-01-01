@@ -2808,7 +2808,7 @@
       "id": "thank_you_bed_114", "kind": "story", "giver": "tamsin", "title": "Thank You, Bed 114", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "the_vote"},
       "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
-      "offer_line": "I want to thank whoever gave us the bedsheet with 114 on it, but nobody on the ring has a bed 114. Can you help me?",
+      "offer_line": "I want to thank whoever gave us the bedsheet with 114 on it, but the ring never had a bed 114. Can you help me?",
       "steps": [
         {"id": "asked", "text": "Ask Tamsin about bed 114 at the volunteers' camp west of the farm.",
           "check": "side_stage", "quest": "thank_you_bed_114", "is": ["asked", "bells", "beans", "count", "told", "chosen"]},

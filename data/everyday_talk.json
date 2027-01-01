@@ -9,7 +9,7 @@
       "TAMSIN: I slept right through my alarm today. Ferro made the porridge, and it was actually good."
     ] },
     { "season": "summer", "lines": ["TAMSIN: I sweep the dust out of the hatch every morning, and by lunch it’s back. I’ve given it its own page on the list."] },
-    { "quest": "thank_you_bed_114", "lines": ["TAMSIN: I check the card by the sheet every morning. Nobody’s written back yet, but it’s only been up a little while."] },
+    { "quest": "thank_you_bed_114", "lines": ["TAMSIN: I check the card by the sheet every morning. Nobody’s written back yet."] },
     { "season": "winter", "lines": ["TAMSIN: It’s so cold in the mornings that I write my list with my gloves on. Nobody else can read it."] },
     { "quest": "the_tank_that_wasnt_leaking", "lines": ["TAMSIN: The water tank’s been level ever since you helped Ferro with it. I still check the glass when I walk past."] }
   ],
