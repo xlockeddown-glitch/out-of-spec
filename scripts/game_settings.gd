@@ -418,7 +418,7 @@ static func start_screen() -> void:
 		return
 	_screen_keys = ScreenKeys.new()
 	_screen_keys.name = "ScreenKeys"
-	tree.root.add_child.call_deferred(_screen_keys)
+	_add_screen_keys.call_deferred()
 	if screen.is_ours() and not FileAccess.file_exists(path):
 		# A new player starts full screen. Written down, or the first other setting kept would undo it.
 		_keep_screen("full", true)
@@ -429,6 +429,13 @@ static func start_screen() -> void:
 	screen.fit_shape()
 	screen.set_vsync(vsync())
 	apply_sharpness()
+
+
+## Looks again when its turn comes, as the keys may be gone by then. A deferred add_child(keys) does
+## not look: it adds freed memory to the tree, and the engine crashes some time later.
+static func _add_screen_keys() -> void:
+	if is_instance_valid(_screen_keys) and _screen_keys.get_parent() == null:
+		(Engine.get_main_loop() as SceneTree).root.add_child(_screen_keys)
 
 
 ## [PLACEHOLDER] On for somebody with no settings file. A player who has one keeps the window
