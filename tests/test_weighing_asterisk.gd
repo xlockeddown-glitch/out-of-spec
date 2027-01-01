@@ -65,11 +65,13 @@ func test_the_numbers_come_from_the_scales() -> String:
 
 
 func test_every_hint_and_hour() -> String:
-	return Town.Duel.new()._with(func(farm: Node, who: String) -> String:
+	var early: String = Town.Duel.new()._with(func(farm: Node, _who: String) -> String:
 		Town.Offers._before_survey(farm)
 		farm.side_quests()
-		if farm.quest_state.has(ID):
-			return "Offered before Fizz has his poster."
+		return "Offered before Fizz has his poster." if farm.quest_state.has(ID) else "")
+	if early != "":
+		return early
+	return Town.Duel.new()._with(func(farm: Node, who: String) -> String:
 		_offer(farm)
 		for stage: String in ["asked", "noted"]:
 			var why := _play_to(farm, who, stage)
@@ -136,7 +138,7 @@ func test_wrong_ends_of_the_plank() -> String:
 		Town.stand(farm, who, RIGHT + Vector2(2.0, 0))
 		if farm.side_step(ID, "open", who).ok:
 			return "Read the left dial from the far end."
-		for verb: Variant in ["talk", "play", "paint", 1, null]:
+		for verb: String in ["talk", "play", "paint", ""]:
 			if farm.side_step(ID, verb, who).ok:
 				return "Took %s in the middle of weighing." % [verb]
 		return "")
@@ -337,8 +339,17 @@ func _town(hub: HullabalooHub, _left: Array[String]) -> String:
 
 
 func test_the_town() -> String:
-	keys.root = (Engine.get_main_loop() as SceneTree).root
-	return await town._on(_town)
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var held := [root.size, root.content_scale_size, root.content_scale_aspect]
+	# Without a window the screen has no real size, and every card would stand outside it.
+	root.size = Vector2i(1280, 720)
+	GameSettings.fill(root)
+	keys.root = root
+	var why: String = await town._on(_town)
+	root.size = held[0]
+	root.content_scale_size = held[1]
+	root.content_scale_aspect = held[2]
+	return why
 
 
 ## She's led back to her pen when the farm is loaded at another step, and stands still for calm effects.
