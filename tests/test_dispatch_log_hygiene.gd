@@ -372,9 +372,19 @@ const THANKS_BEFORE_1043: Array[String] = [
 ]
 
 
+## The thanks that slice 1046 made plainer, the same way.
+const THANKS_BEFORE_1046: Array[String] = [
+	"CHET: Well, it is back. Late, or without paperwork I can show anyone. I had to eyeball an excuse for the customer. Half the envelope is yours. We are square.",
+	"OIRM: Two clean mornings on file. The master audit certificate is issued. Mars has a surface lab we can cross-examine without wincing.",
+	"MASA: A field zero is a courtesy, not a calibration. Please file accordingly. - Desk 4, MASA",
+	"MASA: Uplink is clean. Our telemetry thanks your tarantula. - Desk 4, MASA",
+	"ODALYS: Returned to spec. I have filed it under good news. The folder was empty. Warmly, Dispatch.",
+]
+
+
 func test_an_old_farm_does_not_replay_thanks_in_their_older_words() -> String:
 	for signed: bool in [false, true]:
-		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953 + THANKS_BEFORE_954 + THANKS_BEFORE_960 + THANKS_BEFORE_1043:
+		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953 + THANKS_BEFORE_954 + THANKS_BEFORE_960 + THANKS_BEFORE_1043 + THANKS_BEFORE_1046:
 			var gs: GameStateScript = GameStateScript.new()
 			for said: String in ["SYS: one", TransferCase.hers(PlayerText.clean(line)) if signed else PlayerText.clean(line), "OIRM: two"]:
 				gs.post_phone(said)
