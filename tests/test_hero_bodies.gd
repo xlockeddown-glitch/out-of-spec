@@ -1,0 +1,319 @@
+extends RefCounted
+## The three main characters as a WalkerModel: the same checks for each of them.
+
+const STEP_S: float = 1.0 / 60.0
+const MOST_TRIANGLES: int = 30000
+const MOST_SURFACES: int = 60
+const MOST_BYTES: int = 1_200_000
+
+
+## Runs `check` on a fresh model of every body and says whose it was when it fails.
+func _each(check: Callable) -> String:
+	var ids: Array[String] = HeroBody.ids()
+	if ids != (["mika", "timo", "tuss"] as Array[String]):
+		return "There are three main characters, found %s." % [ids]
+	for id: String in ids:
+		var model := WalkerModel.new("", id)
+		(Engine.get_main_loop() as SceneTree).root.add_child(model)
+		var problem: String = check.call(model)
+		model.free()
+		if problem != "":
+			return "%s: %s" % [id, problem]
+	return ""
+
+
+func _step(model: WalkerModel, delta: float = STEP_S) -> void:
+	model._process(delta)
+	model._hero.settle(delta)
+
+
+func _wait(model: WalkerModel, seconds: float, speed: float = 0.0) -> void:
+	model.speed_mps = speed
+	for i: int in int(seconds / STEP_S):
+		model.position += model.basis * Vector3.FORWARD * speed * STEP_S
+		_step(model)
+
+
+func _bounds(node: Node, inside: Node3D) -> AABB:
+	var all := AABB()
+	for piece: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if not piece.is_visible_in_tree() or piece.mesh == null:
+			continue
+		var box: AABB = inside.global_transform.affine_inverse() * piece.global_transform * piece.get_aabb()
+		all = box if all.size == Vector3.ZERO else all.merge(box)
+	return all
+
+
+func _finite(model: WalkerModel) -> bool:
+	for node: Node3D in model.find_children("*", "Node3D", true, false):
+		if not node.transform.is_finite() or node.position.length() > 3.0:
+			return false
+	return true
+
+
+func test_each_body_has_every_joint() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		for joints: Array in [model._legs, model._arms, model._elbows, model._hands, model._soles]:
+			if joints.size() != 2:
+				return "It needs two of every limb."
+		if model._head == null or model._pack == null or model._upper == null or model._eyes.size() != 2:
+			return "A joint is missing."
+		if model.body() != model._hero.id:
+			return "It must say which body it has."
+		var right: float = model._hands[1].global_position.x
+		var left: float = model._hands[0].global_position.x
+		if right < 0.1 or absf(right + left) > 0.02:
+			return "The hands must hang on both sides: %.3f, %.3f" % [left, right]
+		return ""
+	)
+
+
+func test_each_body_stays_within_its_limits() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		var path: String = "res://assets/voxels_cute/hero_%s.glb" % model.body()
+		var triangles: int = 0
+		var surfaces: int = 0
+		var scene: Node = (load(path) as PackedScene).instantiate()
+		for piece: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+			surfaces += piece.mesh.get_surface_count()
+			triangles += piece.mesh.get_faces().size() / 3
+		scene.free()
+		var bytes: int = MOST_BYTES
+		if FileAccess.file_exists(path):
+			bytes = FileAccess.get_file_as_bytes(path).size()
+		if triangles > MOST_TRIANGLES or surfaces > MOST_SURFACES or bytes > MOST_BYTES:
+			return "%d triangles, %d surfaces, %d bytes." % [triangles, surfaces, bytes]
+		return ""
+	)
+
+
+func test_each_body_stands_on_the_ground_at_the_same_height() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		model._hero.settle()
+		var box: AABB = _bounds(model._hero, model)
+		if absf(box.position.y) > 0.004:
+			return "The feet are %.4f m from the ground." % box.position.y
+		var high: float = _bounds(model, model).end.y
+		if high < 1.70 or high > 1.90:
+			return "It is %.3f m tall. Doors and cameras are made for 1.7 to 1.9 m." % high
+		return ""
+	)
+
+
+## How much of its time on the ground foot `side` has had, over 1 when it is in the air.
+func _share(model: WalkerModel, side: int) -> float:
+	var motion := model._motion as HeroMotion
+	var stands: float = motion._stands(model._hero)
+	return fposmod(motion._phase / TAU - 0.5 + stands * 0.5 + (0.5 if side == 1 else 0.0), 1.0) / stands
+
+
+func test_planted_feet_neither_slide_nor_sink() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		var hero: HeroBody = model._hero
+		for speed: float in [1.5, Walker.SPEED_MPS, Walker.SPEED_MPS * Walker.RUN_MULTIPLIER]:
+			_wait(model, 1.5, speed)
+			var lowest: float = INF
+			var planted: int = 0
+			for i: int in 90:
+				var before: Array[Transform3D] = [hero.feet[0].global_transform, hero.feet[1].global_transform]
+				var was: Array[float] = [_share(model, 0), _share(model, 1)]
+				_wait(model, STEP_S * 1.01, speed)
+				for side: int in 2:
+					var sole: AABB = hero.sole(side)
+					# The lowest point of the foot is the one that carries it.
+					var touch := Vector3.INF
+					for corner: int in 8:
+						var at: Vector3 = hero.feet[side].global_transform * sole.get_endpoint(corner)
+						if at.y < touch.y:
+							touch = at
+					lowest = minf(lowest, touch.y)
+					# Flat on the ground, between the heel's landing and the toe's push.
+					if was[side] > 0.22 and _share(model, side) < 0.56 and was[side] < _share(model, side):
+						planted += 1
+						var slid: float = (hero.feet[side].global_transform.origin - before[side].origin).length()
+						if slid > 0.004:
+							return "A planted foot slides %.4f m in a frame at %.1f m/s." % [slid, speed]
+			if planted < 4:
+				return "No foot was ever planted at %.1f m/s." % speed
+			if lowest < -0.03:
+				return "A foot goes %.3f m into the ground at %.1f m/s." % [-lowest, speed]
+		return ""
+	)
+
+
+func test_legs_and_arms_take_turns() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		_wait(model, 1.0, Walker.SPEED_MPS)
+		var front: float = 0.0
+		var same: int = 0
+		for i: int in 90:
+			_wait(model, STEP_S * 1.01, Walker.SPEED_MPS)
+			var legs: float = model._hero.feet[0].position.z - model._hero.feet[1].position.z
+			var arms: float = model._arms[0].rotation.x - model._arms[1].rotation.x
+			front = maxf(front, absf(legs))
+			# A left leg in front goes with a right arm in front.
+			if absf(legs) > 0.2 and absf(arms) > 0.2 and legs * arms < 0.0:
+				same += 1
+		if front < model._hero.hips[0].y * 0.65:
+			return "Its steps are %.2f m long, too short to see." % front
+		if same > 5:
+			return "An arm swings with its own leg."
+		return ""
+	)
+
+
+func test_legs_are_never_torn() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		for speed: float in [0.0, 1.0, Walker.SPEED_MPS, Walker.SPEED_MPS * Walker.RUN_MULTIPLIER, 0.0]:
+			model.speed_mps = speed
+			for i: int in 60:
+				_step(model)
+				for side: int in 2:
+					var wants: Vector3 = model._legs[side].transform * model._hero._foot_from_leg[side]
+					var off: float = model._hero.feet[side].position.distance_to(wants)
+					# A foot in the air may trail a little behind a straight leg.
+					if off > (0.01 if _share(model, side) < 1.0 or speed == 0.0 else 0.06):
+						return "A foot hangs %.3f m from where the leg puts it at %.1f m/s." % [off, speed]
+		return ""
+	)
+
+
+func test_loose_parts_swing_and_settle() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		if model._hero.loose.size() < 4:
+			return "It has only %d loose parts." % model._hero.loose.size()
+		_wait(model, 0.5)
+		var most: float = 0.0
+		for i: int in 120:
+			model.rotation.y += sin(i * 0.2) * 0.2
+			_wait(model, STEP_S * 1.01, 7.2 if i % 40 < 20 else 0.0)
+			for bit: HeroBody.Loose in model._hero.loose:
+				var angle: float = bit.node.quaternion.get_angle()
+				most = maxf(most, angle)
+				if angle > bit.most * 1.16:
+					return "%s turns %.0f degrees." % [bit.node.name, rad_to_deg(angle)]
+		if most < 0.15:
+			return "Nothing swings."
+		model.get_parent().remove_child(model)
+		(Engine.get_main_loop() as SceneTree).root.add_child(model)
+		model._motion._time = 0.0
+		for i: int in 300:
+			model._hero.settle(STEP_S)
+		for bit: HeroBody.Loose in model._hero.loose:
+			if bit.node.quaternion.get_angle() > 0.01:
+				return "%s is still turned %.3f when all is quiet." % [bit.node.name, bit.node.quaternion.get_angle()]
+		return ""
+	)
+
+
+func test_any_frame_length_and_any_jump_is_safe() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		for delta: float in [0.0, 0.5, 0.001, 2.0, 0.1, 0.0, 0.25]:
+			for speed: float in [0.0, 7.2]:
+				model.speed_mps = speed
+				model.position += Vector3(40.0 * delta, 0.0, 3.0)
+				model.rotation.y += 2.0
+				for i: int in 20:
+					_step(model, delta)
+				if not _finite(model):
+					return "A frame of %.3f s throws a part away." % delta
+		return ""
+	)
+
+
+func test_reduced_effects_keeps_the_loose_parts_still() -> String:
+	var was: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(true)
+	var problem: String = _each(func(model: WalkerModel) -> String:
+		_wait(model, 2.0, Walker.SPEED_MPS)
+		for bit: HeroBody.Loose in model._hero.loose:
+			if bit.node.quaternion.get_angle() > 0.0001:
+				return "%s swings." % bit.node.name
+		return ""
+	)
+	GameSettings.set_reduced_effects(was)
+	return problem
+
+
+func test_each_one_blinks_and_has_a_habit_of_its_own() -> String:
+	var seen: Dictionary = {}
+	return _each(func(model: WalkerModel) -> String:
+		var blinks: int = 0
+		var shut: bool = false
+		var still: Array[Vector3] = []
+		for hand: Node3D in model._hands:
+			still.append(hand.global_position)
+		var far: float = 0.0
+		for i: int in int(9.0 / STEP_S):
+			_step(model)
+			if model._eyes[1].visible and not shut:
+				blinks += 1
+			shut = model._eyes[1].visible
+			if model._eyes[0].visible == shut:
+				return "It has two pairs of eyes, or none."
+			for side: int in 2:
+				far = maxf(far, model._hands[side].global_position.distance_to(still[side]))
+		if blinks < 2 or blinks > 6:
+			return "It blinks %d times in 9 seconds." % blinks
+		if far < 0.15:
+			return "It never does anything with its hands, only %.2f m." % far
+		var habit: String = model._hero.tune.gesture
+		if seen.has(habit):
+			return "Two of them share a habit."
+		seen[habit] = true
+		return ""
+	)
+
+
+func test_a_standing_model_changes_its_body_and_back() -> String:
+	var model := WalkerModel.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(model)
+	var before: Array[String] = _shape(model)
+	var problem: String = ""
+	for id: String in ["mika", "tuss", "timo", ""]:
+		_walk_old(model)
+		model.speed_mps = 0.0
+		model.set_body(id)
+		if model.body() != id:
+			problem = "It must become %s." % id
+		_walk_old(model)
+	model.set_body("nobody")
+	if model.body() != "":
+		problem = "A name nobody has must leave the old body on."
+	var fresh := WalkerModel.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(fresh)
+	model.set_body("mika")
+	model.set_body("")
+	if problem == "" and _shape(model) != before:
+		for i: int in before.size():
+			if i >= _shape(model).size() or before[i] != _shape(model)[i]:
+				problem = "The old body comes back different: %s" % before[i]
+				break
+		if problem == "":
+			problem = "The old body comes back with something extra."
+	fresh.free()
+	model.free()
+	return problem
+
+
+func _walk_old(model: WalkerModel) -> void:
+	model.speed_mps = 4.0
+	for i: int in 20:
+		model._process(STEP_S)
+
+
+## Every part that is drawn, and where.
+func _shape(model: WalkerModel) -> Array[String]:
+	var all: Array[String] = []
+	for piece: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if piece.is_visible_in_tree() and piece.mesh != null:
+			all.append("%s %s" % [piece.name, (piece.global_transform * piece.get_aabb()).position.snappedf(0.001)])
+	all.sort()
+	return all
+
+
+func test_players_still_get_the_old_body() -> String:
+	var model := WalkerModel.new("someone")
+	var problem: String = "" if model.body() == "" and WalkerModel.try_body == "" else "Nothing changes for players yet."
+	model.free()
+	return problem

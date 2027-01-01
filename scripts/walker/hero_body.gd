@@ -1,0 +1,372 @@
+class_name HeroBody
+extends Node3D
+## One of the three main characters as a WalkerModel wears it: the sculpted parts on the
+## walker's own joints, legs with knees, hands that close, and hair, ears, scarf and tail that
+## swing. The walker's poses stay the boss. This node runs after them and makes the legs,
+## hands and loose parts follow, so every pose made for the old body works on these too.
+## Each part's place comes from the model and each character's numbers from hero_bodies.json.
+
+const TABLE: StringName = &"hero_bodies"
+const SIDES: Array[String] = ["_l", "_r"]
+const AHEAD := Vector3(0, 0, -1)
+## The gray the suit's plain shade is sculpted in. The dye makes it the suit's own color.
+const SHADE := Color("#d9d9d9")
+const SUIT_SURFACE: String = "suit"
+const RUN_MPS: float = 4.5
+## A loose part that jumps this far in a frame was moved there, not swung.
+const MOVED_M: float = 1.5
+## Sitting: how much nearer the feet come than straight legs, so the knees bend up.
+const SIT_REACH: float = 0.86
+const LOOSE := { "hz": 2.5, "damp": 0.25, "most": 30.0, "inward": 6.0, "wind": 0.3 }
+
+static var _models: Dictionary[String, Dictionary] = {}
+
+var id: String
+var tune: Dictionary
+## The material every part in the suit's color wears.
+var suit: StandardMaterial3D
+var hips: Array[Vector3] = []
+var thighs: Array[Node3D] = []
+var shins: Array[Node3D] = []
+var feet: Array[Node3D] = []
+var wrists: Array[Node3D] = []
+var torso: MeshInstance3D
+## How far out its arms hang when a pose says straight down.
+var arm_out: float
+## Wants the hands closed though nothing hangs in them, for a wheel or a handlebar.
+var closed: Array[bool] = [false, false]
+var loose: Array[Loose] = []
+
+var _model: WalkerModel
+var _open_hands: Array[MeshInstance3D] = []
+var _fists: Array[MeshInstance3D] = []
+var _straps: MeshInstance3D
+var _foot_from_leg: Array[Vector3] = []
+var _long: Array[Vector2] = []
+var _rest_ways: Array[Basis] = []
+
+
+## A part that swings on a spring. It follows the point `tip`, which trails behind the move.
+class Loose:
+	var node: Node3D
+	var tip: Vector3
+	var inward: Vector3
+	var hz: float
+	var damp: float
+	var most: float
+	var inward_sin: float
+	var wind: float
+	var at := Vector3.INF
+	var going: Vector3
+	var was: Vector3
+
+
+static func has(body: String) -> bool:
+	return body != "" and DataManager.has_record(TABLE, StringName(body), "bodies")
+
+
+static func ids() -> Array[String]:
+	var all: Array[String] = []
+	for row: Dictionary in DataManager.get_records(TABLE, "bodies"):
+		all.append(str(row.id))
+	return all
+
+
+## Part name -> its mesh and its joint, for the body and the clothes cut for it.
+static func parts(body: String) -> Dictionary:
+	if not _models.has(body):
+		var found := {}
+		for path: String in ["res://assets/voxels_cute/hero_%s.glb" % body, "res://assets/voxels_cute/hero_%s_wear.glb" % body]:
+			if not ResourceLoader.exists(path):
+				continue
+			var model: Node = (load(path) as PackedScene).instantiate()
+			for piece: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+				for surface: int in piece.mesh.get_surface_count():
+					var material := OperatorArt.edged(piece.mesh.surface_get_material(surface) as StandardMaterial3D)
+					material.vertex_color_use_as_albedo = true
+					material.vertex_color_is_srgb = true
+				found[String(piece.name)] = { "mesh": piece.mesh, "at": piece.position }
+			model.free()
+		_models[body] = found
+	return _models[body]
+
+
+func _init(model: WalkerModel, body: String) -> void:
+	_model = model
+	id = body
+	name = "Hero"
+	# After the walker and after everything that poses it from outside.
+	process_priority = 50
+	tune = DataManager.get_record(TABLE, StringName(body), "bodies")
+	arm_out = deg_to_rad(number("arm_out"))
+	suit = OperatorArt.edged(StandardMaterial3D.new())
+	suit.roughness = 0.86
+	suit.vertex_color_use_as_albedo = true
+	suit.vertex_color_is_srgb = true
+
+
+func at(part: String) -> Vector3:
+	return parts(id)[part].at
+
+
+func has_part(part: String) -> bool:
+	return parts(id).has(part)
+
+
+## A new instance of a part, standing at its joint less `from`.
+func made(part: String, from: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.name = part.replace("__", "_").to_pascal_case()
+	piece.mesh = parts(id)[part].mesh
+	piece.position = at(part) - from
+	for surface: int in piece.mesh.get_surface_count():
+		if piece.mesh.surface_get_material(surface).resource_name == SUIT_SURFACE:
+			piece.set_surface_override_material(surface, suit)
+	return piece
+
+
+func number(key: String) -> float:
+	return float(tune[key])
+
+
+func place(key: String) -> Vector3:
+	var row: Array = tune[key]
+	return Vector3(row[0], row[1], row[2])
+
+
+## The suit in `color`. The sculpted shades stay lighter and darker than it.
+func dye(color: Color) -> void:
+	var deep: Color = color.srgb_to_linear() * (1.0 / SHADE.srgb_to_linear().r)
+	suit.albedo_color = Color(deep.r, deep.g, deep.b).linear_to_srgb()
+
+
+## The box of the foot of leg `side`, round its ankle.
+func sole(side: int) -> AABB:
+	return (feet[side].get_child(0) as MeshInstance3D).get_aabb()
+
+
+func own_suit() -> Color:
+	return Color(str(tune.suit))
+
+
+## Moves the walker's joints to this body's places and hangs its parts on them. Returns what
+## it hung outside itself, for the walker to take off again.
+func put_on() -> Array[Node]:
+	var hung: Array[Node] = []
+	var ground: Vector3 = _model._upper_from_ground()
+	for side: int in 2:
+		var end: String = SIDES[side]
+		var hip: Vector3 = at("leg" + end)
+		var knee: Vector3 = at("shin" + end)
+		var ankle: Vector3 = at("foot" + end)
+		hips.append(hip)
+		_long.append(Vector2((knee - hip).length(), (ankle - knee).length()))
+		_rest_ways.append(frame(knee - hip, AHEAD).transposed())
+		_rest_ways.append(frame(ankle - knee, AHEAD).transposed())
+		thighs.append(_joint(self, "Thigh" + end, hip))
+		shins.append(_joint(self, "Shin" + end, knee))
+		feet.append(_joint(self, "Foot" + end, ankle))
+		thighs[side].add_child(made("leg" + end, hip))
+		shins[side].add_child(made("shin" + end, knee))
+		feet[side].add_child(made("foot" + end, ankle))
+		# The walker turns a leg about its middle. The foot hangs on that, the knee follows.
+		var leg: MeshInstance3D = _model._legs[side]
+		leg.transform = Transform3D(Basis.IDENTITY, Vector3(hip.x, hip.y * 0.5, 0.0))
+		_foot_from_leg.append(ankle - leg.position)
+		var sole: MeshInstance3D = feet[side].get_child(0)
+		_model._soles.append(Transform3D(Basis.IDENTITY, _foot_from_leg[side]) * sole.get_aabb())
+		# The arms are sculpted a little way out. At rest the joints let them hang straight.
+		var shoulder: Vector3 = at("arm" + end)
+		var bend: Vector3 = at("fore" + end)
+		var wrist: Vector3 = at("hand" + end)
+		var upper := Basis(Quaternion((bend - shoulder).normalized(), Vector3.DOWN))
+		var lower := Basis(Quaternion((wrist - bend).normalized(), Vector3.DOWN))
+		_model._arms[side].position = shoulder + ground
+		_model._elbows[side].position = Vector3.DOWN * (bend - shoulder).length()
+		var arm := made("arm" + end, shoulder)
+		arm.basis = upper
+		var fore := made("fore" + end, bend)
+		fore.basis = lower
+		wrists.append(Node3D.new())
+		wrists[side].name = "Wrist" + end
+		wrists[side].position = Vector3.DOWN * (wrist - bend).length()
+		_open_hands.append(made("hand" + end, wrist))
+		_fists.append(made("grip" + end, wrist))
+		for hand: MeshInstance3D in [_open_hands[side], _fists[side]]:
+			hand.basis = lower
+			wrists[side].add_child(hand)
+		_model._arms[side].add_child(arm)
+		_model._elbows[side].add_child(fore)
+		_model._elbows[side].add_child(wrists[side])
+		hung.append_array([arm, fore, wrists[side]])
+		var palm: Vector3 = place("palm")
+		_model._hands[side].position = wrists[side].position + Vector3(palm.x * (1.0 if side == 0 else -1.0), palm.y, palm.z)
+	var neck: Vector3 = at("head")
+	_model._head.position = neck + ground
+	torso = made("torso", -ground)
+	_model._upper.add_child(torso)
+	hung.append(torso)
+	for look: String in ["head", "eyes", "eyes_shut"]:
+		var piece := made(look, neck)
+		_model._head.add_child(piece)
+		hung.append(piece)
+		if look != "head":
+			_model._eyes.append(piece)
+	_straps = made("straps", -ground)
+	_model._upper.add_child(_straps)
+	hung.append(_straps)
+	var on := { "head": _model._head, "torso": _model._upper, "leg_l": thighs[0], "leg_r": thighs[1] }
+	var from := { "head": neck, "torso": -ground, "leg_l": hips[0], "leg_r": hips[1] }
+	# A tip hangs on its scarf, so the scarf comes first.
+	for pass_two: bool in [false, true]:
+		for part: String in parts(id):
+			var names: PackedStringArray = part.split("__")
+			if names.size() < 2 or on.has(names[1].trim_prefix("loose_")) or not on.has(names[0]):
+				continue
+			if pass_two == (names[0] in ["head", "torso", "leg_l", "leg_r"]):
+				continue
+			var piece: Node3D = made(part, from[names[0]])
+			if names[1].begins_with("loose_"):
+				piece = _swinging(piece as MeshInstance3D, names[1].substr(6), from[names[0]])
+				on[names[1].substr(6)] = piece
+				from[names[1].substr(6)] = at(part)
+			on[names[0]].add_child(piece)
+			hung.append(piece)
+	_model._pack.position = place("pack") + ground
+	return hung
+
+
+func _swinging(mesh: MeshInstance3D, part: String, from: Vector3) -> Node3D:
+	var bit := Loose.new()
+	bit.node = Node3D.new()
+	bit.node.name = part
+	bit.node.position = mesh.position
+	var place_at: Vector3 = mesh.position + from
+	mesh.position = Vector3.ZERO
+	bit.node.add_child(mesh)
+	var row: Dictionary = LOOSE.merged((tune.loose as Dictionary).get(part, {}), true)
+	bit.hz = TAU * float(row.hz)
+	bit.damp = float(row.damp)
+	bit.most = deg_to_rad(float(row.most))
+	bit.inward_sin = sin(deg_to_rad(float(row.inward)))
+	bit.wind = float(row.wind)
+	var middle: Vector3 = mesh.mesh.get_aabb().get_center()
+	bit.tip = middle * 2.0 if middle.length() > 0.02 else Vector3(0, -0.12, 0)
+	var beside: Vector3 = (place_at + bit.tip - from) * Vector3(1, 0, 1)
+	bit.inward = -beside.normalized() if beside.length() > 0.05 else Vector3.ZERO
+	loose.append(bit)
+	return bit.node
+
+
+func _process(delta: float) -> void:
+	if is_visible_in_tree():
+		settle(delta)
+
+
+## Makes the legs, the hands and the loose parts follow the walker's pose.
+func settle(delta: float = 0.0) -> void:
+	for side: int in 2:
+		_stand(side)
+		var held: bool = holds(side)
+		_open_hands[side].visible = not held
+		_fists[side].visible = held
+		if held:
+			wrists[side].rotation = Vector3.ZERO
+	_straps.visible = _model._pack.visible
+	if is_inside_tree():
+		_swing(delta)
+
+
+## Whether this hand has something in it.
+func holds(side: int) -> bool:
+	if closed[side]:
+		return true
+	for thing: Node3D in _model._hands[side].get_children():
+		if thing.visible:
+			return true
+	return false
+
+
+## Where the foot is, and the knee between it and the hip.
+func _stand(side: int) -> void:
+	var leg: Transform3D = _model._legs[side].transform
+	var foot := Transform3D(leg.basis.orthonormalized(), leg * _foot_from_leg[side])
+	var hip: Vector3 = _model._upper.transform * (hips[side] + _model._upper_from_ground())
+	var pole := Vector3(hips[side].x * 1.2, 0.0, -1.0)
+	if _model.is_seated():
+		pole = Vector3(hips[side].x * 1.6, 1.0, 0.0)
+	else:
+		pole = (foot.basis * Vector3(0, 0.35, -1.0) + pole).normalized()
+	var found: Array[Vector3] = bend_to(hip, foot.origin, _long[side].x, _long[side].y, pole)
+	thighs[side].transform = Transform3D(frame(found[0] - hip, found[1]) * _rest_ways[side * 2], hip)
+	shins[side].transform = Transform3D(frame(found[2] - found[0], found[1]) * _rest_ways[side * 2 + 1], found[0])
+	feet[side].transform = Transform3D(foot.basis, found[2])
+
+
+func _swing(delta: float) -> void:
+	var still: bool = GameSettings.reduced_effects() or delta <= 0.0
+	var pace: Vector3 = Vector3.ZERO
+	if not still:
+		pace = _model.global_transform.basis.orthonormalized() * (AHEAD * _model.speed_mps) / RUN_MPS
+	for bit: Loose in loose:
+		if still:
+			bit.node.quaternion = Quaternion.IDENTITY
+			bit.at = Vector3.INF
+			continue
+		var here: Transform3D = (bit.node.get_parent() as Node3D).global_transform * Transform3D(Basis.IDENTITY, bit.node.position)
+		var rest: Vector3 = here * bit.tip
+		if not bit.at.is_finite() or rest.distance_squared_to(bit.was) > MOVED_M * MOVED_M:
+			bit.at = rest
+			bit.was = rest
+			bit.going = Vector3.ZERO
+			continue
+		# A long frame is walked in short steps, so the spring cannot overshoot.
+		var long: float = bit.tip.length()
+		var rest_going: Vector3 = (rest - bit.was) / delta
+		var k: float = bit.hz * bit.hz * delta
+		var calm: float = 2.0 * bit.damp * bit.hz * delta
+		bit.going = (bit.going + k * (rest - pace * (bit.wind * long) - bit.at) + calm * rest_going) / (1.0 + calm + k * delta)
+		bit.at += bit.going * delta
+		bit.was = rest
+		var off: Vector3 = here.basis.inverse() * (bit.at - rest)
+		var toward: float = off.dot(bit.inward)
+		if toward > bit.inward_sin * long:
+			off -= bit.inward * (toward - bit.inward_sin * long)
+		var turned := Quaternion(bit.tip.normalized(), (bit.tip + off).normalized())
+		var angle: float = turned.get_angle()
+		if angle > bit.most:
+			turned = Quaternion(turned.get_axis(), bit.most * (1.0 + 0.15 * tanh(angle - bit.most)))
+			bit.at = here * (turned * bit.tip)
+		bit.node.quaternion = turned
+
+
+## Puts both feet out in front of a seat, with the knees bent up a little.
+func sit() -> void:
+	for side: int in 2:
+		_model._legs[side].position.z += (hips[side].y - at("foot" + SIDES[side]).y) * (1.0 - SIT_REACH)
+
+
+## The axes of a limb that runs along `way`, with its front side toward `front`.
+static func frame(way: Vector3, front: Vector3) -> Basis:
+	var y: Vector3 = -way.normalized()
+	var z: Vector3 = -(front - y * front.dot(y)).normalized()
+	return Basis(y.cross(z), y, z)
+
+
+## Two links of `a` and `b` from `from` toward `to`, bent toward `pole`: the joint between
+## them, the way it sticks out, and the end.
+static func bend_to(from: Vector3, to: Vector3, a: float, b: float, pole: Vector3) -> Array[Vector3]:
+	var way: Vector3 = to - from
+	var far: float = clampf(way.length(), absf(a - b) + 0.005, (a + b) * 0.9995)
+	way = way.normalized()
+	var side: Vector3 = (pole - way * pole.dot(way)).normalized()
+	var c: float = (a * a + far * far - b * b) / (2.0 * a * far)
+	return [from + way * (a * c) + side * (a * sqrt(maxf(0.0, 1.0 - c * c))), side, from + way * far]
+
+
+static func _joint(parent: Node3D, joint_name: String, place_at: Vector3) -> Node3D:
+	var made_joint := Node3D.new()
+	made_joint.name = joint_name
+	made_joint.position = place_at
+	parent.add_child(made_joint)
+	return made_joint
