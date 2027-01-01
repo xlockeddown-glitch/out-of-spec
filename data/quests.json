@@ -593,7 +593,7 @@
       "steps": [
         { "id": "open", "text": "Take the loose panel off, on the back wall of the dome, left of the airlock.",
           "check": "state_is", "state": "hygro_stage", "is": ["open", "clues", "tied", "fixed", "named", "done"] },
-        { "id": "clues", "text": "Ask Dr. Lin about that night, get the file, and check the old hygrometer at three points.",
+        { "id": "clues", "text": "At the old hygrometer, radio Dr. Lin, send for the file and check all three points.",
           "check": "state_is", "state": "hygro_stage", "is": ["clues", "tied", "fixed", "named", "done"] },
         { "id": "tie", "text": "Say what ties today's errors to a night two years ago.",
           "check": "state_is", "state": "hygro_stage", "is": ["tied", "fixed", "named", "done"] },
@@ -746,7 +746,7 @@
           "check": "state_is", "state": "second_stage", "is": ["ticked", "pinged", "done"] },
         { "id": "ping", "text": "Find out how long the relay's signal takes to get to the ship.",
           "check": "state_is", "state": "second_stage", "is": ["pinged", "done"] },
-        { "id": "answer", "text": "Tell Captain Quill how far out her clock is, and how far that could move a ship.",
+        { "id": "answer", "text": "On the ship's clock screen beside Ballast, tell Captain Quill how far out her clock is.",
           "check": "state_is", "state": "second_stage", "is": ["done"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/orin/quests/wrong_address_done" }
@@ -796,9 +796,9 @@
       "steps": [
         { "id": "page", "text": "Ask Ballast, beside the Quills' ship, for a page of its log.", "prompt": "interact",
           "check": "state_is", "state": "liar_stage", "is": ["page", "readings", "found", "owned", "waiting", "done"] },
-        { "id": "count", "text": "Count the lines on the page that hold the brass stud, and tell Ondine.", "prompt": "interact",
+        { "id": "count", "text": "On Ballast's log, count the lines that hold the brass stud, and send Ondine the number.", "prompt": "interact",
           "check": "state_is", "state": "liar_stage", "is": ["readings", "found", "owned", "waiting", "done"] },
-        { "id": "times", "text": "Read the stud a good few times. Say how many times too small the log's give or takes are.", "prompt": "interact",
+        { "id": "times", "text": "On Ballast's log, read the stud 6 times. How many times too small are its give or takes?", "prompt": "interact",
           "check": "state_is", "state": "liar_stage", "is": ["found", "owned", "waiting", "done"] },
         { "id": "ask", "text": "Ask Ballast about it, gently.", "prompt": "interact",
           "check": "state_is", "state": "liar_stage", "is": ["owned", "waiting", "done"] },
@@ -840,7 +840,7 @@
           "check": "state_is", "state": "echo_stage", "is": ["tea", "home", "done"] },
         { "id": "tea", "text": "Have tea with Nana Bea.", "prompt": "interact",
           "check": "state_is", "state": "echo_stage", "is": ["home", "done"] },
-        { "id": "home", "text": "See Nana Bea home to the ship.", "prompt": "interact",
+        { "id": "home", "text": "Leave the cave and talk to Nana Bea at her chair beside the ship.", "prompt": "interact",
           "check": "state_is", "state": "echo_stage", "is": ["done"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/singing_cave_done" }
@@ -1463,7 +1463,7 @@
           "check": "state_is", "state": "hullabaloo_stage", "is": ["clock_done", "gray_done", "shelved"] },
         { "id": "gray_done", "text": "Open the gray box and test its thermometer at the bench.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["gray_done", "shelved"] },
-        { "id": "shelved", "text": "Pin the Truth Stamp on the Brag Shelf.",
+        { "id": "shelved", "text": "At the Prove-It Bench, pick the gray box and pin its Truth Stamp on the Brag Shelf.",
           "check": "state_is", "state": "hullabaloo_stage", "is": ["shelved"] }
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "phone": "The gray box was the only one that did not brag. It gave you a number you could check, and you checked it."}
@@ -1923,7 +1923,7 @@
       "steps": [
         { "id": "line", "text": "Stop the rover near the claim and survey: that shoots a line at the seam.",
           "check": "state_is", "state": "claim_stage", "is": ["lined", "staked"] },
-        { "id": "stake", "text": "Plant a stake within 0.75 m of the seam.",
+        { "id": "stake", "text": "Survey from farther around too. Plant a stake within 0.75 m of where the lines cross.",
           "check": "state_is", "state": "claim_stage", "is": ["staked"] }
       ],
       "rewards": { "credits": 120, "lab_xp": 80, "phone": "Staked! The Marmalade Patch is on the map, and so are you." }
@@ -1936,7 +1936,7 @@
       "steps": [
         { "id": "setup", "text": "Set up the pump and tank on the well pad.",
           "check": "state_is", "state": "barrel_stage", "is": ["set", "sold"] },
-        { "id": "sell", "text": "Fill the tank and sell it to the claim office.",
+        { "id": "sell", "text": "At your well pad, check the scale with the test weight, fill the tank and sell it.",
           "check": "state_is", "state": "barrel_stage", "is": ["sold"] }
       ],
       "rewards": { "credits": 100, "lab_xp": 80, "phone": "Your first barrel's weighed and paid for. You're in the wax business now, partner." }
@@ -2074,7 +2074,7 @@
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/something_knocks_back_done"}},
     {"id": "the_bridge_that_doesnt_fit", "kind": "story", "giver": "odalys", "title": "The Bridge That Doesn’t Fit", "scope": "farm", "gates": {"quest_done": "something_knocks_back"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/the_bridge_that_doesnt_fit_offer",
       "steps": [
-        {"id": "misfit", "text": "Look at the beam across the cold gap, south of the B Shift hatch.", "check": "state_is", "state": "bridge_stage", "is": ["misfit", "measured", "caused", "bridged", "heard", "chosen", "relieved"]},
+        {"id": "misfit", "text": "Look at the beam across the cold gap, just north of the B Shift hatch.", "check": "state_is", "state": "bridge_stage", "is": ["misfit", "measured", "caused", "bridged", "heard", "chosen", "relieved"]},
         {"id": "measured", "text": "At the long table: measure the gap three times, compare the sticks, read the thermometers.", "check": "state_is", "state": "bridge_stage", "is": ["measured", "caused", "bridged", "heard", "chosen", "relieved"]},
         {"id": "solved", "text": "Say why the beam is too long.", "check": "state_is", "state": "bridge_stage", "is": ["caused", "bridged", "heard", "chosen", "relieved"]},
         {"id": "bridged", "text": "Work out the true gap, cut the beam and drop the pins in.", "check": "state_is", "state": "bridge_stage", "is": ["bridged", "heard", "chosen", "relieved"]}
@@ -2122,7 +2122,7 @@
       "rewards": {"quest_points": 1, "lab_xp": 300, "phone": "You found eight, and you kept the good ones in. Vance has moved his landing slot up an hour. He gave no reason, and I would not ask."} },
     {"id": "burrow_end_lamp", "kind": "story", "giver": "lin", "title": "The Lamp Is Lit", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "burrow_end_stage", "is": ["open", "met", "probes", "beds", "settled", "walkout", "counted"]}, "offer_line": "npcs/lin/quests/burrow_end_lamp_offer",
       "steps": [
-        {"id": "enter", "text": "Follow the footpath east of the farm to Burrow End. Walk up to the red lamp and go in.", "check": "state_is", "state": "burrow_end_stage", "is": ["met", "probes", "beds", "settled", "walkout", "counted"]}
+        {"id": "enter", "text": "Follow the footpath southeast of the farm to Burrow End. Go in at the red lamp.", "check": "state_is", "state": "burrow_end_stage", "is": ["met", "probes", "beds", "settled", "walkout", "counted"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 40, "quest_points": 1, "phone": "npcs/lin/quests/burrow_end_lamp_done"}},
     {"id": "everything_is_lovely", "kind": "story", "giver": "odalys", "title": "Everything Is Lovely", "scope": "farm", "gates": {"quest_done": "read_the_probe", "lab_level": 24, "band": "Trusted"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/everything_is_lovely_offer",
@@ -2268,7 +2268,7 @@
       "offer": { "when": "always" },
       "offer_line": "There's a lake out here and I'd like a second opinion on it. Mine is that it stings.",
       "steps": [
-        { "id": "met", "text": "Meet Odile Brack at her chair on Pucker Lake's southeast shore.",
+        { "id": "met", "text": "Meet Odile Brack at her chair on Pucker Lake's south shore.",
           "check": "state_is", "state": "pucker_stage", "is": ["met", "fished", "set", "q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
         { "id": "fished", "text": "Catch one odd fish in Pucker Lake. Odile lets it go again.",
           "check": "state_is", "state": "pucker_stage", "is": ["fished", "set", "q1", "flows", "sours", "culprit", "q2", "basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
@@ -2304,7 +2304,7 @@
       "steps": [
         { "id": "basket", "text": "At the Rust's mouth, weigh the basket. Wait a day or talk to Odile, then weigh it again.",
           "check": "state_is", "state": "pucker_stage", "is": ["basket", "why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "why", "text": "At Odile's chair on the southeast shore, tell her why the basket got heavier.",
+        { "id": "why", "text": "At Odile's chair on the south shore, tell her why the basket got heavier.",
           "check": "state_is", "state": "pucker_stage", "is": ["why", "drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
         { "id": "drum", "text": "On foot at the Rust Trickle's mouth in the west, build the tumbling drum.",
           "check": "state_is", "state": "pucker_stage", "is": ["drum", "q3", "line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
@@ -2323,7 +2323,7 @@
           "check": "state_is", "state": "pucker_stage", "is": ["line", "drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
         { "id": "drops", "text": "From the sounding place on the east shore, send the raft to sound all five squares.",
           "check": "state_is", "state": "pucker_stage", "is": ["drops", "volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "volume", "text": "At Odile's chair on the southeast shore, tell her the lake's volume.",
+        { "id": "volume", "text": "At Odile's chair on the south shore, tell her the lake's volume.",
           "check": "state_is", "state": "pucker_stage", "is": ["volume", "q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
         { "id": "q4", "text": "Once Odile has the right volume, five buoys go out and the number is painted on the hut.",
           "check": "state_is", "state": "pucker_stage", "is": ["q4", "titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
@@ -2340,7 +2340,7 @@
           "check": "state_is", "state": "pucker_stage", "is": ["titrated", "dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
         { "id": "dosed", "text": "At Odile's chair, tell her how much limestone powder the lake needs, and how sure you are.",
           "check": "state_is", "state": "pucker_stage", "is": ["dosed", "refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
-        { "id": "refuge", "text": "At Odile's chair on the southeast shore, choose where the sour fish will live for good.",
+        { "id": "refuge", "text": "At Odile's chair on the south shore, choose where the sour fish will live for good.",
           "check": "state_is", "state": "pucker_stage", "is": ["refuge", "q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] },
         { "id": "q5", "text": "Guess at Odile's chair, then send out half the powder at the east shore's sounding place.",
           "check": "state_is", "state": "pucker_stage", "is": ["q5", "log", "drains", "door", "q6", "jars", "poured", "clear", "stocked", "q7"] }
@@ -2368,9 +2368,9 @@
       "id": "bring_a_poncho", "kind": "story", "giver": "hester", "title": "Bring a Poncho", "scope": "farm",
       "gates": { "lab_level": 15 },
       "offer": { "when": "always" },
-      "offer_line": "We're camped behind your radio mast. Don't be alarmed by the singing.",
+      "offer_line": "We're camped behind your relay mast. Don't be alarmed by the singing.",
       "steps": [
-        { "id": "camp", "text": "Meet Hester at the Umbra Society desk, 24 m west of the radio mast.",
+        { "id": "camp", "text": "Meet Hester at the Umbra Society desk, 24 m west of the relay mast.",
           "check": "state_is", "state": "umbra_stage", "is": ["camped", "viewed", "blinked", "timed", "centered", "sided", "dark"] },
         { "id": "viewers", "text": "In clear daylight, test all eleven viewers with meter A at the Sun card, then tell Hester.",
           "check": "state_is", "state": "umbra_stage", "is": ["viewed", "blinked", "timed", "centered", "sided", "dark"] }
@@ -2418,7 +2418,7 @@
       "offer": { "when": "always" },
       "offer_line": "We've been to Phobos three times, you know. It got dark, and we thought it was an ordinary night.",
       "steps": [
-        { "id": "globe", "text": "Try Hester's little globe at camp. Which side of Phobos gets to see Mars hide the Sun?",
+        { "id": "globe", "text": "Talk to Hester and choose her globe. Which side of Phobos sees Mars hide the Sun?",
           "check": "state_is", "state": "umbra_side", "is": ["near", "measured"] },
         { "id": "staff", "text": "Take a day trip to Phobos. Follow the rope to Loveday's Ledge. Use the staff three times.",
           "check": "state_is", "state": "umbra_side", "is": ["measured"] },
@@ -2543,7 +2543,7 @@
       "offer": { "when": "always" },
       "offer_line": "I've washed all forty towels. I'd like somebody to need one.",
       "steps": [
-        { "id": "jars", "text": "At Odile's chair on Pucker Lake's southeast shore, pick the jar a trout could live in.",
+        { "id": "jars", "text": "At Odile's chair on Pucker Lake's south shore, pick the jar a trout could live in.",
           "check": "state_is", "state": "pucker_stage", "is": ["jars", "poured", "clear", "stocked", "q7"] },
         { "id": "poured", "text": "Pour four fifths of the lime at the east shore sounding spot. Test a jar at Odile's chair.",
           "check": "state_is", "state": "pucker_stage", "is": ["poured", "clear", "stocked", "q7"] },
@@ -2646,7 +2646,7 @@
           "check": "side_stage", "quest": "gerald_underground", "is": ["weighed", "percent", "why", "watered", "named"]},
         {"id": "percent", "text": "Find the water weight as a percentage of the dry soil weight.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["percent", "why", "watered", "named"]},
-        {"id": "why", "text": "Tell Posy why the probe read high.",
+        {"id": "why", "text": "Tell Posy why the probe read high, at the laundry pod or by radio at the pot on Olympus.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["why", "watered", "named"]},
         {"id": "watered", "text": "Work out how many grams of water to add to the pot.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["watered", "named"]},
@@ -2692,7 +2692,7 @@
           "check": "side_stage", "quest": "which_winter", "is": ["why", "dated", "opened"]},
         {"id": "dated", "text": "Work out how many winters ago the bag fell.",
           "check": "side_stage", "quest": "which_winter", "is": ["dated", "opened"]},
-        {"id": "opened", "text": "Ask Philippa by radio how she'd like her letter delivered.",
+        {"id": "opened", "text": "At the tall tube on the Polar Caps, ask Philippa by radio how to deliver her letter.",
           "check": "side_stage", "quest": "which_winter", "is": ["opened"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you, dear. I owe my sister an apology. I've written it down so she can frame it."}
@@ -2709,11 +2709,11 @@
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["ran", "hours", "why", "moved", "boxed"]},
         {"id": "hours", "text": "Use the meter reading to find how many hours the warmer lasted.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["hours", "why", "moved", "boxed"]},
-        {"id": "why", "text": "Explain to Fizz why the warmer went cold so soon.",
+        {"id": "why", "text": "Tell Fizz why the warmer went cold so soon, at his stand or by radio at the glove rail.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["why", "moved", "boxed"]},
         {"id": "moved", "text": "Choose where to put the battery and check the time again.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["moved", "boxed"]},
-        {"id": "boxed", "text": "Choose a line for the new box with Fizz over the radio.",
+        {"id": "boxed", "text": "Choose a line for the new box with Fizz, at his stand or by radio at the glove rail.",
           "check": "side_stage", "quest": "warm_for_six_hours", "is": ["boxed"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The crew just wrote back. Their hands were still warm at lunch! Thanks for testing the warmers out there."}
@@ -2732,9 +2732,9 @@
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["speed", "thick", "why", "mapped"]},
         {"id": "thick", "text": "Work out how thick the ice is at Pim's flag.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["thick", "why", "mapped"]},
-        {"id": "why", "text": "Tell Pim why he got twice the thickness.",
+        {"id": "why", "text": "Tell Pim why he got twice the thickness, by radio at his flag or at the Quills' ship.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["why", "mapped"]},
-        {"id": "mapped", "text": "Choose what Pim draws below the ice on his map.",
+        {"id": "mapped", "text": "Choose what Pim draws below the ice, by radio at his flag or at the Quills' ship.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["mapped"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I put our map up by the flag! Thanks for checking my math."}
@@ -2768,9 +2768,9 @@
       "steps": [
         {"id": "asked", "text": "Ask Nana Bea about her ticket by the ship.",
           "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["asked", "read", "rolled", "turn", "speed", "cleared"]},
-        {"id": "read", "text": "Read the ticket and the plate beside the speedometer.",
+        {"id": "read", "text": "Talk to Nana Bea by the ship and choose to read the ticket and the plate.",
           "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["read", "rolled", "turn", "speed", "cleared"]},
-        {"id": "rolled", "text": "Chalk a tire and roll the rover along the tape beside the ship.",
+        {"id": "rolled", "text": "Talk to Nana Bea about the ticket again. Choose to chalk a tire and roll the rover.",
           "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["rolled", "turn", "speed", "cleared"]},
         {"id": "turn", "text": "Work out how far the tire rolls in one turn.",
           "check": "side_stage", "quest": "nana_was_not_speeding", "is": ["turn", "speed", "cleared"]},
@@ -3027,6 +3027,31 @@
           "check": "side_stage", "quest": "fifteen_swings", "is": ["done"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "We let the lanterns go again after supper, just for us. Nobody said a word for two minutes, and you know how much Flip talks."}
+    },
+    {
+      "id": "opening_night", "kind": "story", "giver": "zaza", "title": "Opening Night", "scope": "farm",
+      "side": true, "gates": {"lab_level": 34, "quest_done": "fifteen_swings"},
+      "offer": {"when": "always"},
+      "offer_line": "Zaza here. We want to open, and everybody is invited! Before that I need somebody who can calculate and isn't afraid of heights.",
+      "steps": [
+        {"id": "asked", "text": "Talk to Zaza in the circus tank about the opening night.",
+          "check": "side_stage", "quest": "opening_night", "is": ["asked", "seats", "plank", "bar", "try", "show", "told", "done"]},
+        {"id": "seats", "text": "Work out how many guests the circus tank has air for.",
+          "check": "side_stage", "quest": "opening_night", "is": ["seats", "plank", "bar", "try", "show", "told", "done"]},
+        {"id": "plank", "text": "Set down the four benches on Dell's marks in front of the net.",
+          "check": "side_stage", "quest": "opening_night", "is": ["plank", "bar", "try", "show", "told", "done"]},
+        {"id": "bar", "text": "Lie down on Flip's plank and find the middle of your body.",
+          "check": "side_stage", "quest": "opening_night", "is": ["bar", "try", "show", "told", "done"]},
+        {"id": "try", "text": "Work out how much higher than Bruno's your bar has to hang.",
+          "check": "side_stage", "quest": "opening_night", "is": ["try", "show", "told", "done"]},
+        {"id": "show", "text": "Climb up to your bar and catch Zaza in the rehearsal.",
+          "check": "side_stage", "quest": "opening_night", "is": ["show", "told", "done"]},
+        {"id": "told", "text": "Begin the show, and catch Zaza in front of the guests.",
+          "check": "side_stage", "quest": "opening_night", "is": ["told", "done"]},
+        {"id": "done", "text": "Take a bow with the Flying Tollivers.",
+          "check": "side_stage", "quest": "opening_night", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "Somebody left a note on the front bench: same seats next week, please. I've hung it up beside the drum, where we can all see it.", "decor": "decor_rope_swing"}
     },
     {
       "id": "how_fast_is_the_river", "kind": "story", "giver": "rill", "title": "How Fast Is the River?", "scope": "farm",

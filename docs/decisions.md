@@ -1286,7 +1286,7 @@ Ryan's answers to the equipment, skills and robots design (`docs/design/equipmen
 
 Built per §1.6, §1.7 and §5 item 2 of `docs/design/equipment_skills_robots.md`. Everything below that the spec doesn't fix is a placeholder or an assumption.
 
-- **Founding certificates.** Each Tier 0 standard starts with a day-0 "founding stock" OIRM certificate, due at the end of its first interval (day 30). It has no as-found on file.
+- **Founding certificates.** Each Tier 0 standard starts with a day-0 "founding stock" OIRM certificate, due at the end of its first interval (day 30). It has no as-found on file. (Since slice 1140 three of them have a shorter first certificate; see 2027-01-01.)
 - **Courier.** (Superseded by Ryan's answers below: a courier now runs on other days too.) A standard can be sent only while the drop pod is on the pad (audit day, until departure). It comes back on the next audit pod, gets certified before Vance inspects, and its interval restarts from that day. OIRM does not change the interval.
 - **Fee.** The OIRM fee is 150 CR (placeholder, `oirm/fee_credits`).
 - **While a standard is away,** the bench refuses every calibration that needs it. The remote zero still works, untraceable.
@@ -4293,3 +4293,19 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - **Three of them need a Tier 2 standard.** One is a voltmeter for the multi-source calibrator and two are torque wrenches for the torque standard. Before this, a Tier 2 standard opened no job. Torque is a new work area, so a lab has to give it a space.
 - **The multi-source calibrator is for electrical jobs only.** The temperature jobs on the board are thermometers that need heat at the probe, and the calibrator can't give that.
 - **A new customer has a sure place on the board** at that lab level and the next one, until the lab has done the job once. This counts only on days when the lab could take the job, so a missing standard never blocks a place.
+
+## 2027-01-01 - The first certificates run out one at a time (slice 1140)
+
+- On a new farm the certificates of the rotary table, the gravimetric kit and the humidity generator run out on days 20, 25 and 30, which are pod days (`first_due_day` in `data/sensor_drift_config.json` [PLACEHOLDER]). Before, all three ran out on day 30. Every later certificate lasts the usual 30 days.
+- The calibrated mass set and the radiation dose source are left alone. They do not age until their instruments are in service, so they never ran out together with the other three.
+- On a pod morning OIRM sends one phone note that names every standard whose certificate runs out before the next pod. Sending a standard on its due day is in time. The note comes again on later pod mornings while one is still overdue.
+- WHAT NOW? has a row for the most urgent one. It comes first while the pod is here. Without a pod it comes only when a certificate has already run out, and it names the courier and the next pod day. It is left out when the farm cannot pay for the trip and during the Long Recal, which has steps of its own.
+- An older save keeps its saved due days and gets the note and the row. Nothing new is saved or sent.
+
+## 2027-01-01 - Late lab prizes open sooner (slice 1180)
+
+- At about 2,000 lab XP a day, the levels past 65 take months, so few farms would see the prizes there. Three of them move into the quiet levels between 42 and 60: robot paint 85 to 43, the third robot 65 to 50 and the fourth robot 68 to 58. All of them stay [PLACEHOLDER]. Old saves only gain.
+- **Robots don't pay more for coming sooner.** All robots share one round of the tanks, one spool a tank a day, so a third or fourth robot brings in no extra silk.
+- **The audit load stays small.** Each robot adds four sensors to the audit list, 130 minutes of bench time a round. New sensors come due after 5 days and settle at 15, so that is about 26 minutes a day in the first week and 9 later. CALIBRATE cards, open since level 42, can take some of it.
+- A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
+- The deep belt (78), the deep ice on the outer moons (94) and the recommended levels for both places stay as they are. The recommended levels are Ryan's numbers, and a deep part should not open below them.

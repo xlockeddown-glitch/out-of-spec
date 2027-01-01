@@ -11,7 +11,7 @@ const HEIGHTS: Dictionary = {
 	"decor_bunk_lamp": 0.62, "decor_crew_photo": 0.56, "decor_seed_tray": 0.5, "decor_mission_plaque": 0.62,
 	"decor_basalt_vase": 0.66, "decor_crate_lamp": 0.86, "decor_gauge_block_set": 0.86, "decor_old_plaque": 0.5,
 	"decor_old_standard": 1.16, "decor_silk_spool": 0.8, "decor_silk_throw": 0.06, "decor_steam_gauge_art": 0.87,
-	"decor_lifeguard_chair": 1.65, "decor_fridge_door": 1.18,
+	"decor_lifeguard_chair": 1.65, "decor_rope_swing": 1.72, "decor_fridge_door": 1.18,
 	"decor_vent_lamp": 0.5, "decor_quest_banner": 1.23, "decor_quest_case": 1.0, "decor_quest_clock": 0.6,
 	"decor_plant_cactus": 0.95, "decor_plant_vine": 1.06, "decor_stone_hearth": 1.09, "decor_crystal_arch": 2.03,
 	"decor_silk_canopy": 1.95, "decor_master_mosaic": 1.2,
@@ -66,6 +66,8 @@ static func build(piece_id: String, root: Node3D, shapes: DecorLook.Shapes, _ext
 			_vent_lamp(shapes)
 		"decor_lifeguard_chair":
 			_lifeguard_chair(shapes)
+		"decor_rope_swing":
+			_rope_swing(shapes)
 		"decor_quest_banner":
 			_banner(shapes)
 		"decor_quest_case":
@@ -412,6 +414,31 @@ static func _lifeguard_chair(shapes: DecorLook.Shapes) -> void:
 		shapes.box(Vector3(0, 1.08, -0.18 + slat * 0.09), Vector3(0.59, 0.05, 0.08), white)
 	shapes.box(Vector3(0, 1.42, -0.25), Vector3(0.54, 0.085, 0.045), white)
 	shapes.box(Vector3(0, 1.565, -0.24), Vector3(0.6, 0.13, 0.065), Color("#B63539"))
+
+
+## The swing Flip ties from lantern rope (slice 1035): a wooden frame, a red seat and one small lantern.
+static func _rope_swing(shapes: DecorLook.Shapes) -> void:
+	var wood := Color("#B9824F")
+	var rope := Color("#E9D6A6")
+	var red := Color("#B8433C")
+	var teal := Color("#3FA7A0")
+	for side: float in [-1.0, 1.0]:
+		for lean: float in [-1.0, 1.0]:
+			shapes.rod(Vector3(side * 0.42, 0.79, lean * 0.15), 0.036, 1.62, wood, Basis(Vector3.RIGHT, -lean * 0.19))
+			shapes.ball(Vector3(side * 0.42, 0.035, lean * 0.3), Vector3(0.11, 0.07, 0.11), teal)
+		shapes.rod(Vector3(side * 0.42, 0.42, 0), 0.022, 0.46, wood, FACING)
+		shapes.ball(Vector3(side * 0.49, 1.6, 0), Vector3(0.12, 0.12, 0.12), red)
+		shapes.rod(Vector3(side * 0.24, 1.03, 0), 0.014, 1.12, rope)
+		shapes.rod(Vector3(side * 0.24, 1.6, 0), 0.052, 0.05, rope, ALONG)
+		shapes.ball(Vector3(side * 0.24, 0.42, 0), Vector3(0.06, 0.06, 0.06), rope)
+	shapes.rod(Vector3(0, 1.6, 0), 0.042, 0.98, wood, ALONG)
+	shapes.box(Vector3(0, 0.47, 0), Vector3(0.62, 0.05, 0.25), red)
+	for end: float in [-1.0, 1.0]:
+		shapes.rod(Vector3(end * 0.31, 0.47, 0), 0.026, 0.25, red, FACING)
+	shapes.rod(Vector3(0, 1.5, 0), 0.01, 0.14, rope)
+	shapes.ball(Vector3(0, 1.38, 0), Vector3(0.15, 0.17, 0.15), Color("#F7C94B"))
+	for cap: float in [1.3, 1.46]:
+		shapes.rod(Vector3(0, cap, 0), 0.04, 0.025, teal)
 
 
 ## A dome under two moons, on cloth with two tails.

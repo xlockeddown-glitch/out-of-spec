@@ -250,6 +250,7 @@
     "stand_up": {"asked": "circus_tank_door", "why": "circus_tank_door", "rope": "circus_tank_door", "rule": "circus_tank_door", "dream": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "gus_learns_to_wait": {"asked": "circus_tank_door", "why": "circus_tank_door", "choose": "circus_tank_door", "ready": "circus_tank_door", "caught": "circus_tank_door", "done": "circus_tank_door"},
     "fifteen_swings": {"asked": "circus_tank_door", "cut": "circus_tank_door", "swing": "circus_tank_door", "all": "circus_tank_door", "why": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
+    "opening_night": {"asked": "circus_tank_door", "seats": "circus_tank_door", "plank": "circus_tank_door", "bar": "circus_tank_door", "try": "circus_tank_door", "show": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "how_fast_is_the_river": {"down": "rick", "up": "river_landing", "sums": "river_landing", "why": "rick", "hold": "rick", "told": "river_landing", "done": "rick"}
   },
   "rover_far_m": 40.0,

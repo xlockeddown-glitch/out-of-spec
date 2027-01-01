@@ -522,6 +522,14 @@ static func _before_fifteen_swings(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(30))
 
 
+static func _before_opening_night(farm: Node) -> void:
+	_before_fifteen_swings(farm)
+	_done(farm, FifteenSwingsQuest.ID)
+	farm.quest_state[FifteenSwingsQuest.ID].steps_done = FifteenSwingsQuest.new().stages()
+	farm.side_state[FifteenSwingsQuest.ID].merge({"stage": "done"}, true)
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(34))
+
+
 static func _before_river_speed(farm: Node) -> void:
 	_done(farm, "in_equals_out")
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(22))
@@ -616,6 +624,7 @@ func _cases() -> Array:
 		["stand_up", _before_stand_up, "vote_stage", ""],
 		["gus_learns_to_wait", _before_gus_waits, "vote_stage", ""],
 		["fifteen_swings", _before_fifteen_swings, "vote_stage", ""],
+		["opening_night", _before_opening_night, "vote_stage", ""],
 		["how_fast_is_the_river", _before_river_speed, "vote_stage", ""],
 	]
 
