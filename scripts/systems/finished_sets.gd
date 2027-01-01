@@ -176,8 +176,8 @@ static func _entry(row: Dictionary, day: int, party: int) -> Dictionary:
 
 
 ## A save from before this slice keeps what its players had done, with no messages and no visits.
+## One with less than half of everything stays as it was until the next morning.
 static func settle_old(farm: Node) -> void:
-	_keep(farm)
 	for id: String in IDS:
 		var row: Dictionary = count(farm, id)
 		if row.all > 0 and row.have >= row.all:
