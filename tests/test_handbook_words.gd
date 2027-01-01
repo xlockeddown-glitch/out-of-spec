@@ -246,6 +246,7 @@ func _numbers() -> Array[Array]:
 		["calibration", 10, "Calibration %s", calibrate["calibration"]],
 		["robotics", 10, "Robotics %s", calibrate["robotics"]],
 		["robotics", 10, "Calibration %s", calibrate["calibration"]],
+		["robotics", 10, "lab level %s", _record(skills["lab_gates"], "calibrate_card")["level"]],
 		["robotics", 30, "WATER at %s", _record(jobs, "water")["skill_gate"]["robotics"]],
 		["robotics", 30, "COLLECT SPOOL at %s", _record(jobs, "collect_spool")["skill_gate"]["robotics"]],
 		["robotics", 30, "CALIBRATE at %s", calibrate["robotics"]],

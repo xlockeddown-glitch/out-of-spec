@@ -47,7 +47,7 @@ const GROUPS: Array[Dictionary] = [
 		{ "verb": "Walk (forward, left, back, right)", "move": [
 			&"rover_forward", &"rover_steer_left", &"rover_reverse", &"rover_steer_right"] },
 		{ "verb": "Run (tires you only in caves and other on-foot areas)", "action": &"walk_run" },
-		{ "verb": "Jump (on Phobos and Deimos)", "action": &"rover_till" },
+		{ "verb": "Jump (on the moons)", "action": &"rover_till" },
 		{ "verb": "Tether on or off (moons: flat steps, no jump)", "action": &"moon_tether" },
 	] },
 	{ "title": "FARMING", "lines": [
