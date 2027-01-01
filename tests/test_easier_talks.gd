@@ -129,6 +129,8 @@ func test_all_actions_and_first_page() -> String:
 				_errors.append("%s missing first-page step %s on %s" % [id, expected, seen])
 			for choice: Dictionary in NpcMoods.available_choices(GameState, id, who).slice(0, 2):
 				expected.append(choice.text)
+			if id in ChanceTalk.PEOPLE:
+				expected.append_array(ChanceTalk.topic(GameState, id, who).get("say", []))
 			expected.append(Talk.GIFT)
 			if ShowAndTell.available(GameState, id, who):
 				expected.append(Talk.SHOW)

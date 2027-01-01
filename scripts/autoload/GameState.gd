@@ -6349,6 +6349,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		if robots.has(_player(player_id)):
 			return "Only players can talk to characters."
 		return "" if at == Shuttle.HULLABALOO else Hullabaloo.line(npc_id + "_far")
+	if npc_id in ChanceTalk.PEOPLE:
+		return ChanceTalk.reach_problem(self, _player(player_id), npc_id)
 	if Shuttle.is_away_place(at):
 		return FarmCommands.MOON_REFUSAL
 	if npc_id == "tibby":
@@ -6431,6 +6433,8 @@ func npc_choose(npc_id: String, choice_id: String, player_id: String = "") -> St
 		return "Only players can talk to characters."
 	if npc_id in UmbraTalk.PEOPLE and choice_id.begins_with("umbra_"):
 		return UmbraTalk.choose(self, npc_id, choice_id, who)
+	if npc_id in ChanceTalk.PEOPLE and choice_id.begins_with("chance_"):
+		return ChanceTalk.choose(self, npc_id, choice_id, who)
 	for choice: Dictionary in NpcMoods.available_choices(self, npc_id, who):
 		if choice["id"] == choice_id:
 			NpcMoods.event(self, "choice", choice_id, who, npc_id)

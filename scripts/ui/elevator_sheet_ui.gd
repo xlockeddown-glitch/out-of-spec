@@ -389,15 +389,16 @@ class Strip extends Control:
 	## What is written on the strip: { said, at (the middle of its baseline), points }.
 	func words() -> Array[Dictionary]:
 		var bases: PackedFloat32Array = _baselines()
+		var small: int = PhoneZoom.drawn(self, 18)
 		var out: Array[Dictionary] = []
 		for k: int in range(0, 51, 5):
 			var at: float = 1.0 - k / 100.0
-			out.append({ "said": SP811.number(at, 2), "at": Vector2(x_of(at), bases[0]), "points": 18 })
+			out.append({ "said": SP811.number(at, 2), "at": Vector2(x_of(at), bases[0]), "points": small })
 		out.append({ "said": heading(), "at": Vector2(size.x / 2.0, bases[1]), "points": 26 })
 		var scale_m: float = _scale_m()
 		var height: int = 0
 		while exp(-height / scale_m) >= LEAST:
-			out.append({ "said": ElevatorPage.m_text(height), "at": Vector2(x_of(exp(-height / scale_m)), bases[2]), "points": 18 })
+			out.append({ "said": ElevatorPage.m_text(height), "at": Vector2(x_of(exp(-height / scale_m)), bases[2]), "points": small })
 			height += 500
 		return out
 
