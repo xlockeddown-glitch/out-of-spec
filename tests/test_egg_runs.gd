@@ -318,7 +318,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		return "Lost answer did not pay."
 	guest.answer_timeout_ms = 3000
 	var xp := farm.skill_xp("husbandry", who)
-	var paid := _ask(guest, &"egg_finish", args)
+	var paid: Dictionary = _ask(guest, &"egg_finish", args)
 	if not paid.ok or xp == 0 or xp != farm.skill_xp("husbandry", who):
 		return "Replay paid twice."
 	if paid.get("got", {}).get("xp", {}).get("husbandry") != xp:
