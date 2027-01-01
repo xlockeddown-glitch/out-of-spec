@@ -394,3 +394,30 @@ func _page_at(size: Vector2i) -> String:
 	Controls.last_device = held[3]
 	GameState.player_places = held[4]
 	return why + SaveGame.restore(saved)
+
+
+## The steps say "Tell Fizz", so he takes both answers at his stand and not only by radio.
+func test_fizz_hears_both_answers_at_his_stand() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _run(farm, who):
+			return "Could not run the warmer."
+		Town.stand(farm, who, HullabalooHub.FIZZ_AT)
+		if Q.wants_talk(farm) or farm.side_answer(ID, 2.5).ok:
+			return "The sum is done at the rail."
+		_ice(farm, who)
+		farm.side_answer(ID, 2.5)
+		Town.stand(farm, who, HullabalooHub.FIZZ_AT)
+		var card: Dictionary = Q.card(farm.side_state[ID], true)
+		if not Q.wants_talk(farm) or not card.in_person or not card.cost or not farm.side_answer(ID, Q.LESS).ok:
+			return "Fizz would not hear why it went cold."
+		if Q.wants_talk(farm) or farm.side_answer(ID, Q.COAT).ok:
+			return "The sleeve is moved at the rail."
+		_ice(farm, who)
+		farm.side_answer(ID, Q.COAT)
+		Town.stand(farm, who, Vector2(16, 16))
+		if farm.side_choose(ID, "both").ok:
+			return "Chose a line away from Fizz."
+		Town.stand(farm, who, HullabalooHub.FIZZ_AT)
+		if not Q.wants_talk(farm) or not farm.side_choose(ID, "both").ok or Q.wants_talk(farm):
+			return "Fizz would not take the line for the box."
+		return "" if Q.card(farm.side_state[ID], true).lines.has(Q.line("end_both")) else "Fizz did not answer.")

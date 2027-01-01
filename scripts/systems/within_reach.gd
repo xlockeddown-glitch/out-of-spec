@@ -75,9 +75,9 @@ static func open(farm: Node, group: StringName) -> bool:
 	return true
 
 
-## Ideas in WHAT NOW? that only make sense once the farm has been running for a few days.
-static func ideas_open(farm: Node) -> bool:
-	return _day(farm, "ideas")
+## Ideas in WHAT NOW? that only make sense once `player_id` has been on the farm for a few days.
+static func ideas_open(farm: Node, player_id: String) -> bool:
+	return _day(farm, "ideas") and not FirstDays.is_newcomer(farm, player_id)
 
 
 static func _number(path: String, fallback: float) -> float:

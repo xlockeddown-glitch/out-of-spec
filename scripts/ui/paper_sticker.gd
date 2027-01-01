@@ -73,6 +73,13 @@ func _draw() -> void:
 	var pale: Color = _colour.lightened(0.5)
 	var deep: Color = _colour.darkened(0.35)
 	match _kind:
+		&"person" when _letter == "":  # nobody in particular
+			var body: Array[Vector2] = []
+			for i: int in 13:
+				body.append(Vector2(0, 16) + Vector2.from_angle(PI + PI * i / 12.0) * Vector2(13, 13))
+			_shape(body)
+			_disc(Vector2(0, -5), 10.0)
+			_face(Vector2(0, -5), 4.0)
 		&"person":
 			var hand: Font = NotebookUI.hand_font()
 			var wide: float = hand.get_string_size(_letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
