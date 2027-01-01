@@ -259,8 +259,8 @@ func test_tracking_enforces_single_pin_and_supports_personal_quests() -> String:
 		problem = "Expected 2 open cards (farm_q, own_q), got %d." % cards.size()
 	elif ui._rows.find_children("Heading_*", "Label", false, false).is_empty():
 		problem = "Open cards must come under at least one Heading_* label."
-	elif not _pinned_cards(ui).is_empty() or hud._pinned_label.visible:
-		problem = "Nothing is pinned initially, so no PinTag and hidden HUD label."
+	elif not _pinned_cards(ui).is_empty() or not hud._pinned_label.visible or not hud._pinned_label.text.begins_with("NEXT: Title farm_q"):
+		problem = "Nothing is pinned initially, so no PinTag, and the story quest leads: '%s'" % hud._pinned_label.text
 
 	# Track farm_q via ui_accept on its card.
 	if problem == "":
@@ -295,7 +295,7 @@ func test_tracking_enforces_single_pin_and_supports_personal_quests() -> String:
 			elif not hud._pinned_label.visible or not hud._pinned_label.text.contains("Title own_q"):
 				problem = "HUD must show tracked personal quest own_q, got '%s'." % hud._pinned_label.text
 
-	# Untrack own_q -> no PinTag, HUD label hides.
+	# Untrack own_q -> no PinTag, and the HUD goes back to the story quest that leads by itself.
 	if problem == "":
 		var tracked_card: PanelContainer = _card_of(ui, "own_q")
 		if tracked_card == null:
@@ -305,8 +305,8 @@ func test_tracking_enforces_single_pin_and_supports_personal_quests() -> String:
 			await _frame()
 			await _send(_accept())
 			await _send(_accept(false))
-		if problem == "" and (QuestPin.pinned() != "" or not _pinned_cards(ui).is_empty() or hud._pinned_label.visible):
-			problem = "Untracking must clear PinTag and hide HUD pinned label."
+		if problem == "" and (QuestPin.pinned() != "" or not _pinned_cards(ui).is_empty() or not hud._pinned_label.text.begins_with("NEXT: Title farm_q")):
+			problem = "Untracking must clear PinTag and go back to the leading quest: '%s'" % hud._pinned_label.text
 
 	_free(hud)
 	_close_free(ui)
