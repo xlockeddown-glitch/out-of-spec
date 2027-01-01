@@ -107,7 +107,7 @@ func _draw_staff() -> void:
 	var half := Vector2.RIGHT * radius * scale
 	_sky.draw_line(c - half, c + half, ScopeTheme.ENAMEL_TOP, 1)
 	var font := _guide.get_theme_font(&"font")
-	var size: int = _layout.graph_text
+	var size: int = PhoneZoom.drawn(_sky, _layout.graph_text)
 	var box := font.get_string_size(width, HORIZONTAL_ALIGNMENT_LEFT, -1, size) + Vector2(16, 2)
 	_sky.draw_style_box(ScopeTheme.box(ScopeTheme.GLASS_CARD, ScopeTheme.ENAMEL_LIP, 1, 6, 0), Rect2(c - box / 2, box))
 	_sky.draw_string(font, c + Vector2(8 - box.x / 2, size * 0.35), width, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ScopeTheme.INK)

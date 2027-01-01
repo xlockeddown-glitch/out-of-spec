@@ -58,12 +58,12 @@ func _draw() -> void:
 		var inner: float = radius * (0.78 if is_major else 0.88)
 		draw_line(middle + way * inner, middle + way * (radius - 4.0), INK, 3.0 if is_major else 1.5, true)
 		if is_major and font != null:
-			var px: int = maxi(14, int(radius * 0.11))
+			var px: int = PhoneZoom.drawn(self, maxi(14, int(radius * 0.11)))
 			var text: String = SP811.number(kpa, 0)
 			var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 			draw_string(font, middle + way * radius * 0.62 + Vector2(-width * 0.5, px * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, INK)
 	if font != null:
-		var unit_px: int = maxi(14, int(radius * 0.12))
+		var unit_px: int = PhoneZoom.drawn(self, maxi(14, int(radius * 0.12)))
 		var unit_w: float = font.get_string_size(unit, HORIZONTAL_ALIGNMENT_LEFT, -1, unit_px).x
 		draw_string(font, middle + Vector2(-unit_w * 0.5, radius * 0.45), unit, HORIZONTAL_ALIGNMENT_LEFT, -1, unit_px, INK)
 	if marker >= 0.0:
