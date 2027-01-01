@@ -37,6 +37,8 @@ static var KEYS: Array[String] = [
 	"nearest_the_peg",
 	"posy_waved_at_a_cloud",
 	"room_for_everyone",
+	"the_flapping_umbrellas",
+	"four_times_the_boot_washer",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -82,6 +84,8 @@ static var RULES: Dictionary = {
 	"nearest_the_peg": preload("res://scripts/quest/beanbag_quest.gd"),
 	"posy_waved_at_a_cloud": preload("res://scripts/quest/cloud_quest.gd"),
 	"room_for_everyone": preload("res://scripts/quest/blanket_quest.gd"),
+	"the_flapping_umbrellas": preload("res://scripts/quest/umbrella_quest.gd"),
+	"four_times_the_boot_washer": preload("res://scripts/quest/washer_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
