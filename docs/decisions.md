@@ -4267,3 +4267,12 @@ On the first morning the actions menu listed 21 rows a new player can't use yet,
 
 - **Only the showing changes.** Keys and controller buttons work as before, and the rows keep their order.
 - **A new menu row that only matters later** goes into `WithinReach.GROUPS`. `tests/test_within_reach.gd` then asks for a way that brings it out.
+
+## 2027-01-01 - New customers between the big lab levels (slice 1145)
+
+Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer to the job board. The level-up line on the phone names the customer and the item.
+
+- **`lab_level` on a job** in `data/economy.json` is the lab level that brings it. Levels, pay and minutes are placeholders. All eight need the Trusted band.
+- **Three of them need a Tier 2 standard.** One is a voltmeter for the multi-source calibrator and two are torque wrenches for the torque standard. Before this, a Tier 2 standard opened no job. Torque is a new work area, so a lab has to give it a space.
+- **The multi-source calibrator is for electrical jobs only.** The temperature jobs on the board are thermometers that need heat at the probe, and the calibrator can't give that.
+- **A new customer has a sure place on the board** at that lab level and the next one, until the lab has done the job once. This counts only on days when the lab could take the job, so a missing standard never blocks a place.
