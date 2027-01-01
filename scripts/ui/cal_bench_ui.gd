@@ -1884,7 +1884,7 @@ func _last_record_text(instrument_id: String) -> String:
 	var today: int = GameClock.get_day_index()
 	var usage: String = GameState.gauge_usage_words(sensor)
 	var due: String = (sensor.overdue_words(today) if sensor.is_overdue(today)
-		else "Due %s (interval in days: %d%s)" % [sensor.due_words(), sensor.cal_interval_days,
+		else "Due %s (every %s%s)" % [sensor.due_words(), Shuttle.days_text(str(sensor.cal_interval_days)),
 			"" if usage == "" else ", " + usage])
 	if GameState.is_tagged(instrument_id):
 		due += "\nTagged %s. A traceable calibration takes the tag off." % TagOut.TAG

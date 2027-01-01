@@ -261,7 +261,7 @@
 	"ledge": {
 		"_note": "[PLACEHOLDER] Loveday's Ledge. The signs were finished in slice 680; the positions and presentation are drafts. The farm hours time the show. The counter models a 37.8 degree chord.",
 		"title": "Loveday's Ledge", "there": "Rope to Loveday's Ledge", "back": "Back to Phobos hub",
-		"verb": "Follow rope", "counter": "Eclipse minutes   %s",
+		"verb": "Follow rope", "counter": "Minutes of darkness   %s",
 		"offset_h": 2, "duration_h": 3, "minutes": 48,
 		"day_lux": 55000, "dark_lux": 3, "disk_deg": 42.4, "rim_deg": 0.78
 	},

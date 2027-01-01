@@ -10635,8 +10635,8 @@ func master_audit_problem() -> String:
 	var today: int = GameClock.get_day_index()
 	var until: int = int(master_audit.get("cooldown_until", 0))
 	if until > today:
-		return "Master audit on cooldown until day %s (days remaining: %s)." % [
-			SP811.integer(until), SP811.integer(until - today)]
+		return "You can request the next master audit on day %s, in %s." % [
+			SP811.integer(until), Shuttle.days_text(SP811.integer(until - today))]
 	for rid: Variant in robots:
 		if is_interlock_overridden(str(rid)):
 			return "A robot safety interlock is overridden; arm it before requesting the master audit."

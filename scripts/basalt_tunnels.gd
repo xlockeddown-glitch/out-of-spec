@@ -1591,7 +1591,7 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 		return
 	var schedule: String = ("No standard: not a calibration, still due day %d" % record.get("due_day", 0)
 		if not record.get("traceable", true)
-		else "Next due day %d (days: %d)" % [record.get("due_day", 0), record.get("interval_days", 0)])
+		else "Next due day %d, in %s" % [record.get("due_day", 0), Shuttle.days_text(str(record.get("interval_days", 0)))])
 	_hud.push_log("As-found %s°  As-left %s°  %s" % [
 		SP811.signed(record.get("as_found", 0.0)), SP811.signed(record.get("as_left", 0.0)), schedule])
 

@@ -27,7 +27,7 @@ func test_log_and_rate_come_from_the_same_two_counts() -> String:
 		return "The signals should be one sol apart."
 	if BreakfastCase.shortfall() != 2375.0 or BreakfastCase.gain() != 12.0:
 		return "The setting and the gain should have separate differences."
-	for part: String in ["39 min 35 s", "12 s"]:
+	for part: String in ["39 minutes 35 seconds", "12 seconds"]:
 		if not BreakfastCase.verdict().contains(part):
 			return "Missing from the verdict: " + part
 	# Each screw counts as right just where the spare's count meets the relay's.

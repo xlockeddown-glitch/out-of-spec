@@ -7,7 +7,7 @@ extends RefCounted
 ## The eight compass words, clockwise from north.
 const WORDS: Array[String] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 ## The same eight, written out for a sentence.
-const LONG_WORDS: Array[String] = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"]
+const LONG_WORDS: Array[String] = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"]
 ## What the tractor errand's place is called on the arrow.
 const ERRAND_LABEL: String = "Field cal pad"
 ## Text after the name when the place is less than half a metre away.
@@ -24,7 +24,7 @@ static func bearing_word(from: Vector2, to: Vector2) -> String:
 	return WORDS[posmod(roundi(turn / (PI / 4.0)), WORDS.size())]
 
 
-## The compass word written out ("north-east"), or "" when they are the same point.
+## The compass word written out ("northeast"), or "" when they are the same point.
 static func long_word(from: Vector2, to: Vector2) -> String:
 	var short: String = bearing_word(from, to)
 	return "" if short == "" else LONG_WORDS[WORDS.find(short)]

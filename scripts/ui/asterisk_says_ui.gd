@@ -175,7 +175,7 @@ func _request() -> void:
 		else:
 			_show_phase("retry", reply.reason, "Try again")
 	elif _ticket:
-		_finish(Winnings.words(reply) + (" That is a little less, because you asked to see the moves again." if _looks else ""))
+		_finish(Winnings.words(reply) + (" You got a little less XP because you asked to see the moves again." if _looks else ""))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
