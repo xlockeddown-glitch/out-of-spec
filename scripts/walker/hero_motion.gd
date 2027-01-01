@@ -33,6 +33,19 @@ const LOOK_S: float = 2.3
 const LOOK_YAW: Array[float] = [0.0, 0.50, 0.12, -0.55, -0.10, 0.0, 0.34, -0.38]
 const LOOK_PITCH: Array[float] = [0.0, 0.08, -0.16, 0.05, 0.16, -0.05]
 const SHUT_EVERY_S: float = 3.6
+## Which way the pick's shaft points from the lower hand, and how far up it the other hand is.
+const PICK_READY := Vector3(-0.10, 0.62, -0.72)
+const PICK_BACK := Vector3(0.12, 0.75, 0.62)
+const PICK_DOWN := Vector3(-0.04, -0.02, -1.0)
+const PICK_UP := Vector3(0.10, 1.0, 0.0)
+const PICK_HANDS_M: float = 0.20
+## How far under the upper hand the other one holds the fishing pole.
+const POLE_HANDS_M: float = 0.17
+## The cup in its own model units: its size, the tip of its straw, and where a hand holds it.
+const CUP_SCALE: float = 0.036
+const CUP_STRAW := Vector3(1.34, 8.9, 0.0)
+const CUP_HELD_AT := Vector3(-0.058, -0.125, -0.052)
+const MOUTH := Vector3(0.0, 0.075, -0.225)
 
 var _pose: PackedFloat32Array
 var _to: PackedFloat32Array
@@ -49,6 +62,7 @@ var _reach: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _toes: float = 0.0
 var _tap_toe: float = 0.0
 var _jump: float = 0.0
+var _moves_feet: bool = false
 
 
 func _init() -> void:
@@ -120,6 +134,13 @@ func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	model.pose_wrench(sin(_phase * 2.0 - 1.6) * 0.08 * g)
 	model.pose_needle(0.35 + 0.12 * sin(_time * 2.3) * sin(_time * 0.9) - (0.9 + 0.5 * sin(_phase * 2.0)) * g)
 	model.show_meter(shows_meter())
+
+
+## How high a pose can lift the hips while the feet stay where they are: a third of the
+## foot's length, which puts the heels up and still looks like standing.
+func most_rise(hero: HeroBody) -> float:
+	hero.tiptoes = not _moves_feet
+	return INF if _moves_feet else -hero.sole(0).position.z * 0.34
 
 
 ## How far it gets in one whole stride, two steps, on the ground.
@@ -322,8 +343,10 @@ func _set_feet(model: WalkerModel, hero: HeroBody) -> void:
 	var hips := Transform3D.IDENTITY
 	var feet: Array[Transform3D] = []
 	var needs: float = 0.0
+	_moves_feet = true
 	model.pose_upper(lift - _sink, Vector3(_pose[PITCH], _pose[YAW], _pose[ROLL]),
 		Vector3(1.0 - 0.45 * _pose[STRETCH], 1.0 + _pose[STRETCH], 1.0 - 0.45 * _pose[STRETCH]), _pose[HIP_X])
+	_moves_feet = false
 	hips = model._upper.transform
 	for side: int in 2:
 		var s: float = fposmod(_phase / TAU - 0.5 + stands * 0.5 + (0.5 if side == 1 else 0.0), 1.0)
@@ -439,3 +462,81 @@ func _grip(model: WalkerModel, side: int, point: Vector3) -> void:
 	model._hero.closed[side] = true
 	model._hero.wrists[side].rotation = Vector3.ZERO
 	reach_for(model, side, model._upper.transform.affine_inverse() * point, Vector3(-1.0 if side == 0 else 1.0, -1.0, 0.25))
+
+
+## Both hands on the shaft, one over the other: back over the shoulder, and down in front.
+## A cheer lets one hand go. The pick itself, and a smith's pick in its place, follow the grip.
+func mine(model: WalkerModel, phase: String, age: float) -> void:
+	super(model, phase, age)
+	var still: bool = GameSettings.reduced_effects()
+	var big: bool = phase == "split"
+	var t: float = 0.0 if phase == "ready" else (0.41 if still else age)
+	var wind: float = smoothstep(0.0, 0.24, t) - smoothstep(0.24, 0.38, t)
+	var hit: float = smoothstep(0.24, 0.38, t) - smoothstep(0.4, 0.74, t)
+	var cheer: float = (1.0 if still else smoothstep(0.56, 0.85, t)) if big else 0.0
+	var chest: float = model._arms[0].position.y
+	var hold := Vector3(0.10, chest - 0.20, -0.25)
+	hold = hold.lerp(Vector3(0.17, chest + 0.10, -0.21), wind)
+	hold = hold.lerp(Vector3(-0.03, chest - 0.20, -0.235), hit)
+	hold = hold.lerp(Vector3(0.24, chest + 0.22, -0.16), cheer)
+	var way: Vector3 = PICK_READY.lerp(PICK_BACK, wind).lerp(PICK_DOWN, hit).lerp(PICK_UP, cheer).normalized()
+	model._hero.closed = [cheer < 0.3, true]
+	reach_for(model, 1, hold, Vector3(1.0, -0.8, 0.3))
+	if cheer < 1.0:
+		var hung := model._arms[0].quaternion
+		var bent := model._elbows[0].quaternion
+		reach_for(model, 0, hold + way * PICK_HANDS_M * (1.0 - 0.5 * hit), Vector3(-1.0, -0.8, 0.1))
+		model._arms[0].quaternion = model._arms[0].quaternion.slerp(hung, cheer)
+		model._elbows[0].quaternion = model._elbows[0].quaternion.slerp(bent, cheer)
+	for side: int in 2:
+		model._hero.wrists[side].rotation = Vector3.ZERO
+	# The head of the pick lies in the plane of the swing.
+	var across: Vector3 = Vector3.RIGHT.slide(way).normalized()
+	model._pick.basis = (model._arms[1].basis * model._elbows[1].basis).inverse() * Basis(across, way, across.cross(way))
+
+
+## Both hands on the pole's grip. A catch lets the left one go, to hold it up.
+func _hold_pole(model: WalkerModel, raise: float, lift: float, prize: bool, tilt: float) -> void:
+	super(model, raise, lift, prize, tilt)
+	var chest: float = model._arms[0].position.y
+	var up: float = smoothstep(0.0, 1.0, raise)
+	var hold := Vector3(0.11, chest - 0.20, -0.27).lerp(Vector3(0.20, chest + 0.12, -0.20), up)
+	var way: Vector3 = model._upper.basis.inverse() * (Basis(Vector3.RIGHT, tilt) * Vector3.UP)
+	model._hero.closed = [lift < 0.3, true]
+	var hung := model._arms[0].quaternion
+	var bent := model._elbows[0].quaternion
+	reach_for(model, 1, hold, Vector3(1.0, -0.8, 0.3))
+	reach_for(model, 0, hold - way * POLE_HANDS_M, Vector3(-1.0, -0.8, 0.3))
+	var free: float = smoothstep(0.0, 0.5, lift)
+	model._arms[0].quaternion = model._arms[0].quaternion.slerp(hung, free)
+	model._elbows[0].quaternion = model._elbows[0].quaternion.slerp(bent, free)
+	for side: int in 2:
+		model._hero.wrists[side].rotation = Vector3.ZERO
+
+
+## The cup in front of the chest, and its straw up to the mouth and back.
+func sip(model: WalkerModel, lift: float, hold: float) -> void:
+	var arm: Node3D = model._arms[1]
+	var elbow: Node3D = model._elbows[1]
+	arm.rotation = model._arm_pose
+	elbow.rotation = Vector3(model._elbow_pose, 0.0, 0.0)
+	if hold <= 0.0:
+		return
+	var hung := arm.quaternion
+	var bent := elbow.quaternion
+	var low := Vector3(0.17, arm.position.y - 0.20, -0.24)
+	var high: Vector3 = model._head.transform * MOUTH - cup_turn(1.0) * CUP_STRAW * CUP_SCALE - CUP_HELD_AT
+	reach_for(model, 1, low.lerp(high, lift), Vector3(1.0, -1.0, 0.2))
+	arm.quaternion = hung.slerp(arm.quaternion, hold)
+	elbow.quaternion = bent.slerp(elbow.quaternion, hold)
+	model._hero.wrists[1].rotation = Vector3.ZERO
+
+
+## The cup as the body sees it: its bent straw toward the mouth, and tipped a little to drink.
+static func cup_turn(lift: float) -> Basis:
+	return Basis(Vector3.RIGHT, 0.12 * lift) * Basis(Vector3.UP, -2.6)
+
+
+func cup_in_hand(model: WalkerModel, lift: float) -> Transform3D:
+	var upright: Basis = (model._arms[1].basis * model._elbows[1].basis).inverse()
+	return Transform3D(upright * cup_turn(lift) * CUP_SCALE, upright * CUP_HELD_AT)

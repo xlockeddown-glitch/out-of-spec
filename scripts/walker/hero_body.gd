@@ -17,6 +17,8 @@ const RUN_MPS: float = 4.5
 const MOVED_M: float = 1.5
 ## Sitting: how much nearer the feet come than straight legs, so the knees bend up.
 const SIT_REACH: float = 0.86
+## The steepest it stands on its toes, before the feet leave the ground.
+const TIPTOE_RAD: float = 1.1
 const LOOSE := { "hz": 2.5, "damp": 0.25, "most": 30.0, "inward": 6.0, "wind": 0.3 }
 
 static var _models: Dictionary[String, Dictionary] = {}
@@ -33,6 +35,8 @@ var wrists: Array[Node3D] = []
 var torso: MeshInstance3D
 ## How far out its arms hang when a pose says straight down.
 var arm_out: float
+## A pose from outside moved the hips, so the heels may have to follow them up.
+var tiptoes: bool = false
 ## Wants the hands closed though nothing hangs in them, for a wheel or a handlebar.
 var closed: Array[bool] = [false, false]
 var loose: Array[Loose] = []
@@ -297,10 +301,26 @@ func _stand(side: int) -> void:
 		pole = Vector3(hips[side].x * 1.6, 1.0, 0.0)
 	else:
 		pole = (foot.basis * Vector3(0, 0.35, -1.0) + pole).normalized()
+	if tiptoes and not _model.is_seated():
+		foot = _on_its_toes(foot, hip, side)
 	var found: Array[Vector3] = bend_to(hip, foot.origin, _long[side].x, _long[side].y, pole)
 	thighs[side].transform = Transform3D(frame(found[0] - hip, found[1]) * _rest_ways[side * 2], hip)
 	shins[side].transform = Transform3D(frame(found[2] - found[0], found[1]) * _rest_ways[side * 2 + 1], found[0])
 	feet[side].transform = Transform3D(foot.basis, found[2])
+
+
+## A hip higher than the leg is long lifts the heel. The toe stays where the pose put it.
+func _on_its_toes(foot: Transform3D, hip: Vector3, side: int) -> Transform3D:
+	var long: float = (_long[side].x + _long[side].y) * 0.998
+	var box: AABB = sole(side)
+	var toe := Vector3(0.0, box.position.y, box.position.z * 0.8)
+	var stands_on: Vector3 = foot * toe
+	for step: int in 8:
+		if foot.origin.distance_to(hip) <= long:
+			break
+		foot.basis *= Basis(Vector3.RIGHT, -TIPTOE_RAD / 8.0)
+		foot.origin = stands_on - foot.basis * toe
+	return foot
 
 
 func _swing(delta: float) -> void:
@@ -344,6 +364,13 @@ func _swing(delta: float) -> void:
 func sit() -> void:
 	for side: int in 2:
 		_model._legs[side].position.z += (hips[side].y - at("foot" + SIDES[side]).y) * (1.0 - SIT_REACH)
+
+
+## Shorter legs carry a smaller can, so it never drags. Its handle stays in the palm.
+func fit_can(can: Node3D) -> void:
+	var size: float = number("can")
+	can.scale = Vector3.ONE * size
+	can.position = Vector3(0.0, can.position.y * size, 0.03)
 
 
 ## The axes of a limb that runs along `way`, with its front side toward `front`.

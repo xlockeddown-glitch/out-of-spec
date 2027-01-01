@@ -45,7 +45,7 @@ func _bounds(node: Node, inside: Node3D) -> AABB:
 
 
 func _finite(model: WalkerModel) -> bool:
-	for node: Node3D in model.find_children("*", "Node3D", true, false):
+	for node: Node3D in model._figure.find_children("*", "Node3D", true, false):
 		if not node.transform.is_finite() or node.position.length() > 3.0:
 			return false
 	return true
@@ -317,3 +317,85 @@ func test_players_still_get_the_old_body() -> String:
 	var problem: String = "" if model.body() == "" and WalkerModel.try_body == "" else "Nothing changes for players yet."
 	model.free()
 	return problem
+
+
+## How far hand `side` is from the long axis of something it should hold.
+func _off_shaft(model: WalkerModel, side: int, held: Node3D) -> float:
+	var local: Vector3 = held.global_transform.orthonormalized().affine_inverse() * model._hands[side].global_position
+	return Vector2(local.x, local.z).length()
+
+
+## The lowest and highest point of both feet over the ground under the model.
+func _feet(model: WalkerModel) -> Vector2:
+	var low: float = INF
+	var high: float = -INF
+	for side: int in 2:
+		var box: AABB = _bounds(model._hero.feet[side], model)
+		low = minf(low, box.position.y)
+		high = maxf(high, box.position.y)
+	return Vector2(low, high)
+
+
+func test_two_hands_hold_what_takes_two_hands() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		model.set_process(false)
+		for row: Array in [["ready", 0.0], ["hit", 0.12], ["hit", 0.24], ["hit", 0.4], ["hit", 0.6]]:
+			model.mine_pose(row[0], row[1], Vector3(0, 0, -1.3))
+			for side: int in 2:
+				if _off_shaft(model, side, model._pick) > 0.06:
+					return "Hand %d is %.2f m off the pick in %s." % [side, _off_shaft(model, side, model._pick), row]
+			var tip: float = _bounds(model._pick, model).position.y
+			if tip < -0.25:
+				return "The pick sinks %.2f m into the ground in %s." % [-tip, row]
+		model.put_away_pick()
+		for row: Array in [["cast", 0.19], ["cast", 2.0], ["strike", 0.9]]:
+			model._motion.fish(model, Vector3(0, 0, -3), row[0], row[1])
+			for side: int in 2:
+				if _off_shaft(model, side, model._pole) > 0.07:
+					return "Hand %d is %.2f m off the fishing pole in %s." % [side, _off_shaft(model, side, model._pole), row]
+		return ""
+	)
+
+
+func test_a_straw_reaches_the_mouth() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		model.set_process(false)
+		model._motion.advance(model, STEP_S, true)
+		(model._motion as HeroMotion).sip(model, 1.0, 1.0)
+		model._head.rotation = model._head_pose + Vector3(0.15, 0, 0)
+		(model._motion as HeroMotion).sip(model, 1.0, 1.0)
+		var cup: Transform3D = (model._motion as HeroMotion).cup_in_hand(model, 1.0)
+		var straw: Vector3 = model._hands[1].global_transform * (cup * HeroMotion.CUP_STRAW)
+		var mouth: Vector3 = model._head.global_transform * HeroMotion.MOUTH
+		if straw.distance_to(mouth) > 0.04:
+			return "The straw stops %.2f m from the mouth." % straw.distance_to(mouth)
+		return ""
+	)
+
+
+func test_every_pose_keeps_the_feet_near_the_ground() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		model.set_process(false)
+		var flat := Vector2(0, -1.2)
+		var poses: Dictionary[String, Callable] = {
+			"pet": func() -> void: PetMoment.new("x", "gnat", "meet", 0, false, 300).pose(model),
+			"cheer": func() -> void: model._gather_pose({"find": {"at": flat, "kind": "stone"}, "phase": "cheer", "start": Time.get_ticks_msec() - 1200, "mode": 0}),
+			"pick up": func() -> void: model._gather_pose({"find": {"at": flat, "kind": "stone"}, "phase": "brush", "start": Time.get_ticks_msec() - 300, "mode": 0}),
+			"prize": func() -> void: model._motion.fish(model, Vector3(0, 0, -3), "prize", 1.0),
+			"split": func() -> void: model.mine_pose("split", 0.9, Vector3(0, 0, -1.3)),
+			"pan": func() -> void: model._gather_pose({"find": {"at": flat, "grit": 0}, "phase": "aim", "start": Time.get_ticks_msec() - 300, "mode": 0}),
+		}
+		for pose: String in poses:
+			model._figure.transform = Transform3D.IDENTITY.scaled(model._figure.scale)
+			model._rest()
+			poses[pose].call()
+			model._hero.settle()
+			if not _finite(model):
+				return "%s breaks a joint." % pose
+			var feet: Vector2 = _feet(model)
+			if feet.x < -0.05:
+				return "%s: a foot is %.3f m under the ground." % [pose, -feet.x]
+			if feet.x > 0.05 and pose != "pet":
+				return "%s: the lower foot hangs %.3f m in the air." % [pose, feet.x]
+		return ""
+	)

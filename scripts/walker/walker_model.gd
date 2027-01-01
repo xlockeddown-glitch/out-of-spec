@@ -505,6 +505,8 @@ func _refresh_can() -> void:
 		# Turn the narrow edge towards the leg and put the handle in the glove.
 		_fuel_can.rotation.y = PI / 2.0
 		_fuel_can.position = Vector3(0.05, -0.49, 0.075)
+		if _hero != null:
+			_hero.fit_can(_fuel_can)
 		_hands[1].add_child(_fuel_can)
 	if _fuel_can != null:
 		_fuel_can.visible = carried and _digging.is_empty()
@@ -796,6 +798,9 @@ func _show_coffee(now: int) -> void:
 	_sip_lift = lift
 	_sip_hold = 1.0 if still else smoothstep(0.0, SIP_EASE_MS, age) * (1.0 - smoothstep(CoopWalkers.CUP_MS - SIP_EASE_MS, CoopWalkers.CUP_MS, age))
 	_pose_sip()
+	if _hero != null:
+		_cup.transform = (_motion as HeroMotion).cup_in_hand(self, lift)
+		return
 	var hood: bool = _wears_hood()
 	# Keep the rim ahead of the glove. Turn the cup's bent straw toward the chin.
 	var upright: Basis = (_arms[1].basis * _elbows[1].basis).inverse()
@@ -811,6 +816,9 @@ func _wears_hood() -> bool:
 ## Lays the sip over the last pose of the walk. Doing it twice changes nothing.
 func _pose_sip() -> void:
 	_head.rotation = _head_pose + Vector3(0.15 * _sip_lift * _sip_hold, 0.0, 0.0)
+	if _hero != null:
+		(_motion as HeroMotion).sip(self, _sip_lift, _sip_hold)
+		return
 	# Lower the shoulder to clear even a coat sleeve under the respirator.
 	_arms[1].position = _shoulder(1) + _upper_from_ground() + Vector3(0.015, -0.09, 0.0) * _sip_hold
 	_arms[1].rotation = _arm_pose.lerp(Vector3(0.32 + 0.63 * _sip_lift, 0.0, 0.0), _sip_hold)
@@ -858,6 +866,9 @@ func pose_arm(side: int, angle: float, outward: float, bend: float = 0.0, rest: 
 
 ## Leans, squashes and lifts everything above the hips, about the hips. `sway_m` is sideways.
 func pose_upper(lift_m: float, turn: Vector3, stretch: Vector3, sway_m: float = 0.0) -> void:
+	if _hero != null and _motion is HeroMotion:
+		# Legs of one length can rise onto the toes and no higher.
+		lift_m = minf(lift_m, (_motion as HeroMotion).most_rise(_hero))
 	var hips := Vector3(0.0, HIP_VOXELS * VOXEL_M, 0.0)
 	var pose := Basis.from_euler(turn).scaled_local(stretch)
 	_upper.transform = Transform3D(pose, Vector3(sway_m, _upper_rest_y() + lift_m, 0.0) + hips - pose * hips)
