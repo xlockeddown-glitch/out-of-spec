@@ -4,7 +4,6 @@ extends RefCounted
 
 const PhoneTest := preload("res://tests/test_phone_readable.gd")
 const World := preload("res://tests/test_claim_world.gd")
-const Stones := preload("res://tests/test_skipping_stones.gd")
 const Blocks := preload("res://tests/test_wring_the_blocks.gd")
 
 var phone = PhoneTest.new()
@@ -178,7 +177,7 @@ func test_rounds_over_the_farm_fit_a_finger() -> String:
 		var rounds: Dictionary[String, Array] = {
 			"horseshoes": [farm._pitch, Vector2(13, 50.3)],
 			"fetch": [farm._hud.get_parent().get_node("FetchRound"), Vector2(0, 38)],
-			"stones": [farm._skipping, Stones.EDGE],
+			"stones": [farm._skipping, farm._skipping.beach.sites[0]],
 		}
 		for name: String in rounds:
 			var panel: Control = rounds[name][0]
