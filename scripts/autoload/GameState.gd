@@ -6281,15 +6281,27 @@ func skill_description(skill_id: String) -> String:
 	return str(DataManager.get_record(SKILLS_TABLE, skill_id, "skills").get("description", ""))
 
 
-## "Ways to train: ..." from every xp source that names the skill, or
+## "Ways to train: ..." from every xp source that names the skill, each
+## activity once whatever its rarities, or
 ## "Ways to train: coming soon" when none does yet.
 func skill_ways_text(skill_id: String) -> String:
 	var ways: PackedStringArray = []
 	for source: Dictionary in DataManager.get_records(SKILLS_TABLE, "xp_sources"):
-		var how: String = str(source.get("how", ""))
-		if source.get("skill", "") == skill_id and how != "" and not how in ways:
+		var how: String = skill_way(source) if source.get("skill", "") == skill_id else ""
+		if how != "" and not how in ways:
 			ways.append(how)
 	return "Ways to train: %s" % ("coming soon" if ways.is_empty() else ", ".join(ways))
+
+
+## What a source's "how" says to do, worded to sit in a list: "Pet your hen." is "pet your hen".
+func skill_way(source: Dictionary) -> String:
+	var how: String = str(source.get("how", "")).trim_suffix(".")
+	for rarity: String in ["common", "uncommon", "rare", "legendary"]:
+		how = how.trim_suffix(" (%s)" % rarity)
+	var parts: PackedStringArray = []
+	for part: String in how.split("  ", false):  # an animal scene's name and its choice
+		parts.append(part.left(1).to_lower() + part.substr(1))
+	return ": ".join(parts)
 
 
 ## The next milestone over the player's level, "Level 10: ...", or the last
