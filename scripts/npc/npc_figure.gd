@@ -15,7 +15,8 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"merritt": "Merritt Upshaw", "aurelia": "Aurelia Penhallow", "leopold": "Leopold Penhallow", "taddy": "Taddy Marrow",
 	"hester": "Hester Loveday", "desmond": "Desmond Oakes", "umbra_member": "Umbra Society",
 	"edda": "Edda Fairweather", "tallulah": "Tallulah Pym",
-	"zaza": "Nonna Zaza", "bruno": "Bruno Tolliver", "flip": "Flip Tolliver", "dell": "Dell Tolliver", "gus": "Gus Tolliver"}
+	"zaza": "Nonna Zaza", "bruno": "Bruno Tolliver", "flip": "Flip Tolliver", "dell": "Dell Tolliver", "gus": "Gus Tolliver",
+	"nettie": "Nettie Larkspur"}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -68,6 +69,7 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"flip": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
 	"dell": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
 	"gus": [Vector2(0.55, 0.55), Vector2(0.15, 0.15)],
+	"nettie": [Vector2(0.55, 0.55), Vector2(0.15, 0.15)],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.
@@ -108,6 +110,8 @@ const CAMPERS := {
 	"flip": {"scale": 0.72, "cloth": Color("#1f8a8c"), "pants": Color("#f4ead2"), "boots": Color("#1f8a8c"), "skin": Color("#efae82"), "hair": Color("#b9522a"), "trim": Color("#e8b23c")},
 	"dell": {"scale": 0.72, "cloth": Color("#e2543f"), "pants": Color("#f4ead2"), "boots": Color("#e2543f"), "skin": Color("#efae82"), "hair": Color("#b9522a"), "trim": Color("#e8b23c")},
 	"gus": {"scale": 0.73, "cloth": Color("#a8323a"), "pants": Color("#36405c"), "boots": Color("#2b2a33"), "skin": Color("#d08c62"), "hair": Color("#4a3a36"), "trim": Color("#e8b23c")},
+	# Nettie Larkspur of the Try-Out Corner (slice 1130) [PLACEHOLDER].
+	"nettie": {"scale": 0.68, "cloth": Color("#2f9e97"), "pants": Color("#5d6a8c"), "boots": Color("#e0705c"), "skin": Color("#8a5638"), "hair": Color("#d9dae2"), "trim": Color("#e3b04b")},
 }
 # Ellipsis, heart, zigzag, question mark, star.
 const SYMBOLS := {
@@ -285,7 +289,7 @@ func _camp_pose(front: float, reach: float, spread: float) -> void:
 		var give: Vector2 = CAMP_GIVE[npc_id][i]
 		_legs[i].position.z = side * front * CAMP_STRIDE_M
 		_legs[i].rotation.x = -side * front * STRIDE_TURN
-		if npc_id == "tallulah":  # Short legs and big shoes: she picks her foot up as it swings.
+		if npc_id in ["tallulah", "nettie"]:  # Short legs and big shoes: she picks her foot up as it swings.
 			_legs[i].position.y = _hip_m + 0.05 * maxf(side * front, 0.0)
 		if npc_id in CAMP_LEANERS:
 			var step: float = side * front * LEAN_M
