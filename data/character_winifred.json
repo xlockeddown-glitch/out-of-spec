@@ -159,7 +159,7 @@
     "gift_liked": "I ate what you gave me somewhere over the south pole. It was lovely.",
     "gift_disliked": "I passed your present on to somebody on my route. They sent me a thank-you card.",
     "quest_done": "You did it! I've told everybody on my route by now.",
-    "quest_declined": "You said no, and that's fine. I like a clear answer.",
+    "quest_declined": "You said no to that job, dear, and that's all right. Somebody else on my route took it.",
     "quest_ignored": "I waited for your answer as long as I could, but the mail had to go."
   },
   "quests": []

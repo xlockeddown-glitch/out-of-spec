@@ -4,7 +4,7 @@ extends MoonAnimal
 ## while the thermometer is in the green its legs come out, two at a time. When it gets too warm it pulls two back in.
 
 const Props: GDScript = preload("res://scripts/world/far_animal_models.gd")
-const AT := Vector3(10.0, 0.0, 5.0)
+const AT := Vector3(11.0, 0.0, 1.5)
 ## The box one clicks on.
 const BOX := Vector3(2.2, 1.6, 2.2)
 const SCALE: float = 0.055
@@ -51,6 +51,8 @@ var _beside: Vector3
 
 func _ready() -> void:
 	near_m = 3.8
+	# It stands beside the trail, so the trail is laid as if it were not there.
+	set_meta(ZoneTrailsOpen.DAILY_META, true)
 	rig = Node3D.new()
 	rig.name = "Rig"
 	rig.scale = Vector3.ONE * SCALE

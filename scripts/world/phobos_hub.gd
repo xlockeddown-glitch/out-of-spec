@@ -57,8 +57,6 @@ const SPOTS: Dictionary[String, Vector3] = {
 	"Desk": Vector3(5.0, 0.0, -4.5),
 }
 
-const ANIMAL_ROOM_M: float = 2.8
-
 var walker: PhobosWalker
 var camera: IsoCamera
 var shuttle: ShuttleModel
@@ -409,8 +407,6 @@ func _build_world() -> void:
 	var clear_spots: Array[Vector3] = [ARRIVE_AT, SPOTS["Hatch"] + HATCH_ARRIVE_OFFSET]
 	for spot: Vector3 in SPOTS.values():
 		clear_spots.append(spot)
-	for spot: Vector2 in FarTalks.cells(_moon()):
-		clear_spots.append(Vector3(spot.x, 0, spot.y))
 	MoonLook.add_regolith_scatter(
 		self,
 		MoonLook.SCATTER_SEED_PHOBOS,
@@ -463,20 +459,13 @@ func _prop_hub() -> StringName:
 func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if _moon() == MOON:
-		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab).filter(_clear_of.bind(WaterBear.AT))
+		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
 	elif _moon() == Shuttle.DEIMOS:
-		list = list.filter(StrayShelf.away).filter(_clear_of.bind(CrateCrab.AT))
-	list = list.filter(FarTalks.clear_of(_moon()))
+		list = list.filter(StrayShelf.away)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
-
-
-## What lies about keeps off the animal and its things.
-func _clear_of(prop: Dictionary, at: Vector3) -> bool:
-	var off := ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin - at
-	return Vector2(off.x, off.z).length() >= ANIMAL_ROOM_M
 
 
 func _build_walker() -> void:

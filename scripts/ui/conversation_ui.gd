@@ -942,10 +942,9 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			for i: int in 2:
 				_add_action(UmbraTalk.value(asked + "/say")[i], FarmCommands.request.bind(&"npc_choose",
 						[npc_id, "umbra_%s_%d" % [asked, i + 1]]), UmbraTalk.value(asked + "/reply")[i])
-	if ChanceTalk.covers(GameState, npc_id, who):
-		var talk: Dictionary = ChanceTalk.topic(GameState, npc_id, who)
-		for i: int in talk.get("say", []).size():
-			_add_action(talk.say[i], FarmCommands.request.bind(&"npc_choose", [npc_id, ChanceTalk.choice_id(talk, i)]), talk.reply[i])
+	var talk: Dictionary = ChanceTalk.topic(GameState, npc_id, who) if ChanceTalk.covers(GameState, npc_id, who) else {}
+	for i: int in talk.get("say", []).size():
+		_add_action(talk.say[i], FarmCommands.request.bind(&"npc_choose", [npc_id, ChanceTalk.choice_id(talk, i)]), talk.reply[i]).set_meta(&"safe", true)
 	if not offer.is_empty():
 		# Dropped again if the buttons land on a page that is not this one.
 		for label: Label in [_label(str(offer["title"]), PaperPanel.STAMP, 22),
@@ -957,7 +956,8 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		_add_action("Not now", FarmCommands.request.bind(&"decline_mood_quest", [offer["id"]]))
 	var talk_count: int = 0
 	for choice: Dictionary in NpcMoods.available_choices(GameState, npc_id, who):
-		if talk_count >= (3 if gifts.is_empty() else 2):
+		# Their small talk waits until you have answered what they just told you about.
+		if talk_count >= (3 if gifts.is_empty() else 2) or not talk.is_empty():
 			break
 		talk_count += 1
 		var replies: Dictionary = choice["replies"]

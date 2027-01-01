@@ -102,6 +102,45 @@ func test_nothing_stands_in_their_way() -> String:
 	return ""
 
 
+## The clutter of a farm, the loose stones, and the trail of every layout stay where they were and leave them room.
+func test_nothing_lies_under_them_on_any_farm() -> String:
+	for kind: String in KINDS:
+		var place: String = MoonMeetings.KINDS[kind].place
+		var at := Vector2(WaterBear.AT.x, WaterBear.AT.z) if kind == "water_bear" else Vector2(CrateCrab.AT.x, CrateCrab.AT.z)
+		for world_seed: int in 120:
+			for prop: Dictionary in ZoneScatter.zone_props(place, 0, world_seed, 0):
+				var lies := ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin
+				if at.distance_to(Vector2(lies.x, lies.z)) < 1.8:
+					return "Farm %d: a %s lies under the %s." % [world_seed, prop.kind, kind]
+		for spot: Vector2 in FarTalks.cells(place):
+			if at.distance_to(spot) < 4.0:
+				return "Somebody stands on the %s at %s." % [kind, spot]
+		var held := GameState.world_seed
+		var seen: Array[int] = []
+		var said := ""
+		for world_seed: int in 60:
+			var layout := MoonPlans.variant(place, world_seed)
+			if layout in seen or said != "":
+				continue
+			seen.append(layout)
+			GameState.world_seed = world_seed
+			said = await _on(place, func(hub: PhobosHub) -> String:
+				var trail := ZoneTrailsOpen.away_from_trail(hub, at)
+				if trail < 1.6:
+					return "Layout %d: the trail runs %.1f m from the %s." % [layout, trail, kind]
+				for pit: Vector3 in MoonPlans.craters(place, world_seed):
+					if Vector2(pit.x, pit.y).distance_to(at) < pit.z + 0.8:
+						return "Layout %d: the %s stands in a crater." % [layout, kind]
+				for stone: Node3D in hub.find_children("Stone*", "MeshInstance3D", true, false):
+					if Vector2(stone.global_position.x, stone.global_position.z).distance_to(at) < 1.5:
+						return "The %s stands on a stone." % kind
+				return "")
+		GameState.world_seed = held
+		if said != "":
+			return said
+	return ""
+
+
 # --- The water bear ---------------------------------------------------------------
 
 ## Keeps the thermometer in the green, the way a player does: on when it is at the bottom of it, off at the top.

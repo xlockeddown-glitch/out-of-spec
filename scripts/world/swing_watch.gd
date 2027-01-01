@@ -6,7 +6,8 @@ extends CanvasLayer
 ##
 ## A stop sends the reading to the host, who says what it was. CircusTankRoom opens and closes this.
 ## RopeWatch is the same stopwatch for the quest after this one. GusWatch and CutWatch belong to the
-## quest after that, and RopeCutWatch and LanternWatch to the one with the lanterns.
+## quest after that, RopeCutWatch and LanternWatch to the one with the lanterns, and PlankWatch and
+## CatchWatch to the last one.
 
 ## The player has read what the last reading made, and the page should come back.
 signal finished
@@ -31,11 +32,16 @@ var _busy: bool = false
 var _leaving_s: float = 0.0
 ## Seconds for which the caption keeps what was said before it names the job again.
 var _said_s: float = 0.0
+## Whether the walker stood still already before this one held it.
+var _blocked: bool = false
 var _held_until: int = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 
 
 func _ready() -> void:
 	layer = 60
+	if holds_still():
+		_blocked = RoverController.input_blocked
+		RoverController.input_blocked = true
 	_stage = _row().stage
 	_talk = _chat_plan()
 	var plate := PanelContainer.new()
@@ -45,6 +51,8 @@ func _ready() -> void:
 	plate.add_theme_stylebox_override(&"panel", box)
 	plate.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(plate)
+	if holds_still():
+		plate.add_to_group(QuestsUI.MODAL_GROUP)
 	plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 16)
 	plate.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var column := VBoxContainer.new()
@@ -82,6 +90,16 @@ func _key(parent: Control, on_press: Callable) -> Button:
 	key.pressed.connect(on_press)
 	parent.add_child(key)
 	return key
+
+
+func _exit_tree() -> void:
+	if holds_still():
+		RoverController.input_blocked = _blocked
+
+
+## Whether the player can't walk meanwhile, because they lie on the plank or hang from the bar.
+func holds_still() -> bool:
+	return false
 
 
 func quest() -> String:
@@ -220,6 +238,8 @@ func _show() -> void:
 func _takes_keys(event: InputEvent) -> bool:
 	if event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag or Controls.for_notes(event):
 		return false
+	if holds_still():
+		return not PlaytestNotes.is_typing()
 	return not (PlaytestNotes.is_typing() or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree()))
 
 

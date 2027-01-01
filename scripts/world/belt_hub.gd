@@ -79,7 +79,7 @@ const SIGN_CLAIMS: String = "CLAIMS"
 const SIGN_BENCH: String = "BALANCE AND SCALE"
 
 var table_click: Clickable
-## The day's small finds around here, and the rack for them: dusty lumps at the belt, ice bubbles at Frostline.
+## The day's small finds around here, and the rack for them: dusty lumps, or ice bubbles at Frostline.
 var drift: DriftField
 var cat: StationCat
 var camp_click: Clickable
@@ -228,11 +228,10 @@ func _build_world() -> void:
 		table_click = _clickable(Clickable.new(), FalseWeight.TABLE + Vector3.UP*1.3, Vector3(2.3,2.5,2.3), verb, verb, _near_table)
 		table_click.enabled = false
 		table_click.clicked.connect(_open_table)
-	drift = _small_finds()
-	drift.settle()
-	if _moon() == BELT:
 		cat = StationCat.new(self, "station_cat", CAT_AT)
 		cat.settle(Vector3(1.3, 2.4, 2.2))
+	drift = _small_finds()
+	drift.settle()
 	# Small clutter with no collision (ZoneScatter); the Outer Moons deck, built from this one, gets none.
 	var clutter: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if not clutter.is_empty():
@@ -543,13 +542,14 @@ func _on_console() -> void:
 		_toast(problem if problem != "" else Shuttle.text("recovery_called_text"))
 
 
-## The cat, and the drifting lumps and their rack, next to what the other hubs have.
+## While one plays with the cat, the words hang over its head.
 func _update_verb_prompt(pick: Clickable) -> void:
 	super(pick)
 	if cat != null and pick == cat.pull_click and _verb_prompt.visible:
 		_verb_prompt.point_at(camera.unproject_position(cat.words_at()), pick.verb)
 
 
+## The cat, whoever is here to talk to, and the drifting lumps and their rack, next to what the other hubs have.
 func _nearby_pick() -> Clickable:
 	var pick: Clickable = cat.pick() if cat != null else null
 	if pick == null:

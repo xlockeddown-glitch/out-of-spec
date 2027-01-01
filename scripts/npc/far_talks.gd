@@ -16,14 +16,14 @@ const PEOPLE: Dictionary[String, Array] = {
 }
 ## She is at the dome on flare days, so she is never out here on one.
 const KESTREL: String = "kestrel"
-## Loose things on the ground stay this far from where somebody may stand.
-const CLEAR_M: float = 2.2
 
 
 static func value(key: String, fallback: Variant = "") -> Variant:
 	return DataManager.get_value(TABLE, key, fallback)
 
 
+## Where somebody may stand. On Phobos and Deimos these are spots no stone and no clutter of any farm
+## lies on, so neither has to make room.
 static func cells(place: String) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	for cell: Array in value("places/%s/cells" % place, []):
@@ -81,11 +81,3 @@ static func talks(farm: Node, npc_id: String, who: String, place: String) -> Arr
 static func idle(npc_id: String, day: int) -> String:
 	var lines: Array = value("idle/" + npc_id, [])
 	return "" if lines.is_empty() else str(lines[posmod(day, lines.size())])
-
-
-## Says of a loose thing of ZoneScatter's whether it may lie where it does.
-static func clear_of(place: String) -> Callable:
-	var spots := cells(place)
-	return func(prop: Dictionary) -> bool:
-		var at := ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin
-		return spots.all(func(spot: Vector2) -> bool: return spot.distance_to(Vector2(at.x, at.z)) >= CLEAR_M)
