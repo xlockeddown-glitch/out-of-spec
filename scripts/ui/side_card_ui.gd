@@ -152,7 +152,21 @@ static func open_list(parent: Node) -> void:
 	if record.is_empty():
 		return
 	var page := SideCardUI.new()
-	page._paper = record
+	page._paper = record.duplicate()
+	page._paper.note = "List %d of %d" % [GameState.shopping_lists.size(), Forage.LIST_COUNT]
+	parent.add_child(page)
+
+
+## What somebody just said, on a card with their name on it.
+static func open_words(parent: Node, who: String, words: String) -> void:
+	if words == "" or QuestsUI.other_panel_open(parent.get_tree()):
+		return
+	var colon: int = words.find(": ")
+	# The card is already headed with the name, so one speaker is not named twice.
+	if colon > 0 and not "\n" in words and not " and " in who and who.to_upper().contains(words.left(colon)):
+		words = words.substr(colon + 2)
+	var page := SideCardUI.new()
+	page._paper = {"title": who, "text": words}
 	parent.add_child(page)
 
 
@@ -182,7 +196,7 @@ func _ready() -> void:
 	if not _paper.is_empty():
 		_shell = FieldPanel.build_scope(host, _paper.title, 620.0)
 		_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_shell.note.text = "List %d of %d" % [GameState.shopping_lists.size(), Forage.LIST_COUNT]
+		_shell.note.text = _paper.get("note", "")
 		_shell.body.add_child(_scroll)
 		_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_scroll.custom_minimum_size.y = 172.0
@@ -196,7 +210,8 @@ func _ready() -> void:
 		_stops.append(_close)
 		_close.grab_focus()
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
-		GameState.farm_loaded.connect(queue_free)
+		if not FarmCommands.guest:  # A guest gets the farm again after every change.
+			GameState.farm_loaded.connect(queue_free)
 		get_viewport().size_changed.connect(_fit)
 		GameSettings.bus().phone_changed.connect(_fit)
 		_fit()

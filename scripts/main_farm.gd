@@ -1763,7 +1763,7 @@ func _use_second(use: Dictionary) -> void:
 		_:
 			var answer: Variant = await FarmCommands.request(&"second_meet", [str(use["who"])])
 			if is_inside_tree():
-				_hud.push_log(WellUI.said_by(answer))
+				_hear({"ondine": "Captain Ondine Quill", "pim": "Pim", "ballast": "Ballast"}.get(str(use["who"]), ""), answer)
 
 
 ## Slice 453: E at a stand of the star scope, or at Pim's sign once it is up.
@@ -1954,7 +1954,7 @@ func _use_peas(job: String) -> void:
 	elif job == "talk":
 		var reply: Variant = await FarmCommands.request(&"side_step", [PeasQuest.ID, job])
 		if is_inside_tree() and not _moving:
-			_hud.push_log(WellUI.said_by(reply))
+			_hear("Posy", reply)
 	else:
 		_hud.push_log(PeasQuest.line("photo" if job == "frame" else job))
 
@@ -2007,10 +2007,13 @@ func _use_hill(job: String) -> void:
 	if job == "page":
 		SideCardUI.open_for(self, HillQuests.ID, HillQuests.barometer_card)
 		return
+	var who: String = "Ferro" if GameState.side_state[HillQuests.ID].stage == "" else "Dov and Quade"
 	var answer: Variant = await FarmCommands.request(&"side_step", [HillQuests.ID, job])
 	if is_inside_tree() and not _moving:
 		for line: String in WellUI.said_by(answer).split("\n"):  # Dov, and then Quade.
 			_hud.push_log(line)
+		if job == "talk" and answer is Dictionary and answer.get("ok", false):
+			SideCardUI.open_words(self, who, WellUI.said_by(answer))
 
 
 func _patch_target() -> Dictionary:
@@ -2024,12 +2027,12 @@ func _use_patch(job: String) -> void:
 	if _moving or _patch_pending or QuestsUI.other_panel_open(get_tree()): return
 	if job == "edda":
 		if GameState.side_state[DipstickQuest.ID].stage == "given":
-			_hud.push_log(DipstickQuest.line("seat"))
+			_hear("Edda", DipstickQuest.line("seat"))
 		else:
 			_patch_pending = true
 			var said: Variant = await FarmCommands.request(&"side_step", [DipstickQuest.ID, "talk"])
 			_patch_pending = false
-			if is_inside_tree() and not _moving: _hud.push_log(WellUI.said_by(said))
+			if is_inside_tree() and not _moving: _hear("Edda", said)
 		return
 	var row: Dictionary = GameState.side_state[PatchQuests.ID]
 	if job in ["look", "sign"]:
@@ -2049,6 +2052,8 @@ func _use_patch(job: String) -> void:
 		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 	else:
 		for line: String in WellUI.said_by(answer).split("\n"): _hud.push_log(line)
+		if job == "talk" and answer is Dictionary and answer.get("ok", false):
+			SideCardUI.open_words(self, "Roz and Chet", WellUI.said_by(answer))
 
 
 ## The crack or the rope, if the player on foot is near one.
@@ -2650,6 +2655,14 @@ func _claim_survey() -> void:
 	_survey_line.forget()
 	for said: String in ClaimPatch.survey_log(record):
 		_hud.push_log(said)
+
+
+## Somebody's words go on a speech card, and stay in the log as well.
+func _hear(who: String, answer: Variant) -> void:
+	var words: String = WellUI.said_by(answer)
+	_hud.push_log(words)
+	if not (answer is Dictionary and not answer.get("ok", true)):
+		SideCardUI.open_words(self, who, words)
 
 
 ## The character the interact key would talk to now ("" for none): only when it is the
@@ -4614,7 +4627,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		var spot: Dictionary = verb_target()
 		if spot.has("said"):
-			_hud.push_log(spot.said)
+			_hear(spot.who, spot.said)
 		else:
 			_lots.open(spot)
 	elif event.is_action_pressed(&"interact") and verb_target().has("meeting") and not QuestsUI.other_panel_open(get_tree()):

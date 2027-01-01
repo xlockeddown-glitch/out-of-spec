@@ -343,7 +343,7 @@ func target() -> Dictionary:
 					var west: Dictionary = ROWS.west_lot.people.get(GameState.side_state.west_lot.pick, {})
 					said = said.replace("{friend}", west.get("name", "A neighbor"))
 				return {"at": spot + Vector3.UP, "verb": "Talk to " + person.name, "action": &"interact",
-					"lot": id, "said": said}
+					"lot": id, "who": person.name, "said": said}
 			continue
 		if away:
 			at = ROWS[id].errand
