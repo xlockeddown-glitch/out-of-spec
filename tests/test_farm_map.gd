@@ -188,7 +188,11 @@ func _legend_fits(ui: FarmMapUI) -> String:
 		if not is_equal_approx(word.global_position.y, row_y):
 			return "%s is on another row." % word.text
 	var units: Vector2 = _tree().root.get_visible_rect().size
-	if not Rect2(Vector2.ZERO, units).grow(1.0).encloses(ui._shell.panel.get_global_rect()):
+	var room := Rect2(Vector2.ZERO, units).grow(1.0)
+	# In a small window PhoneZoom makes the words larger, and its arrows move a page that is too high.
+	if is_instance_valid(PhoneZoom._shown) and PhoneZoom._shown._keys.visible:
+		room.end.y = INF
+	if not room.encloses(ui._shell.panel.get_global_rect()):
 		return "The panel %s leaves the screen %s." % [ui._shell.panel.get_global_rect(), units]
 	var px: float = minf(_tree().root.size.x / units.x, _tree().root.size.y / units.y)
 	var high: float = ui._legend_words[0].get_theme_font_size(&"font_size") * px
