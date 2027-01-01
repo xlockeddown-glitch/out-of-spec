@@ -102,16 +102,20 @@ static func dawn(farm: Node, day: int, rough: bool) -> void:
 
 # Sweep 1 m samples over the whole 6 m square on the reachable side. The first
 # shelf rises 0.14 m at most. The others lie well apart on the river and its lake,
-# so that even the widest building can only close one of them.
+# so that even the widest building can only close one of them before the farm keeps one.
 const SITES := [Vector2(-44, -22), Vector2(-62, -32), Vector2(-70, 80), Vector2(-82, 46)]
 const HALF := 3.0
 static var _seed: int
 static var _sites: Array[Vector2] = []
 
 
+## Picked once for a farm and then kept (KeptSpots): digging or building nearby never moves the castles.
 static func site(farm: Node) -> Vector2:
 	if not Terrain.river_cut:
 		return Vector2.INF
+	var kept := KeptSpots.lasting(farm, KeptSpots.CASTLE)
+	if kept in SITES:
+		return kept
 	if _seed != farm.world_seed or _sites.is_empty():
 		_seed = farm.world_seed
 		_sites.clear()

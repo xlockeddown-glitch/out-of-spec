@@ -95,6 +95,7 @@ static func _is_kept(cell: Vector2i, world_seed: int) -> bool:
 ## gives the same draw on every run. A dug cell stays empty, so it is never one
 ## of `dug`, `found` or the live pockets, and it can be dug, is dry, is not under
 ## The Maybe (slice 376), holds no block and has no stone piece (`built`) on it.
+## A draw on the sand of a castle or a horseshoe pit (KeptSpots.sand) is passed over.
 ## A draw where the diner's counter can stand (slice 833) is passed over. A draw on a lot is too, and the pocket then keeps off every other site too (_is_kept).
 ## NONE if no draw fits.
 static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found: Dictionary, extra: Array[Vector2i], built: Dictionary = {}) -> Vector2i:
@@ -110,7 +111,7 @@ static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found:
 			continue
 		if cell in originals or cell in extra or not Terrain.in_old_land(cell) or not Terrain.can_dig(cell) or Terrain.is_near_water(cell) or MaybeShed.on_footprint(cell) or RiverPumpSite.on_footprint(cell) or Fishing.on_bench(cell):
 			continue
-		if cell in Fishing.counter_cells(Fishing.DINER) or cell in Fishing.counter_cells(Fishing.FALLBACK):
+		if cell in Fishing.counter_cells(Fishing.DINER) or cell in Fishing.counter_cells(Fishing.FALLBACK) or KeptSpots.sand().has(cell):
 			continue
 		if not HillDressing.is_at_rock(cell, world_seed) and ReferenceBlock.at(world_seed, cell).is_empty():
 			off_lot = off_lot or Structures.Lots.cells().has(cell)

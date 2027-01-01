@@ -8,6 +8,7 @@ const MINT := Color("73decb")
 const ROSE := Color("fa8977")
 var day: int
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var _pieces: Array[MeshInstance3D] = []
 
 func _ready() -> void:
@@ -17,6 +18,8 @@ func _ready() -> void:
 	for changed: Signal in [GameState.core_halves_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
+	gone = ClearedSpots.of(self, CoreHalves.COUNT, func() -> Dictionary: return KnockStones.today(GameState.core_halves, day),
+		func(slot: int) -> Node3D: return _pieces[slot])
 	refresh()
 
 func _process(_delta: float) -> void:
@@ -38,6 +41,7 @@ func refresh() -> void:
 		stone.position = ForageView._ground(at)
 		stone.quaternion = Quaternion(Vector3.UP, ForageView.lean(at)) * Quaternion(Vector3.UP, PI / 4)
 		stone.mesh = RoundKit.made("split_core_%s" % (slot in done), body.bind(slot in done))
+	gone.tidy()
 
 func target() -> Dictionary:
 	for slot: int in left:

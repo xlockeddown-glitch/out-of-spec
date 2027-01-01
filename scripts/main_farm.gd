@@ -385,9 +385,10 @@ func _ready() -> void:
 			_rover.set_rover_id(CoopWalkers.driven_rover(GameState.local_player_id))
 		if from_side["word"] != "":
 			_hud.push_log(from_side["word"])
-	elif ColonyRuin.take_arrival() or MaybeShed.take_arrival():
-		if not GameState.rover_is_away(_rover.rover_id):
-			_rover.global_transform = ZoneDepth.arrive_at
+	elif ColonyRuin.take_arrival():
+		_leave_by_door(ColonyRuin.ID)
+	elif MaybeShed.take_arrival():
+		_leave_by_door(MaybeShed.ID)
 	elif BShift.take_arrival():
 		_climb_out_of_b_shift()
 	elif QuietHouse.take_arrival():
@@ -1340,7 +1341,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_dome_door_target(), _hill_target(), _mail_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _projects_target(), _boat_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _mail_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _walk_in_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _projects_target(), _boat_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -2453,6 +2454,30 @@ func _leave_quiet_house() -> void:
 		CoopWalkers.stand(GameState.local_player_id, QuietHouse.door_spot(GameState.dug))
 
 
+## Slice 1237: E on foot at the door of The Maybe or of the colony ruin goes in.
+func _walk_in_target() -> Dictionary:
+	if not CoopWalkers.on_foot() or not CoopWalkers.is_out_on_farm(GameState.local_player_id):
+		return {}
+	var door: Dictionary = FootDoor.door_near(ClaimCase.foot_of(GameState, GameState.local_player_id))
+	if door.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(door.at) + Vector3.UP, "verb": door.verb, "action": &"interact", "walk_in": door.area}
+
+
+## Out of The Maybe or the ruin, the way this player came in: on foot in front of the door, or in
+## the rover where it was parked.
+func _leave_by_door(area_id: String) -> void:
+	if not GameState.rover_is_away(_rover.rover_id):
+		_rover.global_transform = ZoneDepth.arrive_at
+	if not FootDoor.on_foot or GameState.place_of(GameState.local_player_id) != ZonePresence.FARM:
+		return
+	var at: Vector3 = FootDoor.spot_of(area_id, GameState.dug)
+	if FarmCommands.guest:
+		CoopWalkers.went_out(at.x, at.z)
+	else:
+		CoopWalkers.stand(GameState.local_player_id, at)
+
+
 ## Slice 510: E on foot at Burrow End's door. While the lamp is dark, the answer says so.
 func _burrow_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or BurrowCase.reach_problem(GameState, GameState.local_player_id) != "":
@@ -3510,8 +3535,8 @@ func _on_pockets_changed() -> void:
 	for cell: Vector2i in GameState.found_pockets:
 		if not cell in _pockets_told:
 			_pockets_told.append(cell)
-			if Fishing.on_counter(GameState, cell):
-				continue  # moved from under the counter, not dug (RiverSave.clear_counter_ore)
+			if Fishing.on_counter(GameState, cell) or KeptSpots.sand().has(cell):
+				continue  # moved from under the counter or the sand, not dug (RiverSave._clear_ore)
 			_hud.push_log("FOUND AN ORE POCKET: +%s crystal ore" % SP811.integer(OrePocket.ORE))
 
 
@@ -4596,6 +4621,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("quiet") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 422: the Quiet House
 		_ask_into_quiet_house()
+	elif event.is_action_pressed(&"interact") and verb_target().has("walk_in") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 1237: The Maybe and the ruin, on foot
+		_go_inside(verb_target()["walk_in"])
 	elif event.is_action_pressed(&"interact") and verb_target().has("burrow") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 510: Burrow End
 		_ask_into_burrow_end()
@@ -4836,9 +4864,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not MaybeShed.parked_at_entrance(_rover.global_position, 0.0 if _rover.is_stopped() else INF):
 			_hud.push_log("Stop the rover on the pad first.")  # [PLACEHOLDER]
 			return
-		_moving = true
-		WalkAreaScene.begin(MaybeShed.ID, _rover.global_transform)
-		SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
+		_go_inside(MaybeShed.ID)
 	elif event.is_action_pressed(&"interact") and _ice_pad.rover_inside:
 		get_viewport().set_input_as_handled()
 		_enter_zone(ICE_ZONE)
@@ -5604,16 +5630,22 @@ func _say_if_away() -> void:
 
 
 ## Slice 324: park at the colony ruin's airlock and walk in. The rover stays parked on the
-## farm; the walk area's exit brings the farm back with the rover at this pose. Only from
-## the driver's seat: someone on foot (or riding) beside the pad does not go in.
+## farm; the walk area's exit brings the farm back with the rover at this pose. This is the
+## driver's way in. Someone on foot uses the door itself (_walk_in_target).
 func _enter_ruin() -> void:
 	if _moving or _refuse_on_foot():
 		return
 	if not ColonyRuin.parked_at_entrance(_rover.global_position, 0.0 if _rover.is_stopped() else INF):
 		_hud.push_log("%s: stop the rover on the pad first." % ColonyRuin.ENTRANCE_LABEL)
 		return
+	_go_inside(ColonyRuin.ID)
+
+
+func _go_inside(area_id: String) -> void:
+	if _moving:
+		return
 	_moving = true
-	WalkAreaScene.begin(ColonyRuin.ID, _rover.global_transform)
+	WalkAreaScene.begin(area_id, _rover.global_transform)
 	SceneSwitcher.go_to(WalkAreaScene.SCENE_PATH)
 
 

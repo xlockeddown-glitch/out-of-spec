@@ -77,6 +77,9 @@ static func _apart(picks: Array[Vector2], at: Vector2) -> bool:
 	return true
 
 static func spots(farm: Node, day: int) -> Array[Vector2]:
+	return KeptSpots.today_list(farm, KeptSpots.GLOW, day, _pick)
+
+static func _pick(farm: Node, day: int) -> Array[Vector2]:
 	var ground := FarmBorders.open_ground(farm.world_seed)
 	var walk := reachable(farm, ground)
 	var layout := Forage.layout(farm.world_seed, day)

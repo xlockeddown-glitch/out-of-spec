@@ -1020,8 +1020,7 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
 			return "On foot. Bram's standard%s is sold at his stall. Walk to Bram's bay.%s" % [" (%s)" % price if price != "" else "", " " + errand if errand != "" else ""]
 		&"interact":
-			if errand != "":
-				return "On foot. There is nothing to use here. Walk up to a person, a board or a machine."  # [PLACEHOLDER]
+			return "There is nothing to use here. Walk up to a person, a board or a machine."  # [PLACEHOLDER]
 	return "On foot. " + errand if errand != "" else CoopWalkers.REFUSAL
 
 

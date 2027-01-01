@@ -5,6 +5,7 @@ const CLAY := [Color("cd785c"), Color("748ca9"), Color("9881ad"), Color("629d95"
 const SAND := Color("e8a476")
 var stones: Array[MeshInstance3D] = []
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var stars: Array[MeshInstance3D] = []
 var forage: ForageView
 var day: int
@@ -17,6 +18,8 @@ func _ready() -> void:
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
 	GameSettings.bus().reduced_effects_changed.connect(refresh.unbind(1))
+	gone = ClearedSpots.of(self, KnockStones.COUNT, func() -> Dictionary: return KnockStones.today(GameState.knock_stones, day),
+		func(slot: int) -> Node3D: return stones[slot])
 	refresh()
 
 func refresh() -> void:
@@ -54,6 +57,7 @@ func refresh() -> void:
 			left[slot] = at
 			if forage and item >= 7:
 				stars.append(forage._shimmer(at))
+	gone.tidy()
 
 func target() -> Dictionary:
 	for slot: int in left:

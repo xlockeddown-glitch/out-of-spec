@@ -192,6 +192,7 @@ static func begin(for_area: String, rover_pose: Transform3D) -> void:
 	area_id = for_area
 	arrive_cell = Vector2i(-1, -1)
 	SideRooms.clear_arrival()
+	FootDoor.on_foot = CoopWalkers.on_foot()
 	parked_on_entry = GameState.parked_rover_transform(GameState.TUNNEL_ROVER)
 	ZoneDepth.arrive_at = rover_pose
 	ZoneDepth.arrive_pending = true

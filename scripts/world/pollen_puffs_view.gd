@@ -10,6 +10,7 @@ const INK := MugTraysView.INK
 
 var day: int
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var pots: Array[MeshInstance3D] = []
 var puffs: Array[MeshInstance3D] = []
 var _spots: Dictionary[int, Dictionary] = {}
@@ -35,6 +36,8 @@ func _ready() -> void:
 		changed.connect(refresh)
 	GameState.carts_changed.connect(_check_carts)
 	GameState.farm_loaded.connect(stop)
+	gone = ClearedSpots.of(self, PollenPuffs.COUNT, func() -> Dictionary: return KnockStones.today(GameState.pollen_puffs, day),
+		func(slot: int) -> Node3D: return pots[slot])
 	refresh()
 
 func stop() -> void:
@@ -63,19 +66,20 @@ func refresh() -> void:
 			puffs[slot].mesh = cluster(row.gold)
 	_check_carts()
 
-# Driving can send a change every tick. Keep even the hidden pots in the cache.
+# Driving can send a change every tick. A pot with a cart beside it stays where it is and waits.
 func _check_carts() -> void:
 	left.clear()
 	for slot: int in _spots:
 		var spot := _spots[slot]
-		pots[slot].visible = PollenPuffs.clear_of_carts(GameState, spot.at, spot.row)
-		if pots[slot].visible and not spot.full:
+		spot.parked = not PollenPuffs.clear_of_carts(GameState, spot.at, spot.row)
+		if not spot.parked and not spot.full:
 			left[slot] = spot.at
 	if _playing not in left:
 		_ring.hide()
+	gone.tidy()
 
 func cart_blocks(slot: int, at: Vector2) -> bool:
-	return slot in _spots and _spots[slot].at == at and not pots[slot].visible
+	return slot in _spots and _spots[slot].at == at and _spots[slot].get("parked", false)
 
 func target() -> Dictionary:
 	for slot: int in left:
@@ -97,7 +101,7 @@ func _process(delta: float) -> void:
 func aim(slot: int, row: Dictionary, step: int, fraction: float) -> void:
 	_playing = slot
 	var goal := PollenPuffs.goal(row, step)
-	var wind: Vector2 = row.winds[step / 2]
+	var wind: Vector2 = row.puffs[step / 2].normalized()
 	_ring.show()
 	_ring.position = ForageView._ground(left[slot] + goal) + Vector3.UP * 0.08
 	_ring.rotation.y = atan2(-wind.x, -wind.y) + (PI if step % 2 else 0.0)
@@ -106,7 +110,9 @@ func aim(slot: int, row: Dictionary, step: int, fraction: float) -> void:
 	if puff.visible:
 		var t := 1.0 if GameSettings.reduced_effects() else fraction
 		var at := goal + wind * (1 - t) * 0.92 + wind.orthogonal() * sin(t * PI) * 0.26
-		puff.position = Vector3(at.x, (0.92 if row.gold else 1.22) + (1 - t) * 0.47, at.y)
+		# The ground out there can be higher or lower than at the pot.
+		var rise := ForageView._ground(left[slot] + goal).y - pots[slot].position.y
+		puff.position = Vector3(at.x, rise + (0.92 if row.gold else 1.22) + (1 - t) * 0.47, at.y)
 
 static func cluster(gold: bool) -> ArrayMesh:
 	return RoundKit.made("pollen_gold" if gold else "pollen_fluff", _cluster.bind(gold))

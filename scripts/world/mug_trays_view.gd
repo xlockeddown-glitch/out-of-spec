@@ -8,6 +8,7 @@ const CREAM := Color("fff1d2")
 const CLAY := [Color("ffa980"), Color("85d6cf"), Color("ffc85e"), Color("c6a1e9")]
 const SIZE := Vector3(1.14, 0.1, 0.68)
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var day: int
 var _shown: Dictionary = {}
 
@@ -15,6 +16,8 @@ func _ready() -> void:
 	for changed: Signal in [GameState.mug_trays_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
+	gone = ClearedSpots.of(self, MugTrays.COUNT, func() -> Dictionary: return KnockStones.today(GameState.mug_trays, day),
+		func(slot: int) -> Node3D: return _shown.get(slot, {}).get("node"))
 	refresh()
 
 func refresh() -> void:
@@ -50,6 +53,7 @@ func refresh() -> void:
 			cup.position = p
 			cup.rotation.y = -0.44 if i == 1 else 0.07
 			cup.scale *= 0.71
+	gone.tidy(true)
 
 func target() -> Dictionary:
 	var who := GameState.local_player_id
