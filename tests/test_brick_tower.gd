@@ -30,10 +30,14 @@ func test_a_brick_goes_from_the_stock_to_the_tower() -> String:
 			if farm.lay_brick(wrong[0], wrong[1], HOST) == "" or farm.colony_item_count(H.BRICK) != 2:
 				return "A brick was laid at %s." % [wrong]
 		var xp: int = farm.skill_xp("building", HOST)
+		var page: Array[int] = []  # what the notebook reads when it hears this
+		farm.walk_areas_changed.connect(func(_area: String) -> void: page.append(farm.colony_item_count(H.BRICK)))
 		if _lay(farm) != "" or farm.colony_item_count(H.BRICK) != 1 or Tower.laid(Tower.of(farm)) != 1 or heard[0] != 1:
 			return "Laying one brick left %d, laid %s." % [farm.colony_item_count(H.BRICK), Tower.of(farm)]
 		if farm.skill_xp("building", HOST) <= xp:
 			return "No Building XP."
+		if page != [1]:
+			return "The notebook heard about these stocks: %s." % [page]
 		if _lay(farm) != "" or farm.walk_collectibles.has(H.BRICK):
 			return "An empty stock keeps a line."
 		return "")
@@ -76,7 +80,7 @@ func test_the_tower_is_saved_and_a_damaged_one_is_refused() -> String:
 		if farm.farm_from_dict(book) != "" or Tower.of(farm) != was or not Tower.of(farm).laid is int:
 			return "Loaded %s." % Tower.of(farm)
 		for bad: Variant in [[], {"laid": 1}, {"laid": -1, "day": 1, "today": 0}, {"laid": 1.5, "day": 1, "today": 1},
-				{"laid": 3, "day": 1, "today": 4}, {"laid": 0, "day": 1, "today": 0}, {"laid": Tower.wanted() + 1, "day": 1, "today": 1},
+				{"laid": 3, "day": 1, "today": 4}, {"laid": 0, "day": 1, "today": 0},
 				{"laid": 2, "day": NAN, "today": 1}, {"laid": "2", "day": 1, "today": 1}]:
 			book.walk_areas[H.ID].tower = bad
 			if farm.farm_from_dict(book) == "" or Tower.of(farm) != was:
@@ -111,6 +115,50 @@ func test_a_guest_lays_a_brick_and_a_late_guest_sees_it() -> String:
 			return "The guest still sees %s with %d bricks." % [Tower.of(copy), copy.colony_item_count(H.BRICK)]
 		var late: Node = net._join()
 		return "" if late != null and Tower.of(late.commands.state) == Tower.of(farm) else "A late guest misses the tower.")
+
+
+## Rows are a [PLACEHOLDER]: a farm must still load after they go down.
+func test_a_save_with_more_bricks_than_the_tower_now_takes_still_loads() -> String:
+	return Claim.new()._with_farm(func(farm: Farm, _walkers: Node) -> String:
+		farm.walk_collectibles[H.BRICK] = 5
+		_lay(farm)
+		var tune: Dictionary = DataManager.get_value(Tower.TABLE, "tower")
+		var rows: int = tune.rows
+		for lower: int in [rows - 3, int(tune.started_rows)]:
+			_set_tower(farm, {"laid": Tower.wanted(), "day": 1, "today": 20})
+			var book: Dictionary = farm.farm_to_dict().duplicate(true)
+			tune.rows = lower
+			var why: String = farm.farm_from_dict(book)
+			var now: Dictionary = Tower.of(farm)
+			var again: String = farm.farm_from_dict(farm.farm_to_dict().duplicate(true))
+			var fits: bool = Tower.is_done(now) and now.laid == maxi(1, Tower.wanted()) and now.today <= now.laid
+			var refused: String = _lay(farm)
+			tune.rows = rows
+			if why != "" or again != "" or not fits or refused != Tower.FINISHED:
+				return "With %d rows: '%s', '%s', %s, '%s'." % [lower, why, again, now, refused]
+		return "")
+
+
+## The day's limit is for the farm, whoever lays the bricks, and the host says no to a guest too.
+func test_two_players_share_the_days_mortar() -> String:
+	var net := Lamp.Net.new()
+	return net._play(func(farm: Node, guest: Node) -> String:
+		var at: Vector3 = WalkArea.get_area(H.ID).cell_to_world(H.CELLS.tower)
+		net._host_end.commands.walkers.in_area[net._id(guest)] = {"area": H.ID, "pose": [at.x, at.y, at.z, 0.0, 0.0]}
+		farm.walk_collectibles[H.BRICK] = 500
+		var a_day: int = Tower.number("rows_a_day") * Tower.in_a_row()
+		for nth: int in a_day:
+			var why: Variant = farm.lay_brick(H.ID, Tower.SPOT, HOST) if nth % 2 else net._ask(guest, &"lay_brick", [H.ID, Tower.SPOT])
+			if why != "":
+				return "Brick %d of the day: %s" % [nth + 1, why]
+		var before: Dictionary = Tower.of(farm)
+		if net._ask(guest, &"lay_brick", [H.ID, Tower.SPOT]) != Tower.WET or farm.lay_brick(H.ID, Tower.SPOT, HOST) != Tower.WET \
+				or Tower.of(farm) != before or before.laid != a_day or farm.colony_item_count(H.BRICK) != 500 - a_day:
+			return "On wet mortar: %s, %d bricks left." % [Tower.of(farm), farm.colony_item_count(H.BRICK)]
+		_set_tower(farm, {"laid": Tower.wanted(), "day": 0, "today": 1})
+		if net._ask(guest, &"lay_brick", [H.ID, Tower.SPOT]) != Tower.FINISHED or Tower.laid(Tower.of(farm)) != Tower.wanted():
+			return "A guest laid a brick on a finished tower."
+		return "" if farm.colony_item_count(H.BRICK) == 500 - a_day else "A refused brick was taken.")
 
 
 ## Runs `body` with the town open on the shared farm.
@@ -198,11 +246,28 @@ func test_everyone_has_something_to_say_at_every_stage() -> String:
 	return "" if heard.size() == 36 else "%d lines." % heard.size()
 
 
-func test_talking_again_brings_the_next_line() -> String:
-	return await _in_town(func(town: WalkAreaScene) -> String:
+## People say who they are once, also when the player comes back another time. After that the day picks.
+func test_people_introduce_themselves_once() -> String:
+	var path: String = GameSettings.path
+	GameSettings.path = "user://test_brick_tower_settings.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var why: String = await _in_town(func(town: WalkAreaScene) -> String:
 		for who: String in H.PEOPLE:
-			for nth: int in 2:
+			for nth: int in 3:
 				town._interactions["hairbreadth:" + who][0].call()
-				if town._hint.text != Tower.talk(who, {}, GameClock.get_day_index(), nth):
-					return "%s said: %s" % [who, town._hint.text]
+				var want: String = Tower.hello(who) if nth == 0 else Tower.talk(who, {}, GameClock.get_day_index(), nth - 1)
+				if town._hint.text != want or (nth == 0) != (who.capitalize() in town._hint.text):
+					return "Talk %d with %s: %s" % [nth, who, town._hint.text]
 		return "")
+	if why == "":
+		GameSettings.reset()  # read from the file again, as after a restart
+		why = await _in_town(func(town: WalkAreaScene) -> String:
+			town._interactions["hairbreadth:hod"][0].call()
+			return "" if town._hint.text != Tower.hello("hod") else "Hod says who he is on every visit.")
+	if why == "" and not GameSettings.meet("player_2", "hairbreadth:hod"):
+		why = "A second player never hears Hod's name."
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = path
+	GameSettings.reset()
+	return why

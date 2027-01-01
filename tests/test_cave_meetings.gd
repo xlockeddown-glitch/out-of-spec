@@ -170,17 +170,17 @@ func test_cave_and_room_notebook_rows() -> String:
 	var farm: State = State.new()
 	farm.build_registry()
 	var hidden := Notebook._animals(farm).slice(10)
-	var kinds := Meetings.CAVES.keys() + Meetings.ROOMS.keys()
+	var kinds := Meetings.CAVES.keys() + Meetings.ROOMS.keys() + MoonMeetings.KINDS.keys()
 	for kind: String in kinds:
 		farm._award_xp("meet_" + kind, "player_2")
 	var found := Notebook._animals(farm).slice(10)
 	farm.free()
-	if hidden.size() != 13 or found.size() != 13:
-		return "Expected seven cave rows and six room rows after the farm."
-	for i: int in 13:
+	if hidden.size() != 15 or found.size() != 15:
+		return "Expected seven cave rows, six room rows and two moon rows after the farm."
+	for i: int in 15:
 		var kind: String = kinds[i]
 		var words: Dictionary = DataManager.get_value(&"animals", "meetings/" + kind)
-		if hidden[i].id != kind or hidden[i].found or hidden[i].name != "???" or hidden[i].text != ("Somewhere under the ground." if i < 7 else "Somewhere through a door."):
+		if hidden[i].id != kind or hidden[i].found or hidden[i].name != "???" or hidden[i].text != ("Somewhere under the ground." if i < 7 else "Somewhere through a door." if i < 13 else "Somewhere on a moon."):
 			return "A cave row gave the game away."
 		if not found[i].found or found[i].name != words.name or found[i].text != words.verb:
 			return "Forgot a friend's cave visit."
