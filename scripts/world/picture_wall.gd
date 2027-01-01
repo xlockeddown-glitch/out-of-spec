@@ -99,7 +99,7 @@ func _show(moving: bool) -> void:
 	_shown = want
 	for n: int in range(kept, want.size()):
 		_add(n)
-	if not moving:
+	if not moving or kept == want.size():
 		return
 	_moving = create_tween().set_parallel()
 	for n: int in range(kept, want.size()):

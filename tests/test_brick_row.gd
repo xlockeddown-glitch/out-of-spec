@@ -308,7 +308,17 @@ func _press(town: WalkAreaScene, spot: String, captions: Array, mode: String) ->
 			why = await keys._use_button(page, captions[n], mode)
 		if why != "":
 			return why
+		page = keys._page(town)
+		for line: String in page._said if page != null else []:
+			if line in page._shell.note.text:
+				return "The page says '%s' twice." % line
 	return ""
+
+
+## The page where the quest was given, after that: where to go, and no key that the host would refuse from there.
+func _only_says_where(page: SideCardUI) -> bool:
+	return page != null and page._said == [PlayerText.glue(Q.line("way"))] and page._number == null and not page.drawing.visible \
+		and page._actions.find_children("*", "Button", true, false).filter(func(key: Button) -> bool: return not key.is_queued_for_deletion()).is_empty()
 
 
 func _close(town: WalkAreaScene) -> void:
@@ -340,6 +350,8 @@ func _by_hand(town: WalkAreaScene, mode: String, pick: String) -> String:
 	if keys._page(town) != null or not _says(town, Q.line("ask_first")):
 		return "The bench said '%s' before Lintel asked." % town._hint.text
 	var why: String = await _press(town, "lintel", [Q.line("ask")], mode)
+	if why == "" and not _only_says_where(keys._page(town)):
+		why = "The page with Lintel offers the work at the bench."
 	_close(town)
 	if why == "":
 		var measure := Q.line("measure")

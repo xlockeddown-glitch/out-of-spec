@@ -196,7 +196,7 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	if not right:
 		return {"right": false, "line": "", "hint": hint(row.stage, value), "hint_bit": HINT}
 	return {"right": true, "stage": STAGES[STAGES.find(row.stage) + 1], "found": 0,
-		"line": line({"asked": "trying", "count": "more", "why": "tell"}[row.stage])}
+		"line": line({"asked": "trying", "count": "more", "why": "right"}[row.stage])}
 
 
 func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
@@ -209,6 +209,9 @@ func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 ## The page at the wall, or the one with Dado.
 static func card(row: Dictionary, with_dado: bool = true) -> Dictionary:
 	var page := {"title": line("title"), "lines": [], "choices": {}}
+	if with_dado and not row.stage in ["", "choice", "kept"]:
+		page.lines = [line("way")]  # The work is at the wall, out of reach from here.
+		return page
 	match str(row.stage):
 		"":
 			page.lines = [line("intro"), line("fine")]
@@ -318,6 +321,7 @@ static func open(scene: Node, with_dado: bool) -> bool:
 		return false
 	var page := Page.new()
 	page.quest = ID
+	page.with_lintel = with_dado
 	page.describe = card.bind(with_dado)
 	scene.add_child(page)
 	return true

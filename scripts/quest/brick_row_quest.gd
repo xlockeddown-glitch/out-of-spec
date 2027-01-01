@@ -286,6 +286,9 @@ func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 ## The page at the bench, or the one with Lintel.
 static func card(row: Dictionary, with_lintel: bool = true) -> Dictionary:
 	var page := {"title": line("title"), "lines": [], "choices": {}}
+	if with_lintel and not row.stage in ["", "likely", "kept"]:
+		page.lines = [line("way")]  # The work is at the bench, out of reach from here.
+		return page
 	match str(row.stage):
 		"":
 			page.lines = [line("intro"), line("fine")]
@@ -409,7 +412,8 @@ class Page extends SideCardUI:
 			left.add_child(drawing)
 			_lines.reparent(left)
 		drawing.show_row(GameState.side_state[quest])
-		drawing.visible = GameState.side_state[quest].stage in drawn
+		var stage: String = GameState.side_state[quest].stage
+		drawing.visible = stage in drawn and (not with_lintel or stage == drawn[-1])
 		_actions.visible = _actions.get_child_count() > 0
 		if _shell.note.text in _said:
 			_shell.note.text = ""
