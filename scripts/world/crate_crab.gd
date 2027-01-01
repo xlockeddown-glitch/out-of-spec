@@ -80,7 +80,7 @@ func _ready() -> void:
 	_spoon = Art.piece(_claws[0], "Spoon", Props.spoon, Vector3(-2.5, 7.0, -1.2))
 	for i: int in 3:
 		for s: int in [-1, 1]:
-			var leg := Art.piece(rig, "Leg", Props.crab_leg, Vector3(s * 9.5, 0, -5.0 + i * 5.0))
+			var leg: Node3D = Art.piece(rig, "Leg", Props.crab_leg, Vector3(s * 9.5, 0, -5.0 + i * 5.0))
 			leg.rotation.y = 0.0 if s > 0 else PI
 			_legs.append(leg)
 	for i: int in DOTS:
