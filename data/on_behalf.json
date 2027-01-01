@@ -69,7 +69,7 @@
   ],
   "labels": {
     "plain": "Checked against something real. Ask us what.",
-    "warm": "Measured by your neighbours. If it looks wrong, tell us.",
+    "warm": "Measured by your neighbors. If it looks wrong, tell us.",
     "dry": "Not perfect. We know by how much."
   },
   "did_label": "Dot sticks it on, a little crooked, and leaves it crooked.",

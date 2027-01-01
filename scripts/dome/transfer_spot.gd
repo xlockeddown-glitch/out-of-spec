@@ -138,7 +138,7 @@ func _bring_her() -> void:
 ## The kettle, then whatever she has to say today.
 func _on_odalys() -> void:
 	if GameState.transfer_stage != "arrived":
-		said.emit(TransferCase.talk_line(GameClock.get_day_index()))
+		said.emit(TransferCase.talk_line(GameState, GameClock.get_day_index()))
 		return
 	if _busy:
 		return
