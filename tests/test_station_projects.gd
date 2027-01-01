@@ -265,6 +265,7 @@ func test_the_ice_caves_need_the_player_in_the_cave() -> String:
 			return "On foot in the first hall: %s" % said
 		farm.rover_depth = 1
 		farm.player_places[ME] = ["ice_caves", 1]
+		farm._walkers().in_zone[ME].depth = 1
 		if StationProjects.by_site(farm, ME, LAMPS):
 			return "One level down isn't there."
 		return "")
@@ -318,6 +319,7 @@ func test_a_farm_goes_through_a_file() -> String:
 		next.build_registry()
 		next.local_player_id = ME
 		_ready_at(farm, LAMPS, 1)
+		farm.next_player_number = 3
 		farm.station_projects.done[BRIDGE] = 4
 		farm.station_projects.day = 7
 		farm.station_projects.today = {BRIDGE: [ME]}

@@ -52,8 +52,12 @@ func test_a_friend_takes_the_other_end() -> String:
 		_ready_stage(farm, 0)
 		_walk(pal, StationProjects.site_at(BRIDGE))
 		_walk(me, StationProjects.site_at(BRIDGE))
+		var told: Array[int] = [0]
+		copy.project_hold_changed.connect(func() -> void: told[0] += 1)
 		if _ask(guest, &"hold_station_project", [BRIDGE, 0]) != "" or not _same_projects(guest) or not StationProjects.holds(copy, pal, BRIDGE):
 			return "The friend holds it and sees so: %s." % copy.project_hold
+		if told[0] == 0:
+			return "The friend's screen is told to draw it."
 		if _host_end.commands.execute(me, &"hold_station_project", [BRIDGE, 0]) != "" or not _same_projects(guest):
 			return "I take the other end."
 		if StationProjects.built(copy, BRIDGE) != 1 or not copy.project_hold.is_empty():
