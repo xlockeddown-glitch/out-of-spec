@@ -218,6 +218,7 @@ CupboardCrack/Solid S0,1 -100 0.5 -9 | @ -100 0.5 -9 Hull 4.694446 1.145284 0.85
 	| @ -100 0.5 -9 Hull 1.942365 0.941261 1.442859 | @ -100 0.5 -9 Hull 1.175767 0.859854 1.790303 | @ -100 0.5 -9 Hull 1.405613 0.913422 1.790303
 	| @ -100 0.5 -9 Hull 2.306725 1.04361 1.149832 | @ -98.55 1.9 -9 Box 2.6 3 1
 SnowBank/@StaticBody3D@ S0,1 28 -0.148438 -106 | @ 28 -0.148438 -106 Faces 6.1514 3.1949 5.1471
+CircusTankFront/@StaticBody3D@ S0,1 45 0.144531 105 | @ 45 2.744531 105 Can 4.6 6
 GroundfallCamp/Called/LaundryPod/Solid S0,0 -86.3 1.366133 -6.1 y-135 | @ -86.3 2.816133 -6.1 Box 2.5 2.9 2.5
 GroundfallCamp/Called/Shelter/Solid S0,0 -81.4 1.491406 -6.6 y-135 | @ -81.4 2.541406 -6.6 Box 2.8 2.1 1.6
 GroundfallCamp/Camp/GeraldsPlanter/Solid S0,0 -81.6 1.489063 -0.8 y-135 | @ -81.6 1.789063 -0.8 Box 1.8 0.6 0.9
@@ -727,7 +728,7 @@ func test_nothing_solid_moves_with_the_look() -> String:
 					return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
 			elif typeof(before[part]) != typeof(after[part]) or not _same(before[part], after[part]):
 				return "%s changed: %s is written, %s is there" % [before[0], before.slice(3), after.slice(3)]
-	return "" if written.size() == 991 and real.size() == 991 else "%d solid things are written and %d stand, not 991" % [written.size(), real.size()]
+	return "" if written.size() == 993 and real.size() == 993 else "%d solid things are written and %d stand, not 993" % [written.size(), real.size()]
 
 
 func _same(left: Variant, right: Variant) -> bool:

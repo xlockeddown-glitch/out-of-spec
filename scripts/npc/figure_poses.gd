@@ -26,7 +26,13 @@ const STROKE_S: float = 3.4
 const EASE_PER_S: float = 3.5
 
 ## Where a cut arm's palm is, from its elbow. Straight arms use STRAIGHT, from the shoulder.
-const PALM: Dictionary[String, Vector3] = {"odile": Vector3(0.030, -0.245, -0.036)}
+const PALM: Dictionary[String, Vector3] = {"odile": Vector3(0.030, -0.245, -0.036),
+	"zaza": Vector3(0.033, -0.223, -0.035),
+	"bruno": Vector3(0.039, -0.264, -0.042),
+	"flip": Vector3(0.035, -0.240, -0.038),
+	"dell": Vector3(0.035, -0.240, -0.038),
+	"gus": Vector3(0.035, -0.238, -0.038),
+}
 const STRAIGHT := Vector3(0.0, -0.36, 0.0)
 ## Where the palm goes from the whistle in the mouth. A figure can set its own as meta "grip".
 const GRIP := Vector3(0.050, -0.070, -0.020)

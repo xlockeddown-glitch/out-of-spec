@@ -40,6 +40,8 @@ var logs_rewarded: bool = false
 ## Breakers thrown on other floors, as "area_id:breaker_id" (filled by GameState, not saved here).
 var linked: Dictionary = {}
 var counters: Dictionary = {}
+## Hairbreadth's tower, which everyone on the farm builds. See BrickTower.
+var tower: Dictionary = {}
 ## This visit's clocks.
 var clock_s: float = 0.0
 var air_used_s: float = 0.0
@@ -106,6 +108,7 @@ func _init(for_area: WalkArea, saved: Dictionary = {}) -> void:
 	var saved_counters: Dictionary = saved.get("counters", {})
 	for key: Variant in saved_counters:
 		counters[str(key)] = int(saved_counters[key])
+	tower = BrickTower.filled(saved.get("tower", {}))
 
 
 ## The saved form. Newer keys (valves, progress, visitors, breakers, keypads, logs, pry) are written only when used, so an old area saves as it always did.
@@ -128,6 +131,8 @@ func to_dict() -> Dictionary:
 		out["logs_rewarded"] = true
 	if not counters.is_empty():
 		out["counters"] = counters.duplicate()
+	if not tower.is_empty():
+		out["tower"] = tower.duplicate()
 	if not heaters_paid.is_empty():
 		out["heaters_paid"] = heaters_paid.duplicate(true)
 	return out
@@ -685,6 +690,9 @@ static func saved_problem(raw: Variant) -> String:
 				return "'walk_areas' counters holds a bad entry."
 			if count_key.begins_with("xp:") and not is_count(count):
 				return "Invalid exploration count."
+		var tower_problem: String = BrickTower.save_problem((entry as Dictionary).get("tower", {}))
+		if tower_problem != "":
+			return "'walk_areas' tower " + tower_problem
 	return ""
 
 

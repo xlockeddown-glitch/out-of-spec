@@ -45,6 +45,10 @@ func _scatter(world: int) -> Array:
 	return [BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.layout(world)]
 
 func test_ground() -> String:
+	return await preload("res://tests/helpers/before_circus.gd").run(_ground_before_circus)
+
+
+func _ground_before_circus() -> String:
 	GameState.new_farm()
 	var counts := [Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO]
 	var first: Array = []

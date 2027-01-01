@@ -79,6 +79,10 @@ Quotes in "Sounds like" are from the game.
 - **Odile Brack** (`odile`): a dry lifeguard with an empty beach. "No running. I can hear it with my eyes shut."
 - **Hester Loveday** (`hester`): brisk, warm and hopeful, and happy to talk about the eclipses she missed. "It's round and dark at the edges, just like an eclipse! You do listen."
 - **Desmond Oakes** (`desmond`): careful, dry and kind. Says what things cost, and never that he is afraid. "I looked at the price of a bigger tent. We're keeping this tent."
+- **Nonna Zaza** (`zaza`): warm and brisk, and proud of a good somersault. "It was lovely, but he had gone past by then. At least I got his hat."
+- **Bruno Tolliver** (`bruno`): huge, gentle and quick to blame himself. "I really thought it was me. Thank you."
+- **Flip Tolliver** (`flip`): cheerful about leaving too early. "I left early so I'd have time to spare."
+- **Dell Tolliver** (`dell`): counts everything, and leaves one beat late. "I counted to four and left one beat late."
 
 ## What the check can't see
 
