@@ -77,7 +77,7 @@ const SIGN_CLAIMS: String = "CLAIMS"
 const SIGN_BENCH: String = "BALANCE AND SCALE"
 
 var table_click: Clickable
-## The day's small finds around here, and the rack for them: dusty lumps at the belt, ice bubbles at Frostline.
+## The day's small finds around here, and the rack for them: dusty lumps, or ice bubbles at Frostline.
 var drift: DriftField
 ## Somebody to talk to on some days (slice 1054).
 var chance_person: ChancePerson
