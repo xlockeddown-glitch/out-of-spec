@@ -59,6 +59,7 @@ var _wanted: Control  # a row to bring into view
 const OWN_PRESS: StringName = &"phone_close_press"
 var _steered: bool = false  # the last press came from the keyboard or a pad
 var _stretched: bool = false  # a tall key or words over the world are larger than they were made
+var _painted: bool = false  # words that pages paint themselves may be larger than they were made
 var _keys := VBoxContainer.new()
 var _close_key: Button
 var _up_key: Button
@@ -84,6 +85,17 @@ func _ready() -> void:
 func _changed(node: Node) -> void:
 	if node is Control:
 		_inner.clear()
+
+
+## Once for each size: what shows but has no words of its own any more would ask again every frame.
+func _paint_again() -> void:
+	for node: Node in get_tree().get_nodes_in_group(DRAWN):
+		var on := node as CanvasItem
+		var at: float = _drawn_at(on)
+		# What is hidden paints itself when it shows.
+		if on.is_visible_in_tree() and not is_equal_approx(at, on.get_meta(DRAWN_AT)):
+			on.set_meta(DRAWN_AT, at)
+			on.queue_redraw()
 
 
 ## Walking through the phone takes longer than all the rest, and it is open all through play.
@@ -152,13 +164,16 @@ static func pixels() -> float:
 
 
 func _process(delta: float) -> void:
-	for node: Node in get_tree().get_nodes_in_group(DRAWN):
-		var on := node as CanvasItem
-		if on.is_visible_in_tree() and not is_equal_approx(_drawn_at(on), on.get_meta(DRAWN_AT)):
-			on.queue_redraw()
-	if not is_small():
+	if is_small():
+		_painted = true
+		_paint_again()
+	else:
+		if _painted:
+			_painted = false
+			_paint_again()
 		if _on:
 			_let_go()
+		_under.clear()
 		_shorten_keys()
 		return
 	_wait -= delta
@@ -300,6 +315,7 @@ func _look(pages: Array[Node]) -> void:
 		_host = host
 		_panel = panel
 		_down = _under.get(panel, 0.0) if panel != null else 0.0
+		_under.erase(panel)
 		_on = _host != null
 		if _on:
 			_host.set_meta(OLD_PLACE, [_host.offset_left, _host.offset_top, _host.offset_right, _host.offset_bottom])
