@@ -2,7 +2,7 @@ class_name HelperLine
 extends Node3D
 ## Nettie's line with one button (slice 1133): a post with the button, and 16 more with a numbered joint
 ## box each. A green ribbon hangs on every joint known to be good, and the lamp stays where it was last
-## clipped on. What the button does in the end is there to see. Sizes and tints are [PLACEHOLDER].
+## clipped on, until Nettie charges it. What the button does in the end is there to see. Sizes and tints are [PLACEHOLDER].
 
 const SIGN := "HELPER LINE"
 const TALL_M: float = 1.3
@@ -90,7 +90,7 @@ func refresh() -> void:
 	for nth: int in posts.size():
 		ribbons[nth].visible = searching and nth + 1 < now[0]
 		lanterns[nth].visible = row.pick == "lights"
-	lamp.visible = searching and now[2] > 0
+	lamp.visible = ButtonQuest.lamp_at(GameState) > 0
 	_steady = now[2] < now[0]
 	if lamp.visible:
 		lamp.position = ClaimPatch.ground(ButtonQuest.spot(now[2])) + Vector3(0, TALL_M, 0)

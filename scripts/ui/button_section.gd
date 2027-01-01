@@ -26,7 +26,8 @@ static func shown(farm: Node) -> Dictionary:
 			looks.append(MENDED if joint == ButtonQuest.crossed(farm) else GOOD_ONE)
 		else:
 			looks.append(GOOD_ONE if joint < now[0] else MAYBE if joint <= now[1] else PAST)
-	return {"joints": looks, "lamp": now[2], "left": ButtonQuest.left(farm) if ButtonQuest.row_of(farm).stage == "walk" else 0}
+	return {"joints": looks, "lamp": ButtonQuest.lamp_at(farm),
+		"left": ButtonQuest.left(farm) if ButtonQuest.row_of(farm).stage == "walk" and not ButtonQuest.is_charging(farm) else 0}
 
 
 ## The joints left before each test, from all of them down to one.

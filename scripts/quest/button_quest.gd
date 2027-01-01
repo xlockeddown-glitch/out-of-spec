@@ -66,6 +66,11 @@ static func spot(joint: int) -> Vector2:
 	return FIRST + NEXT * (joint - 1)
 
 
+## Where the lamp hangs on the line, or 0. While Nettie charges it and until it's clipped on again, it doesn't.
+static func lamp_at(farm: Node) -> int:
+	return known(farm)[2] if row_of(farm).found > 0 else 0
+
+
 ## The crossed joint. Every farm has its own.
 static func crossed(farm: Node) -> int:
 	var chance := RandomNumberGenerator.new()
@@ -73,7 +78,7 @@ static func crossed(farm: Node) -> int:
 	return chance.randi_range(1, joints())
 
 
-## What the tests have shown, as [first it can be, last it can be, where the lamp was last, or 0].
+## What the tests have shown, as [first it can be, last it can be, the joint of the last test, or 0].
 static func known(farm: Node) -> Array[int]:
 	var row: Dictionary = row_of(farm)
 	if row.stage != "walk" and row.stage != "fix" or row.value < 10000.0:
@@ -116,7 +121,7 @@ static func _numbers(farm: Node) -> Dictionary:
 
 static func hint(farm: Node, value: float) -> String:
 	for wrong: Array in tune().wrong:
-		if absf(value - wrong[0]) <= tune().off:
+		if is_equal_approx(value, wrong[0]):
 			return line(wrong[1], _numbers(farm))
 	return line("wrong_other", _numbers(farm))
 
@@ -192,7 +197,7 @@ func step(farm: Node, row: Dictionary, action: String) -> Dictionary:
 
 func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	if row.stage == "count":
-		if absf(value - right_answer()) <= tune().off:
+		if is_equal_approx(value, right_answer()):
 			return {"right": true, "found": 0, "value": 0.0, "stage": "home", "line": line("right", _numbers(farm))}
 		return {"right": false, "line": "", "hint": hint(farm, value), "hint_bit": HINT}
 	var joint: int = absi(int(value))

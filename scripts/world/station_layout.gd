@@ -182,7 +182,7 @@ static func site_at(id: String) -> Vector2:
 		"boot_washer":
 			return WasherQuest.FRONT
 		"helper_line":
-			return ButtonQuest.spot(1)
+			return ButtonQuest.spot(ButtonQuest.known(GameState)[0])
 		"cold_bridge":
 			return BridgeCase.spot(GameState)
 		"quiet_house_door":

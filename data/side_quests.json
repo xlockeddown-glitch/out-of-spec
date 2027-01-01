@@ -1963,8 +1963,8 @@
     },
     "one_button_for_everything": {
       "title": "One Button for Everything",
-      "intro": "NETTIE: I didn't want anybody to run so far any more. So I strung one line with a button to the beetles, the umbrellas and the washer.",
-      "tried": "NETTIE: I pressed it once, and everything started together. It's the only thing here that nobody tried small first, and it's mine.",
+      "intro": "NETTIE: I didn't want anybody to run so far any more. So I ran one wire from a single button to the beetles, the umbrellas and the washer.",
+      "tried": "NETTIE: I pressed it, and everything started. It's the only invention here that nobody tried small first, and I'm the one who built it.",
       "ask": "NETTIE: The line has {joints} joints, and the wires are crossed in one of them. Could you find it? My lamp lasts for {tests} tests.",
       "start": "Take the lamp to the line",
       "go": "NETTIE: Clip the lamp on at any joint. It glows steadily if all the joints up to there are good, and it flickers if one is crossed.",
@@ -1995,8 +1995,9 @@
       "wrong_same": "NETTIE: That's enough for {joints} joints. The longer line has twice as many.",
       "wrong_half": "NETTIE: That's how many joints are left after the first test. I'd like to know how many tests it takes.",
       "wrong_all": "NETTIE: That's what you'd need for going from joint to joint. You can stop halfway instead and halve it.",
+      "wrong_each": "NETTIE: That's one test for every joint. You can stop halfway instead and halve it.",
       "wrong_other": "NETTIE: Count the tests while you halve: start with {more} joints, then half of them, and go on until one is left.",
-      "book": "NETTIE: I've written the button in my book, with the mess it made. Everybody's mess is in there, so mine has to be, too.",
+      "book": "NETTIE: I've written about the button in my book, and about the mess it made. Everybody's mess is in there, so mine has to be, too.",
       "name": "NETTIE: It says: made by Nettie Larkspur, put right by a friend with a lamp. I hope you don't mind.",
       "decide": "NETTIE: The line works now, and I've tried it small. You found the joint, so you choose. What should the button do?",
       "bell": "Ring a bell for supper",
@@ -2192,9 +2193,9 @@
     "wrong_water": [[12, "water_four"], [48, "water_roz"], [64, "water_boxes"], [16, "water_tiles"]]
   },
   "button_tuning": {
-    "_note": "Slice 1133. joints: in the line, and tests: how many the lamp lasts for, which is enough when each one halves what is left. charge_h: hours on the clock to charge it. off: how far an answer may be off. wrong: answers with a reason of their own.",
-    "joints": 16, "tests": 4, "charge_h": 1, "off": 0.5,
-    "wrong": [[8, "wrong_double"], [4, "wrong_same"], [16, "wrong_half"], [31, "wrong_all"], [32, "wrong_all"]]
+    "_note": "Slice 1133. joints: in the line, and tests: how many the lamp lasts for, which is enough when each one halves what is left. charge_h: hours on the clock to charge it. wrong: answers with a reason of their own.",
+    "joints": 16, "tests": 4, "charge_h": 1,
+    "wrong": [[8, "wrong_double"], [4, "wrong_same"], [16, "wrong_half"], [31, "wrong_all"], [32, "wrong_each"]]
   },
   "nettie_talk": [
     "Anybody may try an invention here. I only ask them to clean up afterwards.",
