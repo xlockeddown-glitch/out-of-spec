@@ -254,6 +254,10 @@ func test_what_is_not_possible_says_so() -> String:
 			return "It works from far away."
 		if not farm.house_call_step("leave", 0).ok or HouseCall.side_of(farm, HOST) != "":
 			return "You can't leave from far away."
+		farm._walkers().out.erase(HOST)  # In a rover.
+		var riding: Dictionary = farm.house_call_step("open", 0)
+		if riding.ok or str(riding.line) != HouseCall.line("on_foot"):
+			return "From a rover it said %s." % [riding]
 		begin(farm)
 		var seen: int = _seen(farm)
 		if farm.house_call_write(20.0, seen).ok:
