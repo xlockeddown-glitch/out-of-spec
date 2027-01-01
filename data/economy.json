@@ -193,25 +193,25 @@
     "hub_hint_sign": "A shed skin by the grille",
     "hub_console_line": "Return shuttle: leaves for the landing pad now. No charge.",
     "hub_console_back": "The shuttle leaves by %s on its own.",
-    "hub_board_log": "STATION LOG: stock has escaped into the warm service tunnels again. Do not follow it.",
+    "hub_board_log": "STATION LOG: some of the spiders have gotten out into the warm service tunnels again. Please do not follow them.",
     "hub_board_today": "TODAY: %s",
     "phobos_board_news": [
       "There is a chair in the service tunnel. It has been moved twice, and nobody works nights.",
       "Found: one glove, left hand, still warm. Ask at the desk.",
-      "The coffee machine is calibrated. The coffee is not.",
+      "The coffee machine has passed its calibration. We are still looking into the coffee.",
       "Please stop naming the strays. They have started to answer.",
-      "Jump softly in the hub. The ceiling has had enough.",
+      "Please jump gently in the hub. People keep hitting the ceiling.",
       "Mars went past the window again. It was on time."
     ],
-    "hub_hatch_text": "Service tunnels: sealed. [later]",
+    "hub_hatch_text": "The service tunnels are sealed.",
     "deimos_hub_title": "Deimos outpost",
     "deimos_hint_board": "Outpost notice board",
     "deimos_board_notice": "OUTPOST NOTICE: Deck swept. Cache lids stay shut.",
     "deimos_board_window": "Shuttle: %s The way home is free and open any time, even when the shuttle isn't flying.",
     "deimos_board_news": [
-      "Nobody was here last night. Nobody also ate the last biscuit.",
+      "Nobody was on duty last night, so we would like to know who ate the last biscuit.",
       "Found: one label. Looking for the crate it fell off.",
-      "The card game in the hab is off. The cards drifted.",
+      "The card game in the hab is off. The cards keep floating away.",
       "The dust was swept on the day shift. It came back on the night shift.",
       "A visitor asked for a receipt. We all had a good laugh.",
       "For sale: one moon, small, slightly used. No returns."
@@ -222,10 +222,10 @@
     "hullabaloo_board_news": [
       "The parade is at noon. Please be in it. There is nobody left to watch.",
       "The sea is closed for painting.",
-      "Yesterday's sunset was a proof copy. Tonight's has fewer typos.",
+      "Yesterday's sunset was printed with a mistake in it. Tonight's has been corrected.",
       "Lost: one brochure, page 4. If you see a waterfall, that was it.",
       "Visitor number four came back. We gave them number five.",
-      "The goat has eaten the goat rules. There are no goat rules."
+      "The goat has eaten the sign with the goat rules. We are printing a new sign."
     ],
     "hub_too_far": "Too far: walk closer.",
     "hub_low_gravity": "Low gravity: %s jumps, and you'll land further than you aimed. %s is the tether: %s",
@@ -302,10 +302,10 @@
     "belt_board_return": "Your flight home lands on day %s at %s.",
     "belt_board_none": "No flight home is booked.",
     "belt_board_news": [
-      "Lost: one wrench, last seen leaving at walking pace.",
-      "The kitchen scale says dinner weighs nothing. Dinner did not feel like nothing.",
-      "The rock on the left has a name now. The rock on the right is not speaking to us.",
-      "Tie your boots down before you sleep. One pair came back. It was not the right pair.",
+      "Lost: one wrench. It was last seen floating away at walking pace.",
+      "The kitchen scale reads nothing for everything out here. The cook is guessing the portions.",
+      "We have named the rock on the left. Please send us ideas for the rock on the right.",
+      "Tie your boots down before you sleep, or they float away. One pair is still missing.",
       "Somebody beat the tether record. Somebody else had to go and fetch them.",
       "Movie night is off. The screen floated away during the good part."
     ],
@@ -364,11 +364,11 @@
     "moon_hub_title": "Frostline Base",
     "moon_board_notice": "FROSTLINE NOTICE: Use the shielded shelter to check your dose. Sleep at the camp until the return flight.",
     "moon_board_news": [
-      "The ice sang for an hour last night. No requests, please.",
+      "The ice made singing noises for an hour last night. It does that when it settles.",
       "It was cold at breakfast. It is cold now. The next report is at dinner.",
       "Whoever took the good blanket from the shelter: we know, and we would do the same.",
       "The soup froze between the pot and the table. The cook says it is a new dish.",
-      "Found: one footprint, not ours. Correction: ours.",
+      "Found: one strange footprint by the dock. Correction: it was the cook's.",
       "The snowman by the dock has been asked to wear a badge like everybody else."
     ],
     "moon_shelter_label": "SHIELDED SHELTER",
