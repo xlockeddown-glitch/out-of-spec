@@ -262,7 +262,7 @@ func test_questions_warn_about_the_hour() -> String:
 	farm._set_up_farm(77)
 	var asked := 0
 	var quests := [SorryBoltQuest.ID, WhichWinterQuest.ID, GeraldQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID,
-		SpeedingQuest.ID, SilverBowlQuest.ID, TankQuest.ID, RulerQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID]
+		SpeedingQuest.ID, SilverBowlQuest.ID, TankQuest.ID, RulerQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, BeetleQuest.ID]
 	var why := ""
 	for id: String in quests:
 		var rule := SideCase.rules(id)
@@ -317,3 +317,20 @@ func test_pages_without_a_question_do_not_warn() -> String:
 			if SideCase.titled(card.title, card).contains(PlayerText.glue(SideCase.words("cost"))) != asks:
 				return "The goat's page %d at %s has the wrong title." % [station, stage]
 	return "" if asked > 0 and asked < GoatPrint.STAGES.size() * 7 else "The goat asked %d times." % asked
+
+
+## Someone who stands in front of you is not on the radio, in the page or in the reply.
+func test_a_person_met_in_person_is_not_on_the_radio() -> String:
+	var held: Dictionary = GameState.side_state.duplicate(true)
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var why := ""
+	GameState.side_state[WarmerQuest.ID].stage = "hours"
+	for home: bool in [true, false]:
+		SideCardUI.open_for(root, WarmerQuest.ID, func(row: Dictionary) -> Dictionary: return WarmerQuest.card(row, home))
+		var page := root.get_child(-1) as SideCardUI
+		var text: String = " ".join(page.find_children("*", "Label", true, false).map(func(label: Node) -> String: return label.text))
+		if text.contains("(radio)") == home or not text.contains("FIZZ"):
+			why = "Fizz %s: %s" % ["at his stand" if home else "at the rail", text.left(200)]
+		page.free()
+	GameState.side_state = held
+	return why

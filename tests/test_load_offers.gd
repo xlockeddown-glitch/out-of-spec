@@ -383,6 +383,10 @@ static func _before_ruler(farm: Node) -> void:
 	farm.side_state["eight_months_late"].merge({"stage": "rung"}, true)
 
 
+static func _before_beetles(farm: Node) -> void:
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(4))
+
+
 static func _before_hooks(farm: Node) -> void:
 	_before_survey(farm)
 	farm.lab_xp = farm.xp_for_level(23)
@@ -528,6 +532,14 @@ static func _before_fifteen_swings(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(30))
 
 
+static func _before_opening_night(farm: Node) -> void:
+	_before_fifteen_swings(farm)
+	_done(farm, FifteenSwingsQuest.ID)
+	farm.quest_state[FifteenSwingsQuest.ID].steps_done = FifteenSwingsQuest.new().stages()
+	farm.side_state[FifteenSwingsQuest.ID].merge({"stage": "done"}, true)
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(34))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -618,6 +630,8 @@ func _cases() -> Array:
 		["stand_up", _before_stand_up, "vote_stage", ""],
 		["gus_learns_to_wait", _before_gus_waits, "vote_stage", ""],
 		["fifteen_swings", _before_fifteen_swings, "vote_stage", ""],
+		["opening_night", _before_opening_night, "vote_stage", ""],
+		["how_many_beetles", _before_beetles, "vote_stage", ""],
 	]
 
 

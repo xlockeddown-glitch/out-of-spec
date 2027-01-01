@@ -1,5 +1,5 @@
 {
-  "_note": "Slices 1051 and 1052. Small finds around an outpost, new ones every day (DriftFinds): dusty lumps that float at the belt, ice bubbles on the ground at Frostline. `deal` is how often a kind comes up against the others, `good` is what goes into the store. A place may have its own `words`; the rest come from `words` below. Counts are [PLACEHOLDER].",
+  "_note": "Slices 1051, 1052 and 1056. Small finds around an outpost, new ones every day (DriftFinds): dusty lumps that float at the belt, ice bubbles on the ground at Frostline, top hats on tubs at Hullabaloo. `deal` is how often a kind comes up against the others, `good` is what goes into the store. A place may have its own `words`; the rest come from `words` below. Counts are [PLACEHOLDER].",
   "places": {
     "asteroid_belt": {
       "per_day": 8,
@@ -24,6 +24,26 @@
         "left_one": "There's one bubble left to pop today.",
         "left_some": "There are {left} bubbles left to pop today.",
         "book_hint": "Pop the ice bubbles on the ground at Frostline Base."
+      }
+    },
+    "hullabaloo": {
+      "per_day": 6,
+      "same_a_day": 1,
+      "kinds": ["juggling_ball", "popcorn_box", "ticket_roll", "clown_nose", "snow_cone", "magic_flowers", "berry_stick", "pretzel", "costume_star", "merry_go_round"],
+      "words": {
+        "verb": "Lift the hat",
+        "hint": "There's something under this top hat",
+        "new": "That's a new one for your shelf!",
+        "gone": "Somebody already lifted that hat.",
+        "moved": "Those hats have been put away since then. Look around for the new ones.",
+        "rack_hint": "One of everything you've found under the hats here",
+        "rack_none": "Your shelf is still empty. Lift the top hats that stand around town, and one of each kind of thing goes on it.",
+        "rack_some": "You've found {found} of the {all} kinds of things that turn up under the hats here.",
+        "rack_all": "You've found all {all} kinds of things that turn up under the hats here. What a collection!",
+        "left_none": "All of today's hats have been lifted. Bunting puts out new ones overnight.",
+        "left_one": "There's one hat left to lift today.",
+        "left_some": "There are {left} hats left to lift today.",
+        "book_hint": "Lift the top hats that stand around town on Hullabaloo."
       }
     }
   },
@@ -74,7 +94,7 @@
     "striped_stone": { "name": "Striped stone", "deal": 7, "good": "stone",
       "line": "Every stripe is a layer of mud that sank to the sea floor and slowly turned into stone." },
     "ice_star": { "name": "Ice star", "deal": 7, "good": "walk_collectibles/ice_shard",
-      "line": "It's a snow crystal as big as your hand. It has six arms, like every snow crystal." },
+      "line": "It's a snow crystal as big as your hand. It has six arms, like many snow crystals." },
     "pea_pod": { "name": "Frozen pea pod", "deal": 5, "good": "walk_collectibles/seed_stock",
       "line": "Somebody at the base grows peas and dropped this one. The peas in it will still sprout." },
     "purple_quartz": { "name": "Purple quartz", "deal": 5, "good": "crystal_ore",
@@ -86,6 +106,26 @@
     "salt_cubes": { "name": "Pink salt cubes", "deal": 3, "good": "walk_collectibles/ice_salt",
       "line": "This is salt from the sea under the ice. Salt grows in cubes all by itself." },
     "snow_globe": { "name": "Snow globe", "deal": 2, "good": "crystal_ore",
-      "line": "There's a tiny Frostline Base in this snow globe. Shake it, and it snows on the roof." }
+      "line": "There's a tiny Frostline Base in this snow globe. Shake it, and it snows on the roof." },
+    "juggling_ball": { "name": "Juggling ball", "deal": 10, "good": "stone",
+      "line": "A juggling ball needs some weight to fly well, so this one is filled with little stones." },
+    "popcorn_box": { "name": "Box of popcorn", "deal": 8, "good": "walk_collectibles/nutrient_pack",
+      "line": "It's a box of popcorn, and it's still warm. Somebody must have hidden it here just now." },
+    "ticket_roll": { "name": "Roll of tickets", "deal": 7, "good": "walk_collectibles/seed_stock",
+      "line": "These tickets are made of paper with seeds in it. Plant one after the show, and flowers come up." },
+    "clown_nose": { "name": "Clown nose", "deal": 7, "good": "walk_collectibles/hydro_tomato",
+      "line": "It looks just like a clown nose, but it's a ripe tomato. You can still wear it for a while." },
+    "snow_cone": { "name": "Snow cone", "deal": 5, "good": "walk_collectibles/ice_shard",
+      "line": "It's a snow cone with cherry, lemon and blueberry. It's so cold here that it never melts." },
+    "magic_flowers": { "name": "Magician's flowers", "deal": 5, "good": "walk_collectibles/hydro_herb",
+      "line": "A magician can pull these flowers out of an empty hand. The leaves are real mint." },
+    "berry_stick": { "name": "Candied berries", "deal": 5, "good": "walk_collectibles/hydro_berries",
+      "line": "These are three big berries on a stick, dipped in hot sugar. It has set as hard as glass." },
+    "pretzel": { "name": "Giant pretzel", "deal": 3, "good": "walk_collectibles/ice_salt",
+      "line": "It's a soft pretzel as big as your head, with big grains of salt all over it." },
+    "costume_star": { "name": "Costume star", "deal": 3, "good": "crystal_ore",
+      "line": "This star came off somebody's costume. The blue stone in the middle is a real crystal." },
+    "merry_go_round": { "name": "Tiny merry-go-round", "deal": 2, "good": "crystal_ore",
+      "line": "It's a merry-go-round that fits in your hand. Wind it up, and three little goats go around." }
   }
 }

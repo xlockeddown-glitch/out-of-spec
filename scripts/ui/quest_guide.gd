@@ -461,8 +461,9 @@ static func suggested(farm: Node, player_id: String) -> String:
 	return ""
 
 
-## Slice 1071: a guest who is new to a farm that is further along is only led to a quest whose step
-## they can do right now. Anyone else is led as before, and so is a guest who is somewhere else.
+## Slice 1071: a guest in their first days here, on a new farm or an old one, is only led to an opening
+## quest whose step they can do right now, and not to a Long Recal that has to wait. Its steps that earn
+## credits or levels still lead. Anyone else is led as before, and so is a guest who is not on the farm.
 static func _is_for(farm: Node, player_id: String, id: String) -> bool:
 	if not FirstDays.is_newcomer(farm, player_id) or farm.place_of(player_id) != ZonePresence.FARM:
 		return true

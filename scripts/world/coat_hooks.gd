@@ -155,6 +155,10 @@ static func _ledge(k: RoundKit) -> void:
 		var top := _ledge_top(x)
 		k.box(Vector3(1.34, top + 0.1, 0.66 + 0.05 * sin(i * 2.6)), RUST.lerp(CLAY, 0.4 + 0.2 * sin(i * 1.9)), Vector3(x, top * 0.5 - 0.05, 0.35), lean, 0.2, minf(0.12, top * 0.4))
 		k.box(Vector3(1.28, 0.07, 0.58), WARM.lerp(CLAY, 0.15 + 0.15 * sin(i * 2.9)), Vector3(x, top, 0.36), lean, 0.18, 0.033)
+	# A rounded stone on the ledge, where a corner of the cave rock comes through the wall.
+	var bulge: float = FIRST_X + 9.45 * Q.tune().apart_m
+	k.ball(Vector3(0.9, 0.72, 0.56), DUSK.lerp(CLAY, 0.55), Vector3(bulge, _ledge_top(bulge) + 0.26, 0.28), lean, 16)
+	k.ball(Vector3(0.5, 0.36, 0.42), DUSK.lerp(CLAY, 0.75), Vector3(bulge - 0.48, _ledge_top(bulge) + 0.13, 0.36), lean, 14)
 	for i: int in 7:
 		var x := -5.5 + i * 1.5
 		k.ball(Vector3(0.34, 0.24, 0.28) * (0.8 + 0.3 * sin(i * 4.1)), DUSK.lerp(CLAY, 0.5), Vector3(x, 0.05, 0.72), Vector3(0, i * 40, 0), 10)

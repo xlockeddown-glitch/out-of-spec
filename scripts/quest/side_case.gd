@@ -32,6 +32,8 @@ static var KEYS: Array[String] = [
 	"gus_learns_to_wait",
 	"fifteen_swings",
 	"thank_you_bed_114",
+	"opening_night",
+	"how_many_beetles",
 	"eleven_hooks",
 ]
 static var RULES: Dictionary = {
@@ -73,6 +75,8 @@ static var RULES: Dictionary = {
 	"gus_learns_to_wait": preload("res://scripts/quest/gus_quest.gd"),
 	"fifteen_swings": preload("res://scripts/quest/fifteen_swings_quest.gd"),
 	"thank_you_bed_114": preload("res://scripts/quest/bed_114_quest.gd"),
+	"opening_night": preload("res://scripts/quest/opening_night_quest.gd"),
+	"how_many_beetles": preload("res://scripts/quest/beetle_quest.gd"),
 	"eleven_hooks": preload("res://scripts/quest/eleven_hooks_quest.gd"),
 }
 static var test_rules: Dictionary = {}

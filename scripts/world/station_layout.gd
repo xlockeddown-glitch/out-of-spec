@@ -175,6 +175,8 @@ static func site_at(id: String) -> Vector2:
 			return SticksCase.HATCH_AT
 		"circus_tank_door":
 			return CircusFront.FRONT
+		"tryout_corner":
+			return TryoutCorner.NETTIE_AT
 		"cold_bridge":
 			return BridgeCase.spot(GameState)
 		"quiet_house_door":

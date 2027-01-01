@@ -131,6 +131,8 @@ func _standing() -> Array[Vector3]:
 		keep.call(GlowQuest.AT + Vector3(1.18 + 1.25 * i, 0, -0.6 - 0.8 * i), 2.4)
 	keep.call(IceEchoQuest.flag(), float(IceEchoQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
 	keep.call(PeaLampQuest.stop(), float(PeaLampQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
+	for spot: Vector2 in FarTalks.cells(_moon()): # somebody may stand there to talk (slice 1081)
+		keep.call(Vector3(spot.x, 0, spot.y), WalkArea.REACH_M + DriftField.REACH_M + 0.1)
 	return full
 
 

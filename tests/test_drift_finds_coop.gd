@@ -1,6 +1,6 @@
 extends "res://tests/coop_farm.gd"
-## Guests grab the drifting lumps and pop the ice bubbles by the host's word: one from the farm, one of their own, one that is gone, and what
-## somebody sees who joins late.
+## Guests grab the drifting lumps, pop the ice bubbles and lift the top hats by the host's word: one from the farm, one
+## of their own, one that is gone, and what somebody sees who joins late.
 
 const HOST: String = GameState.HOST_PLAYER_ID
 
@@ -19,6 +19,10 @@ func test_a_guest_pops_the_ice_bubbles_by_the_hosts_word() -> String:
 	return _play(_visit.bind(Shuttle.OUTER_MOONS))
 
 
+func test_a_guest_lifts_the_hats_by_the_hosts_word() -> String:
+	return _play(_visit.bind(Shuttle.HULLABALOO))
+
+
 func _visit(farm: GameStateScript, guest: Node, place: String) -> String:
 	var copy: GameStateScript = guest.commands.state
 	var who: String = copy.local_player_id
@@ -29,7 +33,9 @@ func _visit(farm: GameStateScript, guest: Node, place: String) -> String:
 	var first := DriftFinds.find_id(place, 0)
 	var good: String = DriftFinds.spec(deal[0]).good
 	var stock := TradeRules.stock(farm, good)
-	var trip: Dictionary = { "moon": place, "ends_at": day + 3.0, "expedition": true }
+	var trip: Dictionary = { "moon": place, "ends_at": day + 3.0 }
+	if Shuttle.is_long_haul(place): # Hullabaloo is a day trip.
+		trip["expedition"] = true
 	# Only the guest thinks that they went.
 	copy.shuttle_trips[who] = trip.duplicate()
 	copy.player_places[who] = [place, 0]
