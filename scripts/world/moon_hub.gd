@@ -307,8 +307,9 @@ const Rail := preload("res://scripts/world/suit_rail.gd")
 const Sewing := preload("res://scripts/ui/suit_sewing.gd")
 var rail: Rail
 var patch_click: Clickable
-## On the open ground a short walk from where one arrives, out of reach of everything else that has a key.
-const WEASEL_AT := Vector3(-3.0, 0.0, 15.0)
+## On the open ground between the notice board and the shelter. The path lamps, the ice flag, the clock and the plant
+## lamps are read from REACH_M away, so it stays out of their reach, and no walk to it goes through the lamps.
+const WEASEL_AT := Vector3(1.0, 0.0, -15.0)
 var weasel: SnowWeasel
 var sewing: Sewing
 

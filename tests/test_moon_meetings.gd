@@ -460,6 +460,33 @@ func test_a_quick_second_try_dives_where_the_snow_starts() -> String:
 
 
 ## On a small screen the key is 48 pixels high or more, and nothing is cut off.
+## Nothing of theirs, holes too, is so close to somebody else's key that one could stand between the two.
+func test_their_keys_stay_clear_of_everybody_elses() -> String:
+	for kind: String in MoonMeetings.KINDS:
+		var why: String = await _on(MoonMeetings.KINDS[kind].place, func(hub: PhobosHub) -> String:
+			var animal: MoonAnimal = hub.get("weasel") if kind == "snow_weasel" else hub.get("mouse")
+			var own: Array[Clickable] = [animal.click]
+			if animal is SnowWeasel:
+				own.append_array((animal as SnowWeasel).hole_clicks)
+			var others: int = 0
+			for area: Node in hub.find_children("*", "Area3D", true, false):
+				var other := area as Clickable
+				if other == null or other in own:
+					continue
+				others += 1
+				# Side quests at a base are read from as far away as a hub's own things.
+				var far: bool = other in [hub.get("lamp_click"), hub.get("ice_click"), hub.get("clock_click"), hub.get("pea_click")]
+				var least: float = PhobosHub.REACH_M if far else animal.near_m
+				for click: Clickable in own:
+					var off := click.global_position - other.global_position
+					if Vector2(off.x, off.z).length() <= least:
+						return "%s is %.1f m from '%s'." % [click.name, Vector2(off.x, off.z).length(), other.verb]
+			return "" if others > 0 else "Nothing else is there.")
+		if why != "":
+			return why
+	return ""
+
+
 func test_the_watch_fits_small_and_large_windows() -> String:
 	return await _on(Shuttle.OWN, func(hub: OwnMoonHub) -> String:
 		var root := _tree().root
