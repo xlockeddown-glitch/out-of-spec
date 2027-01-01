@@ -185,21 +185,48 @@ func _wrong(pages: Array[Node], zoom: PhoneZoom) -> String:
 		var rect: Rect2 = place * Rect2(Vector2.ZERO, it.size)
 		var room := Rect2(Vector2.ZERO, PHONE)
 		var scroll: ScrollContainer = _scroll_of(it)
+		# The arrows move only the page they are for. Anything else has to be on the screen as it is.
+		var moves: bool = zoom._keys.visible and is_instance_valid(zoom._panel) and zoom._panel.is_ancestor_of(it)
 		if scroll != null:
 			# Up and down it can be scrolled to.
 			room = root.get_stretch_transform() * scroll.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, scroll.size)
+			if not moves and (room.position.y < -1.0 or room.end.y > PHONE.y + 1.0):
+				bad.append("the list with %s is off the screen" % called)
 			if scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
 				continue
-		elif zoom._keys.visible and is_instance_valid(zoom._panel) and zoom._panel.is_ancestor_of(it):
+		elif moves:
 			room = root.get_stretch_transform() * zoom._panel.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, zoom._panel.size)
-		if scroll != null or zoom._keys.visible:
+		if scroll != null or moves:
 			if rect.position.x < room.position.x - 1.0 or rect.end.x > room.end.x + 1.0:
 				bad.append("%s goes off the side" % called)
 		elif not room.grow(1.0).encloses(rect):
 			bad.append("%s is off the screen" % called)
 	if seen == 0:
 		return "nothing is on it"
+	var missed: String = await ends_missed(zoom)
+	if missed != "":
+		bad.append(missed)
 	return ", ".join(bad.slice(0, 4)) + (" and %d more" % (bad.size() - 4) if bad.size() > 4 else "")
+
+
+## The arrows have to show both the top and the end of the page they move. Empty when they do.
+static func ends_missed(zoom: PhoneZoom) -> String:
+	if not zoom._keys.visible:
+		return ""
+	var tree := Engine.get_main_loop() as SceneTree
+	var high: float = tree.root.get_visible_rect().size.y
+	for end: Array in [["end", zoom._down_key, 1.0], ["top", zoom._up_key, -1.0]]:
+		for press: int in 30:
+			if end[1].disabled:
+				break
+			zoom.move(end[2])
+			await tree.process_frame
+			await tree.process_frame
+		var box: Rect2 = zoom._panel.get_global_rect()
+		var past: bool = box.end.y > high + 1.0 if end[2] > 0.0 else box.position.y < -1.0
+		if past:
+			return "the arrows don't reach the %s of the page (%s of %.0f)" % [end[0], box, high]
+	return ""
 
 
 func test_pages_can_be_read_and_pressed() -> String:
@@ -234,14 +261,10 @@ func test_what_a_buyer_takes_can_be_read_and_pressed() -> String:
 
 ## An open field phone, with the keys in it and without, and the watch it leaves when it is put away.
 func test_the_field_phone_and_its_watch_can_be_read() -> String:
-	return await _on_a_phone(func(zoom: PhoneZoom) -> String:
-		var path: String = GameSettings.path
-		GameSettings.path = "user://test_phone_readable_settings.cfg"
-		DirAccess.remove_absolute(GameSettings.path)
-		GameSettings.reset()
+	return await _on_a_phone(_own_settings.bind(func(zoom: PhoneZoom) -> String:
 		var bad: PackedStringArray = []
 		for view: String in ["drive", "tasks", "comms", "no keys", "watch"]:
-			GameSettings._config().set_value("phone", "put_away", view == "watch")
+			GameSettings._config().set_value("phone", "put_away_small", view == "watch")
 			var said: String = await _with_page(func() -> void:
 				var hud: FieldPhoneHUD = HudScene.instantiate()
 				_tree().root.add_child(hud)
@@ -253,10 +276,78 @@ func test_the_field_phone_and_its_watch_can_be_read() -> String:
 					hud.set_page(page, false), _wrong.bind(zoom))
 			if said != "":
 				bad.append("%s: %s" % [view, said])
-		DirAccess.remove_absolute(GameSettings.path)
-		GameSettings.path = path
-		GameSettings.reset()
-		return "\n".join(bad))
+		return "\n".join(bad)))
+
+
+## Runs `body` with a settings file of its own, so the player's is left alone.
+func _own_settings(zoom: PhoneZoom, body: Callable) -> String:
+	var path: String = GameSettings.path
+	GameSettings.path = "user://test_phone_readable_settings.cfg"
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.reset()
+	var said: String = await body.call(zoom)
+	DirAccess.remove_absolute(GameSettings.path)
+	GameSettings.path = path
+	GameSettings.reset()
+	return said
+
+
+## The open field phone is higher than a small screen: a row below the edge is not in view.
+func test_a_row_of_the_phone_is_shown_before_it_acts() -> String:
+	return await _on_a_phone(_own_settings.bind(func(zoom: PhoneZoom) -> String:
+		GameSettings._config().set_value("phone", "put_away_small", false)
+		return await _with_page(func() -> void:
+			var hud: FieldPhoneHUD = HudScene.instantiate()
+			_tree().root.add_child(hud)
+			hud.set_page(FieldPhoneHUD.Page.TASKS, false), func(pages: Array[Node]) -> String:
+			var hud: FieldPhoneHUD = pages[0]
+			var screen := Rect2(Vector2.ZERO, _tree().root.get_visible_rect().size)
+			var low: Control = null
+			for row: Control in hud._open_quests_box.get_children():
+				var box: Rect2 = row.get_global_rect()
+				var window: Rect2 = hud._page_scroll.get_global_rect()
+				if box.end.y > screen.end.y + 4.0 and box.end.y <= window.end.y:
+					low = row
+			if low == null:
+				return "no quest row is below the edge of the screen, so nothing is tested"
+			if hud._row_in_view(low):
+				return "a row below the edge of the screen counts as in view"
+			await hud._focus_row(hud._page_scroll, low)
+			await _frames(4)
+			if not hud._row_in_view(low) or not screen.encloses(low.get_global_rect()):
+				return "the row was not brought onto the screen, it is at %s" % low.get_global_rect()
+			zoom._down = 0.0
+			await _frames(2)
+			hud._scroll_log_by(100000)
+			await _frames(4)
+			if not zoom._down_key.disabled:
+				return "scrolling to the end leaves the end of the phone below the screen"
+			hud._scroll_log_by(-200000)
+			await _frames(4)
+			return "" if zoom._up_key.disabled else "scrolling back leaves the top of the phone above the screen")))
+
+
+func test_a_large_windows_open_phone_is_put_away_on_a_small_one() -> String:
+	return await _on_a_phone(_own_settings.bind(func(_zoom: PhoneZoom) -> String:
+		_resize(LAPTOP)
+		GameSettings._config().set_value("phone", "put_away", false)
+		return await _with_page(func() -> void: _tree().root.add_child(HudScene.instantiate()), func(pages: Array[Node]) -> String:
+			var hud: FieldPhoneHUD = pages[0]
+			if hud.put_away:
+				return "the phone is put away on a large window where it was open"
+			_resize(PHONE)
+			await _frames(4)
+			if not hud.put_away or not hud.strip.visible:
+				return "the open phone covers the small window"
+			GameSettings.toggle_phone()
+			if hud.put_away:
+				return "the player can't open it on a small window"
+			GameSettings.toggle_phone()
+			_resize(LAPTOP)
+			await _frames(4)
+			var said: String = "the large window lost its choice" if hud.put_away else ""
+			_resize(PHONE)
+			return said)))
 
 
 class Sheet extends Control:
@@ -326,3 +417,25 @@ func test_the_watch_is_its_own_size_again_on_a_larger_window() -> String:
 				return "on a larger window the watch is %s times its size with letters of %d" % [watch.scale, words.get_theme_font_size(&"font_size")]
 			_resize(PHONE)
 			return ""))
+
+
+func test_the_phone_keeps_its_place_while_a_page_is_over_it() -> String:
+	return await _on_a_phone(func(zoom: PhoneZoom) -> String:
+		return await _with_page(func() -> void:
+			var phone := Sheet.new(460, PhoneZoom.GROUP)
+			phone.panel.custom_minimum_size.y = 900
+			_tree().root.add_child(phone), func(pages: Array[Node]) -> String:
+			zoom.move(1.0)
+			await _frames(2)
+			var down: float = zoom._down
+			if down <= 0.0:
+				return "the phone did not move"
+			var page := Sheet.new(900, QuestsUI.MODAL_GROUP)
+			_tree().root.add_child(page)
+			await _frames(4)
+			var over: Control = zoom._panel
+			page.free()
+			await _frames(4)
+			if over == (pages[0] as Sheet).panel or zoom._panel != (pages[0] as Sheet).panel:
+				return "the page never came over the phone, or never left"
+			return "" if is_equal_approx(zoom._down, down) else "the phone was %.0f down and is %.0f now" % [down, zoom._down]))

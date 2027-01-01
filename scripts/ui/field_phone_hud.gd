@@ -568,6 +568,12 @@ func _switch(animate: bool = true) -> void:
 		_slide.tween_method(_slide_by, 22.0, 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
+## A small window and a large one each keep their own choice.
+func _switch_for_the_window() -> void:
+	if put_away != GameSettings.put_away():
+		_switch(false)
+
+
 # Keep the original insets while the glass settles to its new minimum size.
 func _slide_by(px: float) -> void:
 	position.x += px - offset_left
@@ -751,12 +757,18 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 
 ## The one rule for every key that acts on a row, a shortcut or the focused one: the whole row is
 ## inside the page window, or fills it when the row is the taller one. What does not scroll is in view.
+## On a small window the phone is higher than the screen, so the row has to be on the screen too.
 func _row_in_view(row: Control) -> bool:
 	if not row.is_visible_in_tree():
 		return false
-	if not _page_scroll.is_ancestor_of(row):
+	var scrolls: bool = _page_scroll.is_ancestor_of(row)
+	if not scrolls and not PhoneZoom.is_small():
 		return true
-	var window: Rect2 = _page_scroll.get_global_rect()
+	var window: Rect2 = _page_scroll.get_global_rect() if scrolls else get_viewport_rect()
+	if PhoneZoom.is_small():
+		window = window.intersection(get_viewport_rect())
+		if not window.has_area():
+			return false
 	var box: Rect2 = row.get_global_rect()
 	var seen: float = minf(box.end.y, window.end.y) - maxf(box.position.y, window.position.y)
 	return seen >= minf(box.size.y, window.size.y) - 2.0
@@ -767,6 +779,7 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 	await get_tree().process_frame
 	if is_instance_valid(row) and row.is_visible_in_tree():
 		scroll.ensure_control_visible(row)
+		PhoneZoom.bring(row)
 
 
 func _process(delta: float) -> void:
@@ -839,6 +852,7 @@ func _ready() -> void:
 	add_to_group(PHONE_GROUP)
 	_keep_width()
 	get_viewport().size_changed.connect(_keep_width)
+	get_viewport().size_changed.connect(_switch_for_the_window)
 	# On a small window an open phone is made larger all the time, and not only while the keys are in it.
 	add_to_group(PhoneZoom.GROUP)
 	set_meta(PhoneZoom.AT_RIGHT, true)
@@ -1968,6 +1982,7 @@ func _take_first_stop() -> void:
 func _show_stop(stop: Control) -> void:
 	if _page_scroll.is_ancestor_of(stop):
 		_page_scroll.ensure_control_visible(stop)
+	PhoneZoom.bring(stop)
 
 
 ## The phone's own key that has the focus, if any.
@@ -2971,6 +2986,7 @@ func _log_page_step() -> int:
 func _scroll_log_by(pixels: int) -> void:
 	var before: int = _log_scroll.scroll_vertical
 	_log_scroll.scroll_vertical = clampi(before + pixels, 0, _log_scroll_limit())
+	PhoneZoom.push(_log_scroll, before + pixels - _log_scroll.scroll_vertical)
 	# _restore_place puts the reader back from _place_kept once the new entry has its
 	# height. A key or the stick in that window has to live in the kept value, or the
 	# restore wipes it and the page jumps.
