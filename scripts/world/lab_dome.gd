@@ -11,7 +11,6 @@ const DOOR := Vector2(25.1, 14.0)
 const CENTER := Vector2(19.77, 8.67)
 ## How far its solid part reaches. The glass is drawn a hand inside it.
 const R: float = 6.35
-const TOP_M: float = 9.9
 ## The porch in front of the round part: its middle, half size and turn on the ground.
 const PORCH_AT := Vector2(24.365, 13.081)
 const PORCH_HALF := Vector2(2.21, 1.17)
