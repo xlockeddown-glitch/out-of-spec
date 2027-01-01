@@ -9744,7 +9744,9 @@ func call_recovery_flight(player_id: String = "") -> String:
 		add_credits(-int(cost["charged"]))
 	row["ends_at"] = landing
 	shuttle_trips_changed.emit()
-	var line: String = Shuttle.text("recovery_booked_text") % [Shuttle.haul_name(place), SP811.integer(int(cost["charged"])), SP811.integer(floori(landing) + 1), Shuttle.clock_text(landing)]
+	var told: Array = [Shuttle.haul_name(place), SP811.integer(int(cost["charged"])), SP811.integer(floori(landing) + 1), Shuttle.clock_text(landing)]
+	var line: String = Shuttle.text("recovery_booked_text") % told if _plays_alone(id) \
+			else Shuttle.text("recovery_named_text") % ([CoopUI.player_name(id, self)] + told)
 	if int(cost["waived"]) > 0:
 		line += " " + Shuttle.text("recovery_waived_text") % [SP811.integer(int(cost["charged"])), SP811.integer(int(cost["waived"]))]
 	post_phone(line)
@@ -9880,8 +9882,14 @@ func _return_traveller(player_id: String, line: String, completed: bool = false)
 		audit_held_day = -GameClock.get_day_index()
 		oirm_changed.emit()
 	shuttle_trips_changed.emit()
-	var named: String = _place_word(moon)
-	post_phone(line % named if "%s" in line else line)
+	if line != "":  # "" when the caller has more to say
+		var named: String = _place_word(moon)
+		post_phone(line % named if _plays_alone(player_id) else Shuttle.text("home_named_text") % [CoopUI.player_name(player_id, self), named])
+
+
+## Whether a line about `player_id` may say "you": everybody reads the phone, and to a friend that is wrong.
+func _plays_alone(player_id: String) -> bool:
+	return player_id == local_player_id and CoopSession.players.size() <= 1
 
 
 ## What a line calls the place a trip went to: the farm's own moon goes by the name it was given.
@@ -13637,7 +13645,10 @@ func _expedition_recall(ids: Array[String]) -> void:
 			var fee: int = int(TunnelRecall.cost(credits, 0)["credits"])
 			if fee > 0:
 				add_credits(-fee)
-			_return_traveller(id, Shuttle.text("expedition_flown_text") % [Shuttle.moon_name(moon), SP811.integer(fee)])
+			_return_traveller(id, "")
+			var flown: Array = [Shuttle.moon_name(moon), SP811.integer(fee)]
+			post_phone(Shuttle.text("expedition_flown_text") % flown if _plays_alone(id) \
+					else Shuttle.text("expedition_flown_named") % ([CoopUI.player_name(id, self)] + flown))
 		to_bed.append(id)
 	for id: String in to_bed:
 		_beds().recall_to_bed(id)
@@ -17807,7 +17818,9 @@ func buy_heater(player_id: String = "") -> String:
 		_cold_kept.erase(who)
 		_air_stay.erase(who)
 		ice_changed.emit()
-		post_phone(Shuttle.text("moon_heater_bought") % SP811.integer(IceDepth.HEATER_COST_CREDITS))
+		var price: String = SP811.integer(IceDepth.HEATER_COST_CREDITS)
+		post_phone(Shuttle.text("moon_heater_bought") % price if _plays_alone(who) \
+				else Shuttle.text("moon_heater_named") % [CoopUI.player_name(who, self), price])
 		return ""
 	var at: Variant = tunnel_actor(who)
 	var near: bool = rover_zone == IceDepth.ZONE and rover_depth == 0 and at != null and IceDepth.near_crate(at)
@@ -24652,7 +24665,9 @@ func buy_zone_gear(gear_id: String, player_id: String = "") -> String:
 	entry["gear"] = owned
 	player_loadouts[who] = entry
 	loadouts_changed.emit()
-	post_phone(Shuttle.text("belt_gear_bought") % [BeltHazards.gear_name(gear_id), SP811.integer(cost)])
+	var bought: Array = [BeltHazards.gear_name(gear_id), SP811.integer(cost)]
+	post_phone(Shuttle.text("belt_gear_bought") % bought if _plays_alone(who) \
+			else Shuttle.text("belt_gear_named") % ([CoopUI.player_name(who, self)] + bought))
 	return ""
 
 

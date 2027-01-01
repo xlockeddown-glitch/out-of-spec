@@ -24,6 +24,7 @@ static var KEYS: Array[String] = [
 	"nana_was_not_speeding",
 	"the_tank_that_wasnt_leaking",
 	"the_soup_is_never_hot",
+	"six_minutes_for_the_mail",
 	"wendells_ruler",
 	"bird_in_the_wall",
 	"twenty_bricks",
@@ -44,6 +45,7 @@ static var KEYS: Array[String] = [
 	"how_fast_is_the_river",
 	"eleven_hooks",
 	"one_button_for_everything",
+	"green_hats",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -76,6 +78,7 @@ static var RULES: Dictionary = {
 	"nana_was_not_speeding": preload("res://scripts/quest/speeding_quest.gd"),
 	"the_tank_that_wasnt_leaking": preload("res://scripts/quest/tank_quest.gd"),
 	"the_soup_is_never_hot": preload("res://scripts/quest/silver_bowl_quest.gd"),
+	"six_minutes_for_the_mail": preload("res://scripts/quest/mail_drop_quest.gd"),
 	"wendells_ruler": preload("res://scripts/quest/ruler_quest.gd"),
 	"bird_in_the_wall": preload("res://scripts/quest/bird_wall_quest.gd"),
 	"twenty_bricks": preload("res://scripts/quest/brick_row_quest.gd"),
@@ -96,6 +99,7 @@ static var RULES: Dictionary = {
 	"how_fast_is_the_river": preload("res://scripts/quest/river_speed_quest.gd"),
 	"eleven_hooks": preload("res://scripts/quest/eleven_hooks_quest.gd"),
 	"one_button_for_everything": preload("res://scripts/quest/button_quest.gd"),
+	"green_hats": preload("res://scripts/quest/green_hats_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

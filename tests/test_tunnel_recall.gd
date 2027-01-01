@@ -173,7 +173,9 @@ func test_only_a_walk_room_below_gets_the_local_recall() -> String:
 	var origin: String = ZoneDepth.arrive_from
 	CoopScenes.scene_at = func() -> String: return WalkAreaScene.SCENE_PATH
 	var problems: Array[String] = []
-	for room: String in [ColonyRuin.ID, MineCrawl.ID]:
+	# The brick town and its tower top are rooms behind a crawl, and the lift car has no hatch.
+	var below: Array[String] = [MineCrawl.ID, Hairbreadth.ID, TowerTop.ID, ElevatorRooms.CAR_ID]
+	for room: String in [ColonyRuin.ID, CircusTank.ID] + below:
 		var gs: GameStateScript = _state(500, 0)
 		gs.rover_zone = MineDepth.ZONE
 		gs.recall_beds = _NoBeds.new()
@@ -186,11 +188,11 @@ func test_only_a_walk_room_below_gets_the_local_recall() -> String:
 				return "")
 			if problem != "":
 				problems.append(problem)
-		if room == MineCrawl.ID:
+		if room in below:
 			if _warnings(gs) != 1 or gs.credits != 450 or gs.recall_beds.put_to_bed != [gs.local_player_id] or ZoneDepth.arrive_pending:
-				problems.append("In the mine, warn once and carry the player home for 50 CR.")
+				problems.append("In %s, warn once and carry the player home for 50 CR." % room)
 		elif _warnings(gs) != 0 or gs.credits != 500 or not gs.recall_beds.put_to_bed.is_empty() or not ZoneDepth.arrive_pending:
-			problems.append("Leave the farm room alone.")
+			problems.append("Leave %s on the farm alone." % room)
 		gs.free()
 	CoopScenes.scene_at = scene
 	WalkAreaScene.area_id = area

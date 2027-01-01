@@ -29,6 +29,8 @@ var _take: Button
 var _options: Array[Dictionary] = []
 var _option := 0
 var _displayed := ""
+## A gem is in the window, so the line under it says how to turn it.
+var _shows_gem := false
 
 
 static func open_for(from: Node) -> bool:
@@ -176,7 +178,15 @@ func _update() -> void:
 		_fallback().grab_focus()
 	_message.text = _said if _said != "" else reason
 	_message.visible = _message.text != "" or _busy
-	_calibrated.text = "Choose a cushion to see which gem goes there." if shown.is_empty() else "Drag the gem or use the right stick to turn it. With the gem selected, use the left and right arrows."
+	_shows_gem = not shown.is_empty()
+	_calibrated.text = turn_words() if _shows_gem else "Choose a cushion to see which gem goes there."
+
+
+## How to turn the gem shown, for the device in use.
+static func turn_words() -> String:
+	if Controls.shown_pad():
+		return "Turn the gem with the right stick."
+	return "Drag the gem to turn it. With the gem selected, use the left and right arrows."
 
 
 func _put_in() -> void:
@@ -243,3 +253,5 @@ func _process(delta: float) -> void:
 		close()
 	elif not _closing:
 		_run(delta)
+		if _shows_gem:
+			_calibrated.text = turn_words()  # The player may change device with the page open.

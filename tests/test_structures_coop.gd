@@ -493,3 +493,33 @@ func _mast_refusal(commands: Node, guest: String, cell: Vector2i, kind: String, 
 	if preview != "Keep the kite mast clear." or host != preview:
 		return "Seed %d, %s at %s: preview '%s', host '%s'." % [farm.world_seed, kind, cell, preview, host]
 	return ""
+
+
+## A controller has no Shift: the actions menu's REPAIR STRUCTURE row must send a repair, never a
+## take-down, and it is what the build line names on a pad.
+func test_the_menu_s_repair_row_repairs_and_takes_nothing_down() -> String:
+	if not ActionsMenuUI.ENTRIES.any(func(entry: Dictionary) -> bool: return entry["action"] == &"build_repair" and entry["label"] == "REPAIR STRUCTURE"):
+		return "The actions menu needs a REPAIR STRUCTURE row."
+	var farm := BuildTests.BuildMoveFarm.new()
+	var saved := GameState.structures.duplicate(true)
+	var was_guest := FarmCommands.guest
+	var remote := FarmCommands.remote
+	var sent: Array[StringName] = []
+	GameState.structures.clear()
+	GameState.structures[farm._build_cell()] = { "kind": "shed", "rot": 0 }
+	FarmCommands.guest = true
+	FarmCommands.remote = func(action: StringName, _args: Array) -> String:
+		sent.append(action)
+		return ""
+	var pick := InputEventAction.new()
+	pick.action = &"build_repair"
+	pick.pressed = true
+	var heard: bool = farm._build_pressed(pick)
+	await farm._build_remove_or_repair(pick)
+	FarmCommands.remote = remote
+	FarmCommands.guest = was_guest
+	GameState.structures = saved
+	farm.free()
+	if not heard:
+		return "Build mode does not hear the menu's repair."
+	return "" if sent.size() == 1 and sent[0] == &"repair_structure" else "It sent %s." % [sent]

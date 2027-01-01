@@ -262,11 +262,16 @@ func _process(delta: float) -> void:
 		_scroll.scroll_vertical += roundi(axis * SPEED * delta)
 
 
+var _stick_push := Controls.Stick.new()
+
+
 ## Every key and pad press stays on the page.
 func _input(event: InputEvent) -> void:
 	if not Controls.panel_input(event):
 		return
 	get_viewport().set_input_as_handled()
+	if _stick_push.repeat(event):
+		return
 	if _closing:
 		return
 	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"ui_accept"):

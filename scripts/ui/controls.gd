@@ -79,6 +79,39 @@ static func panel_input(event: InputEvent) -> bool:
 	return not for_notes(event) and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction)
 
 
+## A stick sends many events for one push, and each one past the dead zone counts as
+## a new press. A page keeps one of these and shows it every event it takes:
+##	if _stick_push.repeat(event):
+##		return
+## Not part of panel_input(): a page with its own count needs every event.
+class Stick:
+	## Which way each left stick axis is held, by device and axis.
+	var _held: Dictionary[int, int] = {}
+
+	## A stick already held when the page opens is not a new push.
+	func _init() -> void:
+		for device: int in Pads.connected():
+			for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+				var value: float = Pads.axis_value(device, axis)
+				if absf(value) >= DialUI.STICK_REST:
+					_held[device * 16 + axis] = int(signf(value))
+
+	## True for a left stick event that is not the start of a push.
+	func repeat(event: InputEvent) -> bool:
+		var motion := event as InputEventJoypadMotion
+		if motion == null or (motion.axis != JOY_AXIS_LEFT_X and motion.axis != JOY_AXIS_LEFT_Y):
+			return false
+		var key: int = motion.device * 16 + motion.axis
+		if absf(motion.axis_value) < DialUI.STICK_REST:
+			_held.erase(key)
+			return true
+		var way: int = int(signf(motion.axis_value))
+		if absf(motion.axis_value) < DialUI.STICK_PUSH or _held.get(key, 0) == way:
+			return true
+		_held[key] = way
+		return false
+
+
 static func pad_connected() -> bool:
 	return pad_present_override or not Pads.connected().is_empty()
 

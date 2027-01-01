@@ -725,6 +725,13 @@ func test_camp_quests_stay_at_camp() -> String:
 	return ""
 
 
+func test_the_green_hats_stay_at_the_polar_caps() -> String:
+	for step: String in GreenHatsQuest.new().stages():
+		if QuestGuide.place_of(GreenHatsQuest.ID, step) != "polar_pad":
+			return "Lost the hats at " + step
+	return ""
+
+
 func test_the_coat_hooks_stay_in_the_lava_tubes() -> String:
 	for step: String in ["asked", "slid", "middle", "level", "hung"]:
 		if QuestGuide.place_of(ElevenHooksQuest.ID, step) != "tunnel_pad":
@@ -736,6 +743,13 @@ func test_the_tank_stays_at_camp() -> String:
 	for step: String in ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
 		if QuestGuide.place_of("the_tank_that_wasnt_leaking", step) != "laundry_pod":
 			return "Lost the camp at " + step
+	return ""
+
+
+func test_every_mail_step_leads_to_philippa() -> String:
+	for step: String in MailDropQuest.STAGES:
+		if QuestGuide.place_of(MailDropQuest.ID, step) != "quiet_house_door":
+			return "Missing the way to Philippa for " + step
 	return ""
 
 

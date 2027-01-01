@@ -183,6 +183,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Gerald Goes Underground | Posy | A pea seedling grows under a lamp in the Olympus tunnel. Its tag reads Geraldine, Gerald the Second or Not Gerald. |
 | Sorry, Bolt | Ferro | The swing at the Olympus caves entrance keeps a painted plank, an old tractor seat or a round bucket seat. |
 | Which Winter | Philippa | Winifred's patched mailbag hangs as a letter box by the polar core rack. A flag marks the winter it fell. |
+| Six Minutes for the Mail | Philippa | Bertram laid a ring of stones beside the Quiet House. Winifred drops the mail into it every third day. |
 | Warm for Six Hours | Fizz | The ice crew hangs the gloves on a snowy peg rail by the drill hut. Fizz puts the line you chose on his new box. |
 | How Thick Is the Ice? | Pim | His map by the red flag at Frostline Base shows the thickness, a fish with lunch or a waving robot. |
 | A Lamp for One Pea | Posy | Two peas from one packet grow under pink lamps at Frostline Base. The small one's pot says Dot, Clover or Sunday. |
@@ -193,6 +194,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Posy Waved at a Cloud | Posy | The cloud was the rest of the parachute, 21 m wide. Her 7 cm mitten, 60 cm from her eye, just covered it, so it was 180 m away. Bram had put it over a rover, and he brings sheets 1 to 113 back, or 4 to 113 if he may keep three. They are all sewn with the same blue thread. |
 | Room for Everyone | Tamsin | Six of the sheets make a blanket of 4.8 by 3.6 m. Its pegs had the right sides, but the corners weren't square until both tapes from corner to corner read 6 m. Steward Quade sewed the parachute at night with the blue thread for her socks. She was one sheet short and took number 114 off Tamsin's own bed. |
 | Eleven Hooks for Eleven Coats | Ilse Varga | Eleven coat hooks hang level over the sloping ledge in the Lava Tubes hub, with names, rocks or painted animals above them. Brine stands equally high at both ends of a hose, and an 8 cm bubble of air in it makes the end above the air stand 8 cm too high. The pupils' coats hang there on the days the class is in the crawlspace. |
+| Noor and the Nine Green Hats | Noor Haddad | Noor's nine green hats are made of three wools. Two of the wools match under her lamp in the buried drill hut, and another two match in daylight, so a note about a match has to say which light it was seen in. Some of each wool stays on her two shelves, with a card by the roof window that says to look there first. The nine hats stand on top of Fizz's poster wall in Ta-Dah, in the sets the player picked. |
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 | Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
 | Juniper's Bird in the Wall | Juniper | A drip in the big pipe lands on a peach tin in B Shift. It has a name tag, and it chirps every evening while the fan is off. |
