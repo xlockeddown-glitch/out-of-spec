@@ -1,6 +1,7 @@
 class_name BreakfastCase
 extends RefCounted
-## Breakfast at Sunset (slice 472). Both records are already in the galley log.
+## Breakfast at Sunset (slice 472). The player catches both of the relay's signals, sets the spare to the
+## relay's count, and then says which of its two faults moved breakfast (slice 1235).
 ## Only the last completed step needs saving. A guest never supplies a reading.
 
 const TABLE: StringName = &"breakfast_at_sunset"
@@ -36,39 +37,66 @@ static func gain() -> float:
 
 
 static func reading(index: int) -> String:
-	var row: Dictionary = readings()[index]
-	return line("first" if index == 0 else "next") % [SP811.number(row.relay_s, 0), SP811.number(row.spare_s, 0)]
+	return line("first" if index == 0 else "next") % SP811.number(readings()[index].spare_s, 0)
+
+
+## Two players share the numbers: Pim has the spare's count and Ballast's screen has the relay's. Alone,
+## Ballast calls it over.
+static func shares(farm: Node) -> bool:
+	return farm.breakfast_stage == "read_two" and farm.players_present().size() > 1
+
+
+static func relay_words(farm: Node) -> String:
+	return line("relay_friend") if shares(farm) else line("relay_alone") % SP811.number(elapsed("relay_s"), 0)
+
+
+static func relay_call() -> String:
+	return line("relay_call") % SP811.number(elapsed("relay_s"), 0)
+
+
+## One of the page's jobs for HandWork: catch the signal, turn the day ring, slow the rate.
+static func job(id: String) -> Dictionary:
+	var row: Dictionary = DataManager.get_value(TABLE, "jobs/" + id, {})
+	var middle: float = { "day": shortfall(), "rate": gain() }.get(id, row.get("middle", 0.0))
+	return { "id": id, "read": id, "kind": row.kind, "top": row.top, "rate": row.rate, "from": middle - row.give,
+		"to": middle + row.give, "key": line(id + "_do"), "off_key": line(id + "_tap"), "low": line(id + "_low"), "high": line(id + "_high") }
+
+
+## The day's shortfall in minutes and seconds.
+static func _day_gap() -> Array:
+	return [SP811.number(floorf(shortfall() / 60.0), 0), SP811.number(fmod(shortfall(), 60.0), 0)]
+
+
+static func turned(which: String) -> String:
+	return line("day_done") % _day_gap() if which == "day" else line("rate_done") % SP811.number(gain(), 0)
+
+
+static func question() -> String:
+	return line("question") % SP811.number(number("wrong_hours"), 0)
+
+
+static func choice(which: String) -> String:
+	return line("pick_day") % _day_gap() if which == "day" else line("pick_rate") % SP811.number(gain(), 0)
+
+
+## What an answer sends: how far off the fault that moved breakfast was, then the other one.
+static func pair(which: String) -> Array:
+	return [shortfall(), gain()] if which == "day" else [gain(), shortfall()]
 
 
 static func verdict() -> String:
-	var short_s := shortfall()
-	return line("solved") % [SP811.number(short_s, 0), SP811.number(floorf(short_s / 60.0), 0),
-		SP811.number(fmod(short_s, 60.0), 0), SP811.number(gain(), 0), SP811.number(gain() / elapsed("relay_s") * 1e6, 0)]
+	return line("solved") % (_day_gap() + [SP811.number(gain(), 0)])
 
 
-static func _shown(value: float) -> String:
-	return SP811.number(value, 0 if value == roundf(value) else 1)
+## The crew eats outside every morning from the day after the clock was put right.
+static func served(farm: Node) -> bool:
+	var done := int(farm.quest_state.get(QUEST_ID, {}).get("done", -1))
+	var hours: Array = DataManager.get_value(TABLE, "breakfast_hours", [6, 10])
+	return done >= 0 and GameClock.get_day_index() > done and GameClock.get_hour() >= hours[0] and GameClock.get_hour() < hours[1]
 
 
-## Empty for a correct pair. Compare each difference with the reference, never
-## with a rounded rate in parts per million.
-static func hint(short_s: float, gain_s: float) -> String:
-	var day_gap := shortfall()
-	var fast := gain()
-	var day_tol := number("short_tolerance_s")
-	var rate_tol := number("gain_tolerance_s")
-	if short_s < 0.0 or gain_s < 0.0:
-		return line("negative") % _shown(short_s if short_s < 0.0 else gain_s)
-	if absf(short_s - fast) <= rate_tol and absf(gain_s - day_gap) <= day_tol:
-		return line("swapped") % [_shown(short_s), _shown(gain_s)]
-	for value: float in [short_s, gain_s]:
-		if absf(value - day_gap - fast) <= day_tol:
-			return line("mixed") % _shown(value)
-	if absf(short_s - day_gap) > day_tol:
-		return line("miss_short") % _shown(short_s)
-	if absf(gain_s - fast) > rate_tol:
-		return line("miss_gain") % _shown(gain_s)
-	return ""
+static func sit_down() -> String:
+	return line("served")
 
 
 static func open(farm: Node) -> bool:
@@ -133,17 +161,16 @@ static func read_signal(farm: Node, stage: String, who: String) -> Dictionary:
 
 static func answer(farm: Node, short_s: float, gain_s: float, who: String) -> Dictionary:
 	var why := _guard(farm, who, KEEPER, "read_two")
-	if why == "" and (not is_finite(short_s) or not is_finite(gain_s) or maxf(absf(short_s), absf(gain_s)) > elapsed("spare_s")):
+	if why == "" and [short_s, gain_s] not in [pair("day"), pair("rate")]:
 		why = line("invalid")
 	if why != "":
 		return { "ok": false, "line": why }
-	var miss := hint(short_s, gain_s)
-	if miss != "":
+	if [short_s, gain_s] != pair("day"):
 		var cost := number("wrong_hours") / GameClock.HOURS_PER_DAY
 		if GameClock.waits_within(cost):
 			return { "ok": false, "line": GameState.NO_TIME_TONIGHT }
 		GameClock.advance(cost)
-		return { "ok": true, "line": miss }
+		return { "ok": true, "line": line("wrong") % [SP811.number(gain(), 0), SP811.number(gain() * 30.0 / 60.0, 0)] }
 	_step(farm, "solved")
 	return { "ok": true, "line": verdict() }
 

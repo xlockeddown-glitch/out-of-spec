@@ -45,6 +45,7 @@
     "window_ms": 2500,
     "things": [{"what": "a crate of brochures", "look": "crate", "left": 5, "right": 4}, {"what": "a sack of flour", "look": "sack", "left": 3, "right": 5}, {"what": "a barrel of fizzy water", "look": "barrel", "left": 9, "right": 8}, {"what": "a box of spare hats", "look": "crate", "left": 2, "right": 1.5}, {"what": "a sack of laundry", "look": "sack", "left": 2.5, "right": 3.5}]
   },
+  "south_lot": {"ditch_cm": [150, 160], "rest_cm": 20, "planks_cm": [240, 220], "cm_per_s": 35},
   "mail_drop": {
     "_note": "Slice 1198 [PLACEHOLDER]. Winifred's two passes over the ring, the height she lets go from and how far off still counts as in the ring.",
     "slow_m_s": 10.0,
@@ -56,7 +57,25 @@
   },
   "quests": {
     "west_lot": {"title": "West of the Plot", "return": "Take the parcel to the west mailbox."},
-    "south_lot": {"title": "Room by the Market", "return": "Take the parcel to the south mailbox."},
+    "south_lot": {
+      "title": "Room by the Market", "return": "Take the parcel to the south mailbox.",
+      "start": "Ready to help with the ditch?",
+      "ditch": "BRAM (radio): I checked these pegs twice, so they're fine. But my cart can't get over the ditch. How wide is it?",
+      "hold": "Hold the tape on the far side",
+      "holding": "You hold the end of the tape on the far side. Your friend can read the number.",
+      "held": "Your friend holds the end of the tape on the far side.",
+      "read": "Read the tape",
+      "peg": "Hook the tape on a peg and read it",
+      "peg_self": "Hook it on a peg and read it yourself",
+      "width": "The ditch is {cm} cm wide. Bram wants {rest} cm of plank on the ground at each side.",
+      "long": "The first plank is {cm} cm long. The marks count from its front end.",
+      "short": "The first plank is down. The second one is only {cm} cm long.",
+      "push": "Hold to push the plank over",
+      "push_off": "Push the plank over",
+      "low": "The front end isn't far enough across yet. Keep pushing.",
+      "high": "The back end slips into the ditch. You pull the plank back out.",
+      "done": "You wave to Bram, and the cart rolls over both planks without a wobble."
+    },
     "east_lot": {"title": "An Open Door", "return": "Take the parcel to the east mailbox."},
     "far_south_lot": {"title": "Room for Everyone", "return": "Take the parcel to the far south mailbox."},
     "soup_for_two": {

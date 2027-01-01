@@ -6,6 +6,16 @@ const CHANGED := "Someone already answered. Check the mailbox again."
 const DOOR_HINT := "Lift the low side by exactly the gap. Match the two numbers."
 const LAMP_HINT := "Find the gap between each bulb and the target. A gap of 2 lm or less works."
 const BAND := 2
+## The south lot has a ditch to cross. What is done there: a friend holds the end of the tape, somebody reads it,
+## or one player hooks it on a peg and reads it alone. Then the long plank and the short one.
+const SOUTH := "south_lot"
+const HELD := 4
+const READ := 5
+const PEG := 6
+const LONG := 7
+const SHORT := 8
+const MEASURED := 1 << READ | 1 << PEG
+const DITCH := 1 << HELD | MEASURED | 1 << LONG | 1 << SHORT
 var id: String
 
 func stages() -> Array[String]:
@@ -17,6 +27,9 @@ func picks(_stage: String) -> Array[String]:
 	return names
 
 func valid(row: Dictionary) -> bool:
+	if id == SOUTH:  # A save from before the ditch keeps its pegs. Both may stand in one row.
+		if row.stage == "picked" and row.found: return false
+		row = row.merged({"found": int(row.found) & ~DITCH}, true)
 	if row.pick == "" or int(row.found) & ~14 or row.found == 14:
 		return false
 	if row.wait_until < 1 or row.wait_until != floorf(row.wait_until):
@@ -90,9 +103,53 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	if act == "step":
 		if stage == "picked": return "" if actions(row.pick).has(arg) else CHANGED
 		if (stage == "level" and arg == "talk") or (stage == "carrying" and arg == "serve"): return ""
+	if id == SOUTH:
+		return "" if act == "read" and stage == "pegs" and _ready_for(farm, row, who, arg) else no
 	if act == "answer" and stage == "pegs" and arg in [1.0, 2.0, 3.0]:
 		return hint() if row.found & (1 << int(arg)) else ""
 	return no
+
+## Whoever holds the far end of the tape can't read it. A friend who walks off never stops the work.
+func _ready_for(farm: Node, row: Dictionary, who: String, thing: int) -> bool:
+	match thing:
+		HELD: return not row.found & MEASURED
+		READ: return row.found & 1 << HELD and row.by != who
+		PEG: return farm.players_present().size() < 2 or (row.found & 1 << HELD and row.by == who)
+		LONG: return row.found & MEASURED
+		SHORT: return row.found & 1 << LONG
+	return false
+
+static func ditch_cm(farm: Node) -> int:
+	var range_cm: Array = DataManager.get_value(&"side_quests", "south_lot/ditch_cm")
+	return SideCase.seeded(farm, SOUTH, 0).randi_range(range_cm[0], range_cm[1])
+
+func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
+	if thing == SHORT: row.stage = "level"
+	return {"row": row, "line": line("done") if thing == SHORT else ""}
+
+func _ditch(page: Dictionary, row: Dictionary) -> void:
+	var tune: Dictionary = DataManager.get_value(&"side_quests", SOUTH)
+	page.action = &"side_read"
+	page.choices = {}
+	if row.found & MEASURED:
+		var second: bool = row.found & 1 << LONG
+		var cm: float = tune.planks_cm[1 if second else 0]
+		var wide := ditch_cm(GameState)
+		page.lines.append(line("width").format({"cm": wide, "rest": int(tune.rest_cm)}))
+		page.lines.append(line("short" if second else "long").format({"cm": int(cm)}))
+		page.bench = {"id": "plank%d" % cm, "kind": "hold", "art": HandPictures.plank.bind(cm), "key": line("push"), "off_key": line("push_off"),
+			"low": line("low"), "high": line("high"), "from": wide + tune.rest_cm, "to": cm - tune.rest_cm, "top": cm,
+			"rate": tune.cm_per_s / cm, "read": SHORT if second else LONG}
+	elif not row.found & 1 << HELD:
+		page.lines.append(line("ditch"))
+		if GameState.players_present().size() < 2: page.choices[PEG] = line("peg")
+		else: page.choices[HELD] = line("hold")
+	elif row.by == GameState.local_player_id:
+		page.lines.append(line("holding"))
+		page.choices[PEG] = line("peg_self")
+	else:
+		page.lines.append(line("held"))
+		page.choices[READ] = line("read")
 
 func choose(_farm: Node, row: Dictionary, _pick: String) -> Dictionary:
 	row.stage = "picked"
@@ -149,9 +206,12 @@ func card(row: Dictionary, away: bool) -> Dictionary:
 	match row.stage:
 		"picked":
 			lines.append(person.letter)
-			lines.append(lot.job + "?" if lot.has("job") else "Ready to level the ground?")
+			lines.append(lot.job + "?" if lot.has("job") else line("start") if id == SOUTH else "Ready to level the ground?")
 			page.choices = actions(row.pick)
 		"pegs":
+			if id == SOUTH:
+				_ditch(page, row)
+				return page
 			var marks := readings(GameState)
 			if lot.has("job"):
 				page.title = lot.job

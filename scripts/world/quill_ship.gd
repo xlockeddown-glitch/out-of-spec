@@ -17,6 +17,9 @@ const CREW_SIZES := {
 	"pim": Vector3(0.7, 1.35, 0.7),
 	"ballast": Vector3(1.1, 1.2, 1.1),
 }
+## The breakfast table between Ondine and Ballast. [PLACEHOLDER]
+const TABLE_AT := Vector2(-1.3, 4.1)
+const TABLE_SIZE := Vector3(2.2, 0.62, 0.9)
 const TAG_OVER_M: float = 0.35  ## Pim's and Ballast's names, over their heads. [PLACEHOLDER]
 const HULL := Color("#f1e3c4")
 const HULL_SHADE := Color("#cdb891")
@@ -44,6 +47,7 @@ var _crew: Array[Dictionary] = []  # The modelled bodies of Pim and Ballast: { u
 var _time: float = 0.0
 var _away: Node3D
 var _pim: Node3D
+var _table: Node3D  # Breakfast, out in the morning sun once the clock is right (slice 1235).
 var _sign: Label3D
 var _site: Node3D  # Shown once the quest is asked for.
 var _settling: int = SETTLE_FRAMES
@@ -125,9 +129,32 @@ static func build() -> QuillShip:
 	MaybeYardProps.drum(root._away, Vector3.UP * 0.55, 0.065, 1.1, BRASS)
 	MaybeYardProps.box(root._away, Vector3.UP * 1.1, Vector3(1.6, 0.53, 0.1), PAPER)
 	MaybeYardProps.words(root._away, GalleryQuests.line("board"), Vector3(0, 1.1, -0.06), COAT, 0.0023, Vector3(0, 180, 0))
+	root._table = _piece(root._site, "Breakfast", SecondCase.LANDING + TABLE_AT, 180.0)
+	_lay_table(root._table)
+	root._solid(root._table, TABLE_SIZE)
 	root._sign = TunnelLook.label(SecondCase.line("map_label"), ClaimPatch.ground(SecondCase.LANDING) + Vector3.UP * 5.6, HULL)
 	root._site.add_child(root._sign)
 	return root
+
+
+## A laid table: three plates of egg, a stack of toast and a pot of tea.
+static func _lay_table(table: Node3D) -> void:
+	var top := TABLE_SIZE.y
+	MaybeYardProps.box(table, Vector3(0, top - 0.05, 0), Vector3(TABLE_SIZE.x, 0.1, TABLE_SIZE.z), BRASS)
+	MaybeYardProps.box(table, Vector3(0, top + 0.01, 0), Vector3(TABLE_SIZE.x - 0.4, 0.03, TABLE_SIZE.z + 0.04), PAPER)
+	for x: float in [-0.9, 0.9]:
+		for z: float in [-0.3, 0.3]:
+			MaybeYardProps.drum(table, Vector3(x, top / 2 - 0.05, z), 0.06, top - 0.1, HAIR)
+	for i: int in 3:
+		var at := Vector3(-0.7 + i * 0.66, top + 0.05, -0.18)
+		MaybeYardProps.drum(table, at, 0.22, 0.04, [SAGE, ROSE, DOME][i])
+		MaybeYardProps.ball(table, at + Vector3(0.03, 0.03, 0), Vector3(0.28, 0.06, 0.25), PAPER)
+		MaybeYardProps.ball(table, at + Vector3(0.03, 0.06, 0), Vector3(0.13, 0.08, 0.13), BIB)
+		MaybeYardProps.drum(table, at + Vector3(0.33, 0.07, 0.04), 0.07, 0.15, COAT)
+	MaybeYardProps.box(table, Vector3(-0.45, top + 0.07, 0.22), Vector3(0.28, 0.1, 0.26), SKIN)
+	MaybeYardProps.box(table, Vector3(-0.45, top + 0.16, 0.22), Vector3(0.26, 0.06, 0.24), HULL, Vector3(0, 18, 0))
+	MaybeYardProps.ball(table, Vector3(0.35, top + 0.17, 0.22), Vector3(0.36, 0.32, 0.32), SHIRT)
+	MaybeYardProps.ball(table, Vector3(0.35, top + 0.35, 0.22), Vector3(0.1, 0.09, 0.1), BRASS)
 
 
 ## The rounded model, or null if its file is missing: the caller then builds plain shapes.
@@ -302,7 +329,7 @@ func _mood() -> void:
 func _process(delta: float) -> void:
 	if not _site.visible:
 		return
-	if _away.visible != GalleryQuests.pim_in_gallery(GameState):
+	if _away.visible != GalleryQuests.pim_in_gallery(GameState) or _table.visible != BreakfastCase.served(GameState):
 		refresh()
 	_live(delta)
 	_look_left_s -= delta
@@ -324,9 +351,10 @@ func refresh() -> void:
 	_site.visible = SecondCase.open(GameState)
 	_away.visible = GalleryQuests.pim_in_gallery(GameState)
 	_pim.visible = not _away.visible
+	_table.visible = BreakfastCase.served(GameState)
 	_waiting.clear()
 	for body: StaticBody3D in _solids:
-		if not _site.visible or (body.get_parent() == _pim and _away.visible):
+		if not _site.visible or not body.get_parent().visible:
 			body.collision_layer = 0
 		elif body.collision_layer == 0:
 			_waiting.append(body)

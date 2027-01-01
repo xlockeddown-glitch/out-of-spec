@@ -142,8 +142,9 @@ func test_the_cost_is_said_once() -> String:
 	for id: String in Lots.ROWS:
 		var rule := SideCase.rules(id) as SideCase.LotQuest
 		var card: Dictionary = rule.card({"stage": "pegs", "pick": rule.picks("")[0], "found": 0}, true)
-		if SideCase.words("cost") not in SideCase.titled(card.title, card).replace("\u00a0", " "):
-			return "No warning in the title of %s." % id
+		# Nothing on the south lot can be answered wrong, so it must not warn.
+		if (SideCase.words("cost") in SideCase.titled(card.title, card).replace("\u00a0", " ")) != (id != "south_lot"):
+			return "Wrong warning in the title of %s." % id
 		for line: String in card.lines:
 			if "mistake" in line.to_lower():
 				return "%s warns twice: %s" % [id, line]

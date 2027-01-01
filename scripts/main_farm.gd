@@ -1745,6 +1745,9 @@ func _second_target() -> Dictionary:
 	elif use.who == BreakfastCase.KEEPER and BreakfastCase.has_log(GameState):
 		use.second = "breakfast"
 		use.verb = BreakfastCase.line("verb")
+	elif use.who == SecondCase.CLOCK_KEEPER and BreakfastCase.shares(GameState):
+		use.second = "relay"
+		use.verb = BreakfastCase.line("relay_verb")
 	return {"at": ClaimPatch.ground(use["at"]) + Vector3.UP, "verb": use["verb"], "action": &"interact", "second": use["second"], "who": use["who"]}
 
 
@@ -1756,6 +1759,8 @@ func _use_second(use: Dictionary) -> void:
 			PimMapUI.show_page(self)
 		"breakfast":
 			BreakfastUI.open_for(self)
+		"relay":
+			_hud.push_log(BreakfastCase.relay_call())
 		"clock":
 			ClockUI.open_for(self)
 		"talk":

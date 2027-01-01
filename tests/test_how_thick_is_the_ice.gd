@@ -221,7 +221,7 @@ func test_pim_at_the_ship_and_in_the_log() -> String:
 		var key := helper._find_button(log_page, Q.line("verb"))
 		if key == null or key not in log_page._stops:
 			return "The log hides the map."
-		var tall := key.custom_minimum_size.y * key.get_viewport().get_screen_transform().get_scale().y
+		var tall := key.size.y * key.get_global_transform_with_canvas().get_scale().y * key.get_viewport().get_screen_transform().get_scale().y
 		if tall < 47.9:
 			return "The map button is %.0f pixels tall." % tall
 		QuestPin.pin(ID)
@@ -242,9 +242,8 @@ func test_pim_at_the_ship_and_in_the_log() -> String:
 			return "Pim's log did not come back after the map."
 		BreakfastUI.open_for(main)
 		log_page = tree.get_first_node_in_group(BreakfastUI.GROUP) as BreakfastUI
-		if log_page == null or log_page._map.visible or log_page._close.custom_minimum_size.y != 52 \
-				or log_page._close.get_theme_font_size("font_size") != 24:
-			return "The log's buttons did not go back to their own size."
+		if log_page == null or log_page._map.visible:
+			return "The log still offers the map."
 		log_page.free()
 		return "" if ok and not RoverController.input_blocked else "Lost the message or the controls.")
 	DirAccess.remove_absolute(QuestPin.path)

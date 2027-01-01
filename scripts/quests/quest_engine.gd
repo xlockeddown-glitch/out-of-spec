@@ -1088,6 +1088,7 @@ const OLD_NOTICES: Array[String] = [
 	"BRAM: Five fissures, and you only complained",
 	"BRAM: All five tight. You and the wheels may go",
 	"BRAM: Three less things lying about.",
+	"BRAM: The south house passed its inspection.",
 	"ODALYS: Two pebbles. They do not match. I am",
 	"ODALYS: It is in the log. Now it happened.",
 	"ODALYS: Your line is on my board and it is",

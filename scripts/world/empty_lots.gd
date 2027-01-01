@@ -77,6 +77,8 @@ const HONEY := Color("#ffbf54")
 const CREAM := Color("#fff0ca")
 const TEAL := Color("#248b94")
 const RED := Color("#df5043")
+const SOIL := Color("#b0603c")
+const DITCH_X := 1.9
 static var _cells: Dictionary[Vector2i, bool] = {}
 
 static func ground(id: String) -> Rect2:
@@ -226,12 +228,40 @@ func refresh() -> void:
 			site.get_child(0).show()
 		var parcel: Node3D = site.get_node_or_null("Parcel")
 		if parcel: parcel.visible = row.stage == "level"
+		if id == "south_lot": _cross(site, row)
 		if row.stage == "level" and not parcel:
 			RoundKit.node(site, "Parcel", "neighbor_parcel", _parcel, ClaimPatch.ground(ROWS[id].errand))
 		# A finished house always comes back. Only the first move-in waits for a clear lot.
 		if (row.stage == "home" and not site.has_node("Home")) or (due(GameState, id, row) and obstruction(GameState, id) == ""):
 			pending.append(id)
 	set_physics_process(not pending.is_empty())
+
+## The ditch Bram's cart has to get over, with the planks that lie across it so far.
+func _cross(site: Node3D, row: Dictionary) -> void:
+	var ditch: Node3D = site.get_node_or_null("Ditch")
+	var open_ditch: bool = row.stage in ["pegs", "level", "carrying", "waiting"]
+	if open_ditch and not ditch:
+		var at := ClaimPatch.ground(ROWS.south_lot.center + Vector2(DITCH_X, 0))
+		ditch = RoundKit.node(site, "Ditch", "south_ditch", _ditch, at)
+		ditch.basis = ClaimPatch.lean(Vector2(at.x, at.z), 3.0)
+		for i: int in 2:
+			RoundKit.node(ditch, "Plank%d" % i, "south_plank%d" % i, _plank.bind(2.4 - i * 0.2), Vector3(0, 0.12, -1.6 + i * 0.8))
+	if ditch:
+		ditch.visible = open_ditch
+		for i: int in 2:
+			# A save from before the ditch has no planks to count, but its cart is over.
+			(ditch.get_child(i) as Node3D).visible = row.stage != "pegs" or bool(int(row.found) & 1 << (SideCase.LotQuest.LONG + i))
+
+static func _ditch(kit: RoundKit) -> void:
+	kit.square_box(Vector3(1.55, 0.08, 6.6), SOIL.darkened(0.45), Vector3.UP * 0.02)
+	for side: int in [-1, 1]:
+		for i: int in 9:
+			kit.ball(Vector3(0.36, 0.2 + 0.05 * (i % 3), 0.9), SOIL if i % 2 else SOIL.lightened(0.08), Vector3(side * 0.86, 0, -3.1 + i * 0.77))
+
+static func _plank(kit: RoundKit, long: float) -> void:
+	kit.square_box(Vector3(long, 0.1, 0.45), HONEY)
+	for i: int in 2:
+		kit.square_box(Vector3(0.08, 0.02, 0.45), WOOD, Vector3(long * (i - 0.5) * 0.85, 0.06, 0))
 
 static func _parcel(kit: RoundKit) -> void:
 	kit.square_box(Vector3(0.6, 0.5, 0.6), HONEY, Vector3.UP * 0.25)

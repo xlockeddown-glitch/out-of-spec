@@ -3,6 +3,7 @@ extends RefCounted
 
 const StateHelper := preload("res://tests/test_planboard_kestrel_ui.gd")
 const Case := preload("res://tests/test_breakfast.gd")
+const Hands := preload("res://tests/test_hand_work.gd")
 var _helper := StateHelper.new()
 var _tree: SceneTree
 var _holder: Button
@@ -80,6 +81,32 @@ func _fits() -> void:
 		seen.append(rect)
 
 
+func _work() -> HandWork:
+	for node: Node in _screen._answers.get_children():
+		if node is HandWork:
+			return node
+	return null
+
+
+## Catches the signal with a real press, at the moment the lamp is lit.
+func _catch(by_pad: bool) -> void:
+	var work := _work()
+	_screen._hold_until = 0
+	while work.value < work.band().x or work.value > work.band().y:
+		work.tick(0.01, false)
+	if by_pad:
+		_pad(JOY_BUTTON_A)
+	else:
+		_key(KEY_ENTER)
+	await _fits()
+
+
+func _turn() -> void:
+	_screen._hold_until = 0
+	Hands._play(_work())
+	await _fits()
+
+
 func _talk(key: String) -> void:
 	_stand("ondine")
 	if not ConversationUI.open_for(_holder, "ondine"):
@@ -108,41 +135,49 @@ func _play(by_pad: bool) -> String:
 	if not QuestsUI.other_panel_open(_tree) or not RoverController.input_blocked:
 		return "The galley log didn't block the farm."
 	await _fits()
-	if by_pad:
-		_pad(JOY_BUTTON_A)
-	else:
-		_key(KEY_ENTER)
-	await _fits()
+	_work()._spent = 0.75  # The dot is at the far end, and the lamp is dark.
+	_work().tick(0.0, false)
+	_work()._pressed()
+	if GameState.breakfast_stage != "offered" or _screen._message.text != PlayerText.glue(BreakfastCase.line("signal_low")):
+		return "A dark lamp counted."
+	await _catch(by_pad)
 	if GameState.breakfast_stage != "read_one" or _screen._readings[1].visible:
 		return "Expected just the first signal."
+	await _catch(by_pad)
+	if GameState.breakfast_stage != "read_two" or not _screen._readings[1].text.contains(SP811.number(88787, 0)):
+		return "The log didn't show the spare count."
+	if not _screen._relay.text.contains(SP811.number(88775, 0)):
+		return "Ballast should call the relay's count to somebody alone."
+	var ring := _work()
+	_screen._hold_until = 0
+	ring.tick(1.0, true)
+	ring.tick(0.0, false)
+	GameState.side_changed.emit()
+	if _screen._message.text != PlayerText.glue(BreakfastCase.line("day_low")) or _work() != ring or ring.value <= 0.0:
+		return "A ring that is short of the relay should stay where it is."
+	await _turn()
+	if _screen._turned != 1 or _screen._message.text != PlayerText.glue(BreakfastCase.turned("day")):
+		return "The day ring would not turn."
+	await _turn()
+	if _screen._turned != 2 or _work() != null or _screen._stops.size() < 3:
+		return "No question after both screws."
+	_screen._stops[1].pressed.emit()
+	if GameState.breakfast_stage != "read_two" or _screen._busy:
+		return "A press straight after the last job should not answer yet."
+	_screen._hold_until = 0
+	_click(_screen._stops[0])
+	await _fits()
+	if _screen._message.text != PlayerText.glue(BreakfastCase.line("wrong") % ["12", "6"]):
+		return "The small fault got no reply: " + _screen._message.text
 	if by_pad:
+		_pad(JOY_BUTTON_DPAD_DOWN)
 		_pad(JOY_BUTTON_A)
 	else:
+		_key(KEY_DOWN)
 		_key(KEY_ENTER)
 	await _fits()
-	if not _screen._answers.visible or not _screen._readings[1].text.contains(SP811.number(88787, 0)):
-		return "The log didn't show the spare count."
-	_click(_screen._dials[0].keys[4])
-	if _screen._dials[0].answer() != 1.0:
-		return "Clicking a wheel did not turn it. Wheel %s, panel %s, viewport %s." % [_screen._dials[0].keys[4].get_global_rect(), _screen._panel.get_global_rect(), _tree.root.get_visible_rect()]
-	_screen._check.pressed.emit()
-	await _fits()
-	if _screen._message.text != BreakfastCase.hint(1, 0):
-		return "Missing answer-specific hint: " + _screen._message.text
-	if by_pad:
-		for digits: Array in [[2, 3, 7, 5], [0, 0, 1, 2]]:
-			for digit: int in digits:
-				_pad(JOY_BUTTON_DPAD_RIGHT)
-				for i: int in digit:
-					_pad(JOY_BUTTON_DPAD_UP)
-			_pad(JOY_BUTTON_A)
-		_pad(JOY_BUTTON_A)
-	else:
-		for code: Key in [KEY_2, KEY_3, KEY_7, KEY_5, KEY_ENTER, KEY_1, KEY_2, KEY_ENTER, KEY_ENTER]:
-			_key(code)
-	await _fits()
-	if GameState.breakfast_stage != "solved" or _screen._message.text != BreakfastCase.verdict():
-		return "Could not solve: %s, %s" % [_screen._dials[0].answer(), _screen._dials[1].answer()]
+	if GameState.breakfast_stage != "solved" or _screen._message.text != PlayerText.glue(BreakfastCase.verdict()):
+		return "Could not solve: " + _screen._message.text
 	if by_pad:
 		_pad(JOY_BUTTON_B)
 	else:
@@ -211,25 +246,32 @@ func test_guest_waits_for_the_host_and_follows_friends() -> String:
 			requests.append([action, args])
 			return await host_replied
 		FarmCommands.guest = true
+		CoopWalkers.set_process(false)  # There is no real host here to say where everybody walks.
 		if not BreakfastUI.open_for(_tree.root):
 			return "The guest could not see the log."
 		_screen = _tree.get_first_node_in_group(BreakfastUI.GROUP) as BreakfastUI
-		_screen._check.pressed.emit()
-		_screen._check.pressed.emit()
+		await _turn()
+		await _turn()
+		if not requests.is_empty():
+			return "Turning the spare is not the farm's business: %s" % [requests]
+		_screen._hold_until = 0
+		_screen._stops[0].pressed.emit()
+		_screen._stops[0].pressed.emit()
 		GameState.curios_changed.emit()
-		var locked := _screen._check.disabled
-		host_replied.emit({"ok": true, "line": BreakfastCase.hint(0, 0)})
-		var unchanged := GameState.breakfast_stage == "read_two" and _screen._message.text == BreakfastCase.hint(0, 0)
+		var locked := _screen._stops[0].disabled
+		host_replied.emit({"ok": true, "line": "Not that one."})
+		var unchanged := GameState.breakfast_stage == "read_two" and _screen._message.text == "Not that one."
 		GameState.breakfast_stage = "solved"
 		GameState.breakfast_changed.emit()
 		GameClock.elapsed_days += 1
 		GameClock.guest_time_shown.emit()
-		var followed := not _screen._answers.visible and _screen._message.text == BreakfastCase.verdict()
+		var followed := _screen._answers.get_child_count() == 0 and _screen._message.text == PlayerText.glue(BreakfastCase.verdict())
 		_screen.free()
-		if not locked or requests != [[&"breakfast_answer", [0.0, 0.0]]] or not unchanged or not followed:
+		if not locked or requests != [[&"breakfast_answer", [12.0, 2375.0]]] or not unchanged or not followed:
 			return "A guest must wait for one answer and follow the farm. %s" % [requests]
 		return "")
 	FarmCommands.remote = remote
+	CoopWalkers.set_process(true)
 	CoopWalkers.out = old_out
 	return result
 
@@ -246,7 +288,10 @@ func test_shift_tab_moves_back_one() -> String:
 		_stand("pim")
 		if not BreakfastUI.open_for(_holder):
 			return "The log did not open."
+		await _frames()
 		_screen = _tree.get_first_node_in_group(BreakfastUI.GROUP) as BreakfastUI
+		await _turn()
+		await _turn()
 		if _screen._stops.size() < 3:
 			return "The log has nowhere to move."
 		_screen._stops[1].grab_focus()
@@ -260,6 +305,52 @@ func test_shift_tab_moves_back_one() -> String:
 		_screen.free()
 		return "")
 	_holder.free()
+	CoopWalkers.out = old_out
+	RoverController.input_blocked = old_block
+	return result
+
+
+## With a friend on the farm the relay's count is at Ballast, and either of the two can read it out there.
+## Once the friend has gone Ballast calls it over again.
+func test_a_friend_reads_the_relay_at_ballast() -> String:
+	_tree = Engine.get_main_loop() as SceneTree
+	var old_out := CoopWalkers.out.duplicate(true)
+	var old_block := RoverController.input_blocked
+	var main := Node.new()
+	_tree.root.add_child(main)
+	main.set_script(preload("res://scripts/main_farm.gd"))
+	var relay := SP811.number(88775, 0)
+	var result := await _helper._with_state(func() -> String:
+		Case.offer(GameState)
+		CoopSession.players.append("pal")
+		_stand("ballast")
+		for stage: String in ["offered", "read_one", "solved"]:
+			GameState.breakfast_stage = stage
+			if main._second_target().get("second") == "relay":
+				return "Ballast read out the relay at " + stage
+		GameState.breakfast_stage = "read_two"
+		if main._second_target().get("second") != "relay" or not BreakfastCase.relay_call().contains(relay):
+			return "The friend can't read the relay at Ballast."
+		_stand("pim")
+		if main._second_target().get("second") != "breakfast" or not BreakfastUI.open_for(_tree.root):
+			return "The log did not open."
+		_screen = _tree.get_first_node_in_group(BreakfastUI.GROUP) as BreakfastUI
+		await _frames()
+		if _screen._relay.text.contains(relay):
+			return "The page gives away what the friend should read."
+		var ring := _work()
+		CoopSession.players.erase("pal")
+		await _frames()
+		if not _screen._relay.text.contains(relay) or _work() != ring:
+			return "Alone again, and nobody calls the relay."
+		_screen.free()
+		_stand("ballast")
+		return "" if main._second_target().get("second") != "relay" else "Ballast has nobody to read for.")
+	CoopSession.players.erase("pal")
+	if is_instance_valid(_screen):
+		_screen.free()
+	main.set_script(null)
+	main.free()
 	CoopWalkers.out = old_out
 	RoverController.input_blocked = old_block
 	return result
