@@ -394,8 +394,6 @@ func _build_world() -> void:
 	var clear_spots: Array[Vector3] = [ARRIVE_AT, SPOTS["Hatch"] + HATCH_ARRIVE_OFFSET]
 	for spot: Vector3 in SPOTS.values():
 		clear_spots.append(spot)
-	for spot: Vector2 in FarTalks.cells(_moon()):
-		clear_spots.append(Vector3(spot.x, 0, spot.y))
 	MoonLook.add_regolith_scatter(
 		self,
 		MoonLook.SCATTER_SEED_PHOBOS,
@@ -451,7 +449,6 @@ func _add_scatter() -> void:
 		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
 	elif _moon() == Shuttle.DEIMOS:
 		list = list.filter(StrayShelf.away)
-	list = list.filter(FarTalks.clear_of(_moon()))
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The faint wayfinding trail (slice 211), round the props built above.

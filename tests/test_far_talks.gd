@@ -19,6 +19,9 @@ const SCENES: Dictionary[String, String] = {
 	Shuttle.DEIMOS: SceneSwitcher.DEIMOS_SCENE,
 }
 
+## Loose stones and clutter are at least this far from somebody's feet.
+const CLEAR_M: float = 1.6
+
 var _net: Net = Net.new()
 var _chance: Chance = Chance.new()
 
@@ -112,6 +115,18 @@ func test_room_for_everybody_on_every_layout() -> String:
 		return problem)
 
 
+## Each farm has its own clutter on Phobos and Deimos.
+func test_no_clutter_where_they_stand() -> String:
+	for place: String in [Shuttle.PHOBOS, Shuttle.DEIMOS]:
+		for world_seed: int in 120:
+			for prop: Dictionary in ZoneScatter.zone_props(place, 0, world_seed, 0):
+				var at := ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin
+				for spot: Vector2 in FarTalks.cells(place):
+					if spot.distance_to(Vector2(at.x, at.z)) < CLEAR_M:
+						return "%s, farm %d: a %s lies at %s." % [place, world_seed, prop.kind, spot]
+	return ""
+
+
 func _room_fault(hub: PhobosHub) -> String:
 	var person := hub.chance_person
 	var at := Vector2(person.position.x, person.position.z)
@@ -122,6 +137,9 @@ func _room_fault(hub: PhobosHub) -> String:
 	for pit: Vector3 in MoonPlans.craters(hub._moon(), GameState.world_seed):
 		if Vector2(pit.x, pit.y).distance_to(at) < pit.z + 0.8:
 			return "They stand in a crater."
+	for stone: Node3D in hub.find_children("Stone*", "MeshInstance3D", true, false):
+		if Vector2(stone.global_position.x, stone.global_position.z).distance_to(at) < CLEAR_M:
+			return "They stand on a stone."
 	var box := BoxShape3D.new()
 	box.size = Vector3(1.6, 1.2, 1.6)
 	var query := PhysicsShapeQueryParameters3D.new()

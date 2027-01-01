@@ -154,8 +154,6 @@ func _build_world() -> void:
 	]
 	for spot: Vector3 in DEIMOS_SPOTS.values():
 		clear_spots.append(spot)
-	for spot: Vector2 in FarTalks.cells(DEIMOS):
-		clear_spots.append(Vector3(spot.x, 0, spot.y))
 	MoonLook.add_regolith_scatter(
 		self,
 		MoonLook.SCATTER_SEED_DEIMOS,

@@ -35,6 +35,8 @@ var _rest: float = REST
 func _init(at: String) -> void:
 	place = at
 	name = "ChancePerson"
+	# They are here for one day, so the trail laid for the season does not bend around them.
+	set_meta(ZoneTrailsOpen.DAILY_META, true)
 
 
 func _ready() -> void:
