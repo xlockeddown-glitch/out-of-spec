@@ -64,7 +64,7 @@ const ACTIONS: Array[StringName] = [
 	&"sell_fish", &"sell_to_buyer", &"sell_gem", &"fill_gem_order", &"name_gem", &"weigh_gem", &"clean_gem", &"cut_gem", &"gem_case_put", &"gem_case_take", &"forge_tool", &"reforge_tool", &"give_tool", &"scrap_tool", &"test_tool", &"set_gem", &"unset_gem", &"carry_tool", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
 	&"give_dish",
 	&"fish_bite", &"fish_reel", &"cook_start", &"cook_finish", &"cook_cancel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
-	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid",
+	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid", &"lay_brick",
 	&"accept_job", &"add_robot_calibrate_card", &"add_robot_card", &"add_robot_collect_card",
 	&"answer_jig_proposal", &"set_robot_card_signing",
 	&"adjust_pump_meter", &"adjust_setpoint", &"ask_master_audit", &"book_expedition", &"book_lab_sitter", &"book_long_haul", &"book_shuttle", &"build_block_stack", &"build_robot", &"buy_camp_supplies", &"buy_from_kestrel", &"buy_fuel_can", &"buy_heater", &"buy_ice_studs", &"buy_mine_fan", &"buy_mine_props", &"buy_pump", &"buy_standard", &"buy_wide_treads", &"calibrate_fuel_gauge", &"dip_fuel_tank", &"order_bulk_fuel", &"pour_fuel", &"pour_into_farm_tank", &"prove_pump_meter", &"pump_into_can", &"pump_into_tractor", &"stow_fuel_can", &"take_fuel_can",
@@ -439,7 +439,7 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if action in [&"loot_walk_cache", &"walk_mine_node"] and not walk.reachable(area.world_to_cell(_walkers().spot(pose))).has(cell):
 			return "The path is blocked."
 		# A guest's last step may arrive after the pick. The prompt keeps the plain reach.
-		var slack: float = CoopWalkers.AREA_SLACK_M if action == &"walk_mine_node" else 0.0
+		var slack: float = CoopWalkers.AREA_SLACK_M if action in [&"walk_mine_node", &"lay_brick"] else 0.0
 		if _walkers().spot(pose).distance_to(area.cell_to_world(cell)) > WalkAreaScene.REACH_M + slack:
 			return "Too far."
 	var starts_at_rover: bool = reason == "" and action == &"start_minigame" and (arguments[0] == CoopWatch.ROVER or (

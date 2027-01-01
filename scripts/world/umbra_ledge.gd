@@ -24,6 +24,7 @@ var performance: Show
 var ring := UmbraRing.new()
 var staff: Clickable
 var scene: WalkAreaScene
+var coop: CoopUI
 var seen: bool = false
 var asking: bool = false
 var grace: float = 0.0
@@ -219,7 +220,9 @@ func open(parent: WalkAreaScene) -> void:
 	ui.add_child(PickerUI.new())
 	ui.add_child(ControlsGuideUI.new())
 	ui.add_child(QuestsUI.new())
-	ui.add_child(CoopUI.new())
+	coop = CoopUI.new()
+	coop.readable_when_small = true
+	ui.add_child(coop)
 	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS + ActionsMenuUI.SIGNAL_ACTIONS))
 	GameState.phone_message.connect(_phone)
 	GameState.shuttle_trips_changed.connect(_trips_changed)

@@ -80,6 +80,7 @@ const DEEPEST: int = 6
 const CRAWL: Dictionary[StringName, Array] = {
 	&"lever": [preload("res://assets/sounds/place_lever.wav"), DB[&"lever"], 0.3, false],
 	&"door": [preload("res://assets/sounds/place_door.wav"), DB[&"door"], 0.5, false],
+	&"thump": [preload("res://assets/sounds/place_thump.wav"), DB[&"thump"], 0.2, false],
 }
 const MOONS: Dictionary[StringName, Array] = {
 	&"take": [preload("res://assets/sounds/place_take.wav"), DB[&"take"], 0.3, false],

@@ -48,7 +48,7 @@ func _ready() -> void:
 	_stay_beside_phone()
 	get_viewport().size_changed.connect(_stay_beside_phone)
 	if not cards_only:
-		_shell.body.add_child(ScopeTheme.label("A new robot's sensors are uncalibrated. Each needs a traceable, passing calibration at the bench before the robot is released.", DIM, 18))
+		_shell.body.add_child(ScopeTheme.label("Nobody has calibrated a new robot's sensors yet. Each one needs a traceable calibration at the bench, and has to pass it, before you can release the robot.", DIM, 18))
 	_rows = _shell.list(_shell.body, 0.5, 560.0)
 	_result = ScopeTheme.label("", AMBER, 20)
 	_shell.body.add_child(_result)
@@ -147,7 +147,7 @@ func _build_rows() -> void:
 				_add_head(GameState.robot_display_name(id), id)
 				_add_card_rows(id)
 		if _rows.get_child_count() == 0:
-			_rows.add_child(ScopeTheme.label("No released robots.", DIM, 18))
+			_rows.add_child(ScopeTheme.label("You have no released robots yet.", DIM, 18))
 		return
 	_card = DomeShell.card(_rows)
 	_funds = ScopeTheme.label("You have %s CR, %s crystal ore and %s silk." % [SP811.integer(GameState.credits),
@@ -192,7 +192,7 @@ func _add_robot_rows(id: String) -> void:
 	var robot: Dictionary = GameState.robots[id]
 	match robot["state"]:
 		"assembling":
-			_add_head("%s: assembling, ready the morning of day %s" % [
+			_add_head("%s: being assembled, ready on the morning of day %s" % [
 				GameState.robot_display_name(id), SP811.integer(robot["done_day"])], id)
 		"released":
 			_add_interlock_rows(id)
@@ -437,13 +437,13 @@ func _add_card_rows(id: String) -> void:
 	var gaps: Dictionary = GameState.robot_calibrate_gaps(id)
 	for reason: String in gaps:
 		var names: Array = gaps[reason].map(func(unit: String) -> String: return GameState.instrument_name(unit, true))
-		_card.add_child(ScopeTheme.label("No CALIBRATE card for %s. %s" % [", ".join(names), reason], DIM, 18))
+		_card.add_child(ScopeTheme.label("You can't add a CALIBRATE card for %s. %s" % [", ".join(names), reason], DIM, 18))
 
 
 ## The calibration a robot proposes, with its answers (JigProposal).
 func _add_proposal_rows(id: String) -> void:
 	if str(GameState.robot_proposals.get(id, {}).get("state", "")) == JigProposal.READING:
-		_card.add_child(ScopeTheme.label("Reading the %s again." % GameState.instrument_name(GameState.robot_proposals[id]["target"], true), DIM, 18))
+		_card.add_child(ScopeTheme.label("It is reading the %s again." % GameState.instrument_name(GameState.robot_proposals[id]["target"], true), DIM, 18))
 		return
 	var proposal: Dictionary = JigProposal.open_one(GameState, id)
 	if proposal.is_empty():
@@ -460,7 +460,7 @@ func _add_proposal_rows(id: String) -> void:
 	_add_card_button("ACCEPT AND SIGN", "%s accept %s" % [id, number],
 		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, true]), "Signed. The record is in the log.", true)
 	_add_card_button("REJECT AND READ AGAIN", "%s reject %s" % [id, number],
-		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, false]), "Rejected. It reads again.", true)
+		FarmCommands.request.bind(&"answer_jig_proposal", [id, number, false]), "Rejected. It will read again.", true)
 
 
 func _on_how_pressed(id: String) -> void:

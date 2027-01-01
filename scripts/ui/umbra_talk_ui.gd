@@ -182,12 +182,6 @@ func _to_card() -> void:
 	close()
 
 
-# `room` stays untyped: a room freed with its page cannot be passed to a Node.
-static func _hand_on(open: Callable, room: Variant) -> void:
-	if is_instance_valid(room):
-		open.call(room)
-
-
 func _to_talk() -> void:
 	if _busy or _closing or Time.get_ticks_msec() < _hold_until:
 		return

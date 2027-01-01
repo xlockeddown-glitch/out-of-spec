@@ -250,7 +250,7 @@ func test_cards_only_rows() -> String:
 				problem = "Cards-only mode should have only the released robot's card buttons, no order rows."
 	if problem == "" and not labels.has("Ready One"):
 		problem = "The released robot should be listed."
-	if problem == "" and (labels.has("Unreleased Two") or labels.has("No released robots.")):
+	if problem == "" and (labels.has("Unreleased Two") or labels.has("You have no released robots yet.")):
 		problem = "Only released robots should be listed."
 	if problem == "" and (ready_rows == 0 or robots._funds != null):
 		problem = "The released robot should have card rows and there should be no funds label."

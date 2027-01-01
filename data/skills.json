@@ -920,6 +920,7 @@
     { "id": "mug_legendary", "skill": "relationships", "xp": 14, "how": "Return a lost mug (legendary)" },
     { "id": "gift_npc", "skill": "relationships", "xp": 25, "how": "give gifts" },
     { "id": "place_structure", "skill": "building", "xp": 10, "how": "place stone, beacons and markers, fit the lab, shore mine rooms" },
+    { "id": "lay_brick", "skill": "building", "xp": 4, "how": "lay bricks on the tower in the brick town" },
     { "id": "build_fence", "skill": "building", "xp": 8, "how": "build fences" },
     { "id": "build_path", "skill": "building", "xp": 8, "how": "lay paths" },
     { "id": "build_shed", "skill": "building", "xp": 14, "how": "raise sheds" },

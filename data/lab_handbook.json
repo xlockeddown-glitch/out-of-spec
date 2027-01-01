@@ -5,14 +5,14 @@
     {
       "id": "acceptance_sampling",
       "word": "Acceptance sampling",
-      "plain": "Looking at some of the work, picked by a rule, to decide how far to trust all of it.",
-      "more": "Looking at everything takes all day, and a tired eye misses things. Looking at nothing finds nothing. So you look at every fifth one, say. If you find a bad one there are probably more, so you look at more of them. After a long clean run you look at fewer, and you go straight back if one is bad. The robots' review plan works like this. A reading that is too close to call, or out of tolerance, comes to you first, whatever the count. If nobody answers in time, the robot signs it by itself, and a robot with its interlock overridden signs everything. It can only show you what it sees: a badly worn robot stops early and reads too small an error, so a bad unit can look fine to it.",
+      "plain": "Checking only some of the work, picked by a rule, to decide how far you can trust all of it.",
+      "more": "Checking everything takes all day, and a tired eye misses things. Checking nothing means you never find out. So you check some of it. For example, you look at every fifth calibration a robot does. If you find a bad one there are probably more, so you look at more of them. After a long clean run you look at fewer, and you go straight back if one is bad. The robots' review plan works like this. A reading that is too close to call, or out of tolerance, comes to you first, whatever the count. If nobody answers in time, the robot signs it by itself, and a robot with its interlock overridden signs everything. The robot can only show you what it sees: a badly worn robot stops early and reads too small an error, so an instrument that is out can look fine to it.",
       "see": [
         "calibration",
         "guard_band",
         "false_accept"
       ],
-      "farm": "{unit}, day {day}: {result}. One calibration of many. With a review plan you look at some of a robot's, and not at every one.",
+      "farm": "{unit}, day {day}: {result}. That is one calibration of many. With a review plan you look at some of a robot's calibrations instead of all of them.",
       "note": {
         "by": "bram",
         "text": "You don't eat the whole pot to see if the soup wants salt."
@@ -25,7 +25,7 @@
         "ADJUSTED"
       ],
       "plain": "Changing an instrument so that its readings come closer to the standard's.",
-      "more": "Calibrate first, adjust second, then measure again to see what is left. If you adjust before you write down the as-found, nobody can tell how far off the older readings were. Zeroing the steering from your phone is an adjustment with no standard behind it, so the farm does not count it as a calibration.",
+      "more": "You adjust an instrument so that you can trust its readings again. Calibrate first, adjust second, then measure again to see what is left. For example, a hygrometer that reads 4 points too high is adjusted until it reads almost the same as the standard. If you adjust before you write down the as-found, nobody can tell how far off the older readings were. Zeroing the steering from your phone is an adjustment with no standard behind it, so the farm does not count it as a calibration.",
       "see": [
         "calibration",
         "as_found",
@@ -33,10 +33,10 @@
       ],
       "farm": "{unit}, day {day}: adjusted from {as_found} to {as_left}.",
       "record": "adjusted",
-      "farm_untraceable": "{unit}, day {day}: adjusted from {as_found} to {as_left}, with no traceable standard. That is an adjustment, and not a calibration.",
+      "farm_untraceable": "{unit}, day {day}: adjusted from {as_found} to {as_left}, with no traceable standard. The farm counts that as an adjustment only, so it still needs a calibration.",
       "note": {
         "by": "bram",
-        "text": "Turning the screw, that's adjusting. Saying how far out it was first, that's manners."
+        "text": "Write down how far out it was before you turn the screw. I had to learn that one twice."
       }
     },
     {
@@ -46,8 +46,8 @@
         "AS-FOUND ERROR",
         "AS-FOUND"
       ],
-      "plain": "The error found in an instrument when it reaches the bench, before anyone changes anything.",
-      "more": "It is the evidence for every reading since the last calibration, so it is the number an auditor wants. If the as-found is out of tolerance, the older readings need a second look.",
+      "plain": "How far off an instrument is when it reaches the bench, before anyone changes anything.",
+      "more": "It tells you whether you could trust the readings since the last calibration, so it is the number an auditor wants to see. For example, if the tank's thermometer is found 2 degrees off, the tank may have been too warm or too cold for days. If the as-found is out of tolerance, the older readings need a second look.",
       "see": [
         "as_left",
         "adjustment",
@@ -67,8 +67,8 @@
         "AS-LEFT ERROR",
         "AS-LEFT"
       ],
-      "plain": "The error found in an instrument when it leaves the bench, after any adjustment.",
-      "more": "The next stretch of drift starts from here. It is often close to zero, but do not count on exactly zero. If nothing was adjusted, the as-left is the same as the as-found.",
+      "plain": "How far off an instrument is when it leaves the bench, after any adjustment.",
+      "more": "This is where the next stretch of drift starts from, so a small as-left gives you more good days on the farm. For example, a hygrometer that came in 4 points off may leave only 0.2 points off. It is often close to zero, but do not count on exactly zero. If nothing was adjusted, the as-left is the same as the as-found.",
       "see": [
         "as_found",
         "adjustment",
@@ -85,7 +85,7 @@
         "CALIBRATED"
       ],
       "plain": "Comparing an instrument with a standard whose value and uncertainty are known, and writing down how far apart they are and how sure you are of that.",
-      "more": "Calibration finds the error. It does not change it. Changing it is adjustment, a separate job, even though the bench here does both in one go.",
+      "more": "The farm runs on what its instruments say, so you need to know how far off they are. For example, the standard makes air of exactly known humidity, near enough, and your hygrometer reads 3 points higher. Now you know that it reads 3 points high. Calibration finds the error but does not change it. Changing it is adjustment, which is a separate job, even though the bench here does both in one go.",
       "see": [
         "adjustment",
         "error",
@@ -95,7 +95,7 @@
       "farm": "{unit}, day {day}: compared with the {standard}. The error found was {as_found}, with U = {u} (k = {k}).",
       "note": {
         "by": "vance",
-        "text": "Compare it, write it down, date it. In that order. I have seen the other orders."
+        "text": "Compare it, then write it down, then date it. I have seen people try it in other orders."
       }
     },
     {
@@ -106,8 +106,8 @@
         "DUE DAY",
         "OVERDUE"
       ],
-      "plain": "The time from one calibration to the next, chosen so that the instrument is likely to be in tolerance still when it comes back.",
-      "more": "Being in date does not prove that it is in tolerance, and being overdue does not prove that it is not. On this farm the due day is the last day in date. A pass that comes on time, after enough days of use, makes the interval longer. A failed as-found makes it shorter. There is a shortest and a longest, and the longest is shorter for an instrument that drifts fast. The tire gauge and the fuel gauge also wear as you drive, so their stickers have a distance too: whichever comes first, the day or the distance, ends the interval. Rough heat or cold wears a gauge faster, so its meters count for more. A standard keeps the interval it has.",
+      "plain": "The time from one calibration to the next. It is chosen so that the instrument is likely to be in tolerance still when it comes back.",
+      "more": "Every instrument drifts, so each one has to come back to the bench before it is too far off. On this farm the due day is the last day in date. A pass that comes on time, after enough days of use, makes the interval longer. For example, 5 days can become 7. A failed as-found makes it shorter. There is a shortest and a longest, and the longest is shorter for an instrument that drifts fast. An instrument can be in date and still be out of tolerance, and an overdue one can still be fine. You only know once you calibrate it. The tire gauge and the fuel gauge also wear as you drive, so their stickers have a distance too: whichever comes first, the day or the distance, ends the interval. Rough heat or cold wears a gauge faster, so each meter you drive then counts for more. A standard keeps the interval it has.",
       "see": [
         "drift",
         "as_found",
@@ -127,7 +127,7 @@
         "CERTIFICATE"
       ],
       "plain": "The written record of a calibration: what was measured and against what, what was found, how uncertain that is, and when.",
-      "more": "It describes the day the work was done. It does not promise that the instrument is still like that. A sticker is not a certificate: a sticker says that there ought to be one.",
+      "more": "It is your proof when Inspector Vance asks how you know that a standard is good. For example, a certificate can say that a standard was 0.1 too high on day 12, and how sure the lab was. It describes the day the work was done, and the instrument may have drifted since. A sticker does not replace it, because a sticker only says that there ought to be a certificate.",
       "see": [
         "calibration",
         "traceability",
@@ -136,15 +136,15 @@
       "farm": "{unit}, day {day}: certificate {certificate} stood behind the {standard}.",
       "note": {
         "by": "vance",
-        "text": "A sticker set square to the edge is a pleasure. It is still only a sticker."
+        "text": "I enjoy a sticker that is on straight. I will still ask for the certificate."
       }
     },
     {
       "id": "correction",
       "word": "Correction",
       "bench": [],
-      "plain": "What you apply to a reading to make up for a known error. Added to the reading, it is the same size as the error with the opposite sign.",
-      "more": "An instrument that reads 0.3 too high needs a correction of −0.3. A correction is only as good as the calibration it came from, so it brings an uncertainty of its own.",
+      "plain": "What you add to a reading to make up for an error you know about. It is the same size as the error, with the opposite sign.",
+      "more": "With a correction you can still use an instrument that you know is a little off. For example, a scale that reads 0.3 too high needs a correction of −0.3, so when it shows 5.0 the answer is 4.7. A correction is only as good as the calibration it came from, so it brings an uncertainty of its own.",
       "see": [
         "error",
         "calibration",
@@ -153,7 +153,7 @@
       "farm": "{unit}, day {day}: left with an error of {as_left}, so the correction was {correction}.",
       "note": {
         "by": "kestrel",
-        "text": "My watch is four minutes fast. I know, so I am never early. That is a correction."
+        "text": "My watch is four minutes fast. I know that, so I take off four, and I am never early."
       }
     },
     {
@@ -162,8 +162,8 @@
       "bench": [
         "K"
       ],
-      "plain": "The number that the combined standard uncertainty is multiplied by to get the expanded uncertainty, U.",
-      "more": "This bench uses k = {k}. If the possible errors follow a normal distribution, and the uncertainty itself is well known, the result ± U then holds the true value about 95 % of the time. A U with no k or coverage beside it is half a statement, because nobody can tell how wide it is meant to be.",
+      "plain": "The number that you multiply the combined standard uncertainty by to get the expanded uncertainty, U.",
+      "more": "This bench uses k = {k}. It tells you how wide U is meant to be, so that you know how far to trust it. For example, a combined standard uncertainty of 0.1 with a k of 2 gives a U of 0.2. If the possible errors follow a normal distribution, and the uncertainty itself is well known, the result ± U then holds the true value about 95 % of the time. If somebody gives you a U with no k or coverage beside it, ask for it, because you cannot tell how wide that U is.",
       "see": [
         "uncertainty",
         "tur"
@@ -178,19 +178,19 @@
       "id": "drift",
       "word": "Drift",
       "bench": [],
-      "plain": "Slow change in an instrument's error over time, because the instrument itself is changing.",
-      "more": "It is not a change in the thing you measure. On this farm, use adds to it: every meter driven wears on the steering and the tire gauge. An adjustment does not cure drift. It only lets it start again from closer to zero.",
+      "plain": "A slow change in an instrument's error over time, because the instrument itself is changing.",
+      "more": "Drift is why you have to calibrate again and again. For example, a hygrometer that drifts 0.3 points a day is about 3 points off after ten days, even if the air in the tank stayed the same all along. On this farm, use adds to it: every meter you drive wears on the steering and the tire gauge. An adjustment does not stop drift. It brings the error back close to zero, and then the drift goes on from there.",
       "see": [
         "as_left",
         "as_found",
         "interval"
       ],
-      "farm": "{unit}: left at {prev_left} on day {prev_day}, found at {as_found} on day {day}. That change is what drift looks like, give or take the uncertainty of both.",
+      "farm": "{unit}: left at {prev_left} on day {prev_day}, found at {as_found} on day {day}. The change between them is the drift, give or take the uncertainty of both.",
       "record": "pair",
       "farm_none": "Calibrate the same instrument on two different days, and what changed in between shows here.",
       "note": {
         "by": "lin",
-        "text": "I also drift. Mostly toward the moss."
+        "text": "I also drift a little during the day. I usually end up near the moss."
       }
     },
     {
@@ -199,8 +199,8 @@
       "bench": [
         "ERROR"
       ],
-      "plain": "The reading minus the reference value.",
-      "more": "Plus means that the instrument reads above the reference, minus means below. It is not a blunder: every instrument has some. The reference on your bench is a standard with a small error of its own, so the bench shows an estimate of the error, not the last word.",
+      "plain": "The reading minus the reference value. It tells you how far off the instrument is, and which way.",
+      "more": "Plus means that the instrument reads above the reference, and minus means below. For example, if the air is at 60 and your hygrometer says 63, the error is +3, and your spiders have drier air than you think. An error does not mean that somebody made a mistake, because every instrument has some. The reference on your bench is a standard with a small error of its own, so the error the bench shows you is an estimate.",
       "see": [
         "correction",
         "uncertainty",
@@ -213,7 +213,7 @@
       "word": "False accept",
       "bench": [],
       "plain": "Passing an instrument that is really out of tolerance, because the measurement could not tell.",
-      "more": "It gets likelier as the error found gets closer to the limit and as the uncertainty grows. A guard band and a better TUR lower the risk, but never to nothing. The opposite, failing a good instrument, is a false reject. For the same uncertainty, a tighter acceptance limit means fewer false accepts and more false rejects.",
+      "more": "It matters because you go back to the farm and trust an instrument that is wrong. For example, a hygrometer is allowed to be 5 points off. It is really 5.1 off, but the bench finds 4.8 and passes it. This gets likelier as the error found gets closer to the limit and as the uncertainty grows. A guard band and a better TUR lower the risk, but never to nothing. The opposite, failing a good instrument, is called a false reject. For the same uncertainty, a tighter acceptance limit means fewer false accepts and more false rejects.",
       "see": [
         "acceptance_sampling",
         "guard_band",
@@ -221,7 +221,7 @@
         "tolerance",
         "false_accept_risk"
       ],
-      "farm": "{unit}, day {day}: passed at {as_found}, inside an acceptance limit of ±{limit}. A false accept would look just the same.",
+      "farm": "{unit}, day {day}: passed at {as_found}, inside an acceptance limit of ±{limit}. A false accept would look exactly the same here.",
       "record": "passed",
       "note": {
         "by": "kestrel",
@@ -238,7 +238,7 @@
         "INDETERMINATE"
       ],
       "plain": "A strip just inside the tolerance limit. It makes the acceptance limit tighter than the tolerance, to lower the risk of a false accept.",
-      "more": "This bench sets its acceptance limit at √(MPE² − U²), so more uncertainty means a tighter limit. A steady hold lowers the U on the record, but the limit still uses the U from before the hold. Between that limit and the MPE it says INDETERMINATE: too close to call. The farm counts that as a pass, but the interval does not grow. The amber band on your phone is simpler, a fixed share of the MPE.",
+      "more": "Close to the limit you cannot be sure which side an instrument is on, so the bench does not call it a clear pass there. This bench sets its acceptance limit at √(MPE² − U²), so more uncertainty means a tighter limit. For example, with an MPE of 5 and a U of 3 the limit is 4, and the guard band goes from 4 to 5. In there the bench says INDETERMINATE, which means too close to call. The farm counts that as a pass, but the interval does not grow. A steady hold lowers the U on the record, but the limit still uses the U from before the hold. The amber band on your phone is simpler, a fixed share of the MPE.",
       "see": [
         "false_accept",
         "mpe",
@@ -248,7 +248,7 @@
       "farm": "{unit}, day {day}: MPE ±{mpe}, acceptance limit ±{limit}. Found at {as_found}: {result}.",
       "note": {
         "by": "vance",
-        "text": "You may stand near the line. The instrument may not."
+        "text": "If an instrument is this close to its limit, I will ask you about it."
       }
     },
     {
@@ -259,7 +259,7 @@
         "OUT OF TOLERANCE"
       ],
       "plain": "In tolerance means that the error is no bigger than the MPE, plus or minus. Out of tolerance means that it is bigger.",
-      "more": "In tolerance does not mean without error. It means that the error is one the rules allow. The tolerance is the whole span from −MPE to +MPE. The verdict comes from a measurement, and every measurement has an uncertainty, so close to the edge it can be wrong.",
+      "more": "This is how you decide whether an instrument is good enough to use on the farm. For example, a thermometer that is allowed to be 0.5 degrees off is in tolerance at 0.3 and out of tolerance at 0.7. An instrument in tolerance can still have an error, but it is one the rules allow. The tolerance is the whole span from −MPE to +MPE. The verdict comes from a measurement, and every measurement has an uncertainty, so close to the edge it can be wrong.",
       "see": [
         "mpe",
         "guard_band",
@@ -275,7 +275,7 @@
         "MPE"
       ],
       "plain": "The largest error that an instrument is allowed to have, plus or minus.",
-      "more": "It is a limit that somebody sets, not something you measure. It says nothing about what the error is today. Only a calibration can tell you that.",
+      "more": "Somebody decides this limit from what the job needs, and the bench checks every instrument against it. For example, your hygrometer has an MPE of 5 points. If the air is at 60, it may read anything from 55 to 65. The MPE does not tell you what the error is today. You need a calibration for that.",
       "see": [
         "error",
         "tolerance",
@@ -284,20 +284,20 @@
       "farm": "{unit}, day {day}: MPE ±{mpe}. The error found was {as_found}.",
       "note": {
         "by": "bram",
-        "text": "That's a limit, Doc. Not a target."
+        "text": "That's the most it may be off, Doc. I like to see mine a good deal closer."
       }
     },
     {
       "id": "proficiency",
       "word": "Proficiency testing and En",
-      "plain": "Two people measure the same thing without knowing its value. Then you see whether they agree as well as they claim to.",
-      "more": "En is the gap between the two results, divided by how uncertain the two are together. For that, square each expanded uncertainty (k = 2 for both), add the squares, and take the square root. Up to 1, the results agree. Over 1, somebody is off by more than they admitted. A U that is too small fails good work. A U that is too big passes anything, so the lab that runs the test sets a limit on it.",
+      "plain": "Two people measure the same thing without knowing its value. Then you see whether they agree as well as they say they should.",
+      "more": "It is a good way to find out whether your own bench can be trusted, because somebody else checks you. En is the gap between the two results, divided by how uncertain the two are together. For that, square each expanded uncertainty (k = 2 for both), add the squares, and take the square root. For example, you get 10.0 with a U of 0.3, and the other lab gets 10.4 with a U of 0.4. Together that is 0.5, so En is 0.4 divided by 0.5, or 0.8. Up to 1, the results agree. Over 1, somebody is further off than they said. A U that is too small fails good work. A U that is too big passes anything, so the lab that runs the test sets a limit on it.",
       "see": [
         "uncertainty",
         "k",
         "traceability"
       ],
-      "farm": "{unit}, day {day}: {result}. That was one lab with one answer. A proficiency test needs a second one.",
+      "farm": "{unit}, day {day}: {result}. Only one lab measured it. A proficiency test needs a second one.",
       "note": {
         "by": "bram",
         "text": "Two of us measured the same bolt once. We still don't talk about it."
@@ -311,7 +311,7 @@
         "SUSPECT"
       ],
       "plain": "Going back to earlier results because the standard or the tool behind them turned out to be wrong.",
-      "more": "When a standard is found out of tolerance, the work done with it since its last good calibration is in question. The farm judges each of those calibrations again with the standard's error put in, and marks it SUSPECT if the verdict changes. If a robot's own sensor fails, everything the robot calibrated since that sensor was last good is marked. Calibrate those again before the next audit. Many labs also say recall for calling an instrument in when it is due. On this farm it only means going back.",
+      "more": "One bad standard can spoil the work you did on every instrument it touched, so you have to find that work and check it. For example, if your humidity generator is found out of tolerance, every hygrometer calibration since its last good one is in question. The farm judges each of those calibrations again with the standard's error put in, and marks it SUSPECT if the verdict changes. If a robot's own sensor fails, everything the robot calibrated since that sensor was last good is marked. Calibrate those again before the next audit. Many labs also say recall for calling an instrument in when it is due. On this farm it only means going back.",
       "see": [
         "standard",
         "traceability",
@@ -333,8 +333,8 @@
         "REFERENCE STANDARD",
         "HOLDOVER"
       ],
-      "plain": "An instrument or an artifact with a known value and a known uncertainty, kept for calibrating others.",
-      "more": "Known does not mean perfect. A standard has an error and drifts too, and an instrument adjusted to it takes on that error without showing it. So standards need calibrating as well. Strictly, a lab keeps its reference standards for calibrating its other standards, and uses working standards on the instruments. This bench calls them all reference standards. A clock standard that loses its signal and keeps time by itself is in holdover.",
+      "plain": "An instrument or an object with a known value and a known uncertainty, kept for calibrating others.",
+      "more": "Your instruments can only be as good as what you compare them with. A standard has a small error and drifts too. For example, if a standard is 0.2 too high and you adjust a gauge to match it, the gauge is now 0.2 too high as well, and nothing shows it. So standards need calibrating as well. Strictly, a lab keeps its reference standards for calibrating its other standards, and uses working standards on the instruments. This bench calls them all reference standards. A clock standard that loses its signal and keeps time by itself is in holdover.",
       "see": [
         "calibration",
         "traceability",
@@ -343,15 +343,15 @@
       "farm": "{unit}, day {day}: calibrated against the {standard}.",
       "note": {
         "by": "kestrel",
-        "text": "Mine come without papers. The numbers are honest. The inspector would like more than my word."
+        "text": "My standards come without papers. The numbers are honest, but the inspector would like more than my word."
       }
     },
     {
       "id": "repeatability",
       "word": "Repeatability",
       "bench": [],
-      "plain": "How closely repeated readings agree when nothing is changed: same thing measured, same instrument, same person, same method, same place, a short time apart.",
-      "more": "Readings can agree with each other perfectly and all be wrong by the same amount. If you change the person, the instrument or the place, you are looking at reproducibility instead.",
+      "plain": "How closely your readings agree when you measure the same thing again a short time later and change nothing.",
+      "more": "Changing nothing means the same instrument, the same person, the same method and the same place. If the readings jump around, you cannot trust any single one of them, so you take a few. For example, 5.1, 5.2 and 5.1 repeat well, and 4.6, 5.5 and 5.0 do not. Readings can also agree with each other perfectly and all be wrong by the same amount, so you still need a calibration. If you change the person, the instrument or the place, you are looking at reproducibility instead.",
       "see": [
         "uncertainty",
         "resolution",
@@ -370,7 +370,7 @@
         "RESOLUTION"
       ],
       "plain": "The smallest difference that an instrument's display can show.",
-      "more": "A fine display is not the same as a true one: an instrument can show three decimals and be wrong in the first. The display rounds, so the value behind it can be up to half a step higher or lower. That is why resolution is one part of the uncertainty.",
+      "more": "It sets how small a change you can see. For example, the fuel gauge shows steps of half a liter, so you cannot see a change of 0.1. The display rounds, so the value behind it can be up to half a step higher or lower. That is why resolution is one part of the uncertainty. More decimals do not make an instrument more correct: it can show three of them and be wrong in the first.",
       "see": [
         "uncertainty",
         "repeatability",
@@ -379,13 +379,13 @@
       "farm": "{unit}, day {day}: U = {u} (k = {k}). The rounding of its own display is one part of that.",
       "note": {
         "by": "bram",
-        "text": "Five digits on the front of this one. Two of them are only there for company."
+        "text": "This one has five digits on the front, and two of them are only there for company."
       }
     },
     {
       "id": "tarantula_feeding",
       "word": "Tarantula: feeding",
-      "plain": "One roach or cricket now and then. She hunts at dusk, waits, and feels it through her feet.",
+      "plain": "She eats one roach or cricket now and then. She hunts at dusk, by waiting until she feels it through her feet.",
       "more": "A grown tarantula eats every two or three weeks, and a well fed one can go more than a month without. A growing one eats every week or so. The food is an insect about the size of her body. Meat and mice are bad for her. By day she may sit beside the roach and do nothing: she is waiting for dusk. If she isn't hungry, take the roach out again and try another day. The farm's calendar runs faster than a real one, so here a feeding round comes about once a week.",
       "see": [
         "tarantula_water",
@@ -396,13 +396,13 @@
       "record": "care",
       "note": {
         "by": "lin",
-        "text": "She isn't being rude to you. She just isn't hungry. I wish more guests were that clear."
+        "text": "She is not being rude to you when she leaves it. She is not hungry today."
       }
     },
     {
       "id": "tarantula_handling",
       "word": "Tarantula: hairs and handling",
-      "plain": "Look, don't hold. She gets nothing out of being picked up, and a fall can kill her.",
+      "plain": "Look at her, but don't pick her up. She gets nothing out of being held, and a fall can kill her.",
       "more": "A tarantula doesn't come to know you the way a pet rat does. Being held only worries her, and her abdomen breaks easily in a fall. Many kinds from the Americas have a patch of tiny barbed hairs there and flick them when they are upset. The hairs itch on the skin and are bad for the eyes and lungs, so wash your hands and keep your face away from the tank. A bald patch says that she has been upset lately. If she has to be moved, she walks into a cup. She lives alone, because another tarantula in the same tank is food. By day she rests, for hours without a step: a ground one by her hide, a burrower down her burrow with her leg tips out, a tree one in her silk. To see more of her, look from dusk on.",
       "see": [
         "tarantula_feeding",
@@ -414,7 +414,7 @@
     {
       "id": "tarantula_molting",
       "word": "Tarantula: molting",
-      "plain": "To grow, she climbs out of her old skin. On her back she is molting, not dead.",
+      "plain": "To grow, she climbs out of her old skin. If she is on her back, she is molting. She isn't dead.",
       "more": "Days or weeks before a molt she stops eating, sits still, and her colors go dull. Then she lies on her back, often for hours, and pulls every leg out of the old skin. Never turn her over and never help. Afterwards she is soft, fangs and all, so food waits a week or more, until the fangs are black again. Never leave a live roach with her at such a time: it could hurt her. Young ones molt every few weeks or months, grown ones about once a year.",
       "see": [
         "tarantula_feeding",
@@ -426,8 +426,8 @@
     {
       "id": "tarantula_water",
       "word": "Tarantula: water",
-      "plain": "A shallow dish of clean water, always. She drinks from it, and it matters more than food.",
-      "more": "Change the water about twice a week, and sooner if there is anything in it. No sponge and no cotton wool in the dish: they only grow germs. She can't drown in a shallow dish, because her hairs keep the water off. A spider who sits by her dish for days may be telling you something. The dish is for drinking. The dampness of the air is a separate matter, and the hygrometer looks after that.",
+      "plain": "She always needs a shallow dish of clean water. She drinks from it, and it matters more than food.",
+      "more": "Change the water about twice a week, and sooner if there is anything in it. Don't put a sponge or cotton wool in the dish, because they only grow germs. She can't drown in a shallow dish, because her hairs keep the water off. If a spider sits by her dish for days, check that it is full and clean. The dish is only for drinking. The dampness of the air is a separate matter, and you use the hygrometer for that.",
       "see": [
         "tarantula_feeding",
         "tarantula_molting"
@@ -441,8 +441,8 @@
       "bench": [
         "TUR"
       ],
-      "plain": "The whole span of the tolerance divided by twice the expanded uncertainty (U) of the calibration, with U taken at about 95 % coverage.",
-      "more": "The limits here are plus and minus the MPE, so this bench simply divides the MPE by U. That is the same number. The U is for the whole calibration, not for the standard alone. 4:1 is a common rule, not a law of nature. Here, under {clean}:1 is marked marginal and under {floor}:1 is refused, both without counting a steady hold.",
+      "plain": "How much better a calibration is than it has to be: the whole tolerance span divided by twice the calibration's U, at about 95 % coverage.",
+      "more": "A low TUR means that the bench can hardly tell a good instrument from a bad one near the limit. The limits here are plus and minus the MPE, so this bench simply divides the MPE by U. That is the same number. For example, an MPE of 5 and a U of 1 give a TUR of 5:1. The U is the expanded uncertainty of the whole calibration, so the standard is only one part of it. Many labs ask for 4:1, but that is a habit and other labs use other numbers. Here, under {clean}:1 is marked marginal and under {floor}:1 is refused, both without counting a steady hold.",
       "see": [
         "uncertainty",
         "mpe",
@@ -452,7 +452,7 @@
       "farm": "{unit}, day {day}: MPE ±{mpe} divided by U = {u} (k = {k}) gives a TUR of {tur}:1.",
       "note": {
         "by": "bram",
-        "text": "Checking a bolt against another bolt off the same shelf. That's about one to one."
+        "text": "If you check a bolt against another bolt off the same shelf, that's about one to one."
       }
     },
     {
@@ -463,7 +463,7 @@
         "NOT TRACEABLE"
       ],
       "plain": "A result is traceable when an unbroken, written-down chain of calibrations links it to a reference, and every link has its uncertainty.",
-      "more": "It belongs to a result, not to an instrument. No instrument is traceable just because it is a good one. On this farm, one overdue standard or one missing certificate breaks the chain. Traceable does not mean good enough for the job, and it does not mean free of mistakes.",
+      "more": "With the chain, anyone can check your result, and without it they only have your word. For example, your hygrometer was calibrated against your humidity generator, and the generator has a certificate from OIRM. On this farm, one overdue standard or one missing certificate breaks the chain. It is always the result that is traceable. A good instrument does not make its results traceable by itself. A traceable result can still have a mistake in it, or be too uncertain for the job.",
       "see": [
         "certificate",
         "standard",
@@ -486,7 +486,7 @@
         "OPERATOR"
       ],
       "plain": "How far the true value could reasonably be from your result, given everything you know about the measurement.",
-      "more": "It is not an error, and it is not a mistake. An error has a sign, and once known it can be corrected. An uncertainty is a margin on each side of the result, never negative, and it is there even when everybody did the job right. This bench combines the standard's spec and certificate, the instrument's resolution, the operator, and the robot if one did the work. Then it multiplies by k to get the expanded uncertainty, U.",
+      "more": "It tells you how much to trust a number before you act on it. For example, 60 ± 1 means that the true value is probably somewhere from 59 to 61. Uncertainty is different from error. An error has a sign, and once you know it you can correct it. An uncertainty is a margin on each side of the result, never negative, and it is there even when everybody did the job right. This bench combines the standard's spec and certificate, the instrument's resolution, the operator, and the robot if one did the work. Then it multiplies by k to get the expanded uncertainty, U.",
       "see": [
         "k",
         "error",
@@ -497,31 +497,31 @@
       "farm": "{unit}, day {day}: the error found was {as_found}, give or take U = {u} (k = {k}).",
       "note": {
         "by": "kestrel",
-        "text": "The honest ones tell you how unsure they are. Buy from those."
+        "text": "If a seller tells me how unsure the number is, I trust that seller more."
       }
     },
     {
       "id": "end_of_period_reliability",
       "word": "End-of-period reliability",
       "plain": "The probability that an instrument is still in tolerance when its calibration interval ends.",
-      "more": "You can only estimate it: count the ones that came back on time, and see what share of them was found in tolerance. That share is the observed reliability. A lab sets a goal, 95 % on this farm, and shortens an interval that falls short of it. A few calibrations prove little. Five good ones out of five still fit a real reliability of about 55 %, so read the limits beside the share too. One that came back late says little about the interval, because the interval was already over.",
+      "more": "It tells you whether your intervals are too long. You can only estimate it: count the ones that came back on time, and see what share of them was found in tolerance. For example, if 19 out of 20 were in tolerance, the share is 95 %. That share is the observed reliability. A lab sets a goal, 95 % on this farm, and shortens an interval that falls short of it. A few calibrations prove little. Five good ones out of five still fit a real reliability of about 55 %, so read the limits beside the share too. One that came back late says little about the interval, because the interval was already over.",
       "see": [
         "interval",
         "as_found",
         "tolerance",
         "false_accept_risk"
       ],
-      "farm": "{unit}, day {day}: {in_or_out}. One more to count. The reliability page, in the actions menu, adds them up.",
+      "farm": "{unit}, day {day}: {in_or_out}. That is one more to count. The reliability page, in the actions menu, adds them up.",
       "note": {
         "by": "vance",
-        "text": "One good result is an anecdote. I file those separately."
+        "text": "I am glad that this one passed. I would still like to see the others."
       }
     },
     {
       "id": "false_accept_risk",
       "word": "Probability of false accept (PFA)",
-      "plain": "The probability that a calibration finds an instrument that is really out of tolerance, and passes it.",
-      "more": "Two things have to happen: the instrument is out of tolerance, and the measurement misses it. If either one is rare, the risk is small. It is about all calibrations of that kind, and it can be worked out before the next one is done. The chance that one result you already have is wrong is another figure, and it depends on how close that result was to the limit. The farm works its estimate out from the errors it has found on time, the acceptance limit and the uncertainty.",
+      "plain": "The probability that a calibration gets an instrument that is really out of tolerance, and passes it.",
+      "more": "It tells you how often your bench is likely to send a bad instrument back to work. Two things have to happen: the instrument is out of tolerance, and the measurement misses it. For example, if 10 in 100 come in out of tolerance and the bench misses 1 of those 10, the PFA is 1 in 100. If either one is rare, the risk is small. It is about all calibrations of that kind, and it can be worked out before the next one is done. The chance that one result you already have is wrong is another figure, and it depends on how close that result was to the limit. The farm works its estimate out from the errors it has found on time, the acceptance limit and the uncertainty.",
       "see": [
         "false_accept",
         "guard_band",

@@ -343,7 +343,7 @@ func test_the_look_the_other_way_is_true_and_capped() -> String:
 				return "Only 1 in 10."
 		var credits: int = gs.credits
 		gs.calibrate(OTHER)
-		if gs.credential_state["concern"] != { "unit": OTHER, "tell": "standard" } or _plan._said(gs, "A mild concern") != 1 or gs.credits != credits:
+		if gs.credential_state["concern"] != { "unit": OTHER, "tell": "standard" } or _plan._said(gs, "a mild concern") != 1 or gs.credits != credits:
 			return "The tenth had an overdue standard: %s" % gs.credential_state["concern"]
 		if _reload(gs) != "":
 			return "It saves."
@@ -351,12 +351,12 @@ func test_the_look_the_other_way_is_true_and_capped() -> String:
 			return "Kept, once."
 		for i: int in 20:
 			gs.calibrate(OTHER)
-		if _plan._said(gs, "A mild concern") != 1:
+		if _plan._said(gs, "a mild concern") != 1:
 			return "At most one a day."
 		_morning(gs)
 		for i: int in 10:
 			gs.calibrate(OTHER)
-		if _plan._said(gs, "A mild concern") != 2:
+		if _plan._said(gs, "a mild concern") != 2:
 			return "Another day, another look."
 		gs.get_sensor(gs.get_sensor(OTHER).calibrated_by).cal_due_day = 1000
 		gs.calibrate(OTHER)
@@ -576,7 +576,7 @@ func test_a_proficiency_round_every_28_d() -> String:
 func test_it_hands_it_back_at_wonky() -> String:
 	return _run(func(gs: GameStateScript) -> String:
 		var said: Array[String] = _morning(gs, 1, 2)
-		if gs.credential_stage != "suspended" or not "I should not be signing in this building." in said[0]:
+		if gs.credential_stage != "suspended" or not "I should not be signing in this building while the drift is so high." in said[0]:
 			return "It hands it back: %s" % [said]
 		if gs.credential_retake().line != FormC1.line("back_wonky"):
 			return "Not back while the farm is WONKY."
