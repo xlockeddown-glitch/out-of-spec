@@ -35,7 +35,7 @@ const TAKEN: Dictionary[String, Array] = {
 		Vector3(3.0, 19.0, 5.5), # the slab
 		Vector3(-2.0, 7.0, 2.0), # where one arrives
 		Vector3(0.3, 0.8, 2.8), # out of sight behind the rack
-		Vector3(8.5, 6.0, 6.6), # the hamster
+		Vector3(7.8, 7.8, 6.6), # the hamster
 	],
 	Shuttle.DEIMOS: [
 		Vector3(-14.0, 1.0, 6.9), # the shuttle and its wings

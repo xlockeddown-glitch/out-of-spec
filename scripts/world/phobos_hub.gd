@@ -60,7 +60,7 @@ const SPOTS: Dictionary[String, Vector3] = {
 }
 ## The animal one meets at each of those two stations, and where.
 const ANIMALS_AT: Dictionary[String, Vector3] = {
-	Shuttle.PHOBOS: Vector3(8.5, 0, 6.0),
+	Shuttle.PHOBOS: Vector3(7.8, 0, 7.8),
 	Shuttle.DEIMOS: Vector3(-2.5, 0, 13.0),
 }
 ## No stones this close to it [PLACEHOLDER].
