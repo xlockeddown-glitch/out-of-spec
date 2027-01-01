@@ -245,27 +245,29 @@ def ears():
                 add(part, GOLD, skin(block(q, (.036, .0125, .030), .0115, w), q - .07, q + .07, .0085, 130), "satin")
 
 
-def tail():
-    path = smooth_path(A([TAIL + [0, .010, -.060], TAIL, (0, .315, .320), (-.016, .315, .470), TUFT, (-.096, .640, .660), (-.102, .760, .650)]), 5)
-    k = int(np.argmin(np.linalg.norm(path - TUFT, axis=1)))
+def tail(points, end, tail_part, tuft_part, up=np.eye(3)):
+    """Along `points`, with the tuft from `end` on. `up` turns the tuft the way it points."""
+    path = smooth_path(A(points), 5)
+    k = int(np.argmin(np.linalg.norm(path - end, axis=1)))
     w = np.interp(np.arange(len(path)), [0, 6, k, len(path) - 1], [.046, .036, .027, .026])
-    add("torso__loose_Tail", FUR, sweep(path[:k + 1], w[:k + 1], None, 9), "cloth", lambda p, n: np.repeat(rgb(FUR_DARK)[None], len(p), 0) * (.94 + .06 * n[:, 1:2]))
-    add("Tail__loose_Tuft", FUR_DARK, sweep(path[k - 1:], w[k - 1:] * .985, None, 9), "cloth", lambda p, n: np.repeat(rgb(FUR_DARK)[None], len(p), 0) * (.94 + .06 * n[:, 1:2]))
+    dark = lambda p, n: np.repeat(rgb(FUR_DARK)[None], len(p), 0) * (.94 + .06 * n[:, 1:2])
+    add(tail_part, FUR, sweep(path[:k + 1], w[:k + 1], None, 9), "cloth", dark)
+    add(tuft_part, FUR_DARK, sweep(path[k - 1:], w[k - 1:] * .985, None, 9), "cloth", dark)
     # A tuft like a brush dipped in cream.
     o = path[-1]
-    dip = fade(lambda p: (p[:, 1] - o[1] - .070) / .07, FUR_DARK, CREAM)
+    dip = fade(lambda p: ((p - o) @ up[1] - .070) / .07, FUR_DARK, CREAM)
     for j in range(7):
         t = j * 2 * pi / 6 + .3
         r = 0 if j == 6 else 1
         d = A([cos(t), 0, sin(t)]) * r
-        tuft("Tail__loose_Tuft", [o + d * .012 + [0, -.050, 0], o + d * .060 + [0, .020, 0], o + d * .062 + [0, .100, -.010], o + d * .026 + [.006, .176 + .034 * (j % 2) + .060 * (1 - r), -.050]], .054, dip, FUR_DARK, .74, unit(d + [0, 0, .01]), 7)
+        hair = [d * .012 + [0, -.050, 0], d * .060 + [0, .020, 0], d * .062 + [0, .100, -.010], d * .026 + [.006, .176 + .034 * (j % 2) + .060 * (1 - r), -.050]]
+        tuft(tuft_part, [o + h @ up for h in hair], .054, dip, FUR_DARK, .74, unit(d + [0, 0, .01]) @ up, 7)
     ring = np.linspace(0, 2 * pi, 15)
     q, d = path[k], unit(path[k + 1] - path[k - 1])
-    u = unit(np.cross(d, X))
+    u = unit(np.cross(d, X if abs(d[0]) < .9 else Y))
     v = np.cross(d, u)
     for z, color in ((0, SUIT), (.024, SUIT_LIT)):
-        add("Tail__loose_Tuft", color, loop(q + d * z + .0295 * (np.outer(np.cos(ring), u) + np.outer(np.sin(ring), v)), .0125, .0060, 5, normal=np.outer(np.cos(ring), u) + np.outer(np.sin(ring), v)))
-
+        add(tuft_part, color, loop(q + d * z + .0295 * (np.outer(np.cos(ring), u) + np.outer(np.sin(ring), v)), .0125, .0060, 5, normal=np.outer(np.cos(ring), u) + np.outer(np.sin(ring), v)))
 
 
 def straps():
@@ -282,5 +284,14 @@ limbs()
 head()
 lamp()
 ears()
-tail()
-raise SystemExit(hero.write())
+tail([TAIL + [0, .010, -.060], TAIL, (0, .315, .320), (-.016, .315, .470), TUFT, (-.096, .640, .660), (-.102, .760, .650)], TUFT, "torso__loose_Tail", "Tail__loose_Tuft")
+hero.write()
+
+# On a seat there is no room behind him, so it lies round his hip with the tuft beside his knee.
+hero = Hero("tuss_sat", hero.joints | {"torso__TailSat": TAIL}, SUIT, SUIT_DARK, SUIT_LIT)
+add = hero.add
+ahead = unit(A([.10, .30, -1]))
+side = unit(np.cross(ahead, Y))
+tail([TAIL + [0, .010, -.060], TAIL + [-.020, -.020, .012], (-.110, .350, .258), (-.228, .342, .190), (-.292, .342, .060), (-.302, .350, -.060), (-.296, .366, -.130)],
+     A([-.302, .350, -.060]), "torso__TailSat", "torso__TailSat", A([side, ahead, np.cross(side, ahead)]))
+raise SystemExit(hero.write(standing=False))

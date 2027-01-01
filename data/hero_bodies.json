@@ -1,11 +1,11 @@
 {
-  "_note": "The three main characters: how each one moves and how things hang on it. Every number is a [PLACEHOLDER]. Meters and degrees, measured on the model before it is scaled; x is for the right side. Joints are not here: they come from the model itself. loose: a part that swings. hz is how fast, damp how soon it stops, most how far it turns, inward how far toward the body, wind how much running pushes it back.",
+  "_note": "The three main characters: how each one moves and how things hang on it. Every number is a [PLACEHOLDER]. Meters and degrees, measured on the model before it is scaled; x is for the right side. Joints are not here: they come from the model itself. loose: a part that swings. hz is how fast, damp how soon it stops, most how far it turns, inward how far toward the body, wind how much running pushes it back. sit_up: how much higher the hips sit than the seat. sit_toes: how far the toes point up on a chair.",
   "bodies": [
     {
       "id": "mika", "name": "Mika", "suit": "#7F6BE0",
       "palm": [0.018, -0.082, -0.008],
       "pack": [0.0, 0.800, 0.170], "pack_scale": 0.74,
-      "arm_out": 8.0, "can": 0.86, "tag_m": 0.0,
+      "arm_out": 8.0, "can": 0.86, "tag_m": 0.0, "sit_up": 0.0, "sit_toes": 72.0,
       "gesture": "look_far", "gesture_every_s": 6.0, "run_arms": "wide",
       "stride": 1.05, "stands": 1.0, "bounce": 1.2, "lean": 1.1, "sway": 1.0, "look": 1.15, "arms_out": 12.0,
       "boot": "#F4B23C", "boot_trim": ["foot", 0.056, 0.073, 0.073, 0.022], "band": ["shin", -0.045, 0.066],
@@ -23,7 +23,7 @@
       "id": "timo", "name": "Timo", "suit": "#F39732",
       "palm": [0.018, -0.078, -0.006],
       "pack": [0.0, 0.790, 0.165], "pack_scale": 0.74,
-      "arm_out": 12.0, "can": 0.82, "tag_m": 0.0,
+      "arm_out": 12.0, "can": 0.82, "tag_m": 0.0, "sit_up": 0.0, "sit_toes": 72.0,
       "gesture": "tap_foot", "gesture_every_s": 7.2, "run_arms": "pump",
       "stride": 1.0, "stands": 1.0, "bounce": 1.13, "lean": 1.0, "sway": 1.08, "look": 1.0, "arms_out": 17.0,
       "boot": "#207779", "boot_trim": ["shin", -0.117, 0.083, 0.083, 0.0], "band": ["leg", -0.190, 0.089],
@@ -39,11 +39,11 @@
       "id": "tuss", "name": "Tuss", "suit": "#6E9F3C",
       "palm": [0.022, -0.090, -0.008],
       "pack": [0.0, 0.740, 0.190], "pack_scale": 0.66,
-      "arm_out": 12.0, "can": 0.72, "tag_m": 0.0,
+      "arm_out": 12.0, "can": 0.72, "tag_m": 0.0, "sit_up": 0.07, "sit_toes": 40.0,
       "gesture": "hop", "gesture_every_s": 5.0, "run_arms": "back",
       "stride": 1.15, "stands": 0.88, "bounce": 1.9, "lean": 1.3, "sway": 0.8, "look": 1.3, "arms_out": 13.0,
       "boot": "", "boot_trim": ["shin", -0.110, 0.062, 0.062, 0.0], "band": ["leg", -0.070, 0.124],
-      "under": { "hat": ["Lamp"], "coat": ["Wrench"], "trousers": ["Wrench"], "poncho": ["Wrench", "Knot", "Scarf"] },
+      "under": { "hat": ["Lamp"], "coat": ["Wrench"], "trousers": ["Wrench", "leg_l", "leg_r"], "boots": ["shin_l", "shin_r"], "poncho": ["Wrench", "Knot", "Scarf"] },
       "loose": {
         "EarLeft": { "hz": 2.6, "damp": 0.17, "most": 42, "inward": 14, "wind": 0.55 },
         "EarRight": { "hz": 3.0, "damp": 0.17, "most": 38, "inward": 14, "wind": 0.5 },

@@ -1,6 +1,8 @@
 extends RefCounted
 ## The three main characters as a WalkerModel: the same checks for each of them.
 
+const Passenger = preload("res://scripts/walker/tractor_passenger.gd")
+const Boat = preload("res://scripts/world/river_boat.gd")
 const STEP_S: float = 1.0 / 60.0
 const MOST_TRIANGLES: int = 30000
 const MOST_SURFACES: int = 60
@@ -241,6 +243,7 @@ func test_each_one_blinks_and_has_a_habit_of_its_own() -> String:
 		var blinks: int = 0
 		var shut: bool = false
 		var still: Array[Vector3] = []
+		_wait(model, 1.5)
 		for hand: Node3D in model._hands:
 			still.append(hand.global_position)
 		var far: float = 0.0
@@ -255,7 +258,7 @@ func test_each_one_blinks_and_has_a_habit_of_its_own() -> String:
 				far = maxf(far, model._hands[side].global_position.distance_to(still[side]))
 		if blinks < 2 or blinks > 6:
 			return "It blinks %d times in 9 seconds." % blinks
-		if far < 0.15:
+		if far < 0.25:
 			return "It never does anything with its hands, only %.2f m." % far
 		var habit: String = model._hero.tune.gesture
 		if seen.has(habit):
@@ -508,3 +511,113 @@ func test_boot_paint_and_suit_bands_sit_on_each_body() -> String:
 			if absf(at.x - hip.x) > 0.06 or at.y < 0.1 or at.y > hip.y:
 				return "A band is at %s, and the leg starts at %s." % [at, hip]
 		return "")
+
+
+func test_each_body_sits_on_a_chair_and_gets_up_again() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		model.set_coat_color(Cosmetics.COAT_COLORS[1].id)
+		for side: int in 2:
+			model.pose_arm(side, 0.0, 0.0)
+		model._hero.settle()
+		var before: Array[String] = _shape(model)
+		model.set_seated(true)
+		model._hero.settle()
+		for side: int in 2:
+			var toes: float = rad_to_deg(model._hero.feet[side].global_basis.orthonormalized().get_euler().x)
+			if toes < 30.0 or toes > 80.0:
+				return "The toes of foot %d point up by %.0f degrees." % [side, toes]
+			var hand: Vector3 = model._figure.global_transform.affine_inverse() * model._hands[side].global_position
+			if hand.distance_to(model._hero.lap(side)) > 0.1:
+				return "Hand %d isn't in the lap." % side
+		var hip: float = model.to_local(model._hero.thighs[0].global_position).y
+		if hip < -0.05 or hip > 0.15:
+			return "Its hips are %.2f m above the seat." % hip
+		# The back of a chair is this far behind the middle of its seat.
+		var back: float = _bounds(model._figure, model).end.z
+		if back > 0.45:
+			return "Something goes through the back of the chair, %.2f m behind it." % back
+		model.set_seated(false)
+		model._hero.settle()
+		if _shape(model) != before:
+			return "It doesn't stand as it did before."
+		model.set_seated(true)
+		var blinked: bool = false
+		for i: int in int(9.0 / STEP_S):
+			model._hero._process(STEP_S)
+			blinked = blinked or model._eyes[1].visible
+		if not blinked:
+			return "It never blinks on a seat."
+		return "")
+
+
+func test_a_seated_model_changes_its_body() -> String:
+	var model := WalkerModel.new("", "mika")
+	(Engine.get_main_loop() as SceneTree).root.add_child(model)
+	model.set_seated(true)
+	model.set_body("tuss")
+	var other := WalkerModel.new("", "tuss")
+	(Engine.get_main_loop() as SceneTree).root.add_child(other)
+	other.set_seated(true)
+	var same: bool = model.is_seated() and _shape(model) == _shape(other)
+	model.set_body("")
+	var old: bool = model.is_seated() and model.body() == ""
+	model.free()
+	other.free()
+	return "" if same and old else "A body that is changed on a seat must sit there like any other."
+
+
+func test_each_body_fits_the_seats_of_the_vehicles() -> String:
+	for id: String in HeroBody.ids():
+		var cart := GolfCart.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(cart)
+		for slot: int in [-1, 0]:
+			var rider: WalkerModel = Passenger.new(id)
+			cart.add_child(rider)
+			rider.set_seated(true)
+			rider.follow(cart, slot)
+			rider._process(STEP_S)
+			rider._hero.settle()
+			var seat_y: float = rider.global_position.y
+			var sole: float = _bounds(rider._hero.feet[0], cart).position.y + cart.global_position.y - seat_y
+			if absf(sole + 0.2) > 0.03:
+				return "%s: in the golf cart its soles are %.2f m from the floor." % [id, sole + 0.2]
+			var wanted: Vector3 = Passenger.WHEEL if slot < 0 else rider._hero.lap(1)
+			var hand: Vector3 = rider._figure.global_transform.affine_inverse() * rider._hands[1].global_position
+			if hand.distance_to(wanted) > 0.1:
+				return "%s: in the golf cart, seat %d, its hand is %.2f m off." % [id, slot, hand.distance_to(wanted)]
+			# A jump seat of the tractor has a step and a handle.
+			rider._settle_in(Passenger.TREAD_Y, Passenger.HANDLE)
+			rider._hero.settle()
+			hand = rider._figure.global_transform.affine_inverse() * rider._hands[1].global_position
+			if hand.distance_to(Passenger.HANDLE) > 0.1:
+				return "%s: on a jump seat its hand is %.2f m from the handle." % [id, hand.distance_to(Passenger.HANDLE)]
+			for side: int in 2:
+				var tread: float = _bounds(rider._hero.feet[side], rider._figure).position.y
+				if absf(tread - Passenger.TREAD_Y) > 0.02:
+					return "%s: on a jump seat foot %d is %.2f m off the step." % [id, side, tread - Passenger.TREAD_Y]
+			rider.free()
+		cart.free()
+	return ""
+
+
+func test_each_body_holds_the_oars_all_the_way() -> String:
+	for id: String in HeroBody.ids():
+		var boat := Boat.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(boat)
+		var rower: WalkerModel = Boat.Rower.new(id)
+		boat._hull.add_child(rower)
+		rower.position = Vector3(0, 0.34, -0.3)
+		rower.rotation.y = PI
+		rower.set_seated(true)
+		for pulled: float in [0.0, 0.3, 0.6, 1.0]:
+			var sweep: float = lerpf(rower.reaches(), 0.55, pulled)
+			for i: int in 2:
+				var side: float = i * 2.0 - 1.0
+				boat._oars[i].rotation = Vector3(0.0, -side * sweep, -side * 0.2)
+			rower.row(pulled, boat._oars)
+			for i: int in 2:
+				var hand: Vector3 = boat._oars[i].global_transform.affine_inverse() * rower._hands[1 - i].global_position
+				if Vector2(hand.y, hand.z).length() > 0.13:
+					return "%s: at %.1f of the stroke a hand is %.2f m off its oar." % [id, pulled, Vector2(hand.y, hand.z).length()]
+		boat.free()
+	return ""

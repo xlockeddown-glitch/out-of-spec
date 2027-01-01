@@ -43,16 +43,30 @@ var _asked_s: float = 0.0
 
 
 class Rower extends "res://scripts/walker/tractor_passenger.gd":
+	## How far in from the boat's side an oar is held.
+	const HELD_M: float = 0.46
+
 	func _process(_delta: float) -> void:
 		pass
 
+	## How far the oars are ahead when it reaches for them. The main characters have shorter arms.
+	func reaches() -> float:
+		return -0.6 if _hero == null else -0.2
+
 	## At 0 the arms reach forward, and at 1 the handles are at the chest.
-	func row(pulled: float) -> void:
+	## The main characters hold on to `oars`, which are in the boat with them.
+	func row(pulled: float, oars: Array[Node3D] = []) -> void:
 		seat.hide()
 		_lean = 0.0
-		var pose := Basis(Vector3.RIGHT, lerpf(-0.26, 0.2, pulled))
-		_upper.transform = Transform3D(pose, pose * Vector3.DOWN * 0.54)
-		_place_coat()
+		var leans: float = lerpf(-0.26 if _hero == null else -0.5, 0.2, pulled)
+		_bend_over(Basis(Vector3.RIGHT, leans))
+		if _hero != null:
+			pose_head(Vector3(-leans * 0.7, 0.0, 0.0))
+			for side: int in oars.size():
+				# It faces the stern, so the oar on the boat's left is on its right.
+				var handle: Vector3 = oars[side].transform * Vector3((0.5 - side) * 2.0 * HELD_M, 0, 0)
+				_hold(1 - side, (transform * _figure.transform).affine_inverse() * handle)
+			return
 		for side: int in 2:
 			pose_arm(side, lerpf(1.25, 0.55, pulled), 0.0, lerpf(0.25, 1.5, pulled), 0.0)
 
@@ -259,7 +273,7 @@ func _row_oars(row: Dictionary) -> void:
 	_stroke = p
 	var drives: bool = p < DRIVE
 	var pulled: float = smoothstep(0.0, 1.0, p / DRIVE) if drives else 1.0 - smoothstep(0.0, 1.0, (p - DRIVE) / (1.0 - DRIVE))
-	var sweep: float = lerpf(-0.6, 0.55, pulled)
+	var sweep: float = lerpf((_rider as Rower).reaches() if _rider is Rower else -0.6, 0.55, pulled)
 	var dip: float = 0.3 if drives else 0.3 - 0.26 * sin(PI * (p - DRIVE) / (1.0 - DRIVE))
 	if aboard == "":
 		sweep = 1.3
@@ -269,7 +283,7 @@ func _row_oars(row: Dictionary) -> void:
 		var side: float = i * 2.0 - 1.0
 		_oars[i].rotation = Vector3(0.0, -side * sweep, -side * dip)
 	if _rider is Rower:
-		(_rider as Rower).row(pulled)
+		(_rider as Rower).row(pulled, _oars)
 	elif _rider is NpcFigure:
 		for arm: Node3D in (_rider as NpcFigure)._arms:
 			arm.rotation = Vector3(lerpf(1.3, 0.75, pulled), 0.0, 0.0)

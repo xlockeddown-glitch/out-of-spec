@@ -48,8 +48,8 @@ class Hero(Person):
             color, finish = SHADE["plain"], "boot"
         super().add(part, color, shape, finish, tint)
 
-    def write(self, bake=True):
-        super().write(bake)
+    def write(self, bake=True, standing=True):
+        super().write(bake, standing)
         path = cast_sculpt.OUT / f"hero_{self.name}.glb"
         (cast_sculpt.OUT / f"cast_{self.name}.glb").replace(path)
         triangles, surfaces = sum(len(b[4]) for b in self.bits), len({b[:2].__repr__() for b in self.bits})

@@ -20,6 +20,9 @@ const RUN_MPS: float = 4.5
 const MOVED_M: float = 1.5
 ## Sitting: how much nearer the feet come than straight legs, so the knees bend up.
 const SIT_REACH: float = 0.86
+const SIT_ANKLE_M: float = 0.05
+## Where a hand lies on the knee under it.
+const LAP := Vector3(0.0, 0.075, 0.03)
 ## The steepest it stands on its toes, before the feet leave the ground.
 const TIPTOE_RAD: float = 1.1
 const LOOSE := { "hz": 2.5, "damp": 0.25, "most": 30.0, "inward": 6.0, "wind": 0.3 }
@@ -47,7 +50,10 @@ var tiptoes: bool = false
 ## Wants the hands closed though nothing hangs in them, for a wheel or a handlebar.
 var closed: Array[bool] = [false, false]
 var loose: Array[Loose] = []
+## The height over the seat of a flat floor for the feet. NAN is a plain chair, where they stick out.
+var floor_y: float = NAN
 
+var _awake_s: float = 0.0
 var _model: WalkerModel
 var _open_hands: Array[MeshInstance3D] = []
 var _fists: Array[MeshInstance3D] = []
@@ -84,11 +90,12 @@ static func ids() -> Array[String]:
 	return all
 
 
-## Part name -> its mesh and its joint, for the body and the clothes cut for it.
+## Part name -> its mesh and its joint, for the body, the clothes cut for it, and what it swaps when it sits.
 static func parts(body: String) -> Dictionary:
 	if not _models.has(body):
 		var found := {}
-		for path: String in ["res://assets/voxels_cute/hero_%s.glb" % body, "res://assets/voxels_cute/hero_%s_wear.glb" % body]:
+		for path: String in ["res://assets/voxels_cute/hero_%s.glb" % body, "res://assets/voxels_cute/hero_%s_wear.glb" % body,
+				"res://assets/voxels_cute/hero_%s_sat.glb" % body]:
 			if not ResourceLoader.exists(path):
 				continue
 			var model: Node = (load(path) as PackedScene).instantiate()
@@ -227,11 +234,12 @@ func tuck(worn: Array[String]) -> void:
 	for look: String in worn:
 		for part: String in tune.under.get(look, []):
 			_named[part].visible = false
-	# A boot of the clothes goes over the whole foot and over the trim of the boot under it.
+	# A boot of the clothes goes over the whole foot, over a shin that is wider than it is (`boots`) and over the trim of the boot under it.
 	for side: int in feet.size():
 		var bare: bool = not _model._dressing.any(
 			func(piece: MeshInstance3D) -> bool: return piece.get_parent() == feet[side])
 		(feet[side].get_child(0) as MeshInstance3D).visible = bare
+		_named["shin" + SIDES[side]].visible = bare or not tune.under.has("boots")
 		if side < _model._boot_trims.size():
 			_model._boot_trims[side].visible = bare
 
@@ -263,7 +271,9 @@ func put_on() -> Array[Node]:
 		shins.append(_joint(self, "Shin" + end, knee))
 		feet.append(_joint(self, "Foot" + end, ankle))
 		thighs[side].add_child(made("leg" + end, hip))
+		_named["leg" + end] = thighs[side].get_child(0)
 		shins[side].add_child(made("shin" + end, knee))
+		_named["shin" + end] = shins[side].get_child(0)
 		feet[side].add_child(made("foot" + end, ankle))
 		# The walker turns a leg about its middle. The foot hangs on that, the knee follows.
 		var leg: MeshInstance3D = _model._legs[side]
@@ -331,6 +341,7 @@ func put_on() -> Array[Node]:
 			_named[names[1].trim_prefix("loose_")] = piece
 			hung.append(piece)
 	_model._pack.position = place("pack") + ground
+	_lay_tail(false)
 	return hung
 
 
@@ -358,6 +369,10 @@ func _swinging(mesh: MeshInstance3D, part: String, from: Vector3) -> Node3D:
 
 func _process(delta: float) -> void:
 	if is_visible_in_tree():
+		# Nothing else moves one that sits, so it blinks by itself.
+		if _model.is_seated() and not GameSettings.reduced_effects():
+			_awake_s += delta
+			_model.pose_eyes(HeroMotion.blinks(_awake_s + get_instance_id() % 7))
 		settle(delta)
 
 
@@ -454,10 +469,51 @@ func _swing(delta: float) -> void:
 		bit.node.quaternion = turned
 
 
-## Puts both feet out in front of a seat, with the knees bent up a little.
-func sit() -> void:
+## Settles on a seat, or gets up from it. Both feet go out in front with the knees bent up a little:
+## flat on a floor, or up in the air on a chair.
+func sit(on: bool) -> void:
+	_lay_tail(on)
+	if not on:
+		closed = [false, false]
+		floor_y = NAN
+		tiptoes = false
+		for side: int in 2:
+			_put_foot(side, at("foot" + SIDES[side]), 0.0)
+		return
+	var up: float = number("sit_up")
+	_model._upper.position.y += up
 	for side: int in 2:
-		_model._legs[side].position.z += (hips[side].y - at("foot" + SIDES[side]).y) * (1.0 - SIT_REACH)
+		var ankle := Vector3(hips[side].x, up + SIT_ANKLE_M, -(_long[side].x + _long[side].y) * SIT_REACH)
+		_put_foot(side, ankle, deg_to_rad(number("sit_toes")))
+
+
+func _put_foot(side: int, ankle: Vector3, toes: float) -> void:
+	var tipped := Basis(Vector3.RIGHT, toes)
+	_model._legs[side].transform = Transform3D(tipped, ankle - tipped * _foot_from_leg[side])
+
+
+## Puts the feet of a seated one flat on a floor `low` over the seat, or as near it as they come.
+func rest_feet(low: float) -> void:
+	floor_y = low
+	var up: float = number("sit_up")
+	for side: int in 2:
+		var long: float = (_long[side].x + _long[side].y) * SIT_REACH
+		var down: float = minf(up - low + sole(side).position.y, long)
+		var ankle := Vector3(at("foot" + SIDES[side]).x, up - down, -sqrt(long * long - down * down))
+		_put_foot(side, ankle, 0.0)
+
+
+## Where a hand lies in the lap of a seated one.
+func lap(side: int) -> Vector3:
+	_stand(side)
+	return shins[side].position + LAP
+
+
+## A tail has no room behind it on a seat, so it lies round the hip.
+func _lay_tail(sat: bool) -> void:
+	if _named.has("TailSat"):
+		_named["TailSat"].visible = sat
+		_named["Tail"].visible = not sat
 
 
 ## Shorter legs carry a smaller can, so it never drags. Its handle stays in the palm.

@@ -210,11 +210,18 @@ class Bone:
         return self.a + np.c_[r * np.cos(way), -t * self.long, r * np.sin(way)] @ self.axes
 
 
-def on_bone(old, new, thick, most, tucked=False, gap=GAP):
-    """`tucked`: what lies over the joint goes in under the piece before it."""
+def on_bone(old, new, thick, most, tucked=False, gap=GAP, elbow=None):
+    """`tucked`: what lies over the joint goes in under the piece before it.
+    `elbow`: the end of the bone (0 or 1) where the cloth closes round the joint, so that no edge stands out of a bent arm."""
     def to(p):
         t, way, r = old.measure(p)
         out = off_skin(r, old.look(t, way), new.look(t, way), thick, most, p, gap)
+        if elbow is not None:
+            over = np.maximum((t - elbow) * (1 if elbow else -1), 0) * new.long
+            ball = np.maximum(out, .03)
+            near = .8 * ball * (1 - np.exp(-over / (.8 * ball)))
+            out = out * np.sqrt(1 - (near / ball) ** 2)
+            t = np.where(over > 0, elbow + (1 if elbow else -1) * near / new.long, t)
         return new.place(t, way, out * (1 - .09 * np.clip((.12 - t) / .12, 0, 1)) if tucked else out)
     return to
 
@@ -337,17 +344,21 @@ def paint(color):
             "metallicFactor": 0.0, "roughnessFactor": .86}}
 
 
-def ball(piece, bone):
-    """Cloth over a knee, so that a bent leg shows no gap between its two pieces."""
+def ball(piece, bone, size, lining=False):
+    """Cloth over a knee or an elbow, so that a bent limb shows no gap between its two pieces.
+    `lining`: cloth all along the bone, under a piece that has splits."""
     area = {}
     for look, p, _, t, _ in piece:
         area[look["name"]] = area.get(look["name"], 0) + np.linalg.norm(
             np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]), axis=1).sum()
     main = max(area, key=area.get)
     look = next(s[0] for s in piece if s[0]["name"] == main)
-    size = float(np.percentile(bone.reach[0], 85)) + LEG_GAP + .006
+    size += float(np.percentile(bone.reach if lining else bone.reach[0], 85))
     at = bone.place(A([0.0]), A([0.0]), A([0.0]))[0]
-    got = skin(egg(at, (size, size, size)), at - size * 1.2, at + size * 1.2, size / 7, 260)
+    sizes = A([size, size, size])
+    if lining:
+        at, sizes = bone.place(A([.5]), A([0.0]), A([0.0]))[0], A([size, bone.long * .8, size])
+    got = skin(egg(at, tuple(sizes)), at - sizes * 1.2, at + sizes * 1.2, size / 7, 260)
     return piece + [(look, got[0], got[1], got[2], [])]
 
 
@@ -450,8 +461,10 @@ def dress(name):
             pad, piece = pads(piece, knee[1])
             thigh = moved(only(piece, knee[1] - .012, True), on_bone(*bones[0], thick, MOST["leg"], False, LEG_GAP))
             shin = only(piece, knee[1] + .024, False)
+            if name == "tuss":  # his own trousers are put away: they are wider than these
+                thigh = ball(thigh, bones[0][1], .012 if has_boot else -.004, True)
             done[part] = (new[0], thigh, [])
-            done[part[:-2] + "_shin" + side] = (new[1], ball(moved(only(shin, BOOT_TOP - .006, True) if has_boot else shin, on_shin), bones[1][1]) + moved(pad, on_bone(*bones[1], thick, MOST["leg"], False, LEG_GAP)), [])
+            done[part[:-2] + "_shin" + side] = (new[1], ball(moved(only(shin, BOOT_TOP - .006, True) if has_boot else shin, on_shin), bones[1][1], LEG_GAP + (.024 if has_boot else .006)) + moved(pad, on_bone(*bones[1], thick, MOST["leg"], False, LEG_GAP)), [])
             if has_boot:
                 foot = only(piece, BOOT_TOP, False)
                 old_box = np.concatenate([x[1] for x in foot])
@@ -472,7 +485,11 @@ def dress(name):
             end = body.at[b % side] if upper else A([s * .365, .44, 0])
             names = ("arm", "fore") if upper else ("fore", "hand")
             bones = (Bone(start, end, body.cloud([a % side])), Bone(at[names[0] + side], at[names[1] + side], hero.cloud([names[0] + side])))
-            done[part] = (at[names[0] + side], moved(piece, on_bone(*bones, thick, MOST["poncho" if "poncho" in part else "sleeve"], False, GAP if "poncho" in part else SLEEVE_GAP)), shapes)
+            loose = "poncho" in part
+            to = on_bone(*bones, thick, MOST["poncho" if loose else "sleeve"], False, GAP if loose else SLEEVE_GAP,
+                         None if loose else 1 if upper else 0)
+            piece = moved(piece, to)
+            done[part] = (at[names[0] + side], piece if upper else ball(piece, bones[1], .012), shapes)
         else:
             done[part] = (at["torso"], on_body(part, piece), shapes)
     write(name, done)

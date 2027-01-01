@@ -229,7 +229,7 @@ const RECORD_SECTIONS: Dictionary = {
 	},
 	&"substrates": { "substrates": ["name", "price", "likes"] },
 	&"finishes": { "finishes": ["kind", "name", "price", "line"] },
-	&"hero_bodies": { "bodies": ["name", "suit", "palm", "pack", "gesture", "run_arms", "loose", "can", "boot", "boot_trim", "band", "under"] },
+	&"hero_bodies": { "bodies": ["name", "suit", "palm", "pack", "gesture", "run_arms", "loose", "can", "boot", "boot_trim", "band", "under", "sit_up", "sit_toes"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
 	&"station_projects": { "projects": ["name", "place", "zone", "needs_zone", "at", "about", "gives", "stages", "daily"] },
 	&"station_gifts": { "gifts": ["name", "price", "plaza", "blurb", "press", "verb", "parts", "people"] },

@@ -981,8 +981,8 @@ func set_seated(on: bool) -> void:
 		leg.scale.z = 1.0 / FIGURE_SCALE if on else 1.0
 		leg.position.y = seated_center.y if on else _leg_y
 		leg.position.z = seated_center.z if on else 0.0
-	if on and _hero != null:
-		_hero.sit()
+	if _hero != null:
+		_hero.sit(on)
 	if _pack != null:
 		_pack.scale = _pack_scale() * (SEATED_PACK if on else Vector3.ONE)
 		# The deck beside the seat leaves no room for the wrench.
@@ -991,6 +991,8 @@ func set_seated(on: bool) -> void:
 		pose_arm(side, SEATED_ARM_RAD if on else 0.0, 0.0)
 		if on:
 			_elbows[side].rotation.x = SEATED_ELBOW_RAD
+			if _hero != null:
+				(_motion as HeroMotion).lay_hand(self, side, _hero.lap(side))
 	_place_name_tag()
 
 

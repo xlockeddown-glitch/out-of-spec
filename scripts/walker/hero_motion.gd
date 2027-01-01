@@ -128,7 +128,7 @@ func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	model.pose_head(Vector3(_pose[HEAD_PITCH], _pose[HEAD_YAW], _pose[HEAD_ROLL]))
 	for side: int in 2:
 		_set_arm(model, hero, side)
-	model.pose_eyes(_smiles or _blinks())
+	model.pose_eyes(_smiles or blinks(_time))
 	var g: float = _gait
 	model.pose_pack(Vector3(sin(_phase * 2.0 - 0.9) * 0.04 * g, 0.0, -sin(_phase - 0.7) * 0.05 * g))
 	model.pose_wrench(sin(_phase * 2.0 - 1.6) * 0.08 * g)
@@ -329,9 +329,9 @@ func _spring(delta: float, moving: bool) -> void:
 		_pose[i] += _going[i] * step
 
 
-func _blinks() -> bool:
-	var t: float = fmod(_time, SHUT_EVERY_S)
-	return t > SHUT_EVERY_S - BLINK_S or (int(_time / SHUT_EVERY_S) % 3 == 0 and t > 3.16 and t < 3.28)
+static func blinks(time: float) -> bool:
+	var t: float = fmod(time, SHUT_EVERY_S)
+	return t > SHUT_EVERY_S - BLINK_S or (int(time / SHUT_EVERY_S) % 3 == 0 and t > 3.16 and t < 3.28)
 
 
 ## The feet first, where the ground wants them. Then the hips, low enough for the legs to
@@ -458,10 +458,17 @@ func reach_for(model: WalkerModel, side: int, point: Vector3, pole: Vector3) -> 
 	elbow.basis = arm.basis.transposed() * fore
 
 
-func _grip(model: WalkerModel, side: int, point: Vector3) -> void:
+## Closes a hand round `point`, measured in the figure.
+func grip(model: WalkerModel, side: int, point: Vector3) -> void:
 	model._hero.closed[side] = true
 	model._hero.wrists[side].rotation = Vector3.ZERO
 	reach_for(model, side, model._upper.transform.affine_inverse() * point, Vector3(-1.0 if side == 0 else 1.0, -1.0, 0.25))
+
+
+## Lays an open hand on `point`, measured in the figure.
+func lay_hand(model: WalkerModel, side: int, point: Vector3) -> void:
+	model._hero.closed[side] = false
+	reach_for(model, side, model._upper.transform.affine_inverse() * point, Vector3(-1.0 if side == 0 else 1.0, -0.6, 0.6))
 
 
 ## Both hands on the shaft, one over the other: back over the shoulder, and down in front.
