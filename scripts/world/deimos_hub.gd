@@ -60,6 +60,11 @@ func _moon() -> String:
 	return DEIMOS
 
 
+func _add_animal() -> void:
+	animal = CrateCrab.new(self, "crate_crab", CrateCrab.AT)
+	animal.settle(CrateCrab.BOX)
+
+
 func _title() -> String:
 	return Shuttle.text("deimos_hub_title")
 

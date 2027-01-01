@@ -57,6 +57,8 @@ const SPOTS: Dictionary[String, Vector3] = {
 	"Desk": Vector3(5.0, 0.0, -4.5),
 }
 
+const ANIMAL_ROOM_M: float = 2.8
+
 var walker: PhobosWalker
 var camera: IsoCamera
 var shuttle: ShuttleModel
@@ -69,6 +71,8 @@ var hook_click: Inspectable
 var desk_click: Clickable
 ## Somebody to talk to on some days (slices 1054 and 1081).
 var chance_person: ChancePerson
+## The animal one can meet out here on Phobos or Deimos (slice 1085).
+var animal: MoonAnimal
 
 var _hint: Label
 var _clock: Label
@@ -96,6 +100,7 @@ func _ready() -> void:
 	if _moon() in FarTalks.PLACES:
 		chance_person = ChancePerson.new(_moon())
 		add_child(chance_person)
+	_add_animal()
 	# Used up even with no pad to land on (a belt claim and a moon's cave are built on this
 	# scene), so no later hub shows a landing for it.
 	var inbound: bool = SceneSwitcher.take_flight_inbound()
@@ -154,12 +159,22 @@ func _rope_in_reach() -> bool:
 
 
 func _nearby_pick() -> Clickable:
+	var beast: Clickable = animal.pick() if animal != null else null
+	if beast != null or animal != null and animal.is_playing():
+		return beast
 	if _rope_in_reach():
 		return rope_click
 	if slab_click != null and Clickable.hovered in [null, slab_click] and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and slab_near():
 		return slab_click
 	return chance_person.pick() if chance_person != null else null
+
+
+## The water bear. Deimos has the crab in its crate.
+func _add_animal() -> void:
+	if _moon() == MOON:
+		animal = WaterBear.new(self, "water_bear", WaterBear.AT)
+		animal.settle(WaterBear.BOX)
 
 
 func slab_near() -> bool:
@@ -448,14 +463,20 @@ func _prop_hub() -> StringName:
 func _add_scatter() -> void:
 	var list: Array[Dictionary] = ZoneScatter.zone_props(_moon(), 0, GameState.world_seed, 0)
 	if _moon() == MOON:
-		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
+		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab).filter(_clear_of.bind(WaterBear.AT))
 	elif _moon() == Shuttle.DEIMOS:
-		list = list.filter(StrayShelf.away)
+		list = list.filter(StrayShelf.away).filter(_clear_of.bind(CrateCrab.AT))
 	list = list.filter(FarTalks.clear_of(_moon()))
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
+
+
+## What lies about keeps off the animal and its things.
+func _clear_of(prop: Dictionary, at: Vector3) -> bool:
+	var off := ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin - at
+	return Vector2(off.x, off.z).length() >= ANIMAL_ROOM_M
 
 
 func _build_walker() -> void:
