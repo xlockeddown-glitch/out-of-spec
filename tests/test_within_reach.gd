@@ -252,16 +252,40 @@ func _watch_says(hud: FieldPhoneHUD, words: String) -> bool:
 	return false
 
 
+## A new morning on a farm of always the same ground: the small games are dealt, and the game the day's
+## idea names is returned, or "". Whoever visits is helped by the other player, so the farm learns it.
+## A problem is put in `wrong`.
+func _idea_of(day: int, wrong: Array[String]) -> String:
+	_day(day)
+	ShownFirst.dawn(GameState, day)
+	var visit: Dictionary = ShownFirst.today(GameState)
+	var game: String = str(WhatNow._game(GameState, HOST, day).get("id", "")).trim_prefix(TodaySpots.PREFIX)
+	if game != "" and not ShownFirst.known(GameState, game) and game not in ShownFirst.visit(visit.get("id", "")).get("kinds", []):
+		wrong.append("Day %d names %s, which nobody has shown yet." % [day, game])
+	if game != "" and not ShownFirst.any_out(GameState, game):
+		wrong.append("Day %d names %s, which is not out." % [day, game])
+	var ideas: Array[Dictionary] = WhatNow.ideas(GameState, HOST)
+	if ideas.is_empty() or ideas[0].id == "rest":
+		wrong.append("Day %d has no idea at all." % day)
+	for shown: String in ShownFirst.visit(visit.get("id", "")).get("kinds", []):
+		GameState.set(shown, {"day": day, "done": {GUEST: [0]}})
+	ShownFirst.notice(GameState)
+	return game
+
+
 func test_early_ideas_lead_somewhere() -> String:
 	return await _new_farm(func() -> String:
-		var games: Array = TodaySpots.GAMES.keys()
-		for day: int in range(1, games.size() + 1):
-			_day(day)
-			var id: String = str(WhatNow._game(GameState, HOST, day).get("id", ""))
-			if (id == TodaySpots.PREFIX + "core_halves") and day < 5:
+		GameState.set_world_seed(384)
+		var wrong: Array[String] = []
+		for day: int in range(1, TodaySpots.GAMES.size() + 1):
+			var game: String = _idea_of(day, wrong)
+			if game == "core_halves" and day < 5:
 				return "Drill cores came up on day %d, before anyone drills." % day
-			if id == "":
-				return "Day %d lost its little game." % day
+			# Nobody has visited on the first day. From then on there is always a game.
+			if (game == "") != (day == 1):
+				return "Day %d has the little game '%s'." % [day, game]
+			if not wrong.is_empty():
+				return wrong[0]
 		_day(1)
 		if _sand():
 			return "The sand idea came up on the first morning."
@@ -281,11 +305,21 @@ func _sand(chosen: String = "") -> bool:
 
 func test_drill_cores_come_up_later() -> String:
 	return await _new_farm(func() -> String:
-		for day: int in range(5, 5 + TodaySpots.GAMES.size()):
-			_day(day)
-			if WhatNow._game(GameState, HOST, day).get("id", "") == TodaySpots.PREFIX + "core_halves":
+		GameState.set_world_seed(384)
+		var wrong: Array[String] = []
+		var shown: int = 0
+		# Three rounds of all the games, once somebody has shown this one.
+		for day: int in range(1, 90):
+			var knew: bool = ShownFirst.known(GameState, "core_halves")
+			var game: String = _idea_of(day, wrong)
+			if not wrong.is_empty():
+				return wrong[0]
+			if knew and game == "core_halves":
 				return ""
-		return "Drill cores never come up again.")
+			shown += int(knew)
+			if shown > 3 * TodaySpots.GAMES.size():
+				break
+		return "Drill cores never come up again." if shown > 0 else "Nobody showed the drill cores.")
 
 
 func test_where_seeds_are_picked_says_when_they_are_paid_for() -> String:
