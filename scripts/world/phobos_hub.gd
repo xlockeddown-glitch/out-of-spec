@@ -28,6 +28,8 @@ static var arrive_at_hatch: bool = false
 ## never got it is not stranded [PLACEHOLDER].
 const GRACE_S: float = 3.0
 const TOAST_SECONDS: float = 4.0
+## Two things this close to equally far away count as equally far for the controller's button. [PLACEHOLDER]
+const SAME_M: float = 0.05
 ## The moon this hub is.
 const MOON: String = Shuttle.PHOBOS
 
@@ -67,12 +69,20 @@ var rope_click: Clickable
 var slab_click: Clickable
 var hook_click: Inspectable
 var desk_click: Clickable
+## The day's small finds on Phobos and Deimos (MoonFindField). Null on every other ground that is built on this class.
+var finds: MoonFindField
+## Somebody to talk to on some days (slices 1054 and 1081).
+var chance_person: ChancePerson
+## The animal one can meet out here on Phobos or Deimos (slice 1085).
+var animal: MoonAnimal
 
 var _hint: Label
 var _clock: Label
 var _pad_pointer: DomePadPointer
 var _verb_prompt: VerbPrompt
 var _verb_checks: Dictionary[Clickable, Callable] = {}
+## The targets with a verb and no check of their own.
+var _looks: Array[Clickable] = []
 var _toast_left: float = 0.0
 var _tips: TipReturn = TipReturn.new()
 var _seen_trip: bool = false
@@ -91,6 +101,10 @@ func _ready() -> void:
 	_build_world()
 	_build_walker()
 	_build_hud()
+	if _moon() in FarTalks.PLACES:
+		chance_person = ChancePerson.new(_moon())
+		add_child(chance_person)
+	_add_animal()
 	# Used up even with no pad to land on (a belt claim and a moon's cave are built on this
 	# scene), so no later hub shows a landing for it.
 	var inbound: bool = SceneSwitcher.take_flight_inbound()
@@ -106,10 +120,16 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var pad_pick: Clickable = null
+	var nearest: Clickable = null
+	var on_pad: bool = Controls.shown_pad()
 	if _pad_pointer != null:
 		_pad_pointer.sync_state()
+		if _walking():
+			_pad_pointer.clear_selection()
 		pad_pick = _pad_pointer.active_selection()
-		_update_verb_prompt(_nearby_pick() if pad_pick == null else pad_pick)
+		if pad_pick == null:
+			nearest = _nearest_pick() if on_pad else _key_pick()
+		_update_verb_prompt(nearest if pad_pick == null else pad_pick)
 	_clock.text = "%s   %s CR   %s" % [GameClock.format_now(), SP811.integer(GameState.credits), _title()]
 	if _toast_left > 0.0:
 		_toast_left -= delta
@@ -118,11 +138,12 @@ func _process(delta: float) -> void:
 		if back != "":
 			_toast(back)
 		else:
-			var hovered: Clickable = pad_pick if pad_pick != null else Clickable.hovered
-			_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosWalker.hint_text()
-			var nearby: Clickable = _nearby_pick() if pad_pick == null else null
-			if nearby != null:
-				_hint.text = "%s: press %s." % [nearby.hint, Controls.prompt(&"interact")]
+			var hovered: Clickable = pad_pick if pad_pick != null or on_pad else Clickable.hovered
+			_hint.text = hovered.hint if hovered != null and hovered.hint != "" else _idle_hint()
+			if nearest != null:
+				_hint.text = _near_hint(nearest)
+			elif hovered == null and _playing_animal() != null:
+				_hint.text = _playing_animal().words().name  # there is nothing to press until it is ready
 	if not _seen_trip and not _asking and not SceneSwitcher.swap_pending():
 		_since_s += delta
 		if _since_s > GRACE_S:
@@ -130,7 +151,8 @@ func _process(delta: float) -> void:
 
 
 func _update_verb_prompt(pick: Clickable) -> void:
-	if pick == null or get_viewport().get_camera_3d() == null or not _can_prompt(pick):
+	var shown := func() -> Clickable: return pick if pick != null and _can_prompt(pick) else null
+	if get_viewport().get_camera_3d() == null or (_without_mouse(shown) if Controls.shown_pad() else shown.call()) == null:
 		_verb_prompt.clear()
 		return
 	_verb_prompt.point_at(_pad_pointer.screen_point(pick), pick.verb)
@@ -143,18 +165,136 @@ func _can_prompt(pick: Clickable) -> bool:
 	return not check.is_valid() or bool(check.call())
 
 
+## The line at the bottom while there is nothing else to say.
+func _idle_hint() -> String:
+	return PhobosWalker.hint_text()
+
+
+## The line at the bottom for what the key or button would use now. On a controller that can be anything here, and
+## most of it has a sentence of its own to say.
+func _near_hint(pick: Clickable) -> String:
+	if Controls.shown_pad() and pick.hint != pick.verb and pick != _without_mouse(_key_pick):
+		return pick.hint if pick.hint != "" else _idle_hint()
+	return "%s: press %s." % [pick.hint, Controls.prompt(&"interact")]
+
+
+# --- On a controller -------------------------------------------------------------
+
+## Where the player is.
+func _here() -> Vector3:
+	return walker.global_position
+
+
+## Whether the player walks now, which lets go of what the D-pad picked.
+func _walking() -> bool:
+	return Pads.walk_axes() != Vector2.ZERO and not _pad_pointer.is_paused() and not RoverController.input_blocked \
+			and not PlaytestNotes.is_typing() and (walker == null or not walker.asleep)
+
+
+static func _from_pad(event: InputEvent) -> bool:
+	return event is InputEventJoypadButton or event is InputEventJoypadMotion
+
+
+## What the button uses while the D-pad has picked nothing: the nearest thing in reach.
+func _nearest_pick() -> Clickable:
+	if _leaving or RoverController.input_blocked or PlaytestNotes.is_typing() or VerbPrompt.screen_held(get_tree()):
+		return null
+	return _without_mouse(_find_nearest)
+
+
+## Asks `what` as if the mouse lay on nothing: one that lies still has no say while the controller is in use.
+func _without_mouse(what: Callable) -> Clickable:
+	var under_mouse: Clickable = Clickable.hovered
+	Clickable.hovered = null
+	var pick: Clickable = what.call()
+	Clickable.hovered = under_mouse
+	return pick
+
+
+func _find_nearest() -> Clickable:
+	var best: Clickable = _only_pick()
+	if best != null:
+		return best
+	if _playing_animal() != null:
+		return _playing_animal().pick()
+	best = _nearby_pick()
+	var near_m: float = _flat_m(best) if best != null else INF
+	for known: Variant in _verb_checks.keys() + _looks:
+		if not is_instance_valid(known):
+			continue
+		var click: Clickable = known
+		if not click.enabled or not click.is_visible_in_tree() or not _counts_as_near(click):
+			continue
+		var away_m: float = _flat_m(click)
+		# Of two things as far away the first one made stays: no flicker between them.
+		if away_m < near_m - SAME_M and (away_m <= REACH_M or not click in _looks) and _can_prompt(click):
+			best = click
+			near_m = away_m
+	return best
+
+
+func _flat_m(click: Clickable) -> float:
+	var off: Vector3 = click.global_position - _here()
+	return Vector2(off.x, off.z).length()
+
+
+## The one thing the button is for now, however near something else is (getting up from the camp bed).
+func _only_pick() -> Clickable:
+	return null
+
+
+## The animal this player has begun something with. Until that is over, the button and the key are for it alone: a
+## second press while it gets ready must not open the hatch next to it.
+func _playing_animal() -> MoonAnimal:
+	return animal if animal != null and animal.is_playing() else null
+
+
+## What the key works on now.
+func _key_pick() -> Clickable:
+	return _playing_animal().pick() if _playing_animal() != null else _nearby_pick()
+
+
+## Whether the button may use it only because it is near. What it may not is still there for the D-pad.
+func _counts_as_near(_click: Clickable) -> bool:
+	return true
+
+
+## For targets about to be freed: everything under `root` is forgotten.
+func _forget(root: Node) -> void:
+	for node: Node in [root] + root.find_children("*", "Clickable", true, false):
+		if node is Clickable:
+			_verb_checks.erase(node)
+			_looks.erase(node)
+
+
 func _rope_in_reach() -> bool:
 	return rope_click != null and (Clickable.hovered == null or Clickable.hovered == rope_click) \
 			and not RoverController.input_blocked and not PlaytestNotes.is_typing() and _can_prompt(rope_click)
 
 
 func _nearby_pick() -> Clickable:
+	var beast: Clickable = animal.pick() if animal != null else null
+	var someone: Clickable = chance_person.pick() if chance_person != null else null
+	if beast != null:
+		# With somebody standing close by as well, the key is for whoever is nearer.
+		return someone if someone != null and chance_person._off(walker.global_position) < animal.distance() else beast
 	if _rope_in_reach():
 		return rope_click
+	# A find is only ever within two steps, and the slab within nine, so the find goes first.
+	var find: Clickable = finds.pick() if finds != null else null
+	if find != null:
+		return find
 	if slab_click != null and Clickable.hovered in [null, slab_click] and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and slab_near():
 		return slab_click
-	return null
+	return someone
+
+
+## The water bear. Deimos has the crab in its crate.
+func _add_animal() -> void:
+	if _moon() == MOON:
+		animal = WaterBear.new(self, "water_bear", WaterBear.AT)
+		animal.settle(WaterBear.BOX)
 
 
 func slab_near() -> bool:
@@ -198,7 +338,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"interact") and _pad_pointer.active_selection() == null \
 			and not QuestsUI.other_panel_open(get_tree()):
-		var pick := _nearby_pick()
+		var pick := _nearest_pick() if _from_pad(event) else _key_pick()
 		if pick != null:
 			get_viewport().set_input_as_handled()
 			pick.activate()
@@ -443,11 +583,17 @@ func _add_scatter() -> void:
 	if _moon() == MOON:
 		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
 	elif _moon() == Shuttle.DEIMOS:
-		list = list.filter(StrayShelf.away)
+		list = list.filter(StrayShelf.away).filter(DeimosJump.away)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
+	# The trail goes round the finds' rack, and the finds lie beside the trail.
+	if MoonFindField.RACKS.has(_moon()):
+		finds = MoonFindField.new(self, _moon())
+		finds.settle()
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
+	if finds != null:
+		finds.scatter()
 
 
 func _build_walker() -> void:
@@ -509,16 +655,15 @@ func _build_hud() -> void:
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(_hint)
 	PhoneZoom.over_world(_hint)
-	# The two underground scenes also build this HUD, but have no hub console.
-	if console_click != null:
-		_pad_pointer = DomePadPointer.new()
-		_pad_pointer.name = "DomePadPointer"
-		add_child(_pad_pointer)
-		_verb_prompt = VerbPrompt.new()
-		_verb_prompt.floor_px = -_hint.offset_top
-		# Two lines of larger words reach higher.
-		_hint.resized.connect(func() -> void: _verb_prompt.floor_px = maxf(-_hint.offset_top, _hint.size.y) if PhoneZoom.is_small() else -_hint.offset_top)
-		ui.add_child(_verb_prompt)
+	_pad_pointer = DomePadPointer.new()
+	_pad_pointer.name = "DomePadPointer"
+	_pad_pointer.stick_steps = false
+	add_child(_pad_pointer)
+	_verb_prompt = VerbPrompt.new()
+	_verb_prompt.floor_px = -_hint.offset_top
+	# Two lines of larger words reach higher.
+	_hint.resized.connect(func() -> void: _verb_prompt.floor_px = maxf(-_hint.offset_top, _hint.size.y) if PhoneZoom.is_small() else -_hint.offset_top)
+	ui.add_child(_verb_prompt)
 	ui.add_child(SkillsUI.new())
 	ui.add_child(TagOutUI.new())
 	ui.add_child(ToolRollUI.new())
@@ -568,6 +713,8 @@ func _clickable(click: Clickable, at: Vector3, size: Vector3, hint_text: String,
 	click.verb = verb
 	if can_prompt.is_valid():
 		_verb_checks[click] = can_prompt
+	elif verb != "":
+		_looks.append(click)
 	click.collision_layer = 8
 	click.collision_mask = 0
 	if hint_text != "":

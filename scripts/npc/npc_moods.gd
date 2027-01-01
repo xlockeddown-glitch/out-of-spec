@@ -2,7 +2,7 @@ class_name NpcMoods
 extends RefCounted
 ## Farm-wide moods and each player's bond. All writes are on the host.
 
-const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto", "pru", "odile", "merritt", "aurelia", "hester", "desmond", "ilse", "noor", "mungo"]
+const IDS: Array[String] = ["bram", "lin", "kestrel", "tibby", "roz", "rill", "ondine", "nana", "bunting", "fizz", "otto", "pru", "odile", "merritt", "aurelia", "hester", "desmond", "ilse", "noor", "mungo", "winifred", "alf", "imogen"]
 const PLAYER_EVENTS: Array[String] = ["talk", "choice", "gift", "trade", "sale", "repair", "purchase", "calibration", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
 const WORLD_EVENTS: Array[String] = ["storm", "flare", "season", "harvest", "rescue", "npc_mood"]
 const TARGETED: Array[String] = ["talk", "choice", "gift", "quest_done", "quest_declined", "quest_ignored", "case_wrong", "stake_off"]
@@ -489,7 +489,7 @@ static func _offer_holds(farm: Node, quest: Dictionary, who: String, day: int) -
 	var id: String = quest["id"]
 	var own: Dictionary = bond(farm, quest["giver"], who)
 	var present: Array[String] = [who]
-	return QuestEngine.data_problem(quest) == "" and not farm.player_quest_state.get(who, {}).has(id) and int(own["declined"].get(id, -1)) != day and QuestEngine.is_offered(farm, quest, present, who)
+	return QuestEngine.is_sound(quest) and not farm.player_quest_state.get(who, {}).has(id) and int(own["declined"].get(id, -1)) != day and QuestEngine.is_offered(farm, quest, present, who)
 
 
 static func offer_seen(farm: Node, npc_id: String, who: String) -> void:

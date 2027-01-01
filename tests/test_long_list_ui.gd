@@ -110,3 +110,24 @@ func test_the_key_opens_and_closes_it() -> String:
 			return "The key opens it, with a piece on the stand."
 		var actions: Array = ActionsMenuUI.farm_actions()
 		return "" if str(actions).contains("open_long_list") else "The actions menu must list it.")
+
+
+func test_the_pads_button_does_not_cover_the_word_back() -> String:
+	var held: Array = [Controls.last_device, Controls.pad_present_override]
+	Controls.last_device = Controls.Device.PAD
+	Controls.pad_present_override = true
+	Controls.reset_shown()
+	var problem: String = await _open(func(list: LongListUI) -> String:
+		for i: int in 3:
+			await _tree().process_frame
+		var key: Button = list._close_button
+		var badge: Label = key.get_node("PadGlyph")
+		var wide: float = key.get_theme_font(&"font").get_string_size(key.text, HORIZONTAL_ALIGNMENT_LEFT, -1, key.get_theme_font_size(&"font_size")).x
+		var starts: float = (key.size.x - wide) / 2
+		if not badge.is_visible_in_tree() or badge.text != "B":
+			return "On a pad the key wears B, got '%s'." % badge.text
+		return "" if badge.get_rect().end.x < starts else "The badge ends at %s and the words start at %s." % [badge.get_rect().end.x, starts])
+	Controls.last_device = held[0]
+	Controls.pad_present_override = held[1]
+	Controls.reset_shown()
+	return problem

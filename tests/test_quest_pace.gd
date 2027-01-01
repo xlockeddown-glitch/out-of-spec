@@ -7,7 +7,9 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
-const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "geralds_thirty", "west_lot", "south_lot", "east_lot", "far_south_lot", "the_hill_breathes", "eight_months_late", "nine_out_of_ten", "the_goat_ate_the_small_print", "a_small_cloud", "the_tray_that_stood_still", "soup_for_a_spider", "seven_watches", "nana_says_its_in_tune", "colder_said_the_robot", "the_honest_dipstick", "soup_for_two", "the_well_that_wandered", "the_wrong_green_stone", "pims_big_tunnel", "the_frostline_clock", "a_hands_width", "thousand_year_glow", "gerald_underground", "sorry_bolt", "which_winter", "warm_for_six_hours", "how_thick_is_the_ice", "a_lamp_for_one_pea", "nana_was_not_speeding", "the_tank_that_wasnt_leaking", "the_soup_is_never_hot", "wendells_ruler", "thank_you_bed_114"]
+const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "geralds_thirty", "west_lot", "south_lot", "east_lot", "far_south_lot", "the_hill_breathes", "eight_months_late", "nine_out_of_ten", "weighing_asterisk", "the_goat_ate_the_small_print", "a_small_cloud", "the_tray_that_stood_still", "soup_for_a_spider", "seven_watches", "nana_says_its_in_tune", "colder_said_the_robot", "the_honest_dipstick", "soup_for_two", "the_well_that_wandered", "the_wrong_green_stone", "pims_big_tunnel", "the_frostline_clock", "a_hands_width", "thousand_year_glow", "gerald_underground", "sorry_bolt", "which_winter", "warm_for_six_hours", "how_thick_is_the_ice", "a_lamp_for_one_pea", "nana_was_not_speeding", "the_tank_that_wasnt_leaking", "the_soup_is_never_hot", "wendells_ruler", "thank_you_bed_114", "nearest_the_peg", "posy_waved_at_a_cloud", "room_for_everyone", "eleven_hooks"]
+## Quests that a lab level opens together with others, so they take turns.
+const LAB_TURNS: Array[String] = ["old_props", "something_knocks_back", "bring_a_poncho", "going_up", "someone_stays_down"]
 const STARTERS: Array[String] = ["first_water", "read_the_probe"]
 
 
@@ -127,6 +129,8 @@ func test_a_farm_where_nobody_does_anything() -> String:
 					if farm.quest_state.has(quest["id"]):
 						return "%s came before any Phobos visit." % quest["id"]
 					continue
+				if quest["id"] in LAB_TURNS:
+					continue
 				if day >= 14 and QuestQueue.is_queued(quest) and not farm.quest_state.has(quest["id"]):
 					return "%s was still waiting on day %d." % [quest["id"], day]
 		if farm.quest_state.has(RecoveryChain.QUEST) or farm.recal_state["offered"]:
@@ -155,6 +159,8 @@ func test_a_farm_that_does_each_job_the_day_it_comes() -> String:
 			if quest["id"] in MOON_STORIES:
 				if farm.quest_state.has(quest["id"]):
 					return "%s came before any Phobos visit." % quest["id"]
+				continue
+			if quest["id"] in LAB_TURNS:
 				continue
 			if (QuestQueue.is_queued(quest) or quest.has("after")) and not farm.quest_state.has(quest["id"]):
 				return "%s never came." % quest["id"]
@@ -460,11 +466,15 @@ func test_what_waits_and_what_does_not() -> String:
 	for quest: Dictionary in QuestEngine.quests():
 		if QuestQueue.is_queued(quest):
 			queued.append(quest["id"])
-			if not (quest.get("gates", {}) as Dictionary).is_empty() and quest["id"] not in MOON_STORIES:
+			if not (quest.get("gates", {}) as Dictionary).is_empty() and quest["id"] not in MOON_STORIES and quest["id"] not in LAB_TURNS:
 				return "%s has gates and is queued." % quest["id"]
 	for id: String in MOON_STORIES:
 		if id not in queued:
 			return "%s must be queued as a Hullabaloo story quest." % id
+	for id: String in LAB_TURNS:
+		var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+		if id not in queued or quest.has("closed_when") or str(quest["offer"]["when"]) != "always":
+			return "%s opens with others at a lab level. It must wait its turn, and have no last day to miss." % id
 	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:
 		if not id in queued:
 			return "%s opens by its day alone and must wait its turn." % id
@@ -660,3 +670,117 @@ func test_a_robots_calibration_is_nobodys_answer() -> String:
 			return "The test needs a farm that has slid."
 		RecoveryChain.offer(farm, 12)
 		return "" if not farm.recal_state["offered"] else "A robot's calibration opened The Long Recal.")
+
+
+# --- Lab levels that open several quests at once (slice 1146) -------------------------
+
+## A farm at `level` that has finished everything but `new_ones` and `busy` other quests.
+func _at_lab(farm: GameStateScript, level: int, new_ones: Array[String], busy: int = 0) -> void:
+	var open: int = busy
+	farm.quest_state.clear()
+	for quest: Dictionary in QuestEngine.quests():
+		var id: String = quest["id"]
+		if str(quest.get("scope", "farm")) != "farm" or QuestEngine.is_daily(quest) or id in new_ones:
+			continue
+		var entry: Dictionary = QuestEngine._accepted(farm, quest, [HOST] as Array[String])
+		entry["accepted"] = 0
+		if open > 0 and not quest.get("side", false) and not id in ["first_water", "floor_by_floor", "the_gate_key", "beacon_run"] \
+				and (quest["steps"] as Array).all(func(step: Dictionary) -> bool: return step["check"] == "counter"):
+			open -= 1
+		else:
+			entry["done"] = 0
+			entry["steps_done"] = (quest["steps"] as Array).map(func(step: Dictionary) -> String: return step["id"])
+		farm.quest_state[id] = entry
+	farm.beacons_placed.assign(LavaHub.SPOTS.keys())
+	farm.credibility = 9999
+	farm.lab_xp = farm.xp_for_level(level)
+
+
+## Mornings until all of `ids` have come, or a line starting with "!" if one brought too many.
+func _turns(farm: GameStateScript, ids: Array[String], most_days: int) -> String:
+	var days: Array[String] = []
+	for day: int in most_days:
+		_morning(farm)
+		var came: Array[String] = _fresh(farm)
+		days.append(", ".join(came))
+		if came.size() > QuestQueue.number("new_a_morning"):
+			return "A morning brought %s." % [came]
+		# A friend who is there the same morning brings no more.
+		farm.update_quests([HOST, GUEST] as Array[String])
+		if _fresh(farm) != came:
+			return "With a friend there, %s became %s." % [came, _fresh(farm)]
+		if ids.all(func(id: String) -> bool: return farm.quest_state.has(id)):
+			return ""
+	return "After %d mornings not all of %s had come: %s" % [most_days, ids, days]
+
+
+func test_lab_12_and_lab_20_bring_their_quests_in_turns() -> String:
+	var at_12: Array[String] = ["paperwork_from_orbit", "old_props", "something_knocks_back", "going_up"]
+	var at_20: Array[String] = ["greenhouse_four", "shuttle_exam", "someone_stays_down"]
+	for pair: Array in [[12, at_12], [20, at_20]]:
+		var ids: Array[String] = pair[1]
+		var problem: String = _farm(func(farm: GameStateScript) -> String:
+			_at_lab(farm, pair[0], ids)
+			return _turns(farm, ids, 2))
+		if problem == "":
+			problem = _farm(func(farm: GameStateScript) -> String:
+				_at_lab(farm, pair[0], ids, QuestQueue.number("full_at"))
+				if _open(farm).size() != QuestQueue.number("full_at"):
+					return "The busy farm has %s open." % [_open(farm)]
+				return _turns(farm, ids, 1 + 3 * QuestQueue.number("full_wait_days")))
+		if problem != "":
+			return "Lab level %d: %s" % [pair[0], problem]
+	return ""
+
+
+## The next quest of a line comes when the one before it is done, as it did.
+func test_the_elevators_next_floor_waits_for_no_queue() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		_at_lab(farm, 16, ["going_up", "floor_by_floor"] as Array[String], QuestQueue.number("full_at"))
+		for _day: int in QuestQueue.number("full_wait_days"):
+			_morning(farm)
+		if not "going_up" in _open(farm) or farm.quest_state.has("floor_by_floor"):
+			return "The first mornings left %s open." % [_open(farm)]
+		farm.quest_state["going_up"]["done"] = GameClock.get_day_index()
+		_morning(farm)
+		return "" if "floor_by_floor" in _open(farm) else "The second elevator quest waited for a full farm.")
+
+
+## A farm saved with all of them open keeps them, and one saved at the level without them gets them in turns.
+func test_an_older_save_at_a_lab_level_keeps_its_quests() -> String:
+	return _farm(func(farm: GameStateScript) -> String:
+		var ids: Array[String] = ["paperwork_from_orbit", "old_props", "something_knocks_back", "bring_a_poncho", "going_up"]
+		# These three need no quest before them, so this farm has met all they ask.
+		var turns: Array[String] = ["paperwork_from_orbit", "bring_a_poncho", "going_up"]
+		_at_lab(farm, 15, ids)
+		# Many quests say more in a save than their entry, so this farm keeps the ones of the calendar alone.
+		for id: String in farm.quest_state.keys():
+			var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+			if not QuestQueue.is_queued(quest) or quest.get("side", false) or not quest["offer"]["when"] in ["always", "day_at_least"]:
+				farm.quest_state.erase(id)
+		farm.beacons_placed.clear()
+		for had: bool in [true, false]:
+			for id: String in ids:
+				if had:
+					farm.quest_state[id] = QuestEngine._accepted(farm, DataManager.get_record(&"quests", id, "quests"), [HOST] as Array[String])
+				else:
+					farm.quest_state.erase(id)
+			farm.quests_known = QuestEngine.all_ids()
+			var loaded: GameStateScript = GameStateScript.new()
+			var problem: String = loaded.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+			loaded.update_quests_on_load()
+			var open: Array[String] = _open(loaded)
+			if problem == "" and had and not ids.all(func(id: String) -> bool: return id in open):
+				problem = "The load left %s open." % [open]
+			if problem == "" and not had:
+				for _day: int in 12 * QuestQueue.number("full_wait_days"):
+					_morning(loaded)
+					var came: Array[String] = _fresh(loaded).filter(func(id: String) -> bool: return id in turns)
+					if came.size() > QuestQueue.number("new_a_morning"):
+						problem = "A morning after the load brought %s." % [came]
+				if problem == "" and not turns.all(func(id: String) -> bool: return loaded.quest_state.has(id)):
+					problem = "Not all of %s came after the load." % [turns]
+			loaded.free()
+			if problem != "":
+				return problem
+		return "")

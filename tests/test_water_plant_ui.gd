@@ -397,6 +397,7 @@ func test_a_guest_is_answered_ahead_then_settled() -> String:
 		var calls: Array[String] = []
 		FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
 			await _tree.process_frame
+			arguments = arguments.slice(0, LatePress.TAKES.get(action, arguments.size()))
 			calls.append("%s%s" % [action, arguments])
 			var seen: Dictionary = GameState.river_state
 			var seen_secret: Dictionary = GameState.river_secret

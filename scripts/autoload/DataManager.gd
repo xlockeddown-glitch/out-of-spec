@@ -44,6 +44,9 @@ const DATA_FILES: Dictionary = {
 	&"character_ilse": "res://data/character_ilse.json",
 	&"character_noor": "res://data/character_noor.json",
 	&"character_mungo": "res://data/character_mungo.json",
+	&"character_winifred": "res://data/character_winifred.json",
+	&"character_alf": "res://data/character_alf.json",
+	&"character_imogen": "res://data/character_imogen.json",
 	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
@@ -87,6 +90,7 @@ const DATA_FILES: Dictionary = {
 	&"elevator": "res://data/elevator.json",
 	&"umbra": "res://data/umbra.json",  # Slice 560
 	&"side_quests": "res://data/side_quests.json",
+	&"late_press": "res://data/late_press.json",
 	&"old_standards": "res://data/old_standards.json",
 	&"line": "res://data/line.json",
 	&"marmalade_run": "res://data/marmalade_run.json",
@@ -101,6 +105,7 @@ const DATA_FILES: Dictionary = {
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",
 	&"daily_dials": "res://data/daily_dials.json",
+	&"house_calls": "res://data/house_calls.json",
 	&"quiet_house": "res://data/quiet_house.json",
 	&"beds": "res://data/beds.json",
 	&"ring": "res://data/ring.json",
@@ -112,6 +117,7 @@ const DATA_FILES: Dictionary = {
 	&"first_barrel": "res://data/first_barrel.json",
 	&"zones": "res://data/zones.json",
 	&"animals": "res://data/animals.json",
+	&"moon_play": "res://data/moon_play.json",
 	&"farm_stops": "res://data/farm_stops.json",
 	&"npc_rounds": "res://data/npc_rounds.json",
 	&"town_rounds": "res://data/town_rounds.json",
@@ -141,6 +147,7 @@ const DATA_FILES: Dictionary = {
 	&"honesty_tin": "res://data/honesty_tin.json",
 	&"drift_finds": "res://data/drift_finds.json",
 	&"chance_talks": "res://data/chance_talks.json",
+	&"far_talks": "res://data/far_talks.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
@@ -148,6 +155,7 @@ const DATA_FILES: Dictionary = {
 const RECORD_SECTIONS: Dictionary = {
 	&"chet_calls": {"": ["band", "caller", "opening", "line", "choices"]},
 	&"mug_cases": {"": ["rarity", "mugs", "calls"]},
+	&"house_calls": {"calls": ["id", "place", "friend", "spot", "unit", "full", "mark", "big_mark", "step", "points", "allowed", "ref_spec", "holds", "pay"]},
 	&"daily_dials": {"dials": ["id", "place", "prompt", "title", "unit", "low", "high", "mark", "middle", "spread", "words"]},
 	&"pets": { "species": ["name", "speech"] },
 	# Alien morphs carry nulls for values the art bible hasn't defined yet, so

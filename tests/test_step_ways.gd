@@ -8,7 +8,7 @@ const NAMES: Array[String] = ["West River", "East Stone", "North and South Stone
 	"west lot", "south lot", "east lot"]
 ## Spots inside another zone, which have their own axes. Checked by hand against the scene.
 const INDOORS: Array[String] = ["the_frostline_clock/read", "thousand_year_glow/read", "sorry_bolt/loose",
-	"warm_for_six_hours/ran", "how_thick_is_the_ice/tapped", "a_lamp_for_one_pea/seen"]
+	"warm_for_six_hours/ran", "how_thick_is_the_ice/tapped", "a_lamp_for_one_pea/pots"]
 ## How far a word may be off. The next of the eight ways is 45 degrees away.
 const SLACK_DEG: float = 32.0
 const SLACK_M: float = 4.0
@@ -19,6 +19,7 @@ const TURN: Dictionary = {"north": 0.0, "north-north-east": 22.5, "northeast": 4
 ## quest/step: [[from, to], ...], one pair for each way the step names, in its order.
 static func _ways() -> Dictionary:
 	var plot: Vector2 = StationLayout.site_at("farm")
+	var scrub := Vector2(WildAnimals.HOME_SPOTS.scrub.x, WildAnimals.HOME_SPOTS.scrub.z)
 	var lake: Vector2 = PuckerLake.CENTER
 	var odile: Array = [[lake, PuckerCase.ODILE_AT]]
 	var sound: Array = [[lake, PuckerCase.sound_at()]]
@@ -33,6 +34,9 @@ static func _ways() -> Dictionary:
 		"the_well_that_wandered/open": [[ClaimCase.ROZ_AT, PatchQuests.HATCH_AT]],
 		"bad_air_good_ground/meet": [[plot, GroundfallCase.HATCH_AT]],
 		"the_tank_that_wasnt_leaking/asked": [[plot, GroundfallCase.HATCH_AT]],
+		"nearest_the_peg/asked": [[plot, GroundfallCamp.stand_at("dov")]],
+		"posy_waved_at_a_cloud/asked": [[plot, GroundfallCamp.stand_at("posy")]],
+		"room_for_everyone/asked": [[plot, GroundfallCamp.stand_at("tamsin")]],
 		"something_knocks_back/knock": [[plot, SticksCase.HATCH_AT]],
 		"the_bridge_that_doesnt_fit/misfit": [[SticksCase.HATCH_AT, BridgeCase.TABLE_AT]],
 		"burrow_end_lamp/enter": [[plot, BurrowCase.HATCH_AT]],
@@ -46,6 +50,7 @@ static func _ways() -> Dictionary:
 		"opening_day/poured": sound, "opening_day/stocked": sound,
 		"fan_nine/drains": [[lake, PuckerLook.pipe_at("7")]],
 		"thank_you_bed_114/asked": [[plot, GroundfallCamp.stand_at("tamsin")]],
+		"a_small_companion/feed": [[plot, scrub]], "daily_lin_hens/feed": [[plot, scrub]],
 		"bring_a_poncho/camp": [[Terrain.RELAY, UmbraCamp.CENTER + UmbraCamp.DESK_AT]],
 	}
 

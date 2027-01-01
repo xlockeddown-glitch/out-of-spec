@@ -14,6 +14,7 @@ static var KEYS: Array[String] = [
 	"the_frostline_clock",
 	"a_hands_width",
 	"thousand_year_glow",
+	"weighing_asterisk",
 	"gerald_underground",
 	"sorry_bolt",
 	"which_winter",
@@ -34,8 +35,14 @@ static var KEYS: Array[String] = [
 	"thank_you_bed_114",
 	"opening_night",
 	"how_many_beetles",
+	"nearest_the_peg",
+	"posy_waved_at_a_cloud",
+	"room_for_everyone",
 	"the_flapping_umbrellas",
 	"four_times_the_boot_washer",
+	"how_fast_is_the_river",
+	"eleven_hooks",
+	"one_button_for_everything",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -58,6 +65,7 @@ static var RULES: Dictionary = {
 	"pims_big_tunnel": preload("res://scripts/quest/pim_map_quest.gd"),
 	"a_hands_width": preload("res://scripts/quest/flag_rope_quest.gd"),
 	"thousand_year_glow": preload("res://scripts/quest/glow_quest.gd"),
+	"weighing_asterisk": preload("res://scripts/quest/weigh_goat_quest.gd"),
 	"gerald_underground": preload("res://scripts/quest/gerald_quest.gd"),
 	"sorry_bolt": preload("res://scripts/quest/sorry_bolt_quest.gd"),
 	"which_winter": preload("res://scripts/quest/which_winter_quest.gd"),
@@ -78,8 +86,14 @@ static var RULES: Dictionary = {
 	"thank_you_bed_114": preload("res://scripts/quest/bed_114_quest.gd"),
 	"opening_night": preload("res://scripts/quest/opening_night_quest.gd"),
 	"how_many_beetles": preload("res://scripts/quest/beetle_quest.gd"),
+	"nearest_the_peg": preload("res://scripts/quest/beanbag_quest.gd"),
+	"posy_waved_at_a_cloud": preload("res://scripts/quest/cloud_quest.gd"),
+	"room_for_everyone": preload("res://scripts/quest/blanket_quest.gd"),
 	"the_flapping_umbrellas": preload("res://scripts/quest/umbrella_quest.gd"),
 	"four_times_the_boot_washer": preload("res://scripts/quest/washer_quest.gd"),
+	"how_fast_is_the_river": preload("res://scripts/quest/river_speed_quest.gd"),
+	"eleven_hooks": preload("res://scripts/quest/eleven_hooks_quest.gd"),
+	"one_button_for_everything": preload("res://scripts/quest/button_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
@@ -92,10 +106,11 @@ const MAX_DAY: float = 9007199254740991.0  # Last day before doubles skip whole 
 const MAX_ID: int = 64
 const WRONG_DAYS: float = 1.0 / GameClock.HOURS_PER_DAY
 
-## A page's title. When the page asks a question, it also warns that a wrong answer takes an hour.
+## A page's title. When the page asks a question, it also warns that a wrong answer takes an hour. A page that
+## says for itself whether it has a `cost` is believed.
 static func titled(title: String, page: Dictionary) -> String:
-	var asks: bool = page.has("unit") or page.get("cost", false) \
-		or (page.get("action") == &"side_answer" and not page.get("choices", {}).is_empty())
+	var asks: bool = page.get("cost", page.has("unit") \
+		or (page.get("action") == &"side_answer" and not page.get("choices", {}).is_empty()))
 	return PlayerText.glue(title + ("    " + words("cost") if asks else ""))
 
 static func _static_init() -> void:

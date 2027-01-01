@@ -452,6 +452,7 @@ const ROWS: Array[Dictionary] = [
 		&"claim_survey",
 	]},
 	{"site": "job board", "checks": ["far"], "args": [0, "contract-test"], "actions": [&"accept_job"]},
+	{"site": "basket", "checks": ["far", "nobody", "place"], "args": [0, 0, ""], "actions": [&"put_in_basket"]},
 
 	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/mug_trays.gd"), "later": MugCall.LATER,
 		"start": &"mug_start", "turns": "_mug_turns", "actions": {&"mug_start": [], &"mug_finish": [0]}},
@@ -514,6 +515,9 @@ const ROWS: Array[Dictionary] = [
 	{"site": "away", "checks": ["place"], "actions": {
 		&"burrow_step": ["enter"], &"star_sight": ["left"],
 	}},
+	{"site": "house call", "checks": ["far", "nobody"], "actions": {
+		&"house_call_step": ["open", 0], &"house_call_write": [1.0, -1.0, 0],
+	}},
 	{"site": "well", "checks": ["far", "nobody"], "actions": {
 		&"well_bolt": [], &"well_check": [], &"well_trim": [], &"well_valve": [1],
 		&"well_listen": [false], &"well_push": [-1, -1, -1, false], &"well_pipe": [],
@@ -544,6 +548,7 @@ const ROWS: Array[Dictionary] = [
 	{"site": "phobos find", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"take_phobos_find"]},
 	{"site": "moon animal", "checks": ["place"], "args": [], "actions": [&"meet_moon_animal"]},
 	{"site": "drifting lump", "checks": ["place"], "args": [], "actions": [&"grab_drifter"]},
+	{"site": "moon play", "checks": ["far", "nobody", "place"], "args": [], "actions": [&"land_long_jump", &"sit_seesaw", &"push_seesaw"]},
 	{"site": "rover boarding", "checks": ["far"], "actions": {
 		&"get_out_of_rover": [2.0, 0.0], &"get_into_rover": [], &"ride_rover": [Farm.ROVER],
 		&"hop_off_rover": [2.0, 0.0],
@@ -572,7 +577,7 @@ const ANYWHERE: Array[Dictionary] = [
 	]},
 	{"reason": "Call for recovery from anywhere on your current long haul.", "actions": [&"call_recovery_flight"]},
 	{"reason": "Clear your own hatch, ride or bed state when leaving it.", "actions": [
-		&"leave_deimos_deep", &"leave_phobos_deep", &"get_up",
+		&"leave_deimos_deep", &"leave_phobos_deep", &"get_up", &"leave_seesaw",
 	]},
 	{"reason": "Record a menu being seen or a dialogue UI being closed.", "actions": [
 		&"tractor_inventory_opened", &"npc_offer_seen",
@@ -843,6 +848,21 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 					farm.well_state.stage = "bolted"
 			commands.walkers.stand(GUEST, FAR, 0)
 			reason = WellRig.line("too_far")
+		"house call":
+			HouseCall.start(farm, "river_intake", 0)
+			var stand: Vector2 = HouseCall.spot(HouseCall.row("river_intake"))
+			near = Vector3(stand.x, 0.0, stand.y)
+			if action == &"house_call_step":
+				args = ["open", HouseCall.seen_of(farm)]
+			else:
+				commands.walkers.stand(GUEST, near, 0)
+				var opened: Dictionary = farm.house_call_step("open", HouseCall.seen_of(farm), GUEST)
+				if not opened.ok:
+					return {}
+				farm.house_call_still_at = 0
+				args = [float(farm.house_call_step("look", 0, GUEST).shows), -1.0, int(opened.seen)]
+			commands.walkers.stand(GUEST, FAR, 0)
+			reason = HouseCall.line("too_far")
 		"river pump", "water plant", "claim", "groundfall":
 			var spot: Vector2 = row.spot
 			near = Vector3(spot.x, 0.0, spot.y)
@@ -884,6 +904,14 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			near = BramBay.pose() * BramBay.BOARD
 			commands.walkers.stand(GUEST, FAR, 0)
 			reason = "On foot. Walk to the job board first."
+		"basket":
+			farm.basket_state = {"first": 0, "n": 0, "filled": 0, "note": 0, "rows": [LinBasket._row("crop", "dust_turnip", 2)],
+				"next": {"note": 1, "rows": [LinBasket._row("crop", "lensberry", 2)]}}
+			farm.harvest_bin.append({"crop_id": "dust_turnip", "in_spec": true})
+			args[2] = LinBasket.offer(farm, GUEST, 0).seen
+			near = BramBay.pose() * BramBay.BASKET
+			commands.walkers.stand(GUEST, FAR, 0)
+			reason = "Walk to Lin's basket by Bram's stall first."
 		"notice board":
 			near = NoticeBoard.FARM_POSITION
 			commands.walkers.stand(GUEST, FAR, 0)
@@ -993,6 +1021,25 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			args.assign(["asteroid_belt:0", GameClock.get_day_index()])
 			farm.shuttle_trips[GUEST] = {"moon": correct_place, "ends_at": GameClock.get_day_index() + 3.0, "expedition": true}
 			reason = DriftFinds.word("closer")
+		"moon play":
+			var day: int = GameClock.get_day_index()
+			if action == &"land_long_jump":
+				correct_place = Shuttle.DEIMOS
+				var ring: float = MoonPlay.ring_m(farm.world_seed, day)
+				args.assign([day, roundi(ring * 100.0), true])
+				near = MoonPlay.lane_point(ring)
+				reason = MoonPlay.word("jump_away")
+			else:
+				correct_place = Shuttle.OWN
+				var at := MoonPlay.spot("seesaw", "at")
+				near = Vector3(at.x + 1.0, 0.0, at.y)
+				reason = MoonPlay.word("seesaw_away")
+				args.assign([0])
+				if action == &"push_seesaw":
+					args.assign([1, true])
+					farm.seesaw = {"riders": [GUEST, ""], "n": 1, "flyer": 0, "level": 0, "at": Time.get_ticks_msec() - 60000}
+			farm.player_places[GUEST] = [correct_place, 0]
+			_moon_pose(commands, correct_place, FAR)
 		"phobos find":
 			correct_place = Shuttle.PHOBOS
 			var day: int = GameClock.get_day_index()
@@ -1243,6 +1290,7 @@ func _foot_reason(site: String, key: String) -> String:
 		"water plant": return WaterPlant.line(key)
 		"groundfall": return GroundfallCase.line(key)
 		"well": return WellRig.line(key)
+		"house call": return HouseCall.line(key)
 	return ClaimCase.line(key)
 
 
@@ -1354,7 +1402,7 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 				commands.walkers.stand(GUEST, fixture.near, 0)
 			elif action == &"hop_off_rover":
 				farm.rover_transforms[Farm.ROVER] = Transform3D.IDENTITY
-		"side card":
+		"side card", "moon play":
 			_moon_pose(commands, fixture.correct_place, fixture.near)
 		"burrow room":
 			_area_pose(commands, BurrowEnd.ID, fixture.near)
@@ -1370,7 +1418,7 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 				commands.walkers.stand(GUEST, fixture.near, 0)
 		"tube walker":
 			_tube_pose(commands, farm.rover_depth, fixture.near)
-		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board", "counter", "cart", "beside rover":
+		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "house call", "well", "job board", "basket", "notice board", "counter", "cart", "beside rover":
 			commands.walkers.stand(GUEST, fixture.near, 0)
 		"on foot":
 			commands.walkers.out.erase(GUEST)
@@ -1685,7 +1733,7 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 			farm.rover_lent = true
 			farm.rover_lent_from = farm.rover_for(GUEST)
 			reason = "Your rover is away from the farm. Bring it home to build."
-		"side card":
+		"side card", "moon play":
 			farm.player_places[GUEST] = [ZonePresence.FARM, 0]
 		"bath":
 			# Only the place changes: the dome pose stays, so this is the place check alone.
@@ -1703,7 +1751,7 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 		"phobos find":
 			farm._on_phobos_deck.erase(GUEST)
 			reason = "Go down to Station deck 1 first."
-		"bram", "pump", "larder pad", "shuttle terminal", "cart", "bay sale":
+		"bram", "pump", "larder pad", "shuttle terminal", "cart", "bay sale", "basket":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
 		"counter":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
@@ -1735,7 +1783,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 		"area": reason = "You aren't in that area."
 		"notice board": reason = "Drive the rover up to the farm notice board."
 		"burrow room": reason = BurrowCase.line("not_inside")
-		"river pump", "water plant", "claim", "groundfall", "well": reason = _foot_reason(row.site, "on_foot")
+		"river pump", "water plant", "claim", "groundfall", "house call", "well": reason = _foot_reason(row.site, "on_foot")
 		"airlock":
 			var door: Vector2 = commands.state.dome_door_spot()
 			reason = PlaceBearing.line("Dome door", door, door)
@@ -1747,6 +1795,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 			"counter": reason = "Only a player at the counter can sell."
 			"burrow room": reason = BurrowCase.line("players_only")
 			"groundfall": reason = GroundfallCase.line("players_only")
+			"house call": reason = HouseCall.line("players_only")
 			"phobos find": reason = "Finds lie in the Phobos station decks."
 			"round":
 				if action == row.start:
@@ -1755,7 +1804,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 
 
 func _line_reply(row: Dictionary) -> bool:
-	return row.site in ["river pump", "water plant", "claim", "groundfall", "well", "side card", "burrow room"]
+	return row.site in ["river pump", "water plant", "claim", "groundfall", "house call", "well", "side card", "burrow room"]
 
 
 func _answer(row: Dictionary, result: Variant) -> Variant:
@@ -1898,6 +1947,7 @@ func _cache_farm_footprints() -> void:
 	var scene: Node = (load(LandMeasure.SCENE_PATH) as PackedScene).instantiate()
 	var world: Node3D = scene.get_node("WorldView/WorldViewport/World")
 	LayoutSweep._fixed_cells = LayoutSweep._fixed_obstacles(world)
+	LayoutSweep._fixed_seed = GameState.world_seed
 	var phone: FieldPhoneHUD = scene.get_node("HUDLayer/FieldPhoneHUD")
 	for node: Node in [phone._message, phone._weather_label, phone._attention, phone._shortcuts, phone._readings]:
 		if node.get_parent() == null:

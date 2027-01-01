@@ -149,7 +149,7 @@ func test_the_pad_reads_and_uses_everything() -> String:
 		for key: String in clicks:
 			_go_to(hub, key, cells)
 			await _frames()
-			# From whatever is picked, by steps of the stick alone.
+			# From whatever is picked, by steps of the D-pad alone.
 			var usable: Array[Clickable] = hub._pad_pointer.usable_clickables()
 			if not clicks[key] in usable:
 				return "%s: the pad does not find it." % key
@@ -168,7 +168,7 @@ func test_the_pad_reads_and_uses_everything() -> String:
 					hub._pad_pointer.step(way)
 					open.append(hub._pad_pointer.active_selection())
 			if not clicks[key] in seen:
-				return "%s: the stick never gets to it." % key
+				return "%s: the D-pad never gets to it." % key
 			hub._pad_pointer.set_selection(clicks[key])
 			hub._process(0.0)
 			if not hub._verb_prompt.visible or not hub._verb_prompt.text.contains(clicks[key].verb):

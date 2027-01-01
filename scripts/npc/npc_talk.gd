@@ -41,4 +41,6 @@ static func verb(npc_id: String) -> String:
 static func talk(from: Node, npc_id: String) -> bool:
 	if npc_id == "lin" and WrongStoneQuest.open_lin(from):
 		return true
+	if npc_id == DownstreamCase.NPC and RiverSpeedQuest.open_rick(from):
+		return true
 	return ConversationUI.open_for(from, npc_id)

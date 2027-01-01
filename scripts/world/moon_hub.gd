@@ -131,6 +131,8 @@ func _standing() -> Array[Vector3]:
 		keep.call(GlowQuest.AT + Vector3(1.18 + 1.25 * i, 0, -0.6 - 0.8 * i), 2.4)
 	keep.call(IceEchoQuest.flag(), float(IceEchoQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
 	keep.call(PeaLampQuest.stop(), float(PeaLampQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
+	for spot: Vector2 in FarTalks.cells(_moon()): # somebody may stand there to talk (slice 1081)
+		keep.call(Vector3(spot.x, 0, spot.y), WalkArea.REACH_M + DriftField.REACH_M + 0.1)
 	return full
 
 
@@ -174,6 +176,10 @@ func _nearby_pick() -> Clickable:
 				and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(pick):
 			return pick
 	return super._nearby_pick()
+
+
+func _playing_animal() -> MoonAnimal:
+	return weasel if weasel != null and weasel.is_playing() else super()
 
 
 # Anchor the prompt over the cap, clear of the hands. Repeat the handwriting at HUD size.
@@ -399,13 +405,13 @@ func _process(delta: float) -> void:
 	if patch_click == null:
 		return
 	patch_click.enabled = _can_patch()
-	if patch_click.enabled and _pad_pointer.active_selection() == null and Clickable.hovered in [null, patch_click]:
+	if patch_click.enabled and not Controls.shown_pad() and _pad_pointer.active_selection() == null and Clickable.hovered in [null, patch_click]:
 		_update_verb_prompt(patch_click)
 	rail.sign.visible = not (patch_click.enabled and _verb_prompt.visible)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if patch_click != null and event.is_action_pressed(&"interact") and _can_patch() \
+	if patch_click != null and not _from_pad(event) and event.is_action_pressed(&"interact") and _can_patch() \
 			and _pad_pointer.active_selection() == null and Clickable.hovered in [null, patch_click]:
 		get_viewport().set_input_as_handled()
 		_patch()

@@ -2,12 +2,14 @@ class_name ChancePerson
 extends Node3D
 ## Slice 1054: whoever is in this cave or on the belt's deck today (ChanceTalk), with a name over
 ## them like every other thing to use. In a cave nobody can be stuck behind them: they step aside.
+## At the far-out places (slice 1081) they brought something along, and are busy with it until somebody comes near.
 
 ## Toward the camera.
 const REST: float = -2.35
 const SIGN_M: float = 2.3
 const ASIDE_M: float = 0.5
 const TURN_RATE: float = 4.0
+const GREET_M: float = 5.0
 ## On a new day they leave once nobody can see it, or after this long.
 const LEAVE_S: float = 20.0
 const SIGN_COLOR := Color("ffe3a3")
@@ -20,15 +22,21 @@ var figure: NpcFigure
 var sign: Label3D
 var click: Clickable
 var body: StaticBody3D
+var prop: Node3D
+var prop_body: StaticBody3D
 var _waiting: float
 var _step: float
 var _side: Vector3
 var _turn: float
+## Which way they look while nobody is near.
+var _rest: float = REST
 
 
 func _init(at: String) -> void:
 	place = at
 	name = "ChancePerson"
+	# They are here for one day, so the trail laid for the season does not bend around them.
+	set_meta(ZoneTrailsOpen.DAILY_META, true)
 
 
 func _ready() -> void:
@@ -54,17 +62,24 @@ func layout() -> void:
 			scene._verb_checks.erase(click)
 		click.free()
 	body = null
+	prop = null
+	prop_body = null
+	_rest = REST
 	day = GameClock.get_day_index()
 	_waiting = 0
 	_step = 0
 	_turn = REST
 	person = ChanceTalk.at_place(GameState.world_seed, day, place)
+	if ChanceTalk.busy(GameState, person.get("who", "")):
+		person = {}
 	set_process(not person.is_empty())
 	if scene is WalkAreaScene:
 		scene._hint_dirty = true
 	if person.is_empty():
 		return
 	position = person.at
+	if scene is OwnMoonHub:
+		position.y = scene.ground_y(position)
 	var who: String = person.who
 	figure = NpcFigure.make(who)
 	add_child(figure)
@@ -72,6 +87,8 @@ func layout() -> void:
 	(figure.get_node(^"NameTag") as Node3D).visible = false
 	(figure.get_node(^"MoodIcon") as Node3D).visible = false
 	_mood()
+	if place in FarTalks.PLACES:
+		_set_up(FarTalks.value("work/" + who, {}))
 	CuteLook.add_blob_shadow(self, Vector2(0.75, 0.75))
 	sign = TunnelLook.label(NpcMoods.definition(who).name.to_upper(), Vector3.UP * SIGN_M, SIGN_COLOR)
 	add_child(sign)
@@ -91,13 +108,30 @@ func layout() -> void:
 	_process(0)
 
 
+## What they came to do: the thing beside them, where they look and how they move.
+func _set_up(work: Dictionary) -> void:
+	_rest = deg_to_rad(work.face)
+	_turn = _rest
+	figure.work = work
+	prop = CastArt.prop(work.prop)
+	add_child(prop)
+	prop.position = Vector3(work.at[0], 0, work.at[1])
+	prop.rotation.y = deg_to_rad(work.turn)
+	if scene is OwnMoonHub:
+		prop.position.y = scene.ground_y(position + prop.position) - position.y
+	var box := CastArt.box_of(prop)
+	prop_body = ClaimPatch.solid(prop, box.size, Vector3(box.get_center().x, 0, box.get_center().z))
+	prop_body.collision_layer = 0
+	CuteLook.add_blob_shadow(prop, Vector2(box.size.x, box.size.z) * 0.6).position += Vector3(box.get_center().x, 0, box.get_center().z)
+
+
 func _mood() -> void:
 	if not person.is_empty():
 		figure.set_mood(NpcTalk.mood_of(person.who))
 
 
 func here() -> bool:
-	return not person.is_empty() and day == GameClock.get_day_index()
+	return not person.is_empty() and day == GameClock.get_day_index() and not ChanceTalk.busy(GameState, person.who)
 
 
 func _off(from: Vector3) -> float:
@@ -144,11 +178,16 @@ func _process(delta: float) -> void:
 				nearest = friend.position
 	elif body.collision_layer == 0 and _off(nearest) > 1.2:
 		body.collision_layer = 1  # Nobody is caught inside them when they arrive.
+	if prop_body != null and prop_body.collision_layer == 0 and Vector2(nearest.x - prop.global_position.x, nearest.z - prop.global_position.z).length() > 1.6:
+		prop_body.collision_layer = 1
 	var offset := nearest - position
 	offset.y = 0
 	if offset.length() > 0.35:
-		var angle := REST if offset.length() > 5 or GameSettings.reduced_effects() else atan2(-offset.x, -offset.z)
+		var still := GameSettings.reduced_effects()
+		var near := offset.length() <= GREET_M
+		var angle := REST if still else atan2(-offset.x, -offset.z) if near else _rest
 		_turn = MeetingsView.move_toward_angle(_turn, angle, delta * TURN_RATE)
+		figure.busy = move_toward(figure.busy, float(prop != null and not near and not still), delta * 2)
 	figure.rotation.y = _turn
 	if scene is WalkAreaScene:
 		var aside: bool = scene.area.world_to_cell(nearest) == person.cell

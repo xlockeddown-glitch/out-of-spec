@@ -3,6 +3,7 @@ extends RefCounted
 const ALSO: Dictionary[String, String] = {
 	"soup_for_two": "white_air white_walk walk_area_scene",
 	"nine_out_of_ten": "fizz_stand hullabaloo_hub",
+	"weighing_asterisk": "weigh_plank hullabaloo_hub",
 	"the_goat_ate_the_small_print": "goat_boards",
 	"eight_months_late": "deep_lockers deep_lockers_room b_shift_room walk_area_scene quest/bridge_case",
 	"twelve_hundred_tall": "hullabaloo_hub zip_line",
@@ -27,6 +28,10 @@ const ALSO: Dictionary[String, String] = {
 	"a_lamp_for_one_pea": "main_farm ui/groundfall_ui moon_hub pea_lamp",
 	"nana_was_not_speeding": "main_farm ui/rover_dial",
 	"thank_you_bed_114": "ui/groundfall_ui drop_pole",
+	"nearest_the_peg": "ui/groundfall_ui beanbag_court",
+	"posy_waved_at_a_cloud": "ui/groundfall_ui distance_stick",
+	"room_for_everyone": "ui/groundfall_ui supper_blanket",
+	"eleven_hooks": "ui/hose_ui ui/hose_view coat_hooks basalt_tunnels",
 	"the_tank_that_wasnt_leaking": "ui/groundfall_ui camp_tank",
 	"the_soup_is_never_hot": "quiet_house_room",
 	"wendells_ruler": "b_shift_room quest/frostline_clock_quest quest/bridge_case",
@@ -41,6 +46,8 @@ const ALSO: Dictionary[String, String] = {
 	"how_many_beetles": "tryout_corner_props brush_beetles quest/tryout_corner",
 	"the_flapping_umbrellas": "square_umbrellas ui/umbrella_section",
 	"four_times_the_boot_washer": "boot_washer ui/washer_section quest/tryout_corner",
+	"how_fast_is_the_river": "river_boat ui/river_hud ui/river_page ui/river_section",
+	"one_button_for_everything": "helper_line ui/button_section",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -70,6 +77,7 @@ const BUILT: Dictionary[String, Array] = {
 	"the_wrong_green_stone": [["buyer_%s", "done_line", ["lin", "bram", "rick", "roz"]]],
 	"a_hands_width": [["tied_%s", "card", ["knot", "pompom", "pocket"]],
 		["%s", "card", ["knot", "pompom", "pocket"]]],
+	"weighing_asterisk": [["mungo_%s", "mungo_card", ["asked", "checked", "laid", "noted"]], ["chosen_%s", "choose", ["front", "middle"]]],
 	"thousand_year_glow": [["end_%s", "ending", ["years", "half", "boots"]]],
 	"gerald_underground": [["end_%s", "ending", ["geraldine", "second", "other"]]],
 	"sorry_bolt": [["end_%s", "card", ["plank", "tractor", "bucket"]],
@@ -80,6 +88,13 @@ const BUILT: Dictionary[String, Array] = {
 	"a_lamp_for_one_pea": [["end_%s", "choose", ["dot", "clover", "sunday"]], ["%s", "card", ["dot", "clover", "sunday"]]],
 	"nana_was_not_speeding": [["end_%s", "card", ["dial", "card", "frame"]], ["%s", "card", ["dial", "card", "frame"]]],
 	"thank_you_bed_114": [["end_%s", "card", ["sheets", "all", "whose"]], ["%s", "card", ["sheets", "all", "whose"]]],
+	"room_for_everyone": [["end_%s", "_end", ["names", "thanks"]], ["tag_%s", "_refresh", ["names", "thanks", "seat"]], ["%s", "card", ["names", "thanks", "seat"]],
+		["%s_stay", "by_quade", ["sewed", "took", "end_seat", "socks"]], ["%s_down", "by_quade", ["sewed", "took", "end_seat", "socks"]]],
+	"posy_waved_at_a_cloud": [["end_%s", "card", ["keep", "trade", "invite"]], ["%s", "card", ["keep", "trade", "invite"]]],
+	"nearest_the_peg": [["end_%s", "card_of", ["edge", "middle"]], ["%s", "card_of", ["edge", "middle"]], ["sign_%s", "card_of", ["edge", "middle"]],
+		["lay_%s", "card_of", ["ferro_edge", "ferro_middle", "dov_edge", "dov_middle"]], ["read_%s", "judge", ["ferro_edge", "ferro_middle", "dov_edge", "dov_middle"]]],
+	"eleven_hooks": [["end_%s", "card", ["names", "rocks", "animals"]], ["%s", "card", ["names", "rocks", "animals"]],
+		["grip_%s", "_build", ["near", "hook"]]],
 	"the_tank_that_wasnt_leaking": [["end_%s", "card", ["leave", "paint", "badge"]], ["%s", "card", ["leave", "paint", "badge"]]],
 	"the_soup_is_never_hot": [["end_%s", "card", ["sorry", "more", "note"]],
 		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
@@ -113,6 +128,10 @@ const BUILT: Dictionary[String, Array] = {
 	"four_times_the_boot_washer": [["verb_%s", "target", ["plug", "fill"]], ["question_%s", "card", ["soap", "water"]], ["unit_%s", "card", ["soap", "water"]], ["%s_right", "judge", ["tiles", "soap", "water"]],
 		["%s_other", "hint", ["soap", "water"]], ["%s", "card", ["boots", "wheels", "foam"]], ["end_%s", "choose", ["boots", "wheels", "foam"]],
 		["%s", "hint", ["soap_four", "soap_tiles", "soap_roz", "soap_boxes", "soap_six", "water_four", "water_roz", "water_boxes", "water_tiles"]]],
+	"how_fast_is_the_river": [["sums_way_%s", "_way", ["down", "up"]], ["right_%s", "judge", ["sums", "why"]], ["why_pick_%d", "card", [0, 1, 2]],
+		["%s", "_hint", ["sums_wrong_1", "sums_wrong_2", "why_wrong_1", "why_wrong_2"]], ["take_%s", "wanted", ["boat", "watch"]], ["ready_%s", "_job", ["down", "up"]]],
+	"one_button_for_everything": [["%s", "card", ["bell", "lights", "stop"]], ["end_%s", "choose", ["bell", "lights", "stop"]],
+		["%s", "hint", ["wrong_double", "wrong_same", "wrong_half", "wrong_all", "wrong_each"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 
@@ -135,7 +154,7 @@ func _source(quest: String) -> String:
 	var source: String = SideCase.RULES[quest].source_code
 	var others: String = ALSO.get(quest, "")
 	for file: String in others.split(" ", false):
-		var path: String = file if "/" in file or file == "main_farm" else "world/" + file
+		var path: String = file if "/" in file or file in ["main_farm", "basalt_tunnels"] else "world/" + file
 		source += FileAccess.get_file_as_string("res://scripts/%s.gd" % path)
 	var code: PackedStringArray = []
 	for line: String in source.split("\n"):

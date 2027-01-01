@@ -91,6 +91,7 @@ func test_bad_requests_are_refused() -> String:
 			[&"give_tool", ["1", "player_2"]], [&"scrap_tool", [1, "player_1"]],
 			[&"set_gem", [1, 2]], [&"unset_gem", ["1"]], [&"carry_tool", [1.0]],
 			[&"fill_gem_order", ["diner", "0/0", "stamp", "player_1"]],
+			[&"put_in_basket", [0, 1.5, "seen"]], [&"put_in_basket", [0, 1, "seen", "player_1"]],
 			[&"gem_case_put", ["stamp", "player_1"]], [&"gem_case_take", ["ruby", "stamp", "player_1"]],
 			[&"calibrate_at_bench", ["air_hygrometer", "player_9"]], [&"collect_spool", ["player_9", true, true]],
 			[&"buy_substrate", [1]], [&"buy_substrate", ["rust_sand", "player_9"]],

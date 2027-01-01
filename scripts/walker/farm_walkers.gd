@@ -192,8 +192,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _show_own(own: String) -> void:
-	_aim(_own)
-	if _own_in_cart != CoopWalkers.driving.has(own):
+	_aim(RiverBoat.followed if is_instance_valid(RiverBoat.followed) else _own)
+	if _own_in_cart != (CoopWalkers.driving.has(own) or RiverBoat.aboard == own):
 		_own_in_cart = not _own_in_cart
 		_own.model.visible = not _own_in_cart
 	_own.model.show_gear(own)
@@ -354,6 +354,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	model.set_loadout(_parts_of(player_id))
 	model.set_coat_color(_coat_of(player_id))
 	model.set_name_tag(_name_tag_of(player_id))
+	model.visible = RiverBoat.aboard != player_id
 	if model.position.distance_to(at) > JUMP_M:
 		share = 1.0
 	model.position = model.position.lerp(at, share)
@@ -485,7 +486,7 @@ func hint() -> String:
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
 		return "%s: Hop off" % Controls.prompt(&"get_out_in")
-	if _own == null:
+	if _own == null or is_instance_valid(RiverBoat.followed):
 		return ""
 	var cart := cart_target()
 	if not cart.is_empty():

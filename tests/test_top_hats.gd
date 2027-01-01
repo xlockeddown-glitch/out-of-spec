@@ -116,46 +116,9 @@ func test_hats_stand_where_one_can_walk_and_see_them() -> String:
 		return "")
 
 
-## Billboards, arches and signs are not solid, so a hat behind one is only found by looking at the models themselves.
 func test_no_hat_is_hidden_behind_a_sign() -> String:
 	return await _on(func(hub: HullabalooHub) -> String:
-		var faces := PackedVector3Array()
-		for mesh: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
-			var box := mesh.global_transform * mesh.get_aabb()
-			if hub.drift.is_ancestor_of(mesh) or hub.walker.is_ancestor_of(mesh) or not mesh.is_visible_in_tree() \
-					or box.end.y < 1.3 or box.size.x > 50.0 or box.position.length() > 70.0:
-				continue
-			faces.append_array(mesh.global_transform * mesh.mesh.get_faces())
-		if faces.size() < 30000:
-			return "Only %d corners were looked at." % faces.size()
-		var body := StaticBody3D.new()
-		body.collision_layer = 1 << 20
-		var solid := CollisionShape3D.new()
-		solid.shape = ConcavePolygonShape3D.new()
-		solid.shape.backface_collision = true
-		solid.shape.set_faces(faces)
-		body.add_child(solid)
-		hub.add_child(body)
-		await _tree().physics_frame
-		await _tree().physics_frame
-		var space := hub.get_world_3d().direct_space_state
-		var camera := hub.get_viewport().get_camera_3d().global_basis
-		var free := hub.drift.free_ground()
-		var bad: Array[String] = []
-		var looked: int = 0
-		for x: int in range(-56, 57):
-			for z: int in range(-56, 57):
-				var at := Vector2(x, z) * 0.5
-				if not free.call(at):
-					continue
-				looked += 1
-				var hidden: int = 0
-				for off: float in [-0.4, 0.0, 0.4]:
-					var from := Vector3(at.x, 1.1, at.y) + camera.x * off
-					hidden += int(not space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + camera.z * 60.0, 1 << 20)).is_empty())
-				if hidden > 1:
-					bad.append("%.1f, %.1f" % [TopHatField.flat(at).x, TopHatField.flat(at).y])
-		return "" if bad.is_empty() and looked > 300 else "%d of %d are hidden: %s" % [bad.size(), looked, "; ".join(bad.slice(0, 200))])
+		return await _belt._check_seen(hub, 300))
 
 
 func test_a_hat_is_lifted_with_the_key_the_pad_and_a_finger() -> String:

@@ -11,6 +11,7 @@ const ACTIONS: Array[StringName] = [
 	&"walk_tubes", &"borrow_tractor", &"solve_false_weight",
 	&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle", &"fetch_throw", &"fetch_catch", &"swing_shoe", &"pitch_shoe", &"stop_pitch",
 	&"gnat_jar", &"let_gnats_go", &"start_kite", &"steer_kite", &"stop_kite", &"land_kite",
+	&"land_long_jump", &"sit_seesaw", &"push_seesaw", &"leave_seesaw",
 	&"snow_start", &"snow_finish", &"snow_cancel", &"snow_remove", &"mug_start", &"egg_start", &"core_start", &"asterisk_start", &"display_start", &"grit_start", &"radio_start", &"rabbit_start", &"tortoise_start", &"dew_start", &"pollen_start", &"pollen_step", &"bath_start", &"bath_rub", &"wash_start", &"wobble_start", &"wobble_step", &"wobble_help", &"puff_start", &"knock_start", &"mug_finish", &"egg_finish", &"frost_start", &"core_finish", &"frost_finish", &"asterisk_finish", &"display_finish", &"grit_finish", &"radio_finish", &"rabbit_finish", &"tortoise_finish", &"dew_finish", &"pollen_finish", &"bath_finish", &"wash_finish", &"wobble_finish", &"puff_finish", &"knock_finish", &"shape_quick", &"shape_start", &"shape_finish", &"mug_cancel", &"egg_cancel", &"core_cancel", &"frost_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"puff_sail", &"puff_help", &"knock_cancel", &"shape_cancel", &"mend_crockery", &"chart_echo", &"climb_slab", &"open_stray_case", &"patch_suit", &"dig_survey_nail", &"take_forage", &"forage_start", &"forage_finish", &"forage_cancel", &"meet_animal", &"meet_moon_animal", &"grab_drifter", &"overhaul_unit", &"setup_tractor", &"overhaul_tractor", &"setup_robot", &"overhaul_robot",
 	&"side_step", &"side_read", &"side_answer", &"side_choose",
 	&"survey_sight", &"survey_look", &"survey_leave_out", &"survey_answer", &"survey_dig",
@@ -48,7 +49,7 @@ const ACTIONS: Array[StringName] = [
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_zone_sign",
 	&"umbra_view", &"umbra_set", &"umbra_do", &"umbra_answer", &"umbra_match", &"umbra_now", &"umbra_staff", &"umbra_dark",
 	&"burrow_probe", &"burrow_bed", &"burrow_settle", &"burrow_walk", &"burrow_round", &"burrow_order", &"burrow_sign", &"burrow_last", &"burrow_zone_sign",
-	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step",
+	&"recal_start", &"recal_send", &"recal_ask", &"recal_stop", &"walk_in_step", &"on_behalf_step", &"house_call_step", &"house_call_write",
 	&"maybe_open", &"maybe_hear", &"maybe_hold_bench", &"maybe_read", &"maybe_compare", &"maybe_name_cause", &"maybe_fix", &"maybe_tea", &"maybe_sign_out",
 	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
 	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
@@ -61,7 +62,7 @@ const ACTIONS: Array[StringName] = [
 	&"cave_frost_start", &"cave_frost_finish", &"cave_frost_cancel",
 	&"cave_sieve_start", &"cave_sieve_finish", &"cave_sieve_cancel",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
-	&"sell_fish", &"sell_to_buyer", &"sell_gem", &"fill_gem_order", &"name_gem", &"weigh_gem", &"clean_gem", &"cut_gem", &"gem_case_put", &"gem_case_take", &"forge_tool", &"reforge_tool", &"give_tool", &"scrap_tool", &"test_tool", &"set_gem", &"unset_gem", &"carry_tool", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
+	&"sell_fish", &"sell_to_buyer", &"sell_gem", &"fill_gem_order", &"put_in_basket", &"name_gem", &"weigh_gem", &"clean_gem", &"cut_gem", &"gem_case_put", &"gem_case_take", &"forge_tool", &"reforge_tool", &"give_tool", &"scrap_tool", &"test_tool", &"set_gem", &"unset_gem", &"carry_tool", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
 	&"give_dish",
 	&"fish_bite", &"fish_reel", &"cook_start", &"cook_finish", &"cook_cancel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid", &"lay_brick", &"paint_boots", &"build_brick_piece",
@@ -110,6 +111,7 @@ const FAR_REFUSAL: String = "That spot is too far from the rover."
 const WAITING_TEXT: String = "Still waiting for the host."
 ## A walker too far from the board.
 const JOB_BOARD_WALK: String = "On foot. Walk to the job board first."
+const BASKET_WALK: String = "Walk to Lin's basket by Bram's stall first."
 const MAYBE_DONE_TEXT: String = "No answer from the host yet. It may have worked: look before you press again." # [PLACEHOLDER]
 const NO_ANSWER_SALE_TEXT: String = "No answer from the host yet. The sale may have gone through: look at your stock and your CR before you sell again." # [PLACEHOLDER]
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
@@ -124,6 +126,7 @@ const BAD_ARGUMENT_REFUSAL: String = "That request was rejected: its %s was not 
 ## paperwork. The farm's work waits at the farm (zones doc section 8.1). Bed and getting
 ## up are the expedition camp's: GameState refuses a bed to a day-trip traveller.
 const ON_A_MOON: Array[StringName] = [&"skip_first", &"open_stray_case", &"solve_false_weight", &"patch_suit", &"set_tag_out", &"call_recovery_flight", &"catch_stray", &"enter_deimos_deep", &"enter_phobos_deep", &"get_up", &"go_to_bed", &"leave_deimos_deep", &"leave_phobos_deep", &"open_cache", &"open_deimos_crate", &"read_station_log", &"report_place", &"set_loadout", &"buy_finish", &"wear_finish", &"shuttle_home", &"take_skill_step", &"return_skill_step", &"spend_xp_certificate", &"take_phobos_find", &"take_belt_find", &"take_moon_find", &"take_prestige_spider", &"take_prestige_cell", &"change_belt_depth", &"miss_belt_catch", &"drop_item", &"fetch_floater", &"buy_zone_gear", &"buy_heater", &"repair_lift", &"wipe_deimos_dust", &"wipe_phobos_dust", &"set_lab_coat_color", &"set_poncho", &"catch_belt_spider", &"weigh_belt_sample", &"log_dose_badge", &"larder_dock", &"larder_calibrate", &"larder_release", &"larder_wing_presence",
+	&"land_long_jump", &"sit_seesaw", &"push_seesaw", &"leave_seesaw",
 	&"umbra_staff", &"umbra_dark", &"climb_slab", &"plant_moon_flag", &"meet_moon_animal", &"grab_drifter", &"play_it_back", &"mend_lamps", &"take_hullabaloo_find", &"test_curio", &"hullabaloo_talk", &"hullabaloo_take", &"hullabaloo_test",
 	&"loud_lend", &"loud_correct", &"loud_level", &"loud_power", &"loud_crowd", &"loud_show",
 	&"knob_start", &"knob_read", &"knob_predict", &"knob_label", &"knob_log", &"knob_turn", &"knob_choose",
@@ -253,8 +256,11 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	return answer
 
 
-## `arguments` as they go to the host: a side quest's also name the stage this screen shows.
+## `arguments` as they go to the host: a side quest's also name the stage this screen shows, and a press in
+## LatePress the page it was pressed on.
 func with_stage(action: StringName, arguments: Array) -> Array:
+	if arguments.size() == LatePress.TAKES.get(action, -1):
+		return arguments + [LatePress.key(_farm(), action, arguments)]
 	if action not in STAGED or arguments.size() != 2:
 		return arguments
 	return arguments + [SideCase.stage_of(_farm(), arguments[0])]
@@ -339,6 +345,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		reason = _bad_request(action, reason)
 	if reason == "" and action == &"marble_finish" and _farm()._marble_answers.get(player_id, {}).get("ticket") == arguments[0]:
 		return _farm().marble_finish(arguments[0], arguments[1], player_id)
+	if reason == "" and LatePress.has_key(action, arguments):
+		if arguments[-1] != LatePress.key(_farm(), action, arguments):
+			return refusal(action, LatePress.words())
+		arguments = arguments.slice(0, -1)
 	# A refused request may not carry a ticket and picks to read.
 	var cave_replay: Variant = CaveJobs.replay_answer(_farm(), player_id, action, arguments) if reason == "" else null
 	if cave_replay != null:
@@ -467,6 +477,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# A driver's phone still takes jobs anywhere. A walker reads the board in person.
 	if reason == "" and action == &"accept_job" and (_walkers().is_out(player_id) or _walkers().is_in_area(player_id)) and not _farm().at_job_board(player_id):
 		reason = JOB_BOARD_WALK
+	if reason == "" and action == &"put_in_basket" and not _farm().at_basket(player_id):
+		reason = BASKET_WALK
 	if reason == "" and action in [&"buy_standard", &"buy_wide_treads", &"buy_ice_studs", &"service_wheels"]:
 		if not _farm().fuel_at_bram_bay(player_id):
 			if _walkers().is_out(player_id):
@@ -562,6 +574,13 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			var nobody: Array[String] = []
 			_farm().update_quests(nobody, false)
 		return sale
+	if action == &"put_in_basket":
+		var put: String = _farm().callv(action, passed + [player_id])
+		if put == "":
+			CoopBeds.get_up(player_id)
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
+		return put
 	# A refused beach action must never wake a player or update quests.
 	if action in [&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle"]:
 		passed.append(player_id)
@@ -691,8 +710,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	WalkAreaXp.pay(_farm(), player_id, action, arguments, walk_before, result)
 	if action == &"solve_false_weight":
 		return result
-	if action in [&"take_skill_step", &"return_skill_step", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"report_place", &"use_airlock", &"climb_slab", &"chart_echo"]:
-		# Travel, talks, slab practice and echo charts have no quest steps.
+	if action in [&"take_skill_step", &"return_skill_step", &"coffee_shift", &"npc_conversation", &"npc_prompt", &"report_place", &"use_airlock", &"climb_slab", &"chart_echo", &"land_long_jump", &"sit_seesaw", &"push_seesaw", &"leave_seesaw"]:
+		# Travel, talks, slab practice, echo charts, the long jump and the seesaw have no quest steps.
 		return result
 	if bench:
 		# A refusal zeroes nothing, so the factor is taken back here.
@@ -1011,7 +1030,7 @@ func problem(action: StringName, arguments: Array) -> String:
 		if typeof(arguments[-1]) != TYPE_INT or arguments[-1] >= 0:
 			return "'%s' has a bad page." % action
 		given -= 1
-	elif action in STAGED and given == expected.size() + 1:
+	elif (action in STAGED or LatePress.has_key(action, arguments)) and given == expected.size() + 1:
 		if typeof(arguments[-1]) != TYPE_STRING:
 			return "'%s' has a bad stage." % action
 		given -= 1

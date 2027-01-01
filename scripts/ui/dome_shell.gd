@@ -1,10 +1,10 @@
 class_name DomeShell
 extends RefCounted
-## The one frame of the dome's panels: the ScopeTheme shell with a terracotta header, dark glass
-## for the content, and a foot with the panel's own act on the left and CLOSE on the right. It
-## also has their small parts: cards, state chips, row keys, tabs and the primary button.
+## The one frame of the dome's panels: a sheet of the notebook's paper (PaperTheme) with the
+## panel's picture by its title, the content, and a foot with the panel's own act on the left and
+## CLOSE on the right. It also has their small parts: cards, state chips, row keys, tabs and the
+## primary button.
 ## A state is a word in a chip, never a colour alone. Every size and colour here is a [PLACEHOLDER].
-## A panel that gives the shell a picture stands on the notebook's paper instead (PaperTheme).
 
 ## The panels' widths: one form, a list, two gauges side by side.
 const NARROW: float = 640.0
@@ -13,15 +13,19 @@ const WIDER: float = 1240.0
 ## Under this height (larger text leaves a lower screen) the frame gives its own room to the content.
 const LOW_SCREEN: float = 1000.0
 ## Colours of a chip: good, needs care, bad, and neither.
-const GOOD: Color = ScopeTheme.TEAL
-const CARE: Color = ScopeTheme.AMBER
-const BAD: Color = ScopeTheme.RED
-const OFF: Color = ScopeTheme.INK_DIM
-## The primary button's face: the header's terracotta, light enough for dark letters.
-const PRIMARY: Color = Color("#D98663")
+const GOOD: Color = PaperTheme.GREEN
+const CARE: Color = PaperTheme.HONEY
+const BAD: Color = PaperTheme.PEACH
+const OFF: Color = NotebookPaper.PAPER
+const PLAIN: Color = Color.WHITE
+## The picture before a row's words, and how far the row's strip of colour goes past it.
+const PICTURE_PX: float = 34.0
+const STRIP := Vector2(9.0, 3.0)
+## The room beside the words of a row's key, as the theme has it.
+const KEY_ROOM: float = 10.0
 
 var panel := PanelContainer.new()
-## The content, on the glass.
+## The content.
 var body := VBoxContainer.new()
 ## The panel's own act goes before CLOSE.
 var foot := HBoxContainer.new()
@@ -29,7 +33,7 @@ var close: CloseKey
 var _owner: Control
 var _title := Label.new()
 ## The title's size on a full screen and on a low one.
-var _title_sizes := Vector2i(50, 30)
+var _title_sizes := Vector2i(PaperTheme.TITLE_SIZE, 34)
 var _outer := VBoxContainer.new()
 var _glass_box: StyleBoxFlat
 ## Lists that scroll: [ScrollContainer, share of the screen, most].
@@ -56,11 +60,10 @@ class CloseKey extends Button:
 
 
 ## Builds the frame in `owner`, a full-screen Control: owner, a CenterContainer, the shell.
-## With a `picture` it is a sheet of paper, and the picture stands by the title in `color`.
-func _init(owner: Control, title: String, width: float, picture: StringName = &"", color: Color = PaperTheme.HONEY) -> void:
+## `picture` (a PaperSticker) stands by the title, in `color`.
+func _init(owner: Control, title: String, width: float, picture: StringName, color: Color) -> void:
 	_owner = owner
-	var paper: bool = picture != &""
-	owner.theme = PaperTheme.theme() if paper else ScopeTheme.theme()
+	owner.theme = PaperTheme.theme()
 	owner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	owner.mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -75,9 +78,7 @@ func _init(owner: Control, title: String, width: float, picture: StringName = &"
 	_title.text = title
 	_title.theme_type_variation = ScopeTheme.TITLE
 	header.add_child(_title)
-	if paper:
-		PaperTheme.dress_title(_title, picture, color)
-		_title_sizes = Vector2i(PaperTheme.TITLE_SIZE, 34)
+	PaperTheme.dress_title(_title, picture, color)
 	_outer.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
@@ -89,8 +90,7 @@ func _init(owner: Control, title: String, width: float, picture: StringName = &"
 	_outer.add_child(foot)
 	close = CloseKey.new()
 	foot.add_child(close)
-	if paper:
-		PaperTheme.ink_badge(close._glyph)
+	PaperTheme.ink_badge(close._glyph)
 	fit()
 
 
@@ -159,33 +159,50 @@ func list(into: Control, share: float, most: float) -> VBoxContainer:
 	into.add_child(scroll)
 	_lists.append([scroll, share, most])
 	fit()
-	var rows := VBoxContainer.new()
-	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override(&"separation", 8)
-	scroll.add_child(rows)
-	return rows
+	return FieldPanel.stack(FieldPanel.ring_room(scroll), 8)
 
 
-## A card in `into`, with a heading when it has a name. Returns the box for its rows.
-static func card(into: Control, heading: String = "", edge: Color = ScopeTheme.GLASS_LINE) -> VBoxContainer:
+## A card in `into`, in a pastel of `color`, with a heading and its `picture` when it has a name.
+## Returns the box for its rows. A card of strips stays PLAIN, so their colours stand out.
+static func card(into: Control, color: Color = PLAIN, heading: String = "", picture: StringName = &"") -> VBoxContainer:
 	var holder := PanelContainer.new()
 	holder.theme_type_variation = ScopeTheme.CARD
-	if edge != ScopeTheme.GLASS_LINE:
-		holder.add_theme_stylebox_override(&"panel", ScopeTheme.card_box(edge))
+	if color != PLAIN:
+		PaperTheme.paint(holder, color)
 	into.add_child(holder)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override(&"separation", 6)
 	holder.add_child(box)
 	if heading != "":
-		box.add_child(head(heading))
+		box.add_child(head(heading, picture, color))
 	return box
 
 
-## A card's heading, in the font of the titles.
-static func head(text: String) -> Label:
-	var out: Label = ScopeTheme.label(text, ScopeTheme.TEAL, 25)
-	out.add_theme_font_override(&"font", ScopeTheme.display_font())
+## A card's heading in the notebook's hand, with its picture. A long one takes a second line.
+static func head(text: String, picture: StringName, color: Color) -> Label:
+	var out: Label = PaperTheme.heading(text, picture, color)
+	out.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return out
+
+
+## A row's words with a picture before them.
+static func words(text: String, picture: StringName, color: Color, font_size: int = 20) -> Label:
+	var out: Label = ScopeTheme.label(text, PaperTheme.INK, font_size)
+	var room := StyleBoxEmpty.new()
+	room.content_margin_left = PICTURE_PX + 10.0
+	out.add_theme_stylebox_override(&"normal", room)
+	out.custom_minimum_size.y = PICTURE_PX
+	out.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	PaperTheme.pin(out, PaperSticker.new(picture, color, PICTURE_PX), 0.0)
+	return out
+
+
+## Lays a row on a strip of its own pastel. The strip goes a little past the row, so a list of them
+## needs at least 10 pixels between its rows.
+static func strip(line: Control, color: Color) -> Control:
+	var face: StyleBoxFlat = PaperTheme.pastel_box(color)
+	line.draw.connect(func() -> void: line.draw_style_box(face, Rect2(-STRIP, line.size + STRIP * 2.0)))
+	return line
 
 
 ## A row: `label` takes the room, `after` stand behind it, in the middle of its height.
@@ -216,30 +233,37 @@ static func long_key(text: String) -> Button:
 
 ## Makes `button` the one that stands out. For the act a panel is for, not for each row of a list.
 static func primary(button: Button) -> Button:
-	for state: StringName in [&"normal", &"hover", &"pressed"]:
-		var kind: StringName = button.theme_type_variation if button.theme_type_variation != &"" else &"Button"
-		var face: StyleBoxFlat = ScopeTheme.theme().get_stylebox(state, kind).duplicate()
-		face.bg_color = PRIMARY.lightened(0.15) if state == &"hover" else PRIMARY.darkened(0.12) if state == &"pressed" else PRIMARY
-		face.border_color = ScopeTheme.TERRA_DARK
-		button.add_theme_stylebox_override(state, face)
+	if button.theme_type_variation == &"":
+		button.theme_type_variation = ScopeTheme.MAIN_KEY
+		return button
+	PaperTheme.tint(button, PaperTheme.GREEN, KEY_ROOM, KEY_ROOM)
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+		var face := button.get_theme_stylebox(state) as StyleBoxFlat
+		face.border_color = PaperTheme.GOOD
+		face.set_border_width_all(3)
+		face.border_width_bottom = 5
 	return button
 
 
-## A page's tab. The open one is disabled, as the panels' own code has it, and looks open: dark
-## glass with a teal edge, not a key that has gone grey.
-static func tab(text: String) -> Button:
+## A row's key in the green of a choice that goes ahead.
+static func go(button: Button) -> Button:
+	PaperTheme.tint(button, PaperTheme.GREEN, KEY_ROOM, KEY_ROOM)
+	return button
+
+
+## A page's tab in its own colour. The open one is disabled, as the panels' own code has it, and looks
+## open: it keeps its colour and has a dark edge, and is not a key that has gone grey.
+static func tab(text: String, color: Color) -> Button:
 	var out: Button = ScopeTheme.button(text)
-	var face: StyleBoxFlat = ScopeTheme.theme().get_stylebox(&"disabled", &"Button").duplicate()
-	face.bg_color = ScopeTheme.GLASS_CARD
-	face.border_color = ScopeTheme.TEAL
-	out.add_theme_stylebox_override(&"disabled", face)
-	out.add_theme_color_override(&"font_disabled_color", ScopeTheme.INK)
+	PaperTheme.tint(out, color, 14.0, 14.0)
+	PaperTheme.keep_on(out, color)
 	return out
 
 
 ## A state in a word.
 static func chip(text: String, tone: Color) -> PanelContainer:
-	var out: PanelContainer = ScopeTheme.chip(text, tone)
+	var out: PanelContainer = FieldPanel.chip()
+	FieldPanel.set_chip(out, text, tone)
 	out.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return out
 
@@ -247,8 +271,4 @@ static func chip(text: String, tone: Color) -> PanelContainer:
 ## Changes a chip that stays, and only when it says something else. No text hides it.
 static func set_chip(holder: PanelContainer, text: String, tone: Color) -> void:
 	holder.visible = text != ""
-	var words: Label = holder.get_child(0)
-	if words.text == text and (holder.get_theme_stylebox(&"panel") as StyleBoxFlat).border_color == tone:
-		return
-	words.text = text
-	holder.add_theme_stylebox_override(&"panel", ScopeTheme.chip_box(tone))
+	FieldPanel.set_chip(holder, text, tone)

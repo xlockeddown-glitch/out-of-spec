@@ -230,6 +230,13 @@ func test_every_goat_step_leads_back_to_the_shuttle() -> String:
 	return ""
 
 
+func test_every_weighing_step_leads_back_to_the_shuttle() -> String:
+	for step: String in WeighGoatQuest.STAGES:
+		if QuestGuide.place_of(WeighGoatQuest.ID, step) != "shuttle_terminal":
+			return "Missing the way back to Asterisk for " + step
+	return ""
+
+
 func test_every_survey_step_leads_back_to_the_shuttle() -> String:
 	for step: String in ["asked", "seen", "shuffled", "tasted", "judged", "chosen"]:
 		if QuestGuide.place_of("nine_out_of_ten", step) != "shuttle_terminal":
@@ -355,8 +362,8 @@ func test_a_person_is_where_they_stand_now() -> String:
 
 func test_it_shows_on_the_farm_and_hides_when_it_should() -> String:
 	return await _on_farm(func(farm: Node, guide: QuestGuide) -> String:
-		# On the first days the top idea leads when nothing else does (slice 1070).
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 11.0)
+		# Through day 40 the top idea leads when nothing else does (slices 1070 and 1141).
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(41, 11.0)
 		(farm.get(&"_hud") as FieldPhoneHUD)._refresh_ideas()
 		await _walk_to(farm, Vector2(0.0, 40.0))
 		if guide.visible:
@@ -710,10 +717,18 @@ func test_nanas_ticket_stays_at_the_ship() -> String:
 	return ""
 
 
-func test_bed_114_stays_at_camp() -> String:
-	for step: String in Bed114Quest.new().stages():
-		if QuestGuide.place_of(Bed114Quest.ID, step) != "laundry_pod":
-			return "Lost the camp at " + step
+func test_camp_quests_stay_at_camp() -> String:
+	for quest: SideRules in [Bed114Quest.new(), BeanbagQuest.new(), CloudQuest.new(), BlanketQuest.new()]:
+		for step: String in quest.stages():
+			if QuestGuide.place_of(quest.ID, step) != "laundry_pod":
+				return "Lost the camp at %s, %s" % [quest.ID, step]
+	return ""
+
+
+func test_the_coat_hooks_stay_in_the_lava_tubes() -> String:
+	for step: String in ["asked", "slid", "middle", "level", "hung"]:
+		if QuestGuide.place_of(ElevenHooksQuest.ID, step) != "tunnel_pad":
+			return "Lost the hooks at " + step
 	return ""
 
 
@@ -741,6 +756,13 @@ func test_the_umbrella_steps_lead_to_nettie_or_the_meter() -> String:
 func test_the_washer_steps_lead_to_the_washer() -> String:
 	for step: String in DataManager.get_value(QuestGuide.TABLE, "steps/" + WasherQuest.ID):
 		if QuestGuide.place_of(WasherQuest.ID, step) != {"plug": "tryout_corner"}.get(step, "boot_washer"):
+			return "The wrong place at " + step
+	return ""
+
+
+func test_the_button_steps_lead_to_nettie_or_the_line() -> String:
+	for step: String in DataManager.get_value(QuestGuide.TABLE, "steps/" + ButtonQuest.ID):
+		if QuestGuide.place_of(ButtonQuest.ID, step) != {"fix": "helper_line", "count": "helper_line"}.get(step, "tryout_corner"):
 			return "The wrong place at " + step
 	return ""
 

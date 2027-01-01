@@ -2,10 +2,11 @@ extends RefCounted
 
 const Q := preload("res://scripts/quest/speeding_quest.gd")
 const ID := Q.ID
+const Hands := preload("res://tests/test_hand_work.gd")
 const Solo := preload("res://tests/test_loud_case.gd")
 const Offers := Solo.Offers
 const RUN := [[&"side_step", "talk", "asked"], [&"side_read", 0, "read"], [&"side_read", 1, "rolled"],
-	[&"side_answer", 2.4, "turn"], [&"side_answer", 24.0, "speed"], [&"side_choose", "card", "cleared"]]
+	[&"side_answer", 2.4, "turn"], [&"side_answer", 24.0, "speed"], [&"side_read", Q.DRIVE, "speed"], [&"side_choose", "card", "cleared"]]
 var net := preload("res://tests/test_burrow_coop.gd").new()
 
 func test_tape_and_dial() -> String:
@@ -50,7 +51,8 @@ func test_all_three_endings_and_inclusive_edges() -> String:
 		var why := Solo.new()._with(func(farm: Node, who: String) -> String:
 			var pick: String = Q.PICKS[i]
 			if not _roll(farm, who) or not farm.side_answer(ID, [2.35, 2.4, 2.45][i]).ok \
-					or not farm.side_answer(ID, [23.5, 24.0, 24.5][i]).ok or QuestEngine.is_done(farm, ID):
+					or not farm.side_answer(ID, [23.5, 24.0, 24.5][i]).ok or farm.side_choose(ID, pick).ok \
+					or not farm.side_read(ID, Q.DRIVE).ok or QuestEngine.is_done(farm, ID):
 				return "Could not reach the choice for " + pick
 			var expected := [farm.credits, farm.lab_xp + 80, QuestEngine.points_of(farm, who) + 1]
 			var reply: Dictionary = farm.side_choose(ID, pick)
@@ -205,7 +207,7 @@ func test_keypad_and_messages_at_both_sizes() -> String:
 		await ui._press_interact()
 		var page := ui._card(scene)
 		for key: String in ["ask", "inspect", "roll"]:
-			if page == null or not await ui._press(page, Q.line(key)):
+			if page == null or (await Hands.finish(page) != "" if key == "roll" else not await ui._press(page, Q.line(key))):
 				return "Stopped before the keypad at " + key
 		for sz: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720)]:
 			root.size = sz
@@ -318,14 +320,19 @@ func test_pages_fit_and_answer_every_device() -> String:
 			var page := ui._card(scene)
 			if page == null or page.quest != FlagRopeQuest.ID:
 				return "The rope should come first when nothing is pinned."
-			for key: String in ["ticket", "ask", "inspect", "roll", run[2], "chat"]:
-				if key == run[2]:
+			for key: String in ["ticket", "ask", "inspect", "roll", "drive", run[2], "chat"]:
+				if key == "drive":
 					GameState.side_state[ID].stage = "speed"
 					GameState.side_changed.emit()
 					await ui._settle()
 				var fits := ui._page_fits(page, key, run[1].y < 400)
 				if fits != "":
 					return fits
+				if key in ["roll", "drive"]:
+					var worked := await Hands.finish(page)
+					if worked != "":
+						return worked
+					continue
 				page._hold_until = 0
 				var button: Button = ui._key(page, Q.line(key))
 				# Right steps through every button on the page in turn.

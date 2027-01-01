@@ -20,7 +20,7 @@ const SEGMENTS: int = 120
 
 ## Level places: where (x, z), out to where it is level, and over how far it runs out into the ground.
 ## The ship's, the console's, and the five where part 3 builds: hut, garden dome, tarantula hall and
-## observatory (the pad is the ship's). They are level now, so that nothing on the moon ever moves.
+## observatory (the pad is the ship's), and the seesaw's (moon_play.json has its place too). They are level now, so that nothing on the moon ever moves.
 const LEVELS: Dictionary[String, Array] = {
 	"Ship": [Vector2(-5.6, -2.4), 4.6, 4.2],
 	"Console": [Vector2(-10.4, 5.6), 1.2, 1.6],
@@ -28,6 +28,7 @@ const LEVELS: Dictionary[String, Array] = {
 	"Observatory": [Vector2(10.6, 2.4), 2.0, 3.0],
 	"Garden": [Vector2(5.2, 9.6), 2.0, 3.0],
 	"Hall": [Vector2(-3.2, 10.6), 2.0, 3.0],
+	"Seesaw": [Vector2(3.0, -7.6), 2.0, 2.0],
 }
 ## Each rock's half length along the picture and away from it, m, how rough it is, m, and its hollows as
 ## [where (x, z), how wide (radius, m), how deep, m]. Those beyond WALK_M are only seen.

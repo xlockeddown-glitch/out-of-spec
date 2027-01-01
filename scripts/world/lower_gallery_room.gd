@@ -225,6 +225,7 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Scenery"
 	var art := Form.new()
+	art.shares = true
 	for key: String in G.CELLS:
 		var prop: Node3D = P._group(root, key, area.cell_to_world(G.CELLS[key]))
 		art.frame = prop.transform

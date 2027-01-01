@@ -104,6 +104,9 @@ static func heap_of(id: int) -> int:
 static func running(farm: Node) -> Array[int]:
 	var row: Dictionary = row_of(farm)
 	var out: Array[int] = []
+	if ButtonQuest.all_on(farm):
+		out.assign(range(COUNT))
+		return out
 	if row.stage == "home" or (row.stage == "" and not offered(farm)):
 		return out
 	for id: int in COUNT:

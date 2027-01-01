@@ -13,6 +13,9 @@ const WALL_COLOUR := Color(0.28, 0.4, 0.5)
 ## [PLACEHOLDER] On the cave floor, just off the up hatch and short of the slope.
 const WAY_UP_OFFSET := Vector3(1.1, 0.0, 1.1)
 const HALF_X: float = 12.0
+const VERB_UP: String = "Go up"
+const VERB_TAKE: String = "Take it"
+const VERB_REPAIR: String = "Repair the lift"
 ## The prestige finds at the lowest depth (slice 60) [PLACEHOLDER shapes and spots].
 const PRESTIGE_SPIDER_AT := Vector3(8.0, 0.0, -4.0)
 const PRESTIGE_CELL_AT := Vector3(8.0, 0.0, 4.0)
@@ -96,6 +99,7 @@ func _build_world() -> void:
 
 func _build_depth() -> void:
 	if is_instance_valid(_cave):
+		_forget(_cave)
 		remove_child(_cave)
 		_cave.queue_free()
 	_cave = Node3D.new()
@@ -114,31 +118,35 @@ func _build_depth() -> void:
 	slope.material_override = MoonGround.material(true)
 	_cave.add_child(slope)
 	_add_target("HatchUp", MoonDepth.HATCH_UP_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
-		Shuttle.text("moon_depth_hub" if local_depth == 1 else "moon_depth_up"), _move.bind(local_depth - 1))
+		Shuttle.text("moon_depth_hub" if local_depth == 1 else "moon_depth_up"), _move.bind(local_depth - 1),
+		VERB_UP, _may_use.bind(MoonDepth.HATCH_UP_AT))
 	WayUpBeacon.add_at(_cave, MoonDepth.HATCH_UP_AT + WAY_UP_OFFSET)
 	if local_depth < MoonDepth.MAX_DEPTH:
 		_add_target("HatchDown", MoonDepth.HATCH_DOWN_AT + Vector3(0.0, 0.3, 0.0), Vector3(1.4, 0.6, 1.4), HATCH_COLOUR,
-			Shuttle.text("moon_depth_down"), _move.bind(local_depth + 1))
+			Shuttle.text("moon_depth_down"), _move.bind(local_depth + 1),
+			VERB_DOWN, _may_use.bind(MoonDepth.HATCH_DOWN_AT))
 	if local_depth == MoonDepth.LIFT_DEPTH:
 		_add_target("Lift", MoonDepth.LIFT_AT + Vector3(0.0, 0.5, 0.0), Vector3(1.6, 1.0, 1.6), HATCH_COLOUR,
-			Shuttle.text("moon_lift_hint") % [SP811.integer(MoonDepth.lift_cost().x), SP811.integer(MoonDepth.lift_cost().y)], _repair_lift)
+			Shuttle.text("moon_lift_hint") % [SP811.integer(MoonDepth.lift_cost().x), SP811.integer(MoonDepth.lift_cost().y)], _repair_lift, VERB_REPAIR,
+			func() -> bool: return _may_use(MoonDepth.LIFT_AT) and not GameState.is_lift_repaired(MoonDepth.ZONE, MoonDepth.LIFT_DEPTH))
 		LiftBeacon.add_at(_cave, MoonDepth.LIFT_AT + LiftBeacon.LIFT_OFFSET, GameState.is_lift_repaired(MoonDepth.ZONE, MoonDepth.LIFT_DEPTH))
 	if local_depth == MoonDepth.WINDOW_DEPTH:
 		# The sealed window onto the ocean: a view and nothing to take [PLACEHOLDER boxes].
 		_add_target("Window", MoonDepth.WINDOW_AT + Vector3(0.0, 1.0, 0.0), Vector3(4.0, 2.0, 0.3), Color(0.05, 0.2, 0.35),
-			Shuttle.text("moon_window_text"), _look_through_window)
+			Shuttle.text("moon_window_text"), _look_through_window, VERB_LOOK, _may_use.bind(MoonDepth.WINDOW_AT))
 	for find: Dictionary in layout["finds"]:
 		var id: String = find["id"]
 		var at: Vector3 = find["at"]
 		var hint: String = Shuttle.text("moon_find_take")
 		if bool(find["slick"]):
 			hint = "%s. %s" % [hint, Shuttle.text("moon_depth_floor")]
-		_finds[id] = _add_target("Find", at + Vector3(0.0, 0.3, 0.0), Vector3(0.6, 0.5, 0.6), FIND_COLOUR, hint, _take.bind(id, at, foot))
+		_finds[id] = _add_target("Find", at + Vector3(0.0, 0.3, 0.0), Vector3(0.6, 0.5, 0.6), FIND_COLOUR, hint, _take.bind(id, at, foot),
+			VERB_TAKE, _may_use.bind(at))
 	if local_depth == MoonDepth.MAX_DEPTH:
 		_prestige_spider = _add_target("PrestigeSpider", PRESTIGE_SPIDER_AT + Vector3(0.0, 0.3, 0.0), Vector3(0.6, 0.4, 0.6), PRESTIGE_SPIDER_COLOUR,
-			Shuttle.text("prestige_hint_spider"), _take_prestige_spider)
+			Shuttle.text("prestige_hint_spider"), _take_prestige_spider, VERB_TAKE, _may_use.bind(PRESTIGE_SPIDER_AT))
 		_prestige_cell = _add_target("PrestigeCell", PRESTIGE_CELL_AT + Vector3(0.0, 0.3, 0.0), Vector3(0.4, 0.5, 0.4), PRESTIGE_CELL_COLOUR,
-			Shuttle.text("prestige_hint_cell"), _take_prestige_cell)
+			Shuttle.text("prestige_hint_cell"), _take_prestige_cell, VERB_TAKE, _may_use.bind(PRESTIGE_CELL_AT))
 	else:
 		_prestige_spider = null
 		_prestige_cell = null
@@ -151,6 +159,7 @@ func _build_walker() -> void:
 	GameState.moon_finds_changed.connect(_show_finds)
 	GameState.lifts_changed.connect(_dress_lift_beacon)
 	GameState.enclosures_changed.connect(_show_finds)
+	GameClock.day_started.connect(_show_finds.unbind(1))
 	GameState.prestige_changed.connect(_show_finds)
 
 
@@ -158,11 +167,12 @@ func _arrival() -> Vector3:
 	return MoonDepth.HATCH_UP_AT + Vector3(2.0, 0.0, 0.0)
 
 
-func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, hint: String, action: Callable) -> Clickable:
+func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, hint: String, action: Callable,
+		verb: String, can_use: Callable) -> Clickable:
 	var click := Clickable.new()
 	click.name = part_name
 	_cave.add_child(click)  # first, or _clickable parents it to the scene and a rebuild keeps it
-	_clickable(click, at, size, hint)
+	_clickable(click, at, size, hint, verb, can_use)
 	var shape := _part(part_name, Vector3.ZERO, size, colour) as MeshInstance3D
 	_dress(shape, size)
 	click.add_child(shape)
@@ -183,8 +193,16 @@ func _dress(shape: MeshInstance3D, size: Vector3) -> void:
 		shape.scale = size
 
 
+func _reaches(at: Vector3) -> bool:
+	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= REACH_M
+
+
+func _may_use(at: Vector3) -> bool:
+	return not _busy and _reaches(at)
+
+
 func _near_at(at: Vector3) -> bool:
-	if Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= REACH_M:
+	if _reaches(at):
 		return true
 	_toast(Shuttle.text("hub_too_far"))
 	return false

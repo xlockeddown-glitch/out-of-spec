@@ -6,6 +6,8 @@ extends CanvasLayer
 
 const GROUP: StringName = &"line_screen"
 const PAGES: Array[String] = ["measure", "pair", "line"]
+## Each page's tab.
+const TABS: Dictionary = { "measure": PaperTheme.HONEY, "pair": PaperTheme.PEACH, "line": PaperTheme.GREEN }
 const BODY: int = 24
 const SMALL: int = 22
 ## Cards a page of each list shows: on a low screen, and where there is the height for more.
@@ -25,8 +27,7 @@ var _panel: PanelContainer
 var _tabs := HBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _page := VBoxContainer.new()
-## On the frame's light face, so in its dark ink.
-var _message: Label = ScopeTheme.label("", ScopeTheme.CARD_INK, SMALL)
+var _message: Label = ScopeTheme.label("", PaperTheme.INK, SMALL)
 ## The last reply, and why the page's own act can't be pressed: the foot shows the reply first.
 var _said: String = ""
 var _why_not: String = ""
@@ -73,7 +74,7 @@ func _ready() -> void:
 	var frame := Control.new()
 	shade.add_child(frame)
 	# The same frame as the dome's other panels: header, glass, the page's act and CLOSE in the foot.
-	_shell = DomeShell.new(frame, line("ui_title"), DomeShell.WIDER)
+	_shell = DomeShell.new(frame, line("ui_title"), DomeShell.WIDER, &"spool", PaperTheme.LILAC)
 	_panel = _shell.panel
 	_tabs.add_theme_constant_override(&"separation", 10)
 	_shell.body.add_child(_tabs)
@@ -83,7 +84,12 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page.add_theme_constant_override(&"separation", 8)
-	_scroll.add_child(_page)
+	# The last card's edge stays clear of the scroll bar and of the cut at the side.
+	var beside_bar := MarginContainer.new()
+	beside_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	beside_bar.add_theme_constant_override(&"margin_right", 4)
+	_scroll.add_child(beside_bar)
+	beside_bar.add_child(_page)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.max_lines_visible = 3
@@ -148,13 +154,13 @@ func _rows(which: String) -> int:
 	return int((ROWS if _low else ROWS_TALL)[which])
 
 
-func _card(parent: Control, title: String) -> VBoxContainer:
-	var column: VBoxContainer = DomeShell.card(parent, title)
+func _card(parent: Control, color: Color, title: String = "", picture: StringName = &"") -> VBoxContainer:
+	var column: VBoxContainer = DomeShell.card(parent, color, title, picture)
 	(column.get_parent() as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return column
 
 
-func _text(parent: Control, said: String, size: int = SMALL, color: Color = ScopeTheme.INK) -> Label:
+func _text(parent: Control, said: String, size: int = SMALL, color: Color = PaperTheme.INK) -> Label:
 	# On a low screen the words are the size of the frame's own keys.
 	var label: Label = ScopeTheme.label(PlayerText.glue(said), color, size - 2 if _low else size)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -168,11 +174,7 @@ func _text(parent: Control, said: String, size: int = SMALL, color: Color = Scop
 func _button(parent: Control, key: String, caption: String, live: bool = true, chosen: bool = false) -> Button:
 	var button: Button = DomeShell.key(PlayerText.glue(caption))
 	if chosen:
-		var face: StyleBoxFlat = ScopeTheme.theme().get_stylebox(&"disabled", &"Button").duplicate()
-		face.bg_color = ScopeTheme.GLASS_CARD
-		face.border_color = ScopeTheme.TEAL
-		button.add_theme_stylebox_override(&"disabled", face)
-		button.add_theme_color_override(&"font_disabled_color", ScopeTheme.INK)
+		PaperTheme.keep_on(button, PaperTheme.HONEY)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.clip_text = true
 	parent.add_child(button)
@@ -236,11 +238,11 @@ func _refresh() -> void:
 			child.queue_free()
 	var state: Dictionary = GameState.line_state
 	if state["species"] == "":
-		_text(_card(_page, ""), line("ui_none"), BODY)
-		_text(_card(_page, ""), line("ui_harm"))
+		_text(_card(_page, PaperTheme.LILAC), line("ui_none"), BODY)
+		_text(_card(_page, PaperTheme.GREEN), line("ui_harm"))
 	else:
 		for id: String in PAGES:
-			var tab: Button = DomeShell.tab(line("ui_tab_" + id))
+			var tab: Button = DomeShell.tab(line("ui_tab_" + id), TABS[id])
 			tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_tabs.add_child(tab)
 			_wire(tab, "page:" + id, id != page)
@@ -313,7 +315,7 @@ func _build_measure(state: Dictionary) -> void:
 	var now: float = GameClock.elapsed_days
 	var grown: Array[int] = SpiderLine.grown(state, now)
 	var halves: HBoxContainer = _row(_page)
-	var left: VBoxContainer = _card(halves, line("ui_pick"))
+	var left: VBoxContainer = _card(halves, PaperTheme.BLUE, line("ui_pick"), &"spider")
 	left.get_parent().size_flags_stretch_ratio = 0.8
 	if grown.is_empty():
 		_text(left, line("ui_no_adults") % SP811.number(SpiderLine.num("grow_days"), 0))
@@ -321,7 +323,7 @@ func _build_measure(state: Dictionary) -> void:
 		_button(left, "pick:%d" % id, _short(state, id), id != picked, id == picked)
 	_pager(left, grown.size(), "measure")
 	var a_card: Dictionary = SpiderLine.card(state, picked)
-	var right: VBoxContainer = _card(halves, line("ui_card") % [SpiderLine.name_of(state, picked), SpiderLine.sex_word(a_card, now), SP811.integer(a_card["g"])])
+	var right: VBoxContainer = _card(halves, PaperTheme.LILAC, line("ui_card") % [SpiderLine.name_of(state, picked), SpiderLine.sex_word(a_card, now), SP811.integer(a_card["g"])], &"lens")
 	var readings: int = a_card["n"]
 	var verdict: String = SpiderLine.decide(float(a_card["m"]), SpiderLine.expanded_u(readings)) if readings > 0 else ""
 	if int(state["bearer"]) == picked:
@@ -356,11 +358,11 @@ func _build_measure(state: Dictionary) -> void:
 		_act("name:%d" % picked, line("ui_name_who") % SpiderLine.name_of(state, picked), a_card["h"] and _why_not == "")
 		_text(right, line("ui_window") % [SP811.number(SpiderLine.num("middle_um"), 2), SP811.number(SpiderLine.num("window_um"), 2)])
 	# How a reading is taken, and whether the table it is taken on can be trusted today.
-	var how: VBoxContainer = _card(halves, "")
+	var how: VBoxContainer = _card(halves, PaperTheme.MINT)
 	how.get_parent().size_flags_stretch_ratio = 0.75
 	_chip(how, "chip_table_ok" if table == "" else "chip_table_bad", DomeShell.GOOD if table == "" else DomeShell.BAD)
 	if table != "":
-		_text(how, table, SMALL, ScopeTheme.AMBER)
+		_text(how, table, SMALL, PaperTheme.WARN)
 	elif is_grown and not room:
 		_text(how, line("plenty") % [SpiderLine.name_of(state, picked), SP811.integer(readings)])
 	else:
@@ -381,7 +383,7 @@ func _build_pair(state: Dictionary) -> void:
 		var mothers: bool = sex == SpiderLine.FEMALE
 		var which: String = "dam" if mothers else "sire"
 		var list: Array[int] = SpiderLine.pairable(state, sex, now)
-		var column: VBoxContainer = _card(halves, line("ui_mother" if mothers else "ui_father"))
+		var column: VBoxContainer = _card(halves, PaperTheme.PEACH if mothers else PaperTheme.BLUE, line("ui_mother" if mothers else "ui_father"), &"spider")
 		var chosen: int = dam if mothers else sire
 		for id: int in _slice(list, which):
 			_button(column, "%s:%d" % [which, id], _short(state, id), id != chosen and (mothers or dam > 0), id == chosen)
@@ -392,11 +394,11 @@ func _build_pair(state: Dictionary) -> void:
 		if chosen > 0:
 			_text(column, SpiderLine.tree_lines(state, chosen, 1)[0])
 		elif mothers:
-			_text(column, line("ui_pair_help"), SMALL, ScopeTheme.INK_MUTED)
+			_text(column, line("ui_pair_help"), SMALL, PaperTheme.MUTED)
 		var retired: int = SpiderLine.retired(state, now).size()
 		if not mothers and retired > 0:
-			_text(column, line("ui_retired") % [SP811.integer(retired), SP811.number(SpiderLine.num("male_pair_days"), 0)], SMALL, ScopeTheme.INK_MUTED)
-	var plan: VBoxContainer = _card(halves, "")
+			_text(column, line("ui_retired") % [SP811.integer(retired), SP811.number(SpiderLine.num("male_pair_days"), 0)], SMALL, PaperTheme.MUTED)
+	var plan: VBoxContainer = _card(halves, PaperTheme.LILAC)
 	plan.get_parent().size_flags_stretch_ratio = 0.8
 	var kin: String = SpiderLine.kin(state, dam, sire)
 	if kin != "":
@@ -416,12 +418,12 @@ func _build_pair(state: Dictionary) -> void:
 
 func _build_line(state: Dictionary) -> void:
 	var halves: HBoxContainer = _row(_page)
-	var gens: VBoxContainer = _card(halves, line("ui_gens"))
+	var gens: VBoxContainer = _card(halves, PaperTheme.BLUE, line("ui_gens"), &"spool")
 	gens.get_parent().size_flags_stretch_ratio = 1.15
 	var rows: Array[Dictionary] = SpiderLine.generations(state)
 	for row: Dictionary in rows.slice(maxi(0, rows.size() - (3 if _low else 4))):
 		_text(gens, SpiderLine.gen_line(row))
-	var tree: VBoxContainer = _card(halves, line("ui_tree") % SpiderLine.name_of(state, picked).to_upper())
+	var tree: VBoxContainer = _card(halves, PaperTheme.LILAC, line("ui_tree") % SpiderLine.name_of(state, picked).to_upper(), &"paper")
 	var family: Array[int] = SpiderLine.family(state, picked)
 	for said: String in SpiderLine.tree_lines(state, picked, 5):
 		_text(tree, said)
@@ -432,7 +434,7 @@ func _build_line(state: Dictionary) -> void:
 	var at: int = all.find(picked)
 	_button(steps, "pick:%d" % all[posmod(at - 1, all.size())], line("ui_prev"), all.size() > 1)
 	_button(steps, "pick:%d" % all[posmod(at + 1, all.size())], line("ui_next"), all.size() > 1)
-	var foot: VBoxContainer = _card(halves, "")
+	var foot: VBoxContainer = _card(halves, PaperTheme.GREEN)
 	foot.get_parent().size_flags_stretch_ratio = 0.7
 	if int(state["bearer"]) > 0:
 		_text(foot, _bearer_text(state), BODY)

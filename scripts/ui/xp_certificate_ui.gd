@@ -274,7 +274,7 @@ func _pick(certificate_id: String) -> void:
 ## The first click on a skill: nothing is spent until the second.
 func _ask(skill_id: String) -> void:
 	_asked = skill_id
-	_note.text = "Click again to spend it there. A spent certificate can't be taken back."
+	_note.text = "Press again to spend it there. A spent certificate can't be taken back."
 	_refresh("skill " + skill_id)
 
 

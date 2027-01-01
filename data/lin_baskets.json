@@ -1,0 +1,36 @@
+{
+  "_about": "Slice 1181. Dr. Lin's big basket in Bram's bay (scripts/systems/lin_basket.gd). A new list every `period_days`, and the one after it can be read ahead. It starts once the farm has sold `start_after` crops in spec. The two crops together ask for `field_share` of the tilled cells, between `crops_least` and `crops_most`. `bonus` is how much more than her normal price she pays. `gem_chance` is how often, of a hundred, one line asks for a cut gem, on a farm that has cut one. All numbers are [PLACEHOLDER].",
+  "period_days": 4,
+  "start_after": 30,
+  "field_share": 0.34,
+  "crops_least": 8,
+  "crops_most": 22,
+  "dishes": 2,
+  "gem_chance": 34,
+  "bonus": 1.5,
+  "intro": "I have put a big basket at the end of Bram's stall. When somebody needs a lot of food at once, I hang their list on it. I pay half as much again for everything that goes in.",
+  "waiting": "I will put a list on this basket when the farm has sold %s crops in spec. You have sold %s.",
+  "notes": [
+    "Somebody at Frostline Base has a birthday this week.",
+    "Dot expects three full rover crews at the diner.",
+    "Bram is cooking for the people who helped him lift an engine.",
+    "The Dispatch office is having its yearly lunch, and Odalys asked me to help.",
+    "A new family has moved into the east dome. Their kitchen is still in boxes.",
+    "The night crew at the domes has had noodles four nights in a row.",
+    "A rover crew is coming home after six weeks on the road.",
+    "The people downriver have invited their neighbors to dinner.",
+    "There is a cooking lesson at the school, and they need something to cook.",
+    "Two of the dome engineers are getting married.",
+    "The clinic would like better lunches for its patients.",
+    "Kestrel has room for one basket on the next flight, and the crew up there is hungry.",
+    "The choir practices late this week, and nobody has time to cook.",
+    "I lost a bet with Dot about the dust forecast, so I am bringing the food.",
+    "The audit office is working late all week. I would like them to be in a good mood.",
+    "The dome water main is being replaced. The people digging have earned a good meal."
+  ],
+  "thanks": [
+    "The basket is full, and I have sent it off. Thank you%s.",
+    "That is everything on the list. I have sent the basket off. Thank you%s.",
+    "The basket is full. It is so heavy that Bram had to lift it. Thank you%s."
+  ]
+}

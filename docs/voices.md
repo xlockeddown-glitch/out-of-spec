@@ -87,6 +87,9 @@ Quotes in "Sounds like" are from the game.
 - **Noor Haddad** (`noor`): cheerful, cold and a little untidy. Talks about water, bottles and knitting. "I've been putting my bare hands in that water for two years!"
 - **Mungo Reyes** (`mungo`): a pilot who is alone a lot and enjoys every chat. "They told me it would take an hour. That was yesterday."
 - **Nettie Larkspur** (`nettie`): warm, careful and hard to surprise. Asks everybody to try an invention small first. "There are 214 inventions in this book. About 30 of them still work."
+- **Winifred Threlkeld** (`winifred`): brisk and warm, and she always knows what time it is. Talks about letters and the people who get them.
+- **Alf Tranter** (`alf`): slow and polite, with a whole working life in one elevator to compare things to.
+- **Imogen Vale** (`imogen`): says what she sees, and what is wrong with her picture of it.
 
 ## What the check can't see
 

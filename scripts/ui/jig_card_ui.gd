@@ -5,9 +5,9 @@ extends PanelContainer
 ## acceptance limit, and no word on whether the verdict is right.
 ## The buttons are RobotsUI's rows, so its focus handling finds them.
 
-const TEXT: Color = Color(0.85, 0.95, 0.88)
-const DIM: Color = Color(0.6, 0.68, 0.63)
-const TEAL: Color = Color("38E1C6")
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
+const TEAL: Color = PaperTheme.GOOD
 
 
 ## Settling trace: the robot's looks from the hookup to the reading, joined up, with the zero
@@ -37,12 +37,7 @@ class Trace:
 
 static func make(farm: Node, proposal: Dictionary) -> JigCardUI:
 	var card := JigCardUI.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.09, 0.11, 0.1, 1)
-	style.border_color = TEAL
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(8)
+	var style: StyleBoxFlat = PaperTheme.card_box(NotebookPaper.PAPER)
 	card.add_theme_stylebox_override(&"panel", style)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 0)

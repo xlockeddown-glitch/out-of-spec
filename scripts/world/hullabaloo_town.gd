@@ -1019,6 +1019,8 @@ static func _keep_off() -> Array[Vector3]:
 	add.call(Lamps.AT, 0.86)
 	add.call(Chimes.AT, 1.35)
 	add.call(CONSOLE_AT, 1.3)
+	add.call(WeighGoatQuest.MIDDLE, 2.9)
+	add.call(WeighGoatQuest.MUNGO_AT, 0.9)
 	add.call(NOTICES_AT, 1.3)
 	add.call(ReturnsMountain.SHELF_AT, 1.4)
 	for stand: Vector3 in ReturnsMountain.STANDS:

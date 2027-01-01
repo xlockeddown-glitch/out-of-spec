@@ -38,6 +38,7 @@ var _larder_controls: Dictionary = {}
 var _wing_reported: bool = false
 var _was_in_wing: bool = false
 var _hint: Label
+var _near_use: NearUse
 var _clock: Label
 var _toast_left: float = 0.0
 var _built_day: int = -1
@@ -125,8 +126,7 @@ func _process(delta: float) -> void:
 	if _toast_left > 0.0:
 		_toast_left -= delta
 	else:
-		var hovered: Clickable = Clickable.hovered
-		_hint.text = hovered.hint if hovered != null and hovered.hint != "" else PhobosDepth.AMBIENT_HINT + "  " + PhobosWalker.hint_text()
+		_hint.text = _near_use.line(PhobosDepth.AMBIENT_HINT)
 	if not _seen_trip and not _asking:
 		_since_s += delta
 		if _since_s > GRACE_S:
@@ -268,10 +268,13 @@ func _build_deck(day: int) -> void:
 
 	hatch_up_click = _build_hatch_up(PhobosDepth.cell_to_world(PhobosDepth.HATCH_CELL))
 	hatch_up_click.clicked.connect(_on_hatch_up)
+	NearUse.offer(hatch_up_click, "Go up", "climb up to the Phobos service tunnel", _in_reach.bind(PhobosDepth.cell_to_world(PhobosDepth.HATCH_CELL)))
 	wipe_click = _build_wipe_stop(PhobosDepth.cell_to_world(PhobosDepth.WIPE_CELL))
 	wipe_click.clicked.connect(_on_wipe_stop)
+	NearUse.offer(wipe_click, "Wipe", PhobosDepth.WIPE_DO, _in_reach.bind(PhobosDepth.cell_to_world(PhobosDepth.WIPE_CELL)))
 	lift_down_click = _build_lift_down(PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL))
 	lift_down_click.clicked.connect(_on_lift_down)
+	NearUse.offer(lift_down_click, PhobosHub.VERB_DOWN, "ride the lift down to Station deck 2", _in_reach.bind(PhobosDepth.cell_to_world(PhobosDepth.LIFT_DOWN_CELL)))
 	_build_finds(day)
 	_build_larder()
 
@@ -366,6 +369,7 @@ func _build_finds(day: int) -> void:
 		group.add_child(prop)
 		var click: Clickable = find_click(fid, kind, at)
 		click.clicked.connect(_on_find_clicked.bind(at, fid, kind, day))
+		NearUse.offer(click, "Take", find_do(kind), _find_near.bind(find["cell"]))
 		group.add_child(click)
 
 		find_nodes.append(prop)
@@ -401,6 +405,11 @@ static func find_click(find_id: String, kind: String, at: Vector3) -> Clickable:
 	click.add_child(shape)
 	click.position = at + Vector3(0.0, 0.55, 0.0)
 	return click
+
+
+## Ends the line "Press E to ..." at a find, on both decks.
+static func find_do(kind: String) -> String:
+	return "take the %s" % str(PhobosDepth.NAMES.get(kind, kind))
 
 
 ## Station labels show only when the walker is within LABEL_SHOW_M [PLACEHOLDER]. The way up and
@@ -450,6 +459,7 @@ func _build_larder() -> void:
 	MoonProps.place(_deck_root, "LarderFrame", DeepFittings.door_frame(), door_at)
 	_station_label(LarderWing.TITLE, door_at + Vector3(0.0, 3.8, 0.0))
 	_larder_door_click = _larder_click("LarderBulkheadClick", door_center, door_size, _on_larder_bulkhead.bind(door_at))
+	NearUse.offer(_larder_door_click, PhobosHub.VERB_LOOK, "look at the sealed Larder door", _in_reach.bind(door_at))
 
 	var dock: Vector3 = PhobosDepth.cell_to_world(LarderWing.DOCK)
 	MoonProps.place(_deck_root, "LarderDock", DeepFittings.dock(), dock)
@@ -471,8 +481,10 @@ func _build_larder_control(id: String, cell: Vector2i, command: Callable, needs_
 	if id != "dock":
 		MoonProps.place(_deck_root, "Larder%sStand" % id.capitalize(), DeepFittings.release() if id == "release" else DeepFittings.bed(id), at)
 	_station_label(LarderWing.LABELS[id], at + Vector3.UP * 1.45)
-	return _larder_click("Larder_" + id, at + Vector3.UP * 0.6, Vector3(1.8, 1.2, 1.6),
+	var click: Clickable = _larder_click("Larder_" + id, at + Vector3.UP * 0.6, Vector3(1.8, 1.2, 1.6),
 		_on_larder_control.bind(at, command, needs_wing))
+	NearUse.offer(click, "", "", _control_near.bind(at, needs_wing))  # _show_larder sets the words
+	return click
 
 
 func _larder_click(id: String, at: Vector3, size: Vector3, use: Callable) -> Clickable:
@@ -508,6 +520,8 @@ func _show_larder() -> void:
 		var click: Clickable = _larder_controls[id]
 		var calibrated: bool = id in GameState.larder_state["calibrated"]
 		click.hint = LarderWing.control_hint(id, crate, calibrated)
+		var words: PackedStringArray = LarderWing.control_words(id, crate, calibrated)
+		NearUse.say(click, words[0], words[1])
 		click.enabled = unlocked
 		click.collision_layer = 8 if unlocked else 0
 		if _larder_bed_lights.has(id):
@@ -526,6 +540,11 @@ func _report_wing_exit() -> void:
 	_busy = false
 	if is_inside_tree() and str(problem) != "":
 		_toast(str(problem))
+
+
+## From outside the wing its beds and the release only send the player in, so interact skips them.
+func _control_near(at: Vector3, needs_wing: bool) -> bool:
+	return _in_reach(at) and (not needs_wing or LarderWing.contains_position(walker.position))
 
 
 func _on_larder_control(at: Vector3, command: Callable, needs_wing: bool) -> void:
@@ -605,12 +624,17 @@ func _build_hud() -> void:
 	ui.add_child(_hint)
 	PhoneZoom.over_world(_hint)
 	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.SIGNAL_ACTIONS))
+	_near_use = NearUse.join(self, walker, camera, _hint, func() -> bool: return _leaving)
 
 
 # --- Use ------------------------------------------------------------------------
 
+func _in_reach(at: Vector3) -> bool:
+	return Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= PhobosDepth.REACH_M
+
+
 func _near(at: Vector3) -> bool:
-	if Vector2(walker.global_position.x - at.x, walker.global_position.z - at.z).length() <= PhobosDepth.REACH_M:
+	if _in_reach(at):
 		return true
 	_toast(PhobosDepth.TOO_FAR_TEXT)
 	return false
@@ -666,6 +690,10 @@ static func find_in_reach(deck: Dictionary, cell: Vector2i, here: Vector3) -> bo
 	var reach := PhobosDepth2.REACH_M if below else PhobosDepth.REACH_M
 	return Vector2(here.x - target.x, here.z - target.z).length() <= reach \
 			and HandMining.clear_reach(deck.grid, cell, (here - target) / PhobosDepth.CELL_M)
+
+
+func _find_near(cell: Vector2i) -> bool:
+	return find_in_reach(layout_data, cell, walker.global_position)
 
 
 func _on_find_clicked(_at: Vector3, find_id: String, kind: String, layout_day: int) -> void:

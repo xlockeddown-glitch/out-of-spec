@@ -4,6 +4,8 @@ extends SideRules
 const ID := "nana_was_not_speeding"
 const PICKS: Array[String] = ["dial", "card", "frame"]
 const HINT := 1 << 2
+## The reading for the drive past Ballast.
+const DRIVE := 3
 
 func stages() -> Array[String]:
 	return ["asked", "read", "rolled", "turn", "speed", "cleared"]
@@ -47,7 +49,9 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 				var row: Dictionary = farm.side_state[ID]
 				return hint(stage, arg) if row.found & HINT and row.value == arg else ""
 		"speed":
-			return "" if act == "choose" and arg in PICKS else no
+			if act == "read":
+				return "" if arg == DRIVE else no
+			return "" if act == "choose" and arg in PICKS and farm.side_state[ID].found & 1 << DRIVE else no
 	return no
 
 func step(_farm: Node, row: Dictionary, _action: String) -> Dictionary:
@@ -55,6 +59,8 @@ func step(_farm: Node, row: Dictionary, _action: String) -> Dictionary:
 	return {"row": row, "line": line("asked")}
 
 func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
+	if thing == DRIVE:
+		return {"row": row, "line": line("speed")}
 	row.stage = "read" if thing == 0 else "rolled"
 	return {"row": row, "line": line("plate" if thing == 0 else "tape")}
 
@@ -86,23 +92,28 @@ static func card(row: Dictionary) -> Dictionary:
 			page.action = &"side_step"
 			page.choices["talk"] = line("ask")
 		"asked":
-			page.lines = [line("asked"), line("tires")]
+			page.lines = [line("asked"), line("untouched")]
 			page.action = &"side_read"
 			page.choices[0] = line("inspect")
 		"read":
-			page.lines = [line("record"), line("plate")]
-			page.action = &"side_read"
-			page.choices[1] = line("roll")
+			page.lines = [line("plate"), line("chalk")]
+			page.bench = {"id": "roll", "kind": "hold", "key": line("roll"), "off_key": line("roll_off"), "read": 1,
+				"low": line("short"), "high": line("past"), "art": HandPictures.roll}.merged(tape().roll)
 		"rolled":
 			page.lines = [line("tape"), line("turn_q")]
 			page.unit = "m"
 		"turn":
-			page.lines = [line("turn"), line("speed_q")]
+			page.lines = [line("smaller"), line("turn"), line("speed_q")]
 			page.unit = "km/h"
 		"speed":
-			page.lines = [line("sum"), line("speed")]
-			for pick: String in PICKS:
-				page.choices[pick] = line(pick)
+			if row.found & 1 << DRIVE:
+				page.lines = [line("speed")]
+				for pick: String in PICKS:
+					page.choices[pick] = line(pick)
+			else:
+				page.lines = [line("sum"), line("radar")]
+				page.bench = {"id": "drive", "kind": "keep", "key": line("drive"), "off_key": line("drive_off"), "read": DRIVE,
+					"high": line("fast"), "art": HandPictures.drive}.merged(tape().drive)
 		"cleared":
 			page.lines = [line("end_" + row.pick)]
 			if row.pick == "dial":
@@ -112,5 +123,7 @@ static func card(row: Dictionary) -> Dictionary:
 	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	if row.found & HINT:
 		page.explanation = hint(row.stage, row.value)
+		if row.stage == "turn":
+			page.lines.pop_front()  # The hint takes the place of what Nana said.
 		page.lines.append(page.explanation)
 	return page

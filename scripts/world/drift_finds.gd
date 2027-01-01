@@ -1,7 +1,7 @@
 class_name DriftFinds
 extends RefCounted
 ## Small finds around an outpost, new ones every day: dusty lumps that float at the belt, ice bubbles on the ground at
-## Frostline ("lump" here means either). Pure rules: GameState keeps which ones
+## Frostline, top hats at Hullabaloo, parcels on Phobos and dust bunnies on Deimos ("lump" here means any of them). Pure rules: GameState keeps which ones
 ## somebody has grabbed today (`belt_finds_taken`: { "day", "ids" }, one set for all players) and decides, and each
 ## screen shows them (DriftField, IceBubbleField). What is in each comes from the farm's seed and the day, so the host and
 ## a guest deal the same. The places, the kinds, the words and the numbers are in data/drift_finds.json.

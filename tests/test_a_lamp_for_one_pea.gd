@@ -41,7 +41,9 @@ func _start(farm: Node, count: int = 4) -> bool:
 	if farm.side_read(ID, 2).ok:
 		return false
 	for i: int in count:
-		if not farm.side_read(ID, i).ok or farm.side_state[ID].stage != ["asked", "seen", "seen", "leaf"][i]:
+		if not farm.side_read(ID, i).ok or farm.side_state[ID].stage != ["asked", "pots", "seen", "leaf"][i]:
+			return false
+		if i == 1 and (farm.side_read(ID, 2).ok or not farm.side_answer(ID, Q.PINK).ok or farm.side_state[ID].found != 3):
 			return false
 	return true
 
@@ -87,6 +89,21 @@ func test_all_names_and_tolerance_edges() -> String:
 			return why
 	return ""
 
+func test_which_pea_grew() -> String:
+	return Peas.Hill.First.new()._with_farm(func(farm: Node, _walkers: Node) -> String:
+		if not _start(farm, 1) or farm.side_answer(ID, Q.PINK).ok or not farm.side_read(ID, 1).ok:
+			return "Compared the peas before the readings."
+		if farm.side_answer(ID, Q.EYES).ok or farm.side_answer(ID, Q.WHITE).ok:
+			return "The pale pea passed."
+		var row: Dictionary = farm.side_state[ID]
+		if Q.line("leaves") not in Q.card(row).lines or farm.side_state[ID].stage != "pots":
+			return "No help with the leaves."
+		var why: String = farm.farm_from_dict(Offers.new()._saved(farm))
+		_base(farm)
+		if why != "" or not farm.side_answer(ID, Q.PINK).ok or farm.side_state[ID].found != 3 or farm.side_state[ID].stage != "seen":
+			return "Stuck at the peas. " + why
+		return "" if farm.side_read(ID, 2).ok else "The plant meter was refused.")
+
 func test_wrong_answers() -> String:
 	return Peas.Hill.First.new()._with_farm(func(farm: Node, _walkers: Node) -> String:
 		if not _start(farm):
@@ -126,7 +143,7 @@ func test_guest_from_posy_to_label() -> String:
 		_offer(farm)
 		var who: String = net._id(guest)
 		net._walk(who, GroundfallCamp.stand_at("posy"))
-		for job: Array in [[&"side_step", "talk", "asked"], [&"side_read", 1, "asked"], [&"side_read", 0, "seen"],
+		for job: Array in [[&"side_step", "talk", "asked"], [&"side_read", 1, "asked"], [&"side_read", 0, "pots"], [&"side_answer", Q.PINK, "seen"],
 				[&"side_read", 3, "seen"], [&"side_read", 2, "leaf"], [&"side_answer", Q.EYES, "why"],
 				[&"side_answer", 12.5, "hours"], [&"side_step", "open", "hours"], [&"side_choose", "dot", "lit"]]:
 			var args := [ID, job[1]]
@@ -251,9 +268,13 @@ func _check_walk(hub: MoonHub) -> String:
 		FrostlineClock.AT, GlowQuest.AT, Vector3(11, 0, 14.6)]
 	for click: Clickable in hub.find_children("*", "Clickable", true, false):
 		# A bubble is somewhere else every day; test_ice_bubbles.gd keeps it out of this one's own reach.
-		if click != hub.pea_click and not click.name.begins_with("LumpClick"):
+		# Whoever is out today is checked below, with their own shorter reach.
+		if click != hub.pea_click and click != hub.chance_person.click and not click.name.begins_with("LumpClick"):
 			spots.append(hub.to_local(click.global_position))
 	var reach: float = Q.tune().reach_m
+	for cell: Vector2 in FarTalks.cells(Q.ZONE):
+		if at.distance_to(Vector3(cell.x, 0, cell.y)) <= WalkArea.REACH_M + reach:
+			return "Shared prompt with whoever stands at " + str(cell)
 	for rock: Vector3 in Art.ROCKS:
 		if at.distance_to(Vector3(rock.x, 0, rock.z)) < reach + rock.y * 0.5:
 			return "Rock by the pot."
@@ -277,19 +298,19 @@ func _check_walk(hub: MoonHub) -> String:
 	var row: Dictionary = GameState.side_state[ID]
 	row.merge({"stage": "lit", "pick": "clover", "wait_until": GameClock.get_day_index()}, true)
 	GameState.side_changed.emit()
-	var height: float = stand.plant.scale.y
+	var pale: Mesh = stand.plant.mesh
 	var was: float = GameClock.elapsed_days
 	# A guest only sees the host's time move.
 	GameClock.elapsed_days = was + 1.0
 	GameClock.guest_time_shown.emit()
-	var guest_height: float = stand.plant.scale.y
+	var for_guest: Mesh = stand.plant.mesh
 	GameClock.elapsed_days = was
 	stand.refresh()
-	if guest_height <= height or stand.plant.scale.y != height:
+	if for_guest == pale or stand.plant.mesh != pale:
 		return "The pea did not grow for a guest."
 	GameClock.advance(1.0)
-	var grown: float = stand.plant.scale.y
+	var grown: Mesh = stand.plant.mesh
 	GameClock.elapsed_days = was
-	if stand.tag.text != "Clover" or not stand.pot.visible or stand.pot.position.x <= 0 or grown <= height:
+	if stand.tag.text != "Clover" or not stand.pot.visible or not stand.other.visible or stand._pools[0].light_color != stand.get_script().PINK or grown != for_guest:
 		return "Lost the label, pink lamp or new growth."
 	return ""

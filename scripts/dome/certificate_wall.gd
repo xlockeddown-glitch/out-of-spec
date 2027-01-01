@@ -115,7 +115,7 @@ static func earned_from(farm: Node) -> Array[Dictionary]:
 			continue
 		if str(quest.get("scope", QuestEngine.SCOPE_FARM)) != QuestEngine.SCOPE_FARM:
 			continue
-		if QuestEngine.data_problem(quest) != "":
+		if not QuestEngine.is_sound(quest):
 			continue
 		var qid: String = str(quest.get("id", ""))
 		var raw_entry: Variant = q_state.get(qid)

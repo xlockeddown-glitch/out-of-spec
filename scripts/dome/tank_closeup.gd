@@ -48,6 +48,7 @@ const HINT_KEYS: String = "Up close. Click another tank to look at it. Click any
 const HINT_SILK: String = "Up close. Her silk is ready: click her to take it. Click anywhere else, or press %s, to step back."
 const HINT_PAD: String = "Up close. D-pad and %s: another tank. %s: step back."
 const HINT_PANEL: String = "Up close. Close the panel to step back."
+const HINT_CUP_PAD: String = "Feeder cup in hand. D-pad: pick a tank. %s: feed her. %s: step back."
 const HINT_CUP: String = "Feeder cup in hand. Click her to feed her, or another tank to feed that one. %s: step back."
 const HINT_PICK: String = "  ·  %s: step back"
 ## Behind the hint line while close, so it reads over a bright floor.
@@ -175,7 +176,11 @@ func hint_text() -> String:
 ## The line while close with the feeder cup in hand: the box is out of reach from here, so it
 ## names what a click does here.
 func cup_hint() -> String:
-	return HINT_CUP % Controls.prompt(&"ui_cancel") if _at != null else ""
+	if _at == null:
+		return ""
+	if Controls.shown_pad():
+		return HINT_CUP_PAD % [Controls.prompt(&"interact"), Controls.prompt(&"ui_cancel")]
+	return HINT_CUP % Controls.prompt(&"ui_cancel")
 
 
 ## True when a mouse click on this thing would only step back from here: the tank the lens is at

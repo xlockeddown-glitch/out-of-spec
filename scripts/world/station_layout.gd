@@ -181,6 +181,8 @@ static func site_at(id: String) -> Vector2:
 			return UmbrellaQuest.METER
 		"boot_washer":
 			return WasherQuest.FRONT
+		"helper_line":
+			return ButtonQuest.spot(ButtonQuest.known(GameState)[0])
 		"cold_bridge":
 			return BridgeCase.spot(GameState)
 		"quiet_house_door":
@@ -210,6 +212,8 @@ static func site_at(id: String) -> Vector2:
 			return OnBehalfCase.next_spot(GameState)
 		"river_bank":
 			return RIVER_BANK_AT
+		"river_landing":
+			return RiverSpeedQuest.LANDING
 		"lake_shore":
 			return LAKE_SHORE_AT
 		"pucker_shore":

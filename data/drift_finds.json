@@ -1,5 +1,5 @@
 {
-  "_note": "Slices 1051, 1052 and 1056. Small finds around an outpost, new ones every day (DriftFinds): dusty lumps that float at the belt, ice bubbles on the ground at Frostline, top hats on tubs at Hullabaloo. `deal` is how often a kind comes up against the others, `good` is what goes into the store. A place may have its own `words`; the rest come from `words` below. Counts are [PLACEHOLDER].",
+  "_note": "Slices 1051, 1052, 1056 and 1215. Small finds around an outpost, new ones every day (DriftFinds): dusty lumps that float at the belt, ice bubbles on the ground at Frostline, top hats on tubs at Hullabaloo, foil parcels on Phobos, dust bunnies on Deimos. `deal` is how often a kind comes up against the others, `good` is what goes into the store. A place may have its own `words`; the rest come from `words` below. Counts are [PLACEHOLDER].",
   "places": {
     "asteroid_belt": {
       "per_day": 8,
@@ -44,6 +44,46 @@
         "left_one": "There's one hat left to lift today.",
         "left_some": "There are {left} hats left to lift today.",
         "book_hint": "Lift the top hats that stand around town on Hullabaloo."
+      }
+    },
+    "phobos": {
+      "per_day": 4,
+      "same_a_day": 1,
+      "kinds": ["iron_lump", "phobos_potato", "seed_packet", "lost_glove", "rubber_duck", "wind_up_shuttle"],
+      "words": {
+        "verb": "Unwrap it",
+        "hint": "There's something wrapped up in this foil",
+        "new": "That's a new one for your rack!",
+        "gone": "Somebody already unwrapped that one.",
+        "moved": "Those parcels are gone by now. Look around for the new ones.",
+        "rack_hint": "One of everything you've found that turns up in the parcels here",
+        "rack_none": "Your rack is still empty. Unwrap the foil parcels that float around the station, and one of each kind of thing goes on it.",
+        "rack_some": "You have {found} of the {all} kinds of things that turn up in the parcels here.",
+        "rack_all": "You have all {all} kinds of things that turn up in the parcels here. What a collection!",
+        "left_none": "All of today's parcels are unwrapped. The station crew ties up new ones overnight.",
+        "left_one": "There's one parcel left to unwrap today.",
+        "left_some": "There are {left} parcels left to unwrap today.",
+        "book_hint": "Unwrap the foil parcels that float around the station on Phobos."
+      }
+    },
+    "deimos": {
+      "per_day": 6,
+      "same_a_day": 2,
+      "kinds": ["gray_stone", "sooty_stone", "glass_drop", "chocolate_coin", "frozen_tomato", "mars_marble"],
+      "words": {
+        "verb": "Look under it",
+        "hint": "There's something under this dust bunny",
+        "new": "That's a new one for your rack!",
+        "gone": "Somebody already looked under that one.",
+        "moved": "Those dust bunnies have bounced off since then. Look around for the new ones.",
+        "rack_hint": "One of everything you've found that turns up under the dust bunnies here",
+        "rack_none": "Your rack is still empty. Look under the dust bunnies near the trail, and one of each kind of thing goes on it.",
+        "rack_some": "You have {found} of the {all} kinds of things that turn up under the dust bunnies here.",
+        "rack_all": "You have all {all} kinds of things that turn up under the dust bunnies here. What a collection!",
+        "left_none": "You can't find any more dust bunnies today. The dust clumps into new ones overnight.",
+        "left_one": "There's one dust bunny left to look under today.",
+        "left_some": "There are {left} dust bunnies left to look under today.",
+        "book_hint": "Look under the dust bunnies near the trail on Deimos."
       }
     }
   },
@@ -94,7 +134,7 @@
     "striped_stone": { "name": "Striped stone", "deal": 7, "good": "stone",
       "line": "Every stripe is a layer of mud that sank to the sea floor and slowly turned into stone." },
     "ice_star": { "name": "Ice star", "deal": 7, "good": "walk_collectibles/ice_shard",
-      "line": "It's a snow crystal as big as your hand. It has six arms, like every snow crystal." },
+      "line": "It's a snow crystal as big as your hand. It has six arms, like many snow crystals." },
     "pea_pod": { "name": "Frozen pea pod", "deal": 5, "good": "walk_collectibles/seed_stock",
       "line": "Somebody at the base grows peas and dropped this one. The peas in it will still sprout." },
     "purple_quartz": { "name": "Purple quartz", "deal": 5, "good": "crystal_ore",
@@ -126,6 +166,14 @@
     "costume_star": { "name": "Costume star", "deal": 3, "good": "crystal_ore",
       "line": "This star came off somebody's costume. The blue stone in the middle is a real crystal." },
     "merry_go_round": { "name": "Tiny merry-go-round", "deal": 2, "good": "crystal_ore",
-      "line": "It's a merry-go-round that fits in your hand. Wind it up, and three little goats go around." }
+      "line": "It's a merry-go-round that fits in your hand. Wind it up, and three little goats go around." },
+    "phobos_potato": { "name": "Potato shaped like Phobos", "deal": 5, "good": "walk_collectibles/nutrient_pack",
+      "line": "This potato has dents in the same places as Phobos. Somebody must have looked for it for a long time." },
+    "wind_up_shuttle": { "name": "Wind-up shuttle", "deal": 2, "good": "crystal_ore",
+      "line": "It's a wind-up shuttle. It flies three laps and stops. Phobos flies around Mars about three times a day." },
+    "chocolate_coin": { "name": "Chocolate coin", "deal": 4, "good": "walk_collectibles/nutrient_pack",
+      "line": "It's a chocolate coin. A smuggler once got paid with a whole bag of these and only noticed at home." },
+    "mars_marble": { "name": "Mars marble", "deal": 2, "good": "crystal_ore",
+      "line": "It's a marble with red and orange swirls. On your rack it looks just like a very small Mars." }
   }
 }

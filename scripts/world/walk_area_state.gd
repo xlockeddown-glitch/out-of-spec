@@ -345,6 +345,20 @@ func covered(cell: Vector2i) -> bool:
 	return false
 
 
+## How far the valve or piece `id` has been turned: where one more turn takes it from. 0 for what only moves one
+## way or takes a code. A hall's valves go in order, so theirs is how many of them are open.
+func turned(id: String) -> int:
+	if not area.valve_in(id).is_empty():
+		return int(valve_pos.get(id, 0))
+	var piece: Dictionary = area.piece_in(id)
+	match str(piece.get("kind", "")):
+		"mirror":
+			return mirror_turn(id)
+		"valve":
+			return int(progress.get(piece.get("door", ""), 0))
+	return 0
+
+
 # --- Puzzle pieces (slice 322): pure logic, the host applies it. -----------------
 
 ## Works the piece `piece_id` once (a mirror turns a quarter, a ladder comes down, a winch is cranked
