@@ -381,6 +381,13 @@ func test_cloud_stages() -> String:
 	return "" if rule.picks("chosen") == ["keep", "trade", "invite"] and rule.picks("half") == [] else "Wrong answers for Bram."
 
 
+func test_blanket_stages() -> String:
+	var rule := SideCase.rules("room_for_everyone")
+	if rule == null or rule.stages() != ["asked", "leans", "square", "sewed", "told", "chosen"]:
+		return "Missing supper blanket stages."
+	return "" if rule.picks("chosen") == ["names", "thanks", "seat"] and rule.picks("sewed") == [] else "Wrong thanks for the steward."
+
+
 func test_silver_bowl_book() -> String:
 	var rule := SideCase.rules("the_soup_is_never_hot")
 	if rule == null or rule.stages() != ["asked", "pointed", "taped", "dipped", "why", "off", "served"]:

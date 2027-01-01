@@ -2864,6 +2864,27 @@
       "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "Bram brought the sheets back in a basket! I left the stick on its post so everybody can try it."}
     },
     {
+      "id": "room_for_everyone", "kind": "story", "giver": "tamsin", "title": "Room for Everyone", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "posy_waved_at_a_cloud"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "We're having a big supper in the yard, and our new blanket doesn't fit the pegs. Can you help me lay it out?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tamsin about the supper at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["asked", "leans", "square", "sewed", "told", "chosen"]},
+        {"id": "leans", "text": "Say why the blanket doesn't reach all four pegs.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["leans", "square", "sewed", "told", "chosen"]},
+        {"id": "square", "text": "Move the pegs until the blanket fits, and lay it down.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["square", "sewed", "told", "chosen"]},
+        {"id": "sewed", "text": "Say how Tamsin should check her corners next time.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["sewed", "told", "chosen"]},
+        {"id": "told", "text": "Ask Steward Quade about sheet 114.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Choose how the camp should thank the steward.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Everybody had a seat at supper! We're leaving the blanket out, so come and sit on it whenever you like."}
+    },
+    {
       "id": "the_soup_is_never_hot", "kind": "story", "giver": "philippa", "title": "The Soup Is Never Hot", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
       "offer": {"when": "flag", "flag": "met_bertram"},
