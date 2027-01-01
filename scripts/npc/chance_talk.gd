@@ -28,8 +28,20 @@ static func words(key: String, npc_id: String) -> String:
 
 # --- Who is where ---------------------------------------------------------------------------
 
+static var _day_key: Array = []
+static var _day: Dictionary[String, Dictionary] = {}
+
 ## Everybody who is out on `day`: place -> {who, cell, at}. The same for every player of a farm.
 static func for_day(world_seed: int, day: int) -> Dictionary[String, Dictionary]:
+	# Kept for the day: dealing it costs a phone several milliseconds, and it is asked often.
+	var key: Array = [world_seed, day]
+	if key != _day_key:
+		_day_key = key
+		_day = _deal(world_seed, day)
+	return _day
+
+
+static func _deal(world_seed: int, day: int) -> Dictionary[String, Dictionary]:
 	var out: Dictionary[String, Dictionary] = {}
 	var people := PEOPLE.keys()
 	var animals := Meetings.cave_for_day(world_seed, day)

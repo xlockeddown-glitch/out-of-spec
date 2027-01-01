@@ -9,6 +9,10 @@ const PREFIX := "here/"
 
 static var _seam_key: Array = []
 static var _seams: Array[Dictionary] = []
+## Flood fills cost milliseconds on a phone, so each is kept until what it reads changes.
+static var _reach: Dictionary = {}
+static var _met_key: Array = []
+static var _met: Array[Dictionary] = []
 
 
 ## Every row there is for `who`, the rarest thing first. Empty on the farm and where nothing is left.
@@ -78,13 +82,11 @@ static func _animals(farm: Node, who: String, day: int, area: String, place: Str
 			_animal_row(out, id, str(MoonMeetings.words(id).name).to_lower())
 	if area == "":
 		return
-	var room: bool = Meetings.has_room(area)
-	var today: Array[Dictionary] = Meetings.rooms_for_day(farm.world_seed, day) if room else Meetings.cave_for_day(farm.world_seed, day)
-	for meeting: Dictionary in today:
+	for meeting: Dictionary in _meetings(farm.world_seed, day, Meetings.has_room(area)):
 		if meeting.area != area or farm.met_today(meeting.id, who) or not _gift_fits(farm, meeting.id, meeting.gift):
 			continue
 		var state: WalkAreaState = farm.walk_area_state(area)
-		if state.reachable(state.area.spawn_cell).has(meeting.cell):
+		if _reachable(state).has(meeting.cell):
 			_animal_row(out, meeting.id, str(_words("cave_animals/" + meeting.id)))
 
 
@@ -96,17 +98,19 @@ static func _deposits(farm: Node, who: String, area: String, out: Array[Dictiona
 	var state: WalkAreaState = farm.walk_area_state(area) if HandMining.NODES.has(area) else null
 	if state == null:
 		return
-	var reach: Dictionary = state.reachable(state.area.spawn_cell)
+	# The cheap checks first: no search where nothing is ready to mine.
+	var waiting: Array = state.area.nodes.filter(func(node: Dictionary) -> bool:
+		return node.get("kind", "green") != "green" and HandMining.available(state, node, floori(GameClock.elapsed_days)) \
+				and HandMining.problem(farm, node, who) == "")
 	var ready: int = 0
-	for node: Dictionary in state.area.nodes:
-		if node.get("kind", "green") != "green" and reach.has(node.cell) \
-				and HandMining.available(state, node, floori(GameClock.elapsed_days)) and HandMining.problem(farm, node, who) == "":
-			ready += 1
+	if not waiting.is_empty():
+		var reach: Dictionary = _reachable(state)
+		ready = waiting.filter(func(node: Dictionary) -> bool: return reach.has(node.cell)).size()
 	_counted(out, "deposit/" + area, "deposit", ready)
 
 
 static func _cores(farm: Node, day: int, out: Array[Dictionary]) -> void:
-	var cells: Array[Vector2i] = CaveCores.place_all(farm, day)
+	var cells: Array[Vector2i] = CaveCores.place_all(farm, day, _reachable(farm.walk_area_state(CaveCores.AREA)))
 	var left: int = 0
 	for slot: int in cells.size():
 		if cells[slot] != CaveCores.NONE and not CaveCores.done(farm, slot, day):
@@ -149,6 +153,27 @@ static func _floor(farm: Node, who: String, day: int, place: String, depth: int,
 		left = BeltDepth.layout(farm.world_seed, depth, day).get("finds", []).filter(
 				func(find: Dictionary) -> bool: return find.id not in taken).size()
 	_counted(out, "finds/%s/%d" % [place, depth], "finds", left)
+
+
+## Where one can walk from the area's start. Doors, levers, breakers, water and cleared ways are all in
+## the area's saved state or the breakers linked from other floors, so a change to either searches again.
+static func _reachable(state: WalkAreaState) -> Dictionary:
+	var key: int = [state.area.get_instance_id(), state.to_dict(), state.linked].hash()
+	var held: Array = _reach.get(state.area.id, [])
+	if held.is_empty() or held[0] != key:
+		held = [key, state.reachable(state.area.spawn_cell)]
+		_reach[state.area.id] = held
+	return held[1]
+
+
+## Today's cave or room animals. Where they rest is dealt from the areas as built, and only changes
+## with the day.
+static func _meetings(world_seed: int, day: int, room: bool) -> Array[Dictionary]:
+	var key: Array = [world_seed, day, room]
+	if key != _met_key:
+		_met_key = key
+		_met = Meetings.rooms_for_day(world_seed, day) if room else Meetings.cave_for_day(world_seed, day)
+	return _met
 
 
 ## The floor's seams only change with the day, and the list is read once a second.

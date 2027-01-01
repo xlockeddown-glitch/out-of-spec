@@ -107,6 +107,44 @@ func test_deposits_are_named_while_this_player_can_mine_them() -> String:
 		return "")
 
 
+## The walkable cells are kept between reads, so a way that opens has to show on the very next one.
+func test_a_deposit_shows_once_the_way_to_it_opens() -> String:
+	return _with_day(func() -> String:
+		var opened: int = 0
+		for area: String in HandMining.NODES:
+			var farm := _farm("farm", area)
+			# Every skill and the best pickaxe, so only the way decides.
+			for node: Dictionary in farm.walk_area_state(area).area.nodes:
+				var skill: String = node.get("skill", "hand_mining")
+				farm.player_skill_xp.get_or_add(ME, {})[skill] = 100000000
+				farm.farm_skill_xp[skill] = 100000000
+			farm.tools[HandMining.PICKAXES[-1]] = 1
+			var before: int = _deposit_count(farm, area)
+			var state: WalkAreaState = farm.walk_area_state(area)
+			for part: Dictionary in state.area.doors + state.area.pieces:
+				state.solved.append(str(part.id))
+			farm.save_walk_area(area, state)
+			var reach: Dictionary = state.reachable(state.area.spawn_cell)
+			var now: int = state.area.nodes.filter(func(node: Dictionary) -> bool:
+				return node.get("kind", "green") != "green" and reach.has(node.cell) \
+						and HandMining.available(state, node, DAY) and HandMining.problem(farm, node, ME) == "").size()
+			var said: int = _deposit_count(farm, area)
+			if said != now:
+				return "%s with its doors open: %d named, %d ready" % [area, said, now]
+			if now > before:
+				opened += 1
+		return "" if opened > 0 else "No area had a deposit behind a door.")
+
+
+## How many deposits the area's row counts, 0 with no row.
+func _deposit_count(farm: State, area: String) -> int:
+	for row: Dictionary in AwayThings.rows(farm, ME):
+		if row.id == AwayThings.PREFIX + "deposit/" + area:
+			var words: Dictionary = DataManager.get_value(&"within_reach", "away/deposit")
+			return 1 if row.why == words.one else int(row.why)
+	return 0
+
+
 func test_nothing_on_the_farm_or_in_the_dome() -> String:
 	return _with_day(func() -> String:
 		for place: String in [ZonePresence.FARM, ZonePresence.DOME]:
