@@ -221,7 +221,7 @@ static func tunnel_actions() -> Array[StringName]:
 ## scene, where it at least says why not), the co-op signals while a friend is in
 ## (CoopPing), then the entries this scene offers and the job offers. Bram's bay, with his
 ## standards, is second while the rover is in it and last otherwise: nothing in it works
-## anywhere else.
+## anywhere else. A late row waits until it is close enough to be a goal (WithinReach); its key works all along.
 func rows() -> Array[Dictionary]:
 	var groups: Dictionary[String, Array] = {
 		DAY_HEADING: [{ "action": END_DAY, "label": EndDayPage.GET_UP if EndDayPage.asleep() else EndDayPage.TITLE }] }
@@ -235,18 +235,22 @@ func rows() -> Array[Dictionary]:
 			# Alone, the only wave is to the people who live here.
 			groups.get_or_add(FRIENDS_HEADING if CoopPing.together() else DAY_HEADING, []).append(entry)
 	var heading: String = DAY_HEADING
+	# Only Build Mode names the stone key, and then the rows for building belong here on any day.
+	var building: String = build_label.call() if build_label.is_valid() else ""
 	for entry: Dictionary in ENTRIES:
 		heading = HEADINGS.get(entry["action"], heading)
 		var group: Array = groups.get_or_add(heading, [])
 		if heading == ROVER_HEADING and group.is_empty() and offered.has(&"get_out_in"):
 			group.append({ "action": &"get_out_in", "label": "Get out of the rover, or back in" })
-		if offered.has(entry["action"]):
-			var label: String = build_label.call() if entry.action == &"place_stone" and build_label.is_valid() else ""
+		var in_use: bool = building != "" and WithinReach.GROUPS.get(entry.action) == &"build"
+		if offered.has(entry["action"]) and (in_use or WithinReach.shown(GameState, entry.action)):
+			var label: String = building if entry.action == &"place_stone" else ""
 			group.append(entry.merged({"label": label}, true) if label != "" else entry)
 	groups[heading].append({ "action": MESSAGES, "label": MessagesUI.TITLE })
 	groups[heading].append({ "action": FARM_MAP, "label": FarmMapUI.TITLE })
-	groups[heading].append({ "action": AUDIT_REPORT, "label": AuditReportUI.TITLE })
-	groups[heading].append({ "action": RELIABILITY, "label": ReliabilityUI.MENU_LABEL })
+	for late: Dictionary in [{ "action": AUDIT_REPORT, "label": AuditReportUI.TITLE }, { "action": RELIABILITY, "label": ReliabilityUI.MENU_LABEL }]:
+		if WithinReach.shown(GameState, late.action):
+			groups[heading].append(late)
 	groups[heading].append({ "action": PICTURE, "label": PhotoMode.TITLE })
 	if offered.has(&"buy_1") and GameState.tier1_unlocked:
 		var catalog: Array[String] = GameState.bram_catalog()

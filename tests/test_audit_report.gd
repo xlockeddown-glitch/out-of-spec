@@ -524,6 +524,7 @@ func test_it_fits_a_small_window_and_redraws_in_place() -> String:
 
 func test_the_actions_menu_opens_it() -> String:
 	var held: Dictionary = SaveGame.snapshot().duplicate(true)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 9.0)
 	var menu := ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS)
 	_tree().root.add_child(menu)
 	menu.open()
