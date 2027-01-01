@@ -7,6 +7,10 @@ const STAGES: Array[String] = ["asked", "weighed", "percent", "why", "watered", 
 const PICKS: Array[String] = ["geraldine", "second", "other"]
 const ALL := 15
 const HINT := 16
+# Once the reason is known: somebody holds the leaves or ties them up, and then the water goes in.
+const HOLD := 5
+const TIE := 6
+const POUR := 7
 # Separate the radio buttons from either weight or percentage, even on a late press.
 const TIN := -1.0
 const SALT := -2.0
@@ -47,6 +51,15 @@ static func offered(farm: Node) -> bool:
 	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID) \
 		and QuestEngine.is_done(farm, PeasQuest.ID) and ZONE in farm.zones_unlocked
 
+static func friend_here(farm: Node, who: String) -> bool:
+	return farm.players_present().any(func(other: String) -> bool:
+		return other != who and at_hub_stop(farm, other, ZONE, stop(), tune().reach_m))
+
+## The leaves have to be out of the way, and nobody can hold them and pour.
+static func can_pour(farm: Node, row: Dictionary, who: String) -> bool:
+	return row.found & (1 << TIE) or (row.found & (1 << HOLD) and row.by != who \
+		and at_hub_stop(farm, row.by, ZONE, stop(), tune().reach_m))
+
 ## Posy offers the quest at her pod. Once the sample is weighed she also hears there why the probe read high.
 static func can_ask() -> bool:
 	return offered(GameState) and GameState.side_state[ID].stage in ["", "percent"] \
@@ -63,9 +76,15 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	var row: Dictionary = farm.side_state[ID]
 	if stage == "asked":
 		return "" if act == "read" and arg < 4 and row.found == (1 << arg) - 1 else no
+	if stage == "why":
+		if act == "read" and ((arg == HOLD and friend_here(farm, who)) or arg == TIE):
+			return ""
+		if act == "read" and arg == POUR:
+			return "" if can_pour(farm, row, who) else line("leaves")
+		return no
 	if stage == "watered":
 		return "" if act == "choose" and arg in PICKS else no
-	if act != "answer" or stage not in ["weighed", "percent", "why"]:
+	if act != "answer" or stage not in ["weighed", "percent"]:
 		return no
 	if (stage == "percent") != (arg in [TIN, SALT, STOVE]):
 		return no
@@ -76,6 +95,10 @@ func step(_farm: Node, row: Dictionary, _job: String) -> Dictionary:
 	return {"row": row, "line": line("away")}
 
 func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
+	if row.stage == "why":
+		if thing == POUR:
+			row.stage = "watered"
+		return {"row": row, "line": line({HOLD: "held", TIE: "tied", POUR: "up"}[thing])}
 	if row.found == ALL:
 		row.stage = "weighed"
 	return {"row": row, "line": line(["reading", "wet", "dried", "dry"][thing])}
@@ -84,8 +107,6 @@ static func hint(stage: String, value: float) -> String:
 	var d := tune()
 	if stage == "percent":
 		return line("no_tin" if value == TIN else "no_stove")
-	if stage == "why":
-		return line("total" if value == d.target_pct * d.pot_kg * 10 else "gap")
 	var loss: float = d.wet_g - d.dry_g
 	for weight: float in [d.dry_g, d.wet_g, d.wet_g - d.tin_g]:
 		if absf(value - 100.0 * loss / weight) <= d.slip_pct:
@@ -102,9 +123,6 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 		"percent":
 			if value == SALT:
 				return {"right": true, "stage": "why", "found": ALL, "line": line("reason")}
-		"why":
-			if absf(value - water_g()) <= tune().slip_g:
-				return {"right": true, "stage": "watered", "found": ALL, "line": line("up")}
 	return {"right": false, "line": "", "hint": hint(row.stage, value), "hint_bit": HINT}
 
 static func ending(pick: String) -> String:
@@ -146,20 +164,39 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 		"percent":
 			page.lines = [line("result"), line("clue")]
 			page.action = &"side_answer"
-			page.choices = {TIN: line("tin"), SALT: line("salt"), STOVE: line("stove")}
+			page.choices = {SALT: line("salt"), TIN: line("tin"), STOVE: line("stove")}
 		"why":
-			page.lines = [line("reason"), line("pot")]
-			page.unit = "g"
+			_at_the_pot(page, row)
 		"watered":
 			page.lines = [line("up")]
+			page.bench = {"id": "up", "art": HandPictures.gerald.bind(false, true)}
+			page.columns = 3
 			for pick: String in PICKS:
 				page.choices[pick] = line(pick)
 		"named":
 			page.lines = [ending(row.pick)]
 	page.cost = page.has("unit") or page.get("action") == &"side_answer"
-	if row.found & HINT:
+	if row.found & HINT and row.stage in ["weighed", "percent"]:
 		page.lines.append(hint(row.stage, row.value))
 	return page
+
+static func _at_the_pot(page: Dictionary, row: Dictionary) -> void:
+	page.action = &"side_read"
+	page.notice = ""  # Look again twice a second, because a friend can walk up or away.
+	var me: String = GameState.local_player_id
+	var ready := can_pour(GameState, row, me)
+	page.lines = [line("slowly"), line("pot")] if ready else [line("reason"), line("leaves")]
+	if ready:
+		page.bench = {"id": "pour", "kind": "hold", "key": line("pour"), "off_key": line("pour_off"), "read": POUR,
+			"low": line("low"), "high": line("high"), "art": HandPictures.gerald.bind(true, false)}
+		page.bench.merge(tune().pour)
+		return
+	page.bench = {"id": "leaves", "art": HandPictures.gerald.bind(false, false)}
+	if row.found & (1 << HOLD) and friend_here(GameState, me):
+		page.lines = [line("holding")]
+	elif friend_here(GameState, me):
+		page.choices[HOLD] = line("hold")
+	page.choices[TIE] = line("tie")
 
 static func open_home(parent: Node) -> void:
 	if is_instance_valid(parent) and can_ask():

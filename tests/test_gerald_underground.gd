@@ -64,9 +64,13 @@ func test_all_names_and_tolerance_edges() -> String:
 			if not _start(farm):
 				return "Could not weigh the soil."
 			var before := [farm.credits, farm.lab_xp, farm.quest_point_total(HOST), GameClock.elapsed_days]
-			for answer: float in [11.5 + i * 0.5, Q.SALT, 250 + i * 10]:
+			for answer: float in [11.5 + i * 0.5, Q.SALT]:
 				if not farm.side_answer(ID, answer).ok:
 					return "Rejected %s for %s." % [answer, pick]
+			if farm.side_read(ID, Q.POUR).ok or farm.side_read(ID, Q.HOLD).ok or farm.side_answer(ID, 260.0).ok:
+				return "Poured through the leaves, or held them with nobody to pour."
+			if not farm.side_read(ID, Q.TIE).ok or not farm.side_read(ID, Q.POUR).ok or farm.side_state[ID].stage != "watered":
+				return "Could not water the pot alone."
 			var reply: Dictionary = farm.side_choose(ID, pick)
 			var row: Dictionary = farm.side_state[ID]
 			if not reply.ok or row.pick != pick or row.stage != "named" or reply.line != Q.line("end_" + pick) \
@@ -84,8 +88,7 @@ func test_wrong_answers() -> String:
 		if not _start(farm):
 			return "Could not reach the questions."
 		for group: Array in [["weighed", 12, {8.0: "with_tin", 7.4: "wet_tin", 10.7: "wet_soil", 11.49: "loss", 12.51: "loss"}],
-				["percent", Q.SALT, {Q.TIN: "no_tin", Q.STOVE: "no_stove"}],
-				["why", 260, {500.0: "total", 249.9: "gap", 270.1: "gap"}]]:
+				["percent", Q.SALT, {Q.TIN: "no_tin", Q.STOVE: "no_stove"}]]:
 			for guess: float in group[2]:
 				var time := GameClock.elapsed_days
 				var answer: Dictionary = farm.side_answer(ID, guess)
@@ -96,6 +99,47 @@ func test_wrong_answers() -> String:
 					return "Wrong time charge for %s." % guess
 			if not farm.side_answer(ID, group[1]).ok or farm.side_state[ID].found != Q.ALL:
 				return "Could not correct " + group[0]
+		return "")
+
+func test_the_pour_is_the_water_peas_need() -> String:
+	var pour: Dictionary = Q.tune().pour
+	return "" if (pour.from + pour.to) / 2.0 == Q.water_g() and SP811.integer(Q.water_g()) + " g" in Q.line("pot") else "The scale is wrong."
+
+## Nobody can hold the leaves and pour at once, and the one who holds them has to stay.
+func test_two_at_the_pot() -> String:
+	var held := CoopSession.players.duplicate()
+	CoopSession.players.append("pal")
+	var why := Peas.Hill.First.new()._with_farm(func(farm: Node, _walkers: Node) -> String:
+		if not _start(farm) or not farm.side_answer(ID, 12).ok or not farm.side_answer(ID, Q.SALT).ok:
+			return "Could not reach the pot."
+		if farm.side_read(ID, Q.HOLD).ok:
+			return "The friend is not at the pot yet."
+		_arrive(farm, "pal")
+		if not farm.side_read(ID, Q.HOLD, "pal").ok or farm.side_read(ID, Q.POUR, "pal").ok:
+			return "The friend needs both hands for the leaves."
+		farm._walkers().in_zone["pal"].pose[0] += 6
+		if farm.side_read(ID, Q.POUR).ok:
+			return "The friend walked away with the leaves."
+		_arrive(farm, "pal")
+		if not farm.side_read(ID, Q.POUR).ok or farm.side_state[ID].stage != "watered":
+			return "Could not pour while the friend holds the leaves."
+		return "")
+	CoopSession.players.assign(held)
+	return why
+
+## Books from before the pour can wait at the old sum, with or without its hint.
+func test_books_from_the_old_sum() -> String:
+	return Peas.Hill.First.new()._with_farm(func(farm: Node, _walkers: Node) -> String:
+		if not _start(farm) or not farm.side_answer(ID, 12).ok or not farm.side_answer(ID, Q.SALT).ok:
+			return "Could not reach the pot."
+		for found: int in [Q.ALL, Q.ALL | Q.HINT]:
+			farm.side_state[ID].merge({"stage": "why", "found": found, "value": 500.0}, true)
+			var why: String = farm.farm_from_dict(Offers.new()._saved(farm))
+			_arrive(farm)
+			var page := Q.card(farm.side_state[ID])
+			if why != "" or Q.TIE not in page.choices or page.cost or not farm.side_read(ID, Q.TIE).ok or not farm.side_read(ID, Q.POUR).ok \
+					or farm.side_state[ID].stage != "watered" or Q.card(farm.side_state[ID]).lines != [Q.line("up")]:
+				return "Could not go on from %d. %s" % [found, why]
 		return "")
 
 func test_wrong_place_and_order() -> String:
@@ -152,7 +196,7 @@ func test_guest_from_posy_to_the_tag() -> String:
 				return "Posy answered a player %s: %s" % [how, said]
 		for job: Array in [[&"side_step", "talk", "asked"], [&"side_read", 0, "asked"], [&"side_read", 1, "asked"],
 				[&"side_read", 2, "asked"], [&"side_read", 3, "weighed"], [&"side_answer", 12.0, "percent"],
-				[&"side_answer", Q.SALT, "why"], [&"side_answer", 260.0, "watered"], [&"side_choose", "other", "named"]]:
+				[&"side_answer", Q.SALT, "why"], [&"side_read", Q.TIE, "why"], [&"side_read", Q.POUR, "watered"], [&"side_choose", "other", "named"]]:
 			var args := [ID, job[1]]
 			var before: Dictionary = farm.side_state[ID].duplicate()
 			if job[0] != &"side_step":
@@ -329,12 +373,14 @@ func _pages(scene: Node, wide: bool) -> String:
 	var rows: Array = [["", 0, "", 0.0, true], ["asked", 0, "", 0.0, true]]
 	for found: int in [0, 1, 3, 7]:
 		rows.append(["asked", found, "", 0.0, false])
-	for job: Array in [["weighed", [8.0, 7.4, 10.7, 11.49]], ["percent", [Q.TIN, Q.STOVE]], ["why", [500.0, 249.9]]]:
+	for job: Array in [["weighed", [8.0, 7.4, 10.7, 11.49]], ["percent", [Q.TIN, Q.STOVE]]]:
 		var longest: float = job[1][0]
 		for value: float in job[1]:
 			if Q.hint(job[0], value).length() > Q.hint(job[0], longest).length():
 				longest = value
 		rows.append([job[0], Q.HINT, "", longest, false])
+	for found: int in [Q.ALL, Q.ALL | 1 << Q.TIE]:
+		rows.append(["why", found, "", 0.0, false])
 	rows.append(["watered", Q.ALL, "", 0.0, false])
 	for pick: String in Q.PICKS:
 		rows.append(["named", Q.ALL, pick, 0.0, false])

@@ -90,13 +90,13 @@ func _with(job: Dictionary, mode: int, body: Callable) -> String:
 	return why
 
 
-## Every job in the five quests can be done on each setting, with time to react.
+## Every job in these quests can be done on each setting, with time to react.
 func test_every_job_has_a_fair_place() -> String:
 	var bolts: Dictionary = DataManager.get_value(&"side_quests", "swing")
 	var speed: Dictionary = DataManager.get_value(&"side_quests", "speedometer")
 	var jobs := {"lay": RulerQuest.tune().lay, "pull": bolts.pull, "watch": DataManager.get_value(&"side_quests", "warmer/watch"),
-		"roll": speed.roll, "drive": speed.drive}
-	var goal := {"lay": 10.0, "pull": bolts.target_nm, "watch": 3.0, "roll": speed.turns, "drive": speed.dial_kmh}
+		"roll": speed.roll, "drive": speed.drive, "pour": GeraldQuest.tune().pour}
+	var goal := {"lay": 10.0, "pull": bolts.target_nm, "watch": 3.0, "roll": speed.turns, "drive": speed.dial_kmh, "pour": GeraldQuest.water_g()}
 	for name: String in jobs:
 		var job: Dictionary = jobs[name]
 		if goal[name] < job.from or goal[name] > job.to or job.to > job.top:
@@ -205,9 +205,9 @@ func test_no_button_says_hold_with_the_games_off() -> String:
 			if why != "":
 				return why
 	var held := RegEx.create_from_string("(?i)\\bhold\\b")
-	for name: String in ["ruler_quest", "sorry_bolt_quest", "speeding_quest", "warmer_quest"]:
+	for name: String in ["ruler_quest", "sorry_bolt_quest", "speeding_quest", "warmer_quest", "gerald_quest"]:
 		var script: GDScript = load("res://scripts/quest/%s.gd" % name)
-		for key: String in {"ruler_quest": ["lay_off"], "sorry_bolt_quest": ["pull_off"], "speeding_quest": ["roll_off", "drive_off"], "warmer_quest": ["run"]}[name]:
+		for key: String in {"ruler_quest": ["lay_off"], "sorry_bolt_quest": ["pull_off"], "speeding_quest": ["roll_off", "drive_off"], "warmer_quest": ["run"], "gerald_quest": ["pour_off"]}[name]:
 			var said: String = script.line(key)
 			if said == "" or said == key or held.search(said) != null:
 				return "%s says '%s'." % [key, said]

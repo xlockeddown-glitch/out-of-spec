@@ -5,6 +5,13 @@ const ID := "the_soup_is_never_hot"
 const STAGES: Array[String] = ["asked", "pointed", "taped", "dipped", "why", "off", "served"]
 const PICKS: Array[String] = ["sorry", "more", "note"]
 const WALL := 3
+# More things from the same warming shelf. The first two shine like the bowl, and the last two are dull.
+const SPOON := 5
+const TEAPOT := 6
+const CROCK := 7
+const CUP := 8
+const HAND := 9
+const THINGS: Dictionary[int, String] = {0: "bowl", SPOON: "spoon", TEAPOT: "teapot", CROCK: "crock", CUP: "cup"}
 const HINT := 1 << 4
 # Keep late multiple-choice answers out of the temperature question.
 const COLD := -1.0
@@ -24,13 +31,27 @@ static func pointed(emissivity: float) -> int:
 static func gap() -> int:
 	return roundi(tune().soup_c) - pointed(tune().silver)
 
+static func shiny(thing: int) -> bool:
+	return thing not in [CROCK, CUP]
+
+static func tried_all(found: int) -> bool:
+	return THINGS.keys().all(func(thing: int) -> bool: return found & (1 << thing))
+
+static func friend_here(farm: Node, who: String) -> bool:
+	return farm.players_present().any(func(other: String) -> bool: return other != who and by_philippa(farm, other))
+
+static func by_philippa(farm: Node, who: String) -> bool:
+	var pose: Array = farm._walkers().area_poses(QuietHouse.ID).get(who, [])
+	var chair := WalkArea.get_area(QuietHouse.ID).cell_to_world(QuietHouse.CELLS.philippa)
+	return not pose.is_empty() and CoopWalkers.spot(pose).distance_to(chair) <= WalkArea.REACH_M + 0.5
+
 static func line(key: String) -> String:
 	var words: String = DataManager.get_value(&"side_quests", "quests/" + ID + "/" + key)
 	if not words.contains("{"):
 		return words
 	var data := tune()
 	return words.format({"silver": SP811.integer(pointed(data.silver)), "tape": SP811.integer(pointed(data.tape)),
-		"soup": SP811.number(data.soup_c, 0), "room": SP811.number(data.room_c, 0), "gap": SP811.integer(gap())})
+		"dull": SP811.integer(pointed(data.tape)), "soup": SP811.number(data.soup_c, 0), "room": SP811.number(data.room_c, 0), "gap": SP811.integer(gap())})
 
 func stages() -> Array[String]:
 	return STAGES
@@ -48,14 +69,16 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return WatchesQuest.line("away")
 	if not offered(farm) or farm.is_camping(who) or farm._in_transit.has(who) or QuietCase.inside_problem(farm, who) != "":
 		return no
-	var pose: Array = farm._walkers().area_poses(QuietHouse.ID).get(who, [])
-	var chair := WalkArea.get_area(QuietHouse.ID).cell_to_world(QuietHouse.CELLS.philippa)
-	if pose.is_empty() or not CoopWalkers.spot(pose).distance_to(chair) <= WalkArea.REACH_M + 0.5:
+	if not by_philippa(farm, who):
 		return no
 	match stage:
 		"": return "" if act == "step" and arg == "talk" else no
 		"asked", "pointed", "taped":
-			if act == "read" and (arg == STAGES.find(stage) or (arg == WALL and stage != "taped")):
+			if act != "read":
+				return no
+			var felt: bool = farm.side_state[ID].found & (1 << HAND)
+			if (arg == WALL and stage != "taped") or (arg in THINGS and stage == "asked") or (arg == HAND and stage == "pointed") \
+					or (arg == 1 and stage == "pointed" and felt) or (arg == 2 and stage == "taped"):
 				return ""
 		"dipped", "why":
 			if act == "answer" and (arg in [COLD, REFLECT, FAULT]) == (stage == "dipped"):
@@ -73,8 +96,15 @@ func step(_farm: Node, row: Dictionary, _job: String) -> Dictionary:
 func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
 	if thing == WALL:
 		return {"row": row, "line": line("room")}
+	if thing == HAND:
+		return {"row": row, "line": line("warm")}
+	if thing in THINGS:
+		if tried_all(row.found):
+			row.stage = "pointed"
+			return {"row": row, "line": line("good")}
+		return {"row": row, "line": line("read_" + THINGS[thing])}
 	row.stage = STAGES[thing + 1]
-	return {"row": row, "line": line(["steam", "strip", "soup"][thing])}
+	return {"row": row, "line": line("strip" if thing == 1 else "soup")}
 
 static func hint(stage: String, value: float) -> String:
 	if stage == "why":
@@ -101,13 +131,28 @@ static func card(row: Dictionary) -> Dictionary:
 			page.choices["talk"] = line("ask")
 		"asked", "pointed":
 			var first: bool = row.stage == "asked"
-			page.lines = [line("book"), line("cook")] if first else [line("steam")]
 			page.action = &"side_read"
-			page.choices[0 if first else 1] = line("point" if first else "tape")
+			if first or tried_all(row.found):  # An older book went on after the bowl alone.
+				page.bench = {"id": "table%d" % row.found, "art": HandPictures.supper.bind(row.found), "tall": 104}
+			if first:
+				page.columns = 3
+				page.lines = [line("book" if row.found & ~(1 << WALL) == 0 else "try"), line("cook"), line("aim")]
+				for thing: int in THINGS:
+					if not row.found & (1 << thing):
+						page.choices[thing] = line(THINGS[thing])
+			elif row.found & (1 << HAND):
+				page.lines = [line("warm")]
+				page.choices[1] = line("tape")
+			else:
+				var me: String = GameState.local_player_id
+				var free: bool = row.by != me and friend_here(GameState, me)
+				page.lines = [line("good" if tried_all(row.found) else "steam"), line("feel")]
+				page.choices[HAND] = line("hand" if free else "ask_hand")
+				page.notice = ""  # Look again twice a second, because a friend can walk up or away.
 			if row.found & (1 << WALL):
 				page.lines.append(line("room"))
 			else:
-				page.choices[WALL] = line("wall")
+				page.choices[WALL] = line("bare_wall" if first else "wall")
 		"taped":
 			page.lines = [line("strip")]
 			page.action = &"side_read"
