@@ -28,9 +28,11 @@ const MARKS: Dictionary[String, String] = {
 	"economy/jobs/instruments/odalys_radio_hygrometer/unit": "%",
 	"economy/jobs/instruments/tibby_chamber_hygrometer/unit": "%",
 	"economy/jobs/instruments/tamsin_laundry_hygrometer/unit": "%",
+	"economy/jobs/instruments/aurelia_book_hygrometer/unit": "%",
 	"economy/jobs/instruments/zaza_rigging_wrench/why": "%",
 	"economy/jobs/instruments/merritt_rail_wrench/why": "%",
 	"economy/jobs/instruments/rick_river_gauge/why": "%",
+	"economy/jobs/instruments/aggie_drill_wrench/why": "%",
 	"economy/tunnel_recall/warn_text": "%s %s %s",
 	"economy/tunnel_recall/rescue_text": "%s",
 	"economy/tunnel_recall/cost_text": "%s %s %s",
@@ -88,6 +90,9 @@ const MARKS: Dictionary[String, String] = {
 	"economy/shuttle/terminal_exp_book": "%s",
 	"economy/shuttle/belt_claim_title": "%s %s",
 	"economy/shuttle/belt_claim_reward": "%s",
+	"economy/shuttle/belt_claim_hold": "%s",
+	"economy/shuttle/belt_claim_controls": "%s %s",
+	"economy/shuttle/belt_claim_controls_pad": "%s %s %s",
 	"economy/shuttle/belt_deep_level": "%s",
 	"economy/shuttle/belt_board_return": "%s %s",
 	"economy/shuttle/belt_gear_hint": "%s %s %s",
@@ -196,17 +201,20 @@ const MARKS: Dictionary[String, String] = {
 }
 ## Words that places share on purpose, and the lines that say them. Nowhere else may.
 const MAY_REPEAT: Dictionary[String, Array] = {
-	"soil moisture": ["economy/jobs/templates/1/discipline", "economy/jobs/templates/8/discipline", "economy/jobs/templates/17/discipline", "economy/jobs/templates/23/discipline", "economy/jobs/recovery/1/discipline"],
+	"soil moisture": ["economy/jobs/templates/1/discipline", "economy/jobs/templates/8/discipline", "economy/jobs/templates/17/discipline", "economy/jobs/templates/25/discipline", "economy/jobs/recovery/1/discipline"],
 	"Dr. Tibby Overton": ["economy/jobs/templates/6/customer", "economy/jobs/templates/18/customer"],
 	"Rick Stewart": ["economy/jobs/templates/8/customer", "economy/jobs/templates/15/customer"],
 	"Odalys Brandt": ["economy/jobs/templates/12/customer", "economy/jobs/templates/19/customer"],
 	"Old Orin": ["economy/jobs/templates/13/customer", "economy/jobs/templates/14/customer"],
 	"Dana Pike": ["economy/jobs/templates/17/customer", "economy/lab_sitter/name"],
-	"capacitive relative humidity probe": ["economy/jobs/instruments/masa_catch_hygrometer/kind", "economy/jobs/instruments/odalys_radio_hygrometer/kind", "economy/jobs/instruments/tibby_chamber_hygrometer/kind", "economy/jobs/instruments/tamsin_laundry_hygrometer/kind"],
-	"% relative humidity": ["economy/jobs/instruments/masa_catch_hygrometer/unit", "economy/jobs/instruments/odalys_radio_hygrometer/unit", "economy/jobs/instruments/tibby_chamber_hygrometer/unit", "economy/jobs/instruments/tamsin_laundry_hygrometer/unit"],
+	"capacitive relative humidity probe": ["economy/jobs/instruments/masa_catch_hygrometer/kind", "economy/jobs/instruments/odalys_radio_hygrometer/kind", "economy/jobs/instruments/tibby_chamber_hygrometer/kind", "economy/jobs/instruments/tamsin_laundry_hygrometer/kind", "economy/jobs/instruments/aurelia_book_hygrometer/kind"],
+	"% relative humidity": ["economy/jobs/instruments/masa_catch_hygrometer/unit", "economy/jobs/instruments/odalys_radio_hygrometer/unit", "economy/jobs/instruments/tibby_chamber_hygrometer/unit", "economy/jobs/instruments/tamsin_laundry_hygrometer/unit", "economy/jobs/instruments/aurelia_book_hygrometer/unit"],
 	"capacitance soil moisture probe": ["economy/jobs/instruments/rick_bank_probe/kind", "economy/jobs/instruments/dana_pocket_probe/kind", "economy/jobs/instruments/posy_pea_probe/kind"],
 	"percentage points of volumetric water content": ["economy/jobs/instruments/rick_bank_probe/unit", "economy/jobs/instruments/dana_pocket_probe/unit", "economy/jobs/instruments/posy_pea_probe/unit"],
 	"electronic inclinometer": ["economy/jobs/instruments/roz_mast_inclinometer/kind", "economy/jobs/instruments/hester_scope_inclinometer/kind"],
+	"Pt100 thermometer with a 0 V to 10 V output for 0 °C to 50 °C": ["economy/jobs/instruments/bram_workshop_thermometer/kind", "economy/jobs/instruments/leopold_bell_thermometer/kind"],
+	"digital voltmeter": ["economy/jobs/instruments/ferro_cell_voltmeter/kind", "economy/jobs/instruments/otto_bench_voltmeter/kind"],
+	"parts per million": ["economy/jobs/instruments/winifred_beacon_oscillator/unit", "economy/jobs/instruments/ondine_ship_oscillator/unit"],
 	"Outpost notice board": ["economy/shuttle/deimos_hint_board", "economy/shuttle/belt_hint_board"],
 	"Cost: fare %s CR (%s CR a person, %s going) + supplies %s CR (%s nights, %s held) = %s CR from the shared wallet.": ["economy/shuttle/terminal_exp_cost", "economy/shuttle/terminal_haul_cost"],
 	"The repair costs %s CR and %s crystal ore. The farm does not have it yet.": ["economy/shuttle/belt_station_short", "economy/shuttle/moon_lift_short"],
@@ -365,6 +373,9 @@ func _texts() -> Dictionary[String, String]:
 	var out: Dictionary[String, String] = {}
 	for file: String in FILES:
 		_walk(_raw(file), file, out)
+	for path: String in out.keys():
+		if path.begins_with("quest_places/waits/"):  # rules for the code, not words for the player
+			out.erase(path)
 	return out
 
 

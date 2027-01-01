@@ -99,6 +99,7 @@ func _build() -> void:
 	_readout.modulate = ScopeTheme.TEAL
 	_readout.outline_modulate = ScopeTheme.SHADOW
 	pump.add_child(_readout)
+	BoardWords.over([_readout])
 	RedTag.hang(pump, FarmFuel.METER_ID, READOUT_AT + Vector3(0.2, -0.16, 0.05), 1.3)
 	# The prover can on its crate: looked at, never walked into.
 	var stand := Node3D.new()

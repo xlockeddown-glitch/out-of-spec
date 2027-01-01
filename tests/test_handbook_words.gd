@@ -322,7 +322,7 @@ func _numbers() -> Array[Array]:
 			out.append([perk.skill, int(step.level), wording[perk.id], amount])
 	# The title a certificate carries is the skill's own name with the level that gives it.
 	for skill: Dictionary in skills["skills"]:
-		var line: String = str(skill["milestones"][3]["text"])
+		var line: String = str(skill["milestones"][-1]["text"])
 		if line.begins_with("Your certificates"):
 			out.append([skill["id"], 99, "title %s %%s" % skill["display_name"], Cosmetics.CERT_TITLE_LEVEL])
 	return out
@@ -330,7 +330,7 @@ func _numbers() -> Array[Array]:
 
 ## A number as a milestone writes it: including half percents and multipliers.
 func _written(value: float, skill: String) -> String:
-	if skill in ["agronomy", "navigation", "archaeology"]:
+	if skill in ["agronomy", "navigation", "archaeology", "piloting"]:
 		return String.num(snappedf(value, 0.1), 1).trim_suffix(".0")
 	return str(roundi(value + 0.000001))
 
@@ -393,8 +393,8 @@ func test_skills_share_only_the_line_for_a_level_that_does_nothing() -> String:
 	var lines: Dictionary[String, String] = _milestones()
 	for skill: Dictionary in _raw(SKILLS)["skills"]:
 		lines["%s description" % skill["id"]] = str(skill["description"])
-	if lines.size() != 160:
-		return "%d lines were read, not 32 skills with 5 each." % lines.size()
+	if lines.size() != 168:
+		return "%d lines were read, not 32 skills with 5 each and 8 steps at level 20." % lines.size()
 	var said: Dictionary[String, String] = {}
 	for path: String in lines:
 		var line: String = lines[path]

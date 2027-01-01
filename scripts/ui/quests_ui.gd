@@ -244,7 +244,7 @@ func _refresh() -> void:
 		_rows.add_child(_text(NONE_OPEN, TEXT, 20))
 	var pinned_id: String = QuestPin.pinned()
 	var grouped: Dictionary = QuestLog.sections(open_rows, pinned_id)
-	var brought_up: String = QuestGuide.guided(GameState, GameState.local_player_id)
+	var brought_up: String = QuestGuide.followed(GameState, GameState.local_player_id)
 	if brought_up == pinned_id:
 		brought_up = ""
 	# The pinned card is first, above the headings [ASSUMPTION].

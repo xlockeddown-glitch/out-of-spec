@@ -281,7 +281,7 @@ func _draw_bar(key: Button, i: int) -> void:
 		key.draw_line(p, end, color, r * 2)
 		key.draw_circle(p, r, color)
 		key.draw_circle(end, r, color)
-	key.draw_string(key.get_theme_default_font(), end + Vector2(-30, 10), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 60, 31, ink)
+	key.draw_string(key.get_theme_default_font(), end + Vector2(-30, 10), str(i + 1), HORIZONTAL_ALIGNMENT_CENTER, 60, PhoneZoom.drawn(key, 31), ink)
 	# Sun, crescent, flower, star and a surprised face.
 	if i == 3:
 		var star := PackedVector2Array()
