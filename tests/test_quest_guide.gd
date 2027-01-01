@@ -731,6 +731,13 @@ func test_the_soup_stays_in_the_lounge() -> String:
 	return ""
 
 
+func test_the_beetles_stay_at_the_tryout_corner() -> String:
+	for step: String in DataManager.get_value(QuestGuide.TABLE, "steps/" + BeetleQuest.ID):
+		if QuestGuide.place_of(BeetleQuest.ID, step) != "tryout_corner":
+			return "Left the Try-Out Corner at " + step
+	return ""
+
+
 func test_ruler_stays_in_b_shift() -> String:
 	for step: String in RulerQuest.STAGES:
 		if QuestGuide.place_of(RulerQuest.ID, step) != "b_shift_hatch":

@@ -265,7 +265,7 @@ func _fill_bag(said: String = "", at: int = 0, on: String = "") -> void:
 	_info.text = _market_text(order, at_rick, fish) + ("\n" + said if said != "" else "")
 	_info.text += "\nMaple pays well for a few of each. Dot buys a plate of one kind in Station Square."
 	if fish.size() >= limit:
-		_info.text += "\n%d of %d: sell or cook some before you fish again." % [fish.size(), limit]
+		_info.text += "\n%d of %d: sell or cook some before you fish again. You can still fish at Pucker Lake." % [fish.size(), limit]
 	for old: Node in _rows.get_children():
 		_rows.remove_child(old)
 		old.queue_free()

@@ -244,6 +244,7 @@ var _animals: WildAnimals
 ## Slice 372: Bram and Dr. Lin walking their rounds on the farm.
 var _npc_view: NpcView
 var _diner: Node3D
+var _tryout: TryoutCornerProps  # slice 1130: Nettie's corner and the inventions tried there
 var _coffee_truck_view: CoffeeTruckView
 var _pet_followers: Dictionary = {}
 var _bram_line: String = ""
@@ -773,6 +774,8 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_coffee_truck_view)
 	_diner = preload("res://scripts/world/diner_counter.gd").new()
 	$WorldView/WorldViewport/World.add_child(_diner)
+	_tryout = TryoutCornerProps.new()
+	$WorldView/WorldViewport/World.add_child(_tryout)
 	# The walking Bram is the one Bram: hide the one drawn standing in the bay model and
 	# its greybox stand-ins (hidden with the model loaded, but not when it fails to).
 	var bay_model: ModelSlot = _bram_bay.get_node_or_null(^"Visual") as ModelSlot
@@ -1315,7 +1318,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _projects_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target()]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _projects_target(), _tryout.target() if _tryout != null else {}]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -1931,6 +1934,13 @@ func _use_peas(job: String) -> void:
 			_hud.push_log(WellUI.said_by(reply))
 	else:
 		_hud.push_log(PeasQuest.line("photo" if job == "frame" else job))
+
+## Slice 1130: Nettie, or a beetle on the ground.
+func _use_tryout(aimed: Dictionary) -> void:
+	var said: String = await _tryout.use(aimed, self)
+	if said != "" and is_inside_tree() and not _moving:
+		_hud.push_log(said)
+
 
 ## Slice 607: Ferro, the crack, the barometer or Dov, when the hill's quest waits there.
 func _hill_target() -> Dictionary:
@@ -4423,6 +4433,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("diner") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		preload("res://scripts/ui/buyer_page.gd").open(self, "diner")
+	elif event.is_action_pressed(&"interact") and verb_target().has("tryout") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 1130
+		_use_tryout(verb_target())
 	elif event.is_action_pressed(&"interact") and verb_target().has("coffee") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 425: the Ice Point
 		CoffeeTruckUI.open_for(self, str(verb_target()["coffee"]))
