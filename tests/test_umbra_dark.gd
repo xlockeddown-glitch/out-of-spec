@@ -371,7 +371,7 @@ func _at_offer(check: Callable) -> String:
 			room.walker.position = Vector3(3.35, room.walker.position.y, 2.8)
 			room._process(0.01)
 			room._process(0.7)
-			return check.call(room)))
+			return await check.call(room)))
 
 
 func test_a_small_window_gets_readable_words_and_finger_keys() -> String:
