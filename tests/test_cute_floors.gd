@@ -324,7 +324,7 @@ LostNails/Post S1,0 11.6 0 18.4 | @ 11.6 0.95 18.4 Box 0.62 1.9 0.62
 LostNails/Board S1,0 14.9 0 18.75 | @ 14.9 1.475 18.75 Box 3.6 2.95 0.68
 ProjectBoard/Body S0,0 7.5 1.754297 54.8 y45 | @ 7.5 2.754297 54.8 Box 2.3 2 0.55
 @Node3D@/@StaticBody3D@ S1,1 26.4 0 -0.55 | @ 26.4 0.5 -0.55 Box 0.7 1 0.4
-GlowGnats/Tree/Shelf S1,1 25 0 7 y45 | @ 25 0.7 7 Box 1.35 1.4 0.74
+GlowGnats/Tree/Shelf S1,1 29 0 7 y45 | @ 29 0.7 7 Box 1.35 1.4 0.74
 CoffeeTruckView/Truck/TruckSolid S0,0 0 0 0 | @ 0 1.2 0 Box 2.2 2.4 4.4
 SecondHelping S5,0 13 0.0078125 33 y-90 | @ 13 0.8078125 33 Box 1.8 1.6 1.4
 TryoutCorner/Rack/Solid S0,0 9.6 0 26.3 y-135 | @ 9.6 0.95 26.3 Box 1.8 1.9 0.3
