@@ -342,6 +342,38 @@ func test_nothing_stands_in_the_lane() -> String:
 		return "")
 
 
+## The stones of the moon are drawn many at a time, so they are looked up by where the scatter put them.
+func test_no_stone_lies_in_the_lane() -> String:
+	return await _play_on(Shuttle.DEIMOS, func(hub: DeimosHub) -> String:
+		var held: int = GameState.world_seed
+		var inside := func(at: Vector3) -> bool:
+			var lane := MoonPlay.on_lane(at)
+			return lane.x > -6.5 and lane.x < 15.0 and absf(lane.y) < 2.2
+		var problem := ""
+		var tried := 0
+		for farm_seed: int in range(1, 60):
+			var laid: Array[Dictionary] = ZoneScatter.zone_props(Shuttle.DEIMOS, 0, farm_seed, 0)
+			if not laid.any(func(prop: Dictionary) -> bool: return inside.call(ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin)):
+				continue
+			tried += 1
+			GameState.world_seed = farm_seed
+			for old: Node in hub.find_children("*", "MultiMeshInstance3D", true, false):
+				old.free()
+			hub._add_scatter()
+			var seen := 0
+			for drawing: Node in hub.find_children("*", "MultiMeshInstance3D", true, false):
+				for pose: Transform3D in drawing.get_meta(ZoneTrail.PLACED_META, []):
+					seen += 1
+					if inside.call(pose.origin):
+						problem = "On farm %d a %s lies in the lane at %s." % [farm_seed, drawing.name, MoonPlay.on_lane(pose.origin)]
+			if seen == 0:
+				problem = "No stone was seen at all."
+			if problem != "" or tried == 3:
+				break
+		GameState.world_seed = held
+		return problem if tried > 0 else "No farm has a stone there, so this proves nothing.")
+
+
 # --- The seesaw, played -----------------------------------------------------------
 
 func _tell(hub: PhobosHub) -> void:
