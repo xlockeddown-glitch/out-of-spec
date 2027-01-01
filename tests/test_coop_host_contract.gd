@@ -1877,6 +1877,7 @@ func _cache_farm_footprints() -> void:
 	var scene: Node = (load(LandMeasure.SCENE_PATH) as PackedScene).instantiate()
 	var world: Node3D = scene.get_node("WorldView/WorldViewport/World")
 	LayoutSweep._fixed_cells = LayoutSweep._fixed_obstacles(world)
+	LayoutSweep._fixed_seed = GameState.world_seed
 	var phone: FieldPhoneHUD = scene.get_node("HUDLayer/FieldPhoneHUD")
 	for node: Node in [phone._message, phone._weather_label, phone._attention, phone._shortcuts, phone._readings]:
 		if node.get_parent() == null:
