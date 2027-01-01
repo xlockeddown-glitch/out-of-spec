@@ -5,9 +5,9 @@ const Visits = preload("res://tests/test_burrow_visits.gd")
 const Rooms = preload("res://tests/test_burrow_sounds.gd")
 const Homes = preload("res://tests/test_burrow_homes.gd")
 const EXPECT := {
-	"why": ["directly", "I know", "Eight each"],
+	"why": ["directly", "I know", "eight each"],
 	"loss": ["my own hands", "Everybody does", "only plants"],
-	"fear": ["same size", "nobody here asked", "Half a chair"],
+	"fear": ["same size", "nobody here asked", "half a chair"],
 	"next": ["column", "from the porch", "creaks"],
 }
 
@@ -78,7 +78,7 @@ func test_private_answers_and_double_press() -> String:
 				_press(panel)
 		_press(a, 1)
 		_press(b, 2)
-		ok = ok and a._words.text.contains("I know") and b._words.text.contains("Eight each")
+		ok = ok and a._words.text.contains("I know") and b._words.text.contains("eight each")
 		_press(b)
 		ok = ok and a._words.text.contains("I know")
 		b.free()

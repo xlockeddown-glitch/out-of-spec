@@ -30,6 +30,7 @@ const ALSO: Dictionary[String, String] = {
 	"the_soup_is_never_hot": "quiet_house_room",
 	"wendells_ruler": "b_shift_room quest/frostline_clock_quest quest/bridge_case",
 	"mind_the_net": "circus_tank circus_tank_room main_farm",
+	"ten_swings": "circus_tank_room swing_watch",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -73,6 +74,10 @@ const BUILT: Dictionary[String, Array] = {
 		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
 	"wendells_ruler": [["end_%s", "choose", ["ten", "hang", "give"]], ["%s", "card", ["ten", "hang", "give"]],
 		["question_%s", "card", ["looked", "counted", "sum"]]],
+	"ten_swings": [["so_far_%d", "card", [1, 2]], ["read_%d", "_reading", [1, 2, 3]], ["warm_%s", "card", ["flip", "dell", "bruno"]],
+		["job_%s", "job", ["asked", "ten", "heavy", "flip", "dell", "bruno"]], ["chat_%s", "chat", ["ten_0", "ten_1", "ten_2", "heavy_0", "heavy_1", "heavy_2"]],
+		["%s", "_hint", ["ones_wrong_1", "ones_wrong_2", "divide_wrong_1", "divide_wrong_2", "why_wrong_1", "why_wrong_2", "both_wrong_1", "both_wrong_2"]],
+		["%s", "card", ["ones_pick_0", "ones_pick_1", "ones_pick_2", "why_pick_0", "why_pick_1", "why_pick_2", "both_pick_0", "both_pick_1", "both_pick_2"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

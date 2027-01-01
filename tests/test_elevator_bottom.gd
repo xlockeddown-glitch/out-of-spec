@@ -140,7 +140,7 @@ func test_quest_at_lab_20_alone_with_recorder_and_paid_once() -> String:
 			return "Sheet filing failed: %s, %s." % [got, st]
 		if GameState.credits != cr or GameState.lab_xp - xp != 110 or _points(Q3) != 1:
 			return "Reward wrong: cr %d, xp %d, pt %d." % [GameState.credits - cr, GameState.lab_xp - xp, _points(Q3)]
-		if not GameState.phone_log.any(func(l: String) -> bool: return l.contains("Paint takes a while to dry")):
+		if not GameState.phone_log.any(func(l: String) -> bool: return l.contains("some people will need time to get used to it")):
 			return "Phone line missing."
 		# The front is over: from now on the air is the same as without one.
 		_at(LOBBY, "port")
@@ -167,7 +167,7 @@ func test_quest_at_lab_20_alone_with_recorder_and_paid_once() -> String:
 		_morning()
 		_morning()
 		# The mornings bring lab XP of their own; the quest's day, points and phone line stay as they were.
-		var lines: int = GameState.phone_log.filter(func(l: String) -> bool: return l.contains("Paint takes a while to dry")).size()
+		var lines: int = GameState.phone_log.filter(func(l: String) -> bool: return l.contains("some people will need time to get used to it")).size()
 		if var_to_str(GameState.quest_state[Q3]) != quest or _points(Q3) != 1 or lines != 1:
 			return "Paid again in the morning: %d lines, %s." % [lines, GameState.quest_state[Q3]]
 		return ""

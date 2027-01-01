@@ -11,18 +11,30 @@ const WEIGH := "Weigh the cut stone at the carat balance first."
 static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/gem_orders.json"))
 
 
+## Where the last walk of the notes stopped, so the next day asked for carries on from there
+## and not from the farm's first. Each note depends on the ones before it.
+static var _walk: Dictionary = {}
+## How many notes have been put up, for the test that the work does not grow with the farm's age.
+static var posted: int = 0
+
+
 static func board(seed_value: int, day: int) -> Array[Dictionary]:
 	var duration: int = int(data.duration)
 	var offsets: Array = data.offsets
 	var kinds: Array = data.orders.keys()
-	var up: Array[Dictionary] = []
-	up.resize(offsets.size())
+	var key: Array = [seed_value, data.hash()]
+	if _walk.get("key") != key or day < int(_walk.day):
+		var none: Array[Dictionary] = []
+		none.resize(offsets.size())
+		_walk = {"key": key, "day": -int(offsets.max()) - 1, "up": none}
+	var up: Array[Dictionary] = _walk.up
 	# Walk the notes in the order they went up, so each one can steer clear of the two beside it.
 	# A note then stays the same all week, on the host, on a guest and after a reload.
-	for start: int in range(-int(offsets.max()), day + 1):
+	for start: int in range(int(_walk.day) + 1, day + 1):
 		for slot: int in offsets.size():
 			if posmod(start + int(offsets[slot]), duration) == 0:
 				up[slot] = _posted(seed_value, slot, kinds[slot], start, up)
+	_walk.day = day
 	var orders: Array[Dictionary] = []
 	for slot: int in up.size():
 		var order: Dictionary = up[slot]
@@ -36,6 +48,7 @@ static func board(seed_value: int, day: int) -> Array[Dictionary]:
 ## The note a slot puts up on `start`. It is the seed's own pick, unless that asks for the same
 ## person or gem as another note on the board; then it is the next one along that doesn't.
 static func _posted(seed_value: int, slot: int, kind: String, start: int, up: Array[Dictionary]) -> Dictionary:
+	posted += 1
 	var choices: Array = data.orders[kind]
 	var period: int = floori(float(start + int(data.offsets[slot])) / int(data.duration))
 	# Late orders sit last in their list, so the early ones are its first part.

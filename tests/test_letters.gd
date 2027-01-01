@@ -278,7 +278,7 @@ func test_the_page_groups_by_day_newest_first_and_shows_one_person() -> String:
 		if page.name_keys().map(func(key: Button) -> String: return key.text) != ["ALL", "RICK", "ROZ"]:
 			return "Somebody else's giver has no name here: %s" % [page.name_keys()]
 		var first: Label = page._list.get_child(1).get_child(0)
-		if first.get_theme_color(&"font_color") != Letters.COLORS["Roz"]:
+		if (first.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != Letters.COLORS["Roz"]:
 			return "Roz has her own colour."
 		_press(page, &"ui_right")
 		if _texts(page) != ["DAY 3", "Rick", "Two.", "EARLIER", "Rick", "Old."]:
@@ -332,12 +332,12 @@ func test_an_empty_page_says_so() -> String:
 		return "" if _texts(page) == [MessagesUI.EMPTY] and page.name_keys().size() == 1 else "It shows %s." % [_texts(page)])
 
 
-func test_the_names_read_well_on_the_glass() -> String:
+func test_the_names_read_well_on_their_colors() -> String:
 	var problems: PackedStringArray = []
 	for who: String in Letters.COLORS:
 		if not who in Letters.PEOPLE.values():
 			problems.append("Nobody is called %s." % who)
-		var ratio: float = (Letters.COLORS[who].srgb_to_linear().get_luminance() + 0.05) / (ScopeTheme.GLASS_CARD.srgb_to_linear().get_luminance() + 0.05)
+		var ratio: float = (Letters.COLORS[who].srgb_to_linear().get_luminance() + 0.05) / (PaperTheme.INK.srgb_to_linear().get_luminance() + 0.05)
 		if ratio < 4.5:
 			problems.append("%s: %.1f to 1." % [who, ratio])
 	return "\n".join(problems)
