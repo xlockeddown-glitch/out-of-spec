@@ -1116,6 +1116,8 @@ func _refresh_pinned() -> void:
 	var pin: String = QuestPin.pinned()
 	_has_pin = pin != "" and QuestGuide._is_open(GameState, GameState.local_player_id, pin)
 	_refresh_ideas()
+	if _lead_seen.is_empty():
+		_lead_seen = _lead_now()
 	_find_step()
 	_refresh_quests_card()
 	_show_readings()
@@ -1166,8 +1168,7 @@ func early_idea() -> Dictionary:
 ## The quest that leads by itself changes with the hour too, when its step starts or stops waiting
 ## (QuestLead.waits), and nothing else tells the phone and its arrow of that.
 func _watch_lead() -> void:
-	var active: Dictionary = _active_target()
-	var now: Array = [active.source, active.place, active.get("quest", "")]
+	var now: Array = _lead_now()
 	if now == _lead_seen:
 		return
 	_lead_seen = now
@@ -1175,6 +1176,11 @@ func _watch_lead() -> void:
 	_refresh_quests_card()
 	_refresh_strip()
 	idea_changed.emit()
+
+
+func _lead_now() -> Array:
+	var active: Dictionary = _active_target()
+	return [active.source, active.place, active.get("quest", "")]
 
 
 func _active_target() -> Dictionary:
