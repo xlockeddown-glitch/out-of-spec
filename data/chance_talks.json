@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 1054. Short talks with the people who are down there on some days (ChanceTalk): who it is, the cells they stand on (the belt: x and z in meters) and what they say. A talk is heard once it is answered; the next one comes on another day. Every fact here is true of the place. Answers end without a period.",
+  "_note": "Slice 1054. Short talks with the people who are down there on some days (ChanceTalk): who it is, the cells they stand on (the belt: x and z in meters) and what they say. A talk is heard once it is answered; the next one comes on another day. Every fact here is true of the place. An answer that is a question ends with a question mark, any other has no mark. What a player can change (a lever, a locker, a bridge, a stone taken today) is never said to be one way or the other.",
   "words": {
     "away": "{name} isn't here today.",
     "far": "Walk a little closer to {name}."
@@ -20,8 +20,8 @@
             "Half my class thinks all rocks are red, so I'm collecting some that aren't."
           ],
           "say": [
-            "What have you found so far",
-            "Are you allowed down here"
+            "What have you found so far?",
+            "Are you allowed down here?"
           ],
           "reply": [
             "Plenty of plain gray stone. You don't even need a pickaxe for it. You can pull it out of the wall with your hands.",
@@ -31,12 +31,12 @@
         {
           "id": "cores",
           "lines": [
-            "The crew that dug this mine left pieces of their drill cores all over the floor.",
+            "The crew that dug this mine left some broken drill cores behind.",
             "Each core was one long stick of rock, and the stripes still line up if you put the pieces back in order."
           ],
           "say": [
-            "Could I try that",
-            "Why did they drill them"
+            "Could I try that?",
+            "Why did they drill them?"
           ],
           "reply": [
             "Please do! Turn each piece until the stripes run straight through to the next one. I seem to find different ones every day.",
@@ -46,14 +46,14 @@
         {
           "id": "lever",
           "lines": [
-            "I pulled that lever by the wall, and I heard a door open somewhere further in.",
-            "I had a quick look. There's a locker back there. I left it alone, because it isn't mine."
+            "There's a lever by the wall that opens a door further in.",
+            "I haven't touched it, because it isn't mine."
           ],
           "say": [
-            "I'll go and look inside"
+            "I'll go and have a look"
           ],
           "reply": [
-            "Good idea. It's your mine, after all. If there's a nice rock in it, I'd love to see it."
+            "Good idea. It's your mine, after all. If you ever find a nice rock down here, I'd love to see it."
           ]
         },
         {
@@ -63,8 +63,8 @@
             "She walked past me last week as though she worked here."
           ],
           "say": [
-            "Where does she come from",
-            "Did you say hello"
+            "Where does she come from?",
+            "Did you say hello?"
           ],
           "reply": [
             "I have no idea. I asked around, and nobody is missing one.",
@@ -88,8 +88,8 @@
             "Lava ran through this tunnel once, like water through a pipe. Then it drained away and left the pipe behind."
           ],
           "say": [
-            "Is there any lava left",
-            "Would your class like it here"
+            "Is there any lava left?",
+            "Would your class like it here?"
           ],
           "reply": [
             "Not in here, but something below us is still hot. There's a pool in these tunnels that never cools down, and people fish in it.",
@@ -103,8 +103,8 @@
             "If you listen to how long each echo takes, you can work out where the ledges are inside."
           ],
           "say": [
-            "What did you shout",
-            "How does that work"
+            "What did you shout?",
+            "How does that work?"
           ],
           "reply": [
             "\"Good morning, class!\" It was nice to get an answer for once.",
@@ -118,7 +118,7 @@
             "I sat down next to them to label my rocks, and I fell asleep as well."
           ],
           "say": [
-            "Did they wake you up"
+            "Did they wake you up?"
           ],
           "reply": [
             "One of them did. It was eating my labels."
@@ -127,12 +127,12 @@
         {
           "id": "glass",
           "lines": [
-            "Do you see the black stone that shines? That's obsidian.",
+            "Have you seen the black stone that shines? That's obsidian.",
             "A volcano made it, but it's really a kind of glass. My little hammer just bounces off it."
           ],
           "say": [
-            "What would I need for it",
-            "Is it sharp"
+            "What would I need for it?",
+            "Is it sharp?"
           ],
           "reply": [
             "A crystal pickaxe, and a lot of practice. The round lumps of basalt are much easier. Those come out by hand.",
@@ -156,8 +156,8 @@
             "There are three places in these vents where you can fill up again. I know, because I've needed all of them."
           ],
           "say": [
-            "Should we go back up",
-            "Is it worth the walk"
+            "Should we go back up?",
+            "Is it worth the walk?"
           ],
           "reply": [
             "Not yet. Fill up at every one you pass, even if you don't think you need it, and you'll be fine.",
@@ -171,8 +171,8 @@
             "It's called pumice. It was full of gas when it cooled, so now it's mostly little holes."
           ],
           "say": [
-            "Is it hard to dig out",
-            "Does it float"
+            "Is it hard to dig out?",
+            "Does it float?"
           ],
           "reply": [
             "Not at all. It comes loose by hand. I've got six pieces in my bag, and I can't feel any of them.",
@@ -186,8 +186,8 @@
             "I said it was so the mountain could breathe out. Now she's written a poem about it."
           ],
           "say": [
-            "Is that how it works",
-            "Is the poem any good"
+            "Is that how it works?",
+            "Is the poem any good?"
           ],
           "reply": [
             "It's close enough. Hot gas came up through here for a very long time, and it left the yellow sulfur behind.",
@@ -210,8 +210,8 @@
             "I'm filling a few bottles for the lab. We test the water every week to see if anything has changed."
           ],
           "say": [
-            "Has anything changed",
-            "Can you drink it"
+            "Has anything changed?",
+            "Can you drink it?"
           ],
           "reply": [
             "Not once in two years. That's good news, but it makes for a very short report.",
@@ -225,7 +225,7 @@
             "I sifted one last week. I only wanted a small sample, and I was still sitting there an hour later."
           ],
           "say": [
-            "Did you find anything"
+            "Did you find anything?"
           ],
           "reply": [
             "A few pretty things, and a lot of mud up my sleeves. You should try one while they're still wet."
@@ -239,7 +239,7 @@
           ],
           "say": [
             "I'd like to catch her",
-            "Has she ever bitten you"
+            "Has she ever bitten you?"
           ],
           "reply": [
             "You'll need years of practice for that one. I'd start with the loaches. They're small, and they're not very clever.",
@@ -253,8 +253,8 @@
             "I tried to knit in time with it once, and I ended up with a very strange sleeve."
           ],
           "say": [
-            "Is the roof safe",
-            "Where does the pale stone come from"
+            "Is the roof safe?",
+            "Where does the pale stone come from?"
           ],
           "reply": [
             "It's fine. The water only comes through a drop at a time.",
@@ -277,8 +277,8 @@
             "I only stay down here for a few minutes at a time. When I can't feel my fingers, I go up and get warm."
           ],
           "say": [
-            "What if you stay too long",
-            "Do you want my gloves"
+            "What if you stay too long?",
+            "Do you want my gloves?"
           ],
           "reply": [
             "Then they send you back up, whether you're finished or not. It's happened to me twice, and I had one bottle left both times.",
@@ -288,11 +288,11 @@
         {
           "id": "heater",
           "lines": [
-            "One of the doors in here freezes shut. I pushed on it for ten minutes before I had a better idea.",
-            "There's a heater standing around further in. Carry it over to the door, and the ice lets go."
+            "A door can freeze shut down here. I once pushed on one for ten minutes before I had a better idea.",
+            "If you carry a heater over to it and wait a little, the ice lets go."
           ],
           "say": [
-            "Is it heavy"
+            "Is it heavy?"
           ],
           "reply": [
             "Not too bad. I walked very slowly with it, because it was the only warm thing in the whole cave."
@@ -305,8 +305,8 @@
             "Somebody put up two mirrors in front of it, and you can turn them both."
           ],
           "say": [
-            "What are the mirrors for",
-            "Did you take a picture"
+            "What are the mirrors for?",
+            "Did you take a picture?"
           ],
           "reply": [
             "They send the light around the corner to a door. When the light hits the right spot beside it, the door opens.",
@@ -320,8 +320,8 @@
             "If you go slowly, you can peel one off in a single piece. I can't walk past them any more."
           ],
           "say": [
-            "What do you do with it",
-            "Is that part of your job"
+            "What do you do with it?",
+            "Is that part of your job?"
           ],
           "reply": [
             "I put it in a bottle and write \"frost\" on the label. Then it melts, and I have to write \"water\" instead.",
@@ -342,11 +342,11 @@
           "id": "snow",
           "lines": [
             "Can you believe this hut used to stand on top of the snow?",
-            "Nobody dug it in. It just kept snowing, and nobody was here to shovel."
+            "It kept snowing for years, and nobody was here to shovel."
           ],
           "say": [
-            "Does that worry you",
-            "Where did the crew go"
+            "Does that worry you?",
+            "Where did the crew go?"
           ],
           "reply": [
             "A little. I shake the snow off the hatch every time I come in, and I do it again when I leave.",
@@ -360,7 +360,7 @@
             "They all did. I've looked everywhere, and there isn't a single mug left in this hut."
           ],
           "say": [
-            "Did you bring one",
+            "Did you bring one?",
             "I could bring you one"
           ],
           "reply": [
@@ -375,8 +375,8 @@
             "It gets warmer the deeper you go. I always thought it would be the other way around."
           ],
           "say": [
-            "Why is it warmer down there",
-            "Do they all work"
+            "Why is it warmer down there?",
+            "Do they all work?"
           ],
           "reply": [
             "The planet is still a bit warm inside, and the ice keeps that heat in like a blanket.",
@@ -390,8 +390,8 @@
             "The ice at the bottom fell before there was anybody around to see it."
           ],
           "say": [
-            "Have you ever tasted it",
-            "Is that what you collect"
+            "Have you ever tasted it?",
+            "Is that what you collect?"
           ],
           "reply": [
             "Just once. It tasted of dust, and my tongue got stuck.",
@@ -412,11 +412,11 @@
           "id": "walk",
           "lines": [
             "Don't mind me, I'm only out for a walk.",
-            "My cabin is four steps long, and this canyon goes on for four thousand kilometers. I had to come and see it."
+            "This canyon goes on for four thousand kilometers. I had to come and see it for myself."
           ],
           "say": [
-            "How far have you walked",
-            "What do you fly"
+            "How far have you walked?",
+            "What do you fly?"
           ],
           "reply": [
             "About four hundred meters. Then I found a nice place to stand.",
@@ -426,42 +426,42 @@
         {
           "id": "winch",
           "lines": [
-            "Have you tried that winch over there? It pulls a bridge across the gap.",
-            "It's stiff. I had to put my mug down and use both hands."
+            "Have you tried that winch over there? It's for the bridge across the gap.",
+            "It takes both hands, and I don't like to put my coffee down."
           ],
           "say": [
-            "What's on the other side",
-            "Did you go across"
+            "What's on the other side?",
+            "Would you go across?"
           ],
           "reply": [
-            "A ladder you can let down, so you can climb to the ledges above us. I saw a few lockers on the way.",
-            "I did, and then I remembered that my coffee was still over here."
+            "There's a ladder for climbing up to the ledges above us. You let it down from the bottom.",
+            "Not with a full mug. I'll think about it again when it's empty."
           ]
         },
         {
           "id": "slip",
           "lines": [
-            "Watch your feet when you're up on the ledges. I slipped off one this morning.",
+            "Watch your feet around here. I slipped on some loose stones this morning.",
             "I landed sitting down, and the only thing I lost was my coffee."
           ],
           "say": [
-            "Are you all right",
+            "Are you all right?",
             "You should be careful"
           ],
           "reply": [
-            "I'm fine, thank you. You end up back on solid ground, and then you have to climb up again.",
+            "I'm fine, thank you. Be careful on the ledges, though. If you slip off one, you end up back down here and have to climb up again.",
             "You sound just like my daughter. She's right as well."
           ]
         },
         {
           "id": "berries",
           "lines": [
-            "Do you see those little round stones? People call them blueberries.",
+            "Have you seen the little round stones around here? People call them blueberries.",
             "I picked a whole pocketful before somebody told me they aren't fruit."
           ],
           "say": [
-            "What are they really",
-            "Did you eat one"
+            "What are they really?",
+            "Did you eat one?"
           ],
           "reply": [
             "Hematite. That's iron, more or less. They come loose by hand, so they're easy to pick, at least.",
@@ -483,8 +483,8 @@
             "They told me it would take an hour. That was yesterday."
           ],
           "say": [
-            "What are you waiting for",
-            "Want some company"
+            "What are you waiting for?",
+            "Would you like some company?"
           ],
           "reply": [
             "Forty crates of rock. Somebody has a claim out there, and they've been very busy.",
@@ -498,8 +498,8 @@
             "I've been at it all morning. I was sure it was the big one."
           ],
           "say": [
-            "How do you find it",
-            "Can't you just tell me"
+            "How do you find it?",
+            "Can't you just tell me?"
           ],
           "reply": [
             "Put a few on each side and see which way the scale tips. If it stays level, the fake is one you left out.",
@@ -509,12 +509,12 @@
         {
           "id": "lumps",
           "lines": [
-            "Do you see those dusty lumps floating by? I used to think they were all trash.",
+            "Have you seen the dusty lumps that float by out there? I used to think they were all trash.",
             "Then I cracked one open, and there was a rubber duck inside."
           ],
           "say": [
-            "Where did it come from",
-            "Can I take one"
+            "Where did it come from?",
+            "Can I take one?"
           ],
           "reply": [
             "Nobody knows. It sits next to my seat now, and it's very good company.",
@@ -529,7 +529,7 @@
           ],
           "say": [
             "That's kind of you",
-            "Who is it from"
+            "Who is it from?"
           ],
           "reply": [
             "Somebody took the time to write it. I can carry one more envelope.",

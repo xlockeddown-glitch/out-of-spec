@@ -10,6 +10,8 @@ const TextSize: GDScript = preload("res://tests/test_text_size.gd")
 const State: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const BELT: String = ChanceTalk.BELT
+## How every question the player can ask begins.
+const ASKING: Array[String] = ["What", "What's", "Are", "Could", "Why", "Where", "Did", "Is", "Would", "How", "Should", "Does", "Has", "Can", "Can't", "Do", "Have", "Who"]
 const CAVES: Array[String] = ["mine_crawl", "lava_crawl", "aquifer_crawl", "ice_crawl", "valles_crawl", "olympus_crawl", "polar_crawl"]
 
 var _net: Net = Net.new()
@@ -227,6 +229,7 @@ func test_the_page_on_a_phone_and_with_a_controller() -> String:
 	var size := root.size
 	root.size = Vector2i(844, 390)
 	var problem: String = await PanelPad.new()._on_a_farm(func(holder: Node) -> String:
+		await (Engine.get_main_loop() as SceneTree).process_frame  # Walkers of the test before this one are forgotten first.
 		for place: String in _places():
 			var fault := await _page_fault(holder, place)
 			if fault != "":
@@ -288,6 +291,81 @@ func _page_fault(holder: Node, place: String) -> String:
 					problem = "No answer to %s." % talk.say[pick]
 		page.close()
 		await tree.process_frame
+	CoopWalkers.in_area = in_area
+	return problem
+
+
+## At 06:00 they go home: the page closes by itself, but what was asked before that is still answered.
+func test_the_page_closes_when_they_go_home() -> String:
+	return await PanelPad.new()._on_a_farm(func(holder: Node) -> String:
+		await (Engine.get_main_loop() as SceneTree).process_frame  # Walkers of the test before this one are forgotten first.
+		for guest: bool in [false, true]:
+			for place: String in ["mine_crawl", BELT]:
+				for stays: bool in [false, true]:
+					var fault := await _new_day_fault(holder, place, guest, stays)
+					if fault != "":
+						return "%s, guest %s, stays %s: %s" % [place, guest, stays, fault]
+		return "")
+
+
+func _new_day_fault(holder: Node, place: String, guest: bool, stays: bool) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var me := GameState.local_player_id
+	var in_area := CoopWalkers.in_area
+	var remote := FarmCommands.remote
+	var world_seed := GameState.world_seed
+	var day := 5
+	while ChanceTalk.at_place(world_seed, day, place).is_empty() or (ChanceTalk.at_place(world_seed, day + 1, place) == ChanceTalk.at_place(world_seed, day, place)) != stays \
+			or (not stays and not ChanceTalk.at_place(world_seed, day + 1, place).is_empty()):
+		day += 1
+	var row := ChanceTalk.at_place(world_seed, day, place)
+	GameState.npc_bonds.clear()
+	GameState._talked_on.clear()
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+	CoopWalkers.in_area = {}
+	GameState.player_places[me] = [BELT if place == BELT else WalkArea.get_area(place).hub_place, 0]
+	if place != BELT:
+		CoopWalkers.in_area[me] = {"area": place, "pose": [row.at.x, row.at.y, row.at.z, 0.0, 0.0]}
+	# The host's answer to a guest comes when `slow` says so.
+	var slow := {"yes": false, "asked": false}
+	if guest:
+		FarmCommands.remote = func(action: StringName, _args: Array) -> Variant:
+			if action == &"npc_conversation":
+				return false
+			if action == &"talk_to_npc":
+				GameState._talked_on.get_or_add(me, {})[row.who] = GameClock.get_day_index()
+			slow.asked = action == &"npc_choose"
+			while slow.yes:
+				await tree.process_frame
+			return ""
+	FarmCommands.guest = guest
+	ConversationUI.open_for(holder, row.who)
+	var page := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+	for i: int in 4:
+		await tree.process_frame
+	var talk := ChanceTalk.topic(GameState, row.who, me)
+	var problem := ""
+	if not is_instance_valid(page) or not _says(page, ChanceTalk.title(place)) or _button(page, talk.say[0]) == null:
+		problem = "The page did not stay open during the day."
+	elif guest:
+		slow.yes = true
+		_button(page, talk.say[0]).pressed.emit()
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(day + 1, 6.1)
+	for i: int in 3:
+		await tree.process_frame
+	if problem == "" and guest:
+		if not slow.asked or not is_instance_valid(page) or not _says(page, ChanceTalk.title(place)) or not _says(page, talk.lines[0]):
+			problem = "The page moved on before the answer came."
+		slow.yes = false
+		for i: int in 4:
+			await tree.process_frame
+	if problem == "" and (is_instance_valid(page) and not page.is_queued_for_deletion()) != stays:
+		problem = "The page closed although they are still there." if stays else "The page is still open."
+	if is_instance_valid(page):
+		page.close()
+		await tree.process_frame
+	FarmCommands.guest = false
+	FarmCommands.remote = remote
 	CoopWalkers.in_area = in_area
 	return problem
 
@@ -448,8 +526,10 @@ func test_the_words() -> String:
 					return "%s repeats %s." % [at, known[text]]
 				known[text] = at
 			for text: String in talk.say:
-				if text.right(1) in [".", "?", "!"]:
+				if text.right(1) in [".", "!"]:
 					return "%s: %s ends with a mark." % [at, text]
+				if (text.get_slice(" ", 0) in ASKING) != text.ends_with("?"):
+					return "%s: %s is a question without its mark, or the other way around." % [at, text]
 			for text: String in talk.lines + talk.reply:
 				if text.rstrip("\"").right(1) not in [".", "?", "!"]:
 					return "%s: %s has no end." % [at, text]

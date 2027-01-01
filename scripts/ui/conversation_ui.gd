@@ -354,6 +354,9 @@ func _process(delta: float) -> void:
 		_refresh()
 	elif _picking_show and not _busy and GameState.npc_reach_problem(npc_id, GameState.local_player_id) != "":
 		close()
+	elif npc_id in ChanceTalk.PEOPLE and GameState.npc_reach_problem(npc_id, GameState.local_player_id) != "":
+		if not _busy:  # They went home at 06:00. What was asked before that is still answered.
+			close()
 	elif GameClock.get_day_index() != _drawn_day or (not _busy and GameState.talked_today(npc_id, GameState.local_player_id) != _drawn_hello):
 		_refresh()
 

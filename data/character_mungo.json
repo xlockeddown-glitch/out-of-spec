@@ -96,7 +96,7 @@
   "choices": [
     {
       "id": "ask_day",
-      "text": "Keeping busy?",
+      "text": "Have you been busy?",
       "replies": {
         "steady": "Not at all. I'm early, so I've got nothing to do until somebody else is finished."
       },
