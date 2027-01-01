@@ -97,6 +97,9 @@ func test_two_at_once_and_a_late_guest() -> String:
 				Rules.play(farm, 7)
 			elif step[2] == "":
 				farm.chet_notch()
+			_host_sync.send_farm()
+			if not _both(func() -> bool: return [one, two].all(func(end: Node) -> bool: return end.commands.state.chet_state == farm.chet_state)):
+				return "A guest fell behind before %s." % [step]
 			var before: float = GameClock.elapsed_days
 			var a: Array = _request(one, step[0], step[1])
 			var b: Array = _request(two, step[0], step[1])

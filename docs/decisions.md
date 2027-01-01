@@ -123,7 +123,6 @@ The main story's five chapters each get one drawn picture: `assets/ui/chapters/a
 - **Stale-state guard.** `well_push` and `well_reset` carry what the screen showed, `[valve, pipes, depth]`. A push also carries whether a crewed section was under way, so a finish pressed as the other hand leaves never drills alone, and `well_listen` carries whether both hands were on the rig, so a free feel never turns into a paid listen. If the host's well differs, the job is refused (`moved_on`) and spends no time. The argument is optional when the rules are called directly.
 - **Reuse.** `GaugeRules` and `PressureDial` know nothing of the well, so slice 389 (river pump and pipes) can use them as they are. Slice 385 (pump, tank, selling) may read a done `well_state` and its `hours`. The two-player split (one drills, one works the valve) is a later slice.
 
-
 ## 2026-12-20: Slice 381: The Marmalade Patch, rules, world and screen
 
 - **What's in it.** Roz Tandy at her claim in the Badlands, about 119 m out on 229°. She phones on day 4. Something Orange: meet her, scoop a sample, read the empty and full hook, then pick the wax weight (tin minus empty; a wrong pick gives a hint and costs nothing). Two Lines and a Stake: shoot two bearings from a stopped rover with V, walk to where they cross and plant. Rules in `scripts/quest/claim_case.gd`, text in `data/claim_case.json`. Part B adds the scene, board and V key.
@@ -137,7 +136,6 @@ The main story's five chapters each get one drawn picture: `assets/ui/chapters/a
 - **Why it missed.** Planted off: the crossing itself was good enough, or the stake is further from the crossing than the crossing is from the seam. Too shallow: the same bearing errors at a square crossing would have passed. Otherwise it's the encoder. Only the first cause that holds is told, so a stake planted far off bad lines can need two fixes.
 - **V near the claim.** From weighing until the good stake, V from a stopped rover within 32 m of the claim shoots a claim line, not an ore survey. The prompt says which. After the good stake it surveys ore there again.
 - **Wax.** Nothing says or hints that it's fuel (Ryan hasn't confirmed it).
-
 
 ## 2026-12-20: Slice 382: tank substrates
 
@@ -182,7 +180,6 @@ The main story's five chapters each get one drawn picture: `assets/ui/chapters/a
 - **Fair warning.** [PLACEHOLDER] At 1.5 L remaining (about 375 m at base range) the engine coughs. If the gauge reads higher, the tractor quotes it. At a displayed zero with fuel left, the engine keeps going and gets one dry line. The host remembers each clue per tank until refuelling and shares it through the phone. A pour suggests the dipstick only when the gauge is out of tolerance and its movement or promised space disagrees with the can. No clue gives away the actual liters. A pour does report what left the can: if fuel is left over, the tank is at the brim, which anyone can see, and calibrating still needs a fresh dip.
 - **Slice 375** adds a farm pump and fuel growing with temperature.
 
-
 ## 2026-12-08: Test runner subsets (slice 238)
 
 - `tests/run_tests.gd` takes `-- --only=<pattern>[,...]` (substring of a test file name, or a glob on the whole name). With no argument it runs everything, as before.
@@ -198,13 +195,11 @@ The main story's five chapters each get one drawn picture: `assets/ui/chapters/a
 - **Tests:** Added re-entry, bad-air re-entry, zone-swap order (old zone exit must not wipe the new zone's dim; the dim is owner-tagged on the lights), toggle-while-detached, settings-bus connect/disconnect, `GameSettings` persistence, live toggle and pause-menu resync tests in [tests/test_mine_ambience.gd](../tests/test_mine_ambience.gd), [tests/test_aquifer_ambience.gd](../tests/test_aquifer_ambience.gd) and [tests/test_ui_restyle_2.gd](../tests/test_ui_restyle_2.gd). `tests/run_tests.gd` points `GameSettings.path` at a throwaway file (cleared at start) so no suite touches the real `user://settings.cfg`.
 - **Single source:** `GameSettings` is the only source of `reduced_effects`; `MineAmbience.apply()` has no override parameter and both ambiences re-read it on every tree entry.
 
-
 ## 2026-12-06 — Disarm next_residual_scale on calibrate() refusal (slice 194)
 
 - Fixed the slice 168 gap in `GameState.calibrate()` ([scripts/autoload/GameState.gd](../scripts/autoload/GameState.gd)): `next_operator_scale` and `next_score` are already taken at function entry, and `next_residual_scale` is taken back there for a robot or the manager, but a refused calibration (the only return between entry and the zeroing, which consumes the factor itself) left a player's armed Set the Zero factor in place. The refusal branch now resets `sensor.next_residual_scale` to `1.0`, so direct `calibrate()` callers match `FarmCommands.execute()`. An unknown instrument returns before anything is armed.
 - Tests in [tests/test_bench_scores.gd](../tests/test_bench_scores.gd): `test_refused_and_failed_calibration_with_score_armed` now asserts `next_residual_scale == 1.0` after a refusal (the manual `MinigameScore.disarm()` workaround is gone); `test_guest_refusal_disarms_residual_scale` covers a second player's refusal on `calibrate()` (fails without the fix), a standard-less and a robot calibration after arming (as written in slice 194 these two only showed the factor was gone afterwards, which `zero()` does by itself; slice 229 made the robot one compare as-left values), and `FarmCommands.execute()` as a regression guard (it already disarmed). The guest client never arms locally: arming happens only in the host's `execute()`. The test pins its own `GameState` instance's world seed; the shared `_run()` is unchanged.
 - `CoopSession.PROTOCOL` and save format are unchanged.
-
 
 ## 2026-12-06 (feat/camps-mine-polar) — Colony Mine and Polar Caps camps (slice 189)
 
@@ -242,7 +237,6 @@ The main story's five chapters each get one drawn picture: `assets/ui/chapters/a
 - **Protocol:** `CoopSession.PROTOCOL` stays `98` (no new command or synced field; `found_blocks` is already saved and synced).
 - **Tests:** added [tests/test_gauge_cache.gd](../tests/test_gauge_cache.gd) covering `cache_cell` gap-filling and full-set `null`, Mine case gap vs fallback, Aquifer deep case block + pay + wet-pack combination, determinism, guest host-only guard, and `PROTOCOL == 98`.
 
-
 ## 2026-12-06 (feat/mine-finds) — Colony Mine lost gear and robot parts (slice 186)
 
 - Added `"lost_gear"` and `"robot_parts"` finds to the Abandoned Colony Mine in [scripts/world/mine_depth.gd](../scripts/world/mine_depth.gd), matching `data/zones.json` (except `"gauge_blocks"`, which remains a later slice).
@@ -251,7 +245,6 @@ The main story's five chapters each get one drawn picture: `assets/ui/chapters/a
 - **Protocol & pins:** bumped `CoopSession.PROTOCOL` `97 -> 98` (host and guest on different versions would derive different find kinds from the same hash); every PROTOCOL pin and history list in the tests moved with it (about 70 files). The depth-1 layout hash pins in `tests/test_mine_deep.gd` (`test_depth_one_is_as_it_was`) and `tests/test_mine_hub.gd` (`test_mine_depth_one_layout_hash`) were not recomputed: both fold `lost_gear`/`robot_parts` back to `scrap` before hashing, so they keep guarding cells, rooms and the rest, and `tests/test_mine_finds.gd` pins the gear draw itself with literal (seed, depth, day -> kinds) rows and a share bound (about a quarter of scrap slots each).
 - **Readers of find kinds:** `GameState.take_find` pays through `MineDepth.reward`/`REWARDS`/`CREDITS_PER_LEVEL` and `MineDepth.NAMES` (all given entries) and counts `find:colony_mine:<kind>`; no quest or counter in `data/` is keyed on `find:colony_mine:scrap`, so gear needs no quest change and simply counts under its own kinds (scrap finds are rarer by about half at depth 2+, a quarter at depth 1, which no quest sees). `ZoneDepthProps._draw_find` would have drawn both kinds as the shared plinth labelled with the raw id, so `ColonyMine._build_gear()` gives each a primitive pile and its `MineDepth.NAMES` label, zero colliders; `ZoneData.FINDS` and `data/zones.json` already list both words. The tag range `GEAR_TAG..GEAR_TAG + find_count() - 1` (430-436) is guarded by `GEAR_TAG_LIMIT = 440` in a test; no other draw sits in 430-439.
 - **Tests:** added [tests/test_mine_finds.gd](../tests/test_mine_finds.gd) (draw, pins, share, depth 1/2/4 payouts and reward text) and a scene look test in `tests/test_mine_look.gd`; the `_gear_as_scrap` helper in `test_mine_deep` now works on a deep copy.
-
 
 ## 2026-12-06 (feat/mine-old-charges) — Colony Mine old charges hazard (slice 185)
 
@@ -291,7 +284,6 @@ The main story's five chapters each get one drawn picture: `assets/ui/chapters/a
 - `test_save_round_trip_at_every_zones_max_depth` discovers zones from `ZoneData.ids()` + `ZoneDepth.max_depth_of(zone) > 0`: `lava_tubes` (6), `flooded_aquifer` (6), `colony_mine` (6), `ice_caves` (4), `valles_marineris` (2), `olympus_caves` (2), `polar_caps` (3), `asteroid_belt` (6), and `outer_moons` (6). Each is entered through `change_depth`/`report_place`/`change_belt_depth` to max depth (zone extras such as `pump_owned`, `pools_drained`, `rooms_shored`, `_debris_judged` and the shuttle trip are set directly) with its per-depth saved state (`finds_taken`, `lifts_repaired`, `deepest_depth`, `zones_unlocked`, `action_counts`, `pools_drained`/`valves_shut`/`packs_wet`/`pump_owned`, `rooms_shored`/`mine_props`/`mine_gate_open`, `olympus_markers`, `belt_finds_taken`/`_debris_judged`, `moon_finds_taken` (`cold_since`/`dose_state` are compared but empty in this scenario), `shuttle_trips`) and snapshotted (deep copy) before saving, then round-tripped via `farm_to_dict()` -> `var_to_bytes`/`bytes_to_var` (SaveGame's format) -> `farm_dict_problem() == ""` -> `put_farm()`. The player's place is not saved: load puts the player at the farm hub, depth 0 (asserted exactly).
 - `test_save_round_trip_for_phobos_and_deimos_deep_decks` covers `phobos` (`PhobosDepth.MAX_DEPTH = 1`, `phobos_finds_taken`) and `deimos` (`DeimosDepth.MAX_DEPTH = 1`, `deimos_crates_opened`), which are not in `ZoneDepth.max_depth_of()` (returns 0; deck presence `_on_phobos_deck`/`_on_deimos_deck` is transient and is asserted set before the save; the player stays at depth 0 on those decks). The debris pass index is one that `prune_judged` keeps (checked on the inner `HOST -> depth` entry before and after load), not a real `passes_between` result: this is a schema test. Pre-save checks also require each compared must-field to exist, be non-empty and differ from a fresh state.
 - Both test methods were run headless on 2026-12-06 and pass.
-
 
 ## 2026-12-05 — Aquifer drips and water sound (slice 174)
 
@@ -432,7 +424,6 @@ The main story's five chapters each get one drawn picture: `assets/ui/chapters/a
 - For Ryan: reward lines ("Reward: 100 credits", "OIRM counts ... lab XP") show once while paid to each owner, so they under-report the total.
 - If per-player phone display lands (the open question below), the key must become (recipient, line), or a second owner's copy is dropped.
 - The existing 1925 open question for Ryan ("should personal lines be shown only to their player?") stays open.
-
 
 ## 2026-12-05 — Polar Caps depths 2-3 (slice 121)
 
@@ -2074,7 +2065,6 @@ Agent's notes (flagged for Ryan, not his words):
 - Not built: the Instrumentation tier gates (levels 1, 3 and 6). Level 3 needs 150 XP, and the few standards a farm can buy before Tier 2 give 15 each, so the gate could hold a farm back for a long time. Robotics waits for robots.
 - K opens the skills view, on the farm and in the dome [PLACEHOLDER key].
 
-
 ## 2026-11-23: Robots, first slice: build and commissioning
 
 ### Ryan chose
@@ -2970,7 +2960,6 @@ Built from Ryan's decision of 2026-11-26: a QUESTS view opened by a key, the sam
 5. A quest the game closed without pay (its offer went stale) is hidden. Or should it show as closed?
 6. The DONE list will grow. Scroll it, or show only the last few?
 
-
 ## 2026-11-26: One-use rewards and keepsakes (build order step 10 of `docs/design/quests_levels_story.md`)
 
 Ryan's answers: a one-use reward is spent on its own on the next action it is for, with a phone line saying so; the two are Bram's 10 % discount on the next standard (P1) and a free refit of one lab area (L4); a keepsake shelf in the dome shows the keepsakes held, and the QUESTS page lists them.
@@ -3806,7 +3795,6 @@ The open quests on the QUESTS view are the four headed lists of `quests_levels_s
 - **No save, data or network change.** `SaveGame.VERSION` and `CoopSession.PROTOCOL` stay as they are.
 - **Tests:** `tests/test_quest_log.gd` (section order, empty sections omitted, daily under TODAY, personal under PERSONAL, pin interplay, guest builds the same); `tests/test_quest_log_pin.gd` (heading count with a pin).
 
-
 ## 2026-12-04: Story leftovers, Kestrel's first flare night and AUD-1T's gauge (slice 65)
 
 - **First flare night.** `GameState._note_flare_start` (host only, guests follow the clock) counts `flare_night` for the host on every flare start and posts "The link drops and the sky goes green." on the first one the farm experiences (no `flare_night` count yet, so a sleep or a save past `flares/first_day` still gets it; guests count nothing and read the synced counts), folded into the one flare notice line. Quest `first_flare_night` (Kestrel, farm, `band` Provisional) offers on `flare_night` >= 1 (the next morning), and a purchase from Kestrel counts under its own source id `flare_night:buy` (`buy_from_kestrel`); the step is `ever`, so a first-night purchase counts. Reward: 1 quest point, 50 lab XP [PLACEHOLDER]. The design's "buy anything or decline" is the buy only: no honest check exists for declining.
@@ -4345,6 +4333,7 @@ Between level 10 and level 30 most skills gave nothing new. Eight skills whose r
 - **Levels 10, 30, 60 and 99 give what they gave.** A saved player over level 20 has the step at once: it is worked out from the level, and nothing new is saved.
 - **Rewards counted in whole things have no step here**, such as extra lamp strings and the extra weight set.
 - The numbers are placeholders in `data/skills.json`.
+
 ## 2027-01-01 - Bigger jobs for a big lab (slice 1148)
 
 A large lab had six Accredited jobs among 23 others, so most mornings its big areas had nothing to do. Now there are fourteen, and one offer in three is Accredited.
@@ -4355,6 +4344,7 @@ A large lab had six Accredited jobs among 23 others, so most mornings its big ar
 - **Nobody sells the rubidium reference.** One is in the last cache of the Olympus Mons vents, and the phone and the offer say so while the lab has none.
 - **One offer in three** (`accredited_one_in` in `data/economy.json`) counts from the day the large lab stands. The Accredited jobs take turns among themselves. They don't take the first place, which a new customer may need, or the last, which a recovery job may need.
 - A small or medium lab has the board in the old order. All numbers are placeholders.
+
 ## 2027-01-01 - The newest open story quest leads the player (slice 1142)
 
 From day 5 the phone named no quest step and showed no arrow unless the player pinned a quest. Now something leads on every day, in this order: an errand, a place picked on the map, a chosen WHAT NOW? idea, the pinned quest, the opening quests and the Long Recal, the newest open story quest, and then the first days' top idea. This replaces the last part of the slice 1070 entry ("from day 5 it works as before").
@@ -4371,3 +4361,13 @@ From day 5 the phone named no quest step and showed no arrow unless the player p
 - When no quest leads, the top WHAT NOW? idea now stands in through day 40 of the farm instead of day 4 (`idea_days` in `data/quest_places.json`) [PLACEHOLDER]. A new guest on an older farm still gets it in their own first days. `early_days` stays 4: it is how long anyone's first days are (`FirstDays`), with their sheet and quiet mornings. "Show the way" off hides the idea. The lab line stays, because it reports progress and points nowhere.
 - The ideas are still worked out at most once a second, and no longer while a quest or anything else leads.
 - Nothing new is saved or sent. A guest and an older save get both.
+
+## 2027-01-01 - The same for the chapter quests and shared work (slice 1161)
+
+The chapter quests, the pumps, the well, the marmalade table and the turning pieces in the caves are not side quests, so the guard of slice 1160 does not cover them. Most already refuse a second press by themselves. Those that did not (they judged it in the next stage, worked the same half hour twice, turned a valve on, or replaced a new bed) are listed in `LatePress.TAKES`. A guest's press on one of them carries a short key made from its synced farm, and the host refuses it when its own farm gives another key.
+
+- **A new shared press** that is judged, costs something, or turns something on goes into `LatePress.TAKES` if a second one is not already refused, with what it depends on in `key()`. Work that adds to an `hours` count needs no key of its own.
+- **Left alone:** presses that are free and only add one more reading or move a mark (both players may listen to one row of Nana's, until one more could send her off), a player's own signature, and a second calibration at the bench, which is a real calibration again.
+- **Accepted:** the same wrong answer to Chet from both players costs its quarter of an hour twice. It changes nothing that is saved, so the key can't tell the two apart, and it is not worth a new saved field.
+- **Not in a key:** a number that moves by itself, like the dial of the barrel while the pump runs. A guest sees it a second late, so an honest press would be refused.
+- `tests/late_walk.gd` plays a story with the other player always one page behind. A new chapter quest gets a walk in `tests/test_late_press_chapters.gd`.

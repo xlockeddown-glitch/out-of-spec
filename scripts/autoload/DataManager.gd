@@ -90,6 +90,7 @@ const DATA_FILES: Dictionary = {
 	&"elevator": "res://data/elevator.json",
 	&"umbra": "res://data/umbra.json",  # Slice 560
 	&"side_quests": "res://data/side_quests.json",
+	&"late_press": "res://data/late_press.json",
 	&"old_standards": "res://data/old_standards.json",
 	&"line": "res://data/line.json",
 	&"marmalade_run": "res://data/marmalade_run.json",
