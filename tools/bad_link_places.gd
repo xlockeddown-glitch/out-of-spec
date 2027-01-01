@@ -4,7 +4,7 @@ extends "res://tools/bad_link_scenes.gd"
 
 const OPEN_DAY: float = 75.4
 ## Spots that lead out of the place. The scenes use the doors themselves.
-const WAYS_OUT: String = "(?i)hatch|ladder|go home|go back|go out|way out|outside|leave|shuttle|elevator|recovery flight|down the|stairs|^to the |^back to|^up to "
+const WAYS_OUT: String = "(?i)hatch|ladder|go home|go back|go out|way out|outside|leave|shuttle|elevator|recovery flight|down the|stairs|turn in for the night|press e\\.$"
 ## Buttons that shut a page, or that end the game.
 const SHUTS: String = "(?i)^(close|done|back|leave|cancel|not now|stop|ok|×|x|quit.*|save.*)( \\(.*\\))?$"
 const WAITS: String = "No answer|no answer|[Ww]aiting for|Asking|One moment|didn.t answer"
@@ -441,6 +441,9 @@ func _use_place(name: String, both: bool = true) -> void:
 	if not where[1] is Dictionary or where[0]["at"] != where[1]["at"]:
 		say("WRONG they are not in the same place", "")
 		return
+	if place_id() == "main_farm":
+		say("WRONG they are still on the farm", "")
+		return
 	await compare("on the way into " + name)
 	var mine: Dictionary = spots()
 	var theirs: Dictionary = await there("spots")
@@ -467,6 +470,9 @@ func _use_place(name: String, both: bool = true) -> void:
 			else:
 				_report("friend", what, await there_long("touch", [key]))
 			await compare("after " + what)
+			if place_id() != where[0]["at"] or (await there("how"))["at"] != where[1]["at"]:
+				say("WRONG that took somebody away: host, friend", [how(), await there("how")])
+				return
 	say("  then: host, friend", [how(), await there("how")])
 
 
@@ -477,8 +483,7 @@ func _mid_morning() -> void:
 
 ## Both stand at a door on the farm and go in, the friend first.
 func _both_in(at: Vector2, door: String, arguments: Array, to: String) -> bool:
-	for who: String in [friend, GameState.local_player_id]:
-		GameState._set_place(who, ZonePresence.FARM, 0)
+	await _home()
 	await _mid_morning()
 	CoopWalkers.stand(friend, ClaimPatch.ground(at))
 	var theirs: Variant = await there("at_door", [at, door, arguments, to])
@@ -528,6 +533,7 @@ func scene_quiet() -> void:
 
 ## The long haul, booked at the terminal on the first morning its window is open. The screens follow the trip.
 func _both_fly(zone: String, name: String) -> void:
+	await _home()
 	for i: int in 40:
 		await _mid_morning()
 		if Shuttle.haul_open(zone, GameClock.elapsed_days) and Shuttle.haul_open(zone, GameClock.elapsed_days + 0.1):
@@ -582,6 +588,8 @@ func by_door(door: String, to: String) -> String:
 	if scene == null:
 		return "not in a room: " + place_id()
 	var end: Dictionary = SideRooms.end_in(SideRooms.door(door), scene.area.id)
+	if end.is_empty():
+		return "no such door in " + place_id()
 	await walk_to(scene.area.cell_to_world(end["cell"]))
 	scene._on_side_door(door)
 	return "" if await wait_place(to) else "still at %s, '%s'" % [place_id(), _toast_now()]
@@ -607,7 +615,6 @@ func scene_hairbreadth() -> void:
 	await _park_below(AquiferCrawl.hub_position())
 	var theirs: Variant = await there("into_crawl")
 	say("  into the crawl: friend, host", [theirs, await into_crawl()])
-	await _use_place("Aquifer crawl", false)
 	for step: Array in [[Hairbreadth.GATE, Hairbreadth.ID, "Hairbreadth"], ["tower_stairs", TowerTop.ID, "tower top"]]:
 		theirs = await there("by_door", [step[0], step[1]])
 		say("  by %s: friend, host" % step[0], [theirs, await by_door(step[0], step[1])])
@@ -616,6 +623,40 @@ func scene_hairbreadth() -> void:
 	theirs = await there("by_door", ["tower_stairs", Hairbreadth.ID])
 	say("  down again: friend, host", [theirs, await by_door("tower_stairs", Hairbreadth.ID)])
 	await compare("after the tower")
+	for screen: int in 2:  # the crawl's hatch up to the hub, then the hub's way out
+		var left: int = send("up_to_hub")
+		await up_to_hub()
+		await answer(left)
+	await _park_below(GameState.TUNNEL_EXIT)
+	say("  out of the zone: friend, host", [await there("ask", ["leave_zone"]), await ask("leave_zone")])
+	await _home()
+	say("  on the farm: host, friend", [how(), await there("how")])
+	await compare("after the brick town")
+
+
+func up_to_hub() -> void:
+	var scene: Node = get_tree().current_scene
+	if scene is WalkAreaScene:
+		scene._leave_outside()
+		await wait(4.0)
+
+
+## Both on the farm's screen and on the farm, wherever the scene before left them.
+func _home() -> void:
+	var opened: int = send("open_farm")
+	await open_farm()
+	await answer(opened)
+	for who: String in [friend, GameState.local_player_id]:
+		GameState._set_place(who, ZonePresence.FARM, 0)
+	await wait(2.0)
+
+
+func open_farm() -> void:
+	if place_id() != "main_farm":
+		await open(SceneSwitcher.FARM_SCENE)
+		await wait(2.0)
+	for page: Node in pages():  # the welcome a friend gets on their first visit
+		await _shut(page, {"wrong": [], "did": []})
 
 
 ## The gem bench, the forge and the rest of the dome, clicked as on the screen.
@@ -666,8 +707,16 @@ func scene_gems() -> void:
 		await there("ask", ["unset_gem", [tool_of.call(friend)]]), await there("ask", ["give_tool", [tool_of.call(friend), GameState.local_player_id]])])
 	await compare("after the gem in the tool")
 	# The same stone of the show case for both.
-	stone = Gems.stamp(Gems.pouch(GameState, friend)[0])
+	stone = ""
+	for row: Dictionary in Gems.pouch(GameState, friend):
+		if row.has("cut_tenths"):
+			stone = Gems.stamp(row)
 	say("  friend shows a gem", await there("ask", ["gem_case_put", [stone]]))
+	await wait(0.5)
+	await compare("after the gem in the case")
+	stone = Gems.stamp(GemCase.stone(GameState, "ruby"))
+	var took: int = send("ask", ["gem_case_take", ["ruby", stone]])
+	say("  both take it: host, friend", [await ask("gem_case_take", ["ruby", stone]), await answer(took)])
 	await compare("after the case")
 
 
