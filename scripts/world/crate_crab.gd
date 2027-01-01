@@ -4,7 +4,7 @@ extends MoonAnimal
 ## every right answer the lid goes up a little more, and after the last one it comes out with the crate on its back.
 
 const Props: GDScript = preload("res://scripts/world/far_animal_models.gd")
-const AT := Vector3(10.0, 0.0, 5.5)
+const AT := Vector3(13.5, 0.0, 1.5)
 ## The box one clicks on.
 const BOX := Vector3(2.0, 1.8, 2.0)
 const SCALE: float = 0.052
@@ -162,8 +162,8 @@ func _move(delta: float) -> void:
 			if distance() < NOTICE_M and not GameSettings.reduced_effects() and fposmod(_life, 4.0) < delta:
 				_hop_s = HOP_S
 		Stage.READY:
+			step = 0
 			if _clock >= START_S and _stand == 0.0:
-				step = 0
 				patience = int(words().patience)
 				go(Stage.PLAY)
 				_listen_again()

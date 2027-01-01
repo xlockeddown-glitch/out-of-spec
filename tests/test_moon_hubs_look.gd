@@ -48,6 +48,17 @@ func _count_type(node: Node, type_name: String) -> int:
 	return total
 
 
+## The same for a deck without its animal, which is checked on its own.
+func _deck_type(hub: PhobosHub, type_name: String) -> int:
+	return _count_type(hub, type_name) - _count_type(hub.animal, type_name)
+
+
+## One solid body, and two targets to click: one to begin and one to play with.
+func _animal_problem(hub: PhobosHub) -> String:
+	var has: Array[int] = [_count_type(hub.animal, "StaticBody3D"), _count_type(hub.animal, "Area3D"), _count_type(hub.animal, "CollisionShape3D")]
+	return "" if has == [1, 2, 3] else "The animal has %s bodies, targets and shapes." % [has]
+
+
 func test_phobos_and_deimos_hubs_build_deterministically() -> String:
 	var problem: String = ""
 	for path: String in [SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.DEIMOS_SCENE]:
@@ -410,8 +421,8 @@ func test_boxes_and_a_drum_pad_stand_in_for_missing_models() -> String:
 func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE)
-	var p_static: int = _count_type(phobos, "StaticBody3D")
-	var p_area: int = _count_type(phobos, "Area3D")
+	var p_static: int = _deck_type(phobos, "StaticBody3D")
+	var p_area: int = _deck_type(phobos, "Area3D")
 	var p_lights: int = _count_type(phobos, "OmniLight3D")
 	if p_static != 10:
 		problem = "PhobosHub StaticBody3D count changed: expected 10 (one is the practice slab), got %d." % p_static
@@ -427,13 +438,15 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 		"Desk": Vector3(5.0, 0.0, -4.5),
 	}:
 		problem = "PhobosHub _spots() changed."
+	if problem == "":
+		problem = _animal_problem(phobos)
 	_drop(phobos)
 	if problem != "":
 		return problem
 
 	var deimos: PhobosHub = _open(SceneSwitcher.DEIMOS_SCENE)
-	var d_static: int = _count_type(deimos, "StaticBody3D")
-	var d_area: int = _count_type(deimos, "Area3D")
+	var d_static: int = _deck_type(deimos, "StaticBody3D")
+	var d_area: int = _deck_type(deimos, "Area3D")
 	var d_lights: int = _count_type(deimos, "OmniLight3D")
 	if d_static != 13:
 		problem = "DeimosHub StaticBody3D count changed: expected 13, got %d." % d_static
@@ -448,6 +461,8 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 		"Pod": Vector3(16.0, 0.0, -2.5),
 	}:
 		problem = "DeimosHub _spots() changed."
+	if problem == "":
+		problem = _animal_problem(deimos)
 	_drop(deimos)
 	return problem
 

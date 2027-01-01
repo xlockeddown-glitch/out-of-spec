@@ -30,6 +30,17 @@ func _count_type(node: Node, type_name: String) -> int:
 	return total
 
 
+## The same for a deck without its animal, which is checked on its own.
+func _deck_type(hub: PhobosHub, type_name: String) -> int:
+	return _count_type(hub, type_name) - _count_type(hub.animal, type_name)
+
+
+## One solid body, and two targets to click: one to begin and one to play with.
+func _animal_problem(hub: PhobosHub) -> String:
+	var has: Array[int] = [_count_type(hub.animal, "StaticBody3D"), _count_type(hub.animal, "Area3D"), _count_type(hub.animal, "CollisionShape3D")]
+	return "" if has == [1, 2, 3] else "The animal has %s bodies, targets and shapes." % [has]
+
+
 func _collect_meshes(node: Node, out: Array[MeshInstance3D]) -> void:
 	if node is MeshInstance3D:
 		out.append(node as MeshInstance3D)
@@ -129,13 +140,13 @@ func _second_pass_problem() -> String:
 func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
-	if _count_type(phobos, "StaticBody3D") != 10:
-		problem = "PhobosHub StaticBody3D count changed: expected 10 (one is the practice slab), got %d." % _count_type(phobos, "StaticBody3D")
-	elif _count_type(phobos, "Area3D") != 5 + 1 + 1:
+	if _deck_type(phobos, "StaticBody3D") != 10:
+		problem = "PhobosHub StaticBody3D count changed: expected 10 (one is the practice slab), got %d." % _deck_type(phobos, "StaticBody3D")
+	elif _deck_type(phobos, "Area3D") != 5 + 1 + 1:
 		problem = "PhobosHub needs the five deck targets, one rope and the practice slab."
 	elif phobos.rope_click == null or _count_type(phobos.rope_click, "CollisionShape3D") != 2:
 		problem = "Both the rope post and cord must take clicks."
-	elif _count_type(phobos, "CollisionShape3D") != 14 + 2 + 2:
+	elif _deck_type(phobos, "CollisionShape3D") != 14 + 2 + 2:
 		problem = "PhobosHub needs the original 14 shapes, two for the rope and two for the practice slab (wall and click)."
 	elif PhobosHub.ARRIVE_AT != Vector3(-2.0, 0.0, 7.0) or not is_equal_approx(PhobosHub.REACH_M, 9.0):
 		problem = "PhobosHub ARRIVE_AT or REACH_M changed."
@@ -159,17 +170,19 @@ func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> 
 				if _count_type(decor, "StaticBody3D") != 0 or _count_type(decor, "CollisionShape3D") != 0 or _count_type(decor, "Area3D") != 0:
 					problem = "PhobosHub '%s' must have zero collision/Area3D." % decor_name
 					break
+	if problem == "":
+		problem = _animal_problem(phobos)
 	_drop(phobos)
 	if problem != "":
 		return problem
 
 	var deimos: DeimosHub = _open(SceneSwitcher.DEIMOS_SCENE) as DeimosHub
-	if _count_type(deimos, "StaticBody3D") != 13:
-		problem = "DeimosHub StaticBody3D count changed: expected 13, got %d." % _count_type(deimos, "StaticBody3D")
-	elif _count_type(deimos, "Area3D") != 7:
-		problem = "DeimosHub Area3D count changed: expected 7, got %d." % _count_type(deimos, "Area3D")
-	elif _count_type(deimos, "CollisionShape3D") != 20:
-		problem = "DeimosHub CollisionShape3D count changed: expected 20, got %d." % _count_type(deimos, "CollisionShape3D")
+	if _deck_type(deimos, "StaticBody3D") != 13:
+		problem = "DeimosHub StaticBody3D count changed: expected 13, got %d." % _deck_type(deimos, "StaticBody3D")
+	elif _deck_type(deimos, "Area3D") != 7:
+		problem = "DeimosHub Area3D count changed: expected 7, got %d." % _deck_type(deimos, "Area3D")
+	elif _deck_type(deimos, "CollisionShape3D") != 20:
+		problem = "DeimosHub CollisionShape3D count changed: expected 20, got %d." % _deck_type(deimos, "CollisionShape3D")
 	elif DeimosHub.ARRIVE_AT != Vector3(-2.0, 0.0, 7.0) or not is_equal_approx(DeimosHub.REACH_M, 9.0):
 		problem = "DeimosHub ARRIVE_AT or REACH_M changed."
 	elif deimos._spots() != {
@@ -191,6 +204,8 @@ func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> 
 				if _count_type(decor, "StaticBody3D") != 0 or _count_type(decor, "CollisionShape3D") != 0 or _count_type(decor, "Area3D") != 0:
 					problem = "DeimosHub '%s' must have zero collision/Area3D." % decor_name
 					break
+	if problem == "":
+		problem = _animal_problem(deimos)
 	_drop(deimos)
 	if problem != "":
 		return problem

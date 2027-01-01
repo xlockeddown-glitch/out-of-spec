@@ -158,14 +158,18 @@ func _rope_in_reach() -> bool:
 
 func _nearby_pick() -> Clickable:
 	var beast: Clickable = animal.pick() if animal != null else null
-	if beast != null or animal != null and animal.is_playing():
+	if animal != null and animal.is_playing():
 		return beast
+	var someone: Clickable = chance_person.pick() if chance_person != null else null
+	if beast != null:
+		# With somebody standing close by as well, the key is for whoever is nearer.
+		return someone if someone != null and chance_person._off(walker.global_position) < animal.distance() else beast
 	if _rope_in_reach():
 		return rope_click
 	if slab_click != null and Clickable.hovered in [null, slab_click] and not RoverController.input_blocked \
 			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and slab_near():
 		return slab_click
-	return chance_person.pick() if chance_person != null else null
+	return someone
 
 
 ## The water bear. Deimos has the crab in its crate.
