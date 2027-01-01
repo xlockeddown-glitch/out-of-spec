@@ -289,7 +289,9 @@ func test_every_command_needs_the_shed_and_the_host() -> String:
 		for action: StringName in actions:
 			if action not in CoopWalkers.ON_FOOT or commands.execute(OTHER, action, actions[action]) != MaybeCase.WALK_IN:
 				return "Missing action or wrong reach for " + str(action)
-			if commands.problem(action, actions[action] + [HOST]) == "":
+			# A String more on a LatePress action is the key of its page. It names nobody.
+			var more: Array = [HOST, HOST] if LatePress.TAKES.has(action) else [HOST]
+			if commands.problem(action, actions[action] + more) == "":
 				return "Accepted a forged sender."
 		farm.robots["TR-1"] = {}
 		commands.walkers.enter_area("TR-1", MaybeCase.AREA)
@@ -332,6 +334,7 @@ func test_guest_requests_use_the_senders_id() -> String:
 		commands.walkers.enter_area(OTHER, MaybeCase.AREA)
 		var guest: Node = CommandsScript.new()
 		guest.guest = true
+		guest.state = farm
 		guest.remote = func(action: StringName, args: Array) -> Variant:
 			return commands.execute(OTHER, action, args)
 		var opened: String = guest.request(&"maybe_open", [AIR])

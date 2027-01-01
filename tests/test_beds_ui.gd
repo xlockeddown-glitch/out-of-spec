@@ -136,8 +136,9 @@ func test_the_house_keeps_each_ending_after_a_load() -> String:
 			var folk: int = room._folk.filter(func(who: Node3D) -> bool: return who.visible).size() + 1 + int(room._people["philippa"].visible)
 			if BedsCase.is_night(GameState.quiet_state) and folk != (41 if plan == "one" else 30):
 				return "Plan %s has %d people in the shelter." % [plan, folk]
-			if room._places[1].text != QuietCase.line("sign_places") % ("45" if plan == "one" else "34"):
-				return "The sign should say the places: %s" % room._places[1].text
+			for sign_on_wall: Label3D in room._places:
+				if sign_on_wall.text != QuietCase.line("sign_places") % ("45" if plan == "one" else "34"):
+					return "The sign should say the places: %s" % sign_on_wall.text
 			await world._frames(2)
 			var hint: String = (scene._interactions["quiet_house:hush"][1] as Clickable).hint
 			if hint.contains(BedsCase.line("station_night")) != BedsCase.is_night(GameState.quiet_state):
@@ -154,6 +155,23 @@ func test_the_house_keeps_each_ending_after_a_load() -> String:
 
 func _look(room: QuietHouseRoom) -> Array:
 	return [room._shelter.visible and not room._lounge.visible, room._plain.visible and not room._soft.visible, room._post_door.visible, room._true_bell.visible]
+
+
+## The house opens quicker without the shelter, so it is built when the storm sends everyone down.
+func test_the_shelter_is_built_on_the_night_it_is_needed() -> String:
+	return await _in_the_room(_state({ "plan": "one" }), func(_world: ClaimWorld, _scene: WalkAreaScene, room: QuietHouseRoom) -> String:
+		if room._shelter.get_child_count() > 0:
+			return "The shelter was built before the storm."
+		_show({ "plan": "one", "night": 2 })
+		var parts: int = room._shelter.get_child_count()
+		var seats: int = roundi(QuietCase.num("PLATES")) - QuietCase.PEOPLE.size()
+		if room._folk.size() != seats or room._folk.any(func(one: Node3D) -> bool: return one.get_parent() != room._shelter or not one.is_visible_in_tree()):
+			return "%d people sit in the shelter, not %d." % [room._folk.size(), seats]
+		if room._places.any(func(sign_on_wall: Label3D) -> bool: return sign_on_wall.text == ""):
+			return "A sign in the shelter is blank."
+		_show({ "plan": "one", "night": 3 })
+		return "" if room._shelter.get_child_count() == parts and room._folk.size() == seats else "The shelter was built twice."
+	)
 
 
 func test_the_house_sounds_like_its_ending() -> String:

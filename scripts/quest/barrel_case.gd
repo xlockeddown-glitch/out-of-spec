@@ -248,6 +248,9 @@ static func span(farm: Node, who: String, notch: int, seen: Array = []) -> Dicti
 
 
 static func pump(farm: Node, who: String, on: bool, seen: Array = []) -> Dictionary:
+	# The dial climbs while the pump runs, so a guest's Stop always saw a little less than it shows now.
+	if not on and seen.size() == 4 and seen[0] is float:
+		seen = [farm.barrel_state.get("reads", 0.0)] + seen.slice(1)
 	var why: String = _guard(farm, who, seen)
 	var state: Dictionary = farm.barrel_state
 	if why == "" and state.pumping == on:

@@ -88,10 +88,12 @@ func _check(scene: WalkAreaScene) -> String:
 	if triangles >= 40000:
 		return "Too many triangles in the store."
 	var kit := RoundKit.new()
+	kit.shares = true  # as the shared one was drawn
 	room._store(kit)
 	if store.mesh != RoundKit._made.get("deep_store") or kit.mesh().surface_get_arrays(0) != store.mesh.surface_get_arrays(0):
 		return "A fresh store differs from the shared one."
 	var parcel := RoundKit.new()
+	parcel.shares = true
 	Forms.parcel(parcel)
 	var wrapped: Array = parcel.mesh().surface_get_arrays(0)
 	for i: int in range(3, 9):

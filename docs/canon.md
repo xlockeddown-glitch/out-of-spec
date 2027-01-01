@@ -162,6 +162,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Twelve Hundred Tall | Bunting | The tower gives its units, in paint or on a footnote, and the zip line is open. |
 | The Goat Ate the Small Print | Pru | Asterisk is back in her pen and all three claims have their footnotes back. |
 | Nine Out of Ten | Otto | A new poster takes the place of the ten photographs at Fizz's stand. |
+| Weighing Asterisk | Mungo | Asterisk weighs 52 kg. The scales stay by her pen with something new on them each day, and a photo of her with eleven children hangs on her fence. |
 | A Small Cloud Follows You Home | Tibby | Two white clouds live over the yard, or one moves to the dome. |
 | The Tray That Stood Still | Tibby | The tray turns once a minute. The tea stays in the cups. |
 | Soup for a Spider | Tibby | A web in the Test Yard says “OK”. |
@@ -184,13 +185,14 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Which Winter | Philippa | Winifred's patched mailbag hangs as a letter box by the polar core rack. A flag marks the winter it fell. |
 | Warm for Six Hours | Fizz | The ice crew hangs the gloves on a snowy peg rail by the drill hut. Fizz puts the line you chose on his new box. |
 | How Thick Is the Ice? | Pim | His map by the red flag at Frostline Base shows the thickness, a fish with lunch or a waving robot. |
-| A Lamp for One Pea | Posy | A pea grows under the pink lamp at Frostline Base. Its pot says Dot, Clover or Sunday. |
+| A Lamp for One Pea | Posy | Two peas from one packet grow under pink lamps at Frostline Base. The small one's pot says Dot, Clover or Sunday. |
 | Nana Was Not Speeding | Nana Bea | Ballast takes back the ticket. Nana keeps a reset speedometer, a card by the dial or the ticket framed on the ship's wall. |
 | The Tank That Wasn't Leaking | Ferro | A flat stone holds the camp tank level. The patches stay on, get painted or lose one to Ferro's new badge. |
 | Thank You, Bed 114 | Tamsin | The ring has no bed 114. One sheet carries 5.3 kg at the pod's 2.7 m/s and the pod was 600 kg, so it took about 113 sheets: 114 is the number of the sheet. A 6 m drop pole stays behind the pod, and Tamsin's thank-you card hangs by the sheet. |
 | Nearest the Peg | Dov | Ferro's 30 cm bag has the nearer edge (20 cm against 24) and Dov's 10 cm bag the nearer middle (29 cm against 35), so each won by his own way of measuring. The camp keeps one rule on the sign, and there is a round every day. Dov finds a cord tagged 113. |
 | Posy Waved at a Cloud | Posy | The cloud was the rest of the parachute, 21 m wide. Her 7 cm mitten, 60 cm from her eye, just covered it, so it was 180 m away. Bram had put it over a rover, and he brings sheets 1 to 113 back, or 4 to 113 if he may keep three. They are all sewn with the same blue thread. |
 | Room for Everyone | Tamsin | Six of the sheets make a blanket of 4.8 by 3.6 m. Its pegs had the right sides, but the corners weren't square until both tapes from corner to corner read 6 m. Steward Quade sewed the parachute at night with the blue thread for her socks. She was one sheet short and took number 114 off Tamsin's own bed. |
+| Eleven Hooks for Eleven Coats | Ilse Varga | Eleven coat hooks hang level over the sloping ledge in the Lava Tubes hub, with names, rocks or painted animals above them. Brine stands equally high at both ends of a hose, and an 8 cm bubble of air in it makes the end above the air stand 8 cm too high. The pupils' coats hang there on the days the class is in the crawlspace. |
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 | Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
 | Mind the Net | Zaza | The net is tested, and the tries can be watched again. The Tollivers know Bruno isn't the problem. |
@@ -202,6 +204,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | How Many Brush Beetles? | Nettie | Bram’s wind-up beetles sweep dust. The player paints six, catches ten and says there are about 30. Nettie’s rack has 40 hooks for the 27 that came home. Six go on sweeping the square, two sweep each plaza, or all of them rest. |
 | The Flapping Umbrellas | Nettie | Dr. Tibby’s three dust umbrellas open and shut 32 times a day, because her needle jumps by 12 in still air. Two marks further apart than that stop it: they open once in the morning and shut once late in the afternoon. Afterwards they stay at the square, one goes to Market Square, or each gets a lamp. |
 | Four Times the Boot Washer | Nettie | Roz’s boot washer is four times as wide, deep and high as the little one. It needs 16 times the soap and 64 times the water, and she guessed both, so the Works Yard filled with foam. Afterwards it washes boots, muddy rover wheels, or boots with one heap of foam left for jumping. |
+| How Fast Is the River? | Rick Stewart | Rick's panel gives the river 3 m/s, because he timed a boat going down. One player rows 30 m down (10 s) and back up (15 s), and another stands on the bank with the stopwatch; Rick takes the part that nobody has. Both times together give 2.5 m/s for the boat and 0.5 m/s for the river, and the boat then stays beside a post for ten seconds as the check. What stays: the rowboat Leaf for everybody at the landing, a board with the best time there and back (Rick starts it with 26.0 s), and the right speed on Rick's panel. |
 | One Button for Everything | Nettie | Nettie’s own invention: one line with a button for the beetles, the umbrellas and the washer. One of its 16 joints was crossed, so everything ran at once. Four tests found it by halving. The button now rings for supper, lights lanterns, or stops every invention. |
 
 ## Status palette

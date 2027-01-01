@@ -33,13 +33,16 @@ func join(root: Node3D) -> void:
 func curtain(n: int, tint: Color) -> void:
 	if _hanger == null:
 		var maker: RefCounted = (get_script() as GDScript).new()
+		maker.set(&"shares", shares)
 		maker.call(&"_hang")
 		_hanger = maker
 		_stitches = RoundKit.new()
+		_stitches.shares = shares
 		for i: int in 6:
 			var a: float = i * TAU / 6.0
 			_stitches.rod(Vector3(0.482 * cos(a), 0.482 * sin(a), 0), Vector3(0.482 * cos(a + 0.16), 0.482 * sin(a + 0.16), 0), 0.015, BARK, 4)
 		_button = RoundKit.new()
+		_button.shares = shares
 		_button.lathe([Vector2(0, -0.03), Vector2(0.089, -0.026), Vector2(0.089, 0.012),
 				Vector2(0.074, 0.03), Vector2(0, 0.03)], [BARK, BREAD, LINEN, P.CREAM], Vector3.ZERO, FACE, 6)
 	_copy(_hanger)
@@ -81,10 +84,13 @@ func _hang() -> void:
 	ball(Vector3(0.108, 0.165, 0.108), CLAY, Vector3(0.73, 0.54, -0.64), Vector3.ZERO, 4)
 
 
-# Everything `other` drew, set down at `at` in this kit's frame.
+# Everything `other` drew, set down at `at` in this kit's frame. Either both share their points or neither does.
 func _copy(other: RoundKit, at: Transform3D = Transform3D.IDENTITY) -> void:
 	var to: Transform3D = frame * at
 	for kind: int in KINDS:
+		var base: int = _points[kind].size()
+		for corner: int in other._corners[kind]:
+			_corners[kind].append(base + corner)
 		_points[kind].append_array(to * other._points[kind])
 		_normals[kind].append_array(Transform3D(to.basis) * other._normals[kind])
 		_colors[kind].append_array(other._colors[kind])

@@ -287,28 +287,44 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 	if _area.id == "lava_crawl":
 		wall_tint = wall_tint.lerp(Color(0.62, 0.50, 0.52), 0.35)  # ash on the rock: the floor is as dark as the haze
 	var first: int = _verts.size()
+	# What does not change from point to point is worked out once: for the room, for a line of points, or for a cell.
+	var yard: bool = _area.id == MaybeYard.ID
+	var drop: float = 0.65 if _area.id == DeepLockers.ID else PIT_M
+	var rim: Color = _area.look.get("floor", _area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
+	var across := _middles(_wide * SIDES + 1, corner.x)
+	var along := _middles(_deep * SIDES + 1, corner.z)
+	var nearest: Dictionary[int, PackedFloat32Array] = {}  # how far each point of a cell is from the sides in a set
+	var turns: Dictionary[Vector2i, Vector2i] = {}  # the rock's outer corners
 	for cell: Vector2i in cells:
 		var kind: String = _area.char_at(cell)
 		var walled: bool = kind == WalkArea.WALL
 		var pit: bool = kind == WalkArea.LEDGE
 		var own: Color = wall_tint if walled else cell_color(_area, cell)
 		# What this cell is measured from: a wall from the floor, a pit from its rim, a floor from the walls.
-		var near: Array[PackedFloat32Array] = []
+		var sides: int = 0
 		for side: int in 8:
 			var other: String = _area.char_at(cell + AROUND[side])
 			if (other != WalkArea.WALL) if walled else (other != WalkArea.LEDGE) if pit else (other == WalkArea.WALL):
-				near.append(_far[side])
-		var turn: Vector2i = _outer_corner(cell) if walled else Vector2i.ZERO
-		var face: Vector2i = _open_side(cell) if walled else Vector2i.ZERO
+				sides |= 1 << side
+		if not nearest.has(sides):
+			nearest[sides] = _nearest(sides)
+		var near: PackedFloat32Array = nearest[sides]
+		var turn: Vector2i = _outer_corner(sides) if walled and open else Vector2i.ZERO
+		var face: Vector2i = _open_side(sides) if walled and open else Vector2i.ZERO
+		if turn != Vector2i.ZERO:
+			turns[cell] = turn
+		var level: float = _level_top(tops, cell) if walled else 0.0
+		# A bank that holds water has worn back here and there; a dry ledge breaks off where it is marked.
+		var wet: bool = pit and CrawlWater.is_channel(_area, cell)
 		for j: int in SIDES + 1:
+			var line: int = cell.y * SIDES + j
 			for i: int in SIDES + 1:
-				var spot: int = (cell.y * SIDES + j) * row + cell.x * SIDES + i
+				var column: int = cell.x * SIDES + i
+				var spot: int = line * row + column
 				if slot[spot] >= 0:
 					continue
-				var at := Vector3(corner.x + (cell.x * SIDES + i) * STEP, 0.0, corner.z + (cell.y * SIDES + j) * STEP)
-				var away: float = 2.0
-				for far: PackedFloat32Array in near:
-					away = minf(away, far[j * (SIDES + 1) + i])
+				var at := Vector3(corner.x + column * STEP, 0.0, corner.z + line * STEP)
+				var away: float = near[j * (SIDES + 1) + i]
 				if turn != Vector2i.ZERO:
 					away = _corner_away(turn, i, j)
 				var big: float = broad.get_noise_2d(at.x, at.z)
@@ -320,7 +336,7 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				var belly: float = 0.0
 				if walled:
 					var up: float = smoothstep(0.0, RISE_M, away - 0.16 * clampf(0.5 + small, 0.0, 1.0))
-					var high: float = _top_at(tops, at - corner) * (1.0 + 0.3 * small + 0.25 * big)
+					var high: float = (level if level > 0.0 else _top_at(tops, across[column], along[line])) * (1.0 + 0.3 * small + 0.25 * big)
 					if open:
 						# A broad shoulder rolls up to the old crown at the cell's middle.
 						belly = swell.get_noise_2d(at.x, at.z)
@@ -329,7 +345,7 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 					at.y = lerpf(at.y, high, up)
 					if not open:
 						at.y -= 2.0 * pow(maxf(0.0, away - 1.3), 2.0)
-					else:
+					elif away > 1.25:
 						# The rock's far side comes down to below the floor, however high it stands: no gap under it.
 						at.y = lerpf(at.y, FOOT_M * (1.0 + small), pow(clampf((away - 1.25) / 0.75, 0.0, 1.0), 1.6))
 					light = lerpf(form, at.y, up)
@@ -341,13 +357,9 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 					else:
 						tint = own.lightened(clampf(0.18 * up + 0.35 * small, 0.0, 0.36)).darkened(0.35 * (1.0 - smoothstep(0.0, 0.5, up)))
 				elif pit:
-					# A bank that holds water has worn back here and there; a dry ledge breaks off where it is marked.
-					var wet: bool = CrawlWater.is_channel(_area, cell)
 					var down: float = smoothstep(0.0, 0.42, away + 0.1 * small - (CrawlWater.worn(at.x, at.z) if wet else 0.0))
-					var drop: float = 0.65 if _area.id == DeepLockers.ID else PIT_M
 					at.y = lerpf(at.y, -drop * (1.0 + 0.3 * small), down)
 					light = at.y
-					var rim: Color = _area.look.get("floor", _area.theme.get("floor", WalkAreaScene.FLOOR_COLOR))
 					tint = rim.darkened(0.45).lerp(own, smoothstep(0.0, 0.5, down))
 				else:
 					# Two colours meet on a ragged line.
@@ -356,7 +368,7 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 					if lean != cell and _area.char_at(lean) not in [WalkArea.WALL, WalkArea.LEDGE] and not is_laid_floor(_area, lean):
 						tint = cell_color(_area, lean)
 					tint = tint.lightened(clampf(0.22 * form, 0.0, 0.12)).darkened(clampf(-0.3 * form, 0.0, 0.14) + 0.30 * (1.0 - smoothstep(0.0, 0.55, away)))
-				if walled and away > 1.99 and _area.id == MaybeYard.ID:
+				if yard and walled and away > 1.99:
 					at = _rounded(at, cell)
 				elif turn != Vector2i.ZERO:
 					at = _turned(at, cell, turn, away * (1.0 - _broken(away, belly)))
@@ -379,9 +391,9 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 		# One normal per shared point, measured after the outer corners turn.
 		var here: int = first + k
 		if soft and _verts[here].y > 0.0:
-			var across: Vector3 = _verts[east if east >= 0 else here] - _verts[west if west >= 0 else here]
-			var along: Vector3 = _verts[south if south >= 0 else here] - _verts[north if north >= 0 else here]
-			var normal: Vector3 = along.cross(across)
+			var level: Vector3 = _verts[east if east >= 0 else here] - _verts[west if west >= 0 else here]
+			var down: Vector3 = _verts[south if south >= 0 else here] - _verts[north if north >= 0 else here]
+			var normal: Vector3 = down.cross(level)
 			if normal.y > 0.00001:
 				_normals.append(normal.normalized())
 				continue
@@ -419,9 +431,8 @@ func _rock_field(cells: Array[Vector2i], tops: PackedFloat32Array) -> void:
 				var turn: float = TAU * k / 6.0
 				var out := Vector3(cos(turn), 0.0, sin(turn)) * (0.62 if k < 6 else 0.0)
 				_stone(_area.cell_to_world(nook) + out + Vector3.UP * (tops[nook.y * _wide + nook.x] - 0.12), _rng.randf_range(0.42, 0.6), wall_tint.lightened(0.18))
-	for cell: Vector2i in cells:
-		if _wall(_area, cell) and _outer_corner(cell) != Vector2i.ZERO:
-			_corner_stones(cell, _outer_corner(cell), slot, row, wall_tint)
+	for cell: Vector2i in turns:
+		_corner_stones(cell, turns[cell], slot, row, wall_tint)
 	for cell: Vector2i in cells:
 		if not _wall(_area, cell):
 			if _area.char_at(cell) == WalkArea.FLOOR:
@@ -487,18 +498,31 @@ static func _open_rock(area: WalkArea) -> bool:
 	return area.id.ends_with("_crawl")
 
 
-## The way from an outer corner of the rock to the one floor cell it touches; zero for every other wall cell.
-func _outer_corner(cell: Vector2i) -> Vector2i:
-	var found := Vector2i.ZERO
-	if not _open_rock(_area):
-		return found
-	for side: Vector2i in AROUND:
-		if _wall(_area, cell + side):
-			continue
-		if side.x == 0 or side.y == 0 or found != Vector2i.ZERO:
-			return Vector2i.ZERO
-		found = side
-	return found
+## How far each point of a cell is from the nearest of the `sides` in the set, a bit for each of AROUND; 2 m at most.
+static func _nearest(sides: int) -> PackedFloat32Array:
+	var least := PackedFloat32Array()
+	least.resize((SIDES + 1) * (SIDES + 1))
+	least.fill(2.0)
+	for side: int in 8:
+		if sides & 1 << side:
+			for k: int in least.size():
+				least[k] = minf(least[k], _far[side][k])
+	return least
+
+
+## Where each line of points lies, counted in cells from the middle of the first one.
+static func _middles(count: int, from: float) -> PackedFloat64Array:
+	var middles := PackedFloat64Array()
+	for k: int in count:
+		middles.append((Vector3(from + k * STEP, 0.0, 0.0) - Vector3(from, 0.0, 0.0)).x / WalkArea.CELL_M - 0.5)
+	return middles
+
+
+## The way from an outer corner of the rock to the one floor cell it touches; zero for every other wall cell. `sides` has
+## a bit for each of AROUND with floor on it.
+static func _outer_corner(sides: int) -> Vector2i:
+	var found: int = [16, 32, 64, 128].find(sides)
+	return AROUND[4 + found] if found >= 0 else Vector2i.ZERO
 
 
 ## How far point i, j of a corner's cell is from the floor once the corner is round, m. The square's rim is at one
@@ -508,16 +532,9 @@ static func _corner_away(turn: Vector2i, i: int, j: int) -> float:
 
 
 ## The one side on which a wall has floor beside it; zero for a wall with more than one, or none.
-func _open_side(cell: Vector2i) -> Vector2i:
-	var found := Vector2i.ZERO
-	if not _open_rock(_area):
-		return found
-	for side: Vector2i in AROUND.slice(0, 4):
-		if not _wall(_area, cell + side):
-			if found != Vector2i.ZERO:
-				return Vector2i.ZERO
-			found = side
-	return found
+static func _open_side(sides: int) -> Vector2i:
+	var found: int = [1, 2, 4, 8].find(sides & 15)
+	return AROUND[found] if found >= 0 else Vector2i.ZERO
 
 
 ## The far side curves in below the crown. Keep successive rows in order.
@@ -548,10 +565,20 @@ func _corner_stones(cell: Vector2i, turn: Vector2i, slot: PackedInt32Array, row:
 		_plump(at, size, tint.lightened(_rng.randf_range(0.08, 0.24)), true)
 
 
-## The height the walls round `from_corner` stand to, eased from one cell to the next.
-func _top_at(tops: PackedFloat32Array, from_corner: Vector3) -> float:
-	var x: float = from_corner.x / WalkArea.CELL_M - 0.5
-	var y: float = from_corner.z / WalkArea.CELL_M - 0.5
+## The height of the rock in a cell and round it where that is all the same, so there is nothing to blend; or 0.
+func _level_top(tops: PackedFloat32Array, cell: Vector2i) -> float:
+	var level: float = tops[cell.y * _wide + cell.x]
+	for line: int in range(maxi(cell.y - 1, 0), mini(cell.y + 2, _deep)):
+		for column: int in range(maxi(cell.x - 1, 0), mini(cell.x + 2, _wide)):
+			var top: float = tops[line * _wide + column]
+			if top > 0.0 and top != level:
+				return 0.0
+	return level
+
+
+## The height the walls round a place stand to, eased from one cell to the next. x and y count in cells from the middle
+## of the first one.
+func _top_at(tops: PackedFloat32Array, x: float, y: float) -> float:
 	var sum: float = 0.0
 	var weight: float = 0.0
 	var west: int = floori(x)

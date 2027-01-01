@@ -19,15 +19,21 @@ static var _materials: Array[StandardMaterial3D] = []
 static var _made: Dictionary[String, ArrayMesh] = {}
 
 var frame: Transform3D = Transform3D.IDENTITY
+## Faces that meet share their points as they are drawn, which is quicker than looking for the shared ones at the end.
+## Set it before the first shape. Without it every face has three points of its own until the mesh is made.
+var shares: bool = false
 var _points: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 var _normals: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 var _colors: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray(), PackedColorArray()]
+## When points are shared: three for each face, in the order they are drawn.
+var _corners: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 
 
 ## The mesh called `key`, drawn by `draw(kit)` the first time it is asked for.
 static func made(key: String, draw: Callable) -> ArrayMesh:
 	if not _made.has(key):
 		var kit := RoundKit.new()
+		kit.shares = true
 		draw.call(kit)
 		_made[key] = kit.mesh()
 	return _made[key]
@@ -63,18 +69,25 @@ static func curve(knots: Array[Vector3], steps: int = 5) -> Array[Vector3]:
 func mesh() -> ArrayMesh:
 	var out: ArrayMesh = null
 	for kind: int in KINDS:
-		if _points[kind].is_empty():
+		if (_corners[kind] if shares else _points[kind]).is_empty():
 			continue
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = _points[kind]
 		arrays[Mesh.ARRAY_NORMAL] = _normals[kind]
 		arrays[Mesh.ARRAY_COLOR] = _colors[kind]
-		var tool := SurfaceTool.new()
-		tool.create_from_arrays(arrays)
-		tool.index()
-		tool.set_material(_material(kind))
-		out = tool.commit(out)
+		if not shares:
+			var tool := SurfaceTool.new()
+			tool.create_from_arrays(arrays)
+			tool.index()
+			tool.set_material(_material(kind))
+			out = tool.commit(out)
+			continue
+		arrays[Mesh.ARRAY_INDEX] = _corners[kind]
+		if out == null:
+			out = ArrayMesh.new()
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(out.get_surface_count() - 1, _material(kind))
 	return out
 
 
@@ -155,73 +168,86 @@ func skin(rows: Array[PackedVector3Array], tints: Array[Color], closed: bool = t
 func _faces(at: PackedVector3Array, soft: PackedVector3Array, wide: int, across: int, tints: Array[Color], kind: int, turned: bool, by_column: bool, sharp: bool) -> void:
 	# `soft` was summed the other way about from a clockwise face.
 	var way: float = -1.0 if turned else 1.0
+	var many: int = at.size()
 	var placed: PackedVector3Array = frame * at
 	var smooth := PackedVector3Array()
-	smooth.resize(at.size())
+	smooth.resize(many)
 	var bare := PackedByteArray()  # Points with no soft normal take their face's own.
-	bare.resize(at.size())
-	for i: int in at.size():
+	bare.resize(many)
+	var own_faces: bool = sharp
+	for i: int in many:
 		var n: Vector3 = -soft[i] * way
 		if sharp or n.length_squared() < 1e-16:
 			bare[i] = 1
+			own_faces = true
 		else:
 			smooth[i] = (frame.basis * n).normalized()
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	for a: int in at.size() - wide:
+	var points: PackedVector3Array = _points[kind]
+	var normals: PackedVector3Array = _normals[kind]
+	var colors: PackedColorArray = _colors[kind]
+	var corners: PackedInt32Array = _corners[kind]
+	var tones: int = tints.size()
+	# Where each point of the skin lies in the kit, and the tint it was put there with.
+	var slot := PackedInt32Array()
+	var slot_tone := PackedInt32Array()
+	var base: int = points.size()
+	var whole: bool = shares and tones == 1 and not own_faces  # Each point looks the same from every face it is in.
+	if whole:
+		points.append_array(placed)
+		normals.append_array(smooth)
+		var wash := PackedColorArray()
+		wash.resize(many)
+		wash.fill(tints[0])
+		colors.append_array(wash)
+	else:
+		slot.resize(many)
+		slot_tone.resize(many)
+		slot_tone.fill(-1)
+	for a: int in many - wide:
 		var j: int = a % wide
 		if j >= across:
 			continue
 		var b: int = a - j + (j + 1) % wide
-		var tint: Color = tints[(j if by_column else a / wide) % tints.size()]
+		var c: int = a + wide
+		var d: int = b + wide
+		var pa: Vector3 = at[a]
+		var slant: Vector3 = at[d] - pa
 		for half: int in 2:
-			var second: int = b + wide if half == 0 else a + wide
-			var third: int = b if half == 0 else b + wide
-			var flat: Vector3 = (at[third] - at[a]).cross(at[second] - at[a])
+			var second: int = d if half == 0 else c
+			var third: int = b if half == 0 else d
+			var flat: Vector3 = (at[b] - pa).cross(slant) if half == 0 else slant.cross(at[c] - pa)
 			if flat.length_squared() < 1e-14:
 				continue
 			if turned:
 				var swap: int = second
 				second = third
 				third = swap
-			points.append(placed[a])
-			points.append(placed[second])
-			points.append(placed[third])
-			if bare[a] + bare[second] + bare[third] == 0:
-				normals.append(smooth[a])
-				normals.append(smooth[second])
-				normals.append(smooth[third])
-			else:
-				var own: Vector3 = (frame.basis * (flat * way)).normalized()
-				normals.append(own if bare[a] else smooth[a])
-				normals.append(own if bare[second] else smooth[second])
-				normals.append(own if bare[third] else smooth[third])
-			colors.append(tint)
-			colors.append(tint)
-			colors.append(tint)
-	_points[kind].append_array(points)
-	_normals[kind].append_array(normals)
-	_colors[kind].append_array(colors)
-
-
-## The corners come in the order Godot draws from the front: clockwise.
-func _face(rows: Array[PackedVector3Array], soft: Array[PackedVector3Array], a: Vector2i, b: Vector2i, c: Vector2i, tint: Color, kind: int, turned: bool) -> void:
-	var pa: Vector3 = rows[a.x][a.y]
-	var pb: Vector3 = rows[b.x][b.y]
-	var pc: Vector3 = rows[c.x][c.y]
-	var flat: Vector3 = (pc - pa).cross(pb - pa)
-	if flat.length_squared() < 1e-14:
-		return
-	# `flat` looks out of a clockwise face; the soft normals were summed the other way about.
-	var way: float = -1.0 if turned else 1.0
-	for corner: Vector2i in ([a, c, b] if turned else [a, b, c]) as Array[Vector2i]:
-		var n: Vector3 = -soft[corner.x][corner.y] * way
-		if n.length_squared() < 1e-16:
-			n = flat * way
-		_points[kind].append(frame * rows[corner.x][corner.y])
-		_normals[kind].append((frame.basis * n).normalized())
-		_colors[kind].append(tint)
+			if whole:
+				corners.append(base + a)
+				corners.append(base + second)
+				corners.append(base + third)
+				continue
+			var tone: int = (j if by_column else a / wide) % tones
+			for p: int in [a, second, third] as Array[int]:
+				if bare[p] == 1 or not shares:
+					if shares:
+						corners.append(points.size())
+					points.append(placed[p])
+					normals.append((frame.basis * (flat * way)).normalized() if bare[p] == 1 else smooth[p])
+					colors.append(tints[tone])
+					continue
+				if slot_tone[p] != tone:
+					slot_tone[p] = tone
+					slot[p] = points.size()
+					points.append(placed[p])
+					normals.append(smooth[p])
+					colors.append(tints[tone])
+				corners.append(slot[p])
+	# The four runs above may be copies of their own by now.
+	_points[kind] = points
+	_normals[kind] = normals
+	_colors[kind] = colors
+	_corners[kind] = corners
 
 
 func _put(rows: Array[PackedVector3Array], at: Transform3D) -> void:
@@ -396,22 +422,29 @@ func skin_from(rows: Array[PackedVector3Array], tints: Array[Color], from: Vecto
 
 ## Adds rows that are already the right way round.
 func _open(rows: Array[PackedVector3Array], tints: Array[Color], kind: int) -> void:
-	var soft: Array[PackedVector3Array] = []
-	for i: int in rows.size():
-		var blank := PackedVector3Array()
-		blank.resize(rows[0].size())
-		soft.append(blank)
-	for pass_at: int in 2:
-		for i: int in rows.size() - 1:
-			for j: int in rows[0].size() - 1:
-				if pass_at == 0:
-					var out: Vector3 = (rows[i + 1][j + 1] - rows[i][j]).cross(rows[i][j + 1] - rows[i + 1][j])
-					for at: Vector2i in [Vector2i(i, j), Vector2i(i, j + 1), Vector2i(i + 1, j), Vector2i(i + 1, j + 1)] as Array[Vector2i]:
-						soft[at.x][at.y] += out
-					continue
-				var tint: Color = tints[i % tints.size()]
-				_face(rows, soft, Vector2i(i, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1), tint, kind, false)
-				_face(rows, soft, Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), tint, kind, false)
+	var at: PackedVector3Array = _run(rows)
+	_faces(at, _slopes(at, rows[0].size()), rows[0].size(), rows[0].size() - 1, tints, kind, false, false, false)
+
+
+## The rows one after another.
+static func _run(rows: Array[PackedVector3Array]) -> PackedVector3Array:
+	var at := PackedVector3Array()
+	for row: PackedVector3Array in rows:
+		at.append_array(row)
+	return at
+
+
+## For each point of an open skin, the faces round it summed.
+static func _slopes(at: PackedVector3Array, wide: int) -> PackedVector3Array:
+	var soft := PackedVector3Array()
+	soft.resize(at.size())
+	for a: int in at.size() - wide:
+		if a % wide == wide - 1:
+			continue
+		var out: Vector3 = (at[a + wide + 1] - at[a]).cross(at[a + 1] - at[a + wide])
+		for p: int in [a, a + 1, a + wide, a + wide + 1] as Array[int]:
+			soft[p] += out
+	return soft
 
 
 ## A patch sewn on a ball, with its stitches.
@@ -431,21 +464,14 @@ func patch(radius: float, way: Vector3, size: Vector2, tint: Color, thread: Colo
 
 ## Cloth seen from both sides. `tint_at(row, column)` colours each square of it.
 func cloth(rows: Array[PackedVector3Array], tint_at: Callable) -> void:
-	var soft: Array[PackedVector3Array] = []
-	for i: int in rows.size():
-		var blank := PackedVector3Array()
-		blank.resize(rows[0].size())
-		soft.append(blank)
+	var wide: int = rows[0].size()
+	var at: PackedVector3Array = _run(rows)
+	var soft: PackedVector3Array = _slopes(at, wide)
 	for i: int in rows.size() - 1:
-		for j: int in rows[0].size() - 1:
-			var out: Vector3 = (rows[i + 1][j + 1] - rows[i][j]).cross(rows[i][j + 1] - rows[i + 1][j])
-			soft[i][j] += out
-			soft[i][j + 1] += out
-			soft[i + 1][j] += out
-			soft[i + 1][j + 1] += out
-	for i: int in rows.size() - 1:
-		for j: int in rows[0].size() - 1:
-			var tint: Color = tint_at.call(i, j)
+		for j: int in wide - 1:
+			var a: int = i * wide + j
+			var four := PackedVector3Array([at[a], at[a + 1], at[a + wide], at[a + wide + 1]])
+			var lean := PackedVector3Array([soft[a], soft[a + 1], soft[a + wide], soft[a + wide + 1]])
+			var tint: Array[Color] = [tint_at.call(i, j)]
 			for turned: bool in [false, true] as Array[bool]:
-				_face(rows, soft, Vector2i(i, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1), tint, MATTE, turned)
-				_face(rows, soft, Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), tint, MATTE, turned)
+				_faces(four, lean, 2, 1, tint, MATTE, turned, false, false)

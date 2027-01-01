@@ -7,7 +7,7 @@ extends RefCounted
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
-const ARMED_NOTE: String = "Click again to spend it there. A spent certificate can't be taken back."
+const ARMED_NOTE: String = "Press again to spend it there. A spent certificate can't be taken back."
 const NO_SUCH: String = "You hold no such XP certificate."
 
 ## What FarmCommands.remote was asked, as [action, arguments] (a guest's host path).

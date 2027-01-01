@@ -145,6 +145,7 @@ var _claim_patch: ClaimPatch  # slice 381
 var _well_site: WellSite  # slice 384
 const BottleView: GDScript = preload("res://scripts/world/bottle_view.gd")
 var _bottles: BottleView
+var _boat: RiverBoat = null  # slice 1212
 const SandView := preload("res://scripts/world/sand_view.gd")
 const SandGame := preload("res://scripts/ui/sand_game.gd")
 var _castles: SandView
@@ -190,6 +191,7 @@ var _robots_ui: RobotsUI
 var _shuttle_ui: ShuttleUI
 var _landing: LandingDressing
 var _job_board: JobBoardUI
+var _basket: LinBasketUI
 var _stall: BramStallUI
 ## Whether Bram's buttons were last drawn for the pad.
 var _bram_pad: bool = false
@@ -425,6 +427,9 @@ func _ready() -> void:
 		chart.world = _world_view
 		chart.post = _bottles
 		_hud.get_parent().add_child(chart)
+		_boat = RiverBoat.new()
+		_boat.site = _river_pump_site
+		$WorldView/WorldViewport/World.add_child(_boat)
 	_pucker_lake = PuckerLake.new()
 	$WorldView/WorldViewport/World.add_child(_pucker_lake)
 	if Terrain.pucker_cut:
@@ -862,14 +867,18 @@ func _ready() -> void:
 	_bram_bay.get_parent().add_child(robot_stand)
 	_job_board = JobBoardUI.new()
 	_hud.get_parent().add_child(_job_board)
+	_basket = LinBasketUI.new()
+	_hud.get_parent().add_child(_basket)
 	_stall = BramStallUI.new()
 	_stall.service = _service_at_stall
 	_stall.calibrate = _ride_at_stall
 	_stall.calibrate_pins = _board_at_stall.bind(true)
 	_hud.get_parent().add_child(_stall)
-	for sheet: OfferSheet in [_stall, _job_board]:
+	for sheet: OfferSheet in [_stall, _job_board, _basket]:
 		sheet.visibility_changed.connect(_hud.follow_sheet.bind(sheet))
 	FarmPumpUI.install(_bram_bay.get_parent(), _hud.get_parent(), verb_target)
+	HouseCallProps.install(_bram_bay.get_parent())
+	HouseCallUI.install(_hud.get_parent(), verb_target)
 	_tractor_markers = Node3D.new()
 	_tractor_markers.name = "TractorRouteMarkers"
 	$WorldView/WorldViewport/World.add_child(_tractor_markers)
@@ -1230,6 +1239,10 @@ func _press_target() -> Dictionary:
 		var board: Vector3 = _bram_bay.board.global_position
 		if nearest.is_empty() or _nearer_to_me(board, nearest.at):
 			nearest = {"at": board, "verb": "Read the job board", "action": &"interact", "sheet": _job_board}
+	if _basket.can_open():
+		var basket: Vector3 = _bram_bay.basket.global_position
+		if nearest.is_empty() or _nearer_to_me(basket, nearest.at):
+			nearest = {"at": basket, "verb": "Look at Lin's basket", "action": &"interact", "sheet": _basket}
 	if nearest.is_empty():
 		return other
 	# The pad Bram parks on is only something to look at, and sits right under his stall.
@@ -1316,7 +1329,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _tryout.target() if _tryout != null else {}]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _boat_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -1552,7 +1565,7 @@ func _npc_target() -> Dictionary:
 		id = "roz"
 		figure = _claim_patch.roz
 	# Slice 391: Rick stands by the pump house.
-	if _river_pump_site != null and at.distance_to(DownstreamCase.RILL_AT) <= DownstreamCase.TALK_M and (figure == null
+	if _river_pump_site != null and _river_pump_site.rill.visible and at.distance_to(DownstreamCase.RILL_AT) <= DownstreamCase.TALK_M and (figure == null
 			or at.distance_to(DownstreamCase.RILL_AT) < at.distance_to(Vector2(figure.global_position.x, figure.global_position.z))):
 		id = "rill"
 		figure = _river_pump_site.rill
@@ -1951,6 +1964,15 @@ func _hill_target() -> Dictionary:
 	return {"at": ClaimPatch.ground(spot["at"]) + Vector3.UP, "verb": spot["verb"], "action": &"interact", "hill": spot["job"]}
 
 
+func _boat_target() -> Dictionary:
+	if _boat == null or not CoopWalkers.on_foot():
+		return {}
+	var spot: Dictionary = RiverBoat.wanted(GameState, GameState.local_player_id)
+	if spot.is_empty():
+		return {}
+	return {"at": ClaimPatch.ground(spot["at"]) + Vector3.UP, "verb": spot["verb"], "action": &"interact", "boat": spot["job"]}
+
+
 func _use_hill(job: String) -> void:
 	if job == "page":
 		SideCardUI.open_for(self, HillQuests.ID, HillQuests.barometer_card)
@@ -2244,6 +2266,19 @@ func _second_hint() -> String:
 	if next.is_empty() or me.distance_to(next["at"]) > SURVEY_HINT_M or me.distance_to(next["at"]) <= SecondCase.REACH_M:
 		return ""
 	return PlaceBearing.line(next["name"], me, next["at"])
+
+
+## Which way the gauges of an open house call are, for whoever is near them on foot or in their rover.
+func _house_call_hint() -> String:
+	if not HouseCall.is_open(GameState) or GameState.rover_is_away(_rover.rover_id):
+		return ""
+	var me: Vector2 = _walkers.own_at()
+	if me == Vector2.INF:
+		me = Vector2(_rover.global_position.x, _rover.global_position.z)
+	var at: Vector2 = HouseCall.spot(HouseCall.row_of(GameState))
+	if me.distance_to(at) > SURVEY_HINT_M or me.distance_to(at) <= HouseCall.num("reach_m"):
+		return ""
+	return PlaceBearing.line(HouseCall.line("hint"), me, at)
 
 
 ## Which way the next cross or the mark is, for whoever is near it on foot or in their rover.
@@ -3016,7 +3051,7 @@ func _farm_line() -> String:
 		line = _errand_line()
 	if line != "":
 		return line
-	for ask: Callable in [_rover.away_text, _first_plant_hint, _survey_hint, _second_hint, _star_hint, _ping_hint, _liar_hint, _nana_hint, _echo_hint, _somewhere_hint]:
+	for ask: Callable in [_rover.away_text, _first_plant_hint, _survey_hint, _second_hint, _house_call_hint, _star_hint, _ping_hint, _liar_hint, _nana_hint, _echo_hint, _somewhere_hint]:
 		line = ask.call()
 		if line != "":
 			return line
@@ -4374,7 +4409,7 @@ func _fly_kite() -> void:
 	add_child(page)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if PlaytestNotes.is_typing() or (_stall != null and _stall.visible) or (_job_board != null and _job_board.visible):
+	if PlaytestNotes.is_typing() or (_stall != null and _stall.visible) or (_job_board != null and _job_board.visible) or (_basket != null and _basket.visible):
 		return
 	# Debug builds only: F8 paints the ground by biome (biomes.md section 6, step 4).
 	# Caught here, outside the world viewport, and handed to the ground.
@@ -4545,6 +4580,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("hill") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_use_hill(verb_target()["hill"])
+	elif event.is_action_pressed(&"interact") and verb_target().has("boat") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()
+		_boat.open(verb_target()["boat"], _hud.get_parent())
 	elif event.is_action_pressed(&"interact") and verb_target().has("cupboard") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_ask_into_cupboard(verb_target()["cupboard"])

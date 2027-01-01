@@ -391,7 +391,7 @@ func _guest() -> void:
 	FarmCommands.guest = true
 	GameState.second_secret = {}
 	FarmCommands.remote = func(action: StringName, arguments: Array) -> Variant:
-		_asked.append([action, arguments])
+		_asked.append([action, arguments.slice(0, LatePress.TAKES.get(action, arguments.size()))])
 		return { "ok": true, "line": "The host said so." }
 	_open()
 	_press("call")

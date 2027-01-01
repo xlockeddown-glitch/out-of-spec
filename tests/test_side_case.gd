@@ -338,7 +338,7 @@ func test_ice_map_book() -> String:
 
 func test_plant_lamp_book() -> String:
 	var rule := SideCase.rules("a_lamp_for_one_pea")
-	if rule == null or rule.stages() != ["asked", "seen", "leaf", "why", "hours", "lit"]:
+	if rule == null or rule.stages() != ["asked", "pots", "seen", "leaf", "why", "hours", "lit"]:
 		return "Missing plant lamp stage."
 	for pick: String in ["dot", "clover", "sunday"]:
 		if SideCase.problem({PeaLampQuest.ID: {"stage": "lit", "pick": pick}}, null) != "":
@@ -388,6 +388,13 @@ func test_blanket_stages() -> String:
 	return "" if rule.picks("chosen") == ["names", "thanks", "seat"] and rule.picks("sewed") == [] else "Wrong thanks for the steward."
 
 
+func test_eleven_hooks_book() -> String:
+	var rule := SideCase.rules("eleven_hooks")
+	if rule == null or rule.stages() != ["asked", "slid", "hose", "middle", "level", "hung"]:
+		return "Missing coat hook stages."
+	return "" if rule.picks("level") == ["names", "rocks", "animals"] and rule.picks("middle") == [] else "Wrong cards."
+
+
 func test_silver_bowl_book() -> String:
 	var rule := SideCase.rules("the_soup_is_never_hot")
 	if rule == null or rule.stages() != ["asked", "pointed", "taped", "dipped", "why", "off", "served"]:
@@ -400,7 +407,7 @@ func test_silver_bowl_book() -> String:
 
 func test_ruler_book() -> String:
 	var rule := SideCase.rules("wendells_ruler")
-	if rule == null or rule.stages() != ["asked", "looked", "counted", "sum", "height", "kept"]:
+	if rule == null or rule.stages() != ["asked", "looked", "worn", "counted", "sum", "height", "kept"]:
 		return "Missing birthday ruler stages."
 	for pick: String in ["ten", "hang", "give"]:
 		if pick not in rule.picks("height") or pick not in rule.picks("kept") or pick in rule.picks("sum"):

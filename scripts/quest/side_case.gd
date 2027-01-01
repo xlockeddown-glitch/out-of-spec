@@ -14,6 +14,7 @@ static var KEYS: Array[String] = [
 	"the_frostline_clock",
 	"a_hands_width",
 	"thousand_year_glow",
+	"weighing_asterisk",
 	"gerald_underground",
 	"sorry_bolt",
 	"which_winter",
@@ -39,6 +40,8 @@ static var KEYS: Array[String] = [
 	"room_for_everyone",
 	"the_flapping_umbrellas",
 	"four_times_the_boot_washer",
+	"how_fast_is_the_river",
+	"eleven_hooks",
 	"one_button_for_everything",
 ]
 static var RULES: Dictionary = {
@@ -62,6 +65,7 @@ static var RULES: Dictionary = {
 	"pims_big_tunnel": preload("res://scripts/quest/pim_map_quest.gd"),
 	"a_hands_width": preload("res://scripts/quest/flag_rope_quest.gd"),
 	"thousand_year_glow": preload("res://scripts/quest/glow_quest.gd"),
+	"weighing_asterisk": preload("res://scripts/quest/weigh_goat_quest.gd"),
 	"gerald_underground": preload("res://scripts/quest/gerald_quest.gd"),
 	"sorry_bolt": preload("res://scripts/quest/sorry_bolt_quest.gd"),
 	"which_winter": preload("res://scripts/quest/which_winter_quest.gd"),
@@ -87,6 +91,8 @@ static var RULES: Dictionary = {
 	"room_for_everyone": preload("res://scripts/quest/blanket_quest.gd"),
 	"the_flapping_umbrellas": preload("res://scripts/quest/umbrella_quest.gd"),
 	"four_times_the_boot_washer": preload("res://scripts/quest/washer_quest.gd"),
+	"how_fast_is_the_river": preload("res://scripts/quest/river_speed_quest.gd"),
+	"eleven_hooks": preload("res://scripts/quest/eleven_hooks_quest.gd"),
 	"one_button_for_everything": preload("res://scripts/quest/button_quest.gd"),
 }
 static var test_rules: Dictionary = {}

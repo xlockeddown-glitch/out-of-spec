@@ -5,6 +5,7 @@ const ID := Q.ID
 const ZONE := OlympusDepth.ZONE
 const Solo := preload("res://tests/test_loud_case.gd")
 const Offers := Solo.Offers
+const Hands := preload("res://tests/test_hand_work.gd")
 const Pim := preload("res://tests/test_pims_big_tunnel.gd")
 const Ground := preload("res://tests/test_groundfall_ui.gd")
 var net := preload("res://tests/test_burrow_coop.gd").new()
@@ -48,14 +49,63 @@ func _read(farm: Node, who: String) -> bool:
 	if not farm.side_step(ID, "talk").ok:
 		return false
 	_arrive(farm, who)
-	return farm.side_step(ID, "open").ok and farm.side_step(ID, "play").ok and farm.side_read(ID, 0).ok
+	return farm.side_answer(ID, Q.BOLTS[Q.held(farm)]).ok and farm.side_step(ID, "play").ok and farm.side_read(ID, 0).ok
+
+func _tighten(farm: Node) -> bool:
+	for thing: int in [4, 2, 5, 3]:  # Two friends can take them in any order.
+		if farm.side_choose(ID, "plank").ok or not farm.side_read(ID, thing).ok:
+			return false
+	return farm.side_state[ID].found & Q.ALL == Q.ALL
+
+func test_the_bolt_that_held() -> String:
+	var seen := {}
+	for world: int in range(1, 40):
+		var why := Solo.new()._with(func(farm: Node, who: String) -> String:
+			farm.world_seed = world
+			var held := Q.held(farm)
+			seen[held] = true
+			Offers._before_bolt(farm)
+			farm.side_quests()
+			farm.side_state[ID].stage = "asked"
+			_arrive(farm, who)
+			if Q.straight(farm) != 1 << held:
+				return "The paint shows another bolt."
+			var miss: float = Q.BOLTS[(held + 1) % 4]
+			var reply: Dictionary = farm.side_answer(ID, miss)
+			if reply.ok or reply.line != Q.line("crooked") or farm.side_answer(ID, miss).ok or farm.side_step(ID, "play").ok:
+				return "A turned bolt passed."
+			if not farm.side_answer(ID, Q.BOLTS[held]).ok or farm.side_state[ID].stage != "loose" or farm.side_state[ID].found:
+				return "The straight line was refused."
+			return "")
+		if why != "":
+			return why
+	return "" if seen.size() == 4 else "Every farm has the same bolt."
+
+## A farm saved before the bolts were tightened by hand still has all four to do.
+func test_bolts_by_hand_and_an_older_row() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _read(farm, who):
+			return "Missing card."
+		farm.side_state[ID].merge({"stage": "worked", "found": 1, "value": 18.5}, true)
+		if farm.side_choose(ID, "plank").ok or farm.side_read(ID, 1).ok or farm.side_read(ID, 6).ok:
+			return "Skipped the bolts."
+		var was := Q.straight(farm)
+		for i: int in 4:
+			if Q.card(farm.side_state[ID]).bench.read != i + 2 or not farm.side_read(ID, i + 2).ok or not Q.straight(farm) & 1 << i:
+				return "Bolt %d stayed loose." % (i + 1)
+			var row: Dictionary = farm.side_state[ID].duplicate()
+			if not farm.side_read(ID, i + 2).ok or farm.side_state[ID] != row:
+				return "A friend's late pull changed something."
+		if was == 15 or Q.straight(farm) != 15 or Q.card(farm.side_state[ID]).has("bench"):
+			return "The bolts aren't all tight."
+		return "" if farm.side_choose(ID, "plank").ok else "No seat.")
 
 func test_all_seats_and_inclusive_limits() -> String:
 	for pick: String in ["plank", "tractor", "bucket"]:
 		var why := Solo.new()._with(func(farm: Node, who: String) -> String:
 			var answer: float = {"plank": 18.25, "tractor": 18.55, "bucket": 18.85}[pick]
 			var before := [farm.lab_xp, farm.credits, farm.quest_point_total(who), GameClock.elapsed_days]
-			if not _read(farm, who) or not farm.side_answer(ID, Q.EARTH).ok or not farm.side_answer(ID, answer).ok:
+			if not _read(farm, who) or not farm.side_answer(ID, Q.EARTH).ok or not farm.side_answer(ID, answer).ok or not _tighten(farm):
 				return "Stopped before %s at %s." % [pick, farm.side_state[ID]]
 			var reply: Dictionary = farm.side_choose(ID, pick)
 			var row: Dictionary = farm.side_state[ID]
@@ -133,8 +183,9 @@ func test_guest_from_ferro_to_the_last_choice() -> String:
 		farm.side_quests()
 		var who: String = net._id(guest)
 		net._walk(who, GroundfallCamp.stand_at("ferro"))
-		for task: Array in [[&"side_step", "talk", "asked"], [&"side_step", "open", "loose"], [&"side_step", "play", "hung"],
-				[&"side_read", 0, "hung"], [&"side_answer", Q.EARTH, "why"], [&"side_answer", 18.55, "worked"], [&"side_choose", "bucket", "tight"]]:
+		for task: Array in [[&"side_step", "talk", "asked"], [&"side_answer", Q.BOLTS[Q.held(farm)], "loose"], [&"side_step", "play", "hung"],
+				[&"side_read", 0, "hung"], [&"side_answer", Q.EARTH, "why"], [&"side_answer", 18.55, "worked"],
+				[&"side_read", 2, "worked"], [&"side_read", 3, "worked"], [&"side_read", 4, "worked"], [&"side_read", 5, "worked"], [&"side_choose", "bucket", "tight"]]:
 			var args := [ID, task[1]]
 			if task[2] != "asked":
 				_arrive(farm, who)

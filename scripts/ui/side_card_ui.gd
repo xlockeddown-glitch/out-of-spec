@@ -206,7 +206,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID] or TryoutCorner.PICTURES.has(quest)
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, WeighGoatQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest)
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	if quest == TankQuest.ID:
@@ -219,6 +219,8 @@ func _ready() -> void:
 		column.add_child(preload("res://scripts/ui/cloud_section.gd").new())
 	elif quest == BlanketQuest.ID:
 		column.add_child(preload("res://scripts/ui/blanket_section.gd").new())
+	elif quest == RiverSpeedQuest.ID:
+		column.add_child(preload("res://scripts/ui/river_section.gd").new())
 	if TryoutCorner.PICTURES.has(quest):
 		_drawn = load(TryoutCorner.PICTURES[quest]).new()
 		if &"page" in _drawn:
@@ -287,7 +289,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID] or TryoutCorner.PICTURES.has(quest) else WIDE_ROOM):
+		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest) else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
@@ -318,7 +320,8 @@ func _button(parent: Control, text: String, press: Callable) -> void:
 	parent.add_child(button)
 	_stops.append(button)
 
-## A notice about a parked rover has no signal of its own, so look again twice a second.
+## A notice about a parked rover or the end of an hour has no signal of its own. A card with a notice, even an
+## empty one, is looked at again twice a second.
 var _look: float = 0.0
 
 func _process(delta: float) -> void:
@@ -372,7 +375,8 @@ func _refresh() -> void:
 	var again: String = card.get("again", "")
 	var shown: Array = [row.stage, action, choices, card.get("unit"), again]
 	var extra: Dictionary = card.get("extra", {})
-	shown.append_array([extra.keys(), card.get("picture", "")])
+	var bench: Dictionary = card.get("bench", {})
+	shown.append_array([extra.keys(), card.get("picture", ""), bench.get("id", "")])
 	_show_picture(card.get("picture", ""))
 	if card.has("pictures"):
 		shown.append(card.pictures)
@@ -397,7 +401,7 @@ func _refresh() -> void:
 		if notice != _notice:
 			if _shell.note.text in ["", _notice]: _shell.note.text = notice
 			_notice = notice
-			set_process(_notice != "")
+			set_process(card.has("notice"))
 		return
 	# News on the same page leaves the focus and the scroll where the player put them.
 	var same_page: bool = not _shown.is_empty() and _shown[0] == row.stage
@@ -410,6 +414,8 @@ func _refresh() -> void:
 			_shell.note.text = ""
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	_shown = shown.duplicate(true)
+	if _drawn != null:
+		_drawn.queue_redraw()
 	_stops = [_close]
 	if _drawn != null and _drawn.has_method(&"stops"):
 		_stops.append_array(_drawn.stops())
@@ -433,13 +439,17 @@ func _refresh() -> void:
 			if not same_page: _scroll.scroll_vertical = 0
 	if _shell.note.text == _notice: _shell.note.text = ""
 	_notice = notice
-	set_process(_notice != "")
+	set_process(card.has("notice"))
 	if card.has("notice"):
 		_shell.note.text = card.notice
 	_wait_on().grab_focus()
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
+	if not bench.is_empty():
+		HandWork.add_to(self, _actions, bench)
+	elif has_meta(HandWork.NEXT):
+		remove_meta(HandWork.NEXT)  # Only a job that follows at once takes the focus.
 	if card.has("unit"):
 		var entry := FieldPanel.side_by_side(_actions)
 		_number = LineEdit.new()
@@ -461,19 +471,25 @@ func _refresh() -> void:
 		_button(entry if _wide else pad, SideCase.words("clear"), _number.clear)
 		_button(entry if _wide else _actions, SideCase.words("answer"), _answer)
 	elif action in [&"side_step", &"side_read", &"side_answer", &"side_choose"]:
+		var side_by_side: Control = _actions
+		if not bench.is_empty():  # The picture takes the room of two rows of buttons. Four short ones stand under what they name.
+			side_by_side = GridContainer.new()
+			side_by_side.columns = 4 if choices.size() == 4 else 2
+			_actions.add_child(side_by_side)
 		for arg: Variant in choices:
 			if arg is String and arg == "later" and Structures.Lots.ROWS.has(quest):
 				_button(_actions, choices[arg], queue_free)
 				_stops.back().grab_focus()
 			else:
-				_button(_actions, choices[arg], _send.bind(action, arg))
+				_button(side_by_side, choices[arg], _send.bind(action, arg))
+				_stops.back().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for caption: String in extra:
 		_button(_actions, caption, _press_extra.bind(extra[caption]))
 	if _wide:
 		for stop: Control in _stops:
 			stop.custom_minimum_size = stop.custom_minimum_size.max(Vector2(62, 62))
 			stop.add_theme_font_size_override(&"font_size", 19)
-			if stop is Button and stop.get_parent() == _actions:
+			if stop is Button and (stop.get_parent() == _actions or stop.get_parent() is HandWork):
 				stop.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _wide or Structures.Lots.ROWS.has(quest):
 		# A transparent center still lets a shadow tint the words underneath.

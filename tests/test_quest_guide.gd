@@ -230,6 +230,13 @@ func test_every_goat_step_leads_back_to_the_shuttle() -> String:
 	return ""
 
 
+func test_every_weighing_step_leads_back_to_the_shuttle() -> String:
+	for step: String in WeighGoatQuest.STAGES:
+		if QuestGuide.place_of(WeighGoatQuest.ID, step) != "shuttle_terminal":
+			return "Missing the way back to Asterisk for " + step
+	return ""
+
+
 func test_every_survey_step_leads_back_to_the_shuttle() -> String:
 	for step: String in ["asked", "seen", "shuffled", "tasted", "judged", "chosen"]:
 		if QuestGuide.place_of("nine_out_of_ten", step) != "shuttle_terminal":
@@ -715,6 +722,13 @@ func test_camp_quests_stay_at_camp() -> String:
 		for step: String in quest.stages():
 			if QuestGuide.place_of(quest.ID, step) != "laundry_pod":
 				return "Lost the camp at %s, %s" % [quest.ID, step]
+	return ""
+
+
+func test_the_coat_hooks_stay_in_the_lava_tubes() -> String:
+	for step: String in ["asked", "slid", "middle", "level", "hung"]:
+		if QuestGuide.place_of(ElevenHooksQuest.ID, step) != "tunnel_pad":
+			return "Lost the hooks at " + step
 	return ""
 
 

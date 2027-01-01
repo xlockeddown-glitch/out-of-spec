@@ -396,6 +396,7 @@ func _build_blocks() -> void:
 	var clear: Array[Vector2i] = []
 	if ZoneDepth.local_depth == 0:
 		clear = [Camp.cell(ZoneDepth.ZONE), LavaHub.BOARD_CELL]
+		clear.append_array(ElevenHooksQuest.CELLS)
 	var magma: Array[Transform3D] = []
 	var magma_colors: Array[Color] = []
 	var half: float = CELL_M * 0.5

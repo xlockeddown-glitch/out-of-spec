@@ -244,7 +244,7 @@ static func open_ground(world_seed: int) -> Taken:
 			FrostDressing.landmark_footprints(), RelayArchLandmarks.landmark_footprints(), BasaltDressing.landmark_footprints(),
 			Structures.Lots.footprints(), UmbraCamp.landmark_footprints(), CupboardCrack.landmark_footprints(), SnowBank.landmark_footprints(), {"SnowPlay": SnowPlay.PATCH.grow(2)}]:
 		_open_ground.boxes.append_array(feet.values())
-	_open_ground.boxes.append_array([SticksBridge.footprint(), HonestyTin.FOOTPRINT, RobotStand.FOOTPRINT])
+	_open_ground.boxes.append_array([SticksBridge.footprint(), HonestyTin.FOOTPRINT, RobotStand.FOOTPRINT, LinBasketProp.footprint()])
 	for id: String in StationGifts.ids():
 		for part: Dictionary in StationGifts.parts(id):
 			_open_ground.boxes.append(StationGifts.footprint(part))
