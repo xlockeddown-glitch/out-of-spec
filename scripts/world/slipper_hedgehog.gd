@@ -14,6 +14,7 @@ const TROT_MPS: float = 3.4
 const ROLLED_S: float = 1.4
 const SHOW_S: float = 3.8
 const BESIDE_M: float = 0.95
+const BODY_M: float = 0.32
 ## Toward the camera, and how far it turns away from there to look at the player.
 const FRONT: float = PI * 1.25
 const TURNS_RAD: float = 0.8
@@ -97,12 +98,19 @@ func corner(nth: int) -> Vector3:
 
 
 func is_free() -> bool:
-	return is_out() and super()
+	return is_out() and not is_walking_home() and super()
+
+
+## On its way to the corner where the next round starts. Nobody can start one until it is there.
+func is_walking_home() -> bool:
+	return stage == Stage.IDLE and not _way.is_empty()
+
+
+func shows_sign() -> bool:
+	return super() and not is_walking_home()
 
 
 func use() -> void:
-	if stage == Stage.IDLE and not _way.is_empty():
-		return
 	super()
 	if stage == Stage.READY:
 		heard = 0.0
@@ -116,7 +124,7 @@ func do(what: Do) -> void:
 	_doing_s = 0.0
 
 
-## Off to corner number `nth`, along the wall, across the middle and along the other wall.
+## Off to `at`, along the wall, across the middle and along the other wall.
 func trot_to(at: Vector3) -> void:
 	_way.clear()
 	if signf(at.z) != signf(position.z) and absf(position.x - CROSS_X) > 0.3:
@@ -137,6 +145,14 @@ func finish() -> void:
 	super()
 	make_plan()
 	trot_to(corner(0))
+
+
+## A new day has a new path, and it walks over to where that one starts.
+func layout() -> void:
+	var was := day
+	super()
+	if day != was and stage == Stage.IDLE:
+		trot_to(corner(0))
 
 
 func _process(delta: float) -> void:
@@ -174,7 +190,7 @@ func _move(delta: float) -> void:
 		_way.clear()
 		position = corner(0)
 		return
-	click.enabled = stage == Stage.IDLE
+	click.enabled = stage == Stage.IDLE and _way.is_empty()
 	sign.visible = shows_sign()
 	_walk(delta)
 	match stage:
@@ -197,6 +213,7 @@ func _move(delta: float) -> void:
 
 
 func _walk(delta: float) -> void:
+	var went_home := is_walking_home()
 	var left := TROT_MPS * delta * (0.55 if stage in [Stage.IDLE, Stage.SHOW] else 1.0)
 	_gait = 0.0
 	while left > 0.0 and not _way.is_empty():
@@ -210,6 +227,8 @@ func _walk(delta: float) -> void:
 		left = 0.0
 	if not _way.is_empty():
 		_gait = 1.0
+	elif went_home:
+		scene._hint_dirty = true
 
 
 func _play(delta: float) -> void:
@@ -244,19 +263,36 @@ func _play(delta: float) -> void:
 				_next_corner()
 
 
-## It comes the last bit by itself and sits down next to the player, where the camera sees it.
+## It comes the last bit by itself and sits down next to the player, where the camera sees it. When there is no free way
+## to either side, it stays where it is, which is no more than a few steps from the player.
 func _sit_beside() -> void:
 	var at := player().global_position * Vector3(1, 0, 1)
-	var side := 1.0 if (position - at).dot(ACROSS) >= 0.0 else -1.0
 	var best := INF
-	for s: float in [side, -side]:
-		var to := at + ACROSS * s * BESIDE_M + TO_CAMERA * 0.1
-		# A place in the room, and the nearer one of the two if both are.
-		var cell := scene.area.world_to_cell(to)
-		var far := position.distance_to(to) + (100.0 if scene.area.is_solid(cell) else 0.0)
-		if far < best:
-			best = far
-			_way = [to] as Array[Vector3]
+	_way.clear()
+	for s: float in [1.0, -1.0]:
+		for nearer: float in [0.1, 0.5, -0.4]:
+			var to := at + ACROSS * s * sqrt(BESIDE_M * BESIDE_M - nearer * nearer) + TO_CAMERA * nearer
+			# The nearer side, and level with the player if that is free.
+			var far := position.distance_to(to) + absf(nearer - 0.1)
+			if far < best and _is_clear(to):
+				best = far
+				_way = [to] as Array[Vector3]
+
+
+## Whether it can walk straight to `to` without touching the furniture or a wall.
+func _is_clear(to: Vector3) -> bool:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var form := SphereShape3D.new()
+	form.radius = BODY_M
+	ask.shape = form
+	ask.collision_mask = 1
+	ask.exclude = [scene.walker.get_rid()]
+	var steps := ceili(position.distance_to(to) / 0.15)
+	for i: int in range(1, steps + 1):
+		ask.transform = Transform3D(Basis.IDENTITY, position.lerp(to, float(i) / steps) + Vector3.UP * 0.5)
+		if not get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty():
+			return false
+	return true
 
 
 func _pose(delta: float) -> void:

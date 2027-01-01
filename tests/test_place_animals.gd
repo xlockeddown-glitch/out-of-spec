@@ -140,6 +140,18 @@ func _cat_ready(hub: BeltHub) -> StationCat:
 	return cat
 
 
+## The words with the key hang over the cat's helmet, not in front of its face.
+func _words_over(hub: BeltHub, cat: StationCat) -> String:
+	hub._update_verb_prompt(cat.pull_click)
+	var words := hub._verb_prompt.get_rect()
+	var top := INF
+	for mesh: MeshInstance3D in cat.rig.find_children("*", "MeshInstance3D", true, false):
+		if mesh.is_visible_in_tree():
+			var box := mesh.global_transform * mesh.get_aabb()
+			top = minf(top, hub.camera.unproject_position(box.get_center() + Vector3.UP * box.size.y * 0.5).y)
+	return "" if hub._verb_prompt.visible and words.end.y < top else "On seat %d the words end at %.0f and the cat begins at %.0f." % [cat.seat, words.end.y, top]
+
+
 func test_the_cat_comes_down_with_the_key_the_pad_and_a_click() -> String:
 	return await _on(Shuttle.BELT, func(hub: BeltHub) -> String:
 		var cat := _cat_ready(hub)
@@ -159,6 +171,9 @@ func test_the_cat_comes_down_with_the_key_the_pad_and_a_click() -> String:
 			while cat.stage == stage.PLAY and jumps < 9:
 				if not _run(cat, func() -> bool: return cat.doing == StationCat.Do.WIGGLE and not cat.leaping()):
 					return "It never wiggles."
+				var covered := _words_over(hub, cat)
+				if covered != "":
+					return covered
 				_step(way, cat.pull_click)
 				if cat.doing != StationCat.Do.LEAP:
 					return "The %s does not pull the string." % way
@@ -420,15 +435,137 @@ func test_running_makes_it_curl_up_and_costs_nothing() -> String:
 			return "" if _follow(scene, hog, 6.4, 9.0) and _follow(scene, hog, 6.4, 9.0) else "It still listens with the games off."))
 
 
+## Two things want the same key here, and the nearer one gets it.
+func test_the_thermometer_and_the_hedgehog_share_the_key_by_distance() -> String:
+	return await _in_room("slipper_hedgehog", func(scene: WalkAreaScene, hog: SlipperHedgehog) -> String:
+		var held: Dictionary = GameState.quiet_state.duplicate(true)
+		GameState.quiet_state = {"step": 13, "met": true, "fed": true, "letters": true, "asks": 2, "watch": true, "most": 1, "alarm": 1}
+		var dial: Vector3 = DailyDials.SPOTS["quiet_warm"]
+		var reads: String = DailyDials.row("quiet_warm").prompt
+		hog._way.clear()
+		hog.position = SlipperHedgehog.CORNERS[5]
+		hog._process(0.01)
+		var said := "" if DailyDials.is_open(GameState, "quiet_warm") else "The thermometer is not to be read yet."
+		for share: float in [0.1, 0.3, 0.45, 0.55, 0.7, 0.9]:
+			# From the hedgehog to the thermometer.
+			_walk_to(scene, hog.position.lerp(Vector3(dial.x, 0, dial.z), share))
+			if hog.target().is_empty() or scene._dist(dial) > WalkArea.REACH_M:
+				said = "Both are to be in reach at %s." % share
+			var hint: String = scene.nearest_target().get("hint", "")
+			if hint.contains(reads if share < 0.5 else hog.words().name) or not hint.contains(hog.words().name if share < 0.5 else reads):
+				said = "%d%% of the way to the thermometer the key says: %s" % [share * 100, hint]
+			if said != "":
+				break
+		if said == "":
+			# The key does what it says: it starts the round and opens no book.
+			_walk_to(scene, hog.position + Vector3(-0.3, 0, -0.2))
+			_press()
+			if hog.stage != MoonAnimal.Stage.READY:
+				said = "The key does not reach the hedgehog in its corner."
+		GameState.quiet_state = held
+		return said)
+
+
+## After a round it walks to where the next one starts. Until it is there, nothing says that one can start.
+func test_nobody_is_asked_to_follow_it_while_it_walks_home() -> String:
+	return await _in_room("slipper_hedgehog", func(scene: WalkAreaScene, hog: SlipperHedgehog) -> String:
+		var name_of: String = hog.words().name
+		for way: String in ["key", "pad", "click"]:
+			hog._way.clear()
+			# The first time shows where the next round starts, and then it begins on the other side of the room.
+			for from: int in 2:
+				hog.turn = 0
+				hog.go(MoonAnimal.Stage.SHOW)
+				hog.position = SlipperHedgehog.CORNERS[3] if hog.corner(0).z < 0 else SlipperHedgehog.CORNERS[0]
+				hog.finish()
+			var steps := 0
+			while not hog._way.is_empty():
+				hog._process(0.1)
+				if hog._way.is_empty():
+					break
+				_walk_to(scene, hog.global_position + Vector3(0.9, 0, 0))
+				var hint: String = scene.nearest_target().get("hint", "")
+				if hog.click.enabled or hog.pick() != null or not hog.target().is_empty() or hint.contains(name_of) or hog.sign.visible:
+					return "It is offered on its way home: %s" % hint
+				# Where nothing else is in reach, the key is pressed too. Elsewhere it opens that other thing.
+				if way != "click" and hint == "":
+					_step(way, hog.click)
+				if hog.stage != MoonAnimal.Stage.IDLE:
+					return "The %s starts a round on its way home." % way
+				steps += 1
+			if steps < 10 or hog.position != hog.corner(0):
+				return "It goes home in %d steps." % steps
+			scene._hint_dirty = false
+			_walk_to(scene, hog.global_position + Vector3(0, 0, 0.3 if hog.position.z < 0 else -0.3))
+			hog._process(0.05)
+			if not hog.click.enabled or not scene.nearest_target().get("hint", "").contains(name_of):
+				return "It is not offered again when it is home at %s: %s" % [hog.position, scene.nearest_target().get("hint", "")]
+			_step(way, hog.click)
+			if hog.stage != MoonAnimal.Stage.READY:
+				return "The %s does not start the next round." % way
+			hog.go(MoonAnimal.Stage.IDLE)
+		# A new day has a new path, and it walks to where that one starts.
+		for later: int in 12:
+			GameClock.elapsed_days += 1.0
+			hog.layout()
+			_run(hog, func() -> bool: return hog._way.is_empty())
+			if hog.position != hog.corner(0) or hog.corner(1).distance_to(hog.position) < 2.0:
+				return "On day %d it starts at %s." % [later, hog.position]
+		return "")
+
+
+func _touches(scene: WalkAreaScene, at: Vector3, radius: float = 0.3) -> String:
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var form := SphereShape3D.new()
+	form.radius = radius
+	ask.shape = form
+	ask.collision_mask = 1
+	ask.exclude = [scene.walker.get_rid()]
+	ask.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.5)
+	var hits := scene.get_world_3d().direct_space_state.intersect_shape(ask, 1)
+	return "" if hits.is_empty() else str((hits[0].collider as Node).get_path())
+
+
+func _walks_clear(scene: WalkAreaScene, hog: SlipperHedgehog) -> String:
+	while not hog._way.is_empty():
+		hog._walk(0.05)
+		var why := _touches(scene, hog.global_position)
+		if why != "":
+			return "runs into %s at %s." % [why, hog.position]
+	return ""
+
+
+## From every corner, to a player on any side of it, and back home from there.
+func test_it_runs_into_nothing_on_its_way_to_the_player_and_home() -> String:
+	return await _in_room("slipper_hedgehog", func(scene: WalkAreaScene, hog: SlipperHedgehog) -> String:
+		var tried := 0
+		for nth: int in MoonMeetings.CORNERS:
+			for turn: int in 16:
+				for far: float in [0.8, 1.45]:
+					var home: Vector3 = SlipperHedgehog.CORNERS[nth]
+					var at := home + Vector3.RIGHT.rotated(Vector3.UP, TAU * turn / 16.0) * far
+					if _touches(scene, at, 0.35) != "":
+						continue
+					tried += 1
+					hog.position = home
+					_walk_to(scene, at)
+					hog.go(MoonAnimal.Stage.SHOW)
+					hog._sit_beside()
+					var why := _walks_clear(scene, hog)
+					if why != "":
+						return "From corner %d to a player at %s it %s" % [nth, at, why]
+					var beside := hog.position
+					for to: int in MoonMeetings.CORNERS:
+						hog.position = beside
+						hog.trot_to(SlipperHedgehog.CORNERS[to])
+						why = _walks_clear(scene, hog)
+						if why != "":
+							return "From a player at %s next to corner %d back to corner %d it %s" % [at, nth, to, why]
+		return "" if tried > 100 else "Only %d places tried." % tried)
+
+
 func test_it_walks_round_the_furniture_and_sleeps_elsewhere_at_night() -> String:
 	return await _in_room("slipper_hedgehog", func(scene: WalkAreaScene, hog: SlipperHedgehog) -> String:
-		var ask := PhysicsShapeQueryParameters3D.new()
-		var form := SphereShape3D.new()
-		form.radius = 0.3
-		ask.shape = form
-		ask.collision_mask = 1
-		ask.exclude = [scene.walker.get_rid()]
-		var space := scene.get_world_3d().direct_space_state
 		for from: int in MoonMeetings.CORNERS:
 			for to: int in MoonMeetings.CORNERS:
 				if from / 3 == to / 3:
@@ -436,10 +573,9 @@ func test_it_walks_round_the_furniture_and_sleeps_elsewhere_at_night() -> String
 				hog.position = SlipperHedgehog.CORNERS[from]
 				hog.trot_to(SlipperHedgehog.CORNERS[to])
 				while not hog._way.is_empty():
-					ask.transform = Transform3D(Basis.IDENTITY, hog.global_position + Vector3.UP * 0.5)
-					var hits := space.intersect_shape(ask, 1)
-					if not hits.is_empty():
-						return "It runs into %s at %s." % [(hits[0].collider as Node).get_path(), hog.position]
+					var why := _touches(scene, hog.global_position)
+					if why != "":
+						return "It runs into %s at %s." % [why, hog.position]
 					hog._walk(0.05)
 		hog.trot_to(hog.corner(0))
 		hog._process(0.05)

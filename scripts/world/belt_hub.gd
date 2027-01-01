@@ -539,6 +539,12 @@ func _on_console() -> void:
 
 
 ## The cat, and the drifting lumps and their rack, next to what the other hubs have.
+func _update_verb_prompt(pick: Clickable) -> void:
+	super(pick)
+	if cat != null and pick == cat.pull_click and _verb_prompt.visible:
+		_verb_prompt.point_at(camera.unproject_position(cat.words_at()), pick.verb)
+
+
 func _nearby_pick() -> Clickable:
 	var pick: Clickable = cat.pick() if cat != null else null
 	if pick == null:

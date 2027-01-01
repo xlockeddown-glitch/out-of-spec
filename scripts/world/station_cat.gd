@@ -12,6 +12,7 @@ const LEAP_M: float = 0.5
 const SULK_S: float = 1.1
 const DUCK_S: float = 0.55
 const SHOW_S: float = 3.6
+const WORDS_M: float = 3.6
 const FLOOR_AT := Vector3(1.08, 0.0, 0.35)
 
 ## What it does while one plays: watch the toy, wiggle, jump or look away.
@@ -93,12 +94,15 @@ func _make_head(on: Node3D, at: Vector3) -> Node3D:
 func settle(size: Vector3) -> void:
 	super(size)
 	sign = make_sign(3.5)
-	# The words with the key hang at the middle of it, so that is over the cat.
-	pull_click = make_click(Vector3(0, 3.3, 0), Vector3(3.2, 2.4, 3.0), words().pull)
-	(pull_click.get_child(0) as Node3D).position.y = -2.1
+	pull_click = make_click(Vector3(0, 1.2, 0), Vector3(3.2, 2.4, 3.0), words().pull)
 	pull_click.name = "PullClick"
 	pull_click.clicked.connect(pull)
 	arm()
+
+
+## Where the words with the key hang while one plays: over its head, also when it sits on the top pipe.
+func words_at() -> Vector3:
+	return global_position + Vector3.UP * WORDS_M
 
 
 func pick() -> Clickable:

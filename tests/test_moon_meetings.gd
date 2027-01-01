@@ -135,7 +135,8 @@ func test_the_host_checks_and_writes_down_one_meeting_a_day() -> String:
 			_put(farm, ME, kind)
 			var made := MoonMeetings.plan(77, kind, day, 1)
 			var right: int = made.answer
-			var wrong: int = right + 900 if kind == "moon_mouse" else right + 1
+			# The weasel has three holes, so its wrong answer is another one of them.
+			var wrong: int = right + 900 if kind == "moon_mouse" else ((right + 1) % 3 if kind == "snow_weasel" else right + 1)
 			var gift := MoonMeetings.gift(77, kind, day)
 			var good: String = "" if gift == "" else ("stone" if gift == "stone" else FabRules.COLLECTIBLE_INPUT + gift)
 			var stock: int = 0 if good == "" else TradeRules.stock(farm, good)
