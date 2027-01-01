@@ -167,9 +167,9 @@ func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> 
 	if _count_type(deimos, "StaticBody3D") != 13 + 1 + 1:
 		problem = "DeimosHub StaticBody3D count changed: expected 15 (one is the finds' rack, one the raccoon), got %d." % _count_type(deimos, "StaticBody3D")
 	elif _count_type(deimos, "Area3D") != 7 + 7 + 1 + 4:
-		problem = "DeimosHub Area3D count changed: expected 15 (the long jump's sign, the finds' rack, six finds and the raccoon with its three lamps among them), got %d." % _count_type(deimos, "Area3D")
+		problem = "DeimosHub Area3D count changed: expected 19 (the long jump's sign, the finds' rack, six finds and the raccoon with its three lamps among them), got %d." % _count_type(deimos, "Area3D")
 	elif _count_type(deimos, "CollisionShape3D") != 20 + 8 + 1 + 5:
-		problem = "DeimosHub CollisionShape3D count changed: expected 29, got %d." % _count_type(deimos, "CollisionShape3D")
+		problem = "DeimosHub CollisionShape3D count changed: expected 34, got %d." % _count_type(deimos, "CollisionShape3D")
 	elif DeimosHub.ARRIVE_AT != Vector3(-2.0, 0.0, 7.0) or not is_equal_approx(DeimosHub.REACH_M, 9.0):
 		problem = "DeimosHub ARRIVE_AT or REACH_M changed."
 	elif deimos._spots() != {
