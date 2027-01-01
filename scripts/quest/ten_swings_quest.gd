@@ -120,15 +120,13 @@ static func _in_tank(farm: Node, who: String) -> bool:
 		and not farm._walkers().area_poses(CircusTank.ID).get(who, []).is_empty()
 
 
-## The stopwatch works from anywhere in the ring. Everything else is said to Zaza.
+## Everything works from anywhere in the ring, because the page comes up where the last reading was taken.
 func place_problem(farm: Node, who: String, at_stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
-	if not (offered(farm) or at_stage == "done"):
+	if not (offered(farm) or at_stage == "done") or not _in_tank(farm, who):
 		return no
 	if act == "answer" and arg < 0.0:
-		return "" if (TIMING.has(at_stage) or at_stage == "done") and _in_tank(farm, who) else no
-	if not MindTheNetQuest.is_near(farm, who):
-		return no
+		return "" if TIMING.has(at_stage) or at_stage == "done" else no
 	if act == "step":
 		return "" if [at_stage, arg] in [["", "talk"], ["told", "serve"]] else no
 	if act != "answer" or at_stage not in ASKING:

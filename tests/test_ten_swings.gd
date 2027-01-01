@@ -92,12 +92,9 @@ func test_alone_from_the_call_to_the_end() -> String:
 			w.stand(HOST, ClaimPatch.ground(CircusFront.FRONT))
 			if farm.call("side_" + deed[0], ID, deed[1]).ok:
 				return "%s worked from outside." % [deed]
-			var timing: bool = deed[0] == "answer" and deed[1] < 0.0
+			# Across the ring from Zaza, where the page can come up after a reading.
 			Net.stand(farm, HOST, CircusTank.IN + Vector2i.UP)
-			if not timing and farm.call("side_" + deed[0], ID, deed[1]).ok:
-				return "%s worked from across the ring." % [deed]
-			if not timing:
-				Net.stand(farm, HOST)
+			if deed[1] is String or deed[1] >= 0.0:
 				if farm.side_state[ID].stage not in Q.TIMING and farm.side_answer(ID, -8.0).ok:
 					return "A late reading was taken at %s." % farm.side_state[ID].stage
 			var reply: Dictionary = farm.call("side_" + deed[0], ID, deed[1])
