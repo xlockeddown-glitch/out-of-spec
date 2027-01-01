@@ -2616,11 +2616,11 @@
           "check": "side_stage", "quest": "a_hands_width", "is": ["asked", "hung", "why", "worked", "tied"]},
         {"id": "hung", "text": "Hang the rope at the striped post just inside the Polar Caps.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["hung", "why", "worked", "tied"]},
-        {"id": "why", "text": "Take both readings at the post and explain why the rope is too long.",
+        {"id": "why", "text": "Pull the rope tight at the striped post, take both readings and explain the extra rope.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["why", "worked", "tied"]},
         {"id": "worked", "text": "At the striped post, work out how short the cold tape was in millimeters.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["worked", "tied"]},
-        {"id": "tied", "text": "Choose how to take up the slack at the striped post.",
+        {"id": "tied", "text": "Walk the red rope back from its far end to the striped post, then take up the slack.",
           "check": "side_stage", "quest": "a_hands_width", "is": ["tied"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I can see the flags in all that snow. Come by for tea when you're home."}

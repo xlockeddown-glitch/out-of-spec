@@ -250,6 +250,30 @@ static func _tire(c: Control, at: Vector2, r: float, angle: float) -> void:
 	bar(c, at + down * r * 0.66, at + down * (r - 2), 7, Color.WHITE)
 
 
+## The last stretch of Nana's rope at the striped post. What hangs past the post is what she knitted too much.
+static func rope(c: HandWork.Bench, value: float) -> void:
+	ground(c, SNOW)
+	ground(c, SNOW.darkened(0.12), Rect2(0, 104, c.size.x, HIGH - 104))
+	var pull: float = clampf(value / c.place.x, 0, 1)
+	var lean: float = maxf(value - c.place.y, 0) * 0.8
+	var from := Vector2(38, 32)
+	var to := Vector2(c.size.x - 88 - lean, 32)
+	bar(c, Vector2(from.x, 110), from - Vector2(0, 8), 13, WOOD)
+	bar(c, Vector2(c.size.x - 88, 110), to - Vector2(0, 8), 13, CREAM)
+	for i: int in 4:
+		var at := Vector2(c.size.x - 88, 104).lerp(to, i / 4.0 + 0.1)
+		c.draw_line(at - Vector2(6.5, 0), at + Vector2(6.5, 0), RED, 9)
+	var line := PackedVector2Array()
+	for i: int in 25:
+		var t := i / 24.0
+		line.append(from.lerp(to, t) + Vector2(0, lerpf(58, 7, pull) * 4 * t * (1 - t)))
+	c.draw_polyline(line, RED, 9, true)
+	for i: int in range(3, 24, 6):
+		c.draw_colored_polygon([line[i] + Vector2(-9, 3), line[i] + Vector2(9, 3), line[i] + Vector2(0, 24)], BRASS if i % 4 == 1 else BLUE)
+	var end := to + Vector2(12 + 34 * pull, 10 + 20 * pull)
+	bar(c, to, end, 9, RED)
+	dot(c, end + Vector2(8, 3), 11, SKIN)
+
 ## The chalk mark comes down once in every turn.
 static func roll(c: HandWork.Bench, value: float) -> void:
 	var t := SpeedingQuest.tape()
