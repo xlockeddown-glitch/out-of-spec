@@ -39,6 +39,7 @@ class Lump:
 	var show_s: float = -1.0
 	var mine: bool = false
 	var gone: bool = false
+	var placed: bool = true  # false: today has no free spot for it
 	var from: Vector3
 	var line: String
 
@@ -195,7 +196,8 @@ func lay_out() -> void:
 	for i: int in lumps.size():
 		var lump := lumps[i]
 		lump.kind = deal[i]
-		lump.home = Vector3(spots[i].x, 0, spots[i].y)
+		lump.placed = i < spots.size()
+		lump.home = Vector3(spots[i].x, 0, spots[i].y) if lump.placed else Vector3.ZERO
 		lump.show_s = -1.0
 		lump.mine = false
 		lump.gone = false
@@ -219,8 +221,8 @@ func refresh(seen: bool = true) -> void:
 	for lump: Lump in lumps:
 		if lump.mine:
 			continue
-		var gone: bool = lump.id in taken
-		if gone and not lump.gone and seen and is_inside_tree():
+		var gone: bool = not lump.placed or lump.id in taken
+		if gone and lump.placed and not lump.gone and seen and is_inside_tree():
 			_burst(lump.body.global_position)
 		lump.gone = gone
 		lump.root.visible = not gone

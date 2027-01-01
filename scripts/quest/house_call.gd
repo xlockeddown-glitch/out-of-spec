@@ -611,11 +611,14 @@ static func setting_line(farm: Node) -> String:
 
 
 ## What this player does next, in one line.
-static func todo(farm: Node, who: String, moving: bool) -> String:
+static func todo(farm: Node, who: String, moving: bool, sat: bool = true) -> String:
 	var said: Dictionary = words(farm)
 	var side: String = side_of(farm, who)
 	if side == "":
-		return line("full") if SIDES.all(func(each: String) -> bool: return holder(farm, each) != "") else line("not_yours").format(said)
+		if SIDES.all(func(each: String) -> bool: return holder(farm, each) != ""):
+			return line("full")
+		# Only somebody who had a gauge can have lost it to the friend.
+		return line("not_yours").format(said) if sat else job_line(farm)
 	if is_judging(farm):
 		return line("todo_judge").format(said)
 	var partner: String = holder(farm, other(side))
