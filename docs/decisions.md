@@ -4371,3 +4371,12 @@ The chapter quests, the pumps, the well, the marmalade table and the turning pie
 - **Accepted:** the same wrong answer to Chet from both players costs its quarter of an hour twice. It changes nothing that is saved, so the key can't tell the two apart, and it is not worth a new saved field.
 - **Not in a key:** a number that moves by itself, like the dial of the barrel while the pump runs. A guest sees it a second late, so an honest press would be refused.
 - `tests/late_walk.gd` plays a story with the other player always one page behind. A new chapter quest gets a walk in `tests/test_late_press_chapters.gd`.
+
+## 2027-01-01 - Dr. Lin's big basket (slice 1181)
+
+- A basket at the end of Bram's stall asks for three or four different things at once, for somebody Lin knows. It starts when the farm has sold 30 crops in spec and gets a new list every 4 days. All numbers are [PLACEHOLDER] in `data/lin_baskets.json`.
+- **The next list can be read ahead**, so a player can plant for it. For that reason the farm saves both lists: what they ask for depends on the field, the recipes and the catches of the day they were written.
+- **It only asks for things the farm can get:** crops that are open and grow in the time there is, dishes the farm can cook, any fish once somebody has caught one, and a cut gem once the farm has cut one.
+- **Lin pays half as much again as her normal price** for each thing, right away. There is no extra prize for filling the basket, and nothing is lost when the time runs out.
+- **The host decides.** A press names the list, the line and what the player saw, so a late or second press takes and pays nothing.
+- Crops in the basket count as sold in spec and give the same XP as at Lin's. The basket is not a board job and does not count as one.

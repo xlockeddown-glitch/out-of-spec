@@ -190,6 +190,7 @@ var _robots_ui: RobotsUI
 var _shuttle_ui: ShuttleUI
 var _landing: LandingDressing
 var _job_board: JobBoardUI
+var _basket: LinBasketUI
 var _stall: BramStallUI
 ## Whether Bram's buttons were last drawn for the pad.
 var _bram_pad: bool = false
@@ -862,12 +863,14 @@ func _ready() -> void:
 	_bram_bay.get_parent().add_child(robot_stand)
 	_job_board = JobBoardUI.new()
 	_hud.get_parent().add_child(_job_board)
+	_basket = LinBasketUI.new()
+	_hud.get_parent().add_child(_basket)
 	_stall = BramStallUI.new()
 	_stall.service = _service_at_stall
 	_stall.calibrate = _ride_at_stall
 	_stall.calibrate_pins = _board_at_stall.bind(true)
 	_hud.get_parent().add_child(_stall)
-	for sheet: OfferSheet in [_stall, _job_board]:
+	for sheet: OfferSheet in [_stall, _job_board, _basket]:
 		sheet.visibility_changed.connect(_hud.follow_sheet.bind(sheet))
 	FarmPumpUI.install(_bram_bay.get_parent(), _hud.get_parent(), verb_target)
 	_tractor_markers = Node3D.new()
@@ -1230,6 +1233,10 @@ func _press_target() -> Dictionary:
 		var board: Vector3 = _bram_bay.board.global_position
 		if nearest.is_empty() or _nearer_to_me(board, nearest.at):
 			nearest = {"at": board, "verb": "Read the job board", "action": &"interact", "sheet": _job_board}
+	if _basket.can_open():
+		var basket: Vector3 = _bram_bay.basket.global_position
+		if nearest.is_empty() or _nearer_to_me(basket, nearest.at):
+			nearest = {"at": basket, "verb": "Look at Lin's basket", "action": &"interact", "sheet": _basket}
 	if nearest.is_empty():
 		return other
 	# The pad Bram parks on is only something to look at, and sits right under his stall.
@@ -4374,7 +4381,7 @@ func _fly_kite() -> void:
 	add_child(page)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if PlaytestNotes.is_typing() or (_stall != null and _stall.visible) or (_job_board != null and _job_board.visible):
+	if PlaytestNotes.is_typing() or (_stall != null and _stall.visible) or (_job_board != null and _job_board.visible) or (_basket != null and _basket.visible):
 		return
 	# Debug builds only: F8 paints the ground by biome (biomes.md section 6, step 4).
 	# Caught here, outside the world viewport, and handed to the ground.
