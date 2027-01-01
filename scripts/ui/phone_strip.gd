@@ -99,7 +99,7 @@ func _fit_window() -> void:
 		var drawn: int = ceili(own * larger)
 		label.add_theme_font_size_override("font_size", drawn)
 		var fit: Array = label.get_meta("fit")
-		fit[0] = minf(float(own) / drawn, _room(label) / label.get_line_height())
+		fit[0] = minf(float(own) / drawn, _room(label) / _line_height(label))
 		label.scale = Vector2.ONE * fit[0]
 		label.size = Vector2(fit[1] / fit[0], 0)
 		if label.has_meta("least"):
@@ -110,6 +110,12 @@ func _fit_window() -> void:
 
 static func _sharper(label: Label) -> float:
 	return float(label.get_meta("letters")) / label.get_theme_font_size("font_size")
+
+
+## The height of a line at the size the letters have now. A label only measures its own line again when
+## it is next drawn, so right after a change of size it still gives the old height.
+func _line_height(label: Label) -> float:
+	return label.get_theme_font("font").get_height(label.get_theme_font_size("font_size"))
 
 
 func _room(label: Label) -> float:
@@ -124,7 +130,7 @@ func _place(label: Label, x: float, y: float, width: float) -> void:
 	label.add_theme_font_override("font", _font)
 	label.add_theme_constant_override("line_spacing", 0)
 	face.add_child(label)
-	var factor: float = minf(1.0, _room(label) / label.get_line_height())
+	var factor: float = minf(1.0, _room(label) / _line_height(label))
 	label.scale = Vector2.ONE * factor
 	label.size = Vector2(width / factor, 0)
 	label.set_meta("fit", [factor, width])
