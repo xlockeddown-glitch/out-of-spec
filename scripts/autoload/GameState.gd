@@ -3318,7 +3318,7 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	for list: String in ["job_board", "active_jobs"]:
 		for job: Dictionary in data[list]:
 			if not _optional_fields(job, ["id", "customer", "item", "discipline", "area", "min_band", QUEST_JOB],
-					["pay", "min_tier", "bench_minutes", "due_in_days", "accepted_day", "flat_cut_pct"]):
+					["pay", "min_tier", "lab_level", "bench_minutes", "due_in_days", "accepted_day", "flat_cut_pct"]):
 				return "'%s' has a field of the wrong type." % list
 	# Only a job a quest handed out has these two, and such a job is never on
 	# the board. A quest has one job out at a time.
@@ -7085,6 +7085,21 @@ func lab_gates_opened_text(after: int, upto: int) -> String:
 	return "; ".join(parts)
 
 
+## The customers who come to the job board from level `after` + 1 to `upto`, one sentence each, with a
+## space in front: " New customer for the job board: Lin, with a soil probe.". "" if none, or if the
+## lab can't have their jobs yet.
+func lab_jobs_opened_text(after: int, upto: int) -> String:
+	var text: String = ""
+	for template: Dictionary in _job_templates():
+		var level: int = int(template.get("lab_level", 0))
+		if level <= after or level > upto or not _job_open(template):
+			continue
+		text += " New customer for the job board: %s, with %s." % [template.get("customer", "?"), template.get("item", "?")]
+		if int(template.get("min_tier", 0)) >= 2:
+			text += " It needs your own %s standard, Tier %s or better." % [template.get("discipline", "?"), SP811.integer(int(template["min_tier"]))]
+	return text
+
+
 # --- Late-level cosmetics (slice 35; Cosmetics) ---------------------------------
 
 ## Longer than a nameplate and outside the paint list. Empty text still clears a field.
@@ -7317,7 +7332,8 @@ func give_lab_xp(amount: int) -> void:
 	lab_xp_changed.emit()
 	if lab_level() > before:
 		var opened: String = lab_gates_opened_text(before, lab_level())
-		post_phone("LAB LEVEL UP: %s.%s" % [lab_phone_text(), "" if opened == "" else " Open at this level: %s." % opened])
+		post_phone("LAB LEVEL UP: %s.%s%s" % [lab_phone_text(), "" if opened == "" else " Open at this level: %s." % opened,
+			lab_jobs_opened_text(before, lab_level())])
 		# The jobs on offer change now, not next morning, as with a new band.
 		for gate: String in ["job_board", "accredited_jobs"]:
 			var level: int = lab_gate_level(gate)
@@ -19393,6 +19409,30 @@ func job_board_slot_note() -> String:
 	return ""
 
 
+## True once the lab's band, gates and level let the board offer `template`.
+func _job_open(template: Dictionary) -> bool:
+	var min_band: String = str(template.get("min_band", ""))
+	return _band_index_named(min_band) <= credibility_band_index() and lab_gate_open("job_board") \
+		and lab_gate_open(job_gate_id(min_band)) and int(template.get("lab_level", 0)) <= lab_level()
+
+
+## How many lab levels a new customer's job keeps its sure place on the board.
+const NEW_JOB_LEVELS: int = 2
+
+
+## The job in `eligible` whose customer came with this lab level or the one before, or {}. Only one the
+## lab can take today and has never done: it must not hold a place that another job could use.
+func _new_customer_job(eligible: Array[Dictionary]) -> Dictionary:
+	for i: int in range(eligible.size() - 1, -1, -1):
+		var template: Dictionary = eligible[i]
+		if not template.has("lab_level") or lab_level() - int(template["lab_level"]) >= NEW_JOB_LEVELS or job_accept_problem(template) != "":
+			continue
+		if not job_log.any(func(row: Dictionary) -> bool:
+				return row.get("customer", "") == template.customer and row.get("item", "") == template.item):
+			return template
+	return {}
+
+
 ## Replaces today's offers with jobs the lab's band allows, rotating through
 ## them by day, skipping any already accepted.
 func refresh_job_board(day: int) -> void:
@@ -19407,8 +19447,7 @@ func refresh_job_board(day: int) -> void:
 		return
 	var eligible: Array[Dictionary] = []
 	for template: Dictionary in _job_templates():
-		var min_band: String = str(template.get("min_band", ""))
-		if _band_index_named(min_band) > band or not lab_gate_open("job_board") or not lab_gate_open(job_gate_id(min_band)):
+		if not _job_open(template):
 			continue
 		var taken: bool = str(template.get("id", "")) in _board_taken
 		for job: Dictionary in active_jobs:
@@ -19420,9 +19459,22 @@ func refresh_job_board(day: int) -> void:
 		var start: int = posmod(day * count, eligible.size())
 		for i: int in count:
 			job_board.append(eligible[(start + i) % eligible.size()].duplicate(true))
+		var newcomer: Dictionary = _new_customer_job(eligible)
+		var is_newcomer: Callable = func(job: Dictionary) -> bool: return job.id == newcomer.get("id", "")
+		var was_there: bool = job_board.any(is_newcomer)
 		var withdrawn: String = CertaintyCase.swap_offer(self, eligible, day)
 		if withdrawn != "":
 			post_phone(withdrawn)
+		# In the first place Certainty Plus has not just filled: a recovery job takes the last. One that
+		# Certainty Plus has just talked out of it stays away today.
+		var first: int = job_board.find_custom(func(job: Dictionary) -> bool: return not job.has("sticker"))
+		var now_at: int = job_board.find_custom(is_newcomer)
+		if first >= 0 and now_at > first and not job_board[now_at].has("sticker"):
+			var moved: Dictionary = job_board[now_at]
+			job_board[now_at] = job_board[first]
+			job_board[first] = moved
+		elif first >= 0 and now_at < 0 and not was_there and not newcomer.is_empty():
+			job_board[first] = newcomer.duplicate(true)
 		# A lab with a RETURNED TO SPEC stamp has its next recovery job in the last place that
 		# Certainty Plus has not just filled.
 		var recovery: Dictionary = RecoveryChain.next_job(self)
