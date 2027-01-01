@@ -88,9 +88,11 @@ func test_four_tests_find_any_of_the_16_and_five_any_of_32() -> String:
 
 
 func test_no_wrong_answer_is_right() -> String:
+	var reasons: Array[String] = [Q.line("wrong_other")]
 	for wrong: Array in Q.tune().wrong:
-		if absf(wrong[0] - Q.right_answer()) <= Q.tune().off or Q.line(wrong[1]) == Q.line("wrong_other"):
+		if is_equal_approx(wrong[0], Q.right_answer()) or Q.line(wrong[1]) in reasons:
 			return "%s needs a reason of its own." % [wrong]
+		reasons.append(Q.line(wrong[1]))
 	return ""
 
 
@@ -172,10 +174,16 @@ func test_the_lamp_runs_empty_and_keeps_what_it_showed() -> String:
 		_stand(farm, who, TryoutCorner.NETTIE_AT)
 		if not farm.side_step(ID, "play").ok or not Q.is_charging(farm) or farm.side_step(ID, "play").ok or Q.known(farm)[0] != 5:
 			return "Nettie should charge it once: %s." % [farm.side_state[ID]]
+		var view: Dictionary = load(TryoutCorner.PICTURES[ID]).shown(farm)
+		if view.left != 0 or view.lamp != 0 or view.joints.count(0) != 4:
+			return "While it charges, no test is ready and the lamp is on no post: %s." % [view]
 		_stand(farm, who, Q.spot(7))
 		if farm.side_answer(ID, 7.0).ok:
 			return "It can't be used while it is on the charger."
 		GameClock.elapsed_days += Q.tune().charge_h / GameClock.HOURS_PER_DAY + 0.0001
+		view = load(TryoutCorner.PICTURES[ID]).shown(farm)
+		if view.left != Q.tune().tests or view.lamp != 0:
+			return "The full lamp is in the player's hand: %s." % [view]
 		if not farm.side_answer(ID, 7.0).ok or Q.known(farm)[0] != 8 or Q.left(farm) != Q.tune().tests - 1:
 			return "After an hour it should work again: %s." % [farm.side_state[ID]]
 		return _reach(farm, who, "count"))
@@ -186,7 +194,8 @@ func test_wrong_numbers_say_why_and_cost_an_hour_once() -> String:
 		var stuck: String = _reach(farm, who, "count")
 		if stuck != "":
 			return stuck
-		for case: Array in Q.tune().wrong + [[7.0, "wrong_other"]]:
+		# Tests are whole, so 4.5 and 5.5 are as wrong as 7.
+		for case: Array in Q.tune().wrong + [[7.0, "wrong_other"], [4.5, "wrong_other"], [5.5, "wrong_other"]]:
 			var clock: float = GameClock.elapsed_days
 			var reply: Dictionary = farm.side_answer(ID, float(case[0]))
 			if reply.ok or reply.line != Q.line(case[1], Q._numbers(farm)) or reply.line not in Q.card(farm.side_state[ID]).lines or farm.side_state[ID].stage != "count":
@@ -197,11 +206,14 @@ func test_wrong_numbers_say_why_and_cost_an_hour_once() -> String:
 		for late: float in [-5.0, 0.0, -float(Q.crossed(farm))]:
 			if farm.side_answer(ID, late).ok or [farm.side_state[ID], GameClock.elapsed_days] != held:
 				return "%s is a friend's late press, and should change nothing." % late
-		return "" if farm.side_answer(ID, Q.right_answer() + 0.4).ok else "The right number was refused.")
+		return "" if farm.side_answer(ID, Q.right_answer()).ok else "The right number was refused.")
 
 
 func test_steps_only_in_their_turn() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		# Joint 3 is next to the one crossed here, and both are in reach in the stage "fix".
+		while Q.crossed(farm) != 4:
+			farm.world_seed += 1
 		for stage: String in ["", "walk", "fix", "count", "home"]:
 			farm.side_state[ID] = SideCase.EMPTY.duplicate()
 			var stuck: String = _reach(farm, who, stage)
@@ -243,6 +255,12 @@ func test_every_stage_is_saved() -> String:
 			var why: String = farm.farm_from_dict(saved)
 			if stuck + why != "" or farm.side_state[ID] != before or farm.side_state[ID].stage != case[0] or Q.known(farm) != known:
 				return "Lost %s by a reload: %s %s %s." % [case, stuck, why, farm.side_state[ID]]
+			# The loaded farm plays on from there to the end.
+			stuck = _reach(farm, who, "home")
+			if stuck != "" or not farm.side_choose(ID, "bell").ok or not QuestEngine.is_done(farm, ID):
+				return "%s can't be finished after a reload. %s" % [case, stuck]
+			farm.quest_state.erase(ID)
+			farm.quests_known.erase(ID)
 		return "")
 
 
@@ -259,16 +277,35 @@ func test_an_older_save_gets_a_clean_row_and_no_line_before_the_offer() -> Strin
 		return "" if Q.is_up(farm) and Q.all_on(farm) else "The offer brings the line, and everything runs.")
 
 
+## The washer was finished on an earlier day, before this quest was in the game. It comes as soon as the save is open.
+func test_a_save_with_the_washer_done_gets_the_offer() -> String:
+	return Solo.new()._with(func(farm: Node, _who: String) -> String:
+		Offers._before_button(farm)
+		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		saved.side_state.erase(ID)
+		saved.quest_state.erase(ID)
+		saved.quests_known.erase(ID)
+		for today: int in [0, 1]:
+			GameClock.elapsed_days = farm.quest_state[WasherQuest.ID].done - 1 + today + 0.5
+			var why: String = farm.farm_from_dict(saved)
+			farm.side_quests()
+			if why != "" or farm.quest_state.has(ID) != (today == 1):
+				return "%d days after the washer, the offer is wrong. %s" % [today, why]
+		return "")
+
+
 func test_it_comes_after_the_washer() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
 		var stuck: String = Washer._reach(farm, who, "home")
 		if stuck != "" or farm.quest_state.has(ID):
 			return stuck + " The button came too early."
+		# Ten minutes before the new day starts at 06:00, and it comes all the same.
+		GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.0 - 10.0 / 60.0 / GameClock.HOURS_PER_DAY
 		farm.side_choose(Washer.ID, "foam")
 		farm.side_quests()
 		if farm.quest_state.has(ID) or WasherQuest.foam(farm) != 0.0:
 			return "The colony should be quiet on the day the washer is put right."
-		GameClock.advance(1.0)
+		GameClock.advance(0.25 / GameClock.HOURS_PER_DAY)
 		farm.side_quests()
 		if not farm.quest_state.has(ID):
 			return "The button should come on the next day."
@@ -323,7 +360,41 @@ func test_a_guest_can_do_it_all_and_only_from_the_right_place() -> String:
 		return "" if farm.side_state[ID].pick == "lights" and QuestEngine.is_done(farm, ID) else "Lost the guest's choice.")
 
 
+## Both are at the line. The host goes on before the guest's press arrives: a test with the lamp is then no
+## answer in Nettie's book, not even at joint 5, which is the right number there, and it mends nothing.
+func test_a_late_lamp_press_does_nothing() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		var who: String = net._id(guest)
+		for case: Array in [["fix", Q.spot(5)], ["count", Q.spot(5)], ["count", TryoutCorner.NETTIE_AT]]:
+			farm.side_state[ID] = SideCase.EMPTY.duplicate()
+			var stuck: String = _reach(farm, farm.local_player_id, "walk")
+			net._host_sync.send_farm()
+			if stuck != "" or not net._both(func() -> bool: return guest.commands.state.side_state[ID] == farm.side_state[ID]):
+				return stuck + " The guest doesn't see the line."
+			stuck = _reach(farm, farm.local_player_id, case[0])
+			var held: Array = [farm.side_state[ID].duplicate(), GameClock.elapsed_days]
+			net._walk(who, case[1])
+			var reply: Variant = net._ask(guest, &"side_answer", [ID, 5.0])
+			if stuck != "" or not reply is Dictionary or reply.ok or reply.line != SideCase.words("moved_on") or [farm.side_state[ID], GameClock.elapsed_days] != held:
+				return "%s took a late test with the lamp: %s %s %s." % [case, reply, farm.side_state[ID], stuck]
+		return "")
+
+
 # --- On the farm ------------------------------------------------------------------
+
+## The quest's marker leads to a joint that the player can use: the first it can be, and the crossed one in the end.
+func test_the_marker_leads_to_the_joint() -> String:
+	var held: Dictionary = GameState.side_state[ID]
+	var why: String = ""
+	for joint: int in range(1, Q.joints() + 1):
+		for stage: String in ["walk", "fix"]:
+			GameState.side_state[ID] = SideCase.EMPTY.merged({"stage": stage, "found": 1, "value": Q.written(joint, joint if stage == "fix" else Q.joints(), 0)}, true)
+			if StationLayout.site_at("helper_line").distance_to(Q.spot(joint)) > 0.01:
+				why = "At '%s' the marker is not at joint %d." % [stage, joint]
+	GameState.side_state[ID] = held
+	return why
+
+
 
 func _start() -> void:
 	GameState.side_state = SideCase.clean()
@@ -401,12 +472,14 @@ func _look(world: RefCounted, farm: Node) -> String:
 	if line == null or beetles == null or umbrellas == null or not line.visible or line.posts.size() != Q.joints():
 		return "The line should be up, with all its joints."
 	var ribbons: Callable = func() -> int: return line.ribbons.filter(func(one: Node3D) -> bool: return one.visible).size()
-	for case: Array in [["walk", Q.written(1, 16, 0), "", 0, true], ["walk", Q.written(9, 16, 8), "", 8, true], ["walk", Q.written(9, 12, 12), "", 8, true], ["count", 0.0, "", 0, false],
+	for case: Array in [["walk", Q.written(1, 16, 0), "", 0, true], ["walk", Q.written(9, 16, 8), "", 8, true], ["walk", Q.written(9, 12, 12), "", 8, true], ["walk", Q.written(9, 12, 12), "", 8, true, 0], ["count", 0.0, "", 0, false],
 			["chosen", 0.0, "bell", 0, false], ["chosen", 0.0, "lights", 0, false], ["chosen", 0.0, "stop", 0, false]]:
-		GameState.side_state[ID].merge({"stage": case[0], "value": case[1], "pick": case[2]}, true)
+		# A full lamp, like one that Nettie has just charged, hangs on no post.
+		var used: bool = case[0] == "walk" and case[1] != Q.written(1, 16, 0) and case.size() == 5
+		GameState.side_state[ID].merge({"stage": case[0], "value": case[1], "pick": case[2], "found": int(used)}, true)
 		GameState.side_changed.emit()
 		await world._frames(2)
-		if ribbons.call() != case[3] or line.lamp.visible != (case[0] == "walk" and case[1] != Q.written(1, 16, 0)):
+		if ribbons.call() != case[3] or line.lamp.visible != used:
 			return "%s shows %d ribbons." % [case, ribbons.call()]
 		if line.lamp.visible and line._steady != (Q.known(GameState)[2] < Q.known(GameState)[0]):
 			return "%s: the lamp should flicker only past the crossed joint." % [case]
@@ -502,4 +575,16 @@ func _pages(world: RefCounted, farm: Node) -> String:
 		if GameState.side_state[ID].stage != "walk":
 			return "A tap at %s did not take the lamp." % size
 		page.free()
-	return ""
+	# An open page sees by itself that the lamp is full again.
+	GameState.side_state[ID].merge({"stage": "walk", "value": Q.written(9, 12, 12), "found": 0, "pick": "", "wait_until": GameClock.elapsed_days + 1.0}, true)
+	SideCardUI.open_for(farm, ID, Q.card)
+	var waiting := farm.get_child(-1) as SideCardUI
+	await world._frames(5)
+	var before: Array = waiting._said.duplicate()
+	GameState.side_state[ID].wait_until = 0.0
+	var until: int = Time.get_ticks_msec() + 3000
+	while waiting._said == before and Time.get_ticks_msec() < until:
+		await world._frames(1)
+	var stays: bool = waiting._said == before
+	waiting.free()
+	return "The open page still says that the lamp is charging." if stays else ""
