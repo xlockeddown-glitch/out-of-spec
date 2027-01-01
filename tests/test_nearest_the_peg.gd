@@ -212,6 +212,40 @@ func test_a_round_every_day() -> String:
 	return ""
 
 
+## The very first round shows the same as every later one: where the peg is, and both ways to change the throw.
+func test_the_first_throw_can_be_set() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _played(farm, who, "edge"):
+			return "No court."
+		var page: Dictionary = Q.card_of(farm, farm.side_state[ID])
+		if page.choices.keys() != [Q.SOFTER, Q.HARDER, Q.THROW] or not page.lines[-1].contains(SP811.number(Q.peg_m(farm), 2) + " m") \
+				or not page.lines[-1].contains(SP811.integer(_bags().push_start)):
+			return "The first round hides the peg or a button: %s" % page
+		var right: int = Q.right_push(farm)
+		if not _throw(farm, right).get("ok", false) or Q.thrown(farm.side_state[ID]) != 1 or Q.best_cm(farm.side_state[ID]) > 3:
+			return "The first throw could not reach the peg."
+		return "")
+
+
+## Only a throw nearer than both of theirs wins. A tie doesn't, and neither does beating one of the two.
+func test_a_tie_or_beating_one_is_no_win() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _played(farm, who, "middle"):
+			return "No court."
+		while absi(Q.theirs_cm(farm, "dov") - Q.theirs_cm(farm, "ferro")) < 2:
+			GameClock.elapsed_days += 1.0
+		var near: int = mini(Q.theirs_cm(farm, "dov"), Q.theirs_cm(farm, "ferro"))
+		for run: Array in [[near - 1, "won"], [near, "lost"], [near + 1, "lost"]]:
+			farm.side_state[ID].merge({"found": 2 + 4 * int(run[0]), "value": float((GameClock.get_day_index() + 1) * Q.BASE + _bags().push_least)}, true)
+			var xp: int = farm.lab_xp
+			if not farm.side_answer(ID, Q.THROW).ok or farm.lab_xp != xp:
+				return "The last bad throw changes nothing at %s." % [run]
+			if Q.card_of(farm, farm.side_state[ID]).lines[-1] != Q.line(run[1]):
+				return "%s cm against %s: %s" % [run[0], near, Q.card_of(farm, farm.side_state[ID]).lines[-1]]
+		# "We were nearer" would be false for a tie and for one of the two.
+		return "Dov claims both of them were nearer." if Q.line("lost").contains("nearer") else "")
+
+
 func test_saved_in_the_middle_and_an_old_book() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
 		_offer(farm, who)
@@ -356,6 +390,40 @@ func _court(_world: RefCounted, farm: Node) -> String:
 	return ""
 
 
+func test_a_page_left_open_overnight() -> String:
+	return await Ground.new()._on_the_farm(_overnight, _ready_for_it)
+
+
+## The host hears day_started at 06:00. A guest only sees its clock move on.
+func _overnight(world: RefCounted, farm: Node) -> String:
+	await world._stand(GroundfallCamp.stand_at("dov"))
+	var court := farm._groundfall_camp.find_child("BeanbagCourt", true, false) as Node3D
+	for guest: bool in [true, false]:
+		GameState.side_state[ID].merge({"stage": "chosen", "pick": "edge", "found": 3 + 4 * 88,
+			"value": float((GameClock.get_day_index() + 1) * Q.BASE + 15)}, true)
+		GameState.side_changed.emit()
+		SideCardUI.open_for(farm, ID, Q.card)
+		var page := farm.get_child(-1) as SideCardUI
+		await world._frames(3)
+		var drawing := page._lines.get_parent().get_child(0) as Control
+		var was: float = Q.peg_m(GameState)
+		while is_equal_approx(Q.peg_m(GameState), was):
+			GameClock.elapsed_days += 1.0
+		if guest:
+			GameClock.guest_time_shown.emit()
+		else:
+			GameClock.day_started.emit(GameClock.get_day_index())
+		await world._frames(3)
+		var card: Dictionary = Q.card(GameState.side_state[ID])
+		if page._said.size() != card.lines.size() or page._said[0] != PlayerText.glue(card.lines[0]) or page._actions.get_child_count() == 0 \
+				or page._shown[2] != card.choices or drawing._throws != 0:
+			return "The page still shows yesterday's round, guest %s: %s" % [guest, page._said]
+		if not is_equal_approx(court._peg.position.x, Q.peg_m(GameState)):
+			return "The peg stands where it was yesterday, guest %s." % guest
+		page.free()
+	return ""
+
+
 func test_the_page_fits_and_plays() -> String:
 	return await Ground.new()._on_the_farm(_pages, _ready_for_it)
 
@@ -400,7 +468,7 @@ func _pages(world: RefCounted, farm: Node) -> String:
 		GameState.side_changed.emit()
 		await world._frames(3)
 		for caption: String in [Q.line("lay_dov_middle"), Q.line("depends"), "5", "6", SideCase.words("answer"), Q.line("edge"),
-				Q.line("first_throw"), Q.line("harder")]:
+				Q.line("harder"), Q.line("throw")]:
 			page._hold_until = 0
 			for stop: Control in page._stops:
 				if stop is Button and stop.text == PlayerText.glue(caption):

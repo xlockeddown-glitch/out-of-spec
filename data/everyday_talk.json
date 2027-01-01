@@ -9,7 +9,8 @@
       "TAMSIN: I slept right through my alarm today. Ferro made the porridge, and it was actually good."
     ] },
     { "season": "summer", "lines": ["TAMSIN: I sweep the dust out of the hatch every morning, and by lunch it’s back. I’ve given it its own page on the list."] },
-    { "quest": "thank_you_bed_114", "lines": ["TAMSIN: I check the card by the sheet every morning. Nobody’s written back yet."] },
+    { "quest": "thank_you_bed_114", "lines": ["TAMSIN: I read our thank-you card every morning before I start on my list. It puts me in a good mood."] },
+    { "quest": "room_for_everyone", "lines": ["TAMSIN: I finally crossed bed 114 off my list. I wrote my own name next to it."] },
     { "season": "winter", "lines": ["TAMSIN: It’s so cold in the mornings that I write my list with my gloves on. Nobody else can read it."] },
     { "quest": "the_tank_that_wasnt_leaking", "lines": ["TAMSIN: The water tank’s been level ever since you helped Ferro with it. I still check the glass when I walk past."] }
   ],
@@ -36,8 +37,7 @@
     { "season": "spring", "lines": ["POSY: It’s spring! Nothing looks any different yet, but I got up early to check."] },
     { "season": "winter", "lines": ["POSY: I wrapped my scarf around Gerald’s pot last night because of the cold. My neck’s freezing, but his leaves look great."] },
     { "quest": "geralds_thirty", "lines": ["POSY: I go and look at the pea trough every morning. You put them all in so neatly. I’d have been there all day saying sorry."] },
-    { "quest": "posy_waved_at_a_cloud", "lines": ["POSY: I looked at my own hand through the distance stick. It’s huge! I had to go and have a sit down."] },
-    { "quest": "room_for_everyone", "lines": ["TAMSIN: I finally crossed bed 114 off my list. I wrote my own name next to it."] }
+    { "quest": "posy_waved_at_a_cloud", "lines": ["POSY: I looked at my own hand through the distance stick. It’s huge! I had to go and sit down."] }
   ],
   "dov": [
     { "lines": [

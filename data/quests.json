@@ -2837,7 +2837,7 @@
           "check": "side_stage", "quest": "nearest_the_peg", "is": ["taped", "depends", "told", "chosen"]},
         {"id": "depends", "text": "Work out who was nearer to the peg.",
           "check": "side_stage", "quest": "nearest_the_peg", "is": ["depends", "told", "chosen"]},
-        {"id": "told", "text": "Turn the near edge of the bag into its middle.",
+        {"id": "told", "text": "Work out how far the middle of the bag was from the peg in round one.",
           "check": "side_stage", "quest": "nearest_the_peg", "is": ["told", "chosen"]},
         {"id": "chosen", "text": "Choose the camp's rule for measuring beanbags.",
           "check": "side_stage", "quest": "nearest_the_peg", "is": ["chosen"]}

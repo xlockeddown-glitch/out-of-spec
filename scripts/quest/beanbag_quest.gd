@@ -285,9 +285,7 @@ static func card_of(farm: Node, row: Dictionary) -> Dictionary:
 		"chosen":
 			page.keep_focus = true
 			page.lines = _daily_lines(farm, row, with)
-			if int(row.value) / BASE == 0:
-				page.choices = {THROW: line("first_throw")}
-			elif thrown(row) < THROWS:
+			if thrown(row) < THROWS:
 				page.choices = {SOFTER: line("softer"), HARDER: line("harder"), THROW: line("throw")}
 	# A hint takes the place of what was said first, so the small screen has room for both it and the question.
 	if page.has("explanation"):
@@ -297,7 +295,7 @@ static func card_of(farm: Node, row: Dictionary) -> Dictionary:
 
 static func _daily_lines(farm: Node, row: Dictionary, with: Dictionary) -> Array:
 	if int(row.value) / BASE == 0:
-		return [line("end_" + row.pick), line("cord")]
+		return [line("end_" + row.pick), line("cord"), line("first_throw", with)]
 	var out: Array = [line("today", with)]
 	if thrown(row) == 0:
 		out.append(line("drift"))

@@ -277,9 +277,16 @@ func _stick(_world: RefCounted, farm: Node) -> String:
 		for pick: String in ["", "keep", "trade", "invite"]:
 			GameState.side_state[ID].merge({"stage": "chosen" if pick else "asked", "pick": pick}, true)
 			GameState.side_changed.emit()
-			if not stick.is_visible_in_tree() or stick._basket.visible != (pick != "") \
-					or pick != "" and stick._tag.text != Q.line("basket_keep" if pick == "keep" else "basket"):
+			if not stick.is_visible_in_tree() or stick._basket.visible != (pick != ""):
 				return "Wrong basket for '%s'." % pick
+			# Six of the sheets are in the supper blanket once Tamsin has shown it.
+			for sewn: bool in [false, true] if pick else []:
+				GameState.side_state[BlanketQuest.ID].stage = "asked" if sewn else ""
+				GameState.side_changed.emit()
+				var first: int = 1 + (3 if pick == "keep" else 0) + (6 if sewn else 0)
+				if stick._tag.text != "SHEETS %d TO 113" % first:
+					return "The basket says %s for '%s', sewn %s." % [stick._tag.text, pick, sewn]
+			GameState.side_state[BlanketQuest.ID].stage = ""
 		for mesh: MeshInstance3D in stick.find_children("*", "MeshInstance3D", true, false):
 			for vertex: Vector3 in mesh.mesh.get_faces():
 				var point := mesh.to_global(vertex)

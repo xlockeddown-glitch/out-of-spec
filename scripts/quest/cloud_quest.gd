@@ -79,6 +79,12 @@ static func _words(row: Dictionary) -> Dictionary:
 
 # --- The rules -------------------------------------------------------------------
 
+## The lowest number still in the basket: Bram may have kept the first few, and the blanket takes the next six.
+static func first_sheet(farm: Node) -> int:
+	return 1 + (KEPT if farm.side_state[ID].pick == "keep" else 0) \
+		+ (int(BlanketQuest.tune().sheets) if farm.side_state[BlanketQuest.ID].stage != "" else 0)
+
+
 func place_problem(farm: Node, who: String, at_stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
 	if not offered(farm) or who in farm._in_transit or farm.is_camping(who) or not HillQuests.is_at(farm, who, "posy"):

@@ -1169,7 +1169,7 @@
       "best": "Your best throw today is {best} cm from the peg.",
       "best_far": "None of your throws has landed near the peg yet.",
       "won": "FERRO: You beat us both today! We'll move the peg in the morning.",
-      "lost": "DOV: We were nearer today. We'll move the peg in the morning, so come and try again.",
+      "lost": "DOV: You didn't beat both of us today. We'll move the peg in the morning, so come and try again.",
       "softer": "Throw softer",
       "harder": "Throw harder",
       "throw": "Throw the bag",
@@ -1183,7 +1183,7 @@
       "sign_middle": "BEANBAGS: MEASURE TO THE MIDDLE",
       "sign_none": "NO RULE YET",
       "sign": "BEANBAGS",
-      "first_throw": "Throw a bag at the peg",
+      "first_throw": "The peg is {peg} m away today. Your throw is set to {push}.",
       "again": "Play beanbags with Dov"
     },
     "posy_waved_at_a_cloud": {
@@ -1224,11 +1224,10 @@
       "invite": "Invite him to our supper",
       "end_keep": "BRAM, BY RADIO: Three is plenty for the windshield. Thanks! The other {left} are on my trailer.",
       "end_trade": "BRAM, BY RADIO: I'd like that. Could it have a pocket for my keys? I've lost them twice this week.",
-      "end_invite": "BRAM, BY RADIO: I'd love to come. I'll bring a chair, because you've only been here a little while.",
+      "end_invite": "BRAM, BY RADIO: I'd love to come. I'll bring my own chair, so nobody has to get up for me.",
       "thread": "POSY: They're all sewn together with the same blue thread. I've seen that blue before, but I can't think where.",
       "sign": "DISTANCE STICK",
-      "basket": "SHEETS 1 TO 113",
-      "basket_keep": "SHEETS 4 TO 113"
+      "basket": "SHEETS {first} TO {last}"
     },
     "room_for_everyone": {
       "title": "Room for Everyone",
@@ -1240,17 +1239,17 @@
       "question": "TAMSIN: The blanket is that size too. So why doesn't it reach all four pegs?",
       "ferro_wrong": "Ferro measured one side wrong",
       "shrank": "The blanket shrank in the wash",
-      "lean": "The pegs are leaning to one side",
+      "lean": "The corners aren't square",
       "wrong_ferro": "Dov measured all four sides too, and he got the same lengths.",
       "wrong_shrank": "A blanket that shrank would be too short everywhere. This one sticks out past two of the pegs.",
       "leaning": "DOV: So the sides can be right and the corners wrong. Let's put a tape from corner to corner, both ways.",
-      "tapes": "DOV: One says {one} m and the other says {two} m. Move the far pegs and watch them both.",
-      "left": "Move the far pegs left",
-      "right": "Move the far pegs right",
+      "tapes": "DOV: One says {one} m and the other says {two} m. Move the pegs and watch them both.",
+      "left": "Far pegs left, near pegs right",
+      "right": "Far pegs right, near pegs left",
       "lay": "Lay the blanket down",
       "moved": "The tapes read {one} m and {two} m.",
       "misses": "The blanket still misses two of the pegs.",
-      "no_more": "The pegs can't lean any farther that way.",
+      "no_more": "The pegs can't go any farther that way.",
       "fits": "DOV: Both tapes say {even} m, and the blanket reaches all four pegs. The corners are square now.",
       "next_time": "TAMSIN: So next time I could measure corner to corner, and not bother with the sides?",
       "yes": "Yes, two equal tapes are enough",
@@ -2003,7 +2002,7 @@
     "length_m": 2.0, "monday_cm": 50, "near_cm": 44, "far_cm": 56, "slip_cm": 0.5
   },
   "supper_blanket": {
-    "long_m": 4.8, "short_m": 3.6, "start_deg": 16, "step_deg": 4, "most_deg": 16
+    "long_m": 4.8, "short_m": 3.6, "start_deg": 16, "step_deg": 4, "most_deg": 16, "sheets": 6
   },
   "distance_stick": {
     "arm_cm": 60, "pod_m": 2.5, "near_m": 7.5, "start_cm": 8, "slide_cm": 2, "least_cm": 4, "most_cm": 30,

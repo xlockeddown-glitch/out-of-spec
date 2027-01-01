@@ -47,7 +47,7 @@ func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[CloudQuest.ID]
 	visible = row.stage != ""
 	_basket.visible = row.stage == "chosen"
-	_tag.text = CloudQuest.line("basket_keep" if row.pick == "keep" else "basket")
+	_tag.text = CloudQuest.line("basket", {"first": SP811.integer(CloudQuest.first_sheet(GameState)), "last": SP811.integer(CloudQuest.tune().sheets)})
 
 
 ## Built looking along +z, toward the pod.

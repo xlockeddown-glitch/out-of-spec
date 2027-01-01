@@ -13,6 +13,7 @@ const LONG := 5.0
 
 var _rule: Label3D
 var _peg: Node3D
+var _day := -1
 
 
 func _init() -> void:
@@ -40,11 +41,18 @@ func _ready() -> void:
 	sign.add_child(_rule)
 	add_child(TunnelLook.label(BeanbagQuest.line("sign"), Vector3(LONG * 0.5, 1.5, 0), LavaHubProps.CYAN))
 	GameState.side_changed.connect(_refresh)
-	GameClock.day_started.connect(_refresh.unbind(1))
+	GameClock.day_started.connect(_new_day.unbind(1))
+	GameClock.guest_time_shown.connect(_new_day)  # A guest gets no day_started.
 	_refresh()
 
 
+func _new_day() -> void:
+	if _day != GameClock.get_day_index():
+		_refresh()
+
+
 func _refresh() -> void:
+	_day = GameClock.get_day_index()
 	var row: Dictionary = GameState.side_state[BeanbagQuest.ID]
 	visible = row.stage != ""
 	_rule.text = BeanbagQuest.line("sign_" + row.pick if row.pick != "" else "sign_none")

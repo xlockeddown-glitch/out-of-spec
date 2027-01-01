@@ -26,6 +26,7 @@ var _pushed: Dictionary[int, int] = {}
 var _blocked: bool
 var _before: Control
 var _wide: bool
+var _day: int
 
 ## Only a guessed angle steps. The two observations never move.
 class Pictures extends Control:
@@ -227,6 +228,10 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit)
 	GameSettings.bus().phone_changed.connect(_fit)
 	GameState.side_changed.connect(_refresh)
+	# Some pages have something new every day. A guest gets no day_started.
+	_day = GameClock.get_day_index()
+	GameClock.day_started.connect(_new_day.unbind(1))
+	GameClock.guest_time_shown.connect(_new_day)
 	# A neighbor's lot can clear while the card is open.
 	for change: Signal in [GameState.structures_changed, GameState.terrain_changed, GameState.stone_changed]:
 		change.connect(_refresh)
@@ -314,6 +319,12 @@ func _process(delta: float) -> void:
 	_look = 0.0
 	_refresh()
 
+func _new_day() -> void:
+	if _day != GameClock.get_day_index():
+		_day = GameClock.get_day_index()
+		_refresh()
+
+func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	var card: Dictionary = describe.call(row.duplicate())
 	if quest == FlagRopeQuest.ID and card.has("extra"):  # Nana's longer introduction at the ship.

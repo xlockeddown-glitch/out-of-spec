@@ -7,6 +7,7 @@ const METER := 40.0
 const THROW_X := 16.0
 const GROUND := 158.0
 
+var _day := -1
 var _throws := -1
 var _landed := -1
 var _push := 0
@@ -18,7 +19,17 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(238, 196)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	GameState.side_changed.connect(_refresh)
+	# The peg moves in the morning. A guest gets no day_started.
+	GameClock.day_started.connect(_new_day.unbind(1))
+	GameClock.guest_time_shown.connect(_new_day)
+	_day = GameClock.get_day_index()
 	_refresh()
+
+
+func _new_day() -> void:
+	if _day != GameClock.get_day_index():
+		_day = GameClock.get_day_index()
+		_refresh()
 
 
 func _refresh() -> void:
