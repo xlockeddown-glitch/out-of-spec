@@ -71,7 +71,7 @@ const DUSTY_WIPED_TEXT: String = "Dusty optics wiped. Full find pay restored."
 const ALREADY_WIPED_TEXT: String = "Optics already wiped clean."
 const WIPE_HINT: String = "Wipe stop: clear Phobos dust from lens and encoder"
 const HATCH_UP_HINT: String = "Hatch up to Phobos service tunnel"
-const AMBIENT_HINT: String = "Station deck 1. Click a find to collect, the wipe stop to clear dust, the lift to go down, or the hatch to climb up."
+const AMBIENT_HINT: String = "Station deck 1. Collect a find, clear dust at the wipe stop, go down in the lift, or climb up at the hatch."
 const LIFT_DOWN_HINT: String = "Lift down to Station deck 2: the old crew's workrooms"
 const TOO_FAR_TEXT: String = "Move closer."
 

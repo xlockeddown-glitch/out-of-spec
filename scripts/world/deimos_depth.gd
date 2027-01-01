@@ -75,7 +75,7 @@ const DUSTY_START_TEXT: String = "Dusty: fine Deimos dust on optics (15 % less c
 const DUSTY_WIPED_TEXT: String = "Dusty optics wiped. Full crate pay restored."
 const ALREADY_WIPED_TEXT: String = "Optics already wiped clean."
 const LOCKED_REFUSAL_TEXT: String = "Locked crate. Needs Kestrel's proof."
-const AMBIENT_HINT: String = "Deep stores. Click a crate to open, the wipe stop to clear dust, or the hatch to climb up."
+const AMBIENT_HINT: String = "Deep stores. Open a crate, clear dust at the wipe stop, or climb up at the hatch."
 const TOO_FAR_TEXT: String = "Move closer."
 
 

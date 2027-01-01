@@ -11,7 +11,7 @@ extends Node3D
 
 const SCENE_PATH: String = "res://scenes/phobos_service_tunnel.tscn"
 const TITLE_TEXT: String = "PHOBOS // SERVICE TUNNEL"
-const AMBIENT_HINT: String = "Warm station conduit. Click the ladder to climb back up, or inspect a stray."
+const AMBIENT_HINT: String = "Warm station conduit. Climb back up at the ladder, or inspect a stray."
 const LADDER_HINT: String = "Ladder up to Phobos hub"
 const DEEP_HATCH_HINT: String = "Hatch down to Station deck 1"
 const STRAY_HINT: String = "Banded Regolith Runner (stray). %s"
