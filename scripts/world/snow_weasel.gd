@@ -14,6 +14,8 @@ const PEEK_S: float = 0.8
 const SHOW_S: float = 3.4
 const HALF: float = 0.6
 const REST: float = -2.35
+## How near one has to be for its key [PLACEHOLDER].
+const KEY_M: float = 4.6
 
 var holes: Array[Node3D] = []
 var hole_clicks: Array[Clickable] = []
@@ -38,7 +40,7 @@ var sign: Label3D
 
 
 func _ready() -> void:
-	near_m = 4.6
+	near_m = KEY_M
 	Art.piece(self, "Drift", Art.drift).scale = Vector3.ONE * SCALE
 	for i: int in MoonMeetings.HOLES:
 		var hole: Node3D = Art.piece(self, "Hole%d" % i, Art.hole, Vector3.BACK.rotated(Vector3.UP, TAU * i / 3.0 + TURNED) * RING_M + Vector3.UP * SNOW_M)
