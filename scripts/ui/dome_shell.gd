@@ -104,7 +104,8 @@ func fit() -> void:
 	body.add_theme_constant_override(&"separation", 6 if low else 12)
 	_glass_box.set_content_margin_all(10 if low else 16)
 	for row: Array in _lists:
-		(row[0] as ScrollContainer).custom_minimum_size.y = minf(roundf(tall * row[1]), row[2])
+		var most: float = row[2] if row[2] > 0.0 else (row[0].get_child(0) as Control).get_combined_minimum_size().y
+		(row[0] as ScrollContainer).custom_minimum_size.y = minf(roundf(tall * row[1]), most)
 	if _low != null:
 		_stand()
 
@@ -151,15 +152,19 @@ func act(button: Button) -> void:
 
 
 ## A list in `into` that scrolls and follows the focus: `share` of the screen high, at most `most`.
+## With `most` 0 it is never higher than its rows.
 ## Returns its rows' box.
 func list(into: Control, share: float, most: float) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	into.add_child(scroll)
+	var room: MarginContainer = FieldPanel.ring_room(scroll)
 	_lists.append([scroll, share, most])
+	if most <= 0.0:
+		room.minimum_size_changed.connect(fit)
 	fit()
-	return FieldPanel.stack(FieldPanel.ring_room(scroll), 8)
+	return FieldPanel.stack(room, 8)
 
 
 ## A card in `into`, in a pastel of `color`, with a heading and its `picture` when it has a name.

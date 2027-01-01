@@ -103,9 +103,8 @@ func _build() -> void:
 	lab.add_child(_grow_button)
 	var areas: VBoxContainer = DomeShell.card(_column)
 	areas.add_child(ScopeTheme.label("AREAS: each space takes one job at a time. The biggest jobs need a large area.", PaperTheme.MUTED, 18))
-	_areas_box = VBoxContainer.new()
-	_areas_box.add_theme_constant_override(&"separation", 10)
-	areas.add_child(_areas_box)
+	# The largest lab has more areas than a big text size leaves room for, so they scroll there.
+	_areas_box = _shell.list(areas, 0.46, 0.0)
 	_result_label = ScopeTheme.label("", AMBER, 20)
 	_column.add_child(_result_label)
 

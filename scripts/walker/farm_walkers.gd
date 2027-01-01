@@ -486,7 +486,8 @@ func hint() -> String:
 	var own: String = GameState.local_player_id
 	if CoopWalkers.is_riding(own):
 		return "%s: Hop off" % Controls.prompt(&"get_out_in")
-	if _own == null or is_instance_valid(RiverBoat.followed):
+	# The walker itself goes on the next physics tick, which can be some drawn frames after getting in.
+	if _own == null or not CoopWalkers.is_out_on_farm(own) or is_instance_valid(RiverBoat.followed):
 		return ""
 	var cart := cart_target()
 	if not cart.is_empty():
