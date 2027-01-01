@@ -29,6 +29,9 @@ const OLD_REPLACEMENTS_HASH: int = 1370416230
 ## (test_more_lots checks which).
 const LOT_POCKETS_HASH: int = 626356279
 const LOT_REPLACEMENTS_HASH: int = 2537221349
+## Slice 1237: a replacement no longer grows under the sand castle or the horseshoe pit, where it
+## could not be dug. The first pockets stay, and with the sand taken away every replacement does too.
+const SAND_REPLACEMENTS_HASH: int = 1520667719
 ## The natural plants: how many and a hash of where each stands.
 ## Slices 205 and 206 dropped the 15 plants on the branch roads; the others did not move.
 ## Slice 335 keeps plants off every network road cell and out of plazas while
@@ -184,7 +187,11 @@ func test_the_walker_reaches_115_m_and_not_past_the_edge() -> String:
 
 func test_240_old_farms_keep_their_pockets_and_replacements() -> String:
 	return OldLand.check(func() -> String:
-		var why: String = _pockets_of_240_farms(LOT_POCKETS_HASH, LOT_REPLACEMENTS_HASH)
+		var why: String = _pockets_of_240_farms(LOT_POCKETS_HASH, SAND_REPLACEMENTS_HASH)
+		var sand: Dictionary[Vector2i, bool] = KeptSpots.sand().duplicate()
+		KeptSpots._sand.assign({Vector2i(9999, 9999): true})
+		if why == "":
+			why = _pockets_of_240_farms(LOT_POCKETS_HASH, LOT_REPLACEMENTS_HASH)
 		# With the lots taken away, every one is where it was.
 		var lots: Dictionary[Vector2i, bool] = Structures.Lots.cells().duplicate()
 		Structures.Lots._cells.clear()
@@ -193,6 +200,7 @@ func test_240_old_farms_keep_their_pockets_and_replacements() -> String:
 		if why == "":
 			why = _pockets_of_240_farms(OLD_POCKETS_HASH, OLD_REPLACEMENTS_HASH)
 		Structures.Lots._cells.assign(lots)
+		KeptSpots._sand.assign(sand)
 		OrePocket.reset()
 		return why)
 

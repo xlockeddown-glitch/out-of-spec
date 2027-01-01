@@ -26,7 +26,7 @@ const OFF_GROUND_M: float = 0.5
 static func settle(gs: Node) -> int:
 	if FarmCommands.guest:
 		return 0
-	var off_lots: int = _settle_kept_pockets(gs)
+	var off_lots: int = _settle_lot_pockets(gs)
 	var taken: int = _take_up_structures(gs, WestRiver.is_near) + _take_up_stone(gs, WestRiver.is_near, true)
 	var moved: int = _move_pockets(gs, WestRiver.is_near) + _move_rovers(gs) + _move_bay_rovers(gs)
 	var pucker: int = _settle_pucker(gs)
@@ -47,7 +47,7 @@ static func settle(gs: Node) -> int:
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
 	return taken + moved + pucker + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
-		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + _settle_circus(gs) + way_taken + off_lots + _settle_counter(gs)
+		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + _settle_circus(gs) + way_taken + off_lots + _settle_counter(gs) + clear_sand_ore(gs)
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
@@ -153,10 +153,19 @@ static func _settle_counter(gs: Node) -> int:
 ## This is farm state and not the seed's draw (OrePocket.cells): ore on the spot not in use stays,
 ## no other pocket moves, and a guest hears of it like of any pocket.
 static func clear_counter_ore(gs: Node) -> int:
-	var under: Array[Vector2i] = Fishing.counter_cells(Fishing.counter(gs))
+	return _clear_ore(gs, Fishing.counter_cells(Fishing.counter(gs)))
+
+
+## The same for the sand of the castle and the horseshoe pit, which can't be dug (slice 1237). Every
+## place either can have is cleared, so it doesn't matter which one this farm uses.
+static func clear_sand_ore(gs: Node) -> int:
+	return _clear_ore(gs, KeptSpots.sand().keys())
+
+
+static func _clear_ore(gs: Node, under: Array[Vector2i]) -> int:
 	var count: int = _move_grown(gs, func(cell: Vector2i) -> bool: return cell in under)
-	for cell: Vector2i in under:
-		if gs.found_pockets.has(cell) or not cell in OrePocket.cells(gs.world_seed):
+	for cell: Vector2i in OrePocket.cells(gs.world_seed):
+		if gs.found_pockets.has(cell) or not cell in under:
 			continue
 		gs.found_pockets[cell] = true
 		gs.pocket_pending[cell] = GameClock.get_day_index()
@@ -355,10 +364,10 @@ static func _move_grown(gs: Node, is_cell_mine: Callable) -> int:
 	return count
 
 
-## Ore under the lots (slice 776), the sand castle and the horseshoe pit (slice 1237) lies elsewhere now. A pocket already dug there stays found where it
+## Ore under the lots (slice 776) lies elsewhere now. A pocket already dug there stays found where it
 ## moved to, with nothing given again. This goes first: the farm's pockets must be settled before
 ## any grown one is moved among them.
-static func _settle_kept_pockets(gs: Node) -> int:
+static func _settle_lot_pockets(gs: Node) -> int:
 	var count: int = 0
 	var moved: Dictionary[Vector2i, Vector2i] = OrePocket.moved(gs.world_seed)
 	# One grown where a moved pocket now lies goes elsewhere, or one dig would pay for both.
@@ -374,7 +383,7 @@ static func _settle_kept_pockets(gs: Node) -> int:
 		if gs.found_pockets.has(from) and not gs.found_pockets.has(moved[from]):
 			gs.found_pockets[moved[from]] = true
 			count += 1
-	return count + _move_pockets(gs, func(cell: Vector2i) -> bool: return Structures.Lots.cells().has(cell) or KeptSpots.sand().has(cell))
+	return count + _move_pockets(gs, func(cell: Vector2i) -> bool: return Structures.Lots.cells().has(cell))
 
 
 static func _move_rovers(gs: Node) -> int:

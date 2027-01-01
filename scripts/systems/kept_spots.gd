@@ -141,7 +141,7 @@ static func _games() -> Dictionary[String, GDScript]:
 static var _sand: Dictionary[Vector2i, bool] = {}
 
 ## Every cell the sand castle or the horseshoe pit can ever hold, on any farm. None of them can be
-## counted on to be dug, so no ore pocket lies there (OrePocket).
+## counted on to be dug, so ore there is moved (RiverSave.clear_sand_ore) and none grows there.
 static func sand() -> Dictionary[Vector2i, bool]:
 	if _sand.is_empty():
 		for at: Vector2 in GameState.Castles.SITES:

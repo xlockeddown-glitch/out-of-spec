@@ -20250,9 +20250,9 @@ func till(cell: Vector3i, player_id: String = "") -> bool:
 
 
 ## The diner's counter goes back to its own spot once the ground there is free, and ore under it
-## could then never be dug.
+## could then never be dug. Nor could ore under the sand castle or the horseshoe pit.
 func _clear_counter_ore() -> void:
-	if not FarmCommands.guest and RiverSave.clear_counter_ore(self) > 0:
+	if not FarmCommands.guest and RiverSave.clear_counter_ore(self) + RiverSave.clear_sand_ore(self) > 0:
 		pockets_changed.emit()
 
 

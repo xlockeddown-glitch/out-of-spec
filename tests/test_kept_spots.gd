@@ -187,66 +187,79 @@ func _ore_cell(world: int, sand: Dictionary[Vector2i, bool]) -> int:
 
 func test_ore_keeps_off_the_castle_and_the_pit() -> String:
 	var sand := KeptSpots.sand().duplicate()
-	var before := {}
-	var grew := {}
 	var none: Dictionary = {}
-	for kept: bool in [false, true]:
-		# First as every farm was before the sand was kept.
-		KeptSpots._sand.assign(sand if kept else {Vector2i(9999, 9999): true})
-		OrePocket.reset()
-		for world: int in range(1, 1201):
-			var now := OrePocket.cells(world).duplicate()
-			var fresh: Vector2i = OrePocket.replacement(world, Vector2i(3, 4), none, none, [] as Array[Vector2i])
-			if not kept:
-				before[world] = now
-				grew[world] = fresh
-				continue
-			for i: int in now.size():
-				var was: Vector2i = before[world][i]
-				if sand.has(now[i]) or sand.has(was) != (was != now[i]) or now.count(now[i]) != 1:
-					return "Seed %d: ore went from %s to %s." % [world, was, now[i]]
-			if sand.has(fresh) or not sand.has(grew[world]) and fresh != grew[world] and grew[world] not in now:
-				return "Seed %d: new ore went from %s to %s." % [world, grew[world], fresh]
 	var tried := 0
-	for world: int in before:
-		for was: Vector2i in before[world]:
-			if not sand.has(was) or tried >= 6:
-				continue
-			tried += 1
-			# An older save: the first ore and one grown since both lie under the sand.
-			var farm: Node = GameState.get_script().new()
-			farm.build_registry()
-			farm.set_world_seed(world)
-			var grown: Vector2i = sand.keys().filter(func(at: Vector2i) -> bool: return at != was and Terrain.can_dig(at))[0]
-			farm.found_pockets[Vector2i(30, 30)] = true
-			farm.new_pockets.assign([grown])
-			var data: Dictionary = farm.farm_to_dict().duplicate(true)
-			var back: Node = GameState.get_script().new()
-			back.build_registry()
-			var why: String = back.farm_from_dict(data)
-			if why != "":
-				return "The older save didn't load: " + why
-			var to: Vector2i = OrePocket.moved(world).get(was, was)
-			for at: Vector2i in [to, back.new_pockets[0]]:
-				var middle := (Vector2(at) + Vector2.ONE * 0.5) * Terrain.CELL_M
-				if sand.has(at) or OrePocket.nearest(world, back.found_pockets, middle, back.new_pockets) != middle:
-					why = "The survey still points under the sand."
-				if why == "":
-					why = back.dig(Vector3i(at.x, 0, at.y))
-			if why == "" and back.crystal_ore != 2 * OrePocket.ORE:
-				why = "The ore didn't come up."
-			# Ore already dug there before doesn't come back somewhere else.
-			data.found_pockets[was] = true
-			data.new_pockets.clear()
-			if why == "":
-				why = back.farm_from_dict(data)
-			if why == "" and back.is_live_pocket(to):
-				why = "Ore dug before came back."
-			farm.free()
-			back.free()
-			if why != "":
-				return "Seed %d, %s to %s: %s" % [world, was, to, why]
+	for world: int in range(1, 1201):
+		var first: Array[Vector2i] = OrePocket.cells(world).duplicate()
+		# New ore never grows there, and it only grows somewhere else for that reason.
+		var fresh: Vector2i = OrePocket.replacement(world, Vector2i(3, 4), none, none, [] as Array[Vector2i])
+		KeptSpots._sand.assign({Vector2i(9999, 9999): true})
+		var before: Vector2i = OrePocket.replacement(world, Vector2i(3, 4), none, none, [] as Array[Vector2i])
+		OrePocket.reset()
+		var as_drawn: bool = OrePocket.cells(world) == first
+		KeptSpots._sand.assign(sand)
+		if not as_drawn:
+			return "Seed %d: the farm's own draw of ore changed." % world
+		if sand.has(fresh) or not sand.has(before) and fresh != before:
+			return "Seed %d: new ore went from %s to %s." % [world, before, fresh]
+		var under: Array = first.filter(func(at: Vector2i) -> bool: return sand.has(at))
+		if under.is_empty() or tried >= 6:
+			continue
+		tried += 1
+		var why: String = _ore_under_the_sand(world, under)
+		if why != "":
+			return "Seed %d: %s" % [world, why]
 	return "" if tried >= 3 else "Only %d farms had ore under the sand." % tried
+
+
+## An older save: some of the first ore and one grown since lie under the sand, and the castle is
+## already kept on top of it where it can be.
+func _ore_under_the_sand(world: int, under: Array) -> String:
+	var sand := KeptSpots.sand()
+	var was: Vector2i = under[0]
+	var farm: Node = GameState.get_script().new()
+	farm.build_registry()
+	farm.set_world_seed(world)
+	var grown: Vector2i = sand.keys().filter(func(at: Vector2i) -> bool: return at not in under and Terrain.can_dig(at))[0]
+	farm.found_pockets[Vector2i(30, 30)] = true
+	farm.new_pockets.assign([grown])
+	for site: Vector2 in GameState.Castles.SITES:
+		if GameState.Castles.cells(site).has(was):
+			farm.gem_state[KeptSpots.KEY] = {"world": world, "last": {KeptSpots.CASTLE: site}, "day": -1, "today": {}}
+	var data: Dictionary = farm.farm_to_dict().duplicate(true)
+	var back: Node = GameState.get_script().new()
+	back.build_registry()
+	var why: String = back.farm_from_dict(data)
+	if why == "" and back.new_pockets.size() != 1 + under.size():
+		why = "The ore didn't grow elsewhere: %s" % [back.new_pockets]
+	if why == "" and (back.crystal_ore != farm.crystal_ore or RiverSave.clear_sand_ore(back) != 0):
+		why = "Moving it gave ore, or it moved twice."
+	for at: Vector2i in OrePocket.cells(world) + back.new_pockets if why == "" else []:
+		if sand.has(at):
+			if back.is_live_pocket(at):
+				why = "Ore still lies under the sand."
+			continue
+		var middle := (Vector2(at) + Vector2.ONE * 0.5) * Terrain.CELL_M
+		if at in back.new_pockets and OrePocket.nearest(world, back.found_pockets, middle, back.new_pockets) != middle:
+			why = "The survey doesn't point at the ore."
+	for at: Vector2i in back.new_pockets.duplicate() if why == "" else []:
+		var ore: int = back.crystal_ore
+		why = back.dig(Vector3i(at.x, 0, at.y))
+		if why == "" and back.crystal_ore != ore + OrePocket.ORE:
+			why = "The ore didn't come up."
+		if why != "":
+			break
+	# Ore already dug there before stays dug, and nothing grows for it a second time.
+	data.new_pockets.clear()
+	for at: Vector2i in under:
+		data.found_pockets[at] = true
+	if why == "":
+		why = back.farm_from_dict(data)
+	if why == "" and (not back.new_pockets.is_empty() or not back.pocket_pending.is_empty()):
+		why = "Ore dug before came back."
+	farm.free()
+	back.free()
+	return why
 
 
 func test_saved_and_sent() -> String:
