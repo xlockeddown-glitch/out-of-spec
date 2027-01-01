@@ -46,6 +46,7 @@ func _ready() -> void:
 	heading.pixel_size = 0.0085
 	heading.position = SIGN_AT + lean * Vector3(0, 0.88, 0.17)
 	names.position = SIGN_AT + lean * Vector3(0, -0.1, 0.17)
+	BoardWords.over([heading, names])
 	GameState.slab_changed.connect(_paint)
 	GameState.loadouts_changed.connect(_paint)
 	_paint()

@@ -21,10 +21,10 @@ static func open_band_cells() -> int:
 	return count
 
 
-static func lane_context() -> Dictionary:
+static func lane_context(world_seed: int = GameState.world_seed) -> Dictionary:
 	var farm: Node = (load(LandMeasure.SCENE_PATH) as PackedScene).instantiate()
 	var world: Node3D = farm.get_node("WorldView/WorldViewport/World")
-	var fixed: Dictionary[Vector2i, String] = _fixed_obstacles(world)
+	var fixed: Dictionary[Vector2i, String] = _fixed_obstacles(world, world_seed)
 	var targets: Dictionary[String, Vector2] = _targets(world)
 	farm.free()
 	var lane: Dictionary[Vector2i, bool] = BigScatter.lane_cells()
@@ -33,13 +33,16 @@ static func lane_context() -> Dictionary:
 
 
 static var _fixed_cells: Dictionary[Vector2i, String] = {}
+static var _fixed_seed: int = 0
 
 
-## The fixed cells of a fresh farm, built once per run: a scene build costs about 0.4 s, so call this
-## while a farm loads and not on a night or a click. Shared; duplicate it before changing it.
-static func fixed_cells() -> Dictionary[Vector2i, String]:
-	if _fixed_cells.is_empty():
-		_fixed_cells = lane_context()["fixed"]
+## The fixed cells of a fresh farm of a world seed (the hill rocks shift with it), kept until another
+## seed asks: a scene build costs about 0.4 s, so call this while a farm loads and not on a night or a
+## click. Shared; duplicate it before changing it.
+static func fixed_cells(world_seed: int = GameState.world_seed) -> Dictionary[Vector2i, String]:
+	if _fixed_cells.is_empty() or _fixed_seed != world_seed:
+		_fixed_seed = world_seed
+		_fixed_cells = lane_context(world_seed)["fixed"]
 	return _fixed_cells
 
 
@@ -197,7 +200,7 @@ static func _record(tally: Dictionary, count: int, budget: int) -> void:
 	tally["over"] += int(count > budget)
 
 
-static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
+static func _fixed_obstacles(world: Node3D, world_seed: int = GameState.world_seed) -> Dictionary[Vector2i, String]:
 	var result: Dictionary[Vector2i, String] = {}
 	var half_cell: float = Terrain.CELL_M * 0.5
 	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, Terrain.CELL_M)
@@ -207,8 +210,8 @@ static func _fixed_obstacles(world: Node3D) -> Dictionary[Vector2i, String]:
 			# The bridge's walls (below) keep a rover off the steep land under and behind them.
 			if not WestRiver.on_bridge(_centre(cell), BigScatter.ROVER_HALF_M) and SurfaceScatter._rough_ground(cell, Terrain.PAD_STEP_M):
 				_box(result, _centre(cell), Vector2.ONE * half_cell, "steep/deep ground")
-	for rock: Vector2i in HillDressing.rocks():
-		_box(result, Vector2(rock), HillDressing.rock_half_m(rock), "hill rock")
+	for rock: Vector2i in HillDressing.rocks(world_seed):
+		_box(result, Vector2(rock), HillDressing.rock_half_m(rock, world_seed), "hill rock")
 	_scene_colliders(result, world, Transform3D.IDENTITY)
 	# Runtime-built surface colliders (the scene is never in the tree here, so _ready does
 	# not run): HillDressing rocks are above; the Ford's deep-water blockers are these.

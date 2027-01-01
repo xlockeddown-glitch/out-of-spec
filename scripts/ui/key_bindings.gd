@@ -43,14 +43,14 @@ const UNUSABLE_KEYS: Array[int] = [
 ## use them and is told. [PLACEHOLDER] words.
 const NUMBER_NOTE: String = "Keys 1 to 4 also pick numbered replies."
 const KEY_NOTES: Dictionary[int, String] = {
-	KEY_SHIFT: "Shift also repairs a structure in build mode and pushes harder at the Belt claim.",
+	KEY_SHIFT: "Shift also repairs a structure in build mode.",
 }
 
 const SHOULDERS: Array[int] = [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]
 const SHOULDER_ACTIONS: Array[StringName] = [&"setpoint_down", &"setpoint_up"]
 const DPAD: Array[int] = [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
 ## Read in the dome and on the moons, where the D-pad moves the pointer (DomePadPointer).
-const POINTER_ACTIONS: Array[StringName] = [&"swap_scene", &"interact", &"rover_till", &"walk_run"]
+const POINTER_ACTIONS: Array[StringName] = [&"swap_scene", &"interact", &"rover_till", &"walk_run", &"moon_tether"]
 
 ## Actions read in one place only. Two from different places are never live at once, so they
 ## may share a key. Everything else may share only if project.godot already shares it.
@@ -65,6 +65,8 @@ const PLACES: Array[Array] = [
 	# The moons.
 	[&"moon_tether"],
 ]
+## Read on the farm and in the caves, and never on a moon: these may share with the tether.
+const NOT_ON_MOONS: Array[StringName] = [&"rover_dig", &"rover_fill"]
 
 ## Which key types what, by place on the keyboard: {} asks the system. Tests set it to act
 ## as another keyboard.
@@ -427,6 +429,8 @@ static func may_share(kind: Kind, a: StringName, b: StringName) -> bool:
 	var place_a: int = _place(a)
 	var place_b: int = _place(b)
 	if place_a >= 0 and place_b >= 0 and place_a != place_b:
+		return true
+	if (a == &"moon_tether" and b in NOT_ON_MOONS) or (b == &"moon_tether" and a in NOT_ON_MOONS):
 		return true
 	for mine: InputEvent in default_events(a):
 		for theirs: InputEvent in default_events(b):

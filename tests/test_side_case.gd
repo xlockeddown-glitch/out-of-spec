@@ -367,6 +367,27 @@ func test_bed_114_stages() -> String:
 	return "" if rule.picks("chosen") == ["sheets", "all", "whose"] and rule.picks("count") == [] else "Wrong cards."
 
 
+func test_beanbag_stages() -> String:
+	var rule := SideCase.rules("nearest_the_peg")
+	if rule == null or rule.stages() != ["asked", "taped", "depends", "told", "chosen"]:
+		return "Missing beanbag stages."
+	return "" if rule.picks("chosen") == ["edge", "middle"] and rule.picks("taped") == [] else "Wrong rules."
+
+
+func test_cloud_stages() -> String:
+	var rule := SideCase.rules("posy_waved_at_a_cloud")
+	if rule == null or rule.stages() != ["asked", "fits", "half", "told", "chosen"]:
+		return "Missing distance stick stages."
+	return "" if rule.picks("chosen") == ["keep", "trade", "invite"] and rule.picks("half") == [] else "Wrong answers for Bram."
+
+
+func test_blanket_stages() -> String:
+	var rule := SideCase.rules("room_for_everyone")
+	if rule == null or rule.stages() != ["asked", "leans", "square", "sewed", "told", "chosen"]:
+		return "Missing supper blanket stages."
+	return "" if rule.picks("chosen") == ["names", "thanks", "seat"] and rule.picks("sewed") == [] else "Wrong thanks for the steward."
+
+
 func test_eleven_hooks_book() -> String:
 	var rule := SideCase.rules("eleven_hooks")
 	if rule == null or rule.stages() != ["asked", "slid", "hose", "middle", "level", "hung"]:

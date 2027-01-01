@@ -300,8 +300,29 @@ static func practice_title(base_title: String, is_practice: bool) -> String:
 	return PRACTICE_TITLE_PREFIX + base_title if is_practice else base_title
 
 
-static func practice_hint(skip_hint: String, is_practice: bool, cancel_key: String = "Esc") -> String:
-	return PRACTICE_HINT % cancel_key if is_practice else skip_hint
+## The skip line under a mini-game's hint. A "%s" in it becomes the cancel key or
+## pad button of the device in use.
+static func practice_hint(skip_hint: String, is_practice: bool) -> String:
+	return (PRACTICE_HINT if is_practice else skip_hint).replace("%s", Controls.short_prompt(&"ui_cancel"))
+
+
+## Follows a change of device during a round: where the hint and the Skip button
+## named `was`, they name the cancel key used now. Returns that name.
+static func name_skip_key(hint: Label, skip: Button, was: String) -> String:
+	var now: String = Controls.short_prompt(&"ui_cancel")
+	if now != was:
+		hint.text = hint.text.replace(was + "/Skip", now + "/Skip")
+		skip.tooltip_text = skip.tooltip_text.replace(was + "/Skip", now + "/Skip")
+	name_key(skip, &"ui_cancel")
+	return now
+
+
+## Puts the key or pad button of `action` in the button's "[...]", if it has one.
+static func name_key(button: Button, action: StringName) -> void:
+	var at: int = button.text.rfind("[")
+	var text: String = button.text if at < 0 else "%s[%s]" % [button.text.left(at), Controls.short_prompt(action)]
+	if button.text != text:
+		button.text = text
 
 
 ## A setup round's result: the score alone. The grade comes from the host.

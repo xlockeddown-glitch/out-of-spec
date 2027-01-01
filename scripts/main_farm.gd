@@ -112,6 +112,11 @@ var _scenery: LookAround = LookAround.new()
 var _fuel_prompt: VerbPrompt
 var _setup_prompt: VerbPrompt
 var _dip_prompt: VerbPrompt
+## Slice 1173: the farm line's answer to "what does the key do here?", kept for the prompt of the same
+## frame, and where the player stood then. _asking_line is true only while _process asks.
+var _kept_target: Dictionary = {}
+var _kept_standing: Variant = null
+var _asking_line: bool = false
 ## What the tractor offers right now, the first one in full.
 var _offers: Array[Dictionary] = []
 var _calibrate_prompt: VerbPrompt
@@ -786,7 +791,7 @@ func _ready() -> void:
 	_refresh_relay_hud()
 	_hud.set_credits(GameState.credits)
 	_hud.set_ore(GameState.crystal_ore)
-	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_phone_text())
+	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_card_text())
 	_hud.set_gauge_set(GaugeSet.text(GameState.gauge_pieces()))
 	_refresh_jobs_hud()
 	var pause := PauseUI.new()
@@ -1464,7 +1469,8 @@ func _prop_target(beside: Dictionary = {}) -> Dictionary:
 	var best_m: float = minf(PROP_REACH_M, near.get("away_m", INF))
 	for prop: Inspectable in get_tree().get_nodes_in_group(Inspectable.GROUP):
 		var away_m: float = prop.away_from(me)
-		if prop.enabled and prop.is_visible_in_tree() and is_ancestor_of(prop) and away_m <= best_m:
+		# How far it is goes first: nearly every prop on the farm is out of reach.
+		if away_m <= best_m and prop.enabled and prop.is_visible_in_tree() and is_ancestor_of(prop):
 			best = prop
 			best_m = away_m
 	if best == null:
@@ -2685,11 +2691,37 @@ func _chosen_pickup(verb: Dictionary) -> Array:
 	return [verb.get("core"), verb.get("frost"), verb.get("asterisk"), verb.get("display"), verb.get("grit"), verb.get("radio"), verb.get("rabbit"), verb.get("tortoise"), verb.get("dew"), verb.get("pollen"), verb.get("wash"), verb.get("puff"), verb.get("egg"), verb.get("mug"), verb.get("knock"), verb.get("shape"), verb.get("forage"), verb.get("nails"), verb.get("gnat"), bottle, stone]
 
 
+## Slice 1173: what the key does here, for the farm line. verb_target() is a long search, so while
+## _process works out the line it asks once and keeps the answer for this frame's prompt.
+func _line_target() -> Dictionary:
+	if not _asking_line:
+		return verb_target()
+	if _kept_target.is_empty():
+		_kept_target = verb_target()
+		_kept_standing = GameState.standing_at(GameState.local_player_id)
+	return _kept_target
+
+
+## The same for the prompt, which comes after every node's _process. Only a parked vehicle, the
+## fuel pump and the tractor errand's place are taken from the farm line: people and animals walk
+## in their own _process, so their answer, and any answer after this player moved, is asked again.
+func _prompt_target() -> Dictionary:
+	var kept: Dictionary = _kept_target
+	_kept_target = {}
+	if kept.is_empty() or not CoopWalkers.on_foot() or _kept_standing != GameState.standing_at(GameState.local_player_id):
+		return verb_target()
+	var stays: bool = kept.get("action") == &"get_out_in" or kept["at"] == FarmFuel.PUMP_SPOT or kept == _tractor_target()
+	return kept if stays else verb_target()
+
+
+func _update_frame_prompt() -> void:
+	_update_verb_prompt(Time.get_ticks_msec(), _prompt_target())
+
+
 ## Folding the labels leaves every action on its own key.
-func _update_verb_prompt(now: int = Time.get_ticks_msec()) -> void:
+func _update_verb_prompt(now: int = Time.get_ticks_msec(), verb: Dictionary = verb_target()) -> void:
 	# Slice 443: until the first drive the errand is the one thing to do, so nothing asks this
 	# player to look closer or to see to the fuel.
-	var verb: Dictionary = verb_target()
 	var chosen: Array = _chosen_pickup(verb)
 	if chosen != _chosen_pickups and _glints != null:
 		_chosen_pickups = chosen
@@ -2906,7 +2938,8 @@ func _process(delta: float) -> void:
 	StormCloud.on_farm(_walkers, delta)
 	# After every node's _process (the camera moves in its own), so the label is
 	# placed with this frame's view.
-	_update_verb_prompt.call_deferred()
+	_kept_target = {}
+	_update_frame_prompt.call_deferred()
 	if _tractor_shown_step != GameState.tractor_job:
 		_refresh_tractor_markers()
 	_tend_tractor_way(delta)
@@ -2944,20 +2977,32 @@ func _process(delta: float) -> void:
 	if hover_text != _hover_said:
 		_hover_said = hover_text
 		_hover_left = _reading_time(hover_text) if _mouse_still_s < MOUSE_MOVED_S else 0.0
+	_asking_line = true
 	var farm_line: String = _farm_line() if _hover_left <= 0.0 or hover_text == "" else ""
-	_hover_hint.add_theme_color_override(&"font_color", hint_color(hover_text) if farm_line == "" and hover_text != "" else ScopeTheme.INK)
+	_asking_line = false
+	var color: Color = hint_color(hover_text) if farm_line == "" and hover_text != "" else ScopeTheme.INK
+	# A color set again is a theme change for the label, even when it is the same color.
+	if _hover_hint.get_theme_color(&"font_color") != color:
+		_hover_hint.add_theme_color_override(&"font_color", color)
 	_hover_hint.text = farm_line if farm_line != "" else hover_text
 
 
 ## The one thing the bottom line says: an empty tank, the tractor errand, what is in front of the
 ## player, where the rover went, the next place of an open quest, and last how far the rover is.
+##
+## The first line that isn't empty is the answer, so the ones after it are not worked out.
 func _farm_line() -> String:
 	var host: bool = GameState.local_player_id == GameState.HOST_PLAYER_ID
-	var errand: String = tractor_hint_line()
-	# Slice 349: with SHOW THE WAY off the hint says how far the errand's place is.
-	var pad: String = PlaceBearing.errand_line(GameState.tractor_job, host, _walkers.own_at(), GameState.tractor_errand_at())
-	if errand != "" and pad != "":
-		errand += ". " + pad
+	var line: String = _flat_text()
+	# The host's errand is their own job. A guest's line only tells how their rover drives, so it can wait.
+	if line == "" and host:
+		line = _errand_line()
+	if line == "":
+		line = _terminal_prompt()
+	if line == "":
+		line = _weigh_prompt()
+	if line != "":
+		return line
 	var caption: String = walker_caption()
 	if PlaceBearing.drops_caption(GameState.tractor_job, host, caption):
 		caption = ""
@@ -2965,15 +3010,26 @@ func _farm_line() -> String:
 	if caption.begins_with(FarmWalkers.AWAY_PREFIX):
 		far = caption
 		caption = ""
-	var in_front: Array[String] = [_terminal_prompt(), _weigh_prompt(), caption]
-	# The host's errand is their own job. A guest's line only tells how their rover drives, so it can wait.
-	var lines: Array[String] = [_flat_text()]
-	lines.append_array([errand] + in_front if host else in_front + [errand])
-	lines.append_array([_rover.away_text(), _first_plant_hint(), _survey_hint(), _second_hint(), _star_hint(), _ping_hint(), _liar_hint(), _nana_hint(), _echo_hint(), _somewhere_hint(), far])
-	for line: String in lines:
+	if caption != "":
+		return caption
+	if not host:
+		line = _errand_line()
+	if line != "":
+		return line
+	for ask: Callable in [_rover.away_text, _first_plant_hint, _survey_hint, _second_hint, _star_hint, _ping_hint, _liar_hint, _nana_hint, _echo_hint, _somewhere_hint]:
+		line = ask.call()
 		if line != "":
 			return line
-	return ""
+	return far
+
+
+func _errand_line() -> String:
+	var errand: String = tractor_hint_line()
+	if errand == "":
+		return ""
+	# Slice 349: with SHOW THE WAY off the hint says how far the errand's place is.
+	var pad: String = PlaceBearing.errand_line(GameState.tractor_job, GameState.local_player_id == GameState.HOST_PLAYER_ID, _walkers.own_at(), GameState.tractor_errand_at())
+	return errand + ". " + pad if pad != "" else errand
 
 
 ## The errand's hint, or "" for the host while something else on screen already names that
@@ -2987,9 +3043,9 @@ func tractor_hint_line() -> String:
 	if GameState.tractor_job == GameState.TRACTOR_JOB_BOARD:
 		return "" if _walkers.hint() == "%s: %s" % [Controls.prompt(&"get_out_in"), FarmWalkers.GET_IN_CAPTION] else line
 	var target: Dictionary = _tractor_target()
-	if _verb_prompt == null or not _verb_prompt.visible:
+	if target.is_empty() or _verb_prompt == null or not _verb_prompt.visible:
 		return line
-	return "" if not target.is_empty() and target == verb_target() else line
+	return "" if target == _line_target() else line
 
 
 ## Which key tills and plants, until the first cell is planted: only from the seat of a rover
@@ -3013,10 +3069,13 @@ func walker_caption() -> String:
 		return caption
 	if caption.begins_with(FarmWalkers.AWAY_PREFIX):
 		return ""
-	var target: Dictionary = verb_target()
+	# Only a line that starts with this key can say the same as the prompt.
+	var key: String = Controls.prompt(&"get_out_in")
+	if not caption.begins_with("%s: " % key):
+		return caption
+	var target: Dictionary = _line_target()
 	if target.get("action", &"") != &"get_out_in":
 		return caption
-	var key: String = Controls.prompt(&"get_out_in")
 	var verb: String = String(target.get("verb", ""))
 	if caption == "%s: %s" % [key, verb] or (verb == VERB_ROVER and caption == "%s: %s" % [key, FarmWalkers.GET_IN_CAPTION]):
 		return ""
@@ -4878,7 +4937,7 @@ func _on_boulder_hit(hits: int) -> void:
 
 
 func _on_credibility_changed(_points: int) -> void:
-	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_phone_text())
+	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_card_text())
 	if _bram_bay.rover_inside:
 		_refresh_bram()
 

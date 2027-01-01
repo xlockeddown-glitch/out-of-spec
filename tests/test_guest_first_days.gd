@@ -121,7 +121,7 @@ func test_the_phone_names_a_thing_a_new_guest_can_do_on_a_late_farm() -> String:
 					GameState.quest_state[id] = Guide.new()._entry()
 					GameState.quest_state[id].done = 2
 			if problem == "":
-				_day(20)
+				_day(60)  # Through day 40 the phone names an idea for everyone (slice 1141).
 				GameState.action_counts[GUEST] = {}
 				FirstDays.note_joined(GameState, GUEST)
 				GameState.ensure_player_rover(GUEST)
@@ -141,7 +141,7 @@ func test_the_phone_names_a_thing_a_new_guest_can_do_on_a_late_farm() -> String:
 					problem = "The phone names nothing for the guest: '%s' for %s" % [line, hud._ideas]
 				elif GameState.quest_state.get(idea.id.get_slice("/", 0), {}).get("done", -1) >= 0:
 					problem = "The guest is sent to a quest that is done: %s" % idea
-				_day(20 + FirstDays.length())
+				_day(60 + FirstDays.length())
 				if problem == "" and not hud.early_idea().is_empty():
 					problem = "The guest's first days never end."
 				FarmCommands.guest = guest
