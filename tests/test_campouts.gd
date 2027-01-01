@@ -74,6 +74,7 @@ func test_the_camp_cell_is_free_floor_in_the_hub() -> String:
 	var used: Array[Vector2i] = [LavaHub.RACK_CELL, LavaHub.BOARD_CELL, ZoneDepth.DESCENT_CELL, ZoneDepth.HUB_LIFT_CELL, Vector2i(14, 11), Vector2i(14, 12)]
 	for spot_id: String in LavaHub.spot_ids():
 		used.append(LavaHub.SPOTS[spot_id])
+	used.append_array(ElevenHooksQuest.CELLS)
 	for other: Vector2i in used:
 		if absi(other.x - cell.x) + absi(other.y - cell.y) < 2:
 			return "The camp's cell %s is on or beside %s." % [cell, other]

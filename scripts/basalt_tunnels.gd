@@ -301,6 +301,8 @@ func _build_zone() -> void:
 		_build_walk_hatch(_rover.get_parent(), LavaCrawl.ID, LavaCrawl.hub_position())
 		_props = LavaHubProps.new()
 		_rover.get_parent().add_child(_props)
+		if _zone_id() == ZoneDepth.ZONE:
+			_rover.get_parent().add_child(CoatHooks.new())
 		if Camp.has_camp(_zone_id()):
 			_rover.get_parent().add_child(CampProps.new(_zone_id()))
 		GameState.beacons_changed.connect(_on_beacons_changed)
@@ -397,7 +399,7 @@ func _process_zone(nearby: Callable) -> Vector3:
 func _resolve_hub() -> void:
 	if _stack and _hub_near.is_empty() and not _in_reach and _on_foot() and _rover.away_text() == "" and _stack.near(_actor_at()):
 		_hub_near = {"kind": "wobble", "id": ""}
-	if _hub_near.get("kind") in ["sign", LavaHub.BOARD, "chalk", "seedling"] and not _on_foot() and _rover.is_flat():
+	if _hub_near.get("kind") in ["sign", LavaHub.BOARD, "chalk", "seedling", ElevenHooksQuest.ID] and not _on_foot() and _rover.is_flat():
 		_hub_near = {}
 	_tell_hub()
 
@@ -521,6 +523,8 @@ func _process(_delta: float) -> void:
 		_hub_near = _camp_near()
 		if _hub_near.is_empty() and LavaCrawl.near_hub_hatch(origin):
 			_hub_near = { "kind": "walk_hatch", "id": LavaCrawl.ID }  # last, so it never hides another hub spot
+		if _hub_near.is_empty() and _zone_id() == ZoneDepth.ZONE and ElevenHooksQuest.near_stop(origin):
+			_hub_near = { "kind": ElevenHooksQuest.ID, "id": "" }
 	if _hub_near.is_empty() and rover_free and not catching and _can_wrap():
 		_hub_near = { "kind": WRAP, "id": "" }  # after all of them: it waits for a place with nothing else to use
 	if _hub_near.is_empty():
@@ -736,6 +740,8 @@ func _hub_verb(target: Dictionary) -> String:
 			return "Watch or help" if WobbleStack.friend(_stack.slot, _stack.day) != "" else "Stack the stones"
 		"walk_hatch":
 			return "Climb into the crawlspace"
+		ElevenHooksQuest.ID:
+			return ElevenHooksQuest.line("talk_to" if ElevenHooksQuest.offered(GameState) else "look")
 		LavaHub.RACK:
 			return VERB_RACK
 		LavaHub.BOARD:
@@ -1010,6 +1016,9 @@ func _tell_hub() -> void:
 	match _hub_near.get("kind", ""):
 		"walk_hatch":
 			_hud.push_log("CRAWLSPACE: park and press %s to enter." % Controls.prompt(&"interact"))
+		ElevenHooksQuest.ID:
+			var told := "tell_talk" if ElevenHooksQuest.offered(GameState) else "tell_look"
+			_hud.push_log(ElevenHooksQuest.line(told, {"key": Controls.prompt(&"interact")}))
 		LavaHub.RACK:
 			_hud.push_log("BEACON RACK: press " + Controls.prompt(&"interact") + " to take a beacon.")
 		LavaHub.BOARD:
@@ -1067,6 +1076,8 @@ func _use_hub(target: Dictionary) -> void:
 					_hud.push_log(words)
 		"walk_hatch":
 			_enter_walk_hatch(target.id)
+		ElevenHooksQuest.ID:
+			HoseUI.show_page(_hud.get_parent())
 		LavaHub.RACK:
 			_use_rack()
 		LavaHub.BOARD:

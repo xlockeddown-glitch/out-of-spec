@@ -383,6 +383,11 @@ static func _before_ruler(farm: Node) -> void:
 	farm.side_state["eight_months_late"].merge({"stage": "rung"}, true)
 
 
+static func _before_hooks(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(23)
+	farm.zones_unlocked.append(ZoneDepth.ZONE)
+
+
 ## The first brick on the tower.
 static func _before_bricks(farm: Node) -> void:
 	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
@@ -602,6 +607,7 @@ func _cases() -> Array:
 		["nana_was_not_speeding", _before_ticket, "echo_stage", "done"],
 		["mind_the_net", _before_circus, "vote_stage", ""],
 		["thank_you_bed_114", _before_hill, "groundfall_stage", "landed"],
+		["eleven_hooks", _before_hooks, "lab_xp", 0],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],

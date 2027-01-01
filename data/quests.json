@@ -2826,6 +2826,25 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The card's up next to the sheet. Posy has read it out loud to Gerald twice."}
     },
     {
+      "id": "eleven_hooks", "kind": "story", "giver": "ilse", "title": "Eleven Hooks for Eleven Coats", "scope": "farm",
+      "side": true, "queue": true, "gates": {"lab_level": 23},
+      "offer": {"when": "zone_visited", "zone": "lava_tubes"},
+      "offer_line": "My class put up a row of coat hooks in the lava tubes. They say the rail is straight and the ledge is wrong. Could you help me find out?",
+      "steps": [
+        {"id": "asked", "text": "Ask Ilse about the coat hooks in the Lava Tubes hub.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["asked", "slid", "hose", "middle", "level", "hung"]},
+        {"id": "slid", "text": "Level the rail by eye, then hang a coat on it.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["slid", "hose", "middle", "level", "hung"]},
+        {"id": "middle", "text": "Set the last hook level with the first, using the clear hose.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["middle", "level", "hung"]},
+        {"id": "level", "text": "Set the middle hook level with the other two.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["level", "hung"]},
+        {"id": "hung", "text": "Choose how the children find their own hooks.",
+          "check": "side_stage", "quest": "eleven_hooks", "is": ["hung"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I told the class that their hooks are straight now. They want to come down and check it themselves."}
+    },
+    {
       "id": "the_soup_is_never_hot", "kind": "story", "giver": "philippa", "title": "The Soup Is Never Hot", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
       "offer": {"when": "flag", "flag": "met_bertram"},

@@ -56,8 +56,15 @@ static func at_place(world_seed: int, day: int, place: String) -> Dictionary:
 	return for_day(world_seed, day).get(place, {})
 
 
+## Ilse waits by the coat hooks for as long as that quest runs, and not in a cave as well.
+static func busy(farm: Node, npc_id: String) -> bool:
+	return npc_id == "ilse" and ElevenHooksQuest.offered(farm)
+
+
 ## Where this person is today, or "".
 static func place_of(farm: Node, npc_id: String) -> String:
+	if busy(farm, npc_id):
+		return ""
 	var today := for_day(farm.world_seed, GameClock.get_day_index())
 	for place: String in today:
 		if today[place].who == npc_id:

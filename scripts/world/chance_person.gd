@@ -59,6 +59,8 @@ func layout() -> void:
 	_step = 0
 	_turn = REST
 	person = ChanceTalk.at_place(GameState.world_seed, day, place)
+	if ChanceTalk.busy(GameState, person.get("who", "")):
+		person = {}
 	set_process(not person.is_empty())
 	if scene is WalkAreaScene:
 		scene._hint_dirty = true
@@ -97,7 +99,7 @@ func _mood() -> void:
 
 
 func here() -> bool:
-	return not person.is_empty() and day == GameClock.get_day_index()
+	return not person.is_empty() and day == GameClock.get_day_index() and not ChanceTalk.busy(GameState, person.who)
 
 
 func _off(from: Vector3) -> float:

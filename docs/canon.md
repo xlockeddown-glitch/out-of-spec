@@ -183,6 +183,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Nana Was Not Speeding | Nana Bea | Ballast takes back the ticket. Nana keeps a reset speedometer, a card by the dial or the ticket framed on the ship's wall. |
 | The Tank That Wasn't Leaking | Ferro | A flat stone holds the camp tank level. The patches stay on, get painted or lose one to Ferro's new badge. |
 | Thank You, Bed 114 | Tamsin | The ring has no bed 114. One sheet carries 5.3 kg at the pod's 2.7 m/s and the pod was 600 kg, so it took about 113 sheets: 114 is the number of the sheet. A 6 m drop pole stays behind the pod, and Tamsin's thank-you card hangs by the sheet. |
+| Eleven Hooks for Eleven Coats | Ilse Varga | Eleven coat hooks hang level over the sloping ledge in the Lava Tubes hub, with names, rocks or painted animals above them. Brine stands equally high at both ends of a hose, and an 8 cm bubble of air in it makes the end above the air stand 8 cm too high. The pupils' coats hang there on the days the class is in the crawlspace. |
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 | Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
 | Mind the Net | Zaza | The net is tested, and the tries can be watched again. The Tollivers know Bruno isn't the problem. |

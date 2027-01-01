@@ -625,6 +625,7 @@ static func zone_keep_clear(zone_id: String, depth: int, layout_data: Dictionary
 			fixtures.append(LavaHub.RACK_CELL)
 			fixtures.append(LavaHub.BOARD_CELL)
 			fixtures.append_array(LAVA_POOL_CELLS)
+			fixtures.append_array(ElevenHooksQuest.CELLS)
 		elif zone_id == AquiferDepth.ZONE:
 			fixtures.append(AquiferDepth.CRATE_CELL)
 			fixtures.append(AquiferDepth.SIGN_CELL)

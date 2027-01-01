@@ -367,6 +367,13 @@ func test_bed_114_stages() -> String:
 	return "" if rule.picks("chosen") == ["sheets", "all", "whose"] and rule.picks("count") == [] else "Wrong cards."
 
 
+func test_eleven_hooks_book() -> String:
+	var rule := SideCase.rules("eleven_hooks")
+	if rule == null or rule.stages() != ["asked", "slid", "hose", "middle", "level", "hung"]:
+		return "Missing coat hook stages."
+	return "" if rule.picks("level") == ["names", "rocks", "animals"] and rule.picks("middle") == [] else "Wrong cards."
+
+
 func test_silver_bowl_book() -> String:
 	var rule := SideCase.rules("the_soup_is_never_hot")
 	if rule == null or rule.stages() != ["asked", "pointed", "taped", "dipped", "why", "off", "served"]:
