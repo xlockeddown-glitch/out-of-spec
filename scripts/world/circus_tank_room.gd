@@ -596,11 +596,11 @@ func _hold_watch(rope: bool = false) -> void:
 	_hold(RopeWatch.new() if rope else SwingWatch.new(), rope)
 
 
-## `high` shows the winch's wheel as well.
 func _hold_cutter() -> void:
 	_hold(RopeCutWatch.new(), false)
 
 
+## `high` shows the winch's wheel as well.
 func _hold(new_watch: SwingWatch, high: bool) -> void:
 	watch = new_watch
 	watch.room = self
