@@ -75,7 +75,7 @@ Bands overlap on purpose. Ryan's anchors: underground about 5 to 20, the moons a
 | **Phobos** | 21 to 40 | Dark, crumbly moon; Stickney crater; an abandoned research station | Very low gravity, dust, the launch window | Station data, robot parts, **escaped station stock** | Escaped stock adapted in warm service tunnels | Shuttle from the pad (§8) |
 | **Deimos** | 26 to 50 | Smaller, smoother, quieter; a back-of-beyond hideout | Low gravity, dust, long days between windows | Smuggled crates, lost standards, **smuggler caches** | Cached tarantulas in warm crates | Shuttle from the pad (§8) |
 | **Hullabaloo** | after Phobos | Mars's third moon, inked like a leaflet; one small town under a dome, Ta-Dah [PLACEHOLDER] | None yet | Nothing yet | None | Shuttle from the pad, every day from 09:00 to 13:00 |
-| Far Mars, belt and outer moons | 50 to 99 | Sketched in §11 | | | | |
+| Far Mars, belt and outer moons | 48 to 75 (slice 1180; was 50 to 99) | Sketched in §11 | | | | |
 
 [PLACEHOLDER] Phobos and Deimos as distinct places:
 
@@ -361,8 +361,8 @@ Ryan chose all three: far Mars sites, the asteroid belt and the outer moons (dec
 | **Valles Marineris** | 50 to 62 | A canyon system; layered rock on both walls | Wind, long drives, thin air | Old sediment samples, layered rock. Built, slice 30 (hub and depths 1-2), depths 3-4, slice 122 |
 | **Olympus Mons caves** | 55 to 70 | Lava tubes at a larger scale, a cousin of the Lava Tubes | Heat, scale, getting lost | Mineral veins, big skylights |
 | **Polar caps** | 60 to 72 | The cap itself: spiral troughs, layered ice | Cold, white-out | Ice cores of old climate. Built, slice 44 (hub and depth 1), depths 2-3, slice 121 |
-| **Asteroid belt** | 70 to 85 | A mining outpost between rocks; a different calibration problem (almost no gravity) | Drift in the real sense, vacuum, debris | Metal samples, a spider farm in a tin can [ASSUMPTION] |
-| **Outer moons** (Europa/Ganymede-style ice) | 85 to 99 | Ice shells over oceans, radiation, a long way from home | Radiation, cold, a long trip home | A prestige tarantula and a prestige standard [PLACEHOLDER] |
+| **Asteroid belt** | 48 to 62 (slice 1180; was 70 to 85) | A mining outpost between rocks; a different calibration problem (almost no gravity) | Drift in the real sense, vacuum, debris | Metal samples, a spider farm in a tin can [ASSUMPTION] |
+| **Outer moons** (Europa/Ganymede-style ice) | 57 to 75 (slice 1180; was 85 to 99) | Ice shells over oceans, radiation, a long way from home | Radiation, cold, a long trip home | A prestige tarantula and a prestige standard [PLACEHOLDER] |
 
 - Real science, lightly: belt rocks are very far apart and gravity there is almost none. Europa and Ganymede are real ice-covered worlds. Jupiter is about 35 to 55 light-minutes from Mars, so radio delay is minutes, not days; **travel time** is a separate thing and is long, so these trips are multi-day by nature (expeditions, §8.3). Shallow liquid groundwater on Mars is speculative; the Aquifer is fiction in that sense.
 - Everything here is **optional** and reuses the zone frame: a hub, depths by seed, hazards as time/items/wear, soft gates, fast travel after the first visit.

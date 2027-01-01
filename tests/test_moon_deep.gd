@@ -1,5 +1,5 @@
 extends "res://tests/coop_net.gd"
-## Slice 59: moon depths 5 and 6 (the hard gate: lab level 94 and the depth 3 lift), the lift repair
+## Slice 59: moon depths 5 and 6 (the hard gate: lab level 63 and the depth 3 lift), the lift repair
 ## and its saved flag, the sealed window at depth 6 (dose rate zero), the dose badge job and the two
 ## repeatable moon quests ("Core for the Lab" and "Count the Dose").
 
@@ -99,7 +99,7 @@ func test_the_gate_opens_with_both_and_the_way_up_is_never_shut() -> String:
 	return _with_moon(MoonDepth.DEEP_LAB_LEVEL, true, func(farm: GameStateScript, commands: Node) -> String:
 		var why: String = _down_to(commands, HOST, MoonDepth.MAX_DEPTH)
 		if why != "" or farm.depth_of(HOST) != 6:
-			return "Level 94 with the lift should reach depth 6: '%s'." % why
+			return "Level 63 with the lift should reach depth 6: '%s'." % why
 		if commands.execute(HOST, &"report_place", [MOON, 7]) == "":
 			return "There is no depth 7."
 		farm.lab_xp = farm.xp_for_level(1)
@@ -140,10 +140,10 @@ func test_the_gate_is_pure_and_never_touches_the_shallow_depths() -> String:
 	for depth: int in range(1, MoonDepth.FIRST_DEEP):
 		if MoonDepth.deep_gate_problem(depth, 1, false) != "":
 			return "Depths above the deep ice are never gated."
-	if MoonDepth.deep_gate_problem(5, 93, true) == "" or MoonDepth.deep_gate_problem(5, 94, false) == "":
+	if MoonDepth.deep_gate_problem(5, 62, true) == "" or MoonDepth.deep_gate_problem(5, 63, false) == "":
 		return "Both conditions are needed."
-	if MoonDepth.deep_gate_problem(6, 94, true) != "":
-		return "Level 94 with the lift opens the deep ice."
+	if MoonDepth.deep_gate_problem(6, 63, true) != "":
+		return "Level 63 with the lift opens the deep ice."
 	return ""
 
 

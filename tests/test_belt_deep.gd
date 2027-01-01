@@ -74,7 +74,7 @@ func test_the_gate_opens_with_both_and_the_way_up_is_never_shut() -> String:
 	return _with_claims(BeltDepth.DEEP_LAB_LEVEL, true, func(farm: GameStateScript, commands: Node) -> String:
 		var why: String = _down_to(commands, BeltDepth.MAX_DEPTH)
 		if why != "" or farm.depth_of(HOST) != BeltDepth.MAX_DEPTH:
-			return "Level 78 with the station should reach claim 6: '%s'." % why
+			return "Level 54 with the station should reach claim 6: '%s'." % why
 		if commands.execute(HOST, &"change_belt_depth", [BeltDepth.MAX_DEPTH + 1]) == "":
 			return "There is no claim 7."
 		farm.lab_xp = farm.xp_for_level(1)
@@ -88,10 +88,10 @@ func test_the_gate_is_pure_and_never_touches_the_shallow_claims() -> String:
 	for depth: int in range(1, BeltDepth.FIRST_DEEP):
 		if BeltDepth.deep_gate_problem(depth, 1, false) != "":
 			return "Claims above the deep belt are never gated."
-	if BeltDepth.deep_gate_problem(4, 77, true) == "" or BeltDepth.deep_gate_problem(4, 78, false) == "":
+	if BeltDepth.deep_gate_problem(4, 53, true) == "" or BeltDepth.deep_gate_problem(4, 54, false) == "":
 		return "Both conditions are needed."
-	if BeltDepth.deep_gate_problem(6, 78, true) != "":
-		return "Level 78 with the station opens the deep belt."
+	if BeltDepth.deep_gate_problem(6, 54, true) != "":
+		return "Level 54 with the station opens the deep belt."
 	return ""
 
 

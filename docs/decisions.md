@@ -4275,3 +4275,10 @@ On the first morning the actions menu listed 21 rows a new player can't use yet,
 - **The audit load stays small.** Each robot adds four sensors to the audit list, 130 minutes of bench time a round. New sensors come due after 5 days and settle at 15, so that is about 26 minutes a day in the first week and 9 later. CALIBRATE cards, open since level 42, can take some of it.
 - A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
 - The deep belt (78), the deep ice on the outer moons (94) and the recommended levels for both places stay as they are. The recommended levels are Ryan's numbers, and a deep part should not open below them.
+
+## 2027-01-01 - Deep belt and deep outer moons open sooner, with the recommended levels (slice 1180, waits for Ryan)
+
+- **Waits for Ryan's yes.** The recommended levels for the belt (70 to 85) and the outer moons (85 to 99), and "lab levels 50 to 99" for the far places, are his own numbers. This change may only merge if he agrees to move them.
+- Deep belt claims move from lab level 78 to 54 and the deep ice on the outer moons from 94 to 63. At the real pace the old levels are more than two months of play away.
+- The recommended levels move with them: the belt to 48 to 62 and the outer moons to 57 to 75. Otherwise the terminal would recommend level 70 on the way to claims that open at 54. These levels only steer that warning.
+- The far places then cover 48 to 75, so no place is recommended for levels 76 to 99. The expedition permit (30) and the shuttle license (20) are lower than both.
