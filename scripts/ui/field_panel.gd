@@ -1,39 +1,50 @@
 class_name FieldPanel
 extends RefCounted
-## The instrument shell (ScopeTheme) for the panels of everyday use: the actions menu, the
-## controls guide, co-op, the trader, the fabrication bench, pets, the fuel pump, the shuttle
-## and Kestrel's case. It builds the terracotta header, the dark glass and the row of keys
-## under it, where CLOSE is always the last one, on the right. The pieces a panel puts on the
-## glass are here too. Every size and shade is a [PLACEHOLDER].
+## The notebook sheet (PaperTheme) for the panels of everyday use: the actions menu, the
+## controls guide, co-op, the trader, the fabrication bench, pets, the fuel pump, the shuttle,
+## Kestrel's case and the small games. It builds the title with its picture, the card under it
+## and the row of keys, where CLOSE is always the last one, on the right. The pieces a panel puts
+## on the card are here too. Every size and shade is a [PLACEHOLDER].
 
 const TITLE_SIZE: int = 50
 const BODY: int = 20
 const SMALL: int = 18
-## A label on the putty beside the keys: the light INK would vanish there.
-const ON_PUTTY: Color = ScopeTheme.CARD_INK_MUTED
 
 var panel: PanelContainer
 var title: Label
+## The picture beside the title. A panel built by build_scope() has none.
+var sticker: PaperSticker
 ## The header's right end: a chip or a short line.
 var header: HBoxContainer
-## What the panel shows, on the glass.
+## What the panel shows, on the card.
 var body: VBoxContainer
-## The keys under the glass.
+## The keys under the card.
 var footer: HBoxContainer
 ## The line left of the keys.
 var note: Label
 
-static var _faces: Dictionary[StringName, StyleBoxFlat] = {}
+
+## Fills `host` (a full-screen Control) with the sheet, `width` wide at least. `picture` is the
+## PaperSticker beside the title. With `shade` the screen behind it goes dark.
+static func build(host: Control, words: String, width: float, shade: bool = false,
+		picture: StringName = &"paper", color: Color = PaperTheme.HONEY) -> FieldPanel:
+	var made: FieldPanel = _shell(host, PaperTheme.theme(), words, width, shade)
+	made.sticker = PaperTheme.dress_title(made.title, picture, color)
+	return made
 
 
-## Fills `host` (a full-screen Control) with the shell, `width` wide at least. With `shade`
-## the screen behind it goes dark.
-static func build(host: Control, words: String, width: float, shade: bool = false) -> FieldPanel:
+## The same panel in the instrument's enamel and dark glass, for the story's cards: they draw
+## their own pictures in light on dark.
+static func build_scope(host: Control, words: String, width: float) -> FieldPanel:
+	return _shell(host, ScopeTheme.theme(), words, width, true)
+
+
+static func _shell(host: Control, theme: Theme, words: String, width: float, shade: bool) -> FieldPanel:
 	var made := FieldPanel.new()
-	host.theme = ScopeTheme.theme()
+	host.theme = theme
 	if shade:
 		var dark := ColorRect.new()
-		dark.color = Color(0, 0, 0, 0.55)
+		dark.color = PaperPanel.SHADE
 		dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		host.add_child(dark)
 	var center := CenterContainer.new()
@@ -63,14 +74,14 @@ static func build(host: Control, words: String, width: float, shade: bool = fals
 	made.footer = HBoxContainer.new()
 	made.footer.add_theme_constant_override(&"separation", 12)
 	column.add_child(made.footer)
-	made.note = ScopeTheme.label("", ON_PUTTY, SMALL)
+	made.note = ScopeTheme.label("", PaperTheme.MUTED, SMALL)
 	made.note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	made.note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	made.footer.add_child(made.note)
 	return made
 
 
-## A key in the row under the glass. CLOSE goes in last.
+## A key in the row under the card. CLOSE goes in last.
 func key(words: String, pressed: Callable) -> Button:
 	var button: Button = ScopeTheme.button(words)
 	button.pressed.connect(pressed)
@@ -87,6 +98,8 @@ func close_key(words: String, pressed: Callable) -> Button:
 
 static func close_badge(button: Button) -> void:
 	var badge: Label = ScopeTheme.badge(&"ui_cancel")
+	if button.get_theme_color(&"font_color", &"Label") == PaperTheme.INK:
+		PaperTheme.ink_badge(badge)
 	button.add_child(badge)
 	button.add_child(BadgeKeeper.new(badge))
 	# Keep the same space as devices change so the keys beside Close stay put.
@@ -109,7 +122,7 @@ class BadgeKeeper extends Node:
 			ScopeTheme.refresh_badge(_badge)
 
 
-# --- Pieces on the glass ---------------------------------------------------------------
+# --- Pieces on the card ----------------------------------------------------------------
 
 static func stack(parent: Node, separation: int) -> VBoxContainer:
 	var column := VBoxContainer.new()
@@ -118,7 +131,7 @@ static func stack(parent: Node, separation: int) -> VBoxContainer:
 	return column
 
 
-## A card on the glass, and the column in it.
+## A card of its own, and the column in it.
 static func card(parent: Node, separation: int = 6) -> VBoxContainer:
 	var holder := PanelContainer.new()
 	holder.theme_type_variation = ScopeTheme.CARD
@@ -135,10 +148,6 @@ static func side_by_side(parent: Node) -> HBoxContainer:
 	return row
 
 
-static func heading(words: String) -> Label:
-	return ScopeTheme.label(words, ScopeTheme.TEAL, SMALL)
-
-
 ## Room around what a list scrolls, so the focus ring is not cut off at its edges.
 static func ring_room(scroll: ScrollContainer) -> MarginContainer:
 	var room := MarginContainer.new()
@@ -149,63 +158,63 @@ static func ring_room(scroll: ScrollContainer) -> MarginContainer:
 	return room
 
 
-## Shows `lines` in `box`, one label each, and `why` (one of them, or "") in amber. Labels are
-## made or freed only when their number changes, so a panel that looks again twice a second
-## doesn't build its rows each time.
-static func set_lines(box: Container, lines: Array, why: String = "", font_size: int = SMALL) -> void:
+## Shows `lines` in `box`, one label each, and `why` (one of them, or "") in the color that asks
+## for care. Labels are made or freed only when their number changes, so a panel that looks again
+## twice a second doesn't build its rows each time. `ink` and `loud` are for a box on dark glass.
+static func set_lines(box: Container, lines: Array, why: String = "", font_size: int = SMALL,
+		ink: Color = PaperTheme.INK, loud: Color = PaperTheme.WARN) -> void:
 	while box.get_child_count() > lines.size():
 		var last: Node = box.get_child(box.get_child_count() - 1)
 		box.remove_child(last)
 		last.queue_free()
 	while box.get_child_count() < lines.size():
-		box.add_child(ScopeTheme.label("", ScopeTheme.INK, font_size))
+		box.add_child(ScopeTheme.label("", ink, font_size))
 	for i: int in lines.size():
 		var label := box.get_child(i) as Label
-		var color: Color = ScopeTheme.AMBER if why != "" and str(lines[i]) == why else ScopeTheme.INK
+		var color: Color = loud if why != "" and str(lines[i]) == why else ink
 		if label.text != str(lines[i]):
 			label.text = str(lines[i])
 		if label.get_theme_color(&"font_color") != color:
 			label.add_theme_color_override(&"font_color", color)
 
 
-## Sets a chip's words and colour. Does nothing when they are the same.
-static func set_chip(chip: PanelContainer, words: String, color: Color) -> void:
-	var label := chip.get_child(0) as Label
-	if label.text == words and label.get_theme_color(&"font_color") == color:
+## A small colored label. `set_chip` gives it its words and its color.
+static func chip() -> PanelContainer:
+	var holder := PanelContainer.new()
+	holder.add_child(ScopeTheme.label("", PaperTheme.INK, SMALL))
+	(holder.get_child(0) as Label).autowrap_mode = TextServer.AUTOWRAP_OFF
+	return holder
+
+
+## Sets a chip's words and color. Does nothing when they are the same.
+static func set_chip(holder: PanelContainer, words: String, color: Color) -> void:
+	var label := holder.get_child(0) as Label
+	var face := holder.get_theme_stylebox(&"panel") as StyleBoxFlat
+	if label.text == words and face != null and face.bg_color == color:
 		return
 	label.text = words
-	label.add_theme_color_override(&"font_color", color)
-	chip.add_theme_stylebox_override(&"panel", ScopeTheme.chip_box(color))
+	holder.add_theme_stylebox_override(&"panel", PaperTheme.tag_box(color))
 
 
-## A flat key for the dark glass: the putty keys are too tall for a long list.
+## A flat key for a long list: the page's other keys are too tall for one.
 static func row_key(words: String, height: float = 38.0) -> Button:
 	var button: Button = ScopeTheme.button(words)
+	button.theme_type_variation = ScopeTheme.ROW_KEY
 	button.custom_minimum_size.y = height
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for state: StringName in [&"normal", &"hover", &"pressed", &"disabled"]:
-		button.add_theme_stylebox_override(state, _face(&"row_" + state))
-	for color_name: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
-		button.add_theme_color_override(color_name, ScopeTheme.INK)
-	button.add_theme_color_override(&"font_disabled_color", ScopeTheme.INK_MUTED)
 	return button
 
 
 ## Marks the panel's one main key, or takes the mark off again.
 static func set_primary(button: Button, on: bool = true) -> void:
-	if on == button.has_theme_stylebox_override(&"normal"):
-		return
-	for state: StringName in [&"normal", &"hover", &"pressed"]:
-		if on:
-			button.add_theme_stylebox_override(state, _face(&"main_" + state))
-		else:
-			button.remove_theme_stylebox_override(state)
-	for color_name: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
-		if on:
-			button.add_theme_color_override(color_name, ScopeTheme.ENAMEL_TOP)
-		else:
-			button.remove_theme_color_override(color_name)
+	var was: StringName = button.get_meta(&"plain_kind", &"") if is_primary(button) else button.theme_type_variation
+	button.set_meta(&"plain_kind", was)
+	button.theme_type_variation = ScopeTheme.MAIN_KEY if on else was
+
+
+static func is_primary(button: Button) -> bool:
+	return button.theme_type_variation == ScopeTheme.MAIN_KEY
 
 
 ## For a key that says itself why it is grey: the reason must stay easy to read.
@@ -213,45 +222,26 @@ static func says_why(button: Button) -> void:
 	button.add_theme_color_override(&"font_disabled_color", ScopeTheme.CARD_INK_MUTED)
 
 
-static func _face(kind: StringName) -> StyleBoxFlat:
-	if _faces.is_empty():
-		var fills: Dictionary = { &"row_normal": ScopeTheme.GLASS_CARD, &"row_hover": ScopeTheme.GLASS_LINE,
-			&"row_pressed": ScopeTheme.GLASS_DEEP, &"row_disabled": ScopeTheme.SHADOW }
-		for name: StringName in fills:
-			var face: StyleBoxFlat = ScopeTheme.box(fills[name], ScopeTheme.GLASS_LINE, 1, 6, 4)
-			face.border_width_bottom = 3 if name in [&"row_normal", &"row_hover"] else 1
-			face.content_margin_left = 14
-			face.content_margin_right = 14
-			_faces[name] = face
-		for state: StringName in [&"normal", &"hover", &"pressed"]:
-			var face: StyleBoxFlat = ScopeTheme.theme().get_stylebox(state, &"Button").duplicate() as StyleBoxFlat
-			face.bg_color = ScopeTheme.TERRA_DARK.lightened(0.1) if state == &"hover" else ScopeTheme.TERRA_DARK
-			face.border_color = ScopeTheme.TERRA_DARK.darkened(0.4)
-			_faces[&"main_" + state] = face
-	return _faces[kind]
-
-
-## The two tabs of a TabContainer, as keys on the glass.
+## The tabs of a TabContainer, as the notebook's dividers.
 static func dress_tabs(tabs: TabContainer) -> void:
-	tabs.add_theme_font_override(&"font", ScopeTheme.display_font())
+	tabs.add_theme_font_override(&"font", ScopeTheme.body_font())
 	tabs.add_theme_font_size_override(&"font_size", 22)
 	tabs.add_theme_constant_override(&"side_margin", 0)
 	tabs.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color.TRANSPARENT, Color.TRANSPARENT, 0, 0, 0))
 	for state: StringName in [&"tab_selected", &"tab_unselected", &"tab_hovered"]:
 		var on: bool = state == &"tab_selected"
-		var face: StyleBoxFlat = ScopeTheme.box(ScopeTheme.ENAMEL_INSET if on else ScopeTheme.GLASS_CARD,
-			ScopeTheme.ENAMEL_LIP if on else ScopeTheme.GLASS_LINE, 2, 6, 6)
+		var face: StyleBoxFlat = ScopeTheme.box(PaperTheme.PEACH if on else NotebookPaper.PAPER if state == &"tab_unselected" else NotebookUI.HIGHLIGHTER,
+			NotebookPaper.CLOTH_DARK if on else NotebookPaper.PAPER_EDGE.darkened(0.16), 3 if on else 2, 12, 6)
 		face.content_margin_left = 18
 		face.content_margin_right = 18
 		tabs.add_theme_stylebox_override(state, face)
-	tabs.add_theme_stylebox_override(&"tab_focus", ScopeTheme.focus_box(6))
-	tabs.add_theme_color_override(&"font_selected_color", ScopeTheme.SHADOW)
-	tabs.add_theme_color_override(&"font_unselected_color", ScopeTheme.INK)
-	tabs.add_theme_color_override(&"font_hovered_color", ScopeTheme.INK)
+	tabs.add_theme_stylebox_override(&"tab_focus", PaperTheme.ring())
+	for part: StringName in [&"font_selected_color", &"font_unselected_color", &"font_hovered_color"]:
+		tabs.add_theme_color_override(part, PaperTheme.INK)
 
 
 ## A small table: what is needed beside what is held. Each row is
-## [name, needed, held, enough]; what falls short is amber.
+## [name, needed, held, enough]; what falls short has the color that asks for care.
 static func fill_needs(grid: GridContainer, rows: Array) -> void:
 	for child: Node in grid.get_children():
 		grid.remove_child(child)
@@ -259,11 +249,11 @@ static func fill_needs(grid: GridContainer, rows: Array) -> void:
 	grid.columns = 3
 	grid.add_theme_constant_override(&"h_separation", 24)
 	for words: String in ["", "NEEDS", "YOU HOLD"]:
-		_cell(grid, words, ScopeTheme.INK_MUTED, SMALL)
+		_cell(grid, words, PaperTheme.MUTED, SMALL)
 	for row: Array in rows:
-		_cell(grid, row[0], ScopeTheme.INK, BODY)
-		_cell(grid, row[1], ScopeTheme.INK, BODY)
-		_cell(grid, row[2], ScopeTheme.TEAL if row[3] else ScopeTheme.AMBER, BODY)
+		_cell(grid, row[0], PaperTheme.INK, BODY)
+		_cell(grid, row[1], PaperTheme.INK, BODY)
+		_cell(grid, row[2], PaperTheme.GOOD if row[3] else PaperTheme.WARN, BODY)
 
 
 static func _cell(grid: GridContainer, words: String, color: Color, font_size: int) -> void:

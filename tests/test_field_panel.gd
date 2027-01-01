@@ -1,10 +1,12 @@
 extends RefCounted
-## One look for the everyday panels: the nine of FieldPanel stand in the instrument shell, keep
+## One look for the everyday panels: the nine of FieldPanel stand on the notebook's paper, each with
+## a picture of its own beside its title and words that read on the card they stand on. They keep
 ## every button, fit the screen at the largest text with their fullest lists, and the actions
 ## menu shows each row's key and puts Bram's bay where it is of use.
 
 const PadStays: GDScript = preload("res://tests/test_pad_stays.gd")
 const TextSize: GDScript = preload("res://tests/test_text_size.gd")
+const Paper: GDScript = preload("res://tests/test_paper_pages.gd")
 const LARGEST: float = 1.25
 ## The nine, by the names test_pad_stays.gd opens them under, and what each must still offer.
 const NINE: Dictionary[String, Array] = {
@@ -50,14 +52,57 @@ func _varied(panel: Node, variation: StringName) -> Array[Node]:
 
 
 func test_each_stands_in_the_shell() -> String:
-	return await _each(func(what: String, panel: Control) -> String:
-		# The actions menu is on the notebook's paper; its parts are the same.
-		if panel.theme != (PaperTheme.theme() if what == "Actions menu" else ScopeTheme.theme()):
-			return "its theme is not the one it should have"
+	return await _each(func(_what: String, panel: Control) -> String:
+		if panel.theme != PaperTheme.theme():
+			return "it is not on paper"
 		for variation: StringName in [ScopeTheme.SHELL, ScopeTheme.HEADER, ScopeTheme.TITLE, ScopeTheme.GLASS]:
 			if _varied(panel, variation).size() != 1:
 				return "it needs one %s, it has %d" % [variation, _varied(panel, variation).size()]
 		return "")
+
+
+## The picture says which page it is, so no two of the nine share one.
+func test_each_has_a_picture_of_its_own() -> String:
+	var seen: Dictionary[StringName, String] = {}
+	return await _each(func(what: String, panel: Control) -> String:
+		var title := _varied(panel, ScopeTheme.TITLE)[0] as Label
+		var beside: Array[Node] = title.get_parent().get_children().filter(func(node: Node) -> bool: return node is PaperSticker)
+		if beside.size() != 1:
+			return "it has %d pictures beside its title" % beside.size()
+		var kind: StringName = (beside[0] as PaperSticker)._kind
+		if seen.has(kind):
+			return "its picture, %s, is also that of %s" % [kind, seen[kind]]
+		seen[kind] = what
+		return "")
+
+
+## What `node` stands on: the nearest filled box on the way up, its own first.
+func _ground(node: Control) -> Color:
+	var at: Node = node
+	while at is Control:
+		var part: StringName = &"panel" if at is PanelContainer else &"normal"
+		if at is Button and (at as Button).disabled:
+			part = &"disabled"
+		if at is PanelContainer or at is Button or at is Label or at is LineEdit:
+			var box := (at as Control).get_theme_stylebox(part) as StyleBoxFlat
+			if box != null and box.draw_center and box.bg_color.a > 0.99:
+				return box.bg_color
+		at = at.get_parent()
+	return Color.BLACK
+
+
+func test_every_word_reads_on_the_card_it_stands_on() -> String:
+	return await _each(func(_what: String, panel: Control) -> String:
+		var faint: PackedStringArray = []
+		for node: Node in panel.find_children("*", "Control", true, false):
+			if not (node is Label or node is Button or node is LineEdit) or not (node as Control).is_visible_in_tree() or str(node.get(&"text")) == "":
+				continue
+			var off: bool = node is Button and (node as Button).disabled
+			var ink: Color = (node as Control).get_theme_color(&"font_disabled_color" if off else &"font_color")
+			var reads: float = Paper._contrast(ink, _ground(node as Control))
+			if reads < Paper.READS:
+				faint.append("'%s' %.1f:1" % [str(node.get(&"text")).left(24), reads])
+		return ", ".join(faint))
 
 
 func test_each_keeps_every_button_and_close_is_the_last_one_at_the_right() -> String:
@@ -120,7 +165,7 @@ func test_a_host_and_a_guest_see_who_is_here_and_the_panel_fits() -> String:
 		await _frames()
 		if problem == "" and (not ui._who.is_visible_in_tree() or not "PLAYER 9" in ui._who.text or ui._action.text != "LEAVE THIS FARM"):
 			problem = "A guest must see who is here and can leave: '%s', %s." % [ui._who.text, ui._action.text]
-		if problem == "" and ui._action.has_theme_stylebox_override(&"normal"):
+		if problem == "" and FieldPanel.is_primary(ui._action):
 			problem = "Leaving must not be the main button."
 		if problem == "":
 			problem = TextSize.new()._outside(ui._panel)
@@ -279,12 +324,12 @@ func test_the_bench_shows_one_main_button_and_marks_what_is_short() -> String:
 			return "Fabrication shows Craft alone."
 		var cells: Array[Node] = bench._details.get_children()
 		var held := cells[5] as Label
-		if held.text != "1" or held.get_theme_color(&"font_color") != ScopeTheme.AMBER or bench._craft_why.text == "" or not bench._craft.disabled:
+		if held.text != "1" or held.get_theme_color(&"font_color") != PaperTheme.WARN or bench._craft_why.text == "" or not bench._craft.disabled:
 			return "One stone of two is short: '%s', '%s'." % [held.text, bench._craft_why.text]
 		GameState.stone = 2
 		GameState.workshop_changed.emit()
 		held = bench._details.get_child(5) as Label
-		if held.text != "2" or held.get_theme_color(&"font_color") != ScopeTheme.TEAL or bench._craft_why.text != "" or bench._craft.disabled:
+		if held.text != "2" or held.get_theme_color(&"font_color") != PaperTheme.GOOD or bench._craft_why.text != "" or bench._craft.disabled:
 			return "Two stones are enough: '%s', '%s'." % [held.text, bench._craft_why.text]
 		bench._tabs.current_tab = 1
 		return "" if bench._service.visible and not bench._craft.visible else "Mechanics shows its own button alone.")

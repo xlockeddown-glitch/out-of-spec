@@ -55,6 +55,9 @@ const GLASS: StringName = &"ScopeGlass"
 const CARD: StringName = &"ScopeCard"
 const CAPTION: StringName = &"ScopeCaption"
 const TITLE: StringName = &"ScopeTitle"
+## A flat key for a long list, and the page's one main key.
+const ROW_KEY: StringName = &"ScopeRowKey"
+const MAIN_KEY: StringName = &"ScopeMainKey"
 ## The field phone's own variations (its case, its glass, its small keys, its top band).
 const PHONE_CASE: StringName = &"ScopePhoneCase"
 const PHONE_GLASS: StringName = &"ScopePhoneGlass"
@@ -272,6 +275,7 @@ static func _build() -> Theme:
 	t.set_constant(&"outline_size", TITLE, 6)
 	# Buttons: chunky putty keys, the bottom edge shortens when pressed.
 	_button_styles(t, &"Button", ENAMEL_INSET, ENAMEL_LIP, SHADOW, Color(SHADOW, 0.45))
+	_list_keys(t)
 	# Fields on the glass: dark keys.
 	for kind: StringName in [&"OptionButton", &"CheckButton"]:
 		_button_styles(t, kind, GLASS_CARD, GLASS_LINE, INK, INK_DIM)
@@ -330,6 +334,27 @@ static func _build() -> Theme:
 	t.set_stylebox(&"grabber_highlight", &"VScrollBar", box(Color(TEAL, 0.8), TEAL, 1, 4, 5))
 	t.set_stylebox(&"grabber_pressed", &"VScrollBar", box(TEAL, INK, 1, 4, 5))
 	return t
+
+
+## The flat key on dark glass (the putty ones are too tall for a long list), and the terracotta main key.
+static func _list_keys(t: Theme) -> void:
+	for kind: StringName in [ROW_KEY, MAIN_KEY]:
+		t.set_type_variation(kind, &"Button")
+		for part: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
+			t.set_color(part, kind, INK if kind == ROW_KEY else ENAMEL_TOP)
+	t.set_color(&"font_disabled_color", ROW_KEY, INK_MUTED)
+	var fills: Dictionary[StringName, Color] = { &"normal": GLASS_CARD, &"hover": GLASS_LINE, &"pressed": GLASS_DEEP, &"disabled": SHADOW }
+	for state: StringName in fills:
+		var row := box(fills[state], GLASS_LINE, 1, 6, 4)
+		row.border_width_bottom = 3 if state in [&"normal", &"hover"] else 1
+		row.content_margin_left = 14
+		row.content_margin_right = 14
+		t.set_stylebox(state, ROW_KEY, row)
+		if state != &"disabled":
+			var main := t.get_stylebox(state, &"Button").duplicate() as StyleBoxFlat
+			main.bg_color = TERRA_DARK.lightened(0.1) if state == &"hover" else TERRA_DARK
+			main.border_color = TERRA_DARK.darkened(0.4)
+			t.set_stylebox(state, MAIN_KEY, main)
 
 
 static func _variation(t: Theme, variation: StringName, base: StringName, item: StringName, style: StyleBox) -> void:

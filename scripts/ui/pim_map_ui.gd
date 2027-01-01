@@ -23,7 +23,7 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	add_child(_host)
 	_host.add_to_group(QuestsUI.MODAL_GROUP)
-	_shell = FieldPanel.build(_host, Q.line("title"), 816, true)
+	_shell = FieldPanel.build_scope(_host, Q.line("title"), 816)
 	_host.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
 	for part: PanelContainer in [_shell.panel, _shell.header.get_parent(), _shell.body.get_parent()]:
 		var face := part.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
@@ -97,7 +97,7 @@ func _refresh() -> void:
 		cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if i % 3 == 0 else HORIZONTAL_ALIGNMENT_CENTER
 		_grid.add_child(cell)
 	_grid.visible = not page.table.is_empty()
-	FieldPanel.set_lines(_lines, page.lines, "", 16)
+	FieldPanel.set_lines(_lines, page.lines, "", 16, ScopeTheme.INK, ScopeTheme.AMBER)
 	_actions.visible = page.has("unit") or not page.choices.is_empty()
 	if page.has("unit"):
 		var entry := FieldPanel.side_by_side(_actions)

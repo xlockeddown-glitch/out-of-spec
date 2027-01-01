@@ -201,3 +201,48 @@ func test_the_pages_stand_on_paper() -> String:
 		if sheets.size() != 1:
 			return "%s has %d paper sheets." % [what, sheets.size()]
 	return ""
+
+
+## The quests' cards draw their own pictures in light on dark glass, so they keep the instrument's look.
+func test_a_side_card_keeps_the_dark_glass() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var problem: String = ""
+	for paper: bool in [true, false]:
+		var host := Control.new()
+		root.add_child(host)
+		var shell: FieldPanel = FieldPanel.build(host, "A PAGE", 600.0) if paper else FieldPanel.build_scope(host, "A CARD", 600.0)
+		var lines: VBoxContainer = FieldPanel.stack(shell.body, 4)
+		if paper:
+			FieldPanel.set_lines(lines, ["One", "Two"], "Two")
+		else:
+			FieldPanel.set_lines(lines, ["One", "Two"], "Two", 18, ScopeTheme.INK, ScopeTheme.AMBER)
+		var glass := (shell.body.get_parent() as PanelContainer).get_theme_stylebox(&"panel") as StyleBoxFlat
+		if (shell.sticker != null) != paper:
+			problem = "Only a page on paper has a picture beside its title."
+		for line: Node in lines.get_children():
+			var reads: float = _contrast((line as Label).get_theme_color(&"font_color"), Color(glass.bg_color, 1.0))
+			if problem == "" and reads < READS:
+				problem = "'%s' reads at %.1f:1 on %s." % [(line as Label).text, reads, "paper" if paper else "glass"]
+		host.free()
+	return problem
+
+
+## The main key looks different in more than its color, and a key of another kind gets its own look back.
+func test_the_main_key_is_marked_and_unmarked() -> String:
+	var page := Control.new()
+	page.theme = PaperTheme.theme()
+	(Engine.get_main_loop() as SceneTree).root.add_child(page)
+	var problem: String = ""
+	for button: Button in [ScopeTheme.button("PLAIN"), FieldPanel.row_key("ROW", 34.0)]:
+		page.add_child(button)
+		var before: StyleBox = button.get_theme_stylebox(&"normal")
+		FieldPanel.set_primary(button)
+		FieldPanel.set_primary(button)
+		var main := button.get_theme_stylebox(&"normal") as StyleBoxFlat
+		if not FieldPanel.is_primary(button) or main.border_width_left <= (before as StyleBoxFlat).border_width_left:
+			problem = "%s is not marked as the main key." % button.text
+		FieldPanel.set_primary(button, false)
+		if problem == "" and (FieldPanel.is_primary(button) or button.get_theme_stylebox(&"normal") != before):
+			problem = "%s did not get its own look back." % button.text
+	page.free()
+	return problem

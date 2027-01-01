@@ -35,7 +35,7 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(host)
-	var shell := FieldPanel.build(host, dial.title, 950, true)
+	var shell := FieldPanel.build(host, dial.title, 950, true, &"dial", PaperTheme.HONEY)
 	var paper := PanelContainer.new()
 	paper.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.GOLD, 4, 24, 20))
 	shell.body.add_child(paper)
