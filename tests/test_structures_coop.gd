@@ -522,4 +522,4 @@ func test_the_menu_s_repair_row_repairs_and_takes_nothing_down() -> String:
 	farm.free()
 	if not heard:
 		return "Build mode does not hear the menu's repair."
-	return "" if sent == [&"repair_structure"] as Array[StringName] else "It sent %s." % [sent]
+	return "" if sent.size() == 1 and sent[0] == &"repair_structure" else "It sent %s." % [sent]
