@@ -3052,6 +3052,27 @@
           "check": "side_stage", "quest": "opening_night", "is": ["done"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "Somebody left a note on the front bench: same seats next week, please. I've hung it up beside the drum, where we can all see it.", "decor": "decor_rope_swing"}
+    },
+    {
+      "id": "how_many_beetles", "kind": "story", "giver": "nettie", "title": "How Many Brush Beetles?", "scope": "farm",
+      "side": true, "gates": {"lab_level": 4},
+      "offer": {"when": "always"},
+      "offer_line": "This is Nettie Larkspur at Station Square. We have far too many brush beetles here, and nobody knows how many. Could you come by?",
+      "steps": [
+        {"id": "first", "text": "Ask Nettie at Station Square about the brush beetles.",
+          "check": "side_stage", "quest": "how_many_beetles", "is": ["first", "mark", "loose", "second", "count", "hooks", "home", "chosen"]},
+        {"id": "mark", "text": "Catch six brush beetles for Nettie's crate.",
+          "check": "side_stage", "quest": "how_many_beetles", "is": ["mark", "loose", "second", "count", "hooks", "home", "chosen"]},
+        {"id": "second", "text": "Decide with Nettie what to do with the painted beetles.",
+          "check": "side_stage", "quest": "how_many_beetles", "is": ["second", "count", "hooks", "home", "chosen"]},
+        {"id": "count", "text": "Give them an hour to run about, then catch ten beetles.",
+          "check": "side_stage", "quest": "how_many_beetles", "is": ["count", "hooks", "home", "chosen"]},
+        {"id": "hooks", "text": "Work out with Nettie how many beetles there are.",
+          "check": "side_stage", "quest": "how_many_beetles", "is": ["hooks", "home", "chosen"]},
+        {"id": "chosen", "text": "Ring Nettie's bell and choose what the beetles do next.",
+          "check": "side_stage", "quest": "how_many_beetles", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "You're in my book of inventions now, on the page with the beetles. Bram has drawn a picture of you running after one."}
     }
   ],
   "keepsakes": [
