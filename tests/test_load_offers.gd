@@ -165,6 +165,9 @@ static func _before_fan(farm: Node) -> void:
 
 ## The quests in front of `id` in the morning queue are done, so its turn comes within days.
 static func _turn_of(farm: Node, id: String) -> void:
+	# Rick's next job comes at once after his last, also on a load.
+	for job: String in DownstreamCase.QUESTS:
+		_done(farm, job)
 	for quest: Dictionary in QuestEngine.quests():
 		if quest["id"] == id:
 			return
@@ -685,7 +688,7 @@ func test_a_reload_just_before_the_offer_offers_nothing_early() -> String:
 				loaded.update_quests_on_load()
 			var out: String = why
 			if out == "" and (loaded.quest_state.has(id) or _open(loaded) != open_before):
-				out = "%s was offered by the load." % id
+				out = "%s: the load offered something. Open now: %s, before: %s." % [id, _open(loaded), open_before]
 			farm.free()
 			loaded.free()
 			if out != "":
