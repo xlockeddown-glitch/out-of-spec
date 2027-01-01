@@ -340,4 +340,4 @@ func _on_act() -> void:
 		return
 	_refresh()
 	if asked == picked and answer is String:
-		_note.text = answer if answer != "" else "Sold. She has already turned the page."
+		_note.text = answer if answer != "" else "Sold. She's crossed it off her list."

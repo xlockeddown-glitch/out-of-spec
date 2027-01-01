@@ -6349,6 +6349,8 @@ func npc_reach_problem(npc_id: String, player_id: String = "") -> String:
 		if robots.has(_player(player_id)):
 			return "Only players can talk to characters."
 		return "" if at == Shuttle.HULLABALOO else Hullabaloo.line(npc_id + "_far")
+	if npc_id in ChanceTalk.PEOPLE:
+		return ChanceTalk.reach_problem(self, _player(player_id), npc_id)
 	if Shuttle.is_away_place(at):
 		return FarmCommands.MOON_REFUSAL
 	if npc_id == "tibby":
@@ -6431,6 +6433,8 @@ func npc_choose(npc_id: String, choice_id: String, player_id: String = "") -> St
 		return "Only players can talk to characters."
 	if npc_id in UmbraTalk.PEOPLE and choice_id.begins_with("umbra_"):
 		return UmbraTalk.choose(self, npc_id, choice_id, who)
+	if npc_id in ChanceTalk.PEOPLE and choice_id.begins_with("chance_"):
+		return ChanceTalk.choose(self, npc_id, choice_id, who)
 	for choice: Dictionary in NpcMoods.available_choices(self, npc_id, who):
 		if choice["id"] == choice_id:
 			NpcMoods.event(self, "choice", choice_id, who, npc_id)
@@ -18620,7 +18624,7 @@ const SILK_FADE_MAX_PCT: float = 50.0
 ## From here on it is nearly spent, and the Gossamer link stutters. [PLACEHOLDER]
 const SILK_SPENT_PCT: float = 40.0
 ## Said on a morning when it fades. No instrument, no amount and no direction. [PLACEHOLDER]
-const SILK_FADES_LINE: String = "The relay silk is losing its hold. She isn't herself either."
+const SILK_FADES_LINE: String = "The relay silk is getting weaker. The spider who spun it isn't well."
 
 
 ## How much of its effect the relay's silk has lost, in % of fresh.

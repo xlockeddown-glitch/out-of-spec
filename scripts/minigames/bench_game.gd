@@ -150,6 +150,7 @@ static func mean_score(scores: Array[int]) -> int:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
+	set_meta(PhoneZoom.WHOLE, true)
 	theme = ScopeTheme.calibration_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()

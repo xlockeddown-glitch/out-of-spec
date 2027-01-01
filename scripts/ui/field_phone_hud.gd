@@ -575,6 +575,12 @@ func _switch(animate: bool = true) -> void:
 		_slide.tween_method(_slide_by, 22.0, 0.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
+## A small window and a large one each keep their own choice.
+func _switch_for_the_window() -> void:
+	if put_away != GameSettings.put_away():
+		_switch(false)
+
+
 # Keep the original insets while the glass settles to its new minimum size.
 func _slide_by(px: float) -> void:
 	position.x += px - offset_left
@@ -664,7 +670,7 @@ func _refresh_strip() -> void:
 	if recal: next = _recal_short
 	var others: PackedStringArray = []
 	if pinned != "" and job != "": others.append(job)
-	if _driving and zero_steering_pressed.has_connections(): others.append(_zero_button.text.replace("  ", " "))
+	if _driving and _steering_near() and zero_steering_pressed.has_connections(): others.append(_zero_button.text.replace("  ", " "))
 	if not _dome_button.disabled and enter_dome_pressed.has_connections(): others.append(_dome_button.text.replace("  ", " "))
 	var lights: String = _lights_label.text if _lights_label != null and _lights_label.visible else ""
 	var warning: String = alerts[0] if not alerts.is_empty() else ""
@@ -705,7 +711,12 @@ func _watch_readings() -> void:
 	# The words stay as the phone shows them: EMPTY, +CAN, an overdue "?" and the tagged-out "--".
 	var volts: String = _battery_label.text.trim_prefix("BATTERY  ")
 	var liters: String = _fuel_label.text.trim_prefix("FUEL  ")
-	strip.drive(_driving, _status_label.text, level, volts, liters)
+	strip.drive(_driving, _status_label.text if _steering_near() else "", level, volts, liters)
+
+
+## On the first days good steering is nothing to think about yet. Steering that has drifted always shows.
+func _steering_near() -> bool:
+	return _status_color != COLOR_OK or WithinReach.open(GameState, &"steering")
 
 
 ## Jobs are taken from the phone by a driver only; everyone else uses the job board.
@@ -760,15 +771,24 @@ func reveal(kind: StringName, index: int = 0) -> bool:
 
 ## The one rule for every key that acts on a row, a shortcut or the focused one: the whole row is
 ## inside the page window, or fills it when the row is the taller one. What does not scroll is in view.
+## On a small window the phone is higher than the screen, so the row has to be on the screen too.
 func _row_in_view(row: Control) -> bool:
 	if not row.is_visible_in_tree():
 		return false
-	if not _page_scroll.is_ancestor_of(row):
+	var scrolls: bool = _page_scroll.is_ancestor_of(row)
+	if not scrolls and not PhoneZoom.is_small():
 		return true
-	var window: Rect2 = _page_scroll.get_global_rect()
+	var window: Rect2 = _page_scroll.get_global_rect() if scrolls else get_viewport_rect()
 	var box: Rect2 = row.get_global_rect()
+	# Measured before the window is cut off at the edge of the screen, or half a row would do.
+	var needed: float = minf(box.size.y, window.size.y)
+	if PhoneZoom.is_small():
+		needed = minf(needed, get_viewport_rect().size.y - PhoneZoom.EDGE * 2.0)
+		window = window.intersection(get_viewport_rect())
+		if not window.has_area():
+			return false
 	var seen: float = minf(box.end.y, window.end.y) - maxf(box.position.y, window.position.y)
-	return seen >= minf(box.size.y, window.size.y) - 2.0
+	return seen >= needed - 2.0
 
 
 func _focus_row(scroll: ScrollContainer, row: Control) -> void:
@@ -776,6 +796,7 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 	await get_tree().process_frame
 	if is_instance_valid(row) and row.is_visible_in_tree():
 		scroll.ensure_control_visible(row)
+		PhoneZoom.bring(row)
 
 
 func _process(delta: float) -> void:
@@ -848,6 +869,7 @@ func _ready() -> void:
 	add_to_group(PHONE_GROUP)
 	_keep_width()
 	get_viewport().size_changed.connect(_keep_width)
+	get_viewport().size_changed.connect(_switch_for_the_window)
 	# On a small window an open phone is made larger all the time, and not only while the keys are in it.
 	add_to_group(PhoneZoom.GROUP)
 	set_meta(PhoneZoom.AT_RIGHT, true)
@@ -2020,6 +2042,7 @@ func _take_first_stop() -> void:
 func _show_stop(stop: Control) -> void:
 	if _page_scroll.is_ancestor_of(stop):
 		_page_scroll.ensure_control_visible(stop)
+	PhoneZoom.bring(stop)
 
 
 ## The phone's own key that has the focus, if any.
@@ -2245,7 +2268,8 @@ func _refresh_footer_buttons() -> void:
 	var wrap_ready: bool = _wrap_open and not _wrap_encoder_button.disabled
 	var show_spool: bool = spool_ready and (_offer == &"spool" or not wrap_ready)
 	var show_wrap: bool = not show_spool and (wrap_ready or _wrap_open and _loom_button.disabled)
-	var show_loom: bool = not show_wrap and not show_spool
+	# A Loom that is still a long way off stays out of the footer.
+	var show_loom: bool = not show_wrap and not show_spool and (not _loom_button.disabled or WithinReach.open(GameState, &"loom"))
 	_wrap_encoder_button.visible = show_wrap
 	_slot_spool_button.visible = show_spool
 	_loom_button.visible = show_loom
@@ -2750,7 +2774,7 @@ func _show_readings() -> void:
 	# Pulling to Starboard explicitly asks for this key, even with a different pin.
 	var lesson: Dictionary = GameState.quest_state.get("masa_pulling_to_starboard", {})
 	var zero: bool = not lesson.is_empty() and int(lesson.get("done", -1)) < 0 and not "zero" in lesson.get("steps_done", [])
-	_drift_card.visible = rover_here and (zero or _status_color != COLOR_OK or driving)
+	_drift_card.visible = rover_here and (zero or _status_color != COLOR_OK or driving and _steering_near())
 	_refresh_footer_buttons()
 
 
@@ -3023,6 +3047,7 @@ func _log_page_step() -> int:
 func _scroll_log_by(pixels: int) -> void:
 	var before: int = _log_scroll.scroll_vertical
 	_log_scroll.scroll_vertical = clampi(before + pixels, 0, _log_scroll_limit())
+	PhoneZoom.push(_log_scroll, before + pixels - _log_scroll.scroll_vertical)
 	# _restore_place puts the reader back from _place_kept once the new entry has its
 	# height. A key or the stick in that window has to live in the kept value, or the
 	# restore wipes it and the page jumps.

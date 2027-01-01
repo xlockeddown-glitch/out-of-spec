@@ -38,6 +38,8 @@ var _warned: String = ""
 var _going: bool = false
 ## True while a booking waits for the host.
 var _booking: bool = false
+## The day the sitter's row was told for.
+var _day: int = -1
 ## The destinations the rows were built from, so a rover update that changes none
 ## of them leaves the rows (and the button with focus) alone.
 var _shown: Array[Dictionary] = []
@@ -77,7 +79,8 @@ func _ready() -> void:
 	GameState.lifts_changed.connect(_on_place_changed)  # A friend went deeper.
 	GameState.lab_sitter_changed.connect(_on_sitter_changed)
 	GameState.one_use_changed.connect(_refresh_sitter)
-	GameClock.day_started.connect(_on_day_started)
+	GameClock.day_started.connect(_new_day.unbind(1))
+	GameClock.guest_time_shown.connect(_new_day)  # A guest gets no day_started.
 	hide()
 
 
@@ -232,8 +235,9 @@ func _on_sitter_changed() -> void:
 
 
 ## A new day moves "tomorrow", so the row is told again.
-func _on_day_started(_day: int) -> void:
-	_refresh_sitter()
+func _new_day() -> void:
+	if _day != GameClock.get_day_index():
+		_refresh_sitter()
 
 
 ## The day a booking made now would cover, as this screen shows it.
@@ -251,6 +255,7 @@ func _picked_days() -> int:
 func _refresh_sitter() -> void:
 	if not is_instance_valid(_sitter_label):
 		return
+	_day = GameClock.get_day_index()
 	var booking: Dictionary = GameState.lab_sitter
 	var booked: bool = LabSitter.is_booked(booking)
 	if booked:

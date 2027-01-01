@@ -26,6 +26,7 @@ const ALSO: Dictionary[String, String] = {
 	"how_thick_is_the_ice": "main_farm ui/breakfast_ui moon_hub ice_map",
 	"a_lamp_for_one_pea": "main_farm ui/groundfall_ui moon_hub pea_lamp",
 	"nana_was_not_speeding": "main_farm ui/rover_dial",
+	"thank_you_bed_114": "ui/groundfall_ui drop_pole",
 	"the_tank_that_wasnt_leaking": "ui/groundfall_ui camp_tank",
 	"the_soup_is_never_hot": "quiet_house_room",
 	"wendells_ruler": "b_shift_room quest/frostline_clock_quest quest/bridge_case",
@@ -35,6 +36,7 @@ const ALSO: Dictionary[String, String] = {
 	"ten_swings": "circus_tank_room swing_watch",
 	"stand_up": "circus_tank_room rope_watch",
 	"gus_learns_to_wait": "circus_tank_room gus_watch cut_watch",
+	"fifteen_swings": "circus_tank_room lantern_watch rope_cut_watch",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -73,6 +75,7 @@ const BUILT: Dictionary[String, Array] = {
 	"how_thick_is_the_ice": [["end_%s", "ending", ["ice", "fish", "robot"]]],
 	"a_lamp_for_one_pea": [["end_%s", "choose", ["dot", "clover", "sunday"]], ["%s", "card", ["dot", "clover", "sunday"]]],
 	"nana_was_not_speeding": [["end_%s", "card", ["dial", "card", "frame"]], ["%s", "card", ["dial", "card", "frame"]]],
+	"thank_you_bed_114": [["end_%s", "card", ["sheets", "all", "whose"]], ["%s", "card", ["sheets", "all", "whose"]]],
 	"the_tank_that_wasnt_leaking": [["end_%s", "card", ["leave", "paint", "badge"]], ["%s", "card", ["leave", "paint", "badge"]]],
 	"the_soup_is_never_hot": [["end_%s", "card", ["sorry", "more", "note"]],
 		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
@@ -93,6 +96,10 @@ const BUILT: Dictionary[String, Array] = {
 		["%s", "card", ["why_pick_0", "why_pick_1", "why_pick_2", "rule_pick_0", "rule_pick_1", "rule_pick_2"]]],
 	"gus_learns_to_wait": [["job_%s", "job", ["asked", "cut", "beat", "done"]], ["why_wrong_%d", "_hint", [1, 2]],
 		["why_pick_%d", "card", [0, 1, 2]], ["catch_%s", "show_name", ["flip", "dell", "zaza"]]],
+	"fifteen_swings": [["asked_wrong_%d", "_hint", [1, 2, 3]], ["why_wrong_%d", "_hint", [1, 2]], ["right_%s", "judge", ["asked", "why"]],
+		["last_%s", "_made_text", ["fits", "long", "short"]], ["middle_%s", "_made_text", ["fits", "long", "short", "halfway"]],
+		["sign_%s", "_sign", ["three", "two", "line"]], ["job_%s", "job", ["three", "two", "line"]],
+		["why_pick_%d", "card", [0, 1, 2]], ["wave_%d", "_comment", [1, 2, 3, 4]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

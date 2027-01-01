@@ -6,6 +6,7 @@ const ACTION := &"rover_till"
 const CALLS := ["Call it", "Ringer", "Leaner"]
 const BACK := "The shoe is back on the rack."
 const TRIES := 3
+const WORDS := 16
 const TRY_FOR := 25.0
 var pit := View.new()
 var world: PhoneWorldView
@@ -176,12 +177,18 @@ func _process(delta: float) -> void:
 					row = Kites.FUN
 	words.text = row
 	var room := world.clear_rect().size
-	size = Vector2(minf(500, room.x - 12), 132 if held else 86)
-	position = Vector2((room.x - size.x) * 0.5, room.y - floor_at.call() - size.y - 6)
+	scale = Vector2.ONE * PhoneZoom.words_scale(WORDS)
+	size = Vector2(minf(500, (room.x - 12) / scale.x), 132 if held else 86)
+	position = Vector2((room.x - size.x * scale.x) * 0.5, room.y - floor_at.call() - size.y * scale.y - 6)
 	words.position = Vector2(8, 32)
 	words.size = Vector2(size.x - 16, 50)
 	show()
 	queue_redraw()
+
+
+## The corner with the X, and how low a tap at the top still counts: wide enough for a finger on a phone.
+func _corner() -> float:
+	return maxf(35, PhoneZoom.key_height() / scale.x)
 
 
 func _draw() -> void:
@@ -196,10 +203,11 @@ func _draw() -> void:
 			draw_arc(p, 7, -0.7, PI + 0.7, 14, View.TINT[i], 4, true)
 	var font := get_theme_default_font()
 	var can_call: bool = level >= Rules.TWISTS[2]
-	draw_string(font, Vector2(100, 25), last if last != "" else ("Far line" if line else "Horseshoes"), HORIZONTAL_ALIGNMENT_CENTER, size.x - (210 if can_call else 143), 16, ScopeTheme.INK)
+	var corner := _corner()
+	draw_string(font, Vector2(100, 25), last if last != "" else ("Far line" if line else "Horseshoes"), HORIZONTAL_ALIGNMENT_CENTER, size.x - corner - (175 if can_call else 108), WORDS, ScopeTheme.INK)
 	if can_call:
-		draw_string(font, Vector2(size.x - 107, 25), CALLS[called], HORIZONTAL_ALIGNMENT_CENTER, 71, 16, ScopeTheme.INK)
-	draw_string(font, Vector2(size.x - 29, 25), "X", HORIZONTAL_ALIGNMENT_CENTER, 20, 16, ScopeTheme.INK)
+		draw_string(font, Vector2(size.x - corner - 72, 25), CALLS[called], HORIZONTAL_ALIGNMENT_CENTER, 71, WORDS, ScopeTheme.INK)
+	draw_string(font, Vector2(size.x - corner * 0.5 - 11.5, 25), "X", HORIZONTAL_ALIGNMENT_CENTER, 20, WORDS, ScopeTheme.INK)
 	if not held:
 		return
 	var span := size.x - 40
@@ -219,14 +227,15 @@ func _input(event: InputEvent) -> void:
 	if not visible or PlaytestNotes.is_typing():
 		return
 	var click: bool = event is InputEventMouseButton and event.pressed and get_global_rect().has_point(event.position)
-	var p: Vector2 = event.position - global_position if click else Vector2.ZERO
-	if event.is_action_pressed(&"ui_cancel") or click and (event.button_index == MOUSE_BUTTON_RIGHT or p.y < 35 and p.x > size.x - 35):
+	var p: Vector2 = (event.position - global_position) / scale if click else Vector2.ZERO
+	var corner := _corner()
+	if event.is_action_pressed(&"ui_cancel") or click and (event.button_index == MOUSE_BUTTON_RIGHT or p.y < corner and p.x > size.x - corner):
 		accept_event()
 		close()
 		dismissed = true
 	elif not available():
 		return
-	elif level >= Rules.TWISTS[2] and not released and (click and p.y < 35 and p.x >= size.x - 108 or event.is_action_pressed(&"ui_up") and (held != null or event is InputEventJoypadButton) and not event is InputEventJoypadMotion):
+	elif level >= Rules.TWISTS[2] and not released and (click and p.y < corner and p.x >= size.x - corner - 73 or event.is_action_pressed(&"ui_up") and (held != null or event is InputEventJoypadButton) and not event is InputEventJoypadMotion):
 		accept_event()
 		called = (called + 1) % 3
 	elif held:

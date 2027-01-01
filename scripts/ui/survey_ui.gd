@@ -352,7 +352,7 @@ class SurveyMap extends Control:
 		return (at + Vector2.ONE * HALF_M) * _scale()
 
 	func _font_px() -> int:
-		return maxi(18, int(size.x / 30.0))
+		return PhoneZoom.drawn(self, maxi(18, int(size.x / 30.0)))
 
 	func _label(at: Vector2, text: String, color: Color, centered: bool = false) -> void:
 		var font: Font = get_theme_default_font()

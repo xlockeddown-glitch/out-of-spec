@@ -358,9 +358,9 @@ const NOTES: Array[String] = [
 
 
 static func junk(gs: Node, player: String, kind: int, rng: RandomNumberGenerator) -> Dictionary:
-	var line: String = "An old boot. Just your size."
+	var line: String = "You caught an old boot. It's just your size."
 	if kind == 1:
-		line = "Empty hook. The bait thief left a crumb."
+		line = "The hook came up empty. Whatever bit it got away."
 	elif kind == 2:
 		var paid: Dictionary = gs.fish_paid.get_or_add(player, {})
 		var left: Array[int] = []
@@ -613,19 +613,19 @@ static func water_text(gs: Node, player: String, spot_id: String) -> String:
 		var here: Dictionary = water(gs, player, spot_id)
 		if here["side"] == "refuge":
 			if PuckerCase.refuge_of(gs.pucker_state) == "drip":
-				return "Under the old drain's roof. Still red, still sour."
-			return "Inside the floats. Still red, still sour."
+				return "The water under the old drain's roof is still red and sour."
+			return "The water inside the floats is still red and sour."
 		match here["stage"]:
 			0, 1:
-				return "Open water. Sour."
+				return "The open water is sour."
 			2, 3, 4:
-				return "Open water. Less sour."
+				return "The open water is less sour than it was."
 			5:
-				return "Open water. Cloudy."
+				return "The open water is cloudy."
 			6:
-				return "Open water. Clear at the mouth." if here["mouth"] else "Open water. Clearing."
+				return "The open water is clear at the mouth." if here["mouth"] else "The open water is clearing up."
 			7:
-				return "Open water. Clear to the bottom."
+				return "The open water is clear to the bottom."
 	if spot_id != WEST_RIVER:
 		return ""
 	var season: String = season_now()

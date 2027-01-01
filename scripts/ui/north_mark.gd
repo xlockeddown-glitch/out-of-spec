@@ -40,7 +40,11 @@ func _ready() -> void:
 func _stand_by_phone() -> void:
 	var foot: float = get_viewport_rect().size.y
 	var right: float = _hud.global_position.x if _hud != null and not GameSettings.put_away() else get_viewport_rect().size.x
-	global_position = Vector2(right - GAP_PX - BOX_PX, foot - UP_PX - BOX_PX)
+	var by: float = PhoneZoom.words_scale(FONT_SIZE)
+	scale = Vector2.ONE * by
+	# A larger toolbar can be as wide as the screen, so this stands over it.
+	var up: float = maxf(UP_PX, FarmToolbar.height() + GAP_PX) if by > 1.0 else UP_PX
+	global_position = Vector2(right - GAP_PX - BOX_PX * by, foot - up - BOX_PX * by)
 
 
 func _draw() -> void:

@@ -4,6 +4,7 @@ extends RefCounted
 const Guide: GDScript = preload("res://tests/test_quest_guide.gd")
 const Text: GDScript = preload("res://tests/test_text_size.gd")
 const PhoneKeys: GDScript = preload("res://tests/test_phone_keys.gd")
+const Phones: GDScript = preload("res://tests/test_phone_readable.gd")
 const HOST: String = "player_1"
 const FRIEND_A: String = "player_2"
 const FRIEND_B: String = "player_3"
@@ -190,7 +191,11 @@ func _legend_fits(ui: FarmMapUI) -> String:
 	var units: Vector2 = _tree().root.get_visible_rect().size
 	var room := Rect2(Vector2.ZERO, units).grow(1.0)
 	# In a small window PhoneZoom makes the words larger, and its arrows move a page that is too high.
-	if is_instance_valid(PhoneZoom._shown) and PhoneZoom._shown._keys.visible:
+	var zoom: PhoneZoom = PhoneZoom._shown
+	if is_instance_valid(zoom) and zoom._keys.visible and zoom._panel == ui._shell.panel:
+		var missed: String = await Phones.ends_missed(zoom)
+		if missed != "":
+			return missed
 		room.end.y = INF
 	if not room.encloses(ui._shell.panel.get_global_rect()):
 		return "The panel %s leaves the screen %s." % [ui._shell.panel.get_global_rect(), units]

@@ -381,6 +381,8 @@ func _fit() -> String:
 			item.name = Fishing.species(item.id).name
 		elif page == Notebook.COLONY:
 			item.name = DataManager.get_record(&"shopping_lists", item.id, "lists").title
+		elif page == Notebook.SPIDERS:
+			item.name = DataManager.get_record(GameState.SPECIES_TABLE, item.id).common_name
 		else:
 			item.name = DataManager.get_value(&"animals", "meetings/" + item.id + "/name")
 		var row: Control = book._row_node(item, &"fish")
@@ -470,7 +472,7 @@ func test_catalog_comes_from_the_data() -> String:
 
 
 ## The Colony sections that hold goals, not finds: nobody can show a kite or a star picture.
-const GOALS: Array[String] = ["KITES", "STAR PICTURES", "TOWN LIGHTS", "OLD SUITS", "SURVEY NAILS", "PLAY IT BACK", "CROCKERY", "OLD SHAPES", "SNOW FRIENDS", "ON FOOT", "LOST PROPERTY", "BELT OUTPOST", "BOTTLE POST", "GLOW GNATS", "SAND CASTLES"]
+const GOALS: Array[String] = ["KITES", "STAR PICTURES", "TOWN LIGHTS", "OLD SUITS", "SURVEY NAILS", "PLAY IT BACK", "CROCKERY", "OLD SHAPES", "SNOW FRIENDS", "ON FOOT", "LOST PROPERTY", "BELT OUTPOST", "FROSTLINE BASE", "BOTTLE POST", "GLOW GNATS", "SAND CASTLES"]
 
 
 ## Every find the notebook can offer has its key in the data's list, found or not, and no goal has.

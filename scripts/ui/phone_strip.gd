@@ -99,7 +99,7 @@ func _fit_window() -> void:
 		var drawn: int = ceili(own * larger)
 		label.add_theme_font_size_override("font_size", drawn)
 		var fit: Array = label.get_meta("fit")
-		fit[0] = minf(float(own) / drawn, _room(label) / label.get_line_height())
+		fit[0] = minf(float(own) / drawn, _room(label) / _line_height(label))
 		label.scale = Vector2.ONE * fit[0]
 		label.size = Vector2(fit[1] / fit[0], 0)
 		if label.has_meta("least"):
@@ -110,6 +110,12 @@ func _fit_window() -> void:
 
 static func _sharper(label: Label) -> float:
 	return float(label.get_meta("letters")) / label.get_theme_font_size("font_size")
+
+
+## The height of a line at the size the letters have now. A label only measures its own line again when
+## it is next drawn, so right after a change of size it still gives the old height.
+func _line_height(label: Label) -> float:
+	return label.get_theme_font("font").get_height(label.get_theme_font_size("font_size"))
 
 
 func _room(label: Label) -> float:
@@ -124,7 +130,7 @@ func _place(label: Label, x: float, y: float, width: float) -> void:
 	label.add_theme_font_override("font", _font)
 	label.add_theme_constant_override("line_spacing", 0)
 	face.add_child(label)
-	var factor: float = minf(1.0, _room(label) / label.get_line_height())
+	var factor: float = minf(1.0, _room(label) / _line_height(label))
 	label.scale = Vector2.ONE * factor
 	label.size = Vector2(width / factor, 0)
 	label.set_meta("fit", [factor, width])
@@ -233,11 +239,12 @@ func _show_hint() -> void:
 	_squeeze(hint, SQUEEZE_MIN if _live != "" and hint.text == _live else 1.0)
 
 
+## With no `state` the steering row stays away, and the battery and fuel take its place.
 func drive(driving: bool, state: String, level: int, volts: String, liters: String) -> void:
-	if band.visible == driving and _level == level and (not driving or (band.text == state and battery.text == volts and fuel.text == liters)):
+	if battery.visible == driving and _level == level and (not driving or (band.text == state and battery.text == volts and fuel.text == liters)):
 		return
 	for label: Label in [band, battery, fuel]:
-		label.visible = driving
+		label.visible = driving and (label != band or state != "")
 	band.text = state
 	_level = level
 	battery.text = volts
@@ -255,9 +262,11 @@ func _flow() -> void:
 		if label.visible: y += ROW
 	if band.visible:
 		band.position.y = y
-		battery.position.y = y + ROW
-		fuel.position.y = y + ROW
-		y += 2 * ROW + 5
+		y += ROW
+	if battery.visible:
+		battery.position.y = y
+		fuel.position.y = y
+		y += ROW + 5
 	key.position.y = y
 	badge.position.y = y
 	if _small and suggestion.visible: y += ROW
@@ -374,6 +383,7 @@ func _draw() -> void:
 		var colors: Array[Color] = [ScopeTheme.TEAL, ScopeTheme.AMBER, ScopeTheme.RED]
 		for i: int in 3:
 			draw_rect(Rect2(16 + i * 19, band.position.y + 13, 16, 6), colors[i] if i <= _level else ScopeTheme.GLASS_LINE)
+	if battery.visible:
 		var low: float = battery.position.y
 		draw_rect(Rect2(16, low + 6, 16, 10), ScopeTheme.INK, false, 2)
 		draw_rect(Rect2(34, low + 9, 2, 4), ScopeTheme.INK)

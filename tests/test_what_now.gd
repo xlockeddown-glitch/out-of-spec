@@ -259,15 +259,17 @@ func _sheet(layer: CanvasLayer) -> String:
 	if not QuickStart.seen() or sheet == null or not sheet._close.has_focus():
 		return "No first sheet on foot."
 	var menu: String = ActionsMenuUI.CHORD_TEXT if Controls.shown_pad() else Controls.prompt(&"open_actions")
-	if sheet._lines.size() != 6 or sheet._lines[5].text != "Not sure what to do next? Open the menu with %s and choose WHAT NOW?" % menu \
+	if sheet._lines.size() != 7 or sheet._lines[6].text != "Not sure what to do next? Open the menu with %s and choose WHAT NOW?" % menu \
 			or Text.new()._outside(sheet) != "":
 		return "The sheet did not fit or name the actions menu."
-	if not sheet._lines[2].text.contains(Controls.prompt(&"rover_dig")) or not sheet._lines[4].text.contains(EndDayPage.TITLE):
+	if not sheet._lines[2].text.contains(Controls.prompt(&"rover_dig")) or not sheet._lines[5].text.contains(EndDayPage.TITLE):
 		return "The sheet lost the dig key or the bedtime menu entry."
 	var field: String = sheet._lines[2].text
-	if not field.begins_with("Fit the drive coupling first. Dig") or field.find("sow") < field.find("dig") \
+	if not field.begins_with("Fit the drive coupling first. Dig") or field.find("plant and") < field.find("dig") \
 			or not field.contains(Controls.prompt(&"rover_till")):
 		return "Explain the repair and the seat before the field keys: " + field
+	if field.contains("cistern") or not sheet._lines[3].text.contains("pay for each seed when you plant it") or not sheet._lines[3].text.contains("cistern"):
+		return "Seeds and water need their own line, with when seeds are paid for: " + sheet._lines[3].text
 	# The host still needs the coupling, so this is the longest version of the digger row.
 	var room := Vector2(GameSettings.drawn_size()) / 1.25
 	var paper := sheet._close.get_parent().get_parent() as PanelContainer
@@ -646,7 +648,7 @@ func test_the_errand_leads_the_arrow_and_the_watch() -> String:
 		while Weather.storm_on(GameState.world_seed, GameClock.get_day_index()):
 			GameClock.elapsed_days += 1.0
 		hud.set_storm_badge(StormForecast.badge_now())
-		hud._ideas.assign([{"id": "talk/bram", "text": "Talk to Bram", "why": "No hello yet today.", "place": "bram", "kind": "Little"}])
+		hud._ideas.assign([{"id": "talk/bram", "text": "Talk to Bram", "why": "You haven't talked today.", "place": "bram", "kind": "Little"}])
 		hud._idea_buttons[0].pressed.emit()
 		GameState.tractor_job = GameState.TRACTOR_JOB_RUN
 		if not hud.put_away:

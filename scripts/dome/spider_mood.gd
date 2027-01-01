@@ -40,7 +40,7 @@ const ANY_SULK: Dictionary = { "into": 0.9, "turn": 0.0, "size": Vector3(0.72, 0
 const DISPLAY_FINE: String = "The display says she's fine."
 const DISPLAY_EDGE: String = "The display says she's fine, but only just."
 const DISPLAY_OUT: String = "The display agrees with her."
-const DISPLAY_TAGGED: String = "The display is tagged out, so it isn't saying."
+const DISPLAY_TAGGED: String = "The display is tagged out, so it can't tell you."
 
 ## The tank: a caught species, or "" for the main terrarium (as Terrarium.species_id).
 var tank: String = ""
