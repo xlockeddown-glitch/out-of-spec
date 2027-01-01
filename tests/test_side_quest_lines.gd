@@ -37,6 +37,7 @@ const ALSO: Dictionary[String, String] = {
 	"stand_up": "circus_tank_room rope_watch",
 	"gus_learns_to_wait": "circus_tank_room gus_watch cut_watch",
 	"fifteen_swings": "circus_tank_room lantern_watch rope_cut_watch",
+	"how_fast_is_the_river": "river_boat ui/river_hud ui/river_page ui/river_section",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -100,6 +101,8 @@ const BUILT: Dictionary[String, Array] = {
 		["last_%s", "_made_text", ["fits", "long", "short"]], ["middle_%s", "_made_text", ["fits", "long", "short", "halfway"]],
 		["sign_%s", "_sign", ["three", "two", "line"]], ["job_%s", "job", ["three", "two", "line"]],
 		["why_pick_%d", "card", [0, 1, 2]], ["wave_%d", "_comment", [1, 2, 3, 4]]],
+	"how_fast_is_the_river": [["sums_way_%s", "_way", ["down", "up"]], ["right_%s", "judge", ["sums", "why"]], ["why_pick_%d", "card", [0, 1, 2]],
+		["%s", "_hint", ["sums_wrong_1", "sums_wrong_2", "why_wrong_1", "why_wrong_2"]], ["take_%s", "wanted", ["boat", "watch"]], ["ready_%s", "_job", ["down", "up"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

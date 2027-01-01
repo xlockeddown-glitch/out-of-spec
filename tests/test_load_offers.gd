@@ -522,6 +522,11 @@ static func _before_fifteen_swings(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(30))
 
 
+static func _before_river_speed(farm: Node) -> void:
+	_done(farm, "in_equals_out")
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(22))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -611,6 +616,7 @@ func _cases() -> Array:
 		["stand_up", _before_stand_up, "vote_stage", ""],
 		["gus_learns_to_wait", _before_gus_waits, "vote_stage", ""],
 		["fifteen_swings", _before_fifteen_swings, "vote_stage", ""],
+		["how_fast_is_the_river", _before_river_speed, "vote_stage", ""],
 	]
 
 
