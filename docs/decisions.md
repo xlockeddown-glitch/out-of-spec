@@ -4250,7 +4250,7 @@ All 18 quiet milestones now have rewards. The host uses the acting player's step
 
 ## 2026-12-31 - The first days always name a next thing (slice 1070)
 
-- On days 1 to 4, when no quest, pin, errand or map target leads, the phone's NEXT line and the arrow show the top WHAT NOW? idea. Nothing is chosen for the player. From day 5 on, slice 1142 (below) replaces "it works as before": the newest open story quest leads. The number of days is `early_days` in `data/quest_places.json` [PLACEHOLDER].
+- On days 1 to 4, when no quest, pin, errand or map target leads, the phone's NEXT line and the arrow show the top WHAT NOW? idea. Nothing is chosen for the player. From day 5 on, slice 1142 (below) replaces "it works as before": the newest open story quest leads. The number of days is `early_days` in `data/quest_places.json` [PLACEHOLDER]; slice 1141 (below) gives the idea on the NEXT line its own number, `idea_days`.
 - The first clothes picker and the "Your first days" sheet stop the clock while they are open, for solo and host. A guest never stops the host's clock.
 - Days 1 to 3 have no dust storm (`Weather.CALM_DAYS`) [PLACEHOLDER]. Later storms stay on the same days as before.
 - WHAT NOW? is a row in the actions menu. Until the first calibration is on file, the dome's line names the calibration bench.
@@ -4364,3 +4364,10 @@ From day 5 the phone named no quest step and showed no arrow unless the player p
 - **A step with nothing to do yet is passed over** and the next quest leads. `waits` in `data/quest_places.json` lists the steps that wait for a day, an hour or Kestrel. A step behind a shut gate or at a pad the farm can't use yet is found from the farm itself. A new quest step that only waits needs a row there.
 - **A guest in their first days** (slice 1071) is still not led to an opening quest they can't do right now. The newest open story quest comes next for them too, and then their first idea.
 - WHAT NOW? has the same step as its one "Goal" row. The farm map marks its place with a star and the quest's title, also when the map doesn't list that place otherwise.
+
+## 2027-01-01 - The phone says what is next at the lab (slice 1141)
+
+- The phone's lab card has a second line: what the next lab level that opens something opens, the XP left, and what a clean audit gives. Levels that open nothing are skipped, at most two things are named, and the line goes away after the last one. The words are `next` on each row of `lab_gates` in `data/skills.json`. A new row that opens something needs them, and a secret says "something new". A row that only takes a warning away has none.
+- When no quest leads, the top WHAT NOW? idea now stands in through day 40 of the farm instead of day 4 (`idea_days` in `data/quest_places.json`) [PLACEHOLDER]. A new guest on an older farm still gets it in their own first days. `early_days` stays 4: it is how long anyone's first days are (`FirstDays`), with their sheet and quiet mornings. "Show the way" off hides the idea. The lab line stays, because it reports progress and points nowhere.
+- The ideas are still worked out at most once a second, and no longer while a quest or anything else leads.
+- Nothing new is saved or sent. A guest and an older save get both.

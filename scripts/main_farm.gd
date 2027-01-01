@@ -791,7 +791,7 @@ func _ready() -> void:
 	_refresh_relay_hud()
 	_hud.set_credits(GameState.credits)
 	_hud.set_ore(GameState.crystal_ore)
-	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_phone_text())
+	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_card_text())
 	_hud.set_gauge_set(GaugeSet.text(GameState.gauge_pieces()))
 	_refresh_jobs_hud()
 	var pause := PauseUI.new()
@@ -4937,7 +4937,7 @@ func _on_boulder_hit(hits: int) -> void:
 
 
 func _on_credibility_changed(_points: int) -> void:
-	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_phone_text())
+	_hud.set_credibility(GameState.credibility_text(), GameState.contract_phone_text(), GameState.lab_card_text())
 	if _bram_bay.rover_inside:
 		_refresh_bram()
 
