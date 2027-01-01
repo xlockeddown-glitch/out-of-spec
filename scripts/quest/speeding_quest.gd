@@ -97,7 +97,7 @@ static func card(row: Dictionary) -> Dictionary:
 			page.choices[0] = line("inspect")
 		"read":
 			page.lines = [line("plate"), line("chalk")]
-			page.bench = {"id": "roll", "kind": "hold", "key": line("roll"), "read": 1,
+			page.bench = {"id": "roll", "kind": "hold", "key": line("roll"), "off_key": line("roll_off"), "read": 1,
 				"low": line("short"), "high": line("past"), "art": HandPictures.roll}.merged(tape().roll)
 		"rolled":
 			page.lines = [line("tape"), line("turn_q")]
@@ -112,7 +112,7 @@ static func card(row: Dictionary) -> Dictionary:
 					page.choices[pick] = line(pick)
 			else:
 				page.lines = [line("sum"), line("radar")]
-				page.bench = {"id": "drive", "kind": "keep", "key": line("drive"), "read": DRIVE,
+				page.bench = {"id": "drive", "kind": "keep", "key": line("drive"), "off_key": line("drive_off"), "read": DRIVE,
 					"high": line("fast"), "art": HandPictures.drive}.merged(tape().drive)
 		"cleared":
 			page.lines = [line("end_" + row.pick)]

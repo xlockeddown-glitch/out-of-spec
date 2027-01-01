@@ -166,7 +166,7 @@ static func card(row: Dictionary, home: bool = false) -> Dictionary:
 				while row.found & (1 << next):
 					next += 1
 				page.lines = [line("result"), line("fix")]
-				page.bench = {"id": "pull%d" % next, "kind": "hold", "key": line("pull"), "read": next,
+				page.bench = {"id": "pull%d" % next, "kind": "hold", "key": line("pull"), "off_key": line("pull_off"), "read": next,
 					"low": line("loose"), "high": line("over"),
 					"art": HandPictures.bolts.bind(straight(GameState), next - FIRST)}.merged(tune().pull)
 		"tight":

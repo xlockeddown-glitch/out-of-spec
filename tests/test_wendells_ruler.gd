@@ -109,6 +109,22 @@ func test_mistakes_and_retries() -> String:
 				return "Could not measure Juniper."
 		return "")
 
+## A save from before the numbers changed can hold a last wrong answer that is the right one now.
+func test_a_right_answer_counts_after_the_same_number_was_wrong() -> String:
+	return keys._solo(func(farm: Node) -> String:
+		if not _compare(farm):
+			return "No comparison."
+		for right: float in [3.0, 18.0, 163.2]:
+			var row: Dictionary = farm.side_state[ID]
+			var stage: String = row.stage
+			row.found |= RulerQuest.HINT
+			row.value = right
+			if not farm.side_answer(ID, right).ok or farm.side_state[ID].stage == stage:
+				return "%s was refused at '%s'." % [right, stage]
+			if right == 3.0 and not _lay(farm):
+				return "Could not measure Juniper."
+		return "")
+
 func test_save_and_old_book() -> String:
 	return keys._solo(func(farm: Node) -> String:
 		if not _compare(farm) or not farm.side_answer(ID, 3.0).ok or not _lay(farm) or farm.side_answer(ID, 3.0).ok:

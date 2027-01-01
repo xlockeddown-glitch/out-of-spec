@@ -103,6 +103,8 @@ func test_every_job_has_a_fair_place() -> String:
 			return "%s: the place doesn't hold %s." % [name, goal[name]]
 		for mode: int in PLAYED:
 			var half: float = (job.to - job.from) / 2.0 * MinigameSettings.sweet_factor(mode)
+			if name == "watch":  # It starts to count at the same time on every setting.
+				half = (job.to - job.from) / 2.0
 			var middle: float = (job.to + job.from) / 2.0
 			var seconds: float = half * 2.0 / (job.rate * job.top * MinigameSettings.speed_factor(mode))
 			if name == "lay":  # It swings, and it is fastest in the middle.
@@ -166,6 +168,50 @@ func test_the_clock_stops_by_itself() -> String:
 		work.tick(60.0, false)
 		await page.get_tree().process_frame
 		return "" if page.sent == [3] else "Nobody pressed and the job never ended.")
+
+
+## The glove goes dark at the same hour for everybody, so stopping the clock counts from that hour.
+func test_the_glove_goes_cold_at_the_same_time_on_every_setting() -> String:
+	var watch: Dictionary = DataManager.get_value(&"side_quests", "warmer/watch")
+	var start: float = watch.from
+	for mode: int in PLAYED + [Mode.OFF]:
+		for hour: float in [start - 0.05, start + 0.05]:
+			var why := await _with(_job("run").merged(watch, true), mode, func(page: Page, work: HandWork) -> String:
+				if work.band() != Vector2(start, watch.to):
+					return "The clock counts from %s." % work.band()
+				if mode == Mode.OFF:
+					work._pressed()
+					await page.get_tree().process_frame
+					return "" if page.sent == [3] else "One press should do it."
+				work._pressed()
+				work.value = hour
+				work._pressed()
+				await page.get_tree().process_frame
+				if hour < start:
+					return "" if page.sent.is_empty() and page._shell.note.text == "Too low." else "It stopped while the glove still glowed."
+				return "" if page.sent == [3] else "The glove was cold, and the clock ran on.")
+			if why != "":
+				return "Setting %d at %.2f h: %s" % [mode, hour, why]
+	return ""
+
+
+func test_no_button_says_hold_with_the_games_off() -> String:
+	var words := {"Hold to do it": [Mode.STANDARD, Mode.RELAXED, Mode.SHARP], "Just do it": [Mode.OFF]}
+	for text: String in words:
+		for mode: int in words[text]:
+			var job := _job("hold").merged({"key": "Hold to do it", "off_key": "Just do it"}, true)
+			var why := await _with(job, mode, func(_page: Page, work: HandWork) -> String:
+				return "" if work.key.text == text else "Setting %d: the button says '%s'." % [mode, work.key.text])
+			if why != "":
+				return why
+	var held := RegEx.create_from_string("(?i)\\bhold\\b")
+	for name: String in ["ruler_quest", "sorry_bolt_quest", "speeding_quest", "warmer_quest"]:
+		var script: GDScript = load("res://scripts/quest/%s.gd" % name)
+		for key: String in {"ruler_quest": ["lay_off"], "sorry_bolt_quest": ["pull_off"], "speeding_quest": ["roll_off", "drive_off"], "warmer_quest": ["run"]}[name]:
+			var said: String = script.line(key)
+			if said == "" or said == key or held.search(said) != null:
+				return "%s says '%s'." % [key, said]
+	return ""
 
 
 func test_one_press_with_the_games_off() -> String:

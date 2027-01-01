@@ -5,6 +5,7 @@ extends VBoxContainer
 ##   kind: "press" (something sways, press when it is in place), "hold" (hold, then let go in place),
 ##         "keep" (hold and let go to stay in place for a while) or "run" (press to start and to stop)
 ##   key, run_key: the button's words, the second once a "run" is going
+##   off_key: the button's words with the mini-games off, when "key" asks the player to hold it
 ##   from, to: where the job counts as done. top: the end of the scale. rate: how much of it a second moves.
 ##   low, high: what to say when the player stopped too early or went too far
 ##   seconds: how long "keep" lasts. read: the reading that is sent when the job is done.
@@ -66,7 +67,7 @@ static func add_to(card_page: SideCardUI, parent: Control, bench_job: Dictionary
 			work._bar.custom_minimum_size.y = 12
 			work._bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			work.add_child(work._bar)
-		card_page._button(work, bench_job.key, work._pressed)
+		card_page._button(work, bench_job.get("off_key", bench_job.key) if off() else bench_job.key, work._pressed)
 		work.key = card_page._stops.back()
 		work.key.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS if bench_job.kind in ["press", "run"] else BaseButton.ACTION_MODE_BUTTON_RELEASE
 	work.set_process(bench_job.has("kind"))
@@ -74,7 +75,10 @@ static func add_to(card_page: SideCardUI, parent: Control, bench_job: Dictionary
 
 
 ## The edges of the place where the job counts, wider or narrower with the player's own setting.
+## A "run" waits for something the player sees happen, and that comes at the same time on every setting.
 func band() -> Vector2:
+	if job.kind == "run":
+		return Vector2(job.from, job.to)
 	var middle: float = (job.from + job.to) / 2.0
 	var half: float = (job.to - job.from) / 2.0 * MinigameSettings.sweet_factor(MinigameSettings.mode())
 	return Vector2(middle - half, middle + half)
@@ -132,7 +136,7 @@ func _finish() -> void:
 
 
 func _holding() -> bool:
-	return key.is_pressed() or (key.has_focus() and Input.is_action_pressed(&"ui_accept"))
+	return key.is_pressed() or (key.has_focus() and Pads.is_action_down(&"ui_accept"))
 
 
 func _process(delta: float) -> void:

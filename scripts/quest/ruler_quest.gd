@@ -62,7 +62,8 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			if act != "answer":
 				return no
 			var row: Dictionary = farm.side_state[ID]
-			return hint(stage, arg) if row.found & HINT and row.value == arg else ""
+			# An older save can hold a last answer that is the right one now.
+			return hint(stage, arg) if row.found & HINT and row.value == arg and not judge(farm, row, arg).right else ""
 		"worn":
 			# A friend may mark the same length a moment later.
 			return "" if act == "read" and arg >= 1 and arg <= laid(farm.side_state[ID].found) + 1 else no
@@ -132,7 +133,7 @@ static func card(row: Dictionary) -> Dictionary:
 		"worn":
 			var done := laid(row.found)
 			page.lines = [line("lay"), line("worn") if done == 0 else marked(done)]
-			page.bench = {"id": "lay%d" % done, "kind": "press", "key": line("lay_key"), "read": done + 1,
+			page.bench = {"id": "lay%d" % done, "kind": "press", "key": line("lay_key"), "off_key": line("lay_off"), "read": done + 1,
 				"low": line("low"), "high": line("high"), "art": HandPictures.wall.bind(done)}.merged(tune().lay)
 		"height":
 			page.lines = [line("height"), line("older"), line("keep")]
