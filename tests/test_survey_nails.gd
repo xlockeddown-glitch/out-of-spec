@@ -75,6 +75,29 @@ func test_routes_keep_off_this_farms_rocks_after_another_farm() -> String:
 	return ""
 
 
+func test_todays_finds_are_the_same_after_another_farm() -> String:
+	# Finds are drawn from the seed and the day, never saved: loading must not move them.
+	var finds := func(world: int) -> Array:
+		GameState.set_world_seed(world)
+		var day: int = 3
+		return [SurveyNails.paths(GameState).keys(), SurveyNails.spots(GameState, day).duplicate(),
+			range(EggRuns.COUNT).map(func(i: int) -> Vector2: return EggRuns.place(GameState, i, day)),
+			range(WashLine.COUNT).map(func(i: int) -> Vector2: return WashLine.place(GameState, i, day))]
+	var held: int = GameState.world_seed
+	var circus := preload("res://tests/helpers/before_circus.gd")
+	circus.place(CircusFront._foot)  # Forgets every drawn layout, as a fresh run would.
+	var alone: Array = finds.call(1953)
+	circus.place(CircusFront._foot)
+	finds.call(0)
+	var after: Array = finds.call(1953)
+	GameState.set_world_seed(held)
+	circus.place(CircusFront._foot)
+	for i: int in alone.size():
+		if alone[i] != after[i]:
+			return "Loading another farm first moved list %d." % i
+	return ""
+
+
 func test_building_moves_a_nail() -> String:
 	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 		var first := SurveyNails.spots(farm, 3)
