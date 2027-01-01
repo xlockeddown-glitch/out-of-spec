@@ -270,9 +270,12 @@ func _cases(farm: Node) -> Array[Array]:
 			var at := Vector2(6.0, 40.0)
 			GameState.carts[GameState.local_player_id] = {"at": Transform3D(Basis.IDENTITY, GolfCart.ground(GameState, at)), "used": 0.0}
 			_stand(at + Vector2(1.5, 0.0))],
-		["the other player's tractor", "Ride with", func() -> void: _stand(theirs + Vector2(2.0, 0.0))],
+		["the other player's tractor", "Ride with", func() -> void:
+			# Nothing to catch beside that tractor.
+			(farm.get(&"_pollen") as PollenPuffsView).left.clear()
+			_stand(theirs + Vector2(2.0, 0.0))],
 		["riding with the other player", "Hop off", func() -> void:
-			# Nothing to catch beside the tractor they ride on.
+			# Here too.
 			(farm.get(&"_pollen") as PollenPuffsView).left.clear()
 			CoopWalkers.out.clear()
 			CoopWalkers.riding[GameState.local_player_id] = GameState.rover_for(GUEST if GameState.local_player_id == HOST else HOST)],
