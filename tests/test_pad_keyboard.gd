@@ -197,3 +197,30 @@ func test_pad_b_deletes_then_closes_when_empty() -> String:
 	if after_first != "" or not still_open:
 		return "First B should delete last char while keeping keyboard open: '%s', open=%s" % [after_first, still_open]
 	return "" if closed_after_second and picker_still_open else "Second B on empty should close keyboard and keep picker open."
+
+
+## The address keys are digits and a dot only, and wrap like the name keys.
+func test_the_address_keys() -> String:
+	var kb := PadKeyboard.new()
+	kb.use_address_keys()
+	_root().add_child(kb)
+	kb.open("", 15)
+	var tokens: PackedStringArray = []
+	for row: Array in PadKeyboard.ADDRESS_ROWS:
+		for token: String in row:
+			if token.length() == 1:
+				tokens.append(token)
+	tokens.sort()
+	var problem: String = "" if "".join(tokens) == ".0123456789" else "Keys: %s" % [tokens]
+	kb.move(-1, 0)
+	if problem == "" and kb.current_token() != ".":
+		problem = "Up from '1' should wrap to '.', got '%s'" % kb.current_token()
+	kb.move(0, -1)
+	if problem == "" and kb.current_token() != PadKeyboard.KEY_DONE:
+		problem = "Left from '.' should wrap to DONE, got '%s'" % kb.current_token()
+	for i: int in 20:
+		kb.press_key("9")
+	if problem == "" and kb.text().length() != 15:
+		problem = "An address is 15 characters at most, got %d" % kb.text().length()
+	_free(kb)
+	return problem

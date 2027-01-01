@@ -8,7 +8,7 @@ extends RefCounted
 ## the copy alone and it is never written to a save file.
 
 ## A bigger farm is neither sent nor read [ASSUMPTION].
-const MAX_BYTES: int = 4 * 1024 * 1024
+const MAX_BYTES: int = 16 * 1024 * 1024
 ## A guest's choices: the host's start them, and later ones don't replace them.
 const OWN: Array[String] = ["seed_crop_id", "planting_offset_steps"]
 const SENDER: String = "The host's farm"

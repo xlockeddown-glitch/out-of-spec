@@ -395,7 +395,13 @@ func visit() -> void:
 	elif Q.offered(GameState) and GameState.side_state[Q.ID].stage == "" and not BedsCase.is_night(GameState.quiet_state):
 		SideCardUI.open_for(_scene, Q.ID, func(row: Dictionary) -> Dictionary:
 			return Q.card(row) if row.stage == "" else {"title": Q.line("title"), "lines": [Q.line("board")]})
-	elif WhichWinterQuest.can_ask(GameState):
+	elif not MailDropQuest.open(_scene, true, _usual.unbind(1)):
+		_usual()
+
+
+## Everything else that Philippa has to talk about.
+func _usual() -> void:
+	if WhichWinterQuest.can_ask(GameState):
 		SideCardUI.open_for(_scene, WhichWinterQuest.ID, _letter)
 	elif SilverBowlQuest.offered(GameState):
 		SideCardUI.open_for(_scene, SilverBowlQuest.ID, SilverBowlQuest.card)

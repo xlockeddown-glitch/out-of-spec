@@ -30,7 +30,8 @@ const WALL_STEP_M := 0.55
 
 
 ## The day's picks never depend on the door, so opening it moves no core and only adds one.
-static func place_all(farm: Node, day: int) -> Array[Vector2i]:
+## `reach` is the area's walkable cells where the caller already has them.
+static func place_all(farm: Node, day: int, reach: Dictionary = {}) -> Array[Vector2i]:
 	var roll := ZoneDepth.stream(farm.world_seed, "cave_core_sites", 0, day)
 	var wanted := 2 + ZoneDepth.draw(roll, 0, 2)
 	var deep := ZoneDepth.draw(roll, 1, 2) == 1
@@ -42,8 +43,10 @@ static func place_all(farm: Node, day: int) -> Array[Vector2i]:
 		out[2] = NONE
 	elif deep:
 		var cell := DEEP[ZoneDepth.draw(roll, 5, DEEP.size())]
-		var state: WalkAreaState = farm.walk_area_state(AREA)
-		out[2] = cell if state.reachable(state.area.spawn_cell).has(cell) else NONE
+		if reach.is_empty():
+			var state: WalkAreaState = farm.walk_area_state(AREA)
+			reach = state.reachable(state.area.spawn_cell)
+		out[2] = cell if reach.has(cell) else NONE
 	return out
 
 

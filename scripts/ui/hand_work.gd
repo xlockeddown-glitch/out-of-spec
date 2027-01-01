@@ -53,7 +53,7 @@ static func add_to(card_page: Node, parent: Control, bench_job: Dictionary) -> H
 	work.add_theme_constant_override(&"separation", 8)
 	work.bench.art = bench_job.art
 	work.bench.value = bench_job.get("still", 0.0)
-	work.bench.custom_minimum_size.y = ART_PX
+	work.bench.custom_minimum_size.y = bench_job.get("tall", ART_PX)
 	work.bench.clip_contents = true
 	work.bench.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	work.add_child(work.bench)

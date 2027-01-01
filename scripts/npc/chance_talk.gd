@@ -28,8 +28,20 @@ static func words(key: String, npc_id: String) -> String:
 
 # --- Who is where ---------------------------------------------------------------------------
 
+static var _day_key: Array = []
+static var _day: Dictionary[String, Dictionary] = {}
+
 ## Everybody who is out on `day`: place -> {who, cell, at}. The same for every player of a farm.
 static func for_day(world_seed: int, day: int) -> Dictionary[String, Dictionary]:
+	# Kept for the day: dealing it costs a phone several milliseconds, and it is asked often.
+	var key: Array = [world_seed, day]
+	if key != _day_key:
+		_day_key = key
+		_day = _deal(world_seed, day)
+	return _day
+
+
+static func _deal(world_seed: int, day: int) -> Dictionary[String, Dictionary]:
 	var out: Dictionary[String, Dictionary] = {}
 	var people := PEOPLE.keys()
 	var animals := Meetings.cave_for_day(world_seed, day)
@@ -56,10 +68,10 @@ static func at_place(world_seed: int, day: int, place: String) -> Dictionary:
 	return (FarTalks.for_day(world_seed, day) if place in FarTalks.PLACES else for_day(world_seed, day)).get(place, {})
 
 
-## Ilse waits by the coat hooks for as long as that quest runs, and not in a cave as well. The three
+## Ilse waits by the coat hooks and Noor by her hats for as long as those quests run, and not elsewhere as well. The three
 ## who come to see a finished set (FinishedSets) stay out of the caves that day.
 static func busy(farm: Node, npc_id: String) -> bool:
-	return npc_id == "ilse" and ElevenHooksQuest.offered(farm) \
+	return npc_id == "ilse" and ElevenHooksQuest.offered(farm) or npc_id == "noor" and GreenHatsQuest.offered(farm) \
 		or npc_id in FinishedSets.data.visitors and FinishedSets.party_on(farm, GameClock.get_day_index()) != ""
 
 

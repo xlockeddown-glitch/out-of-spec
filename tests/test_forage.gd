@@ -221,10 +221,10 @@ func test_scavenging_training_matches_the_finds() -> String:
 	for kind: String in Forage.KINDS:
 		if pays.get("forage_" + kind) != Forage.KINDS[kind].xp:
 			return "Wrong XP for %s." % kind
-	# All are available immediately, in order of the XP they pay.
+	# In order of the XP they pay. All are available immediately but two bigger ones (slice 1187).
 	var last_xp: int = 0
 	for row: Dictionary in DataManager.get_record(&"skills", "scavenging", "skills").training:
-		if pays.get(row.source) != int(row.xp) or row.min_level != 1 or row.xp < last_xp:
+		if pays.get(row.source) != int(row.xp) or row.min_level != (30 if row.source in ["far_gear", "far_scrap"] else 1) or row.xp < last_xp:
 			return "Wrong training row %s." % row
 		last_xp = int(row.xp)
 		pays.erase(row.source)

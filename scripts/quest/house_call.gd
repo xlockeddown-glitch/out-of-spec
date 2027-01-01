@@ -32,7 +32,7 @@ const SIDES: Array[String] = [GAUGE, REF]
 const STEPS: Array[String] = ["open", "look", "leave", "swap", "friend", "next", "back", "pass", "close", "fail"]
 const VERDICTS: Dictionary[String, String] = { "pass": CalUncertainty.PASS, "close": CalUncertainty.INDETERMINATE, "fail": CalUncertainty.FAIL }
 const DEFAULTS: Dictionary[String, float] = { "every_days": 3.0, "hours": 1.0, "wrong_cut_pct": 15.0, "most_cut_pct": 45.0,
-	"settle_s": 2.5, "reach_m": 2.6, "slack_m": 0.8, "pass_share": 45.0, "close_share": 25.0, "fail_share": 30.0 }
+	"settle_s": 2.5, "changed_note_s": 4.0, "reach_m": 2.6, "slack_m": 0.8, "pass_share": 45.0, "close_share": 25.0, "fail_share": 30.0 }
 ## The reference shows tenths.
 const REF_STEP: float = 0.1
 const TRIES: int = 2000
@@ -611,11 +611,14 @@ static func setting_line(farm: Node) -> String:
 
 
 ## What this player does next, in one line.
-static func todo(farm: Node, who: String, moving: bool) -> String:
+static func todo(farm: Node, who: String, moving: bool, sat: bool = true) -> String:
 	var said: Dictionary = words(farm)
 	var side: String = side_of(farm, who)
 	if side == "":
-		return line("full") if SIDES.all(func(each: String) -> bool: return holder(farm, each) != "") else line("not_yours").format(said)
+		if SIDES.all(func(each: String) -> bool: return holder(farm, each) != ""):
+			return line("full")
+		# Only somebody who had a gauge can have lost it to the friend.
+		return line("not_yours").format(said) if sat else job_line(farm)
 	if is_judging(farm):
 		return line("todo_judge").format(said)
 	var partner: String = holder(farm, other(side))

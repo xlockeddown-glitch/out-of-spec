@@ -83,8 +83,8 @@ func test_commands_menus_and_the_fuel_row() -> String:
 			labels.append("%s=%s" % [entry["action"], entry["label"]])
 	if labels != PackedStringArray(["fuel_can=FUEL CAN", "fuel_can_rack=TAKE OR STOW FUEL CAN"]):
 		return "The pad menu must list both fuel-can rows, got %s." % [labels]
-	if ActionsMenuUI.ENTRIES[7]["action"] != &"survey":
-		return "Survey must stay the eighth menu row."
+	if ActionsMenuUI.ENTRIES[8]["action"] != &"survey":
+		return "Survey must stay the ninth menu row."
 	var events: Array[InputEvent] = InputMap.action_get_events(&"fuel_can")
 	if events.size() != 1 or not events[0] is InputEventKey or (events[0] as InputEventKey).keycode != KEY_BACKSLASH:
 		return "fuel_can needs the backslash key and nothing else."

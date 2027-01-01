@@ -6,6 +6,10 @@ extends RefCounted
 ## and the clock is put back.
 
 ## The skills with a small step at level 20 as well (slice 1147).
+## The fieldwork and place skills with a small step at 45 (slice 1187).
+const STEP_AT_45: Array[String] = ["field_ops", "earthworks", "driving", "piloting", "building", "spelunking",
+	"climbing", "navigation", "suit_ops", "bypass", "electrics", "scavenging", "archaeology", "stamina",
+	"relationships", "husbandry", "metrology_theory"]
 const SMALL_STEP: Array[String] = ["piloting", "relationships", "bypass", "stamina", "climbing", "spelunking", "suit_ops", "scavenging"]
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const GROUPS: Array[String] = ["Lab", "Farm", "Field", "On foot", "Craft", "Social"]
@@ -58,7 +62,13 @@ func test_thirty_two_skills_each_have_a_group_a_description_and_four_milestones(
 			levels.append(int(row.get("level", 0)))
 			if str(row.get("text", "")).strip_edges() == "":
 				problems.append("%s milestone %s has no text." % [id, row.get("level", 0)])
-		if levels != ([10, 20, 30, 60, 99] as Array[int] if id in SMALL_STEP else [10, 30, 60, 99] as Array[int]):
+		var wanted: Array[int] = [10, 30, 60, 99]
+		if id in SMALL_STEP:
+			wanted.append(20)
+		if id in STEP_AT_45:
+			wanted.append(45)
+		wanted.sort()
+		if levels != wanted:
 			problems.append("%s milestones are at %s." % [id, levels])
 	_done(gs)
 	return "\n".join(problems)
@@ -516,7 +526,7 @@ func test_ways_to_train_come_from_the_data() -> String:
 				problems.append("%s lists %s." % [skill.id, way])
 	if GameState.skill_ways_text("made_up") != "Ways to train: coming soon":
 		problems.append("A skill with no source: %s" % GameState.skill_ways_text("made_up"))
-	if GameState.skill_ways_text("driving") != "Ways to train: ride a board or scooter on paths, drive the rovers":
+	if GameState.skill_ways_text("driving") != "Ways to train: ride a board or scooter on paths, drive the rovers, drive down to level 2 of the Olympus Mons caves (once a day from level 30), drive down to level 4 of the Colony Mine (once a day from level 30)":
 		problems.append("Driving: %s" % GameState.skill_ways_text("driving"))
 	if not GameState.skill_ways_text("relationships").contains("give gifts") or GameState.skill_ways_text("relationships").contains("coming soon"):
 		problems.append("Relationships: %s" % GameState.skill_ways_text("relationships"))

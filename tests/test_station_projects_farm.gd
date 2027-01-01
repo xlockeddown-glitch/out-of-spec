@@ -1,10 +1,13 @@
 extends RefCounted
-## Slice 1185: the station projects in the real farm and the real ice caves: what is drawn, what a walker can
-## cross, the prompts and the page.
+## Slices 1185 and 1186: the station projects in the real farm, ice caves, belt hub and canyon: what is drawn,
+## what a walker can cross, the prompts and the page.
 
 const ME: String = "player_1"
 const BRIDGE: String = StationProjects.FOOTBRIDGE
 const LAMPS: String = StationProjects.LAMP_LINE
+const KETTLE: String = StationProjects.KETTLE_ROOM
+const PICNIC: String = StationProjects.PICNIC_SPOT
+const BELT: String = "asteroid_belt"
 
 
 func _tree() -> SceneTree:
@@ -30,7 +33,8 @@ func _state(id: String, stage: int, brought: bool = false, today: Array = []) ->
 ## Runs `body` with a live scene, and puts the farm, clock and walkers back.
 func _live(path: String, zone: String, body: Callable) -> String:
 	var kept: Array = [GameState.gem_state.duplicate(true), GameClock.elapsed_days, GameClock.paused, GameState.rover_zone, GameState.rover_depth,
-			GameState.local_player_id, CoopWalkers.out.duplicate(true), GameState.player_places.duplicate(true), GameState.stone, GameState.harvest_bin.duplicate(true)]
+			GameState.local_player_id, CoopWalkers.out.duplicate(true), GameState.player_places.duplicate(true), GameState.stone, GameState.harvest_bin.duplicate(true),
+			GameState.shuttle_trips.duplicate(true), GameState.trip_on_foot, CoopWalkers.in_zone.duplicate(true), CoopWalkers.my_room]
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 13.0)
 	GameState.local_player_id = ME
@@ -40,6 +44,10 @@ func _live(path: String, zone: String, body: Callable) -> String:
 	GameState.project_hold = {}
 	if zone != "":
 		GameState.player_places[ME] = [zone, 0]
+	if zone == BELT:
+		GameState.rover_zone = ""
+		GameState.shuttle_trips[ME] = {"moon": BELT, "ends_at": GameClock.elapsed_days + 2.0, "expedition": true}
+	GameState.trip_on_foot = zone == "valles_marineris"
 	var scene: Node = (load(path) as PackedScene).instantiate()
 	_tree().root.add_child(scene)
 	SaveGame.farm_open = false
@@ -57,6 +65,10 @@ func _live(path: String, zone: String, body: Callable) -> String:
 	GameState.player_places = kept[7]
 	GameState.stone = kept[8]
 	GameState.harvest_bin.assign(kept[9])
+	GameState.shuttle_trips = kept[10]
+	GameState.trip_on_foot = kept[11]
+	CoopWalkers.in_zone = kept[12]
+	CoopWalkers.my_room = kept[13]
 	GameState.project_hold = {}
 	return said if said is String else "The test stopped early."
 
@@ -224,6 +236,9 @@ func test_the_page_starts_and_brings_by_key_and_fits() -> String:
 			var page: ProjectBoardUI = _tree().get_first_node_in_group(ProjectBoardUI.GROUP)
 			if page.button_for("start_" + LAMPS) != null and not page.button_for("start_" + LAMPS).disabled and not GameState.zones_unlocked.has("ice_caves"):
 				return "The caves are closed: that one waits."
+			for id: String in StationProjects.ids():
+				if page.find_children("*", "Label", true, false).all(func(label: Label) -> bool: return label.text != StationProjects.row(id).name):
+					return "%s isn't on the list." % id
 			page.button_for("start_" + BRIDGE).pressed.emit()
 			for i: int in 4:
 				await _tree().process_frame
@@ -263,6 +278,110 @@ func test_the_page_starts_and_brings_by_key_and_fits() -> String:
 	if zoom != null:
 		zoom.free()
 	return said
+
+
+func _settle() -> void:
+	for i: int in 3:
+		await _tree().physics_frame
+		await _tree().process_frame
+
+
+## How many triangles are drawn below `place` now.
+func _faces(place: Node) -> int:
+	var sum: int = 0
+	for node: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
+		if not node.is_queued_for_deletion() and node.mesh != null:
+			sum += node.mesh.get_faces().size()
+	return sum
+
+
+func test_the_kettle_room_works_by_its_key_at_the_belt_hub() -> String:
+	return await _live(SceneSwitcher.BELT_SCENE, BELT, func(hub: BeltHub) -> String:
+		var looks: Dictionary = {}
+		var want: Array[String] = [StationProjects.word("verb_ruin"), StationProjects.word("verb_look"), StationProjects.word("verb_look"), StationProjects.row(KETTLE).daily.verb]
+		hub.walker.position = KettleRoom.MIDDLE + Vector3(1.6, 0.05, 1.9)
+		for stage: int in 4:
+			if stage == 0:
+				GameState.station_projects = {}
+				GameState.gem_pouch_changed.emit()
+			else:
+				_state(KETTLE, stage)
+			await _settle()
+			looks[_faces(hub.kettle_room)] = stage
+			if not hub.kettle_click.enabled or hub.kettle_click.verb != StationProjects.prompt(want[stage]):
+				return "Stage %d: %s, '%s', %s, %s, %s." % [stage, hub.kettle_click.enabled, hub.kettle_click.verb, CoopWalkers.my_room, hub.walker.position, GameState.shuttle_trips]
+		if looks.size() != 4:
+			return "Two stages look the same: %s." % looks
+		if hub.kettle_click.position.y < 3.0:
+			return "The prompt would cover the gauge."
+		_state(KETTLE, 2, true)
+		await _settle()
+		hub.kettle_click.clicked.emit()
+		await _tree().physics_frame
+		if GameState.project_hold.get("by", "") != ME or hub.kettle_room._held.is_empty():
+			return "The key pushes the bellows: %s." % GameState.project_hold
+		var first: float = GameState.project_hold.work[0]
+		hub.kettle_click.clicked.emit()
+		await _tree().physics_frame
+		if GameState.project_hold.work[0] <= first:
+			return "A second push makes it hotter."
+		hub.walker.position = KettleRoom.MIDDLE + Vector3(-9.0, 0.05, 0.0)
+		await _settle()
+		CoopWalkers.tick(Time.get_ticks_msec())
+		return "" if not hub.kettle_click.enabled and GameState.project_hold.is_empty() else "Away from it there is no key, and nobody pumps: %s." % GameState.project_hold)
+
+
+func test_the_picnic_spot_works_by_its_key_in_the_canyon() -> String:
+	return await _live("res://scenes/valles_marineris.tscn", "valles_marineris", func(canyon: Node) -> String:
+		var spot: PicnicSpot = canyon.find_child("PicnicSpot", true, false)
+		if spot == null:
+			return "The canyon needs its picnic spot."
+		var middle: Vector2 = VallesDepth.picnic_at()
+		var stand := func(at: Vector2) -> void:
+			CoopWalkers.out.erase(ME)
+			CoopWalkers.in_zone[ME] = {"zone": "valles_marineris", "depth": 0, "pose": [at.x, 0.0, at.y, 0.0, 0.0]}
+		stand.call(middle)
+		var looks: Dictionary = {}
+		var want: Array[String] = [StationProjects.word("verb_ruin"), StationProjects.word("verb_look"), StationProjects.word("verb_look"), StationProjects.row(PICNIC).daily.verb]
+		for stage: int in 4:
+			if stage == 0:
+				GameState.station_projects = {}
+				GameState.gem_pouch_changed.emit()
+			else:
+				_state(PICNIC, stage)
+			await _tree().process_frame
+			looks[_faces(spot)] = stage
+			var near: Dictionary = canyon._valles_near()
+			if near.get("kind", "") != "project" or canyon._hub_verb(near) != StationProjects.prompt(want[stage]):
+				return "Stage %d: %s." % [stage, near]
+		if looks.size() != 4:
+			return "Two stages look the same: %s." % looks
+		_state(PICNIC, 1, true)
+		for peg: Vector2 in StationProjects.peg_spots():
+			stand.call(middle + peg)
+			for knock: int in int(StationProjects.number("pegs", "knocks")):
+				var near: Dictionary = canyon._valles_near()
+				if near.get("id", "") != "peg":
+					return "At a peg: %s." % near
+				canyon._use_picnic()
+				await _tree().process_frame
+		return "" if StationProjects.built(GameState, PICNIC) == 2 else "Twelve knocks put the awning up: %s." % GameState.project_hold)
+
+
+func test_both_places_keep_clear_of_what_is_there() -> String:
+	return await _live("res://scenes/valles_marineris.tscn", "valles_marineris", func(_canyon: Node) -> String:
+		var held: int = GameState.world_seed
+		var said: String = ""
+		for seed: int in [1, 357, 424242, 77]:
+			GameState.set_world_seed(seed)
+			var plan: Dictionary = VallesDepth.plan()
+			var at: Vector2 = VallesDepth.picnic_at()
+			for other: String in ["hatch", "sign"]:
+				var there: Vector3 = TunnelRock.at_in(VallesDepth.hub_grid(), plan[other])
+				if at.distance_to(Vector2(there.x, there.z)) < PicnicSpot.CLEAR_M + 2.0:
+					said = "World %d: the %s is %.1f m from the picnic spot." % [seed, other, at.distance_to(Vector2(there.x, there.z))]
+		GameState.set_world_seed(held)
+		return said)
 
 
 func test_the_lamps_hang_light_and_go_out() -> String:

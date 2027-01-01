@@ -462,6 +462,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(_sticks_bridge)
 	_quiet_house_door = QuietHouseDoor.build()  # slice 422: refreshes itself on quiet_changed and load
 	$WorldView/WorldViewport/World.add_child(_quiet_house_door)
+	$WorldView/WorldViewport/World.add_child(MailRing.build())  # slice 1198
 	_burrow_end_door = BurrowEndDoor.build()  # slice 510: refreshes itself on burrow_end_changed and load
 	$WorldView/WorldViewport/World.add_child(_burrow_end_door)
 	_lots = Structures.Lots.new()
@@ -1339,7 +1340,7 @@ func _farm_target() -> Dictionary:
 		# A tie goes to the first target. Ask Ballast for the clock before reopening
 		# its log, and give the log back as soon as the clock is collected.
 		var nearest: Dictionary = _claim_target()
-		for target: Dictionary in [_dome_door_target(), _hill_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _projects_target(), _boat_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
+		for target: Dictionary in [_dome_door_target(), _hill_target(), _mail_target(), _well_target(), _barrel_target(), _board_target(), _river_target(), _survey_target(), _door_target(), _short_target(), _groundfall_target(), _b_shift_target(), _ring_target(), _coffee_target(), _diner.target() if _diner != null else {}, _bridge_target(), _vote_target(), _quiet_target(), _burrow_target(), _umbra_target(), _somewhere_target(), _liar_target(), _echo_target(), _cupboard_target(), _patch_target(), _snow_bank_target(), _circus_target(), _nana_target(), _second_target(), _star_target(), _ping_target(), _pucker_target(), _tray_target(), _projects_target(), _boat_target(), _tryout.target() if _tryout != null else {}, HouseCallUI.verb_target()]:
 			if not target.is_empty() and (nearest.is_empty() or _nearer_to_me(target["at"], nearest["at"])):
 				nearest = target
 		# A find takes E only when it is nearer than everything else here. A full pack leaves it lying,
@@ -1967,6 +1968,25 @@ func _use_tryout(aimed: Dictionary) -> void:
 	var said: String = await _tryout.use(aimed, self)
 	if said != "" and is_inside_tree() and not _moving:
 		_hud.push_log(said)
+
+
+## Slice 1198: the ring of stones by the Quiet House, while Winifred practices or her mail lies there.
+func _mail_target() -> Dictionary:
+	var row: Dictionary = GameState.side_state[MailDropQuest.ID]
+	if row.stage == "" or not CoopWalkers.on_foot() or not MailDropQuest.at_ring(GameState, GameState.local_player_id, 0.0):
+		return {}
+	var mail: bool = row.stage == "kept"
+	if not (MailDropQuest.mail_in_ring(row, GameClock.get_day_index()) if mail else MailDropQuest.offered(GameState)):
+		return {}
+	return {"at": ClaimPatch.ground(MailDropQuest.RING_AT) + Vector3.UP, "verb": MailDropQuest.line("use_mail" if mail else "use_ring"), "action": &"interact", "mail": true}
+
+
+func _use_mail() -> void:
+	var row: Dictionary = GameState.side_state[MailDropQuest.ID]
+	if row.stage == "kept":
+		_hud.push_log(MailDropQuest.mail_line(row, GameClock.get_day_index()))
+	else:
+		MailDropQuest.open(self, false)
 
 
 ## Slice 607: Ferro, the crack, the barometer or Dov, when the hill's quest waits there.
@@ -3498,7 +3518,7 @@ func _cycle_stone_kind() -> void:
 
 
 func _build_pressed(event: InputEvent) -> bool:
-	return event.is_action_pressed(&"build_next") or event.is_action_pressed(&"build_rotate") or event.is_action_pressed(&"build_remove") or event.is_action_pressed(&"place_stone")
+	return event.is_action_pressed(&"build_next") or event.is_action_pressed(&"build_rotate") or event.is_action_pressed(&"build_remove") or event.is_action_pressed(BUILD_REPAIR) or event.is_action_pressed(&"place_stone")
 
 
 ## The cell in front of the rover, or one step in front of the walker when this
@@ -3598,11 +3618,18 @@ func _build_hud(kind: String, why: String, base: String = "") -> String:
 	return line
 
 
+## The repair row of the actions menu. It has no key of its own: Shift with the take-down key repairs.
+const BUILD_REPAIR: StringName = &"build_repair"
+
+
 ## The repair verb with the player's own key, as _build_remove_or_repair reads it: Shift held
-## with the take-down key. "" on a pad, which has no Shift, and with no key set.
+## with the take-down key. A pad has no Shift, and with no key set there is none to hold: then
+## it names the actions menu's row.
 static func _repair_words() -> String:
-	if Controls.shown_pad() or Controls.key_label(&"build_remove") == "":
-		return ""
+	if Controls.shown_pad():
+		return "To repair: %s, then REPAIR STRUCTURE" % ActionsMenuUI.CHORD_TEXT
+	if Controls.key_label(&"build_remove") == "":
+		return "To repair: %s, then REPAIR STRUCTURE" % Controls.prompt(&"open_actions")
 	return "Shift+%s repairs" % Controls.prompt(&"build_remove")
 
 
@@ -3628,7 +3655,7 @@ func _handle_build(event: InputEvent) -> void:
 		_build_rot = 1 - _build_rot
 		_update_build_preview()
 		return
-	if event.is_action_pressed(&"build_remove"):
+	if event.is_action_pressed(&"build_remove") or event.is_action_pressed(BUILD_REPAIR):
 		_build_remove_or_repair(event)
 		return
 	if event.is_action_pressed(&"place_stone"):
@@ -3645,7 +3672,7 @@ func _build_remove_or_repair(event: InputEvent) -> void:
 		return
 	var at: Vector2i = _build_cell()
 	var key := event as InputEventKey
-	var repair: bool = key != null and key.shift_pressed
+	var repair: bool = event.is_action_pressed(BUILD_REPAIR) or (key != null and key.shift_pressed)
 	var problem: String
 	if repair:
 		problem = await FarmCommands.request(&"repair_structure", [Vector3i(at.x, 0, at.y)])
@@ -4618,6 +4645,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"interact") and verb_target().has("peas") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_use_peas(verb_target()["peas"])
+	elif event.is_action_pressed(&"interact") and verb_target().has("mail") and not QuestsUI.other_panel_open(get_tree()):
+		get_viewport().set_input_as_handled()  # slice 1198
+		_use_mail()
 	elif event.is_action_pressed(&"interact") and verb_target().has("hill") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_use_hill(verb_target()["hill"])

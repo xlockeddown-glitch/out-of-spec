@@ -2,6 +2,8 @@ extends Control
 ## Title screen: continue the saved farm, start a new one or join a friend's. The clock is
 ## stopped here; it runs once a farm opens.
 
+## The longest IPv4 address, "255.255.255.255".
+const ADDRESS_LENGTH: int = 15
 const FONT_TITLE: int = 75
 const FONT_TEXT: int = 22
 const FONT_WHY: int = 18
@@ -43,6 +45,8 @@ var _main_buttons: VBoxContainer
 var _confirm_buttons: VBoxContainer
 var _join_buttons: VBoxContainer
 var _address: LineEdit
+## The keys on screen for the address, made the first time a controller asks.
+var _keyboard: PadKeyboard
 var _join_button: Button
 var _recent: VBoxContainer
 var _rejoin_buttons: VBoxContainer
@@ -182,6 +186,7 @@ func _build() -> void:
 	_address.text_submitted.connect(_on_join.unbind(1))
 	# The editor can take Esc before it reaches unhandled input.
 	_address.gui_input.connect(_unhandled_input)
+	_address.gui_input.connect(_on_address_input)
 	_join_buttons.add_child(_address)
 	_button(_join_buttons, "JOIN", _on_join)
 	_join_button = _join_buttons.get_child(1) as Button
@@ -371,6 +376,29 @@ func _show_join() -> void:
 	_show_recent()
 	_set_joining(false)
 	_address.grab_focus()
+
+
+## A controller has no keys of its own, so its A on the address box puts some on screen.
+func _on_address_input(event: InputEvent) -> void:
+	if not (event is InputEventJoypadButton and event.is_action_pressed(&"ui_accept")) or not _address.editable:
+		return
+	_address.accept_event()
+	if _keyboard == null:
+		_keyboard = PadKeyboard.new()
+		_keyboard.use_address_keys()
+		_keyboard.text_changed.connect(func(typed: String) -> void: _address.text = typed)
+		_keyboard.finished.connect(_on_address_typed)
+		_keyboard.cancelled.connect(_address.grab_focus)
+		add_child(_keyboard)
+	_keyboard.open(_address.text, maxi(ADDRESS_LENGTH, _address.text.length()))
+
+
+func _on_address_typed(typed: String) -> void:
+	_address.text = typed
+	if typed == "":
+		_address.grab_focus()
+	else:
+		_join_button.grab_focus()
 
 
 ## The box starts with the farm last joined. With more than one, each has a button.

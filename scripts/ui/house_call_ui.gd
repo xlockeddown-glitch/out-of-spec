@@ -36,6 +36,7 @@ var _ended: Label
 ## what to do next until something changes.
 var _against: String = ""
 var _against_at: int = 0
+var _against_s: float = 0.0  # how long the "something changed" line still shows
 var _keys: Dictionary[String, Button] = {}
 var _busy: bool = false
 var _looking: bool = false
@@ -207,6 +208,11 @@ func _process(delta: float) -> void:
 	if not _done and not can_open():
 		hide()
 		return
+	if _against_s > 0.0:
+		_against_s -= delta
+		if _against_s <= 0.0 and _against == HouseCall.line("moved_on"):
+			_against = ""
+			_refresh()
 	if _again_s <= 0.0 and not _done and not _busy and not _looking:
 		if _seated:
 			_see()
@@ -400,6 +406,7 @@ func _ask(action: StringName, arguments: Array) -> void:
 		_see()
 		_against = "" if ok else WellUI.said_by(answer)
 		_against_at = maxi(_newest, _stamp())
+		_against_s = HouseCall.num("changed_note_s") if _against == HouseCall.line("moved_on") else 0.0
 	_refresh()
 
 
@@ -453,7 +460,7 @@ func _refresh() -> void:
 	elif _against != "":
 		_todo.text = PlayerText.glue(_against)
 	else:
-		_todo.text = PlayerText.glue(HouseCall.job_line(farm) if side == "" and _busy else HouseCall.todo(farm, _me(), moving))
+		_todo.text = PlayerText.glue(HouseCall.job_line(farm) if side == "" and _busy else HouseCall.todo(farm, _me(), moving, _seated and _stamp() >= _newest))
 	_todo.add_theme_color_override(&"font_color", PaperTheme.WARN if _against != "" and not _done else PaperTheme.INK)
 	if _stepper.visible:
 		_refresh_stepper(farm)

@@ -139,6 +139,9 @@ var _round_opened_ms: int = 0
 var _was_touched: bool = false
 @onready var _round_close := Button.new()
 @onready var _aside := Label.new()
+## A controller cannot hover: these say a control's hover text while it has the focus.
+@onready var _careful_help := Label.new()
+@onready var _close_help := Label.new()
 var _playing: Control
 @onready var _result := BenchResult.new()
 var _streak: int = 0
@@ -213,6 +216,8 @@ func _ready() -> void:
 	_ask_quick_check.toggled.connect(MinigameSettings.set_ask_before_quick)
 	_ask_quick_check.toggled.connect(func(on: bool) -> void: _ask_quick_check.text = ScopeTheme.switch_text("Ask before quick games", on))
 	_careful_check.add_sibling(_ask_quick_check)
+	_careful_check.get_parent().add_sibling(_careful_help)
+	_say_on_focus(_careful_check, _careful_help)
 	GameState.drop_pod_changed.connect(_on_pod_or_oirm_changed.unbind(1))
 	GameState.oirm_changed.connect(_on_pod_or_oirm_changed)
 	GameState.drift_exposure_changed.connect(_refresh_reason)
@@ -242,6 +247,8 @@ func _ready() -> void:
 	_aside.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(_round_close)
 	add_child(_aside)
+	add_child(_close_help)
+	_say_on_focus(_round_close, _close_help)
 	_round_close.hide()
 	_aside.hide()
 	_glitch_layer.attach(self, $Panel, $Panel/Content/HeaderPlate, _found_col, [_zero_game, _hold_game, _fixed_game, _pump_game, _quiet])
@@ -249,6 +256,18 @@ func _ready() -> void:
 	for control: Control in [_warning, _chet_button, _left_col]:
 		control.visibility_changed.connect(_arrange_reading)
 	_fit_room()  # Again: the other keys have taken the first one's size by now.
+
+
+## While `control` has the focus on a controller, `help` says its hover text.
+func _say_on_focus(control: Control, help: Label) -> void:
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help.add_theme_font_size_override(&"font_size", 16)
+	help.hide()
+	control.focus_entered.connect(func() -> void:
+		help.text = control.tooltip_text
+		help.visible = Controls.shown_pad())
+	control.focus_exited.connect(help.hide)
 
 
 ## Reserve the footer and the reading. Only the extra measurements scroll.
@@ -375,6 +394,7 @@ func _show_close() -> void:
 	if _round_close.text != text:
 		_round_close.text = text
 	_round_close.tooltip_text = tip
+	_close_help.text = tip
 
 
 ## The game holds the focus first. The arrows, the D-pad and Tab go to CLOSE and back.
@@ -426,6 +446,8 @@ func _start_round(game: Control, game_id: String, share: float, mode: int, motio
 		_round_close.reparent(row, false)
 		_aside.reparent(content, false)
 		content.move_child(_aside, 1)
+		_close_help.reparent(content, false)
+		content.move_child(_close_help, 1)
 	_round_close.show()
 	if game == _zero_game or game == _hold_game:
 		game.theme = ScopeTheme.calibration_theme()

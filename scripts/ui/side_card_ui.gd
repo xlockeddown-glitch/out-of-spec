@@ -206,7 +206,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID, BirdWallQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, WeighGoatQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest)
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, MailDropQuest.ID, RulerQuest.ID, BirdWallQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, WeighGoatQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest)
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	if quest == TankQuest.ID:
@@ -472,9 +472,10 @@ func _refresh() -> void:
 		_button(entry if _wide else _actions, SideCase.words("answer"), _answer)
 	elif action in [&"side_step", &"side_read", &"side_answer", &"side_choose"]:
 		var side_by_side: Control = _actions
-		if not bench.is_empty():  # The picture takes the room of two rows of buttons. Four short ones stand under what they name.
+		if not bench.is_empty() or card.has("columns"):  # The picture takes the room of two rows of buttons. Four short ones stand under what they name.
 			side_by_side = GridContainer.new()
-			side_by_side.columns = 4 if choices.size() == 4 else 2
+			side_by_side.columns = card.get("columns", 4 if choices.size() == 4 else 2)
+			side_by_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_actions.add_child(side_by_side)
 		for arg: Variant in choices:
 			if arg is String and arg == "later" and Structures.Lots.ROWS.has(quest):

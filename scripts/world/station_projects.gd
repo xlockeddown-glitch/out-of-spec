@@ -6,12 +6,22 @@ extends RefCounted
 ## "done": {id: day}, "day": n, "today": {id: [who]}}. `today` is for `day` only.
 ## `GameState.project_hold` is for this visit only: {"id", "stage", "by", "at"}, the player who holds one
 ## end now. A friend takes the other end, or after a few seconds a prop does.
+##
+## A stage may end with another kind of work (its "act"), and then the hold also has "work" and "mate":
+##  pegs: four pegs to knock in, one at each corner. "work" is the knocks each has had.
+##  pump: a bellows to keep the fire in the green. "work" is [the heat at "at", ms spent in the green so far];
+##        the "mate" holds the damper, and the fire cools more slowly.
 
 ## Its place in `gem_state`, where it is saved and synced, for the list of saved fields may not grow.
 const KEY: String = "station_projects"
 const TABLE: StringName = &"station_projects"
 const FOOTBRIDGE: String = "footbridge"
 const LAMP_LINE: String = "lamp_line"
+const KETTLE_ROOM: String = "kettle_room"
+const PICNIC_SPOT: String = "picnic_spot"
+const LIFT: String = "lift"
+const PEGS: String = "pegs"
+const PUMP: String = "pump"
 const PARTS: Array[String] = ["open", "stage", "brought", "done", "day", "today"]
 
 
@@ -43,8 +53,10 @@ static func board_at() -> Vector2:
 
 
 ## Where the work on `id` is, or where its small daily thing is once it is `done`.
+## The canyon has more than one outline, so the picnic spot counts from that outline's own open corner.
 static func site_at(id: String, done: bool = false) -> Vector2:
-	return _spot(row(id)["daily"]["at"] if done else row(id)["at"])
+	var at: Vector2 = _spot(row(id)["daily"]["at"] if done else row(id)["at"])
+	return at + VallesDepth.picnic_at() if id == PICNIC_SPOT else at
 
 
 static func _spot(at: Array) -> Vector2:
@@ -57,6 +69,16 @@ static func stages(id: String) -> Array:
 
 static func needs(id: String, stage: int) -> Array:
 	return stages(id)[stage]["needs"]
+
+
+## The work that ends `stage`: LIFT, PEGS or PUMP.
+static func act(id: String, stage: int) -> String:
+	return stages(id)[stage].get("act", LIFT)
+
+
+## The act of the stage that is open now.
+static func act_now(farm: Node) -> String:
+	return act(open_id(farm), int(kept(farm).stage))
 
 
 # --- What is kept -----------------------------------------------------------------
@@ -175,9 +197,21 @@ static func hold_problem(raw: Variant) -> String:
 		return "is not a table"
 	if raw.is_empty():
 		return ""
-	if raw.size() != 4 or not raw.get("id") is String or raw.id not in ids() or not _whole(raw.get("stage"), 0, 2) \
+	if not raw.get("id") is String or raw.id not in ids() or not _whole(raw.get("stage"), 0, 2) \
 			or not raw.get("by") is String or not _whole(raw.get("at"), 0, 1 << 52):
 		return "has the wrong parts"
+	var kind: String = act(raw.id, int(raw.stage))
+	if raw.size() != (4 if kind == LIFT else 6):
+		return "has the wrong parts"
+	if kind == LIFT:
+		return ""
+	var work: Variant = raw.get("work")
+	if not raw.get("mate") is String or not work is Array:
+		return "has no work in it"
+	if kind == PEGS:
+		return "" if work.size() == peg_spots().size() and work.all(func(n: Variant) -> bool: return _whole(n, 0, int(number(PEGS, "knocks")))) else "has bad pegs"
+	if work.size() != 2 or not (work[0] is float or work[0] is int) or not is_finite(work[0]) or work[0] < 0.0 or work[0] > 100.0 or not _whole(work[1], 0, 1 << 20):
+		return "has a bad fire"
 	return ""
 
 
@@ -204,10 +238,40 @@ static func by_site(farm: Node, who: String, id: String, slack_m: float = 0.0) -
 	var zone: String = row(id)["zone"]
 	if zone == ZonePresence.FARM:
 		return _on_foot_near(farm, who, at, reach)
-	if farm.place_of(who) != zone or farm.depth_of(who) != 0 or farm.rover_depth != 0:
+	var stands: Variant = _in_zone(farm, who, zone)
+	if stands == null:
 		return false
-	var actor: Variant = farm.tunnel_actor(who)
-	return actor != null and Vector2(actor.x, actor.z).distance_to(at) <= maxf(reach, ZoneDepth.REACH_M) + slack_m
+	return stands.distance_to(at) <= (reach if is_flown_to(zone) else maxf(reach, ZoneDepth.REACH_M) + slack_m) + _late_step_m(farm, who)
+
+
+## Whether people get to `zone` by shuttle and walk about there.
+static func is_flown_to(zone: String) -> bool:
+	return zone in Shuttle.MOONS or zone in Shuttle.HAULS
+
+
+## On the host a friend's last step may arrive after the press. The friend's own screen keeps the plain reach.
+static func _late_step_m(farm: Node, who: String) -> float:
+	return 0.0 if FarmCommands.guest or who == farm.local_player_id else CoopWalkers.AREA_SLACK_M
+
+
+## Where `who` is in `zone`, away from the farm, or null when they aren't up and about there.
+static func _in_zone(farm: Node, who: String, zone: String) -> Variant:
+	if farm.place_of(who) != zone or farm.depth_of(who) != 0:
+		return null
+	if not is_flown_to(zone):
+		var actor: Variant = farm.tunnel_actor(who) if farm.rover_depth == 0 else null
+		return null if actor == null else Vector2(actor.x, actor.z)
+	# A hub out there: everybody is on foot, and a flight that is over has taken them home.
+	var walkers: Node = farm._walkers()
+	var trip: Dictionary = farm.shuttle_trips.get(who, {})
+	if walkers.is_riding(who) or trip.get("moon") != zone or trip.get("ends_at", 0.0) <= GameClock.elapsed_days:
+		return null
+	var mine: bool = who == farm.local_player_id and walkers.my_room.get("moon", "") == zone
+	var pose: Array = walkers.my_room.pose if mine else walkers.moon_poses(zone).get(who, [])
+	if not walkers.is_pose(pose):
+		return null
+	var at: Vector3 = walkers.spot(pose)
+	return Vector2(at.x, at.z)
 
 
 static func _on_foot_near(farm: Node, who: String, at: Vector2, reach: float) -> bool:
@@ -236,8 +300,10 @@ static func start_problem(farm: Node, id: String) -> String:
 	if open_id(farm) != "":
 		return word("one_open")
 	var zone: String = row(id)["needs_zone"]
+	if is_flown_to(zone):
+		return "" if farm.has_reached(zone) else word("not_been") % row(id)["needs_name"]
 	if zone != "" and not farm.zones_unlocked.has(zone):
-		return word("closed") % ZoneData.zone(StringName(zone)).get("name", zone)
+		return word("closed") % row(id)["needs_name"]
 	return ""
 
 
@@ -326,7 +392,8 @@ static func is_ready(farm: Node, id: String) -> bool:
 	return open_id(farm) == id and missing(farm).is_empty()
 
 
-## Host: `who` takes an end. The first one holds; the second one finishes the stage.
+## Host: `who` takes an end. The first one holds; the second one finishes the stage. Where the stage ends with
+## other work, this is one knock on a peg, one push on the bellows, or a hand on the damper.
 static func hold(farm: Node, who: String, id: String, stage: int, now_ms: int) -> String:
 	if FarmCommands.guest or id not in ids() or not by_site(farm, who, id):
 		return word("far_site")
@@ -336,9 +403,15 @@ static func hold(farm: Node, who: String, id: String, stage: int, now_ms: int) -
 	if not missing(farm).is_empty():
 		return word("still") % missing_text(farm)
 	var held: Dictionary = farm.project_hold
-	if held.is_empty() or held.id != id or int(held.stage) != stage or not _still_holds(farm, held):
-		farm.project_hold = {"id": id, "stage": stage, "by": who, "at": now_ms}
-		farm.project_hold_changed.emit()
+	if held.get("id", "") != id or int(held.get("stage", -1)) != stage:
+		held = {}
+	match act(id, stage):
+		PEGS:
+			return _knock(farm, who, held, now_ms)
+		PUMP:
+			return _push(farm, who, held, now_ms)
+	if held.is_empty() or not _still_holds(farm, held):
+		_set_hold(farm, {"id": id, "stage": stage, "by": who, "at": now_ms})
 		return ""
 	if held.by == who:
 		return word("held")
@@ -346,8 +419,13 @@ static func hold(farm: Node, who: String, id: String, stage: int, now_ms: int) -
 	return ""
 
 
-static func _still_holds(farm: Node, held: Dictionary) -> bool:
-	return held.by in here(farm) and by_site(farm, held.by, held.id, number("hold", "slack_m"))
+static func _set_hold(farm: Node, held: Dictionary) -> void:
+	farm.project_hold = held
+	farm.project_hold_changed.emit()
+
+
+static func _still_holds(farm: Node, held: Dictionary, who: String = held.by) -> bool:
+	return who in here(farm) and by_site(farm, who, held.id, number("hold", "slack_m"))
 
 
 ## Host, every frame: lets go for a player who walked off or left, and sets the prop once the wait is over.
@@ -355,16 +433,145 @@ static func tidy(farm: Node, now_ms: int) -> void:
 	var held: Dictionary = farm.project_hold
 	if held.is_empty():
 		return
-	if not is_ready(farm, held.id) or int(kept(farm).stage) != int(held.stage) or not _still_holds(farm, held):
+	if not is_ready(farm, held.id) or int(kept(farm).stage) != int(held.stage):
+		_set_hold(farm, {})
+		return
+	match act(held.id, int(held.stage)):
+		PEGS:
+			return  # A peg that is in stays in, whoever walks off.
+		PUMP:
+			_tend(farm, held, now_ms)
+			return
+	if not _still_holds(farm, held):
 		let_go(farm, held.by)
 	elif now_ms - int(held.at) >= number("hold", "alone_s") * 1000.0:
 		_finish_stage(farm, [held.by])
 
 
 static func let_go(farm: Node, who: String) -> void:
-	if farm.project_hold.get("by", "") == who:
-		farm.project_hold = {}
-		farm.project_hold_changed.emit()
+	var held: Dictionary = farm.project_hold
+	if held.is_empty() or who not in [held.by, held.get("mate", "")]:
+		return
+	var kind: String = act(held.id, int(held.stage))
+	if kind == PEGS:
+		return
+	if kind == PUMP and held.mate != "":
+		# The one who stays keeps the fire.
+		held = held.duplicate()
+		held.by = held.mate if held.by == who else held.by
+		held.mate = ""
+		_set_hold(farm, held)
+		return
+	_set_hold(farm, {})
+
+
+# --- The pegs ---------------------------------------------------------------------
+
+## Where the four pegs are, counted from the site.
+static func peg_spots() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for at: Array in DataManager.get_value(TABLE, PEGS, {})["at"]:
+		out.append(_spot(at))
+	return out
+
+
+## How many knocks each peg at `id` has had.
+static func knocks(farm: Node, id: String) -> Array:
+	var none: Array = []
+	none.resize(peg_spots().size())
+	none.fill(0)
+	return farm.project_hold.get("work", none) if farm.project_hold.get("id", "") == id else none
+
+
+static func pegs_in(farm: Node, id: String) -> int:
+	return knocks(farm, id).count(int(number(PEGS, "knocks")))
+
+
+## The nearest peg that `who` can reach and that isn't in yet, or -1.
+static func peg_by(farm: Node, who: String, id: String) -> int:
+	var stands: Variant = _in_zone(farm, who, row(id)["zone"])
+	if stands == null:
+		return -1
+	var out: int = -1
+	var best: float = number(PEGS, "reach_m") + _late_step_m(farm, who)
+	var had: Array = knocks(farm, id)
+	var spots: Array[Vector2] = peg_spots()
+	for i: int in spots.size():
+		var away: float = stands.distance_to(site_at(id) + spots[i])
+		if int(had[i]) < int(number(PEGS, "knocks")) and away <= best:
+			best = away
+			out = i
+	return out
+
+
+static func _knock(farm: Node, who: String, held: Dictionary, now_ms: int) -> String:
+	var id: String = open_id(farm)
+	var peg: int = peg_by(farm, who, id)
+	if peg < 0:
+		return word("peg_far")
+	var next: Dictionary = {"id": id, "stage": int(kept(farm).stage), "by": held.get("by", who), "at": now_ms,
+		"work": knocks(farm, id).duplicate(), "mate": held.get("mate", "")}
+	next.work[peg] = int(next.work[peg]) + 1
+	if who != next.by:
+		next.mate = who
+	if next.work.all(func(n: int) -> bool: return n >= int(number(PEGS, "knocks"))):
+		_finish_stage(farm, [next.by, next.mate] if next.mate != "" else [next.by])
+	else:
+		_set_hold(farm, next)
+	return ""
+
+
+# --- The bellows ------------------------------------------------------------------
+
+## The fire `dt_s` after `work` was written: x is its heat (0 to 100), y the seconds it has been in the green.
+static func fire_at(work: Array, dt_s: float, damped: bool) -> Vector2:
+	var falls: float = number(PUMP, "fall_per_s") * (number(PUMP, "damped") if damped else 1.0)
+	var heat: float = work[0]
+	var into: float = maxf((heat - number(PUMP, "high")) / falls, 0.0)
+	var out_of: float = maxf((heat - number(PUMP, "low")) / falls, 0.0)
+	return Vector2(maxf(heat - falls * dt_s, 0.0), int(work[1]) / 1000.0 + maxf(minf(dt_s, out_of) - into, 0.0))
+
+
+static func _fire_now(held: Dictionary, now_ms: int) -> Vector2:
+	return fire_at(held.work, maxf(now_ms - int(held.at), 0.0) / 1000.0, held.mate != "")
+
+
+static func _push(farm: Node, who: String, held: Dictionary, now_ms: int) -> String:
+	var next: Dictionary = {"id": open_id(farm), "stage": int(kept(farm).stage), "by": who, "at": now_ms, "work": [0.0, 0], "mate": ""}
+	if not held.is_empty():
+		var fire: Vector2 = _fire_now(held, now_ms)
+		if fire.y >= number(PUMP, "good_s"):
+			_finish_stage(farm, [held.by, held.mate] if held.mate != "" else [held.by])
+			return ""
+		if who != held.by and held.mate not in ["", who]:
+			return word("pump_full")
+		next.by = held.by
+		next.mate = held.mate if who == held.by else who
+		next.work = [snappedf(fire.x, 0.01), int(fire.y * 1000.0)]
+		if who != held.by:
+			_set_hold(farm, next)
+			return ""
+	next.work[0] += number(PUMP, "push")
+	if next.work[0] > 100.0:
+		next.work[0] = number(PUMP, "spilled")
+	_set_hold(farm, next)
+	return ""
+
+
+## Host, every frame while somebody works the bellows.
+static func _tend(farm: Node, held: Dictionary, now_ms: int) -> void:
+	var fire: Vector2 = _fire_now(held, now_ms)
+	if fire.y >= number(PUMP, "good_s"):
+		_finish_stage(farm, [held.by, held.mate] if held.mate != "" else [held.by])
+		return
+	for who: String in [held.mate, held.by]:
+		if who != "" and not _still_holds(farm, held, who):
+			# The damper opens again from now on, and not from the last push.
+			farm.project_hold = held.merged({"at": now_ms, "work": [snappedf(fire.x, 0.01), int(fire.y * 1000.0)]}, true)
+			let_go(farm, who)
+			return
+	if fire.x <= 0.0 and now_ms - int(held.at) >= number(PUMP, "idle_s") * 1000.0:
+		_set_hold(farm, {})
 
 
 static func _finish_stage(farm: Node, hands: Array) -> void:
@@ -383,14 +590,17 @@ static func _finish_stage(farm: Node, hands: Array) -> void:
 	for who: String in here(farm):
 		farm._award_xp(str(DataManager.get_value(TABLE, "xp", {})["stage"]), who)
 	var names: Array = hands.map(func(who: String) -> String: return CoopUI.player_name(who, farm))
-	var by: String = word("both") % names if hands.size() > 1 else word("alone") % names[0]
+	var kind: String = act(id, int(stages(id).find(stage)))
+	var ended: String = "" if kind == LIFT else "_" + kind
+	var by: String = word("both" + ended) % names if hands.size() > 1 else word("alone" + ended) % names[0]
 	farm.post_phone(word("stage_done") % [stage.name, stage.done, by])
 
 
 # --- At the site ------------------------------------------------------------------
 
 ## What `who` can do at `id` now: "" (nothing, or not there), "ruin", "missing", "hold", "holding", "help",
-## "visit" or "again".
+## "visit" or "again". With pegs to knock in: "peg" beside one, else "corner". At the bellows: "pump", "damper",
+## "damping" for who holds it, or "full".
 static func site_state(farm: Node, who: String, id: String) -> String:
 	if not by_site(farm, who, id):
 		return ""
@@ -400,9 +610,17 @@ static func site_state(farm: Node, who: String, id: String) -> String:
 		return "ruin"
 	if not missing(farm).is_empty():
 		return "missing"
-	if farm.project_hold.get("id", "") != id:
+	var held: Dictionary = farm.project_hold if farm.project_hold.get("id", "") == id else {}
+	match act_now(farm):
+		PEGS:
+			return "peg" if peg_by(farm, who, id) >= 0 else "corner"
+		PUMP:
+			if held.get("by", who) == who:
+				return "pump"
+			return "damper" if held.mate == "" else "damping" if held.mate == who else "full"
+	if held.is_empty():
 		return "hold"
-	return "holding" if farm.project_hold.by == who else "help"
+	return "holding" if held.by == who else "help"
 
 
 ## The words beside the key at `id` in that state, or "" when a press does nothing new.
@@ -414,8 +632,8 @@ static func site_verb(farm: Node, id: String, state: String) -> String:
 			return word("verb_look")
 		"hold":
 			return word("verb_hold") % stages(id)[int(kept(farm).stage)]["hold"]
-		"help":
-			return word("verb_help")
+		"help", "corner", "peg", "pump", "damper":
+			return word("verb_" + state)
 		"visit":
 			var daily: Dictionary = row(id)["daily"]
 			return daily["verb"] if today(farm, id).is_empty() else daily.get("verb_after_friend", daily["verb"])
@@ -438,6 +656,15 @@ static func press_site(farm: Node, id: String) -> String:
 			return word("still") % missing_text(farm)
 		"holding":
 			return word("held")
+		"corner":
+			return word("corner") % [SP811.integer(pegs_in(farm, id)), SP811.integer(peg_spots().size())]
+		"damping", "full":
+			return word("pump_" + state)
+		"peg", "pump", "damper":
+			# The first press says how it works. After that the peg and the needle show it.
+			var first: bool = farm.project_hold.is_empty() or state == "damper"
+			var no: String = await FarmCommands.request(&"hold_station_project", [id, int(kept(farm).stage)])
+			return no if no != "" or not first else word({"peg": "peg_first", "pump": "pump_first", "damper": "pump_damping"}[state])
 		"hold", "help":
 			var stage: int = int(kept(farm).stage)
 			var problem: String = await FarmCommands.request(&"hold_station_project", [id, stage])
@@ -466,6 +693,8 @@ static func holds(farm: Node, who: String, id: String) -> bool:
 static func dropped_text(farm: Node, id: String) -> String:
 	if not is_ready(farm, id) or by_site(farm, farm.local_player_id, id, number("hold", "slack_m")):
 		return ""
+	if act_now(farm) != LIFT:
+		return word("pump_left") if act_now(farm) == PUMP else ""
 	return word("let_go") % stages(id)[int(kept(farm).stage)]["hold"]
 
 

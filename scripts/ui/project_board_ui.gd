@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const GROUP: StringName = &"project_board_page"
 const WIDE: float = 1180.0
+const LIST_WIDE: float = 1600.0  # two cards beside each other, each with its picture beside its words
 const BODY: int = 24
 const SMALL: int = 21
 const CARD: Color = NotebookSticker.COLOURS[3]
@@ -19,6 +20,7 @@ var _closing: bool = false
 var _busy: bool = false
 var _panel := PaperPanel.new(StationProjects.word("title"))
 var _page: VBoxContainer
+var _scroll := ScrollContainer.new()  # only moves when there are more cards than the screen holds
 var _message: Label
 var _tip: String = ""  # what the message says while nothing was pressed
 var _close: Button
@@ -55,7 +57,11 @@ func _ready() -> void:
 	shade.add_child(center)
 	center.add_child(_panel)
 	_panel.title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_page = _column(_panel.body, 12)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_panel.body.add_child(_scroll)
+	_page = _column(_scroll, 12)
+	_page.minimum_size_changed.connect(_fit)
 	var said: VBoxContainer = _card(_panel.footer, NOTE)
 	_message = _text(said)
 	_message.custom_minimum_size.y = 62
@@ -75,7 +81,10 @@ func _ready() -> void:
 
 
 func _fit() -> void:
-	_panel.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x - 24.0, WIDE)
+	var room: Vector2 = get_viewport().get_visible_rect().size - Vector2(24.0, 24.0)
+	_panel.custom_minimum_size.x = minf(room.x, LIST_WIDE if StationProjects.open_id(GameState) == "" else WIDE)
+	var rest: float = _panel.get_combined_minimum_size().y - _scroll.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = minf(_page.get_combined_minimum_size().y, room.y - rest)
 
 
 func _column(parent: Control, gap: int) -> VBoxContainer:
@@ -141,8 +150,9 @@ func _refresh() -> void:
 		_show_list()
 	else:
 		_show_open(id, int(StationProjects.kept(GameState).stage))
+	_fit()
 	if _message.text in ["", _tip]:
-		_tip = PlayerText.glue(StationProjects.word("tip_list" if id == "" else "tip_ready" if StationProjects.is_ready(GameState, id) else "worst_first"))
+		_tip = PlayerText.glue(StationProjects.word("tip_list" if id == "" else "tip_ready" + _act() if StationProjects.is_ready(GameState, id) else "worst_first"))
 		_message.text = _tip
 	for button: Button in _buttons.values():
 		if not button.disabled:
@@ -166,23 +176,23 @@ func _show_list() -> void:
 	_page.add_child(grid)
 	for id: String in ids:
 		var row: Dictionary = StationProjects.row(id)
-		var card: VBoxContainer = _card(grid)
-		_picture(card, id, Vector2(0, 190))
+		var sides: HBoxContainer = _row(_card(grid))
+		var left: VBoxContainer = _column(sides, 10)
+		left.size_flags_stretch_ratio = 0.68
+		_picture(left, id, Vector2(0, 126))
+		var card: VBoxContainer = _column(sides, 6)
 		_text(card, row.name, 27)
 		if StationProjects.is_done(GameState, id):
 			_text(card, StationProjects.word("done") % [SP811.integer(StationProjects.kept(GameState).done[id]), _sentence(row.gives)], SMALL, ScopeTheme.CARD_OK)
 			continue
 		_text(card, row.about)
-		_text(card, StationProjects.word("where") % row.place + ".", SMALL, ScopeTheme.CARD_INK_MUTED)
+		_text(left, StationProjects.word("where") % row.place + ".", SMALL, ScopeTheme.CARD_INK_MUTED)
 		_text(card, StationProjects.word("gives") % row.gives, SMALL, ScopeTheme.CARD_OK)
 		var problem: String = StationProjects.start_problem(GameState, id)
 		if problem != "":
 			_text(card, problem, SMALL, ScopeTheme.CARD_WARN)
 			continue
-		var gap := Control.new()
-		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		card.add_child(gap)
-		var start: Button = _key(card, StationProjects.word("start"), func() -> void: _ask(&"start_station_project", [id]), DONE)
+		var start: Button = _key(left, StationProjects.word("start"), func() -> void: _ask(&"start_station_project", [id]), DONE)
 		_buttons["start_" + id] = start
 
 
@@ -213,7 +223,13 @@ func _show_open(id: String, stage: int) -> void:
 	for need: Dictionary in StationProjects.needs(id, stage):
 		_show_need(right, id, stage, need)
 	if StationProjects.is_ready(GameState, id):
-		_text(_card(right, DONE), StationProjects.word("go_there") % row.place, BODY)
+		_text(_card(right, DONE), StationProjects.word("go_there" + _act()) % row.place, BODY)
+
+
+## The end of a word's key for a stage that ends with other work than a lift.
+static func _act() -> String:
+	var kind: String = StationProjects.act_now(GameState)
+	return "" if kind == StationProjects.LIFT else "_" + kind
 
 
 func _show_need(parent: Control, id: String, stage: int, need: Dictionary) -> void:
@@ -286,10 +302,15 @@ func _exit_tree() -> void:
 		_focus_before.grab_focus()
 
 
+var _stick_push := Controls.Stick.new()
+
+
 func _input(event: InputEvent) -> void:
 	if not Controls.panel_input(event):
 		return
 	get_viewport().set_input_as_handled()
+	if _stick_push.repeat(event):
+		return
 	if _closing:
 		return
 	if event.is_action_pressed(&"ui_cancel"):

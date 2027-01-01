@@ -4,8 +4,9 @@ const Q := preload("res://scripts/quest/silver_bowl_quest.gd")
 const Solo := preload("res://tests/test_loud_case.gd")
 const ID := Q.ID
 var net := preload("res://tests/test_burrow_coop.gd").new()
-const PATH := [[&"side_step", "talk"], [&"side_read", 0], [&"side_read", 1], [&"side_read", 2],
-	[&"side_answer", Q.REFLECT], [&"side_answer", 35.0], [&"side_choose", "note"]]
+const PATH := [[&"side_step", "talk", "asked"], [&"side_read", Q.SPOON, "asked"], [&"side_read", Q.CUP, "asked"], [&"side_read", 0, "asked"],
+	[&"side_read", Q.TEAPOT, "asked"], [&"side_read", Q.CROCK, "pointed"], [&"side_read", Q.HAND, "pointed"], [&"side_read", 1, "taped"],
+	[&"side_read", 2, "dipped"], [&"side_answer", Q.REFLECT, "why"], [&"side_answer", 35.0, "off"], [&"side_choose", "note", "served"]]
 
 func test_thermometers() -> String:
 	var data: Dictionary = DataManager.get_value(&"side_quests", "silver_bowl")
@@ -54,7 +55,7 @@ func _offer(farm: Node, who: String) -> void:
 
 func _reach(farm: Node, count: int) -> bool:
 	for i: int in count:
-		if not farm.call(PATH[i][0], ID, PATH[i][1]).ok or farm.side_state[ID].stage != Q.STAGES[i]:
+		if not farm.call(PATH[i][0], ID, PATH[i][1]).ok or farm.side_state[ID].stage != PATH[i][2]:
 			return false
 	return true
 
@@ -63,7 +64,7 @@ func test_every_supper() -> String:
 		var why := Solo.new()._with(func(farm: Node, who: String) -> String:
 			_offer(farm, who)
 			var expected := [farm.credits, farm.lab_xp + 80, QuestEngine.points_of(farm, who) + 1]
-			if not _reach(farm, 5) or not farm.side_answer(ID, 34 + i).ok:
+			if not _reach(farm, 10) or not farm.side_answer(ID, 34 + i).ok:
 				return "Stopped at " + farm.side_state[ID].stage
 			var pick: String = Q.PICKS[i]
 			var result: Dictionary = farm.side_choose(ID, pick)
@@ -90,11 +91,13 @@ func test_wall_and_wrong_order() -> String:
 		if gone.ok or gone.line != WatchesQuest.line("away"):
 			return "Say that Philippa is in the garden: %s" % gone
 		GameClock.elapsed_days = 5
-		if not _reach(farm, 1) or farm.side_read(ID, 1).ok or not farm.side_read(ID, 0).ok:
-			return "The silver must come first."
+		if not _reach(farm, 5) or farm.side_read(ID, 1).ok or farm.side_read(ID, Q.HAND).ok or not farm.side_read(ID, Q.CROCK).ok:
+			return "All five things come first."
 		var reply: Dictionary = farm.side_read(ID, Q.WALL)
 		if not reply.ok or "22 °C" not in reply.line or farm.side_state[ID].stage != "pointed":
 			return "The wall should give room temperature without advancing."
+		if farm.side_read(ID, 1).ok or not farm.side_read(ID, Q.HAND).ok:
+			return "Feel the bowl before the tape."
 		if not farm.side_read(ID, 1).ok or not farm.side_read(ID, 2).ok or farm.side_answer(ID, 35).ok:
 			return "Skipped the explanation."
 		if not farm.side_answer(ID, Q.REFLECT).ok or farm.side_answer(ID, Q.REFLECT).ok:
@@ -104,7 +107,7 @@ func test_wall_and_wrong_order() -> String:
 func test_wrong_answers() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
 		_offer(farm, who)
-		if not _reach(farm, 4):
+		if not _reach(farm, 9):
 			return "No kitchen reading."
 		for miss: float in [Q.COLD, Q.FAULT, 33.0, 37.0]:
 			var key: String = {Q.COLD: "same", Q.FAULT: "works"}.get(miss, "subtract")
@@ -126,10 +129,58 @@ func test_wrong_answers() -> String:
 						return "Typing %s needs the subtraction hint." % typed
 		return "" if farm.side_answer(ID, 35).ok else "Could not correct the difference.")
 
+## The readings are there to compare before anybody asks why, and nobody says the reason first.
+func test_shiny_things_read_low() -> String:
+	for thing: int in Q.THINGS:
+		var key: String = "read_" + Q.THINGS[thing]
+		var right := Q.pointed(Q.tune().silver if Q.shiny(thing) else Q.tune().tape)
+		if SP811.integer(right) + " °C" not in Q.line(key):
+			return "Wrong reading: " + Q.line(key)
+	for key: String in ["cook", "try", "good", "feel", "warm", "strip", "soup"]:
+		for word: String in ["reflect", "shiny", "ray"]:
+			if word in Q.line(key).to_lower():
+				return "%s gives the reason away." % key
+	return ""
+
+## Older books stop after the bowl alone, or after the wall.
+func test_books_from_before_the_shelf() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		for old: Array in [["asked", 0], ["asked", 1 << Q.WALL], ["pointed", 1], ["pointed", 1 | 1 << Q.WALL]]:
+			_offer(farm, who)
+			farm.side_state[ID].merge({"stage": old[0], "found": old[1]}, true)
+			var chair: Dictionary = farm._walkers().in_area[who]
+			var why: String = farm.farm_from_dict(bytes_to_var(var_to_bytes(farm.farm_to_dict())))
+			farm._walkers().in_area[who] = chair
+			var page := Q.card(farm.side_state[ID])
+			if why != "" or page.choices.is_empty() or page.lines.any(func(said: String) -> bool: return said.contains("{")):
+				return "Lost the old page %s. %s" % [old, why]
+			for thing: int in ([0, 5, 6, 7, 8, Q.HAND, 1, 2] if old[0] == "asked" else [Q.HAND, 1, 2]):
+				if not farm.side_read(ID, thing).ok:
+					return "Stopped at %d from %s." % [thing, old]
+			if farm.side_state[ID].stage != "dipped":
+				return "Could not go on from %s." % [old]
+		return "")
+
+## The one with the thermometer asks for a hand, and a friend at the table can give one.
+func test_a_friend_has_a_free_hand() -> String:
+	return await _lounge(func(scene: Node) -> String:
+		var me: String = GameState.local_player_id
+		var at := WalkArea.get_area(QuietHouse.ID).cell_to_world(QuietHouse.CELLS.philippa)
+		var said := []
+		var held := CoopSession.players.duplicate()
+		for case: Array in [[me, false], [me, true], ["pal", true]]:
+			if case[1] and "pal" not in CoopSession.players:
+				CoopSession.players.append("pal")
+				GameState._walkers().in_area["pal"] = {"area": QuietHouse.ID, "pose": [at.x, at.y, at.z, 0.0, 0.0]}
+			said.append(Q.card(SideCase.EMPTY.merged({"stage": "pointed", "found": 1, "by": case[0]}, true)).choices[Q.HAND])
+		GameState._walkers().in_area.erase("pal")
+		CoopSession.players.assign(held)
+		return "" if said == [Q.line("ask_hand"), Q.line("ask_hand"), Q.line("hand")] else "Wrong hands: %s" % [said])
+
 func test_resume_and_old_book() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
 		_offer(farm, who)
-		if not _reach(farm, 4) or farm.side_answer(ID, Q.COLD).ok:
+		if not _reach(farm, 9) or farm.side_answer(ID, Q.COLD).ok:
 			return "No hint to save."
 		var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
 		var copy := Solo.State.new()
@@ -174,7 +225,7 @@ func test_guest_from_notebook_to_note() -> String:
 					return "Guest acted from %s at %s." % [away, before.stage]
 			var reply: Variant = net._ask(guest, action, args)
 			var row: Dictionary = farm.side_state[ID]
-			if not (reply is Dictionary and reply.ok) or row.stage != Q.STAGES[i] or row.by != who:
+			if not (reply is Dictionary and reply.ok) or row.stage != PATH[i][2] or row.by != who:
 				return "Guest stopped at %s with %s." % [row.stage, reply]
 			if (action == &"side_answer" and row.value != args[1]) or (action == &"side_choose" and row.pick != args[1]):
 				return "The host recorded a different answer."
@@ -193,6 +244,9 @@ func _lounge(body: Callable) -> String:
 		GameClock.elapsed_days = 5.0
 		Solo.Offers._before_winter(GameState)
 		GameState.side_quests()
+		# The mail (slice 1198) has its own way to these pages, with its own test.
+		GameState.quest_state[MailDropQuest.ID].done = 0
+		GameState.side_state[MailDropQuest.ID].merge({"stage": "kept", "pick": "ring"}, true)
 		var scene := rooms.yard._scene(QuietHouse.ID, QuietHouse.CELLS.philippa)
 		CoopWalkers.area_moved(QuietHouse.ID, scene.walker.position, 0, 0)
 		var problem: String = await body.call(scene)
@@ -286,14 +340,14 @@ func _play_pages(scene: Node) -> String:
 	var page := keys._card(scene)
 	var input := preload("res://tests/test_side_card_ui.gd").new()
 	input.root = root
-	var actions := ["ask", "wall", "point", "tape", "dip", "cold", "reflect", "1", "Answer", "Clear", "3", "5", "Answer", "note", "Close"]
+	var actions := ["ask", "bare_wall", "spoon", "crock", "bowl", "cup", "teapot", "ask_hand", "tape", "dip", "cold", "reflect", "1", "Answer", "Clear", "3", "5", "Answer", "note", "Close"]
 	for i: int in actions.size():
 		if page == null or page._scroll.get_v_scroll_bar().visible:
 			return "Page missing or clipped before " + actions[i]
 		var problem := rig._bounds(root, page)
 		if problem != "":
 			return problem
-		var text: String = Q.line(actions[i]) if i < 7 or i == 13 else actions[i]
+		var text: String = Q.line(actions[i]) if i < 12 or i == 18 else actions[i]
 		var key := keys._key(page, text)
 		if key == null:
 			return "Missing " + text

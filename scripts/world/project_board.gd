@@ -149,10 +149,15 @@ static func _plan(k: RoundKit, id: String) -> void:
 		_lamps(k, Vector3(0.28, 1.33, 0.085), 0.28, PLAN)
 		return
 	_sheet(k, Vector3(-0.16, 1.32, 0.06), Vector2(1.28, 0.78), 1.5, PLAN)
-	if id == StationProjects.LAMP_LINE:
-		_lamps(k, Vector3(-0.16, 1.32, 0.085), 0.52, CHALK)
-	else:
-		_bridge(k, Vector3(-0.16, 1.3, 0.085), 0.55, CHALK)
+	match id:
+		StationProjects.LAMP_LINE:
+			_lamps(k, Vector3(-0.16, 1.32, 0.085), 0.52, CHALK)
+		StationProjects.KETTLE_ROOM:
+			_kettle(k, Vector3(-0.16, 1.3, 0.085), 0.52, CHALK)
+		StationProjects.PICNIC_SPOT:
+			_picnic(k, Vector3(-0.16, 1.3, 0.085), 0.55, CHALK)
+		_:
+			_bridge(k, Vector3(-0.16, 1.3, 0.085), 0.55, CHALK)
 
 
 static func _sheet(k: RoundKit, at: Vector3, size: Vector2, tilt: float, tint: Color) -> void:
@@ -189,6 +194,42 @@ static func _lamps(k: RoundKit, at: Vector3, half: float, ink: Color) -> void:
 		if i < 2:
 			k.tube(RoundKit.curve([at + Vector3(x, 0.24, 0) * half, at + Vector3(x + 0.36, 0.02, 0) * half, at + Vector3(x + 0.72, 0.24, 0) * half]), 0.011, ink, 6)
 	k.rod(at + Vector3(-0.95, -0.5, 0) * half, at + Vector3(0.95, -0.5, 0) * half, 0.014, ink, 6)
+
+
+static func _line(k: RoundKit, at: Vector3, half: float, points: Array[Vector2], thick: float, ink: Color) -> void:
+	var line: Array[Vector3] = []
+	for point: Vector2 in points:
+		line.append(at + Vector3(point.x, point.y, 0) * half)
+	k.tube(line, thick, ink, 6)
+
+
+## A round stove with its pipe and kettle, and a low wall with a bench.
+static func _kettle(k: RoundKit, at: Vector3, half: float, ink: Color) -> void:
+	k.ring(0.3 * half, 0.018, ink, at + Vector3(-0.35, -0.2, 0) * half, Vector3(90, 0, 0), 20)
+	k.ball(Vector3(0.28, 0.28, 0.06) * half, FootbridgeLook.SQUASH, at + Vector3(-0.35, -0.2, 0) * half, Vector3.ZERO, 12)
+	k.ball(Vector3(0.3, 0.22, 0.08) * half, ink, at + Vector3(-0.25, 0.21, 0) * half, Vector3.ZERO, 12)
+	_line(k, at, half, [Vector2(-0.55, 0.05), Vector2(-0.55, 0.66)], 0.022, ink)
+	_line(k, at, half, [Vector2(-0.95, 0.1), Vector2(-0.75, 0.3), Vector2(-0.3, 0.46), Vector2(0.3, 0.44), Vector2(0.75, 0.28), Vector2(0.95, 0.05)], 0.018, ink)
+	for end: float in [-0.95, 0.95]:
+		_line(k, at, half, [Vector2(end, 0.08), Vector2(end, -0.5)], 0.018, ink)
+	_line(k, at, half, [Vector2(0.15, -0.2), Vector2(0.85, -0.2)], 0.024, ink)
+	for x: float in [0.25, 0.75]:
+		_line(k, at, half, [Vector2(x, -0.2), Vector2(x, -0.5)], 0.016, ink)
+	_line(k, at, half, [Vector2(-0.95, -0.5), Vector2(0.95, -0.5)], 0.014, ink)
+
+
+## A table under a striped awning, with its ropes and pegs.
+static func _picnic(k: RoundKit, at: Vector3, half: float, ink: Color) -> void:
+	_line(k, at, half, [Vector2(-0.62, 0.22), Vector2(-0.5, 0.58), Vector2(0.5, 0.58), Vector2(0.62, 0.22), Vector2(-0.62, 0.22)], 0.018, ink)
+	for x: float in [-0.28, 0.0, 0.28]:
+		_line(k, at, half, [Vector2(x * 0.8, 0.56), Vector2(x, 0.23)], 0.026, FootbridgeLook.SQUASH)
+	for side: float in [-1.0, 1.0]:
+		_line(k, at, half, [Vector2(side * 0.58, 0.22), Vector2(side * 0.58, -0.5)], 0.018, ink)
+		_line(k, at, half, [Vector2(side * 0.62, 0.24), Vector2(side * 0.94, -0.44)], 0.011, ink)
+		k.ball(Vector3.ONE * 0.09 * half, ink, at + Vector3(side * 0.94, -0.46, 0) * half, Vector3.ZERO, 8)
+	_line(k, at, half, [Vector2(-0.34, -0.12), Vector2(0.34, -0.12)], 0.026, ink)
+	_line(k, at, half, [Vector2(0, -0.12), Vector2(0, -0.48)], 0.024, ink)
+	_line(k, at, half, [Vector2(-0.98, -0.5), Vector2(0.98, -0.5)], 0.014, ink)
 
 
 ## Three pegs down the right side of the plan, green for each finished stage.

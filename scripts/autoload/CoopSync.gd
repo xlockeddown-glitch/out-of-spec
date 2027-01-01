@@ -119,6 +119,11 @@ func send_farm(player_id: String = "", check: bool = false) -> int:
 			dropped = true
 			continue
 		var message: Dictionary = _packed("part" if had.has("marks") else "farm", bytes, number)
+		# The link takes less than MAX_BYTES, so a farm that packs badly must be told as too big too.
+		if (message.values()[0] as PackedByteArray).size() > CoopSession.MAX_HOST_BYTES - 1024:
+			_say_too_big(guest)
+			dropped = true
+			continue
 		# What could not be sent is still owed.
 		if session.send_state(message, guest):
 			_sent[guest] = { "number": number, "marks": now }

@@ -10,7 +10,7 @@ extends RefCounted
 const TABLE: StringName = &"within_reach"
 ## Rows that belong together and the quest counters that ask for them.
 const GROUPS: Dictionary[StringName, StringName] = {
-	&"place_stone": &"build", &"build_mode": &"build", &"build_next": &"build", &"build_rotate": &"build", &"build_remove": &"build",
+	&"place_stone": &"build", &"build_mode": &"build", &"build_next": &"build", &"build_rotate": &"build", &"build_remove": &"build", &"build_repair": &"build",
 	&"check_block": &"blocks", &"block_stack": &"blocks",
 	&"check_battery": &"battery",
 	&"fuel_can": &"fuel", &"fuel_can_rack": &"fuel", &"dip_fuel_tank": &"fuel", &"calibrate_fuel_gauge": &"fuel",

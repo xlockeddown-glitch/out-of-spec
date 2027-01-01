@@ -25,6 +25,7 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"build_next", "label": "NEXT STRUCTURE" },
 	{ "action": &"build_rotate", "label": "ROTATE STRUCTURE" },
 	{ "action": &"build_remove", "label": "REMOVE STRUCTURE" },
+	{ "action": &"build_repair", "label": "REPAIR STRUCTURE" },
 	{ "action": &"check_block", "label": "CHECK WITH A BLOCK" },
 	{ "action": &"block_stack", "label": "BUILD A BLOCK STACK" },
 	{ "action": &"survey", "label": "SURVEY" },
@@ -524,6 +525,10 @@ func _name_cap(button: Button) -> void:
 static func key_text(action: StringName, pad: bool) -> String:
 	if pad:
 		return Controls.pad_label(action)
+	# Repairing has no key of its own: it is Shift with the take-down key.
+	if action == &"build_repair":
+		var take: String = Controls.key_label(&"build_remove")
+		return "" if take == "" else "Shift+%s" % take
 	return MOUSE_KEYS.get(action, Controls.key_label(action))
 
 

@@ -8,9 +8,9 @@ const TRESTLE := FootbridgeLook.LOG_DARK
 const LONG_M: float = 2.4
 
 
-## [] while there is nothing to lift at `id`, else [stage, whether an end is up].
+## [] while there is nothing to lift at `id`, else [stage, whether an end is up]. Pegs and bellows are no lift.
 static func state(farm: Node, id: String) -> Array:
-	if not StationProjects.is_ready(farm, id):
+	if not StationProjects.is_ready(farm, id) or StationProjects.act_now(farm) != StationProjects.LIFT:
 		return []
 	return [int(farm.station_projects.stage), farm.project_hold.get("id", "") == id]
 
@@ -60,6 +60,30 @@ static func _part(k: RoundKit, id: String, stage: int) -> void:
 			for i: int in 6:
 				k.ring(0.28, 0.04, LampLineLook.CABLE, Vector3(-0.15 + i * 0.068, 0.42, 0), Vector3(0, 0, 90), 16)
 			k.box(Vector3(LONG_M, 0.06, 0.5), FootbridgeLook.BOARD[3], Vector3.ZERO, Vector3.ZERO, 0.08)
+		[StationProjects.KETTLE_ROOM, 0]:
+			k.box(Vector3(LONG_M, 0.07, 0.6), FootbridgeLook.BOARD[1], Vector3.ZERO, Vector3.ZERO, 0.08)
+			k.ring(0.3, 0.04, FootbridgeLook.ROPE, Vector3(0, 0.07, 0), Vector3.ZERO, 20)
+			k.frame.origin = Vector3(0, 0.08, 0)
+			KettleRoomLook.kettle(k)
+			k.frame.origin = Vector3.ZERO
+			k.ball(Vector3(0.32, 0.13, 0.32), KettleRoomLook.KETTLE_LIGHT, Vector3(0, 0.53, 0), Vector3.ZERO, 18)
+			k.ball(Vector3.ONE * 0.1, KettleRoomLook.CORAL, Vector3(0, 0.62, 0), Vector3.ZERO, 12)
+		[StationProjects.KETTLE_ROOM, 1]:
+			for i: int in 7:
+				k.rod(Vector3(-0.96 + i * 0.32, 0.03, -0.1), Vector3(-0.96 + i * 0.32, 1.02, -0.1), 0.045, KettleRoomLook.POST)
+			for band: int in 7:
+				var line: Array[Vector3] = []
+				for s: int in 25:
+					line.append(Vector3(-1.08 + s * 0.09, 0.13 + band * 0.135, -0.1 + cos(PI * s * 0.28) * (0.06 if band % 2 == 0 else -0.06)))
+				k.tube(line, 0.075, KettleRoomLook.REED[band % 3], 8)
+			k.tube([Vector3(-1.1, 1.08, -0.1), Vector3(1.1, 1.08, -0.1)], 0.075, KettleRoomLook.CORAL, 10)
+		[StationProjects.PICNIC_SPOT, 0]:
+			PicnicSpotLook.table_top(k, Vector3(0, 0.08, 0))
+		[StationProjects.PICNIC_SPOT, 2]:
+			k.box(Vector3(LONG_M, 0.07, 0.6), FootbridgeLook.BOARD[1], Vector3.ZERO, Vector3.ZERO, 0.08)
+			k.frame.origin = Vector3(0, 0.05, 0)
+			PicnicSpotLook.basket(k)
+			k.frame.origin = Vector3.ZERO
 		_:
 			k.tube([Vector3(-LONG_M * 0.58, 0.05, 0), Vector3(LONG_M * 0.58, 0.05, 0)], 0.05, WOOD, 10)
 			for i: int in 5:
