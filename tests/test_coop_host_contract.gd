@@ -39,7 +39,7 @@ const CONTROL_RESULTS: Dictionary = {
 		&"hut_leave"],
 	"Nobody is calling.": [
 		&"certainty_step"],
-	"There is nothing to come back from.": [
+	"The Long Recal isn't open right now.": [
 		&"recal_start"],
 	"The Long Recal is not under way.": [
 		&"recal_send", &"recal_ask", &"recal_stop"],
