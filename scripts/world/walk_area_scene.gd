@@ -780,7 +780,10 @@ func nearest_target() -> Dictionary:
 			continue
 		var at: Vector3 = area.cell_to_world(target[2])
 		if target[0] == BShift.ID:
-			at = _interactions["b_shift:" + target[1]][1].position
+			var station: Clickable = _interactions["b_shift:" + target[1]][1]
+			if not station.enabled:  # Wendell at the fan's switch, or the pipe before Juniper asks.
+				continue
+			at = station.position
 		var d: float = _dist(at)
 		if d <= best_d:
 			best_d = d

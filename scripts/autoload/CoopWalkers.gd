@@ -1727,6 +1727,7 @@ func tick(now: int) -> void:
 	for player_id: String in in_area.keys():
 		if player_id != farm.local_player_id and (not player_id in session.players or now - _heard_at.get(player_id, 0) > SILENT_MS):
 			leave_area(player_id)
+	BirdWallQuest.spring_back(farm)
 	_prune_moons(now)
 	var crew_changed: bool = false
 	for player_id: String in riding.keys():

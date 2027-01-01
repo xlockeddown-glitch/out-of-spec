@@ -195,6 +195,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Eleven Hooks for Eleven Coats | Ilse Varga | Eleven coat hooks hang level over the sloping ledge in the Lava Tubes hub, with names, rocks or painted animals above them. Brine stands equally high at both ends of a hose, and an 8 cm bubble of air in it makes the end above the air stand 8 cm too high. The pupils' coats hang there on the days the class is in the crawlspace. |
 | The Soup Is Never Hot | Philippa | The silver bowl on the lounge sideboard keeps its strip of dull tape. |
 | Wendell's Ruler | Wendell | Juniper's birthday marks stay on the wall in B Shift. This year she has a second mark beside a bird. |
+| Juniper's Bird in the Wall | Juniper | A drip in the big pipe lands on a peach tin in B Shift. It has a name tag, and it chirps every evening while the fan is off. |
 | Mind the Net | Zaza | The net is tested, and the tries can be watched again. The Tollivers know Bruno isn't the problem. |
 | Ten Swings | Zaza | One gentle swing on the 6 m ropes takes 8.0 s on Mars and 4.9 s on Earth, for Dell and for Bruno alike. One of the family warms up every day and can be timed. |
 | Stand Up | Zaza | Flip stands on the bar and takes 6.8 s for one swing. A quarter of the rope gives half the time. The test bag hangs from a winch and can be set to Flip's tune every day. |

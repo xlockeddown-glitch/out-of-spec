@@ -767,6 +767,13 @@ func test_the_beetles_stay_at_the_tryout_corner() -> String:
 	return ""
 
 
+func test_every_bird_step_leads_to_b_shift() -> String:
+	for step: String in BirdWallQuest.STAGES:
+		if QuestGuide.place_of(BirdWallQuest.ID, step) != "b_shift_hatch":
+			return "Missing the way to Juniper for " + step
+	return ""
+
+
 func test_ruler_stays_in_b_shift() -> String:
 	for step: String in RulerQuest.STAGES:
 		if QuestGuide.place_of(RulerQuest.ID, step) != "b_shift_hatch":

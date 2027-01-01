@@ -419,6 +419,14 @@ static func _before_beetles(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(4))
 
 
+## Slice 1197: Juniper has been measured.
+static func _before_bird(farm: Node) -> void:
+	_before_ruler(farm)
+	_done(farm, RulerQuest.ID)
+	farm.quest_state[RulerQuest.ID].steps_done = RulerQuest.STAGES.duplicate()
+	farm.side_state[RulerQuest.ID].merge({"stage": "kept", "pick": "hang"}, true)
+
+
 static func _before_umbrellas(farm: Node) -> void:
 	_before_beetles(farm)
 	_done(farm, BeetleQuest.ID)
@@ -684,6 +692,7 @@ func _cases() -> Array:
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
+		["bird_in_the_wall", _before_bird, "sticks_stage", "greeted"],
 		["twenty_bricks", _before_bricks, "lab_xp", 0],
 		["dados_picture_wall", _before_pictures, "lab_xp", 0],
 		["ten_swings", _before_ten_swings, "vote_stage", ""],
