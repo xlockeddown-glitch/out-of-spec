@@ -152,7 +152,7 @@ All the asterisks in Ta-Dah lead to **the Footnotes**, the field beside the town
 
 In **the Frost Flats**, **the white walk** starts through the snow bank. A pair of mittens marks the way to **the relay hut**, one on each cairn.
 
-**The circus tank** stands east of the landing field and opens at lab level 10. It is an old propellant tank with a striped roof. The Flying Tollivers are Aggie Tolliver's family: she left the circus to work underground. They haven't made one clean catch on Mars, because Gus's tape cues every jump at the speed of Earth. Nobody in the tank knew that until the player worked it out with Gus in "Gus Learns to Wait" and chose what had to change, the ropes or his beat. Now Bruno catches them.
+**The circus tank** stands east of the landing field and opens at lab level 10. It is an old propellant tank with a striped roof. The Flying Tollivers are Aggie Tolliver's family: she left the circus to work underground. They haven't made one clean catch on Mars, because Gus's tape cues every jump at the speed of Earth. Nobody in the tank knew that until the player worked it out with Gus in "Gus Learns to Wait" and chose what had to change, the ropes or his beat. Since then Bruno catches them. In "Opening Night" he becomes the ringmaster, the player hangs in his place, and there is a show every week. Aggie watches the first one from the back row if the player knows her.
 
 | Quest | Who asks | What stays |
 |---|---|---|
@@ -192,6 +192,7 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Stand Up | Zaza | Flip stands on the bar and takes 6.8 s for one swing. A quarter of the rope gives half the time. The test bag hangs from a winch and can be set to Flip's tune every day. |
 | Gus Learns to Wait | Gus | He drums every 4.9 s, as on Earth, but one swing takes 8.0 s on Mars. The player hangs 2.25 m ropes or teaches Gus the slower beat, and Bruno catches Dell. He can be given the signs every day, and then somebody flies. |
 | Fifteen Swings | Nonna Zaza | The opening number: fifteen paper lanterns on fifteen ropes make 15 to 29 swings in 120 s. The player works out and cuts the last rope (1.61 m) and the middle one (2.80 m), then gives Gus the sign for each straight line at 30, 60, 90 and 120 s. Gus likes to practice the first minute every day. |
+| Opening Night | Nonna Zaza | The tank has air for 22 people, so 16 guests sit on four benches in the ring. The player finds the middle of their body on a plank over a barrel, 82 cm from the soles, hangs their bar 37 cm higher than Bruno's and catches Zaza. The circus plays once a week from then on, with the player on the bar, and can be practiced in between. Flip gives the player a rope swing for the house. |
 
 ## Status palette
 

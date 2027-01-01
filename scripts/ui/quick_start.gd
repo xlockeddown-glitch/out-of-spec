@@ -32,6 +32,16 @@ static func open_from(guide: ControlsGuideUI, automatic: bool = false) -> QuickS
 
 
 func _ready() -> void:
+	_build("Your first days", PICTURES)
+	if not seen():
+		var file := ConfigFile.new()
+		file.set_value("sheet", "seen", true)
+		if file.save(path + ".tmp") == OK:
+			DirAccess.rename_absolute(path + ".tmp", path)
+
+
+## The sheet itself: a heading, one line beside each picture (_refresh() writes them) and Close.
+func _build(heading: String, pictures: Array[StringName]) -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_force_pass_scroll_events = false
@@ -52,10 +62,10 @@ func _ready() -> void:
 	paper.add_theme_stylebox_override("panel", ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 10, 24, 34))
 	center.add_child(paper)
 	var stack: VBoxContainer = FieldPanel.stack(paper, 10)
-	var title: Label = NotebookUI._words("Your first days", NotebookPaper.CLOTH, 48)
+	var title: Label = NotebookUI._words(heading, NotebookPaper.CLOTH, 48)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stack.add_child(title)
-	for picture: StringName in PICTURES:
+	for picture: StringName in pictures:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 18)
 		stack.add_child(line)
@@ -75,11 +85,6 @@ func _ready() -> void:
 	_close.pressed.connect(close)
 	_refresh()
 	_close.grab_focus()
-	if not seen():
-		var file := ConfigFile.new()
-		file.set_value("sheet", "seen", true)
-		if file.save(path + ".tmp") == OK:
-			DirAccess.rename_absolute(path + ".tmp", path)
 
 
 static func tractor_line() -> String:
@@ -100,6 +105,8 @@ func _refresh() -> void:
 	if sleep in ["", Controls.SHORT_MENU]:
 		sleep = menu + ", then " + EndDayPage.TITLE
 	_lines[5].text = "Sleep to save. Press %s." % sleep
+	if FarmCommands.guest:
+		_lines[5].text = "To go to bed, press %s. The day ends when everyone is in bed. The farm is saved on the host's computer." % sleep
 	_lines[6].text = "Not sure what to do next? Open the menu with %s and choose %s" % [menu, ActionsMenuUI.WHAT_NOW_LABEL]
 	_close.text = "Close  [%s]" % Controls.prompt(&"ui_cancel")
 

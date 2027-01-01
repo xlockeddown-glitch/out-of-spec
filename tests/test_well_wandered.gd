@@ -321,7 +321,7 @@ func test_pump_and_gauge() -> String:
 	await world._frames()
 	FarmCommands.remote = original
 	FarmCommands.guest = false
-	if sent != [[&"side_step", [P.ID, "open"]]]: why += " Double press sent %s." % [sent]
+	if sent != [[&"side_step", [P.ID, "open", "unsure"]]]: why += " Double press sent %s." % [sent]
 	world._end_farm(farm)
 	world._put_back(saved)
 	return why if pages == 1 else "Wrong number of cards %d" % pages

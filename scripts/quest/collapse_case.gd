@@ -186,7 +186,8 @@ static func _pick(farm: Node, day: int) -> String:
 	var others: Array[String] = []
 	for template: Dictionary in farm._job_templates():
 		var id: String = str(template.get("id", ""))
-		if CertaintyCase._spec(id).is_empty() or farm._band_index_named(str(template.get("min_band", ""))) > farm.credibility_band_index():
+		if CertaintyCase._spec(id).is_empty() or farm._band_index_named(str(template.get("min_band", ""))) > farm.credibility_band_index() \
+				or int(template.get("lab_level", 0)) > farm.lab_level():
 			continue
 		(fits if farm.job_accept_problem(template) == "" else others).append(id)
 	var from: Array[String] = others if fits.is_empty() else fits

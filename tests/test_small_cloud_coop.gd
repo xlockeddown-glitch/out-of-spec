@@ -50,6 +50,7 @@ func test_each_takes_a_reading() -> String:
 		Case.stand(farm, who, "dip_baths")
 		if not farm.side_read(ID, YardQuests.PLATE, me).ok:
 			return "The host could not read the plate."
+		net._see([guest])
 		var reply: Variant = net._ask(guest, &"side_read", [ID, YardQuests.DIP])
 		if not reply is Dictionary or not reply.ok or farm.side_state[ID].stage != "timed":
 			return "The two readings do not add up: %s, %s." % [reply, farm.side_state[ID]]
@@ -132,7 +133,7 @@ func test_the_choice_shows_for_both_and_for_a_late_friend() -> String:
 		for player: String in [me, who]:
 			Case.stand(farm, player, "cloud_oven")
 		Case.at_stage(farm, "baked", me)
-		if not farm.side_choose(ID, "yard", me).ok or not net._ask(guest, &"side_choose", [ID, "dome"]).ok:
+		if not farm.side_choose(ID, "yard", me).ok or not net._see([guest]) or not net._ask(guest, &"side_choose", [ID, "dome"]).ok:
 			return "The friend could not change the choice the same day."
 		if not _synced(farm, guest):
 			return "The guest missed the choice."
