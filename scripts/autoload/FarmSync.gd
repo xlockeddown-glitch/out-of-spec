@@ -85,7 +85,6 @@ const SHOWN_BY: Dictionary = {
 	&"echo_changed": ["echo_charts", "echo_total"],
 	&"slab_changed": ["slab_climbs", "slab_total"],
 	&"stray_cases_changed": ["stray_cases"],
-	&"moon_play_changed": ["stray_cases"],
 	&"seesaw_changed": ["seesaw"],
 	&"false_weights_changed": ["false_weights"],
 	&"suits_changed": ["suit_rows", "suits_mended"],

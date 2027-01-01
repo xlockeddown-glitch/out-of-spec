@@ -1705,7 +1705,7 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 			farm.rover_lent = true
 			farm.rover_lent_from = farm.rover_for(GUEST)
 			reason = "Your rover is away from the farm. Bring it home to build."
-		"side card":
+		"side card", "moon play":
 			farm.player_places[GUEST] = [ZonePresence.FARM, 0]
 		"bath":
 			# Only the place changes: the dome pose stays, so this is the place check alone.

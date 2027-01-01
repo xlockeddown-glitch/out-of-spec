@@ -110,7 +110,7 @@ static func _round_rim(middle: Vector2, half: Vector2, corner: float, count: int
 
 ## Where to aim. One meter in radius, so that it can be made as wide as the setting says.
 static func ring(kit: RoundKit) -> void:
-	kit.ring(0.94, 0.06, MUSTARD, Vector3.ZERO, Vector3.ZERO, 36, RoundKit.GLOW, 0.7)
+	kit.ring(0.94, 0.075, RED, Vector3.ZERO, Vector3.ZERO, 36, RoundKit.GLOW, 0.7)
 	for i: int in 8:
 		var way := TAU * (i + 0.5) / 8.0
 		kit.ball(Vector3(0.17, 0.12, 0.17), WHITE, Vector3(cos(way) * 0.94, 0.02, sin(way) * 0.94), Vector3.ZERO, 9, RoundKit.GLOW)

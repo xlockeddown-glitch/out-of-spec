@@ -87,7 +87,7 @@ func _build() -> void:
 	record_flag = Models.piece(self, "RecordFlag", Models.flag_best)
 	_record_words = TunnelLook.label("", Vector3(0, 2.35, 0), Models.GOLD)
 	record_flag.add_child(_record_words)
-	GameState.moon_play_changed.connect(refresh)
+	GameState.stray_cases_changed.connect(refresh)
 	refresh()
 
 
@@ -107,6 +107,7 @@ func refresh() -> void:
 		if not now.jumps.has(who):
 			flags[who].queue_free()
 			flags.erase(who)
+	var best: Dictionary = now.record
 	var row := 0
 	for who: String in now.jumps:
 		if not flags.has(who):
@@ -115,9 +116,10 @@ func refresh() -> void:
 		flags[who].position = Vector3(now.jumps[who] / 100.0, 0, far)
 		var words := flags[who].get_child(0) as Label3D
 		words.text = "%s, %s" % ["You" if who == me else CoopUI.player_name(who), MoonPlay.meters(now.jumps[who])]
-		words.position.y = 1.55 + row * 0.42
-		row += 1
-	var best: Dictionary = now.record
+		# In front of the flags, so that they don't lie over the sand. The record flag has the same words already.
+		words.position = Vector3(0, 0.1, 0.75 + row * 0.6)
+		words.visible = best.get("who") != who or best.get("cm") != now.jumps[who]
+		row += int(words.visible)
 	record_flag.visible = not best.is_empty()
 	if not best.is_empty():
 		record_flag.position = Vector3(best.cm / 100.0, 0, -far - 0.75)

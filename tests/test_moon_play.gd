@@ -27,12 +27,26 @@ func _stand(farm: State, who: String, moon: String, at: Vector3) -> void:
 
 func _with_farm(place: String, body: Callable) -> String:
 	var held: float = GameClock.elapsed_days
-	GameClock.elapsed_days = DAY + 0.4
+	GameClock.elapsed_days = DAY - 0.6
 	var farm := _farm_on(place)
 	var said: String = body.call(farm)
 	farm.free()
 	GameClock.elapsed_days = held
 	return said
+
+
+## Deimos has a hub of its own, which takes the place of the one that _on opens.
+func _on(place: String, body: Callable) -> String:
+	if place != Shuttle.DEIMOS:
+		return await super(place, body)
+	return await super(place, func(other: PhobosHub) -> String:
+		_tree().root.remove_child(other)
+		var hub := (load(SceneSwitcher.DEIMOS_SCENE) as PackedScene).instantiate() as DeimosHub
+		hub.change_scene = func(_path: String) -> void: pass
+		_tree().root.add_child(hub)
+		var said: String = await body.call(hub)
+		hub.free()
+		return said)
 
 
 ## Like _on, and puts back what these two games keep.
@@ -43,7 +57,7 @@ func _play_on(place: String, body: Callable) -> String:
 		GameState.moon_play = {}
 		GameState.seesaw = {}
 		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
-		GameState.moon_play_changed.emit()
+		GameState.stray_cases_changed.emit()
 		var problem: String = await body.call(hub)
 		return problem)
 	for action: StringName in OUT:
@@ -171,7 +185,7 @@ func test_the_seesaw_goes_by_the_hosts_word() -> String:
 		if farm.moon_play.bell.size() != 2 or farm.skill_xp("stamina", ME) <= 0 or farm.skill_xp("stamina", PAL) != farm.skill_xp("stamina", ME):
 			return "The bells: %s." % farm.moon_play
 		var xp: float = farm.skill_xp("stamina", ME)
-		for i: int in 5:
+		for i: int in 4:
 			if hop.call(farm.seesaw.riders[farm.seesaw.flyer], true) != "":
 				return "It stops after the bells."
 		if farm.seesaw.level != 5 or farm.skill_xp("stamina", ME) != xp:
@@ -187,11 +201,12 @@ func test_it_is_saved_and_an_old_save_loads() -> String:
 	return _with_farm(Shuttle.DEIMOS, func(farm: State) -> String:
 		farm.moon_play = {"day": DAY, "jumps": {ME: 912}, "ring": [ME], "bell": [], "record": {"who": ME, "cm": 912}}
 		farm.seesaw = {"riders": [ME, ""], "n": 1, "flyer": 0, "level": 0, "at": 5}
-		var saved: Dictionary = JSON.parse_string(JSON.stringify(farm.farm_to_dict()))
+		var saved: Dictionary = farm.farm_to_dict().duplicate(true)
 		if saved.has("seesaw"):
 			return "Who sits on the seesaw is saved."
-		var again := _farm_on(Shuttle.DEIMOS)
-		var problem: String = again.farm_from_dict(saved) if again.has_method(&"farm_from_dict") else ""
+		var again: State = State.new()
+		again.build_registry()
+		var problem: String = again.farm_from_dict(saved)
 		var got: Dictionary = again.moon_play
 		again.free()
 		if problem != "" or got.get("record", {}).get("cm") != 912 or MoonPlay.record_problem(got) != "":

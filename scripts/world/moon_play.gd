@@ -148,7 +148,7 @@ static func land(farm: Node, who: String, day: int, cm: int, in_ring: bool) -> S
 		farm._award_xp(JUMP_SOURCE, who)
 	if now != farm.moon_play:
 		farm.moon_play = now
-		farm.moon_play_changed.emit()
+		farm.stray_cases_changed.emit()
 	return ""
 
 
@@ -221,7 +221,7 @@ static func _ring(farm: Node, riders: Array) -> void:
 			farm._award_xp(BELL_SOURCE, who)
 	if kept != farm.moon_play:
 		farm.moon_play = kept
-		farm.moon_play_changed.emit()
+		farm.stray_cases_changed.emit()
 
 
 static func get_off(farm: Node, who: String) -> String:

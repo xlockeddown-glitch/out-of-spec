@@ -25,8 +25,7 @@ signal star_pictures_changed
 signal echo_changed
 signal slab_changed
 signal stray_cases_changed
-## The long jump on Deimos or the seesaw's bell (MoonPlay).
-signal moon_play_changed
+## Somebody sat down on the seesaw of the farm's own moon, hopped or got off (MoonPlay).
 signal seesaw_changed
 signal false_weights_changed
 signal suits_changed
@@ -2642,7 +2641,7 @@ const NOT_SAVED: Array[String] = [
 	"_snow_turns", "_knocking", "_knock_answers", "_mug_turns", "_mug_answers", "_egg_turns", "_egg_answers", "_grit_turns", "_grit_answers", "_display_turns", "_display_answers", "_asterisk_turns", "_asterisk_answers", "_core_turns", "_core_answers", "_frost_turns", "_frost_answers", "_radio_turns", "_radio_answers", "_rabbit_turns", "_rabbit_answers", "_tortoise_turns", "_tortoise_answers", "_dew_turns", "_dew_answers", "_pollen_turns", "_pollen_answers", "_bath_turns", "_bath_answers", "_wash_turns", "_wash_answers", "_stack_turns", "_stack_answers", "_puff_turns", "_puff_answers", "_brushing", "tray_site", "_pit_known", "_pit_at", "_pad_problems", "_last_well_pad", "_fuel_dips", "_lost_robot_work", "_cards_running", "_growing_this_step", "_sync_log_marks",
 	"hygro_stage", "line_stage", "somewhere_stage",
 	"_walk_m_left", "_drive_m_left",  # Views into _travel_m_left.
-	"gem_case", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
+	"gem_case", "moon_play", "gem_orders_filled", "smith_tools", "_gem_seen", "_seep_days", "_seep_full", "world_seed", "rng", "sensors", "steering", "hygrometer", "last_cal_records",
 	"certificates", "local_player_id", "_morning", "_morning_notes", "sentinel_sighted",
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
@@ -3970,7 +3969,6 @@ func restore_checked_farm(data: Dictionary) -> void:
 	chimes_changed.emit()
 	brick_tower_changed.emit()
 	stray_cases_changed.emit()
-	moon_play_changed.emit()
 	seesaw_changed.emit()
 	false_weights_changed.emit()
 	suits_changed.emit()
@@ -6766,7 +6764,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 			if stray_cases.get("players", {}).erase(player_id):
 				stray_cases_changed.emit()
 			if MoonPlay.forget(self, player_id):
-				moon_play_changed.emit()
+				stray_cases_changed.emit()
 			if suit_rows.erase(player_id):
 				suits_changed.emit()
 			player_skill_xp.erase(player_id)

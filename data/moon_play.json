@@ -3,8 +3,8 @@
   "jump": {
     "line": [-0.4, 24.4], "run_up_m": 6.5, "board_m": 1.7, "over_m": 0.15, "half_width_m": 1.6,
     "pit_from_m": 4.5, "pit_to_m": 14.5,
-    "sweet_m": 0.35, "spring_mps": 1.6,
-    "ring_from_m": 7.0, "ring_to_m": 11.5, "ring_step_m": 0.5, "ring_m": 0.8, "ring_widest_m": 2.4,
+    "sweet_m": 0.35, "spring_mps": 1.2,
+    "ring_from_m": 7.5, "ring_to_m": 12.5, "ring_step_m": 0.5, "ring_m": 0.8, "ring_widest_m": 2.4,
     "most_m": 18.0, "slack_m": 3.5
   },
   "seesaw": {

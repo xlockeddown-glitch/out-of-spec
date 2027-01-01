@@ -196,7 +196,7 @@ func _heard() -> void:
 	if not seated:
 		walker.model.scale = Vector3.ONE
 		var aside := to_global(Vector3(clampf(to_local(walker.global_position).x, -arm(), arm()) * 0.9, 0, 1.25))
-		walker.global_position = hub.ground_at(aside) + Vector3.UP * 0.05
+		walker.global_position = OwnMoonGround.on(hub._rock, Vector2(aside.x, aside.z)) + Vector3.UP * 0.05
 
 
 func _exit_tree() -> void:
