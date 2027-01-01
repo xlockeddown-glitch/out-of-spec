@@ -96,7 +96,7 @@
   "choices": [
     {
       "id": "ask_day",
-      "text": "Keeping busy?",
+      "text": "Have you been busy?",
       "replies": {
         "steady": "Not at all. I'm early, so I've got nothing to do until somebody else is finished."
       },
@@ -131,7 +131,7 @@
     ],
     "dishes": {
       "liked": {
-        "trail_bar": "That'll fit in my jacket! I'll save it for the long part of the trip.",
+        "reed_porridge": "Hot porridge! I've only had cold coffee since this morning. Thank you.",
         "five_alarm_chilli": "Now that will keep me awake on the night leg. Thank you!"
       },
       "neutral": "Real food! Everything on my ship comes in a tube. Thank you.",
