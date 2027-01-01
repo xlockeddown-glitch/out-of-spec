@@ -890,6 +890,33 @@ Vector2i(35, 32): true
 "watered": 1
 },
 "lab_size": 1,
+"lab_visits": {
+"last": {
+"day": 2,
+"marks": Array[String](["ok", "sticker", "ok", "cert", "book", "ok", "use", "ok"]),
+"n": 1,
+"pair": "1-6",
+"paid": 360,
+"place": "burrow_end",
+"xp": 135
+},
+"n": 2,
+"next": 12,
+"open": {
+"day": 12,
+"hold": {
+"left": "player_1",
+"right": "player_2"
+},
+"marks": Array[String](["ok", "", "sticker", "", "use", "", "", ""]),
+"n": 2,
+"pair": "none",
+"place": "phobos",
+"rev": 3,
+"signed": Array[String](["player_1"])
+},
+"seen": Array[String](["burrow_end", "phobos"])
+},
 "lamp_strings": {
 "players": {
 "player_1": {

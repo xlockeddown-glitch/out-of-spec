@@ -362,7 +362,11 @@ static func is_near(farm: Node, who: String, row: Dictionary) -> bool:
 			return false
 		var at: Vector3 = walkers.spot(pose)
 		return Vector2(at.x - row.spot[0], at.z - row.spot[1]).length() <= row.reach
-	return BurrowSoil.reach_problem(farm, who, row.station) == ""
+	if farm.robots.has(who) or not walkers.is_in_area(who, BurrowEnd.ID):
+		return false
+	var stands: Vector3 = walkers.spot(walkers.in_area[who].pose)
+	var door: Vector3 = WalkArea.get_area(BurrowEnd.ID).cell_to_world(BurrowEnd.CELLS[row.station])
+	return Vector2(stands.x - door.x, stands.z - door.z).length() <= WalkArea.REACH_M
 
 
 static func has_board(visit: Dictionary, who: String) -> bool:

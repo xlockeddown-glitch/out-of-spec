@@ -131,12 +131,12 @@ func test_pinned_collisions_areas_spots_arrive_and_click_targets_unchanged() -> 
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE) as PhobosHub
 	if _count_type(phobos, "StaticBody3D") != 10:
 		problem = "PhobosHub StaticBody3D count changed: expected 10 (one is the practice slab), got %d." % _count_type(phobos, "StaticBody3D")
-	elif _count_type(phobos, "Area3D") != 5 + 1 + 1:
-		problem = "PhobosHub needs the five deck targets, one rope and the practice slab."
+	elif _count_type(phobos, "Area3D") != 5 + 1 + 1 + 1 or phobos.lab_click == null:
+		problem = "PhobosHub needs the five deck targets, one rope, the practice slab and the instrument room's door."
 	elif phobos.rope_click == null or _count_type(phobos.rope_click, "CollisionShape3D") != 2:
 		problem = "Both the rope post and cord must take clicks."
-	elif _count_type(phobos, "CollisionShape3D") != 14 + 2 + 2:
-		problem = "PhobosHub needs the original 14 shapes, two for the rope and two for the practice slab (wall and click)."
+	elif _count_type(phobos, "CollisionShape3D") != 14 + 2 + 2 + 1:
+		problem = "PhobosHub needs the original 14 shapes, two for the rope, two for the practice slab (wall and click) and one for the instrument room's door."
 	elif PhobosHub.ARRIVE_AT != Vector3(-2.0, 0.0, 7.0) or not is_equal_approx(PhobosHub.REACH_M, 9.0):
 		problem = "PhobosHub ARRIVE_AT or REACH_M changed."
 	elif phobos._spots() != {
