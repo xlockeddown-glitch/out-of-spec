@@ -1,6 +1,6 @@
 extends "res://tests/coop_net.gd"
 ## Slice 35: late-level cosmetics and titles (docs/design/quests_levels_story.md
-## §3.4 rows 85/92/99, §4.2 rows 50/75/99, §4.3 total-level milestones).
+## §3.4 rows 43/92/99, §4.2 rows 50/75/99, §4.3 total-level milestones).
 ## Restores every global it changes and frees every GameState and Node it creates.
 
 const SyncScript: GDScript = preload("res://scripts/autoload/CoopSync.gd")
@@ -59,12 +59,12 @@ func test_gates_read_built_and_protocol_is_51() -> String:
 	var problem: String = ""
 	if CoopSession.PROTOCOL != ProtocolPin.EXPECTED:
 		return "Expected CoopSession.PROTOCOL == %d, got %d." % [ProtocolPin.EXPECTED, CoopSession.PROTOCOL]
-	for pair: Array in [[&"robot_paint", 85], [&"halfway_plaque", 92], [&"gold_border", 99]]:
+	for pair: Array in [[&"robot_paint", 43], [&"halfway_plaque", 92], [&"gold_border", 99]]:
 		var row: Dictionary = DataManager.get_record(&"skills", pair[0], "lab_gates")
 		if row.is_empty() or not bool(row.get("built", false)) or int(row.get("level", 0)) != int(pair[1]):
 			return "Gate %s must be built: true at level %d, got %s." % [pair[0], pair[1], row]
 	var gs: GameStateScript = _make_gs()
-	for pair: Array in [["robot_paint", 85], ["halfway_plaque", 92], ["gold_border", 99]]:
+	for pair: Array in [["robot_paint", 43], ["halfway_plaque", 92], ["gold_border", 99]]:
 		_set_lab_level(gs, int(pair[1]) - 1)
 		if gs.lab_gate_open(str(pair[0])):
 			problem = "Gate %s must stay closed at level %d." % [pair[0], int(pair[1]) - 1]
@@ -80,13 +80,13 @@ func test_gates_read_built_and_protocol_is_51() -> String:
 func test_robot_paint_and_nameplate_gate_sanitize_and_stand() -> String:
 	var gs: GameStateScript = _make_gs()
 	_add_robot(gs, "TR-1")
-	_set_lab_level(gs, 84)
+	_set_lab_level(gs, 42)
 	var problem: String = ""
 	if gs.set_robot_cosmetic("TR-1", "teal", "Sparky") == "":
-		problem = "Robot paint/nameplate must be refused below lab level 85."
+		problem = "Robot paint/nameplate must be refused below lab level 43."
 	if problem == "" and (gs.robot_paint("TR-1") != "" or gs.robot_display_name("TR-1") != "Trellis TR-1"):
 		problem = "Refused call must leave robot unchanged."
-	_set_lab_level(gs, 85)
+	_set_lab_level(gs, 43)
 	if problem == "" and gs.set_robot_cosmetic("TR-1", "neon_pink", "Sparky") == "":
 		problem = "Unknown paint color must be refused."
 	if problem == "" and gs.set_robot_cosmetic("NO-SUCH", "teal", "Sparky") == "":
@@ -94,7 +94,7 @@ func test_robot_paint_and_nameplate_gate_sanitize_and_stand() -> String:
 	# Sanitization and 12-char cap: strips control chars, "[", zero-width, and caps at 12.
 	var dirty: String = "  \u0007[Alpha\u200BBetaGammaDelta  "
 	if problem == "" and gs.set_robot_cosmetic("TR-1", "teal", dirty) != "":
-		problem = "Valid paint and nameplate at lab 85 must succeed."
+		problem = "Valid paint and nameplate at lab 43 must succeed."
 	var expected_plate: String = "AlphaBetaGam"
 	if problem == "" and gs.robot_display_name("TR-1") != expected_plate:
 		problem = "Expected sanitized/capped nameplate '%s', got '%s'." % [expected_plate, gs.robot_display_name("TR-1")]
@@ -122,7 +122,7 @@ func test_robot_paint_and_nameplate_gate_sanitize_and_stand() -> String:
 func test_robot_paint_and_nameplate_edits_keep_each_other_in_either_order() -> String:
 	var gs: GameStateScript = _make_gs()
 	_add_robot(gs)
-	_set_lab_level(gs, 85)
+	_set_lab_level(gs, 43)
 	var keep: String = gs.KEEP_ROBOT_FIELD
 	var problem: String = ""
 	for paint_first: bool in [false, true]:
@@ -542,7 +542,7 @@ func test_coop_guest_sync_spoof_refusal_and_late_joiner() -> String:
 	var host: Node = _host()
 	var host_gs: Node = host.commands.state
 	_add_robot(host_gs, "TR-1")
-	_set_lab_level(host_gs, 85)
+	_set_lab_level(host_gs, 43)
 	var host_sync: Node = _sync(host)
 	FarmCommands.guest = true
 	var first: Node = _session()
@@ -752,7 +752,7 @@ func test_ui_hides_cosmetics_below_level_and_robots_ui_pad_keyboard() -> String:
 	var saved_blocked: bool = RoverController.input_blocked
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	var problem: String = ""
-	# RobotsUI hides paint/nameplate below lab 85, shows at 85, and hooks up PadKeyboard + live paint lookup.
+	# RobotsUI hides paint/nameplate below lab 43, shows at 43, and hooks up PadKeyboard + live paint lookup.
 	GameState.robots["TR-TEST"] = {
 		"frame": "trellis", "name": "Trellis TR-TEST", "state": "released",
 		"done_day": 1, "ordered_by": GameState.local_player_id,
@@ -763,18 +763,18 @@ func test_ui_hides_cosmetics_below_level_and_robots_ui_pad_keyboard() -> String:
 		if s != null:
 			s.zero(0.0)
 			s.cal_due_day = 1000
-	GameState.lab_xp = GameState.xp_for_level(84)
+	GameState.lab_xp = GameState.xp_for_level(42)
 	var robots_ui := RobotsUI.new()
 	root.add_child(robots_ui)
 	robots_ui.open()
-	var has_cosmetic_84: bool = robots_ui.find_children("*", "LineEdit", true, false).size() > 0
-	if has_cosmetic_84:
-		problem = "RobotsUI must hide paint/nameplate row below lab level 85."
-	GameState.lab_xp = GameState.xp_for_level(85)
+	var has_cosmetic_42: bool = robots_ui.find_children("*", "LineEdit", true, false).size() > 0
+	if has_cosmetic_42:
+		problem = "RobotsUI must hide paint/nameplate row below lab level 43."
+	GameState.lab_xp = GameState.xp_for_level(43)
 	robots_ui._refresh()
 	var fields: Array[Node] = robots_ui.find_children("*", "LineEdit", true, false)
 	if problem == "" and fields.is_empty():
-		problem = "RobotsUI must show nameplate LineEdit at lab level 85."
+		problem = "RobotsUI must show nameplate LineEdit at lab level 43."
 	if problem == "":
 		var field: LineEdit = fields[0] as LineEdit
 		robots_ui.open_nameplate_keyboard("TR-TEST", field)

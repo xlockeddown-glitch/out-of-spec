@@ -8,7 +8,7 @@ const MAX_DEPTH: int = 6 # [PLACEHOLDER]
 ## Claims from this depth on are the deep belt: the hard gate (section 4.8) stands in front of them,
 ## their runs are longer and their grips fewer.
 const FIRST_DEEP: int = 4 # [PLACEHOLDER]
-const DEEP_LAB_LEVEL: int = 78 # [PLACEHOLDER]
+const DEEP_LAB_LEVEL: int = 54 # [PLACEHOLDER]
 const FINDS_PER_CLAIM: int = 2 # [PLACEHOLDER]
 const KIND: String = "metal_sample"
 const DEPTH_TAG: String = "@belt-depth:"

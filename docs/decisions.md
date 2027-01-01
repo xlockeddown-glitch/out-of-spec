@@ -4267,3 +4267,11 @@ On the first morning the actions menu listed 21 rows a new player can't use yet,
 
 - **Only the showing changes.** Keys and controller buttons work as before, and the rows keep their order.
 - **A new menu row that only matters later** goes into `WithinReach.GROUPS`. `tests/test_within_reach.gd` then asks for a way that brings it out.
+
+## 2027-01-01 - Late lab prizes open sooner (slice 1180)
+
+- At about 2,000 lab XP a day, lab level 78 is a year of play after level 60, so nobody saw the last prizes. Five of them move into the quiet levels between 42 and 66: robot paint 85 to 43, the third robot 65 to 50, deep belt claims 78 to 54, the fourth robot 68 to 58 and the deep ice on the outer moons 94 to 63. All of them stay [PLACEHOLDER]. Old saves only gain.
+- **Robots don't pay more for coming sooner.** All robots share one round of the tanks, one spool a tank a day, so a third or fourth robot brings in no extra silk.
+- **The audit load stays small.** Each robot adds four sensors to the audit list, 130 minutes of bench time a round. New sensors come due after 5 days and settle at 15, so that is about 26 minutes a day in the first week and 9 later. CALIBRATE cards, open since level 42, can take some of it.
+- A fifth and later robots use the fourth robot's row, so they open at level 58 too, with Robotics 37 and up. The Robotics lines for levels 60 and 99 now name that lab level.
+- The zone bands stay as they are. The terminal still recommends level 70 for the belt and 85 for the outer moons. That is a warning, not a gate.

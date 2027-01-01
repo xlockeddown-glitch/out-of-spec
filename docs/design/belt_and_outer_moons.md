@@ -132,7 +132,7 @@ Each depth is a **claim**: a different rock, further out. Seeded by (farm seed, 
 - **Deeper means farther:** a longer tether run, fewer handholds, richer finds. Depth 1 is the outpost's own rock; depth 6 is reached on a long coast.
 - **Built from hand-made pieces** (crater, ridge, wreck, ore seam) stitched by the seed (`zones.md` §3.2).
 - **A tether station** every third depth replaces the lift [ASSUMPTION]; repairing it costs parts and credits (`zones.md` §3.3), through the existing repair command.
-- **Hard gate:** depths 4 to 6 need lab level 78 [PLACEHOLDER] and the depth 3 station repaired.
+- **Hard gate:** depths 4 to 6 need lab level 54 [PLACEHOLDER] and the depth 3 station repaired.
 
 ### 4.4 Hazards (time, items, wear)
 
@@ -192,7 +192,7 @@ Quests are **repeatable** [ASSUMPTION]: "A claim for the board" (bring 3 metal s
 |---:|---|---|---|
 | 30 | Expedition permit | | exists |
 | 70 [PLACEHOLDER] | Belt hub (warning below 70) | permit, an open outbound window, the license | NEW |
-| 78 [PLACEHOLDER] | Belt depths 4 to 6 | depth 3 station repaired | NEW, hard gate |
+| 54 [PLACEHOLDER] | Belt depths 4 to 6 | depth 3 station repaired | NEW, hard gate |
 | 80 [PLACEHOLDER] | The tin-can farm catch | a first visit | NEW, soft |
 
 Warning wording at the terminal under level 70 [PLACEHOLDER]:
@@ -229,7 +229,7 @@ Seeded like every other depth. Radiation **falls with depth** (ice shields), so 
 - **Depths 2 to 6** [PLACEHOLDER] go down through the shell: lower dose each step, steady cold, slick ice, deep-ice finds (cores, sealed cavities, salts).
 - **Depth 6 is the lowest:** a sealed window onto ocean water (a view, **not a swim**). No dose, longest climb back.
 - **Why the inversion:** a high dose for a short rich surface run, or a safe slow dig below. Both are fair [ASSUMPTION].
-- **A lift** every third depth, as everywhere. Depths 5 and 6 need lab level 94 [PLACEHOLDER] and the depth 3 lift repaired.
+- **A lift** every third depth, as everywhere. Depths 5 and 6 need lab level 63 [PLACEHOLDER] and the depth 3 lift repaired.
 
 ### 5.4 Hazards (time, items, wear): radiation, cold and the long trip home
 
@@ -286,7 +286,7 @@ The sketch says "a prestige tarantula" and "a prestige standard" and nothing mor
 | Lab level | Opens | Also needs | Status |
 |---:|---|---|---|
 | 85 [PLACEHOLDER] | Outer Moons hub (warning below 85) | permit, an open outbound window, the license | NEW |
-| 94 [PLACEHOLDER] | Depths 5 to 6 | depth 3 lift repaired | NEW, hard gate |
+| 63 [PLACEHOLDER] | Depths 5 to 6 | depth 3 lift repaired | NEW, hard gate |
 | 95 [PLACEHOLDER] | The prestige finds | a first visit | NEW, soft |
 
 Warning wording under 85 [PLACEHOLDER]:
@@ -378,7 +378,7 @@ These numbers are **placeholders**. The final numbers are set when Ryan answers 
 6. **Slice 52: belt hazards and gear.** The debris cycle with host-decided wear, floating items (`drop_item`, `fetch_floater`), suit clip, anchor line and the shielded bag (`buy_zone_gear`; the Belt shop sells it, §4.2, so it lands here rather than in 58), the tether station through `repair_lift`. **Save:** `floaters_today`, gear in the loadout. **PROTOCOL:** +1. **Tests:** floaters survive a mid-day save and reload and clear at 06:00; quest items and gauge blocks never float; the host, not the guest, applies a debris knock; a shielded player takes none.
 7. **Slice 53: belt calibration twist.** The inertial balance, the weighing job, the quest. **Save and co-op:** whatever a new instrument needs [RISK: not traced]; settle it first. **Tests:** the balance drifts like any instrument; the scale reads near zero here.
 8. **Slice 54: tin-can farm.** The sealed can, `catch_belt_spider`, the belt species row, the habitat link. **Save:** `belt_spider_day`, the `enclosure_origins` check extended. **PROTOCOL:** +1. **Tests:** a second catch the same day is refused, also after a reload and from a second player; the validator rejects a bad origin.
-9. **Slice 55: belt deep.** Depths 4 to 6, the long coast, the hard gate. **Save:** repair flag. **PROTOCOL:** none. **Tests:** the gate refuses under level 78 or without the station.
+9. **Slice 55: belt deep.** Depths 4 to 6, the long coast, the hard gate. **Save:** repair flag. **PROTOCOL:** none. **Tests:** the gate refuses under level 54 or without the station.
 10. **Slice 56: Outer Moons hub.** `moon_hub.tscn`, shelter, camp, board, the terminal row. **Save:** `camps_open`, first visit. **PROTOCOL:** none. **Tests:** as slice 49, plus the shelter reads zero dose.
 11. **Slice 57: dose and wear rules (pure).** `dose_state`, the depth rate table, the fold, the shelter reset, wear from the fold. No scene. **Save:** `dose_state`. **PROTOCOL:** +1. **Tests:** a walk across depths gives the same dose however the folds are split; save round-trip; the validator rejects a bad pair; late join sends dose.
 12. **Slice 58: moon depths.** `MoonDepth` (seeded), host-run `take_moon_find`, dose and cold in the depths, cleats, heater (the shielded bag already exists from slice 52). **Save:** `moon_finds_taken`. **PROTOCOL:** +1. **Tests:** the host rejects an out-of-zone and a duplicate find; a spent suit stops finds; the shielded bag lowers wear.
