@@ -12,6 +12,8 @@ func _farm(body: Callable) -> String:
 		var saved: Dictionary = SaveGame.snapshot()
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 9.0)
 		GameState.new_farm()
+		# Always the same farm: on some there is no room right beside a spot, or hardly ever a river heap.
+		GameState.set_world_seed(384)
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 9.0)
 		ShownFirst.begin(GameState)
 		var out: Variant = await body.call()
@@ -348,7 +350,6 @@ func test_a_day_that_has_not_come_yet_is_mended() -> String:
 
 func test_river_heaps_and_missing_mugs_are_out() -> String:
 	return await _farm(func() -> String:
-		GameState.set_world_seed(384)  # A few farms have a river heap on only 1 day in 30.
 		var now: Dictionary = ShownFirst.entry(GameState).duplicate(true)
 		for game: String in ShownFirst.COUNTED:
 			now.known[game] = 1
