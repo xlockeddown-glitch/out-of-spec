@@ -450,11 +450,12 @@ static func _friend_writes(farm: Node, side: String) -> void:
 
 
 static func _open(farm: Node, who: String) -> Dictionary:
-	var mine: String = side_of(farm, who)
-	if mine == "" and is_fresh(farm) and SIDES.all(func(side: String) -> bool: return holder(farm, side) == ""):
+	if side_of(farm, who) != "":  # Asked twice. They are there already, so nothing changes.
+		return _reply(farm, who, true, "")
+	if is_fresh(farm) and SIDES.all(func(side: String) -> bool: return holder(farm, side) == ""):
 		_set_moving(farm)  # Whoever is there first turns it up to the first point.
 	for side: String in SIDES:
-		if side == mine or mine == "" and holder(farm, side) == "":
+		if holder(farm, side) == "":
 			_seat(farm, side, who)
 			_changed(farm)
 			return _reply(farm, who, true, "")

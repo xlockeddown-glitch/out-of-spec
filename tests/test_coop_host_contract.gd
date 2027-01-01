@@ -850,7 +850,9 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			HouseCall.start(farm, "river_intake", 0)
 			var stand: Vector2 = HouseCall.spot(HouseCall.row("river_intake"))
 			near = Vector3(stand.x, 0.0, stand.y)
-			if action == &"house_call_write":
+			if action == &"house_call_step":
+				args = ["open", HouseCall.seen_of(farm)]
+			else:
 				commands.walkers.stand(GUEST, near, 0)
 				var opened: Dictionary = farm.house_call_step("open", HouseCall.seen_of(farm), GUEST)
 				if not opened.ok:
