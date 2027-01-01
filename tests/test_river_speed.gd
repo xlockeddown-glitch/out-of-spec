@@ -75,7 +75,7 @@ func test_the_boat_stays_on_the_water() -> String:
 			return "The river is %.1f m wide at %d m." % [at.z * 2.0, m]
 		if WestRiver.on_bridge(Vector2(at.x, at.y)) or Q.flow(m).length() < 0.99:
 			return "Something lies across the river at %d m." % m
-	for spot: Vector2 in [Q.LANDING, Q.STAND]:
+	for spot: Vector2 in [Q.LANDING, Q.STAND, Q.BOARD]:
 		if WestRiver.depth_m(spot) > 0.0:
 			return "%s is in the water." % spot
 		for other: Vector2 in [Bottles.BANK, DownstreamCase.RILL_AT]:
