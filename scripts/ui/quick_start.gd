@@ -105,6 +105,8 @@ func _refresh() -> void:
 	if sleep in ["", Controls.SHORT_MENU]:
 		sleep = menu + ", then " + EndDayPage.TITLE
 	_lines[5].text = "Sleep to save. Press %s." % sleep
+	if FarmCommands.guest:
+		_lines[5].text = "To go to bed, press %s. The day ends when everyone is in bed. The farm is saved on the host's computer." % sleep
 	_lines[6].text = "Not sure what to do next? Open the menu with %s and choose %s" % [menu, ActionsMenuUI.WHAT_NOW_LABEL]
 	_close.text = "Close  [%s]" % Controls.prompt(&"ui_cancel")
 

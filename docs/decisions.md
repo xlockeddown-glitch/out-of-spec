@@ -4261,20 +4261,21 @@ All 18 quiet milestones now have rewards. The host uses the acting player's step
 - The first failed audit costs no trust. `warning_audit_points` in `data/economy.json` goes from -5 to 0 [PLACEHOLDER]. It stays a one-time warning with no fine, and it is still not a clean audit. Later audits are as before.
 - In the dome, a tool that has never been calibrated on this farm says it arrived out of date and that this is normal. A tool that goes overdue later keeps the OUT OF TOLERANCE line.
 
+## 2026-12-31 - A guest's own first days (slice 1071)
+
+- The host writes down the farm day when a new guest first joins. It goes in `action_counts` under `joined_farm`, which is saved and sent already, because `SAVED_LATER` may not grow. As with `today:lay_substrate`, its "count" is a day.
+- `FirstDays.is_new(farm, player)` answers whether a player is in their first days: the farm is that young, or they came as a guest in the last four days. Help for a person asks it. Storms, audits, prices and quests keep to the farm's day.
+- A guest the farm already knew has no day written down, so they count as an old hand. A new name on an old farm counts as new.
+- On the phone's NEXT line, an opening quest only leads a new guest on the farm while its step can be done right now. This goes for a guest who joins on days 1 to 4 too. The Long Recal leads them unless its next step is a wait. Its steps that earn credits or levels still lead. When neither leads, the line names their first idea.
+- A new guest's phone rings at most twice at wake-up on their first three mornings here, as on a new farm. The ideas that wait for day 5 wait for them too. The late rows of the actions menu keep to the farm: they ask what the farm has done, and two players on one farm should find the same menu.
+- On a farm they have not been to, a new guest gets one sheet about what is shared and what is their own. It waits until they are on foot, nothing is open and no key is down. Each PC remembers which farms have shown it.
+
 ## 2026-12-31 - Late rows wait until they are close (slice 1071)
 
 On the first morning the actions menu listed 21 rows a new player can't use yet, such as the Loom and the wheel service. Such a row now shows once the farm is near it, has an open quest for it or has used it before, whichever player did that. `scripts/systems/within_reach.gd` has the rules and `data/within_reach.json` the numbers, all placeholders.
 
 - **Only the showing changes.** Keys and controller buttons work as before, and the rows keep their order.
 - **A new menu row that only matters later** goes into `WithinReach.GROUPS`. `tests/test_within_reach.gd` then asks for a way that brings it out.
-
-## 2026-12-31 - A guest's own first days (slice 1071)
-
-- The host writes down the farm day when a new guest first joins. It goes in `action_counts` under `joined_farm`, which is saved and sent already, because `SAVED_LATER` may not grow. As with `today:lay_substrate`, its "count" is a day.
-- `FirstDays.is_new(farm, player)` answers whether a player is in their first days: the farm is that young, or they came as a guest in the last four days. Help for a person asks it. Storms, audits, prices and quests keep to the farm's day.
-- A guest the farm already knew has no day written down, so they count as an old hand. A new name on an old farm counts as new.
-- On the phone's NEXT line, an opening quest or the Long Recal only leads a new guest on the farm while its step can be done right now. Otherwise the line names their first idea.
-- On a farm they have not been to, a new guest gets one sheet about what is shared and what is their own. It waits until they are on foot, nothing is open and no key is down. Each PC remembers which farms have shown it.
 
 ## 2027-01-01 - A late press never counts for the next question (slice 1160)
 
