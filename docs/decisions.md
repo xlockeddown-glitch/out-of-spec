@@ -4276,3 +4276,12 @@ Eight lab levels from 19 to 37 opened nothing. Each now brings one new customer 
 - **Three of them need a Tier 2 standard.** One is a voltmeter for the multi-source calibrator and two are torque wrenches for the torque standard. Before this, a Tier 2 standard opened no job. Torque is a new work area, so a lab has to give it a space.
 - **The multi-source calibrator is for electrical jobs only.** The temperature jobs on the board are thermometers that need heat at the probe, and the calibrator can't give that.
 - **A new customer has a sure place on the board** at that lab level and the next one, until the lab has done the job once. This counts only on days when the lab could take the job, so a missing standard never blocks a place.
+
+## 2027-01-01 - The quests of lab 12 and lab 20 take turns (slice 1146)
+
+Lab level 12 used to open up to four quests on one morning, and level 20 three. Now at most two new ones come a morning, as in the first weeks.
+
+- **Five quests wait in the morning queue** (`"queue": true` in `data/quests.json`): Old Props, Something Knocks Back, Going Up, Bring a Poncho and Someone Stays Down. None of them has a last day.
+- **The others at those levels come at once, as before**: Paperwork from Orbit at 12, and Greenhouse Four and the shuttle exam at 20.
+- **The next quest of a line never waits in the queue.** Floor by Floor still comes the morning after Going Up is done.
+- A farm with five or more quests open gets one from the queue every three days, as the queue always did. A farm that already has these quests keeps them.

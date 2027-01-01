@@ -163,8 +163,20 @@ static func _before_fan(farm: Node) -> void:
 	farm.pucker_state = {"mark": "q5", "day": 1}
 
 
+## The quests in front of `id` in the morning queue are done, so its turn comes within days.
+static func _turn_of(farm: Node, id: String) -> void:
+	for quest: Dictionary in QuestEngine.quests():
+		if quest["id"] == id:
+			return
+		# One that waits for another quest can't come here at all.
+		if QuestQueue.is_queued(quest) and not quest.get("gates", {}).has("quest_done") \
+				and quest.get("offer", {}).get("when", "always") in ["always", "day_at_least"]:
+			_done(farm, quest["id"])
+
+
 static func _before_poncho(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(15)
+	_turn_of(farm, "bring_a_poncho")
 
 
 static func _before_blink(farm: Node) -> void:
@@ -205,6 +217,7 @@ static func _before_dark(farm: Node) -> void:
 
 static func _before_going_up(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(12)
+	_turn_of(farm, ElevatorQuests.QUEST_ID)
 
 
 static func _before_floor(farm: Node) -> void:
@@ -216,6 +229,7 @@ static func _before_floor(farm: Node) -> void:
 
 static func _before_someone(farm: Node) -> void:
 	farm.lab_xp = farm.xp_for_level(20)
+	_turn_of(farm, ElevatorBottom.QUEST_ID)
 	_done(farm, ElevatorQuests.QUEST_ID)
 	_done(farm, "floor_by_floor")
 	farm.elevator_state = ElevatorCase.clean()
