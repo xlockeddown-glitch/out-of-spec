@@ -255,7 +255,7 @@ func test_a_guest_does_it_all_and_the_host_checks() -> String:
 
 # --- In the town ---------------------------------------------------------------------
 
-## The town with the quest offered and the player at Lintel, who has already said hello.
+## The town with the quest offered and the player at Lintel, who has not said hello yet.
 func _in_town(dim: Vector2i, body: Callable) -> String:
 	var held := SaveGame.snapshot()
 	var yard := Yard.new()
@@ -269,13 +269,16 @@ func _in_town(dim: Vector2i, body: Callable) -> String:
 		GameState.quest_state.erase(ID)
 		Offers._before_bricks(GameState)
 		GameState.side_quests()
-		GameSettings.meet(GameState.local_player_id, "hairbreadth:lintel")
+		var config: ConfigFile = GameSettings._config()
+		var met: Array = config.get_value("met", GameState.local_player_id, [])
+		config.set_value("met", GameState.local_player_id, met.filter(func(person: String) -> bool: return person != "hairbreadth:lintel"))
 		var town: WalkAreaScene = yard._scene(H.ID, H.CELLS.lintel)
 		_stand(GameState, HOST)
 		await keys._physics()
 		var wrong: String = await body.call(town)
 		town.free()
 		CoopWalkers.forget()
+		config.set_value("met", GameState.local_player_id, met)
 		return wrong)
 	root.size = kept[0]
 	root.content_scale_size = kept[1]
@@ -366,6 +369,38 @@ func _by_hand(town: WalkAreaScene, mode: String, pick: String) -> String:
 		return "The end: %s '%s'." % [why, hint.hint]
 	await _use(town, "lintel")
 	return "" if keys._page(town) == null and _says(town, Q.line("after_" + pick)) else "Lintel said '%s'." % town._hint.text
+
+
+## A second group can be laid, by this player or another one, while the first group is still coming down.
+func test_laying_again_before_the_bricks_are_down() -> String:
+	return await _in_town(SIZES[0], func(town: WalkAreaScene) -> String:
+		var bench: BrickRow = town._root.find_child("BrickRow", true, false)
+		for found: int in [1, 3, 7]:
+			GameState.side_state[ID].merge({"stage": "predicted", "found": found}, true)
+			GameState.side_changed.emit()
+		if bench._bricks[14].visible:
+			return "The new bricks did not come down one after the other."
+		await town.get_tree().create_timer(1.2).timeout
+		for n: int in 15:
+			if not bench._bricks[n].visible or not bench._bricks[n].position.is_equal_approx(BrickRow.place(n)):
+				return "Brick %d is missing." % n
+		return "" if bench._bricks.size() == 15 else "%d bricks." % bench._bricks.size())
+
+
+## A damaged save can say that the quest is over without saying how. It loads, and nothing is blank.
+func test_an_ending_without_a_choice() -> String:
+	return _on_farm(func(farm: Node) -> String:
+		var stuck := _go(farm, ROUTE.size())
+		if stuck != "":
+			return stuck
+		var save: Dictionary = Offers.new()._saved(farm)
+		save.side_state[ID].pick = ""
+		var loaded: String = farm.farm_from_dict(save)
+		var row: Dictionary = farm.side_state[ID]
+		if loaded != "" or row.stage != "kept":
+			return "It did not load: %s %s" % [loaded, row]
+		var said: Array = [Q.says(farm), Q.card(row).lines[0], Q.sign_text(Q.kept_pick(row))]
+		return "" if said == [Q.line("after_mixed"), Q.line("end_mixed"), Q.sign_text("mixed")] else str(said))
 
 
 ## Every brick in the row touches the next one, and the needle and the dots show the same length.

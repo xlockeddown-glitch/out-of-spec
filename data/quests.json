@@ -2866,7 +2866,7 @@
         {"id": "kept", "text": "Tell Lintel how much space to leave for each row.",
           "check": "side_stage", "quest": "twenty_bricks", "is": ["kept"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The new drawing for my long wall is ready. Thank you for measuring all those bricks with me!"}
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Now I know how to plan my long wall. Thank you for measuring all those bricks with me!"}
     },
     {
       "id": "mind_the_net", "kind": "story", "giver": "zaza", "title": "Mind the Net", "scope": "farm",

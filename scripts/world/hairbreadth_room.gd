@@ -82,10 +82,11 @@ static func build(scene: WalkAreaScene) -> void:
 
 
 func _talk(who: String) -> void:
-	if GameSettings.meet(GameState.local_player_id, "hairbreadth:" + who):
-		_scene._toast(BrickTower.hello(who))
-		return
+	var first: bool = GameSettings.meet(GameState.local_player_id, "hairbreadth:" + who)
 	if who == "lintel" and BrickRowQuest.says(GameState) == "" and BrickRowQuest.open(_scene, true):
+		return  # She asks for help right away, even on the first talk.
+	if first:
+		_scene._toast(BrickTower.hello(who))
 		return
 	if who == "lintel" and not _reminded and BrickRowQuest.says(GameState) != "":
 		_reminded = true

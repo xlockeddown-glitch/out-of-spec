@@ -77,7 +77,7 @@ func _show(moving: bool) -> void:
 	var want := Q.lying(page)
 	var dots := Q.dots(page)
 	if _end == null and page.stage == "kept":
-		_dress(page.pick)
+		_dress(Q.kept_pick(page))
 	if want == _shown and dots == _dots and _needle.has_meta("set"):
 		return
 	_needle.set_meta("set", true)
@@ -85,6 +85,7 @@ func _show(moving: bool) -> void:
 		_moving.kill()
 	for n: int in _bricks.size():
 		_bricks[n].position = place(n)
+		_bricks[n].visible = true  # It may still have been waiting its turn.
 	var kept: int = _shown.size() if want.size() >= _shown.size() and want.slice(0, _shown.size()) == _shown else 0
 	while _bricks.size() > kept:
 		_bricks.pop_back().free()

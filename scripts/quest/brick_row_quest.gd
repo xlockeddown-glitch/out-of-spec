@@ -153,7 +153,7 @@ static func row_line(row: int) -> String:
 static func says(farm: Node) -> String:
 	var row: Dictionary = farm.side_state[ID]
 	if row.stage == "kept":
-		return line("after_" + row.pick)
+		return line("after_" + kept_pick(row))
 	return line("way") if row.stage != "" and row.stage != "likely" else ""
 
 
@@ -177,6 +177,11 @@ func stages() -> Array[String]:
 
 func picks(stage: String) -> Array[String]:
 	return PICKS if stage in ["likely", "kept"] else ([] as Array[String])
+
+
+## What Lintel builds with. A damaged save can say that the quest is over without saying how: then it's the usual row.
+static func kept_pick(row: Dictionary) -> String:
+	return row.pick if row.pick in PICKS else PICKS[0]
 
 
 static func offered(farm: Node) -> bool:
@@ -307,7 +312,7 @@ static func card(row: Dictionary, with_lintel: bool = true) -> Dictionary:
 				for pick: String in PICKS:
 					page.choices[pick] = line(pick)
 		"kept":
-			page.lines = [line("end_" + row.pick)] if with_lintel else [line("sorted")]
+			page.lines = [line("end_" + kept_pick(row))] if with_lintel else [line("sorted")]
 	page.cost = page.has("unit") or page.get("action") == &"side_answer"
 	if page.cost and row.found & HINT:
 		page.notice = hint(row.stage, row.value)
@@ -323,7 +328,7 @@ static func _worst(page: Dictionary, row: Dictionary) -> void:
 		for mm: float in [most_mm(), give_mm(), usual_mm()]:
 			page.choices[mm] = line("about", {"mm": SP811.number(mm, 1)})
 		return
-	page.lines = [line("dots" if row.found & ALL else "worst")]
+	page.lines = [line("dots" if row.found & ALL else "lay_rows")]
 	page.action = &"side_read"
 	for nth: int in 2:
 		if not row.found & (1 << nth):
