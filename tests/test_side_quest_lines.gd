@@ -29,6 +29,7 @@ const ALSO: Dictionary[String, String] = {
 	"the_tank_that_wasnt_leaking": "ui/groundfall_ui camp_tank",
 	"the_soup_is_never_hot": "quiet_house_room",
 	"wendells_ruler": "b_shift_room quest/frostline_clock_quest quest/bridge_case",
+	"mind_the_net": "circus_tank circus_tank_room main_farm",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -72,6 +73,7 @@ const BUILT: Dictionary[String, Array] = {
 		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
 	"wendells_ruler": [["end_%s", "choose", ["ten", "hang", "give"]], ["%s", "card", ["ten", "hang", "give"]],
 		["question_%s", "card", ["looked", "counted", "sum"]]],
+	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 
 

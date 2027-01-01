@@ -8,6 +8,10 @@ var _ground: Ground = Ground.new()
 
 
 func test_original_six_for_sixty_days() -> String:
+	return await preload("res://tests/helpers/before_circus.gd").run(_original_six_for_sixty_days_before_circus)
+
+
+func _original_six_for_sixty_days_before_circus() -> String:
 	# Slice 707, including slot ids, kinds, order and coordinates. Slice 765 moved only the finds
 	# that lay on the two house lots, and the few that those then took the place of.
 	# Batch 66 (footpaths, the turned bay and its job board, the moved Badlands sign) closed some spots and opened a few;

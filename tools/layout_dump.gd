@@ -46,6 +46,7 @@ func _run() -> void:
 		"BURROW_END": ["res://scripts/quest/burrow_case.gd", "CENTER"],
 		"CUPBOARD_CRACK": ["res://scripts/world/cupboard_crack.gd", "CENTER"],
 		"UMBRA_CAMP": ["res://scripts/world/umbra_camp.gd", "CENTER"],
+		"CIRCUS_TANK": ["res://scripts/world/circus_front.gd", "CENTER"],
 		"LANDING_SLAB": ["res://scripts/world/landing_dressing.gd", "SLAB_AT"],
 		"SHUTTLE_TERMINAL": ["res://scripts/world/shuttle.gd", "TERMINAL_AT"],
 		"NOTICE_BOARD": ["res://scripts/world/notice_board.gd", "FARM_POSITION"]}

@@ -47,7 +47,7 @@ static func settle(gs: Node) -> int:
 	if way_taken > 0 and gs.is_inside_tree():
 		gs.post_phone(TRUCK_PHONE_TEXT)
 	return taken + moved + pucker + pump_taken + pump_moved + _settle_camp(gs) + _settle_b_shift(gs) \
-		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + way_taken + off_lots + _settle_counter(gs)
+		+ _settle_quiet_house(gs) + _settle_quill_ship(gs) + _settle_zero_stone(gs) + _settle_burrow_end(gs) + _settle_umbra_camp(gs) + _settle_crack(gs) + _settle_snow_bank(gs) + _settle_circus(gs) + way_taken + off_lots + _settle_counter(gs)
 
 
 ## Whether a hole on a cell is one to fill for the coffee truck: on its way and not an ore pocket's.
@@ -123,6 +123,22 @@ static func _settle_snow_bank(gs: Node) -> int:
 		if gs.is_inside_tree():
 			gs.post_phone(WhiteWalk.line("phone"))
 	return taken + _rovers_off(gs, SnowBank.plan(), SnowBank.FRONT) + _move_pockets(gs, mine)
+
+
+## The circus tank (slice 1030) stands on ground that was free before.
+static func _settle_circus(gs: Node) -> int:
+	var mine: Callable = CircusFront.on_footprint
+	var built: int = _take_up_structures(gs, mine) + _take_up_stone(gs, mine, false)
+	var filled: int = _fill_holes(gs, mine)
+	if built + filled > 0:
+		gs._lift_to_ground()
+	var moved: int = _rovers_off(gs, CircusFront.plan(), CircusFront.FRONT)
+	if gs.is_inside_tree():
+		if built > 0:
+			gs.post_phone(CircusTank.line("cleared"))
+		if moved > 0:
+			gs.post_phone(CircusTank.line("moved"))
+	return built + filled + moved + _move_pockets(gs, mine)
 
 
 ## The diner's counter (slice 833) is solid, and stands where a save from before it can have ore,

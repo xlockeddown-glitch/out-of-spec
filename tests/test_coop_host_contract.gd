@@ -401,7 +401,7 @@ const ROWS: Array[Dictionary] = [
 		&"knob_read": [0], &"knob_log": [0], &"knob_predict": [0.0], &"knob_label": [0.0],
 	}},
 	{"site": "away", "checks": ["place"], "args": [], "actions": [
-		&"echo_enter", &"cupboard_enter", &"white_walk_enter", &"nought_enter",
+		&"echo_enter", &"cupboard_enter", &"white_walk_enter", &"nought_enter", &"circus_enter",
 		&"echo_tea", &"echo_home",
 	]},
 	{"site": "away", "checks": ["place"], "actions": {
@@ -1580,6 +1580,9 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 		&"nought_enter":
 			farm.side_state[PatchQuests.ID].stage = "open"
 			_stand_at(commands, fixture, PatchQuests.HATCH_AT)
+		&"circus_enter":
+			farm.lab_xp = 100000000
+			_stand_at(commands, fixture, CircusFront.FRONT)
 		&"burrow_step":
 			farm.burrow_end_state.stage = "open"
 			_stand_at(commands, fixture, BurrowCase.HATCH_AT)

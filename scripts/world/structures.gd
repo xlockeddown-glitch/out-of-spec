@@ -366,7 +366,7 @@ static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictio
 	if StonePieces.cell_range_m(cell, _typed(dug)) > STEEP_M:
 		return "Too steep to build."
 	if Lots.cells().has(cell):
-		return Lots.KEEP
+		return Lots.keep_text(cell)
 	if int(dug.get(cell, 0)) > 0:
 		return "Fill it in first."
 	if pieces.has(cell):
