@@ -492,7 +492,7 @@ func _use_winch() -> void:
 		return
 	_put_away()
 	if FifteenSwingsQuest.next_cut(_lantern_row()) != 0:
-		_then = _hold.bind(RopeCutWatch.new(), false)
+		_then = _hold_cutter
 	elif _gus().stage == "cut":
 		_then = _hold_gus
 	elif row.stage in StandUpQuest.LOOSE:
@@ -597,6 +597,10 @@ func _hold_watch(rope: bool = false) -> void:
 
 
 ## `high` shows the winch's wheel as well.
+func _hold_cutter() -> void:
+	_hold(RopeCutWatch.new(), false)
+
+
 func _hold(new_watch: SwingWatch, high: bool) -> void:
 	watch = new_watch
 	watch.room = self
