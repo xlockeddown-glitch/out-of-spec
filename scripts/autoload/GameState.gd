@@ -7118,6 +7118,30 @@ func lab_gates_opened_text(after: int, upto: int) -> String:
 	return "; ".join(parts)
 
 
+## The next lab level that opens something, for the phone's lab card: "Next at the lab: the deep
+## Colony Mine at level 24. 620 XP to go. A clean audit gives 250 XP." "" once nothing is left.
+## A row says what it opens in `next`, which for a secret is "something new". A row without it only
+## takes a warning away. At most two things are named.
+func lab_next_text() -> String:
+	var next: int = 0
+	var things: Array[String] = []
+	var now: int = lab_level()
+	for row: Dictionary in DataManager.get_records(SKILLS_TABLE, "lab_gates"):
+		var level: int = int(row.get("level", 0))
+		if not row.has("next") or not row.get("built", true) or level <= now or (next > 0 and level > next) or str(row["id"]) in lab_gates_kept:
+			continue
+		if level != next:
+			next = level
+			things.clear()
+		if not str(row["next"]) in things:
+			things.append(str(row["next"]))
+	if things.is_empty():
+		return ""
+	var named: String = things[0] if things.size() == 1 else "%s and %s" % [things[0], things[1]] if things.size() == 2 else "%s, %s and more" % [things[0], things[1]]
+	return "Next at the lab: %s at level %s. %s XP to go. A clean audit gives %s XP." % [named, SP811.integer(next),
+		SP811.integer(xp_for_level(next) - lab_xp), SP811.integer(roundi(_lab_source_xp("lab_clean_audit") * lab_xp_scale()))]
+
+
 ## The customers who come to the job board from level `after` + 1 to `upto`, one sentence each, with a
 ## space in front: " New customer for the job board: Lin, with a soil probe.". "" if none, or if the
 ## lab can't have their jobs yet.
@@ -7129,7 +7153,8 @@ func lab_jobs_opened_text(after: int, upto: int) -> String:
 			continue
 		text += " New customer for the job board: %s, with %s." % [template.get("customer", "?"), template.get("item", "?")]
 		if int(template.get("min_tier", 0)) >= 2:
-			text += " It needs your own %s standard, Tier %s or better." % [template.get("discipline", "?"), SP811.integer(int(template["min_tier"]))]
+			text += " It needs your own %s standard, Tier %s or better.%s" % [template.get("discipline", "?"),
+				SP811.integer(int(template["min_tier"])), _standard_hint(template) if job_standards(template).is_empty() else ""]
 	return text
 
 
@@ -7392,6 +7417,12 @@ func lab_effects_text() -> String:
 ## For the phone's row: "level 2".
 func lab_phone_text() -> String:
 	return "level %s" % SP811.integer(lab_level())
+
+
+## For the phone's lab card: the level, and under it what the next one opens.
+func lab_card_text() -> String:
+	var next: String = lab_next_text()
+	return lab_phone_text() + ("" if next == "" else "\n" + next)
 
 
 ## A save from before the lab level (section 9, step 3). The lab is credited for
@@ -19123,8 +19154,8 @@ func job_accept_problem(job: Dictionary) -> String:
 		return area_problem
 	if job_standards(job).is_empty():
 		var tier: int = int(job.get("min_tier", 0))
-		return "Needs your own %s standard%s." % [job.get("discipline", "?"),
-			" (Tier %s or better)" % SP811.integer(tier) if tier > 0 else ""]
+		return "Needs your own %s standard%s.%s" % [job.get("discipline", "?"),
+			" (Tier %s or better)" % SP811.integer(tier) if tier > 0 else "", _standard_hint(job)]
 	var standard: String = job_bench_standard(job)
 	if standard == "":
 		return job_bench_problem(job)
@@ -19133,6 +19164,12 @@ func job_accept_problem(job: Dictionary) -> String:
 	if not chain.get("traceable", false):
 		return "Needs a traceable %s standard: %s." % [job.get("discipline", "?"), chain.get("text", "?")]
 	return ""
+
+
+## Where to find the standard for `job` if nobody sells it, with a space in front, or "".
+func _standard_hint(job: Dictionary) -> String:
+	var hint: String = str(DataManager.get_value(ECONOMY_TABLE, "jobs/standard_hints/" + str(job.get("discipline", "")), ""))
+	return "" if hint == "" else " " + hint
 
 
 ## Takes offer `index` off the board. Returns "" or why it can't be taken.
@@ -19482,6 +19519,32 @@ func _new_customer_job(eligible: Array[Dictionary]) -> Dictionary:
 	return {}
 
 
+## `count` of `jobs`, from number `start` on and around again.
+func _jobs_in_turn(jobs: Array[Dictionary], start: int, count: int) -> Array[Dictionary]:
+	var picked: Array[Dictionary] = []
+	for i: int in count:
+		picked.append(jobs[posmod(start + i, jobs.size())].duplicate(true))
+	return picked
+
+
+## The day's `count` offers out of `eligible`. In the largest lab one offer in `accredited_one_in` is an
+## Accredited job, and those take turns among themselves. They have the places after the first, so a new
+## customer's first place and a recovery job's last one are still free.
+func _offers_of_the_day(eligible: Array[Dictionary], day: int, count: int) -> Array[Dictionary]:
+	if lab_size < lab_sizes().size() - 1:
+		return _jobs_in_turn(eligible, day * count, count)
+	var is_tight: Callable = func(job: Dictionary) -> bool: return job_gate_id(str(job.get("min_band", ""))) == "accredited_jobs"
+	var tight: Array[Dictionary] = eligible.filter(is_tight)
+	var rest: Array[Dictionary] = eligible.filter(func(job: Dictionary) -> bool: return not is_tight.call(job))
+	var one_in: float = maxf(_jobs_number("accredited_one_in", 3.0), 1.0)
+	var before: int = floori(day * count / one_in)
+	var places: int = clampi(floori((day + 1) * count / one_in) - before, count - rest.size(), tight.size())
+	var offers: Array[Dictionary] = _jobs_in_turn(rest, day * count - before, count - places)
+	for job: Dictionary in _jobs_in_turn(tight, before, places):
+		offers.insert(mini(1, offers.size()), job)
+	return offers
+
+
 ## Replaces today's offers with jobs the lab's band allows, rotating through
 ## them by day, skipping any already accepted.
 func refresh_job_board(day: int) -> void:
@@ -19505,9 +19568,7 @@ func refresh_job_board(day: int) -> void:
 			eligible.append(template)
 	var count: int = mini(job_board_size(), eligible.size())
 	if count > 0:
-		var start: int = posmod(day * count, eligible.size())
-		for i: int in count:
-			job_board.append(eligible[(start + i) % eligible.size()].duplicate(true))
+		job_board.append_array(_offers_of_the_day(eligible, day, count))
 		var newcomer: Dictionary = _new_customer_job(eligible)
 		var is_newcomer: Callable = func(job: Dictionary) -> bool: return job.id == newcomer.get("id", "")
 		var was_there: bool = job_board.any(is_newcomer)

@@ -414,8 +414,7 @@ func _set_hint(base: String, with_skip: bool) -> void:
 func _show_hint() -> void:
 	var text: String = _hint_base
 	if _hint_skip:
-		var cancel_key: String = Controls.short_prompt(&"ui_cancel")
-		text += "\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(skip_hint() % cancel_key, practice, cancel_key), helper_name, practice)
+		text += "\n" + MinigameHelper.with_hint(MinigameScore.practice_hint(skip_hint(), practice), helper_name, practice)
 	if _hint_label.text != text:
 		_hint_label.text = text
 
