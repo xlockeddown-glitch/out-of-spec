@@ -765,13 +765,16 @@ func _row_in_view(row: Control) -> bool:
 	if not scrolls and not PhoneZoom.is_small():
 		return true
 	var window: Rect2 = _page_scroll.get_global_rect() if scrolls else get_viewport_rect()
+	var box: Rect2 = row.get_global_rect()
+	# Measured before the window is cut off at the edge of the screen, or half a row would do.
+	var needed: float = minf(box.size.y, window.size.y)
 	if PhoneZoom.is_small():
+		needed = minf(needed, get_viewport_rect().size.y - PhoneZoom.EDGE * 2.0)
 		window = window.intersection(get_viewport_rect())
 		if not window.has_area():
 			return false
-	var box: Rect2 = row.get_global_rect()
 	var seen: float = minf(box.end.y, window.end.y) - maxf(box.position.y, window.position.y)
-	return seen >= minf(box.size.y, window.size.y) - 2.0
+	return seen >= needed - 2.0
 
 
 func _focus_row(scroll: ScrollContainer, row: Control) -> void:

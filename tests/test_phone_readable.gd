@@ -312,6 +312,19 @@ func test_a_row_of_the_phone_is_shown_before_it_acts() -> String:
 				return "no quest row is below the edge of the screen, so nothing is tested"
 			if hud._row_in_view(low):
 				return "a row below the edge of the screen counts as in view"
+			# A long one that fills all of the page the screen shows, with its end below the edge.
+			var own: Vector2 = low.custom_minimum_size
+			low.custom_minimum_size.y = hud._page_scroll.size.y
+			await _frames(4)
+			hud._page_scroll.scroll_vertical += int((low.global_position.y - hud._page_scroll.global_position.y) / hud._page_scroll.get_global_transform().get_scale().y)
+			await _frames(2)
+			var long: Rect2 = low.get_global_rect()
+			if absf(long.position.y - hud._page_scroll.get_global_rect().position.y) > 4.0 or long.end.y < screen.end.y + 40.0:
+				return "the long row is at %s, so nothing is tested" % long
+			if hud._row_in_view(low):
+				return "a long row with its end off the screen counts as in view"
+			low.custom_minimum_size = own
+			await _frames(4)
 			await hud._focus_row(hud._page_scroll, low)
 			await _frames(4)
 			if not hud._row_in_view(low) or not screen.encloses(low.get_global_rect()):
