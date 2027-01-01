@@ -294,9 +294,9 @@ func test_the_steps_in_order() -> String:
 		_set_error(farm, GameState.THERMOMETER_ID, 0.0)
 		if _start(farm) != "" or farm.pairing_state["stage"] != Pairing.COURTING or Pairing.progress_text(farm) != "Mating, 6 hours left":
 			return "They court first: %s, '%s'." % [farm.pairing_state["stage"], Pairing.progress_text(farm)]
-		var steps: Array = [[0.2, Pairing.COURTING, "Mating, 2 h left", "on loan from another keeper"], [0.1, Pairing.GRAVID, "Laying in 2.7 d", "on his way home"],
-			[2.6, Pairing.GRAVID, "Laying in 0.1 d", ""], [0.2, Pairing.SAC, "Hatching in 1.9 d", "has laid"], [0.8, Pairing.SAC, "Hatching in 1.1 d", ""],
-			[0.2, Pairing.SAC, "Hatching in 0.9 d", "They have legs now"]]
+		var steps: Array = [[0.2, Pairing.COURTING, "Mating, 2 hours left", "on loan from another keeper"], [0.1, Pairing.GRAVID, "Laying in 2.7 days", "on his way home"],
+			[2.6, Pairing.GRAVID, "Laying in 0.1 days", ""], [0.2, Pairing.SAC, "Hatching in 1.9 days", "has laid"], [0.8, Pairing.SAC, "Hatching in 1.1 days", ""],
+			[0.2, Pairing.SAC, "Hatching in 0.9 days", "They have legs now"]]
 		for step: Array in steps:
 			_pass(farm, step[0])
 			if farm.pairing_state["stage"] != step[1] or Pairing.progress_text(farm) != step[2] or (step[3] != "" and not _said(farm, step[3])):

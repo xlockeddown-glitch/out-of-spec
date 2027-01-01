@@ -52,7 +52,7 @@ func _begin_when_ready(farm: GameStateScript, mother: String) -> String:
 		if why == "":
 			return ""
 		var words: PackedStringArray = why.split(" ")
-		var days: float = words[-2].to_float() if words.size() > 1 and words[-1] == "d." else 0.0
+		var days: float = words[-2].to_float() if words.size() > 1 and words[-1] == "days." else 0.0
 		if days <= 0.0:
 			return "The panel should say how long to wait: %s" % why
 		if why.contains("molt"):

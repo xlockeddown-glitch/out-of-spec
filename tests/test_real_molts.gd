@@ -257,7 +257,7 @@ func test_nobody_pairs_one_that_is_about_to_molt_or_just_has() -> String:
 	return _with_farm(func(farm: GameStateScript) -> String:
 		var pair: RefCounted = Paired.new()
 		# Day 21, a quarter past the morning. Days since her molt, words, and the days it says are left.
-		for row: Array in [[8.0, "about to molt", "2.8 d."], [Molts.length(CURLY) - 0.05, "is molting", "1.8 d."], [0.5, "just molted", "0.8 d."], [1.1, "just molted", "0.8 d."]]:
+		for row: Array in [[8.0, "about to molt", "2.8 days."], [Molts.length(CURLY) - 0.05, "is molting", "1.8 days."], [0.5, "just molted", "0.8 days."], [1.1, "just molted", "0.8 days."]]:
 			_put(farm, CURLY, row[0])
 			var no: String = pair._start(farm)
 			if not no.contains(row[1]) or not no.ends_with(row[2]) or farm.pairing_state["stage"] != "":

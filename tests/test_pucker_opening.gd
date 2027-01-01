@@ -532,7 +532,7 @@ func test_the_four_stories_and_their_still_pictures() -> String:
 									return "Wrong motion at reduced effects %s." % still
 								if picture.captions.clock.text != ("4:12" if still else "2:06"):
 									return "Wrong stopwatch on the turn."
-						if cue == "sign" and picture.captions.clock.text != "4 min 12 s":
+						if cue == "sign" and picture.captions.clock.text != "4:12":
 							return "Wrong finish time."
 					var story := " ".join(lines)
 					var place := "Pickle Cove" if home == "cove" else "The Drip"

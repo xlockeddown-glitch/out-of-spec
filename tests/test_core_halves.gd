@@ -308,11 +308,11 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	farm.walkers_node.out.erase(who)
 	if farm._core_answers[who].get("xp") != xp:
 		return "The receipt did not carry the paid XP."
-	var again: Dictionary = _ask(guest, &"core_finish", args)
-	if again.get("got", {}).get("xp", {}).get("earthworks") != xp:
+	var replay: Dictionary = _ask(guest, &"core_finish", args)
+	if replay.get("got", {}).get("xp", {}).get("earthworks") != xp:
 		return "The repeated answer did not say what was paid."
-	again.erase("got")
-	if again != farm._core_answers[who] or farm.skill_xp("earthworks", who) != xp:
+	replay.erase("got")
+	if replay != farm._core_answers[who] or farm.skill_xp("earthworks", who) != xp:
 		return "Lost receipt after leaving the scene."
 	if not farm.core_finish(host.ticket, 0).ok or farm.skill_xp("earthworks", ME) != xp:
 		return "Each player needs their own go."

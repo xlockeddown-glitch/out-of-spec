@@ -227,7 +227,7 @@ func test_the_words_name_the_probe_and_how_long() -> String:
 		farm.certainty_state.stickers[PROBE] = DAY
 		var under: String = farm.crop_status_text(CELL)
 		farm.certainty_state = {}
-		return "" if under.contains("Soil probe: overdue 6 d, under a green sticker") else "It reads: %s" % under)
+		return "" if under.contains("Soil probe: overdue 6 days, under a green sticker") else "It reads: %s" % under)
 
 
 func test_the_pot_takes_the_square_one_first() -> String:
