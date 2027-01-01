@@ -81,7 +81,7 @@ func test_each_answer_has_its_window_and_its_hint() -> String:
 			before.step += 1
 			if farm.quiet_state != before:
 				return "A wrong answer changes nothing else: %s" % farm.quiet_state
-		if not str(farm.quiet_answer("alarm", 5000).line).contains("It can’t say that number."):
+		if not str(farm.quiet_answer("alarm", 5000).line).contains("can’t show a number that high"):
 			return "Hush should say why 5000 can't ring."
 		# Both ends of every window are right.
 		for case: Array in [["dead", 190], ["dead", 210], ["most", 4750], ["most", 5250], ["alarm", 3900], ["alarm", 4000]]:

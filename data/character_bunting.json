@@ -13,13 +13,13 @@
       "price_scale": 1.0,
       "lines": [
         "I like a birthday with so many candles the safety officer gets an invitation!",
-        "WELCOME TO HULLABALOO! Population: eleven and a goat! Prosperity: pending!",
+        "WELCOME TO HULLABALOO! We have eleven people and a goat! We're expecting more any minute!",
         "WELCOME TO HULLABALOO! Please keep your hands inside the brochure at all times!",
         "I'm not shouting! This is my indoor voice! My outdoor voice was confiscated!"
       ],
       "friend_lines": [
         "MY FAVORITE VISITOR! I say that to all four of them, but you I say it louder!",
-        "I painted your name on the big sign! The sign fell over! It fell over PROUDLY!",
+        "I painted your name on the big sign! Then the sign fell over! You can still read it if you lie down!",
         "Sit down, sit down! That crate is a throne! It says ORANGES, but it means THRONE!"
       ]
     },
@@ -50,9 +50,9 @@
         "Eleven people is plenty for a town! I count them twice, and then it's twenty-two!"
       ],
       "friend_lines": [
-        "Between you and me, and that crater, and the goat! I worry nobody will come! And then YOU come!",
-        "It's a small place! I say it big so that it hears me!",
-        "Stay a while! The quiet is louder when you leave!"
+        "Between you and me and the goat, I worry that nobody will come! And then YOU come!",
+        "It's a small place! I shout so that people think it's a big one!",
+        "Stay a while! It gets so quiet when you leave that I can hear the goat chewing!"
       ]
     }
   },
@@ -112,7 +112,7 @@
       "replies": {
         "beaming": "THRIVING! The fruit stall sold a fruit! There was very nearly a queue!",
         "bursting": "It has NEVER been better! I've been here since the beginning, and it's still the beginning!",
-        "hushed": "Resting! A town this size needs its sleep, or it's just some houses!"
+        "hushed": "Resting! Nine people are asleep, and the rest of us are being VERY quiet!"
       },
       "moods": [],
       "min_friendship": 0
@@ -156,7 +156,7 @@
       },
       "neutral": "HOT FOOD! From a VISITOR! I'll eat it slowly, so that the others can watch!",
       "disliked": {
-        "thin_air_broth": "Broth! It's very! It's ever so! No, I can't do it, it's a WHISPER in a bowl! Thank you!"
+        "thin_air_broth": "Broth! It's very... it's ever so... No, I can't taste a THING! It's a WHISPER in a bowl! Thank you!"
       }
     },
     "replies": {
@@ -168,7 +168,7 @@
   "friend_at": 20,
   "after": [
     {"quest": "twelve_hundred_tall", "lines": [
-      "OUR TOWER HAS A UNIT! You found it! We had it all along! We kept it under the shadow!",
+      "OUR TOWER HAS A UNIT! You found it! We had it all along! It was lying where the shadow falls!",
       "RIDE THE ZIP LINE! Admire the sign you fixed! Admire it on the way up!"
     ]}
   ],
@@ -176,7 +176,7 @@
     "gift_liked": "I've told everyone about your present! TWICE! They've started leaving when I come in!",
     "gift_disliked": "I think about that present! I think about it with my WHOLE heart, and a glass of water!",
     "quest_done": "YOU! You said you would, and you DID! I've been shouting about it ever since!",
-    "quest_declined": "No is fine! No is a short word, and I had room for it!",
+    "quest_declined": "That's fine! You can say no! You said it so politely that I hardly heard it!",
     "quest_ignored": "That old job? I'll announce it again! I'll announce it LOUDER!"
   },
   "quests": []
