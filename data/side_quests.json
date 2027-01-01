@@ -1388,6 +1388,7 @@
       "walk_lamp": "Walk to the roof window to see these rows in daylight.",
       "walk_day": "Walk to Noor's lamp to see these rows by its light.",
       "check": "Check the rows",
+      "friend_moved": "Your friend just moved a hat. Look again, then check.",
       "hat": "Hat {n}",
       "mixed_lamp": "Hats {a} and {b} are in the same row, but their specks look different by the lamp.",
       "mixed_day": "Hats {a} and {b} are in the same row, but their specks look different in daylight.",

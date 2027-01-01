@@ -49,7 +49,14 @@ func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 	banner = _mesh(wall, paper)
 	poster = town._words("", Vector3(0, 4.04, 0.4), 39, T.CREAM, wall, 5.24)
 	wall.add_child(photos)
-	green_sign = town._words("", Vector3(0, 4.65, 0.33), 25, T.PLUM, wall)
+	green_sign = town._words("", Vector3(0, 6.0, 0.14), 39, T.CREAM, wall)
+	# Its own board on two posts above the row of hats, in the poster's colors. It hides with the words.
+	var sign := MoonKit.new(T.GROUND)
+	sign.box(Vector3(0, 0, -0.16), Vector3(5.96, 0.78, 0.12), T.MUSTARD)
+	sign.box(Vector3(0, 0, -0.09), Vector3(5.8, 0.62, 0.1), T.MAGENTA)
+	for side: float in [-2.84, 2.84]:
+		sign.box(Vector3(side, -0.75, -0.16), Vector3(0.14, 0.8, 0.14), T.PLUM)
+	OccluderFade.convert_mesh(_mesh(green_sign, sign).mesh)
 	for i: int in HATS.size():
 		var frame := _photo(i)
 		frame.name = HATS[i]

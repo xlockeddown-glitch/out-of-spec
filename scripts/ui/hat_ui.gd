@@ -13,6 +13,8 @@ var _hats: Array[Button] = []
 ## Rows this player has picked that the host hasn't confirmed: {hat: row}.
 var _moves: Dictionary[int, int] = {}
 var _own := 0.0
+## A check that waits for this player's own moves to reach the host, or null.
+var _check: Variant = null
 
 
 static func show_page(scene: Node, in_light: String) -> void:
@@ -100,6 +102,7 @@ func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	if _shown != [row.stage, row.pick]:
 		_moves.clear()
+		_check = null
 		_own = row.value
 		if not _shown.is_empty():
 			_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
@@ -184,6 +187,7 @@ func _next_row(hat: int) -> void:
 	var row := _seen()
 	var to: int = (Q.row_of(row.value, hat) + 1) % Q.rows_in(row.stage)
 	_say("")
+	_check = null  # The rows changed after the press: this player checks again.
 	if row.stage == "given":
 		_own = Q.moved(_own, hat, to)
 	else:
@@ -213,8 +217,14 @@ func _process(_delta: float) -> void:
 	if hat >= 0 and view.lit != hat:
 		view.lit = hat
 		view.queue_redraw()
-	if not _busy and not _moves.is_empty():
+	if _busy:
+		return
+	if not _moves.is_empty():
 		_tell(_moves.keys()[0])
+	elif _check != null:
+		var arg: Variant = _check
+		_check = null
+		_send(&"side_answer", arg)
 
 
 func _tell(hat: int) -> void:
@@ -229,6 +239,7 @@ func _tell(hat: int) -> void:
 		_moves.erase(hat)
 	if not (reply is Dictionary and reply.ok):
 		_moves.clear()
+		_check = null
 		_say(WellUI.said_by(reply))
 	_refresh()
 
@@ -236,11 +247,19 @@ func _tell(hat: int) -> void:
 # --- The buttons -----------------------------------------------------------------
 
 func _press(action: StringName, arg: Variant) -> void:
-	if _busy or Time.get_ticks_msec() < _hold_until or is_queued_for_deletion():
+	if Time.get_ticks_msec() < _hold_until or is_queued_for_deletion():
 		return
 	if arg is float:
-		arg = Q.check_arg(_seen().value)
-		_moves.clear()
+		arg = Q.check_arg(_seen().value)  # The rows as they are on the screen at the press.
+		if not _moves.is_empty():
+			_check = arg
+			return
+	_send(action, arg)
+
+
+func _send(action: StringName, arg: Variant) -> void:
+	if _busy:
+		return
 	_busy = true
 	_say("")
 	var reply: Variant = await FarmCommands.request(action, [quest, arg])

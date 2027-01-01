@@ -198,6 +198,9 @@ func place_problem(farm: Node, who: String, at_stage: String, act: String, arg: 
 	var seen := _checked(row, arg)
 	if seen < 0:
 		return no
+	# A page sends its own moves before its check, so with company a difference is a friend's move.
+	if seen != row.value and farm.players_present().size() > 1:
+		return line("friend_moved")
 	# The same try again gets the same words for free.
 	return hint(row) if row.found & SLIP and seen == row.value else ""
 

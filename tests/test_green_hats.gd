@@ -54,6 +54,8 @@ func _reach(farm: Node, who: String, to: String) -> String:
 		if ["", "lamp", "day", "both", "sorted"].find(farm.side_state[ID].stage) >= ["", "lamp", "day", "both", "sorted"].find(press[0]):
 			continue  # Done on an earlier call.
 		_stand(farm, who, press[3])
+		if press[1] == &"side_answer":
+			farm.side_state[ID].value = Q.CHECK - press[2]  # With company, a check is of the rows as they lie.
 		var reply: Dictionary = farm.callv(press[1], [ID, press[2]])
 		if not reply.ok or farm.side_state[ID].stage != press[0]:
 			return "Stopped before %s: %s, %s" % [press[0], reply, farm.side_state[ID]]
@@ -251,6 +253,8 @@ func test_a_guest_plays_all_of_it() -> String:
 				[&"side_choose", "lamp", "given", "lamp"]]:
 			var args := [ID, task[1]]
 			_stand(farm, who, task[3])
+			if task[0] == &"side_answer" and Q._move(farm.side_state[ID], task[1]).x < 0:
+				farm.side_state[ID].value = Q.CHECK - task[1]
 			var before: Dictionary = farm.side_state[ID].duplicate()
 			for away: String in ["home", "transit", "camp"]:
 				if away == "home":
@@ -295,7 +299,41 @@ func test_one_at_the_lamp_and_one_at_the_window() -> String:
 		var value: float = farm.side_state[ID].value
 		if Q.row_of(value, 1) != 2 or Q.row_of(value, 3) != 2:
 			return "One move undid the other: %s" % farm.side_state[ID]
+		farm.side_state[ID].value = Q.CHECK - _right("both")
 		return "" if net._ask(guest, &"side_answer", [ID, _right("both")]).ok else "The guest can't check the rows.")
+
+
+func test_a_check_of_rows_a_friend_has_just_moved_is_free() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		var who: String = net._id(guest)
+		var why := _reach(farm, farm.local_player_id, "both")
+		_stand(farm, farm.local_player_id, "lamp")
+		_stand(farm, who, "day")
+		farm.side_state[ID].value = Q.CHECK - _right("both")
+		net._host_sync.send_farm()
+		if why != "" or not net._both(func() -> bool: return guest.commands.state.side_state[ID] == farm.side_state[ID]):
+			return "The guest never saw the sorted rows. " + why
+		var seen: float = guest.commands.state.side_state[ID].value
+		if not farm.side_answer(ID, Q.MOVE - (Q.row_of(seen, 0) + 1) % 3).ok:
+			return "The host couldn't move a hat."
+		var row: Dictionary = farm.side_state[ID].duplicate()
+		var clock: float = GameClock.elapsed_days
+		var reply: Variant = net._ask(guest, &"side_answer", [ID, Q.check_arg(seen)])
+		if not reply is Dictionary or reply.ok or reply.line != Q.line("friend_moved"):
+			return "The old rows got %s." % [reply]
+		if farm.side_state[ID] != row or GameClock.elapsed_days != clock:
+			return "The friend's move was undone or an hour charged: %s" % farm.side_state[ID]
+		return "" if net._both(func() -> bool: return guest.commands.state.side_state[ID] == row) else "The guest's rows stayed old.")
+
+
+func test_a_check_goes_after_this_players_own_moves() -> String:
+	return await _on_page(_row("lamp"), "lamp", func() -> String:
+		_page._next_row(1)
+		_page._next_row(3)
+		var rows: float = _page._seen().value
+		_page._press(&"side_answer", Q.CHECK)
+		await hands._frames(10)
+		return "" if _sent.size() == 3 and _sent[2] == Q.check_arg(rows) else "Sent %s." % [_sent])
 
 
 # --- The place -------------------------------------------------------------------
