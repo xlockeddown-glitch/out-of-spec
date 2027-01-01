@@ -89,7 +89,6 @@ signal dials_changed
 signal socks_changed
 signal sticks_changed  # B Shift (slice 420)
 signal certainty_changed  # Certainty Plus, the stickers (story acts, slice 11)
-signal lab_visits_changed  # A small lab asked the pair to look it over (LabVisits, slice 1200)
 signal quiet_changed  # The Quiet House (slice 422)
 signal barrel_changed  # First Barrel (slice 385)
 signal larder_changed  # the Larder state (crate, calibrations) changed (slice 62)
@@ -1145,8 +1144,15 @@ var vote_choice: String:
 		return VoteCase.ending_of(self)
 ## Certainty Plus (CertaintyCase): empty until the company calls. Nothing in it is a secret.
 var certainty_state: Dictionary = {}
-## The labs that ask for a visit (LabVisits): empty until the morning after the master audit.
-var lab_visits: Dictionary = {}
+## The labs that ask for a visit (LabVisits): empty until the morning after the master audit. Saved and synced in gem_state.
+var lab_visits: Dictionary:
+	get:
+		return gem_state.get(LabVisits.KEY, {})
+	set(value):
+		if value.is_empty():
+			gem_state.erase(LabVisits.KEY)
+		else:
+			gem_state[LabVisits.KEY] = value
 var certainty_stage: String:
 	get:
 		return CertaintyCase.stage_of(self)
@@ -2650,7 +2656,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 	"recal_state",
 	"transfer_state",
 	"credential_state", "credential_secret",
-	"certainty_state", "lab_visits",
+	"certainty_state",
 	"downstream_state", "pucker_state", "elevator_state", "burrow_end_state", "maybe_state", "maybe_invited", "maybe_ending", "claim_state", "claim_secret", "survey_state", "survey_secret", "second_state", "second_secret", "breakfast_stage", "well_state", "well_secret", "barrel_state", "barrel_secret", "marmalade_state", "marmalade_secret", "door_state", "door_secret", "river_state", "river_secret", "groundfall_state", "old_std_state", "old_std_secret", "sticks_state",
 	"quiet_state",
 	"side_state",
@@ -2682,7 +2688,7 @@ const NOT_SAVED: Array[String] = [
 	"house_call_still_at",
 	"bunting_caller", "bunting_welcome_seen",
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
-	"gnat_jars", "kite_air", "station_projects", "project_hold", "seesaw", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
+	"gnat_jars", "kite_air", "station_projects", "lab_visits", "project_hold", "seesaw", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
 	"ring_stage", "bridge_stage", "bridge_choice", "vote_stage", "vote_choice",
 	"short_stage",
 	"chet_stage", "hut_stage", "hut_holder",
@@ -3205,8 +3211,9 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 		return CoffeeOrders.book_problem(data["coffee_book"])
 	if data.has("certainty_state") and CertaintyCase.problem(data["certainty_state"]) != "":
 		return CertaintyCase.problem(data["certainty_state"])
-	if data.has("lab_visits") and LabVisits.problem(data["lab_visits"]) != "":
-		return LabVisits.problem(data["lab_visits"])
+	var visits_problem := LabVisits.problem(data.get("gem_state", {}).get(LabVisits.KEY, {}))
+	if visits_problem != "":
+		return "'gem_state' lab visits %s" % visits_problem
 	if ChetErrands.trip_problem(data) != "":
 		return ChetErrands.trip_problem(data)
 	if data.has("door_secret") and DoorGrease.secret_problem(data["door_secret"]) != "":
@@ -4026,7 +4033,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	groundfall_changed.emit()
 	sticks_changed.emit()
 	certainty_changed.emit()
-	lab_visits_changed.emit()
+	gem_pouch_changed.emit()
 	quiet_changed.emit()
 	# No *_quests() here: each offers its quest at once, ahead of the queue (QuestEngine.update
 	# with only_offer), so a close and reopen offered them hours early. A load's own look,

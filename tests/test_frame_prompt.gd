@@ -437,6 +437,8 @@ func test_a_press_after_a_step_in_the_same_frame_asks_again() -> String:
 		_stand(_flat(HOST_ROVER) + Vector2(2.0, 0.0))
 		await _settle()
 		farm.set_process(false)
+		# The first note about a spot of the day near here has the line until it is read.
+		farm.set(&"_inspect_left", 0.0)
 		farm.call(&"_process", 0.01)
 		if farm.get(&"_kept_target").get("action") != &"get_out_in":
 			return "The farm line should keep the tractor's answer, got %s (%s, %s)." % [farm.get(&"_kept_target"), farm.get(&"_verb_prompt").text, farm.get(&"_walkers").hint()]

@@ -400,7 +400,7 @@ func test_a_visit_over_midnight_shows_the_day_of_the_visit() -> String:
 			await _hit(root, "take_left", "keyboard")
 			var day: int = GameState.lab_visits.open.day
 			GameClock.elapsed_days += 1.0
-			GameState.lab_visits_changed.emit()
+			GameState.gem_pouch_changed.emit()
 			await _hit(root, "unit_0", "keyboard")
 			await _check("1unit")
 			if day != GameClock.get_day_index() - 1 or _page._today.text != "This visit is for Day %s" % SP811.integer(day):

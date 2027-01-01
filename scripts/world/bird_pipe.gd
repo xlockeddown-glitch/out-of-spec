@@ -35,7 +35,7 @@ var _blades: MeshInstance3D
 var _lever: MeshInstance3D
 var _tin: Node3D
 var _drop: MeshInstance3D
-var _note: Label3D
+var _note: MeshInstance3D
 var _tag: Label3D
 var _audio := AudioStreamPlayer.new()
 var _turn := SPIN
@@ -191,8 +191,12 @@ func _build_tin() -> void:
 		k.ball(Vector3(0.1, 0.11, 0.1), BShiftProps.CREAM, Vector3(0, 0.55, 0)))
 	_drop = RoundKit.node(_tin, "Drop", "bird_drop", func(k: RoundKit) -> void:
 		k.ball(Vector3(0.09, 0.12, 0.09), BShiftProps.BLUE), Vector3(0, DROP_Y, 0))
-	_note = _letter("\u266a", Vector3(0.1, 0.95, 0), 0.006, BShiftRoom.YELLOW, _tin)
-	_note.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	# A modelled music note, because the game's fonts have no sign for one. It faces the camera.
+	_note = RoundKit.node(_tin, "Note", "bird_note", func(k: RoundKit) -> void:
+		k.ball(Vector3(0.13, 0.1, 0.07), BShiftRoom.YELLOW, Vector3(-0.05, -0.11, 0), Vector3(0, 0, 20))
+		k.rod(Vector3(0.005, -0.1, 0), Vector3(0.005, 0.14, 0), 0.014, BShiftRoom.YELLOW, 8)
+		k.tube([Vector3(0.005, 0.14, 0), Vector3(0.06, 0.08, 0), Vector3(0.1, 0.05, 0), Vector3(0.09, -0.01, 0)] as Array[Vector3], 0.02, BShiftRoom.YELLOW, 8), Vector3(0.1, 0.95, 0))
+	_note.rotation_degrees = Vector3(-35, 45, 0)
 	_tag = _letter("", Vector3(0, -0.13, 0) + TO_CAMERA * 0.36, 0.003, BShiftRoom.CREAM, _tin)
 	_tag.outline_size = 14
 	_tag.outline_modulate = BShiftRoom.INK

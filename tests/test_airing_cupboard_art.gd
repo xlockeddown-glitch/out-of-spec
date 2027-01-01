@@ -53,7 +53,8 @@ func _visit(scene: WalkAreaScene) -> String:
 	if room.find_children("*", "CollisionShape3D", true, false).size() != (4 if cupboard else 0):
 		return "The room solids changed."
 	var boxes: Array[AABB] = _clicks(scene)
-	if boxes.size() != (8 if cupboard else 12):
+	# In B Shift two of these are the switch and the pipe of the bird in the wall. They are closed until Juniper asks.
+	if boxes.size() != (8 if cupboard else 14):
 		return "Missing or extra click boxes in " + scene.area.id
 	_other_positions(scene.area, boxes)
 	var names: Dictionary[String, String] = CUPBOARD if cupboard else SHIFT
@@ -214,6 +215,9 @@ func _signs(scene: WalkAreaScene, room: Node3D, parts: Array[MeshInstance3D], bi
 			return "Missing locker names."
 		for key: String in ["wall", "wall_small", "juniper", "relief", "urn", "boots", "boots"]:
 			expected.append(SticksCase.line("sign_" + key))
+		# The numbers on the pipe of the bird in the wall. The pipe is always there.
+		for place: int in BirdWallQuest.PLACES:
+			expected.append(str(place + 1))
 		if birthday:
 			expected.append(DeepLockers.line("shift"))
 			expected.append(DeepLockers.line("birthdays"))

@@ -241,7 +241,7 @@ func test_an_old_save_is_asked_the_next_morning() -> String:
 		pass_audit(farm, 3)
 		farm.master_audit.passed_day = -1
 		var data: Dictionary = farm.farm_to_dict()
-		data.erase("lab_visits")
+		data.gem_state.erase(LabVisits.KEY)
 		var problem: String = farm.farm_from_dict(data)
 		if problem != "" or not farm.lab_visits.is_empty():
 			return "A save from before must load with no visits: %s" % problem
@@ -363,6 +363,10 @@ func test_an_open_visit_survives_a_save_and_a_bad_one_is_turned_away() -> String
 			bad.call(raw)
 			if LabVisits.problem(raw) == "":
 				return "This must not load: %s" % raw
+			var damaged: Dictionary = farm.farm_to_dict()
+			damaged.gem_state[LabVisits.KEY] = raw
+			if farm.farm_from_dict(damaged) == "":
+				return "A save with this must not load: %s" % raw
 		var far: Dictionary = farm.lab_visits.duplicate(true)
 		far.last = { "place": far.open.place, "n": 1, "day": far.next, "marks": ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"], "pair": "none", "paid": 240, "xp": 0 }
 		if LabVisits.problem(far) != "":

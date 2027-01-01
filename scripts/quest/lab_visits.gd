@@ -10,13 +10,15 @@ extends RefCounted
 ## all be seen in the room. The instruments are only pictures. None is ever one of farm.sensors,
 ## and nothing here reads or writes one.
 ##
-## One saved dictionary on the farm, `lab_visits`:
+## One saved dictionary on the farm, `lab_visits`, kept and synced inside gem_state because SAVED_LATER
+## may not grow:
 ##   next  the day the next lab asks    n     how many have asked so far    seen  the labs that have
 ##   open  {} or { place, n, day, hold, marks, pair, signed, rev }
 ##   last  {} or { place, n, day, marks, pair, paid, xp }, for reading the answer again
 ## Numbers and lines: data/lab_visits.json.
 
 const TABLE: StringName = &"lab_visits"
+const KEY: String = "@lab_visits"
 const XP_SOURCE: String = "lab_visit"
 const UNITS: int = 8
 const HALF: int = 4
@@ -110,7 +112,7 @@ static func dawn(farm: Node, day: int) -> void:
 	farm.post_phone(("%s: %s" % [row.phone_name, row.phone_again if row.id in state.seen else row.phone_first]).format({ "pay": SP811.integer(int(num("PAY_CR"))) }))
 	if row.id not in state.seen:
 		state.seen.append(row.id)
-	farm.lab_visits_changed.emit()
+	farm.gem_pouch_changed.emit()
 
 
 ## The labs take turns. The world seed says which one starts.
@@ -425,7 +427,7 @@ static func do_step(farm: Node, who: String, job: String, visit: int, unit: int,
 		return _reply(false, line("changed"))
 	if who not in open.signed:
 		open.signed.append(who)
-		farm.lab_visits_changed.emit()
+		farm.gem_pouch_changed.emit()
 	var waiting: bool = _holders(farm, open, row).any(func(id: String) -> bool: return id not in open.signed)
 	if waiting:
 		return _reply(true, line("signed_wait"))
@@ -438,7 +440,7 @@ static func do_step(farm: Node, who: String, job: String, visit: int, unit: int,
 static func _rewritten(farm: Node, open: Dictionary) -> void:
 	open.rev += 1
 	open.signed.clear()
-	farm.lab_visits_changed.emit()
+	farm.gem_pouch_changed.emit()
 
 
 static func _take(farm: Node, open: Dictionary, who: String, row: Dictionary, side: String) -> Dictionary:
@@ -454,7 +456,7 @@ static func _take(farm: Node, open: Dictionary, who: String, row: Dictionary, si
 	open.hold[side] = who
 	if open.day == 0:
 		open.day = GameClock.get_day_index()
-	farm.lab_visits_changed.emit()
+	farm.gem_pouch_changed.emit()
 	return _reply(true, line("taken"))
 
 
@@ -479,7 +481,7 @@ static func _leave(farm: Node, open: Dictionary, who: String) -> Dictionary:
 	if not still.is_empty() and still.all(func(id: String) -> bool: return id in open.signed):
 		_settle(farm, open, still[0])
 		return _reply(true, line("left"), true)
-	farm.lab_visits_changed.emit()
+	farm.gem_pouch_changed.emit()
 	return _reply(true, line("left"))
 
 
@@ -494,7 +496,7 @@ static func _settle(farm: Node, open: Dictionary, who: String) -> void:
 	farm.add_credits(paid)
 	farm._award_lab_xp(XP_SOURCE, who, share)
 	state.last = { "place": open.place, "n": open.n, "day": open.day, "marks": open.marks, "pair": open.pair, "paid": paid, "xp": farm.lab_xp - xp }
-	farm.lab_visits_changed.emit()
+	farm.gem_pouch_changed.emit()
 
 
 # --- The save ----------------------------------------------------------------------------------
@@ -513,7 +515,7 @@ static func _pair_ok(raw: Variant, done: bool) -> bool:
 
 ## "" when a saved `lab_visits` can be used.
 static func problem(raw: Variant) -> String:
-	const BAD: String = "'lab_visits' is not valid."
+	const BAD: String = "are not valid."
 	if not raw is Dictionary:
 		return BAD
 	if raw.is_empty():

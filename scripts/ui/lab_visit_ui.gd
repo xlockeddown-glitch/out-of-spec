@@ -108,7 +108,7 @@ func _ready() -> void:
 			if absf(Pads.axis_value(pad, axis)) >= DialUI.STICK_REST:
 				_held[axis] = int(signf(Pads.axis_value(pad, axis)))
 	get_viewport().size_changed.connect(_lay_out)
-	GameState.lab_visits_changed.connect(_changed)
+	GameState.gem_pouch_changed.connect(_changed)
 	GameState.farm_loaded.connect(close)
 	CoopSession.lost.connect(close)
 	_catch_up()

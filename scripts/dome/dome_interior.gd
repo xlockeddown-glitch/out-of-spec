@@ -12,8 +12,8 @@ static func default_hint() -> String:
 
 
 const TOAST_SECONDS: float = 3.0
-## High on the wall, clear of the door and of the old hygrometer panel, which stays on the wall after its quest.
-const SETS_SHELF := Vector3(-1.7, 3.75, -3.55)
+## Right of the plan board, above the certificate sign. All six guest tanks hang clear of it, and so do the lamps.
+const SETS_SHELF := Vector3(5.3, 2.78, -3.2)
 ## Long messages (dispatches, audit lines) stay up longer.
 const TOAST_SECONDS_PER_CHAR: float = 0.04
 
@@ -384,7 +384,6 @@ func _ready() -> void:
 	var sets := SetsShelf.new()
 	sets.name = "SetsShelf"
 	sets.position = SETS_SHELF
-	sets.scale = Vector3.ONE * 1.25
 	sets.inspected.connect(_toast)
 	add_child(sets)
 	($CertificateWall as CertificateWall).inspected.connect(_toast)
