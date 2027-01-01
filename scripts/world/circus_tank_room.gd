@@ -73,6 +73,8 @@ var _since: Dictionary[String, float] = {}
 var _rope_m: float = 0.0
 ## Where the test bag is in its swing, in radians. It goes on evenly while the rope gets shorter or longer.
 var _bag_turn: float = 0.0
+## When Bruno stopped swinging for somebody's watch because of the lanterns. He comes to rest, too.
+var _bruno_rests: float = -INF
 var _view_at: Vector3 = WATCH_AT
 var _view_height_m: float = WATCH_HEIGHT_M
 
@@ -252,6 +254,7 @@ func _forget() -> void:
 	_put_away()
 	_drop_view()
 	_since.clear()
+	_bruno_rests = -INF
 	for who: String in _swingers():
 		_since[who] = _time - WARM_S
 	_rope_m = _rope_set_m()
@@ -266,6 +269,7 @@ func _forget() -> void:
 	_lanterns_was = _seen_lanterns()
 	lanterns.still()
 	_hang_lanterns()
+	_join_lanterns()
 
 
 ## A new try, or the bag, is shown to everybody here. Whoever asked gets the page back afterwards.
@@ -376,6 +380,16 @@ func _lanterns_changed() -> void:
 func _let_lanterns_go() -> void:
 	var run: Vector2 = FifteenSwingsQuest.run_of(_lantern_row())
 	lanterns.go(run.x, run.y, _lantern_row().stage == "swing")
+
+
+## Whoever comes in while the lanterns swing sees them where they are by now, and can help with the rest.
+func _join_lanterns() -> void:
+	var now_s: float = FifteenSwingsQuest.under_way_s(_lantern_row()) - LanternRow.HELD_S
+	if now_s < INF:
+		_let_lanterns_go()
+		lanterns.time_s = now_s
+		# Since then Gus may have got signs, and the run would begin later now.
+		lanterns.begins_s = minf(lanterns.begins_s, now_s)
 
 
 ## Lets the three lanterns go at the pole.
@@ -662,7 +676,7 @@ func _drop_view() -> void:
 func _swingers() -> Array[String]:
 	if watch != null and watch.quest() == TenSwingsQuest.ID:
 		return TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
-	if _about_lanterns():
+	if _lanterns_only():
 		return []  # Everybody is looking at the lanterns.
 	if watch is GusWatch or (_about_gus() and _gus().stage in ["asked", "why", "choose", "beat"]):
 		return ["bruno"]
@@ -674,6 +688,11 @@ func _swingers() -> Array[String]:
 	if row.stage in ["rope", "rule", "dream", "told"] or (row.stage == "done" and watch is RopeWatch):
 		return ["bag"]
 	return TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
+
+
+## Whether nobody swings because of the lanterns. Whoever times the bag or Bruno goes on seeing them.
+func _lanterns_only() -> bool:
+	return watch is LanternWatch or (_about_lanterns() and not watch is RopeWatch and not watch is GusWatch)
 
 
 func _rope_set_m() -> float:
@@ -708,10 +727,15 @@ func _angles() -> Dictionary[String, float]:
 	for who: String in _since.keys():
 		if who not in now:
 			_since.erase(who)
+			if who == "bruno":
+				_bruno_rests = _time
 	for who: String in now:
 		if not _since.has(who):
 			_since[who] = _time
 		out[who] = deg_to_rad(TenSwingsQuest.tune().gentle_deg) * smoothstep(0.0, WARM_S, _time - _since[who]) * cos(_turn_of(who))
+	# Without any angle at all he would swing as in the act.
+	if _lanterns_only():
+		out["bruno"] = deg_to_rad(TenSwingsQuest.tune().gentle_deg) * (1.0 - smoothstep(0.0, WARM_S, _time - _bruno_rests)) * cos(_turn_of("bruno"))
 	return out
 
 

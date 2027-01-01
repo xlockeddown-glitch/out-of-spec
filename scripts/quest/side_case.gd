@@ -199,6 +199,7 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 			row = old.duplicate()
 			row.value = result.get("value", arg)
 			row.found = result.get("found", old.found)
+			row.wait_until = result.get("wait_until", old.wait_until)
 			if wrong:
 				row.found |= int(result.get("hint_bit", 0))
 			else:

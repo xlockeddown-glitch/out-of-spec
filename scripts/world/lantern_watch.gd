@@ -93,7 +93,7 @@ func press() -> void:
 ## With the mini-games off, one press is enough for all the signs that are missing.
 func _zaza_gives_them() -> void:
 	var needed: Array[float] = FifteenSwingsQuest.missing(_row())
-	if needed.size() == FifteenSwingsQuest.signs(_row()).size():
+	if needed.size() == FifteenSwingsQuest.signs(_row()).size() and not _row_of_lanterns().running():
 		await _tell(-FifteenSwingsQuest.LET_GO)  # So that today's signs begin anew, and everybody sees them swing.
 	for at: float in needed:
 		if not is_inside_tree() or is_queued_for_deletion() or _row().stage != _stage:
@@ -131,7 +131,7 @@ func tick(delta: float) -> void:
 ## What the others say on the way, and what happened to a sign that nobody gave.
 func _comment(was: float, now: float) -> void:
 	var t: Dictionary = FifteenSwingsQuest.tune()
-	for at: float in FifteenSwingsQuest.missing(_row()):
+	for at: float in FifteenSwingsQuest.not_given(_row()):
 		var over: float = at + t.sign_off_s + 0.2
 		if was < over and now >= over:
 			say(FifteenSwingsQuest.line("missed"))

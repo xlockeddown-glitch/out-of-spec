@@ -8,6 +8,8 @@ extends SideRules
 ##
 ## Numbers below zero are never answers. They are minus the seconds since the lanterns were let go,
 ## minus CUT, a thousand times the lantern and the rope's length in cm, or minus LET_GO. None costs time.
+## `wait_until` holds the day, with its fraction, when the lanterns' time was 0. Nobody waits for it: it is
+## there for whoever comes in while they swing.
 
 const ID := "fifteen_swings"
 const CUT: float = 100000.0
@@ -149,12 +151,18 @@ static func practiced_today(row: Dictionary) -> bool:
 	return row.stage == "done" and int(row.value) / BASE == _today() and bool(int(row.value) & PAID)
 
 
-## The first and the last sign that he still needs. He has none of them if he has them all.
-static func missing(row: Dictionary) -> Array[float]:
+## The signs that he doesn't have.
+static func not_given(row: Dictionary) -> Array[float]:
 	var out: Array[float] = []
 	for i: int in signs(row).size():
 		if not given(row) & (1 << i):
 			out.append(signs(row)[i])
+	return out
+
+
+## The signs that the next run is for. If he has them all, it is for all of them again.
+static func missing(row: Dictionary) -> Array[float]:
+	var out: Array[float] = not_given(row)
 	if out.is_empty():
 		out.assign(signs(row))
 	return out
@@ -168,6 +176,20 @@ static func run_of(row: Dictionary) -> Vector2:
 	var left: Array[float] = missing(row)
 	var fresh: bool = given(row) == 0 or left.size() == signs(row).size()
 	return Vector2(0.0 if fresh else maxf(left[0] - tune().lead_s, 0.0), left[-1] + tune().after_s)
+
+
+## The day when the lanterns' time is 0, if they are let go now.
+static func _day_of_zero(row: Dictionary) -> float:
+	return maxf(GameClock.elapsed_days - run_of(row).x / maxf(GameClock.seconds_per_day, 1.0), 0.0)
+
+
+## How far the lanterns' time is now, by the farm's clock, or INF while they hang still. The time in which
+## they are held before they are let go is in it.
+static func under_way_s(row: Dictionary) -> float:
+	if row.wait_until <= 0.0 or not (row.stage == "swing" or row.stage in SIGNING):
+		return INF
+	var out: float = (GameClock.elapsed_days - row.wait_until) * GameClock.seconds_per_day
+	return out if out < run_of(row).y else INF
 
 
 # --- The rules -------------------------------------------------------------------
@@ -193,7 +215,7 @@ func place_problem(farm: Node, who: String, at_stage: String, act: String, arg: 
 		var cm: int = int(-arg - CUT) % PAIR
 		var lantern: int = int(-arg - CUT) / PAIR
 		var whole: bool = -arg - CUT == cm + lantern * PAIR
-		return "" if at_stage == "cut" and whole and lantern == next_cut(row) and cm >= shortest_cm() and cm <= longest_cm() else no
+		return "" if at_stage == "cut" and whole and lantern > 0 and lantern == next_cut(row) and cm >= shortest_cm() and cm <= longest_cm() else no
 	if arg < 0.0:
 		return "" if at_stage in SIGNING else no
 	if at_stage not in ASKING or (at_stage == "why" and arg not in [RIGHT, 1.0, 2.0]):
@@ -218,6 +240,7 @@ func step(_farm: Node, row: Dictionary, action: String) -> Dictionary:
 		row.value = 0.0
 	row.stage = STEPS[row.stage][action]
 	row.found = 0
+	row.wait_until = _day_of_zero(row) if action == "play" else 0.0
 	return {"row": row, "line": card(row).lines[0]}
 
 
@@ -263,11 +286,12 @@ static func _let_go(row: Dictionary, out: Dictionary) -> void:
 	out.line = line("away")
 	if row.stage == "all":
 		out.value = float((int(row.value) + 1) % BASE)
-		return
-	var keeps: int = _this_day(row)
-	if given(row) == 3:
-		keeps -= 3 * TIMES
-	out.value = float(keeps - keeps % TIMES + (keeps + 1) % TIMES)
+	else:
+		var keeps: int = _this_day(row)
+		if given(row) == 3:
+			keeps -= 3 * TIMES
+		out.value = float(keeps - keeps % TIMES + (keeps + 1) % TIMES)
+	out.wait_until = _day_of_zero(row.merged({"value": out.value}, true))
 
 
 ## What is saved after the quest, without yesterday's signs. The count goes on, or nobody would see the

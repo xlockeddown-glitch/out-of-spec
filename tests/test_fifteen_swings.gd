@@ -160,7 +160,7 @@ func test_what_does_not_belong_is_refused() -> String:
 	return _with_quest(func(farm: Node, _w: Node) -> String:
 		for case: Array in [["cut", 0.0, "answer", -108280.0], ["cut", 0.0, "answer", -115049.0], ["cut", 0.0, "answer", -115801.0], ["cut", 0.0, "answer", -115161.5],
 				["cut", 161000.0, "answer", -115161.0], ["cut", 161000.0, "answer", -101200.0], ["cut", 161280.0, "answer", -108280.0], ["cut", 161000.0, "step", "play"],
-				["cut", 0.0, "answer", 4.14], ["cut", 0.0, "answer", -30.0], ["cut", 0.0, "answer", -300000.0], ["swing", 161280.0, "step", "talk"],
+				["cut", 161280.0, "answer", -100500.0], ["cut", 0.0, "answer", -100500.0], ["cut", 0.0, "answer", 4.14], ["cut", 0.0, "answer", -30.0], ["cut", 0.0, "answer", -300000.0], ["swing", 161280.0, "step", "talk"],
 				["swing", 161381.0, "step", "open"], ["swing", 161280.0, "answer", -115161.0], ["asked", 0.0, "answer", -30.0], ["asked", 0.0, "answer", -300000.0],
 				["why", 0.0, "answer", 3.0], ["why", 0.0, "answer", 0.5], ["all", 0.0, "answer", 30.0], ["all", 0.0, "step", "open"], ["told", 0.0, "answer", 0.0]]:
 			_put(farm.side_state[ID], case[0], case[1])
@@ -284,6 +284,19 @@ func test_a_guest_plays_it_through_the_host() -> String:
 			net._host_sync.send_farm()
 			if not net._both(func() -> bool: return copy.side_state == farm.side_state):
 				return "The guest's book differs after %s." % [deed]
+		# The day's XP is for the farm, whoever gives the signs.
+		var xp: int = farm.lab_xp
+		for person: String in [who, HOST]:
+			Net.stand(farm, person, CircusTank.WINCH)
+			for deed: float in [-Q.LET_GO, -30.0, -60.0]:
+				var reply: Variant = net._ask(guest, &"side_answer", [ID, deed]) if person == who else farm.side_answer(ID, deed)
+				if not reply is Dictionary or not reply.ok:
+					return "%s's sign got %s." % [person, reply]
+			if farm.lab_xp != xp + Q.tune().day_xp:
+				return "After %s: %d XP" % [person, farm.lab_xp - xp]
+		net._host_sync.send_farm()
+		if not net._both(func() -> bool: return copy.side_state == farm.side_state):
+			return "The guest's book differs after the practice."
 		var late: Node = net._join()
 		return "" if late != null and late.commands.state.side_state[ID] == farm.side_state[ID] else "A late guest missed the end.")
 
@@ -553,6 +566,136 @@ func test_nobody_else_swings_during_the_quest() -> String:
 		_put(GameState.side_state[ID], "done")
 		room._forget()
 		return "" if not room._swingers().is_empty() else "Nobody swings again afterwards.")
+
+
+## Bruno himself, and not only the list of who swings. He comes to rest without a jump.
+func test_bruno_hangs_still_while_the_lanterns_swing() -> String:
+	return await _in_room("all", 0.0, 0, func(_scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		room._hold_gus()
+		_run(room, 6.0)
+		room._put_away()
+		var wide: float = deg_to_rad(TenSwingsQuest.tune().gentle_deg)
+		var bar: Node3D = room.stage._bars[1]
+		var was: float = bar.rotation.z
+		for i: int in 60 * 12:
+			if i == 240:
+				room._let_lanterns_go()
+			room._process(1.0 / 60.0)
+			if absf(bar.rotation.z - was) > wide * 0.05:
+				return "He jumps by %.3f." % (bar.rotation.z - was)
+			was = bar.rotation.z
+			if i > 60 * CircusTankRoom.WARM_S and absf(was) > 0.0001:
+				return "He still swings by %.3f." % was
+		Offers._done(GameState, ID)
+		_put(GameState.side_state[ID], "done")
+		room._forget()
+		room._hold_lanterns()
+		_run(room, 1.0)
+		return "" if bar.rotation.z == 0.0 else "He swings in the daily practice.")
+
+
+## The other two watches still have something to time while the quest is on offer or under way.
+func test_the_older_watches_still_work() -> String:
+	return await _in_room("", 0.0, 0, func(_scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		for stage: String in ["", "all"]:
+			for quest: String in [StandUpQuest.ID, GusWaitsQuest.ID]:
+				_put(GameState.side_state[ID], stage)
+				_put(GameState.side_state[quest], "done")
+				room._forget()
+				if quest == StandUpQuest.ID:
+					room._hold_watch(true)
+				else:
+					room._hold_gus()
+				await _ready_watch(room)
+				if not (room.watch is RopeWatch if quest == StandUpQuest.ID else room.watch is GusWatch):
+					return "No watch for %s." % quest
+				var moved: float = 0.0
+				for i: int in 60 * 12:
+					room._process(1.0 / 60.0)
+					moved = maxf(moved, absf(room.stage._bag.rotation.z if quest == StandUpQuest.ID else (room.stage._bars[1] as Node3D).rotation.z))
+				if absf(moved - deg_to_rad(TenSwingsQuest.tune().gentle_deg)) > 0.01:
+					return "%s at \"%s\": it swings by %.3f." % [quest, stage, moved]
+		return "")
+
+
+## The second time on one day both signs are there early, and nobody calls one missed.
+func test_a_second_practice_misses_nothing() -> String:
+	return await _in_room("done", 0.0, 0, func(_scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		for deed: float in [-Q.LET_GO, -30.0, -60.0]:
+			GameState.side_answer(ID, deed)
+		if not Q.practiced_today(GameState.side_state[ID]):
+			return "The first practice doesn't count."
+		room._forget()
+		GameClock.elapsed_days += 1.0 / 24.0
+		room._hold_lanterns()
+		await _ready_watch(room)
+		room_tests._press(&"interact")
+		await _frames(2)
+		var row: LanternRow = room.lanterns
+		var heard: Array[String] = []
+		while row.running():
+			room._process(1.0 / 60.0)
+			for at: float in Q.tune().day_signs:
+				if row.time_s >= at and row.time_s < at + 1.0 / 60.0:
+					room_tests._press(&"interact")
+					await _frames(1)
+			heard.append(_said(room.watch._caption))
+		if Q.given(GameState.side_state[ID]) != 3 or Q.line("sign_two") not in heard:
+			return "The signs didn't arrive: %s" % GameState.side_state[ID]
+		return "Gus says he missed one." if Q.line("missed") in heard else "")
+
+
+## Somebody who comes in later sees the same lanterns at the same place, and doesn't start them again.
+func test_who_comes_in_late_sees_the_run() -> String:
+	return await _in_room("all", 0.0, 0, func(scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		var spd: float = GameClock.seconds_per_day
+		GameClock.elapsed_days = 40.25
+		GameState.side_answer(ID, -Q.LET_GO)
+		_run(room, 35.0)
+		GameClock.elapsed_days += 30.0 / spd
+		GameState.side_answer(ID, -30.0)
+		GameClock.elapsed_days += 5.0 / spd
+		var there: float = room.lanterns.time_s
+		room._hold_lanterns()
+		# Out through the door with the watch in hand, and in again.
+		var root: Node = scene.get_parent()
+		root.remove_child(scene)
+		if RoverController.input_blocked:
+			return "The walker can't move after leaving with a watch."
+		CoopWalkers.leave_area(GameState.local_player_id)
+		WalkAreaScene.begin(CircusTank.ID, Transform3D.IDENTITY)
+		var second := (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate() as WalkAreaScene
+		root.add_child(second)
+		await _frames(3)
+		var why: String = await _late(second, second._root.get_node("CircusTank"), there)
+		second.free()
+		return why)
+
+
+func _late(scene: WalkAreaScene, room: CircusTankRoom, there: float) -> String:
+	var row: LanternRow = room.lanterns
+	if room.watch != null or not row.running() or absf(row.time_s - there) > 0.5:
+		return "It shows %.1f s instead of %.1f s." % [row.time_s, there]
+	var wide: float = deg_to_rad(TenSwingsQuest.tune().gentle_deg)
+	room._process(0.01)
+	if absf(row._lanterns[1].rotation.z - wide * cos(TAU * row.time_s / Q.swing_s(1))) > 0.01:
+		return "They are held somewhere."
+	_go(scene, CircusTank.CELLS.pole)
+	room.use("pole")
+	await _ready_watch(room)
+	_run(room, 60.0 - row.time_s)
+	room_tests._press(&"interact")
+	await _frames(2)
+	var book: Dictionary = GameState.side_state[ID]
+	if book.value != 1.0 or Q.given(book) != 3:
+		return "The newcomer's sign: %s" % book
+	# After the end they hang still, also for who comes in then, and after an old save.
+	for case: Array in [[GameClock.elapsed_days - 130.0 / GameClock.seconds_per_day, false], [0.0, false], [GameClock.elapsed_days, true]]:
+		book.wait_until = case[0]
+		room._forget()
+		if row.running() != case[1]:
+			return "With %s they %s." % [case, "swing" if row.running() else "hang still"]
+	return ""
 
 
 func test_the_plates_fit_a_phone() -> String:
