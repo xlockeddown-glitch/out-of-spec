@@ -2,6 +2,7 @@ extends RefCounted
 ## Slice 1141: the lab card names the next lab level that opens something and the XP left, and the
 ## phone's NEXT line keeps a WHAT NOW? idea after day 4 when no quest leads.
 
+const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const Guide: GDScript = preload("res://tests/test_quest_guide.gd")
 const Now: GDScript = preload("res://tests/test_what_now.gd")
 const Phone: GDScript = preload("res://tests/test_phone_keys.gd")
@@ -11,8 +12,8 @@ const GUEST: String = "guest_1141"
 const SECRET: Array[String] = ["relay_dish", "intrinsic_silk_contract", "larder", "halfway_plaque", "gold_border"]
 
 
-func _bare(level: int) -> GameStateScript:
-	var farm: GameStateScript = GameStateScript.new()
+func _bare(level: int) -> Node:
+	var farm: Node = GameStateScript.new()
 	farm.lab_xp = farm.xp_for_level(level)
 	return farm
 
@@ -21,14 +22,14 @@ func test_the_next_level_that_opens_something() -> String:
 	var problem: String = ""
 	for at: Array in [[8, "the job board and the deep Lava Tubes at level 10."], [21, "the deep Colony Mine at level 24."],
 			[31, "a second robot, the second OIRM contract and more at level 35."], [47, "something new at level 48."], [98, "something new at level 99."]]:
-		var farm: GameStateScript = _bare(at[0])
+		var farm: Node = _bare(at[0])
 		farm.lab_xp += 1
 		var level: int = int(str(at[1]).get_slice("level ", 1))
 		var said: String = farm.lab_next_text()
 		if said != "Next at the lab: %s %s XP to go. A clean audit gives 250 XP." % [at[1], SP811.integer(farm.xp_for_level(level) - farm.lab_xp)]:
 			problem = "Lab level %d says '%s'." % [at[0], said]
 		farm.free()
-	var top: GameStateScript = _bare(99)
+	var top: Node = _bare(99)
 	if top.lab_next_text() != "" or top.lab_card_text() != "level 99":
 		problem = "Nothing is left at the top level: '%s'" % top.lab_card_text()
 	top.free()
@@ -46,7 +47,7 @@ func test_every_row_says_what_it_opens() -> String:
 
 
 func test_a_kept_gate_and_a_bigger_lab_count() -> String:
-	var farm: GameStateScript = _bare(21)
+	var farm: Node = _bare(21)
 	farm.lab_gates_kept = ["mine_deep"]
 	var said: String = farm.lab_next_text()
 	farm.free()
