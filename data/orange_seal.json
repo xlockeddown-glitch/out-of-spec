@@ -22,5 +22,5 @@
   "need_wax": "There is no wax to seal with yet. Sell Bram a marmalade drum first.",
   "already": "The crate is already sealed.",
   "bad_wax": "That jar is not on the shelf.",
-  "bad_label": "That isn't one of the labels."
+  "bad_label": "That label isn't in the box."
 }

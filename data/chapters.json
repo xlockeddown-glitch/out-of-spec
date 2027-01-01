@@ -10,7 +10,7 @@
       "id": "trusted",
       "title": "Trust, but Verify",
       "line": "The robot says it is right. Before you trust it, ask how it knows.",
-      "hint": "Reach the Trusted band with OIRM."
+      "hint": "The lab has to earn OIRM's trust first."
     },
     {
       "id": "approx",

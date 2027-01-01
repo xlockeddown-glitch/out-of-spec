@@ -14,7 +14,7 @@
   },
   "soil_moisture_probe": {
     "display_name": "Soil Moisture Probe",
-    "description": "Shows how wet the soil is. The plots are watered by this reading."
+    "description": "Your plots are watered by this reading."
   },
   "water_cistern": {
     "display_name": "Water Cistern",
