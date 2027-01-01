@@ -17,10 +17,12 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"edda": "Edda Fairweather", "tallulah": "Tallulah Pym",
 	"zaza": "Nonna Zaza", "bruno": "Bruno Tolliver", "flip": "Flip Tolliver", "dell": "Dell Tolliver", "gus": "Gus Tolliver",
 	"ilse": "Ilse Varga", "noor": "Noor Haddad", "mungo": "Mungo Reyes",
-	"nettie": "Nettie Larkspur"}
+	"nettie": "Nettie Larkspur",
+	"winifred": "Winifred Threlkeld", "alf": "Alf Tranter", "imogen": "Imogen Vale"}
 ## Slice 1054: the people met in the underground places and at the Belt, with the height of
 ## their name tags in meters. They are models only, and keep their pose like the camp people.
-const CAVE_PEOPLE: Dictionary[String, float] = {"ilse": 1.95, "noor": 2.05, "mungo": 1.95}
+const CAVE_PEOPLE: Dictionary[String, float] = {"ilse": 1.95, "noor": 2.05, "mungo": 1.95,
+	"winifred": 1.95, "alf": 2.05, "imogen": 1.95}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -77,6 +79,9 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"noor": [Vector2.ZERO, Vector2(0.35, 0.35)],
 	"mungo": [Vector2.ZERO, Vector2(0.35, 0.35)],
 	"nettie": [Vector2(0.55, 0.55), Vector2(0.15, 0.15)],
+	"winifred": [Vector2(0.35, 0.35), Vector2.ZERO],
+	"alf": [Vector2(0.35, 0.35), Vector2.ZERO],
+	"imogen": [Vector2.ZERO, Vector2.ZERO],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.
@@ -139,6 +144,9 @@ var npc_id: String
 var speed_mps: float = 0.0
 var look_yaw: float = 0.0  # Slice 516b: the head alone turns this far to the left, over any pose.
 var _body: Node3D
+## Slice 1081: how somebody who is busy moves the arm they work with, and how much of that shows now (0 to 1).
+var work: Dictionary = {}
+var busy: float = 0.0
 var _upper: Node3D
 var _head: Node3D
 var _legs: Array[Node3D] = []
@@ -268,6 +276,9 @@ func advance(delta: float) -> void:
 			_arms[i].rotation = Vector3(hug, 0, SIDES[i] * clampf(spread - 0.04, 0.0, 0.04))
 	if npc_id == "odile":
 		PuckerPeople.walk(_legs, _phase)
+	if busy > 0.0:
+		_arms[int(work.arm)].rotation.x += busy * (float(work.lift) + float(work.swing) * sin(_time * float(work.rate)))
+		_head.rotation.x += busy * float(work.nod)
 	if _poses != null:
 		_poses.apply(delta, _time)
 	_head.rotation.y += look_yaw

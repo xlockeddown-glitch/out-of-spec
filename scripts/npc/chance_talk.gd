@@ -4,7 +4,7 @@ extends RefCounted
 ## Each of these people picks one of three places a day, so a place has company about one day in three.
 ## Moods, gifts and friendship are NpcMoods'. A heard talk is this player's own: the day it was
 ## answered, under "chance:<place>:<talk>" in their bond's `fired`. ChancePerson draws them.
-## Words and cells: data/chance_talks.json.
+## Words and cells: data/chance_talks.json. The far-out places (slice 1081) have a table of their own: FarTalks.
 
 const TABLE: StringName = &"chance_talks"
 const BELT: String = BeltHub.BELT
@@ -53,22 +53,34 @@ static func for_day(world_seed: int, day: int) -> Dictionary[String, Dictionary]
 
 
 static func at_place(world_seed: int, day: int, place: String) -> Dictionary:
-	return for_day(world_seed, day).get(place, {})
+	return (FarTalks.for_day(world_seed, day) if place in FarTalks.PLACES else for_day(world_seed, day)).get(place, {})
 
 
 ## Where this person is today, or "".
 static func place_of(farm: Node, npc_id: String) -> String:
-	var today := for_day(farm.world_seed, GameClock.get_day_index())
+	var day := GameClock.get_day_index()
+	var today := FarTalks.for_day(farm.world_seed, day) if npc_id in FarTalks.PEOPLE else for_day(farm.world_seed, day)
 	for place: String in today:
 		if today[place].who == npc_id:
 			return place
 	return ""
 
 
+## Whether this is somebody who talks the way this class says. Kestrel, who has a shop too, only does
+## out at the far place she is at today.
+static func covers(farm: Node, npc_id: String, who: String) -> bool:
+	if npc_id == FarTalks.KESTREL:
+		var at: String = farm.place_of(who)
+		return at in FarTalks.PLACES and place_of(farm, npc_id) == at
+	return npc_id in PEOPLE or npc_id in FarTalks.PEOPLE
+
+
 static func title(place: String) -> String:
 	if place == "":
 		return ""
-	return ZonePresence.label(place) if place == BELT else WalkArea.get_area(place).title
+	if place == Shuttle.OWN:
+		return GameState._place_word(place)
+	return ZonePresence.label(place) if place == BELT or place in FarTalks.PLACES else WalkArea.get_area(place).title
 
 
 ## "" or why `who` can't talk to them now. The host's answer counts.
@@ -80,8 +92,8 @@ static func reach_problem(farm: Node, who: String, npc_id: String) -> String:
 	if place == "":
 		return words("away", npc_id)
 	# The host isn't told where on a deck somebody stands, as with the belt's desk and shop.
-	if place == BELT:
-		return "" if farm.place_of(who) == BELT and farm.depth_of(who) == 0 else words("away", npc_id)
+	if place == BELT or place in FarTalks.PLACES:
+		return "" if farm.place_of(who) == place and farm.depth_of(who) == 0 else words("away", npc_id)
 	if walkers._area_of(who) != place:
 		return words("away", npc_id)
 	var away: Vector3 = walkers.spot(walkers.in_area[who].pose) - at_place(farm.world_seed, GameClock.get_day_index(), place).at
@@ -104,7 +116,8 @@ static func topic(farm: Node, npc_id: String, who: String) -> Dictionary:
 	var today := GameClock.get_day_index()
 	var best: Dictionary = {}
 	var oldest := today
-	for talk: Dictionary in value("places/%s/talks" % place, []):
+	var talks: Array = FarTalks.talks(farm, npc_id, who, place) if place in FarTalks.PLACES else value("places/%s/talks" % place, [])
+	for talk: Dictionary in talks:
 		var day := int(heard.get(_key(place, talk), -1))
 		if day == today:
 			return {}

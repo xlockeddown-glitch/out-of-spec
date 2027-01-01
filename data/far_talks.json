@@ -1,0 +1,877 @@
+{
+ "_note": "Slice 1081: people met by chance on the player's own moon, at Frostline Base, on Phobos and on Deimos (FarTalks). chance_pct: how often a place has company on a day. cells: where they stand, x and z in meters (the own moon's are on its level ground). after: an earlier talk, place:id, that this player must have heard first. quest: a quest that must be done. {moon} is the name of the player's own moon. idle: what somebody says once their talk for today is over, where their own mood lines are about another place. work: the thing each of them has along (x and z from them in meters, turn in degrees), which way they look while nobody is near (face, degrees) and how the arm they work with moves (arm 0 or 1, radians).",
+ "chance_pct": 60,
+ "idle": {
+  "kestrel": [
+   "I am still counting parcels. I have to start again every time somebody says a number.",
+   "The shop is closed today. Everything I have with me already belongs to somebody.",
+   "I leave when the list is finished. It is a long list."
+  ]
+ },
+ "work": {
+  "winifred": {
+   "prop": "far_mail",
+   "at": [0.85, -0.55],
+   "turn": -135,
+   "face": -170,
+   "arm": 1,
+   "lift": 0.05,
+   "swing": 0.07,
+   "rate": 1.6,
+   "nod": -0.14
+  },
+  "alf": {
+   "prop": "far_flask",
+   "at": [-0.6, 0.75],
+   "turn": -135,
+   "face": -60,
+   "arm": 0,
+   "lift": 0.0,
+   "swing": 0.12,
+   "rate": 1.3,
+   "nod": 0.06
+  },
+  "imogen": {
+   "prop": "far_easel",
+   "at": [-0.55, 0.95],
+   "turn": -90,
+   "face": 150,
+   "arm": 1,
+   "lift": 0.15,
+   "swing": 0.14,
+   "rate": 3.2,
+   "nod": -0.05
+  },
+  "kestrel": {
+   "prop": "far_parcels",
+   "at": [-0.6, 0.95],
+   "turn": -135,
+   "face": 150,
+   "arm": 1,
+   "lift": 0.5,
+   "swing": 0.14,
+   "rate": 2.2,
+   "nod": -0.16
+  }
+ },
+ "places": {
+  "own_moon": {
+   "cells": [
+    [9, -5.6],
+    [10.6, 2.4],
+    [5.2, 9.6],
+    [-3.2, 10.6]
+   ],
+   "talks": [
+    {
+     "who": "imogen",
+     "id": "ask",
+     "lines": [
+      "I hope you don't mind. The view from here is so good, and I couldn't find anybody to ask.",
+      "I'm Imogen. I paint Mars, mostly. It sits very still for me."
+     ],
+     "say": [
+      "Stay as long as you like",
+      "Can I see the painting?"
+     ],
+     "reply": [
+      "Really? Thank you! Most people tell me that I'm standing where something has to land.",
+      "It's only the first layer, so it's a brown circle right now. Come back later and it'll be a much better brown circle."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "address",
+     "lines": [
+      "There you are! I've got a letter here with no street on it. It only says {moon}.",
+      "That's a new one for me, and I've been carrying mail for fifty years."
+     ],
+     "say": [
+      "Who wrote to a moon?",
+      "You could've left it at the farm"
+     ],
+     "reply": [
+      "A seed company. They'd like to know whether your moon needs grass. I'd take my time answering that one.",
+      "I could have, but then I wouldn't have seen the place. I like to know where I'm flying to."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "checkup",
+     "lines": [
+      "I came to see how {moon} is holding up. I do not sell a moon and then forget about it.",
+      "Nothing has fallen off. That is a good sign."
+     ],
+     "say": [
+      "Have you sold any others?",
+      "Does it come with a warranty?"
+     ],
+     "reply": [
+      "Two. One buyer wanted hers painted green. I told her that paint was not included.",
+      "No. But I have a wrench and a free afternoon, so ask me first if something breaks."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "one_page",
+     "after": "own_moon:ask",
+     "lines": [
+      "Your moon is lovely to paint. It fits on one page, and I don't have to leave anything out.",
+      "I've put you in it, too. You're the small mark on the left."
+     ],
+     "say": [
+      "I can see it! That's me",
+      "Could I be a bit bigger?"
+     ],
+     "reply": [
+      "It is! Stand there a bit longer, and I'll give you legs.",
+      "Then I'd have to make the moon bigger as well, and I've run out of paper."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "flew_past",
+     "lines": [
+      "Your moon is so small that I flew right past it the first time.",
+      "I was telling the other pilot he'd missed his turn. Please don't mention it to him."
+     ],
+     "say": [
+      "I won't say a word",
+      "What do I get for keeping quiet?"
+     ],
+     "reply": [
+      "Good. He'd bring it up at every lunch until spring.",
+      "One free stamp. That's the going rate, and I think it's generous."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "coins",
+     "lines": [
+      "I finally spent one of your coins. I bought a hot lunch with it.",
+      "The cook bit it to see if it was real. I told him I had done that already."
+     ],
+     "say": [
+      "How many coins are left?",
+      "What did you have for lunch?"
+     ],
+     "reply": [
+      "Nearly all of them. They are in a jar under my bench. Now you know that, so I have to move the jar.",
+      "Dumplings. I had planned on eight, and I ate twelve."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "flag",
+     "after": "own_moon:ask",
+     "lines": [
+      "I painted your flag today, and I got the color wrong three times.",
+      "It looks different every time I look up. I think it's the light coming off Mars."
+     ],
+     "say": [
+      "Which color did you keep?",
+      "I could hold the flag still"
+     ],
+     "reply": [
+      "The second one. It isn't right, but I like it better than the right one.",
+      "Would you? Lovely. Oh, now I've painted your hand as well. I'm leaving it in."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "pebble",
+     "lines": [
+      "A pebble went past my ear just now. I sat still for a while, and then it came by again!",
+      "I've started timing it. I can't think of a better way to spend my break."
+     ],
+     "say": [
+      "It goes all the way around",
+      "Did it hit you?"
+     ],
+     "reply": [
+      "All the way? Then it's done more flying this week than I have. I'd better get back to work.",
+      "No, it missed me both times. I moved my seat back a little anyway."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "offer",
+     "lines": [
+      "A man at the belt wants to buy this moon from you. He offers thirty thousand.",
+      "I said I would ask you, so now I have asked."
+     ],
+     "say": [
+      "Tell him no, please",
+      "What does he want it for?",
+      "I'd take forty thousand"
+     ],
+     "reply": [
+      "Good. He only wanted to store gravel on it.",
+      "Gravel. He has a great deal of gravel. I asked him why, and he changed the subject.",
+      "He does not have forty. He counted the thirty out twice and looked worried both times."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "potato",
+     "after": "own_moon:one_page",
+     "lines": [
+      "I sold my picture of your moon! A woman in the colony hung it up in her kitchen.",
+      "She thinks it's a potato, and she loves it."
+     ],
+     "say": [
+      "Did you tell her what it is?",
+      "You owe me a share"
+     ],
+     "reply": [
+      "I started to. Then she said it was the best potato she'd ever seen, so I thanked her and took the money.",
+      "That's fair. I can offer you half a sandwich, or a tube of green. I never use the green."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "letter_box",
+     "after": "own_moon:address",
+     "lines": [
+      "You really need a letter box up here. I've been leaving your mail under a rock.",
+      "All your rocks look the same, and now I can't find one of the letters."
+     ],
+     "say": [
+      "Which rock was it?",
+      "Was it an important letter?"
+     ],
+     "reply": [
+      "A round gray one. I do know that doesn't help.",
+      "I've just remembered what it was. It was my own shopping list. That's why I came home without butter."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "flag_gone",
+     "after": "own_moon:checkup",
+     "lines": [
+      "I can see your flag from my shop. I look for it every morning when I open.",
+      "Last week it was not there. I closed for an hour and came to check."
+     ],
+     "say": [
+      "What was wrong with it?",
+      "You closed the shop for me"
+     ],
+     "reply": [
+      "Nothing. My window was dirty. I have washed it now.",
+      "For an hour. It was a slow morning. Please do not tell people I do that."
+     ]
+    }
+   ]
+  },
+  "outer_moons": {
+   "cells": [[11.5, 2.5], [12, -5.5], [-5.3, -4.7], [9.5, 8.5]],
+   "talks": [
+    {
+     "who": "winifred",
+     "id": "gloves",
+     "lines": [
+      "I can't sort letters with my gloves on, and I can't feel my fingers with them off.",
+      "So I do ten letters, then I sit on my hands for a bit, and then I do ten more."
+     ],
+     "say": [
+      "I can hold the bag for you",
+      "Why not sort them inside?"
+     ],
+     "reply": [
+      "You're a dear. Hold it open like that. There, that's all forty, and I can still feel both thumbs.",
+      "They all talk to me in there. I talk back, and then everything goes in the wrong pile."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "short_steps",
+     "lines": [
+      "Good day! It's slippery out here, so I take short steps and keep my stick in front.",
+      "I've only sat down by accident twice today."
+     ],
+     "say": [
+      "They sell ice cleats inside",
+      "Is it far to walk around?"
+     ],
+     "reply": [
+      "Do they? I must have walked right past the shop. I was looking at my feet.",
+      "On this one? About four years, at my speed. I'm giving it two weeks to see how we get along."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "socks",
+     "lines": [
+      "The crew here ordered twelve pairs of thick socks. I brought fourteen.",
+      "Somebody always writes a day later and asks for two more."
+     ],
+     "say": [
+      "Don't you get cold out here?",
+      "Can I buy the spare pairs?"
+     ],
+     "reply": [
+      "Yes. I wear two of everything, and I keep moving.",
+      "Ask me tomorrow. If nobody has written by then, we can talk about it."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "soup",
+     "lines": [
+      "They gave me soup here, and it froze before I'd found my spoon.",
+      "I knocked it out of the bowl in one piece. I'm taking it home for supper."
+     ],
+     "say": [
+      "What kind of soup is it?",
+      "Will it still taste good?"
+     ],
+     "reply": [
+      "Pea, I think. I'll know more when it melts.",
+      "I ate my sister's cooking until I was twenty. I'll manage."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "snowman",
+     "lines": [
+      "I said good morning to somebody over there, and he turned out to be a snowman.",
+      "He's wearing a badge, too. It's nicer than the one I had at work."
+     ],
+     "say": [
+      "What did your badge say?",
+      "Did he say good morning back?"
+     ],
+     "reply": [
+      "It said Elevator. They left my name off to save money, so for eleven years people called me Elevator.",
+      "No, but a man behind me did. We had a cup of tea together afterward."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "heater",
+     "lines": [
+      "I sold these people a heater in the spring. When I am here, I stop and listen to it.",
+      "It should hum. If it ticks, I take it back and fix it."
+     ],
+     "say": [
+      "And how does it sound?",
+      "Do you do that for everybody?"
+     ],
+     "reply": [
+      "It hums. I stayed a little longer than I had to, because it was warm in there.",
+      "Only for heaters. People wait too long before they write to me about a heater."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "hat",
+     "lines": [
+      "My sister wrote to me again. It's two whole pages, and most of it is about my hat.",
+      "I only get six minutes over the Quiet House, so she mails me the rest."
+     ],
+     "say": [
+      "What's wrong with your hat?",
+      "Do you write back?"
+     ],
+     "reply": [
+      "Nothing at all! It's a proper flying cap. She says it looks like a pudding bowl with ears.",
+      "Every time. If I didn't, she'd have the last word, and I'd hear about that for years."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "cleats",
+     "after": "outer_moons:short_steps",
+     "lines": [
+      "I bought the ice cleats, and now I don't slide at all. I miss it a little.",
+      "I did eight hundred steps today without sitting down once."
+     ],
+     "say": [
+      "That's a very good day",
+      "You could take them off again"
+     ],
+     "reply": [
+      "It is! I wrote to my daughter about it. I usually only write when I've fallen over, so she'll be surprised.",
+      "I did, for a minute, on the flat bit over there. Please don't tell the people inside."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "singing",
+     "lines": [
+      "The ice made a singing noise last night. I was asleep on the shuttle, and I thought it was my engine.",
+      "I got up and checked the whole engine."
+     ],
+     "say": [
+      "Was the engine all right?",
+      "Did you like the singing?"
+     ],
+     "reply": [
+      "It was fine. I cleaned it anyway, since I was already up.",
+      "Yes, once I knew that I would not have to pay for it."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "mailbag",
+     "quest": "which_winter",
+     "lines": [
+      "I flew over the pole last week, and there was my old mailbag. It's a letter box now!",
+      "I'd told everybody for years that it fell out. Nobody believed me except you."
+     ],
+     "say": [
+      "How did you lose it?",
+      "What did Philippa say?"
+     ],
+     "reply": [
+      "I took a turn much too fast because I was showing off to the other pilot. He wasn't even looking.",
+      "She said she was sorry. I had her say it twice on the radio, because of the static."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "tuba",
+     "lines": [
+      "Have you ever been stuck in an elevator? It happened to me eleven times.",
+      "The longest was seven hours. There were two of us in there, and a tuba."
+     ],
+     "say": [
+      "Did he play it for you?",
+      "Weren't you frightened?"
+     ],
+     "reply": [
+      "He did. By the end, people on the floor above were calling down requests.",
+      "No, I knew how it all worked, so I explained it to him. I think that's why he got the tuba out."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "clock",
+     "quest": "the_frostline_clock",
+     "lines": [
+      "The big clock here is right again. I set my watch by it this morning.",
+      "I hear that you had something to do with it."
+     ],
+     "say": [
+      "Wendell did most of it",
+      "Was your watch wrong?"
+     ],
+     "reply": [
+      "He says the same about you. I have half a bag of cookies for whoever did it, so please decide.",
+      "It was four minutes slow. I have been late for months, and nobody told me."
+     ]
+    }
+   ]
+  },
+  "phobos": {
+   "cells": [[-1.5, 3], [9, -3], [-5, 8.5], [-4.5, -4.5]],
+   "talks": [
+    {
+     "who": "alf",
+     "id": "all_around",
+     "lines": [
+      "Good day to you! I'm walking all the way around this moon. I've done about a third.",
+      "I ran an elevator for forty-one years, so I've had plenty of up and down."
+     ],
+     "say": [
+      "How far is it all around?",
+      "Where was your elevator?"
+     ],
+     "reply": [
+      "About seventy kilometers. I do a bit every day, and I put a stone down where I stop.",
+      "In a big store back on Earth. It had nine floors, and I could tell where people were going by their shoes."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "left_edge",
+     "lines": [
+      "Mars is so big from here that I can only paint one piece of it at a time.",
+      "Today I'm doing the left edge."
+     ],
+     "say": [
+      "How many pieces are there?",
+      "Why not paint it smaller?"
+     ],
+     "reply": [
+      "Thirty. I've done six of them, and two of those don't match.",
+      "I have. People said it was nice and kept walking. I'd like to make one that they have to walk around."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "nine_parcels",
+     "lines": [
+      "I have nine parcels for Phobos and only eight names. I have counted three times.",
+      "Somebody here is going to get a surprise."
+     ],
+     "say": [
+      "What's in the extra one?",
+      "Could it be for me?"
+     ],
+     "reply": [
+      "It weighs two kilos, and it rattles. I do not open parcels, so that is all I know.",
+      "Your name is not on it. I checked that first, because I knew you would ask."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "nine_seconds",
+     "lines": [
+      "I like to count my steps, but one step takes so long here that I forget the number.",
+      "I peeled a whole orange during the last one."
+     ],
+     "say": [
+      "Do you ever float too high?",
+      "How many steps so far?"
+     ],
+     "reply": [
+      "Once. I could see the roof of the station. I waved to the people inside until I came down again.",
+      "Eleven thousand, two hundred and six. It might be seven. I was in the middle of one when you came."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "water",
+     "lines": [
+      "I've lost my water again. I put the cup down too fast, and all of it floated off.",
+      "It's somewhere above us now, and it's about the size of a melon."
+     ],
+     "say": [
+      "I'll look out for it",
+      "Can't you put a lid on it?"
+     ],
+     "reply": [
+      "Please do. There's four days of paint in it, and it won't wash out.",
+      "I have a lid. It went up with the water."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "light_crates",
+     "lines": [
+      "A forty-kilo crate weighs almost nothing here. I can lift it with one finger.",
+      "Stopping it again is the hard part. I learned that on my first trip."
+     ],
+     "say": [
+      "Did you get hurt?",
+      "Do you charge less here?"
+     ],
+     "reply": [
+      "No. The crate hit the wall, and then I hit the crate. The cups inside were fine.",
+      "No. I weigh everything at home first. The scale here says that I owe people money."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "stone_moved",
+     "after": "phobos:all_around",
+     "lines": [
+      "Somebody has moved my stone! I left it where I stopped, and now it's over by the hatch.",
+      "So now I don't know if I've walked this bit or not."
+     ],
+     "say": [
+      "I'd just walk it again",
+      "I might have kicked it",
+      "Paint the next one red"
+     ],
+     "reply": [
+      "I think so, too. It's a good bit anyway. You can see Mars the whole way along.",
+      "Ah, well. You've either saved me some walking or given me some more. Thank you, I think.",
+      "Now that's a good idea. There's a painter around here some days. I'll ask her for a drop."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "oranges",
+     "after": "phobos:left_edge",
+     "lines": [
+      "I finished the left edge! Now I've got to do the middle, and the middle is all orange.",
+      "I've mixed eleven different oranges so far."
+     ],
+     "say": [
+      "Which one is the best?",
+      "Do the right edge first"
+     ],
+     "reply": [
+      "Number four. I didn't write down what I put in it, so I've been trying to make it again since Tuesday.",
+      "I'd love to. My teacher would say I'm putting it off, and she'd be right. I'm going to do it anyway."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "rope",
+     "lines": [
+      "The Umbra Society ordered forty meters of rope and a box of cookies.",
+      "They said that one of the two was urgent, but they did not say which one. I brought both today."
+     ],
+     "say": [
+      "What is the rope for?",
+      "I think it's the cookies"
+     ],
+     "reply": [
+      "They tie themselves down and look up. On this moon I think that is sensible.",
+      "So do I. I put them on top."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "first_stone",
+     "after": "phobos:stone_moved",
+     "lines": [
+      "I've done it! I came over that rise this morning, and there was my very first stone.",
+      "I stood and looked at it for a while. Then I had a sandwich."
+     ],
+     "say": [
+      "Congratulations, Alf",
+      "What will you do now?"
+     ],
+     "reply": [
+      "Thank you! My daughter says she'll believe it when she sees the stone, so I'm taking it home with me.",
+      "I'm going around again the other way. I've only ever seen the backs of these rocks."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "canteen",
+     "after": "phobos:oranges",
+     "lines": [
+      "The crew here asked if they could hang my Mars up in the station. All thirty pieces!",
+      "I said yes before they'd even finished asking."
+     ],
+     "say": [
+      "Are all thirty done?",
+      "That's wonderful, Imogen"
+     ],
+     "reply": [
+      "Twenty-two are. They want it by the end of the month, so I'm painting very fast today.",
+      "It is, isn't it? I called my mother right away. She asked if I was eating enough."
+     ]
+    },
+    {
+     "who": "kestrel",
+     "id": "sums",
+     "after": "phobos:nine_parcels",
+     "lines": [
+      "I do my sums out here, because I can see Mars while I work.",
+      "Today I am ten credits short. I think that I looked up too often."
+     ],
+     "say": [
+      "I could check your sums",
+      "It's only ten credits"
+     ],
+     "reply": [
+      "Please. Yes, there it is. I read my own seven as a one. Thank you, that saves me an evening.",
+      "It is ten credits every week until I find the mistake. I would like to find it today."
+     ]
+    }
+   ]
+  },
+  "deimos": {
+   "cells": [[3.5, 5], [1, 10.5], [-7.5, 10], [10.5, 10]],
+   "talks": [
+    {
+     "who": "winifred",
+     "id": "whoever",
+     "lines": [
+      "I had two letters for Deimos this week. One was for the crew. The other said, To whoever opens this.",
+      "So I opened it. It was a very nice letter."
+     ],
+     "say": [
+      "What did it say?",
+      "Who wrote it?"
+     ],
+     "reply": [
+      "It said hello, and it asked what the weather's like here. I wrote back that there isn't any.",
+      "An eight-year-old in the colony. I've got my answer right here, and I drew a picture of the moon on it."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "dust",
+     "lines": [
+      "I'm trying to paint with Deimos dust. I mix it with a bit of glue, and it makes a beautiful gray.",
+      "It also gets into my sandwiches."
+     ],
+     "say": [
+      "What are you painting?",
+      "Is it safe to eat?"
+     ],
+     "reply": [
+      "The ground. It's the one thing I'm sure to get the right color.",
+      "I asked the crew here. They said it won't hurt me, but they'd like me to stop."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "small_one",
+     "lines": [
+      "Good day! This is the smallest moon I've tried. I could be all the way around by the weekend.",
+      "I've slowed down a little, so that it lasts."
+     ],
+     "say": [
+      "What do you like about it?",
+      "Don't you get lonely?"
+     ],
+     "reply": [
+      "The ground is soft. I stood on a metal floor for forty-one years, and my knees can feel the difference.",
+      "Hardly ever. Everybody I meet stops to ask what I'm doing out here."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "cards",
+     "lines": [
+      "They play cards in there, and the cards float. I lost four hands in a row.",
+      "I had a queen the whole time, but she was up by the ceiling."
+     ],
+     "say": [
+      "Did you ask for a rematch?",
+      "Who won?"
+     ],
+     "reply": [
+      "Of course! We're playing again next Thursday, and I'm bringing a net.",
+      "The quiet one in the corner. I talked through the whole game, so I've only got myself to blame."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "two_hands",
+     "lines": [
+      "From Phobos, Mars fills my whole page. From here, I can cover it with my two hands.",
+      "I tried it just now with wet paint on my hands. Now there's paint on my nose."
+     ],
+     "say": [
+      "There's still some on it",
+      "Which view do you like best?"
+     ],
+     "reply": [
+      "I know. Everything I look at has a green spot in it. I've started painting the spot in, too.",
+      "This one. On Phobos it's so close that I keep wanting to step back, and there's nowhere to go."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "fourth_floor",
+     "lines": [
+      "I still stop for a second before I go through a door. I used to call out the floor first.",
+      "Last night I told an empty room that it was the fourth floor."
+     ],
+     "say": [
+      "Can you still do the voice?",
+      "Do you miss it?"
+     ],
+     "reply": [
+      "Fourth floor! Gloves, lamps and garden chairs. Mind the step, please. There, I've still got it.",
+      "I miss the people. I don't miss the music. It was the same nine songs for forty-one years."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "suitcases",
+     "lines": [
+      "That shelf of lost cases over there bothers me. In my job, everything has a name on it.",
+      "I've checked all eight for a label. Then I checked them all again."
+     ],
+     "say": [
+      "Did you find any names?",
+      "Maybe nobody misses them"
+     ],
+     "reply": [
+      "Only one, and it was the name of the company that made the case. I wrote to them anyway.",
+      "Somebody always does. I carried one glove around for two years, and the lady hugged me when I found her."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "stand_there",
+     "lines": [
+      "Could you stand over there for a minute? I need somebody to show how big that rock is.",
+      "You don't have to do anything. Just look as if you like rocks."
+     ],
+     "say": [
+      "Like this?",
+      "I do like rocks",
+      "I'm in a hurry today"
+     ],
+     "reply": [
+      "Perfect! Chin down a little. That's it. You've made that rock look enormous.",
+      "I can tell. You're very good at this.",
+      "Then I'll paint you running past it. It'll look much more exciting."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "footprints",
+     "after": "deimos:small_one",
+     "lines": [
+      "I found some footprints today, and I think they're my own.",
+      "There's a notch in the left heel, and my left boot has the same one."
+     ],
+     "say": [
+      "So you're all the way around",
+      "Maybe you're being followed"
+     ],
+     "reply": [
+      "I must be! I was expecting more of it. I'll go around once more and look at it properly.",
+      "At my speed? They'd have caught up with me by Tuesday."
+     ]
+    },
+    {
+     "who": "winifred",
+     "id": "retiring",
+     "after": "deimos:whoever",
+     "lines": [
+      "People keep asking me when I'm going to stop flying. I'm seventy-four, so I suppose it's a fair question.",
+      "I tried a week at home last year, to see what it was like."
+     ],
+     "say": [
+      "And how was it?",
+      "Who would fly your route?"
+     ],
+     "reply": [
+      "I sorted my pantry by route. On the fourth day I was back at work.",
+      "There's a young man who wants it. He's careful and polite, and he gets lost. I'm teaching him on Sundays."
+     ]
+    },
+    {
+     "who": "imogen",
+     "id": "walking_through",
+     "after": "deimos:dust",
+     "lines": [
+      "An old gentleman with a stick keeps walking through my picture.",
+      "He says good morning every time, and every time he's a little farther to the left."
+     ],
+     "say": [
+      "That's Alf, walking around it",
+      "Ask him to stand still"
+     ],
+     "reply": [
+      "All the way around? Then he's staying in. I'll paint him once a day until he's gone past.",
+      "I did. He said he'd be glad to, in about nine kilometers."
+     ]
+    },
+    {
+     "who": "alf",
+     "id": "two_cups",
+     "after": "deimos:fourth_floor",
+     "lines": [
+      "I've got a flask of tea here and two cups. I always pack two.",
+      "Most days somebody comes along who'd like one."
+     ],
+     "say": [
+      "I'd love a cup",
+      "Who had it last time?",
+      "Not today, thank you"
+     ],
+     "reply": [
+      "Here you are. Keep your hand over it, or it climbs out. It did that to me on my first day.",
+      "A young lady with an easel. She put her brushes in the cup afterward, but she did wash it.",
+      "That's all right. It'll stay hot until about four, so come back if you change your mind."
+     ]
+    }
+   ]
+  }
+ }
+}
