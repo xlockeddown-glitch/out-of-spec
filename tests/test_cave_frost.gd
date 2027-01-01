@@ -350,7 +350,7 @@ func test_screen_asks_again_with_the_same_page_and_ticket() -> String:
 	for recovery: String in ["asked", "book"]:
 		GameState.cave_frost = {}
 		host.sent.clear()
-		host.replies = [null, started, null, {"ok": true, "ticket": 77, "xp": 13}]
+		host.replies = [null, started, null, {"ok": true, "ticket": 77, "xp": 13, "got": {"xp": {"scavenging": 13}}}]
 		var page := FrostZippersUI.new()
 		root.add_child(page)
 		page.set_process(false)
@@ -378,7 +378,7 @@ func test_screen_asks_again_with_the_same_page_and_ticket() -> String:
 			page._on_lift()
 			for frame: int in 3:
 				await root.get_tree().process_frame
-			if host.sent != [first, first, finish, finish] or "+13 Scavenging XP" not in page._hint.text:
+			if host.sent != [first, first, finish, finish] or "You earned 13 Scavenging XP." not in page._hint.text:
 				problems.append("The host's answer was not shown: %s %s" % [page._hint.text, host.sent])
 		else:
 			GameState.cave_frost = {"day": day, "done": {GameState.local_player_id: [0]}}

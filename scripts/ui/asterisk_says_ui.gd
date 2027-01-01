@@ -23,6 +23,8 @@ var _shown := 0
 var _missed := false
 var _mine := ""
 var _picks := 0
+## How often the player asked to see the moves again. Each time costs a little XP.
+var _looks := 0
 var _time := 0.0
 var _compact: bool
 var _view := SubViewport.new()
@@ -159,7 +161,7 @@ func _request() -> void:
 	_show_phase("wait", "Checking with the host...")
 	_cancel_args = [_ticket if _ticket else _page_id]
 	var reply: Variant = await FarmCommands.request(&"asterisk_finish" if _ticket else &"asterisk_start",
-		[_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
+		([_ticket, _picks] + ([_looks] if _looks else [])) if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
 	if _closed:
 		return
@@ -173,7 +175,7 @@ func _request() -> void:
 		else:
 			_show_phase("retry", reply.reason, "Try again")
 	elif _ticket:
-		_finish("You earned %d Husbandry XP." % reply.xp)
+		_finish(Winnings.words(reply) + (" That is a little less, because you asked to see the moves again." if _looks else ""))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -206,6 +208,8 @@ func _next() -> void:
 	if _phase in ["retry", "off"]:
 		_request()
 	else:
+		if _phase == "copy":
+			_looks += 1
 		_watch()
 
 func _watch() -> void:
@@ -289,7 +293,7 @@ func _advance(delta: float) -> void:
 	elif _leading():
 		_matched()
 	else:
-		_show_phase("copy", "Copy her moves from memory." if _mode == Mode.SHARP else "Copy the signs from left to right.", "Watch again")
+		_show_phase("copy", "Now do her moves from memory. If you forget, you can see them again for a little less XP.", "Show me again")
 
 # A cut-paper sunset behind the rock. Leave the signs on clear paper.
 func _draw_track() -> void:
@@ -321,7 +325,7 @@ func _draw_signs() -> void:
 		var move := 0
 		if hit:
 			move = int(_mine[i])
-		elif (watch and i < _shown) or (_phase == "copy" and not _leading() and (_mode != Mode.SHARP or (next and _missed))):
+		elif (watch and i < _shown) or (_phase == "copy" and not _leading() and next and _missed):
 			move = int(row[i])
 		_strip.draw_circle(pos, r, COLORS[move - 1] if move else PaperPanel.off_fill(), true, -1, true)
 		_strip.draw_circle(pos, r, INK if next else NotebookPaper.RULE, false, 3 if next else 1, true)
@@ -374,7 +378,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	var who := GameState.local_player_id
 	if _lost and _ticket and _day == GameState.asterisk_says.get("day") and _slot in GameState.asterisk_says.done.get(who, []):
-		_finish("You earned Husbandry XP.")
+		_finish(Winnings.LOST)
 	if _age >= GoatSteps.WAIT or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close(GoatSteps.LATER if _pending else "")
 	elif _phase in ["watch", "matched"]:

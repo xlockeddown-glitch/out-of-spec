@@ -22,8 +22,8 @@
   "lin_again": "Dr. Lin: \"It happened the way I told you. I checked my notes.\"",
   "paper": "The file's thin. Somebody has spilled soup on the page about who was to blame.",
   "paper_again": "You've read the file already. The soup stain's still there.",
-  "record": "Calibration record. Last done 365 d before that night, interval 180 d: 185 d overdue. As found then: %s at 30 %%, %s at 50 %% and %s at 75 %%, in percentage points. All inside its limit.",
-  "refusal": "Kestrel, 3 d before that night: \"I won't sign for these sensors until they're checked. Start at the dry end.\" Stamped OVERRULED.",
+  "record": "Calibration record. Last done 365 days before that night, interval 180 days: 185 days overdue. As found then: %s at 30 %%, %s at 50 %% and %s at 75 %%, in percentage points. All inside its limit.",
+  "refusal": "Kestrel, 3 days before that night: \"I won't sign for these sensors until they're checked. Start at the dry end.\" Stamped OVERRULED.",
   "blame": "Finding: \"Contractor error. Also spiders.\"",
   "log_note": "The hygrometer's own log, every hour from 18:00 to 06:00. The mister comes on below %s %%. It never came on.",
 
@@ -74,7 +74,7 @@
   "catch_hint_sticker": "A fresh sticker would have said IN SPEC all night, and so did the screen. Neither one checks the hygrometer.",
   "catch_hint_wet": "At 75 %% it's out by %s, and its limit is ± %s. It would have passed and gone straight back in.",
   "catch_hint_screen": "Both screens would show the same wrong number, because it's the same hygrometer.",
-  "caught": "That's the check Kestrel asked for, 3 d before. You write it up, sign it, and make two copies.",
+  "caught": "That's the check Kestrel asked for, 3 days before. You write it up, sign it, and make two copies.",
 
   "cert_title": "Greenhouse Four, put right",
   "cert_points": "Hygrometer H-4, as found on day %s: %s at 30 %%, %s at 50 %% and %s at 75 %%, in percentage points, known to ± %s (k = 2). Limit ± %s.",

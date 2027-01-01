@@ -62,7 +62,7 @@ var _back: Button
 
 
 static func open_for(from: Node) -> bool:
-	return open_page(from, GROUP, func() -> bool: return true, GemCuttingUI.new)
+	return open_page(from, GROUP, func() -> bool: return true, func() -> Node: return GemCuttingUI.new())
 
 
 func _ready() -> void:

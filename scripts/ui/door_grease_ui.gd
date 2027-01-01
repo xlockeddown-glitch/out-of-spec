@@ -78,9 +78,7 @@ static func hold_key(hours: float) -> String:
 
 
 static func hold_name(hours: float) -> String:
-	if hours < 1.0:
-		return line("ui_minutes") % SP811.number(hours * 60.0, 0)
-	return line("ui_hours") % SP811.number(hours, 0)
+	return Shuttle.span_text(hours)
 
 
 static func open_for(from: Node) -> bool:
@@ -234,7 +232,7 @@ static func hold_text(hold: Dictionary) -> String:
 	if hold.is_empty():
 		return line("ui_no_hold")
 	var out: Dictionary = DoorGrease.result(hold)
-	var said: String = line("ui_reads") % [SP811.number(hold.hours, 2 if hold.hours < 1.0 else 0),
+	var said: String = line("ui_reads") % [Shuttle.span_text(hold.hours),
 		SP811.number(hold.p1, 2), SP811.number(hold.t1, 1), SP811.number(hold.p2, 2), SP811.number(hold.t2, 1)]
 	said += "\n" + line("ui_fixed") % [SP811.number(DoorGrease.num("T_REF"), 0), SP811.number(out.first, 3), SP811.number(out.second, 3)]
 	said += "\n" + line("ui_loss") % [SP811.number(out.loss, 3), SP811.number(out.u, 3)]

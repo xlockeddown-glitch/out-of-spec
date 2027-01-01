@@ -492,7 +492,7 @@ func _process(_delta: float) -> void:
 	var catching: bool = reach and not spot_wins
 	if catching and not _told_reach:
 		_told_reach = true
-		_hud.push_log(VentSpider.WORDS["reach"] % [GameState.vent_spider_minutes(), Controls.prompt(&"interact")] if _below
+		_hud.push_log(VentSpider.WORDS["reach"] % [Shuttle.span_text(GameState.vent_spider_minutes() / 60.0), Controls.prompt(&"interact")] if _below
 			else "SENTINEL: in reach. Press " + Controls.prompt(&"interact") + " for the catch cup.")
 	if not catching and _cup.visible:
 		_cup.hide()
@@ -1591,7 +1591,7 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 		return
 	var schedule: String = ("No standard: not a calibration, still due day %d" % record.get("due_day", 0)
 		if not record.get("traceable", true)
-		else "Next due day %d (%d d)" % [record.get("due_day", 0), record.get("interval_days", 0)])
+		else "Next due day %d (days: %d)" % [record.get("due_day", 0), record.get("interval_days", 0)])
 	_hud.push_log("As-found %s°  As-left %s°  %s" % [
 		SP811.signed(record.get("as_found", 0.0)), SP811.signed(record.get("as_left", 0.0)), schedule])
 

@@ -318,8 +318,11 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		return "Lost answer did not pay."
 	guest.answer_timeout_ms = 3000
 	var xp := farm.skill_xp("husbandry", who)
-	if not _ask(guest, &"egg_finish", args).ok or xp == 0 or xp != farm.skill_xp("husbandry", who):
+	var paid: Dictionary = _ask(guest, &"egg_finish", args)
+	if not paid.ok or xp == 0 or xp != farm.skill_xp("husbandry", who):
 		return "Replay paid twice."
+	if paid.get("got", {}).get("xp", {}).get("husbandry") != xp:
+		return "The friend was not told what the egg paid: %s." % [paid]
 	if not host.ok or not farm.egg_finish(host.ticket, 0).ok or farm.skill_xp("husbandry", ME) != xp:
 		return "Wrong returns or XP."
 	if not _both(func() -> bool: return seen.has([ME, "cheer"]) and seen.has([who, "cheer"])):
@@ -704,12 +707,14 @@ func _late_finish(page: EggUI) -> String:
 	var reply := GameState.egg_finish(page._ticket, 0)
 	FarmCommands.guest = true
 	page._process(0.1)
-	if problem == "" and (page._pending or page._hint.text != EggUI.caption(page._day, page._slot)):
+	if problem == "" and (page._pending or page._hint.text != EggUI.caption(page._day, page._slot) + "\n" + Winnings.COUNTED):
 		problem = "The page missed the nest in the done list."
+	reply.got = {"xp": {"husbandry": xp}}  # as the host sends it
 	finish_answer.emit(reply)
 	FarmCommands.guest = false
 	FarmCommands.remote = Callable()
-	if problem == "" and (page._closed or page._waiting or page._hint.text != EggUI.caption(page._day, page._slot)
+	var paid := "%s\nYou earned %d Husbandry XP." % [EggUI.caption(page._day, page._slot), xp]
+	if problem == "" and (page._closed or page._waiting or page._hint.text != paid
 			or not reply.ok or GameState.skill_xp("husbandry", ME) != before + xp):
 		problem = "A late answer changed the result or the award."
 	return problem
@@ -814,7 +819,7 @@ func _retries(root: Window) -> String:
 			problem = "A correct roll did not wait for the host. %s %s" % [sent, page._hint.text]
 	if problem == "":
 		page._process(0.11)
-		if sent.size() != 3 or page._pending or page._hint.text != EggUI.caption(day, 0):
+		if sent.size() != 3 or page._pending or page._hint.text != EggUI.caption(day, 0) + "\n" + Winnings.COUNTED:
 			problem = "The roll did not finish on its own. %s %s" % [sent, page._hint.text]
 	var chosen := [77, _answer(page._row)]
 	if problem == "" and sent != [chosen, chosen, chosen]:

@@ -34,7 +34,7 @@ var _shows_gem := false
 
 
 static func open_for(from: Node) -> bool:
-	return open_page(from, GROUP, func() -> bool: return true, GemCaseUI.new)
+	return open_page(from, GROUP, func() -> bool: return true, func() -> Node: return GemCaseUI.new())
 
 
 func _ready() -> void:

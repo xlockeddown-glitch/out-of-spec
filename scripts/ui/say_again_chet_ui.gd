@@ -160,7 +160,7 @@ func _request() -> void:
 		_send.grab_focus()
 	elif _ticket:
 		_choice = reply.choice
-		_finish()
+		_finish(reply)
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -241,14 +241,13 @@ func _show_signal() -> void:
 		_portrait.speak("neutral", row.opening)
 		(_choices.get_child(0) as Button).grab_focus()
 
-func _finish() -> void:
+func _finish(reply: Variant = null) -> void:
 	_pending = false
 	_lost = false
 	_hide_keys()
 	_voice.text = _call.row.caller
 	_words.text = _call.row.choices[_choice].reply
-	var source := DataManager.get_record(&"skills", "chet_" + _call.rarity, "xp_sources")
-	_hint.text = "Call complete. You earned %d Calibration XP." % int(source.xp)
+	_hint.text = "Call complete. " + Winnings.words(reply)
 	_portrait.speak("neutral", _words.text)
 	_play(4)
 

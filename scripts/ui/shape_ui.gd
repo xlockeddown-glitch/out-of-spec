@@ -96,8 +96,12 @@ func _show(reply: Dictionary) -> void:
 		_pending = false
 		_lost = -1
 		_item = reply.item
-		_title.text = _item + ("   New for the bed." if reply.fresh else "")
-		_hint.text = "It crumbled a little. Look what was under it!" if reply.missed else OldShapes.NOTES[_item]
+		_title.text = "You found: " + _item
+		_hint.text = "%s\n%s %s\nPress %s or tap the picture to put it away." % [
+			"It crumbled a little, and this was under it." if reply.missed else OldShapes.NOTES[_item],
+			"It's new. You can see it in the sand bed on the farm and in your notebook under Old Shapes." if reply.fresh \
+				else "The farm had this one already. It's in the sand bed and in your notebook under Old Shapes.",
+			Winnings.words(reply), Controls.prompt(&"interact")]
 		_end = 0
 
 ## The host's answer to this round's finish, after the wait for it was over.
@@ -194,11 +198,10 @@ func _process(delta: float) -> void:
 			close("This patch is brushed.")
 		elif _lost > 5:
 			close("No reply yet. This patch may have been saved.")
-	elif _end >= 0:
-		_end += delta
-		_track.queue_redraw()
-		if _end >= 2.3:
-			close()
+	elif _end >= 0: # The find stays up until the player puts it away.
+		if _end < 2.3:
+			_end += delta
+			_track.queue_redraw()
 	elif bar and not bar.finished and not typing:
 		var move := Pads.left_stick()
 		if move.length() < DialUI.STICK_REST:

@@ -115,7 +115,7 @@ func _request() -> void:
 		_go.text = "Ask again" if _lost else "Try again"
 		_go.grab_focus()
 	elif _ticket:
-		_finish(int(reply.xp))
+		_finish(reply)
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -145,14 +145,14 @@ func _next() -> void:
 	(_flips.get_child(0) as Button).grab_focus()
 	_track.queue_redraw()
 
-func _finish(xp: int) -> void:
+func _finish(reply: Variant = null) -> void:
 	_pending = false
 	_lost = false
 	_run = RabbitBridges.RUNS
 	_go.text = "Across!"
 	_go.disabled = true
 	var words := "One slept through it." if _row.asleep else "Everyone made it!"
-	_hint.text = words + ("  +%d Husbandry XP" % xp if xp > 0 else "  Earned Husbandry XP.")
+	_hint.text = words + "\n" + Winnings.words(reply)
 	_track.queue_redraw()
 	_play(5)
 
@@ -214,7 +214,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	var who := GameState.local_player_id
 	if _lost and _ticket and _day == GameState.rabbit_crossings.get("day") and _slot in GameState.rabbit_crossings.done.get(who, []):
-		_finish(0)
+		_finish()
 	if _age >= RabbitBridges.WAIT or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close(RabbitBridges.LATER if _pending else "")
 	elif _flips.visible:

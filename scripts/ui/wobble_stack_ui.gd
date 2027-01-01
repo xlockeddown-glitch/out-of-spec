@@ -209,7 +209,7 @@ func _send(action: StringName, args: Array) -> void:
 			_retry = [action, args]
 			_keys(false, "Check again" if lost else "Try again")
 	elif action == &"wobble_finish":
-		_win(reply.xp)
+		_win(reply)
 	else:
 		_turn = reply
 		_cancel_args = [_turn.ticket]
@@ -241,13 +241,13 @@ func _play(id: int) -> void:
 		_sound.stream = KnockBar.sound(id)
 		_sound.play()
 
-func _win(xp: int) -> void:
+func _win(reply: Variant = null) -> void:
 	_pending = false
 	_retry = []
 	_won = true
 	_clock = Time.get_ticks_msec()
 	_count.text = "6 / 6"
-	_hint.text = "Nap approved! You got %d Spelunking XP." % xp
+	_hint.text = "Nap approved! " + Winnings.words(reply)
 	_keys(false, "")
 	_play(1)
 
@@ -334,7 +334,9 @@ func _process(_delta: float) -> void:
 	elif not _watch.is_empty():
 		_spectate()
 	elif _retry and _retry[0] == &"wobble_finish" and _day == GameState.wobble_stacks.get("day") and _slot in GameState.wobble_stacks.done.get(who, []):
-		_win(GameState.skill_xp("spelunking", who) - _xp)
+		# The finish counted but its answer never came: the synced farm still says what it paid.
+		var paid := GameState.skill_xp("spelunking", who) - _xp
+		_win({"got": {"xp": {"spelunking": paid}}} if paid > 0 else null)
 	elif not _waiting and not _turn.is_empty() and (_pending or _won):
 		var live := WobbleStack.playing(_slot, _day, who)
 		if _pending and live.get("ticket") == _turn.ticket and live.step > _turn.step and not live.lean and live.height > _turn.height:

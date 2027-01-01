@@ -82,7 +82,8 @@ func _finish(quality: int) -> void:
 	var words: String = "Collected %d %s." % [int(answer.count), FabRules.material_name(_node.reward)]
 	if quality >= 850:
 		words += " Great swing!"
-	close((words + " " + str(answer.get("extra", ""))).strip_edges())
+	words = (words + " " + str(answer.get("extra", ""))).strip_edges()
+	close((words + " " + Winnings.xp_words(answer)).strip_edges())
 
 
 func _input(event: InputEvent) -> void:

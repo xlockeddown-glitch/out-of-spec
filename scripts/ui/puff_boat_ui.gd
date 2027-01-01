@@ -9,7 +9,6 @@ var _day: int
 var _at: Vector2
 var _mode: int
 var _ticket := 0
-var _before_xp: int
 var _age := 0.0
 var _turn_age := 0.0
 var _rest := true
@@ -162,6 +161,9 @@ func _request() -> void:
 		[_ticket, PuffRun.chunks(_path)] if _ticket else [_slot, _day, _mode, _page_id])
 	_waiting = false
 	if _closed or not _pending:
+		# A guest can see the run in the farm's book before the answer that says what it paid.
+		if not _closed and _ticket and reply is Dictionary and reply.has("got"):
+			_goodbye(reply)
 		return
 	_lost = not reply is Dictionary or reply.get("reason") in [ZonePresence.NO_ANSWER, FarmCommands.MAYBE_DONE_TEXT]
 	if _lost or not reply.ok:
@@ -172,14 +174,13 @@ func _request() -> void:
 		_retry = true
 		_puff.text = "Check again" if _lost else "Try again"
 	elif _ticket:
-		_finish(reply.xp)
+		_finish(reply)
 		return
 	else:
 		_ticket = reply.ticket
 		_turn_age = _age
 		_cancel_args = [_ticket]
 		_mode = reply.mode
-		_before_xp = GameState.skill_xp("navigation", GameState.local_player_id)
 		_row = PuffRun.deal(GameState.world_seed, _day, _slot, reply.level, _mode)
 		if _run.row.is_empty():
 			_run.build(_slot, _at, _row, true)
@@ -195,12 +196,15 @@ func _request() -> void:
 	_puff.show()
 	_puff.grab_focus()
 
-func _finish(xp: int) -> void:
+func _finish(reply: Variant = null) -> void:
 	_pending = false
 	_puff.hide()
 	_back.grab_focus()
 	_guard = _age + 0.55
-	_hint.text = "%s waves and gives you %d Navigation XP." % [PuffRun.RIDERS[_row.rider], xp]
+	_goodbye(reply)
+
+func _goodbye(reply: Variant) -> void:
+	_hint.text = "%s waves goodbye. %s" % [PuffRun.RIDERS[_row.rider], Winnings.words(reply)]
 
 func _press() -> void:
 	if _rest or _waiting or not _puff.visible:
@@ -307,7 +311,7 @@ func _process(delta: float) -> void:
 	if who in fleet and fleet[who].ticket == _ticket:
 		_gusts = fleet[who].gusts
 	if _pending and (_waiting or _lost) and _day == GameState.puff_boats.get("day") and _slot in GameState.puff_boats.done.get(who, []):
-		_finish(GameState.skill_xp("navigation", who) - _before_xp)
+		_finish({} if _lost else {"ok": true})
 	if _left.visible and not _rest and not PlaytestNotes.is_typing():
 		_time += delta
 		while _time >= 0.2 and _left.visible and not _closed:

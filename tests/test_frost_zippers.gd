@@ -359,7 +359,7 @@ func test_page() -> String:
 		host.hold = mode >= 4
 		host.wait_for = &"frost_finish" if mode == 7 else &"frost_start"
 		host.sent.clear()
-		host.replies = [null, {"ok": false, "reason": "A moment."}, {"ok": true, "ticket": 77, "xp": 10}]
+		host.replies = [null, {"ok": false, "reason": "A moment."}, {"ok": true, "ticket": 77, "xp": 10, "got": {"xp": {"scavenging": 10}}}]
 		MinigameSettings.set_mode(mode % 4)
 		GameSettings.set_reduced_effects(mode == 1)
 		var page := await _open_page(root, [21, 1, 7, 3][mode % 4])
@@ -585,7 +585,7 @@ func _replies(root: Window, host: Dictionary, blocked: bool) -> String:
 						page.close()
 						return "Could not sync a lost lift."
 					page._process(0.1)
-				var words := "One long ribbon!" if why == "sync" else FrostPeel.LATER
+				var words := "One long ribbon!\n" + Winnings.LOST if why == "sync" else FrostPeel.LATER
 				if page._pending or page._lost or page._lift.visible or not page._back.has_focus() or page._hint.text != words:
 					page.close()
 					return "Wrong final state after " + why

@@ -37,7 +37,7 @@ var _gems: Dictionary[String, Label] = {}
 
 
 static func open_for(from: Node) -> bool:
-	return open_page(from, GROUP, func() -> bool: return GameState.is_in_service(CaratBalance.ID), CaratBalanceUI.new)
+	return open_page(from, GROUP, func() -> bool: return GameState.is_in_service(CaratBalance.ID), func() -> Node: return CaratBalanceUI.new())
 
 
 func _ready() -> void:

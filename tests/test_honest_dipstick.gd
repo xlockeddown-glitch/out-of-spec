@@ -176,6 +176,8 @@ func _play(yard: Yard, pad: bool) -> String:
 	if farm.verb_target().get("patch") != "edda": why += "Lost Edda."
 	tray.keys._press(KEY_E, JOY_BUTTON_A if pad else -1)
 	await world._frames()
+	tray.keys._press(KEY_ESCAPE) # Put her speech card away.
+	await world._frames()
 	tray.keys._press(KEY_E, JOY_BUTTON_A if pad else -1)
 	await world._frames()
 	if PlayerText.glue(D.line("calm")) not in world._log(farm): why += " Lost Edda's reminder."

@@ -279,7 +279,7 @@ func _count_words(id: String, left: int) -> String:
 func _buff_line(r: Dictionary) -> String:
 	var buff: Dictionary = r["buff"]
 	var seconds: int = int(buff["duration_s"])
-	var duration: String = "%d s" % seconds if seconds % 60 != 0 else "%d min" % (seconds / 60.0)
+	var duration: String = "%d seconds" % seconds if seconds % 60 != 0 else Shuttle.span_text(seconds / 3600.0)
 	return "%s +%d %% for %s" % [str(buff["kind"]).replace("_", " "), roundi(float(buff["magnitude"]) * 100.0), duration]
 
 
@@ -514,7 +514,7 @@ func _request(action: StringName, args: Array) -> void:
 
 
 func _result(answer: Dictionary) -> void:
-	_words = answer.get("text", "")
+	_words = (str(answer.get("text", "")) + " " + Winnings.xp_words(answer)).strip_edges()
 	if randi_range(1, 12) == 1 and tab == TAB_COOK:
 		_words += " " + MiningBar.surprise(_bag, CookingBar.SURPRISES)
 	_finish_time = 0

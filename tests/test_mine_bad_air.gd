@@ -139,11 +139,11 @@ func test_air_refusal_sets_lockout_and_expires_after_fifteen_minutes() -> String
 		var locked: String = gs.take_find(str(c_find["id"]), day, HOST)
 		if not locked.begins_with("Still catching your breath ("):
 			problems.append("Clear find during lockout returned '%s'." % locked)
-		# 14 minutes later: still locked out (1 min left).
+		# 14 minutes later: still locked out (1 minute left).
 		GameClock.elapsed_days = start + 14.0 / 1440.0
 		var almost: String = gs.take_find(str(c_find["id"]), day, HOST)
-		if almost != "Still catching your breath (1 min).":
-			problems.append("At 14 min expected 1 min left, got '%s'." % almost)
+		if almost != "Still catching your breath (1 minute).":
+			problems.append("At 14 min expected 1 minute left, got '%s'." % almost)
 		# 15 minutes later: lockout expired, find succeeds.
 		GameClock.elapsed_days = start + 15.0 / 1440.0
 		var ok: String = gs.take_find(str(c_find["id"]), day, HOST)

@@ -313,6 +313,9 @@ func _on_farm(world: RefCounted, farm: Node) -> String:
 		await world._frames(3)
 		if GameState.side_state[ID].stage != deed[1]:
 			return "E at %s left it at '%s'." % [deed[0], GameState.side_state[ID].stage]
+		if deed[0] != "crack": # Put the speech card away.
+			world._tree().root.push_input(world._press(KEY_ESCAPE))
+			await world._frames(3)
 	why = _swing(rock._strip)
 	if why != "":
 		return why

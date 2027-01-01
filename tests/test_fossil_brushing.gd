@@ -587,6 +587,9 @@ func _answers(host: Dictionary) -> String:
 			if page._end != 0 or page._item != "Curly Stone":
 				return "Missed the late answer."
 			page._process(3)
+			if page._closed:
+				return "The find went away by itself."
+			_click(page, true, Vector2(3, 2))
 			if not page._closed or host.words != [""]:
 				return "The find didn't end."
 			continue

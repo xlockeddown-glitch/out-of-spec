@@ -591,7 +591,7 @@ func _answers(world: World, farm: Node) -> String:
 		return "Said a mend that may be saved was not."
 	GameState.crockery = {"day": 1, "shelf": [pair[0]], "counts": {HOST: 1}, "done": {HOST: {pair[0]: 1}}}
 	GameState.crockery_changed.emit()
-	if page.fixed.size() != 6 or not page.keys[3].disabled or not page.shell.note.text.begins_with("Mended, good. 3 ") or not page.shell.note.text.ends_with("One more tray today."):
+	if page.fixed.size() != 6 or not page.keys[3].disabled or not page.shell.note.text.begins_with("Mended, good. " + Winnings.LOST) or not page.shell.note.text.ends_with("One more tray today."):
 		return "A lost answer left it unfinished: " + page.shell.note.text
 	page.free()
 	# The book comes first, while the answer is still on its way.

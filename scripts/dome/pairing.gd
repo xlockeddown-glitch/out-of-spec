@@ -164,7 +164,7 @@ static func mother_problem(farm: Node, species_id: String) -> String:
 		return "The farm doesn't keep that tarantula."
 	var left: float = rest_left(farm, species_id)
 	if left > 0.0:
-		return "The %s is resting for another %s d." % [Substrates.species_name(species_id), SP811.number(ceilf(left * 10.0) / 10.0, 1)]
+		return "The %s is resting for another %s." % [Substrates.species_name(species_id), Shuttle.days_text(SP811.number(ceilf(left * 10.0) / 10.0, 1))]
 	var molting: String = Molts.pairing_problem(farm, species_id)
 	if molting != "":
 		return molting
@@ -210,8 +210,8 @@ static func start(farm: Node, mother: String, temp_c: float, humidity_pct: float
 	state["set_temp_c"] = temp_c if state["with_temp"] else 0.0
 	state["started"] = GameClock.elapsed_days
 	var own: String = SpiderLine.pairing_started(farm, mother)
-	farm.post_phone(own if own != "" else "PAIRING TANK: The %s is in, and so is a male %s on loan from another keeper. He is drumming. Give them %s h." % [
-		mother_name(state), mother_name(state), SP811.number(num("court_days") * 24.0, 0)])
+	farm.post_phone(own if own != "" else "PAIRING TANK: The %s is in, and so is a male %s on loan from another keeper. He is drumming. Give them %s." % [
+		mother_name(state), mother_name(state), Shuttle.span_text(num("court_days") * 24.0)])
 	farm.pairing_changed.emit()
 	return ""
 
@@ -266,11 +266,11 @@ static func tick(farm: Node, days: float, before: Dictionary) -> void:
 
 static func _say_step(farm: Node, state: Dictionary) -> void:
 	if state["stage"] == GRAVID:
-		farm.post_phone("PAIRING TANK: He drummed, she drummed back, and they have mated. He is out safely and on his way home. Hold the climate and the %s should lay in %s d." % [
-			mother_name(state), SP811.number(num("sac_days") - num("court_days"), 1)])
+		farm.post_phone("PAIRING TANK: He drummed, she drummed back, and they have mated. He is out safely and on his way home. Hold the climate and the %s should lay in %s." % [
+			mother_name(state), Shuttle.days_text(SP811.number(num("sac_days") - num("court_days"), 1))])
 	else:
-		farm.post_phone("PAIRING TANK: The %s has laid. Her egg sac is round as a button, and she keeps a leg on it. Hold the climate for %s d more." % [
-			mother_name(state), _days(num("hatch_days") - num("sac_days"))])
+		farm.post_phone("PAIRING TANK: The %s has laid. Her egg sac is round as a button, and she keeps a leg on it. Hold the climate for %s more." % [
+			mother_name(state), Shuttle.days_text(_days(num("hatch_days") - num("sac_days")))])
 
 
 static func _hatch(farm: Node, at: float) -> void:
@@ -280,8 +280,8 @@ static func _hatch(farm: Node, at: float) -> void:
 	state["slings"][mother] = int(state["slings"].get(mother, 0)) + clutch
 	state["hatched"] = int(state["hatched"]) + 1
 	BurrowCase.hatched(farm, mother)
-	farm.post_phone("PAIRING TANK: Hundreds of slings hatched. %s are on your rack and the rest are off to other keepers. The %s is back in her own tank, and wants food and %s d of rest." % [
-		SP811.integer(clutch), mother_name(state), _days(num("rest_days"))])
+	farm.post_phone("PAIRING TANK: Hundreds of slings hatched. %s are on your rack and the rest are off to other keepers. The %s is back in her own tank, and wants food and %s of rest." % [
+		SP811.integer(clutch), mother_name(state), Shuttle.days_text(_days(num("rest_days")))])
 	farm.post_phone("LIN: " + line("lin/pairing/hatched"))
 	_go_home(state, at)
 	SpiderLine.hatched(farm, mother, at)
@@ -303,8 +303,8 @@ static func _lose(farm: Node, quantity: String, at: float) -> void:
 	var display: float = state[QUANTITIES[quantity]["set"]]
 	var what: String = { COURTING: "They never settled, and he has gone home.", GRAVID: "She never laid.",
 		SAC: "The egg sac didn't make it, and she has cleared it away, as tarantulas do." }[state["stage"]]
-	farm.post_phone("PAIRING TANK: %s The %s is fine, and wants %s d of rest. The %s read %s the whole time. Calibrate it to see its as-found error." % [
-		what, mother_name(state), _days(num("rest_days")), instrument_label(QUANTITIES[quantity]["instrument"]), value_text(display, quantity)])
+	farm.post_phone("PAIRING TANK: %s The %s is fine, and wants %s of rest. The %s read %s the whole time. Calibrate it to see its as-found error." % [
+		what, mother_name(state), Shuttle.days_text(_days(num("rest_days"))), instrument_label(QUANTITIES[quantity]["instrument"]), value_text(display, quantity)])
 	state["suspect"] = { "quantity": quantity, "display": display, "low": band[0], "high": band[1], "at": snappedf(at, 0.001) }
 	_go_home(state, at)
 	SpiderLine.pairing_lost(farm)
@@ -337,8 +337,8 @@ static func after_calibration(farm: Node, record: Dictionary, prior_drift: float
 	var text: String = "PAIRING TANK: The %s's as-found error was %s (U = %s, k = 2)." % [
 		instrument_label(record["instrument_id"]), sensor.format_value(as_found), SP811.number(u, 2)]
 	if since >= 0.05:
-		text += " It drifts about %s a day, so it was nearer %s when she gave up, %s d ago." % [
-			SP811.number(rate, 2), sensor.format_value(then), SP811.number(since, 1)]
+		text += " It drifts about %s a day, so it was nearer %s when she gave up, %s ago." % [
+			SP811.number(rate, 2), sensor.format_value(then), Shuttle.days_text(SP811.number(since, 1))]
 	text += " While it read %s, the air got to about %s. Her eggs needed %s." % [
 		value_text(suspect["display"], quantity), value_text(air, quantity), range_text(band, quantity)]
 	if air > band[0] + u and air < band[1] - u:
@@ -420,8 +420,8 @@ static func progress_text(farm: Node) -> String:
 	var due: float = num({ COURTING: "court_days", GRAVID: "sac_days", SAC: "hatch_days" }[state["stage"]])
 	var left: float = maxf(0.0, float(state["started"]) + due - GameClock.elapsed_days)
 	if state["stage"] == COURTING:
-		return "Mating, %s h left" % SP811.number(ceilf(left * 24.0 - EPS), 0)
-	return "%s in %s d" % ["Laying" if state["stage"] == GRAVID else "Hatching", SP811.number(left, 1)]
+		return "Mating, %s left" % Shuttle.span_text(ceilf(left * 24.0 - EPS))
+	return "%s in %s" % ["Laying" if state["stage"] == GRAVID else "Hatching", Shuttle.days_text(SP811.number(left, 1))]
 
 
 ## What real tarantulas do at this point: data/pairing.json's own words.

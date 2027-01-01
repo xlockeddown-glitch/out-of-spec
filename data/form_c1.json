@@ -77,7 +77,7 @@
   "ui_exam_body": "You and Sora-7 each measure the same sealed capsule. Only OIRM knows its real value.",
   "ui_en": "En is the gap between the two results, divided by the uncertainty of the two together. Up to 1, they agree.",
   "ui_coming": "The capsule comes on day %s.",
-  "ui_measure": "Measure the capsule (%s h)",
+  "ui_measure": "Measure the capsule (%s)",
   "ui_subject": "Sealed capsule, nominal %s N·m",
   "ui_read": "%s read %s N·m.",
   "ui_budget": "What makes it uncertain (standard uncertainties): the standard %s N·m, your hand %s N·m, the display %s N·m.",

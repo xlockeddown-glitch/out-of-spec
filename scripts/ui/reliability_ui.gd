@@ -120,7 +120,7 @@ static func _interval_row(row: Dictionary) -> Dictionary:
 	for why: String in Reliability.REASONS:
 		if row["left_out"].has(why):
 			out.append("%s %s" % [SP811.integer(row["left_out"][why]), why])
-	return { "cells": [row["name"], "%s d" % SP811.integer(row["interval"]), _count(row["passed"], row["count"]), _count(row["near_passed"], near),
+	return { "cells": [row["name"], Shuttle.days_text(SP811.integer(row["interval"])), _count(row["passed"], row["count"]), _count(row["near_passed"], near),
 		share, row["verdict"], ", ".join(out) if not out.is_empty() else "None"], "marked": 5, "ink": INK[row["verdict"]] }
 
 

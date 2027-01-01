@@ -123,12 +123,12 @@ func test_next_window_is_ahead_and_is_open_agrees_with_it() -> String:
 func test_the_window_line_is_short_and_says_when() -> String:
 	var problems: Array[String] = []
 	var phobos: String = Shuttle.window_line(Shuttle.PHOBOS, 0.0)
-	if phobos != "Phobos: next window 08:30, in 2 h 30 min.":
+	if phobos != "Phobos: next window 08:30, in 2 hours 30 minutes.":
 		problems.append("Phobos before its first window: '%s'" % phobos)
-	if Shuttle.window_line(Shuttle.PHOBOS, _h(3.0)) != "Phobos: window open, closes 09:30, in 30 min.":
+	if Shuttle.window_line(Shuttle.PHOBOS, _h(3.0)) != "Phobos: window open, closes 09:30, in 30 minutes.":
 		problems.append("Phobos in its window: '%s'" % Shuttle.window_line(Shuttle.PHOBOS, _h(3.0)))
 	# The second window of the day closes at its own minute, not the first's.
-	if Shuttle.window_line(Shuttle.PHOBOS, _h(14.0)) != "Phobos: window open, closes 20:30, in 30 min.":
+	if Shuttle.window_line(Shuttle.PHOBOS, _h(14.0)) != "Phobos: window open, closes 20:30, in 30 minutes.":
 		problems.append("Phobos in its second window: '%s'" % Shuttle.window_line(Shuttle.PHOBOS, _h(14.0)))
 	var up: String = Shuttle.window_line(Shuttle.DEIMOS, _h(36.0))
 	if up != "Deimos: up, closes in 1 day.":
@@ -136,9 +136,9 @@ func test_the_window_line_is_short_and_says_when() -> String:
 	var down: String = Shuttle.window_line(Shuttle.DEIMOS, _h(70.0))
 	if not down.begins_with("Deimos: down, up again in 2 days"):
 		problems.append("Deimos down: '%s'" % down)
-	if Shuttle.span_text(0.2) != "12 min" or Shuttle.span_text(3.0 + 10.0 / 60.0) != "3 h 10 min":
+	if Shuttle.span_text(0.2) != "12 minutes" or Shuttle.span_text(3.0 + 10.0 / 60.0) != "3 hours 10 minutes":
 		problems.append("A span of hours reads in hours and minutes.")
-	if Shuttle.span_text(23.99) != "1 day" or Shuttle.span_text(24.0) != "1 day" or Shuttle.span_text(23.9833) != "23 h 59 min":
+	if Shuttle.span_text(23.99) != "1 day" or Shuttle.span_text(24.0) != "1 day" or Shuttle.span_text(23.9833) != "23 hours 59 minutes":
 		problems.append("The gap just under a day: '%s', '%s', '%s'" % [Shuttle.span_text(23.99), Shuttle.span_text(24.0), Shuttle.span_text(23.9833)])
 	return "\n".join(problems)
 

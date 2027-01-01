@@ -10635,7 +10635,7 @@ func master_audit_problem() -> String:
 	var today: int = GameClock.get_day_index()
 	var until: int = int(master_audit.get("cooldown_until", 0))
 	if until > today:
-		return "Master audit on cooldown until day %s (%s d remaining)." % [
+		return "Master audit on cooldown until day %s (days remaining: %s)." % [
 			SP811.integer(until), SP811.integer(until - today)]
 	for rid: Variant in robots:
 		if is_interlock_overridden(str(rid)):
@@ -10788,7 +10788,7 @@ func _run_master_audit(day: int) -> void:
 				interlock_violated = true
 				break
 	if interlock_violated:
-		findings.append("Finding: Robot safety interlock overridden within the last %s d." % SP811.integer(MASTER_AUDIT_INTERLOCK_DAYS))
+		findings.append("Finding: Robot safety interlock overridden within the last %s days." % SP811.integer(MASTER_AUDIT_INTERLOCK_DAYS))
 	# 3. Conservatory climate in band at the morning check.
 	var climate_causes: PackedStringArray = molt_pause_causes()
 	if not climate_causes.is_empty():
@@ -23900,7 +23900,10 @@ func asterisk_finish(ticket: int, picks: int, player_id: String = "") -> Diction
 	var done: Dictionary = asterisk_says.get_or_add("done", {})
 	done.get_or_add(who, []).append(turn.slot)
 	var before := skill_xp("husbandry", who)
-	_award_xp("asterisk_" + tier, who)
+	# Asking to see the moves again takes a little off, and never all of it.
+	var row := DataManager.get_record(SKILLS_TABLE, "asterisk_" + tier, "xp_sources")
+	var full := float(row.xp)
+	_award_xp("asterisk_" + tier, who, maxf(1.0, full - float(row.get("again_cost", 0)) * int(turn.get("looks", 0))) / full)
 	var answer := {"ok": true, "ticket": ticket, "xp": skill_xp("husbandry", who) - before}
 	_asterisk_answers[who] = answer
 	_walkers().mining_pose(who, "asterisk", AsteriskSays.pose_id(turn), "cheer")
