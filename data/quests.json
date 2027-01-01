@@ -1711,11 +1711,11 @@
       "id": "weighing_asterisk", "kind": "story", "giver": "mungo", "title": "Weighing Asterisk", "scope": "farm", "side": true, "queue": true, "gates": {"quest_done": "nine_out_of_ten"}, "offer": {"when": "always"}, "offer_line": "I fly freight, and my next passenger is a goat. Could you meet me by her pen in Ta-Dah and help me weigh her?",
       "steps": [
         {"id": "asked", "text": "Talk to Mungo by Asterisk's pen in Ta-Dah on Hullabaloo.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["asked", "checked", "laid", "noted", "weighed", "chosen"]},
-        {"id": "checked", "text": "Put the crate on both scales and find out what one number stands for.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["checked", "laid", "noted", "weighed", "chosen"]},
-        {"id": "laid", "text": "Find a way to get all of Asterisk on the scales.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["laid", "noted", "weighed", "chosen"]},
-        {"id": "noted", "text": "Stand by one dial. Read both at the same moment, three times.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["noted", "weighed", "chosen"]},
-        {"id": "weighed", "text": "Work out how much Asterisk weighs at one of the scales.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["weighed", "chosen"]},
-        {"id": "chosen", "text": "Tell Mungo where Asterisk should stand in the photo.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["chosen"]}
+        {"id": "checked", "text": "Put the crate on both scales in Ta-Dah and find out what one number stands for.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["checked", "laid", "noted", "weighed", "chosen"]},
+        {"id": "laid", "text": "Find a way to get all of Asterisk on the scales in Ta-Dah.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["laid", "noted", "weighed", "chosen"]},
+        {"id": "noted", "text": "Stand by one dial in Ta-Dah and call “now” three times.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["noted", "weighed", "chosen"]},
+        {"id": "weighed", "text": "At one of the scales in Ta-Dah, work out how much Asterisk weighs.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["weighed", "chosen"]},
+        {"id": "chosen", "text": "Tell Mungo in Ta-Dah where Asterisk should stand in the photo.", "check": "side_stage", "quest": "weighing_asterisk", "is": ["chosen"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Asterisk ate the form, so I filled in a second one. I'm keeping it in my boot until we land."}
     },

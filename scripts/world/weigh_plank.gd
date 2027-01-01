@@ -35,6 +35,9 @@ var _last: Dictionary = {}
 var _time := 0.0
 var _still := 0.0
 var _asking := false
+var _day := -1
+## The scale the crate was put on last, or -1 while it stands on the ground.
+var _crate_side := -1
 
 
 func build(scene: HullabalooHub, town: HullabalooTown) -> void:
@@ -56,7 +59,8 @@ func build(scene: HullabalooHub, town: HullabalooTown) -> void:
 	GameState.side_changed.connect(refresh)
 	GameState.quests_changed.connect(refresh)
 	GameState.farm_loaded.connect(_forget)
-	GameClock.day_started.connect(func(_day: int) -> void: refresh())
+	GameClock.day_started.connect(_new_day)
+	GameClock.guest_time_shown.connect(_new_day)  # A guest gets no day_started.
 	_forget()
 
 
@@ -140,6 +144,8 @@ func _plank() -> void:
 		for z: float in [-0.24, 0.24]:
 			kit.ball(Vector3(side * (Q.HALF_M + 0.28), TOP + 0.15, z), 0.05, T.PLUM, 8)
 	_kit(plank, kit)
+	# Fills the gap between the two scales, so nobody walks through the wood.
+	solids.append(ClaimPatch.solid(plank, Vector3(1.6, 1.0, 0.8)))
 
 
 func _mungo() -> void:
@@ -265,8 +271,15 @@ func use(side: int) -> void:
 			hub._toast(WellUI.said_by(reply))
 
 
+## A guest hears this every frame, so only a new day counts.
+func _new_day(_index: int = 0) -> void:
+	if _day != GameClock.get_day_index():
+		refresh()
+
+
 func _forget() -> void:
 	_last = {}
+	_crate_side = -1
 	_still = 0.0
 	refresh()
 
@@ -279,6 +292,7 @@ func weighing() -> bool:
 func refresh() -> void:
 	var row: Dictionary = GameState.side_state[Q.ID]
 	var today := GameClock.get_day_index()
+	_day = today
 	visible = GameState.quest_state.has(Q.ID) or QuestEngine.is_done(GameState, Q.ID)
 	var over: bool = row.stage == "chosen"
 	plank.visible = row.stage in ["laid", "noted", "weighed", "chosen"]
@@ -286,7 +300,8 @@ func refresh() -> void:
 	goat.process_mode = Node.PROCESS_MODE_INHERIT if goat.visible else Node.PROCESS_MODE_DISABLED
 	hub.goat_boards.goat.visible = not goat.visible
 	crate.visible = not plank.visible
-	crate.position = _crate_at(row)
+	_crate_side = _last_tried(row)
+	crate.position = Vector3(0, 0, 0.1) if _crate_side < 0 else Vector3(Q.HALF_M if _crate_side else -Q.HALF_M, TOP, 0)
 	mungo.visible = not over or today <= row.wait_until
 	photo.visible = over and today > row.wait_until
 	for child: Node3D in photo.get_children():
@@ -334,12 +349,17 @@ func _say(side: int, words: String, seconds: float) -> void:
 	_bubble_left[side] = seconds
 
 
-func _crate_at(row: Dictionary) -> Vector3:
-	if row.stage == "asked" and row.found & 3 in [1, 2]:
-		return Vector3(-Q.HALF_M if row.found & 1 else Q.HALF_M, TOP, 0)
-	if row.stage == "asked" and row.found & 3 == 3:
-		return Vector3(Q.HALF_M, TOP, 0)
-	return Vector3(0, 0, 0.1)
+## Which scale the crate was tried on last. The row only knows that both were, so this watches which came second.
+func _last_tried(row: Dictionary) -> int:
+	var tried: int = row.found & 3
+	if row.stage != "asked" or tried == 0:
+		return -1
+	if tried < 3:
+		return tried - 1
+	var before: int = _last.get("found", 0) & 3
+	if before in [1, 2]:
+		return Q.RIGHT if before == 1 else Q.LEFT
+	return _crate_side if _crate_side >= 0 else Q.RIGHT
 
 
 ## Where she stands when the left dial says so much.

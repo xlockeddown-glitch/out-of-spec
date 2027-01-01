@@ -150,7 +150,9 @@ static func call_out(farm: Node, row: Dictionary, side: int, now: int) -> Dictio
 	var other := known and _last_who != _who and _last_side != side
 	var friend: bool = other and now - _last_ms <= tuning("window_ms")
 	row.found ^= 1 << (CALLED + side)
-	if not friend and _friend_by_plank(farm) and not (known and _last_who == _who):
+	# Calling twice, or two friends at the same dial: nobody is at the other one, so Mungo reads it.
+	var unanswered := known and (_last_who == _who or _last_side == side)
+	if not friend and not unanswered and _friend_by_plank(farm):
 		_last_farm = farm.get_instance_id()
 		_last_ms = now
 		_last_side = side

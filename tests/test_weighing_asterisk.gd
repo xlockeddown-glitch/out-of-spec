@@ -182,6 +182,24 @@ func test_two_players_read_together() -> String:
 		return "")
 
 
+func test_two_players_at_the_same_dial() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		_offer(farm)
+		CoopSession.players.assign(net._host_end.players)
+		var a: String = farm.local_player_id
+		var b: String = net._id(guest)
+		var why := _play_to(farm, a, "laid")
+		if why != "":
+			return why
+		Town.stand(farm, a, LEFT)
+		Town.stand(farm, b, LEFT)
+		if _call(farm, a, 0, 1000) != Q.line("wait"):
+			return "The first one should wait for the friend."
+		if not _call(farm, b, 0, 1500).contains("MUNGO") or Q.moments(farm.side_state[ID].found) != 1:
+			return "Two players at one dial wait for each other for ever."
+		return "")
+
+
 func test_over_the_wire() -> String:
 	return net._play(func(farm: Node, guest: Node) -> String:
 		_offer(farm)
@@ -380,3 +398,84 @@ func _calm(hub: HullabalooHub, _left: Array[String]) -> String:
 
 func test_calm_and_loaded() -> String:
 	return await town._on(_calm)
+
+
+## The crate and the needle stay on the scale that was tried last, whichever one came first.
+func _crate(hub: HullabalooHub, _left: Array[String]) -> String:
+	_offer(GameState)
+	var plank := hub.weigh_plank
+	var row: Dictionary = GameState.side_state[ID]
+	for order: Array in [[1, 0], [0, 1]]:
+		row.stage = "asked"
+		row.found = 0
+		GameState.farm_loaded.emit()
+		if plank.marks() != Vector2.ZERO or plank.crate.position.y > 0.0:
+			return "The crate should stand on the ground first."
+		for side: int in order:
+			row.found |= 1 << side
+			# A wrong answer changes the row again without moving the crate.
+			for again: int in 2:
+				GameState.side_changed.emit()
+				var marks := plank.marks()
+				if marks[side] != 6.0 or marks[1 - side] != 0.0 or signf(plank.crate.position.x) != (1.0 if side else -1.0):
+					return "Order %s: the crate isn't on scale %d, and the dials show %s." % [order, side, marks]
+	return ""
+
+
+func test_the_crate_stays_where_it_was_put() -> String:
+	return await town._on(_crate)
+
+
+## A guest never hears GameClock.day_started, only guest_time_shown.
+func _guest_morning(hub: HullabalooHub, _left: Array[String]) -> String:
+	_offer(GameState)
+	GameState.side_state[ID].merge({"stage": "chosen", "pick": "front", "wait_until": float(GameClock.get_day_index())}, true)
+	GameState.side_changed.emit()
+	var plank := hub.weigh_plank
+	if plank.photo.visible or not plank.mungo.visible:
+		return "They left before the evening."
+	GameClock.elapsed_days += 1
+	GameClock.guest_time_shown.emit()
+	if not plank.photo.visible or plank.mungo.visible or plank.mungo_click.enabled:
+		return "The photo isn't up the next morning for a guest."
+	for day: int in 2:
+		var thing := Q.today(GameClock.get_day_index())
+		if plank.marks() != Vector2(thing.left, thing.right) or not plank.things[thing.look].visible:
+			return "A guest sees yesterday's thing on the plank."
+		GameClock.elapsed_days += 1
+		GameClock.guest_time_shown.emit()
+	return ""
+
+
+func test_a_guest_sees_the_next_morning() -> String:
+	return await town._on(_guest_morning)
+
+
+## Nobody walks through the plank, and everything can still be reached around it.
+func _gap(hub: HullabalooHub, _left: Array[String]) -> String:
+	_offer(GameState)
+	var tree := Engine.get_main_loop() as SceneTree
+	var start := HullabalooTown.spot(Q.MIDDLE + Vector2(0, -1.4), 0.05)
+	var way := (HullabalooTown.spot(Q.MIDDLE, 0.05) - start).normalized()
+	for stage: String in ["asked", "laid"]:
+		GameState.side_state[ID].stage = stage
+		GameState.side_changed.emit()
+		hub.walker.velocity = Vector3.ZERO
+		hub.walker.global_position = start
+		await tree.physics_frame
+		await tree.physics_frame
+		for i: int in 60:
+			hub.walker.walk(way, 1.0 / 60.0)
+		var gone: float = (hub.walker.global_position - start).dot(way)
+		if (gone > 1.4) != (stage == "asked"):
+			return "At '%s' the walker got %.1f m between the scales." % [stage, gone]
+	var cells: Dictionary[Vector2, bool] = await town._walkable(hub, true)
+	for key: String in ["WeighLeft", "WeighRight", "WeighMungo"]:
+		var near: float = town._go_to(hub, key, cells)
+		if near > HullabalooHub.NEAR_M:
+			return "The plank blocks the way to %s (%.1f m)." % [key, near]
+	return ""
+
+
+func test_nobody_walks_through_the_plank() -> String:
+	return await town._on(_gap)

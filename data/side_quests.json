@@ -106,7 +106,7 @@
       "per": "One number on either dial stands for {per} kg.",
       "long": "Asterisk is looking at the scale. It may be too short for her.",
       "try": "Let her step on this scale",
-      "tried": "Only her front feet fit. The dial shows part of her weight, and the ground carries the rest.",
+      "tried": "Only her front feet fit, so the dial only showed part of her weight. Then she hopped back into her pen.",
       "lay": "Lay the plank across both scales",
       "laid": "She’s up! Now each dial shows a part of her, and it changes as she walks. Read both at the same moment.",
       "wait": "You read yours. If nobody reads the other dial right now, call again and Mungo will do it.",
