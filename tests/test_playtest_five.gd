@@ -241,7 +241,10 @@ func test_a_bought_room_is_told_once_with_who_which_and_how_much() -> String:
 
 func test_the_domes_bottom_line_rests_under_a_panel_and_speaks_for_the_house() -> String:
 	var t := Closeup.new()
-	return await t._in_dome(func() -> String:
+	# Someone who has calibrated before: a new player's line names the bench instead.
+	var kept: Array[Dictionary] = GameState.cal_log.duplicate()
+	GameState.cal_log.append({"instrument_id": "terrarium_hygrometer", "traceable": true, "performed_by": "You"})
+	var result: String = await t._in_dome(func() -> String:
 		var dome: Node = t._dome
 		var label: Label = dome.get_node("%HintLabel")
 		var board: Clickable = dome.get_node("%PlanBoardClick")
@@ -273,6 +276,8 @@ func test_the_domes_bottom_line_rests_under_a_panel_and_speaks_for_the_house() -
 			house.close()
 		await _frames()
 		return "" if label.text == dome._default_text else "Back in the room the line is the room's, got '%s'." % label.text)
+	GameState.cal_log.assign(kept)
+	return result
 
 
 # --- 5. Morning dispatches ------------------------------------------------------------

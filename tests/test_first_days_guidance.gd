@@ -176,11 +176,45 @@ func test_the_phone_always_names_a_next_thing_on_the_first_days() -> String:
 
 func test_crops_waiting_for_lin_are_an_idea_with_a_place() -> String:
 	return await Now.new()._farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		_settle_tools()
 		GameState.harvest_bin = [{"crop_id": "biscuit_reed", "in_spec": true, "out_of_band_days": 0}]
 		for row: Dictionary in WhatNow.ideas(GameState, HOST):
 			if row.id == "sell":
 				return "" if "Bram's bay" in row.why and not QuestGuide.where_is(row.place).is_empty() else "Selling has no place: %s" % row
 		return "Nothing says where a harvest is sold: %s" % [WhatNow.ideas(GameState, HOST)])
+
+
+func test_selling_waits_for_the_chores_that_cannot() -> String:
+	var now: Now = Now.new()
+	return await now._farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		GameState.harvest_bin = [{"crop_id": "biscuit_reed", "in_spec": true, "out_of_band_days": 0}]
+		GameState.fuel_in_hand[HOST] = RoverFuel.CAN_L
+		now._tank(1.0, 1.0)
+		if now._of("Farm").get("id") != "fuel":
+			return "A full bin hid the low tank: %s" % [now._of("Farm")]
+		now._tank(3.0, 3.0)
+		if not str(now._of("Farm").get("id")).begins_with("cal/"):
+			return "A full bin hid the overdue tool: %s" % [now._of("Farm")]
+		_settle_tools()
+		return "" if now._of("Farm").get("id") == "sell" else "With the chores done, nothing says to sell: %s" % [now._of("Farm")])
+
+
+func test_a_chosen_sale_ends_when_the_bin_is_empty_and_names_what_is_in_it() -> String:
+	return await Now.new()._farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
+		_settle_tools()
+		GameState.harvest_bin = [{"gift_id": "egg", "group_id": "hens", "gift_price": 12}]
+		var row: Dictionary = WhatNow._farm(GameState, HOST, ["sell"] as Array[String])
+		if row.get("id") != "sell" or "crops" in row.text or not "gifts" in row.text:
+			return "A bin of gifts is called crops: %s" % [row]
+		if WhatNow._done(GameState, HOST, row):
+			return "The sale is done with the bin still full."
+		GameState.harvest_bin = []
+		return "" if WhatNow._done(GameState, HOST, row) else "The sale stays listed after a friend sold the bin.")
+
+
+func _settle_tools() -> void:
+	for id: String in GameState.unit_ids():
+		GameState.get_sensor(id).cal_due_day = GameClock.get_day_index() + 30
 
 
 func test_an_overdue_tool_says_where_it_is_checked() -> String:
@@ -199,7 +233,9 @@ func test_the_dome_names_the_bench_until_the_first_calibration() -> String:
 		await _frames()
 		room.walk.hint_left = 0.0
 		var before: String = room._plain_hint()
-		GameState.cal_log.append({"instrument_id": "terrarium_hygrometer"})
+		GameState.cal_log.append({"instrument_id": "rover_steering_encoder", "traceable": false, "performed_by": "You"})
+		var zeroed: String = room._plain_hint()
+		GameState.cal_log.append({"instrument_id": "terrarium_hygrometer", "traceable": true, "performed_by": "You"})
 		var after: String = room._plain_hint()
 		var bench: Vector3 = room._bench.global_position
 		var door: Vector3 = room._airlock.global_position
@@ -209,6 +245,8 @@ func test_the_dome_names_the_bench_until_the_first_calibration() -> String:
 			return "The dome does not say where to start: " + before
 		if bench.x <= door.x:
 			return "The bench is not right of the door any more: %s %s" % [bench, door]
+		if zeroed != before:
+			return "The phone's steering zero took the line away: " + zeroed
 		return "" if not "calibration bench" in after else "The line should go after the first calibration.")
 
 

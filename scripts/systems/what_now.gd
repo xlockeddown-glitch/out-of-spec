@@ -157,6 +157,8 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 			return choice.get("day", day) != day or TodaySpots.row(farm, who, day, id).is_empty()
 		"crop":
 			return not farm.plantings.keys().any(farm.is_crop_ready)
+		"sell":
+			return farm.harvest_bin.is_empty()
 		"fuel":
 			return not farm.is_tagged(GameState.FUEL_GAUGE_ID) and not _fuel_low(farm, farm.rover_for(who))
 		"feed":
@@ -307,8 +309,6 @@ static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 			if farm.is_crop_ready(cell):
 				rows.append(_idea("Farm", "crop", "Harvest the plot", farm.crop_name(farm.plantings[cell].crop_id) + " is ripe.", "farm"))
 				break
-		if rows.is_empty() and not farm.harvest_bin.is_empty():
-			rows.append(_idea("Farm", "sell", "Sell your crops to Lin", "Drive the rover into Bram's bay.", "bram_bay"))
 		if _fuel_low(farm, rover) and farm.fuel_can_at(who, rover).get("action") == &"pour_fuel":
 			rows.append(_idea("Farm", "fuel", "Pour in a fuel can", "Your tank is low.", "tractor"))
 	for group: String in farm.animal_group_ids():
@@ -330,6 +330,11 @@ static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 	if (rows.is_empty() or "water" in wanted) and farm.cistern_liters <= 0 and not farm.plantings.is_empty() \
 			and WaterPlant.legal(farm).plant_deliver_farm and farm._tank_refused != tank_mark(farm):
 		rows.append(_idea("Farm", "water", "Check the clean tank", "The cistern is dry.", "plant_tank"))
+	# A full bin can wait, so selling comes after everything that can't.
+	if (rows.is_empty() or "sell" in wanted) and not farm.harvest_bin.is_empty() \
+			and farm.tractor_lock_for(who) == "" and not farm.rover_is_away(rover):
+		var crops: bool = farm.harvest_bin.any(func(entry: Dictionary) -> bool: return not entry.has("gift_id"))
+		rows.append(_idea("Farm", "sell", "Sell your crops to Lin" if crops else "Sell the animals' gifts to Lin", "Drive the rover into Bram's bay.", "bram_bay"))
 	return _first(rows, wanted)
 
 

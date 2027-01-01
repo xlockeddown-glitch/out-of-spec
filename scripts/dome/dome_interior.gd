@@ -756,9 +756,15 @@ func _plain_hint() -> String:
 		return ""
 	if walk.hint_left > 0.0:
 		return "Walk with %s. Press %s at a station." % [Controls.move_prompt(), Controls.prompt(&"interact")]
-	if GameState.cal_log.is_empty():
+	if not _calibrated_once():
 		return "The calibration bench is the green table right of the round door.  ·  %s: back to farm" % Controls.prompt(&"swap_scene")
 	return _default_text
+
+
+## Whether the log holds a calibration the First Calibration quest counts. The phone's steering zero is not one.
+func _calibrated_once() -> bool:
+	var counts: Dictionary = DataManager.get_record(&"quests", "first_calibration", "quests").steps[0].where
+	return GameState.cal_log.any(func(row: Dictionary) -> bool: return QuestEngine._matches_row(row, counts))
 
 
 ## Rebuilds the prompt wording when the settled device (Controls.shown_pad, which
