@@ -429,6 +429,13 @@ static func _before_washer(farm: Node) -> void:
 	_done(farm, UmbrellaQuest.ID)
 
 
+static func _before_hooks(farm: Node) -> void:
+	_before_survey(farm)
+	farm.lab_xp = farm.xp_for_level(23)
+	farm.zones_unlocked.append(ZoneDepth.ZONE)
+	_turn_of(farm, "eleven_hooks")
+
+
 ## The first brick on the tower.
 static func _before_bricks(farm: Node) -> void:
 	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
@@ -673,6 +680,7 @@ func _cases() -> Array:
 		["nearest_the_peg", _before_peg, "groundfall_stage", "landed"],
 		["posy_waved_at_a_cloud", _before_posy_wave, "groundfall_stage", "landed"],
 		["room_for_everyone", _before_blanket, "groundfall_stage", "landed"],
+		["eleven_hooks", _before_hooks, "vote_stage", ""],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],

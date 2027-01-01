@@ -251,6 +251,7 @@
     "nearest_the_peg": {"asked": "laundry_pod", "taped": "laundry_pod", "depends": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
     "posy_waved_at_a_cloud": {"asked": "laundry_pod", "fits": "laundry_pod", "half": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
     "room_for_everyone": {"asked": "laundry_pod", "leans": "laundry_pod", "square": "laundry_pod", "sewed": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
+    "eleven_hooks": {"asked": "tunnel_pad", "slid": "tunnel_pad", "middle": "tunnel_pad", "level": "tunnel_pad", "hung": "tunnel_pad"},
     "the_tank_that_wasnt_leaking": {"asked": "laundry_pod", "dry": "laundry_pod", "dipped": "laundry_pod", "mean": "laundry_pod", "why": "laundry_pod", "jacked": "laundry_pod", "chosen": "laundry_pod"},
     "the_soup_is_never_hot": {"asked": "quiet_house_door", "pointed": "quiet_house_door", "taped": "quiet_house_door", "dipped": "quiet_house_door", "why": "quiet_house_door", "off": "quiet_house_door", "served": "quiet_house_door"},
     "wendells_ruler": {"asked": "b_shift_hatch", "looked": "b_shift_hatch", "worn": "b_shift_hatch", "counted": "b_shift_hatch", "sum": "b_shift_hatch", "height": "b_shift_hatch", "kept": "b_shift_hatch"},

@@ -31,6 +31,7 @@ const ALSO: Dictionary[String, String] = {
 	"nearest_the_peg": "ui/groundfall_ui beanbag_court",
 	"posy_waved_at_a_cloud": "ui/groundfall_ui distance_stick",
 	"room_for_everyone": "ui/groundfall_ui supper_blanket",
+	"eleven_hooks": "ui/hose_ui ui/hose_view coat_hooks basalt_tunnels",
 	"the_tank_that_wasnt_leaking": "ui/groundfall_ui camp_tank",
 	"the_soup_is_never_hot": "quiet_house_room",
 	"wendells_ruler": "b_shift_room quest/frostline_clock_quest quest/bridge_case",
@@ -91,6 +92,8 @@ const BUILT: Dictionary[String, Array] = {
 	"posy_waved_at_a_cloud": [["end_%s", "card", ["keep", "trade", "invite"]], ["%s", "card", ["keep", "trade", "invite"]]],
 	"nearest_the_peg": [["end_%s", "card_of", ["edge", "middle"]], ["%s", "card_of", ["edge", "middle"]], ["sign_%s", "card_of", ["edge", "middle"]],
 		["lay_%s", "card_of", ["ferro_edge", "ferro_middle", "dov_edge", "dov_middle"]], ["read_%s", "judge", ["ferro_edge", "ferro_middle", "dov_edge", "dov_middle"]]],
+	"eleven_hooks": [["end_%s", "card", ["names", "rocks", "animals"]], ["%s", "card", ["names", "rocks", "animals"]],
+		["grip_%s", "_build", ["near", "hook"]]],
 	"the_tank_that_wasnt_leaking": [["end_%s", "card", ["leave", "paint", "badge"]], ["%s", "card", ["leave", "paint", "badge"]]],
 	"the_soup_is_never_hot": [["end_%s", "card", ["sorry", "more", "note"]],
 		["reply_%s", "card", ["sorry", "more", "note"]], ["%s", "card", ["sorry", "more", "note"]]],
@@ -148,7 +151,7 @@ func _source(quest: String) -> String:
 	var source: String = SideCase.RULES[quest].source_code
 	var others: String = ALSO.get(quest, "")
 	for file: String in others.split(" ", false):
-		var path: String = file if "/" in file or file == "main_farm" else "world/" + file
+		var path: String = file if "/" in file or file in ["main_farm", "basalt_tunnels"] else "world/" + file
 		source += FileAccess.get_file_as_string("res://scripts/%s.gd" % path)
 	var code: PackedStringArray = []
 	for line: String in source.split("\n"):

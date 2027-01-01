@@ -725,6 +725,13 @@ func test_camp_quests_stay_at_camp() -> String:
 	return ""
 
 
+func test_the_coat_hooks_stay_in_the_lava_tubes() -> String:
+	for step: String in ["asked", "slid", "middle", "level", "hung"]:
+		if QuestGuide.place_of(ElevenHooksQuest.ID, step) != "tunnel_pad":
+			return "Lost the hooks at " + step
+	return ""
+
+
 func test_the_tank_stays_at_camp() -> String:
 	for step: String in ["asked", "dry", "dipped", "mean", "why", "jacked", "chosen"]:
 		if QuestGuide.place_of("the_tank_that_wasnt_leaking", step) != "laundry_pod":
