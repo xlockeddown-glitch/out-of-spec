@@ -238,6 +238,37 @@ static func peas(c: Control, _value: float) -> void:
 		_pea(c, Vector2(x, 91), side == 0)
 
 
+## Looking down at the near edge of a ditch. The mark that crosses the edge says how far the plank is out.
+static func plank(c: Control, out: float, long: float) -> void:
+	const PX_PER_CM := 2.0
+	var edge := c.size.x * 0.45
+	ground(c, CLAY.darkened(0.55))
+	for i: int in 4:
+		ground(c, CLAY.darkened(0.4 - i * 0.1), Rect2(0, 0, edge + 28 - i * 9, HIGH))
+	ground(c, SAND, Rect2(0, 0, edge, HIGH))
+	for i: int in 5:
+		oval(c, Vector2(edge * (0.12 + i * 0.19), 14 + i % 2 * 98), Vector2(10, 5), 0, SAND.darkened(0.12))
+	var back := edge + (out - long) * PX_PER_CM
+	var front := edge + out * PX_PER_CM
+	var left := maxf(back, 0)
+	var right := minf(front, c.size.x)
+	c.draw_rect(Rect2(left, 40, right - left, 56), INK.lightened(0.1))
+	c.draw_rect(Rect2(left, 36, right - left, 54), BRASS)
+	for y: float in [50, 74]:
+		c.draw_rect(Rect2(left, y, right - left, 2), BRASS.darkened(0.12))
+	for cm: int in range(0, int(long) + 1, 10):
+		var x := front - cm * PX_PER_CM
+		if x < left or x > right:
+			continue
+		var named := cm % 20 == 0 and cm > 0 and cm < long
+		c.draw_rect(Rect2(x - 1, 36, 2, 16 if named else 9), INK)
+		if named and x > 18 and x < c.size.x - 18:
+			text(c, str(cm), Vector2(x, 66), INK, 17)
+	c.draw_line(Vector2(edge, 24), Vector2(edge, 36), RED, 4, true)
+	c.draw_line(Vector2(edge, 92), Vector2(edge, 104), RED, 4, true)
+	text(c, "cm", Vector2(edge - 18, 110), INK, 15)
+
+
 static func _tire(c: Control, at: Vector2, r: float, angle: float) -> void:
 	dot(c, at, r, INK)
 	for i: int in 14:

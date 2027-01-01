@@ -1770,7 +1770,7 @@
           "check": "side_stage", "quest": "south_lot", "is": ["picked", "pegs", "level", "carrying", "waiting", "home"]},
         {"id": "pegs", "text": "Pick who moves in, then start work at the mailbox.",
           "check": "side_stage", "quest": "south_lot", "is": ["pegs", "level", "carrying", "waiting", "home"]},
-        {"id": "level", "text": "One peg reading is off. Spot it at the mailbox.",
+        {"id": "level", "text": "Lay two planks over the ditch by the south mailbox.",
           "check": "side_stage", "quest": "south_lot", "is": ["level", "carrying", "waiting", "home"]},
         {"id": "carrying", "text": "Pick up the parcel by the soil probe.",
           "check": "side_stage", "quest": "south_lot", "is": ["carrying", "waiting", "home"]},
@@ -1779,7 +1779,7 @@
         {"id": "home", "text": "Sleep and leave the south lot clear for the builders.",
           "check": "side_stage", "quest": "south_lot", "is": ["home"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The south house passed its inspection. Even the doormat came out level."}
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The cart got over your planks without a wobble, and the south house is up. Even the doormat came out level."}
     },
     {
       "id": "east_lot", "kind": "story", "giver": "bram", "title": "An Open Door", "scope": "farm",
