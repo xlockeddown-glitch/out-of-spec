@@ -205,7 +205,7 @@ func test_masa_takes_the_soil_probe_calibration_lin_asked_for() -> String:
 				return "With only a reed growing, the pin left out %s: %s" % [part, words]
 		_morning(farm)
 		var lines: String = "\n".join(farm.phone_log)
-		if not QuestEngine.is_done(farm, "masa_as_found") or not "MASA: Saw your soil-probe calibration" in lines:
+		if not QuestEngine.is_done(farm, "masa_as_found") or not "MASA: We saw your soil-probe calibration" in lines:
 			return "MASA did not take the calibration on record."
 		return "" if not "New quest, As-Found" in lines else "MASA asked for it again.")
 
@@ -231,7 +231,7 @@ func test_the_thirsty_probe_waits_for_a_plant_and_keeps_its_own_words() -> Strin
 		if farm.quest_state.has("masa_as_found"):
 			return "MASA asked for the soil probe while Lin's ask was open."
 		# The hygrometer was the first calibration, so MASA starts at the catch.
-		if farm.quest_state["masa_sticky_catch"]["steps_done"] != ["calibrate"] or not "You have calibrated it since" in "\n".join(farm.phone_log):
+		if farm.quest_state["masa_sticky_catch"]["steps_done"] != ["calibrate"] or not "you have calibrated it since" in "\n".join(farm.phone_log):
 			return "The Sticky Catch asked for the hygrometer again: %s" % [farm.quest_state["masa_sticky_catch"]]
 		return "")
 
@@ -468,7 +468,7 @@ func test_what_waits_and_what_does_not() -> String:
 	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:
 		if not id in queued:
 			return "%s opens by its day alone and must wait its turn." % id
-	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "r1_reads_light", "stand_in_a_line"]:
+	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "twenty_bricks", "dados_picture_wall", "r1_reads_light", "stand_in_a_line"]:
 		if id in queued:
 			return "%s must never be held back." % id
 	return ""

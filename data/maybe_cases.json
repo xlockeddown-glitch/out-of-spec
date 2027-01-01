@@ -638,7 +638,7 @@
         {
           "id": "swap_turnips",
           "label": "Swap the pans, then weigh ten rounds",
-          "about": "Lin's turnip on Bram's pan and Bram's on Lin's. If a pan was favouring someone, the winner swaps with it.",
+          "about": "Lin's turnip on Bram's pan and Bram's on Lin's. If a pan was favoring someone, the winner swaps with it.",
           "kinds": {
             "machine_label": "Lin ahead by",
             "bench_label": "Beam balance says"

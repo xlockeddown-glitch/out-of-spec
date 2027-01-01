@@ -22,31 +22,31 @@
   "boots_first": "AGGIE: Do your boots first. Then we’ll talk.",
   "meet_first": "Talk to Aggie first. She runs the shift.",
   "read_first": "Read the log on the desk first. Then you’ll know what to say.",
-  "did_knock": "Knock, knock, knock. Then, far below, bells: the ones that end a shift. The hatch swings open.",
-  "did_wipe": "Your boots are clean. Aggie nods, once.",
+  "did_knock": "You knock three times. Far below you hear bells, the kind that end a shift, and the hatch swings open.",
+  "did_wipe": "Your boots are clean, and Aggie nods.",
   "did_meet": "AGGIE: You’ll do for now. Wendell’s log is on the desk. Read it before you say anything clever.",
   "book_far": "Stand by the shift log.",
   "greet_first": "WENDELL: Introductions first, please. Then you can do the figures.",
   "urn_subject": "Tea urn boiler gauge",
   "urn_skip": "Esc/Skip logs the reading without the game.",
   "urn_result": "Reading taken.",
-  "urn_old": "WENDELL: A fresh page. Do take a fresh reading.",
+  "urn_old": "WENDELL: It’s a new day and a new page. Do take a new reading.",
   "urn_done": "Written in the log. WENDELL: Neat figures. I’ve left the line under it empty, for tomorrow.",
-  "urn_again": "WENDELL: Today’s is already written. The urn wouldn’t mind another, but there’s only one line for it.",
+  "urn_again": "WENDELL: Today’s is already written, I’m afraid, and there’s only one line for it.",
   "urn_today": "Today, in Wendell’s hand: Boiler checked. Tea still hot.",
   "urn_yesterday": "Yesterday, in Wendell’s hand: Boiler checked. Tea still hot.",
   "did_read": "That’s the last page. Wendell is waiting to hear what you’ll say.",
   "did_say": "B Shift has met somebody new, for the first time in twenty-six years.",
   "hatch_called": [
     "An old pipe sticks out of the ground beside a round hatch.",
-    "Knock. Knock. Knock.",
-    "It stops, as if it’s waiting for you."
+    "Something down below knocks on the pipe three times.",
+    "Then it stops, as if it’s waiting for you."
   ],
   "hatch_open": [
-    "The hatch is open. Warm air comes up the ladder. It smells of tea."
+    "The hatch is open. Warm air comes up the ladder, and it smells of tea."
   ],
   "mat": [
-    "A doormat, brushed and straight. A sign above it says BOOTS.",
+    "There’s a doormat here, brushed and straight. A sign above it says BOOTS.",
     "There is a second sign under it. It also says BOOTS."
   ],
   "mat_done": [
@@ -54,15 +54,15 @@
   ],
   "aggie_boots": [
     "AGGIE: Stop there. Look at your boots.",
-    "AGGIE: Now look at my floor. Mat’s by the ladder."
+    "AGGIE: Now look at my floor. The mat’s by the ladder."
   ],
   "aggie_relief": [
-    "AGGIE: You’re late. Twenty-six years. Are you the relief?",
+    "AGGIE: You’re twenty-six years late. Are you the relief?",
     "YOU: No.",
     "AGGIE: Are you a relief?"
   ],
   "aggie_log": [
-    "AGGIE: I’m Aggie Tolliver. I run B Shift. Nobody’s lost down here. We’re on shift.",
+    "AGGIE: I’m Aggie Tolliver, and I run B Shift. We’re not lost down here. We’re on shift.",
     "AGGIE: Wendell’s log is on the desk. It’s all in there."
   ],
   "aggie_talk": [
@@ -73,11 +73,11 @@
   ],
   "wendell_log": [
     "WENDELL: I’m Wendell Pryce. I keep the timecards. There are fourteen of us, and we never clocked off.",
-    "WENDELL: It’s come to a bit over three million hours. I rounded down, to be polite.",
+    "WENDELL: It’s come to a bit over three million hours. I rounded down to be polite.",
     "WENDELL: The log is on the desk. Do turn the pages from the corner."
   ],
   "wendell_choose": [
-    "Wendell puts his pen down. Aggie has stopped sweeping. Juniper has stopped pretending not to listen.",
+    "Wendell puts his pen down, Aggie stops sweeping, and Juniper stops pretending not to listen.",
     "What do you say first?"
   ],
   "juniper_first": [
@@ -85,51 +85,51 @@
     "JUNIPER: Do your boots. She means it."
   ],
   "juniper_met": [
-    "JUNIPER: I’m Juniper. I was born on shift. I’ve got nine questions. Eight are about birds.",
+    "JUNIPER: I’m Juniper, and I was born on shift. I’ve got nine questions, and eight of them are about birds.",
     "JUNIPER: Read the log first. I’m in year two."
   ],
   "book_first": [
-    "A thick log book, squared up with the edge of the desk. WENDELL: After Aggie, please. There’s an order to it."
+    "A thick log book lies straight along the edge of the desk. WENDELL: Talk to Aggie first, please, and then you can read it."
   ],
   "cards": [
-    "%s people, %s years, one card a week each. That makes %s cards.",
-    "Every one is clocked on. Not one is clocked off.",
-    "The first card has turned the colour of tea."
+    "%s people have been here for %s years, with one card a week each. That makes %s cards.",
+    "Every card is clocked on, and none of them is clocked off.",
+    "The first card has turned the color of tea."
   ],
   "lockers": [
     "Tolliver. Pryce. Sato. Sato. Bellweather. Marchetti. Obuya.",
     "Farrow. Teague. Dunmore. Okonjo. Whitlock. Ibarra. Castellan.",
-    "A fifteenth is marked JUNIPER in chalk. The chalk has been gone over many times."
+    "There’s a fifteenth one marked JUNIPER in chalk, and somebody has gone over the letters many times."
   ],
   "locker": [
     "The last locker says RELIEF. Inside are a clean hook, a folded towel and a mug.",
-    "WENDELL: I’ve saved you a locker. I saved it in the first year. It’s a good one."
+    "WENDELL: I’ve been saving that locker for you since the first year. It’s a good one."
   ],
   "urn": [
     "The tea urn has a card on it: HOT. Under that, in newer ink: STILL HOT.",
-    "You pour a cup. It’s very strong. It’s been brewing for a long time."
+    "You pour a cup. It’s very strong, because it’s been brewing for a long time."
   ],
   "scene": {
     "who": [
       "YOU: I’m the farmer from up top. I check that things measure right.",
       "Wendell opens the log at a column headed VISITORS. He ruled it in the first year. You’re the first one in it.",
-      "AGGIE: A farmer. So that’s whose wheels we’ve been hearing.",
+      "AGGIE: So you’re a farmer. It must be your wheels we’ve been hearing.",
       "JUNIPER: Is the farm outside? All of it?",
-      "WENDELL: Form 12 needs one signature from the next shift. Not today. You can’t sign for work you haven’t seen."
+      "WENDELL: Form 12 needs one signature from the next shift. You can’t sign it today, because you haven’t seen the work yet."
     ],
     "long": [
       "YOU: You’ve been down here twenty-six years.",
-      "Nobody says anything for a bit. The urn ticks.",
-      "AGGIE: We knew that. We’ve got a whole wall of cards. It’s different when somebody else says it.",
+      "Nobody says anything for a bit, and you can hear the urn ticking.",
+      "AGGIE: We knew that. We’ve got a whole wall of cards. It still feels different when somebody else says it.",
       "Wendell gives you the good chair. Juniper gives you a biscuit she was saving.",
-      "WENDELL: Form 12 needs one signature from the next shift. Not today. You can’t sign for work you haven’t seen."
+      "WENDELL: Form 12 needs one signature from the next shift. You can’t sign it today, because you haven’t seen the work yet."
     ],
     "lunch": [
       "YOU: I brought lunch.",
-      "Fifteen people, one sandwich. Wendell fetches his ruler. He cuts sixteen pieces, so you get one too.",
+      "There are fifteen people and one sandwich. Wendell fetches his ruler and cuts sixteen pieces, so you get one too.",
       "JUNIPER: It crunches! Is it meant to crunch?",
-      "AGGIE: That’s a turnip. I’d forgotten turnips. Sit down, you.",
-      "WENDELL: Form 12 needs one signature from the next shift. Not today. You can’t sign for work you haven’t seen."
+      "AGGIE: That’s a turnip. I’d forgotten all about turnips. Sit down and eat with us.",
+      "WENDELL: Form 12 needs one signature from the next shift. You can’t sign it today, because you haven’t seen the work yet."
     ]
   },
   "birthday": {
@@ -139,13 +139,13 @@
   },
   "daily": {
     "aggie": [
-      "AGGIE: You did your boots. Good. You’re learning.",
+      "AGGIE: You wiped your boots. You’re learning.",
       "AGGIE: The other twelve are up the tunnel, working. I’ll tell them you said hello.",
       "AGGIE: There’s a job down here we never got to finish. I’ll show you when you’ve got the time. We’ve got plenty.",
-      "AGGIE: Nobody’s lost. We’re on shift."
+      "AGGIE: If anyone up there asks, we’re not lost. We’re on shift."
     ],
     "wendell": [
-      "WENDELL: We did ask about Form 12. We asked in triplicate.",
+      "WENDELL: We did ask about Form 12, and we asked in triplicate.",
       "WENDELL: I’ve started a new page. I like the first line of a new page.",
       "WENDELL: Your locker has a hook and a towel. I’m thinking about a second hook.",
       "WENDELL: I wrote you in at the right minute. I checked the clock twice, to be fair to you."
@@ -154,7 +154,7 @@
       "JUNIPER: Question one. How do birds know when to stop?",
       "JUNIPER: Question four. Do birds have a relief?",
       "JUNIPER: Question nine isn’t about birds. It’s about the sky. Is it always that big?",
-      "JUNIPER: Nobody goes up until the form is signed. I’ve read the ladder twice, though. It has a label."
+      "JUNIPER: Nobody goes up until the form is signed. I’ve read the label on the ladder twice, though."
     ]
   },
   "log_year": "Year %s",

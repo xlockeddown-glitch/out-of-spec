@@ -1158,6 +1158,26 @@ const OLD_NOTICES: Array[String] = [
 	"ODILE: Half's in, and the lake's",
 	"ODILE: Fan's off and the water's",
 	"ODILE: There's a lifeguard chair for",
+	"AUD-1T: *chime* Calibration received. This unit's",
+	"AUD-1T: *chime* The envelope is under your airlock again. The gauge is",
+	"POSY: I told Gerald. He leaned a bit. I think that means",
+	"RICK: What a fish.",
+	"RICK: I wrote him down. One Old",
+	"RICK: He went by the pump house this morning. Slowly",
+	"BRAM: Scales disagree. Not mine",
+	"CHET: Fuel. Guess: 40 L.",
+	"ODILE: We have five buoys and a raft now. They're for",
+	"HESTER: I don't mind being wrong. I mind",
+	"HESTER: I’ve timed the disappointment. A",
+	"HESTER: It sat in the middle.",
+	"HESTER: We have seats for the next one. All",
+	"ORIN: Merritt filed the sheet and ordered",
+	"BRAM: Ten percent off the next standard",
+	"CHET: Well, it is back. Late, or",
+	"OIRM: Two clean mornings on file. The master audit certificate is issued. Mars has a",
+	"MASA: A field zero is a courtesy",
+	"MASA: Uplink is clean.",
+	"ODALYS: Returned to spec. I have filed it",
 ]
 
 
@@ -1990,6 +2010,8 @@ static func check_value(farm: Node, step: Dictionary, present: Array[String], ow
 				return int(farm.has_oirm_account())
 			if flag == "met_bertram":
 				return int(farm.quiet_stage != "" and farm.quiet_state.get("fed", false))
+			if flag == "started_brick_tower":
+				return int(BrickTower.laid(BrickTower.of(farm)) > 0)
 			if flag == "has_plantings":
 				return int(not farm.plantings.is_empty())
 			return int(bool(farm.get(flag))) if flag in FLAGS else 0
