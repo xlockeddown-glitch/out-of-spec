@@ -37,7 +37,7 @@ func _ready() -> void:
 	GameState.npc_moods_changed.connect(_mood)
 	# An empty place sleeps until the host or the guest clock shows another day.
 	GameClock.day_started.connect(_new_day.unbind(1))
-	GameClock.guest_time_shown.connect(_new_day.unbind(1))
+	GameClock.guest_time_shown.connect(_new_day)
 	layout()
 
 

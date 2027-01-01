@@ -381,6 +381,8 @@ func _fit() -> String:
 			item.name = Fishing.species(item.id).name
 		elif page == Notebook.COLONY:
 			item.name = DataManager.get_record(&"shopping_lists", item.id, "lists").title
+		elif page == Notebook.SPIDERS:
+			item.name = DataManager.get_record(GameState.SPECIES_TABLE, item.id).common_name
 		else:
 			item.name = DataManager.get_value(&"animals", "meetings/" + item.id + "/name")
 		var row: Control = book._row_node(item, &"fish")

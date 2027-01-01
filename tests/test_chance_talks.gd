@@ -209,7 +209,17 @@ func _walk_up(world: World, scene: Node, place: String) -> String:
 		return "Yesterday's visitor can still be talked to."
 	scene.walker.position = person.position + Vector3.BACK * 8
 	person._process(0.1)
-	return "" if person.person.is_empty() and person.get_child_count() == 0 and not person.is_processing() else "They never went home."
+	if not person.person.is_empty() or person.get_child_count() > 0 or person.is_processing():
+		return "They never went home."
+	# The next one arrives while the player is there: on the host's new day, and on a guest's clock.
+	for arrives: Callable in [func() -> void: GameClock.day_started.emit(GameClock.get_day_index()), func() -> void: GameClock.guest_time_shown.emit()]:
+		person.person = {}
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(_day(GameState.world_seed, place), 12)
+		person.day = -1
+		arrives.call()
+		if person.person.is_empty() or not is_instance_valid(person.figure):
+			return "Nobody came on the new day."
+	return ""
 
 
 func test_the_page_on_a_phone_and_with_a_controller() -> String:
