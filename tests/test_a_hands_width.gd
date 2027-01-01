@@ -34,11 +34,10 @@ func test_both_gates() -> String:
 		farm.side_quests()
 		return "Offered before the tune." if farm.quest_state.has(ID) else "")
 
-func _arrive(farm: Node, who: String) -> void:
+func _arrive(farm: Node, who: String, at: Vector3 = Q.post()) -> void:
 	farm.player_places[who] = [ZONE, 0]
 	farm.rover_zone = ZONE
 	farm.rover_transforms[farm.TUNNEL_ROVER] = farm.TUNNEL_START
-	var at := Q.post()
 	farm._walkers().out.erase(who)
 	farm._walkers().in_zone[who] = {"zone": ZONE, "depth": 0, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
 
@@ -49,7 +48,105 @@ func _start(farm: Node, who: String) -> bool:
 	if not farm.side_step(ID, "talk", who).ok:
 		return false
 	_arrive(farm, who)
-	return farm.side_step(ID, "open", who).ok and farm.side_read(ID, 0, who).ok
+	return farm.side_step(ID, "open", who).ok and not farm.side_read(ID, 0, who).ok \
+		and farm.side_read(ID, Q.PULL, who).ok and farm.side_read(ID, 0, who).ok
+
+## From the far end of the red stretch back to the striped post, with the hood pulled low.
+func _walk(farm: Node, who: String) -> bool:
+	_arrive(farm, who, Q.Rope.red_end())
+	var ok: bool = farm.side_answer(ID, Q.WALK, who).ok
+	_arrive(farm, who)
+	return ok
+
+## The quest from wherever it is to the end, played by `who`.
+func _finish(farm: Node, who: String) -> String:
+	_arrive(farm, who)
+	var row: Dictionary = farm.side_state[ID]
+	if row.stage == "hung":
+		for i: int in [Q.PULL, 0, 1]:
+			if not farm.side_state[ID].found & (1 << i) and not farm.side_read(ID, i, who).ok:
+				return "No reading %d." % i
+		if not farm.side_answer(ID, Q.SHORT, who).ok:
+			return "No reason."
+	if farm.side_state[ID].stage == "why" and not farm.side_answer(ID, 115.0, who).ok:
+		return "No length."
+	if farm.side_choose(ID, "knot", who).ok:
+		return "Tied off before the walk."
+	if not Q.hooded(farm, who) and not _walk(farm, who):
+		return "No walk."
+	return "" if farm.side_choose(ID, "knot", who).ok and QuestEngine.is_done(farm, ID) else "No end."
+
+func test_a_save_from_before_the_walk_can_be_finished() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _start(farm, who):
+			return "Could not start."
+		var old: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+		for row: Array in [["hung", 0, 0.0], ["hung", 1, 0.0], ["hung", 2, 0.0], ["hung", 3, 0.0], ["hung", 3 | Q.HINT, Q.LONG],
+				["why", 3, Q.SHORT], ["why", 3 | Q.HINT, 20.0], ["worked", 3, 115.0]]:
+			var saved := old.duplicate(true)
+			saved.side_state[ID].merge({"stage": row[0], "found": row[1], "value": float(row[2])}, true)
+			var copy := Solo.State.new()
+			copy._set_up_farm(431)
+			copy.walkers_node = farm.walkers_node
+			var why: String = copy.farm_from_dict(saved)
+			if why == "" and copy.side_state[ID] != saved.side_state[ID]:
+				why = "The row changed."
+			if why == "":
+				why = _finish(copy, who)
+			copy.free()
+			if why != "":
+				return "%s: %s" % [row, why]
+		return "")
+
+func test_only_the_walker_picks_and_a_friend_can_take_over() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _start(farm, who):
+			return "Could not start."
+		farm.side_state[ID].merge({"stage": "worked", "found": Q.BOTH, "value": 115.0}, true)
+		CoopSession.players.append("pal")
+		var why := _walk_together(farm, who)
+		CoopSession.players.erase("pal")
+		if why == "" and not farm.side_choose(ID, "knot", who).ok:
+			why = "Nobody could finish after the walker left the game."
+		return why)
+
+func _walk_together(farm: Node, who: String) -> String:
+	_arrive(farm, "pal")
+	_arrive(farm, who)
+	if farm.side_answer(ID, Q.WALK, who).ok or farm.side_state[ID].found & Q.WALKING:
+		return "The walk began at the near end."
+	if not _walk(farm, who) or not Q.hooded(farm, who) or Q.hooded(farm, "pal") or GameClock.elapsed_days != 5:
+		return "The wrong hood is down, or the walk cost time."
+	_arrive(farm, who, Q.Rope.red_end())
+	var early: bool = farm.side_choose(ID, "knot", who).ok
+	if early or farm.side_choose(ID, "knot", "pal").ok or farm.side_state[ID].stage != "worked":
+		return "Tied off before the walker came back."
+	_arrive(farm, who)
+	if not _walk(farm, "pal") or not Q.hooded(farm, "pal") or farm.side_choose(ID, "knot", who).ok:
+		return "The friend could not take a turn."
+	return ""
+
+func test_the_friend_measures_while_the_other_holds() -> String:
+	var held: Dictionary = GameState.side_state[ID]
+	var me: String = GameState.local_player_id
+	var why := ""
+	GameState.side_state[ID] = SideCase.EMPTY.merged({"stage": "hung", "found": Q.PULLED, "by": me}, true)
+	var row: Dictionary = GameState.side_state[ID]
+	if Q.card(row).lines != [Q.line("hitched")] or Q.card(row).choices != {0: Q.line("ruler")}:
+		why = "Someone alone should use the peg."
+	CoopSession.players.append("pal")
+	if Q.card(row).lines != [Q.line("holding")] or Q.card(row).choices != {0: Q.line("ruler_self")}:
+		why = "The one with the rope has full hands."
+	row.by = "pal"
+	if Q.card(row).lines != [Q.line("held")] or Q.card(row).choices != {0: Q.line("ruler")}:
+		why = "The friend should measure."
+	CoopSession.players.erase("pal")
+	GameState.side_state[ID] = held
+	for key: String in ["warm", "wool", "label", "slack", "cold", "tight", "holding"]:
+		for word: String in ["short", "shrink", "kitchen"]:
+			if Q.line(key).contains(word):
+				why = "'%s' gives the reason away." % key
+	return why
 
 func test_all_endings_and_tolerance() -> String:
 	for i: int in 3:
@@ -61,6 +158,8 @@ func test_all_endings_and_tolerance() -> String:
 			var value: float = [113.0, 115.0, 117.0][i]
 			if not farm.side_answer(ID, value).ok or farm.side_state[ID].stage != "worked":
 				return "Rejected %s mm." % value
+			if not _walk(farm, who):
+				return "Could not follow the rope."
 			var reply: Dictionary = farm.side_choose(ID, pick)
 			var row: Dictionary = farm.side_state[ID]
 			if not reply.ok or row.pick != pick or row.stage != "tied" or reply.line != Q.line("tied_" + pick):
@@ -105,7 +204,7 @@ func test_wrong_place() -> String:
 			return "Read from the drill hut."
 		walkers.in_area.clear()
 		walkers.in_zone[who].pose[0] += 20
-		if farm.side_read(ID, 1).ok or farm.side_state[ID].found != 1:
+		if farm.side_read(ID, 1).ok or farm.side_state[ID].found != 1 | Q.PULLED:
 			return "Used the parked rover instead of the walker."
 		walkers.in_zone.clear()
 		if farm.side_read(ID, 1).ok:
@@ -137,7 +236,8 @@ func test_no_work_while_asleep_or_away() -> String:
 				farm._walkers().in_zone[who] = on_foot
 			for task: Array in tasks:
 				var row: Dictionary = farm.side_state[ID]
-				row.merge({"stage": task[0], "pick": "", "found": 1 if task[1] == "side_read" else 3}, true)
+				row.merge({"stage": task[0], "pick": "", "by": who,
+					"found": 1 if task[1] == "side_read" else Q.BOTH | Q.WALKING if task[0] == "worked" else 3}, true)
 				for where: String in away:
 					away[where][0].call()
 					var before: Array = [farm.side_state.duplicate(true), GameClock.elapsed_days]
@@ -246,7 +346,17 @@ func test_guest_answers_at_the_post() -> String:
 			var row: Dictionary = farm.side_state[ID]
 			if not (reply is Dictionary and reply.ok) or row.stage != task[1] or row.by != who or row.value != task[0]:
 				return "Host missed the guest's answer at %s." % [task[1]]
+		_arrive(farm, who, Q.Rope.red_end())
+		net._see([guest])
+		var hood: Variant = net._ask(guest, &"side_answer", [ID, Q.WALK])
 		var copy: Node = guest.commands.state
+		if not (hood is Dictionary and hood.ok) or not Q.hooded(farm, who) or not net._both(func() -> bool: return Q.hooded(copy, who)):
+			return "The guest could not pull the hood down."
+		_arrive(farm, who)
+		net._see([guest])
+		var tied: Variant = net._ask(guest, &"side_choose", [ID, "pompom"])
+		if not (tied is Dictionary and tied.ok):
+			return "The guest could not finish."
 		return "" if net._both(func() -> bool: return copy.side_state[ID] == farm.side_state[ID]) else "Guest missed the new stage.")
 
 func test_each_action_needs_its_own_place() -> String:
@@ -254,11 +364,12 @@ func test_each_action_needs_its_own_place() -> String:
 		Offers._before_rope(farm)
 		farm.side_quests()
 		var tasks := [["", "side_step", "talk"], ["asked", "side_step", "open"], ["hung", "side_read", 1],
-			["hung", "side_answer", Q.SHORT], ["why", "side_answer", 115.0], ["worked", "side_choose", "knot"]]
+			["hung", "side_answer", Q.SHORT], ["why", "side_answer", 115.0], ["worked", "side_answer", Q.WALK], ["worked", "side_choose", "knot"]]
 		for task: Array in tasks:
 			var row: Dictionary = farm.side_state[ID]
 			row.stage = task[0]
-			row.found = 1 if task[1] == "side_read" else 3
+			row.found = 1 if task[1] == "side_read" else Q.BOTH | Q.WALKING if task[1] == "side_choose" else 3
+			row.by = who
 			var before := row.duplicate()
 			var reply: Dictionary = farm.call(task[1], ID, task[2], who)
 			if reply.ok or before != farm.side_state[ID] or GameClock.elapsed_days != 5:

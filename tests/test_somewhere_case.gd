@@ -519,6 +519,7 @@ func test_the_stone_returns_existing_builds_once() -> String:
 func test_an_old_farm_that_built_on_the_stones_ground_gets_it_all_back() -> String:
 	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
 		(Engine.get_main_loop() as SceneTree).root.add_child(farm)
+		farm.set_world_seed(SEED)  # joining the tree draws a seed of its own
 		var post: Vector2i = Terrain.cell_at(SomewhereCase.STONE_AT)
 		var hole: Vector2i = post
 		for side: Vector2i in Terrain.neighbors(post):

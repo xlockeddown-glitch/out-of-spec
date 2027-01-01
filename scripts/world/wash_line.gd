@@ -16,6 +16,9 @@ const POINTS := [
 	[Vector2(81, 23)]]
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
+	return KeptSpots.today(farm, "wash_lines", slot, day, _pick)
+
+static func _pick(farm: Node, slot: int, day: int) -> Vector2:
 	var ring: Array = POINTS[slot]
 	var world: int = farm.world_seed
 	var start := ZoneDepth.draw(ZoneDepth.stream(world, "basket", slot, day), 0, ring.size())

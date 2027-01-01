@@ -11,6 +11,10 @@ extends PanelContainer
 ## kept on this PC, and nothing here is saved in the farm or sent.
 
 const TABLE: StringName = &"quest_places"
+const GROUP: StringName = &"quest_guide"
+const WAY: String = "%s, %s m %s."
+const RIGHT_HERE: String = "%s is right here."
+const ARROW_NOW: String = " An arrow now points the way."
 ## The arrow hides this near the place [PLACEHOLDER]; a place's within_m overrides it.
 const WITHIN_M: float = 6.0
 ## [PLACEHOLDER] The room between the arrow's box and the phone, and the box and the screen's edge, px.
@@ -74,6 +78,7 @@ static func make(hud: Control, camera: IsoCamera) -> QuestGuide:
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_stylebox_override(&"panel", ScopeTheme.chip_box(ScopeTheme.GLASS_LINE))
 	var row := HBoxContainer.new()
@@ -157,6 +162,26 @@ func _process(_delta: float) -> void:
 		_arrow.way = screen_way(_camera.global_basis, seen["from"], seen["at"])
 	_label.text = seen["text"]
 	_stand_by_phone()
+
+
+## For the phone's chosen task: where `place` is, how far and which way, as a sentence,
+## and that the arrow is on it. "" when there is nowhere to point from or to.
+func way_words(place: String) -> String:
+	var me: Vector2 = _me()
+	if place == "" or not me.is_finite():
+		return ""
+	# A scattered site is searched for once (see _refresh_place), never again here.
+	var where: Dictionary = _fixed if place == _place and not _fixed.is_empty() else where_is(place)
+	if where.is_empty():
+		return ""
+	if not where.has("at"):
+		return NOT_HERE % where["name"] + "."
+	var at: Vector2 = where["at"]
+	var away_m: float = me.distance_to(at)
+	if away_m <= float(where["within_m"]):
+		return RIGHT_HERE % where["name"]
+	var said: String = WAY % [where["name"], SP811.integer(roundi(away_m)), PlaceBearing.long_word(me, at)]
+	return said + (ARROW_NOW if GameSettings.show_the_way() and not on_errand() else "")
 
 
 func _recal_changed() -> void:

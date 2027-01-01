@@ -332,7 +332,7 @@ func _pages(root: Window) -> String:
 		GameSettings.set_reduced_effects(mode == 1)
 		host.sent.clear()
 		host.hold = how in ["esc", "close", "load"]
-		host.answers = [null, {"ok": false, "reason": "Give them a moment."}, {"ok": true, "ticket": 77, "xp": 10}]
+		host.answers = [null, {"ok": false, "reason": "Give them a moment."}, {"ok": true, "ticket": 77, "xp": 10, "got": {"xp": {"husbandry": 10}}}]
 		CoopWalkers.stand(ME, ForageView._ground(RabbitCrossing.place(GameState, 0, 5)))
 		var before := Button.new()
 		root.add_child(before)

@@ -52,9 +52,9 @@ const SAMPLE: String = "vent_sample"
 const SAMPLE_ASK: int = 3
 
 const WORDS: Dictionary = {
-	"hot": "VENT: hot. It cools in %d min. Wait, or go round.",
-	"warm": "VENT: cool, but it heats in %d min. Pass now.",
-	"cool": "VENT: cool for %d min. Pass now.",
+	"hot": "VENT: hot. It cools in %s. Wait, or go round.",
+	"warm": "VENT: cool, but it heats in %s. Pass now.",
+	"cool": "VENT: cool for %s. Pass now.",
 	"spoiled": "VENT: it was hot for a moment while the rover was in it, so that pass did not count. Try again on its cool half.",
 	"struck": "HEAT: the vent's blast reached the pack. The rover's instruments drift ×2 until this trip is over. The lab checks them as found.",
 }
@@ -285,9 +285,10 @@ static func glow(vent: Dictionary, elapsed_days: float) -> float:
 ## The line the phone shows by a vent.
 static func hint(vent: Dictionary, elapsed_days: float) -> String:
 	var left: int = minutes_left(vent, elapsed_days)
+	var span: String = Shuttle.span_text(left / 60.0)
 	if is_hot(vent, elapsed_days):
-		return WORDS["hot"] % left
-	return (WORDS["warm"] if left <= WARN_MINUTES else WORDS["cool"]) % left
+		return WORDS["hot"] % span
+	return (WORDS["warm"] if left <= WARN_MINUTES else WORDS["cool"]) % span
 
 
 # --- The rules the host holds a heat command to ----------------------------------

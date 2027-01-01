@@ -2,7 +2,7 @@ class_name PollenPuffsUI
 extends GatherPanel
 
 const Mode := MinigameSettings.Mode
-const HOW := "Walk into the puff facing the breeze, then bring it back to the pot."
+const HOW := "Follow the ring to the puff and catch it, then carry it back to the pot."
 
 var _page_id := -get_instance_id()
 var _ticket := 0
@@ -108,7 +108,7 @@ func _request() -> void:
 	elif not reply.get("ok", false):
 		_hint.text = reply.reason
 		if not _ticket or reply.reason == PollenPuffs.OVER:
-			if _view.cart_blocks(_slot, _at):
+			if _cart_there():
 				_hint.text = PollenPuffs.CART
 			_end()
 			return
@@ -121,6 +121,9 @@ func _request() -> void:
 		_mode = reply.mode
 		_step = reply.step
 		_row = PollenPuffs.deal(GameState.world_seed, _day, _slot, reply.level)
+		var puffs := PollenPuffs.heard(reply.get("puffs"))
+		if not puffs.is_empty():
+			PollenPuffs.with_puffs(_row, puffs)
 		_elapsed = 0.0
 		_title.text = "%d / %d" % [_step / 2, PollenPuffs.GOAL]
 		_go.text = _action_text()
@@ -138,12 +141,10 @@ func _action_text() -> String:
 
 func _cue() -> String:
 	if _step % 2:
-		return "Heavy gold bunch! Carry it back to the pot." if _row.gold else "Caught one! Walk back to the pot."
+		return "A gold bunch! Carry it back to the pot." if _row.gold else "Caught one! Walk back to the pot."
 	if _step == 0:
 		return HOW
-	if _row.winds[_step / 2] != _row.winds[_step / 2 - 1]:
-		return "In the pot! The breeze turned. Follow the ring."
-	return "In the pot! Face the next puff."
+	return "In the pot! Follow the ring to the next puff."
 
 func _finish() -> void:
 	var source := DataManager.get_record(&"skills", "pollen_" + _row.rarity, "xp_sources")
@@ -160,18 +161,22 @@ func _end() -> void:
 	_view.stop()
 
 func _press() -> void:
-	if _closed or _rest or _waiting or not _pending or _view.cart_blocks(_slot, _at) or QuestsUI.other_panel_open(get_tree(), self):
+	if _closed or _rest or _waiting or not _pending or _cart_there() or QuestsUI.other_panel_open(get_tree(), self):
 		return
 	if _lost or _mode == Mode.OFF:
 		_request()
 	else:
 		_guided = true
-		_hint.text = "Carrying it back..." if _step % 2 else "Walking into the breeze..."
+		_hint.text = "Carrying it back..." if _step % 2 else "Walking to the puff..."
+
+func _cart_there() -> bool:
+	return _view.cart_blocks(_slot, _at) or (not _row.is_empty() and _mode != Mode.OFF \
+		and not PollenPuffs.clear_of_cart_at(GameState, _at + PollenPuffs.goal(_row, _step)))
 
 # The stick and movement keys steer normally. A click or an action press walks
 # one leg for you. Both go through Walker.walk, including walls and slopes.
 func _direction() -> Vector3:
-	if _closed or _rest or not _pending or _waiting or _lost or _mode == Mode.OFF or _view.cart_blocks(_slot, _at) or QuestsUI.other_panel_open(get_tree(), self):
+	if _closed or _rest or not _pending or _waiting or _lost or _mode == Mode.OFF or _cart_there() or QuestsUI.other_panel_open(get_tree(), self):
 		return Vector3.ZERO
 	var offset := GolfCart.flat(_walker.global_position) - _at
 	var toward := PollenPuffs.goal(_row, _step) - offset
@@ -185,11 +190,9 @@ func _direction() -> Vector3:
 		if toward.length() <= (0.52 if _step % 2 else 0.26) and PollenPuffs.aligned(_row, _step, _mode, offset, _walker.rotation.y):
 			return Vector3.ZERO
 		if toward.length() < 0.14 and _step % 2 == 0:
-			toward = _row.winds[_step / 2]
+			toward = _row.puffs[_step / 2]
 		to = Vector3(toward.x, 0, toward.y).normalized()
-	if offset.length() > 3.1 and offset.dot(GolfCart.flat(to)) > 0:
-		return Vector3.ZERO
-	return to * (0.38 if _row.gold and _step % 2 else 0.65)
+	return to
 
 func _input(event: InputEvent) -> void:
 	if _closed or PlaytestNotes.is_typing() or QuestsUI.other_panel_open(get_tree(), self):
@@ -229,10 +232,13 @@ func _process(delta: float) -> void:
 	if _lost and _ticket and GameState.pollen_puffs.get("day") == _day and _slot in GameState.pollen_puffs.done.get(who, []):
 		_finish()
 		return
-	if _age >= PollenPuffs.WAIT or _day != GameClock.get_day_index() or not is_instance_valid(_walker) or not OldShapes.near(GameState, who, _at):
+	if _age >= PollenPuffs.WAIT or _day != GameClock.get_day_index() or not is_instance_valid(_walker):
 		close(PollenPuffs.OVER)
 		return
-	if _view.cart_blocks(_slot, _at):
+	if not OldShapes.near(GameState, who, _at, PollenPuffs.AREA_M):
+		close(PollenPuffs.AWAY)
+		return
+	if _cart_there():
 		if _hint.text != PollenPuffs.CART:
 			_before_cart = _hint.text
 			_hint.text = PollenPuffs.CART

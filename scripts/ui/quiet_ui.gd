@@ -176,7 +176,7 @@ func _dial_keys(part: Control, question: String, send: String) -> void:
 	for by: int in NUDGES[question]:
 		_button(steps, "%s_%d" % [question, by], QuietCase.say(by) if by < 0 else "+" + QuietCase.say(by), _nudge.bind(question, by))
 	_button(part, question, send, _send.bind(question))
-	_text(part, line("ui_cost") % QuietCase.say(QuietCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
+	_text(part, line("ui_cost") % Shuttle.span_text(QuietCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
 
 
 ## How many people the shelter's air can keep.

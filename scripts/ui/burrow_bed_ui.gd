@@ -446,7 +446,7 @@ func _refresh_bench() -> void:
 		var probe: Dictionary = probes[lead]
 		var where: String = line("out")
 		if not probe.is_empty():
-			where = line("ready") % probe["depth"] if _hours[lead] == 0 else line("buried") % [probe["depth"], _hours[lead]]
+			where = line("ready") % probe["depth"] if _hours[lead] == 0 else line("buried") % [probe["depth"], Shuttle.span_text(_hours[lead])]
 		_leads[lead].text = PlayerText.glue(line("lead") % [lead + 1, line("farm" if lead == BurrowSoil.FARM_LEAD else "taddy"), where])
 		_buttons["bury_%d" % lead].text = line("bury" if probe.is_empty() else "move")
 		_buttons["read_%d" % lead].visible = not probe.is_empty()

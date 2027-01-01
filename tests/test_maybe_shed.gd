@@ -386,6 +386,41 @@ func _ending_things(room: MaybeRoom) -> String:
 
 
 ## Slice 379: the frame fits the honey panel and clears the seven cards, leaning like them.
+## Slice 1237: on foot at the door E goes in, and the way out leads back to the same spot on foot.
+func test_the_door_takes_a_walker() -> String:
+	var world := preload("res://tests/test_claim_world.gd").new()
+	var saved: Dictionary = world._saved()
+	var was_on_foot: bool = FootDoor.on_foot
+	var farm: Node = await world._open_farm()
+	var me: String = GameState.local_player_id
+	var problem: String = ""
+	for id: String in [MaybeShed.ID, ColonyRuin.ID]:
+		var step: Vector3 = FootDoor.spot_of(id, GameState.dug)
+		CoopWalkers.stand(me, step + Vector3(9, 0, 0))
+		if not farm._walk_in_target().is_empty():
+			problem = "The door of %s answers from far away." % id
+		CoopWalkers.stand(me, step)
+		if farm._walk_in_target().get("walk_in") != id or farm.verb_target().get("walk_in") != id:
+			problem = "E at the door of %s does %s." % [id, farm.verb_target()]
+		var parked: Transform3D = Transform3D(Basis.IDENTITY, Vector3(5, 1, 30))
+		ZoneDepth.arrive_at = parked
+		for on_foot: bool in [true, false]:
+			CoopWalkers.out.erase(me)
+			FootDoor.on_foot = on_foot
+			farm._leave_by_door(id)
+			if farm._rover.global_position.distance_to(parked.origin) > 0.01:
+				problem = "The rover moved while somebody was inside %s." % id
+			if CoopWalkers.is_out_on_farm(me) != on_foot:
+				problem = "%s does not put a player back the way they came." % id
+			elif on_foot and CoopWalkers.spot(CoopWalkers.out[me]).distance_to(step) > 0.1:
+				problem = "A walker comes out of %s somewhere else than at its door." % id
+	CoopWalkers.out.erase(me)
+	FootDoor.on_foot = was_on_foot
+	world._end_farm(farm)
+	world._put_back(saved)
+	return problem
+
+
 func test_the_frame_fits_the_panel() -> String:
 	var half_panel := MaybeRoom.WALL_PANEL * 0.5
 	var half := MaybeRoom.FRAME * 0.5

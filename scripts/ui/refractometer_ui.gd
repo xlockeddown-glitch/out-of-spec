@@ -25,7 +25,7 @@ var _gems: Dictionary[String, Button] = {}
 
 
 static func open_for(from: Node) -> bool:
-	return open_page(from, GROUP, func() -> bool: return GameState.is_in_service(Refractometer.ID), RefractometerUI.new)
+	return open_page(from, GROUP, func() -> bool: return GameState.is_in_service(Refractometer.ID), func() -> Node: return RefractometerUI.new())
 
 
 func _ready() -> void:

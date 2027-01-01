@@ -341,8 +341,22 @@ func cancel_wait() -> void:
 	_waiting_id += 1
 
 
+## What each player's last finished round of each small game gave, so that a repeated answer still says it.
+var _got: Dictionary = {}
+
+
 ## On the host: does `action` as `player_id`, who must come from the connection.
 func execute(player_id: String, action: StringName, arguments: Array) -> Variant:
+	var result: Variant = _execute(player_id, action, arguments)
+	var kept: Array = _got.get("%s/%s" % [player_id, action], [])
+	if result is Dictionary and result.get("ok", false) and not kept.is_empty() and kept[0] == arguments:
+		result = (result as Dictionary).duplicate()
+		result.got = kept[1]
+	return result
+
+
+func _execute(player_id: String, action: StringName, arguments: Array) -> Variant:
+	var sent_as: Array = arguments.duplicate()
 	# GameState would take no name as the host's own.
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
@@ -353,6 +367,12 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		if arguments[-1] != LatePress.key(_farm(), action, arguments):
 			return refusal(action, LatePress.words())
 		arguments = arguments.slice(0, -1)
+	# How often the player asked to see the goat's moves again comes last, if they did.
+	if reason == "" and action == &"asterisk_finish" and arguments.size() == 3:
+		var turn: Dictionary = _farm()._asterisk_turns.get(player_id, {})
+		if turn.get("ticket") == arguments[0]:
+			turn.looks = arguments[2]
+		arguments = arguments.slice(0, 2)
 	# A refused request may not carry a ticket and picks to read.
 	var cave_replay: Variant = CaveJobs.replay_answer(_farm(), player_id, action, arguments) if reason == "" else null
 	if cave_replay != null:
@@ -682,7 +702,19 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	elif shovel and action == &"dig":
 		result = _farm()._dig(arguments[0], player_id, false)
 	else:
+		if str(action).ends_with("_start"): # A new round has its own winnings.
+			_got.erase("%s/%s" % [player_id, str(action).replace("_start", "_finish")])
+		var held: Dictionary = Winnings.held(_farm(), player_id) if action in Winnings.FINISHES else {}
 		result = (self if action in DONE_HERE else _farm()).callv(action, passed)
+		# Counted before the quests look: what they pay is theirs to tell.
+		if not held.is_empty() and result is Dictionary and result.get("ok", false):
+			var key: String = "%s/%s" % [player_id, action]
+			var more: Dictionary = Winnings.since(_farm(), player_id, held)
+			var before: Array = _got.get(key, [])
+			# A finish asked again is answered from the farm's receipt and pays nothing more,
+			# so what the first answer gave still stands.
+			if not more.is_empty() or before.is_empty() or before[0] != sent_as:
+				_got[key] = [sent_as, more]
 	if action == &"skip_first":
 		return result
 	if action in [&"npc_joke", &"snow_start", &"snow_cancel", &"snow_remove", &"drive_cart", &"buy_cart", &"mug_start", &"egg_start", &"frost_start", &"core_start", &"asterisk_start", &"display_start", &"grit_start", &"radio_start", &"rabbit_start", &"tortoise_start", &"dew_start", &"pollen_start", &"pollen_step", &"bath_start", &"bath_rub", &"wash_start", &"wobble_start", &"wobble_step", &"wobble_help", &"puff_start", &"knock_start", &"shape_start", &"mug_cancel", &"egg_cancel", &"frost_cancel", &"core_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"puff_sail", &"puff_help", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"marble_start", &"marble_cancel", &"marble_finish", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):
@@ -988,8 +1020,7 @@ func on_foot_line(action: StringName, arguments: Array, player_id: String) -> St
 			var price: String = _farm().standard_price_text(id, player_id) if _farm().bram_catalog().has(id) else ""
 			return "On foot. Bram's standard%s is sold at his stall. Walk to Bram's bay.%s" % [" (%s)" % price if price != "" else "", " " + errand if errand != "" else ""]
 		&"interact":
-			if errand != "":
-				return "On foot. There is nothing to use here. Walk up to a person, a board or a machine."  # [PLACEHOLDER]
+			return "There is nothing to use here. Walk up to a person, a board or a machine."  # [PLACEHOLDER]
 	return "On foot. " + errand if errand != "" else CoopWalkers.REFUSAL
 
 
@@ -1014,6 +1045,10 @@ func problem(action: StringName, arguments: Array) -> String:
 		if not arguments[1] is int or arguments[1] < 0 or arguments[1] > 3 or (given == 3 and not arguments[2] is bool):
 			return "Invalid digger heading or mode."
 		given = 1
+	if action == &"asterisk_finish" and given == 3:
+		if typeof(arguments[2]) != TYPE_INT or arguments[2] < 1:
+			return "'asterisk_finish' has a bad count."
+		given = 2
 	if action == &"calibrate_digger" and (given == 0 or not arguments[0] is int or arguments[0] < 0 or arguments[0] > MinigameScore.MAX_SCORE):
 		return "'calibrate_digger' has a bad score."
 	if action == &"calibrate_ride" and arguments.size() >= 2 and arguments[0] == MineCart.ID:

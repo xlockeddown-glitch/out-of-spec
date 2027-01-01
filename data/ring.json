@@ -129,7 +129,7 @@
   "ui_places_ask": "Fit as many people as you can over the safe bar.",
   "ui_places_value": "%s people   %s",
   "ui_places_send": "That’s our number",
-  "ui_cost": "A wrong answer costs %s h.",
+  "ui_cost": "A wrong answer costs %s.",
   "ui_close": "Close",
   "ui_ring_read": "The two monitors disagree by %s. That could be the rooms, or it could be the monitors.",
   "ui_swapped": "Follow one monitor between rooms, then compare both in one room.",

@@ -69,7 +69,7 @@ static func square_share() -> float:
 	return clampf(number("corners/pays_pct", 60.0) / 100.0, 0.0, 1.0)
 
 
-## "Corners on the Dust Turnips. Soil probe: overdue 6 d."
+## "Corners on the Dust Turnips. Soil probe: overdue 6 days."
 static func corners_note(farm: Node, id: String, day: int) -> String:
 	return "Corners on the %s. %s." % [ # [PLACEHOLDER]
 		farm.crop_name(str(DataManager.get_value(TABLE, "corners/crop", "dust_turnip"))) + "s", why(farm, id, day)]
@@ -135,8 +135,8 @@ static func rain_note(farm: Node, id: String, day: int) -> String:
 	return "It is raining on the bench, and only on the bench. %s." % why(farm, id, day) # [PLACEHOLDER]
 
 
-## A glitch's cause, from the real state: "Hygrometer: overdue 2 d". With a Certainty Plus sticker on
-## it, that is said too and the cause stays: "Hygrometer: overdue 2 d, under a green sticker".
+## A glitch's cause, from the real state: "Hygrometer: overdue 2 days". With a Certainty Plus sticker on
+## it, that is said too and the cause stays: "Hygrometer: overdue 2 days, under a green sticker".
 static func why(farm: Node, id: String, day: int) -> String:
 	var state: String = TagOut.real_sticker(farm, id, day).to_lower()
 	if CertaintyCase.is_stickered(farm, id):

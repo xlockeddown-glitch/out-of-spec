@@ -659,7 +659,7 @@ func _staggered() -> String:
 				return "Wrong local sky for %s with %s first" % [id, order[0]]
 			GameState.shuttle_trips[id] = _trip()
 			room._process(0)
-			if not rim.visible or not room.get_node("UI/Eclipse").text.contains("24 min"):
+			if not rim.visible or not room.get_node("UI/Eclipse").text.contains("darkness   24"):
 				return "A party with the same end should see the same middle"
 			GameState.shuttle_trips[id] = _trip(2.0 * HOUR if id == HOST else 0.0)
 			room.free()
@@ -728,7 +728,7 @@ func _light() -> String:
 				room._process(100)
 				if mat.get_shader_parameter(&"blue") != blue or not is_zero_approx(sun.light_energy):
 					return "Paused clock drift"
-			if not dark and (sun.light_energy < 1.0 or env.ambient_light_energy < 0.5 or not counter.text.contains("48 min")):
+			if not dark and (sun.light_energy < 1.0 or env.ambient_light_energy < 0.5 or not counter.text.contains("darkness   48")):
 				return "Day did not return"
 		var previous_sun := 0.0
 		var previous_rim := 1.0

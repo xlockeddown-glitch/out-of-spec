@@ -23,7 +23,7 @@ var _tag := ""
 
 
 static func open_for(from: Node) -> bool:
-	return open_page(from, GROUP, func() -> bool: return GameState.is_in_service(ID), HardnessTesterUI.new)
+	return open_page(from, GROUP, func() -> bool: return GameState.is_in_service(ID), func() -> Node: return HardnessTesterUI.new())
 
 
 func _ready() -> void:

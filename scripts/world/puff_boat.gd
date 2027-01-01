@@ -59,6 +59,9 @@ static func banks(slot: int) -> Array:
 	return choices
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
+	return KeptSpots.today(farm, "puff_boats", slot, day, _pick)
+
+static func _pick(farm: Node, slot: int, day: int) -> Vector2:
 	if not Terrain.river_cut or slot < 0 or slot >= COUNT:
 		return Vector2.INF
 	var choices := banks(slot)

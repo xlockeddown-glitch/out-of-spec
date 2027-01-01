@@ -1446,7 +1446,7 @@ func _show_job(job: Dictionary) -> void:
 	_standard_label.text = ("Standard: %s" % GameState.instrument_name(standard_id, true) if standard_id != ""
 		else "No standard on the bench for this job.")
 	_show_chain("")
-	_calibrate_button.text = "CALIBRATE FOR CUSTOMER (%s min)" % SP811.integer(roundi(GameState.job_minutes(job)))
+	_calibrate_button.text = "CALIBRATE FOR CUSTOMER (%s)" % Shuttle.span_text(roundi(GameState.job_minutes(job)) / 60.0)
 	_row_problem = GameState.job_bench_problem(job)
 	_calibrate_button.disabled = _row_problem != ""
 	var today: int = GameClock.get_day_index()
@@ -1610,9 +1610,9 @@ func _on_calibrate_pressed() -> void:
 	var result: String = record["result"]
 	var days: int = record["interval_days"]
 	var days_before: int = record["previous_interval_days"]
-	var interval_note: String = "%s Next due %s. This took %d min." % [
-		"It is still %d d." % days if days == days_before else "It was %d d and is now %d d." % [days_before, days],
-		DriftingSensor.record_due_words(record), roundi(record.get("bench_minutes", 0.0))]
+	var interval_note: String = "%s Next due %s. This took %s." % [
+		"It is still %d days." % days if days == days_before else "It was %d days and is now %d days." % [days_before, days],
+		DriftingSensor.record_due_words(record), Shuttle.span_text(roundi(record.get("bench_minutes", 0.0)) / 60.0)]
 	var band: int = DriftingSensor.Band.IN_BAND
 	if record.get("standard_overdue", false):
 		band = DriftingSensor.Band.GUARDBAND
@@ -1624,11 +1624,11 @@ func _on_calibrate_pressed() -> void:
 	elif sensor.role == "standard":
 		band = (DriftingSensor.Band.OUT_OF_TOLERANCE if result == CalUncertainty.FAIL
 			else DriftingSensor.Band.GUARDBAND if result == CalUncertainty.INDETERMINATE else DriftingSensor.Band.IN_BAND)
-		_result_label.text = "AS-FOUND: %s. The new in-house certificate is %s.%s Next due day %d. This took %d min." % [
+		_result_label.text = "AS-FOUND: %s. The new in-house certificate is %s.%s Next due day %d. This took %s." % [
 			result.to_upper(), record.get("certificate", "?"),
 			RecoveryChain.line("lost_before") if was_adjusted
 				else " Work done with it is recalled. See the phone." if result == CalUncertainty.FAIL else "",
-			record["due_day"], roundi(record.get("bench_minutes", 0.0))]
+			record["due_day"], Shuttle.span_text(roundi(record.get("bench_minutes", 0.0)) / 60.0)]
 	elif result == CalUncertainty.FAIL:
 		band = DriftingSensor.Band.OUT_OF_TOLERANCE
 		_result_label.text = "FAIL. The as-found error was out of tolerance, and the audit will see that. %s" % ("" if days == days_before else "The interval is shorter now. ") + interval_note
@@ -1884,7 +1884,7 @@ func _last_record_text(instrument_id: String) -> String:
 	var today: int = GameClock.get_day_index()
 	var usage: String = GameState.gauge_usage_words(sensor)
 	var due: String = (sensor.overdue_words(today) if sensor.is_overdue(today)
-		else "Due %s (interval %d d%s)" % [sensor.due_words(), sensor.cal_interval_days,
+		else "Due %s (every %s%s)" % [sensor.due_words(), Shuttle.days_text(str(sensor.cal_interval_days)),
 			"" if usage == "" else ", " + usage])
 	if GameState.is_tagged(instrument_id):
 		due += "\nTagged %s. A traceable calibration takes the tag off." % TagOut.TAG

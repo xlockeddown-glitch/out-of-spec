@@ -661,7 +661,7 @@ static func lockout_problem(until_stamp: float, now_stamp: float) -> String:
 	if until_stamp <= now_stamp:
 		return ""
 	var left_min: int = mini(BAD_AIR_LOCKOUT_MIN, maxi(1, ceili((until_stamp - now_stamp) * 1440.0 - 1e-6)))
-	return "Still catching your breath (%d min)." % left_min
+	return "Still catching your breath (%s)." % Shuttle.span_text(left_min / 60.0)
 
 
 ## Why a find in `layout_data` can't be taken, in take_find's order: lockout, rockfall, air,

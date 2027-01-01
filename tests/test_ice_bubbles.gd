@@ -128,6 +128,7 @@ func test_a_bubble_keeps_away_from_everything_else_with_a_key() -> String:
 		# What has a reach of its own: its name, where, how far.
 		var reach: Array[Array] = [
 			["ice map", IceEchoQuest.flag(), float(IceEchoQuest.tune().reach_m)],
+			["ice bucket", IceEchoQuest.bucket(), float(IceEchoQuest.tune().reach_m)],
 			["lamp box", GlowQuest.AT, float(GlowQuest.tune().reach_m)],
 			["pea lamp", PeaLampQuest.stop(), float(PeaLampQuest.tune().reach_m)],
 			["suits", SuitPatches.AT, SuitPatches.REACH],

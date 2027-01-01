@@ -322,7 +322,7 @@ func _build_dial(parent: Control, dial: String) -> void:
 
 
 func _cost(parent: Control) -> void:
-	_text(parent, line("ui_cost") % RingCase.say(RingCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
+	_text(parent, line("ui_cost") % Shuttle.span_text(RingCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
 
 
 func _fit() -> void:

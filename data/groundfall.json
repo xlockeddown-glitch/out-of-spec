@@ -74,7 +74,7 @@
   "ui_fit": "What’s wrong with the meter?",
   "ui_offset": "It always adds the same bit",
   "ui_gain": "It reads everything too big",
-  "ui_cost": "A wrong answer costs %s h.",
+  "ui_cost": "A wrong answer costs %s.",
   "ui_result": "Corrected air: %s µmol/mol",
   "ui_why_hint": "Compare the pressure bars.",
   "ui_why": "Why does it read high here?",

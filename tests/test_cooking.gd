@@ -854,7 +854,7 @@ func test_open_kitchen_tracks_company_ingredients_and_meal_time() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(ui)
 	ui.open()
 	var problems: Array[String] = []
-	if not ui._buff_line(Cooking.recipe("turnip_soup")).ends_with("150 s"):
+	if not ui._buff_line(Cooking.recipe("turnip_soup")).ends_with("150 seconds"):
 		problems.append("A half minute was rounded away.")
 	if not ui._active.visible or not ui._active.text.contains("Active:"):
 		problems.append("No meal time shown.")

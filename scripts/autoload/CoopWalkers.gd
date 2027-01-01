@@ -271,6 +271,11 @@ var _grid: PackedStringArray
 var _hatch_pass: Dictionary = {}
 ## Host: the same for the Quiet House and its front door (slice 422).
 var _house_pass: Dictionary = {}
+## Host: who walked into The Maybe or the ruin, and so comes out on foot at its door (slice 1237).
+var _walked_in: Dictionary = {}
+## Host: where a guest on foot was when their farm went quiet, as [spot, ms]. A slow computer can
+## take longer than SILENT_MS to open the room behind the door.
+var _quiet_at: Dictionary = {}
 ## And for Burrow End (slice 510).
 var _burrow_pass: Dictionary = {}
 ## And who may go into the singing cave (slice 462).
@@ -1722,6 +1727,8 @@ func tick(now: int) -> void:
 		if player_id == farm.local_player_id:
 			continue
 		if not player_id in session.players or (now - _heard_at.get(player_id, 0) > SILENT_MS and not (is_in_zone(player_id) and farm.trip_on_foot)):
+			if not guest and is_out_on_farm(player_id) and player_id in session.players:
+				_quiet_at[player_id] = [spot(out[player_id]), now]
 			# A last outdoor pose can go quiet while the player is already at the tub.
 			_go_in(player_id, player_id in farm._bath_turns and _in_dome(player_id))
 	for player_id: String in in_area.keys():
@@ -1898,6 +1905,8 @@ func forget() -> void:
 	area_since.clear()
 	_left_room.clear()
 	_area_at.clear()
+	_walked_in.clear()
+	_quiet_at.clear()
 	_side_passes.clear()
 	_side_ready.clear()
 	_side_left.clear()
@@ -1930,6 +1939,12 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 		_leaving_room = ""
 		_side_passes.erase(player_id)  # They are in. Only a guest's pass waits for their next pose.
 	in_dome.erase(player_id)
+	if not _is_guest() and not is_in_area(player_id):
+		if _walker_spot(player_id).is_finite():
+			_walked_in[player_id] = true
+		else:
+			_walked_in.erase(player_id)
+	_quiet_at.erase(player_id)
 	park_cart(player_id)
 	step_off(player_id)
 	finders.erase(player_id)
@@ -1937,6 +1952,8 @@ func enter_area(player_id: String, area_id: String, pose: Array = [0.0, 0.0, 0.0
 		_release_bench(player_id)
 		WalkPuzzles.forget_player(player_id)
 		farm.visit_walk_area(area_id, player_id)
+		if area_id == MaybeShed.ID and farm.get("maybe_invited") == false:
+			MaybeCase.invite(farm)  # a parked rover rings for this too (CoopRovers._sample_biome)
 	drop_cup(player_id)
 	out.erase(player_id)
 	if in_zone.has(player_id):
@@ -2026,6 +2043,9 @@ func leave_area(player_id: String, now: int = Time.get_ticks_msec()) -> void:
 				_out_of_burrow_end(player_id)
 			if from_cave:
 				_out_of_the_cave(player_id)
+			if _walked_in.has(player_id):
+				_out_by_the_door(player_id, room)
+		_walked_in.erase(player_id)
 		if player_id == farm.local_player_id and _is_guest():
 			# Refused in a room below a hatch, they come out in the hub: the room the host still has
 			# them in is the one to leave. On the farm their first pose does it (_side_back_on_farm).
@@ -2078,6 +2098,38 @@ func _out_of_the_house(player_id: String) -> void:
 		return
 	if farm.place_of(player_id) == ZonePresence.FARM:
 		stand(player_id, QuietHouse.door_spot(farm.dug), Time.get_ticks_msec() + ARRIVAL_MS)
+
+
+## Host: a guest who walked into The Maybe or the ruin stands in front of its door again.
+func _out_by_the_door(player_id: String, room: String) -> void:
+	if _is_guest() or player_id == farm.local_player_id or player_id not in farm.players_present():
+		return
+	if FootDoor.step_of(room).is_finite() and farm.place_of(player_id) == ZonePresence.FARM:
+		stand(player_id, FootDoor.spot_of(room, farm.dug), Time.get_ticks_msec() + ARRIVAL_MS)
+
+
+## Host: where `player_id` is on foot on the farm, or was when they went quiet a moment ago.
+func _walker_spot(player_id: String, now: int = Time.get_ticks_msec()) -> Vector3:
+	if is_out_on_farm(player_id):
+		return spot(out[player_id])
+	var quiet: Array = _quiet_at.get(player_id, [])
+	return quiet[0] if not quiet.is_empty() and now - int(quiet[1]) <= ARRIVAL_MS else Vector3.INF
+
+
+## Host: whether a guest on foot may start in `area` at `at`: from its doorstep, at its entry.
+func _may_walk_in(player_id: String, area: WalkArea, at: Vector3, now: int) -> bool:
+	var step: Vector2 = FootDoor.step_of(area.id)
+	if not step.is_finite() or farm.place_of(player_id) != ZonePresence.FARM or is_riding(player_id) or driving.has(player_id):
+		return false
+	var from: Vector3 = _walker_spot(player_id, now)
+	if not from.is_finite() or Vector2(from.x, from.z).distance_to(step) > FootDoor.HOST_REACH_M:
+		return false
+	var cells: Array[Vector2i] = _entry_cells(area)
+	if area.id == MaybeShed.ID:
+		cells = [area.spawn_cell]
+		if area.world_to_cell(at) != area.spawn_cell:
+			return false
+	return cells.any(func(cell: Vector2i) -> bool: return at.distance_to(area.cell_to_world(cell)) <= AREA_ENTRY_M)
 
 
 ## Host: `player_id` asked at the front door and may go into the Quiet House.
@@ -2348,6 +2400,8 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 		return _may_enter_burrow_end(player_id, area, at)
 	if area.id == SingingCave.ID:  # slice 462
 		return _may_enter_cave(player_id, area, at)
+	if _may_walk_in(player_id, area, at, now):  # slice 1237
+		return true
 	if is_in_zone(player_id) and _area_entries().has(area.id):
 		# A walker goes in from their own place; where the tractor stands does not matter.
 		var hatch: Array = _area_entries()[area.id]
@@ -2377,7 +2431,9 @@ func _may_enter_area(player_id: String, area: WalkArea, at: Vector3, now: int = 
 		var rover_id: String = driven_rover(player_id)
 		# The place only: the guest's farm scene is gone once inside, so the last streamed pose is
 		# never refreshed and its speed may predate the stop (the guest's own screen checks that).
-		if not ColonyRuin.parked_at_entrance(rovers.place(rover_id).origin, 0.0):
+		# Someone who walked in takes the stairs without one.
+		var on_foot: bool = _walked_in.has(player_id) and ColonyRuin.is_ruin(_area_of(player_id))
+		if not on_foot and not ColonyRuin.parked_at_entrance(rovers.place(rover_id).origin, 0.0):
 			return false
 		for cell: Vector2i in _entry_cells(area):
 			if at.distance_to(area.cell_to_world(cell)) <= AREA_ENTRY_M:

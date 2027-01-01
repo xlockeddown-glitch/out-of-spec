@@ -145,6 +145,9 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	if farm.asterisk_start(-1, 3, 0).ok or farm.asterisk_start(4, 3, 0).ok or farm.asterisk_start(0, 4, 0).ok \
 			or farm.asterisk_start(0, 3, -1).ok or farm.asterisk_start(0, 3, 0, "unknown").ok:
 		return "Bad slot, day, mode or player."
+	for looks: Variant in [0, -1, "1", 1.0]:
+		if FarmCommands.problem(&"asterisk_finish", [1, 0, looks]) == "":
+			return "Took a bad count of looks."
 	var a := farm.asterisk_start(0, 3, 0, ME, -12)
 	if not a.ok or not w.hands_busy(ME) or farm.fish_bite("farm_tank").ok or farm.mine_start("", "", 0).ok:
 		return "Missing turn or free hands."
@@ -229,7 +232,8 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	if not _both(func() -> bool: return sync.has_farm() and seen.has([who, "copy"])):
 		return "Late join missed the goat."
 	var rows := GoatSteps.deal(384, 7, 0, turn.level, turn.mode)
-	var args := [turn.ticket, int(rows[0] + rows[1])]
+	var full := int(DataManager.get_record(&"skills", "asterisk_" + GoatSteps.rarity(384, 7, 0), "xp_sources").xp)
+	var args := [turn.ticket, int(rows[0] + rows[1]), 2]  # They asked to see the moves twice more.
 	held.from = 0
 	for link: Dictionary in _host_end._links.values():
 		link.tokens = float(SessionScript.BURST)
@@ -244,9 +248,12 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		return "Lost answer did not pay."
 	guest.answer_timeout_ms = 3000
 	var xp := farm.skill_xp("husbandry", who)
-	if not _ask(guest, &"asterisk_finish", args).ok or xp <= 0 or xp != farm.skill_xp("husbandry", who):
+	var paid: Dictionary = _ask(guest, &"asterisk_finish", args)
+	if not paid.ok or xp <= 0 or xp != farm.skill_xp("husbandry", who):
 		return "Replay paid twice."
-	if not host.ok or not farm.asterisk_finish(host.ticket, 0).ok or farm.skill_xp("husbandry", ME) != xp:
+	if xp != full - 2 or paid.get("got", {}).get("xp", {}).get("husbandry") != xp:
+		return "Two more looks should leave %d of %d XP and say so: %d, %s." % [full - 2, full, xp, paid]
+	if not host.ok or not farm.asterisk_finish(host.ticket, 0).ok or farm.skill_xp("husbandry", ME) != full:
 		return "Host lost a turn."
 	if not _both(func() -> bool: return seen.has([ME, "cheer"]) and seen.has([who, "cheer"])):
 		return "Missing cheers."
@@ -446,6 +453,13 @@ func _buttons(page: TestPage, mode: int) -> String:
 				return "A miss advanced."
 			if not page.notes.is_empty():
 				return "A miss played a move."
+			var looked := page._looks
+			page._go.grab_focus()
+			input._press(page._go, "key")
+			if page._looks != looked + 1 or page._phase != "watch":
+				return "Could not see the moves again."
+			while page._phase == "watch":
+				page._process(2)
 		for j: int in row.length():
 			var key := page._keys.get_child(int(row[j]) - 1) as Button
 			key.grab_focus()

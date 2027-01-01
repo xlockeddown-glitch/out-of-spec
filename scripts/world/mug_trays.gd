@@ -30,6 +30,9 @@ static func _sites(world: int, day: int) -> Array[Vector2]:
 	return _nearby
 
 static func place(farm: Node, tray: int, day: int) -> Vector2:
+	return KeptSpots.today(farm, "mug_trays", tray, day, _pick)
+
+static func _pick(farm: Node, tray: int, day: int) -> Vector2:
 	var sites := _sites(farm.world_seed, day) + SurveyNails.spots(farm, day)
 	var paths := SurveyNails.paths(farm)
 	for at: Vector2 in POINTS[tray]:

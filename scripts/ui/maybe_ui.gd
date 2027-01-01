@@ -544,7 +544,7 @@ func _machine(story: Dictionary, book: Dictionary) -> void:
 func _tea_text() -> String:
 	var hour := GameClock.get_hour()
 	var hours := MaybeCase.hours_to_next_part(hour)
-	return "Have a cup of tea until %s  (%s h)" % [MaybeCase.next_part(hour), SP811.number(hours, 2)]
+	return "Have a cup of tea until %s  (%s)" % [MaybeCase.next_part(hour), Shuttle.span_text(hours)]
 
 
 func _bench(state: Dictionary) -> void:

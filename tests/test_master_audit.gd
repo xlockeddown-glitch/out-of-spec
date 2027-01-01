@@ -268,7 +268,7 @@ func _check_fail_and_cooldown(gs: GameStateScript) -> String:
 		return "The verdict must count its %d findings in words: %s" % [count, gs.phone_log]
 	# Refused during 7-day cooldown (day 11 + 7 = day 18).
 	GameClock.elapsed_days = 16.0
-	if not gs.ask_master_audit(HOST).contains("cooldown"):
+	if not gs.ask_master_audit(HOST).contains("You can request the next master audit on day 18, in 1 day."):
 		return "Must refuse during cooldown on day 17."
 	# Fix climate, wait until day 18, re-ask, and test failing on morning 2 via interlock override.
 	gs.hygrometer.error = 0.0

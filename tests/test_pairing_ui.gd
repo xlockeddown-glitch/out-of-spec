@@ -105,7 +105,7 @@ func _in_dome(dome: Node) -> String:
 	await tree.process_frame
 	if GameState.pairing_state["stage"] != Pairing.COURTING or not is_equal_approx(GameState.pairing_state["set_humidity_pct"], 68.0):
 		return "Inside both windows the press starts it: '%s' %s." % [panel._result.text, GameState.pairing_state]
-	if panel._start.visible or not panel._mother.disabled or (panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).editable or not _all_text(panel).contains("Mating, 6 h left"):
+	if panel._start.visible or not panel._mother.disabled or (panel._gauges[Pairing.HUMIDITY]["slider"] as HSlider).editable or not _all_text(panel).contains("Mating, 6 hours left"):
 		return "A running pairing can't be changed, and shows the days left."
 	if not sentinel.is_visible_in_tree() or rig.visible or tank._pair.get_child_count() != 2 or not tank.click.hint.contains("Mating"):
 		return "She and the male on loan are in the pairing tank, and the farm's Sentinel is at home."

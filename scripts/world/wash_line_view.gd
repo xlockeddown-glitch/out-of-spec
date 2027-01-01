@@ -8,6 +8,7 @@ const INK := MugTraysView.INK
 const CLOTH := [Color("fa7675"), Color("54cabe"), Color("ffc354"), Color("a391ec")]
 const PROMPT := "Peg the loose laundry."
 var left: Dictionary[int, Vector2] = {}
+var gone: ClearedSpots
 var day: int
 var _shown: Dictionary[int, Rack] = {}
 var _age := 0.0
@@ -92,6 +93,8 @@ func _ready() -> void:
 	for changed: Signal in [GameState.wash_lines_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(refresh)
+	gone = ClearedSpots.of(self, WashLine.COUNT, func() -> Dictionary: return KnockStones.today(GameState.wash_lines, day),
+		func(slot: int) -> Node3D: return _shown.get(slot))
 	refresh()
 
 func refresh() -> void:
@@ -118,6 +121,7 @@ func refresh() -> void:
 			stand.position = pos
 			stand.rotation.y = PI / 4
 			stand.build(WashLine.deal(GameState.world_seed, day, slot))
+	gone.tidy(true)
 
 func target() -> Dictionary:
 	var who := GameState.local_player_id

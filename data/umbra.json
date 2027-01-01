@@ -89,9 +89,9 @@
 		"closed": "That one isn’t open right now.",
 		"told": "Somebody already gave Hester an answer to that one.",
 		"wait": {
-			"marks": "I’ll take another look at your marks in {n} min, dear.",
-			"loss": "I’ll hear your figures in {n} min. I’m still taking bets.",
-			"moon": "Give me {n} min to put the scissors away, then I’ll have a look."
+			"marks": "I’ll take another look at your marks in {n}, dear.",
+			"loss": "I’ll hear your figures in {n}. I’m still taking bets.",
+			"moon": "Give me {n} to put the scissors away, then I’ll have a look."
 		},
 		"desmond": {
 			"first": "We ordered eleven matching ponchos. You can see how that went.",
@@ -153,7 +153,7 @@
 		"finish": "“It's wider than the city I was born in,” says Desmond, “and I missed it. I blinked.”",
 		"repeat": "That shadow is wider than the city I was born in, and I missed it. I blinked.",
 		"later": "Desmond wants a rematch.",
-		"wait": "Give me {n} min to fold this poncho.",
+		"wait": "Give me {n} to fold this poncho.",
 		"desmond_wait": "I'll help her fold it.",
 		"need": "Try another eclipse. I need both times from the camp and from East Stone, on the same day. If you use the meters, compare their clocks at the rack. Or ask a friend, and both press NOW on your phones.",
 		"speed": "Day {day}   ·   Ten marks at 90 % of steady light\n{camp}\n{east}\nMiddle = (down + up) ÷ 2 minus the clock difference. Phones need no correction.\nHow fast? Divide {km} km by the time between middles, East minus camp.",
@@ -261,7 +261,7 @@
 	"ledge": {
 		"_note": "[PLACEHOLDER] Loveday's Ledge. The signs were finished in slice 680; the positions and presentation are drafts. The farm hours time the show. The counter models a 37.8 degree chord.",
 		"title": "Loveday's Ledge", "there": "Rope to Loveday's Ledge", "back": "Back to Phobos hub",
-		"verb": "Follow rope", "counter": "Eclipse   %s min",
+		"verb": "Follow rope", "counter": "Minutes of darkness   %s",
 		"offset_h": 2, "duration_h": 3, "minutes": 48,
 		"day_lux": 55000, "dark_lux": 3, "disk_deg": 42.4, "rim_deg": 0.78
 	},
@@ -395,9 +395,9 @@
 		"align": "Line up both markers where the Sun’s path meets Mars.",
 		"off": "The markers aren't on the edges of Mars yet. Move them and try again.",
 		"home": "That's three readings. Take them back to Hester.",
-		"minutes": "Average {mean}°. One orbit is 360° in 7.65 h. How many minutes behind Mars?",
+		"minutes": "Average {mean}°. One orbit is 360° in 7.65 hours. How many minutes behind Mars?",
 		"unit": "min",
-		"wait": "Give me {n} min. Desmond's putting the chairs in order.",
+		"wait": "Give me {n}. Desmond's putting the chairs in order.",
 		"seats": "Desmond made a seating plan. Both Janes get a window. So does the cooler.",
 		"desmond": "I've put the two Janes together. If I call the wrong one, the right one will hear me.",
 		"knew": "The Janes are sitting together. And I'm bringing the lamp. You know about the lamp."
@@ -418,7 +418,7 @@
 		"another": "To move the flag, time two other eclipses from North and South.",
 		"ready": "That's two eclipses timed. Come and look at the card.",
 		"asks": "Now we want eclipse {pass}. Carry the line on until you get to it.",
-		"wait": "Give me {n} min to rub that line out.",
+		"wait": "Give me {n} to rub that line out.",
 		"accepted": "That's close enough. Desmond will put the flag in for you, {side} of camp. Eclipse {pass} comes on day {day} around {hour}:00. Take our rover.",
 		"ride": "The flag is {side} of camp. Eclipse {pass} comes on day {day} around {hour}:00. Take our rover and wait at the flag. If you miss it, it comes again in 11 days.",
 		"after": "Have a look at your phone, dear. There's an eclipse calendar on it now.",

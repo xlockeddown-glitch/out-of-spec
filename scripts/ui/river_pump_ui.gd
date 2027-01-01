@@ -404,7 +404,7 @@ func _pump_page(view: Dictionary) -> void:
 	_button(speed_row, "speed_up", line("ui_plus"), _speed.bind(1), speed >= speed_max)
 	var hours: Dictionary = view.get("hours", {}) as Dictionary
 	_button(column, "power", line("ui_power_off" if bool(state.get("on", false)) else "ui_power_on"), _power)
-	_button(column, "listen", line("ui_listen") % SP811.number(float(hours.get("listen", 0.0)), 2), _listen)
+	_button(column, "listen", line("ui_listen") % Shuttle.span_text(float(hours.get("listen", 0.0))), _listen)
 	if not bool(view.get("owns_wd1", false)):
 		_text(column, RiverPump.line("no_wd1"), SMALL, ScopeTheme.CARD_ALERT)
 
@@ -432,9 +432,9 @@ func _gauge_card(gauge: String, view: Dictionary) -> void:
 	chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var hours: Dictionary = view.get("hours", {}) as Dictionary
 	if bool(view.get("owns_wd1", false)):
-		_button(column, "test_" + gauge, line("ui_test") % SP811.number(float(hours.get("test", 0.0)), 2), _test.bind(gauge))
+		_button(column, "test_" + gauge, line("ui_test") % Shuttle.span_text(float(hours.get("test", 0.0))), _test.bind(gauge))
 		if bool((view.get("legal", {}) as Dictionary).get("river_trim_" + gauge, false)):
-			_button(column, "trim_" + gauge, line("ui_trim") % SP811.number(float(hours.get("trim", 0.0)), 2), _trim.bind(gauge))
+			_button(column, "trim_" + gauge, line("ui_trim") % Shuttle.span_text(float(hours.get("trim", 0.0))), _trim.bind(gauge))
 	if not test.is_empty():
 		_test_table(column, test)
 
@@ -502,12 +502,12 @@ func _meter_page(view: Dictionary) -> void:
 		_button(jobs, "stop", line("ui_tank_stop"), _prove_stop)
 	else:
 		_button(jobs, "start", line("ui_tank_start"), _prove_start, not bool(legal.get("river_prove", false)))
-	_button(jobs, "listen", line("ui_listen") % SP811.number(float(hours.get("listen", 0.0)), 2), _listen)
+	_button(jobs, "listen", line("ui_listen") % Shuttle.span_text(float(hours.get("listen", 0.0))), _listen)
 	if not _filling and not bool(legal.get("river_prove", false)):
 		_text(side, RiverPump.line("no_flow"), SMALL, ScopeTheme.CARD_ALERT)
 	_worksheet(side, view)
 	if bool(legal.get("river_set_meter", false)):
-		_button(side, "set_meter", line("ui_set_meter") % SP811.number(float(hours.get("set_meter", 0.0)), 2), _set_meter)
+		_button(side, "set_meter", line("ui_set_meter") % Shuttle.span_text(float(hours.get("set_meter", 0.0))), _set_meter)
 
 
 func _worksheet(parent: Control, view: Dictionary) -> void:

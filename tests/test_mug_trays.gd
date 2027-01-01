@@ -625,7 +625,7 @@ func _buttons(page: MugUI, mode: int) -> String:
 				return "A quick right answer asked for another try."
 			GameState._mug_turns[ME].from = 0
 			page._process(4.1)
-		if not page._thanks or page._hint.text != page._caller.thanks or page._sound.playing:
+		if not page._thanks or not page._hint.text.begins_with(page._caller.thanks) or page._sound.playing:
 			return "No quiet thanks. " + page._hint.text
 		if page._pending:
 			if GameState.mug_finish(page._ticket, right + 1, ME).ok or ME not in GameState._mug_turns:
@@ -760,7 +760,7 @@ func _replies(root: Window, host: Dictionary) -> String:
 	var finishes := _sent(host, &"mug_finish")
 	if finishes.size() != 2 or finishes[0][1] != finishes[1][1] or finishes[1][1] != [77, right + 1]:
 		return "Retry changed the answer: %s" % [finishes]
-	if not page._thanks or page._hint.text != page._caller.thanks or page._lost:
+	if not page._thanks or not page._hint.text.begins_with(page._caller.thanks) or page._lost:
 		return "Retry was not thanked."
 	page.close()
 	# Mug choice by keys and by pad.

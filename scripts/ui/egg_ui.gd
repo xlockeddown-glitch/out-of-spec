@@ -164,6 +164,9 @@ func _request() -> void:
 		[_ticket, _picks] if _ticket else [_slot, _day, _mode, _page_id])
 	if _closed or not _pending:
 		_waiting = false
+		# A guest can see the egg in the farm's book before the answer that says what it paid.
+		if not _closed and _ticket and reply is Dictionary and reply.has("got"):
+			_hint.text = caption(_day, _slot) + "\n" + Winnings.words(reply)
 		return
 	if _ticket and reply is Dictionary and reply.get("wait_ms", 0) > 0:
 		_retry_in = reply.wait_ms / 1000.0
@@ -182,7 +185,7 @@ func _request() -> void:
 		_real.show()
 		_focus(_real)
 	elif _ticket:
-		_finish()
+		_finish(reply)
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -204,11 +207,11 @@ func _request() -> void:
 static func caption(day: int, slot: int) -> String:
 	return CAPTIONS[(day * EggRuns.COUNT + slot) % CAPTIONS.size()]
 
-func _finish() -> void:
+func _finish(reply: Variant = null) -> void:
 	_lost = false
 	_pending = false
 	_real.hide()
-	_hint.text = caption(_day, _slot)
+	_hint.text = caption(_day, _slot) + "\n" + Winnings.words(reply)
 	_focus(_back)
 	_play(5)
 
@@ -364,7 +367,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	var who := GameState.local_player_id
 	if _pending and (_lost or _waiting) and _ticket and _day == GameState.egg_runs.get("day") and _slot in GameState.egg_runs.done.get(who, []):
-		_finish()
+		_finish({} if _lost else {"ok": true})
 	var timed_out := _age >= EggRoll.WAIT and _pending and not (_waiting and _ticket)
 	if timed_out or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close(EggRoll.LATER if _pending else "")

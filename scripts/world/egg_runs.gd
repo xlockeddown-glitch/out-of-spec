@@ -9,6 +9,9 @@ const COUNT := 3
 
 # Read the same two mornings as the trays. Nothing reserves a nest's cell.
 static func place(farm: Node, nest: int, day: int) -> Vector2:
+	return KeptSpots.today(farm, "egg_runs", nest, day, _pick)
+
+static func _pick(farm: Node, nest: int, day: int) -> Vector2:
 	var sites := MugTrays._sites(farm.world_seed, day) + SurveyNails.spots(farm, day)
 	var paths := SurveyNails.paths(farm)
 	var ground := FarmBorders.open_ground(farm.world_seed)

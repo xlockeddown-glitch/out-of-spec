@@ -240,7 +240,7 @@ func _build_card(parent: Control) -> void:
 	for why: String in GroundfallCase.WHYS:
 		_button(_why_part, why, line("ui_why_" + why)).pressed.connect(_answer.bind("why", why))
 	for part: Control in [_fit_part, _why_part]:
-		_text(part, line("ui_cost") % SP811.number(GroundfallCase.num("WRONG_H"), 0), SMALL, ScopeTheme.INK)
+		_text(part, line("ui_cost") % Shuttle.span_text(GroundfallCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
 	_button(right, "sign", line("ui_sign")).pressed.connect(_step.bind("sign"))
 
 

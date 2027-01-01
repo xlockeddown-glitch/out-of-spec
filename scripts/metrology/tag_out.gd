@@ -113,7 +113,7 @@ static func real_sticker(farm: Node, instrument_id: String, day: int) -> String:
 	if farm.suspect_units.has(instrument_id):
 		return "Recalled"
 	if day > sensor.cal_due_day:
-		return "Overdue %d d" % (day - sensor.cal_due_day)
+		return "Overdue %s" % Shuttle.days_text(str(day - sensor.cal_due_day))
 	if sensor.is_past_distance():
 		return "Overdue %s m" % SP811.integer(sensor.metres_over())
 	var due: String = sensor.due_words()

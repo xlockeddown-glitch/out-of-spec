@@ -39,15 +39,21 @@ func test_site() -> String:
 func test_old_ground() -> String:
 	var farm: GameStateScript = GameStateScript.new()
 	farm.set_world_seed(818)
+	# A farm with old digging starts at the first open sand, and stays there from then on.
+	var first: Vector2 = Rules.site(farm)
+	farm.dug[Terrain.cell_at(first)] = 1
 	var at: Vector2 = Rules.site(farm)
-	farm.dug[Terrain.cell_at(at)] = 1
-	var next: Vector2 = Rules.site(farm)
-	var good: bool = at.is_finite() and next.is_finite() and at.distance_to(next) > 3 and farm.dug.size() == 1
-	farm.dug.clear()
+	var good: bool = first.is_finite() and at.is_finite() and first.distance_to(at) > 3
 	farm.structures[Terrain.cell_at(at) - Vector2i(3, 0)] = {"kind": "tool_barn", "rot": 0}
-	good = good and Rules.site(farm) == next and farm.structures.size() == 1
+	good = good and Rules.site(farm) not in [first, at] and farm.structures.size() == 1 and farm.dug.size() == 1
+	farm.structures.clear()
+	KeptSpots.settle(farm)
+	farm.dug[Terrain.cell_at(at + Vector2(3, 0))] = 1
+	good = good and Rules.site(farm) == at
+	farm.dug.clear()
+	good = good and Rules.site(farm) == at
 	farm.free()
-	return "" if good else "The bucket covered old digging or a barn."
+	return "" if good else "The bucket covered old digging or a barn, or moved after it was kept."
 
 
 func test_bad_book() -> String:

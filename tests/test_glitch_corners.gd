@@ -220,14 +220,14 @@ func test_the_words_name_the_probe_and_how_long() -> String:
 			return "Corners on a round one."
 		_overdue(farm, PROBE, 6)
 		for text: String in [farm.crop_status_text(CELL), farm.soil_probe_card(), Glitches.corners_note(farm, PROBE, DAY)]:
-			if not text.contains("Soil probe: overdue 6 d") or not text.to_lower().contains("corners") or text.contains("OFF SPEC"):
+			if not text.contains("Soil probe: overdue 6 days") or not text.to_lower().contains("corners") or text.contains("OFF SPEC"):
 				return "It reads: %s" % text
 		# A green sticker over the date hides nothing.
 		farm.certainty_state = CertaintyCase.begin(1)
 		farm.certainty_state.stickers[PROBE] = DAY
 		var under: String = farm.crop_status_text(CELL)
 		farm.certainty_state = {}
-		return "" if under.contains("Soil probe: overdue 6 d, under a green sticker") else "It reads: %s" % under)
+		return "" if under.contains("Soil probe: overdue 6 days, under a green sticker") else "It reads: %s" % under)
 
 
 func test_the_pot_takes_the_square_one_first() -> String:
@@ -332,7 +332,7 @@ func test_the_hoard_takes_the_worst_two_at_rogue() -> String:
 		farm.exposure_tier = 3
 		if Glitches.of(farm, DAY)["hoard"] != [PROBE, HYGRO]:
 			return "ROGUE has %s." % [Glitches.of(farm, DAY)["hoard"]]
-		if not HYGRO in Glitches.of(farm, DAY)["stickers"] or TagOut.sticker(farm, HYGRO, DAY) != "Overdue 8 d":
+		if not HYGRO in Glitches.of(farm, DAY)["stickers"] or TagOut.sticker(farm, HYGRO, DAY) != "Overdue 8 days":
 			return "The date stopped counting: %s." % TagOut.sticker(farm, HYGRO, DAY)
 		farm.tagged_instruments.append(PROBE)
 		if PROBE in Glitches.of(farm, DAY)["hoard"]:

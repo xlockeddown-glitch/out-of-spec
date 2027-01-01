@@ -135,8 +135,7 @@ func _request() -> void:
 			_pending = false
 		_show_step("retry", reply.reason, "Try again" if _pending else "")
 	elif _ticket:
-		var prize := "Stores full" if reply.full else "1 " + TradeRules.good_name(reply.good).to_lower()
-		_finish("%s. You earned %d Earthworks XP." % [prize, reply.xp])
+		_finish(("The farm stores are full, so the find was left behind. " if reply.full else "") + Winnings.words(reply))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -229,7 +228,7 @@ func _process(delta: float) -> void:
 		var already_done: bool = _site.done.call(_slot, _day) if not _site.is_empty() \
 			else _day == GameState.grit_sieve.get("day") and _slot in GameState.grit_sieve.done.get(who, [])
 		if already_done:
-			_finish(_site.get("done_line", "The host counted your find. You earned Earthworks XP."))
+			_finish(_site.get("done_line", Winnings.LOST))
 	var near: bool = OldShapes.near(GameState, who, _at) if _site.is_empty() else _site.near.call(who)
 	if _age >= SieveRound.WAIT or _day != GameClock.get_day_index() or not near:
 		close(_site.get("later", SieveRound.LATER) if _pending else "")
