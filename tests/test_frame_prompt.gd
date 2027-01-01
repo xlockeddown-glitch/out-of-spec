@@ -153,7 +153,7 @@ func _tree() -> SceneTree:
 func _on_farm(body: Callable, local: String = HOST) -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	var before: Dictionary = {"settings": GameSettings.path, "local": GameState.local_player_id, "guest": FarmCommands.guest,
-		"paused": GameClock.paused, "open": SaveGame.farm_open, "out": CoopWalkers.out.duplicate(true), "riding": CoopWalkers.riding.duplicate(true)}
+		"paused": GameClock.paused, "open": SaveGame.farm_open, "out": CoopWalkers.out.duplicate(true), "riding": CoopWalkers.riding.duplicate(true), "players": CoopSession.players.duplicate()}
 	GameSettings.path = SETTINGS_PATH
 	GameSettings.reset()
 	CoopWalkers.forget()
@@ -195,6 +195,7 @@ func _on_farm(body: Callable, local: String = HOST) -> String:
 	GameClock.paused = before["paused"]
 	CoopWalkers.out = before["out"]
 	CoopWalkers.riding = before["riding"]
+	CoopSession.players = before["players"]
 	return out if out is String else "The test stopped early or did not return a String."
 
 
@@ -277,8 +278,11 @@ func _cases(farm: Node) -> Array[Array]:
 		["riding with the other player", "Hop off", func() -> void:
 			# Here too.
 			(farm.get(&"_pollen") as PollenPuffsView).left.clear()
+			var mate: String = GUEST if GameState.local_player_id == HOST else HOST
+			# Nobody rides with a player who has left.
+			CoopSession.players.append(mate)
 			CoopWalkers.out.clear()
-			CoopWalkers.riding[GameState.local_player_id] = GameState.rover_for(GUEST if GameState.local_player_id == HOST else HOST)],
+			CoopWalkers.riding[GameState.local_player_id] = GameState.rover_for(mate)],
 		["the part for the tractor", "Pick up the", func() -> void:
 			GameState.tractor_job = GameState.TRACTOR_JOB_PICK_UP
 			_stand(GameState.tractor_errand_at())],
@@ -306,6 +310,7 @@ func _plain(farm: Node) -> void:
 	var page: Node = farm.get(&"_hover_hint").get_parent().get_node_or_null(^"TestPage")
 	if page != null:
 		page.free()
+	CoopSession.players.erase(GUEST if GameState.local_player_id == HOST else HOST)
 	_stand(OPEN_GROUND)
 
 
@@ -326,6 +331,8 @@ func _all_the_same(farm: WatchedFarm) -> String:
 				await _tree().physics_frame
 				await _tree().process_frame
 		farm.comparing = false
+		if (entry[0] as String).begins_with("riding") and not CoopWalkers.is_riding(GameState.local_player_id):
+			return "The ride ended before it was compared."
 		if farm.wrong != "":
 			return "%s: %s." % [entry[0], farm.wrong]
 		if farm.frames_compared < 6:
