@@ -61,7 +61,7 @@ const ACTIONS: Array[StringName] = [
 	&"cave_frost_start", &"cave_frost_finish", &"cave_frost_cancel",
 	&"cave_sieve_start", &"cave_sieve_finish", &"cave_sieve_cancel",
 	&"hydro_plant", &"hydro_tend", &"hydro_harvest", &"trade_buy", &"trade_sell", &"trade_barter",
-	&"sell_fish", &"sell_to_buyer", &"sell_gem", &"fill_gem_order", &"name_gem", &"weigh_gem", &"clean_gem", &"cut_gem", &"gem_case_put", &"gem_case_take", &"forge_tool", &"reforge_tool", &"give_tool", &"scrap_tool", &"test_tool", &"set_gem", &"unset_gem", &"carry_tool", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
+	&"sell_fish", &"sell_to_buyer", &"sell_gem", &"fill_gem_order", &"put_in_basket", &"name_gem", &"weigh_gem", &"clean_gem", &"cut_gem", &"gem_case_put", &"gem_case_take", &"forge_tool", &"reforge_tool", &"give_tool", &"scrap_tool", &"test_tool", &"set_gem", &"unset_gem", &"carry_tool", &"fish_cancel", &"pole_start", &"pole_finish", &"pole_cancel", &"pole_color", &"take_spare_pole",
 	&"give_dish",
 	&"fish_bite", &"fish_reel", &"cook_start", &"cook_finish", &"cook_cancel", &"cook_dish", &"experiment_dish", &"eat_dish", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
 	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"use_walk_aid", &"lay_brick", &"paint_boots", &"build_brick_piece",
@@ -110,6 +110,7 @@ const FAR_REFUSAL: String = "That spot is too far from the rover."
 const WAITING_TEXT: String = "Still waiting for the host."
 ## A walker too far from the board.
 const JOB_BOARD_WALK: String = "On foot. Walk to the job board first."
+const BASKET_WALK: String = "Walk to Lin's basket in Bram's bay first."
 const MAYBE_DONE_TEXT: String = "No answer from the host yet. It may have worked: look before you press again." # [PLACEHOLDER]
 const NO_ANSWER_SALE_TEXT: String = "No answer from the host yet. The sale may have gone through: look at your stock and your CR before you sell again." # [PLACEHOLDER]
 ## Slice 352: the build and edit actions at a farm cell. A guest whose rover is away (the
@@ -467,6 +468,8 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	# A driver's phone still takes jobs anywhere. A walker reads the board in person.
 	if reason == "" and action == &"accept_job" and (_walkers().is_out(player_id) or _walkers().is_in_area(player_id)) and not _farm().at_job_board(player_id):
 		reason = JOB_BOARD_WALK
+	if reason == "" and action == &"put_in_basket" and not _farm().at_basket(player_id):
+		reason = BASKET_WALK
 	if reason == "" and action in [&"buy_standard", &"buy_wide_treads", &"buy_ice_studs", &"service_wheels"]:
 		if not _farm().fuel_at_bram_bay(player_id):
 			if _walkers().is_out(player_id):
@@ -562,6 +565,13 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 			var nobody: Array[String] = []
 			_farm().update_quests(nobody, false)
 		return sale
+	if action == &"put_in_basket":
+		var put: String = _farm().callv(action, passed + [player_id])
+		if put == "":
+			CoopBeds.get_up(player_id)
+			var nobody: Array[String] = []
+			_farm().update_quests(nobody, false)
+		return put
 	# A refused beach action must never wake a player or update quests.
 	if action in [&"take_flat_stone", &"skip_stone", &"read_bottle", &"stamp_castle"]:
 		passed.append(player_id)

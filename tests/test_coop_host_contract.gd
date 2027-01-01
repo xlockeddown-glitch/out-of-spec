@@ -452,6 +452,7 @@ const ROWS: Array[Dictionary] = [
 		&"claim_survey",
 	]},
 	{"site": "job board", "checks": ["far"], "args": [0, "contract-test"], "actions": [&"accept_job"]},
+	{"site": "basket", "checks": ["far", "nobody", "place"], "args": [0, 0, ""], "actions": [&"put_in_basket"]},
 
 	{"site": "round", "checks": ["far", "nobody", "place"], "spots": preload("res://scripts/world/mug_trays.gd"), "later": MugCall.LATER,
 		"start": &"mug_start", "turns": "_mug_turns", "actions": {&"mug_start": [], &"mug_finish": [0]}},
@@ -884,6 +885,14 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			near = BramBay.pose() * BramBay.BOARD
 			commands.walkers.stand(GUEST, FAR, 0)
 			reason = "On foot. Walk to the job board first."
+		"basket":
+			farm.basket_state = {"first": 0, "n": 0, "filled": 0, "note": 0, "rows": [LinBasket._row("crop", "dust_turnip", 2)],
+				"next": {"note": 1, "rows": [LinBasket._row("crop", "lensberry", 2)]}}
+			farm.harvest_bin.append({"crop_id": "dust_turnip", "in_spec": true})
+			args[2] = LinBasket.offer(farm, GUEST, 0).seen
+			near = BramBay.pose() * BramBay.BASKET
+			commands.walkers.stand(GUEST, FAR, 0)
+			reason = "Walk to Lin's basket in Bram's bay first."
 		"notice board":
 			near = NoticeBoard.FARM_POSITION
 			commands.walkers.stand(GUEST, FAR, 0)
@@ -1370,7 +1379,7 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 				commands.walkers.stand(GUEST, fixture.near, 0)
 		"tube walker":
 			_tube_pose(commands, farm.rover_depth, fixture.near)
-		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board", "counter", "cart", "beside rover":
+		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "basket", "notice board", "counter", "cart", "beside rover":
 			commands.walkers.stand(GUEST, fixture.near, 0)
 		"on foot":
 			commands.walkers.out.erase(GUEST)
@@ -1703,7 +1712,7 @@ func _move_place(commands: Commands, row: Dictionary, action: StringName, fixtur
 		"phobos find":
 			farm._on_phobos_deck.erase(GUEST)
 			reason = "Go down to Station deck 1 first."
-		"bram", "pump", "larder pad", "shuttle terminal", "cart", "bay sale":
+		"bram", "pump", "larder pad", "shuttle terminal", "cart", "bay sale", "basket":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]
 		"counter":
 			farm.player_places[GUEST] = [ZonePresence.DOME, 0]

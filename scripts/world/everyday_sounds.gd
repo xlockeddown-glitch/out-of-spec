@@ -50,7 +50,7 @@ func _on_answered(action: StringName, arguments: Array, answer: Variant) -> void
 		&"hydro_harvest":
 			if answer == "":
 				ask(&"harvest")
-		&"trade_sell", &"sell_slings", &"larder_export":
+		&"trade_sell", &"sell_slings", &"larder_export", &"put_in_basket":
 			if answer == "":
 				ask(&"sell")
 		&"sell_fish", &"sell_to_buyer", &"sell_gem", &"fill_gem_order", &"barrel_sell", &"marmalade_sell", &"coffee_serve":
