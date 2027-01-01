@@ -304,9 +304,8 @@ func stand_page(row: Dictionary) -> Dictionary:
 		out.extra[StandUpQuest.line("take")] = _take_watch.bind(true)
 		if SwingWatch.by_zaza():
 			out.lines.append(TenSwingsQuest.line("zaza_times"))
-	if row.stage in ["", "done"]:
-		out.extra[TenSwingsQuest.line("warm")] = _take_watch
 	if row.stage not in StandUpQuest.ASKING:
+		out.extra[TenSwingsQuest.line("warm")] = _take_watch
 		out.extra[MindTheNetQuest.line("again")] = _watch_again
 	return out
 
@@ -374,8 +373,11 @@ func _drop_view() -> void:
 		part.visible = false
 
 
-## Everybody who swings evenly now, so that they can be timed.
+## Everybody who swings evenly now, so that they can be timed. Whoever times the warm-up goes on seeing it,
+## whatever a friend starts meanwhile.
 func _swingers() -> Array[String]:
+	if watch != null and not watch is RopeWatch:
+		return TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
 	var row: Dictionary = GameState.side_state[StandUpQuest.ID]
 	if row.stage in ["asked", "why"]:
 		return ["stand"]

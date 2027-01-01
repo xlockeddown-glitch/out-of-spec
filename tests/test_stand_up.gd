@@ -456,7 +456,7 @@ func test_the_bag_hangs_and_swings_as_the_winch_says() -> String:
 			return "The winch doesn't bring the stopwatch."
 		room.watch._held_until = 0
 		for place: int in [0, 6, 9, 10]:
-			GameState.side_state[ID].value = 16.0 + place
+			GameState.side_state[ID].value = float(place)
 			await _settle(room)
 			var bag: Node3D = room.stage._bag
 			var middle: Vector3 = bag.transform * Vector3(0, CatchStage.BAG_MIDDLE_M, 0)
@@ -470,7 +470,7 @@ func test_the_bag_hangs_and_swings_as_the_winch_says() -> String:
 			await _frames(1)
 			if not Q.was_timed(GameState.side_state[ID], place) and GameState.side_state[ID].stage == "rope":
 				return "%.1f m by eye: %s" % [Q.length_m(place), room.watch._caption.text]
-			_put(GameState.side_state[ID], "rope", 16.0 + place)
+			_put(GameState.side_state[ID], "rope", float(place))
 			room.watch._leaving_s = 0.0
 		return "")
 
@@ -543,6 +543,31 @@ func test_the_tries_can_still_be_watched_again() -> String:
 			if room.stand_page(GameState.side_state[ID]).extra.has(MindTheNetQuest.line("again")) == (stage in Q.ASKING):
 				return "Watching again is wrong at '%s'." % stage
 		return "")
+
+
+## The warm-up goes on while Flip's quest does, and a friend who starts that quest doesn't stop it.
+func test_the_warm_up_can_be_timed_all_the_while() -> String:
+	return await _in_room("", 0.0, func(_scene: WalkAreaScene, room: CircusTankRoom) -> String:
+		var warm: String = TenSwingsQuest.line("warm")
+		var who: String = TenSwingsQuest.warmer()
+		for stage: String in [""] + Q.new().stages():
+			_put(GameState.side_state[ID], stage)
+			if room.stand_page(GameState.side_state[ID]).extra.has(warm) == (stage in Q.ASKING):
+				return "At '%s' the warm-up is on the wrong page." % stage
+		_put(GameState.side_state[ID], "")
+		room._hold_watch()
+		room.watch._held_until = 0
+		for i: int in 120:
+			room._process(0.05)
+		room.watch.press()
+		for stage: String in ["asked", "rope", "told"]:
+			_put(GameState.side_state[ID], stage)
+			for i: int in 20:
+				room._process(0.05)
+			if not room.watch.running or room._swingers() != [who] or not room._since.has(who):
+				return "At %s the warm-up stops." % stage
+		room._put_away()
+		return "" if room._swingers() == ["bag"] else "Afterwards the bag doesn't swing.")
 
 
 func test_a_friend_at_the_winch_stops_the_watch() -> String:
