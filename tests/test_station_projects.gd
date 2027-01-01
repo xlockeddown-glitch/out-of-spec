@@ -392,6 +392,9 @@ func test_the_ground_is_free_on_every_farm() -> String:
 		for stop: Dictionary in CoffeeTruck.stops():
 			if box.grow(0.5).has_point(stop.post) or box.grow(1.0).has_point(stop.hatch):
 				problems.append("%s is at a truck stop." % thing[0])
+		for pitch: Vector2 in GameState.Shoes.SITES:
+			if GameState.Shoes.lane(pitch).grow(0.5).intersects(box):
+				problems.append("%s is in the horseshoe lane at %s." % [thing[0], pitch])
 		for at: Vector2 in CoffeeTruck.loop_points():
 			if at.distance_to(at.clamp(box.position, box.end)) < CoffeeTruck.width_m() * 0.5 + 0.2:
 				problems.append("The coffee truck drives through %s at %s." % [thing[0], at])
@@ -412,6 +415,12 @@ func test_the_ground_is_free_on_every_farm() -> String:
 				var at: Vector2 = prop["at"]
 				if at.distance_to(at.clamp(box.position, box.end)) < 0.6 * float(prop["scale"]):
 					problems.append("Seed %d: a plant at %s stands in %s." % [world_seed, at, thing[0]])
+			# A parasol beside the board would hide the plan on it.
+			var room: float = 1.5 if thing[0] == "the project board" else 0.0
+			for piece: Dictionary in MapFillNear.layout(world_seed):
+				var at: Vector2 = piece["at"]
+				if at.distance_to(at.clamp(box.position, box.end)) < float(piece["radius"]) + room:
+					problems.append("Seed %d: %s at %s is too close to %s." % [world_seed, piece["kind"], at, thing[0]])
 	return "\n".join(problems.slice(0, 12))
 
 

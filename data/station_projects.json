@@ -1,7 +1,7 @@
 {
   "_note": "Station projects: the players fix up one old place together (scripts/world/station_projects.gd holds the rules, scripts/ui/project_board_ui.gd the page). Every amount, name, time and line is a [PLACEHOLDER]. One project is open at a time and has three stages. needs: the item (a crop id, or stone, crystal_ore, silk, ice_core), how many, and what it is for. hold: what the two players lift together at the end of a stage. at: where that is done, [x, z] in meters; daily.at: where the small daily thing is. zone: farm or the id of a zone; needs_zone has to be unlocked before the project can start. More projects are rows here, plus a look for their place.",
   "hold": { "alone_s": 7, "reach_m": 2.6, "slack_m": 1.4 },
-  "board": { "at": [2.8, 44.6], "turn": 45, "reach_m": 2.8 },
+  "board": { "at": [7.5, 54.8], "turn": 45, "reach_m": 2.8 },
   "xp": { "stage": "station_project_stage", "daily": "station_project_daily" },
   "items": {
     "stone": { "name": "Stone", "one": "stone", "from": "the mine" },
