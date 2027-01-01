@@ -8,6 +8,7 @@ const SOME: Array[String] = ["mine_crawl", "olympus_crawl", "polar_crawl", "colo
 ## Every solid that does not follow from an area's map: furniture, shelves, counters and uneven ground, as
 ## measured in the game before the floor's code was changed (slice 595). Kind, middle, size in m and, where it
 ## is turned, its turn in radians. A drum's size is that of the box round it; a mesh has the bounds of its points.
+## A fifth entry, true, means it is off until somebody comes there.
 ## Moving or adding a solid on purpose means changing its line here.
 const FITTINGS: Dictionary[String, Array] = {
 	"airing_cupboard": [
@@ -20,6 +21,8 @@ const FITTINGS: Dictionary[String, Array] = {
 		["box", Vector3(0, 1, -0.55), Vector3(13.4, 2, 1.4)],
 		["box", Vector3(-4.9, 0.6, 0.72), Vector3(0.8, 1.2, 0.62)],
 		["box", Vector3(2, 0.7, 2), Vector3(0.45, 1.4, 0.45)],
+		["box", Vector3(4.86, 0.7, 2), Vector3(0.72, 1.4, 1.3)],
+		["box", Vector3(6, 0.7, 2), Vector3(0.45, 1.4, 0.45), Vector3.ZERO, true],
 	],
 	"deep_lockers": [
 		["box", Vector3(6, 0, 0), Vector3(2, 1, 2)],
@@ -428,7 +431,7 @@ func _wanted_solids(area: WalkArea, opened: bool) -> Array[Dictionary]:
 	var wanted: Array[Dictionary] = []
 	for row: Array in FITTINGS.get(area.id, []):
 		# A click goes past the elevator's furniture and the circus net to the station behind it.
-		wanted.append(_solid(row[0], row[1], row[2], row[3] if row.size() > 3 else Vector3.ZERO, false, 1, not ElevatorRooms.has(area.id) and area.id != CircusTank.ID))
+		wanted.append(_solid(row[0], row[1], row[2], row[3] if row.size() > 3 else Vector3.ZERO, row.size() > 4 and row[4], 1, not ElevatorRooms.has(area.id) and area.id != CircusTank.ID))
 	if area.id == UmbraLedge.ID:
 		return wanted  # Its slope is a solid of its own and its walls stand on it, so all of them are listed.
 	wanted.append(_solid("box", Vector3(0.0, -0.5, 0.0), Vector3(area.width() * 2.0 + 2.0, 1.0, area.height() * 2.0 + 2.0)))
