@@ -22,7 +22,7 @@ const DB: Dictionary[StringName, float] = {
 	&"snow": -28.0, &"drips": -24.0, &"suit": -26.0, &"hum": -27.0,
 	# What happens.
 	&"horn": -16.0, &"take": -17.0, &"shuttle": -21.0, &"thump": -12.0, &"land": -18.0,
-	&"lever": -12.0, &"door": -12.0,
+	&"lever": -12.0, &"door": -12.0, &"drum": -10.0,
 	# Heard in the dome and on the farm too.
 	&"no": -15.0, &"phone": -22.0, &"spool": -17.0, &"stamp": -9.0,
 }
@@ -82,6 +82,8 @@ const CRAWL: Dictionary[StringName, Array] = {
 	&"lever": [preload("res://assets/sounds/place_lever.wav"), DB[&"lever"], 0.3, false],
 	&"door": [preload("res://assets/sounds/place_door.wav"), DB[&"door"], 0.5, false],
 	&"thump": [preload("res://assets/sounds/place_thump.wav"), DB[&"thump"], 0.2, false],
+	# Gus's big drum in the circus tank (slice 1033), the same every time.
+	&"drum": [preload("res://assets/sounds/place_thump.wav"), DB[&"drum"], 0.3, false, 1.5],
 }
 const MOONS: Dictionary[StringName, Array] = {
 	&"take": [preload("res://assets/sounds/place_take.wav"), DB[&"take"], 0.3, false],

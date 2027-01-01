@@ -374,6 +374,7 @@ func targets() -> Array:
 		for spot: String in CircusTank.CELLS:
 			out.append(["circus", spot, CircusTank.CELLS[spot]])
 		out.append(["circus", "winch", CircusTank.WINCH])
+		out.append(["circus", "gus", CircusTank.GUS])
 	if id == Hairbreadth.ID:
 		for spot: String in Hairbreadth.CELLS:
 			out.append(["hairbreadth", spot, Hairbreadth.CELLS[spot]])

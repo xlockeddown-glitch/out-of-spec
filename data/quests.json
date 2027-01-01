@@ -2961,6 +2961,27 @@
           "check": "side_stage", "quest": "stand_up", "is": ["done"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 95, "quest_points": 1, "phone": "Flip has started asking everybody how high their roof is. Come by any day and set the bag to his tune."}
+    },
+    {
+      "id": "gus_learns_to_wait", "kind": "story", "giver": "gus", "title": "Gus Learns to Wait", "scope": "farm",
+      "side": true, "gates": {"lab_level": 24, "quest_done": "stand_up"},
+      "offer": {"when": "always"},
+      "offer_line": "This is Gus Tolliver, the drummer. I've come to Mars with my drum. Bruno says he is always late. Could you come and look?",
+      "steps": [
+        {"id": "asked", "text": "Talk to Gus in the circus tank about his drum.",
+          "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["asked", "why", "choose", "cut", "beat", "ready", "caught", "done"]},
+        {"id": "why", "text": "Time at least five beats of Gus's drum in a row.",
+          "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["why", "choose", "cut", "beat", "ready", "caught", "done"]},
+        {"id": "choose", "text": "Work out where Bruno is when Gus hits the drum.",
+          "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["choose", "cut", "beat", "ready", "caught", "done"]},
+        {"id": "ready", "text": "Hang ropes that fit Gus's beat, or teach him a beat that fits the ropes.",
+          "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["ready", "caught", "done"]},
+        {"id": "caught", "text": "Watch Dell fly to Bruno on the new count.",
+          "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["caught", "done"]},
+        {"id": "done", "text": "Clap for the Flying Tollivers.",
+          "check": "side_stage", "quest": "gus_learns_to_wait", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "I told everybody at supper that it was my drum and never Bruno. He had three helpings. Come by any day and give me the signs."}
     }
   ],
   "keepsakes": [

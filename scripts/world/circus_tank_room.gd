@@ -1,6 +1,6 @@
 class_name CircusTankRoom
 extends Node3D
-## Inside the circus tank (slices 1030 to 1032). Draws the room, and shows each new try to everybody in it:
+## Inside the circus tank (slices 1030 to 1033). Draws the room, and shows each new try to everybody in it:
 ## the saved book says which tries were watched, and CatchAct says what each one looks like.
 ## The act itself is only a picture. It ends or is skipped without changing anything.
 
@@ -9,6 +9,16 @@ const ACT_CALM_HEIGHT_M: float = 10.0
 const BAG_TRY: int = -1
 const PAIR_YAW: float = 26.0
 const AFTER_S: float = 0.5
+## Slice 1033. Numbers from here on in a list of shows are catches that work, one for each of FLYERS.
+const CATCH: int = 100
+const FLYERS: Array[String] = ["flip", "dell", "zaza"]
+const CATCH_HEIGHT_M: float = 11.0
+## Gus's drum stands at the front of the ring, one side toward him.
+const DRUM_AT := Vector3(4.86, 0, 2.0)
+## While he shows what goes wrong, he plays two beats and then waits for Bruno to come back twice.
+const SHOWS_SWINGS: float = 2.0
+## A sign becomes a beat this much later: his arm has to get there.
+const ARM_S: float = 0.16
 ## What the stopwatch's view shows: both swings above and the player on the floor below.
 const WATCH_AT := Vector3(0, 3.7, -1.0)
 const WATCH_PITCH: float = -14.0
@@ -27,10 +37,13 @@ var watch: SwingWatch
 var view: IsoCamera
 var _scene: WalkAreaScene
 var _zaza: NpcFigure
+var drummer := GusAtDrum.new()
 var _east: Array[Node3D] = []
 var _time: float = 0.0
 var _found: int = 0
 var _was: String = ""
+## What was last seen of Gus's quest: its stage and what is written down.
+var _gus_was: Array = ["", 0.0]
 ## What is still to be shown, one after the other: [the tries, what follows them]. See _go_on.
 var _waiting: Array[Array] = []
 var _then := Callable()
@@ -38,6 +51,8 @@ var _then := Callable()
 var _reading_s: float = 0.0
 ## How far the view has turned to the swings, from 0 to 1.
 var _turned: float = 0.0
+## When Gus hits his drum next, or INF.
+var _beat_at: float = INF
 ## When each person who is being timed began to swing.
 var _since: Dictionary[String, float] = {}
 ## How far below the wheel the test bag hangs now, on its way to where the winch was set, or 0 if it isn't there.
@@ -88,6 +103,9 @@ class ActView extends CanvasLayer:
 
 	func show_name() -> void:
 		var attempt: int = shows[0]
+		if attempt >= CATCH:
+			caption.text = GusWaitsQuest.line("catch_" + FLYERS[attempt - CATCH])
+			return
 		caption.text = MindTheNetQuest.line("dropping" if attempt == BAG_TRY else "try_name_%d" % attempt)
 
 	func next() -> void:
@@ -124,6 +142,7 @@ static func build(scene: WalkAreaScene) -> CircusTankRoom:
 		var hint: String = "[%s] %s" % [Controls.prompt(&"interact"), CircusTank.line(spot)]
 		scene._click(area.cell_to_world(CircusTank.CELLS[spot]), hint, room.use.bind(spot), "circus:" + spot, true)
 	scene._click(area.cell_to_world(CircusTank.WINCH), "[%s] %s" % [Controls.prompt(&"interact"), CircusTank.line("winch")], room.use.bind("winch"), "circus:winch", true)
+	scene._click(area.cell_to_world(CircusTank.GUS), "", room.use.bind("gus"), "circus:gus", true)
 	GameState.side_changed.connect(room._changed)
 	GameState.farm_loaded.connect(room._forget)
 	room._forget()
@@ -141,7 +160,7 @@ func _furnish() -> void:
 	RoundKit.node(self, "Rail", "circus_rail", props.rail, Vector3(-0.5, 0, -7.0))
 	RoundKit.node(self, "Mirror", "circus_mirror", props.mirror, Vector3(2.3, 0, -7.2), Vector3(0, -8, 0))
 	RoundKit.node(self, "Tubs", "circus_tubs", props.tubs, Vector3(4.6, 0, -6.0))
-	RoundKit.node(self, "Drum", "circus_drum", props.drum, Vector3(-5.6, 0, -5.4), Vector3(0, 34, 0))
+	RoundKit.node(self, "Drum", "circus_drum", props.drum, DRUM_AT, Vector3(0, 90, 0))
 	var posters: Array[float] = [201.0, 222.0, 292.0]
 	for i: int in posters.size():
 		RoundKit.node(self, "Poster%d" % i, "circus_poster_%d" % i, props.poster.bind([props.RED, props.GOLD, props.TEAL][i]),
@@ -161,9 +180,11 @@ func _furnish() -> void:
 	add_child(_zaza)
 	_zaza.position = WalkArea.get_area(CircusTank.ID).cell_to_world(CircusTank.CELLS.zaza)
 	_zaza.rotation.y = -PI * 0.75
+	drummer.build(self, WalkArea.get_area(CircusTank.ID).cell_to_world(CircusTank.GUS), DRUM_AT)
 	# The net's edge and Zaza are solid. The ground under the net is out of bounds anyway.
 	_solid(Vector3(CatchAct.tune().net_x_m * 2.0 + 0.4, 2.0, 1.4), Vector3(0, 1.0, -0.55))
 	_solid(Vector3(0.45, 1.4, 0.45), _zaza.position + Vector3.UP * 0.7)
+	_solid(Vector3(0.72, 1.4, 1.3), DRUM_AT + Vector3.UP * 0.7)
 	_solid(Vector3(0.8, 1.2, 0.62), CatchStage.WINCH + Vector3.UP * 0.6)
 	for part: Node3D in _east:
 		part.visible = false
@@ -184,9 +205,25 @@ func _solid(size: Vector3, at: Vector3) -> void:
 ## Zaza's name and the key hint would lie across the net, so they go away while the act is on.
 func _people_shown(shown: bool) -> void:
 	_zaza.visible = shown
+	drummer.show_tag(shown)
 	_scene._hint.visible = shown
 	for part: Node3D in _east:
 		part.visible = not shown
+
+
+func _gus() -> Dictionary:
+	return GameState.side_state[GusWaitsQuest.ID]
+
+
+## Whether Gus wants to talk, or is in the middle of something, so that the family's page is about him.
+func _about_gus() -> bool:
+	return GusWaitsQuest.offered(GameState)
+
+
+func _gus_comes() -> void:
+	var here: bool = GusWaitsQuest.here(GameState)
+	drummer.come(here)
+	_scene._interactions["circus:gus"][1].hint = "[%s] %s" % [Controls.prompt(&"interact"), CircusTank.line("gus" if here else "drum")]
 
 
 func _row() -> Dictionary:
@@ -206,11 +243,15 @@ func _forget() -> void:
 	_reading_s = 0.0
 	_found = _row().found & MindTheNetQuest.SEEN
 	_was = _row().stage
+	_gus_was = [_gus().stage, _gus().value]
+	_beat_at = INF
+	_gus_comes()
 
 
 ## A new try, or the bag, is shown to everybody here. Whoever asked gets the page back afterwards.
 ## A friend who is watching or reading something finishes that first.
 func _changed() -> void:
+	_gus_changed()
 	var row: Dictionary = _row()
 	var shows: Array[int] = []
 	if _was == "asked" and row.stage == "dropped":
@@ -229,9 +270,36 @@ func _changed() -> void:
 	play(shows, _shown.bind(shows.back(), mine))
 
 
-func _close_page() -> void:
+## The first catch, and everyone after it, is shown to everybody here as well.
+func _gus_changed() -> void:
+	_gus_comes()
+	var row: Dictionary = _gus()
+	var was: Array = _gus_was
+	_gus_was = [row.stage, row.value]
+	if row.stage == "cut" and was[0] != "cut" and watch is RopeWatch and not watch is CutWatch:
+		_put_away()  # The winch is needed for Gus now.
+	var who: String = ""
+	if was[0] == "ready" and row.stage == "caught":
+		who = "dell"
+	elif was[0] == "done" and row.stage == "done" and was[1] != row.value:
+		who = GusWaitsQuest.flyer()
+	if who == "":
+		return
+	var mine: bool = row.by == GameState.local_player_id
+	if mine:
+		_close_page(GusWaitsQuest.ID)
+		_reading_s = 0.0
+	var first: bool = row.stage == "caught"
+	play([CATCH + FLYERS.find(who)], func() -> void:
+		if mine:
+			open_gus()
+		elif first:
+			_scene._toast(GusWaitsQuest.line("have_her")))
+
+
+func _close_page(quest: String = MindTheNetQuest.ID) -> void:
 	for page: Node in _scene.find_children("*", "SideCardUI", false, false):
-		if (page as SideCardUI).quest == MindTheNetQuest.ID:
+		if (page as SideCardUI).quest == quest:
 			page.queue_free()
 
 
@@ -246,6 +314,13 @@ func _shown(attempt: int, mine: bool) -> void:
 func use(spot: String) -> void:
 	if spot == "winch":
 		_use_winch()
+		return
+	if spot == "gus":
+		_put_away()
+		if GusWaitsQuest.here(GameState):
+			open_gus()
+		else:
+			_scene._toast(CircusTank.line("drum_idle"))
 		return
 	_put_away()
 	var at: String = MindTheNetQuest.stage(GameState)
@@ -262,7 +337,9 @@ func _use_winch() -> void:
 	if watch is RopeWatch:
 		return
 	_put_away()
-	if row.stage in StandUpQuest.LOOSE:
+	if _gus().stage == "cut":
+		_then = _hold_gus
+	elif row.stage in StandUpQuest.LOOSE:
 		_then = _hold_watch.bind(true)
 	elif StandUpQuest.hung(row):
 		_scene._toast(CircusTank.line("winch_holds").format({"m": SP811.number(_rope_set_m(), 1)}))
@@ -274,12 +351,19 @@ func _use_winch() -> void:
 func open(after: int = BAG_TRY) -> void:
 	if not is_inside_tree():
 		return
-	if StandUpQuest.stage(GameState) != "" or StandUpQuest.offered(GameState):
+	if _about_gus():
+		open_gus()
+	elif StandUpQuest.stage(GameState) != "" or StandUpQuest.offered(GameState):
 		SideCardUI.open_for(_scene, StandUpQuest.ID, stand_page)
 	elif TenSwingsQuest.stage(GameState) != "" or TenSwingsQuest.offered(GameState):
 		SideCardUI.open_for(_scene, TenSwingsQuest.ID, swing_page)
 	else:
 		SideCardUI.open_for(_scene, MindTheNetQuest.ID, page.bind(after))
+
+
+func open_gus() -> void:
+	if is_inside_tree():
+		SideCardUI.open_for(_scene, GusWaitsQuest.ID, gus_page)
 
 
 func swing_page(row: Dictionary) -> Dictionary:
@@ -310,6 +394,40 @@ func stand_page(row: Dictionary) -> Dictionary:
 	return out
 
 
+func gus_page(row: Dictionary) -> Dictionary:
+	var out: Dictionary = GusWaitsQuest.card(row)
+	out.extra = {}
+	if GusWaitsQuest.job(row) != "":
+		out.extra[GusWaitsQuest.line("signs" if row.stage in GusWaitsQuest.SIGNING else "take")] = _take_gus
+		if SwingWatch.by_zaza():
+			out.lines.append(GusWaitsQuest.line("no_hands"))
+	if row.stage in ["", "asked"]:
+		out.extra[TenSwingsQuest.line("warm")] = _take_watch
+		out.extra[MindTheNetQuest.line("again")] = _watch_again
+	elif row.stage in ["caught", "done"]:
+		out.extra[GusWaitsQuest.line("see_again")] = _catch_again
+	return out
+
+
+func _catch_again(card: SideCardUI) -> void:
+	card.queue_free()
+	var who: String = "dell" if _gus().stage == "caught" else GusWaitsQuest.flyer()
+	play([CATCH + FLYERS.find(who)], open_gus)
+
+
+func _take_gus(card: SideCardUI) -> void:
+	card.queue_free()
+	_then = _hold_gus
+
+
+## The stopwatch for his drum, the winch, or the signs, whichever is wanted now.
+func _hold_gus() -> void:
+	if _gus().stage == "cut":
+		_hold(CutWatch.new(), true)
+	else:
+		_hold(GusWatch.new(), false)
+
+
 func _take_watch(card: SideCardUI, rope: bool = false) -> void:
 	card.queue_free()
 	_then = _hold_watch.bind(rope)
@@ -317,11 +435,15 @@ func _take_watch(card: SideCardUI, rope: bool = false) -> void:
 
 ## The stopwatch for "Ten Swings", or with `rope` the one for "Stand Up".
 func _hold_watch(rope: bool = false) -> void:
-	watch = RopeWatch.new() if rope else SwingWatch.new()
-	if rope:
-		(watch as RopeWatch).room = self
-	_view_at = ROPE_AT if rope else WATCH_AT
-	_view_height_m = ROPE_HEIGHT_M if rope else WATCH_HEIGHT_M
+	_hold(RopeWatch.new() if rope else SwingWatch.new(), rope)
+
+
+## `high` shows the winch's wheel as well.
+func _hold(new_watch: SwingWatch, high: bool) -> void:
+	watch = new_watch
+	watch.room = self
+	_view_at = ROPE_AT if high else WATCH_AT
+	_view_height_m = ROPE_HEIGHT_M if high else WATCH_HEIGHT_M
 	watch.finished.connect(func() -> void:
 		_put_away()
 		_then = open)
@@ -376,8 +498,12 @@ func _drop_view() -> void:
 ## Everybody who swings evenly now, so that they can be timed. Whoever times the warm-up goes on seeing it,
 ## whatever a friend starts meanwhile.
 func _swingers() -> Array[String]:
-	if watch != null and not watch is RopeWatch:
+	if watch != null and watch.quest() == TenSwingsQuest.ID:
 		return TenSwingsQuest.swingers(GameState.side_state[TenSwingsQuest.ID])
+	if watch is GusWatch or (_about_gus() and _gus().stage in ["asked", "why", "choose", "beat"]):
+		return ["bruno"]
+	if _gus().stage == "cut":
+		return ["bag"]
 	var row: Dictionary = GameState.side_state[StandUpQuest.ID]
 	if row.stage in ["asked", "why"]:
 		return ["stand"]
@@ -387,6 +513,8 @@ func _swingers() -> Array[String]:
 
 
 func _rope_set_m() -> float:
+	if _gus().stage == "cut":
+		return GusWaitsQuest.length_m(GusWaitsQuest.place_of(_gus()))
 	var row: Dictionary = GameState.side_state[StandUpQuest.ID]
 	return StandUpQuest.length_m(StandUpQuest.place_of(row)) if StandUpQuest.hung(row) else 0.0
 
@@ -426,7 +554,62 @@ func _angles() -> Dictionary[String, float]:
 func _turn_of(who: String) -> float:
 	if who == "bag":
 		return _bag_turn
-	return TAU * _time / (StandUpQuest.standing_s() if who == "stand" else TenSwingsQuest.swing_s())
+	return TAU * _time / (StandUpQuest.standing_s() if who == "stand" else TenSwingsQuest.warm_s(GameState))
+
+
+## Gus got a sign.
+func gus_hits() -> void:
+	_beat_at = _time + ARM_S
+
+
+## When Gus hits his drum again by himself: while he shows his beat from Earth, and in the act.
+## The first beat always comes when Bruno is nearest to the flyers.
+func _next_beat() -> float:
+	if act != null:
+		if act.shows[0] < CATCH:
+			return INF
+		for beat: float in [CleanCatch.FIRST_S, CleanCatch.catch_s(stage.ropes)]:
+			if beat > act.t:
+				return _time + beat - act.t
+		return INF
+	var at: String = _gus().stage
+	if at not in ["asked", "why"] or not _about_gus():
+		return INF
+	var swing: float = TenSwingsQuest.swing_s()
+	if at == "asked" and _time - drummer.last_s < GusWaitsQuest.tune().drum_s:
+		return drummer.last_s + GusWaitsQuest.tune().drum_s
+	# In the room Bruno is nearest to them halfway through what _turn_of counts.
+	var near: float = (ceilf(_time / swing - 0.5) + 0.5) * swing
+	if at == "asked":
+		return near
+	var round_s: float = swing * SHOWS_SWINGS
+	near = floorf((_time - swing * 0.5) / round_s) * round_s + swing * 0.5
+	for beat: float in [near, near + GusWaitsQuest.tune().drum_s, near + round_s]:
+		if beat > _time:
+			return beat
+	return INF
+
+
+## Gus and his drum for one frame.
+func _drum(delta: float) -> void:
+	if not drummer.here:
+		return
+	if _beat_at == INF:
+		_beat_at = _next_beat()
+	if _time >= _beat_at:
+		drummer.last_s = _beat_at
+		drummer.lift = 0.0
+		_beat_at = INF
+		_sound(&"drum")
+		_beat_at = _next_beat()
+	var signing: bool = watch is GusWatch and (watch as GusWatch).signing()
+	drummer.pose(_time, delta, _beat_at, signing)
+
+
+func _sound(what: StringName) -> void:
+	var sounds := _scene.get_node_or_null(^"PlaceSounds") as PlaceSounds
+	if sounds != null:
+		sounds.ask(what)
 
 
 func page(row: Dictionary, after: int = BAG_TRY) -> Dictionary:
@@ -483,7 +666,6 @@ func _start(next: Array) -> void:
 		_end())
 	add_child(view)
 	var camera := IsoCamera.new()
-	camera.ortho_size_m = ACT_CALM_HEIGHT_M if GameSettings.reduced_effects() else ACT_HEIGHT_M
 	camera.pitch_deg = -10.0
 	camera.yaw_deg = 0.0
 	camera.fade_occluders = false
@@ -491,6 +673,7 @@ func _start(next: Array) -> void:
 	view.camera = camera
 	camera.current = true
 	_people_shown(false)
+	_beat_at = INF
 	_pose_act()
 
 
@@ -499,6 +682,7 @@ func _end() -> void:
 		return
 	act.queue_free()
 	act = null
+	_beat_at = INF
 	_scene.camera.current = true
 	_people_shown(true)
 
@@ -511,6 +695,8 @@ func _process(delta: float) -> void:
 	_go_on(delta)
 	if act == null:
 		_look(delta)
+		_drum(delta)
+		stage.hang_ropes(GusWaitsQuest.hung_short(_gus()))
 		stage.rest(_time, MindTheNetQuest.dropped(GameState), _angles(), _rope_m)
 		return
 	act.t += delta
@@ -518,29 +704,41 @@ func _process(delta: float) -> void:
 	var lands: float = _lands_s(attempt)
 	if not act.landed and act.t >= lands:
 		act.landed = true
-		var sounds := _scene.get_node_or_null(^"PlaceSounds") as PlaceSounds
-		if sounds != null:
-			sounds.ask(&"drum")
+		_sound(&"thump")
 	if act.t >= _length_s(attempt) + AFTER_S:
 		act.next()
+		_beat_at = INF
 		if act == null:
 			return
+	_drum(delta)
 	_pose_act()
 
 
-static func _lands_s(attempt: int) -> float:
+func _lands_s(attempt: int) -> float:
+	if attempt >= CATCH:
+		return CleanCatch.lands_s(stage.ropes)
 	if attempt == BAG_TRY:
 		return CatchAct.tune().wait_s + CatchAct.lowest_s()
 	return CatchAct.tune().wait_s + CatchAct.swing_s(attempt) + CatchAct.air_s(attempt)
 
 
-static func _length_s(attempt: int) -> float:
+func _length_s(attempt: int) -> float:
+	if attempt >= CATCH:
+		return CleanCatch.length_s(stage.ropes)
 	return CatchAct.tune().wait_s + CatchAct.bag_s() if attempt == BAG_TRY else CatchAct.length_s(attempt)
 
 
 func _pose_act() -> void:
 	var attempt: int = act.shows[0]
 	var wait: float = CatchAct.tune().wait_s
+	act.camera.show_height(CATCH_HEIGHT_M if attempt >= CATCH else (ACT_CALM_HEIGHT_M if GameSettings.reduced_effects() else ACT_HEIGHT_M))
+	if attempt >= CATCH:
+		# The whole act and the drummer, without moving the view.
+		stage.hang_ropes(GusWaitsQuest.hung_short(_gus()))
+		stage.show_catch(FLYERS[attempt - CATCH], minf(act.t, _length_s(attempt)))
+		act.camera.rotation_degrees.y = 0.0
+		act.camera.position = Vector3(0, 4.8, CatchAct.tune().row_z_m) + act.camera.basis.z * 40.0
+		return
 	if attempt == BAG_TRY:
 		stage.rest(_time, false)
 		stage.bag(act.t - wait)

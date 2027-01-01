@@ -5,7 +5,8 @@ extends CanvasLayer
 ## the room, so a dropped frame costs nobody a tenth.
 ##
 ## A stop sends the reading to the host, who says what it was. CircusTankRoom opens and closes this.
-## RopeWatch is the same stopwatch for the quest after this one.
+## RopeWatch is the same stopwatch for the quest after this one, and GusWatch and CutWatch belong to the
+## quest after that.
 
 ## The player has read what the last reading made, and the page should come back.
 signal finished
@@ -17,6 +18,7 @@ const CHAT_S: float = 5.0
 const LONGEST_S: float = 9999.0
 const KEY := Vector2(170, 64)
 
+var room: CircusTankRoom
 var running: bool = false
 var seconds: float = 0.0
 var start_stop: Button
@@ -103,7 +105,7 @@ func _aloud_s() -> float:
 
 ## What Zaza reads when she takes the time.
 func _zaza_s() -> float:
-	return TenSwingsQuest.zaza_s(_row())
+	return TenSwingsQuest.zaza_s(_row(), TenSwingsQuest.warm_s(GameState))
 
 
 ## Whether the watch can't be started yet.
@@ -113,6 +115,22 @@ func _held_up() -> bool:
 
 func _row() -> Dictionary:
 	return GameState.side_state[quest()]
+
+
+## Whether there is nothing left to do with this watch: this reading was the last one needed, or a friend
+## was quicker.
+func _over() -> bool:
+	return _row().stage != _stage
+
+
+## What a player reads whose friend was quicker.
+func _friend_words() -> String:
+	return TenSwingsQuest.line("friend_first")
+
+
+## Once the last words have been read.
+func _leave() -> void:
+	(finished if _mine() else put_away).emit()
 
 
 ## Whether the last thing written down came from this player.
@@ -132,7 +150,7 @@ static func by_zaza() -> bool:
 
 ## Starts the watch, or stops it and sends what it shows.
 func press() -> void:
-	if _busy or _leaving_s > 0.0 or (not running and (_held_up() or _row().stage != _stage)):
+	if _busy or _leaving_s > 0.0 or (not running and (_held_up() or _over())):
 		return
 	if not running and by_zaza():
 		seconds = _zaza_s()
@@ -142,6 +160,11 @@ func press() -> void:
 		_said_s = 0.0
 		_show()
 		return
+	await _send()
+
+
+## Tells the host what the watch shows.
+func _send() -> void:
 	running = false
 	_busy = true
 	_show()
@@ -163,14 +186,13 @@ func tick(delta: float) -> void:
 	if _leaving_s > 0.0:
 		_leaving_s -= delta
 		if _leaving_s <= 0.0:
-			(finished if _mine() else put_away).emit()
+			_leave()
 		return
-	if not _busy and _row().stage != _stage:
-		# This reading was the last one needed, or a friend was quicker.
+	if not _busy and _over():
 		running = false
 		_leaving_s = READ_S
 		if not _mine():
-			say(TenSwingsQuest.line("friend_first"))
+			say(_friend_words())
 	_show()
 
 

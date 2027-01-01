@@ -100,10 +100,9 @@ static func bruno_s(attempt: int, t: float) -> float:
 
 
 ## Down into the net, up again and to rest, `s` seconds after touching it:
-## how high the body is over the flat net, and how deep the net is.
-static func bounce(speed: float, s: float) -> Vector2:
+## how high the body is over the flat net, and how deep the net is. `deep` is how far it gives way at first.
+static func bounce(speed: float, s: float, deep: float = tune().sag_m) -> Vector2:
 	var g: float = MoonGravity.MARS_FALL_MPS2
-	var deep: float = tune().sag_m
 	var first: float = PI * deep / speed
 	if s < first:
 		var sag: float = deep * sin(PI * s / first)
