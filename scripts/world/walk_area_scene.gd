@@ -294,6 +294,7 @@ func _ready() -> void:
 		marbles = DripMarblesView.new()
 		add_child(marbles)
 	cave_jobs = CaveJobs.build_views(self)
+	cave_jobs.append_array(RoomAnimal.build(self))
 	var greens: int = _green_nodes().size()
 	if not cache_nodes.is_empty() or _cupboard != null or greens > 0:
 		_glints = PickupGlint.new(cache_nodes.size() + 1 + greens, _show_pickups)
@@ -766,6 +767,8 @@ func nearest_target() -> Dictionary:
 	for target: Array in area.targets():
 		if target[0] == "cupboard" and not _interactions["cupboard:" + target[1]][1].enabled:
 			continue
+		if target[0] == "circus" and not _interactions["circus:" + target[1]][1].enabled:
+			continue
 		if target[0] == DeepLockers.ID and not _interactions[area.id + ":" + target[1]][1].enabled:
 			continue
 		if area.id == QuietHouse.ID and target[0] == "watches" and BedsCase.is_night(GameState.quiet_state):
@@ -875,11 +878,11 @@ func nearest_target() -> Dictionary:
 		if not person.is_empty() and _dist(chance_person.position) < other_d:
 			return person
 	if best == "":
-		# The book only borrows E where no station or door can use it.
-		var id: String = DailyDials.PLACES.get(area.id, "")
-		if id != "" and _dist(DailyDials.SPOTS[id]) <= REACH_M and DailyDials.is_open(GameState, id):
-			return {"call": DailyDialUI.open_for.bind(self, id), "hint": "[%s] %s" % [Controls.prompt(&"interact"), DailyDials.row(id).prompt]}
 		var meeting: Dictionary = cave_meeting.target() if cave_meeting != null and cave_meeting.is_processing() else {}
+		# The book only borrows E where no station or door can use it, and nothing else that is used is nearer.
+		var dial := _dial_within(minf(job_d, _nearest_other(pool_d, meeting)))
+		if not dial.is_empty():
+			return dial
 		if nearby_pool == "" and meeting.is_empty() and echo_near() and not RoverController.input_blocked and not PlaytestNotes.is_typing():
 			return {"call": _shout, "hint": "[%s] Shout into the hole" % Controls.prompt(&"interact")}
 		if nearby_pool == "" and meeting.is_empty() and marbles != null:
@@ -902,7 +905,8 @@ func nearest_target() -> Dictionary:
 			if not meeting.is_empty() and _dist(cave_meeting.position) < minf(best_d, job_d):
 				return meeting
 	if job_d < best_d:
-		return job
+		var dial := _dial_within(job_d)
+		return job if dial.is_empty() else dial
 	var interaction: Variant = _interactions.get(best)
 	if not interaction is Array:
 		return {}
@@ -913,6 +917,22 @@ func nearest_target() -> Dictionary:
 	if hint == "":
 		hint = "[%s] use" % Controls.prompt(&"interact")
 	return {"call": interaction[0], "hint": hint, "pickup": best if best.begins_with("cache:") or best.trim_prefix("deposit:") in _reachable_greens else ""}
+
+
+## This area's daily dial, when it can be read and is in reach and no farther away than `limit_m`.
+func _dial_within(limit_m: float) -> Dictionary:
+	var id: String = DailyDials.PLACES.get(area.id, "")
+	if id == "" or _dist(DailyDials.SPOTS[id]) > minf(REACH_M, limit_m) or not DailyDials.is_open(GameState, id):
+		return {}
+	return {"call": DailyDialUI.open_for.bind(self, id), "hint": "[%s] %s" % [Controls.prompt(&"interact"), DailyDials.row(id).prompt]}
+
+
+## How far the nearest pool, meeting or marble game is that the key works on from here.
+func _nearest_other(pool_d: float, meeting: Dictionary) -> float:
+	var near := pool_d
+	if not meeting.is_empty():
+		near = minf(near, _dist(cave_meeting.position))
+	return near if marbles == null or marbles.target().is_empty() else minf(near, _dist(marbles.position))
 
 
 func echo_near() -> bool:

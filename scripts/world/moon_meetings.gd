@@ -1,16 +1,26 @@
 class_name MoonMeetings
 extends RefCounted
-## The animals one meets on the moons. They are met like those on the farm (Meetings, GameState.animals_met), but
-## each has a small game: the moon mouse's hop is timed, and the snow weasel is found again after it dug.
+## The animals one meets on the moons, at the belt and in two rooms. They are met like those on the farm (Meetings,
+## GameState.animals_met), but each has a small game: the moon mouse's hop is timed, the snow weasel is found again
+## after it dug, the station cat is lured down with a toy, the brick tortoise gets its bricks back in order, and the
+## slipper hedgehog is followed without a noise.
 ## What a try is like comes from the farm's seed, the day and the turn, so the host and the player who asks
 ## work out the same one. The words and the numbers are in data/animals.json.
 
+## "place" is the moon it lives on, and "area" the room.
 const KINDS: Dictionary[String, Dictionary] = {
 	"moon_mouse": {"place": Shuttle.OWN},
 	"snow_weasel": {"place": Shuttle.OUTER_MOONS},
+	"station_cat": {"place": Shuttle.BELT},
+	"brick_tortoise": {"area": Hairbreadth.ID},
+	"slipper_hedgehog": {"area": QuietHouse.ID},
 }
 const MOST_TURNS: int = 999
 const HOLES: int = 3
+## The different bricks the tortoise has.
+const BRICKS: int = 4
+## Where the hedgehog can sit: three places at the back of the room and three in front of them.
+const CORNERS: int = 6
 ## Turns of one day are this far apart in the deal, so the second one is not tomorrow's. No deal's length is a multiple.
 const TURN_STEP: int = 3
 
@@ -49,6 +59,13 @@ static func plan(world_seed: int, kind: String, day: int, turn: int) -> Dictiona
 		made.answer = _between(roll, 0, spec.seconds)
 		made.wait_ms = _between(roll, 1, words(kind).wait_s)
 		return made
+	match kind:
+		"station_cat":
+			return _cat_plan(made, spec, roll)
+		"brick_tortoise":
+			return _tortoise_plan(made, spec, roll)
+		"slipper_hedgehog":
+			return _hedgehog_plan(made, roll)
 	# Every hole it goes to is one of the other two. Now and then it goes there by way of the middle,
 	# but never when there are two of them: they would meet there, and nobody could tell which is which.
 	var at := ZoneDepth.draw(roll, 0, HOLES)
@@ -62,6 +79,64 @@ static func plan(world_seed: int, kind: String, day: int, turn: int) -> Dictiona
 	made.bends = bends
 	made.beat_s = float(spec.beat_s)
 	made.answer = at
+	return made
+
+
+## The cat comes down by `path`, pipe by pipe to the floor (0). Before each jump it watches the toy for a while, and
+## sometimes it ducks without meaning it. The answer is how many jumps it made.
+static func _cat_plan(made: Dictionary, spec: Dictionary, roll: int) -> Dictionary:
+	var path: Array[int] = []
+	var waits: Array[int] = []
+	var feints: Array[bool] = []
+	path.assign(spec.path)
+	for i: int in path.size() - 1:
+		waits.append(_between(roll, 1 + i, words(made.kind).wait_s))
+		feints.append(ZoneDepth.draw(roll, 20 + i, int(words(made.kind).feint_one_in)) == 0)
+	made.path = path
+	made.waits = waits
+	made.feints = feints
+	made.answer = path.size() - 1
+	return made
+
+
+## The order of the bricks from the head to the tail, and which of them falls where.
+static func _tortoise_plan(made: Dictionary, spec: Dictionary, roll: int) -> Dictionary:
+	var order: Array[int] = []
+	var falls: Array[int] = []
+	var bag: Array = range(BRICKS)
+	for i: int in int(spec.bricks):
+		order.append(bag.pop_at(ZoneDepth.draw(roll, i, bag.size())))
+	var spots: Array = range(order.size())
+	for i: int in order.size():
+		falls.append(spots.pop_at(ZoneDepth.draw(roll, 10 + i, spots.size())))
+	made.order = order
+	made.falls = falls
+	made.answer = order_code(order)
+	return made
+
+
+## An order of bricks as one number.
+static func order_code(order: Array[int]) -> int:
+	var code := 0
+	for which: int in order:
+		code = code * (BRICKS + 1) + which + 1
+	return code
+
+
+## The corners it goes to, one after the other, enough for every stop and every fright. The next one is
+## always on the other side of the room, so there is some way to go. The answer says that somebody got to it.
+static func _hedgehog_plan(made: Dictionary, roll: int) -> Dictionary:
+	var at := ZoneDepth.draw(roll, 0, CORNERS)
+	var path: Array[int] = [at]
+	for i: int in int(words(made.kind).frights) + int(words(made.kind).stops) - 1:
+		var others: Array[int] = []
+		for corner: int in CORNERS:
+			if corner / 3 != at / 3 and corner % 3 != at % 3:
+				others.append(corner)
+		at = others[ZoneDepth.draw(roll, 1 + i, others.size())]
+		path.append(at)
+	made.path = path
+	made.answer = 1
 	return made
 
 
@@ -88,6 +163,6 @@ static func reply(made: Dictionary, answer: int) -> Dictionary:
 
 ## What the first one to meet it today is given. Your own moon has nothing to carry home.
 static func gift(world_seed: int, kind: String, day: int) -> String:
-	if KINDS[kind].place == Shuttle.OWN:
+	if kind == "moon_mouse":
 		return ""
 	return ["stone", "seed_stock"][ZoneDepth.draw(ZoneDepth.stream(world_seed, kind + "_gift", 0, day), 0, 2)]

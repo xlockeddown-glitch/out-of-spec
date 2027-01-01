@@ -4,58 +4,23 @@ const ME := GameState.HOST_PLAYER_ID
 const Eggs := preload("res://tests/test_egg_runs.gd")
 const Keys := preload("res://tests/test_mug_trays.gd")
 
-func test_00_ground() -> String:
-	return await preload("res://tests/helpers/before_circus.gd").run(_ground_before_circus)
-
-
-func _ground_before_circus() -> String:
-	LayoutSweep._fixed_cells = {}
-	SurveyNails._fixed = {}
-	SurveyNails._last = []
-	GameState.new_farm()
-	var eggs := Eggs.new()
-	for world: int in range(39) + [384]:
-		GameState.world_seed = world
-		PathNetwork.reset()
-		BigScatter.reset()
-		MapFillNear.reset()
-		FarmBorders.forget_layout()
-		SurveyNails._spots_key = []
-		SurveyNails._bands_key = []
-		OldShapes._key = []
-		KnockStones._key = []
-		MugTrays._day = []
-		Forage._sites.clear()
-		eggs._layout(world, 0)
-		var scatter := hash(eggs._scatter(world))
-		var marks: Array = []
-		for day: int in 20:
-			var before := hash(eggs._layout(world, day))
-			var nests: Array = range(EggRuns.COUNT).map(func(i: int) -> Vector2: return EggRuns.place(GameState, i, day))
-			var old: Array[Vector2] = MugTrays._sites(world, day) + SurveyNails.spots(GameState, day)
-			old.append_array(nests)
-			var stands: Array[Vector2] = []
-			for slot: int in LinsDisplay.COUNT:
-				var at := LinsDisplay.place(GameState, slot, day)
-				if not at.is_finite():
-					continue
-				if Terrain.cell_at(at) not in SurveyNails.paths(GameState) or not LinsDisplay.clear_lane(at) or BiomeData.on_road(at) \
-						or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, LinsDisplay.RADIUS_M):
-					return "Stand in traffic or out of reach at %s." % at
-				if old.any(func(p: Vector2) -> bool: return at.distance_to(p) < 4) or stands.any(func(p: Vector2) -> bool: return at.distance_to(p) < 8):
-					return "A stand crowded another prompt."
-				stands.append(at)
-			if stands.size() < 3 or stands.size() > 5:
-				return "Seed %d day %d has %d stands." % [world, day, stands.size()]
-			if before != hash(eggs._layout(world, day)):
-				return "The older finds moved."
-			for i: int in EggRuns.COUNT:
-				if nests[i] != EggRuns.place(GameState, i, day):
-					return "A stand moved a nest."
-			marks.append(before)
-		marks.append(hash(eggs._scatter(world)))
-		if scatter != marks.back() or hash(marks) != Eggs.BEFORE[mini(world, 39)]:
-			return "Changed the pinned layout on seed %d." % world
+## The rules for a day's stands. test_stands_walk_*.gd calls this for every recorded farm day.
+func stands_problem(world: int, day: int, _before: Array, nests: Array) -> String:
+	var old: Array[Vector2] = MugTrays._sites(world, day) + SurveyNails.spots(GameState, day)
+	old.append_array(nests)
+	var stands: Array[Vector2] = []
+	for slot: int in LinsDisplay.COUNT:
+		var at := LinsDisplay.place(GameState, slot, day)
+		if not at.is_finite():
+			continue
+		if Terrain.cell_at(at) not in SurveyNails.paths(GameState) or not LinsDisplay.clear_lane(at) or BiomeData.on_road(at) \
+				or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, LinsDisplay.RADIUS_M):
+			return "Stand in traffic or out of reach at %s." % at
+		if old.any(func(p: Vector2) -> bool: return at.distance_to(p) < 4) or stands.any(func(p: Vector2) -> bool: return at.distance_to(p) < 8):
+			return "A stand crowded another prompt."
+		stands.append(at)
+	if stands.size() < 3 or stands.size() > 5:
+		return "Seed %d day %d has %d stands." % [world, day, stands.size()]
 	return ""
 
 func _answer(row: Dictionary) -> int:

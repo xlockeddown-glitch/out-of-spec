@@ -19,7 +19,8 @@ func _visit(farm: GameStateScript, guest: Node) -> String:
 	var who: String = copy.local_player_id
 	var day := GameClock.get_day_index()
 	for kind: String in MoonMeetings.KINDS:
-		var place: String = MoonMeetings.KINDS[kind].place
+		var area: String = MoonMeetings.KINDS[kind].get("area", "")
+		var place: String = MoonMeetings.KINDS[kind].get("place", "farm")
 		var trip: Dictionary = { "moon": place, "ends_at": day + 3.0 }
 		if Shuttle.is_long_haul(place):
 			trip.expedition = true
@@ -27,20 +28,26 @@ func _visit(farm: GameStateScript, guest: Node) -> String:
 		if made != MoonMeetings.plan(copy.world_seed, kind, day, 0):
 			return "Two different animals."
 		var right: Array = [kind, day, 0, made.answer]
-		var wrong: Array = [kind, day, 0, made.answer + 900 if kind == "moon_mouse" else (made.answer + 1) % 3]
+		var wrong: Array = [kind, day, 0, made.answer + 900 if kind == "moon_mouse" else made.answer + 1]
 		var gift := MoonMeetings.gift(farm.world_seed, kind, day)
 		var good: String = "" if gift == "" else ("stone" if gift == "stone" else FabRules.COLLECTIBLE_INPUT + gift)
 		var stock: int = 0 if good == "" else TradeRules.stock(farm, good)
 		# Only the guest thinks that they went.
-		copy.shuttle_trips[who] = trip.duplicate()
+		if area == "":
+			copy.shuttle_trips[who] = trip.duplicate()
 		copy.player_places[who] = [place, 0]
 		farm.player_places[who] = ["farm", 0]
+		_host_end.commands.walkers.in_area.erase(who)
 		var far := _send(guest, right)
 		if not _both(func() -> bool: return not far.is_empty()) or far[0] != "Walk a little closer.":
 			return "The guest's own word was enough for the %s: %s" % [kind, far]
 		for player: String in [HOST, who]:
-			farm.shuttle_trips[player] = trip.duplicate()
 			farm.player_places[player] = [place, 0]
+			if area == "":
+				farm.shuttle_trips[player] = trip.duplicate()
+			else:
+				farm.shuttle_trips.erase(player)
+				_host_end.commands.walkers.in_area[player] = {"area": area, "pose": [0.0, 0.0, 0.0, 0.0, 0.0]}
 		var miss := _send(guest, wrong)
 		if not _both(func() -> bool: return not miss.is_empty()) or miss[0] != MoonMeetings.reply(made, wrong[3]).line or farm.met_today(kind, who):
 			return "A wrong answer: %s" % [miss]
@@ -49,7 +56,7 @@ func _visit(farm: GameStateScript, guest: Node) -> String:
 			return "The guest answered themselves."
 		var line: String = MoonMeetings.reply(made, made.answer).line
 		if not _both(func() -> bool: return not pending.is_empty()) or not pending[0].begins_with(line) or (good != "") != (pending[0] != line):
-			return "A right answer: %s" % [pending]
+			return "A right answer for the %s: %s" % [kind, pending]
 		if _host_end.commands.execute(HOST, &"meet_moon_animal", right) != line:
 			return "The host gets no meeting of their own, or a second gift."
 		_now += 1000000
