@@ -47,6 +47,7 @@ var cache_click: Inspectable
 var pod_click: Inspectable
 ## The expedition camp's click target (zones step 18): no collision body, layer 8 only.
 var camp_click: Clickable
+var jump: DeimosJump
 var deep_hatch_click: Clickable
 var _cache_padlock: Node3D
 var _cache_trim_lock: Node3D
@@ -154,6 +155,7 @@ func _build_world() -> void:
 	]
 	for spot: Vector3 in DEIMOS_SPOTS.values():
 		clear_spots.append(spot)
+	clear_spots.append_array(DeimosJump.clear_spots())
 	MoonLook.add_regolith_scatter(
 		self,
 		MoonLook.SCATTER_SEED_DEIMOS,
@@ -204,6 +206,12 @@ func _build_world() -> void:
 	stray_click.clicked.connect(_open_case)
 	# In front of the trolley, under the cases.
 	add_child(_label(SIGN_CASES, StrayCases.AT + Basis(Vector3.UP, PI / 4) * Vector3(0.0, 0.45, 1.5)))
+	jump = DeimosJump.add(self)
+
+
+func _nearby_pick() -> Clickable:
+	var pick := super()
+	return pick if pick != null or jump == null else jump.pick()
 
 
 func _by_cases() -> bool:

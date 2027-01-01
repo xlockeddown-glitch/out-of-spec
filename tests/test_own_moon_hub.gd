@@ -235,7 +235,7 @@ func _skin_problem(rock: String, arrays: Array) -> String:
 			if absi(colors[i].r8 - tint.r8) > 1 or absi(colors[i].g8 - tint.g8) > 1 or absi(colors[i].b8 - tint.b8) > 1 or colors[i].a8 != 255:
 				return "Hollow at %s is %s, expected %s." % [p, colors[i], tint]
 			tinted += 1
-	if walked < 1500 or rim < 30 or levels.size() != 6 or tinted == 0:
+	if walked < 1500 or rim < 30 or levels.size() != 7 or tinted == 0:
 		return "%d on top, %d at rim, %s level spots, %d hollow samples." % [walked, rim, levels.keys(), tinted]
 	return _seam_problem(HALF[rock], points, indices)
 
