@@ -1042,6 +1042,7 @@ static func phone_line(reward: String) -> String:
 ## phone log, and they are no more to be shown again than today's.
 const OLD_NOTICES: Array[String] = [
 	"ODALYS: Your first audit is on file. The form",
+	"MASA: Orientation filed. The lease still",
 	"CHET: The customer says it reads right, and",
 	"CHET: Well, it is back. Not when I said it",
 	"BRAM: Two rooms wedged tight and the depth 3 lift running again. That",

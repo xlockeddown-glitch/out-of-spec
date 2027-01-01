@@ -9038,7 +9038,7 @@ func post_phone(text_in: String, owner_id: String = "") -> void:
 
 ## Emit a retained line with its serial, including when FarmSync delivers a batch.
 func phone_deliver(text: String, serial: int) -> void:
-	if is_inside_tree() and MorningPost.keep(text, serial):
+	if is_inside_tree() and MorningPost.keep(self, text, serial):
 		return
 	var previous: int = _phone_delivery_serial
 	_phone_delivery_serial = serial
