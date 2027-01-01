@@ -1,5 +1,5 @@
 {
-  "_note": "When the late rows of the actions menu and the phone first show (scripts/systems/within_reach.gd). Each number is the day, level or share from which a row is close enough to be a goal. All [PLACEHOLDER].",
+  "_note": "When the late rows of the actions menu and the phone first show (scripts/systems/within_reach.gd). Each number is the day, level or share from which a row is close enough to be a goal. All [PLACEHOLDER]. `away` (slice 1232, scripts/systems/away_things.gd): the words of WHAT NOW? for what is still to do where a player stands, away from the farm. `most` is how many such rows show at once [PLACEHOLDER]. `one` is said when one is left and `some` when there are more.",
   "days": {
     "build": 4,
     "fuel": 3,
@@ -12,5 +12,24 @@
   "lab_levels_before": 5,
   "fuel_share": 0.5,
   "wheel_share": 0.5,
-  "long_list_share": 0.5
+  "long_list_share": 0.5,
+  "away": {
+    "most": 2,
+    "talk": {"text": "Talk with {name}", "why": "You haven't had a chat here today."},
+    "animal": {"text": "Say hello to the {animal}", "why": "You haven't stopped by yet today."},
+    "cave_animals": {
+      "mine_hen": "hen", "lava_goat": "goat", "ice_rabbits": "rabbits", "valles_goat": "goat", "aquifer_rabbits": "rabbits", "olympus_hen": "hen", "polar_rabbit": "rabbit",
+      "song_rabbit": "rabbit", "gallery_goat": "goat", "garden_hen": "hen", "locker_hen": "hen", "barrel_goat": "goat", "snow_rabbits": "rabbits"
+    },
+    "deposit": {"text": "Mine what's left here", "one": "One deposit here is ready for you.", "some": "{n} deposits here are ready for you."},
+    "finds": {"text": "Collect the finds here", "one": "One find is left here today.", "some": "{n} finds are left here today."},
+    "core": {"text": "Join a split drill core", "one": "One core down here is still split today.", "some": "{n} cores down here are still split today."},
+    "drift": {
+      "asteroid_belt": {"text": "Grab the floating lumps", "one": "One lump is left out here today.", "some": "{n} lumps are left out here today."},
+      "outer_moons": {"text": "Pop the ice bubbles", "one": "One bubble is left out here today.", "some": "{n} bubbles are left out here today."},
+      "hullabaloo": {"text": "Look under the top hats", "one": "One hat is still waiting today.", "some": "{n} hats are still waiting today."},
+      "phobos": {"text": "Open the foil parcels", "one": "One parcel is left out here today.", "some": "{n} parcels are left out here today."},
+      "deimos": {"text": "Look under the dust bunnies", "one": "One bunny is left out here today.", "some": "{n} bunnies are left out here today."}
+    }
+  }
 }

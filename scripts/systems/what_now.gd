@@ -87,6 +87,7 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 		_add_jobs(farm, player_id, asks, wanted)
 	if not asks.is_empty():
 		rows.append(_first(asks, wanted))
+	_add_here(farm, player_id, rows, wanted)
 	var picked: Dictionary = {}
 	if home and chosen.begins_with(TodaySpots.PREFIX):
 		if rows.size() == 3:
@@ -184,6 +185,8 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 				return BuiltWheels.count(farm, who, part.source) >= part.count
 		return false
 	match head:
+		"here":
+			return not AwayThings.rows(farm, who).any(func(row: Dictionary) -> bool: return row.id == id)
 		"today":
 			return choice.get("day", day) != day or TodaySpots.row(farm, who, day, id).is_empty()
 		"set":
@@ -232,6 +235,18 @@ static func _done(farm: Node, who: String, choice: Dictionary) -> bool:
 ## By the gauge alone. The phone shows no reading while the gauge is tagged out, so neither does a row.
 static func _fuel_low(farm: Node, rover: String) -> bool:
 	return not farm.is_tagged(GameState.FUEL_GAUGE_ID) and RoverFuel.band(farm.rover_fuel_reading(rover)) == RoverFuel.FAIL
+
+
+## What is still to do where this player stands, away from the farm. A wanted one comes first.
+static func _add_here(farm: Node, who: String, rows: Array[Dictionary], wanted: Array[String]) -> void:
+	var here: Array[Dictionary] = AwayThings.rows(farm, who)
+	for id: String in wanted:
+		var at: int = here.find_custom(func(row: Dictionary) -> bool: return row.id == id)
+		if at >= 0:
+			here.push_front(here.pop_at(at))
+	var most: int = int(DataManager.get_number(&"within_reach", "away/most", 2))
+	for i: int in mini(most, mini(here.size(), 3 - rows.size())):
+		rows.append(here[i])
 
 
 ## After the asks: the bench, then the house call, then the board. A later one is only looked at when it is wanted.
