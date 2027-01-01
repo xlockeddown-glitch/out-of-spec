@@ -271,8 +271,9 @@ func test_the_button_uses_the_hatch_one_holds_at_and_never_a_grip() -> String:
 		var pick: Clickable = claim._nearest_pick()
 		if pick == null or not pick.verb in [BeltClaim.VERB_BACK, BeltClaim.VERB_DROP]:
 			return "At the first grip the button would use %s." % ("nothing" if pick == null else pick.verb)
-		claim._toast_left = 0.0  # the tip about the suit's air
-		claim._process(0.0)
+		for _tip: int in 3:  # the tips about the suit's air and passing debris, each told once
+			claim._toast_left = 0.0
+			claim._process(0.0)
 		if not claim._hint.text.contains(claim._idle_hint()):
 			return "The line must still say how to push off: '%s'." % claim._hint.text
 		# With nothing else at the grips there is nothing for the button to use.
