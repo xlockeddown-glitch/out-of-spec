@@ -437,6 +437,13 @@ static func _before_washer(farm: Node) -> void:
 	_done(farm, UmbrellaQuest.ID)
 
 
+static func _before_hats(farm: Node) -> void:
+	_before_survey(farm)
+	_done(farm, "nine_out_of_ten")
+	farm.side_state.nine_out_of_ten = SideCase.EMPTY.merged({"stage": "chosen", "pick": "four", "by": farm.local_player_id}, true)
+	farm.zones_unlocked.append(PolarDepth.ZONE)
+
+
 static func _before_hooks(farm: Node) -> void:
 	_before_survey(farm)
 	farm.lab_xp = farm.xp_for_level(23)
@@ -694,6 +701,7 @@ func _cases() -> Array:
 		["posy_waved_at_a_cloud", _before_posy_wave, "groundfall_stage", "landed"],
 		["room_for_everyone", _before_blanket, "groundfall_stage", "landed"],
 		["eleven_hooks", _before_hooks, "vote_stage", ""],
+		["green_hats", _before_hats, "vote_stage", ""],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["six_minutes_for_the_mail", _before_silver, "quiet_stage", "alarm_set"],

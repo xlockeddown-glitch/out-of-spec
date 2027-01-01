@@ -725,6 +725,13 @@ func test_camp_quests_stay_at_camp() -> String:
 	return ""
 
 
+func test_the_green_hats_stay_at_the_polar_caps() -> String:
+	for step: String in GreenHatsQuest.new().stages():
+		if QuestGuide.place_of(GreenHatsQuest.ID, step) != "polar_pad":
+			return "Lost the hats at " + step
+	return ""
+
+
 func test_the_coat_hooks_stay_in_the_lava_tubes() -> String:
 	for step: String in ["asked", "slid", "middle", "level", "hung"]:
 		if QuestGuide.place_of(ElevenHooksQuest.ID, step) != "tunnel_pad":

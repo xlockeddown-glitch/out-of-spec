@@ -45,6 +45,7 @@ static var KEYS: Array[String] = [
 	"how_fast_is_the_river",
 	"eleven_hooks",
 	"one_button_for_everything",
+	"green_hats",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -98,6 +99,7 @@ static var RULES: Dictionary = {
 	"how_fast_is_the_river": preload("res://scripts/quest/river_speed_quest.gd"),
 	"eleven_hooks": preload("res://scripts/quest/eleven_hooks_quest.gd"),
 	"one_button_for_everything": preload("res://scripts/quest/button_quest.gd"),
+	"green_hats": preload("res://scripts/quest/green_hats_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
