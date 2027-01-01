@@ -221,7 +221,7 @@ func test_an_overdue_tool_says_where_it_is_checked() -> String:
 	return await Now.new()._farm_phone(func(_keys: Phone, _hud: FieldPhoneHUD) -> String:
 		for row: Dictionary in WhatNow.ideas(GameState, HOST):
 			if row.id.begins_with("cal/"):
-				return "" if "dome bench" in row.text and "readings" in row.why else "The idea does not say where or why: %s" % row
+				return "" if "dome bench" in row.why and "readings" in row.why else "The idea does not say where or why: %s" % row
 		return "A new farm's hygrometer is overdue, and no idea says so.")
 
 
