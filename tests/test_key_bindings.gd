@@ -408,6 +408,9 @@ func test_what_may_share_a_key() -> String:
 			return "Those two share a pad button by a rule of the pad: not a key."
 		if KeyBindings.may_share(Kind.KEY, &"rover_dig", &"rover_fill"):
 			return "Dig and fill are live together."
+		for turns: StringName in [&"setpoint_down", &"setpoint_up"]:
+			if KeyBindings.may_share(Kind.KEY, turns, &"leave_marker") or KeyBindings.may_share(Kind.KEY, turns, &"moon_tether"):
+				return "%s turns the circus winch too: it is not only for the farm." % turns
 		return "")
 
 

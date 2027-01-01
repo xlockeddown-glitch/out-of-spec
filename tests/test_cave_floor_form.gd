@@ -18,6 +18,7 @@ const FITTINGS: Dictionary[String, Array] = {
 	],
 	"circus_tank": [
 		["box", Vector3(0, 1, -0.55), Vector3(13.4, 2, 1.4)],
+		["box", Vector3(-4.9, 0.6, 0.72), Vector3(0.8, 1.2, 0.62)],
 		["box", Vector3(2, 0.7, 2), Vector3(0.45, 1.4, 0.45)],
 	],
 	"deep_lockers": [
