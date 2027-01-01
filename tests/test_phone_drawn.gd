@@ -420,3 +420,22 @@ func test_bench_games_are_whole_on_a_phone() -> String:
 				errors.append("%s is not its own size on a laptop." % file)
 			layer.free()
 		return " ".join(errors))
+
+
+## The line that says a rare result, and the row of good ones, are painted over the bench's chart.
+func test_the_bench_paints_its_result_large_enough() -> String:
+	return await phone._on_a_phone(func(_zoom: PhoneZoom) -> String:
+		var errors: Array[String] = []
+		var chart := Control.new()
+		chart.size = Vector2(760, 260)
+		phone._tree().root.add_child(chart)
+		for grade: String in [MinigameScore.RARE, "Good"]:
+			var result := BenchResult.new()
+			chart.add_child(result)
+			result.begin(chart, grade, 3)
+			await phone._frames(2)
+			if not result.is_in_group(PhoneZoom.DRAWN):
+				errors.append("%s is as small as on a larger window." % grade)
+			result.free()
+		chart.free()
+		return " ".join(errors))

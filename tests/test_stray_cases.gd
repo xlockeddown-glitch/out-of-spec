@@ -476,6 +476,9 @@ func test_many_days_and_a_clock_set_back_still_save() -> String:
 		_stand(farm, HOST)
 		var today := GameClock.get_day_index()
 		var total := 0
+		# The long jump's record is kept in the same place and has to stay.
+		var jumped := {"day": today, "jumps": {HOST: 700}, "ring": [], "bell": [], "record": {"who": HOST, "cm": 700}}
+		farm.moon_play = jumped
 		for day: int in [today, today + 1, today + 2, today + 5, today + 1, today]:
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 8.0)
 			for which: int in 2:
@@ -485,5 +488,7 @@ func test_many_days_and_a_clock_set_back_still_save() -> String:
 				var problem := farm.farm_dict_problem(farm.farm_to_dict())
 				if problem != "":
 					return "Day %d: %s" % [day, problem]
+		if farm.moon_play != jumped:
+			return "The jumps are gone: %s" % farm.moon_play
 		var row: Dictionary = farm.stray_cases.players[HOST]
 		return "" if farm.stray_cases.total == total and row.opened == total and row.day == today else "Lost count: %s" % [farm.stray_cases])

@@ -121,7 +121,7 @@ func _draw() -> void:
 	_lens.set_shader_parameter(&"edge_y", y_of(edge))
 	_strip.set_shader_parameter(&"filled", edge >= 0.0)
 	_strip.set_shader_parameter(&"edge_y", _close_y(edge) - CLOSE.position.y + STRIP_MARGIN)
-	draw_string(NotebookUI.hand_font(), CLOSE.position + Vector2(0, -12), "Close up", HORIZONTAL_ALIGNMENT_CENTER, CLOSE.size.x, 22, NotebookSticker.INK)
+	draw_string(NotebookUI.hand_font(), CLOSE.position + Vector2(0, -12), "Close up", HORIZONTAL_ALIGNMENT_CENTER, CLOSE.size.x, PhoneZoom.drawn(self, 22), NotebookSticker.INK)
 	for i: int in 72:
 		var axis := Vector2.from_angle(i * TAU / 72.0)
 		var length: float = 7.0 if i % 6 == 0 else 3.0
@@ -146,6 +146,8 @@ func _scale() -> void:
 			var start := Vector2(HUB.x + 8.0, y_of(value))
 			draw_line(start, start + Vector2(7, 0), Color(_ink(value), 0.8), 1.3, true)
 	var ticks := range(_low, _high - 10, 50)
+	var font_size: int = PhoneZoom.drawn(self, 20)
+	var grown: float = font_size / 20.0
 	ticks.append(_high)
 	for value: int in ticks:
 		var y: float = y_of(value)
@@ -155,11 +157,11 @@ func _scale() -> void:
 			draw_line(Vector2(HUB.x + 8.0, y), Vector2(HUB.x + (39.0 if long else 24.0), y), ink, 2.0)
 		if long:
 			# A contrasting keyline keeps digits legible even when the boundary crosses them.
-			var pos := Vector2(HUB.x - 48.0, y + 7.0)
+			var pos := Vector2(HUB.x + 2.0 - 50.0 * grown, y + 7.0 * grown)
 			var words: String = SP811.number(value / 1000.0, 2)
 			var outline: Color = ScopeTheme.CARD_INK if ink == Color.WHITE else Color.WHITE
-			draw_string_outline(font, pos, words, HORIZONTAL_ALIGNMENT_RIGHT, 50, 20, 5, outline)
-			draw_string(font, pos, words, HORIZONTAL_ALIGNMENT_RIGHT, 50, 20, ink)
+			draw_string_outline(font, pos, words, HORIZONTAL_ALIGNMENT_RIGHT, 50.0 * grown, font_size, 5, outline)
+			draw_string(font, pos, words, HORIZONTAL_ALIGNMENT_RIGHT, 50.0 * grown, font_size, ink)
 
 
 func _ink(value: float) -> Color:
