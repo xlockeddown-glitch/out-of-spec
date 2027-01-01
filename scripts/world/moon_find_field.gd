@@ -49,6 +49,9 @@ const TAKEN: Dictionary[String, Array] = {
 		Vector3(-0.2, 0.8, 2.8), # out of sight behind the rack
 	],
 }
+## The moon's own animal. It always rests on the same spot, and its key reaches this far.
+const ANIMALS: Dictionary[String, Vector3] = {Shuttle.PHOBOS: WaterBear.AT, Shuttle.DEIMOS: CrateCrab.AT}
+const ANIMAL_M: float = 3.8
 ## A dust bunny gives a little hop every so often, high and slow, because Deimos pulls so weakly.
 const HOP_EVERY_S: float = 5.2
 const HOP_S: float = 1.3
@@ -124,6 +127,7 @@ func _standing() -> Array[Vector3]:
 	var full: Array[Vector3] = [Vector3(_rack.position.x, _rack.position.z, RACK_REACH_M + 0.6)]
 	for ring: Vector3 in TAKEN[place]:
 		full.append(ring)
+	full.append(Vector3(ANIMALS[place].x, ANIMALS[place].z, ANIMAL_M))
 	for spot: Vector2 in FarTalks.cells(place):
 		full.append(Vector3(spot.x, spot.y, VISITOR_M))
 	for pit: Vector3 in MoonPlans.craters(place, GameState.world_seed):

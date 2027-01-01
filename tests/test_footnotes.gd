@@ -431,7 +431,8 @@ func test_sun_from_the_live_hub() -> String:
 
 ## From the unextended town at 4f3233bd. Right, away, the turned and scaled X axis (x,z), and height scale.
 ## Only the eight far rocks, the Dent pit and the loose pebbles on the landing are omitted.
-## Also omitted: the Craterlet at (3.8, -5.0) and the Pebbles at (4.091, -5.7581), under the chime stand's reserved ground (slice 753).
+## Also omitted: the Craterlet at (3.8, -5.0) and the Pebbles at (4.091, -5.7581), under the chime stand's reserved ground (slice 753),
+## and the Pebbles at (11.536, -5.2817), where the left scale of Asterisk's plank stands (slice 1196).
 const BEFORE: Dictionary[String, Array] = {
 	"Craterlet": [
 		[22.5, 13.0, -2.42, -0.0, 3.52], [-23.5, 9.0, -2.3594, -1.9798, 4.48], [-19.5, -13.5, 1.1, 1.9053, 3.2],
@@ -448,7 +449,7 @@ const BEFORE: Dictionary[String, Array] = {
 	"Pebbles": [
 		[-21.5187, -5.6354, -0.5648, 0.5459, 0.7855], [9.0322, 6.9448, -0.2927, -0.7007, 0.7594], [4.4286, -13.1921, -0.7441, -0.5081, 0.901],
 		[21.8558, 15.6578, -0.2895, -0.9557, 0.9986], [3.3337, -14.0471, -0.5021, -0.5973, 0.7803],
-		[3.9996, -11.9664, -0.6379, -0.4393, 0.7745], [0.6176, -5.3122, -0.3242, -0.896, 0.9528], [11.536, -5.2817, 0.1978, 0.6809, 0.709],
+		[3.9996, -11.9664, -0.6379, -0.4393, 0.7745], [0.6176, -5.3122, -0.3242, -0.896, 0.9528],
 		[5.9815, -22.7594, -0.5583, -0.5746, 0.8011], [-12.3697, 2.0249, -0.7408, -0.3921, 0.8382], [13.5297, 1.9265, 0.6442, -0.291, 0.7069],
 		[13.9427, 19.9765, -0.9378, -0.2467, 0.9697], [-5.9601, -0.5713, -0.8645, 0.2549, 0.9012], [-16.5196, -12.2321, 0.2782, 0.7831, 0.831],
 		[-1.5685, -22.0177, 0.1559, -0.7197, 0.7364], [-3.0854, 26.4795, 0.2818, 0.7769, 0.8264], [15.6395, 1.0987, 0.9447, -0.2018, 0.966],
