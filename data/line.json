@@ -52,7 +52,7 @@
   "kin_half": "They are half brother and half sister: one parent is the same. Keepers do pair those now and then, and write it on the card. It is your call.",
   "kin_parent": "One is the other's parent. Keepers do that now and then, and write it on the card. It is your call.",
   "name_done": "%s already carries the standard.",
-  "name_young": "%s is generation %s. The standard wants generation %s or later, because by then the line has shown that it breeds true. You haven't lost anything, so keep pairing.",
+  "name_young": "%s is generation %s. The standard wants %s or later, to show it breeds true. Nothing is lost, so keep pairing.",
   "name_unmeasured": "%s is in this line and has fewer than %s readings. A line is proven only if every card in it was measured.",
   "name_unsure": "%s reads %s, which is %s µm from the middle. Add the uncertainty and it may be past the %s µm window. More readings shrink the scatter part, but not the table and laser part.",
   "name_outside": "%s reads %s. Even at the near end of the uncertainty, that is outside the %s µm window. It's a fine spider, but it doesn't fit the standard. It stays with you, and the line goes on.",
