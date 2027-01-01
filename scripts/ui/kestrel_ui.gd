@@ -4,9 +4,9 @@ extends Control
 ## certificate, and live slings, each sold once. She also buys the pairing tank's young.
 ## A buy or sell button is pressed twice. Closes when the flare ends.
 
-const TEAL: Color = ScopeTheme.TEAL
-const AMBER: Color = ScopeTheme.AMBER
-const DIM: Color = ScopeTheme.INK_MUTED
+const TEAL: Color = PaperTheme.GOOD
+const AMBER: Color = PaperTheme.WARN
+const DIM: Color = PaperTheme.MUTED
 
 var _funds: Label
 var _rows: VBoxContainer
@@ -25,14 +25,16 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shell: FieldPanel = FieldPanel.build(self, "KESTREL", 1040.0)
-	_funds = ScopeTheme.label("", ScopeTheme.ENAMEL_TOP, FieldPanel.BODY)
+	var shell: FieldPanel = FieldPanel.build(self, "KESTREL", 1040.0, false, &"weights", PaperTheme.LILAC)
+	_funds = ScopeTheme.label("", PaperTheme.INK, FieldPanel.BODY)
 	_funds.autowrap_mode = TextServer.AUTOWRAP_OFF
 	shell.header.add_child(_funds)
 	var standards: VBoxContainer = FieldPanel.card(shell.body, 10)
+	PaperTheme.paint(standards, PaperTheme.HONEY)
 	standards.add_child(ScopeTheme.label("No certificates. Work done with one of these is not traceable until OIRM has certified it, and it is overdue from tomorrow until you send it.", DIM, FieldPanel.SMALL))
 	_rows = FieldPanel.stack(standards, 8)
 	var slings: VBoxContainer = FieldPanel.card(shell.body, 10)
+	PaperTheme.paint(slings, PaperTheme.LILAC)
 	slings.add_child(ScopeTheme.label("Live slings, no papers. Each one gets its own tank in the dome.", DIM, FieldPanel.SMALL)) # [PLACEHOLDER]
 	_spider_rows = FieldPanel.stack(slings, 8)
 	_sell_button = ScopeTheme.button("")

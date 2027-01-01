@@ -185,6 +185,10 @@ const AIRLOCK_SIGN_AT := Vector3(0.0, 2.72, -3.5)
 
 func _ready() -> void:
 	$UI/StatusPanel.add_to_group(ZoomLabel.COVER)
+	PhoneZoom.over_world(_hint_label)
+	for words: Node in $UI/StatusPanel/VBox.get_children():
+		if words is Label:
+			PhoneZoom.over_world(words as Label)
 	add_child(LabFloor.station_sign(AIRLOCK_SIGN, AIRLOCK_SIGN_AT, ScopeTheme.INK))
 	LabFloor.dress($PlanBoard/Title, LabFloor.TEAL)
 	_fit_card()

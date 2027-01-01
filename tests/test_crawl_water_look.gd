@@ -18,6 +18,9 @@ const MORE_TRIS: int = 15000
 const BOWL_SURFACES: int = 5
 ## Wet grit piles have their own cap, leaving the room budget in place.
 const SIEVE_PILE_TRIS: int = 1800
+## Somebody may be there to talk to (slice 1054): one person, with a cap of their own.
+const PERSON_SURFACES: int = 35
+const PERSON_TRIS: int = 32000
 
 
 ## Runs `check(scene, area)` in the open scene of each area; the farm is as it was after.
@@ -763,6 +766,7 @@ func test_no_place_costs_more_than_it_may() -> String:
 		var tris: int = 0
 		var bowl: int = 0
 		var sieve_piles := 0
+		var person := Vector2i.ZERO
 		for shown: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 			if shown.mesh == null:
 				continue
@@ -774,8 +778,13 @@ func test_no_place_costs_more_than_it_may() -> String:
 				if shown.mesh.get_surface_count() > 1 or shown.mesh.get_faces().size() > SIEVE_PILE_TRIS * 3:
 					return "a wet grit pile exceeds its mesh budget"
 				continue
+			if scene.chance_person != null and scene.chance_person.is_ancestor_of(shown):
+				person += Vector2i(shown.mesh.get_surface_count(), shown.mesh.get_faces().size() / 3)
+				continue
 			surfaces += shown.mesh.get_surface_count()
 			tris += shown.mesh.get_faces().size() / 3
+		if person.x > PERSON_SURFACES or person.y > PERSON_TRIS:
+			return "the person has %d surfaces and %d triangles" % [person.x, person.y]
 		if bowl > BOWL_SURFACES:
 			return "the drip bowl has %d surfaces" % bowl
 		if sieve_piles > CaveSieve.COUNT:

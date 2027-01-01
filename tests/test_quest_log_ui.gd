@@ -5,6 +5,8 @@ extends RefCounted
 ## returning.
 
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
+const FieldPanelTests: GDScript = preload("res://tests/test_field_panel.gd")
+const PaperPages: GDScript = preload("res://tests/test_paper_pages.gd")
 const PIN_PATH: String = "user://test_quest_log_ui_pin.cfg"
 const SEEN_PATH: String = "user://test_quest_log_ui_seen.cfg"
 const HOST: String = "player_1"
@@ -722,4 +724,127 @@ func test_personal_quest_is_listed_only_for_its_owner() -> String:
 
 	_close_free(ui)
 	_restore(snap)
+	return problem
+
+
+## Cards are told apart by who asks: one giver, one color and one letter, and another giver another.
+## Every word still reads, with a card pinned, one new and one done.
+func test_a_card_wears_its_givers_color_and_reads() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	var done: Dictionary = _quest("q_d", "story", "farm", [_till_step("t4", 1)])
+	_setup_clean_farm([
+		_quest("q_a", "story", "farm", [_till_step("t1", 3)]),
+		_quest("q_b", "lab", "farm", [_till_step("t2", 4)]),
+		_quest("q_c", "story", "farm", [_till_step("t3", 5)], {}, "bram"),
+		done,
+	])
+	GameState.update_quests()
+	GameState.quest_state["q_d"] = { "accepted": 0, "done": 0, "steps_done": ["t4"] }
+	QuestPin.pin("q_a")
+	var ui := QuestsUI.new()
+	_root().add_child(ui)
+	ui.open()
+	await _frame()
+	var looks: Dictionary[String, Array] = {}
+	for id: String in ["q_a", "q_b", "q_c"]:
+		var card: PanelContainer = _card_of(ui, id)
+		var who: Array[Node] = [] if card == null else card.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PaperSticker)
+		if who.size() == 1:
+			looks[id] = [(card.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color, (who[0] as PaperSticker)._letter]
+	var faint: String = FieldPanelTests.new().faint_words(ui)
+	var shown: Array = _label_texts(ui)
+	_close_free(ui)
+	_restore(snap)
+	if looks.size() != 3:
+		return "every open card needs one picture of who asks, %d of 3 have it" % looks.size()
+	if looks.q_a != looks.q_b:
+		return "two quests of one giver look different: %s and %s" % [looks.q_a, looks.q_b]
+	if looks.q_a[0] == looks.q_c[0] or looks.q_a[1] == looks.q_c[1]:
+		return "quests of two givers look the same: %s and %s" % [looks.q_a, looks.q_c]
+	if _count_containing(shown, "Title q_d") != 1:
+		return "the done quest is not listed"
+	return "" if faint == "" else "hard to read: " + faint
+
+
+func _edge(card: PanelContainer) -> StyleBoxFlat:
+	return card.get_theme_stylebox(&"panel") as StyleBoxFlat
+
+
+func _ring(card: PanelContainer) -> Panel:
+	return card.get_node(^"FocusRing") as Panel
+
+
+## The page with `count` quests of one giver, the first one pinned.
+func _long_page(count: int) -> QuestsUI:
+	var quests: Array = []
+	for i: int in count:
+		quests.append(_quest("q_%02d" % i, "story", "farm", [_till_step("t%d" % i, i + 3)]))
+	_setup_clean_farm(quests)
+	GameState.update_quests()
+	QuestPin.pin("q_00")
+	var ui := QuestsUI.new()
+	_root().add_child(ui)
+	ui.open()
+	return ui
+
+
+func test_only_the_pinned_card_has_its_edge_and_focus_still_shows_on_it() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	var ui: QuestsUI = _long_page(3)
+	await _frame()
+	var problem: String = ""
+	var pinned: PanelContainer = _card_of(ui, "q_00")
+	if _edge(pinned).border_color != QuestsUI.pin_edge:
+		problem = "the pinned card does not have the pinned edge"
+	for id: String in ["q_01", "q_02"]:
+		if _edge(_card_of(ui, id)).border_color == QuestsUI.pin_edge:
+			problem = "%s is not pinned, but has the pinned edge" % id
+	(_card_of(ui, "q_01") as Control).grab_focus()
+	if _ring(pinned).visible:
+		problem = "the pinned card shows the focus ring without the focus"
+	pinned.grab_focus()
+	var ring: Color = (_ring(pinned).get_theme_stylebox(&"panel") as StyleBoxFlat).border_color
+	var apart: float = PaperPages._contrast(ring, _edge(pinned).border_color)
+	if not _ring(pinned).visible:
+		problem = "the pinned card has the focus, but no ring"
+	elif apart < 2.5:
+		problem = "the focus ring is too close to the pinned edge: %.2f:1" % apart
+	_close_free(ui)
+	_restore(snap)
+	return problem
+
+
+func test_the_focus_ring_is_whole_all_the_way_down_and_up_a_long_list() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	var ui: QuestsUI = _long_page(14)
+	for i: int in 3:
+		await _frame()
+	var problem: String = ""
+	var cards: Array = _cards(ui)
+	var back: Array = cards.duplicate()
+	back.reverse()
+	var moved: int = 0
+	for card: PanelContainer in cards + back:
+		var was: int = ui._scroll.scroll_vertical
+		card.grab_focus()
+		await _frame()
+		await _frame()
+		moved += int(ui._scroll.scroll_vertical != was)
+		var ring: Panel = _ring(card)
+		var box := ring.get_theme_stylebox(&"panel") as StyleBoxFlat
+		var drawn: Rect2 = ring.get_global_rect().grow(box.expand_margin_top)
+		var seen: Rect2 = ui._scroll.get_global_rect()
+		if drawn.position.y < seen.position.y or drawn.end.y > seen.end.y:
+			problem = "%s: the ring spans %.0f to %.0f, the list %.0f to %.0f" % [card.get_meta(&"quest_id"), drawn.position.y, drawn.end.y, seen.position.y, seen.end.y]
+			break
+	_close_free(ui)
+	_restore(snap)
+	if problem == "" and moved < 4:
+		return "the list was too short to scroll"
 	return problem

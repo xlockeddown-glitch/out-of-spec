@@ -1,0 +1,155 @@
+{
+  "_note": "Character writing for Noor Haddad (slice 1054), one of the people met by chance underground. Age: 29. What she says about each place is in data/chance_talks.json.",
+  "id": "noor",
+  "name": "Noor Haddad",
+  "role": "Water and ice sampler",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "Her bottles are all labeled.",
+      "price_scale": 1.0,
+      "lines": [
+        "I've got two pairs of socks on, and I still can't feel my toes.",
+        "I have to fill one more bottle, and then I'm going home to sit by a heater.",
+        "I knit while I wait for the samples to settle. This hat took me three caves.",
+        "I talk to myself down here, so please say something if you come up behind me."
+      ],
+      "friend_lines": [
+        "Oh good, it's you. Stand there a minute. You're keeping the draft off.",
+        "I'm knitting you a hat. It was going to be a scarf, but I ran out of wool."
+      ]
+    },
+    "cheerful": {
+      "label": "Cheerful",
+      "icon": "+",
+      "reason": "She has finally warmed up.",
+      "price_scale": 1.0,
+      "lines": [
+        "I can feel all ten of my toes today! I counted them twice.",
+        "Every bottle came out clear this morning. That never happens."
+      ],
+      "friend_lines": [
+        "You've come on a good day. I have tea left, and it's still hot.",
+        "I knew that was you. Nobody else waves from that far away."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "cheerful",
+      "chance": 12,
+      "strength": 20,
+      "reason": "She has finally warmed up."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Kept her company in the cold."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_bottles",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about the bottles."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Saw it through in the cold."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "cheerful",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody brought her something warm."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A kind gift, packed in with the bottles."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "It was cold, but it was kind."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "Are you warm enough?",
+      "replies": {
+        "steady": "No, but thank you for asking. I've been cold since I took this job, and I like the job."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_bottles",
+      "text": "What are the bottles for?",
+      "replies": {
+        "steady": "Each one is a little water or ice from one place. Back at the lab we test what's in it, and then I rinse a great many bottles."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_hats",
+      "text": "Do you sell those hats?",
+      "replies": {
+        "steady": "I give them away. My brother has nine, and he's asked me very politely to stop."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "suncatch_squash"
+    ],
+    "disliked": [],
+    "dishes": {
+      "liked": {
+        "squash_soup": "It's hot! I'm going to hold it for a minute before I eat any. Thank you.",
+        "fish_chowder": "Hot chowder, in a cave! You've made my whole week."
+      },
+      "neutral": "Thank you! I forgot to bring lunch, so you've saved me.",
+      "disliked": {
+        "nominal_salad": "Oh, it's a cold one. No, it's lovely, really. I'll just eat it with my gloves on."
+      }
+    },
+    "replies": {
+      "liked": "It still feels warm from the dome! I'll carry it inside my vest on the way home.",
+      "neutral": "Thank you. I'll put it in with the empty bottles, so it won't get squashed.",
+      "disliked": "Thank you. I'll find somebody who likes these."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I thought about what you gave me all the way home. It was so kind of you.",
+    "gift_disliked": "I did eat it in the end. I kept my gloves on.",
+    "quest_done": "You really did it! I told everybody at the lab.",
+    "quest_declined": "No problem at all. It would have been cold work anyway.",
+    "quest_ignored": "I thought you'd forgotten, so I went home to warm up."
+  },
+  "quests": []
+}

@@ -3,6 +3,7 @@ extends Control
 
 const ACTION := &"rover_till"
 const FILL := 1.25
+const WORDS := 21
 var world: PhoneWorldView
 var floor_at: Callable  ## What the hint line and the lake caption take at the foot of the view.
 var beach_busy: Callable
@@ -27,7 +28,7 @@ func _ready() -> void:
 	_label.mouse_filter = MOUSE_FILTER_IGNORE
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_label.add_theme_font_size_override(&"font_size", 21)
+	_label.add_theme_font_size_override(&"font_size", WORDS)
 	add_child(_label)
 	for changed: Signal in [GameState.farm_loaded, CoopSession.lost, CoopWalkers.forgotten]:
 		changed.connect(cancel)
@@ -85,10 +86,12 @@ func _process(delta: float) -> void:
 	visible = words != ""
 	if visible:
 		var room := world.clear_rect().size if world != null else get_viewport_rect().size
-		size = Vector2(minf(540, room.x - 16), 84 if _held != null or _band > 0 else 50)
-		position = Vector2((room.x - size.x) * 0.5, room.y - (float(floor_at.call()) if floor_at.is_valid() else 0.0) - VerbPrompt.EDGE_PX - size.y)
+		scale = Vector2.ONE * PhoneZoom.words_scale(WORDS)
+		var bar: bool = _held != null or _band > 0
+		size = Vector2(minf(540, (room.x - 16) / scale.x), 84.0 if bar else maxf(50, PhoneZoom.key_height() / scale.y))
+		position = Vector2((room.x - size.x * scale.x) * 0.5, room.y - (float(floor_at.call()) if floor_at.is_valid() else 0.0) - VerbPrompt.EDGE_PX - size.y * scale.y)
 		_label.text = words
-		_label.size = Vector2(size.x, 46)
+		_label.size = Vector2(size.x, 46.0 if bar else size.y - 4)
 		queue_redraw()
 
 
