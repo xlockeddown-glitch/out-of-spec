@@ -372,7 +372,8 @@ func _refresh() -> void:
 	var again: String = card.get("again", "")
 	var shown: Array = [row.stage, action, choices, card.get("unit"), again]
 	var extra: Dictionary = card.get("extra", {})
-	shown.append_array([extra.keys(), card.get("picture", "")])
+	var bench: Dictionary = card.get("bench", {})
+	shown.append_array([extra.keys(), card.get("picture", ""), bench.get("id", "")])
 	_show_picture(card.get("picture", ""))
 	if card.has("pictures"):
 		shown.append(card.pictures)
@@ -440,6 +441,10 @@ func _refresh() -> void:
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
+	if not bench.is_empty():
+		HandWork.add_to(self, _actions, bench)
+	elif has_meta(HandWork.NEXT):
+		remove_meta(HandWork.NEXT)  # Only a job that follows at once takes the focus.
 	if card.has("unit"):
 		var entry := FieldPanel.side_by_side(_actions)
 		_number = LineEdit.new()
@@ -461,19 +466,25 @@ func _refresh() -> void:
 		_button(entry if _wide else pad, SideCase.words("clear"), _number.clear)
 		_button(entry if _wide else _actions, SideCase.words("answer"), _answer)
 	elif action in [&"side_step", &"side_read", &"side_answer", &"side_choose"]:
+		var side_by_side: Control = _actions
+		if not bench.is_empty():  # The picture takes the room of two rows of buttons. Four short ones stand under what they name.
+			side_by_side = GridContainer.new()
+			side_by_side.columns = 4 if choices.size() == 4 else 2
+			_actions.add_child(side_by_side)
 		for arg: Variant in choices:
 			if arg is String and arg == "later" and Structures.Lots.ROWS.has(quest):
 				_button(_actions, choices[arg], queue_free)
 				_stops.back().grab_focus()
 			else:
-				_button(_actions, choices[arg], _send.bind(action, arg))
+				_button(side_by_side, choices[arg], _send.bind(action, arg))
+				_stops.back().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for caption: String in extra:
 		_button(_actions, caption, _press_extra.bind(extra[caption]))
 	if _wide:
 		for stop: Control in _stops:
 			stop.custom_minimum_size = stop.custom_minimum_size.max(Vector2(62, 62))
 			stop.add_theme_font_size_override(&"font_size", 19)
-			if stop is Button and stop.get_parent() == _actions:
+			if stop is Button and (stop.get_parent() == _actions or stop.get_parent() is HandWork):
 				stop.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if _wide or Structures.Lots.ROWS.has(quest):
 		# A transparent center still lets a shadow tint the words underneath.

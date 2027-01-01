@@ -2,7 +2,7 @@ class_name RulerQuest
 extends SideRules
 
 const ID := "wendells_ruler"
-const STAGES: Array[String] = ["asked", "looked", "counted", "sum", "height", "kept"]
+const STAGES: Array[String] = ["asked", "looked", "worn", "counted", "sum", "height", "kept"]
 const PICKS: Array[String] = ["ten", "hang", "give"]
 const HINT := 1
 
@@ -21,6 +21,13 @@ static func shown_cm() -> float:
 
 static func height_cm() -> float:
 	return shown_cm() - excess_mm() / 10.0
+
+## How many lengths are marked on the wall. Readings 1 to 6 stand for the lengths.
+static func laid(found: int) -> int:
+	var done := 0
+	while found & (2 << done):
+		done += 1
+	return done
 
 static func line(key: String) -> String:
 	var words: String = DataManager.get_value(&"side_quests", "quests/" + ID + "/" + key)
@@ -55,7 +62,11 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			if act != "answer":
 				return no
 			var row: Dictionary = farm.side_state[ID]
-			return hint(stage, arg) if row.found & HINT and row.value == arg else ""
+			# An older save can hold a last answer that is the right one now.
+			return hint(stage, arg) if row.found & HINT and row.value == arg and not judge(farm, row, arg).right else ""
+		"worn":
+			# A friend may mark the same length a moment later.
+			return "" if act == "read" and arg >= 1 and arg <= laid(farm.side_state[ID].found) + 1 else no
 		"height": return "" if act == "choose" and arg in PICKS else no
 	return no
 
@@ -63,9 +74,17 @@ func step(_farm: Node, row: Dictionary, task: String) -> Dictionary:
 	row.stage = "asked" if task == "talk" else "looked"
 	return {"row": row, "line": line(row.stage)}
 
+func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
+	if thing == count():
+		row.stage = "counted"
+	return {"row": row, "line": marked(thing)}
+
+static func marked(done: int) -> String:
+	return line("marked").format({"done": SP811.integer(done)})
+
 static func hint(stage: String, value: float) -> String:
 	if stage == "looked":
-		return line("five" if value == tune().whole else "pieces")
+		return line("spaces")
 	if stage == "counted":
 		return line("once" if value == tune().worn_mm else "multiply")
 	var added := shown_cm() + excess_mm() / 10.0
@@ -75,8 +94,8 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	var next := ""
 	match row.stage:
 		"looked":
-			if value == count():
-				next = "counted"
+			if absf(value - tune().worn_mm) <= tune().slip_mm:
+				next = "worn"
 		"counted":
 			if absf(value - excess_mm()) <= tune().slip_mm:
 				next = "sum"
@@ -99,18 +118,23 @@ static func card(row: Dictionary) -> Dictionary:
 			page.action = &"side_step"
 			page.choices["talk"] = line("ask")
 		"asked":
-			page.lines = [line("asked"), line("marks")]
+			page.lines = [line("asked"), line("paper")]
 			page.action = &"side_step"
 			page.choices["open"] = line("compare")
 		"looked", "counted", "sum":
 			page.lines = [line(row.stage), line("question_" + row.stage)]
-			page.unit = {"looked": line("unit"), "counted": "mm", "sum": "cm"}[row.stage]
+			page.unit = {"looked": "mm", "counted": "mm", "sum": "cm"}[row.stage]
 			page.cost = true
 			if row.found & HINT:
 				if row.stage == "looked":
 					page.lines.pop_front()  # Leave the picture, question and hint together.
 				page.explanation = hint(row.stage, row.value)
 				page.lines.append(page.explanation)
+		"worn":
+			var done := laid(row.found)
+			page.lines = [line("lay"), line("worn") if done == 0 else marked(done)]
+			page.bench = {"id": "lay%d" % done, "kind": "press", "key": line("lay_key"), "off_key": line("lay_off"), "read": done + 1,
+				"low": line("low"), "high": line("high"), "art": HandPictures.wall.bind(done)}.merged(tune().lay)
 		"height":
 			page.lines = [line("height"), line("older"), line("keep")]
 			for pick: String in PICKS:

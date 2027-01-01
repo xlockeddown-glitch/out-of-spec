@@ -38,8 +38,8 @@ func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[Q.ID]
 	visible = row.stage != ""
 	if visible:
-		var tight: bool = row.stage == "tight"
-		_mount.mesh = RoundKit.made("swing_rock_" + str(tight), _rock.bind(tight))
+		var straight := Q.straight(GameState)
+		_mount.mesh = RoundKit.made("swing_rock_%d" % straight, _rock.bind(straight))
 		seat.mesh = RoundKit.made("swing_seat_" + row.pick, _seat.bind(row.pick))
 
 func push() -> void:
@@ -52,7 +52,7 @@ func push() -> void:
 		_motion.tween_property(seat, "rotation:x", angle, quarter * 2).set_ease(Tween.EASE_IN_OUT)
 	_motion.tween_property(seat, "rotation:x", 0.0, quarter).set_ease(Tween.EASE_IN_OUT)
 
-static func _rock(k: RoundKit, tight: bool) -> void:
+static func _rock(k: RoundKit, straight: int) -> void:
 	for side: int in [-1, 1]:
 		for i: int in 4:
 			var at := Vector3(side * (1.3 - i * 0.08), 0.4 + i * 0.8, -0.96)
@@ -64,6 +64,7 @@ static func _rock(k: RoundKit, tight: bool) -> void:
 		k.box(Vector3(1.22, 0.66, 0.17), INK, Vector3(side * 0.8, 3.18, 0.17), Vector3.ZERO, 0.07, 0.06)
 		k.ring(0.17, 0.055, BRASS, AXLE + Vector3(side * 0.8, -0.02, 0), Vector3(0, 0, 90))
 		for x: float in [0.52, 1.08]:
+			var tight := straight & 1 << [-1.08, -0.52, 0.52, 1.08].find(side * x)
 			var p := Vector3(side * x, 3.2, 0.25)
 			k.can(0.26, 0.26, 0.055, BLUE, p, FACE)
 			k.can(0.204, 0.204, 0.11, BRASS, p + Vector3.BACK * 0.05, FACE, 6)
