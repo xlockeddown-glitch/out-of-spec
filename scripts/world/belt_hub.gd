@@ -81,8 +81,6 @@ const SIGN_BENCH: String = "BALANCE AND SCALE"
 var table_click: Clickable
 ## The day's small finds around here, and the rack for them: dusty lumps, or ice bubbles at Frostline.
 var drift: DriftField
-## Somebody to talk to on some days (slice 1054).
-var chance_person: ChancePerson
 var cat: StationCat
 var camp_click: Clickable
 var dock_click: Clickable
@@ -556,8 +554,6 @@ func _nearby_pick() -> Clickable:
 	var pick: Clickable = cat.pick() if cat != null else null
 	if pick == null:
 		pick = super()
-	if pick == null and chance_person != null:
-		pick = chance_person.pick()
 	return pick if pick != null or drift == null else drift.pick()
 
 

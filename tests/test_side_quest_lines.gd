@@ -38,6 +38,7 @@ const ALSO: Dictionary[String, String] = {
 	"gus_learns_to_wait": "circus_tank_room gus_watch cut_watch",
 	"fifteen_swings": "circus_tank_room lantern_watch rope_cut_watch",
 	"opening_night": "circus_opening plank_watch catch_watch",
+	"how_many_beetles": "tryout_corner_props brush_beetles quest/tryout_corner",
 	"how_fast_is_the_river": "river_boat ui/river_hud ui/river_page ui/river_section",
 }
 
@@ -103,6 +104,9 @@ const BUILT: Dictionary[String, Array] = {
 		["sign_%s", "_sign", ["three", "two", "line"]], ["job_%s", "job", ["three", "two", "line"]],
 		["why_pick_%d", "card", [0, 1, 2]], ["wave_%d", "_comment", [1, 2, 3, 4]]],
 	"opening_night": [["asked_wrong_%d", "_hint", [1, 2, 3]], ["bar_wrong_%d", "_hint", [1, 2, 3]], ["right_%s", "judge", ["asked", "bar"]]],
+	"how_many_beetles": [["mark_wrong_%d", "judge", [1, 2]], ["mark_pick_%d", "card", [0, 1, 2]], ["%s", "card", ["sweep", "plazas", "rest"]],
+		["end_%s", "choose", ["sweep", "plazas", "rest"]], ["full_%s", "_catch", ["first", "second"]],
+		["%s", "hint", ["wrong_met", "wrong_sum", "wrong_one_dot", "wrong_three_dots", "wrong_twice", "wrong_part"]]],
 	"how_fast_is_the_river": [["sums_way_%s", "_way", ["down", "up"]], ["right_%s", "judge", ["sums", "why"]], ["why_pick_%d", "card", [0, 1, 2]],
 		["%s", "_hint", ["sums_wrong_1", "sums_wrong_2", "why_wrong_1", "why_wrong_2"]], ["take_%s", "wanted", ["boat", "watch"]], ["ready_%s", "_job", ["down", "up"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],

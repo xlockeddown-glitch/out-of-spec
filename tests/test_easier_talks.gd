@@ -127,10 +127,13 @@ func test_all_actions_and_first_page() -> String:
 				_errors.append(id + " crowded first page")
 			if (id in ["bram", "lin"] and seen.slice(0, 2) != ["Accept", "Not now"]) or not expected.all(seen.has):
 				_errors.append("%s missing first-page step %s on %s" % [id, expected, seen])
-			for choice: Dictionary in NpcMoods.available_choices(GameState, id, who).slice(0, 2):
+			# The answers to a chance talk never stand between other questions: small talk waits.
+			var answers: Array = ChanceTalk.topic(GameState, id, who).get("say", []) if ChanceTalk.covers(GameState, id, who) else []
+			expected.append_array(answers)
+			if seen.slice(0, answers.size()) != answers:
+				_errors.append("%s does not start with the answers %s: %s" % [id, answers, seen])
+			for choice: Dictionary in NpcMoods.available_choices(GameState, id, who).slice(0, 2 if answers.is_empty() else 0):
 				expected.append(choice.text)
-			if id in ChanceTalk.PEOPLE:
-				expected.append_array(ChanceTalk.topic(GameState, id, who).get("say", []))
 			expected.append(Talk.GIFT)
 			if ShowAndTell.available(GameState, id, who):
 				expected.append(Talk.SHOW)

@@ -140,6 +140,27 @@
         "ringlight": "It reminds me of the view on the long run. Thank you. I'll look after it."
       },
       "neutral": "For me? Thank you. I'll send a picture of it to my daughter."
+    },
+    "winifred": {
+      "liked": {
+        "ruby": "It matches my coat! I'll have it put on a pin, and my sister can be jealous of it.",
+        "cats_eye": "It's got a bright line down the middle, like a landing strip. I'll keep it by the controls."
+      },
+      "neutral": "Goodness, that's pretty. I'm more used to delivering these than getting one. Thank you, dear."
+    },
+    "alf": {
+      "liked": {
+        "emerald": "It's as green as the button for the ground floor! I pressed that one more than any other. Thank you.",
+        "dustrose": "It's the same pink as the sky in the evening down on Mars. I'll send it to my daughter."
+      },
+      "neutral": "Well, look at that. I'll carry it with me, and then it'll have been around a moon, too."
+    },
+    "imogen": {
+      "liked": {
+        "opal": "It's every color at once! I'm going to be looking at this all night. Thank you!",
+        "alexandrite": "It was green a second ago, and now it's red. That's cheating, and I love it."
+      },
+      "neutral": "Oh, that's a lovely color. I'm going to try to mix it. I'll get close, I think."
     }
   }
 }
