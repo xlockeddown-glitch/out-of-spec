@@ -100,6 +100,8 @@ func _ready() -> void:
 func settle(size: Vector3) -> void:
 	super(size)
 	sign = make_sign(2.2)
+	# Between the bear and its lamp: right above the bear it covers the tunnel's sign with the largest text.
+	sign.position -= ACROSS * 0.9
 	lamp_click = make_click(Vector3(0, 0.95, 0), Vector3(3.2, 1.9, 3.2), words().on)
 	lamp_click.name = "LampClick"
 	lamp_click.clicked.connect(switch)
