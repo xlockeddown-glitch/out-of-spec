@@ -229,8 +229,8 @@ func test_the_ship_and_crew_stand_on_the_kept_ground() -> String:
 	var problem: String = ""
 	var foot: Rect2 = QuillShip.footprint()
 	var bodies: Array[Node] = site.find_children("*", "StaticBody3D", true, false)
-	if bodies.size() != 1 + SecondCase.CREW.size():
-		problem = "The ship and the three are solid, got %d bodies." % bodies.size()
+	if bodies.size() != 2 + SecondCase.CREW.size():
+		problem = "The ship, the breakfast table and the three are solid, got %d bodies." % bodies.size()
 	for body: Node in bodies:
 		var size: Vector3 = ((body.get_child(0) as CollisionShape3D).shape as BoxShape3D).size
 		var piece := body.get_parent() as Node3D

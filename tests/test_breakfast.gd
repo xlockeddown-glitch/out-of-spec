@@ -27,35 +27,54 @@ func test_log_and_rate_come_from_the_same_two_counts() -> String:
 		return "The signals should be one sol apart."
 	if BreakfastCase.shortfall() != 2375.0 or BreakfastCase.gain() != 12.0:
 		return "The setting and the gain should have separate differences."
-	for part: String in ["2375 s", "39 min 35 s", "12 s", "135 parts per million"]:
+	for part: String in ["39 min 35 s", "12 s"]:
 		if not BreakfastCase.verdict().contains(part):
-			return "Missing from the working: " + part
-	for day: float in [2370.0, 2375.0, 2380.0]:
-		for rate: float in [11.5, 12.0, 12.5]:
-			if BreakfastCase.hint(day, rate) != "":
-				return "An answer on the boundary must count."
-	for pair: Array in [[2369.9, 12.0], [2380.1, 12.0], [2375.0, 11.4], [2375.0, 12.6]]:
-		if BreakfastCase.hint(pair[0], pair[1]) == "":
-			return "Outside tolerance: %s" % [pair]
+			return "Missing from the verdict: " + part
+	# Each screw counts as right just where the spare's count meets the relay's.
+	for row: Array in [["day", 2375.0], ["rate", 12.0]]:
+		var job := BreakfastCase.job(row[0])
+		if (job.from + job.to) / 2.0 != row[1] or job.from <= 0.0 or job.to >= job.top:
+			return "The %s stops in the wrong place: %s" % [row[0], job]
 	return ""
 
 
-func test_mistakes_use_the_players_numbers_and_cost_one_hour_per_pair() -> String:
+func test_the_small_fault_costs_an_hour_and_other_numbers_cost_nothing() -> String:
 	return _stars._with_farm(func(farm: Node, walkers: Node) -> String:
 		_at_log(farm, walkers)
-		for row: Array in [[2387.0, 0.0, "mixed", "2387"], [0.0, 2387.0, "mixed", "2387"],
-				[12.1, 2376.0, "swapped", ["12.1", "2376"]], [-2375.0, 12.0, "negative", SP811.number(-2375, 0)],
-				[2375.0, -12.0, "negative", SP811.number(-12, 0)], [98.0, 35.0, "miss_short", "98"],
-				[2375.0, 11.4, "miss_gain", "11.4"]]:
-			var before := GameClock.elapsed_days
-			var reply: Dictionary = farm.breakfast_answer(row[0], row[1])
-			if not reply.ok or reply.line != BreakfastCase.line(row[2]) % row[3] or farm.breakfast_stage != "read_two":
-				return "Wrong hint or stage for %s: %s" % [row, reply]
-			if not is_equal_approx((GameClock.elapsed_days - before) * GameClock.HOURS_PER_DAY, 1.0):
-				return "Each pair should cost exactly one hour."
-		farm.breakfast_answer(2370.0, 12.5)
-		return "" if farm.breakfast_stage == "solved" else "Still stuck after the right pair."
+		var before := GameClock.elapsed_days
+		for odd: Array in [[2387.0, 0.0], [-2375.0, 12.0], [2375.0, 11.4], [98.0, 35.0]]:
+			if farm.breakfast_answer(odd[0], odd[1]) != {"ok": false, "line": BreakfastCase.line("invalid")}:
+				return "Only the page's two answers count: %s" % [odd]
+		if GameClock.elapsed_days != before:
+			return "A refused answer took time."
+		var reply: Dictionary = farm.callv("breakfast_answer", BreakfastCase.pair("rate"))
+		if not reply.ok or reply.line != BreakfastCase.line("wrong") % ["12", "6"] or farm.breakfast_stage != "read_two":
+			return "Wrong reply to the small fault: %s" % [reply]
+		if not is_equal_approx((GameClock.elapsed_days - before) * GameClock.HOURS_PER_DAY, 1.0):
+			return "A wrong answer takes one hour."
+		farm.callv("breakfast_answer", BreakfastCase.pair("day"))
+		return "" if farm.breakfast_stage == "solved" else "Still stuck after the right answer."
 	, false)
+
+
+## The table is out from the next morning on, for everybody, and nobody is shut in by it.
+func test_the_crew_eats_outside_in_the_morning() -> String:
+	return await preload("res://tests/test_planboard_kestrel_ui.gd").new()._with_state(func() -> String:
+		var farm := GameState
+		offer(farm)
+		farm.second_state.done = true
+		var ship := QuillShip.build()
+		(Engine.get_main_loop() as SceneTree).root.add_child(ship)
+		var body := ship._table.get_node("Solid") as StaticBody3D
+		var why := ""
+		for row: Array in [[-1, 8, 7.0, false], [7, 7, 7.0, false], [7, 8, 6.0, true], [7, 8, 9.9, true], [7, 8, 10.0, false], [7, 30, 7.0, true]]:
+			farm.quest_state[ID].done = row[0]
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(row[1], row[2])
+			ship._process(0.0)
+			if BreakfastCase.served(farm) != row[3] or ship._table.visible != row[3] or (body in ship._waiting) != row[3]:
+				why += "Wrong table at %s." % [row]
+		ship.free()
+		return why)
 
 
 func test_refused_commands_cost_nothing() -> String:
@@ -84,7 +103,7 @@ func test_refused_commands_cost_nothing() -> String:
 		GameClock.morning_waits = true
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(8, 5.5)
 		before = GameClock.elapsed_days
-		if farm.breakfast_answer(1, 2).ok or GameClock.elapsed_days != before or farm.breakfast_stage != "read_two":
+		if farm.breakfast_answer(12, 2375).ok or GameClock.elapsed_days != before or farm.breakfast_stage != "read_two":
 			return "A waiting morning should refuse the hour at no cost."
 		if not farm.breakfast_answer(2375, 12).ok or GameClock.elapsed_days != before:
 			return "A correct answer takes no time."

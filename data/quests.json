@@ -2263,13 +2263,13 @@
       "steps": [
         { "id": "offered", "text": "Ask Captain Quill about breakfast at the ship.",
           "check": "state_is", "state": "breakfast_stage", "is": ["offered", "read_one", "read_two", "solved", "told"] },
-        { "id": "read_one", "text": "With Pim at the ship, read the spare at the first relay signal.",
+        { "id": "read_one", "text": "With Pim at the ship, catch the first relay signal.",
           "check": "state_is", "state": "breakfast_stage", "is": ["read_one", "read_two", "solved", "told"] },
-        { "id": "read_two", "text": "Read the next morning signal in Pim's log.",
+        { "id": "read_two", "text": "With Pim at the ship, catch the next morning's signal.",
           "check": "state_is", "state": "breakfast_stage", "is": ["read_two", "solved", "told"] },
-        { "id": "solved", "text": "With Pim, work out how far the day setting falls short and how much the clock gains.",
+        { "id": "solved", "text": "With Pim at the ship, set the spare to the relay and say what moved breakfast.",
           "check": "state_is", "state": "breakfast_stage", "is": ["solved", "told"] },
-        { "id": "told", "text": "Tell Captain Quill how to set the spare.",
+        { "id": "told", "text": "Tell Captain Quill at the ship that the spare is right.",
           "check": "state_is", "state": "breakfast_stage", "is": ["told"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/breakfast_at_sunset_done" }

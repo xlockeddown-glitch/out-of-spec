@@ -921,6 +921,8 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 	if npc_id == SecondCase.NPC and BreakfastCase.open(GameState) and GameState.breakfast_stage in ["", "solved"]:
 		var topic := BreakfastCase.line("talk" if GameState.breakfast_stage == "" else "tell")
 		_add_action(topic, _ask_breakfast.bind(GameState.breakfast_stage))
+	if npc_id == SecondCase.NPC and BreakfastCase.served(GameState):
+		_add_action(BreakfastCase.line("sit"), BreakfastCase.sit_down)
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "q7":
 		_add_action(PuckerCase.line("opening_scene/replay"), _replay_opening)
 	if npc_id == PuckerCase.NPC and PuckerCase.bench_open(GameState):

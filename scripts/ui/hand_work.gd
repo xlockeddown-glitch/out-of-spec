@@ -30,7 +30,8 @@ class Bench extends Control:
 var job: Dictionary
 var value := 0.0
 var kept := 0.0
-var page: SideCardUI
+## A SideCardUI, or another page with the same few parts (BreakfastUI).
+var page: Node
 var key: Button
 var bench := Bench.new()
 var _spent := 0.0
@@ -45,7 +46,7 @@ static func off() -> bool:
 	return MinigameSettings.mode() == MinigameSettings.Mode.OFF
 
 
-static func add_to(card_page: SideCardUI, parent: Control, bench_job: Dictionary) -> HandWork:
+static func add_to(card_page: Node, parent: Control, bench_job: Dictionary) -> HandWork:
 	var work := HandWork.new()
 	work.page = card_page
 	work.job = bench_job
