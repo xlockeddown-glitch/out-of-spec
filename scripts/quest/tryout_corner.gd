@@ -16,6 +16,7 @@ const LAG_M: float = 0.8
 const PICTURES: Dictionary[String, String] = {
 	BeetleQuest.ID: "res://scripts/ui/beetle_section.gd",
 	UmbrellaQuest.ID: "res://scripts/ui/umbrella_section.gd",
+	WasherQuest.ID: "res://scripts/ui/washer_section.gd",
 }
 
 
@@ -39,6 +40,8 @@ static func page_for(farm: Node) -> String:
 		return BeetleQuest.ID
 	if UmbrellaQuest.offered(farm):
 		return UmbrellaQuest.ID
+	if WasherQuest.offered(farm) and WasherQuest.row_of(farm).stage == "":
+		return WasherQuest.ID
 	return ""
 
 
@@ -46,10 +49,14 @@ static func card(quest: String) -> Callable:
 	match quest:
 		UmbrellaQuest.ID:
 			return UmbrellaQuest.card
+		WasherQuest.ID:
+			return WasherQuest.card
 	return BeetleQuest.card
 
 
 ## What she says when there is nothing to do with her.
 static func small_talk(farm: Node) -> String:
+	if WasherQuest.offered(farm):
+		return WasherQuest.line("wait_talk")
 	return NpcMoods.daily_line(farm.world_seed, GameClock.get_day_index(), NETTIE, "corner",
 		DataManager.get_value(&"side_quests", "nettie_talk"))

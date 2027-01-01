@@ -40,6 +40,7 @@ const ALSO: Dictionary[String, String] = {
 	"opening_night": "circus_opening plank_watch catch_watch",
 	"how_many_beetles": "tryout_corner_props brush_beetles quest/tryout_corner",
 	"the_flapping_umbrellas": "square_umbrellas ui/umbrella_section",
+	"four_times_the_boot_washer": "boot_washer ui/washer_section quest/tryout_corner",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -109,6 +110,9 @@ const BUILT: Dictionary[String, Array] = {
 		["%s", "hint", ["wrong_met", "wrong_sum", "wrong_one_dot", "wrong_three_dots", "wrong_twice", "wrong_part"]]],
 	"the_flapping_umbrellas": [["verb_%s", "target", ["strip", "fit"]], ["marks_%s", "said_of", ["right", "never", "early", "flaps", "stuck", "late"]], ["%s", "card", ["square", "market", "lamps"]],
 		["end_%s", "choose", ["square", "market", "lamps"]], ["%s", "hint", ["wrong_high", "wrong_low", "wrong_half", "wrong_middle", "wrong_sum"]]],
+	"four_times_the_boot_washer": [["verb_%s", "target", ["plug", "fill"]], ["question_%s", "card", ["soap", "water"]], ["unit_%s", "card", ["soap", "water"]], ["%s_right", "judge", ["tiles", "soap", "water"]],
+		["%s_other", "hint", ["soap", "water"]], ["%s", "card", ["boots", "wheels", "foam"]], ["end_%s", "choose", ["boots", "wheels", "foam"]],
+		["%s", "hint", ["soap_four", "soap_tiles", "soap_roz", "soap_boxes", "soap_six", "water_four", "water_roz", "water_boxes", "water_tiles"]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

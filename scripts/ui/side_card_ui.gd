@@ -214,6 +214,8 @@ func _ready() -> void:
 		column.add_child(preload("res://scripts/ui/drop_section.gd").new())
 	if TryoutCorner.PICTURES.has(quest):
 		_drawn = load(TryoutCorner.PICTURES[quest]).new()
+		if &"page" in _drawn:
+			_drawn.page = self
 		column.add_child(_drawn)
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
 	_actions = FieldPanel.stack(column, 8)

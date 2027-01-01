@@ -32,6 +32,7 @@ const CRATE_TURN: float = 100.0
 var nettie: NpcFigure
 var beetles: BrushBeetles
 var umbrellas: SquareUmbrellas
+var washer: BootWasher
 var _stand: Node3D
 var _bench: Node3D
 var _crate: Node3D
@@ -85,6 +86,8 @@ func _ready() -> void:
 	add_child(beetles)
 	umbrellas = SquareUmbrellas.new()
 	add_child(umbrellas)
+	washer = BootWasher.new()
+	add_child(washer)
 	GameState.npc_moods_changed.connect(_mood)
 	GameState.side_changed.connect(refresh)
 	GameState.quests_changed.connect(refresh)
@@ -162,7 +165,7 @@ func target() -> Dictionary:
 	# Each later invention has its own thing to use, and the nearest of them and Nettie gets the key.
 	var out := {}
 	var near: float = INF
-	for thing: Node in [umbrellas]:
+	for thing: Node in [umbrellas, washer]:
 		var found: Dictionary = thing.target()
 		if not found.is_empty() and foot.distance_to(Vector2(found.at.x, found.at.z)) < near:
 			out = found
@@ -177,6 +180,8 @@ func target() -> Dictionary:
 func use(aimed: Dictionary, parent: Node) -> String:
 	if aimed.has("meter"):
 		return await umbrellas.use(aimed)
+	if aimed.has("washer"):
+		return await washer.use(aimed, parent)
 	if aimed.tryout < 0:
 		var quest: String = TryoutCorner.page_for(GameState)
 		if quest == "":

@@ -3094,6 +3094,29 @@
           "check": "side_stage", "quest": "the_flapping_umbrellas", "is": ["chosen"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "I had soup under your umbrella today. It opened once, and it stayed open until I was done. Tibby wants to frame the paper strip."}
+    },
+    {
+      "id": "four_times_the_boot_washer", "kind": "story", "giver": "nettie", "title": "Four Times the Boot Washer", "scope": "farm",
+      "side": true, "gates": {"quest_done": "the_flapping_umbrellas"},
+      "offer": {"when": "always"},
+      "offer_line": "It's Nettie Larkspur. There's foam in the Works Yard, and there's more of it every hour. Could you come to my corner first?",
+      "steps": [
+        {"id": "plug", "text": "Ask Nettie at Station Square about the foam.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["plug", "tiles", "soap", "water", "fill", "home", "chosen"]},
+        {"id": "tiles", "text": "Pull the drain plug of the boot washer at the Works Yard.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["tiles", "soap", "water", "fill", "home", "chosen"]},
+        {"id": "soap", "text": "Cover one side of the big washer with sides of the little one.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["soap", "water", "fill", "home", "chosen"]},
+        {"id": "water", "text": "Work out how much soap the big washer needs.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["water", "fill", "home", "chosen"]},
+        {"id": "fill", "text": "Work out how much water the big washer needs.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["fill", "home", "chosen"]},
+        {"id": "home", "text": "Fill the boot washer again.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["home", "chosen"]},
+        {"id": "chosen", "text": "Choose what the boot washer is used for.",
+          "check": "side_stage", "quest": "four_times_the_boot_washer", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "My boots have never been this clean. Roz asked me to check her next plan before she builds it. I said yes before she could change her mind."}
     }
   ],
   "keepsakes": [
