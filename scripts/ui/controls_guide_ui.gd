@@ -207,7 +207,7 @@ func _offer_sheets(delta: float) -> void:
 		return
 	if welcome:
 		# The farm is already busy when a guest comes: wait until they let go of everything.
-		_calm_s = 0.0 if Input.is_anything_pressed() else _calm_s + delta
+		_calm_s = 0.0 if Pads.is_anything_down() else _calm_s + delta
 		if _calm_s >= GuestWelcome.CALM_S:
 			_calm_s = 0.0
 			GuestWelcome.welcome(self)
