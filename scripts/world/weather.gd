@@ -8,6 +8,8 @@ const DUST_SEASON: StringName = &"summer" # [PLACEHOLDER]
 const DUST_SEASON_PERMILLE: int = 350 # [PLACEHOLDER]
 ## Storm chance per day in other seasons, out of 1000 (overall ~1 day in 8) [PLACEHOLDER].
 const OTHER_SEASON_PERMILLE: int = 50 # [PLACEHOLDER]
+## A new farm's first days have no storm: the player has not met the link or the dust yet [PLACEHOLDER].
+const CALM_DAYS: int = 3 # [PLACEHOLDER]
 ## Deterministic salt (same one EnvScatter used for its stand-in).
 const SALT_STORM: int = 201
 
@@ -24,9 +26,9 @@ static func storm_chance_permille(day: int) -> int:
 	return OTHER_SEASON_PERMILLE
 
 
-## True when a dust storm blows on 1-based `day` for `world_seed`; false before day 1.
+## True when a dust storm blows on 1-based `day` for `world_seed`; never in a farm's first days.
 static func storm_on(world_seed: int, day: int) -> bool:
-	if day < 1:
+	if day <= CALM_DAYS:
 		return false
 	return (SurfaceScatter.cell_hash(world_seed, day, 0, SALT_STORM) % 1000) < storm_chance_permille(day)
 

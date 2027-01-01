@@ -132,11 +132,17 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 					PracticeSlab.count(chart.total, "hole"), mini(15, chart.total), PracticeSlab.count(chart.full, "day")], ""))
 			var record: Dictionary = FalseWeight.row(farm.false_weights, player)
 			var summary: String = "%s %s put right, %s neat, %d of 12 lines." % [SP811.integer(record.count), "set" if record.count == 1 else "sets", SP811.integer(record.neat), mini(12, record.count)]
+			var belt: Array[Dictionary] = []
+			var grabbed := DriftFinds.found(farm, Shuttle.BELT, player)
+			for kind: String in DriftFinds.kinds(Shuttle.BELT):
+				var find := DriftFinds.spec(kind)
+				belt.append(_row(DriftFinds.SOURCE + kind, kind in grabbed, find.name, find.line, DriftFinds.word("book_hint")))
+			belt.append(_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day." if FalseWeight.daily(farm, player) == 2 else "The belt outpost. Three sets a day."))
 			return [_section("CREW LOGS", FARMS, _logs(farm)), _section("OLD STANDARDS", FARMS, _old_standards(farm)),
 				_section("THINGS FOR THE HOUSE", FARMS, _decor(farm)), _section("SHOPPING LISTS", FARMS, _lists(farm)),
 				_section("ODD SOCKS", FARMS, _socks(farm)), _section("KITES", YOURS, _kites(farm, player)),
 				_section("STAR PICTURES", YOURS, _stars(farm, player)), _section("TOWN LIGHTS", FARMS, _lamps(farm.lamp_strings, player)), _section("CROCKERY", FARMS, _crockery(farm)), _shapes(farm), _snow(farm, player), _section("ON FOOT", YOURS, foot), _section("LOST PROPERTY", YOURS, _cases(farm, player)),
-				_section("BELT OUTPOST", YOURS, [_row("false_weight", record.count > 0, "Brass weights", summary, "The belt outpost. Two sets a day." if FalseWeight.daily(farm, player) == 2 else "The belt outpost. Three sets a day.")]),
+				_section("BELT OUTPOST", YOURS, belt),
 				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player)),
 				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")]),
 				_section("BOTTLE POST", YOURS, [bottles]), _section("SAND CASTLES", YOURS, _castles(farm, player))]

@@ -206,6 +206,8 @@ func test_a_scene_change_does_not_replay_quest_or_job_notices() -> String:
 			return "%s must replay through phone_replay_lines." % path
 		if source.contains("phone_message.connect(_hud.push_log)") or not source.contains("GameState.phone_mark_shown()"):
 			return "%s must mark a live line shown." % path
+		if not source.contains("phone_line_waits.connect(_log_phone_line"):
+			return "%s must list a line that rings later." % path
 	return ""
 
 
@@ -341,6 +343,14 @@ const THANKS_BEFORE_960: Array[String] = [
 	"ODILE: Half's in, and the lake's gone turquoise. The Commodore is pretending not to look.",
 	"ODILE: Fan's off and the water's back over the rock. The drum can eat like a normal drum again.",
 	"ODILE: There's a lifeguard chair for the dome. Mind the ceiling.",
+	"LIN: Entry received. In spec. It is the best line on the page.",
+	"LIN: Traceable. Every link. I read the whole chain and enjoyed it more than I should admit.",
+	"KESTREL: Reading is in. It holds. My name is still off it.",
+	"KESTREL: Soil probe row is traceable. I can stand next to a number like that.",
+	"KESTREL: Two digs. I asked for two. You would be surprised how rare that is.",
+	"KESTREL: Rover repaired. Good. That is one less person on foot.",
+	"BRAM: 400 meters. Two boots. Nothing for my parts tray. Grand.",
+	"BRAM: Suit patched. A seam that stays shut is a rare thing out here.",
 ]
 
 
@@ -374,9 +384,15 @@ const THANKS_BEFORE_1046: Array[String] = [
 ]
 
 
+## The thanks that slice 1071 made plainer.
+const THANKS_BEFORE_1071: Array[String] = [
+	"MASA: Orientation filed. The lease still calls your rover 'self-orienting equipment'. - Desk 4, MASA",
+]
+
+
 func test_an_old_farm_does_not_replay_thanks_in_their_older_words() -> String:
 	for signed: bool in [false, true]:
-		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953 + THANKS_BEFORE_954 + THANKS_BEFORE_960 + THANKS_BEFORE_1043 + THANKS_BEFORE_1046:
+		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953 + THANKS_BEFORE_954 + THANKS_BEFORE_960 + THANKS_BEFORE_1043 + THANKS_BEFORE_1046 + THANKS_BEFORE_1071:
 			var gs: GameStateScript = GameStateScript.new()
 			for said: String in ["SYS: one", TransferCase.hers(PlayerText.clean(line)) if signed else PlayerText.clean(line), "OIRM: two"]:
 				gs.post_phone(said)

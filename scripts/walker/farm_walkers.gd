@@ -22,8 +22,8 @@ var rover_for_id: Callable
 ## Returns Array[RoverController] of other players' farm rovers on this farm.
 var other_rovers: Callable
 
-## How the rover-distance caption starts (slice 349 drops it while an errand line shows a distance).
-const AWAY_PREFIX: String = "On foot. The rover is"
+## How the rover-distance caption starts (slice 349 drops it during the errand; slice 1071 says it only from far off).
+const AWAY_PREFIX: String = "The rover is"
 ## A driver's name over the middle of their rover, clear of its mast and under a signal
 ## (PingMarkers.ROVER_M) [PLACEHOLDER].
 const DRIVER_TAG_M: float = 2.7
@@ -506,4 +506,7 @@ func hint() -> String:
 	if rover.away_text() != "":
 		return ""
 	var far_m: float = _own.global_position.distance_to(rover.global_position)
+	# Nearer than this it is no news. `rover_far_m` is a [PLACEHOLDER].
+	if far_m < DataManager.get_number(QuestGuide.TABLE, "rover_far_m", 0.0):
+		return ""
 	return "%s %d m away." % [AWAY_PREFIX, ceili(far_m)]

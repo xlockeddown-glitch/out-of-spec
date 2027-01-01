@@ -79,6 +79,9 @@ func test_decor_data_is_complete_and_every_existing_id_resolves() -> String:
 	if House.piece(Forage.FRIDGE).get("price") != 0 or gs.buy_decor(Forage.FRIDGE, ME) == "":
 		problems.append("The fridge door must only come from the papers.")
 	producers[Forage.FRIDGE] = "quest"
+	# The bench at the top of the brick tower.
+	for spot: String in TowerTop.PIECES:
+		producers[TowerTop.piece(spot)] = "craft"
 	gs.credits = 20000
 	for piece: Dictionary in House.pieces():
 		var id: String = piece["id"]

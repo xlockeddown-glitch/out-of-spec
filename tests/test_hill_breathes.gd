@@ -77,7 +77,7 @@ func _play_it(farm: Node, walkers: Node, ending: String) -> String:
 		["barometer", farm.side_read.bind(ID, 7, who), "found", "589 Pa"],
 		["room", farm.side_read.bind(ID, 5, who), "found", "The gap is 0.080 m². The wind is 5.0 m/s, all afternoon."],
 		["room", farm.side_answer.bind(ID, 144000.0, who), "measured", "That's 600 m³ for each of Evenkeel's 240 people."],
-		["dov", farm.side_step.bind(ID, "talk", who), "told", "I'll take the twenty off and still cry."],
+		["dov", farm.side_step.bind(ID, "talk", who), "told", "I could take the twenty off and I'd still cry."],
 	]
 	for deed: Array in deeds:
 		if QuestEngine.is_done(farm, ID):
@@ -163,7 +163,7 @@ func test_readings_in_every_order_and_both_ends() -> String:
 
 func test_every_slip_has_its_hint_and_costs_an_hour() -> String:
 	var slips: Dictionary = {
-		"That's one breath. How big are the lungs?": [6900, 7200, 7500],
+		"That's only the air that came out. How much room is there behind the wall?": [6900, 7200, 7500],
 		"31 is pascals, not percent. How big a part of 620 is it?": [22000, 23226, 24500, 220, 232, 245],
 		"That's right, but write out every zero.": [124, 144, 164],
 		"How much air came out? What part of all the air was that?": [-5, 123, 165, 219, 246, 6899, 7501, 21999, 24501, 123999, 164001, 900000],

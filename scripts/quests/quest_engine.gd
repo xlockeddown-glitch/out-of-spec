@@ -1041,7 +1041,9 @@ static func phone_line(reward: String) -> String:
 ## How a quest's thanks began in older versions: a farm saved then has those words in its
 ## phone log, and they are no more to be shown again than today's.
 const OLD_NOTICES: Array[String] = [
+	"MASA: Audit Eve filed. The Manager's note",
 	"ODALYS: Your first audit is on file. The form",
+	"MASA: Orientation filed. The lease still",
 	"CHET: The customer says it reads right, and",
 	"CHET: Well, it is back. Not when I said it",
 	"BRAM: Two rooms wedged tight and the depth 3 lift running again. That",
@@ -1158,6 +1160,14 @@ const OLD_NOTICES: Array[String] = [
 	"ODILE: Half's in, and the lake's",
 	"ODILE: Fan's off and the water's",
 	"ODILE: There's a lifeguard chair for",
+	"LIN: Entry received. In spec.",
+	"LIN: Traceable. Every link.",
+	"KESTREL: Reading is in. It holds.",
+	"KESTREL: Soil probe row is traceable.",
+	"KESTREL: Two digs. I asked for",
+	"KESTREL: Rover repaired. Good.",
+	"BRAM: 400 meters. Two boots.",
+	"BRAM: Suit patched. A seam that",
 	"AUD-1T: *chime* Calibration received. This unit's",
 	"AUD-1T: *chime* The envelope is under your airlock again. The gauge is",
 	"POSY: I told Gerald. He leaned a bit. I think that means",

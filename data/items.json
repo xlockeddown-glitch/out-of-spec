@@ -1,6 +1,10 @@
 {
   "_fabrication_note": "Fabricated decor names are [PLACEHOLDER].",
   "decor_basalt_bookend": { "display_name": "Basalt Bookend" },
+  "decor_brick_lamp": { "display_name": "Brick Lamp" },
+  "decor_brick_planter": { "display_name": "Brick Planter" },
+  "decor_brick_bench": { "display_name": "Brick Bench" },
+  "decor_brick_tower": { "display_name": "Small Brick Tower" },
   "decor_crystal_lantern": { "display_name": "Crystal Lantern" },
   "decor_silk_wall_hanging": { "display_name": "Silk Wall Hanging" },
   "decor_frosted_vase": { "display_name": "Frosted Vase" },

@@ -116,7 +116,6 @@ const NUMBERS: Dictionary[String, String] = {
 	"hullabaloo/places/Homes/says": "eleven nine one one",
 	"hullabaloo/places/FreeA/says": "one",
 	"hullabaloo/places/FreeC/says": "twice",
-	"hullabaloo/places/Gantry/says": "first",
 	"hullabaloo_run/lines/open_last": "first",
 	"slam_cards/cards/pru/line": "first",
 	"hullabaloo/signs/2": "eleven one",

@@ -89,11 +89,15 @@ static func leaving(farm: Node) -> int:
 
 # --- What the camp says afterwards ---------------------------------------------
 
-## What `who` of the four, or Quade, says on `day`. The lines go round in order.
+## What `who` of the four says on `day` from the landing on, or Quade once it is settled. Quade has small
+## talk for each ending: on the ring, or in the garden.
 static func daily_line(farm: Node, who: String, day: int) -> String:
 	var ending: String = ending_of(farm)
-	var said: Array = DataManager.get_value(TABLE, "daily/%s/%s" % [ending, who], []) if ending != "" else []
-	return GroundfallCase.daily_line(who, day) if said.is_empty() else str(said[posmod(day, said.size())])
+	if who == "quade":
+		return NpcMoods.everyday_line(farm, "quade_" + ending, day, DataManager.get_value(TABLE, "daily/%s/quade" % ending, [])) if ending != "" else ""
+	var said: Array = DataManager.get_value(GroundfallCase.TABLE, "daily/" + who, []) if ending == "" \
+			else DataManager.get_value(TABLE, "daily/%s/%s" % [ending, who], [])
+	return NpcMoods.everyday_line(farm, who, day, said)
 
 
 ## The camp radio once the ring has its number: the ending's lines, or slice 417's until then.

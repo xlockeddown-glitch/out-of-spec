@@ -16,7 +16,7 @@
     { "u_kg": 15, "low_kg": -1.0, "high_kg": 1.0, "step_kg": 1, "note": "“It’s true, but you couldn’t pack a rover on it, could you?” No. It would be true of nearly any crate. For packing, use the scale’s." },
     { "u_kg": 2, "low_kg": -1.0, "high_kg": 1.0, "step_kg": 0.5, "note": "“I wrote down how far off I’d been, all seven. Then I said that. Is that cheating?” No. That’s how you’re meant to do it." },
     { "u_kg": 1.5, "low_kg": -0.8, "high_kg": 0.8, "step_kg": 0.5, "note": "“I nearly said less. Then I looked at my list.”" },
-    { "u_kg": 4, "guess_kg": 4, "step_kg": 1, "note": "“I said that one before I’d picked it up. It’s what I knew.”" }
+    { "u_kg": 4, "guess_kg": 4, "step_kg": 1, "note": "“I said that one before I’d even picked it up. It’s all I knew.”" }
   ],
   "after": { "u_kg": 1.5, "step_kg": 0.5, "note": "“I say what I know, and how well I know it. Then you go and read the scale.”" },
   "sora": "Sora-7: “That is a true statement. I concede. I will be using the scale’s.”",

@@ -71,12 +71,14 @@ static func target(area: WalkArea, action: StringName, object_id: String) -> Dic
 			return area.piece_in(object_id)
 		&"lay_brick":
 			return {"cell": Hairbreadth.CELLS.tower} if area.id == Hairbreadth.ID and object_id == BrickTower.SPOT else {}
+		&"paint_boots", &"build_brick_piece":
+			return TowerTop.target(area, action, object_id)
 	return {}
 
 
 ## Which actions work on an object in an area, for the host's "in the area and close" check.
 const AREA_ACTIONS: Array[StringName] = [&"walk_mine_node", &"loot_walk_cache", &"pull_walk_lever", &"turn_walk_valve", &"step_walk_plate", &"pull_walk_switch", &"use_walk_piece",
-	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"lay_brick"]
+	&"throw_walk_breaker", &"enter_walk_keypad", &"pry_walk_bulkhead", &"read_walk_log", &"lay_brick", &"paint_boots", &"build_brick_piece"]
 
 
 # --- Decor ------------------------------------------------------------------------

@@ -350,7 +350,8 @@ func test_every_line_is_there_and_keeps_the_rings_secrets() -> String:
 		if GroundfallCase.read_line(what) == "" or GroundfallCase.read_line(what).contains("%s"):
 			return "Reading '%s' has no line." % what
 	for who: String in GroundfallCase.PEOPLE:
-		if GroundfallCase.daily_line(who, 0) == "" or GroundfallCase.daily_line(who, 0) == GroundfallCase.daily_line(who, 1):
+		var said: Array = DataManager.get_value(GroundfallCase.TABLE, "daily/" + who, [])
+		if said.size() < 2 or "" in said or said[0] == said[1]:
 			return "%s should have more than one thing to say." % who
 		if NpcFigure.NAMES.get(who, "") == "":
 			return "%s has no name tag." % who

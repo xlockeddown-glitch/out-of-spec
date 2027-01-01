@@ -42,6 +42,11 @@ static func swing_s() -> float:
 	return CatchAct.period_s(CatchAct.tune().swing_m, tune().gentle_deg)
 
 
+## The same swing today: shorter ropes, if that is what the family chose in "Gus Learns to Wait".
+static func warm_s(farm: Node) -> float:
+	return GusWaitsQuest.beat_s(GusWaitsQuest.row_of(farm))
+
+
 static func offered(farm: Node) -> bool:
 	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID)
 
@@ -172,11 +177,11 @@ static func _hint(row: Dictionary, slip: int) -> String:
 	return line("%s_wrong_%d" % [row.stage, slip + 1], figures(row))
 
 
-func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
+func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	if value < 0.0:
 		# The watch shows tenths, so tenths are what counts.
 		var seconds: float = snappedf(-value, 0.1)
-		return _warm_up(row, seconds) if row.stage == "done" else _reading(row, seconds)
+		return _warm_up(row, seconds, warm_s(farm)) if row.stage == "done" else _reading(row, seconds)
 	var slip: int = _slip(row, value)
 	if slip >= 0:
 		return {"right": false, "line": "", "hint": _hint(row, slip), "hint_bit": SLIPS[slip], "value": row.value}
@@ -237,15 +242,15 @@ static func timed_today(row: Dictionary) -> bool:
 	return row.stage == "done" and int(row.value) == GameClock.get_day_index() + 1
 
 
-static func _warm_up(row: Dictionary, seconds: float) -> Dictionary:
+static func _warm_up(row: Dictionary, seconds: float, swing: float) -> Dictionary:
 	var out: Dictionary = {"right": true, "found": row.found, "value": row.value, "stage": "done"}
-	var whole: int = roundi(seconds / swing_s())
-	if whole < 1 or absf(seconds - whole * swing_s()) > tune().near_off_s:
+	var whole: int = roundi(seconds / swing)
+	if whole < 1 or absf(seconds - whole * swing) > tune().near_off_s:
 		out.line = line("between", {"s": seconds_text(seconds)})
 		return out
 	var one: float = seconds / whole
 	var with: Dictionary = {"n": SP811.integer(whole), "s": seconds_text(seconds), "one": seconds_text(one, 2)}
-	var good: bool = absf(one - swing_s()) <= tune().warm_off_s
+	var good: bool = absf(one - swing) <= tune().warm_off_s
 	if good:
 		out.line = line("warm_one" if whole == 1 else "warm_good", with)
 	else:
@@ -264,7 +269,9 @@ static func may_time(row: Dictionary) -> bool:
 
 ## What Zaza reads when she holds the stopwatch, for players who have switched the mini-games off.
 ## Her hand isn't perfect either, so her three single readings differ as well.
-static func zaza_s(row: Dictionary) -> float:
+static func zaza_s(row: Dictionary, swing: float = swing_s()) -> float:
+	if row.stage == "done":
+		return snappedf(tune().zaza.done[0] * swing / swing_s(), 0.1)
 	var reads: Array = tune().zaza[row.stage]
 	return reads[mini(singles(row).size(), reads.size() - 1) if row.stage == "asked" else 0]
 

@@ -447,7 +447,7 @@ func test_a_milestone_names_the_second_skill_a_crafted_piece_needs() -> String:
 			named += 1
 			if not _says(lines[path], "With Fabrication %d, you can make the %s" % [_own_level("parts", piece["id"]), piece["name"]]):
 				return "%s doesn't say which Fabrication level '%s' needs: %s" % [path, piece["name"], lines[path]]
-	return "" if crafted == 18 and named == 2 else "%d crafted pieces were read, not 18, and %d were named, not 2." % [crafted, named]
+	return "" if crafted == 22 and named == 2 else "%d crafted pieces were read, not 22, and %d were named, not 2." % [crafted, named]
 
 
 ## "Nothing new yet." is only said when no training and no unlock opens since the milestone before,

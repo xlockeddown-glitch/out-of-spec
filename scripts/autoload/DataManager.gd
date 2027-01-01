@@ -93,6 +93,7 @@ const DATA_FILES: Dictionary = {
 	&"give_or_take": "res://data/give_or_take.json",
 	&"chet_shifts": "res://data/chet_shifts.json",
 	&"form_t4": "res://data/form_t4.json",
+	&"everyday_talk": "res://data/everyday_talk.json",
 	&"form_c1": "res://data/form_c1.json",
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",
@@ -123,6 +124,7 @@ const DATA_FILES: Dictionary = {
 	&"show_tarantulas": "res://data/show_tarantulas.json",
 	&"station_gifts": "res://data/station_gifts.json",
 	&"gem_gifts": "res://data/gem_gifts.json",
+	&"morning_post": "res://data/morning_post.json",
 	&"own_moon": "res://data/own_moon.json",
 	&"hullabaloo": "res://data/hullabaloo.json",
 	&"slam_cards": "res://data/slam_cards.json",
@@ -133,6 +135,7 @@ const DATA_FILES: Dictionary = {
 	&"brick_town": "res://data/brick_town.json",
 	&"loudest": "res://data/loudest.json",
 	&"honesty_tin": "res://data/honesty_tin.json",
+	&"drift_finds": "res://data/drift_finds.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
@@ -264,6 +267,9 @@ func reload_all() -> bool:
 	var show_issue: String = ShowAndTell.problem(get_raw(ShowAndTell.TABLE))
 	if show_issue != "":
 		all_ok = _fail(ShowAndTell.TABLE, show_issue)
+	var post_issue: String = MorningPost.problem(get_raw(MorningPost.TABLE))
+	if post_issue != "":
+		all_ok = _fail(MorningPost.TABLE, post_issue)
 	var gem_issue: String = GemGifts.problem(get_raw(GemGifts.TABLE))
 	if gem_issue != "":
 		all_ok = _fail(GemGifts.TABLE, gem_issue)

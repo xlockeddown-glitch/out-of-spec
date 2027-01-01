@@ -4,7 +4,7 @@
     "start_points": 10,
     "max_points": 100,
     "clean_audit_points": 10,
-    "warning_audit_points": -5,
+    "warning_audit_points": 0,
     "failed_audit_points": -10,
     "overdue_standard_used_points": -5,
     "bands": [
@@ -18,7 +18,7 @@
       "on_time_calibrations": 5,
       "discount_pct": 50
     },
-    "_note": "Ryan, 2026-11-22: audits, completed jobs and using overdue standards affect credibility; the phone shows a named band with the next one hinted; the first contract offers a lower-uncertainty standard at a discount for a run of on-time calibrations. Every number and band name here is [PLACEHOLDER]. Points stay between 0 and max_points. The discount applies to credits, not ore."
+    "_note": "warning_audit_points is for the first failed audit, which is only a warning: 0 since slice 1071, so it costs no trust. Ryan, 2026-11-22: audits, completed jobs and using overdue standards affect credibility; the phone shows a named band with the next one hinted; the first contract offers a lower-uncertainty standard at a discount for a run of on-time calibrations. Every number and band name here is [PLACEHOLDER]. Points stay between 0 and max_points. The discount applies to credits, not ore."
   },
   "crops": {
     "seed_cost_pct": 25,

@@ -30,7 +30,7 @@
       "price_scale": 1.0,
       "lines": [
         "Did you see that? Right on it! I'm going to tell everyone twice.",
-        "Marmalade! Orange as a sunset and twice as sticky!",
+        "Marmalade! It's orange, it's sticky, and it's all over my boots!",
         "I knew it! Well, I hoped it very loudly, and today that worked."
       ],
       "friend_lines": [
@@ -52,7 +52,7 @@
       "friend_lines": [
         "I'm not cross with you. I'm cross with the ground, and the ground started it.",
         "You can tell me if it was my idea that went wrong. It usually is.",
-        "One more go? I'll hold the stake if you do the hoping. I'm worn out."
+        "Do you want one more go? I'll hold the stake if you do the hoping. I'm worn out."
       ]
     }
   },
@@ -73,7 +73,7 @@
       "text": "How's the claim?",
       "replies": {
         "sure": "It's out there and it's orange. I just have to put a stake in the right bit of it.",
-        "grand": "Staked! Well, the important bit is. The rest is paperwork and shouting.",
+        "grand": "It's staked! Well, the important bit is. The rest is paperwork and shouting.",
         "rueful": "It's still there. I'm the one who keeps missing it."
       },
       "moods": [],
@@ -94,8 +94,8 @@
       "id": "ask_rover",
       "text": "Why is your rover in a puddle?",
       "replies": {
-        "sure": "I wanted to see how deep the puddle was. Deep enough to hold a rover, it turns out.",
-        "rueful": "I said it was resting. It's stuck. There, I've said it."
+        "sure": "I wanted to see how deep the puddle was. It turns out it's deep enough to hold a rover.",
+        "rueful": "I said it was resting. The truth is that it's stuck. There, I've said it."
       },
       "moods": ["sure", "rueful"],
       "min_friendship": 0

@@ -252,7 +252,7 @@ func test_guest_seed_loan_and_receipt_agree_after_reload() -> String:
 		var quote: String = gs.lin_bin_quote(who)
 		var net: int = gs.harvest_bin_value(who)
 		var paid: int = gs.sell_harvest_to_lin(who)
-		var receipt: String = "LIN: Bought 1 crops for %d CR. %s I took out %d CR for seed." % [net, quote, cost]
+		var receipt: String = "LIN: Bought 1 crop for %d CR. %s I took out %d CR for seed." % [net, quote, cost]
 		if paid != net or gs.credits != net or not quote.contains("%d CR each" % net) or not gs.phone_log.has(receipt) or Letters.read(receipt)[0] != "":
 			issue = "Lin's receipt and the wallet disagree: %s" % [gs.phone_log]
 	_done(gs)

@@ -133,7 +133,7 @@ func _fifteen(farm: Farm, walkers: Node) -> String:
 	if _rows(farm).size() != 8:
 		return "Missing pairs."
 	for row: Dictionary in _rows(farm):
-		if row.found or row.name != Notebook.UNKNOWN or row.text != "The Airing Cupboard. One a day.":
+		if row.found or row.name != Notebook.UNKNOWN or row.text != Room.line("hint"):
 			return "Spoiled " + row.id
 	var money := farm.credits
 	var stock := farm.walk_collectibles.duplicate()
@@ -156,7 +156,7 @@ func _fifteen(farm: Farm, walkers: Node) -> String:
 		var pair := id.get_slice("_", 0)
 		var row: Dictionary = _rows(farm)[Room.PAIRS.find(pair)]
 		var first: bool = pair != "striped" and not (pair + "_a" in seen and pair + "_b" in seen)
-		var expected: String = "One %s sock. Its other half is somewhere." % row.name.to_lower() if first else Room.line(pair)
+		var expected: String = Room.line("first") % row.name.to_lower() if first else Room.line(pair)
 		if not row.found or line != expected or row.text != ("One of two" if first else expected):
 			return "Bad line or page for " + pair
 		if Room.slot(farm) != -1 or farm.pick_sock(place, HOST) != Shuttle.text("moon_find_taken"):

@@ -20,11 +20,11 @@
 		"title_font": 20,
 		"line_font": 18,
 		"title": "The Sun card",
-		"round": "The Sun, round and whole.",
+		"round": "The whole Sun is showing.",
 		"bite": "Phobos has taken a bite.",
 		"inside": "All of Phobos is in front of the Sun.",
 		"night": "No Sun to show.",
-		"storm": "Dust over the Sun. Nothing to show."
+		"storm": "Dust is covering the Sun."
 	},
 	"meters": {
 		"steady_lux": 41000.0,
@@ -63,12 +63,12 @@
 		"what_was_left": "That's how much light was left, dear. How much did we lose?",
 		"width_not_area": "If a third of the light is gone, then a third of the Sun's area was covered. That's not a third of its width.",
 		"clocks_unmatched": "That's too slow for a shadow. I don't think those two clocks agree. Did you compare them?",
-		"clock_wrong_way": "You've got the right 2.4 seconds, but you've added them where you should take them away. Or the other way round.",
+		"clock_wrong_way": "You've got the right 2.4 seconds, but it goes the other way. If you added it, take it away. If you took it away, add it.",
 		"time_it_stayed": "That's how long the shadow stayed over one spot. I need how long it took to get from one to the other.",
 		"same_middle": "The moon kept moving between your two eclipses, so you can't use the same middle for both.",
 		"wrong_side": "The distance is right. Now check which side of camp it's on.",
 		"mars_widest": "That's for Mars at its widest. Does the Sun really go behind the widest part?",
-		"cap_forgotten": "Put the cap on first and see what the meter reads. Even up here.",
+		"cap_forgotten": "Put the cap on first and see what the meter reads. You have to do that up here too.",
 		"near": "You're close. Which of your numbers are you least sure of?"
 	},
 	"society": {
@@ -77,11 +77,11 @@
 		"test": "Take meter A to the Sun card. Each viewer should let through at most one part in 32 000. Bring me all eleven marks.",
 		"later": "Come back in clear daylight, when the Sun is high. We can do the tests then.",
 		"ready": "All eleven marked. Shall we see who gets to wear theirs?",
-		"shoes": "Hester laughs. Then she doesn’t. “That’s mine. Thirty years old. Never once used.” Desmond gives her his. “I’ll be looking at my shoes.”",
-		"thanks": "I’ve missed thirty-one eclipses. Clouds, mostly. Once it was a train. Once it was my own wedding, which was lovely.",
+		"shoes": "Hester laughs, and then she stops. “That’s mine. It’s thirty years old, and I’ve never once used it.” Desmond gives her his. “I’ll be looking at my shoes.”",
+		"thanks": "I’ve missed thirty-one eclipses. It was mostly clouds. Once it was a train. Once it was my own wedding, which was lovely.",
 		"watch": "All eleven of us have put a guess on the board. Stay here for an eclipse, or set both meters out at the rack and they’ll record one while you’re away. Then bring me both recordings of the same eclipse.",
 		"loss": "A cricket wouldn’t have noticed that. What percentage of the light did we lose?",
-		"third": "About a third. And I’d brought a flashlight. Now, how big is that moon?",
+		"third": "It was about a third. And I’d brought a flashlight. Now, how big is that moon?",
 		"moon": "The Sun’s blur is {blur} km wide. How wide is the moon? Try holding a paper moon over the Sun.",
 		"fold": "Hester folds up the brochure. “That’s thirty-two, then.”",
 		"lin": "I watched nine tarantulas the whole time. Not one of them looked up.",
@@ -95,7 +95,7 @@
 		},
 		"desmond": {
 			"first": "We ordered eleven matching ponchos. You can see how that went.",
-			"camped": "I brought spare batteries. For the meters.",
+			"camped": "I brought spare batteries. They\u2019re for the meters.",
 			"viewed": "I'll stay with the bags. Somebody ought to keep an eye on them.",
 			"paper": "I cut out the little moons. Hester did the Sun.",
 			"blinked": "I've budgeted for total darkness. I hadn't planned on enjoying it.",
@@ -322,7 +322,7 @@
 			{"Desmond": ["You can switch it off. ...Go on. I'll be all right.", "Leave it on, then. I don't mind."]},
 			{"Hester": "One."},
 			{"Wick": "One what?"},
-			{"Hester": "Thirty-two missed. One seen. I'm starting again from there."},
+			{"Hester": "I've missed thirty-two and seen one. I'm starting again from there."},
 			{"Hester": "Well. When's the next one?"},
 			{"Desmond": "Seven hours and thirty-nine minutes. I looked it up. For the bookkeeping."}
 		],

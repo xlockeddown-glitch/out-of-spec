@@ -57,7 +57,7 @@ const POINTER_ACTIONS: Array[StringName] = [&"swap_scene", &"interact", &"rover_
 const PLACES: Array[Array] = [
 	# The farm. The dome's house reads `build_rotate` too: that is no cave and no moon either.
 	[&"place_stone", &"stone_kind", &"check_block", &"block_stack", &"cycle_seed", &"sell_lin", &"wheel_service",
-		&"open_robots", &"check_battery", &"setpoint_down", &"setpoint_up", &"build_mode", &"build_next",
+		&"open_robots", &"check_battery", &"build_mode", &"build_next",
 		&"build_rotate", &"build_remove", &"wrap_encoder",
 		&"buy_1", &"buy_2", &"buy_3", &"buy_4", &"buy_5", &"buy_6", &"buy_7", &"buy_8", &"buy_9"],
 	# The caves.

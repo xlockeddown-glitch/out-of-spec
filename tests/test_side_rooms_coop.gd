@@ -444,6 +444,28 @@ func test_a_guest_goes_from_the_crawl_to_the_brick_town_and_back_up_the_hatch() 
 	return _done("")
 
 
+func test_a_guest_goes_up_the_brick_tower_once_it_is_finished() -> String:
+	_open(true)
+	for done: bool in [false, true]:
+		if not _start_below(true):
+			return _done("The guest did not get into the crawl.")
+		for walkers: Node in [_hw, _gw]:
+			walkers.farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": BrickTower.wanted() - (0 if done else 1), "day": 1, "today": 1}}
+		_walk(AquiferCrawl.ID, Hairbreadth.ARCH_LAND)
+		_leave()
+		_walk(Hairbreadth.ID, Hairbreadth.INSIDE_LAND)
+		_walk(Hairbreadth.ID, TowerTop.FOOT_LAND)
+		_leave()
+		_walk(TowerTop.ID, TowerTop.LAND)
+		if _in(TowerTop.ID) != done:
+			return _done("The guest is in the top room: %s (finished: %s)." % [_in(TowerTop.ID), done])
+		if done and _hw.farm.place_of(_gid) != AquiferDepth.ZONE:
+			return _done("The host has the guest in the wrong place.")
+		_leave()
+	_walk(Hairbreadth.ID, TowerTop.FOOT_LAND)
+	return _done("" if _in(Hairbreadth.ID) else "The guest could not get back down to the town.")
+
+
 func test_a_guest_refused_in_the_town_is_in_the_hub_for_everyone() -> String:
 	_open(true)
 	for on_foot: bool in [true, false]:
