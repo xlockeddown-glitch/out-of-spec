@@ -202,3 +202,46 @@ func test_taken_bricks_leave_an_empty_spot() -> String:
 		return wrong)
 	SaveGame.restore(held)
 	return why
+
+
+## A still drawing shares the corners of its bricks and leaves out what looks away. Everything else has to come out as in a
+## plain drawing, in the same order, because the later of two faces in the same place is the one that shows.
+func test_a_still_drawing_shows_what_a_plain_one_does() -> String:
+	var faces: Array[Array] = []
+	var edges: Array[Array] = []
+	for still: bool in [false, true]:
+		var art := HairbreadthArt.new()
+		art.still = still
+		for half: int in 2:
+			art.house(Vector3(half * 5, 0, 0), 2.4, 2.0, 6, HairbreadthArt.CREAM, HairbreadthArt.SAGE, [] as Array[Rect2])
+			art.tree(Vector3(half * 5 + 2, 0, 1))
+			art.kiln(Vector3(half * 5, 0, 4))
+			art.bench(Vector3(half * 5, 0, 7), 30.0, HairbreadthArt.SAGE)
+		var mesh: ArrayMesh = art.mesh()
+		var seen: Array = []
+		var edge: Array = []
+		for surface: int in mesh.get_surface_count():
+			var rows: Array = mesh.surface_get_arrays(surface)
+			var at: PackedVector3Array = rows[Mesh.ARRAY_VERTEX]
+			var order: PackedInt32Array = rows[Mesh.ARRAY_INDEX]
+			for i: int in range(0, order.size(), 3):
+				var out: Vector3 = (at[order[i + 2]] - at[order[i]]).cross(at[order[i + 1]] - at[order[i]])
+				if out.dot(HairbreadthArt.to_camera()) <= 0.0:
+					if still:
+						return "Face %d of surface %d looks away from the camera." % [i / 3, surface]
+				else:
+					var face: Array = [surface]
+					for n: int in 3:
+						face.append_array([at[order[i + n]], rows[Mesh.ARRAY_NORMAL][order[i + n]], rows[Mesh.ARRAY_COLOR][order[i + n]]])
+					(edge if out.normalized().dot(HairbreadthArt.to_camera()) < 0.01 else seen).append(face)
+		faces.append(seen)
+		edges.append(edge)
+	if faces[0].size() < 1000 or edges[0].is_empty():
+		return "Too little to compare: %d faces, %d seen from their edge." % [faces[0].size(), edges[0].size()]
+	for both: Array[Array] in [faces, edges]:
+		if both[0].size() != both[1].size():
+			return "The plain drawing shows %d faces, the still one %d." % [both[0].size(), both[1].size()]
+		for i: int in both[0].size():
+			if both[0][i] != both[1][i]:
+				return "Face %d is %s in the plain drawing and %s in the still one." % [i, both[0][i], both[1][i]]
+	return ""
