@@ -307,17 +307,19 @@ func test_a_guest_can_do_every_step_and_the_snapshot_has_it() -> String:
 func test_the_camp_talks_about_the_ending() -> String:
 	return _first._with_farm(func(farm: Node, walkers: Node) -> String:
 		_called(farm, walkers)
-		if VoteCase.daily_line(farm, "dov", 3) != GroundfallCase.daily_line("dov", 3) or VoteCase.radio_line(farm, 3) != RingCase.after_line(3):
+		var before: Array = range(60).map(func(day: int) -> String: return VoteCase.daily_line(farm, "dov", day))
+		if not DataManager.get_value(GroundfallCase.TABLE, "daily/dov", []).all(func(line: String) -> bool: return line in before) or VoteCase.radio_line(farm, 3) != RingCase.after_line(3):
 			return "Until it's settled they say what they said."
 		var all: Dictionary = {}
 		for choice: String in VoteCase.CHOICES:
 			var why: String = _settled(farm, walkers, choice)
 			if why != "":
 				return why
-			for day: int in range(1, 4):
-				for who: String in GroundfallCase.PEOPLE + ["quade", ""]:
-					var said: String = VoteCase.radio_line(farm, day) if who == "" else VoteCase.daily_line(farm, who, day)
-					if said == "" or all.has(said):
+			for who: String in GroundfallCase.PEOPLE + ["quade", ""]:
+				var heard: Array = range(60).map(func(day: int) -> String: return VoteCase.radio_line(farm, day) if who == "" else VoteCase.daily_line(farm, who, day))
+				# The small talk of slice 1080 comes in between, and is the same for both endings.
+				for said: String in DataManager.get_value(VoteCase.TABLE, "radio/" + choice if who == "" else "daily/%s/%s" % [choice, who], []):
+					if said == "" or all.has(said) or said not in heard:
 						return "%s needs three lines of their own for '%s'." % [who, choice]
 					all[said] = true
 		return "" if all.size() == 36 else "Two endings, six voices, three days: %d" % all.size()

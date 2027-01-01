@@ -16,13 +16,20 @@ const BED := Vector3(3.9, 0.0, 6.7)
 const DROP_S: float = 0.28
 const SIGN := Vector3(-13.6, 3.45, 0.5)
 const PLAZA := Vector2(4.0, -0.4)
+## The people who need help, and the quest of each.
+const QUESTS: Dictionary[String, GDScript] = {"lintel": preload("res://scripts/quest/brick_row_quest.gd"), "dado": preload("res://scripts/quest/picture_wall_quest.gd")}
 ## Cells with a building or the channel on them. Every other solid cell by the floor is a garden.
-const BUILT: Array[Rect2i] = [Rect2i(0, 0, 16, 3), Rect2i(0, 3, 2, 6), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1)]
+const BUILT: Array[Rect2i] = [Rect2i(0, 0, 16, 3), Rect2i(0, 3, 2, 6), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1), PICTURES]
 ## Solid cells that have paving under what stands there.
-const PAVED: Array[Rect2i] = [Rect2i(1, 3, 1, 3), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1), Rect2i(12, 1, 3, 2), Rect2i(4, 2, 1, 1), Rect2i(10, 1, 2, 2), YARD]
+const PAVED: Array[Rect2i] = [Rect2i(1, 3, 1, 3), Rect2i(4, 6, 2, 1), Rect2i(7, 6, 2, 1), Rect2i(12, 1, 3, 2), Rect2i(4, 2, 1, 1), Rect2i(10, 1, 2, 2), YARD, BENCH, PICTURES]
 ## Where the round bed stands.
 const YARD := Rect2i(7, 8, 4, 2)
-const LAMPS: Array[Vector2i] = [Vector2i(13, 7), Vector2i(12, 10), Vector2i(2, 9), Vector2i(10, 10), Vector2i(5, 10)]
+## Where the long bench stands (scripts/world/brick_row.gd). Only low plants grow in front of it.
+const BENCH := Rect2i(3, 9, 4, 1)
+## Where the picture wall and the second press stand (scripts/world/picture_wall.gd).
+const PICTURES := Rect2i(11, 6, 4, 1)
+const LOW := Rect2i(2, 10, 7, 1)
+const LAMPS: Array[Vector2i] = [Vector2i(13, 7), Vector2i(12, 10), Vector2i(2, 9), Vector2i(10, 10)]
 static var _scenery: PackedScene
 var _people: Dictionary[String, Node3D] = {}
 var _tower: MeshInstance3D
@@ -31,6 +38,8 @@ var _falling: Tween
 ## How often this visitor has talked with each person since coming in.
 var _talked: Dictionary[String, int] = {}
 var _busy: bool = false
+## Who already said once on this visit where the work is.
+var _reminded: Dictionary[String, bool] = {}
 var _scene: WalkAreaScene
 var _time: float = 0.0
 
@@ -42,7 +51,15 @@ static func build(scene: WalkAreaScene) -> void:
 	scene._root.add_child(room)
 	room.add_child(_fixed_scenery(scene.area))
 	for spot: String in H.CELLS:
-		var use: Callable = room._talk.bind(spot) if spot in H.PEOPLE else (room._lay if spot == BrickTower.SPOT else scene._toast.bind(H.SAID.get(spot, "")))
+		var use: Callable = scene._toast.bind(H.SAID.get(spot, ""))
+		if spot in H.PEOPLE:
+			use = room._talk.bind(spot)
+		elif spot == BrickTower.SPOT:
+			use = room._lay
+		elif spot == BrickRow.SPOT:
+			use = room._use_bench
+		elif spot == PictureWall.SPOT:
+			use = room._use_wall
 		scene._click(scene.area.cell_to_world(H.CELLS[spot]), "[%s] %s" % [Controls.prompt(&"interact"), H.SEE[spot]], use, "hairbreadth:" + spot, true)
 	for who: String in H.PEOPLE:
 		var body: Node3D = Props._group(room, who.capitalize(), scene.area.cell_to_world(H.CELLS[who]))
@@ -55,14 +72,84 @@ static func build(scene: WalkAreaScene) -> void:
 	room._tower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	room.add_child(room._tower)
 	room._show_tower()
+	BrickRow.build(room, scene)
+	PictureWall.build(room, scene)
+	# A click on the bench or the wall itself counts too.
+	for box: Array in [[BrickRow.SPOT, Vector3(7.4, 1.0, 1.4), Vector3(-6.0, -0.4, 7.9)], [PictureWall.SPOT, Vector3(6.8, 1.9, 1.7), Vector3(10.6, 0.2, 2.1)]]:
+		var over := CollisionShape3D.new()
+		over.shape = BoxShape3D.new()
+		over.shape.size = box[1]
+		over.position = box[2] - scene.area.cell_to_world(H.CELLS[box[0]])
+		scene._interactions["hairbreadth:" + box[0]][1].add_child(over)
+	room._say_work()
+	GameState.side_changed.connect(room._say_work)
+	GameState.quests_changed.connect(room._say_work)
 	GameState.brick_tower_changed.connect(room._on_tower_changed)
 	GameState.walk_areas_changed.connect(room._on_tower_changed.unbind(1))
 	GameState.cooking_changed.connect(room._on_tower_changed)  # tells a guest that the stock of bricks changed
 
 
 func _talk(who: String) -> void:
+	var first: bool = GameSettings.meet(GameState.local_player_id, "hairbreadth:" + who)
+	var quest: GDScript = QUESTS.get(who)
+	var says: String = quest.says(GameState) if quest != null else ""
+	if quest != null and says == "" and quest.open(_scene, true):
+		return  # They ask for help right away, even on the first talk.
+	if first:
+		_scene._toast(BrickTower.hello(who))
+		return
+	if says != "" and not _reminded.has(who):
+		_reminded[who] = true
+		_scene._toast(says)
+		return
 	_scene._toast(BrickTower.talk(who, BrickTower.of(GameState), GameClock.get_day_index(), _talked.get(who, 0)))
 	_talked[who] = _talked.get(who, 0) + 1
+
+
+## The bench has a page of its own, except while the first row is being laid: then every use lays five bricks.
+func _use_bench() -> void:
+	var row: Dictionary = GameState.side_state[BrickRowQuest.ID]
+	if row.stage == "":
+		_scene._toast(BrickRowQuest.line("ask_first" if BrickRowQuest.offered(GameState) else "bench"))
+	elif row.stage == "kept":
+		_scene._toast(BrickRowQuest.line("sorted"))
+	elif row.stage != "predicted":
+		BrickRowQuest.open(_scene, false)
+	else:
+		_play(BrickRowQuest.ID)
+
+
+## The wall has a page too, except while bricks are being tried: then every use tries five.
+func _use_wall() -> void:
+	var row: Dictionary = GameState.side_state[PictureWallQuest.ID]
+	if row.stage == "":
+		_scene._toast(PictureWallQuest.line("ask_first" if PictureWallQuest.offered(GameState) else "wall"))
+	elif row.stage == "kept":
+		_scene._toast(PictureWallQuest.line("full"))
+	elif row.stage in ["trying", "more"]:
+		_play(PictureWallQuest.ID)
+	else:
+		PictureWallQuest.open(_scene, false)
+
+
+## Asks the host for the next five bricks.
+func _play(quest: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	var answer: Variant = await FarmCommands.request(&"side_step", [quest, "play"])
+	if not is_instance_valid(_scene) or not is_inside_tree():
+		return
+	_busy = false
+	_scene._toast(WellUI.said_by(answer))
+
+
+## The buttons at the bench and the wall say what they do now.
+func _say_work() -> void:
+	for spot: Array in [[BrickRow.SPOT, BrickRowQuest.bench_hint(GameState)], [PictureWall.SPOT, PictureWallQuest.wall_hint(GameState)]]:
+		var click: Clickable = _scene._interactions["hairbreadth:" + spot[0]][1]
+		click.hint = "[%s] %s" % [Controls.prompt(&"interact"), spot[1]]
+	_scene._hint_dirty = true
 
 
 ## Asks the host to lay one brick. The new brick comes down when the farm says that it was laid.
@@ -178,12 +265,16 @@ static func _fixed_scenery(area: WalkArea) -> Node3D:
 	_houses(art)
 	_works(art)
 	_gardens(art, area)
+	BrickRow.scenery(art)
+	PictureWall.scenery(art)
 	art.trim()
 	var solid := MeshInstance3D.new()
 	solid.name = "Solid"
 	solid.mesh = art.mesh()
 	solid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED  # Its far sides are left out.
 	root.add_child(solid)
+	BrickRow.labels(root)
+	PictureWall.labels(root)
 	Props.words(root, "HAIRBREADTH", SIGN + Vector3(0.13, 0.24, 0), Props.INK, 0.0062, Vector3(0, 90, 0))
 	_light(root, Vector3(6, 8.5, 5), Color("#ffe2b8"), 26.0, 2.6, true)
 	_light(root, SUN + Vector3(0, 0, 2.4), Color("#ffc466"), 9.0, 1.5)
@@ -318,13 +409,13 @@ static func _gardens(art: Art, area: WalkArea) -> void:
 	for y: int in area.rows.size():
 		for x: int in area.rows[y].length():
 			var cell := Vector2i(x, y)
-			if not area.is_solid(cell) or _built(cell):
+			if not area.is_solid(cell) or _built(cell) or BENCH.has_point(cell):
 				continue
 			var by_floor: bool = false
 			for side: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.DOWN, Vector2i.RIGHT, Vector2i(-1, -1)]:
 				var next: Vector2i = cell + side
 				var inside: bool = Rect2i(0, 0, 16, 11).has_point(next)
-				if inside and not area.is_solid(next):
+				if inside and (not area.is_solid(next) or BENCH.has_point(next)):
 					by_floor = true
 					if (side.x == 0 or side.y == 0) and not YARD.has_point(cell):
 						_edge(art, area.cell_to_world(cell), side, cell)
@@ -342,7 +433,7 @@ static func _gardens(art: Art, area: WalkArea) -> void:
 			var pick: int = posmod(hash(cell * 3), 5)
 			if cell in LAMPS:
 				art.lamp(at + Vector3.UP * 0.28)
-			elif pick < 3:
+			elif pick < 3 and not LOW.has_point(cell):
 				art.tree(at + Vector3(0.1, 0.25, 0.1), 0.62, [Art.LEAF, Art.SAGE, Color("#e7a2a0")][posmod(x + y, 3)])
 			else:
 				for n: int in 3:

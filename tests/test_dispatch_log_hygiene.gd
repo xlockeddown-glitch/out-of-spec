@@ -341,12 +341,50 @@ const THANKS_BEFORE_960: Array[String] = [
 	"ODILE: Half's in, and the lake's gone turquoise. The Commodore is pretending not to look.",
 	"ODILE: Fan's off and the water's back over the rock. The drum can eat like a normal drum again.",
 	"ODILE: There's a lifeguard chair for the dome. Mind the ceiling.",
+	"LIN: Entry received. In spec. It is the best line on the page.",
+	"LIN: Traceable. Every link. I read the whole chain and enjoyed it more than I should admit.",
+	"KESTREL: Reading is in. It holds. My name is still off it.",
+	"KESTREL: Soil probe row is traceable. I can stand next to a number like that.",
+	"KESTREL: Two digs. I asked for two. You would be surprised how rare that is.",
+	"KESTREL: Rover repaired. Good. That is one less person on foot.",
+	"BRAM: 400 meters. Two boots. Nothing for my parts tray. Grand.",
+	"BRAM: Suit patched. A seam that stays shut is a rare thing out here.",
+]
+
+
+## The thanks that slices 1040 and 1043 made plainer, the same way.
+const THANKS_BEFORE_1043: Array[String] = [
+	"AUD-1T: *chime* Calibration received. This unit's gauge now reads true. Its fines will be correct. Please remain compliant.",
+	"AUD-1T: *chime* The envelope is under your airlock again. The gauge is still uncalibrated. This unit is still waiting.",
+	"POSY: I told Gerald. He leaned a bit. I think that means yes.",
+	"RICK: What a fish.",
+	"RICK: I wrote him down. One Old One, measured properly. Come and fish any time.",
+	"RICK: He went by the pump house this morning. Slowly, like he owns it. The colony paid 2000 CR to have him back.",
+	"BRAM: Scales disagree. Not mine, though.",
+	"CHET: Fuel. Guess: 40 L. Then I measured it. I've put both in the notebook, so nobody feels left out.",
+	"ODILE: We have five buoys and a raft now. They're for looking at.",
+	"HESTER: I don't mind being wrong. I mind being early.",
+	"HESTER: I’ve timed the disappointment. A personal best.",
+	"HESTER: It sat in the middle. We’re having the cards framed.",
+	"HESTER: We have seats for the next one. All of us together, or not at all.",
+	"ORIN: Merritt filed the sheet and ordered no plates. \"Paint takes a while to dry on some people.\"",
+	"BRAM: Ten percent off the next standard I sell you. I will not say it twice.",
+]
+
+
+## The thanks that slice 1046 made plainer, the same way.
+const THANKS_BEFORE_1046: Array[String] = [
+	"CHET: Well, it is back. Late, or without paperwork I can show anyone. I had to eyeball an excuse for the customer. Half the envelope is yours. We are square.",
+	"OIRM: Two clean mornings on file. The master audit certificate is issued. Mars has a surface lab we can cross-examine without wincing.",
+	"MASA: A field zero is a courtesy, not a calibration. Please file accordingly. - Desk 4, MASA",
+	"MASA: Uplink is clean. Our telemetry thanks your tarantula. - Desk 4, MASA",
+	"ODALYS: Returned to spec. I have filed it under good news. The folder was empty. Warmly, Dispatch.",
 ]
 
 
 func test_an_old_farm_does_not_replay_thanks_in_their_older_words() -> String:
 	for signed: bool in [false, true]:
-		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953 + THANKS_BEFORE_954 + THANKS_BEFORE_960:
+		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953 + THANKS_BEFORE_954 + THANKS_BEFORE_960 + THANKS_BEFORE_1043 + THANKS_BEFORE_1046:
 			var gs: GameStateScript = GameStateScript.new()
 			for said: String in ["SYS: one", TransferCase.hers(PlayerText.clean(line)) if signed else PlayerText.clean(line), "OIRM: two"]:
 				gs.post_phone(said)

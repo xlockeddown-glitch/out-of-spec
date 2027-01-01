@@ -15,12 +15,12 @@
         "I like counting little yellow things that won't stand still. You have to start again!",
         "Good news! It's doing something.",
         "Push here, count the clicks, divide by the number of wheels and we get... Eleven. We have two wheels.",
-        "Tea? Here you go. The first sip's a little square."
+        "Tea? Here you go. It comes out a bit fizzy. I don't know why, it's only tea."
       ],
       "friend_lines": [
         "Dr. Lin brings me flowers every Friday. I'm still banned from the greenhouse. She hands them through the vent.",
         "Can I tell you a secret? Just once I'd like to build something that works the first time. I'd sit and watch it all day.",
-        "I saved you the good cup. The tea sits a little higher on your side."
+        "I saved you the good cup. It's the one that doesn't leak on your sleeve."
       ]
     },
     "upbeat": {
@@ -31,12 +31,12 @@
       "lines": [
         "Look, look, we can do it again and get the very same... Oh. Zero. What a lovely zero.",
         "Bram builds anything I draw. Once he built it upside down. I draw a little patch of grass at the bottom now.",
-        "Tea all around! Yours is humming the high part."
+        "Tea all around! If your cup starts humming, that's fine. Mine does it too."
       ],
       "friend_lines": [
         "You know the best bit? That tiny pause before the needle stops. I like having you here for that bit.",
-        "I wrote our names on the test sheet. Yours first. Mine went up the margin and around the staple.",
-        "Here's your tea. Hold it up to the light. See the little tide?"
+        "I wrote our names on the test sheet. Yours went first, so I had to squeeze mine in around the staple.",
+        "Here's your tea. Hold it up to the light. See how it goes up and down, like a little tide?"
       ]
     },
     "frazzled": {
@@ -45,14 +45,14 @@
       "reason": "A new clue and a pencil behind each ear.",
       "price_scale": 1.0,
       "lines": [
-        "I changed the spring, the fuse and my mind. One of those helped.",
+        "I changed the spring and the fuse, and then I changed my mind. One of those helped.",
         "We put in a washer, snug it down, count the ones left in the tin and... Minus one.",
-        "Here, have some tea. Mind the warm spot on the handle. The rest is cold."
+        "Here, have some tea. Mind the handle, it's warm. The tea's gone cold, sorry."
       ],
       "friend_lines": [
         "Inspector Vance has a form just for me. The first box says, \"Is Tibby all right?\" I do like him.",
         "Oh, good, it's you. Would you hold these two screwdrivers? I'm trying very hard to use just the other one.",
-        "I made your tea. Give it a moment. The steam's still going down."
+        "I made your tea. Give it a moment. The steam is going down instead of up, and I'd like to know why."
       ]
     }
   },
@@ -82,7 +82,7 @@
       "id": "ask_about_tea",
       "text": "What's in the tea?",
       "replies": {
-        "steady": "Leaves, water, a squeeze of lemon. Here's yours. The lemon comes through about a minute before you sip.",
+        "steady": "Leaves, water and a squeeze of lemon. Here's yours. You'll taste the lemon about a minute before you sip.",
         "upbeat": "Mint! Try some. Your cup smells like the garden just before it rains. Mine smells like the shed just after."
       },
       "moods": ["steady", "upbeat"],
@@ -102,7 +102,7 @@
       "id": "one_thing",
       "text": "One thing at a time is fine.",
       "replies": {
-        "steady": "Right. I'll change the spring. You get custody of the fuse and my other hand.",
+        "steady": "Right. I'll just change the spring. You hold on to the fuse, and hold on to my other hand too.",
         "upbeat": "One little change and we know exactly what did it! Come here, you get to turn the knob.",
         "frazzled": "Oh. Thank you. I was trying to slow down and sit down and take a deep breath all at once. I'll sit."
       },
@@ -132,12 +132,12 @@
   "friend_at": 20,
   "after": [
     {"quest": "a_small_cloud", "lines": [
-      "I opened the oven to check on the cloud. It yawned. I did too. Is that a result?",
-      "I put your oven reading on a card. It goes in before the clouds do."
+      "I opened the oven to check on the cloud, and it puffed in my face. I sneezed. Does that count as a result?",
+      "I put your oven reading on a card. I read it every time before the clouds go in."
     ]},
     {"quest": "the_tray_that_stood_still", "lines": [
       "You slowed the tray down and I caught a scone! With a plate! On the table!",
-      "I marked a spoke so I can see it go around. There's time to wash the cup before it comes back."
+      "I marked one spoke so I can watch it go around. I can wash a whole cup before it comes back."
     ]}
   ],
   "memory_lines": {
@@ -145,7 +145,7 @@
     "gift_disliked": "I meant to thank you again for thinking of me when you picked that.",
     "quest_done": "I kept our test sheet. Sometimes I take it out just to see that last little check mark.",
     "quest_declined": "I'm glad you told me you were busy. I'm practicing saying that myself.",
-    "quest_ignored": "I put that old job away. Found my good pencil under it."
+    "quest_ignored": "I put that old job away, and I found my good pencil under it."
   },
   "quests": []
 }

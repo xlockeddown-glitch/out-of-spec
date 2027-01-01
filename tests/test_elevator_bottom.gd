@@ -140,7 +140,7 @@ func test_quest_at_lab_20_alone_with_recorder_and_paid_once() -> String:
 			return "Sheet filing failed: %s, %s." % [got, st]
 		if GameState.credits != cr or GameState.lab_xp - xp != 110 or _points(Q3) != 1:
 			return "Reward wrong: cr %d, xp %d, pt %d." % [GameState.credits - cr, GameState.lab_xp - xp, _points(Q3)]
-		if not GameState.phone_log.any(func(l: String) -> bool: return l.contains("Paint takes a while to dry")):
+		if not GameState.phone_log.any(func(l: String) -> bool: return l.contains("some people will need time to get used to it")):
 			return "Phone line missing."
 		# The front is over: from now on the air is the same as without one.
 		_at(LOBBY, "port")
@@ -167,7 +167,7 @@ func test_quest_at_lab_20_alone_with_recorder_and_paid_once() -> String:
 		_morning()
 		_morning()
 		# The mornings bring lab XP of their own; the quest's day, points and phone line stay as they were.
-		var lines: int = GameState.phone_log.filter(func(l: String) -> bool: return l.contains("Paint takes a while to dry")).size()
+		var lines: int = GameState.phone_log.filter(func(l: String) -> bool: return l.contains("some people will need time to get used to it")).size()
 		if var_to_str(GameState.quest_state[Q3]) != quest or _points(Q3) != 1 or lines != 1:
 			return "Paid again in the morning: %d lines, %s." % [lines, GameState.quest_state[Q3]]
 		return ""
@@ -231,7 +231,7 @@ func test_tape_edges_and_errors() -> String:
 		GameClock.elapsed_days = 103.0 * MINUTE
 		st.readings = [_books._row("f1", "first", 103)]
 		got = _do(&"elevator_tape", ["f1", 103, -1])
-		if got.ok or got.line != "The pen hasn't come round.":
+		if got.ok or got.line != "The recorder's pen hasn't got that far yet. Try again in a little while.":
 			return "Line to come: %s." % got
 		# Advance to 120: 2 minutes off succeeds once, 3 minutes off refused free.
 		GameClock.elapsed_days = 120.0 * MINUTE

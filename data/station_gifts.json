@@ -6,7 +6,7 @@
     "none": "There is no such gift on the list.",
     "given": "The farm has given that one already.",
     "short": "That costs %s CR. You have %s CR.",
-    "for_good": "It goes to %s. Given is given: it can't be taken back or sold.",
+    "for_good": "It goes to %s. Once you've given it, you can't take it back or sell it.",
     "to_go": "%s CR to go.",
     "building": "It is going up at %s. Done by morning.",
     "standing": "It stands at %s, for good.",
@@ -19,8 +19,8 @@
   "gifts": [
     {
       "id": "square_benches", "name": "Benches and lamps", "price": 1500, "plaza": "station_square",
-      "blurb": "Two benches and two lamps. Anyone may sit down. That is the whole idea.",
-      "press": "You sit for a moment. It holds.", "verb": "Sit a moment",
+      "blurb": "Two benches and two lamps. Anybody can sit down, for as long as they like.",
+      "press": "You sit for a moment. The bench doesn't even wobble.", "verb": "Sit a moment",
       "parts": [
         { "kind": "bench", "at": [4.76, 37.45], "size": [1.25, 0.7], "height": 1.0, "turn": 0 },
         { "kind": "lamp", "at": [5.51, 37.45], "size": [0.24, 0.24], "height": 1.9, "turn": 0 },
@@ -29,13 +29,13 @@
       ],
       "people": {
         "bram": ["That bench on the Square holds two people and one argument. Lin and I tested it.", "Sat on your bench last night, Doc. Did nothing at all. I was busy with it for an hour."],
-        "lin": ["There is a bench now. I have sat on it. It did not need a label.", "I read my notebook under your lamp. The light is warm. The notebook did not mind."]
+        "lin": ["There is a bench now. I have sat on it. It did not need a label.", "I read my notebook under your lamp. The light is warm, and I stayed for an hour."]
       }
     },
     {
       "id": "science_garden", "name": "A garden", "price": 3000, "plaza": "science_plaza",
       "blurb": "Two flower beds, one on each side of the sign. Somebody else does the watering.",
-      "press": "You smell a flower through your helmet. It smells of helmet.", "verb": "Smell a flower",
+      "press": "You try to smell a flower through your helmet. All you can smell is the helmet.", "verb": "Smell a flower",
       "parts": [
         { "kind": "bed", "at": [-42.6, -66.5], "size": [2.6, 2.6], "height": 1.5, "turn": 0 },
         { "kind": "bed", "at": [-37.4, -66.5], "size": [2.6, 2.6], "height": 1.5, "turn": 0 }
@@ -53,8 +53,8 @@
         { "kind": "clock", "at": [-20.2, 87.5], "size": [1.6, 1.6], "height": 4.2, "turn": 0 }
       ],
       "people": {
-        "posy": ["There's a clock at the Market Square, love. I park, I look up, I pour. Lovely.", "Your clock has four faces and not one of them has asked me for a refill."],
-        "kestrel": ["I like your clock. It asks for nothing. Few things at a market do.", "A farm that gives things away. I will have to raise my opinion. Not my prices."]
+        "posy": ["There's a clock at the Market Square now, love. I can look up and see how late I am.", "Your clock has four faces and not one of them has asked me for a refill."],
+        "kestrel": ["I like your clock. It tells me the time and does not try to sell me anything.", "A farm that gives things away. I think better of you now, but my prices are the same."]
       }
     },
     {
@@ -65,20 +65,20 @@
         { "kind": "bay", "at": [3.7, -37.55], "size": [2.7, 3.0], "height": 2.6, "turn": 90 }
       ],
       "people": {
-        "bram": ["I've got a second bay, Doc. In the Works Yard. I stood under the roof when nothing was falling. Lovely.", "Two benches now. One's for tools. The other one's for tools.", "I keep going to the first bay. Habit. The second one knows I mean well."],
+        "bram": ["I've got a second bay, Doc. In the Works Yard. I stood under the roof when nothing was falling. Lovely.", "I've got two benches now, Doc. One's for tools, and so's the other one.", "I keep going to the first bay out of habit. Then I have to walk over to the new one."],
         "posy": ["Bram showed me his new roof in the Works Yard. I had to look at it from both sides."]
       }
     },
     {
       "id": "east_shelter", "name": "A shelter with a kettle", "price": 6000, "plaza": "east_post",
-      "blurb": "Three walls, a roof and a kettle, a long way from anything. The kettle is most of it.",
+      "blurb": "Three walls, a roof and a kettle, a long way from anything. Most people come for the kettle.",
       "press": "The kettle is on. It is always just about to boil.", "verb": "Put the kettle on",
       "parts": [
         { "kind": "shelter", "at": [85.3, 24.95], "size": [2.3, 1.7], "height": 2.4, "turn": 0 }
       ],
       "people": {
         "roz": ["Best shelter out east. I'm not saying it's the only one. I'm saying I counted.", "I waited at the East Post yesterday. I wasn't waiting for anything. There's a kettle."],
-        "posy": ["A kettle! At the East Post! On my own route! I had a cup. Don't tell the truck."]
+        "posy": ["There's a kettle at the East Post now, right on my route! I had a cup. Don't tell the truck."]
       }
     }
   ]

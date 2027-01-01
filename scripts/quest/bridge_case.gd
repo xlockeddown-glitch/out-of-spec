@@ -387,12 +387,16 @@ static func talk(farm: Node, day: int, chooser: String = "") -> String:
 	return _voiced(farm, lines("talk/" + stage))
 
 
-## One line a day from the bridge, once everybody is off duty. Only from someone who is there.
+## A line a day from each of B Shift at the bridge, once everybody is off duty. Only from those who are there.
 static func after_line(farm: Node, day: int) -> String:
-	var said: Array = DataManager.get_value(TABLE, "after/" + choice_of(farm), [])
-	if RulerQuest.offered(farm):
-		said = said.filter(func(words: String) -> bool: return is_up(farm, words.get_slice(":", 0).to_lower()))
-	return "" if said.is_empty() else str(said[posmod(day, said.size())]).replace("%s", say(num("WARM_C")))
+	var all: Array = DataManager.get_value(TABLE, "after/" + choice_of(farm), [])
+	var said: PackedStringArray = []
+	for who: String in SticksCase.PEOPLE:
+		if RulerQuest.offered(farm) and not is_up(farm, who):
+			continue
+		var own: Array = all.filter(func(words: String) -> bool: return words.begins_with(who.to_upper() + ":"))
+		said.append(NpcMoods.everyday_line(farm, who, day, own))
+	return "\n".join(said).replace("%s", say(num("WARM_C")))
 
 
 ## Why a saved state can't be used, or "". Not tied to the numbers in the data, which can change.

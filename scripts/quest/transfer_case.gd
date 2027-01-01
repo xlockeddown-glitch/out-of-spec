@@ -358,9 +358,8 @@ static func hers(text: String) -> String:
 
 
 ## Her line at the bench: one a day, the same for everyone.
-static func talk_line(day: int) -> String:
-	var all: Array = lines("talk")
-	return "" if all.is_empty() else str(all[posmod(day, all.size())])
+static func talk_line(farm: Node, day: int) -> String:
+	return NpcMoods.everyday_line(farm, "odalys", day, lines("talk"))
 
 
 # --- Saves --------------------------------------------------------------------

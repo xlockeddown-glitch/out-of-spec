@@ -148,7 +148,8 @@ static func page(farm: Node, station: String, day: int) -> Dictionary:
 	var said: String = _by_plan("pages/%s/%s" % [stage, station], state)
 	if stage == "settled" and said == "":
 		var talk: Array = DataManager.get_value(TABLE, "daily/%s_%s" % [station, plan_of(state)], [])
-		said = "" if talk.is_empty() else _fill(str(talk[posmod(day, talk.size())]))
+		# Hush speaks in one ending and prints cards in the other.
+		said = _fill(NpcMoods.everyday_line(farm, "hush_" + plan_of(state) if station == "hush" else station, day, talk))
 	if said == "":
 		return {}
 	match stage:

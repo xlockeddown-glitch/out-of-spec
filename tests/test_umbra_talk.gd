@@ -98,7 +98,7 @@ func test_every_gift_exists_and_gets_its_line() -> String:
 		"hester": {"lensberry": "", "lantern_toast": "It's round and dark at the edges, just like an eclipse! You do listen.", "dust_turnip": "Thank you, dear. Pop it in the tin.",
 			"five_alarm_chilli": "My eyes are streaming, dear, and I need them for the eclipse."},
 		"desmond": {"berry_broth": "It's nice and warm. I'll just hold it for a while.", "dust_turnip": "Thank you. I'll find a place for it.",
-			"bubble_pods": "Those are the ones that pop, aren't they? I sleep in that tent."},
+			"bubble_pods": "Thank you. Those are the ones that pop, aren't they? It's just that I sleep in that tent."},
 	}
 	return _meters._alone(func(farm: Node, walkers: Node, _heard: Array[int]) -> String:
 		_at_stage(farm, "camped")

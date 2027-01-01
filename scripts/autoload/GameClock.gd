@@ -42,6 +42,21 @@ var _host_days: float = 0.0
 var _host_limit: float = 0.0
 
 
+## Stops the clock while `page` is up, so the pages a new farm opens with cost no time of
+## day 1. A guest's clock is the host's, and a clock someone else has stopped stays theirs.
+func hold_for(page: CanvasItem) -> void:
+	if paused or FarmCommands.guest or not page.is_visible_in_tree():
+		return
+	paused = true
+	var held: Array[bool] = [true]
+	var go_on := func() -> void:
+		if held[0]:
+			held[0] = false
+			paused = false
+	page.hidden.connect(go_on, CONNECT_ONE_SHOT)
+	page.tree_exiting.connect(go_on, CONNECT_ONE_SHOT)
+
+
 func _process(delta: float) -> void:
 	if FarmCommands.guest:
 		_run_as_guest(delta)
