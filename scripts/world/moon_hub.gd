@@ -178,6 +178,10 @@ func _nearby_pick() -> Clickable:
 	return super._nearby_pick()
 
 
+func _playing_animal() -> MoonAnimal:
+	return weasel if weasel != null and weasel.is_playing() else super()
+
+
 # Anchor the prompt over the cap, clear of the hands. Repeat the handwriting at HUD size.
 func _update_verb_prompt(pick: Clickable) -> void:
 	if pick != null and pick == ice_click and camera != null and _can_prompt(pick):

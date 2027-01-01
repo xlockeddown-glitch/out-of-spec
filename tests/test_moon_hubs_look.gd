@@ -48,6 +48,22 @@ func _count_type(node: Node, type_name: String) -> int:
 	return total
 
 
+## The same for the animal of a deck, with the two targets that hang on the deck itself: one to begin, one to play.
+func _animal_type(hub: PhobosHub, type_name: String) -> int:
+	var targets: Array[Node] = [hub.animal.click, hub.animal.get("lamp_click" if hub.animal is WaterBear else "knock_click")]
+	return _count_type(hub.animal, type_name) + _count_type(targets[0], type_name) + _count_type(targets[1], type_name)
+
+
+## And for the deck without it.
+func _deck_type(hub: PhobosHub, type_name: String) -> int:
+	return _count_type(hub, type_name) - _animal_type(hub, type_name)
+
+
+func _animal_problem(hub: PhobosHub) -> String:
+	var has: Array[int] = [_animal_type(hub, "StaticBody3D"), _animal_type(hub, "Area3D"), _animal_type(hub, "CollisionShape3D")]
+	return "" if has == [1, 2, 3] else "The animal has %s bodies, targets and shapes." % [has]
+
+
 func test_phobos_and_deimos_hubs_build_deterministically() -> String:
 	var problem: String = ""
 	for path: String in [SceneSwitcher.PHOBOS_SCENE, SceneSwitcher.DEIMOS_SCENE]:
@@ -410,8 +426,8 @@ func test_boxes_and_a_drum_pad_stand_in_for_missing_models() -> String:
 func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 	var problem: String = ""
 	var phobos: PhobosHub = _open(SceneSwitcher.PHOBOS_SCENE)
-	var p_static: int = _count_type(phobos, "StaticBody3D")
-	var p_area: int = _count_type(phobos, "Area3D")
+	var p_static: int = _deck_type(phobos, "StaticBody3D")
+	var p_area: int = _deck_type(phobos, "Area3D")
 	var p_lights: int = _count_type(phobos, "OmniLight3D")
 	if p_static != 10 + 1:
 		problem = "PhobosHub StaticBody3D count changed: expected 11 (one is the practice slab, one the finds' rack), got %d." % p_static
@@ -427,13 +443,15 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 		"Desk": Vector3(5.0, 0.0, -4.5),
 	}:
 		problem = "PhobosHub _spots() changed."
+	if problem == "":
+		problem = _animal_problem(phobos)
 	_drop(phobos)
 	if problem != "":
 		return problem
 
 	var deimos: PhobosHub = _open(SceneSwitcher.DEIMOS_SCENE)
-	var d_static: int = _count_type(deimos, "StaticBody3D")
-	var d_area: int = _count_type(deimos, "Area3D")
+	var d_static: int = _deck_type(deimos, "StaticBody3D")
+	var d_area: int = _deck_type(deimos, "Area3D")
 	var d_lights: int = _count_type(deimos, "OmniLight3D")
 	if d_static != 13 + 1:
 		problem = "DeimosHub StaticBody3D count changed: expected 14 (one is the finds' rack), got %d." % d_static
@@ -448,6 +466,8 @@ func test_collision_counts_lights_and_spots_are_unchanged() -> String:
 		"Pod": Vector3(16.0, 0.0, -2.5),
 	}:
 		problem = "DeimosHub _spots() changed."
+	if problem == "":
+		problem = _animal_problem(deimos)
 	_drop(deimos)
 	return problem
 
