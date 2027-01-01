@@ -98,7 +98,7 @@ static func _build() -> Dictionary[StringName, Array]:
 			_box(0.0, 1.05, 1.15, 0.5, 0.5, 0.5, ScopeTheme.ENAMEL_TOP), _box(0.0, 1.05, 1.15, 0.6, 0.1, 0.6, ScopeTheme.AMBER)], 0.8),
 	]
 	out[WHEELS] = [
-		_part(&"standard_ag_tires", "Standard Ag Tires", "The standard engine.", {}, []),
+		_part(&"standard_ag_tires", "Standard Ag Tires", "The standard tires.", {}, []),
 		_part(&"wide_crawler_tracks", "Wide Crawler Tracks", "+ wading, − top speed, − turning", {&"wade": 1.25, &"speed": 0.85, &"turn": 0.8}, [
 			_box(-0.95, 0.35, 0.0, 0.5, 0.7, 2.4, ScopeTheme.SHADOW), _box(0.95, 0.35, 0.0, 0.5, 0.7, 2.4, ScopeTheme.SHADOW)]),
 		_part(&"rock_climber_wheels", "Rock-Climber Wheels", "+ wading, + turning, − top speed", {&"wade": 1.15, &"turn": 1.1, &"speed": 0.9}, [
