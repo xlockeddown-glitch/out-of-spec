@@ -245,7 +245,9 @@ func _way(scene: WalkAreaScene, from: Vector3, to: Vector3, solid: Dictionary[Ve
 	var queue: Array[Vector2i] = [start]
 	var best: Vector2i = start
 	for cell: Vector2i in queue:
-		if (cell - goal).length_squared() < (best - goal).length_squared():
+		# After being stopped here, another cell just as near is worth a try.
+		if (cell - goal).length_squared() < (best - goal).length_squared() \
+				or (best == start and not solid.is_empty() and (cell - goal).length_squared() == (start - goal).length_squared()):
 			best = cell
 		for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			if not came.has(cell + side) and not solid.has(cell + side) and scene.state.passable(cell + side):
@@ -601,7 +603,9 @@ func into_crawl() -> String:
 	return "" if await wait_place(AquiferCrawl.ID) else "still at " + place_id()
 
 
-func scene_hairbreadth() -> void:
+## To the Aquifer in the rovers and through its crawl, as far as the crawl.
+func _to_the_crawl() -> void:
+	await _home()
 	await _mid_morning()
 	in_the_dome([GameState.local_player_id, friend])
 	await wait(1.0)
@@ -615,13 +619,22 @@ func scene_hairbreadth() -> void:
 	await _park_below(AquiferCrawl.hub_position())
 	var theirs: Variant = await there("into_crawl")
 	say("  into the crawl: friend, host", [theirs, await into_crawl()])
-	for step: Array in [[Hairbreadth.GATE, Hairbreadth.ID, "Hairbreadth"], ["tower_stairs", TowerTop.ID, "tower top"]]:
-		theirs = await there("by_door", [step[0], step[1]])
-		say("  by %s: friend, host" % step[0], [theirs, await by_door(step[0], step[1])])
-		say("  the host has the friend in there", CoopWalkers.is_in_area(friend, step[1]))
-		await _use_place(step[2])
-	theirs = await there("by_door", ["tower_stairs", Hairbreadth.ID])
-	say("  down again: friend, host", [theirs, await by_door("tower_stairs", Hairbreadth.ID)])
+
+
+func _both_by(door: String, area_id: String) -> void:
+	var theirs: Variant = await there("by_door", [door, area_id])
+	say("  by %s: friend, host" % door, [theirs, await by_door(door, area_id)])
+	say("  the host has the friend in there", CoopWalkers.is_in_area(friend, area_id))
+
+
+## Needs both in their rovers, so it runs before the scenes that put them on foot.
+func scene_hairbreadth() -> void:
+	await _to_the_crawl()
+	await _both_by(Hairbreadth.GATE, Hairbreadth.ID)
+	await _use_place("Hairbreadth")
+	await _both_by(TowerTop.STAIRS, TowerTop.ID)
+	await _use_place("tower top")
+	await _both_by(TowerTop.STAIRS, Hairbreadth.ID)
 	await compare("after the tower")
 	for screen: int in 2:  # the crawl's hatch up to the hub, then the hub's way out
 		var left: int = send("up_to_hub")
@@ -632,6 +645,23 @@ func scene_hairbreadth() -> void:
 	await _home()
 	say("  on the farm: host, friend", [how(), await there("how")])
 	await compare("after the brick town")
+
+
+## Both are still on top of the tower at 02:00, when the crew carries everybody out. Needs the rovers too.
+func scene_late() -> void:
+	await _to_the_crawl()
+	await _both_by(Hairbreadth.GATE, Hairbreadth.ID)
+	await _both_by(TowerTop.STAIRS, TowerTop.ID)
+	for hour: float in [0.0, 2.0]:
+		new_phone()
+		await there("new_phone")
+		var at: float = TunnelRecall.at_hour(GameClock.get_day_index(), hour)
+		GameClock.elapsed_days = at - 0.0005
+		await _clock_at(at)
+		await wait(5.0)
+		say("--- %02d:00 on the tower: host, friend" % int(hour), [how(), await there("how")])
+		say("  their phones: host, friend", [new_phone(), await there("new_phone")])
+	await compare("after the crew came")
 
 
 func up_to_hub() -> void:
@@ -728,13 +758,27 @@ func scene_midnight() -> void:
 		var opened: Variant = await there("open_spot", [key])
 		if not opened is Array or opened.is_empty():
 			continue
-		await _mid_morning()
-		GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.0 - 0.0005
-		await wait(4.0)
-		_report("friend", "midnight with %s open" % [opened], await there_long("finish_pages"))
-		say("  day: host, friend", [GameClock.get_day_index(), (await there("how"))["day"]])
-		await compare("after midnight at " + key)
+		# Real midnight is three quarters into the game's day; the day's number changes at 06:00.
+		var day: int = GameClock.get_day_index()
+		GameClock.elapsed_days = float(day) - 0.25 - 0.0005
+		await _clock_at(float(day) - 0.25)
+		_report("friend", "00:00 with %s open" % [opened], await there_long("finish_pages"))
+		opened = await there("open_spot", [key])
+		GameClock.elapsed_days = float(day) - 0.0005
+		await _clock_at(float(day))
+		_report("friend", "06:00 with %s open" % [opened], await there_long("finish_pages"))
+		say("  day before, then host, friend", [day, GameClock.get_day_index(), (await there("how"))["day"]])
+		await compare("after the night at " + key)
 	await _both_out()
+
+
+## Until the host's clock has gone past `days`, and the friend has had time to hear of it.
+func _clock_at(days: float) -> void:
+	for i: int in 40:
+		if GameClock.elapsed_days >= days:
+			break
+		await wait(0.5)
+	await wait(3.0)
 
 
 func open_spot(key: String) -> Array:

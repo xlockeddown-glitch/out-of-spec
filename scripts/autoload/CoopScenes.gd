@@ -112,13 +112,16 @@ func confirm_source(path: String) -> void:
 	report_scene(path)
 
 
-## The walk scene is shared by farm rooms and crawlspaces. Only a hatch back
-## into a rover zone puts this screen below for the recall.
+## The walk scene is shared by farm rooms and crawlspaces. A hatch back into a rover zone puts
+## this screen below for the recall, and so does a room behind such a crawl, as the brick town is.
 func below_for_recall() -> bool:
 	var path: String = _scene_path()
 	if path == WalkAreaScene.SCENE_PATH:
 		var area: WalkArea = WalkArea.get_area(WalkAreaScene.area_id)
-		return area != null and SceneSwitcher.is_zone_scene(area.exit_scene)
+		if area == null:
+			return false
+		return SceneSwitcher.is_zone_scene(area.exit_scene) or ElevatorRooms.has(area.id) \
+				or GameState._is_zone_place(SideRooms.place_of(area.id))
 	return SceneSwitcher.is_zone_scene(path)
 
 
