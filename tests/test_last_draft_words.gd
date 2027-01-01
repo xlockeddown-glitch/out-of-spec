@@ -352,6 +352,9 @@ func _texts() -> Dictionary[String, String]:
 	var out: Dictionary[String, String] = {}
 	for file: String in FILES:
 		_walk(_raw(file), file, out)
+	for path: String in out.keys():
+		if path.begins_with("quest_places/waits/"):  # rules for the code, not words for the player
+			out.erase(path)
 	return out
 
 
