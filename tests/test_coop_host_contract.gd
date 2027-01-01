@@ -151,9 +151,9 @@ const CONTROL_RESULTS: Dictionary = {
 		&"accept_job"],
 	"BOARD: First Water. Not offered yet.\nBOARD: Read the Probe. Not offered yet.\nBOARD: First Calibration. Not offered yet.": [
 		&"read_farm_board"],
-	"Not yet. The lamp is out.": [
+	"You can't go in yet. The lamp is still out.": [
 		&"burrow_probe"],
-	"Not yet. Read three depths at the bench first.": [
+	"Read three depths at the bench first.": [
 		&"burrow_bed"],
 	"The beds aren't ready yet.": [
 		&"burrow_settle"],

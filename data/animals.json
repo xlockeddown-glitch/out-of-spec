@@ -10,45 +10,45 @@
     "ring": "Far out, where the fields end.",
     "night": "Go out after dark.",
     "chicks": {"name": "Hen with three chicks", "verb": "Count them", "lines": [
-      "Three chicks. You count again. Still three.", "The last chick stops to look at you. Then it remembers, and runs.", "The hen counts you, too."]},
+      "You count three chicks. You count again to be sure, and there are still three.", "The last chick stops to look at you, then runs to catch up with the others.", "The hen counts you, too."]},
     "lookout": {"name": "Goat on a rock", "verb": "Say hello", "lines": [
-      "The goat looks down at you. It has the better view.", "The goat chews. You wait. The goat wins.", "You say hello. The goat thinks about it."]},
+      "The goat looks down at you from the rock. It has a better view up there.", "You wait for the goat to move, but it just keeps chewing.", "You say hello, and the goat looks at you for a while."]},
     "pair": {"name": "Two rabbits", "verb": "Sit down with them", "lines": [
-      "One eats, one keeps watch. Then they swap.", "You sit down. Nobody runs.", "The one on watch is watching you. It's very good at it."]},
+      "One rabbit eats while the other keeps watch, and then they swap.", "You sit down slowly, and neither of them runs away.", "The one keeping watch hasn't taken its eyes off you."]},
     "file": {"name": "Goats in a line", "verb": "Let them pass", "lines": [
-      "Four goats go by, one behind the other. The last one nods.", "They have somewhere to be. They don't say where.", "The first goat stops. So does everyone. Then they go on."]},
+      "Four goats go by, one behind the other. The last one nods at you.", "They walk right past you, as if they're late for something.", "The first goat stops, so they all stop. Then they go on."]},
     "far_hen": {"name": "Hen on a warm stone", "verb": "Ask the way", "lines": [
-      "The hen looks north, then south, then at you. No help at all.", "It has found the only warm stone out here, and it isn't sharing.", "You ask the way. The hen sits down."]},
+      "The hen looks north, then south, then at you. That's no help at all.", "It has found the only warm stone out here, and it isn't sharing.", "You ask the way, and the hen sits down."]},
     "night_rabbits": {"name": "Rabbits in the dark", "verb": "Keep still", "lines": [
-      "Small feet, all around you. Then quiet.", "One sits on your boot for a moment. It's warmer than the ground.", "Six ears. All of them point at you."]},
+      "You hear small feet all around you, and then it goes quiet.", "One sits on your boot for a moment. It's warmer than the ground.", "You can just see six ears in the dark, and all of them point at you."]},
     "sleepers": {"name": "Sleeping goats", "verb": "Tiptoe past", "lines": [
-      "One goat opens one eye. It closes again.", "They're leaning on each other. If one gets up, both fall over.", "You hold your breath. The goats don't."]},
+      "One goat opens one eye to look at you, then goes back to sleep.", "They're leaning on each other. If one gets up, both fall over.", "You hold your breath and tiptoe past, and not one of them wakes up."]},
     "underground": "Somewhere under the ground.",
     "mine_hen": {"name": "Hen at the seam", "verb": "Ask what it found", "lines": [
-      "It scratches at the rock. You scratch at the rock. Good work, both of you.", "It has found a small stone. It's very proud of it.", "The hen looks at your pickaxe, then at you. It uses its feet."]},
+      "It scratches at the rock, so you help it scratch for a while.", "It has found a small stone. It's very proud of it.", "The hen looks at your pickaxe, then goes on digging with its feet."]},
     "lava_goat": {"name": "Goat on the warm floor", "verb": "Sit down too", "lines": [
-      "The floor is warm. The goat knew that first.", "You sit down. The goat moves over, a little.", "It chews slowly. The cave ticks as it cools. Neither of you is in a hurry."]},
+      "The floor is nice and warm here. The goat found the spot before you did.", "You sit down, and the goat moves over a little to make room.", "The goat chews slowly while the cave ticks and cools. Neither of you is in a hurry."]},
     "ice_rabbits": {"name": "Rabbits in the frost", "verb": "Breathe quietly", "lines": [
-      "Two small clouds of breath, then a third one. That one is yours.", "They sit close together. You can see why.", "One has frost on its ears. It doesn't seem to mind."]},
+      "You can see two small clouds of breath, and a third one that is yours.", "They're sitting close together to keep warm.", "One has frost on its ears. It doesn't seem to mind."]},
     "valles_goat": {"name": "Goat in the canyon wall", "verb": "Ask how it got in", "lines": [
-      "It looks up at a crack you couldn't put your arm through. Then at you.", "You ask how it got in. It asks you nothing. Fair.", "It stands where you wanted to stand. It got here first."]},
+      "It looks up at a crack you couldn't put your arm through, then at you.", "You ask how it got in, but the goat just looks at you.", "It's standing right where you wanted to stand, but it got here first."]},
     "aquifer_rabbits": {"name": "Rabbits by the water", "verb": "Wait your turn", "lines": [
-      "One drinks, one listens. The pump house hums.", "A drop falls. Four ears turn. It was only a drop.", "They finish, and shake their feet, one at a time."]},
+      "One drinks while the other listens to the pump house humming.", "A drop of water falls, and all four ears turn toward it.", "They finish drinking and shake the water off their feet, one foot at a time."]},
     "olympus_hen": {"name": "Hen in the dark", "verb": "Say hello", "lines": [
-      "You say hello. The cave says hello. The hen says nothing at all.", "It clucks once and listens to it come back. It seems pleased.", "It's a long way up for a hen. It doesn't want to talk about it."]},
+      "You say hello, and the cave says it back. The hen says nothing at all.", "It clucks once and listens to the echo. It seems pleased with it.", "It's a long way up for a hen. It doesn't want to talk about it."]},
     "polar_rabbit": {"name": "Rabbit in the snow", "verb": "Look for it", "lines": [
-      "You look for it. It was looking at you the whole time.", "Two ears in the snow. Then a nose.", "It sits very still, and thinks you can't see it."]},
+      "You look around for it, and it has been looking at you the whole time.", "You see two ears in the snow, and then a nose.", "It sits very still, and thinks you can't see it."]},
     "room": "Somewhere through a door.",
     "song_rabbit": {"name": "Rabbit with its ears up", "verb": "Listen too", "lines": [
-      "It has its ears up. The cave hums a low note. The rabbit hums nothing back.", "One ear turns to the high note, one to the low. You only have the one direction.", "The song stops for a moment. The rabbit waits. So do you."]},
+      "The cave hums a low note, and the rabbit puts its ears up to listen.", "One ear turns to the high note and the other to the low one. You try it, but your ears don't move.", "The song stops for a moment, so you both wait for it to start again."]},
     "gallery_goat": {"name": "Goat in the gallery", "verb": "Say hello, softly", "lines": [
-      "You say hello. The gallery says hello. The goat looks at the gallery.", "It bleats once and listens to five other goats.", "It has found the quietest corner and is chewing in it."]},
+      "You say hello, and the gallery says it back. The goat looks around to see who that was.", "It bleats once, and the echo sounds like five other goats.", "It has found the quietest corner and is chewing in it."]},
     "garden_hen": {"name": "Hen in the winter garden", "verb": "Help it look", "lines": [
-      "It is looking for something under the leaves. You look too. It's leaves.", "It has made a small hollow in the warm soil and is very pleased with it.", "The hen checks each bed in turn. All present."]},
+      "It's looking for something under the leaves. You help it look, but you only find more leaves.", "It has made a small hollow in the warm soil and is very pleased with it.", "The hen walks past the beds one by one, as if it's checking on them."]},
     "locker_hen": {"name": "Hen on the shelf", "verb": "Ask for a parcel", "lines": [
-      "It has no parcel for you. It checked by sitting on them.", "It's on a shelf marked FRAGILE. It looks sturdy.", "You ask. It thinks about it. Not today."]},
+      "It has no parcel for you. It checked by sitting on them.", "It's sitting on a shelf marked FRAGILE, but it looks sturdy enough.", "You ask for a parcel, and the hen goes back to sleep."]},
     "barrel_goat": {"name": "Goat by the barrels", "verb": "Keep it company", "lines": [
-      "It leans on a barrel. The barrel doesn't mind.", "It has smelled every barrel and has a favorite. It won't say which.", "You sit down together. Something drips, slowly, on purpose."]},
+      "It's leaning on a barrel, so you lean on the one next to it.", "It has smelled every barrel, and it keeps going back to the same one.", "You sit down together and listen to one of the barrels drip."]},
     "snow_rabbits": {"name": "Rabbits in the snow", "verb": "Stand very still", "lines": [
       "You stand very still. So do they. They're better at it.", "Two rabbits, white on white. You count them again to be sure.", "One of them thumps. It's a small sound, and the snow keeps it."]}
   },
