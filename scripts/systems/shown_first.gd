@@ -3,7 +3,7 @@ extends RefCounted
 ## The small games on the farm come one at a time. Somebody visits, stands next to the first spot of a
 ## game and shows how it goes, and from the next morning on its spots take turns with the others.
 ## Every morning the host deals which spots are out that day. Words and numbers: data/small_games.json.
-## A farm with no entry has every spot out. That is what old saves are until they are opened.
+## A farm with no entry has every spot out. That is what an old save is until its first new morning.
 
 const PATH: String = "res://data/small_games.json"
 ## Saved and synced inside gem_state, because SAVED_LATER may not grow.
@@ -146,12 +146,11 @@ static func begin(farm: Node) -> void:
 		"from": day - int(GemOrders.data.duration), "day": day, "out": {}})
 
 
-## When a save is opened. An old one keeps each game anybody on it has played, and today's spots stay.
+## When a save is opened. An old one stays as it is for the rest of the day, and dawn() reads what it played.
 static func mend(farm: Node) -> void:
 	var day: int = GameClock.get_day_index()
 	var now: Dictionary = entry(farm)
 	if now.is_empty():
-		_keep(farm, {"known": _played(farm, day), "last": {}, "open": {}, "next": day + 1, "from": day + 1, "day": day, "out": {}})
 		return
 	# A date that hasn't come yet is damage, and waiting for it would leave the farm without games.
 	now = now.duplicate(true)
@@ -200,8 +199,11 @@ static func notice(farm: Node) -> void:
 	_keep(farm, now)
 
 
+## The first morning of an old save: it knows each game anybody on it played up to last night.
 static func dawn(farm: Node, day: int) -> void:
-	if entry(farm).is_empty() or entry(farm).day >= day:
+	if entry(farm).is_empty():
+		_keep(farm, {"known": _played(farm, day - 1), "last": {}, "open": {}, "next": day, "from": day, "day": day - 1, "out": {}})
+	if entry(farm).day >= day:
 		return
 	var now: Dictionary = entry(farm).duplicate(true)
 	# A place written down before the deal was looked for while nothing was out.
