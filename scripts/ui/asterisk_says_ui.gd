@@ -181,7 +181,7 @@ func _request() -> void:
 		else:
 			_show_phase("retry", reply.reason, "Try again")
 	elif _ticket:
-		_finish(Winnings.words(reply) + (" You got a little less XP because you asked to see the moves again." if _looks else ""))
+		_finish(Winnings.words(reply) + (" You got a little less XP because you needed another try." if _looks else ""))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -211,10 +211,11 @@ func _leading() -> bool:
 func _next() -> void:
 	if _rest or _closed or not _go.visible:
 		return
-	_touched()
 	if _phase in ["retry", "off"]:
-		_request()
+		_age = 0
+		_request()  # This press tells the host itself.
 	else:
+		_touched()
 		if _phase == "copy":
 			_looks += 1
 		_watch()
@@ -239,6 +240,7 @@ func _choose(move: int) -> void:
 	_touched()
 	var word: String = GoatSteps.MOVES[move - 1]
 	if not _leading() and str(move) != _rows[_round][_mine.length()]:
+		_looks += 1  # Costs what seeing the moves again does, so trying every key isn't free.
 		_hint.text = "%s isn't the one. Try again, or press Show me again." % word
 		return
 	_mine += str(move)
@@ -259,7 +261,7 @@ func _touched() -> void:
 	_age = 0
 	if _pending and _ticket and _since_host >= HOLD_AGAIN:
 		_since_host = 0
-		FarmCommands.request(&"asterisk_start", [_slot, _day, _mode, _page_id])
+		FarmCommands.hold_turn(&"asterisk_start", [_slot, _day, _mode, _page_id])
 
 ## The move whose sign shows in this place of the row, or 0 for a blank one.
 func _sign_at(i: int) -> int:
@@ -311,7 +313,7 @@ func _advance(delta: float) -> void:
 	elif _leading():
 		_matched()
 	else:
-		_show_phase("copy", "Now do her moves from memory. If you forget, you can see them again for a little less XP.", "Show me again")
+		_show_phase("copy", "Now do her moves from memory. A wrong press, or seeing them again, means a little less XP.", "Show me again")
 
 # A cut-paper sunset behind the rock. Leave the signs on clear paper.
 func _draw_track() -> void:

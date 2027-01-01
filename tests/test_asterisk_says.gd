@@ -248,6 +248,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		return "Lost answer did not pay."
 	guest.answer_timeout_ms = 3000
 	var xp := farm.skill_xp("husbandry", who)
+	_ask(guest, &"asterisk_start", start)  # The page says its player is still there.
 	var paid: Dictionary = _ask(guest, &"asterisk_finish", args)
 	if not paid.ok or xp <= 0 or xp != farm.skill_xp("husbandry", who):
 		return "Replay paid twice."
@@ -280,6 +281,80 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 	CoopSession.players.assign(_host_end.players)
 	_walk(who, at)
 	return "Played twice after rejoining." if _ask(back, &"asterisk_start", start).ok else ""
+
+func test_guest_press() -> String:
+	return _play(_guest_press)
+
+## The "still here" message must not refuse the press that follows it. No session is
+## polled until both have gone out, which is what a slow link looks like.
+func _guest_press(farm: GameStateScript, guest: Node) -> String:
+	var who: String = guest.commands.state.local_player_id
+	var root := GameState.get_tree().root
+	var held := [MinigameSettings.mode(), FarmCommands.remote]
+	var out := CoopWalkers.out.duplicate(true)
+	GameState.new_farm()
+	GameState.set_world_seed(384)
+	FarmBorders.open_ground(384)
+	var problem := ""
+	for slot: int in 2:
+		var at := AsteriskSays.place(farm, slot, 7)
+		_walk(who, at)
+		CoopWalkers.stand(ME, ForageView._ground(at))
+		MinigameSettings.set_mode([Mode.OFF, Mode.STANDARD][slot])
+		FarmCommands.guest = true
+		FarmCommands.remote = guest._ask
+		var page := AsteriskSaysUI.new()
+		root.add_child(page)
+		page.set_process(false)
+		page.start(slot, 7)
+		if not _both(func() -> bool: return page._ticket != 0):
+			problem = "No turn: " + page._hint.text
+		else:
+			FarmCommands.guest = true
+			problem = _play_slowly(page)
+			farm._asterisk_turns[who].from = 0
+			var before := farm.skill_xp("husbandry", who)
+			if problem == "" and (page._phase != "wait" or not _both(func() -> bool: return page._phase != "wait")):
+				problem = "Slot %d's finish was not sent: %s" % [slot, page._hint.text]
+			var paid := farm.skill_xp("husbandry", who) - before
+			var full := int(DataManager.get_record(&"skills", "asterisk_" + GoatSteps.rarity(384, 7, slot), "xp_sources").xp)
+			if problem == "" and (page._phase != "done" or paid != full - slot):
+				problem = "Slot %d paid %d of %d: %s" % [slot, paid, full, page._hint.text]
+		page.close()
+		if problem != "":
+			break
+	MinigameSettings.set_mode(held[0])
+	FarmCommands.remote = held[1]
+	CoopWalkers.out.assign(out)
+	return problem
+
+## Reads long enough that the next press tells the host, then finishes the turn.
+func _play_slowly(page: AsteriskSaysUI) -> String:
+	if page._phase == "off":
+		page._process(AsteriskSaysUI.HOLD_AGAIN + 1)
+		page._next()
+		return ""
+	page._process(0.1)
+	page._next()
+	var wrong := true
+	for i: int in 2:
+		while page._phase == "watch":
+			page._process(2)
+		var lead := page._leading()
+		var row := "1".repeat(page._rows[i].length()) if lead else page._rows[i]
+		for j: int in row.length():
+			if wrong and not lead:
+				wrong = false
+				page._choose(int(row[j]) % 3 + 1)
+			if i == 1 and j == row.length() - 1:
+				page._since_host = AsteriskSaysUI.HOLD_AGAIN
+			page._choose(int(row[j]))
+		while lead and page._phase == "watch":
+			page._process(2)
+		if page._phase != "matched":
+			return "Row %d was not matched: %s" % [i, page._hint.text]
+		page._process(3.2)
+	return ""
 
 func test_save() -> String:
 	GameState.new_farm()
@@ -450,6 +525,7 @@ func _buttons(page: TestPage, mode: int) -> String:
 			return "No room or focus on the moves."
 		if not lead:
 			page.notes.clear()
+			var looked := page._looks
 			input._press(page._keys.get_child(int(row[0]) % 3), "mouse")
 			if page._mine != "":
 				return "A miss advanced."
@@ -457,10 +533,11 @@ func _buttons(page: TestPage, mode: int) -> String:
 				return "A miss showed the right sign: " + page._hint.text
 			if not page.notes.is_empty():
 				return "A miss played a move."
-			var looked := page._looks
+			if page._looks != looked + 1:
+				return "A wrong press was free."
 			page._go.grab_focus()
 			input._press(page._go, "key")
-			if page._looks != looked + 1 or page._phase != "watch":
+			if page._looks != looked + 2 or page._phase != "watch":
 				return "Could not see the moves again."
 			while page._phase == "watch":
 				page._process(2)
