@@ -1,9 +1,10 @@
 class_name MoonMeetings
 extends RefCounted
-## The animals one meets on the moons, at the belt and in two rooms. They are met like those on the farm (Meetings,
+## The animals one meets on the moons, at the belt, at the two stations over Mars and in two rooms. They are met like those on the farm (Meetings,
 ## GameState.animals_met), but each has a small game: the moon mouse's hop is timed, the snow weasel is found again
-## after it dug, the station cat is lured down with a toy, the brick tortoise gets its bricks back in order, and the
-## slipper hedgehog is followed without a noise.
+## after it dug, the station cat is lured down with a toy, the brick tortoise gets its bricks back in order, the
+## slipper hedgehog is followed without a noise, the station hamster's seeds are counted, and the cargo raccoon's lamps
+## are touched in its order.
 ## What a try is like comes from the farm's seed, the day and the turn, so the host and the player who asks
 ## work out the same one. The words and the numbers are in data/animals.json.
 
@@ -12,6 +13,8 @@ const KINDS: Dictionary[String, Dictionary] = {
 	"moon_mouse": {"place": Shuttle.OWN},
 	"snow_weasel": {"place": Shuttle.OUTER_MOONS},
 	"station_cat": {"place": Shuttle.BELT},
+	"station_hamster": {"place": Shuttle.PHOBOS},
+	"cargo_raccoon": {"place": Shuttle.DEIMOS},
 	"brick_tortoise": {"area": Hairbreadth.ID},
 	"slipper_hedgehog": {"area": QuietHouse.ID},
 }
@@ -21,6 +24,9 @@ const HOLES: int = 3
 const BRICKS: int = 4
 ## Where the hedgehog can sit: three places at the back of the room and three in front of them.
 const CORNERS: int = 6
+## The cards with a number on them, and the raccoon's lamps.
+const CARDS: int = 3
+const LAMPS: int = 3
 ## Turns of one day are this far apart in the deal, so the second one is not tomorrow's. No deal's length is a multiple.
 const TURN_STEP: int = 3
 
@@ -66,6 +72,10 @@ static func plan(world_seed: int, kind: String, day: int, turn: int) -> Dictiona
 			return _tortoise_plan(made, spec, roll)
 		"slipper_hedgehog":
 			return _hedgehog_plan(made, roll)
+		"station_hamster":
+			return _hamster_plan(made, spec, roll)
+		"cargo_raccoon":
+			return _raccoon_plan(made, spec, roll)
 	# Every hole it goes to is one of the other two. Now and then it goes there by way of the middle,
 	# but never when there are two of them: they would meet there, and nobody could tell which is which.
 	var at := ZoneDepth.draw(roll, 0, HOLES)
@@ -115,7 +125,7 @@ static func _tortoise_plan(made: Dictionary, spec: Dictionary, roll: int) -> Dic
 	return made
 
 
-## An order of bricks as one number.
+## An order of bricks or lamps as one number.
 static func order_code(order: Array[int]) -> int:
 	var code := 0
 	for which: int in order:
@@ -137,6 +147,43 @@ static func _hedgehog_plan(made: Dictionary, roll: int) -> Dictionary:
 		path.append(at)
 	made.path = path
 	made.answer = 1
+	return made
+
+
+## What goes into its cheeks, seed by seed or two at once, and -1 where one slips out again. The cards have the right
+## number and the two next to it, the lowest first.
+static func _hamster_plan(made: Dictionary, spec: Dictionary, roll: int) -> Dictionary:
+	var puts: Array[int] = []
+	var times := int(spec.puts[0]) + ZoneDepth.draw(roll, 0, int(spec.puts[1]) - int(spec.puts[0]) + 1)
+	var pair := ZoneDepth.draw(roll, 1, times)
+	for i: int in times:
+		puts.append(2 if spec.get("pairs", false) and (i == pair or ZoneDepth.draw(roll, 10 + i, int(words(made.kind).pair_one_in)) == 0) else 1)
+	if spec.get("drops", false):
+		puts.insert(2 + ZoneDepth.draw(roll, 2, times - 2), -1)
+	var total := 0
+	for put: int in puts:
+		total += put
+	var cards: Array[int] = []
+	var low := total - ZoneDepth.draw(roll, 3, CARDS)
+	for i: int in CARDS:
+		cards.append(low + i)
+	made.puts = puts
+	made.cards = cards
+	made.beat_s = float(spec.beat_s)
+	made.answer = total
+	return made
+
+
+## The lamps it touches, one after the other. Only a try that says so has the same one two times running.
+static func _raccoon_plan(made: Dictionary, spec: Dictionary, roll: int) -> Dictionary:
+	var order: Array[int] = [ZoneDepth.draw(roll, 0, LAMPS)]
+	var count := int(spec.lamps[0]) + ZoneDepth.draw(roll, 1, int(spec.lamps[1]) - int(spec.lamps[0]) + 1)
+	var again := 1 + ZoneDepth.draw(roll, 2, count - 1) if spec.get("twice", false) else -1
+	for i: int in range(1, count):
+		order.append(order[-1] if i == again else (order[-1] + 1 + ZoneDepth.draw(roll, 10 + i, LAMPS - 1)) % LAMPS)
+	made.order = order
+	made.beat_s = float(spec.beat_s)
+	made.answer = order_code(order)
 	return made
 
 

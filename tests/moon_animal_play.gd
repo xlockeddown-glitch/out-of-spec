@@ -32,7 +32,8 @@ func _on(place: String, body: Callable) -> String:
 		GameClock.elapsed_days = DAY + 0.2
 		GameState.shuttle_trips = { ME: _trip(place) }
 		GameState.player_places[ME] = [place, 0]
-		var path: String = {Shuttle.OWN: SceneSwitcher.OWN_MOON_SCENE, BeltHub.BELT: SceneSwitcher.BELT_SCENE}.get(place, SceneSwitcher.MOON_HUB_SCENE)
+		var path: String = {Shuttle.OWN: SceneSwitcher.OWN_MOON_SCENE, BeltHub.BELT: SceneSwitcher.BELT_SCENE,
+				Shuttle.PHOBOS: SceneSwitcher.PHOBOS_SCENE, Shuttle.DEIMOS: SceneSwitcher.DEIMOS_SCENE}.get(place, SceneSwitcher.MOON_HUB_SCENE)
 		var hub := (load(path) as PackedScene).instantiate() as PhobosHub
 		hub.change_scene = func(_path: String) -> void: pass
 		_tree().root.add_child(hub)

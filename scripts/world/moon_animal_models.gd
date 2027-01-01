@@ -39,8 +39,9 @@ static func bubble(parent: Node3D, node_name: String, across: float, at: Vector3
 shader_type spatial;
 render_mode unshaded, shadows_disabled, depth_draw_never;
 void fragment() {
-	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.4);
-	float shine = smoothstep(0.955, 0.975, dot(NORMAL, normalize(vec3(-0.42, 0.55, 0.72))));
+	vec3 way = normalize(NORMAL);
+	float edge = pow(1.0 - clamp(dot(way, VIEW), 0.0, 1.0), 2.4);
+	float shine = smoothstep(0.955, 0.975, dot(way, normalize(vec3(-0.42, 0.55, 0.72))));
 	vec3 tint = mix(vec3(0.72, 0.93, 1.0), vec3(1.0), shine);
 	ALBEDO = OUTPUT_IS_SRGB ? tint : pow(tint, vec3(2.2));
 	ALPHA = clamp(0.07 + edge * 0.7 + shine * 0.75, 0.0, 0.9);

@@ -89,6 +89,22 @@ func make_click(at: Vector3, size: Vector3, verb: String) -> Clickable:
 	return hub._clickable(made, position + at, size, verb, verb, func() -> bool: return has_prompt() and pick() == made)
 
 
+## Stops whoever walks into it, as a post `wide_m` across and as high as the walker.
+func make_solid(wide_m: float, at: Vector3 = Vector3.ZERO) -> void:
+	var body := StaticBody3D.new()
+	body.name = "Solid"
+	body.input_ray_pickable = false
+	body.collision_layer = 1
+	body.position = at + Vector3.UP
+	var shape := CollisionShape3D.new()
+	var post := CylinderShape3D.new()
+	post.radius = wide_m * 0.5
+	post.height = 2.0
+	shape.shape = post
+	body.add_child(shape)
+	add_child(body)
+
+
 ## Its place sign.
 func make_sign(high_m: float) -> Label3D:
 	var made := TunnelLook.label(words().sign, position + Vector3.UP * high_m, MoonLook.SCREEN_GLOW)
@@ -132,6 +148,19 @@ func pick() -> Clickable:
 	if stage != Stage.IDLE or not is_free() or distance() > near_m or Clickable.hovered not in [null, click]:
 		return null
 	return click
+
+
+## What the key works on when there is more than one thing to choose: the one under the mouse, or else the nearest.
+func nearest_click(clicks: Array[Clickable]) -> Clickable:
+	if not is_free() or distance() > near_m:
+		return null
+	if Clickable.hovered != null:
+		return Clickable.hovered if Clickable.hovered in clicks else null
+	var best: Clickable = null
+	for one: Clickable in clicks:
+		if best == null or one.position.distance_squared_to(player().position) < best.position.distance_squared_to(player().position):
+			best = one
+	return best
 
 
 ## The click, the key and the pad all end up here.

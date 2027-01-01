@@ -58,6 +58,13 @@ const SPOTS: Dictionary[String, Vector3] = {
 	"Hatch": Vector3(14.0, 0.0, -2.0),
 	"Desk": Vector3(5.0, 0.0, -4.5),
 }
+## The animal one meets at each of those two stations, and where.
+const ANIMALS_AT: Dictionary[String, Vector3] = {
+	Shuttle.PHOBOS: Vector3(8.5, 0, 6.0),
+	Shuttle.DEIMOS: Vector3(-2.5, 0, 13.0),
+}
+## No stones this close to it [PLACEHOLDER].
+const ANIMAL_ROOM_M: float = 3.0
 
 var walker: PhobosWalker
 var camera: IsoCamera
@@ -71,6 +78,8 @@ var hook_click: Inspectable
 var desk_click: Clickable
 ## The day's small finds on Phobos and Deimos (MoonFindField). Null on every other ground that is built on this class.
 var finds: MoonFindField
+## The animal one meets there. Null on every other ground.
+var animal: MoonAnimal
 ## Somebody to talk to on some days (slices 1054 and 1081).
 var chance_person: ChancePerson
 
@@ -233,7 +242,7 @@ func _flat_m(click: Clickable) -> float:
 
 ## The one thing the button is for now, however near something else is (a game with an animal, getting up).
 func _only_pick() -> Clickable:
-	return null
+	return animal.pick() if animal != null and animal.is_playing() else null
 
 
 ## Whether the button may use it only because it is near. What it may not is still there for the D-pad.
@@ -257,7 +266,12 @@ func _rope_in_reach() -> bool:
 func _nearby_pick() -> Clickable:
 	if _rope_in_reach():
 		return rope_click
-	# A find is only ever within two steps, and the slab within nine, so the find goes first.
+	# The animal and a find are only ever within a few steps, and the slab within nine, so those go first. Someone who
+	# stands nearer than the animal goes before it, unless its game is on.
+	var met: Clickable = animal.pick() if animal != null else null
+	if met != null:
+		var someone: Clickable = chance_person.pick() if chance_person != null and not animal.is_playing() else null
+		return someone if someone != null and _flat_m(someone) < _flat_m(met) else met
 	var find: Clickable = finds.pick() if finds != null else null
 	if find != null:
 		return find
@@ -554,6 +568,11 @@ func _add_scatter() -> void:
 		list = list.filter(UmbraLedge.clear_of_rope).filter(SlabProp.clear_of_slab)
 	elif _moon() == Shuttle.DEIMOS:
 		list = list.filter(StrayShelf.away).filter(DeimosJump.away)
+	if ANIMALS_AT.has(_moon()):
+		_add_animal()
+		list = list.filter(func(prop: Dictionary) -> bool:
+			var off := ZoneScatter.transform_of(prop, ZoneScatter.MOON_GRID_SIZE).origin - animal.position
+			return Vector2(off.x, off.z).length() > ANIMAL_ROOM_M)
 	if not list.is_empty():
 		ZoneScatter.build_scatter(self, list, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M, _moon())
 	# The trail goes round the finds' rack, and the finds lie beside the trail.
@@ -564,6 +583,16 @@ func _add_scatter() -> void:
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
 	if finds != null:
 		finds.scatter()
+
+
+func _add_animal() -> void:
+	var at: Vector3 = ANIMALS_AT[_moon()]
+	if _moon() == MOON:
+		animal = BallHamster.new(self, "station_hamster", at)
+		animal.settle(Vector3(2.4, 2.4, 2.4))
+	else:
+		animal = LampRaccoon.new(self, "cargo_raccoon", at)
+		animal.settle(Vector3(1.4, 1.5, 1.4))
 
 
 func _build_walker() -> void:

@@ -263,7 +263,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _only_pick() -> Clickable:
-	return camp_click if _hint_asleep else null
+	return camp_click if _hint_asleep else super()
 
 
 func _prop_family() -> StringName:
