@@ -23,32 +23,113 @@ const DEEP: float = 0.4
 const GAP: float = 0.018
 const WAVE: float = 0.055
 
-static var _molds: Dictionary[String, Array] = {}
+static var _molds: Dictionary[String, Mold] = {}
+
+## Set this before drawing something that stands still. The camera never turns, so faces that look away from it are left out.
+var still: bool = false
+## What a still drawing has stamped, by kind. Each row of `_laid_faces` holds the numbers of a face's three corners.
+var _laid_at: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+var _laid_normals: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+var _laid_colors: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray(), PackedColorArray()]
+var _laid_faces: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+## Where stamps follow other shapes, by kind: how many corners those have so far, and how many faces the stamps have. The order
+## matters: where two faces lie in the same place, the later one shows.
+var _marks: Array[PackedVector2Array] = [PackedVector2Array(), PackedVector2Array(), PackedVector2Array(), PackedVector2Array()]
+var _back: Vector3 = to_camera()
+
+
+## A shape that is worked out once. Its shared corners are found once too, and so are the faces that show each way it is turned.
+class Mold:
+	## Three corners for every face.
+	var points: PackedVector3Array
+	var normals: PackedVector3Array
+	## Every corner once, and three corner numbers for every face.
+	var at := PackedVector3Array()
+	var soft := PackedVector3Array()
+	var faces := PackedVector3Array()
+	var _outs := PackedVector3Array()
+	var _shown: Dictionary[Basis, Array] = {}
+
+
+	func _init(kit: RoundKit) -> void:
+		points = kit._points[RoundKit.MATTE]
+		normals = kit._normals[RoundKit.MATTE]
+
+
+	## The faces that the camera sees when the shape is turned by `turn`, and then the ones it sees from their edge.
+	func shown(turn: Basis) -> Array:
+		if _shown.has(turn):
+			return _shown[turn]
+		if faces.is_empty():
+			_share()
+		var way: Vector3 = (turn.inverse() * HairbreadthArt.to_camera() * turn.determinant()).normalized()
+		var seen := PackedVector3Array()
+		var edges := PackedVector3Array()
+		for i: int in faces.size():
+			var toward: float = _outs[i].dot(way)
+			if absf(toward) < 0.01:
+				edges.append(faces[i])
+			elif toward > 0.0:
+				seen.append(faces[i])
+		_shown[turn] = [seen, edges]
+		return _shown[turn]
+
+
+	func _share() -> void:
+		var known: Dictionary[Array, int] = {}
+		for i: int in range(0, points.size(), 3):
+			var three := Vector3.ZERO
+			for n: int in 3:
+				var corner: Array = [points[i + n], normals[i + n]]
+				if not known.has(corner):
+					known[corner] = at.size()
+					at.append(points[i + n])
+					soft.append(normals[i + n])
+				three[n] = known[corner]
+			faces.append(three)
+			_outs.append((points[i + 2] - points[i]).cross(points[i + 1] - points[i]).normalized())
 
 
 # --- The brick -------------------------------------------------------------------------
 
 ## Adds a shape worked out before, in one go.
-func _stamp(mold: Array, at: Transform3D, tint: Color, kind: int = MATTE) -> void:
+func _stamp(mold: Mold, at: Transform3D, tint: Color, kind: int = MATTE) -> void:
 	var to: Transform3D = frame * at
-	var points: PackedVector3Array = mold[0]
-	_points[kind].append_array(to * points)
-	_normals[kind].append_array(Transform3D(to.basis, Vector3.ZERO) * (mold[1] as PackedVector3Array))
+	var turn := Transform3D(to.basis, Vector3.ZERO)
 	var colors := PackedColorArray()
-	colors.resize(points.size())
+	if still:
+		var shown: Array = mold.shown(to.basis)
+		var points: PackedVector3Array = to * mold.at
+		var start := Transform3D(Basis.IDENTITY, Vector3.ONE * _laid_at[kind].size())
+		if _marks[kind].is_empty() or int(_marks[kind][-1].x) != _points[kind].size():
+			_marks[kind].append(Vector2(_points[kind].size(), _laid_faces[kind].size()))
+		_laid_faces[kind].append_array(start * (shown[0] as PackedVector3Array))
+		# Nobody sees a face from its edge, but it still casts a shadow, so these go by their real corners, as in `_trim`.
+		for face: Vector3 in shown[1]:
+			if (points[int(face.z)] - points[int(face.x)]).cross(points[int(face.y)] - points[int(face.x)]).dot(_back) > 0.0:
+				_laid_faces[kind].append(start * face)
+		_laid_at[kind].append_array(points)
+		_laid_normals[kind].append_array(turn * mold.soft)
+		colors.resize(mold.at.size())
+		colors.fill(tint)
+		_laid_colors[kind].append_array(colors)
+		return
+	_points[kind].append_array(to * mold.points)
+	_normals[kind].append_array(turn * mold.normals)
+	colors.resize(mold.points.size())
 	colors.fill(tint)
 	_colors[kind].append_array(colors)
 
 
-static func _mold(key: String, draw: Callable) -> Array:
+static func _mold(key: String, draw: Callable) -> Mold:
 	if not _molds.has(key):
 		var kit := RoundKit.new()
 		draw.call(kit)
-		_molds[key] = [kit._points[MATTE], kit._normals[MATTE]]
+		_molds[key] = Mold.new(kit)
 	return _molds[key]
 
 
-## Hands everything drawn here to a kit that keeps shapes by name.
+## Hands everything drawn here to a kit that keeps shapes by name. Not for a still drawing, which makes its own mesh.
 func give_to(kit: RoundKit) -> void:
 	for kind: int in KINDS:
 		kit._points[kind].append_array(_points[kind])
@@ -56,32 +137,89 @@ func give_to(kit: RoundKit) -> void:
 		kit._colors[kind].append_array(_colors[kind])
 
 
-## The mesh called `key`, drawn by `draw(art)` once and kept for later visits. `trimmed` is for things that stand still.
-static func kept(key: String, draw: Callable, trimmed: bool) -> ArrayMesh:
-	return RoundKit.made("hairbreadth_" + key, func(kit: RoundKit) -> void:
+## The mesh called `key`, drawn by `draw(art)` once and kept for later visits. `stands` is for things that stand still.
+static func kept(key: String, draw: Callable, stands: bool) -> ArrayMesh:
+	var named: String = "hairbreadth_" + key
+	if not RoundKit._made.has(named):
 		var art := HairbreadthArt.new()
+		art.still = stands
 		draw.call(art)
-		if trimmed:
-			art.trim()
-		art.give_to(kit))
+		RoundKit._made[named] = art.mesh()
+	return RoundKit._made[named]
 
 
-## Leaves out every face that looks away from the camera, which never turns. Only for things that stand still.
-func trim() -> void:
-	var back: Vector3 = Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0)).z
+## In a still drawing the stamps know their shared corners, so only the other shapes have theirs looked for.
+func mesh() -> ArrayMesh:
+	if not still:
+		return super()
+	_trim()
+	var out := ArrayMesh.new()
+	for kind: int in KINDS:
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = _points[kind]
+		arrays[Mesh.ARRAY_NORMAL] = _normals[kind]
+		arrays[Mesh.ARRAY_COLOR] = _colors[kind]
+		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array()
+		if not _points[kind].is_empty():
+			var tool := SurfaceTool.new()
+			tool.create_from_arrays(arrays)
+			tool.index()
+			arrays = tool.commit_to_arrays()
+		elif _laid_faces[kind].is_empty():
+			continue
+		var faces: PackedVector3Array = Transform3D(Basis.IDENTITY, Vector3.ONE * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) * _laid_faces[kind]
+		arrays[Mesh.ARRAY_VERTEX] += _laid_at[kind]
+		arrays[Mesh.ARRAY_NORMAL] += _laid_normals[kind]
+		arrays[Mesh.ARRAY_COLOR] += _laid_colors[kind]
+		# Corner numbers come as vectors because Godot can move a whole row of those at once.
+		arrays[Mesh.ARRAY_INDEX] = _in_order(kind, arrays[Mesh.ARRAY_INDEX], PackedInt32Array(Array(faces.to_byte_array().to_float32_array())))
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.surface_set_material(out.get_surface_count() - 1, _material(kind))
+	return out
+
+
+## The corner numbers of the other shapes and of the stamps, in the order they were drawn.
+func _in_order(kind: int, others: PackedInt32Array, stamps: PackedInt32Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var marks: PackedVector2Array = _marks[kind]
+	var done: int = 0
+	for i: int in marks.size():
+		out.append_array(others.slice(done, int(marks[i].x)))
+		done = int(marks[i].x)
+		out.append_array(stamps.slice(int(marks[i].y) * 3, int(marks[i + 1].y) * 3 if i + 1 < marks.size() else stamps.size()))
+	out.append_array(others.slice(done))
+	return out
+
+
+## The way from anything to the camera, which looks at every walk area from the same side.
+static func to_camera() -> Vector3:
+	return Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0)).z
+
+
+## Leaves out every face that looks away from the camera.
+func _trim() -> void:
 	for kind: int in KINDS:
 		var points: PackedVector3Array = _points[kind]
 		var normals: PackedVector3Array = _normals[kind]
 		var colors: PackedColorArray = _colors[kind]
+		var marks: PackedVector2Array = _marks[kind]
+		var mark: int = 0
 		var kept: int = 0
 		for i: int in range(0, points.size(), 3):
-			if (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).dot(back) <= 0.0:
+			if mark < marks.size() and int(marks[mark].x) == i:
+				marks[mark].x = kept
+				mark += 1
+			if (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).dot(_back) <= 0.0:
 				continue
 			for n: int in 3:
 				points[kept] = points[i + n]
 				normals[kept] = normals[i + n]
 				colors[kept] = colors[i + n]
 				kept += 1
+		if mark < marks.size():
+			marks[mark].x = kept
+		_marks[kind] = marks
 		points.resize(kept)
 		normals.resize(kept)
 		colors.resize(kept)
