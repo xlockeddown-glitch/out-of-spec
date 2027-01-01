@@ -1,16 +1,8 @@
-extends RefCounted
+extends "res://tests/moon_animal_play.gd"
 ## The two animals on the moons (MoonMeetings): what a day deals, what the host says to an answer, and the games
 ## as they are played with the key, the pad, the mouse and a finger (MoonMouse, SnowWeasel, HopWatch).
 
-const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 const State: GDScript = preload("res://scripts/autoload/GameState.gd")
-const ME: String = "player_1"
-const DAY: int = 65
-const SIGNED: Dictionary = { "jar": 0, "rock": "potato", "name": "Crumb", "by": ME, "signed_day": 62, "arrives_day": 65 }
-
-
-func _tree() -> SceneTree:
-	return Engine.get_main_loop() as SceneTree
 
 
 # --- What a day deals -------------------------------------------------------------
@@ -78,11 +70,11 @@ func test_every_line_fits_and_has_its_numbers() -> String:
 		var say := MoonMeetings.words(kind)
 		for turn: int in say.tries.size():
 			var made := MoonMeetings.plan(5, kind, DAY, turn)
-			for answer: int in ([made.answer, made.answer - 900, made.answer + 900] if kind == "moon_mouse" else [0, 1, 2]):
+			for answer: int in ([made.answer, made.answer - 900, made.answer + 900] if kind == "moon_mouse" else [made.answer, 0, made.answer - 1, made.answer + 1]):
 				var reply := MoonMeetings.reply(made, answer)
 				if reply.good != (answer == made.answer):
 					return "%s is judged wrong for %d." % [made, answer]
-				var line: String = reply.line + (gift if reply.good and kind == "snow_weasel" else "")
+				var line: String = reply.line + (gift if reply.good and kind != "moon_mouse" else "")
 				if line.length() > 160 or "{" in line or "—" in line:
 					return "Mend this line (%d): %s" % [line.length(), line]
 		for word: String in [say.verb, say.get("stop", ""), say.get("look", "")]:
@@ -97,11 +89,23 @@ func test_every_line_fits_and_has_its_numbers() -> String:
 
 # --- What the host says -----------------------------------------------------------
 
-func _trip(place: String) -> Dictionary:
-	var trip: Dictionary = { "moon": place, "ends_at": DAY + 3.0 }
-	if Shuttle.is_long_haul(place):
-		trip.expedition = true
-	return trip
+## Puts `who` where the animal lives, or somewhere else: on another floor of its moon, or in another room.
+func _put(farm: State, who: String, kind: String, there: bool = true) -> void:
+	var home: Dictionary = MoonMeetings.KINDS[kind]
+	if home.has("area"):
+		farm.walkers_node.in_area[who] = {"area": home.area if there else "%s_next_door" % home.area, "pose": [0.0, 0.0, 0.0, 0.0, 0.0]}
+	else:
+		farm.player_places[who] = [home.place, 0 if there else 1]
+
+
+func _farm_with(kind: String) -> State:
+	var home: Dictionary = MoonMeetings.KINDS[kind]
+	var farm := _farm_on(home.get("place", "farm"))
+	farm.walkers_node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	farm.add_child(farm.walkers_node)
+	if home.has("area"):
+		farm.shuttle_trips.clear()
+	return farm
 
 
 func _farm_on(place: String) -> State:
@@ -127,10 +131,12 @@ func test_the_host_checks_and_writes_down_one_meeting_a_day() -> String:
 		var words: Dictionary = DataManager.get_value(&"animals", "meetings")
 		var day := GameClock.get_day_index()
 		for kind: String in MoonMeetings.KINDS:
-			var farm := _farm_on(MoonMeetings.KINDS[kind].place)
+			var farm := _farm_with(kind)
+			_put(farm, ME, kind)
 			var made := MoonMeetings.plan(77, kind, day, 1)
 			var right: int = made.answer
-			var wrong: int = right + 900 if kind == "moon_mouse" else (right + 1) % 3
+			# The weasel has three holes, so its wrong answer is another one of them.
+			var wrong: int = right + 900 if kind == "moon_mouse" else ((right + 1) % 3 if kind == "snow_weasel" else right + 1)
 			var gift := MoonMeetings.gift(77, kind, day)
 			var good: String = "" if gift == "" else ("stone" if gift == "stone" else FabRules.COLLECTIBLE_INPUT + gift)
 			var stock: int = 0 if good == "" else TradeRules.stock(farm, good)
@@ -142,11 +148,14 @@ func test_the_host_checks_and_writes_down_one_meeting_a_day() -> String:
 			FarmCommands.guest = false
 			if local != words.moved:
 				return "A guest decided for themselves."
-			for place: Array in [["farm", 0], [MoonMeetings.KINDS[kind].place, 1]]:
-				farm.player_places[ME] = place
+			for at_home: bool in [true, false]:
+				_put(farm, ME, kind, false)
+				if at_home:
+					farm.walkers_node.in_area.erase(ME)
+					farm.player_places[ME] = ["farm", 0]
 				if farm.meet_moon_animal(kind, day, 1, right, ME) != words.closer:
-					return "Met the %s from %s." % [kind, place]
-			farm.player_places[ME] = [MoonMeetings.KINDS[kind].place, 0]
+					return "Met the %s from %s." % [kind, "the farm" if at_home else "next door"]
+			_put(farm, ME, kind)
 			if farm.meet_moon_animal(kind, day, 1, wrong, ME) != MoonMeetings.reply(made, wrong).line:
 				return "Said something else to a wrong answer."
 			if not farm.animals_met.is_empty() or farm.skill_xp("taming", ME) != 0 or (good != "" and TradeRules.stock(farm, good) != stock):
@@ -159,8 +168,9 @@ func test_the_host_checks_and_writes_down_one_meeting_a_day() -> String:
 			if farm.meet_moon_animal(kind, day, 1, right, ME) != words.met or farm.skill_xp("taming", ME) != 14:
 				return "Met twice in a day."
 			# Somebody else meets it too, but the gift is gone.
-			farm.shuttle_trips["player_2"] = farm.shuttle_trips[ME].duplicate()
-			farm.player_places["player_2"] = [MoonMeetings.KINDS[kind].place, 0]
+			if farm.shuttle_trips.has(ME):
+				farm.shuttle_trips["player_2"] = farm.shuttle_trips[ME].duplicate()
+			_put(farm, "player_2", kind)
 			var other := farm.meet_moon_animal(kind, day, 1, right, "player_2")
 			if other != MoonMeetings.reply(made, right).line or (good != "" and TradeRules.stock(farm, good) != stock + 1):
 				return "Two gifts, or none for the second friend to hear about: %s" % other
@@ -182,65 +192,6 @@ func test_the_host_checks_and_writes_down_one_meeting_a_day() -> String:
 
 
 # --- Played -----------------------------------------------------------------------
-
-## Runs `body(hub)` with this player on the moon `place`, and puts everything back.
-func _on(place: String, body: Callable) -> String:
-	var picking: bool = _tree().root.physics_object_picking
-	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
-	var met: Dictionary = GameState.animals_met.duplicate(true)
-	var calm: bool = GameSettings.reduced_effects()
-	var tethered: bool = PhobosWalker.tethered
-	var problem: String = await StateHelper.new()._with_state(func() -> String:
-		GameState.local_player_id = ME
-		GameState.own_moon = SIGNED.duplicate(true)
-		GameState.animals_met = {}
-		GameClock.elapsed_days = DAY + 0.2
-		GameState.shuttle_trips = { ME: _trip(place) }
-		GameState.player_places[ME] = [place, 0]
-		var path: String = SceneSwitcher.OWN_MOON_SCENE if place == Shuttle.OWN else SceneSwitcher.MOON_HUB_SCENE
-		var hub := (load(path) as PackedScene).instantiate() as PhobosHub
-		hub.change_scene = func(_path: String) -> void: pass
-		_tree().root.add_child(hub)
-		var said: String = await body.call(hub)
-		hub.free()
-		return said)
-	GameState.shuttle_trips = trips
-	GameState.animals_met = met
-	CoopWalkers.out.erase(ME)
-	GameSettings.set_reduced_effects(calm)
-	PhobosWalker.tethered = tethered
-	_tree().root.physics_object_picking = picking
-	return problem
-
-
-func _press(pad: bool = false) -> void:
-	var event: InputEvent
-	if pad:
-		event = InputEventJoypadButton.new()
-		event.button_index = JOY_BUTTON_A
-	else:
-		event = InputEventKey.new()
-		event.physical_keycode = KEY_E
-		event.keycode = KEY_E
-	for down: bool in [true, false]:
-		event = event.duplicate()
-		event.pressed = down
-		_tree().root.push_input(event)
-
-
-## Moves the animal's own time on, a little at a time.
-func _run(animal: MoonAnimal, until: Callable, most_s: float = 20.0) -> bool:
-	for i: int in roundi(most_s / 0.05):
-		if until.call():
-			return true
-		animal._process(0.05)
-	return until.call()
-
-
-func _stand_by(hub: PhobosHub, at: Vector3, off: Vector3) -> void:
-	hub.walker.global_position = at + off
-	hub.walker.velocity = Vector3.ZERO
-
 
 func test_the_mouse_is_timed_with_the_key_the_pad_and_a_finger() -> String:
 	return await _on(Shuttle.OWN, func(hub: OwnMoonHub) -> String:
@@ -463,9 +414,14 @@ func test_a_quick_second_try_dives_where_the_snow_starts() -> String:
 ## Nothing of theirs, holes too, is so close to somebody else's key that one could stand between the two.
 func test_their_keys_stay_clear_of_everybody_elses() -> String:
 	for kind: String in MoonMeetings.KINDS:
+		# The ones in a room are in test_place_animals.gd.
+		if not MoonMeetings.KINDS[kind].has("place"):
+			continue
 		var why: String = await _on(MoonMeetings.KINDS[kind].place, func(hub: PhobosHub) -> String:
-			var animal: MoonAnimal = hub.get("weasel") if kind == "snow_weasel" else hub.get("mouse")
+			var animal: MoonAnimal = hub.get({"moon_mouse": "mouse", "snow_weasel": "weasel", "station_cat": "cat"}[kind])
 			var own: Array[Clickable] = [animal.click]
+			if animal is StationCat:
+				own.append((animal as StationCat).pull_click)
 			if animal is SnowWeasel:
 				own.append_array((animal as SnowWeasel).hole_clicks)
 			var others: int = 0

@@ -497,13 +497,20 @@ func test_ways_to_train_come_from_the_data() -> String:
 	if "brush out old shapes" not in GameState.skill_ways_text("archaeology"):
 		problems.append("Missing brush lesson.")
 	var earthworks: String = GameState.skill_ways_text("earthworks")
-	for rarity: String in ["common", "uncommon", "rare", "legendary"]:
-		if GameState.skill_ways_text("husbandry").count("Adjust an egg catcher (%s)" % rarity) != 1:
-			problems.append("Expected one nest lesson for %s." % rarity)
-		if GameState.skill_ways_text("relationships").count("Return a lost mug (%s)" % rarity) != 1:
-			problems.append("Expected one mug lesson for %s." % rarity)
-		if earthworks.count("Open a knock-knock stone (%s)" % rarity) != 1:
-			problems.append("Expected one knock-knock stone lesson for %s." % rarity)
+	if GameState.skill_ways_text("husbandry").count("adjust an egg catcher") != 1:
+		problems.append("Expected one nest lesson.")
+	if GameState.skill_ways_text("relationships").count("return a lost mug") != 1:
+		problems.append("Expected one mug lesson.")
+	if earthworks.count("open a knock-knock stone") != 1:
+		problems.append("Expected one knock-knock stone lesson.")
+	if not GameState.skill_ways_text("taming").contains("goat on a rock: say hello, "):
+		problems.append("Taming: %s" % GameState.skill_ways_text("taming"))
+	for skill: Dictionary in DataManager.get_records(&"skills", "skills"):
+		var ways: String = GameState.skill_ways_text(skill.id).trim_prefix("Ways to train: ")
+		var listed: PackedStringArray = ways.split(", ")
+		for way: String in listed:
+			if way.ends_with(".") or way.ends_with("common)") or way.ends_with("rare)") or way.ends_with("legendary)") or way.left(1) != way.left(1).to_lower():
+				problems.append("%s lists %s." % [skill.id, way])
 	if GameState.skill_ways_text("made_up") != "Ways to train: coming soon":
 		problems.append("A skill with no source: %s" % GameState.skill_ways_text("made_up"))
 	if GameState.skill_ways_text("driving") != "Ways to train: ride a board or scooter on paths, drive the rovers":
@@ -514,7 +521,7 @@ func test_ways_to_train_come_from_the_data() -> String:
 	for source: Dictionary in DataManager.get_records(&"skills", "xp_sources"):
 		if str(source.get("how", "")) == "":
 			problems.append("Source %s has no how text." % source.get("id", "?"))
-		elif not GameState.skill_ways_text(str(source["skill"])).contains(str(source["how"])):
+		elif not GameState.skill_ways_text(str(source["skill"])).contains(GameState.skill_way(source)):
 			problems.append("%s's ways miss %s." % [source["skill"], source["how"]])
 	if not GameState.skill_milestone_text("cooking", "nobody_here").begins_with("Level 10: "):
 		problems.append("The next milestone at level 1 is level 10's: %s" % GameState.skill_milestone_text("cooking", "nobody_here"))
