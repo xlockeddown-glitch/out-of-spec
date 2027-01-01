@@ -83,6 +83,24 @@ Use a known quest ID and at least one nonblank line per entry. Without `stage`, 
 
 All qualifying lines take turns together. On two days out of three, one can appear below small talk. Errands, station gifts and stories under way take priority. A line that a person keeps saying after a story is settled does not: the remark is shown below it. In `ConversationUI._story`, pass `live` as false for such a line.
 
+## Small talk on the story pages
+
+The people at the camp, at the bridge and in the Quiet House, and Odalys, have no `character_*.json`. Their pages keep a few daily lines in their own story's file. `data/everyday_talk.json` adds more for each of them:
+
+```json
+"tamsin": [
+  {"lines": ["TAMSIN: I told everybody lunch was at noon, and then I was the one who was late."]},
+  {"season": "winter", "lines": ["TAMSIN: It’s so cold in the mornings that I write my list with my gloves on."]},
+  {"quest": "the_tank_that_wasnt_leaking", "lines": ["TAMSIN: The water tank’s been level ever since you helped Ferro with it."]}
+]
+```
+
+- An entry with only `lines` is always in the round. Don't give any later story away in it: it can be heard as soon as the person has daily lines.
+- `quest`, with or without `stage`, works as in [Remarks after a quest](#remarks-after-a-quest).
+- `season` is `spring`, `summer`, `autumn` or `winter`. The line is heard only in that season.
+
+`NpcMoods.everyday_line` puts these lines and the page's own in one shuffle for this farm, and the day picks the line. On a day whose line can't be heard yet, another line takes its place, always the same one. So the same line never comes back within three days, a finished quest moves nothing else, and nothing has to be saved or sent to a guest. Keep at least twice as many lines without a condition as with one. `tests/test_everyday_talk.gd` checks all of this.
+
 ## Daily moods
 
 Each entry has four fields.
