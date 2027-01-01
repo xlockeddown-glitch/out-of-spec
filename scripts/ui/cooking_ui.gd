@@ -46,6 +46,8 @@ var _scroll_at: int
 var _place: Dictionary
 var _game: VBoxContainer
 var _track: Control
+var _glass: StyleBoxFlat = ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.GLASS_DEEP, 0, 12, 0)
+var _ring: StyleBoxFlat = PaperTheme.ring()
 var _hint: Label
 var _serial: int = 0
 var _pending: bool = false
@@ -76,12 +78,12 @@ static var _bag: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	_shell = DomeShell.new(self, "KITCHEN", DomeShell.WIDE)
+	_shell = DomeShell.new(self, "KITCHEN", DomeShell.WIDE, &"pot", PaperTheme.PEACH)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override(&"separation", 8)
 	_shell.body.add_child(tabs)
 	for index: int in 3:
-		var button: Button = DomeShell.tab(["COOK", "EXPERIMENT", "RECIPE BOOK"][index])
+		var button: Button = DomeShell.tab(["COOK", "EXPERIMENT", "RECIPE BOOK"][index], [PaperTheme.PEACH, PaperTheme.LILAC, PaperTheme.BLUE][index])
 		button.pressed.connect(_show_tab.bind(index))
 		tabs.add_child(button)
 		_tab_buttons.append(button)
@@ -93,16 +95,17 @@ func _ready() -> void:
 	var rows: VBoxContainer = FieldPanel.stack(FieldPanel.ring_room(_scroll), 0)
 	_body = FieldPanel.stack(rows, 8)
 	_game = VBoxContainer.new()
+	_game.add_theme_constant_override(&"separation", 12)
 	_track = Control.new()
 	rows.add_child(_game)
 	_game.hide()
-	_hint = _text("", ScopeTheme.INK, 18)
+	_hint = _text("")
 	_game.add_child(_hint)
 	_track.custom_minimum_size.y = 100
 	_track.focus_mode = FOCUS_ALL
 	_track.draw.connect(_draw_game)
 	_game.add_child(_track)
-	_note = ScopeTheme.label("", ScopeTheme.AMBER, 18)
+	_note = ScopeTheme.label("", PaperTheme.WARN, 18)
 	_note.custom_minimum_size.y = NOTE_PX
 	_foot = HBoxContainer.new()
 	_shell.body.add_child(_foot)
@@ -143,7 +146,7 @@ func _fit_rows() -> void:
 	_scroll.custom_minimum_size.y = room
 	if _view != null and _game.visible:
 		var taken: float = _hint.get_combined_minimum_size().y + _track.custom_minimum_size.y \
-			+ 2 * _game.get_theme_constant(&"separation") + 2 * (ScopeTheme.FOCUS_BORDER + 5)
+			+ 2 * _game.get_theme_constant(&"separation") + 2 * FieldPanel.RING_ROOM
 		_view.custom_minimum_size.y = clampf(floorf(room - taken), 0, VIEW_PX)
 
 
@@ -229,11 +232,6 @@ func _refresh() -> void:
 		_:
 			_build_book()
 	PadPlace.put_back(_body, place, _tab_buttons[tab], _busy)
-	var ring: StyleBoxFlat = ScopeTheme.focus_box()
-	ring.shadow_size = 0
-	ring.draw_center = false
-	for button: Node in find_children("*", "Button", true, false):
-		(button as Button).add_theme_stylebox_override(&"focus", ring)
 
 
 ## Changes to orders, crops or company leave the page where the cook was reading.
@@ -245,17 +243,17 @@ func _refresh_in_place() -> void:
 	_restore_scroll(at, _serial)
 
 
-func _text(text: String, color: Color = ScopeTheme.INK, size: int = 18) -> Label:
+func _text(text: String, color: Color = PaperTheme.INK, size: int = 18) -> Label:
 	return ScopeTheme.label(text, color, size)
 
 
 ## A recipe or a dish as a row: its name over its details, then its state and its keys.
-func _row(title: String, details: String, after: Array[Control], title_color: Color = ScopeTheme.INK) -> HBoxContainer:
+func _row(title: String, details: String, after: Array[Control], title_color: Color = PaperTheme.INK) -> HBoxContainer:
 	var info := VBoxContainer.new()
 	info.add_theme_constant_override(&"separation", 0)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_child(_text(title, title_color, 20))
-	info.add_child(_text(details, ScopeTheme.INK_MUTED, 16))
+	info.add_child(_text(details, PaperTheme.MUTED, 16))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 10)
 	row.add_child(info)
@@ -289,7 +287,7 @@ func _buff_line(r: Dictionary) -> String:
 
 ## What can be cooked now stands first, then the dishes to eat, then the recipes that lack something.
 func _build_cook() -> void:
-	_body.add_child(_text("Cooking level %d" % Cooking.level(GameState, _pid()), ScopeTheme.TEAL, 20))
+	_body.add_child(_text("Cooking level %d" % Cooking.level(GameState, _pid()), PaperTheme.GOOD, 20))
 	var ready_rows: Array[HBoxContainer] = []
 	var short_rows: Array[HBoxContainer] = []
 	for id: String in Cooking.recipe_ids():
@@ -307,10 +305,10 @@ func _build_cook() -> void:
 		var state: PanelContainer = DomeShell.chip("NOT ENOUGH", DomeShell.OFF) if short else DomeShell.chip("READY", DomeShell.GOOD)
 		var row: HBoxContainer = _row(str(r["name"]), "%s  [%s]" % [_ingredient_line(r), _buff_line(r)], [state, button])
 		if CookingBar.special(GameState.world_seed, GameClock.get_day_index(), id):
-			var ribbon: Label = _text("Special order today", ScopeTheme.CARD_INK, 16)
+			var ribbon: Label = _text("Special order today", PaperTheme.INK, 16)
 			ribbon.size_flags_horizontal = SIZE_SHRINK_BEGIN
 			ribbon.autowrap_mode = TextServer.AUTOWRAP_OFF
-			ribbon.add_theme_stylebox_override(&"normal", ScopeTheme.box(ScopeTheme.AMBER, ScopeTheme.GOLD, 1, 5, 3))
+			ribbon.add_theme_stylebox_override(&"normal", PaperTheme.tag_box(PaperTheme.HONEY))
 			var info: VBoxContainer = row.get_child(0)
 			info.add_child(ribbon)
 			info.move_child(ribbon, 0)
@@ -323,15 +321,15 @@ func _build_cook() -> void:
 		(short_rows if short else ready_rows).append(row)
 	if ready_rows.is_empty() and short_rows.is_empty():
 		_body.add_child(_text("You know no recipes yet. Reach a higher level, find recipe cards, or experiment."))
-	_add_rows("READY TO COOK", ready_rows)
+	_add_rows("READY TO COOK", ready_rows, &"pot", PaperTheme.PEACH)
 	_build_dishes()
-	_add_rows("NOT ENOUGH INGREDIENTS", short_rows)
+	_add_rows("NOT ENOUGH INGREDIENTS", short_rows, &"leaf", PaperTheme.LILAC)
 
 
-func _add_rows(heading: String, rows: Array[HBoxContainer]) -> void:
+func _add_rows(heading: String, rows: Array[HBoxContainer], picture: StringName, color: Color) -> void:
 	if rows.is_empty():
 		return
-	var card: VBoxContainer = DomeShell.card(_body, heading)
+	var card: VBoxContainer = DomeShell.card(_body, color, heading, picture)
 	for row: HBoxContainer in rows:
 		card.add_child(row)
 
@@ -340,10 +338,10 @@ func _build_dishes() -> void:
 	_company = GameState.players_present().size() > 1
 	if _giving != "":
 		_friends = GameState.plate_friends(GameState.local_player_id)
-	var card: VBoxContainer = DomeShell.card(_body, "DISHES IN HAND")
+	var card: VBoxContainer = DomeShell.card(_body, PaperTheme.MINT, "DISHES IN HAND", &"cup")
 	var dishes: Array[Dictionary] = Cooking.displayable_dishes(GameState, _pid())
 	if dishes.is_empty():
-		card.add_child(_text("Nothing to eat.", ScopeTheme.INK_MUTED))
+		card.add_child(_text("Nothing to eat.", PaperTheme.MUTED))
 	for dish: Dictionary in dishes:
 		var id: String = str(dish["id"])
 		var eat: Button = DomeShell.key("EAT")
@@ -354,7 +352,7 @@ func _build_dishes() -> void:
 		card.add_child(row)
 		if _company:
 			_add_give(card, row, id)
-	_active = _text("", ScopeTheme.AMBER, 16)
+	_active = _text("", PaperTheme.WARN, 16)
 	card.add_child(_active)
 	_update_buffs()
 
@@ -381,7 +379,7 @@ func _add_give(card: VBoxContainer, row: HBoxContainer, dish_id: String) -> void
 	if _giving != dish_id:
 		return
 	if _friends.is_empty():
-		card.add_child(_text("Nobody else is in the dome to take it.", ScopeTheme.AMBER, 16))
+		card.add_child(_text("Nobody else is in the dome to take it.", PaperTheme.WARN, 16))
 		return
 	var hands := HFlowContainer.new()
 	hands.name = "Friends"
@@ -716,12 +714,12 @@ func _eat(dish_id: String) -> void:
 # --- EXPERIMENT ----------------------------------------------------------------------
 
 func _build_experiment() -> void:
-	var pot: VBoxContainer = DomeShell.card(_body)
-	pot.add_child(_text("Put up to %d ingredients in the pot and see what happens. A wrong guess wastes them." % Cooking.MAX_PICKS, ScopeTheme.INK_MUTED))
+	var pot: VBoxContainer = DomeShell.card(_body, PaperTheme.LILAC)
+	pot.add_child(_text("Put up to %d ingredients in the pot and see what happens. A wrong guess wastes them." % Cooking.MAX_PICKS, PaperTheme.MUTED))
 	var pot_names: Array[String] = []
 	for id: String in _pot:
 		pot_names.append(Cooking.ingredient_name(id))
-	pot.add_child(_text("POT: " + (", ".join(pot_names) if not pot_names.is_empty() else "empty"), ScopeTheme.INK, 20))
+	pot.add_child(_text("POT: " + (", ".join(pot_names) if not pot_names.is_empty() else "empty"), PaperTheme.INK, 20))
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override(&"separation", 10)
 	pot.add_child(actions)
@@ -737,7 +735,7 @@ func _build_experiment() -> void:
 		_refresh())
 	PadPlace.tag(clear_button, "clear")
 	actions.add_child(clear_button)
-	var shelf: VBoxContainer = DomeShell.card(_body, "INGREDIENTS")
+	var shelf: VBoxContainer = DomeShell.card(_body, PaperTheme.GREEN, "INGREDIENTS", &"leaf")
 	var held: Array[String] = Cooking.held_ingredients(GameState, _pid())
 	if held.is_empty():
 		shelf.add_child(_text("You hold no ingredients. Harvest crops or explore the caves."))
@@ -769,7 +767,7 @@ func _try() -> void:
 # --- RECIPE BOOK ---------------------------------------------------------------------
 
 func _build_book() -> void:
-	var card: VBoxContainer = DomeShell.card(_body)
+	var card: VBoxContainer = DomeShell.card(_body, PaperTheme.BLUE)
 	for id: String in Cooking.recipe_ids():
 		var r: Dictionary = Cooking.recipe(id)
 		match Cooking.status(GameState, _pid(), id):
@@ -779,7 +777,7 @@ func _build_book() -> void:
 			"locked":
 				card.add_child(DomeShell.row(_text("%s: needs Cooking level %d" % [str(r["name"]), int(r["min_level"])]), [DomeShell.chip("LOCKED", DomeShell.CARE)]))
 			_:
-				card.add_child(DomeShell.row(_text("???  (level %d)  %s" % [int(r["min_level"]), str(r["hint"])], ScopeTheme.INK_MUTED), [DomeShell.chip("NOT FOUND", DomeShell.OFF)]))
+				card.add_child(DomeShell.row(_text("???  (level %d)  %s" % [int(r["min_level"]), str(r["hint"])], PaperTheme.MUTED), [DomeShell.chip("NOT FOUND", DomeShell.OFF)]))
 
 
 func _draw_bowl() -> void:
@@ -793,9 +791,9 @@ func _draw_bowl() -> void:
 
 func _draw_game() -> void:
 	var w: float = _track.size.x
-	_track.draw_rect(Rect2(Vector2.ZERO, _track.size), ScopeTheme.GLASS_DEEP)
+	_track.draw_style_box(_glass, Rect2(Vector2.ZERO, _track.size))
 	if _track.has_focus():
-		_track.draw_rect(Rect2(Vector2.ZERO, _track.size).grow(3), ScopeTheme.TEAL, false, 2)
+		_track.draw_style_box(_ring, Rect2(Vector2.ZERO, _track.size))
 	if _bar == null:
 		if _finish_time >= 0:
 			_draw_finish(_track.size / 2)

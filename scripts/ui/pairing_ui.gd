@@ -5,10 +5,10 @@ extends Control
 ## tarantulas do at each step. It shows readings and
 ## their uncertainty, never the true climate. Every line is [PLACEHOLDER].
 
-const TEAL: Color = ScopeTheme.TEAL
-const AMBER: Color = ScopeTheme.AMBER
-const TEXT: Color = ScopeTheme.INK
-const DIM: Color = ScopeTheme.INK_MUTED
+const TEAL: Color = PaperTheme.GOOD
+const AMBER: Color = PaperTheme.WARN
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
 const TITLES: Dictionary = { Pairing.HUMIDITY: "RELATIVE HUMIDITY", Pairing.TEMPERATURE: "TEMPERATURE" }
 ## How far each side of her own band the scale runs, as a share of its width.
 const MARGIN: float = 0.1
@@ -37,10 +37,10 @@ var _refresh_wait: float = 0.0
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	_shell = DomeShell.new(self, "PAIRING TANK", DomeShell.WIDER)
+	_shell = DomeShell.new(self, "PAIRING TANK", DomeShell.WIDER, &"thermometer", PaperTheme.MINT)
 	_shell.stand_low()
 	_panel = _shell.panel
-	var tank: VBoxContainer = DomeShell.card(_shell.body)
+	var tank: VBoxContainer = DomeShell.card(_shell.body, PaperTheme.MINT)
 	_hint = ScopeTheme.label("", DIM, 18)
 	tank.add_child(_hint)
 	_mother.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -91,6 +91,7 @@ func _ready() -> void:
 func _gauge(quantity: String) -> PanelContainer:
 	var holder := PanelContainer.new()
 	holder.theme_type_variation = ScopeTheme.CARD
+	PaperTheme.paint(holder, PaperTheme.BLUE if quantity == Pairing.HUMIDITY else PaperTheme.PEACH)
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var box := VBoxContainer.new()
 	holder.add_child(box)
@@ -334,7 +335,7 @@ func _on_start() -> void:
 ## guard band in amber and the window in teal, and a needle at the reading.
 class ClimateStrip extends Control:
 	const TRACK: Color = Color("#1D222B")
-	const PARENT: Color = Color(0.45, 0.55, 0.5)
+	const PARENT: Color = PaperTheme.MUTED
 	const NEEDLE: Color = Color(1, 1, 1)
 	const ROW_PX: float = 18.0
 	const FONT_PX: int = 15
@@ -368,12 +369,12 @@ class ClimateStrip extends Control:
 			var y: float = (i + 1) * row_px - ROW_PX
 			_bar(bands[i], y + 13.0, 4.0, PARENT)
 			var at: float = x_of(bands[i][0]) + 4.0
-			draw_string(font, Vector2(at, y + 11.0), str(names[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, PARENT.lightened(0.35))
+			draw_string(font, Vector2(at, y + 11.0), str(names[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, font_px, PARENT)
 		var top: float = bands.size() * row_px + 8.0
 		var tall: float = size.y - top - 4.0
 		draw_rect(Rect2(0.0, top, size.x, tall), TRACK)
-		_bar(band, top, tall, AMBER)
-		_bar(window, top, tall, TEAL)
+		_bar(band, top, tall, ScopeTheme.AMBER)
+		_bar(window, top, tall, ScopeTheme.TEAL)
 		if is_nan(reading):
 			return
 		var x: float = x_of(reading)
