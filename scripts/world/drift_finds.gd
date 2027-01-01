@@ -1,8 +1,9 @@
 class_name DriftFinds
 extends RefCounted
-## The dusty lumps that float around an outpost, new ones every day. Pure rules: GameState keeps which ones
+## Small finds around an outpost, new ones every day: dusty lumps that float at the belt, ice bubbles on the ground at
+## Frostline ("lump" here means either). Pure rules: GameState keeps which ones
 ## somebody has grabbed today (`belt_finds_taken`: { "day", "ids" }, one set for all players) and decides, and each
-## screen shows them (DriftField). What is under the dust comes from the farm's seed and the day, so the host and
+## screen shows them (DriftField, IceBubbleField). What is in each comes from the farm's seed and the day, so the host and
 ## a guest deal the same. The places, the kinds, the words and the numbers are in data/drift_finds.json.
 
 const TABLE: StringName = &"drift_finds"
@@ -12,7 +13,12 @@ const SOURCE: String = "drift_"
 const MOST_A_DAY: int = 40
 
 
-static func word(key: String) -> String:
+## A place's own words, or what every place without them says.
+static func word(key: String, place: String = Shuttle.BELT) -> String:
+	if has_place(place):
+		var own: Dictionary = DataManager.get_value(TABLE, "places/" + place).get("words", {})
+		if own.has(key):
+			return own[key]
 	return DataManager.get_value(TABLE, "words/" + key)
 
 
@@ -71,15 +77,15 @@ static func spots(world_seed: int, place: String, day: int, reach: float, apart:
 ## Host: `who` grabs lump `id` of day `day`. "" when it is theirs, or else why not.
 static func take(farm: Node, id: String, day: int, who: String) -> String:
 	var today: int = GameClock.get_day_index()
-	if FarmCommands.guest or day != today:
-		return word("moved")
 	var place: String = id.get_slice(":", 0)
+	if FarmCommands.guest or day != today:
+		return word("moved", place)
 	if not has_place(place) or not id in _ids(place):
-		return word("moved")
+		return word("moved", place)
 	if farm.place_of(who) != place or farm.depth_of(who) != 0 or not farm.shuttle_trips.has(who):
-		return word("closer")
+		return word("closer", place)
 	if id in PhobosDepth.taken_today(farm.belt_finds_taken, today):
-		return word("gone")
+		return word("gone", place)
 	var kind: String = deal(farm.world_seed, place, today)[_ids(place).find(id)]
 	var good: String = spec(kind).good
 	var full := TradeRules.room_problem(farm, good, 1)
@@ -113,13 +119,13 @@ static func rack_text(farm: Node, place: String, who: String) -> String:
 	var key: String = "rack_none" if have == 0 else ("rack_all" if have == most else "rack_some")
 	var more := left(farm, place)
 	var rest: String = "left_none" if more == 0 else ("left_one" if more == 1 else "left_some")
-	return "%s %s" % [word(key).format({"found": have, "all": most}), word(rest).format({"left": more})]
+	return "%s %s" % [word(key, place).format({"found": have, "all": most}), word(rest, place).format({"left": more})]
 
 
 ## What is said about a lump of `kind`; `is_new` when whoever grabbed it had none like it.
-static func line(kind: String, is_new: bool) -> String:
-	var out: String = "%s %s" % [spec(kind).line, word("got").format({"good": TradeRules.good_name(spec(kind).good)})]
-	return "%s %s" % [out, word("new")] if is_new else out
+static func line(kind: String, is_new: bool, place: String = Shuttle.BELT) -> String:
+	var out: String = "%s %s" % [spec(kind).line, word("got", place).format({"good": TradeRules.good_name(spec(kind).good)})]
+	return "%s %s" % [out, word("new", place)] if is_new else out
 
 
 ## Every lump there can be, whatever `per_day` is now, so a save from a day with more of them still loads: what a saved `belt_finds_taken` may hold beside the claims' samples.

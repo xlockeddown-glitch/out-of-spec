@@ -30,6 +30,8 @@ static var KEYS: Array[String] = [
 	"ten_swings",
 	"stand_up",
 	"gus_learns_to_wait",
+	"fifteen_swings",
+	"thank_you_bed_114",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -68,6 +70,8 @@ static var RULES: Dictionary = {
 	"ten_swings": preload("res://scripts/quest/ten_swings_quest.gd"),
 	"stand_up": preload("res://scripts/quest/stand_up_quest.gd"),
 	"gus_learns_to_wait": preload("res://scripts/quest/gus_quest.gd"),
+	"fifteen_swings": preload("res://scripts/quest/fifteen_swings_quest.gd"),
+	"thank_you_bed_114": preload("res://scripts/quest/bed_114_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
@@ -197,6 +201,7 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 			row = old.duplicate()
 			row.value = result.get("value", arg)
 			row.found = result.get("found", old.found)
+			row.wait_until = result.get("wait_until", old.wait_until)
 			if wrong:
 				row.found |= int(result.get("hint_bit", 0))
 			else:

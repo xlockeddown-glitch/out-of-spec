@@ -41,6 +41,9 @@ const DATA_FILES: Dictionary = {
 	&"character_aurelia": "res://data/character_aurelia.json",
 	&"character_hester": "res://data/character_hester.json",
 	&"character_desmond": "res://data/character_desmond.json",
+	&"character_ilse": "res://data/character_ilse.json",
+	&"character_noor": "res://data/character_noor.json",
+	&"character_mungo": "res://data/character_mungo.json",
 	&"pets": "res://data/pets.json",
 	&"tarantula_species": "res://data/tarantula_species.json",
 	&"crops": "res://data/crops.json",
@@ -119,11 +122,13 @@ const DATA_FILES: Dictionary = {
 	&"decor": "res://data/decor.json",
 	&"finishes": "res://data/finishes.json",
 	&"quest_places": "res://data/quest_places.json",
+	&"within_reach": "res://data/within_reach.json",
 	&"coffee_truck": "res://data/coffee_truck.json",
 	&"showpieces": "res://data/showpieces.json",
 	&"show_tarantulas": "res://data/show_tarantulas.json",
 	&"station_gifts": "res://data/station_gifts.json",
 	&"gem_gifts": "res://data/gem_gifts.json",
+	&"morning_post": "res://data/morning_post.json",
 	&"own_moon": "res://data/own_moon.json",
 	&"hullabaloo": "res://data/hullabaloo.json",
 	&"slam_cards": "res://data/slam_cards.json",
@@ -135,6 +140,7 @@ const DATA_FILES: Dictionary = {
 	&"loudest": "res://data/loudest.json",
 	&"honesty_tin": "res://data/honesty_tin.json",
 	&"drift_finds": "res://data/drift_finds.json",
+	&"chance_talks": "res://data/chance_talks.json",
 }
 
 ## Table -> { section -> required fields (besides "id") }.
@@ -266,6 +272,9 @@ func reload_all() -> bool:
 	var show_issue: String = ShowAndTell.problem(get_raw(ShowAndTell.TABLE))
 	if show_issue != "":
 		all_ok = _fail(ShowAndTell.TABLE, show_issue)
+	var post_issue: String = MorningPost.problem(get_raw(MorningPost.TABLE))
+	if post_issue != "":
+		all_ok = _fail(MorningPost.TABLE, post_issue)
 	var gem_issue: String = GemGifts.problem(get_raw(GemGifts.TABLE))
 	if gem_issue != "":
 		all_ok = _fail(GemGifts.TABLE, gem_issue)

@@ -514,6 +514,14 @@ static func _before_gus_waits(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(24))
 
 
+static func _before_fifteen_swings(farm: Node) -> void:
+	_before_gus_waits(farm)
+	_done(farm, GusWaitsQuest.ID)
+	farm.quest_state[GusWaitsQuest.ID].steps_done = GusWaitsQuest.new().stages()
+	farm.side_state[GusWaitsQuest.ID].merge({"stage": "done"}, true)
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(30))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -593,6 +601,7 @@ func _cases() -> Array:
 		["a_lamp_for_one_pea", _before_lamp, "vote_stage", "settled"],
 		["nana_was_not_speeding", _before_ticket, "echo_stage", "done"],
 		["mind_the_net", _before_circus, "vote_stage", ""],
+		["thank_you_bed_114", _before_hill, "groundfall_stage", "landed"],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
@@ -601,6 +610,7 @@ func _cases() -> Array:
 		["ten_swings", _before_ten_swings, "vote_stage", ""],
 		["stand_up", _before_stand_up, "vote_stage", ""],
 		["gus_learns_to_wait", _before_gus_waits, "vote_stage", ""],
+		["fifteen_swings", _before_fifteen_swings, "vote_stage", ""],
 	]
 
 

@@ -69,14 +69,20 @@ static func _save_cards() -> void:
 static func put_away() -> bool:
 	if is_instance_valid(bus().offer_phone):
 		return false
-	var kept: Variant = _config().get_value("phone", "put_away", true)
+	var kept: Variant = _config().get_value("phone", _put_away_key(), true)
 	# A missing or broken setting means the same thing: the phone stays in the pocket.
 	return kept if kept is bool else true
 
 
+## On a small window the open phone covers half of the view, so one left open on a large window
+## does not open there too. Each size keeps its own choice.
+static func _put_away_key() -> String:
+	return "put_away_small" if PhoneZoom.is_small() else "put_away"
+
+
 static func toggle_phone() -> void:
 	# A press acts on what is visible, even during a temporary offer.
-	_config().set_value("phone", "put_away", not put_away())
+	_config().set_value("phone", _put_away_key(), not put_away())
 	bus().offer_phone = null
 	_keep_local("phone")
 	bus().phone_changed.emit()
@@ -431,7 +437,7 @@ static func start_screen() -> void:
 		return
 	_screen_keys = ScreenKeys.new()
 	_screen_keys.name = "ScreenKeys"
-	tree.root.add_child.call_deferred(_screen_keys)
+	_add_screen_keys.call_deferred()
 	if screen.is_ours() and not FileAccess.file_exists(path):
 		# A new player starts full screen. Written down, or the first other setting kept would undo it.
 		_keep_screen("full", true)
@@ -442,6 +448,13 @@ static func start_screen() -> void:
 	screen.fit_shape()
 	screen.set_vsync(vsync())
 	apply_sharpness()
+
+
+## Looks again when its turn comes, as the keys may be gone by then. A deferred add_child(keys) does
+## not look: it adds freed memory to the tree, and the engine crashes some time later.
+static func _add_screen_keys() -> void:
+	if is_instance_valid(_screen_keys) and _screen_keys.get_parent() == null:
+		(Engine.get_main_loop() as SceneTree).root.add_child(_screen_keys)
 
 
 ## [PLACEHOLDER] On for somebody with no settings file. A player who has one keeps the window

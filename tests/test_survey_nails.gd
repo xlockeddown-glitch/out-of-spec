@@ -58,23 +58,6 @@ func test_three_each_day_on_open_and_crowded_farms() -> String:
 		return "")
 
 
-## The hill rocks shift with the seed, so a farm's routes can't lean on the rocks of the one before it.
-func test_routes_keep_off_this_farms_rocks_after_another_farm() -> String:
-	var held: int = GameState.world_seed
-	GameState.world_seed = 0
-	LayoutSweep.fixed_cells()  # Another farm was here first.
-	GameState.world_seed = held
-	var farm: GameStateScript = GameStateScript.new()
-	farm.world_seed = 1953
-	var paths := SurveyNails.paths(farm)
-	farm.free()
-	for rock: Vector2i in HillDressing.rocks(1953):
-		var cell := Terrain.cell_at(Vector2(rock))
-		if paths.has(cell):
-			return "A route crosses the rock at %s." % rock
-	return ""
-
-
 func test_building_moves_a_nail() -> String:
 	return ForageTests.new()._with_farm(func(farm: GameStateScript, _today: Array[Dictionary]) -> String:
 		var first := SurveyNails.spots(farm, 3)

@@ -10,6 +10,8 @@ const DONE_AT: Dictionary[String, String] = {
 }
 ## Closer to the middle of the farm than this, a lost thing has no side.
 const MIDDLE_M: float = 25.0
+## Little games that only mean something once the farm has dug and mined for a few days (WithinReach.ideas_open).
+const LATER_GAMES: Array[String] = ["core_halves"]
 
 
 static func ideas(farm: Node, player_id: String) -> Array[Dictionary]:
@@ -443,6 +445,8 @@ static func _game(farm: Node, who: String, day: int) -> Dictionary:
 	var pick: Dictionary = {}
 	var best := books.size()
 	for row: Dictionary in TodaySpots.read(farm, who, day).rows:
+		if not WithinReach.ideas_open(farm) and row.id.trim_prefix(TodaySpots.PREFIX) in LATER_GAMES:
+			continue
 		var rank := posmod(books.find(row.id.trim_prefix(TodaySpots.PREFIX)) - start, books.size())
 		if rank < best:
 			best = rank
@@ -486,8 +490,8 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 			and (chosen == "gnats" or (GameState.Gnats.outside(farm, who) and farm.gnat_jars.get(who, {}).get("mask", 0) == 0)):
 		picks.append(_idea("Little", "gnats", "Look for glow gnats", "Jars are by the tree.", "gnats"))
 	var sand: Dictionary = farm.sand_castles
-	if sand.get("plots", {}).size() < 4 and sand.get("players", {}).get(who, [-1])[0] != day and GameState.Castles.site(farm).is_finite():
-		picks.append(_idea("Little", "sand", "Build on the red sand", "A plot is free.", "sand"))
+	if (chosen == "sand" or not sand.get("players", {}).is_empty() or WithinReach.ideas_open(farm)) and sand.get("plots", {}).size() < 4 and sand.get("players", {}).get(who, [-1])[0] != day and GameState.Castles.site(farm).is_finite():
+		picks.append(_idea("Little", "sand", "Build a sandcastle", "A bucket is waiting.", "sand"))
 	var pet: String = farm.active_pet(who)
 	if farm.fetch_books.get(who, {}).get("day") != day and (PetFetch.ready(farm, who, pet) or (chosen == "fetch" and pet != "")):
 		picks.append(_idea("Little", "fetch", "Play fetch", "Your pet is here."))

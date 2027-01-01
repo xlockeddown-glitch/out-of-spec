@@ -8,9 +8,9 @@ extends Control
 ## key or pad press reaches the farm behind it, and the rover and the walker stand
 ## still. The pad scrolls it with the D-pad or stick.
 
-const TEAL: Color = SkillsUI.TEAL
-const TEXT: Color = SkillsUI.TEXT
-const DIM: Color = SkillsUI.DIM
+const TEAL: Color = PaperTheme.GOOD
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
 ## [PLACEHOLDER] words.
 const TITLE: String = "CONTROLS"
 ## Filled with the actions menu's key (F2) and ActionsMenuUI.CHORD_TEXT.
@@ -160,7 +160,8 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shell: FieldPanel = FieldPanel.build(self, TITLE, 1000.0)
+	var shell: FieldPanel = FieldPanel.build(self, TITLE, 1000.0, false, &"pad", PaperTheme.BLUE)
+	PaperTheme.paint(shell.body, PaperTheme.BLUE)
 	_chord_line = ScopeTheme.label("", DIM, 18)
 	shell.body.add_child(_chord_line)
 	_scroll = ScrollContainer.new()
@@ -420,8 +421,7 @@ func _refresh() -> void:
 	_cells.clear()
 	_rows.add_child(_line("", "KEY", "PAD", DIM, 16))
 	for group: Dictionary in GROUPS:
-		var title: Label = _cell(group["title"], TEAL, 20)
-		title.custom_minimum_size.y = ROW_H
+		var title: Label = _title(group["title"])
 		_rows.add_child(title)
 		for entry: Dictionary in group["lines"]:
 			_rows.add_child(_line(entry["verb"], key_text(entry), pad_text(entry), TEXT, 18))
@@ -431,8 +431,7 @@ func _refresh() -> void:
 			if entry.get("action") == &"interact" and group.title == "DRIVING":
 				_rows.add_child(_line("Pick a farm tool (or click its slot)", FarmToolbar.pick_hint(1, 6), "RS left or right", TEXT, 18))
 				_rows.add_child(_line("Use the tool when there is no prompt", key_text(entry), pad_text(entry), TEXT, 18))
-	var terms_title: Label = _cell(TERMS_TITLE, TEAL, 20)
-	terms_title.custom_minimum_size.y = ROW_H
+	var terms_title: Label = _title(TERMS_TITLE)
 	_rows.add_child(terms_title)
 	for term: String in terms():
 		var label: Label = _cell("    " + term, TEXT, 18)
@@ -481,6 +480,20 @@ func _keep_in_column(label: Label, width: float) -> void:
 	var tall: float = label.get_theme_font(&"font").get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size).y
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size = Vector2(width, maxi(1, ceili(tall / ROW_H)) * ROW_H)
+
+
+## A group's name, hand-lettered, as tall as any other row.
+func _title(text: String) -> Label:
+	var label: Label = _cell(text, PaperTheme.TITLE_INK, 24)
+	# The hand's own line is 34 high at this size: less room above and below makes it a row's 30.
+	var hand := FontVariation.new()
+	hand.base_font = NotebookUI.hand_font()
+	hand.variation_embolden = 0.5
+	hand.set_spacing(TextServer.SPACING_TOP, -2)
+	hand.set_spacing(TextServer.SPACING_BOTTOM, -2)
+	label.add_theme_font_override(&"font", hand)
+	label.custom_minimum_size.y = ROW_H
+	return label
 
 
 ## One line of text, centred in its row, not wrapped (_keep_in_column wraps the ones in a column).

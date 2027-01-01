@@ -5,7 +5,7 @@ extends Control
 
 static var offer_next: bool = false
 static var path: String = "user://first_days.cfg"
-const PICTURES: Array[StringName] = [&"sock", &"heart", &"house", &"weight", &"lamp", &"star"]
+const PICTURES: Array[StringName] = [&"sock", &"heart", &"house", &"pot", &"weight", &"lamp", &"star"]
 
 var _guide: ControlsGuideUI
 var _blocked: bool
@@ -90,7 +90,7 @@ func _build(heading: String, pictures: Array[StringName]) -> void:
 static func tractor_line() -> String:
 	var locked: bool = GameState.local_player_id == GameState.HOST_PLAYER_ID and GameState.tractor_locked()
 	var start: String = "Fit the drive coupling first. " if locked else ""
-	return "%sDig [%s] with a shovel or digger. Sit in the tractor to till, sow and harvest [%s]. The cistern waters your crops." % [start, Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
+	return "%sDig [%s] with a shovel or digger. Sit in the tractor to till, plant and harvest [%s]." % [start, Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
 
 
 func _refresh() -> void:
@@ -98,13 +98,14 @@ func _refresh() -> void:
 	_lines[0].text = "Walk with %s. Look for a sign by your feet." % Controls.move_prompt()
 	_lines[1].text = "Stand by someone and press %s to talk." % Controls.prompt(&"interact")
 	_lines[2].text = tractor_line()
-	_lines[3].text = "Your instruments slowly go wrong, and crops go by what they say. Check them at the dome bench."
+	_lines[3].text = "You pay for each seed when you plant it. After that the cistern waters your crops."
+	_lines[4].text = "Your instruments slowly go wrong, and crops go by what they say. Check them at the dome bench."
 	var menu: String = ActionsMenuUI.CHORD_TEXT if _pad else Controls.prompt(&"open_actions")
 	var sleep: String = Controls.short_prompt(&"end_day")
 	if sleep in ["", Controls.SHORT_MENU]:
 		sleep = menu + ", then " + EndDayPage.TITLE
-	_lines[4].text = "Sleep to save. Press %s." % sleep
-	_lines[5].text = "Not sure what to do next? Open the menu with %s and choose %s" % [menu, ActionsMenuUI.WHAT_NOW_LABEL]
+	_lines[5].text = "Sleep to save. Press %s." % sleep
+	_lines[6].text = "Not sure what to do next? Open the menu with %s and choose %s" % [menu, ActionsMenuUI.WHAT_NOW_LABEL]
 	_close.text = "Close  [%s]" % Controls.prompt(&"ui_cancel")
 
 

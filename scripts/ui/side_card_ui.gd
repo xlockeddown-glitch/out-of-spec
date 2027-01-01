@@ -176,7 +176,7 @@ func _ready() -> void:
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
 	if not _paper.is_empty():
-		_shell = FieldPanel.build(host, _paper.title, 620.0, true)
+		_shell = FieldPanel.build_scope(host, _paper.title, 620.0)
 		_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_shell.note.text = "List %d of %d" % [GameState.shopping_lists.size(), Forage.LIST_COUNT]
 		_shell.body.add_child(_scroll)
@@ -197,16 +197,18 @@ func _ready() -> void:
 		GameSettings.bus().phone_changed.connect(_fit)
 		_fit()
 		return
-	_shell = FieldPanel.build(host, "", 960.0, true)
+	_shell = FieldPanel.build_scope(host, "", 960.0)
 	_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID]
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, RulerQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID]
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	if quest == TankQuest.ID:
 		column.add_child(preload("res://scripts/ui/tank_section.gd").new())
+	elif quest == Bed114Quest.ID:
+		column.add_child(preload("res://scripts/ui/drop_section.gd").new())
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
@@ -266,7 +268,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID] else WIDE_ROOM):
+		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID, Bed114Quest.ID] else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
@@ -318,7 +320,8 @@ func _refresh() -> void:
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
-	FieldPanel.set_lines(_lines, lines, PlayerText.glue(card.get("explanation", "")), 18 if _wide else 22)
+	FieldPanel.set_lines(_lines, lines, PlayerText.glue(card.get("explanation", "")), 18 if _wide else 22,
+		ScopeTheme.INK, ScopeTheme.AMBER)
 	if card.has("gauge"):
 		if not _gauge:
 			_gauge = LotGauge.new()

@@ -28,8 +28,10 @@ func _ready() -> void:
 	name = "RobotSetup" if joints else "TractorSetup"
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shell: FieldPanel = FieldPanel.build(self, "JOINT SETUP" if joints else "WHEEL SETUP", 780.0, true)
-	line = ScopeTheme.label("First setup grades your %s. Skip for Standard. Below the top grade you can pay for one retry." % ("robot" if joints else "tractor"), ScopeTheme.INK, 26)
+	var shell: FieldPanel = FieldPanel.build(self, "JOINT SETUP" if joints else "WHEEL SETUP", 780.0, true,
+		&"wrench" if joints else &"wheel", PaperTheme.LILAC if joints else PaperTheme.GREEN)
+	PaperTheme.paint(shell.body, PaperTheme.LILAC if joints else PaperTheme.GREEN)
+	line = ScopeTheme.label("First setup grades your %s. Skip for Standard. Below the top grade you can pay for one retry." % ("robot" if joints else "tractor"), PaperTheme.INK, 26)
 	shell.body.add_child(line)
 	proceed = shell.key("SET UP", _start)
 	var record: Dictionary = GameState.robots.get(robot_id, {}) if joints else GameState.rover_grades.get(rover_id, {})
@@ -123,7 +125,7 @@ func _start() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	if answer.get("ok", false):
-		line.add_theme_color_override(&"font_color", MinigameScore.grade_color(answer.unit_grade))
+		line.add_theme_color_override(&"font_color", PaperTheme.ink_of(MinigameScore.grade_color(answer.unit_grade)))
 		line.text = MinigameScore.reveal(answer, "No more squeaks!" if robot_id != "" else "Ready to roll!")
 	else:
 		line.text = answer.reason

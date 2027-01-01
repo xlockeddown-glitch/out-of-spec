@@ -81,6 +81,16 @@ func _check_screen() -> String:
 			CoopWalkers.in_area.erase(GameState.local_player_id)
 			var at_camp: Vector2 = UmbraQuests.spot(UmbraTalk.PEOPLE.find(id))
 			CoopWalkers.stand(GameState.local_player_id, Vector3(at_camp.x, 0.0, at_camp.y))
+		if id in ChanceTalk.PEOPLE:  # They are out on some days (slice 1054).
+			while ChanceTalk.place_of(GameState, id) == "":
+				GameClock.elapsed_days += 1.0
+			var out_at: String = ChanceTalk.place_of(GameState, id)
+			var beside: Vector3 = ChanceTalk.at_place(GameState.world_seed, GameClock.get_day_index(), out_at).at
+			CoopWalkers.out.erase(GameState.local_player_id)
+			CoopWalkers.in_area.erase(GameState.local_player_id)
+			GameState.player_places[GameState.local_player_id] = [out_at if out_at == ChanceTalk.BELT else WalkArea.get_area(out_at).hub_place, 0]
+			if out_at != ChanceTalk.BELT:
+				CoopWalkers.in_area[GameState.local_player_id] = {"area": out_at, "pose": [beside.x, beside.y, beside.z, 0.0, 0.0]}
 		if id in ["merritt", "tibby"]:
 			NpcMoods.record_gift(GameState, id, "lensberry" if id == "merritt" else "biscuit_reed", GameState.local_player_id)
 		var opened: bool = ConversationUI.open_for(holder, id)

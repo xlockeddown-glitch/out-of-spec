@@ -12,6 +12,8 @@ const WIDTH: float = 1120.0
 const CHROME_PX: float = 330.0
 ## [PLACEHOLDER] The name on a moon's card.
 const DAY_TRIP: String = "Day trip to %s"
+## Each place has a card of its own color; the ones not named here are blue.
+const MOON_COLORS: Dictionary[String, Color] = { Shuttle.PHOBOS: PaperTheme.PEACH, Shuttle.HULLABALOO: PaperTheme.LILAC }
 ## How often the open panel looks at who is at the terminal, in seconds.
 const WATCH_S: float = 0.5
 ## The fare, the party and the license, for every trip.
@@ -164,7 +166,7 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shell: FieldPanel = FieldPanel.build(self, Shuttle.text("terminal_title").to_upper(), WIDTH)
+	var shell: FieldPanel = FieldPanel.build(self, Shuttle.text("terminal_title").to_upper(), WIDTH, false, &"rocket", PaperTheme.BLUE)
 	shell.note.text = Shuttle.text("terminal_hint")
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -181,26 +183,26 @@ func _ready() -> void:
 		# Hullabaloo has a row to itself: it is not on the timetable's first page until somebody has been to Phobos.
 		var row: Node = content if moon == Shuttle.HULLABALOO else trips as Node
 		var card: PlaceCard = _place_card(PlaceCard.new(), row, DAY_TRIP % Shuttle.moon_name(moon),
-			Shuttle.text("terminal_book") % Shuttle.moon_name(moon), _on_book.bind(moon))
+			Shuttle.text("terminal_book") % Shuttle.moon_name(moon), _on_book.bind(moon), MOON_COLORS.get(moon, PaperTheme.BLUE))
 		card.book.name = "Book_" + moon
 		_moon_cards[moon] = card
-	_own_card = _place_card(PlaceCard.new(), content, "", "", _on_book_own)
+	_own_card = _place_card(PlaceCard.new(), content, "", "", _on_book_own, PaperTheme.MINT)
 	_own_card.book.name = "Book_" + Shuttle.OWN
 	_own_card.lines.name = "OwnMoonLines"
-	_exp_card = _place_card(PlaceCard.new(), content, Shuttle.text("terminal_exp_title"), "", _on_book_expedition)
+	_exp_card = _place_card(PlaceCard.new(), content, Shuttle.text("terminal_exp_title"), "", _on_book_expedition, PaperTheme.HONEY)
 	_exp_lines = _exp_card.lines
 	_exp_lines.name = "ExpeditionLines"
 	_exp_book = _exp_card.book
 	_exp_book.name = "Book_expedition"
 	for place: String in Shuttle.HAULS:
 		var row := _place_card(HaulRow.new(), content, Shuttle.text("terminal_haul_title") % Shuttle.haul_name(place), "",
-			_on_book_haul.bind(place)) as HaulRow
+			_on_book_haul.bind(place), PaperTheme.GREEN if _haul_rows.is_empty() else PaperTheme.PEACH) as HaulRow
 		row.lines.name = "HaulLines_" + place
 		row.book.name = "Book_" + place
 		_haul_rows[place] = row
 	var crate: VBoxContainer = FieldPanel.card(content, 8)
 	_crate_card = crate.get_parent() as Control
-	_larder_notice = ScopeTheme.label("Lin also buys everything in the harvest bin, including animal gifts.", ScopeTheme.INK, FieldPanel.SMALL)
+	_larder_notice = ScopeTheme.label("Lin also buys everything in the harvest bin, including animal gifts.", PaperTheme.INK, FieldPanel.SMALL)
 	crate.add_child(_larder_notice)
 	_larder_export_button = _crate_key(crate, "Export silk for %s CR" % SP811.integer(GameState.LARDER_EXPORT_CREDITS), "LarderExport", _on_larder_export)
 	_larder_export_button.hide()
@@ -209,11 +211,11 @@ func _ready() -> void:
 	_seal_box = FieldPanel.stack(crate, 6)
 	_seal_box.name = "SealBox"
 	_seal_box.hide()
-	_seal_prompt = ScopeTheme.label("", ScopeTheme.INK, FieldPanel.BODY)
+	_seal_prompt = ScopeTheme.label("", PaperTheme.INK, FieldPanel.BODY)
 	_seal_box.add_child(_seal_prompt)
 	_seal_choices = FieldPanel.stack(_seal_box, 6)
 	_seal_choices.name = "SealChoices"
-	_status = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.SMALL)
+	_status = ScopeTheme.label("", PaperTheme.WARN, FieldPanel.SMALL)
 	_status.name = "Status"
 	shell.body.add_child(_status)
 	_close_button = shell.close_key("%s  (%s)" % [Shuttle.text("terminal_close").to_upper(), Controls.key_label(&"ui_cancel")], close)
@@ -225,22 +227,24 @@ func _ready() -> void:
 
 
 ## Fills in `card` and puts it in `parent`: name, chip and price, then the lines, then the Book button.
-static func _place_card(card: PlaceCard, parent: Node, title: String, book: String, pressed: Callable) -> PlaceCard:
+static func _place_card(card: PlaceCard, parent: Node, title: String, book: String, pressed: Callable, color: Color) -> PlaceCard:
 	card.column = FieldPanel.card(parent, 6)
+	PaperTheme.paint(card.column, color)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override(&"separation", 14)
 	card.column.add_child(top)
-	card.title = ScopeTheme.label(title, ScopeTheme.ENAMEL_TOP, 24)
+	card.title = ScopeTheme.label(title, PaperTheme.TITLE_INK, PaperTheme.HEADING_SIZE)
+	card.title.add_theme_font_override(&"font", NotebookUI.hand_font())
 	card.title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(card.title)
-	card.chip = ScopeTheme.chip("", ScopeTheme.INK_MUTED, ScopeTheme.INK_MUTED, 16)
+	card.chip = FieldPanel.chip()
 	card.chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(card.chip)
-	card.price = ScopeTheme.label("", ScopeTheme.ENAMEL_TOP, 24)
+	card.price = ScopeTheme.label("", PaperTheme.INK, 24)
 	card.price.autowrap_mode = TextServer.AUTOWRAP_OFF
 	top.add_child(card.price)
 	card.lines = FieldPanel.stack(card.column, 4)
-	card.why = ScopeTheme.label("", ScopeTheme.AMBER, FieldPanel.SMALL)
+	card.why = ScopeTheme.label("", PaperTheme.WARN, FieldPanel.SMALL)
 	card.why.hide()
 	card.column.add_child(card.why)
 	# Two cards side by side keep their buttons in line.
@@ -266,9 +270,9 @@ static func _crate_key(parent: Node, words: String, node_name: String, pressed: 
 ## The chip beside a place's name: its window now. [PLACEHOLDER] words.
 static func _show_window(card: PlaceCard, open: bool, late: bool = false) -> void:
 	if open and not late:
-		FieldPanel.set_chip(card.chip, "WINDOW OPEN", ScopeTheme.TEAL)
+		FieldPanel.set_chip(card.chip, "WINDOW OPEN", PaperTheme.GREEN)
 	else:
-		FieldPanel.set_chip(card.chip, "TOO LATE TODAY" if late else "WINDOW CLOSED", ScopeTheme.AMBER if late else ScopeTheme.INK_MUTED)
+		FieldPanel.set_chip(card.chip, "TOO LATE TODAY" if late else "WINDOW CLOSED", PaperTheme.HONEY if late else NotebookPaper.PAPER_EDGE)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -422,7 +426,7 @@ func _refresh_own_moon(people: int) -> void:
 	_own_card.book.text = OwnMoon.line("trip_book") % GameState.own_moon["name"]
 	_own_card.price.text = OwnMoon.line("trip_price")
 	FieldPanel.set_lines(_own_card.lines, view["lines"], view["problem"])
-	FieldPanel.set_chip(_own_card.chip, OwnMoon.line("trip_chip_late" if late else "trip_chip"), ScopeTheme.AMBER if late else ScopeTheme.TEAL)
+	FieldPanel.set_chip(_own_card.chip, OwnMoon.line("trip_chip_late" if late else "trip_chip"), PaperTheme.HONEY if late else PaperTheme.GREEN)
 	_grey(_own_card.book, view["problem"] != "")
 
 

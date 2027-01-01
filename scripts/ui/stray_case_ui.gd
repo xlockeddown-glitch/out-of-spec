@@ -9,7 +9,7 @@ var host := Control.new()
 var both: bool
 var row := HBoxContainer.new()
 var buttons: Array[Button] = []
-var message := ScopeTheme.label("", ScopeTheme.INK, 25)
+var message := ScopeTheme.label("", PaperTheme.INK, 25)
 var retry: Button
 var swap: Button
 var close: Button
@@ -30,8 +30,9 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
-	shell = FieldPanel.build(host, "Lost property", 850, true)
-	shell.body.add_child(ScopeTheme.label(StrayCases.SIGN, ScopeTheme.INK, 22))
+	shell = FieldPanel.build(host, "Lost property", 850, true, &"case", PaperTheme.MINT)
+	PaperTheme.paint(shell.body, PaperTheme.MINT)
+	shell.body.add_child(ScopeTheme.label(StrayCases.SIGN, PaperTheme.INK, 22))
 	shell.body.add_child(row)
 	shell.body.add_child(message)
 	swap = shell.key("", _swap)
@@ -92,7 +93,7 @@ func _draw_pin(button: Button, i: int) -> void:
 	var out := i in lock.ruled
 	var x := button.size.x * 0.5
 	var top := 44.0 if up else 102.0
-	var metal := StrayShelf.MINT if up else (ScopeTheme.INK_MUTED if out else StrayShelf.GOLD)
+	var metal := StrayShelf.MINT if up else (NotebookPaper.WIRE if out else StrayShelf.GOLD)
 	button.draw_rect(Rect2(0, 70, button.size.x, 15), StrayShelf.CORAL)
 	button.draw_rect(Rect2(x - 30, 14, 60, 168), StrayShelf.INK)
 	for j: int in 6:
@@ -109,8 +110,6 @@ func _draw_pin(button: Button, i: int) -> void:
 		button.draw_polyline([p + Vector2(-14, 0), p + Vector2(-4, 10), p + Vector2(14, -12)], StrayShelf.INK, 6)
 	else:
 		button.draw_circle(p, 6, StrayShelf.INK)
-	if button.has_focus():
-		button.draw_rect(Rect2(Vector2.ZERO, button.size).grow(-4), StrayShelf.CREAM, false, 7)
 
 func _press(i: int) -> void:
 	if finished or sending or retry.visible or is_queued_for_deletion():

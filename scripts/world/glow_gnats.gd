@@ -54,7 +54,7 @@ static func reachable(farm: Node, ground: FarmBorders.Taken) -> Dictionary[Vecto
 	var walls: Array[Vector2i] = NpcDetours.built_cells(farm.structures, farm.stone_pieces)
 	walls.append_array(farm.dug.keys())
 	if ground != _terrain or walls != _walls:
-		var blocked: Dictionary[Vector2i, String] = LayoutSweep.fixed_cells(farm.world_seed).duplicate()
+		var blocked: Dictionary[Vector2i, String] = LayoutSweep.fixed_cells().duplicate()
 		for rock: Dictionary in BigScatter.props(farm.world_seed):
 			LayoutSweep._box(blocked, rock.at, Vector2(rock.size.x, rock.size.z) * 0.5, "rock")
 		for cell: Vector2i in walls:

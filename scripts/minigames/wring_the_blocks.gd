@@ -192,6 +192,7 @@ static func frame_step(real_seconds: float) -> float:
 func _ready() -> void:
 	theme = ScopeTheme.calibration_fonts()
 	add_to_group(QuestsUI.MODAL_GROUP)
+	set_meta(PhoneZoom.WHOLE, true)
 	_base_title = _title_label.text
 	hide()
 	set_process(false)
@@ -564,7 +565,7 @@ func _draw_block(rect: Rect2, label: String, heavy: bool) -> void:
 	_bench.draw_rect(rect, COLOR_BLOCK)
 	_bench.draw_rect(rect, COLOR_MARK if heavy else COLOR_BLOCK_EDGE, false, 4.0 if heavy else 2.0)
 	_bench.draw_string(font, Vector2(rect.position.x, rect.position.y + rect.size.y * 0.5 + 6.0), label,
-		HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 18, COLOR_BLOCK_TEXT)
+		HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, PhoneZoom.drawn(_bench, 18), COLOR_BLOCK_TEXT)
 
 
 func _draw_tray() -> void:
@@ -576,7 +577,7 @@ func _draw_tray() -> void:
 		if is_in:
 			# Lifted, a heavy edge and a word: colour alone does not tell it.
 			_bench.draw_string(font, Vector2(rect.position.x, rect.position.y - 8.0), "IN STACK",
-				HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 16, COLOR_MARK)
+				HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, PhoneZoom.drawn(_bench, 16), COLOR_MARK)
 		if place == _cursor:
 			var under: float = _bench.size.y * 0.76 + 12.0
 			_bench.draw_line(Vector2(rect.position.x, under), Vector2(rect.end.x, under), COLOR_NEEDLE, 4.0)
@@ -610,7 +611,7 @@ func _draw_speed() -> void:
 	var w: float = _bench.size.x * 0.5
 	var top: float = _bench.size.y * 0.4
 	var bar_h: float = _bench.size.y * 0.24
-	_bench.draw_string(font, Vector2(left, top - 30.0), "SLIDE SPEED", HORIZONTAL_ALIGNMENT_LEFT, w, 18, COLOR_TICK)
+	_bench.draw_string(font, Vector2(left, top - 30.0), "SLIDE SPEED", HORIZONTAL_ALIGNMENT_LEFT, w, PhoneZoom.drawn(_bench, 18), COLOR_TICK)
 	_bench.draw_rect(Rect2(left, top, w, bar_h), COLOR_BAR)
 	_bench.draw_rect(Rect2(left, top, w, bar_h), COLOR_EDGE, false, 2.0)
 	var low: float = left + clampf(GREEN_CENTRE - _green, 0.0, 1.0) * w
@@ -637,7 +638,7 @@ func _draw_dial() -> void:
 	var font: Font = get_theme_default_font()
 	var centre := Vector2(_bench.size.x * 0.72, _bench.size.y * 0.86)
 	var radius: float = _bench.size.y * 0.66
-	_bench.draw_string(font, Vector2(_bench.size.x * 0.46, 22.0), "TURN", HORIZONTAL_ALIGNMENT_LEFT, 200.0, 18, COLOR_TICK)
+	_bench.draw_string(font, Vector2(_bench.size.x * 0.46, 22.0), "TURN", HORIZONTAL_ALIGNMENT_LEFT, 200.0, PhoneZoom.drawn(_bench, 18), COLOR_TICK)
 	_bench.draw_arc(centre, radius, -deg_to_rad(TURN_END), 0.0, 48, COLOR_EDGE, 3.0)
 	_bench.draw_arc(centre, radius, -deg_to_rad(TURN_MARK + _mark), -deg_to_rad(TURN_MARK - _mark), 12, COLOR_GREEN, 10.0)
 	for side: float in [-1.0, 1.0]:

@@ -114,6 +114,7 @@ static func _fixed_scenery() -> Node3D:
 	var root := Node3D.new()
 	root.name = "Scenery"
 	var art := Art.new()
+	art.still = true
 	art.floor_rings()
 	art.edge()
 	art.arches()
@@ -127,7 +128,6 @@ static func _fixed_scenery() -> Node3D:
 	art.plants()
 	for spot: String in SAMPLES:
 		art.can(0.62 if spot in ["tower", "lamp"] else 0.9, 0.6 if spot in ["tower", "lamp"] else 0.88, 0.1, Art.CREAM, SAMPLES[spot], Vector3.ZERO, 24)
-	art.trim()
 	var solid := MeshInstance3D.new()
 	solid.name = "Solid"
 	solid.mesh = art.mesh()

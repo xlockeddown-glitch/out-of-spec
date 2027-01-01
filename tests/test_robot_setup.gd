@@ -220,7 +220,7 @@ func test_torque_practice_watching_and_reveal() -> String:
 		if not CoopWatch.is_sane(entry) or entry[1] != CoopWatch.BRAM_BAY or MinigameHelper.place_for_action(SETUP) != entry[1]:
 			return "Lost the helper or spectators."
 		game._finish(98)
-		if not MinigameScore.RARE in page.line.text or not CoopUI.player_name(HOST) in page.line.text or page.line.get_theme_color(&"font_color") != MinigameScore.grade_color(MinigameScore.RARE):
+		if not MinigameScore.RARE in page.line.text or not CoopUI.player_name(HOST) in page.line.text or page.line.get_theme_color(&"font_color") != PaperTheme.ink_of(MinigameScore.grade_color(MinigameScore.RARE)):
 			return "Wrong reveal. " + page.line.text
 		if ui._find_row(ID + " joints") != null or RobotPanel.new()._row_texts(ui).count("Grade: Once-in-a-Sol") != 1:
 			return "The top grade must appear just once with no button."

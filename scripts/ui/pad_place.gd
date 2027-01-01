@@ -137,7 +137,12 @@ static func _take(rows: Control, target: Control, hidden: bool) -> void:
 		return
 	await list.get_tree().process_frame
 	if is_instance_valid(list) and is_instance_valid(target) and target.has_focus() and list.is_ancestor_of(target):
+		var was: int = list.scroll_vertical
 		list.ensure_control_visible(target)
+		# A list that stays where the player left it isn't moved for the ring alone.
+		for room: Node in list.get_children():
+			if room is FieldPanel.RingRoom and list.scroll_vertical != was:
+				(room as FieldPanel.RingRoom).show_ring()
 
 
 ## A text field or another panel can own focus while these buttons redraw.

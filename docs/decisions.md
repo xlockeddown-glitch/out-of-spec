@@ -4268,3 +4268,10 @@ All 18 quiet milestones now have rewards. The host uses the acting player's step
 - A guest the farm already knew has no day written down, so they count as an old hand. A new name on an old farm counts as new.
 - On the phone's NEXT line, an opening quest or the Long Recal only leads a new guest on the farm while its step can be done right now. Otherwise the line names their first idea.
 - On a farm they have not been to, a new guest gets one sheet about what is shared and what is their own. It waits until they are on foot, nothing is open and no key is down. Each PC remembers which farms have shown it.
+
+## 2026-12-31 - Late rows wait until they are close (slice 1071)
+
+On the first morning the actions menu listed 21 rows a new player can't use yet, such as the Loom and the wheel service. Such a row now shows once the farm is near it, has an open quest for it or has used it before, whichever player did that. `scripts/systems/within_reach.gd` has the rules and `data/within_reach.json` the numbers, all placeholders.
+
+- **Only the showing changes.** Keys and controller buttons work as before, and the rows keep their order.
+- **A new menu row that only matters later** goes into `WithinReach.GROUPS`. `tests/test_within_reach.gd` then asks for a way that brings it out.
