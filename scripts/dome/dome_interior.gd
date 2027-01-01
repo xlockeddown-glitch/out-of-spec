@@ -51,7 +51,7 @@ var _odalys_mug_click: Clickable
 ## Form T-4, the night bench and Odalys (TransferSpot).
 var _transfer: TransferSpot
 ## The line under a reading whose tool has never been calibrated on this farm.
-const CAME_EXPIRED: String = "The %s arrived out of date. That is normal."
+const CAME_EXPIRED: String = "The %s arrived out of date, which is normal."
 ## Once she is here her own mug has the ring, and the lab-99 one stands this far to your side.
 const YOUR_SIDE := Vector3(-0.2, 0.0, 0.02)
 
@@ -185,6 +185,10 @@ const AIRLOCK_SIGN_AT := Vector3(0.0, 2.72, -3.5)
 
 func _ready() -> void:
 	$UI/StatusPanel.add_to_group(ZoomLabel.COVER)
+	PhoneZoom.over_world(_hint_label)
+	for words: Node in $UI/StatusPanel/VBox.get_children():
+		if words is Label:
+			PhoneZoom.over_world(words as Label)
 	add_child(LabFloor.station_sign(AIRLOCK_SIGN, AIRLOCK_SIGN_AT, ScopeTheme.INK))
 	LabFloor.dress($PlanBoard/Title, LabFloor.TEAL)
 	_fit_card()

@@ -493,7 +493,7 @@ func test_web_brushed_says_so_without_hiding_a_refusal() -> String:
 		if bench._glitch_layer.web_id != HYGRO:
 			return "Needs a web."
 		await bench._on_calibrate_pressed()
-		if bench._summary.text != CalBenchUI.BRUSHED_SUMMARY or not bench._result_label.text.contains("Web brushed off"):
+		if bench._summary.text != CalBenchUI.BRUSHED_SUMMARY or not bench._result_label.text.contains("You brushed the web off."):
 			return "Brushed: %s / %s" % [bench._summary.text, bench._result_label.text]
 		GameClock.elapsed_days += 1.0
 		bench.open(HYGRO)

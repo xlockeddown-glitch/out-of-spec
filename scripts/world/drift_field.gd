@@ -2,7 +2,7 @@ class_name DriftField
 extends Node3D
 ## The day's dusty lumps (DriftFinds) floating around an outpost, and the rack with one of everything this player
 ## has found. A lump that is grabbed comes up over the walker, the dust flies off, and there it is.
-## What the finds of another place look like and do is for a class built from this one (IceBubbleField).
+## What the finds of another place look like and do is for a class built from this one (IceBubbleField, TopHatField).
 
 const Art: GDScript = preload("res://scripts/world/drift_find_models.gd")
 const REACH_M: float = 2.3
@@ -19,6 +19,8 @@ const KEEP_S: float = 2.9
 const DONE_S: float = 3.2
 const OVER_M: float = 3.0
 const RACK_LOOK_S: float = 0.5
+## Something that stands on the ground only gets solid when the walker is this far from its middle, so nobody gets stuck in it.
+const ROOM_M: float = 1.1
 
 
 class Lump:
@@ -30,6 +32,8 @@ class Lump:
 	var find: Node3D
 	var shadow: Node3D
 	var click: Clickable
+	## Only what stands on the ground has one (_add_solid).
+	var solid: CollisionShape3D
 	var home: Vector3
 	## Seconds since it was grabbed here, or below zero while it floats. `mine` from the moment one asks for it.
 	var show_s: float = -1.0
@@ -39,7 +43,7 @@ class Lump:
 	var line: String
 
 
-var hub: BeltHub
+var hub: PhobosHub
 var place: String
 var lumps: Array[Lump] = []
 var rack_click: Clickable
@@ -50,7 +54,7 @@ var _life: float = 0.0
 var _rack_in: float = 0.0
 
 
-func _init(in_hub: BeltHub, of_place: String, rack_at: Vector3) -> void:
+func _init(in_hub: PhobosHub, of_place: String, rack_at: Vector3) -> void:
 	hub = in_hub
 	place = of_place
 	name = "DriftField"
@@ -71,6 +75,7 @@ func settle() -> void:
 	rack_click = hub._clickable(Clickable.new(), _rack.position + Vector3.UP * 0.6, Vector3(3.2, 3.2, 1.0),
 			_word("rack_hint"), _word("rack_verb"), func() -> bool: return pick() == rack_click)
 	rack_click.name = "RackClick"
+	rack_click.rotation.y = _rack.rotation.y
 	rack_click.clicked.connect(_look_at_rack)
 
 
@@ -137,11 +142,47 @@ func _works(lump: Lump) -> bool:
 	return pick() == lump.click
 
 
+## How far from the middle of the place they are.
+func _field_m() -> float:
+	return FIELD_M
+
+
+## Says of a spot (world x and z) whether a find may be there.
+func free_ground() -> Callable:
+	return (hub as BeltHub).free_ground()
+
+
+## Where the lumps of `on_day` are, with `free` from free_ground().
+func spots_on(on_day: int, free: Callable) -> Array[Vector2]:
+	return DriftFinds.spots(GameState.world_seed, place, on_day, _field_m(), APART_M, free)
+
+
+## For a find that stands on the ground: one walks round it, not through it.
+func _add_solid(lump: Lump, high_m: float) -> void:
+	var solid := StaticBody3D.new()
+	solid.name = "Solid"
+	lump.solid = CollisionShape3D.new()
+	lump.solid.name = "Shape"
+	lump.solid.shape = CylinderShape3D.new()
+	lump.solid.shape.radius = 0.5
+	lump.solid.shape.height = high_m
+	lump.solid.position.y = high_m * 0.5
+	lump.solid.disabled = true
+	solid.add_child(lump.solid)
+	lump.root.add_child(solid)
+
+
+## Solid while it is `whole`, once the walker is out of it.
+func _keep_solid(lump: Lump, whole: bool) -> void:
+	if lump.solid.disabled == whole and (not whole or hub.walker != null and _distance(lump.home) > ROOM_M):
+		lump.solid.set_deferred(&"disabled", not whole)
+
+
 ## Puts today's lumps in their places.
 func lay_out() -> void:
 	day = GameClock.get_day_index()
 	var deal := DriftFinds.deal(GameState.world_seed, place, day)
-	var spots := DriftFinds.spots(GameState.world_seed, place, day, FIELD_M, APART_M, hub.free_ground())
+	var spots := spots_on(day, free_ground())
 	for i: int in lumps.size():
 		var lump := lumps[i]
 		lump.kind = deal[i]
@@ -157,6 +198,8 @@ func lay_out() -> void:
 		lump.dust.visible = true
 		lump.shadow.visible = true
 		lump.body.scale = Vector3.ONE
+		if lump.solid != null:
+			lump.solid.set_deferred(&"disabled", true)
 	refresh(false)
 	_float()
 
@@ -319,4 +362,5 @@ func _fill_rack() -> void:
 			kept.name = "Kept_" + all[i]
 			kept.position = Art.box_at(i)
 			kept.scale = Vector3.ONE * Art.KEPT_SIZE
-			kept.rotation.y = Art.KEPT_TURN
+			# A bit toward the camera, unless the whole rack is turned to it.
+			kept.rotation.y = Art.KEPT_TURN if _rack.rotation.y == 0.0 else 0.0

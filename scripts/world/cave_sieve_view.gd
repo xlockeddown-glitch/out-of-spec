@@ -26,5 +26,5 @@ static func site(cell: Vector2i, at: Vector3) -> Dictionary:
 		"goal": "Scoop the bank grit. Rock with each arrow, then pick the star.",
 		"lost_finish": "No reply yet. The host may have your find.",
 		"done_line": "The host counted your Aquifer find.",
-		"later": "The wet grit will wait.",
+		"later": "You can sift the wet grit later.",
 	})

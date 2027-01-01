@@ -461,9 +461,10 @@ static func suggested(farm: Node, player_id: String, open_rows: Variant = null) 
 		return ""
 	var rows: Array = open_rows if open_rows is Array else QuestLog.of(farm, player_id)[QuestLog.OPEN]
 	for id: Variant in DataManager.get_value(TABLE, "opening", []):
-		if not QuestPin.declined(str(id)) and _has(rows, str(id)):
+		if not QuestPin.declined(str(id)) and _has(rows, str(id)) and _is_for(farm, player_id, str(id), rows):
 			return str(id)
-	if RecoveryChain.is_running(farm) and not QuestPin.declined(RecoveryChain.QUEST) and _has(rows, RecoveryChain.QUEST):
+	if RecoveryChain.is_running(farm) and not QuestPin.declined(RecoveryChain.QUEST) and _has(rows, RecoveryChain.QUEST) \
+			and _is_for(farm, player_id, RecoveryChain.QUEST, rows):
 		return RecoveryChain.QUEST
 	return ""
 
@@ -486,6 +487,22 @@ static func followed_place(farm: Node, player_id: String) -> String:
 
 static func _may_suggest(farm: Node, player_id: String) -> bool:
 	return GameSettings.show_the_way() and (farm.tractor_job >= GameState.TRACTOR_JOB_DONE or player_id != GameState.HOST_PLAYER_ID)
+
+
+## Slice 1071: a guest in their first days here, on a new farm or an old one, is only led to an opening
+## quest whose step they can do right now, and not to a Long Recal that has to wait. Its steps that earn
+## credits or levels still lead. Anyone else is led as before, and so is a guest who is not on the farm.
+static func _is_for(farm: Node, player_id: String, id: String, open_rows: Array) -> bool:
+	if not FirstDays.is_newcomer(farm, player_id) or farm.place_of(player_id) != ZonePresence.FARM:
+		return true
+	if id == RecoveryChain.QUEST:
+		return not RecoveryChain.next_step(farm).get("action", "wait") in ["audit", "wait", "away", "fuel_wait"]
+	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+	for row: Dictionary in open_rows:
+		if row["id"] == id:
+			var step: Dictionary = QuestLog.open_step(quest, farm.quest_state.get(id, {"steps_done": []}))
+			return WhatNow._ready_now(farm, player_id, quest, step, maxi(1, row["need"] - row["have"]))
+	return false
 
 
 static func _is_open(farm: Node, player_id: String, id: String) -> bool:

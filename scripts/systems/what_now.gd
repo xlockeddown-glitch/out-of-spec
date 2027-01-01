@@ -105,7 +105,7 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 			if not game.is_empty():
 				rows.append(game)
 	if rows.is_empty():
-		rows.append(_idea("Rest", "rest", "A fine time to rest.", "Nothing pressing here."))
+		rows.append(_idea("Rest", "rest", "Nothing needs doing now.", "Nothing pressing here."))
 	return rows
 
 
@@ -468,7 +468,7 @@ static func _game(farm: Node, who: String, day: int) -> Dictionary:
 	var pick: Dictionary = {}
 	var best := books.size()
 	for row: Dictionary in TodaySpots.read(farm, who, day).rows:
-		if not WithinReach.ideas_open(farm) and row.id.trim_prefix(TodaySpots.PREFIX) in LATER_GAMES:
+		if not WithinReach.ideas_open(farm, who) and row.id.trim_prefix(TodaySpots.PREFIX) in LATER_GAMES:
 			continue
 		var rank := posmod(books.find(row.id.trim_prefix(TodaySpots.PREFIX)) - start, books.size())
 		if rank < best:
@@ -504,7 +504,7 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 			people.append(_person(farm, who, id.trim_prefix("talk/")))
 	for person: String in people:
 		if person != "" and not _has(picks, "talk/" + person):
-			picks.append(_idea("Little", "talk/" + person, "Talk to " + NpcFigure.NAMES[person], "No hello yet today.", person))
+			picks.append(_idea("Little", "talk/" + person, "Talk to " + NpcFigure.NAMES[person], "You haven't talked today.", person))
 	if Fishing.cast_problem(farm, who, Fishing.WEST_RIVER) == "" and not _caught_today(farm, who):
 		picks.append(_idea("Little", "fish", "Fish the West River", "Your pole is ready.", "river_bank"))
 	if farm.tractor_lock_for(who) == "" and not farm.rover_is_away(farm.rover_for(who)) and _mine(farm, who):
@@ -513,7 +513,7 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 			and (chosen == "gnats" or (GameState.Gnats.outside(farm, who) and farm.gnat_jars.get(who, {}).get("mask", 0) == 0)):
 		picks.append(_idea("Little", "gnats", "Look for glow gnats", "Jars are by the tree.", "gnats"))
 	var sand: Dictionary = farm.sand_castles
-	if (chosen == "sand" or not sand.get("players", {}).is_empty() or WithinReach.ideas_open(farm)) and sand.get("plots", {}).size() < 4 and sand.get("players", {}).get(who, [-1])[0] != day and GameState.Castles.site(farm).is_finite():
+	if (chosen == "sand" or not sand.get("players", {}).is_empty() or WithinReach.ideas_open(farm, who)) and sand.get("plots", {}).size() < 4 and sand.get("players", {}).get(who, [-1])[0] != day and GameState.Castles.site(farm).is_finite():
 		picks.append(_idea("Little", "sand", "Build a sandcastle", "A bucket is waiting.", "sand"))
 	var pet: String = farm.active_pet(who)
 	if farm.fetch_books.get(who, {}).get("day") != day and (PetFetch.ready(farm, who, pet) or (chosen == "fetch" and pet != "")):

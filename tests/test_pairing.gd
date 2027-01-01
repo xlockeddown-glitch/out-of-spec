@@ -296,7 +296,7 @@ func test_the_steps_in_order() -> String:
 			return "They court first: %s, '%s'." % [farm.pairing_state["stage"], Pairing.progress_text(farm)]
 		var steps: Array = [[0.2, Pairing.COURTING, "Mating, 2 h left", "on loan from another keeper"], [0.1, Pairing.GRAVID, "Laying in 2.7 d", "on his way home"],
 			[2.6, Pairing.GRAVID, "Laying in 0.1 d", ""], [0.2, Pairing.SAC, "Hatching in 1.9 d", "has laid"], [0.8, Pairing.SAC, "Hatching in 1.1 d", ""],
-			[0.2, Pairing.SAC, "Hatching in 0.9 d", "grown legs"]]
+			[0.2, Pairing.SAC, "Hatching in 0.9 d", "They have legs now"]]
 		for step: Array in steps:
 			_pass(farm, step[0])
 			if farm.pairing_state["stage"] != step[1] or Pairing.progress_text(farm) != step[2] or (step[3] != "" and not _said(farm, step[3])):
@@ -306,7 +306,7 @@ func test_the_steps_in_order() -> String:
 			return "Slings at 5 days: %s." % farm.pairing_state
 		if not _said(farm, "Hundreds of slings hatched. 6 are on your rack") or not _said(farm, "LIN: They hatched!"):
 			return "The farm keeps six of hundreds, and Dr. Lin has a word."
-		if farm.phone_log.filter(func(text: String) -> bool: return text.contains("grown legs")).size() != 1:
+		if farm.phone_log.filter(func(text: String) -> bool: return text.contains("They have legs now")).size() != 1:
 			return "Each step is told once."
 		return "")
 

@@ -4,16 +4,16 @@ extends RefCounted
 const COUNT := 4
 const RADIUS_M := 0.8
 const FINDS := [
-	["Pale quartz", "common", Color("fff4dd"), "Hollow, but in a good way."],
-	["Berry spikes", "common", Color("ee8292"), "A whole bunch. No stems."],
-	["Mint cubes", "common", Color("8fe3be"), "All those corners in a round stone."],
-	["Honey fan", "common", Color("ffbf55"), "Rings true. Within a wobble."],
-	["Layered shell", "uncommon", Color("ffae89"), "The stone has been keeping this to itself."],
-	["Blue buttons", "uncommon", Color("86cafa"), "One short of a coat."],
-	["Violet crown", "uncommon", Color("caa6fa"), "Fits a very small head."],
-	["Sun drop", "rare", Color("ffe66a"), "Tapped, matched, opened. Quality has no notes."],
-	["Pool star", "rare", Color("58edda"), "A little bit of sky got in."],
-	["Little knock", "legendary", Color("ffd5a2"), "It wanted to do one too."]]
+	["Pale quartz", "common", Color("fff4dd"), "The stone was hollow, with pale crystals inside."],
+	["Berry spikes", "common", Color("ee8292"), "The little spikes grow in a bunch, like berries."],
+	["Mint cubes", "common", Color("8fe3be"), "The stone is round, but everything inside is square."],
+	["Honey fan", "common", Color("ffbf55"), "It opens out like a fan the color of honey."],
+	["Layered shell", "uncommon", Color("ffae89"), "It has thin layers, like a seashell."],
+	["Blue buttons", "uncommon", Color("86cafa"), "They're round and blue, like coat buttons."],
+	["Violet crown", "uncommon", Color("caa6fa"), "It would fit a very small head."],
+	["Sun drop", "rare", Color("ffe66a"), "It's bright yellow all the way through."],
+	["Pool star", "rare", Color("58edda"), "It's a star the color of pool water."],
+	["Little knock", "legendary", Color("ffd5a2"), "When you tapped it, it knocked back."]]
 static var _key: Array = []
 static var _spots: Array[Vector2] = []
 

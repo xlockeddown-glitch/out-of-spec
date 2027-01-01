@@ -269,7 +269,7 @@ func _talk(yard: Yard) -> String:
 		var nook: String = str(Q.daily_nook(GameState, day))
 		FarmCommands.answered.emit(&"fish_reel", [0], {"ok": false, "spot": POOL})
 		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "spot": "seep_pool"})
-		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "junk": "An old boot. Just your size."})
+		FarmCommands.answered.emit(&"fish_reel", [750], {"ok": true, "junk": "You caught an old boot. It's just your size."})
 		room.use(nook)
 		if hall._hint.text != Q.line("stay"):
 			problems.append("Pim heard a fish without a gallery catch today.")

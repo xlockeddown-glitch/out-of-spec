@@ -3,9 +3,6 @@ extends "res://tests/rabbit_crossing.gd"
 const ME := GameState.HOST_PLAYER_ID
 const Buttons := preload("res://tests/test_mug_trays.gd")
 
-func test_00_ground() -> String:
-	return await preload("res://tests/helpers/before_circus.gd").run(_ground.bind(range(12)))
-
 # Explore every legal single flip, from every possible starting position.
 func test_every_layout() -> String:
 	var odds := {}

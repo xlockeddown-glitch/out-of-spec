@@ -7,9 +7,8 @@ extends Control
 ## spends it; Esc or BACK takes the question back. The skills view (K) opens it;
 ## it has no key of its own.
 
-const TEAL: Color = ScopeTheme.TEAL
-const TEXT: Color = ScopeTheme.INK
-const DIM: Color = ScopeTheme.INK_MUTED
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
 
 ## The scroll's height, as a share of the screen's [PLACEHOLDER].
 const SCROLL_SHARE: float = 0.55
@@ -84,7 +83,7 @@ static func choice_text(row: Dictionary) -> String:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -102,8 +101,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "XP CERTIFICATES"
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
+	PaperTheme.dress_title(title, &"letter", PaperTheme.HONEY)
 	column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
@@ -121,13 +120,14 @@ func _ready() -> void:
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 6)
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(_rows)
+	FieldPanel.ring_room(_scroll).add_child(_rows)
 	_note = ScopeTheme.label("", DIM, 16)
 	inner.add_child(_note)
 	_close_button = ScopeTheme.button("BACK  (%s)" % Controls.key_label(&"ui_cancel"), 20)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(step_back)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
+	PaperTheme.ink_badge(_glyph)
 	_close_button.add_child(_glyph)
 	column.add_child(_close_button)
 	GameState.xp_certificates_changed.connect(_on_changed)
@@ -222,12 +222,13 @@ func _build_rows() -> void:
 	# More than one held: pick which to spend.
 	if held.size() > 1:
 		for id: String in held:
-			wanted.append({ "row": "certificate " + id, "text": ("> " if id == _picked else "") + certificate_text(id, int(held[id])), "act": _pick.bind(id) })
+			wanted.append({ "row": "certificate " + id, "color": PaperTheme.HONEY, "text": ("> " if id == _picked else "") + certificate_text(id, int(held[id])), "act": _pick.bind(id) })
 	wanted.append({ "row": "head", "text": "Spend %s on one skill:" % certificate_text(_picked, int(held[_picked])) })
 	for row: Dictionary in choices(GameState, _picked):
 		var skill: String = str(row["skill"])
 		var asked: bool = skill == _asked and row["problem"] == ""
 		wanted.append({ "row": "skill " + skill, "text": confirm_text(row) if asked else choice_text(row), "off": row["problem"] != "",
+			"color": PaperTheme.GREEN if asked else Color.WHITE.lerp(ScopeTheme.SKILL_GROUPS[GameState.skill_group(skill)], 0.4),
 			"act": _spend.bind(_picked, skill) if asked else _ask.bind(skill) })
 	_show_rows(wanted)
 
@@ -254,6 +255,7 @@ func _show_rows(wanted: Array[Dictionary]) -> void:
 		row.set(&"text", spec["text"])
 		if row is Button:
 			(row as Button).disabled = spec.get("off", false)
+			PaperTheme.tint(row as Button, spec["color"])
 			row.set_meta(&"act", spec["act"])
 
 

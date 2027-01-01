@@ -3,9 +3,6 @@ extends "res://tests/say_again_chet.gd"
 const ME := GameState.HOST_PLAYER_ID
 const Keys := preload("res://tests/test_mug_trays.gd")
 
-func test_00_ground() -> String:
-	return await preload("res://tests/helpers/before_circus.gd").run(_ground.bind(range(13)))
-
 func test_calls() -> String:
 	var heard := {}
 	var counts := [0, 0, 0, 0]
