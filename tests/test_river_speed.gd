@@ -503,6 +503,139 @@ func test_leaving_gives_the_boat_back() -> String:
 		return "" if scene._walkers._own.model.visible and scene.find_child("World", true, false).get_node("IsoCamera").target == scene._walkers._own else "The player is gone.")
 
 
+func test_a_mistimed_pull_counts_once() -> String:
+	return await _on_farm("down", func(_scene: Node, boat: RiverBoat) -> String:
+		var hud: RiverHud = await _open(boat)
+		var most: int = int(Q.tune().most_misses)
+		for side: float in [1.0, -1.0]:
+			hud.press()
+			_run(boat, 0.1)
+			# Halfway between what still counts and the next beat.
+			var next: Array[float] = [3.0 + side * (hud._reach_s() + 0.5) / 2.0]
+			var pull := func() -> void:
+				if boat.gone != INF and boat.gone >= next[0]:
+					next[0] += 1.0
+					hud.press()
+			_run(boat, 2.9 + most, pull)
+			if boat.gone == INF or hud._bad != most:
+				return "%d pulls %s are %d mistakes." % [most, "too late" if side > 0.0 else "too early", hud._bad]
+			_run(boat, 1.0, pull)
+			if boat.gone != INF or _stage() != "down":
+				return "One mistake more should end the run."
+			_run(boat, 4.0)
+		return "")
+
+
+## Everybody can have the boat, and this player is back on the bank. The page is closed.
+func _handed_back(scene: Node, boat: RiverBoat, when: String) -> String:
+	boat._process(STEP)
+	if boat.aboard != "" or boat.followed != null or not scene._river_pump_site.rill.visible:
+		return "%s: %s sits in the boat, and nobody has its page." % [when, boat.aboard]
+	await World.new()._frames(3)
+	var row: Dictionary = GameState.side_state[ID]
+	if row.wait_until != 0.0 or boat.under_way_s(row) != INF:
+		return when + ": friends still hear that the boat is out."
+	return "" if scene._walkers._own.model.visible else when + ": the player can't be seen."
+
+
+func test_a_save_from_the_middle_of_a_run_frees_the_boat() -> String:
+	return await _on_farm("down", func(scene: Node, boat: RiverBoat) -> String:
+		for case: Array in [["down", Q.START], ["hold", Q.START], ["down", Q.RICK_ROWS], ["done", Q.START]]:
+			if case[0] == "done":
+				Offers._done(GameState, ID)
+			_put(GameState.side_state[ID], case[0])
+			await World.new()._stand(Q.LANDING if case[1] == Q.START else Q.STAND)
+			var hud: RiverHud = await _open(boat)
+			if hud == null or hud.watches != (case[1] == Q.RICK_ROWS):
+				return "%s: the wrong page." % [case]
+			hud.press()
+			_run(boat, 5.0)
+			if boat.gone == INF or GameState.side_state[ID].wait_until <= 0.0:
+				return "%s: nobody is out." % [case]
+			var saved: Dictionary = SaveGame.snapshot()
+			hud.queue_free()
+			await World.new()._frames(3)
+			SaveGame.restore(saved)
+			if GameState.side_state[ID].wait_until <= 0.0:
+				return "%s: the save has no run in it." % [case]
+			# The save can put the player anywhere.
+			await World.new()._stand(RICK)
+			if RICK.distance_to(Q.LANDING) <= Q.REACH_M + Q.LAG_M:
+				return "Rick stands too near the boat for this test."
+			var why: String = await _handed_back(scene, boat, str(case))
+			if why != "":
+				return why
+		return "")
+
+
+func test_an_answer_after_the_page_closed_frees_the_boat() -> String:
+	return await _on_farm("down", func(scene: Node, boat: RiverBoat) -> String:
+		var kept: Callable = FarmCommands.remote
+		var held: Array[bool] = [true]
+		var heard: Array[float] = []
+		# A host whose answer stays away until this test lets it through.
+		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+			while held[0]:
+				await World.new()._tree().process_frame
+			heard.append(args[1])
+			FarmCommands.guest = false
+			var answer: Variant = FarmCommands.execute(HOST, action, args)
+			FarmCommands.guest = true
+			return answer
+		var why: String = ""
+		for case: Array in [["down", Q.START], ["up", Q.RICK_ROWS], ["done", Q.START], ["done", -Q.LAP - 240.0]]:
+			if case[0] == "done":
+				Offers._done(GameState, ID)
+			_put(GameState.side_state[ID], case[0])
+			await World.new()._stand(Q.STAND if case[1] == Q.RICK_ROWS else Q.LANDING)
+			var hud: RiverHud = await _open(boat)
+			FarmCommands.guest = true
+			held[0] = true
+			heard.clear()
+			if case[1] <= -Q.LAP:
+				GameState.side_state[ID].merge({"by": HOST, "wait_until": GameClock.elapsed_days - 40.0 / GameClock.seconds_per_day}, true)
+				boat._process(STEP)
+				hud._send(case[1], false)
+			else:
+				hud.press()
+			hud.close()
+			await World.new()._frames(3)
+			if is_instance_valid(boat.hud) or not heard.is_empty():
+				why = "%s: the page is still open, or the host has answered." % [case]
+			boat._process(STEP)
+			held[0] = false
+			await World.new()._frames(3)
+			if why == "" and GameState.side_state[ID].wait_until <= 0.0:
+				why = "%s: the host's answer never came." % [case]
+			boat._process(RiverBoat.AGAIN_S)
+			if why == "":
+				why = await _handed_back(scene, boat, str(case))
+			if why == "" and heard != [case[1], Q.LEFT]:
+				why = "%s: the host heard %s." % [case, heard]
+			FarmCommands.guest = false
+			if why != "":
+				break
+			_later(1.0)
+			boat._process(RiverBoat.AGAIN_S)
+		FarmCommands.remote = kept
+		return why)
+
+
+func test_a_friend_who_is_out_keeps_the_seat() -> String:
+	return await _on_farm("done", func(scene: Node, boat: RiverBoat) -> String:
+		GameState.side_state[ID].merge({"by": "player_2", "wait_until": GameClock.elapsed_days}, true)
+		var hud: RiverHud = await _open(boat)
+		if hud == null or hud.watches:
+			return "The page of the boat should open."
+		_run(boat, 5.0)
+		await World.new()._frames(3)
+		if boat.aboard != "player_2" or not scene._walkers._own.model.visible or absf(boat.m - Q.at_m("done", boat.gone)) > 0.5:
+			return "%s sits in the friend's boat, at %.1f m." % [boat.aboard, boat.m]
+		GameState.side_state[ID].wait_until = 0.0
+		_run(boat, 0.1)
+		return "" if boat.aboard == HOST else "The friend is back, and %s has the boat." % boat.aboard)
+
+
 func test_rick_rows_and_the_player_has_the_watch() -> String:
 	return await _on_farm("down", func(scene: Node, boat: RiverBoat) -> String:
 		await World.new()._stand(Q.STAND)

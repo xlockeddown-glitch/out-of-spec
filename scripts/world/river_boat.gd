@@ -16,6 +16,7 @@ const SIDE_M: float = 1.3  # how far toward the landing it lies when nobody is o
 const JUMP_M: float = 3.0
 const DRIVE: float = 0.45  # the share of a stroke with the blades in the water
 const LAG_S: float = 0.7
+const AGAIN_S: float = 1.0  # before this player asks once more to hand the boat back
 
 ## Who sits in the boat on this screen: a player's id, or "rick".
 static var aboard: String = ""
@@ -38,6 +39,7 @@ var _fixed := Node3D.new()
 var _board: Label3D
 var _splash := AudioStreamPlayer3D.new()
 var _stroke: float = 1.0
+var _asked_s: float = 0.0
 
 
 class Rower extends "res://scripts/walker/tractor_passenger.gd":
@@ -123,6 +125,7 @@ func _process(delta: float) -> void:
 	var row: Dictionary = RiverSpeedQuest.row_of(GameState)
 	visible = row.stage != "" and (row.stage == "done" or RiverSpeedQuest.offered(GameState))
 	_keep_time(row, delta)
+	_hand_back(row, delta)
 	_sit(row)
 	_move(row, delta)
 	_row_oars(row)
@@ -130,7 +133,7 @@ func _process(delta: float) -> void:
 
 
 func _keep_time(row: Dictionary, delta: float) -> void:
-	var now: float = RiverSpeedQuest.under_way_s(row)
+	var now: float = under_way_s(row)
 	var run: Array = [row.stage, row.value if row.stage != "done" else 0.0, row.wait_until]
 	if now == INF or run != _run or gone == INF or absf(now - gone) > LAG_S:
 		gone = now
@@ -139,8 +142,34 @@ func _keep_time(row: Dictionary, delta: float) -> void:
 	_run = run
 
 
+## How far the run has come, or INF when nobody is out on this screen.
+func under_way_s(row: Dictionary) -> float:
+	return INF if _left_over(row) else RiverSpeedQuest.under_way_s(row)
+
+
+## Whether the clock is on for this player's own run while its page is not open. It can be in a save from the
+## middle of a run, and the host's answer can come in after the page has closed.
+func _left_over(row: Dictionary) -> bool:
+	if row.by != GameState.local_player_id or RiverSpeedQuest.under_way_s(row) == INF:
+		return false
+	return not _has_page() or hud.watches != RiverSpeedQuest.rick_rows(row)
+
+
+## Ends such a run, so that friends can have the boat. The host may still be busy with the last request.
+func _hand_back(row: Dictionary, delta: float) -> void:
+	_asked_s = maxf(_asked_s - delta, 0.0)
+	if _asked_s <= 0.0 and _left_over(row):
+		_asked_s = AGAIN_S
+		FarmCommands.request(&"side_answer", [RiverSpeedQuest.ID, RiverSpeedQuest.LEFT])
+
+
+func _has_page() -> bool:
+	return is_instance_valid(hud) and not hud.is_queued_for_deletion()
+
+
+## Whether this player is the one in the boat. A friend who is out keeps the seat.
 func _rows_here() -> bool:
-	return is_instance_valid(hud) and not hud.watches and not hud.is_queued_for_deletion()
+	return _has_page() and not hud.watches and (gone == INF or RiverSpeedQuest.row_of(GameState).by == GameState.local_player_id)
 
 
 func _sit(row: Dictionary) -> void:

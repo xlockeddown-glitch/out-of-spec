@@ -38,6 +38,7 @@ var _held_until: int = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 ## A run on the beat.
 var _beat: int = 0  # the last beat that was heard
 var _hit: Dictionary[int, bool] = {}
+var _off: Dictionary[int, bool] = {}  # the beats with a mistimed pull near them
 var _bad: int = 0
 ## Holding still and rowing for fun.
 var _held_s: float = 0.0
@@ -154,7 +155,7 @@ func say(words: String, for_s: float = READ_S) -> void:
 func press() -> void:
 	if _busy or _leaving_s > 0.0 or Time.get_ticks_msec() < _held_until:
 		return
-	if (boat.gone == INF) != (RiverSpeedQuest.under_way_s(_row()) == INF):
+	if (boat.gone == INF) != (boat.under_way_s(_row()) == INF):
 		return  # A run has just begun or ended, and the boat hears of it in its next frame.
 	if watches:
 		_press_watch()
@@ -167,6 +168,7 @@ func press() -> void:
 func _begin() -> void:
 	_beat = 0
 	_hit = {}
+	_off = {}
 	_bad = 0
 	_held_s = 0.0
 	_speed = 0.0
@@ -190,7 +192,10 @@ func _pull() -> void:
 			if absf(boat.gone - beat) <= _reach_s() and not _hit.has(beat):
 				_hit[beat] = true
 			else:
-				_bad += 1
+				# A mistimed pull and the beat that it missed are one mistake.
+				if _off.has(beat) or _hit.get(beat, true):
+					_bad += 1
+				_off[beat] = true
 		"done":
 			if _turning_s > 0.0:
 				return
@@ -231,12 +236,10 @@ func _too_late() -> bool:
 	return not running and boat.gone != INF and boat.gone >= RiverSpeedQuest.first_post_s(_stage) + 1.0
 
 
-## Leaving in the middle of a run ends it, so that the boat is free for the next one.
+## Leaving in the middle of a run ends it: RiverBoat hands the boat back when this page is gone.
 func close() -> void:
 	if Time.get_ticks_msec() < _held_until or is_queued_for_deletion():
 		return
-	if boat.gone != INF and _mine() and not _busy and _row().stage in RiverSpeedQuest.RUNS:
-		FarmCommands.request(&"side_answer", [RiverSpeedQuest.ID, RiverSpeedQuest.LEFT])
 	queue_free()
 
 
@@ -291,6 +294,7 @@ func _follow_news() -> void:
 		_sent = false
 		_stage = now
 		_hit = {}
+		_off = {}
 		if now not in ["down", "up"]:
 			_leaving_s = READ_S
 	elif _was_out and not out:
@@ -328,7 +332,8 @@ func _row_beats() -> void:
 	var gone_by: int = int(boat.gone - _reach_s())
 	if gone_by >= ready_s and gone_by <= last and not _hit.has(gone_by):
 		_hit[gone_by] = false
-		_bad += 1
+		if not _off.has(gone_by):
+			_bad += 1
 	if _bad > int(RiverSpeedQuest.tune().most_misses):
 		_send(RiverSpeedQuest.LEFT, true, RiverSpeedQuest.line("uneven"))
 	elif boat.gone >= RiverSpeedQuest.run_s(_stage) + RiverSpeedQuest.tune().rick_writes_s:

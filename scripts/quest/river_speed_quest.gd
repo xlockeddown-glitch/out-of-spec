@@ -207,6 +207,9 @@ func place_problem(farm: Node, who: String, at_stage: String, act: String, arg: 
 	if act != "answer":
 		return no
 	if arg < 0.0:
+		# Whoever rows can hand the boat back from anywhere, also after a save from the middle of a run.
+		if arg == LEFT and row.by == who:
+			return _deed_problem(farm, row, who, arg)
 		if at_stage not in RUNS or not is_near(farm, who, [LANDING, STAND], REACH_M + LAG_M):
 			return no
 		return _deed_problem(farm, row, who, arg)
