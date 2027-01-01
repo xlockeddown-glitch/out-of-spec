@@ -407,12 +407,7 @@ func _new_farm() -> String:
 	SaveGame.farm_open = false
 	if problem != "":
 		return problem
-	var expected: GameStateScript = GameStateScript.new()
-	expected._set_up_farm(GameState.world_seed)
-	# The real new game (start_new) also begins the tractor job (slice 336).
-	expected.begin_tractor_job()
-	# A new farm is offered its first quests before its first save.
-	expected.update_quests()
+	var expected: GameStateScript = _first_morning(GameState.world_seed)
 	problem = _differs(expected.farm_to_dict(), GameState.farm_to_dict(), "in a new farm")
 	expected.free()
 	if problem != "":
@@ -425,6 +420,39 @@ func _new_farm() -> String:
 	if FileAccess.file_exists(PATH + ".bak"):
 		return "The old farm's backup must not back up the new farm."
 	return ""
+
+
+## What a new game should hold for this seed.
+func _first_morning(seed_value: int) -> GameStateScript:
+	var farm: GameStateScript = GameStateScript.new()
+	farm._set_up_farm(seed_value)
+	# Loading moves ore that lies under the diner's counter (slice 833), and a new farm is loaded.
+	farm._clear_counter_ore()
+	# The real new game (start_new) also begins the tractor job (slice 336).
+	farm.begin_tractor_job()
+	# A new farm is offered its first quests before its first save.
+	farm.update_quests()
+	return farm
+
+
+## Seed 6 draws a pocket where the counter stands; a random seed does about once in 800.
+func test_a_new_farm_with_ore_under_the_counter_has_it_moved() -> String:
+	var fresh: GameStateScript = GameStateScript.new()
+	fresh._set_up_farm(6)
+	var made: GameStateScript = GameStateScript.new()
+	made.build_registry()
+	var problem: String = made.farm_from_dict(fresh.farm_to_dict())
+	made.begin_tractor_job()
+	made.update_quests()
+	var expected: GameStateScript = _first_morning(6)
+	if problem == "":
+		problem = _differs(expected.farm_to_dict(), made.farm_to_dict(), "in a new farm with ore under the counter")
+	if problem == "" and (made.found_pockets.size() != 1 or made.new_pockets.size() != 1):
+		problem = "The ore under the counter did not move."
+	fresh.free()
+	made.free()
+	expected.free()
+	return problem
 
 
 func test_the_menu_hears_about_a_save_that_does_not_load() -> String:

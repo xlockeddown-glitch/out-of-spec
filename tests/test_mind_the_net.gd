@@ -380,6 +380,11 @@ func _at_a_press(what: Callable) -> void:
 	event.pressed = true
 	Input.parse_input_event(event)
 	await _frames(3)
+	# Let go, or the key counts as held for every file after this one (Input.is_anything_pressed).
+	var release := event.duplicate() as InputEventKey
+	release.pressed = false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
 	presser.free()
 
 
