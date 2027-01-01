@@ -160,3 +160,29 @@ func test_a_well_rig_there_moves_with_its_work() -> String:
 		why = "It moved twice."
 	farm.free()
 	return why
+
+
+## On farm 44 a boulder lies on the tree's new place, on farm 1341 a bigger one. Broken or not, the
+## jars stand at the other tree there, where a player can walk up to them.
+func test_no_boulder_lies_on_the_jar_tree() -> String:
+	var farm: Node = _farm()
+	var why: String = ""
+	for world_seed: int in [44, 1341]:
+		farm.world_seed = world_seed
+		farm.boulder_hits.clear()
+		var tree: Vector2 = GameState.Gnats.shelf(farm)
+		for id: StringName in FarmBoulders.ROCKS:
+			var at: Vector2 = FarmBoulders.position_of(id, world_seed)
+			var half: Vector2 = FarmBoulders.half_size(id)
+			if tree.distance_to(tree.clamp(at - half, at + half)) < GameState.Gnats.REACH:
+				why += "%s lies on the tree on farm %d. " % [id, world_seed]
+			farm.boulder_hits[id] = GameState.BOULDER_HITS
+		if GameState.Gnats.shelf(farm) != tree:
+			why += "The tree jumps on farm %d once the boulders are broken. " % world_seed
+		if LabDome.CENTER.distance_to(tree) < LabDome.R + 1.0 or not Terrain.cell_at(tree) in LayoutSweep._reachable(LayoutSweep.fixed_cells(world_seed).duplicate()):
+			why += "Nobody can walk up to %s on farm %d. " % [tree, world_seed]
+	farm.world_seed = 1
+	if GameState.Gnats.shelf(farm) != GameState.Gnats.TREE:
+		why += "The tree moved on a farm with no boulder there."
+	farm.free()
+	return why

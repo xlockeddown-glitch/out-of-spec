@@ -11,7 +11,8 @@ const WATER_CELLS: int = 120
 const ROAD_M: float = 2.6
 const ROAD_EDGE_M: float = 1.0
 const RIM_M: float = 1.5
-const DOME_M: float = 9.5 * LabDome.SCALE
+## As big as fits between the field and the east gate without hiding a road.
+const DOME_M: float = 6.8
 ## The field is drawn a little larger than it is, so its rows can be seen.
 const FIELD_M: float = 14.0
 const SEED: int = 822
@@ -44,7 +45,7 @@ static func pictures(land: Rect2) -> Array[Rect2]:
 
 
 static func _dome_foot() -> Vector2:
-	return StationLayout.site_at("cal_lab") + Vector2(4.0, -2.5)
+	return LabDome.CENTER + Vector2(4.0, -1.2)
 
 
 static func land_color(biome: StringName) -> Color:

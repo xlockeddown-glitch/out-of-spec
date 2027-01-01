@@ -20,7 +20,7 @@ const CLEAR_M: float = 0.3
 const KEEP: String = "The dome stands here. Pick a spot a little farther away."
 const KEEP_TREE: String = "Keep the jar tree clear."
 const CLEARED: String = "COLONY WORKS: The lab dome is bigger now. What you had built where its new wall stands is back in your stock, paid in full."
-const MOVED: String = "COLONY WORKS: The lab dome is bigger now, so we moved what was parked beside it out of the way."
+const MOVED: String = "COLONY WORKS: The lab dome is bigger now, so we moved what stood in its way to a clear spot close by."
 
 static var _cells: Dictionary[Vector2i, bool] = {}
 
