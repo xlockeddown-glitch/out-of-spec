@@ -26,6 +26,9 @@ const INSTRUMENTS: Dictionary[String, Array] = {
 }
 
 
+var _letter: String = ""
+
+
 func _init(kind: StringName, color: Color, width: float = 54.0) -> void:
 	super(kind, true, "", width)
 	_colour = color
@@ -34,6 +37,13 @@ func _init(kind: StringName, color: Color, width: float = 54.0) -> void:
 static func of_instrument(id: String, width: float) -> PaperSticker:
 	var look: Array = INSTRUMENTS.get(id.get_slice("@", 0), [&"dial", 2])
 	return PaperSticker.new(look[0], NotebookSticker.COLOURS[look[1]], width)
+
+
+## Who asks or writes: the first letter of the name, in the hand that wrote the notebook.
+static func of_person(name: String, color: Color, width: float) -> PaperSticker:
+	var out := PaperSticker.new(&"person", color, width)
+	out._letter = name.left(1)
+	return out
 
 
 func show_as(kind: StringName, color: Color) -> void:
@@ -63,6 +73,10 @@ func _draw() -> void:
 	var pale: Color = _colour.lightened(0.5)
 	var deep: Color = _colour.darkened(0.35)
 	match _kind:
+		&"person":
+			var hand: Font = NotebookUI.hand_font()
+			var wide: float = hand.get_string_size(_letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+			draw_string(hand, Vector2(-wide / 2.0, 12), _letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, INK)
 		&"drop":
 			var drop: Array[Vector2] = [Vector2(0, -15)]
 			for i: int in 17:

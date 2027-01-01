@@ -91,18 +91,22 @@ func _ground(node: Control) -> Color:
 	return Color.BLACK
 
 
+## The words on `panel` that read worse than 4.5:1 on what they stand on.
+func faint_words(panel: Control) -> String:
+	var faint: PackedStringArray = []
+	for node: Node in panel.find_children("*", "Control", true, false):
+		if not (node is Label or node is Button or node is LineEdit) or not (node as Control).is_visible_in_tree() or str(node.get(&"text")) == "":
+			continue
+		var off: bool = node is Button and (node as Button).disabled
+		var ink: Color = (node as Control).get_theme_color(&"font_disabled_color" if off else &"font_color")
+		var reads: float = Paper._contrast(ink, _ground(node as Control))
+		if reads < Paper.READS:
+			faint.append("'%s' %.1f:1" % [str(node.get(&"text")).left(24), reads])
+	return ", ".join(faint)
+
+
 func test_every_word_reads_on_the_card_it_stands_on() -> String:
-	return await _each(func(_what: String, panel: Control) -> String:
-		var faint: PackedStringArray = []
-		for node: Node in panel.find_children("*", "Control", true, false):
-			if not (node is Label or node is Button or node is LineEdit) or not (node as Control).is_visible_in_tree() or str(node.get(&"text")) == "":
-				continue
-			var off: bool = node is Button and (node as Button).disabled
-			var ink: Color = (node as Control).get_theme_color(&"font_disabled_color" if off else &"font_color")
-			var reads: float = Paper._contrast(ink, _ground(node as Control))
-			if reads < Paper.READS:
-				faint.append("'%s' %.1f:1" % [str(node.get(&"text")).left(24), reads])
-		return ", ".join(faint))
+	return await _each(func(_what: String, panel: Control) -> String: return faint_words(panel))
 
 
 func test_each_keeps_every_button_and_close_is_the_last_one_at_the_right() -> String:

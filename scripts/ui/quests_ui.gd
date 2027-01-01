@@ -3,13 +3,17 @@ extends Control
 ## The quests view (docs/design/quests_levels_story.md section 5.5, build step
 ## 7): the player's open quests, each with its giver, its title and the step to
 ## do next, then the ones done. O opens and closes it on the farm, in the dome
-## and in the tunnels, as K does the skills view, whose look this copies, but
-## not while another panel is open. It
+## and in the tunnels, as K does the skills view, but not while another panel is open.
+## It is a page of the field notebook (PaperTheme), each card in its giver's color. It
 ## only shows what QuestLog reads from the farm, so a guest sees the host's word.
 
-const TEAL: Color = SkillsUI.TEAL
-const TEXT: Color = SkillsUI.TEXT
-const DIM: Color = SkillsUI.DIM
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
+## The picture beside each heading, by QuestLog's key for the section.
+const PICTURES: Dictionary[String, Array] = {
+	"story": [&"rocket", PaperTheme.LILAC], "lab": [&"dial", PaperTheme.BLUE], "personal": [&"heart", PaperTheme.PEACH],
+	"first": [&"lens", PaperTheme.MINT], "daily": [&"clock", PaperTheme.GREEN], QuestLog.OTHER: [&"paper", PaperTheme.HONEY],
+}
 ## [PLACEHOLDER] words.
 const TITLE: String = "QUESTS"
 const NONE_OPEN: String = "No open quests. New ones can come when the next day starts."
@@ -32,6 +36,8 @@ const WAY_OFF: String = "SHOW THE WAY: OFF"
 
 const LIST_HEIGHT: float = 520.0
 const MIN_LIST: float = 120.0
+## The round picture at the left of a card [PLACEHOLDER].
+const WHO_PX: float = 46.0
 
 var _rows: VBoxContainer
 var _close_button: Button
@@ -49,7 +55,7 @@ var _shell: PanelContainer
 
 func _ready() -> void:
 	add_to_group(MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -68,8 +74,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = TITLE
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
+	PaperTheme.dress_title(title, &"star", PaperTheme.HONEY)
 	column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
@@ -84,13 +90,14 @@ func _ready() -> void:
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override(&"separation", 8)
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_rows)
+	FieldPanel.ring_room(scroll).add_child(_rows)
 	_close_button = Button.new()
 	_close_button.text = "CLOSE  (%s or %s)" % [Controls.key_label(&"open_quests"), Controls.key_label(&"ui_cancel")]
 	_close_button.add_theme_font_size_override(&"font_size", 22)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END | Control.SIZE_EXPAND
 	_close_button.pressed.connect(close)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
+	PaperTheme.ink_badge(_glyph)
 	_close_button.add_child(_glyph)
 	var foot := HBoxContainer.new()
 	column.add_child(foot)
@@ -98,6 +105,7 @@ func _ready() -> void:
 	_way_button.name = &"ShowTheWay"
 	_way_button.text = WAY_ON if GameSettings.show_the_way() else WAY_OFF
 	_way_button.add_theme_font_size_override(&"font_size", 22)
+	_color_way()
 	_way_button.pressed.connect(_on_way_pressed)
 	foot.add_child(_way_button)
 	foot.add_child(_close_button)
@@ -195,7 +203,13 @@ func _on_changed() -> void:
 func _on_way_pressed() -> void:
 	GameSettings.set_show_the_way(not GameSettings.show_the_way())
 	_way_button.text = WAY_ON if GameSettings.show_the_way() else WAY_OFF
+	_color_way()
 	QuestPin.refresh()  # the opening quests are guided only while it is on
+
+
+## Green while it is on, as paper while it is off. Its words say so too.
+func _color_way() -> void:
+	PaperTheme.tint(_way_button, PaperTheme.GREEN if GameSettings.show_the_way() else NotebookPaper.PAPER)
 
 
 func _refresh() -> void:
@@ -235,7 +249,7 @@ func _refresh() -> void:
 	if not (grouped["pinned"] as Dictionary).is_empty():
 		_rows.add_child(_card(grouped["pinned"], true))
 	for section: Dictionary in grouped["sections"]:
-		var heading: Label = _text(str(section["title"]), DIM, 20)
+		var heading: Label = _heading(str(section["title"]), str(section["key"]))
 		heading.name = "Heading_%s" % section["key"]
 		_rows.add_child(heading)
 		for row: Dictionary in section["rows"]:
@@ -243,7 +257,7 @@ func _refresh() -> void:
 	# DONE and KEEPSAKES are focus stops too, so a pad or keys can scroll to them.
 	if not done_rows.is_empty():
 		var done: VBoxContainer = VBoxContainer.new()
-		done.add_child(_text(DONE_TITLE, DIM, 20))
+		done.add_child(PaperTheme.heading(DONE_TITLE, &"badge", PaperTheme.GREEN))
 		var latest: Dictionary = QuestLog.latest_done(done_rows)
 		for row: Dictionary in latest["rows"]:
 			var reward: String = str(row.get("reward", ""))
@@ -251,15 +265,15 @@ func _refresh() -> void:
 			done.add_child(_text(line, DIM, 16))
 		if int(latest["more"]) > 0:
 			done.add_child(_text("    " + MORE % SP811.integer(int(latest["more"])), DIM, 16))
-		_rows.add_child(_stop(done, &"DoneStop"))
+		_rows.add_child(_stop(done, &"DoneStop", PaperTheme.GREEN))
 	# The keepsakes this player holds, as the shelf in the dome shows them.
 	var kept: Array[String] = QuestEngine.keepsakes_of(GameState, GameState.local_player_id)
 	if not kept.is_empty():
 		var shelf: VBoxContainer = VBoxContainer.new()
-		shelf.add_child(_text(KEEPSAKES_TITLE, DIM, 20))
+		shelf.add_child(PaperTheme.heading(KEEPSAKES_TITLE, &"case", PaperTheme.PEACH))
 		for id: String in kept:
 			shelf.add_child(_text("    " + QuestEngine.keepsake_name(id), DIM, 16))
-		_rows.add_child(_stop(shelf, &"KeepsakesStop"))
+		_rows.add_child(_stop(shelf, &"KeepsakesStop", PaperTheme.PEACH))
 	var now: Array[Node] = _rows.get_children().filter(func(n: Node) -> bool: return n is Control and (n as Control).focus_mode == Control.FOCUS_ALL)
 	# A long list runs past the scroll area, so up from CLOSE (and down from the
 	# last stop) are joined by hand: the search by position would not find them.
@@ -290,10 +304,11 @@ func _refresh() -> void:
 
 
 ## A block of text a pad or the keys can stop on (and so scroll to), with the big ring.
-func _stop(content: Control, stop_name: StringName) -> PanelContainer:
+func _stop(content: Control, stop_name: StringName, color: Color) -> PanelContainer:
 	var holder := PanelContainer.new()
 	holder.name = stop_name
 	holder.theme_type_variation = ScopeTheme.CARD
+	PaperTheme.paint(holder, color)
 	holder.focus_mode = Control.FOCUS_ALL
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(content)
@@ -301,16 +316,13 @@ func _stop(content: Control, stop_name: StringName) -> PanelContainer:
 	return holder
 
 
-func _focus_border() -> StyleBoxFlat:
-	var border: StyleBoxFlat = ScopeTheme.focus_box()
-	border.shadow_size = 0
-	return border
-
-
 func _add_ring(holder: PanelContainer) -> void:
 	var ring := Panel.new()
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ring.add_theme_stylebox_override(&"panel", _focus_border())
+	# The ring has the card's inside to fill: it reaches out around the card's own edge.
+	var border: StyleBoxFlat = PaperTheme.ring()
+	border.set_expand_margin_all(holder.get_theme_stylebox(&"panel").content_margin_left + 4.0)
+	ring.add_theme_stylebox_override(&"panel", border)
 	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ring.name = &"FocusRing"
 	ring.hide()
@@ -323,8 +335,37 @@ func _text(text: String, color: Color, size: int) -> Label:
 	return PlanBoardUI._label(text, color, size)
 
 
-## One open quest as a card on the glass: title, PINNED / NEW chips, the next step.
-## It takes the focus (the big teal ring), so a pad can walk the list; pressing
+func _heading(words: String, key: String) -> Label:
+	var look: Array = PICTURES.get(key, PICTURES[QuestLog.OTHER])
+	return PaperTheme.heading(words, look[0], look[1])
+
+
+## The color of who asks: as in the letters for the people who write, else one that is always theirs.
+static func giver_color(giver: String) -> Color:
+	for name: String in Letters.COLORS:
+		if name.to_upper() == giver:
+			return Letters.COLORS[name]
+	return NotebookSticker.COLOURS[posmod(giver.hash(), NotebookSticker.COLOURS.size())]
+
+
+## Paints a card and puts its picture left of what it says. Returns the column for the words.
+func _dress(card: PanelContainer, color: Color, picture: PaperSticker) -> VBoxContainer:
+	PaperTheme.paint(card, color)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override(&"separation", 14)
+	card.add_child(row)
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(picture)
+	var inner := VBoxContainer.new()
+	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(inner)
+	return inner
+
+
+## One open quest as a card on the sheet: who asks, title, PINNED / NEW chips, the next step.
+## It takes the focus (the big ring), so a pad can walk the list; pressing
 ## ui_accept or clicking pins/unpins it on the phone HUD.
 ## `can_wait` puts the "Not now" button on it.
 func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> PanelContainer:
@@ -335,9 +376,10 @@ func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> 
 	var fresh: bool = QuestSeen.is_new(row)
 	card.set_meta(&"new", fresh)
 	card.set_meta(&"quest_id", quest_id)
-	var inner := VBoxContainer.new()
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(inner)
+	var giver: String = str(row.get("giver", ""))
+	var first: bool = row.get("kind") == "first"
+	var color: Color = PaperTheme.MINT if first else giver_color(giver)
+	var inner: VBoxContainer = _dress(card, color, PaperSticker.new(&"lens", color, WHO_PX) if first else PaperSticker.of_person(giver, color, WHO_PX))
 	var top := HBoxContainer.new()
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_theme_constant_override(&"separation", 12)
@@ -346,23 +388,26 @@ func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> 
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	if is_pinned:
-		var pin_tag: PanelContainer = ScopeTheme.chip(PINNED_TAG, ScopeTheme.TEAL, ScopeTheme.TEAL, 18)
+		var edge := card.get_theme_stylebox(&"panel") as StyleBoxFlat
+		edge.border_color = NotebookPaper.CLOTH
+		edge.set_border_width_all(4)
+		var pin_tag: PanelContainer = _tag(PINNED_TAG, PaperTheme.HONEY)
 		pin_tag.name = &"PinTag"
+		pin_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pin_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top.add_child(pin_tag)
 	if fresh:
-		var tag: PanelContainer = ScopeTheme.chip(NEW_TAG, ScopeTheme.AMBER, ScopeTheme.AMBER, 18)
+		var tag: PanelContainer = _tag(NEW_TAG, PaperTheme.PEACH)
 		tag.name = &"NewTag"
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		top.add_child(tag)
-	var first: bool = row.get("kind") == "first"
 	if can_wait or first:
 		var not_now: Button = ScopeTheme.button("Skip for good, no reward" if first else NOT_NOW, 18)
+		PaperTheme.tint(not_now, NotebookPaper.PAPER, 16.0, 16.0)
 		not_now.name = &"NotNow"
 		not_now.set_meta(&"not_now", card)
 		if first:
-			not_now.add_theme_stylebox_override(&"focus", _focus_border())
 			not_now.pressed.connect(_skip.bind(quest_id))
 			if _skipping == quest_id:
 				not_now.text = "Waiting for host"
@@ -381,6 +426,12 @@ func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> 
 	_add_ring(card)
 	card.gui_input.connect(_on_card_gui_input.bind(quest_id, card))
 	return card
+
+
+static func _tag(words: String, color: Color) -> PanelContainer:
+	var out: PanelContainer = FieldPanel.chip()
+	FieldPanel.set_chip(out, words, color)
+	return out
 
 
 ## Its card takes the focus first: the button goes with the rebuild.
@@ -439,9 +490,7 @@ func _job_card(job: Dictionary) -> PanelContainer:
 	card.name = &"TractorJobCard"
 	card.theme_type_variation = ScopeTheme.CARD
 	card.focus_mode = Control.FOCUS_ALL
-	var inner := VBoxContainer.new()
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(inner)
+	var inner: VBoxContainer = _dress(card, PaperTheme.GREEN, PaperSticker.new(&"wheel", PaperTheme.GREEN, WHO_PX))
 	inner.add_child(_text(str(job["title"]), TEXT, 20))
 	var step: Label = _text(str(job["step"]), DIM, 16)
 	step.name = &"JobStep"

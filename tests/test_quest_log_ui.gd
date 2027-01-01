@@ -5,6 +5,7 @@ extends RefCounted
 ## returning.
 
 const HudScene: PackedScene = preload("res://ui/field_phone_hud.tscn")
+const FieldPanelTests: GDScript = preload("res://tests/test_field_panel.gd")
 const PIN_PATH: String = "user://test_quest_log_ui_pin.cfg"
 const SEEN_PATH: String = "user://test_quest_log_ui_seen.cfg"
 const HOST: String = "player_1"
@@ -723,3 +724,44 @@ func test_personal_quest_is_listed_only_for_its_owner() -> String:
 	_close_free(ui)
 	_restore(snap)
 	return problem
+
+
+## Cards are told apart by who asks: one giver, one color and one letter, and another giver another.
+## Every word still reads, with a card pinned, one new and one done.
+func test_a_card_wears_its_givers_color_and_reads() -> String:
+	while SceneSwitcher.is_busy():
+		await _frame()
+	var snap: Dictionary = _snapshot()
+	var done: Dictionary = _quest("q_d", "story", "farm", [_till_step("t4", 1)])
+	_setup_clean_farm([
+		_quest("q_a", "story", "farm", [_till_step("t1", 3)]),
+		_quest("q_b", "lab", "farm", [_till_step("t2", 4)]),
+		_quest("q_c", "story", "farm", [_till_step("t3", 5)], {}, "bram"),
+		done,
+	])
+	GameState.update_quests()
+	GameState.quest_state["q_d"] = { "accepted": 0, "done": 0, "steps_done": ["t4"] }
+	QuestPin.pin("q_a")
+	var ui := QuestsUI.new()
+	_root().add_child(ui)
+	ui.open()
+	await _frame()
+	var looks: Dictionary[String, Array] = {}
+	for id: String in ["q_a", "q_b", "q_c"]:
+		var card: PanelContainer = _card_of(ui, id)
+		var who: Array[Node] = [] if card == null else card.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PaperSticker)
+		if who.size() == 1:
+			looks[id] = [(card.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color, (who[0] as PaperSticker)._letter]
+	var faint: String = FieldPanelTests.new().faint_words(ui)
+	var shown: Array = _label_texts(ui)
+	_close_free(ui)
+	_restore(snap)
+	if looks.size() != 3:
+		return "every open card needs one picture of who asks, %d of 3 have it" % looks.size()
+	if looks.q_a != looks.q_b:
+		return "two quests of one giver look different: %s and %s" % [looks.q_a, looks.q_b]
+	if looks.q_a[0] == looks.q_c[0] or looks.q_a[1] == looks.q_c[1]:
+		return "quests of two givers look the same: %s and %s" % [looks.q_a, looks.q_c]
+	if _count_containing(shown, "Title q_d") != 1:
+		return "the done quest is not listed"
+	return "" if faint == "" else "hard to read: " + faint
