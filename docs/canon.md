@@ -79,9 +79,11 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Ilse Varga | Teacher at the colony school, 44 (slice 1054) | Collects rocks for her eleven pupils in the mine, the lava tubes and the Olympus vents; patient, curious, easily delighted; she/her |
 | Noor Haddad | Water and ice sampler for the lab, 29 (slice 1054) | Fills bottles in the aquifer, the ice caves and the polar hut; cheerful, always cold, knits; has a brother with nine hats; she/her |
 | Mungo Reyes | Freight pilot, 55 (slice 1054) | Flies cargo to the asteroid belt and walks in the canyon to stretch his legs; friendly, glad of company, proud of his daughter, who is a new pilot; he/him |
+| Alf Tranter | Ran the elevator in a department store for 41 years, 68, now retired (slice 1081) | Visits small moons because he has finally had enough of standing still; wears his old cap with the brass nine on it; unhurried, polite, counts floors; he/him |
+| Imogen Vale | Painter, 33 (slice 1081) | Paints what she can see from your own moon, Phobos and Deimos, and always has paint on her suit; quick, honest, never sure a picture is done; she/her |
 | Edda Fairweather | Keeps Roz's gauge book at the Marmalade Patch | Tips her own wax into the tank to make the books come out right. |
 | Tallulah Pym | Painter | Carries a brush and a pot of paint, with another brush behind her ear. |
-| Winifred Threlkeld | Mail pilot, 74, Philippa's sister | Has six minutes to spare over the Quiet House. The moustache on the photograph is Philippa's work. |
+| Winifred Threlkeld | Mail pilot, 74, Philippa's sister | Has six minutes to spare over the Quiet House. The moustache on the photograph is Philippa's work. Flies the mail to the far moons and hands it over herself (slice 1081); brisk, warm, on time; she/her |
 | Odalys Brandt | BNH Dispatch | Every message BNH sends you goes through her desk first. Even the recovery bill ends “Warmly, Dispatch.” |
 | Fennimore “Fizz” Aldous | Sells gadgets in boxes he designs | Wears nine different hats in nine of the ten customer photographs. |
 | Ottoline “Otto” Marsh-Yeboah | Retired metrologist at the Prove-It Bench | “I have retired from paperwork. The boxes have yet to hear.” |

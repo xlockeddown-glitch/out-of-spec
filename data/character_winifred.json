@@ -1,0 +1,157 @@
+{
+  "_note": "Character writing for Winifred Threlkeld (slice 1081), one of the people met by chance on the far moons. Age: 74. What they say about each place is in data/far_talks.json.",
+  "id": "winifred",
+  "name": "Winifred Threlkeld",
+  "role": "Mail pilot",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "The mail is on time, more or less.",
+      "price_scale": 1.0,
+      "lines": [
+        "I've got a few minutes before I have to be in the air again. Sit down, if you can find a seat.",
+        "The mail goes out again at five. It usually goes out at ten past.",
+        "I've flown this route in every kind of weather, and out here there isn't any.",
+        "Mind the bag, dear. Everything in it is in order, and it took me all morning."
+      ],
+      "friend_lines": [
+        "There's my favorite address! I don't have a letter for you, but I'm glad to see you.",
+        "I told my sister about you. She wants to know if you stand up straight."
+      ]
+    },
+    "sunny": {
+      "label": "Sunny",
+      "icon": "!",
+      "reason": "Everything in the bag had the right address on it.",
+      "price_scale": 1.0,
+      "lines": [
+        "Every single letter had the right address today. That hasn't happened since spring.",
+        "I landed on the first try this morning, and the other pilot saw me do it."
+      ],
+      "friend_lines": [
+        "I've got ten whole minutes today, and I'm spending them on you.",
+        "Somebody sent me a letter, for once! I've read it three times already."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "sunny",
+      "chance": 12,
+      "strength": 20,
+      "reason": "Everything in the bag had the right address on it."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Kept her company while she sorted."
+    },
+    {
+      "on": "choice",
+      "is": "ask_sister",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about her sister."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Did what they said they would."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "sunny",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody brought her something good."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "A present, in with the good letters."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "She's delivered stranger things, and it was kind."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_mail",
+      "text": "Is there any mail for me?",
+      "replies": {
+        "steady": "Not today, and I looked twice. I can write you one, if you like. I've got good handwriting."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_sister",
+      "text": "How is Philippa?",
+      "replies": {
+        "steady": "Bored, and far too clever to be. Go and argue with her about something. It does her good."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_mustache",
+      "text": "Did you see your photograph?",
+      "replies": {
+        "steady": "With the mustache? Philippa draws me a new one every year. I think this one suits me."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "lensberry"
+    ],
+    "disliked": [
+      "dust_turnip"
+    ],
+    "dishes": {
+      "liked": {
+        "berry_tart": "Berry tart! I'll have it before takeoff, so there are no crumbs in the controls.",
+        "turnip_soup": "Hot soup, and it's still liquid. You don't know how happy that makes me."
+      },
+      "neutral": "You cooked that for me? I'll eat it before I fly. Thank you, dear.",
+      "disliked": {
+        "reed_porridge": "Oh, porridge. My sister and I had it every morning for eighteen years. It was kind of you, though."
+      }
+    },
+    "replies": {
+      "liked": "Lensberries! I'll keep them in my pocket and share them with nobody.",
+      "neutral": "That's very kind of you. I'll put it in the front of the bag, where the good letters go.",
+      "disliked": "A turnip. Well, I've delivered stranger things. Thank you, dear."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I ate what you gave me somewhere over the south pole. It was lovely.",
+    "gift_disliked": "I passed your present on to somebody on my route. They sent me a thank-you card.",
+    "quest_done": "You did it! I've told everybody on my route by now.",
+    "quest_declined": "You said no, and that's fine. I like a clear answer.",
+    "quest_ignored": "I waited for your answer as long as I could, but the mail had to go."
+  },
+  "quests": []
+}
