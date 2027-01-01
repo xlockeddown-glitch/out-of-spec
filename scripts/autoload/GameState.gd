@@ -6591,6 +6591,7 @@ func let_in_guest(key: String, brought: Dictionary, players: Array[String], reco
 			player_id = "player_%d" % next_player_number
 			next_player_number += 1
 		guest_ids[hashed] = player_id
+		FirstDays.note_joined(self, player_id)
 	_restore_trip_on_return(player_id)
 	if not player_skill_xp.has(player_id):
 		player_skill_xp[player_id] = {}

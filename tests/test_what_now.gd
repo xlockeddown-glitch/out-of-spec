@@ -801,7 +801,8 @@ func test_a_new_farm_asks_for_the_sheet() -> String:
 	return problem
 
 
-func test_a_joining_guest_gets_no_sheet() -> String:
+## Slice 1071: a guest who is new gets it (test_guest_first_days.gd). One the farm knows does not.
+func test_a_guest_the_farm_knows_gets_no_sheet() -> String:
 	return await Guide.new()._apart(func() -> String:
 		var held: Array = [QuickStart.path, QuickStart.offer_next, RoverController.input_blocked, FarmCommands.guest]
 		QuickStart.path = "user://test_what_now_guest.cfg"
@@ -813,9 +814,10 @@ func test_a_joining_guest_gets_no_sheet() -> String:
 		world._tree().root.add_child(layer)
 		QuickStart.offer_next = true
 		FarmCommands.guest = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(20, 11)
 		layer.add_child(ControlsGuideUI.new())
 		await world._frames(6)
-		var problem: String = "A joining guest got the sheet." if layer.get_child_count() != 1 or QuickStart.seen() else ""
+		var problem: String = "A guest the farm knows got the sheet." if layer.get_child_count() != 1 or QuickStart.seen() else ""
 		layer.free()
 		DirAccess.remove_absolute(QuickStart.path)
 		QuickStart.path = held[0]
