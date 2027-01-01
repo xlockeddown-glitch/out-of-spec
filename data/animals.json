@@ -46,9 +46,9 @@
     "garden_hen": {"name": "Hen in the winter garden", "verb": "Help it look", "lines": [
       "It's looking for something under the leaves. You help it look, but you only find more leaves.", "It has made a small hollow in the warm soil and is very pleased with it.", "The hen walks past the beds one by one, as if it's checking on them."]},
     "locker_hen": {"name": "Hen on the shelf", "verb": "Ask for a parcel", "lines": [
-      "It has no parcel for you. It checked by sitting on them.", "It's sitting on a shelf marked FRAGILE, but it looks sturdy enough.", "You ask for a parcel, and the hen goes back to sleep."]},
+      "It has no parcel for you. It checked by sitting on them.", "It's sitting on a shelf marked FRAGILE, but it looks sturdy enough.", "You ask for a parcel. The hen thinks about it and decides not today."]},
     "barrel_goat": {"name": "Goat by the barrels", "verb": "Keep it company", "lines": [
-      "It's leaning on a barrel, so you lean on the one next to it.", "It has smelled every barrel, and it keeps going back to the same one.", "You sit down together and listen to one of the barrels drip."]},
+      "It's leaning on a barrel, so you lean on the one next to it.", "It has smelled every barrel, and it keeps going back to the same one.", "You sit down together and listen to something drip, very slowly."]},
     "snow_rabbits": {"name": "Rabbits in the snow", "verb": "Stand very still", "lines": [
       "You stand very still. So do they. They're better at it.", "Two rabbits, white on white. You count them again to be sure.", "One of them thumps. It's a small sound, and the snow keeps it."]}
   },
