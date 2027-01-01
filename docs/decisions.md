@@ -4260,3 +4260,10 @@ All 18 quiet milestones now have rewards. The host uses the acting player's step
 - MASA offers Audit Eve on the morning of day 3, not day 4, so there are two days before Vance's first audit on day 5. The message says what traceable means. Calibrations done before the offer count. The 100 CR reward is the same. The Sticky Catch moves from day 2 to day 4, so a morning still brings at most two new things to do.
 - The first failed audit costs no trust. `warning_audit_points` in `data/economy.json` goes from -5 to 0 [PLACEHOLDER]. It stays a one-time warning with no fine, and it is still not a clean audit. Later audits are as before.
 - In the dome, a tool that has never been calibrated on this farm says it arrived out of date and that this is normal. A tool that goes overdue later keeps the OUT OF TOLERANCE line.
+
+## 2026-12-31 - Late rows wait until they are close (slice 1071)
+
+On the first morning the actions menu listed 21 rows a new player can't use yet, such as the Loom and the wheel service. Such a row now shows once the farm is near it, has an open quest for it or has used it before, whichever player did that. `scripts/systems/within_reach.gd` has the rules and `data/within_reach.json` the numbers, all placeholders.
+
+- **Only the showing changes.** Keys and controller buttons work as before, and the rows keep their order.
+- **A new menu row that only matters later** goes into `WithinReach.GROUPS`. `tests/test_within_reach.gd` then asks for a way that brings it out.
