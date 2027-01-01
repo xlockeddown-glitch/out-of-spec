@@ -253,8 +253,11 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	return answer
 
 
-## `arguments` as they go to the host: a side quest's also name the stage this screen shows.
+## `arguments` as they go to the host: a side quest's also name the stage this screen shows, and a press in
+## LatePress the page it was pressed on.
 func with_stage(action: StringName, arguments: Array) -> Array:
+	if arguments.size() == LatePress.TAKES.get(action, -1):
+		return arguments + [LatePress.key(_farm(), action, arguments)]
 	if action not in STAGED or arguments.size() != 2:
 		return arguments
 	return arguments + [SideCase.stage_of(_farm(), arguments[0])]
@@ -339,6 +342,10 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 		reason = _bad_request(action, reason)
 	if reason == "" and action == &"marble_finish" and _farm()._marble_answers.get(player_id, {}).get("ticket") == arguments[0]:
 		return _farm().marble_finish(arguments[0], arguments[1], player_id)
+	if reason == "" and LatePress.has_key(action, arguments):
+		if arguments[-1] != LatePress.key(_farm(), action, arguments):
+			return refusal(action, LatePress.words())
+		arguments = arguments.slice(0, -1)
 	# A refused request may not carry a ticket and picks to read.
 	var cave_replay: Variant = CaveJobs.replay_answer(_farm(), player_id, action, arguments) if reason == "" else null
 	if cave_replay != null:
@@ -1011,7 +1018,7 @@ func problem(action: StringName, arguments: Array) -> String:
 		if typeof(arguments[-1]) != TYPE_INT or arguments[-1] >= 0:
 			return "'%s' has a bad page." % action
 		given -= 1
-	elif action in STAGED and given == expected.size() + 1:
+	elif (action in STAGED or LatePress.has_key(action, arguments)) and given == expected.size() + 1:
 		if typeof(arguments[-1]) != TYPE_STRING:
 			return "'%s' has a bad stage." % action
 		given -= 1

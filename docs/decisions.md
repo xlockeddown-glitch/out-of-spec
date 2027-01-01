@@ -4275,3 +4275,11 @@ Two players can have the same side quest page open. When one of them moved the q
 - **New side quests get this for free.** They no longer need their own number for every answer across stages, or a "together" window to stay safe. Steps repeated inside one stage, such as swings and cuts, still need their own numbers.
 - **The stage is optional.** The host's own presses and direct calls leave it out (`SideCase.ANY_STAGE`).
 - `tests/test_late_press.gd` walks every registered side quest.
+
+## 2027-01-01 - The same for the chapter quests and shared work (slice 1161)
+
+The chapter quests, the pumps, the well, the marmalade table and the turning pieces in the caves are not side quests, so the guard of slice 1160 does not cover them. Most already refuse a second press by themselves. Those that did not (they judged it in the next stage, worked the same half hour twice, turned a valve on, or replaced a new bed) are listed in `LatePress.TAKES`. A guest's press on one of them carries a short key made from its synced farm, and the host refuses it when its own farm gives another key.
+
+- **A new shared press** that is judged, costs something, or turns something on goes into `LatePress.TAKES` if a second one is not already refused, with what it depends on in `key()`. Work that adds to an `hours` count needs no key of its own.
+- **Left alone:** presses that are free and only add one more reading or move a mark, a player's own signature, and a second calibration at the bench, which is a real calibration again.
+- `tests/late_walk.gd` plays a story with the other player always one page behind. A new chapter quest gets a walk in `tests/test_late_press_chapters.gd`.
