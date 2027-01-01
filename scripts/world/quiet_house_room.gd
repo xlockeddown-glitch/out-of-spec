@@ -101,8 +101,6 @@ func build(scene: WalkAreaScene) -> void:
 	DailyDialProp.put(_lounge, "quiet_warm")
 	_lounge.add_child(preload("res://scripts/world/silver_bowl.gd").new())
 	_lamps()
-	_into = _shelter
-	_build_shelter()
 	_into = self
 	for who: String in QuietCase.PEOPLE:
 		_person(who)
@@ -124,6 +122,8 @@ func _refresh() -> void:
 	var given: bool = BedsCase.is_given(state)
 	var night: bool = BedsCase.is_night(state)
 	var plain: bool = BedsCase.is_plain(state)
+	if night and _folk.is_empty():
+		_build_shelter()  # The room opens quicker on every other night without it.
 	_lounge.visible = not night
 	_shelter.visible = night
 	_soft.visible = not plain
@@ -347,6 +347,7 @@ func _after() -> void:
 ## The room under the lounge on the one night it is needed: two rows of bunks, a lantern on a
 ## rug, and everybody in a blanket. Bertram counts them, and so can the players.
 func _build_shelter() -> void:
+	_into = _shelter
 	QuietHouseArt.build_shelter_shell(_into, ROOM, WALL_M, RIM_M, BACK_Z, LEFT_X, LANTERN)
 	var glow := OmniLight3D.new()
 	glow.position = LANTERN + Vector3.UP * 1.2
@@ -366,6 +367,7 @@ func _build_shelter() -> void:
 			at = LANTERN + Vector3(sin(turn), 0, cos(turn)) * RING_M
 			face_yaw_deg = rad_to_deg(turn + PI)
 		_folk.append(_sitter(i, at, face_yaw_deg))
+	_into = self
 
 
 ## Somebody in a blanket, from the floor or the bunk they sit on. No two in a row look the same.
