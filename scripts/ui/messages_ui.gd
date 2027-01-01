@@ -61,6 +61,8 @@ func _ready() -> void:
 	_root.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(_root)
 	_shell = FieldPanel.build(_root, "MESSAGES", WIDTH, true)
+	(_root.get_child(0) as ColorRect).color = PaperPanel.SHADE
+	PaperTheme.dress(_root, _shell, &"letter", PaperTheme.BLUE)
 	_names.add_theme_constant_override(&"h_separation", 8)
 	_names.add_theme_constant_override(&"v_separation", 8)
 	_shell.body.add_child(_names)
@@ -68,9 +70,15 @@ func _ready() -> void:
 	_names.minimum_size_changed.connect(_fit)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_shell.body.add_child(_scroll)
-	_list = FieldPanel.stack(_scroll, 8)
+	var room := MarginContainer.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room.add_theme_constant_override(&"margin_right", 10)  # clear of the scroll bar
+	_scroll.add_child(room)
+	_list = FieldPanel.stack(room, 8)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_close = _shell.close_key("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close)
+	PaperTheme.tint(_close, PaperTheme.PEACH, 38, 38)
+	PaperTheme.ink_badge(_close.get_node(^"PadGlyph") as Label)
 	get_viewport().size_changed.connect(_fit)
 	GameState.letters_changed.connect(_refresh)
 	GameState.farm_loaded.connect(_refresh)
@@ -106,7 +114,8 @@ func _refresh() -> void:
 	if name_keys().map(func(key: Button) -> String: return key.get_meta(&"who")) != who:
 		_make_names(who)
 	for key: Button in name_keys():
-		FieldPanel.set_primary(key, key.get_meta(&"who") == shown_who)
+		var who_key: String = key.get_meta(&"who")
+		PaperTheme.mark(key, PaperTheme.HONEY if who_key == "" else Letters.color(who_key), who_key == shown_who)
 	for child: Node in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
@@ -116,10 +125,10 @@ func _refresh() -> void:
 			continue
 		if day == null or day != row["day"]:
 			day = row["day"]
-			_list.add_child(FieldPanel.heading(EARLIER if day == Letters.EARLIER else "DAY %d" % day))
+			_list.add_child(_day_slip(EARLIER if day == Letters.EARLIER else "DAY %d" % day))
 		_add_row(row)
 	if rows.is_empty():
-		_list.add_child(ScopeTheme.label(EMPTY, ScopeTheme.INK_MUTED, FieldPanel.BODY))
+		_list.add_child(ScopeTheme.label(EMPTY, PaperTheme.MUTED, FieldPanel.BODY))
 	_fit()
 
 
@@ -150,13 +159,34 @@ func _add_row(row: Dictionary) -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override(&"separation", 14)
 	_list.add_child(line)
-	var name: Label = ScopeTheme.label(row["who"], Letters.color(row["who"]), FieldPanel.BODY)
+	var name: Label = ScopeTheme.label(row["who"], PaperTheme.INK, FieldPanel.BODY)
 	name.custom_minimum_size.x = NAME_PX
 	name.size_flags_vertical = Control.SIZE_SHRINK_BEGIN  # beside the first of several lines
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# A pill in the color the name has everywhere else.
+	name.add_theme_stylebox_override(&"normal", _bubble(Letters.color(row["who"]), 6.0))
 	line.add_child(name)
-	var words: Label = ScopeTheme.label(PlayerText.glue(row["text"]), ScopeTheme.INK, FieldPanel.BODY)
+	var words: Label = ScopeTheme.label(PlayerText.glue(row["text"]), PaperTheme.INK, FieldPanel.BODY)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_stylebox_override(&"normal", _bubble(Color.WHITE.lerp(Letters.color(row["who"]), 0.3), 9.0))
 	line.add_child(words)
+
+
+## The day, hand-lettered on a slip of yellow paper.
+static func _day_slip(words: String) -> Label:
+	var out: Label = ScopeTheme.label(words, PaperTheme.TITLE_INK, PaperTheme.HEADING_SIZE)
+	out.add_theme_font_override(&"font", NotebookUI.hand_font())
+	out.autowrap_mode = TextServer.AUTOWRAP_OFF
+	out.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	out.add_theme_stylebox_override(&"normal", PaperTheme.tag_box(NotebookUI.NOTE))
+	return out
+
+
+static func _bubble(fill: Color, high: float) -> StyleBoxFlat:
+	var out: StyleBoxFlat = ScopeTheme.box(fill, fill.darkened(0.2), 2, 16, high)
+	out.content_margin_left = 14
+	out.content_margin_right = 14
+	return out
 
 
 # --- Keys and pad ---------------------------------------------------------------------
