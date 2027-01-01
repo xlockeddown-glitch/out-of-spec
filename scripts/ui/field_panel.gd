@@ -9,6 +9,8 @@ extends RefCounted
 const TITLE_SIZE: int = 50
 const BODY: int = 20
 const SMALL: int = 18
+## The space a focus ring takes around what it is on.
+const RING_ROOM: int = ScopeTheme.FOCUS_BORDER + 5
 
 var panel: PanelContainer
 var title: Label
@@ -150,12 +152,45 @@ static func side_by_side(parent: Node) -> HBoxContainer:
 
 ## Room around what a list scrolls, so the focus ring is not cut off at its edges.
 static func ring_room(scroll: ScrollContainer) -> MarginContainer:
-	var room := MarginContainer.new()
+	var room := RingRoom.new()
 	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for side: StringName in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
-		room.add_theme_constant_override(side, ScopeTheme.FOCUS_BORDER + 5)
+		room.add_theme_constant_override(side, RING_ROOM)
 	scroll.add_child(room)
 	return room
+
+
+## A list that follows the focus stops as soon as the picked thing itself is in view, flush with an
+## edge in the middle of the list. This scrolls the last few pixels, so its ring is whole too.
+class RingRoom extends MarginContainer:
+	# The list listens once it is ready. This comes after it, so it adds to what the list did.
+	func _enter_tree() -> void:
+		if get_parent().is_node_ready():
+			_listen()
+		else:
+			get_parent().ready.connect(_listen, CONNECT_ONE_SHOT)
+
+	func _listen() -> void:
+		if is_inside_tree() and not get_viewport().gui_focus_changed.is_connected(_follow):
+			get_viewport().gui_focus_changed.connect(_follow)
+
+	func _exit_tree() -> void:
+		if get_viewport().gui_focus_changed.is_connected(_follow):
+			get_viewport().gui_focus_changed.disconnect(_follow)
+
+	func _follow(focus: Control) -> void:
+		if (get_parent() as ScrollContainer).follow_focus and is_ancestor_of(focus):
+			show_ring()
+
+	func show_ring() -> void:
+		var focus: Control = get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+		if focus == null or not is_ancestor_of(focus):
+			return
+		var list := get_parent() as ScrollContainer
+		var at: Rect2 = (get_global_transform().affine_inverse() * focus.get_global_transform() * Rect2(Vector2.ZERO, focus.size)).grow(RING_ROOM)
+		if at.size.y > list.size.y:
+			return
+		list.scroll_vertical = clampi(list.scroll_vertical, ceili(at.end.y - list.size.y), floori(at.position.y))
 
 
 ## Shows `lines` in `box`, one label each, and `why` (one of them, or "") in the color that asks

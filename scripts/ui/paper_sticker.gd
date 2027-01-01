@@ -40,9 +40,9 @@ static func of_instrument(id: String, width: float) -> PaperSticker:
 
 
 ## Who asks or writes: the first letter of the name, in the hand that wrote the notebook.
-static func of_person(name: String, color: Color, width: float) -> PaperSticker:
+static func of_person(who: String, color: Color, width: float) -> PaperSticker:
 	var out := PaperSticker.new(&"person", color, width)
-	out._letter = name.left(1)
+	out._letter = who.left(1)
 	return out
 
 

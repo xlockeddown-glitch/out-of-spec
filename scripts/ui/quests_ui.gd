@@ -24,6 +24,8 @@ const MODAL_GROUP: StringName = &"modal_panel"
 const MORE: String = "+%s more"
 ## [PLACEHOLDER] The tag on a quest not seen yet.
 const NEW_TAG: String = "NEW"
+## [PLACEHOLDER] The edge of the pinned quest: amber, so the plum focus ring around it still shows.
+static var pin_edge: Color = ScopeTheme.AMBER.darkened(0.15)
 ## [PLACEHOLDER] The tag on the pinned quest.
 const PINNED_TAG: String = "PINNED"
 ## [PLACEHOLDER] The button on the quest the phone brought up by itself (QuestGuide.suggested).
@@ -342,9 +344,9 @@ func _heading(words: String, key: String) -> Label:
 
 ## The color of who asks: as in the letters for the people who write, else one that is always theirs.
 static func giver_color(giver: String) -> Color:
-	for name: String in Letters.COLORS:
-		if name.to_upper() == giver:
-			return Letters.COLORS[name]
+	for who: String in Letters.COLORS:
+		if who.to_upper() == giver:
+			return Letters.COLORS[who]
 	return NotebookSticker.COLOURS[posmod(giver.hash(), NotebookSticker.COLOURS.size())]
 
 
@@ -389,7 +391,7 @@ func _card(row: Dictionary, is_pinned: bool = false, can_wait: bool = false) -> 
 	top.add_child(title)
 	if is_pinned:
 		var edge := card.get_theme_stylebox(&"panel") as StyleBoxFlat
-		edge.border_color = NotebookPaper.CLOTH
+		edge.border_color = pin_edge
 		edge.set_border_width_all(4)
 		var pin_tag: PanelContainer = _tag(PINNED_TAG, PaperTheme.HONEY)
 		pin_tag.name = &"PinTag"
