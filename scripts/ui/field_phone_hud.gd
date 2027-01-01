@@ -788,7 +788,7 @@ func _focus_row(scroll: ScrollContainer, row: Control) -> void:
 
 
 func _process(delta: float) -> void:
-	if put_away or _idea_may_lead() or (not _led.is_empty() and not _early_days()) or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
+	if put_away or _early_days() or not _led.is_empty() or _tasks_page.is_visible_in_tree() or not _choice.is_empty():
 		_idea_wait -= delta
 		if _idea_wait <= 0.0:
 			_refresh_ideas()
