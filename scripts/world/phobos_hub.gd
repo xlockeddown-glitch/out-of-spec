@@ -70,6 +70,8 @@ var slab_click: Clickable
 var lab_click: Clickable
 var hook_click: Inspectable
 var desk_click: Clickable
+## Somebody to talk to on some days (slices 1054 and 1081).
+var chance_person: ChancePerson
 
 var _hint: Label
 var _clock: Label
@@ -94,6 +96,9 @@ func _ready() -> void:
 	_build_world()
 	_build_walker()
 	_build_hud()
+	if _moon() in FarTalks.PLACES:
+		chance_person = ChancePerson.new(_moon())
+		add_child(chance_person)
 	# Used up even with no pad to land on (a belt claim and a moon's cave are built on this
 	# scene), so no later hub shows a landing for it.
 	var inbound: bool = SceneSwitcher.take_flight_inbound()
@@ -160,7 +165,7 @@ func _nearby_pick() -> Clickable:
 	if Clickable.hovered in [null, lab_click] and not RoverController.input_blocked and not PlaytestNotes.is_typing() \
 			and not QuestsUI.other_panel_open(get_tree()) and lab_near():
 		return lab_click
-	return null
+	return chance_person.pick() if chance_person != null else null
 
 
 func slab_near() -> bool:

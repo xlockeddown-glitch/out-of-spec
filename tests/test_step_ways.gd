@@ -19,6 +19,7 @@ const TURN: Dictionary = {"north": 0.0, "north-north-east": 22.5, "northeast": 4
 ## quest/step: [[from, to], ...], one pair for each way the step names, in its order.
 static func _ways() -> Dictionary:
 	var plot: Vector2 = StationLayout.site_at("farm")
+	var scrub := Vector2(WildAnimals.HOME_SPOTS.scrub.x, WildAnimals.HOME_SPOTS.scrub.z)
 	var lake: Vector2 = PuckerLake.CENTER
 	var odile: Array = [[lake, PuckerCase.ODILE_AT]]
 	var sound: Array = [[lake, PuckerCase.sound_at()]]
@@ -46,6 +47,7 @@ static func _ways() -> Dictionary:
 		"opening_day/poured": sound, "opening_day/stocked": sound,
 		"fan_nine/drains": [[lake, PuckerLook.pipe_at("7")]],
 		"thank_you_bed_114/asked": [[plot, GroundfallCamp.stand_at("tamsin")]],
+		"a_small_companion/feed": [[plot, scrub]], "daily_lin_hens/feed": [[plot, scrub]],
 		"bring_a_poncho/camp": [[Terrain.RELAY, UmbraCamp.CENTER + UmbraCamp.DESK_AT]],
 	}
 
