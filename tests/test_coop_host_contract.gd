@@ -514,6 +514,9 @@ const ROWS: Array[Dictionary] = [
 	{"site": "away", "checks": ["place"], "actions": {
 		&"burrow_step": ["enter"], &"star_sight": ["left"],
 	}},
+	{"site": "house call", "checks": ["far", "nobody"], "actions": {
+		&"house_call_step": ["open", 0], &"house_call_write": [1.0, 0],
+	}},
 	{"site": "well", "checks": ["far", "nobody"], "actions": {
 		&"well_bolt": [], &"well_check": [], &"well_trim": [], &"well_valve": [1],
 		&"well_listen": [false], &"well_push": [-1, -1, -1, false], &"well_pipe": [],
@@ -843,6 +846,19 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 					farm.well_state.stage = "bolted"
 			commands.walkers.stand(GUEST, FAR, 0)
 			reason = WellRig.line("too_far")
+		"house call":
+			HouseCall.start(farm, "river_intake", 0)
+			var stand: Vector2 = HouseCall.spot(HouseCall.row("river_intake"))
+			near = Vector3(stand.x, 0.0, stand.y)
+			if action == &"house_call_write":
+				commands.walkers.stand(GUEST, near, 0)
+				var opened: Dictionary = farm.house_call_step("open", 0, GUEST)
+				if not opened.ok:
+					return {}
+				farm.house_call_still_at = 0
+				args = [float(farm.house_call_step("look", 0, GUEST).shows), int(opened.seen)]
+			commands.walkers.stand(GUEST, FAR, 0)
+			reason = HouseCall.line("too_far")
 		"river pump", "water plant", "claim", "groundfall":
 			var spot: Vector2 = row.spot
 			near = Vector3(spot.x, 0.0, spot.y)
@@ -1243,6 +1259,7 @@ func _foot_reason(site: String, key: String) -> String:
 		"water plant": return WaterPlant.line(key)
 		"groundfall": return GroundfallCase.line(key)
 		"well": return WellRig.line(key)
+		"house call": return HouseCall.line(key)
 	return ClaimCase.line(key)
 
 
@@ -1370,7 +1387,7 @@ func _ready_at_target(commands: Commands, row: Dictionary, action: StringName, c
 				commands.walkers.stand(GUEST, fixture.near, 0)
 		"tube walker":
 			_tube_pose(commands, farm.rover_depth, fixture.near)
-		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "well", "job board", "notice board", "counter", "cart", "beside rover":
+		"walk up", "round", "rover fuel", "river pump", "water plant", "claim", "groundfall", "house call", "well", "job board", "notice board", "counter", "cart", "beside rover":
 			commands.walkers.stand(GUEST, fixture.near, 0)
 		"on foot":
 			commands.walkers.out.erase(GUEST)
@@ -1735,7 +1752,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 		"area": reason = "You aren't in that area."
 		"notice board": reason = "Drive the rover up to the farm notice board."
 		"burrow room": reason = BurrowCase.line("not_inside")
-		"river pump", "water plant", "claim", "groundfall", "well": reason = _foot_reason(row.site, "on_foot")
+		"river pump", "water plant", "claim", "groundfall", "house call", "well": reason = _foot_reason(row.site, "on_foot")
 		"airlock":
 			var door: Vector2 = commands.state.dome_door_spot()
 			reason = PlaceBearing.line("Dome door", door, door)
@@ -1747,6 +1764,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 			"counter": reason = "Only a player at the counter can sell."
 			"burrow room": reason = BurrowCase.line("players_only")
 			"groundfall": reason = GroundfallCase.line("players_only")
+			"house call": reason = HouseCall.line("players_only")
 			"phobos find": reason = "Finds lie in the Phobos station decks."
 			"round":
 				if action == row.start:
@@ -1755,7 +1773,7 @@ func _absent_line(commands: Commands, row: Dictionary, action: StringName, fixtu
 
 
 func _line_reply(row: Dictionary) -> bool:
-	return row.site in ["river pump", "water plant", "claim", "groundfall", "well", "side card", "burrow room"]
+	return row.site in ["river pump", "water plant", "claim", "groundfall", "house call", "well", "side card", "burrow room"]
 
 
 func _answer(row: Dictionary, result: Variant) -> Variant:

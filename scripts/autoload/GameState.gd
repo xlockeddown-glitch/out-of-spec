@@ -60,6 +60,7 @@ signal maybe_changed  # The Maybe, including the bench end (slice 376)
 signal hygro_changed  # What the Hygrometer Said: Greenhouse Four
 signal survey_changed  # Orin's five survey pins (slice 406)
 signal breakfast_changed  # the Quills' galley clock (slice 472)
+signal house_calls_changed  # a house call (slice 1190): its sheet, who reads what, or how it ended
 signal second_changed  # the Quills' ship and its clock (slice 408)
 signal claim_changed  # The Marmalade Patch, Roz's claim (slice 381)
 signal well_changed  # The Marmalade Patch drill rig (slice 384)
@@ -813,6 +814,22 @@ var breakfast_stage: String = ""
 ## Wrong Address (slice 408): the clock check at the Quills' ship. The secret is the host's.
 var second_state: Dictionary = SecondCase.clean()
 var second_secret: Dictionary = {}
+## House calls (slice 1190, HouseCall): the open one, and the last that was finished. What the gauges
+## really show is the host's alone, and so is when the needle stops (msec, not saved).
+var house_call_state: Dictionary:
+	get:
+		return second_state.get(HouseCall.KEY, HouseCall.clean())
+	set(value):
+		second_state[HouseCall.KEY] = value
+var house_call_secret: Dictionary:
+	get:
+		return second_secret.get(HouseCall.KEY, {})
+	set(value):
+		if value.is_empty():
+			second_secret.erase(HouseCall.KEY)
+		else:
+			second_secret[HouseCall.KEY] = value
+var house_call_still_at: int = 0
 var second_stage: String:
 	get:
 		return SecondCase.stage(second_state)
@@ -2609,6 +2626,8 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
+	"house_call_state", "house_call_secret",  # Saved inside second_state and second_secret (HouseCall.KEY).
+	"house_call_still_at",
 	"bunting_caller", "bunting_welcome_seen",
 	"_unknown_perks", "_previous_level",  # Helpers for telling a new level, only while it is told.
 	"gnat_jars", "kite_air", "fetch_runs", "pitch_runs", "well_crew", "well_kick",  # Two-player drilling, just for this visit.
@@ -3913,6 +3932,7 @@ func restore_checked_farm(data: Dictionary) -> void:
 	hygro_changed.emit()
 	survey_changed.emit()
 	second_changed.emit()
+	house_calls_changed.emit()
 	breakfast_changed.emit()
 	claim_changed.emit()
 	well_changed.emit()
@@ -7525,6 +7545,7 @@ func update_quests_on_load() -> void:
 	SticksCase.mend(self)
 	dial_days = DailyDials.clean(dial_days, [HOST_PLAYER_ID] + guest_ids.values())
 	CurioCase.mend(self)
+	HouseCall.mend(self)
 	ElevatorCase.mend(self)
 	SomewhereCase.dawn(self, GameClock.get_day_index())  # a morning that came while nobody was looking
 	BirthdayQuest.dawn(self, GameClock.get_day_index())
@@ -10089,6 +10110,7 @@ func _on_day_started(day: int) -> void:
 	_morning = false
 	_note_exposure(true, day)
 	ZoneSign.dawn(self)
+	HouseCall.dawn(self, day)
 	# After the audit, so the board matches the band the lab ends the morning in.
 	refresh_job_board(day)
 	update_quests()
@@ -26237,6 +26259,24 @@ func walk_in_step(job: String, day: int, player_id: String = HOST_PLAYER_ID) -> 
 ## The colony's own instruments (OnBehalfCase): a talk with the caretaker, or a step at one of them.
 func on_behalf_step(job: String, step: int, pick: String, player_id: String = HOST_PLAYER_ID) -> Dictionary:
 	return OnBehalfCase.do_step(self, player_id, job, step, pick)
+
+
+## A house call (HouseCall, slice 1190): take a gauge, step through the points and decide. `seen` is the
+## call's own count that the page showed, so a late press changes nothing.
+func house_call_step(job: String, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return HouseCall.step(self, player_id, job, seen)
+
+
+## The number this player writes on its sheet.
+func house_call_write(value: float, seen: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	return HouseCall.write(self, player_id, value, seen)
+
+
+## Host: lab XP once, and Calibration XP for everyone who was at a gauge.
+func house_call_xp(crew: Array, paid: int) -> void:
+	_award_lab_xp("lab_job", str(crew[0]), paid)
+	for who: String in crew:
+		_award_xp("job_done", who, paid)
 
 
 ## Host: its quests may be offered or move on at once.
