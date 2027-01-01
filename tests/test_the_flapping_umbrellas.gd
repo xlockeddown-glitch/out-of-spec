@@ -29,6 +29,7 @@ static func _reach(farm: Node, who: String, stage: String) -> String:
 	for job: Array in [["side_step", "talk"], ["side_step", "open"], ["side_answer", float(Q.shake())], ["side_answer", Q.value_of(GOOD)], ["side_step", "play"]]:
 		var now: String = farm.side_state[ID].stage
 		if now == stage:
+			_stand(farm, who)
 			return ""
 		_stand(farm, who, Q.METER if now in Q.AT_METER else TryoutCorner.NETTIE_AT)
 		var reply: Dictionary = farm.call(job[0], ID, job[1])
@@ -291,10 +292,11 @@ func _by_hand(world: RefCounted, farm: Node) -> String:
 	for i: int in 2:
 		section.stops()[2].grab_focus()
 		pages._press(KEY_ENTER)
+	await world._frames(3)
 	pages._click(section.stops()[2])
 	await world._frames(2)
 	if section.marks != GOOD:
-		return "The keys put the marks at %s." % section.marks
+		return "The keys and the mouse put the marks at %s, with the key at %s." % [section.marks, section.stops()[2].get_global_rect()]
 	for stop: Control in page._stops:
 		if stop is Button and stop.text == PlayerText.glue(Q.line("replay")):
 			pages._click(stop)

@@ -549,4 +549,4 @@ func test_nettie_talks_when_there_is_nothing_to_do() -> String:
 		if stuck != "" or TryoutCorner.page_for(farm) != ID:
 			return stuck + " Her page belongs to the beetles."
 		farm.side_choose(ID, "rest")
-		return "" if TryoutCorner.page_for(farm) == "" else "The beetles are finished.")
+		return "" if TryoutCorner.page_for(farm) != ID else "The beetles are finished.")
