@@ -72,9 +72,14 @@ func _process(_delta: float) -> void:
 func _tidy_neat() -> bool:
 	return GameState.skill_perk("tidy_neat", GameState.local_player_id) > 0
 
+
+## The touches over the limit that still count as neat.
+func _spare() -> int:
+	return int(GameState.skill_perk("spare_touch", GameState.local_player_id))
+
 func _refresh() -> void:
 	status.text = "String %d of %d     %d dead     Touches %d     Neat within %d" % [
-		slot + 1, L.daily(GameState, GameState.local_player_id), job.dead.size(), job.touches, job.neat_limit(_tidy_neat())]
+		slot + 1, L.daily(GameState, GameState.local_player_id), job.dead.size(), job.touches, job.neat_limit(_tidy_neat(), _spare())]
 	var action := "Test after lamp %d" % index if testing else "Swap lamp %d" % (index + 1)
 	panel.note.text = "All lit!" if won else "Saving..." if waiting else "Send it again" if job.dead.is_empty() else action
 	result.text = job.message
@@ -157,7 +162,7 @@ func _send() -> void:
 	waiting = true
 	job.message = "All lit. Saving it."
 	_refresh()
-	var answer: Dictionary = await FarmCommands.request(&"mend_lamps", [day, slot, job.history, job.grade(_tidy_neat())])
+	var answer: Dictionary = await FarmCommands.request(&"mend_lamps", [day, slot, job.history, job.grade(_tidy_neat(), _spare())])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	waiting = false

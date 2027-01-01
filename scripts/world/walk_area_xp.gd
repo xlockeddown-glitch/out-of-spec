@@ -55,6 +55,7 @@ static func _level(farm: Node, who: String, state: WalkAreaState, level: int, da
 		earned.append("next_level")
 	state.counters[first] = day
 	farm.save_walk_area(state.area.id, state)
+	FieldXp.note(farm, who, "walk_level:%s:%d" % [state.area.id, level])
 	return earned
 
 
