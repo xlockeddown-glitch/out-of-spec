@@ -543,6 +543,14 @@ static func _before_ten_swings(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(14))
 
 
+## Slice 1196: Fizz has his new poster.
+static func _before_weighing(farm: Node) -> void:
+	_before_survey(farm)
+	_done(farm, FizzSurvey.ID)
+	farm.quest_state[FizzSurvey.ID].steps_done = FizzSurvey.new().stages()
+	farm.side_state[FizzSurvey.ID].merge({"stage": "chosen", "pick": "four"}, true)
+
+
 ## Slice 1032: Dell and Bruno have been timed.
 static func _before_stand_up(farm: Node) -> void:
 	_before_ten_swings(farm)
@@ -588,6 +596,7 @@ func _cases() -> Array:
 		["eight_months_late", _before_birthday, "bridge_stage", "relieved"],
 		["twelve_hundred_tall", _before_tower, "knob_stage", "chosen"],
 		["nine_out_of_ten", _before_survey, "knob_stage", "chosen"],
+		["weighing_asterisk", _before_weighing, "knob_stage", "chosen"],
 		["the_goat_ate_the_small_print", _before_goat, "knob_stage", "chosen"],
 		[KnobCase.QUEST_ID, _before_knob, "knob_stage", ""],
 		[LoudCase.QUEST_ID, _before_loud, "loud_stage", ""],

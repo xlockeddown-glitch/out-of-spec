@@ -21,7 +21,7 @@ const DISPATCH: String = "Dispatch"
 const PEOPLE: Dictionary[String, String] = {
 	"BRAM": "Bram", "LIN": "Lin", "DR. LIN": "Lin", "KESTREL": "Kestrel", "VANCE": "Vance", "MANAGER": "Manager",
 	"ODALYS": "Odalys", "O.": "Odalys", "ODALYS BRANDT": "Odalys", "DISPATCH": DISPATCH, "MASA": "Masa",
-	"RICK": "Rick", "ROZ": "Roz", "ROZ TANDY": "Roz", "ORIN": "Orin", "CHET": "Chet",
+	"RICK": "Rick", "ROZ": "Roz", "ROZ TANDY": "Roz", "ORIN": "Orin", "CHET": "Chet", "MUNGO": "Mungo",
 	"DR. OVERTON": "Dr. Overton", "TIBBY": "Dr. Overton", "ONDINE QUILL": "Ondine Quill", "PIM": "Pim", "NANA BEA": "Nana Bea", "NANA": "Nana Bea", "BALLAST": "Ballast",
 	"SORA-7": "Sora-7", "DOT PLIMSOLL": "Dot Plimsoll", "COURIER": "Courier", "COLONY WORKS": "Colony Works",
 	"PHOBOS DESK": "Phobos desk", "PHOBOS STORES": "Phobos stores", "DEIMOS STORES": "Deimos stores",
