@@ -11,7 +11,7 @@ H, T, PENCIL, BRUSH = "head", "torso", "head__Pencil", "arm_l__PaintBrush"
 FORE, GRIP = A([.268, .722, -.030]), A([-.300, .842, -.262])
 
 nettie = Person("nettie", {T: (0, .440, 0), H: (0, .965, 0), "arm_l": (-.170, .862, 0), "arm_r": (.170, .862, 0), "fore_r": FORE,
-                           "leg_l": (-.100, 0, 0), "leg_r": (.100, 0, 0), PENCIL: (.205, 1.235, 0), BRUSH: GRIP})
+                           "leg_l": (-.100, .440, 0), "leg_r": (.100, .440, 0), PENCIL: (.205, 1.235, 0), BRUSH: GRIP})
 add = nettie.add
 
 # Slight and straight-backed, with a small soft middle.

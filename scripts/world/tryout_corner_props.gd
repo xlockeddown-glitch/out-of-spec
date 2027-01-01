@@ -62,9 +62,9 @@ func _ready() -> void:
 	_stand = ClaimPatch._piece(self, "Nettie", TryoutCorner.NETTIE_AT, QuillShip.FACE_VIEW_DEG)
 	nettie = NpcFigure.make(TryoutCorner.NETTIE, true)
 	_stand.add_child(nettie)
-	CuteLook.add_blob_shadow(_stand, Vector2(0.45, 0.4))
+	CuteLook.add_blob_shadow(_stand, Vector2(0.38, 0.36))
 	CuteLook.add_blob_shadow(_bench, Vector2(0.75, 0.5))
-	CuteLook.add_blob_shadow(_crate, Vector2(0.75, 0.55))
+	CuteLook.add_blob_shadow(_crate, Vector2(0.66, 0.46))
 	CuteLook.add_blob_shadow(_rack, Vector2(1.0, 0.4))
 	for part: Array in [[_stand, Vector3(0.5, 1.4, 0.5)], [_bench, Vector3(1.2, 0.9, 0.62)], [_crate, Vector3(1.2, 0.4, 0.75)], [_rack, Vector3(1.8, 1.9, 0.3)]]:
 		var solid: StaticBody3D = ClaimPatch.solid(part[0], part[1])

@@ -725,7 +725,7 @@ func test_the_soup_stays_in_the_lounge() -> String:
 
 
 func test_the_beetles_stay_at_the_tryout_corner() -> String:
-	for step: String in BeetleQuest.new().stages():
+	for step: String in DataManager.get_value(QuestGuide.TABLE, "steps/" + BeetleQuest.ID):
 		if QuestGuide.place_of(BeetleQuest.ID, step) != "tryout_corner":
 			return "Left the Try-Out Corner at " + step
 	return ""

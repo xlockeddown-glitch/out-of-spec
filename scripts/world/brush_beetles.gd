@@ -26,6 +26,8 @@ const LEAVING_S: float = 4.0
 const HOP_S: float = 0.35
 const HOP_M: float = 0.5
 const SEEN_M: float = 60.0
+## Out on the ground they are big enough to spot from across the square.
+const RUN_SCALE: float = 1.3
 const CRATE_SCALE: float = 0.6
 const RACK_SCALE: float = 0.55
 
@@ -231,7 +233,7 @@ func _in_crate_with_dot(id: int) -> bool:
 func _run(id: int, delta: float) -> void:
 	var beetle: Node3D = beetles[id]
 	var to: Vector3 = _spot(id)
-	beetle.scale = Vector3.ONE
+	beetle.scale = Vector3.ONE * RUN_SCALE
 	var gap := Vector2(to.x - beetle.position.x, to.z - beetle.position.z)
 	if gap.length() > FAR_M and _since[id] > LEAVING_S:
 		beetle.position = to
@@ -247,7 +249,7 @@ func _run(id: int, delta: float) -> void:
 func _put(id: int, slot: Transform3D, size: float) -> void:
 	var share: float = clampf(_since[id] / HOP_S, 0.0, 1.0)
 	var beetle: Node3D = beetles[id]
-	beetle.transform = slot.scaled_local(Vector3.ONE * lerpf(1.0, size, share))
+	beetle.transform = slot.scaled_local(Vector3.ONE * lerpf(RUN_SCALE, size, share))
 	beetle.position = _hop_from[id].lerp(slot.origin, share) + Vector3.UP * HOP_M * sin(PI * share)
 
 
@@ -268,7 +270,7 @@ func _go_home(id: int, delta: float) -> void:
 	# Once it is at the rack, `_since` counts below nothing to the end of its hop.
 	if at.distance_to(foot) > 0.3 and not beetle.has_meta("hangs"):
 		at = at.move_toward(foot, RUN_M_S * delta)
-		beetle.scale = Vector3.ONE
+		beetle.scale = Vector3.ONE * RUN_SCALE
 		beetle.rotation = Vector3(0, atan2(foot.x - at.x, foot.y - at.y), 0)
 		beetle.position = ClaimPatch.ground(at)
 		return

@@ -491,12 +491,15 @@ func _pages(world: RefCounted, farm: Node) -> String:
 			# A finished quest takes no more answers, and the bell is rung below.
 			if sample[0] == "hooks":
 				GameState.quest_state[ID].done = -1
+				GameState.quest_state[ID].steps_done.clear()
 			GameState.side_state[ID].merge({"stage": sample[0], "value": sample[1], "found": sample[2], "pick": "plazas" if sample[0] == "chosen" else ""}, true)
 			GameState.side_changed.emit()
 			await world._frames(5)
 			var why: String = await Fit.new()._fits(page, false)
 			if why != "":
 				return "%s %s: %s" % [size, sample, why]
+		while Time.get_ticks_msec() < page._hold_until:  # A page that has just changed takes no press yet.
+			await world._frames(1)
 		for stop: Control in page._stops:
 			if stop is Button and stop.text == PlayerText.glue(Q.line("ring")):
 				if size.x == 844:
