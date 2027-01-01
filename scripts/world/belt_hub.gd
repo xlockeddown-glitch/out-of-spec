@@ -233,6 +233,7 @@ func _build_world() -> void:
 		ZoneScatter.build_scatter(self, clutter, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
+	drift.scatter()
 
 
 ## Props only a hub built from this one has. Called before the trail is laid, so the dashes go round them.

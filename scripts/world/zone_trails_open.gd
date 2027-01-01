@@ -29,6 +29,10 @@ const SITE_BLOCK_M := 2.0
 ## here, and is read from this instead of from its meshes, whose boxes would block all of it:
 ## { "radius", "top", "stands": Array[Vector3] (x, z, radius) }, in the model's own frame.
 const GROUND_META := &"trail_ground"
+## On a thing that is somewhere else every day: it is not read, so the trail is the same whatever day the hub was built.
+const DAILY_META := &"trail_daily"
+## On the drawn trail: its routes (routes()), for whoever keeps off it.
+const ROUTES_META := &"routes"
 const CAMP_SIZE := Vector2(4.0, 3.0)
 ## How far past the Outer Moons shelter's open front its trail target sits [PLACEHOLDER].
 const SHELTER_FRONT_M := 0.5
@@ -103,7 +107,7 @@ static func survey(root: Node3D, moon: String, world_seed: int = GameState.world
 		var entry: Array = stack.pop_back()
 		var node: Node = entry[0]
 		# (A CanvasLayer or Viewport holds the HUD's previews, and a camera the look's screen effect: not on the deck.)
-		if node.name == &"ZoneScatter" or node.name == &"ZoneTrail" or node is CampProps or node is PhobosWalker or node is CanvasLayer or node is Viewport or node is Camera3D:
+		if node.name == &"ZoneScatter" or node.name == &"ZoneTrail" or node is CampProps or node is PhobosWalker or node is CanvasLayer or node is Viewport or node is Camera3D or node.has_meta(DAILY_META):
 			continue
 		var to_root: Transform3D = entry[1]
 		if node is Node3D:
@@ -296,13 +300,14 @@ static func routes(found: Dictionary, moon: String) -> Dictionary:
 	return out
 
 
-## The dashes for the built hub: what peers compare and the scene draws.
-static func markers(found: Dictionary, moon: String, world_seed: int) -> Array[Dictionary]:
+## The dashes for the built hub: what peers compare and the scene draws. `lines` gets the routes they lie on.
+static func markers(found: Dictionary, moon: String, world_seed: int, lines: Dictionary = {}) -> Array[Dictionary]:
+	lines.assign(routes(found, moon))
 	var scatter: Array[Vector3] = []
 	for prop: Dictionary in ZoneScatter.zone_props(moon, 0, world_seed, 0):
 		scatter.append(ZoneScatter.world_position(prop, ZoneScatter.MOON_GRID_SIZE))
 	var none: Array[Vector3] = []
-	var dashes: Array[Dictionary] = ZoneTrail.plan(routes(found, moon).values(),
+	var dashes: Array[Dictionary] = ZoneTrail.plan(lines.values(),
 			ZoneDepth.stream(world_seed, moon, 0, 0), none, ZoneTrail.CLEAR_M, scatter, SHARED_GAP_M)
 	var places: Array = found.get("places", [])
 	return dashes.filter(func(dash: Dictionary) -> bool:
@@ -325,14 +330,28 @@ static func add(root: Node3D, moon: String, world_seed: int) -> MultiMeshInstanc
 	if not moon in MOONS:
 		return null
 	var found: Dictionary = survey(root, moon, world_seed)
-	var dashes: Array[Dictionary] = markers(found, moon, world_seed)
+	var lines: Dictionary = {}
+	var dashes: Array[Dictionary] = markers(found, moon, world_seed, lines)
 	# The dashes ignore flat ground, so a regolith drift lying across them is lifted off before the
 	# deck is read again (slice 309: the playtest saw tan plates under the path).
 	if clear_drifts(root, dashes) > 0:
 		found = survey(root, moon, world_seed)
 	var flats: Array = found["flats"]
-	return ZoneTrail.build(root, dashes,
+	var drawn := ZoneTrail.build(root, dashes,
 			func(at: Vector2) -> float: return height_at(flats, at))
+	drawn.set_meta(ROUTES_META, lines)
+	return drawn
+
+
+## How far `at` (x, z) is from the trail drawn under the hub `root`; INF without one.
+static func away_from_trail(root: Node3D, at: Vector2) -> float:
+	var away := INF
+	var drawn := root.get_node_or_null("ZoneTrail")
+	for route: Array in (drawn.get_meta(ROUTES_META, {}) as Dictionary).values() if drawn != null else []:
+		for i: int in range(1, route.size()):
+			var from := Vector2(route[i - 1].x, route[i - 1].z)
+			away = minf(away, at.distance_to(Geometry2D.get_closest_point_to_segment(at, from, Vector2(route[i].x, route[i].z))))
+	return away
 
 
 ## Takes every regolith drift (the "Drift" nodes of MoonLook.add_regolith_scatter) that a dash crosses,

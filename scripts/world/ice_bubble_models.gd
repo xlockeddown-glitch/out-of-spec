@@ -96,7 +96,7 @@ static func snow_bit(kit: RoundKit) -> void:
 	kit.ball(Vector3.ONE * 0.16, SNOW, Vector3.ZERO, Vector3.ZERO, 8)
 
 
-## Snow piled up round the foot of a bubble, with frost growing out over the ground. It is still there after the pop.
+## Snow piled up round the foot of a bubble, with frost growing out over the ground. It goes with the bubble.
 static func frost_ring(kit: RoundKit) -> void:
 	for i: int in 11:
 		var turn := i * TAU / 11.0

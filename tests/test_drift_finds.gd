@@ -180,7 +180,7 @@ func test_it_saves_and_old_or_broken_saves_are_told_apart() -> String:
 # --- At the outpost ---------------------------------------------------------------
 
 ## Runs `body(hub)` with this player at the belt outpost or Frostline, and puts everything back.
-func _on(body: Callable, world_seed: int = GameState.world_seed, place: String = BELT) -> String:
+func _on(body: Callable, world_seed: int = GameState.world_seed, place: String = BELT, day: int = DAY) -> String:
 	var picking: bool = _tree().root.physics_object_picking
 	var trips: Dictionary = GameState.shuttle_trips.duplicate(true)
 	var taken: Dictionary = GameState.belt_finds_taken.duplicate(true)
@@ -191,7 +191,7 @@ func _on(body: Callable, world_seed: int = GameState.world_seed, place: String =
 		GameState.belt_finds_taken = {}
 		GameState.action_counts = {}
 		GameState.world_seed = world_seed
-		GameClock.elapsed_days = DAY - 0.8
+		GameClock.elapsed_days = day - 0.8
 		GameState.shuttle_trips = { ME: _trip(place) }
 		GameState.player_places[ME] = [place, 0]
 		var hub := (load(SceneSwitcher.BELT_SCENE if place == BELT else SceneSwitcher.MOON_HUB_SCENE) as PackedScene).instantiate() as BeltHub
@@ -282,6 +282,94 @@ func _check_spots(hub: BeltHub, many: int) -> String:
 					if other != at and other.distance_to(at) < 2.6:
 						return "Two lumps in one place, farm %d day %d: %s." % [world_seed, day, at.distance_to(other)]
 	return ""
+
+
+## The trail goes round what always stands here. The day's finds are somewhere else tomorrow, so it does not see them.
+func test_the_trail_is_the_same_on_every_day() -> String:
+	return await _check_trail(BELT)
+
+
+func _check_trail(place: String) -> String:
+	var trails: Array[Array] = []
+	var homes: Dictionary = {}
+	for day: int in [DAY, DAY + 1, DAY + 9]:
+		var problem: String = await _on(func(hub: BeltHub) -> String:
+			trails.append(hub.get_node("ZoneTrail").get_meta(ZoneTrail.PLACED_META))
+			homes[hub.drift.lumps[0].home] = true
+			return "", 4242, place, day)
+		if problem != "":
+			return problem
+	if homes.size() != 3 or trails[0].is_empty():
+		return "The days are all the same, or there is no trail."
+	return "" if trails[0] == trails[1] and trails[0] == trails[2] else "The trail depends on the day the hub was built."
+
+
+func test_the_next_day_s_lump_has_its_shadow_again() -> String:
+	return await _on(func(hub: BeltHub) -> String:
+		return _check_shadow(hub))
+
+
+func _check_shadow(hub: BeltHub) -> String:
+	var lump := hub.drift.lumps[0]
+	_stand_by(hub, lump.home, Vector3(1.2, 0.1, 0.9))
+	hub.drift.grab(lump)
+	if lump.show_s < 0.0 or lump.shadow.visible:
+		return "It is not picked up, or its shadow stayed."
+	_run(hub.drift, 6.0)
+	GameClock.elapsed_days += 1.0
+	hub.drift.lay_out()
+	return "" if lump.root.visible and lump.shadow.visible else "The next day's find has no shadow."
+
+
+## Every place of many days, for a few farms, is on the deck, and one can walk from the dock to within reach of it.
+func test_one_can_walk_to_every_lump_of_every_day() -> String:
+	return await _on(func(hub: BeltHub) -> String:
+		return await _check_walk(hub))
+
+
+func _check_walk(hub: BeltHub) -> String:
+	await _tree().physics_frame
+	await _tree().physics_frame
+	var space := hub.get_world_3d().direct_space_state
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = SphereShape3D.new()
+	ask.shape.radius = 0.4
+	ask.collision_mask = 1
+	ask.exclude = [hub.walker.get_rid()]
+	for lump: DriftField.Lump in hub.drift.lumps: # today's own solid ones are not in the way of another day's
+		var solid := lump.root.get_node_or_null("Solid") as CollisionObject3D
+		if solid != null:
+			ask.exclude = ask.exclude + [solid.get_rid()]
+	var start := Vector2i(roundi(BeltHub.DOCK_ARRIVE_AT.x * 2.0), roundi(BeltHub.DOCK_ARRIVE_AT.z * 2.0))
+	var seen: Dictionary[Vector2i, bool] = { start: true }
+	var open: Array[Vector2i] = [start]
+	while not open.is_empty():
+		var cell: Vector2i = open.pop_back()
+		for way: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+			var next := cell + way
+			if seen.has(next) or maxi(absi(next.x), absi(next.y)) > 60:
+				continue
+			ask.transform.origin = Vector3(next.x * 0.5, 0.7, next.y * 0.5)
+			if not space.intersect_shape(ask, 1).is_empty():
+				continue
+			var down := PhysicsRayQueryParameters3D.create(ask.transform.origin, ask.transform.origin + Vector3.DOWN * 1.2, 1, ask.exclude)
+			if space.intersect_ray(down).is_empty():
+				continue
+			seen[next] = true
+			open.append(next)
+	if seen.size() < 2000:
+		return "There is too little room to walk: %d cells." % seen.size()
+	var free := hub.free_ground()
+	var bad: Dictionary = {}
+	for world_seed: int in [1, 77, 40312, 9000001]:
+		for day: int in 120:
+			for at: Vector2 in DriftFinds.spots(world_seed, hub.drift.place, day, DriftField.FIELD_M, DriftField.APART_M, free):
+				var middle := Vector2i(roundi(at.x * 2.0), roundi(at.y * 2.0))
+				# Room all round it: the cell it is on, and the ones a meter off on every side.
+				for off: Vector2i in [Vector2i.ZERO, Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2)]:
+					if not seen.has(middle + off):
+						bad[at] = true
+	return "" if bad.is_empty() else "%d places can't be walked to, or stand in a wall or over the edge: %s" % [bad.size(), str(bad.keys().slice(0, 12))]
 
 
 func test_a_lump_is_grabbed_with_the_key_the_pad_and_a_finger() -> String:

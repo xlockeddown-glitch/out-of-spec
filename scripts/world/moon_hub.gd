@@ -13,6 +13,8 @@ const SIGN_ICE: String = "ICE HATCH" # [PLACEHOLDER]
 
 ## The shelf with one of everything found in the ice bubbles here (slice 1052) [PLACEHOLDER].
 const SHELF_AT := Vector3(17.0, 0.0, -8.0)
+## How far the middle of a bubble keeps from the trail [PLACEHOLDER].
+const TRAIL_CLEAR_M: float = 1.3
 
 var shelter_click: Clickable
 var clock_click: Clickable
@@ -116,9 +118,9 @@ func _small_finds() -> DriftField:
 func _standing() -> Array[Vector3]:
 	var full := super()
 	var keep := func(at: Vector3, away: float) -> void: full.append(Vector3(at.x, at.z, away))
-	keep.call(SHELF_AT, 3.4)
+	keep.call(SHELF_AT, DriftField.RACK_REACH_M + DriftField.REACH_M + 0.1)
 	keep.call(SHELF_AT + Vector3(-2.2, 0, -2.2), 3.0) # out of sight behind it
-	keep.call(WEASEL_AT, 5.5)
+	keep.call(WEASEL_AT, SnowWeasel.KEY_M + DriftField.REACH_M + 0.1)
 	keep.call(FrostlineClock.AT, REACH_M + 0.2)
 	keep.call(FrostlineClock.AT + FrostlineClock.PAIR, 4.5)
 	keep.call(Vector3(-7.0, 0, -17.0), 9.0)
@@ -130,6 +132,12 @@ func _standing() -> Array[Vector3]:
 	keep.call(IceEchoQuest.flag(), float(IceEchoQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
 	keep.call(PeaLampQuest.stop(), float(PeaLampQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
 	return full
+
+
+## Nor does one grow on the trail, where people walk.
+func free_ground() -> Callable:
+	var clear: Callable = super()
+	return func(at: Vector2) -> bool: return clear.call(at) and ZoneTrailsOpen.away_from_trail(self, at) >= TRAIL_CLEAR_M
 
 
 func _near_ice() -> bool:

@@ -59,7 +59,8 @@ func _init(in_hub: BeltHub, of_place: String, rack_at: Vector3) -> void:
 	_rack.position = rack_at
 
 
-## Adds it to its hub.
+## Adds it to its hub, with its rack. The finds come with scatter(), once the hub's trail is laid: the trail goes
+## round the rack, and the finds keep off the trail.
 func settle() -> void:
 	hub.add_child(self)
 	add_child(_rack)
@@ -71,6 +72,9 @@ func settle() -> void:
 			_word("rack_hint"), _word("rack_verb"), func() -> bool: return pick() == rack_click)
 	rack_click.name = "RackClick"
 	rack_click.clicked.connect(_look_at_rack)
+
+
+func scatter() -> void:
 	for i: int in DriftFinds.per_day(place):
 		_add_lump(i)
 	GameState.belt_finds_changed.connect(refresh)
@@ -114,6 +118,7 @@ func _add_lump(index: int) -> void:
 	lump.id = DriftFinds.find_id(place, index)
 	lump.root = Node3D.new()
 	lump.root.name = "Lump%d" % index
+	lump.root.set_meta(ZoneTrailsOpen.DAILY_META, true)
 	add_child(lump.root)
 	lump.shadow = CuteLook.add_blob_shadow(lump.root, Vector2(0.5, 0.5), 0.5)
 	lump.body = Node3D.new()
@@ -150,6 +155,7 @@ func lay_out() -> void:
 		lump.find = _find(lump.body, lump.kind)
 		lump.find.visible = _clear()
 		lump.dust.visible = true
+		lump.shadow.visible = true
 		lump.body.scale = Vector3.ONE
 	refresh(false)
 	_float()

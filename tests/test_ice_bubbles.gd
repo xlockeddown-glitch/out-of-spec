@@ -85,6 +85,37 @@ func test_bubbles_grow_where_one_can_walk_and_see_them() -> String:
 		return await _belt._check_spots(hub, 6))
 
 
+func test_the_trail_is_the_same_on_every_day_and_no_bubble_is_on_it() -> String:
+	var problem: String = await _belt._check_trail(ICE)
+	if problem != "":
+		return problem
+	for world_seed: int in [1, 77, 4242]:
+		problem = await _on(func(hub: MoonHub) -> String:
+			var dashes: Array = hub.get_node("ZoneTrail").get_meta(ZoneTrail.PLACED_META)
+			var free := hub.free_ground()
+			for day: int in 120:
+				for at: Vector2 in DriftFinds.spots(world_seed, ICE, day, DriftField.FIELD_M, DriftField.APART_M, free):
+					if ZoneTrailsOpen.away_from_trail(hub, at) < 1.2:
+						return "Day %d has a bubble on the trail, at %s." % [day, at]
+					for dash: Transform3D in dashes:
+						if at.distance_to(Vector2(dash.origin.x, dash.origin.z)) < 1.2:
+							return "Day %d has a bubble on a dash of the trail, at %s." % [day, at]
+			return "", world_seed)
+		if problem != "":
+			return problem
+	return ""
+
+
+func test_the_next_day_s_bubble_has_its_shadow_again() -> String:
+	return await _on(func(hub: MoonHub) -> String:
+		return _belt._check_shadow(hub))
+
+
+func test_one_can_walk_to_every_bubble_of_every_day() -> String:
+	return await _on(func(hub: MoonHub) -> String:
+		return await _belt._check_walk(hub))
+
+
 func test_a_bubble_keeps_away_from_everything_else_with_a_key() -> String:
 	return await _on(func(hub: MoonHub) -> String:
 		var here := hub.free_ground()
@@ -94,6 +125,15 @@ func test_a_bubble_keeps_away_from_everything_else_with_a_key() -> String:
 			if area is Clickable and not area in own:
 				others.append(area)
 		var near: Dictionary = {}
+		# What has a reach of its own: its name, where, how far.
+		var reach: Array[Array] = [
+			["ice map", IceEchoQuest.flag(), float(IceEchoQuest.tune().reach_m)],
+			["lamp box", GlowQuest.AT, float(GlowQuest.tune().reach_m)],
+			["pea lamp", PeaLampQuest.stop(), float(PeaLampQuest.tune().reach_m)],
+			["suits", SuitPatches.AT, SuitPatches.REACH],
+			["weasel", hub.weasel.position, hub.weasel.near_m],
+			["shelf", MoonHub.SHELF_AT, DriftField.RACK_REACH_M],
+		]
 		for x: int in range(-38, 39):
 			for z: int in range(-38, 39):
 				var at := Vector2(x, z) * 0.5
@@ -103,6 +143,11 @@ func test_a_bubble_keeps_away_from_everything_else_with_a_key() -> String:
 					var passed := Geometry3D.get_closest_point_to_segment(FrostlineClock.AT, start, Vector3(at.x, 0, at.y))
 					if passed.distance_to(FrostlineClock.AT) <= PhobosHub.REACH_M:
 						return "The clock takes the key on the way to a bubble at %s." % at
+				for thing: Array in reach:
+					if at.distance_to(Vector2(thing[1].x, thing[1].z)) < thing[2] + DriftField.REACH_M:
+						return "From one spot the key could mean a bubble at %s or the %s." % [at, thing[0]]
+				# The console, the board and the like take the key from REACH_M away, all over the deck. Near a bubble it is
+				# the bubble's, so there has to be room to stand by each of them outside a bubble's reach.
 				for other: Clickable in others:
 					var away := at.distance_to(Vector2(other.global_position.x, other.global_position.z))
 					if away < DriftField.REACH_M + 0.4:
