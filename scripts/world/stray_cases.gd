@@ -9,7 +9,7 @@ const LIMIT := 55
 const MAX_COUNT := 1000000000
 const SIGN := "Lost on the way to Mars years ago. Nobody has a key. Help return them! A note inside may say who to write to."
 const THINGS: Array[String] = [
-	"A snow globe of a place with no snow. They missed home in two ways.",
+	"A snow globe of a town where it never snows. They must have missed home.",
 	"One very long sock. They were still learning when to stop.",
 	"A trophy for coming fourth. Their dad made it.",
 	"A tiny teapot. They took tea with a mouse.",

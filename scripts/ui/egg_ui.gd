@@ -6,7 +6,7 @@ const CAPTIONS := [
 	"She's checking your work.", "She takes the credit.", "You may keep the wooden one.",
 	"One eye stays on the brake.", "She counts the egg twice.", "She lets you off with a nod.",
 	"She was rooting for the cup.", "The cup passes inspection.", "She checks under the egg.",
-	"She signs off with one foot.", "Your shift is over. Hers isn't.", "She saw that. Both eyes."]
+	"She signs off with one foot.", "She goes back to work.", "She watched the whole thing."]
 
 var _page_id := -get_instance_id()
 var _slot: int

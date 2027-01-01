@@ -6,18 +6,18 @@ const BED := Vector2(83.5, 12)
 const MASTER := [10, 18, 30]
 const VERBS := ["Brush off the dust", "Puff the drift", "Soften the crust", "Something curled up here"]
 const NOTES := {
-	"Curly Stone": "Goes round four times. Then stops to think.",
-	"Ribbed Fan": "Like a shell. The Lab says like.",
-	"Button Star": "Five arms. None of them wave.",
-	"Long Wiggle": "A worm, or a very small river.",
-	"Leaf Print": "No tree has come forward.",
-	"Tiny Steps": "Somebody walked here. In a circle.",
-	"Bubble Row": "Old mud, still holding its breath.",
-	"Folded Fern": "Could be frost. Frost disagrees.",
-	"Big Swirl": "Bigger than a plate. We checked.",
-	"Curled Sleeper": "Looks comfortable. Leave the light off.",
-	"Round Friend": "It seems to be smiling. Stones do that.",
-	"Lost Boot Heel": "Not old at all. Size nine."}
+	"Curly Stone": "It curls around four times and stops in the middle.",
+	"Ribbed Fan": "It looks like a seashell with ribs.",
+	"Button Star": "It's a little star with five arms.",
+	"Long Wiggle": "It could be a worm, or a very small river.",
+	"Leaf Print": "It's a leaf, but nobody knows from which tree.",
+	"Tiny Steps": "Something tiny walked here in a circle.",
+	"Bubble Row": "These bubbles were trapped in old mud.",
+	"Folded Fern": "It looks like a fern folded in half.",
+	"Big Swirl": "It's bigger than a dinner plate.",
+	"Curled Sleeper": "It curled up to sleep here a long time ago.",
+	"Round Friend": "It's round, and it looks like it's smiling.",
+	"Lost Boot Heel": "This one isn't old at all. It's from a size nine boot."}
 static var _key: Array = []
 static var _sites: Array[Vector2] = []
 static var side: int

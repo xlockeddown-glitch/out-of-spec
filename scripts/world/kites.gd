@@ -9,7 +9,7 @@ const TOP: Array[int] = [14, 21, 28]
 const WINDS: Array[String] = ["Calm", "Steady", "Lively"]
 const MIDDLE: float = 0.32
 const LEAD: float = 1.25
-const DUST: String = "Too dusty. Let the kites nap."
+const DUST: String = "It's too dusty to fly a kite today."
 const FUN: String = "Just for fun now. No more XP today."
 
 var wind: int

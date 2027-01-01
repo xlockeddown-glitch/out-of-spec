@@ -44,11 +44,11 @@ func start(slot: int, day: int) -> void:
 	_day = day
 	_mode = MinigameSettings.mode()
 	if not FarmBorders.ground_known(GameState.world_seed):
-		close.call_deferred("The stone will wait.")
+		close.call_deferred("You can try the stone again later.")
 		return
 	_at = KnockStones.place(GameState, slot, day)
 	if not _at.is_finite():
-		close.call_deferred("The stone will wait.")
+		close.call_deferred("You can try the stone again later.")
 		return
 	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
 		changed.connect(_site_changed)
@@ -127,7 +127,7 @@ func start(slot: int, day: int) -> void:
 # Checking for a building walks the structure table, so do it only when the land changes.
 func _site_changed() -> void:
 	if not _closed and _end < 0 and (not FarmBorders.ground_known(GameState.world_seed) or KnockStones.place(GameState, _slot, _day) != _at):
-		close("The stone will wait.")
+		close("You can try the stone again later.")
 
 func _request() -> void:
 	_waiting = true
@@ -263,7 +263,7 @@ func _open(answer: Dictionary) -> void:
 	_title.text = "%s   %s" % [find[0], str(find[1]).capitalize()]
 	_hint.text = find[3]
 	if answer.get("shared", false):
-		_hint.text += "\nThe stores already have this one. The view is yours."
+		_hint.text += "\nThe stores already have this one, but you still get to look at it."
 	elif answer.get("full", false):
 		_hint.text += "\nThe stores are full."
 	for key: Button in _keys:
@@ -306,7 +306,7 @@ func _process(delta: float) -> void:
 		if _retry_in <= 0:
 			_request()
 	if _age >= KnockBar.WAIT:
-		close("The stone will wait." if _end < 0 else "")
+		close("You can try the stone again later." if _end < 0 else "")
 		return
 	var who := GameState.local_player_id
 	if _lost and not _checked_opening and _ticket and _day == GameState.knock_stones.get("day") and _slot in GameState.knock_stones.done.get(who, []):
@@ -328,7 +328,7 @@ func _process(delta: float) -> void:
 	elif _checked_opening and _waiting:
 		return
 	elif _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
-		close("The stone will wait.")
+		close("You can try the stone again later.")
 	elif _effect > 0:
 		_effect = 0.0 if GameSettings.reduced_effects() else maxf(0, _effect - delta * MinigameSettings.speed_factor(_mode))
 		_keys[_pressed].queue_redraw()

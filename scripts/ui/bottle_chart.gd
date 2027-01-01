@@ -211,7 +211,7 @@ func _process(_delta: float) -> void:
 	if day >= 0 and not expired and day != GameClock.get_day_index():
 		expired = true
 		if page.visible or pick >= 0:
-			GameState.phone_message.emit("New day! The last chart still awaits word." if waiting else "New day. The last chart was not confirmed." if pick >= 0 else "Fresh mail today!")
+			GameState.phone_message.emit("New day! The last chart hasn't been confirmed yet." if waiting else "New day. The last chart was not confirmed." if pick >= 0 else "Fresh mail today!")
 		dismiss()
 		if not waiting:
 			pick = -1
