@@ -621,7 +621,7 @@ func _draw_numbers(_record: Dictionary) -> void:
 		key.disabled = it.cert.is_empty()
 		if picked[at] == i:
 			PaperPanel.style(key, PaperTheme.HONEY)
-			key.text = "✓ " + words
+			key.text = "> %s <" % words
 		lists[at].add_child(key)
 		if _first == null and not key.disabled:
 			_first = key
