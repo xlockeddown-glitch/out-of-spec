@@ -2919,8 +2919,9 @@ func _process(delta: float) -> void:
 	var hovered: Clickable = Clickable.hovered
 	var hover_text: String = hovered.hint if is_instance_valid(hovered) else ""
 	_mouse_still_s += delta
-	if get_viewport().get_mouse_position() != _mouse_at:
-		_mouse_at = get_viewport().get_mouse_position()
+	var mouse: Vector2 = Pads.mouse_at(get_viewport(), _mouse_at)
+	if mouse != _mouse_at:
+		_mouse_at = mouse
 		_mouse_still_s = 0.0
 	_hover_left -= delta
 	if hover_text != _hover_said:
