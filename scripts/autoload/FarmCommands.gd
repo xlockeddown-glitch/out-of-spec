@@ -143,6 +143,10 @@ const PANEL_TARGETS: Array[StringName] = [&"complete_job", &"move_decor", &"remo
 ## start_minigame (MinigameHelper.host_allows).
 const SCORED: Array[StringName] = [&"calibrate_at_bench", &"slot_spool_into_relay", &"service_wheels", &"setup_tractor", &"setup_robot", &"calibrate_ride", &"calibrate_digger"]
 
+## Side quest presses. After the usual arguments, a guest's carries the stage in its synced side_state, so a press
+## that was on its way when somebody else moved the quest on is not judged as an answer to the next question.
+const STAGED: Array[StringName] = [&"side_step", &"side_read", &"side_answer", &"side_choose"]
+
 ## Commands with their own checks or arguments before calling the farm.
 const DONE_HERE: Array[StringName] = [&"use_walk_aid", &"remove_structure", &"move_structure", &"plant_crop", &"hydro_plant"]
 
@@ -230,7 +234,7 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 		_waiting = true
 		_waiting_id += 1
 		my_id = _waiting_id
-	var answer: Variant = await remote.call(action, arguments)
+	var answer: Variant = await remote.call(action, with_stage(action, arguments))
 	if presence:
 		_waiting_side.erase(_side_key(action, arguments))
 	elif _waiting_id == my_id:
@@ -248,6 +252,13 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 		return refusal(action, ZonePresence.NO_ANSWER if asks_again(action) or not remote.is_valid() else MAYBE_DONE_TEXT)
 	answered.emit(action, arguments, answer)
 	return answer
+
+
+## `arguments` as they go to the host: a side quest's also name the stage this screen shows.
+func with_stage(action: StringName, arguments: Array) -> Array:
+	if action not in STAGED or arguments.size() != 2:
+		return arguments
+	return arguments + [SideCase.stage_of(_farm(), arguments[0])]
 
 
 ## Work that needs hands or feet gets its player off the mine cart first.
@@ -1000,6 +1011,10 @@ func problem(action: StringName, arguments: Array) -> String:
 	elif (CaveJobs.is_action(action, "start") or action in [&"marble_start", &"knock_start", &"mug_start", &"egg_start", &"core_start", &"frost_start", &"asterisk_start", &"display_start", &"grit_start", &"radio_start", &"rabbit_start", &"tortoise_start", &"dew_start", &"pollen_start", &"bath_start", &"wash_start", &"wobble_start", &"puff_start"]) and given == expected.size() + 1:
 		if typeof(arguments[-1]) != TYPE_INT or arguments[-1] >= 0:
 			return "'%s' has a bad page." % action
+		given -= 1
+	elif action in STAGED and given == expected.size() + 1:
+		if typeof(arguments[-1]) != TYPE_STRING:
+			return "'%s' has a bad stage." % action
 		given -= 1
 	elif action == &"build_block_stack" and given == expected.size() + 1:
 		if typeof(arguments[-1]) != TYPE_STRING:

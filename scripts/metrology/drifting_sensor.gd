@@ -50,6 +50,8 @@ var certificate_k: float = 2.0
 var certified_at: float = 0.0
 ## Starting calibration interval in days (0 = the global initial interval).
 var initial_interval_days: int = 0
+## The day the certificate a new farm starts with runs out (0 = after the starting interval).
+var first_due_day: int = 0
 ## Standards only: 0 = owned from the start; 1+ = bought from Bram (section 1.7).
 var tier: int = 0
 ## Units only: this unit's error per unit of its standard's error, when the two
@@ -202,6 +204,7 @@ static func from_config(p_instrument_id: String, p_max_error: float = INF) -> Dr
 	sensor.certificate_k = DataManager.get_number(CONFIG_TABLE, base + "/certificate_k", 2.0)
 	sensor.certified_at = DataManager.get_number(CONFIG_TABLE, base + "/certified_at", 0.0)
 	sensor.initial_interval_days = int(DataManager.get_number(CONFIG_TABLE, base + "/initial_interval_days", 0.0))
+	sensor.first_due_day = int(DataManager.get_number(CONFIG_TABLE, base + "/first_due_day", 0.0))
 	sensor.due_by_distance = DataManager.get_value(CONFIG_TABLE, base + "/due_by_distance", false) == true
 	sensor.distance_share_days = sensor.initial_interval_days if sensor.initial_interval_days > 0 \
 		else int(DataManager.get_number(CONFIG_TABLE, "calibration_interval/initial_days", 5.0))

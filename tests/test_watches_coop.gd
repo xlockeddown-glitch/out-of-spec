@@ -120,7 +120,7 @@ func test_guest_leaves_after_the_proof() -> String:
 		farm.side_state[ID].merge({"stage": "clear", "found": 127}, true)
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(9, 12)
 		Solo.stand(farm, G.CELLS.noon, G.ID, who)
-		if not net._ask(guest, &"side_read", [ID, 7]).ok:
+		if not net._see([guest]) or not net._ask(guest, &"side_read", [ID, 7]).ok:
 			return "The guest missed the noon line."
 		net._host_sync.send_farm()
 		if not net._both(func() -> bool: return guest.commands.state.side_state[ID].stage == "proved"):

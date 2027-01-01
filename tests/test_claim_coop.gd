@@ -33,6 +33,13 @@ func _both(done: Callable) -> bool:
 	return ok
 
 
+## Sends the farm. True once these guests have the host's side quests, as a player sees the page before pressing.
+func _see(ends: Array) -> bool:
+	var farm: Node = _host_end.commands.state
+	_host_sync.send_farm()
+	return _both(func() -> bool: return ends.all(func(end: Node) -> bool: return end.commands.state.side_state == farm.side_state))
+
+
 func _watch(end: Node) -> Node:
 	var sync: Node = SyncScript.new()
 	var farm: GameStateScript = end.commands.state

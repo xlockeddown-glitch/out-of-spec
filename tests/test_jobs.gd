@@ -579,7 +579,7 @@ func test_every_job_can_be_finished_at_its_band() -> String:
 				var sensor: DriftingSensor = gs.get_sensor(id)
 				# Tier 2 and up wait for more than the band: an OIRM account and a sign-off.
 				if sensor.tier >= int(row["min_tier"]) and sensor.seller != "" and sensor.price_credits > 0 \
-						and (not trusted or sensor.tier <= 1):
+						and (not trusted or sensor.tier <= maxi(int(row["min_tier"]), 1)):
 					gs.tier1_unlocked = true
 					gs._take_standard(id)
 					sensor.cal_due_day = GameClock.get_day_index() + sensor.cal_interval_days
@@ -629,6 +629,10 @@ func test_the_tolerances_suit_the_standards() -> String:
 		var budget: Dictionary = CalUncertainty.budget(unit, lowest, u_op)
 		if not budget["clean"]:
 			problem = "'%s': ±%s against the %s is a TUR of only %.2f:1." % [id, spec["tolerance"], lowest.short_name, budget["tur"]]
+		# A Trusted job that asks for Tier 2 says so because a lower standard is not good enough.
+		for standard: String in gs.job_disciplines()[row["discipline"]]:
+			if int(row["min_tier"]) == 2 and gs.get_sensor(standard).tier < 2 and CalUncertainty.budget(unit, gs.get_sensor(standard), u_op)["clean"]:
+				problem = "'%s' asks for Tier 2, and the %s could do it." % [id, gs.get_sensor(standard).short_name]
 		var span: Array = spec["range"]
 		if float(span[0]) >= float(span[1]) or unit.mpe >= (float(span[1]) - float(span[0])) / 4.0 or str(spec["why"]) == "":
 			problem = "'%s' needs a range wider than its tolerance, and a reason." % id

@@ -120,7 +120,7 @@ func _race(farm: Node, guest: Node, pair: Array) -> String:
 		var why: String = _late(farm, false)
 		if why != "": return why
 		if not farm.side_answer(ID, 391.0).ok: return "No retry."
-	if not net._ask(guest, &"side_step", [ID, "talk"]).ok or not _free(farm, guest, TALK): return "Handover."
+	if not net._see([guest]) or not net._ask(guest, &"side_step", [ID, "talk"]).ok or not net._see([guest]) or not _free(farm, guest, TALK): return "Handover."
 	if farm.lab_xp != before[4] + 80 or farm.credits != before[3] or farm.quest_points[who][ID] != 1: return "Double payment."
 	return _late(farm, true)
 

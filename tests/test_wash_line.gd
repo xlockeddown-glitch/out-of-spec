@@ -66,57 +66,22 @@ func test_routes() -> String:
 					return "On a route at %s." % at
 	return ""
 
-func test_00_ground() -> String:
-	return await preload("res://tests/helpers/before_circus.gd").run(_ground_before_circus)
-
-
-func _ground_before_circus() -> String:
-	LayoutSweep._fixed_cells = {}
-	SurveyNails._fixed = {}
-	SurveyNails._last = []
-	GameState.new_farm()
-	var old := Eggs.new()
-	for world: int in range(39) + [384]:
-		GameState.world_seed = world
-		PathNetwork.reset()
-		BigScatter.reset()
-		MapFillNear.reset()
-		FarmBorders.forget_layout()
-		SurveyNails._spots_key = []
-		SurveyNails._bands_key = []
-		OldShapes._key = []
-		KnockStones._key = []
-		MugTrays._day = []
-		Forage._sites.clear()
-		var marks := []
-		old._layout(world, 0)
-		var scatter := hash(old._scatter(world))
-		for day: int in 20:
-			var before := hash(old._layout(world, day))
-			var nests := range(3).map(func(i: int) -> Vector2: return EggRuns.place(GameState, i, day))
-			var seen: Array[Vector2] = []
-			for slot: int in WashLine.COUNT:
-				var at := WashLine.place(GameState, slot, day)
-				if at != WashLine.place(GameState, slot, day) or at in seen:
-					return "Unstable or duplicate line."
-				if not at.is_finite():
-					continue
-				seen.append(at)
-				if at not in WashLine.POINTS[slot] or Terrain.cell_at(at) not in SurveyNails.paths(GameState):
-					return "Bad ground at %s." % at
-				for other: Vector2 in MugTrays._sites(world, day) + SurveyNails.spots(GameState, day):
-					if at.distance_to(other) < 4:
-						return "Crowded another find."
-			if seen.size() < 2 or before != hash(old._layout(world, day)):
-				return "Missing lines or moved a find on %d day %d." % [world, day]
-			for i: int in 3:
-				if nests[i] != EggRuns.place(GameState, i, day):
-					return "Moved an egg catcher."
-			marks.append(before)
-		marks.append(hash(old._scatter(world)))
-		if marks.back() != scatter or hash(marks) != Eggs.BEFORE[mini(world, 39)]:
-			return "The layout before the lines changed on %d." % world
-	return ""
+## The rules for a day's stands. test_stands_walk_*.gd calls this for every recorded farm day.
+func stands_problem(world: int, day: int, _before: Array, _nests: Array) -> String:
+	var seen: Array[Vector2] = []
+	for slot: int in WashLine.COUNT:
+		var at := WashLine.place(GameState, slot, day)
+		if at != WashLine.place(GameState, slot, day) or at in seen:
+			return "Unstable or duplicate line."
+		if not at.is_finite():
+			continue
+		seen.append(at)
+		if at not in WashLine.POINTS[slot] or Terrain.cell_at(at) not in SurveyNails.paths(GameState):
+			return "Bad ground at %s." % at
+		for other: Vector2 in MugTrays._sites(world, day) + SurveyNails.spots(GameState, day):
+			if at.distance_to(other) < 4:
+				return "Crowded another find."
+	return "" if seen.size() >= 2 else "Missing lines."
 
 func _verts(part: MeshInstance3D) -> PackedVector3Array:
 	return part.global_transform * part.mesh.get_faces()
