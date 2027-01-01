@@ -1064,6 +1064,70 @@
       "about": "Shows what you have built"
     },
     {
+      "id": "decor_brick_lamp",
+      "name": "Brick lamp",
+      "kind": "light",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "craft",
+      "price": 0,
+      "theme": "home",
+      "tier": 1
+    },
+    {
+      "id": "decor_brick_planter",
+      "name": "Brick planter",
+      "kind": "plant",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "craft",
+      "price": 0,
+      "theme": "home",
+      "tier": 1
+    },
+    {
+      "id": "decor_brick_bench",
+      "name": "Brick bench",
+      "kind": "furniture",
+      "size": [
+        2,
+        1
+      ],
+      "surface": "floor",
+      "slots": 2,
+      "min_decorating_level": 1,
+      "source": "craft",
+      "price": 0,
+      "theme": "home",
+      "tier": 1
+    },
+    {
+      "id": "decor_brick_tower",
+      "name": "Small brick tower",
+      "kind": "keepsake",
+      "size": [
+        1,
+        1
+      ],
+      "surface": "floor",
+      "slots": 1,
+      "min_decorating_level": 1,
+      "source": "craft",
+      "price": 0,
+      "theme": "home",
+      "tier": 1
+    },
+    {
       "id": "decor_dear_piano",
       "name": "Grand piano",
       "kind": "furniture",
