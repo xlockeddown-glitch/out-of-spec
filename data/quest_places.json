@@ -246,7 +246,8 @@
     "mind_the_net": {"asked": "circus_tank_door", "dropped": "circus_tank_door", "safe": "circus_tank_door", "seen": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "ten_swings": {"asked": "circus_tank_door", "ones": "circus_tank_door", "ten": "circus_tank_door", "divide": "circus_tank_door", "why": "circus_tank_door", "heavy": "circus_tank_door", "both": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
     "stand_up": {"asked": "circus_tank_door", "why": "circus_tank_door", "rope": "circus_tank_door", "rule": "circus_tank_door", "dream": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"},
-    "gus_learns_to_wait": {"asked": "circus_tank_door", "why": "circus_tank_door", "choose": "circus_tank_door", "ready": "circus_tank_door", "caught": "circus_tank_door", "done": "circus_tank_door"}
+    "gus_learns_to_wait": {"asked": "circus_tank_door", "why": "circus_tank_door", "choose": "circus_tank_door", "ready": "circus_tank_door", "caught": "circus_tank_door", "done": "circus_tank_door"},
+    "fifteen_swings": {"asked": "circus_tank_door", "cut": "circus_tank_door", "swing": "circus_tank_door", "all": "circus_tank_door", "why": "circus_tank_door", "told": "circus_tank_door", "done": "circus_tank_door"}
   },
   "rover_far_m": 40.0,
   "finds": {
