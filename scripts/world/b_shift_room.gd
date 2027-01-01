@@ -35,6 +35,7 @@ var _ruler: MeshInstance3D
 var _card: MeshInstance3D
 var _lock: MeshInstance3D
 var _hands: Array[Node3D] = []
+var _bird_pipe := BirdPipe.new()
 const PARTY: Dictionary[String, Vector3] = {"aggie": Vector3(4.0, 0, 2.8), "wendell": Vector3(8.12, 0, 0.45), "juniper": Vector3(6.35, 0, 1.25)}
 
 class Invitation extends SideCardUI:
@@ -89,6 +90,8 @@ func build(scene: WalkAreaScene) -> void:
 		_person(who)
 	for key: String in BShift.CELLS:
 		_stations[key] = scene._click(_spot(key), "", _visit.bind(key), "b_shift:" + key)
+	add_child(_bird_pipe)
+	_bird_pipe.build(scene)
 	GameState.phone_message.connect(func(line: String) -> void: _phone.append(line))
 	GameState.quests_changed.connect(_refresh)
 	GameState.side_changed.connect(_refresh)
@@ -114,6 +117,8 @@ func _visit(key: String) -> void:
 		page.describe = BirthdayQuest.card.bind(key)
 		_scene.add_child(page)
 	elif key == "wendell" and (FrostlineClockQuest.open_home(_scene) or RulerQuest.open(_scene)):
+		return
+	elif key == "juniper" and BirdWallQuest.open(_scene, "juniper"):
 		return
 	else:
 		SticksUI.open_for(_scene, key)
@@ -147,8 +152,14 @@ func _refresh() -> void:
 		var at: Vector3 = PARTY[who] if stage == "party" and BirthdayQuest.is_below(GameState, who) else _spot(who)
 		if who == "wendell" and stage == "told":
 			at = _spot("book") + Vector3(1.12, 0, -0.38)
+		if who == "wendell" and _bird_pipe.wendell_helps():
+			at = BirdPipe.HELPER_AT
 		_people[who].position = at
 		_stations[who].position = at + Vector3.UP
+	# He can't talk about the clock or the ruler with both hands on the switch.
+	_stations.wendell.enabled = not _bird_pipe.wendell_helps()
+	_stations.wendell.collision_layer = 8 if _stations.wendell.enabled else 0
+	_bird_pipe.refresh()
 	for key: String in _stations:
 		var note: bool = key in _people and not _people[key].visible
 		_stations[key].hint = "[%s] %s" % [Controls.prompt(&"interact"), BridgeCase.line("verb_note") if note else SticksCase.line("stations/" + key)]

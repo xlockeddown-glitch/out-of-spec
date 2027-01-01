@@ -2870,6 +2870,16 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Juniper drew a bird by the new mark. Thank you for checking my figures."}
     },
     {
+      "id": "bird_in_the_wall", "kind": "story", "giver": "juniper", "title": "Juniper's Bird in the Wall", "scope": "farm", "side": true, "queue": true, "gates": {"quest_done": "wendells_ruler"}, "offer": {"when": "state_is", "state": "sticks_stage", "is": ["knocked", "met", "greeted"]}, "offer_line": "There's something chirping inside our big pipe. Could you come down to B Shift and help me find it?",
+      "steps": [
+        {"id": "asked", "text": "Ask Juniper in B Shift about the bird in the pipe.", "check": "side_stage", "quest": "bird_in_the_wall", "is": ["asked", "fan", "found", "kept"]},
+        {"id": "fan", "text": "Listen at all five numbers on B Shift's big pipe. Open the little door at the loudest.", "check": "side_stage", "quest": "bird_in_the_wall", "is": ["fan", "found", "kept"]},
+        {"id": "found", "text": "In B Shift, have someone hold the fan switch. Listen again to find the bird's number.", "check": "side_stage", "quest": "bird_in_the_wall", "is": ["found", "kept"]},
+        {"id": "kept", "text": "Tell Juniper in B Shift what you found and help her name it.", "check": "side_stage", "quest": "bird_in_the_wall", "is": ["kept"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I said good night to it, and it chirped back. Aggie says that was just the next drop."}
+    },
+    {
       "id": "twenty_bricks", "kind": "story", "giver": "lintel", "title": "Twenty Bricks", "scope": "farm",
       "side": true, "queue": false,
       "offer": {"when": "flag", "flag": "started_brick_tower"},
