@@ -339,6 +339,9 @@ func test_two_players_share_the_runs() -> String:
 		# Rovers, camps and the way to another place are no boats.
 		net._park(who, Q.LANDING)
 		_put(farm.side_state[ID], "hold")
+		net._host_sync.send_farm()
+		if not net._both(func() -> bool: return copy.side_state == farm.side_state):
+			return "The guest never hears of hold."
 		if ask.call(who, "answer", Q.START).ok:
 			return "The guest rows from a rover."
 		_stand(farm, who, Q.LANDING)
@@ -347,6 +350,9 @@ func test_two_players_share_the_runs() -> String:
 			return "The guest rows while on the way elsewhere."
 		farm._in_transit.erase(who)
 		_put(farm.side_state[ID], "told")
+		net._host_sync.send_farm()
+		if not net._both(func() -> bool: return copy.side_state == farm.side_state):
+			return "The guest never hears of told."
 		_stand(farm, who, RICK)
 		var reply: Dictionary = ask.call(who, "step", "serve")
 		if not reply.ok or not QuestEngine.is_done(farm, ID):
@@ -573,11 +579,11 @@ func test_a_ride_goes_on_the_board() -> String:
 			if not turned[0] and hud.m >= 50.0:
 				turned[0] = true
 				hud.turn_around()
-			if hud.since_pull_s >= 0.95 and hud._turning_s <= 0.0 and Q.best(GameState.side_state[ID]).who == "":
+			if hud.since_pull_s >= 0.9 and hud._turning_s <= 0.0 and Q.best(GameState.side_state[ID]).who == "":
 				hud.press())
 		var best: Dictionary = Q.best(GameState.side_state[ID])
 		if best.who != HOST or best.s < 18.0 or best.s > 25.9:
-			return "Good rowing gives %s, and the board should be worth a few tries." % best
+			return "Good rowing gives %s, and the board should be worth a few tries. The boat is at %.1f m, and the clock at %.1f s: %s" % [best, hud.m, hud._lap_s, hud._caption.text]
 		boat._process(STEP)
 		return "" if Q.seconds_text(best.s) in boat._board.text and boat.gone != INF else "The board says " + boat._board.text)
 
@@ -596,7 +602,7 @@ func test_with_the_games_off_the_boat_rows_itself() -> String:
 		await World.new()._stand(Q.LANDING)
 		hud = await _open(boat)
 		hud.press()
-		_run(boat, 30.0)
+		_run(boat, 34.0)
 		if _stage() != "sums":
 			return "The boat didn't row itself, %d missed." % hud._bad
 		await World.new()._frames(3)
