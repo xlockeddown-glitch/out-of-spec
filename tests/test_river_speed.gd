@@ -535,6 +535,9 @@ func _handed_back(scene: Node, boat: RiverBoat, when: String) -> String:
 	var row: Dictionary = GameState.side_state[ID]
 	if row.wait_until != 0.0 or boat.under_way_s(row) != INF:
 		return when + ": friends still hear that the boat is out."
+	# The player is shown again on a physics tick, and three quick drawn frames can pass without one.
+	for _tick: int in 2:
+		await World.new()._tree().physics_frame
 	return "" if scene._walkers._own.model.visible else when + ": the player can't be seen."
 
 
