@@ -608,10 +608,15 @@ func _deliver(dest: String) -> void:
 
 # --- Keys and pad -----------------------------------------------------------------
 
+var _stick_push := Controls.Stick.new()
+
+
 func _input(event: InputEvent) -> void:
 	if not Controls.panel_input(event):
 		return
 	get_viewport().set_input_as_handled()
+	if _stick_push.repeat(event):
+		return
 	if _closing:
 		return
 	if event.is_action_pressed(&"ui_cancel"):
