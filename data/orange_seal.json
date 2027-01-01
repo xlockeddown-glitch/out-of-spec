@@ -1,6 +1,6 @@
 {
   "_note": "The Orange Seal, slice 436. The lines were finished in slice 682. A wax seal on the first silk crate is evidence that nobody opened it, not proof that the silk inside is in tolerance: the certificate says that. The wax is never fuel, and no line may say or hint so. The seal costs nothing and pays nothing.",
-  "told": "BRAM: I still have a jar of your wax here, Doc. Clear if your drum was clear, cloudy if it was not, and good either way. If that silk crate is going up, Lin says it can wear a wax seal. Seal the crate at the pad terminal before the launch. She says it is optional. She says it twice, which is how I know it is not.",
+  "told": "BRAM: I still have a jar of your wax here, Doc. Clear if your drum was clear, cloudy if it was not, and good either way. If that silk crate is going up, Lin says you can put a wax seal on it. Seal the crate at the pad terminal before the launch. She says it's optional. She said that twice, so I think she'd like you to do it.",
   "ui_button": "Seal the crate",
   "ui_title": "Seal the first silk crate",
   "ui_wax": "Which jar goes on the crate?",
@@ -14,7 +14,7 @@
   "only_clear": "Only clear wax is in the jar.",
   "only_cloudy": "Only cloudy wax is in the jar.",
   "wrong": "LIN: Oh, nearly. A whole seal tells you nobody opened the crate. It cannot see inside. Which paper says whether the silk is in tolerance? Have another go.",
-  "sealed_clear": "LIN: Pressed and set. Whole means unopened. If anyone checks later, the seal is evidence of that. For the silk itself, there is the certificate.",
+  "sealed_clear": "LIN: Pressed and set. If anyone checks later, a whole seal is evidence that nobody opened the crate. For the silk itself, there is the certificate.",
   "sealed_cloudy": "LIN: Pressed and set. It is a little cloudy, but the wax only has to show the crate stayed shut. The certificate is the proof about the silk.",
   "keepsake": " The crate wears an orange seal of %s wax, pressed with the lab's own mark.",
   "need_silk": "There is no silk crate to seal yet. It comes with the first Larder harvest.",
@@ -22,5 +22,5 @@
   "need_wax": "There is no wax to seal with yet. Sell Bram a marmalade drum first.",
   "already": "The crate is already sealed.",
   "bad_wax": "That jar is not on the shelf.",
-  "bad_label": "That label is not in the box."
+  "bad_label": "That isn't one of the labels."
 }

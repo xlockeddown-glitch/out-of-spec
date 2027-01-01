@@ -3,49 +3,49 @@
     {
       "id": "arrival",
       "title": "Every Sticker Counts",
-      "line": "Two standards, one spider, five years. The spider came in a takeout box.",
+      "line": "You have two standards, one spider and five years. The spider came in a takeout box.",
       "hint": ""
     },
     {
       "id": "trusted",
       "title": "Trust, but Verify",
-      "line": "The robot says it is right. That is a good start. Now ask it how it knows.",
-      "hint": "OIRM has to like you first."
+      "line": "The robot says it is right. Before you trust it, ask how it knows.",
+      "hint": "Reach the Trusted band with OIRM."
     },
     {
       "id": "approx",
       "title": "Approximately Fine",
-      "line": "Everything in the colony has a green sticker. Nothing in the colony agrees.",
-      "hint": "Somebody will ring the radio in the dome. Do pick up."
+      "line": "Everything in the colony has a green sticker, and no two readings agree.",
+      "hint": "Somebody will call on the radio in the dome. Please pick up."
     },
     {
       "id": "silk",
       "title": "The Silk Standard",
-      "line": "Every chain has to end somewhere. This one ends in your conservatory.",
-      "hint": "Four inspectors, two mornings."
+      "line": "Every calibration chain has to end somewhere. This one ends at the silk in your conservatory.",
+      "hint": "Pass the master audit. Four inspectors come, over two mornings."
     },
     {
       "id": "bearer",
       "title": "True to the Line",
-      "line": "Some chains are steel and some are paper. Yours has eight legs and a ribbon.",
-      "hint": "It runs in the family. Write the family down."
+      "line": "Your spider's family is written down all the way back, like a calibration record. This one has eight legs and a ribbon.",
+      "hint": "Breed spiders for three generations, and measure the whole family."
     },
     {
       "id": "breeder",
       "title": "Every One With Its Card",
-      "line": "You signed for all of them: fed, matched and never crossed. Taddy has read it out loud, in a whisper.",
-      "hint": "Somebody at Burrow End would like a second name on the board."
+      "line": "You signed for all of them: fed, matched and never crossed. Taddy read the list out loud, in a whisper.",
+      "hint": "Help out at Burrow End until there is an agreement to sign."
     },
     {
       "id": "wild",
       "title": "No Further Stickers",
-      "line": "No further stickers are required or possible. You put your feet up. So did they.",
+      "line": "Your dome has a sign that says no further stickers are required. You put your feet up, and so did the spiders.",
       "hint": "BNH has a sign for your dome. You don't have to hang it."
     },
     {
       "id": "export",
       "title": "Sealed by Lin",
-      "line": "First cargo off Mars: certified silk, some turnips, and one botanist who did not scream.",
+      "line": "Mars sends out its first cargo: certified silk, some turnips, and one botanist who did not scream.",
       "hint": "It leaves from your own landing pad."
     }
   ]
