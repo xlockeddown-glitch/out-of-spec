@@ -2744,7 +2744,7 @@
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["speed", "thick", "why", "mapped"]},
         {"id": "thick", "text": "Work out how thick the ice is at Pim's flag.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["thick", "why", "mapped"]},
-        {"id": "why", "text": "Tell Pim why he got twice the thickness, by radio at his flag or at the Quills' ship.",
+        {"id": "why", "text": "Tap by Pim's blue bucket at Frostline Base, then tell him why he got twice as much.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["why", "mapped"]},
         {"id": "mapped", "text": "Choose what Pim draws below the ice, by radio at his flag or at the Quills' ship.",
           "check": "side_stage", "quest": "how_thick_is_the_ice", "is": ["mapped"]}

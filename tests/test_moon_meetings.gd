@@ -439,7 +439,7 @@ func test_their_keys_stay_clear_of_everybody_elses() -> String:
 					continue
 				others += 1
 				# Side quests at a base are read from as far away as a hub's own things.
-				var far: bool = other in [hub.get("lamp_click"), hub.get("ice_click"), hub.get("clock_click"), hub.get("pea_click")]
+				var far: bool = other in [hub.get("lamp_click"), hub.get("ice_click"), hub.get("bucket_click"), hub.get("clock_click"), hub.get("pea_click")]
 				var least: float = PhobosHub.REACH_M if far else animal.near_m
 				for click: Clickable in own:
 					var off := click.global_position - other.global_position

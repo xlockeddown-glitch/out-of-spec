@@ -29,8 +29,7 @@ func _solo(body: Callable) -> String:
 		farm.free()
 		return out if out is String else "Run stopped early.")
 
-func _stand(farm: Node, who: String) -> void:
-	var at := Q.flag()
+func _stand(farm: Node, who: String, at := Q.flag()) -> void:
 	farm.player_places[who] = [Q.ZONE, 0]
 	farm._walkers().out.erase(who)
 	farm._walkers().on_moon[who] = {"moon": Q.ZONE, "pose": [at.x, 0.0, at.z, 0.0, 0.0]}
@@ -43,6 +42,13 @@ func _read(farm: Node) -> bool:
 		if not farm.side_read(ID, i).ok or farm.side_state[ID].found != (2 << i) - 1:
 			return false
 	return farm.side_state[ID].stage == "tapped"
+
+## Packs snow around the pickup by the bucket, taps there and comes back to the flag.
+func _second(farm: Node) -> bool:
+	_stand(farm, HOST, Q.bucket())
+	var ok: bool = farm.side_read(ID, Q.PACKED).ok and farm.side_read(ID, Q.SPOT).ok
+	_stand(farm, HOST)
+	return ok
 
 func test_gates() -> String:
 	return _solo(func(farm: Node) -> String:
@@ -69,7 +75,7 @@ func test_ends_and_limits() -> String:
 		var why := _solo(func(farm: Node) -> String:
 			var pick: String = ["ice", "fish", "robot"][i]
 			var before := [farm.lab_xp, farm.credits, farm.quest_point_total(HOST), GameClock.elapsed_days]
-			if not _read(farm) or not farm.side_answer(ID, 3750 + 50 * i).ok or not farm.side_answer(ID, [18.7, 19, 19.3][i]).ok \
+			if not _read(farm) or not farm.side_answer(ID, 3750 + 50 * i).ok or not farm.side_answer(ID, [18.7, 19, 19.3][i]).ok or not _second(farm) \
 					or not farm.side_answer(ID, Q.BOTH).ok:
 				return "Stopped before " + pick
 			var result: Dictionary = farm.side_choose(ID, pick)
@@ -88,6 +94,8 @@ func test_each_wrong_answer() -> String:
 			return "No readings."
 		for question: Array in [[3800, {1900.0: "one_way", 3749.0: "divide", 3851.0: "divide"}],
 				[19, {38.0: "whole", 18.69: "halve", 19.31: "halve"}], [Q.BOTH, {Q.SLOW: "same", Q.TWO: "once"}]]:
+			if question[0] == Q.BOTH and not _second(farm):
+				return "No second spot."
 			for value: float in question[1]:
 				var time := GameClock.elapsed_days
 				var hint := Q.line(question[1][value])
@@ -147,9 +155,9 @@ func test_guest_to_last_choice() -> String:
 		net._walk(who, SecondCase.spot("pim"))
 		for task: Array in [[&"side_step", "talk", "asked"], [&"side_read", 0, "asked"], [&"side_read", 1, "asked"],
 				[&"side_read", 2, "tapped"], [&"side_answer", 3800.0, "speed"], [&"side_answer", 19.0, "thick"],
-				[&"side_answer", Q.BOTH, "why"], [&"side_choose", "robot", "mapped"]]:
+				[&"side_read", Q.PACKED, "thick"], [&"side_read", Q.SPOT, "thick"], [&"side_answer", Q.BOTH, "why"], [&"side_choose", "robot", "mapped"]]:
 			if task[0] != &"side_step":
-				_stand(farm, who)
+				_stand(farm, who, Q.bucket() if task[2] == "thick" and task[0] == &"side_read" else Q.flag())
 			var place: Array = farm.player_places.get(who, [ZonePresence.FARM, 0])
 			var before: Dictionary = farm.side_state[ID].duplicate()
 			for away: String in ["wrong", "travel", "camp"]:
@@ -267,7 +275,7 @@ func _check_walk(hub: MoonHub) -> String:
 	var spots := hub._spots().values() + [Camp.position(Q.ZONE), MoonHub.SHELTER_AT, SuitPatches.AT, FrostlineClock.AT, GlowQuest.AT]
 	for click: Clickable in hub.find_children("*", "Clickable", true, false):
 		# A bubble is somewhere else every day; test_ice_bubbles.gd keeps it out of this one's own reach.
-		if click != hub.ice_click and not click.name.begins_with("LumpClick"):
+		if click not in [hub.ice_click, hub.bucket_click] and not click.name.begins_with("LumpClick"):
 			spots.append(hub.to_local(click.global_position))
 	for goal: Vector3 in spots:
 		goal.y = 0
@@ -296,6 +304,23 @@ func _check_walk(hub: MoonHub) -> String:
 	hub.ice_click.activate()
 	if hub._hint.text != Q.line("near"):
 		return "The flag answered from too far away: " + hub._hint.text
+	# The bucket has its own prompt. It only opens the quest once Pim has asked for a second spot.
+	for stage: String in ["", "tapped", "thick"]:
+		row.stage = stage
+		for near: bool in [false, true]:
+			hub.walker.position = Q.bucket() + Vector3(0 if near else 2.5, 0, 0)
+			if (hub._nearby_pick() == hub.bucket_click) != near:
+				return "The bucket's prompt is wrong in stage '%s'." % stage
+			hub.bucket_click.activate()
+			var card := hub.get_child(-1) as SideCardUI
+			if (card != null) != (near and stage == "thick"):
+				return "The bucket opened a page in stage '%s', near: %s." % [stage, near]
+			if card != null:
+				if card.find_children("*", "HandWork", true, false).is_empty() and card._actions.get_child_count() == 0:
+					return "There is nothing to do by the bucket."
+				card.free()
+			elif hub._hint.text != Q.line("bucket" if near else "go"):
+				return "The bucket said: " + hub._hint.text
 	hub.walker.position = at
 	row.stage = "asked"
 	hub.ice_click.activate()
@@ -332,12 +357,13 @@ func _page_at(size: Vector2i) -> String:
 	var keys := preload("res://tests/test_frostline_clock.gd").new()
 	var short: float = Q.tune().hole_ms / Q.tune().flag_ms
 	var why := ""
-	# Stage, readings taken, at the flag, and how far apart the two bumps are drawn (0 = not drawn).
+	# Stage, readings taken, at the flag, how far apart the two bumps are drawn (0 = not drawn), and by the bucket.
 	for shot: Array in [["", 0, false, 0.0], ["asked", 0, false, 0.0], ["asked", 0, true, 0.0], ["asked", 1, true, 0.0],
-			["asked", 3, true, short], ["tapped", 7, true, short], ["speed", 7, true, 1.0], ["thick", 7, true, 0.0],
+			["asked", 3, true, short], ["tapped", 7, true, short], ["speed", 7, true, 1.0], ["thick", 7, true, 0.0], ["thick", 7, false, 0.0], ["thick", 7, true, 0.0, true], ["thick", 39, true, 0.0, true],
+			["thick", 71, true, 0.0, true], ["thick", 127, true, 0.0, true], ["thick", 31, true, 0.0],
 			["why", 7, true, 0.0], ["mapped", 7, true, 0.0]]:
 		GameState.side_state[ID].merge({"stage": shot[0], "found": shot[1], "pick": "ice" if shot[0] == "mapped" else ""}, true)
-		Q.open(root, shot[2])
+		Q.open(root, shot[2], shot.size() > 4)
 		var page := keys._page(root) as Q.Page
 		var fit := "no page"
 		if page != null:
@@ -368,6 +394,8 @@ func test_pim_hears_both_answers_at_the_ship() -> String:
 			_stand(farm, HOST)
 			if not farm.side_answer(ID, answer).ok:
 				return "Could not work out %s." % answer
+		if not _second(farm):
+			return "Could not tap by the bucket."
 		_home(farm, ship + Vector3(9.0, 0.0, 9.0))
 		if farm.side_answer(ID, Q.BOTH).ok:
 			return "Told Pim from too far away."
@@ -381,3 +409,100 @@ func _home(farm: Node, at: Vector3) -> void:
 	farm.player_places[HOST] = [ZonePresence.FARM, 0]
 	farm._walkers().on_moon.erase(HOST)
 	farm._walkers().stand(HOST, at)
+
+
+## Somebody was in the middle of the quest before Pim had a second spot. Each row can still be finished.
+func test_a_save_from_before_the_bucket_can_be_finished() -> String:
+	for old: Array in [["asked", 0], ["asked", 1], ["asked", 3], ["tapped", 7], ["tapped", 15], ["speed", 7], ["speed", 15],
+			["thick", 7], ["thick", 15], ["why", 7]]:
+		var why := _solo(func(farm: Node) -> String:
+			farm.side_state[ID].merge({"stage": old[0], "found": old[1], "value": 1900.0 if old[1] == 15 else 0.0, "by": HOST}, true)
+			var copy := Offers.new()._farm()
+			copy.walkers_node = Walkers.new()
+			var out: String = copy.farm_from_dict(Offers.new()._saved(farm))
+			if out == "":
+				_stand(copy, HOST)
+				var row: Dictionary = copy.side_state[ID]
+				for i: int in 3:
+					if row.stage == "asked" and not copy.side_state[ID].found & 1 << i:
+						copy.side_read(ID, i)
+				for right: float in [Q.speed(), Q.thickness()]:
+					if copy.side_state[ID].stage in ["tapped", "speed"]:
+						copy.side_answer(ID, right)
+				if copy.side_state[ID].stage == "thick" and not (_second(copy) and copy.side_answer(ID, Q.BOTH).ok):
+					out = "Stuck by the bucket."
+				elif not copy.side_choose(ID, "fish").ok or not QuestEngine.is_done(copy, ID):
+					out = "Stuck at %s." % copy.side_state[ID].stage
+			copy.walkers_node.free()
+			copy.free()
+			return out)
+		if why != "":
+			return "%s: %s" % [old, why]
+	return ""
+
+func test_pim_waits_for_the_second_spot() -> String:
+	return _solo(func(farm: Node) -> String:
+		if not _read(farm) or not farm.side_answer(ID, Q.speed()).ok:
+			return "No speed."
+		var told: Dictionary = farm.side_answer(ID, Q.thickness())
+		if told.line != Q.line("try") or "twice" in told.line:
+			return "Pim said: " + told.line
+		if farm.side_answer(ID, Q.BOTH).ok or farm.side_read(ID, Q.PACKED).line != Q.line("go"):
+			return "Answered without the second spot."
+		_stand(farm, HOST, Q.bucket())
+		if farm.side_read(ID, Q.SPOT).ok or farm.side_read(ID, 1).ok or farm.side_answer(ID, Q.BOTH).ok:
+			return "Tapped with the pickup lying down."
+		var alone := Q.card(farm.side_state[ID], true, true)
+		if alone.choices.keys() != [Q.PACKED] or alone.has("bench"):
+			return "Alone, the page does not offer to pack snow: %s" % [alone]
+		if not farm.side_read(ID, Q.PACKED).ok or not farm.side_read(ID, Q.SPOT).ok:
+			return "Could not tap alone."
+		var card := Q.card(farm.side_state[ID], true, true)
+		if not card.lines[0].contains("28.5 m") or not card.lines[1].contains("57 m"):
+			return "The card says: %s" % [card.lines]
+		return "" if farm.side_answer(ID, Q.BOTH).ok else "Pim does not listen by the bucket.")
+
+## One holds the pickup, the other taps. Nobody does both, and whoever is left alone can pack snow around it.
+func test_a_friend_taps_while_the_other_holds() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		GameClock.elapsed_days = 5.0
+		Offers._before_ice_echo(farm)
+		farm.side_quests()
+		var who: String = net._id(guest)
+		farm.side_state[ID].merge({"stage": "thick", "found": Q.READINGS, "by": HOST}, true)
+		_stand(farm, HOST, Q.bucket())
+		_stand(farm, who, Q.bucket())
+		net._host_sync.send_farm()
+		var copy: Node = guest.commands.state
+		net._both(func() -> bool: return copy.side_state[ID] == farm.side_state[ID])
+		var first := Q.card(farm.side_state[ID], true, true)
+		if first.get("bench", {}).get("read") != Q.HELD or not first.choices.is_empty():
+			return "With two players the page does not ask for a hand on the pickup."
+		var hold: Variant = net._ask(guest, &"side_read", [ID, Q.HELD])
+		var tap: Variant = net._ask(guest, &"side_read", [ID, Q.SPOT])
+		if not hold is Dictionary or not hold.ok or not tap is Dictionary or tap.ok:
+			return "The guest holds: %s, and taps: %s" % [hold, tap]
+		net._host_sync.send_farm()
+		if not net._both(func() -> bool: return copy.side_state[ID] == farm.side_state[ID]):
+			return "The guest does not see who holds the pickup."
+		var me: String = GameState.local_player_id
+		var row: Dictionary = farm.side_state[ID].duplicate()
+		var card := Q.card(row, true, true)
+		if card.lines != [Q.line("held")] or card.bench.read != Q.SPOT:
+			return "The friend's page says %s." % [card.lines]
+		card = Q.card(row.merged({"by": me}, true), true, true)
+		if card.lines != [Q.line("holding")] or card.has("bench") or card.choices.keys() != [Q.PACKED]:
+			return "The holder's page says %s." % [card.lines]
+		return "" if farm.side_read(ID, Q.SPOT).ok and farm.side_state[ID].by == HOST else "The friend could not tap.")
+
+## The player presses when the echo is back. Pressing with the tap itself does not count, and waiting too long does.
+func test_the_echo_is_timed_by_hand() -> String:
+	for found: int in [1, 3]:
+		var job: Dictionary = Q.card(SideCase.EMPTY.merged({"stage": "asked", "found": found}, true), true).bench
+		var ms: float = Q.tune().hole_ms if found == 1 else Q.tune().flag_ms
+		if job.kind != "run" or job.from != ms or job.read != (1 if found == 1 else 2) or job.top <= ms:
+			return "The echo after %s comes at %s." % [found, job.from]
+		var seconds: float = ms / (job.rate * job.top)
+		if seconds < 0.4 or seconds > 6.0:
+			return "The echo takes %.1f s." % seconds
+	return ""

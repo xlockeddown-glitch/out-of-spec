@@ -20,6 +20,7 @@ var shelter_click: Clickable
 var clock_click: Clickable
 var lamp_click: Clickable
 var ice_click: Clickable
+var bucket_click: Clickable
 var pea_click: Clickable
 var _hatch_timed_out: bool = false
 
@@ -94,6 +95,17 @@ func _dress_own_props() -> void:
 			_toast(IceEchoQuest.line("idle_ask" if IceEchoQuest.can_ask(GameState) else "idle"))
 		else:
 			IceEchoQuest.open(self, true))
+	add_child(map.bucket())
+	add_child(_label("PIM'S BUCKET", IceEchoQuest.bucket() + Vector3.UP * 2.6))
+	bucket_click = _clickable(Clickable.new(), IceEchoQuest.bucket() + Vector3.UP * 0.7, Vector3(3, 1.8, 2.2), check, check, _near_bucket)
+	bucket_click.rotation = map.rotation
+	bucket_click.clicked.connect(func() -> void:
+		if not _near_bucket():
+			_toast(IceEchoQuest.line("go"))
+		elif GameState.side_state[IceEchoQuest.ID].stage in IceEchoQuest.TALKS:
+			IceEchoQuest.open(self, true, true)
+		else:
+			_toast(IceEchoQuest.line("bucket")))
 	add_child(preload("res://scripts/world/pea_lamp.gd").new())
 	var stand := PeaLampQuest.stop()
 	add_child(_label("PLANT LAMPS", stand + Vector3.UP * 3.85))
@@ -130,6 +142,7 @@ func _standing() -> Array[Vector3]:
 	for i: int in 4: # the lamps in their row
 		keep.call(GlowQuest.AT + Vector3(1.18 + 1.25 * i, 0, -0.6 - 0.8 * i), 2.4)
 	keep.call(IceEchoQuest.flag(), float(IceEchoQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
+	keep.call(IceEchoQuest.bucket(), float(IceEchoQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
 	keep.call(PeaLampQuest.stop(), float(PeaLampQuest.tune().reach_m) + DriftField.REACH_M + 0.2)
 	for spot: Vector2 in FarTalks.cells(_moon()): # somebody may stand there to talk (slice 1081)
 		keep.call(Vector3(spot.x, 0, spot.y), WalkArea.REACH_M + DriftField.REACH_M + 0.1)
@@ -142,8 +155,11 @@ func free_ground() -> Callable:
 	return func(at: Vector2) -> bool: return clear.call(at) and ZoneTrailsOpen.away_from_trail(self, at) >= TRAIL_CLEAR_M
 
 
-func _near_ice() -> bool:
-	var at := IceEchoQuest.flag()
+func _near_bucket() -> bool:
+	return _near_ice(IceEchoQuest.bucket())
+
+
+func _near_ice(at := IceEchoQuest.flag()) -> bool:
 	return walker != null and not _busy and not _leaving and not hatch_pending and not _hint_asleep \
 		and Vector2(walker.position.x - at.x, walker.position.z - at.z).length() <= IceEchoQuest.tune().reach_m
 
@@ -171,7 +187,7 @@ func _nearby_pick() -> Clickable:
 	var bubble: Clickable = drift.pick() if drift != null else null
 	if bubble != null:
 		return bubble
-	for pick: Clickable in [clock_click, lamp_click, ice_click, pea_click]:
+	for pick: Clickable in [clock_click, lamp_click, ice_click, bucket_click, pea_click]:
 		if pick != null and Clickable.hovered in [null, pick] and not RoverController.input_blocked \
 				and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()) and _can_prompt(pick):
 			return pick
@@ -184,8 +200,8 @@ func _playing_animal() -> MoonAnimal:
 
 # Anchor the prompt over the cap, clear of the hands. Repeat the handwriting at HUD size.
 func _update_verb_prompt(pick: Clickable) -> void:
-	if pick != null and pick == ice_click and camera != null and _can_prompt(pick):
-		_verb_prompt.point_at(camera.unproject_position(ice_click.global_position + Vector3.UP * 3.2), pick.verb)
+	if pick != null and pick in [ice_click, bucket_click] and camera != null and _can_prompt(pick):
+		_verb_prompt.point_at(camera.unproject_position(pick.global_position + Vector3.UP * 3.2), pick.verb)
 		return
 	if pick == null or pick != clock_click or not _can_prompt(pick) or camera == null:
 		super(pick)

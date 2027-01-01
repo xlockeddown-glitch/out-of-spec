@@ -274,6 +274,56 @@ static func rope(c: HandWork.Bench, value: float) -> void:
 	bar(c, to, end, 9, RED)
 	dot(c, end + Vector2(8, 3), 11, SKIN)
 
+
+## A tap goes down through the ice and comes back up. What the pickup hears is drawn on the paper to the right.
+static func echo(c: HandWork.Bench, value: float) -> void:
+	ground(c, BLUE.lightened(0.55))
+	ground(c, CLAY, Rect2(0, HIGH - 20, c.size.x, 20))
+	var middle := minf(c.size.x * 0.46, 230)
+	var plate := Vector2(44, 32)
+	var pickup := Vector2(middle - 40, 32)
+	var rock := Vector2(middle / 2, HIGH - 22)
+	bar(c, Vector2(8, 38), Vector2(middle, 38), 7, SNOW)
+	bar(c, plate - Vector2(17, 0), plate + Vector2(17, 0), 9, INK)
+	bar(c, pickup, pickup - Vector2(0, 17), 17, RED)
+	var paper := Rect2(middle + 14, 10, c.size.x - middle - 24, HIGH - 42)
+	ground(c, CREAM, paper)
+	var bumps := PackedVector2Array()
+	var trip := value / c.place.x
+	for i: int in 121:
+		var at := i / 120.0 * c.place.y
+		var beat := 0.0
+		for hit: float in [0.0, c.place.x]:
+			beat += exp(-pow((at - hit - 0.35) * 5, 2)) * sin((at - hit) * 18)
+		if at <= value:
+			bumps.append(Vector2(paper.position.x + 10 + (paper.size.x - 20) * i / 120.0, paper.get_center().y - 30 * beat))
+	if bumps.size() > 1:
+		c.draw_polyline(bumps, INK, 3, true)
+	if value <= 0:
+		bar(c, plate + Vector2(8, -18), plate + Vector2(30, -26), 6, BRASS)
+		return
+	bar(c, plate + Vector2(4, -9), plate + Vector2(28, -11), 6, BRASS)
+	var down := plate.lerp(rock, minf(trip * 2, 1))
+	c.draw_dashed_line(plate, down, INK, 2, 6)
+	if trip > 0.5:
+		var up := rock.lerp(pickup, minf(trip * 2 - 1, 1))
+		c.draw_dashed_line(rock, up, INK, 2, 6)
+		down = up
+	dot(c, down, 9, RED)
+
+
+## The pickup in loose snow. It falls to the left by itself, and a push too far sends it to the right.
+static func pickup(c: HandWork.Bench, value: float) -> void:
+	ground(c, BLUE.lightened(0.55))
+	var foot := Vector2(c.size.x / 2, 100)
+	var up := Vector2.UP.rotated(clampf((value - (c.place.x + c.place.y) / 2) / 75, -0.8, 0.8))
+	bar(c, foot, foot + up * 62, 34, RED)
+	bar(c, foot + up * 60, foot + up * 66, 24, BRASS)
+	dot(c, foot + up * 42 + up.orthogonal() * 24, 13, SKIN)
+	dot(c, foot + up * 42 - up.orthogonal() * 24, 13, SKIN)
+	ground(c, SNOW, Rect2(0, 92, c.size.x, HIGH - 92))
+
+
 ## The chalk mark comes down once in every turn.
 static func roll(c: HandWork.Bench, value: float) -> void:
 	var t := SpeedingQuest.tape()
