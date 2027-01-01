@@ -24,6 +24,8 @@ const GAME_TEXT: String = "There is a small game to play here today. Dig a few s
 const GAME_BUILD_TEXT: String = "There is a small game to play here today. Build a few steps away."
 const MAX_SLOTS: int = 32
 const EDGE_M: float = 400.0
+## A place picked again later in the day stays this far from the others.
+const GAP_M: float = 2.0
 
 
 static func _book(farm: Node) -> Dictionary:
@@ -49,7 +51,17 @@ static func today(farm: Node, book: String, slot: int, day: int, pick: Callable)
 		var at: Vector2 = kept.today[book][slot]
 		if _free(farm, book, at):
 			return at
-	return pick.call(farm, slot, day)
+	var fresh: Vector2 = pick.call(farm, slot, day)
+	return Vector2.INF if kept.get("day") == day and _taken(kept.today, book, slot, fresh) else fresh
+
+
+## Whether another place kept for today is already where `slot` would go.
+static func _taken(now: Dictionary, book: String, slot: int, at: Vector2) -> bool:
+	for id: String in now:
+		for other: int in now[id]:
+			if (id != book or other != slot) and at.distance_to(now[id][other]) < GAP_M:
+				return true
+	return false
 
 
 ## The same for places that are dealt all together. `pick(farm, day)` gives one place for each slot.
@@ -126,6 +138,19 @@ static func _games() -> Dictionary[String, GDScript]:
 	return _scripts
 
 
+static var _sand: Dictionary[Vector2i, bool] = {}
+
+## Every cell the sand castle or the horseshoe pit can ever hold, on any farm. None of them can be
+## counted on to be dug, so no ore pocket lies there (OrePocket).
+static func sand() -> Dictionary[Vector2i, bool]:
+	if _sand.is_empty():
+		for at: Vector2 in GameState.Castles.SITES:
+			_sand.merge(GameState.Castles.cells(at))
+		for at: Vector2 in GameState.Shoes.SITES:
+			_sand.merge(GameState.Shoes.cells(at))
+	return _sand
+
+
 ## Why this cell can't be dug, or built on with `building`, because of a place that is kept there, or "".
 static func problem(farm: Node, cell: Vector2i, building: bool = false) -> String:
 	var middle: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
@@ -148,29 +173,38 @@ static func _all_done(farm: Node, id: String, slot: int, day: int) -> bool:
 	return farm.players_present().all(func(who: String) -> bool: return slot in done.get(who, []))
 
 
-## Why a saved book of places can't load, or "".
-static func state_problem(saved: Variant) -> String:
-	if not saved is Dictionary:
-		return "must be a dictionary."
-	if saved.is_empty():
-		return ""
-	if saved.size() != 4 or not saved.get("world") is int or not saved.get("day") is int \
-			or not saved.get("last") is Dictionary or not saved.get("today") is Dictionary:
-		return "have the wrong parts."
-	if not _places_fine(saved.last, [CASTLE, PIT, STAKE]):
-		return "have a lasting place that is not valid."
-	for id: Variant in saved.today:
-		if not (id is String and (_games().has(id) or id in [NAILS, GLOW])) or not saved.today[id] is Dictionary \
-				or not _places_fine(saved.today[id], range(MAX_SLOTS), id == NAILS):
-			return "have a place for today that is not valid."
-	return ""
+## A saved book of places without what this version can't use: a game it doesn't have, a part that is
+## missing or a place that is not valid. What is left out is picked and kept again, so it never stops a save.
+static func mended(saved: Variant) -> Dictionary:
+	if not saved is Dictionary or not saved.get("world") is int:
+		return {}
+	var last: Dictionary = {}
+	var was: Variant = saved.get("last")
+	if was is Dictionary:
+		if was.get(CASTLE) in GameState.Castles.SITES:
+			last[CASTLE] = was[CASTLE]
+		if was.get(PIT) in GameState.Shoes.SITES:
+			last[PIT] = was[PIT]
+		if _fine(was.get(STAKE)):
+			last[STAKE] = was[STAKE]
+	var dated: bool = saved.get("day") is int and saved.get("today") is Dictionary
+	var now: Dictionary = {}
+	for id: Variant in saved.today if dated else {}:
+		var row: Variant = saved.today[id]
+		if not id is String or not row is Dictionary:
+			continue
+		if id in [NAILS, GLOW]:
+			if row.keys() == range(row.size()) and row.size() <= MAX_SLOTS \
+					and row.values().all(func(at: Variant) -> bool: return at is Vector2 and at == Vector2.INF or _fine(at)):
+				now[id] = row.duplicate()
+		elif _games().has(id):
+			var slots: Array = range(_games()[id].COUNT).filter(func(slot: int) -> bool: return row.has(slot))
+			if slots.all(func(slot: int) -> bool: return _fine(row[slot])):
+				now[id] = {}
+				for slot: int in slots:
+					now[id][slot] = row[slot]
+	return {"world": saved.world, "last": last, "day": saved.day if dated else -1, "today": now}
 
 
-static func _places_fine(places: Dictionary, names: Array, gaps: bool = false) -> bool:
-	for id: Variant in places:
-		var at: Variant = places[id]
-		if not id in names or not at is Vector2 or at.is_finite() == false and not (gaps and at == Vector2.INF):
-			return false
-		if at.is_finite() and maxf(absf(at.x), absf(at.y)) > EDGE_M:
-			return false
-	return true
+static func _fine(at: Variant) -> bool:
+	return at is Vector2 and at.is_finite() and maxf(absf(at.x), absf(at.y)) <= EDGE_M

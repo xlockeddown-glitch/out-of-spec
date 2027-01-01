@@ -29,7 +29,7 @@ const UNIT: String = "degrees"
 ## The pockets of the last farm asked about.
 static var _cells: Array[Vector2i] = []
 static var _cells_seed: int = 0
-## Where each of them was first drawn on a lot, and where it lies instead.
+## Where each of them was first drawn on ground that can't be dug, and where it lies instead.
 static var _moved: Dictionary[Vector2i, Vector2i] = {}
 
 
@@ -55,32 +55,38 @@ static func cells(world_seed: int) -> Array[Vector2i]:
 			var cell := Vector2i(rng.randi_range(-limit, limit - 1), rng.randi_range(-limit, limit - 1))
 			if Terrain.in_old_land(cell) and Terrain.can_dig(cell) and not Terrain.is_near_water(cell) and not RiverPumpSite.on_footprint(cell) and not Fishing.on_bench(cell) and not HillDressing.is_at_rock(cell, world_seed) and not cell in _cells and ReferenceBlock.at(world_seed, cell).is_empty():
 				_cells.append(cell)
-		_move_off_lots(world_seed)
+		_moved.clear()
+		_move_off(Structures.Lots.cells(), world_seed)
+		_move_off(KeptSpots.sand(), world_seed)
 	return _cells
 
 
-## The pockets of this farm first drawn on a lot (slice 776): old cell to new.
+## The pockets of this farm first drawn on a lot (slice 776) or under the sand castle or horseshoe pit
+## (slice 1237): old cell to new.
 static func moved(world_seed: int) -> Dictionary[Vector2i, Vector2i]:
 	cells(world_seed)
 	return _moved
 
 
-## Lots can't be dug. A pocket drawn on one goes to free ground, with a draw of its own, so that
-## the others stay where they were on farms already saved.
-static func _move_off_lots(world_seed: int) -> void:
-	_moved.clear()
+## Lots can't be dug, nor the sand of the castle and the horseshoe pit. A pocket drawn on one goes to
+## free ground, with a draw of its own, so that the others stay where they were on farms already saved.
+## The lots go first, as they did before the sand was kept.
+static func _move_off(kept: Dictionary[Vector2i, bool], world_seed: int) -> void:
 	@warning_ignore("integer_division")
 	var limit: int = Terrain.OLD_HALF_M / Terrain.CELL_M
 	for i: int in COUNT:
 		var from: Vector2i = _cells[i]
-		if not Structures.Lots.cells().has(from):
+		if not kept.has(from):
 			continue
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash("%d:ore:lot:%d,%d" % [world_seed, from.x, from.y])
 		for _draw: int in MAX_DRAWS:
 			var cell := Vector2i(rng.randi_range(-limit, limit - 1), rng.randi_range(-limit, limit - 1))
-			if Terrain.in_old_land(cell) and Terrain.can_dig(cell) and not cell in _cells and ReferenceBlock.at(world_seed, cell).is_empty() and not _is_kept(cell, world_seed):
+			if Terrain.in_old_land(cell) and Terrain.can_dig(cell) and not cell in _cells and ReferenceBlock.at(world_seed, cell).is_empty() and not _is_kept(cell, world_seed) and not kept.has(cell):
 				_cells[i] = cell
+				for first: Vector2i in _moved:
+					if _moved[first] == from:
+						_moved[first] = cell
 				_moved[from] = cell
 				break
 
@@ -95,6 +101,7 @@ static func _is_kept(cell: Vector2i, world_seed: int) -> bool:
 ## gives the same draw on every run. A dug cell stays empty, so it is never one
 ## of `dug`, `found` or the live pockets, and it can be dug, is dry, is not under
 ## The Maybe (slice 376), holds no block and has no stone piece (`built`) on it.
+## A draw under the sand castle or horseshoe pit (slice 1237) is passed over.
 ## A draw where the diner's counter can stand (slice 833) is passed over. A draw on a lot is too, and the pocket then keeps off every other site too (_is_kept).
 ## NONE if no draw fits.
 static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found: Dictionary, extra: Array[Vector2i], built: Dictionary = {}) -> Vector2i:
@@ -110,7 +117,7 @@ static func replacement(world_seed: int, from: Vector2i, dug: Dictionary, found:
 			continue
 		if cell in originals or cell in extra or not Terrain.in_old_land(cell) or not Terrain.can_dig(cell) or Terrain.is_near_water(cell) or MaybeShed.on_footprint(cell) or RiverPumpSite.on_footprint(cell) or Fishing.on_bench(cell):
 			continue
-		if cell in Fishing.counter_cells(Fishing.DINER) or cell in Fishing.counter_cells(Fishing.FALLBACK):
+		if cell in Fishing.counter_cells(Fishing.DINER) or cell in Fishing.counter_cells(Fishing.FALLBACK) or KeptSpots.sand().has(cell):
 			continue
 		if not HillDressing.is_at_rock(cell, world_seed) and ReferenceBlock.at(world_seed, cell).is_empty():
 			off_lot = off_lot or Structures.Lots.cells().has(cell)

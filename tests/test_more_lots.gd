@@ -443,7 +443,7 @@ func test_moved_ore_on_farms() -> String:
 		ore = farm.crystal_ore
 		RiverSave.settle(farm)
 		if farm.is_live_pocket(to) or farm.crystal_ore != ore: why = "A dug pocket came back."
-		if RiverSave._settle_lot_pockets(farm) != 0: why = "Settled twice."
+		if RiverSave._settle_kept_pockets(farm) != 0: why = "Settled twice."
 		# One grown under a lot keeps its place in the list.
 		farm.found_pockets[Vector2i(1, 1)] = true
 		farm.found_pockets[Vector2i(1, 2)] = true

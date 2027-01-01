@@ -3067,9 +3067,6 @@ func farm_dict_problem(data: Dictionary, came: Dictionary = {}, now: Variant = n
 	var sets_problem := FinishedSets.state_problem(data.get("gem_state", {}).get(FinishedSets.KEY, {}))
 	if sets_problem != "":
 		return "'gem_state' sets %s" % sets_problem
-	var spots_problem := KeptSpots.state_problem(data.get("gem_state", {}).get(KeptSpots.KEY, {}))
-	if spots_problem != "":
-		return "'gem_state' places %s" % spots_problem
 	var basket_problem := LinBasket.state_problem(data.get("gem_state", {}).get(LinBasket.KEY, {}))
 	if basket_problem != "":
 		return "'gem_state' basket %s" % basket_problem
@@ -4313,6 +4310,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 		elif value is Dictionary:
 			set(field, (value as Dictionary).duplicate(true))
 			if field == "gem_state":
+				if gem_state.has(KeptSpots.KEY):
+					gem_state[KeptSpots.KEY] = KeptSpots.mended(gem_state[KeptSpots.KEY])
 				station_projects = StationProjects.clean(station_projects)
 		else:
 			set(field, value)
@@ -21836,6 +21835,7 @@ func harvest_crop(cell: Vector3i, player_id: String = "") -> Dictionary:
 	# Settled here too: taking the sign down before the sale doesn't bring the full price back.
 	if ZoneSign.is_up(self):
 		entry["zone"] = true
+	_keep_spots()
 	plantings.erase(cell)
 	harvest_bin.append(entry)
 	var byproduct: String = str(crop(planting["crop_id"]).get("substrate_byproduct", ""))
