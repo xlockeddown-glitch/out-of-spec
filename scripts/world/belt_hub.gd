@@ -79,6 +79,8 @@ const SIGN_BENCH: String = "BALANCE AND SCALE"
 var table_click: Clickable
 ## The dusty lumps that float around here, and the rack for them. Only the belt has them so far.
 var drift: DriftField
+## Somebody to talk to on some days (slice 1054).
+var chance_person: ChancePerson
 var camp_click: Clickable
 var dock_click: Clickable
 ## The shop's gear clicks by gear id (their hints say what is owned).
@@ -233,6 +235,9 @@ func _build_world() -> void:
 		ZoneScatter.build_scatter(self, clutter, ZoneScatter.MOON_GRID_SIZE, ZoneScatter.CELL_M)
 	# The faint wayfinding trail (slice 211), round the props built above.
 	ZoneTrailsOpen.add(self, _moon(), GameState.world_seed)
+	if _moon() == BELT:
+		chance_person = ChancePerson.new(BELT)
+		add_child(chance_person)
 
 
 ## Props only a hub built from this one has. Called before the trail is laid, so the dashes go round them.
@@ -536,6 +541,8 @@ func _on_console() -> void:
 ## The drifting lumps and their rack, next to what the other hubs have.
 func _nearby_pick() -> Clickable:
 	var pick: Clickable = super()
+	if pick == null and chance_person != null:
+		pick = chance_person.pick()
 	return pick if pick != null or drift == null else drift.pick()
 
 
@@ -549,6 +556,8 @@ func free_ground() -> Callable:
 	keep.call(RACK_AT, 3.2)
 	keep.call(BELT_SPOTS["Dock"] + GANTRY_OFFSET, 5.0)
 	keep.call(Camp.position(_moon()), 4.5)
+	for spot: Array in ChanceTalk.value("places/%s/cells" % BELT, []):
+		keep.call(Vector3(spot[0], 0, spot[1]), 3.2)
 	keep.call(FalseWeight.TABLE, 4.2)
 	keep.call(FalseWeight.TABLE + Vector3(-2.8, 0, 2.8), 3.6) # its stand
 	for side: float in [-2.6, 2.6]: # the long shop counter

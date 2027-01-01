@@ -254,5 +254,50 @@
       "colony:ladder": "Somebody itemized a ladder! Now that's a page I could frame.",
       "tarantulas:banded_regolith_runner": "Neat stripes, evenly spaced. It could keep a ledger."
     }
+  },
+  "ilse": {
+    "fish": "May I tell my class about it? They'll want to know what it eats.",
+    "animals": "How sweet! We have a class snail, but this is better.",
+    "colony": "We could make one of those at school. I'd better bring extra glue.",
+    "tarantulas": "Eight legs, good. I've had that argument with a seven-year-old.",
+    "remember": "You showed me that one before, and I'm happy to see it again.",
+    "favorite": "colony:rock",
+    "reply": "You kept a page about a rock! I'm so pleased. Most people walk straight past them.",
+    "things": {
+      "fish:channel_catfish": "Look at those whiskers! Somebody in my class will draw it with a hat.",
+      "animals:mine_hen": "I think I met her! She walked right through my sorted pile.",
+      "colony:glue": "We get through a great deal of this at school.",
+      "tarantulas:crystal_weaver": "It's a spider that sparkles. I can already hear the questions."
+    }
+  },
+  "noor": {
+    "fish": "I'm glad it likes the cold water more than I do.",
+    "animals": "Is it warm? I'd like to borrow it for an hour.",
+    "colony": "That's a nice thing to come home to after a day in the ice.",
+    "tarantulas": "It has eight feet. I couldn't keep that many warm.",
+    "remember": "I remember this one. I told my brother about it.",
+    "favorite": "colony:socks",
+    "reply": "Somebody made a whole list for socks! Finally, a person who understands me.",
+    "things": {
+      "fish:clear_icefish": "You can see right through it. It looks as cold as I feel.",
+      "animals:aquifer_rabbits": "I've seen those two! They don't mind me filling bottles next to them.",
+      "colony:soup": "Hot soup for everybody. I'd have been first in line.",
+      "tarantulas:curlyhair": "It's wearing its own sweater. I'm jealous."
+    }
+  },
+  "mungo": {
+    "fish": "That's a good one. I only see fish in tins these days.",
+    "animals": "I'd love one on the ship, but it would float around and be sick.",
+    "colony": "My cabin could use one of those. I'd have to take the chair out first.",
+    "tarantulas": "I've carried a few crates of those. I don't open them.",
+    "remember": "You showed me that one before. I liked it then, too.",
+    "favorite": "tarantulas:tin_can_drifter",
+    "reply": "It lives in a can and drifts around in space! That one and I have a lot in common.",
+    "things": {
+      "fish:two_moon_loach": "I've flown past both moons, and I never once saw a fish.",
+      "animals:lookout": "It stands there looking out all day. That's my job too, only I get paid.",
+      "colony:bread": "I can nearly smell it. Everything smells of engine on my ship.",
+      "tarantulas:orbital_silk_spinner": "If it can hang a web up there, it's a better pilot than I am."
+    }
   }
 }

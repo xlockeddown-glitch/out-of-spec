@@ -247,6 +247,8 @@ func _where() -> String:
 			return WalkArea.get_area(place.area).title
 	if npc_id in Hullabaloo.PEOPLE:
 		return ZonePresence.label(Shuttle.HULLABALOO)
+	if npc_id in ChanceTalk.PEOPLE:
+		return ChanceTalk.title(ChanceTalk.place_of(GameState, npc_id))
 	if npc_id == "lin" and BurrowVisits.lin(GameState) != "":
 		return WalkArea.get_area(BurrowEnd.ID).title
 	if NpcRounds.has(npc_id):
@@ -855,8 +857,11 @@ func _greeting(who: String, day: int, mood: Dictionary, friendship: int) -> void
 	var errand: String = NpcMoods.errand_line(GameState, npc_id, who)
 	# In place of small talk only: an errand, a quest and a story line all keep their own place.
 	var gift: String = StationGifts.said_by(npc_id, GameState.station_gifts, day, GameState.world_seed)
+	var chance: Array = ChanceTalk.topic(GameState, npc_id, who).get("lines", []) if npc_id in ChanceTalk.PEOPLE else []
 	if errand != "":
 		_hear(_label(errand, PaperPanel.INK, 24))
+	elif not chance.is_empty():
+		_story(" ".join(chance))
 	elif gift != "":
 		_hear(_label(gift, PaperPanel.INK, 24))
 	else:
@@ -927,6 +932,10 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 			for i: int in 2:
 				_add_action(UmbraTalk.value(asked + "/say")[i], FarmCommands.request.bind(&"npc_choose",
 						[npc_id, "umbra_%s_%d" % [asked, i + 1]]), UmbraTalk.value(asked + "/reply")[i])
+	if npc_id in ChanceTalk.PEOPLE:
+		var talk: Dictionary = ChanceTalk.topic(GameState, npc_id, who)
+		for i: int in talk.get("say", []).size():
+			_add_action(talk.say[i], FarmCommands.request.bind(&"npc_choose", [npc_id, ChanceTalk.choice_id(talk, i)]), talk.reply[i])
 	if not offer.is_empty():
 		# Dropped again if the buttons land on a page that is not this one.
 		for label: Label in [_label(str(offer["title"]), PaperPanel.STAMP, 22),

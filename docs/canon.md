@@ -76,6 +76,9 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | The Commodore | Odile's elderly fish friend in Pucker Lake (slices 480 to 491) | Pearly, round, serious; patrols the south shore and speaks in bubbles |
 | Hester Loveday | President of the Umbra Society, 71 (everyday talk: slice 571) | Brisk and hopeful; organizes hope like a picnic and counts her misses out loud; she/her |
 | Desmond Oakes | Treasurer of the Umbra Society, 49 (everyday talk: slice 571) | Careful, dry, kind; says what things cost; is afraid of the dark and never says so (hinted); he/him |
+| Ilse Varga | Teacher at the colony school, 44 (slice 1054) | Collects rocks for her eleven pupils in the mine, the lava tubes and the Olympus vents; patient, curious, easily delighted; she/her |
+| Noor Haddad | Water and ice sampler for the lab, 29 (slice 1054) | Fills bottles in the aquifer, the ice caves and the polar hut; cheerful, always cold, knits; has a brother with nine hats; she/her |
+| Mungo Reyes | Freight pilot, 55 (slice 1054) | Flies cargo to the asteroid belt and walks in the canyon to stretch his legs; friendly, glad of company, proud of his daughter, who is a new pilot; he/him |
 | Edda Fairweather | Keeps Roz's gauge book at the Marmalade Patch | Tips her own wax into the tank to make the books come out right. |
 | Tallulah Pym | Painter | Carries a brush and a pot of paint, with another brush behind her ear. |
 | Winifred Threlkeld | Mail pilot, 74, Philippa's sister | Has six minutes to spare over the Quiet House. The moustache on the photograph is Philippa's work. |
