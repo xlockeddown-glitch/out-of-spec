@@ -494,7 +494,7 @@ func _pages(world: RefCounted, farm: Node) -> String:
 			await world._frames(1)
 		for stop: Control in page._stops:
 			if stop is Button and stop.text == PlayerText.glue(Q.line("start")):
-				page._scroll.ensure_control_visible(stop)  # The look at the lines left the page at its top.
+				page._scroll.ensure_control_visible(stop)  # The look at the lines scrolled the button away.
 				await world._frames(3)
 				touch._tap(stop)
 				break
