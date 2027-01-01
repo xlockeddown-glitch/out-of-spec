@@ -419,7 +419,7 @@ class NightChart extends Control:
 			area.position.y + area.size.y * (TOP_PCT - pct) / (TOP_PCT - BOTTOM_PCT))
 
 	func _say(at: Vector2, said: String, color: Color = ScopeTheme.CARD_INK) -> void:
-		draw_string(get_theme_default_font(), at, said, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, color)
+		draw_string(get_theme_default_font(), at, said, HORIZONTAL_ALIGNMENT_LEFT, -1, PhoneZoom.drawn(self, SIZE), color)
 
 	func _draw() -> void:
 		var last: int = HygrometerCase.HOURS - 1

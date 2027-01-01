@@ -1081,6 +1081,52 @@
       "end_frame": "NANA BEA: Thank you for framing it. I think I'll invite Ondine over to read it.",
       "again": "Read from the top"
     },
+    "thank_you_bed_114": {
+      "title": "Thank You, Bed 114",
+      "ask": "Ask Tamsin about bed 114",
+      "intro": "TAMSIN: The sheet that slowed our pod down has 114 sewn on it. I want to find whoever sleeps in bed 114 and thank them.",
+      "nobody": "TAMSIN: I asked the Steward. Our beds up there all had a deck and a letter, like 3C. There was never a bed 114.",
+      "start": "Help her find out what it means",
+      "one_sheet": "FERRO: I always thought that one sheet did all the work. Tamsin says one sheet could never hold up a whole pod.",
+      "pole": "TAMSIN: So we put up a pole with a bell at every meter. A falling sheet rings each one, and Ferro's recorder times it.",
+      "hang": "Hang a sheet at the top",
+      "first": "TAMSIN: There's a bag of beans tied under the sheet. Together they weigh {kg} kg. Let it go whenever you're ready.",
+      "drop": "Drop the sheet",
+      "rang": "All {bells} bells rang. The recorder shows the seconds since you let go.",
+      "question_bells": "TAMSIN: Our pod fell so far that it had stopped speeding up. Which bells show how fast the sheet falls after that?",
+      "whole": "All the bells from the top",
+      "top_two": "The first 2 meters",
+      "last_two": "The last 2 meters",
+      "wrong_whole": "The sheet starts from a stop. Counting the slow start makes its speed come out too low.",
+      "wrong_first": "The sheet is still speeding up there. The second meter took much less time than the first.",
+      "steady": "TAMSIN: The last meters all take about the same time, so that's where it's falling steadily.",
+      "match": "TAMSIN: The pod fell at {speed} m/s. That makes {pod_s} s for 2 meters. Can you load the bag so the sheet does the same?",
+      "weighs": "The sheet and its bag weigh {kg} kg.",
+      "compare": "With {kg} kg, the last 2 meters took {s} s. The pod took {pod_s} s.",
+      "more": "Add a scoop of beans",
+      "less": "Take a scoop out",
+      "same": "It falls like the pod did",
+      "full": "The bag is full.",
+      "light": "The bag is empty.",
+      "wrong_slow": "The pod took less time over the same 2 meters, so it was falling faster.",
+      "wrong_fast": "The pod took more time over the same 2 meters, so it was falling more slowly.",
+      "carries": "FERRO: That's just like the pod! So one sheet can carry {kg} kg at that speed.",
+      "question_count": "TAMSIN: The pod weighed {pod_kg} kg with the four of us in it. How many sheets did it need?",
+      "unit": "sheets",
+      "negative": "The pod needed more than zero sheets.",
+      "wrong_count": "Each sheet carries {kg} kg. All of them together had to carry {pod_kg} kg.",
+      "counted": "TAMSIN: About {n} sheets! So 114 is the number of the sheet.",
+      "close": "DOV: We could be off by {off} either way. So 114 fits.",
+      "meant": "TAMSIN: I'll hang a card by the sheet to thank whoever it was. What should I write on it?",
+      "sheets": "Thank you for all 114 sheets",
+      "all": "Thank you, all of you",
+      "whose": "Who sewed this? We owe you supper",
+      "end_sheets": "TAMSIN: I like that it has the number in it. If we're wrong, whoever sewed it can come and tell me.",
+      "end_all": "TAMSIN: That thanks everyone who gave up a sheet. I'll add their names when I find out who they are.",
+      "end_whose": "TAMSIN: Then I'd better start planning a supper. I'll make a list tonight.",
+      "others": "FERRO: So somebody sewed all those sheets together for us! We only found a couple. The rest must be out there somewhere.",
+      "sign": "DROP POLE"
+    },
     "the_tank_that_wasnt_leaking": {
       "title": "The Tank That Wasn't Leaking",
       "ask": "Ask Ferro about the tank",
@@ -1785,6 +1831,10 @@
   },
   "camp_tank": {
     "length_m": 2.0, "monday_cm": 50, "near_cm": 44, "far_cm": 56, "slip_cm": 0.5
+  },
+  "sheet_drop": {
+    "gravity": 3.71, "air_kg_m3": 1.2, "sheet_m2": 3.08, "drag": 1.46, "bag_kg": 0.8, "scoop_kg": 0.5,
+    "bells": 6, "start": 3, "least": 0, "most": 14, "pod_ms": 2.7, "pod_kg": 600, "off_s": 0.015, "count_off": 3.5
   },
   "silver_bowl": {
     "room_c": 22, "soup_c": 62, "silver": 0.10, "tape": 0.95, "tolerance_c": 1

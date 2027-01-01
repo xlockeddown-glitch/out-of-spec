@@ -370,6 +370,7 @@ func _build_hud() -> void:
 	_clock.position = Vector2(16.0, 12.0)
 	_clock.add_theme_font_size_override(&"font_size", 22)
 	ui.add_child(_clock)
+	PhoneZoom.over_world(_clock)
 	_hint = Label.new()
 	_hint.name = "HintLabel"
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -378,7 +379,9 @@ func _build_hud() -> void:
 	_hint.add_theme_font_size_override(&"font_size", 20)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	ui.add_child(_hint)
+	PhoneZoom.over_world(_hint)
 	ui.add_child(ActionsMenuUI.new(ActionsMenuUI.SIGNAL_ACTIONS))
 
 

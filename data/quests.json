@@ -2805,6 +2805,27 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The water was right on the mark this morning. Thanks for helping me fix the tank!"}
     },
     {
+      "id": "thank_you_bed_114", "kind": "story", "giver": "tamsin", "title": "Thank You, Bed 114", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "the_vote"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "I want to thank whoever gave us the bedsheet with 114 on it, but the ring never had a bed 114. Can you help me?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tamsin about bed 114 at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "thank_you_bed_114", "is": ["asked", "bells", "beans", "count", "told", "chosen"]},
+        {"id": "bells", "text": "Hang a sheet on the drop pole with Tamsin.",
+          "check": "side_stage", "quest": "thank_you_bed_114", "is": ["bells", "beans", "count", "told", "chosen"]},
+        {"id": "beans", "text": "Drop the sheet and find where it falls at a steady speed.",
+          "check": "side_stage", "quest": "thank_you_bed_114", "is": ["beans", "count", "told", "chosen"]},
+        {"id": "count", "text": "Load the bag until the sheet falls as fast as the pod did.",
+          "check": "side_stage", "quest": "thank_you_bed_114", "is": ["count", "told", "chosen"]},
+        {"id": "told", "text": "Work out how many sheets the pod needed.",
+          "check": "side_stage", "quest": "thank_you_bed_114", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Choose what Tamsin writes on the thank-you card.",
+          "check": "side_stage", "quest": "thank_you_bed_114", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The card's up next to the sheet. Posy has read it out loud to Gerald twice."}
+    },
+    {
       "id": "the_soup_is_never_hot", "kind": "story", "giver": "philippa", "title": "The Soup Is Never Hot", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "seven_watches"},
       "offer": {"when": "flag", "flag": "met_bertram"},

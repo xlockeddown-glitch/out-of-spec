@@ -164,6 +164,8 @@ var _hint_age: float = 0.0
 var _hint_dirty: bool = true
 const CaveMeeting: GDScript = preload("res://scripts/world/cave_meeting_view.gd")
 var cave_meeting: CaveMeeting
+## Somebody to talk to on some days (slice 1054).
+var chance_person: ChancePerson
 var marbles: DripMarblesView
 var cave_jobs: Array[Node3D] = []
 ## Day index deposits were last refreshed for. Set before the first refresh so the
@@ -285,6 +287,9 @@ func _ready() -> void:
 	if area.id in HandMining.NODES or Meetings.has_room(area.id):
 		cave_meeting = CaveMeeting.new()
 		add_child(cave_meeting)
+	if ChanceTalk.PEOPLE.values().any(func(places: Array) -> bool: return area.id in places):
+		chance_person = ChancePerson.new(area.id)
+		add_child(chance_person)
 	if area.id in DripMarbles.AREAS:
 		marbles = DripMarblesView.new()
 		add_child(marbles)
@@ -511,7 +516,10 @@ func tick_hazards(delta: float) -> void:
 	_meet_hazards(cell)
 	_tell_tips()
 	state.air_use_mult = MealBuffs.factor(MealBuffs.SUIT_AIR, GameState.local_player_id)
-	state.tick_air_at(delta, cell)
+	# A talk costs no air and no warmth.
+	var talking := get_tree().get_first_node_in_group(ConversationUI.GROUP) != null
+	if not talking:
+		state.tick_air_at(delta, cell)
 	if vent_map != null and vent_map.visit(cell) and vent_map.visited.size() % WalkAreaXp.EXPLORE_CELLS == 0 \
 			and not CoopSession.is_guest() and WalkAreaXp.host_explored(area.id, vent_map.visited.size(), GameClock.get_day_index()):
 		_xp_for("explored")
@@ -522,7 +530,8 @@ func tick_hazards(delta: float) -> void:
 			walker.velocity = Vector3.ZERO
 			_toast("Vent blast! Blown back out of the corridor.")
 			_meet(&"crawl_blast")
-	state.tick_cold(delta)
+	if not talking:
+		state.tick_cold(delta)
 	if state.air_out():
 		_toast("Out of air. You climb back up.")
 		leave()
@@ -856,6 +865,15 @@ func nearest_target() -> Dictionary:
 			return {"pickup": "sock", "call": _pick_sock.bind(slot), "hint": "[%s] %s" % [Controls.prompt(&"interact"), AiringCupboard.line("pickup")]}
 	var job := CaveJobs.prompt_target(cave_jobs)
 	var job_d := INF if job.is_empty() else _dist(job.at)
+	if chance_person != null:
+		var person := chance_person.target()
+		var other_d := minf(best_d, minf(job_d, pool_d))
+		if cave_meeting != null and not cave_meeting.target().is_empty():
+			other_d = minf(other_d, _dist(cave_meeting.position))
+		if marbles != null and not marbles.target().is_empty():
+			other_d = minf(other_d, _dist(marbles.position))
+		if not person.is_empty() and _dist(chance_person.position) < other_d:
+			return person
 	if best == "":
 		# The book only borrows E where no station or door can use it.
 		var id: String = DailyDials.PLACES.get(area.id, "")
@@ -2546,12 +2564,14 @@ func _build_hud() -> void:
 	_readout.position = Vector2(16.0, 12.0)
 	_readout.add_theme_font_size_override(&"font_size", 22)
 	ui.add_child(_readout)
+	PhoneZoom.over_world(_readout)
 	_bar = StaminaBar.new()
 	_bar.name = "StaminaBar"
 	_bar.position = Vector2(16.0, 48.0)
 	_bar.custom_minimum_size = Vector2(220.0, 18.0)
 	_bar.size = Vector2(220.0, 18.0)
 	ui.add_child(_bar)
+	_readout.resized.connect(func() -> void: _bar.position.y = maxf(48.0, _readout.get_rect().end.y) if PhoneZoom.is_small() else 48.0)
 	_hint = Label.new()
 	_hint.name = "HintLabel"
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -2560,7 +2580,9 @@ func _build_hud() -> void:
 	_hint.add_theme_font_size_override(&"font_size", 20)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	ui.add_child(_hint)
+	PhoneZoom.over_world(_hint)
 	if area.id == VentMaze.ID:
 		vent_map = VentMap.new(area)
 		ui.add_child(vent_map)
@@ -2582,6 +2604,7 @@ func _build_hud() -> void:
 	log_label.custom_minimum_size = Vector2(540.0, 0.0)
 	log_label.add_theme_font_size_override(&"font_size", 18)
 	log_panel.add_child(log_label)
+	PhoneZoom.over_world(log_label)
 	ui.add_child(log_panel)
 
 

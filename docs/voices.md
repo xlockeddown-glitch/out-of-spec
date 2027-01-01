@@ -83,6 +83,9 @@ Quotes in "Sounds like" are from the game.
 - **Bruno Tolliver** (`bruno`): huge, gentle and quick to blame himself. "I really thought it was me. Thank you."
 - **Flip Tolliver** (`flip`): cheerful about leaving too early. "I left early so I'd have time to spare."
 - **Dell Tolliver** (`dell`): counts everything, and leaves one beat late. "I counted to four and left one beat late."
+- **Ilse Varga** (`ilse`): a teacher on a day out, and patient with everything except her own hurry. "Half my class thinks all rocks are red, so I'm collecting some that aren't."
+- **Noor Haddad** (`noor`): cheerful, cold and a little untidy. Talks about water, bottles and knitting. "I've been putting my bare hands in that water for two years!"
+- **Mungo Reyes** (`mungo`): a pilot who is alone a lot and enjoys every chat. "They told me it would take an hour. That was yesterday."
 - **Nettie Larkspur** (`nettie`): warm, careful and hard to surprise. Asks everybody to try an invention small first. "There are 214 inventions in this book. About 30 of them still work."
 
 ## What the check can't see

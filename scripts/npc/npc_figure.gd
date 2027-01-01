@@ -16,7 +16,11 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"hester": "Hester Loveday", "desmond": "Desmond Oakes", "umbra_member": "Umbra Society",
 	"edda": "Edda Fairweather", "tallulah": "Tallulah Pym",
 	"zaza": "Nonna Zaza", "bruno": "Bruno Tolliver", "flip": "Flip Tolliver", "dell": "Dell Tolliver", "gus": "Gus Tolliver",
+	"ilse": "Ilse Varga", "noor": "Noor Haddad", "mungo": "Mungo Reyes",
 	"nettie": "Nettie Larkspur"}
+## Slice 1054: the people met in the underground places and at the Belt, with the height of
+## their name tags in meters. They are models only, and keep their pose like the camp people.
+const CAVE_PEOPLE: Dictionary[String, float] = {"ilse": 1.95, "noor": 2.05, "mungo": 1.95}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -69,6 +73,9 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"flip": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
 	"dell": [Vector2(0.55, 0.55), Vector2(0.55, 0.55)],
 	"gus": [Vector2(0.55, 0.55), Vector2(0.15, 0.15)],
+	"ilse": [Vector2.ZERO, Vector2(0.35, 0.35)],
+	"noor": [Vector2.ZERO, Vector2(0.35, 0.35)],
+	"mungo": [Vector2.ZERO, Vector2(0.35, 0.35)],
 	"nettie": [Vector2(0.55, 0.55), Vector2(0.15, 0.15)],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
@@ -218,7 +225,7 @@ func advance(delta: float) -> void:
 			_legs[i].position.z = side * front * STRIDE_M
 			_legs[i].rotation.x = -side * front * STRIDE_TURN
 		_arms[i].rotation = Vector3(reach + side * front * WalkerModel.ARM_SWING, 0, side * spread)
-	if CAMPERS.has(npc_id) and _modelled:
+	if (CAMPERS.has(npc_id) or CAVE_PEOPLE.has(npc_id)) and _modelled:
 		_camp_pose(front, reach, spread)
 	elif CAMPERS.has(npc_id):
 		StoryPeople.pose(npc_id, _arms, _legs, front, reach, spread, _time)
@@ -339,6 +346,8 @@ func _billboards(close: bool, shown: String) -> void:
 		tag.position.y = HullabalooPeople.TAG_M[npc_id]
 	elif PuckerPeople.TAG_M.has(npc_id):
 		tag.position.y = PuckerPeople.TAG_M[npc_id]
+	elif CAVE_PEOPLE.has(npc_id):
+		tag.position.y = CAVE_PEOPLE[npc_id]
 	elif CAMPERS.has(npc_id):
 		tag.position.y = 0.3 + 2.6 * float(CAMPERS[npc_id]["scale"])
 	if not close:

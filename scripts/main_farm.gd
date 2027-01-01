@@ -103,6 +103,9 @@ var _other_rovers: Dictionary = {}
 ## The "[E] verb" label over what the interact key would use (VerbPrompt).
 var _verb_prompt: VerbPrompt
 var _toolbar: FarmToolbar
+var _hint_foot: float = 0.0
+var _hint_right: float = 0.0
+var _north: NorthMark
 var _shovel: FarmShovel
 var _scenery: LookAround = LookAround.new()
 ## The fuel-can key's own verb. It never replaces E.
@@ -300,7 +303,7 @@ const VERB_HEIGHT_M: float = 2.2
 const HINT_FONT_SIZE: int = 30
 ## [PLACEHOLDER] How far up from the bottom of the world view the hint line reaches, px;
 ## the verb prompt keeps clear of it.
-const HINT_CLEAR_PX: float = 90.0 + FarmToolbar.HEIGHT
+const HINT_CLEAR_PX: float = 90.0
 const OFFER_ACTIONS: Array[StringName] = RoverFuel.OFFER_ACTIONS
 ## [PLACEHOLDER] Meters the player may drift and still count as standing still.
 const STAND_STILL_M: float = 0.05
@@ -871,9 +874,10 @@ func _ready() -> void:
 	var guide: QuestGuide = QuestGuide.make(_hud, _world_camera as IsoCamera)
 	_hud.get_parent().add_child(guide)
 	_hud.get_parent().move_child(guide, _hud.get_index())
-	var north: NorthMark = NorthMark.make(_hud, _world_camera as IsoCamera)
-	_hud.get_parent().add_child(north)
-	_hud.get_parent().move_child(north, _hud.get_index())
+	_north = NorthMark.make(_hud, _world_camera as IsoCamera)
+	_north.item_rect_changed.connect(_fit_hint)
+	_hud.get_parent().add_child(_north)
+	_hud.get_parent().move_child(_north, _hud.get_index())
 
 
 ## The hint line is centred, bigger and in Scope ink; the verb prompt floats over the target.
@@ -887,13 +891,14 @@ func _setup_hint_and_prompt() -> void:
 	_shovel.digging.connect(func() -> void: _dig_pressed_msec = Time.get_ticks_msec())
 	add_child(_shovel)
 	$WorldView/WorldViewport/World/DigOutline.shovel = _shovel
-	_hover_hint.offset_top -= FarmToolbar.HEIGHT
-	_hover_hint.offset_bottom -= FarmToolbar.HEIGHT
-	_hover_hint.offset_right -= NorthMark.BOX_PX
+	_hint_foot = _hover_hint.offset_bottom
+	PhoneZoom.over_world(_hover_hint)
+	_hint_right = _hover_hint.offset_right - NorthMark.BOX_PX
 	_hover_hint.add_theme_color_override(&"font_color", ScopeTheme.INK)
 	_hover_hint.add_theme_color_override(&"font_outline_color", ScopeTheme.SHADOW)
 	_hover_hint.add_theme_font_size_override(&"font_size", HINT_FONT_SIZE)
 	_hud.resized.connect(_fit_hint)
+	get_tree().root.size_changed.connect(_fit_hint)
 	GameSettings.bus().phone_changed.connect(_fit_hint)
 	_fit_hint()
 	HintChip.behind(_hover_hint).add_to_group(ZoomLabel.COVER)
@@ -910,12 +915,12 @@ func _setup_hint_and_prompt() -> void:
 	_notice_pad.verb = VERB_NOTICE
 	_verb_prompt = VerbPrompt.new()
 	_verb_prompt.gui_input.connect(_click_scenery_prompt)
-	_verb_prompt.floor_px = HINT_CLEAR_PX
+	_verb_prompt.floor_px = _hint_clear()
 	_verb_prompt.label_camera = _world_camera
 	_hover_hint.get_parent().add_child(_verb_prompt)
 	_fuel_prompt = VerbPrompt.new()
 	_fuel_prompt.name = "FuelVerbPrompt"
-	_fuel_prompt.floor_px = HINT_CLEAR_PX
+	_fuel_prompt.floor_px = _hint_clear()
 	_fuel_prompt.label_camera = _world_camera
 	_hover_hint.get_parent().add_child(_fuel_prompt)
 	_dip_prompt = VerbPrompt.new()
@@ -2834,7 +2839,7 @@ func _fuel_allowed(tank: Dictionary) -> bool:
 ## Above the hint line, and above the lake's caption while that shows.
 func _prompt_floor() -> float:
 	var picture: Node = _pucker_lake.opening() if _pucker_lake != null else null
-	return maxf(HINT_CLEAR_PX, picture.caption_height()) if picture != null else HINT_CLEAR_PX
+	return maxf(_hint_clear(), picture.caption_height()) if picture != null else _hint_clear()
 
 
 func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: String = "") -> void:
@@ -3968,8 +3973,21 @@ func other_rover_nodes() -> Array[RoverController]:
 	return found
 
 
+## How far up the hint line reaches, with the toolbar it stands on.
+func _hint_clear() -> float:
+	return HINT_CLEAR_PX + FarmToolbar.height()
+
+
 func _fit_hint() -> void:
+	var high: float = _hover_hint.offset_bottom - _hover_hint.offset_top
+	_hover_hint.offset_bottom = _hint_foot - FarmToolbar.height()
+	_hover_hint.offset_top = _hover_hint.offset_bottom - high
 	_hover_hint.anchor_right = 1.0 if _hud.put_away else _hud.anchor_left
+	_hover_hint.offset_right = _hint_right
+	if PhoneZoom.is_small() and _north != null:
+		# The phone and the N beside it are drawn larger here, so the line ends where the N is drawn.
+		_hover_hint.anchor_right = 1.0
+		_hover_hint.offset_right = _north.global_position.x - NorthMark.GAP_PX - get_viewport().get_visible_rect().size.x
 
 
 func _use_tool(target: Dictionary) -> bool:

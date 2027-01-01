@@ -27,6 +27,9 @@ const OWN_FIT: StringName = &"phone_own_fit"
 const NO_CLOSE: StringName = &"phone_no_close"
 ## A page with this meta belongs to play: it keeps to the right, so the middle of the world stays in view.
 const AT_RIGHT: StringName = &"phone_at_right"
+## A page with this meta asks for a press at the right moment: it is only made as large as still fits
+## on the screen whole, so its key never has to be scrolled to.
+const WHOLE: StringName = &"phone_whole"
 const OLD_KEY: StringName = &"phone_zoom_key"
 const OLD_WORDS: StringName = &"phone_zoom_words"
 const OLD_PLACE: StringName = &"phone_zoom_place"
@@ -34,19 +37,31 @@ const OLD_PLACE: StringName = &"phone_zoom_place"
 const TALL_KEYS: StringName = &"phone_tall_key"
 const OLD_TALL: StringName = &"phone_zoom_tall"
 const SMALL_X: StringName = &"phone_small_x"
+## Words that stand over the world, on no page. See `over_world`.
+const OVER_WORLD: StringName = &"phone_over_world"
+## What paints its own words, and how large its units were when it last did. See `drawn`.
+const DRAWN: StringName = &"phone_drawn_words"
+const DRAWN_AT: StringName = &"phone_drawn_at"
+## Where a page that paints all of itself put its card, and how large, when it last painted. See `lay`.
+const LAID: StringName = &"phone_laid"
 
 static var _shown: PhoneZoom  # the one with its keys on the screen
 
 var _on: bool = false  # a page that is gone leaves nothing in _host to ask
+var _whole: bool = false  # see WHOLE
 var _host: Control
 var _panel: Control
 var _down: float = 0.0
 var _wait: float = 0.0
 var _seen: Array[Node] = []  # the pages that showed when last looked at
+var _inner: Dictionary[Node, Array] = {}  # what is inside a page, until something comes or goes
+var _under: Dictionary[Control, float] = {}  # how far down a page was when another came over it
 var _focused: Control
+var _wanted: Control  # a row to bring into view
 const OWN_PRESS: StringName = &"phone_close_press"
 var _steered: bool = false  # the last press came from the keyboard or a pad
-var _stretched: bool = false  # a tall key is taller than its page made it
+var _stretched: bool = false  # a tall key or words over the world are larger than they were made
+var _painted: bool = false  # words that pages paint themselves may be larger than they were made
 var _keys := VBoxContainer.new()
 var _close_key: Button
 var _up_key: Button
@@ -65,6 +80,31 @@ func _ready() -> void:
 		key.draw_line(mid + Vector2(-r, r), mid + Vector2(r, -r), ScopeTheme.INK, r * 0.4, true))
 	_up_key = _arrow(-1.0)
 	_down_key = _arrow(1.0)
+	get_tree().node_added.connect(_changed)
+	get_tree().node_removed.connect(_changed)
+
+
+func _changed(node: Node) -> void:
+	if node is Control:
+		_inner.clear()
+
+
+## Once for each size: what shows but has no words of its own any more would ask again every frame.
+func _paint_again() -> void:
+	for node: Node in get_tree().get_nodes_in_group(DRAWN):
+		var on := node as CanvasItem
+		var at: float = _drawn_at(on)
+		# What is hidden paints itself when it shows.
+		if on.is_visible_in_tree() and not is_equal_approx(at, on.get_meta(DRAWN_AT)):
+			on.set_meta(DRAWN_AT, at)
+			on.queue_redraw()
+
+
+## Walking through the phone takes longer than all the rest, and it is open all through play.
+func _inside(page: Node) -> Array:
+	if not _inner.has(page):
+		_inner[page] = page.find_children("*", "Control", true, false)
+	return _inner[page]
 
 
 func _exit_tree() -> void:
@@ -79,6 +119,43 @@ static func tall(key: Control, small_x: float = NAN) -> void:
 	key.add_to_group(TALL_KEYS)
 	if not is_nan(small_x):
 		key.set_meta(SMALL_X, small_x)
+
+
+## Marks words that stand over the world, on no page: they are made larger where they stand.
+static func over_world(words: Control) -> void:
+	words.add_to_group(OVER_WORLD)
+
+
+## How much larger words of this many units have to be on a small screen. 1 on a larger window.
+static func words_scale(units: float) -> float:
+	return maxf(1.0, WORDS / (units * pixels())) if is_small() else 1.0
+
+
+## The size for words that `on` paints itself: `units`, or more where a small screen needs more.
+## `zoom` is how much larger it paints by itself. It paints again when the window or the page changes size.
+static func drawn(on: CanvasItem, units: int, zoom: float = 1.0) -> int:
+	on.add_to_group(DRAWN)
+	var at: float = _drawn_at(on)
+	on.set_meta(DRAWN_AT, at)
+	return maxi(units, ceili(WORDS / (at * zoom))) if at > 0.0 else units
+
+
+## Pixels of the screen to one of its units. 0 on a larger window, where nothing changes.
+static func _drawn_at(on: CanvasItem) -> float:
+	return pixels() * on.get_global_transform().get_scale().y if is_small() else 0.0
+
+
+## How large a page that paints all of itself may be to fit in `room`: never more than it was made
+## on a larger window, and as large as fits on a small one.
+static func page_scale(made: Vector2, room: Vector2) -> float:
+	return minf(MOST if is_small() else 1.0, minf(room.x / made.x, room.y / made.y))
+
+
+## Everything a page paints after this is from `corner` on and `zoom` times as large. Called while it
+## paints, and written down on the page, so a test can see where it was painted.
+static func lay(on: CanvasItem, corner: Vector2, zoom: float) -> void:
+	on.draw_set_transform(corner, 0, Vector2.ONE * zoom)
+	on.set_meta(LAID, Transform2D(0, Vector2.ONE * zoom, 0, corner))
 
 
 ## How high a key has to be on a screen that has no page to make larger. 0 on a larger window.
@@ -96,9 +173,16 @@ static func pixels() -> float:
 
 
 func _process(delta: float) -> void:
-	if not is_small():
+	if is_small():
+		_painted = true
+		_paint_again()
+	else:
+		if _painted:
+			_painted = false
+			_paint_again()
 		if _on:
 			_let_go()
+		_under.clear()
 		_shorten_keys()
 		return
 	_wait -= delta
@@ -139,6 +223,12 @@ func _stretch_keys() -> void:
 				y = minf(y, page.size.y - high)
 			key.position = Vector2(key.get_meta(SMALL_X, old[2].x), y)
 		_enlarge(key, ceili(WORDS / (pixels() * scaled)))
+	for node: Node in get_tree().get_nodes_in_group(OVER_WORLD):
+		var words := node as Control
+		var scaled: float = words.get_global_transform().get_scale().y
+		if scaled > 0.0 and words.get_viewport() == get_tree().root:
+			_stretched = true
+			_enlarge(words, ceili(WORDS / (pixels() * scaled)))
 
 
 func _shorten_keys() -> void:
@@ -156,6 +246,8 @@ func _shorten_keys() -> void:
 		if not key.get_parent() is Container:
 			key.size.y = old[1]
 			key.position = old[2]
+	for node: Node in get_tree().get_nodes_in_group(OVER_WORLD):
+		_give_back_words(node as Control)
 
 
 func _input(event: InputEvent) -> void:
@@ -186,6 +278,23 @@ static func takes(event: InputEvent) -> bool:
 			and _shown._keys.get_global_rect().has_point((event as InputEventMouse).position)
 
 
+## Brings a row into view when the page it is on is higher than the screen.
+static func bring(row: Control) -> void:
+	if _moves(row):
+		_shown._wanted = row
+
+
+## Moves the page on by what a list on it could not scroll any further.
+static func push(list: Control, units: float) -> void:
+	if _moves(list):
+		_shown._down += units * _shown._host.scale.y
+
+
+static func _moves(it: Control) -> bool:
+	return is_instance_valid(_shown) and _shown._on and _shown._keys.visible \
+			and is_instance_valid(_shown._panel) and _shown._panel.is_ancestor_of(it)
+
+
 ## Finds the page on top and makes its keys tall enough.
 func _look(pages: Array[Node]) -> void:
 	var host: Control = null
@@ -204,11 +313,18 @@ func _look(pages: Array[Node]) -> void:
 			panel = found
 			host = host_of(found, node)
 			_close_key.visible = not node.has_meta(NO_CLOSE)
+			_whole = node.has_meta(WHOLE)
 	if host == null and _on or host != _host or panel != _panel:
+		for page: Variant in _under.keys():
+			if not is_instance_valid(page) or not (page as Control).is_visible_in_tree():
+				_under.erase(page)
+		if _on and _still_open():
+			_under[_panel] = _down
 		_let_go()
 		_host = host
 		_panel = panel
-		_down = 0.0
+		_down = _under.get(panel, 0.0) if panel != null else 0.0
+		_under.erase(panel)
 		_on = _host != null
 		if _on:
 			_host.set_meta(OLD_PLACE, [_host.offset_left, _host.offset_top, _host.offset_right, _host.offset_bottom])
@@ -220,7 +336,7 @@ func _look(pages: Array[Node]) -> void:
 
 ## The largest panel of a page that does not fill the screen. Null when the page has none, or
 ## when it already sizes itself.
-static func panel_of(page: Node) -> Control:
+func panel_of(page: Node) -> Control:
 	if page.has_meta(OWN_FIT):
 		return null
 	var from: Node = page
@@ -232,7 +348,7 @@ static func panel_of(page: Node) -> Control:
 	var most: float = 0.0
 	var room: Vector2 = page.get_viewport().get_visible_rect().size
 	# A small page can be the panel itself.
-	for node: Node in ([from] if from is Control else []) + from.find_children("*", "Control", true, false):
+	for node: Node in ([from] if from is Control else []) + _inside(from):
 		var it := node as Control
 		if not (it is PanelContainer or it is Panel or it is NotebookPaper) or not it.is_visible_in_tree():
 			continue
@@ -278,7 +394,7 @@ static func host_of(panel: Control, page: Node) -> Control:
 
 func _grow_keys() -> void:
 	var least: float = ceilf(KEY / (pixels() * _zoom()))
-	for node: Node in _panel.find_children("*", "Control", true, false):
+	for node: Node in _inside(_panel):
 		var key := node as Control
 		if not (key is BaseButton or key is Slider or key is LineEdit):
 			continue
@@ -294,7 +410,7 @@ func _grow_keys() -> void:
 ## place of its own keeps its size: there may be no room around it.
 func _grow_words() -> void:
 	var least: int = ceili(WORDS / (pixels() * _zoom()))
-	for node: Node in _panel.find_children("*", "Control", true, false):
+	for node: Node in _inside(_panel):
 		if node.get_parent() is Container:
 			_enlarge(node as Control, least)
 
@@ -339,7 +455,9 @@ static func _word_parts(it: Control) -> Array[StringName]:
 func _zoom() -> float:
 	var room: Vector2 = _keys.get_viewport_rect().size
 	var wide: float = minf(MOST, (room.x - EDGE * 2.0) / maxf(1.0, _panel.size.x))
-	if _panel.size.y * wide > room.y - EDGE * 2.0:
+	if _whole:
+		wide = minf(wide, (room.y - EDGE * 2.0) / maxf(1.0, _panel.size.y))
+	elif _panel.size.y * wide > room.y - EDGE * 2.0:
 		wide = minf(MOST, (room.x - EDGE * 3.0 - KEY / pixels()) / maxf(1.0, _panel.size.x))
 	return maxf(1.0, wide)
 
@@ -375,10 +493,13 @@ func _place() -> void:
 ## Most pages pick CLOSE as they open, and that must not start them at the bottom.
 func _follow_focus(zoom: float, inside: Rect2, room: Vector2) -> void:
 	var now: Control = get_viewport().gui_get_focus_owner()
-	if now == _focused:
-		return
+	var picked: bool = now != _focused and _steered
 	_focused = now
-	if not _steered or now == null or not _panel.is_ancestor_of(now):
+	if is_instance_valid(_wanted):
+		now = _wanted
+		picked = true
+	_wanted = null
+	if not picked or now == null or not _panel.is_ancestor_of(now):
 		return
 	var at: Rect2 = _host.get_global_transform().affine_inverse() * now.get_global_rect()
 	var top: float = (at.position.y - inside.position.y) * zoom
@@ -427,6 +548,7 @@ func _let_go() -> void:
 	_on = false
 	_host = null
 	_panel = null
+	_wanted = null
 	_focused = null
 	_steered = false
 
