@@ -328,6 +328,12 @@ func test_the_mouse_stays_as_it_was_and_far_away_nothing_is_offered() -> String:
 		room._near_use._process(0.0)
 		if why == "" and (room._near_use.pick() != null or room._near_use._prompt.visible or not "press E, or click it." in room._hint.text):
 			why = "With nothing in reach there is no prompt, and the line says how: '%s'" % room._hint.text
+		_use_pad(true)
+		for words: String in [PhobosServiceTunnel.AMBIENT_HINT, PhobosDepth.AMBIENT_HINT, PhobosDepth2.AMBIENT_HINT, DeimosDepth.AMBIENT_HINT]:
+			var line: String = room._near_use.line(words)
+			if why == "" and (not "press A." in line or "click" in line.to_lower()):
+				why = "On a controller the line names the button: '%s'" % line
+		_use_pad(false)
 		var held: bool = RoverController.input_blocked
 		RoverController.input_blocked = true
 		room.walker.position = PhobosServiceTunnel.LADDER_AT
