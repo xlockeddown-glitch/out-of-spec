@@ -280,18 +280,68 @@ func test_nobody_else_is_welcomed() -> String:
 		return "")
 
 
-func test_the_welcome_fits_with_large_text() -> String:
+func test_both_sheets_fit_a_guest_with_large_text() -> String:
 	return await _as_guest(20, func(layer: CanvasLayer) -> String:
 		return await Text.new()._at(1.25, func() -> String:
+			for first_days: bool in [false, true]:
+				var guide := ControlsGuideUI.new()
+				layer.add_child(guide)
+				var sheet: QuickStart = QuickStart.open_from(guide, true) if first_days else GuestWelcome.welcome(guide)
+				await Guide.new()._frames(4)
+				var room := Vector2(GameSettings.drawn_size()) / 1.25
+				var paper := sheet._close.get_parent().get_parent() as PanelContainer
+				if paper.size.x > room.x or paper.size.y > room.y or Text.new()._outside(sheet) != "":
+					return "The %s sheet needs %s in %s." % ["first-days" if first_days else "welcome", paper.size, room]
+				for line: Label in sheet._lines:
+					if line.text == "" or line.get_visible_line_count() < line.get_line_count():
+						return "A line is cut: '%s'." % line.text
+				sheet._dismiss()
+				guide.free()
+			return ""))
+
+
+func test_a_new_guest_has_quiet_mornings_after_the_one_they_came() -> String:
+	return await _as_guest(20, func(_layer: CanvasLayer) -> String:
+		var got: Array[bool] = []
+		for who: String in [GUEST, HOST]:
+			GameState.local_player_id = who
+			for day: int in [20, 21, 22, 23, 24]:
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 6.0)
+				MorningPost.forget()
+				got.append(MorningPost.is_quiet("BRAM: Nice work."))
+				if MorningPost.is_quiet("STORM: It comes tonight."):
+					return "A storm warning waits on day %d." % day
+		MorningPost.forget()
+		if got != ([false, true, true, true, false, false, false, false, false, false] as Array[bool]):
+			return "Quiet for the guest on days 20 to 24, then for the host: %s" % [got]
+		return "")
+
+
+func test_the_later_ideas_wait_for_a_new_guest() -> String:
+	return await _as_guest(20, func(_layer: CanvasLayer) -> String:
+		for new: bool in [true, false]:
+			var later: int = 0
+			for day: int in range(20, 20 + TodaySpots.GAMES.size()):
+				_day(day)
+				GameState.action_counts = {}
+				if new:
+					FirstDays.note_joined(GameState, GUEST)
+				later += int(str(WhatNow._game(GameState, GUEST, day).get("id", "")).trim_prefix(TodaySpots.PREFIX) in WhatNow.LATER_GAMES)
+			if (later == 0) != new:
+				return "A guest who is %s got %d later games." % ["new" if new else "known", later]
+		return "")
+
+
+func test_the_first_days_sheet_tells_a_guest_who_saves_the_farm() -> String:
+	return await _as_guest(20, func(layer: CanvasLayer) -> String:
+		for guest: bool in [true, false]:
+			FarmCommands.guest = guest
 			var guide := ControlsGuideUI.new()
 			layer.add_child(guide)
-			var sheet: GuestWelcome = GuestWelcome.welcome(guide)
-			await Guide.new()._frames(4)
-			var room := Vector2(GameSettings.drawn_size()) / 1.25
-			var paper := sheet._close.get_parent().get_parent() as PanelContainer
-			if paper.size.x > room.x or paper.size.y > room.y or Text.new()._outside(sheet) != "":
-				return "The welcome needs %s in %s." % [paper.size, room]
-			for line: Label in sheet._lines:
-				if line.text == "" or line.get_visible_line_count() < line.get_line_count():
-					return "A line is cut: '%s'." % line.text
-			return ""))
+			var sheet: QuickStart = QuickStart.open_from(guide, true)
+			var line: String = sheet._lines[5].text
+			sheet._dismiss()
+			guide.free()
+			if line.begins_with("Sleep to save") == guest or line.contains("the host's computer") != guest:
+				return "%s reads: %s" % ["A guest" if guest else "The host", line]
+		return "")

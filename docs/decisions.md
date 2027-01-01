@@ -4266,7 +4266,8 @@ All 18 quiet milestones now have rewards. The host uses the acting player's step
 - The host writes down the farm day when a new guest first joins. It goes in `action_counts` under `joined_farm`, which is saved and sent already, because `SAVED_LATER` may not grow. As with `today:lay_substrate`, its "count" is a day.
 - `FirstDays.is_new(farm, player)` answers whether a player is in their first days: the farm is that young, or they came as a guest in the last four days. Help for a person asks it. Storms, audits, prices and quests keep to the farm's day.
 - A guest the farm already knew has no day written down, so they count as an old hand. A new name on an old farm counts as new.
-- On the phone's NEXT line, an opening quest or the Long Recal only leads a new guest on the farm while its step can be done right now. Otherwise the line names their first idea.
+- On the phone's NEXT line, an opening quest only leads a new guest on the farm while its step can be done right now. This goes for a guest who joins on days 1 to 4 too. The Long Recal leads them unless its next step is a wait. Its steps that earn credits or levels still lead. When neither leads, the line names their first idea.
+- A new guest's phone rings at most twice at wake-up on their first three mornings here, as on a new farm. The ideas that wait for day 5 wait for them too. The late rows of the actions menu keep to the farm: they ask what the farm has done, and two players on one farm should find the same menu.
 - On a farm they have not been to, a new guest gets one sheet about what is shared and what is their own. It waits until they are on foot, nothing is open and no key is down. Each PC remembers which farms have shown it.
 
 ## 2026-12-31 - Late rows wait until they are close (slice 1071)

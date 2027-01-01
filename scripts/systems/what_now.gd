@@ -445,7 +445,7 @@ static func _game(farm: Node, who: String, day: int) -> Dictionary:
 	var pick: Dictionary = {}
 	var best := books.size()
 	for row: Dictionary in TodaySpots.read(farm, who, day).rows:
-		if not WithinReach.ideas_open(farm) and row.id.trim_prefix(TodaySpots.PREFIX) in LATER_GAMES:
+		if not WithinReach.ideas_open(farm, who) and row.id.trim_prefix(TodaySpots.PREFIX) in LATER_GAMES:
 			continue
 		var rank := posmod(books.find(row.id.trim_prefix(TodaySpots.PREFIX)) - start, books.size())
 		if rank < best:
@@ -490,7 +490,7 @@ static func _little(farm: Node, who: String, day: int, wanted: Array[String], ch
 			and (chosen == "gnats" or (GameState.Gnats.outside(farm, who) and farm.gnat_jars.get(who, {}).get("mask", 0) == 0)):
 		picks.append(_idea("Little", "gnats", "Look for glow gnats", "Jars are by the tree.", "gnats"))
 	var sand: Dictionary = farm.sand_castles
-	if (chosen == "sand" or not sand.get("players", {}).is_empty() or WithinReach.ideas_open(farm)) and sand.get("plots", {}).size() < 4 and sand.get("players", {}).get(who, [-1])[0] != day and GameState.Castles.site(farm).is_finite():
+	if (chosen == "sand" or not sand.get("players", {}).is_empty() or WithinReach.ideas_open(farm, who)) and sand.get("plots", {}).size() < 4 and sand.get("players", {}).get(who, [-1])[0] != day and GameState.Castles.site(farm).is_finite():
 		picks.append(_idea("Little", "sand", "Build a sandcastle", "A bucket is waiting.", "sand"))
 	var pet: String = farm.active_pet(who)
 	if farm.fetch_books.get(who, {}).get("day") != day and (PetFetch.ready(farm, who, pet) or (chosen == "fetch" and pet != "")):
