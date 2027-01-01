@@ -4,13 +4,16 @@ const RIM := ScopeTheme.AMBER
 const WATER := RiverPumpSite.WATER_COLOR
 const FOAM := ShowpieceArt.WATER_RIM
 var _lift := 0.0
+var _goal := 0.0
 var _stage := ""
 var _jack := false
+var _blind := false
 var _motion: Tween
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(228, 176)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	clip_contents = true
 	GameState.side_changed.connect(_refresh)
 	GameSettings.bus().reduced_effects_changed.connect(_refresh.unbind(1))
 	_refresh()
@@ -18,18 +21,28 @@ func _ready() -> void:
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[TankQuest.ID]
 	var stage: String = row.stage
-	var jack: bool = stage == "why" and row.found & TankQuest.READY
-	if stage == _stage and jack == _jack and not GameSettings.reduced_effects():
+	var jack: bool = stage == "why" and row.found & (TankQuest.READY | TankQuest.CRANKED)
+	var lift := TankQuest.rise() if stage in ["jacked", "chosen"] else TankQuest.lift(row)
+	_blind = TankQuest.blind(row)
+	if stage == _stage and jack == _jack and lift == _goal and not GameSettings.reduced_effects():
+		queue_redraw()
 		return
 	if _motion:
 		_motion.kill()
-	if stage == "jacked" and _stage == "why" and not GameSettings.reduced_effects():
+	if _stage == "why" and lift != _lift and not GameSettings.reduced_effects():
 		_motion = create_tween()
-		_motion.tween_method(_raise, 0.0, TankQuest.rise(), 1.2).set_trans(Tween.TRANS_SINE)
+		_motion.tween_method(_raise, _lift, lift, minf(1.2, absf(lift - _lift) * 0.12)).set_trans(Tween.TRANS_SINE)
 	else:
-		_raise(TankQuest.rise() if stage in ["jacked", "chosen"] else 0.0)
+		_raise(lift)
+	_goal = lift
 	_stage = stage
 	_jack = jack
+
+## A friend can walk up or away without any news from the farm.
+func _process(_delta: float) -> void:
+	if _stage == "why" and TankQuest.blind(GameState.side_state[TankQuest.ID]) != _blind:
+		_blind = not _blind
+		queue_redraw()
 
 func _raise(cm: float) -> void:
 	_lift = cm
@@ -45,11 +58,15 @@ func _draw() -> void:
 	var left := Vector2(0, water + near_cm)
 	var right := Vector2(span, water + far_cm)
 	var wall := Vector2.UP * 76
-	draw_set_transform((size - Vector2(span, 176)) * 0.5, 0)
+	if _blind:  # Down by the far leg there is only the jack and the underside of the tank.
+		draw_set_transform(Vector2(size.x * 0.56, size.y - 20) - Vector2(span - 20, 146) * 2.0, 0, Vector2.ONE * 2.0)
+	else:
+		draw_set_transform((size - Vector2(span, 176)) * 0.5, 0)
 	# The waterline stays horizontal as both depths change.
 	draw_colored_polygon([left, left + wall, right + wall, right], ScopeTheme.GLASS_DEEP)
-	draw_colored_polygon([left, Vector2(0, water), Vector2(span, water), right], WATER)
-	draw_line(Vector2(0, water), Vector2(span, water), FOAM, 4)
+	if not _blind:
+		draw_colored_polygon([left, Vector2(0, water), Vector2(span, water), right], WATER)
+		draw_line(Vector2(0, water), Vector2(span, water), FOAM, 4)
 	for foot: Vector2 in [left, right]:
 		draw_line(foot, foot + Vector2.DOWN * 26, RIM, 12)
 		draw_line(foot + Vector2(-11, 26), foot + Vector2(11, 26), RIM, 6)
@@ -67,7 +84,7 @@ func _draw() -> void:
 	draw_polyline([left, left + wall, right + wall, right, left], RIM, 6, true)
 	draw_line(left + wall + Vector2(-6, 0), right + wall + Vector2(6, 0), ScopeTheme.INK, 6, true)
 	for side: int in 2:
-		if _stage == "" or (side == 1 and _stage in ["asked", "dry"]):
+		if _blind or _stage == "" or (side == 1 and _stage in ["asked", "dry"]):
 			continue
 		var cm := far_cm if side else near_cm
 		var x := span - 9 if side else 9.0
@@ -75,4 +92,4 @@ func _draw() -> void:
 		for y: float in [water, water + cm]:
 			draw_line(Vector2(x - 4, y), Vector2(x + 4, y), ScopeTheme.INK, 3)
 		draw_string(get_theme_default_font(), Vector2(x - 85 if side else x + 5, water + 29),
-			SP811.number(cm, 0) + " cm", HORIZONTAL_ALIGNMENT_CENTER, 80, 20, Color.WHITE)
+			TankQuest.cm(snappedf(cm, 0.5)) + " cm", HORIZONTAL_ALIGNMENT_CENTER, 80, 20, Color.WHITE)

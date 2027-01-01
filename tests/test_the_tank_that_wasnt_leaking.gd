@@ -35,15 +35,22 @@ func _dip(farm: Node, who: String) -> bool:
 	farm._walkers().stand(who, ClaimPatch.ground(GroundfallCamp.stand_at("ferro")))
 	return farm.side_step(ID, "talk").ok and farm.side_step(ID, "open").ok and farm.side_step(ID, "play").ok
 
+func _crank(farm: Node, moves: Array) -> bool:
+	for move: float in moves:
+		farm.side_answer(ID, move)  # Down from the ground does nothing.
+	return is_equal_approx(Q.lift(farm.side_state[ID]), Q.rise())
+
 func test_all_patches_and_both_edges() -> String:
-	for run: Array in [["leave", 50.0, 12.0], ["paint", 49.5, 12.5], ["badge", 50.5, 11.5]]:
+	for run: Array in [["leave", 50.0, [Q.UP, Q.UP, Q.UP, Q.DOWN, Q.DOWN, Q.DOWN]],
+			["paint", 49.5, [Q.UP, Q.DOWN, Q.DOWN, Q.DOWN, Q.UP, Q.UP]], ["badge", 50.5, [Q.DOWN, Q.UP, Q.UP, Q.DOWN, Q.UP, Q.DOWN, Q.DOWN]]]:
 		var why := Solo.new()._with(func(farm: Node, who: String) -> String:
 			var before := [farm.credits, farm.lab_xp, farm.quest_point_total(who), GameClock.elapsed_days]
 			if not _dip(farm, who) or not farm.side_answer(ID, run[1]).ok or not farm.side_answer(ID, Q.LEAN).ok:
 				return "Could not explain the readings."
-			if farm.side_step(ID, "serve").ok or not farm.side_answer(ID, run[2]).ok or farm.side_choose(ID, run[0]).ok:
-				return "The lift needs an answer and a turn of the jack."
-			if not farm.side_step(ID, "serve").ok or farm.side_state[ID].stage != "jacked":
+			if farm.side_step(ID, "serve").ok or farm.side_answer(ID, 12.0).ok or farm.side_choose(ID, run[0]).ok:
+				return "Only the jack lifts the leg."
+			if not _crank(farm, run[2]) or farm.side_state[ID].stage != "why" or not farm.side_answer(ID, Q.AGREE).ok \
+					or farm.side_state[ID].stage != "jacked":
 				return "The tank stayed tilted."
 			var reply: Dictionary = farm.side_choose(ID, run[0])
 			var row: Dictionary = farm.side_state[ID]
@@ -62,7 +69,7 @@ func test_every_miss_and_retry() -> String:
 		if not _dip(farm, who):
 			return "Missing dipstick."
 		for group: Array in [["dipped", {49.49: "average", 50.51: "average"}, 50.0],
-				["mean", {Q.HOLE: "ground", Q.TAP: "shut"}, Q.LEAN], ["why", {6.0: "half", 11.49: "gap", 12.51: "gap"}, 12.0]]:
+				["mean", {Q.HOLE: "ground", Q.TAP: "shut"}, Q.LEAN]]:
 			var before: Dictionary = farm.side_state[ID].duplicate()
 			var late: Dictionary = farm.side_answer(ID, 50.0 if group[0] == "mean" else Q.LEAN)
 			if late.ok or farm.side_state[ID] != before or (group[0] != "mean" and late.line != Q.line("negative")):
@@ -77,6 +84,80 @@ func test_every_miss_and_retry() -> String:
 			if not farm.side_answer(ID, group[2]).ok or farm.side_state[ID].found & Q.HINT:
 				return "Could not correct " + group[0]
 		return "")
+
+## Cranking is free, the water runs the other way after too much, and one player can do it all.
+func test_the_jack_alone() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _dip(farm, who) or not farm.side_answer(ID, 50.0).ok or not farm.side_answer(ID, Q.LEAN).ok:
+			return "Could not reach the jack."
+		var time := GameClock.elapsed_days
+		var ground: Dictionary = farm.side_answer(ID, Q.DOWN)
+		if ground.ok or ground.line != Q.line("stuck") or not farm.side_answer(ID, Q.AGREE).ok or farm.side_state[ID].stage != "why":
+			return "The leg was still in the ground."
+		for turn: Array in [[Q.UP, 5.0, "46.5", "53.5"], [Q.UP, 10.0, "49", "51"], [Q.UP, 15.0, "51.5", "48.5"], [Q.UP, 20.0, "54", "46"]]:
+			var reply: Dictionary = farm.side_answer(ID, turn[0])
+			var row: Dictionary = farm.side_state[ID]
+			var said: String = Q.readings("reads", row)
+			if not reply.ok or row.value != turn[1] or turn[2] + " cm" not in said or turn[3] + " cm" not in said or said not in Q.card(row).lines:
+				return "Wrong readings at %s: %s" % [turn, said]
+			if not farm.side_answer(ID, Q.AGREE).ok or farm.side_state[ID].stage != "why":
+				return "Agreed at %s cm." % turn[1]
+		if farm.side_answer(ID, Q.UP).ok or not _crank(farm, [Q.DOWN, Q.DOWN, Q.DOWN, Q.DOWN, Q.DOWN, Q.DOWN, Q.DOWN, Q.DOWN]):
+			return "Could not come back down."
+		if farm.side_state[ID].keys().size() != SideCase.EMPTY.size() or GameClock.elapsed_days != time:
+			return "The jack cost time."
+		return "" if farm.side_answer(ID, Q.AGREE).ok and farm.side_state[ID].stage == "jacked" else "Could not finish alone.")
+
+## An older book can wait for the sum, hold its hint, or wait for the one turn of the jack.
+func test_books_from_before_the_jack() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _dip(farm, who):
+			return "Missing dipstick."
+		for old: Array in [[0, Q.LEAN], [Q.HINT, 6.0], [Q.HINT, 13.0], [Q.READY, 12.0]]:
+			farm.side_state[ID].merge({"stage": "why", "found": old[0], "value": old[1]}, true)
+			var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+			var why: String = farm.farm_from_dict(saved)
+			farm._walkers().stand(who, ClaimPatch.ground(GroundfallCamp.stand_at("ferro")))
+			var page := Q.card(farm.side_state[ID])
+			if why != "" or page.choices.is_empty() or page.cost or Q.lift(farm.side_state[ID]) != 0.0:
+				return "Lost the old page %s. %s" % [old, why]
+			if old[0] == Q.READY:
+				if farm.side_answer(ID, Q.UP).ok or not farm.side_step(ID, "serve").ok:
+					return "The old turn of the jack is gone."
+			elif not _crank(farm, [Q.UP, Q.UP, Q.UP, Q.DOWN, Q.DOWN, Q.DOWN]) or not farm.side_answer(ID, Q.AGREE).ok:
+				return "Could not crank from %s." % [old]
+			if farm.side_state[ID].stage != "jacked":
+				return "Could not finish from %s." % [old]
+		return "")
+
+## One is under the leg and cannot see the glass. The other one sees it and calls.
+func test_two_at_the_tank() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		var held := CoopSession.players.duplicate()
+		CoopSession.players.append("pal")
+		var why := _two(farm, who)
+		CoopSession.players.assign(held)
+		return why)
+
+func _two(farm: Node, who: String) -> String:
+	if not _dip(farm, who) or not farm.side_answer(ID, 50.0).ok or not farm.side_answer(ID, Q.LEAN).ok:
+		return "Could not reach the jack."
+	if Q.friend_here(farm, who):
+		return "A friend who is somewhere else cannot call."
+	farm._walkers().stand("pal", ClaimPatch.ground(GroundfallCamp.stand_at("ferro")))
+	if not Q.friend_here(farm, who) or not Q.friend_here(farm, "pal"):
+		return "They stand side by side."
+	# [who, move, who is under the leg afterward, the call that is heard]
+	for turn: Array in [[who, Q.UP, who, 0], ["pal", Q.CALL_UP, who, Q.CALLED_UP], [who, Q.UP, who, 0], [who, Q.UP, who, 0],
+			["pal", Q.CALL_UP, who, Q.CALLED_UP], ["pal", Q.CALL_DOWN, who, Q.CALLED_DOWN], ["pal", Q.AGREE, who, Q.CALLED_DOWN],
+			[who, Q.DOWN, who, 0], [who, Q.AGREE, who, 0], ["pal", Q.SWAP, "pal", 0], [who, Q.CALL_DOWN, "pal", Q.CALLED_DOWN],
+			["pal", Q.DOWN, "pal", 0], ["pal", Q.DOWN, "pal", 0]]:
+		var reply: Dictionary = farm.side_answer(ID, turn[1], turn[0])
+		var row: Dictionary = farm.side_state[ID]
+		if not reply.ok or row.stage != "why" or not Q.under_leg(row, turn[2]) or Q.under_leg(row, "pal" if turn[2] == who else who) \
+				or row.found & Q.CALLS != turn[3]:
+			return "Mixed up the places at %s: %s %s" % [turn, reply, row]
+	return "" if farm.side_answer(ID, Q.AGREE, who).ok and farm.side_state[ID].stage == "jacked" else "They agreed, but the tank is not level."
 
 func test_saved_hint() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
@@ -106,8 +187,10 @@ func test_guest_at_ferro_only() -> String:
 		farm.side_quests()
 		var who: String = net._id(guest)
 		for task: Array in [[&"side_step", "talk", "asked"], [&"side_step", "open", "dry"], [&"side_step", "play", "dipped"],
-				[&"side_answer", 50.0, "mean"], [&"side_answer", Q.LEAN, "why"], [&"side_answer", 12.0, "why"],
-				[&"side_step", "serve", "jacked"], [&"side_choose", "badge", "chosen"]]:
+				[&"side_answer", 50.0, "mean"], [&"side_answer", Q.LEAN, "why"], [&"side_answer", Q.UP, "why", 5.0],
+				[&"side_answer", Q.UP, "why", 10.0], [&"side_answer", Q.CALL_UP, "why", 10.0], [&"side_answer", Q.UP, "why", 15.0],
+				[&"side_answer", Q.DOWN, "why", 14.0], [&"side_answer", Q.DOWN, "why", 13.0], [&"side_answer", Q.DOWN, "why", 12.0],
+				[&"side_answer", Q.AGREE, "jacked", 12.0], [&"side_choose", "badge", "chosen"]]:
 			var args := [ID, task[1]]
 			var before: Dictionary = farm.side_state[ID].duplicate()
 			for away: String in ["home", "transit", "camp"]:
@@ -126,7 +209,7 @@ func test_guest_at_ferro_only() -> String:
 			var reply: Variant = net._ask(guest, task[0], args)
 			var row: Dictionary = farm.side_state[ID]
 			if not (reply is Dictionary and reply.ok) or row.by != who or row.stage != task[2] or row == before \
-					or (task[0] == &"side_answer" and row.value != task[1]):
+					or (task[0] == &"side_answer" and row.value != task[-1 if task.size() > 3 else 1]):
 				return "Host missed %s: %s" % [task, reply]
 			if not net._both(func() -> bool: return guest.commands.state.side_state[ID] == row):
 				return "Guest missed " + task[2]
@@ -235,6 +318,7 @@ func test_cutaway_and_long_hints_fit() -> String:
 	root.size = held[0]
 	root.content_scale_size = held[1]
 	Input.emulate_mouse_from_touch = held[2]
+	CoopSession.players.erase("pal")
 	return why
 
 func _pages(world: RefCounted, farm: Node) -> String:
@@ -248,8 +332,14 @@ func _pages(world: RefCounted, farm: Node) -> String:
 		root.content_scale_size = GameSettings.units_for(size)
 		SideCardUI.open_for(farm, ID, Q.card)
 		var page := farm.get_child(-1) as SideCardUI
-		for sample: Array in [["dipped", 44.0], ["mean", Q.TAP], ["why", 6.0], ["why", 13.0], ["jacked", 0.0]]:
-			GameState.side_state[ID].merge({"stage": sample[0], "value": sample[1], "found": Q.HINT if sample[1] else 0}, true)
+		for sample: Array in [["dipped", 44.0], ["mean", Q.TAP], ["why", 0.0, 0], ["why", 5.0, Q.CRANKED, "", "friend"],
+				["why", 10.0, Q.CRANKED | Q.CALLED_UP, "pal", "friend"], ["why", 13.0, Q.CRANKED, "me"], ["jacked", 0.0]]:
+			GameState.side_state[ID].merge({"stage": sample[0], "value": sample[1], "found": sample[2] if sample.size() > 2 else Q.HINT if sample[1] else 0,
+				"by": GameState.local_player_id if sample.size() > 3 and sample[3] == "me" else "pal" if sample.size() > 3 else "", "pick": ""}, true)
+			CoopSession.players.erase("pal")
+			if sample.size() > 4:
+				CoopSession.players.append("pal")
+				GameState._walkers().stand("pal", ClaimPatch.ground(GroundfallCamp.stand_at("ferro")))
 			GameState.side_changed.emit()
 			await world._frames(5)
 			var drawing := page._lines.get_parent().get_child(0) as Control
@@ -258,8 +348,13 @@ func _pages(world: RefCounted, farm: Node) -> String:
 			var why: String = await Fit.new()._fits(page, false)
 			if why != "":
 				return "%s %s: %s" % [size, sample, why]
+			if sample.size() > 3:
+				# After a call the friend acted last, so the one who waits under the leg is the other one.
+				var blind: bool = sample.size() > 4 and (sample[3] == "me" or sample[2] & Q.CALLED_UP)
+				if Q.blind(GameState.side_state[ID]) != blind or (" cm" in " ".join(page._said)) == blind:
+					return "Only the one under the leg misses the readings: %s" % [sample]
 			if sample[1] == 13.0:
-				for caption: String in ["1", "2", SideCase.words("answer"), Q.line("crank")]:
+				for caption: String in [Q.line("down"), Q.line("agree")]:
 					page._hold_until = 0
 					for stop: Control in page._stops:
 						if stop is Button and stop.text == PlayerText.glue(caption):
@@ -270,6 +365,6 @@ func _pages(world: RefCounted, farm: Node) -> String:
 							break
 					await world._frames(4)
 				if GameState.side_state[ID].stage != "jacked":
-					return "Could not enter the lift and crank the jack at %s." % size
+					return "Could not use the jack at %s." % size
 		page.free()
 	return ""

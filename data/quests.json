@@ -2660,7 +2660,7 @@
           "check": "side_stage", "quest": "gerald_underground", "is": ["percent", "why", "watered", "named"]},
         {"id": "why", "text": "Tell Posy why the probe read high, at the laundry pod or by radio at the pot on Olympus.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["why", "watered", "named"]},
-        {"id": "watered", "text": "At the pot on Olympus, work out how many grams of water to add.",
+        {"id": "watered", "text": "At the pot on Olympus, pour in the water the peas need.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["watered", "named"]},
         {"id": "named", "text": "At the pot on Olympus, write a name for the seedling on the tag.",
           "check": "side_stage", "quest": "gerald_underground", "is": ["named"]}
@@ -2811,7 +2811,7 @@
           "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["mean", "why", "jacked", "chosen"]},
         {"id": "why", "text": "Explain to Ferro why the water looks low at one end.",
           "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["why", "jacked", "chosen"]},
-        {"id": "jacked", "text": "Work out how far to lift the far leg and crank the jack.",
+        {"id": "jacked", "text": "Crank up the far leg until the water is the same depth at both ends.",
           "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["jacked", "chosen"]},
         {"id": "chosen", "text": "Choose what to do with Ferro's four patches.",
           "check": "side_stage", "quest": "the_tank_that_wasnt_leaking", "is": ["chosen"]}
@@ -2925,9 +2925,9 @@
       "steps": [
         {"id": "asked", "text": "Ask Philippa in the Quiet House lounge about her soup.",
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["asked", "pointed", "taped", "dipped", "why", "off", "served"]},
-        {"id": "pointed", "text": "Point Philippa’s thermometer at the silver bowl.",
+        {"id": "pointed", "text": "Point Philippa’s thermometer at the things on the table.",
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["pointed", "taped", "dipped", "why", "off", "served"]},
-        {"id": "taped", "text": "Put dull tape on the same bowl and check the tape.",
+        {"id": "taped", "text": "Feel how warm the bowl is, then check it with dull tape on.",
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["taped", "dipped", "why", "off", "served"]},
         {"id": "dipped", "text": "Dip the kitchen thermometer into the soup.",
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["dipped", "why", "off", "served"]},

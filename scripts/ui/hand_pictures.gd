@@ -285,3 +285,55 @@ static func drive(c: HandWork.Bench, value: float) -> void:
 	for x: float in [-28, 28]:
 		_tire(c, Vector2(at.x + x, 88), 17, road / 17)
 	gauge(c, Vector2(c.size.x - 64, HIGH / 2), 58, SpeedingQuest.tape().drive.top, SP811.integer(roundi(value)) + " km/h")
+
+## Gerald's pot on the kitchen scale. The can only tips while somebody pours.
+static func gerald(c: HandWork.Bench, value: float, pouring: bool, up: bool) -> void:
+	ground(c, Lamps.NAVY)
+	var x := c.size.x * (0.4 if pouring else 0.5)
+	oval(c, Vector2(x, 20), Vector2(70, 9), 0, Color(PINK, 0.35))
+	ground(c, STEEL, Rect2(x - 62, 112, 124, 14))
+	ground(c, CLAY, Rect2(x - 25, 82, 50, 31))
+	ground(c, CLAY.lightened(0.2), Rect2(x - 30, 76, 60, 11))
+	_pea(c, Vector2(x, 77), not up)
+	if not pouring:
+		return
+	var can := Vector2(x - 84, 40 if value > 0.0 else 84)
+	if value > 0.0:
+		bar(c, can + Vector2(38, -8), Vector2(x - 16, 76), 4, BLUE.lightened(0.35))
+	bar(c, can, can + Vector2(36, -8 if value > 0.0 else -22), 8, BLUE)
+	ground(c, BLUE, Rect2(can - Vector2(26, 18), Vector2(40, 38)))
+	gauge(c, Vector2(c.size.x - 70, HIGH / 2), 58, GeraldQuest.tune().pour.top, SP811.integer(roundi(value)) + " g")
+
+
+## Everything from the warming shelf, with what the thermometer said about it.
+static func supper(c: Control, _value: float, found: int) -> void:
+	ground(c, CREAM)
+	ground(c, WOOD, Rect2(0, 92, c.size.x, c.size.y - 92))
+	var shine := STEEL.lightened(0.45)
+	for i: int in 5:
+		var thing: int = SilverBowlQuest.THINGS.keys()[i]
+		var at := Vector2(c.size.x * (i + 0.5) / 5, 92)
+		match thing:
+			0:
+				oval(c, at - Vector2(0, 18), Vector2(33, 20), 0, shine)
+				c.draw_rect(Rect2(at - Vector2(34, 40), Vector2(68, 20)), CREAM)
+				oval(c, at - Vector2(0, 21), Vector2(33, 6), 0, CLAY)
+			SilverBowlQuest.SPOON:
+				bar(c, at + Vector2(32, -5), at + Vector2(-8, -7), 5, shine)
+				oval(c, at + Vector2(-18, -8), Vector2(15, 8), 0, shine)
+			SilverBowlQuest.TEAPOT:
+				c.draw_arc(at + Vector2(-24, -20), 11, PI * 0.5, PI * 1.5, 12, shine, 5, true)
+				bar(c, at + Vector2(18, -14), at + Vector2(35, -31), 7, shine)
+				oval(c, at - Vector2(0, 19), Vector2(25, 19), 0, shine)
+				dot(c, at - Vector2(0, 40), 4, shine)
+			SilverBowlQuest.CROCK:
+				ground(c, CLAY, Rect2(at - Vector2(24, 36), Vector2(48, 36)))
+				ground(c, CLAY.darkened(0.15), Rect2(at - Vector2(28, 42), Vector2(56, 11)))
+			SilverBowlQuest.CUP:
+				ground(c, WOOD.darkened(0.3), Rect2(at - Vector2(17, 32), Vector2(34, 32)))
+		if SilverBowlQuest.shiny(thing):
+			dot(c, at + Vector2(-12, -12), 3, Color.WHITE)
+		var said := "?"
+		if found & (1 << thing):
+			said = SilverBowlQuest.line("reads_shiny" if SilverBowlQuest.shiny(thing) else "reads_dull")
+		text(c, said, Vector2(at.x, 22), INK, 20)
