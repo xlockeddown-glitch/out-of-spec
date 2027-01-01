@@ -97,7 +97,7 @@ func test_title_menu_uses_scope_theme_and_keeps_its_buttons() -> String:
 	return problem
 
 
-func test_skills_ui_uses_scope_theme_and_keeps_its_rows_and_buttons() -> String:
+func test_skills_ui_uses_paper_theme_and_keeps_its_rows_and_buttons() -> String:
 	var kept: Dictionary = SaveGame.snapshot()
 	var me: String = GameState.local_player_id
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
@@ -114,14 +114,14 @@ func test_skills_ui_uses_scope_theme_and_keeps_its_rows_and_buttons() -> String:
 		if child is PanelContainer and (child as PanelContainer).theme_type_variation == ScopeTheme.CARD:
 			cards += 1
 	var row_buttons: Array[String] = _button_texts(view._spend_row)
-	if view.theme != ScopeTheme.theme():
-		problem = "SkillsUI must carry ScopeTheme."
+	if view.theme != PaperTheme.theme():
+		problem = "SkillsUI must carry PaperTheme."
 	elif shell == null or header == null or glass == null:
 		problem = "SkillsUI needs shell, header and glass panels."
-	elif (shell.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color != ScopeTheme.ENAMEL:
-		problem = "SkillsUI shell must use ScopeTheme enamel."
-	elif (view._close_button.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != ScopeTheme.ENAMEL_INSET:
-		problem = "SkillsUI close button must use ScopeTheme button style."
+	elif (shell.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color != NotebookPaper.PAPER:
+		problem = "SkillsUI shell must be a sheet of paper."
+	elif (view._close_button.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != PaperTheme.HONEY:
+		problem = "SkillsUI close button must be a paper key."
 	elif cards != 1 + GameState.skill_ids().size():
 		problem = "SkillsUI must show a card for the lab and each skill: %d" % cards
 	elif row_buttons != ["SPEND AN XP CERTIFICATE  (1 held)"]:
@@ -135,7 +135,7 @@ func test_skills_ui_uses_scope_theme_and_keeps_its_rows_and_buttons() -> String:
 	return problem if problem != "" else back
 
 
-func test_xp_certificate_ui_uses_scope_theme_and_keeps_its_rows_and_buttons() -> String:
+func test_xp_certificate_ui_uses_paper_theme_and_keeps_its_rows_and_buttons() -> String:
 	var kept: Dictionary = SaveGame.snapshot()
 	var me: String = GameState.local_player_id
 	GameState.xp_certificates = { me: { "lump#1": 200 } }
@@ -148,14 +148,14 @@ func test_xp_certificate_ui_uses_scope_theme_and_keeps_its_rows_and_buttons() ->
 	var header: PanelContainer = _find_panel(picker, ScopeTheme.HEADER)
 	var glass: PanelContainer = _find_panel(picker, ScopeTheme.GLASS)
 	var row_buttons: Array[String] = _button_texts(picker._rows)
-	if picker.theme != ScopeTheme.theme():
-		problem = "XpCertificateUI must carry ScopeTheme."
+	if picker.theme != PaperTheme.theme():
+		problem = "XpCertificateUI must carry PaperTheme."
 	elif shell == null or header == null or glass == null:
 		problem = "XpCertificateUI needs shell, header and glass panels."
-	elif (shell.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color != ScopeTheme.ENAMEL:
-		problem = "XpCertificateUI shell must use ScopeTheme enamel."
-	elif (picker._close_button.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != ScopeTheme.ENAMEL_INSET:
-		problem = "XpCertificateUI back button must use ScopeTheme button style."
+	elif (shell.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color != NotebookPaper.PAPER:
+		problem = "XpCertificateUI shell must be a sheet of paper."
+	elif (picker._close_button.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != PaperTheme.HONEY:
+		problem = "XpCertificateUI back button must be a paper key."
 	elif row_buttons.size() != XpCertificateUI.choices(GameState, "lump#1", me).size():
 		problem = "XpCertificateUI must list one button per personal skill: %d" % row_buttons.size()
 	elif not picker._close_button.text.begins_with("BACK") or picker._close_button.get_node_or_null("PadGlyph") == null:

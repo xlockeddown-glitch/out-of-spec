@@ -360,6 +360,13 @@ func test_tank_stages() -> String:
 	return ""
 
 
+func test_bed_114_stages() -> String:
+	var rule := SideCase.rules("thank_you_bed_114")
+	if rule == null or rule.stages() != ["asked", "bells", "beans", "count", "told", "chosen"]:
+		return "Missing bed 114 stages."
+	return "" if rule.picks("chosen") == ["sheets", "all", "whose"] and rule.picks("count") == [] else "Wrong cards."
+
+
 func test_silver_bowl_book() -> String:
 	var rule := SideCase.rules("the_soup_is_never_hot")
 	if rule == null or rule.stages() != ["asked", "pointed", "taped", "dipped", "why", "off", "served"]:

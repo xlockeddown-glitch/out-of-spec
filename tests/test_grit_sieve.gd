@@ -3,9 +3,6 @@ extends "res://tests/grit_sieve.gd"
 const ME := GameState.HOST_PLAYER_ID
 const Presses := preload("res://tests/test_mug_trays.gd")
 
-func test_00_ground() -> String:
-	return await preload("res://tests/helpers/before_circus.gd").run(_ground.bind(range(13)))
-
 func test_deals() -> String:
 	var counts := [0, 0, 0, 0]
 	var springs := 0

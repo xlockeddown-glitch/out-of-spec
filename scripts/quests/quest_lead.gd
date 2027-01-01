@@ -44,8 +44,10 @@ static func of(farm: Node, who: String, open_rows: Variant = null) -> String:
 			"day": int(_entry(farm, who, quest).get("accepted", -1)), "after": _came_after(farm, who, quest), "at": found.size(),
 		})
 	found.sort_custom(_sooner)
+	# An opening quest that QuestGuide.suggested passed over for a new guest doesn't come back here.
+	var opening: Array = DataManager.get_value(TABLE, "opening", [])
 	for one: Dictionary in found:
-		if not waits(farm, who, one.quest):
+		if not waits(farm, who, one.quest) and not (one.id in opening and not QuestGuide._is_for(farm, who, one.id, rows)):
 			return one.id
 	return ""
 

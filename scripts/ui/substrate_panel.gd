@@ -7,8 +7,8 @@ signal inspected(text: String)
 var _tank: String
 var _description: String
 var _rows := VBoxContainer.new()
-var _status := PlanBoardUI._label("", SkillsUI.TEXT, 18)
-var _result := PlanBoardUI._label("", SkillsUI.TEAL, 18)
+var _status := PlanBoardUI._label("", ScopeTheme.INK, 18)
+var _result := PlanBoardUI._label("", ScopeTheme.TEAL, 18)
 var _close := PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
 var _blocked_before: bool
 var _busy: bool = false
@@ -47,7 +47,7 @@ func _ready() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("Tank substrate", SkillsUI.TEAL, 26))
+	column.add_child(PlanBoardUI._label("Tank substrate", ScopeTheme.TEAL, 26))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
@@ -142,9 +142,9 @@ func _refresh() -> void:
 	var laid: String = GameState.tank_substrates.get(_tank, "")
 	var options := _options()
 	if laid == "":
-		_rows.add_child(PlanBoardUI._label("No substrate laid.", SkillsUI.DIM, 18))
+		_rows.add_child(PlanBoardUI._label("No substrate laid.", ScopeTheme.INK_MUTED, 18))
 	elif not options.is_empty():
-		_rows.add_child(PlanBoardUI._label("Replaces %s, which is composted" % Substrates.bed(laid).name.to_lower(), SkillsUI.DIM, 18))
+		_rows.add_child(PlanBoardUI._label("Replaces %s, which is composted" % Substrates.bed(laid).name.to_lower(), ScopeTheme.INK_MUTED, 18))
 	var target: Button
 	for row: Dictionary in options:
 		var factor: float = Substrates.factor(row.id, species)

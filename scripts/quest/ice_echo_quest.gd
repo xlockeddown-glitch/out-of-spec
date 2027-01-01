@@ -40,8 +40,18 @@ func stages() -> Array[String]:
 func picks(stage: String) -> Array[String]:
 	return PICKS if stage in ["why", "mapped"] else ([] as Array[String])
 
+# Pim asks these two himself, so he takes the answers at the ship as well as by radio.
+const TALKS: Array[String] = ["thick", "why"]
+
 static func can_ask(farm: Node) -> bool:
-	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID) and farm.side_state[ID].stage == ""
+	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID) \
+		and (farm.side_state[ID].stage == "" or farm.side_state[ID].stage in TALKS)
+
+static func _by_pim(farm: Node, who: String) -> bool:
+	if farm.place_of(who) != ZonePresence.FARM or farm._walkers().is_in_area(who) or GalleryQuests.pim_in_gallery(farm) \
+			or farm.is_camping(who) or who in farm._in_transit:
+		return false
+	return ClaimCase.foot_of(farm, who).distance_to(SecondCase.spot("pim")) <= SecondCase.REACH_M
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
@@ -50,11 +60,8 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			or who in farm._beds().in_bed or farm._walkers().is_riding(who):
 		return no
 	if stage == "":
-		if act != "step" or arg != "talk" or farm.place_of(who) != ZonePresence.FARM or farm._walkers().is_in_area(who) \
-				or GalleryQuests.pim_in_gallery(farm) or farm.is_camping(who) or who in farm._in_transit:
-			return no
-		return "" if ClaimCase.foot_of(farm, who).distance_to(SecondCase.spot("pim")) <= SecondCase.REACH_M else no
-	if not FarStop.at(farm, who, ZONE, flag(), 0, tune().reach_m):
+		return "" if act == "step" and arg == "talk" and _by_pim(farm, who) else no
+	if not (stage in TALKS and _by_pim(farm, who)) and not FarStop.at(farm, who, ZONE, flag(), 0, tune().reach_m):
 		return line("near")
 	var row: Dictionary = farm.side_state[ID]
 	if act == "read" and stage in ["asked", "tapped"] and arg in range(3):
@@ -106,11 +113,12 @@ func choose(_farm: Node, row: Dictionary, pick: String) -> Dictionary:
 
 static func card(row: Dictionary, at_base: bool) -> Dictionary:
 	var page := {"title": line("title"), "again": line("again"), "lines": [], "choices": {}}
+	page.in_person = not at_base
 	if row.stage == "":
 		page.lines = [line("intro"), line("ask")]
 		page.action = &"side_step"
 		page.choices["talk"] = line("help")
-	elif not at_base:
+	elif not at_base and row.stage != "mapped" and row.stage not in TALKS:
 		page.lines = [line("gear"), line("away")]
 	elif row.stage == "asked":
 		page.action = &"side_read"
@@ -204,7 +212,7 @@ class Page extends SideCardUI:
 		trace.visible = at_base and (row.stage == "asked" and row.found == 3 or row.stage in ["tapped", "speed"])
 		trace.gap = IceEchoQuest.tune().hole_ms / IceEchoQuest.tune().flag_ms if row.stage in ["asked", "tapped"] else 1.0
 		trace.queue_redraw()
-		if at_base and row.found & HINT:
+		if row.found & HINT and (at_base or row.stage in TALKS):
 			_lines.get_child(-1).add_theme_color_override("font_color", ScopeTheme.AMBER)
 
 static func open(from: Node, at_base: bool) -> void:

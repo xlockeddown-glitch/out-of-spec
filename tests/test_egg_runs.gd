@@ -55,8 +55,11 @@ func test_routes() -> String:
 	return ""
 
 func _layout(world: int, day: int) -> Array:
-	return [Forage.layout(world, day), Forage.layout(world, day, true), OldShapes.sites(world, day),
-		SurveyNails.spots(GameState, day), KnockStones.spots(world, day),
+	return [Forage.layout(world, day), Forage.layout(world, day, true)] + _stops(world, day)
+
+# The older stops of a day, without the forage finds.
+func _stops(world: int, day: int) -> Array:
+	return [OldShapes.sites(world, day), SurveyNails.spots(GameState, day), KnockStones.spots(world, day),
 		range(4).map(func(i: int) -> Vector2: return MugTrays.place(GameState, i, day))]
 
 func _scatter(world: int) -> Array:

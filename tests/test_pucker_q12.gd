@@ -626,3 +626,20 @@ func test_the_shore_offers_only_what_is_left() -> String:
 			return "At culprit only the pan should be offered."
 		ready.quest_state.erase(TEN)
 		return "" if PuckerCase.use_at(ready, _spot("pan", "")).is_empty() else "The pan is offered with no quest.")
+
+
+## The steps send you to the mouths, so the bucket and the meter go in there and all the way up
+## to the middle of the stream. No spot belongs to two streams.
+func test_a_stream_can_be_read_from_its_mouth_up() -> String:
+	return _with(func() -> String:
+		for at: Array in [["rust", 0], ["clean", 1], ["middling", 2]]:
+			var groove: Array = PuckerLake.GROOVES[at[1]]
+			for stand: Vector2 in [groove[0], groove[0].lerp(groove[1], 0.5), groove[1], groove[1].lerp(groove[2], 0.5), groove[2]]:
+				for job: String in ["flow", "ph"]:
+					var gs: State = _at("q1" if job == "flow" else "flows")
+					if PuckerCase.use_at(gs, stand).get("value") != at[0]:
+						return "The %s stream is not offered for %s at %s." % [at[0], job, stand]
+					_stand(gs, stand)
+					if not gs.pucker_do(job, at[0], ME) in ["", null]:
+						return "The %s stream refused %s at %s." % [at[0], job, stand]
+		return "")

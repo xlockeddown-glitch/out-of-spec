@@ -179,7 +179,7 @@ func _long_state(id: String) -> String:
 	var short: int = SpecialPets.price(id) - GameState.credits
 	if short > 0:
 		return "%s CR to go." % SP811.integer(short)
-	return "For you alone, and for good." if SpecialPets.is_companion(id) else "For the whole farm. She has three leg spans of room."
+	return "This pet is only for you, and you keep it for good." if SpecialPets.is_companion(id) else "She lives in the dome for the whole farm to see."
 
 
 func _on_act() -> void:
@@ -203,4 +203,4 @@ func _on_act() -> void:
 		return
 	refresh()
 	if asked == picked and answer is String:
-		_note.text = answer if answer != "" else "" if owned else "Sold. She has already turned the page."
+		_note.text = answer if answer != "" else "" if owned else "Sold. She's crossed it off her list."

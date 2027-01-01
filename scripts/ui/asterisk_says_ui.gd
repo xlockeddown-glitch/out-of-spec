@@ -281,7 +281,7 @@ func _advance(delta: float) -> void:
 	if _time < beat:
 		return
 	if _time < beat + pause:
-		_hint.text = "Wait for it. One hoof is thinking."
+		_hint.text = "Wait for her next step."
 		return
 	_time = 0
 	if _shown < row.length():

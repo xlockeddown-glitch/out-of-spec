@@ -166,6 +166,7 @@ static func frame_step(real_seconds: float) -> float:
 func _ready() -> void:
 	theme = ScopeTheme.calibration_fonts()
 	add_to_group(QuestsUI.MODAL_GROUP)
+	set_meta(PhoneZoom.WHOLE, true)
 	_base_title = _title_label.text
 	hide()
 	set_process(false)

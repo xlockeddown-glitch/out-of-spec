@@ -99,6 +99,8 @@ func test_the_phone_names_an_idea_after_day_four() -> String:
 			hud._process(2.0)
 			if hud._led.is_empty() or not hud._pinned_label.visible or not hud._pinned_label.text.begins_with("NEXT"):
 				return "%s: on day 20 with no quest open the top idea should lead: %s" % [who, hud._active_target()]
+		if FirstDays.is_new(GameState, HOST):
+			return "Day 20 is not one of the farm's first days."
 		GameState.local_player_id = HOST
 		GameSettings.set_show_the_way(false)
 		hud._process(2.0)

@@ -164,9 +164,9 @@ func _apply(alone: bool) -> void:
 func _body(alone: bool) -> String:
 	if FarmCommands.guest:
 		_quit_button.text = "QUIT"
-		return "The farm runs on and is saved on the host's computer."
+		return "The farm keeps going and is saved on the host's computer."
 	_quit_button.text = "SAVE AND QUIT"
-	var lead: String = "The game is paused. " if alone else "The farm runs on. "
+	var lead: String = "The game is paused. " if alone else "The farm keeps going. "
 	return lead + "It saves each morning and when you quit here or close the window."
 
 
@@ -213,7 +213,7 @@ func _on_quit() -> void:
 
 func _arm_note() -> String:
 	if FarmCommands.guest:
-		return "Press again to leave. The farm runs on at the host's."
+		return "Press again to leave. The farm keeps going for the host."
 	if CoopSession.players.size() > 1:
 		return "Guests will be dropped. Press again to save and quit."
 	return "Press again to save and quit."

@@ -421,7 +421,7 @@ func _buttons(page: KnockUI, mode: int, host: Dictionary) -> String:
 		page._process(0.1)
 		finish_answer.emit({"ok": true, "shared": true, "full": false})
 		GameClock.elapsed_days -= 1
-		if page._closed or "The stores already have this one." not in page._hint.text or "full" in page._hint.text:
+		if page._closed or "The stores already have this one, but you still get to look at it." not in page._hint.text or "full" in page._hint.text:
 			return "Morning lost the host's shared prize."
 		if host.sent.size() != 2 or host.sent[-2] != host.sent[-1]:
 			return "Retried another ticket."

@@ -636,18 +636,18 @@ func test_cosmetics_paint_and_nameplate_happy_path_and_gate() -> String:
 	var held: Dictionary = _globals()
 	var problem: String = _make_released_robot()
 	GameState.lab_gates_kept.clear()
-	GameState.lab_xp = GameState.xp_for_level(84)
+	GameState.lab_xp = GameState.xp_for_level(42)
 	var ui: RobotsUI = _open_ui()
 
 	if problem == "" and (_find_button(ui._rows, "PAINT ") != null or _find_button(ui._rows, "SET NAMEPLATE") != null):
-		problem = "Cosmetic controls must stay hidden below lab level 85."
+		problem = "Cosmetic controls must stay hidden below lab level 43."
 
 	if problem == "":
-		GameState.lab_xp = GameState.xp_for_level(85)
+		GameState.lab_xp = GameState.xp_for_level(43)
 		ui.open()
 		var paint_btn: Button = _find_button(ui._rows, "PAINT ")
 		if paint_btn == null:
-			problem = "Expected PAINT button at lab level 85."
+			problem = "Expected PAINT button at lab level 43."
 		else:
 			var before_paint: String = GameState.robot_paint("TR-1")
 			await _press(paint_btn)

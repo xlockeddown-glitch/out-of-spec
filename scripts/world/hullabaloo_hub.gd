@@ -69,6 +69,8 @@ var _stands: Dictionary[String, Node3D] = {}
 var _spot_names: Dictionary[String, String] = {}
 var _hailed_people: Dictionary[String, bool] = {}
 var _where: Dictionary[String, Vector3] = {}
+## The day's top hats, and the shelf for what was under them.
+var drift: TopHatField
 
 
 func _moon() -> String:
@@ -165,6 +167,9 @@ func _build_world() -> void:
 	chime_click.rotation_degrees.y = HullabalooTown.TURN_DEG
 	chime_click.clicked.connect(_play)
 	GameState.farm_loaded.connect(func() -> void: concert = null)
+	drift = TopHatField.new(self)
+	drift.settle()
+	drift.scatter()
 
 const Chimes := preload("res://scripts/world/play_it_back.gd")
 const Music := preload("res://scripts/ui/chime_panel.gd")
@@ -505,6 +510,15 @@ func _keyboard_pick() -> Clickable:
 	return best
 
 
+## A hat, unless somebody or something else is nearer.
+func _nearby_pick() -> Clickable:
+	var pick := super()
+	if pick != null or drift == null:
+		return pick
+	var find := drift.pick()
+	return find if find != null and _keyboard_pick() == find else null
+
+
 func _update_verb_prompt(pick: Clickable) -> void:
 	_keyboard_target = null
 	if pick == null and not Controls.shown_pad() and not _pad_pointer.is_paused():
@@ -557,7 +571,7 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 		return
 	if npc_id == Hullabaloo.FIZZ and not _has_story(npc_id):
 		var glow: bool = GlowQuest.offered(GameState) and GameState.side_state[GlowQuest.ID].stage == ""
-		var warmer: bool = WarmerQuest.offered(GameState) and GameState.side_state[WarmerQuest.ID].stage == ""
+		var warmer: bool = WarmerQuest.wants_talk(GameState)
 		if (glow or warmer) and QuestsUI.other_panel_open(get_tree()):
 			return
 		var offer: String = GlowQuest.ID if glow else (WarmerQuest.ID if warmer else "")

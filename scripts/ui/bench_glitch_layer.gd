@@ -17,7 +17,7 @@ const WEB_COLOR := Color(0.93, 0.94, 0.97, 0.6)
 ## All [PLACEHOLDER].
 const BRUSH_TEXT: String = "BRUSH OFF THE WEB"
 const WEB_TEXT: String = "A spider has webbed this display. Brush it off to read it."
-const BRUSHED_TEXT: String = "Web brushed off. Only the glass was covered and nothing was adjusted, so the as-found stands."
+const BRUSHED_TEXT: String = "You brushed the web off. It only covered the glass, so the as-found reading still counts."
 const WET_HANDS_TEXT: String = " Your hands are wet, so the bench game sways. It scores the same."
 
 ## The instrument whose as-found is webbed, or "".
