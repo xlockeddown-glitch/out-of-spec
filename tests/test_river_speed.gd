@@ -516,7 +516,7 @@ func test_a_mistimed_pull_counts_once() -> String:
 				if boat.gone != INF and boat.gone >= next[0]:
 					next[0] += 1.0
 					hud.press()
-			_run(boat, 2.9 + most, pull)
+			_run(boat, 2.4 + most, pull)
 			if boat.gone == INF or hud._bad != most:
 				return "%d pulls %s are %d mistakes." % [most, "too late" if side > 0.0 else "too early", hud._bad]
 			_run(boat, 1.0, pull)
@@ -589,6 +589,9 @@ func test_an_answer_after_the_page_closed_frees_the_boat() -> String:
 			_put(GameState.side_state[ID], case[0])
 			await World.new()._stand(Q.STAND if case[1] == Q.RICK_ROWS else Q.LANDING)
 			var hud: RiverHud = await _open(boat)
+			if hud == null:
+				why = "%s: E opened no page, but %s." % [case, scene.verb_target()]
+				break
 			FarmCommands.guest = true
 			held[0] = true
 			heard.clear()
@@ -616,6 +619,8 @@ func test_an_answer_after_the_page_closed_frees_the_boat() -> String:
 			if why != "":
 				break
 			_later(1.0)
+			# The farm forgets where everybody stands when a guest becomes the host again.
+			await World.new()._frames(3)
 			boat._process(RiverBoat.AGAIN_S)
 		FarmCommands.remote = kept
 		return why)
