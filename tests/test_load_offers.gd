@@ -486,6 +486,15 @@ static func _before_ten_swings(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(14))
 
 
+## Slice 1032: Dell and Bruno have been timed.
+static func _before_stand_up(farm: Node) -> void:
+	_before_ten_swings(farm)
+	_done(farm, TenSwingsQuest.ID)
+	farm.quest_state[TenSwingsQuest.ID].steps_done = TenSwingsQuest.new().stages()
+	farm.side_state[TenSwingsQuest.ID].merge({"stage": "done"}, true)
+	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(18))
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -569,6 +578,7 @@ func _cases() -> Array:
 		["the_soup_is_never_hot", _before_silver, "quiet_stage", "alarm_set"],
 		["wendells_ruler", _before_ruler, "sticks_stage", "greeted"],
 		["ten_swings", _before_ten_swings, "vote_stage", ""],
+		["stand_up", _before_stand_up, "vote_stage", ""],
 	]
 
 
