@@ -650,6 +650,52 @@ func test_a_farm_too_big_to_send_whole_leaves_the_other_guests_in() -> String:
 		return "")
 
 
+## Slice 1231: a very late farm is over 4 MB and a friend can still join it.
+func test_a_farm_over_four_megabytes_reaches_a_late_guest() -> String:
+	return _play_together(func(host: Node, _guest: Node, _host_sync: Node, _guest_sync: Node) -> String:
+		var row: Dictionary = { "instrument_id": "scale_1", "mpe": 5.0, "as_found": 1.0, "as_found_in_tolerance": true,
+			"days_in_service": 3, "day": 1, "due_day": 6, "on_time": true, "half_run": true, "interval_evidence": true }
+		var each: int = var_to_bytes(row).size()
+		var log: Array = host.commands.state.cal_log
+		for i: int in ceili(5.0 * 1024 * 1024 / each):
+			var next: Dictionary = row.duplicate()
+			next["day"] = i
+			next["due_day"] = i + 5
+			next["as_found"] = float(i % 7)
+			log.append(next)
+		var bytes: PackedByteArray = FarmSync.capture(host.commands.state)
+		if bytes.size() <= 4 * 1024 * 1024:
+			return "The farm must be over 4 MB: %d" % bytes.size()
+		print("  late farm: %d bytes, %d packed" % [bytes.size(), bytes.compress(FileAccess.COMPRESSION_ZSTD).size()])
+		var late: Node = _session()
+		var late_sync: Node = _sync(late)
+		late.join(LOCAL, host.port())
+		if not _until(func() -> bool: return late_sync.has_farm()):
+			return "Who comes later must have the farm: %s" % [_events]
+		var came: int = late.commands.state.cal_log.size()
+		var want: int = log.size()
+		log.clear()
+		return "" if came == want else "%d of %d rows came" % [came, want])
+
+
+## A farm that packs worse than the link takes is said to be too big, not left unsent.
+func test_a_farm_that_packs_too_big_for_the_link_is_said() -> String:
+	return _play_together(func(host: Node, guest: Node, host_sync: Node, _guest_sync: Node) -> String:
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 1231
+		var noise := PackedByteArray()
+		noise.resize(CoopSession.MAX_HOST_BYTES + 65536)
+		for i: int in range(0, noise.size(), 4):
+			noise.encode_u32(i, dice.randi())
+		_log.clear()
+		host.commands.state.walk_areas["big"] = noise
+		host_sync._sent["player_2"] = { "number": 1 }  # it asked for all of it
+		host_sync.send_farm()
+		var said: bool = _until(func() -> bool: return _came(guest, "too_big").size() == 1)
+		host.commands.state.walk_areas.erase("big")
+		return "" if said and host_sync.is_too_big() else "The host and the guest must be told: %s" % [_events])
+
+
 func test_a_guest_who_comes_later_or_comes_back_gets_a_whole_farm() -> String:
 	return _play_together(func(host: Node, guest: Node, host_sync: Node, _guest_sync: Node) -> String:
 		host.commands.state.credits = 321

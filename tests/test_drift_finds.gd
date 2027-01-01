@@ -254,6 +254,32 @@ func _run(drift: DriftField, seconds: float) -> void:
 		drift._process(0.05)
 
 
+## A day with room for only two of them.
+class Crowded extends DriftField:
+	func spots_on(on_day: int, free: Callable) -> Array[Vector2]:
+		return super(on_day, free).slice(0, 2)
+
+
+func test_fewer_places_than_finds_leaves_the_rest_away() -> String:
+	return await _on(func(hub: PhobosHub) -> String:
+		var drift := Crowded.new(hub, BELT, Vector3(0, 0, 0))
+		drift.settle()
+		drift.scatter()
+		drift.set_process(false)
+		var said: String = ""
+		for i: int in drift.lumps.size():
+			var lump := drift.lumps[i]
+			var here: bool = i < 2
+			if lump.root.visible != here or lump.click.enabled != here:
+				said = "Lump %d is %s." % [i, "shown" if lump.root.visible else "away"]
+		drift.refresh()
+		if said == "" and drift.lumps.size() > 2 and drift.lumps[2].root.visible:
+			said = "A refresh brought back a lump that has no place."
+		GameState.belt_finds_changed.disconnect(drift.refresh)
+		GameState.farm_loaded.disconnect(drift.lay_out)
+		return said)
+
+
 func test_lumps_float_where_one_can_walk() -> String:
 	return await _on(func(hub: BeltHub) -> String:
 		return await _check_spots(hub, 8))

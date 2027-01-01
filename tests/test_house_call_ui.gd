@@ -218,6 +218,48 @@ func test_an_old_reading_can_not_be_written_down() -> String:
 		return "")
 
 
+func test_a_gauge_never_held_is_not_said_to_be_taken_over() -> String:
+	return await PadTest.new()._on_a_farm(func(holder: Node) -> String:
+		var slow := SlowHost.new()
+		var page: HouseCallUI = _far_page(holder, slow)
+		slow.answered.emit({ "ok": false, "line": "Busy." })
+		HouseCall._raise(GameState)  # Something moved, so the refusal is put away.
+		GameState.second_changed.emit()
+		if page._todo.text.contains("take over"):
+			return "Nobody took a gauge from them: %s" % page._todo.text
+		page._process(2.0)
+		slow.answered.emit(_said("ref", 20.0, HouseCall.seen_of(GameState) + 1))
+		_news("ref")
+		HouseCall._seat(GameState, "ref", "")  # The partner let the friend read.
+		GameState.second_changed.emit()
+		if not page._todo.text.contains("take over"):
+			return "A gauge that was taken is not said: %s" % page._todo.text
+		page.free()
+		slow.free()
+		return "")
+
+
+func test_the_changed_sheet_line_goes_away_on_its_own() -> String:
+	return await PadTest.new()._on_a_farm(func(holder: Node) -> String:
+		var slow := SlowHost.new()
+		var page: HouseCallUI = _far_page(holder, slow)
+		slow.answered.emit(_said("ref", 20.0, HouseCall.seen_of(GameState) + 1))
+		_news("ref")
+		page._step("next")
+		slow.answered.emit({ "ok": false, "line": HouseCall.line("moved_on") })
+		if not page._todo.text.contains("Something changed"):
+			return "The refusal is not shown: %s" % page._todo.text
+		page._process(1.0)
+		if not page._todo.text.contains("Something changed"):
+			return "It went before one could read it: %s" % page._todo.text
+		page._process(HouseCall.num("changed_note_s"))
+		if page._todo.text.contains("Something changed"):
+			return "The line still shows."
+		page.free()
+		slow.free()
+		return "")
+
+
 func test_the_end_shows_this_call_before_the_farm_has_heard_of_it() -> String:
 	return await PadTest.new()._on_a_farm(func(holder: Node) -> String:
 		for later: bool in [false, true]:
