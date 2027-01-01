@@ -1,7 +1,9 @@
 extends "res://tests/coop_farm.gd"
-## Slice 1185: the station projects with a friend over a real connection.
+## Slices 1185 and 1186: the station projects with a friend over a real connection.
 
 const BRIDGE: String = StationProjects.FOOTBRIDGE
+const KETTLE: String = StationProjects.KETTLE_ROOM
+const BELT: String = "asteroid_belt"
 
 
 func _same_projects(guest: Node) -> bool:
@@ -12,11 +14,11 @@ func _same_projects(guest: Node) -> bool:
 	return _both(func() -> bool: return copy.station_projects == farm.station_projects and copy.project_hold == farm.project_hold)
 
 
-func _ready_stage(farm: GameStateScript, stage: int) -> void:
+func _ready_stage(farm: GameStateScript, stage: int, id: String = BRIDGE) -> void:
 	farm.station_projects = StationProjects.fresh()
-	farm.station_projects.open = BRIDGE
+	farm.station_projects.open = id
 	farm.station_projects.stage = stage
-	for need: Dictionary in StationProjects.needs(BRIDGE, stage):
+	for need: Dictionary in StationProjects.needs(id, stage):
 		farm.station_projects.brought[need.item] = int(need.n)
 	farm.gem_pouch_changed.emit()
 
@@ -87,6 +89,41 @@ func test_a_friend_who_leaves_in_the_middle_blocks_nothing() -> String:
 		farm.project_hold.at -= 60000
 		_host_end.commands.walkers.tick(Time.get_ticks_msec())
 		return "" if StationProjects.built(farm, BRIDGE) == 2 else "And finish it alone.")
+
+
+## Both stand at the kettle room in the belt hub.
+func _both_at_kettle(farm: GameStateScript, pal: String) -> void:
+	var at: Vector2 = StationProjects.site_at(KETTLE)
+	for who: String in [farm.local_player_id, pal]:
+		farm.player_places[who] = [BELT, 0]
+		farm.shuttle_trips[who] = {"moon": BELT, "ends_at": GameClock.elapsed_days + 2.0, "expedition": true}
+	var walkers: Node = _host_end.commands.walkers
+	walkers.moon_moved(BELT, Vector3(at.x, 0.0, at.y), 0.0, 0.0)
+	walkers._moon_walked(pal, [at.x + 0.5, 0.0, at.y, 0.0, 0.0, walkers.moon_tag(BELT)], Time.get_ticks_msec())
+
+
+func test_a_friend_holds_the_damper_and_keeps_the_fire() -> String:
+	return _play(func(farm: GameStateScript, guest: Node) -> String:
+		var pal: String = guest.commands.state.local_player_id
+		var me: String = farm.local_player_id
+		var copy: GameStateScript = guest.commands.state
+		_ready_stage(farm, 2, KETTLE)
+		_both_at_kettle(farm, pal)
+		var told: Variant = _host_end.commands.execute(me, &"hold_station_project", [KETTLE, 2])
+		if told != "" or not _same_projects(guest) or not copy.project_hold.has("work"):
+			return "The friend sees the fire (%s): %s, %s, %s." % [told, copy.project_hold, farm.project_hold, _stopped]
+		told = _ask(guest, &"hold_station_project", [KETTLE, 2])
+		if told != "" or not _same_projects(guest) or copy.project_hold.mate != pal:
+			return "The friend takes the damper (%s): %s." % [told, copy.project_hold]
+		_host_end.commands.walkers.moon_left()
+		_host_end.commands.walkers.tick(farm.project_hold.at + 50)
+		if farm.project_hold.get("by", "") != pal or not _same_projects(guest):
+			return "I walk off, and the friend has the bellows: %s." % farm.project_hold
+		guest.leave()
+		if not _both(func() -> bool: return pal not in _host_end.players):
+			return "Precondition: the friend is gone."
+		_host_end.commands.walkers.tick(Time.get_ticks_msec())
+		return "" if farm.project_hold.is_empty() and StationProjects.built(farm, KETTLE) == 2 else "Nobody is left at the fire: %s." % farm.project_hold)
 
 
 func test_a_friend_who_joins_late_gets_it_all() -> String:

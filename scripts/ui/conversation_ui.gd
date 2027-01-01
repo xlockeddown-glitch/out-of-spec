@@ -562,7 +562,7 @@ func _draw_bedding() -> void:
 	for row: Dictionary in Substrates.all():
 		var id: String = row["id"]
 		_label("%s. %s likes it. You have %d." % [row.name, Substrates.species_name(row.likes), GameState.substrate_stock.get(id, 0)], PaperPanel.INK, 22)
-		_add_action("%s (%s CR)" % [row.name, SP811.integer(int(row.price))],
+		_add_action("%s (%s CR)" % [row.name, SP811.integer(GameState.substrate_price(row, GameState.local_player_id))],
 			FarmCommands.request.bind(&"buy_substrate", [id]), "Weighed twice. You do the spreading.")
 
 

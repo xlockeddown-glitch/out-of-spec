@@ -63,9 +63,9 @@ const ON_LANDING: int = 1
 ##  1: a narrow canyon in the north, running east to the rim, the way down at its east end.
 ##  2: a canyon in the south that stops short of the east, the way down at its west end.
 const HUB_PLANS: Array[Dictionary] = [
-	{ "top": 5, "bottom": 11, "left": 1, "right": 22, "hatch": Vector2i(8, 16), "sign": Vector2i(3, 8) },
-	{ "top": 2, "bottom": 8, "left": 5, "right": 22, "hatch": Vector2i(18, 5), "sign": Vector2i(7, 4) },
-	{ "top": 8, "bottom": 13, "left": 1, "right": 17, "hatch": Vector2i(3, 10), "sign": Vector2i(15, 10) },
+	{ "top": 5, "bottom": 11, "left": 1, "right": 22, "hatch": Vector2i(8, 16), "sign": Vector2i(3, 8), "picnic": Vector2i(18, 8) },
+	{ "top": 2, "bottom": 8, "left": 5, "right": 22, "hatch": Vector2i(18, 5), "sign": Vector2i(7, 4), "picnic": Vector2i(12, 5) },
+	{ "top": 8, "bottom": 13, "left": 1, "right": 17, "hatch": Vector2i(3, 10), "sign": Vector2i(15, 10), "picnic": Vector2i(9, 11) },
 ]
 
 ## Wind [PLACEHOLDER]: this share of hours gusts; on open floor a gust slows the rover to this fraction of its speed (30 % slower).
@@ -104,6 +104,12 @@ static func plan_for(world_seed: int) -> Dictionary:
 ## The outline of the running world.
 static func plan() -> Dictionary:
 	return plan_for(GameState.world_seed)
+
+
+## The middle of the open corner for the picnic spot, a station project.
+static func picnic_at() -> Vector2:
+	var at: Vector3 = TunnelRock.at_in(hub_grid(), plan()["picnic"])
+	return Vector2(at.x, at.z)
 
 
 ## The hub's map: the canyon floor, and the Lava hub's landing and stem below it so the way up

@@ -9,10 +9,12 @@ const STEM := Color("#69ad35")
 const GOLD := Color("#ffb938")
 const ENAMEL := Color("#247479")
 const TAG := Vector3(0, 0.48, 0.68)
+const SOIL_M := 0.87
 const TILT := Vector3(-22, 0, -4)
 
 var plant := MeshInstance3D.new()
 var tag := Label3D.new()
+var _thirsty := false
 
 func _ready() -> void:
 	position = Q.stop()
@@ -40,8 +42,16 @@ func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[Q.ID]
 	visible = row.stage != ""
 	var up: bool = row.stage in ["watered", "named"]
+	if up and _thirsty and not GameSettings.reduced_effects():
+		create_tween().tween_method(_lift, 0.5, 1.0, 2.5).set_trans(Tween.TRANS_SINE)
+	_thirsty = row.stage == "why"
 	plant.mesh = RoundKit.made("gerald_up_" + str(up), _seedling.bind(up))
 	tag.text = Q.line(row.pick) if row.pick in Q.PICKS else ""
+
+# The stem stays in the soil while the leaves come up.
+func _lift(part: float) -> void:
+	plant.scale.y = part
+	plant.position.y = SOIL_M * (1.0 - part)
 
 static func _pot(k: RoundKit) -> void:
 	k.can(0.53, 0.6, 0.15, CLAY)

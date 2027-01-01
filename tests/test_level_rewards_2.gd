@@ -1,7 +1,7 @@
 extends "res://tests/coop_farm.gd"
 
 const HOST: String = GameState.HOST_PLAYER_ID
-const LEVELS: Array[int] = [9, 10, 19, 20, 29, 30, 59, 60]
+const LEVELS: Array[int] = [9, 10, 19, 20, 29, 30, 44, 45, 59, 60]
 
 
 func _levels(farm: GameStateScript, who: String, skill: String, level: int) -> void:
@@ -17,7 +17,7 @@ func test_vent_trail() -> String:
 			return "No On Foot path."
 		for level: int in LEVELS:
 			GameState.give_skill_xp("navigation", GameState.xp_for_level(level) - GameState.skill_xp("navigation", who), who)
-			var scale: float = 2.0 if level >= 60 else 1.5 if level >= 30 else 1.0
+			var scale: float = 2.0 if level >= 60 else 1.75 if level >= 45 else 1.5 if level >= 30 else 1.0
 			if not is_equal_approx(scene.vent_map.trail_radius(), VentMap.PX * 0.17 * scale):
 				return "Wrong trail at %d." % level
 		var farm: GameStateScript = GameStateScript.new()
@@ -35,8 +35,8 @@ func test_case_press_limits() -> String:
 		preload("res://tests/test_stray_cases.gd").new()._stand(farm, who)
 		var day: int = GameClock.get_day_index()
 		var limits: Array = [
-			[[11, 17], [13, 20], [13, 20], [13, 21], [13, 21], [14, 22], [14, 22], [17, 26]],
-			[[17, 27], [20, 31], [20, 31], [21, 33], [21, 33], [22, 35], [22, 35], [26, 41]]]
+			[[11, 17], [13, 20], [13, 20], [13, 21], [13, 21], [14, 22], [14, 22], [15, 24], [15, 24], [17, 26]],
+			[[17, 27], [20, 31], [20, 31], [21, 33], [21, 33], [22, 35], [22, 35], [24, 38], [24, 38], [26, 41]]]
 		for which: int in 2:
 			var keys: String = "".join(StrayCases.pins(farm.world_seed, day, which))
 			for i: int in LEVELS.size():
@@ -128,31 +128,33 @@ func test_rare_patch_is_personal_and_stays_brushed() -> String:
 		var bonus_day: int = -1
 		var slot: int = -1
 		var counts: Array[int] = [0, 0]
+		var middle: int = 0
 		for day: int in 3000:
 			for i: int in 3:
-				var ordinary: bool = OldShapes.layer(384, day, i, 59) != 3
+				var ordinary: bool = OldShapes.layer(384, day, i, 44) != 3
 				var rare: bool = OldShapes.layer(384, day, i, 60, false, 1.5) == 3
 				if not ordinary and not rare:
 					return "Lost a rare patch."
 				counts[0] += int(not ordinary)
 				counts[1] += int(rare)
+				middle += int(OldShapes.layer(384, day, i, 45, false, 1.25) == 3)
 				if ordinary and rare and bonus_day < 0:
 					bonus_day = day
 					slot = i
-		if bonus_day < 0 or absi(counts[0] - 1000) > 100 or absi(counts[1] - 1500) > 100:
-			return "Wrong rare odds %s." % [counts]
+		if bonus_day < 0 or absi(counts[0] - 1000) > 100 or absi(counts[1] - 1500) > 100 or absi(middle - 1250) > 100:
+			return "Wrong rare odds %s, %d at 45." % [counts, middle]
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(bonus_day, 9)
 		var sites: Array[Vector2] = OldShapes.sites(384, bonus_day)
 		if sites.size() <= slot:
 			return "No bonus patch."
 		for id: String in [HOST, who]:
 			_walk(id, sites[slot])
-		_levels(farm, who, "archaeology", 59)
+		_levels(farm, who, "archaeology", 44)
 		if farm.shape_start(slot, bonus_day, 3, true, who).get("band") != 0:
 			return "Rare too soon."
 		farm.shape_cancel(who)
 		_levels(farm, who, "archaeology", 60)
-		farm.player_skill_xp[HOST].archaeology = farm.xp_for_level(59)
+		farm.player_skill_xp[HOST].archaeology = farm.xp_for_level(44)
 		if farm.shape_quick(slot, bonus_day, who).ok or not farm.shape_quick(slot, bonus_day, HOST).ok:
 			return "Wrong player needs a careful hand."
 		var turn: Dictionary = farm.shape_start(slot, bonus_day, MinigameSettings.Mode.OFF, true, who)
@@ -188,8 +190,8 @@ func test_chats_gifts_and_chimes_over_ten_days() -> String:
 					return "Chime receipt disagrees with XP."
 				xp += reply.xp
 			# Two points for a chat and five for a gift, each spread in tenths over the ten days.
-			var chatted: int = [20, 22, 22, 23, 23, 24, 24, 26][i]
-			var given: int = [50, 55, 55, 58, 58, 60, 60, 65][i]
+			var chatted: int = [20, 22, 22, 23, 23, 24, 24, 25, 25, 26][i]
+			var given: int = [50, 55, 55, 58, 58, 60, 60, 63, 63, 65][i]
 			var bond: int = NpcMoods.bond(farm, "bram", who).friendship
 			if chats != chatted or xp != chats or bond != chatted + given:
 				return "Relationships %d got %d chats, %d total and %d XP." % [LEVELS[i], chats, bond, xp]
@@ -215,7 +217,7 @@ func test_shuttle_page_matches_guest_booking() -> String:
 			GameState.player_skill_xp = copy.player_skill_xp.duplicate(true)
 			_walk(HOST, Shuttle.TERMINAL_AT)
 			_walk(who, Shuttle.TERMINAL_AT)
-			var fare: int = [40, 38, 38, 37, 37, 36, 36, 34][i]
+			var fare: int = [40, 38, 38, 37, 37, 36, 36, 35, 35, 34][i]
 			var party: Array[String] = ["Guest"]
 			var lines: Array[String] = ShuttleUI.party_lines(true, party)
 			var page: ShuttleUI = preload("res://tests/test_shuttle_ui.gd").new()._open_panel()
@@ -277,7 +279,7 @@ func test_weights_share_answers_but_not_hints_or_limits() -> String:
 			copy.player_skill_xp = farm.player_skill_xp.duplicate(true)
 			for kind: int in 3:
 				var game: FalseWeight = FalseWeight.puzzle(copy, who, day, kind)
-				var expected: int = [9, 6, 6, 6, 6, 5, 5, 5][i] - int(kind == 1)
+				var expected: int = [9, 6, 6, 6, 6, 5, 5, 4, 4, 4][i] - int(kind == 1)
 				if game.count() != expected or game.hidden != FalseWeight.puzzle(farm, HOST, day, kind).hidden:
 					return "Wrong hint or answer at %d." % LEVELS[i]
 				# Compare each suspect to a known true weight when the hints supply one.
@@ -319,13 +321,13 @@ func test_the_extra_weight_keeps_its_own_answer() -> String:
 
 
 const NUMBERS: Dictionary = {
-	"navigation": ["", "1.5 times", "2 times"],
-	"bypass": ["15 %", "22 %", "30 %", "50 %"],
-	"electrics": ["1 extra", "1 neat", "2 extra"],
-	"archaeology": ["", "", "1.5 times"],
-	"relationships": ["10 %", "15 %", "20 %", "30 %"],
-	"piloting": ["5 %", "7.5 %", "10 %", "15 %"],
-	"metrology_theory": ["1/3", "1/2", "1 extra"],
+	"navigation": ["", "1.5 times", "1.75 times", "2 times"],
+	"bypass": ["15 %", "22 %", "30 %", "40 %", "50 %"],
+	"electrics": ["1 extra", "1 neat", "1 more", "2 extra"],
+	"archaeology": ["", "", "1.25 times", "1.5 times"],
+	"relationships": ["10 %", "15 %", "20 %", "25 %", "30 %"],
+	"piloting": ["5 %", "7.5 %", "10 %", "12.5 %", "15 %"],
+	"metrology_theory": ["1/3", "1/2", "3/5", "1 extra"],
 }
 
 

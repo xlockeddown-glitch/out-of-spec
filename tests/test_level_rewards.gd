@@ -3,13 +3,13 @@ extends "res://tests/coop_farm.gd"
 const HOST: String = GameState.HOST_PLAYER_ID
 const Ground: GDScript = preload("res://tests/test_forage.gd")
 const STEPS: Dictionary = {
-	"run_drain": ["stamina", 1.0, 0.9, 0.85, 0.85, 0.75],
-	"stamina_refill": ["stamina", 1.0, 1.0, 1.0, 1.2, 1.2],
-	"climb_drain": ["climbing", 1.0, 0.9, 0.85, 0.8, 0.7],
-	"lamp_reach": ["spelunking", 1.0, 1.15, 1.22, 1.3, 1.5],
-	"air_use": ["suit_ops", 1.0, 0.9, 0.85, 0.8, 0.8],
-	"extra_refills": ["suit_ops", 0, 0, 0, 0, 1],
-	"extra_find": ["scavenging", 0, 0.10, 0.12, 0.15, 0.25],
+	"run_drain": ["stamina", 1.0, 0.9, 0.85, 0.85, 0.8, 0.75],
+	"stamina_refill": ["stamina", 1.0, 1.0, 1.0, 1.2, 1.2, 1.2],
+	"climb_drain": ["climbing", 1.0, 0.9, 0.85, 0.8, 0.75, 0.7],
+	"lamp_reach": ["spelunking", 1.0, 1.15, 1.22, 1.3, 1.4, 1.5],
+	"air_use": ["suit_ops", 1.0, 0.9, 0.85, 0.8, 0.75, 0.75],
+	"extra_refills": ["suit_ops", 0, 0, 0, 0, 0, 1],
+	"extra_find": ["scavenging", 0, 0.10, 0.12, 0.15, 0.2, 0.25],
 }
 
 
@@ -18,9 +18,9 @@ func test_every_step_and_plateau() -> String:
 	var errors: Array[String] = []
 	for id: String in STEPS:
 		var row: Array = STEPS[id]
-		for level: int in [1, 9, 10, 19, 20, 29, 30, 59, 60, 99]:
+		for level: int in [1, 9, 10, 19, 20, 29, 30, 44, 45, 59, 60, 99]:
 			farm.player_skill_xp = {HOST: {row[0]: farm.xp_for_level(level)}}
-			var index: int = 1 + int(level >= 10) + int(level >= 20) + int(level >= 30) + int(level >= 60)
+			var index: int = 1 + int(level >= 10) + int(level >= 20) + int(level >= 30) + int(level >= 45) + int(level >= 60)
 			if not is_equal_approx(farm.skill_perk(id, HOST), row[index]):
 				errors.append("%s at %d should be %s." % [id, level, row[index]])
 	farm.free()
@@ -114,7 +114,7 @@ func test_a_perk_with_a_wrong_skill_is_not_promised() -> String:
 			rows[&"extra_find"] = case[1]
 		var whole: bool = case[0] == "whole"
 		farm.player_skill_xp = {HOST: {"scavenging": farm.xp_for_level(first), "stamina": farm.xp_for_level(first)}}
-		var perk_words: Array = farm._milestones("scavenging").filter(func(row: Dictionary) -> bool: return row.level in [10, 20, 30, 60])
+		var perk_words: Array = farm._milestones("scavenging").filter(func(row: Dictionary) -> bool: return row.level in [10, 20, 30, 45, 60])
 		if perk_words.is_empty() == whole:
 			errors.append("%s: %s" % [case[0], perk_words])
 		if farm.skill_up_text("scavenging", first).contains("one extra item") != whole:
@@ -228,12 +228,12 @@ func test_running_climbing_and_rest_with_a_meal_and_stride() -> String:
 			return "No On Foot step."
 		MealBuffs.apply(who, MealBuffs.STAMINA, 0.1, 100)
 		bar.drain_mult = MealBuffs.factor(MealBuffs.STAMINA, who)
-		for pair: Array in [[1, 1], [10, 1], [1, 10], [10, 10], [20, 20], [30, 30], [60, 60]]:
+		for pair: Array in [[1, 1], [10, 1], [1, 10], [10, 10], [20, 20], [30, 30], [45, 45], [60, 60]]:
 			mine.stamina = GameState.xp_for_level(pair[0])
 			mine.climbing = GameState.xp_for_level(pair[1])
 			scene._apply_perks()
-			var run: float = STEPS.run_drain[[1, 10, 20, 30, 60].find(pair[0]) + 1]
-			var climb: float = STEPS.climb_drain[[1, 10, 20, 30, 60].find(pair[1]) + 1]
+			var run: float = STEPS.run_drain[[1, 10, 20, 30, 45, 60].find(pair[0]) + 1]
+			var climb: float = STEPS.climb_drain[[1, 10, 20, 30, 45, 60].find(pair[1]) + 1]
 			var rest: float = 1.2 if pair[0] >= 30 else 1.0
 			if absf(_seconds(bar, true, false) - 100.0 / (20 * run * 0.9)) > 0.011:
 				return "Running time at %s used the wrong drain." % [pair]
@@ -261,13 +261,13 @@ func test_air_and_refill_counter() -> String:
 				cave.refills.append({"id": "tank", "cell": cave.spawn_cell})
 			scene.area = cave
 			scene.walker.global_position = cave.cell_to_world(cave.spawn_cell)
-			for level: int in [1, 10, 30, 59, 60]:
+			for level: int in [1, 10, 30, 44, 45, 59, 60]:
 				scene.state = WalkAreaState.new(cave)
 				GameState.player_skill_xp[who].suit_ops = GameState.xp_for_level(level)
 				scene._apply_perks()
 				for second: int in 10:
 					scene.tick_hazards(1.0)
-				var rate: float = 1.0 if level < 10 else (0.9 if level < 30 else 0.8)
+				var rate: float = 1.0 if level < 10 else (0.9 if level < 30 else 0.8 if level < 45 else 0.75)
 				if not is_equal_approx(scene.state.air_left_s(), limit - 9.0 * rate):
 					return "Air used at %d with a %s s tank." % [level, limit]
 				var uses: int = 4 if level >= 60 else 3
@@ -306,7 +306,7 @@ func test_level_during_a_visit_and_lamps_out() -> String:
 		scene.stamina.tick(1, true)
 		scene.stamina.tick(1, false, true)
 		scene.stamina.tick(1, false)
-		if scene.state.air_used_s != 20 or scene.stamina.value != 62 or scene.state.refills_left() != 1:
+		if scene.state.air_used_s != 19.5 or scene.stamina.value != 62 or scene.state.refills_left() != 1:
 			return "A refresh lost the new rates."
 		scene._lamps_out = true
 		scene._update_torch()
@@ -713,7 +713,7 @@ func test_level_lines_on_the_watch() -> String:
 			return "The phone is out."
 		var errors: Array[String] = []
 		for row: Array in [
-				["earthworks", 1, 60, "Earthworks 60. Wring the Blocks: green band 75 % wider. 2 more rewards."],
+				["earthworks", 1, 60, "Earthworks 60. Wring the Blocks: green band 75 % wider. 3 more rewards."],
 				["earthworks", 9, 10, "Earthworks 10. Wring the Blocks: green band 25 % wider."],
 				["stamina", 8, 31, "Stamina 31. Stamina returns 20 % faster. 1 more reward in Skills."],
 				["stamina", 9, 10, "Stamina 10. Running tires you 10 % slower."],

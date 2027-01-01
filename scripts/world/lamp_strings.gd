@@ -40,11 +40,11 @@ func _init(broken: Array[int]) -> void:
 	dead = broken.duplicate()
 	faults = dead.size()
 
-func neat_limit(tidy_neat: bool) -> int:
-	return (6 if tidy_neat else 4) * faults
+func neat_limit(tidy_neat: bool, spare: int = 0) -> int:
+	return (6 if tidy_neat else 4) * faults + spare
 
-func grade(tidy_neat: bool = false) -> String:
-	return "neat" if touches <= neat_limit(tidy_neat) else "tidy" if touches <= 6 * faults else "done"
+func grade(tidy_neat: bool = false, spare: int = 0) -> String:
+	return "neat" if touches <= neat_limit(tidy_neat, spare) else "tidy" if touches <= 6 * faults else "done"
 
 # A capital records power. Replaying the reading checks both position and answer.
 func touch(gap: int) -> void:
