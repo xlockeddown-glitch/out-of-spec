@@ -4345,3 +4345,13 @@ Between level 10 and level 30 most skills gave nothing new. Eight skills whose r
 - **Levels 10, 30, 60 and 99 give what they gave.** A saved player over level 20 has the step at once: it is worked out from the level, and nothing new is saved.
 - **Rewards counted in whole things have no step here**, such as extra lamp strings and the extra weight set.
 - The numbers are placeholders in `data/skills.json`.
+## 2027-01-01 - Bigger jobs for a big lab (slice 1148)
+
+A large lab had six Accredited jobs among 23 others, so most mornings its big areas had nothing to do. Now there are fourteen, and one offer in three is Accredited.
+
+- **Eight new Accredited jobs**, 290 to 480 CR, at eight lab levels from 46 to 61 that opened nothing. They work like the new customers of slice 1145: the level-up line names them, and they have a sure place on the board at first.
+- **Two need a Tier 2 standard**: a voltmeter for the multi-source calibrator and a torque wrench for the torque standard.
+- **Two need the rubidium reference.** They are oscillators, in a new work area called frequency. The reference can judge them because it compares frequencies. It can't judge a stopwatch or a clock face, so there is no such job.
+- **Nobody sells the rubidium reference.** One is in the last cache of the Olympus Mons vents, and the phone and the offer say so while the lab has none.
+- **One offer in three** (`accredited_one_in` in `data/economy.json`) counts from the day the large lab stands. The Accredited jobs take turns among themselves. They don't take the first place, which a new customer may need, or the last, which a recovery job may need.
+- A small or medium lab has the board in the old order. All numbers are placeholders.
