@@ -250,6 +250,80 @@ static func _tire(c: Control, at: Vector2, r: float, angle: float) -> void:
 	bar(c, at + down * r * 0.66, at + down * (r - 2), 7, Color.WHITE)
 
 
+## The last stretch of Nana's rope at the striped post. What hangs past the post is what she knitted too much.
+static func rope(c: HandWork.Bench, value: float) -> void:
+	ground(c, SNOW)
+	ground(c, SNOW.darkened(0.12), Rect2(0, 104, c.size.x, HIGH - 104))
+	var pull: float = clampf(value / c.place.x, 0, 1)
+	var lean: float = maxf(value - c.place.y, 0) * 0.8
+	var from := Vector2(38, 32)
+	var to := Vector2(c.size.x - 88 - lean, 32)
+	bar(c, Vector2(from.x, 110), from - Vector2(0, 8), 13, WOOD)
+	bar(c, Vector2(c.size.x - 88, 110), to - Vector2(0, 8), 13, CREAM)
+	for i: int in 4:
+		var at := Vector2(c.size.x - 88, 104).lerp(to, i / 4.0 + 0.1)
+		c.draw_line(at - Vector2(6.5, 0), at + Vector2(6.5, 0), RED, 9)
+	var line := PackedVector2Array()
+	for i: int in 25:
+		var t := i / 24.0
+		line.append(from.lerp(to, t) + Vector2(0, lerpf(58, 7, pull) * 4 * t * (1 - t)))
+	c.draw_polyline(line, RED, 9, true)
+	for i: int in range(3, 24, 6):
+		c.draw_colored_polygon([line[i] + Vector2(-9, 3), line[i] + Vector2(9, 3), line[i] + Vector2(0, 24)], BRASS if i % 4 == 1 else BLUE)
+	var end := to + Vector2(12 + 34 * pull, 10 + 20 * pull)
+	bar(c, to, end, 9, RED)
+	dot(c, end + Vector2(8, 3), 11, SKIN)
+
+
+## A tap goes down through the ice and comes back up. What the pickup hears is drawn on the paper to the right.
+static func echo(c: HandWork.Bench, value: float) -> void:
+	ground(c, BLUE.lightened(0.55))
+	ground(c, CLAY, Rect2(0, HIGH - 20, c.size.x, 20))
+	var middle := minf(c.size.x * 0.46, 230)
+	var plate := Vector2(44, 32)
+	var pickup := Vector2(middle - 40, 32)
+	var rock := Vector2(middle / 2, HIGH - 22)
+	bar(c, Vector2(8, 38), Vector2(middle, 38), 7, SNOW)
+	bar(c, plate - Vector2(17, 0), plate + Vector2(17, 0), 9, INK)
+	bar(c, pickup, pickup - Vector2(0, 17), 17, RED)
+	var paper := Rect2(middle + 14, 10, c.size.x - middle - 24, HIGH - 42)
+	ground(c, CREAM, paper)
+	var bumps := PackedVector2Array()
+	var trip := value / c.place.x
+	for i: int in 121:
+		var at := i / 120.0 * c.place.y
+		var beat := 0.0
+		for hit: float in [0.0, c.place.x]:
+			beat += exp(-pow((at - hit - 0.35) * 5, 2)) * sin((at - hit) * 18)
+		if at <= value:
+			bumps.append(Vector2(paper.position.x + 10 + (paper.size.x - 20) * i / 120.0, paper.get_center().y - 30 * beat))
+	if bumps.size() > 1:
+		c.draw_polyline(bumps, INK, 3, true)
+	if value <= 0:
+		bar(c, plate + Vector2(8, -18), plate + Vector2(30, -26), 6, BRASS)
+		return
+	bar(c, plate + Vector2(4, -9), plate + Vector2(28, -11), 6, BRASS)
+	var down := plate.lerp(rock, minf(trip * 2, 1))
+	c.draw_dashed_line(plate, down, INK, 2, 6)
+	if trip > 0.5:
+		var up := rock.lerp(pickup, minf(trip * 2 - 1, 1))
+		c.draw_dashed_line(rock, up, INK, 2, 6)
+		down = up
+	dot(c, down, 9, RED)
+
+
+## The pickup in loose snow. It falls to the left by itself, and a push too far sends it to the right.
+static func pickup(c: HandWork.Bench, value: float) -> void:
+	ground(c, BLUE.lightened(0.55))
+	var foot := Vector2(c.size.x / 2, 100)
+	var up := Vector2.UP.rotated(clampf((value - (c.place.x + c.place.y) / 2) / 75, -0.8, 0.8))
+	bar(c, foot, foot + up * 62, 34, RED)
+	bar(c, foot + up * 60, foot + up * 66, 24, BRASS)
+	dot(c, foot + up * 42 + up.orthogonal() * 24, 13, SKIN)
+	dot(c, foot + up * 42 - up.orthogonal() * 24, 13, SKIN)
+	ground(c, SNOW, Rect2(0, 92, c.size.x, HIGH - 92))
+
+
 ## The chalk mark comes down once in every turn.
 static func roll(c: HandWork.Bench, value: float) -> void:
 	var t := SpeedingQuest.tape()

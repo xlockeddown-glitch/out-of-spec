@@ -21,6 +21,7 @@ const COLD_STEP: int = 10
 var _told_cold_step: int = -1
 var _told_warn: bool = false
 var _whiteout_on: bool = false
+var _hood: CanvasLayer
 var _environment: Environment
 var _decor: Node3D
 
@@ -113,6 +114,17 @@ func _set_fog(on: bool) -> void:
 ## touched, so the hatch and the way out stay in view. A log line when it starts and ends.
 func _watch_whiteout() -> void:
 	var on: bool = PolarDepth.whiteout_active(GameState.world_seed, GameClock.elapsed_days)
+	var hood: bool = not _below and FlagRopeQuest.hooded(GameState, GameState.local_player_id)
+	if hood != (_hood != null):
+		if hood:
+			_hood = Rope.hood()
+			_rover.get_parent().add_child(_hood)
+		else:
+			_hood.queue_free()
+			_hood = null
+		_hud.push_log(FlagRopeQuest.line("walking" if hood else "hood_off"))
+	if hood:
+		Rope.aim_hood(_hood, _actor_at())
 	if on != _whiteout_on:
 		_whiteout_on = on
 		_set_fog(on)
@@ -173,6 +185,9 @@ func _polar_near() -> Dictionary:
 	if FlagRopeQuest.offered(GameState) \
 			and GameState.side_state[FlagRopeQuest.ID].stage != "" and GameState.within_reach(at, FlagRopeQuest.post()):
 		return {"kind": FlagRopeQuest.ID, "id": ""}
+	if FlagRopeQuest.offered(GameState) and GameState.side_state[FlagRopeQuest.ID].stage == "worked" \
+			and GameState.within_reach(at, Rope.red_end()):
+		return {"kind": FlagRopeQuest.ID, "id": "far"}
 	if GameState.side_state[WarmerQuest.ID].stage != "":
 		var delta := at - WarmerQuest.stop()
 		if Vector2(delta.x, delta.z).length() <= WarmerQuest.tune().reach_m:
@@ -258,7 +273,7 @@ func _prepare_crawl() -> void:
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
 		FlagRopeQuest.ID:
-			SideCardUI.open_for(self, FlagRopeQuest.ID, FlagRopeQuest.card)
+			SideCardUI.open_for(self, FlagRopeQuest.ID, FlagRopeQuest.card.bind(false, target.id == "far"))
 		WhichWinterQuest.ID:
 			SideCardUI.open_for(self, WhichWinterQuest.ID, WhichWinterQuest.card)
 		WarmerQuest.ID:

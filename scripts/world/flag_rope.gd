@@ -6,6 +6,7 @@ const GOLD := Color("#FFB327")
 const PEACH := Color("#FF8050")
 const CREAM := Color("#FFF1C7")
 const WOOD := Color("#AC5E36")
+const HOOD := Color("#2A1F2E")
 const BERRY := Color("#99284F")
 const FLAGS: Array[Color] = [GOLD, RED, PEACH, BERRY]
 const UP := Vector3.UP
@@ -83,7 +84,7 @@ func _post(top: Vector3, striped: bool) -> void:
 		_oval(at + UP * (1.78 - i * 0.17), Vector3(0.5, 0.27, 0.5), RED if i % 2 == 0 else CREAM)
 
 ## The tops of the corner posts from the hatch to the rack.
-func _corners() -> Array[Vector3]:
+static func _corners() -> Array[Vector3]:
 	var hut := PolarCrawl.hub_position()
 	# Pass behind the camp, so the tent and its door stay clear.
 	var points: Array[Vector3] = [hut + Vector3(-2, HEIGHT, -1.9), hut + Vector3(0.6, HEIGHT, -4.3),
@@ -92,6 +93,47 @@ func _corners() -> Array[Vector3]:
 		points.append(TunnelRock.at_in(PolarDepth.hub_grid(), Vector2i.ZERO)
 			+ Vector3(cell[0] * TunnelRock.CELL_M, cell[2] if cell.size() > 2 else HEIGHT, cell[1] * TunnelRock.CELL_M))
 	return points
+
+## What a player sees with the hood pulled low: a few steps around them, and the dark inside of the hood.
+static func hood() -> CanvasLayer:
+	var fade := Gradient.new()
+	fade.set_color(0, Color(HOOD, 0))
+	fade.set_color(1, HOOD)
+	fade.set_offset(0, 0.1)
+	fade.set_offset(1, 0.17)
+	var round_hole := GradientTexture2D.new()
+	round_hole.gradient = fade
+	round_hole.width = 512
+	round_hole.height = 512
+	round_hole.fill = GradientTexture2D.FILL_RADIAL
+	round_hole.fill_from = Vector2(0.5, 0.5)
+	round_hole.fill_to = Vector2(1, 0.5)
+	var rim := TextureRect.new()
+	rim.texture = round_hole
+	rim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var layer := CanvasLayer.new()
+	layer.add_child(rim)
+	return layer
+
+## Keeps the opening around `who`, wherever the camera has them on the screen.
+static func aim_hood(layer: CanvasLayer, who: Vector3) -> void:
+	var view := layer.get_viewport()
+	var rim: TextureRect = layer.get_child(0)
+	rim.size = Vector2.ONE * view.get_visible_rect().size.x * 2.2  # Covers every edge, also while the camera catches up.
+	rim.position = view.get_camera_3d().unproject_position(who + UP * 0.6) - rim.size / 2
+
+## The second striped post, where the red stretch ends.
+static func red_end() -> Vector3:
+	var points := _corners()
+	var left := FlagRopeQuest.span()
+	for i: int in points.size() - 1:
+		var long := points[i].distance_to(points[i + 1])
+		if left <= long:
+			var at := points[i].move_toward(points[i + 1], left)
+			return Vector3(at.x, 0, at.z)
+		left -= long
+	return FlagRopeQuest.post()
 
 static func _is_gate(a: Vector3, b: Vector3) -> bool:
 	return minf(a.y, b.y) > OVER + 1
