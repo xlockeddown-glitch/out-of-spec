@@ -219,6 +219,8 @@ func _cards(world: World, root: Window, farm: Node) -> String:
 		var body: Label = card._scroll.get_child(0).get_child(0)
 		if body.text != row.text or card._shell.title.text != row.title or card._shell.note.text != "List %d of 16" % GameState.shopping_lists.size():
 			return "Wrong words on the paper."
+		if card._close.text != "Close":  # the pad badge names the button, and says B on a pad
+			return "The close key says '%s'." % card._close.text
 		if not root.get_visible_rect().encloses(card._shell.panel.get_global_rect()) or card._scroll.get_v_scroll_bar().visible or not card._close.has_focus():
 			return "Card does not fit at %s." % scale
 		root.push_input(world._press(KEY_ESCAPE))

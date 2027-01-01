@@ -362,8 +362,8 @@ func test_a_person_is_where_they_stand_now() -> String:
 
 func test_it_shows_on_the_farm_and_hides_when_it_should() -> String:
 	return await _on_farm(func(farm: Node, guide: QuestGuide) -> String:
-		# On the first days the top idea leads when nothing else does (slice 1070).
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 11.0)
+		# Through day 40 the top idea leads when nothing else does (slices 1070 and 1141).
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(41, 11.0)
 		(farm.get(&"_hud") as FieldPhoneHUD)._refresh_ideas()
 		await _walk_to(farm, Vector2(0.0, 40.0))
 		if guide.visible:
@@ -717,10 +717,11 @@ func test_nanas_ticket_stays_at_the_ship() -> String:
 	return ""
 
 
-func test_bed_114_stays_at_camp() -> String:
-	for step: String in Bed114Quest.new().stages():
-		if QuestGuide.place_of(Bed114Quest.ID, step) != "laundry_pod":
-			return "Lost the camp at " + step
+func test_camp_quests_stay_at_camp() -> String:
+	for quest: SideRules in [Bed114Quest.new(), BeanbagQuest.new(), CloudQuest.new(), BlanketQuest.new()]:
+		for step: String in quest.stages():
+			if QuestGuide.place_of(quest.ID, step) != "laundry_pod":
+				return "Lost the camp at %s, %s" % [quest.ID, step]
 	return ""
 
 

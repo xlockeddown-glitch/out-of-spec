@@ -682,7 +682,7 @@
       "rewards": { "credits": 80, "lab_xp": 150, "mine_gate": true, "phone": "npcs/bram/quests/the_gate_key_done" }
     },
     {
-      "id": "old_props", "kind": "lab", "giver": "bram", "title": "Old Props", "scope": "farm", "zone": "colony_mine",
+      "id": "old_props", "queue": true, "kind": "lab", "giver": "bram", "title": "Old Props", "scope": "farm", "zone": "colony_mine",
       "gates": { "lab_level": 12, "quest_done": "the_gate_key" },
       "offer": { "when": "always" },
       "offer_line": "npcs/bram/quests/old_props_offer",
@@ -2077,7 +2077,7 @@
       ],
       "rewards": { "xp_certificate": 55, "phone": "npcs/bram/quests/stars_through_the_roof_done" }
     },
-    {"id": "something_knocks_back", "kind": "story", "giver": "odalys", "title": "Something Knocks Back", "scope": "farm", "gates": {"quest_done": "beacon_run", "lab_level": 12, "band": "Trusted"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/something_knocks_back_offer",
+    {"id": "something_knocks_back", "queue": true, "kind": "story", "giver": "odalys", "title": "Something Knocks Back", "scope": "farm", "gates": {"quest_done": "beacon_run", "lab_level": 12, "band": "Trusted"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/something_knocks_back_offer",
       "steps": [
         {"id": "knock", "text": "Find the knocking pipe under Basalt Ridge, east of the farm. Knock back.", "check": "state_is", "state": "sticks_stage", "is": ["knocked", "met", "greeted"]},
         {"id": "meet", "text": "Climb down, wipe your boots and meet Aggie.", "check": "state_is", "state": "sticks_stage", "is": ["met", "greeted"]},
@@ -2377,7 +2377,7 @@
       "rewards": { "quest_points": 1, "lab_xp": 130, "phone": "The fan's off and the water's back over the rock. The drum's down to a normal amount of stone again." }
     },
     {
-      "id": "bring_a_poncho", "kind": "story", "giver": "hester", "title": "Bring a Poncho", "scope": "farm",
+      "id": "bring_a_poncho", "queue": true, "kind": "story", "giver": "hester", "title": "Bring a Poncho", "scope": "farm",
       "gates": { "lab_level": 15 },
       "offer": { "when": "always" },
       "offer_line": "We're camped behind your relay mast. Don't be alarmed by the singing.",
@@ -2455,7 +2455,7 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 110 }
     },
     {
-      "id": "going_up", "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
+      "id": "going_up", "queue": true, "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
       "gates": { "lab_level": 12 },
       "offer": { "when": "always" },
       "offer_line": "The elevator in the canyon phoned me. It said: \"The elevator is out of order. I have informed the elevator.\" Merritt Upshaw would like somebody to have a look.",
@@ -2485,7 +2485,7 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 90, "phone": "I have my thermos back. Merritt says, \"They're numbered in the order I stopped.\" I have decided not to argue with that." }
     },
     {
-      "id": "someone_stays_down", "kind": "story", "giver": "orin", "title": "Someone Stays Down", "scope": "farm",
+      "id": "someone_stays_down", "queue": true, "kind": "story", "giver": "orin", "title": "Someone Stays Down", "scope": "farm",
       "gates": { "lab_level": 20, "quest_done": "floor_by_floor" },
       "offer": { "when": "always" },
       "offer_line": "Merritt wants true heights, and a dust front is moving the air. There is a second barometer by the drum house.",
@@ -2836,6 +2836,65 @@
           "check": "side_stage", "quest": "thank_you_bed_114", "is": ["chosen"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The card's up next to the sheet. Posy has read it out loud to Gerald twice."}
+    },
+    {
+      "id": "nearest_the_peg", "kind": "story", "giver": "dov", "title": "Nearest the Peg", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "thank_you_bed_114"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "Ferro and I both won the same game of beanbags last night. Can you come and measure it for us?",
+      "steps": [
+        {"id": "asked", "text": "Ask Dov about the beanbag game at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["asked", "taped", "depends", "told", "chosen"]},
+        {"id": "taped", "text": "Measure both bags to their near edges and their middles.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["taped", "depends", "told", "chosen"]},
+        {"id": "depends", "text": "Work out who was nearer to the peg.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["depends", "told", "chosen"]},
+        {"id": "told", "text": "Work out how far the middle of the bag was from the peg in round one.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Choose the camp's rule for measuring beanbags.",
+          "check": "side_stage", "quest": "nearest_the_peg", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "The court stays up. Ferro and I throw every morning, so come and try to beat us."}
+    },
+    {
+      "id": "posy_waved_at_a_cloud", "kind": "story", "giver": "posy", "title": "Posy Waved at a Cloud", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nearest_the_peg"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "I waved at our parachute by mistake. I'd like to find it, but I don't know how far away it was. Can you help?",
+      "steps": [
+        {"id": "asked", "text": "Ask Posy about the cloud at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["asked", "fits", "half", "told", "chosen"]},
+        {"id": "fits", "text": "Slide the wires on Posy's stick until the pod just fits.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["fits", "half", "told", "chosen"]},
+        {"id": "half", "text": "Say how wide the pod looks from twice as far away.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["half", "told", "chosen"]},
+        {"id": "told", "text": "Work out how far away the parachute was.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Answer Bram about the sheets he found.",
+          "check": "side_stage", "quest": "posy_waved_at_a_cloud", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "Bram brought the sheets back in a basket! I left the stick on its post so everybody can try it."}
+    },
+    {
+      "id": "room_for_everyone", "kind": "story", "giver": "tamsin", "title": "Room for Everyone", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "posy_waved_at_a_cloud"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "We're having a big supper in the yard, and our new blanket doesn't fit the pegs. Can you help me lay it out?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tamsin about the supper at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["asked", "leans", "square", "sewed", "told", "chosen"]},
+        {"id": "leans", "text": "Say why the blanket doesn't reach all four pegs.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["leans", "square", "sewed", "told", "chosen"]},
+        {"id": "square", "text": "Move the pegs until the blanket fits, and lay it down.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["square", "sewed", "told", "chosen"]},
+        {"id": "sewed", "text": "Say how Tamsin should check her corners next time.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["sewed", "told", "chosen"]},
+        {"id": "told", "text": "Ask Steward Quade about sheet 114.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Choose how the camp should thank the steward.",
+          "check": "side_stage", "quest": "room_for_everyone", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Everybody had a seat at supper! We're leaving the blanket out, so come and sit on it whenever you like."}
     },
     {
       "id": "the_soup_is_never_hot", "kind": "story", "giver": "philippa", "title": "The Soup Is Never Hot", "scope": "farm",

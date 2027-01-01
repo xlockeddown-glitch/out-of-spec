@@ -43,10 +43,19 @@ const STANDS: Dictionary[String, Vector3] = {"Sample": Vector3(0.55, -0.12, 0.18
 static var local_depth: int = 1
 ## Extra lockout over the host gap: the host stamps on receipt, this clock on send [PLACEHOLDER].
 const MISS_MARGIN_MS: int = 300
+const VERB_PUSH: String = "Push off"
+const VERB_BACK: String = "Go back"
+const VERB_ON: String = "Go on"
+const VERB_TAKE: String = "Take it"
+const VERB_DROP: String = "Let ore go"
+const VERB_REPAIR: String = "Repair it"
+const VERB_FETCH: String = "Fetch it"
 var drift: DriftWalker
 var _suit: WalkerModel
 var _claim: Node3D
 var _day: int
+## The grips, by hold.
+var _grips: Array[Clickable] = []
 var _samples: Dictionary[String, Clickable] = {}
 ## The slice 52 targets: the drifting kit (rebuilt from the host's record), the station.
 var _floats: Array[Node] = []
@@ -130,6 +139,7 @@ func _build_walker() -> void:
 	_dress_walker()
 	GameState.loadouts_changed.connect(_dress_walker)
 	drift.missed.connect(_on_missed)
+	drift.caught.connect(_on_caught.unbind(1))
 	camera = IsoCamera.new()
 	camera.target = drift
 	add_child(camera)
@@ -148,11 +158,13 @@ func _dress_walker() -> void:
 
 func _build_claim(from_deeper: bool) -> void:
 	if is_instance_valid(_claim):
+		_forget(_claim)
 		remove_child(_claim)
 		_claim.queue_free()
 	_claim = Node3D.new()
 	add_child(_claim)
 	_samples.clear()
+	_grips.clear()
 	_day = GameClock.get_day_index()
 	var layout: Dictionary = BeltDepth.layout(GameState.world_seed, local_depth, _day)
 	drift.depth = local_depth
@@ -163,7 +175,8 @@ func _build_claim(from_deeper: bool) -> void:
 		var rock: Node3D = rock_for(at, index)
 		_claim.add_child(rock)
 		_add_ore_chunk(at, index)
-		_add_target("Grip", at, Vector3(0.85, 0.35, 0.85), GRIP_COLOUR, "belt_claim_hold", _push_to.bind(index))
+		_grips.append(_add_target("Grip", at, Vector3(0.85, 0.35, 0.85), GRIP_COLOUR, "belt_claim_hold", _push_to.bind(index),
+			VERB_PUSH, _may_push_to.bind(index)))
 	_add_hatch(0, local_depth - 1, "belt_claim_hub" if local_depth == 1 else "belt_claim_up")
 	WayUpBeacon.add_at(_claim, drift.holds[0] + WAY_UP_OFFSET)
 	if local_depth < BeltDepth.MAX_DEPTH:
@@ -173,31 +186,34 @@ func _build_claim(from_deeper: bool) -> void:
 		var id: String = sample["id"]
 		var at: Vector3 = drift.holds[index] + Vector3(1.3, 0.25, 0.0)
 		_samples[id] = _add_target("Sample", at, Vector3(0.65, 0.5, 0.65), SAMPLE_COLOUR,
-			"belt_claim_take", _take_sample.bind(id, index))
+			"belt_claim_take", _take_sample.bind(id, index), VERB_TAKE, _may_use.bind(index))
 	_floats.clear()
 	_station = null
 	_add_target("Drop", drift.holds[0] + Vector3(-1.8, 0.45, 0.0), Vector3(0.7, 0.5, 0.7), HATCH_COLOUR,
-		"belt_drop_hint", _drop_ore.bind(0))
+		"belt_drop_hint", _drop_ore.bind(0), VERB_DROP, _may_use.bind(0))
 	if local_depth == BeltHazards.STATION_DEPTH:
 		_station = _add_target("Station", drift.holds[last] + Vector3(-1.8, 0.45, 0.0), Vector3(1.0, 1.0, 1.0), HATCH_COLOUR,
-			"belt_station_hint", _repair_station.bind(last))
+			"belt_station_hint", _repair_station.bind(last), VERB_REPAIR, _may_use.bind(last))
 		var cost: Vector2i = BeltHazards.station_cost()
 		_station.hint = Shuttle.text("belt_station_hint") % [SP811.integer(cost.x), SP811.integer(cost.y)]
 		LiftBeacon.add_at(_claim, drift.holds[last] + BEACON_OFFSET, GameState.is_lift_repaired(BeltDepth.ZONE, local_depth))
 	drift.hold_on(last if from_deeper else 0)
+	_word_grips()
 	_show_samples()
 	_show_hazards()
 
 
 func _add_hatch(index: int, depth: int, hint_key: String) -> void:
 	var at: Vector3 = drift.holds[index] + Vector3(1.8, 0.45, 0.0)
-	_add_target("Hatch", at, Vector3(1.2, 0.9, 1.4), HATCH_COLOUR, hint_key, _move_claim.bind(depth, index))
+	_add_target("Hatch", at, Vector3(1.2, 0.9, 1.4), HATCH_COLOUR, hint_key, _move_claim.bind(depth, index),
+		VERB_BACK if depth < local_depth else VERB_ON, _may_use.bind(index))
 
 
-func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, hint_key: String, action: Callable) -> Clickable:
+func _add_target(part_name: String, at: Vector3, size: Vector3, colour: Color, hint_key: String, action: Callable,
+		verb: String, can_use: Callable) -> Clickable:
 	var click := Clickable.new()
 	_claim.add_child(click)
-	_clickable(click, at, size, Shuttle.text(hint_key))
+	_clickable(click, at, size, Shuttle.text(hint_key), verb, can_use)
 	click.add_child(target_model(part_name, size, colour))
 	if STANDS.has(part_name):
 		var stand := MeshInstance3D.new()
@@ -317,7 +333,49 @@ func _add_ore_chunk(at: Vector3, index: int) -> void:
 	_claim.add_child(chunk)
 
 
+## Each grip names the button for a hard push on the device in use. The grip in hand is nowhere to push to.
+func _word_grips() -> void:
+	var words: String = Shuttle.text("belt_claim_hold") % Controls.prompt(&"walk_run")
+	for index: int in _grips.size():
+		_grips[index].hint = words
+		var away: bool = drift.mode != DriftWalker.Mode.HELD or drift.anchor != index
+		if _grips[index].enabled != away:
+			_grips[index].enabled = away
+
+
+func _idle_hint() -> String:
+	var hard: String = Controls.prompt(&"walk_run")
+	if Controls.shown_pad():
+		return Shuttle.text("belt_claim_controls_pad") % [Controls.prompt(&"interact"), hard, Controls.move_prompt()]
+	return Shuttle.text("belt_claim_controls") % [hard, Controls.move_prompt()]
+
+
+## There is always something beside the first and the last grip: how to get away from it is said too.
+func _near_hint(pick: Clickable) -> String:
+	return "%s. Press %s. %s" % [pick.hint, Controls.prompt(&"interact"), _idle_hint()]
+
+
+func _here() -> Vector3:
+	return drift.global_position
+
+
+## A hard push presses the stick down, and that tilts it: only the tether is walking.
+func _walking() -> bool:
+	return drift.mode == DriftWalker.Mode.TETHERED and super()
+
+
+## The button never pushes off by itself: the D-pad says where to.
+func _counts_as_near(click: Clickable) -> bool:
+	return not _grips.has(click)
+
+
+func _on_caught() -> void:
+	_word_grips()
+	_pad_pointer.clear_selection()
+
+
 func _process(delta: float) -> void:
+	_word_grips()
 	super(delta)
 	if _leaving:
 		return
@@ -330,8 +388,6 @@ func _process(delta: float) -> void:
 		_tell_tip(&"belt_air")
 	if BeltHazards.in_pass(local_depth, GameClock.elapsed_days):
 		_tell_tip(&"debris")
-	if _toast_left <= 0.0 and (Clickable.hovered == null or Clickable.hovered.hint == ""):
-		_hint.text = Shuttle.text("belt_claim_controls")
 
 
 func _physics_process(delta: float) -> void:
@@ -345,12 +401,24 @@ func _physics_process(delta: float) -> void:
 func _push_to(index: int) -> void:
 	if _busy or _leaving or not _seen_trip:
 		return
-	var charge: float = 1.0 if not PlaytestNotes.is_typing() and Pads.is_physical_key_down(KEY_SHIFT) else 0.5
+	var charge: float = 1.0 if not PlaytestNotes.is_typing() and Pads.running() else 0.5
 	drift.push_off(drift.holds[index] - drift.position, charge)
 
 
+func _may_push_to(index: int) -> bool:
+	return not _busy and _seen_trip and drift.mode == DriftWalker.Mode.HELD and drift.anchor != index
+
+
+func _may_use(index: int) -> bool:
+	return not _busy and _holds(index)
+
+
+func _holds(index: int) -> bool:
+	return drift.mode == DriftWalker.Mode.HELD and drift.anchor == index
+
+
 func _at_grip(index: int) -> bool:
-	if drift.mode == DriftWalker.Mode.HELD and drift.anchor == index:
+	if _holds(index):
 		return true
 	_toast(Shuttle.text("belt_claim_reach"))
 	return false
@@ -405,6 +473,7 @@ func _show_hazards() -> void:
 		return
 	for node: Node in _floats:
 		if is_instance_valid(node):
+			_forget(node)
 			node.queue_free()
 	_floats.clear()
 	for entry: Dictionary in GameState.floaters_now():
@@ -416,7 +485,7 @@ func _show_hazards() -> void:
 			if drift.holds[index].distance_to(at) < drift.holds[near].distance_to(at):
 				near = index
 		var click: Clickable = _add_target("Floater", at, Vector3(0.6, 0.6, 0.6), SAMPLE_COLOUR,
-			"belt_float_hint", _fetch.bind(str(entry["id"]), near))
+			"belt_float_hint", _fetch.bind(str(entry["id"]), near), VERB_FETCH, _may_use.bind(near))
 		click.hint = Shuttle.text("belt_float_hint") % str(entry["item"]).replace("_", " ")
 		_floats.append(click)
 	if is_instance_valid(_station):
