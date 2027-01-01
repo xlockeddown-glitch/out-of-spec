@@ -196,7 +196,12 @@ func _ready() -> void:
 	hide()
 	if offer_next:
 		offer_next = false
-		open.call_deferred()
+		_open_first.call_deferred()
+
+
+func _open_first() -> void:
+	open()
+	GameClock.hold_for(self)
 
 
 ## The rows take the height they need, or what the screen leaves them.

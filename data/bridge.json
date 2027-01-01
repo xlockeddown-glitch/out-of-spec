@@ -51,12 +51,12 @@
   "cause_careless": "Look at your own three: %s. They’re within %s mm. Careless people don’t miss by the same %s mm three times running.",
   "cause_stick": "You laid them side by side. They’re %s mm apart over %s m, so about %s mm over the whole gap. You’re looking for %s.",
   "cause_temperature": "Yes! Out in the cold, Aggie’s stick shrank. A short stick fits in more times, so the gap read long. JUNIPER: So everybody was right and it still didn’t fit?",
-  "span_same": "It lands %s mm past the pin hole, just like before. AGGIE: That’s the number we started with. An hour goes on a new end piece.",
-  "span_wrong_way": "Now it’s %s mm past the hole. It got worse! You went the wrong way. A short stick fits in more times, so the real gap is smaller than it read. An hour goes on a new end piece.",
-  "span_long": "It lands %s mm past the pin hole and jams. {them}: Still too long. An hour goes on a new end piece.",
-  "span_short": "It stops %s mm before the pin hole. AGGIE: You can’t cut a bit back on. An hour goes on a new end piece.",
+  "span_same": "It lands %s mm past the pin hole, just like before. AGGIE: That’s the number we started with. A new end piece takes an hour.",
+  "span_wrong_way": "Now it’s %s mm past the hole. It got worse! You went the wrong way. A short stick fits in more times, so the real gap is smaller than it read. A new end piece takes an hour.",
+  "span_long": "It lands %s mm past the pin hole and jams. {them}: Still too long. A new end piece takes an hour.",
+  "span_short": "It stops %s mm before the pin hole. AGGIE: You can’t cut a bit back on. A new end piece takes an hour.",
   "span_good": "Clunk. Clunk. Both pins drop in. Nobody says anything, and then everybody does. WENDELL: I’ve put the site down as Tunnel 4, ceiling to follow.",
-  "heard_b": "AGGIE: Every door I hung for twenty-six years, I hung by this stick. If it isn’t the meter, what are the doors?",
+  "heard_b": "AGGIE: Every door I hung for twenty-six years, I hung by this stick. If it isn’t the meter, what size are all my doors?",
   "heard_s_camp": "TAMSIN: Ours came down in the pod with us. Four of us, one stick, one pea. I’d like to keep something that’s right.",
   "heard_s_bram": "BRAM: I’ve cut every beam on this farm to mine. It’s got my thumb worn into it. You don’t just hand that over.",
   "chose": "%s it is. You can change your mind until the day ends. Then Wendell writes it in ink.",
@@ -95,7 +95,7 @@
     "chosen_after": [
       "Form 12 is on the rail, squared up with the edge. It has one empty line.",
       "WENDELL: It needs one signature from the next shift. You’ve seen the work now. You’ve moved it thirty-three millimeters.",
-      "AGGIE: Take your time. We’ve got the… no. I suppose we haven’t, after this."
+      "AGGIE: Take your time. We’ve still got a shift to… no. I suppose we haven’t, after this."
     ],
     "relieved": [
       "Juniper comes up the ladder one rung at a time, reading the label on the way.",
@@ -112,7 +112,7 @@
       "WENDELL: %s °C in the bar house. I looked in at six, and at seven, in case it was lonely.",
       "AGGIE: I’m off duty. I’m only sitting here. It just happens to be near the bar.",
       "JUNIPER: I watched a cloud for an hour. It didn’t do anything, and nobody came to take over.",
-      "JUNIPER: Question ten. Who told the sky it could be that colour?"
+      "JUNIPER: Question ten. Who told the sky it could be that color?"
     ],
     "cards": [
       "WENDELL: Ask how cold it is. That’s all I ever ask people to do. It’s on the card.",
@@ -149,7 +149,7 @@
   "ui_temps": "Where the beam was cut: %s. At the gap: %s.",
   "ui_temp": "%s °C ± %s °C",
   "ui_unknown": "?",
-  "ui_rule": "Both sticks are aluminum and right at %s °C. For each °C colder, aluminum shrinks %s µm in every meter. The beam is carbon fibre and hardly changes. Steel would have shrunk about %s mm.",
+  "ui_rule": "Both sticks are aluminum and right at %s °C. For each °C colder, aluminum shrinks %s µm in every meter. The beam is carbon fiber and hardly changes. Steel would have shrunk about %s mm.",
   "ui_job_look": "Walk along the beam",
   "ui_job_gap": "Measure the gap again (%s of %s done)",
   "ui_job_match": "Lay the sticks side by side",

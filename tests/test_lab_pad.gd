@@ -234,7 +234,7 @@ func test_a_pick_that_becomes_disabled_is_dropped_and_not_used() -> String:
 		out = "A used a pick that was disabled"
 	elif dome.get("_pad_pick") != null:
 		out = "the disabled pick was kept"
-	elif _hint(dome).text != String(dome.get("_default_text")):
+	elif _hint(dome).text != String(dome.call("_plain_hint")):
 		out = "the line did not fall back to the default: %s" % _hint(dome).text
 	bench.enabled = true
 	await _frame()

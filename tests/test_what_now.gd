@@ -202,7 +202,7 @@ func _directions(hud: FieldPhoneHUD, guide: QuestGuide) -> String:
 		return "The choice beat a pin."
 	QuestPin.unpin()
 	hud._choose(0)
-	GameClock.elapsed_days += 1.0
+	GameClock.elapsed_days += 4.0
 	hud._refresh_ideas()
 	if not hud._choice.is_empty() or hud._pinned_label.visible:
 		return "The choice or its phone line outlived its day."
@@ -259,7 +259,7 @@ func _sheet(layer: CanvasLayer) -> String:
 	if not QuickStart.seen() or sheet == null or not sheet._close.has_focus():
 		return "No first sheet on foot."
 	var menu: String = ActionsMenuUI.CHORD_TEXT if Controls.shown_pad() else Controls.prompt(&"open_actions")
-	if sheet._lines.size() != 6 or sheet._lines[5].text != "Not sure what to do next? Open %s, choose PHONE: TURN PAGES, and look for WHAT NOW? under TASKS." % menu \
+	if sheet._lines.size() != 6 or sheet._lines[5].text != "Not sure what to do next? Open the menu with %s and choose WHAT NOW?" % menu \
 			or Text.new()._outside(sheet) != "":
 		return "The sheet did not fit or name the actions menu."
 	if not sheet._lines[2].text.contains(Controls.prompt(&"rover_dig")) or not sheet._lines[4].text.contains(EndDayPage.TITLE):
@@ -1056,7 +1056,7 @@ func test_a_chosen_game_leads_until_its_last_turn() -> String:
 		done.assign(game.places.keys())
 		guide._process(0.05)
 		hud._refresh_ideas()
-		if not WhatNow._done(GameState, HOST, idea) or not hud._choice.is_empty() or guide._place != "" or not guide._fixed.is_empty():
+		if not WhatNow._done(GameState, HOST, idea) or not hud._choice.is_empty() or guide._place == idea.place:
 			return "The old idea or its arrow stayed."
 		var offered: Dictionary = hud._ideas.back()
 		if offered.id == idea.id or TodaySpots.row(GameState, HOST, 3, offered.id).is_empty():

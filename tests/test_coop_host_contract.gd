@@ -41,7 +41,7 @@ const CONTROL_RESULTS: Dictionary = {
 		&"hut_leave"],
 	"Nobody is calling.": [
 		&"certainty_step"],
-	"There is nothing to come back from.": [
+	"The Long Recal isn't open right now.": [
 		&"recal_start"],
 	"The Long Recal is not under way.": [
 		&"recal_send", &"recal_ask", &"recal_stop"],
@@ -95,17 +95,17 @@ const CONTROL_RESULTS: Dictionary = {
 		&"walk_mine_node"],
 	"The keypad is dead. No power.": [
 		&"enter_walk_keypad"],
-	"The gauges need a reference to check against. Rick has a WD-1 to lend once you're working on the pump together, and Bram sells them.": [
+	"The gauges have to be compared with a gauge you can trust, the WD-1. Rick will lend you one once you're working on the pump together, and Bram sells them.": [
 		&"river_test", &"river_trim"],
 	"No water is moving, so there is nothing to catch. Turn the pump on, or turn it up.": [
 		&"river_prove"],
 	"Run the weighed tank test first.": [
 		&"river_set_meter"],
-	"The filter gauge needs a reference to check against. Rick has a WD-1 to lend once you're working on the pump together, and Bram sells them.": [
+	"The filter gauge has to be compared with a gauge you can trust, the WD-1. Rick will lend you one once you're working on the pump together, and Bram sells them.": [
 		&"plant_filter_check"],
 	"Check the filter with WD-1 first.": [
 		&"plant_filter_service"],
-	"The river pump has to be proved first: both gauges true, water steady, the meter proved.": [
+	"Finish the river pump first. Check both gauges, get the water running steadily, and check the meter with the tank.": [
 		&"plant_balance"],
 	"Dip the tank first.": [
 		&"plant_zero_level"],
@@ -171,13 +171,13 @@ const CONTROL_RESULTS: Dictionary = {
 		&"burrow_last"],
 	"Needs Building 40 + Decorating 20.": [
 		&"upgrade_house"],
-	"The well gauge needs a reference to check against. Bram sells the WD-1 reference gauge. Until then, listen to the well.": [
+	"The well gauge has to be compared with a gauge you can trust. Bram sells one, the WD-1. Until you have it, listen to the well.": [
 		&"well_check"],
 	"Check the gauge against the WD-1 first, at this valve setting.": [
 		&"well_trim"],
 	"Drill a section before you add pipe.": [
 		&"well_pipe"],
-	"Starting a section together takes one on the drill and one on the valve.": [
+	"To start a section together, one of you takes the drill and the other takes the valve.": [
 		&"well_lean"],
 	"ODALYS: Bring an in-service Dome pressure with a current calibration for the bed gauge.": [
 		&"larder_calibrate"],
@@ -195,7 +195,7 @@ const CONTROL_RESULTS: Dictionary = {
 		&"book_shuttle", &"book_expedition", &"book_long_haul"],
 	"Bulk fuel costs 270 CR; balance 0 CR.": [
 		&"order_bulk_fuel"],
-	"One moss sock. Its other half is somewhere.": [
+	"That's one moss sock. The other one must be somewhere.": [
 		&"pick_sock"],
 	"You LANDED! Welcome to Hullabaloo! Take your questions to Otto at the Prove-It Bench!": [
 		&"hullabaloo_talk"],

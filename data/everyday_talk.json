@@ -1,0 +1,170 @@
+{
+  "_note": "Slice 1080: more small talk for the people whose pages had the least of it. NpcMoods.everyday_line puts these in with the lines each person already has, one a day. An entry with only lines is always in the round. One with a quest (and a side quest's stage) is heard once that is reached, one with a season only in that season. Lines without a quest are heard as soon as the person has daily lines, so they may not give any later story away. Format: docs/design/character_format.md, Small talk on the story pages.",
+  "tamsin": [
+    { "lines": [
+      "TAMSIN: I told everybody lunch was at noon, and then I was the one who was late. Nobody said anything, but they all looked at the clock.",
+      "TAMSIN: Could you look at my sums sometime? I think they’re right. I’d just feel better if somebody else thought so too.",
+      "TAMSIN: I walked past your rows this morning. I’ve put ‘ask you about soil’ on my list for tomorrow.",
+      "TAMSIN: Dov found a mistake in my water count, and he was really nice about it. I fixed it, and then we had tea.",
+      "TAMSIN: I slept right through my alarm today. Ferro made the porridge, and it was actually good."
+    ] },
+    { "season": "summer", "lines": ["TAMSIN: I sweep the dust out of the hatch every morning, and by lunch it’s back. I’ve given it its own page on the list."] },
+    { "season": "winter", "lines": ["TAMSIN: It’s so cold in the mornings that I write my list with my gloves on. Nobody else can read it."] },
+    { "quest": "the_tank_that_wasnt_leaking", "lines": ["TAMSIN: The water tank’s been level ever since you helped Ferro with it. I still check the glass when I walk past."] }
+  ],
+  "ferro": [
+    { "lines": [
+      "FERRO: I said good morning to the pump, and Dov answered from behind it. I believed him for a second. He does a really good pump.",
+      "FERRO: I’ve got a drawer of spare bolts now, all sorted by size. I’ve opened it three times today just to look.",
+      "FERRO: Is your rover running all right? If it ever makes a funny noise, bring it by. I love a funny noise.",
+      "FERRO: I dreamed I’d lost my wrench. Then I woke up, and it was in the bed with me. I must’ve been fixing something.",
+      "FERRO: Posy asked me for one small hook by the hatch, and I put up six. She’s only got the one hat, so there’s room for yours."
+    ] },
+    { "season": "summer", "lines": ["FERRO: The dust gets into all the hinges this time of year. I spent the whole morning with an oil can, and I had a great time."] },
+    { "season": "winter", "lines": ["FERRO: I keep my tools inside my jacket when it’s this cold. They’re nice and warm, but I clank when I sit down."] },
+    { "quest": "the_hill_breathes", "lines": ["FERRO: Everybody goes to sit in the Airing Cupboard after lunch now, because it’s warm. I’m glad you came in there with me."] }
+  ],
+  "posy": [
+    { "lines": [
+      "POSY: I said I’d only water Gerald once today, and I’ve done it twice. Please don’t tell Tamsin. She’s got a chart.",
+      "POSY: I walked past your rows today. Do you talk to your plants? I tell mine about my day, and it doesn’t take long.",
+      "POSY: Dov says peas can’t hear. I asked him how he checked, and now he’s gone off to read about it.",
+      "POSY: I drew the whole camp for the wall. Ferro asked if he could be taller, so I gave him a hat.",
+      "POSY: I burned the toast this morning, and everybody ate it anyway. I thought that was really kind of them."
+    ] },
+    { "season": "spring", "lines": ["POSY: It’s spring! Nothing looks any different yet, but I got up early to check."] },
+    { "season": "winter", "lines": ["POSY: I wrapped my scarf around Gerald’s pot last night because of the cold. My neck’s freezing, but his leaves look great."] },
+    { "quest": "geralds_thirty", "lines": ["POSY: I go and look at the pea trough every morning. You put them all in so neatly. I’d have been there all day saying sorry."] }
+  ],
+  "dov": [
+    { "lines": [
+      "DOV: I counted the spoons again. We had nine yesterday, and today we’ve got ten. I’d like to know where that one came from.",
+      "DOV: Ferro says the soup’s better today. I’ve had two bowls to make sure, and I might need a third.",
+      "DOV: I told Posy a pea can’t hear her. She asked me how I knew, and I didn’t. So that’s my evening gone.",
+      "DOV: Tamsin asked if the camp looked all right, and I said yes. Then she made me walk around it and actually look.",
+      "DOV: I beat Ferro at cards last night. He wanted to play again, so I checked the deck first, and there were two cards missing."
+    ] },
+    { "season": "summer", "lines": ["DOV: I said we’d get dust this season, and we did. I was hoping somebody would be impressed."] },
+    { "season": "autumn", "lines": ["DOV: They tell me it’s autumn. The rocks look the same as last week to me, but I’m willing to wait."] },
+    { "quest": "the_hill_breathes", "lines": ["DOV: I did our sum for the hill again last night, right from the start. I got the same answer, so I had a cookie."] }
+  ],
+  "quade_stay": [
+    { "lines": [
+      "QUADE, BY RADIO: Good day to you. I have a cup of tea and nothing urgent, so please take your time.",
+      "QUADE, BY RADIO: I saw your farm lights go by under us last night, and I said good night to them. Please keep that to yourself.",
+      "QUADE, BY RADIO: Somebody has been whistling in the corridor for two days. I know who it is, and I have decided to allow it.",
+      "QUADE, BY RADIO: I walked all the way around the ring after breakfast. It took me most of the morning, because everybody wanted to chat.",
+      "QUADE, BY RADIO: The greenhouse gave us tomatoes this week, enough for every table. We all made a great fuss over them.",
+      "QUADE, BY RADIO: Is Tamsin eating properly? She tells me that she is, but she says it very quickly."
+    ] },
+    { "season": "summer", "lines": ["QUADE, BY RADIO: We can see the dust from up here, and there is a lot of it this season. Do look after yourselves."] }
+  ],
+  "quade_down": [
+    { "lines": [
+      "QUADE: I went for a walk this morning with no corridor around me. I still turned left at the end, out of habit.",
+      "QUADE: Would you like some tea? I have made far too much. I am used to making it for a great many people.",
+      "QUADE: Two people came to me about a missing blanket this morning, and we found it. I was so pleased to be asked.",
+      "QUADE: My beans are coming along. I count them every day, and Posy has asked me very politely to stop poking them.",
+      "QUADE: I saw you out in your rows early today. I am only now learning how much bending there is in a garden.",
+      "QUADE: Ferro has offered to build me a bench. I said a small one would do, and he went off to find more bolts."
+    ] },
+    { "season": "summer", "lines": ["QUADE: We never had dust like this on the ring. I have swept my step three times today, and I can still write my name on it."] }
+  ],
+  "philippa": [
+    { "lines": [
+      "PHILIPPA: You’ve got mud on your sleeve, dear. Sit down right here and tell me what you’ve been digging.",
+      "PHILIPPA: I’ve taught room nine to play cards for biscuits, and now I haven’t any biscuits left. I’m terribly proud of them.",
+      "PHILIPPA: Bertram let me help in the kitchen today, and I was only asked to leave once.",
+      "PHILIPPA: I wrote my sister two whole pages about this place. Then I had to start over, because I’d been too nice.",
+      "PHILIPPA: What did you have for breakfast, dear? I ask everybody. You’d be amazed how many people can’t remember."
+    ] },
+    { "season": "spring", "lines": ["PHILIPPA: I’m told it’s spring. I’ve put my winter hat away, and I expect I’ll want it back by Thursday."] },
+    { "season": "winter", "lines": ["PHILIPPA: There was frost on the front step this morning, and I went out and stood on it in my good shoes. I’d do it again."] },
+    { "quest": "seven_watches", "lines": ["PHILIPPA: My sister flew over right on time this week, and we argued for the whole six minutes. It was our best one yet."] }
+  ],
+  "bertram": [
+    { "lines": [
+      "BERTRAM: (whispering) I tried a new kind of dumpling today, and you’re the first to have one. Tell me honestly if it’s too salty.",
+      "BERTRAM: (whispering) Somebody did all the dishes before I came in. I don’t know who it was, so I’ve been thanking everybody.",
+      "BERTRAM: (whispering) Is anything good coming up on your farm? I like to know what I might get to cook next.",
+      "BERTRAM: (whispering) Philippa came in for a spoon and stayed an hour. She’s good at peeling, but she talks the whole time.",
+      "BERTRAM: (whispering) I work nights, so this is my morning. Sorry about my hair. Have you eaten?"
+    ] },
+    { "season": "autumn", "lines": ["BERTRAM: (whispering) I always bake too much bread in autumn. Please take a loaf home with you. I’ve wrapped it already."] },
+    { "season": "winter", "lines": ["BERTRAM: (whispering) I keep a pot of soup on all day when it’s cold like this. Warm your hands on the bowl first."] },
+    { "quest": "the_soup_is_never_hot", "lines": ["BERTRAM: (whispering) Philippa finished her soup last night and asked what was in it. I had to go and stand in the pantry for a minute."] }
+  ],
+  "hush_one": [
+    { "lines": [
+      "A small card slides out: YOU WIPED YOUR BOOTS. THANK YOU. BERTRAM MOPPED THAT FLOOR THIS MORNING.",
+      "A small card slides out: PHILIPPA SANG ON THE STAIRS AND ASKED ME HOW IT WAS. I SAID A LITTLE FLAT. SHE SANG IT AGAIN.",
+      "A small card slides out: I WAS RUNNING OUT OF CARDS, SO BERTRAM CUT UP AN OLD MENU FOR ME. THIS ONE HAS PEAS ON THE BACK.",
+      "A small card slides out: WOULD YOU LIKE A BLANKET? THERE IS ONE ON THE CHAIR BY THE OVEN. IT IS THE WARM ONE.",
+      "A small card slides out: TWO GUESTS ARE PLAYING CHESS. THEY ASKED ME WHO WAS WINNING, SO I TOLD THEM. I AM SORRY I DID.",
+      "A small card slides out: I LEFT ROOM TWO A CARD THAT SAID SLEEP WELL. THIS MORNING THERE WAS ONE FOR ME. IT SAID THANK YOU."
+    ] },
+    { "season": "winter", "lines": ["A small card slides out: THE FRONT DOOR STICKS WHEN IT IS THIS COLD. I AM SORRY. PLEASE PUSH IT WITH YOUR SHOULDER."] }
+  ],
+  "hush_two": [
+    { "lines": [
+      "HUSH: The pot is at 81.60 °C. There, that was the number. Now, would you like some tea? Do mind your fingers.",
+      "HUSH: Somebody asked me if their singing was any good. I said it was a little flat. They thanked me and closed the door.",
+      "HUSH: I asked before I spoke in room five today. The guest laughed and said to come in. I can’t, of course, but it was kind.",
+      "HUSH: Two guests are playing chess in the lounge. They asked me who was winning, and I told them. It is rather quiet in there now.",
+      "HUSH: Room two asked me to wake them at six, and I did. They said five more minutes, so I gave them exactly five.",
+      "HUSH: You look tired. That is only my opinion. The good chair is free, if you would like to sit down for a while."
+    ] },
+    { "season": "winter", "lines": ["HUSH: The front door sticks when it is this cold. I am sorry about that. You have to push it with your shoulder."] }
+  ],
+  "aggie": [
+    { "lines": [
+      "AGGIE: Show me your boots. All right, those will do. You can sit down.",
+      "AGGIE: I woke up at shift time again. I was dressed before I remembered. So I went for a walk.",
+      "AGGIE: I saw your lights on late last night. You work hard. Did you eat anything?",
+      "AGGIE: Wendell wants me to find a hobby. I’ve fixed two chairs since Monday. He says that doesn’t count.",
+      "AGGIE: Somebody left a broom out in the dirt. I cleaned it and put it away. I’m not saying who it was, Juniper.",
+      "AGGIE: I had my tea sitting down today. Nobody needed me for anything. I had a second cup."
+    ] },
+    { "season": "summer", "lines": ["AGGIE: This dust gets everywhere. We never had it below. I swept the whole bridge this morning."] },
+    { "season": "winter", "lines": ["AGGIE: It’s cold for sitting out here. I’ve got two pairs of socks on. You should wear two as well."] },
+    { "quest": "eight_months_late", "lines": ["AGGIE: Juniper still talks about her party. You were a big help with that. I should’ve said so at the time."] }
+  ],
+  "wendell": [
+    { "lines": [
+      "WENDELL: Good day! I used to write down everybody who came by. Now I just say hello, and I’m getting used to it.",
+      "WENDELL: I made a list of everything I can see from this bridge. Aggie says it’s mostly rocks, and I’m afraid she’s right.",
+      "WENDELL: Would you like half of my sandwich? I measured it before I cut it, so you’d be getting a fair half.",
+      "WENDELL: I wrote a thank-you note this morning and made two copies. Then I wasn’t sure who the copies were for.",
+      "WENDELL: I had nothing to fill in today. I asked Aggie if she needed a form for anything, and she handed me a broom.",
+      "WENDELL: How are your crops coming along? I’d be glad to draw you up a chart for them. I’ve a good deal of paper left."
+    ] },
+    { "season": "spring", "lines": ["WENDELL: I wrote down the first day of spring this year. I had to ask somebody when it was. We never had one below."] },
+    { "season": "winter", "lines": ["WENDELL: My ink went thick in the cold this morning. I kept the bottle in my pocket until lunch, and it’s writing nicely again."] },
+    { "quest": "wendells_ruler", "lines": ["WENDELL: I check my measurements against the steel tape now, ever since you found that worn end. I’m rather enjoying it."] }
+  ],
+  "juniper": [
+    { "lines": [
+      "JUNIPER: Aggie says I can stay out as late as I like now. So I did, and it got really dark, and then I went in.",
+      "JUNIPER: I walked in a straight line for ten whole minutes today and never got to a wall. Have you ever tried it?",
+      "JUNIPER: Does your farm just stay outside all night? Who looks after it when you’re asleep?",
+      "JUNIPER: My shadow gets really long in the evening. Nobody told me it could do that. Did you know?",
+      "JUNIPER: I asked Wendell what’s past that hill, and he said more hills. I’m going to go and look anyway.",
+      "JUNIPER: I’d like to learn to drive a rover. Aggie said maybe. She’s never said maybe to me before."
+    ] },
+    { "season": "autumn", "lines": ["JUNIPER: Wendell says it’s autumn now. Is something supposed to happen? I’ve been watching since breakfast."] },
+    { "season": "winter", "lines": ["JUNIPER: There was frost on the rail this morning, and I drew a bird in it. It’s gone now, but I can do another one tomorrow."] },
+    { "quest": "eight_months_late", "lines": ["JUNIPER: Aggie showed me where they’d hidden my presents. I’d been walking past that ladder my whole life!"] }
+  ],
+  "odalys": [
+    { "lines": [
+      "“I found the tea. It was behind the spare fuses. I’ve moved it next to the kettle, so we can both find it now.”",
+      "“You’ve got dirt on your sleeve. Would you brush it off outside, please? I’ve only just cleaned the bench.”",
+      "“I slept until noon today, and nobody called me. I picked up the phone twice to check it was still working.”",
+      "“How are the crops? I used to read about them in your reports. They’re a lot greener in person.”",
+      "“I still answer the phone in my dispatch voice. Bram called this morning, and he hung up on me.”",
+      "“I used to eat lunch with one hand on the switchboard. Today I used both hands, and it was a very good sandwich.”",
+      "“I gave that last thermometer plenty of time to settle before I read it. I had a cup of tea while I waited.”"
+    ] },
+    { "season": "winter", "lines": ["“It’s cold out there, isn’t it? It’s lovely in here. I keep telling everybody I only came for the work.”"] }
+  ]
+}

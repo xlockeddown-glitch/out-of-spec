@@ -19,7 +19,7 @@
   "not_yet": "One thing at a time. Chet's list says: soup, air, dish. In that order. He underlined soup.",
   "start": "\"You're me now. The boots are by the bunk and the vest's on the hook. Everything here is fine. I had a look round and it all looked fine.\"",
   "start_again": "\"It's all right where you left it. I had a nap. I'm very good at them.\"",
-  "start_back": "\"I went back for the notebook, and the slope slid again. Bram doesn't even sigh any more. He just hands me the bill for the shovel.\"",
+  "start_back": "\"I went back for the notebook, and the slope slid again. Bram doesn't even sigh anymore. He just hands me the bill for the shovel.\"",
   "leave": "Chet takes his boots back. \"I'll have a nap till you call. I promise I won't eat anything while I'm asleep.\"",
   "lever": "The recovery rover lifts Chet out through the roof hatch, notebook first. \"No harm done. Every number is still in here. It's a very good lever.\"",
 
@@ -40,9 +40,9 @@
   "sum_six": "Six tins, right. But the scale reads %s kg with nothing on it. That is still in both readings. Zero it, or take it off too.",
   "soup_done": "\"%s days, give or take %s. That's less than loads, but at least I can plan my lunches.\"",
 
-  "bag_one": "One bag: %s s. Chet's thumb is good to about 0.3 s, so the fan gives anything from %s to %s L/s. He needs %s. This can't say.",
+  "bag_one": "One bag: %s s. Chet's thumb is good to about 0.3 s, so the fan gives anything from %s to %s L/s. He needs %s. One bag is not enough to tell.",
   "bag_one_clear": "One bag: %s s. It was full before his thumb had made up its mind. Time more of them.",
-  "bag_five": "Five bags in a row: %s s. It's still one thumb, once. Shared over five bags, it matters five times less.",
+  "bag_five": "Five bags in a row: %s s. His thumb is no better, but it only slips once for all five bags, so it matters five times less.",
   "fan_fine": "The light only says the fan is switched on, and 100 % is only what somebody asked it for. Neither one measures the air.",
   "fan_up": "You turn it up to 110 %, and the display says so. The bag fills exactly as slowly as before.",
   "fan_more": "One bag can't tell you enough. Time five in a row, then say what's wrong.",

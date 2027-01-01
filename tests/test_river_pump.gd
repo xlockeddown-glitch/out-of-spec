@@ -585,7 +585,7 @@ func test_a_spill_goes_by_the_stopwatch() -> String:
 	)
 
 
-## The panel's hint: "A longer run is surer". One second out counts for less in it.
+## The panel's hint: in a longer run, being one second off with the stopwatch matters less.
 func test_a_long_run_always_proves_a_set_meter_and_a_short_one_may_not() -> String:
 	return _with_farm(func(farm: GameStateScript, walkers: Node) -> String:
 		_prime(farm)

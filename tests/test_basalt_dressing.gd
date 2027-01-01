@@ -272,6 +272,8 @@ func test_the_tunnel_mouth_lamps_are_dark_closed_and_lit_open() -> String:
 	var xp: int = GameState.lab_xp
 	var kept: Array[Dictionary] = GameState.audit_log.duplicate()
 	var problem: String = ""
+	var days: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 22.0)  # road lamps glow at night
 	for level: int in [4, 5]:
 		GameState.lab_xp = GameState.xp_for_level(level)
 		var lamps: RoadLamps = _lamps()
@@ -285,6 +287,7 @@ func test_the_tunnel_mouth_lamps_are_dark_closed_and_lit_open() -> String:
 		if dark == null:
 			problem = "A lamp has no material"
 		_cleanup()
+	GameClock.elapsed_days = days
 	GameState.lab_xp = xp
 	GameState.audit_log.assign(kept)
 	return problem

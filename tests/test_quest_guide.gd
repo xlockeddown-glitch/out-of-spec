@@ -355,6 +355,10 @@ func test_a_person_is_where_they_stand_now() -> String:
 
 func test_it_shows_on_the_farm_and_hides_when_it_should() -> String:
 	return await _on_farm(func(farm: Node, guide: QuestGuide) -> String:
+		# On the first days the top idea leads when nothing else does (slice 1070).
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 11.0)
+		(farm.get(&"_hud") as FieldPhoneHUD)._refresh_ideas()
+		await _walk_to(farm, Vector2(0.0, 40.0))
 		if guide.visible:
 			return "Nothing is pinned, and it shows."
 		_pin("masa_public_lease", ["till"])
@@ -724,4 +728,14 @@ func test_ruler_stays_in_b_shift() -> String:
 	for step: String in RulerQuest.STAGES:
 		if QuestGuide.place_of(RulerQuest.ID, step) != "b_shift_hatch":
 			return "Lost the way to the birthday marks at " + step
+	return ""
+
+
+func test_twenty_bricks_stays_in_the_brick_town() -> String:
+	for step: String in BrickRowQuest.STAGES:
+		if QuestGuide.place_of(BrickRowQuest.ID, step) != "aquifer_pad":
+			return "Lost the way to the brick town at " + step
+	for step: String in PictureWallQuest.STAGES:
+		if QuestGuide.place_of(PictureWallQuest.ID, step) != "aquifer_pad":
+			return "Lost the way to the picture wall at " + step
 	return ""
