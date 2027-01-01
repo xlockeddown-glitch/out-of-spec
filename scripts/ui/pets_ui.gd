@@ -26,7 +26,8 @@ func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shell: FieldPanel = FieldPanel.build(self, "PETS", 720.0)
+	var shell: FieldPanel = FieldPanel.build(self, "PETS", 720.0, false, &"paw", PaperTheme.PEACH)
+	PaperTheme.paint(shell.body, PaperTheme.PEACH)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
@@ -35,7 +36,7 @@ func _ready() -> void:
 	_rows = FieldPanel.stack(FieldPanel.ring_room(_scroll), 8)
 	_rows.minimum_size_changed.connect(_fit)
 	resized.connect(_fit)
-	_status = ScopeTheme.label("", ScopeTheme.TEAL, FieldPanel.BODY)
+	_status = ScopeTheme.label("", PaperTheme.GOOD, FieldPanel.BODY)
 	shell.body.add_child(_status)
 	_close_button = shell.close_key("CLOSE  (%s or %s)" % [Controls.key_label(&"open_pets"), Controls.key_label(&"ui_cancel")], _close)
 	GameState.pets_changed.connect(_on_pets_changed)
@@ -110,8 +111,9 @@ func _refresh() -> void:
 	var active := GameState.active_pet(GameState.local_player_id)
 	var owned := GameState.owned_pets(GameState.local_player_id)
 	if owned.is_empty():
-		_rows.add_child(ScopeTheme.label("No companions yet.", ScopeTheme.INK_MUTED, FieldPanel.BODY))
-	for id: String in owned:
+		_rows.add_child(ScopeTheme.label("No companions yet.", PaperTheme.MUTED, FieldPanel.BODY))
+	for at: int in owned.size():
+		var id: String = owned.keys()[at]
 		var label: String = Pets.species(id)["name"]
 		if id == active:
 			label += " (out)"
@@ -119,7 +121,7 @@ func _refresh() -> void:
 		if best >= 0:
 			label += "   Best moment: Day %d" % best
 		_add_action("pet " + id, label, FarmCommands.request.bind(&"set_active_pet", [id]),
-			"Companion selected.", id == active)
+			"Companion selected.", id == active, NotebookSticker.COLOURS[posmod(at + 1, NotebookSticker.COLOURS.size())])
 	if active != "":
 		_add_action("away", "Put pet away", FarmCommands.request.bind(&"set_active_pet", [""]),
 			"Companion put away.")
@@ -157,8 +159,11 @@ func _game_key(key: String, label: String, species: String, activity: String, wh
 	_rows.add_child(button)
 
 
-func _add_action(key: String, label: String, command: Callable, done: String, disabled: bool = false) -> void:
+func _add_action(key: String, label: String, command: Callable, done: String, disabled: bool = false, face: Color = NotebookPaper.PAPER) -> void:
 	var button: Button = FieldPanel.row_key(label, 44.0)
+	PaperTheme.tint(button, face, 14.0, 14.0)
+	if disabled:
+		PaperTheme.keep_on(button, face)
 	button.disabled = disabled
 	PadPlace.tag(button, key)
 	button.pressed.connect(_ask.bind(command, done))
@@ -175,4 +180,4 @@ func _ask(command: Callable, done: String) -> void:
 		return
 	_busy = false
 	_status.text = done if problem == "" else problem
-	_status.add_theme_color_override(&"font_color", ScopeTheme.TEAL if problem == "" else ScopeTheme.AMBER)
+	_status.add_theme_color_override(&"font_color", PaperTheme.GOOD if problem == "" else PaperTheme.WARN)

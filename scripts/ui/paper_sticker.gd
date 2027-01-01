@@ -26,6 +26,9 @@ const INSTRUMENTS: Dictionary[String, Array] = {
 }
 
 
+var _letter: String = ""
+
+
 func _init(kind: StringName, color: Color, width: float = 54.0) -> void:
 	super(kind, true, "", width)
 	_colour = color
@@ -34,6 +37,13 @@ func _init(kind: StringName, color: Color, width: float = 54.0) -> void:
 static func of_instrument(id: String, width: float) -> PaperSticker:
 	var look: Array = INSTRUMENTS.get(id.get_slice("@", 0), [&"dial", 2])
 	return PaperSticker.new(look[0], NotebookSticker.COLOURS[look[1]], width)
+
+
+## Who asks or writes: the first letter of the name, in the hand that wrote the notebook.
+static func of_person(who: String, color: Color, width: float) -> PaperSticker:
+	var out := PaperSticker.new(&"person", color, width)
+	out._letter = who.left(1)
+	return out
 
 
 func show_as(kind: StringName, color: Color) -> void:
@@ -63,6 +73,10 @@ func _draw() -> void:
 	var pale: Color = _colour.lightened(0.5)
 	var deep: Color = _colour.darkened(0.35)
 	match _kind:
+		&"person":
+			var hand: Font = NotebookUI.hand_font()
+			var wide: float = hand.get_string_size(_letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+			draw_string(hand, Vector2(-wide / 2.0, 12), _letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, INK)
 		&"drop":
 			var drop: Array[Vector2] = [Vector2(0, -15)]
 			for i: int in 17:
@@ -237,3 +251,57 @@ func _draw() -> void:
 			for x: float in [-6.0, -1.0]:
 				_line([Vector2(x, -9), Vector2(x + 2, -12), Vector2(x, -15), Vector2(x + 2, -18)], 1.5)
 			_face(Vector2(-2, 2), 3.5)
+		&"bell":
+			_line([Vector2(0, -16), Vector2(0, -11)], 3.0)
+			draw_circle(Vector2(0, 12), 4.0, INK, true, -1.0, true)
+			_shape([Vector2(-4, -12), Vector2(4, -12), Vector2(9, -6), Vector2(10, 4), Vector2(14, 10), Vector2(-14, 10), Vector2(-10, 4), Vector2(-9, -6)])
+			_face(Vector2(0, 1), 4.0)
+			_line([Vector2(-11, 7), Vector2(11, 7)], 1.5, deep)
+		&"kite":
+			_line([Vector2(0, 7), Vector2(-5, 11), Vector2(1, 14), Vector2(-4, 18)], 1.8)
+			_shape([Vector2(0, -17), Vector2(12, -5), Vector2(0, 8), Vector2(-12, -5)])
+			_line([Vector2(0, -17), Vector2(0, 8)], 1.5, deep)
+			_line([Vector2(-12, -5), Vector2(12, -5)], 1.5, deep)
+			for at: Vector2 in [Vector2(-5, 11), Vector2(1, 14)]:
+				_line([at + Vector2(-3, -2), at + Vector2(3, 2)], 3.0, ScopeTheme.CARD_ALERT)
+		&"phone":
+			_shape([Vector2(-9, -16), Vector2(9, -16), Vector2(9, 16), Vector2(-9, 16)])
+			draw_rect(Rect2(-6, -12, 12, 20), Color.WHITE)
+			_face(Vector2(0, -3), 3.0)
+			draw_circle(Vector2(0, 12), 2.0, INK, true, -1.0, true)
+		&"case":
+			_line([Vector2(-5, -8), Vector2(-5, -14), Vector2(5, -14), Vector2(5, -8)], 3.0)
+			_shape([Vector2(-15, -8), Vector2(15, -8), Vector2(15, 13), Vector2(-15, 13)])
+			for x: float in [-10.0, 10.0]:
+				_line([Vector2(x, -7), Vector2(x, 12)], 2.5, deep)
+			_face(Vector2(0, 2), 4.0)
+		&"pad":
+			_shape([Vector2(-9, -8), Vector2(9, -8), Vector2(14, -3), Vector2(16, 9), Vector2(11, 11), Vector2(6, 5),
+				Vector2(-6, 5), Vector2(-11, 11), Vector2(-16, 9), Vector2(-14, -3)])
+			_line([Vector2(-11, -2), Vector2(-5, -2)], 2.5)
+			_line([Vector2(-8, -5), Vector2(-8, 1)], 2.5)
+			draw_circle(Vector2(6, -4), 2.0, ScopeTheme.CARD_ALERT, true, -1.0, true)
+			draw_circle(Vector2(10, 0), 2.0, ScopeTheme.CARD_OK, true, -1.0, true)
+		&"map":
+			_shape([Vector2(-15, -10), Vector2(-5, -13), Vector2(5, -10), Vector2(15, -13), Vector2(15, 10), Vector2(5, 13), Vector2(-5, 10), Vector2(-15, 13)])
+			for x: float in [-5.0, 5.0]:
+				_line([Vector2(x, -12), Vector2(x, 11)], 1.5, deep)
+			_line([Vector2(-11, 7), Vector2(-7, 2), Vector2(-1, 4), Vector2(3, -1)], 1.8)
+			_line([Vector2(7, -7), Vector2(12, -2)], 2.5, ScopeTheme.CARD_ALERT)
+			_line([Vector2(12, -7), Vector2(7, -2)], 2.5, ScopeTheme.CARD_ALERT)
+		&"rocket":
+			_line([Vector2(-3, 11), Vector2(0, 17), Vector2(3, 11)], 3.0, ScopeTheme.CARD_WARN)
+			for side: float in [-1.0, 1.0]:
+				_shape([Vector2(5 * side, 2), Vector2(12 * side, 11), Vector2(5 * side, 10)])
+			_shape([Vector2(0, -17), Vector2(5, -11), Vector2(7, -3), Vector2(6, 11), Vector2(-6, 11), Vector2(-7, -3), Vector2(-5, -11)])
+			_disc(Vector2(0, -5), 4.0)
+			_line([Vector2(-5, 5), Vector2(5, 5)], 1.5, deep)
+		&"coin":
+			_disc(Vector2(4, 5), 11.0, pale)
+			_disc(Vector2(-4, -4), 12.0, pale)
+			draw_arc(Vector2(-4, -4), 8.5, 0, TAU, 32, deep, 1.5, true)
+			_face(Vector2(-4, -5), 3.5)
+		&"echo":
+			draw_circle(Vector2(-10, 9), 3.5, INK, true, -1.0, true)
+			for reach: float in [9.0, 16.0, 23.0]:
+				draw_arc(Vector2(-10, 9), reach, -PI * 0.47, -PI * 0.03, 20, INK if reach < 20.0 else deep, 3.0, true)

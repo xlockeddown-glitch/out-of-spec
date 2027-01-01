@@ -28,8 +28,9 @@ func _ready() -> void:
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
 	GameState.farm_loaded.connect(queue_free)
-	picker = FieldPanel.build(host, "Fly a kite", minf(600, get_viewport().get_visible_rect().size.x - 36))
-	picker.body.add_child(ScopeTheme.label("Lean against the wind. Keep the dot in the box.", ScopeTheme.INK, 20))
+	picker = FieldPanel.build(host, "Fly a kite", minf(600, get_viewport().get_visible_rect().size.x - 36), false, &"kite", PaperTheme.BLUE)
+	PaperTheme.paint(picker.body, PaperTheme.BLUE)
+	picker.body.add_child(ScopeTheme.label("Lean against the wind. Keep the dot in the box.", PaperTheme.INK, 20))
 	var designs: Dictionary = Kites.designs()
 	for id: String in designs:
 		var design: Array = designs[id]
@@ -68,7 +69,7 @@ func _start(id: String) -> void:
 	info = Label.new()
 	meter = Control.new()
 	var bar := PanelContainer.new()
-	bar.theme_type_variation = ScopeTheme.GLASS
+	PaperTheme.paint(bar, PaperTheme.BLUE)
 	host.add_child(bar)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_KEEP_SIZE)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -92,15 +93,16 @@ func _draw_meter() -> void:
 	if f == null:
 		return
 	var half: float = meter.size.x * 0.5
-	meter.draw_line(Vector2(0, 34), Vector2(2 * half, 34), View.MILK, 3)
-	meter.draw_rect(Rect2(half * (1 - Kites.MIDDLE), 22, 2 * half * Kites.MIDDLE, 24), View.MILK, false, 3)
+	meter.draw_line(Vector2(0, 34), Vector2(2 * half, 34), View.INK, 3)
+	meter.draw_rect(Rect2(half * (1 - Kites.MIDDLE), 22, 2 * half * Kites.MIDDLE, 24), View.INK, false, 3)
+	meter.draw_circle(Vector2(half * (1 + f.side), 34), 11, View.INK)
 	meter.draw_circle(Vector2(half * (1 + f.side), 34), 8, View.SUN)
 	var ahead: int = f.gust(Kites.LEAD)
 	if ahead:
 		var tip := Vector2(half + ahead * 30, 10)
 		var back := Vector2(-ahead * 15, 0)
-		meter.draw_line(tip + 4 * back, tip, View.MILK, 4)
-		meter.draw_colored_polygon([tip, tip + back + Vector2.UP * 10, tip + back + Vector2.DOWN * 10], View.MILK)
+		meter.draw_line(tip + 4 * back, tip, View.INK, 4)
+		meter.draw_colored_polygon([tip, tip + back + Vector2.UP * 10, tip + back + Vector2.DOWN * 10], View.INK)
 
 func lean() -> float:
 	if PlaytestNotes.is_typing():

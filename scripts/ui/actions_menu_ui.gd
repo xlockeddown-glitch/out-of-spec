@@ -168,10 +168,10 @@ func _ready() -> void:
 		sender = _send
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var shell: FieldPanel = FieldPanel.build(self, "", WIDTH)
+	var shell: FieldPanel = FieldPanel.build(self, "", WIDTH, false, &"hand", PaperTheme.HONEY)
 	_title = shell.title
 	_hint = shell.note
-	_title_sticker = PaperTheme.dress(self, shell, &"hand", PaperTheme.HONEY)
+	_title_sticker = shell.sticker
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
