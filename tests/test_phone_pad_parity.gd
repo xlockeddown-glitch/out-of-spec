@@ -69,6 +69,8 @@ func _in_scene(path: String, body: Callable) -> String:
 		"guest": FarmCommands.guest, "remote": FarmCommands.remote, "tier1": GameState.tier1_unlocked,
 		"board": GameState.job_board.duplicate(true), "blocked": RoverController.input_blocked,
 	}
+	var farm: Dictionary = SaveGame.snapshot().duplicate(true)
+	preload("res://tests/test_within_reach.gd").grow()
 	var scene: Node = (load(path) as PackedScene).instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	FarmCommands.guest = true
@@ -80,6 +82,7 @@ func _in_scene(path: String, body: Callable) -> String:
 	GameState.job_board = held["board"]
 	scene.get_parent().remove_child(scene)
 	scene.free()
+	SaveGame.restore(farm)
 	RoverController.input_blocked = held["blocked"]
 	return out if out is String else "The test stopped early."
 

@@ -300,6 +300,7 @@ func _press(page: ReliabilityUI, action: StringName) -> void:
 
 func test_the_menu_opens_it_and_keys_reach_the_end() -> String:
 	var held: Dictionary = SaveGame.snapshot().duplicate(true)
+	GameState.cal_log.assign(_times(3, _record(0.3)))
 	var menu := ActionsMenuUI.new(ActionsMenuUI.PANEL_ACTIONS)
 	_tree().root.add_child(menu)
 	menu.open()

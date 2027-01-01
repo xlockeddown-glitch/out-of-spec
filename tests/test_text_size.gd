@@ -370,6 +370,7 @@ func test_the_handbook_and_the_key_list_fit() -> String:
 func test_brams_shop_has_room_on_the_phone() -> String:
 	for size: float in GameSettings.TEXT_SIZES:
 		var problem: String = await _on_a_farm(size, func(holder: Node) -> String:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 9.0)  # after the first days the steering card shows
 			var hud: FieldPhoneHUD = HudScene.instantiate()
 			holder.add_child(hud)
 			await _frames()

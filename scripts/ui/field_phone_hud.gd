@@ -660,7 +660,7 @@ func _refresh_strip() -> void:
 	if recal: next = _recal_short
 	var others: PackedStringArray = []
 	if pinned != "" and job != "": others.append(job)
-	if _driving and zero_steering_pressed.has_connections(): others.append(_zero_button.text.replace("  ", " "))
+	if _driving and _steering_near() and zero_steering_pressed.has_connections(): others.append(_zero_button.text.replace("  ", " "))
 	if not _dome_button.disabled and enter_dome_pressed.has_connections(): others.append(_dome_button.text.replace("  ", " "))
 	var lights: String = _lights_label.text if _lights_label != null and _lights_label.visible else ""
 	var warning: String = alerts[0] if not alerts.is_empty() else ""
@@ -701,7 +701,12 @@ func _watch_readings() -> void:
 	# The words stay as the phone shows them: EMPTY, +CAN, an overdue "?" and the tagged-out "--".
 	var volts: String = _battery_label.text.trim_prefix("BATTERY  ")
 	var liters: String = _fuel_label.text.trim_prefix("FUEL  ")
-	strip.drive(_driving, _status_label.text, level, volts, liters)
+	strip.drive(_driving, _status_label.text if _steering_near() else "", level, volts, liters)
+
+
+## On the first days good steering is nothing to think about yet. Steering that has drifted always shows.
+func _steering_near() -> bool:
+	return _status_color != COLOR_OK or WithinReach.open(GameState, &"steering")
 
 
 ## Jobs are taken from the phone by a driver only; everyone else uses the job board.
@@ -2233,7 +2238,8 @@ func _refresh_footer_buttons() -> void:
 	var wrap_ready: bool = _wrap_open and not _wrap_encoder_button.disabled
 	var show_spool: bool = spool_ready and (_offer == &"spool" or not wrap_ready)
 	var show_wrap: bool = not show_spool and (wrap_ready or _wrap_open and _loom_button.disabled)
-	var show_loom: bool = not show_wrap and not show_spool
+	# A Loom that is still a long way off stays out of the footer.
+	var show_loom: bool = not show_wrap and not show_spool and (not _loom_button.disabled or WithinReach.open(GameState, &"loom"))
 	_wrap_encoder_button.visible = show_wrap
 	_slot_spool_button.visible = show_spool
 	_loom_button.visible = show_loom
@@ -2738,7 +2744,7 @@ func _show_readings() -> void:
 	# Pulling to Starboard explicitly asks for this key, even with a different pin.
 	var lesson: Dictionary = GameState.quest_state.get("masa_pulling_to_starboard", {})
 	var zero: bool = not lesson.is_empty() and int(lesson.get("done", -1)) < 0 and not "zero" in lesson.get("steps_done", [])
-	_drift_card.visible = rover_here and (zero or _status_color != COLOR_OK or driving)
+	_drift_card.visible = rover_here and (zero or _status_color != COLOR_OK or driving and _steering_near())
 	_refresh_footer_buttons()
 
 

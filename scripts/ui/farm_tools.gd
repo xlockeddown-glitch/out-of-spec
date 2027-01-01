@@ -153,6 +153,14 @@ static func seed_count(seed: String) -> int:
 	return ElevatorLasts.seeds_left(trunk) if ElevatorLasts.paid_for(trunk, seed) else 0
 
 
+## When the credits for `seed` go: as each one is planted, unless the elevator has paid for them.
+static func seed_price_line(seed: String) -> String:
+	var left: int = seed_count(seed)
+	if left > 0:
+		return "Seeds already paid for: %s." % SP811.integer(left)
+	return "You pay %s CR for each seed when you plant it." % SP811.integer(GameState.seed_cost(seed))
+
+
 static func problem(tool: Tool, cell: Vector3i, stopped: bool, instrument: String) -> String:
 	if tool in RIDES:
 		var who: String = GameState.local_player_id

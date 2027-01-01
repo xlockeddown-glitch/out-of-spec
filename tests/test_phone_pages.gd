@@ -14,7 +14,10 @@ func _own(body: Callable) -> String:
 	GameSettings.reset()
 	GameSettings._config().set_value("phone", "put_away", false)
 	GameState.phone_forget_unread()
+	var day: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 9.0)  # steering is on the phone from the first days on
 	var out: String = await body.call()
+	GameClock.elapsed_days = day
 	GameState.phone_forget_unread()
 	DirAccess.remove_absolute(GameSettings.path)
 	GameSettings.path = _kept_path
