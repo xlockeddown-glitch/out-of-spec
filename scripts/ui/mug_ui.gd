@@ -154,7 +154,7 @@ func _request() -> void:
 		_give.text = "Ask again" if _lost else "Try again"
 		_give.grab_focus()
 	elif _ticket:
-		_thank()
+		_thank(reply)
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -312,12 +312,14 @@ func _hand() -> void:
 	_step = _row.calls.size()
 	_request()
 
-func _thank() -> void:
+func _thank(reply: Variant = null) -> void:
 	_active(false)
 	_thanks = true
 	_lost = false
 	_pending = _step < _row.calls.size()
 	_say(_caller.thanks)
+	if not _pending: # That was the last call, so say what it paid.
+		_hint.text += "\n" + Winnings.words(reply)
 	_play(4)
 	if _portrait.figure and not GameSettings.reduced_effects():
 		_portrait.figure.act(FigurePoses.WAVE)

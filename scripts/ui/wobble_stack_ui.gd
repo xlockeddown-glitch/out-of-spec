@@ -27,7 +27,6 @@ var _fall := 0
 var _offset := 0.0
 var _pushed := false
 var _won := false
-var _xp: int
 var _watch := ""
 var _seen: Dictionary = {}
 var _said_until := 0
@@ -85,7 +84,6 @@ func _start_turn() -> void:
 	_turn = {}
 	_fall = 0
 	_began = Time.get_ticks_msec()
-	_xp = GameState.skill_xp("spelunking", GameState.local_player_id)
 	_pending = true
 	_cancel_args = [_page_id]
 	_send(&"wobble_start", [_slot, _day, MinigameSettings.mode(), _page_id])
@@ -209,7 +207,7 @@ func _send(action: StringName, args: Array) -> void:
 			_retry = [action, args]
 			_keys(false, "Check again" if lost else "Try again")
 	elif action == &"wobble_finish":
-		_win(reply.xp)
+		_win(reply)
 	else:
 		_turn = reply
 		_cancel_args = [_turn.ticket]
@@ -241,13 +239,13 @@ func _play(id: int) -> void:
 		_sound.stream = KnockBar.sound(id)
 		_sound.play()
 
-func _win(xp: int) -> void:
+func _win(reply: Variant = null) -> void:
 	_pending = false
 	_retry = []
 	_won = true
 	_clock = Time.get_ticks_msec()
 	_count.text = "6 / 6"
-	_hint.text = "Nap approved! You got %d Spelunking XP." % xp
+	_hint.text = "Nap approved! " + Winnings.words(reply)
 	_keys(false, "")
 	_play(1)
 
@@ -334,7 +332,7 @@ func _process(_delta: float) -> void:
 	elif not _watch.is_empty():
 		_spectate()
 	elif _retry and _retry[0] == &"wobble_finish" and _day == GameState.wobble_stacks.get("day") and _slot in GameState.wobble_stacks.done.get(who, []):
-		_win(GameState.skill_xp("spelunking", who) - _xp)
+		_win()
 	elif not _waiting and not _turn.is_empty() and (_pending or _won):
 		var live := WobbleStack.playing(_slot, _day, who)
 		if _pending and live.get("ticket") == _turn.ticket and live.step > _turn.step and not live.lean and live.height > _turn.height:

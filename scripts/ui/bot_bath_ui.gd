@@ -141,14 +141,11 @@ func _thanks(reply: Dictionary) -> void:
 	_retry = false
 	_end = 0
 	_title.text = "Squeaky clean!"
-	var find := TradeRules.good_name(_row.good)
-	_hint.text = "You got Robotics XP and %s." % find
+	_hint.text = Winnings.words(reply)
 	if reply.get("shared", false):
-		_hint.text = "You got Robotics XP. The farm shares the find."
+		_hint.text += " The farm shares the find."
 	elif reply.get("full", false):
-		_hint.text = "You got Robotics XP. Your pack is full."
-	elif not reply.has("full"):
-		_hint.text = "The host counted your bath. You got Robotics XP."
+		_hint.text += " Your pack is full."
 	_track.grab_focus()
 	_sponge.queue_redraw()
 

@@ -318,8 +318,11 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 		return "Lost answer did not pay."
 	guest.answer_timeout_ms = 3000
 	var xp := farm.skill_xp("husbandry", who)
-	if not _ask(guest, &"egg_finish", args).ok or xp == 0 or xp != farm.skill_xp("husbandry", who):
+	var paid := _ask(guest, &"egg_finish", args)
+	if not paid.ok or xp == 0 or xp != farm.skill_xp("husbandry", who):
 		return "Replay paid twice."
+	if paid.get("got", {}).get("xp", {}).get("husbandry") != xp:
+		return "The friend was not told what the egg paid: %s." % [paid]
 	if not host.ok or not farm.egg_finish(host.ticket, 0).ok or farm.skill_xp("husbandry", ME) != xp:
 		return "Wrong returns or XP."
 	if not _both(func() -> bool: return seen.has([ME, "cheer"]) and seen.has([who, "cheer"])):

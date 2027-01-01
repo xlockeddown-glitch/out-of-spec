@@ -138,7 +138,7 @@ func _request() -> void:
 		_lift.show()
 		_lift.grab_focus()
 	elif _ticket:
-		_finish(reply.get("xp", -1))
+		_finish(reply)
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -185,16 +185,14 @@ func _pull(side: int) -> void:
 		_peel = 1.0
 	_next()
 
-func _finish(xp: int) -> void:
+func _finish(reply: Variant = null) -> void:
 	_pending = false
 	_lost = false
 	_lift.hide()
 	_back.grab_focus()
 	_end = 1.0 if GameSettings.reduced_effects() else 0.0
 	var prize := "A whole spiral!" if _tier == "legendary" else ("Two ribbons!" if _tier == "rare" else "One long ribbon!")
-	_hint.text = _site.get("done_line", prize)
-	if xp >= 0:
-		_hint.text += "  +%d Scavenging XP" % xp
+	_hint.text = str(_site.get("done_line", prize)) + "\n" + Winnings.words(reply)
 	_track.queue_redraw()
 
 func _process(delta: float) -> void:
@@ -210,7 +208,7 @@ func _process(delta: float) -> void:
 	var already_done: bool = _site.done.call(_slot, _day) if not _site.is_empty() \
 			else _day == GameState.frost_zippers.get("day") and _slot in GameState.frost_zippers.done.get(who, [])
 	if _lost and _ticket and already_done:
-		_finish(-1) # the reply was lost, so the amount is not known here
+		_finish() # the reply was lost, so the amount is not known here
 	if _end >= 0 and _end < 1:
 		_end = 1.0 if GameSettings.reduced_effects() else minf(1, _end + delta * 1.3)
 		_track.queue_redraw()

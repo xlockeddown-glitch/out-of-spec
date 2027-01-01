@@ -178,6 +178,7 @@ func _finish(quality: int) -> void:
 		words += " Great work!"
 	elif quality < 400:
 		words += " " + str(MISSED.get(style, "Try letting go closer to the center mark next time."))
+	words = (words + " " + Winnings.xp_words(reply)).strip_edges()
 	if not _odd:
 		close()
 		return

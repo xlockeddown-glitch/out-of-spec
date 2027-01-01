@@ -142,12 +142,14 @@ func attempt() -> void:
 		shell.note.text = "Saving the mend..."
 		var answer: Dictionary = await FarmCommands.request(&"mend_crockery", [item, day, moves + step, C.grade(misses)])
 		busy = false
-		if not is_inside_tree() or is_queued_for_deletion() or day != GameClock.get_day_index() or fixed.size() == 6:
+		if not is_inside_tree() or is_queued_for_deletion() or day != GameClock.get_day_index():
 			return
+		# The farm's book may have shown the mend already; the answer adds what it paid.
 		if answer.get("ok", false):
-			clink.play()
-			_finish(answer.grade)
-		else:
+			if fixed.size() < 6:
+				clink.play()
+			_finish(answer.grade, answer)
+		elif fixed.size() < 6:
 			unsure = unsure or answer.get("reason", "") in [FarmCommands.MAYBE_DONE_TEXT, ZonePresence.NO_ANSWER]
 			shell.note.text = UNSURE if unsure else C.REFUSED
 	board.queue_redraw()
@@ -159,11 +161,11 @@ func _saved() -> void:
 		clink.play()
 		_finish(paid[item])
 
-func _finish(grade: int) -> void:
+func _finish(grade: int, reply: Variant = null) -> void:
 	fixed.assign(range(6))
 	var paid := C.paid(GameState.crockery, GameState.local_player_id, day)
 	var left: bool = C.pair(GameState.world_seed, day).any(func(pot: String) -> bool: return pot != item and pot not in paid)
-	shell.note.text = "Mended, %s. %d Archaeology XP. %s" % [C.GRADES[grade], C.PAY[grade],
+	shell.note.text = "Mended, %s. %s %s" % [C.GRADES[grade], Winnings.words(reply),
 		"One more tray today." if left else "Come back tomorrow."]
 	for key: Button in keys.slice(0, 4):
 		key.disabled = true

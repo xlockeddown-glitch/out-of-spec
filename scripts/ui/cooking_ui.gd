@@ -514,7 +514,7 @@ func _request(action: StringName, args: Array) -> void:
 
 
 func _result(answer: Dictionary) -> void:
-	_words = answer.get("text", "")
+	_words = (str(answer.get("text", "")) + " " + Winnings.xp_words(answer)).strip_edges()
 	if randi_range(1, 12) == 1 and tab == TAB_COOK:
 		_words += " " + MiningBar.surprise(_bag, CookingBar.SURPRISES)
 	_finish_time = 0

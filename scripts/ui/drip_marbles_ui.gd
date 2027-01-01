@@ -101,7 +101,7 @@ func _request() -> void:
 		_go.disabled = true
 		FieldPanel.says_why(_go)
 		_track.focus_neighbor_bottom = _track.get_path_to(_back)
-		_hint.text = "Three in a row!  +%d Hand Mining XP" % int(reply.xp)
+		_hint.text = "Three in a row! " + Winnings.words(reply)
 		_track.grab_focus()
 	else:
 		_ticket = reply.ticket

@@ -341,8 +341,22 @@ func cancel_wait() -> void:
 	_waiting_id += 1
 
 
+## What each player's last finished round of each small game gave, so that a repeated answer still says it.
+var _got: Dictionary = {}
+
+
 ## On the host: does `action` as `player_id`, who must come from the connection.
 func execute(player_id: String, action: StringName, arguments: Array) -> Variant:
+	var result: Variant = _execute(player_id, action, arguments)
+	var kept: Array = _got.get("%s/%s" % [player_id, action], [])
+	if result is Dictionary and result.get("ok", false) and not kept.is_empty() and kept[0] == arguments:
+		result = (result as Dictionary).duplicate()
+		result.got = kept[1]
+	return result
+
+
+func _execute(player_id: String, action: StringName, arguments: Array) -> Variant:
+	var sent_as: Array = arguments.duplicate()
 	# GameState would take no name as the host's own.
 	var reason: String = "No player is named." if player_id == "" else problem(action, arguments)
 	if reason != "" and player_id != "":
@@ -682,7 +696,11 @@ func execute(player_id: String, action: StringName, arguments: Array) -> Variant
 	elif shovel and action == &"dig":
 		result = _farm()._dig(arguments[0], player_id, false)
 	else:
+		var held: Dictionary = Winnings.held(_farm(), player_id) if action in Winnings.FINISHES else {}
 		result = (self if action in DONE_HERE else _farm()).callv(action, passed)
+		# Counted before the quests look: what they pay is theirs to tell.
+		if not held.is_empty() and result is Dictionary and result.get("ok", false):
+			_got["%s/%s" % [player_id, action]] = [sent_as, Winnings.since(_farm(), player_id, held)]
 	if action == &"skip_first":
 		return result
 	if action in [&"npc_joke", &"snow_start", &"snow_cancel", &"snow_remove", &"drive_cart", &"buy_cart", &"mug_start", &"egg_start", &"frost_start", &"core_start", &"asterisk_start", &"display_start", &"grit_start", &"radio_start", &"rabbit_start", &"tortoise_start", &"dew_start", &"pollen_start", &"pollen_step", &"bath_start", &"bath_rub", &"wash_start", &"wobble_start", &"wobble_step", &"wobble_help", &"puff_start", &"knock_start", &"shape_start", &"mug_cancel", &"egg_cancel", &"frost_cancel", &"core_cancel", &"asterisk_cancel", &"display_cancel", &"grit_cancel", &"radio_cancel", &"rabbit_cancel", &"tortoise_cancel", &"dew_cancel", &"pollen_cancel", &"bath_cancel", &"wash_cancel", &"wobble_cancel", &"puff_cancel", &"puff_sail", &"puff_help", &"knock_cancel", &"shape_cancel", &"forage_start", &"forage_cancel", &"mine_start", &"mine_cancel", &"marble_start", &"marble_cancel", &"marble_finish", &"cook_start", &"cook_cancel", &"tame_start", &"tame_step", &"tame_cancel"] or (action in [&"forage_finish", &"mine_finish", &"cook_finish", &"tame_finish"] and not result.ok):

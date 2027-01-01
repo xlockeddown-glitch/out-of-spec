@@ -129,7 +129,7 @@ func _request() -> void:
 		_go.show()
 		_go.grab_focus()
 	elif _ticket:
-		_finish()
+		_finish(reply)
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -149,18 +149,17 @@ func _request() -> void:
 			_update(START)
 		_track.queue_redraw()
 
-func _finish() -> void:
+func _finish(reply: Variant = null) -> void:
 	_won = true
 	_lost = false
 	_pending = false
 	_go.hide()
 	_back.grab_focus()
-	var source := DataManager.get_record(&"skills", "display_" + _row.rarity, "xp_sources")
 	var words: String = ["No bruises recorded.", "Peas present. All of them.", "No leaks. No leeks either.", "Squash intact.",
 		"Contents unusually tidy.", "Zero dents. I checked.", "Carrot sitting up straight.", "Lid level. Pulse normal."][(_day * LinsDisplay.COUNT + _slot) % 8]
 	if _row.rarity == "legendary":
 		words = "Both legs accounted for."
-	_hint.text = "LIN: %s  +%d Agronomy XP" % [words, source.xp]
+	_hint.text = "LIN: %s\n%s" % [words, Winnings.words(reply)]
 	_track.queue_redraw()
 
 func _move() -> int:

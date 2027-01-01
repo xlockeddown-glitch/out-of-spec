@@ -247,7 +247,12 @@ func _answer(reply: Dictionary) -> void:
 	_ticket = 0
 	if reply.ok:
 		SnowPlayView.sound(get_parent(), preload("res://assets/sounds/farm_snow_friend.wav"))
-		close()
+		_build.hide()
+		_drop.hide()
+		_picture.show()
+		_hint.text = "Your snow friend is built. " + Winnings.words(reply)
+		_back.text = "Done"
+		_back.grab_focus()
 		return
 	_hint.text = reply.reason
 	_build.show()

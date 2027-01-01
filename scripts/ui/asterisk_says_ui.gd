@@ -173,7 +173,7 @@ func _request() -> void:
 		else:
 			_show_phase("retry", reply.reason, "Try again")
 	elif _ticket:
-		_finish("You earned %d Husbandry XP." % reply.xp)
+		_finish(Winnings.words(reply))
 	else:
 		_ticket = reply.ticket
 		_cancel_args = [_ticket]
@@ -374,7 +374,7 @@ func _process(delta: float) -> void:
 	_age += delta
 	var who := GameState.local_player_id
 	if _lost and _ticket and _day == GameState.asterisk_says.get("day") and _slot in GameState.asterisk_says.done.get(who, []):
-		_finish("You earned Husbandry XP.")
+		_finish(Winnings.LOST)
 	if _age >= GoatSteps.WAIT or _day != GameClock.get_day_index() or not OldShapes.near(GameState, who, _at):
 		close(GoatSteps.LATER if _pending else "")
 	elif _phase in ["watch", "matched"]:
