@@ -571,7 +571,7 @@ func _on_person(npc_id: String, spot_name: String) -> void:
 		return
 	if npc_id == Hullabaloo.FIZZ and not _has_story(npc_id):
 		var glow: bool = GlowQuest.offered(GameState) and GameState.side_state[GlowQuest.ID].stage == ""
-		var warmer: bool = WarmerQuest.offered(GameState) and GameState.side_state[WarmerQuest.ID].stage == ""
+		var warmer: bool = WarmerQuest.wants_talk(GameState)
 		if (glow or warmer) and QuestsUI.other_panel_open(get_tree()):
 			return
 		var offer: String = GlowQuest.ID if glow else (WarmerQuest.ID if warmer else "")
