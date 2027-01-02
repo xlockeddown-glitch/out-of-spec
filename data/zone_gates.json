@@ -1,8 +1,10 @@
 {
-  "_note": "Each row gives a model, x and z in meters on the low rock beside the drive, turn in degrees, scale and the height of the rock's top there. The gate uses the farm track's own posts and cable. Foot sizes are half widths and depths in model space. Snow banks and cinders need no foot, because they sit straight in the rock.",
+  "_note": "Each row gives a model, x and z in meters on the low rock beside the drive, turn in degrees, scale and the height of the rock's top there. The gate uses the farm track's own posts and cable setting. Only wired tracks have the line of poles. Foot sizes are half widths and depths in model space. Snow banks and cinders need no foot, because they sit straight in the rock.",
   "foot_depth_scale": 1.85,
   "foot_m": {
-    "post": [0.98, 0.94], "lamp": [0.58, 0.54], "sign": [1.22, 0.62], "pole": [0.68, 0.62], "frost_pipe": [1.28, 0.58], "windbreak": [1.53, 0.64], "steam_pot": [0.97, 0.82], "copper_rail": [1.6, 0.51]
+    "post": [0.98, 0.94], "lamp": [0.58, 0.54], "sign": [1.22, 0.62], "pole": [0.68, 0.62], "frost_pipe": [1.28, 0.58], "windbreak": [1.53, 0.64], "steam_pot": [0.97, 0.82], "copper_rail": [1.6, 0.51],
+    "rope_rail": [1.28, 0.48], "bench": [1.17, 0.68], "zone_valles_windsock": [1.12, 0.57],
+    "water_pipe": [1.02, 0.58], "drip_barrel": [0.77, 0.68], "glowcaps": [0.67, 0.62]
   },
   "sign": {"picture": "carrot", "words": "Farm"},
   "shared": [
@@ -10,7 +12,9 @@
     ["post", 6.7, 28.94, 45, 1, 0.32],
     ["lamp", -8.16, 28.27, 24, 1, 0.82],
     ["lamp", 5.18, 28.19, 48, 1, 0.72],
-    ["sign", 9.36, 27.9, 48, 1, 0.62],
+    ["sign", 9.36, 27.9, 48, 1, 0.62]
+  ],
+  "wired": [
     ["pole", 13.2, 23.6, 0, 1, 0.22],
     ["pole", 13.2, 13.5, 0, 1, 0.62],
     ["lamp", 11.15, 18.46, 15, 0.94, 0.42],
@@ -46,6 +50,49 @@
       ["steam_pot", 5.71, 8.97, 63, 0.93, 0.7],
       ["cinders", -8.46, 8.32, 48, 0.71, 0.72],
       ["cinders", 10.95, 8.16, -19, 0.57, 0.42]
+    ]
+  },
+  "lamp_height_m": 0.955,
+  "valles_marineris": {
+    "foot": "zone_valles_lip", "caps": [],
+    "light": {"count": 2, "color": "#FFAD62", "energy": 2.1, "range_m": 6.5},
+    "verge": [
+      ["canyon_stones", -11.4, 27.18, 20, 1.32, 0.48],
+      ["rope_rail", -8.95, 26.69, 10, 0.9, 1.05],
+      ["canyon_stones", 5.6, 26.49, 45, 0.91, 0.58],
+      ["canyon_stones", 7.54, 26.46, -38, 0.77, 0.41],
+      ["zone_valles_windsock", 12.84, 28.18, 38, 1.12, 0.58],
+      ["rope_rail", 11.93, 25.52, -6, 1.04, 0.32],
+      ["canyon_stones", 13.82, 23.62, -8, 1.23, 0.32],
+      ["bench", 12.32, 21.34, 8, 1.17, 0.48],
+      ["lamp", 11.15, 18.46, 15, 0.94, 0.42],
+      ["rope_rail", 12.38, 16.17, 90, 0.97, 0.68],
+      ["canyon_stones", -15.3, 21.55, 21, 1.36, 3.08],
+      ["canyon_stones", -15.74, 17.24, 72, 0.94, 2.94],
+      ["canyon_stones", 11.81, 13.18, 49, 0.83, 0.88],
+      ["canyon_stones", 14.83, 12.12, -16, 0.61, 0.66]
+    ]
+  },
+  "flooded_aquifer": {
+    "foot": "zone_aquifer_lip", "caps": [],
+    "light": {"count": 1, "landing": true, "color": "#51E2D4", "tint": [0.42, 1, 1], "energy": 2.3, "range_m": 7.0},
+    "verge": [
+      ["drip_barrel", -11.18, 27.1, 25, 1.12, 0.64],
+      ["glowcaps", -8.54, 26.55, -12, 1.09, 1.02],
+      ["glowcaps", -11.61, 29.05, 16, 0.78, 0.78],
+      ["zone_aquifer_pool", 5.62, 26.53, 12, 0.91, 0.85],
+      ["glowcaps", 7.52, 26.51, 58, 0.95, 0.56],
+      ["zone_aquifer_pump", 12.77, 28.07, 38, 1.32, 0.71],
+      ["water_pipe", 11.7, 25.54, 8, 1.13, 0.29],
+      ["glowcaps", 13.81, 25.47, 20, 0.98, 0.36],
+      ["drip_barrel", 12.22, 22.68, -12, 1.07, 0.54],
+      ["zone_aquifer_pool", 11.85, 20.6, 27, 1.05, 0.64],
+      ["lamp", 11.15, 18.46, 15, 0.94, 0.42],
+      ["water_pipe", 12.46, 16.72, 80, 0.96, 0.7],
+      ["moss_stones", -15.32, 17.55, 43, 1.12, 0.72],
+      ["zone_aquifer_pool", 15.39, 15.35, -21, 0.93, 0.7],
+      ["glowcaps", 17.24, 14.62, 10, 0.93, 0.64],
+      ["moss_stones", 19.82, 16.68, 57, 0.74, 0.32]
     ]
   }
 }

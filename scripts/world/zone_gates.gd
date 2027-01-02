@@ -1,5 +1,5 @@
 extends Node3D
-## The two far hubs share the same cut into the rock. Keep the entire foot of
+## The four hubs share the same landing. Keep the entire foot of
 ## every piece on rock, even beside an empty camp or an unopened quest. Only
 ## the pennants pass over the road. Neither the floor nor the deal needs a mask.
 
@@ -7,6 +7,12 @@ const TABLE := "res://data/zone_gates.json"
 const TRACKS := "res://data/track_gates.json"
 
 var pieces: Array[Dictionary] = []
+var _skin: ShaderMaterial
+var _lamps: Array[OmniLight3D] = []
+var _glass: Array[Vector3] = []
+var _light: Dictionary
+var _day := -1
+var _lit := false
 
 
 func _init(zone: String, world_seed: int) -> void:
@@ -16,14 +22,18 @@ func _init(zone: String, world_seed: int) -> void:
 	var track: Dictionary = table[zone]
 	var grid := ZoneDepth.grid_for(0, world_seed, 0, zone)
 	var post: StringName
+	var wired := false
 	for row: Dictionary in farm.tracks:
 		if row.zone == zone:
 			post = StringName(row.post)
+			wired = row.get("cable", true)
+			break
 
 	var models: Dictionary[StringName, StreetKit.Bag] = {}
 	var radii: Dictionary[StringName, float] = {}
 	var groups: Dictionary[StringName, Array] = {}
-	for row: Array in table.shared + track.verge:
+	var rows: Array = table.shared + table.wired if wired else table.shared
+	for row: Array in rows + track.verge:
 		var kind := StringName(row[0])
 		if not models.has(kind):
 			var foot: Array = table.foot_m.get(row[0], [0, 0])
@@ -47,15 +57,16 @@ func _init(zone: String, world_seed: int) -> void:
 			mist.use_fixed_seed = true
 			mist.seed = ZoneDepth.mix(world_seed, pieces.size())
 
-	# A cave has its own steady light. Never inherit or change the farm's night switch.
-	var warm := StreetKit.material().duplicate() as ShaderMaterial
-	warm.set_shader_parameter("glow", StreetKit.table().numbers.glow_night)
+	# The two wired tracks keep their steady glow, independent of the farm.
+	_skin = StreetKit.material().duplicate() as ShaderMaterial
+	_skin.set_shader_parameter("glow", StreetKit.table().numbers.glow_night)
 	var joined := StreetKit.Bag.new()
-	_wires(joined, groups, farm)
+	if wired:
+		_wires(joined, groups, farm)
 	for kind: StringName in groups:
 		var poses: Array = groups[kind]
 		if poses.size() > 2:
-			_batch(kind, models[kind], poses, warm)
+			_batch(kind, models[kind], poses)
 		else:
 			for pose: Transform3D in poses:
 				joined.put(models[kind], pose)
@@ -63,8 +74,55 @@ func _init(zone: String, world_seed: int) -> void:
 		var drawing := MeshInstance3D.new()
 		drawing.name = "Gate"
 		drawing.mesh = joined.mesh()
-		drawing.material_override = warm
+		drawing.material_override = _skin
 		add_child(drawing)
+	if track.has("light"):
+		_light = track.light
+		if _light.has("tint"):
+			_skin.set_shader_parameter("glow_tint", Vector3(_light.tint[0], _light.tint[1], _light.tint[2]))
+		var lamps: Array = groups.get(&"lamp", [])
+		for i: int in mini(lamps.size(), int(_light.count)):
+			var lamp := OmniLight3D.new()
+			lamp.name = "GateLamp%d" % i
+			_glass.append(lamps[i] * (Vector3.UP * float(table.lamp_height_m)))
+			_lamps.append(lamp)
+			add_child(lamp)
+		_refresh_lights()
+
+
+func _ready() -> void:
+	set_process(not _lamps.is_empty())
+
+
+func _process(_delta: float) -> void:
+	_refresh_lights()
+
+
+func _refresh_lights() -> void:
+	# Guests can cross dawn without a day_started signal. Only the lamps
+	# follow the clock and the day's storm. The rock never needs a new deal.
+	var today := GameClock.get_day_index()
+	var on := RoadLamps.glow_now()
+	if today == _day and on == _lit:
+		return
+	_day = today
+	_lit = on
+	var numbers: Dictionary = StreetKit.table().numbers
+	_skin.set_shader_parameter("glow", numbers.glow_night if on else numbers.glow_day)
+	for i: int in _lamps.size():
+		var lamp := _lamps[i]
+		# The aquifer lends its landing light to the gate after dark.
+		if not on and _light.get("landing", false):
+			lamp.position = FloodedAquifer.LANDING_LAMP_AT
+			lamp.light_color = AquiferLook.CAVERN_LIGHT_COLOR
+			lamp.light_energy = AquiferLook.CAVERN_LIGHT_ENERGY
+			lamp.omni_range = AquiferLook.CAVERN_LIGHT_RANGE_M
+		else:
+			lamp.position = _glass[i]
+			lamp.light_color = Color(_light.color)
+			lamp.light_energy = _light.energy if on else 0.0
+			lamp.omni_range = _light.range_m
+			lamp.visible = on
 
 
 ## The center alone misses the ends of a rail and the pipe's off-center fittings.
@@ -121,7 +179,7 @@ static func _wires(bag: StreetKit.Bag, groups: Dictionary, farm: Dictionary) -> 
 				bag.put(StreetKit.lanterns(a, b, sag), Transform3D.IDENTITY)
 
 
-func _batch(kind: StringName, model: StreetKit.Bag, poses: Array, warm: ShaderMaterial) -> void:
+func _batch(kind: StringName, model: StreetKit.Bag, poses: Array) -> void:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = model.mesh()
@@ -131,6 +189,6 @@ func _batch(kind: StringName, model: StreetKit.Bag, poses: Array, warm: ShaderMa
 	var drawing := MultiMeshInstance3D.new()
 	drawing.name = kind
 	drawing.multimesh = multi
-	drawing.material_override = warm
+	drawing.material_override = _skin
 	drawing.set_meta(ZoneTrail.PLACED_META, poses)
 	add_child(drawing)

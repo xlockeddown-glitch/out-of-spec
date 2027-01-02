@@ -8,6 +8,7 @@ extends Node3D
 
 const PATH := "res://data/street_kit.json"
 const ROOT := "res://assets/voxels_cute/cute_street_%s.glb"
+const ZONE_ROOT := "res://assets/voxels_cute/cute_%s.glb"
 const WORDS_FONT: Font = preload("res://assets/fonts/patrickhand/PatrickHand-Regular.ttf")
 const POLE := &"pole"
 const SIGN := &"sign"
@@ -190,7 +191,8 @@ static func model(kind: StringName, picture: String = "") -> Bag:
 	if _models.has(key):
 		return _models[key]
 	var bag := Bag.new()
-	var source: Node = (load(ROOT % kind) as PackedScene).instantiate()
+	var path := (ZONE_ROOT if kind.begins_with("zone_") else ROOT) % kind
+	var source: Node = (load(path) as PackedScene).instantiate()
 	for node: Node in source.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
 		if String(part.name) != "art_" + picture if picture != "" else part.name.begins_with("art_"):
@@ -348,6 +350,7 @@ static func material() -> ShaderMaterial:
 render_mode specular_disabled;
 #include "res://assets/shaders/occluder_fade.gdshaderinc"
 uniform float glow = 0.0;
+uniform vec3 glow_tint = vec3(1.0, 0.66, 0.32);
 vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 void fragment() {
 	// Only the camera's own pass, so a cut piece still throws its whole shadow.
@@ -357,7 +360,7 @@ void fragment() {
 	}
 	ALBEDO = linear(COLOR.rgb);
 	ROUGHNESS = 0.9;
-	EMISSION = ALBEDO * vec3(1.0, 0.66, 0.32) * COLOR.a * glow;
+	EMISSION = ALBEDO * glow_tint * COLOR.a * glow;
 }
 """
 		_material = ShaderMaterial.new()
