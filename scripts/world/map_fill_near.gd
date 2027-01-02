@@ -4,6 +4,7 @@ extends Node3D
 ## Salts 3690–3691 choose site offset and turn, 3693–3699 choose cluster centres,
 ## 3700–3717 choose plants, scales, turns, lobes and open ground. No gameplay random stream.
 
+const Tidy := preload("res://scripts/world/fill_tidy.gd")
 # [PLACEHOLDER] Maximum rise per metre under a prop, and spacing between sites.
 const MAX_SLOPE := 0.25
 const SITE_SLOPE := 0.22
@@ -135,6 +136,8 @@ static var _bench_radius: float = 1.0
 ## The replacement star camp is searched for once per layout, found or not.
 static var _rescue: Array[Dictionary] = []
 static var _laid := false
+## What is drawn: the roll after FillTidy has been over it.
+static var _tidied: Array[Dictionary] = []
 static var rescue_runs: int = 0
 static var telescope_checks: int = 0
 static var _themes: Array[String] = []
@@ -153,6 +156,7 @@ static func reset() -> void:
 	_laid = false
 	_ready_grid = false
 	_pieces = []
+	_tidied = []
 	_beds.clear()
 	_centres.clear()
 	_themes.clear()
@@ -563,8 +567,18 @@ static func _drift(source: Vector2, i: int, distance: float, tries: int, large: 
 	return false
 
 
-## Cache only the last seed, like the underlying scatter tables.
+## What is drawn, and where: see FillTidy. Ask this for looks. Anything that deals finds asks dealt_layout.
 static func layout(world_seed: int) -> Array[Dictionary]:
+	var dealt: Array[Dictionary] = dealt_layout(world_seed)
+	if _tidied.is_empty():
+		_tidied = Tidy.tidy(world_seed, dealt)
+	return _tidied.duplicate()
+
+
+## The roll without what a fixed thing covers, before anything is tidied. Stands and the star camp are
+## placed by this, so they are where they always were.
+## Cache only the last seed, like the underlying scatter tables.
+static func dealt_layout(world_seed: int) -> Array[Dictionary]:
 	var visible: Array[Dictionary] = rolled_layout(world_seed).filter(_visible_site)
 	for piece: Dictionary in visible:
 		if piece.kind == &"cute_fill_bench_telescope" and String(piece.place).begins_with("stars_"):
@@ -598,7 +612,7 @@ static func _visible_site(piece: Dictionary) -> bool:
 
 static func telescope(world_seed: int) -> Vector2:
 	if world_seed != _seed or not _laid:
-		layout(world_seed)
+		dealt_layout(world_seed)
 	return _bench
 
 

@@ -3,13 +3,16 @@ extends Control
 ## Inspecting still works without a bed. Offer only stock that would change this tank.
 
 signal inspected(text: String)
+## The player wants the page for this home's hide, plants, soil and background (HomeDecorUI).
+signal decorate_asked(tank: String)
 
 var _tank: String
 var _description: String
 var _rows := VBoxContainer.new()
 var _status := PlanBoardUI._label("", ScopeTheme.INK, 18)
 var _result := PlanBoardUI._label("", ScopeTheme.TEAL, 18)
-var _close := PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
+var _close := _key("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
+var _decorate := _key("DECORATE THIS HOME")
 var _blocked_before: bool
 var _busy: bool = false
 var _box: PanelContainer
@@ -18,6 +21,10 @@ var _holder: MarginContainer
 ## The list is this tall where there is room, and under SHORT_PX it is no list to choose from.
 const LIST_PX: float = 310.0
 const SHORT_PX: float = 200.0
+
+
+static func _key(words: String) -> Button:
+	return PlanBoardUI._button(words)
 
 
 func _ready() -> void:
@@ -58,6 +65,10 @@ func _ready() -> void:
 	scroll.add_child(_rows)
 	_rows.add_child(_status)
 	column.add_child(_result)
+	_decorate.pressed.connect(func() -> void:
+		close()
+		decorate_asked.emit(_tank))
+	column.add_child(_decorate)
 	_close.pressed.connect(close)
 	column.add_child(_close)
 	_fit()
@@ -126,8 +137,8 @@ func _refresh_status() -> void:
 func _refresh() -> void:
 	if not visible:
 		return
-	# A partner's purchase also lands here: keep the player on the bed they had picked.
-	var focus_close: bool = _close.has_focus()
+	# A partner's purchase also lands here: keep the player on the bed or the key they had picked.
+	var on_key: bool = _close.has_focus() or _decorate.has_focus()
 	var focused: String = ""
 	for child: Node in _rows.get_children():
 		if child == _status:
@@ -149,7 +160,7 @@ func _refresh() -> void:
 	for row: Dictionary in options:
 		var factor: float = Substrates.factor(row.id, species)
 		var effect: String = "%s likes this: %s" % [title, Substrates.sooner(factor)] if factor < 1.0 else "No bonus for " + title
-		var button := PlanBoardUI._button(PlayerText.glue("Lay %s (you have %d)\n%s" % [row.name.to_lower(), GameState.substrate_stock[row.id], effect]))
+		var button := _key(PlayerText.glue("Lay %s (you have %d)\n%s" % [row.name.to_lower(), GameState.substrate_stock[row.id], effect]))
 		button.set_meta(&"bed", row.id)
 		button.custom_minimum_size.y = 64
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -157,7 +168,8 @@ func _refresh() -> void:
 		_rows.add_child(button)
 		if target == null or row.id == focused:
 			target = button
-	(_close if target == null or focus_close else target).grab_focus()
+	if not on_key:
+		(_close if target == null else target).grab_focus()
 
 
 func _lay(id: String) -> void:

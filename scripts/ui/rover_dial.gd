@@ -80,10 +80,10 @@ class Sketch extends Control:
 		draw_circle(hub, r * 0.27, GOLD, true, -1, true)
 		draw_line(hub + Vector2.DOWN * (r - 16), hub + Vector2.DOWN * (r + 2), Color.WHITE, 7, true)
 		if rolling:
-			draw_arc(hub, 45, -2.9, -0.3, 30, CREAM, 3, true)
-			draw_colored_polygon([hub + Vector2(47, -6), hub + Vector2(32, -16), hub + Vector2(48, -22)], CREAM)
+			draw_arc(hub, 45, -2.9, -0.3, 30, PaperTheme.RUST_INK, 3, true)
+			draw_colored_polygon([hub + Vector2(47, -6), hub + Vector2(32, -16), hub + Vector2(48, -22)], PaperTheme.RUST_INK)
 			var step: float = 200.0 / t.turns
 			for i: int in int(t.turns):
-				draw_rect(Rect2(12 + step * i, 171, step - 2, 10), GOLD if i % 2 else CREAM)
+				draw_rect(Rect2(12 + step * i, 171, step - 2, 10), GOLD if i % 2 else ROSE)
 			var caption := SP811.integer(t.turns) + " turns = " + SP811.number(t.distance_m, 1) + " m"
-			draw_string(get_theme_default_font(), Vector2(0, 203), caption, HORIZONTAL_ALIGNMENT_CENTER, 224, 20, CREAM)
+			draw_string(get_theme_default_font(), Vector2(0, 203), caption, HORIZONTAL_ALIGNMENT_CENTER, 224, 20, PaperTheme.INK)

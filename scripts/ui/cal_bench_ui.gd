@@ -135,6 +135,14 @@ var _dealt: Dictionary = {}
 ## CLOSE takes no press this soon after a round opens: the second half of a double
 ## click on CALIBRATE must not leave it.
 const CLOSE_ARM_MS: int = 400
+const VERDICT_PX: float = 40.0
+## A verdict's color on the display, to its ink, its paper and its picture.
+const VERDICTS: Dictionary[Color, Array] = {
+	ScopeTheme.TEAL: [PaperTheme.GOOD, PaperTheme.GREEN, &"tick"],
+	ScopeTheme.AMBER: [PaperTheme.WARN, PaperTheme.HONEY, &"care"],
+	ScopeTheme.RED: [PaperTheme.BAD, PaperTheme.PEACH, &"cross"],
+	ScopeTheme.GOLD: [PaperTheme.WARN, PaperTheme.HONEY, &"star"],
+}
 var _round_opened_ms: int = 0
 var _was_touched: bool = false
 @onready var _round_close := Button.new()
@@ -146,13 +154,22 @@ var _playing: Control
 @onready var _result := BenchResult.new()
 var _streak: int = 0
 var _surprise_left: float = 0.0
+## The instrument in the picker, drawn, and the verdict beside the result.
+var _instrument_sticker := PaperSticker.new(&"dial", PaperTheme.BLUE, 54.0)
+var _verdict_sticker := PaperSticker.new(&"tick", PaperTheme.GREEN, VERDICT_PX)
+var _title_sticker: PaperSticker
+## The color _paint_result was last given, as on the display.
+var _verdict: Color = ScopeTheme.INK
 
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
 	# On the panel, not the root: the two minigames beside it keep their own look.
-	($Panel as Control).theme = ScopeTheme.theme()
-	($Panel/Content as Control).theme = ScopeTheme.calibration_fonts()
+	($Panel as Control).theme = PaperTheme.theme()
+	# The two readings stay the bench's own display, dark with its own digits, set into the paper.
+	for card: PanelContainer in [_found_col, _left_col]:
+		card.theme = ScopeTheme.calibration_theme()
+	_result.theme = ScopeTheme.calibration_fonts()
 	_dress()
 	get_viewport().size_changed.connect(_fit_room)
 	hide()
@@ -161,6 +178,7 @@ func _ready() -> void:
 	_calibrate_button.pressed.connect(_on_calibrate_pressed)
 	_send_button.custom_minimum_size = _calibrate_button.custom_minimum_size
 	_send_button.size_flags_horizontal = _calibrate_button.size_flags_horizontal
+	_send_button.add_theme_font_size_override(&"font_size", 20)
 	_send_button.hide()
 	_calibrate_button.add_sibling(_send_button)
 	_send_button.pressed.connect(_on_send_pressed)
@@ -238,6 +256,7 @@ func _ready() -> void:
 	_result.hide()
 	add_child(_quiet)
 	_round_close.text = "CLOSE"
+	PaperTheme.tint(_round_close, PaperTheme.PEACH)
 	_round_close.focus_mode = Control.FOCUS_ALL
 	_round_close.set_meta(BenchMoves.CLOSE_MARK, true)
 	BenchMoves.forget_lessons()
@@ -294,7 +313,9 @@ func _fit_room() -> void:
 	panel.offset_bottom = extent.y * 0.5
 	($Panel/Content as Control).add_theme_constant_override(&"separation", 6 if tight else 14)
 	(_result_plate.get_parent() as Control).add_theme_constant_override(&"separation", 6 if tight else 12)
-	($Panel/Content/HeaderPlate/HeaderRow/Title as Label).add_theme_font_size_override(&"font_size", 36 if small else 50)
+	($Panel/Content/HeaderPlate/HeaderRow/Title as Label).add_theme_font_size_override(&"font_size", 34 if small else PaperTheme.TITLE_SIZE)
+	_title_sticker.custom_minimum_size = Vector2.ONE * (40.0 if small else 56.0)
+	_instrument_sticker.custom_minimum_size = Vector2.ONE * (44.0 if small else 54.0)
 	(_found_col.get_parent() as Control).size_flags_vertical = Control.SIZE_FILL if _details.visible else Control.SIZE_EXPAND_FILL
 	for meter: BandMeter in [_found_meter, _left_meter]:
 		meter.custom_minimum_size.y = 32.0 if small else 40.0 if tight else 52.0
@@ -435,6 +456,44 @@ func _calibrated_today(id: String) -> bool:
 	return false
 
 
+## Once the words have their width: no empty strip under the keys, and in the middle of the screen.
+func _fit_round(panel: Variant) -> void:
+	if not is_instance_valid(panel):
+		return  # The round closed within the frame.
+	panel.size = panel.custom_minimum_size
+	panel.position = (get_viewport_rect().size - panel.size) * 0.5
+
+
+## The round's card: paper with the instrument's own sticker, and the scale or chart set into it as
+## a dark display that keeps its own digits.
+func _dress_round(game: Control, panel: PanelContainer, title: Label, tight: bool) -> void:
+	var picture := title.get_parent().get_node_or_null(^"Sticker") as PaperSticker
+	if picture == null:
+		game.theme = PaperTheme.theme()
+		panel.remove_theme_stylebox_override(&"panel")
+		panel.theme_type_variation = ScopeTheme.SHELL
+		for pair: Array in [[title, ScopeTheme.TITLE], [game.get("_subject_label"), ScopeTheme.CAPTION], [game.get("_hint_label"), ScopeTheme.CAPTION]]:
+			(pair[0] as Label).remove_theme_color_override(&"font_color")
+			(pair[0] as Label).theme_type_variation = pair[1]
+		var screen: Control = game.get("_chart") if game == _hold_game else game.get("_scale")
+		var frame := PanelContainer.new()
+		frame.name = &"Display"
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.theme = ScopeTheme.calibration_theme()
+		frame.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GLASS_DEEP, NotebookPaper.CLOTH_DARK, 3, 14, 8))
+		screen.add_sibling(frame)
+		screen.reparent(frame, false)
+		var action: Button = game.get("_stop_button") if game == _zero_game else game.get("_hold_button") if game == _hold_game else game.get("_action_button")
+		FieldPanel.set_primary(action)
+		picture = PaperSticker.new(&"dial", PaperTheme.BLUE, 48.0)
+		picture.name = &"Sticker"
+		(title.get_parent() as HBoxContainer).add_theme_constant_override(&"separation", 12)
+		title.add_sibling(picture)
+		title.get_parent().move_child(picture, 0)
+	picture.custom_minimum_size = Vector2.ONE * (34.0 if tight else 48.0)
+	picture.show_as(_instrument_sticker._kind, _instrument_sticker._colour)
+
+
 func _start_round(game: Control, game_id: String, share: float, mode: int, motion_seed: int, subject: String) -> void:
 	_result.hide()
 	_playing = game
@@ -449,14 +508,9 @@ func _start_round(game: Control, game_id: String, share: float, mode: int, motio
 		_close_help.reparent(content, false)
 		content.move_child(_close_help, 1)
 	_round_close.show()
-	if game == _zero_game or game == _hold_game:
-		game.theme = ScopeTheme.calibration_theme()
-		panel.remove_theme_stylebox_override(&"panel")
-		panel.theme_type_variation = ScopeTheme.GLASS
-		title.remove_theme_color_override(&"font_color")
-		title.theme_type_variation = ScopeTheme.TITLE
 	# Leave the whole chart and both buttons in view at the largest text size.
 	var tight: bool = get_viewport_rect().size.y < 610
+	_dress_round(game, panel, title, tight)
 	panel.custom_minimum_size = Vector2(minf(860, get_viewport_rect().size.x - 30), 0)
 	_hold_game._chart.custom_minimum_size.y = 130 if tight else 170
 	title.add_theme_font_size_override(&"font_size", 32 if tight else 44)
@@ -487,6 +541,9 @@ func _start_round(game: Control, game_id: String, share: float, mode: int, motio
 	game.set_meta(&"game_id", game_id)
 	game.focus_mode = Control.FOCUS_ALL
 	_wire_close(game)
+	var fit: Callable = _fit_round.bind(panel)
+	if not get_tree().process_frame.is_connected(fit):
+		get_tree().process_frame.connect(fit, CONNECT_ONE_SHOT)
 	game.grab_focus()
 	_round_opened_ms = Time.get_ticks_msec()
 	_was_touched = false
@@ -535,7 +592,10 @@ func _play_bench_game(game: Control, game_id: String, share: float, mode: int, m
 	return score
 
 
-func open(instrument_id: String = "hygrometer") -> void:
+## Opened with no instrument named, it shows the one the followed quest asks for.
+func open(instrument_id: String = "") -> void:
+	if instrument_id == "":
+		instrument_id = QuestGuide.bench_instrument(GameState, GameState.local_player_id)
 	_last_move = "new"
 	_streak = 0
 	_result.hide()
@@ -582,11 +642,22 @@ func _hint_at_details() -> void:
 	_detail_hint.text = "" if actions.is_empty() else "Open DETAILS to %s." % " or ".join(actions)
 
 
-## What the scope look adds that the scene does not hold: the seal on the bezel
+## What the paper look adds that the scene does not hold: the pictures, the seal by the title
 ## and the pad glyphs on the buttons (shown only on a pad).
 func _dress() -> void:
-	_mpe_label.add_theme_color_override(&"font_color", ScopeTheme.TEAL)
-	_warning.add_theme_color_override(&"font_color", ScopeTheme.AMBER)
+	_title_sticker = PaperTheme.dress_title($Panel/Content/HeaderPlate/HeaderRow/Title, &"dial", PaperTheme.HONEY)
+	$Panel/Content/HeaderPlate/HeaderRow/HeaderSpacer.hide()
+	$Panel/Content/HeaderPlate/HeaderRow.add_theme_constant_override(&"separation", 12)
+	var row: Control = _instrument_option.get_parent()
+	row.add_child(_instrument_sticker)
+	row.move_child(_instrument_sticker, 0)
+	PaperTheme.pin(_summary, _verdict_sticker, 0.0)
+	_mpe_label.add_theme_color_override(&"font_color", PaperTheme.GOOD)
+	_warning.add_theme_color_override(&"font_color", PaperTheme.WARN)
+	for pair: Array in [[_details_button, PaperTheme.BLUE], [_overhaul, PaperTheme.LILAC], [_chet_button, PaperTheme.MINT],
+			[_send_core_button, PaperTheme.BLUE], [_master_audit_button, PaperTheme.LILAC], [_recal_button, PaperTheme.LILAC]]:
+		PaperTheme.tint(pair[0], pair[1])
+	PaperTheme.tint(_close_button, PaperTheme.PEACH, 38, 38)
 	FieldPanel.set_primary(_send_button)
 	FieldPanel.says_why(_master_audit_button)
 	var stamp: PanelContainer = ScopeTheme.chip("OIRM", ScopeTheme.TERRA_DARK, ScopeTheme.TERRA_DARK, 18)
@@ -596,6 +667,7 @@ func _dress() -> void:
 	_seal.pivot_offset = _seal.custom_minimum_size * 0.5
 	for pair: Array in [[_details_button, &"ui_accept"], [_calibrate_button, &"ui_accept"], [_close_button, &"ui_cancel"], [_send_button, &"ui_accept"], [_chet_button, &"ui_accept"], [_send_core_button, &"ui_accept"], [_master_audit_button, &"ui_accept"], [_larder_crate_button, &"ui_accept"], [_recal_button, &"ui_accept"]]:
 		var glyph: Label = ScopeTheme.badge(pair[1])
+		PaperTheme.ink_badge(glyph)
 		(pair[0] as Button).add_child(glyph)
 		_glyphs.append(glyph)
 
@@ -652,18 +724,40 @@ func _open_animation() -> void:
 	tween.tween_property(panel, "scale", Vector2.ONE, ScopeTheme.OPEN_SECONDS).set_ease(Tween.EASE_OUT)
 
 
-## The result line and its plate take the verdict's colour: teal a pass, amber a
-## guard band or an indeterminate, red a fail. Plain ink with no verdict.
+## The result line and its card take the verdict's colour: green a pass, honey a guard band or an
+## indeterminate, peach a fail, each with its own picture. Plain paper with no verdict.
+## `color` is the display's own (ScopeTheme); the words on the paper get the ink that goes with it.
 func _paint_result(color: Color) -> void:
-	_summary.add_theme_color_override(&"font_color", color)
-	_result_label.add_theme_color_override("font_color", color)
-	_tint_card(_result_plate, color if color != ScopeTheme.INK else ScopeTheme.GLASS_LINE)
+	var look: Array = VERDICTS.get(color, [PaperTheme.INK, NotebookPaper.PAPER, &""])
+	_summary.add_theme_color_override(&"font_color", look[0])
+	_result_label.add_theme_color_override("font_color", look[0])
+	var face: StyleBoxFlat = PaperTheme.pastel_box(look[1]) if look[2] != &"" else PaperTheme.card_box(look[1])
+	face.content_margin_top = 6.0
+	face.content_margin_bottom = 6.0
+	if look[2] != &"":
+		face.set_border_width_all(3)
+		face.border_color = look[0]
+	_result_plate.add_theme_stylebox_override(&"panel", face)
+	_show_verdict(look[2], look[0])
+	_verdict = color
 	# A service result can take the summary line while Calibrate is still blocked.
 	if _row_problem != "" and _row_summary_shown != "":
 		_warn_about_standard(_budget.get("standard_id", ""))
 
 
-## A card's edge in the verdict's colour.
+## The verdict's picture at the left end of the summary: a tick, an exclamation mark or a cross.
+func _show_verdict(kind: StringName, color: Color) -> void:
+	_verdict_sticker.visible = kind != &""
+	var room := StyleBoxEmpty.new()
+	room.content_margin_left = VERDICT_PX + 12.0 if kind != &"" else 0.0
+	_summary.add_theme_stylebox_override(&"normal", room)
+	_summary.custom_minimum_size.y = VERDICT_PX if kind != &"" else 0.0
+	if kind != &"" and (_verdict_sticker._kind != kind or VERDICTS.get(_verdict, [0, 0, &""])[2] != kind):
+		_verdict_sticker.show_as(kind, color)
+		_verdict_sticker.hop()
+
+
+## A display's edge in the verdict's colour.
 func _tint_card(card: PanelContainer, edge: Color) -> void:
 	var face: StyleBoxFlat = ScopeTheme.card_box(edge)
 	face.content_margin_top = 6.0
@@ -671,8 +765,8 @@ func _tint_card(card: PanelContainer, edge: Color) -> void:
 	card.add_theme_stylebox_override(&"panel", face)
 
 
-## The traceability chain as linked chips: each link on its own, the last (OIRM) a teal one when
-## the chain holds. A broken chain is amber. "" clears it.
+## The traceability chain as linked chips: each link on its own, the last (OIRM) a green one when
+## the chain holds. A broken chain is honey. "" clears it.
 func _show_chain(instrument_id: String) -> void:
 	for child: Node in _chain_row.get_children():
 		_chain_row.remove_child(child)
@@ -681,17 +775,23 @@ func _show_chain(instrument_id: String) -> void:
 		return
 	var chain: Dictionary = GameState.traceability_chain(instrument_id)
 	var good: bool = chain["traceable"]
-	var edge: Color = ScopeTheme.TEAL if good else ScopeTheme.AMBER
-	_chain_row.add_child(ScopeTheme.chip("Chain" if good else "Chain BROKEN", edge, edge, 16))
+	var face: Color = PaperTheme.GREEN if good else PaperTheme.HONEY
+	_chain_row.add_child(_chain_chip("Chain" if good else "Chain BROKEN", face))
 	var links: PackedStringArray = str(chain["text"]).split(" <- ")
 	for i: int in links.size():
 		if i > 0:
 			var arrow := Label.new()
 			arrow.text = "<-"
-			arrow.add_theme_color_override(&"font_color", ScopeTheme.INK_MUTED)
+			arrow.add_theme_color_override(&"font_color", PaperTheme.MUTED)
 			_chain_row.add_child(arrow)
 		var last: bool = i == links.size() - 1 and links.size() > 1
-		_chain_row.add_child(ScopeTheme.chip(links[i], edge if last else ScopeTheme.GLASS_LINE, ScopeTheme.INK, 16))
+		_chain_row.add_child(_chain_chip(links[i], face if last else NotebookPaper.PAPER))
+
+
+func _chain_chip(words: String, face: Color) -> PanelContainer:
+	var out: PanelContainer = ScopeTheme.chip(words, face, PaperTheme.INK, 16)
+	out.add_theme_stylebox_override(&"panel", PaperTheme.tag_box(face))
+	return out
 
 
 ## The bench's own controls take focus, except while a game is up.
@@ -1026,8 +1126,9 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 		return
 	var ink: Color = MinigameScore.grade_color(grade)
 	_unit_grade.text = "Unit grade: " + grade
-	_unit_grade.add_theme_color_override(&"font_color", ink)
-	_grade_line.add_theme_color_override(&"font_color", ink)
+	# A little label in the grade's color, like the sticker on an instrument.
+	_unit_grade.add_theme_stylebox_override(&"normal", PaperTheme.tag_box(ink.lerp(Color.WHITE, 0.35)))
+	_grade_line.add_theme_color_override(&"font_color", PaperTheme.ink_of(ink))
 	if answer.has("unit_grade"):
 		# Only the host's answer says this press settled it. A sync can arrive first.
 		if grade == MinigameScore.RARE:
@@ -1044,7 +1145,9 @@ func _show_unit_grade(unit: DriftingSensor, answer: Dictionary = {}) -> void:
 
 func _select(index: int) -> void:
 	_result.hide()
-	_current_id = _ids[index]
+	if _current_id != _ids[index]:
+		_current_id = _ids[index]
+		_show_instrument_sticker()
 	_calibrated = false
 	_left_col.hide()
 	_warning.hide()
@@ -1103,6 +1206,14 @@ func _select(index: int) -> void:
 	if _risk != "":
 		_result_label.text = "%s\n%s" % [_risk, _result_label.text]
 		_paint_result(DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
+
+
+func _show_instrument_sticker() -> void:
+	if _current_id.begins_with(JOB_PREFIX):
+		_instrument_sticker.show_as(&"tag", PaperTheme.HONEY)
+	else:
+		_instrument_sticker.show_as(PaperSticker.kind_of(_current_id), PaperSticker.color_of(_current_id))
+	_instrument_sticker.hop()
 
 
 ## Only read through a standard the bench can use. A tag can change while the row is open.
@@ -1631,7 +1742,7 @@ func _on_calibrate_pressed() -> void:
 			record["due_day"], Shuttle.span_text(roundi(record.get("bench_minutes", 0.0)) / 60.0)]
 	elif result == CalUncertainty.FAIL:
 		band = DriftingSensor.Band.OUT_OF_TOLERANCE
-		_result_label.text = "FAIL. The as-found error was out of tolerance, and the audit will see that. %s" % ("" if days == days_before else "The interval is shorter now. ") + interval_note
+		_result_label.text = "FAIL. Before you adjusted it, it was reading outside its limits (the as-found error), and the audit will see that. %s" % ("" if days == days_before else "The interval is shorter now. ") + interval_note
 	elif result == CalUncertainty.INDETERMINATE:
 		band = DriftingSensor.Band.GUARDBAND
 		_result_label.text = "INDETERMINATE. The as-found error was inside the MPE but outside the acceptance limit, so it is too close to call. It counts as a pass. %s " % interval_verdict(record) + interval_note
@@ -1648,6 +1759,9 @@ func _on_calibrate_pressed() -> void:
 	var border_color: Color = DriftingSensor.band_color(band)
 	if sensor.role == "standard" and bool(GameState.certificates.get(id, {}).get("gold_border", false)):
 		border_color = ScopeTheme.GOLD
+	# An instrument that read wrong has just been set right: that is the player's job well done, so no red cross.
+	elif result == CalUncertainty.FAIL and sensor.role != "standard":
+		border_color = ScopeTheme.AMBER
 	_paint_result(border_color)
 	# The score the host counted. If one was sent and the host counted none (the
 	# kind was no longer new by the time it arrived), that is said too.
@@ -1663,7 +1777,7 @@ func _on_calibrate_pressed() -> void:
 		var fault: String = "overdue" if record.get("standard_overdue", false) else record["standard_problem"]
 		_summary.text = "STANDARD %s. Adjusted only, NOT TRACEABLE." % fault.to_upper()
 	elif result == CalUncertainty.FAIL:
-		_summary.text = "Failed the first check. The reading has been adjusted."
+		_summary.text = "It was reading wrong, and you have set it right."
 	elif result == CalUncertainty.INDETERMINATE:
 		_summary.text = "Too close to call. It counts as a pass."
 	if sensor.role == "standard" and record.has("certificate"):
@@ -1673,7 +1787,7 @@ func _on_calibrate_pressed() -> void:
 			_summary.text += " Work done with it is recalled. See the phone."
 	_finished_summary = _summary.text
 	_finished_text = _result_label.text
-	_finished_color = DriftingSensor.band_color(band)
+	_finished_color = border_color
 	_finished_budget = _recorded_budget(record)
 	_show_finished()
 
@@ -1854,7 +1968,7 @@ func _brush_web() -> void:
 func _web_went() -> void:
 	var said: String = _result_label.text
 	var summary: String = _summary.text
-	var color: Color = _result_label.get_theme_color(&"font_color")
+	var color: Color = _verdict
 	_pick_again()
 	if said != "" and not said.contains(BenchGlitchLayer.WEB_TEXT):
 		_summary.text = summary

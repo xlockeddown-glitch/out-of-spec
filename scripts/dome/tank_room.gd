@@ -29,22 +29,39 @@ const HABITS: Dictionary[String, Habit] = {
 	"rime_carapace_spinner": Habit.TREE,
 }
 
-## Inside each tank model, in its voxels: the floor's length, the headroom over it, its depth.
-const INSIDE: Dictionary[String, Vector3] = {
-	"terrarium.glb": Vector3(12.0, 8.0, 8.0),
-	"sentinel_crib.glb": Vector3(10.0, 6.0, 8.0),
+## The homes, by how she lives: tools/voxgen/homes1246.py draws each in voxels that are stretched like
+## this, so its round parts are round at this scale. By habit: ground, burrow, tree.
+const SHAPES: Dictionary[Habit, String] = { Habit.GROUND: "ground", Habit.BURROW: "burrow", Habit.TREE: "tree" }
+const STRETCH: Dictionary[Habit, Vector3] = {
+	Habit.GROUND: Vector3(1.27, 1.04, 1.16),
+	Habit.BURROW: Vector3(1.26, 1.1, 1.24),
+	Habit.TREE: Vector3(1.1, 1.78, 1.1),
 }
-## How high the floor is in both, in voxels.
+const HOME: String = "res://assets/voxels/home_%s_%s.glb"
+## Inside a home, in its voxels: the floor's length, the headroom over it, its depth. Deep soil leaves a
+## burrower less headroom.
+const INSIDE := Vector3(12.0, 8.0, 8.0)
+const INSIDE_DEEP := Vector3(12.0, 5.0, 8.0)
+## How high the floor is, in voxels.
 const FLOOR: float = 3.0
+const FLOOR_DEEP: float = 6.0
+## How wide a home is outside, in voxels.
+const OUTSIDE: float = 13.66
+## The dug burrow, in voxels: the middle of her bedroom's floor, and the middle of its mouth up on the
+## surface. She goes between them by BURROW_WAY.
+const BURROW_BED := Vector3(3.35, 1.5, 1.5)
+const BURROW_MOUTH := Vector3(-1.35, 6.0, 1.5)
+const BURROW_WAY: Array[Vector3] = [Vector3(0.9, 2.2, 1.5), Vector3(-1.2, 3.0, 1.5)]
+## The surface right of the mouth, in voxels: where it begins.
+const BURROW_BESIDE: float = 0.4
+## The little light on the front of every home, from its middle, in metres of a stretched voxel.
+const LIGHT_IN := Vector3(2.3, 0.94, 1.05)
 ## Where a ground spider stands, in shares of the inside from its middle: clear of the hide and the dish.
 const STANDS_AT := Vector2(0.17, 0.1)
-## A tree spider's slab of cork: how far right of the middle, how tall and how wide, in shares of the
-## inside, and how high on it she sits. [PLACEHOLDER]
+## A tree spider's slab of bark: how far right of the middle she sits on it, in shares of the inside, and
+## how high. [PLACEHOLDER]
 const CORK_X: float = 0.1
-const CORK_TALL: float = 0.8
-const CORK_WIDE: float = 0.36
 const PERCH: float = 0.5
-const CORK_COLOR := Color(0.78, 0.6, 0.4)
 ## How near a corner one that sulks gets, in her leg spans.
 const CORNER: float = 0.52
 
@@ -53,9 +70,65 @@ static func habit_of(species_id: String) -> Habit:
 	return HABITS.get(species_id, Habit.GROUND)
 
 
+## The air this species comes from: cold, dry or damp. Worked out from the care numbers it has in the
+## data, with the two limits in data/spider_care.json.
+static func climate_of(species_id: String) -> String:
+	var record: Dictionary = DataManager.get_record(GameState.SPECIES_TABLE, species_id)
+	if float(record.get("ideal_temp_c", INF)) <= SpiderCare.num("cold_to_c"):
+		return "frost"
+	return "desert" if float(record.get("ideal_humidity_pct", INF)) <= SpiderCare.num("dry_to_pct") else "jungle"
+
+
+## Makes `tank` this species' own home: the shape for how it lives, the inside for its air. `deep` false
+## gives a burrower the ground shape, where a second spider has room (PairingTank).
+static func furnish(tank: ModelSlot, species_id: String, deep: bool = true) -> void:
+	var habit: Habit = habit_of(species_id)
+	if habit == Habit.BURROW and not deep:
+		habit = Habit.GROUND
+	var path: String = HOME % [SHAPES[habit], climate_of(species_id)]
+	tank.scale = STRETCH[habit]
+	if tank.model_path != path or not tank.has_model():
+		tank.swap_model(path)
+	DomePropArt.finish(tank)
+
+
+static func is_deep(tank: ModelSlot) -> bool:
+	return tank.model_path.get_file().begins_with("home_burrow")
+
+
+static func is_tree(tank: ModelSlot) -> bool:
+	return tank.model_path.get_file().begins_with("home_tree")
+
+
+## Which of SHAPES this home has.
+static func shape_of(tank: ModelSlot) -> String:
+	return "burrow" if is_deep(tank) else "tree" if is_tree(tank) else "ground"
+
+
+## Part of the cut soil of a home with a dug burrow, or of what stands on it. She is seen through the
+## glass in there, so none of this is ever in front of her.
+static func in_her_soil(shape: Node) -> bool:
+	if not String(shape.name) in ["substrate", "hide", "plants", "decor"]:
+		return false
+	var above: Node = shape.get_parent()
+	while above != null and not above is ModelSlot:
+		above = above.get_parent()
+	return above != null and is_deep(above as ModelSlot)
+
+
 ## The tank's inside in metres: length, headroom, depth.
 static func inside(tank: ModelSlot) -> Vector3:
-	return INSIDE.get(tank.model_path.get_file(), INSIDE["terrarium.glb"]) * tank.scale.abs() * tank.model_scale
+	return (INSIDE_DEEP if is_deep(tank) else INSIDE) * tank.scale.abs() * tank.model_scale
+
+
+## A place given in the tank's own voxels, in the tank's parent.
+static func spot(tank: ModelSlot, voxels: Vector3) -> Vector3:
+	return tank.position + voxels * tank.scale.abs() * tank.model_scale
+
+
+## Where the little light on its front shines, in the tank's parent.
+static func light_at(tank: ModelSlot) -> Vector3:
+	return spot(tank, Vector3(-INSIDE.x / 2.0, 0.0, INSIDE.z / 2.0)) + LIGHT_IN * tank.model_scale
 
 
 ## The way the rule measures it for this species, in metres.
@@ -65,7 +138,7 @@ static func room(tank: ModelSlot, species_id: String) -> float:
 
 
 static func floor_y(tank: ModelSlot) -> float:
-	return FLOOR * tank.scale.y * tank.model_scale
+	return (FLOOR_DEEP if is_deep(tank) else FLOOR) * tank.scale.y * tank.model_scale
 
 
 ## The longest line from foot to foot across a spider that stands flat, in metres of its parent.
@@ -110,29 +183,9 @@ static func on_the_floor(tank: ModelSlot) -> Vector3:
 	return tank.position + Vector3(size.x * STANDS_AT.x, floor_y(tank), size.z * STANDS_AT.y)
 
 
-## The back right corner, as far in as one of this leg span can sit.
+## The right corner at the back, as far in as one of this leg span can sit. In a tree home the bark is
+## there, so it is the one at the front.
 static func corner(tank: ModelSlot, span: float) -> Vector3:
 	var size: Vector3 = inside(tank)
-	return tank.position + Vector3(size.x / 2.0 - span * CORNER, floor_y(tank), span * CORNER - size.z / 2.0)
-
-
-## A slab of cork bark, upright behind her: three plain boards, not quite in line.
-static func cork(tank: ModelSlot) -> Node3D:
-	var size: Vector3 = inside(tank)
-	var bark := StandardMaterial3D.new()
-	bark.albedo_color = CORK_COLOR
-	bark.roughness = 1.0
-	var slab := Node3D.new()
-	slab.name = "Cork"
-	slab.position = home(tank, "crystal_weaver") - Vector3(0.0, size.y * PERCH, 0.0)
-	var wide: float = size.x * CORK_WIDE / 3.0
-	for i: int in 3:
-		var board := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(wide, size.y * CORK_TALL * [0.9, 1.0, 0.82][i], size.z * [0.08, 0.1, 0.07][i])
-		board.mesh = box
-		board.material_override = bark
-		# Flush at the front, where she sits.
-		board.position = Vector3(wide * (i - 1), box.size.y / 2.0, -box.size.z / 2.0)
-		slab.add_child(board)
-	return slab
+	var side: float = 1.0 if is_tree(tank) else -1.0
+	return tank.position + Vector3(size.x / 2.0 - span * CORNER, floor_y(tank), side * (size.z / 2.0 - span * CORNER))

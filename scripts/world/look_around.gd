@@ -105,8 +105,10 @@ func rebuild() -> void:
 		if key not in SMALL:
 			var half: Vector2 = MapFillNear.SIZE[key] * (piece.scale * 0.5)
 			add(fixed, key, piece.at, half, MapFillNear._cells(piece.at, piece.radius), piece.turn)
-	for piece: Dictionary in (_world.get_node("OuterFill") as OuterFill).pieces:
-		add(fixed, piece.model, piece.at, Vector2.ONE * piece.radius, piece.cells)
+	var outer: OuterFill = _world.get_node("OuterFill")
+	for piece: Dictionary in outer.pieces:
+		if not outer.on_trail(piece):
+			add(fixed, piece.model, piece.at, Vector2.ONE * piece.radius, piece.cells)
 	for signpost: Dictionary in ExitSignposts.signs():
 		add(fixed, "road_sign", DrawnPosts.exit_sign(signpost), Vector2.ONE * ExitSignposts.FOOTPRINT_HALF_M)
 	for art: Node in _world.get_tree().get_nodes_in_group(&"road_landmarks"):

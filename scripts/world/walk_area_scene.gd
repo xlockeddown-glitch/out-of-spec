@@ -122,6 +122,7 @@ var _vents := VentLook.new()
 var pieces: WalkAreaPieces
 ## Player id -> the model a friend in this area is shown with.
 var friends: Dictionary = {}
+var node_of: Callable = shown_as
 var quest_sounds: QuestSounds
 ## Where scene swaps go; only tests set it.
 var change_scene: Callable = Callable()
@@ -208,6 +209,7 @@ func _ready() -> void:
 		ledge = UmbraLedge.new()
 		ledge.open(self)
 		return
+	add_to_group(&"player_finder")
 	state = GameState.walk_area_state(area.id)
 	_apply_perks()
 	GameState.farm_loaded.connect(_apply_perks)
@@ -297,6 +299,8 @@ func _ready() -> void:
 	cave_jobs = CaveJobs.build_views(self)
 	cave_jobs.append_array(RoomAnimal.build(self))
 	cave_jobs.append_array(GreenHats.build(self))
+	if CaveFinds.has_place(area.id):
+		cave_jobs.append(CaveFindsView.new(self))
 	var greens: int = _green_nodes().size()
 	if not cache_nodes.is_empty() or _cupboard != null or greens > 0:
 		_glints = PickupGlint.new(cache_nodes.size() + 1 + greens, _show_pickups)
@@ -893,7 +897,9 @@ func nearest_target() -> Dictionary:
 		if nearby_pool == "" and meeting.is_empty() and marbles != null:
 			var marble_target := marbles.target()
 			if not marble_target.is_empty():
-				return job if job_d < _dist(marbles.position) else marble_target
+				# A covered find lies there all day and has more floor of its own, so the bowl goes before it.
+				var is_find: bool = cave_jobs.any(func(one: Node3D) -> bool: return one is CaveFindsView and one.target().get("at") == job.get("at"))
+				return job if job_d < _dist(marbles.position) and not is_find else marble_target
 		var meeting_d := INF if meeting.is_empty() else _dist(cave_meeting.position)
 		if job_d < minf(pool_d, meeting_d):
 			return job
@@ -901,7 +907,7 @@ func nearest_target() -> Dictionary:
 			return meeting
 		best = nearby_pool
 		best_d = pool_d
-	elif not cave_jobs.is_empty() and (best.begins_with("deposit:") or best.begins_with("fish:")):
+	elif cave_jobs.any(func(one: Node3D) -> bool: return not one is CaveFindsView) and (best.begins_with("deposit:") or best.begins_with("fish:")):
 		if pool_d < best_d:
 			best = nearby_pool
 			best_d = pool_d
@@ -1696,6 +1702,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	var share: float = 1.0 - exp(-FarmWalkers.SMOOTH_PER_S * delta)
 	if not friends.has(player_id):
 		var made := WalkerModel.new(player_id)
+		made.in_cold = area.has_hazard("cold")
 		add_child(made)
 		friends[player_id] = made
 		made.position = at # a held pose looks for what is beside them
@@ -1712,6 +1719,11 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	model.position = model.position.lerp(at, share)
 	model.rotation.y = lerp_angle(model.rotation.y, pose[3], share)
 	model.speed_mps = pose[4]
+
+
+## The node a player is shown as here, or null (LevelUps).
+func shown_as(player_id: String) -> Node3D:
+	return walker if player_id == GameState.local_player_id else friends.get(player_id)
 
 
 # --- Build ------------------------------------------------------------------------
@@ -2571,6 +2583,7 @@ func _build_walker() -> void:
 	var start: Vector2i = arrive_cell if arrive_cell.x >= 0 and not area.is_solid(arrive_cell) else area.spawn_cell
 	arrive_cell = Vector2i(-1, -1)
 	walker.position = area.cell_to_world(start)
+	walker.model.in_cold = area.has_hazard("cold")
 	walker.model.dress_suit(GameState.local_player_id)
 	_torch = OmniLight3D.new()
 	_torch.name = "Torch"

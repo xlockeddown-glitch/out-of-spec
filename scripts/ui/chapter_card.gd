@@ -84,7 +84,7 @@ func _ready() -> void:
 	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	_shade.add_to_group(QuestsUI.MODAL_GROUP)
 	_shade.set_meta(PhoneZoom.OWN_FIT, true)
-	_shade.theme = ScopeTheme.theme()
+	_shade.theme = PaperTheme.theme()
 	_shade.modulate.a = 1.0 if _reduced else 0.0
 	add_child(_shade)
 

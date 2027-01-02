@@ -11,7 +11,7 @@ const BEFORE := {
 
 static func _layout(world: int, day: int) -> Array:
 	return [Forage.layout(world, day), Forage.layout(world, day, true), OldShapes.sites(world, day),
-		SurveyNails.spots(GameState, day), BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.layout(world)]
+		SurveyNails.spots(GameState, day), BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.dealt_layout(world)]
 
 func test_world_ground() -> String:
 	return await preload("res://tests/helpers/before_circus.gd").run(_world_ground_before_circus)

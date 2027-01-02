@@ -50,7 +50,9 @@ func clear_rect() -> Rect2:
 		var edge: float = _phone.global_position.x - global_position.x
 		if _phone is FieldPhoneHUD and _phone.put_away:
 			return Rect2(Vector2.ZERO, shown)
-		if _phone is FieldPhoneHUD:
+		# On a large window the offset is only the phone sliding in. On a small one it is the place
+		# where PhoneZoom stood the enlarged phone, which is the edge to keep clear of.
+		if _phone is FieldPhoneHUD and not PhoneZoom.is_small():
 			edge -= _phone.offset_left
 		# A phone that has not been laid out yet sits at 0; keep the full view until it does.
 		if edge > 0.0:

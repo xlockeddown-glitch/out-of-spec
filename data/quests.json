@@ -146,7 +146,7 @@
       "offer": { "when": "day_at_most", "day": 2, "unless_taken": "thirsty_probe" },
       "offer_line": "npcs/lin/quests/read_the_probe_offer",
       "steps": [
-        { "id": "read", "text": "On foot, walk up to the soil probe just south of the plot and look at what it says.", "prompt": "interact",
+        { "id": "read", "text": "Get out of the rover and walk to the soil probe just south of the plot. Read it.", "prompt": "interact",
           "check": "counter", "counter": "read_probe" }
       ],
       "endings": [
@@ -157,11 +157,14 @@
     {
       "id": "first_calibration", "kind": "lab", "giver": "lin", "title": "First Calibration", "scope": "farm", "board": "farm",
       "gates": {},
-      "offer": { "when": "day_at_most", "from": 2, "day": 2, "unless_taken": "thirsty_probe" },
+      "offer": { "when": "day_at_most", "from": 2, "or_after": "read_the_probe", "day": 2, "unless_taken": "thirsty_probe" },
       "offer_line": "npcs/lin/quests/first_calibration_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate any instrument at the bench in the dome.",
           "check": "count", "log": "cal_log", "where": { "traceable": true, "not_performed_by": "Manager" }, "ever": true }
+      ],
+      "endings": [
+        { "id": "planted", "when": "flag", "flag": "has_plantings", "phone": "npcs/lin/quests/first_calibration_planted" }
       ],
       "rewards": { "credits": 50, "lab_xp": 50, "phone": "npcs/lin/quests/first_calibration_done" }
     },
@@ -178,10 +181,10 @@
       "steps": [
         { "id": "kit", "text": "Own the gravimetric kit.",
           "check": "owns_standard", "standard_id": "gravimetric_kit" },
-        { "id": "cal", "text": "Calibrate the soil probe against the gravimetric kit.",
+        { "id": "cal", "text": "Calibrate the soil probe at the bench in the dome.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true, "not_performed_by": "Manager" },
           "minigame": "set_the_zero", "minigame_line": "npcs/lin/quests/thirsty_probe_reference" },
-        { "id": "sell", "text": "Grow a Dust Turnip (4 days). Sell Lin an in-spec crate at Bram's bay.",
+        { "id": "sell", "text": "Plant a Dust Turnip (it takes 4 days). Sell Lin an in-spec crate at Bram's bay.",
           "check": "counter", "counter": "crops_sold_in_spec", "where": { "crop_id": "dust_turnip" } }
       ],
       "rewards": { "credits": 150, "quest_points": 1, "xp_certificate": 200, "phone": "npcs/lin/quests/thirsty_probe_done" }
@@ -578,7 +581,7 @@
       "steps": [
         { "id": "grow", "text": "Start the medium lab's grow (600 CR and 4 crystal ore).",
           "check": "lab_size", "with_grow": true, "at_least": 1 },
-        { "id": "move_in", "text": "Move into the medium lab (it is ready two days after the grow starts).",
+        { "id": "move_in", "text": "Wait two days for the medium lab to open. Your existing areas keep working.",
           "check": "lab_size", "at_least": 1 },
         { "id": "fit", "text": "Give a lab area one more space than it ever had. If the lab is full, clear one first.",
           "check": "counter", "counter": "lab_area" }
@@ -796,9 +799,9 @@
       "steps": [
         { "id": "page", "text": "Ask Ballast, beside the Quills' ship, for a page of its log.", "prompt": "interact",
           "check": "state_is", "state": "liar_stage", "is": ["page", "readings", "found", "owned", "waiting", "done"] },
-        { "id": "count", "text": "On Ballast's log, count the lines that hold the brass stud, and send Ondine the number.", "prompt": "interact",
+        { "id": "count", "text": "Count the bars that touch the stud's line. Tell Ondine how many.", "prompt": "interact",
           "check": "state_is", "state": "liar_stage", "is": ["readings", "found", "owned", "waiting", "done"] },
-        { "id": "times", "text": "On Ballast's log, read the stud 6 times. How many times too small are its give or takes?", "prompt": "interact",
+        { "id": "times", "text": "Measure the stud 6 times. Compare your ± amount with the one in the log.", "prompt": "interact",
           "check": "state_is", "state": "liar_stage", "is": ["found", "owned", "waiting", "done"] },
         { "id": "ask", "text": "Ask Ballast about it, gently.", "prompt": "interact",
           "check": "state_is", "state": "liar_stage", "is": ["owned", "waiting", "done"] },
@@ -819,9 +822,9 @@
           "check": "state_is", "state": "nana_stage", "is": ["talk", "park", "chase", "cave", "done"] },
         { "id": "choose", "text": "Ask Nana Bea to park for a row of knitting, or chase her as she drives.", "prompt": "interact",
           "check": "state_is", "state": "nana_stage", "is": ["park", "chase", "cave", "done"] },
-        { "id": "find", "text": "Fix where she is, and go and look at what she left there.", "prompt": "interact",
+        { "id": "find", "text": "Use the radio to locate Nana, then visit the marked spot.", "prompt": "interact",
           "check": "state_is", "state": "nana_stage", "is": ["cave", "done"] },
-        { "id": "cave", "text": "Follow her to the place that hums.", "prompt": "interact",
+        { "id": "cave", "text": "Go to the humming cave marked on your map and listen.", "prompt": "interact",
           "check": "state_is", "state": "nana_stage", "is": ["done"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 80, "phone": "npcs/ondine/quests/nana_at_large_done" }
@@ -834,9 +837,9 @@
       "steps": [
         { "id": "enter", "text": "Go into the cave that hums, on foot.", "prompt": "interact",
           "check": "state_is", "state": "echo_stage", "is": ["stones", "curtains", "tea", "home", "done"] },
-        { "id": "listen", "text": "Listen to Nana's tap at all three stones, and mark the ping to believe at each.", "prompt": "interact",
+        { "id": "listen", "text": "Listen at all three stones. Mark a direct tap or say you heard only echoes.", "prompt": "interact",
           "check": "state_is", "state": "echo_stage", "is": ["curtains", "tea", "home", "done"] },
-        { "id": "find", "text": "Unlace the curtain your stones agree on.", "prompt": "interact",
+        { "id": "find", "text": "Compare your marks on the map and open the cave curtain they point to.", "prompt": "interact",
           "check": "state_is", "state": "echo_stage", "is": ["tea", "home", "done"] },
         { "id": "tea", "text": "Have tea with Nana Bea.", "prompt": "interact",
           "check": "state_is", "state": "echo_stage", "is": ["home", "done"] },
@@ -1285,11 +1288,12 @@
       "offer": { "when": "day_at_least", "day": 1 },
       "after": { "first_water": "", "read_the_probe": "" },
       "offer_line_ahead": "Welcome to Pavonis Shelf. We are MASA, the space agency that built this station. Dr. Lin's notes say you have tilled the ground, planted a seed and read the soil probe, so your orientation is already done. - Desk 4, MASA",
+      "ahead_says_all": true,
       "offer_line": "npcs/masa/quests/masa_public_lease_offer",
       "steps": [
         { "id": "till", "text": "Till a cell of the plot with the rover.", "prompt": "rover_till",
           "check": "counter", "counter": "till", "ever": true },
-        { "id": "read", "text": "On foot, walk up to the soil probe just south of the plot and look at what it says.", "prompt": "interact",
+        { "id": "read", "text": "Get out of the rover and walk to the soil probe just south of the plot. Read it.", "prompt": "interact",
           "check": "counter", "counter": "read_probe", "ever": true }
       ],
       "rewards": { "credits": 40, "lab_xp": 0, "phone": "npcs/masa/quests/masa_public_lease_done" }
@@ -1300,6 +1304,7 @@
       "offer": { "when": "day_at_least", "day": 2 },
       "after": { "thirsty_probe": "cal" },
       "offer_line_ahead": "We saw your soil-probe calibration, with the as-found reading written down first. Keep that order. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
+      "ahead_says_all": true,
       "offer_line": "npcs/masa/quests/masa_as_found_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate the soil probe at the bench. Freeze the as-found reading first.",
@@ -1312,12 +1317,12 @@
       "gates": {},
       "offer": { "when": "day_at_least", "day": 4 },
       "after": { "first_calibration": "" },
-      "offer_line_ahead": "Your hygrometer was overdue when you got it, and you have calibrated it since. The Sentinel is out in the tunnels some mornings. We'll call when we spot it. - Desk 4, MASA",
+      "offer_line_ahead": "Your hygrometer was overdue when you got it, and you have calibrated it since. Next comes a tarantula, the Cobalt Sentinel. It is out in the tunnels some mornings, and we'll call when we spot it. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_sticky_catch_offer",
       "steps": [
-        { "id": "calibrate", "text": "Calibrate the hygrometer with the humidity generator. The Sentinel is out some mornings.",
+        { "id": "calibrate", "text": "Calibrate the hygrometer at the bench in the dome.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true },
-        { "id": "catch", "text": "MASA calls on Sentinel days. Walk, lamp off, give it room. Set the cup to the hygrometer.",
+        { "id": "catch", "text": "When MASA calls about a Cobalt Sentinel, go to the tunnels. Walk, lamp off, give it room.",
           "check": "caught_species", "species": "cobalt_sentinel" }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_sticky_catch_done" }
@@ -1328,9 +1333,9 @@
       "offer": { "when": "day_at_least", "day": 3 },
       "offer_line": "npcs/masa/quests/masa_pulling_to_starboard_offer",
       "steps": [
-        { "id": "zero", "text": "Run ZERO STEERING on the phone to zero the rover's steering encoder in the field.",
+        { "id": "zero", "text": "Get in the rover and press ZERO STEERING on the phone.", "prompt": "rover_zero_steering",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": false, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true },
-        { "id": "calibrate", "text": "Calibrate the steering encoder at the bench with the rotary table.",
+        { "id": "calibrate", "text": "Calibrate the rover's steering encoder at the bench in the dome.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_pulling_to_starboard_done" }
@@ -1674,7 +1679,7 @@
           "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["closer", "turning", "home", "first_back", "second_back", "mended"]},
         {"id": "turning", "text": "Try the 0.8 m board near the shadow in the Footnotes. After a miss, roll it back.",
           "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["turning", "home", "first_back", "second_back", "mended"]},
-        {"id": "home", "text": "Bring Asterisk home with the 1.2 m board, on the pen side of the pole. Undo at the board.",
+        {"id": "home", "text": "In the Footnotes, bring Asterisk home with the 1.2 m board, on the pen side of the pole.",
           "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["home", "first_back", "second_back", "mended"]},
         {"id": "first_back", "text": "Mend the portrait claim at the stand in the Footnotes. Lift a loose slip to undo.",
           "check": "side_stage", "quest": "the_goat_ate_the_small_print", "is": ["first_back", "second_back", "mended"]},
@@ -1976,7 +1981,7 @@
     {"id": "in_equals_out", "kind": "story", "giver": "rill", "title": "In Equals Out", "scope": "farm", "gates": {"quest_done": "what_the_panel_heard"}, "offer": {"when": "always"}, "offer_line": "There's one last sum to do. The water that goes in has to come out somewhere. After that, we'll have water to send.", "steps": [{"id": "balance", "text": "Check the plant's filter, control panel and clean tank, then run the balance at the panel.", "check": "state_is", "state": "downstream_stage", "is": ["balance", "first_water", "delivered", "old_one", "ending"]}, {"id": "choose", "text": "Tell Rick where the first clean water goes: the farm or the colony.", "check": "state_is", "state": "downstream_stage", "is": ["first_water", "delivered", "old_one", "ending"]}, {"id": "deliver", "text": "Send that water from the clean tank.", "check": "state_is", "state": "downstream_stage", "is": ["delivered", "old_one", "ending"]}], "endings": [{"id": "farm", "when": "state_is", "state": "downstream_water_choice", "is": ["farm"], "phone": "The first of it went to your farm. The crops don't know how lucky they are."}, {"id": "colony", "when": "state_is", "state": "downstream_water_choice", "is": ["colony"], "phone": "The colony rang. Nobody said anything for a bit. They were drinking it."}], "rewards": {"credits": 140, "lab_xp": 90, "phone": "It adds up: what goes in comes out. I did the sum again to be sure, and then I just listened to it for a while."}},
     {"id": "the_old_one", "kind": "story", "giver": "rill", "title": "The Old One", "scope": "farm", "gates": {"quest_done": "in_equals_out"}, "offer": {"when": "always"}, "offer_line": "The water's running clean, and something very old has come back to the lake. Come and see!", "steps": [{"id": "land", "text": "Catch the Old One from the shore of the lake.", "check": "state_is", "state": "downstream_stage", "is": ["old_one", "ending"]}, {"id": "decide", "text": "Back at the pump house with Rick, keep the Old One or let it go.", "check": "state_is", "state": "downstream_stage", "is": ["ending"]}], "endings": [{"id": "keep", "when": "state_is", "state": "downstream_fish_choice", "is": ["keep"], "phone": "I wrote him down in the book, measured properly. Come and fish any time."}, {"id": "release", "when": "state_is", "state": "downstream_fish_choice", "is": ["release"], "phone": "He went by the pump house this morning, slowly, like he owns it. The colony paid 2000 CR to have him back."}], "rewards": {"credits": 160, "lab_xp": 100, "phone": "I've never seen a fish like that one!"}},
     {"id": "short_measure", "kind": "story", "giver": "bram", "title": "Short Measure", "scope": "farm", "gates": {}, "offer": {"when": "state_is", "state": "short_stage", "is": ["ready", "heard", "scale", "weighed", "named", "quiet", "vance"]}, "offer_line": "BNH left a buying meter in the yard, by the notice board. It has a very big sticker. I'd rather not talk about it.", "steps": [{"id": "ask", "text": "Walk up to BNH's meter in the yard by the Farm Notice Board and ask Bram about it.", "check": "state_is", "state": "short_stage", "is": ["heard", "scale", "weighed", "named", "quiet", "vance"]}, {"id": "check", "text": "Check Bram's own scale with the stamped 50 kg weight.", "check": "state_is", "state": "short_stage", "is": ["scale", "weighed", "named", "quiet", "vance"]}, {"id": "weigh", "text": "Weigh a half drum and a full drum on both scales.", "check": "state_is", "state": "short_stage", "is": ["weighed", "named", "quiet", "vance"]}, {"id": "name", "text": "Read the sticker's small print and name what is wrong with the meter.", "check": "state_is", "state": "short_stage", "is": ["named", "quiet", "vance"]}, {"id": "settle", "text": "Get Bram his money: settle it quietly or send it to Vance.", "check": "state_is", "state": "short_stage", "is": ["quiet", "vance"]}], "endings": [{"id": "quiet", "when": "state_is", "state": "short_stage", "is": ["quiet"], "phone": "BNH found my missing kilograms down the back of something. I'm buying a bench. There'll be a plaque."}, {"id": "vance", "when": "state_is", "state": "short_stage", "is": ["vance"], "phone": "Dispatch wrote to me: \"The meter was accurate at the weight at which it was accurate. Warmly, Dispatch.\" I'm framing it over the new bench."}], "rewards": {"lab_xp": 80, "phone": "The two scales still disagree, but it isn't mine that's wrong."}},
-    {"id": "calibrating_chet", "kind": "story", "giver": "chet", "title": "Calibrating Chet", "scope": "farm", "gates": {"quest_done": ["certified_in_three_fonts", "everybodys_map_is_wrong"]}, "offer": {"when": "always"}, "offer_line": "Chet here. I'm snowed in at the first crew's old hut. I'm fine! I've got soup. I'd just like a number checked. There's a radio in your dome. Tell nobody.", "steps": [{"id": "call", "text": "Answer Chet on the radio in the dome.", "check": "state_is", "state": "chet_stage", "is": ["heard", "guessed", "named", "used", "judged", "measured", "done"]}, {"id": "guesses", "text": "Have Chet guess three things with the size printed on them.", "check": "state_is", "state": "chet_stage", "is": ["guessed", "named", "used", "judged", "measured", "done"]}, {"id": "name", "text": "Say what is wrong with his eye.", "check": "state_is", "state": "chet_stage", "is": ["named", "used", "judged", "measured", "done"]}, {"id": "judge", "text": "Correct his fuel guess, then say if it can tell you whether the drum outlasts the storm.", "check": "state_is", "state": "chet_stage", "is": ["judged", "measured", "done"]}, {"id": "measure", "text": "Talk Chet through measuring the drum with the 10 L can.", "check": "state_is", "state": "chet_stage", "is": ["measured", "done"]}, {"id": "settle", "text": "Get him enough margin to say yes, and say it.", "check": "state_is", "state": "chet_stage", "is": ["done"]}], "rewards": {"lab_xp": 80, "phone": "I guessed 40 L of fuel, and then I measured it. I've put both in the notebook, so nobody feels left out."}},
+    {"id": "calibrating_chet", "kind": "story", "giver": "chet", "title": "Calibrating Chet", "scope": "farm", "gates": {"quest_done": ["certified_in_three_fonts", "everybodys_map_is_wrong"]}, "offer": {"when": "always"}, "offer_line": "Chet here. I'm snowed in at the first crew's old hut. I'm fine! I've got soup. I'd just like a number checked. There's a radio in your dome. Tell nobody.", "steps": [{"id": "call", "text": "Answer Chet on the radio in the dome.", "check": "state_is", "state": "chet_stage", "is": ["heard", "guessed", "named", "used", "judged", "measured", "done"]}, {"id": "guesses", "text": "Have Chet guess three things with the size printed on them.", "check": "state_is", "state": "chet_stage", "is": ["guessed", "named", "used", "judged", "measured", "done"]}, {"id": "name", "text": "Explain the pattern in Chet's guesses.", "check": "state_is", "state": "chet_stage", "is": ["named", "used", "judged", "measured", "done"]}, {"id": "judge", "text": "Correct his fuel guess, then say if it can tell you whether the drum outlasts the storm.", "check": "state_is", "state": "chet_stage", "is": ["judged", "measured", "done"]}, {"id": "measure", "text": "Talk Chet through measuring the drum with the 10 L can.", "check": "state_is", "state": "chet_stage", "is": ["measured", "done"]}, {"id": "settle", "text": "Help Chet use less fuel if needed, then check whether it will last.", "check": "state_is", "state": "chet_stage", "is": ["done"]}], "rewards": {"lab_xp": 80, "phone": "I guessed 40 L of fuel, and then I measured it. I've put both in the notebook, so nobody feels left out."}},
     {"id": "three_shifts_as_chet", "kind": "story", "giver": "chet", "title": "Three Shifts as Chet", "scope": "farm", "gates": {"quest_done": "calibrating_chet"}, "offer": {"when": "always"}, "offer_line": "It's Chet again. Some snow slid over the hut's door. I'm fine! Could you do my rounds by radio? I've got lots of everything. I just can't say how much lots is.", "steps": [{"id": "start", "text": "Take a shift as Chet from the radio in the dome.", "check": "state_is", "state": "hut_stage", "is": ["soup", "air", "dish", "door", "done"]}, {"id": "soup", "text": "Turn “loads” of soup into days, give or take.", "check": "state_is", "state": "hut_stage", "is": ["air", "dish", "door", "done"]}, {"id": "air", "text": "Measure the air the fan really moves, and find out why it’s so little.", "check": "state_is", "state": "hut_stage", "is": ["dish", "door", "done"]}, {"id": "dish", "text": "Point the dish by finding both sides of its best spot.", "check": "state_is", "state": "hut_stage", "is": ["door", "done"]}, {"id": "door", "text": "Let Bram’s crew in.", "check": "state_is", "state": "hut_stage", "is": ["done"]}], "rewards": {"lab_xp": 80, "phone": "You've got the notebook now. Mind the page with soup on it. It's the page about soup."}},
     {"id": "bad_air_good_ground", "kind": "story", "giver": "odalys", "title": "Bad Air, Good Ground", "scope": "farm", "gates": {"quest_done": "first_calibration", "lab_level": 8}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/bad_air_good_ground_offer",
       "steps": [
@@ -2147,10 +2152,10 @@
     {"id": "the_meter_that_cant_shout", "kind": "story", "giver": "odalys", "title": "The Meter That Can’t Shout", "scope": "farm", "gates": {"quest_done": "everything_is_lovely"}, "offer": {"when": "always"}, "offer_line": "npcs/odalys/quests/the_meter_that_cant_shout_offer",
       "steps": [
         {"id": "watch", "text": "Look at the radiation meter in the Quiet House and open its case.", "check": "state_is", "state": "quiet_stage", "is": ["watch", "tested", "fitted", "solved", "alarm_set"]},
-        {"id": "test", "text": "Put the source at 4 m, 2 m and 1 m, and read the dial each time.", "check": "state_is", "state": "quiet_stage", "is": ["tested", "fitted", "solved", "alarm_set"]},
+        {"id": "test", "text": "In the Quiet House, put the source at 4 m, 2 m and 1 m, and read the dial each time.", "check": "state_is", "state": "quiet_stage", "is": ["tested", "fitted", "solved", "alarm_set"]},
         {"id": "dead", "text": "Work out how long the meter is deaf after each click.", "check": "state_is", "state": "quiet_stage", "is": ["fitted", "solved", "alarm_set"]},
         {"id": "most", "text": "Work out the most the meter can ever show.", "check": "state_is", "state": "quiet_stage", "is": ["solved", "alarm_set"]},
-        {"id": "alarm", "text": "Set the bell so that it rings at the shelter call.", "check": "state_is", "state": "quiet_stage", "is": ["alarm_set"]}
+        {"id": "alarm", "text": "In the Quiet House, set the bell so that it rings at the shelter call.", "check": "state_is", "state": "quiet_stage", "is": ["alarm_set"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "npcs/odalys/quests/the_meter_that_cant_shout_done"}},
     {"id": "mass_approx", "kind": "story", "giver": "odalys", "title": "Mass: Approx.", "scope": "farm", "gates": {"quest_done": "all_gauges_are_fine"},
@@ -2946,11 +2951,11 @@
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["asked", "pointed", "taped", "dipped", "why", "off", "served"]},
         {"id": "pointed", "text": "Point Philippa’s thermometer at the things on the table.",
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["pointed", "taped", "dipped", "why", "off", "served"]},
-        {"id": "taped", "text": "Feel how warm the bowl is, then check it with dull tape on.",
+        {"id": "taped", "text": "In the Quiet House lounge, feel how warm the bowl is, then check it with dull tape on.",
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["taped", "dipped", "why", "off", "served"]},
         {"id": "dipped", "text": "Dip the kitchen thermometer into the soup.",
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["dipped", "why", "off", "served"]},
-        {"id": "why", "text": "Explain why the reading on the silver was so low.",
+        {"id": "why", "text": "In the Quiet House lounge, explain why the reading on the silver was so low.",
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["why", "off", "served"]},
         {"id": "off", "text": "Find how many degrees too low Philippa’s reading was.",
           "check": "side_stage", "quest": "the_soup_is_never_hot", "is": ["off", "served"]},
@@ -2985,9 +2990,9 @@
           "check": "side_stage", "quest": "wendells_ruler", "is": ["worn", "counted", "sum", "height", "kept"]},
         {"id": "counted", "text": "Measure Juniper against the wall with Wendell's ruler.",
           "check": "side_stage", "quest": "wendells_ruler", "is": ["counted", "sum", "height", "kept"]},
-        {"id": "sum", "text": "Find how many millimeters the worn end added in all.",
+        {"id": "sum", "text": "In B Shift, find how many millimeters the worn end added in all.",
           "check": "side_stage", "quest": "wendells_ruler", "is": ["sum", "height", "kept"]},
-        {"id": "height", "text": "Work out Juniper's height in centimeters.",
+        {"id": "height", "text": "In B Shift, work out Juniper's height in centimeters.",
           "check": "side_stage", "quest": "wendells_ruler", "is": ["height", "kept"]},
         {"id": "kept", "text": "Help Wendell decide what to do with his ruler.",
           "check": "side_stage", "quest": "wendells_ruler", "is": ["kept"]}
@@ -3012,13 +3017,13 @@
       "steps": [
         {"id": "asked", "text": "Ask Lintel about the long walls in the brick town.",
           "check": "side_stage", "quest": "twenty_bricks", "is": ["asked", "predicted", "laid", "worst", "likely", "kept"]},
-        {"id": "predicted", "text": "Measure five bricks and work out how long a row of 20 will be.",
+        {"id": "predicted", "text": "In the brick town, measure five bricks and work out how long a row of 20 will be.",
           "check": "side_stage", "quest": "twenty_bricks", "is": ["predicted", "laid", "worst", "likely", "kept"]},
-        {"id": "laid", "text": "Lay the row of 20 bricks and see how long it is.",
+        {"id": "laid", "text": "In the brick town, lay the row of 20 bricks and see how long it is.",
           "check": "side_stage", "quest": "twenty_bricks", "is": ["laid", "worst", "likely", "kept"]},
-        {"id": "worst", "text": "Work out how much longer a row could get.",
+        {"id": "worst", "text": "In the brick town, work out how much longer a row could get.",
           "check": "side_stage", "quest": "twenty_bricks", "is": ["worst", "likely", "kept"]},
-        {"id": "likely", "text": "Lay more rows and find out how far off most of them are.",
+        {"id": "likely", "text": "In the brick town, lay more rows and find out how far off most of them are.",
           "check": "side_stage", "quest": "twenty_bricks", "is": ["likely", "kept"]},
         {"id": "kept", "text": "Tell Lintel how much space to leave for each row.",
           "check": "side_stage", "quest": "twenty_bricks", "is": ["kept"]}
@@ -3033,15 +3038,15 @@
       "steps": [
         {"id": "asked", "text": "Ask Dado about the picture wall in the brick town.",
           "check": "side_stage", "quest": "dados_picture_wall", "is": ["asked", "trying", "count", "more", "why", "choice", "kept"]},
-        {"id": "trying", "text": "Measure five bricks and work out their average length.",
+        {"id": "trying", "text": "At the picture wall, measure five bricks and work out their average length.",
           "check": "side_stage", "quest": "dados_picture_wall", "is": ["trying", "count", "more", "why", "choice", "kept"]},
         {"id": "count", "text": "Try ten bricks in the picture wall.",
           "check": "side_stage", "quest": "dados_picture_wall", "is": ["count", "more", "why", "choice", "kept"]},
-        {"id": "more", "text": "Work out how many bricks it will take to fill the wall.",
+        {"id": "more", "text": "At the picture wall, work out how many bricks it will take to fill it.",
           "check": "side_stage", "quest": "dados_picture_wall", "is": ["more", "why", "choice", "kept"]},
-        {"id": "why", "text": "Fill the rest of the openings.",
+        {"id": "why", "text": "Fill the rest of the openings in the picture wall.",
           "check": "side_stage", "quest": "dados_picture_wall", "is": ["why", "choice", "kept"]},
-        {"id": "choice", "text": "Find out why more bricks from the old press fit.",
+        {"id": "choice", "text": "At the picture wall, find out why more bricks from the old press fit.",
           "check": "side_stage", "quest": "dados_picture_wall", "is": ["choice", "kept"]},
         {"id": "kept", "text": "Tell Dado what to do for the next picture wall.",
           "check": "side_stage", "quest": "dados_picture_wall", "is": ["kept"]}
@@ -3110,7 +3115,7 @@
           "check": "side_stage", "quest": "stand_up", "is": ["rope", "rule", "dream", "told", "done"]},
         {"id": "rule", "text": "Change the rope at the winch until one swing of the test bag takes 4.0 s.",
           "check": "side_stage", "quest": "stand_up", "is": ["rule", "dream", "told", "done"]},
-        {"id": "dream", "text": "Tell Zaza how much of the rope half the time needs.",
+        {"id": "dream", "text": "Tell Zaza how to shorten any rope to halve the swing time.",
           "check": "side_stage", "quest": "stand_up", "is": ["dream", "told", "done"]},
         {"id": "told", "text": "Work out how much rope a swing of 16 s needs.",
           "check": "side_stage", "quest": "stand_up", "is": ["told", "done"]},

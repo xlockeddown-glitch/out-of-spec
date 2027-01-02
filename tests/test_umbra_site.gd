@@ -241,7 +241,8 @@ func _laid(world_seed: int, rolls: Array = []) -> Array[Array]:
 	land.add_child(outer)
 	outer.build(world_seed)
 	for i: int in outer.pieces.size():
-		out.append(["outer", outer.pieces[i]["at"], outer.pieces[i]["radius"], not outer._hidden.has(i), outer.pieces[i].cells.any(_reserved)])
+		out.append(["outer", outer.pieces[i]["at"], outer.pieces[i]["radius"], not outer._hidden.has(i),
+			outer.pieces[i].cells.any(_reserved) or outer.on_trail(outer.pieces[i])])
 	var edges := FarmEdges.new()
 	edges.name = "FarmEdges"
 	land.add_child(edges)

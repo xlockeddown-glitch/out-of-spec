@@ -181,7 +181,7 @@
 		"round_lux": 10,
 		"axis_step_lux": 10000,
 		"layout": {
-			"layer": 90, "shade": "#140d14ad", "panel": "#243337", "border": 3, "radius": 12, "margin": 16,
+			"layer": 90, "shade": "#140d14ad", "margin": 11,
 			"width": 1470, "ride_width": 760, "inset": 24, "gap": 8, "column_gap": 6, "viewer_gap": 6, "card_gap": 32,
 			"text": 22, "title": 32, "reading": 56, "reading_height": 90, "status_height": 32,
 			"answer_height": 52, "close_width": 170, "button_height": 46, "rack_width": 430,

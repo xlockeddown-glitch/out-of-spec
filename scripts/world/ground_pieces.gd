@@ -12,6 +12,8 @@ const CLOD_GAPS: int = 42
 ## How far off the sand they lie, by the drawn path's own field.
 const CLOD_NEAR_M: float = 0.10
 const CLOD_FAR_M: float = 0.62
+## One stone tried for each such length of a country trail.
+const LANE_STEP_M: float = 1.5
 ## The lawn: one place tried per such square, and how much of the ground round it may be lawn.
 const TUFT_STEP_M: float = 1.15
 const TUFT_LEAST: float = 0.12
@@ -114,7 +116,7 @@ static func layout_clods(world_seed: int, taken: Dictionary[Vector2i, bool]) -> 
 				var way: Vector2 = (b - a).normalized()
 				var at: Vector2 = a.lerp(b, t) + way * (_dice(world_seed, index, side, 3) - 0.5) + way.orthogonal() * side * off
 				var inset: float = DrawnPaths.inset_at(at)
-				if inset > -CLOD_NEAR_M or inset < -CLOD_FAR_M:
+				if inset > -CLOD_NEAR_M or inset < -CLOD_FAR_M or DrawnPaths.FootPaths.trail_inset(at) > -CLOD_NEAR_M:
 					continue
 				var cells: Array[Vector2i] = _free(at, 0.3, taken)
 				if not cells.is_empty():
@@ -142,6 +144,35 @@ static func trail_stones(world_seed: int, taken: Dictionary[Vector2i, bool]) -> 
 				var cells: Array[Vector2i] = _free(at, 0.33, taken)
 				if not cells.is_empty():
 					out.append({"at": at, "turn": TAU * _dice(world_seed, index, side, 8), "scale": 0.7, "cells": cells})
+	out.append_array(lane_stones(world_seed, taken))
+	return out
+
+
+## Stones kicked to the sides of the country trails of slice 1254, with dice of their own. None on a faint one.
+static func lane_stones(world_seed: int, taken: Dictionary[Vector2i, bool]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var index: int = 0
+	for id: String in DrawnPaths.FootPaths.trails():
+		if DrawnPaths.FootPaths.is_faint(id):
+			continue
+		var line: Array = DrawnPaths.FootPaths.trails()[id]
+		for i: int in line.size() - 1:
+			var a: Vector2 = line[i]
+			var b: Vector2 = line[i + 1]
+			var way: Vector2 = a.direction_to(b)
+			for step: int in roundi(a.distance_to(b) / LANE_STEP_M):
+				index += 1
+				if _dice(world_seed, index, 0, 31) < 0.3:
+					continue
+				var side: int = 1 if _dice(world_seed, index, 0, 32) < 0.5 else -1
+				var off: float = DrawnPaths.FootPaths.LANE_HALF_M + lerpf(0.22, 0.6, _dice(world_seed, index, 0, 33))
+				var at: Vector2 = a + way * (step + _dice(world_seed, index, 0, 34)) * LANE_STEP_M + way.orthogonal() * side * off
+				if DrawnPaths.on_drawn_path(at, 0.33) or DrawnPaths.FootPaths.trail_inset(at) > -0.2:
+					continue
+				var cells: Array[Vector2i] = _free(at, 0.33, taken)
+				if not cells.is_empty():
+					out.append({"at": at, "turn": TAU * _dice(world_seed, index, side, 35),
+						"scale": lerpf(0.55, 1.15, _dice(world_seed, index, side, 36)), "cells": cells})
 	return out
 
 
@@ -170,7 +201,7 @@ static func layout_tufts(world_seed: int, taken: Dictionary[Vector2i, bool]) -> 
 				continue
 			var at: Vector2 = Vector2(i, j) * TUFT_STEP_M + (Vector2(_dice(world_seed, i, j, 12), _dice(world_seed, i, j, 13)) - Vector2.ONE * 0.5) * TUFT_STEP_M
 			var lawn: float = lawn_at(at, seen)
-			if lawn < TUFT_LEAST or lawn > TUFT_MOST or DrawnPaths.on_drawn_path(at, 0.45):
+			if lawn < TUFT_LEAST or lawn > TUFT_MOST or DrawnPaths.on_drawn_path(at, 0.45) or DrawnPaths.FootPaths.trail_inset(at) > -0.35:
 				continue
 			var cells: Array[Vector2i] = _free(at, 0.25, taken)
 			if not cells.is_empty():

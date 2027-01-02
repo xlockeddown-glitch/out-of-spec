@@ -5,6 +5,30 @@ extends CanvasLayer
 ## Add cost: true when a wrong answer on this page takes an hour, so the title says so.
 ## extra: {caption: Callable(page)} for buttons that send nothing. picture: a texture path.
 
+## The sticker beside the title: what the card is about, and its color in NotebookSticker.COLOURS.
+const STICKERS: Dictionary[String, Array] = {
+	"twelve_hundred_tall": [&"map", 2], "the_goat_ate_the_small_print": [&"paper", 1], "nine_out_of_ten": [&"cup", 5],
+	"the_hill_breathes": [&"leaf", 1], "geralds_thirty": [&"leaf", 1], "eight_months_late": [&"letter", 0],
+	"seven_watches": [&"clock", 3], "a_small_cloud": [&"drop", 2], "the_tray_that_stood_still": [&"wheel", 3],
+	"soup_for_a_spider": [&"spider", 4], "the_well_that_wandered": [&"map", 5], "the_honest_dipstick": [&"fuel", 3],
+	"colder_said_the_robot": [&"thermometer", 2], "nana_says_its_in_tune": [&"bell", 3], "soup_for_two": [&"pot", 0],
+	"the_wrong_green_stone": [&"lens", 1], "pims_big_tunnel": [&"map", 3], "the_frostline_clock": [&"clock", 2],
+	"a_hands_width": [&"hand", 0], "thousand_year_glow": [&"lamp", 5], "weighing_asterisk": [&"balance", 4],
+	"gerald_underground": [&"person", 1], "sorry_bolt": [&"wrench", 2], "which_winter": [&"log", 2],
+	"warm_for_six_hours": [&"thermometer", 0], "how_thick_is_the_ice": [&"echo", 5], "twenty_bricks": [&"block", 0],
+	"dados_picture_wall": [&"frame", 4], "six_minutes_for_the_mail": [&"letter", 2], "wendells_ruler": [&"block", 3],
+	"bird_in_the_wall": [&"dial", 1], "mind_the_net": [&"star", 4], "ten_swings": [&"star", 2], "stand_up": [&"star", 0],
+	"gus_learns_to_wait": [&"clock", 4], "fifteen_swings": [&"star", 5], "thank_you_bed_114": [&"bell", 2],
+	"opening_night": [&"star", 3], "how_many_beetles": [&"paw", 1], "nearest_the_peg": [&"weight", 3],
+	"posy_waved_at_a_cloud": [&"lens", 2], "room_for_everyone": [&"heart", 4], "the_flapping_umbrellas": [&"drop", 0],
+	"four_times_the_boot_washer": [&"drop", 5], "how_fast_is_the_river": [&"drop", 2], "eleven_hooks": [&"tag", 3],
+	"one_button_for_everything": [&"panel", 1], "a_lamp_for_one_pea": [&"lamp", 3],
+	"nana_was_not_speeding": [&"truck", 0], "the_tank_that_wasnt_leaking": [&"drop", 2], "the_soup_is_never_hot": [&"pot", 3],
+	"green_hats": [&"lamp", 1],
+}
+## The keys of a card that are not its main one, in turn.
+const KEY_FACES: Array[Color] = [PaperTheme.BLUE, PaperTheme.PEACH, PaperTheme.LILAC, PaperTheme.MINT, PaperTheme.HONEY]
+
 var _paper: Dictionary = {}
 var quest: String
 var describe: Callable
@@ -72,13 +96,13 @@ class Pictures extends Control:
 			var radius: float = minf(36.0, spacing * 0.44)
 			for j: int in turns.size():
 				var center := Vector2(width * i + spacing * (j + 0.5), 39)
-				draw_circle(center, radius, ScopeTheme.AMBER, true, -1, true)
-				draw_circle(center, radius - 3, ScopeTheme.ENAMEL_TOP, true, -1, true)
+				draw_circle(center, radius, PaperTheme.RUST_INK, true, -1, true)
+				draw_circle(center, radius - 3, Color.WHITE, true, -1, true)
 				for spoke: int in TrayQuest.SPOKES:
 					var angle: float = TAU * (turns[j] + float(spoke) / TrayQuest.SPOKES)
 					draw_line(center, center + Vector2.from_angle(angle) * (radius - 5), MaybeYardProps.TEAL, 5, true)
-				draw_circle(center, 6, ScopeTheme.TERRA, true, -1, true)
-			draw_string(get_theme_default_font(), Vector2(i * width, 101), views[i].caption, HORIZONTAL_ALIGNMENT_CENTER, width, 20, ScopeTheme.INK)
+				draw_circle(center, 6, PaperTheme.RUST_INK, true, -1, true)
+			draw_string(get_theme_default_font(), Vector2(i * width, 101), views[i].caption, HORIZONTAL_ALIGNMENT_CENTER, width, 20, PaperTheme.INK)
 
 ## The picture follows the same reading as the buttons.
 class LotGauge extends Control:
@@ -114,22 +138,22 @@ class LotGauge extends Control:
 		if reading.has("target"):
 			# One tick per lumen. Brackets mark the full allowed range.
 			var half: int = reading.band * 14
-			draw_line(mid - Vector2(140, 0), mid + Vector2(140, 0), ScopeTheme.INK, 3)
-			draw_rect(Rect2(mid - Vector2(half, 14), Vector2(half * 2, 28)), ScopeTheme.TEAL, false, 3)
+			draw_line(mid - Vector2(140, 0), mid + Vector2(140, 0), PaperTheme.INK, 3)
+			draw_rect(Rect2(mid - Vector2(half, 14), Vector2(half * 2, 28)), PaperTheme.TEAL_INK, false, 3)
 			for i: int in range(-10, 11):
 				var tick := mid + Vector2(i * 14, 0)
-				draw_line(tick, tick + Vector2.UP * (26 if i == 0 else 7), ScopeTheme.INK, 3)
-			draw_string(get_theme_default_font(), mid + Vector2(-60, 39), "%d lm" % reading.target, HORIZONTAL_ALIGNMENT_CENTER, 120, 18, ScopeTheme.INK)
+				draw_line(tick, tick + Vector2.UP * (26 if i == 0 else 7), PaperTheme.INK, 3)
+			draw_string(get_theme_default_font(), mid + Vector2(-60, 39), "%d lm" % reading.target, HORIZONTAL_ALIGNMENT_CENTER, 120, 18, PaperTheme.INK)
 			return
-		draw_line(mid + Vector2(-98, 38), mid + Vector2(98, 38), ScopeTheme.INK_MUTED, 2)
+		draw_line(mid + Vector2(-98, 38), mid + Vector2(98, 38), PaperTheme.MUTED, 2)
 		draw_set_transform(mid, -lean * 0.016)
 		for x: int in [-52, 52]:
-			draw_line(Vector2(x, 38), Vector2(x, -16), ScopeTheme.TERRA, 9)
-		draw_rect(Rect2(-70, -24, 140, 24), ScopeTheme.AMBER)
-		draw_rect(Rect2(-54, -21, 108, 18), ScopeTheme.GLASS_DEEP)
+			draw_line(Vector2(x, 38), Vector2(x, -16), PaperTheme.RUST_INK, 9)
+		draw_rect(Rect2(-70, -24, 140, 24), PaperTheme.HONEY.darkened(0.2))
+		draw_rect(Rect2(-54, -21, 108, 18), Color.WHITE)
 		for x: int in [-11, 11]:
-			draw_line(Vector2(x, -21), Vector2(x, -3), ScopeTheme.INK, 2)
-		draw_circle(Vector2(lean * 3.5, -12), 7, ScopeTheme.TEAL)
+			draw_line(Vector2(x, -21), Vector2(x, -3), PaperTheme.INK, 2)
+		draw_circle(Vector2(lean * 3.5, -12), 7, PaperTheme.TEAL_INK)
 
 var _gauge: LotGauge
 var _pictures: Pictures
@@ -194,19 +218,20 @@ func _ready() -> void:
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
 	if not _paper.is_empty():
-		_shell = FieldPanel.build_scope(host, _paper.title, 620.0)
+		_shell = _paper_shell(host, _paper.title, 620.0, 56.0)
 		_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_shell.note.text = _paper.get("note", "")
 		_shell.body.add_child(_scroll)
 		_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_scroll.custom_minimum_size.y = 172.0
 		var paper := PanelContainer.new()
-		paper.theme_type_variation = ScopeTheme.PHONE_CARD
+		paper.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(_shell.sticker.color()))
 		paper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		paper.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_scroll.add_child(paper)
-		paper.add_child(ScopeTheme.label(_paper.text, ScopeTheme.CARD_INK, 24))
+		paper.add_child(ScopeTheme.label(_paper.text, PaperTheme.INK, 24))
 		_close = _shell.close_key("Close", queue_free)
+		_close.custom_minimum_size.y = 50.0
 		_stops.append(_close)
 		_close.grab_focus()
 		_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
@@ -216,7 +241,7 @@ func _ready() -> void:
 		GameSettings.bus().phone_changed.connect(_fit)
 		_fit()
 		return
-	_shell = FieldPanel.build_scope(host, "", 960.0)
+	_shell = _paper_shell(host, "", 960.0, 46.0)
 	_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -241,6 +266,9 @@ func _ready() -> void:
 		if &"page" in _drawn:
 			_drawn.page = self
 		column.add_child(_drawn)
+	if _wide:
+		for section: Node in column.get_children():
+			ground(section as Control, _shell.sticker.color())
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
@@ -249,7 +277,6 @@ func _ready() -> void:
 		_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_shell.title.add_theme_font_size_override(&"font_size", 32)
 	get_viewport().size_changed.connect(_fit)
 	GameSettings.bus().phone_changed.connect(_fit)
 	GameState.side_changed.connect(_refresh)
@@ -308,7 +335,8 @@ func _fit() -> void:
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
-		_scroll.custom_minimum_size.y = minf(310, host.size.y - 226)
+		_scroll.custom_minimum_size.y = minf(310, host.size.y - 220)
+		_fit_title()
 		# On a short screen the keys start at the top, so long words beside them never push them out of view.
 		_actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER if _scroll.custom_minimum_size.y >= 310 else Control.SIZE_SHRINK_BEGIN
 		return
@@ -350,20 +378,84 @@ func _new_day() -> void:
 		_day = GameClock.get_day_index()
 		_refresh()
 
+## The cream sheet with the card's own sticker, `width` of it, beside the title.
+func _paper_shell(host: Control, words: String, width: float, sticker: float) -> FieldPanel:
+	var look: Array = STICKERS.get(quest, [&"house" if Structures.Lots.ROWS.has(quest) else &"paper", absi(quest.hash()) % NotebookSticker.COLOURS.size()])
+	var made: FieldPanel = FieldPanel.build(host, words, width, true, look[0], NotebookSticker.COLOURS[look[1]])
+	if quest == GeraldQuest.ID:
+		made.sticker.letter("G")
+	if _paper.has("title") and not _paper.has("note"):  # Somebody speaks: the first letter of the name.
+		made.sticker.show_as(&"person", NotebookSticker.COLOURS[posmod(words.hash(), NotebookSticker.COLOURS.size())])
+		made.sticker.letter(words)
+	made.sticker.custom_minimum_size = Vector2.ONE * sticker
+	made.sticker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	made.sticker.greet()
+	return made
+
+## A pastel sheet behind a drawing. It is no child that a card counts, and it takes no room of its own.
+static func ground(on: Control, color: Color) -> void:
+	if on == null or on is Container:
+		return
+	var sheet := Panel.new()
+	sheet.show_behind_parent = true
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(color))
+	on.add_child(sheet, false, Node.INTERNAL_MODE_FRONT)
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, -6)
+	sheet.offset_right = 1  # A gap to the tag beside it.
+
+## The title of a wide card keeps to one line: a second one would push the card off a phone.
+func _fit_title() -> void:
+	var font: Font = _shell.title.get_theme_font(&"font")
+	var room: float = _shell.panel.custom_minimum_size.x - 150.0  # Its edges, the sticker and the gap.
+	var size: int = 36
+	while size > 22 and font.get_string_size(_shell.title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+		size -= 1
+	_shell.title.add_theme_font_size_override(&"font_size", size)
+
+## A reading stands on a colored tag, and a reason on a honey one.
+func _paint_lines(first_reading: int, why: String) -> void:
+	for i: int in _lines.get_child_count():
+		var label := _lines.get_child(i) as Label
+		var face: Color = Color.TRANSPARENT
+		if first_reading <= 2 and _lines.get_child_count() == first_reading and why == "":
+			face = _shell.sticker.color()  # Only a few words: they stand on a sheet of the card's own color.
+		elif i >= first_reading:
+			face = KEY_FACES[(i - first_reading) % KEY_FACES.size()]
+		elif why != "" and label.text == why:
+			face = PaperTheme.HONEY
+		if face == Color.TRANSPARENT:
+			label.remove_theme_stylebox_override(&"normal")
+		else:
+			# A bar down its left and no edge round it: with an edge it looked like a key.
+			var tag: StyleBoxFlat = PaperTheme.tag_box(face.lerp(Color.WHITE, 0.35))
+			tag.set_border_width_all(0)
+			tag.border_width_left = 6
+			tag.border_color = face.darkened(0.3)
+			tag.set_corner_radius_all(4)
+			if _wide:  # Here every line has to stay in view on a phone, so the tag takes no room from the words.
+				tag.set_content_margin_all(0)
+				tag.set_expand_margin_all(1)
+				tag.expand_margin_left = 12
+				tag.expand_margin_right = 6
+			label.add_theme_stylebox_override(&"normal", tag)
+
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	var card: Dictionary = describe.call(row.duplicate())
 	if quest == FlagRopeQuest.ID and card.has("extra"):  # Nana's longer introduction at the ship.
 		_lines.size_flags_stretch_ratio = 1.2
 	_shell.title.text = SideCase.titled(card.title, card)
+	if _wide:
+		_fit_title()
 	var lines: Array = []
 	for line: String in card.get("lines", []):
 		lines.append(PlayerText.glue(_spoken(line, card)))
 	for reading: Dictionary in card.get("readings", []):
 		lines.append(PlayerText.glue(SideCase.words("reading").format(reading)))
 	_said = lines
-	FieldPanel.set_lines(_lines, lines, PlayerText.glue(card.get("explanation", "")), 18 if _wide else 22,
-		ScopeTheme.INK, ScopeTheme.AMBER)
+	FieldPanel.set_lines(_lines, lines, PlayerText.glue(card.get("explanation", "")), 18 if _wide else 22)
+	_paint_lines(lines.size() - card.get("readings", []).size(), PlayerText.glue(card.get("explanation", "")))
 	if card.has("gauge"):
 		if not _gauge:
 			_gauge = LotGauge.new()
@@ -471,7 +563,7 @@ func _refresh() -> void:
 		_number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		entry.add_child(_number)
 		_stops.append(_number)
-		var unit := ScopeTheme.label(PlayerText.glue(card.unit), ScopeTheme.TEAL, 24)
+		var unit := ScopeTheme.label(PlayerText.glue(card.unit), PaperTheme.TEAL_INK, 24)
 		unit.autowrap_mode = TextServer.AUTOWRAP_OFF  # A label that wraps asks for no width in a row.
 		entry.add_child(unit)
 		var pad: Container = GridContainer.new() if _wide else HFlowContainer.new()
@@ -485,6 +577,7 @@ func _refresh() -> void:
 			_button(pad, digit, func() -> void: _number.text += digit)
 		_button(entry if _wide else pad, SideCase.words("clear"), _number.clear)
 		_button(entry if _wide else _actions, SideCase.words("answer"), _answer)
+		FieldPanel.set_primary(_stops.back() as Button)
 	elif action in [&"side_step", &"side_read", &"side_answer", &"side_choose"]:
 		var side_by_side: Control = _actions
 		if not bench.is_empty() or card.has("columns"):  # The picture takes the room of two rows of buttons. Four short ones stand under what they name.
@@ -498,19 +591,26 @@ func _refresh() -> void:
 				_stops.back().grab_focus()
 			else:
 				_button(side_by_side, choices[arg], _send.bind(action, arg))
+				if choices.size() == 1:
+					FieldPanel.set_primary(_stops.back() as Button)
+				else:
+					PaperTheme.tint(_stops.back() as Button, KEY_FACES[choices.keys().find(arg) % KEY_FACES.size()])
 				_stops.back().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for caption: String in extra:
 		_button(_actions, caption, _press_extra.bind(extra[caption]))
+		PaperTheme.tint(_stops.back() as Button, PaperTheme.LILAC)
 	if _wide:
 		for stop: Control in _stops:
 			stop.custom_minimum_size = stop.custom_minimum_size.max(Vector2(62, 62))
 			stop.add_theme_font_size_override(&"font_size", 19)
 			if stop is Button and (stop.get_parent() == _actions or stop.get_parent() is HandWork):
 				stop.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		for stop: Control in _stops:
+			stop.custom_minimum_size.y = maxf(stop.custom_minimum_size.y, 50.0)
 	if _wide or Structures.Lots.ROWS.has(quest):
 		# A transparent center still lets a shadow tint the words underneath.
-		var ring := ScopeTheme.focus_box()
-		ring.shadow_size = 0
+		var ring := PaperTheme.ring()
 		for stop: Control in _stops:
 			stop.add_theme_stylebox_override("focus", ring)
 	if same_page:

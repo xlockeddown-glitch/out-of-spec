@@ -89,6 +89,7 @@ func _build_groups() -> void:
 			var animal_node := Node3D.new()
 			animal_node.name = "%s_%d" % [group_id, i]
 			animal_node.position = Vector3(ax, ay, az)
+			animal_node.add_to_group(HeroNotice.ALIVE)
 			animal_node.rotation.y = angle
 			var visual := Paws.new(group_id.trim_prefix("dome_"), model_scale, i)
 			animal_node.add_child(visual)

@@ -1,0 +1,157 @@
+{
+  "_note": "Character writing for Marit Solberg (slice 1251), one of the people met by chance underground. Age: 63. What she says about each place is in data/chance_talks.json.",
+  "id": "marit",
+  "name": "Marit Solberg",
+  "role": "Retired ferry captain",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "She has a stool, a rod and all day.",
+      "price_scale": 1.0,
+      "lines": [
+        "I got up at four every morning for thirty years. Now I get up at four and go fishing.",
+        "I knitted this sweater on the ferry. One sleeve is longer, because we had rough weather that week.",
+        "My son calls on Sundays and asks what I've caught. I usually talk about the weather.",
+        "You can talk to me as loudly as you like. I don't think the fish are listening."
+      ],
+      "friend_lines": [
+        "Sit down with me for a while. I brought the good thermos.",
+        "I told my son about you. He's glad I have somebody to talk to besides the fish."
+      ]
+    },
+    "pleased": {
+      "label": "Pleased",
+      "icon": "*",
+      "reason": "Somebody brought her a present.",
+      "price_scale": 1.0,
+      "lines": [
+        "I had a bite this morning! It got away, but it was definitely a bite.",
+        "I've had a good day. My feet are dry, and I've still got half my sandwich."
+      ],
+      "friend_lines": [
+        "There you are! I've been saving you a cookie, and it's been hard work.",
+        "You're good company. You'd have been welcome up on my bridge."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "pleased",
+      "chance": 12,
+      "strength": 20,
+      "reason": "She had a bite."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Had a chat about fishing."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_ferry",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about the ferry."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Kept a promise."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "pleased",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody brought her a present."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Something for the tackle box."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "It was kindly meant."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "Have you caught anything?",
+      "replies": {
+        "steady": "Not today. I caught a boot last week, and it was my own."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_ferry",
+      "text": "What was the ferry like?",
+      "replies": {
+        "steady": "Slow, noisy and always full. We crossed the same bit of water six times a day, and I never got tired of it."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_move",
+      "text": "Why did you move to Mars?",
+      "replies": {
+        "steady": "My son lives here. He told me there wasn't any water on Mars, and I've been proving him wrong ever since."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "biscuit_reed"
+    ],
+    "disliked": [
+      "lensberry"
+    ],
+    "dishes": {
+      "liked": {
+        "fish_chowder": "Chowder! We used to have this on the ferry every Friday. Thank you, you've made my day.",
+        "reed_porridge": "Is it still warm? Oh, it is. I'm going to sit right down and eat it."
+      },
+      "neutral": "Thank you! I'll have it when I stop for lunch.",
+      "disliked": {
+        "lensberry_mush": "That's kind of you. Lensberries make my tongue itch, but I'll find somebody who wants it."
+      }
+    },
+    "replies": {
+      "liked": "Biscuit reed! I grind it up and bake with it. I'll bring you some if it turns out well.",
+      "neutral": "Thank you, dear. I'll put it in the tackle box, where I won't lose it.",
+      "disliked": "Thank you. I can't eat lensberries, they make my tongue itch, but they do look pretty."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I still think about what you gave me. It was so kind of you.",
+    "gift_disliked": "I gave those berries to my neighbor. She made jam, and she says thank you.",
+    "quest_done": "You did what you promised. I'd have had you on my crew.",
+    "quest_declined": "That's quite all right. I'm in no hurry.",
+    "quest_ignored": "I waited a bit, and then the fish started biting. It doesn't matter at all."
+  },
+  "quests": []
+}

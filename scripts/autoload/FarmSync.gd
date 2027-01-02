@@ -734,7 +734,9 @@ static func _show_news(farm: Node, before: Dictionary, levels: Dictionary) -> vo
 		var was: Array = levels.get(owned, [0, 1])
 		if now[owned][0] != was[0]:
 			farm.skill_xp_changed.emit(owned[0], owned[1])
-		if now[owned][1] > was[1]:
+		# A friend seen for the first time has their levels already: that is not news. The host was
+		# there from the start, so without XP until now they were at level 1.
+		if now[owned][1] > was[1] and (owned in levels or owned[0] in ["", farm.local_player_id, farm.HOST_PLAYER_ID]):
 			farm.announce_skill_level(owned[0], owned[1], was[1], now[owned][1])
 
 

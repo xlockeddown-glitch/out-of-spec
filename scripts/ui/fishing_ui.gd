@@ -110,7 +110,7 @@ static func open_bag(parent: Node) -> FishingUI:
 func _ready() -> void:
 	_leaning = Pads.left_stick().length() > 0.3
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_force_pass_scroll_events = false
@@ -154,7 +154,7 @@ func _ready() -> void:
 		_build_bar(column)
 	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 22)
 	_close.pressed.connect(close)
-	var ring: StyleBoxFlat = ScopeTheme.focus_box()
+	var ring: StyleBoxFlat = PaperTheme.ring()
 	ring.draw_center = false
 	ring.shadow_size = 0
 	if _spot != "":
@@ -327,7 +327,7 @@ func _add_fish(row: Dictionary, credits_now: int, order: String, others: bool) -
 		line.add_child(rest_button)
 		_sellers[species_id] = rest_button
 	var sell: Button = ScopeTheme.button("SELL  %s CR" % SP811.integer(credits_now), 18)
-	var ring := ScopeTheme.focus_box()
+	var ring := PaperTheme.ring()
 	ring.shadow_size = 0
 	ring.draw_center = false
 	ring.set_expand_margin_all(0)
@@ -446,7 +446,7 @@ func _build_bar(column: VBoxContainer) -> void:
 	_track.custom_minimum_size = BAR_SIZE
 	_track.draw.connect(_draw_track)
 	column.add_child(_track)
-	_stamp = ScopeTheme.label("", ScopeTheme.AMBER, 22)
+	_stamp = ScopeTheme.label("", PaperTheme.RUST_INK, 22)
 	_stamp.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stamp.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

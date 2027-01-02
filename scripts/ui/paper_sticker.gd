@@ -27,6 +27,8 @@ const INSTRUMENTS: Dictionary[String, Array] = {
 
 
 var _letter: String = ""
+var _hop: Tween
+var _photo: Texture2D
 
 
 func _init(kind: StringName, color: Color, width: float = 54.0) -> void:
@@ -35,8 +37,15 @@ func _init(kind: StringName, color: Color, width: float = 54.0) -> void:
 
 
 static func of_instrument(id: String, width: float) -> PaperSticker:
-	var look: Array = INSTRUMENTS.get(id.get_slice("@", 0), [&"dial", 2])
-	return PaperSticker.new(look[0], NotebookSticker.COLOURS[look[1]], width)
+	return PaperSticker.new(kind_of(id), color_of(id), width)
+
+
+static func kind_of(id: String) -> StringName:
+	return INSTRUMENTS.get(id.get_slice("@", 0), [&"dial", 2])[0]
+
+
+static func color_of(id: String) -> Color:
+	return NotebookSticker.COLOURS[INSTRUMENTS.get(id.get_slice("@", 0), [&"dial", 2])[1]]
 
 
 ## Who asks or writes: the first letter of the name, in the hand that wrote the notebook.
@@ -46,10 +55,51 @@ static func of_person(who: String, color: Color, width: float) -> PaperSticker:
 	return out
 
 
+## A picture file, cut round and stuck on like the drawings.
+static func of_picture(photo: Texture2D, color: Color, width: float) -> PaperSticker:
+	var out := PaperSticker.new(&"photo", color, width)
+	out._photo = photo
+	return out
+
+
+func color() -> Color:
+	return _colour
+
+
+func letter(who: String) -> void:
+	_letter = who.left(1)
+	queue_redraw()
+
+
+## A small wobble when a page opens.
+func greet() -> void:
+	if GameSettings.reduced_effects():
+		return
+	if not is_node_ready():
+		await ready
+	pivot_offset = custom_minimum_size / 2.0
+	var turn: Tween = create_tween()
+	for angle: float in [-0.22, 0.16, -0.07, 0.0]:
+		turn.tween_property(self, ^"rotation", angle, 0.1).set_trans(Tween.TRANS_SINE)
+
+
 func show_as(kind: StringName, color: Color) -> void:
 	_kind = kind
 	_colour = color
 	queue_redraw()
+
+
+## A little hop, to say that this picture is new. Still with reduced effects on.
+func hop() -> void:
+	if _hop != null:
+		_hop.kill()
+	scale = Vector2.ONE
+	if GameSettings.reduced_effects() or not is_inside_tree():
+		return
+	pivot_offset = size / 2.0
+	scale = Vector2.ONE * 0.7
+	_hop = create_tween()
+	_hop.tween_property(self, ^"scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _line(points: Array[Vector2], wide: float = 2.0, color: Color = INK) -> void:
@@ -319,3 +369,84 @@ func _draw() -> void:
 			draw_circle(Vector2(-10, 9), 3.5, INK, true, -1.0, true)
 			for reach: float in [9.0, 16.0, 23.0]:
 				draw_arc(Vector2(-10, 9), reach, -PI * 0.47, -PI * 0.03, 20, INK if reach < 20.0 else deep, 3.0, true)
+		&"photo":
+			var edge: PackedVector2Array = []
+			var cut: PackedVector2Array = []
+			for i: int in 32:
+				var way: Vector2 = Vector2.from_angle(TAU * i / 32.0)
+				edge.append(way * 20.0)
+				cut.append(Vector2(0.5, 0.5) + way * 0.44)
+			draw_colored_polygon(edge, Color.WHITE, cut, _photo)
+			draw_arc(Vector2.ZERO, 20.0, 0, TAU, 40, INK, 1.5, true)
+		&"tick":
+			_line([Vector2(-11, 1), Vector2(-3, 9), Vector2(12, -9)], 8.0)
+			_line([Vector2(-11, 1), Vector2(-3, 9), Vector2(12, -9)], 4.0, Color.WHITE)
+		&"cross":
+			for wide: float in [8.0, 4.0]:
+				for side: float in [-1.0, 1.0]:
+					_line([Vector2(-9 * side, -9), Vector2(9 * side, 9)], wide, INK if wide > 5.0 else Color.WHITE)
+		&"care":
+			_shape([Vector2(-5, -15), Vector2(5, -15), Vector2(3, 4), Vector2(-3, 4)])
+			_disc(Vector2(0, 11), 4.0)
+		&"pole":
+			_line([Vector2(-13, 14), Vector2(11, -13)], 5.0)
+			_line([Vector2(-5, 5), Vector2(11, -13)], 2.5, pale)
+			_line([Vector2(11, -13), Vector2(13, 3)], 1.5)
+			_disc(Vector2(13, 6), 4.0, ScopeTheme.CARD_ALERT)
+			_disc(Vector2(-5, 9), 4.5)
+		&"treads":
+			var belt: Array[Vector2] = []
+			for i: int in 24:
+				var way: Vector2 = Vector2.from_angle(TAU * i / 24.0)
+				belt.append(Vector2(8 * signf(way.x), 0) + way * 9.5)
+			_shape(belt)
+			_ticks(Vector2(-8, 0), 9.5, 12.5, 90, 270, 6)
+			_ticks(Vector2(8, 0), 9.5, 12.5, -90, 90, 6)
+			for x: float in [-4.0, 4.0]:
+				for side: float in [-1.0, 1.0]:
+					_line([Vector2(x, 9.5 * side), Vector2(x, 12.5 * side)], 1.5)
+			for x: float in [-8.0, 0.0, 8.0]:
+				_disc(Vector2(x, 0), 4.0, deep)
+		&"gear":
+			for i: int in 8:
+				var tooth: Vector2 = Vector2.from_angle(TAU * i / 8.0)
+				_line([tooth * 9.0, tooth * 16.0], 7.0)
+			_disc(Vector2.ZERO, 11.5)
+			_disc(Vector2.ZERO, 4.5, deep)
+		&"stone":
+			_shape([Vector2(-14, 9), Vector2(-12, -3), Vector2(-3, -11), Vector2(8, -8), Vector2(14, 3), Vector2(12, 11), Vector2(-8, 12)])
+			_line([Vector2(-3, -11), Vector2(0, -2), Vector2(14, 3)], 1.5, deep)
+			_line([Vector2(0, -2), Vector2(-5, 6)], 1.5, deep)
+		&"crystal":
+			_shape([Vector2(-13, 13), Vector2(-14, 1), Vector2(-9, -5), Vector2(-4, 2), Vector2(-4, 13)])
+			_shape([Vector2(4, 13), Vector2(5, -1), Vector2(10, -6), Vector2(14, 1), Vector2(13, 13)])
+			_shape([Vector2(-6, 14), Vector2(-7, -8), Vector2(0, -16), Vector2(7, -8), Vector2(6, 14)])
+			_line([Vector2(-7, -8), Vector2(0, -4), Vector2(7, -8)], 1.5, deep)
+			_line([Vector2(0, -4), Vector2(0, 13)], 1.5, deep)
+		# The house, the keys, the audit report and the handbook (slice 1258).
+		&"keycap":
+			_shape([Vector2(-11, -13), Vector2(11, -13), Vector2(15, 12), Vector2(-15, 12)])
+			_shape([Vector2(-8, -11), Vector2(8, -11), Vector2(10, 5), Vector2(-10, 5)])
+			_line([Vector2(-3.5, 2), Vector2(0, -8), Vector2(3.5, 2)], 2.0)
+			_line([Vector2(-2, -1.5), Vector2(2, -1.5)], 1.8)
+		&"book":
+			_shape([Vector2(0, -9), Vector2(-8, -12), Vector2(-16, -10), Vector2(-16, 10), Vector2(-8, 8), Vector2(0, 11)])
+			_shape([Vector2(0, -9), Vector2(8, -12), Vector2(16, -10), Vector2(16, 10), Vector2(8, 8), Vector2(0, 11)])
+			for y: float in [-5.0, -0.5, 4.0]:
+				_line([Vector2(-12.5, y - 1), Vector2(-4, y)], 1.5, deep)
+				_line([Vector2(4, y), Vector2(12.5, y - 1)], 1.5, deep)
+		&"scene":
+			_shape([Vector2(-15, -12), Vector2(15, -12), Vector2(15, 12), Vector2(-15, 12)])
+			_line([Vector2(-14, 9), Vector2(-5, -3), Vector2(1, 5), Vector2(6, 0), Vector2(14, 9)], 2.5)
+			_disc(Vector2(7, -6), 3.0, ScopeTheme.CARD_ALERT)
+		&"door":
+			_shape([Vector2(-10, 15), Vector2(-10, -9), Vector2(-6, -14), Vector2(6, -14), Vector2(10, -9), Vector2(10, 15)])
+			_disc(Vector2(0, -6), 4.0, pale)
+			draw_circle(Vector2(6, 4), 2.0, INK, true, -1.0, true)
+			_line([Vector2(-15, 15), Vector2(15, 15)], 2.5)
+		&"chain":
+			for x: float in [-9.0, 9.0]:
+				draw_arc(Vector2(x, 0), 6.5, 0.0, TAU, 24, INK, 6.0, true)
+				draw_arc(Vector2(x, 0), 6.5, 0.0, TAU, 24, pale, 2.5, true)
+			_line([Vector2(-7, 0), Vector2(7, 0)], 6.0)
+			_line([Vector2(-6, 0), Vector2(6, 0)], 2.5, pale)

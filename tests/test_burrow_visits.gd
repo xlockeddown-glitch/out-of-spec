@@ -667,7 +667,11 @@ func _sit_down(scene: WalkAreaScene, last: int = 6) -> BurrowEndVisit:
 func _legs(model: WalkerModel, chair: Node3D) -> Vector2:
 	var low := Vector2(INF, INF)
 	var seat := Transform3D(Basis(Vector3.UP, BurrowEndVisit.CHAIR_TURN), chair.global_position).affine_inverse()
-	for leg: MeshInstance3D in model._legs:
+	model._hero.settle()
+	var legs: Array[MeshInstance3D] = []
+	for joint: Node3D in model._hero.thighs + model._hero.shins + model._hero.feet:
+		legs.append(joint.get_child(0) as MeshInstance3D)
+	for leg: MeshInstance3D in legs:
 		for s: int in leg.mesh.get_surface_count():
 			for corner: Vector3 in leg.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
 				var at: Vector3 = seat * leg.global_transform * corner
@@ -681,6 +685,8 @@ func _legs(model: WalkerModel, chair: Node3D) -> Vector2:
 func test_the_reader_sits_and_gets_up_every_way() -> String:
 	for how: String in ["end", "cancel", "walk", "load", "leaving", "carried out", "scene gone"]:
 		var why: String = Rooms.new()._in_the_house("walkout", func(scene: WalkAreaScene, _sounds: BurrowSounds) -> String:
+			# Each main character in turn.
+			GameState.set_hero(HeroBody.ids()[how.length() % 3], HOST)
 			var body: WalkerModel = scene.walker.model
 			_stand(scene, "chairs")
 			var stood: Vector3 = scene.walker.position
@@ -693,7 +699,7 @@ func test_the_reader_sits_and_gets_up_every_way() -> String:
 				return "Not in the rust chair."
 			var low: Vector2 = _legs(body, chair)
 			if low.x < BurrowEndVisit.SEATS["chair1"] - 0.025 or absf(low.y - BurrowEndVisit.STOOLS["chair1"]) > 0.03:
-				return "Legs in the seat, or boots off the footstool: %s." % low
+				return "Legs of %s in the seat, or boots off the footstool: %s." % [GameState.hero_of(HOST), low]
 			if scene.walker.position != stood or CoopWalkers.in_area[HOST].pose != pose:
 				return "Sitting moved the walker the others see."
 			var panel: BurrowLastUi = visit.panel

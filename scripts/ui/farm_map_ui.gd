@@ -17,6 +17,9 @@ const LEGEND_TEXT: int = 18
 const FULL_SIZE_PX: float = 0.8
 const GROW_MAX: float = 1.4
 const PICK_RADIUS_PX: float = 18.0
+## On a phone, places whose signs would lie on each other share the sign of the first kind here.
+const SHARE_PX: float = 13.0
+const SHARE_ORDER: Array[String] = ["quest", "travel", "home", "people", "water", "work"]
 const NOT_HERE: String = "not here now"
 const AWAY_NOTE: String = "You are not on the farm."
 const WAY_OFF_WHY: String = "Lead me there (Show the way is off in Settings)"
@@ -113,7 +116,7 @@ static func known_entries() -> Array[Dictionary]:
 		for id: String in state:
 			for step_id: Variant in state[id].get("steps_done", []):
 				known[QuestGuide.place_of(id, str(step_id))] = true
-	for row: Dictionary in QuestLog.of(GameState, who).open:
+	for row: Dictionary in QuestLog.open_of(GameState, who):
 		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")
 		var entry: Dictionary = own[row.id] if quest.get("scope") == QuestEngine.SCOPE_PLAYER else GameState.quest_state[row.id]
 		# A day's errand points nowhere until it is taken up.
@@ -743,6 +746,27 @@ class _LegendIcon extends Control:
 		_MapCanvas.draw_marker(self, size * 0.5, _kind, 7.0, false)
 
 
+## The places with a sign of their own. On a window large enough that is every place that is there.
+## On a phone it is the picked one, then by SHARE_ORDER each that lies on none before it.
+func signed_rows(rect: Rect2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for row: Dictionary in _rows:
+		if bool(row["present"]) and row.kind != "today":
+			out.append(row)
+	if _grown <= 1.0:
+		return out
+	var turn: Callable = func(row: Dictionary) -> int: return -1 if row.id == selected_id else SHARE_ORDER.find(row.kind)
+	var kept: Array[Dictionary] = []
+	for want: int in range(-1, SHARE_ORDER.size()):
+		for row: Dictionary in out:
+			if turn.call(row) != want:
+				continue
+			var at: Vector2 = world_to_map(row["at"], rect)
+			if not kept.any(func(other: Dictionary) -> bool: return world_to_map(other["at"], rect).distance_to(at) < SHARE_PX * _grown):
+				kept.append(row)
+	return kept
+
+
 class _MapCanvas extends Control:
 	var _ui: FarmMapUI
 	var last_label_rects: Array[Rect2] = []
@@ -801,9 +825,7 @@ class _MapCanvas extends Control:
 		if tractor.is_finite():
 			_draw_tractor(FarmMapUI.world_to_map(tractor, rect), grow)
 		var picked: Dictionary = {}
-		for row: Dictionary in _ui._rows:
-			if not bool(row["present"]) or row.kind == "today":
-				continue
+		for row: Dictionary in _ui.signed_rows(rect):
 			if str(row["id"]) == _ui.selected_id:
 				picked = row
 				continue
@@ -870,12 +892,10 @@ class _MapCanvas extends Control:
 			marks.append(FarmMapUI.world_to_map(ref_at, rect))
 		var others: Array[Dictionary] = []
 		for row: Dictionary in _ui._rows:
-			if not bool(row["present"]):
-				continue
-			if row.kind == "today":
+			if row.kind == "today" and bool(row["present"]):
 				for at: Vector2 in row.places.values():
 					marks.append(FarmMapUI.world_to_map(at, rect))
-				continue
+		for row: Dictionary in _ui.signed_rows(rect):
 			marks.append(FarmMapUI.world_to_map(row["at"], rect))
 			var item: Dictionary = {"text": str(row.get("mark", row.name)), "at": row["at"], "picked": str(row["id"]) == _ui.selected_id}
 			if item["picked"]:

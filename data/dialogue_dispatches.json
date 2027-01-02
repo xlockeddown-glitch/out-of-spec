@@ -229,7 +229,7 @@
         "the_gate_key_done": "That's two fissures, so here's the key. It opens the gate on the plateau road. The roof in there is old, so take some shoring with you.",
         "to_the_click_reference": "I checked them all, and every one is right on the click. You can keep the wrench, Doc.",
         "greenhouse_four_offer": "You've outgrown that closet, Doc. Six hundred credits and four ore gets you a bigger lab. Move in and fit out a new space. You do the paperwork.",
-        "greenhouse_four_done": "You've got a bigger lab and the same bad coffee. Go on, put a bench in the new space. The next refit's on me.",
+        "greenhouse_four_done": "You've got a bigger lab, Doc, and the same bad coffee. Next time you need to clear a space, I'll cover it.",
         "brams_ore_run_offer": "That ore won't walk to the rover by itself, Doc. Mine five fissures by hand and I'll take ten percent off the next standard I sell you.",
         "brams_ore_run_done": "That's five fissures, and you only complained twice. You get ten percent off your next standard, and the farm gets to keep the ore.",
         "old_props_offer": "Those old timbers worry me, Doc. Buy props at the hub crate, shore two rockfalls, then repair the lift at depth 3. I'll pay Dana Pike for a day in your lab.",
@@ -266,6 +266,7 @@
         "read_the_probe_planted": "That is what the probe says. I would still like to know whether it is right.",
         "first_calibration_offer": "Calibrate any instrument at the bench in the dome. The hygrometer is overdue.",
         "first_calibration_done": "That is one calibration on file. Plant your first seed, and I will send you a job called The Thirsty Probe one morning after that.",
+        "first_calibration_planted": "That is one calibration on file. You have planted already, so I will send you the next job in the morning. It is called The Thirsty Probe.",
         "thirsty_probe_reference": "I checked your zero against my own scale, twice, and I could not find anything wrong with it. I did look.",
         "daily_reeds_offer": "Could you bring me three Biscuit Reeds? They need to be in spec.",
         "daily_reeds_done": "All three reeds are in spec. I weighed them anyway.",
@@ -393,8 +394,8 @@
     "chet": {
       "name": "Chet",
       "quests": {
-        "certified_in_three_fonts_offer": "Chet here, from Chet's Calibration. I've got a customer's gauge that won't read right, however hard I eyeball it. Look under your airlock. Tell nobody.",
-        "certified_in_three_fonts_again": "The envelope is back under your airlock. The gauge still reads wrong, and I am still not asking anyone else.",
+        "certified_in_three_fonts_offer": "Chet here, from Chet's Calibration. I can't get a customer's gauge to read right. I've sent it to your calibration bench. Tell nobody.",
+        "certified_in_three_fonts_again": "I've sent the gauge back to your bench. It still reads wrong, and I'm still not asking anyone else.",
         "certified_in_three_fonts_clean": "It reads right, on the day, and the paperwork goes all the way up. I did not know it could do that. The whole envelope is yours, and I owe you one. Tell nobody.",
         "certified_in_three_fonts_sour": "Well, it is back, but late or with no paperwork I can show. I had to eyeball an excuse for the customer. Half the envelope is yours. We are square."
       }
@@ -445,8 +446,8 @@
     "aud1t": {
       "name": "AUD-1T",
       "quests": {
-        "aud1t_gauge_offer": "*chime* This unit has fined you for years with a tire gauge that was never calibrated. Please calibrate it. There is an envelope under your airlock.",
-        "aud1t_gauge_again": "*chime* The envelope is under your airlock again. The tire gauge still needs its calibration, and this unit is still waiting.",
+        "aud1t_gauge_offer": "Chime. This unit has issued fines using a tire gauge that was never calibrated. Please select it at your calibration bench.",
+        "aud1t_gauge_again": "Chime. The tire gauge is back on your calibration bench. This unit is still waiting for the result.",
         "aud1t_gauge_done": "*chime* Thank you for the calibration. This unit's gauge now reads true, so from now on its fines will be correct. Please remain compliant."
       }
     },
@@ -527,10 +528,10 @@
         "masa_public_lease_done": "Your orientation is filed, and we need nothing more from you for it. - Desk 4, MASA",
         "masa_as_found_offer": "If the probe is off, crops grow dry or waterlogged and sell for less. Calibrate the soil probe at the bench. Freeze the as-found reading first. - Desk 4, MASA",
         "masa_as_found_done": "As-found reading on file. That is the whole job. - Desk 4, MASA",
-        "masa_sticky_catch_offer": "Your hygrometer came expired. We'll call when the Sentinel is out in the tunnels. - Desk 4, MASA",
+        "masa_sticky_catch_offer": "Your hygrometer is overdue for calibration. You need it to catch the Cobalt Sentinel, a tarantula. It is out in the tunnels some mornings. - Desk 4, MASA",
         "masa_sticky_catch_done": "BNH regrets that the expired sticker is 'within the spirit of the lease'. - Desk 4, MASA",
         "masa_sticky_catch_out": "Our tunnel logger counted eight quiet feet: your Cobalt Sentinel is out today. Lamp off, quiet feet. Miss it, and it comes out another day. - Desk 4, MASA",
-        "masa_pulling_to_starboard_offer": "Rover pulling? The Steering Encoder drifts with distance. ZERO STEERING on your phone is a quick fix. For a real one, use the rotary table. - Desk 4, MASA",
+        "masa_pulling_to_starboard_offer": "Does your rover pull to one side? Its steering drifts as you drive. ZERO STEERING on your phone helps for a while. Calibrating it lasts longer. - Desk 4, MASA",
         "masa_pulling_to_starboard_done": "Your steering is calibrated. Zeroing it from your phone helps, but it never counts as a calibration. - Desk 4, MASA",
         "masa_silk_in_the_uplink_offer": "Our data goes out through BNH's relay dish, and that dish runs on tarantula silk. Collect a spool from your tarantula and seat it at the dish. - Desk 4, MASA",
         "masa_silk_in_the_uplink_done": "The uplink is clean and our data is getting through. Please thank your tarantula. - Desk 4, MASA",
@@ -716,7 +717,7 @@
     "stamped_job": "Certificate marked %s.",
     "ui_title": "THE LONG RECAL",
     "ui_button": "LONG RECAL",
-    "ui_offer": "Every instrument is only as good as the one it was checked against. Start at the top and work down.",
+    "ui_offer": "Each instrument is checked against a better one. Start with the best standards, then do the instruments below them.",
     "ui_time_pay": "Standards come back the next day. Allow 1 or 2 days for the audit. First pass pays %s lab XP and %s quest point, 0 CR.",
     "row_renew": "Calibrate before the audit. It will be overdue by then",
     "row_gauge": "%s1. Dip the tank  %s2. Calibrate the gauge, the same day",

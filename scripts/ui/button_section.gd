@@ -76,10 +76,10 @@ func _draw_line_up(view: Dictionary) -> void:
 	for joint: int in range(1, view.joints.size() + 1):
 		var at: Vector2 = _middle(joint)
 		var look: int = view.joints[joint - 1]
-		var tint: Color = [GOOD, TryoutCornerProps.GOLD, ScopeTheme.GLASS_DEEP, TryoutCornerProps.GOLD][look]
+		var tint: Color = [GOOD, TryoutCornerProps.GOLD, NotebookPaper.PAPER_EDGE, TryoutCornerProps.GOLD][look]
 		var lit: bool = joint == view.lamp
 		_panel(Rect2(at - Vector2(20, 14), Vector2(40, 28)), tint, TryoutCornerProps.CREAM if not lit else Color.WHITE, 4 if lit else 2)
-		_write(at + Vector2(0, 7), SP811.integer(joint), ScopeTheme.INK_MUTED if look == PAST else TryoutCornerProps.INK, 19, 40)
+		_write(at + Vector2(0, 7), SP811.integer(joint), PaperTheme.MUTED if look == PAST else TryoutCornerProps.INK, 19, 40)
 		if look == GOOD_ONE:
 			var tick: PackedVector2Array = [at + Vector2(10, -13), at + Vector2(14, -8), at + Vector2(22, -18)]
 			draw_polyline(tick, TryoutCornerProps.TEAL_DARK, 7, true)
@@ -102,7 +102,7 @@ func _draw_halves() -> void:
 	var wide: float = (ROOM.x - 44) / rows[0]
 	for row: int in rows.size():
 		var y: float = 6 + row * 36
-		_write(Vector2(18, y + 21), SP811.integer(rows[row]), TryoutCornerProps.CREAM, 20, 40)
+		_write(Vector2(18, y + 21), SP811.integer(rows[row]), PaperTheme.INK, 20, 40)
 		for joint: int in rows[row]:
 			var goes: bool = row < rows.size() - 1 and joint >= rows[row + 1]
 			_panel(Rect2(40 + joint * wide, y, wide - 2, 26), Color(TryoutCornerProps.TEAL, 0.4) if goes else TryoutCornerProps.GOLD, TryoutCornerProps.CREAM, 1, 4)

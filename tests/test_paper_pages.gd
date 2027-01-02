@@ -48,6 +48,9 @@ func test_the_inks_read_well_on_their_paper() -> String:
 		pairs.append(["key", PaperTheme.INK, tint])
 	for ink: Color in [PaperTheme.INK, PaperTheme.MUTED, PaperTheme.TITLE_INK, ScopeTheme.CARD_WARN]:
 		pairs.append(["paper", ink, NotebookPaper.PAPER])
+	for ink: Color in [PaperTheme.TEAL_INK, PaperTheme.RUST_INK]:  # Both stand beside drawings on any of the pastel sheets.
+		for tint: Color in NotebookSticker.COLOURS:
+			pairs.append(["drawing", ink, PaperTheme.pastel_box(tint).bg_color])
 	pairs.append(["slip", ScopeTheme.CARD_WARN, NotebookUI.NOTE])
 	pairs.append(["CONFIRM", Color.WHITE, ScopeTheme.CARD_ALERT])
 	pairs.append(["key that is off", PaperPanel.off_ink(), PaperPanel.off_fill()])
@@ -190,7 +193,8 @@ func test_on_a_phone_the_warning_is_in_sight() -> String:
 
 func test_the_pages_stand_on_paper() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
-	for page: Node in [TagOutUI.new(), PauseUI.new(), ActionsMenuUI.new(), MessagesUI.new()]:
+	for page: Node in [TagOutUI.new(), PauseUI.new(), ActionsMenuUI.new(), MessagesUI.new(), HouseUI.new(), KeyBindingsUI.new(),
+			AuditReportUI.new(), ReliabilityUI.new(), HandbookUI.new()]:
 		var blocked: bool = RoverController.input_blocked
 		root.add_child(page)
 		var sheets: Array = page.find_children("*", "PanelContainer", true, false).filter(func(panel: PanelContainer) -> bool:
@@ -203,28 +207,45 @@ func test_the_pages_stand_on_paper() -> String:
 	return ""
 
 
-## The quests' cards draw their own pictures in light on dark glass, so they keep the instrument's look.
-func test_a_side_card_keeps_the_dark_glass() -> String:
+## The quests' cards stand on paper too (slice 1249): each has its own sticker, and every word reads on what is behind it.
+func test_a_side_card_stands_on_paper() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	for id: String in SideCase.KEYS:
+		if not SideCardUI.STICKERS.has(id) and not Structures.Lots.ROWS.has(id):  # A lot has the house.
+			return "%s has no sticker of its own." % id
+	var page: Dictionary = {"title": "A card", "lines": ["One", "Two", "Three"], "readings": [{"name": "A", "value": "3", "unit": "mm"}, {"name": "B", "value": "4", "unit": "mm"}],
+		"explanation": "Because", "choices": {"a": "First", "b": "Second", "c": "Third"}, "extra": {"More": func(_card: SideCardUI) -> void: pass}}
+	var few: Dictionary = {"title": "A card", "lines": ["Only this"], "unit": "mm"}
 	var problem: String = ""
-	for paper: bool in [true, false]:
-		var host := Control.new()
-		root.add_child(host)
-		var shell: FieldPanel = FieldPanel.build(host, "A PAGE", 600.0) if paper else FieldPanel.build_scope(host, "A CARD", 600.0)
-		var lines: VBoxContainer = FieldPanel.stack(shell.body, 4)
-		if paper:
-			FieldPanel.set_lines(lines, ["One", "Two"], "Two")
-		else:
-			FieldPanel.set_lines(lines, ["One", "Two"], "Two", 18, ScopeTheme.INK, ScopeTheme.AMBER)
-		var glass := (shell.body.get_parent() as PanelContainer).get_theme_stylebox(&"panel") as StyleBoxFlat
-		if (shell.sticker != null) != paper:
-			problem = "Only a page on paper has a picture beside its title."
-		for line: Node in lines.get_children():
-			var reads: float = _contrast((line as Label).get_theme_color(&"font_color"), Color(glass.bg_color, 1.0))
-			if problem == "" and reads < READS:
-				problem = "'%s' reads at %.1f:1 on %s." % [(line as Label).text, reads, "paper" if paper else "glass"]
-		host.free()
+	var held: Dictionary = GameState.side_state
+	GameState.side_state = SideCase.clean()
+	for card: Dictionary in [page, few]:
+		for id: String in SideCase.KEYS:
+			SideCardUI.open_for(root, id, func(_row: Dictionary) -> Dictionary: return card)
+			var opened: SideCardUI = root.get_child(-1) as SideCardUI
+			if problem == "":
+				problem = _on_paper(opened, id)
+			opened.free()
+	GameState.side_state = held
+	SideCardUI.open_words(root, "POSY", "Hello.")
+	var spoken: SideCardUI = root.get_child(-1) as SideCardUI
+	if problem == "":
+		problem = _on_paper(spoken, "what somebody says")
+	spoken.free()
 	return problem
+
+
+func _on_paper(card: SideCardUI, name: String) -> String:
+	if card._shell.sticker == null:
+		return "%s has no picture beside its title." % name
+	var sheet := (card._shell.body.get_parent() as PanelContainer).get_theme_stylebox(&"panel") as StyleBoxFlat
+	for word: Node in card.find_children("*", "Label", true, false) + card.find_children("*", "Button", true, false):
+		var behind := (word as Control).get_theme_stylebox(&"normal") as StyleBoxFlat
+		var fill: Color = sheet.bg_color if behind == null or behind.bg_color.a == 0.0 else behind.bg_color
+		var reads: float = _contrast((word as Control).get_theme_color(&"font_color"), fill)
+		if reads < READS:
+			return "On %s, '%s' reads at %.1f to 1." % [name, word.text, reads]
+	return ""
 
 
 ## The main key looks different in more than its color, and a key of another kind gets its own look back.
@@ -246,3 +267,76 @@ func test_the_main_key_is_marked_and_unmarked() -> String:
 			problem = "%s did not get its own look back." % button.text
 	page.free()
 	return problem
+
+
+## Every word of the house, the keys, the audit report, the reliability page and the handbook reads on what is
+## behind it, also on a key that is off and in every tone an audit has (slice 1258).
+func test_the_words_of_the_house_and_the_reports_read_well() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	for page: Node in [HouseUI.new(), KeyBindingsUI.new(), AuditReportUI.new(), ReliabilityUI.new(), HandbookUI.new()]:
+		var blocked: bool = RoverController.input_blocked
+		root.add_child(page)
+		var what: String = (page.get_script() as Script).get_global_name()
+		var problem: String = _reads_on_its_backing(page, what)
+		if page is HouseUI:
+			for tab: int in HouseUI.TAB_LOOKS.size():
+				page._show_tab(tab)
+				problem = _reads_on_its_backing(page, "%s, tab %d" % [what, tab]) if problem == "" else problem
+		if page is AuditReportUI:
+			for tone: int in AuditReport.Tone.values():
+				page._add_section({"id": "units", "title": "A", "note": "B", "head": [], "rows": [{"cells": ["C"], "tone": tone}]})
+				if problem == "" and _contrast(PaperTheme.INK, AuditReportUI.TAGS[tone]) < READS:
+					problem = "The verdict of tone %d does not read." % tone
+			problem = _reads_on_its_backing(page, what + " in every tone") if problem == "" else problem
+		page.free()
+		RoverController.input_blocked = blocked
+		if problem != "":
+			return problem
+	for verdict: Variant in ReliabilityUI.INK:
+		if _contrast(ReliabilityUI.INK[verdict], NotebookPaper.PAPER) < READS:
+			return "The reliability verdict %s does not read." % [verdict]
+	return ""
+
+
+func _reads_on_its_backing(page: Node, what: String) -> String:
+	var words: int = 0
+	for word: Node in page.find_children("*", "Label", true, false) + page.find_children("*", "Button", true, false):
+		if word.text == "":
+			continue
+		words += 1
+		var off: bool = word is Button and word.disabled
+		var fill := Color.TRANSPARENT
+		var at: Node = word
+		while at is Control and fill.a < 1.0:
+			var style: StyleBoxFlat = null
+			if at is PanelContainer or at is Panel:
+				style = at.get_theme_stylebox(&"panel") as StyleBoxFlat
+			elif at is Button or at is Label:
+				style = at.get_theme_stylebox(&"disabled" if off and at == word else &"normal") as StyleBoxFlat
+			if style != null and style.draw_center:
+				fill = style.bg_color
+			at = at.get_parent()
+		if fill.a < 1.0:
+			return "On %s, nothing is behind '%s'." % [what, word.text]
+		var reads: float = _contrast((word as Control).get_theme_color(&"font_disabled_color" if off else &"font_color"), fill)
+		if reads < READS:
+			return "On %s, '%s' reads at %.1f to 1." % [what, word.text, reads]
+	return "" if words > 3 else "%s shows %d words." % [what, words]
+
+
+## A group of keys or a part of a report that gets added needs its picture too: without one the page stops.
+func test_every_group_of_the_keys_and_every_part_of_a_report_has_its_picture() -> String:
+	for group: Dictionary in ControlsGuideUI.GROUPS:
+		if not KeyBindingsUI.GROUP_LOOKS.has(group["title"]):
+			return "The keys' group %s has no picture." % group["title"]
+	var found: RegEx = RegEx.create_from_string("_section\\(\"([a-z_]+)\"")
+	var ids: Array = found.search_all(FileAccess.get_file_as_string("res://scripts/metrology/audit_report.gd")).map(func(hit: RegExMatch) -> String: return hit.get_string(1))
+	if ids.size() < 7:
+		return "Only %s were found in the audit report." % [ids]
+	for id: String in ids:
+		if not AuditReportUI.LOOKS.has(id):
+			return "The audit's part %s has no picture." % id
+	for section: Dictionary in ReliabilityUI.page(GameState)["sections"]:
+		if not ReliabilityUI.LOOKS.has(section["id"]):
+			return "The reliability page's part %s has no picture." % section["id"]
+	return ""

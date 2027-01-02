@@ -7,12 +7,10 @@ extends CanvasLayer
 ## what the host sees and never which instrument lies. Sizes and colours are [PLACEHOLDER].
 
 const GROUP: StringName = &"water_plant_screen"
-const PAPER := RiverPumpUI.PAPER
-const INK := RiverPumpUI.INK
+const INK := PaperTheme.INK
 ## A second paper, for a worksheet lying on a card.
-const SHEET := RiverPumpUI.SHEET
-const GOOD := RiverPumpUI.GOOD
-const WARN := RiverPumpUI.WARN
+const GOOD := PaperTheme.GOOD
+const WARN := PaperTheme.WARN
 ## The screen stays open this far past a spot's own reach, so a step aside doesn't shut it.
 const REACH_SLACK: float = RiverPumpUI.REACH_SLACK
 const BODY: int = 24
@@ -30,7 +28,7 @@ var _busy := false
 var _panel := PanelContainer.new()
 var _header := VBoxContainer.new()
 var _body := HBoxContainer.new()
-var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message := PlanBoardUI._label("", WARN, SMALL)
 ## The buttons the pad steps through: the enabled ones, then Close.
 var _stops: Array[Button] = []
 ## Every button on the page by its key, enabled or not, and why a locked one is locked.
@@ -121,13 +119,9 @@ func _ready() -> void:
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style := PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(18)
-	_panel.add_theme_stylebox_override(&"panel", style)
+	_panel.theme_type_variation = ScopeTheme.SHELL
 	shade.add_child(_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
@@ -148,6 +142,7 @@ func _ready() -> void:
 	_close.add_theme_font_size_override(&"font_size", BODY)
 	_close.custom_minimum_size = Vector2(170, 52)
 	_close.set_meta(&"station_key", "close")
+	PaperTheme.tint(_close, PaperTheme.PEACH)
 	_close.pressed.connect(close)
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
@@ -157,9 +152,14 @@ func _ready() -> void:
 	_refresh()
 
 
+func _wanted() -> Vector2:
+	var extent := get_viewport().get_visible_rect().size
+	return Vector2(minf(1400, extent.x - 24), minf(860, extent.y - 24))
+
+
 func _fit() -> void:
 	var extent := get_viewport().get_visible_rect().size
-	_panel.size = Vector2(minf(1400, extent.x - 24), minf(860, extent.y - 24))
+	_panel.size = _wanted()
 	_panel.position = (extent - _panel.size) * 0.5
 
 
@@ -178,6 +178,14 @@ func close() -> void:
 ## Shuts the screen past the page's reach and slack, and turns to the page of the spot the
 ## player walks up to.
 func _process(_delta: float) -> void:
+	# Labels that are still narrow ask for a very tall panel, and it stays that tall once they are wide.
+	if _panel.size.y > maxf(_wanted().y, _panel.get_combined_minimum_size().y) + 1.0:
+		_fit()
+	# The rows inside keep their old height too, until they are laid out again.
+	var column := _body.get_parent() as Container
+	if column.size.y > _panel.size.y or _body.position.y + _body.size.y > column.size.y + 1.0:
+		_panel.queue_sort()
+		column.queue_sort()
 	if _closing:
 		return
 	var at: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
@@ -237,13 +245,22 @@ func _refresh() -> void:
 	if _urv < 0:
 		_urv = _range_clamped(roundi(float(view.get("range_hi_lpm", 60.0))), view)
 	var title_key: String = "ui_panel_title"
+	var picture: StringName = &"meter"
+	var color: Color = PaperTheme.HONEY
 	match _page:
 		"filter":
 			title_key = "ui_filter_title"
+			picture = &"dial"
+			color = PaperTheme.MINT
 		"tank":
 			title_key = "ui_tank_title"
-	var title := _text(_header, line(title_key), 30, ScopeTheme.INK)
+			picture = &"drop"
+			color = PaperTheme.BLUE
+	var title := ScopeTheme.label(line(title_key), PaperTheme.TITLE_INK)
+	title.theme_type_variation = ScopeTheme.TITLE
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_header.add_child(title)
+	PaperTheme.dress_title(title, picture, color)
 	_summary(view)
 	match _page:
 		"filter":
@@ -262,11 +279,11 @@ func _refresh() -> void:
 	target.grab_focus()
 
 
-func _card(parent: Control, color: Color = PAPER) -> VBoxContainer:
+func _card(parent: Control, color: Color = PaperTheme.HONEY) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size.x = 10
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(color, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(color))
 	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)
@@ -298,7 +315,7 @@ func _button(parent: Control, key: String, caption: String, action: Callable, lo
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.custom_minimum_size.y = 52
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_color_override(&"font_disabled_color", ScopeTheme.CARD_INK_MUTED)
+	button.add_theme_color_override(&"font_disabled_color", PaperTheme.MUTED)
 	button.set_meta(&"station_key", key)
 	button.disabled = locked
 	_buttons[key] = button
@@ -308,7 +325,7 @@ func _button(parent: Control, key: String, caption: String, action: Callable, lo
 		holder.add_theme_constant_override(&"separation", 2)
 		parent.add_child(holder)
 		holder.add_child(button)
-		_text(holder, reason, SMALL, ScopeTheme.CARD_ALERT)
+		_text(holder, reason, SMALL, PaperTheme.BAD)
 		button.tooltip_text = PlayerText.glue(reason)
 		_reasons[key] = reason
 	else:
@@ -336,10 +353,10 @@ func reason_for(key: String) -> String:
 ## The chip for a check: not done yet, checked out, or not.
 func _chip(parent: Control, tried: bool, ok: bool) -> void:
 	var said: String = line("ui_chip_unchecked")
-	var color: Color = ScopeTheme.CARD_INK_MUTED
+	var color: Color = PaperTheme.MUTED
 	if tried:
 		said = line("ui_chip_ok") if ok else line("ui_chip_bad")
-		color = GOOD if ok else ScopeTheme.CARD_ALERT
+		color = GOOD if ok else PaperTheme.BAD
 	var chip := _text(parent, said, SMALL, color)
 	chip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -363,7 +380,7 @@ static func _hours(view: Dictionary, job: String) -> String:
 ## The plant's own summary, on every page: running or not and what its instruments say.
 func _summary(view: Dictionary) -> void:
 	var plant: Dictionary = _plant_of(view)
-	var card := _card(_header)
+	var card := _card(_header, PaperTheme.GREEN if bool(view.get("running", false)) else PaperTheme.PEACH)
 	var running: bool = bool(view.get("running", false))
 	_text(card, line("ui_running") if running else line("ui_idle"), BODY, GOOD if running else WARN)
 	_text(card, line("ui_summary") % [SP811.number(float(plant.get("made", 0.0)), 0), str(int(plant.get("eff", 0))),
@@ -380,7 +397,7 @@ func _summary(view: Dictionary) -> void:
 func _filter_page(view: Dictionary) -> void:
 	var filter: Dictionary = _part(view, "filter")
 	var ref: float = float(filter.get("ref", -1.0))
-	var left := _card(_body)
+	var left := _card(_body, PaperTheme.BLUE)
 	var heading := _text(left, line("ui_filter_gauge"))
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var reading := _text(left, line("ui_kpa") % SP811.number(float(filter.get("gauge", 0.0)), 1), 44)
@@ -406,7 +423,7 @@ func _panel_page(view: Dictionary) -> void:
 	var points: Dictionary = panel.get("points", {}) as Dictionary
 	var mas: Array = view.get("mas", WaterPlant.MAS) as Array
 	var hi: float = float(view.get("range_hi_lpm", 0.0))
-	var left := _card(_body)
+	var left := _card(_body, PaperTheme.BLUE)
 	_text(left, line("ui_nameplate") % SP811.number(hi, 0), SMALL)
 	var grid := GridContainer.new()
 	grid.columns = 5
@@ -415,7 +432,7 @@ func _panel_page(view: Dictionary) -> void:
 	grid.add_theme_constant_override(&"v_separation", 4)
 	left.add_child(grid)
 	for heading: String in [line("ui_col_ma"), line("ui_col_shown"), line("ui_col_expected"), line("ui_col_diff"), ""]:
-		_cell(grid, heading, ScopeTheme.CARD_INK_MUTED)
+		_cell(grid, heading, PaperTheme.MUTED)
 	for each: Variant in mas:
 		var ma: int = int(each)
 		var expected: float = float(ma - 4) / 16.0 * hi
@@ -426,7 +443,7 @@ func _panel_page(view: Dictionary) -> void:
 			_cell(grid, line("ui_lpm") % SP811.number(expected, 1))
 			_cell(grid, SP811.number(got - expected, 1))
 		else:
-			_cell(grid, line("ui_not_fed"), ScopeTheme.CARD_INK_MUTED)
+			_cell(grid, line("ui_not_fed"), PaperTheme.MUTED)
 			_cell(grid, line("ui_lpm") % SP811.number(expected, 1))
 			_cell(grid, "")
 		var feed := _button(grid, "feed_%d" % ma, line("ui_feed") % [str(ma), _hours(view, "feed")], _feed.bind(ma),
@@ -452,9 +469,9 @@ func _panel_page(view: Dictionary) -> void:
 
 func _balance_sheet(parent: Control, run: Dictionary) -> void:
 	if run.is_empty():
-		_text(parent, line("ui_bal_none"), SMALL, ScopeTheme.CARD_INK_MUTED)
+		_text(parent, line("ui_bal_none"), SMALL, PaperTheme.MUTED)
 		return
-	var card := _card(parent, SHEET)
+	var card := _card(parent, PaperTheme.LILAC)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override(&"h_separation", 16)
@@ -465,7 +482,7 @@ func _balance_sheet(parent: Control, run: Dictionary) -> void:
 	_text(grid, line("ui_bal_waste") % SP811.number(float(run.get("waste", 0.0)), 1), SMALL)
 	_text(grid, line("ui_bal_gap") % SP811.number(float(run.get("gap", 0.0)), 1), SMALL)
 	var ok: bool = bool(run.get("ok", false))
-	_text(card, line("ui_bal_ok") if ok else line("ui_bal_bad"), BODY, GOOD if ok else ScopeTheme.CARD_ALERT)
+	_text(card, line("ui_bal_ok") if ok else line("ui_bal_bad"), BODY, GOOD if ok else PaperTheme.BAD)
 
 
 func _range_clamped(urv: int, view: Dictionary) -> int:
@@ -488,7 +505,7 @@ func _step_range(by: int) -> void:
 func _tank_page(view: Dictionary) -> void:
 	var level: Dictionary = _part(view, "level")
 	var dip: float = float(level.get("dip", -1.0))
-	var left := _card(_body)
+	var left := _card(_body, PaperTheme.BLUE)
 	left.add_theme_constant_override(&"separation", 10)
 	var heading := _text(left, line("ui_tank_word"))
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

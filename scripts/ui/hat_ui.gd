@@ -36,14 +36,14 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	add_child(_host)
 	_host.add_to_group(QuestsUI.MODAL_GROUP)
-	_shell = FieldPanel.build_scope(_host, Q.line("title"), 820)
+	_shell = _paper_shell(_host, Q.line("title"), 820, 34.0)
 	_host.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
 	for part: PanelContainer in [_shell.panel, _shell.header.get_parent(), _shell.body.get_parent()]:
 		var face := part.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
 		face.content_margin_bottom = 10 if part == _shell.panel else 5
 		face.content_margin_top = 5
 		part.add_theme_stylebox_override("panel", face)
-	_shell.title.add_theme_font_size_override("font_size", 23)
+	_shell.title.add_theme_font_size_override("font_size", 26)
 	_shell.note.add_theme_font_size_override("font_size", 16)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
 	_close.reparent(_shell.header)
@@ -141,14 +141,15 @@ func _build(row: Dictionary) -> void:
 			_stops.append(grip)
 	for arg: Variant in page.choices:
 		_button(keys, page.choices[arg], _press.bind(page.action, arg))
+		PaperTheme.tint(_stops.back() as Button, KEY_FACES[page.choices.keys().find(arg) % KEY_FACES.size()])
 	# The one button keeps its room when it comes back after a page that had none.
 	_actions.custom_minimum_size.x = 190.0 if page.choices.size() == 1 else 0.0
 	_actions.visible = not page.choices.is_empty()
 	_stops.append(_close)
-	var ring := ScopeTheme.focus_box()
-	ring.shadow_size = 0
+	var ring := PaperTheme.ring()
 	for stop: Control in _stops:
-		stop.add_theme_stylebox_override("focus", ring)
+		# The passage behind the hats is dark.
+		stop.add_theme_stylebox_override("focus", ScopeTheme.focus_box() if stop.get_parent() == view else ring)
 		if stop.get_parent() == keys:
 			stop.add_theme_font_size_override("font_size", 18)
 			if _bottom.vertical:
@@ -164,7 +165,7 @@ func _show() -> void:
 	if row.found & Q.SLIP:
 		wrong = Q.wrong_pair(row.value, row.stage)
 	view.show_hats(row.value, Q.rows_in(row.stage), light, wrong, row.stage == "given" or (row.stage in ["both", "sorted"] and light == "lamp"), not _here(row), not _can_move(row))
-	FieldPanel.set_lines(_lines, Q.card(row, light, _friends()).lines, "", 16, ScopeTheme.INK, ScopeTheme.AMBER)
+	FieldPanel.set_lines(_lines, Q.card(row, light, _friends()).lines, "", 16)
 
 
 func _say(words: String) -> void:

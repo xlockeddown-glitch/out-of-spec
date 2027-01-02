@@ -9,14 +9,15 @@ extends Node3D
 ## Places are in the tank model's own voxels from the middle of its floor. Everything here is a
 ## [PLACEHOLDER].
 
-## Per tank model: the dish's middle, the height it stands at, how near its edge she comes, and the
-## roach's way about, clear of the hide, the plants and her usual spot. It is caught where that begins.
-const PLACES: Dictionary[String, Dictionary] = {
-	"terrarium.glb": { "dish": Vector2(-3.5, 2.0), "height": 4.0, "edge": -2.0,
-		"way": [Vector2(4.3, 1.6), Vector2(4.5, -2.2), Vector2(0.0, -2.4)] },
-	"sentinel_crib.glb": { "dish": Vector2(-3.5, 2.6), "height": 3.0, "edge": -2.1,
-		"way": [Vector2(3.8, 2.9), Vector2(4.2, -0.3)] },
-}
+## The dish's middle, how near its edge she comes, and the roach's way about, clear of the hide, the plants
+## and her usual spot. It is caught where that begins. DEEP is the home with the dug burrow.
+const PLACE: Dictionary = { "dish": Vector2(-3.5, 2.0), "edge": -2.0,
+	"way": [Vector2(4.3, 1.6), Vector2(4.5, -2.2), Vector2(0.0, -2.4)] }
+const PLACE_DEEP: Dictionary = { "dish": Vector2(-4.4, 1.9),
+	"way": [Vector2(4.4, 2.4), Vector2(4.4, -2.2), Vector2(1.2, -2.4)] }
+## The home with the slab of bark: the roach stays in front of it, between the dish and a hide (HomeDecor).
+const PLACE_TREE: Dictionary = { "dish": Vector2(-3.5, 2.0), "edge": -2.0,
+	"way": [Vector2(1.1, 2.1), Vector2(0.0, 2.3), Vector2(-1.2, 1.7)] }
 const DISH_R: float = 1.4
 const DISH_H: float = 0.75
 const STONE := Color(0.62, 0.6, 0.56)
@@ -54,7 +55,7 @@ var _glass: ModelSlot
 var _terrarium: Terrarium
 var _body: Node3D
 var _climbs: bool = false
-## Her burrow (SpiderHabits) stands on the back half of the roach's way.
+## Her burrow's mouth is at the end of the roach's way.
 var _digs: bool = false
 var _span: float = 0.0
 var _spot: Dictionary
@@ -131,7 +132,7 @@ func _ready() -> void:
 	_glass = get_parent().get_node("TankModel") as ModelSlot
 	_terrarium = get_parent() as Terrarium
 	_body = _terrarium._model if _terrarium != null else get_parent().get_node("SpiderModel") as Node3D
-	_spot = PLACES[_glass.model_path.get_file()]
+	_spot = place_in(_glass)
 	_climbs = TankRoom.habit_of(SpiderCare.species_of(GameState, tank)) == TankRoom.Habit.TREE
 	_digs = TankRoom.habit_of(SpiderCare.species_of(GameState, tank)) == TankRoom.Habit.BURROW
 	_span = TankRoom.leg_span(_body)
@@ -146,7 +147,7 @@ func _ready() -> void:
 func _build_dish() -> void:
 	var size: float = _glass.model_scale * minf(_glass.scale.x, _glass.scale.z)
 	_bowl.name = "WaterDish"
-	_bowl.position = _at(_spot["dish"], (float(_spot["height"]) - TankRoom.FLOOR) * _glass.scale.y * _glass.model_scale)
+	_bowl.position = _at(_spot["dish"])
 	var wall := RoundKit.node(_bowl, "Stone", "spider_stoneware", TankCareArt.bowl.bind(STONE))
 	wall.scale = Vector3.ONE * size
 	_water.name = "Water"
@@ -165,6 +166,12 @@ func _show_level(level: float) -> void:
 
 
 ## A place on the tank's floor, in this tank's metres.
+static func place_in(glass: ModelSlot) -> Dictionary:
+	if TankRoom.is_deep(glass):
+		return PLACE_DEEP
+	return PLACE_TREE if TankRoom.is_tree(glass) else PLACE
+
+
 func _at(spot: Vector2, up: float = 0.0) -> Vector3:
 	var scaled: Vector3 = _glass.scale.abs() * _glass.model_scale
 	return _glass.position + Vector3(spot.x * scaled.x, TankRoom.floor_y(_glass) + up, spot.y * scaled.z)
@@ -290,7 +297,7 @@ func _move_her(delta: float) -> void:
 		_strike += delta
 		if _strike >= _over_s() + EAT_S + BACK_S or not in_sight():
 			_strike = -1.0
-	var to_dish: float = 1.0 if _by_dish and not _sulks() and in_sight() else 0.0
+	var to_dish: float = 1.0 if _by_dish and not _sulks() and in_sight() and not _in_bed() else 0.0
 	if GameSettings.reduced_effects() or _first:
 		_dish_way = to_dish
 	_first = false
@@ -310,7 +317,7 @@ func _move_her(delta: float) -> void:
 	var size: Vector3 = at.basis.get_scale()
 	var walks: float = 0.0
 	if _dish_way > 0.0:
-		at = _between(at, _dish_side(size), smoothstep(0.0, 1.0, _dish_way))
+		at = _between(at, _dish_side(at.origin, size), smoothstep(0.0, 1.0, _dish_way))
 		walks = 0.0 if _dish_way == 1.0 or _dish_way == to_dish else 1.0
 	var prey: Vector3 = _at((_spot["way"] as Array)[0])
 	var floor_spot := Vector3(at.origin.x, _at(Vector2.ZERO).y, at.origin.z)
@@ -339,9 +346,22 @@ func _move_her(delta: float) -> void:
 	PlushSpider.walk(_body, walks, false, _dish_way == 1.0 and _strike < 0.0, _strike >= _over_s() and _strike < _over_s() + EAT_S)
 
 
-## On the floor beside her dish, looking at it.
-func _dish_side(size: Vector3) -> Transform3D:
+## Down in her burrow's bedroom by day: a dry dish waits until she comes up. Once up she stays by it.
+func _in_bed() -> bool:
+	if not TankRoom.is_deep(_glass):
+		return false
+	var node: Transform3D = _terrarium.tarantula.transform if _terrarium != null else Transform3D.IDENTITY
+	return (node * (_rest if _moved else _body.transform)).origin.y < _at(Vector2.ZERO).y - _span * 0.5
+
+
+## On the floor beside her dish, looking at it. The mouth of a dug burrow is right beside the dish: from there
+## she only turns to it, or she would stand on air. She turns half to the front glass as well, so a closer
+## look sees her face and not her back.
+func _dish_side(from: Vector3, size: Vector3) -> Transform3D:
 	var dish: Vector3 = _at(_spot["dish"])
+	if TankRoom.is_deep(_glass):
+		var front: Vector3 = (_at(Vector2(0.0, 1.0)) - _at(Vector2.ZERO)).normalized()
+		return _stand(from, dish + front * (dish - from).length(), size)
 	var spot: Vector3 = _at(Vector2(_spot["edge"], (_spot["dish"] as Vector2).y))
 	spot = _inside(spot + Vector3(_span * 0.5, 0.0, 0.0))
 	return _stand(spot, dish, size)

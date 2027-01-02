@@ -6,9 +6,6 @@ extends Control
 ## The reading it was closed at: relative humidity in %, or the temperature in °C.
 signal closed(reading: float)
 
-const TEAL: Color = Color("38E1C6")
-const TEXT: Color = Color(0.85, 0.95, 0.88)
-const DIM: Color = Color(0.6, 0.68, 0.63)
 ## Where the cup starts and what one press does, in percent. [PLACEHOLDER]
 const START_PCT: float = 55.0
 const MIST_PCT: float = 5.0
@@ -32,6 +29,7 @@ var _vent: Button
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -39,15 +37,15 @@ func _ready() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(620, 0)
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet())
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("CATCH CUP", TEAL, 30))
-	_ideal = PlanBoardUI._label("", TEXT, 20)
-	_reading = PlanBoardUI._label("", TEXT, 28)
-	_band = PlanBoardUI._label("", DIM, 18)
+	column.add_child(PaperTheme.head(PlanBoardUI._label("CATCH CUP", PaperTheme.TITLE_INK, 30), &"cup", PaperTheme.PEACH))
+	_ideal = PlanBoardUI._label("", PaperTheme.INK, 20)
+	_reading = PlanBoardUI._label("", PaperTheme.INK, 28)
+	_band = PlanBoardUI._label("", PaperTheme.MUTED, 18)
 	for label: Label in [_ideal, _reading, _band]:
 		column.add_child(label)
 	var row := HBoxContainer.new()
@@ -119,7 +117,7 @@ func _refresh() -> void:
 	if GameState.is_tagged(id):
 		_reading.text = "%s reads %s" % [label, TagOut.NO_READING]
 		_band.text = TagOut.TAG
-		_band.add_theme_color_override(&"font_color", DIM)
+		_band.add_theme_color_override(&"font_color", PaperTheme.MUTED)
 		return
 	_reading.text = "%s reads %s" % [label, SP811.number(reading_c, 1) + " °C" if by_temperature else SP811.number(reading_pct, 0) + " %"]
 	var band: int = sensor.get_observed_band()
@@ -128,4 +126,4 @@ func _refresh() -> void:
 		" to its own ± %s °C" % SP811.number(sensor.mpe, 1) if by_temperature else "",
 		"CAL " + DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(GameClock.get_day_index())
 		else "cal due day %d" % sensor.cal_due_day]
-	_band.add_theme_color_override(&"font_color", DriftingSensor.band_color(band))
+	_band.add_theme_color_override(&"font_color", { DriftingSensor.Band.IN_BAND: PaperTheme.GOOD, DriftingSensor.Band.GUARDBAND: PaperTheme.WARN }.get(band, PaperTheme.BAD))

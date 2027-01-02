@@ -1,0 +1,157 @@
+{
+  "_note": "Character writing for Lowell Dunn (slice 1251), one of the people met by chance underground. Age: 46. What he says about each place is in data/chance_talks.json.",
+  "id": "lowell",
+  "name": "Lowell Dunn",
+  "role": "Night baker at the colony",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "He slept all morning, and he brought rolls.",
+      "price_scale": 1.0,
+      "lines": [
+        "I bake all night, so this is my afternoon off. It's nice to see somebody who's awake.",
+        "I brought cinnamon rolls. They were warm when I left, and now you could build a wall with them.",
+        "My mother could fix a drill with a spoon. I can't even open my own jam jars.",
+        "I've checked this hut from top to bottom for her other mitten. She's sure she left it here."
+      ],
+      "friend_lines": [
+        "I put a roll in my bag for you, just in case. It's the one with the most sugar.",
+        "My mother asked about you on the phone. I think she likes you better than me now."
+      ]
+    },
+    "pleased": {
+      "label": "Pleased",
+      "icon": "*",
+      "reason": "Somebody brought him something good.",
+      "price_scale": 1.0,
+      "lines": [
+        "I slept for nine whole hours. I feel like I could dig this hut out by myself.",
+        "The rolls came out just right last night. I ate two on the way, to be sure."
+      ],
+      "friend_lines": [
+        "I'm so glad you came. I get a bit quiet in here on my own.",
+        "I told my mother there are people in her hut again. She was very happy about that."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "pleased",
+      "chance": 12,
+      "strength": 20,
+      "reason": "He slept well."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Had a chat about the hut."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_mother",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about his mother."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Kept a promise."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "pleased",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody brought him something good."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "It went into the bag with the rolls."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "He sneezed, but he was touched."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "Aren't you cold?",
+      "replies": {
+        "steady": "My hands are. I stand in front of an oven all night, so I don't get much practice at this."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_mother",
+      "text": "How is your mother?",
+      "replies": {
+        "steady": "She's eighty-one, and she beat me at arm wrestling last Sunday. I wasn't letting her win."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_baking",
+      "text": "What do you like to bake?",
+      "replies": {
+        "steady": "Bread. People come in half asleep, and they smell it, and they wake up with a smile."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "dust_turnip"
+    ],
+    "disliked": [
+      "biscuit_reed"
+    ],
+    "dishes": {
+      "liked": {
+        "turnip_soup": "Hot soup, up here? You have no idea how good that looks. Thank you!",
+        "roast_squash": "It's still warm! I'm going to hold it for a minute before I eat it."
+      },
+      "neutral": "Somebody else did the cooking! That's a real treat. Thank you.",
+      "disliked": {
+        "reed_porridge": "Oh, that's nice of you. Reed makes me sneeze, though, so I'll take it home to my mother."
+      }
+    },
+    "replies": {
+      "liked": "A turnip! My mother roasts them in the bread oven when I'm not looking. Thank you.",
+      "neutral": "That's very kind. I'll put it in my bag, next to the rolls.",
+      "disliked": "Thank you! Reed makes me sneeze, and I'm a baker, so you can imagine what my nights are like."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I told my mother what you gave me, and she said you were raised right.",
+    "gift_disliked": "I've stopped sneezing, in case you were wondering.",
+    "quest_done": "You did it, just like you said! I owe you a cinnamon roll.",
+    "quest_declined": "That's all right. Come and have a roll anyway.",
+    "quest_ignored": "I thought you'd got stuck in the snow. I'm just glad you're all right."
+  },
+  "quests": []
+}

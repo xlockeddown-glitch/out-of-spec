@@ -272,9 +272,9 @@ class Drawing extends Control:
 		var base: float = size.y - 22
 		var give: float = PictureWallQuest.tune().give
 		draw_rect(Rect2(_at(-give - 0.5), 0, _at(give + 0.5) - _at(-give - 0.5), base), Color(HairbreadthArt.LEAF, 0.35))
-		draw_line(Vector2(_at(-ENDS), base), Vector2(_at(ENDS), base), ScopeTheme.INK, 2)
+		draw_line(Vector2(_at(-ENDS), base), Vector2(_at(ENDS), base), PaperTheme.INK, 2)
 		for size_of: int in [-10, 0, 10]:
-			draw_line(Vector2(_at(size_of), base - 5), Vector2(_at(size_of), base + 3), ScopeTheme.INK, 2)
+			draw_line(Vector2(_at(size_of), base - 5), Vector2(_at(size_of), base + 3), PaperTheme.INK, 2)
 			_word(Vector2(_at(size_of) - 50, size.y - 2), SP811.number(PictureWallQuest.mm(size_of), 0), HORIZONTAL_ALIGNMENT_CENTER, 100)
 		if row.stage == "asked":
 			_measured(base)
@@ -302,11 +302,11 @@ class Drawing extends Control:
 			stacked[size_of] = stacked.get(size_of, 0) + 1
 
 	func _dot(size_of: int, y: float) -> void:
-		draw_circle(Vector2(_at(size_of), y), 6.5, ScopeTheme.INK, true, -1, true)
+		draw_circle(Vector2(_at(size_of), y), 6.5, PaperTheme.INK, true, -1, true)
 		draw_circle(Vector2(_at(size_of), y), 5, PictureWall.tint(size_of), true, -1, true)
 
 	func _word(at: Vector2, text: String, to: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, wide: float = -1) -> void:
-		draw_string(ScopeTheme.body_font(), at, text, to, wide, 18, ScopeTheme.INK)
+		draw_string(ScopeTheme.body_font(), at, text, to, wide, 18, PaperTheme.INK)
 
 
 class Page extends BrickRowQuest.Page:

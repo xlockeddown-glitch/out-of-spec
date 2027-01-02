@@ -242,7 +242,8 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_point = 0
 	_point_scores.clear()
 	_title_label.text = MinigameScore.practice_title(game_name().to_upper(), practice)
-	_subject_label.text = subject
+	# The longer practice title needs the whole row.
+	_subject_label.text = "" if practice else subject
 	_action_button.disabled = false
 	_refresh_prompts()
 	_begin_point(0)

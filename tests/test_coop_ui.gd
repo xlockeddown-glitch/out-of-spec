@@ -419,7 +419,7 @@ func test_leaving_on_purpose_is_not_undone() -> String:
 		for left: String in ["left", "stopped"]:
 			CoopScenes.joined_at("203.0.113.7")
 			CoopScenes._leaving = left == "left"
-			CoopScenes._note = "" if left == "left" else "The host's farm is too big to share."
+			CoopScenes._note = "" if left == "left" else CoopSync.TOO_BIG
 			CoopScenes._note_lost()
 			var way: String = CoopScenes.take_way_back()
 			if way != "":

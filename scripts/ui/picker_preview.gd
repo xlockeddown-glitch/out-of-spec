@@ -27,7 +27,7 @@ const VIEWPORT_SIZE := Vector2i(328, 280)
 ## Turntable rotation speed, in radians per second [PLACEHOLDER].
 const SPIN_RAD_S: float = 0.55
 ## Initial turntable yaw so both character and tractor face 3/4 toward the camera [PLACEHOLDER].
-const START_YAW_RAD: float = 0.55
+const START_YAW_RAD: float = PI - 0.45
 ## Camera position in studio space, in metres [PLACEHOLDER].
 const CAMERA_POSITION := Vector3(0.0, 2.6, 5.4)
 ## Camera look-at target in studio space, in metres [PLACEHOLDER].
@@ -97,6 +97,7 @@ func show_loadout(parts: Dictionary) -> void:
 	var cleaned: Dictionary = Loadout.clean(parts)
 	_parts = cleaned
 	if _walker != null:
+		_walker.show_hero_of(GameState.local_player_id)
 		_walker.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
 		_walker.wear_pins_of(GameState.local_player_id)
 		_walker.set_loadout(cleaned)
@@ -111,6 +112,11 @@ func show_finishes(suit_id: String, tractor_id: String) -> void:
 	if _walker != null:
 		_walker.set_suit_finish(suit_id)
 	FinishLook.paint_tractor(_tractor_slot, tractor_id)
+
+
+## Turns the figure to the front again, to see what changed.
+func face_front() -> void:
+	_turntable.rotation.y = START_YAW_RAD
 
 
 ## The live WalkerModel inside the preview turntable.
@@ -132,13 +138,14 @@ func stat_text(key: StringName) -> String:
 ## Current colour override for a drive stat key (Loadout.DRIVE_KEYS).
 func stat_color(key: StringName) -> Color:
 	var label: Label = _stat_values.get(key)
-	return label.get_theme_color(&"font_color") if label != null else ScopeTheme.INK_MUTED
+	return label.get_theme_color(&"font_color") if label != null else PaperTheme.MUTED
 
 
 func _build_viewport_card() -> void:
 	var glass := PanelContainer.new()
 	glass.name = &"PreviewGlass"
 	glass.theme_type_variation = ScopeTheme.GLASS
+	glass.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(PaperTheme.BLUE))
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(glass)
 
@@ -147,7 +154,7 @@ func _build_viewport_card() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glass.add_child(box)
 
-	var caption: Label = PlanBoardUI._label(PREVIEW_CAPTION, ScopeTheme.INK_MUTED, CAPTION_FONT_SIZE)
+	var caption: Label = PlanBoardUI._label(PREVIEW_CAPTION, PaperTheme.MUTED, CAPTION_FONT_SIZE)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(caption)
 
@@ -235,6 +242,7 @@ func _build_stats_card() -> void:
 	var glass := PanelContainer.new()
 	glass.name = &"DriveSummaryGlass"
 	glass.theme_type_variation = ScopeTheme.GLASS
+	glass.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(PaperTheme.HONEY))
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(glass)
 
@@ -243,7 +251,7 @@ func _build_stats_card() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glass.add_child(box)
 
-	var caption: Label = PlanBoardUI._label(STATS_CAPTION, ScopeTheme.INK_MUTED, CAPTION_FONT_SIZE)
+	var caption: Label = PlanBoardUI._label(STATS_CAPTION, PaperTheme.MUTED, CAPTION_FONT_SIZE)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(caption)
 
@@ -252,11 +260,11 @@ func _build_stats_card() -> void:
 		row.name = "Stat_%s" % key
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(row)
-		var name_label: Label = PlanBoardUI._label(String(STAT_TITLES.get(key, String(key))), ScopeTheme.INK, STAT_FONT_SIZE)
+		var name_label: Label = PlanBoardUI._label(String(STAT_TITLES.get(key, String(key))), PaperTheme.INK, STAT_FONT_SIZE)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(name_label)
-		var value_label: Label = PlanBoardUI._label(BASE_TEXT, ScopeTheme.INK_MUTED, STAT_FONT_SIZE)
+		var value_label: Label = PlanBoardUI._label(BASE_TEXT, PaperTheme.MUTED, STAT_FONT_SIZE)
 		value_label.name = &"Value"
 		# No autowrap: an autowrapping label's minimum width is about 1 px, so the row
 		# squeezed "Base" into single letters beside the expanding name.
@@ -297,8 +305,8 @@ func _refresh_stats(parts: Dictionary) -> void:
 		var factor: float = float(factors.get(key, 1.0))
 		if absf(factor - 1.0) < BASE_EPSILON:
 			label.text = BASE_TEXT
-			label.add_theme_color_override(&"font_color", ScopeTheme.INK_MUTED)
+			label.add_theme_color_override(&"font_color", PaperTheme.MUTED)
 		else:
 			var pct: float = roundf((factor - 1.0) * PERCENT_SCALE)
 			label.text = "%s %%" % SP811.signed(pct, 0)
-			label.add_theme_color_override(&"font_color", ScopeTheme.TEAL if factor > 1.0 else ScopeTheme.AMBER)
+			label.add_theme_color_override(&"font_color", PaperTheme.GOOD if factor > 1.0 else PaperTheme.WARN)

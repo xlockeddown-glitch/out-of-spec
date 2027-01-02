@@ -31,7 +31,7 @@ var _pushed: Dictionary[int, int] = {}
 var _panel := PanelContainer.new()
 ## True while the words at the foot are a hint about a wrong answer to the question on show.
 var _hinting: bool = false
-var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message := PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
 var _side: ScrollContainer
@@ -71,18 +71,16 @@ func _ready() -> void:
 	shade.color = Color(0.05, 0.05, 0.1, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style := PlanBoardUI._panel_style()
-	style.bg_color = Color("#232937")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	shade.add_child(_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	_panel.add_child(column)
-	_text(column, line("title"), 30, ScopeTheme.INK, false)
+	PaperTheme.head(_text(column, line("title"), 30, PaperTheme.TITLE_INK, false), &"echo", PaperTheme.LILAC)
 	_side = ScrollContainer.new()
 	_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -310,7 +308,7 @@ func _cost(card: Control) -> void:
 func _card(parent: Control, color: Color = PAPER) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(color, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 14, Color.TRANSPARENT if color == PAPER else color))
 	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 8)

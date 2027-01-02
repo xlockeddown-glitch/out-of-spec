@@ -7,12 +7,14 @@ extends Node3D
 
 func _ready() -> void:
 	var tank: ModelSlot = $TankModel
+	TankRoom.furnish(tank, species_id)
 	var spider: Node3D = PlushSpider.instead_of($SpiderModel, species_id)
 	TankRoom.settle(spider, tank, species_id)
 	spider.position = TankRoom.home(tank, species_id)
 	_her = spider
 	_faces = spider.rotation.y
 	_habits = SpiderHabits.new(tank, species_id, TankRoom.leg_span(spider), SpiderHabits.feet_of(spider, 0.0))
+	HomeDress.keep(self, tank, species_id)
 
 
 # --- By day beside her hide, at dusk out in the open (SpiderHabits) ---

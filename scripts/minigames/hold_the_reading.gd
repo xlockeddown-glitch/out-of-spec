@@ -207,7 +207,8 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_bracket_speed = 0.0
 	_trace = PackedFloat32Array()
 	_title_label.text = MinigameScore.practice_title(_base_title, practice)
-	_subject_label.text = subject
+	# The longer practice title needs the whole row.
+	_subject_label.text = "" if practice else subject
 	_hold_button.disabled = false
 	_begin(Stage.READY)
 	show()
@@ -530,7 +531,7 @@ func _draw_chart() -> void:
 				_chart.draw_rect(Rect2(w - 85, 36, 50 * clampf(_wake_s / WAKE_HOLD_S, 0, 1), 8), ScopeTheme.AMBER)
 		elif move == "pair":
 			_chart.draw_line(Vector2(w / 2, h - 16), Vector2(w / 2, h), ScopeTheme.INK, 3)
-			_chart.draw_string(get_theme_default_font(), Vector2(w - 70, 26), "1/2" if _time + STEP_SLACK_S < 6.0 else "2/2", 0, -1, 20)
+			_chart.draw_string(_chart.get_theme_default_font(), Vector2(w - 70, 26), "1/2" if _time + STEP_SLACK_S < 6.0 else "2/2", 0, -1, 20)
 	# The bracket: a filled band with a square bracket at each side, so colour
 	# alone does not tell it.
 	var band_top: float = mid - (_bracket + _band) * per_unit
@@ -556,7 +557,7 @@ func _draw_chart() -> void:
 		Vector2(now_x - 7.0, reading_y), Vector2(now_x, reading_y - 7.0),
 		Vector2(now_x + 7.0, reading_y), Vector2(now_x, reading_y + 7.0)]), COLOR_TRACE)
 	# In words too.
-	var font: Font = get_theme_default_font()
+	var font: Font = _chart.get_theme_default_font()
 	if _stage == Stage.HOLD:
 		_chart.draw_string(font, Vector2(right_x + 14.0, mid + 9.0), "IN" if inside else "OUT",
 			HORIZONTAL_ALIGNMENT_LEFT, 100.0, 26, mark)

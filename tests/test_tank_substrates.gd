@@ -423,8 +423,8 @@ func _check_dome() -> String:
 			problems.append("Replacement is missing its compost warning.")
 		var bed := dome.get_node("SentinelTank/SubstrateModel") as ModelSlot
 		var tank := dome.get_node("SentinelTank/TankModel") as ModelSlot
-		if not bed.visible or not bed.model_path.ends_with("substrate_frontier_moss_crib.glb") or bed.transform != tank.transform or bed.model_scale != tank.model_scale * 0.5:
-			problems.append("Crib bed missing, unturned or at the wrong scale.")
+		if not bed.visible or not bed.model_path.ends_with("substrate_frontier_moss_burrow.glb") or bed.transform != tank.transform or bed.model_scale != tank.model_scale * 0.5:
+			problems.append("Burrow bed missing, unturned or at the wrong scale.")
 		var remote := FarmCommands.remote
 		FarmCommands.guest = true
 		FarmCommands.remote = func(action: StringName, args: Array) -> String:

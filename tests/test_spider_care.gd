@@ -606,8 +606,15 @@ func test_one_left_dry_sits_by_her_dish_until_it_is_filled() -> String:
 				dish._process(0.1)
 			var bowl: Vector3 = dish._bowl.global_position
 			var way: Vector3 = (bowl - dish._body.global_position) * Vector3(1.0, 0.0, 1.0)
-			if way.length() > (bowl - home).length() - 0.01 or -dish._body.global_basis.z.normalized().dot(way.normalized()) < 0.9:
+			# A burrower sits in the mouth of her burrow, right beside it, and turns half to it.
+			var near: bool = dish._body.global_position.is_equal_approx(home) if TankRoom.is_deep(dish._glass) else way.length() < (bowl - home).length() - 0.01
+			var faces: Vector3 = -dish._body.global_basis.z.normalized()
+			if not near or faces.dot(way.normalized()) < (0.5 if TankRoom.is_deep(dish._glass) else 0.9):
 				bad.append(dish.tank)
+			# She is half turned to the front glass too, so a closer look sees her face.
+			var front: Vector3 = (dish._at(Vector2(0.0, 1.0)) - dish._at(Vector2.ZERO)).normalized()
+			if TankRoom.is_deep(dish._glass) and faces.dot(front) < 0.5:
+				bad.append(dish.tank + " turned her back")
 			GameState.spider_care["water"] = GameClock.elapsed_days
 			for i: int in 30:
 				dish._process(0.1)
@@ -615,6 +622,28 @@ func test_one_left_dry_sits_by_her_dish_until_it_is_filled() -> String:
 				bad.append(dish.tank + " did not go back")
 			GameState.spider_care["water"] = NIGHT
 		return "" if bad.is_empty() else "By her dish and back: " + ", ".join(bad))
+
+
+func test_a_dry_burrower_stays_in_bed_by_day() -> String:
+	return await _with_dome(func(dome: Node) -> String:
+		var bad: Array[String] = []
+		var deep: int = 0
+		for dish: SpiderDish in _dishes(dome):
+			if not TankRoom.is_deep(dish._glass):
+				continue
+			deep += 1
+			var up: Transform3D = dish._body.transform
+			dish._body.global_position.y -= dish._span
+			var bed: Transform3D = dish._body.transform
+			GameState.spider_care["water"] = GameClock.elapsed_days - _days("water_days") * _days("overdue_times")
+			for i: int in 30:
+				dish._process(0.1)
+			if not dish._by_dish or not dish._body.transform.is_equal_approx(bed):
+				bad.append(dish.tank)
+			dish._body.transform = up
+			GameState.spider_care["water"] = GameClock.elapsed_days
+			dish._process(0.1)
+		return "" if bad.is_empty() and deep > 0 else "Still in bed, of %d: %s" % [deep, ", ".join(bad)])
 
 
 # --- The box and the tap --------------------------------------------------------------------

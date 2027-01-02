@@ -41,14 +41,17 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	add_child(_host)
 	_host.add_to_group(QuestsUI.MODAL_GROUP)
-	_shell = FieldPanel.build_scope(_host, Q.line("title"), 820)
+	_shell = _paper_shell(_host, Q.line("title"), 820, 34.0)
 	_host.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
 	for part: PanelContainer in [_shell.panel, _shell.header.get_parent(), _shell.body.get_parent()]:
 		var face := part.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
 		face.content_margin_bottom = 12 if part == _shell.panel else 6
+		if part != _shell.header.get_parent():
+			face.content_margin_left = 12
+			face.content_margin_right = 12
 		face.content_margin_top = 6
 		part.add_theme_stylebox_override("panel", face)
-	_shell.title.add_theme_font_size_override("font_size", 23)
+	_shell.title.add_theme_font_size_override("font_size", 25)
 	_shell.note.add_theme_font_size_override("font_size", 16)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
 	_close.reparent(_shell.header)
@@ -144,12 +147,13 @@ func _build(page: Dictionary) -> void:
 		_stops.append(grip)
 	for arg: Variant in page.choices:
 		_button(_actions, page.choices[arg], _press.bind(page.action, arg))
+		PaperTheme.tint(_stops.back() as Button, KEY_FACES[page.choices.keys().find(arg) % KEY_FACES.size()])
 	_actions.visible = not page.choices.is_empty()
 	_stops.append(_close)
-	var ring := ScopeTheme.focus_box()
-	ring.shadow_size = 0
+	var ring := PaperTheme.ring()
 	for stop: Control in _stops:
-		stop.add_theme_stylebox_override("focus", ring)
+		# The rock behind the handles is dark.
+		stop.add_theme_stylebox_override("focus", ScopeTheme.focus_box() if stop.get_parent() == view else ring)
 		if stop.get_parent() == _actions:
 			stop.add_theme_font_size_override("font_size", 18)
 			(stop as Button).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -168,7 +172,7 @@ func _show() -> void:
 	var lines: Array = Q.card(row, _friends()).lines
 	if _visit:
 		lines[0] = Q.line("coats" if Q.class_is_here(GameState) else "empty")
-	FieldPanel.set_lines(_lines, lines, "", 16, ScopeTheme.INK, ScopeTheme.AMBER)
+	FieldPanel.set_lines(_lines, lines, "", 16)
 	for label: Label in _lines.get_children():
 		label.add_theme_constant_override("line_spacing", 0)
 	for handle: String in _handles:

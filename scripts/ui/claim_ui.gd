@@ -26,7 +26,7 @@ var _busy := false
 var _panel := PanelContainer.new()
 var _header := HBoxContainer.new()
 var _body := HBoxContainer.new()
-var _message := PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message := PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
 ## Which reading the dial shows: "", "empty" or "tin".
@@ -75,11 +75,9 @@ func _ready() -> void:
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style := PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	shade.add_child(_panel)
@@ -170,7 +168,7 @@ func _refresh() -> void:
 	_map = null
 	_side = null
 	var view: Dictionary = ClaimCase.board_view(GameState)
-	var title := _text(_header, line("ui_hook_title" if _view == "hook" else "ui_board_title"), 30, ScopeTheme.INK)
+	var title := PaperTheme.head(_text(_header, line("ui_hook_title" if _view == "hook" else "ui_board_title"), 30, PaperTheme.TITLE_INK), &"map", PaperTheme.GREEN)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	if _view == "hook":
 		_hook_page(view)
@@ -189,7 +187,7 @@ func _refresh() -> void:
 func _card(parent: Control, color: Color = PAPER) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(color, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 14, Color.TRANSPARENT if color == PAPER else color))
 	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 8)

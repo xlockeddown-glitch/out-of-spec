@@ -9,9 +9,8 @@ extends Control
 signal closed
 signal show_instrument(id: String)
 
-const TEXT: Color = ScopeTheme.INK
-const DIM: Color = ScopeTheme.INK_MUTED
-const ON_CREAM: Color = ScopeTheme.CARD_INK_MUTED
+const TEXT: Color = PaperTheme.INK
+const DIM: Color = PaperTheme.MUTED
 ## Leave a margin around the page at all text sizes [PLACEHOLDER].
 const PANEL_MARGIN: float = 24.0
 ## How far a double click may slip, px, and how long repeated presses are still one burst [PLACEHOLDER].
@@ -27,7 +26,6 @@ var _rows: VBoxContainer
 var _scroll: ScrollContainer
 var _jobs: VBoxContainer
 var _note: Label
-var _ring: StyleBoxFlat = ScopeTheme.focus_box()
 var _next: Label
 var _fuel_seen: Array = []
 var _close_button: Button
@@ -57,7 +55,7 @@ static func line(key: String) -> String:
 func _ready() -> void:
 	add_to_group(PhoneZoom.GROUP)
 	name = "LongRecal"
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_force_pass_scroll_events = false
@@ -84,7 +82,7 @@ func _ready() -> void:
 	terms.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for key: String in ["sign", "stops", "cost", "back"]:
 		var words: String = ZoneSign.line(key)
-		var label: Label = _text(terms, words % ZoneSign.MORNINGS if key == "back" else words, ScopeTheme.CARD_INK)
+		var label: Label = _text(terms, words % ZoneSign.MORNINGS if key == "back" else words)
 		label.focus_mode = Control.FOCUS_ALL
 	_sign_keys = FieldPanel.stack(side, 8)
 	get_viewport().size_changed.connect(_fit)
@@ -96,8 +94,8 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = line("ui_title")
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 28)
 	header.add_child(title)
+	PaperTheme.dress_title(title, &"balance", PaperTheme.HONEY)
 	column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
@@ -116,20 +114,19 @@ func _ready() -> void:
 	_rows.add_theme_constant_override(&"separation", 6)
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	FieldPanel.ring_room(_scroll).add_child(_rows)
-	_note = ScopeTheme.label("", ScopeTheme.AMBER, 18)
+	_note = ScopeTheme.label("", PaperTheme.WARN, 18)
 	_note.custom_minimum_size.y = 64
 	inner.add_child(_note)
 	_jobs = VBoxContainer.new()
 	_jobs.add_theme_constant_override(&"separation", 6)
 	column.add_child(_jobs)
 	_close_button = ScopeTheme.button("%s  (%s)" % [line("ui_close"), Controls.key_label(&"ui_cancel")], 20)
-	# A focus shadow would wash the type in teal.
-	_ring.shadow_size = 0
-	_close_button.add_theme_stylebox_override(&"focus", _ring)
+	PaperTheme.tint(_close_button, PaperTheme.PEACH, 38, 38)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.set_meta(&"job", "close")
 	_close_button.pressed.connect(close)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
+	PaperTheme.ink_badge(_glyph)
 	_close_button.add_child(_glyph)
 	column.add_child(_close_button)
 	for changed: Signal in [GameState.recal_changed, GameState.oirm_changed, GameState.drift_exposure_changed, GameState.farm_fuel_changed, GameState.burrow_end_changed]:
@@ -290,7 +287,6 @@ func _text(parent: Control, words: String, color: Color = TEXT, size: int = 17) 
 
 func _button(parent: Control, job: String, caption: String, able: bool = true) -> Button:
 	var button: Button = ScopeTheme.button(PlayerText.glue(caption), 18)
-	button.add_theme_stylebox_override(&"focus", _ring)
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.set_meta(&"job", job)
 	button.disabled = not able
@@ -304,7 +300,7 @@ func _button(parent: Control, job: String, caption: String, able: bool = true) -
 func _build_offer() -> void:
 	_text(_rows, line("ui_offer"), TEXT, 20)
 	var pay: Dictionary = DataManager.get_record(&"quests", RecoveryChain.QUEST, "quests").rewards
-	_text(_rows, line("ui_time_pay") % [SP811.integer(pay.lab_xp), SP811.integer(pay.quest_points)], ScopeTheme.TEAL)
+	_text(_rows, line("ui_time_pay") % [SP811.integer(pay.lab_xp), SP811.integer(pay.quest_points)], PaperTheme.TEAL_INK)
 	var ids: Array[String] = RecoveryChain.to_tag(GameState)
 	_text(_rows, line("ui_offer_none" if ids.is_empty() else "ui_offer_tags"))
 	for id: String in ids:
@@ -312,10 +308,10 @@ func _build_offer() -> void:
 		_button(_rows, "tag:" + id, line("ui_row_leave" if left else "ui_row_tag") % [
 			GameState.instrument_name(id, true), RecoveryChain.offer_text(GameState, id)])
 		_text(_rows, line("ui_left_text") if left else TagOut.stops(GameState, id), DIM, 16)
-	var warning: Label = ScopeTheme.label(ZoneSign.line("start") if ZoneSign.is_up(GameState) else "", ON_CREAM, 16)
+	var warning: Label = ScopeTheme.label(ZoneSign.line("start") if ZoneSign.is_up(GameState) else "", DIM, 16)
 	warning.custom_minimum_size.y = 24
 	_jobs.add_child(warning)
-	_button(_jobs, "start", line("ui_start"))
+	FieldPanel.set_primary(_button(_jobs, "start", line("ui_start")))
 
 
 func _build_running(stage: String) -> void:
@@ -323,7 +319,7 @@ func _build_running(stage: String) -> void:
 	var rows: Dictionary = RecoveryChain.work(GameState)
 	_fuel_seen = RecoveryChain.fuel_marks(GameState)
 	var card: VBoxContainer = FieldPanel.card(_rows)
-	_text(card, "DO THIS NEXT    %d of %d" % [step.step, step.of], ScopeTheme.TEAL)
+	_text(card, "DO THIS NEXT    %d of %d" % [step.step, step.of], PaperTheme.TEAL_INK)
 	_next = _text(card, step.text, TEXT, 21)
 	var up: Array[String] = RecoveryChain.to_send(GameState)
 	match step.action:
@@ -347,13 +343,13 @@ func _build_running(stage: String) -> void:
 	for group: String in groups:
 		if groups[group].is_empty():
 			continue
-		_text(_rows, group, ScopeTheme.TEAL, 19)
+		_text(_rows, group, PaperTheme.TEAL_INK, 19)
 		for id: String in groups[group]:
 			var words: String = RecoveryChain.row_text(GameState, id, rows[id])
 			_text(_rows, "%s: %s." % [GameState.instrument_name(id, true), words], DIM if rows[id] == "done" else TEXT)
 	var found: Array = GameState.recal_state["found"]
 	if not found.is_empty():
-		_text(_rows, line("ui_found"), ScopeTheme.AMBER)
+		_text(_rows, line("ui_found"), PaperTheme.WARN)
 		for finding: Dictionary in found:
 			_text(_rows, "- " + str(finding["text"]))
 	_text(_rows, line("ui_running" if stage == "running" else "ui_hint"), DIM, 16)
@@ -380,7 +376,7 @@ func _send_button(parent: Control, up: Array[String]) -> void:
 
 func _build_stamps() -> void:
 	for day: int in GameState.recal_state["stamps"]:
-		_text(_rows, RecoveryChain.stamp_text(day), ScopeTheme.TEAL, 20)
+		_text(_rows, RecoveryChain.stamp_text(day), PaperTheme.TEAL_INK, 20)
 
 
 func _job(job: String) -> void:

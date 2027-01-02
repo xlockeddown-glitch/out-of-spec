@@ -169,8 +169,8 @@ class Comparison extends Control:
 					draw_string(ScopeTheme.body_font(), Vector2(x - 12, 96 if wood else 22),
 						SP811.number(i / 10.0, 0), HORIZONTAL_ALIGNMENT_CENTER, 24, 18, ink)
 		for x: float in [tick(10, true), tick(10, false)]:
-			draw_line(Vector2(x, 42), Vector2(x, 60), ScopeTheme.TEAL, 2)
-		draw_line(Vector2(tick(10, true), 51), Vector2(tick(10, false), 51), ScopeTheme.TEAL, 3)
+			draw_line(Vector2(x, 42), Vector2(x, 60), PaperTheme.TEAL_INK, 2)
+		draw_line(Vector2(tick(10, true), 51), Vector2(tick(10, false), 51), PaperTheme.TEAL_INK, 3)
 
 ## A closer look at the pencil marks and Juniper's birds.
 class Marks extends Control:
@@ -231,8 +231,7 @@ class Page extends SideCardUI:
 			_actions.add_child(marks)
 			_actions.move_child(marks, 0)
 		clock.visible = FrostlineClockQuest.offered(GameState) and GameState.side_state[FrostlineClockQuest.ID].stage in ["", "asked"]
-		var ring := ScopeTheme.focus_box()
-		ring.shadow_size = 0
+		var ring := PaperTheme.ring()
 		for key: Button in [clock, usual]:
 			_stops.erase(key)
 			if key.visible:

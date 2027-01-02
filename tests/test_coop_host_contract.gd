@@ -321,6 +321,9 @@ const ROWS: Array[Dictionary] = [
 	}},
 	{"site": "dome", "checks": ["place"], "reason": "Go to a tank in the dome to lay substrate.",
 		"args": ["main", "rust_sand"], "actions": [&"lay_substrate"]},
+	{"site": "dome", "checks": ["place"], "reason": HomeDecor.NOT_HERE, "actions": {
+		&"buy_home_piece": ["mushroom"], &"set_home_piece": ["main", "hide", "clay_pot"],
+	}},
 	{"site": "dome", "checks": ["place"], "reason": "Kestrel takes slings at the dome airlock.",
 		"args": [], "actions": [&"sell_slings"]},
 	{"site": "bram", "checks": ["far", "nobody", "place"], "actions": {
@@ -582,7 +585,7 @@ const ANYWHERE: Array[Dictionary] = [
 		&"cave_frost_cancel", &"cave_sieve_cancel", &"cook_cancel", &"fish_cancel", &"stop_kite",
 	]},
 	{"reason": "Choose a loadout, a pet setting, or a skill from a menu.", "actions": [
-		&"set_loadout", &"wear_finish", &"set_poncho", &"set_lab_coat_color", &"set_active_pet", &"set_pet_help",
+		&"set_loadout", &"wear_finish", &"set_poncho", &"set_hero", &"set_lab_coat_color", &"set_active_pet", &"set_pet_help",
 		&"take_skill_step", &"return_skill_step", &"spend_xp_certificate",
 	]},
 	{"reason": "Call for recovery from anywhere on your current long haul.", "actions": [&"call_recovery_flight"]},
@@ -1504,6 +1507,8 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 				var open: Array[float] = Pairing.window(Pairing.band_for(args[0], pick[1]), 0.1)
 				if not open.is_empty():
 					args[pick[0]] = open[0]
+		&"buy_home_piece":
+			farm.credits = 1000
 		&"lay_substrate":
 			farm.substrate_stock[args[1]] = 1
 		&"name_gem":

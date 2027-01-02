@@ -660,6 +660,13 @@ func _puffs(pos: Vector3) -> CPUParticles3D:
 	return mist
 
 
+## A piece that would lie on a country trail is never drawn. It stays in `pieces`, because finds are dealt around it.
+func on_trail(piece: Dictionary) -> bool:
+	# A crate goes with the pallet under it.
+	var base: Dictionary = pieces[piece.support] if piece.has("support") else piece
+	return -DrawnPaths.FootPaths.trail_inset(base.at) < base.radius
+
+
 func _refresh() -> void:
 	_refresh_queued = false
 	# Expand each structure once per edit, including its rotated footprint.
@@ -680,7 +687,7 @@ func _refresh() -> void:
 		var shown := 0
 		for i: int in group.ids:
 			var p := pieces[i]
-			var clear := true
+			var clear := not on_trail(p)
 			for cell: Vector2i in p.cells:
 				if GameState.dug.has(cell) or GameState.stone_pieces.has(cell) or built.has(cell):
 					clear = false

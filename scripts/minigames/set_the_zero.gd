@@ -179,7 +179,8 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_coarse_stop = 0.0
 	_fine_stop = 0.0
 	_title_label.text = MinigameScore.practice_title(_base_title, practice)
-	_subject_label.text = subject
+	# The longer practice title needs the whole row.
+	_subject_label.text = "" if practice else subject
 	_skip_button.tooltip_text = MinigameScore.practice_hint(_skip_hint(), practice)
 	_stop_button.disabled = false
 	_stop_button.text = "STOP  [%s]" % Controls.short_prompt(&"ui_accept")
@@ -458,7 +459,7 @@ func _draw_scale() -> void:
 		var is_long: bool = i % 5 == 0
 		_scale.draw_line(Vector2(tick_x, top + bar_h), Vector2(tick_x, top + bar_h - (14.0 if is_long else 7.0)),
 			COLOR_TICK, 2.0 if is_long else 1.0)
-	var font: Font = get_theme_default_font()
+	var font: Font = _scale.get_theme_default_font()
 	_scale.draw_string(font, Vector2(center - 20.0, h - 2.0), "0", HORIZONTAL_ALIGNMENT_CENTER, 40.0, 20, COLOR_MARK)
 	if _stage == Stage.FINE or _stage == Stage.RESULT:
 		# Where the coarse stop was: the end of the fine scale it set.
