@@ -1,4 +1,5 @@
 {
+  "finished_mark": {"radius": 3.2, "opacity": 0.38},
   "places": [
     {"id": "farm", "kind": "home"},
     {"id": "cal_lab", "kind": "home"},
@@ -26,11 +27,11 @@
     {"id": "kestrel", "kind": "people"},
     {"id": "odile", "kind": "people"}
   ],
-  "_known": "`known`: the other places quest steps use. The map shows one only once this player has a reason to know it: an open step points there, or a step there is done.",
+  "_known": "`known`: the other places quest steps use. The map shows one only once this player has a reason to know it: an open step points there, or a step there is done. `ongoing` marks places with a standing activity or person beyond the quest that introduces them.",
   "known": [
     {"id": "west_parcel", "kind": "work"},
     {"id": "south_parcel", "kind": "work"},
-    {"id": "frost_flats", "kind": "work"},
+    {"id": "frost_flats", "kind": "work", "ongoing": true},
     {"id": "claim_puddle", "kind": "work"},
     {"id": "claim_board", "kind": "work"},
     {"id": "roz_claim", "kind": "work"},
@@ -41,13 +42,13 @@
     {"id": "camp_radio", "kind": "work"},
     {"id": "camp_table", "kind": "work"},
     {"id": "b_shift_hatch", "kind": "work"},
-    {"id": "circus_tank_door", "kind": "work"},
-    {"id": "tryout_corner", "kind": "work"},
+    {"id": "circus_tank_door", "kind": "work", "ongoing": true},
+    {"id": "tryout_corner", "kind": "work", "ongoing": true},
     {"id": "dust_meter", "kind": "work"},
     {"id": "boot_washer", "kind": "work"},
     {"id": "helper_line", "kind": "work"},
     {"id": "cold_bridge", "kind": "work"},
-    {"id": "quiet_house_door", "kind": "work"},
+    {"id": "quiet_house_door", "kind": "work", "ongoing": true},
     {"id": "burrow_end_door", "kind": "work"},
     {"id": "quill_ship", "kind": "work"},
     {"id": "star_stand", "kind": "work"},
