@@ -55,7 +55,7 @@
       "b": "Into the ice from the freezer",
       "read_a": "Coming down from warm, it stops at %s °C.",
       "read_b": "Coming up from cold, it stops at %s °C.",
-      "creep": "The thermometer stops a little short on the way. Bring it to the ice from the other side too, and you can take that out.",
+      "creep": "The thermometer stops a little short of where it should. Measure it coming from the other temperature too, and you can take that out.",
       "result": "Together, the two passes say it reads %s °C in the ice, known to ± %s °C (k = %s). The correction is %s °C.",
       "within": "It's inside its limit at the ice point, even when you allow for the uncertainty.",
       "worn": "It reads high, and it's outside its limit. Old glass can do that, but this test can't prove it was the glass."
@@ -73,7 +73,7 @@
   "no_such": "That isn't on the tray.",
   "not_held": "That one is still in the old colony hab. Try the command room upstairs.",
   "called_already": "That one is already written down.",
-  "need_pass": "Do a pass on it first, so you have a reading to judge.",
+  "need_pass": "Measure it first, so you have a reading to judge.",
   "effect_first": "Work out what R-1 did to the lab's scale first.",
   "need_all": "Check all three old standards first.",
   "effect_already": "You have worked that out already.",

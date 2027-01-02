@@ -45,7 +45,7 @@
   "verb_sight_post": "Sight the check post",
   "scooped_log": "Roz: Look at that! It's pure marmalade. The tin's full, and the hook scale is on the board.",
   "pulled_log": "Roz: Out it comes. No harm done. You can always make another hole.",
-  "line_log": "CLAIM LINE: %s° from here (±%s° if steering is in MPE)",
+  "line_log": "CLAIM LINE: %s° from here (±%s° if the steering is within MPE)",
   "roz_first_line": "Roz: One line! Now drive a good way around and shoot another. Where they cross, that's where my fortune is.",
   "roz_second_line": "Roz: Two lines! Walk to the ring where they cross and plant my stake. I've already promised the first delivery to three people.",
   "roz_post": "Roz: The post is painted 300.0°. If your steering reads something else, your lines are off by that much too. Zero it, then shoot both lines again, because the old ones keep the old error.",

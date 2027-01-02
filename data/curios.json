@@ -24,7 +24,7 @@
         "plain": { "value": 0.5, "words": "Repeats to %s °C. Probably!" },
         "handy": { "value": 0.2, "words": "Repeats to %s °C. Every time!" },
         "swanky": { "value": 0.1, "words": "REPEATS TO %s °C! Chefs love it!" },
-        "outrageous": { "value": 0.05, "words": "REPEATS TO %s °C!! Tells your socks apart!!" },
+        "outrageous": { "value": 0.05, "words": "REPEATS TO %s °C!! Notices when someone sneezes!!" },
         "preposterous": { "value": 0.02, "words": "REPEATS TO %s °C!!! TELLS YOU NEXT YEAR'S WEATHER TODAY!!!" }
       }
     },
@@ -79,7 +79,7 @@
       "name": "Two baths",
       "asks": "In ice (true %s °C) it reads %s °C. In the warm bath (true %s °C) it reads %s °C. In the third bath it reads %s °C, and when dipped again %s °C. Going by the first dip, what is the third bath's true temperature, in °C?",
       "mistakes": { "offset_only": "You took off the error it has in ice. Is it off by just as much in the warm bath?" },
-      "general": "From ice to the warm bath it went from %s °C to %s °C, but the true rise was %s °C. How much does it climb for each true degree?"
+      "general": "From ice to the warm bath it went from %s °C to %s °C, but the true rise was %s °C. How many degrees does it show for each true degree?"
     },
     "five_weighings": {
       "name": "Five weighings",
@@ -136,9 +136,9 @@
   "lines": {
     "featured": "Today's featured box: %s.",
     "bunting": "Today's star is the %s! The goat came second!",
-    "marked": "Tested and filed.",
+    "marked": "It's already tested and filed.",
     "tested": "That was today's featured box. It's tested and written up.",
-    "already": "Today's featured box is already in the book.",
+    "already": "Today's featured box has already been written up.",
     "fresh": "It's a new day at the bench. Pick the test again.",
     "near": "Step up to the Prove-It Bench.",
     "host_only": "Only the host runs the mountain and the bench.",
