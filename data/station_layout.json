@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 334 station layout: districts, plazas and junction nodes on the surface, in metres (x, z; north is -z). The terrain is fixed (old saves depend on it), so the layout uses the flat ground there is: a core on the farm's level ground, four districts on the flat lobes around it, and frontier outposts on the flat belt near the edge. Sites are not listed with positions here: scripts/world/station_layout.gd reads them from their own constants, so nothing is kept twice. Junctions are the named nodes the path network connects; links are slice 334's suggested trunk lines, kept as history. Slice 335's paths are the roads: each is {from, to, via}, from and to are node ids (a junction, a site, or a biome with a marker) and via holds optional bends [x, z]; scripts/world/path_network.gd works out where each end stops (a pad's edge, a building's door, a junction's point). foot_paths are painted walking routes with a unique id, site or [x, z] ends and [x, z] bends. served_by names the node a site with no path of its own is reached through. [PLACEHOLDER] names and sizes.",
+  "_note": "Slice 334 station layout: districts, plazas and junction nodes on the surface, in metres (x, z; north is -z). The terrain is fixed (old saves depend on it), so the layout uses the flat ground there is: a core on the farm's level ground, four districts on the flat lobes around it, and frontier outposts on the flat belt near the edge. Sites are not listed with positions here: scripts/world/station_layout.gd reads them from their own constants, so nothing is kept twice. Junctions are the named nodes the path network connects; links are slice 334's suggested trunk lines, kept as history. Slice 335's paths are the roads: each is {from, to, via}, from and to are node ids (a junction, a site, or a biome with a marker) and via holds optional bends [x, z]; scripts/world/path_network.gd works out where each end stops (a pad's edge, a building's door, a junction's point). foot_paths are painted walking routes with a unique id, site or [x, z] ends and [x, z] bends. served_by names the node a site with no path of its own is reached through. [PLACEHOLDER] names and sizes. Slice 1254's trails are the country lanes: the river and lake lane, the two ways to the circus, and a faint trail to Groundfall. They are painted ground and nothing more. Nothing that deals finds, sets posts or times the wheels reads them, so adding one moves nothing on an old farm.",
   "layout_version": 1,
   "districts": [
     {"id": "core", "name": "Station Core", "role": "core", "centre": [0, 0], "radius_m": 40,
@@ -54,6 +54,15 @@
     {"id": "bench", "from": [-7, 19.4], "to": "tunnel_exit", "via": [[-4, 22.5], [-4, 26]]},
     {"id": "cistern", "from": [-13.6, 4], "to": [-12.9, 13.2], "via": [[-14, 8], [-13.6, 11.6]]},
     {"id": "stall", "from": [16, 0.4], "to": [13.5, 13], "via": [[15, 1.2], [12.8, 2.6], [12.7, 8.5]]}
+  ],
+  "trails": [
+    {"id": "river", "from": [-21, -2.3], "to": [-18.0, 86.2], "via": [[-20.6, 3], [-20.9, 12], [-22.5, 16.6], [-28, 18.2], [-35.5, 18.8], [-37.6, 22], [-37.9, 28], [-41.5, 35], [-48, 40], [-54, 45.5], [-57, 51], [-56.8, 57], [-58, 65], [-60.6, 71], [-57, 77], [-48, 80.5], [-38, 82.8], [-30, 85.4]]},
+    {"id": "bridge_east", "from": [-54, 45.5], "to": [-59, 41.3], "via": [[-56.8, 43.4]]},
+    {"id": "bridge_west", "from": [-74, 30], "to": [-68.6, 32.3], "via": [[-71.5, 31.4]]},
+    {"id": "circus", "from": [52, 77.6], "to": [45, 111.6], "via": [[51.2, 81], [48.6, 85], [43, 90], [38, 95], [36.6, 102], [36.8, 109], [39, 113], [43, 113.6]]},
+    {"id": "circus_west", "from": [8, 91], "to": [36.6, 102], "via": [[14, 91.2], [23, 91.4], [31.8, 92.8]]},
+    {"id": "groundfall", "from": [-57.5, 16], "to": [-76.8, -3], "faint": true, "via": [[-61, 11], [-67, 5.5], [-71, -0.5]]},
+    {"id": "hab", "from": [90.2, 16.4], "to": [94.3, 15.1], "via": [[92.4, 16.1]]}
   ],
   "paths": [
     {"from": "farm", "to": "gate_west", "via": [[-22, -2.5]]},
