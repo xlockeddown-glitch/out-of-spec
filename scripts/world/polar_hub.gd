@@ -8,6 +8,7 @@ extends "res://scripts/basalt_tunnels.gd"
 ## and the shared clock: fog on, far finds hidden. A look [PLACEHOLDER]: no art yet.
 
 const Rope := preload("res://scripts/world/flag_rope.gd")
+const ZoneGates := preload("res://scripts/world/zone_gates.gd")
 const SIGN: String = "sign"
 ## The hatch down into the buried drill hut, on foot (PolarCrawl).
 const CRAWL: String = "crawl_hatch"
@@ -57,6 +58,7 @@ func _build_zone() -> void:
 		_decor.add_child(preload("res://scripts/world/glove_rail.gd").new())
 		PolarCrawl.build_hub_hatch(_decor)
 		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
+		_decor.add_child(ZoneGates.new(PolarDepth.ZONE, GameState.world_seed))
 	_add_scatter()
 	var trail := _rover.get_parent().get_node("ZoneTrail") as MultiMeshInstance3D
 	PolarLook.add_floor(_decor, _built_depth, ZoneDepth.local_layout if _below else {},

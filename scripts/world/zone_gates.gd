@@ -1,0 +1,133 @@
+extends Node3D
+## The two far hubs share the same cut into the rock. Keep the entire foot of
+## every piece on rock, even beside an empty camp or an unopened quest. Only
+## the pennants pass over the road. Neither the floor nor the deal needs a mask.
+
+const TABLE := "res://data/zone_gates.json"
+const TRACKS := "res://data/track_gates.json"
+
+var pieces: Array[Dictionary] = []
+
+
+func _init(zone: String, world_seed: int) -> void:
+	name = "ZoneGates"
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
+	var farm: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TRACKS))
+	var track: Dictionary = table[zone]
+	var grid := ZoneDepth.grid_for(0, world_seed, 0, zone)
+	var post: StringName
+	for row: Dictionary in farm.tracks:
+		if row.zone == zone:
+			post = StringName(row.post)
+
+	var models: Dictionary[StringName, StreetKit.Bag] = {}
+	var radii: Dictionary[StringName, float] = {}
+	var groups: Dictionary[StringName, Array] = {}
+	for row: Array in table.shared + track.verge:
+		var kind := StringName(row[0])
+		if not models.has(kind):
+			var foot: Array = table.foot_m[row[0]]
+			models[kind] = _model(kind, post, track, Vector3(foot[0], table.foot_depth_scale, foot[1]))
+			var reach := 0.0
+			for v: Vector3 in models[kind].verts:
+				reach = maxf(reach, Vector2(v.x, v.z).length())
+			radii[kind] = reach
+		var size := float(row[4])
+		var at := Vector3(row[1], table.height_m, row[2])
+		var radius: float = radii[kind] * size
+		if not _on_rock(grid, at, radius):
+			continue
+		var pose := Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3.ONE * size), at)
+		pieces.append({"kind": kind, "pose": pose, "radius": radius})
+		groups.get_or_add(kind, []).append(pose)
+		if kind == &"steam_pot":
+			var mist := OuterFill.steam_at(self, pose * (Vector3.UP * float(farm.steam_height_m)))
+			mist.use_fixed_seed = true
+			mist.seed = ZoneDepth.mix(world_seed, pieces.size())
+
+	# A cave has its own steady light. Never inherit or change the farm's night switch.
+	var warm := StreetKit.material().duplicate() as ShaderMaterial
+	warm.set_shader_parameter("glow", StreetKit.table().numbers.glow_night)
+	var joined := StreetKit.Bag.new()
+	_wires(joined, groups, farm)
+	for kind: StringName in groups:
+		var poses: Array = groups[kind]
+		if poses.size() > 2:
+			_batch(kind, models[kind], poses, warm)
+		else:
+			for pose: Transform3D in poses:
+				joined.put(models[kind], pose)
+	if not joined.verts.is_empty():
+		var drawing := MeshInstance3D.new()
+		drawing.name = "Gate"
+		drawing.mesh = joined.mesh()
+		drawing.material_override = warm
+		add_child(drawing)
+
+
+## The center alone misses the ends of a rail and the pipe's off-center fittings.
+static func _on_rock(grid: PackedStringArray, at: Vector3, radius: float) -> bool:
+	var cell := ZoneTrails.cell_at(grid, at)
+	var reach := ceili(radius / TunnelRock.CELL_M)
+	for y: int in range(cell.y - reach, cell.y + reach + 1):
+		for x: int in range(cell.x - reach, cell.x + reach + 1):
+			var near_cell := Vector2i(x, y)
+			if not ZoneTrails.is_floor(grid, near_cell):
+				continue
+			var offset := TunnelRock.at_in(grid, near_cell) - at
+			var gap := (Vector2(offset.x, offset.z).abs() - Vector2.ONE * TunnelRock.CELL_M * 0.5).max(Vector2.ZERO)
+			if gap.length() < radius:
+				return false
+	return true
+
+
+static func _model(kind: StringName, post: StringName, track: Dictionary, foot: Vector3) -> StreetKit.Bag:
+	var bag := StreetKit.Bag.new()
+	bag.put(StreetKit.model(track.foot), Transform3D(Basis.from_scale(foot), Vector3.ZERO))
+	# Bag.put rotates normals. The long, narrow bases also need inverse scaling.
+	for i: int in bag.norms.size():
+		bag.norms[i] = (bag.norms[i] / foot).normalized()
+	var trim := Transform3D.IDENTITY
+	if kind == StreetKit.SIGN:
+		bag.put(StreetKit.sign_board(track.picture, ""), Transform3D.IDENTITY)
+		trim.basis = Basis.from_scale(Vector3.ONE * StreetKit.SIGN_SCALE)
+	else:
+		bag.put(StreetKit.model(post if kind == &"post" else kind), Transform3D.IDENTITY)
+	if String(kind) in track.caps:
+		bag.put(StreetKit.model(track.foot, String(kind)), trim)
+	return bag
+
+
+static func _wires(bag: StreetKit.Bag, groups: Dictionary, farm: Dictionary) -> void:
+	var posts: Array = groups.get(&"post", [])
+	if posts.size() == 2:
+		var spool := Vector3.UP * float(farm.spool_m)
+		var a: Vector3 = posts[0] * spool
+		var b: Vector3 = posts[1] * spool
+		bag.put(StreetKit.cable(a, b, farm.sag_m, farm.cable_radius_m), Transform3D.IDENTITY)
+		bag.put(StreetKit.pennants(a, b, farm.sag_m), Transform3D.IDENTITY)
+	var poles: Array = groups.get(StreetKit.POLE, [])
+	var wire: Dictionary = StreetKit.table().numbers
+	for i: int in range(1, poles.size()):
+		for cap: Vector3 in StreetKit.CAPS:
+			var a: Vector3 = poles[i - 1] * cap
+			var b: Vector3 = poles[i] * cap
+			var sag := minf(a.distance_to(b) * float(wire.sag), wire.sag_most_m)
+			bag.put(StreetKit.cable(a, b, sag, wire.cable_radius_m), Transform3D.IDENTITY)
+			if cap == StreetKit.CAPS[1]:
+				bag.put(StreetKit.lanterns(a, b, sag), Transform3D.IDENTITY)
+
+
+func _batch(kind: StringName, model: StreetKit.Bag, poses: Array, warm: ShaderMaterial) -> void:
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.mesh = model.mesh()
+	multi.instance_count = poses.size()
+	for i: int in poses.size():
+		multi.set_instance_transform(i, poses[i])
+	var drawing := MultiMeshInstance3D.new()
+	drawing.name = kind
+	drawing.multimesh = multi
+	drawing.material_override = warm
+	drawing.set_meta(ZoneTrail.PLACED_META, poses)
+	add_child(drawing)
