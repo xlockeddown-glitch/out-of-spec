@@ -6,6 +6,7 @@ extends RefCounted
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const SessionScript: GDScript = preload("res://scripts/autoload/CoopSession.gd")
+const NoFirstWeek: GDScript = preload("res://tests/helpers/no_first_week.gd")
 const ProtocolPin: GDScript = preload("res://tests/helpers/protocol_pin.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
@@ -28,10 +29,12 @@ func _run(body: Callable, fixtures: Array = []) -> String:
 			mine[StringName(str(quest["id"]))] = quest
 		table["quests"] = mine
 	GameClock.elapsed_days = 0.0
+	var week: Dictionary = NoFirstWeek.off()
 	var gs: GameStateScript = _farm()
 	# A body that stops on a script error returns null, which must not pass.
 	var out: Variant = body.call(gs)
 	gs.free()
+	NoFirstWeek.back(week)
 	FarmCommands.guest = false
 	table["quests"] = shipped
 	GameClock.elapsed_days = saved_day

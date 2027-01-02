@@ -14,6 +14,7 @@ func _state() -> GameStateScript:
 
 func _hold() -> Dictionary:
 	return {
+		"week": preload("res://tests/helpers/no_first_week.gd").off(),
 		"guest": FarmCommands.guest,
 		"days": GameClock.elapsed_days,
 		"waits": GameClock.morning_waits,
@@ -24,6 +25,7 @@ func _hold() -> Dictionary:
 
 
 func _restore(held: Dictionary, gs: GameStateScript = null) -> void:
+	preload("res://tests/helpers/no_first_week.gd").back(held["week"])
 	FarmCommands.guest = held["guest"]
 	GameClock.elapsed_days = held["days"]
 	GameClock.morning_waits = held["waits"]
