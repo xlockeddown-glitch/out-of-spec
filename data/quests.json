@@ -2658,6 +2658,54 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thanks to you, I can tell when that parcel left. I've filed the times in triplicate."}
     },
     {
+      "id": "winifreds_three_minute_egg", "kind": "story", "giver": "winifred", "title": "The Three-Minute Egg", "scope": "farm", "zone": "deimos",
+      "side": true, "queue": false, "gates": {"lab_level": 47}, "offer": {"when": "counter", "counter": "reached_deimos", "at_least": 1},
+      "offer_line": "Six minutes to spare, and I've spent ninety of them on an egg.",
+      "steps": [
+        {"id": "sand", "text": "Call Winifred at the notice board on Deimos about her egg.",
+          "check": "side_stage", "quest": "winifreds_three_minute_egg", "is": ["sand", "watch", "whole", "timer", "shelf"]},
+        {"id": "whole", "text": "At the Deimos board, mark the sand twice, five minutes apart.",
+          "check": "side_stage", "quest": "winifreds_three_minute_egg", "is": ["whole", "timer", "shelf"]},
+        {"id": "timer", "text": "At the Deimos board, work out how long all the sand takes.",
+          "check": "side_stage", "quest": "winifreds_three_minute_egg", "is": ["timer", "shelf"]},
+        {"id": "shelf", "text": "Pick a timer for Winifred at the Deimos board.",
+          "check": "side_stage", "quest": "winifreds_three_minute_egg", "is": ["shelf"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you for timing my egg. I even had time to write Philippa a letter."}
+    },
+    {
+      "id": "alfs_weightless_parcels", "kind": "story", "giver": "alf", "title": "It Weighs Nothing", "scope": "farm", "zone": "phobos",
+      "side": true, "queue": false, "gates": {"lab_level": 49}, "offer": {"when": "counter", "counter": "reached_phobos", "at_least": 1},
+      "offer_line": "Forty-one years of people saying their bag weighed nothing. Here it's finally true.",
+      "steps": [
+        {"id": "loose", "text": "Call Alf at the Phobos notice board about his parcels.",
+          "check": "side_stage", "quest": "alfs_weightless_parcels", "is": ["loose", "rattle", "tight", "count", "light", "heavy", "blue_test", "gold_test", "red", "blue", "gold", "sorted"]},
+        {"id": "light", "text": "At the Phobos board, secure a parcel and time ten wobbles.",
+          "check": "side_stage", "quest": "alfs_weightless_parcels", "is": ["light", "heavy", "blue_test", "gold_test", "red", "blue", "gold", "sorted"]},
+        {"id": "red", "text": "At the Phobos board, time both check masses and the other parcels.",
+          "check": "side_stage", "quest": "alfs_weightless_parcels", "is": ["red", "blue", "gold", "sorted"]},
+        {"id": "sorted", "text": "Match all three labels to the parcels at the Phobos board.",
+          "check": "side_stage", "quest": "alfs_weightless_parcels", "is": ["sorted"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you for sorting those parcels. I've sent each one to the right floor."}
+    },
+    {
+      "id": "lowells_birthday_balloon", "kind": "story", "giver": "lowell", "title": "Her Birthday Balloon", "scope": "farm", "zone": "polar_caps",
+      "side": true, "queue": false, "gates": {"lab_level": 61}, "offer": {"when": "counter", "counter": "reached_polar_caps", "at_least": 1},
+      "offer_line": "I've brought four balloons and a cake. I ate some of the cake, so now it's four balloons.",
+      "steps": [
+        {"id": "pump", "text": "Call Lowell at the Polar Caps notice board about his mother's birthday.",
+          "check": "side_stage", "quest": "lowells_birthday_balloon", "is": ["pump", "tape", "carry", "wait", "cold", "size", "photo"]},
+        {"id": "cold", "text": "At the Polar Caps board, help Lowell measure the balloon indoors and on the porch.",
+          "check": "side_stage", "quest": "lowells_birthday_balloon", "is": ["cold", "size", "photo"]},
+        {"id": "size", "text": "At the Polar Caps board, bring the balloon back into the warm room and check for a leak.",
+          "check": "side_stage", "quest": "lowells_birthday_balloon", "is": ["size", "photo"]},
+        {"id": "photo", "text": "At the Polar Caps board, size the balloon for the hoop in the cold porch.",
+          "check": "side_stage", "quest": "lowells_birthday_balloon", "is": ["photo"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "Thanks for helping with the picture. Mom recognized the porch by the patch on the door."}
+    },
+    {
       "id": "a_hands_width", "kind": "story", "giver": "nana", "title": "A Hand's Width Too Long", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "nana_says_its_in_tune"},
       "offer": {"when": "zone_visited", "zone": "polar_caps"},

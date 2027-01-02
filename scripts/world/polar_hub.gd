@@ -283,11 +283,15 @@ func _use_hub(target: Dictionary) -> void:
 		CRAWL:
 			_go_crawl()
 		SIGN:
-			for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
-					GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", PolarDepth.ZONE):
-				_hud.push_log(line)
+			PolarBalloonQuest.new().open_board(self, _read_polar_notices)
 		_:
 			super._use_hub(target)
+
+
+func _read_polar_notices() -> void:
+	for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
+			GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", PolarDepth.ZONE):
+		_hud.push_log(line)
 
 
 func _taken_today() -> Array:

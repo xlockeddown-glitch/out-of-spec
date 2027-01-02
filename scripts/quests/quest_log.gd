@@ -200,8 +200,19 @@ static func step_count(step: Dictionary, entry: Dictionary, kept: Dictionary = {
 ## The list of `player_id` on `farm` (a GameState, the host's or a guest's copy).
 static func of(farm: Node, player_id: String, with_done: bool = true) -> Dictionary:
 	var own: Variant = farm.player_quest_state.get(player_id, {})
-	return build(QuestEngine.quests(), farm.quest_state, own if own is Dictionary else {},
+	var logbook := build(QuestEngine.quests(), farm.quest_state, own if own is Dictionary else {},
 		{ CONTRACT_RUN: [farm.contract_run, farm.contract_run_needed()], "soil_left": farm.untilled_cells }, with_done)
+	for row: Dictionary in logbook.open:
+		if row.id not in [DeimosEggQuest.ID, PhobosParcelsQuest.ID]:
+			continue
+		var moon := Shuttle.DEIMOS if row.id == DeimosEggQuest.ID else Shuttle.PHOBOS
+		if farm.place_of(player_id) == moon:
+			continue
+		var flight := Shuttle.next_bookable(moon, GameClock.elapsed_days)
+		if flight > GameClock.elapsed_days:
+			row.step = "Take the next shuttle to %s on day %s at %s. Use the notice board." % [
+				Shuttle.moon_name(moon), SP811.integer(floori(flight) + 1), Shuttle.clock_text(flight)]
+	return logbook
 
 
 ## Only the open rows of `of`, for everything that doesn't list what is done.

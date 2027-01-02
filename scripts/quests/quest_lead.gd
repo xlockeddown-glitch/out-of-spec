@@ -172,6 +172,8 @@ static func _is_shut(farm: Node, who: String, quest: Dictionary, place: String) 
 		return TunnelRecall.closed(GameClock.elapsed_days) or (PADS[place] == MINE and not farm.mine_gate_open)
 	if place == TERMINAL and here == ZonePresence.FARM:
 		var moon: String = str(quest.get("zone", ""))
+		if quest.get("id") in [DeimosEggQuest.ID, PhobosParcelsQuest.ID]:
+			return not farm.shuttle_licensed or Shuttle.next_bookable(moon, GameClock.elapsed_days) != GameClock.elapsed_days
 		return not farm.shuttle_licensed or (Shuttle.is_moon(moon) and not Shuttle.is_open(moon, GameClock.elapsed_days))
 	return false
 
