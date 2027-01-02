@@ -33,6 +33,10 @@ const STICKERS: Dictionary[String, Array] = {
 }
 ## The keys of a card that are not its main one, in turn.
 const KEY_FACES: Array[Color] = [PaperTheme.BLUE, PaperTheme.PEACH, PaperTheme.LILAC, PaperTheme.MINT, PaperTheme.HONEY]
+const LIVE_KEYS: Array[String] = [
+	SunshineQuest.ID, TrolleyQuest.ID, TeacupsQuest.ID, NightVisitorQuest.ID,
+	PenhallowDoubleNine.ID, PenhallowWindowJam.ID, UpshawStoolMark.ID, RiverSpeedQuest.ID, SpeedingQuest.ID,
+]
 
 var _paper: Dictionary = {}
 var quest: String
@@ -59,6 +63,9 @@ var _before: Control
 var _wide: bool
 var _day: int
 var _drawn: Control  # What Nettie's quests draw beside the words. It may have keys of its own.
+var _live_keys: bool
+var _main_key: Button
+var _pressed_key: Button
 
 ## Only a guessed angle steps. The two observations never move.
 class Pictures extends Control:
@@ -218,7 +225,10 @@ func _ready() -> void:
 	_before = get_viewport().gui_get_focus_owner()
 	_blocked = RoverController.input_blocked
 	RoverController.input_blocked = true
+	_live_keys = quest in LIVE_KEYS
 	var host := Control.new()
+	host.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+	host.set_meta(PhoneZoom.LOCAL_OVERSAMPLING, true)
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
@@ -279,6 +289,8 @@ func _ready() -> void:
 	_lines = FieldPanel.stack(column, 4 if _wide else 8)
 	_actions = FieldPanel.stack(column, 8)
 	_close = _shell.close_key(SideCase.words("close"), queue_free)
+	if _live_keys:
+		dress_key(_close)
 	if _wide:
 		room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -331,7 +343,6 @@ func _fit() -> void:
 		# Canvas units normally shrink with the whole HUD. Keep a key at least 48 screen pixels tall.
 		var host: Control = center.get_parent()
 		var zoom := maxf(minf(1, size.y / 600), 0.8 / get_viewport().get_screen_transform().get_scale().y)
-		host.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
 		host.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		host.scale = Vector2.ONE * zoom
 		host.size = size / zoom
@@ -366,9 +377,33 @@ func _exit_tree() -> void:
 func _button(parent: Control, text: String, press: Callable) -> void:
 	var button: Button = ScopeTheme.button(PlayerText.glue(text), 22)
 	button.custom_minimum_size = Vector2(58, 50)
-	button.pressed.connect(press)
+	if _live_keys:
+		dress_key(button)
+		button.pressed.connect(_press_key.bind(button, press))
+	else:
+		button.pressed.connect(press)
 	parent.add_child(button)
 	_stops.append(button)
+
+
+func dress_key(button: Button) -> void:
+	button.add_theme_stylebox_override(&"focus", PaperTheme.ring())
+	_face_key(button, false)
+	ScopeTheme.animate_key(button)
+
+
+func _face_key(button: Button, main: bool) -> void:
+	var warm: Color = PaperTheme.HONEY.lerp(_shell.sticker.color(), 0.35)
+	var face: StyleBox = button.get_theme_stylebox(&"normal")
+	PaperTheme.tint(button, warm if main else warm.lerp(Color.WHITE, 0.55),
+		face.get_margin(SIDE_LEFT), face.get_margin(SIDE_RIGHT))
+
+
+## Extra keys can send an answer through a page's own callback.
+func _press_key(key: Button, press: Callable) -> void:
+	_pressed_key = key
+	press.call()
+	_pressed_key = null
 
 ## A notice about a parked rover or the end of an hour has no signal of its own. A card with a notice, even an
 ## empty one, is looked at again twice a second.
@@ -546,6 +581,8 @@ func _refresh() -> void:
 					if not _busy and Time.get_ticks_msec() >= _hold_until:
 						alternate.call(self)
 			_again = _shell.key(again, press)
+			if _live_keys:
+				dress_key(_again)
 			_shell.footer.move_child(_again, _close.get_index())
 		_again.visible = again != ""
 		if _again.visible:
@@ -558,11 +595,14 @@ func _refresh() -> void:
 	if card.has("notice"):
 		_shell.note.text = card.notice
 	_wait_on().grab_focus()
+	_main_key = null
+	var next_keys: Array[Button] = []
 	for child: Node in _actions.get_children():
 		_actions.remove_child(child)
 		child.queue_free()
 	if not bench.is_empty():
-		HandWork.add_to(self, _actions, bench)
+		var work: HandWork = HandWork.add_to(self, _actions, bench)
+		_main_key = work.key
 	elif has_meta(HandWork.NEXT):
 		remove_meta(HandWork.NEXT)  # Only a job that follows at once takes the focus.
 	if card.has("unit"):
@@ -586,6 +626,7 @@ func _refresh() -> void:
 		_button(entry if _wide else pad, SideCase.words("clear"), _number.clear)
 		_button(entry if _wide else _actions, SideCase.words("answer"), _answer)
 		FieldPanel.set_primary(_stops.back() as Button)
+		_main_key = _stops.back() as Button
 	elif action in [&"side_step", &"side_read", &"side_answer", &"side_choose"]:
 		var side_by_side: Control = _actions
 		if not bench.is_empty() or card.has("columns"):  # The picture takes the room of two rows of buttons. Four short ones stand under what they name.
@@ -601,12 +642,26 @@ func _refresh() -> void:
 				_button(side_by_side, choices[arg], _send.bind(action, arg))
 				if choices.size() == 1:
 					FieldPanel.set_primary(_stops.back() as Button)
-				else:
+					_main_key = _stops.back() as Button
+				elif not _live_keys:
 					PaperTheme.tint(_stops.back() as Button, KEY_FACES[choices.keys().find(arg) % KEY_FACES.size()])
+				next_keys.append(_stops.back() as Button)
 				_stops.back().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for caption: String in extra:
 		_button(_actions, caption, _press_extra.bind(extra[caption]))
-		PaperTheme.tint(_stops.back() as Button, PaperTheme.LILAC)
+		if not _live_keys:
+			PaperTheme.tint(_stops.back() as Button, PaperTheme.LILAC)
+		next_keys.append(_stops.back() as Button)
+	if _live_keys:
+		if _main_key == null and next_keys.size() == 1:
+			_main_key = next_keys[0]
+		if _main_key != null:
+			_face_key(_main_key, true)
+		else:
+			# When there are several possible answers, the player's focus chooses the warm key.
+			for key: Button in next_keys:
+				key.focus_entered.connect(_face_key.bind(key, true))
+				key.focus_exited.connect(_face_key.bind(key, false))
 	if _wide:
 		for stop: Control in _stops:
 			stop.custom_minimum_size = stop.custom_minimum_size.max(Vector2(62, 62))
@@ -649,23 +704,34 @@ func _press_extra(call: Callable) -> void:
 		_refresh()
 
 func _answer() -> void:
+	if _live_keys and _pressed_key == null:
+		ScopeTheme.press_key(_main_key)
 	var text: String = _number.text.strip_edges()
 	if not text.is_valid_float() or not is_finite(text.to_float()):
 		_shell.note.text = SideCase.words("number")
+		if _live_keys:
+			ScopeTheme.key_verdict(_main_key, false)
 		return
 	_send(&"side_answer", text.to_float())
 
-func _send(action: StringName, arg: Variant) -> void:
+func _send(action: StringName, arg: Variant, source: Button = null) -> void:
 	if _busy or is_queued_for_deletion() or Time.get_ticks_msec() < _hold_until:
 		if _again != null and _again.visible and not is_queued_for_deletion():
 			_wait_on().grab_focus()
 		return
 	_busy = true
 	var before := _shown
+	var stage: String = SideCase.stage_of(GameState, quest)
+	var key: Button = source if source != null else (_pressed_key if _pressed_key != null else _main_key)
+	var caption: String = key.text if is_instance_valid(key) else ""
 	var answer: Variant = await FarmCommands.request(action, [quest, arg])
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_busy = false
+	if _live_keys and caption != "" and answer is Dictionary:
+		# The host sends the book first. A free try can be accepted yet leave the question open.
+		var right: bool = answer.get("ok", false) and (action != &"side_answer" or stage != SideCase.stage_of(GameState, quest))
+		_show_verdict(key if is_instance_valid(key) else null, caption, right)
 	# The farm's news can redraw this page before the reply arrives (always, for the host).
 	# The reply still belongs to whoever pressed, less any line the new page already says.
 	var said: String = PlayerText.glue(_spoken(WellUI.said_by(answer), describe.call(GameState.side_state[quest].duplicate())))
@@ -693,6 +759,22 @@ func _send(action: StringName, arg: Variant) -> void:
 		return
 	_hold_until = Time.get_ticks_msec() + ElevatorMissingUI.HOLD_MS
 	_wait_on().grab_focus()
+
+
+func _show_verdict(key: Button, caption: String, right: bool) -> void:
+	if is_instance_valid(key) and key.is_inside_tree():
+		ScopeTheme.key_verdict(key, right)
+		return
+	# An answer may replace the keys synchronously. Use the replacement if one
+	# still bears the same caption, or light the next key as confirmation.
+	for stop: Control in _stops:
+		if stop is Button and (stop as Button).text == caption:
+			ScopeTheme.key_verdict(stop as Button, right)
+			return
+	if right:
+		ScopeTheme.key_verdict(_main_key if is_instance_valid(_main_key) else _close, true)
+	else:
+		ScopeTheme.shake_control(_shell.note)
 
 ## Someone who stands in front of you is not on the radio.
 func _spoken(line: String, card: Dictionary) -> String:

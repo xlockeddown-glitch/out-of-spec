@@ -15,6 +15,7 @@ func _topic(text: String, next: Callable) -> void:
 		tree_exited.connect(next, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 		queue_free())
 	_shell.footer.move_child(button, _again.get_index())
+	dress_key(button)
 	button.custom_minimum_size = Vector2(62, 62)
 	button.add_theme_font_size_override(&"font_size", 19)
 	button.add_theme_stylebox_override("focus", _close.get_theme_stylebox("focus"))

@@ -46,6 +46,8 @@ func _add_keys() -> void:
 func _key(caption: String, what: Callable) -> void:
 	var button: Button = ScopeTheme.button(caption, 26)
 	button.custom_minimum_size = Vector2(70, 62)
+	if page != null:
+		page.dress_key(button)
 	button.pressed.connect(what)
 	_keys.add_child(button)
 	_buttons.append(button)

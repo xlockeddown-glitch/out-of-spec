@@ -7,6 +7,7 @@ var job := PenhallowWindowJam.new()
 var jar := -1
 var elapsed := 0.0
 var from_lid := false
+var _drop_key: WeakRef
 
 
 func _row() -> Dictionary:
@@ -42,6 +43,7 @@ func drop(which: int) -> void:
 	jar = which
 	elapsed = 0.0
 	from_lid = level == 0
+	_drop_key = weakref(page._pressed_key) if is_instance_valid(page._pressed_key) else null
 	page._shell.note.text = ""
 
 
@@ -70,10 +72,13 @@ func _process(delta: float) -> void:
 		return
 	var finished := jar
 	jar = -1
+	var key: Button = _drop_key.get_ref() as Button if _drop_key != null else null
+	_drop_key = null
 	if from_lid:
 		page._shell.note.text = job.line("too_soon")
+		ScopeTheme.key_verdict(key, false)
 	else:
-		page._send(&"side_read", finished)
+		page._send(&"side_read", finished, key)
 
 
 func _picture() -> void:

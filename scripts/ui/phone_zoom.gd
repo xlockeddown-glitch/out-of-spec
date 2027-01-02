@@ -23,6 +23,8 @@ const LOOK_EVERY: float = 0.2
 const GROUP: StringName = &"phone_zoom_page"
 ## A page with this meta makes its own words and keys larger.
 const OWN_FIT: StringName = &"phone_own_fit"
+## This page's canvas items already rasterize text at their own scale.
+const LOCAL_OVERSAMPLING: StringName = &"phone_local_oversampling"
 ## A page with this meta has nothing behind it, so there is no key to close it.
 const NO_CLOSE: StringName = &"phone_no_close"
 ## A page with this meta belongs to play: it keeps to the right, so the middle of the world stays in view.
@@ -57,6 +59,7 @@ var _on: bool = false  # a page that is gone leaves nothing in _host to ask
 var _whole: bool = false  # see WHOLE
 var _host: Control
 var _panel: Control
+var _previous_oversampling: float = -1.0
 var _down: float = 0.0
 var _wait: float = 0.0
 var _seen: Array[Node] = []  # the pages that showed when last looked at
@@ -323,14 +326,17 @@ func _look(pages: Array[Node]) -> void:
 		if node.get_viewport() != get_tree().root:
 			continue
 		var found: Control = panel_of(node)
-		if found == null:
+		var local_host: Control = node as Control if node.has_meta(LOCAL_OVERSAMPLING) else null
+		if found == null and local_host == null:
 			continue
-		var layer: CanvasLayer = found.get_canvas_layer_node()
+		# A self-fitting card still covers older pages. Zooming one behind it would
+		# apply a viewport override on top of the card's own scale.
+		var layer: CanvasLayer = (found if found != null else local_host).get_canvas_layer_node()
 		var at: int = layer.layer if layer != null else 0
 		if at >= top:
 			top = at
 			panel = found
-			host = host_of(found, node)
+			host = host_of(found, node) if found != null else null
 			_close_key.visible = not node.has_meta(NO_CLOSE)
 			_whole = node.has_meta(WHOLE)
 	if host == null and _on or host != _host or panel != _panel:
@@ -507,7 +513,11 @@ func _place() -> void:
 	if _panel.has_meta(AT_BOTTOM) and over == 0.0:
 		corner.y = room.y - tall - EDGE
 	_host.scale = Vector2.ONE * zoom
-	get_tree().root.oversampling_override = pixels() * zoom  # or the letters are blurred
+	if not _host.has_meta(LOCAL_OVERSAMPLING):
+		var root: Window = get_tree().root
+		if _previous_oversampling < 0.0:
+			_previous_oversampling = root.oversampling_override
+		root.oversampling_override = pixels() * zoom
 	_host.global_position = corner - inside.position * zoom
 	_keys.visible = over > 0.0
 	if _keys.visible:
@@ -561,8 +571,9 @@ func close_page() -> void:
 
 func _let_go() -> void:
 	_keys.visible = false
-	if _on:
-		get_tree().root.oversampling_override = 0.0
+	if _previous_oversampling >= 0.0:
+		get_tree().root.oversampling_override = _previous_oversampling
+		_previous_oversampling = -1.0
 	if is_instance_valid(_host):
 		_host.scale = Vector2.ONE
 		for node: Node in _host.find_children("*", "Control", true, false):

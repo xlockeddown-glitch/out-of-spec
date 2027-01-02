@@ -75,6 +75,12 @@ const FOCUS_BORDER: int = 5
 const FOCUS_GLOW: int = 12
 ## Opening a panel [PLACEHOLDER]: at most 150 ms.
 const OPEN_SECONDS: float = 0.12
+## Key feedback [PLACEHOLDER]. Distances are screen pixels.
+const KEY_RETURN_SECONDS: float = 0.12
+const KEY_VERDICT_SECONDS: float = 0.25
+const KEY_SINK: float = 2.0
+const KEY_SHAKE: float = 3.0
+const KEY_GLOW: StringName = &"KeyGlow"
 
 ## The font files of the two roles: VT323 for the bench, readings, keys and headings
 ## (assets/fonts/vt323/OFL.txt); "" is the engine's font. Change one, then call reset().
@@ -411,6 +417,71 @@ static func button(text: String, font_size: int = 20) -> Button:
 	out.text = text
 	out.add_theme_font_size_override(&"font_size", font_size)
 	return out
+
+
+## Keeps the engine's Button face, text and focus ring on the same visual transform.
+static func animate_key(key: Button) -> void:
+	key.offset_transform_enabled = true
+	key.offset_transform_visual_only = true
+	key.pressed.connect(press_key.bind(key))
+
+
+static func press_key(key: Button) -> void:
+	if not is_instance_valid(key) or key.disabled or not key.is_inside_tree() or key.is_queued_for_deletion() or GameSettings.reduced_effects():
+		return
+	var pixels: float = key.get_screen_transform().get_scale().y
+	key.offset_transform_position.y = KEY_SINK / pixels
+	_key_tween(key, &"key_return").tween_property(key, ^"offset_transform_position:y", 0.0, KEY_RETURN_SECONDS) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A border can light up while the ink and the focus ring keep their usual colors.
+static func key_verdict(key: Button, right: bool) -> void:
+	if not is_instance_valid(key) or not key.is_inside_tree():
+		return
+	var old := key.get_node_or_null(NodePath(String(KEY_GLOW)))
+	if old != null:
+		key.remove_child(old)
+		old.queue_free()
+	if right:
+		if key.has_meta(&"key_shake"):
+			var shake: Tween = key.get_meta(&"key_shake")
+			shake.kill()
+			key.remove_meta(&"key_shake")
+			key.offset_transform_position.x = 0.0
+		var glow := Panel.new()
+		glow.name = KEY_GLOW
+		glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rim: StyleBoxFlat = box(Color.TRANSPARENT, TEAL, FOCUS_BORDER, 10, 0)
+		rim.draw_center = false
+		glow.add_theme_stylebox_override(&"panel", rim)
+		key.add_child(glow, false, Node.INTERNAL_MODE_BACK)
+		glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var fade: Tween = glow.create_tween()
+		fade.tween_property(glow, ^"self_modulate:a", 0.0, KEY_VERDICT_SECONDS)
+		fade.tween_callback(glow.queue_free)
+	else:
+		shake_control(key)
+
+
+static func shake_control(control: Control) -> void:
+	if GameSettings.reduced_effects():
+		return
+	control.offset_transform_enabled = true
+	control.offset_transform_visual_only = true
+	var amount: float = KEY_SHAKE / control.get_screen_transform().get_scale().x
+	_key_tween(control, &"key_shake").tween_method(func(at: float) -> void:
+		control.offset_transform_position.x = sin(TAU * 2.0 * at) * (1.0 - at) * amount,
+		0.0, 1.0, KEY_VERDICT_SECONDS)
+
+
+static func _key_tween(key: Control, slot: StringName) -> Tween:
+	if key.has_meta(slot):
+		var old: Tween = key.get_meta(slot)
+		old.kill()
+	var motion: Tween = key.create_tween()
+	key.set_meta(slot, motion)
+	return motion
 
 
 ## A tag: a bordered chip around one Label. The chip is a PanelContainer.
