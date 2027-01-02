@@ -93,6 +93,8 @@ func test_bad_requests_are_refused() -> String:
 			[&"gem_case_put", ["stamp", "player_1"]], [&"gem_case_take", ["ruby", "stamp", "player_1"]],
 			[&"calibrate_at_bench", ["air_hygrometer", "player_9"]], [&"collect_spool", ["player_9", true, true]],
 			[&"buy_substrate", [1]], [&"buy_substrate", ["rust_sand", "player_9"]],
+			[&"buy_home_piece", [3]], [&"buy_home_piece", ["mushroom", "player_9"]],
+			[&"set_home_piece", ["main", "hide"]], [&"set_home_piece", ["main", 1, "teapot"]], [&"set_home_piece", ["main", "hide", "teapot", "player_9"]],
 			[&"lay_substrate", ["main"]], [&"lay_substrate", [4, "rust_sand"]], [&"lay_substrate", ["main", false]],
 			[&"catch_species", ["cobalt_sentinel"]], [&"collect_enclosure_spool", []], [&"collect_enclosure_spool", [3]],
 			[&"catch_sentinel", ["80"]], [&"catch_sentinel", []], [&"set_rover_lights", [1]], [&"watch_sentinel", ["rover_1_tunnels", Vector3.ZERO, 0.0]]]:

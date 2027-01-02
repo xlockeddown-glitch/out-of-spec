@@ -321,6 +321,9 @@ const ROWS: Array[Dictionary] = [
 	}},
 	{"site": "dome", "checks": ["place"], "reason": "Go to a tank in the dome to lay substrate.",
 		"args": ["main", "rust_sand"], "actions": [&"lay_substrate"]},
+	{"site": "dome", "checks": ["place"], "reason": HomeDecor.NOT_HERE, "actions": {
+		&"buy_home_piece": ["mushroom"], &"set_home_piece": ["main", "hide", "clay_pot"],
+	}},
 	{"site": "dome", "checks": ["place"], "reason": "Kestrel takes slings at the dome airlock.",
 		"args": [], "actions": [&"sell_slings"]},
 	{"site": "bram", "checks": ["far", "nobody", "place"], "actions": {

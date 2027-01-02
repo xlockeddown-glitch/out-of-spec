@@ -1,0 +1,37 @@
+{
+  "_about": "Slice 1247. What a player can put in a tarantula's home (scripts/systems/home_decor.gd), drawn by tools/voxgen/decor1247.py. It is only for looks. `price` is in credits, and 0 is there from the start. With `after` a piece arrives by itself once the farm has done that `count` times. `not_climates` leaves a piece out where it would not grow. `hides` says where a round hide stands in each shape of home: `at` in the home's voxels from its middle, `turn` in degrees, `size` beside the drawn one. All numbers are [PLACEHOLDER].",
+  "kinds": [
+    { "id": "hide", "name": "Hide", "own": "The hide it came with" },
+    { "id": "plants", "name": "Plants", "own": "The plants it came with" },
+    { "id": "soil", "name": "Soil", "own": "The soil it came with" },
+    { "id": "backdrop", "name": "Background", "own": "Clear glass" }
+  ],
+  "pieces": [
+    { "id": "clay_pot", "kind": "hide", "name": "Clay pot", "price": 0 },
+    { "id": "stones", "kind": "hide", "name": "River stones", "price": 15 },
+    { "id": "mushroom", "kind": "hide", "name": "Mushroom house", "price": 30 },
+    { "id": "teapot", "kind": "hide", "name": "Teapot house", "price": 40 },
+    { "id": "pumpkin", "kind": "hide", "name": "Pumpkin house", "after": "tarantulas", "count": 2 },
+    { "id": "potted", "kind": "plants", "name": "Potted plants", "price": 0 },
+    { "id": "ferns", "kind": "plants", "name": "Ferns", "price": 12, "not_climates": ["desert"] },
+    { "id": "succulents", "kind": "plants", "name": "Cactus plants", "price": 12, "not_climates": ["jungle", "frost"] },
+    { "id": "blossoms", "kind": "plants", "name": "Dried flowers", "after": "crops", "count": 25 },
+    { "id": "bark", "kind": "soil", "name": "Dark bark", "price": 0 },
+    { "id": "rust", "kind": "soil", "name": "Red Mars soil", "price": 10 },
+    { "id": "sand", "kind": "soil", "name": "Pale sand", "price": 10, "not_climates": ["jungle"] },
+    { "id": "moss", "kind": "soil", "name": "Green moss", "price": 15, "not_climates": ["desert"] },
+    { "id": "sunset", "kind": "backdrop", "name": "Mars at sunset", "price": 0 },
+    { "id": "forest", "kind": "backdrop", "name": "Forest", "price": 20 },
+    { "id": "snow", "kind": "backdrop", "name": "Snowy mountains", "price": 20 },
+    { "id": "night", "kind": "backdrop", "name": "Night sky", "after": "tarantulas", "count": 4 }
+  ],
+  "ways": {
+    "tarantulas": "You get this when %s tarantulas that you caught live in the dome. You have caught %s so far.",
+    "crops": "You get this when the farm has sold %s crops in spec. You have sold %s so far."
+  },
+  "hides": {
+    "ground": { "at": [-3.45, -1.75], "turn": 24, "size": 0.98 },
+    "burrow": { "at": [-3.55, -1.85], "turn": 14, "size": 0.74 },
+    "tree": { "at": [3.3, 2.15], "turn": -12, "size": 0.62 }
+  }
+}
