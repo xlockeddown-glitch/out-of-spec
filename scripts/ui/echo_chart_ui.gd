@@ -3,9 +3,6 @@ extends Control
 
 const INK := Color("#241d35")
 const ROCK := Color("#67475e")
-const MILK := Color("#fff1d4")
-const GOLD := Color("#ffcd61")
-const MINT := Color("#82ffe2")
 const STEP := 0.32
 const HALF := Vector2(480, 345)
 const ACTIONS := [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_accept", &"ui_cancel"]
@@ -70,6 +67,7 @@ static var last: Chart
 var chart: Chart
 var scene: WalkAreaScene
 var voice := AudioStreamPlayer.new()
+var _title := PaperTheme.heading("Shout into the hole", &"echo", PaperTheme.MINT)
 var crossed: Array[int] = []
 var cursor: int = SHOUT
 var held: Dictionary[StringName, bool] = {}
@@ -98,6 +96,8 @@ func _ready() -> void:
 		GameState.farm_loaded.connect(forget)
 	CoopSession.lost.connect(queue_free)
 	GameState.farm_loaded.connect(queue_free)
+	_title.add_theme_font_size_override(&"font_size", 42)
+	add_child(_title)
 	add_child(voice)
 	voice.stream = hoo()
 	for action: StringName in ACTIONS:
@@ -255,54 +255,61 @@ func _pill(rect: Rect2, color: Color) -> void:
 	style.set_corner_radius_all(22)
 	draw_style_box(style, rect)
 
-func _text(x: float, y: float, words: String, px: int = 25, color: Color = MILK) -> void:
+func _text(x: float, y: float, words: String, px: int = 25, color: Color = PaperTheme.INK) -> void:
 	px = PhoneZoom.drawn(self, px, _zoom())
-	draw_string(ThemeDB.fallback_font, Vector2(x - 450, y + px * 0.34), words, HORIZONTAL_ALIGNMENT_CENTER, 900, px, color)
+	draw_string(ScopeTheme.body_font(), Vector2(x - 450, y + px * 0.34), words, HORIZONTAL_ALIGNMENT_CENTER, 900, px, color)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.77))
-	PhoneZoom.lay(self, size / 2 - HALF * _zoom(), _zoom())
-	_pill(Rect2(Vector2.ZERO, HALF * 2), INK)
+	var corner := size / 2 - HALF * _zoom()
+	PhoneZoom.lay(self, corner, _zoom())
+	draw_style_box(PaperTheme.sheet(), Rect2(Vector2.ZERO, HALF * 2))
+	_title.position = corner + Vector2(302, 10) * _zoom()
+	_title.scale = Vector2.ONE * _zoom()
+	draw_style_box(PaperTheme.tag_box(PaperTheme.MINT), Rect2(733, 21, 178, 42))
+	_text(822, 41, "%d of 3" % (chart.which + 1))
 	# Swing the same funnel between the three mouths.
 	for i: int in 3:
 		draw_circle(Vector2(60 + i * 50, 41), 19, ROCK)
 		draw_circle(Vector2(60 + i * 50, 41), 14, INK)
 	var tip := Vector2(60 + 50 * (chart.which - smoothstep(0, 1, swing)), 41 - 16 * sin(PI * swing))
-	draw_line(tip, tip + Vector2(14, 0), GOLD, 8)
+	draw_line(tip, tip + Vector2(14, 0), PaperTheme.RUST_INK, 8)
 	draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(31, -16), tip + Vector2(31, 16)]), EchoWall.TIN)
-	draw_line(tip + Vector2(31, -16), tip + Vector2(31, 16), GOLD, 6)
-	_text(480, 39, "Shout into the hole    %d of 3" % (chart.which + 1), 33, GOLD)
+	draw_line(tip + Vector2(31, -16), tip + Vector2(31, 16), PaperTheme.RUST_INK, 6)
 	_text(480, 85, "Near ledges answer early. Wide ledges make big rings.")
-	draw_line(Vector2(89, 154), Vector2(871, 154), ROCK, 6)
+	draw_style_box(PaperTheme.pastel_box(PaperTheme.MINT), Rect2(36, 109, 888, 120))
+	draw_line(Vector2(89, 154), Vector2(871, 154), NotebookSticker.PENCIL, 6)
 	for step: int in 8:
 		var x: int = 116 + step * 104
-		draw_circle(Vector2(x, 154), 5, MILK)
+		draw_circle(Vector2(x, 154), 5, INK)
 		_text(x, 207, str(step + 1), 22)
 	for i: int in landed:
 		var ledge: Vector2i = chart.hole.strip[i]
 		var r: float = 31 if ledge.y else 15
 		if elapsed >= 0 and not GameSettings.reduced_effects():
 			r *= smoothstep(0, 0.13, elapsed - STEP * ledge.x)
-		draw_circle(Vector2(12 + ledge.x * 104, 154), r, MINT, false, 6, true)
-	_pill(_box(cursor).grow(5), GOLD)
+		draw_circle(Vector2(12 + ledge.x * 104, 154), r, PaperTheme.GOOD, false, 6, true)
 	for i: int in 4:
 		var tile := _box(i)
 		var x := tile.get_center().x
-		_pill(tile, ROCK)
-		_pill(Rect2(x - 75, 244, 150, 254), INK)
+		draw_style_box(PaperTheme.pastel_box(PaperTheme.BLUE), tile)
+		draw_style_box(PaperTheme.card_box(NotebookPaper.PAPER), Rect2(x - 78, 248, 166, 238))
 		for step: int in 8:
 			var y: int = 263 + step * 29
 			_text(x - 91, y, str(step + 1), 19)
-			draw_dashed_line(Vector2(x - 74, y), Vector2(x + 74, y), ROCK, 2)
+			draw_dashed_line(Vector2(x - 74, y), Vector2(x + 74, y), NotebookSticker.PENCIL, 2)
 		for p: Vector2i in chart.hole.drawings[i]:
-			_pill(Rect2(x - 78, 225 + p.x * 29, 110 if p.y else 46, 18), MINT)
+			_pill(Rect2(x - 78, 225 + p.x * 29, 110 if p.y else 46, 18), PaperTheme.GOOD)
 		_text(x, 514, "ABCD"[i], 24)
 		if i in crossed:
 			for d: int in [-1, 1]:
-				draw_line(Vector2(x - 49 * d, 341), Vector2(x + 49 * d, 427), Color("#ff8e82"), 12, true)
+				draw_line(Vector2(x - 49 * d, 341), Vector2(x + 49 * d, 427), PaperTheme.BAD, 12, true)
 	var label: String = "Send again" if chart.retry else ("Next hole" if chart.saved and chart.mask != 7 else "Shout")
 	for i: int in [SHOUT, CLOSE]:
-		_pill(_box(i), MILK)
-		_text(_box(i).get_center().x, 634, label if i == SHOUT else "Close", 25, INK)
+		var kind: StringName = ScopeTheme.MAIN_KEY if i == SHOUT else &"Button"
+		draw_style_box(PaperTheme.theme().get_stylebox(&"normal", kind), _box(i))
+		_text(_box(i).get_center().x, 634, label if i == SHOUT else "Close")
+	draw_style_box(PaperTheme.ring(), _box(cursor))
 	var odd: String = "   " + EchoHoles.answer(chart.world, chart.total - 1) if chart.saved and elapsed < 0 else ""
-	draw_multiline_string(ThemeDB.fallback_font, Vector2(30, 569), chart.note + odd, HORIZONTAL_ALIGNMENT_CENTER, 900, 22, 2, GOLD)
+	var px: int = PhoneZoom.drawn(self, 22, _zoom())
+	draw_multiline_string(ScopeTheme.body_font(), Vector2(30, 560), chart.note + odd, HORIZONTAL_ALIGNMENT_CENTER, 900, px, 2, PaperTheme.TITLE_INK)
