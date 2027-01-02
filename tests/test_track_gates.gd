@@ -125,3 +125,27 @@ func _compare(host: Gates, guest: Gates) -> String:
 	if not dug or not planted or not parked or host.shown != guest.shown:
 		return "A gate did not disappear and return after digging, planting or parking."
 	return ""
+
+
+func test_farm_keeps_both_track_labels_and_parking_prompts() -> String:
+	return await preload("res://tests/test_groundfall_ui.gd").new()._on_the_farm(_on_farm)
+
+
+func _on_farm(_world: RefCounted, farm: Node) -> String:
+	var world := farm.get_node("WorldView/WorldViewport/World")
+	var gates := world.get_node_or_null("TrackGates") as Gates
+	if gates == null or gates.street != world.get_node("StreetKit"):
+		return "The farm has no gates connected to its street kit."
+	for row: Array in [["PolarTrack", GameState.POLAR_PAD, "POLAR CAPS", farm.VERB_POLAR_TRACK],
+			["ClimbTrack", GameState.OLYMPUS_PAD, "OLYMPUS MONS", farm.VERB_OLYMPUS_CLIMB]]:
+		var track := world.get_node_or_null(row[0]) as Node3D
+		var pad := world.get_node_or_null(row[0] + "Pad") as ParkingPad
+		if track == null or track.position != row[1] or pad == null or pad.position != row[1] + GameState.ICE_TRIGGER_OFFSET:
+			return "%s moved." % row[0]
+		if pad.verb != row[3] or not pad.monitoring or not pad.get_collision_mask_value(2):
+			return "%s lost its rover prompt." % row[0]
+		var labels := track.find_children("*", "Label3D", true, false)
+		if not labels.any(func(label: Label3D) -> bool:
+			return label.text == row[2] and label.position == Vector3.UP * 3.6 and label.no_depth_test):
+			return "%s lost its label." % row[0]
+	return ""
