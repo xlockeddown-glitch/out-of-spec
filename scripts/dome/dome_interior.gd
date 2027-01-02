@@ -1271,4 +1271,4 @@ func _watch_closeups() -> void:
 		if node is DisplayTank:
 			closeup.watch(node.get_node("Inspect"), node, [node.get_node("SpiderModel")])
 	var pairing: PairingTank = $PairingTank
-	closeup.watch(pairing.click, pairing, [pairing._pair, pairing._tray], $UI/PairingUI)
+	closeup.watch(pairing.click, pairing, [pairing._pair, pairing._shelf], $UI/PairingUI)

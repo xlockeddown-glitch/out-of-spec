@@ -1,8 +1,8 @@
 class_name GuestTanks
 extends Node3D
 ## Homes for the six tarantulas caught away from the farm: a row of small tanks hung from the dome's
-## ceiling, either side of the middle lamp, in order of how far from Mars each was found. A shelf hangs
-## there only once its spider is caught. Built from models the dome already has and plain shapes;
+## ceiling, either side of the middle lamp, in order of how far from Mars each was found. A tall home
+## hangs by itself on the left. A shelf hangs there only once its spider is caught. Built from models the dome already has and plain shapes;
 ## Terrarium does the rest, from the species. Places, sizes and cards are [PLACEHOLDER].
 
 ## Species, the place along the row in metres, and the name card: who she is and where she came from.
@@ -16,13 +16,18 @@ const GUESTS: Array[Dictionary] = [
 	# From Mars itself, so on a second shelf below the first of the row. (The status panel covers the
 	# row's left end, and a lamp its right.)
 	{ "id": "basalt_thermal_vent", "x": -2.13, "long": LONGEST, "below": 0.85, "name": "VENT", "from": "Lava Tubes" },
+	# A climber's home is twice as tall, so it hangs over the left wall's stands, under the status panel.
+	{ "id": "pinktoe", "x": -5.6, "below": 1.16, "back": 0.6, "long": 1.0, "name": "PINKTOE", "from": "Kestrel" },
 ]
 const EXUVIA_MODEL: String = "res://assets/voxels/tarantula_exuvia.glb"
 const SKEIN_MODEL: String = "res://assets/voxels/tarantula_silk_skein.glb"
 const VOXEL: float = 0.05
-## They all live on or in the ground, so their tanks are long. The left end of the row has the most room.
+## Those of the row live on or in the ground, so their tanks are long. The left end has the most room.
 const LONG: float = 1.13
 const LONGEST: float = 1.36
+## How high the click box of a long tank is, and a tall home's height in voxels of its model.
+const LOW: float = 0.6
+const TALL_VOXELS: float = 12.0
 ## A board's height and depth, and how much longer than its tank it is.
 const BOARD_SIZE := Vector3(0.01, 0.04, 0.8)
 ## How far the board sits toward the room, so that a finished spool has a place in front.
@@ -30,8 +35,8 @@ const BOARD_Z: float = 0.12
 const CARD_HEIGHT: float = 0.265
 ## What part of the card's height each of its two lines may fill, the name above, and how far
 ## before the board they stand.
-const NAME_PART: float = 0.6
-const FROM_PART: float = 0.4
+const NAME_PART: float = 0.56
+const FROM_PART: float = 0.44
 const CARD_OFF: float = 0.06
 ## The second line's letters, as a part of a sign's.
 const FROM_SIZE: float = 0.72
@@ -76,7 +81,7 @@ func _tank(guest: Dictionary) -> Terrarium:
 	var tank := Terrarium.new()
 	tank.name = id.to_pascal_case()
 	tank.species_id = id
-	tank.position = Vector3(guest["x"], -float(guest.get("below", 0.0)), 0.0)
+	tank.position = Vector3(guest["x"], -float(guest.get("below", 0.0)), -float(guest.get("back", 0.0)))
 	_hang_shelf(tank, guest)
 	var glass: ModelSlot = _model("")  # Terrarium gives each its own home
 	glass.model_scale = VOXEL * float(guest.get("long", LONG)) / TankRoom.STRETCH[TankRoom.habit_of(id)].x
@@ -108,13 +113,16 @@ func _tank(guest: Dictionary) -> Terrarium:
 	lamp.light_color = Terrarium.LAMP_WARM
 	lamp.light_energy = 0.3
 	lamp.omni_range = 1.2
-	lamp.position = Vector3(0.0, 0.5, 0.0)
+	var high: float = LOW
+	if TankRoom.habit_of(id) == TankRoom.Habit.TREE:
+		high = TALL_VOXELS * glass.model_scale * TankRoom.STRETCH[TankRoom.Habit.TREE].y
+	lamp.position = Vector3(0.0, high - 0.1, 0.0)
 	tank.add_child(lamp)
 	tank.heat_lamp = lamp
 	var box := BoxShape3D.new()
 	# Seen from the side a tank reaches past its neighbor, so its box is a little shorter than it.
-	box.size = Vector3(_outside(guest) - 0.09, 0.6, 0.45)
-	tank.add_child(_click("Inspect", "Inspect the " + full_name, box, Vector3(0.0, 0.3, 0.0)))
+	box.size = Vector3(_outside(guest) - 0.09, high, 0.45)
+	tank.add_child(_click("Inspect", "Inspect the " + full_name, box, Vector3(0.0, high / 2.0, 0.0)))
 	var ball := SphereShape3D.new()
 	ball.radius = SPOOL_RADIUS
 	var spool: Clickable = _click("SpoolPickup", "Collect %s silk" % full_name, ball,

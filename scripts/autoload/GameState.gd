@@ -365,7 +365,7 @@ const PLAYTEST_MOLT_DAYS: float = 40.0 / 1440.0
 ## The spool is nearly ready from this progress.
 const PRE_MOLT_AT: float = 0.8
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
-const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver", &"basalt_thermal_vent"]
+const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver", &"basalt_thermal_vent", &"pinktoe"]
 const TERRACOTTA_KNEE: String = "terracotta_knee"
 const ORIN_ORIGIN: String = "orin_plateau"
 const ORIN_LINE: String = "Found by Old Orin on the plateau"

@@ -452,4 +452,4 @@ func test_each_tank_shows_one_spider_through_every_molt() -> String:
 				var skin: String = _not_one(tank.exuvia)
 				if (skin == "") != (stage == Molts.Stage.SOFT) or tank.exuvia.is_visible_in_tree() != (stage == Molts.Stage.SOFT):
 					bad.append("%s %s: old skin, %s" % [id, Molts.Stage.keys()[stage], skin])
-		return "" if bad.is_empty() and dome._moody_tanks.size() == 12 else "%d tanks. %s" % [dome._moody_tanks.size(), ", ".join(bad)])
+		return "" if bad.is_empty() and dome._moody_tanks.size() == 13 else "%d tanks. %s" % [dome._moody_tanks.size(), ", ".join(bad)])

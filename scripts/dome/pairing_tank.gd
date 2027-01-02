@@ -1,8 +1,8 @@
 class_name PairingTank
 extends Node3D
 ## The pairing tank in the dome, drawn from GameState.pairing_state alone: the mother, the male on
-## loan while they court, her egg sac, and a tray of slings waiting for Kestrel. Built from models the dome
-## already has and plain shapes. Its light goes by the calibration dates, never by the true climate.
+## loan while they court, her egg sac, and the young in a shelf of small homes on the back wall. Built
+## from models the dome already has and plain shapes. Its light goes by the calibration dates, never by the true climate.
 ## Sizes and places are [PLACEHOLDER].
 
 signal clicked
@@ -17,8 +17,9 @@ const TANK_SCALE_TALL: float = 0.057
 const BEARER_AT := Vector3(1.3, 0.0, 0.1)
 const BEARER_BAND := Color(0.96, 0.93, 0.82)
 const BEARER_SCALE: float = 0.8
-## The most slings the tray shows.
-const TRAY: int = 6
+## The shelf of the young, on the back wall at the other side of the door, over the loom: the wall behind
+## this stand is hidden by the plan board and the bench.
+const SHELF_AT := Vector3(-7.7, 1.62, -1.04)
 ## A grown male is the slighter of the two.
 const MALE_SCALE: float = 0.8
 ## Seconds between looks at the clock.
@@ -29,7 +30,8 @@ var _tank := ModelSlot.new()
 var _led := MeshInstance3D.new()
 var _pair := Node3D.new()
 var _sac := MeshInstance3D.new()
-var _tray := Node3D.new()
+var _shelf := BabyShelf.new()
+var _shelf_box := CollisionShape3D.new()
 var _led_mat := StandardMaterial3D.new()
 var _shown: Array = []
 var _until_look: float = 0.0
@@ -64,9 +66,8 @@ func _ready() -> void:
 	silk.roughness = 0.95
 	_sac.material_override = silk
 	add_child(_sac)
-	_tray.name = "SlingTray"
-	_tray.position = Vector3(0.68, STAND_SIZE.y, 0.12)
-	add_child(_tray)
+	_shelf.position = SHELF_AT
+	add_child(_shelf)
 	_led.name = "StatusLED"
 	var bulb := SphereMesh.new()
 	bulb.radius = 0.035
@@ -83,7 +84,7 @@ func _ready() -> void:
 	lamp.omni_range = 1.4
 	lamp.position = _tank.position + Vector3(0.0, 0.62, 0.14)
 	add_child(lamp)
-	# Over the sling tray: the stand's front is behind the bench from the dome's camera.
+	# Beside the tank: the stand's front is behind the bench from the dome's camera.
 	var title: Label3D = LabFloor.station_sign("PAIRING TANK", Vector3(1.25, STAND_SIZE.y + 0.2, -0.3), Color(1.0, 0.86, 0.62))
 	title.name = "Title"
 	add_child(title)
@@ -99,6 +100,12 @@ func _ready() -> void:
 	shape.shape = box
 	shape.position.y = 0.75
 	click.add_child(shape)
+	var room := BoxShape3D.new()
+	room.size = BabyShelf.SIZE
+	_shelf_box.shape = room
+	_shelf_box.position = SHELF_AT + Vector3.UP * BabyShelf.SIZE.y / 2.0
+	_shelf_box.disabled = true
+	click.add_child(_shelf_box)
 	add_child(click)
 	click.clicked.connect(clicked.emit)
 	_bearer.name = "StandardBearer"
@@ -122,6 +129,9 @@ func _process(delta: float) -> void:
 func _show_time() -> void:
 	var progress: String = Pairing.progress_text(GameState)
 	click.hint = HINT if progress == "" else "%s: %s" % [HINT, progress]
+	var count: int = Pairing.sling_count(GameState)
+	if count > 0:
+		click.hint += ". There %s on the shelf." % ("is 1 baby" if count == 1 else "are %s babies" % SP811.integer(count))
 	var in_date: bool = Pairing.judged(GameState).all(func(quantity: String) -> bool: return Pairing.instrument_problem(GameState, quantity) == "")
 	var color: Color = DriftingSensor.COLOR_IN_BAND if in_date else DriftingSensor.COLOR_GUARDBAND
 	_led_mat.albedo_color = color
@@ -132,18 +142,14 @@ func refresh() -> void:
 	var state: Dictionary = GameState.pairing_state
 	_sac.visible = state["stage"] == Pairing.SAC
 	_show_time()
-	var babies: Array[String] = []
-	for key: Variant in state["slings"]:
-		var line_of: PackedStringArray = str(key).split("+")
-		for i: int in int(state["slings"][key]):
-			if babies.size() < TRAY:
-				babies.append(line_of[i % line_of.size()])
+	_shelf.show_young(state["slings"])
+	_shelf_box.disabled = not _shelf.visible
 	var courting: bool = state["stage"] == Pairing.COURTING
-	var now: Array = [state["parents"].duplicate(), courting, babies]
+	var now: Array = [state["parents"].duplicate(), courting]
 	if now == _shown:
 		return
 	_shown = now
-	for old: Node in _pair.get_children() + _tray.get_children():
+	for old: Node in _pair.get_children():
 		old.get_parent().remove_child(old)
 		old.queue_free()
 	var mother: String = "" if (state["parents"] as Array).is_empty() else str(state["parents"][0])
@@ -168,13 +174,6 @@ func refresh() -> void:
 			one.position = Vector3((-0.06 if i == 0 else 0.32) if courting else 0.06, -feet, 0.0)
 			if climbs and i == 1:
 				one.position += Vector3(-0.055, 0.0, 0.035)  # her home is narrower, and the bark is right behind him
-	for i: int in babies.size():
-		var baby: Node3D = spider(babies[i], PlushLooks.Form.YOUNG)
-		@warning_ignore("integer_division")
-		baby.position = Vector3(-0.09 + 0.18 * (i % 2), 0.01, -0.2 + 0.19 * (i / 2))
-		baby.rotation.y = PI + 0.7 * (i - 2)
-		baby.scale *= 0.33
-		_tray.add_child(baby)
 
 
 ## The named spider of the players' own line in a glass case on a plinth, a pale band on each

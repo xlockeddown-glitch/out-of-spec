@@ -88,8 +88,8 @@ func _surface(points: PackedVector3Array) -> float:
 func test_the_water_rises_inside_every_bowl() -> String:
 	return await Care.new()._with_dome(func(dome: Node) -> String:
 		var dishes := dome.find_children("SpiderDish", "", true, false)
-		if dishes.size() != 14:
-			return "Expected fourteen bowls."
+		if dishes.size() != 15:
+			return "Expected fifteen bowls."
 		var shared: Array[Mesh] = []
 		for dish: SpiderDish in dishes:
 			var bowl := dish._bowl

@@ -317,6 +317,8 @@ func test_no_tank_hides_another_thing_to_click_or_stands_in_anyones_way() -> Str
 ## Each card's two lines are a dome sign's: light letters on a thick dark edge, as large as a sign
 ## or as its board holds, at the normal and the largest text size, and never off the board.
 func test_every_card_can_be_read_and_stays_on_its_board() -> String:
+	var all: Array[String] = []
+	all.assign(GuestTanks.GUESTS.map(func(guest: Dictionary) -> String: return guest["id"]))
 	var held: float = GameSettings.text_size()
 	var problem: String = ""
 	for size: float in [1.0, 1.25]:
@@ -352,6 +354,6 @@ func test_every_card_can_be_read_and_stays_on_its_board() -> String:
 					if top > 0.01 or low < -GuestTanks.CARD_HEIGHT - 0.01 or top > last_low + 0.01:
 						return "%s is from %.3f to %.3f m, off its board or over the name." % [line.text, low, top]
 					last_low = low
-			return "")
+			return "", all)
 	GameSettings.set_text_size(held)
 	return problem
