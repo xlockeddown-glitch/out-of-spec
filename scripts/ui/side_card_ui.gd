@@ -277,7 +277,6 @@ func _ready() -> void:
 		_lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_shell.title.add_theme_font_size_override(&"font_size", 36)
 	get_viewport().size_changed.connect(_fit)
 	GameSettings.bus().phone_changed.connect(_fit)
 	GameState.side_changed.connect(_refresh)
@@ -336,7 +335,8 @@ func _fit() -> void:
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
-		_scroll.custom_minimum_size.y = minf(310, host.size.y - 226)
+		_scroll.custom_minimum_size.y = minf(310, host.size.y - 220)
+		_fit_title()
 		# On a short screen the keys start at the top, so long words beside them never push them out of view.
 		_actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER if _scroll.custom_minimum_size.y >= 310 else Control.SIZE_SHRINK_BEGIN
 		return
@@ -403,6 +403,15 @@ static func ground(on: Control, color: Color) -> void:
 	on.add_child(sheet, false, Node.INTERNAL_MODE_FRONT)
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, -6)
 
+## The title of a wide card keeps to one line: a second one would push the card off a phone.
+func _fit_title() -> void:
+	var font: Font = _shell.title.get_theme_font(&"font")
+	var room: float = _shell.panel.custom_minimum_size.x - 150.0  # Its edges, the sticker and the gap.
+	var size: int = 36
+	while size > 22 and font.get_string_size(_shell.title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > room:
+		size -= 1
+	_shell.title.add_theme_font_size_override(&"font_size", size)
+
 ## A reading stands on a colored tag, and a reason on a honey one.
 func _paint_lines(first_reading: int, why: String) -> void:
 	for i: int in _lines.get_child_count():
@@ -417,7 +426,13 @@ func _paint_lines(first_reading: int, why: String) -> void:
 		if face == Color.TRANSPARENT:
 			label.remove_theme_stylebox_override(&"normal")
 		else:
-			label.add_theme_stylebox_override(&"normal", PaperTheme.tag_box(face.lerp(Color.WHITE, 0.35)))
+			var tag: StyleBoxFlat = PaperTheme.tag_box(face.lerp(Color.WHITE, 0.35))
+			if _wide:  # Here every line has to stay in view on a phone, so the tag takes no room from the words.
+				tag.set_content_margin_all(0)
+				tag.set_expand_margin_all(1)
+				tag.expand_margin_left = 6
+				tag.expand_margin_right = 6
+			label.add_theme_stylebox_override(&"normal", tag)
 
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
@@ -425,6 +440,8 @@ func _refresh() -> void:
 	if quest == FlagRopeQuest.ID and card.has("extra"):  # Nana's longer introduction at the ship.
 		_lines.size_flags_stretch_ratio = 1.2
 	_shell.title.text = SideCase.titled(card.title, card)
+	if _wide:
+		_fit_title()
 	var lines: Array = []
 	for line: String in card.get("lines", []):
 		lines.append(PlayerText.glue(_spoken(line, card)))

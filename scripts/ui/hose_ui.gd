@@ -46,6 +46,9 @@ func _ready() -> void:
 	for part: PanelContainer in [_shell.panel, _shell.header.get_parent(), _shell.body.get_parent()]:
 		var face := part.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
 		face.content_margin_bottom = 12 if part == _shell.panel else 6
+		if part != _shell.header.get_parent():
+			face.content_margin_left = 12
+			face.content_margin_right = 12
 		face.content_margin_top = 6
 		part.add_theme_stylebox_override("panel", face)
 	_shell.title.add_theme_font_size_override("font_size", 25)
