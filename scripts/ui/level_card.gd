@@ -16,6 +16,10 @@ const CLEAR_PX: float = 110.0
 ## log and the lines for what a button does [PLACEHOLDER].
 const DOWN: float = 0.34
 const EDGE_PX: float = 20.0
+## On a phone the big card covers nothing in this group: the dome's readings and the watch.
+const KEEP_CLEAR: StringName = &"level_card_clear"
+const GAP_PX: float = 16.0
+const NEWS_PX: int = 20
 const SMALL_TOP_PX: float = 6.0
 const COME_S: float = 0.22
 
@@ -29,6 +33,7 @@ var middle_px: float = INF
 var _big: MeshInstance3D
 var _age_s: float = 0.0
 var _keep_s: float = 0.0
+var _down: float = 0.0  # how far under its usual place the big card stands
 var _told: Array = []
 var _lines: VBoxContainer
 
@@ -65,7 +70,7 @@ func _build(skill: String, level: int, rewards: String, tier: int) -> void:
 	words.autowrap_mode = TextServer.AUTOWRAP_OFF if small else TextServer.AUTOWRAP_WORD_SMART
 	lines.add_child(words)
 	if rewards != "" and not small:
-		news = NotebookUI._words(rewards, NotebookSticker.INK, 20)
+		news = NotebookUI._words(rewards, NotebookSticker.INK, NEWS_PX)
 		news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lines.add_child(news)
 	row.add_child(lines)
@@ -140,6 +145,7 @@ func hurry(most_s: float) -> void:
 ## A page opened over the big card: it goes on as the small one at the edge.
 func make_small(most_s: float) -> void:
 	small = true
+	_down = 0.0
 	_keep_s = minf(_keep_s, _age_s + most_s)
 	card.free()
 	card = PanelContainer.new()
@@ -162,14 +168,39 @@ func _fit() -> float:
 		if news != null:
 			news.custom_minimum_size.x = wide
 		# The box closes around its middle again when the words need fewer lines.
-		card.offset_top = 0.0
-		card.offset_bottom = 0.0
+		card.offset_top = _down
+		card.offset_bottom = _down
 		card.offset_right = EDGE_PX
 	return minf(fit, room / (around + wide))
 
 
+## On a phone the big card goes down under whatever is in KEEP_CLEAR and stands in its place. Where
+## the rest of the screen is too low for it, it is drawn smaller, as far as its words can be read.
+func _under_readings(fit: float) -> float:
+	var down: float = 0.0
+	if not small and PhoneZoom.is_small():
+		var screen: Vector2 = card.get_viewport_rect().size
+		var own: Vector2 = card.get_combined_minimum_size()
+		var middle: float = screen.y * DOWN
+		for taken: Control in get_tree().get_nodes_in_group(KEEP_CLEAR):
+			var box: Rect2 = taken.get_global_rect()
+			var half: float = own.y * fit / 2.0
+			if not taken.is_visible_in_tree() or box.position.x >= EDGE_PX + own.x * fit \
+					or box.end.y + GAP_PX <= middle - half or box.position.y >= middle + half:
+				continue
+			var least: float = PhoneZoom.WORDS / (PhoneZoom.pixels() * NEWS_PX)
+			fit = minf(fit, maxf(least, (screen.y - box.end.y - GAP_PX * 2.0) / own.y))
+			middle = box.end.y + GAP_PX + own.y * fit / 2.0
+		down = middle - screen.y * DOWN
+	if not is_equal_approx(down, _down):
+		_down = down
+		card.offset_top = down
+		card.offset_bottom = down
+	return fit
+
+
 func _place() -> void:
-	var fit: float = _fit()
+	var fit: float = _under_readings(_fit())
 	var come: float = clampf(_age_s / COME_S, 0.0, 1.0)
 	var go: float = clampf((_keep_s - _age_s) / COME_S, 0.0, 1.0)
 	card.modulate.a = minf(come, go)

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Q := preload("res://scripts/quest/tank_quest.gd")
 const ID := Q.ID
 const Solo := preload("res://tests/test_loud_case.gd")
@@ -354,7 +355,9 @@ func _pages(world: RefCounted, farm: Node) -> String:
 				CoopSession.players.append("pal")
 				GameState._walkers().stand("pal", ClaimPatch.ground(GroundfallCamp.stand_at("ferro")))
 			GameState.side_changed.emit()
-			await world._frames(5)
+			var late: String = await PhonePages._until_the_phone_looks([page])
+			if late != "":
+				return "%s %s: %s" % [size, sample, late]
 			var drawing := page._lines.get_parent().get_child(0) as Control
 			if drawing.get_script() != preload("res://scripts/ui/tank_section.gd") or page._scroll.get_v_scroll_bar().visible:
 				return "The cutaway and hint need to fit together at %s, %s." % [size, sample]

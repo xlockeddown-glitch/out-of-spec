@@ -5,6 +5,7 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const SoilTest = preload("res://tests/test_burrow_soil.gd")
 const PadTest = preload("res://tests/test_burrow_bed_ui.gd")
 const ClaimWorld: GDScript = preload("res://tests/test_claim_world.gd")
+const Phone: GDScript = preload("res://tests/test_phone_readable.gd")
 const NOON: float = 11.25
 
 var _world: ClaimWorld = ClaimWorld.new()
@@ -384,7 +385,9 @@ func _phone_regrown(page: UmbraStripUI) -> String:
 	day.grab_focus()
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
 		_root().size = size
-		await _world._frames(12)
+		var late: String = await Phone._until_the_phone_looks([page])
+		if late != "":
+			return late
 	if not day.has_focus() or not page._scroll.get_global_rect().grow(1.0).encloses(day.get_global_rect()):
 		return "After the window changed size the focused day is out of view."
 	return ""
@@ -409,8 +412,8 @@ func _phone_strips() -> String:
 			why = "The rack did not open at text size %s." % factor
 			break
 		page._message.text = PlayerText.glue(UmbraMeters.line("writing"))
-		await _world._frames(4)
-		why = await _phone_bounds(page)
+		var late: String = await Phone._until_the_phone_looks([page])
+		why = late if late != "" else await _phone_bounds(page)
 		if why.is_empty():
 			why = await _phone_regrown(page)
 		page.free()

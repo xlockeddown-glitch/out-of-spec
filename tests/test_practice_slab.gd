@@ -181,13 +181,20 @@ func test_flags_footprint_and_camera() -> String:
 	GameState.slab_climbs = saved_rows
 	GameState.slab_total = previous
 	hub.camera.follow_smoothing = 0
-	hub.camera._process(0)
-	await hub.get_tree().physics_frame
-	var screen := hub.camera.unproject_position(hub.slab_click.global_position)
-	var origin := hub.camera.project_ray_origin(screen)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + hub.camera.project_ray_normal(screen) * 80, 9)
-	query.collide_with_areas = true
-	if hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") != hub.slab_click:
+	# The click body is not in the physics space on the first frame after the hub is added.
+	var hit := false
+	var deadline: SceneTreeTimer = hub.get_tree().create_timer(2.0)
+	while deadline.time_left > 0.0:
+		hub.camera._process(0)
+		await hub.get_tree().physics_frame
+		var screen: Vector2 = hub.camera.unproject_position(hub.slab_click.global_position)
+		var origin: Vector3 = hub.camera.project_ray_origin(screen)
+		var query := PhysicsRayQueryParameters3D.create(origin, origin + hub.camera.project_ray_normal(screen) * 80, 9)
+		query.collide_with_areas = true
+		if hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") == hub.slab_click:
+			hit = true
+			break
+	if not hit:
 		errors.append("Cannot click through the camera.")
 	var bounds := Rect2(hub.camera.unproject_position(site), Vector2.ZERO)
 	for i: int in 8:
@@ -215,9 +222,14 @@ func _play(page: SlabUI, path: String) -> void:
 func test_screen_moves_controller_and_interruptions() -> String:
 	var errors: Array[String] = []
 	var hub := (load(SceneSwitcher.PHOBOS_SCENE) as PackedScene).instantiate() as PhobosHub
-	var trips := GameState.shuttle_trips.duplicate(true)
-	var time := GameClock.elapsed_days
-	GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 5.99)
+	var saved: Dictionary = SaveGame.snapshot()
+	var paused: bool = GameClock.paused
+	var morning_waits: bool = GameClock.morning_waits
+	var before_dawn: float = GameClock.elapsed_at_hour(2, 5.99)
+	# Layout yields to the running game. Keep dawn from closing the slab before the day case.
+	GameClock.paused = true
+	GameClock.morning_waits = false
+	GameClock.elapsed_days = before_dawn
 	var who := GameState.local_player_id
 	GameState.shuttle_trips[who] = {"moon": Shuttle.PHOBOS, "ends_at": GameClock.elapsed_days + 1.0}
 	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
@@ -229,16 +241,31 @@ func test_screen_moves_controller_and_interruptions() -> String:
 		hub.walker.position = Slab.SITE + Vector3.RIGHT * 8.99
 		Input.action_press(&"ui_up")
 		hub.slab_click.activate()
-		var page := hub.get_node("UI/SlabUI") as SlabUI
+		var page := hub.get_node_or_null("UI/SlabUI") as SlabUI
+		if page == null:
+			Input.action_release(&"ui_up")
+			errors.append("The slab did not open for %s." % stop)
+			break
 		if stop == "walk":
 			var root := hub.get_tree().root
 			var scale := root.content_scale_factor
 			root.content_scale_factor = GameSettings.TEXT_SIZES.back()
-			await hub.get_tree().process_frame
-			if page.size.x < 880 or page.size.y < 720:
+			var fit_by: SceneTreeTimer = hub.get_tree().create_timer(2.0)
+			var fitted := false
+			while fit_by.time_left > 0.0:
+				await hub.get_tree().process_frame
+				if not is_instance_valid(page):
+					break
+				if page.size.x >= 880.0 and page.size.y >= 720.0:
+					fitted = true
+					break
+			if not fitted:
 				errors.append("Clipped at large text.")
 			root.content_scale_factor = scale
 		Input.action_release(&"ui_up")
+		if not is_instance_valid(page):
+			errors.append("The slab closed while the page was laying out.")
+			break
 		var stick := InputEventJoypadMotion.new()
 		stick.axis = JOY_AXIS_LEFT_Y
 		stick.axis_value = -0.9
@@ -305,7 +332,7 @@ func test_screen_moves_controller_and_interruptions() -> String:
 				if not CoopSession.lost.is_connected(page.queue_free):
 					errors.append("Missing disconnect guard.")
 				page.queue_free()
-			"day": GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 6.0)
+			"day": GameClock.skip_to_next_morning()
 			"trip": GameState.shuttle_trips.erase(who)
 		page._process(0)
 		if not page.is_queued_for_deletion():
@@ -314,9 +341,13 @@ func test_screen_moves_controller_and_interruptions() -> String:
 		interrupt.free()
 		hub._leaving = false
 		if stop == "day":
-			GameClock.elapsed_days = time
-	GameState.shuttle_trips = trips
+			GameClock.elapsed_days = before_dawn
 	hub.free()
+	var restored: String = SaveGame.restore(saved)
+	GameClock.paused = paused
+	GameClock.morning_waits = morning_waits
+	if restored != "":
+		errors.append(restored)
 	return ", ".join(errors)
 
 func test_refusal_retry_and_long_wander() -> String:

@@ -239,13 +239,19 @@ func test_rail_line_camera_and_sewing() -> String:
 	GameState.player_loadouts = loads
 	GameState.suit_rows.clear()
 	GameState.suits_mended = 0
-	await tree.physics_frame
-	await tree.physics_frame
-	var pixel := hub.camera.unproject_position(hub.patch_click.global_position)
-	var origin := hub.camera.project_ray_origin(pixel)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + hub.camera.project_ray_normal(pixel) * 80, 8)
-	query.collide_with_areas = true
-	if hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") != hub.patch_click:
+	# The rail's click body is not in the physics space on the first frames after the hub is added.
+	var hit := false
+	var ray_deadline: SceneTreeTimer = tree.create_timer(2.0)
+	while ray_deadline.time_left > 0.0:
+		await tree.physics_frame
+		var pixel: Vector2 = hub.camera.unproject_position(hub.patch_click.global_position)
+		var origin: Vector3 = hub.camera.project_ray_origin(pixel)
+		var query := PhysicsRayQueryParameters3D.create(origin, origin + hub.camera.project_ray_normal(pixel) * 80, 8)
+		query.collide_with_areas = true
+		if hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") == hub.patch_click:
+			hit = true
+			break
+	if not hit:
 		bad.append("Camera ray missed rail.")
 	_clicks(hub, bad)
 	tree.root.content_scale_factor = GameSettings.TEXT_SIZES.max()

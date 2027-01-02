@@ -2,6 +2,7 @@ extends RefCounted
 ## "Nearest the Peg" (slice 1121): every reading, throw and answer worked out here from the same numbers and
 ## tried through the farm's own commands, and the round the camp plays every day afterwards.
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Q := preload("res://scripts/quest/beanbag_quest.gd")
 const ID := Q.ID
 const Solo := preload("res://tests/test_loud_case.gd")
@@ -455,7 +456,9 @@ func _pages(world: RefCounted, farm: Node) -> String:
 		for sample: Array in samples():
 			GameState.side_state[ID].merge({"stage": sample[0], "value": float(sample[1]), "found": sample[2], "pick": sample[3]}, true)
 			GameState.side_changed.emit()
-			await world._frames(5)
+			var late: String = await PhonePages._until_the_phone_looks([page])
+			if late != "":
+				return "%s %s: %s" % [size, sample, late]
 			var drawing := page._lines.get_parent().get_child(0) as Control
 			if drawing.get_script() != preload("res://scripts/ui/beanbag_section.gd") or page._scroll.get_v_scroll_bar().visible:
 				return "The bags and the words need to fit together at %s, %s." % [size, sample]

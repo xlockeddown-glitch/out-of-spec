@@ -193,6 +193,7 @@ const AIRLOCK_SIGN_AT := Vector3(0.0, 2.72, -3.5)
 
 func _ready() -> void:
 	$UI/StatusPanel.add_to_group(ZoomLabel.COVER)
+	$UI/StatusPanel.add_to_group(LevelCard.KEEP_CLEAR)
 	PhoneZoom.over_world(_hint_label)
 	for words: Node in $UI/StatusPanel/VBox.get_children():
 		if words is Label:

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Q := preload("res://scripts/quest/which_winter_quest.gd")
 const ID := Q.ID
 const Solo := preload("res://tests/test_loud_case.gd")
@@ -389,12 +390,12 @@ func _pages(scene: Node) -> String:
 		GameState.side_state[ID].merge({"stage": row[0], "pick": row[1], "value": row[2],
 			"found": Q.HINT if row[3] != "" else 0}, true)
 		SideCardUI.open_for(scene, ID, Q.card.bind(row[0] == ""))
-		for i: int in 6:
-			await tree.process_frame
 		var page := scene.get_child(-1) as SideCardUI
 		if page == null or (row[3] != "" and not page._said.has(PlayerText.glue(row[3]))):
 			return "No page or hint at " + row[0]
-		var why: String = await _fits(page, row[0] != "")
+		var why: String = await PhonePages._until_the_phone_looks([page])
+		if why == "":
+			why = await _fits(page, row[0] != "")
 		page.free()
 		if why != "":
 			return "'%s' %s: %s" % [row[0], row[1], why]
