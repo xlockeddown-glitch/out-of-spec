@@ -116,7 +116,10 @@ func test_quit_needs_two_presses_alone_with_guests_and_as_a_guest() -> String:
 		CoopSession.players.assign(case[0])
 		FarmCommands.guest = case[1]
 		pause.open()
+		var room := pause._note.get_theme_stylebox(&"normal").get_minimum_size()
 		pause._quit_button.pressed.emit()
+		if problem == "" and pause._note.get_theme_stylebox(&"normal").get_minimum_size() != room:
+			problem = "The quit note should keep its space when it appears."
 		if problem == "" and (not calls.is_empty() or pause._note.text != case[2]):
 			problem = "The first press must only say '%s', got '%s' and calls %s." % [case[2], pause._note.text, calls]
 		pause._quit_button.pressed.emit()
