@@ -33,8 +33,29 @@ func test_unwritten_height_has_its_own_free_hint() -> String:
 
 
 func test_share_line_reaches_both_ticks_and_skips_the_words() -> String:
+	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	var kept: Array = [root.size, root.content_scale_size, root.content_scale_factor]
+	# A leftover small window makes PhoneZoom.drawn grow the letters, and a cold
+	# theme font reports a height of 0, so the gaps move.
+	root.size = Vector2i(1920, 1080)
+	root.content_scale_size = GameSettings.units_for(root.size)
+	root.content_scale_factor = 1.0
 	var strip := ElevatorSheetUI.Strip.new()
 	strip.size = Vector2(960, 116)
+	root.add_child(strip)
+	var deadline: SceneTreeTimer = root.get_tree().create_timer(2.0)
+	while deadline.time_left > 0.0:
+		var font: Font = strip.get_theme_default_font()
+		if font != null and font.get_height(18) > 1.0:
+			break
+		await root.get_tree().process_frame
+	var ready: Font = strip.get_theme_default_font()
+	if ready == null or ready.get_height(18) <= 1.0:
+		strip.free()
+		root.size = kept[0]
+		root.content_scale_size = kept[1]
+		root.content_scale_factor = kept[2]
+		return "The share line's letters were not ready."
 	var problem: String = ""
 	for mars: bool in [false, true]:
 		for step: int in range(50, 101):
@@ -63,6 +84,9 @@ func test_share_line_reaches_both_ticks_and_skips_the_words() -> String:
 			if (x < title.position.x or x > title.end.x) and longest < strip.size.y * 0.25:
 				problem = "At %.3f the share line's longest piece is only %.0f px." % [strip.share, longest]
 	strip.free()
+	root.size = kept[0]
+	root.content_scale_size = kept[1]
+	root.content_scale_factor = kept[2]
 	return problem
 
 
