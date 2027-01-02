@@ -10,9 +10,10 @@ const SPOTS: Dictionary[String, Array] = {
 	"polar_pad": ["Polar Caps", "striped post", "the post", "tall tube", "the tube", "glove rail"],
 	"olympus_pad": ["Olympus", "the swing"],
 	"valles_pad": ["Valles Marineris", "lobby", "Floor", "five floors", "brass door", "the card", "same card", "elevator car", "the top", "the window"],
-	"quiet_house_door": ["Quiet House", "the house", "Philippa", "Hush", "hall clock", "the meter", "shelter sign", "post room", "the kitchen"],
+	"quiet_house_door": ["Quiet House", "the house", "Philippa", "Hush", "hall clock", "the meter", "shelter sign", "post room", "the kitchen", "winter garden"],
 	"the_maybe": ["the Maybe", "Test Yard", "the oven", "yard lamp", "the lamp", "thimble kitchen"],
 	"b_shift_hatch": ["B Shift", "Wendell", "Aggie"],
+	"nought_hatch": ["Old Number Nought", "the tank", "round hatch"],
 	"frost_flats": ["Frost Flats", "the post", "Chet"],
 	"nana_cave": ["cave", "three stones", "your stones", "Nana Bea", "Lower Gallery"],
 	"ice_pad": ["Ice Caves", "that lift"],
@@ -21,12 +22,7 @@ const SPOTS: Dictionary[String, Array] = {
 }
 ## Steps with no arrow at all that are done at one fixed spot.
 const NO_ARROW: Dictionary[String, String] = {
-	"everybodys_map_is_wrong/mark": "survey board", "seven_watches/counted": "hall clock",
-	"seven_watches/clear": "winter garden", "seven_watches/proved": "winter garden",
-	"soup_for_a_spider/known": "thimble kitchen", "soup_for_a_spider/set": "thimble kitchen",
-	"a_small_cloud/lagged": "cloud oven", "the_honest_dipstick/marked": "the tank in Old Number Nought",
-	"the_honest_dipstick/known": "the tank in Old Number Nought", "eight_months_late/aged": "B Shift",
-	"eight_months_late/gathered": "B Shift",
+	"everybodys_map_is_wrong/mark": "survey board",
 }
 ## A step done where the player already stands still names that spot. Don't add to this list.
 const SAME_SPOT: Array[String] = []
