@@ -76,6 +76,21 @@ func _finish(farm: Node, who: String) -> String:
 		return "No walk."
 	return "" if farm.side_choose(ID, "knot", who).ok and QuestEngine.is_done(farm, ID) else "No end."
 
+func test_a_second_hood_stays_down_on_the_first_walker() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _start(farm, who):
+			return "Could not start."
+		farm.side_state[ID].merge({"stage": "worked", "found": Q.BOTH, "value": 115.0}, true)
+		CoopSession.players.append("pal")
+		var both := _walk(farm, who) and _walk(farm, "pal") and Q.hooded(farm, "pal") and Q.hooded(farm, who)
+		# The second one wanders off. The first is back at the post and can still finish.
+		_arrive(farm, "pal", Q.Rope.red_end())
+		var done: bool = farm.side_choose(ID, "knot", who).ok
+		CoopSession.players.erase("pal")
+		if not both:
+			return "Both walkers should still have their hoods down."
+		return "" if done else "The first walker could not finish.")
+
 func test_a_save_from_before_the_walk_can_be_finished() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
 		if not _start(farm, who):
@@ -106,6 +121,7 @@ func test_only_the_walker_picks_and_a_friend_can_take_over() -> String:
 		CoopSession.players.append("pal")
 		var why := _walk_together(farm, who)
 		CoopSession.players.erase("pal")
+		farm.side_state[ID].by = "pal"
 		if why == "" and not farm.side_choose(ID, "knot", who).ok:
 			why = "Nobody could finish after the walker left the game."
 		return why)
@@ -122,7 +138,7 @@ func _walk_together(farm: Node, who: String) -> String:
 	if early or farm.side_choose(ID, "knot", "pal").ok or farm.side_state[ID].stage != "worked":
 		return "Tied off before the walker came back."
 	_arrive(farm, who)
-	if not _walk(farm, "pal") or not Q.hooded(farm, "pal") or farm.side_choose(ID, "knot", who).ok:
+	if not _walk(farm, "pal") or not Q.hooded(farm, "pal"):
 		return "The friend could not take a turn."
 	return ""
 

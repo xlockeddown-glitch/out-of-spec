@@ -144,7 +144,9 @@
     { "id": "orbital_silk_spinner", "lab_gate": "relay_dish", "price_credits": 900, "price_ore": 4,
       "_note": "[PLACEHOLDER] Live slings Kestrel sells on flare nights (docs/canon.md, 'rare slings'): the only source of this silk. The price is the HM-3's, the cheaper of Kestrel's two standards. The lab gate is that of the first quest that asks for the silk: The Gossamer Link." },
     { "id": "crystal_weaver", "lab_gate": "intrinsic_silk_contract", "price_credits": 900, "price_ore": 4,
-      "_note": "[PLACEHOLDER] The same price. The lab gate is The Intrinsic Silk Standard's, the only quest that asks for this silk." }
+      "_note": "[PLACEHOLDER] The same price. The lab gate is The Intrinsic Silk Standard's, the only quest that asks for this silk." },
+    { "id": "pinktoe", "lab_gate": "medium_lab", "price_credits": 350, "price_ore": 1,
+      "_note": "[PLACEHOLDER] A real species, for pleasure: no quest asks for her silk, so she is cheap and early." }
   ],
   "tunnel_recall": {
     "warn_hour": 0.0,

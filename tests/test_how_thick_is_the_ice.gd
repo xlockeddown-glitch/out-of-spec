@@ -494,6 +494,28 @@ func test_a_friend_taps_while_the_other_holds() -> String:
 			return "The holder's page says %s." % [card.lines]
 		return "" if farm.side_read(ID, Q.SPOT).ok and farm.side_state[ID].by == HOST else "The friend could not tap.")
 
+func test_a_friend_who_left_is_not_still_holding() -> String:
+	var held := CoopSession.players.duplicate()
+	var old: Dictionary = GameState.side_state[ID]
+	CoopSession.players.append("pal")
+	GameState.side_state[ID] = SideCase.EMPTY.merged({"stage": "thick", "found": Q.READINGS | (1 << Q.HELD), "by": "pal"}, true)
+	var root := (Engine.get_main_loop() as SceneTree).root
+	Q.open(root, true, true)
+	var page := root.get_child(-1) as Q.Page
+	var why := ""
+	if page == null or page._said != [PlayerText.glue(Q.line("held"))]:
+		why = "The page did not show the friend holding the pickup."
+	CoopSession.players.assign(held)
+	if page != null:
+		if page.is_processing():
+			page._process(0.5)
+		var pack := page._actions.get_child(0) as Button
+		if page._said != [PlayerText.glue(Q.line("loose"))] or pack == null or pack.text != PlayerText.glue(Q.line("pack")):
+			why = "The open page did not switch to packing snow after the friend left."
+		page.free()
+	GameState.side_state[ID] = old
+	return why
+
 ## The player presses when the echo is back. Pressing with the tap itself does not count, and waiting too long does.
 func test_the_echo_is_timed_by_hand() -> String:
 	for found: int in [1, 3]:

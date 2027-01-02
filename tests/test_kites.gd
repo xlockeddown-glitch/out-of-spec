@@ -290,8 +290,11 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 	if farm.verb_target().has("kite"):
 		return "Displaced rover."
 	await world._park(farm, Vector2.ZERO)
-	# Slice 829 put a mug tray in reach of the rack: beside the mugs they still answer.
+	# Slice 829 put a mug tray in reach of the rack, and slice 1262 moved it away. With one back in its old place,
+	# the mugs still answer beside the mugs.
 	var mugs: MugTraysView = farm._mugs
+	var trays: Dictionary = mugs.left.duplicate()
+	mugs.left[1] = FirstDome.BOULDER_MUGS[0]
 	var beside: int = 0
 	for slot: int in mugs.left:
 		var point: Vector2 = mugs.left[slot]
@@ -303,6 +306,7 @@ func _exercise(world: World, farm: Node, root: Window) -> String:
 			return "Missing mug prompt beside the rack. %s" % farm.verb_target()
 	if beside == 0:
 		return "No mug tray by the rack to check."
+	mugs.left = trays
 	await world._stand(at + Vector2.LEFT * 1.4)
 	var view: Node = farm._kites
 	var stick := InputEventJoypadMotion.new()

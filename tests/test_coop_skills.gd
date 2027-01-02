@@ -95,7 +95,9 @@ func _guest_mining(after_offer: bool) -> String:
 		farm.mine_fissure(farm.FISSURES[0], first)
 		farm.mine_fissure(farm.FISSURES[1], first)
 	farm.lab_xp = farm.xp_for_level(10)
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	farm.update_quests(players)
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	if after_offer:
 		farm.mine_fissure(farm.FISSURES[0], first)
 		farm.update_quests(["player_1", first], false)

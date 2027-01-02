@@ -416,7 +416,9 @@ func test_the_gate_key_by_hand() -> String:
 	_start()
 	farm.walk_tubes(HOST)
 	farm.lab_xp = farm.xp_for_level(10)
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	farm.update_quests()
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	farm._move_rover_to(1, ZoneDepth.start_transform(), HOST)
 	var grid: PackedStringArray = ZoneDepth.grid_for(1, 0, 1)
 	var before: int = farm.stone

@@ -669,7 +669,7 @@ func _whole_way(kind: Kind, to: Dictionary) -> String:
 	# A taken one: leave it, then swap it.
 	await _tap(window, to["accept"])
 	await _tap(window, to["fill"])
-	if panel._asking.is_empty() or not "Fill with a shovel or tractor digger" in panel._status.text or window.gui_get_focus_owner() != panel._swap_button:
+	if panel._asking.is_empty() or not "Fill with a shovel or rover digger" in panel._status.text or window.gui_get_focus_owner() != panel._swap_button:
 		return "Fill's own must be named and SWAP offered, it says %s." % panel._status.text
 	await _tap(window, to["cancel"])
 	if not panel._asking.is_empty() or not panel.visible or (dig["button"] as Button).text != to["free_name"]:

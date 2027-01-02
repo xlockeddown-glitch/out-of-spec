@@ -27,6 +27,8 @@ func test_leaves_state_behind() -> String:
 	GameSettings.set_reduced_effects(true)
 	ZoneScatter._model_meshes[&"fixture"] = BoxMesh.new()
 	GameState.world_seed = 357
+	(Engine.get_main_loop() as SceneTree).root.size = Vector2i(844, 390)
+	WalkAreaScene.area_id = "fixture"
 	var press := InputEventJoypadButton.new()
 	press.button_index = JOY_BUTTON_DPAD_UP
 	press.pressed = true

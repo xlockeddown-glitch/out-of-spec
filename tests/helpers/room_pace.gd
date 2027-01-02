@@ -46,6 +46,7 @@ static func forget() -> void:
 	HairbreadthRoom._scenery = null
 	TowerTopRoom._scenery = null
 	HairbreadthArt._molds.clear()
+	NearlyRoom._scenery = null
 
 
 ## First openings, then later ones. `open(id)` gives microseconds and must not empty anything itself.

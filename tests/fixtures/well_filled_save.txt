@@ -129,6 +129,7 @@
 "stage": "none"
 },
 "camp_supplies": 1,
+"camps_open": ["lava_tubes"],
 "carts": {
 "player_1": {
 "at": Transform3D(0.70710677, 0, 0.70710677, 0, 1, 0, -0.70710677, 0, 0.70710677, 3.5, 0, 2),
@@ -459,6 +460,16 @@
 "weights": 1200,
 "why": false,
 "wrong": {}
+},
+"enclosure_origins": {
+"terracotta_knee": "orin_plateau"
+},
+"enclosures": {
+"terracotta_knee": {
+"exuvia_until_day": 0,
+"molt_progress": 0.216,
+"molt_stage": 0
+}
 },
 "exposure_calm_mornings": 1,
 "false_weights": {

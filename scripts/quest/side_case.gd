@@ -46,6 +46,14 @@ static var KEYS: Array[String] = [
 	"eleven_hooks",
 	"one_button_for_everything",
 	"green_hats",
+	"who_pulls_harder",
+	"nobody_slides",
+	"how_far_the_snail_went",
+	"catch_the_stick",
+	"sunshine_for_lunch",
+	"tea_trolley_falls_over",
+	"dancing_teacups",
+	"who_was_here_last_night",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -100,6 +108,14 @@ static var RULES: Dictionary = {
 	"eleven_hooks": preload("res://scripts/quest/eleven_hooks_quest.gd"),
 	"one_button_for_everything": preload("res://scripts/quest/button_quest.gd"),
 	"green_hats": preload("res://scripts/quest/green_hats_quest.gd"),
+	"who_pulls_harder": preload("res://scripts/quest/rope_scale_quest.gd"),
+	"nobody_slides": preload("res://scripts/quest/slide_quest.gd"),
+	"how_far_the_snail_went": preload("res://scripts/quest/snail_trail_quest.gd"),
+	"catch_the_stick": preload("res://scripts/quest/catch_stick_quest.gd"),
+	"sunshine_for_lunch": preload("res://scripts/quest/sunshine_quest.gd"),
+	"tea_trolley_falls_over": preload("res://scripts/quest/trolley_quest.gd"),
+	"dancing_teacups": preload("res://scripts/quest/teacups_quest.gd"),
+	"who_was_here_last_night": preload("res://scripts/quest/night_visitor_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
@@ -159,6 +175,8 @@ static func filled(raw: Dictionary) -> Dictionary:
 	for quest: String in KEYS:
 		var row: Dictionary = EMPTY.merged(raw.get(quest, {}), true)
 		row.found = int(row.found)
+		if row.stage != "":
+			rules(quest).mended(row)
 		book[quest] = row
 	return book
 
@@ -259,7 +277,8 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 	row = result.row
 	if action == "read":
 		row.found = old.found | (1 << arg)
-	row.by = who
+	# A response can keep the player doing the work when a friend calls out.
+	row.by = result.get("by", who)
 	if row.size() != EMPTY.size() or problem({quest: row}, GameClock.elapsed_days) != "":
 		return refused
 	farm.side_state[quest] = row

@@ -306,7 +306,7 @@ func test_beetles_and_bowls_fit_and_share_meshes() -> String:
 	var care: RefCounted = preload("res://tests/test_spider_care.gd").new()
 	return await care._with_dome(func(dome: Node) -> String:
 		var dishes: Array[Node] = care._dishes(dome)
-		if dishes.size() != 14:
+		if dishes.size() != 15:
 			return "Missing dishes."
 		var shared: Array[Mesh] = []
 		for dish: SpiderDish in dishes:

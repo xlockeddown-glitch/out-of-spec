@@ -68,6 +68,11 @@ const YOUR_SIDE := Vector3(-0.2, 0.0, 0.02)
 @onready var _molt_bar: ProgressBar = %MoltBar
 @onready var _silk_label: Label = %SilkLabel
 @onready var _hint_label: Label = %HintLabel
+@onready var _status_card: PanelContainer = $UI/StatusPanel
+## The dark reading card, put back when the page over the dome closes.
+var _status_style: StyleBox
+var _status_on_paper: bool = false
+var _status_ink: Dictionary[Label, Color] = {}
 ## The "[E] verb" label over the clickable the pad has picked.
 var _verb_prompt: VerbPrompt
 const Walk := preload("res://scripts/dome/dome_walk.gd")
@@ -866,6 +871,7 @@ func _stick_direction(motion: InputEventJoypadMotion) -> Vector2i:
 
 
 func _refresh_status() -> void:
+	_match_page_paper()
 	_clock_label.text = "%s   %s CR" % [GameClock.format_now(), SP811.integer(GameState.credits)]
 	var species: Dictionary = GameState.get_dome_species()
 	_show_reading(GameState.hygrometer, species.get("ideal_humidity_pct"), " %",
@@ -898,7 +904,7 @@ func _show_reading(sensor: DriftingSensor, ideal: Variant, unit: String, title: 
 	if GameState.is_tagged(sensor.instrument_id):
 		value_label.text = "%s  %s" % [title, TagOut.NO_READING]
 		band_label.text = TagOut.TAG
-		band_label.add_theme_color_override("font_color", DriftingSensor.band_color(DriftingSensor.Band.OUT_OF_TOLERANCE))
+		band_label.add_theme_color_override("font_color", _band_ink(DriftingSensor.Band.OUT_OF_TOLERANCE))
 		return
 	var reading: String = "--"
 	if typeof(ideal) == TYPE_FLOAT or typeof(ideal) == TYPE_INT:
@@ -906,13 +912,55 @@ func _show_reading(sensor: DriftingSensor, ideal: Variant, unit: String, title: 
 	value_label.text = "%s  %s" % [title, reading]
 	if _came_expired(sensor):
 		band_label.text = CAME_EXPIRED % sensor.short_name.to_lower()
-		band_label.add_theme_color_override("font_color", DriftingSensor.band_color(DriftingSensor.Band.GUARDBAND))
+		band_label.add_theme_color_override("font_color", _band_ink(DriftingSensor.Band.GUARDBAND))
 		return
 	var band: int = sensor.get_observed_band()
 	var due_text: String = ("CAL " + DriftingSensor.overdue_text(sensor.cal_due_day) if sensor.is_overdue(GameClock.get_day_index())
 		else "cal due day %d" % sensor.cal_due_day)
 	band_label.text = "%s  ·  %s" % [DriftingSensor.band_label(band), due_text]
-	band_label.add_theme_color_override("font_color", DriftingSensor.band_color(band))
+	band_label.add_theme_color_override("font_color", _band_ink(band))
+
+
+## The reading card shares the page's paper without changing the room it leaves the page and tank.
+func _match_page_paper() -> void:
+	var open: bool = QuestsUI.other_panel_open(get_tree())
+	if open == _status_on_paper:
+		return
+	_status_on_paper = open
+	if open:
+		_status_style = _status_card.get_theme_stylebox(&"panel")
+		var paper: StyleBoxFlat = PaperTheme.card_box(NotebookPaper.PAPER)
+		for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+			paper.set_content_margin(side, _status_style.get_margin(side))
+		_status_card.add_theme_stylebox_override(&"panel", paper)
+		for node: Node in $UI/StatusPanel/VBox.get_children():
+			var label := node as Label
+			if label == null or label == _hygro_band_label or label == _temp_band_label:
+				continue
+			# A clear color means the label had no color of its own.
+			_status_ink[label] = label.get_theme_color(&"font_color") if label.has_theme_color_override(&"font_color") else Color.TRANSPARENT
+			label.add_theme_color_override(&"font_color", PaperTheme.INK)
+		return
+	_status_card.add_theme_stylebox_override(&"panel", _status_style)
+	for label: Label in _status_ink:
+		var ink: Color = _status_ink[label]
+		if ink.a == 0.0:
+			label.remove_theme_color_override(&"font_color")
+		else:
+			label.add_theme_color_override(&"font_color", ink)
+	_status_ink.clear()
+
+
+func _band_ink(band: int) -> Color:
+	if not _status_on_paper:
+		return DriftingSensor.band_color(band)
+	match band:
+		DriftingSensor.Band.IN_BAND:
+			return PaperTheme.GOOD
+		DriftingSensor.Band.GUARDBAND:
+			return PaperTheme.WARN
+		_:
+			return PaperTheme.BAD
 
 
 func _on_skill_leveled(player_id: String, skill_id: String, level: int) -> void:
@@ -1271,4 +1319,4 @@ func _watch_closeups() -> void:
 		if node is DisplayTank:
 			closeup.watch(node.get_node("Inspect"), node, [node.get_node("SpiderModel")])
 	var pairing: PairingTank = $PairingTank
-	closeup.watch(pairing.click, pairing, [pairing._pair, pairing._tray], $UI/PairingUI)
+	closeup.watch(pairing.click, pairing, [pairing._pair, pairing._shelf], $UI/PairingUI)

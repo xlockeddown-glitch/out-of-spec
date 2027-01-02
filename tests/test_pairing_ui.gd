@@ -8,6 +8,17 @@ const COBALT: String = "cobalt_sentinel"
 const WEAVER: String = "crystal_weaver"
 
 
+func test_needle_tips_read_on_both_gauge_cards() -> String:
+	const Paper := preload("res://tests/test_paper_pages.gd")
+	if Paper._contrast(PairingUI.ClimateStrip.NEEDLE_ON_TRACK, PairingUI.ClimateStrip.TRACK) < Paper.READS:
+		return "The needle needs to show on the dark track."
+	for face: Color in [PaperTheme.PEACH, PaperTheme.BLUE]:
+		var paper := PaperTheme.pastel_box(face).bg_color
+		if Paper._contrast(PairingUI.ClimateStrip.NEEDLE, paper) < Paper.READS:
+			return "The end of the needle disappears against the gauge card."
+	return ""
+
+
 func _calibrated() -> String:
 	GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
 	GameState.pairing_state = Pairing.clean()
@@ -39,6 +50,55 @@ func _pick(panel: PairingUI, id: String) -> void:
 		if panel._mother.get_item_metadata(i) == id:
 			panel._mother.select(i)
 	panel._on_picked()
+
+
+## Beside the pairing page the dome's reading card is paper, and the old dark panel comes back after.
+func test_the_readings_match_the_paper_while_pairing_is_open() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var problem: String = _calibrated()
+		if problem != "":
+			return problem
+		GameState.catch_species(COBALT)
+		GameState.catch_species(WEAVER)
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var held: Array = [root.size, root.content_scale_size]
+		root.size = Vector2i(844, 390)
+		root.content_scale_size = GameSettings.units_for(Vector2i(844, 390))
+		var dome: Node = (load("res://scenes/dome_interior.tscn") as PackedScene).instantiate()
+		root.add_child(dome)
+		for i: int in 4:
+			await root.get_tree().process_frame
+		var card := dome.get_node("UI/StatusPanel") as PanelContainer
+		var panel := dome.get_node("UI/PairingUI") as PairingUI
+		var original: StyleBox = card.get_theme_stylebox(&"panel")
+		var clock := dome.get_node("UI/StatusPanel/VBox/ClockLabel") as Label
+		var original_ink: Color = clock.get_theme_color(&"font_color")
+		panel.open()
+		for i: int in 4:
+			await root.get_tree().process_frame
+		var opened: bool = panel.is_visible_in_tree()
+		var paper := card.get_theme_stylebox(&"panel") as StyleBoxFlat
+		var light: bool = paper != null and paper.bg_color == NotebookPaper.PAPER
+		var bright: String = ""
+		for node: Node in card.find_children("*", "Label", true, false):
+			var ink: Color = (node as Label).get_theme_color(&"font_color")
+			if ink.get_luminance() > 0.45:
+				bright = (node as Label).text.left(40)
+				break
+		panel.hide()
+		for i: int in 3:
+			await root.get_tree().process_frame
+		var restored: bool = card.get_theme_stylebox(&"panel") == original and clock.get_theme_color(&"font_color") == original_ink
+		dome.free()
+		root.size = held[0]
+		root.content_scale_size = held[1]
+		if not opened:
+			return "The pairing page did not open."
+		if not light:
+			return "The card stays dark beside the pairing page."
+		if bright != "":
+			return "Bright ink on the paper card: %s" % bright
+		return "" if restored else "The reading card did not recover its style after the page closed.")
 
 
 func test_the_tank_and_its_panel_from_click_to_sac() -> String:
@@ -131,8 +191,8 @@ func _in_dome(dome: Node) -> String:
 		return "She is in sight beside her egg sac."
 	GameState.pairing_state.merge({ "stage": "", "parents": [], "slings": { CURLY: 2, "cobalt_sentinel+curlyhair": 4 } }, true)
 	GameState.pairing_changed.emit()
-	if tank._sac.visible or tank._pair.get_child_count() != 0 or tank._tray.get_child_count() != 6 or not sentinel.is_visible_in_tree() or rig.visible:
-		return "After the hatching she is home and six slings are in the tray."
+	if tank._sac.visible or tank._pair.get_child_count() != 0 or not tank._shelf.visible or _on_the_shelf(tank._shelf) != 6 or not sentinel.is_visible_in_tree() or rig.visible:
+		return "After the hatching she is home and six young are on the shelf."
 	if not main_spider.get_children().any(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible):
 		return "The Curlyhair must be back in its own tank."
 	var back: Array[Node] = main_spider.get_children().filter(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible)
@@ -361,3 +421,11 @@ func _box(node: Node3D, only: Array[String] = []) -> AABB:
 			out = AABB(at, Vector3.ZERO) if first else out.expand(at)
 			first = false
 	return out
+
+
+## How many young the shelf shows.
+func _on_the_shelf(shelf: BabyShelf) -> int:
+	var count: int = 0
+	for batch: MultiMeshInstance3D in shelf.find_children("*", "MultiMeshInstance3D", true, false):
+		count += batch.multimesh.instance_count
+	return count

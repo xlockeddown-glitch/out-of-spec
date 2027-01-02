@@ -541,6 +541,14 @@ func test_ways_to_train_come_from_the_data() -> String:
 	return "\n".join(problems)
 
 
+func test_clear_icefish_is_named_once_with_the_other_fish() -> String:
+	var ways := GameState.skill_ways_text("fishing")
+	for line: String in ways.split(TrainingWays.DOT):
+		if line.begins_with("Land a fish with a name of its own") and line.contains("a clear icefish") and ways.to_lower().count("icefish") == 1:
+			return ""
+	return "Check the clear icefish in the fishing list: " + ways
+
+
 ## A skill with many ways shows a line for each kind of activity. Every way has its kind, and every
 ## kind has a way.
 func test_many_ways_to_train_come_in_groups() -> String:

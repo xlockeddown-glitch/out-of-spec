@@ -25,6 +25,10 @@ const STICKERS: Dictionary[String, Array] = {
 	"one_button_for_everything": [&"panel", 1], "a_lamp_for_one_pea": [&"lamp", 3],
 	"nana_was_not_speeding": [&"truck", 0], "the_tank_that_wasnt_leaking": [&"drop", 2], "the_soup_is_never_hot": [&"pot", 3],
 	"green_hats": [&"lamp", 1],
+	"who_pulls_harder": [&"weight", 0], "nobody_slides": [&"star", 1], "how_far_the_snail_went": [&"paw", 3],
+	"catch_the_stick": [&"clock", 5],
+	"sunshine_for_lunch": [&"lamp", 4], "tea_trolley_falls_over": [&"cup", 0], "dancing_teacups": [&"cup", 2],
+	"who_was_here_last_night": [&"wheel", 5],
 }
 ## The keys of a card that are not its main one, in turn.
 const KEY_FACES: Array[Color] = [PaperTheme.BLUE, PaperTheme.PEACH, PaperTheme.LILAC, PaperTheme.MINT, PaperTheme.HONEY]
@@ -217,6 +221,8 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
+	if Structures.Lots.ROWS.has(quest):
+		host.set_meta(PhoneZoom.BESIDE_PHONE, true)
 	if not _paper.is_empty():
 		_shell = _paper_shell(host, _paper.title, 620.0, 56.0)
 		_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -418,7 +424,8 @@ func _paint_lines(first_reading: int, why: String) -> void:
 	for i: int in _lines.get_child_count():
 		var label := _lines.get_child(i) as Label
 		var face: Color = Color.TRANSPARENT
-		if first_reading <= 2 and _lines.get_child_count() == first_reading and why == "":
+		# On Gerald's page the green sticker matches the primary key. Leave the notes on paper.
+		if quest != PeasQuest.ID and first_reading <= 2 and _lines.get_child_count() == first_reading and why == "":
 			face = _shell.sticker.color()  # Only a few words: they stand on a sheet of the card's own color.
 		elif i >= first_reading:
 			face = KEY_FACES[(i - first_reading) % KEY_FACES.size()]

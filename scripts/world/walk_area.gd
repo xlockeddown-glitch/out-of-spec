@@ -27,6 +27,9 @@ var flood_gate: String = ""
 var theme: Dictionary = {}
 var title: String = ""
 var rows: PackedStringArray = PackedStringArray()
+## How many of the last rows were added to a cave that players already have. Everything keeps its place in the
+## world as if they weren't there, and CaveFinds deals nothing on the floor they opened.
+var rows_added: int = 0
 var spawn_cell: Vector2i = Vector2i.ZERO
 ## The way out: the hatch back to the place this area hangs off.
 var hatch_cell: Vector2i = Vector2i.ZERO
@@ -169,6 +172,7 @@ static func _build() -> void:
 	_registry[CircusTank.ID] = CircusTank.build()
 	_registry[Hairbreadth.ID] = Hairbreadth.build()
 	_registry[TowerTop.ID] = TowerTop.build()
+	_registry[Nearly.ID] = Nearly.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -220,11 +224,15 @@ func char_at(cell: Vector2i) -> String:
 
 
 func cell_to_world(cell: Vector2i) -> Vector3:
-	return Vector3((float(cell.x) - float(width() - 1) / 2.0) * CELL_M, 0.0, (float(cell.y) - float(height() - 1) / 2.0) * CELL_M)
+	return Vector3((float(cell.x) - float(width() - 1) / 2.0) * CELL_M, 0.0, (float(cell.y) - _middle_row()) * CELL_M)
 
 
 func world_to_cell(at: Vector3) -> Vector2i:
-	return Vector2i(roundi(at.x / CELL_M + float(width() - 1) / 2.0), roundi(at.z / CELL_M + float(height() - 1) / 2.0))
+	return Vector2i(roundi(at.x / CELL_M + float(width() - 1) / 2.0), roundi(at.z / CELL_M + _middle_row()))
+
+
+func _middle_row() -> float:
+	return float(height() - rows_added - 1) / 2.0
 
 
 func door_at(cell: Vector2i) -> String:
@@ -386,6 +394,9 @@ func targets() -> Array:
 	if id == TowerTop.ID:
 		for spot: String in TowerTop.CELLS:
 			out.append([id, spot, TowerTop.CELLS[spot]])
+	if id == Nearly.ID:
+		for spot: String in Nearly.CELLS:
+			out.append([id, spot, Nearly.CELLS[spot]])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])

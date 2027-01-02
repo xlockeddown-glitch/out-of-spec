@@ -1269,6 +1269,10 @@ func _last_verdict() -> String:
 		return ""
 	match str(record.get("result", "pass" if record.get("as_found_in_tolerance", true) else "fail")):
 		CalUncertainty.FAIL:
+			# An adjustment follows a failed check, and what it left counts from then on.
+			var left: Variant = record.get("as_left")
+			if left != null and absf(float(left)) <= float(record.get("acceptance_limit", record.get("mpe", 0.0))):
+				return "It was off at the last check, and was set right."
 			return "Last check: failed."
 		CalUncertainty.INDETERMINATE:
 			return "Last check: too close to call."

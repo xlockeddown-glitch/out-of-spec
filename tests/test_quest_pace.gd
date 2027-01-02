@@ -7,7 +7,7 @@ extends RefCounted
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
-const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "geralds_thirty", "west_lot", "south_lot", "east_lot", "far_south_lot", "the_hill_breathes", "eight_months_late", "nine_out_of_ten", "six_minutes_for_the_mail", "bird_in_the_wall", "weighing_asterisk", "the_goat_ate_the_small_print", "a_small_cloud", "the_tray_that_stood_still", "soup_for_a_spider", "seven_watches", "nana_says_its_in_tune", "colder_said_the_robot", "the_honest_dipstick", "soup_for_two", "the_well_that_wandered", "the_wrong_green_stone", "pims_big_tunnel", "the_frostline_clock", "a_hands_width", "thousand_year_glow", "gerald_underground", "sorry_bolt", "which_winter", "warm_for_six_hours", "how_thick_is_the_ice", "a_lamp_for_one_pea", "nana_was_not_speeding", "the_tank_that_wasnt_leaking", "the_soup_is_never_hot", "wendells_ruler", "thank_you_bed_114", "nearest_the_peg", "posy_waved_at_a_cloud", "room_for_everyone", "eleven_hooks", "green_hats"]
+const MOON_STORIES := HullabalooCase.QUESTS + [LoudCase.QUEST_ID, KnobCase.QUEST_ID, "twelve_hundred_tall", "geralds_thirty", "west_lot", "south_lot", "east_lot", "far_south_lot", "the_hill_breathes", "eight_months_late", "nine_out_of_ten", "six_minutes_for_the_mail", "bird_in_the_wall", "weighing_asterisk", "the_goat_ate_the_small_print", "a_small_cloud", "the_tray_that_stood_still", "soup_for_a_spider", "seven_watches", "nana_says_its_in_tune", "colder_said_the_robot", "the_honest_dipstick", "soup_for_two", "the_well_that_wandered", "the_wrong_green_stone", "pims_big_tunnel", "the_frostline_clock", "a_hands_width", "thousand_year_glow", "gerald_underground", "sorry_bolt", "which_winter", "warm_for_six_hours", "how_thick_is_the_ice", "a_lamp_for_one_pea", "nana_was_not_speeding", "the_tank_that_wasnt_leaking", "the_soup_is_never_hot", "wendells_ruler", "thank_you_bed_114", "nearest_the_peg", "posy_waved_at_a_cloud", "room_for_everyone", "eleven_hooks", "green_hats"] + ["who_pulls_harder", "nobody_slides", "how_far_the_snail_went", "catch_the_stick"]
 ## Quests that a lab level opens together with others, so they take turns.
 const LAB_TURNS: Array[String] = ["old_props", "something_knocks_back", "bring_a_poncho", "going_up", "someone_stays_down"]
 const STARTERS: Array[String] = ["first_water", "read_the_probe"]
@@ -122,7 +122,7 @@ func test_a_farm_where_nobody_does_anything() -> String:
 			_morning(farm)
 			if _fresh(farm).size() > QuestQueue.number("new_a_morning"):
 				return "Day %d brought %s." % [day, _fresh(farm)]
-			if day == 2 and _fresh(farm) != (["first_calibration", "warmly_dispatch"] as Array[String]):
+			if day == 2 and _fresh(farm) != (["first_calibration"] as Array[String]):
 				return "Day 2 brought %s." % [_fresh(farm)]
 			if _visits(farm) != ["ilses_stone"]:
 				return "On day %d these visitors wait: %s." % [day, _visits(farm)]
@@ -140,7 +140,7 @@ func test_a_farm_where_nobody_does_anything() -> String:
 					continue
 				if quest["id"] in LAB_TURNS:
 					continue
-				if day >= 14 and QuestQueue.is_queued(quest) and not farm.quest_state.has(quest["id"]):
+				if day >= 16 and QuestQueue.is_queued(quest) and not farm.quest_state.has(quest["id"]):
 					return "%s was still waiting on day %d." % [quest["id"], day]
 		if farm.quest_state.has(RecoveryChain.QUEST) or farm.recal_state["offered"]:
 			return "The Long Recal came to a farm that never calibrated anything."
@@ -246,6 +246,10 @@ func test_the_thirsty_probe_waits_for_a_plant_and_keeps_its_own_words() -> Strin
 		if farm.quest_state.has("masa_as_found"):
 			return "MASA asked for the soil probe while Lin's ask was open."
 		# The hygrometer was the first calibration, so MASA starts at the catch.
+		while GameClock.get_day_index() < 7 and not farm.quest_state.has("masa_sticky_catch"):
+			_morning(farm)  # One new story a morning in the first week, so it waits its turn.
+		if not farm.quest_state.has("masa_sticky_catch"):
+			return "The Sticky Catch did not come in the first week."
 		if farm.quest_state["masa_sticky_catch"]["steps_done"] != ["calibrate"] or not "you have calibrated it since" in "\n".join(farm.phone_log):
 			return "The Sticky Catch asked for the hygrometer again: %s" % [farm.quest_state["masa_sticky_catch"]]
 		return "")
@@ -316,7 +320,7 @@ func test_waiting_for_the_audit_has_no_next_or_arrow() -> String:
 		_count(farm, "read_probe")
 		_calibrated(farm, "hygrometer")
 		farm.update_quests([], false)
-		for day: int in [2, 3]:
+		for day: int in [3, 4]:
 			_to_day(farm, day)
 			if "warmly_dispatch" not in _open(farm) or QuestGuide.suggested(farm, HOST) != "":
 				return "On day %d the audit should stay open without a NEXT job." % day
@@ -487,7 +491,7 @@ func test_what_waits_and_what_does_not() -> String:
 	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:
 		if not id in queued:
 			return "%s opens by its day alone and must wait its turn." % id
-	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "twenty_bricks", "dados_picture_wall", "r1_reads_light", "stand_in_a_line"]:
+	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "twenty_bricks", "dados_picture_wall", "sunshine_for_lunch", "tea_trolley_falls_over", "dancing_teacups", "who_was_here_last_night", "r1_reads_light", "stand_in_a_line"]:
 		if id in queued:
 			return "%s must never be held back." % id
 	return ""
@@ -703,6 +707,9 @@ func _at_lab(farm: GameStateScript, level: int, new_ones: Array[String], busy: i
 	farm.beacons_placed.assign(LavaHub.SPOTS.keys())
 	farm.credibility = 9999
 	farm.lab_xp = farm.xp_for_level(level)
+	# Long past the first week, which has a pace of its own (FirstWeek).
+	GameClock.elapsed_days = 30.0
+	farm.action_counts.clear()
 
 
 ## Mornings until all of `ids` have come, or a line starting with "!" if one brought too many.

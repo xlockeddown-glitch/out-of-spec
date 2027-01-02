@@ -30,6 +30,63 @@ func _with_watch(body: Callable) -> String:
 		return result if result is String else "Watch check stopped.")
 
 
+## The pocket watch says why the clock is guessing, whole, on a phone-wide window.
+func test_the_clock_reason_is_readable_on_a_phone() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var root: Window = tree.root
+		var held: Array = [root.size, root.content_scale_size]
+		root.size = Vector2i(844, 390)
+		root.content_scale_size = GameSettings.units_for(Vector2i(844, 390))
+		await tree.process_frame
+		await tree.process_frame
+		var problem: String = ""
+		for id: String in ["relay_timebase", "pressure_controller"]:
+			hud.strip.clear()
+			hud._clock_noted_day = -1
+			hud._clock_cause = ""
+			hud._hedge_for(id)
+			await tree.process_frame
+			await tree.process_frame
+			var words: Label = hud.strip.body
+			var note: String = Glitches.clock_note(GameState, id).trim_prefix("CLOCK: ")
+			if words.text != PlayerText.glue(PlayerText.clean(note)) or not words.is_visible_in_tree():
+				problem = "The watch did not show the clock's reason for %s." % id
+				break
+			hud._clock_check_msec = Time.get_ticks_msec() + 100000
+			hud.set_clock("DAY 188  23:59")
+			await tree.process_frame
+			var top: Label = hud.strip.heading
+			var wide: float = top.get_theme_font(&"font").get_string_size(top.text, HORIZONTAL_ALIGNMENT_LEFT, -1, top.get_theme_font_size(&"font_size")).x
+			if not top.text.ends_with("probably") or wide > top.size.x + 1.0:
+				problem = "The guessed time '%s' is cut off: %d px in %d." % [top.text, wide, top.size.x]
+				break
+			var screen := Rect2(Vector2.ZERO, root.get_visible_rect().size)
+			var face: Rect2 = hud.strip.face.get_global_rect()
+			if words.get_visible_line_count() < words.get_line_count() or not face.grow(1.0).encloses(words.get_global_rect()):
+				problem = "'%s' is cut off (%d lines, %d shown)." % [words.text, words.get_line_count(), words.get_visible_line_count()]
+				break
+			if not screen.grow(1.0).encloses(face):
+				problem = "The watch runs off the phone: %s on %s." % [face, screen.size]
+				break
+		root.size = held[0]
+		root.content_scale_size = held[1]
+		return problem)
+
+
+## The words are laid out a frame after a slip arrives. That must not make the watch jump to size.
+func test_the_clock_slip_keeps_growing_when_its_words_are_laid_out() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		GameSettings.set_reduced_effects(false)
+		hud.strip.clear()
+		await tree.process_frame
+		var closed: float = hud.strip.face.size.y
+		hud.strip.post(Glitches.clock_note(GameState, "pressure_controller"), true)
+		hud.strip._body_laid()
+		if hud.strip._growth == null or not hud.strip._growth.is_running() or hud.strip.face.size.y != closed:
+			return "The watch jumped from %s to %s." % [closed, hud.strip.face.size.y]
+		return "")
+
+
 func test_offer_returns() -> String:
 	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
 		for kind: StringName in [&"trade", &"buy", &"wheels", &"can", &"job"]:

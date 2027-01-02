@@ -29,7 +29,14 @@ FILLER = {
     "cute_fill_pebbles_b": (.5, .2, .4),
     "cute_fill_fern": (.7, .45, .7),
 }
-SIZES = {**PROPS, **FILLER}
+# The field's fence. These stay where their frame puts them: rails off the ground, a post's foot
+# under it, a gate leaf with the lantern on one end. So each has its lowest and highest corner here.
+FENCE = {
+    "cute_field_bay": ((-1, .217, -.083), (1, .823, .083)),
+    "cute_field_post": ((-.165, -.01, -.165), (.165, 1.004, .165)),
+    "cute_field_gate": ((-1.192, .123, -.41), (1.3, 1.78, .114)),
+}
+SIZES = {**PROPS, **FILLER, **FENCE}
 
 
 def test_model_names():
@@ -81,6 +88,10 @@ def test_export(name, tmp_path):
     assert 0 < triangles <= (300 if name in FILLER else 2500)
     points = np.concatenate(positions)
     lo, hi = points.min(axis=0), points.max(axis=0)
+    if name in FENCE:
+        assert lo == pytest.approx(FENCE[name][0], abs=1e-5)
+        assert hi == pytest.approx(FENCE[name][1], abs=1e-5)
+        return
     assert lo[1] == pytest.approx(0, abs=1e-6)
     assert lo[[0, 2]] == pytest.approx(-hi[[0, 2]], abs=1e-6)
     assert hi - lo == pytest.approx(SIZES[name], rel=.15)

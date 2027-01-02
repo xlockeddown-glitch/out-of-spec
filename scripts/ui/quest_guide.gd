@@ -28,8 +28,8 @@ const IN_DOME: String = "%s, in the dome"
 const STANDING: Dictionary[String, Vector2] = {"roz": ClaimCase.ROZ_AT, "rill": DownstreamCase.RILL_AT, "ondine": SecondCase.LANDING + Vector2(-3.1, 3.5), "nana": EchoCase.NANA_AT, "odile": PuckerCase.ODILE_AT}
 const DOME_DOOR: String = "cal_lab"
 ## Slice 443: the tractor errand's second place, by the arrow. [PLACEHOLDER]
-const ERRAND_TRACTOR: String = "Your tractor"
-const DIPPED_TRACTOR: String = "The tractor you dipped"
+const ERRAND_TRACTOR: String = "Your rover"
+const DIPPED_TRACTOR: String = "The rover you dipped"
 
 static var _map_listeners: Array[Callable] = []
 static var _today_target: Dictionary = {}
@@ -261,8 +261,8 @@ static func _notify_map_listeners() -> void:
 
 ## The single priority order for what the arrow and phone lead toward:
 ## 1. tractor errand, 2. player's newest own choice (map place or What Now idea;
-## choosing one lets go of the other), 3. pinned quest, 4. opening quests, 5. the newest open
-## story quest (QuestLead), 6. the top WHAT NOW? idea (`early`).
+## choosing one lets go of the other), 3. pinned quest, 4. a ripe crop on the farm (slice 1270),
+## 5. opening quests, 6. the newest open story quest (QuestLead), 7. the top WHAT NOW? idea (`early`).
 static func active_target(farm: Node, player_id: String, idea_choice: Dictionary = {}, early: Dictionary = {}) -> Dictionary:
 	if on_errand():
 		return {"source": "errand", "place": ""}
@@ -274,6 +274,9 @@ static func active_target(farm: Node, player_id: String, idea_choice: Dictionary
 	var pin: String = QuestPin.pinned()
 	if pin != "" and _has(open_rows, pin):
 		return {"source": "pin", "place": _place_for_quest(farm, player_id, pin), "quest": pin}
+	var ripe: Dictionary = ripe_crop(farm, player_id)
+	if not ripe.is_empty():
+		return {"source": "crop", "place": str(ripe.place), "idea": ripe}
 	var open_id: String = suggested(farm, player_id, open_rows)
 	if open_id != "":
 		return {"source": "opening", "place": _place_for_quest(farm, player_id, open_id), "quest": open_id}
@@ -283,6 +286,17 @@ static func active_target(farm: Node, player_id: String, idea_choice: Dictionary
 	if not early.is_empty():
 		return {"source": "early", "place": str(early.place), "idea": early}
 	return {"source": "", "place": ""}
+
+
+## WHAT NOW?'s own row for a crop that is ready to harvest, or {}. A quest the player pinned, or anything
+## they chose, still goes first. Off with "Show the way", while the player is off the farm, and after the
+## days when ideas may lead: by then something is ripe most of the time, and the quests should lead.
+static func ripe_crop(farm: Node, player_id: String) -> Dictionary:
+	if farm.plantings.is_empty() or not _may_suggest(farm, player_id) or farm.place_of(player_id) != ZonePresence.FARM:
+		return {}
+	if GameClock.get_day_index() > int(DataManager.get_number(TABLE, "idea_days", 0.0)) and not FirstDays.is_newcomer(farm, player_id):
+		return {}
+	return WhatNow.ripe_crop(farm, player_id)
 
 
 static func _place_for_quest(farm: Node, player_id: String, id: String) -> String:

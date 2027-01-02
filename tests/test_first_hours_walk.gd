@@ -57,7 +57,7 @@ func test_a_masa_job_done_on_arrival_says_so_once() -> String:
 		pace._morning(farm)
 		pace._calibrated(farm, "soil_probe")
 		farm.update_quests(NOBODY, false)
-		pace._to_day(farm, 4)
+		pace._to_day(farm, 7)  # Such jobs come one a morning (slice 1270).
 		for id: String in ["masa_public_lease", "masa_as_found"]:
 			var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
 			var said: String = _phone_text(farm)

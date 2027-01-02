@@ -20,6 +20,7 @@ const CASES: Dictionary = {
 	"fail": ["--only=fixture_fail", 1, "test_fails_on_purpose: deliberate failure", LIMIT_S],
 	"unmatched": ["--only=no_such_file", 1, "no test file matches 'no_such_file'", LIMIT_S],
 	"state": ["--only=fixture_state", 0, "Tests: 3 passed, 0 failed", LIMIT_S],
+	"broken": ["--only=fixture_broken", 1, "Tests: 1 passed, 1 failed", LIMIT_S],
 	"bad": ["--only=", 1, "empty value in '--only='", LIMIT_S],
 	"look_off": ["--only=fixture_pass cute_look=0", 1, "FAIL 'cute_look=0' is gone", LIMIT_S],
 	"look_on": ["cute_look=1 --only=fixture_pass", 1, "FAIL 'cute_look=1' is gone", LIMIT_S],
@@ -62,6 +63,11 @@ func test_a_look_argument_exits_1_and_runs_nothing() -> String:
 ## The first fixture moves the clock, leaves a player on foot, a setting and a model; the second must not see it.
 func test_every_file_starts_from_the_same_state() -> String:
 	return _expect("state")
+
+
+## A test that a script error ends leaves its world open; the next test must not fail because of it.
+func test_a_broken_test_leaves_nothing_to_the_next() -> String:
+	return _expect("broken")
 
 
 func test_a_child_over_its_time_limit_is_killed() -> String:

@@ -64,7 +64,12 @@ func _spark_seen(player_id: String, skill: String, tier: int) -> void:
 
 
 ## Runs `check` in a place with this player and a friend, on a clock of the test's own.
-func _in_place(check: Callable) -> String:
+func _in_place(check: Callable, window_size: Vector2i = Vector2i.ZERO) -> String:
+	var root: Window = _tree().root
+	var old_size: Vector2i = root.size
+	var old_units: Vector2i = root.content_scale_size
+	root.size = GameSettings.drawn_size() if window_size == Vector2i.ZERO else window_size
+	root.content_scale_size = GameSettings.units_for(root.size)
 	_cards.clear()
 	_shown.clear()
 	var place := Place.new()
@@ -83,6 +88,8 @@ func _in_place(check: Callable) -> String:
 	LevelUps._hush_s = 0.0
 	LevelUps.set_process(true)
 	place.free()
+	root.size = old_size
+	root.content_scale_size = old_units
 	await _tree().process_frame
 	return problem
 
@@ -495,6 +502,37 @@ func test_it_is_drawn_ahead_once_somebody_is_there() -> String:
 			late = maxi(late, _sparks_in(place).size())
 		LevelUps._drawn_once = true
 		return "" if early == 0 and late == 1 and _shown.is_empty() else "Drawn ahead %d times with nobody there, then %d." % [early, late])
+
+
+## A phone page needs the screen for its title and keys. The card waits for the page to close.
+func test_the_card_waits_for_a_phone_page() -> String:
+	return await _in_place(func(_place: Place) -> String:
+		if not PhoneZoom.is_small():
+			return "The window is not a phone."
+		var page := Control.new()
+		page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		page.add_to_group(QuestsUI.MODAL_GROUP)
+		_tree().root.add_child(page)
+		_level(_me(), "calibration", 8)
+		await _run(0.5)
+		var queued: bool = _cards.is_empty()
+		page.hide()
+		await _run(0.5)
+		var card: LevelCard = LevelUps._card
+		var shown: bool = is_instance_valid(card) and card.visible and card.words.text == LevelCard.line("calibration", 8)
+		var age: float = card._age_s if shown else 0.0
+		page.show()
+		await _run(0.5)
+		var waiting: bool = is_instance_valid(card) and not card.visible and card._age_s == age
+		page.free()
+		await _run(0.2)
+		if not queued:
+			return "A card appeared before the phone page closed."
+		if not shown:
+			return "The card did not appear after the phone page closed."
+		if not waiting:
+			return "The card did not pause while another phone page was open."
+		return "" if is_instance_valid(card) and card.visible and not card.small else "The card did not resume at full size.", Vector2i(844, 390))
 
 
 func test_the_key_hints_make_room() -> String:

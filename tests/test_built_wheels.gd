@@ -247,7 +247,32 @@ func test_page_by_mouse_key_and_pad() -> String:
 		return "" if ok and GameState.built_rides[HOST][T][0] == 2 else "Games off changed the grade or offered a round.")
 
 
+func test_a_guest_round_closes_when_the_day_changes() -> String:
+	var days := GameClock._host_days
+	var limit := GameClock._host_limit
+	var why := await _during_round(func(farm: Node, _ui: BramStallUI) -> String:
+		FarmCommands.guest = true
+		GameClock.follow(GameClock.elapsed_days, GameClock.seconds_per_day, false)
+		GameClock._process(0.0)
+		if not farm._torque_game.is_playing():
+			return "A guest frame on the same day closed the round."
+		GameClock.follow(float(GameClock.get_day_index()), GameClock.seconds_per_day, false)
+		GameClock._process(0.0)
+		return "")
+	GameClock._host_days = days
+	GameClock._host_limit = limit
+	return why
+
+
 func test_leaving_mid_round() -> String:
+	return await _during_round(func(farm: Node, ui: BramStallUI) -> String:
+		farm._rover.global_position += Vector3.RIGHT * 60
+		GameState.park_rover(GameState.rover_for(HOST), farm._rover.global_transform)
+		ui._process(0.3)
+		return "")
+
+
+func _during_round(cancel: Callable) -> String:
 	var saved: Dictionary = CoopWalkers.out.duplicate(true)
 	var result: String = await preload("res://tests/test_photo_mode.gd").new()._in_scene(SceneSwitcher.FARM_SCENE, func(farm: Node) -> String:
 		var bay: Vector3 = RoverAutopilot.stop_position("bram_bay")
@@ -264,11 +289,11 @@ func test_leaving_mid_round() -> String:
 			return "Cannot open board round."
 		if not farm._torque_game.is_playing() or ui.sheet.visible:
 			return "Round did not take focus."
-		farm._rover.global_position += Vector3.RIGHT * 60
-		GameState.park_rover(GameState.rover_for(HOST), farm._rover.global_transform)
-		ui._process(0.3)
+		var why: String = cancel.call(farm, ui)
+		if why != "":
+			return why
 		if ui.visible or farm._torque_game.is_playing() or RoverController.input_blocked or GameState.built_rides[HOST][T][0] != 0:
-			return "Leaving did not cancel the round and release input."
+			return "The round did not close and release input with the grade unchanged."
 		return "")
 	CoopWalkers.out = saved
 	return result

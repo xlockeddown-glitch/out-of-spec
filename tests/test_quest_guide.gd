@@ -757,7 +757,8 @@ func test_nanas_ticket_stays_at_the_ship() -> String:
 
 
 func test_camp_quests_stay_at_camp() -> String:
-	for quest: SideRules in [Bed114Quest.new(), BeanbagQuest.new(), CloudQuest.new(), BlanketQuest.new()]:
+	for quest: SideRules in [Bed114Quest.new(), BeanbagQuest.new(), CloudQuest.new(), BlanketQuest.new(),
+			RopeScaleQuest.new(), SlideQuest.new(), SnailTrailQuest.new(), CatchStickQuest.new()]:
 		for step: String in quest.stages():
 			if QuestGuide.place_of(quest.ID, step) != "laundry_pod":
 				return "Lost the camp at %s, %s" % [quest.ID, step]
@@ -838,6 +839,14 @@ func test_ruler_stays_in_b_shift() -> String:
 	for step: String in RulerQuest.STAGES:
 		if QuestGuide.place_of(RulerQuest.ID, step) != "b_shift_hatch":
 			return "Lost the way to the birthday marks at " + step
+	return ""
+
+
+func test_nearly_is_behind_the_canyon_crawlspace() -> String:
+	for id: String in [SunshineQuest.ID, TrolleyQuest.ID, TeacupsQuest.ID, NightVisitorQuest.ID]:
+		for step: String in SideCase.rules(id).stages():
+			if QuestGuide.place_of(id, step) != "valles_pad":
+				return "Lost the way to Nearly at %s/%s" % [id, step]
 	return ""
 
 

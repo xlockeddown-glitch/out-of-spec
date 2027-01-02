@@ -921,7 +921,9 @@ func _open_wring_step(env: Dictionary) -> void:
 	var cmd: Node = env["commands"]
 	_dig_blocks(gs, 2, HOST)
 	GameClock.elapsed_days = 1.0
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	gs.update_quests([HOST, GUEST] as Array[String], true)
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	_dig_blocks(gs, 3, HOST)
 	cmd.execute(HOST, CHECK, [gs.STEERING_ID])
 

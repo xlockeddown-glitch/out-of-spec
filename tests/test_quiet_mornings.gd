@@ -87,9 +87,9 @@ func test_urgent_lines_and_other_times_ring_at_once() -> String:
 		return "" if _rang.size() == 2 else "A message in the middle of the day waited.")
 	if problem != "":
 		return problem
-	return await _at_dawn(5, func() -> String:
+	return await _at_dawn(8, func() -> String:
 		_post_morning()
-		return "" if _rang.size() == MORNING.size() else "Day 5 should be as before.")
+		return "" if _rang.size() == MORNING.size() else "Day 8 should be as before.")
 
 
 func test_what_did_not_ring_never_rings_the_next_morning() -> String:
@@ -111,7 +111,7 @@ func test_what_did_not_ring_never_rings_the_next_morning() -> String:
 		return "" if MORNING[1] in GameState.phone_replay_lines(40) else "A line that never rang is in no log.")
 
 
-## Day 5 is the first audit. Nothing that waited on day 4 may make that morning slow.
+## Day 5 is the first audit. Its lines ring at once, and nothing that waited on day 4 comes with them.
 func test_the_first_audit_rings_at_once_with_day_four_left_over() -> String:
 	return await _at_dawn(1, func() -> String:
 		GameClock.elapsed_days = 0.0
@@ -130,7 +130,7 @@ func test_the_first_audit_rings_at_once_with_day_four_left_over() -> String:
 		var before: int = GameState.phone_count
 		GameClock.skip_to_next_morning()
 		var posted: Array = Array(GameState.phone_log.slice(before - GameState.phone_count))
-		if _rang != Array(posted, TYPE_STRING, &"", null):
+		if _rang != Array(posted.filter(MorningPost.is_urgent), TYPE_STRING, &"", null):
 			return "The audit morning posted %s and rang for %s" % [posted, _rang]
 		for start: String in ["AUDIT DAY 5", AuditReport.PHONE_FAILED.get_slice("%", 0), "TOTAL FINE"]:
 			if not _rang.any(func(line: String) -> bool: return line.begins_with(start)):
@@ -163,7 +163,7 @@ func test_each_urgent_line_rings_at_once_at_wake_up() -> String:
 			"Sold 4 Sulfur Wheat for 80 CR.", "LIN: Bought 2 wheat seeds for 10 CR.",
 			AuditReport.PHONE_FAILED % "Steering (overdue)", "TOTAL FINE 90 CR. Balance 10 CR.", "MANAGER: Caught it before Vance got in: Steering.",
 			"AUD-1T: This unit is leaving now.", "ROBOT: Pip has stopped work: Probe out of tolerance.", "LAB: Scale, 90 m since its last calibration. It is OVERDUE from here on.",
-			"TRACTOR: Fuel low. Less than a quarter tank left.", "AUTOPILOT: The way is blocked. Route stopped.", "FUEL: The can is on the rack.", "PUMP: Meter 5 L into tractor."]:
+			"ROVER: Fuel low. Less than a quarter tank left.", "AUTOPILOT: The way is blocked. Route stopped.", "FUEL: The can is on the rack.", "PUMP: Meter 5 L into rover."]:
 		var problem: String = await _at_dawn(3, func() -> String:
 			_post_morning()
 			GameState.post_phone(line)

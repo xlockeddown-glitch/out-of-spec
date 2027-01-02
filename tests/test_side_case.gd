@@ -388,6 +388,19 @@ func test_blanket_stages() -> String:
 	return "" if rule.picks("chosen") == ["names", "thanks", "seat"] and rule.picks("sewed") == [] else "Wrong thanks for the steward."
 
 
+func test_field_day_stages() -> String:
+	for quest: Array in [["who_pulls_harder", ["asked", "guess", "post", "teams", "told", "chosen"], ["bell", "mitten", "pompom"]],
+			["nobody_slides", ["asked", "seats", "ride", "snail", "told", "chosen"], ["cushions", "sheets", "straw"]],
+			["how_far_the_snail_went", ["asked", "speed", "end", "told", "chosen"], ["comet", "mabel", "express"]],
+			["catch_the_stick", ["asked", "marks", "told", "chosen"], ["snail", "steward", "hands"]]]:
+		var rule := SideCase.rules(quest[0])
+		if rule == null or rule.stages() != quest[1]:
+			return "Missing stages of " + quest[0]
+		if rule.picks("told") != quest[2] or rule.picks("chosen") != quest[2] or rule.picks("asked") != []:
+			return "Wrong picks of " + quest[0]
+	return ""
+
+
 func test_green_hats_book() -> String:
 	var rule := SideCase.rules("green_hats")
 	if rule == null or rule.stages() != ["lamp", "day", "both", "sorted", "given"]:
@@ -429,6 +442,24 @@ func test_twenty_bricks_book() -> String:
 	for pick: String in ["mixed", "longest", "trim"]:
 		if pick not in rule.picks("likely") or pick not in rule.picks("kept") or pick in rule.picks("worst"):
 			return "Wrong stage for " + pick
+	return ""
+
+
+func test_the_books_of_nearly() -> String:
+	var wanted: Dictionary[String, Array] = {
+		SunshineQuest.ID: [["ten", "turn", "why", "where", "lit"], ["bench", "garden", "window"]],
+		TrolleyQuest.ID: [["plate", "load", "sign", "rolling"], ["bell", "flag", "tin"]],
+		TeacupsQuest.ID: [["sweep", "night", "why", "hang", "quiet"], ["chimes", "ribbons", "fish"]],
+		NightVisitorQuest.ID: [["tape", "width", "find", "door", "job", "met"], ["lamp", "duster", "napkins"]],
+	}
+	for id: String in wanted:
+		var rule := SideCase.rules(id)
+		var stages: Array = wanted[id][0]
+		if rule == null or rule.stages() != stages:
+			return "Missing stages for " + id
+		for n: int in stages.size():
+			if rule.picks(stages[n]) != (wanted[id][1] if n >= stages.size() - 2 else []):
+				return "Wrong choices at %s/%s" % [id, stages[n]]
 	return ""
 
 

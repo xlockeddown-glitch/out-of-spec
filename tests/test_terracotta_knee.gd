@@ -23,7 +23,9 @@ func _run(body: Callable) -> String:
 	GameClock.elapsed_days = 0.0
 	FarmCommands.guest = false
 	var gs: GameStateScript = _farm()
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	var result: String = await body.call(gs)
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	gs.free()
 	FarmCommands.guest = saved_guest
 	GameClock.elapsed_days = saved_day

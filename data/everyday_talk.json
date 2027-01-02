@@ -11,6 +11,7 @@
     { "season": "summer", "lines": ["TAMSIN: I sweep the dust out of the hatch every morning, and by lunch it’s back. I’ve given it its own page on the list."] },
     { "quest": "thank_you_bed_114", "lines": ["TAMSIN: I read our thank-you card every morning before I start on my list. It puts me in a good mood."] },
     { "quest": "room_for_everyone", "lines": ["TAMSIN: I finally crossed bed 114 off my list. I wrote my own name next to it."] },
+    { "quest": "nobody_slides", "lines": ["TAMSIN: I went down the slide before breakfast, to make sure it was safe. Then I made sure four more times."] },
     { "season": "winter", "lines": ["TAMSIN: It’s so cold in the mornings that I write my list with my gloves on. Nobody else can read it."] },
     { "quest": "the_tank_that_wasnt_leaking", "lines": ["TAMSIN: The water tank’s been level ever since you helped Ferro with it. I still check the glass when I walk past."] }
   ],
@@ -23,6 +24,7 @@
       "FERRO: Posy asked me for one small hook by the hatch, and I put up six. She’s only got the one hat, so there’s room for yours."
     ] },
     { "season": "summer", "lines": ["FERRO: The dust gets into all the hinges this time of year. I spent the whole morning with an oil can, and I had a great time."] },
+    { "quest": "catch_the_stick", "lines": ["FERRO: I dropped the stick for everybody last night. Posy caught it with her eyes shut, and she still says it was luck."] },
     { "season": "winter", "lines": ["FERRO: I keep my tools inside my jacket when it’s this cold. They’re nice and warm, but I clank when I sit down."] },
     { "quest": "the_hill_breathes", "lines": ["FERRO: Everybody goes to sit in the Airing Cupboard after lunch now, because it’s warm. I’m glad you came in there with me."] }
   ],
@@ -35,6 +37,7 @@
       "POSY: I burned the toast this morning, and everybody ate it anyway. I thought that was really kind of them."
     ] },
     { "season": "spring", "lines": ["POSY: It’s spring! Nothing looks any different yet, but I got up early to check."] },
+    { "quest": "how_far_the_snail_went", "lines": ["POSY: I say good night to the snail before I go to bed. It’s only just getting up then, so it must think I’m very lazy."] },
     { "season": "winter", "lines": ["POSY: I wrapped my scarf around Gerald’s pot last night because of the cold. My neck’s freezing, but his leaves look great."] },
     { "quest": "geralds_thirty", "lines": ["POSY: I go and look at the pea trough every morning. You put them all in so neatly. I’d have been there all day saying sorry."] },
     { "quest": "posy_waved_at_a_cloud", "lines": ["POSY: I looked at my own hand through the distance stick. It’s huge! I had to go and sit down."] }
@@ -49,6 +52,7 @@
     ] },
     { "season": "summer", "lines": ["DOV: I said we’d get dust this season, and we did. I was hoping somebody would be impressed."] },
     { "season": "autumn", "lines": ["DOV: They tell me it’s autumn. The rocks look the same as last week to me, but I’m willing to wait."] },
+    { "quest": "who_pulls_harder", "lines": ["DOV: I had a tug-of-war with the post this morning. It was a draw again."] },
     { "quest": "the_hill_breathes", "lines": ["DOV: I did our sum for the hill again last night, right from the start. I got the same answer, so I had a cookie."] },
     { "quest": "nearest_the_peg", "lines": ["DOV: I practiced with the beanbags before breakfast. Ferro was doing the same thing behind the tank."] }
   ],

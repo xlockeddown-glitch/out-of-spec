@@ -94,6 +94,10 @@ Quotes in "Sounds like" are from the game.
 - **Ravi Menon** (`ravi`): friendly and a little puzzled, says what he measured and what went wrong with it.
 - **Delphine Okoro** (`delphine`): tells you what something sounds like, and laughs at herself on her own tapes.
 - **Lowell Dunn** (`lowell`): gentle, talks about his mother and his rolls, and is glad somebody is awake.
+- **Mabs Dollop** (`mabs`): warm and quick, feeds everybody, and reports what happened to the pudding today. "The pudding stayed in one piece, so I saved you some."
+- **Tobin Pockett** (`tobin`): cheerful and hopeful, and always has a mop nearby. "I've mopped up eleven pots of tea this week."
+- **Bettina Thrum** (`bettina`): practical, counts her cups, and looks after her guests. "I've already lost two."
+- **Osric Fenn** (`osric`): kind and sleepy, and honest about it. "I'm the night watchman, and I'm afraid I slept through it."
 
 ## What the check can't see
 

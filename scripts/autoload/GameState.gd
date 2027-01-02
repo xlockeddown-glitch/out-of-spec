@@ -280,15 +280,17 @@ const TRACTOR_PART_NAME: String = "drive coupling"
 ## The errand place, about 20 m from the tractor (ErrandPath finds the way on foot).
 const TRACTOR_ERRAND_SITE: String = "field_cal_pad"
 const TRACTOR_ERRAND_NAME: String = "the field cal pad"
-const TRACTOR_LOCK_TEXT: String = "The tractor won't start - it needs a part"
-const TRACTOR_GUEST_TEXT: String = "The host is still earning the tractor"
-const TRACTOR_JOB_LINE: String = "The tractor needs a drive coupling. One is at the field cal pad."
-const TRACTOR_FITTED_LINE: String = "Drive coupling fitted. The tractor starts."
-const TRACTOR_BOARDED_LINE: String = "The farm tractor is ready to drive."
+const TRACTOR_LOCK_TEXT: String = "The rover won't start - it needs a part"
+const TRACTOR_GUEST_TEXT: String = "The host is still earning the rover"
+const TRACTOR_JOB_LINE: String = "The rover needs a drive coupling. One is at the field cal pad."
+const TRACTOR_FITTED_LINE: String = "Drive coupling fitted. The rover starts."
+const TRACTOR_BOARDED_LINE: String = "The farm rover is ready to drive."
 ## The controls line's first words (tractor_controls_line() adds this player's keys) [PLACEHOLDER],
 ## and the whole line as farms before slice 443 have it in their phone log.
-const TRACTOR_CONTROLS_START: String = "The tractor is yours. Drive with "
+const TRACTOR_CONTROLS_START: String = "The rover is yours. Drive with "
 const TRACTOR_OLD_CONTROLS_LINE: String = "Tractor controls: W drive, S reverse, A and D steer, F get out. I is the tool roll."
+## The same lines in the phone log of an older save, when the rover was still called the tractor.
+const TRACTOR_OLD_LINES: Array[String] = [TRACTOR_OLD_CONTROLS_LINE, "The tractor needs a drive coupling. One is at the field cal pad.", "Drive coupling fitted. The tractor starts."]
 ## How far the first walk must go before the hint names the run key (m).
 const TRACTOR_WALK_M: float = 5.0
 ## This near the errand place, the part, or the tractor counts as there (m).
@@ -365,7 +367,7 @@ const PLAYTEST_MOLT_DAYS: float = 40.0 / 1440.0
 ## The spool is nearly ready from this progress.
 const PRE_MOLT_AT: float = 0.8
 ## Tarantulas that can be caught. Each has a tank waiting in the dome.
-const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver", &"basalt_thermal_vent"]
+const CATCHABLE: Array[StringName] = [&"cobalt_sentinel", &"banded_regolith_runner", &"brass_glint_reticle", &"low_g_titan_carapace", &"rime_carapace_spinner", &"tin_can_drifter", &"frostline_ember_knee", &"terracotta_knee", &"orbital_silk_spinner", &"crystal_weaver", &"basalt_thermal_vent", &"pinktoe"]
 const TERRACOTTA_KNEE: String = "terracotta_knee"
 const ORIN_ORIGIN: String = "orin_plateau"
 const ORIN_LINE: String = "Found by Old Orin on the plateau"
@@ -488,6 +490,8 @@ var last_molts: Dictionary = {}
 var enclosures: Dictionary = {}
 ## What the tanks showed when _tick_enclosures() last told of them. Empty while none is webbing.
 var _tanks_told: Array = []
+## True once a tank has been seen webbing, until the message that they have all stopped.
+var _tanks_spun: bool = false
 ## Shared loose stock by substrate id, and the bed in each tank ("main" or caught species id).
 var substrate_stock: Dictionary = {}
 var tank_substrates: Dictionary = {}
@@ -704,6 +708,8 @@ var _npc_detours: Dictionary = {}
 var _npc_detour_dirty: bool = true
 var _npc_detour_key: Array = []
 var _npc_detour_revision: int = 0
+## Everything that stands on the farm, a figure's width wider, for _npc_ground_is_open.
+var _npc_solids: Array[Rect2] = []
 const NPC_SCAN_S: float = 0.1
 ## Daily belt finds, shared by every traveller: the claims' samples and the lumps drifting round the outpost (DriftFinds).
 var belt_finds_taken: Dictionary = {}
@@ -2696,7 +2702,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"_tanks_told",
+	"_tanks_told", "_tanks_spun",
 	"house_call_state", "house_call_secret",  # Saved inside second_state and second_secret (HouseCall.KEY).
 	"house_call_still_at",
 	"bunting_caller", "bunting_welcome_seen",
@@ -2722,7 +2728,7 @@ const NOT_SAVED: Array[String] = [
 	"rover_place_scope", "_skid_last", "rovers_node", "walkers_node", "_recall_warned_day", "_recall_rescued_day", "_expedition_warned_day", "_expedition_rescued_day", "_guest_warned_day", "_guest_rescued_day", "recall_told", "_rescue_notes", "recall_in_tunnels", "recall_beds", "_orphaned_rover", "_putting_farm", "_console_arrivals", "_trip_players", "_left_below", "_campers", "_car_sleepers", "_tea_company", "_cold_kept", "_air_stay", "_dose_carried", "_cold_opened_in", "_belt_miss_at", "_route_waits", "belt_clock",
 	"rover_in_tunnels", "player_places", "_in_transit", "_dome_granted", "settle_due", "zone_heat_trip", "_vent_pass", "_vent_pass_vents", "_phobos_wiped", "_on_phobos_deck", "_deimos_wiped", "_on_deimos_deck", "_olympus_trip_finds", "_olympus_overloaded", "bad_air_until",
 	"_tractor_walked_m", "_tractor_start",
-	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
+	"_truck_people", "_truck_vehicles", "_npc_vehicles", "_npc_solids", "_npc_people", "_talks", "_last_talk", "_talk_times", "_prompts", "_npc_scan_in", "_npc_detours", "_npc_detour_dirty", "_npc_detour_key", "_npc_detour_revision",
 	"_vent_spider_told_day", "corners_told_day",
 ]
 
@@ -5488,11 +5494,11 @@ func tractor_hint(player_id: String = "") -> String:
 			return "Press %s to check your inventory" % Controls.prompt(&"inventory")
 		TRACTOR_JOB_FIT:
 			if not tractor_in_reach():
-				return "Take the %s back to the tractor" % TRACTOR_PART_NAME
+				return "Take the %s back to the rover" % TRACTOR_PART_NAME
 			return "Press %s to fit the %s" % [Controls.prompt(&"interact"), TRACTOR_PART_NAME]
 		TRACTOR_JOB_BOARD:
 			if not tractor_in_reach():
-				return "Go back to the tractor. It starts now"
+				return "Go back to the rover. It starts now"
 			return "Press %s to get in" % Controls.prompt(&"get_out_in")
 	return ""
 
@@ -5528,7 +5534,7 @@ func first_plant_hint(player_id: String, under: int) -> String:
 			return ""
 	if not tilled_cells.keys().any(func(cell: Vector3i) -> bool: return field_problem(cell).is_empty()):
 		return ("Press %s to till the soil under you" if under == FarmGrid.Tile.SOIL_UNTILLED else "Drive onto the field and press %s to till the soil") % Controls.prompt(&"rover_till")
-	if FarmCommands.guest or not phone_log.any(func(line: String) -> bool: return line == TRACTOR_BOARDED_LINE or line.begins_with(TRACTOR_CONTROLS_START)):
+	if FarmCommands.guest or not phone_log.any(func(line: String) -> bool: return is_boarding_line(line)):
 		return ""
 	return ("Press %s again to plant %s" if under == FarmGrid.Tile.SOIL_TILLED else "Drive back onto the tilled cell and press %s to plant %s") % [Controls.prompt(&"rover_till"), crop_name(current_seed())]
 
@@ -5539,8 +5545,8 @@ func tractor_errand_line(player_id: String = "") -> String:
 	if not tractor_locked() or _player(player_id) != HOST_PLAYER_ID:
 		return ""
 	if tractor_job >= TRACTOR_JOB_INVENTORY or tractor_has_part(player_id):
-		return "The %s is in your pack. Fit it at the tractor first." % TRACTOR_PART_NAME
-	return "The tractor needs a %s. Fetch it from %s first." % [TRACTOR_PART_NAME, TRACTOR_ERRAND_NAME]
+		return "The %s is in your pack. Fit it at the rover first." % TRACTOR_PART_NAME
+	return "The rover needs a %s. Fetch it from %s first." % [TRACTOR_PART_NAME, TRACTOR_ERRAND_NAME]
 
 
 ## Where the errand place is (x, z), or INF.
@@ -5631,7 +5637,7 @@ func tractor_fit(x: float, z: float, player_id: String = "") -> String:
 		return "You need the %s." % TRACTOR_PART_NAME
 	var rover_at: Vector3 = parked_rover_transform(ROVER).origin
 	if Vector2(rover_at.x, rover_at.z).distance_to(Vector2(x, z)) > TRACTOR_REACH_M:
-		return "Fit the part at the tractor."
+		return "Fit the part at the rover."
 	var left: int = int(walk_collectibles.get(TRACTOR_PART_ID, 0)) - 1
 	if left > 0:
 		walk_collectibles[TRACTOR_PART_ID] = left
@@ -5663,7 +5669,7 @@ func rover_grade(rover_id: String) -> String:
 ## The farm checks the same parked tractor when offering and finishing the job.
 func tractor_problem(rover_id: String, who: String) -> String:
 	if tractor_job != TRACTOR_JOB_DONE:
-		return "Finish the tractor errand first."
+		return "Finish the rover errand first."
 	if who == MANAGER_ID or rover_id == TUNNEL_ROVER or (rover_id != ROVER and not rover_owners.has(rover_id)) or owner_of_rover(rover_id) != who:
 		return "Choose your own tractor."
 	if place_of(who) != ZonePresence.FARM or not fuel_actor_near(who, rover_id):
@@ -9304,6 +9310,7 @@ func phone_deliver(text: String, serial: int) -> void:
 
 
 func _forget_phone_session() -> void:
+	_tanks_spun = false
 	_phone_times.clear()
 	if is_inside_tree():
 		MorningPost.forget()
@@ -9334,8 +9341,14 @@ static func is_quest_or_job_notice(line: String) -> bool:
 	return line.begins_with("Trust ") or line.begins_with("Sold ") or line.begins_with("LIN: Bought ") \
 		or line.begins_with("QUEST ") or line.begins_with("JOB BOARD:") or line.begins_with("WITHDRAWN:") or line.begins_with("JOB-") \
 		or line.begins_with("OIRM counts \"") or line.begins_with("XP CERTIFICATE:") \
-		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or line.begins_with(TRACTOR_CONTROLS_START) \
-		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE, TRACTOR_BOARDED_LINE, TRACTOR_OLD_CONTROLS_LINE]
+		or MaybeCase.is_invitation(line) or ClaimCase.is_invitation(line) or is_boarding_line(line) \
+		or line in [TRACTOR_JOB_LINE, TRACTOR_FITTED_LINE] or line in TRACTOR_OLD_LINES
+
+
+## The first ride was told on this phone, in today's words or in those of an older save.
+static func is_boarding_line(line: String) -> bool:
+	return line in [TRACTOR_BOARDED_LINE, "The farm tractor is ready to drive."] \
+		or line.begins_with(TRACTOR_CONTROLS_START) or line.begins_with("The tractor is yours. Drive with ")
 
 
 ## A HUD acknowledges the particular retained line delivered to it.
@@ -10366,7 +10379,8 @@ func _on_day_started(day: int) -> void:
 
 ## One morning dispatch per day, no repeats until the whole deck is used.
 func _post_morning_dispatch(day: int) -> void:
-	var entry: Dictionary = MorningDispatch.draw(self)
+	# The first one says who is calling. The jokes start the morning after.
+	var entry: Dictionary = MorningDispatch.first() if day == 1 else MorningDispatch.draw(self)
 	if entry.is_empty():
 		return
 	post_phone("DAY %d  [%s] %s" % [day, entry.get("sender", "?"), entry.get("text", "")])
@@ -14422,7 +14436,7 @@ func buy_fuel_can(shown_cr: int = -1, player_id: String = "") -> String:
 	_fuel_kind_day[who] = GameClock.get_day_index()
 	fuel_in_hand[who] = RoverFuel.KIND_CAN_L
 	fuel_changed.emit()
-	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Here's four liters, on the house. That tractor was sounding rough."))
+	post_phone("BRAM: " + _bram_fuel_line("fuel_kindness", "Here's four liters, on the house. That rover was sounding rough."))
 	return ""
 
 
@@ -14487,7 +14501,7 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 		rover_cans[target] = left if RoverFuel.holding(left) else 0.0
 	fuel_changed.emit()
 	var poured: float = can - left
-	post_phone("FUEL: %s poured into the tractor." % RoverFuel.text(poured))
+	post_phone("FUEL: %s poured into the rover." % RoverFuel.text(poured))
 	# A constant offset can be invisible mid-tank. Compare both the needle's
 	# travel and the room it promised with what actually left the can.
 	var gauge: DriftingSensor = get_sensor(FUEL_GAUGE_ID)
@@ -14496,7 +14510,7 @@ func pour_fuel(rover_id: String, player_id: String = "") -> String:
 		var room: float = RoverFuel.TANK_L - before
 		var expected: float = room if split["tank"] == RoverFuel.TANK_L else minf(can, room)
 		if absf(rise - poured) > gauge.resolution * 0.5 or absf(expected - poured) > gauge.resolution * 0.5:
-			post_phone("TRACTOR: The gauge doesn't match what you just poured in. Check the tank with the dipstick.")
+			post_phone("ROVER: The gauge doesn't match what you just poured in. Check the tank with the dipstick.")
 	return ""
 
 
@@ -14664,9 +14678,9 @@ func calibrate_fuel_gauge(rover_id: String, player_id: String = "") -> String:
 	_fuel_dips.erase(_tank_id(rover_id))
 	fuel_changed.emit()
 	if record["traceable"]:
-		post_phone("TRACTOR: Fuel gauge calibrated against the dipstick. Next due %s." % DriftingSensor.record_due_words(record))
+		post_phone("ROVER: Fuel gauge calibrated against the dipstick. Next due %s." % DriftingSensor.record_due_words(record))
 	else:
-		post_phone("TRACTOR: Fuel gauge adjusted. Not traceable (%s)." % record["standard_problem"])
+		post_phone("ROVER: Fuel gauge adjusted. Not traceable (%s)." % record["standard_problem"])
 	return ""
 
 
@@ -14811,7 +14825,7 @@ func pump_into_tractor(rover_id: String, fill_up: bool, player_id: String = "") 
 		meter.add_usage(delivered_15)
 	fuel_changed.emit()
 	farm_fuel_changed.emit()
-	post_phone("PUMP: Meter %s L into tractor." % SP811.number(shown_l, 2))
+	post_phone("PUMP: Meter %s L into rover." % SP811.number(shown_l, 2))
 	return { "ok": true, "shown_l": shown_l, "temp_c": temp_c, "reason": "" }
 
 
@@ -14959,21 +14973,21 @@ func drain_rover_fuel(rover_id: String, metres: float, player_id: String = "", g
 	var changed: bool = band != RoverFuel.band(previous) and not tagged
 	if changed:
 		if band == RoverFuel.WARN:
-			post_phone("TRACTOR: Fuel low. Less than a quarter tank left.")
+			post_phone("ROVER: Fuel low. Less than a quarter tank left.")
 		elif band == RoverFuel.FAIL:
-			post_phone("TRACTOR: Fuel critical. Less than a tenth of a tank left.")
+			post_phone("ROVER: Fuel critical. Less than a tenth of a tank left.")
 	if after > 0.0 and (after <= RoverFuel.COUGH_L or RoverFuel.is_empty(reading)):
 		var heard: int = _fuel_clues.get(tank, 0)
 		if after <= RoverFuel.COUGH_L and not (heard & FUEL_COUGH):
 			heard |= FUEL_COUGH
 			_fuel_clues[tank] = heard
 			if reading > RoverFuel.COUGH_L and not tagged:
-				post_phone("TRACTOR: The engine coughed, but the gauge says %s. Something is wrong." % RoverFuel.text(reading))
+				post_phone("ROVER: The engine coughed, but the gauge says %s. Something is wrong." % RoverFuel.text(reading))
 			else:
-				post_phone("TRACTOR: The engine coughed. You're almost out of fuel, so find a can.")
+				post_phone("ROVER: The engine coughed. You're almost out of fuel, so find a can.")
 		if RoverFuel.is_empty(reading) and not tagged and not (heard & FUEL_ZERO):
 			_fuel_clues[tank] = heard | FUEL_ZERO
-			post_phone("TRACTOR: The gauge says empty, but the engine is still running.")
+			post_phone("ROVER: The gauge says empty, but the engine is still running.")
 	if previous != reading or RoverFuel.is_empty(after):
 		fuel_changed.emit()
 
@@ -15795,6 +15809,9 @@ func _ensure_npc_detours() -> void:
 	_npc_detour_key = key
 	var built: Array[Rect2] = NpcDetours.built_rects(structures, stone_pieces)
 	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken, Fishing.counter(self))
+	_npc_solids.clear()
+	for rect: Rect2 in built + fixed:
+		_npc_solids.append(rect.grow(NpcDetours.BODY_M))
 	var old: Dictionary = _npc_detours
 	_npc_detours = {}
 	for id: String in NpcRounds.ids():
@@ -16047,7 +16064,20 @@ func tick_npc_rounds(seconds: float) -> void:
 				if prompt.is_finite():
 					break
 				_prompts.erase(who)
-		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id), prompt)
+		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id), prompt, _npc_ground_is_open)
+
+
+## True when a figure can walk straight from one place on the farm to another: nothing stands there or
+## grows there, and it is neither water nor a hole. What a wide way around parked rovers asks (NpcRounds.step).
+func _npc_ground_is_open(from: Vector2, to: Vector2) -> bool:
+	if NpcDetours.hits_any(from, to, _npc_solids):
+		return false
+	var steps: int = maxi(ceili(from.distance_to(to) / 0.5), 1)
+	for i: int in steps + 1:
+		var at: Vector2 = from.lerp(to, float(i) / steps)
+		if Terrain.water_depth_m(at) > 0.0 or Terrain.cell_at(at) in dug or forage_covered(at):
+			return false
+	return true
 
 
 ## The rovers, carts and players on foot on the farm, as (x, z). Riders and
@@ -18645,22 +18675,30 @@ func enclosure_text(species_id: String) -> String:
 ## on the phone (the whole percent, why it waits, its bed), a thread of its web, or a spool ready to take.
 func _tick_enclosures(delta_days: float) -> void:
 	var webbed: bool = false
+	var paused: int = 0
 	for id: String in enclosures:
 		var tank: Dictionary = enclosures[id]
-		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "" or Pairing.is_busy(self, id):
+		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or Pairing.is_busy(self, id):
+			continue
+		if enclosure_pause_reason(id) != "":
+			paused += 1
 			continue
 		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days * SpiderCare.pace(self, id) / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
 		webbed = true
 	var shows: Array = []
 	if webbed:
+		_tanks_spun = true
 		for id: String in enclosures:
 			shows.append([enclosure_text(id), TankSilk.spun(enclosures[id]["molt_progress"]), enclosures[id]["molt_stage"]])
+	elif _tanks_spun and paused > 0 and paused == enclosures.size():
+		_tanks_spun = false
+		post_phone("The spiders in all your extra tanks have stopped spinning silk. Look at Dome Tanks on your phone to see why.")
+	# When webbing stops, the empty list keeps the next tick quiet.
 	if shows == _tanks_told:
 		return
 	_tanks_told = shows
-	if webbed:
-		enclosures_changed.emit()
+	enclosures_changed.emit()
 
 
 ## collect_spool() for a caught tarantula's tank, also in what `by_robot` and `damaged` do.

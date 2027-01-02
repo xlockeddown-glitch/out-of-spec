@@ -414,7 +414,7 @@ func test_a_reopened_row_says_in_one_short_line_what_matters() -> String:
 		if not bench._summary.text.begins_with("Calibrate to check") or bench._warning.visible:
 			return "A clean pass keeps the next step: %s / %s" % [bench._summary.text, bench._warning.text]
 		var cases: Array[Array] = [
-			["failed", {"result": CalUncertainty.FAIL, "as_found_in_tolerance": false}, "summary"],
+			["failed", {"result": CalUncertainty.FAIL, "as_found_in_tolerance": false, "as_left": 99.0}, "summary"],
 			["too close", {"result": CalUncertainty.INDETERMINATE}, "summary"],
 			["suspect", {"suspect": true}, "warning"],
 			["not traceable", {"traceable": false, "standard_problem": "overdue"}, "warning"],
@@ -812,3 +812,14 @@ func test_an_adjustment_is_not_an_early_pass() -> String:
 		"result": CalUncertainty.PASS, "interval_evidence": false, "half_run": true }
 	var verdict: String = CalBenchUI.interval_verdict(record)
 	return "" if verdict.contains("adjustment") and not verdict.contains("Too soon") else verdict
+
+
+func test_a_failed_check_that_was_adjusted_does_not_read_as_failed() -> String:
+	return await _at(func(bench: CalBenchUI) -> String:
+		bench.open(GameState.HYGROMETER_ID)
+		var record: Dictionary = {"result": CalUncertainty.FAIL, "mpe": 2.0, "acceptance_limit": 1.6, "as_left": 0.3}
+		GameState.last_cal_records[GameState.HYGROMETER_ID] = record
+		if bench._last_verdict() != "It was off at the last check, and was set right.":
+			return "After the adjustment the row says: " + bench._last_verdict()
+		record.as_left = 1.9
+		return "" if bench._last_verdict() == "Last check: failed." else "Still off, the row says: " + bench._last_verdict())

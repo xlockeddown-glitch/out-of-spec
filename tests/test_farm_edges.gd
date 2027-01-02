@@ -367,3 +367,29 @@ func test_every_place_has_its_edge_once() -> String:
 	SurfaceScatter.reset()
 	EnvScatter.reset()
 	return problem
+
+
+## Exercise the real walker clamp on all sides and corners with the bank installed.
+## Pin the previous limit independently of Terrain.HALF_M and Walker.RADIUS_M.
+func test_walker_still_stops_at_the_same_rim() -> String:
+	var edges := _edges()
+	var walker := Walker.new()
+	walker.set_physics_process(false)
+	edges.add_child(walker)
+	var problem := ""
+	for x: int in range(-1, 2):
+		for z: int in range(-1, 2):
+			var side := Vector3(x, 0, z)
+			if side == Vector3.ZERO:
+				continue
+			walker.position = side * 119.69
+			walker.velocity = Vector3.ZERO
+			walker.walk(Vector3.ZERO, 0.0)
+			if Vector2(walker.position.x, walker.position.z).distance_to(Vector2(x, z) * 119.69) > 0.0001:
+				problem = "The walker cannot reach the inside of the rim toward %s." % side
+			walker.position = side * 120.1
+			walker.walk(Vector3.ZERO, 0.0)
+			if Vector2(walker.position.x, walker.position.z).distance_to(Vector2(x, z) * 119.7) > 0.0001:
+				problem = "The walker stopped at %s toward %s." % [walker.position, side]
+	edges.free()
+	return problem

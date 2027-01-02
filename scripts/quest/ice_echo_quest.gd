@@ -79,7 +79,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			return no
 		if not _at_bucket(farm, who):
 			return line("go")
-		return "" if arg != SPOT or _steady(row, who) else no
+		return "" if arg != SPOT or _steady(farm, row, who) else no
 	if not (stage in TALKS and (_by_pim(farm, who) or _at_bucket(farm, who))) and not FarStop.at(farm, who, ZONE, flag(), 0, tune().reach_m):
 		return line("near")
 	if act == "read" and stage in ["asked", "tapped"] and arg in range(3):
@@ -97,8 +97,11 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 	return hint(stage, arg) if row.found & HINT and row.value == arg else ""
 
 ## Whether the pickup stands still for this player's tap. Whoever holds it has no hand free for the hammer.
-static func _steady(row: Dictionary, who: String) -> bool:
-	return row.found & 1 << PACKED or row.found & 1 << HELD and row.by != who
+## A friend who has left is not still holding it.
+static func _steady(farm: Node, row: Dictionary, who: String) -> bool:
+	if row.found & (1 << PACKED):
+		return true
+	return bool(row.found & (1 << HELD)) and row.by != who and row.by in farm.players_present()
 
 func step(_farm: Node, row: Dictionary, _verb: String) -> Dictionary:
 	row.stage = "asked"
@@ -140,16 +143,19 @@ static func _tap(words: String, ms: float, thing: int) -> Dictionary:
 
 static func _at_second_spot(page: Dictionary, row: Dictionary) -> void:
 	page.action = &"side_read"
+	page.notice = ""  # A player can leave without changing the quest row.
 	var me: String = GameState.local_player_id
-	if _steady(row, me):
-		page.lines = [line("packed" if row.found & 1 << PACKED else "held")]
+	var alone: bool = GameState.players_present().size() < 2
+	if _steady(GameState, row, me):
+		page.lines = [line("packed" if row.found & (1 << PACKED) else "held")]
 		page.bench = _tap("bucket_tap", tune().bucket_ms, SPOT)
-	elif row.found & 1 << HELD:
+	elif row.found & (1 << HELD) and row.by == me and not alone:
 		page.lines = [line("holding")]
 		page.choices[PACKED] = line("pack_self")
 	else:
 		page.lines = [line("loose")]
-		if GameState.players_present().size() < 2:
+		# A completed hold cannot be recorded a second time. Pack snow if its owner left.
+		if alone or row.found & (1 << HELD):
 			page.choices[PACKED] = line("pack")
 		else:
 			page.bench = {"id": "hold", "kind": "keep", "art": HandPictures.pickup, "key": line("hold"), "off_key": line("hold_off"), "read": HELD,

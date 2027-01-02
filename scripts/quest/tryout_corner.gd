@@ -18,6 +18,14 @@ const PICTURES: Dictionary[String, String] = {
 	UmbrellaQuest.ID: "res://scripts/ui/umbrella_section.gd",
 	WasherQuest.ID: "res://scripts/ui/washer_section.gd",
 	ButtonQuest.ID: "res://scripts/ui/button_section.gd",
+	RopeScaleQuest.ID: "res://scripts/ui/rope_section.gd",
+	SlideQuest.ID: "res://scripts/ui/slide_section.gd",
+	SnailTrailQuest.ID: "res://scripts/ui/trail_section.gd",
+	CatchStickQuest.ID: "res://scripts/ui/stick_section.gd",
+	SunshineQuest.ID: "res://scripts/ui/mirror_section.gd",
+	TrolleyQuest.ID: "res://scripts/ui/balance_section.gd",
+	TeacupsQuest.ID: "res://scripts/ui/teacups_section.gd",
+	NightVisitorQuest.ID: "res://scripts/ui/flour_trail_section.gd",
 }
 
 

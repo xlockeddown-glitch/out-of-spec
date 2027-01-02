@@ -31,6 +31,10 @@ const ALSO: Dictionary[String, String] = {
 	"nearest_the_peg": "ui/groundfall_ui beanbag_court",
 	"posy_waved_at_a_cloud": "ui/groundfall_ui distance_stick",
 	"room_for_everyone": "ui/groundfall_ui supper_blanket",
+	"who_pulls_harder": "ui/groundfall_ui field_day_lawn quest/field_day ui/rope_section",
+	"nobody_slides": "ui/groundfall_ui field_day_lawn quest/field_day ui/slide_section",
+	"how_far_the_snail_went": "ui/groundfall_ui field_day_lawn quest/field_day ui/trail_section",
+	"catch_the_stick": "ui/groundfall_ui field_day_lawn quest/field_day ui/stick_section",
 	"green_hats": "ui/hat_ui ui/hat_view green_hats fizz_stand",
 	"eleven_hooks": "ui/hose_ui ui/hose_view coat_hooks basalt_tunnels",
 	"the_tank_that_wasnt_leaking": "ui/groundfall_ui camp_tank",
@@ -51,6 +55,10 @@ const ALSO: Dictionary[String, String] = {
 	"four_times_the_boot_washer": "boot_washer ui/washer_section quest/tryout_corner",
 	"how_fast_is_the_river": "river_boat ui/river_hud ui/river_page ui/river_section",
 	"one_button_for_everything": "helper_line ui/button_section",
+	"sunshine_for_lunch": "nearly_room ui/mirror_section",
+	"tea_trolley_falls_over": "nearly_room ui/balance_section",
+	"dancing_teacups": "nearly_room ui/teacups_section",
+	"who_was_here_last_night": "nearly_room ui/flour_trail_section",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -96,6 +104,12 @@ const BUILT: Dictionary[String, Array] = {
 	"posy_waved_at_a_cloud": [["end_%s", "card", ["keep", "trade", "invite"]], ["%s", "card", ["keep", "trade", "invite"]]],
 	"nearest_the_peg": [["end_%s", "card_of", ["edge", "middle"]], ["%s", "card_of", ["edge", "middle"]], ["sign_%s", "card_of", ["edge", "middle"]],
 		["lay_%s", "card_of", ["ferro_edge", "ferro_middle", "dov_edge", "dov_middle"]], ["read_%s", "judge", ["ferro_edge", "ferro_middle", "dov_edge", "dov_middle"]]],
+	"who_pulls_harder": [["end_%s", "card_of", ["bell", "mitten", "pompom"]], ["%s", "card_of", ["bell", "mitten", "pompom"]]],
+	"nobody_slides": [["end_%s", "card_of", ["cushions", "sheets", "straw"]], ["%s", "card_of", ["cushions", "sheets", "straw"]],
+		["sit_%s", "card_of", ["tray", "blanket", "mat"]]],
+	"how_far_the_snail_went": [["end_%s", "card_of", ["comet", "mabel", "express"]], ["%s", "card_of", ["comet", "mabel", "express"]]],
+	"catch_the_stick": [["end_%s", "card_of", ["snail_stay", "steward_stay", "hands_stay", "snail_down", "steward_down", "hands_down"]],
+		["%s", "card_of", ["snail", "steward", "hands"]], ["%s_stay", "by_quade", ["mine", "won_once"]], ["%s_down", "by_quade", ["mine", "won_once"]]],
 	"green_hats": [["end_%s", "card", ["day", "lamp", "both"]], ["pick_%s", "card", ["day", "lamp", "both"]], ["right_%s", "judge", ["lamp", "day", "both"]],
 		["mixed_%s", "hint", ["lamp", "day"]], ["walk_%s", "card", ["lamp", "day"]], ["again_%s", "card", ["lamp", "day"]],
 		["sign_%s", "_build_shelf", ["lamp", "day"]], ["hats_%s", "show_green_hats", ["day", "lamp", "both"]]],
@@ -141,6 +155,10 @@ const BUILT: Dictionary[String, Array] = {
 		["%s", "_hint", ["sums_wrong_1", "sums_wrong_2", "why_wrong_1", "why_wrong_2"]], ["take_%s", "wanted", ["boat", "watch"]], ["ready_%s", "_job", ["down", "up"]]],
 	"one_button_for_everything": [["%s", "card", ["bell", "lights", "stop"]], ["end_%s", "choose", ["bell", "lights", "stop"]],
 		["%s", "hint", ["wrong_double", "wrong_same", "wrong_half", "wrong_all", "wrong_each"]]],
+	"sunshine_for_lunch": [["%s", "card", ["bench", "garden", "window"]], ["end_%s", "choose", ["bench", "garden", "window"]], ["why_%s", "card", ["round", "both", "sun"]]],
+	"tea_trolley_falls_over": [["%s", "card", ["bell", "flag", "tin"]], ["end_%s", "choose", ["bell", "flag", "tin"]], ["hang_%d", "card", [0, 1]]],
+	"dancing_teacups": [["%s", "card", ["chimes", "ribbons", "fish"]], ["end_%s", "choose", ["chimes", "ribbons", "fish"]], ["why_%s", "card", ["wind", "napkin", "rhythm"]]],
+	"who_was_here_last_night": [["%s", "card", ["lamp", "duster", "napkins"]], ["end_%s", "choose", ["lamp", "duster", "napkins"]], ["wheel_%d", "read", [0, 1, 2]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

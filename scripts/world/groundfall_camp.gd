@@ -143,6 +143,7 @@ static func build() -> GroundfallCamp:
 	root._after.add_child(preload("res://scripts/world/beanbag_court.gd").new())
 	root._after.add_child(preload("res://scripts/world/distance_stick.gd").new())
 	root._after.add_child(preload("res://scripts/world/supper_blanket.gd").new())
+	root._after.add_child(preload("res://scripts/world/field_day_lawn.gd").new())
 	for id: String in GroundfallCase.PEOPLE:
 		var figure: NpcFigure = NpcFigure.make(id)
 		figure.name = id.capitalize()

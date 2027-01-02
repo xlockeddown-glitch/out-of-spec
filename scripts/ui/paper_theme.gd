@@ -302,7 +302,7 @@ static func pastel_box(color: Color) -> StyleBoxFlat:
 
 ## A small colored label, like the sticker on an instrument.
 static func tag_box(fill: Color) -> StyleBoxFlat:
-	var out: StyleBoxFlat = ScopeTheme.box(fill, fill.darkened(0.28), 2, 9, 3)
+	var out: StyleBoxFlat = ScopeTheme.box(fill, fill.darkened(0.28), 2, 9, 5)
 	out.content_margin_left = 12
 	out.content_margin_right = 12
 	return out

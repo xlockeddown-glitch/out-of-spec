@@ -29,7 +29,11 @@ const RESET_PER_FILE: Dictionary = {
 	"CoopWalkers": [&"out", &"riding", &"in_area", &"in_zone", &"_heard_at", &"_was_guest"],
 	"CoopWatch": [&"_was_guest"],
 	"res://scripts/world/zone_depth.gd": [&"arrive_pending"],
+	"res://scripts/world/walk_area_scene.gd": [&"area_id", &"parked_on_entry", &"arrive_cell"],
 }
+
+## Put back before each file too: a test that fails halfway keeps the window it was testing.
+const WINDOW: Array[StringName] = [&"size", &"content_scale_size", &"content_scale_factor", &"content_scale_mode", &"content_scale_aspect"]
 
 var _limit_s: float = TIMEOUT_S
 var _limit: SceneTreeTimer = null
@@ -179,16 +183,14 @@ func _run_tests() -> void:
 		failed += 1
 	for property: StringName in farm_values:
 		start[[farm, property]] = farm_values[property]
+	# A window left at phone size made the next file's pages and settings the small ones.
+	for property: StringName in WINDOW:
+		start[[root, property]] = root.get(property)
 	# The instruments are objects, so their state goes back through their own dictionaries.
 	# Steering drift that one file left behind turned the rover in the next.
 	var start_sensors: Dictionary = farm.call(&"sensors_to_dict")
 	for file: String in files:
-		for key: Array in start:
-			(key[0] as Object).set(key[1], _copy(start[key]))
-		farm.call(&"sensors_from_dict", start_sensors)
-		# A test that pressed a button and never let go would steer the next file's menus.
-		for action: StringName in InputMap.get_actions():
-			Input.action_release(action)
+		_put_back(start, start_sensors)
 		# Nor may it leave a setting, or a model, mesh or layout that the next file would be drawn with.
 		_reset_settings()
 		LookHelper.forget_models()
@@ -228,7 +230,14 @@ func _run_tests() -> void:
 		for method_name: String in methods:
 			var label: String = "%s::%s" % [file, method_name]
 			# A test that must wait for a physics frame may await; the rest return at once.
+			var nodes: Array[Node] = root.get_children()
+			var errors_before: int = _errors.count()
 			var reason: String = await _run_one(suite, method_name)
+			if _errors.count() > errors_before:
+				# A script error ends the test before its own tidying. The world it had open would stand
+				# around the next tests' walkers, and make those fail too.
+				_clear_left(nodes)
+				_put_back(start, start_sensors)
 			if fresh_models:
 				LookHelper.forget_models()
 			if reason.is_empty():
@@ -265,6 +274,23 @@ static func _stale_look_argument(args: PackedStringArray) -> String:
 		if arg.trim_prefix("--").begins_with("cute_look"):
 			return "'%s' is gone: there is one look and no switch for it. Leave the argument out." % arg
 	return ""
+
+
+## The noted state, the instruments and the held buttons, as they were before the first file.
+func _put_back(start: Dictionary, sensors: Dictionary) -> void:
+	for key: Array in start:
+		(key[0] as Object).set(key[1], _copy(start[key]))
+	root.get_node(^"GameState").call(&"sensors_from_dict", sensors)
+	# A test that pressed a button and never let go would steer the next file's menus.
+	for action: StringName in InputMap.get_actions():
+		Input.action_release(action)
+
+
+## Frees what a broken test left in the tree beside `before`.
+func _clear_left(before: Array[Node]) -> void:
+	for node: Node in root.get_children():
+		if node not in before:
+			node.free()
 
 
 ## start_screen() adds the keys with a deferred call. Freeing them while that call was still

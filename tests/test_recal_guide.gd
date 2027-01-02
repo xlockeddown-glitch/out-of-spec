@@ -44,7 +44,7 @@ func test_from_offer_to_stamp() -> String:
 			var before: Dictionary = RecoveryChain.next_step(farm)
 			match id:
 				GAUGE:
-					why = _check(farm, "tractor", "Dip the tank", "by the tractor", id)
+					why = _check(farm, "tractor", "Dip the tank", "by the rover", id)
 					if why == "" and not farm.dip_fuel_tank(farm.ROVER, HOST) is Dictionary:
 						return "Could not dip."
 					if why == "":
@@ -537,7 +537,7 @@ func test_an_empty_farm_tank_has_its_own_steps() -> String:
 		if why != "":
 			return why
 		farm.rover_cans[farm.ROVER] = RoverFuel.CAN_L
-		why = _check(farm, "tractor", "Take can from tractor", "Take the can", METER)
+		why = _check(farm, "tractor", "Take can from rover", "Take the can", METER)
 		if why != "":
 			return why
 		farm.rover_cans[farm.ROVER] = 0.0

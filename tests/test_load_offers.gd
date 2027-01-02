@@ -274,6 +274,26 @@ static func _before_blanket(farm: Node) -> void:
 	_done(farm, CloudQuest.ID)
 
 
+static func _before_tug(farm: Node) -> void:
+	_before_blanket(farm)
+	_done(farm, BlanketQuest.ID)
+
+
+static func _before_slide(farm: Node) -> void:
+	_before_tug(farm)
+	_done(farm, RopeScaleQuest.ID)
+
+
+static func _before_snail(farm: Node) -> void:
+	_before_slide(farm)
+	_done(farm, SlideQuest.ID)
+
+
+static func _before_stick(farm: Node) -> void:
+	_before_snail(farm)
+	_done(farm, SnailTrailQuest.ID)
+
+
 static func _before_posy_wave(farm: Node) -> void:
 	_before_peg(farm)
 	_done(farm, BeanbagQuest.ID)
@@ -454,6 +474,26 @@ static func _before_hooks(farm: Node) -> void:
 static func _before_button(farm: Node) -> void:
 	_before_washer(farm)
 	_done(farm, WasherQuest.ID)
+
+
+static func _before_sunshine(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(24)
+	farm.zones_unlocked.append("valles_marineris")
+
+
+static func _before_trolley(farm: Node) -> void:
+	_before_sunshine(farm)
+	_done(farm, SunshineQuest.ID)
+
+
+static func _before_teacups(farm: Node) -> void:
+	_before_trolley(farm)
+	_done(farm, TrolleyQuest.ID)
+
+
+static func _before_night_visitor(farm: Node) -> void:
+	_before_teacups(farm)
+	_done(farm, TeacupsQuest.ID)
 
 
 ## The first brick on the tower.
@@ -700,6 +740,10 @@ func _cases() -> Array:
 		["nearest_the_peg", _before_peg, "groundfall_stage", "landed"],
 		["posy_waved_at_a_cloud", _before_posy_wave, "groundfall_stage", "landed"],
 		["room_for_everyone", _before_blanket, "groundfall_stage", "landed"],
+		["who_pulls_harder", _before_tug, "groundfall_stage", "landed"],
+		["nobody_slides", _before_slide, "groundfall_stage", "landed"],
+		["how_far_the_snail_went", _before_snail, "groundfall_stage", "landed"],
+		["catch_the_stick", _before_stick, "groundfall_stage", "landed"],
 		["eleven_hooks", _before_hooks, "vote_stage", ""],
 		["green_hats", _before_hats, "vote_stage", ""],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],
@@ -719,6 +763,10 @@ func _cases() -> Array:
 		["four_times_the_boot_washer", _before_washer, "vote_stage", ""],
 		["how_fast_is_the_river", _before_river_speed, "vote_stage", ""],
 		["one_button_for_everything", _before_button, "vote_stage", ""],
+		["sunshine_for_lunch", _before_sunshine, "vote_stage", ""],
+		["tea_trolley_falls_over", _before_trolley, "vote_stage", ""],
+		["dancing_teacups", _before_teacups, "vote_stage", ""],
+		["who_was_here_last_night", _before_night_visitor, "vote_stage", ""],
 	]
 
 
@@ -789,7 +837,8 @@ func test_the_quest_still_comes_at_its_morning_after_a_reload() -> String:
 			var why: String = loaded.farm_from_dict(_saved(farm))
 			if why == "":
 				loaded.update_quests_on_load()
-			for _day: int in 8:
+			# A farm in its first week gets its new quests one a morning (slice 1270), and this one has a lot waiting.
+			for _day: int in 60:
 				if loaded.quest_state.has(id):
 					break
 				GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.0

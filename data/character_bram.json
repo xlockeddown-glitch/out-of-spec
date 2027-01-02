@@ -225,8 +225,8 @@
     }
   },
   "errand_lines": {
-    "fetch": "Your tractor's fine, Doc. It's missing a drive coupling, that's all, and I left the good one on the field cal pad. Follow the lights, it's no distance.",
-    "fit": "That's the one, Doc. Put it on the tractor and push till it clicks. Then get in, and you don't have to be gentle with it."
+    "fetch": "Your rover's fine, Doc. It's missing a drive coupling, that's all, and I left the good one on the field cal pad. Follow the lights, it's no distance.",
+    "fit": "That's the one, Doc. Put it on the rover and push till it clicks. Then get in, and you don't have to be gentle with it."
   },
   "friend_at": 20,
   "memory_lines": {

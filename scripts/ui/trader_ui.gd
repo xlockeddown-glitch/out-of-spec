@@ -20,6 +20,7 @@ var _result: Label
 var _trade: Button
 var _close: Button
 var _busy: bool = false
+var _day: int
 var _focus_before: Control
 
 
@@ -123,6 +124,8 @@ func _ready() -> void:
 	GameState.hydro_changed.connect(_refresh)
 	GameState.cooking_changed.connect(_refresh)
 	GameState.credits_changed.connect(_refresh.unbind(1))
+	GameClock.day_started.connect(_new_day.unbind(1))
+	GameClock.guest_time_shown.connect(_new_day)
 	CoopSession.late_answer.connect(_late_trade)
 	hide()
 
@@ -156,9 +159,15 @@ func close() -> void:
 		before.grab_focus()
 
 
+func _new_day() -> void:
+	if visible and _day != GameClock.get_day_index():
+		_refresh()
+
+
 func _refresh() -> void:
 	if _lines.selected < 0:
 		return
+	_day = GameClock.get_day_index()
 	var player: String = GameState.local_player_id
 	var level: int = GameState.skill_level("trading", player)
 	var line: Dictionary = _lines.get_selected_metadata()
@@ -183,7 +192,7 @@ func _refresh() -> void:
 			_quote_says.text = "GIVES, FOR %s %s" % [count, good]
 			_quote.text = "%s %s" % [SP811.integer(TradeRules.barter_get(value, TradeRules.value_of(target), units, level)), TradeRules.good_name(target)]
 			_trade.text = "Barter"
-	var refusal: String = TradeRules.problem(GameState, line, kind, units, player, GameClock.get_day_index())
+	var refusal: String = TradeRules.problem(GameState, line, kind, units, player, _day)
 	_why.text = refusal
 	_trade.disabled = _busy or refusal != ""
 	if not _busy:

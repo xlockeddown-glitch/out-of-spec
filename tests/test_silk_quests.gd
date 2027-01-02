@@ -110,17 +110,17 @@ func test_every_silk_a_quest_asks_for_has_a_spider_the_player_can_get() -> Strin
 
 func test_the_sale_rows_name_real_species_and_the_quests_own_gates() -> String:
 	var rows: Array[Dictionary] = DataManager.get_records(GameState.ECONOMY_TABLE, "kestrel_spiders")
-	if rows.size() != 2:
-		return "Kestrel sells two slings, got %d." % rows.size()
+	var asked: Dictionary = { SPINNER: "gossamer_link", WEAVER: "intrinsic_silk" }
 	for row: Dictionary in rows:
-		var quest: String = { SPINNER: "gossamer_link", WEAVER: "intrinsic_silk" }.get(str(row["id"]), "")
-		if quest == "" or not DataManager.has_record(GameState.SPECIES_TABLE, StringName(str(row["id"]))):
+		var quest: String = asked.get(str(row["id"]), "")
+		asked.erase(str(row["id"]))
+		if not DataManager.has_record(GameState.SPECIES_TABLE, StringName(str(row["id"]))):
 			return "Unknown sling: %s." % [row]
-		if row["lab_gate"] != DataManager.get_record(&"quests", StringName(quest), "quests")["gates"]["lab_gate"]:
+		if quest != "" and row["lab_gate"] != DataManager.get_record(&"quests", StringName(quest), "quests")["gates"]["lab_gate"]:
 			return "%s must go on sale at the lab gate of %s." % [row["id"], quest]
 		if float(row["price_credits"]) <= 0.0 or float(row["price_ore"]) < 0.0:
 			return "A sling must cost something: %s." % [row]
-	return ""
+	return "" if asked.is_empty() else "No sale row for %s." % [asked]
 
 
 func test_the_sale_checks_flare_level_stock_and_funds_and_changes_nothing_when_refused() -> String:

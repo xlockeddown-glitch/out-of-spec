@@ -190,7 +190,7 @@ func _disarm() -> void:
 ## What QUIT says before it does it, on a yellow slip. The line keeps its place when empty.
 func _say(words: String) -> void:
 	_note.text = words
-	_note.add_theme_stylebox_override(&"normal", PaperTheme.tag_box(NotebookUI.NOTE) if words != "" else ScopeTheme.box(Color.TRANSPARENT, Color.TRANSPARENT, 2, 9, 3))
+	_note.add_theme_stylebox_override(&"normal", PaperTheme.tag_box(NotebookUI.NOTE if words != "" else Color.TRANSPARENT))
 
 
 ## The first press only arms and says what the second will do.

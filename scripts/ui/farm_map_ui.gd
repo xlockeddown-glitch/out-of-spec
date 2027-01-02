@@ -42,9 +42,10 @@ const KIND_LABELS: Dictionary = {
 const ALL_DONE := "All done for today. Nice work!"
 
 static var _map_rows_cache: Array[Dictionary] = []
-static var _map_rows_loaded: bool = false
 static var _known_rows_cache: Array[Dictionary] = []
-static var _known_loaded: bool = false
+static var _map_rows_loaded: bool = false
+static var _finished_mark: Dictionary = {}
+static var _recurring_places: Dictionary[String, bool] = {}
 
 var selected_id: String = ""
 var _shell: FieldPanel
@@ -90,39 +91,29 @@ static func open_for(from: Node) -> FarmMapUI:
 static func map_entries() -> Array[Dictionary]:
 	if not _map_rows_loaded:
 		_map_rows_loaded = true
-		_map_rows_cache = []
 		var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
 		if raw is Dictionary:
-			for row: Variant in (raw as Dictionary).get("places", []):
+			_finished_mark = raw.get("finished_mark", {})
+			for row: Variant in raw.get("places", []):
 				if row is Dictionary:
 					_map_rows_cache.append(row as Dictionary)
+			for row: Variant in raw.get("known", []):
+				if row is Dictionary:
+					_known_rows_cache.append(row as Dictionary)
 	return _map_rows_cache
 
 
 ## The places of `known` in data/farm_map.json that this player has a reason to know: an open step
 ## points there, or a step there is done. Quest state is shared with guests, so each sees their own.
-static func known_entries() -> Array[Dictionary]:
-	if not _known_loaded:
-		_known_loaded = true
-		var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
-		if raw is Dictionary:
-			for row: Variant in (raw as Dictionary).get("known", []):
-				if row is Dictionary:
-					_known_rows_cache.append(row as Dictionary)
+static func known_entries(open_places: Variant = null) -> Array[Dictionary]:
+	map_entries()
 	var who: String = GameState.local_player_id
-	var known: Dictionary = {}
+	var known: Dictionary = open_places.duplicate() if open_places is Dictionary else _open_places(who)
 	var own: Dictionary = GameState.player_quest_state.get(who, {})
 	for state: Dictionary in [GameState.quest_state, own]:
 		for id: String in state:
 			for step_id: Variant in state[id].get("steps_done", []):
 				known[QuestGuide.place_of(id, str(step_id))] = true
-	for row: Dictionary in QuestLog.open_of(GameState, who):
-		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")
-		var entry: Dictionary = own[row.id] if quest.get("scope") == QuestEngine.SCOPE_PLAYER else GameState.quest_state[row.id]
-		# A day's errand points nowhere until it is taken up.
-		if QuestEngine.is_daily(quest) and entry.accepted != GameClock.get_day_index():
-			continue
-		known[QuestGuide.place_of(row.id, QuestLog.open_step(quest, entry).id)] = true
 	return _known_rows_cache.filter(func(row: Dictionary) -> bool: return known.has(row.id))
 
 
@@ -274,12 +265,15 @@ static func _place_row(id: String, kind: String, where: Dictionary) -> Dictionar
 
 
 ## The followed quest's place, the farm places in their usual order, then one row for each game.
+## A finished place stays in the list and steps back on the map.
 static func resolved_places(today: Dictionary = {}) -> Array[Dictionary]:
+	var open_at: Dictionary = _open_places(GameState.local_player_id)
+	var standing: Array[Dictionary] = map_entries()
 	var out: Array[Dictionary] = []
 	var quest: Dictionary = quest_row()
 	if not quest.is_empty():
 		out.append(quest)
-	for entry: Dictionary in map_entries() + known_entries():
+	for entry: Dictionary in standing + known_entries(open_at):
 		var id: String = str(entry.get("id", ""))
 		if id == quest.get("id", ""):
 			continue
@@ -289,12 +283,38 @@ static func resolved_places(today: Dictionary = {}) -> Array[Dictionary]:
 			continue
 		var row: Dictionary = _place_row(id, kind, where)
 		if row.present or kind == "people":
+			row["quiet"] = entry not in standing and not open_at.has(id) and not _has_ongoing_work(entry)
 			out.append(row)
 	if today.is_empty():
 		today = _today()
 	for game: Dictionary in today.rows:
 		out.append(game.merged({"kind": "today", "present": true,
 			"label": "%s, %d of %d left" % [game.name, game.left, game.total]}))
+	return out
+
+
+static func _has_ongoing_work(entry: Dictionary) -> bool:
+	if _recurring_places.is_empty():
+		_recurring_places = WithinReach.recurring_places()
+	var id: String = entry.id
+	return bool(entry.get("ongoing", false)) or _recurring_places.has(id) or CaveFinds.has_place(id) \
+		or DriftFinds.has_place(id) or str(DataManager.get_value(QuestGuide.TABLE, "places/%s/person" % id, "")) != ""
+
+
+## Use the same shared and personal quest books as the phone's quest list.
+static func _open_places(who: String) -> Dictionary:
+	var out: Dictionary = {}
+	var own: Dictionary = GameState.player_quest_state.get(who, {})
+	var day: int = GameClock.get_day_index()
+	for row: Dictionary in QuestLog.open_of(GameState, who):
+		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")
+		var entry: Dictionary = own[row.id] if quest.get("scope") == QuestEngine.SCOPE_PLAYER else GameState.quest_state[row.id]
+		# A day's errand points nowhere until it is taken up.
+		if QuestEngine.is_daily(quest) and entry.accepted != day:
+			continue
+		var place: String = QuestGuide.place_of(row.id, QuestLog.open_step(quest, entry).id)
+		if place != "":
+			out[place] = true
 	return out
 
 
@@ -370,6 +390,7 @@ func _ready() -> void:
 	_refresh()
 	_focus_first()
 	GameState.farm_loaded.connect(_on_farm_loaded)
+	GameState.quests_changed.connect(_on_quests_changed)
 	get_viewport().size_changed.connect(_fit)
 
 
@@ -388,6 +409,10 @@ func _exit_tree() -> void:
 func _on_farm_loaded() -> void:
 	selected_id = ""
 	_refresh()
+
+
+func _on_quests_changed() -> void:
+	_refresh_wait = 0.0
 
 
 ## Runs under the map and the list, so each kind's word has room to stand on one line.
@@ -748,13 +773,19 @@ class _LegendIcon extends Control:
 
 ## The places with a sign of their own. On a window large enough that is every place that is there.
 ## On a phone it is the picked one, then by SHARE_ORDER each that lies on none before it.
+## A finished place is a dot and takes no room; one the pointer is on gets its sign back.
 func signed_rows(rect: Rect2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var pointed: Array[Dictionary] = []
 	for row: Dictionary in _rows:
-		if bool(row["present"]) and row.kind != "today":
+		if not bool(row["present"]) or row.kind == "today" or (_canvas != null and _canvas._quiet(row)):
+			continue
+		if bool(row.get("quiet", false)) and row.id != selected_id:
+			pointed.append(row)
+		else:
 			out.append(row)
 	if _grown <= 1.0:
-		return out
+		return out + pointed
 	var turn: Callable = func(row: Dictionary) -> int: return -1 if row.id == selected_id else SHARE_ORDER.find(row.kind)
 	var kept: Array[Dictionary] = []
 	for want: int in range(-1, SHARE_ORDER.size()):
@@ -764,12 +795,16 @@ func signed_rows(rect: Rect2) -> Array[Dictionary]:
 			var at: Vector2 = world_to_map(row["at"], rect)
 			if not kept.any(func(other: Dictionary) -> bool: return world_to_map(other["at"], rect).distance_to(at) < SHARE_PX * _grown):
 				kept.append(row)
-	return kept
+	return kept + pointed
 
 
 class _MapCanvas extends Control:
 	var _ui: FarmMapUI
 	var last_label_rects: Array[Rect2] = []
+	var last_label_texts: Array[String] = []
+	var last_label_px: int = 0
+	var last_quiet: Array[String] = []
+	var _hover_id: String = ""
 	var _chips: Dictionary[bool, StyleBoxFlat] = {}
 	var _pictures: Array[Rect2] = []
 
@@ -778,14 +813,27 @@ class _MapCanvas extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		clip_contents = true
 
+	func _ready() -> void:
+		mouse_exited.connect(_pointer_left)
+
+	func _pointer_left() -> void:
+		if _hover_id != "":
+			_hover_id = ""
+			queue_redraw()
+
 	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton:
+		if event is InputEventMouseMotion:
+			var next: String = _nearest((event as InputEventMouseMotion).position)
+			if next != _hover_id:
+				_hover_id = next
+				queue_redraw()
+		elif event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
 			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 				_pick_near(mb.position)
 				accept_event()
 
-	func _pick_near(click_px: Vector2) -> void:
+	func _nearest(click_px: Vector2) -> String:
 		var rect: Rect2 = FarmMapGround.land_rect(size)
 		var best_id: String = ""
 		var best_dist: float = FarmMapUI.PICK_RADIUS_PX
@@ -808,14 +856,28 @@ class _MapCanvas extends Control:
 			if d <= best_dist:
 				best_dist = d
 				best_id = str(row["id"])
+		return best_id
+
+	func _pick_near(click_px: Vector2) -> void:
+		var best_id: String = _nearest(click_px)
 		if best_id != "":
 			_ui.select_place(best_id)
 
+	func _quiet(row: Dictionary) -> bool:
+		return bool(row.get("quiet", false)) and row.id != _ui.selected_id and row.id != _hover_id
+
 	func _draw() -> void:
+		last_quiet.clear()
 		var rect: Rect2 = FarmMapGround.land_rect(size)
 		var font: Font = ScopeTheme.body_font()
 		var grow: float = _ui._grown
 		_draw_compass(font, PhoneZoom.drawn(self, FarmMapUI.MAP_TEXT))
+		var faint: float = float(FarmMapUI._finished_mark.get("opacity", 0.0))
+		var radius: float = float(FarmMapUI._finished_mark.get("radius", 0.0)) * grow
+		for row: Dictionary in _ui._rows:
+			if row.present and _quiet(row):
+				_draw_done(FarmMapUI.world_to_map(row.at, rect), radius, faint)
+				last_quiet.append(row.id)
 		# All the small squares go down first, even the picked ones.
 		for row: Dictionary in _ui._rows:
 			if row.kind == "today":
@@ -825,13 +887,18 @@ class _MapCanvas extends Control:
 		if tractor.is_finite():
 			_draw_tractor(FarmMapUI.world_to_map(tractor, rect), grow)
 		var picked: Dictionary = {}
+		var hovered: Dictionary = {}
 		for row: Dictionary in _ui.signed_rows(rect):
-			if str(row["id"]) == _ui.selected_id:
+			if row.id == _ui.selected_id:
 				picked = row
-				continue
-			draw_marker(self, FarmMapUI.world_to_map(row["at"], rect), str(row["kind"]), 6.5 * grow, false)
+			elif row.id == _hover_id and bool(row.get("quiet", false)):
+				hovered = row
+			else:
+				draw_marker(self, FarmMapUI.world_to_map(row.at, rect), row.kind, 6.5 * grow, false)
 		if not picked.is_empty():
-			draw_marker(self, FarmMapUI.world_to_map(picked["at"], rect), str(picked["kind"]), 8.5 * grow, true)
+			draw_marker(self, FarmMapUI.world_to_map(picked.at, rect), picked.kind, 8.5 * grow, true)
+		if not hovered.is_empty():
+			draw_marker(self, FarmMapUI.world_to_map(hovered.at, rect), hovered.kind, 6.5 * grow, false)
 		var friends: Array[Dictionary] = FarmMapUI.friends_on_farm()
 		for friend: Dictionary in friends:
 			var fp: Vector2 = FarmMapUI.world_to_map(friend["at"], rect)
@@ -847,6 +914,13 @@ class _MapCanvas extends Control:
 				draw_colored_polygon(QuestGuide.arrow_shape(), layer[1])
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		_draw_labels(rect, font, PhoneZoom.drawn(self, roundi(FarmMapUI.MAP_TEXT * grow)), pose, friends)
+
+	## A finished place: a small pale dot with a tick in it, so it reads as done and not as a stone.
+	func _draw_done(at: Vector2, r: float, faint: float) -> void:
+		draw_circle(at, r + 1.0, Color(ScopeTheme.CARD_INK, faint * 0.6), true, -1.0, true)
+		draw_circle(at, r, Color(ScopeTheme.INK, faint), true, -1.0, true)
+		draw_polyline(PackedVector2Array([at + Vector2(-0.5, 0.0) * r, at + Vector2(-0.1, 0.4) * r, at + Vector2(0.55, -0.35) * r]),
+			Color(ScopeTheme.CARD_INK, faint), maxf(1.0, r * 0.28), true)
 
 	func _draw_tractor(at: Vector2, grow: float) -> void:
 		draw_set_transform(at, 0.0, Vector2.ONE * grow)
@@ -882,6 +956,8 @@ class _MapCanvas extends Control:
 	## name or mark stands. A name with no room is left out; the list has them all.
 	func _draw_labels(rect: Rect2, font: Font, font_size: int, pose: Dictionary, friends: Array[Dictionary]) -> void:
 		last_label_rects.clear()
+		last_label_texts.clear()
+		last_label_px = font_size
 		var ref_at: Vector2 = pose.get("at", Vector2.ZERO)
 		var candidates: Array[Dictionary] = []
 		var marks: Array[Vector2] = []
@@ -891,17 +967,23 @@ class _MapCanvas extends Control:
 		if pose.has("at"):
 			marks.append(FarmMapUI.world_to_map(ref_at, rect))
 		var others: Array[Dictionary] = []
+		var hovered: Dictionary = {}
 		for row: Dictionary in _ui._rows:
 			if row.kind == "today" and bool(row["present"]):
 				for at: Vector2 in row.places.values():
 					marks.append(FarmMapUI.world_to_map(at, rect))
 		for row: Dictionary in _ui.signed_rows(rect):
 			marks.append(FarmMapUI.world_to_map(row["at"], rect))
-			var item: Dictionary = {"text": str(row.get("mark", row.name)), "at": row["at"], "picked": str(row["id"]) == _ui.selected_id}
+			var item: Dictionary = {"text": str(row.get("mark", row.name)), "at": row.at, "picked": row.id == _ui.selected_id}
 			if item["picked"]:
 				candidates.push_front(item)
+			elif row.id == _hover_id and bool(row.get("quiet", false)):
+				hovered = item
 			else:
 				others.append(item)
+		if not hovered.is_empty():
+			var after_pick: int = 1 if not candidates.is_empty() and candidates[0].picked else 0
+			candidates.insert(after_pick, hovered)
 		others.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return (a["at"] as Vector2).distance_squared_to(ref_at) < (b["at"] as Vector2).distance_squared_to(ref_at))
 		candidates.append_array(others)
@@ -909,6 +991,7 @@ class _MapCanvas extends Control:
 		_pictures = FarmMapGround.pictures(rect)
 		var gap: float = 12.0 * _ui._grown
 		for item: Dictionary in candidates:
+			var pointed: bool = item.picked or item == hovered
 			var words: Vector2 = font.get_string_size(item["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 			var box_size := Vector2(ceilf(words.x) + 12.0, ceilf(words.y) + 4.0)
 			var pos: Vector2 = FarmMapUI.world_to_map(item["at"], rect)
@@ -923,19 +1006,45 @@ class _MapCanvas extends Control:
 			for from: Vector2 in [Vector2(out.x, -box_size.y * 0.5), Vector2(-out.x - box_size.x, -box_size.y * 0.5),
 					Vector2(-box_size.x * 0.5, out.y), Vector2(-box_size.x * 0.5, -out.y - box_size.y)]:
 				var tried := Rect2(round_it + from, box_size)
-				if item["picked"]:
+				if pointed:
 					tried.position = tried.position.clamp(inner.position, inner.end - box_size)
 				if inner.encloses(tried) and _has_room(tried, pos, marks):
 					box = tried
 					break
 			if not box.has_area():
-				if not item["picked"]:
+				if not pointed:
 					continue
-				box = Rect2((pos + Vector2(gap, -box_size.y * 0.5)).clamp(inner.position, inner.end - box_size), box_size)
+				box = _roomiest(pos, round_it, out, box_size, inner, marks)
 			last_label_rects.append(box)
+			last_label_texts.append(str(item["text"]))
 			draw_style_box(_chip(item["picked"]), box)
 			draw_string(font, box.position + Vector2(6.0, 2.0 + font.get_ascent(font_size)), item["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
 				ScopeTheme.INK if item["picked"] else ScopeTheme.CARD_INK)
+
+	## Where the picked name goes when no place beside its mark is free: near the mark, off the drawn field and
+	## dome, and over as few other marks as it can.
+	func _roomiest(pos: Vector2, middle: Vector2, out: Vector2, box_size: Vector2, inner: Rect2, marks: Array[Vector2]) -> Rect2:
+		var best := Rect2()
+		var best_cost: float = INF
+		var stride: float = box_size.y * 0.25
+		var reach: Vector2 = out + box_size + Vector2.ONE * stride * 4.0
+		for x: int in range(-ceili(reach.x / stride), ceili(out.x / stride) + 5):
+			for y: int in range(-ceili(reach.y / stride), ceili(out.y / stride) + 5):
+				var tried := Rect2((middle + Vector2(x, y) * stride).clamp(inner.position, inner.end - box_size), box_size)
+				var cost: float = pos.distance_to(pos.clamp(tried.position, tried.end))
+				if tried.grow(5.0).has_point(pos):
+					cost += 1000.0
+				for picture: Rect2 in _pictures:
+					cost += tried.intersection(picture).get_area() * 10.0
+				if cost >= best_cost:
+					continue
+				for mark: Vector2 in marks:
+					if not mark.is_equal_approx(pos) and tried.grow(5.0).has_point(mark):
+						cost += box_size.y
+				if cost < best_cost:
+					best_cost = cost
+					best = tried
+		return best
 
 	func _has_room(box: Rect2, own: Vector2, marks: Array[Vector2]) -> bool:
 		for kept: Rect2 in last_label_rects:

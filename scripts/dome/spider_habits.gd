@@ -56,7 +56,8 @@ const TUBE_TALL: float = 0.37
 const TUBE: Array[Vector2] = [Vector2(0.0, 0.5), Vector2(0.06, 0.46), Vector2(0.25, 0.45), Vector2(0.5, 0.48), Vector2(0.72, 0.45), Vector2(0.88, 0.33), Vector2(1.0, 0.1)]
 const TUBE_SIDES: int = 32
 const TUBE_FOLDS: int = 8
-const TUBE_COLOR := Color(0.97, 0.97, 0.95)
+## Not pure white: the home's own lamp is right over it, and by day it would glare over her face.
+const TUBE_COLOR := Color(0.84, 0.83, 0.79)
 ## The web that holds it on both sides: how far along the tube each corner is, and how far out it reaches.
 const WEB: Array[Vector2] = [Vector2(0.28, 0.1), Vector2(0.45, 0.3), Vector2(0.6, 0.2), Vector2(0.74, 0.42), Vector2(0.86, 0.3), Vector2(0.98, 0.6)]
 ## How much the web's edge hangs in between two corners, as a part of its reach.
@@ -326,6 +327,7 @@ static func _tube(tank: ModelSlot, species_id: String, span: float, feet: Rect2)
 	for one: SurfaceTool in [thin, pale]:
 		var silk := StandardMaterial3D.new()
 		silk.roughness = 1.0
+		silk.metallic_specular = 0.0
 		if one == thin:
 			silk.vertex_color_use_as_albedo = true
 			silk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -363,10 +365,10 @@ static func _on_tube(row: int, i: int, span: float, tall: float) -> Array:
 	var around: float = TAU * (i % TUBE_SIDES) / TUBE_SIDES
 	var fold: float = cos(around * TUBE_FOLDS + row * 0.6)
 	var wide: float = TUBE[row].y * span * (1.0 + 0.05 * fold)
-	# Sheer in front, where she looks out.
-	var front: float = smoothstep(0.35, 0.95, cos(around))
+	# Open in front, so her face, her back and all her feet show.
+	var front: float = smoothstep(-0.1, 0.35, cos(around))
 	var color: Color = TUBE_COLOR.darkened(0.07 - 0.07 * fold)
-	color.a = lerpf(0.92, 0.16, front) if row > 0 and row < TUBE.size() - 1 else 0.9
+	color.a = lerpf(0.92, 0.0, front) if row > 0 and row < TUBE.size() - 1 else 0.9
 	return [Vector3(sin(around) * wide, (TUBE[row].x - 0.5) * tall, cos(around) * wide), color]
 
 

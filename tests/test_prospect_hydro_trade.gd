@@ -961,6 +961,38 @@ func test_a_guest_player_earns_xp_and_trade_cap_on_their_own_id() -> String:
 	return "\n".join(problems)
 
 
+func test_open_trader_reopens_a_capped_offer_at_dawn() -> String:
+	var helper := preload("res://tests/test_planboard_kestrel_ui.gd").new()
+	return await helper._with_state(func() -> String:
+		var problems: Array[String] = []
+		var host_days := GameClock._host_days
+		var host_limit := GameClock._host_limit
+		GameState.walk_collectibles["hydro_greens"] = 3
+		for guest: bool in [false, true]:
+			FarmCommands.guest = guest
+			GameState.trade_day = GameClock.get_day_index()
+			GameState.trade_log = {GameState.local_player_id: {"sell_greens": TradeRules.trades_per_day()}}
+			var trader := TraderUI.new()
+			(Engine.get_main_loop() as SceneTree).root.add_child(trader)
+			for i: int in trader._lines.item_count:
+				if trader._lines.get_item_metadata(i).id == "sell_greens":
+					trader._lines.select(i)
+			trader.open()
+			if not trader._trade.disabled or not trader._why.text.contains("done with this offer"):
+				problems.append("The daily limit should stop the sale.")
+			if guest:
+				GameClock.follow(float(GameClock.get_day_index()), GameClock.seconds_per_day, true)
+				GameClock._run_as_guest(0.0)
+			else:
+				GameClock.skip_to_next_morning()
+			if trader._trade.disabled or trader._why.text != "":
+				problems.append("The offer stayed closed at dawn (guest %s)." % guest)
+			trader.free()
+		GameClock._host_days = host_days
+		GameClock._host_limit = host_limit
+		return " ".join(problems))
+
+
 func test_open_tray_and_trader_follow_dawn_and_stock() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var elapsed: float = GameClock.elapsed_days

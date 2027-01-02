@@ -20,6 +20,75 @@
     {"id": "market_square", "name": "Market Square", "district": "port", "at": [-14, 88], "radius_m": 7},
     {"id": "east_post", "name": "East Post", "district": "frontier", "at": [90, 28], "radius_m": 6}
   ],
+  "market": {
+    "_note": "Display only. Turns face south at zero and east at 90 degrees. Half sizes include the canopy, the straps and the leaves beside each street lamp. Other sizes come from StreetKit.",
+    "half_m": {"lamp": [0.36, 0.23], "market_fruit": [1.3, 0.87], "market_greens": [1.3, 0.87], "market_cargo": [0.9, 0.57]},
+    "clear_m": 1.0,
+    "road": [
+      {"kind": "lamp", "at": [-8, 54]},
+      {"kind": "lamp", "at": [-8, 64]},
+      {"kind": "lamp", "at": [-18, 78]},
+      {"kind": "lamp", "at": [8, 56]},
+      {"kind": "lamp", "at": [8, 68]},
+      {"kind": "lamp", "at": [10, 78]}
+    ],
+    "square": [
+      {"kind": "market_greens", "at": [-18.2, 82.05], "turn": 8},
+      {"kind": "market_fruit", "at": [-8.25, 82], "turn": 0},
+      {"kind": "market_fruit", "at": [-19.85, 91.05], "turn": 90},
+      {"kind": "market_greens", "at": [-19.85, 94], "turn": 90},
+      {"kind": "crates", "at": [-18.65, 84.18], "turn": 10},
+      {"kind": "pots", "at": [-8.2, 83.65], "turn": 0},
+      {"kind": "cart", "at": [-5.1, 81.65], "turn": 0},
+      {"kind": "planter", "at": [-7.45, 85.4], "turn": 15},
+      {"kind": "lamp", "at": [-6, 85.55]},
+      {"kind": "lamp", "at": [6, 86]},
+      {"kind": "lamp", "at": [-18.1, 94.8]},
+      {"kind": "crates", "at": [-18.2, 93.2], "turn": 90}
+    ],
+    "port": [
+      {"kind": "lamp", "at": [-6, 96]},
+      {"kind": "lamp", "at": [-6, 105]},
+      {"kind": "market_cargo", "at": [-8.5, 96], "turn": 0},
+      {"kind": "market_cargo", "at": [-10.5, 96], "turn": 180},
+      {"kind": "market_cargo", "at": [-10.5, 99], "turn": 90},
+      {"kind": "market_cargo", "at": [-10.5, 103], "turn": 270},
+      {"kind": "market_cargo", "at": [-10.5, 107], "turn": 90},
+      {"kind": "cart", "at": [-6, 100], "turn": 90},
+      {"kind": "pots", "at": [-5.65, 94.5], "turn": 90}
+    ]
+  },
+  "outer_squares": {
+    "_note": "Display only, in order from the workshops to open country. Try each piece's places in order until one fits, then stop. Each place gives x and z in meters and the turn in degrees from south toward east. Half sizes include the outermost leaves, fittings and straps. The bench uses the street kit size.",
+    "half_m": {
+      "parts_bench": [0.94, 0.53], "pipe_rack": [0.84, 0.50],
+      "sky_notices": [0.96, 0.33], "wind_meter": [0.68, 0.62],
+      "lookout": [0.50, 0.56], "parcels": [0.73, 0.43],
+      "tank": [0.85, 0.82], "pots": [0.59, 0.41], "planter": [0.64, 0.37]
+    },
+    "turn_clear_m": 4.0,
+    "beetle_clear_m": 2.5,
+    "areas": {
+      "works_yard": [
+        {"kind": "parts_bench", "spots": [[10, -49, 0], [9, -49, 0], [1, -38, 0]]},
+        {"kind": "pipe_rack", "spots": [[-3, -44, 0], [-3, -46, 0], [-2, -49, 0], [1, -45, 0]]},
+        {"kind": "tank", "spots": [[12.1, -49, 0], [16, -47, 0], [7.9, -49, 0]]},
+        {"kind": "pipe_rack", "spots": [[17.6, -45.2, 0], [17, -45, 0], [15, -46, 0], [5, -33.5, 0], [13, -45, 0]]},
+        {"kind": "pots", "spots": [[12.3, -48.5, 0], [-4.6, -44.2, 0], [13.55, -47.3, 10]]}
+      ],
+      "science_plaza": [
+        {"kind": "sky_notices", "spots": [[-44.55, -55.5, 20], [-46.65, -56.7, 35], [-43.2, -54.4, 0], [-33.8, -55.8, 0]]},
+        {"kind": "wind_meter", "spots": [[-46.45, -56.1, 15], [-43.15, -54.15, 0], [-34, -55.65, 0], [-47.5, -57.85, 0]]},
+        {"kind": "planter", "spots": [[-42.75, -54.35, 0], [-46.65, -54.25, 15], [-43.1, -53, 0]]},
+        {"kind": "pots", "spots": [[-46.7, -54.4, 15], [-32.25, -55.95, 0], [-43.15, -53, 0]]}
+      ],
+      "east_post": [
+        {"kind": "lookout", "spots": [[95.45, 27.55, 65], [95.8, 29.25, 65], [95.9, 25.8, 65], [96.9, 28, 65]]},
+        {"kind": "parcels", "spots": [[95.85, 29.3, 0], [95.55, 27.4, 0], [95.65, 31.15, 0], [96, 25.9, 0]]},
+        {"kind": "bench", "spots": [[94.65, 31.7, 0], [95.8, 25.85, 0], [93.8, 32.3, 0]]}
+      ]
+    }
+  },
   "junctions": [
     {"id": "gate_south", "kind": "plaza", "plaza": "station_square", "at": [6, 32]},
     {"id": "gate_north", "kind": "plaza", "plaza": "works_yard", "at": [6, -43]},

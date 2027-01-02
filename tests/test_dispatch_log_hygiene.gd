@@ -616,7 +616,7 @@ func test_the_coupling_fit_is_logged_once() -> String:
 		return "The fit must succeed here: %s" % result
 	if fitted != 1 or own != "":
 		return "The fit is one line on the phone, not %d: %s" % [fitted, lines]
-	if not pickup.begins_with("TRACTOR: Picked up") or refusal != "TRACTOR: Too far.":
+	if not pickup.begins_with("ROVER: Picked up") or refusal != "ROVER: Too far.":
 		return "Pickup and a refusal still log: '%s' '%s'" % [pickup, refusal]
 	return ""
 

@@ -2,7 +2,9 @@ class_name GritSieve
 extends RefCounted
 
 const FarmSpots := preload("res://scripts/world/farm_spots.gd")
-const COUNT := 4
+const COUNT := 5
+## The heaps dealt every day. The one after them is for days without any on the river bank.
+const DEALT := 4
 const RADIUS_M := 0.9
 const NPC_GAP_M := 3.0
 const RIVER := "river"
@@ -12,6 +14,8 @@ static var _banks: Array[Vector2] = []
 static var _spoil: Array[Vector2] = []
 static var _day := -1
 static var _spots: Array[Vector2] = []
+static var _spare_key: Array = []
+static var _spares: Array[Vector2] = []
 
 # These strips are only a veto on grit. Never reserve a cell in a shared layout.
 static func _routes() -> void:
@@ -84,7 +88,7 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 			var cell := Terrain.cell_at(at)
 			if at in clear and cell not in _traffic and not CoffeeTruck.on_lane(cell):
 				deck.append(at)
-	_spots = FarmSpots.deal(&"grit", world, day, deck, COUNT * 3, 8)
+	_spots = FarmSpots.deal(&"grit", world, day, deck, DEALT * 3, 8)
 	_spots.make_read_only()
 	_day = day
 	return _spots
@@ -102,11 +106,38 @@ static func place(farm: Node, slot: int, day: int) -> Vector2:
 	return KeptSpots.today(farm, "grit_sieve", slot, day, _pick)
 
 static func _pick(farm: Node, slot: int, day: int) -> Vector2:
-	var sites := spots(farm.world_seed, day)
+	if slot < DEALT:
+		var sites := spots(farm.world_seed, day)
+		return _first_free(farm, range(slot, sites.size(), DEALT).map(func(i: int) -> Vector2: return sites[i]), day)
+	for other: int in DEALT:
+		var at := _pick(farm, other, day)
+		if at.is_finite() and by_river(at):
+			return Vector2.INF
+	return _first_free(farm, _river_spares(farm.world_seed, day), day)
+
+## Open places on the river bank, clear of every small game dealt today. It is dealt after all of them, so
+## none of them moves for it.
+static func _river_spares(world: int, day: int) -> Array[Vector2]:
+	if _spare_key == [world, day]:
+		return _spares
+	var taken := FarmSpots.before(&"tortoise", world, day) + TortoiseSpots.spots(world, day)
+	var bank := FarmSpots.open(world, day).filter(by_river)
+	var start := ZoneDepth.draw(ZoneDepth.stream(world, "grit_river", 0, day), 0, maxi(bank.size(), 1))
+	var out: Array[Vector2] = []
+	for i: int in bank.size():
+		var at: Vector2 = bank[(start + i) % bank.size()]
+		var cell := Terrain.cell_at(at)
+		if cell not in _traffic and not CoffeeTruck.on_lane(cell) and not FarmSpots.near(taken, at, FarmSpots.APART_M):
+			out.append(at)
+	out.make_read_only()
+	_spares = out
+	_spare_key = [world, day]
+	return _spares
+
+static func _first_free(farm: Node, sites: Array, day: int) -> Vector2:
 	var paths := SurveyNails.paths(farm)
 	var nails := SurveyNails.spots(farm, day)
-	for i: int in range(slot, sites.size(), COUNT):
-		var at := sites[i]
+	for at: Vector2 in sites:
 		var cell := Terrain.cell_at(at)
 		if cell in paths and OldShapes.open(farm, at) and not WellRig.on_pad(farm.well_state, cell) \
 				and not nails.any(func(p: Vector2) -> bool: return p.distance_to(at) < 4) and not _on_detour(farm, at):

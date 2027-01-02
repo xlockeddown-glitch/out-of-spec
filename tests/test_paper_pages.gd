@@ -18,6 +18,14 @@ func _frames(count: int) -> void:
 		await (Engine.get_main_loop() as SceneTree).process_frame
 
 
+func test_paper_tags_leave_room_inside_the_border() -> String:
+	var tag := PaperTheme.tag_box(PaperTheme.HONEY)
+	for side: Side in [SIDE_TOP, SIDE_BOTTOM]:
+		if tag.get_margin(side) - tag.get_border_width(side) < 3.0:
+			return "The tag needs more space between its words and its border."
+	return ""
+
+
 func test_every_instrument_has_its_own_picture() -> String:
 	var ids: Array[String] = []
 	for file_key: String in ["instruments", "robot_sensors"]:

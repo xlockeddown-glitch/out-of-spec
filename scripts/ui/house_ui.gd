@@ -137,10 +137,12 @@ func _ready() -> void:
 	hide()
 
 
-## The open section's key is off, but not gray: it keeps its color and gets a dark edge, so it says where you are.
+## The open section's key is off, but not gray: it is filled dark with light writing, so it says where you are.
+## The ring of the key that has the focus is an outline, and no other key is dark.
 static func _dress_tab(button: Button, picture: StringName, color: Color) -> void:
 	PaperTheme.tint(button, color, TAB_STICKER + 12.0, 12.0)
-	PaperTheme.keep_on(button, color)
+	PaperTheme.keep_on(button, NotebookPaper.CLOTH_DARK)
+	button.add_theme_color_override(&"font_disabled_color", NotebookPaper.PAPER)
 	var used := button.get_theme_stylebox(&"disabled") as StyleBoxFlat
 	used.content_margin_left = TAB_STICKER + 12.0
 	used.content_margin_right = 12.0

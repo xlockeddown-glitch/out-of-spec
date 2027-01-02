@@ -19,6 +19,8 @@ func _with_farm(body: Callable) -> String:
 	# GameClock.advance() runs the global GameState's day start too, so put its larder state and log back.
 	var held_larder: Dictionary = GameState.larder_state.duplicate(true)
 	var held_phone: Array[String] = GameState.phone_log.duplicate()
+	# Lab level 56 in the first week is this test's shortcut: every quest it opens has to come at once.
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	GameClock.elapsed_days = 6.25
 	FarmCommands.guest = false
 	var commands: Node = CommandsScript.new()
@@ -36,6 +38,7 @@ func _with_farm(body: Callable) -> String:
 	GameClock.elapsed_days = held
 	GameState.larder_state = held_larder
 	GameState.phone_log = held_phone
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	return result
 
 

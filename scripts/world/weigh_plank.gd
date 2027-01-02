@@ -17,9 +17,12 @@ const CROSS_S := 5.5
 const STEP_S := 4.0
 const WALK_M := 0.95
 const BUBBLE_S := 1.6
+## What fills the gap between the scales once the plank is laid.
+const GAP := Vector3(1.6, 1.0, 0.8)
 
 var hub: HullabalooHub
 var plank := Node3D.new()
+var gap: StaticBody3D
 var goat: Node3D
 var mungo := Node3D.new()
 var crate := Node3D.new()
@@ -145,7 +148,21 @@ func _plank() -> void:
 			kit.ball(Vector3(side * (Q.HALF_M + 0.28), TOP + 0.15, z), 0.05, T.PLUM, 8)
 	_kit(plank, kit)
 	# Fills the gap between the two scales, so nobody walks through the wood.
-	solids.append(ClaimPatch.solid(plank, Vector3(1.6, 1.0, 0.8)))
+	gap = ClaimPatch.solid(plank, GAP)
+	gap.collision_layer = 0
+	solids.append(gap)
+
+
+## Until the plank is laid, people walk through the gap. Each machine moves its own player out of the way.
+func _clear_gap() -> void:
+	if hub.walker == null or not hub.walker.is_inside_tree():
+		return
+	var at := to_local(hub.walker.global_position)
+	var room := Vector2(GAP.x, GAP.z) / 2.0 + Vector2.ONE * Walker.RADIUS_M
+	if absf(at.x) < room.x and absf(at.z) < room.y:
+		at.z = (room.y + 0.05) * (-1.0 if at.z < 0.0 else 1.0)
+		hub.walker.global_position = to_global(at)
+		hub.walker.velocity = Vector3.ZERO
 
 
 func _mungo() -> void:
@@ -312,6 +329,8 @@ func refresh() -> void:
 	if over:
 		var thing := Q.today(today)
 		things[thing.look].position.x = Q.HALF_M * (thing.right - thing.left) / (thing.left + thing.right)
+	if visible and plank.visible and gap.collision_layer == 0:
+		_clear_gap()
 	for body: StaticBody3D in solids:
 		body.collision_layer = 1 if visible and body.get_parent().visible else 0
 	for side: int in 2:

@@ -3,6 +3,7 @@ extends Node
 ## Holds no gameplay rules of its own. Dispatches and audits come from
 ## GameState's phone log, so they survive scene swaps.
 
+const TrackGates := preload("res://scripts/world/track_gates.gd")
 const LookAround: GDScript = preload("res://scripts/world/look_around.gd")
 const CuteProps := preload("res://scripts/world/cute_props.gd")
 
@@ -35,6 +36,8 @@ var _prompt_said_at: int = 0
 const PROMPT_AGAIN_MS: int = 3000
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
+## How near (x, z) a walker stands to the middle of a ripe crop's cell to pick it [PLACEHOLDER].
+const CROP_REACH_M: float = 1.8
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const VERB_READ_PROBE: String = "Read the soil probe"
 const SENTINEL_QUEST: String = "masa_sticky_catch"
@@ -569,6 +572,7 @@ func _ready() -> void:
 	var street := StreetKit.new()
 	street.rover_spots = _rover_spots
 	$WorldView/WorldViewport/World.add_child(street)
+	Waterside.install($WorldView/WorldViewport/World, street)
 	if _castles != null:
 		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
 			var stones := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
@@ -762,6 +766,12 @@ func _ready() -> void:
 	_gnats.line.connect(_hud.push_log)
 	_gnats.can_show = _hud.is_visible_in_tree
 	$WorldView/WorldViewport/World.add_child(_gnats)
+	var gates := TrackGates.new()
+	gates.street = street
+	gates.gnats = _gnats
+	$WorldView/WorldViewport/World.add_child(gates)
+	if _castles != null:
+		_castles.moved.connect(gates._queue_refresh)
 	$WorldView/WorldViewport/World.add_child(TodayNotes.new(self))
 	# The views have already connected, so the batch sees the same rows as the drawings.
 	var capacity := 3 + CoreHalves.COUNT + FrostZippers.COUNT + AsteriskSays.COUNT + LinsDisplay.COUNT + GritSieve.COUNT + SayAgainChet.COUNT + RabbitCrossing.COUNT + TortoiseSpots.COUNT + DewTrays.COUNT + PollenPuffs.COUNT + WashLine.COUNT + PuffBoat.COUNT + EggRuns.COUNT + MugTrays.COUNT + KnockStones.COUNT + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
@@ -1174,9 +1184,9 @@ func _tractor_target() -> Dictionary:
 ## "" when the fit succeeded: tractor_fit already posted TRACTOR_FITTED_LINE, and the HUD hears phone_message.
 static func tractor_result_line(picking: bool, problem: String) -> String:
 	if problem != "":
-		return "TRACTOR: " + problem
+		return "ROVER: " + problem
 	if picking:
-		return "TRACTOR: Picked up the %s." % GameState.TRACTOR_PART_NAME
+		return "ROVER: Picked up the %s." % GameState.TRACTOR_PART_NAME
 	return ""
 
 
@@ -1370,6 +1380,10 @@ func _farm_target() -> Dictionary:
 		if telescope.is_finite():
 			scope = {"at": ClaimPatch.ground(telescope) + Vector3.UP,
 				"verb": "Look at the stars", "action": &"interact", "eyepiece": true}
+		# Slice 1270: a ripe crop at the walker's feet, also under the parked rover. Getting in keeps its own key.
+		var ripe: Dictionary = _ripe_crop_target()
+		if not ripe.is_empty() and [nearest, sale, beside, scope, find].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(ripe) < _away_m(other)):
+			return ripe
 		if not find.is_empty() and [nearest, sale, beside_vs_find, scope].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
 			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
 			var visit: Dictionary = _meetings.target() if _meetings != null else {}
@@ -1413,7 +1427,7 @@ func _farm_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				if CoopWalkers.offer_borrow(other.rover_id):
-					return {"at": other.global_position, "verb": "Borrow tractor", "action": &"get_out_in"}
+					return {"at": other.global_position, "verb": "Borrow rover", "action": &"get_out_in"}
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(CoopWalkers.driver_of(other.rover_id)), "action": &"get_out_in"}
 		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
 		if last.is_empty():
@@ -1539,6 +1553,25 @@ func _look_around() -> bool:
 		return true
 	# Don't give the on-foot refusal on a quick second press.
 	return target.is_empty() and _scenery.quiet(ClaimCase.foot_of(GameState, GameState.local_player_id))
+
+
+## The nearest ripe crop a walker can pick by hand, or {}.
+func _ripe_crop_target() -> Dictionary:
+	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	if GameState.plantings.is_empty() or not me.is_finite():
+		return {}
+	var here: Vector2i = Terrain.cell_at(me)
+	var best: Dictionary = {}
+	for x: int in range(-1, 2):
+		for z: int in range(-1, 2):
+			var cell := Vector3i(here.x + x, 0, here.y + z)
+			if not GameState.is_crop_ready(cell):
+				continue
+			var middle: Vector2 = (Vector2(here + Vector2i(x, z)) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+			var away_m: float = me.distance_to(middle)
+			if away_m <= CROP_REACH_M and (best.is_empty() or away_m < best.away_m):
+				best = {"at": ClaimPatch.ground(middle) + Vector3.UP * 0.5, "verb": "Harvest %s" % GameState.crop_name(GameState.plantings[cell].crop_id), "action": &"interact", "crop": cell, "away_m": away_m}
+	return best
 
 
 ## Whether a rover this walker could get into is less than `away_m` from them.
@@ -4563,6 +4596,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_bram_line = "Take your time, Doc."
 				_refresh_bram()
 			return
+		if nearby.has("crop"):
+			get_viewport().set_input_as_handled()
+			_on_tilled_cell_used(nearby.crop, "", 0, 0)
+			return
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
 		_tractor_interact()
@@ -5399,11 +5436,18 @@ func _board_at_stall(pins: bool = false, kind: String = BuiltWheels.TRAIL) -> Ar
 		_torque_game = TORQUE_SCENE.instantiate()
 		_hud.get_parent().add_child(_torque_game)
 	var ticket: int = _stall.visit
+	var day_open := GameClock.get_day_index()
 	var here: Callable = func() -> bool:
-		return _stall.visible and _stall.visit == ticket and _stall.can_open() and GameState.local_player_id not in CoopBeds.in_bed
+		return _stall.visible and _stall.visit == ticket and GameClock.get_day_index() == day_open \
+			and _stall.can_open() and GameState.local_player_id not in CoopBeds.in_bed
 	_stall.sheet.hide()
 	_stall.hidden.connect(_torque_game.skip)
+	# A guest gets no day_started. guest_time_shown runs every frame, so only a new day closes the round.
+	var guest_morning := func() -> void:
+		if _stall.visit == ticket and GameClock.get_day_index() != day_open:
+			_stall.close()
 	GameClock.day_started.connect(_stall.close.unbind(1))
+	GameClock.guest_time_shown.connect(guest_morning)
 	_torque_game.bucket_pins = pins
 	_torque_game.setup_hint = "Skip to keep your %s." % ("grade" if pins else ("speed" if kind == BuiltWheels.MINE_CART else "range"))
 	var subject: String = "The digger's bucket pins" if pins else "The %s's wheel nuts" % BuiltWheels.label(kind)
@@ -5413,6 +5457,7 @@ func _board_at_stall(pins: bool = false, kind: String = BuiltWheels.TRAIL) -> Ar
 	_torque_game.setup_hint = ""
 	_torque_game.bucket_pins = false
 	GameClock.day_started.disconnect(_stall.close.unbind(1))
+	GameClock.guest_time_shown.disconnect(guest_morning)
 	_stall.hidden.disconnect(_torque_game.skip)
 	_stall.sheet.show()
 	if not here.call():

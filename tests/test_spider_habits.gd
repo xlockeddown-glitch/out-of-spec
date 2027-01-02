@@ -97,8 +97,8 @@ func test_every_species_is_in_by_day_and_out_from_dusk_to_dawn() -> String:
 func test_she_is_somewhere_else_at_dusk_than_at_noon() -> String:
 	return _dome(func(dome: Node) -> String:
 		var tanks: Dictionary[String, Node3D] = _tanks(dome)
-		if tanks.size() != 14:
-			return "%d of 14 tanks." % tanks.size()
+		if tanks.size() != 15:
+			return "%d of 15 tanks." % tanks.size()
 		var seen: Dictionary[String, Array] = {}
 		for part: SpiderHabits.Part in HOURS:
 			_at(HOURS[part])

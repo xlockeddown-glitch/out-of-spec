@@ -84,7 +84,9 @@ static func _deal(world_seed: int, place: String, day: int) -> Array[Dictionary]
 static func cells(place: String, deep: bool = false) -> Array[Vector2i]:
 	var area := WalkArea.get_area(place)
 	var all: Array = []
-	for y: int in area.rows.size():
+	# Floor that was added later stays out of the draw, or every find of an old farm would move. It starts in the
+	# row that was the bottom wall.
+	for y: int in area.rows.size() - (area.rows_added + 1 if area.rows_added > 0 else 0):
 		for x: int in area.rows[y].length():
 			all.append(Vector2i(x, y))
 	var taken: Array[Vector2] = []

@@ -20,6 +20,8 @@ const ROWS: Array[String] = [
 	"#####vvvv#######v####",
 	"#........vv.........#",
 	"#........vv.........#",
+	"######.##############",
+	"##.....##############",
 	"#####################",
 ]
 
@@ -39,6 +41,7 @@ static func build() -> WalkArea:
 	area.nodes = HandMining.nodes_for(ID)
 	area.title = "VALLES MARINERIS CLEFT"
 	area.rows = PackedStringArray(ROWS)
+	area.rows_added = 2  # The side passage to the arch (slice 1265).
 	area.spawn_cell = Vector2i(1, 8)
 	area.hatch_cell = Vector2i(1, 7)
 	area.hazards = { "air": false, "cold": false, "dark": false, "falls": true }

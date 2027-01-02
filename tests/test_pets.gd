@@ -254,7 +254,9 @@ func test_lin_quest_rewards_a_curlyhair_and_companion_reacts() -> String:
 	var initial := farm.xp_for_level(level)
 	farm.give_skill_xp("taming", initial, farm.local_player_id)
 	var present: Array[String] = [farm.local_player_id]
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	farm.update_quests(present)
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	farm.feed_bin["corn"] = 1
 	var feed := farm.feed_animals("dome_hen")
 	farm.update_quests(present, false)
@@ -271,7 +273,9 @@ func test_lin_quest_rewards_a_curlyhair_and_companion_reacts() -> String:
 func test_guest_curlyhair_has_one_sender_and_one_private_letter() -> String:
 	var farm := _farm()
 	farm.give_skill_xp("taming", farm.xp_for_level(2), GUEST)
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	farm.update_quests([GUEST])
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	farm.feed_bin["corn"] = 1
 	farm.feed_animals("dome_hen", GUEST)
 	for i: int in 2:
