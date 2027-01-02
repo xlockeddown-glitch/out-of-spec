@@ -261,8 +261,8 @@ func _page_fault(holder: Node, place: String, who: String, phone: Phone, zoom: P
 	if not _chance._says(page, talk.lines[0]) or not _chance._says(page, ChanceTalk.title(place)):
 		problem = "the page does not say %s or %s" % [talk.id, ChanceTalk.title(place)]
 	if problem == "":
-		await phone._frames(16)
-		problem = await phone._wrong([page] as Array[Node], zoom)
+		var late: String = await Phone._until_the_phone_looks([page])
+		problem = late if late != "" else await phone._wrong([page] as Array[Node], zoom)
 	if problem == "":
 		problem = await PanelPad.new()._reaches_all(page, talk.id)
 	if problem == "":

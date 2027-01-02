@@ -7,6 +7,7 @@ const Offers := preload("res://tests/test_load_offers.gd")
 const Town := preload("res://tests/test_twelve_hundred_tall.gd")
 const Walkers := preload("res://scripts/autoload/CoopWalkers.gd")
 const Art := preload("res://tests/test_frostline_art.gd")
+const Phone := preload("res://tests/test_phone_readable.gd")
 var net := preload("res://tests/test_burrow_coop.gd").new()
 
 func test_numbers_from_the_tube_and_cap() -> String:
@@ -165,9 +166,8 @@ func test_bars_only_on_the_last_sum_and_pages_fit() -> String:
 			root.add_child(yard)
 			G.open(yard, true)
 			var page := yard.get_child(-1) as SideCardUI
-			for i: int in 6:
-				await root.get_tree().process_frame
-			why = "No page." if page == null else _page_problem(page, stage[0] == "halved")
+			var late: String = await Phone._until_the_phone_looks([page] if page != null else [])
+			why = "No page." if page == null else (late if late != "" else _page_problem(page, stage[0] == "halved"))
 			yard.free()
 			if why != "":
 				why = "%s at %s: %s" % [stage[0], dim, why]
