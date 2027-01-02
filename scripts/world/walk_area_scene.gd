@@ -299,6 +299,8 @@ func _ready() -> void:
 	cave_jobs = CaveJobs.build_views(self)
 	cave_jobs.append_array(RoomAnimal.build(self))
 	cave_jobs.append_array(GreenHats.build(self))
+	if CaveFinds.has_place(area.id):
+		cave_jobs.append(CaveFindsView.new(self))
 	var greens: int = _green_nodes().size()
 	if not cache_nodes.is_empty() or _cupboard != null or greens > 0:
 		_glints = PickupGlint.new(cache_nodes.size() + 1 + greens, _show_pickups)

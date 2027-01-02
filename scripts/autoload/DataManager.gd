@@ -153,6 +153,7 @@ const DATA_FILES: Dictionary = {
 	&"loudest": "res://data/loudest.json",
 	&"honesty_tin": "res://data/honesty_tin.json",
 	&"drift_finds": "res://data/drift_finds.json",
+	&"cave_finds": "res://data/cave_finds.json",
 	&"chance_talks": "res://data/chance_talks.json",
 	&"far_talks": "res://data/far_talks.json",
 }
