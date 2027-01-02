@@ -22,6 +22,8 @@ const MIN_FREE_PX: float = 200.0
 const GAP_PX: float = 16.0
 ## From the top of BACK to the top of the key under it.
 const CORNER_STEP_PX: float = 64.0
+## A phone makes the corner keys' letters as if they were this small.
+const KEY_LETTERS: float = 15.0
 ## A panel at the lower left ends this far over the screen's foot (the hint line is there), and
 ## comes no nearer its top than this.
 const PANEL_FOOT_PX: float = 88.0
@@ -359,14 +361,15 @@ func _show_back() -> void:
 		_back.visible = wanted
 
 
-## On a phone both keys are large enough for a finger.
+## On a phone both keys are large enough for a finger, and their letters larger than the least for
+## words: the display font is drawn small for its size.
 func _size_keys() -> void:
 	var high: float = maxf(CORNER_STEP_PX - GAP_PX / 2.0, PhoneZoom.key_height())
 	if is_equal_approx(_back.custom_minimum_size.y, high):
 		return
 	for key: Button in [_back, _decorate]:
 		key.custom_minimum_size.y = high
-		key.add_theme_font_size_override(&"font_size", ceili(20.0 * PhoneZoom.words_scale(20.0)))
+		key.add_theme_font_size_override(&"font_size", ceili(20.0 * PhoneZoom.words_scale(KEY_LETTERS)))
 		key.offset_top = PANEL_EDGE_PX + (0.0 if key == _back else high + GAP_PX / 2.0)
 		key.offset_bottom = key.offset_top + high
 

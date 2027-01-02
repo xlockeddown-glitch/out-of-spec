@@ -496,6 +496,8 @@ func _place() -> void:
 	var inside: Rect2 = _host.get_global_transform().affine_inverse() * _panel.get_global_rect()
 	var tall: float = inside.size.y * zoom
 	var over: float = maxf(0.0, tall - (room.y - EDGE * 2.0))
+	if over < 1.0:
+		over = 0.0  # a page made to fit exactly is a hair too high by rounding, and has nothing to scroll
 	_follow_focus(zoom, inside, room)
 	_down = clampf(_down, 0.0, over)
 	var left: float = room.x - (side + EDGE if over > 0.0 else 0.0)
