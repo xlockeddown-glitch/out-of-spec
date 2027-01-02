@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 1283 (#8): farm signs give way to HUD bars, people and screen edges,
+## Slice 1283 (#8): farm signs give way to HUD bars and screen edges,
 ## without hiding the sign of the current quest step.
 
 
@@ -73,6 +73,7 @@ func test_sign_under_toolbar_or_clipped_at_edge_gives_way() -> String:
 	vp.add_child(edge_sign)
 	var nails_box: Rect2 = nails_sign.box_on(cam)
 	var edge_box: Rect2 = edge_sign.box_on(cam)
+	vp.add_to_group(ZoomLabel.WHOLE)
 	_settle(cam)
 	var clear_shows: bool = clear_sign.shows()
 	var nails_shows: bool = nails_sign.shows()
@@ -92,25 +93,17 @@ func test_sign_under_toolbar_or_clipped_at_edge_gives_way() -> String:
 	return ""
 
 
-func test_sign_over_person_yields_unless_current_quest_step() -> String:
+func test_current_quest_step_sign_takes_the_room_of_a_nearer_one() -> String:
 	var held_job: int = GameState.tractor_job
 	var held_player: String = GameState.local_player_id
 	GameState.local_player_id = GameState.HOST_PLAYER_ID
 	var stage: Dictionary = _make_stage()
 	var vp: SubViewport = stage["vp"]
 	var cam: Camera3D = stage["cam"]
-	var bram_tag: NameTag = NameTag.make("Bram")
-	bram_tag.position = Vector3(0.0, 1.8, 0.0)
-	vp.add_child(bram_tag)
 	var pad_sign: ZoomLabel = _make_sign("FIELD CAL PAD", Vector3(0.0, 1.6, -0.4), GameState.TRACTOR_ERRAND_SITE)
 	var near_other: ZoomLabel = _make_sign("NEARBY SIGN", Vector3(0.0, 1.6, 0.1))
 	vp.add_child(pad_sign)
 	vp.add_child(near_other)
-	# Not the current quest step: FIELD CAL PAD gives way over Bram.
-	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
-	_settle(cam)
-	var hidden_when_idle: bool = not pad_sign.shows()
-	# Active errand to the field cal pad: FIELD CAL PAD stays visible and lesser overlapping sign gives way.
 	GameState.tractor_job = GameState.TRACTOR_JOB_PICK_UP
 	_settle(cam)
 	var shown_for_quest: bool = pad_sign.shows()
@@ -118,8 +111,6 @@ func test_sign_over_person_yields_unless_current_quest_step() -> String:
 	GameState.tractor_job = held_job
 	GameState.local_player_id = held_player
 	vp.free()
-	if not hidden_when_idle:
-		return "FIELD CAL PAD must give way over Bram when it is not the current quest step."
 	if not shown_for_quest:
 		return "The current quest step sign must stay visible."
 	if not other_yielded:
