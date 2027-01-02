@@ -22,6 +22,14 @@ func _add_keys() -> void:
 	_key("", move.bind(1))
 
 
+## What was said about the last place to sit may not be true from the next one.
+func set_level(to: float) -> void:
+	var was := level
+	super.set_level(to)
+	if level != was:
+		page._shell.note.text = ""
+
+
 func _caption() -> String:
 	var views: bool = _row().stage == "views"
 	_buttons[0].text = job.line("sit" if views else "left")
@@ -32,15 +40,15 @@ func _caption() -> String:
 func _picture() -> void:
 	var row := _row()
 	var eye := -1 if row.stage == "" else int(level)
-	var center := Vector2(165, 76)
-	_bar(Vector2(40, 60), Vector2(290, 60), P.WOOD_DARK, 76)
-	_bar(Vector2(40, 60), Vector2(290, 60), P.CREAM, 68)
+	var center := Vector2(_paper.size.x / 2, 76)
+	_bar(Vector2(center.x - 114, 60), Vector2(center.x + 114, 60), P.WOOD_DARK, 76)
+	_bar(Vector2(center.x - 114, 60), Vector2(center.x + 114, 60), P.CREAM, 68)
 	for i: int in range(-3, 4):
 		var x := center.x + i * 40
 		_write(Vector2(x, 47), SP811.integer(UpshawStoolMark.mark() + i), PaperTheme.INK, 17)
 		_bar(Vector2(x, 54), Vector2(x, 64), PaperTheme.INK, 3)
 	if row.stage in ["lean", "aligned", "stool", "straight"]:
-		_bar(Vector2(38, 78), Vector2(292, 78), PaperTheme.BLUE, 21)
+		_bar(Vector2(center.x - 116, 78), Vector2(center.x + 116, 78), PaperTheme.BLUE, 21)
 		_needle(center.x + eye * 40, P.TEAL_DARK)
 	_needle(center.x - eye * 40, PaperTheme.RUST_INK)
 	if row.stage == "views":
@@ -48,7 +56,7 @@ func _picture() -> void:
 			var label := job.line("seated" if i == 0 else "front")
 			if row.found & (1 << i):
 				label += "  " + SP811.integer(UpshawStoolMark.reading(i - 1))
-			_write(Vector2(85 + 160 * i, 132), label, PaperTheme.TEAL_INK if eye == i - 1 else PaperTheme.INK, 18)
+			_write(Vector2(center.x - 80 + 160 * i, 132), label, PaperTheme.TEAL_INK if eye == i - 1 else PaperTheme.INK, 18)
 	else:
 		var seat := Vector2(center.x + (eye if row.stage in ["stool", "straight"] else -1) * 65, 114)
 		for leg: int in [-1, 1]:

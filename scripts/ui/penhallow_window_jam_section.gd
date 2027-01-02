@@ -14,7 +14,7 @@ func _row() -> Dictionary:
 
 
 func _range() -> Dictionary:
-	if _row().stage in ["cold", "warm"]:
+	if _row().stage in ["cold", "warm"] and job.minutes_left(_row()) <= 0:
 		return {"low": 0.0, "high": 1.0, "step": 1.0, "start": 1.0 if _row().stage == "warm" else 0.0}
 	return {}
 
@@ -30,6 +30,8 @@ func _add_keys() -> void:
 
 func set_level(to: float) -> void:
 	if jar < 0:
+		if to != level:
+			page._shell.note.text = ""
 		super.set_level(to)
 
 
@@ -51,6 +53,10 @@ static func approach(duration: float) -> float:
 
 func _process(delta: float) -> void:
 	if jar < 0:
+		# The bath has done its work while the page was open.
+		if _keys.visible == _can().is_empty():
+			_shown_stage = "-"
+			_look()
 		return
 	var row := _row()
 	if row.stage != ("warm" if jar >= 3 else "cold") or row.found & (1 << jar):
@@ -78,12 +84,12 @@ func _picture() -> void:
 		var at := i + (3 if warm else 0)
 		var fruit := P.CORAL if i != 1 else PaperTheme.LILAC.darkened(0.32)
 		_write(Vector2(x, 19), job.line(PenhallowWindowJam.JARS[i]), PaperTheme.INK, 16)
-		_bar(Vector2(x, 56), Vector2(x, 91), P.TEAL_DARK, 59)
-		_bar(Vector2(x, 56), Vector2(x, 91), fruit, 53)
+		_glass(Rect2(x - 30, 29, 60, 77), P.TEAL_DARK, 17)
+		_glass(Rect2(x - 27, 32, 54, 71), fruit, 14)
 		_bar(Vector2(x - 21, 30), Vector2(x + 21, 30), P.WOOD_DARK, 10)
 		for y: float in [38.0 + RUN_IN, 38.0 + RUN_IN + SPAN]:
 			_bar(Vector2(x - 28, y), Vector2(x + 28, y), P.CREAM, 3)
-		if row.stage in ["cold", "warm"]:
+		if not _range().is_empty():
 			var start := Vector2(x - 29, 38.0 + RUN_IN * level)
 			_paper.draw_circle(start, 7, PaperTheme.INK)
 			_paper.draw_circle(start, 4, P.GOLD)
@@ -98,6 +104,13 @@ func _picture() -> void:
 		var bead := Vector2(x, 38 + distance)
 		_paper.draw_circle(bead, 7, PaperTheme.INK)
 		_paper.draw_circle(bead, 5, Color.WHITE)
-		_write(Vector2(x, 116), job.line("plum" if i == 1 else "apricot"), PaperTheme.INK, 15)
+		_write(Vector2(x, 123), job.line("plum" if i == 1 else "apricot"), PaperTheme.INK, 15)
 		if done or jar == at:
-			_write(Vector2(x, 140), job.line("time_of", {"n": SP811.number(watch, 1 if jar == at else 0)}), PaperTheme.TEAL_INK, 15)
+			_write(Vector2(x, 142), job.line("time_of", {"n": SP811.number(watch, 1 if jar == at else 0)}), PaperTheme.TEAL_INK, 15)
+
+
+func _glass(where: Rect2, color: Color, corner: int) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = color
+	box.set_corner_radius_all(corner)
+	_paper.draw_style_box(box, where)
