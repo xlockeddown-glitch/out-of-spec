@@ -2,7 +2,7 @@ extends RefCounted
 
 const Q := preload("res://scripts/quest/polar_balloon_quest.gd")
 const ROUTE := [[&"side_step", "talk", "pump"], [&"side_step", "open", "tape"], [&"side_step", "play", "carry"],
-	[&"side_step", "serve", "wait"], [&"side_step", "play", "cold"], [&"side_step", "open", "size"], [&"side_answer", 90.0, "photo"]]
+	[&"side_step", "serve", "wait"], [&"side_step", "play", "cold"], [&"side_step", "open", "size"], [&"side_answer", 180.0, "photo"]]
 var run := preload("res://tests/helpers/far_bench_run.gd").new(Q.new(), ROUTE, 61)
 
 
@@ -15,7 +15,7 @@ func test_volume_ratio_and_door() -> String:
 			return "The tape must follow the cube root of the volume."
 		if cm <= d.door_cm and cold == d.hoop_cm:
 			fits.append(roundi(cm))
-	return "" if fits == [90] and Q.cooled(d.trial_cm) == 72 and d.door_cm < 100 else "Check the hoop and door."
+	return "" if fits == [180] and Q.cooled(d.trial_cm) == 144 and d.door_cm < 200 else "Check the hoop and door."
 
 
 func test_indoor_return_and_photo() -> String:
@@ -48,6 +48,9 @@ func test_the_board_opens_and_the_photo_stays_at_the_hut() -> String:
 		GameState.side_changed.emit()
 		if not porch.visible or porch.mesh.get_surface_count() != 1:
 			return "Missing balloon or picture."
+		await hub._press_interact()
+		if hub._card(scene) != null:
+			return "The finished balloon still stands in front of the notices."
 		GameState.rover_fuel[GameState.TUNNEL_ROVER] = 0.0
 		await hub._settle()
 		return "" if scene.verb_target().get("verb") == scene._tow_verb() else "The board took the tow key.")

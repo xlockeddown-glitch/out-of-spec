@@ -941,7 +941,7 @@
       "strap": "Pull the strap tight",
       "tight": "The parcel moves with the tray now. Count one wobble each time it comes all the way back.",
       "count": "Pull, release and count {n} wobbles",
-      "watch": "Stop the watch after {n} wobbles. How many seconds does it show?",
+      "watch": "Stop the watch after {n} wobbles and write down the seconds.",
       "stop": "Stop the watch",
       "red_time": "The red parcel took {red} seconds for {n} wobbles. Try the check masses on the same tray.",
       "check": "Time {kg} kg for {n} wobbles",
@@ -976,8 +976,8 @@
       "cold": "The tape reads {cold} cm on the porch. It read {warm} cm indoors.",
       "leak": "LOWELL: I think we have a leak. Could we check it in the warm room?",
       "back": "Bring it in, warm it and measure",
-      "same": "It went from {warm} cm to {cold} cm and back to {warm} cm. No air escaped. Cold air takes up less room.",
-      "size": "What size will fill the {hoop} cm hoop on the porch? Anything over {door} cm will catch on the door.",
+      "same": "It went from {warm} cm to {cold} cm and back. No air escaped. Cold air takes up less room.",
+      "size": "The hoop on the porch is {hoop} cm around. How big should the balloon be indoors? Over {door} cm, it catches on the door.",
       "fill": "Pump it to {n} cm indoors",
       "small": "It shrank to {cold} cm. The hoop still has a gap.",
       "pop": "It caught on the door frame and popped. Try a fresh balloon.",
@@ -3246,8 +3246,8 @@
     "spring_n_m": 39.48, "tray_kg": 0.01, "cycles": 10, "checks_kg": [1, 4], "parcels_kg": [4, 9, 1]
   },
   "polar_balloon": {
-    "_note": "A soft round balloon at nearly constant pressure. All tape readings are circumferences rounded to the nearest centimeter.",
-    "room_k": 300, "porch_k": 219, "trial_cm": 80, "hoop_cm": 81, "door_cm": 95, "fills_cm": [80, 90, 100]
+    "_note": "A soft round balloon at nearly constant pressure. All tape readings are circumferences rounded to the nearest centimeter. 190 cm around is 60 cm across, the width of the hut door.",
+    "room_k": 300, "porch_k": 219, "trial_cm": 160, "hoop_cm": 162, "door_cm": 190, "fills_cm": [160, 180, 200]
   },
   "glow": {
     "age_years": 24.6, "new_lux": 640, "lit_lux": 180, "cap_lux": 20, "min_lux": 10,

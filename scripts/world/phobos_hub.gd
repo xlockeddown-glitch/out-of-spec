@@ -839,8 +839,6 @@ func _make_board() -> Clickable:
 		_board_job = DeimosEggQuest.new()
 	elif _moon() == Shuttle.PHOBOS:
 		_board_job = PhobosParcelsQuest.new()
-	if _board_job != null:
-		FarBenchProps.shelf(self, at, _board_job)
 	add_child(_part("BoardPanel", at + Vector3(0.0, 1.6, 0.0), Vector3(3.0, 1.8, 0.12), MoonLook.BOARD_WOOD))
 	var trim := MoonLook.add_board_detail(self, at)
 	if _moon() in [Shuttle.PHOBOS, Shuttle.DEIMOS]:
@@ -859,7 +857,10 @@ func _make_board() -> Clickable:
 	painted.width = 270.0
 	painted.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(painted)
-	add_child(_label(SIGN_BOARD, at + Vector3(0.0, 3.8, 0.0)))
+	var label := _label(SIGN_BOARD, at + Vector3(0.0, 3.8, 0.0))
+	add_child(label)
+	if _board_job != null:
+		FarBenchProps.shelf(self, at, _board_job, label)
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.5, 0.0), Vector3(3.2, 2.2, 0.8), Shuttle.text("hub_hint_board"), VERB_READ, _in_reach.bind("Board"))
 	click.name = "Board"
 	return click

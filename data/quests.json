@@ -2703,7 +2703,7 @@
         {"id": "photo", "text": "At the Polar Caps board, size the balloon for the hoop in the cold porch.",
           "check": "side_stage", "quest": "lowells_birthday_balloon", "is": ["photo"]}
       ],
-      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "Thanks for helping with the picture. Mom recognized the porch by the patch on the door."}
+      "rewards": {"credits": 0, "lab_xp": 100, "quest_points": 1, "phone": "Thanks for helping with the picture. Mom recognized the porch by the patch on the roof."}
     },
     {
       "id": "a_hands_width", "kind": "story", "giver": "nana", "title": "A Hand's Width Too Long", "scope": "farm",

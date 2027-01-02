@@ -76,7 +76,8 @@ func judge(_farm: Node, row: Dictionary, answer: float) -> Dictionary:
 
 
 func open_board(hub: Node, notices: Callable) -> void:
-	if not GameState.quest_state.has(id):
+	# The balloon is finished for good, so its board goes back to the notices. The moon tools stay in use.
+	if not GameState.quest_state.has(id) or (zone == PolarDepth.ZONE and SideCase.stage_of(GameState, id) == order.back()):
 		notices.call()
 		return
 	var job := self  # The page keeps this rule alive while it is open.

@@ -38,6 +38,7 @@ func _picture() -> void:
 		if elapsed > 0:
 			_bar(Vector2(93, 17 + drop), Vector2(116, 17 + drop), P.CORAL, 2)
 			_write(Vector2(153, maxf(47, 25 + drop)), SP811.integer(level_mm) + " mm", PaperTheme.RUST_INK)
+	_egg_cup(Vector2(165, 130))
 	var at := Vector2(253, 82)
 	_bar(at + Vector2(0, -50), at, P.WOOD_DARK, 7)
 	_bar(at + Vector2(-12, -52), at + Vector2(12, -52), P.GOLD, 10)
@@ -48,3 +49,17 @@ func _picture() -> void:
 		_bar(at + ray * 29, at + ray * 33, P.INK, 3)
 	_bar(at, at + Vector2.UP.rotated(TAU * maxf(0, d.home_minutes - elapsed) / 60.0) * 26, P.INK, 4)
 	_paper.draw_circle(at, 6, P.GOLD)
+
+
+func _egg_cup(foot: Vector2) -> void:
+	_bar(foot + Vector2(-12, -2), foot + Vector2(12, -2), P.TEAL, 6)
+	_bar(foot, foot + Vector2(0, -12), P.TEAL, 7)
+	_paper.draw_set_transform(foot + Vector2(0, -32), 0, Vector2(1, 1.3))
+	_paper.draw_circle(Vector2.ZERO, 15, P.WOOD_DARK, true, -1, true)
+	_paper.draw_circle(Vector2.ZERO, 13.5, P.SAND.lightened(0.25), true, -1, true)
+	_paper.draw_set_transform(Vector2.ZERO)
+	var cup := PackedVector2Array()
+	for i: int in 17:
+		cup.append(foot + Vector2(0, -27) + Vector2.from_angle(PI * i / 16) * Vector2(19, 17))
+	_paper.draw_colored_polygon(cup, P.TEAL)
+	_bar(cup[0], cup[16], P.TEAL_DARK, 4)

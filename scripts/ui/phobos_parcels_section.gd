@@ -44,16 +44,42 @@ func _picture() -> void:
 		return
 	var tint := P.CORAL
 	if row.stage in ["gold_test", "blue"]:
-		tint = PaperTheme.BLUE
+		tint = PaperTheme.BLUE.darkened(0.2)
 	elif row.stage == "gold":
 		tint = P.GOLD
 	elif row.stage in ["heavy", "blue_test"]:
 		tint = P.STEEL
-	_bar(Vector2(x - 14, 68), Vector2(x + 14, 68), tint, 48)
-	_bar(Vector2(x - 35, 68), Vector2(x + 35, 68), P.CREAM, 7)
-	_bar(Vector2(x, 44), Vector2(x, 91), P.CREAM, 7)
+	if tint == P.STEEL:
+		_weight(x, d.checks_kg[0 if row.stage == "heavy" else 1])
+	else:
+		_parcel(x, tint)
 	if row.stage in ["", "loose", "rattle"]:
 		_paper.draw_arc(Vector2(x, 86), 49, PI, TAU, 30, P.INK, 5, true)
-	else:
+	elif tint != P.STEEL:
 		_bar(Vector2(x, 44), Vector2(x, 97), P.INK, 7)
 		_bar(Vector2(x - 5, 70), Vector2(x + 5, 70), P.GOLD, 10)
+
+
+func _parcel(x: float, tint: Color) -> void:
+	_round(Rect2(x - 35, 47, 70, 45), tint, 9)
+	_paper.draw_rect(Rect2(x - 35, 65, 70, 7), P.CREAM)
+	_paper.draw_rect(Rect2(x - 4, 47, 8, 45), P.CREAM)
+	for side: int in [-1, 1]:
+		_paper.draw_set_transform(Vector2(x + side * 9, 42), side * -0.4, Vector2(1, 0.65))
+		_paper.draw_arc(Vector2.ZERO, 8, 0, TAU, 20, P.CREAM.darkened(0.15), 4, true)
+	_paper.draw_set_transform(Vector2.ZERO)
+
+
+func _weight(x: float, kg: float) -> void:
+	_paper.draw_arc(Vector2(x, 50), 9, 0, TAU, 24, P.STEEL.darkened(0.15), 6, true)
+	_round(Rect2(x - 30, 56, 60, 36), P.STEEL, 11)
+	_write(Vector2(x, 80), SP811.integer(roundi(kg)) + " kg", P.INK)
+	for side: int in [-1, 1]:
+		_bar(Vector2(x + side * 34, 84), Vector2(x + side * 34, 96), P.INK, 6)
+
+
+func _round(rect: Rect2, tint: Color, corner: int) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = tint
+	box.set_corner_radius_all(corner)
+	_paper.draw_style_box(box, rect)
