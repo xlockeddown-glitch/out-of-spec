@@ -4,13 +4,20 @@ extends Control
 
 ## The longest IPv4 address, "255.255.255.255".
 const ADDRESS_LENGTH: int = 15
-const FONT_TITLE: int = 75
+const FONT_TITLE: int = 84
+## On a phone the whole menu has to fit under the title.
+const FONT_TITLE_SMALL: int = 56
 const FONT_TEXT: int = 22
 const FONT_WHY: int = 18
-const BUTTON_SIZE := Vector2(420.0, 56.0)
-const NOTE_WIDTH: float = 720.0
-## Putty shell width around the title card [PLACEHOLDER].
-const SHELL_WIDTH: float = 780.0
+## On a phone a key is at least this wide: two fit in a row, also the longest beside a short one.
+const KEY_PHONE: float = 170.0
+const BUTTON_SIZE := Vector2(500.0, 56.0)
+const GAP: int = 12
+## The main key is a little higher and has larger words [PLACEHOLDER].
+const MAIN_HEIGHT: float = 72.0
+const FONT_MAIN: int = 28
+## Room between the paper and the edge of the window [PLACEHOLDER].
+const EDGE: int = 90
 ## After a lost connection the farm is asked this many times, this long apart
 ## [PLACEHOLDER]. Together the waits are longer than CoopSession.QUIET_MS, so the last
 ## try comes after the host has given the old link up.
@@ -39,9 +46,13 @@ const TOGETHER_NO_FARM: String = "The saved farm did not load, so start or open 
 var _save: Dictionary = {}
 var _starting: bool = false
 var _note: Label
+var _title: Label
+var _column: VBoxContainer
+var _inner: VBoxContainer
+var _scenery: TitleScenery
 ## Why the player was sent back here, kept in view while the way back is tried.
 var _ended: String = ""
-var _main_buttons: VBoxContainer
+var _main_buttons: HFlowContainer
 var _confirm_buttons: VBoxContainer
 var _join_buttons: VBoxContainer
 var _address: LineEdit
@@ -74,6 +85,7 @@ var ask: Callable = func(address: String) -> String: return CoopSession.join(add
 func _ready() -> void:
 	add_to_group(PhoneZoom.GROUP)
 	set_meta(PhoneZoom.NO_CLOSE, true)
+	set_meta(PhoneZoom.AT_RIGHT, true)
 	# No farm's scene is open here, so a friend's farm is left for good.
 	CoopSession.leave()
 	PickerUI.offer_next = false
@@ -87,6 +99,7 @@ func _ready() -> void:
 	CoopSession.refused.connect(_on_refused)
 	CoopSync.farm_ready.connect(_on_farm_ready)
 	TwoScreens.chosen.connect(_on_together_chosen)
+	get_viewport().size_changed.connect(_fit)
 	_check_save()
 	_way_back = CoopScenes.take_way_back()
 	_build()
@@ -105,6 +118,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_note.visible = _note.text != ""
 	if _main_buttons.visible:
 		_refresh_together()
 	if _wait_s <= 0.0:
@@ -118,41 +132,47 @@ func _process(delta: float) -> void:
 
 
 func _build() -> void:
-	theme = ScopeTheme.theme()
-	var background := ColorRect.new()
-	background.color = ScopeTheme.GLASS_DEEP
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	theme = PaperTheme.theme()
+	if _scenery == null:
+		_scenery = TitleScenery.new()
+		add_child(_scenery)
+	# On the right, so the three in the picture stand beside it. Its settings are wider and reach to the left.
+	var room := MarginContainer.new()
+	room.set_anchors_preset(Control.PRESET_FULL_RECT)
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: StringName in [&"margin_left", &"margin_right"]:
+		room.add_theme_constant_override(side, EDGE)
+	add_child(room)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = ScopeTheme.SHELL
-	panel.custom_minimum_size = Vector2(SHELL_WIDTH, 0.0)
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 18)
-	panel.add_child(column)
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_END
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	room.add_child(panel)
+	_column = VBoxContainer.new()
+	panel.add_child(_column)
 	var header := PanelContainer.new()
 	header.theme_type_variation = ScopeTheme.HEADER
-	var title := Label.new()
-	title.text = "OUT OF SPEC"
-	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", FONT_TITLE)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	header.add_child(title)
-	column.add_child(header)
+	_title = Label.new()
+	_title.text = "OUT OF SPEC"
+	_title.theme_type_variation = ScopeTheme.TITLE
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	header.add_child(_title)
+	_column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
-	column.add_child(glass)
-	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override(&"separation", 18)
+	_column.add_child(glass)
+	_inner = VBoxContainer.new()
+	var inner: VBoxContainer = _inner
 	glass.add_child(inner)
-	_note = ScopeTheme.label("", ScopeTheme.INK, FONT_TEXT)
-	_note.custom_minimum_size.x = NOTE_WIDTH
+	_note = ScopeTheme.label("", PaperTheme.INK, FONT_TEXT)
+	_note.custom_minimum_size.x = BUTTON_SIZE.x
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	inner.add_child(_note)
-	_main_buttons = _button_box(inner)
+	# One key to a row; on a phone two, so the whole menu shows at once.
+	_main_buttons = HFlowContainer.new()
+	_main_buttons.custom_minimum_size.x = BUTTON_SIZE.x
+	_main_buttons.add_theme_constant_override(&"h_separation", GAP)
+	inner.add_child(_main_buttons)
 	if _way_back != "":
 		_button(_main_buttons, BACK_BUTTON, _start_rejoin)
 	if _save.has("day"):
@@ -164,7 +184,7 @@ func _build() -> void:
 	_button(_main_buttons, TwoScreens.BUTTON, _show_together)
 	_together_button = _main_buttons.get_child(-1) as Button
 	FieldPanel.says_why(_together_button)
-	_together_why = ScopeTheme.label("", ScopeTheme.INK, FONT_WHY)
+	_together_why = ScopeTheme.label("", PaperTheme.MUTED, FONT_WHY)
 	_together_why.custom_minimum_size.x = BUTTON_SIZE.x
 	_together_why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_buttons.add_child(_together_why)
@@ -172,6 +192,11 @@ func _build() -> void:
 	_button(_main_buttons, SETTINGS_BUTTON, _show_settings)
 	_settings_button = _main_buttons.get_child(-1) as Button
 	_button(_main_buttons, "QUIT", get_tree().quit)
+	# Going on with the farm is what most players are here for. Without one it is a new farm.
+	var main := _main_buttons.get_child(0) as Button
+	main.theme_type_variation = ScopeTheme.MAIN_KEY
+	main.custom_minimum_size.y = MAIN_HEIGHT
+	main.add_theme_font_size_override(&"font_size", FONT_MAIN)
 	_confirm_buttons = _button_box(inner)
 	_button(_confirm_buttons, "START A NEW FARM", _start_new)
 	_button(_confirm_buttons, "BACK", _show_main)
@@ -197,12 +222,39 @@ func _build() -> void:
 	_rejoin_buttons = _button_box(inner)
 	_button(_rejoin_buttons, STOP_BUTTON, _on_stop_rejoin)
 	_settings_box = _button_box(inner)
+	# Every page here fits a phone whole. Only the long settings move up and down.
+	_settings_box.visibility_changed.connect(_fit)
 	_settings = SettingsRows.new()
-	_settings_box.add_child(_settings)
+	_settings.paper()
+	# Each column draws its card a little outside itself.
+	var around := MarginContainer.new()
+	for side: StringName in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
+		around.add_theme_constant_override(side, SettingsRows.CARD_EDGE)
+	around.add_child(_settings)
+	_settings_box.add_child(around)
 	_button(_settings_box, "BACK", _on_settings_back)
 	var back := _settings_box.get_child(1) as Button
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_settings.lead_down_to(back)
+	_fit()
+
+
+## A phone is low and wide: smaller gaps, a smaller title, and two keys to a row under the main one.
+func _fit() -> void:
+	var small: bool = PhoneZoom.is_small()
+	if not _settings_box.visible:
+		set_meta(PhoneZoom.WHOLE, true)
+	else:
+		remove_meta(PhoneZoom.WHOLE)
+	_title.add_theme_font_size_override(&"font_size", FONT_TITLE_SMALL if small else FONT_TITLE)
+	for box: VBoxContainer in [_column, _inner]:
+		box.add_theme_constant_override(&"separation", 8 if small else 18)
+	_main_buttons.add_theme_constant_override(&"v_separation", 6 if small else GAP)
+	for i: int in range(1, _main_buttons.get_child_count()):
+		if _main_buttons.get_child(i) is Button:
+			(_main_buttons.get_child(i) as Button).custom_minimum_size.x = KEY_PHONE if small else BUTTON_SIZE.x
+			(_main_buttons.get_child(i) as Button).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			(_main_buttons.get_child(i) as Button).add_theme_font_size_override(&"font_size", FONT_WHY if small else FONT_TEXT)
 
 
 func _button_box(parent: Node) -> VBoxContainer:
@@ -516,6 +568,7 @@ func _on_farm_ready() -> void:
 	# Not on the way back in: they have been here, and are in the middle of something.
 	PickerUI.offer_next = _tries == 0 and PickerUI.should_offer_for_guest()
 	PickerUI.tell_next = true
+	FirstLook.on = true
 
 
 func _open(problem: String) -> void:
@@ -527,12 +580,15 @@ func _open(problem: String) -> void:
 		return
 	_starting = true
 	PickerUI.tell_next = true
+	FirstLook.on = true
 	GameClock.paused = false
 	SceneSwitcher.go_to(SaveGame.open_scene)
 
 
 func _rebuild() -> void:
 	for child: Node in get_children():
+		if child == _scenery:
+			continue
 		remove_child(child)
 		child.queue_free()
 	_check_save()

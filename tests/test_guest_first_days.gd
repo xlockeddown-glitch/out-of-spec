@@ -287,6 +287,8 @@ func test_both_sheets_fit_a_guest_with_large_text() -> String:
 				var guide := ControlsGuideUI.new()
 				layer.add_child(guide)
 				var sheet: QuickStart = QuickStart.open_from(guide, true) if first_days else GuestWelcome.welcome(guide)
+				if first_days:
+					sheet._show_all()
 				await Guide.new()._frames(4)
 				var room := Vector2(GameSettings.drawn_size()) / 1.25
 				var paper := sheet._close.get_parent().get_parent() as PanelContainer

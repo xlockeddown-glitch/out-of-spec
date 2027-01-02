@@ -259,6 +259,8 @@ func _sheet(layer: CanvasLayer) -> String:
 	var sheet := layer.get_child(-1) as QuickStart
 	if not QuickStart.seen() or sheet == null or not sheet._close.has_focus():
 		return "No first sheet on foot."
+	sheet._show_all()
+	await world._frames(2)
 	var menu: String = ActionsMenuUI.CHORD_TEXT if Controls.shown_pad() else Controls.prompt(&"open_actions")
 	if sheet._lines.size() != 7 or sheet._lines[6].text != "Not sure what to do next? Open the menu with %s and choose WHAT NOW?" % menu \
 			or Text.new()._outside(sheet) != "":
