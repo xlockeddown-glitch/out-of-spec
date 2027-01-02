@@ -61,12 +61,12 @@ func _picture() -> void:
 	if stage != "ten":
 		_named(0, "pudding", P.CORAL)
 		_named(SunshineQuest.far(), "table", P.TEAL_DARK)
-		_named(float(SunshineQuest.tune("mirror/cabbages")) + 15, "cabbages", Color("#5c7a3a"))
+		_named(float(SunshineQuest.tune("mirror/cabbages")) + 15, "cabbages", NearlyArt.MOSS.darkened(0.3))
 	# The glass stands halfway between the light that comes in and the light that goes out.
 	var normal: Vector2 = _way((WINDOW + START) / 2 - turn)
 	var along := Vector2(-normal.y, normal.x)
 	_bar(AT - along * 26 - normal * 4, AT + along * 26 - normal * 4, P.WOOD_DARK, 8)
-	_bar(AT - along * 24, AT + along * 24, Color("#9fd4e6"), 5)
+	_bar(AT - along * 24, AT + along * 24, NearlyArt.SKY, 5)
 
 
 func _named(light: float, key: String, color: Color) -> void:

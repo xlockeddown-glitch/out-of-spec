@@ -175,7 +175,7 @@ func door_leaf(wide: float, high: float, tint: Color, at: Vector3) -> void:
 
 ## A whole cottage on `at`. `turn` is where its door looks, in degrees from +Z.
 func cottage(at: Vector3, wide: float, high: float, plaster: Color, trim: Color, tiles: Color, other: Color, turn: float, seed_of: int, door: bool = true) -> void:
-	_pot([Vector2(wide * 1.07, -0.1), Vector2(wide * 1.07, 0.18), Vector2(wide * 1.02, 0.32)], [Color("#9a6a5d")], at, seed_of, 0.01)
+	_pot([Vector2(wide * 1.07, -0.1), Vector2(wide * 1.07, 0.18), Vector2(wide * 1.02, 0.32)], [Color("#9a6b5e")], at, seed_of, 0.01)
 	for i: int in 18:
 		var way: float = TAU * i / 18.0
 		if door and Vector2(cos(way), sin(way)).dot(Vector2(sin(deg_to_rad(turn)), cos(deg_to_rad(turn)))) > 0.94:

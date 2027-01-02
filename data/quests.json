@@ -3409,7 +3409,7 @@
     {
       "id": "sunshine_for_lunch", "kind": "story", "giver": "mabs", "title": "Sunshine for Lunch", "scope": "farm", "side": true, "queue": false,
       "gates": {"lab_level": 24}, "offer": {"when": "zone_visited", "zone": "valles_marineris"},
-      "offer_line": "I'm Mabs, from the village of Nearly in the canyon wall. Could you help us get some sun on our lunch table? We're behind the round door in the canyon crawlspace.",
+      "offer_line": "I'm Mabs from Nearly, the village behind the round door in the canyon crawlspace. Could you help us get some sun on our lunch table?",
       "steps": [
         {"id": "ten", "text": "Go through the round door in the canyon crawlspace and ask Mabs about the sun.", "check": "side_stage", "quest": "sunshine_for_lunch", "is": ["ten", "turn", "why", "where", "lit"]},
         {"id": "turn", "text": "Turn the mirror in Nearly 10 degrees and see how far the sun moves.", "check": "side_stage", "quest": "sunshine_for_lunch", "is": ["turn", "why", "where", "lit"]},
