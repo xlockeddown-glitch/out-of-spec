@@ -52,7 +52,8 @@ func _ready() -> void:
 	_title = ScopeTheme.label("Checking the rock..." if _cancel == &"mine_cancel" else "Looking closer...", ScopeTheme.CARD_INK, 24)
 	_title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(_title)
-	PaperTheme.head(_title, &"lens", PaperTheme.GREEN)
+	PaperTheme.head(_title, &"lens", PaperTheme.GREEN,
+		PaperTheme.LOW_HEAD_STICKER if get_viewport_rect().size.y < 480 else PaperTheme.HEAD_STICKER)
 	var back: Button = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 20)
 	var ring: StyleBoxFlat = PaperTheme.ring()
 	ring.shadow_size = 0

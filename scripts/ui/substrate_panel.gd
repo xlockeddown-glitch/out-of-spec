@@ -137,8 +137,8 @@ func _refresh_status() -> void:
 func _refresh() -> void:
 	if not visible:
 		return
-	# A partner's purchase also lands here: keep the player on the bed they had picked.
-	var focus_close: bool = _close.has_focus()
+	# A partner's purchase also lands here: keep the player on the bed or the key they had picked.
+	var on_key: bool = _close.has_focus() or _decorate.has_focus()
 	var focused: String = ""
 	for child: Node in _rows.get_children():
 		if child == _status:
@@ -168,7 +168,8 @@ func _refresh() -> void:
 		_rows.add_child(button)
 		if target == null or row.id == focused:
 			target = button
-	(_close if target == null or focus_close else target).grab_focus()
+	if not on_key:
+		(_close if target == null else target).grab_focus()
 
 
 func _lay(id: String) -> void:
