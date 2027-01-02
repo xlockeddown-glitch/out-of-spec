@@ -33,6 +33,22 @@ func _frames(count: int = 4) -> void:
 		await _tree().process_frame
 
 
+## One frame can spend the whole fit budget while a font arrives. The next frame is quiet.
+## Waits until the shop is at least 120 px tall and a frame stays under that budget.
+func _until_brams_shop_settles(hud: FieldPhoneHUD) -> String:
+	var seen: int = hud._fit_runs
+	var deadline: SceneTreeTimer = _tree().create_timer(2.0)
+	while deadline.time_left > 0.0:
+		await _tree().process_frame
+		if hud._fit_runs > seen and hud._bram_scroll.size.y >= 120.0 \
+				and hud._bram_scroll.get_combined_minimum_size().y > 1.0 \
+				and hud._fits_this_frame < FieldPhoneHUD.MAX_FITS_A_FRAME:
+			return ""
+	if hud._bram_scroll.size.y < 120.0 or hud._bram_scroll.get_combined_minimum_size().y <= 1.0:
+		return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_scroll.get_combined_minimum_size().y]
+	return "The phone never settles."
+
+
 ## Containers sort deferred. A hidden phone can have a minimum size and no laid-out rectangle.
 func _wait_for_layout(control: Control) -> bool:
 	var deadline: SceneTreeTimer = _tree().create_timer(1.0)
@@ -408,11 +424,9 @@ func _check_brams_shop(holder: Node) -> String:
 	hud.show_wheel_service("WHEEL NUTS OK: 0 m OF 1500 m", false)
 	if not hud._bay_page.visible or not hud._bram_scroll.is_visible_in_tree() or hud._drift_card.is_visible_in_tree():
 		return "Opening Bram's bay must show the shop and hide the steering drift."
-	if not await _wait_for_layout(hud._bram_scroll) or hud._bram_scroll.size.y < 120.0:
-		return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_panel.get_combined_minimum_size().y]
-	await _frames(6)
-	if hud._fits_this_frame >= FieldPhoneHUD.MAX_FITS_A_FRAME:
-		return "The phone never settles."
+	var shop: String = await _until_brams_shop_settles(hud)
+	if shop != "":
+		return shop
 	hud.hide_bram()
 	if not await _wait_for_layout(hud._drift_card):
 		return "Out of his bay the steering drift did not lay out."

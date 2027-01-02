@@ -539,8 +539,7 @@ func test_price_focus_paid_hint_and_largest_text() -> String:
 		holder.add_child(hud)
 		hud.show_bram("", 0, 0, true)
 		hud.show_wheel_service(GameState.wheel_service_text(), false)
-		await size._frames()
-		if hud._fits_this_frame >= FieldPhoneHUD.MAX_FITS_A_FRAME or hud._bram_scroll.size.y < 120.0:
+		if await size._until_brams_shop_settles(hud) != "":
 			return "Bram's shop did not settle."
 		var button: Button = hud._wheels_button
 		if button.text.count("Once-in-a-Sol") != 1 or button.size.y < button.get_combined_minimum_size().y or button.size.x > hud.size.x:
