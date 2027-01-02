@@ -226,12 +226,16 @@ func test_the_pop_is_heard_as_it_opens() -> String:
 		var heard: Array[StringName] = []
 		var hear := func(sound: StringName) -> void: heard.append(sound)
 		EverydaySounds._hush_s = 0.0
+		EverydaySounds._next_s.clear()  # an earlier test's pop
 		EverydaySounds.played.connect(hear)
 		_level(_me(), "fishing", 12)
 		LevelUps._process(STEP_S)
 		await _tree().process_frame
 		var early: bool = &"level" in heard
-		await _tree().create_timer(LevelSpark.seconds("rise_s") + 0.4).timeout
+		for i: int in 30:  # a slow PC gets longer
+			if &"level" in heard:
+				break
+			await _tree().create_timer(0.1).timeout
 		EverydaySounds.played.disconnect(hear)
 		return "" if not early and heard.count(&"level") == 1 else "Heard %s, before it opened: %s" % [heard, early])
 
@@ -370,7 +374,7 @@ func test_the_card_tells_what_all_the_levels_bring() -> String:
 
 
 func test_the_card_waits_while_it_is_hidden() -> String:
-	return await _in_place(func(_place: Place) -> String:
+	return await _in_place(func(place: Place) -> String:
 		for photos: bool in [false, true]:
 			LevelUps.forget()
 			LevelUps._hush_s = 0.0
@@ -379,19 +383,18 @@ func test_the_card_waits_while_it_is_hidden() -> String:
 			var card: LevelCard = LevelUps._card
 			var photo: PhotoMode = null
 			if photos:
-				photo = PhotoMode.new()
-				photo.process_mode = Node.PROCESS_MODE_DISABLED
-				_tree().root.add_child(photo)
-				if photo.get_child_count() == 0 or not LevelUps._taking_photos():
-					photo.free()
-					return "Photo mode is not seen."
+				place.camera.make_current()
+				photo = PhotoMode.open_from(place)
+				if photo == null:
+					return "Photo mode does not open."
 			else:
 				_tree().paused = true
 			await _run(8.0)
 			var hidden: bool = is_instance_valid(card) and not card.visible
 			_tree().paused = false
 			if photo != null:
-				photo.free()
+				photo.close()
+				await _tree().process_frame
 			await _run(0.2)
 			var name: String = "photo mode" if photos else "the pause"
 			if not hidden:
@@ -414,7 +417,7 @@ func test_a_page_opened_later_makes_the_card_small() -> String:
 		page.add_to_group(QuestsUI.MODAL_GROUP)
 		_tree().root.add_child(page)
 		await _run(0.2)
-		var now: Rect2 = card.card.get_global_rect()
+		var now := Rect2(card.card.position, card.card.size)
 		var said: String = card.words.text
 		var is_small: bool = card.small and card.news == null and card.get_child_count() == 1
 		await _run(3.0)

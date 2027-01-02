@@ -110,6 +110,7 @@ func _picture(skill: String, px: int) -> Control:
 		part.transform = LevelSparkMoves.part(LevelSpark.record(skill)["move"], 0.97)
 	var frame := SubViewportContainer.new()
 	frame.stretch = true
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER  # a taller card must not cut its sides off
 	frame.custom_minimum_size = Vector2.ONE * px
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(view)
