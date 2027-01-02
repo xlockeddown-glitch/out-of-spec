@@ -848,10 +848,13 @@ func test_the_keys_fit_a_phone() -> String:
 				hud.press()
 				_run(boat, 3.5)
 				await world._frames(2)
+				# The camera glides after the boat in real time, and a few quick frames don't get it there.
+				var camera := boat.get_viewport().get_camera_3d() as IsoCamera
+				camera.global_position = camera._desired_position()
 				var plate: Rect2 = (hud.get_child(0) as Control).get_global_rect()
 				if not root.get_visible_rect().encloses(plate):
 					why = "%s takes %s at %s." % [case[0], plate, size]
-				if plate.has_point(boat.get_viewport().get_camera_3d().unproject_position(boat._hull.global_position)):
+				if plate.has_point(camera.unproject_position(boat._hull.global_position)):
 					why = "The plate hides the boat in %s at %s." % [case[0], size]
 				for key: Node in hud.find_children("*", "Button", true, false):
 					if size.y == 390 and (key as Button).visible and (key as Button).size.y * root.get_stretch_transform().get_scale().y < 47.9:
