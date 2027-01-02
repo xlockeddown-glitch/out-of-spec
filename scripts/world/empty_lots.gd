@@ -194,6 +194,17 @@ static func _pickets() -> StreetKit.Bag:
 static func _seat(at: Vector2, turn: float, half: float) -> Transform3D:
 	return Transform3D(ClaimPatch.lean(at, half) * Basis(Vector3.UP, turn), ClaimPatch.ground(at))
 
+static func _open_sign() -> StreetKit.Bag:
+	var board := StreetKit.sign_board("", "")
+	var face := StreetKit.FACE_M * StreetKit.SIGN_SCALE
+	var height := StreetKit.number("words_m", 0.5)
+	var gap := StreetKit.number("board_words_m", 0.4)
+	var lines: Array[String] = ["This lot", "is open."]
+	for i: int in lines.size():
+		var at := face + Vector3.UP * gap * (0.5 - i)
+		board.put(StreetKit.words(lines[i], height, 1.4 * StreetKit.SIGN_SCALE), Transform3D(Basis.IDENTITY, at))
+	return board
+
 # One surface for the whole garden. The short returns leave both approaches to the mailbox open.
 static func _garden(id: String, fence: StreetKit.Bag, board: StreetKit.Bag) -> ArrayMesh:
 	var bed := StreetKit.Bag.new()
@@ -213,7 +224,8 @@ static func _garden(id: String, fence: StreetKit.Bag, board: StreetKit.Bag) -> A
 	var corner := center - Vector2.ONE * edge
 	bed.put(StreetKit.model(&"planter"), _seat(corner + Vector2(1.1, 0.85), 0, 0.6))
 	bed.put(StreetKit.model(&"pots"), _seat(corner + Vector2(0.8, 2.0), PI / 2, 0.6))
-	bed.put(board, _seat(center + Vector2(1.5 - edge, edge - 1.5), PI / 4, 0.8))
+	# Front left as seen by the farm camera, clear of the letters and their prompt.
+	bed.put(board, _seat(center + Vector2(1.0 - edge, edge - 1.0), PI / 4, 0.8))
 	return bed.mesh()
 
 static func _mailbox(kit: RoundKit) -> void:
@@ -231,12 +243,7 @@ func _ready() -> void:
 	# Natural heights and lot positions are fixed across farms. Only visibility changes.
 	if _garden_meshes.is_empty():
 		var fence := _pickets()
-		var board := StreetKit.sign_board("", "")
-		var face := StreetKit.FACE_M * StreetKit.SIGN_SCALE
-		var height := StreetKit.number("board_words_m", 0.4)
-		for line: String in ["This lot", "is open."]:
-			var at := face + Vector3.UP * height * (0.5 if line == "This lot" else -0.5)
-			board.put(StreetKit.words(line, height, 1.4 * StreetKit.SIGN_SCALE), Transform3D(Basis.IDENTITY, at))
+		var board := _open_sign()
 		for id: String in ROWS:
 			_garden_meshes[id] = _garden(id, fence, board)
 	for id: String in ROWS:
@@ -256,6 +263,7 @@ func _ready() -> void:
 	GameState.stone_changed.connect(refresh)
 	GameState.soil_tilled.connect(refresh.unbind(1))
 	GameState.crops_changed.connect(refresh)
+	GameState.second_changed.connect(refresh)
 	GameClock.day_started.connect(refresh.unbind(1))
 	refresh()
 
@@ -275,16 +283,18 @@ func _process(delta: float) -> void:
 	for id: String in _gardens:
 		_gardens[id].visible = parked(GameState, id) == ""
 
-static func _garden_clear(id: String) -> bool:
+static func _garden_clear(id: String, kept: Array[Vector2i]) -> bool:
 	if obstruction(GameState, id) != "": return false
 	for cell: Vector2i in StreetKit.cells(ground(id).grow(-0.01)):
 		var soil := Vector3i(cell.x, 0, cell.y)
-		if GameState.tilled_cells.has(soil) or GameState.plantings.has(soil): return false
+		if cell in kept or GameState.tilled_cells.has(soil) or GameState.plantings.has(soil): return false
 	return true
 
 func refresh() -> void:
 	pending.clear()
 	_gardens.clear()
+	var kept := PingCase.pod_cells(PingCase.of(GameState.second_state))
+	kept.append_array(NanaCase.kept_cells(NanaCase.of(GameState.second_state)))
 	for id: String in ROWS:
 		var row: Dictionary = GameState.side_state[id]
 		var site: Node3D = get_node(id)
@@ -293,10 +303,9 @@ func refresh() -> void:
 			home.free()
 		site.get_node("Mailbox").visible = not site.has_node("Home")
 		var garden := site.get_node("Garden") as MeshInstance3D
-		garden.visible = false
-		if row.stage == "" and _garden_clear(id):
+		if row.stage == "" and _garden_clear(id, kept):
 			_gardens[id] = garden
-			garden.visible = parked(GameState, id) == ""
+		garden.visible = _gardens.has(id) and parked(GameState, id) == ""
 		var parcel: Node3D = site.get_node_or_null("Parcel")
 		if parcel: parcel.visible = row.stage == "level"
 		if id == "south_lot": _cross(site, row)
@@ -471,7 +480,9 @@ func open(spot: Dictionary) -> void:
 func _describe(row: Dictionary, id: String, away: bool) -> Dictionary:
 	var rule := SideCase.rules(id) as SideCase.LotQuest
 	var page := rule.card(row, away)
-	if row.stage == "home" and pending.has(id):
+	if row.stage == "waiting" and GameClock.get_day_index() > row.wait_until:
+		page.lines.assign(["Step off the lot so the builders can start."])
+	elif row.stage == "home" and pending.has(id):
 		page.notice = crowded(id)
 	elif row.stage == "home" and id == "far_south_lot":
 		var lines: Array = ROWS[id].people[row.pick].lines

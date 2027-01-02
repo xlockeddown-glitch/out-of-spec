@@ -247,7 +247,7 @@ func test_ditch_and_planks_on_the_lot() -> String:
 		if planks == 0:
 			for plank: Node3D in ditch.get_children(): planks += int(plank.visible)
 			var box := ditch.transform * (ditch as MeshInstance3D).get_aabb()
-			if not Lots.ground("south_lot").encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)): why = "The ditch sticks out of the string."
+			if not Lots.ground("south_lot").encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)): why = "The ditch extends past the lot."
 		if planks != look[2]: why = "At %s the lot shows %d planks." % [look, planks]
 	lots.free()
 	GameState.side_state = held
@@ -410,6 +410,7 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	GameClock.elapsed_days += 1
 	GameState.structures[cell] = {"kind": "fence", "rot": 0}
 	lots.refresh()
+	if "string" in lots._describe(row, id, false).lines[0]: return "The builders still refer to the string."
 	if site.has_node("Home") or not GameState.structures.has(cell) or lots.pending.has(id) \
 			or "Pick it up" not in lots._describe(row, id, false).notice: return "Moved an old fence."
 	if GameState.remove_structure(where) != "": return "Cannot clear a fence."
@@ -631,12 +632,19 @@ func test_garden_gives_way_to_player_work() -> String:
 			why = "The empty lot blocks the way at " + id
 		var cell := Terrain.cell_at(Lots.ground(id).position)
 		var soil := Vector3i(cell.x, 0, cell.y)
-		for edit: Array in [[GameState.structures, cell, {"kind": "fence", "rot": 0}],
+		# A long wall can reach the lot from the next cell.
+		var width := Structures.footprint_size("wind_wall_long", 0).x
+		var origin := cell - Vector2i(width - 1, 0)
+		for edit: Array in [[GameState.structures, origin, {"kind": "wind_wall_long", "rot": 0}],
 				[GameState.dug, cell, 1], [GameState.stone_pieces, cell, StonePieces.PAD],
 				[GameState.tilled_cells, soil, true], [GameState.plantings, soil, {"crop_id": "carrot"}]]:
 			var work: Dictionary = edit[0]
+			if work.has(edit[1]):
+				why = "Expected clear ground beside " + id
+				break
 			work[edit[1]] = edit[2]
 			lots.refresh()
+			lots._process(RoadLamps.POLL_S)
 			if garden.visible or not site.get_node("Mailbox").visible or work.get(edit[1]) != edit[2]:
 				why = "The garden covered player work or the mailbox disappeared at " + id
 			work.erase(edit[1])
@@ -671,9 +679,9 @@ func _returns(world: RefCounted, farm: Node) -> String:
 	await _reload(world, lots, id)
 	if not site.has_node("Home/TealTall") or garden.visible: return "The saved house lost its style or kept the garden."
 	await world._park(farm, center + Vector2(0, 5.2))
-	if Lots.parked(GameState, id, Lots.ground(id).grow(1.5)) == "": return "The rover is not by the string."
+	if Lots.parked(GameState, id, Lots.ground(id).grow(1.5)) == "": return "The rover is not by the lot."
 	await _reload(world, lots, id)
-	if not site.has_node("Home"): return "A rover beside the string held the house back."
+	if not site.has_node("Home"): return "A rover beside the lot held the house back."
 	await world._park(farm, center + Vector2(40, 40))
 	await world._stand(center + Vector2(3.5, 3.0))
 	await _reload(world, lots, id)
@@ -704,7 +712,7 @@ func _returns(world: RefCounted, farm: Node) -> String:
 	await _settle(world, lots)
 	if not site.has_node("Home") or lots._describe(row, id, false).get("notice", "") != "":
 		return "The house did not come once the room was free."
-	# The first move-in also waits for an animal inside the string.
+	# The first move-in also waits for an animal on the lot.
 	await world._stand(center + Vector2(40, 40))
 	var pet := Node3D.new()
 	farm.add_child(pet)
@@ -769,14 +777,14 @@ func test_stone_and_wide_shed_block_the_lot() -> String:
 	var why := ""
 	if Lots.obstruction(farm, id) != "": why = "Empty lot is blocked."
 	farm.stone_pieces[cell + Vector2i(1, 1)] = true
-	if "stone" not in Lots.obstruction(farm, id): why = "A stone inside the string was ignored."
+	if "stone" not in Lots.obstruction(farm, id): why = "A stone on the lot was ignored."
 	farm.stone_pieces.clear()
 	var wide := ""
 	for kind: String in Structures.kinds():
 		if wide == "" or Structures.footprint_size(kind, 0).x > Structures.footprint_size(wide, 0).x: wide = kind
 	var size := Structures.footprint_size(wide, 0)
 	farm.structures[cell - Vector2i(size.x - 1, 0)] = {"kind": wide, "rot": 0}
-	if "Pick it up" not in Lots.obstruction(farm, id): why = "A shed rooted outside the string was ignored."
+	if "Pick it up" not in Lots.obstruction(farm, id): why = "A shed rooted outside the lot was ignored."
 	farm.free()
 	return why
 
