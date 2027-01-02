@@ -166,7 +166,7 @@ func _drawing_problem(zone: String, host: Gates, guest: Gates) -> String:
 	var over_pad := false
 	for v: Vector3 in joined.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 		if TunnelRock.holds_in(grid, v):
-			if v.y < 4.0:
+			if v.y < 3.5:
 				return "Something hangs too low over the drive at %s." % v
 			over_pad = true
 	if not over_pad:

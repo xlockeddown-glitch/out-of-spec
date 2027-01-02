@@ -26,14 +26,14 @@ func _init(zone: String, world_seed: int) -> void:
 	for row: Array in table.shared + track.verge:
 		var kind := StringName(row[0])
 		if not models.has(kind):
-			var foot: Array = table.foot_m[row[0]]
-			models[kind] = _model(kind, post, track, Vector3(foot[0], table.foot_depth_scale, foot[1]))
+			var foot: Array = table.foot_m.get(row[0], [0, 0])
+			models[kind] = _model(kind, post, track, table.sign, Vector3(foot[0], table.foot_depth_scale, foot[1]))
 			var reach := 0.0
 			for v: Vector3 in models[kind].verts:
 				reach = maxf(reach, Vector2(v.x, v.z).length())
 			radii[kind] = reach
 		var size := float(row[4])
-		var at := Vector3(row[1], table.height_m, row[2])
+		var at := Vector3(row[1], row[5], row[2])
 		var radius: float = radii[kind] * size
 		# Another half cell beyond the floor edge leaves a full cell on
 		# either side of even the outermost trail centerline.
@@ -83,15 +83,16 @@ static func _on_rock(grid: PackedStringArray, at: Vector3, radius: float) -> boo
 	return true
 
 
-static func _model(kind: StringName, post: StringName, track: Dictionary, foot: Vector3) -> StreetKit.Bag:
+static func _model(kind: StringName, post: StringName, track: Dictionary, board: Dictionary, foot: Vector3) -> StreetKit.Bag:
 	var bag := StreetKit.Bag.new()
-	bag.put(StreetKit.model(track.foot), Transform3D(Basis.from_scale(foot), Vector3.ZERO))
-	# Bag.put rotates normals. The long, narrow bases also need inverse scaling.
-	for i: int in bag.norms.size():
-		bag.norms[i] = (bag.norms[i] / foot).normalized()
+	if foot.x > 0.0:
+		bag.put(StreetKit.model(track.foot), Transform3D(Basis.from_scale(foot), Vector3.ZERO))
+		# Bag.put rotates normals. The long, narrow bases also need inverse scaling.
+		for i: int in bag.norms.size():
+			bag.norms[i] = (bag.norms[i] / foot).normalized()
 	var trim := Transform3D.IDENTITY
 	if kind == StreetKit.SIGN:
-		bag.put(StreetKit.sign_board(track.picture, ""), Transform3D.IDENTITY)
+		bag.put(StreetKit.sign_board(board.picture, board.words), Transform3D.IDENTITY)
 		trim.basis = Basis.from_scale(Vector3.ONE * StreetKit.SIGN_SCALE)
 	else:
 		bag.put(StreetKit.model(post if kind == &"post" else kind), Transform3D.IDENTITY)
