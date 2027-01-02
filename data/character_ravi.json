@@ -55,7 +55,7 @@
     },
     {
       "on": "choice",
-      "is": "ask_maps",
+      "is": "ask_about_maps",
       "mood": "steady",
       "strength": 0,
       "friendship": 2,

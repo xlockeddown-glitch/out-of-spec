@@ -55,7 +55,7 @@
     },
     {
       "on": "choice",
-      "is": "ask_radio",
+      "is": "ask_about_radio",
       "mood": "steady",
       "strength": 0,
       "friendship": 2,

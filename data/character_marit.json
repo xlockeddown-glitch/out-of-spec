@@ -55,7 +55,7 @@
     },
     {
       "on": "choice",
-      "is": "ask_ferry",
+      "is": "ask_about_ferry",
       "mood": "steady",
       "strength": 0,
       "friendship": 2,

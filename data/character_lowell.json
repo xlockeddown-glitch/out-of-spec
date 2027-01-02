@@ -55,7 +55,7 @@
     },
     {
       "on": "choice",
-      "is": "ask_mother",
+      "is": "ask_about_mother",
       "mood": "steady",
       "strength": 0,
       "friendship": 2,
