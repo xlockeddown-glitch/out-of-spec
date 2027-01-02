@@ -29,6 +29,7 @@ const STICKERS: Dictionary[String, Array] = {
 	"catch_the_stick": [&"clock", 5],
 	"sunshine_for_lunch": [&"lamp", 4], "tea_trolley_falls_over": [&"cup", 0], "dancing_teacups": [&"cup", 2],
 	"who_was_here_last_night": [&"wheel", 5],
+	"the_lamp_that_sank": [&"lamp", 2], "a_nap_at_noon": [&"moon", 4], "how_much_moon_to_paint": [&"paper", 3],
 }
 ## The keys of a card that are not its main one, in turn.
 const KEY_FACES: Array[Color] = [PaperTheme.BLUE, PaperTheme.PEACH, PaperTheme.LILAC, PaperTheme.MINT, PaperTheme.HONEY]
@@ -252,7 +253,7 @@ func _ready() -> void:
 	_shell.body.add_child(_scroll)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
-	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, MailDropQuest.ID, RulerQuest.ID, BirdWallQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, WeighGoatQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest)
+	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, MailDropQuest.ID, RulerQuest.ID, BirdWallQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, WeighGoatQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest) or LakeJobs.SECTIONS.has(quest)
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
 	if quest == TankQuest.ID:
@@ -267,8 +268,9 @@ func _ready() -> void:
 		column.add_child(preload("res://scripts/ui/blanket_section.gd").new())
 	elif quest == RiverSpeedQuest.ID:
 		column.add_child(preload("res://scripts/ui/river_section.gd").new())
-	if TryoutCorner.PICTURES.has(quest):
-		_drawn = load(TryoutCorner.PICTURES[quest]).new()
+	var section_path: String = TryoutCorner.PICTURES.get(quest, LakeJobs.SECTIONS.get(quest, ""))
+	if section_path != "":
+		_drawn = load(section_path).new()
 		if &"page" in _drawn:
 			_drawn.page = self
 		column.add_child(_drawn)
@@ -337,7 +339,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest) else WIDE_ROOM):
+		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest) or LakeJobs.SECTIONS.has(quest) else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))

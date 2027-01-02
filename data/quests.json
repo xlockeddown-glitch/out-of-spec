@@ -2450,6 +2450,19 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 100, "phone": "We have seats for the next one. We go together or not at all." }
     },
     {
+      "id": "how_much_moon_to_paint", "kind": "story", "giver": "imogen", "title": "How Much Moon to Paint", "scope": "farm",
+      "side": true, "queue": false,
+      "gates": { "lab_level": 45, "quest_done": ["the_wrong_side_of_the_moon"] },
+      "offer": { "when": "always" },
+      "offer_line": "I'm painting an eclipse at the Umbra Society camp. Can you help me work out how much paint to mix?",
+      "steps": [
+        {"id": "cut", "text": "Meet Imogen south of the desk at the Umbra Society camp.", "check": "side_stage", "quest": "how_much_moon_to_paint", "is": ["cut", "weigh", "done"]},
+        {"id": "weigh", "text": "Trace and cut the crescent and cut a square from card with Imogen.", "check": "side_stage", "quest": "how_much_moon_to_paint", "is": ["weigh", "done"]},
+        {"id": "done", "text": "Use the weights of both shapes to choose the paint for Imogen's crescent.", "check": "side_stage", "quest": "how_much_moon_to_paint", "is": ["done"]}
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "Thank you for helping with the crescent. The sheet is up at the camp." }
+    },
+    {
       "id": "dark", "kind": "story", "giver": "hester", "title": "Dark", "scope": "farm",
       "gates": { "lab_level": 42, "quest_done": ["the_wrong_side_of_the_moon"] },
       "offer": { "when": "always" },
@@ -2463,6 +2476,22 @@
           "check": "state_is", "state": "umbra_stage", "is": ["dark"] }
       ],
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 110 }
+    },
+    {
+      "id": "a_nap_at_noon", "kind": "story", "giver": "hester", "title": "A Nap at Noon", "scope": "farm",
+      "side": true, "queue": false,
+      "gates": { "lab_level": 43, "quest_done": ["dark"] },
+      "offer": { "when": "always" },
+      "offer_line": "Can you help me make the tent dark enough for a nap?",
+      "steps": [
+        {"id": "hang", "text": "Ask Hester about the nap at the Umbra Society camp.", "check": "side_stage", "quest": "a_nap_at_noon", "is": ["hang", "predict", "count", "test", "leak", "done"]},
+        {"id": "predict", "text": "Hang the first three blankets for Hester and read the light meter.", "check": "side_stage", "quest": "a_nap_at_noon", "is": ["predict", "count", "test", "leak", "done"]},
+        {"id": "count", "text": "Tell Hester what the meter should read after the next blanket.", "check": "side_stage", "quest": "a_nap_at_noon", "is": ["count", "test", "leak", "done"]},
+        {"id": "test", "text": "Tell Hester how many blankets should bring the reading under three.", "check": "side_stage", "quest": "a_nap_at_noon", "is": ["test", "leak", "done"]},
+        {"id": "leak", "text": "Hang the rest of Hester's blankets and check the light meter.", "check": "side_stage", "quest": "a_nap_at_noon", "is": ["leak", "done"]},
+        {"id": "done", "text": "Find the light by the tent pole and peg the gap shut.", "check": "side_stage", "quest": "a_nap_at_noon", "is": ["done"]}
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "Thank you for the blanket door. I had a lovely nap." }
     },
     {
       "id": "going_up", "queue": true, "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",
@@ -2577,6 +2606,19 @@
           "check": "state_is", "state": "pucker_stage", "is": ["q7"] }
       ],
       "rewards": { "quest_points": 1, "lab_xp": 150, "decor": "decor_lifeguard_chair", "phone": "I've sent you a lifeguard chair for the dome. Mind your head on the ceiling." }
+    },
+    {
+      "id": "the_lamp_that_sank", "kind": "story", "giver": "odile", "title": "The Lamp That Sank", "scope": "farm",
+      "side": true, "queue": false,
+      "gates": { "lab_level": 41, "quest_done": ["opening_day"] },
+      "offer": { "when": "always" },
+      "offer_line": "My lamp buoy sank. I've got three floats by the chair if you can come take a look.",
+      "steps": [
+        {"id": "measure", "text": "Ask Odile about her lamp at her chair on Pucker Lake's south shore.", "check": "side_stage", "quest": "the_lamp_that_sank", "is": ["measure", "cast", "lit"]},
+        {"id": "cast", "text": "Measure all three floats in the overflow tub by Odile's chair.", "check": "side_stage", "quest": "the_lamp_that_sank", "is": ["cast", "lit"]},
+        {"id": "lit", "text": "Choose a float at Odile's chair that can hold up the lamp and chain.", "check": "side_stage", "quest": "the_lamp_that_sank", "is": ["lit"]}
+      ],
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "Thanks for getting my light back on the lake." }
     },
     {
       "id": "pims_big_tunnel", "kind": "story", "giver": "pim", "title": "Pim's Map of the Big Tunnel", "scope": "farm",

@@ -79,6 +79,7 @@ static func at_place(world_seed: int, day: int, place: String) -> Dictionary:
 ## on the farm to show a small game (ShownFirst).
 static func busy(farm: Node, npc_id: String) -> bool:
 	return npc_id == "ilse" and ElevenHooksQuest.offered(farm) or npc_id == "noor" and GreenHatsQuest.offered(farm) \
+		or (npc_id == "imogen" and LakeJobs.offered(farm, UmbraCrescentQuest.ID)) \
 		or ShownFirst.visiting(farm, npc_id) or npc_id in FinishedSets.data.visitors and FinishedSets.party_on(farm, GameClock.get_day_index()) != ""
 
 

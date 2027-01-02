@@ -2565,6 +2565,17 @@ func _umbra_talk(what: int) -> void:
 		_society.speak(what, reply.get("said", WellUI.said_by(reply)))
 
 
+func _open_lake_camp_job(target: Variant) -> bool:
+	match target:
+		"eclipse_sheet":
+			LakeJobs.open(self, UmbraCrescentQuest.ID)
+		"nap_door":
+			LakeJobs.open(self, UmbraBlanketQuest.ID)
+		_:
+			return false
+	return true
+
+
 ## E goes to the nearest person, board or meter.
 func _umbra_target() -> Dictionary:
 	if not CoopWalkers.on_foot() or _society == null or not _umbra_camp.is_open():
@@ -2582,6 +2593,10 @@ func _umbra_target() -> Dictionary:
 		if _society.people[i].visible:
 			var tag: NameTag = _society.people[i].get_node("NameTag")
 			spots.append([i, UmbraQuests.spot(i), UmbraQuests.words("talk").format({"name": tag.words})])
+	if LakeJobs.offered(GameState, UmbraCrescentQuest.ID):
+		spots.append(["eclipse_sheet", UmbraCrescentQuest.spot(), NpcTalk.verb("imogen")])
+	if SideCase.stage_of(GameState, UmbraBlanketQuest.ID) == "done" and foot.distance_to(UmbraBlanketQuest.door_spot()) <= 1.25:
+		spots.append(["nap_door", UmbraBlanketQuest.door_spot(), UmbraBlanketQuest.line("door")])
 	var nearest: Dictionary = {}
 	for spot: Array in spots:
 		if UmbraMeters.reach_problem(GameState, GameState.local_player_id, spot[1]) != "":
@@ -4347,6 +4362,12 @@ func _input(event: InputEvent) -> void:
 		else:
 			_nails.use()
 		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and _verb_prompt != null and _verb_prompt.visible and _verb_prompt.get_global_rect().has_point(event.position) \
+			and not PlaytestNotes.is_typing() and not QuestsUI.other_panel_open(get_tree()):
+		if _open_lake_camp_job(verb_target().get("umbra")):
+			get_viewport().set_input_as_handled()
+			return
 	if PlaytestNotes.is_typing():
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _gnats != null and not QuestsUI.other_panel_open(get_tree()):
@@ -4688,7 +4709,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			"card": UmbraMeterUI.open_for(self)
 			"rack": UmbraStripUI.open_for(self)
 			"rover": UmbraRideUI.open_for(self, _ride_to)
-			_: _umbra_talk(target)
+			_:
+				if not _open_lake_camp_job(target):
+					_umbra_talk(target)
 	elif event.is_action_pressed(&"interact") and verb_target().has("ring") and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()  # slice 417: the camp radio, and Evenkeel at the other end
 		RingUI.open_for(self)

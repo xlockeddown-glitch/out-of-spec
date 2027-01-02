@@ -113,6 +113,7 @@ static func build() -> UmbraCamp:
 	root._meter_rack()
 	root._sun_card()
 	root._society_rover()
+	LakeJobProps.camp(root)
 	var name_tag: Label3D = TunnelLook.label(MAP_LABEL, ClaimPatch.ground(CENTER) + Vector3.UP * 7.2, LavaHubProps.CYAN)  # Clear of faces at the desk.
 	name_tag.name = "NameTag"
 	root.add_child(name_tag)
@@ -132,6 +133,9 @@ func set_open(open: bool) -> void:
 	if open == _open:
 		return
 	_open = open
+	var jobs: Node3D = get_node_or_null("UmbraClothJobs")
+	if jobs != null:
+		jobs.visible = open
 	for part: Node3D in _camp_parts:
 		part.visible = open
 	_pegs.visible = not open

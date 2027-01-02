@@ -44,6 +44,9 @@ func _ready() -> void:
 	GameState.world_seed_changed.connect(layout)
 	GameState.npc_moods_changed.connect(_mood)
 	GameState.gem_pouch_changed.connect(_party)
+	if place in FarTalks.PLACES:
+		GameState.quests_changed.connect(_imogen_job)
+		GameState.farm_loaded.connect(_imogen_job)
 	# An empty place sleeps until the host or the guest clock shows another day.
 	GameClock.day_started.connect(_new_day.unbind(1))
 	GameClock.guest_time_shown.connect(_new_day)
@@ -59,6 +62,12 @@ func _new_day() -> void:
 func _party() -> void:
 	if not person.is_empty() and person.who in FinishedSets.data.visitors and FinishedSets.party_on(GameState, day) != "":
 		layout()
+
+
+func _imogen_job() -> void:
+	var today: Dictionary = ChanceTalk.at_place(GameState.world_seed, GameClock.get_day_index(), place)
+	if today.get("who", "") == "imogen" and person.is_empty() != ChanceTalk.busy(GameState, "imogen"):
+		layout.call_deferred()
 
 
 func layout() -> void:
