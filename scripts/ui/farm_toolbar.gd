@@ -2,11 +2,15 @@ class_name FarmToolbar
 extends Control
 ## One local instrument strip. It never takes focus away from the world.
 signal battery_flat
+## It took another row or gave one up, so what stands above it has to move.
+signal rows_changed
 
 const Tool = FarmTools.Tool
 const HEIGHT: float = 128.0
 const WIDTH: float = 104.0
 const LIFT: float = 8.0
+## How far down the next row of a bar in rows starts.
+const ROW: float = 90.0
 const NAME_PX: int = 18
 const BANNER_PX: int = 19
 ## Nodes in this group (a stone throw in progress) keep the wheel and stick off the bar.
@@ -39,8 +43,12 @@ const PACKETS: Dictionary[String, Texture2D] = {
 	"lensberry": preload("res://assets/ui/toolbar/lensberry.png"),
 }
 
+## How many rows the bar on screen has. Signs stand above all of them.
+static var _rows: int = 1
+
 var tools: FarmTools
 var _slots: Array[Tool] = []
+var _columns: int = 0  # 0 is one long row
 var _held: Dictionary[int, bool] = {}
 var _picked: Tool = Tool.HANDS
 var _crop: String
@@ -77,10 +85,16 @@ func _ready() -> void:
 	_seed_stick()
 
 
+func _exit_tree() -> void:
+	_rows = 1
+
+
 func _reset() -> void:
 	_seed_stick()
 	tools = null
 	_slots = []
+	_columns = 0
+	_rows = 1
 	_picked = Tool.HANDS
 	_crop = ""
 	_count = 0
@@ -144,7 +158,7 @@ func sync(driving: bool) -> void:
 func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	var crop: String = tools.crop
 	var count: int = FarmTools.seed_count(crop)
-	var larger: float = height() / HEIGHT
+	var larger: float = PhoneZoom.words_scale(NAME_PX)
 	if larger != _larger:
 		_larger = larger
 		# So much larger, it would stand over the signs behind it.
@@ -180,21 +194,33 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	if _slots.is_empty() or _area == area or area.size.x <= 16.0:
 		return
 	_area = area
-	size = Vector2(WIDTH * _slots.size(), HEIGHT)
+	# Beside an open phone on a small screen one row would shrink under a finger, so it takes more rows.
+	var across: int = _slots.size()
+	if _larger > 1.0:
+		var tile: float = WIDTH * PhoneZoom.KEY / (slot_rect(0).size.y * PhoneZoom.pixels())
+		across = clampi(floori((area.size.x - 16.0) / tile), 1, across)
+	var rows: int = ceili(_slots.size() / float(across))
+	_columns = ceili(_slots.size() / float(rows))
+	var taller: bool = rows != _rows
+	_rows = rows
+	size = Vector2(WIDTH * _columns, HEIGHT + ROW * (_rows - 1))
 	scale = Vector2.ONE * minf(_larger, (area.size.x - 16.0) / size.x)
 	# Rounding down keeps the strip's last pixel row inside the area.
-	position = Vector2(area.get_center().x - size.x * scale.x * 0.5, area.end.y - HEIGHT * scale.y).floor()
+	position = Vector2(area.get_center().x - size.x * scale.x * 0.5, area.end.y - size.y * scale.y).floor()
+	if taller:
+		rows_changed.emit()
 
 
 ## How high the bar stands. It is larger on a small screen, so a finger finds its tool.
 static func height() -> float:
-	return HEIGHT * PhoneZoom.words_scale(NAME_PX)
+	return (HEIGHT + ROW * (_rows - 1)) * PhoneZoom.words_scale(NAME_PX)
 
 
 func slot_rect(index: int) -> Rect2:
 	var tool: Tool = _slots[index]
 	var y: float = 40.0 - (LIFT if _picked == tool else 0.0)
-	return Rect2(index * WIDTH + 2.0, y, WIDTH - 4.0, 78.0)
+	var across: int = _columns if _columns > 0 else _slots.size()
+	return Rect2(index % across * WIDTH + 2.0, y + floorf(index / float(across)) * ROW, WIDTH - 4.0, 78.0)
 
 
 ## The tab under the picked tool, part of its target.

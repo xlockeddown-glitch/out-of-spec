@@ -122,6 +122,7 @@ var _vents := VentLook.new()
 var pieces: WalkAreaPieces
 ## Player id -> the model a friend in this area is shown with.
 var friends: Dictionary = {}
+var node_of: Callable = shown_as
 var quest_sounds: QuestSounds
 ## Where scene swaps go; only tests set it.
 var change_scene: Callable = Callable()
@@ -208,6 +209,7 @@ func _ready() -> void:
 		ledge = UmbraLedge.new()
 		ledge.open(self)
 		return
+	add_to_group(&"player_finder")
 	state = GameState.walk_area_state(area.id)
 	_apply_perks()
 	GameState.farm_loaded.connect(_apply_perks)
@@ -1712,6 +1714,11 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	model.position = model.position.lerp(at, share)
 	model.rotation.y = lerp_angle(model.rotation.y, pose[3], share)
 	model.speed_mps = pose[4]
+
+
+## The node a player is shown as here, or null (LevelUps).
+func shown_as(player_id: String) -> Node3D:
+	return walker if player_id == GameState.local_player_id else friends.get(player_id)
 
 
 # --- Build ------------------------------------------------------------------------

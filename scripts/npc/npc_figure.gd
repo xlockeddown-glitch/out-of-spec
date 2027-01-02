@@ -18,11 +18,13 @@ const NAMES := {"bram": "Bram", "lin": "Dr. Lin", "kestrel": "Kestrel", "tibby":
 	"zaza": "Nonna Zaza", "bruno": "Bruno Tolliver", "flip": "Flip Tolliver", "dell": "Dell Tolliver", "gus": "Gus Tolliver",
 	"ilse": "Ilse Varga", "noor": "Noor Haddad", "mungo": "Mungo Reyes",
 	"nettie": "Nettie Larkspur",
-	"winifred": "Winifred Threlkeld", "alf": "Alf Tranter", "imogen": "Imogen Vale"}
+	"winifred": "Winifred Threlkeld", "alf": "Alf Tranter", "imogen": "Imogen Vale",
+	"marit": "Marit Solberg", "ravi": "Ravi Menon", "delphine": "Delphine Okoro", "lowell": "Lowell Dunn"}
 ## Slice 1054: the people met in the underground places and at the Belt, with the height of
 ## their name tags in meters. They are models only, and keep their pose like the camp people.
 const CAVE_PEOPLE: Dictionary[String, float] = {"ilse": 1.95, "noor": 2.05, "mungo": 1.95,
-	"winifred": 1.95, "alf": 2.05, "imogen": 1.95}
+	"winifred": 1.95, "alf": 2.05, "imogen": 1.95,
+	"marit": 1.95, "ravi": 2.05, "delphine": 2.05, "lowell": 2.05}
 const V := WalkerModel.VOXEL_M
 const DARK := Color("#24232e")
 const BRASS := Color("#ffca70")
@@ -82,6 +84,10 @@ const CAMP_GIVE: Dictionary[String, Array] = {
 	"winifred": [Vector2(0.35, 0.35), Vector2.ZERO],
 	"alf": [Vector2(0.35, 0.35), Vector2.ZERO],
 	"imogen": [Vector2.ZERO, Vector2.ZERO],
+	"marit": [Vector2.ZERO, Vector2.ZERO],
+	"ravi": [Vector2.ZERO, Vector2.ZERO],
+	"delphine": [Vector2.ZERO, Vector2.ZERO],
+	"lowell": [Vector2.ZERO, Vector2.ZERO],
 }
 ## Slice 474: B Shift wears trousers cut in one piece with the hips, so those stay where they are
 ## and the leg leans until its foot is this far out.

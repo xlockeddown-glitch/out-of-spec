@@ -48,6 +48,9 @@ func test_the_inks_read_well_on_their_paper() -> String:
 		pairs.append(["key", PaperTheme.INK, tint])
 	for ink: Color in [PaperTheme.INK, PaperTheme.MUTED, PaperTheme.TITLE_INK, ScopeTheme.CARD_WARN]:
 		pairs.append(["paper", ink, NotebookPaper.PAPER])
+	for ink: Color in [PaperTheme.TEAL_INK, PaperTheme.RUST_INK]:  # Both stand beside drawings on any of the pastel sheets.
+		for tint: Color in NotebookSticker.COLOURS:
+			pairs.append(["drawing", ink, PaperTheme.pastel_box(tint).bg_color])
 	pairs.append(["slip", ScopeTheme.CARD_WARN, NotebookUI.NOTE])
 	pairs.append(["CONFIRM", Color.WHITE, ScopeTheme.CARD_ALERT])
 	pairs.append(["key that is off", PaperPanel.off_ink(), PaperPanel.off_fill()])
@@ -203,28 +206,45 @@ func test_the_pages_stand_on_paper() -> String:
 	return ""
 
 
-## The quests' cards draw their own pictures in light on dark glass, so they keep the instrument's look.
-func test_a_side_card_keeps_the_dark_glass() -> String:
+## The quests' cards stand on paper too (slice 1249): each has its own sticker, and every word reads on what is behind it.
+func test_a_side_card_stands_on_paper() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
+	for id: String in SideCase.KEYS:
+		if not SideCardUI.STICKERS.has(id) and not Structures.Lots.ROWS.has(id):  # A lot has the house.
+			return "%s has no sticker of its own." % id
+	var page: Dictionary = {"title": "A card", "lines": ["One", "Two", "Three"], "readings": [{"name": "A", "value": "3", "unit": "mm"}, {"name": "B", "value": "4", "unit": "mm"}],
+		"explanation": "Because", "choices": {"a": "First", "b": "Second", "c": "Third"}, "extra": {"More": func(_card: SideCardUI) -> void: pass}}
+	var few: Dictionary = {"title": "A card", "lines": ["Only this"], "unit": "mm"}
 	var problem: String = ""
-	for paper: bool in [true, false]:
-		var host := Control.new()
-		root.add_child(host)
-		var shell: FieldPanel = FieldPanel.build(host, "A PAGE", 600.0) if paper else FieldPanel.build_scope(host, "A CARD", 600.0)
-		var lines: VBoxContainer = FieldPanel.stack(shell.body, 4)
-		if paper:
-			FieldPanel.set_lines(lines, ["One", "Two"], "Two")
-		else:
-			FieldPanel.set_lines(lines, ["One", "Two"], "Two", 18, ScopeTheme.INK, ScopeTheme.AMBER)
-		var glass := (shell.body.get_parent() as PanelContainer).get_theme_stylebox(&"panel") as StyleBoxFlat
-		if (shell.sticker != null) != paper:
-			problem = "Only a page on paper has a picture beside its title."
-		for line: Node in lines.get_children():
-			var reads: float = _contrast((line as Label).get_theme_color(&"font_color"), Color(glass.bg_color, 1.0))
-			if problem == "" and reads < READS:
-				problem = "'%s' reads at %.1f:1 on %s." % [(line as Label).text, reads, "paper" if paper else "glass"]
-		host.free()
+	var held: Dictionary = GameState.side_state
+	GameState.side_state = SideCase.clean()
+	for card: Dictionary in [page, few]:
+		for id: String in SideCase.KEYS:
+			SideCardUI.open_for(root, id, func(_row: Dictionary) -> Dictionary: return card)
+			var opened: SideCardUI = root.get_child(-1) as SideCardUI
+			if problem == "":
+				problem = _on_paper(opened, id)
+			opened.free()
+	GameState.side_state = held
+	SideCardUI.open_words(root, "POSY", "Hello.")
+	var spoken: SideCardUI = root.get_child(-1) as SideCardUI
+	if problem == "":
+		problem = _on_paper(spoken, "what somebody says")
+	spoken.free()
 	return problem
+
+
+func _on_paper(card: SideCardUI, name: String) -> String:
+	if card._shell.sticker == null:
+		return "%s has no picture beside its title." % name
+	var sheet := (card._shell.body.get_parent() as PanelContainer).get_theme_stylebox(&"panel") as StyleBoxFlat
+	for word: Node in card.find_children("*", "Label", true, false) + card.find_children("*", "Button", true, false):
+		var behind := (word as Control).get_theme_stylebox(&"normal") as StyleBoxFlat
+		var fill: Color = sheet.bg_color if behind == null or behind.bg_color.a == 0.0 else behind.bg_color
+		var reads: float = _contrast((word as Control).get_theme_color(&"font_color"), fill)
+		if reads < READS:
+			return "On %s, '%s' reads at %.1f to 1." % [name, word.text, reads]
+	return ""
 
 
 ## The main key looks different in more than its color, and a key of another kind gets its own look back.

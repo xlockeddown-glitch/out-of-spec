@@ -18,6 +18,9 @@ const MINT: Color = NotebookSticker.COLOURS[5]
 const GOOD: Color = ScopeTheme.CARD_OK
 const WARN: Color = ScopeTheme.CARD_WARN
 const BAD: Color = ScopeTheme.CARD_ALERT
+## The two colors of a drawing on paper, such as the two sides that are compared. Words in them read too.
+const TEAL_INK: Color = NotebookPaper.TEAL_INK
+const RUST_INK: Color = NotebookPaper.RUST_INK
 const TITLE_SIZE: int = 46
 const HEADING_SIZE: int = 26
 ## The picture beside a title, and the one beside a heading.
@@ -170,8 +173,8 @@ static func tint(button: Button, face: Color, left: float = 22.0, right: float =
 
 
 ## The same, with a dark edge around the one of several that is picked.
-static func mark(button: Button, face: Color, on: bool) -> void:
-	tint(button, face)
+static func mark(button: Button, face: Color, on: bool, left: float = 22.0, right: float = 22.0) -> void:
+	tint(button, face, left, right)
 	if on:
 		for state: StringName in STATES:
 			var edge := button.get_theme_stylebox(state) as StyleBoxFlat

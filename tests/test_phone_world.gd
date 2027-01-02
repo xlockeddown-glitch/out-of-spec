@@ -114,6 +114,56 @@ func test_the_farms_tools_are_large_enough_to_press_and_the_hint_is_above_them()
 		return said)
 
 
+func test_the_open_phone_and_the_toolbar_do_not_cover_each_other() -> String:
+	var phone: RefCounted = PhoneTest.new()
+	return await phone._on_a_phone(func(_zoom: PhoneZoom) -> String:
+		phone._resize(PhoneTest.PHONE)
+		var out_before: bool = not GameSettings.put_away()
+		if not out_before:
+			GameSettings.toggle_phone()
+		var farm: Node = (load("res://scenes/main_farm.tscn") as PackedScene).instantiate()
+		_tree().root.add_child(farm)
+		await phone._frames(30)
+		var bar: FarmToolbar = farm._toolbar
+		var hud: Control = farm._hud
+		var page: Rect2 = hud.get_global_transform() * Rect2(Vector2.ZERO, hud.size)
+		var strip: Rect2 = bar.get_global_transform() * Rect2(Vector2.ZERO, bar.size)
+		var said: String = ""
+		if strip.intersects(page):
+			said = "the toolbar %s and the phone %s cover each other" % [strip, page]
+		# With every kind of tool at once it takes more rows instead of shrinking under a finger.
+		var area: Rect2 = farm._world_view.clear_rect()
+		var many := FarmToolbar.new()
+		_tree().root.add_child(many)
+		many.tools = FarmTools.new()
+		var owned: Array[FarmTools.Tool] = []
+		owned.assign([1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+		many.tools.slots = owned
+		var heard: Array[bool] = []
+		many.rows_changed.connect(func() -> void: heard.append(true))
+		many.present(area, "", {})
+		many.present(area, "", {})
+		if said == "" and many.scale.y > PhoneZoom.words_scale(FarmToolbar.NAME_PX) + 0.001:
+			said = "more rows drew the signs larger, x%.2f" % many.scale.y
+		if said == "" and (heard.size() != 1 or FarmToolbar.height() < many.size.y * many.scale.y):
+			said = "the signs were not told to stand above %d rows" % roundi(many.size.y / FarmToolbar.ROW)
+		for i: int in owned.size():
+			var tile: Rect2 = many.get_global_transform() * many.slot_rect(i)
+			if said == "" and (minf(tile.size.x, tile.size.y) * PhoneZoom.pixels() < PhoneTest.LEAST_KEY or not area.grow(1).encloses(tile)):
+				said = "tool %d of %d is %s in %s" % [i, owned.size(), tile, area]
+			if said == "" and many._slot_at(many.slot_rect(i).get_center()) != owned[i]:
+				said = "a press on tool %d picks another" % i
+			for other: int in i:
+				if said == "" and many.slot_rect(i).intersects(many.slot_rect(other)):
+					said = "tools %d and %d cover each other" % [other, i]
+		many.free()
+		farm.queue_free()
+		await phone._frames(2)
+		if not out_before:
+			GameSettings.toggle_phone()
+		return said)
+
+
 func test_a_prompt_can_be_read_and_stays_on_the_screen() -> String:
 	var phone: RefCounted = PhoneTest.new()
 	return await phone._on_a_phone(func(_zoom: PhoneZoom) -> String:

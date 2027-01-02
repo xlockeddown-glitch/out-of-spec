@@ -71,6 +71,7 @@ static func make(with_place: String, with_depth: int, with_camera: Camera3D, wit
 
 func _ready() -> void:
 	top_level = true
+	add_to_group(&"player_finder")  # LevelUps
 	_overlay = CanvasLayer.new()
 	add_child(_overlay)
 

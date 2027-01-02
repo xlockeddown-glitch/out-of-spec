@@ -1,0 +1,157 @@
+{
+  "_note": "Character writing for Ravi Menon (slice 1251), one of the people met by chance underground. Age: 38. What he says about each place is in data/chance_talks.json.",
+  "id": "ravi",
+  "name": "Ravi Menon",
+  "role": "Surveyor at the map office",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "His pencil is sharp, and he knows where it is.",
+      "price_scale": 1.0,
+      "lines": [
+        "I've walked past this corner five times today. I count everything twice, and then I lose count.",
+        "My first map had a whole room on it that turned out to be a shadow.",
+        "I always bring three pencils, and I always go home with one.",
+        "My wife asks me for directions, and then she goes the other way. She always gets there first."
+      ],
+      "friend_lines": [
+        "I've put your farm on the big map at the office. I drew the dome myself.",
+        "I'm glad it's you. You always know the way out."
+      ]
+    },
+    "pleased": {
+      "label": "Pleased",
+      "icon": "*",
+      "reason": "Somebody brought him something.",
+      "price_scale": 1.0,
+      "lines": [
+        "I measured something twice today, and both numbers were the same! That almost never happens.",
+        "I finished a whole page without erasing anything. I might frame it."
+      ],
+      "friend_lines": [
+        "Look, this page is done! I wanted you to be the first to see it.",
+        "I was having a good day already, and now you're here too."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "pleased",
+      "chance": 12,
+      "strength": 20,
+      "reason": "He got the same number twice."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Had a chat about maps."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_maps",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about his maps."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Kept a promise."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "pleased",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody brought him something."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "It went into the map case."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "It was nice of you to think of him."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "Do you ever get lost?",
+      "replies": {
+        "steady": "Every week. That's how I know which places need a map."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_maps",
+      "text": "How do you make a map?",
+      "replies": {
+        "steady": "I walk, I measure, and I write it down. Then I do it all again, because I've dropped the paper."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_first_map",
+      "text": "What was your first map?",
+      "replies": {
+        "steady": "My grandmother's garden. I was six, and I marked every spot where she hid the cookies."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "suncatch_squash"
+    ],
+    "disliked": [
+      "dust_turnip"
+    ],
+    "dishes": {
+      "liked": {
+        "cumin_stew": "That smells like my mother's kitchen! I'm going to eat this very slowly. Thank you.",
+        "squash_slices": "Those are perfect. I can eat them with one hand and hold the tape measure in the other."
+      },
+      "neutral": "Thank you! I forgot to pack lunch, so this is good timing.",
+      "disliked": {
+        "roast_turnip": "Oh, turnip. Thank you. I'll tell my wife you were thinking of us. She likes it."
+      }
+    },
+    "replies": {
+      "liked": "A suncatch squash! We're having soup tonight. My daughter will want to carry it home.",
+      "neutral": "Thank you, that's nice of you. I'll put it in with the maps.",
+      "disliked": "Thank you. I'm not very fond of turnips, but my wife is, so this will make me popular."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "We had soup for three days from what you gave me. Nobody complained.",
+    "gift_disliked": "My wife was very happy with that turnip. She said to thank you.",
+    "quest_done": "You did just what you said you would. I wish my tape measure were like you.",
+    "quest_declined": "No problem. I've got plenty of measuring to do.",
+    "quest_ignored": "I thought you might have got lost, so I drew you a little map. Never mind, it's fine."
+  },
+  "quests": []
+}

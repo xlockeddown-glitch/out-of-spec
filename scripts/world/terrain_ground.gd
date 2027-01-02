@@ -23,11 +23,16 @@ const LOW_M: float = -1.0
 ## `base`): a plain grey that keeps the lit ground from washing out, so each biome's
 ## swatch (CuteLook.BIOMES) is seen at this brightness [PLACEHOLDER].
 const GROUND_BASE := Color(0.6, 0.6, 0.6)
-## The biome colour is looked up every BIOME_STEP_M metres and averaged over the
-## neighbouring BIOME_BLUR cells each way, then smoothed between, so a biome edge
-## fades over about 2 * (BIOME_BLUR + 1) * BIOME_STEP_M metres [PLACEHOLDER].
+## The ground's shares are worked out every BIOME_STEP_M metres and smoothed between. How wide and how uneven
+## an area's border is comes from FADE_PATH [PLACEHOLDER numbers].
 const BIOME_STEP_M: int = 4
-const BIOME_BLUR: int = 1
+const FADE_PATH: String = "res://data/ground_fade.json"
+## The borders are the same in every world and on every PC, like the areas themselves.
+const FADE_SEED: int = 1253
+## Half the width of the border between two areas that overlap [PLACEHOLDER].
+const OVERLAP_M: float = 14.0
+
+static var _fade: Dictionary = {}
 
 @export var material: Material
 ## How far the land reaches from its middle. Only LandMeasure sets it, before the
@@ -424,62 +429,114 @@ func _wall(x: int, z: int) -> float:
 	return smoothstep(WALL_FROM, WALL_TO, sqrt(steep_x * steep_x + steep_z * steep_z))
 
 
-## Each point's biome multiplier for the normal look: the biome ground colours on a
-## coarse grid, blurred, then bilinear between. Same data on every machine.
+## The numbers in FADE_PATH.
+static func fade() -> Dictionary:
+	if _fade.is_empty():
+		_fade = JSON.parse_string(FileAccess.get_file_as_string(FADE_PATH))
+	return _fade
+
+
+## How much of each ground lies at `at`, in SHADER_BIOMES' order; together they make 1. This is paint only.
+## BiomeData.biome_at alone says which area a place belongs to, and its line runs about midway through the fade.
+static func shares(at: Vector2, areas: Array[Dictionary], wander: FastNoiseLite, width: FastNoiseLite) -> PackedFloat32Array:
+	var wide: float = clampf(0.5 + 0.9 * width.get_noise_2dv(at), 0.0, 1.0)
+	var out := PackedFloat32Array()
+	out.resize(SHADER_BIOMES.size())
+	var farm: float = 0.0
+	var spokes := PackedInt32Array()
+	var gaps := PackedFloat32Array()
+	gaps.resize(out.size())
+	for area: Dictionary in areas:
+		var which: int = area["which"]
+		var away: float = at.distance_to(area["centre"])
+		var fade_m: Vector2 = area["fade"]
+		var half: float = lerpf(fade_m.x, fade_m.y, wide)
+		if area["hub"]:
+			farm = 1.0 - smoothstep(area["full"], area["full"] + half, away)
+			continue
+		# Each area has its own part of the noise, or two borders side by side would bend alike.
+		var bend: float = clampf(1.7 * wander.get_noise_2dv(at + Vector2(311.0 * which, 0.0)), -1.0, 1.0)
+		out[which] = smoothstep(-half, half, area["reach"] - away + bend * area["wander"])
+		gaps[which] = away
+		spokes.append(which)
+	# Where two areas overlap, the nearer centre has the ground, as in BiomeData.
+	var alone: PackedFloat32Array = out.duplicate()
+	var sum: float = 0.0
+	for one: int in spokes:
+		for two: int in spokes:
+			if one != two and alone[two] > 0.0:
+				out[one] *= 1.0 - alone[two] * (1.0 - smoothstep(-OVERLAP_M, OVERLAP_M, 0.5 * (gaps[two] - gaps[one])))
+		sum += out[one]
+	var left: float = (1.0 - farm) / maxf(sum, 1.0)
+	for one: int in spokes:
+		out[one] *= left
+	out[SHADER_BIOMES.find(&"farm")] = farm
+	out[SHADER_BIOMES.find(&"badlands")] = (1.0 - farm) * maxf(1.0 - sum, 0.0)
+	return out
+
+
+## What shares() needs of each area, from biomes.json and FADE_PATH. A small area keeps a smaller border, so that
+## its middle is its own ground alone.
+static func fading_areas() -> Array[Dictionary]:
+	var numbers: Dictionary = fade()
+	var out: Array[Dictionary] = []
+	for row: Dictionary in BiomeData.rows():
+		if row["role"] == "open":
+			continue
+		var id := StringName(str(row["id"]))
+		var hub: bool = row["role"] == "hub"
+		var reach: float = BiomeData.reach(id)
+		var range_m: Array = numbers["farm_fade_m" if hub else "half_fade_m"]
+		var most: float = INF if hub else 0.68 * reach
+		out.append({"which": SHADER_BIOMES.find(id), "hub": hub, "centre": BiomeData.centre(id), "reach": reach, "full": float(numbers["farm_full_m"]),
+			"fade": Vector2(minf(range_m[0], most), minf(range_m[1], most)), "wander": minf(numbers["wander_m"], 0.3 * reach)})
+	return out
+
+
+static func _noise(size_m: float, turn: int) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.seed = FADE_SEED + turn
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 1.0 / size_m
+	noise.fractal_octaves = 2
+	return noise
+
+
+## Each point's biome multiplier for the normal look: the biome ground colours by their shares on a
+## coarse grid, then bilinear between. Same data on every machine.
 func _biome_lean() -> PackedColorArray:
 	var n: int = (2 * half_m) / BIOME_STEP_M + 1
-	var by_id: Dictionary[StringName, Color] = {}
-	var coarse := PackedColorArray()
-	coarse.resize(n * n)
-	var weights := PackedColorArray()
-	weights.resize(n * n)
+	var wander: FastNoiseLite = _noise(fade()["wander_size_m"], 0)
+	var width: FastNoiseLite = _noise(fade()["width_size_m"], 1)
+	var areas: Array[Dictionary] = fading_areas()
+	var swatches := PackedVector3Array()
+	for id: StringName in SHADER_BIOMES:
+		var swatch: Color = ground_colour(id)
+		swatches.append(Vector3(swatch.r, swatch.g, swatch.b))
 	var detail := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	var kinds := PackedColorArray()
-	kinds.resize(n * n)
 	var kind := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	for j: int in n:
-		for i: int in n:
-			var id: StringName = BiomeData.biome_at(Vector2(i * BIOME_STEP_M - half_m, j * BIOME_STEP_M - half_m))
-			if not by_id.has(id):
-				by_id[id] = ground_colour(id)
-			coarse[j * n + i] = by_id[id]
-			match id:
-				&"badlands": weights[j * n + i] = Color(1, 0, 0, 0)
-				&"frost_flats": weights[j * n + i] = Color(0, 1, 0, 0)
-				&"farm": weights[j * n + i] = Color(0, 0, 1, 0)
-				_: weights[j * n + i] = Color(0, 0, 0, 1)
-			match id:
-				&"basalt_ridge": kinds[j * n + i] = Color(1, 0, 0, 0)
-				&"landing_field": kinds[j * n + i] = Color(0, 1, 0, 0)
-				&"lab_quarter": kinds[j * n + i] = Color(0, 0, 1, 0)
-				_: kinds[j * n + i] = Color(0, 0, 0, 0)
 	var soft := PackedColorArray()
 	soft.resize(n * n)
 	for j: int in n:
 		for i: int in n:
-			var sum := Color(0, 0, 0, 0)
-			var blend := Color(0, 0, 0, 0)
-			var others := Color(0, 0, 0, 0)
-			var count: int = 0
-			for dj: int in range(maxi(j - BIOME_BLUR, 0), mini(j + BIOME_BLUR, n - 1) + 1):
-				for di: int in range(maxi(i - BIOME_BLUR, 0), mini(i + BIOME_BLUR, n - 1) + 1):
-					sum += coarse[dj * n + di]
-					blend += weights[dj * n + di]
-					others += kinds[dj * n + di]
-					count += 1
-			soft[j * n + i] = sum / float(count)
-			detail.set_pixel(i, j, blend / float(count))
-			kind.set_pixel(i, j, others / float(count))
+			var part: PackedFloat32Array = shares(Vector2(i * BIOME_STEP_M - half_m, j * BIOME_STEP_M - half_m), areas, wander, width)
+			var blend := Vector3.ZERO
+			for k: int in part.size():
+				blend += swatches[k] * part[k]
+			soft[j * n + i] = Color(blend.x, blend.y, blend.z)
+			# SHADER_BIOMES: Badlands, frost, farm, then basalt, landing, lab.
+			detail.set_pixel(i, j, Color(part[0], part[1], part[2], part[3] + part[4] + part[5]))
+			kind.set_pixel(i, j, Color(part[3], part[4], part[5], 0.0))
 	if material is ShaderMaterial:
 		var shader := material as ShaderMaterial
 		shader.set_shader_parameter("detail_map", ImageTexture.create_from_image(detail))
 		shader.set_shader_parameter("half_m", float(half_m))
-		var swatches := PackedVector3Array()
-		for id: StringName in SHADER_BIOMES:
-			var swatch: Color = ground_colour(id)
-			swatches.append(Vector3(swatch.r, swatch.g, swatch.b))
 		shader.set_shader_parameter("kind_map", ImageTexture.create_from_image(kind))
 		shader.set_shader_parameter("biome_colours", swatches)
+		for knob: String in ["patch_push", "crisp", "road_dust"]:
+			shader.set_shader_parameter(knob, float(fade()[knob]))
+		shader.set_shader_parameter("arrive_m", float(fade()["patch_m"]))
+		shader.set_shader_parameter("road_take", Vector2(fade()["road_take"][0], fade()["road_take"][1]))
 	var lean := PackedColorArray()
 	lean.resize(_heights.size())
 	for z: int in range(-half_m, half_m + 1):

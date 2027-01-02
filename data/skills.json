@@ -696,10 +696,10 @@
         { "level": 60, "text": "36 decor slots. With Fabrication 66, you can make the Crystal Arch. With Building 55, you can add a second floor." },
         { "level": 99, "text": "55 decor slots, and you can place every decor piece." } ] }
   ],
-  "_ways_groups_note": "Skills with many ways to train show them in groups, one line each (TrainingWays). like: a pattern for the ways of one kind, as the list words them (lower case, no period). say: how the line starts. (?<what>...) is what the line lists, and (?<place>...) makes one line for each place. A way that fits no group gets a line of its own.",
+  "_ways_groups_note": "Skills with many ways to train show them in groups, one line each (TrainingWays). like: a pattern for the ways of one kind, as the list words them (lower case, no period). say: how the line starts. (?<what>...) is what the line lists, and (?<place>...) makes one line for each place. A way that fits no group gets a line of its own. Every way of a grouped skill fits exactly one group (test_skills_30). Where two groups start with the same word, list the ways by name, so a new row cannot slip into the wrong group unnoticed.",
   "ways_groups": {
     "taming": [
-      { "say": "Stop for the wild animals you meet, and choose what to do", "like": "^[^:]+: " },
+      { "say": "Stop for the wild animals you meet, and choose what to do", "like": "^(?:hen|goats?|rabbits?|two rabbits|sleeping goats|moon mouse|snow weasel|station cat|station hamster|cargo raccoon|brick tortoise|slipper hedgehog|water bear|crate crab)\\b[^:]*: " },
       { "say": "Leave feed for a wild group", "like": "^leave feed for the wild (?<what>.+) group$" },
       { "say": "Try to tame a wild animal", "like": "^make a valid attempt to tame an? (?<what>.+)$" },
       { "say": "Meet the two special companions", "like": "^(?<what>(?:earn|find) .+)$" },
@@ -715,19 +715,57 @@
       { "say": "Land an uncommon or a rare fish anywhere", "like": "^land an? (?:uncommon|rare) fish$" },
       { "say": "Land an uncommon fish from one of these", "like": "^land an uncommon fish from (?<what>.+)$" },
       { "say": "Land a rare fish from one of these", "like": "^land a rare fish from (?<what>.+)$" },
-      { "say": "Land a fine fish", "like": "^land (?<what>a (?:fish|10 star fish|legendary fish).*)$" },
-      { "say": "Land a fish with a name of its own", "like": "^land (?<what>.+)$" },
+      { "say": "Land a fine fish", "like": "^land (?<what>(?:a fish of .+|a fish in the top tenth of its size|a fish at nearly its full size|a 10 star fish|a legendary fish .+))$" },
+      { "say": "Land a fish with a name of its own", "like": "^land (?<what>(?:the Canal king|a Clear icefish|the Gilded koi|Old Mother Eel|the Ice ghost pike|the Lava-lamp leviathan))$" },
       { "say": "Fill your fish log", "like": "^(?<what>(?:log|finish) .+)$" } ],
     "fabrication": [
       { "say": "Fabricate tools", "like": "^fabricate (?<what>.+ pickaxe)$" },
       { "say": "Fabricate parts", "like": "^fabricate (?<what>.+ (?:bracket|coupling|fitting|set|housing|manifold|link|mount))$" },
       { "say": "Fabricate decor for a wall", "like": "^fabricate (?<what>wall vine|.+ (?:plaque|mosaic|hanging))$" },
-      { "say": "Fabricate decor for the floor", "like": "^fabricate (?<what>.+)$" } ],
+      { "say": "Fabricate decor for the floor", "like": "^fabricate (?<what>(?:dish cabinet|deluxe pet bed|potted cactus|stone hearth|crystal arch|silk canopy|basalt bookend|crystal lantern|frosted vase|braided floor mat|prism sculpture|silk room divider|crystal chandelier))$" } ],
     "decorating": [
       { "say": "Put your first one of these in the house", "like": "^(?:place|hang|lay) a first (?<what>.+?)(?: in the house)?$" },
       { "say": "Show off what you caught and cooked", "like": "^(?:mount|display) (?<what>.+?)(?: in the house)?$" },
-      { "say": "Place these", "like": "^place (?<what>.+)$" },
-      { "say": "Fill the whole house", "like": "^(?<what>(?:finish|fill|have) .+)$" } ]
+      { "say": "Place these", "like": "^place (?<what>(?:the pet bed in the house|a piece in the bigger house|a piece in the loft|a large decor piece \\(three slots\\)|a piece on the second story|a masterpiece decor piece))$" },
+      { "say": "Fill the whole house", "like": "^(?<what>(?:finish|fill|have) .+)$" } ],
+    "scavenging": [
+      { "say": "Pick plants and flowers", "like": "^pick (?<what>(?:stubborn lettuce|wandering mint|volunteer radish|old colony thyme|frost flowers|salt frost flowers))$" },
+      { "say": "Collect dew and frost", "like": "^(?<what>(?:gather dew pearls|bottle dew|peel a frost ribbon))$" },
+      { "say": "Pick up odds and ends", "like": "^(?<what>(?:find an odd sock|follow paw prints|pick up wind-polished stones|recover lost seed packets|pick up loose bricks|collect striped pebbles|recover dented tins|gather crystal chips|read shopping lists|search a burrow heap|collect fallen stars))$" },
+      { "say": "Grab things drifting by", "like": "^grab (?<what>.+)$" },
+      { "say": "Pop bubbles and get", "like": "^pop a bubble with (?<what>.+)$" },
+      { "say": "Lift hats and find", "like": "^lift a hat with (?<what>.+) under it$" },
+      { "say": "Find little surprises", "like": "^(?<what>unwrap .+|find .+ under a dust bunny)$" },
+      { "say": "Bring things up from deep places", "like": "^bring back (?<what>.+)$" } ],
+    "cooking": [
+      { "say": "Cook these dishes", "like": "^cook (?<what>(?:simple farm dishes|soups|stews|fish dishes|spiced dishes|expedition meals|rare dishes|long-haul rations|delicacies|feasts|grand dishes))$" },
+      { "say": "Try other kinds of cooking", "like": "^(?<what>(?:bake|roast|pickle and preserve|make sweets))$" },
+      { "say": "Cook with something special", "like": "^cook with (?<what>(?:aquaponics greens|a rare ingredient from the caves))$" },
+      { "say": "Find new recipes", "like": "^(?<what>(?:discover a recipe by experimenting|cook a recipe from a found card for the first time))$" },
+      { "say": "Big and funny moments", "like": "^(?<what>(?:cook something that goes wrong|cook for the whole crew|cook a masterwork))$" } ],
+    "husbandry": [
+      { "say": "Help the animals", "like": "^(?<what>(?:adjust an egg catcher|help rabbits cross|warm a tortoise|let glow gnats go at the jar tree))$" },
+      { "say": "Play and count", "like": "^(?<what>(?:play Asterisk Says|count the doors at Burrow End))$" },
+      { "say": "Look after tarantulas and their silk", "like": "^(?<what>(?:collect silk spools|lay substrate in a tank .+|slot spools into the relay|collect silk from a tarantula you caught .+|start a pair in the pairing tank .+))$" } ],
+    "mechanics": [
+      { "say": "Service the rover", "like": "^perform rover (?<what>.+)$" },
+      { "say": "Fit new rover parts", "like": "^install (?<what>(?:.+ )?rover .+)$" },
+      { "say": "Service your suit", "like": "^perform suit (?<what>.+)$" },
+      { "say": "Fit new suit parts", "like": "^install (?<what>(?:.+ )?suit .+)$" },
+      { "say": "Service a robot", "like": "^perform robot (?<what>.+)$" },
+      { "say": "Fit new robot parts", "like": "^install (?<what>(?:.+ )?robot .+)$" } ],
+    "trading": [
+      { "say": "Sell to the trader", "like": "^sell (?<what>.+) to the trader$" },
+      { "say": "Buy from the trader", "like": "^buy (?<what>.+) from the trader$" },
+      { "say": "Barter with the trader", "like": "^barter (?<what>.+ for .+)$" } ],
+    "prospecting": [
+      { "say": "Survey the ground", "like": "^(?<what>(?:survey a bearing to an ore pocket|survey ground and clear it of ore|first survey of new ground|a survey that turns up extra ore|survey a far-off pocket))$" },
+      { "say": "Take a find", "like": "^take a find (?<what>(?:in|on|at) .+)$" },
+      { "say": "Dig things up", "like": "^(?<what>(?:dig out an ore pocket|turn up a rare find|open a buried gauge case|take a deep core))$" } ],
+    "hydroponics": [
+      { "say": "Harvest from a tray", "like": "^harvest tray (?<what>.+)$" },
+      { "say": "Look after the water", "like": "^(?<what>(?:top up a tray's solution|check a tray's pH|flush a tray's salts|clean a tray's feed lines|calibrate a tray's EC meter|balance a tray's micronutrients|chill a tray's reservoir))$" },
+      { "say": "Look after the plants", "like": "^(?<what>(?:aerate a tray's roots|trim a tray's leaves|adjust a tray's light|hand pollinate a tray|prune a tray's shoots|sterilize a tray's edges))$" } ]
   },
   "xp_sources": [
     { "id": "chet_common", "skill": "calibration", "xp": 5, "how": "Tune a path radio (common)" },

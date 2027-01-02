@@ -38,7 +38,7 @@ func _turn(lean: float) -> void:
 
 func _text(at: Vector2, words: String, tint: Color) -> void:
 	var font := get_theme_default_font()
-	draw_string_outline(font, at - Vector2(50, -6), words, HORIZONTAL_ALIGNMENT_CENTER, 100, 18, 6, Blanket.LINE)
+	draw_string_outline(font, at - Vector2(50, -6), words, HORIZONTAL_ALIGNMENT_CENTER, 100, 18, 6, Color.WHITE)
 	draw_string(font, at - Vector2(50, -6), words, HORIZONTAL_ALIGNMENT_CENTER, 100, 18, tint)
 
 
@@ -58,19 +58,19 @@ func _draw() -> void:
 		_middle_patch()
 	else:
 		for i: int in 4:
-			draw_line(at[i], at[(i + 1) % 4], ScopeTheme.INK, 2)
+			draw_line(at[i], at[(i + 1) % 4], PaperTheme.INK, 2)
 	if row.stage in ["leans", "square"]:
 		var tapes := BlanketQuest.tapes_m(_lean)
 		for i: int in 2:
-			var tint: Color = ScopeTheme.TEAL if i == 0 else ScopeTheme.AMBER
+			var tint: Color = PaperTheme.TEAL_INK if i == 0 else PaperTheme.RUST_INK
 			draw_line(at[i], at[i + 2], tint, 3)
 			# Each number sits under the near end of its own tape, off the pattern.
 			_text(at[i] + Vector2(24 - 48 * i, 18), SP811.number(tapes[i], 2) + " m", tint)
 	elif row.stage in ["", "asked"]:
-		_text((at[0] + at[1]) * 0.5 + Vector2(0, 16), SP811.number(t.long_m, 1) + " m", ScopeTheme.INK)
-		_text((at[2] + at[3]) * 0.5 - Vector2(0, 14), SP811.number(t.long_m, 1) + " m", ScopeTheme.INK)
+		_text((at[0] + at[1]) * 0.5 + Vector2(0, 16), SP811.number(t.long_m, 1) + " m", PaperTheme.INK)
+		_text((at[2] + at[3]) * 0.5 - Vector2(0, 14), SP811.number(t.long_m, 1) + " m", PaperTheme.INK)
 		for side: Array in [[1, 2, -30], [3, 0, 30]]:
-			_text((at[side[0]] + at[side[1]]) * 0.5 + Vector2(side[2], 0), SP811.number(t.short_m, 1) + " m", ScopeTheme.INK)
+			_text((at[side[0]] + at[side[1]]) * 0.5 + Vector2(side[2], 0), SP811.number(t.short_m, 1) + " m", PaperTheme.INK)
 	for spot: Vector2 in at:
 		draw_circle(spot, 7, Blanket.LINE)
 		draw_circle(spot, 5, Blanket.TERRACOTTA)
@@ -98,10 +98,10 @@ func _wide_and_narrow() -> void:
 	var at: Array[Vector2] = [MID + Vector2(-100, 60), MID + Vector2(100, 60), MID + Vector2(52, -60), MID + Vector2(-52, -60)]
 	draw_colored_polygon(PackedVector2Array(at), Color(Blanket.BLUE, 0.35))
 	for i: int in 4:
-		draw_line(at[i], at[(i + 1) % 4], ScopeTheme.INK, 2)
+		draw_line(at[i], at[(i + 1) % 4], PaperTheme.INK, 2)
 	var long: float = at[0].distance_to(at[2]) / METER
 	for i: int in 2:
-		var tint: Color = ScopeTheme.TEAL if i == 0 else ScopeTheme.AMBER
+		var tint: Color = PaperTheme.TEAL_INK if i == 0 else PaperTheme.RUST_INK
 		draw_line(at[i], at[i + 2], tint, 3)
 		_text(at[i] + Vector2(24 - 48 * i, 18), SP811.number(long, 2) + " m", tint)
 	for spot: Vector2 in at:

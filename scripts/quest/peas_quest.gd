@@ -202,7 +202,7 @@ class PeaPictures extends SideCardUI.Pictures:
 			var style := StyleBoxFlat.new()
 			style.set_corner_radius_all(16)
 			style.set_border_width_all(4)
-			style.border_color = ScopeTheme.TEAL if tray else ScopeTheme.AMBER
+			style.border_color = PaperTheme.TEAL_INK if tray else PaperTheme.RUST_INK
 			style.bg_color = Color("#b9ebe3") if tray else ScopeTheme.ENAMEL_TOP
 			draw_style_box(style, Rect2(center - box / 2, box))
 			for i: int in count:

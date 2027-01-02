@@ -104,8 +104,8 @@ func test_the_bench_and_the_quest_board_use_their_themes() -> String:
 	var ui := QuestsUI.new()
 	_root().add_child(ui)
 	var problem: String = ""
-	if (bench.get_node("Panel") as Control).theme != ScopeTheme.theme():
-		problem = "The bench must carry ScopeTheme."
+	if (bench.get_node("Panel") as Control).theme != PaperTheme.theme():
+		problem = "The bench must carry PaperTheme."
 	elif ui.theme != PaperTheme.theme():
 		problem = "The quest board must carry PaperTheme."
 	elif (bench.get_node("Panel") as Control).theme_type_variation != ScopeTheme.SHELL:
@@ -126,12 +126,19 @@ func test_the_verdict_colour_is_teal_amber_or_red() -> String:
 			return "Band %d is %s, wanted %s" % [band, ScopeTheme.band_color(band), want[band]]
 	var bench: CalBenchUI = _bench()
 	var label: Label = bench.get_node("%ResultLabel")
-	bench._paint_result(ScopeTheme.AMBER)
-	var amber: bool = label.get_theme_color(&"font_color") == ScopeTheme.AMBER
-	bench._paint_result(ScopeTheme.RED)
-	var red: bool = label.get_theme_color(&"font_color") == ScopeTheme.RED
+	# On the paper each verdict has its own ink and its own picture, so color is never the only sign.
+	var looks: Dictionary = { ScopeTheme.TEAL: [PaperTheme.GOOD, &"tick"], ScopeTheme.AMBER: [PaperTheme.WARN, &"care"], ScopeTheme.RED: [PaperTheme.BAD, &"cross"] }
+	var problem: String = ""
+	for color: Color in looks:
+		bench._paint_result(color)
+		var right: bool = label.get_theme_color(&"font_color") == looks[color][0] and bench._summary.get_theme_color(&"font_color") == looks[color][0]
+		if not right or not bench._verdict_sticker.visible or bench._verdict_sticker._kind != looks[color][1]:
+			problem = "The result must take the verdict's ink and picture (%s)." % looks[color][1]
+	bench._paint_result(ScopeTheme.INK)
+	if bench._verdict_sticker.visible:
+		problem = "With no verdict there is no picture."
 	_free(bench)
-	return "" if amber and red else "The result line must take the verdict colour."
+	return problem
 
 
 func _chain_texts(bench: CalBenchUI) -> PackedStringArray:

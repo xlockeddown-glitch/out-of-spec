@@ -1,0 +1,39 @@
+{
+	"_note": "What StreetKit puts along the roads. Every pole of a line is joined to the next by three cables. Distances in meters, turns in degrees: 0 faces south, 90 faces east.",
+	"numbers": {"words_m": 0.5, "pennant_gap_m": 0.62, "glow_night": 2.2, "glow_day": 0.25, "sag": 0.07, "sag_most_m": 0.5, "zone_m": 48, "cable_radius_m": 0.022},
+	"lines": [
+		{"id": "square", "pennants": true, "poles": [[-3.5, 31.75], [16.5, 30.5]]},
+		{"id": "market_road", "pennants": false, "poles": [[-3.5, 31.75], [-8.5, 41.0], [-17.0, 47.5], [-19.5, 55.0], [-18.5, 64.0], [-18.0, 73.0], [-21.0, 83.0]]},
+		{"id": "lab_road", "pennants": false, "poles": [[16.5, 30.5], [22.5, 27.0], [30.5, 22.5], [36.5, 14.5]]},
+		{"id": "east_road", "pennants": false, "poles": [[36.5, 14.5], [43.5, 21.5], [53.5, 23.0], [62.5, 30.5]]},
+		{"id": "cave_road", "pennants": false, "poles": [[16.5, 30.5], [20.0, 38.5], [22.0, 46.0], [23.5, 55.0], [32.0, 60.5], [43.0, 63.0]]},
+		{"id": "works_road", "pennants": false, "poles": [[24.0, -27.5], [23.5, -36.5], [17.5, -43.5], [10.0, -51.0], [6.0, -60.0], [2.5, -68.5]]},
+		{"id": "science_road", "pennants": false, "poles": [[-29.5, -13.5], [-31.0, -25.0], [-29.5, -38.5], [-31.0, -50.0], [-33.0, -57.0]]}
+	],
+	"pieces": [
+		{"kind": "vendor", "at": [-4.25, 36.0], "turn": 70},
+		{"kind": "bench", "at": [-4.0, 33.75], "turn": 75},
+		{"kind": "sign", "at": [11.0, 43.5], "turn": 45, "picture": "shuttle", "words": "Shuttle"},
+		{"kind": "bench", "at": [-8.0, 26.0], "turn": 60},
+		{"kind": "vendor", "at": [13.25, 47.25], "turn": 45},
+		{"kind": "sign", "at": [5.5, -11.0], "turn": 45, "picture": "carrot", "words": "Farm"},
+		{"kind": "bench", "at": [21.0, 41.0], "turn": 0},
+		{"kind": "vendor", "at": [26.5, 25.5], "turn": 0},
+		{"kind": "bench", "at": [33.5, 21.5], "turn": 0},
+		{"kind": "vendor", "at": [-18.5, 59.5], "turn": 90},
+		{"kind": "bench", "at": [-17.5, 76.0], "turn": 90},
+		{"kind": "bench", "at": [-8.0, 56.0], "turn": 45},
+		{"kind": "sign", "at": [-21.5, 85.25], "turn": 60, "picture": "flower", "words": "Market"},
+		{"kind": "bench", "at": [-21.75, 88.0], "turn": 80},
+		{"kind": "vendor", "at": [-22.25, 91.0], "turn": 70},
+		{"kind": "bench", "at": [-6.0, 83.5], "turn": 20},
+		{"kind": "sign", "at": [4.5, 84.5], "turn": 45, "picture": "shuttle", "words": "Shuttle"},
+		{"kind": "sign", "at": [1.5, -34.75], "turn": 50, "picture": "cog", "words": "Workshop"},
+		{"kind": "vendor", "at": [-1.25, -40.25], "turn": 80},
+		{"kind": "bench", "at": [-0.25, -43.5], "turn": 80},
+		{"kind": "bench", "at": [12.0, -47.0], "turn": 20},
+		{"kind": "sign", "at": [-33.5, -54.0], "turn": 45, "picture": "flask", "words": "Lab"},
+		{"kind": "bench", "at": [-45.0, -53.25], "turn": 20},
+		{"kind": "vendor", "at": [-31.5, -57.25], "turn": 45}
+	]
+}
