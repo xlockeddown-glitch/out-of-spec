@@ -163,6 +163,19 @@ static func _all() -> Dictionary[String, Look]:
 	black.marks = ["velvet"]
 	_looks["brazilian_black"] = black
 
+	# A climber: dark velvet all over but for her feet.
+	var pinktoe := Look.new()
+	pinktoe.abdomen = Color(0.13, 0.1, 0.15)
+	pinktoe.prosoma = Color(0.25, 0.2, 0.28)
+	pinktoe.leg = Color(0.15, 0.12, 0.17)
+	pinktoe.shin_bands = [[0.72, 1.0, Color(0.98, 0.5, 0.64)]]
+	pinktoe.muzzle = Color(0.36, 0.28, 0.38)
+	pinktoe.sock = Color(1.0, 0.56, 0.7)
+	pinktoe.fluff = 1.2
+	pinktoe.abdomen_size = Vector3(0.96, 1.0, 1.06)
+	pinktoe.marks = ["velvet", "pink feet"]
+	_looks["pinktoe"] = pinktoe
+
 	var cobalt := Look.new()
 	cobalt.abdomen = Color(0.2, 0.27, 0.5)
 	cobalt.prosoma = Color(0.32, 0.45, 0.72)

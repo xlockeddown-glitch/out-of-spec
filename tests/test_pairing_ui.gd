@@ -131,8 +131,8 @@ func _in_dome(dome: Node) -> String:
 		return "She is in sight beside her egg sac."
 	GameState.pairing_state.merge({ "stage": "", "parents": [], "slings": { CURLY: 2, "cobalt_sentinel+curlyhair": 4 } }, true)
 	GameState.pairing_changed.emit()
-	if tank._sac.visible or tank._pair.get_child_count() != 0 or tank._tray.get_child_count() != 6 or not sentinel.is_visible_in_tree() or rig.visible:
-		return "After the hatching she is home and six slings are in the tray."
+	if tank._sac.visible or tank._pair.get_child_count() != 0 or not tank._shelf.visible or _on_the_shelf(tank._shelf) != 6 or not sentinel.is_visible_in_tree() or rig.visible:
+		return "After the hatching she is home and six young are on the shelf."
 	if not main_spider.get_children().any(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible):
 		return "The Curlyhair must be back in its own tank."
 	var back: Array[Node] = main_spider.get_children().filter(func(part: Node) -> bool: return part is Node3D and (part as Node3D).visible)
@@ -361,3 +361,11 @@ func _box(node: Node3D, only: Array[String] = []) -> AABB:
 			out = AABB(at, Vector3.ZERO) if first else out.expand(at)
 			first = false
 	return out
+
+
+## How many young the shelf shows.
+func _on_the_shelf(shelf: BabyShelf) -> int:
+	var count: int = 0
+	for batch: MultiMeshInstance3D in shelf.find_children("*", "MultiMeshInstance3D", true, false):
+		count += batch.multimesh.instance_count
+	return count

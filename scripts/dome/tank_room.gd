@@ -18,6 +18,7 @@ const HABITS: Dictionary[String, Habit] = {
 	"cobalt_sentinel": Habit.BURROW,  # Cyriopagopus lividus
 	"tin_can_drifter": Habit.GROUND,  # a Curlyhair morph
 	"frostline_ember_knee": Habit.GROUND,  # a Redknee morph
+	"pinktoe": Habit.TREE,  # Avicularia avicularia
 	# Not real, so this is the game's own choice. [PLACEHOLDER]
 	"terracotta_knee": Habit.GROUND,
 	"banded_regolith_runner": Habit.GROUND,

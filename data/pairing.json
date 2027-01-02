@@ -5,6 +5,7 @@
     "costa_1992": "Costa and Perez-Miles 1992, Notes on Mating and Reproductive Success of Ceropelma longisternalis, Journal of Arachnology 20: 129-133. He clasps her fangs with his foreleg spurs; five insertions in 5.3 min; sac 160 d after mating; young out 49 d later; a female that molts is a virgin again; she molted 85 d after the young came out.",
     "ferretti": "livescience.com/54283-animal-sex-tarantulas.html, with N. Ferretti and F. Perez-Miles: palp drumming and body vibrations tell her his species; she taps back; his spurs hold her fangs; being eaten is rare.",
     "curlyhair": "en.wikipedia.org/wiki/Tliltocatl_albopilosus, after Baxter 1993, Keeping and Breeding Tarantulas: a sac of 300 to 500 eggs, 7 to 8 weeks at 24 to 27 C. Keepers' dates (arachnoboards.com/threads/brachypelma-albopilosum.45776) put the sac 2 to 5 months after mating in most reports, and one pairing ended with a molt and no sac.",
+    "pinktoe": "Breeders of Avicularia avicularia keep the female at 24 to 27 C for her eggs, a little warmer than she needs by herself (21 to 27 C).",
     "sac_care": "minibeastwildlife.com.au/breeding-australian-tarantulas/4: about 60 d in the sac; the mother turns it; from about day 30 the eggs are 'eggs with legs'; some mothers eat their eggs. birdspiders.ch/how-do-tarantulas-mate-and-breed, after Prentice 1997: guarding females were never seen without a front leg on the sac.",
     "loan": "spidershoppe.com/blogs/news/breeding-loan-etiquette: a mature male is lent to the female's owner; his best breeding time is about 1 to 3 months."
   },
@@ -14,7 +15,7 @@
   "hatch_days": 5.0,
   "rest_days": 2.0,
   "_climate_note": "What her eggs need. sac_temp_c gives a species' own sourced range; the others get temp_share of her band's width around its middle, the same 3/8 that the Curlyhair's 24 to 27 is of her 20 to 28. No source gives a humidity range that keepers agree on, so humidity_share is the game's own [PLACEHOLDER], narrow enough that calibration matters. The two leasts keep the choosiest species possible for a careful lab.",
-  "sac_temp_c": { "curlyhair": [24.0, 27.0] },
+  "sac_temp_c": { "curlyhair": [24.0, 27.0], "pinktoe": [24.0, 27.0] },
   "sac_humidity_pct": {},
   "humidity_share": 0.15,
   "humidity_least": 1.6,

@@ -263,5 +263,21 @@
     "optical_silk_yield": 2,
     "lag_reduction_pct": 8,
     "_note": "A prestige morph: the climate and silk numbers are copied from mexican_redknee, so it has no stat edge. Name is a [PLACEHOLDER]."
+  },
+  {
+    "id": "pinktoe",
+    "common_name": "Pinktoe",
+    "scientific_name": "Avicularia avicularia",
+    "tier": "real",
+    "source": "Keepers' usual numbers for the species: 21 to 27 C and a relative humidity of 60 % to 70 %, with a lot of fresh air.",
+    "ideal_temp_c": 24,
+    "temp_tolerance_c": 3,
+    "ideal_humidity_pct": 65,
+    "humidity_tolerance_pct": 10,
+    "molt_days": 8,
+    "silk_grade": 1,
+    "optical_silk_yield": 2,
+    "lag_reduction_pct": 5,
+    "_note": "[PLACEHOLDER] The molt time, the silk numbers and how far the air may be off are the game's own: she grows fast, and she has no edge over the others. Real keepers hold her air within about 5 % and give her a tall home with air from two sides."
   }
 ]
