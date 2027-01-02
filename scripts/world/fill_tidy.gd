@@ -43,6 +43,8 @@ const MIXED: float = 0.5
 const BUSHES: Array[StringName] = [&"bush_a", &"bush_b", &"flower_mound", &"bush_a"]
 
 static var _work: Array[Rect2] = []
+## Where the slate of the star camp stands. It is no piece of the fill, but nothing may be set down on it.
+static var _slate: Vector2 = Vector2.INF
 ## What the last run did with each scene, for the tests and for anyone asking: place -> "kept", "moved" or "left out".
 static var fate: Dictionary[StringName, String] = {}
 
@@ -90,11 +92,12 @@ static func _clear_of(piece: Dictionary, others: Array[Dictionary]) -> bool:
 	for other: Dictionary in others:
 		if piece.at.distance_to(other.at) < piece.radius + other.radius:
 			return false
-	return true
+	return piece.at.distance_to(_slate) >= piece.radius + StarBoard.DISK
 
 
 static func tidy(world_seed: int, dealt: Array[Dictionary]) -> Array[Dictionary]:
 	fate.clear()
+	_slate = StarBoard.site(world_seed)
 	var beds: Array[Dictionary] = []
 	var plants: Array[Dictionary] = []
 	var scenes: Dictionary[StringName, Array] = {}
