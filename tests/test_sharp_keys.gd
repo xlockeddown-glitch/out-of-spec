@@ -1,5 +1,5 @@
 extends RefCounted
-## The card owns the glyph scale, even when PhoneZoom owns its layout.
+## The words on a quest page are sharp on a small screen, and its keys answer a press.
 
 const PhonePages := preload("res://tests/test_phone_readable.gd")
 const LegacyPage := preload("res://tests/test_phone_zoom.gd").Page
@@ -94,17 +94,16 @@ func _host_of(page: SideCardUI) -> Control:
 	return page._shell.panel.get_parent().get_parent() as Control
 
 
+## The letters are made for the scale they are seen at, and finer where that is less than one pixel to a unit.
 func _scale_problem(page: SideCardUI, key: Control) -> String:
 	var host: Control = _host_of(page)
-	var owner: CanvasItem = key
-	while owner != null and owner.oversampling_with_scale == CanvasItem.OVERSAMPLING_WITH_SCALE_PARENT_NODE:
-		owner = owner.get_parent() as CanvasItem
-	if owner != host or host.oversampling_with_scale != CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED:
-		return "The key does not inherit scale-based oversampling from the card."
-	var raster: float = _root.get_oversampling() * key.get_global_transform().get_scale().y
+	var raster: float = _root.get_oversampling()
+	if host.oversampling_with_scale == CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED:
+		raster *= host.scale.y
 	var on_screen: float = (_root.get_final_transform() * key.get_global_transform_with_canvas()).get_scale().y
-	if _root.oversampling_override != 0.0 or not is_equal_approx(raster, on_screen):
-		return "Glyph scale %.3f for screen scale %.3f, viewport override %.3f." % [raster, on_screen, _root.oversampling_override]
+	var least: float = on_screen * (PhoneZoom.FINE if host.has_meta(PhoneZoom.OWN_LETTERS) else 1.0)
+	if not is_equal_approx(raster, least):
+		return "Letters made at %.3f for a screen scale of %.3f, viewport override %.3f." % [raster, on_screen, _root.oversampling_override]
 	return ""
 
 
@@ -142,7 +141,7 @@ func test_each_card_oversamples_and_releases_its_host() -> String:
 		return "")
 
 
-func test_phone_zoom_moves_a_narrow_card_without_owning_its_glyph_scale() -> String:
+func test_phone_zoom_keeps_a_narrow_card_sharp() -> String:
 	return await _on_phone(func() -> String:
 		var page := SideCardUI.new()
 		page._paper = {"title": "Paper", "text": "A line of words."}
@@ -158,7 +157,29 @@ func test_phone_zoom_moves_a_narrow_card_without_owning_its_glyph_scale() -> Str
 		await _root.get_tree().process_frame
 		if why == "" and (_zoom._on or _host_of(page).scale != Vector2.ONE):
 			why = "The narrow card stayed zoomed when the window grew."
+		if why == "" and _root.oversampling_override != 0.0:
+			why = "The viewport override stayed when the window grew."
 		return why if why != "" else _scale_problem(page, page._close))
+
+
+## A laptop's window is not a phone, but the card makes itself larger there too.
+func test_a_wide_card_is_sharp_in_a_laptop_window_and_plain_in_a_large_one() -> String:
+	return await _on_phone(func() -> String:
+		var page: SideCardUI = _open(FORMS[0])
+		for dim: Vector2i in [LAPTOP, Vector2i(1920, 1080), LAPTOP]:
+			_resize(dim)
+			await PhonePages._until_the_phone_looks([page])
+			await _root.get_tree().process_frame
+			if dim == LAPTOP:
+				var why: String = _scale_problem(page, page._close)
+				if why != "":
+					return why
+			elif _root.oversampling_override != 0.0:
+				return "A page that was sharp already is drawn in another way."
+		page.free()
+		await _root.get_tree().process_frame
+		await _root.get_tree().process_frame
+		return "" if _root.oversampling_override == 0.0 else "The viewport override leaked.")
 
 
 func test_a_wide_card_suspends_a_legacy_viewport_override() -> String:

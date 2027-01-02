@@ -227,8 +227,6 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	_live_keys = quest in LIVE_KEYS
 	var host := Control.new()
-	host.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
-	host.set_meta(PhoneZoom.LOCAL_OVERSAMPLING, true)
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
@@ -343,6 +341,8 @@ func _fit() -> void:
 		# Canvas units normally shrink with the whole HUD. Keep a key at least 48 screen pixels tall.
 		var host: Control = center.get_parent()
 		var zoom := maxf(minf(1, size.y / 600), 0.8 / get_viewport().get_screen_transform().get_scale().y)
+		host.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+		host.set_meta(PhoneZoom.OWN_LETTERS, true)
 		host.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		host.scale = Vector2.ONE * zoom
 		host.size = size / zoom
@@ -377,12 +377,12 @@ func _exit_tree() -> void:
 func _button(parent: Control, text: String, press: Callable) -> void:
 	var button: Button = ScopeTheme.button(PlayerText.glue(text), 22)
 	button.custom_minimum_size = Vector2(58, 50)
+	parent.add_child(button)  # first, so that the key knows its margins
 	if _live_keys:
 		dress_key(button)
 		button.pressed.connect(_press_key.bind(button, press))
 	else:
 		button.pressed.connect(press)
-	parent.add_child(button)
 	_stops.append(button)
 
 
@@ -392,10 +392,10 @@ func dress_key(button: Button) -> void:
 	ScopeTheme.animate_key(button)
 
 
+## The next key is as warm as honey. The others have a light tint of the page's own sticker.
 func _face_key(button: Button, main: bool) -> void:
-	var warm: Color = PaperTheme.HONEY.lerp(_shell.sticker.color(), 0.35)
 	var face: StyleBox = button.get_theme_stylebox(&"normal")
-	PaperTheme.tint(button, warm if main else warm.lerp(Color.WHITE, 0.55),
+	PaperTheme.tint(button, PaperTheme.HONEY.lerp(PaperTheme.PEACH, 0.35) if main else _shell.sticker.color().lerp(Color.WHITE, 0.3),
 		face.get_margin(SIDE_LEFT), face.get_margin(SIDE_RIGHT))
 
 
@@ -665,7 +665,9 @@ func _refresh() -> void:
 	if _wide:
 		for stop: Control in _stops:
 			stop.custom_minimum_size = stop.custom_minimum_size.max(Vector2(62, 62))
-			stop.add_theme_font_size_override(&"font_size", 19)
+			# A lone minus or plus is a small mark on a large key.
+			var mark: bool = _live_keys and stop is Button and (stop as Button).text in ["−", "+"]
+			stop.add_theme_font_size_override(&"font_size", 32 if mark else 19)
 			if stop is Button and (stop.get_parent() == _actions or stop.get_parent() is HandWork):
 				stop.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	else:
@@ -714,7 +716,7 @@ func _answer() -> void:
 		return
 	_send(&"side_answer", text.to_float())
 
-func _send(action: StringName, arg: Variant, source: Button = null) -> void:
+func _send(action: StringName, arg: Variant) -> void:
 	if _busy or is_queued_for_deletion() or Time.get_ticks_msec() < _hold_until:
 		if _again != null and _again.visible and not is_queued_for_deletion():
 			_wait_on().grab_focus()
@@ -722,7 +724,7 @@ func _send(action: StringName, arg: Variant, source: Button = null) -> void:
 	_busy = true
 	var before := _shown
 	var stage: String = SideCase.stage_of(GameState, quest)
-	var key: Button = source if source != null else (_pressed_key if _pressed_key != null else _main_key)
+	var key: Button = _pressed_key if _pressed_key != null else _main_key if is_instance_valid(_main_key) else null
 	var caption: String = key.text if is_instance_valid(key) else ""
 	var answer: Variant = await FarmCommands.request(action, [quest, arg])
 	if not is_inside_tree() or is_queued_for_deletion():

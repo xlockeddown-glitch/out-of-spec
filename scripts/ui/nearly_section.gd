@@ -46,10 +46,10 @@ func _add_keys() -> void:
 func _key(caption: String, what: Callable) -> void:
 	var button: Button = ScopeTheme.button(caption, 26)
 	button.custom_minimum_size = Vector2(70, 62)
+	_keys.add_child(button)
 	if page != null:
 		page.dress_key(button)
 	button.pressed.connect(what)
-	_keys.add_child(button)
 	_buttons.append(button)
 
 
@@ -167,6 +167,8 @@ func _write(at: Vector2, words: String, color: Color, font_size: int = 15) -> vo
 	var from := Vector2(clampf(at.x - wide / 2, 6, maxf(6, _paper.size.x - wide - 6)), at.y)
 	# A phone makes the whole page larger, and the letters are blurred unless they are made for that size.
 	var large: float = _paper.get_viewport().get_final_transform().get_scale().y * _paper.get_global_transform_with_canvas().get_scale().y
+	if large < 0.99:
+		large *= PhoneZoom.FINE
 	_paper.draw_string(font, from, words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color, TextServer.JUSTIFICATION_KASHIDA | TextServer.JUSTIFICATION_WORD_BOUND, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, large)
 
 

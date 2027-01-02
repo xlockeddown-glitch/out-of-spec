@@ -78,7 +78,7 @@ func _process(delta: float) -> void:
 		page._shell.note.text = job.line("too_soon")
 		ScopeTheme.key_verdict(key, false)
 	else:
-		page._send(&"side_read", finished, key)
+		page._press_key(key, page._send.bind(&"side_read", finished))
 
 
 func _picture() -> void:
