@@ -182,6 +182,11 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	await world._frames()
 	if not camp._tray.get_node("Tails").visible or not card._number or card._pictures.views != [10, 30]:
 		return "Missing sprouts or tin."
+	if card._lines.get_child_count() != 2:
+		return "The sprout count and the question should both be there."
+	for note: Label in card._lines.get_children():
+		if note.has_theme_stylebox_override(&"normal"):
+			return "The note looks like a key: " + note.text
 	var saved: Dictionary = Hill.Offers.new()._saved(GameState)
 	card._number.text = "8"
 	var before: float = GameClock.elapsed_days
