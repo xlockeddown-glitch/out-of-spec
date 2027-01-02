@@ -133,10 +133,10 @@ func test_the_window_line_is_short_and_says_when() -> String:
 	if Shuttle.window_line(Shuttle.PHOBOS, _h(14.0)) != "Phobos: window open, closes 20:30, in 30 minutes.":
 		problems.append("Phobos in its second window: '%s'" % Shuttle.window_line(Shuttle.PHOBOS, _h(14.0)))
 	var up: String = Shuttle.window_line(Shuttle.DEIMOS, _h(36.0))
-	if up != "Deimos: up, closes in 1 day.":
+	if up != "Deimos: window open, closes in 1 day.":
 		problems.append("Deimos up with a day to run: '%s'" % up)
 	var down: String = Shuttle.window_line(Shuttle.DEIMOS, _h(70.0))
-	if not down.begins_with("Deimos: down, up again in 2 days"):
+	if not down.begins_with("Deimos: window closed, opens in 2 days"):
 		problems.append("Deimos down: '%s'" % down)
 	if Shuttle.span_text(0.2) != "12 minutes" or Shuttle.span_text(3.0 + 10.0 / 60.0) != "3 hours 10 minutes":
 		problems.append("A span of hours reads in hours and minutes.")
@@ -160,10 +160,10 @@ func test_trip_problem_names_each_reason_in_turn() -> String:
 	if Shuttle.license_problem(5, true) != "" or Shuttle.license_problem(1, false) == "":
 		problems.append("The license is what counts, not the level, once it is held.")
 	var down: String = Shuttle.trip_problem(Shuttle.PHOBOS, 20, true, 500, 1, _h(6.0), true)
-	if down != Shuttle.window_line(Shuttle.PHOBOS, _h(6.0)) or down.contains("down") or down.count("Phobos") != 1:
+	if down != Shuttle.window_line(Shuttle.PHOBOS, _h(6.0)) or down.contains("closed") or down.count("Phobos") != 1:
 		problems.append("Phobos shut: the window line alone, the moon named once: '%s'" % down)
 	var deimos_down: String = Shuttle.trip_problem(Shuttle.DEIMOS, 20, true, 500, 1, _h(70.0), true)
-	if deimos_down.count("Deimos") != 1 or deimos_down.count("down") != 1:
+	if deimos_down.count("Deimos") != 1 or deimos_down.count("closed") != 1:
 		problems.append("Deimos shut says it once: '%s'" % deimos_down)
 	var short: String = Shuttle.trip_problem(Shuttle.PHOBOS, 20, true, fare * 2 - 1, 2, open, true)
 	if not short.contains("%d CR" % fare) or not short.contains("Phobos") or not short.contains("%d CR" % (fare * 2)):
@@ -172,10 +172,10 @@ func test_trip_problem_names_each_reason_in_turn() -> String:
 		problems.append("Exactly two fares is enough.")
 	# Hour 46.6 of the game is day 2, past its 02:00 recall at hour 44.
 	var late: String = Shuttle.trip_problem(Shuttle.PHOBOS, 20, true, 500, 1, _h(46.6), true)
-	if not late.contains("recall") or not late.contains("02:00"):
+	if not late.contains("be back by") or not late.contains("02:00"):
 		problems.append("A window after the recall: '%s'" % late)
 	var deimos_late: String = Shuttle.trip_problem(Shuttle.DEIMOS, 20, true, 500, 1, _h(40.0), true)
-	if not deimos_late.contains("recall"):
+	if not deimos_late.contains("be back by"):
 		problems.append("Deimos up, with the recall less than a trip away: '%s'" % deimos_late)
 	var no_hub: String = Shuttle.trip_problem(Shuttle.DEIMOS, 20, true, 500, 1, _h(10.0), false)
 	if no_hub != Shuttle.text("no_hub_text") % "Deimos":
@@ -186,9 +186,9 @@ func test_trip_problem_names_each_reason_in_turn() -> String:
 	# hours (20:00 on the clock) and not a minute after, and not at 01:00 either.
 	if Shuttle.trip_problem(Shuttle.DEIMOS, 20, true, 500, 1, _h(14.0), true) != "":
 		problems.append("A trip that gets back exactly at the recall was refused.")
-	if not Shuttle.trip_problem(Shuttle.DEIMOS, 20, true, 500, 1, _h(14.02), true).contains("recall"):
+	if not Shuttle.trip_problem(Shuttle.DEIMOS, 20, true, 500, 1, _h(14.02), true).contains("be back by"):
 		problems.append("A trip that gets back after the recall was allowed.")
-	if not Shuttle.trip_problem(Shuttle.DEIMOS, 20, true, 500, 1, _h(19.0), true).contains("recall"):
+	if not Shuttle.trip_problem(Shuttle.DEIMOS, 20, true, 500, 1, _h(19.0), true).contains("be back by"):
 		problems.append("A trip starting at 01:00 was allowed.")
 	for bad: Array in [["luna", 1], [Shuttle.PHOBOS, 0], [Shuttle.PHOBOS, Shuttle.party_most() + 1]]:
 		if Shuttle.trip_problem(str(bad[0]), 20, true, 5000, int(bad[1]), open, true) == "":
@@ -205,7 +205,7 @@ func test_book_shuttle_refuses_the_unlicensed_and_lets_an_open_deimos_booking_th
 	if unlicensed == "" or gs.credits != 500:
 		problems.append("An unlicensed booking: '%s', %d CR" % [unlicensed, gs.credits])
 	gs.shuttle_licensed = true
-	if _lines(gs, "booked") != 0:
+	if _lines(gs, "day trip to") != 0:
 		problems.append("A refused booking must not be told as a booking.")
 	var deimos: String = gs.book_shuttle(Shuttle.DEIMOS, [gs.local_player_id])
 	if deimos != "" or gs.credits != 500 - Shuttle.fare():

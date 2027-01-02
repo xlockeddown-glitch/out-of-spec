@@ -1,6 +1,6 @@
 class_name TownFronts
 extends Node3D
-## The small closed shop fronts round Station Square (slice 1268). Scenery, but solid.
+## Closed shops round Station Square and cottages above the lake. Scenery, but solid.
 ##
 ## Nothing about them is saved or sent. Whether one stands follows from what every player's game
 ## already knows: the map seed, the day, what is dug, built and planted, and where people and vehicles
@@ -10,7 +10,8 @@ extends Node3D
 const PATH := "res://data/town_fronts.json"
 
 static var _table: Dictionary = {}
-static var _rows: Array[Dictionary] = []
+static var _shops: Array[Dictionary] = []
+static var _plots: Array[Dictionary] = []
 static var _by_cell: Dictionary[Vector2i, int] = {}
 ## Plots a seed leaves no room for: ore, boulders and small scenes were dealt there first.
 static var _taken: Dictionary[int, bool] = {}
@@ -36,7 +37,8 @@ var _poll_s: float = 0.0
 
 static func reset() -> void:
 	_table.clear()
-	_rows.clear()
+	_shops.clear()
+	_plots.clear()
 	_by_cell.clear()
 	_taken_ready = false
 	forget()
@@ -57,33 +59,47 @@ static func number(key: String) -> float:
 	return float(table()["numbers"][key])
 
 
-## Every front: {id, at, turn, half, round, plan, box, cells, words, note, board, slate}. `plan` is its solid
-## outline on the map. Turns follow StreetKit: 0 faces south, 90 faces east.
+## Just the shops, still at the same indices in the combined list.
 static func rows() -> Array[Dictionary]:
-	if _rows.is_empty():
-		for row: Dictionary in table()["fronts"]:
-			var at := Vector2(row["at"][0], row["at"][1])
-			var turn: float = deg_to_rad(float(row["turn"]))
-			var round_m: float = float(row.get("round", 0.0))
-			var half := Vector2.ONE * round_m if round_m > 0.0 else Vector2(row["half"][0], row["half"][1])
-			var plan := PackedVector2Array()
-			if round_m > 0.0:
-				for k: int in 16:
-					plan.append(at + Vector2.from_angle(TAU * k / 16.0) * round_m)
-			else:
-				for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-					plan.append(at + (corner * half).rotated(-turn))
-			var box := Rect2(plan[0], Vector2.ZERO)
-			for p: Vector2 in plan:
-				box = box.expand(p)
-			var cells: Array[Vector2i] = []
-			for cell: Vector2i in StreetKit.cells(box):
-				if _meets(plan, Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M)):
-					cells.append(cell)
-					_by_cell[cell] = _rows.size()
-			_rows.append({"id": str(row["id"]), "at": at, "turn": turn, "half": half, "round": round_m, "plan": plan, "box": box,
-					"cells": cells, "words": str(row["words"]), "note": str(row["note"]), "board": row["board"], "slate": row["slate"]})
-	return _rows
+	plots()
+	return _shops
+
+
+## Both kinds use one cell index and one set of collision and clearance rules.
+## Turns follow StreetKit. Zero faces south and 90 faces east.
+static func plots() -> Array[Dictionary]:
+	if _plots.is_empty():
+		for shop: Dictionary in table()["fronts"]:
+			_add_plot(shop)
+			_shops.append(_plots.back())
+		for cottage: Dictionary in Waterside.cottages()["cottages"]:
+			_add_plot(cottage)
+	return _plots
+
+
+static func _add_plot(row: Dictionary) -> void:
+	var at := Vector2(row["at"][0], row["at"][1])
+	var turn: float = deg_to_rad(float(row["turn"]))
+	var round_m: float = float(row.get("round", 0.0))
+	var half := Vector2.ONE * round_m if round_m > 0.0 else Vector2(row["half"][0], row["half"][1])
+	var plan := PackedVector2Array()
+	if round_m > 0.0:
+		for k: int in 16:
+			plan.append(at + Vector2.from_angle(TAU * k / 16.0) * round_m)
+	else:
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			plan.append(at + (corner * half).rotated(-turn))
+	var box := Rect2(plan[0], Vector2.ZERO)
+	for p: Vector2 in plan:
+		box = box.expand(p)
+	var cells: Array[Vector2i] = []
+	for cell: Vector2i in StreetKit.cells(box):
+		if _meets(plan, Rect2(Vector2(cell) * Terrain.CELL_M, Vector2.ONE * Terrain.CELL_M)):
+			cells.append(cell)
+			_by_cell[cell] = _plots.size()
+	var plot := row.duplicate()
+	plot.merge({"at": at, "turn": turn, "half": half, "round": round_m, "plan": plan, "box": box, "cells": cells}, true)
+	_plots.append(plot)
 
 
 static func _meets(plan: PackedVector2Array, box: Rect2) -> bool:
@@ -93,22 +109,22 @@ static func _meets(plan: PackedVector2Array, box: Rect2) -> bool:
 
 ## The front whose plot holds this cell, or -1.
 static func plot_at(cell: Vector2i) -> int:
-	rows()
+	plots()
 	return _by_cell.get(cell, -1)
 
 
 ## For RoverAutopilot, as [middle, half, turn]. Every plot, standing or not, so a route never changes with them.
 static func hulls() -> Array[Array]:
 	var out: Array[Array] = []
-	for row: Dictionary in rows():
+	for row: Dictionary in plots():
 		out.append([row["at"], Vector2(-1.0, row["round"]) if row["round"] > 0.0 else row["half"], -row["turn"]])
 	return out
 
 
-## The ground people's detours keep off: every plot, for the same reason.
-static func boxes() -> Array[Rect2]:
+## People's detours keep off every plot. FillTidy still paints the original shop layout.
+static func boxes(include_cottages: bool = false) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for row: Dictionary in rows():
+	for row: Dictionary in (plots() if include_cottages else rows()):
 		out.append(row["box"])
 	return out
 
@@ -116,7 +132,7 @@ static func boxes() -> Array[Rect2]:
 ## The solid part of the fronts that stand, in narrow upright boxes, for checks that know no turned ones.
 static func solids(farm: Node) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for k: int in rows().size():
+	for k: int in plots().size():
 		if stands(farm, k):
 			out.append_array(strips(k))
 	return out
@@ -124,12 +140,12 @@ static func solids(farm: Node) -> Array[Rect2]:
 
 static func strips(k: int) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	var box: Rect2 = rows()[k]["box"]
+	var box: Rect2 = plots()[k]["box"]
 	var count: int = ceili(box.size.x / number("strip_m"))
 	var wide: float = box.size.x / count
 	for i: int in count:
 		var left: float = box.position.x + wide * i
-		var cut: Array[PackedVector2Array] = Geometry2D.intersect_polygons(rows()[k]["plan"], PackedVector2Array([
+		var cut: Array[PackedVector2Array] = Geometry2D.intersect_polygons(plots()[k]["plan"], PackedVector2Array([
 				Vector2(left, box.position.y - 1.0), Vector2(left + wide, box.position.y - 1.0),
 				Vector2(left + wide, box.end.y + 1.0), Vector2(left, box.end.y + 1.0)]))
 		for part: PackedVector2Array in cut:
@@ -149,7 +165,9 @@ static func stands(farm: Node, k: int) -> bool:
 
 ## Something of a player's is on the plot, or ore that grew back there.
 static func is_used(farm: Node, k: int) -> bool:
-	for cell: Vector2i in rows()[k]["cells"]:
+	for cell: Vector2i in plots()[k]["cells"]:
+		if k >= _shops.size() and Vector3i(cell.x, 0, cell.y) in farm.tilled_cells:
+			return true
 		if cell in farm.dug or cell in farm.new_pockets or farm.forage_covered((Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M):
 			return true
 	return false
@@ -170,14 +188,25 @@ static func seed_taken(world_seed: int) -> Dictionary[int, bool]:
 	for piece: Dictionary in MapFillNear.dealt_layout(world_seed) + MapFillNear.layout(world_seed):
 		if piece["place"] != &"":
 			things.append(Rect2(piece["at"], Vector2.ZERO).grow(piece["radius"]))
-	for k: int in rows().size():
-		if rows()[k]["cells"].any(func(cell: Vector2i) -> bool: return ore.has(cell)) \
-				or things.any(func(thing: Rect2) -> bool: return _meets(rows()[k]["plan"], thing.grow(0.3))):
+	for k: int in plots().size():
+		var row: Dictionary = _plots[k]
+		if row.cells.any(func(cell: Vector2i) -> bool: return ore.has(cell)) \
+				or (k >= _shops.size() and Waterside.cottage_reserved(row, world_seed)) \
+				or _overlaps(row, things, 0.3):
 			out[k] = true
 	_taken = out
 	_taken_seed = world_seed
 	_taken_ready = true
 	return out
+
+
+## Most of the day's places are a long way off. Only clip polygons near the plot.
+static func _overlaps(row: Dictionary, things: Array[Rect2], margin: float) -> bool:
+	var near: Rect2 = row.box.grow(margin)
+	for thing: Rect2 in things:
+		if near.intersects(thing, true) and _meets(row.plan, thing.grow(margin)):
+			return true
+	return false
 
 
 static func today_taken(farm: Node) -> Dictionary[int, bool]:
@@ -192,9 +221,19 @@ static func today_taken(farm: Node) -> Dictionary[int, bool]:
 	for cell: Vector2i in PingCase.pod_cells(PingCase.of(farm.second_state)) + NanaCase.kept_cells(NanaCase.of(farm.second_state)):
 		ground[cell] = true
 	var things: Array[Rect2] = places_today(farm, day)
-	for k: int in rows().size():
-		if rows()[k]["cells"].any(func(cell: Vector2i) -> bool: return ground.has(cell)) \
-				or things.any(func(thing: Rect2) -> bool: return _meets(rows()[k]["plan"], thing.grow(number("keep_m")))):
+	# The lake plots are also on ground where either dew morning can land. Tonight's lights count from
+	# the morning on, so that a cottage never goes at dusk while somebody looks at it.
+	var for_homes: Array[Rect2] = things.duplicate()
+	for at: Vector2 in Waterside.lights_tonight(farm, day):
+		if at.is_finite():
+			for_homes.append(Rect2(at, Vector2.ZERO).grow(0.3))
+	var fixed := MugTrays.FarmSpots.fixed(farm.world_seed, day)
+	var finds: Array[Vector2] = MugTrays._sites(farm.world_seed, day)
+	for k: int in plots().size():
+		var row: Dictionary = _plots[k]
+		if row.cells.any(func(cell: Vector2i) -> bool: return ground.has(cell)) \
+				or _overlaps(row, things if k < _shops.size() else for_homes, number("keep_m")) \
+				or (k >= _shops.size() and Waterside.cottage_covers(row, fixed, for_homes, finds)):
 			out[k] = true
 	# Looking a place up can write it down, which counts as a change.
 	_today = out
@@ -243,8 +282,8 @@ static func places_today(farm: Node, day: int) -> Array[Rect2]:
 ## Someone or something that can move is inside the solid part right now. A front that stands keeps them out,
 ## so leaning on its wall doesn't count.
 static func is_busy(farm: Node, k: int) -> bool:
-	var plan: PackedVector2Array = rows()[k]["plan"]
-	var middle: Vector2 = rows()[k]["at"]
+	var plan: PackedVector2Array = plots()[k]["plan"]
+	var middle: Vector2 = plots()[k]["at"]
 	var slack: float = number("slack_m")
 	for at: Vector2 in farm._build_walkers():
 		if at.distance_to(middle) < 5.0 and PuckerLook.plan_gap_m(plan, at) < Walker.RADIUS_M - slack:
@@ -277,13 +316,14 @@ static func problem(farm: Node, cell: Vector2i, building: bool = false) -> Strin
 	var k: int = plot_at(cell)
 	if k < 0 or not stands(farm, k):
 		return ""
-	return str(table()["build" if building else "dig"])
+	var text := table() if k < _shops.size() else Waterside.cottages()
+	return str(text["build" if building else "dig"])
 
 
 ## Whether a rover driving from `a` to `b` would run into a front that stands. One already there may leave.
 static func blocks_route(farm: Node, a: Vector2, b: Vector2) -> bool:
-	for k: int in rows().size():
-		var plan: PackedVector2Array = rows()[k]["plan"]
+	for k: int in plots().size():
+		var plan: PackedVector2Array = plots()[k]["plan"]
 		var was: float = PuckerLook.plan_gap_m(plan, a)
 		if was < 8.0 and PuckerLook.plan_gap_m(plan, b) < minf(was, StonePieces.ROVER_HALF.x) and stands(farm, k):
 			return true
@@ -294,7 +334,7 @@ static func blocks_route(farm: Node, a: Vector2, b: Vector2) -> bool:
 
 func _ready() -> void:
 	name = "TownFronts"
-	for row: Dictionary in rows():
+	for row: Dictionary in plots():
 		var look := MeshInstance3D.new()
 		look.name = str(row["id"]).capitalize()
 		look.mesh = look_of(row).mesh()
@@ -329,7 +369,7 @@ func refresh() -> void:
 	if GameState._walkers()._awaits_word:
 		return
 	var now: Array[bool] = []
-	for k: int in rows().size():
+	for k: int in plots().size():
 		now.append(stands(GameState, k))
 	if now == shown:
 		return
@@ -346,7 +386,7 @@ static func shown_cells() -> Dictionary[Vector2i, bool]:
 	if is_instance_valid(_here):
 		for k: int in _here.shown.size():
 			if _here.shown[k]:
-				for cell: Vector2i in rows()[k]["cells"]:
+				for cell: Vector2i in plots()[k]["cells"]:
 					out[cell] = true
 	return out
 
@@ -361,6 +401,8 @@ static func pose_of(row: Dictionary) -> Transform3D:
 
 
 static func look_of(row: Dictionary) -> StreetKit.Bag:
+	if not row.has("board"):
+		return StreetKit.model(StringName("waterside_cottage_" + row["id"]))
 	var bag := StreetKit.Bag.new()
 	bag.put(StreetKit.model(StringName("front_" + row["id"])), Transform3D.IDENTITY)
 	for part: Array in [[row["words"], row["board"]], [row["note"], row["slate"]]]:

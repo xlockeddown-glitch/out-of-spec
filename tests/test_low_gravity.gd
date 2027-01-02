@@ -312,7 +312,7 @@ func test_the_hint_names_the_jump_the_tether_and_its_state() -> String:
 		problems.append("The hint names the jump and tether keys.")
 	if off.contains("%s") or on.contains("%s"):
 		problems.append("The hint has no format slot left over.")
-	if off == on or not off.contains("off,") or not on.contains("on,"):
+	if off == on or not off.contains("off now") or not on.contains("on now"):
 		problems.append("The hint tells whether the tether is on.")
 	if not InputMap.has_action(&"moon_tether"):
 		problems.append("The tether action is in the InputMap.")

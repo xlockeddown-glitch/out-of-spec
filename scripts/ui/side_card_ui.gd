@@ -12,6 +12,7 @@ const STICKERS: Dictionary[String, Array] = {
 	"seven_watches": [&"clock", 3], "a_small_cloud": [&"drop", 2], "the_tray_that_stood_still": [&"wheel", 3],
 	"soup_for_a_spider": [&"spider", 4], "the_well_that_wandered": [&"map", 5], "the_honest_dipstick": [&"fuel", 3],
 	"colder_said_the_robot": [&"thermometer", 2], "nana_says_its_in_tune": [&"bell", 3], "soup_for_two": [&"pot", 0],
+	"penhallow_double_nine": [&"clock", 0], "penhallow_window_jam": [&"pot", 1], "upshaw_stool_mark": [&"dial", 3],
 	"the_wrong_green_stone": [&"lens", 1], "pims_big_tunnel": [&"map", 3], "the_frostline_clock": [&"clock", 2],
 	"a_hands_width": [&"hand", 0], "thousand_year_glow": [&"lamp", 5], "weighing_asterisk": [&"balance", 4],
 	"gerald_underground": [&"person", 1], "sorry_bolt": [&"wrench", 2], "which_winter": [&"log", 2],
