@@ -12,7 +12,7 @@
   "least_hours": 1.0,
   "lines": {
     "tab": "LOTS",
-    "intro": "These are small moons with one owner or none. I know somebody with a tug.",
+    "intro": "These are small moons with one owner or none. I know somebody with a tug who can bring one here.",
     "heard": "[Kestrel] You can fly now, so I can show you the back page of my Long List. Look under LOTS, and bring a jar.",
     "none": "Kestrel has no such rock.",
     "signed_already": "The farm already has its moon.",

@@ -33,11 +33,11 @@ func test_clods_lie_on_the_bank_and_tufts_off_the_road() -> String:
 		if clods.size() < 150 or clods.size() > 700 or tufts.size() < 50 or tufts.size() > 400:
 			return "%d clods and %d tufts for seed %d" % [clods.size(), tufts.size(), world_seed]
 		for clod: Dictionary in clods:
-			var inset: float = DrawnPaths.inset_at(clod["at"])
+			var inset: float = maxf(DrawnPaths.inset_at(clod["at"]), DrawnPaths.FootPaths.trail_inset(clod["at"]))
 			if inset > -GroundPieces.CLOD_NEAR_M or inset < -GroundPieces.CLOD_FAR_M:
 				return "A clod lies %.2f m from the sand at %s" % [-inset, clod["at"]]
 		for tuft: Dictionary in tufts:
-			if DrawnPaths.on_drawn_path(tuft["at"], 0.2):
+			if DrawnPaths.on_drawn_path(tuft["at"], 0.2) or DrawnPaths.FootPaths.trail_inset(tuft["at"]) > -0.2:
 				return "A tuft grows on the road at %s" % tuft["at"]
 		for piece: Dictionary in clods + tufts:
 			var at: Vector2 = piece["at"]

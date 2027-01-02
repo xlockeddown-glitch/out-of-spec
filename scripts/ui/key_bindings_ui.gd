@@ -19,7 +19,7 @@ const AROUND_PX: float = 344.0
 const FONT: int = 18
 ## Every line below is a [PLACEHOLDER].
 const TITLE: String = "CHANGE KEYS"
-const INTRO: String = "Pick a key or a button to change it. The grey ones stay as they are, so there is always a way out."
+const INTRO: String = "Pick a key or a button to change it. The gray ones stay as they are, so there is always a way out."
 const LISTEN_KEY: String = "Press the new key for %s. %s, or %s on a pad, keeps the old one."
 const LISTEN_PAD: String = "Press the new pad button for %s. %s on a keyboard, or %s, keeps the old one."
 const SWAP_ASK: String = "%s is %s. Swap the two?"
@@ -32,6 +32,17 @@ const RESET_ALL: String = "RESET ALL"
 const RESET_ALL_ASK: String = "Every key and button goes back to how the game came. Press RESET ALL again to do it."
 const RESET_ALL_DONE: String = "Every key and button is back to how the game came."
 const NO_BUTTON: String = "menu"
+## The picture and the color beside each group of the guide.
+const GROUP_LOOKS: Dictionary[String, Array] = {
+	"DRIVING": [&"wheel", PaperTheme.HONEY],
+	"ON FOOT": [&"person", PaperTheme.GREEN],
+	"FARMING": [&"leaf", PaperTheme.MINT],
+	"BUILDING AND STONE": [&"stone", PaperTheme.LILAC],
+	"MENUS": [&"paper", PaperTheme.BLUE],
+	"CO-OP SIGNALS": [&"bell", PaperTheme.PEACH],
+	"SHOPPING": [&"coin", PaperTheme.HONEY],
+	"PHONE": [&"phone", PaperTheme.LILAC],
+}
 
 var _scroll: ScrollContainer
 var _status: Label
@@ -66,7 +77,7 @@ static func open_from(guide: ControlsGuideUI) -> KeyBindingsUI:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_blocked_before = RoverController.input_blocked
@@ -100,8 +111,8 @@ func _build() -> void:
 	var title := Label.new()
 	title.text = TITLE
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
+	PaperTheme.dress_title(title, &"keycap", PaperTheme.LILAC)
 	column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
@@ -119,7 +130,7 @@ func _build() -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(rows)
 	_add_rows(rows)
-	_status = ScopeTheme.label("", ScopeTheme.CARD_INK, 20)
+	_status = ScopeTheme.label("", PaperTheme.INK, 20)
 	# Two lines high, so the panel never jumps when the words change.
 	_status.custom_minimum_size = Vector2(0, 60)
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -131,11 +142,11 @@ func _build() -> void:
 	_swap_row.add_theme_constant_override(&"separation", 12)
 	_swap_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_swap_row)
-	_swap_button = _bottom_button(_swap_row, "SWAP", _on_swap)
-	_keep_button = _bottom_button(_swap_row, "LEAVE IT", _on_keep)
-	_reset_all = _bottom_button(bottom, RESET_ALL, _on_reset_all)
+	_swap_button = _bottom_button(_swap_row, "SWAP", _on_swap, PaperTheme.GREEN)
+	_keep_button = _bottom_button(_swap_row, "LEAVE IT", _on_keep, PaperTheme.HONEY)
+	_reset_all = _bottom_button(bottom, RESET_ALL, _on_reset_all, PaperTheme.LILAC)
 	_reset_all.focus_exited.connect(_disarm)
-	_close_button = _bottom_button(bottom, "BACK  (%s)" % Controls.prompt(&"ui_cancel"), close)
+	_close_button = _bottom_button(bottom, "BACK  (%s)" % Controls.prompt(&"ui_cancel"), close, PaperTheme.PEACH)
 
 
 ## The words over the two columns. They stay put while the list scrolls.
@@ -143,15 +154,16 @@ func _heads() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 10)
 	for each: Array in [["", VERB_WIDTH], ["KEY", CELL_WIDTH], ["", RESET_WIDTH], ["PAD", CELL_WIDTH], ["", RESET_WIDTH]]:
-		var head: Label = _words(each[0], ScopeTheme.INK_MUTED, 16)
+		var head: Label = _words(each[0], PaperTheme.MUTED, 16)
 		head.custom_minimum_size.x = each[1]
 		head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(head)
 	return row
 
 
-func _bottom_button(parent: Node, text: String, pressed_call: Callable) -> Button:
+func _bottom_button(parent: Node, text: String, pressed_call: Callable, color: Color) -> Button:
 	var button: Button = ScopeTheme.button(text, 20)
+	PaperTheme.tint(button, color)
 	button.pressed.connect(pressed_call)
 	parent.add_child(button)
 	return button
@@ -159,7 +171,8 @@ func _bottom_button(parent: Node, text: String, pressed_call: Callable) -> Butto
 
 func _add_rows(rows: VBoxContainer) -> void:
 	for group: Dictionary in ControlsGuideUI.GROUPS:
-		rows.add_child(_words(group["title"], ScopeTheme.TEAL, 20))
+		var look: Array = GROUP_LOOKS.get(group["title"], [&"pad", PaperTheme.BLUE])
+		rows.add_child(PaperTheme.heading(group["title"], look[0], look[1]))
 		for line: Dictionary in group["lines"]:
 			# Walking is the driving keys: they are changed under DRIVING.
 			if line.has("move"):
@@ -167,7 +180,7 @@ func _add_rows(rows: VBoxContainer) -> void:
 			for action: StringName in line.get("actions", [line.get("action")]):
 				var row := HBoxContainer.new()
 				row.add_theme_constant_override(&"separation", 10)
-				var verb: Label = _words("  " + KeyBindings.row_name(line, action), ScopeTheme.INK, FONT)
+				var verb: Label = _words("  " + KeyBindings.row_name(line, action), PaperTheme.INK, FONT)
 				verb.custom_minimum_size = Vector2(VERB_WIDTH, ROW_H)
 				verb.clip_text = true
 				verb.tooltip_text = String(line["verb"])
@@ -178,7 +191,7 @@ func _add_rows(rows: VBoxContainer) -> void:
 
 
 func _add_cell(row: HBoxContainer, kind: Kind, action: StringName, line: Dictionary) -> void:
-	var button: Button = _small_button(CELL_WIDTH)
+	var button: Button = _small_button(CELL_WIDTH, PaperTheme.HONEY if kind == Kind.KEY else PaperTheme.BLUE)
 	row.add_child(button)
 	var cell: Dictionary = {"kind": kind, "action": action, "button": button, "reset": null, "line": line}
 	if KeyBindings.can_change(kind, action):
@@ -191,7 +204,7 @@ func _add_cell(row: HBoxContainer, kind: Kind, action: StringName, line: Diction
 	room.custom_minimum_size = Vector2(RESET_WIDTH, ROW_H)
 	row.add_child(room)
 	if not button.disabled:
-		var reset: Button = _small_button(RESET_WIDTH)
+		var reset: Button = _small_button(RESET_WIDTH, PaperTheme.PEACH)
 		reset.text = "RESET"
 		reset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		reset.pressed.connect(_on_reset.bind(cell))
@@ -200,9 +213,10 @@ func _add_cell(row: HBoxContainer, kind: Kind, action: StringName, line: Diction
 	_cells.append(cell)
 
 
-func _small_button(width: float) -> Button:
+func _small_button(width: float, color: Color) -> Button:
 	var button: Button = ScopeTheme.button("", FONT)
 	button.theme_type_variation = ScopeTheme.PHONE_KEY
+	PaperTheme.tint(button, color, 10.0, 10.0)
 	button.custom_minimum_size = Vector2(width, ROW_H)
 	button.clip_text = true
 	return button

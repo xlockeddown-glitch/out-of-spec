@@ -29,7 +29,7 @@ static func site(world_seed: int) -> Vector2:
 	if not bench.is_finite():
 		return Vector2.INF
 	# A replacement camp comes after the scatter grid, so check its stool too.
-	var camp: Array[Dictionary] = MapFillNear.layout(world_seed).filter(func(p: Dictionary) -> bool:
+	var camp: Array[Dictionary] = MapFillNear.dealt_layout(world_seed).filter(func(p: Dictionary) -> bool:
 		return String(p.place).begins_with("stars_"))
 	# Try either side in camera space before looking behind the seat.
 	for i: int in 320:

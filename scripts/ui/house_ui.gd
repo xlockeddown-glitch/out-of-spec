@@ -21,6 +21,10 @@ const TAB_DISHES: int = 4
 const TAB_PETS: int = 5
 const TAB_ROOMS: int = 6
 const TAB_NAMES: Array[String] = ["BUY", "PLACE", "IN THE HOUSE", "FISH", "DISHES", "PETS", "ROOMS"]
+## The picture and the color of each section's key.
+const TAB_LOOKS: Array[Array] = [[&"coin", PaperTheme.HONEY], [&"hand", PaperTheme.GREEN], [&"house", PaperTheme.PEACH], [&"fish", PaperTheme.BLUE],
+	[&"pot", PaperTheme.MINT], [&"paw", PaperTheme.LILAC], [&"door", PaperTheme.HONEY]]
+const TAB_STICKER: float = 26.0
 ## A piece from this price on is bought with two presses, as a room is [PLACEHOLDER].
 const DEAR_CR: int = 300
 ## The second press counts only this long after the last one, so a double-click only asks [PLACEHOLDER].
@@ -61,7 +65,7 @@ var _left: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -83,10 +87,10 @@ func _ready() -> void:
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override(&"separation", 8)
 	glass.add_child(inner)
-	_slots = ScopeTheme.label("", ScopeTheme.INK, 18)
+	_slots = ScopeTheme.label("", PaperTheme.INK, 18)
 	inner.add_child(_slots)
 	var floor_row := HBoxContainer.new()
-	var floor_label: Label = ScopeTheme.label("Floor:", ScopeTheme.INK, 18)
+	var floor_label: Label = ScopeTheme.label("Floor:", PaperTheme.INK, 18)
 	floor_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	floor_row.add_child(floor_label)
 	_floor_pick = OptionButton.new()
@@ -97,16 +101,10 @@ func _ready() -> void:
 	floor_row.add_child(_floor_pick)
 	inner.add_child(floor_row)
 	var tabs := HFlowContainer.new()
-	var open_key: StyleBoxFlat = ScopeTheme.box(ScopeTheme.TERRA, ScopeTheme.TERRA_DARK, 3, 10, 12)
-	open_key.border_width_bottom = 8
-	open_key.content_margin_left = 22
-	open_key.content_margin_right = 22
 	inner.add_child(tabs)
 	for index: int in TAB_NAMES.size():
 		var button: Button = ScopeTheme.button(TAB_NAMES[index])
-		# The open section's key is off, but not grey: it says where you are.
-		button.add_theme_stylebox_override(&"disabled", open_key)
-		button.add_theme_color_override(&"font_disabled_color", ScopeTheme.ENAMEL_TOP)
+		_dress_tab(button, TAB_LOOKS[index][0], TAB_LOOKS[index][1])
 		button.pressed.connect(_show_tab.bind(index))
 		tabs.add_child(button)
 		_tab_buttons.append(button)
@@ -120,9 +118,10 @@ func _ready() -> void:
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 8)
 	_scroll.add_child(_rows)
-	_note = ScopeTheme.label("", ScopeTheme.AMBER, 16)
+	_note = ScopeTheme.label("", PaperTheme.WARN, 16)
 	inner.add_child(_note)
 	_close_button = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
+	PaperTheme.tint(_close_button, PaperTheme.PEACH)
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(hide)
 	column.add_child(_close_button)
@@ -138,6 +137,16 @@ func _ready() -> void:
 	hide()
 
 
+## The open section's key is off, but not gray: it keeps its color and gets a dark edge, so it says where you are.
+static func _dress_tab(button: Button, picture: StringName, color: Color) -> void:
+	PaperTheme.tint(button, color, TAB_STICKER + 12.0, 12.0)
+	PaperTheme.keep_on(button, color)
+	var used := button.get_theme_stylebox(&"disabled") as StyleBoxFlat
+	used.content_margin_left = TAB_STICKER + 12.0
+	used.content_margin_right = 12.0
+	PaperTheme.pin(button, PaperSticker.new(picture, color, TAB_STICKER), 7.0)
+
+
 func _header() -> PanelContainer:
 	var header := PanelContainer.new()
 	header.theme_type_variation = ScopeTheme.HEADER
@@ -146,10 +155,10 @@ func _header() -> PanelContainer:
 	var title := Label.new()
 	title.text = "HOUSE"
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 50)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override(&"separation", 14)
 	row.add_child(title)
-	_cash = ScopeTheme.label("", ScopeTheme.ENAMEL_TOP, 20)
+	PaperTheme.dress_title(title, &"house", PaperTheme.PEACH)
+	_cash = ScopeTheme.label("", PaperTheme.INK, 20)
 	_cash.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_cash.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_cash)
@@ -254,11 +263,11 @@ func _refresh() -> void:
 		_floor_pick.select(0)
 		if wing != null:
 			wing.view_floor(0, PANEL_WIDTH + 2.0 * PANEL_MARGIN)
-	_slots.text = "Decor slots %s of %s (Decorating %s)  ·  Tier: %s" % [
+	_slots.text = "You use %s of %s decor slots at Decorating %s. House size: %s." % [
 		SP811.integer(House.slots_used(GameState.house_state)), SP811.integer(House.slot_cap(level)), SP811.integer(level),
 		House.TIER_NAMES[int(GameState.house_state.get("tier", 0))]]
 	if House.bought_room(_floor()) != "":
-		_slots.text = "Decor slots %s of %s in the %s, at any Decorating level" % [SP811.integer(House.slots_used(GameState.house_state, _floor())),
+		_slots.text = "You use %s of %s decor slots in the %s. The number is the same at any Decorating level." % [SP811.integer(House.slots_used(GameState.house_state, _floor())),
 			SP811.integer(House.slots_for(_floor(), level)), rooms[_floor()]["name"]]
 	var sections: Array[Array] = [_buy_rows(), _place_rows(), _placed_rows(), [], _dish_rows(), [], []]
 	var fish: Array[Dictionary] = Fishing.fish_items(GameState, GameState.local_player_id)
@@ -340,7 +349,7 @@ func _fish_rows(fish: Array[Dictionary]) -> Array:
 	if kinds.is_empty():
 		return [_line("empty", "You carry no fish to mount.")]
 	var mounts: Array[Dictionary] = _in_stock("trophy")
-	var out: Array = [_holder_row("mount", mounts, "Mount on:", "You have no fish mount. BUY has the Fish Trophy Mount.")]
+	var out: Array = [_holder_row("mount", mounts, "Mount the fish on:", "You have no fish mount. BUY has the Fish Trophy Mount.")]
 	for species: String in kinds:
 		var catches: Array = kinds[species]
 		var best: Dictionary = catches[0]
@@ -365,7 +374,7 @@ func _dish_rows() -> Array:
 				[_button("display " + id, "DISPLAY" if not stands.is_empty() else "NO STAND", _display.bind(id), not stands.is_empty())]))
 	if out.is_empty():
 		return [_line("empty", "You carry no dish to display.")]
-	out.push_front(_holder_row("stand", stands, "Display on:", "You have no dish stand. BUY has the Dish Stand."))
+	out.push_front(_holder_row("stand", stands, "Show the dish on:", "You have no dish stand. BUY has the Dish Stand."))
 	return out
 
 
@@ -377,7 +386,7 @@ func _pet_rows() -> Array:
 	for id: String in owned:
 		items.append([id, str(Pets.species(id)["name"])])
 	var now: String = _picked.get("pet", "")
-	return [{ "key": "swap", "pick": { "what": "pet", "items": items, "id": now if owned.has(now) else GameState.active_pet(), "none": "No owned pets" },
+	return [{ "key": "swap", "pick": { "what": "pet", "items": items, "id": now if owned.has(now) else GameState.active_pet(), "none": "You have no pets yet" },
 		"buttons": [_button("swap", "Swap pet", _swap_pet, not owned.is_empty())] }]
 
 
@@ -391,7 +400,7 @@ func _room_rows() -> Array:
 		var price: int = int(room["price"])
 		if deed.is_empty():
 			out.append(_row(key, "%s, %s CR" % [room["name"], SP811.integer(price)],
-				"%s. %s decor slots of its own, at any level." % [room["about"], SP811.integer(int(room["places"]))],
+				"%s. It has %s decor slots at any level." % [room["about"], SP811.integer(int(room["places"]))],
 				[_button(key, _buy_word(key, price), _buy_dear.bind(key, str(room["name"]), price, _buy_room.bind(id)), GameState.credits >= price, true)]))
 		else:
 			out.append(_row(key, str(room["name"]), "%s of %s decor slots used. %s bought it on day %s." % [
@@ -519,6 +528,7 @@ static func _make_of(spec: Dictionary) -> String:
 func _build_row(spec: Dictionary) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 8)
+	row.draw.connect(_rule_under.bind(row))
 	if spec.has("title"):
 		var words := VBoxContainer.new()
 		words.name = "Words"
@@ -527,13 +537,13 @@ func _build_row(spec: Dictionary) -> Control:
 		words.custom_minimum_size.x = 0 if spec.has("pick") else 280
 		words.size_flags_horizontal = Control.SIZE_FILL if spec.has("pick") else Control.SIZE_EXPAND_FILL
 		row.add_child(words)
-		var title: Label = ScopeTheme.label("", ScopeTheme.INK, 18)
+		var title: Label = ScopeTheme.label("", PaperTheme.INK, 18)
 		title.name = "Title"
 		if spec.has("pick"):
 			title.autowrap_mode = TextServer.AUTOWRAP_OFF
 		words.add_child(title)
 		if spec.get("more", "") != "":
-			var more: Label = ScopeTheme.label("", ScopeTheme.INK_MUTED, 16)
+			var more: Label = ScopeTheme.label("", PaperTheme.MUTED, 16)
 			more.name = "More"
 			words.add_child(more)
 	if spec.has("pick"):
@@ -548,6 +558,11 @@ func _build_row(spec: Dictionary) -> Control:
 		made.pressed.connect(_act.bind(made))
 		row.add_child(made)
 	return row
+
+
+## A ruled line between one row and the next, as in the notebook.
+static func _rule_under(row: Control) -> void:
+	row.draw_line(Vector2(0, row.size.y + 4.0), Vector2(row.size.x, row.size.y + 4.0), NotebookPaper.RULE, 2.0)
 
 
 func _write_row(row: Control, spec: Dictionary) -> void:

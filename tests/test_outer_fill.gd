@@ -302,8 +302,8 @@ func _drawn_problem(fill: OuterFill, world_seed: int) -> String:
 			if drawn.has(i) or i >= places.size() or drawing.multimesh.mesh != fill._model_info(places[i].model).mesh:
 				return "Seed %d draws piece %d twice or with another model" % [world_seed, i]
 			drawn[i] = true
-			# Only what something covers may be hidden.
-			var covered: bool = places[i].cells.any(func(cell: Vector2i) -> bool: return over.has(cell))
+			# Only what something covers, or what would lie on a country trail, may be hidden.
+			var covered: bool = places[i].cells.any(func(cell: Vector2i) -> bool: return over.has(cell)) or fill.on_trail(places[i])
 			if fill._hidden.has(i) != covered:
 				return "Seed %d has the %s of %s %s" % [world_seed, places[i].model, places[i].at, "drawn on covered ground" if covered else "hidden"]
 			var pose: Transform3D = fill.pieces[i].pose

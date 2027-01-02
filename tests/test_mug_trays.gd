@@ -42,7 +42,7 @@ func _layout(world: int, day: int) -> Array:
 		SurveyNails.spots(GameState, day), KnockStones.spots(world, day)]
 
 func _scatter(world: int) -> Array:
-	return [BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.layout(world)]
+	return [BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.dealt_layout(world)]
 
 func test_ground() -> String:
 	return await preload("res://tests/helpers/before_circus.gd").run(_ground_before_circus)
