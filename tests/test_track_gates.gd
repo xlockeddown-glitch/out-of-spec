@@ -2,7 +2,27 @@ extends RefCounted
 
 const Gates := preload("res://scripts/world/track_gates.gd")
 const GlowGnats := preload("res://scripts/world/glow_gnats.gd")
-const ZONES: Array[StringName] = [&"polar_caps", &"olympus_caves"]
+const ZONES: Array[StringName] = [&"polar_caps", &"olympus_caves", &"valles_marineris", &"flooded_aquifer"]
+const SINKHOLE_SIZE := Vector3(4.0, 3.0, 4.0)
+
+
+func test_twenty_meter_approaches_thicken_toward_the_gate() -> String:
+	# Check the design before a seed or a player's work takes pieces away.
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Gates.TABLE))
+	for row: Dictionary in table.tracks:
+		var near_count := 0
+		var far_count := 0
+		var reach := 0.0
+		for item: Array in row.verge:
+			var distance := float(item[0])
+			reach = maxf(reach, distance)
+			if distance < 10.0:
+				near_count += 1
+			else:
+				far_count += 1
+		if reach < 19.0 or reach > 21.0 or near_count <= far_count:
+			return "%s needs a denser approach near the gate and a light start about 20 m out." % row.zone
+	return ""
 
 
 func test_gate_clearance_and_access_across_twenty_farms() -> String:
@@ -62,6 +82,9 @@ func _check(gates: Gates, world_seed: int, day: int) -> String:
 	var roads: Dictionary[StringName, Array] = {}
 	var blocked := LayoutSweep.fixed_cells(world_seed).duplicate()
 	var walks := SurveyNails.walking_paths(GameState)
+	var signs: Array[Vector2] = []
+	for sign: Dictionary in ExitSignposts.signs():
+		signs.append(DrawnPosts.exit_sign(sign))
 	for zone: StringName in ZONES:
 		var pad := BiomeData.zone_pad(zone)
 		roads[zone] = PathNetwork.lit_road(zone)
@@ -69,15 +92,21 @@ func _check(gates: Gates, world_seed: int, day: int) -> String:
 			return "No walking approach to %s." % zone
 		var posts := 0
 		var verge := 0
+		var trigger := pad + Vector2(GameState.ICE_TRIGGER_OFFSET.x, GameState.ICE_TRIGGER_OFFSET.z)
+		var half := Vector2(GameState.ICE_TRIGGER_SIZE.x, GameState.ICE_TRIGGER_SIZE.z) * 0.5
+		if zone == &"flooded_aquifer":
+			trigger = pad
+			half = Vector2(SINKHOLE_SIZE.x, SINKHOLE_SIZE.z) * 0.5
 		for p: Dictionary in gates.pieces:
 			if p.zone != String(zone):
 				continue
 			var at: Vector2 = p.at
 			var r: float = p.radius
-			var trigger := pad + Vector2(GameState.ICE_TRIGGER_OFFSET.x, GameState.ICE_TRIGGER_OFFSET.z)
-			var half := Vector2(GameState.ICE_TRIGGER_SIZE.x, GameState.ICE_TRIGGER_SIZE.z) * 0.5
 			if at.distance_to(at.clamp(trigger - half, trigger + half)) <= r or at.distance_to(pad) < r + BigScatter.TURN_RADIUS_M:
 				return "%s at %s covers the pad or its prompt." % [p.kind, at]
+			for sign: Vector2 in signs:
+				if at.distance_to(sign) < r + ExitSignposts.BOARD_SIZE.x * 0.5:
+					return "%s at %s covers the sign at %s." % [p.kind, at, sign]
 			if DrawnPaths.FootPaths.trail_inset(at) > -r:
 				return "%s at %s covers a country trail." % [p.kind, at]
 			if DrawnPaths.on_drawn_path(at, r) or BiomeData.road_gap(at) < r + RoadEdges.LANE_HALF_M:
@@ -128,23 +157,32 @@ func _compare(host: Gates, guest: Gates) -> String:
 	for batch: MeshInstance3D in batches:
 		if batch.mesh.get_surface_count() != 1 or batch.mesh.surface_get_material(0) != StreetKit.material():
 			return "A gate lost the shared lamp material."
-	var index := host.shown.find(true)
-	if index < 0:
-		return "No pieces to check."
-	var at: Vector2 = host.pieces[index].at
-	var cell := Terrain.cell_at(at)
-	var crop := Vector3i(cell.x, 0, cell.y)
-	GameState.dug[cell] = 1
+	var targets: Array[int] = []
+	for zone: StringName in ZONES:
+		for i: int in host.pieces.size():
+			if host.shown[i] and host.pieces[i].zone == String(zone):
+				targets.append(i)
+				break
+	if targets.size() != ZONES.size():
+		return "Missing visible scenery at an entrance."
+	var still_visible := func(i: int) -> bool: return host.shown[i]
+	for i: int in targets:
+		GameState.dug[Terrain.cell_at(host.pieces[i].at)] = 1
 	host._refresh()
-	var dug := not host.shown[index]
-	GameState.dug.erase(cell)
-	GameState.plantings[crop] = {"crop_id": "tuber"}
+	var dug := not targets.any(still_visible)
+	for i: int in targets:
+		var cell := Terrain.cell_at(host.pieces[i].at)
+		GameState.dug.erase(cell)
+		GameState.plantings[Vector3i(cell.x, 0, cell.y)] = {"crop_id": "tuber"}
 	host._refresh()
-	var planted := not host.shown[index]
-	GameState.plantings.erase(crop)
-	host._parked.append(Vector3(at.x, at.y, 1.0))
+	var planted := not targets.any(still_visible)
+	for i: int in targets:
+		var at: Vector2 = host.pieces[i].at
+		var cell := Terrain.cell_at(at)
+		GameState.plantings.erase(Vector3i(cell.x, 0, cell.y))
+		host._parked.append(Vector3(at.x, at.y, 1.0))
 	host._refresh()
-	var parked := not host.shown[index]
+	var parked := not targets.any(still_visible)
 	host._parked.clear()
 	host._refresh()
 	if not dug or not planted or not parked or host.shown != guest.shown:
@@ -152,7 +190,7 @@ func _compare(host: Gates, guest: Gates) -> String:
 	return ""
 
 
-func test_farm_keeps_both_track_labels_and_parking_prompts() -> String:
+func test_farm_keeps_track_labels_and_parking_prompts() -> String:
 	return await preload("res://tests/test_groundfall_ui.gd").new()._on_the_farm(_on_farm)
 
 
@@ -161,8 +199,10 @@ func _on_farm(_world: RefCounted, farm: Node) -> String:
 	var gates := world.get_node_or_null("TrackGates") as Gates
 	if gates == null or gates.street != world.get_node("StreetKit"):
 		return "The farm has no gates connected to its street kit."
+	var names: Array = []
 	for row: Array in [["PolarTrack", GameState.POLAR_PAD, "POLAR CAPS", farm.VERB_POLAR_TRACK],
-			["ClimbTrack", GameState.OLYMPUS_PAD, "OLYMPUS MONS", farm.VERB_OLYMPUS_CLIMB]]:
+			["ClimbTrack", GameState.OLYMPUS_PAD, "OLYMPUS MONS", farm.VERB_OLYMPUS_CLIMB],
+			["CanyonRoad", GameState.VALLES_PAD, "VALLES MARINERIS", farm.VERB_VALLES_ROAD]]:
 		var track := world.get_node_or_null(row[0]) as Node3D
 		var pad := world.get_node_or_null(row[0] + "Pad") as ParkingPad
 		if track == null or track.position != row[1] or pad == null or pad.position != row[1] + GameState.ICE_TRIGGER_OFFSET:
@@ -173,4 +213,53 @@ func _on_farm(_world: RefCounted, farm: Node) -> String:
 		if not labels.any(func(label: Label3D) -> bool:
 			return label.text == row[2] and label.position == Vector3.UP * 3.6 and label.no_depth_test):
 			return "%s lost its label." % row[0]
+		names.append_array(labels.filter(func(label: Label3D) -> bool: return label.text == row[2]))
+	# The sinkhole has a centered parking box and its label is on the road sign.
+	var sinkhole := world.get_node_or_null("SinkholePad") as ParkingPad
+	var spring := world.get_node_or_null("SoftSinkhole") as MeshInstance3D
+	if spring == null or spring.position.x != GameState.AQUIFER_PAD.x or spring.position.z != GameState.AQUIFER_PAD.z:
+		return "The spring moved."
+	if sinkhole == null or sinkhole.position != GameState.AQUIFER_PAD or sinkhole.verb != farm.VERB_SINKHOLE \
+			or not sinkhole.monitoring or not sinkhole.get_collision_mask_value(2):
+		return "The sinkhole lost its rover prompt."
+	var shape := sinkhole.get_child(0) as CollisionShape3D
+	if shape == null or shape.disabled or shape.position != Vector3.UP * SINKHOLE_SIZE.y * 0.5 \
+			or not shape.shape is BoxShape3D or (shape.shape as BoxShape3D).size != SINKHOLE_SIZE:
+		return "The sinkhole parking box changed."
+	var signs := world.get_node("ExitSignposts") as ExitSignposts
+	var text := signs.text_of(&"flooded_aquifer")
+	if not text.begins_with("Flooded Aquifer\n") or text != signs.billboard_text_of(&"flooded_aquifer"):
+		return "The sinkhole lost its road label."
+	var billboard := signs.get_node_or_null("Sign_flooded_aquifer/Billboard") as Label3D
+	if billboard == null or not billboard.no_depth_test or billboard.position != Vector3.UP * ExitSignposts.BILLBOARD_HEIGHT_M:
+		return "The sinkhole road label moved or lost its visibility."
+	# Last, for this moves the farm's own pieces about.
+	for world_seed: int in 8:
+		gates.layout(world_seed, 3)
+		for label: Label3D in names:
+			var problem := _cable_off_label(gates, label)
+			if problem != "":
+				return "Seed %d. %s" % [world_seed, problem]
+	return ""
+
+
+## On screen no gate's cable or flags may run through the name of the place.
+func _cable_off_label(gates: Gates, label: Label3D) -> String:
+	var view := Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0))
+	# A billboard's box is a cube, so only its width is the real one.
+	var half := Vector2(label.get_aabb().size.x, label.font_size * label.pixel_size) * 0.5
+	if half.x < 0.5:
+		return "The label %s has no size." % label.text
+	for track: Dictionary in gates._settings.tracks:
+		var ends: Array[Vector3] = []
+		for piece: Dictionary in gates.pieces:
+			if piece.zone == track.zone and piece.post:
+				ends.append(piece.pose.origin + Vector3.UP * float(gates._settings.spool_m))
+		if ends.size() != 2 or not track.get("cable", true):
+			continue
+		for k: int in 101:
+			var off := (StreetKit.cable_point(ends[0], ends[1], gates._settings.sag_m, k / 100.0) - label.global_position) * view
+			# The flags hang about half a meter under the cable.
+			if absf(off.x) < half.x and off.y > -half.y and off.y - 0.5 < half.y:
+				return "The cable at %s runs through the label %s." % [track.zone, label.text]
 	return ""

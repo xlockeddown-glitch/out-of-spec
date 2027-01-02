@@ -149,10 +149,10 @@ func _wanted() -> Array[Dictionary]:
 		line.push_front(pad)
 		var ahead := pad.direction_to(line[1])
 		# A pair of boiler posts across the end of the road. Try a wider stance
-		# when a lamp, rock or buried find owns one shoulder.
+		# when a lamp, rock or buried find owns one shoulder. The sinkhole has its own, for it has less room.
 		for side: float in [-1.0, 1.0]:
 			var stances: Array[Vector2] = []
-			for offset: Array in _settings.post_offsets_m:
+			for offset: Array in row.get("post_offsets_m", _settings.post_offsets_m):
 				stances.append(pad + ahead.orthogonal() * side * float(offset[0]) - ahead * float(offset[1]))
 			out.append({"zone": row.zone, "post": true, "kind": row.post, "size": 1.0, "turn": PI / 4, "places": stances})
 		# Rows give meters from the pad along the road, preferred side, model and scale.
@@ -254,7 +254,8 @@ func _refresh() -> void:
 			posts.get_or_add(piece.zone, []).append(piece.at)
 	for row: Dictionary in _settings.tracks:
 		var ends: Array = posts.get(row.zone, [])
-		spans.append(ends.size() == 2 and _passes(ends[0], ends[1], built))
+		# Power lines already cross the sinkhole, and a cable at the canyon would run through its name.
+		spans.append(row.get("cable", true) and ends.size() == 2 and _passes(ends[0], ends[1], built))
 	if now != shown or spans != _clear_spans:
 		shown = now
 		_clear_spans = spans
