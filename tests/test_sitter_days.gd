@@ -7,7 +7,7 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const CommandsScript: GDScript = preload("res://scripts/autoload/FarmCommands.gd")
 const HOST: String = "player_1"
 const GUEST: String = "player_2"
-const REPORT: String = "kept the lab in good order"
+const REPORT: String = "looked after the lab on"
 
 
 func _state(credits: int = 500) -> GameStateScript:
@@ -144,7 +144,7 @@ func test_cancel_refunds_only_future_paid_days_once() -> String:
 	if gs.cancel_lab_sitter(GameClock.get_day_index()) != LabSitter.text("cancel_nothing"):
 		problems.append("Cancelling nothing must say so.")
 	gs.book_lab_sitter(4, 3)
-	if not _guest_quote(gs).ends_with("Cancel to get back the cost of days that have not started."):
+	if not _guest_quote(gs).ends_with("Cancel for a refund on days not yet started."):
 		problems.append("A guest should see which days are refundable.")
 	if gs.credits != 380 or gs.cancel_lab_sitter(GameClock.get_day_index()) != "" or gs.credits != 500 or not gs.lab_sitter.is_empty():
 		problems.append("Cancelling before she starts refunds all 3 days: %d, %s" % [gs.credits, gs.lab_sitter])
@@ -189,7 +189,7 @@ func test_the_reward_day_is_free_never_refunded_and_never_stacks() -> String:
 	gs.give_one_use(GameStateScript.ONE_USE_SITTER, GameStateScript.FARM_HOLDER)
 	if gs.book_lab_sitter(4, 1) != "" or gs.credits != 10 or gs.lab_sitter.get("paid", -1) != 0:
 		problems.append("The reward books one free day: %d, %s" % [gs.credits, gs.lab_sitter])
-	if not _guest_quote(gs).ends_with("Canceling loses the free day. You cannot use it again."):
+	if not _guest_quote(gs).ends_with("If you cancel, you lose the free day."):
 		problems.append("The second player missed the cost of canceling.")
 	if gs.cancel_lab_sitter(GameClock.get_day_index(), GUEST) != "" or not _guest_quote(gs).contains("40 CR"):
 		problems.append("Canceling should leave a full-price quote.")
@@ -310,6 +310,6 @@ func test_an_old_booking_cancels_with_a_neutral_line_and_no_refund() -> String:
 	var gs: GameStateScript = _state(100)
 	gs.lab_sitter = { "day": 4, "watered": 0, "spools": 0 }
 	var done: String = gs.cancel_lab_sitter(GameClock.get_day_index())
-	var ok: bool = done == "" and gs.credits == 100 and _lines(gs, "from a reward") == 0 and _lines(gs, "nothing is refunded") == 1
+	var ok: bool = done == "" and gs.credits == 100 and _lines(gs, "from a reward") == 0 and _lines(gs, "there is nothing to refund") == 1
 	_done(gs)
 	return "" if ok else "An old booking cancels with no refund and no claim it was a reward: '%s'" % done

@@ -173,7 +173,7 @@ func test_deimos_checks_the_wallet_and_stock_with_haul_supplies_reserved() -> St
 		GameState.credits = credits
 		var view: Dictionary = ShuttleUI.expedition_view(GameClock.elapsed_days, 1)
 		var reason: String = GameState.book_expedition(Shuttle.DEIMOS, [who], cost.total, who)
-		if view.total != cost.total or not "0 held" in view.lines[1]:
+		if view.total != cost.total or not "you have 0 to spare" in view.lines[1]:
 			problems.append("Deimos offered supplies reserved for the Belt.")
 		if reason == "" or view.problem != reason or (reason == full) != (credits == cost.total):
 			problems.append("Wrong Deimos refusal at %d credits: '%s' / '%s'." % [credits, view.problem, reason])

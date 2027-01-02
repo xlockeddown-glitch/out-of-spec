@@ -90,7 +90,7 @@ func _count(told: Array, player_id: String, step: String) -> int:
 
 
 func _recall_lines(gs: GameStateScript) -> int:
-	return gs.phone_log.filter(func(line: String) -> bool: return line.contains("Recall at")).size()
+	return gs.phone_log.filter(func(line: String) -> bool: return line.contains("The tunnels close at")).size()
 
 
 # --- The host's side -------------------------------------------------------------------
