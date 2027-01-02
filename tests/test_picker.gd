@@ -5,6 +5,7 @@ extends RefCounted
 
 signal loadout_reply
 
+const Chooser: GDScript = preload("res://tests/helpers/chooser.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 
 
@@ -473,23 +474,22 @@ func test_the_pad_can_work_the_picker() -> String:
 	return "" if returned and pad_swallowed else "Pad presses must not leak to the farm, and closing gives the focus up"
 
 
-func test_a_new_farm_offers_the_picker_once() -> String:
+func test_a_new_farm_asks_once_who_you_are() -> String:
 	var snap: Dictionary = _snapshot()
 	PickerUI.offer_next = true
 	var first: PickerUI = _picker()
 	var consumed: bool = not PickerUI.offer_next
 	await _root().get_tree().process_frame
-	var opened: bool = first.visible
-	first.close()
+	var opened: bool = Chooser.take() and not first.visible
 	_free(first)
 	await _root().get_tree().process_frame
 	var second: PickerUI = _picker()
 	await _root().get_tree().process_frame
-	var quiet: bool = not second.visible
+	var quiet: bool = not second.visible and not Chooser.take()
 	_free(second)
 	_restore(snap)
 	if not opened:
-		return "The offered picker must open on its own"
+		return "The page that asks who you are must open on its own, without the clothes page"
 	return "" if consumed and quiet else "The offer is made once"
 
 

@@ -2,6 +2,7 @@ extends RefCounted
 ## Slice 1070: on a new farm's first days the player always knows a next thing to do, and the
 ## pages the farm opens with cost no time.
 
+const Chooser: GDScript = preload("res://tests/helpers/chooser.gd")
 const Guide: GDScript = preload("res://tests/test_quest_guide.gd")
 const Now: GDScript = preload("res://tests/test_what_now.gd")
 const Phone: GDScript = preload("res://tests/test_phone_keys.gd")
@@ -28,8 +29,8 @@ func test_the_clock_waits_while_a_new_farm_dresses_its_player() -> String:
 	PickerUI.offer_next = true
 	var picker: PickerUI = pick._picker()
 	await _frames()
-	var held: bool = picker.visible and GameClock.paused
-	picker.close()
+	var held: bool = Chooser.page() != null and GameClock.paused
+	Chooser.take()
 	var went_on: bool = not GameClock.paused
 	picker.open()
 	var later: bool = not GameClock.paused
@@ -38,14 +39,15 @@ func test_the_clock_waits_while_a_new_farm_dresses_its_player() -> String:
 	PickerUI.offer_next = true
 	picker = pick._picker()
 	await _frames()
+	Chooser.page().free()
 	pick._free(picker)
 	var freed: bool = not GameClock.paused
 	GameClock.paused = was
 	pick._restore(snap)
 	if not held:
-		return "The clock ran while the first picker was open."
+		return "The clock ran while the player chose who they are."
 	if not went_on or not freed:
-		return "The clock did not go on after the first picker."
+		return "The clock did not go on after the choice."
 	return "" if later else "Changing clothes later should not stop the clock."
 
 

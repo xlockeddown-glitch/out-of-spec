@@ -100,7 +100,13 @@ func _build() -> void:
 	_steam = RoundKit.node(_pot, "Steam", "kitchen_steam", func(k: RoundKit) -> void:
 		for i: int in 3:
 			k.ball(Vector3.ONE * (0.06 + i * 0.025), ScopeTheme.INK, Vector3(0.05 * cos(i * 3), i * 0.08, 0)))
-	# Keep signs and the rest of the room out of the stove camera.
+	_show_to_stove()
+	# After the chef's own: another character has other parts.
+	GameState.loadouts_changed.connect(_show_to_stove)
+
+
+## Keep signs and the rest of the room out of the stove camera.
+func _show_to_stove() -> void:
 	for part: Node in find_children("*", "MeshInstance3D", true, false):
 		(part as MeshInstance3D).layers |= STOVE_LAYER
 

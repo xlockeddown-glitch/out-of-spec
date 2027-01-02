@@ -18,6 +18,9 @@
   "dawn_hour": 6.0,
   "dusk_spread_hours": 1.5,
   "waits_by_day": 0.67,
+  "_homes_note": "Which inside a tank gets (scripts/dome/tank_room.gd): a species that likes it this cold or colder has frost, else one that likes the air this dry or drier has desert, else jungle. Read against ideal_temp_c and ideal_humidity_pct in tarantula_species.json.",
+  "cold_to_c": 20,
+  "dry_to_pct": 55,
   "lines": {
     "box_hint": "Feeder box: roaches on oat bran, %s CR a feed",
     "box_verb": "Take the feeder cup",

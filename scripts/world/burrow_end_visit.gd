@@ -9,7 +9,7 @@ const CHAIR_TURN := 0.15  # Between the beds on their left and each other's comp
 const LAST_AT := Vector3(11.0, 0.7, 2.0)  # Both chairs, the stove, the bench and Taddy.
 const LAST_M := 11.0
 const SEAT_FORWARD_M := 0.14
-const SUIT_UP_M := 0.055  # A suit is thicker than her skirt, and lies on the cushion, not in it.
+const SUIT_UP_M := 0.085  # A suit is thicker than her skirt, and lies on the cushion, not in it.
 const BESIDE: Array[Vector3] = [Vector3(9.6, 0, 4.2), Vector3(11.2, 0, 4.2), Vector3(6.6, 0, 4.4)]  # On the floor before the chairs.
 const BESIDE_CLEAR_M := 0.7
 const LIN_TURN := { "bays": 1.0, "door": 1.0, "chairs": -1.7, "wide": -1.7 }  # From the chair's front, left is plus.
@@ -314,10 +314,10 @@ func _sit() -> void:
 	var seat := Transform3D(Basis(Vector3.UP, CHAIR_TURN), _scene.area.cell_to_world(BurrowVisits.PLACES["chair1"]))
 	seat.origin += Vector3(0, SEATS["chair1"] + SUIT_UP_M, 0) - seat.basis.z * SEAT_FORWARD_M
 	_seat_friend(seat)
-	_drawn.set_seated(not _taken)
 	if not _taken:
-		_drawn.global_transform = seat
+		_seat(_drawn, seat)
 		return
+	_drawn.set_seated(false)
 	var spot: Vector3 = BESIDE[0]
 	for place: Vector3 in BESIDE:
 		if not _scene.friends.values().any(func(friend: Node3D) -> bool: return friend.position.distance_to(place) < BESIDE_CLEAR_M):
@@ -347,7 +347,14 @@ func _seat_friend(seat: Transform3D) -> void:
 			model.set_seated(false)
 			model.position = _friend_at
 		return
-	model.set_seated(true)
+	_seat(model, seat)
+
+
+## In the chair, with both feet on the stool.
+func _seat(model: WalkerModel, seat: Transform3D) -> void:
+	if not model.is_seated():
+		model.set_seated(true)
+		model._hero.rest_feet((STOOLS["chair1"] - SEATS["chair1"] - SUIT_UP_M) / WalkerModel.FIGURE_SCALE)
 	model.global_transform = seat
 
 

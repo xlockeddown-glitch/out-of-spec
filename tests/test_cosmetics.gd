@@ -1,4 +1,6 @@
 extends "res://tests/coop_net.gd"
+
+const Motion := preload("res://tests/test_walker_motion.gd")
 ## Slice 35: late-level cosmetics and titles (docs/design/quests_levels_story.md
 ## §3.4 rows 43/92/99, §4.2 rows 50/75/99, §4.3 total-level milestones).
 ## Restores every global it changes and frees every GameState and Node it creates.
@@ -493,7 +495,15 @@ func test_save_load_and_old_save_defaults() -> String:
 
 
 func _coat_problem(color: String) -> String:
-	var walker := WalkerModel.new()
+	for id: String in HeroBody.ids():
+		var problem: String = _coat_problem_of(color, id)
+		if problem != "":
+			return "%s: %s" % [id, problem]
+	return ""
+
+
+func _coat_problem_of(color: String, id: String) -> String:
+	var walker := WalkerModel.new("", id)
 	walker.set_coat_color(color)
 	var problem: String = ""
 	var panels: Array[MeshInstance3D] = []
@@ -505,11 +515,19 @@ func _coat_problem(color: String) -> String:
 		for panel: MeshInstance3D in panels:
 			if (panel.get_active_material(0) as StandardMaterial3D).albedo_color != ScopeTheme.TEAL:
 				problem = "WalkerModel coat panels must use ScopeTheme.TEAL."
-		# Real mesh edges: the modelled panels are not centred on their nodes.
-		var left_inner: float = (panels[1].transform * panels[1].mesh.get_aabb()).end.x
-		var right_inner: float = (panels[2].transform * panels[2].mesh.get_aabb()).position.x
-		if right_inner - left_inner < WalkerModel.VOXEL_M - 0.001:
-			problem = "Open-front lab coat must leave at least 1 voxel chest stripe visible."
+		# The lapels come close together, and the collar lies round the neck. Measure the
+		# opening in front of the chest, a slice at a time.
+		walker._hero.settle()
+		var chest: float = walker._arms[0].position.y
+		for slice: int in 6:
+			var low: float = chest - 0.06 * (slice + 1)
+			var inner: Array[float] = [-INF, INF]
+			for side: int in 2:
+				for corner: Vector3 in Motion.new()._drawn(panels[side + 1], walker):
+					if corner.z < 0.0 and corner.y >= low and corner.y < low + 0.06:
+						inner[side] = maxf(inner[0], corner.x) if side == 0 else minf(inner[1], corner.x)
+			if inner[1] - inner[0] < 0.05:
+				problem = "Open-front lab coat must leave a stripe of the chest visible, not %.3f m." % (inner[1] - inner[0])
 	walker.set_coat_color("")
 	if problem == "" and walker.get_node_or_null("LabCoatColor") != null:
 		problem = "Clearing coat color must remove LabCoatColor node."

@@ -17,7 +17,6 @@ const OWN_ART: Dictionary[String, String] = {
 	"EnvChamberCartModel": "prop_chamber_cart",
 	"SilkSpoolModel": "prop_silk_winder",
 	"MisterKitModel": "prop_mister_kit",
-	"SentinelTank/TankModel": "prop_sentinel_crib",
 	"HumidityGeneratorModel": "robot_humid",
 }
 

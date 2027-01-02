@@ -11,7 +11,6 @@ from prop497_kit import ball, turned
 # In the room, in tank voxels. Each outline goes round the bowl, the doorway
 # and the taller stones, and every point of it is in plain sight of its middle.
 # The end pieces (place along the side, radius, height) reach the full size of the floor.
-# The one at the back stays below the silk at a burrow's door.
 STANDARD = {
     "size": (6, 4),
     "foot": 2.915,  # The soil slopes down to 2.92 at its rim.
@@ -29,24 +28,25 @@ STANDARD = {
     "sprigs": ((5.05, 1.95, .3), (.1, 3.5, .27), (5.3, -.55, .2), (-1.6, 3.35, .15)),
     "stones": ((4.75, 2.35, .52, .27), (5.18, 1.72, .27, .16), (-.75, 3.3, .34, .2)),
 }
-CRIB = {
-    "size": (5, 4),
-    "foot": 3,
-    "ends": {"left": (.42, .24, .14), "right": (.7, .34, .32), "back": (2.72, .2, .12), "front": (.4, .6, .27)},
-    "middle": (3.1, 1.75),
-    "outline": ((2.62, -3.3), (2.95, -3.4), (3.12, -2.9), (3.5, -2.25), (4.25, -2.05), (4.72, -1.6),
-                (4.8, 0), (4.76, 1.6), (4.6, 2.7), (4.0, 2.95), (3.75, 3.3), (3.5, 3.72), (2.4, 3.8),
-                (.8, 3.72), (-.7, 3.8), (-1.75, 3.7), (-1.98, 3.3), (-1.9, 2.5), (-1.98, 1.75),
-                (-1.7, 1.12), (-.8, .98), (.8, .86), (2.2, .8), (2.52, .45), (2.58, -1.2)),
-    "rise": lambda x, z: np.maximum(ramp(z, 2.95, 3.5), ramp(x, 4.35, 4.75)),
-    "cushions": ((-.38, 3.45, .4, .18), (1.15, 3.45, .36, .16), (-1.55, 3.3, .32, .2),
-                 (2.9, 3.4, .45, .2), (4.5, 1.6, .33, .24), (4.55, -1.25, .24, .15)),
-    "sprigs": ((4.5, 1.6, .24), (.4, 3.48, .27), (-1.55, 3.3, .2)),
-    "stones": ((-.9, 3.4, .42, .24), (2.75, 3.42, .34, .2), (4.48, 1.4, .24, .17)),
+# On the deep soil, right of a burrow's mouth. It is drawn on the usual floor and raised at the end.
+BURROW = {
+    "size": (6, 4),
+    "foot": 2.94,
+    "ends": {"left": (-1.5, .3, .17), "right": (.4, .38, .22), "back": (2.2, .36, .12), "front": (2.1, .5, .24)},
+    "middle": (3.2, 0),
+    "outline": ((.95, -2.75), (2.2, -2.9), (3.6, -2.75), (4.5, -2.3), (5.2, -1.7), (5.5, -.9), (5.58, 0),
+                (5.5, 1.1), (5.1, 2.1), (4.5, 2.9), (3.6, 3.35), (2.5, 3.5), (1.4, 3.45), (.85, 3.0),
+                (.8, 1.9), (.82, .6), (.78, -.8), (.75, -2.0)),
+    "rise": lambda x, z: np.maximum(ramp(z, 2.6, 3.2), ramp(x, 4.95, 5.45)),
+    "cushions": ((5.0, 1.75, .5, .26), (4.3, 2.75, .44, .2), (5.25, -.75, .38, .2), (1.35, 3.1, .34, .16),
+                 (3.3, 3.1, .36, .15)),
+    "sprigs": ((5.0, 1.75, .26), (1.35, 3.1, .16), (5.25, -.75, .2)),
+    "stones": ((4.75, 2.0, .48, .25), (5.2, 1.4, .25, .16), (1.4, 3.05, .32, .18)),
 }
+DEEPER = 3  # How much higher that floor is.
 CREST = "#FFD6A4"
 SHADE, SUN = "#4A8B58", "#79B75C"  # Close to the middle green, so the patches stay soft.
-LOW = 3.06  # On top of the soil's own swell, and below the board at a burrow's door.
+LOW = 3.06  # On top of the soil's own swell.
 
 
 def ramp(v: np.ndarray, start: float, end: float) -> np.ndarray:
@@ -254,23 +254,20 @@ def sand(m: MeshModel, place: dict) -> None:
         m.add("bed", paint, ball((x, at, z), size, 7, 12, turned(at)))
 
 
-def bed(crib: bool, damp: bool) -> MeshModel:
+def bed(deep: bool, damp: bool) -> MeshModel:
     name = "substrate_" + ("frontier_moss" if damp else "rust_sand")
-    m = MeshModel(name + ("_crib" if crib else ""))
-    (moss if damp else sand)(m, CRIB if crib else STANDARD)
-
-    # The crib slot is turned about. Its own drawing turns back, the bed does not.
-    direction = np.array([-1, 1, -1]) if crib else np.ones(3)
+    m = MeshModel(name + ("_burrow" if deep else ""))
+    (moss if damp else sand)(m, BURROW if deep else STANDARD)
     for chunks in m.parts["bed"].values():
-        for points, normals, _ in chunks:
-            points *= 2 * direction
-            normals *= direction
+        for points, _, _ in chunks:
+            points += (0, DEEPER if deep else 0, 0)
+            points *= 2
     return m
 
 
 if __name__ == "__main__":
-    for small in (False, True):
+    for deep in (False, True):
         for green in (True, False):
-            model = bed(small, green)
+            model = bed(deep, green)
             model.write_glb(Path(__file__).resolve().parents[2]/"assets"/"voxels_cute"/(model.name+".glb"))
-            proof(model, 205 if small else 25, 640)
+            proof(model, 25, 640)
