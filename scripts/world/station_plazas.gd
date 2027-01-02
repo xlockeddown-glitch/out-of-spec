@@ -4,7 +4,7 @@ extends Node3D
 ## lamp posts around it and a sign with the plaza's name. The ground under a plaza is painted by
 ## TerrainGround and kept free of digging and building by BiomeData.is_plaza_cell (dig, stone, structures and scatter all check it).
 ## All plazas glow at night and in storms, whatever the lab level.
-## The market uses the same street kit as town. Its scenery gives way to the farm, including
+## The market and outer squares use the street kit. Their scenery gives way to the farm, including
 ## places where a find or a stand could appear. Nothing here reserves land, saves or sends data.
 
 const CuteProps := preload("res://scripts/world/cute_props.gd")
@@ -201,40 +201,105 @@ static func _could_hold_stand(foot: Rect2, ground: FarmBorders.Taken, gap: float
 	return false
 
 
-## These are display footprints. Leave the dealt layout and all scatter masks alone.
+## Keep the market query local to the road, square and port.
 static func market_layout(world_seed: int, day: int) -> Array[Dictionary]:
-	var table: Dictionary = StationLayout._table()["market"]
-	var gap: float = table["clear_m"]
+	return _scenery_layout(world_seed, day, false)
+
+
+## The market and the three outer squares share one survey of the farm. Only try
+## another spot for permanent scenery, never in response to a player's edits.
+static func _scenery_layout(world_seed: int, day: int, include_outer: bool = true) -> Array[Dictionary]:
+	var market: Dictionary = StationLayout._table()["market"]
+	var gap: float = market.clear_m
 	var ground := FarmBorders.open_ground(world_seed)
-	# This shared list includes both dew mornings, the homes and the hollow stones.
-	var finds := MugTrays._sites(world_seed, day)
+	# Both dew mornings, homes and hollow stones. Never append to the shared list.
+	var finds := MugTrays._sites(world_seed, day).duplicate()
 	var taken := _market_obstacles(world_seed, ground)
-	var ore: Dictionary = SurfaceScatter._seed_delta(world_seed)
+	var ore := SurfaceScatter._seed_delta(world_seed)
 	var rows: Array[Dictionary] = []
 	for area: String in ["road", "square", "port"]:
-		for raw: Dictionary in table[area]:
-			var kind := StringName(raw.kind)
-			var at := StationLayout.point(raw.at)
-			var turn := deg_to_rad(float(raw.get("turn", 0)))
-			var row := {"kind": kind, "at": at, "turn": turn, "area": area}
-			var foot: Rect2
-			if table.half_m.has(raw.kind):
-				var half := StationLayout.point(table.half_m[raw.kind])
-				foot = Transform2D(-turn, at) * Rect2(-half, half * 2.0)
-			else:
-				foot = StreetKit.footprint(row)
-			if RoadEdges._hits(taken, foot) or _could_hold_stand(foot, ground, gap):
-				continue
-			if finds.any(func(p: Vector2) -> bool: return p.distance_to(p.clamp(foot.position, foot.end)) < gap):
-				continue
-			var cells := StreetKit.cells(foot)
-			if cells.any(func(cell: Vector2i) -> bool: return ore.has(cell)):
-				continue
-			row["foot"] = foot
-			row["cells"] = cells
-			rows.append(row)
-			taken.append(foot)
+		for raw: Dictionary in market[area]:
+			var row := _piece(area, raw.kind, StationLayout.point(raw.at), raw.get("turn", 0), market.half_m)
+			if _fits(row, taken, ground, finds, gap, ore):
+				rows.append(row)
+				taken.append(row.foot)
+	if not include_outer:
+		return rows
+	var outer: Dictionary = StationLayout._table()["outer_squares"]
+	var walks: Array = GameState.Shoes.BRAM_WAYS.values()
+	for id: String in NpcRounds.ids():
+		var route := NpcRounds.route_points(id)
+		for i: int in route.size():
+			if route[i].zone == NpcRounds.FARM and route[i - 1].zone == NpcRounds.FARM:
+				walks.append([route[i - 1].at, route[i].at])
+	finds.append_array([WasherQuest.FRONT, WasherQuest.BIG, WasherQuest.SMALL, WonkyColony.DOOR_AT])
+	for entry: Dictionary in ExitSignposts.signs():
+		finds.append(DrawnPosts.exit_sign(entry))
+	for plaza: Dictionary in StationLayout.plazas():
+		var area := String(plaza.id)
+		if not outer.areas.has(area):
+			continue
+		var middle := StationLayout.point(plaza.at)
+		var stop := CoffeeTruck.stop(area)
+		finds.append_array([stop.post, stop.hatch, stop.at])
+		for i: int in CoffeeTruckQueue.PLACES[area].size():
+			finds.append(CoffeeTruckQueue.place(area, i, stop.at, stop.yaw))
+		for raw: Dictionary in outer.areas[area]:
+			for spot: Array in raw.spots:
+				var row := _piece(area, raw.kind, StationLayout.point(spot), spot[2], outer.half_m)
+				if not _off_routes(row, middle, stop.at, outer, walks, gap):
+					continue
+				if _fits(row, taken, ground, finds, gap, ore):
+					rows.append(row)
+					taken.append(row.foot)
+					break
 	return rows
+
+
+static func _piece(area: String, kind: StringName, at: Vector2, degrees: float, sizes: Dictionary) -> Dictionary:
+	var turn := deg_to_rad(degrees)
+	var row := {"kind": kind, "at": at, "turn": turn, "area": area}
+	var foot: Rect2
+	if sizes.has(String(kind)):
+		var half := StationLayout.point(sizes[String(kind)])
+		foot = Transform2D(-turn, at) * Rect2(-half, half * 2.0)
+	else:
+		foot = StreetKit.footprint(row)
+	row["foot"] = foot
+	row["cells"] = StreetKit.cells(foot)
+	return row
+
+
+static func _fits(row: Dictionary, taken: Array[Rect2], ground: FarmBorders.Taken, finds: Array[Vector2],
+		gap: float, ore: Dictionary) -> bool:
+	var foot: Rect2 = row.foot
+	if RoadEdges._hits(taken, foot) or _could_hold_stand(foot, ground, gap):
+		return false
+	if finds.any(func(p: Vector2) -> bool: return p.distance_to(p.clamp(foot.position, foot.end)) < gap):
+		return false
+	return not row.cells.any(func(cell: Vector2i) -> bool: return ore.has(cell))
+
+
+## The diagonal covers every corner, including a turned board or the wind cups.
+static func _off_routes(row: Dictionary, middle: Vector2, stop: Vector2, outer: Dictionary, walks: Array, gap: float) -> bool:
+	var foot: Rect2 = row.foot
+	var at: Vector2 = row.at
+	var reach := foot.size.length() * 0.5
+	for turn: Vector2 in [middle, stop]:
+		if turn.distance_to(turn.clamp(foot.position, foot.end)) < outer.turn_clear_m:
+			return false
+	for heap: Vector2 in BeetleQuest.HEAPS:
+		if heap.distance_to(heap.clamp(foot.position, foot.end)) < outer.beetle_clear_m:
+			return false
+	if BiomeData.road_gap(at) < RoadEdges.LANE_HALF_M + reach:
+		return false
+	if DrawnPaths.on_drawn_path(at, reach) or DrawnPaths.FootPaths.trail_inset(at) >= -reach:
+		return false
+	for line: Array in walks:
+		for i: int in range(1, line.size()):
+			if BiomeData.segment_gap(at, line[i - 1], line[i]) < reach + gap:
+				return false
+	return not row.cells.any(func(cell: Vector2i) -> bool: return CoffeeTruck.on_lane(cell))
 
 
 static func _market_obstacles(world_seed: int, ground: FarmBorders.Taken) -> Array[Rect2]:
@@ -272,7 +337,7 @@ static func _market_obstacles(world_seed: int, ground: FarmBorders.Taken) -> Arr
 
 func _build_market() -> void:
 	_market_day = GameClock.get_day_index()
-	var rows := market_layout(GameState.world_seed, _market_day)
+	var rows := _scenery_layout(GameState.world_seed, _market_day)
 	if rows != _market:
 		_market = rows
 		_shown.clear()
@@ -343,7 +408,7 @@ func _refresh_market() -> void:
 		_draw_market(area)
 
 
-## One surface each for the approach, the square and the landing field, so the camera
+## One surface each for the approach, landing field and individual squares, so the camera
 ## can cull them separately. StreetKit owns the shared night glow and player cutout.
 func _draw_market(area: String) -> void:
 	var bag := StreetKit.Bag.new()
