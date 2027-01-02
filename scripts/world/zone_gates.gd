@@ -1,5 +1,5 @@
 extends Node3D
-## The two far hubs share the same cut into the rock. Keep the entire foot of
+## The four hubs share the same landing. Keep the entire foot of
 ## every piece on rock, even beside an empty camp or an unopened quest. Only
 ## the pennants pass over the road. Neither the floor nor the deal needs a mask.
 
@@ -7,6 +7,11 @@ const TABLE := "res://data/zone_gates.json"
 const TRACKS := "res://data/track_gates.json"
 
 var pieces: Array[Dictionary] = []
+var _skin: ShaderMaterial
+var _follows_clock := false
+var _day := -1
+var _lit := false
+var _poll_s := 0.0
 
 
 func _init(zone: String, world_seed: int) -> void:
@@ -16,14 +21,18 @@ func _init(zone: String, world_seed: int) -> void:
 	var track: Dictionary = table[zone]
 	var grid := ZoneDepth.grid_for(0, world_seed, 0, zone)
 	var post: StringName
+	var wired := false
 	for row: Dictionary in farm.tracks:
 		if row.zone == zone:
 			post = StringName(row.post)
+			wired = row.get("cable", true)
+			break
 
 	var models: Dictionary[StringName, StreetKit.Bag] = {}
 	var radii: Dictionary[StringName, float] = {}
 	var groups: Dictionary[StringName, Array] = {}
-	for row: Array in table.shared + track.verge:
+	var rows: Array = table.shared + table.wired if wired else table.shared
+	for row: Array in rows + track.verge:
 		var kind := StringName(row[0])
 		if not models.has(kind):
 			var foot: Array = table.foot_m.get(row[0], [0, 0])
@@ -47,15 +56,16 @@ func _init(zone: String, world_seed: int) -> void:
 			mist.use_fixed_seed = true
 			mist.seed = ZoneDepth.mix(world_seed, pieces.size())
 
-	# A cave has its own steady light. Never inherit or change the farm's night switch.
-	var warm := StreetKit.material().duplicate() as ShaderMaterial
-	warm.set_shader_parameter("glow", StreetKit.table().numbers.glow_night)
+	# The two wired tracks keep their steady glow, independent of the farm.
+	_skin = StreetKit.material().duplicate() as ShaderMaterial
+	_skin.set_shader_parameter("glow", StreetKit.table().numbers.glow_night)
 	var joined := StreetKit.Bag.new()
-	_wires(joined, groups, farm)
+	if wired:
+		_wires(joined, groups, farm)
 	for kind: StringName in groups:
 		var poses: Array = groups[kind]
 		if poses.size() > 2:
-			_batch(kind, models[kind], poses, warm)
+			_batch(kind, models[kind], poses)
 		else:
 			for pose: Transform3D in poses:
 				joined.put(models[kind], pose)
@@ -63,8 +73,39 @@ func _init(zone: String, world_seed: int) -> void:
 		var drawing := MeshInstance3D.new()
 		drawing.name = "Gate"
 		drawing.mesh = joined.mesh()
-		drawing.material_override = warm
+		drawing.material_override = _skin
 		add_child(drawing)
+	if track.has("light"):
+		# The lamp glass only glows. The hubs keep the few real lights they have.
+		_follows_clock = true
+		var tint: Array = track.light.tint
+		_skin.set_shader_parameter("glow_tint", Vector3(tint[0], tint[1], tint[2]))
+		_refresh_lights()
+
+
+func _ready() -> void:
+	set_process(_follows_clock)
+
+
+func _process(delta: float) -> void:
+	_poll_s -= delta
+	if _poll_s > 0.0 and _day == GameClock.get_day_index():
+		return
+	_poll_s = RoadLamps.POLL_S
+	_refresh_lights()
+
+
+func _refresh_lights() -> void:
+	# Guests can cross dawn without a day_started signal. Only the lamps
+	# follow the clock and the day's storm. The rock never needs a new deal.
+	var today := GameClock.get_day_index()
+	var on := RoadLamps.glow_now()
+	if today == _day and on == _lit:
+		return
+	_day = today
+	_lit = on
+	var numbers: Dictionary = StreetKit.table().numbers
+	_skin.set_shader_parameter("glow", numbers.glow_night if on else numbers.glow_day)
 
 
 ## The center alone misses the ends of a rail and the pipe's off-center fittings.
@@ -74,7 +115,8 @@ static func _on_rock(grid: PackedStringArray, at: Vector3, radius: float) -> boo
 	for y: int in range(cell.y - reach, cell.y + reach + 1):
 		for x: int in range(cell.x - reach, cell.x + reach + 1):
 			var near_cell := Vector2i(x, y)
-			if not ZoneTrails.is_floor(grid, near_cell):
+			# Water in the aquifer is neither drivable nor a rock shoulder.
+			if ZoneScatter._tile(grid, near_cell) == "#":
 				continue
 			var offset := TunnelRock.at_in(grid, near_cell) - at
 			var gap := (Vector2(offset.x, offset.z).abs() - Vector2.ONE * TunnelRock.CELL_M * 0.5).max(Vector2.ZERO)
@@ -96,6 +138,12 @@ static func _model(kind: StringName, post: StringName, track: Dictionary, board:
 		trim.basis = Basis.from_scale(Vector3.ONE * StreetKit.SIGN_SCALE)
 	else:
 		bag.put(StreetKit.model(post if kind == &"post" else kind), Transform3D.IDENTITY)
+	if kind == &"lamp" and track.has("light"):
+		# Recolor the glass in this copy only. The farm shares the cached model.
+		var glass := Color(track.light.color)
+		for i: int in bag.colors.size():
+			if bag.colors[i].a == 1.0:
+				bag.colors[i] = glass
 	if String(kind) in track.caps:
 		bag.put(StreetKit.model(track.foot, String(kind)), trim)
 	return bag
@@ -121,7 +169,7 @@ static func _wires(bag: StreetKit.Bag, groups: Dictionary, farm: Dictionary) -> 
 				bag.put(StreetKit.lanterns(a, b, sag), Transform3D.IDENTITY)
 
 
-func _batch(kind: StringName, model: StreetKit.Bag, poses: Array, warm: ShaderMaterial) -> void:
+func _batch(kind: StringName, model: StreetKit.Bag, poses: Array) -> void:
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = model.mesh()
@@ -131,6 +179,6 @@ func _batch(kind: StringName, model: StreetKit.Bag, poses: Array, warm: ShaderMa
 	var drawing := MultiMeshInstance3D.new()
 	drawing.name = kind
 	drawing.multimesh = multi
-	drawing.material_override = warm
+	drawing.material_override = _skin
 	drawing.set_meta(ZoneTrail.PLACED_META, poses)
 	add_child(drawing)
