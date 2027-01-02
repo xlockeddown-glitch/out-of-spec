@@ -556,7 +556,7 @@ func test_the_phone_names_who_bought_and_who_flies_home_when_it_was_a_friend() -
 			GameClock.elapsed_days = _open_day()
 		var you := RegEx.create_from_string("(?i)\\byou\\b|is yours")
 		for line: String in said:
-			if (you.search(line) != null) != (who == HOST) and not line.contains("cartridge fitted") or line.contains("PLAYER 2") != (who == GUEST):
+			if (you.search(line) != null) != (who == HOST) or line.contains("PLAYER 2") != (who == GUEST):
 				problem = "%s alone at the lab reads: '%s'" % [who, line]
 		if said.size() < 7:
 			problem = "%s: %d lines, %s" % [who, said.size(), said]

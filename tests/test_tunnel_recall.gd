@@ -6,7 +6,7 @@ extends "res://tests/coop_net.gd"
 const BedsScript: GDScript = preload("res://scripts/autoload/CoopBeds.gd")
 const ClockScript: GDScript = preload("res://scripts/autoload/GameClock.gd")
 
-const WARN_LINE: String = "Recall at 02:00"
+const WARN_LINE: String = "The tunnels close at 02:00"
 
 
 ## Stands in for CoopBeds where a test only needs to know who was put to bed.
@@ -82,7 +82,7 @@ func test_the_numbers_are_data() -> String:
 			return "economy.json tunnel_recall must have %s" % key
 	if not TunnelRecall.text("warn_text").contains(WARN_LINE) or not TunnelRecall.text("warn_text").contains("Odalys"):
 		return "Odalys must name the pickup time."
-	if not FileAccess.get_file_as_string("res://docs/design/zones.md").contains(WARN_LINE):
+	if not FileAccess.get_file_as_string("res://docs/design/zones.md").contains("Recall at 02:00"):
 		return "The zones guide should give the same pickup time as the phone."
 	return ""
 
@@ -256,7 +256,7 @@ func test_a_rescue_with_a_short_wallet_says_so() -> String:
 	var problem: String = ""
 	if gs.credits != 0:
 		problem = "The wallet pays what there is: %d" % gs.credits
-	elif gs._rescue_notes.size() != 1 or not gs._rescue_notes[0].contains("waived"):
+	elif gs._rescue_notes.size() != 1 or not gs._rescue_notes[0].contains("let you off the rest"):
 		problem = "The line says the rest was waived: %s" % [gs._rescue_notes]
 	gs.free()
 	return problem

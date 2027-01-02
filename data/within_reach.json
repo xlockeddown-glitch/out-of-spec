@@ -1,5 +1,5 @@
 {
-  "_note": "When the late rows of the actions menu and the phone first show (scripts/systems/within_reach.gd). Each number is the day, level or share from which a row is close enough to be a goal. All [PLACEHOLDER]. `away` (slice 1232, scripts/systems/away_things.gd): the words of WHAT NOW? for what is still to do where a player stands, away from the farm. `most` is how many such rows show at once [PLACEHOLDER]. `one` is said when one is left and `some` when there are more.",
+  "_note": "When the late rows of the actions menu and the phone first show (scripts/systems/within_reach.gd). Each number is the day, level or share from which a row is close enough to be a goal. All [PLACEHOLDER]. `away` (slice 1232, scripts/systems/away_things.gd): the words of WHAT NOW? for what is still to do where a player stands, away from the farm. `most` is how many such rows show at once [PLACEHOLDER]. `one` is said when one is left and `some` when there are more. `next_quests` (slice 1299) is what WHAT NOW? and the quests page say about the next quest.",
   "days": {
     "build": 4,
     "fuel": 3,
@@ -37,5 +37,16 @@
       "phobos": {"text": "Open the foil parcels", "one": "One parcel is left out here today.", "some": "{n} parcels are left out here today."},
       "deimos": {"text": "Look under the dust bunnies", "one": "One bunny is left out here today.", "some": "{n} bunnies are left out here today."}
     }
+  },
+  "next_quests": {
+    "_note": "Slice 1299. {level} and {now} are the farm's lab level. {quest} is the title of a quest the player already has open. No quest that is still closed is named, and no person is named. [PLACEHOLDER]",
+    "at_level": "New quests open at lab level {level}.",
+    "your_level": "You're at {now}. Jobs and calibrations both help.",
+    "coming": "More quests are on the way.",
+    "mornings": "They arrive in the mornings, a few at a time.",
+    "finish": "Finish {quest} to open the next one.",
+    "waiting": "There are more quests to open.",
+    "every": "You've opened every quest there is.",
+    "morning": "The small things are new each morning."
   }
 }

@@ -449,7 +449,7 @@ func test_guest_recovery_preview_changes_at_six_without_a_trip_or_wallet_update(
 		problem = "Before morning an early flight should still be for sale."
 	GameClock.follow(2.0, GameClock.seconds_per_day, false)
 	hub._process(0.0)
-	if hub.console_click.hint != "A flight home is already due: you land at 06:00 on day 4.":
+	if hub.console_click.hint != "A flight home is already booked. You land at 06:00 on day 4.":
 		problem = "The guest still sees the old offer at 06:00: " + hub.console_click.hint
 	_drop_hub(hub)
 	GameClock._host_days = host_days

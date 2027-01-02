@@ -126,7 +126,8 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 		rows.push_front(_idea("Rest", BED, "Today's work is done",
 			"Look around, or open the menu (%s) and press %s to go to bed." % [ActionsMenuUI.CHORD_TEXT if Controls.shown_pad() else Controls.key_label(&"open_actions"), EndDayPage.TITLE]))
 	if rows.is_empty():
-		rows.append(_idea("Rest", "rest", "Nothing needs doing now.", "Nothing pressing here."))
+		var soon: Dictionary = NextQuests.lines(farm, player_id)
+		rows.append(_idea("Rest", "rest", soon.text, soon.why))
 	return rows
 
 

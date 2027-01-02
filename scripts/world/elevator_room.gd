@@ -36,6 +36,7 @@ var _beat: float = -1.0
 var _raised: bool = false
 ## Slice 539: the figures standing here, by name -> [the figure, whose mood it shows].
 var _people: Dictionary[String, Array] = {}
+var _hotel: UpshawHotelProps
 var _scene: WalkAreaScene
 ## Slice 538b: the trio's music. Null outside the car.
 var _music: ElevatorMusic = null
@@ -134,6 +135,10 @@ func build(scene: WalkAreaScene) -> void:
 	_plate(at["plate"] + Vector3.RIGHT * 0.3)  # Clear of the bell beside the landing.
 	button = _piece(_thing("Call", at["call"] + Vector3.UP * 1.25), "call_button")
 	furniture = ElevatorFurniture.furnish(self, _place)
+	if _place == ElevatorCase.SWAP_AT:
+		_hotel = UpshawHotelProps.new()
+		_hotel.hotel()
+		add_child(_hotel)
 	if _place == ElevatorCase.TOP:
 		top = ElevatorTopRoom.new(furniture, _plate_words)
 
@@ -267,6 +272,8 @@ func update_car(state: Dictionary, now: float, delta: float) -> void:
 	else:
 		_card_on_gate.visible = not running
 		car.parts["body"].visible = not moving and here
+	if _hotel != null:
+		_hotel.show_book(GameState)
 	_update_meeting(state)
 	if top != null:
 		top.update(state, delta)
@@ -473,7 +480,11 @@ func _advance_bell(delta: float) -> void:
 
 
 func _drum_house(at: Vector3) -> void:
-	ElevatorLobbyArt.build_drum_house(_thing("DrumHouse", at))
+	var drum := _thing("DrumHouse", at)
+	ElevatorLobbyArt.build_drum_house(drum)
+	_hotel = UpshawHotelProps.new()
+	_hotel.lobby()
+	drum.add_child(_hotel)
 
 
 func _card(at: Vector3) -> void:

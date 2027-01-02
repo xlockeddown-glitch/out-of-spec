@@ -191,7 +191,7 @@ const CONTROL_RESULTS: Dictionary = {
 		&"buy_heater"],
 	"Locked. Kestrel would know who has the proof.": [
 		&"open_cache"],
-	"You are lab level 1. The shuttle license is Vance's exam, offered at lab level 20.": [
+	"You are at lab level 1. Vance offers the shuttle license exam at lab level 20.": [
 		&"book_shuttle", &"book_expedition", &"book_long_haul"],
 	"Bulk fuel costs 270 CR; balance 0 CR.": [
 		&"order_bulk_fuel"],

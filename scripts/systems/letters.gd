@@ -30,6 +30,7 @@ const PEOPLE: Dictionary[String, String] = {
 	"JUNIPER": "Juniper", "PHILIPPA": "Philippa", "BERTRAM": "Bertram", "HUSH": "Hush", "BUNTING": "Bunting", "FIZZ": "Fizz", "GUS": "Gus", "OTTO": "Otto", "PRU": "Pru",
 	"ODILE": "Odile", "ODILE BRACK": "Odile", "TADDY MARROW": "Taddy Marrow", "HESTER": "Hester", "ZAZA": "Nonna Zaza", "NETTIE": "Nettie", "ILSE": "Ilse", "NOOR": "Noor", "DESMOND": "Desmond",
 	"IMOGEN": "Imogen", "WINIFRED": "Winifred", "ALF": "Alf",
+	"AURELIA": "Aurelia", "LEOPOLD": "Leopold", "MERRITT": "Merritt",
 	"MABS": "Mabs", "TOBIN": "Tobin", "BETTINA": "Bettina", "OSRIC": "Osric",
 	"VOICE ON THE TAG'S EXTENSION": "Unknown voice",
 }

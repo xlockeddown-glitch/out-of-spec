@@ -911,6 +911,11 @@ func _index_of_stop(on_stop: String, focus_index: int) -> int:
 func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, who: String) -> void:
 	if _offered_open and GameState.pucker_stage == "q7":
 		return
+	if npc_id in ElevatorTalk.PLACES:
+		for id: String in [PenhallowDoubleNine.ID, PenhallowWindowJam.ID, UpshawStoolMark.ID]:
+			var job := SideCase.rules(id) as UpshawJob
+			if job.person == npc_id and job.offered(GameState):
+				_add_action(job.line("topic"), _to_hotel.bind(id))
 	var hullabaloo_conv: Dictionary = HullabalooCase.conversation(GameState.hullabaloo_state)
 	if hullabaloo_conv.get("speaker", "") == npc_id and not _bunting_welcome_due():
 		_add_action(HullabalooCase.line("ask_" + HullabalooCase.stage(GameState.hullabaloo_state)), _ask_hullabaloo.bind(npc_id), str(hullabaloo_conv["text"]))
@@ -1051,6 +1056,15 @@ func _to_pucker_bench() -> String:
 ## Slice 571: the same way over to Hester's quest page.
 func _to_umbra_quest() -> String:
 	tree_exited.connect(_hand_on.bind(UmbraTalkUI.open_for.bind(UmbraQuests.HESTER), get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	close()
+	return ""
+
+
+func _to_hotel(id: String) -> String:
+	if id == UpshawStoolMark.ID and ElevatorTop.merritt_up(GameState.elevator_state, GameClock.get_hour()):
+		return UpshawStoolMark.new().line("away")
+	var open := SideCardUI.open_for.bind(id, UpshawJob.describe.bind(id))
+	tree_exited.connect(_hand_on.bind(open, get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	close()
 	return ""
 

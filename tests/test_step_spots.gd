@@ -9,7 +9,7 @@ const SPOTS: Dictionary[String, Array] = {
 		"crowd's mark", "BIG LOUD", "Otto", "Fizz", "Pru", "Frostline", "green lamp", "base clock", "Pim's flag", "at his flag"],
 	"polar_pad": ["Polar Caps", "striped post", "the post", "tall tube", "the tube", "glove rail"],
 	"olympus_pad": ["Olympus", "the swing"],
-	"valles_pad": ["Valles Marineris", "lobby", "Floor", "five floors", "brass door", "the card", "same card", "elevator car", "the top", "the window", "Nearly"],
+	"valles_pad": ["Valles Marineris", "lobby", "Floor", "five floors", "brass door", "the card", "same card", "Aurelia", "Leopold", "Merritt", "elevator car", "the top", "the window", "Nearly"],
 	"quiet_house_door": ["Quiet House", "the house", "Philippa", "Hush", "hall clock", "the meter", "shelter sign", "post room", "the kitchen", "winter garden"],
 	"the_maybe": ["the Maybe", "Test Yard", "the oven", "yard lamp", "the lamp", "thimble kitchen"],
 	"b_shift_hatch": ["B Shift", "Wendell", "Aggie"],

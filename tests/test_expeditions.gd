@@ -762,15 +762,15 @@ func test_the_words_say_the_day_the_close_day_and_the_real_supply_numbers() -> S
 	var problems: Array[String] = []
 	var short: String = Shuttle.expedition_problem(Shuttle.DEIMOS, 30, true, 0, 2, _fitting_day(), true, 30, true, true, 1)
 	var cost: Dictionary = Shuttle.expedition_cost(2, 1)
-	var bought: String = "%d bought of the %d needed" % [int(cost["buy"]), int(cost["needed"])]
-	if not short.contains(bought) or not short.contains("supplies %d CR" % int(cost["supplies"])):
+	var bought: String = "%d to buy of the %d you need" % [int(cost["buy"]), int(cost["needed"])]
+	if not short.contains(bought) or not short.contains("%d CR for supplies" % int(cost["supplies"])):
 		problems.append("The short-wallet line gives the real supply numbers (%s): %s" % [bought, short])
 	var at: float = _short_day()
 	if at >= 0.0:
 		var window: String = Shuttle.expedition_problem(Shuttle.DEIMOS, 30, true, 9999, 1, at, true, 30, true, true, 0)
 		var back: float = Shuttle.expedition_end(at)
 		var shuts: float = Shuttle.closes_at(Shuttle.DEIMOS, at)
-		if not window.contains("home day %d at" % (floori(back) + 1)) or not window.contains("closes day %d at" % (floori(shuts) + 1)):
+		if not window.contains("home on day %d at" % (floori(back) + 1)) or not window.contains("closes on day %d at" % (floori(shuts) + 1)):
 			problems.append("The window line says the days: %s" % window)
 	return "\n".join(problems)
 
