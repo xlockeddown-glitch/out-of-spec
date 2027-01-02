@@ -778,7 +778,7 @@ func signed_rows(rect: Rect2) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var pointed: Array[Dictionary] = []
 	for row: Dictionary in _rows:
-		if not bool(row["present"]) or row.kind == "today" or _canvas._quiet(row):
+		if not bool(row["present"]) or row.kind == "today" or (_canvas != null and _canvas._quiet(row)):
 			continue
 		if bool(row.get("quiet", false)) and row.id != selected_id:
 			pointed.append(row)
