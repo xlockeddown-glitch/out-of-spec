@@ -47,6 +47,7 @@ func _clearance(paving: MarketFloor, places: Array[Vector2]) -> String:
 	var middle := StationLayout.node_at("market_hub")
 	var square := 0
 	var west := 0
+	var east_m2 := 0.0
 	for tile: Dictionary in paving.tiles + paving.poles:
 		if tile.is_empty():
 			continue
@@ -61,8 +62,34 @@ func _clearance(paving: MarketFloor, places: Array[Vector2]) -> String:
 		if tile.has("roll"):
 			square += int(at.distance_to(middle) < 9.0)
 			west += int(at.x < -23.0)
-	if square < 10 or west < 10:
-		return "Only %d stones at the square and %d west of it." % [square, west]
+			if at.x > -4.0:
+				east_m2 += foot.get_area()
+			if CoffeeTruck.on_lane(tile.cell):
+				return "The paving reaches the coffee truck lane at %s." % at
+	if square < 10 or west < 10 or east_m2 < 6.0:
+		return "Only %d stones at the square, %d west and %.2f square meters east." % [square, west, east_m2]
+	return ""
+
+
+func test_the_two_ends_have_no_lone_stones_or_pairs() -> String:
+	var paving := MarketFloor.new()
+	StationPlazas._scenery_layout(GameState.world_seed, GameClock.get_day_index(), false, paving)
+	var tiles := paving.tiles
+	paving.free()
+	# Compare actual edges. A corner alone does not make a joint.
+	var adjacent: Array[Array] = []
+	for i: int in tiles.size():
+		adjacent.append([])
+		var foot: Rect2 = tiles[i].foot
+		for j: int in i:
+			var other: Rect2 = tiles[j].foot
+			var overlap := foot.end.min(other.end) - foot.position.max(other.position)
+			if overlap.x * overlap.y == 0.0 and overlap.x + overlap.y > 0.0:
+				adjacent[i].append(j)
+				adjacent[j].append(i)
+	for i: int in tiles.size():
+		if adjacent[i].is_empty() or (adjacent[i].size() == 1 and adjacent[adjacent[i][0]].size() == 1):
+			return "Loose paving at %s." % tiles[i].at
 	return ""
 
 
@@ -98,14 +125,22 @@ func _mesh_problem(paving: MarketFloor) -> String:
 	var low := INF
 	var lenses := 0
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	# Only the moss and sand at the open ends may stand higher than the stones.
+	var ends: Array = paving.tiles.filter(func(tile: Dictionary) -> bool: return tile.open > 0 and tile.edge > 0.0)
+	var mounds := 0
 	for k: int in vertices.size():
 		var v := vertices[k]
 		var at := Vector2(v.x, v.z)
 		var lift := v.y - RoadSurface.ground_m(at, GameState.dug, heights)
+		if lift > 0.025 and lift < 0.16:
+			mounds += 1
+			if not ends.any(func(tile: Dictionary) -> bool: return tile.foot.grow(0.001).has_point(at)):
+				return "A mound in the middle of the paving at %s." % at
+			continue
 		low = minf(low, lift)
 		high = maxf(high, lift)
 		lenses += int(colors[k].a > 0.5)
-	if low >= 0.0 or low < -0.011 or high < 0.012 or high > 0.025 or lenses == 0:
+	if low >= 0.0 or low < -0.011 or high < 0.012 or high > 0.025 or lenses == 0 or mounds == 0:
 		return "Paving rises from %.4f to %.4f m, with %d glowing vertices." % [low, high, lenses]
 	var glass: Array = paving.overhead.mesh.surface_get_arrays(0)
 	for v: Vector3 in glass[Mesh.ARRAY_VERTEX]:
@@ -163,6 +198,38 @@ func test_a_restored_farm_gets_no_paving_on_work_and_clearing_brings_it_back() -
 	return await FrontTests.Ground.new()._on_the_farm(_restored)
 
 
+func test_a_half_cobble_next_to_a_saved_pad_returns_to_the_slope() -> String:
+	# The pad ends at x = -2. The eastern half of the next meter still
+	# shares that corner, even though its left edge rounds toward -1.
+	var paving := MarketFloor.new()
+	var corner := Vector2i(-2, 82)
+	var at := Vector2(-1.25, 82.25)
+	var foot := Rect2(at - MarketFloor.QUARTER, MarketFloor.HALF)
+	paving.tiles.append({"at": at, "foot": foot, "cell": Terrain.cell_at(at), "roll": 1, "drain": false,
+			"warm": 0.0, "path": 1.0, "edge": 0.5, "east": true, "open": 0})
+	var saved := Terrain.level_points
+	var levels: Dictionary[Vector2i, float] = {corner: Terrain.natural(corner) + 1.0}
+	Terrain.level_points = levels
+	var farm := FirstDome.bare(GameState.world_seed)
+	paving.refresh(farm, [], [], [])
+	var hidden := paving.mesh == null
+	levels.clear()
+	paving.refresh(farm, [], [], [])
+	var problem := ""
+	if not hidden or paving.mesh == null:
+		problem = "The cobble did not make way for the pad and return."
+	else:
+		var heights: Dictionary[Vector2i, float] = {}
+		for v: Vector3 in paving.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if v.y - RoadSurface.ground_m(Vector2(v.x, v.z), farm.dug, heights) > 0.025:
+				problem = "The cobble is still at the height of the removed pad."
+				break
+	Terrain.level_points = saved
+	farm.free()
+	paving.free()
+	return problem
+
+
 func _restored(world: RefCounted, farm: Node) -> String:
 	var plazas := farm.find_child("StationPlazas", true, false) as StationPlazas
 	var paving := plazas._floor
@@ -218,11 +285,18 @@ func test_host_guest_and_late_joiner_leave_the_same_hole() -> String:
 
 
 func _joined(net: Net, farm: Node, guest: Node, host: MarketFloor) -> String:
-	var k := host.shown.find(true)
-	if k < 0:
-		return "No paving on the host."
-	var cell: Vector2i = host.tiles[k].cell
+	var east: Array[Vector2i] = []
+	for i: int in host.tiles.size():
+		if host.shown[i] and host.tiles[i].at.x > -4.0 and not east.has(host.tiles[i].cell):
+			east.append(host.tiles[i].cell)
+	if east.size() < 3:
+		return "Too little paving by the shuttle for a hole, a path and a crop."
+	var cell := east[0]
 	farm.dug[cell] = 1
+	farm.structures[east[1]] = {"kind": "path", "rot": 0, "wear": 0, "day_built": 0, "repaired_day": -1, "upgraded": false}
+	var plot := Vector3i(east[2].x, 0, east[2].y)
+	farm.tilled_cells[plot] = true
+	farm.plantings[plot] = FrontTests.WEED.duplicate()
 	farm.terrain_changed.emit()
 	net._host_sync.send_farm()
 	if not net._both(func() -> bool: return guest.commands.state.dug.has(cell)):
@@ -234,10 +308,13 @@ func _joined(net: Net, farm: Node, guest: Node, host: MarketFloor) -> String:
 	for peer: Node in [guest, late]:
 		var copy := _view(peer.commands.state)
 		var same := host.tiles == copy.tiles and host.shown == copy.shown and host.spans == copy.spans and host.hung == copy.hung
-		var covered := _covers(copy, cell)
+		var covered := false
+		for changed: Vector2i in east.slice(0, 3):
+			if _covers(copy, changed) or _covers(host, changed):
+				covered = true
 		copy.free()
-		if not same or covered or _covers(host, cell):
-			return "The peers disagree or still cover the hole at %s." % cell
+		if not same or covered:
+			return "The peers disagree or still cover work on the east side."
 	return ""
 
 

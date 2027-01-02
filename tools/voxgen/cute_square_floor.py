@@ -11,6 +11,9 @@ import numpy as np
 from cute_mesh_glb import MeshModel, superquadric
 from cute_nature import CREAM, HONEY, HONEY_LIGHT, ROCK, ROCK_SHADOW, SAGE, SAGE_DARK, SAGE_LIGHT, SAND
 
+# The ground's own orange in the sun, so a drift looks like the land coming back.
+DRIFT = "#D98E62"
+
 
 def stone(model, name, width, depth, steps=4):
     """A wide, soft bevel over a gently crowned face, and a buried skirt. No underside.
@@ -98,6 +101,31 @@ def inlays(model):
         oval("moss_small", color, (x, .01, z), (rx, .013, rz), sides=7)
 
 
+def verge(model):
+    """Where the paving ends: plump moss and blown sand over the lip at +Z.
+
+    The game turns them to the open side of the last stones. They stay inside
+    the stone's own square too, so they leave with it.
+    """
+    def dome(part, color, x, z, rx, ry, rz):
+        rx, rz = min(rx, .4995-abs(x)), min(rz, .4995-z)
+        points, normals, faces = superquadric((x, 0, z), (rx, ry, rz), 1, 1, None, 8, 12)
+        points[:, 1] = np.maximum(points[:, 1], -.009)
+        faces = [f for f in faces if max(points[i][1] for i in f) > -.009]
+        model.add(part, color, (points, normals, faces))
+
+    for x, z, rx, ry, rz, color in [(-.29, .32, .209, .1, .179, SAGE), (-.04, .29, .2, .14, .2, SAGE_LIGHT),
+                                    (.2, .33, .17, .1, .169, SAGE), (.37, .36, .129, .065, .139, SAGE_DARK)]:
+        dome("tuft", color, x, z, rx, ry, rz)
+    for x, y, z in [(-.09, .135, .33), (.02, .137, .27), (-.31, .098, .34), (.22, .097, .36)]:
+        model.add("tuft", CREAM, superquadric((x, y, z), (.036, .012, .036), 1, 1, None, 6, 8))
+    for x, z, rx, ry, rz, color in [(-.1, .14, .14, .075, .109, SAGE), (.09, .135, .145, .095, .114, SAGE_LIGHT)]:
+        dome("tuft_small", color, x, z, rx, ry, rz)
+    for x, z, rx, ry, rz in [(-.16, .3, .339, .06, .199), (.23, .34, .269, .045, .159)]:
+        dome("drift", DRIFT, x, z, rx, ry, rz)
+    dome("drift_small", DRIFT, 0, .14, .24, .048, .109)
+
+
 def kit():
     model = MeshModel("cute_square_floor_market")
     stone(model, "stone", .47, .47)
@@ -106,6 +134,7 @@ def kit():
     bed(model, "bed", .4995)
     bed(model, "bed_small", .2495)
     inlays(model)
+    verge(model)
     return model
 
 
