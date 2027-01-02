@@ -186,7 +186,7 @@ func mark_flies(signs: PickupGlint, foot: Vector2, chosen: Dictionary) -> void:
 		return
 	for i: int in spots.size():
 		if not ((_held | _paid) & (1 << i)):
-			signs.mark(ForageView._ground(spots[i]), foot, chosen.get("gnat") == i, false, ForageView.lean(spots[i]))
+			signs.mark_ground(spots[i], foot, chosen.get("gnat") == i)
 
 
 # Early: only what is worth E before the rover and the ping map, so not the daytime line.

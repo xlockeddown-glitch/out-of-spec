@@ -1238,7 +1238,7 @@ static func still_wanted(gs: Node, player: String, spot_id: String, key: String)
 	if spot_id == PUCKER_LAKE and str(gs.pucker_state.get("mark", "")) == "met":
 		return true
 	var source: String = str(spot(spot_id).get("xp_source", ""))
-	for row: Dictionary in QuestLog.of(gs, player).open:
+	for row: Dictionary in QuestLog.open_of(gs, player):
 		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")
 		var own: bool = quest.get("scope") == QuestEngine.SCOPE_PLAYER
 		var entry: Dictionary = gs.player_quest_state[player][row.id] if own else gs.quest_state[row.id]

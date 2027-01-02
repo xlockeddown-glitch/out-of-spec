@@ -16,7 +16,7 @@ const PERCENTS: Dictionary[String, int] = {
 }
 ## Stock steps that two quests share on purpose: the same thing is done in the same place.
 const MAY_REPEAT: Dictionary[String, String] = {
-	"On foot, walk up to the soil probe just south of the plot and look at what it says.": "read_the_probe and masa_public_lease",
+	"Get out of the rover and walk to the soil probe just south of the plot. Read it.": "read_the_probe and masa_public_lease",
 	"Re-torque the rover's wheel nuts in Bram's bay.": "to_the_click and its daily",
 }
 ## [quest, text, the words with the number, where the quest itself keeps that number].
@@ -254,7 +254,7 @@ func test_the_daily_calibration_says_its_first_and_last_day() -> String:
 func test_a_short_step_keeps_the_rule_that_fails_it() -> String:
 	var raw: Dictionary = _raw(FILE)
 	for row: Array in [
-			["masa_sticky_catch", "Set the cup to the hygrometer", ["Walk", "lamp off", "room"]],  # Running scares her off for the day.
+			["masa_sticky_catch", "about a Cobalt Sentinel", ["Walk", "lamp off", "room"]],  # Running scares her off for the day.
 			["stand_in_a_line", "East Stone", ["Drive", "meter or friend", "the same pass there and at camp", "Hester"]]]:  # Only a pair counts.
 		var steps: Array = (_at(raw, "quests/%s/steps" % row[0]) as Array).filter(func(step: Dictionary) -> bool: return row[1] in step["text"])
 		if steps.size() != 1:

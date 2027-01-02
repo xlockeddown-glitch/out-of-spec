@@ -3,6 +3,7 @@
   "early_days": 4,
   "idea_days": 40,
   "opening": ["first_water", "read_the_probe", "first_calibration"],
+  "lead_first": ["thirsty_probe"],
   "places": {
     "west_lot": {"name": "West mailbox"},
     "west_parcel": {"name": "Parcel by Bram's bay"},
@@ -104,7 +105,7 @@
     "masa_public_lease": { "till": "farm", "read": "soil_probe" },
     "masa_as_found": { "calibrate": "cal_lab" },
     "masa_sticky_catch": { "calibrate": "cal_lab" },
-    "masa_pulling_to_starboard": { "calibrate": "cal_lab" },
+    "masa_pulling_to_starboard": { "zero": "tractor", "calibrate": "cal_lab" },
     "masa_silk_in_the_uplink": { "collect": "cal_lab" },
     "masa_audit_eve": { "calibrate": "cal_lab" },
     "masa_torque_tires_tier1": { "standard": "bram_bay", "calibrate": "cal_lab" },

@@ -98,10 +98,15 @@ static func cave_for_day(world_seed: int, day: int) -> Array[Dictionary]:
 
 
 static func _open_cells(area: WalkArea, sites: Array, state: WalkAreaState = null) -> Array[Vector2i]:
-	var cells: Array[Vector2i] = []
 	var reach := (state if state != null else WalkAreaState.new(area)).reachable(area.spawn_cell)
+	return bare_cells(area, sites.filter(func(cell: Vector2i) -> bool: return reach.has(cell)))
+
+
+## The ones of `sites` that are floor with nothing else on them, whether or not anybody gets there yet.
+static func bare_cells(area: WalkArea, sites: Array) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
 	for cell: Vector2i in sites:
-		if area.char_at(cell) == WalkArea.FLOOR and reach.has(cell) and cell != area.spawn_cell and cell.distance_to(area.hatch_cell) >= 2:
+		if area.char_at(cell) == WalkArea.FLOOR and cell != area.spawn_cell and cell.distance_to(area.hatch_cell) >= 2:
 			cells.append(cell)
 	for target: Array in area.targets():
 		cells.erase(target[2])

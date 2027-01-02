@@ -1,9 +1,9 @@
 class_name MoonMeetings
 extends RefCounted
-## The animals one meets on the moons, at the belt, at the two stations over Mars and in two rooms. They are met like those on the farm (Meetings,
+## The animals one meets on the moons, at the belt, at the two stations over Mars and in three rooms. They are met like those on the farm (Meetings,
 ## GameState.animals_met), but each has a small game: the moon mouse's hop is timed, the snow weasel is found again
 ## after it dug, the station cat is lured down with a toy, the brick tortoise gets its bricks back in order, the
-## slipper hedgehog is followed without a noise, the station hamster's seeds are counted, and the cargo raccoon's lamps
+## slipper hedgehog is followed without a noise, the garden mole is found in the hill that shakes, the station hamster's seeds are counted, and the cargo raccoon's lamps
 ## are touched in its order. The water bear is thawed with a lamp, and one counts the knocks of the crab in the crate.
 ## What a try is like comes from the farm's seed, the day and the turn, so the host and the player who asks
 ## work out the same one. The words and the numbers are in data/animals.json.
@@ -17,6 +17,7 @@ const KINDS: Dictionary[String, Dictionary] = {
 	"cargo_raccoon": {"place": Shuttle.DEIMOS},
 	"brick_tortoise": {"area": Hairbreadth.ID},
 	"slipper_hedgehog": {"area": QuietHouse.ID},
+	"garden_mole": {"area": WinterGarden.ID},
 	"water_bear": {"place": Shuttle.PHOBOS},
 	"crate_crab": {"place": Shuttle.DEIMOS},
 }
@@ -26,6 +27,8 @@ const HOLES: int = 3
 const BRICKS: int = 4
 ## Where the hedgehog can sit: three places at the back of the room and three in front of them.
 const CORNERS: int = 6
+## The hills of the garden mole.
+const MOLE_HILLS: int = 4
 ## The cards with a number on them, and the raccoon's lamps.
 const CARDS: int = 3
 const LAMPS: int = 3
@@ -77,6 +80,8 @@ static func plan(world_seed: int, kind: String, day: int, turn: int) -> Dictiona
 			return _tortoise_plan(made, spec, roll)
 		"slipper_hedgehog":
 			return _hedgehog_plan(made, roll)
+		"garden_mole":
+			return _mole_plan(made, roll)
 		"station_hamster":
 			return _hamster_plan(made, spec, roll)
 		"cargo_raccoon":
@@ -153,6 +158,19 @@ static func _hedgehog_plan(made: Dictionary, roll: int) -> Dictionary:
 			if corner / 3 != at / 3 and corner % 3 != at % 3:
 				others.append(corner)
 		at = others[ZoneDepth.draw(roll, 1 + i, others.size())]
+		path.append(at)
+	made.path = path
+	made.answer = 1
+	return made
+
+
+## The hills it goes to, one after the other, enough for every knock and every miss. The answer says that somebody
+## knocked often enough.
+static func _mole_plan(made: Dictionary, roll: int) -> Dictionary:
+	var at := ZoneDepth.draw(roll, 0, MOLE_HILLS)
+	var path: Array[int] = [at]
+	for i: int in int(words(made.kind).pops) + int(words(made.kind).misses) - 1:
+		at = (at + 1 + ZoneDepth.draw(roll, 1 + i, MOLE_HILLS - 1)) % MOLE_HILLS
 		path.append(at)
 	made.path = path
 	made.answer = 1

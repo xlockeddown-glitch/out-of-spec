@@ -28,6 +28,10 @@ static var hovered: Clickable = null
 static var _held_until: int = -1
 
 
+func _init() -> void:
+	add_to_group(HeroNotice.THING)
+
+
 ## A key has just used something. A click made in the same moment waits for the physics step, and
 ## would open a second screen over the first.
 static func hold_clicks() -> void:

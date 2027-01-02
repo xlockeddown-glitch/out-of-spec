@@ -12,6 +12,7 @@ const DONE_AT: Dictionary[String, String] = {
 const MIDDLE_M: float = 25.0
 ## Little games that only mean something once the farm has dug and mined for a few days (WithinReach.ideas_open).
 const LATER_GAMES: Array[String] = ["core_halves"]
+const BED: String = "bed"
 
 
 static func ideas(farm: Node, player_id: String) -> Array[Dictionary]:
@@ -28,8 +29,8 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 		wanted.push_front(chosen)
 	var rows: Array[Dictionary] = []
 	var day: int = GameClock.get_day_index()
-	var guided: String = QuestGuide.guided(farm, player_id)
-	var open_rows: Array = QuestLog.of(farm, player_id).open
+	var open_rows: Array = QuestLog.open_of(farm, player_id)
+	var guided: String = QuestGuide.guided(farm, player_id, open_rows)
 	# The quest that leads with nothing pinned is the goal here too, also with "Show the way" off.
 	var lead: String = QuestLead.of(farm, player_id, open_rows) if guided == "" else ""
 	var goal: Dictionary = {}
@@ -120,9 +121,20 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 			var game := _game(farm, player_id, day) if picked.is_empty() else _game_idea(picked, day)
 			if not game.is_empty():
 				rows.append(game)
+	if home and _bedtime(farm, day, rows):
+		rows.resize(mini(rows.size(), 2))
+		rows.push_front(_idea("Rest", BED, "Today's work is done",
+			"Look around, or open the menu (%s) and press %s to go to bed." % [ActionsMenuUI.CHORD_TEXT if Controls.shown_pad() else Controls.key_label(&"open_actions"), EndDayPage.TITLE]))
 	if rows.is_empty():
 		rows.append(_idea("Rest", "rest", "Nothing needs doing now.", "Nothing pressing here."))
 	return rows
+
+
+## The first days, once the first jobs are done and no work, ask or game is left in `rows`:
+## nothing else tells a new player that the day can end before night.
+static func _bedtime(farm: Node, day: int, rows: Array[Dictionary]) -> bool:
+	return (day <= FirstDays.length() and QuestEngine.is_done(farm, "first_calibration")
+		and not rows.any(func(row: Dictionary) -> bool: return row.kind != "Little" or str(row.id).begins_with(TodaySpots.PREFIX)))
 
 
 ## A set with only a few things missing (FinishedSets). It takes turns with the day's game: every second day.
@@ -155,7 +167,7 @@ static func waits(farm: Node, who: String, choice: Dictionary) -> bool:
 	var id: String = choice.id
 	if choice.kind in ["Farm", "Little"] or id.begins_with("bench/") or id.begins_with("job/") or id.begins_with("house_call/") or id.begins_with("visit/"):
 		return not _done(farm, who, choice)
-	for row: Dictionary in QuestLog.of(farm, who).open:
+	for row: Dictionary in QuestLog.open_of(farm, who):
 		if not id.begins_with(row.id + "/"):
 			continue
 		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")

@@ -178,6 +178,10 @@ var _materials: Dictionary[Color, StandardMaterial3D] = {}
 
 
 ## `close` is for the dome's view, where the farm's names are far too big.
+func _init() -> void:
+	add_to_group(HeroNotice.ALIVE)
+
+
 static func make(npc_id: String, close: bool = false, member: int = 0) -> NpcFigure:
 	var figure := NpcFigure.new()
 	figure.npc_id = npc_id
