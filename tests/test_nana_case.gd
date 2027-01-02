@@ -211,7 +211,9 @@ func test_her_places_are_on_open_ground_a_player_can_get_to() -> String:
 		var seen: Dictionary = {}
 		for world_seed: int in range(1, SEEDS + 1):
 			farm.set_world_seed(world_seed)
+			MapFillNear.reset()  # the first draw must not depend on the dressing being laid out already
 			var places: Array[Vector2] = NanaCase.draw_places(farm, world_seed)
+			MapFillNear.layout(world_seed)
 			if places != NanaCase.draw_places(farm, world_seed) or places.size() != NanaCase.PLACES:
 				return "The same seed should give the same four places."
 			seen[places[0]] = true

@@ -329,7 +329,9 @@ func test_the_pod_is_on_open_ground_a_player_can_walk_to() -> String:
 		var places: Dictionary = {}
 		for world_seed: int in range(1, 41):
 			farm.set_world_seed(world_seed)
+			MapFillNear.reset()  # the first draw must not depend on the dressing being laid out already
 			var pod: Vector2 = PingCase.draw_place(farm, world_seed)
+			MapFillNear.layout(world_seed)
 			places[pod] = true
 			if pod != PingCase.draw_place(farm, world_seed):
 				return "The same seed should give the same place."
