@@ -117,7 +117,7 @@ func _draw_scale() -> void:
 	if _stage != Stage.IDLE:
 		_check_mark(mid, top - 18, per_unit)
 		var value: String = POINTS[route[_point]]["value"]
-		_scale.draw_string(get_theme_default_font(), Vector2(mid - 80.0, h - 2.0), value,
+		_scale.draw_string(_scale.get_theme_default_font(), Vector2(mid - 80.0, h - 2.0), value,
 			HORIZONTAL_ALIGNMENT_CENTER, 160.0, 20, ScopeTheme.TEAL)
 	var needle_x: float = mid + clampf(_reading, -1.0, 1.0) * per_unit
 	_scale.draw_line(Vector2(needle_x, top - 16.0), Vector2(needle_x, top + bar_h + 4.0), ScopeTheme.INK, 4.0)
