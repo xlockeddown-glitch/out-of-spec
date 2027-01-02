@@ -96,6 +96,10 @@ func test_hold_and_world_leave_together() -> String:
 		var earlier := Node.new()
 		tree.root.add_child(earlier)
 		earlier.queue_free()
+		# Only newcomers count, so a node from earlier may leave and one a talk leaves behind still shows.
+		var before: Dictionary = {}
+		for node: Node in tree.root.find_children("*", "", true, false):
+			before[node.get_instance_id()] = true
 		for i: int in 30:
 			# Loading a book clears the walker's location. Walk up again each time.
 			var pose: Dictionary = GameState.npc_pose("bram")
@@ -134,7 +138,17 @@ func test_hold_and_world_leave_together() -> String:
 				await tree.process_frame
 			if holder.get_child_count() != 0 or tree.get_first_node_in_group(Talk.GROUP) != null:
 				return "The talk left nodes in the tree on exit %d" % i
-		return "")
+		var left: Array[String] = []
+		var until: SceneTreeTimer = tree.create_timer(1.0)
+		while until.time_left > 0.0:
+			await tree.process_frame
+			left.clear()
+			for node: Node in tree.root.find_children("*", "", true, false):
+				if not before.has(node.get_instance_id()):
+					left.append(str(node.get_path()))
+			if left.is_empty():
+				return ""
+		return "Nodes left behind after the talks: %s" % ", ".join(left.slice(0, 5)))
 
 
 func test_late_reply_after_escape() -> String:

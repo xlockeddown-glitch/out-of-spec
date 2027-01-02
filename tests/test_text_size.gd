@@ -406,10 +406,11 @@ func _check_brams_shop(holder: Node) -> String:
 	hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your tractor. Carrying 2.", 6, 2, false)
 	hud.show_fuel_can()
 	hud.show_wheel_service("WHEEL NUTS OK: 0 m OF 1500 m", false)
-	if not hud._bram_scroll.is_visible_in_tree() or hud._drift_card.is_visible_in_tree():
+	if not hud._bay_page.visible or not hud._bram_scroll.is_visible_in_tree() or hud._drift_card.is_visible_in_tree():
 		return "Opening Bram's bay must show the shop and hide the steering drift."
 	if not await _wait_for_layout(hud._bram_scroll) or hud._bram_scroll.size.y < 120.0:
 		return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_panel.get_combined_minimum_size().y]
+	await _frames(6)
 	if hud._fits_this_frame >= FieldPhoneHUD.MAX_FITS_A_FRAME:
 		return "The phone never settles."
 	hud.hide_bram()

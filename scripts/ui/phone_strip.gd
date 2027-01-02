@@ -36,6 +36,7 @@ var _hint_at: int
 var _live: String
 var _turn := Timer.new()
 var _growth: Tween
+var _growth_to: float = 0.0
 var _level: int
 var _font := FontVariation.new()
 var _small: bool = false
@@ -191,6 +192,8 @@ func tell(time: String, money: String, storm: bool, goal: String, alert: String,
 	if same and heading.text == time and credits.text == money and weather.text == sky and priority.text == line and key.text == prompt:
 		return
 	heading.text = time
+	# A guessed time is long ("about 09:06, probably") and must not lose its end.
+	_squeeze(heading, 0.5)
 	credits.text = money
 	weather.text = sky
 	priority.text = line
@@ -279,16 +282,20 @@ func _flow() -> void:
 
 
 func _resize(animate: bool = false) -> void:
-	if _growth:
-		_growth.kill()
-		_growth = null
 	var height: float = suggestion.position.y + 25
 	if not _lines.is_empty():
 		var shown_lines: int = body.get_line_count()
 		if body.max_lines_visible >= 0:
 			shown_lines = mini(shown_lines, body.max_lines_visible)
 		height += EXTRA + ROW * maxi(0, shown_lines - 2)
+	# Laying the words out again must not cut short a slip that is already growing to this height.
+	if _growth and _growth.is_running() and is_equal_approx(height, _growth_to):
+		return
+	if _growth:
+		_growth.kill()
+		_growth = null
 	if animate and not GameSettings.reduced_effects() and height != face.size.y:
+		_growth_to = height
 		_growth = create_tween()
 		_growth.tween_method(_height, face.size.y, height, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	else:
