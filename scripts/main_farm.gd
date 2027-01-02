@@ -583,6 +583,20 @@ func _ready() -> void:
 			if stones != null:
 				_castles.moved.connect(stones._queue_refresh)
 		_castles.moved.connect(street._refresh)
+	var fronts := TownFronts.new()
+	$WorldView/WorldViewport/World.add_child(fronts)
+	# Loose stones and plants go from under a front, and come back with the open ground.
+	for redraw: Callable in [scatter._refresh, near_fill._refresh]:
+		fronts.changed.connect(redraw)
+		redraw.call_deferred()
+	var curb := $WorldView/WorldViewport/World.get_node("RoadEdges") as RoadEdges
+	fronts.changed.connect(curb.refresh)
+	curb.refresh()
+	for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
+		var edges := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
+		if edges != null:
+			fronts.changed.connect(edges._queue_refresh)
+			edges._queue_refresh()
 	_meetings = MeetingsView.new()
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)

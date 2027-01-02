@@ -57,6 +57,25 @@
 		{"kind": "tank", "at": [-5.35, 30.65], "turn": 45},
 		{"kind": "crates", "at": [1.25, 49.6], "turn": 45},
 		{"kind": "lamp", "at": [9.4, 43.4], "turn": 45},
-		{"kind": "lamp", "at": [20.9, 39.5], "turn": 45}
+		{"kind": "lamp", "at": [20.9, 39.5], "turn": 45},
+		{"kind": "lamp", "at": [-27.6, 51.3], "turn": 45},
+		{"kind": "bench", "at": [-27.3, 53.1], "turn": 40},
+		{"kind": "planter", "at": [-28.2, 49.5], "turn": 40},
+		{"kind": "pots", "at": [-16.9, 49.3], "turn": 30},
+		{"kind": "crates", "at": [-21.4, 51.1], "turn": 30},
+		{"kind": "lamp", "at": [-24.7, 52.3], "turn": 45},
+		{"kind": "crates", "at": [14.4, 63.3], "turn": 60},
+		{"kind": "lamp", "at": [15.6, 56.0], "turn": 45},
+		{"kind": "pots", "at": [13.5, 55.5], "turn": 60},
+		{"kind": "bench", "at": [27.8, 54.3], "turn": 25},
+		{"kind": "lamp", "at": [25.1, 54.9], "turn": 45},
+		{"kind": "planter", "at": [28.4, 57.4], "turn": 25},
+		{"kind": "crates", "at": [28.1, 37.5], "turn": 40},
+		{"kind": "pots", "at": [23.3, 41.4], "turn": 20},
+		{"kind": "coldframe", "at": [31.8, 51.1], "turn": 15},
+		{"kind": "lamp", "at": [30.6, 49.6], "turn": 45},
+		{"kind": "bench", "at": [36.4, 41.2], "turn": 10},
+		{"kind": "lamp", "at": [29.5, 41.5], "turn": 45},
+		{"kind": "planter", "at": [32.8, 37.3], "turn": 10}
 	]
 }

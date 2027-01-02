@@ -4,10 +4,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from cute_station_fronts import STATION_FRONTS
 from cute_station_lanes import STATION_LANES
 from cute_street_kit import KIT as STREET
 
-KIT = STREET | STATION_LANES
+KIT = STREET | STATION_LANES | STATION_FRONTS
 SHIPPED = (Path(__file__).resolve().parents[2] / "assets/voxels").resolve()
 
 

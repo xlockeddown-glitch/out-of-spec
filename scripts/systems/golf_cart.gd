@@ -157,6 +157,7 @@ static func solids_for(farm: Node) -> Array[Rect2]:
 	var solids := Structures.fixed_solids(farm.world_seed, GameState.BOULDERS.filter(farm.is_boulder_broken), Fishing.counter(farm))
 	for prop: Dictionary in BigScatter.props(farm.world_seed):
 		solids.append(Structures._box_rect(prop.at, flat(prop.size) * 0.5))
+	solids.append_array(TownFronts.solids(farm))
 	return solids
 
 

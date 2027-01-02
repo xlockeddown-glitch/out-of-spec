@@ -200,7 +200,8 @@ static func model(kind: StringName, picture: String = "") -> Bag:
 			var paint := part.mesh.surface_get_material(surface) as BaseMaterial3D
 			var color: Color = paint.albedo_color
 			# At night the painted board shines a little too, so its words stay readable.
-			color.a = 1.0 if part.name.begins_with("emit_") else 0.2 if kind in [SIGN, ARROW, BLADE] and color.get_luminance() > 0.5 else 0.0
+			color.a = 1.0 if part.name.begins_with("emit_") else 0.2 if part.name.begins_with("shine_") \
+					or kind in [SIGN, ARROW, BLADE] and color.get_luminance() > 0.5 else 0.0
 			bag.add(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL], arrays[Mesh.ARRAY_INDEX], color)
 	source.free()
 	_models[key] = bag
