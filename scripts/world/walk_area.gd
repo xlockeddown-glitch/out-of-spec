@@ -169,6 +169,7 @@ static func _build() -> void:
 	_registry[CircusTank.ID] = CircusTank.build()
 	_registry[Hairbreadth.ID] = Hairbreadth.build()
 	_registry[TowerTop.ID] = TowerTop.build()
+	_registry[Nearly.ID] = Nearly.build()
 	_registry[ColonyRuin.ID] = ColonyRuin.build()
 	_registry[ColonyRuin.UPPER_ID] = ColonyRuin.build_upper()
 	_registry[LavaCrawl.ID] = LavaCrawl.build()
@@ -386,6 +387,9 @@ func targets() -> Array:
 	if id == TowerTop.ID:
 		for spot: String in TowerTop.CELLS:
 			out.append([id, spot, TowerTop.CELLS[spot]])
+	if id == Nearly.ID:
+		for spot: String in Nearly.CELLS:
+			out.append([id, spot, Nearly.CELLS[spot]])
 	if id == SingingCave.ID:
 		for stone: int in SingingCave.STONES.size():
 			out.append(["echo_stone", str(stone), SingingCave.STONES[stone]])

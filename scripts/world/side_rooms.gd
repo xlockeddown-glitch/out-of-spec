@@ -50,6 +50,7 @@ static func _build() -> void:
 	rows.append_array(CircusTank.doors())
 	rows.append_array(Hairbreadth.doors())
 	rows.append_array(TowerTop.doors())
+	rows.append_array(Nearly.doors())
 	for entry: Dictionary in rows:
 		register(entry)
 
