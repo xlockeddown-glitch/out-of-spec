@@ -175,12 +175,10 @@ func test_nine_tiles_and_their_counts_fit_beside_the_phone() -> String:
 			problems.append("%s leaves the strip" % FarmTools.NAMES[tool])
 		for count: int in ([0, 12, 999] if tool == Tool.SEEDS else [0]):
 			bar._count = count
-			var badge: Rect2 = bar._count_badge(tool)
 			var title: String = FarmTools.NAMES[tool] + (" " + SP811.integer(count) if count > 0 else "")
 			var wide: float = ScopeTheme.body_font().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			var middle: float = 38.0 if badge.has_area() else 50.0
-			var words := Rect2(middle - wide * 0.5, 51, wide, 18)
-			if badge.has_area() != (tool == Tool.SEEDS and count == 0) or words.intersects(badge) or not Rect2(2, 0, 96, 74).encloses(words):
+			var words := Rect2(50.0 - wide * 0.5, 51, wide, 18)
+			if not Rect2(2, 0, 96, 74).encloses(words):
 				problems.append("%s does not fit" % title)
 	bar.free()
 	return "; ".join(problems)
@@ -276,21 +274,17 @@ func test_only_a_low_or_flat_battery_shows_the_mark() -> String:
 	return "; ".join(problems)
 
 
-func test_lift_empty_count_and_stop_disc_have_separate_shapes() -> String:
+func test_lift_and_stop_disc_have_separate_shapes() -> String:
 	var bar: FarmToolbar = _nine()
 	var pick: Rect2 = bar._face_rect(Tool.HANDS)
 	var other: Rect2 = bar._face_rect(Tool.PROBE)
 	var ok: bool = pick.encloses(other) and pick.size != other.size and bar.slot_rect(0).position.y < bar.slot_rect(1).position.y
-	bar._count = 0
-	var count: Rect2 = bar._count_badge(Tool.SEEDS)
-	ok = ok and count.has_area() and not bar._stop_badge(Tool.SEEDS).has_area()
+	ok = ok and not bar._stop_badge(Tool.SEEDS).has_area()
 	bar._off[Tool.SEEDS] = "Needs tilled soil"
 	var stop: Rect2 = bar._stop_badge(Tool.SEEDS)
-	ok = ok and stop.has_area() and not stop.intersects(count) and other.encloses(stop) and other.encloses(count)
-	bar._count = 2
-	ok = ok and not bar._count_badge(Tool.SEEDS).has_area() and bar._stop_badge(Tool.SEEDS) == stop
+	ok = ok and stop.has_area() and other.encloses(stop)
 	bar.free()
-	return "" if ok else "Selection, zero seeds and unavailable need distinct shapes."
+	return "" if ok else "Selection and unavailable need distinct shapes."
 
 
 ## Sends a real note through the box; `fails` makes the save fail. Returns where the message landed.

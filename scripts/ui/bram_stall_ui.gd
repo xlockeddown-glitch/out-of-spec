@@ -361,16 +361,11 @@ func refresh() -> void:
 
 func _goods(entries: Array[Dictionary]) -> void:
 	var park: String = "" if GameState.bram_rover_parked(GameState.local_player_id) else GameState.BRAM_PARK
-	var ore: int = GameState.treads_ore_cost()
-	if not GameState.has_wide_treads:
-		entries.append({"id": "treads", "text": "Wide treads   %d crystal ore" % ore,
-			"why": park if park != "" or GameState.crystal_ore >= ore else "Bring more crystal ore.",
-			"key": "TRADE", "action": &"buy_wide_treads", "reply": "There, Doc. Those tracks are wide enough to plant in."})
-	if not GameState.has_ice_studs:
-		var price: String = "%s CR" % SP811.integer(IceSlick.STUD_COST_CREDITS)
-		entries.append({"id": "studs", "text": "Ice studs   " + price, "price": price,
-			"why": park if park != "" else IceSlick.studs_problem(false, GameState.credits),
-			"key": "BUY", "action": &"buy_ice_studs", "reply": "They're on, Doc. Let the ice try that again."})
+	# What is in the bin comes first: a driver who stops here has most often come to sell to Lin.
+	if not GameState.harvest_bin.is_empty():
+		entries.append({"id": "sell", "text": "Sell your harvest to Lin   %s CR" % SP811.integer(GameState.harvest_bin_value(GameState.local_player_id)),
+			"why": park if park != "" else SellKey.seat_problem(),
+			"key": "SELL", "action": &"sell_harvest_to_lin", "reply": "Lin's got your harvest, Doc. The credits are yours."})
 	if not RoverFuel.holding(GameState.fuel_can_in_hand(GameState.local_player_id)):
 		var can_cr: int = GameState.fuel_can_price(GameState.local_player_id)
 		var why: String = GameState.free_can_problem(GameState.local_player_id) if GameState.credits < RoverFuel.CAN_PRICE_CR else ""
@@ -381,6 +376,8 @@ func _goods(entries: Array[Dictionary]) -> void:
 	if GameState.wheels_due():
 		entries.append({"id": "nuts", "text": "Wheel nuts   Free", "why": park,
 			"key": "TIGHTEN", "action": &"service_wheels", "reply": "Five clicks, Doc. All snug."})
+	if park == "":
+		_rover_goods(entries, park)
 
 	var who: String = GameState.local_player_id
 	var bench_label: String = "Workbench   Rides and digger" if FirstWheels.owns(GameState.rides, who, BuiltWheels.TRAIL) else "Workbench   Trail board and digger"
@@ -402,6 +399,23 @@ func _goods(entries: Array[Dictionary]) -> void:
 		entries.append({"id": "cart", "text": "Golf cart for two   " + cost, "price": cost,
 			"why": GolfCart.problem(GameState, who), "key": "BUY", "action": &"buy_cart",
 			"reply": "Parked beside the bay, Doc. Bring a friend."})
+	# Nobody on foot can use these, so they come last then.
+	if park != "":
+		_rover_goods(entries, park)
+
+
+## What Bram fits to the rover itself.
+func _rover_goods(entries: Array[Dictionary], park: String) -> void:
+	var ore: int = GameState.treads_ore_cost()
+	if not GameState.has_wide_treads:
+		entries.append({"id": "treads", "text": "Wide treads   %d crystal ore" % ore,
+			"why": park if park != "" or GameState.crystal_ore >= ore else "Bring more crystal ore.",
+			"key": "TRADE", "action": &"buy_wide_treads", "reply": "There, Doc. Those tracks are wide enough to plant in."})
+	if not GameState.has_ice_studs:
+		var price: String = "%s CR" % SP811.integer(IceSlick.STUD_COST_CREDITS)
+		entries.append({"id": "studs", "text": "Ice studs   " + price, "price": price,
+			"why": park if park != "" else IceSlick.studs_problem(false, GameState.credits),
+			"key": "BUY", "action": &"buy_ice_studs", "reply": "They're on, Doc. Let the ice try that again."})
 
 
 func choose(entry: Dictionary) -> void:
@@ -466,6 +480,13 @@ func send(entry: Dictionary) -> String:
 		if BuiltWheels.GRADES.find(MinigameScore.grade_name(round_result[0])) <= grade:
 			entry.reply = "Kept the best one, Doc. No sense going backwards."
 		return await FarmCommands.request(&"calibrate_ride", entry.args + round_result)
+	if entry.action == &"sell_harvest_to_lin":
+		var refusal: String = FarmCommands.local_refusal(&"sell_harvest_to_lin") if FarmCommands.guest else ""
+		if await FarmCommands.request(&"sell_harvest_to_lin") > 0:
+			return ""
+		if refusal == "":
+			refusal = FarmCommands.reach_reason(GameState.local_player_id, &"sell_harvest_to_lin", [])
+		return FarmCommands.nothing_sold_text(refusal, GameState.local_player_id)
 	if entry.action == &"check_board_wheel":
 		return await FarmCommands.request(&"check_board_wheel", entry.args)
 	if entry.action == &"buy_scooter":

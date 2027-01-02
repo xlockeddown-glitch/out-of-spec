@@ -69,7 +69,6 @@ var _base := ScopeTheme.box(ScopeTheme.ENAMEL_LIP, ScopeTheme.CARD_INK_MUTED, 2,
 var _face := ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.INK, 2, 18)
 var _rim := ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.TERRA_DARK, 4, 20)
 var _well := ScopeTheme.box(ScopeTheme.ENAMEL, ScopeTheme.ENAMEL_INSET, 1, 23)
-var _empty_count := ScopeTheme.box(ScopeTheme.CARD_INK_MUTED, ScopeTheme.CARD_INK_MUTED, 0, 9)
 var _tab := ScopeTheme.box(ScopeTheme.TERRA_DARK, ScopeTheme.TERRA_DARK, 0, 8)
 var _glass := ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.ENAMEL_INSET, 2, 8)
 
@@ -308,15 +307,10 @@ func _draw() -> void:
 		draw_set_transform(origin)
 		_badges(tool)
 		var title: String = FarmTools.NAMES[tool]
-		var count: Rect2 = _count_badge(tool)
-		if count.has_area():
-			draw_style_box(_empty_count, count)
-			draw_string(ScopeTheme.body_font(), Vector2(count.position.x, 66), "0", HORIZONTAL_ALIGNMENT_CENTER, count.size.x, 17 if _larger == 1.0 else NAME_PX, ScopeTheme.INK)
-			draw_string(ScopeTheme.body_font(), Vector2(0, 66), title, HORIZONTAL_ALIGNMENT_CENTER, 76, NAME_PX, ink)
-		else:
-			if tool == Tool.SEEDS:
-				title += " " + SP811.integer(_count)
-			draw_string(ScopeTheme.body_font(), Vector2(0, 66), title, HORIZONTAL_ALIGNMENT_CENTER, 100, NAME_PX, ink)
+		# Only seeds already paid for are counted. Without any, planting costs credits, and a 0 read as "no seeds".
+		if tool == Tool.SEEDS and _count > 0:
+			title += " " + SP811.integer(_count)
+		draw_string(ScopeTheme.body_font(), Vector2(0, 66), title, HORIZONTAL_ALIGNMENT_CENTER, 100, NAME_PX, ink)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -326,10 +320,6 @@ func _face_rect(tool: Tool) -> Rect2:
 
 func _picture(tool: Tool) -> Texture2D:
 	return PACKETS[_crop] if tool == Tool.SEEDS else PICTURES[tool]
-
-
-func _count_badge(tool: Tool) -> Rect2:
-	return Rect2(67, 51, 21, 18) if tool == Tool.SEEDS and _count == 0 else Rect2()
 
 
 func _stop_badge(tool: Tool) -> Rect2:

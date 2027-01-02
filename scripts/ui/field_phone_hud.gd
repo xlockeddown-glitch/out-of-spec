@@ -87,8 +87,8 @@ class _UnreadDot extends Control:
 ## [PLACEHOLDER] What the phone's terms mean, for a tooltip (a mouse) and the controls
 ## guide's TERMS group (a pad cannot hover). Each is one short line.
 const DRIFT_TERM: String = "Steering drift: how far the steering reads from true. %s zeroes it."
-const MPE_TERM: String = "MPE: the maximum permissible error, the limit."
-const ACCEPT_TERM: String = "ACCEPT: the tighter limit a job needs to pass."
+const MPE_TERM: String = "LIMIT: the most the steering may be wrong. A lab calls it the MPE."
+const ACCEPT_TERM: String = "JOBS: the tighter limit a job needs to pass."
 const CRED_TERM: String = "CRED: the lab's credibility. It opens jobs and contracts."
 ## What can change the Drift Exposure line: its tier, or a rover, tank, plot, robot or standard
 ## that counts towards it. So a host's phone and a joining guest's say the same.
@@ -697,6 +697,8 @@ func _refresh_strip() -> void:
 			"idea":
 				if not _has_pin:
 					lead = _choice.text
+			"pin", "opening", "quest":
+				if PhoneZoom.is_small() and not recal and pinned != "": next = step_only(next)
 	strip.fit_priority = (recal or lead != "") and warning == ""
 	var fallback: String = ""
 	if lead != "":
@@ -710,6 +712,12 @@ func _refresh_strip() -> void:
 	strip.tell(_clock_label.text, _credits_label.text, dusty, next, warning, ", ".join(offers), key, _way if _way != "" else lights, others, _way != "")
 	strip.suggest(fallback)
 	_watch_readings()
+
+
+## "NEXT: Title - step" without the title. A phone-size screen has room for one of the two, and what to do helps more.
+static func step_only(line: String) -> String:
+	var cut: int = line.find(" - ")
+	return line if cut < 0 else line.left(line.find(": ") + 2) + line.substr(cut + 3)
 
 
 func _watch_readings() -> void:
@@ -1231,7 +1239,7 @@ func _find_step() -> void:
 				line = "MAP: " + _map_lead_line(map_id)
 			"idea":
 				line = NEXT + ": " + str(active.idea.text)
-			"early":
+			"early", "crop":
 				var idea: Dictionary = active.idea
 				line = "%s: %s - %s" % ([NEXT, idea.why, idea.text] if idea.kind == "Goal" else [NEXT, idea.text, idea.why])
 			"pin", "opening", "quest":
@@ -2388,7 +2396,7 @@ static func drift_term_text() -> String:
 
 func configure(relay_name: String, mpe_deg: float, acceptance_ratio: float) -> void:
 	_relay_label.text = relay_name
-	_tolerance_label.text = PlayerText.glue("MPE ±%s°   ACCEPT ±%s° (%d %%)" % [
+	_tolerance_label.text = PlayerText.glue("LIMIT ±%s°   JOBS ±%s° (%d %%)" % [
 		SP811.number(mpe_deg, 2), SP811.number(mpe_deg * acceptance_ratio, 2), roundi(acceptance_ratio * 100.0)])
 	if _drift_meter != null:
 		_drift_meter.mpe = mpe_deg
@@ -3398,7 +3406,7 @@ static func _is_prompt(line: String) -> bool:
 
 ## Notices that must reach the player even with the log card off.
 static func _is_urgent_notice(line: String) -> bool:
-	for start: String in ["AUDIT DAY", "TOTAL FINE", "VANCE:", "LAB LEVEL UP", "STORM TODAY", "TRACTOR: Fuel"]:
+	for start: String in ["AUDIT DAY", "TOTAL FINE", "VANCE:", "LAB LEVEL UP", "STORM TODAY", "ROVER: Fuel"]:
 		if line.begins_with(start):
 			return true
 	return line.begins_with("ROBOT:") and line.contains("Holding")

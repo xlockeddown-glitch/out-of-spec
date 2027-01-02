@@ -468,7 +468,7 @@ func test_cough_once_per_physical_tank_even_after_reload_until_refuel() -> Strin
 	if _lines(gs, "coughed") != 0:
 		problem = "The engine should be quiet above 1.5 L."
 	gs.drain_rover_fuel(rid, 5.0 * scale)
-	var line: String = "TRACTOR: The engine coughed, but the gauge says 3.5 L. Something is wrong."
+	var line: String = "ROVER: The engine coughed, but the gauge says 3.5 L. Something is wrong."
 	if _lines(gs, line) != 1 or not is_equal_approx(gs.rover_fuel_liters(rid), 1.5):
 		problem = "A high gauge must be challenged at 1.5 L, before empty: %s" % [gs.phone_log]
 	var back: GameStateScript = _state()

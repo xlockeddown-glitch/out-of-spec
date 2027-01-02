@@ -372,6 +372,16 @@ static func _bench(farm: Node, who: String, overdue: bool, only: String = "") ->
 	return ""
 
 
+## The row for a ripe crop, or {}. The phone's NEXT uses it too (QuestGuide).
+static func ripe_crop(farm: Node, who: String) -> Dictionary:
+	if farm.tractor_lock_for(who) != "" or farm.rover_is_away(farm.rover_for(who)):
+		return {}
+	for cell: Vector3i in farm.plantings:
+		if farm.is_crop_ready(cell):
+			return _idea("Farm", "crop", "Harvest the plot", farm.crop_name(farm.plantings[cell].crop_id) + " is ripe.", "farm")
+	return {}
+
+
 static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 	var rows: Array[Dictionary] = []
 	var rover: String = farm.rover_for(who)
@@ -379,10 +389,9 @@ static func _farm(farm: Node, who: String, wanted: Array[String]) -> Dictionary:
 	if farm.drop_pod_present:
 		_add_standards(farm, rows, wanted)
 	if farm.tractor_lock_for(who) == "" and not farm.rover_is_away(rover):
-		for cell: Vector3i in farm.plantings:
-			if farm.is_crop_ready(cell):
-				rows.append(_idea("Farm", "crop", "Harvest the plot", farm.crop_name(farm.plantings[cell].crop_id) + " is ripe.", "farm"))
-				break
+		var crop: Dictionary = ripe_crop(farm, who)
+		if not crop.is_empty():
+			rows.append(crop)
 		if _fuel_low(farm, rover) and farm.fuel_can_at(who, rover).get("action") == &"pour_fuel":
 			rows.append(_idea("Farm", "fuel", "Pour in a fuel can", "Your tank is low.", "tractor"))
 	for group: String in farm.animal_group_ids():

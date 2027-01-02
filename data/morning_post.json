@@ -1,7 +1,7 @@
 {
   "_note": "How the phone hands out the messages that arrive together when a new farm's early days start (scripts/systems/morning_post.gd, slice 1071). Each number is a [PLACEHOLDER].",
   "first_day": 2,
-  "last_day": 4,
+  "last_day": 7,
   "wake_minutes": 4,
   "_guest_late_minutes": "A guest can get the morning's lines late. They still count as the morning's this long after 06:00 if none of them has rung.",
   "guest_late_minutes": 60,
@@ -10,7 +10,7 @@
   "at_wake": 2,
   "gap_hours": 1.0,
   "_at_once": "A line that holds one of these words is never kept back.",
-  "at_once": ["STORM", "Storm", "FORECAST", "AUDIT", "VANCE:", "AUD-1T: This unit", "MANAGER:", "TOTAL FINE", "stopped work", "OVERDUE", "TRACTOR:", "AUTOPILOT:", "FUEL:", "PUMP:", "Sold ", "LIN: Bought "],
+  "at_once": ["STORM", "Storm", "FORECAST", "AUDIT", "VANCE:", "AUD-1T: This unit", "MANAGER:", "TOTAL FINE", "stopped work", "OVERDUE", "ROVER:", "AUTOPILOT:", "FUEL:", "PUMP:", "Sold ", "LIN: Bought "],
   "_order": "The line that holds the earliest of these words comes first. A line with none of them stands where the empty word is. Lines of the same kind keep their order.",
   "order": ["LIN: New quest", "New quest", "", "QUEST DONE", "LEVEL UP", "Today's ask", "DAY "]
 }

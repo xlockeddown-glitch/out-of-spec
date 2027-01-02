@@ -14,6 +14,11 @@ const LIST: String = "morning_dispatches"
 const LOW_TUR: float = 4.0
 
 
+## The message on a new farm's first morning. It is no card, so the deck stays whole.
+static func first() -> Dictionary:
+	return DataManager.get_value(TABLE, "first_morning", {})
+
+
 ## Host: the next card that is true this morning, taken out of the deck, or {}.
 static func draw(farm: Node) -> Dictionary:
 	var deck: Array[Dictionary] = farm._dispatch_deck

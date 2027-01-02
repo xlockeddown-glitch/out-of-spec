@@ -12,7 +12,7 @@ extends Control
 ## A line for the log by the speedometer.
 signal line(text: String)
 
-const TITLE: String = "CHARACTER AND TRACTOR"
+const TITLE: String = "CHARACTER AND ROVER"
 const ACTION: StringName = &"open_picker"
 const NAME_PROMPT: String = "NAME"
 const NAME_HINT: String = "Name your character"
@@ -21,7 +21,7 @@ const APPLY_TEXT: String = "APPLY"
 const BACK_TEXT: String = "CLOSE"
 const HERO_TITLE: String = "WHO YOU ARE"
 const NO_TRADE_OFF: String = "This only changes the look, not how it drives."
-const FINISH_TITLES: Dictionary[StringName, String] = { FinishLook.TRACTOR: "TRACTOR FINISH", FinishLook.SUIT: "SUIT FINISH" }
+const FINISH_TITLES: Dictionary[StringName, String] = { FinishLook.TRACTOR: "ROVER FINISH", FinishLook.SUIT: "SUIT FINISH" }
 const BUY_TEXT: String = "BUY  %s CR"
 const SURE_TEXT: String = "SURE?  %s CR"
 const WEAR_TEXT: String = "WEAR"

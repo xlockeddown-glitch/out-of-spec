@@ -268,7 +268,7 @@ static func reward_text(rewards: Dictionary) -> String:
 
 
 ## [PLACEHOLDER] The earn-the-tractor card on the quests view.
-const JOB_TITLE: String = "Earn the tractor  -  no pay"
+const JOB_TITLE: String = "Earn the rover  -  no pay"
 const JOB_GUEST_LINE: String = "This is the host's job."
 const JOB_GUEST_STEPS: Dictionary = {
 	GameState.TRACTOR_JOB_WALK: "The host is walking.",

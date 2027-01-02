@@ -6,7 +6,7 @@ extends Control
 ## Every size and time is a [PLACEHOLDER].
 
 const TITLE: String = "Choose who you are"
-const LATER: String = "You can change this at any time, for free. Open CHARACTER AND TRACTOR in the menu. Your name and your clothes are there too."
+const LATER: String = "You can change this at any time, for free. Open CHARACTER AND ROVER in the menu. Your name and your clothes are there too."
 const CARD := Vector2(430, 590)
 const FIGURE := Vector2(406, 486)
 const NAME_SIZE: int = 52

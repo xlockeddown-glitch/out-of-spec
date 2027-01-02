@@ -47,7 +47,7 @@ const ENTRIES: Array[Dictionary] = [
 	{ "action": &"open_long_list", "label": "KESTREL'S LONG LIST (big things for the yard)" },
 	{ "action": &"open_tags", "label": "TAG OUT AN INSTRUMENT" },
 	{ "action": &"inventory", "label": "INVENTORY (tool roll)" },
-	{ "action": &"open_picker", "label": "CHARACTER AND TRACTOR" },
+	{ "action": &"open_picker", "label": "CHARACTER AND ROVER" },
 	{ "action": &"open_coop", "label": "CO-OP" },
 	{ "action": &"open_controls", "label": "CONTROLS" },
 ]
