@@ -64,6 +64,8 @@ func _rows(quest: String) -> Array[Dictionary]:
 					for wait: float in [today, GameClock.elapsed_days + SideCase.WRONG_DAYS, 0.0]:
 						var row: Dictionary = { "stage": stage, "found": found, "pick": pick, "value": value, "wait_until": wait, "by": "player_2" }
 						if SideCase.problem({ quest: row }, GameClock.elapsed_days) == "":
+							# A row that only a damaged save can have is put right on load.
+							rule.mended(row)
 							fits.append(row)
 			if not fits.is_empty():
 				out.append(fits[out.size() * 7 % fits.size()])
