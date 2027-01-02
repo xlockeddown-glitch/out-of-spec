@@ -356,6 +356,8 @@ func _finish_in_small_window(world: RefCounted) -> String:
 	viewport.add_child(screen)
 	await world._frames()
 	var errors: String = ""
+	var close_rect := screen._close.get_rect()
+	var next_rect := screen._next.get_rect()
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
@@ -392,6 +394,10 @@ func _finish_in_small_window(world: RefCounted) -> String:
 	await world._frames()
 	if screen._fade != 1 or screen.game.row.id not in GameState.star_board or screen._words.text != screen.game.row.line:
 		errors += "reveal "
+	if screen._close.get_rect() != close_rect or screen._next.get_rect() != next_rect:
+		errors += "the keys moved after the reveal "
+	if screen._guide.intersects(screen._words.get_rect()) or screen._words.get_rect().intersects(close_rect):
+		errors += "the caption overlaps the guide or Close "
 	for item: Control in [screen._title, screen._words, screen._close, screen._next]:
 		if not screen._card.encloses(item.get_rect()) or item.size != item.size.max(item.get_combined_minimum_size()):
 			errors += "clipped " + str(item.name)

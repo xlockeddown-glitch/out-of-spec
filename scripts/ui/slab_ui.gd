@@ -5,13 +5,13 @@ const EASY := 19
 const HARD := 20
 const RESET := 21
 const CLOSE := 22
-const INK := Color("#24213e")
-const CREAM := Color("#fff5df")
-const GOLD := Color("#ffda65")
+const INK := PaperTheme.INK
+const GOLD: Color = SlabProp.GOLD
 const BUTTON_Y := [128, 194, 526, 594]
 const PHONE_Y := [120, 209, 516, 605]  # room for a finger on a small screen
 const MIDDLE := Vector2(440, 360)
 const ACTIONS := [&"ui_up", &"ui_down", &"ui_left", &"ui_right", &"ui_accept", &"ui_cancel"]
+var _title := PaperTheme.heading("Practice slab", &"bell", PaperTheme.LILAC)
 var hub: PhobosHub
 var day: int = GameClock.get_day_index()
 var which: int
@@ -37,6 +37,9 @@ func _init(owner_hub: PhobosHub) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_to_group(QuestsUI.MODAL_GROUP)
+	_title.add_theme_font_size_override(&"font_size", 42)
+	PaperTheme.heading_picture(_title, 44)
+	add_child(_title)
 	focus_mode = FOCUS_ALL
 	grab_focus()
 	CoopSession.lost.connect(queue_free)
@@ -229,8 +232,16 @@ func _gui_input(event: InputEvent) -> void:
 func _hit(at: Vector2) -> int:
 	var small: bool = PhoneZoom.is_small()
 	for i: int in CLOSE + 1:
-		var delta := (at - _point(i)).abs()
-		if (delta.length() < (43 if small else 38) if i < EASY else delta.x < 181 and delta.y < (44.5 if small else 28.0)):
+		var offset := at - _point(i)
+		if i < EASY:
+			if offset.length() < (43 if small else 38):
+				return i
+			continue
+		var half: float = 44.5 if small else 28.0
+		# At 360 px, grow only the outside of each pair. The boundary between them stays put.
+		if small and (offset.y < 0 if i in [EASY, RESET] else offset.y > 0):
+			half = clampf(PhoneZoom.key_height() / _zoom() - half, half, 52)
+		if absf(offset.x) < 181 and absf(offset.y) < half:
 			return i
 	return -1
 
@@ -240,30 +251,52 @@ func _pill(at: Vector2, w: float, h: float, color: Color) -> void:
 	style.set_corner_radius_all(mini(38, int(minf(w, h) * 0.48)))
 	draw_style_box(style, Rect2(at - Vector2(w, h) / 2, Vector2(w, h)))
 
-func _words(at: Vector2, line: String, color: Color = CREAM, px: int = 23) -> void:
+func _words(at: Vector2, line: String, color: Color = INK, px: int = 23) -> void:
 	px = PhoneZoom.drawn(self, px, _zoom())
-	draw_string(ThemeDB.fallback_font, at + Vector2(-190, px * 0.34), line, HORIZONTAL_ALIGNMENT_CENTER, 380, px, color)
+	draw_string(ScopeTheme.body_font(), at + Vector2(-190, px * 0.34), line, HORIZONTAL_ALIGNMENT_CENTER, 380, px, color)
 
 func _hold(p: Vector2, k: int, r: float) -> void:
 	var col: Color = SlabProp.PAINT[k]
 	if k == PracticeSlab.SLOPER:
-		draw_colored_polygon(PackedVector2Array([p + Vector2.UP * r, p + Vector2(1, 0.76) * r, p + Vector2(-1, 0.76) * r]), col)
+		var tip := p + Vector2.UP * r
+		var triangle := PackedVector2Array([tip, p + Vector2(1, 0.76) * r, p + Vector2(-1, 0.76) * r])
+		draw_colored_polygon(triangle, col)
+		triangle.append(tip)
+		draw_polyline(triangle, INK, 3, true)
 	else:
-		_pill(p, 2 * r, r * (1.95 if k == 0 else 0.87), col)
+		var height: float = r * (1.95 if k == PracticeSlab.JUG else 0.87)
+		_pill(p, 2 * r + 5, height + 5, INK)
+		_pill(p, 2 * r, height, col)
 	draw_circle(p, r * 0.18, INK)
+
+## How far the free hand can go. Cut off at the board, so it never runs over the edge of the page.
+func _reach(center: Vector2, far: float) -> void:
+	var ring := PackedVector2Array()
+	for i: int in 97:
+		ring.append(center + Vector2.from_angle(TAU * i / 96) * far)
+	var board := PackedVector2Array([Vector2(42, 41), Vector2(384, 41), Vector2(384, 686), Vector2(42, 686)])
+	for part: PackedVector2Array in Geometry2D.intersect_polygons(ring, board):
+		draw_colored_polygon(part, Color(PaperTheme.GOOD, 0.09))
+	for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(ring, board):
+		draw_polyline(part, PaperTheme.GOOD, 4, true)
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.75))
-	PhoneZoom.lay(self, size / 2 - MIDDLE * _zoom(), _zoom())
-	_pill(MIDDLE, 880, 720, INK)
-	_pill(Vector2(213, 350), 342, 618, Color("#534f77"))
-	_pill(Vector2(213, 665), 354, 42, SlabProp.PAINT[2])
+	var corner := size / 2 - MIDDLE * _zoom()
+	PhoneZoom.lay(self, corner, _zoom())
+	draw_style_box(PaperTheme.sheet(), Rect2(Vector2.ZERO, MIDDLE * 2))
+	_title.position = corner + Vector2(485, 15) * _zoom()
+	_title.scale = Vector2.ONE * _zoom()
+	draw_style_box(PaperTheme.pastel_box(PaperTheme.LILAC), Rect2(42, 41, 342, 618))
+	_pill(Vector2(213, 665), 342, 42, SlabProp.PAINT[2])
 	var center := _point(state[1 - hand])
-	draw_circle(center, 86 * route.reach, Color(CREAM, 0.13))
-	draw_circle(center, 86 * route.reach, Color(CREAM, 0.7), false, 4, true)
+	_reach(center, 86 * route.reach)
 	for i: int in PracticeSlab.BELL:
 		_hold(_point(i), route.kinds[i], 28)
 	var bell := _point(PracticeSlab.BELL)
+	draw_circle(bell + Vector2.DOWN * 20, 12, INK)
+	_pill(bell, 50, 52, INK)
+	_pill(bell + Vector2.DOWN * 15, 65, 17, INK)
 	draw_circle(bell + Vector2.DOWN * 20, 10, GOLD)
 	_pill(bell, 44, 46, GOLD)
 	_pill(bell + Vector2.DOWN * 15, 59, 11, GOLD)
@@ -272,26 +305,33 @@ func _draw() -> void:
 		if drift > 0:
 			p = p.lerp(Vector2(170 + 86 * h, 642), pow(1 - drift / 0.8, 2))
 		if hand == h:
-			draw_circle(p, 33, GOLD, false, 8, true)
-		_pill(p, 42, 48, CREAM)
-		draw_circle(p + Vector2(21 - h * 42, 5), 9, CREAM)
+			draw_circle(p, 33, PaperTheme.RUST_INK, false, 7, true)
+		_pill(p, 42, 48, NotebookPaper.PAPER)
+		draw_circle(p + Vector2(21 - h * 42, 5), 9, NotebookPaper.PAPER)
 		_words(p, "LR"[h] + ("!" if state.z == h else ""), INK)
 	if cursor < EASY:
-		draw_circle(_point(cursor), 40, CREAM, false, 3, true)
-	_words(Vector2(626, 58), "Practice slab", GOLD, 34)
+		draw_circle(_point(cursor), 40, INK, false, 3, true)
 	var labels: Array[String] = ["Easy", "Harder", "Send again" if retry else "Let go", "Close"]
 	var high: int = 70 if PhoneZoom.is_small() else 54
+	var primary: int = EASY + which
+	if retry:
+		primary = RESET
+	elif paid[which]:
+		primary = CLOSE if paid[1 - which] else EASY + 1 - which
 	for i: int in labels.size():
 		var p := _point(EASY + i)
 		if i < 2 and paid[i]:
 			labels[i] += "   " + (PracticeSlab.GRADES[paid[i] - 1] if paid[i] <= PracticeSlab.GRADES.size() else "done")
+		var key := Rect2(p - Vector2(181, high / 2.0), Vector2(362, high))
+		var kind: StringName = ScopeTheme.MAIN_KEY if primary == EASY + i else &"Button"
+		draw_style_box(PaperTheme.theme().get_stylebox(&"normal", kind), key)
 		if cursor == EASY + i:
-			_pill(p, 374, high + 10, GOLD)
-		_pill(p, 362, high, SlabProp.PAINT[0] if i == which else CREAM)
-		_words(p, ("*  " if i == which else "") + labels[i], INK)
-	_words(Vector2(626, 263), "Pick a hand, then a hold.", GOLD)
+			draw_style_box(PaperTheme.ring(), key)
+		_words(p, ("*  " if i == which else "") + labels[i])
+	_words(Vector2(626, 265), "Pick a hand, then a hold.", PaperTheme.TITLE_INK)
+	draw_style_box(PaperTheme.pastel_box(PaperTheme.LILAC), Rect2(435, 285, 382, 138))
 	for k: int in 3:
 		_hold(Vector2(464, 310 + 43 * k), k, 16)
 		_words(Vector2(643, 310 + 43 * k), ["Jug   Always safe", "Edge   Rest one move", "Sloper   Needs a jug"][k])
 	_words(Vector2(626, 460), "%s   Ring the bell!" % PracticeSlab.count(moves, "move"))
-	draw_multiline_string(ThemeDB.fallback_font, Vector2(416, 665), note, HORIZONTAL_ALIGNMENT_CENTER, 420, PhoneZoom.drawn(self, 20, _zoom()), 2, GOLD)
+	draw_multiline_string(ScopeTheme.body_font(), Vector2(416, 667), note, HORIZONTAL_ALIGNMENT_CENTER, 420, PhoneZoom.drawn(self, 20, _zoom()), 2, PaperTheme.TITLE_INK)

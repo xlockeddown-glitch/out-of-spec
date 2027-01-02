@@ -20,6 +20,7 @@ var _dial := 0
 var _first := 0
 var _choice := -1
 var _compact: bool
+var _phone: bool
 var _sound := AudioStreamPlayer.new()
 var _portrait := NpcPortraitView.new()
 var _voice: Label
@@ -57,31 +58,28 @@ func _build() -> void:
 	if size.x > 1070:
 		center.anchor_right = FieldPhoneHUD.left_anchor(size)
 	_compact = size.y < 490 or size.x < 670
+	_phone = PhoneZoom.is_small() and not _compact
 	_panel.custom_minimum_size = Vector2(minf(780, size.x * center.anchor_right - 12), minf(536, size.y - 12))
-	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.ENAMEL, ScopeTheme.ENAMEL_LIP, 4, 18, 10 if _compact else 18))
+	if _phone:
+		# PhoneZoom enlarges this page. Keep it low enough that the keys stay on the screen with the words.
+		var zoom := clampf((size.x - PhoneZoom.EDGE * 3 - PhoneZoom.KEY / PhoneZoom.pixels()) / 780, 1, PhoneZoom.MOST)
+		_panel.custom_minimum_size.y = minf(536, floorf((size.y - PhoneZoom.EDGE * 2) / zoom) - 2)
+	_panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet(10 if _compact or _phone else 18))
 	var stack := _track.get_parent() as VBoxContainer
 	stack.add_theme_constant_override(&"separation", 6)
 	_title.text = "Say Again, Chet"
-	_title.add_theme_font_size_override(&"font_size", 18 if _compact else 26)
-	_title.add_theme_stylebox_override(&"normal", ScopeTheme.box(ScopeTheme.TERRA_DARK, ScopeTheme.TERRA_DARK, 2, 9, 5))
-	_title.add_theme_color_override(&"font_color", ScopeTheme.INK)
+	_title.add_theme_font_size_override(&"font_size", 26 if _compact else 34)
+	(_title.get_child(0) as PaperSticker).show_as(&"dish", PaperTheme.PEACH)
 	_back = _title.get_parent().get_child(1) as Button
 	_back.text = "Close"
 	_dress(_back)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	stack.add_child(scroll)
-	var body := FieldPanel.stack(FieldPanel.ring_room(scroll), 5 if _compact else 8)
-	_hint.reparent(body)
-	_hint.add_theme_font_size_override(&"font_size", 16 if _compact else 21)
-	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var receiver := FieldPanel.side_by_side(body)
+	PaperTheme.tint(_back, PaperTheme.BLUE, 12, 12)
+	# Only the message scrolls. Turning the wheel must not slide it under the pointer.
+	var receiver := FieldPanel.side_by_side(stack)
 	receiver.size_flags_vertical = SIZE_EXPAND_FILL
 	_track.reparent(receiver)
 	_track.focus_mode = FOCUS_NONE
-	_track.custom_minimum_size = Vector2.ONE * (98 if _compact else 196)
+	_track.custom_minimum_size = Vector2(98, 72) if _compact else (Vector2(170, 150) if _phone else Vector2(196, 180))
 	_track.mouse_force_pass_scroll_events = false
 	_track.gui_input.connect(_wheel_input)
 	_track.add_child(_portrait)
@@ -90,37 +88,60 @@ func _build() -> void:
 	_portrait.custom_minimum_size = Vector2.ZERO
 	_portrait.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_portrait.hide()
-	var glass := PanelContainer.new()
-	glass.size_flags_horizontal = SIZE_EXPAND_FILL
-	glass.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GLASS_CARD, ScopeTheme.GLASS_LINE, 3, 13, 8 if _compact else 15))
-	receiver.add_child(glass)
-	var lines := FieldPanel.stack(glass, 3 if _compact else 10)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	receiver.add_child(scroll)
+	var body := FieldPanel.stack(scroll, 5 if _compact or _phone else 8)
+	body.size_flags_horizontal = SIZE_EXPAND_FILL
+	body.size_flags_vertical = SIZE_EXPAND_FILL
+	_hint.reparent(body)
+	_hint.add_theme_font_size_override(&"font_size", 16 if _compact else 21)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var card := PanelContainer.new()
+	card.size_flags_vertical = SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override(&"panel", PaperTheme.card(body, 8 if _compact or _phone else 15, PaperTheme.PEACH.lightened(0.65)))
+	body.add_child(card)
+	var lines := FieldPanel.stack(card, 3 if _compact else (5 if _phone else 10))
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	_voice = ScopeTheme.label("", ScopeTheme.TEAL, 15 if _compact else 21)
-	_words = ScopeTheme.label("", ScopeTheme.INK, 16 if _compact else 23)
-	_other = ScopeTheme.label("", ScopeTheme.AMBER, 14 if _compact else 18)
+	_voice = ScopeTheme.label("", PaperTheme.GOOD, 15 if _compact else 21)
+	_words = ScopeTheme.label("", PaperTheme.INK, 16 if _compact else 23)
+	_other = ScopeTheme.label("", PaperTheme.WARN, 14 if _compact else 18)
 	for label: Label in [_voice, _words, _other]:
 		lines.add_child(label)
-	_turns = FieldPanel.side_by_side(body)
+	# The tuning keys stay put as the signal clears or a second voice appears.
+	_turns = FieldPanel.side_by_side(stack)
 	_key_button(_turns, "Turn left", _turn.bind(-1))
 	_key_button(_turns, "Turn right", _turn.bind(1))
-	_choices = FieldPanel.side_by_side(body) if _compact and size.x >= 410 else FieldPanel.stack(body, 8)
+	if size.x < 410:
+		_choices = FieldPanel.stack(body, 8)
+	else:
+		_choices = FieldPanel.side_by_side(stack) if _compact or _phone else FieldPanel.stack(stack, 8)
 	for i: int in 3:
-		_key_button(_choices, "", _answer.bind(i)).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var last := FieldPanel.side_by_side(body)
-	_change = _key_button(last, "Change reply", _answer.bind(-1))
-	_send = _key_button(last, "Listen", _request)
+		var choice := _key_button(_choices, "", _answer.bind(i))
+		choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		PaperTheme.tint(choice, PaperTheme.HONEY, 10, 10)
+	var last := FieldPanel.side_by_side(stack)
+	last.custom_minimum_size.y = 48
+	_turns.resized.connect(func() -> void: last.custom_minimum_size.y = _turns.size.y)
+	# Reserve both places, including while waiting for the host or offering a retry.
+	_change = _key_button(_place(last), "Change reply", _answer.bind(-1))
+	PaperTheme.tint(_change, PaperTheme.PEACH, 12, 12)
+	_send = _key_button(_place(last), "Listen", _request)
+	FieldPanel.set_primary(_send)
+	_choices.visibility_changed.connect(func() -> void: last.visible = not _choices.visible)
+
+func _place(row: HBoxContainer) -> MarginContainer:
+	var place := MarginContainer.new()
+	place.size_flags_horizontal = SIZE_EXPAND_FILL
+	row.add_child(place)
+	return place
 
 func _dress(button: Button) -> void:
 	button.add_theme_stylebox_override(&"focus", _back.get_theme_stylebox(&"focus"))
 	button.add_theme_font_size_override(&"font_size", 17 if _compact else 22)
-	button.custom_minimum_size.y = 31 if _compact else 44
-	for state: StringName in [&"normal", &"hover", &"pressed"]:
-		var face := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
-		face.set_content_margin_all(4 if _compact else 8)
-		face.content_margin_left = 12
-		face.content_margin_right = 12
-		button.add_theme_stylebox_override(state, face)
+	button.custom_minimum_size.y = 48
 
 func _key_button(parent: Container, words: String, action: Callable) -> Button:
 	var key := ScopeTheme.button(words)
@@ -211,7 +232,7 @@ func _show_signal() -> void:
 	_portrait.visible = gap == 0
 	_track.queue_redraw()
 	_other.hide()
-	_voice.add_theme_color_override(&"font_color", ScopeTheme.TEAL if gap == 0 else ScopeTheme.AMBER)
+	_voice.add_theme_color_override(&"font_color", PaperTheme.GOOD if gap == 0 else PaperTheme.WARN)
 	if gap != 0:
 		_hint.text = "Turn again to hear how it went." if returning else "Turn the wheel until the words are clear."
 		var direction := "left" if gap < 0 else "right"

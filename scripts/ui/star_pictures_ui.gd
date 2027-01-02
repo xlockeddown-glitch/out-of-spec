@@ -11,8 +11,8 @@ const NIGHT := Color("#101c42")
 var game: StarPictures
 var cursor: int
 var _sky := Control.new()
-var _title := ScopeTheme.label("", GOLD, 32)
-var _words := ScopeTheme.label("", PAPER, 25)
+var _title := PaperTheme.heading("", &"moon", PaperTheme.BLUE)
+var _words := ScopeTheme.label("", PaperTheme.INK, 25)
 var _next := ScopeTheme.button("Next picture", 24)
 var _close := ScopeTheme.button("Close", 24)
 var _day: int
@@ -24,6 +24,7 @@ var _index: int
 var _centre: Vector2
 var _radius: float
 var _card: Rect2
+var _guide: Rect2
 var _wrong: int = -1
 var _spark: float = 0
 var _fade: float = 0
@@ -49,15 +50,19 @@ func _ready() -> void:
 		if id not in StarPictures.done(GameState, GameState.local_player_id):
 			_index = _deck.find(id)
 			break
-	_sky.theme = ScopeTheme.theme()
+	_sky.theme = PaperTheme.theme()
 	_sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_sky.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(_sky)
 	for item: Control in [_title, _words, _next, _close]:
 		_sky.add_child(item)
 		item.focus_mode = Control.FOCUS_NONE
-	for label: Label in [_title, _words]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_words.add_theme_constant_override(&"line_spacing", 0)
+	FieldPanel.set_primary(_next)
+	PaperTheme.tint(_next, PaperTheme.GREEN, 6, 6)
+	PaperTheme.tint(_close, PaperTheme.BLUE, 6, 6)
 	_sky.draw.connect(_draw)
 	_sky.gui_input.connect(_click)
 	_sky.resized.connect(_fit)
@@ -82,33 +87,50 @@ func _fit() -> void:
 	_radius = minf(extent.y * 0.445, extent.x * 0.29)
 	_centre = Vector2(extent.x * 0.32, extent.y * 0.5)
 	var small: bool = PhoneZoom.is_small()
-	var key_high: float = maxf(52, PhoneZoom.key_height())
-	var h: float = minf(extent.y if small else 650.0, extent.y - 48)
-	_card = Rect2(extent.x * 0.645, (extent.y - h) / 2, extent.x * 0.33, h)
-	_title.position = _card.position + Vector2(12, 20)
-	_words.position = _card.position + Vector2(15, h * 0.58)
-	_title.size = Vector2(_card.size.x - 24, 48)
-	_words.size = Vector2(_card.size.x - 30, maxf(60, h * 0.42 - 26 - key_high))
-	_next.position = _card.position + Vector2(14, h - 20 - key_high)
-	_next.size = Vector2(_card.size.x * 0.55, key_high)
-	_close.position = _card.position + Vector2(_card.size.x * 0.62, h - 20 - key_high)
-	_close.size = Vector2(_card.size.x * 0.38 - 14, key_high)
-	_title.add_theme_font_size_override(&"font_size", 48 if small else 32)
+	var compact: bool = extent.y < 480 or extent.x < 1000
+	var pad: float = 10 if compact else 20
+	var key_high: float = maxf(48 if compact else 56, PhoneZoom.key_height())
+	var h: float = minf(extent.y - pad * 2, extent.y if small or compact else 650.0)
+	var left: float = extent.x * (0.61 if compact else 0.645)
+	_card = Rect2(left, (extent.y - h) / 2, extent.x - left - pad, h)
+	var inside := _card.grow(-pad)
+	_title.add_theme_font_size_override(&"font_size", 22 if compact else (50 if small else 40))
+	PaperTheme.heading_picture(_title, 32 if compact else (60 if small else 44))
+	_title.position = inside.position
+	_title.size = Vector2(inside.size.x, 42 if compact else 68)
 	for key: Button in [_next, _close]:
-		key.add_theme_font_size_override(&"font_size", 40 if small else 24)
-	if _words.text != "":
-		_say(_words.text)
+		key.add_theme_font_size_override(&"font_size", 14 if compact else (40 if small else 24))
+	var key_width: float = (inside.size.x - pad) * 0.64
+	_next.position = Vector2(inside.position.x, inside.end.y - key_high)
+	_next.size = Vector2(key_width, key_high)
+	_close.position = _next.position + Vector2(key_width + pad, 0)
+	_close.size = Vector2(inside.end.x - _close.position.x, key_high)
+	_say(_words.text)
 	_sky.queue_redraw()
 
 
-## Long lines step down in size until they fit the space above the buttons.
+## A long retry message can borrow room from the sketch. The lens and the keys stay put.
 func _say(text: String) -> void:
-	_words.text = text
+	var width: float = _title.size.x
+	var compact: bool = _card.size.y < 480
+	var gap: float = 6 if compact else 12
+	var top: float = _title.get_rect().end.y + gap
+	var bottom: float = _next.position.y - gap
+	var room: float = bottom - top - gap
 	var font: Font = _words.get_theme_font(&"font")
-	for px: int in [42, 38, 34] if PhoneZoom.is_small() else [25, 22, 19, 16]:
-		_words.add_theme_font_size_override(&"font_size", px)
-		if font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _words.size.x, px).y <= _words.size.y:
-			return
+	var small: bool = PhoneZoom.is_small()
+	var px: int = 16 if compact else (42 if small else 25)
+	var least: int = 12 if compact else (ceili(PhoneZoom.WORDS / PhoneZoom.pixels()) if small else 16)
+	var height: float = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, width, px).y
+	while height > room * 0.56 and px > least:
+		px -= 1
+		height = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, width, px).y
+	height = maxf(height, room * 0.44)
+	_words.add_theme_font_size_override(&"font_size", px)
+	_words.text = text
+	_words.position = Vector2(_title.position.x, bottom - height)
+	_words.size = Vector2(width, height)
+	_guide = Rect2(_title.position.x, top, width, room - height)
 
 
 func _start() -> void:
@@ -163,7 +185,7 @@ func _pick() -> void:
 	else:
 		var text: String = "%d of %d stars joined" % [game.chosen.size(), game.edges.size()]
 		if game.chosen.size() == 1:
-			text += "\nJoin either neighbour."
+			text += "\nJoin either neighbor."
 		_say(text)
 	_sky.queue_redraw()
 	if game.chosen.size() == game.edges.size():
@@ -256,26 +278,27 @@ func _star(at: Vector2, r: float, tint: Color) -> void:
 
 
 func _draw() -> void:
-	_sky.draw_rect(Rect2(Vector2.ZERO, _sky.size), Color("#0e142af7"))
+	_sky.draw_rect(Rect2(Vector2.ZERO, _sky.size), PaperTheme.BLUE)
 	for band: Array in [[1.045,BLUE],[1.027,GOLD],[1.013,NIGHT],[1.0,BLUE],[0.96,Color("#192c57")],[0.85,NIGHT]]:
 		_sky.draw_circle(_centre, _radius * band[0], band[1], true, -1, true)
 	for i: int in 48:
 		var ray: Vector2 = Vector2.from_angle(i * TAU / 48)
 		_sky.draw_line(_centre + ray * _radius * 0.965, _centre + ray * _radius * (1 if i % 4 == 0 else 0.98), Color(GOLD, 0.55), 2, true)
-	_sky.draw_style_box(ScopeTheme.box(BLUE, GOLD, 3, 28), _card)
+	_sky.draw_style_box(PaperTheme.sheet(), _card)
+	_sky.draw_style_box(PaperTheme.pastel_box(PaperTheme.BLUE), _guide)
 	var scale: float = _radius / 10
-	var guide: Vector2 = _card.get_center() - Vector2.DOWN * _card.size.y * 0.17
-	var small: float = minf(_card.size.y * 0.023, _card.size.x * 0.045)
+	var guide: Vector2 = _guide.get_center()
+	var small: float = minf(_guide.size.y, _guide.size.x) / 20.0
 	for edge: Vector2i in game.edges:
 		var a: Vector2 = game.stars[edge.x]
 		var b: Vector2 = game.stars[edge.y]
-		_sky.draw_line(guide + a * small, guide + b * small, PAPER, 3, true)
+		_sky.draw_line(guide + a * small, guide + b * small, BLUE, minf(3, small * 0.5), true)
 		if edge.x in game.chosen and edge.y in game.chosen:
 			_sky.draw_line(_centre + a * scale, _centre + b * scale, Color(GOLD, 0.16), 10, true)
 			var middle: Vector2 = (a + b) * 0.5 + (b - a).orthogonal() * 0.012
 			_sky.draw_polyline(PackedVector2Array([_centre + a * scale, _centre + middle * scale, _centre + b * scale]), GOLD, 3, true)
 	for point: Vector2 in game.stars.slice(0, game.edges.size()):
-		_star(guide + point * small, 7, GOLD)
+		_star(guide + point * small, minf(8, small), PaperTheme.TITLE_INK)
 	if _fade > 0:
 		var outline := PackedVector2Array()
 		for i: int in game.edges.size():

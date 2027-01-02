@@ -122,6 +122,15 @@ func test_painted_pages_fill_a_phone_and_their_keys_fit_a_finger() -> String:
 			var room: Vector2 = page.size * PhoneZoom.pixels()
 			if MADE[name].x * px > room.x + 0.5 or MADE[name].y * px > room.y + 0.5 or MADE[name].y * px < room.y * 0.97:
 				errors.append("%s is %s of %s." % [name, MADE[name] * px, room])
+			if name in ["weights", "echo", "slab"]:
+				var title := page.get("_title") as Label
+				var sheet := Rect2((page.size - MADE[name] * page._zoom()) / 2, MADE[name] * page._zoom())
+				if title == null or title.get_child_count() == 0 or not title.get_child(0) is PaperSticker:
+					errors.append("%s lost its paper heading or sticker." % name)
+				elif not sheet.encloses(title.get_transform() * Rect2(Vector2.ZERO, title.size)):
+					errors.append("The heading on %s is outside its sheet." % name)
+				elif title.get_theme_font_size(&"font_size") * title.scale.y * PhoneZoom.pixels() < PhoneTest.LEAST_WORDS:
+					errors.append("The heading on %s is too small." % name)
 			for key: Rect2 in _keys(name, page):
 				if key.size.y * px < PhoneTest.LEAST_KEY or not Rect2(Vector2.ZERO, MADE[name]).encloses(key):
 					errors.append("%s has a key of %.1f pixels at %s." % [name, key.size.y * px, key])
@@ -129,6 +138,14 @@ func test_painted_pages_fill_a_phone_and_their_keys_fit_a_finger() -> String:
 					if other != key and other.grow(-0.1).intersects(key):
 						errors.append("Two keys of %s share a place: %s %s." % [name, key, other])
 			page.hide()
+		phone._resize(Vector2i(640, 360))
+		await phone._frames(2)
+		for name: String in ["slab", "echo", "weights"]:
+			var page: Control = pages[name]
+			var px: float = page._zoom() * PhoneZoom.pixels()
+			for key: Rect2 in _keys(name, page):
+				if key.size.y * px < PhoneTest.LEAST_KEY or not Rect2(Vector2.ZERO, MADE[name]).encloses(key):
+					errors.append("%s at 640 by 360 has a key of %.1f pixels at %s." % [name, key.size.y * px, key])
 		phone._resize(PhoneTest.LAPTOP)
 		await phone._frames(2)
 		for name: String in pages:

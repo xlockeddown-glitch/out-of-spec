@@ -237,6 +237,18 @@ static func heading(words: String, picture: StringName, color: Color) -> Label:
 	return out
 
 
+## A bigger picture on a heading, for a page that draws its title larger than a list does.
+static func heading_picture(title: Label, side: float) -> void:
+	var sticker := title.get_child(0) as Control
+	sticker.custom_minimum_size = Vector2(side, side)
+	sticker.offset_right = sticker.offset_left + side
+	sticker.offset_top = -side / 2.0
+	sticker.offset_bottom = side / 2.0
+	title.get_theme_stylebox(&"normal").content_margin_left = side + 10.0
+	title.custom_minimum_size.y = maxf(title.custom_minimum_size.y, side)
+	sticker.queue_redraw()
+
+
 ## Puts a picture at the left end of a label or a key, `x` from its edge.
 static func pin(on: Control, sticker: Control, x: float) -> void:
 	on.add_child(sticker)
