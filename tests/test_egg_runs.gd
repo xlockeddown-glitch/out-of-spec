@@ -2,6 +2,7 @@ extends "res://tests/coop_farm.gd"
 
 signal finish_answer(reply: Dictionary)
 
+const FirstMug := preload("res://tests/helpers/first_mug.gd")
 const ME := GameState.HOST_PLAYER_ID
 # Before the nests, including trays, one hash per seed of all twenty daily layouts and the three scatters.
 # One hash per world seed (the last is 384), each on that seed's own hill rocks (slice 1104).
@@ -58,10 +59,11 @@ func test_routes() -> String:
 func _layout(world: int, day: int) -> Array:
 	return [Forage.layout(world, day), Forage.layout(world, day, true)] + _stops(world, day)
 
-# The older stops of a day, without the forage finds.
+# The older stops of a day, without the forage finds. The mug stand by the lab's door moved with the door (slice 1239),
+# so its first place is counted: nothing but that stand may have moved.
 func _stops(world: int, day: int) -> Array:
 	return [OldShapes.sites(world, day), SurveyNails.spots(GameState, day), KnockStones.spots(world, day),
-		range(4).map(func(i: int) -> Vector2: return MugTrays.place(GameState, i, day))]
+		range(4).map(func(i: int) -> Vector2: return FirstMug.place(world, day) if i == 0 else MugTrays.place(GameState, i, day))]
 
 func _scatter(world: int) -> Array:
 	return [BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.layout(world)]
@@ -76,6 +78,7 @@ func _ground_before_circus() -> String:
 	SurveyNails._fixed = {}
 	SurveyNails._last = []
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var counts := [Vector3i.ZERO, Vector3i.ZERO, Vector3i.ZERO]
 	var first := {}
 	# Every seed takes 13 minutes, so the gate sweeps one with the main points, one with a spare and the far seed.
@@ -365,6 +368,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 1]}}
 	GameState.egg_runs = book
@@ -398,6 +402,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.egg_runs.done:
 		return "Forgotten friend kept an egg."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.egg_runs.is_empty() else "Eggs carried across farms."
 
 func test_rules() -> String:
@@ -466,6 +471,7 @@ func test_friend_at_finished_nest() -> String:
 	var reduced := GameSettings.reduced_effects()
 	GameSettings.set_reduced_effects(false)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true
@@ -512,6 +518,7 @@ func test_arrows() -> String:
 	var mode := MinigameSettings.mode()
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true
@@ -572,6 +579,7 @@ func test_panel() -> String:
 	var old := [MinigameSettings.mode(), GameSettings.reduced_effects(), GameSettings.text_size(), GameSettings.sound_volume()]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true
@@ -894,6 +902,7 @@ func test_nest_prompts_on_eight_sides() -> String:
 	var saved := world._saved()
 	var paused := GameClock.paused
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)

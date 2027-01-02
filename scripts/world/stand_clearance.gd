@@ -32,6 +32,12 @@ static func order(world: int, day: int, slot: int, sites: Array[Vector2], count:
 		_orders[slot] = clear
 	return _orders[slot]
 
+# Whether a person `reach` wide can stand here: nothing drawn that day is in the way.
+static func person_fits(world: int, day: int, at: Vector2, reach: float) -> bool:
+	if _ground == null or _world != world:
+		_index(world)
+	return _ground.clear_of_things(at, reach) and _room(at, reach, day)
+
 # Add the dressing missing from the ground's scatter buckets once per farm.
 static func _index(world: int) -> void:
 	_ground = FarmBorders.open_ground(world)
@@ -72,7 +78,7 @@ static func _drawn_today(day: int) -> void:
 	_today_day = day
 	_today.clear()
 	for prop: Dictionary in EnvScatter.seasonal_props(_world, day):
-		if DrawnPaths.on_drawn_path(prop.at, EnvScatter.path_gap(prop.model, float(prop.scale))):
+		if DrawnPaths.on_dealt_path(prop.at, EnvScatter.path_gap(prop.model, float(prop.scale))):
 			continue
 		var bucket := Vector2i((prop.at / 8.0).floor())
 		_today.get_or_add(bucket, []).append(Vector3(prop.at.x, prop.at.y, _season_radius(prop)))

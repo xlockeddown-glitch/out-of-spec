@@ -148,7 +148,7 @@ func _build_decals(list: Array[Dictionary]) -> void:
 	var buckets: Dictionary[String, Array] = {}
 	var order: PackedStringArray = []
 	for decal: Dictionary in list:
-		if DrawnPaths.on_drawn_path(decal["at"], maxf(decal.rx, decal.rz)):
+		if DrawnPaths.on_dealt_path(decal["at"], maxf(decal.rx, decal.rz)):
 			continue
 		var kind := StringName(decal["kind"])
 		var variant: int = _decal_variant(decal["at"])
@@ -175,7 +175,7 @@ func _build_decals(list: Array[Dictionary]) -> void:
 func _populate(parent: Node3D, props: Array[Dictionary], drawn: Array[Dictionary]) -> void:
 	drawn.clear()
 	for prop: Dictionary in props:
-		if DrawnPaths.on_drawn_path(prop["at"], EnvScatter.path_gap(prop.model, float(prop.scale))):
+		if DrawnPaths.on_dealt_path(prop["at"], EnvScatter.path_gap(prop.model, float(prop.scale))):
 			continue
 		var scene: PackedScene = _load_scene(prop["model"])
 		if scene == null:

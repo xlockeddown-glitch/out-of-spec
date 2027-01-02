@@ -1403,8 +1403,23 @@ func _draw_ideas() -> void:
 			var way: String = _way_words(str(row.get("place", "")))
 			if way != "":
 				button.text += "\n" + way
+	_say_pinned()  # with the rows, so the distance stays true while the player walks
 	if held in _idea_buttons and not held.has_focus():
 		_mind_the_keys()
+
+
+## The goal line on the TASKS page. A quest that leads says which way it is, as a chosen idea does.
+func _say_pinned() -> void:
+	if _tasks_pinned_label == null:
+		return
+	var line: String = _pinned_label.text if _pinned_label.visible else "No pinned goal."
+	var active: Dictionary = _active_target()
+	if _pinned_label.visible and active.source in ["pin", "opening", "quest"]:
+		var way: String = _way_words(str(active.place))
+		if way != "":
+			line += "\n" + way
+	_tasks_pinned_label.text = line
+	_tasks_pinned_label.show()
 
 
 ## Which way the chosen task is. Only the farm has an arrow (QuestGuide), so only there.
@@ -1422,12 +1437,7 @@ func _refresh_quests_card() -> void:
 	# A quest that leads by itself keeps its row, so it can still be pinned here.
 	var guided_id: String = "" if active.source == "quest" else str(active.get("quest", ""))
 	var pinned_id: String = QuestPin.pinned()
-	if _pinned_label.visible:
-		_tasks_pinned_label.text = _pinned_label.text
-		_tasks_pinned_label.show()
-	else:
-		_tasks_pinned_label.text = "No pinned goal."
-		_tasks_pinned_label.show()
+	_say_pinned()
 	var ask: Dictionary = QuestEngine.daily_ask(GameState, GameState.local_player_id)
 	if not ask.is_empty():
 		var ask_title: String = str(ask.get("title", "Daily ask"))

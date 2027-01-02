@@ -295,6 +295,7 @@ func test_the_visitors_stay_out_of_the_caves_that_day() -> String:
 	return await Guide.new()._apart(func() -> String:
 		var saved: Dictionary = SaveGame.snapshot()
 		GameState.new_farm()
+		GameState.gem_state.erase(ShownFirst.KEY)
 		var problem := ""
 		var met: Dictionary = {}
 		for day: int in range(20, 60):
@@ -323,6 +324,7 @@ func test_the_party_comes_and_goes() -> String:
 	return await Guide.new()._apart(func() -> String:
 		var saved: Dictionary = SaveGame.snapshot()
 		GameState.new_farm()
+		GameState.gem_state.erase(ShownFirst.KEY)
 		GameState.finished_sets = {"gems": {"stage": 2, "day": 20, "all": 14, "by": [HOST], "spot": "", "party": 20}}
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(20, 17.5)
 		var party := SetsParty.new()
@@ -354,6 +356,7 @@ func test_the_shelf_shows_what_is_done() -> String:
 	return await Guide.new()._apart(func() -> String:
 		var saved: Dictionary = SaveGame.snapshot()
 		GameState.new_farm()
+		GameState.gem_state.erase(ShownFirst.KEY)
 		var shelf := SetsShelf.new()
 		var heard: Array[String] = []
 		shelf.inspected.connect(func(text: String) -> void: heard.append(text))
@@ -379,6 +382,7 @@ func test_what_now_names_the_last_few() -> String:
 	return await Guide.new()._apart(func() -> String:
 		var saved: Dictionary = SaveGame.snapshot()
 		GameState.new_farm()
+		GameState.gem_state.erase(ShownFirst.KEY)
 		_give(GameState, "stars", HOST, 0, 8)
 		var problem := "" if WhatNow._near_set(GameState, [], 20).is_empty() else "Four missing is not nearly done."
 		_give(GameState, "stars", HOST, 8, 10)

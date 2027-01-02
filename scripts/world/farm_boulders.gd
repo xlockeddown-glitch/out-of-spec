@@ -52,7 +52,7 @@ static func layout(world_seed: int) -> Dictionary[StringName, Vector2]:
 
 
 static func _place(world_seed: int, result: Dictionary[StringName, Vector2]) -> void:
-	var boxes: Array[Vector4] = BiomeData.spots(0)
+	var boxes: Array[Vector4] = BiomeData.first_spots(0)
 	for box: Vector4 in ROCKS.values():
 		boxes.erase(box)
 	var posts: Array[Vector2] = []
@@ -74,10 +74,10 @@ static func _place(world_seed: int, result: Dictionary[StringName, Vector2]) -> 
 	slot = 0
 	for id: StringName in ROCKS:
 		var reach: float = half_size(id).length()
-		if near_pump(result[id], id) or DrawnPaths.on_drawn_path(result[id], reach):
+		if near_pump(result[id], id) or DrawnPaths.on_dealt_path(result[id], reach):
 			for attempt: int in range(ATTEMPTS, ATTEMPTS + PUMP_ATTEMPTS):
 				var at: Vector2 = _draw(world_seed, slot, attempt)
-				if _in_range(at) and not near_pump(at, id) and not DrawnPaths.on_drawn_path(at, reach) and _clear(at, id, result, boxes, posts):
+				if _in_range(at) and not near_pump(at, id) and not DrawnPaths.on_dealt_path(at, reach) and _clear(at, id, result, boxes, posts):
 					result[id] = at
 					break
 		slot += 1

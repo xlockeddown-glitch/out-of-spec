@@ -339,7 +339,7 @@ func test_a_refused_cast_rolls_again_and_the_promised_fish_comes() -> String:
 	gs.fish_log[ME] = {"red_mud_minnow": {"count": 12}}
 	var runs: Array[int] = []
 	for spot_id: String in ["farm_tank", "west_river"]:
-		_stand(gs, WestRiver.bridge_at() if spot_id == "west_river" else Vector2(18.5, 7.0))
+		_stand(gs, WestRiver.bridge_at() if spot_id == "west_river" else LabDome.CENTER)
 		for day: int in range(2, 62):
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12.0)
 			gs._angling.erase(ME)
@@ -400,14 +400,14 @@ func test_a_leftover_retry_count_never_moves_another_cast() -> String:
 	var opened: int = 0
 	for day: int in range(2, 40):
 		# Refusals today, then dawn.
-		var gs: GameStateScript = _angler(Vector2(18.5, 7.0), day)
+		var gs: GameStateScript = _angler(LabDome.CENTER, day)
 		var refused: int = _refuse(gs, "farm_tank", "farm_tank", 3)
 		if refused > 0:
 			dawns += 1
 			GameClock.elapsed_days = GameClock.elapsed_at_hour(day + 1, 12.0)
 			var next: String = var_to_str(Fishing.bite(gs, ME, "farm_tank"))
 			_done(gs)
-			var clean: GameStateScript = _angler(Vector2(18.5, 7.0), day + 1)
+			var clean: GameStateScript = _angler(LabDome.CENTER, day + 1)
 			if next != var_to_str(Fishing.bite(clean, ME, "farm_tank")):
 				problems.append("Day %d: a cast after dawn rolled differently from a clean angler's." % day)
 			_done(clean)
@@ -453,7 +453,7 @@ func test_the_retry_count_goes_on_after_a_cancel() -> String:
 	var problems: Array[String] = []
 	var tried: int = 0
 	for day: int in range(2, 40):
-		var gs: GameStateScript = _angler(Vector2(18.5, 7.0), day)
+		var gs: GameStateScript = _angler(LabDome.CENTER, day)
 		var refused: int = _refuse(gs, "farm_tank", "farm_tank", 3)
 		if refused < 3:
 			_done(gs)

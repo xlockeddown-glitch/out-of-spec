@@ -6,6 +6,7 @@ const BUYER := "diner"
 const FILLED := "Somebody already filled that order."
 const CLOSED := "That order has ended. Check the board for today's orders."
 const CUT := "Cut the stone before you bring it to the counter."
+const NOT_YET: int = 1 << 40
 const WEIGH := "Weigh the cut stone at the carat balance first."
 
 static var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/gem_orders.json"))
@@ -18,11 +19,22 @@ static var _walk: Dictionary = {}
 static var posted: int = 0
 
 
-static func board(seed_value: int, day: int) -> Array[Dictionary]:
+## The orders on this farm's board. Until somebody has shown the farm how to sift grit it has no river gems,
+## so the notes that go up by then ask only for stones from its own ore pockets. A note that is up stays as
+## it is: the day the farm learned it (ShownFirst) is saved, and the host and the guests have the same one.
+static func board_for(farm: Node, day: int) -> Array[Dictionary]:
+	var now: Dictionary = ShownFirst.entry(farm)
+	if now.is_empty():
+		return board(farm.world_seed, day)
+	return board(farm.world_seed, day, now.from, now.known.get("grit_sieve", NOT_YET))
+
+
+## Notes that go up from `dry_from` to `dry_to` ask for no river gem.
+static func board(seed_value: int, day: int, dry_from: int = 0, dry_to: int = -1) -> Array[Dictionary]:
 	var duration: int = int(data.duration)
 	var offsets: Array = data.offsets
 	var kinds: Array = data.orders.keys()
-	var key: Array = [seed_value, data.hash()]
+	var key: Array = [seed_value, data.hash(), dry_from, dry_to]
 	if _walk.get("key") != key or day < int(_walk.day):
 		var none: Array[Dictionary] = []
 		none.resize(offsets.size())
@@ -33,7 +45,7 @@ static func board(seed_value: int, day: int) -> Array[Dictionary]:
 	for start: int in range(int(_walk.day) + 1, day + 1):
 		for slot: int in offsets.size():
 			if posmod(start + int(offsets[slot]), duration) == 0:
-				up[slot] = _posted(seed_value, slot, kinds[slot], start, up)
+				up[slot] = _posted(seed_value, slot, kinds[slot], start, up, start >= dry_from and start <= dry_to)
 	_walk.day = day
 	var orders: Array[Dictionary] = []
 	for slot: int in up.size():
@@ -47,9 +59,12 @@ static func board(seed_value: int, day: int) -> Array[Dictionary]:
 
 ## The note a slot puts up on `start`. It is the seed's own pick, unless that asks for the same
 ## person or gem as another note on the board; then it is the next one along that doesn't.
-static func _posted(seed_value: int, slot: int, kind: String, start: int, up: Array[Dictionary]) -> Dictionary:
+static func _posted(seed_value: int, slot: int, kind: String, start: int, up: Array[Dictionary], dry: bool = false) -> Dictionary:
 	posted += 1
 	var choices: Array = data.orders[kind]
+	if dry:
+		choices = data.before_sieves.get(kind, []) + choices.filter(func(order: Dictionary) -> bool:
+			return Gems.data().gems[order.gem].places.has(Gems.POCKET_PLACE))
 	var period: int = floori(float(start + int(data.offsets[slot])) / int(data.duration))
 	# Late orders sit last in their list, so the early ones are its first part.
 	var early: int = choices.filter(func(order: Dictionary) -> bool: return not order.get("late", false)).size()
@@ -137,7 +152,7 @@ static func fill(farm: Node, who: String, buyer: String, id: String, seen: Strin
 	if buyer != BUYER:
 		return Fishing._no_sale("Take gem orders to Dot's counter.")
 	var day := GameClock.get_day_index()
-	for order: Dictionary in board(farm.world_seed, day):
+	for order: Dictionary in board_for(farm, day):
 		if order.id != id:
 			continue
 		if farm.gem_orders_filled.has(id):

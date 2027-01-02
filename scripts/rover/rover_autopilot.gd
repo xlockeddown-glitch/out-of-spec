@@ -112,6 +112,9 @@ static func crosses_wall(a: Vector2, b: Vector2, pieces: Dictionary[Vector2i, in
 	return false
 
 
+## Where the gnat shelf usually stands (GlowGnats.TREE). See keep_off_shelf.
+const SHELF_AT := Vector2(29.0, 7.0)
+
 ## Solids on the farm a tractor must not drive through: [centre, half size, turn] boxes and a round
 ## one, as the ground plan (x, z) of scenes/main_farm.tscn. Bram's bay is a back and two sides, open
 ## to the east; the fuel stand; the lab dome and the vestibule on its south-east side; the big rock, the badlands
@@ -121,15 +124,15 @@ const SOLID_BOXES: Array[Array] = [
 	[Vector2(15.5, -4.1), Vector2(2.0, 0.3), 0.0],
 	[Vector2(15.5, 0.1), Vector2(2.0, 0.3), 0.0],
 	[Vector2(19.7, -5.1), Vector2(0.7, 0.4), 0.0],
-	[Vector2(22.035, 10.393), Vector2(1.7, 0.9), -PI * 0.25],
+	[LabDome.PORCH_AT, LabDome.PORCH_HALF, LabDome.PORCH_TURN],
 	[Vector2(27.0, 3.0), Vector2(2.0, 2.0), 0.0],
 	[Vector2(26.4, -0.55), Vector2(0.35, 0.2), 0.0],
-	[Vector2(25.0, 7.0), Vector2(0.675, 0.37), -PI * 0.25],
+	[SHELF_AT, Vector2(0.675, 0.37), -PI * 0.25],
 	[Vector2(17.5, 2.4), Vector2(0.97, 0.15), -PI * 25.0 / 180.0],  # The job board by Bram's bay.
 	[Vector2(17.0, -5.3), Vector2(-1.0, 0.56), 0.0],  # Dr. Lin's basket (BramBay.BASKET): a round one.
 ]
-const DOME_AT := Vector2(18.5, 7.0)
-const DOME_R: float = 5.0
+const DOME_AT := LabDome.CENTER
+const DOME_R: float = LabDome.R
 ## Room kept round a solid: Terrain.ROVER_REACH_M less a hair, so a turn on the spot never touches it.
 const CLEAR_M: float = 1.2
 ## Room kept when an end is already within CLEAR_M of it: the tractor's half width and a hair.
@@ -144,6 +147,7 @@ static var _snug: Array[PackedVector2Array] = []
 static var _grown: Array[PackedVector2Array] = []
 static var _nodes: PackedVector2Array = PackedVector2Array()
 static var _dist: PackedFloat64Array = PackedFloat64Array()
+static var _shelf: Vector2 = SHELF_AT
 
 
 ## A convex outline, anticlockwise on the (x, z) plane: a box turned by `turn`, or a round solid
@@ -169,8 +173,49 @@ static func _outline(centre: Vector2, half: Vector2, turn: float, grow: float) -
 static func _prepare() -> void:
 	if not _nodes.is_empty():
 		return
+	_lay_out(solids(_shelf))
+
+
+## Every solid, with the gnat shelf at `shelf`.
+static func solids(shelf: Vector2 = SHELF_AT) -> Array[Array]:
 	var shapes: Array[Array] = SOLID_BOXES.duplicate()
+	for i: int in shapes.size():
+		if shapes[i][0] == SHELF_AT:
+			shapes[i] = [shelf, shapes[i][1], shapes[i][2]]
 	shapes.append([DOME_AT, Vector2(-1.0, DOME_R), 0.0])
+	return shapes
+
+
+## The gnat shelf has two places (GlowGnats.shelf). Called before a route is priced or driven.
+static func keep_off_shelf(shelf: Vector2) -> void:
+	if shelf == _shelf:
+		return
+	_shelf = shelf
+	_raw = []
+	_snug = []
+	_grown = []
+	_nodes = PackedVector2Array()
+	_dist = PackedFloat64Array()
+
+
+## Runs `work` as if `solids` stood on the farm, then puts the real ones back.
+static func among(solids: Array[Array], work: Callable) -> void:
+	var kept := [_raw, _snug, _grown, _nodes, _dist]
+	_raw = []
+	_snug = []
+	_grown = []
+	_nodes = PackedVector2Array()
+	_dist = PackedFloat64Array()
+	_lay_out(solids)
+	work.call()
+	_raw = kept[0]
+	_snug = kept[1]
+	_grown = kept[2]
+	_nodes = kept[3]
+	_dist = kept[4]
+
+
+static func _lay_out(shapes: Array[Array]) -> void:
 	for shape: Array in shapes:
 		_raw.append(_outline(shape[0], shape[1], shape[2], 0.0))
 		_snug.append(_outline(shape[0], shape[1], shape[2], SNUG_M))

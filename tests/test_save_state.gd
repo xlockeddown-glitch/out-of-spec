@@ -408,6 +408,8 @@ func _new_farm() -> String:
 	if problem != "":
 		return problem
 	var expected: GameStateScript = _first_morning(GameState.world_seed)
+	# The small games are shown one by one from day 2 on (slice 1238).
+	ShownFirst.begin(expected)
 	problem = _differs(expected.farm_to_dict(), GameState.farm_to_dict(), "in a new farm")
 	expected.free()
 	if problem != "":

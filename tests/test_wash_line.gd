@@ -88,6 +88,7 @@ func _verts(part: MeshInstance3D) -> PackedVector3Array:
 
 func test_drawn_clearance_and_seating() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	var scene := Node3D.new()
 	GameState.get_tree().root.add_child(scene)
@@ -263,6 +264,7 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 1]}}
 	GameState.wash_lines = book
@@ -296,6 +298,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.wash_lines.done:
 		return "Forgotten friend kept a line."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.wash_lines.is_empty() else "Laundry carried across farms."
 
 func _new_session() -> Node:
@@ -380,6 +383,7 @@ func test_page() -> String:
 	root.content_scale_size = Vector2i(640, 360)
 	root.content_scale_factor = 1.25
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	var problem := ""
@@ -477,6 +481,7 @@ func _buttons(page: WashLineUI) -> String:
 
 func test_refused_lost_then_reload() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	GameState.set_world_seed(384)
 	CoopWalkers.stand(ME, ForageView._ground(WashLine.place(GameState, 0, day)))

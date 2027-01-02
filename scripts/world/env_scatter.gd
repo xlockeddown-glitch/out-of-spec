@@ -446,7 +446,7 @@ static func _near_big_props(world_seed: int) -> Dictionary[Vector2i, bool]:
 ## ground. The reserved cells stay where they were: moving them would move rocks on existing farms.
 static func _off_path(world_seed: int, spot: Vector2, model: StringName, taken: Dictionary[Vector2i, bool]) -> Vector2:
 	var gap: float = path_gap(model, 1.0)
-	if not DrawnPaths.on_drawn_path(spot, gap):
+	if not DrawnPaths.on_dealt_path(spot, gap):
 		return spot
 	_ensure_seed_cache(world_seed)
 	var busy: Dictionary[Vector2i, bool] = _blocked.duplicate()
@@ -458,7 +458,7 @@ static func _off_path(world_seed: int, spot: Vector2, model: StringName, taken: 
 		if busy.has(cell):
 			return spot
 		var at: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * Terrain.CELL_M
-		if not BiomeData.is_road_cell(cell) and not DrawnPaths.on_drawn_path(at, gap):
+		if not BiomeData.is_road_cell(cell) and not DrawnPaths.on_dealt_path(at, gap):
 			return at
 		busy[cell] = true
 	return spot

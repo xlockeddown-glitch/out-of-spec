@@ -451,6 +451,7 @@ class CountingFill extends MapFillNear:
 func test_drawing_and_edits() -> String:
 	var held := SaveGame.snapshot()
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(357)
 	SurfaceScatter.reset()
 	EnvScatter.reset()

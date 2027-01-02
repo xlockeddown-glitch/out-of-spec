@@ -47,6 +47,14 @@ static func _items(farm: Node, id: String) -> Dictionary:
 	return out
 
 
+## Mug puzzles of the set that nobody here has solved yet.
+static func missing_mugs(farm: Node) -> Array[String]:
+	var items: Dictionary = _items(farm, "mugs")
+	var out: Array[String] = []
+	out.assign(items.keys().filter(func(puzzle: String) -> bool: return items[puzzle].is_empty()))
+	return out
+
+
 static func _counted(farm: Node, source: String) -> Array:
 	return farm.action_counts.keys().filter(func(who: String) -> bool: return farm.action_counts[who].has(source))
 
@@ -164,7 +172,8 @@ static func left(farm: Node, id: String) -> int:
 static func nearly(farm: Node) -> Array:
 	var out: Array = []
 	for id: String in IDS:
-		if is_done(farm, id):
+		# The mug stands take turns with the other small games. On a day without one there is nowhere to send anybody.
+		if is_done(farm, id) or id == "mugs" and not ShownFirst.any_out(farm, "mug_trays"):
 			continue
 		var row: Dictionary = count(farm, id)
 		var missing: int = row.all - row.have
@@ -337,7 +346,7 @@ static func shelf_text(farm: Node) -> String:
 		lines[0] += str(data.shelf_by_one if by.size() == 1 else data.shelf_by).format({"names": names(farm, by)})
 	if best != "":
 		lines.append(str(data.shelf_left).format({"list": _list(open)}))
-		lines.append(_say(best, "how", best_row))
+		lines.append(_say(best, "how_before" if best == "mugs" and not ShownFirst.known(farm, "mug_trays") else "how", best_row))
 		if best == "fish" and best_row.by.any(func(who: String) -> bool: return who != farm.local_player_id):
 			lines[-1] += " " + str(data.fish_others)
 	if not is_done(farm, "mugs") and _older_mugs(farm):

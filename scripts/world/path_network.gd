@@ -176,6 +176,8 @@ static func footprint(id: String) -> Rect2:
 			return Rect2(-Vector2.ONE * BiomeData.PLOT_HALF_M, Vector2.ONE * BiomeData.PLOT_HALF_M * 2.0).grow(DOOR_CLEAR_M)
 		MaybeShed.ID:
 			return MaybeShed.footprint().grow(DOOR_CLEAR_M)
+		"cal_lab":  # The road still ends where it did, which is in front of the bigger dome's door.
+			return FirstDome.FOOT.grow(DOOR_CLEAR_M)
 		"colony_ruin":
 			return LandmarkDressing.footprint(ColonyRuin.FOOTPRINT_AT, ColonyRuin.FOOTPRINT_HALF).grow(DOOR_CLEAR_M)
 		"landing_slab":
@@ -187,7 +189,7 @@ static func footprint(id: String) -> Rect2:
 	# A scene building that holds the site's point (the dome and its airlock, the bay, the board).
 	var at: Vector2 = node_at(id)
 	var found := Rect2()
-	for box: Vector4 in BiomeData.SCENE_SPOTS:
+	for box: Vector4 in BiomeData.first_scene():
 		var rect := LandmarkDressing.footprint(Vector2(box.x, box.y), Vector2(box.z, box.w))
 		if rect.has_point(at):
 			found = rect if not found.has_area() else found.merge(rect)

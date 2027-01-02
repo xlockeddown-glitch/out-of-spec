@@ -13,7 +13,7 @@ func _ready() -> void:
 		_sets.append(radio)
 	for changed: Signal in [GameState.say_again_chet_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed,
-			GameState.nails_changed, GameState.well_changed]:
+			GameState.nails_changed, GameState.well_changed, GameState.gem_pouch_changed]:
 		changed.connect(refresh)
 	gone = ClearedSpots.of(self, SayAgainChet.COUNT, func() -> Dictionary: return KnockStones.today(GameState.say_again_chet, day),
 		func(slot: int) -> Node3D: return _sets[slot])

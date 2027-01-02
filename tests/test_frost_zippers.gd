@@ -9,6 +9,7 @@ func test_view() -> String:
 	var clock := GameClock.elapsed_days
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(3, 12)
 	var view := FrostZippersView.new()
@@ -290,6 +291,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 3]}}
 	GameState.frost_zippers = book
@@ -325,6 +327,7 @@ func test_save() -> String:
 	if changes.size() != 1 or "player_2" in book.done or GameState._frost_turns or GameState._frost_answers:
 		return "Forgotten guest kept frost."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.frost_zippers.is_empty() else "Carried across farms."
 
 func test_page() -> String:
@@ -335,6 +338,7 @@ func test_page() -> String:
 	var out := CoopWalkers.out.duplicate(true)
 	var blocked := RoverController.input_blocked
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameSettings.set_sound_volume(0)

@@ -37,8 +37,7 @@ static func spots(world: int, day: int) -> Array[Vector2]:
 	var finds: Array[Dictionary] = layout.finds + Forage.layout(world, day, true).finds
 	var sand := OldShapes.sites(world, day)
 	# Start clear of the nails on bare land. A building can shift a nail later.
-	var bare: Node = GameState.get_script().new()
-	bare.world_seed = world
+	var bare := FirstDome.bare(world)
 	var paths := SurveyNails.paths(bare)
 	var nails := SurveyNails.spots(bare, day)
 	bare.free()

@@ -28,9 +28,9 @@ const RAIN := Color("#8fcdf0")
 
 const DOME_NAME: String = "DomeCloud"
 const RAIN_NAME: String = "DomeCloudRain"
-const ROOF_M: float = 7.6  ## The dome's top, measured from its mesh.
+const ROOF_M: float = 7.6 * LabDome.SCALE  ## The dome's top, measured from its mesh.
 const CLEAR_M: float = 1.5
-const DOME_SIZE: float = 1.7  ## Drawn larger over the dome, which is wide and seen from far off.
+const DOME_SIZE: float = 1.7 * LabDome.SCALE  ## Drawn larger over the dome, which is wide and seen from far off.
 const LOW_M: float = 0.33 * DOME_SIZE  ## How far that cloud reaches under its middle.
 const RAIN_COUNT: int = 60
 const RAIN_WIDE := Vector2(0.62, 0.3) * DOME_SIZE  ## Half its width and depth: under the cloud, not around it.

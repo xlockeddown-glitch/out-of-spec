@@ -69,6 +69,18 @@
     "the_maybe": { "name": "The Maybe" }
   },
   "steps": {
+    "ilses_stone": {"knock": "today/knock_stones"},
+    "noors_boat": {"sail": "today/puff_boats"},
+    "imogens_laundry": {"peg": "today/wash_lines"},
+    "winifreds_mugs": {"mug": "today/mug_trays"},
+    "prus_star": {"sift": "today/grit_sieve"},
+    "chets_radio": {"tune": "today/say_again_chet"},
+    "mungos_goat": {"dance": "today/asterisk_says"},
+    "tibbys_two_tests": {"dew": "today/dew_trays", "pollen": "today/pollen_puffs"},
+    "netties_two_inventions": {"egg": "today/egg_runs", "rabbits": "today/rabbit_crossings"},
+    "ottos_basket": {"pack": "today/lins_display"},
+    "alfs_core": {"join": "today/core_halves"},
+    "noors_frost": {"peel": "today/frost_zippers"},
     "west_lot": {"picked": "west_lot", "pegs": "west_lot", "level": "west_lot", "carrying": "west_parcel", "waiting": "west_lot", "home": "west_lot"},
     "south_lot": {"picked": "south_lot", "pegs": "south_lot", "level": "south_lot", "carrying": "south_parcel", "waiting": "south_lot", "home": "south_lot"},
     "east_lot": {"picked": "east_lot", "pegs": "east_lot", "level": "east_lot", "carrying": "west_parcel", "waiting": "east_lot", "home": "east_lot"},

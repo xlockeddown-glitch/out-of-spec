@@ -3295,6 +3295,116 @@
           "check": "side_stage", "quest": "one_button_for_everything", "is": ["chosen"]}
       ],
       "rewards": {"credits": 0, "lab_xp": 60, "quest_points": 1, "phone": "I pressed the button this morning, and only one thing happened. I wrote that in the book, too. Come by for tea when you can."}
+    },
+    {
+      "id": "ilses_stone", "kind": "story", "giver": "ilse", "title": "The Stone With a Question", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "ilses_stone"},
+      "offer_line": "It's Ilse Varga. My class has a question about a stone on your farm, and I promised them an answer. Could you help me with it?",
+      "steps": [
+        {"id": "knock", "text": "Knock on Ilse's stone until a bump rings like the pebble.", "check": "game_known", "game": "knock_stones"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "Thank you! All eleven of my pupils have now knocked on their desks. Look for more of those stones on your farm."}
+    },
+    {
+      "id": "noors_boat", "kind": "story", "giver": "noor", "title": "A Boat for Noor", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "noors_boat"},
+      "offer_line": "It's Noor Haddad. There's a little boat on the water near your farm and nobody is sailing it. Do you want to see how it works?",
+      "steps": [
+        {"id": "sail", "text": "Puff Noor's little boat across the water to the flag.", "check": "game_known", "game": "puff_boats"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "I told my brother how well you sailed, and now he wants a race. More little boats will turn up on the water near your farm, so you can practice."}
+    },
+    {
+      "id": "imogens_laundry", "kind": "story", "giver": "imogen", "title": "Everything Has Paint on It", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "imogens_laundry"},
+      "offer_line": "It's Imogen Vale, the painter. I washed all my clothes at once, and the wind is trying to take them. Could you help me peg them up?",
+      "steps": [
+        {"id": "peg", "text": "Peg up Imogen's loose laundry.", "check": "game_known", "game": "wash_lines"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "My clothes are dry, and I've already got paint on them again. Thank you! There will be more laundry to peg around your farm."}
+    },
+    {
+      "id": "winifreds_mugs", "kind": "story", "giver": "winifred", "title": "Mugs in the Mail", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "winifreds_mugs"},
+      "offer_line": "It's Winifred Threlkeld, with the mail. People keep leaving their mugs with me, and they all want them back today. Could you help?",
+      "steps": [
+        {"id": "mug", "text": "Ask for clues and give a caller the right mug.", "check": "game_known", "game": "mug_trays"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "The mug arrived two minutes early, and so did I. Look for my other mug stands around your farm when you have time."}
+    },
+    {
+      "id": "prus_star", "kind": "story", "giver": "pru", "title": "The Gap in the Sign", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "prus_star"},
+      "offer_line": "It's Pru Glossop from the Brochure Field. I dropped a star from one of my signs on your farm. Could you help me look for it?",
+      "steps": [
+        {"id": "sift", "text": "Sift the grit for Pru and pick out the star.", "check": "game_known", "game": "grit_sieve"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "The star is up on the sign, and I've only measured it three times since. You can sift for more of them around your farm."}
+    },
+    {
+      "id": "chets_radio", "kind": "story", "giver": "chet", "title": "The Finest Radio on Mars", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "chets_radio"},
+      "offer_line": "This is Chet. My emergency radio is on your farm, and somebody is talking on it. You may have the honor of answering.",
+      "steps": [
+        {"id": "tune", "text": "Tune Chet's radio until the words are clear, then reply.", "check": "game_known", "game": "say_again_chet"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "The caller was very pleased with my radio. I told them you helped. There are more of my radios on your farm, so please keep answering."}
+    },
+    {
+      "id": "mungos_goat", "kind": "story", "giver": "mungo", "title": "Asterisk Wants to Dance", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "mungos_goat"},
+      "offer_line": "It's Mungo Reyes. My goat has made up a dance, and I keep getting it wrong. Could you come and dance with her instead?",
+      "steps": [
+        {"id": "dance", "text": "Copy Asterisk's moves in the right order.", "check": "game_known", "game": "asterisk_says"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "Asterisk hummed all the way home. She'd like to dance with you again, so look for her around your farm."}
+    },
+    {
+      "id": "tibbys_two_tests", "kind": "story", "giver": "tibby", "title": "Two Tests at Once", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "tibbys_two_tests"},
+      "offer_line": "It's Tibby! I'm running two tests on your farm today, one with dew and one with pollen. Could I borrow your steady hands?",
+      "steps": [
+        {"id": "dew", "text": "Tilt Tibby's tray to join the dew and fill the bottle.", "check": "game_known", "game": "dew_trays"},
+        {"id": "pollen", "text": "Catch the pollen on the paddle and walk it to the pot.", "check": "game_known", "game": "pollen_puffs"}
+      ],
+      "rewards": {"credits": 40, "lab_xp": 25, "phone": "I've written it all down, and I can even read some of it! There will be more dew trays and pollen pots around your farm."}
+    },
+    {
+      "id": "netties_two_inventions", "kind": "story", "giver": "nettie", "title": "Try It Small First", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "netties_two_inventions"},
+      "offer_line": "I'm Nettie Larkspur, and I look after inventions. I have one for eggs and one for rabbits. Would you try them both for me?",
+      "steps": [
+        {"id": "egg", "text": "Test Nettie's egg catcher with the wooden egg, then a real one.", "check": "game_known", "game": "egg_runs"},
+        {"id": "rabbits", "text": "Flip Nettie's bridges and help the rabbits cross.", "check": "game_known", "game": "rabbit_crossings"}
+      ],
+      "rewards": {"credits": 40, "lab_xp": 25, "phone": "They're in my book now, with your name beside them. You'll find more egg catchers and rabbit crossings around your farm."}
+    },
+    {
+      "id": "ottos_basket", "kind": "story", "giver": "otto", "title": "It Fits on Paper", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "ottos_basket"},
+      "offer_line": "It's Otto Marsh-Yeboah. I measured Dr. Lin's vegetables and her basket. They fit on paper, but I can't get the lid shut. Could you try?",
+      "steps": [
+        {"id": "pack", "text": "Fit the vegetables into Dr. Lin's basket and shut the lid.", "check": "game_known", "game": "lins_display"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "I've drawn a picture of how you packed it, so I can do it again. Dr. Lin has more baskets to pack around your farm."}
+    },
+    {
+      "id": "alfs_core", "kind": "story", "giver": "alf", "title": "Stuck Between Floors", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "alfs_core"},
+      "offer_line": "It's Alf Tranter. There's a split drill core on your farm, and to me it looks like an elevator stuck between floors. Shall we fix it?",
+      "steps": [
+        {"id": "join", "text": "Line up the bands of Alf's drill core and slide it together.", "check": "game_known", "game": "core_halves"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "I've told everybody on Phobos about that core. It's the smoothest stop I've ever seen. Look for more of them around your farm."}
+    },
+    {
+      "id": "noors_frost", "kind": "story", "giver": "noor", "title": "One Long Ribbon", "scope": "farm", "side": true, "queue": false,
+      "offer": {"when": "game_visit", "visit": "noors_frost"},
+      "offer_line": "It's Noor again. I found a crack full of frost on your farm, and my fingers are too cold to peel it. Could you come and help?",
+      "steps": [
+        {"id": "peel", "text": "Peel the frost along Noor's crack without any gaps.", "check": "game_known", "game": "frost_zippers"}
+      ],
+      "rewards": {"credits": 25, "lab_xp": 25, "phone": "I've started on the frost scarf, and my brother wants one too. There are more frosty cracks around your farm to peel."}
     }
   ],
   "keepsakes": [

@@ -16,6 +16,7 @@ func test_actions() -> String:
 	return await Guide.new()._apart(func() -> String:
 		var saved: Dictionary = SaveGame.snapshot()
 		GameState.new_farm()
+		GameState.gem_state.erase(ShownFirst.KEY)
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(1, 11)
 		var result: String = _actions()
@@ -336,6 +337,7 @@ func _farm_phone(body: Callable, factor: float = 1.0) -> String:
 	return await Guide.new()._apart(func() -> String:
 		var saved: Dictionary = SaveGame.snapshot().duplicate(true)
 		GameState.new_farm()
+		GameState.gem_state.erase(ShownFirst.KEY)
 		GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 		GameState.quest_state = {}
 		GameState.player_quest_state = {HOST: {}}

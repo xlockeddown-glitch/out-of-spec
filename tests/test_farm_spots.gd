@@ -9,6 +9,7 @@ func _bare_farm() -> void:
 	SurveyNails._fixed = {}
 	SurveyNails._last = []
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 
 func test_no_two_games_share_ground() -> String:
 	_bare_farm()

@@ -158,13 +158,13 @@ static func room_problem(farm: Node, good: String, count: int) -> String:
 			return "The stone store is full."
 	elif good == "crystal_ore":
 		if int(farm.crystal_ore) + count > WalkAreaState.COUNT_MAX:
-			return "You cannot hold more crystal ore."
+			return "The farm stores can't hold any more crystal ore. Use some to make room."
 	elif good.begins_with(FabRules.COLLECTIBLE_INPUT):
 		var item: String = good.substr(FabRules.COLLECTIBLE_INPUT.length())
 		if int(farm.walk_collectibles.get(item, 0)) + count > WalkAreaState.COUNT_MAX:
-			return "You cannot carry more %s." % good_name(good)
+			return "The farm stores can't hold any more %s. Use some to make room." % good_name(good)
 		if not farm.walk_collectibles.has(item) and farm.walk_collectibles.size() >= WalkAreaState.COLLECTIBLES_MAX:
-			return "Your pack has no room for another kind of item."
+			return "The farm stores have no room for another kind of item. Use up one kind to make room."
 	return ""
 
 

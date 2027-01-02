@@ -95,6 +95,8 @@ func _ready() -> void:
 	GameState.side_changed.connect(refresh)
 	GameState.quests_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
+	GameState.gem_pouch_changed.connect(_post)
+	GameClock.day_started.connect(func(_day: int) -> void: _post())
 	_mood()
 	_stage = BeetleQuest.row_of(GameState).stage
 	refresh()
@@ -104,7 +106,18 @@ func _mood() -> void:
 	nettie.set_mood(NpcTalk.mood_of(TryoutCorner.NETTIE))
 
 
+## Nettie isn't here while she shows a small game somewhere else on the farm.
+func _post() -> void:
+	var here: bool = not ShownFirst.visiting(GameState, TryoutCorner.NETTIE)
+	if here == _stand.visible:
+		return
+	_stand.visible = here
+	_solids[0].collision_layer = 0
+	set_physics_process(true)
+
+
 func refresh() -> void:
+	_post()
 	var stage: String = BeetleQuest.row_of(GameState).stage
 	_many.visible = stage in ["hooks", "home", "chosen"]
 	_few.visible = not _many.visible
@@ -130,9 +143,10 @@ func _process(delta: float) -> void:
 ## Each is solid once nobody is standing in it: an old save may have left somebody here.
 func _physics_process(_delta: float) -> void:
 	for solid: StaticBody3D in _solids:
-		if solid.collision_layer == 0 and QuillShip.is_clear(solid):
+		if solid.collision_layer == 0 and (solid != _solids[0] or _stand.visible) and QuillShip.is_clear(solid):
 			solid.collision_layer = 1
-	set_physics_process(_solids.any(func(solid: StaticBody3D) -> bool: return solid.collision_layer == 0))
+	set_physics_process(_solids.any(func(solid: StaticBody3D) -> bool:
+		return solid.collision_layer == 0 and (solid != _solids[0] or _stand.visible)))
 
 
 # --- Where the beetles go ---------------------------------------------------------
@@ -174,7 +188,7 @@ func target() -> Dictionary:
 			out = found
 			near = foot.distance_to(Vector2(found.at.x, found.at.z))
 	var to_nettie: float = foot.distance_to(TryoutCorner.NETTIE_AT)
-	if to_nettie > TryoutCorner.TALK_M or to_nettie > near:
+	if not _stand.visible or to_nettie > TryoutCorner.TALK_M or to_nettie > near:
 		return out
 	return {"at": _stand.position + Vector3.UP * 1.2, "verb": "Talk to Nettie", "action": &"interact", "tryout": -1}
 

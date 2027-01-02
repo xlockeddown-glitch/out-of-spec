@@ -4,7 +4,7 @@ extends Node3D
 ## until the grease goes on, clear wax or cloudy. It is a hint and never the answer.
 ## Sizes, colours and timings are [PLACEHOLDER].
 
-const SEAL_AT := Vector3(0.9, 1.2, 1.1)
+const SEAL_AT := Vector3(0.9, 1.2, 1.1) * LabDome.SCALE
 const LOOP: AudioStream = preload("res://assets/sounds/door_hiss.wav")
 const LOUD_DB: float = -14.0
 const NEAR_M: float = 3.0

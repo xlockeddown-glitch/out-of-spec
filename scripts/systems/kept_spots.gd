@@ -44,6 +44,8 @@ static func lasting(farm: Node, id: String) -> Vector2:
 
 ## Where `slot` of a small game is today. `pick(farm, slot, day)` finds a place on the ground as it is now.
 static func today(farm: Node, book: String, slot: int, day: int, pick: Callable) -> Vector2:
+	if not ShownFirst.out(farm, book, slot, day):
+		return Vector2.INF
 	var kept: Dictionary = _book(farm)
 	if kept.get("day") == day and kept.today.has(book):
 		if not kept.today[book].has(slot):
@@ -83,8 +85,16 @@ static func today_list(farm: Node, book: String, day: int, pick: Callable) -> Ar
 
 
 ## A nail can lie in a dug hole. The games need flat ground of their own.
+## A place kept on a day when the lab dome was smaller (slice 1239) can stand in the way of it now.
 static func _free(farm: Node, book: String, at: Vector2) -> bool:
-	return not farm.forage_covered(at) if book in [NAILS, GLOW] else OldShapes.open(farm, at)
+	match book:
+		NAILS:
+			return not farm.forage_covered(at) and not FirstDome.at_the_dome(at, SurveyNails.DOME_GAP_M)
+		GLOW:
+			return not farm.forage_covered(at)
+		"mug_trays":
+			return OldShapes.bare_ground(farm, at) and MugTrays.POINTS.any(func(row: Array) -> bool: return at in row)
+	return OldShapes.open(farm, at)
 
 
 ## Host, before anything changes the ground: writes down every place that isn't kept yet.

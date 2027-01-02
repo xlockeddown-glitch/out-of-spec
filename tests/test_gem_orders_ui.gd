@@ -35,7 +35,7 @@ func test_orders_at_both_sizes_with_each_device() -> String:
 
 
 func _sale(root: Window, who: String, device: String) -> String:
-	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+	var order: Dictionary = GemOrders.board_for(GameState, GameClock.get_day_index())[0]
 	var stone := OrdersTest.stone(order.gem)
 	var in_pouch: Array = [stone, OrdersTest.stone("opal"), stone.duplicate(), stone.duplicate()]
 	GameState.gem_state = {who: {"stones": in_pouch}}
@@ -93,7 +93,7 @@ func _use_board(root: Window, page: CanvasLayer, device: String, order: Dictiona
 func test_measurement_offer_shows_the_reading_without_the_name() -> String:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var kept := [GameState.gem_state, GameState.gem_orders_filled]
-	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[2]
+	var order: Dictionary = GemOrders.board_for(GameState, GameClock.get_day_index())[2]
 	var stone := OrdersTest.stone(order.gem)
 	GameState.gem_state = {GameState.local_player_id: {"stones": [stone]}}
 	GameState.gem_orders_filled = {}
@@ -113,7 +113,7 @@ func test_measurement_offer_shows_the_reading_without_the_name() -> String:
 func test_header_and_views_fit_at_both_sizes() -> String:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var kept := [root.size, root.content_scale_size, GameState.gem_state, GameState.gem_orders_filled]
-	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+	var order: Dictionary = GemOrders.board_for(GameState, GameClock.get_day_index())[0]
 	var stones: Array = []
 	for tenths: int in [18, 19, 20, 21, 22]:
 		stones.append(OrdersTest.stone(order.gem).merged({"cut_tenths": tenths}, true))
@@ -165,7 +165,7 @@ func test_paging_the_hint_and_a_new_day() -> String:
 		GameClock.elapsed_days, GameState.credits]
 	root.size = Vector2i(844, 390)
 	root.content_scale_size = GameSettings.units_for(root.size)
-	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+	var order: Dictionary = GemOrders.board_for(GameState, GameClock.get_day_index())[0]
 	var page := BuyerPage.new()
 	page.buyer = "diner"
 	root.add_child(page)
@@ -186,7 +186,7 @@ func test_a_lost_answer_then_another_try() -> String:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var kept := [GameState.gem_state, GameState.gem_orders_filled, GameState.credits, FarmCommands.guest, FarmCommands.remote]
 	var who: String = GameState.local_player_id
-	var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+	var order: Dictionary = GemOrders.board_for(GameState, GameClock.get_day_index())[0]
 	GameState.gem_state = {who: {"stones": [OrdersTest.stone(order.gem)]}}
 	GameState.gem_orders_filled = {}
 	var sent: Array = []
@@ -393,7 +393,7 @@ func _read_only_at_small_size(root: Window) -> String:
 		problem = "The tool roll did not open the read-only board."
 	else:
 		var held := GameState.gem_state
-		var order: Dictionary = GemOrders.board(GameState.world_seed, GameClock.get_day_index())[0]
+		var order: Dictionary = GemOrders.board_for(GameState, GameClock.get_day_index())[0]
 		GameState.gem_state = {GameState.local_player_id: {"stones": [OrdersTest.stone(order.gem)]}}
 		page._show_orders(order.id)
 		if _button(page, "Give ") != null:

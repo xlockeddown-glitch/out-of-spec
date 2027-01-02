@@ -16,26 +16,13 @@ static var _spots: Array[Vector2] = []
 # These strips are only a veto on grit. Never reserve a cell in a shared layout.
 static func _routes() -> void:
 	for id: String in NpcRounds.ids():
-		var points := NpcRounds.route_points(id)
+		var points := FirstDome.route(id)
 		for i: int in points.size():
 			if points[i].zone == NpcRounds.FARM and points[i - 1].zone == NpcRounds.FARM:
 				SurfaceScatter._mark_lane(_traffic, points[i - 1].at, points[i].at, NPC_GAP_M)
-	var stops: Array[Vector3] = []
-	for id: String in RoverAutopilot.stop_ids():
-		stops.append(RoverAutopilot.stop_position(id))
-	for x: float in [14.9, 16.0, 17.0, 19.0, 21.0]:
-		for z: float in [-3.0, -2.0, -1.0]:
-			stops.append(Vector3(x, 0.05, z))
-	for start: Vector3 in stops:
-		for goal: Vector3 in stops:
-			var here := start
-			for hop: int in 12:
-				var next := RoverAutopilot.waypoint(here, goal)
-				SurfaceScatter._mark_lane(_traffic, Vector2(here.x, here.z), Vector2(next.x, next.z), Terrain.ROVER_HALF_WIDTH_M + RADIUS_M)
-				if next.is_equal_approx(here):
-					break
-				here = next
-	for group: Array in EggRuns.POINTS + MugTrays.POINTS:
+	for leg: Array in FirstDome.legs():
+		SurfaceScatter._mark_lane(_traffic, leg[0], leg[1], Terrain.ROVER_HALF_WIDTH_M + RADIUS_M)
+	for group: Array in EggRuns.POINTS + FirstDome.mugs():
 		for at: Vector2 in group:
 			SurfaceScatter._mark_circle(_traffic, at, 4.0)
 
@@ -61,8 +48,7 @@ static func _survey(world: int, ground: FarmBorders.Taken) -> void:
 	_day = -1
 	_banks.clear()
 	_spoil.clear()
-	var bare: Node = GameState.get_script().new()
-	bare.world_seed = world
+	var bare := FirstDome.bare(world)
 	var paths := SurveyNails.paths(bare)
 	bare.free()
 	var mine := Vector2(GameState.MINE_PAD.x, GameState.MINE_PAD.z)
@@ -73,7 +59,7 @@ static func _survey(world: int, ground: FarmBorders.Taken) -> void:
 			continue
 		if at.distance_to(SurveyNails.POST) < 6 or at.distance_to(SurveyNails.BOARD) < 6 or CoffeeTruck.on_lane(cell):
 			continue
-		if BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_drawn_path(at, RADIUS_M):
+		if BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0 or DrawnPaths.on_dealt_path(at, RADIUS_M):
 			continue
 		if by_drain(at):
 			_banks.append(at)

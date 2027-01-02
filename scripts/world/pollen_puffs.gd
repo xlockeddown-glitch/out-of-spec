@@ -114,45 +114,32 @@ static func aligned(row: Dictionary, step: int, mode: int, offset: Vector2, yaw:
 # Cell centers only. Keep out of every automatic trip, including departures
 # from the different parking positions in the bay.
 static func _lanes() -> void:
-	for box: Vector4 in BiomeData.SCENE_SPOTS:
+	for box: Vector4 in BiomeData.first_scene():
 		SurfaceScatter._mark_box(_traffic, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
 	for post: Dictionary in ExitSignposts.signs():
 		SurfaceScatter._mark_circle(_traffic, post.at, 2.5)
 	SurfaceScatter._mark_biomes(_traffic)
 	for id: String in NpcRounds.ids():
-		var points := NpcRounds.route_points(id)
+		var points := FirstDome.route(id)
 		for i: int in points.size():
 			if points[i].zone == "farm" and points[i - 1].zone == "farm":
 				SurfaceScatter._mark_lane(_traffic, points[i].at, points[i - 1].at, 3.0)
-	var stops: Array[Vector3] = []
-	for id: String in RoverAutopilot.stop_ids():
-		stops.append(RoverAutopilot.stop_position(id))
-	for x: float in [14.9, 16.0, 17.0, 19.0, 21.0]:
-		for z: float in [-3.0, -2.0, -1.0]:
-			stops.append(Vector3(x, 0.05, z))
-	for start: Vector3 in stops:
-		for end: Vector3 in stops:
-			var here := start
-			for hop: int in 12:
-				var next := RoverAutopilot.waypoint(here, end)
-				SurfaceScatter._mark_lane(_traffic, GolfCart.flat(here), GolfCart.flat(next), Terrain.ROVER_HALF_WIDTH_M + 1.0)
-				if next.is_equal_approx(here):
-					break
-				here = next
+	for leg: Array in FirstDome.legs():
+		SurfaceScatter._mark_lane(_traffic, leg[0], leg[1], Terrain.ROVER_HALF_WIDTH_M + 1.0)
 
 static func _open(farm: Node, at: Vector2, paths: Dictionary, ground: FarmBorders.Taken, sites: Array[Vector2]) -> bool:
 	var cell := Terrain.cell_at(at)
 	return cell in paths and cell not in _traffic and cell not in ground.dressing and not GolfCart.SITE.has_point(cell) \
 		and maxf(absf(at.x), absf(at.y)) > 9 and FarmBoulders.clear_of_rocks(at, farm.world_seed) == at \
 		and OldShapes.open(farm, at) and not BiomeData.on_road(at) and Terrain.water_depth_m(at, true) == 0 \
-		and ground.is_free(at, 0.96, {}) and not DrawnPaths.on_drawn_path(at, 0.95) \
+		and ground.is_free(at, 0.96, {}) and not DrawnPaths.on_dealt_path(at, 0.95) \
 		and not sites.any(func(p: Vector2) -> bool: return p.distance_squared_to(at) < 9.0)
 
 static func site(farm: Node, slot: int, day: int) -> Vector2:
 	return KeptSpots.today(farm, "pollen_puffs", slot, day, _pick)
 
 static func _pick(farm: Node, slot: int, day: int) -> Vector2:
-	var key: Array = [farm.world_seed, day, farm.structures, farm.stone_pieces, farm.dug, farm.plantings.keys(), farm.well_state]
+	var key: Array = [farm.world_seed, day, farm.structures, farm.stone_pieces, farm.dug, farm.plantings.keys(), farm.well_state, farm.has_meta(&"first_dome")]
 	if key != _key:
 		_key = key.duplicate(true)
 		_places.clear()
@@ -171,8 +158,7 @@ static func _home(world: int, day: int, slot: int) -> Vector2:
 		_home_key = [world, day]
 		_homes.clear()
 	if slot not in _homes:
-		var bare: Node = GameState.get_script().new()
-		bare.world_seed = world
+		var bare := FirstDome.bare(world)
 		_homes[slot] = _search(bare, slot, day, false)
 		bare.free()
 	return _homes[slot]
@@ -181,6 +167,17 @@ static func _home(world: int, day: int, slot: int) -> Vector2:
 static func _shared(world: int, day: int) -> Array[Vector2]:
 	var out := FarmSpots.before(&"tortoise", world, day)
 	out.append_array(TortoiseSpots.spots(world, day))
+	return out
+
+# The same with the pots and the puff boats, for a game that is dealt after all of these.
+static func dealt(world: int, day: int) -> Array[Vector2]:
+	var out := _shared(world, day)
+	var bare := FirstDome.bare(world)
+	for slot: int in COUNT:
+		out.append(_home(world, day, slot))
+	for slot: int in PuffBoat.COUNT:
+		out.append(PuffBoat.place(bare, slot, day))
+	bare.free()
 	return out
 
 static func place(farm: Node, slot: int, day: int) -> Vector2:
@@ -216,10 +213,10 @@ static func _search(farm: Node, slot: int, day: int, moving := true) -> Vector2:
 	var sites: Array[Vector2] = MugTrays._sites(farm.world_seed, day).duplicate()
 	sites.append_array(SurveyNails.spots(farm, day))
 	sites.append_array(LinsDisplay.spots(farm.world_seed, day))
-	for group: Array in MugTrays.POINTS + EggRuns.POINTS:
+	for group: Array in FirstDome.mugs() + EggRuns.POINTS:
 		for point: Vector2 in group:
 			sites.append(point)
-	sites.append_array([SurveyNails.POST, SurveyNails.BOARD, LandMeasure.AIRLOCK, Vector2(21.2, 1.6), Vector2(-37, 18.6)])
+	sites.append_array([SurveyNails.POST, SurveyNails.BOARD, FirstDome.DOOR, Vector2(21.2, 1.6), Vector2(-37, 18.6)])
 	var paths := SurveyNails.paths(farm)
 	var ground := FarmBorders.open_ground(farm.world_seed)
 	var span: Vector2 = deal(farm.world_seed, day, slot, 1).span
