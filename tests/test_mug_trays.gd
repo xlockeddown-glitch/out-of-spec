@@ -308,14 +308,12 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	var a := farm.mug_start(0, 3, 0, ME, -17)
 	if not a.ok or a != farm.mug_start(0, 3, 3, ME, -18) or farm.mug_start(1, 3, 0).ok or not walkers.hands_busy(ME):
 		return "Bad repeat."
-	# Asking again near the end of the wait gives a fresh three minutes, as the stones do.
-	# The deadline is a wall clock. Compare it to the ask, not to a later tick: a stall
-	# under load used to look like the old deadline had been kept.
-	var short_until: int = Time.get_ticks_msec() + 500
-	farm._mug_turns[ME].until = short_until
+	# A repeat near the end extends the same ticket. Leave a tenth of the wait so
+	# a stalled test still reaches the renewal branch while the ticket is live.
 	var asked: int = Time.get_ticks_msec()
-	farm.mug_start(0, 3, 0, ME, -18)
-	if int(farm._mug_turns[ME].until) < asked + MugCall.WAIT * 1000 - 5000:
+	farm._mug_turns[ME].until = asked + MugCall.WAIT * 100
+	var renewed: Dictionary = farm.mug_start(0, 3, 0, ME, -18)
+	if renewed != a or int(farm._mug_turns[ME].until) < asked + MugCall.WAIT * 1000 - 5000:
 		return "Repeated start kept the old deadline."
 	farm.mug_cancel(-17)
 	var picks := MugCall.picks(MugCall.deal(384, 3, 0), 0)
