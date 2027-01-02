@@ -5,7 +5,10 @@ extends Node3D
 
 const PATH := "res://data/waterside.json"
 const JETTY := &"jetty"
+const LOOK_EVERY_S := 0.5
 static var _table: Dictionary = {}
+static var _glow: Array[Vector2] = []
+static var _glow_key: Array = []
 
 var street: StreetKit
 var placed: Array[Dictionary] = []
@@ -13,7 +16,11 @@ var shown: Array[Dictionary] = []
 var _standing: Array[Dictionary] = []
 var _zones: Dictionary[int, MeshInstance3D] = {}
 var _parked: Array[Vector3] = []
-var _day: int
+var _day: int = -1
+var _night := false
+## Pieces that came back with a new day while somebody was looking. They wait until the camera turns away.
+var _held: Array[Dictionary] = []
+var _look_wait := 0.0
 var _dirty := true
 var _rebuild := true
 var _carts_changed := false
@@ -135,7 +142,7 @@ static func _places(farm: Node, day: int) -> Array[Vector2]:
 	Forage._sites = Forage._sites.duplicate()
 	var points: Array[Vector2] = MugTrays._sites(farm.world_seed, day).duplicate()
 	points.append_array(SurveyNails.spots(farm, day))
-	points.append_array(GameState.Gnats.spots(farm, day))
+	points.append_array(_glow_spots(farm, day))
 	if farm.well_state.has("site"):
 		points.append(PatchQuests.stake_at(farm))
 	for book: String in KeptSpots._games():
@@ -160,6 +167,19 @@ static func _places(farm: Node, day: int) -> Array[Vector2]:
 	Forage._sites = kept[2]
 	Forage._pearls = kept[3]
 	return points
+
+
+## Dealing the night's lights takes longer than all the rest together, and every edit asks for
+## them. KeptSpots holds them still once they are out, so a new deal is only needed by dusk.
+static func _glow_spots(farm: Node, day: int) -> Array[Vector2]:
+	var covered: Array = _glow.map(func(at: Vector2) -> bool: return at.is_finite() and farm.forage_covered(at))
+	var key: Array = [farm.get_instance_id(), farm.world_seed, day, farm.forage_night(),
+			KeptSpots._book(farm).get("today", {}).get(KeptSpots.GLOW, {}), covered]
+	if key != _glow_key:
+		_glow = GameState.Gnats.spots(farm, day).duplicate()
+		key[-1] = _glow.map(func(at: Vector2) -> bool: return at.is_finite() and farm.forage_covered(at))
+		_glow_key = key.duplicate(true)
+	return _glow
 
 
 static func _taken(farm: Node) -> Dictionary[Vector2i, bool]:
@@ -229,23 +249,54 @@ func _changed() -> void:
 	_dirty = true
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_look_wait += delta
+	var looked_away := false
+	if not _held.is_empty() and _look_wait >= LOOK_EVERY_S:
+		_look_wait = 0.0
+		var count := _held.size()
+		_held = _held.filter(_in_view)
+		looked_away = _held.size() < count
 	# Guests also see the clock move without a local day_started signal.
-	if _dirty or _day != GameClock.get_day_index() or _parked != street._parked or _carts_changed:
+	if looked_away or _dirty or _day != GameClock.get_day_index() or _night != GameState.forage_night() \
+			or _parked != street._parked or _carts_changed:
 		_refresh()
+
+
+func _in_view(row: Dictionary) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return false
+	var at: Vector3 = row.pose.origin
+	var tall: float = (row.at - row.behind).x
+	for side: Vector2 in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var foot: Vector3 = at + Vector3(side.x, 0.0, side.y) * (row.radius + 0.5)
+		if camera.is_position_in_frustum(foot) or camera.is_position_in_frustum(foot + Vector3.UP * tall):
+			return true
+	return false
 
 
 func _refresh() -> void:
 	_parked = street._parked
 	_carts_changed = false
+	var fresh := _rebuild
+	var new_deal := _day != GameClock.get_day_index() or _night != GameState.forage_night()
 	if _rebuild:
 		placed = candidates(GameState.world_seed)
 		_rebuild = false
-	if _dirty or _day != GameClock.get_day_index():
+	if _dirty or new_deal:
 		_dirty = false
 		_day = GameClock.get_day_index()
+		_night = GameState.forage_night()
 		_standing = layout(GameState, _day, placed)
 	var next := visible_rows(GameState, _standing, _parked)
+	if fresh:
+		_held.clear()
+	elif new_deal:
+		_held.append_array(next.filter(func(row: Dictionary) -> bool:
+			return row not in shown and row not in _held and _in_view(row)))
+	if not _held.is_empty():
+		next = next.filter(func(row: Dictionary) -> bool: return row not in _held)
 	if next == shown:
 		return
 	var stale: Dictionary[int, bool] = {}

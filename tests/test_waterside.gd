@@ -215,7 +215,47 @@ func _mounted(banks: Waterside, kit: StreetKit) -> String:
 	banks._process(0.0)
 	if banks._day != old_day + 1 or banks.shown != Waterside.layout(GameState, banks._day, banks.placed):
 		return "Yesterday's garden survived the morning deal"
+	return _morning_in_view(banks)
+
+
+## A tree that comes back with the new day must not grow in front of somebody.
+func _morning_in_view(banks: Waterside) -> String:
+	var index := banks.shown.find_custom(func(row: Dictionary) -> bool: return row.kind == &"birch")
+	var tree := banks.shown[index]
+	var camera := Camera3D.new()
+	banks.get_parent().add_child(camera)
+	camera.make_current()
+	camera.look_at_from_position(tree.pose.origin + Vector3(9, 9, 9), tree.pose.origin)
+	banks.shown.erase(tree)
+	banks._day -= 1
+	banks._process(1.0)
+	if tree in banks.shown:
+		return "A tree grew in front of the camera"
+	banks._changed()
+	banks._process(1.0)
+	if tree in banks.shown:
+		return "An edit let a waiting tree grow in view"
+	camera.look_at_from_position(tree.pose.origin + Vector3(9, 9, 9), tree.pose.origin + Vector3(18, 9, 18))
+	banks._process(1.0)
+	if tree not in banks.shown:
+		return "The tree never came back after the camera turned away"
 	return ""
+
+
+func test_an_edit_does_not_deal_the_night_lights_again() -> String:
+	GameState.set_world_seed(357)
+	var day := GameClock.get_day_index()
+	Waterside._places(GameState, day)
+	var before := Waterside._glow
+	GameState.dug[Vector2i(-30, 10)] = 1
+	Waterside._places(GameState, day)
+	var same := is_same(before, Waterside._glow)
+	GameState.dug.erase(Vector2i(-30, 10))
+	if not same:
+		return "Digging dealt the night's lights again"
+	Waterside._places(GameState, day + 1)
+	var fresh := Waterside._glow
+	return "" if fresh == GameState.Gnats.spots(GameState, day + 1) else "A new day kept the old lights"
 
 
 func test_friends_see_the_same_pieces_before_and_after_building() -> String:

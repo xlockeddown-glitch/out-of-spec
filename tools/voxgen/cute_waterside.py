@@ -43,7 +43,7 @@ def jetty():
 
 
 def birch():
-    """White bark with broken charcoal seams and soft sprays on an open fork."""
+    """White bark with broken charcoal seams and one soft crown, dark below and light on top."""
     s = Lane("birch")
     s.turned(ICE_LIGHT, [(.20, -.24), (.185, .02), (.134, .24), (.115, 1.4),
                          (.08, 2.25), (.05, 2.92), (0, 2.96)], sides=10)
@@ -53,16 +53,24 @@ def birch():
         r = .14-.018*y
         s.body(ROCK_SHADOW, (r*cos(a), y, r*sin(a)), (.03, .026+.011*cos(i), .087),
                .8, 1, np.array([[cos(a), 0, -sin(a)], [0, 1, 0], [sin(a), 0, cos(a)]]), 4, 8)
-    for i, (x, y, z) in enumerate([(.52, 2.10, .23), (-.36, 2.28, .51), (-.38, 2.54, -.40),
-                                   (.41, 2.72, -.33), (.02, 2.89, .29), (-.13, 3.25, -.04)]):
-        if i < 4:
-            s.rod(ICE_LIGHT, .066, [(0, y-1, 0), (x*.67, y-.59, z*.67), (x, y, z)], 8)
-        s.body(SAGE_DARK if i < 3 else SAGE, (x, y, z), (.42, .47, .43), .86, .89, lat=6, lon=10)
-        for j in range(5):
-            a = j*tau/5+i
-            leaf = (x+.32*cos(a), y+.16+.19*sin(j*2.3), z+.32*sin(a))
-            color = (SAGE_DARK, SAGE, SAGE_LIGHT)[min(2, (i+j) % 3 + int(i > 3))]
-            s.body(color, leaf, (.195, .31, .198), .92, 1, rotation_to((.45*cos(a), 1, .45*sin(a))), 5, 8)
+    for i in range(4):
+        a = i*tau/4+.5
+        s.rod(ICE_LIGHT, .06, [(0, 1.25+.1*i, 0), (.3*cos(a), 1.7, .3*sin(a)), (.5*cos(a), 2.1, .5*sin(a))], 8)
+    # Wide lobes sink well into each other, so the crown reads as one shape with a wavy edge.
+    for count, ring, y, size, color, turn in [(5, .52, 2.12, (.55, .46, .55), SAGE_DARK, .3),
+                                              (5, .40, 2.62, (.56, .48, .56), SAGE, .95),
+                                              (3, .20, 3.06, (.50, .46, .50), SAGE, .2)]:
+        for i in range(count):
+            a = i*tau/count+turn
+            s.body(color, (ring*cos(a), y+.06*sin(i*2.7), ring*sin(a)), size, 1, 1, lat=8, lon=14)
+    s.body(SAGE_LIGHT, (.03, 3.37, -.02), (.42, .40, .42), 1, 1, lat=8, lon=14)
+    # Thin ends hang from the lower rim, as they do on an old birch.
+    for i in range(9):
+        a = i*tau/9+.15
+        r = .86+.05*sin(i*2.3)
+        long = .30+.07*cos(i*1.9)
+        s.body(SAGE_DARK if i % 3 else SAGE, (r*cos(a), 1.86-.3*long, r*sin(a)), (.125, long, .125), 1, 1,
+               rotation_to((-.16*cos(a), 1, -.16*sin(a))), 6, 8)
     return s
 
 
