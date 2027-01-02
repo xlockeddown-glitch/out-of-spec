@@ -16,6 +16,10 @@ const MAX_DURATION_S: float = 600.0
 
 ## player id -> { kind -> { "magnitude": float, "expires": float } }.
 static var _active: Dictionary = {}
+## Identity of the farm a guest last joined in this game session: [world_seed, player_id, guest_token],
+## plus the host clock at join. Cleared by clear() on any local load or new farm.
+static var _session_farm: Array = []
+static var _session_day: float = -1.0
 
 
 static func now_s() -> float:
@@ -63,5 +67,39 @@ static func factor(kind: String, pid: String, now: float = -1.0) -> float:
 	return 1.0 + magnitude if kind == MOVE_SPEED else 1.0 - magnitude
 
 
+static func _guest_token(guest_ids: Variant, pid: String) -> String:
+	if guest_ids is Dictionary:
+		for token: Variant in guest_ids:
+			if token is String and str(guest_ids[token]) == pid:
+				return token
+	return ""
+
+
+## Unexpired buffs for `pid` to keep when the same player rejoins the same farm in this session.
+## Keeps the original real-time expiry so a buff never lasts longer than it would have.
+static func keep_on_rejoin(world_seed: int, pid: String, guest_ids: Variant, elapsed_days: float, now: float = -1.0) -> Dictionary:
+	var key: Array = [world_seed, pid, _guest_token(guest_ids, pid)]
+	if _session_farm != key or elapsed_days < _session_day:
+		return {}
+	var at: float = now if now >= 0.0 else now_s()
+	var kept: Dictionary = {}
+	var mine: Dictionary = _active.get(pid, {})
+	for kind: String in KINDS:
+		var buff: Dictionary = mine.get(kind, {})
+		if not buff.is_empty() and float(buff.get("expires", 0.0)) > at:
+			kept[kind] = buff.duplicate()
+	return kept
+
+
+## Records the joined farm for this guest session and restores any buffs kept from keep_on_rejoin().
+static func note_join(world_seed: int, pid: String, guest_ids: Variant, elapsed_days: float, kept: Dictionary = {}) -> void:
+	_session_farm = [world_seed, pid, _guest_token(guest_ids, pid)]
+	_session_day = elapsed_days
+	if not kept.is_empty():
+		_active[pid] = kept.duplicate(true)
+
+
 static func clear() -> void:
 	_active.clear()
+	_session_farm.clear()
+	_session_day = -1.0

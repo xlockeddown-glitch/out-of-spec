@@ -1063,6 +1063,9 @@ func test_closing_the_window_saves_the_open_farm() -> String:
 			return problem
 		var guest: bool = FarmCommands.guest
 		FarmCommands.guest = false
+		# The real quitter would end the test run.
+		var held_quitter: Callable = SaveGame.close_quitter
+		SaveGame.close_quitter = func() -> void: pass
 		GameState.credits = 55
 		SaveGame.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 		if _credits_in(ONE) != 55:
@@ -1078,4 +1081,5 @@ func test_closing_the_window_saves_the_open_farm() -> String:
 		if problem == "" and _credits_in(ONE) != 55:
 			problem = "With no farm open, closing the window writes nothing."
 		FarmCommands.guest = guest
+		SaveGame.close_quitter = held_quitter
 		return problem)

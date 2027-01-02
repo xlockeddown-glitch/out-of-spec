@@ -5,7 +5,6 @@ const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const PATH: String = "user://test_farm_sync.save"
 ## Saved variables no signal shows: bookkeeping, or shown only when asked.
 const NO_SIGNAL: Array[String] = [
-	# walk_areas stays here: a guest is sent each changed area by CoopSync (slice 343), not shown by a farm signal.
 	# npc_rounds (slice 372): whoever draws a figure asks GameState.npc_pose each frame.
 	"npc_rounds", "maybe_invited",
 	# coffee_truck (slice 425): whoever draws it asks GameState.coffee_truck_pose each frame; it emits no signal.
@@ -30,7 +29,7 @@ const NO_SIGNAL: Array[String] = [
 	"survey_secret",  # Where Orin's pins really stand is the host's alone (slice 406).
 	"second_secret",  # The ship clock's true error and tick scatter stay on the host (slice 408).
 	"door_secret",  # Only the host knows the dome door's true leak (slice 405).
-	"quests_known", "walk_areas", "fish_log", "fish_bags", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
+	"quests_known", "fish_log", "fish_bags", "fish_next_id", "clean_audit_streak", "_next_certificate_number",
 	"offence_counts", "_drop_pod_departure_at", "audit_grace_used", "_cal_index_at_last_audit",
 	"_dispatch_deck", "rover_transforms", "_next_job_number", "_board_band", "_board_taken",
 	"seed_crop_id", "planting_offset_steps", "rover_uplinks", "next_player_number", "guest_ids", "cistern_liters",
@@ -38,7 +37,7 @@ const NO_SIGNAL: Array[String] = [
 	"layout_version", "_storm_forecast_day", "_storm_dawn_day", "lab_gates_kept", "packs_wet", "odalys_mug_sent", "badge_dose", "field_calibrations", "dome_on_foot",
 ]
 ## Saved variables _show_changes() or _show_news() shows.
-const NEWS: Array[String] = ["cal_log", "phone_log", "phone_count", "audit_log", "tilled_cells", "player_skill_xp", "farm_skill_xp"]
+const NEWS: Array[String] = ["cal_log", "phone_log", "phone_count", "audit_log", "tilled_cells", "walk_areas", "player_skill_xp", "farm_skill_xp"]
 
 
 func _make_state(seed_value: int = 424242) -> GameStateScript:
@@ -797,6 +796,42 @@ func test_a_guest_has_the_hosts_gauge_pieces_in_the_hosts_order() -> String:
 		var same: bool = var_to_str(late.gauge_pieces()) == var_to_str(host.gauge_pieces())
 		late.free()
 		return "" if problem == "" and same else "A guest who joins later has the host's pieces. %s" % problem)
+
+
+func test_walk_areas_changed_emits_only_for_changed_areas() -> String:
+	return _as_guest(func(host: GameStateScript, guest: GameStateScript, _bytes: PackedByteArray) -> String:
+		var areas: Array[String] = WalkArea.ids()
+		if areas.size() < 2:
+			return "Need at least two walk areas."
+		var a: String = areas[0]
+		var b: String = areas[1]
+		host.walk_areas[a] = { "levers": [] }
+		host.walk_areas[b] = { "levers": [] }
+		if FarmSync.join(FarmSync.capture(host), guest) != "":
+			return "Guest join failed."
+		var seen: Array[String] = []
+		guest.walk_areas_changed.connect(func(id: String) -> void: seen.append(id))
+		# Whole update with no walk_areas change must emit nothing.
+		if FarmSync.update(FarmSync.capture(host), guest) != "" or not seen.is_empty():
+			return "Unchanged walk_areas emitted: %s" % [seen]
+		# Changing only area a on whole update emits only a.
+		host.walk_areas[a] = { "levers": ["l1"] }
+		if FarmSync.update(FarmSync.capture(host), guest) != "" or seen != [a]:
+			return "Whole update expected [%s], got %s" % [a, seen]
+		# Part update with no change emits nothing.
+		seen.clear()
+		var taken: Dictionary = FarmSync.snapshot(host)
+		var had: Dictionary = FarmSync.marks_of(taken)
+		var same_part: PackedByteArray = FarmSync.part(taken, had, had, [], host)
+		if FarmSync.update_part(same_part, guest) != "" or not seen.is_empty():
+			return "Unchanged part update emitted: %s" % [seen]
+		# Changing only area b via part update emits only b.
+		host.walk_areas[b] = { "levers": ["l2"] }
+		var next: Dictionary = FarmSync.snapshot(host)
+		var changed_part: PackedByteArray = FarmSync.part(next, FarmSync.marks_of(next), had, [], host)
+		if FarmSync.update_part(changed_part, guest) != "" or seen != [b]:
+			return "Part update expected [%s], got %s" % [b, seen]
+		return "")
 
 
 func test_a_plate_and_dishes_travel_with_the_sales() -> String:

@@ -530,3 +530,63 @@ func test_the_watch_fits_small_and_large_windows() -> String:
 				break
 		root.size = held
 		return said)
+
+
+func test_the_mouse_takes_the_games_own_setting() -> String:
+	var held_path: String = MinigameSettings.path
+	var temp_path: String = "user://test_moon_mouse_settings.cfg"
+	MinigameSettings.path = temp_path
+	var problem: String = await _on(Shuttle.OWN, func(hub: OwnMoonHub) -> String:
+		var mouse := hub.mouse
+		mouse.set_process(false)
+		var stage := MoonAnimal.Stage
+		_stand_by(hub, mouse.global_position, Vector3(1.6, 0.1, 1.2))
+		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
+		var std_s := MoonMouse.good_s()
+		MinigameSettings.set_mode(MinigameSettings.Mode.RELAXED)
+		var relaxed_s := MoonMouse.good_s()
+		MinigameSettings.set_mode(MinigameSettings.Mode.SHARP)
+		var sharp_s := MoonMouse.good_s()
+		if relaxed_s <= std_s * 1.4 or sharp_s >= std_s * 0.8:
+			return "The mouse window did not change with the setting: %.3f / %.3f / %.3f." % [sharp_s, std_s, relaxed_s]
+		# RELAXED: 0.45 seconds late still counts (beyond standard 0.35 seconds, inside relaxed 0.525 seconds).
+		MinigameSettings.set_mode(MinigameSettings.Mode.RELAXED)
+		GameState.animals_met = {}
+		var xp_before := GameState.skill_xp("taming", ME)
+		mouse.use()
+		_run(mouse, func() -> bool: return mouse.stage == stage.PLAY)
+		mouse._clock = mouse.air_s() + 0.45
+		mouse.press()
+		if not _run(mouse, func() -> bool: return mouse.stage == stage.SHOW) or not mouse.good or not GameState.met_today("moon_mouse", ME) \
+				or GameState.skill_xp("taming", ME) != xp_before + 14:
+			return "RELAXED did not accept a 0.45 s miss or keep its XP: %s." % mouse._reply
+		var shown := "You read %s s" % SP811.number(mouse.read_ms / 1000.0, 1)
+		if mouse.read_ms < int(mouse.plan.answer) + 450 or not mouse._reply.begins_with(shown):
+			return "The words must give the time the watch shows (%d): %s" % [mouse.read_ms, mouse._reply]
+		_run(mouse, func() -> bool: return mouse.stage == stage.IDLE)
+		# SHARP: 0.30 seconds late misses (inside standard 0.35 seconds, beyond sharp 0.2625 seconds).
+		MinigameSettings.set_mode(MinigameSettings.Mode.SHARP)
+		GameState.animals_met = {}
+		mouse.use()
+		_run(mouse, func() -> bool: return mouse.stage == stage.PLAY)
+		mouse._clock = mouse.air_s() + 0.30
+		mouse.press()
+		if not _run(mouse, func() -> bool: return mouse.stage == stage.SHOW) or mouse.good or GameState.met_today("moon_mouse", ME):
+			return "SHARP accepted a 0.30 s miss: %s." % mouse._reply
+		_run(mouse, func() -> bool: return mouse.stage == stage.IDLE)
+		# OFF: watch stops itself on landing without pressing.
+		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+		GameState.animals_met = {}
+		mouse.use()
+		_run(mouse, func() -> bool: return mouse.stage == stage.PLAY)
+		# Neither the key nor the watch stops it early, and there is no stop key to press.
+		mouse.use()
+		mouse.watch.stopped.emit()
+		if mouse.read_ms >= 0 or mouse.watch.button.visible:
+			return "OFF let the watch be stopped by hand."
+		if not _run(mouse, func() -> bool: return mouse.stage == stage.SHOW, 20.0) or not mouse.good or not GameState.met_today("moon_mouse", ME):
+			return "OFF did not stop the watch on landing: %s." % mouse._reply
+		return "")
+	MinigameSettings.path = held_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+	return problem
