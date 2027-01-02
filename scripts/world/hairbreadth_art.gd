@@ -26,7 +26,11 @@ const WAVE: float = 0.055
 static var _molds: Dictionary[String, Mold] = {}
 
 ## Set this before drawing something that stands still. The camera never turns, so faces that look away from it are left out.
-var still: bool = false
+var still: bool = false:
+	set(now):
+		still = now
+		shares = now
+		_watched = _back if now else Vector3.ZERO
 ## What a still drawing has stamped, by kind. Each row of `_laid_faces` holds the numbers of a face's three corners.
 var _laid_at: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 var _laid_normals: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
@@ -101,10 +105,10 @@ func _stamp(mold: Mold, at: Transform3D, tint: Color, kind: int = MATTE) -> void
 		var shown: Array = mold.shown(to.basis)
 		var points: PackedVector3Array = to * mold.at
 		var start := Transform3D(Basis.IDENTITY, Vector3.ONE * _laid_at[kind].size())
-		if _marks[kind].is_empty() or int(_marks[kind][-1].x) != _points[kind].size():
-			_marks[kind].append(Vector2(_points[kind].size(), _laid_faces[kind].size()))
+		if _marks[kind].is_empty() or int(_marks[kind][-1].x) != _corners[kind].size():
+			_marks[kind].append(Vector2(_corners[kind].size(), _laid_faces[kind].size()))
 		_laid_faces[kind].append_array(start * (shown[0] as PackedVector3Array))
-		# Nobody sees a face from its edge, but it still casts a shadow, so these go by their real corners, as in `_trim`.
+		# Nobody sees a face from its edge, but it still casts a shadow, so these go by their real corners.
 		for face: Vector3 in shown[1]:
 			if (points[int(face.z)] - points[int(face.x)]).cross(points[int(face.y)] - points[int(face.x)]).dot(_back) > 0.0:
 				_laid_faces[kind].append(start * face)
@@ -149,11 +153,10 @@ static func kept(key: String, draw: Callable, stands: bool) -> ArrayMesh:
 	return RoundKit._made[named]
 
 
-## In a still drawing the stamps know their shared corners, so only the other shapes have theirs looked for.
+## In a still drawing everything knows its shared corners already, so none have to be looked for.
 func mesh() -> ArrayMesh:
 	if not still:
 		return super()
-	_trim()
 	var out := ArrayMesh.new()
 	for kind: int in KINDS:
 		var arrays: Array = []
@@ -161,20 +164,14 @@ func mesh() -> ArrayMesh:
 		arrays[Mesh.ARRAY_VERTEX] = _points[kind]
 		arrays[Mesh.ARRAY_NORMAL] = _normals[kind]
 		arrays[Mesh.ARRAY_COLOR] = _colors[kind]
-		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array()
-		if not _points[kind].is_empty():
-			var tool := SurfaceTool.new()
-			tool.create_from_arrays(arrays)
-			tool.index()
-			arrays = tool.commit_to_arrays()
-		elif _laid_faces[kind].is_empty():
+		if _corners[kind].is_empty() and _laid_faces[kind].is_empty():
 			continue
-		var faces: PackedVector3Array = Transform3D(Basis.IDENTITY, Vector3.ONE * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) * _laid_faces[kind]
+		var faces: PackedVector3Array = Transform3D(Basis.IDENTITY, Vector3.ONE * _points[kind].size()) * _laid_faces[kind]
 		arrays[Mesh.ARRAY_VERTEX] += _laid_at[kind]
 		arrays[Mesh.ARRAY_NORMAL] += _laid_normals[kind]
 		arrays[Mesh.ARRAY_COLOR] += _laid_colors[kind]
 		# Corner numbers come as vectors because Godot can move a whole row of those at once.
-		arrays[Mesh.ARRAY_INDEX] = _in_order(kind, arrays[Mesh.ARRAY_INDEX], PackedInt32Array(Array(faces.to_byte_array().to_float32_array())))
+		arrays[Mesh.ARRAY_INDEX] = _in_order(kind, _corners[kind], type_convert(faces.to_byte_array().to_float32_array(), TYPE_PACKED_INT32_ARRAY))
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		out.surface_set_material(out.get_surface_count() - 1, _material(kind))
 	return out
@@ -196,37 +193,6 @@ func _in_order(kind: int, others: PackedInt32Array, stamps: PackedInt32Array) ->
 ## The way from anything to the camera, which looks at every walk area from the same side.
 static func to_camera() -> Vector3:
 	return Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0)).z
-
-
-## Leaves out every face that looks away from the camera.
-func _trim() -> void:
-	for kind: int in KINDS:
-		var points: PackedVector3Array = _points[kind]
-		var normals: PackedVector3Array = _normals[kind]
-		var colors: PackedColorArray = _colors[kind]
-		var marks: PackedVector2Array = _marks[kind]
-		var mark: int = 0
-		var kept: int = 0
-		for i: int in range(0, points.size(), 3):
-			if mark < marks.size() and int(marks[mark].x) == i:
-				marks[mark].x = kept
-				mark += 1
-			if (points[i + 2] - points[i]).cross(points[i + 1] - points[i]).dot(_back) <= 0.0:
-				continue
-			for n: int in 3:
-				points[kept] = points[i + n]
-				normals[kept] = normals[i + n]
-				colors[kept] = colors[i + n]
-				kept += 1
-		if mark < marks.size():
-			marks[mark].x = kept
-		_marks[kind] = marks
-		points.resize(kept)
-		normals.resize(kept)
-		colors.resize(kept)
-		_points[kind] = points
-		_normals[kind] = normals
-		_colors[kind] = colors
 
 
 ## Eight points round a rectangle with its corners cut by `cut`.

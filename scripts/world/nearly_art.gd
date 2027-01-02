@@ -30,6 +30,12 @@ static func _bits(n: int) -> float:
 
 ## A thick plate with a soft front edge that looks along +Z. `outline` goes round it once.
 func plate(outline: PackedVector2Array, deep: float, tint: Color, at: Vector3, turn: Vector3 = Vector3.ZERO, soft: float = 0.03, kind: int = MATTE) -> void:
+	if still:  # Doors, windows and flags come many times over, so each shape is worked out once.
+		_stamp(_mold("nearly_plate_%d" % hash([outline, deep, soft]), func(kit: RoundKit) -> void:
+			var one := NearlyArt.new()
+			one.plate(outline, deep, Color.WHITE, Vector3.ZERO, Vector3.ZERO, soft)
+			one.give_to(kit)), pose(at, turn), tint, kind)
+		return
 	var mid := Vector2.ZERO
 	for point: Vector2 in outline:
 		mid += point / outline.size()
@@ -120,6 +126,8 @@ func roof(at: Vector3, line: Array[Vector2], tint: Color, other: Color, lean: Ve
 			if face.dot(out + Vector3.UP * 0.6) < 0.0:
 				face = -face
 				side = -side
+			if still and face.dot(_back) < -0.2:
+				continue  # The camera never sees the far side, and the roof underneath casts the same shadow.
 			var tilt := Basis(side, up, face).orthonormalized() * Basis.from_euler(Vector3(-0.1, 0, (_bits(piece) - 0.5) * 0.12))
 			var spot: Vector3 = at + out * mid.x + Vector3.UP * mid.y + Vector3(lean.x, 0, lean.y) * pow((i + 0.75) / (line.size() - 1), 2)
 			var ink: Color = shade(tint.lerp(other, _bits(piece * 7) * 0.55), j, i, 0.12)
@@ -180,6 +188,8 @@ func cottage(at: Vector3, wide: float, high: float, plaster: Color, trim: Color,
 		var way: float = TAU * i / 18.0
 		if door and Vector2(cos(way), sin(way)).dot(Vector2(sin(deg_to_rad(turn)), cos(deg_to_rad(turn)))) > 0.94:
 			continue  # None in the doorway.
+		if still and Vector3(cos(way), 0, sin(way)).dot(_back) < -0.4:
+			continue  # The house hides these.
 		lump(at + Vector3(cos(way) * wide * 1.05, 0.14, sin(way) * wide * 1.05), Vector3(0.62, 0.42, 0.5), shade(Color("#b98a78"), i, seed_of, 0.25))
 	var line: Array[Vector2] = []
 	var tints: Array[Color] = []
@@ -251,7 +261,8 @@ func cobbles(area: WalkArea, covered: Callable) -> void:
 			for i: int in 9:
 				var n: int = i + x * 9 + y * 211
 				var off := Vector3((i % 3 - 1) * 0.667 + (0.14 if i / 3 % 2 else -0.1) + (_bits(n) - 0.5) * 0.14, -0.06, (i / 3 - 1) * 0.667 + (_bits(n + 5) - 0.5) * 0.12)
-				var size: float = 0.6 + _bits(n + 2) * 0.13
+				# A few sizes and turns, because stones that lie the same way share the work.
+				var size: float = 0.61 + floorf(_bits(n + 2) * 4.0) * 0.037
 				var near: float = Vector2(at.x + off.x + 2.0, at.z + off.z - 3.0).length()
 				var tint: Color = Color("#d8ab86").lerp(Color("#c58c77"), _bits(n + 8))
 				if near < 3.9 and near > 3.1:
@@ -259,7 +270,7 @@ func cobbles(area: WalkArea, covered: Callable) -> void:
 				elif _bits(n + 11) > 0.9:
 					tint = SKY.lerp(Color("#c58c77"), 0.45)
 				_stamp(_mold("nearly_cobble", func(kit: RoundKit) -> void:
-					kit.lathe([Vector2(0.5, -0.06), Vector2(0.41, 0.065), Vector2(0.0, 0.09)] as Array[Vector2], [Color.WHITE], Vector3.ZERO, Vector3.ZERO, 7)), pose(at + off, Vector3(0, _bits(n + 3) * 360, 0)) * Transform3D(Basis.from_scale(Vector3(size * 1.07, 1, size)), Vector3.ZERO), tint)
+					kit.lathe([Vector2(0.5, -0.06), Vector2(0.41, 0.065), Vector2(0.0, 0.09)] as Array[Vector2], [Color.WHITE], Vector3.ZERO, Vector3.ZERO, 7)), pose(at + off, Vector3(0, floorf(_bits(n + 3) * 12.0) * 30.0, 0)) * Transform3D(Basis.from_scale(Vector3(size * 1.07, 1, size)), Vector3.ZERO), tint)
 
 
 func grass(at: Vector3, size: Vector2, seed_of: int, full: float = 1.6) -> void:
