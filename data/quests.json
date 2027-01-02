@@ -1322,7 +1322,7 @@
       "steps": [
         { "id": "calibrate", "text": "Calibrate the hygrometer at the bench in the dome.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true },
-        { "id": "catch", "text": "MASA will call when a Cobalt Sentinel is out. Go to the tunnels on foot, lamp off.",
+        { "id": "catch", "text": "When MASA calls about a Cobalt Sentinel, go to the tunnels. Walk, lamp off, give it room.",
           "check": "caught_species", "species": "cobalt_sentinel" }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_sticky_catch_done" }

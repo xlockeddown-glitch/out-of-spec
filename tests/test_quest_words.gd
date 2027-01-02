@@ -254,7 +254,7 @@ func test_the_daily_calibration_says_its_first_and_last_day() -> String:
 func test_a_short_step_keeps_the_rule_that_fails_it() -> String:
 	var raw: Dictionary = _raw(FILE)
 	for row: Array in [
-			["masa_sticky_catch", "Set the cup to the hygrometer", ["Walk", "lamp off", "room"]],  # Running scares her off for the day.
+			["masa_sticky_catch", "about a Cobalt Sentinel", ["Walk", "lamp off", "room"]],  # Running scares her off for the day.
 			["stand_in_a_line", "East Stone", ["Drive", "meter or friend", "the same pass there and at camp", "Hester"]]]:  # Only a pair counts.
 		var steps: Array = (_at(raw, "quests/%s/steps" % row[0]) as Array).filter(func(step: Dictionary) -> bool: return row[1] in step["text"])
 		if steps.size() != 1:

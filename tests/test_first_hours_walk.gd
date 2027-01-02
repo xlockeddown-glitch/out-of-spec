@@ -53,6 +53,10 @@ func test_a_masa_job_done_on_arrival_says_so_once() -> String:
 		for counter: String in ["till", "plant_crop", "read_probe"]:
 			pace._count(farm, counter)
 		pace._calibrated(farm, "hygrometer")
+		farm.update_quests(NOBODY, false)
+		pace._morning(farm)
+		pace._calibrated(farm, "soil_probe")
+		farm.update_quests(NOBODY, false)
 		pace._to_day(farm, 4)
 		for id: String in ["masa_public_lease", "masa_as_found"]:
 			var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
