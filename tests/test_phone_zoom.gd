@@ -148,6 +148,7 @@ func test_the_first_days_sheet_can_be_moved() -> String:
 		QuickStart.path = "user://phone_zoom_sheet.cfg"
 		var sheet := QuickStart.new()
 		tree.root.add_child(sheet)
+		sheet._show_all()
 		for i: int in 4:
 			await tree.process_frame
 		var said: String = ""

@@ -49,6 +49,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var background := ColorRect.new()
 	background.color = NotebookPaper.CLOTH_DARK.darkened(0.3)
+	background.self_modulate.a = 0.35  # the title's picture stays in sight [PLACEHOLDER]
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 	var center := CenterContainer.new()

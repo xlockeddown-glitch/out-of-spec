@@ -844,13 +844,12 @@ func test_no_fuel_prompt_until_the_tractor_starts() -> String:
 			var want: bool = job >= GameState.TRACTOR_JOB_DONE
 			var now: int = Time.get_ticks_msec()
 			farm._update_verb_prompt(now)
-			var folded: String = farm._dip_prompt.text
 			farm._update_verb_prompt(now + 1600)
-			if shown != ([false, want] as Array[bool]) or (want and not farm._dip_prompt.text.contains(Controls.prompt(&"fuel_can"))):
+			var said: String = farm._dip_prompt.text
+			if shown != ([false, want] as Array[bool]):
 				return "At step %d the can and tank prompts are %s." % [job, shown]
-			var others: int = farm._dip_prompt.text.count("\n")
-			if want and (others < 1 or not folded.contains("+%d more" % others) or not farm._dip_prompt.text.contains(Controls.prompt(&"dip_fuel_tank")) or farm._dip_prompt.text.contains(" more")):
-				return "The list should fold to a count and unfold to every key: '%s' then '%s'." % [folded, farm._dip_prompt.text]
+			if want and (not said.contains("more [%s]" % Controls.prompt(&"open_actions")) or said.contains("\n") or not said.contains(Controls.prompt(&"dip_fuel_tank"))):
+				return "One prompt and the way to the others, also after standing still: '%s'." % said
 		return "")
 
 
