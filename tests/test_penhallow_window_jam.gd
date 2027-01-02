@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Run := preload("res://tests/helpers/upshaw_run.gd")
-const Q := PenhallowWindowJam
+const Q := preload("res://scripts/quest/penhallow_window_jam_quest.gd")
 const Watch := preload("res://scripts/ui/penhallow_window_jam_section.gd")
 var run := Run.new(Q.new(), Run.Offers._before_window_jam, [
 	[&"side_step", "talk", "cold"], [&"side_read", 2, "cold"], [&"side_read", 0, "cold"],

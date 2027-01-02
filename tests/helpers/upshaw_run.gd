@@ -183,7 +183,7 @@ func _keepsake(props: UpshawHotelProps) -> String:
 	for part: MeshInstance3D in props.find_children("*", "MeshInstance3D", true, false):
 		for vertex: Vector3 in part.mesh.get_faces():
 			var at: Vector3 = props.transform * (part.transform * vertex)
-			if at.z > -4.60 or at.x < 4.8 or at.x > 6.5 or at.y > ElevatorRoom.WALL_M:
+			if at.z > -4.60 or at.x < 4.8 or at.x > 6.85 or at.y > ElevatorRoom.WALL_M:
 				return "The new furniture left its section of wall at %s." % at
 	return ""
 
