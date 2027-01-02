@@ -4,10 +4,9 @@ extends CanvasLayer
 ## The host judges it and sends back the whole slip, including any change to the shelf.
 
 const GROUP: StringName = &"curio_bench_screen"
-const PAPER := Color("#fff1d3")
-const INK := ScopeTheme.CARD_INK
-const GREEN := Color("#126056")
-const RUST := Color("#943e2b")
+const INK := PaperTheme.INK
+const GREEN := PaperTheme.GOOD
+const RUST := PaperTheme.RUST_INK
 const STICK_PUSH := 0.6
 const STICK_REST := 0.3
 
@@ -71,7 +70,7 @@ func _ready() -> void:
 	shade.color = Color(0.05, 0.05, 0.1, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
 	_panel.theme_type_variation = ScopeTheme.SHELL
 	shade.add_child(_panel)
@@ -84,18 +83,21 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override(&"separation", 24)
 	band.add_child(header)
-	var title := _heading(header, line("title"), ScopeTheme.ENAMEL_TOP, 50)
+	var title := _heading(header, line("title"), PaperTheme.TITLE_INK, 46)
 	title.theme_type_variation = ScopeTheme.TITLE
+	PaperTheme.dress_title(title, &"lens", PaperTheme.LILAC)
+	title.size_flags_horizontal = Control.SIZE_FILL  # The news has the rest of the row.
 	var news := VBoxContainer.new()
 	news.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(news)
-	_boasts = _heading(news, "", ScopeTheme.INK)
-	_featured = _heading(news, "", ScopeTheme.INK, 22)
+	_boasts = _heading(news, "", INK)
+	_featured = _heading(news, "", PaperTheme.MUTED, 24)
 	_featured.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boasts.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boasts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_close = _button(header, "close", line("close"), close)
 	_close.custom_minimum_size.x = 132
+	PaperTheme.tint(_close, PaperTheme.PEACH)
 
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -107,17 +109,17 @@ func _ready() -> void:
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override(&"separation", 10)
 	_tray.add_child(side)
-	_heading(side, line("waiting"), ScopeTheme.TEAL)
+	_heading(side, line("waiting"), PaperTheme.TITLE_INK)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.follow_focus = true
 	side.add_child(_scroll)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override(&"separation", 12)
-	_scroll.add_child(_list)
+	FieldPanel.ring_room(_scroll).add_child(_list)
 	var page := PanelContainer.new()
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 3, 10, 20))
+	page.add_theme_stylebox_override(&"panel", PaperTheme.card_box(NotebookPaper.PAPER.lightened(0.6)))
 	body.add_child(page)
 	# Give wrapping lines their width before they can ask the shell for more height.
 	var space := Control.new()
@@ -190,7 +192,7 @@ func _totals() -> void:
 
 func _heading(parent: Control, words: String, color: Color = GREEN, pixels: int = 32) -> Label:
 	var label := ScopeTheme.label(words, color, pixels)
-	label.add_theme_font_override(&"font", ScopeTheme.display_font())
+	label.add_theme_font_override(&"font", NotebookUI.hand_font())
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	parent.add_child(label)
@@ -252,7 +254,7 @@ func _refresh() -> void:
 			if (row.holder == GameState.local_player_id) == mine and not row.id in _gone:
 				_add_box(row, mine)
 	if _boxes.is_empty() and _receipt:
-		_text(_list, line("quest_empty") if _from_quest else line("empty"), ScopeTheme.INK)
+		_text(_list, line("quest_empty") if _from_quest else line("empty"))
 	_scroll.set_deferred(&"scroll_vertical", scroll)
 	if not _receipt and not _boxes.has(_curio):
 		if not _idle or not _boxes.is_empty():
@@ -291,8 +293,8 @@ func _add_tray_box(id: String, words: String, color: Color) -> void:
 	box.toggle_mode = true
 	box.button_pressed = id == _curio
 	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
-		var face := Color("#c5f1e8") if state in [&"pressed", &"hover_pressed"] else PAPER
-		var style := ScopeTheme.box(face.lightened(0.2) if state == &"hover" else face, color, 3, 8, 12)
+		var face: Color = PaperTheme.MINT if state in [&"pressed", &"hover_pressed"] else NotebookPaper.PAPER
+		var style := ScopeTheme.box(face.lerp(NotebookUI.HIGHLIGHTER, 0.45) if state == &"hover" else face, color, 3, 12, 12)
 		style.border_width_left = 14
 		style.content_margin_left = 24
 		box.add_theme_stylebox_override(state, style)
@@ -415,7 +417,7 @@ func _choose(test_id: String) -> void:
 
 func _answer_panel() -> void:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.GLASS_DEEP, 4, 10, 10))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(PaperTheme.LILAC))
 	_work.add_child(panel)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override(&"separation", 6)
@@ -425,18 +427,23 @@ func _answer_panel() -> void:
 	stack.add_child(row)
 	_wheels = CurioWheels.new(_shown)
 	row.add_child(_wheels)
+	# The point between the wheels is white for the dark pages that share them.
+	for point: Node in _wheels.get_children():
+		if point is Label:
+			(point as Label).add_theme_color_override(&"font_color", PaperTheme.TITLE_INK)
 	_actions.append_array(_wheels.keys)
-	_heading(row, _shown.unit, ScopeTheme.TEAL)
-	var help := _text(row, line("wheels"), ScopeTheme.INK)
+	_heading(row, _shown.unit, PaperTheme.TEAL_INK)
+	var help := _text(row, line("wheels"))
 	help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var bottom := HBoxContainer.new()
 	stack.add_child(bottom)
-	var cost := _text(bottom, line("cost") % SP811.number(CurioCase.wrong_minutes() / 60, 0), ScopeTheme.AMBER)
+	var cost := _text(bottom, line("cost") % SP811.number(CurioCase.wrong_minutes() / 60, 0), PaperTheme.WARN)
 	cost.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cost.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var prove := _button(bottom, "prove", line("prove"), _prove)
 	prove.custom_minimum_size.x = 246
+	FieldPanel.set_primary(prove)
 	_actions.append(prove)
 
 
