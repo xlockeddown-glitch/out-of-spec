@@ -103,7 +103,8 @@ func test_the_bench_opens_on_the_instrument_the_quest_asks_for() -> String:
 func test_the_arrow_goes_to_the_plot_until_there_is_a_crate_to_sell() -> String:
 	return await Now.new()._farm_phone(func(_keys: RefCounted, _hud: FieldPhoneHUD) -> String:
 		GameState.quest_state = {"thirsty_probe": {"accepted": 2, "done": -1, "steps_done": ["kit", "cal"]}}
-		GameState.harvest_bin.clear()
+		# A gift in the bin has no crop name, and it is not a crate for Lin.
+		GameState.harvest_bin.assign([{"gift_id": "egg"}])
 		var first: String = QuestGuide._place_for_quest(GameState, HOST, "thirsty_probe")
 		GameState.harvest_bin.append({"crop_id": "dust_turnip", "in_spec": true})
 		var then: String = QuestGuide._place_for_quest(GameState, HOST, "thirsty_probe")

@@ -146,7 +146,7 @@ static func still_to_grow(farm: Node, step: Dictionary) -> bool:
 
 
 static func _has_crate(farm: Node, crop_id: String) -> bool:
-	return farm.harvest_bin.any(func(crop: Dictionary) -> bool: return crop.crop_id == crop_id and farm.lin_counts_in_spec(crop))
+	return farm.harvest_bin.any(func(crop: Dictionary) -> bool: return crop.get("crop_id") == crop_id and farm.lin_counts_in_spec(crop))
 
 
 ## Whether the crop is on its way: some is planted, none is ripe and none waits to be sold.
