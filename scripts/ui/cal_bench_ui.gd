@@ -1787,7 +1787,7 @@ func _on_calibrate_pressed() -> void:
 			_summary.text += " Work done with it is recalled. See the phone."
 	_finished_summary = _summary.text
 	_finished_text = _result_label.text
-	_finished_color = DriftingSensor.band_color(band)
+	_finished_color = border_color
 	_finished_budget = _recorded_budget(record)
 	_show_finished()
 
