@@ -18631,9 +18631,13 @@ func enclosure_text(species_id: String) -> String:
 ## on the phone (the whole percent, why it waits, its bed), a thread of its web, or a spool ready to take.
 func _tick_enclosures(delta_days: float) -> void:
 	var webbed: bool = false
+	var paused: int = 0
 	for id: String in enclosures:
 		var tank: Dictionary = enclosures[id]
-		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or enclosure_pause_reason(id) != "" or Pairing.is_busy(self, id):
+		if StringName(id) in NO_DOME_TANK or tank["molt_stage"] == MoltStage.MOLTED or Pairing.is_busy(self, id):
+			continue
+		if enclosure_pause_reason(id) != "":
+			paused += 1
 			continue
 		tank["molt_progress"] = minf(1.0, tank["molt_progress"] + delta_days * SpiderCare.pace(self, id) / tank_molt_days(id))
 		tank["molt_stage"] = int(_molt_stage_at(tank["molt_progress"]))
@@ -18645,8 +18649,12 @@ func _tick_enclosures(delta_days: float) -> void:
 	if shows == _tanks_told:
 		return
 	_tanks_told = shows
-	if webbed:
-		enclosures_changed.emit()
+	# When webbing stops, the empty list above keeps the next tick quiet.
+	if not webbed:
+		if paused == 0 or paused != enclosures.size():
+			return
+		post_phone("The spiders in all your extra tanks have stopped spinning silk.")
+	enclosures_changed.emit()
 
 
 ## collect_spool() for a caught tarantula's tank, also in what `by_robot` and `damaged` do.
