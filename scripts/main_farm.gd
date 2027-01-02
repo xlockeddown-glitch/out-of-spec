@@ -3,6 +3,7 @@ extends Node
 ## Holds no gameplay rules of its own. Dispatches and audits come from
 ## GameState's phone log, so they survive scene swaps.
 
+const TrackGates := preload("res://scripts/world/track_gates.gd")
 const LookAround: GDScript = preload("res://scripts/world/look_around.gd")
 const CuteProps := preload("res://scripts/world/cute_props.gd")
 
@@ -571,12 +572,16 @@ func _ready() -> void:
 	var street := StreetKit.new()
 	street.rover_spots = _rover_spots
 	$WorldView/WorldViewport/World.add_child(street)
+	var gates := TrackGates.new()
+	gates.street = street
+	$WorldView/WorldViewport/World.add_child(gates)
 	if _castles != null:
 		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
 			var stones := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
 			if stones != null:
 				_castles.moved.connect(stones._queue_refresh)
 		_castles.moved.connect(street._refresh)
+		_castles.moved.connect(gates._queue_refresh)
 	_meetings = MeetingsView.new()
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)
