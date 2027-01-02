@@ -9,13 +9,10 @@ signal clicked
 
 const HINT: String = "Pairing tank"
 const VERB: String = "Raise a clutch"
-const TANK_MODEL: String = "res://assets/voxels/terrarium.glb"
 const STAND_SIZE := Vector3(1.7, 0.75, 0.8)
-const TANK_SCALE: float = 0.075
-## How far the dome's own tank model is stretched, so that she has room for three leg spans the way
-## she lives (TankRoom): longer for one on or in the ground, taller for one that lives in trees.
-const LONG := Vector3(1.2, 1.0, 1.0)
-const TALL := Vector3(1.0, 1.35, 1.0)
+## A voxel of the long home and of the tall one, in metres: both fit the stand.
+const TANK_SCALE: float = 0.069
+const TANK_SCALE_TALL: float = 0.057
 ## Where the Standard-Bearer's plinth stands, beside the stand.
 const BEARER_AT := Vector3(1.3, 0.0, 0.1)
 const BEARER_BAND := Color(0.96, 0.93, 0.82)
@@ -29,7 +26,7 @@ const LOOK_S: float = 0.5
 
 var click: Clickable
 var _tank := ModelSlot.new()
-var _cork: Node3D
+var _led := MeshInstance3D.new()
 var _pair := Node3D.new()
 var _sac := MeshInstance3D.new()
 var _tray := Node3D.new()
@@ -52,11 +49,8 @@ func _ready() -> void:
 	add_child(stand)
 	DomePropArt.hang(stand, "pairing_cabinet", [stand], 0.0, Vector3.DOWN * STAND_SIZE.y / 2.0)
 	_tank.name = "TankModel"
-	_tank.model_path = TANK_MODEL
 	_tank.model_scale = TANK_SCALE
-	_tank.emit_energy_overrides = { "emit_heat_lamp": 0.5 }
 	_tank.position = Vector3(-0.2, STAND_SIZE.y, 0.0)
-	_tank.scale = LONG
 	add_child(_tank)
 	_pair.name = "Pair"
 	add_child(_pair)
@@ -73,17 +67,15 @@ func _ready() -> void:
 	_tray.name = "SlingTray"
 	_tray.position = Vector3(0.68, STAND_SIZE.y, 0.12)
 	add_child(_tray)
-	var led := MeshInstance3D.new()
-	led.name = "StatusLED"
+	_led.name = "StatusLED"
 	var bulb := SphereMesh.new()
 	bulb.radius = 0.035
 	bulb.height = 0.07
-	led.mesh = bulb
+	_led.mesh = bulb
 	_led_mat.emission_enabled = true
 	_led_mat.emission_energy_multiplier = ModelSlot.EMIT_ENERGY
-	led.material_override = _led_mat
-	led.position = Vector3(0.48, STAND_SIZE.y + 0.05, 0.36)
-	add_child(led)
+	_led.material_override = _led_mat
+	add_child(_led)
 	var lamp := OmniLight3D.new()
 	lamp.name = "HeatLamp"
 	lamp.light_color = Terrarium.LAMP_WARM
@@ -156,7 +148,7 @@ func refresh() -> void:
 		old.queue_free()
 	var mother: String = "" if (state["parents"] as Array).is_empty() else str(state["parents"][0])
 	var climbs: bool = TankRoom.habit_of(mother) == TankRoom.Habit.TREE
-	_furnish(climbs)
+	_furnish(mother, climbs)
 	if mother != "":
 		for i: int in 2 if courting else 1:
 			var one: Node3D = spider(mother, PlushLooks.Form.MALE if i == 1 else PlushLooks.Form.ADULT)
@@ -170,10 +162,12 @@ func refresh() -> void:
 				one.rotation.x = PI / 2.0
 				one.position = TankRoom.home(_tank, mother) - _pair.position + Vector3(0.0, 0.0, -feet)
 				continue
-			# Clear of the rocks on the left. Side by side and turned toward each other while they
+			# Clear of the hide on the left. Side by side and turned toward each other while they
 			# court (he waits at the foot of a climber's cork); then she has it to herself.
 			one.rotation.y = PI + ((-0.5 if i == 0 else 0.5) if courting else -0.3)
 			one.position = Vector3((-0.06 if i == 0 else 0.32) if courting else 0.06, -feet, 0.0)
+			if climbs and i == 1:
+				one.position += Vector3(-0.055, 0.0, 0.035)  # her home is narrower, and the bark is right behind him
 	for i: int in babies.size():
 		var baby: Node3D = spider(babies[i], PlushLooks.Form.YOUNG)
 		@warning_ignore("integer_division")
@@ -257,19 +251,14 @@ func _show_bearer() -> void:
 		_bearer.add_child(plate)
 
 
-## A long tank for one that lives on the ground or in it, a tall one with cork for a climber.
-func _furnish(tall: bool) -> void:
-	_tank.scale = TALL if tall else LONG
+## A long tank for one that lives on the ground or in it, a tall one with bark for a climber.
+func _furnish(mother: String, tall: bool) -> void:
+	_tank.model_scale = TANK_SCALE_TALL if tall else TANK_SCALE
+	TankRoom.furnish(_tank, mother if mother != "" else String(GameState.dome_species_id), false)
+	_led.position = TankRoom.light_at(_tank)
 	_pair.position = _tank.position + Vector3(0.0, TankRoom.floor_y(_tank), 0.04)
-	_sac.position = _pair.position + Vector3(0.2, 0.05, 0.17)
-	if _cork != null:
-		_cork.free()
-		_cork = null
-	if tall:
-		_cork = TankRoom.cork(_tank)
-		add_child(_cork)
-		# Up beside her: a climber doesn't keep her sac on the floor.
-		_sac.position = _cork.position + Vector3(0.05, 0.19, 0.06)
+	# Up beside her for a climber, who doesn't keep her sac on the floor.
+	_sac.position = TankRoom.on_the_floor(_tank) + Vector3(-0.03, 0.19, 0.0) if tall else _pair.position + Vector3(0.2, 0.05, 0.17)
 
 
 ## How far under its own spot a spider's feet are: some of the models have their middle there.

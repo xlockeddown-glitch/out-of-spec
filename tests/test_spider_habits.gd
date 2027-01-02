@@ -115,8 +115,8 @@ func test_she_is_somewhere_else_at_dusk_than_at_noon() -> String:
 			if stays != (on < 0.01) or (not stays and on < 0.3):
 				return "%s: %.2f leg spans from dusk to midnight." % [id, on]
 			var up: Array = seen[id].map(func(at: Vector3) -> float: return at.y)
-			if TankRoom.habit_of(id) == TankRoom.Habit.TREE and not (up[0] < up[1] and up[1] < up[2]):
-				return "%s should sit higher as the night goes on: %s." % [id, up]
+			if TankRoom.habit_of(id) == TankRoom.Habit.TREE and not (up[0] > up[1] and up[1] > up[2]):
+				return "%s should come down from her tube as the night goes on: %s." % [id, up]
 		return "")
 
 
@@ -163,7 +163,7 @@ func test_no_leg_goes_through_the_glass_at_any_hour() -> String:
 			var retreat: Node3D = tanks[id].get_node_or_null("Retreat")
 			if retreat != null:
 				measure.call("her retreat", retreat)
-			if (retreat != null) == (TankRoom.habit_of(id) == TankRoom.Habit.GROUND):
+			if (retreat != null) != (TankRoom.habit_of(id) == TankRoom.Habit.TREE):
 				bad.append("%s has the wrong kind of hide" % id)
 			for part: SpiderHabits.Part in [SpiderHabits.Part.DAY, SpiderHabits.Part.DUSK, SpiderHabits.Part.NIGHT, SpiderHabits.Part.DAY]:
 				_at(HOURS[part])
@@ -184,35 +184,25 @@ func test_no_leg_goes_through_the_glass_at_any_hour() -> String:
 		return "" if bad.is_empty() else "Outside the glass: " + ", ".join(bad.slice(0, 12)))
 
 
-## An owner must never think that she is gone: by day her front legs stand out before the burrow's mouth.
-func test_a_burrower_shows_her_leg_tips_by_day_and_sits_half_out_by_night() -> String:
+func test_a_burrower_is_in_her_bedroom_by_day_and_half_out_by_night() -> String:
 	return _dome(func(dome: Node) -> String:
 		var tanks: Dictionary[String, Node3D] = _tanks(dome)
 		for part: SpiderHabits.Part in [SpiderHabits.Part.DAY, SpiderHabits.Part.NIGHT]:
 			_at(HOURS[part])
 			_frames(dome, 30, 1.0)
 			for id: String in BURROWERS:
-				var retreat: Node3D = tanks[id].get_node("Retreat")
+				var glass: ModelSlot = tanks[id].get_node("TankModel")
 				var span: float = _habits(tanks[id])._span
-				var mouth: float = (retreat.transform * (retreat.get_node("Roof") as MeshInstance3D).get_aabb()).end.z
-				var front: float = -INF
-				var behind: float = INF
-				var to_tank: Transform3D = tanks[id].global_transform.affine_inverse()
-				for mesh: Node in _her(tanks[id]).find_children("*", "MeshInstance3D", true, false):
-					if (mesh as MeshInstance3D).is_visible_in_tree() and (mesh as MeshInstance3D).mesh != null:
-						for corner: Vector3 in (mesh as MeshInstance3D).mesh.get_faces():
-							var z: float = (to_tank * (mesh as MeshInstance3D).global_transform * corner).z
-							front = maxf(front, z)
-							behind = minf(behind, z)
-				if absf(_her(tanks[id]).position.x + _habits(tanks[id])._feet.get_center().x - retreat.position.x) > 0.001 \
-						or absf((tanks[id] as Terrarium)._model.global_basis.orthonormalized().z.dot(tanks[id].global_basis.orthonormalized().z)) < 0.999:
-					return "%s stands askew in her burrow." % id
-				var shows: float = (front - mouth) / span
-				var middle: float = ((front + behind) / 2.0 - mouth) / span
-				if part == SpiderHabits.Part.DAY and (shows < 0.04 or shows > 0.25 or middle > -0.2):
-					return "%s by day: %.2f leg spans of leg out, her middle at %.2f." % [id, shows, middle]
-				if part == SpiderHabits.Part.NIGHT and (shows < 0.3 or absf(middle) > 0.15):
-					return "%s by night: %.2f leg spans of leg out, her middle at %.2f." % [id, shows, middle]
+				var her: AABB = _bounds(tanks[id], _her(tanks[id]))
+				var spot: Vector3 = TankRoom.spot(glass, TankRoom.BURROW_BED if part == SpiderHabits.Part.DAY else TankRoom.BURROW_MOUTH)
+				var surface: float = glass.position.y + TankRoom.floor_y(glass)
+				var off: Vector3 = her.get_center() - spot
+				if Vector2(off.x, off.z).length() > span * 0.12:
+					return "%s, %s: she is %s from her place." % [id, SpiderHabits.Part.keys()[part], off]
+				if part == SpiderHabits.Part.DAY and (her.end.y > surface or absf(her.position.y - spot.y) > span * 0.05):
+					return "%s by day: she stands from %.2f to %.2f m, the surface is at %.2f m." % [id, her.position.y, her.end.y, surface]
+				if part == SpiderHabits.Part.NIGHT and (her.position.y > surface - span * 0.05 or her.end.y < surface + span * 0.15):
+					return "%s by night: she stands from %.2f to %.2f m, the surface is at %.2f m." % [id, her.position.y, her.end.y, surface]
 		return "")
 
 
@@ -301,9 +291,8 @@ func test_a_molt_a_sulk_and_a_roach_come_first() -> String:
 		return "" if main._habits.shown == SpiderHabits.Part.DAY else "The others keep their hours.")
 
 
-## Whatever she is at, nothing of a burrower goes through the walls of her burrow, and her old skin lies
-## clear of them and of her.
-func test_a_burrower_and_her_old_skin_keep_clear_of_the_burrows_walls() -> String:
+## Her old skin lies on the surface, clear of her and of the hole, and she sulks and molts beside the hole.
+func test_a_burrower_and_her_old_skin_keep_clear_of_the_hole() -> String:
 	return _dome(func(dome: Node) -> String:
 		var tanks: Dictionary[String, Node3D] = _tanks(dome)
 		var burrowers: Array = tanks.keys().filter(func(id: String) -> bool:
@@ -312,44 +301,32 @@ func test_a_burrower_and_her_old_skin_keep_clear_of_the_burrows_walls() -> Strin
 			return "Burrowers: %s." % [burrowers]
 		for id: String in burrowers:
 			var tank: Terrarium = tanks[id]
-			var walls: Array[AABB] = _side_walls(tank)
-			# What she is at, days since her molt, the hour, whether the air is wrong, whether a roach is in.
-			for row: Array in [
-				["noon", 3.0, 12.0, false, false], ["night", 3.0, 0.0, false, false],
-				["before a molt", Molts.length(id) - 1.0, 12.0, false, false], ["molting", Molts.length(id) - 0.01, 12.0, false, false],
-				["skin day", 0.2, 12.0, false, false], ["skin day, later", 0.8, 12.0, false, false],
-				["sulk", 3.0, 12.0, true, false], ["sulk on a skin day", 0.8, 12.0, true, false], ["roach", 3.0, 12.0, false, true]]:
+			var hole: AABB = _hole(tank)
+			# What she is at, days since her molt, the hour, whether the air is wrong.
+			for row: Array in [["before a molt", Molts.length(id) - 1.0, 12.0, false], ["molting", Molts.length(id) - 0.01, 12.0, false],
+				["skin day", 0.2, 12.0, false], ["skin day, later", 0.8, 12.0, false], ["skin night", 0.5, 0.0, false],
+				["sulk", 3.0, 12.0, true], ["sulk on a skin day", 0.8, 12.0, true]]:
 				_at(row[2])
 				GameState.last_molts[id] = GameClock.elapsed_days - float(row[1])
 				GameState.get_sensor(GameState.HYGROMETER_ID).error = 9.0 if row[3] else 0.0
-				GameState.spider_care["eats"] = { id: GameClock.elapsed_days + 0.2 } if row[4] else {}
 				_frames(dome, 30, 1.0)
-				if str(row[0]).begins_with("skin day") != (tank.exuvia.visible and not row[3]):
-					return "%s, %s: is her old skin there?" % [id, row[0]]
-				if row[0] == "sulk" and not tank.is_sulking():
-					return "%s does not sulk." % id
-				for wall: AABB in walls:
-					if _reaches(tank, tank.tarantula, wall):
-						return "%s, %s: she goes through a wall of her burrow." % [id, row[0]]
-					if tank.exuvia.visible and _reaches(tank, tank.exuvia, wall):
-						return "%s, %s: her old skin goes through a wall of her burrow." % [id, row[0]]
+				if str(row[0]).begins_with("skin") and not tank.exuvia.visible:
+					return "%s, %s: where is her old skin?" % [id, row[0]]
+				# On a skin day she is still for a reason of her own, and doesn't sulk.
+				if row[0] == "sulk" and (not tank.is_sulking() or _reaches(tank, tank.tarantula, hole)):
+					return "%s: sulking %s, and she should be clear of the hole." % [id, tank.is_sulking()]
+				if tank.exuvia.visible and _reaches(tank, tank.exuvia, hole):
+					return "%s, %s: her old skin is over the hole." % [id, row[0]]
 				if tank.exuvia.visible and _reaches(tank, tank.tarantula, _bounds(tank, tank.exuvia)):
 					return "%s, %s: she stands in her old skin." % [id, row[0]]
 		return "")
 
 
-## The two side walls of a tank's burrow, each a box in the tank's own space.
-func _side_walls(tank: Node3D) -> Array[AABB]:
-	var walls: MeshInstance3D = tank.get_node("Retreat/Walls")
-	var to_tank: Transform3D = tank.global_transform.affine_inverse() * walls.global_transform
-	var out: Array[AABB] = []
-	for side: float in [-1.0, 1.0]:
-		var corners: Array = Array(walls.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]).filter(func(at: Vector3) -> bool: return at.x * side > 0.0)
-		var box := AABB(to_tank * (corners[0] as Vector3), Vector3.ZERO)
-		for corner: Vector3 in corners:
-			box = box.expand(to_tank * corner)
-		out.append(box)
-	return out
+## The air over the mouth of a tank's burrow and in it, in the tank's own space.
+func _hole(tank: Node3D) -> AABB:
+	var glass: ModelSlot = tank.get_node("TankModel")
+	var out := AABB(TankRoom.spot(glass, Vector3(-3.0, 3.0, -0.4)), Vector3.ZERO)
+	return out.expand(TankRoom.spot(glass, Vector3(0.2, 7.5, 3.4)))
 
 
 ## The corners of every triangle to be seen of `what`, in the tank's own space, three by three.
@@ -461,7 +438,7 @@ func test_with_reduced_effects_she_is_simply_there_and_the_light_does_not_blink(
 	return problem
 
 
-## The closer look takes the roof off her burrow by day and never the rest, day or night.
+## The closer look sees into her bedroom through the glass, and never takes her home away.
 func test_the_closer_look_sees_into_a_burrow() -> String:
 	return _dome(func(dome: Node) -> String:
 		var tanks: Dictionary[String, Node3D] = _tanks(dome)
@@ -471,32 +448,26 @@ func test_the_closer_look_sees_into_a_burrow() -> String:
 			_frames(dome, 30, 1.0)
 			for id: String in BURROWERS:
 				lens._look(dome._moody_tanks[tanks[id]])
-				var gone: Array[GeometryInstance3D] = lens.in_the_way()
-				if tanks[id].get_node("Retreat/Walls") in gone or (hour == 12.0 and not tanks[id].get_node("Retreat/Roof") in gone):
-					return "%s at %.0f h: taken away: %s." % [id, hour, gone]
+				for gone: GeometryInstance3D in lens.in_the_way():
+					if tanks[id].is_ancestor_of(gone) and String(gone.name) in ["substrate", "hide"]:
+						return "%s at %.0f h: her %s is taken away." % [id, hour, gone.name]
 				lens.leave()
 				lens.advance(10.0)
 		return "")
 
 
-## The burrow stands on the back half of the tank: the roach stays on the front half.
-func test_a_roach_does_not_walk_through_a_burrow() -> String:
+## The roach stays on the surface beside the hole.
+func test_a_roach_does_not_walk_over_a_burrow() -> String:
 	return _dome(func(dome: Node) -> String:
 		var tanks: Dictionary[String, Node3D] = _tanks(dome)
 		for id: String in BURROWERS:
 			var dish: SpiderDish = tanks[id].get_node("SpiderDish")
-			var roof: MeshInstance3D = tanks[id].get_node("Retreat/Roof")
-			# Down to the floor, where the walls under it stand.
-			var bark: AABB = roof.global_transform * roof.get_aabb()
-			bark = bark.expand(Vector3(bark.position.x, (roof.get_parent() as Node3D).global_position.y, bark.position.z))
 			for step: int in 21:
 				GameState.spider_care["eats"] = { id: GameClock.elapsed_days + SpiderDish.WALK_DAYS * maxf(step / 20.0, 0.001) }
 				dish._follow_meal()
 				dish._move_roach()
-				for part: Node in dish._roach.get_children():
-					var box: AABB = (part as MeshInstance3D).global_transform * (part as MeshInstance3D).get_aabb()
-					if bark.intersects(box):
-						return "%s: the roach walks through her burrow at %d/20." % [id, step]
+				if _reaches(tanks[id], dish._roach, _hole(tanks[id])):
+					return "%s: the roach walks over her burrow at %d/20." % [id, step]
 		return "")
 
 

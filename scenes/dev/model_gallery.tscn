@@ -65,7 +65,7 @@ model_scale = 0.1
 [node name="terrarium" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.5, 0, 0)
 script = ExtResource("1_slot")
-model_path = "res://assets/voxels/terrarium.glb"
+model_path = "res://assets/voxels/home_ground_jungle.glb"
 model_scale = 0.1
 
 [node name="drop_pod" type="Node3D" parent="."]

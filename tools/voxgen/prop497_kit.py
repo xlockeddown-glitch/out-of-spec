@@ -9,8 +9,8 @@ CREAM, WOOD, WOOD_LIT, WOOD_DARK = "#F1DFBB", "#BC7F4C", "#D79F66", "#84543A"
 TEAL, TEAL_DARK, CORAL, BRASS = "#3E9A92", "#2D6C6C", "#DB6A50", "#DDA63F"
 STEEL, SLATE, LEAF, LEAF_LIT = "#93A5A8", "#4C5E67", "#5E9C47", "#93C55A"
 CLAY, INK, SOIL, GLASS, LIT = "#C9714B", "#34343C", "#6A4632", "#BFE8E4", "#4BE6CF"
-ROUGH = {"satin": .55, "cloth": .9, "metal": .34, "gloss": .22, "glow": .4, "glass": .1, "water": .12}
-SEE = {"glass": .20, "water": .60}
+ROUGH = {"satin": .55, "cloth": .9, "metal": .34, "gloss": .22, "glow": .4, "glass": .1, "clear": .1, "water": .12}
+SEE = {"glass": .20, "clear": .09, "water": .60}
 
 
 def rgb(color):
@@ -176,14 +176,14 @@ class Prop(Person):
         room = max(1.6, np.ptp(every, 0).max() * 1.5)
         for b in self.bits:
             b[2] = b[2] / room
-        held = [b for b in self.bits if b[1] in ("glow", "glass", "water")]
-        self.bits = [b for b in self.bits if b[1] not in ("glow", "glass", "water")]
+        held = [b for b in self.bits if b[1] == "glow" or b[1] in SEE]
+        self.bits = [b for b in self.bits if b[1] != "glow" and b[1] not in SEE]
         super().bake(strength=.9)
         self.bits += held
         for b in self.bits:
             b[2] = b[2] * room
 
-    def write(self, most=8000, trim=(1, 1, 1)):
+    def write(self, most=8000, trim=(1, 1, 1), room=250):
         """`trim` takes a hair off a side whose knobs or leaves pass the old piece's size."""
         self.bake()
         for b in self.bits:
@@ -234,8 +234,8 @@ class Prop(Person):
         path = OUT / f"{self.name}.glb"
         path.write_bytes(struct.pack("<4sIIII", b"glTF", 2, 28 + len(text) + len(blob), len(text), 0x4E4F534A) + text
                          + struct.pack("<II", len(blob), 0x004E4942) + bytes(blob))
-        every = np.concatenate([b[2] for b in self.bits if b[0] == "body"])
+        every = np.concatenate([b[2] for b in self.bits if b[0] == "body"] or [b[2] for b in self.bits])
         low, high = every.min(0), every.max(0)
         print(f"{path.name}: {tris:,} triangles, {sum(len(m['primitives']) for m in doc['meshes'])} surfaces, {path.stat().st_size // 1024} KB, "
               f"x {low[0]:.3f}..{high[0]:.3f}, y {low[1]:.3f}..{high[1]:.3f}, z {low[2]:.3f}..{high[2]:.3f}")
-        assert tris <= most and path.stat().st_size < 250 * 1024
+        assert tris <= most and path.stat().st_size < room * 1024

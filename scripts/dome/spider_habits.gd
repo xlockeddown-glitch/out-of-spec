@@ -1,8 +1,8 @@
 class_name SpiderHabits
 extends RefCounted
 ## Where a tarantula is by day, at dusk and at night, as real ones live. By day she sits still: a ground
-## one beside her hide, a burrower in her burrow with only her leg tips out, a tree one in her silk tube
-## at the foot of the cork. At dusk she comes out, later in the night a ground one or a climber moves
+## one beside her hide, a burrower in the bedroom at the end of her tunnel, a tree one in her silk tube
+## high on the bark. At dusk she comes out, later in the night a ground one or a climber moves
 ## once more, and before sunrise she goes back in. In between she doesn't take a step.
 ## Sources, read 2026-12-22: Shillington and McEwen 2006, Journal of Arachnology 34:261 (a female of the
 ## Curlyhair's genus: at her burrow's mouth from soon after sunset, half out, "often motionless for more
@@ -12,7 +12,7 @@ extends RefCounted
 ##
 ## The place is worked out from the species, the day and the hour, so every screen shows the same, and it
 ## is never saved. It is a look and no rule: no care value asks for it. A molt, a sulk and a roach in with
-## her come first (Terrarium): then a burrower is at her door, where no wall is in her way, and the others
+## her come first (Terrarium): then a burrower is at her door, half out of it, and the others
 ## are where TankRoom.home() has them.
 
 enum Part { DAY, DUSK, NIGHT }
@@ -36,32 +36,33 @@ const TURNING: float = 0.25
 ## With the lens nearer than this she stays where she is until it is gone, m. The room's own is over 6 m away.
 const LENS_M: float = 3.5
 
-## The right end of what stands at the back left of each tank model, in its voxels from the middle.
-const HIDE_ENDS: Dictionary[String, float] = { "terrarium.glb": -1.0, "sentinel_crib.glb": -0.75 }
+## The right end of the hide at the back left, in the tank's voxels from the middle.
+const HIDE_END: float = -1.0
 ## From her middle to the glass or the hide beside her, in her leg spans: she stands with her legs askew.
 const BESIDE: float = 0.44
+## How far her middle stays from the back glass, in leg spans: her back feet reach half a span and a little more.
+const BACK_ROOM: float = 0.5
 const TURN_DAY: float = -14.0
 ## Where a ground one stands first when she comes out, in shares of the inside, as TankRoom.STANDS_AT.
 const DUSK_AT := Vector2(0.0, 0.06)
 const TURN_DUSK: float = 24.0
-## The burrow, in her leg spans: how much wider than she is, how much of her legs is out of its mouth by day, how far her
-## middle is before the mouth by night, how far she is off the back glass, its boards' thickness; and its
-## height against hers. [PLACEHOLDER]
-const ROUND_HER: float = 0.14
-const TIPS: float = 0.1
-const OUT: float = 0.06
-const OFF_GLASS: float = 0.05
-## How far the silk at her door reaches out of it, in her leg spans. [PLACEHOLDER]
-const DOORSTEP: float = 0.3
-const BOARD: float = 0.05
-const BURROW_TALL: float = 1.2
-const BARK := Color(0.45, 0.31, 0.21)
-const DARK := Color(0.05, 0.035, 0.03)
+## How far she is down in her burrow's mouth when she is out, in her leg spans: her body half out, her legs
+## on the rim. [PLACEHOLDER]
+const SUNK: float = 0.1
 ## How high on her cork a climber is, in shares of the headroom, and her silk tube. [PLACEHOLDER]
-const PERCHES: Dictionary[Part, float] = { Part.DAY: 0.17, Part.DUSK: 0.42, Part.NIGHT: 0.64 }
-const TUBE_TALL: float = 0.23
-const TUBE_WIDE := Vector2(0.4, 0.52)
-const TUBE := Color(0.93, 0.94, 0.96, 0.42)
+const PERCHES: Dictionary[Part, float] = { Part.DAY: 0.7, Part.DUSK: 0.46, Part.NIGHT: 0.3 }
+const TUBE_TALL: float = 0.37
+## The tube's outline from its mouth up: how far along it, and how wide there in her leg spans.
+const TUBE: Array[Vector2] = [Vector2(0.0, 0.5), Vector2(0.06, 0.46), Vector2(0.25, 0.45), Vector2(0.5, 0.48), Vector2(0.72, 0.45), Vector2(0.88, 0.33), Vector2(1.0, 0.1)]
+const TUBE_SIDES: int = 32
+const TUBE_FOLDS: int = 8
+const TUBE_COLOR := Color(0.97, 0.97, 0.95)
+## The web that holds it on both sides: how far along the tube each corner is, and how far out it reaches.
+const WEB: Array[Vector2] = [Vector2(0.28, 0.1), Vector2(0.45, 0.3), Vector2(0.6, 0.2), Vector2(0.74, 0.42), Vector2(0.86, 0.3), Vector2(0.98, 0.6)]
+## How much the web's edge hangs in between two corners, as a part of its reach.
+const WEB_SAG: float = 0.25
+## The web pulls up and out, in tube heights per span.
+const WEB_LIFT: float = 0.3
 
 ## What a look at one says while she is out of plain sight. [PLACEHOLDER]
 const LOOKS: Dictionary[TankRoom.Habit, String] = {
@@ -86,6 +87,8 @@ var _askew: float = 0.0
 var _from: Vector3
 var _from_turn: float = 0.0
 var _way: float = 1.0
+## Where her way bends between the two: a burrower's follows her tunnel.
+var _bends := PackedVector3Array()
 var _first: bool = true
 
 
@@ -129,10 +132,8 @@ static func place(tank: ModelSlot, species_id: String, span: float, feet: Rect2,
 			return foot + Vector3(size.x * TankRoom.CORK_X, size.y * PERCHES[part], 0.0)
 		TankRoom.Habit.BURROW:
 			# By night she sits half out of it, and stays.
-			var in_there: Vector3 = _beside_hide(tank, span, _half(span, feet) / span)
-			in_there.x -= feet.get_center().x
-			in_there.z = tank.position.z - size.z / 2.0 + span * OFF_GLASS - feet.position.y
-			return in_there if part == Part.DAY else in_there + Vector3(0.0, 0.0, _mouth(span, feet) + span * OUT - feet.get_center().y)
+			return _in_burrow(tank, feet, TankRoom.BURROW_BED) if part == Part.DAY \
+				else _in_burrow(tank, feet, TankRoom.BURROW_MOUTH) + Vector3.DOWN * span * SUNK
 	if part == Part.DAY:
 		return _beside_hide(tank, span, BESIDE)
 	if part == Part.DUSK and not species_id in CALM:
@@ -140,29 +141,22 @@ static func place(tank: ModelSlot, species_id: String, span: float, feet: Rect2,
 	return TankRoom.on_the_floor(tank)
 
 
-## How far a burrow's mouth is before her node by day.
-static func _mouth(span: float, feet: Rect2) -> float:
-	return feet.end.y - span * TIPS
+## Her node's place with the middle of her feet at this spot of her burrow.
+static func _in_burrow(tank: ModelSlot, feet: Rect2, voxels: Vector3) -> Vector3:
+	return TankRoom.spot(tank, voxels) - Vector3(feet.get_center().x, 0.0, feet.get_center().y)
 
 
-## Half a burrow's width, in metres.
-static func _half(span: float, feet: Rect2) -> float:
-	return (feet.size.x + span * ROUND_HER) / 2.0
-
-
-## Halfway between a burrow's right wall and the glass, on the floor in the middle of the tank's depth: a
+## On the surface between the burrow's mouth and the right glass, in the middle of the tank's depth: a
 ## burrower's sulk and her old skin have their room there.
-static func right_of_burrow(tank: ModelSlot, span: float, feet: Rect2) -> Vector3:
-	var wall: float = _beside_hide(tank, span, 0.0).x + _half(span, feet) * 2.0
-	var glass: float = tank.position.x + TankRoom.inside(tank).x / 2.0
-	return Vector3((wall + glass) / 2.0, tank.position.y + TankRoom.floor_y(tank), tank.position.z)
+static func right_of_burrow(tank: ModelSlot) -> Vector3:
+	return TankRoom.spot(tank, Vector3((TankRoom.BURROW_BESIDE + TankRoom.INSIDE.x / 2.0) / 2.0, TankRoom.BURROW_MOUTH.y, 0.0))
 
 
 ## Against the back glass, `off` leg spans right of the end of what stands at the back left.
 static func _beside_hide(tank: ModelSlot, span: float, off: float) -> Vector3:
 	var voxel: Vector3 = tank.scale.abs() * tank.model_scale
-	return tank.position + Vector3(HIDE_ENDS.get(tank.model_path.get_file(), -1.0) * voxel.x + span * off,
-		TankRoom.floor_y(tank), span * BESIDE - TankRoom.inside(tank).z / 2.0)
+	return tank.position + Vector3(HIDE_END * voxel.x + span * off,
+		TankRoom.floor_y(tank), span * BACK_ROOM - TankRoom.inside(tank).z / 2.0)
 
 
 static func turn_of(species_id: String, part: Part) -> float:
@@ -206,17 +200,47 @@ func step(delta: float, calm: bool, held: bool) -> bool:
 		_from_turn = turn
 		shown = wants
 		_way = 0.0
+		_bends = _tunnel(at, shown == Part.DAY)
 	if _way >= 1.0:
 		return false
 	goal = _goal(shown)
-	var far: float = _from.distance_to(goal) / _span
+	var road := PackedVector3Array([_from])
+	road.append_array(_bends)
+	road.append(goal)
+	var far: float = _along(road, INF).x / _span
 	_way = minf(_way + delta * SPANS_S / maxf(far, 0.05), 1.0)
-	at = _from.lerp(goal, _way)
+	at = goal if _way == 1.0 else _along(road, _way * far * _span)
 	pace = 0.0 if _way == 1.0 else 0.5
 	turn = _turned(goal, _goal_turn(shown))
 	if _way < 1.0:
 		at += (Vector3.BACK if _habit == TankRoom.Habit.TREE else Vector3.UP) * _span * BOB * absf(sin(_way * far * BOBS_PER_SPAN * PI))
 	return true
+
+
+## The bends between where she is and the end of her tunnel she goes to. Turned about halfway, she has
+## only those left that are ahead of her.
+func _tunnel(from: Vector3, home: bool) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if _habit != TankRoom.Habit.BURROW:
+		return out
+	for bend: Vector3 in TankRoom.BURROW_WAY:
+		var there: Vector3 = _in_burrow(_tank, _feet, bend)
+		if there.y < from.y if home else there.x < from.x:
+			out.append(there)
+	if home:
+		out.reverse()
+	return out
+
+
+## The point `far` metres along the road, or for INF its length, as x.
+static func _along(road: PackedVector3Array, far: float) -> Vector3:
+	var whole: float = 0.0
+	for i: int in road.size() - 1:
+		var leg: float = road[i].distance_to(road[i + 1])
+		if far <= whole + leg and leg > 0.0:
+			return road[i].lerp(road[i + 1], (far - whole) / leg)
+		whole += leg
+	return road[-1] if is_finite(far) else Vector3(whole, 0.0, 0.0)
 
 
 ## Seconds between a look round, for a rig.
@@ -257,103 +281,62 @@ static func lens_near(tank: Node3D) -> bool:
 	return camera != null and camera.global_position.distance_to(tank.global_position) < LENS_M
 
 
-# --- Her burrow or her silk tube ---------------------------------------------------
+# --- Her silk tube -----------------------------------------------------------------
 
-## What she hides in by day, in the tank's parent, or null for a ground one, who has the tank's own hide.
-## `tall` is how high she stands, in metres.
-static func retreat(tank: ModelSlot, species_id: String, span: float, feet: Rect2, tall: float) -> Node3D:
-	match TankRoom.habit_of(species_id):
-		TankRoom.Habit.TREE:
-			return _tube(tank, species_id, span, feet)
-		TankRoom.Habit.BURROW:
-			return _burrow(tank, species_id, span, feet, tall)
-	return null
+## What a climber hides in by day, in the tank's parent. The others have their hide or burrow in the home's
+## own model: null.
+static func retreat(tank: ModelSlot, species_id: String, span: float, feet: Rect2) -> Node3D:
+	return _tube(tank, species_id, span, feet) if TankRoom.habit_of(species_id) == TankRoom.Habit.TREE else null
 
 
-## Half a round of cork bark against the back glass, dark inside, open to the room.
-static func _burrow(tank: ModelSlot, species_id: String, span: float, feet: Rect2, tall: float) -> Node3D:
-	var out := Node3D.new()
-	out.name = "Retreat"
-	out.position = place(tank, species_id, span, feet, Part.DAY) + Vector3(feet.get_center().x, 0.0, 0.0)
-	var bark := StandardMaterial3D.new()
-	bark.albedo_color = BARK
-	bark.roughness = 1.0
-	var dark := StandardMaterial3D.new()
-	dark.albedo_color = DARK
-	dark.roughness = 1.0
-	var back: float = feet.position.y - span * OFF_GLASS * 0.3
-	var deep: float = _mouth(span, feet) - back
-	var middle: float = back + deep / 2.0
-	var half: float = _half(span, feet)
-	var high: float = tall * BURROW_TALL
-	var thick: float = span * BOARD
-	var slant: float = half * 0.5
-	# The walls, the back and the silk she lays at her door are one mesh, around her by day and by night, so
-	# the closer look (TankCloseup) keeps them and takes only the roof off.
-	var walls := ArrayMesh.new()
-	var sides := SurfaceTool.new()
-	for side: float in [-1.0, 1.0]:
-		sides.append_from(_box(Vector3(thick, high * 0.6, deep)), 0, Transform3D(Basis.IDENTITY, Vector3(side * (half - thick / 2.0), high * 0.3, middle)))
-	sides.set_material(bark)
-	sides.commit(walls)
-	var inner := SurfaceTool.new()
-	inner.append_from(_box(Vector3((half - thick) * 2.0, high * 0.94, thick)), 0, Transform3D(Basis.IDENTITY, Vector3(0.0, high * 0.47, back + thick / 2.0)))
-	inner.set_material(dark)
-	inner.commit(walls)
-	var silk := StandardMaterial3D.new()
-	silk.albedo_color = TankSilk.COLOR
-	silk.roughness = 1.0
-	var door := SurfaceTool.new()
-	door.append_from(_box(Vector3(half * 1.7, TankSilk.MAT_M / 2.0, deep + span * DOORSTEP)), 0,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, TankSilk.MAT_M / 4.0, middle + span * DOORSTEP / 2.0)))
-	door.set_material(silk)
-	door.commit(walls)
-	_part(out, "Walls", walls)
-	var roof := ArrayMesh.new()
-	var boards := SurfaceTool.new()
-	boards.append_from(_box(Vector3((half - slant) * 2.0, thick, deep)), 0, Transform3D(Basis.IDENTITY, Vector3(0.0, high, middle)))
-	for side: float in [-1.0, 1.0]:
-		var low := Vector2(half - thick / 2.0, high * 0.58)
-		var top := Vector2(half - slant, high)
-		boards.append_from(_box(Vector3(low.distance_to(top) + thick, thick, deep)), 0, Transform3D(
-			Basis(Vector3.BACK, side * Vector2.LEFT.angle_to(top - low)), Vector3(side * (low.x + top.x) / 2.0, (low.y + top.y) / 2.0, middle)))
-	boards.set_material(bark)
-	boards.commit(roof)
-	_part(out, "Roof", roof)
-	return out
-
-
-static func _box(size: Vector3) -> BoxMesh:
-	var out := BoxMesh.new()
-	out.size = size
-	return out
-
-
-static func _part(parent: Node3D, named: String, mesh: Mesh) -> void:
-	var out := MeshInstance3D.new()
-	out.name = named
-	out.mesh = mesh
-	parent.add_child(out)
-
-
-## A funnel of silk on the foot of her cork, thin enough to see her in it.
+## A tube of silk high on her bark: folded, white at the sides and the back, and thin enough in front to see
+## her in it. It has a round mouth, and a web on both sides holds it.
 static func _tube(tank: ModelSlot, species_id: String, span: float, feet: Rect2) -> Node3D:
-	var silk := StandardMaterial3D.new()
-	silk.albedo_color = TUBE
-	silk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	silk.cull_mode = BaseMaterial3D.CULL_DISABLED
-	silk.roughness = 1.0
-	var funnel := CylinderMesh.new()
-	funnel.bottom_radius = span * TUBE_WIDE.x
-	funnel.top_radius = span * TUBE_WIDE.y
-	funnel.height = TankRoom.inside(tank).y * TUBE_TALL
-	funnel.cap_top = false
-	funnel.cap_bottom = false
-	funnel.radial_segments = 14
-	funnel.rings = 0
-	funnel.material = silk
+	var tall: float = TankRoom.inside(tank).y * TUBE_TALL
+	var thin := SurfaceTool.new()
+	thin.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row: int in TUBE.size() - 1:
+		for i: int in TUBE_SIDES:
+			_quad(thin, _on_tube(row, i, span, tall), _on_tube(row, i + 1, span, tall), _on_tube(row + 1, i, span, tall), _on_tube(row + 1, i + 1, span, tall))
+	var pale := SurfaceTool.new()
+	pale.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lip := TorusMesh.new()
+	lip.inner_radius = span * (TUBE[0].y - 0.035)
+	lip.outer_radius = span * (TUBE[0].y + 0.035)
+	lip.rings = 20
+	lip.ring_segments = 6
+	pale.append_from(lip, 0, Transform3D(Basis.IDENTITY, Vector3.DOWN * tall / 2.0))
+	for side: float in [-1.0, 1.0]:
+		for i: int in WEB.size() - 1:
+			var far: Array[Vector3] = []
+			var near: Array[Vector3] = []
+			for step: int in 5:
+				var t: float = step / 4.0
+				var at: Vector2 = WEB[i].lerp(WEB[i + 1], t)
+				var wide: float = _wide(at.x)
+				var y: float = (at.x - 0.5) * tall
+				near.append(Vector3(side * wide * span * 0.96, y, 0.0))
+				far.append(Vector3(side * (wide + at.y * (1.0 - WEB_SAG * sin(PI * t))) * span, y + at.y * WEB_LIFT * tall, -0.06 * span))
+			for step: int in 4:
+				_quad(thin, [near[step], _silk(0.55)], [far[step], _silk(0.08)], [near[step + 1], _silk(0.55)], [far[step + 1], _silk(0.08)])
+				for out: float in [0.5, 0.92]:
+					_thread(pale, near[step].lerp(far[step], out), near[step + 1].lerp(far[step + 1], out), span)
+			_thread(pale, near[4], far[4], span)
+	var whole := ArrayMesh.new()
+	for one: SurfaceTool in [thin, pale]:
+		var silk := StandardMaterial3D.new()
+		silk.roughness = 1.0
+		if one == thin:
+			silk.vertex_color_use_as_albedo = true
+			silk.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			silk.cull_mode = BaseMaterial3D.CULL_DISABLED
+			one.generate_normals()
+		else:
+			silk.albedo_color = TUBE_COLOR
+		one.set_material(silk)
+		one.commit(whole)
 	var sheet := MeshInstance3D.new()
-	sheet.mesh = funnel
+	sheet.mesh = whole
 	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Flat enough to stay off the front glass.
 	sheet.scale.z = 0.6
@@ -361,5 +344,40 @@ static func _tube(tank: ModelSlot, species_id: String, span: float, feet: Rect2)
 	out.name = "Retreat"
 	out.add_child(sheet)
 	out.position = place(tank, species_id, span, feet, Part.DAY)
-	out.position.y = TankRoom.floor_y(tank) + tank.position.y + funnel.height / 2.0
 	return out
+
+
+static func _wide(along: float) -> float:
+	for i: int in TUBE.size() - 1:
+		if along <= TUBE[i + 1].x:
+			return lerpf(TUBE[i].y, TUBE[i + 1].y, inverse_lerp(TUBE[i].x, TUBE[i + 1].x, maxf(along, 0.0)))
+	return TUBE[-1].y
+
+
+static func _silk(thick: float) -> Color:
+	return Color(TUBE_COLOR, thick)
+
+
+## A point of the tube and its color.
+static func _on_tube(row: int, i: int, span: float, tall: float) -> Array:
+	var around: float = TAU * (i % TUBE_SIDES) / TUBE_SIDES
+	var fold: float = cos(around * TUBE_FOLDS + row * 0.6)
+	var wide: float = TUBE[row].y * span * (1.0 + 0.05 * fold)
+	# Sheer in front, where she looks out.
+	var front: float = smoothstep(0.35, 0.95, cos(around))
+	var color: Color = TUBE_COLOR.darkened(0.07 - 0.07 * fold)
+	color.a = lerpf(0.92, 0.16, front) if row > 0 and row < TUBE.size() - 1 else 0.9
+	return [Vector3(sin(around) * wide, (TUBE[row].x - 0.5) * tall, cos(around) * wide), color]
+
+
+## Four points, each with its color: two below, two above.
+static func _quad(into: SurfaceTool, a: Array, b: Array, c: Array, d: Array) -> void:
+	for point: Array in [a, b, c, b, d, c]:
+		into.set_color(point[1])
+		into.add_vertex(point[0])
+
+
+static func _thread(into: SurfaceTool, from: Vector3, to: Vector3, span: float) -> void:
+	var thread := BoxMesh.new()
+	thread.size = Vector3(span * 0.012, span * 0.012, from.distance_to(to))
+	into.append_from(thread, 0, Transform3D(Basis.looking_at(to - from), (from + to) / 2.0))
