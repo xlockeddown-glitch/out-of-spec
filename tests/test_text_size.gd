@@ -33,20 +33,24 @@ func _frames(count: int = 4) -> void:
 		await _tree().process_frame
 
 
-## One frame can spend the whole fit budget while a font arrives. The next frame is quiet.
-## Waits until the shop is at least 120 px tall and a frame stays under that budget.
+## A burst of fits can reach the cap once. The counter keeps that value until another
+## fit is queued, so watch for a full frame with no fit work after the shop has laid out.
 func _until_brams_shop_settles(hud: FieldPhoneHUD) -> String:
-	var seen: int = hud._fit_runs
+	var first: int = hud._fit_runs
+	var previous: int = first
 	var deadline: SceneTreeTimer = _tree().create_timer(2.0)
 	while deadline.time_left > 0.0:
 		await _tree().process_frame
-		if hud._fit_runs > seen and hud._bram_scroll.size.y >= 120.0 \
-				and hud._bram_scroll.get_combined_minimum_size().y > 1.0 \
-				and hud._fits_this_frame < FieldPhoneHUD.MAX_FITS_A_FRAME:
+		var runs: int = hud._fit_runs
+		if runs > first and runs == previous and not hud._fit_queued \
+				and hud._bram_scroll.size.y >= 120.0 and hud._bram_scroll.get_combined_minimum_size().y > 1.0:
 			return ""
+		previous = runs
 	if hud._bram_scroll.size.y < 120.0 or hud._bram_scroll.get_combined_minimum_size().y <= 1.0:
-		return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_scroll.get_combined_minimum_size().y]
-	return "The phone never settles."
+		return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_panel.get_combined_minimum_size().y]
+	if previous == first:
+		return "The phone did not fit Bram's shop within two seconds."
+	return "The phone kept fitting Bram's shop for two seconds."
 
 
 ## Containers sort deferred. A hidden phone can have a minimum size and no laid-out rectangle.
