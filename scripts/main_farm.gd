@@ -577,7 +577,7 @@ func _ready() -> void:
 	var street := StreetKit.new()
 	street.rover_spots = _rover_spots
 	$WorldView/WorldViewport/World.add_child(street)
-	Waterside.install($WorldView/WorldViewport/World, street)
+	var banks := Waterside.install($WorldView/WorldViewport/World, street)
 	_pastimes = TownWaterPlayView.new()
 	_pastimes.name = "TownWaterPlay"
 	_pastimes.notice = _hud.push_log
@@ -592,7 +592,7 @@ func _ready() -> void:
 	var fronts := TownFronts.new()
 	$WorldView/WorldViewport/World.add_child(fronts)
 	# Loose stones and plants go from under a front, and come back with the open ground.
-	for redraw: Callable in [scatter._refresh, near_fill._refresh]:
+	for redraw: Callable in [scatter._refresh, near_fill._refresh, banks._refresh]:
 		fronts.changed.connect(redraw)
 		redraw.call_deferred()
 	var curb := $WorldView/WorldViewport/World.get_node("RoadEdges") as RoadEdges
