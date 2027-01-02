@@ -402,6 +402,7 @@ static func ground(on: Control, color: Color) -> void:
 	sheet.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(color))
 	on.add_child(sheet, false, Node.INTERNAL_MODE_FRONT)
 	sheet.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, -6)
+	sheet.offset_right = 1  # A gap to the tag beside it.
 
 ## The title of a wide card keeps to one line: a second one would push the card off a phone.
 func _fit_title() -> void:
