@@ -304,7 +304,17 @@ func test_friends_only_here_and_host_pose_correction() -> String:
 	return _finish("")
 
 
-func test_save_while_on_foot_loads_aboard() -> String:
+## Slice 1283: on foot where they stood, with the rover parked where it was.
+func test_save_while_on_foot_loads_on_foot() -> String:
+	return await _save_on_foot(false)
+
+
+## A save from before slice 1283 holds no place on foot.
+func test_older_save_while_on_foot_loads_aboard() -> String:
+	return await _save_on_foot(true)
+
+
+func _save_on_foot(older: bool) -> String:
 	await _open()
 	# A load that always returns the rover to its start must fail here.
 	_rover().global_position.z -= 0.75
@@ -315,9 +325,15 @@ func test_save_while_on_foot_loads_aboard() -> String:
 		return _finish("Could not get out")
 	var actual: Vector3 = _rover().global_position
 	_tree().current_scene = _scene
+	var stood: Vector3 = CoopWalkers.spot(CoopWalkers.pose_of(GameState.local_player_id))
 	var saved: Dictionary = SaveGame.snapshot()
+	if older:
+		saved.erase("foot_pose")
+		saved.erase("zone_foot")
 	var problem: String = SaveGame.restore(saved)
 	var loaded_out: bool = _out()
+	if loaded_out and CoopWalkers.spot(CoopWalkers.pose_of(GameState.local_player_id)).distance_to(stood) > 0.05:
+		return _finish("The load stood the player somewhere else")
 	_scene.call("_process", 0.0)
 	var told: int = _aboard_lines()
 	_tree().current_scene = null
@@ -325,13 +341,17 @@ func test_save_while_on_foot_loads_aboard() -> String:
 	_scene = null
 	if told != 0:
 		return _finish("A load says nothing of getting back aboard")
-	if problem != "" or SaveGame.open_scene != SceneSwitcher.TUNNELS_SCENE or loaded_out or GameState.parked_rover_transform(GameState.TUNNEL_ROVER).origin.distance_to(actual) > 0.05:
-		return _finish("Save must load aboard at the rover's parked position: " + problem)
+	if problem != "" or SaveGame.open_scene != SceneSwitcher.TUNNELS_SCENE or loaded_out == older or GameState.parked_rover_transform(GameState.TUNNEL_ROVER).origin.distance_to(actual) > 0.05:
+		return _finish("Save must load %s with the rover at its parked position: %s" % ["aboard" if older else "on foot", problem])
 	_scene = TunnelsScene.instantiate()
 	_tree().root.add_child(_scene)
 	await _settle()
-	if _walkers()._own != null or _rover().global_position.distance_to(actual) > 0.05:
-		return _finish("Reloaded scene did not restore the parked rover with no walker")
+	if _rover().global_position.distance_to(actual) > 0.05:
+		return _finish("Reloaded scene did not restore the parked rover")
+	if older and (_out() or _walkers()._own != null):
+		return _finish("Reloaded scene put a walker beside an older save's rover")
+	if not older and (not _out() or _walkers()._own == null or _walkers()._own.global_position.distance_to(stood) > 0.1):
+		return _finish("Reloaded scene did not stand the player where they were")
 	return _finish("")
 
 
@@ -670,9 +690,19 @@ func test_put_back_aboard_is_said_once_with_its_cause() -> String:
 	_scene.call("_process", 0.0)
 	if _out() or _aboard_lines() != 0:
 		return _finish("The player's own F needs no notice")
-	# The hub is not rebuilt on a new day.
+	# The hub is not rebuilt on a new day, so they stay standing there and nothing is said (slice 1283).
 	_key(KEY_F)
 	_scene.call("_process", 0.0)
+	_hud()._log_lines.clear()
+	var stood: Vector3 = CoopWalkers.spot(CoopWalkers.pose_of(GameState.local_player_id))
+	GameClock.elapsed_days += 1.0
+	CoopWalkers.prune_zone()
+	_scene.call("_process", 0.0)
+	_scene.call("_process", 0.0)
+	if not _out() or CoopWalkers.spot(CoopWalkers.pose_of(GameState.local_player_id)).distance_to(stood) > 0.05 or _aboard_lines() != 0:
+		return _finish("A new day at the camp leaves them standing: %s" % _hud()._log_lines)
+	# Somewhere nobody can stand that morning, they are put aboard.
+	CoopWalkers.in_zone[GameState.local_player_id]["pose"] = [500.0, 0.0, 500.0, 0.0, 0.0]
 	GameClock.elapsed_days += 1.0
 	CoopWalkers.prune_zone()
 	_scene.call("_process", 0.0)

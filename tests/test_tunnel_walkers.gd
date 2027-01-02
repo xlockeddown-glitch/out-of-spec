@@ -576,9 +576,29 @@ func test_the_guest_prunes_its_own_departure_and_a_new_day() -> String:
 	if theirs.is_out("player_2") or not theirs.is_in_zone("player_1"):
 		return _end_with("Only the departing guest is cleared")
 	_clock = GameClock.elapsed_days
+	# At the camp a new day leaves the host standing in the guest's view too (slice 1283).
 	GameClock.elapsed_days += 1.0
 	theirs.tick(Time.get_ticks_msec())
-	return _end_with("" if theirs.in_zone.is_empty() else "A new day clears the guest's view too")
+	if theirs.in_zone.keys() != ["player_1"] or _at(theirs, "player_1") != at:
+		return _end_with("A new day at the camp keeps the host standing in the guest's view")
+	# On rock, and a level down, where the map is redrawn, a new day clears it.
+	theirs.in_zone["player_1"]["pose"] = [500.0, 0.0, 500.0, 0.0, 0.0]
+	GameClock.elapsed_days += 1.0
+	theirs.tick(Time.get_ticks_msec())
+	if not theirs.in_zone.is_empty():
+		return _end_with("A new day clears a walker on rock from the guest's view")
+	_below(theirs.farm, 1, at)
+	var below: Vector3 = _cells(theirs.farm, 1)[0]
+	theirs._on_told({"player_1": _step(below, 1)})
+	theirs.tick(Time.get_ticks_msec())
+	if not theirs.is_in_zone("player_1"):
+		return _end_with("The host is heard a level down")
+	GameClock.elapsed_days += 1.0
+	# Floor tomorrow too, so that only the level can clear it.
+	below = _cells(theirs.farm, 1)[0]
+	theirs.in_zone["player_1"]["pose"] = _step(below, 1).slice(0, 5)
+	theirs.tick(Time.get_ticks_msec())
+	return _end_with("" if theirs.in_zone.is_empty() else "A new day a level down clears the guest's view too")
 
 
 func test_the_reach_budget_is_spent_and_refills_at_walking_speed() -> String:

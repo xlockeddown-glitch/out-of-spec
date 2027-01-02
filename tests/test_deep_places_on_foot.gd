@@ -286,16 +286,27 @@ func test_nobody_is_left_on_foot() -> String:
 	var walkers: Node = _walkers(_session())
 	var state: Node = walkers.farm
 	for zone: String in ZONES:
-		for how: String in ["level", "drive out", "day turn", "rescue", "dropped guest"]:
-			_below(state, zone, 0, Vector3.ZERO)
-			_stand(walkers, Vector3.ZERO, Vector3.ZERO, "player_2")
+		for how: String in ["level", "drive out", "day turn a level down", "day turn on rock", "rescue", "dropped guest"]:
+			_below(state, zone, 1 if how == "day turn a level down" else 0, Vector3.ZERO)
+			var at: Vector3 = _floor_beside(walkers)
+			if not at.is_finite():
+				return _end_with("No floor in %s for: %s" % [zone, how])
+			_stand(walkers, at, Vector3.ZERO, "player_2")
 			walkers.prune_zone()
+			if not walkers.is_in_zone("player_2", zone):
+				return _end_with("Not on foot in %s before: %s" % [zone, how])
 			match how:
 				"level":
 					state.rover_depth = 1
 				"drive out":
 					state.rover_zone = ""
-				"day turn":
+				"day turn a level down":
+					# Floor tomorrow too, so that only the level can put them back.
+					GameClock.elapsed_days += 1.0
+					at = _floor_beside(walkers)
+					walkers.in_zone["player_2"]["pose"] = [at.x, 0.0, at.z, 0.0, 0.0]
+				"day turn on rock":
+					walkers.in_zone["player_2"]["pose"] = [500.0, 0.0, 500.0, 0.0, 0.0]
 					GameClock.elapsed_days += 1.0
 				"rescue":
 					state.rescue_from_tunnels("player_2")
@@ -304,6 +315,23 @@ func test_nobody_is_left_on_foot() -> String:
 			walkers.prune_zone()
 			if walkers.is_out("player_2"):
 				return _end_with("Still on foot in %s after: %s" % [zone, how])
+	return _end_with("")
+
+
+## Slice 1283: a new morning at a camp leaves host and guest standing exactly where they were.
+func test_a_new_day_at_a_camp_leaves_people_standing() -> String:
+	var walkers: Node = _walkers(_session())
+	for zone: String in ZONES:
+		_below(walkers.farm, zone, 0, Vector3.ZERO)
+		var at: Vector3 = _floor_beside(walkers)
+		for player_id: String in ["player_1", "player_2"]:
+			_stand(walkers, at, Vector3.ZERO, player_id)
+		for day: int in 2:
+			GameClock.elapsed_days += 1.0
+			walkers.prune_zone()
+			for player_id: String in ["player_1", "player_2"]:
+				if not walkers.is_in_zone(player_id, zone) or walkers.spot(walkers.pose_of(player_id)) != Vector3(at.x, 0.0, at.z):
+					return _end_with("%s did not stay standing in %s on morning %d" % [player_id, zone, day + 1])
 	return _end_with("")
 
 
