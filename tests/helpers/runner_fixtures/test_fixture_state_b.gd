@@ -34,6 +34,10 @@ func test_starts_clean() -> String:
 		return "a model from the last file is still kept"
 	if GameState.world_seed != 0:
 		return "the farm kept the last file's seed %d" % GameState.world_seed
+	if (Engine.get_main_loop() as SceneTree).root.size == Vector2i(844, 390):
+		return "the window kept the last file's size"
+	if WalkAreaScene.area_id != "":
+		return "the last file's place is still open"
 	# For the next test in this file.
 	ZoneScatter._model_meshes[&"fixture"] = BoxMesh.new()
 	GameState.world_seed = 357

@@ -5,6 +5,7 @@ extends RefCounted
 const TextSize: GDScript = preload("res://tests/test_text_size.gd")
 const Stays: GDScript = preload("res://tests/test_pad_stays.gd")
 const Fixtures: GDScript = preload("res://tests/test_house_decor.gd")
+const PaperPages: GDScript = preload("res://tests/test_paper_pages.gd")
 const DOME: PackedScene = preload("res://scenes/dome_interior.tscn")
 const TABLE: String = "decor_shop_table"
 const CHAIR: String = "decor_shop_chair"
@@ -565,3 +566,24 @@ func test_it_breathes_unless_effects_are_reduced() -> String:
 		if frozen != 1.0:
 			return "With the clock paused it lies still."
 		return "" if is_equal_approx(up, 1.0 + PetsAtHome.BREATH) else "A breath lifts its back: %.3f." % up)
+
+
+## Where you are and what the pad is on must not look alike: the open section is filled dark, the ring is an
+## outline around a light key.
+func test_the_open_section_does_not_look_like_the_ring() -> String:
+	return await _in_the_dome(func(_dome: Node, house: HouseUI, _wing: HouseWing) -> String:
+		house.open()
+		await _frames()
+		if PaperTheme.ring().draw_center:
+			return "The focus ring must be an outline only."
+		for tab: int in house._tab_buttons.size():
+			var key: Button = house._tab_buttons[tab]
+			var open: Color = (key.get_theme_stylebox(&"disabled") as StyleBoxFlat).bg_color
+			var ink: Color = key.get_theme_color(&"font_disabled_color")
+			for other: Button in house._tab_buttons:
+				var light: Color = (other.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color
+				if PaperPages._contrast(open, light) < 3.0:
+					return "%s open looks like %s closed." % [key.text, other.text]
+			if PaperPages._contrast(ink, open) < 4.5:
+				return "%s is hard to read when it is open." % key.text
+		return "")

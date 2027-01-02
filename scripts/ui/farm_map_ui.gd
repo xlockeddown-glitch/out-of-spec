@@ -931,11 +931,36 @@ class _MapCanvas extends Control:
 			if not box.has_area():
 				if not item["picked"]:
 					continue
-				box = Rect2((pos + Vector2(gap, -box_size.y * 0.5)).clamp(inner.position, inner.end - box_size), box_size)
+				box = _roomiest(pos, round_it, out, box_size, inner, marks)
 			last_label_rects.append(box)
 			draw_style_box(_chip(item["picked"]), box)
 			draw_string(font, box.position + Vector2(6.0, 2.0 + font.get_ascent(font_size)), item["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
 				ScopeTheme.INK if item["picked"] else ScopeTheme.CARD_INK)
+
+	## Where the picked name goes when no place beside its mark is free: near the mark, off the drawn field and
+	## dome, and over as few other marks as it can.
+	func _roomiest(pos: Vector2, middle: Vector2, out: Vector2, box_size: Vector2, inner: Rect2, marks: Array[Vector2]) -> Rect2:
+		var best := Rect2()
+		var best_cost: float = INF
+		var stride: float = box_size.y * 0.25
+		var reach: Vector2 = out + box_size + Vector2.ONE * stride * 4.0
+		for x: int in range(-ceili(reach.x / stride), ceili(out.x / stride) + 5):
+			for y: int in range(-ceili(reach.y / stride), ceili(out.y / stride) + 5):
+				var tried := Rect2((middle + Vector2(x, y) * stride).clamp(inner.position, inner.end - box_size), box_size)
+				var cost: float = pos.distance_to(pos.clamp(tried.position, tried.end))
+				if tried.grow(5.0).has_point(pos):
+					cost += 1000.0
+				for picture: Rect2 in _pictures:
+					cost += tried.intersection(picture).get_area() * 10.0
+				if cost >= best_cost:
+					continue
+				for mark: Vector2 in marks:
+					if not mark.is_equal_approx(pos) and tried.grow(5.0).has_point(mark):
+						cost += box_size.y
+				if cost < best_cost:
+					best_cost = cost
+					best = tried
+		return best
 
 	func _has_room(box: Rect2, own: Vector2, marks: Array[Vector2]) -> bool:
 		for kept: Rect2 in last_label_rects:

@@ -1004,3 +1004,32 @@ func test_the_dome_hides_no_road() -> String:
 				if at.distance_to(at.clamp(base.position, base.end)) < half or (at.y <= foot.y and at.distance_to(foot) < wide + half):
 					return "The dome is drawn over a road at %s." % at
 	return ""
+
+
+## With the day's small marks all around the field, the picked name still keeps off the field and the dome.
+func test_the_picked_name_covers_neither_field_nor_dome() -> String:
+	return await _clean(func() -> String:
+		_today_farm()
+		var was: Vector2i = _tree().root.size
+		var out: String = ""
+		for window: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720)]:
+			_tree().root.size = window
+			GameSettings.fill(_tree().root)
+			var problem: String = await _with_map(func(ui: FarmMapUI) -> String:
+				ui.select_place("farm")
+				for i: int in 3:
+					await _tree().process_frame
+				var canvas: FarmMapUI._MapCanvas = ui._canvas
+				if canvas.last_label_rects.is_empty():
+					return "The map names nothing."
+				var name_box: Rect2 = canvas.last_label_rects[0]
+				for picture: Rect2 in canvas._pictures:
+					if picture.grow(-0.5).intersects(name_box):
+						return "At %s the name at %s covers the picture at %s." % [window, name_box, picture]
+				return "" if Rect2(Vector2.ZERO, canvas.size).encloses(name_box) else "The name leaves the map at %s." % window)
+			if problem != "":
+				out = problem
+				break
+		_tree().root.size = was
+		GameSettings.fill(_tree().root)
+		return out)

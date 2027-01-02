@@ -19,6 +19,8 @@ const TIN_AT := Vector2(21.2, 1.6)
 const SHELF := Vector2(25.0, 7.0)
 const STOP := Vector3(16.0, 0.05, 13.5)
 const MUGS := [Vector2(23, 15.3), Vector2(25, 7), Vector2(29, 13)]
+## The stand that was behind the big boulder until slice 1262.
+const BOULDER_MUGS := [Vector2(23.3, 1), Vector2(25, 1), Vector2(25, 3)]
 ## Dr. Lin's steps by the door: where she walks now, to where she walked then.
 const WALK := {
 	Vector2(26.8, 16.4): Vector2(24.6, 13.1), Vector2(31.2, 13.6): Vector2(30.6, 8.5),
@@ -42,9 +44,9 @@ static func bare(world_seed: int) -> Node:
 	return farm
 
 
-## The mug stands. The one by the dome's door moved with the door.
+## The mug stands. The one by the dome's door moved with the door, and the next one out from behind a boulder.
 static func mugs() -> Array:
-	return [MUGS] + MugTrays.POINTS.slice(1)
+	return [MUGS, BOULDER_MUGS] + MugTrays.POINTS.slice(2)
 
 
 static func route(id: String) -> Array[Dictionary]:

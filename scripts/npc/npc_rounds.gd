@@ -25,6 +25,10 @@ const VEHICLE_M: float = 2.8
 const AHEAD_M: float = 1.5
 const SIDE_MPS: float = 3.0
 const SIDE_MAX_M: float = 3.0
+## How far it goes around rovers that leave no room within SIDE_MAX_M, on a straight and open stretch.
+const AROUND_MAX_M: float = 7.0
+## Two bits of path this alike in direction count as one straight stretch (the cosine between them).
+const STRAIGHT: float = 0.95
 ## Room given to a person when stepping round them.
 const PASS_M: float = 1.0
 const HELD_MAX_S: float = 3600.0
@@ -132,8 +136,10 @@ static func target_distance(id: String, hour: float) -> float:
 
 
 ## One character's state after `seconds` more. `vehicles` and `people` are farm (x, z)
-## places: rovers on the farm and players on foot there. The state given is not changed.
-static func step(state: Dictionary, id: String, hour: float, day: int, seconds: float, vehicles: Array[Vector2], people: Array[Vector2], detour: Dictionary = {}, prompt: Vector2 = Vector2.INF) -> Dictionary:
+## places: rovers on the farm and players on foot there. `open` (from, to -> bool) says whether the
+## ground between two places can be walked; without it no figure leaves its path by more than
+## SIDE_MAX_M. The state given is not changed.
+static func step(state: Dictionary, id: String, hour: float, day: int, seconds: float, vehicles: Array[Vector2], people: Array[Vector2], detour: Dictionary = {}, prompt: Vector2 = Vector2.INF, open: Callable = Callable()) -> Dictionary:
 	_read()
 	if not _routes.has(id):
 		return {}
@@ -198,7 +204,16 @@ static func step(state: Dictionary, id: String, hour: float, day: int, seconds: 
 			return _side_fits(solids, base, normal, at) and _side_fits(solids, next["at"], next_normal, at) and not NpcDetours.hits_any(base + normal * at, (next["at"] as Vector2) + next_normal * at, solids)
 		# Sideways: clear of the rovers, and of the people it has waited for.
 		var wanted: float = _wanted_side(base, dir, normal, side, vehicles, people if passing else nobody, Callable() if solids.is_empty() else fits)
-		side = clampf(move_toward(side, wanted, SIDE_MPS * dt), -SIDE_MAX_M, SIDE_MAX_M)
+		if open.is_valid() and _room_at(base, dir, normal, wanted, vehicles) < 0.0:
+			var around: float = _way_around(route, s, remaining, detour, spot, side, vehicles, open)
+			if is_finite(around) and next["zone"] == FARM and remaining > 0.0:
+				# Where the path turns a little, the next place can need a wider step than this one.
+				var later: float = _way_around(route, next_s, _ahead(target - next_s, length), detour, next, side, vehicles, open)
+				if is_finite(later) and later * around > 0.0 and absf(later) > absf(around):
+					around = later
+			if is_finite(around) and (solids.is_empty() or bool(fits.call(around))):
+				wanted = around
+		side = clampf(move_toward(side, wanted, SIDE_MPS * dt), -AROUND_MAX_M, AROUND_MAX_M)
 		me = base + normal * side
 		var waiting: bool = false
 		if person != null:
@@ -293,7 +308,7 @@ static func clean_state(value: Variant, id: String) -> Dictionary:
 	var s: float = fposmod(numbers["s"], length)
 	return {
 		"s": s if s < length else 0.0,
-		"side": clampf(numbers["side"], -SIDE_MAX_M, SIDE_MAX_M),
+		"side": clampf(numbers["side"], -AROUND_MAX_M, AROUND_MAX_M),
 		"held": clampf(numbers["held"], 0.0, HELD_MAX_S),
 		"yaw": wrapf(numbers["yaw"], -PI, PI),
 		"day": int(numbers["day"]),
@@ -548,12 +563,63 @@ static func _wanted_side(base: Vector2, dir: Vector2, normal: Vector2, side: flo
 	return best
 
 
-static func _add_obstacle(lats: PackedFloat64Array, gaps: PackedFloat64Array, away: Vector2, dir: Vector2, normal: Vector2, radius: float, ahead: float) -> void:
+## How much room a figure at side step `at` has beside the rovers near it: below zero when one is too near.
+static func _room_at(base: Vector2, dir: Vector2, normal: Vector2, at: float, vehicles: Array[Vector2]) -> float:
+	var lats: PackedFloat64Array = []
+	var gaps: PackedFloat64Array = []
+	for vehicle: Vector2 in vehicles:
+		_add_obstacle(lats, gaps, vehicle - base, dir, normal, VEHICLE_M, AHEAD_M)
+	var room: float = INF
+	for i: int in lats.size():
+		room = minf(room, absf(lats[i] - at) - gaps[i])
+	return 0.0 if room > -1.0e-4 and room < 0.0 else room
+
+
+## The side step that leads around rovers with no room between them, up to AROUND_MAX_M from the path, or INF
+## when there is none. The path has to run straight until they are all behind, the stop has to lie beyond them, and
+## the ground has to be open on the way out, beside them and on the way back.
+static func _way_around(route: Dictionary, s: float, remaining: float, detour: Dictionary, spot: Dictionary, side: float, vehicles: Array[Vector2], open: Callable) -> float:
+	var base: Vector2 = spot["at"]
+	var dir: Vector2 = spot["dir"]
+	var normal := Vector2(-dir.y, dir.x)
+	var lats: PackedFloat64Array = []
+	var gaps: PackedFloat64Array = []
+	var past: float = 0.0
+	for vehicle: Vector2 in vehicles:
+		var before: int = lats.size()
+		_add_obstacle(lats, gaps, vehicle - base, dir, normal, VEHICLE_M, AHEAD_M, AROUND_MAX_M)
+		if lats.size() > before:
+			past = maxf(past, (vehicle - base).dot(dir) + VEHICLE_M)
+	if past <= 0.0 or remaining <= past:
+		return INF
+	for i: int in range(1, ceili(past) + 1):
+		var ahead: Dictionary = _point(route, s + _advance(route, s, minf(float(i), past), detour), detour)
+		if ahead["zone"] != FARM or (ahead["dir"] as Vector2).dot(dir) < STRAIGHT:
+			return INF
+	var best: float = INF
+	var best_cost: float = INF
+	for i: int in lats.size():
+		for at: float in [lats[i] + gaps[i], lats[i] - gaps[i]]:
+			# The shorter way, but one that is begun is kept.
+			var cost: float = absf(at) + absf(at - side)
+			if absf(at) > AROUND_MAX_M or cost >= best_cost or _room_at(base, dir, normal, at, vehicles) < 0.0:
+				continue
+			var me: Vector2 = base + normal * side
+			var out: Vector2 = base + normal * at
+			if _walks_into(vehicles, me, out) or _walks_into(vehicles, me, me.lerp(out, 0.5)):
+				continue
+			if bool(open.call(me, out)) and bool(open.call(out, out + dir * past)) and bool(open.call(out + dir * past, base + dir * past)):
+				best = at
+				best_cost = cost
+	return best
+
+
+static func _add_obstacle(lats: PackedFloat64Array, gaps: PackedFloat64Array, away: Vector2, dir: Vector2, normal: Vector2, radius: float, ahead: float, aside: float = SIDE_MAX_M) -> void:
 	var along: float = away.dot(dir)
 	var lateral: float = away.dot(normal)
 	if not is_finite(along) or not is_finite(lateral):
 		return
-	if along <= -radius or along >= radius + ahead or absf(lateral) >= radius + SIDE_MAX_M:
+	if along <= -radius or along >= radius + ahead or absf(lateral) >= radius + aside:
 		return
 	lats.append(lateral)
 	# Beside or behind it only the room left is needed; ahead, all of it.

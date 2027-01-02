@@ -49,7 +49,7 @@ func _make_state() -> GameStateScript:
 
 
 ## "" or what is wrong with a state step() gave.
-func _bad(state: Dictionary, id: String) -> String:
+func _bad(state: Dictionary, id: String, furthest: float = NpcRounds.SIDE_MAX_M) -> String:
 	if state.size() != NpcRounds.KEYS.size():
 		return "%s's state must have %s, got %s." % [id, NpcRounds.KEYS, state]
 	for key: String in NpcRounds.KEYS:
@@ -58,7 +58,7 @@ func _bad(state: Dictionary, id: String) -> String:
 			return "%s's '%s' must be a finite number, got %s." % [id, key, part]
 	if state["s"] < 0.0 or state["s"] >= NpcRounds.route_length(id):
 		return "%s's s must stay on the loop, got %s." % [id, state["s"]]
-	if absf(state["side"]) > NpcRounds.SIDE_MAX_M + 1.0e-6 or state["held"] < 0.0 or state["held"] > NpcRounds.HELD_MAX_S:
+	if absf(state["side"]) > furthest + 1.0e-6 or state["held"] < 0.0 or state["held"] > NpcRounds.HELD_MAX_S:
 		return "%s's side or held is out of range: %s." % [id, state]
 	if absf(state["yaw"]) > PI + 1.0e-6 or not state["day"] is int:
 		return "%s's yaw or day is wrong: %s." % [id, state]
@@ -327,6 +327,43 @@ func test_a_wall_of_rovers_never_holds_a_figure_for_good() -> String:
 	if run["stall"] < NpcRounds.WAIT_S - 1.0 or run["stall"] > NpcRounds.WAIT_S + 0.5:
 		return "Bram must not walk into a rover until he has waited, stood %.1f s." % run["stall"]
 	return ""
+
+
+## Two rovers side by side leave no room near the path: on open ground Bram walks around both without waiting.
+## Where the path turns sharply or a wall is near, he waits WAIT_S as before.
+func test_rovers_parked_side_by_side_are_walked_around() -> String:
+	return _at(3, 8.5, func(gs: GameStateScript) -> String:
+		var around: int = 0
+		for s: float in range(2, 60, 2):
+			var spot: Dictionary = NpcRounds.point_at("bram", s)
+			var on: Dictionary = NpcRounds.point_at("bram", s + 4.0)
+			if spot["zone"] != NpcRounds.FARM or on["zone"] != NpcRounds.FARM:
+				continue
+			var at: Vector2 = on["at"]
+			var across := Vector2(-(on["dir"] as Vector2).y, (on["dir"] as Vector2).x)
+			gs.npc_rounds["bram"] = {"s": s, "side": 0.0, "held": 0.0, "yaw": 0.0, "day": 3}
+			gs.rover_transforms.clear()
+			for i: int in 2:
+				var rover: Vector2 = at + across * (1.5 - 3.0 * i)
+				gs.rover_owners["rover_%d" % (i + 1)] = "player_1"
+				gs.rover_transforms["rover_%d" % (i + 1)] = Transform3D(Basis.IDENTITY, Vector3(rover.x, 0.05, rover.y))
+			var side: float = 0.0
+			var near: float = INF
+			var took: float = 0.0
+			while took < 30.0 and float(gs.npc_rounds["bram"]["s"]) < s + 8.0:
+				gs.tick_npc_rounds(0.1)
+				took += 0.1
+				var bram: Dictionary = gs.npc_pose("bram")
+				side = maxf(side, absf(bram["side"]))
+				near = minf(near, minf((bram["at"] as Vector2).distance_to(at + across * 1.5), (bram["at"] as Vector2).distance_to(at - across * 1.5)))
+				var wrong: String = _bad(gs.npc_rounds["bram"], "bram", NpcRounds.AROUND_MAX_M)
+				if wrong != "":
+					return wrong
+				if absf(bram["side"]) > NpcRounds.SIDE_MAX_M and not gs._npc_ground_is_open(bram["at"], bram["at"]):
+					return "Bram walked through something at %s on his way around." % bram["at"]
+			if side > NpcRounds.SIDE_MAX_M and near > NpcRounds.VEHICLE_M - 0.3 and took < NpcRounds.WAIT_S:
+				around += 1
+		return "" if around >= 8 else "Bram must walk around two rovers on open ground, did at %d places." % around)
 
 
 func test_a_rover_by_a_standing_figure_moves_it_aside() -> String:
@@ -774,7 +811,7 @@ func test_bad_saved_rounds_are_dropped() -> String:
 			data["npc_rounds"] = { "bram": { "s": -3.0, "side": 40.0, "held": -5.0, "yaw": 50.0, "day": 3.0, "extra": "x" }, "kestrel": good.duplicate() }
 			problem = target.farm_from_dict(data)
 			var got: Variant = target.npc_rounds.get("bram")
-			if problem == "" and (not got is Dictionary or _bad(got, "bram") != "" or got["side"] != NpcRounds.SIDE_MAX_M or got["held"] != 0.0
+			if problem == "" and (not got is Dictionary or _bad(got, "bram", NpcRounds.AROUND_MAX_M) != "" or got["side"] != NpcRounds.AROUND_MAX_M or got["held"] != 0.0
 					or absf(float(got["s"]) - (NpcRounds.route_length("bram") - 3.0)) > 1.0e-6):
 				problem = "A round out of range is brought into range, got %s." % [got]
 			if problem == "":
@@ -789,7 +826,7 @@ func test_bad_saved_rounds_are_dropped() -> String:
 					problem = "A save whose rounds are %s must be refused." % [whole]
 			data["npc_rounds"] = { "bram": { "s": NAN, "side": 0.0, "held": 0.0, "yaw": 0.0, "day": 3 } }
 			target.farm_from_dict(data)
-			if target.npc_rounds.has("bram") and _bad(target.npc_rounds["bram"], "bram") != "":
+			if target.npc_rounds.has("bram") and _bad(target.npc_rounds["bram"], "bram", NpcRounds.AROUND_MAX_M) != "":
 				problem = "A round that is not a number must never load."
 		target.free()
 		return problem)

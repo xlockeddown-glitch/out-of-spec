@@ -7,7 +7,7 @@ const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 # tin are only available on farms where RockC rolled somewhere else.
 const POINTS := [
 	[Vector2(33, 17), Vector2(29, 21), Vector2(29, 23)],
-	[Vector2(23.3, 1), Vector2(25, 1), Vector2(25, 3)],
+	[Vector2(33, 5), Vector2(25, 1), Vector2(25, 3)],
 	[Vector2(-39, 15), Vector2(-37, 15), Vector2(-39, 17)],
 	[Vector2(7, -3), Vector2(9, -3), Vector2(7, -1)]]
 const COUNT := 4
@@ -41,9 +41,10 @@ static func _pick(farm: Node, tray: int, day: int) -> Vector2:
 		var cell := Terrain.cell_at(at)
 		return cell in paths and OldShapes.bare_ground(farm, at) and not WellRig.on_pad(farm.well_state, cell) \
 				and not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) <= GAP_M))
-	if tray == 0:
-		# This stand moved when the lab dome grew, and the other small games were dealt without it.
-		# It gives way to one that is already there, and only stands close to it if all its places are taken.
+	if tray < 2:
+		# These two stands moved, the first when the lab dome grew and the second out from behind a boulder.
+		# The other small games are dealt as if they had not, so a stand gives way to one that is already
+		# there, and only stands close to it if all its places are taken.
 		var games := PollenPuffs.dealt(farm.world_seed, day)
 		for at: Vector2 in free:
 			if not FarmSpots.near(games, at, FarmSpots.APART_M):

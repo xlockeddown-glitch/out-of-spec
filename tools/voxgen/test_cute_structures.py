@@ -4,6 +4,7 @@ import json
 import struct
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 import build_cute
@@ -204,6 +205,20 @@ def test_tractor_bounds_and_origin_vs_shipped(name, delta):
     assert tuple(c - s for c, s in zip(cute, shipped)) == pytest.approx(delta, abs=1e-5)
 
 
+def settled(glb: bytes) -> bytes:
+    """The file with its float noise around zero made zero. cos(90 degrees) is 6e-17 with one maths
+    library and 1e-16 with the next, so that noise differs by computer. Every other byte stays."""
+    length, = struct.unpack_from("<I", glb, 12)
+    doc = json.loads(glb[20:20 + length])
+    out = bytearray(glb)
+    for accessor in doc["accessors"]:
+        if accessor["componentType"] == 5126:
+            view = doc["bufferViews"][accessor["bufferView"]]
+            values = np.frombuffer(out, "<f4", view["byteLength"] // 4, 28 + length + view.get("byteOffset", 0))
+            values[np.abs(values) < 1e-12] = 0
+    return bytes(out)
+
+
 @pytest.mark.parametrize("name", cs.STRUCTURES)
 def test_export_bounds_and_determinism(name, tmp_path):
     first, second = tmp_path / "first", tmp_path / "second"
@@ -211,7 +226,7 @@ def test_export_bounds_and_determinism(name, tmp_path):
     bcs.main([name, "--out", str(second)])
     filename = name + ".glb"
     exported = (first / filename).read_bytes()
-    assert exported == (ROOT / "assets/voxels_cute" / filename).read_bytes()
+    assert settled(exported) == settled((ROOT / "assets/voxels_cute" / filename).read_bytes())
     assert exported == (second / filename).read_bytes()
     assert glb_bounds(first / filename) == pytest.approx(contract_bounds(name), abs=1e-5)
 

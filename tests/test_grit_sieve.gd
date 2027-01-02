@@ -1,13 +1,14 @@
 extends "res://tests/grit_sieve.gd"
 
 const ME := GameState.HOST_PLAYER_ID
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const Presses := preload("res://tests/test_mug_trays.gd")
 
 func test_deals() -> String:
 	var counts := [0, 0, 0, 0]
 	var springs := 0
 	for day: int in 2500:
-		for slot: int in GritSieve.COUNT:
+		for slot: int in GritSieve.DEALT:
 			var base := SieveRound.deal(41, day, slot, 1, 0)
 			counts[MugCall.TIERS.find(base.rarity)] += 1
 			springs += int(base.spring >= 0)
@@ -58,7 +59,7 @@ func _turns(farm: GameStateScript, finds: Array[Dictionary]) -> String:
 	if farm.grit_start(0, 3, 0).ok:
 		return "Too far."
 	w.stand(ME, ForageView._ground(at))
-	for bad: Array in [[-1, 3, 0], [4, 3, 0], [0, 2, 0], [0, 4, 0], [0, 3, -1], [0, 3, 4]]:
+	for bad: Array in [[-1, 3, 0], [GritSieve.COUNT, 3, 0], [0, 2, 0], [0, 4, 0], [0, 3, -1], [0, 3, 4]]:
 		if farm.grit_start(bad[0], bad[1], bad[2]).ok:
 			return "Accepted %s." % [bad]
 	# As with the stones, pressing on the trail steps the rider off.
@@ -300,7 +301,7 @@ func test_save() -> String:
 	for bad: Variant in [null, [], 0, {"day": -1, "done": {}}, {"day": 0.0, "done": {}}, {"day": SurveyNails.LIMIT + 1, "done": {}},
 			{"day": day, "done": {}, "extra": 1}, {"day": day, "done": []}, {"day": day, "done": {"nobody": [1]}},
 			{"day": day, "done": {ME: 1}}, {"day": day, "done": {ME: [0.0]}}, {"day": day, "done": {ME: [-1]}},
-			{"day": day, "done": {ME: [4]}}, {"day": day, "done": {ME: [1, 1]}}, {"day": day, "done": {ME: [0, 1, 2, 3, 4]}}]:
+			{"day": day, "done": {ME: [GritSieve.COUNT]}}, {"day": day, "done": {ME: [1, 1]}}, {"day": day, "done": {ME: range(GritSieve.COUNT + 1)}}]:
 		data.grit_sieve = bad
 		if GameState.farm_dict_problem(data) == "":
 			return "Accepted %s." % [bad]
@@ -533,4 +534,39 @@ func _replies(root: Window) -> String:
 			page.close()
 			return "Pending %s did not cancel." % how
 		await root.get_tree().process_frame
+	return ""
+
+
+## These farms had a heap by the river on 4, 8 and 10 days out of 30.
+func test_every_farm_has_a_heap_by_the_river() -> String:
+	const DAYS := 8
+	const FEWEST := 7
+	# The heaps dealt before this rule, so a saved farm keeps every one of them.
+	const DEALT := {6: "f18f2bb5c1e492503427a045c74a5900", 17: "07c46525b474f845cfc4daa790135d38"}
+	for world: int in [6, 17, 12]:
+		var farm: Node = GameState.get_script().new()
+		farm.build_registry()
+		farm.set_world_seed(world)
+		var days := 0
+		var extra := 0
+		var dealt := ""
+		for day: int in DAYS:
+			dealt += str(GritSieve.spots(world, day))
+			var heaps: Array = range(GritSieve.COUNT).map(func(slot: int) -> Vector2: return GritSieve.place(farm, slot, day))
+			var river: int = heaps.filter(func(at: Vector2) -> bool: return at.is_finite() and GritSieve.by_river(at)).size()
+			days += int(river > 0)
+			if not heaps[GritSieve.DEALT].is_finite():
+				continue
+			extra += 1
+			if river != 1 or not GritSieve.by_river(heaps[GritSieve.DEALT]):
+				farm.free()
+				return "World %d has an extra heap it did not need on day %d." % [world, day]
+			if FarmSpots.near(FarmSpots.fixed(world, day) + FarmSpots.before(&"tortoise", world, day) + TortoiseSpots.spots(world, day), heaps[GritSieve.DEALT], FarmSpots.APART_M):
+				farm.free()
+				return "The extra heap on world %d is too close to something on day %d." % [world, day]
+		farm.free()
+		if days < FEWEST or extra == 0:
+			return "World %d has a heap by the river on %d of %d days." % [world, days, DAYS]
+		if DEALT.has(world) and dealt.md5_text() != DEALT[world]:
+			return "The old heaps moved on world %d." % world
 	return ""
