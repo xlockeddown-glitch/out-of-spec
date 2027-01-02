@@ -5,6 +5,25 @@ const ZONES: Array[StringName] = [&"polar_caps", &"olympus_caves", &"valles_mari
 const SINKHOLE_SIZE := Vector3(4.0, 3.0, 4.0)
 
 
+func test_twenty_meter_approaches_thicken_toward_the_gate() -> String:
+	# Check the design before a seed or a player's work takes pieces away.
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Gates.TABLE))
+	for row: Dictionary in table.tracks:
+		var near_count := 0
+		var far_count := 0
+		var reach := 0.0
+		for item: Array in row.verge:
+			var distance := float(item[0])
+			reach = maxf(reach, distance)
+			if distance < 10.0:
+				near_count += 1
+			else:
+				far_count += 1
+		if reach < 19.0 or reach > 21.0 or near_count <= far_count:
+			return "%s needs a denser approach near the gate and a light start about 20 m out." % row.zone
+	return ""
+
+
 func test_gate_clearance_and_access_across_twenty_farms() -> String:
 	var old := GameState.world_seed
 	var buildings := GameState.structures.duplicate()
@@ -38,6 +57,9 @@ func _check(gates: Gates, world_seed: int, day: int) -> String:
 	var roads: Dictionary[StringName, Array] = {}
 	var blocked := LayoutSweep.fixed_cells(world_seed).duplicate()
 	var walks := SurveyNails.walking_paths(GameState)
+	var signs: Array[Vector2] = []
+	for sign: Dictionary in ExitSignposts.signs():
+		signs.append(DrawnPosts.exit_sign(sign))
 	for zone: StringName in ZONES:
 		var pad := BiomeData.zone_pad(zone)
 		roads[zone] = PathNetwork.lit_road(zone)
@@ -57,9 +79,9 @@ func _check(gates: Gates, world_seed: int, day: int) -> String:
 			var r: float = p.radius
 			if at.distance_to(at.clamp(trigger - half, trigger + half)) <= r or at.distance_to(pad) < r + BigScatter.TURN_RADIUS_M:
 				return "%s at %s covers the pad or its prompt." % [p.kind, at]
-			for sign: Dictionary in ExitSignposts.signs():
-				if at.distance_to(DrawnPosts.exit_sign(sign)) < r + ExitSignposts.BOARD_SIZE.x * 0.5:
-					return "%s at %s covers the %s sign." % [p.kind, at, sign.id]
+			for sign: Vector2 in signs:
+				if at.distance_to(sign) < r + ExitSignposts.BOARD_SIZE.x * 0.5:
+					return "%s at %s covers the sign at %s." % [p.kind, at, sign]
 			if DrawnPaths.FootPaths.trail_inset(at) > -r:
 				return "%s at %s covers a country trail." % [p.kind, at]
 			if DrawnPaths.on_drawn_path(at, r) or BiomeData.road_gap(at) < r + RoadEdges.LANE_HALF_M:
@@ -174,10 +196,14 @@ func _on_farm(_world: RefCounted, farm: Node) -> String:
 			or not sinkhole.monitoring or not sinkhole.get_collision_mask_value(2):
 		return "The sinkhole lost its rover prompt."
 	var shape := sinkhole.get_child(0) as CollisionShape3D
-	if shape == null or not shape.shape is BoxShape3D or (shape.shape as BoxShape3D).size != SINKHOLE_SIZE:
+	if shape == null or shape.disabled or shape.position != Vector3.UP * SINKHOLE_SIZE.y * 0.5 \
+			or not shape.shape is BoxShape3D or (shape.shape as BoxShape3D).size != SINKHOLE_SIZE:
 		return "The sinkhole parking box changed."
 	var signs := world.get_node("ExitSignposts") as ExitSignposts
 	var text := signs.text_of(&"flooded_aquifer")
 	if not text.begins_with("Flooded Aquifer\n") or text != signs.billboard_text_of(&"flooded_aquifer"):
 		return "The sinkhole lost its road label."
+	var billboard := signs.get_node_or_null("Sign_flooded_aquifer/Billboard") as Label3D
+	if billboard == null or not billboard.no_depth_test or billboard.position != Vector3.UP * ExitSignposts.BILLBOARD_HEIGHT_M:
+		return "The sinkhole road label moved or lost its visibility."
 	return ""
