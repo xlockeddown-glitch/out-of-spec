@@ -32,7 +32,9 @@ func _with(body: Callable) -> String:
 	GameClock.morning_waits = false
 	GameClock.paused = true
 	FarmCommands.guest = false
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	var out: Variant = body.call()
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	for node: Node in _spare:
 		node.free()
 	_spare.clear()
