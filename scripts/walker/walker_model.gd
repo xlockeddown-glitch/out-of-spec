@@ -69,7 +69,7 @@ var _shadow: Node3D
 var _figure := Node3D.new()
 var _soles: Array[AABB] = []
 var _upper: Node3D = Node3D.new()
-var _legs: Array[MeshInstance3D] = []
+var _legs: Array[Node3D] = []
 var _boot_paint: String = ""
 var _boot_trims: Array[MeshInstance3D] = []
 var _arms: Array[Node3D] = []
@@ -191,7 +191,7 @@ func _init(player_id: String = "", body_id: String = "") -> void:
 func _build_joints() -> void:
 	for side: int in 2:
 		var end: String = OperatorArt.SIDES[side]
-		_legs.append(MeshInstance3D.new())
+		_legs.append(Node3D.new())
 		_legs[side].name = ("leg%s_suit" % end).to_pascal_case()
 		_figure.add_child(_legs[side])
 		_arms.append(_joint(_upper, "Arm" + end, Vector3.ZERO))
@@ -520,7 +520,7 @@ func _process(delta: float) -> void:
 		_end_snow_fade()
 		_figure.rotation = Vector3.ZERO
 		_figure.position = Vector3.ZERO
-		for leg: MeshInstance3D in _legs:
+		for leg: Node3D in _legs:
 			leg.rotation.z = 0
 		if _shadow:
 			_shadow.visible = not _seated
@@ -788,7 +788,7 @@ func _pose_sip() -> void:
 ## Turns leg `side` (0 left, 1 right) about its hip, forward for a positive angle, with the
 ## foot `lift_m` off the ground.
 func pose_leg(side: int, angle: float, lift_m: float) -> void:
-	var leg: MeshInstance3D = _legs[side]
+	var leg: Node3D = _legs[side]
 	fold_poncho(side, angle)
 	leg.rotation.x = angle
 	leg.position.y = _leg_y + lift_m
@@ -934,7 +934,7 @@ func set_seated(on: bool) -> void:
 		var kept: float = SEATED_HEM if on else 1.0
 		_hem.transform = Transform3D(Basis.from_scale(Vector3(1.0, kept, 1.0)), Vector3(0.0, COLLAR_M * (1.0 - kept), 0.0))
 	_place_coat()
-	for leg: MeshInstance3D in _legs:
+	for leg: Node3D in _legs:
 		# A positive X rotation takes the downward leg toward -Z.
 		leg.rotation.x = SEATED_LEG_RAD if on else 0.0
 		# Keep the thickness of the greaves over a chair cushion.
