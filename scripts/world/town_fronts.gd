@@ -182,7 +182,7 @@ static func seed_taken(world_seed: int) -> Dictionary[int, bool]:
 
 static func today_taken(farm: Node) -> Dictionary[int, bool]:
 	var day: int = GameClock.get_day_index()
-	var key: Array = [farm.get_instance_id(), farm.world_seed, day, _changes]
+	var key: Array = [farm.get_instance_id(), farm.world_seed, day, _changes, farm.forage_night()]
 	if key == _today_key:
 		return _today
 	var out: Dictionary[int, bool] = {}
@@ -198,7 +198,7 @@ static func today_taken(farm: Node) -> Dictionary[int, bool]:
 			out[k] = true
 	# Looking a place up can write it down, which counts as a change.
 	_today = out
-	_today_key = [key[0], key[1], key[2], _changes]
+	_today_key = [key[0], key[1], key[2], _changes, key[4]]
 	return out
 
 
@@ -220,8 +220,12 @@ static func places_today(farm: Node, day: int) -> Array[Rect2]:
 		var game: Vector2 = ShownFirst.spot(farm, visit.game, visit.slot, day)
 		if game.is_finite():
 			add.call(GameVisitor.spot_by(farm, game, day))
-	for at: Vector2 in SurveyNails.spots(farm, day) + GameState.Gnats.spots(farm, day) + OldShapes.sites(farm.world_seed, day):
+	for at: Vector2 in SurveyNails.spots(farm, day) + OldShapes.sites(farm.world_seed, day):
 		add.call(at)
+	# The night lights are slow to work out, and nobody can see them by day.
+	if farm.forage_night():
+		for at: Vector2 in GameState.Gnats.spots(farm, day):
+			add.call(at)
 	add.call(Crockery.site(farm))
 	if farm.well_state.has("site"):
 		add.call(PatchQuests.stake_at(farm))
@@ -321,6 +325,9 @@ func _process(delta: float) -> void:
 ## Puts up the fronts that stand and takes down the others.
 func refresh() -> void:
 	_poll_s = number("poll_s")
+	# Just after joining, a guest waits for the host's first word on who stands where.
+	if GameState._walkers()._awaits_word:
+		return
 	var now: Array[bool] = []
 	for k: int in rows().size():
 		now.append(stands(GameState, k))
@@ -358,7 +365,7 @@ static func look_of(row: Dictionary) -> StreetKit.Bag:
 	bag.put(StreetKit.model(StringName("front_" + row["id"])), Transform3D.IDENTITY)
 	for part: Array in [[row["words"], row["board"]], [row["note"], row["slate"]]]:
 		var b: Array = part[1]
-		bag.put(StreetKit.words(part[0], b[4], b[3], StreetKit.PAINT if part[1] == row["board"] else Color("#FFE4AC")),
+		bag.put(StreetKit.words(part[0], b[4], b[3]),
 				Transform3D(Basis.IDENTITY, Vector3(b[0], b[1], b[2] + 0.012)))
 	return bag
 

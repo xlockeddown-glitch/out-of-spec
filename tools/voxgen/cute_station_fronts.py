@@ -22,7 +22,16 @@ class Front(Lane):
 
     def step(self, wide, deep, z=0.):
         """The low stone floor everything stands on, and its footing: the ground slopes away at the back."""
-        self.body(ROCK, (0, -.66, z), (wide-.07, .72, deep-.07), .2, .22, lat=5, lon=26)
+        # Courses of laid stone, each a little in or out, with its joints staggered.
+        for k in range(4):
+            w, d, y = wide-.07-.025*(k % 2), deep-.07-.025*(k % 2), -.15-.34*k
+            self.body((ROCK, ROCK_LIGHT)[k % 2], (0, y, z), (w, .18, d), .3, .22, lat=5, lon=22)
+            for x in np.arange(-wide*.74+.22*(k % 2), wide*.78, .62):
+                for side in (-1, 1):
+                    self.rod(ROCK_SHADOW, .016, [(x, y-.15, z+side*d), (x, y+.15, z+side*d)], 4)
+            for u in np.arange(-deep*.66+.22*(k % 2), deep*.72, .58):
+                for side in (-1, 1):
+                    self.rod(ROCK_SHADOW, .016, [(side*w, y-.15, z+u), (side*w, y+.15, z+u)], 4)
         self.body(ROCK_SHADOW, (0, .05, z), (wide, .09, deep), .3, .22, lat=5, lon=26)
         self.body(ROCK_LIGHT, (0, .135, z), (wide-.05, .035, deep-.05), .4, .22, lat=4, lon=26)
 
@@ -75,6 +84,11 @@ class Front(Lane):
         self.body(frame, (x, y+.02, z+.045), (wide/2, .042, .035), .4, .3, lat=4, lon=12)
         self.rod(HONEY, .016, [(x-.11, y+.10, z+.05), (x-.10, y+.13, z+.085), (x+.10, y+.13, z+.085), (x+.11, y+.10, z+.05)], 6)
         self.body(HONEY, (x, y-.03, z+.085), (.05, .05, .025), .4, .5, lat=5, lon=10)
+        # A tube of light under the box, and a little of the light inside between the top slats.
+        self.add("emit_strip", HONEY_LIGHT, superquadric((x, y+tall-.065, z+.075), (wide/2-.06, .022, .022), .5, .2, None, 4, 10))
+        for k in (2, 3):
+            t = k/slats
+            self.add("emit_strip", HONEY, superquadric((x, y+tall*(1-t), z+.024), (wide/2-.03, .009, .010), .5, .2, None, 4, 8))
 
     def counter(self, x, y, wide, z, color=SOIL_TOP, deep=.17):
         self.body(color, (x, y, z+deep*.7), (wide/2, .045, deep), .35, .25, lat=5, lon=20)
@@ -115,13 +129,19 @@ class Front(Lane):
             a = tau*k/6+.3
             self.bead(SOIL_DARK, tuple(c+d*.055+rot@np.array((cos(a), 0, sin(a)))*(radius+.04)), .018)
 
-    def board(self, x, y, wide, tall, z, color=HONEY, rim=CLAY):
+    def board(self, x, y, wide, tall, z, color=HONEY, rim=CLAY, lamps=True):
         """A painted plank for the shop's name."""
         self.on("prop", rim, (x, y, z), (wide/2+.05, tall/2+.05, .035), .22, .14, None, 5, 18)
-        self.on("prop", color, (x, y, z+.035), (wide/2, tall/2, .035), .22, .12, None, 6, 20)
+        self.on("shine_board", color, (x, y, z+.035), (wide/2, tall/2, .035), .22, .12, None, 6, 20)
         for a in (-1, 1):
             for b in (-1, 1):
                 self.disc(ROCK_SHADOW, (x+a*(wide/2-.07), y+b*(tall/2-.07), z+.068), .024, .012, (0, 0, 1), 8)
+        if lamps:
+            for a in (-.55, .55):  # bent lamps that light the words
+                u, top = x+a*wide/2, y+tall/2
+                self.rod(SOIL_DARK, .014, [(u, top, z), (u, top+.16, z+.03), (u, top+.20, z+.14), (u, top+.14, z+.20)], 5)
+                self.turned(rim, [(.03, top+.15), (.085, top+.07), (.08, top+.06)], (u, z+.20), 9)
+                self.add("emit_lamp", HONEY_LIGHT, superquadric((u, top+.07, z+.20), (.05, .035, .05), 1, 1, None, 4, 8))
 
     def note(self, x, y, z):
         """A little slate on a string, for the closed words."""
@@ -129,7 +149,7 @@ class Front(Lane):
             self.rod(SAND, .010, [(x, y+.31, z+.02), (x+side*.34, y+.17, z+.02)], 4)
         self.bead(HONEY, (x, y+.315, z+.02), .026)
         self.on("prop", SOIL_DARK, (x, y, z), (.46, .20, .022), .2, .14, None, 5, 16)
-        self.on("prop", CREAM, (x, y, z+.018), (.425, .165, .018), .2, .12, None, 5, 16)
+        self.on("shine_slate", CREAM, (x, y, z+.018), (.425, .165, .018), .2, .12, None, 5, 16)
 
     def vine(self, points, size=.2, seed=0.):
         pts = np.array(points, dtype=float)
@@ -322,7 +342,14 @@ def flowers():
 def tea():
     """An old water tank turned into a tea kiosk, with the pot on the roof."""
     s = Front("tea")
-    s.turned(ROCK_SHADOW, [(1.48, -1.38), (1.52, 0), (1.56, .05), (1.50, .13), (1.44, .16), (0, .16)], sides=30)
+    for k in range(4):
+        y = -.15-.34*k
+        r = 1.52-.025*(k % 2)
+        s.turned((ROCK, ROCK_LIGHT)[k % 2], [(r-.05, y-.18), (r, y-.14), (r, y+.14), (r-.05, y+.18)], sides=30)
+        for j in range(15):
+            a = tau*(j+.5*(k % 2))/15
+            s.rod(ROCK_SHADOW, .016, [(r*cos(a), y-.15, r*sin(a)), (r*cos(a), y+.15, r*sin(a))], 4)
+    s.turned(ROCK_SHADOW, [(1.46, 0), (1.52, 0), (1.56, .05), (1.50, .13), (1.44, .16), (0, .16)], sides=30)
     s.turned(CREAM, [(1.28, .14), (1.34, .22), (1.35, .6), (1.35, 1.7), (1.33, 2.0), (1.25, 2.10), (1.0, 2.12)], sides=32)
     for y in (.34, 1.02, 1.92):
         s.turned(CLAY, [(1.34, y-.055), (1.385, y-.035), (1.385, y+.035), (1.34, y+.055)], sides=32)
@@ -416,12 +443,23 @@ def bread():
     s.body(SAND, (0, 1.05, -.14), (1.74, 1.72, 1.18), .62, .5, lat=12, lon=32)
     for y, w, d in ((.34, 1.69, 1.15),):
         s.body(ROCK, (0, y, -.14), (w+.06, .20, d+.05), .3, .46, lat=5, lon=32)
-    # Cream icing runs over the top: the roof.
-    s.body(CREAM, (0, 2.20, -.14), (1.42, .66, .97), .8, .6, lat=8, lon=28)
-    for k in range(13):
-        a = tau*k/13
-        x, z = 1.34*np.sign(cos(a))*abs(cos(a))**.62, -.14+.92*np.sign(sin(a))*abs(sin(a))**.62
-        s.body(CREAM, (x, 2.13-.10*(k % 2), z), (.22, .20+.08*(k % 2), .17), .9, 1, None, 6, 10)
+    # A brown crust over the top: the roof. It ends in a soft wavy edge, like a loaf that rose too far.
+    def skin(up, a, out):
+        r = cos(up)**.62
+        return (1.74*out*r*np.sign(cos(a))*abs(cos(a))**.5, 1.05+1.72*out*sin(up)**.62, -.14+1.18*out*r*np.sign(sin(a))*abs(sin(a))**.5)
+    rows = []
+    for t in (0, .12, .28, .46, .64, .82, .94, 1, 1.02):
+        out = 1.0 if t > 1 else 1.05 if t < .9 else 1.045 if t < 1 else 1.03
+        rows.append([skin(pi/2*(1-t)+t*(.40+.07*sin(7*a+.6)), a, out) for a in np.linspace(tau, 0, 49)])
+    s.patch(CLAY, rows, lined=True)
+    for x0 in (-.95, -.30, .35):  # the baker's cuts
+        cut = []
+        for t in np.linspace(0, 1, 7):
+            x, z = x0+.42*t, .48-1.1*t
+            r = (abs(x/1.827)**4+abs((z+.14)/1.239)**4)**.25
+            cut.append((x, 1.05+1.806*(1-r**(2/.62))**.31, z))
+        for side, w in ((0, .055),):
+            s.rod(HONEY_LIGHT, w, cut, 7, True)
     # A stout chimney of bricks.
     for k in range(5):
         s.body((CLAY, SOIL_TOP)[k % 2], (.95, 2.62+.15*k, -.55), (.25-.01*k, .085, .25-.01*k), .3, .3, lat=4, lon=14)
@@ -501,9 +539,9 @@ def hats():
     s.flowers((-1.26, .32, 1.10), .48, 8, PINK, .8)
     s.hanging(-1.15, 2.14, 1.12, 1.05)
     for x in (-.52, .32):
-        s.rod(SAND, .012, [(x, 2.20, 1.30), (x, 2.02, 1.34)], 5)
-    s.board(-.10, 1.86, 1.16, .46, 1.34, CREAM, CLAY)
-    s.note(-.42, 1.30, 1.0)
+        s.rod(SAND, .012, [(x, 2.20, 1.30), (x, 2.06, 1.34)], 5)
+    s.board(-.10, 1.90, 1.10, .38, 1.34, CREAM, CLAY, False)
+    s.note(-.42, 1.16, 1.0)
     for side in (-1, 1):
         s.porthole((side*1.33, 1.35, -.20), .24, (side, 0, 0), CREAM)
     return s

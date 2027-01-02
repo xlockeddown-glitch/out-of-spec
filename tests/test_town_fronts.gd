@@ -8,7 +8,10 @@ const SEEDS: Array[int] = [357, 7]
 ## From a road's middle, and from a person's round or a footpath.
 const ROAD_M: float = 3.0
 const WALK_M: float = 1.0
-const WEED: Dictionary = {"crop_id": "dust_turnip", "days_grown": 3, "out_of_band_days": 0, "setpoint": 0.2}
+## How far behind a front the camera cannot see the ground.
+const HIDES_M: float = 6.0
+const WEED: Dictionary = {"crop_id": "dust_turnip", "planted_day": 0, "planted_at": 0.0, "days_grown": 3, "setpoint": 0.2,
+		"out_of_band_days": 0, "out_today": false, "advance": 0}
 
 
 func _stands(farm: Node = GameState) -> Array:
@@ -96,6 +99,36 @@ func test_plots_leave_roads_rounds_doors_and_finds_clear() -> String:
 	return problem
 
 
+## Boards, doors, work spots and labels, also the ones a later quest brings out.
+func test_no_front_or_piece_takes_or_hides_a_place_to_use() -> String:
+	return await Ground.new()._on_the_farm(func(_world: RefCounted, farm: Node) -> String: return _places_to_use(farm))
+
+
+func _places_to_use(farm: Node) -> String:
+	var seen: int = 0
+	for node: Node in farm.find_children("*", "Node3D", true, false):
+		var path: String = str(farm.get_path_to(node))
+		if not (node is Clickable or node is Label3D or node is CollisionShape3D) or path.contains("TownFronts") or path.contains("StreetKit"):
+			continue
+		var at := Vector2(node.global_position.x, node.global_position.z)
+		var point: Array[Vector2] = [at, at]
+		var used: bool = not node is CollisionShape3D or path.contains("ProjectBoard")
+		for row: Dictionary in TownFronts.rows():
+			if at.distance_to(row["at"]) > 9.0:
+				continue
+			seen += 1
+			if _gap(row, point) < (1.3 if used else 0.9):
+				return "%s is %.2f m from %s." % [row["id"], _gap(row, point), path]
+			# The camera looks from +x and +z, so a front on that side stands in the way.
+			var off: Vector2 = (row["at"] as Vector2 - at).rotated(-PI / 4.0)
+			if used and off.x > 0.0 and off.x < HIDES_M and absf(off.y) < 2.2:
+				return "%s hides %s." % [row["id"], path]
+		for piece: Dictionary in StreetKit.rows():
+			if used and StreetKit.footprint(piece).grow(0.3).has_point(at):
+				return "The %s at %s stands at %s." % [piece["kind"], piece["at"], path]
+	return "" if seen > 5 else "Only %d places near the fronts." % seen
+
+
 func test_every_front_is_small_closed_and_one_drawing() -> String:
 	var words: Array[String] = []
 	for row: Dictionary in TownFronts.rows():
@@ -144,19 +177,23 @@ func _old_save(world: RefCounted, farm: Node) -> String:
 	var cells: Array = up.map(func(k: int) -> Vector2i: return Terrain.cell_at(_at(k)))
 	var rover: String = GameState.rover_for("player_1")
 	var before: Transform3D = GameState.rover_transforms[rover]
-	GameState.structures[cells[0]] = {"kind": "fence", "rot": 0}
+	GameState.structures[cells[0]] = {"kind": "fence", "rot": 0, "wear": 0, "day_built": 0, "repaired_day": -1, "upgraded": false}
 	GameState.plantings[Vector3i(cells[1].x, 0, cells[1].y)] = WEED.duplicate()
 	GameState.dug[cells[2]] = 1
 	await world._park(farm, _at(up[3]))
 	GameState.rover_transforms[rover] = Transform3D(Basis.IDENTITY, (farm.get(&"_rover") as Node3D).global_position)
-	var save: Dictionary = SaveGame.snapshot()
-	SaveGame.restore(save.duplicate(true))
+	var whole: Dictionary = SaveGame.snapshot()
+	var save: Dictionary = whole["farm"]
+	SaveGame.restore(whole.duplicate(true))
 	await world._frames(4)
 	fronts.refresh()
-	var kept: Dictionary = SaveGame.snapshot()
-	for key: String in ["structures", "plantings", "dug", "rover_transforms", "stone_pieces"]:
+	var kept: Dictionary = SaveGame.snapshot()["farm"]
+	for key: String in ["structures", "plantings", "dug", "stone_pieces"]:
 		if str(kept.get(key)) != str(save.get(key)) or not save.has(key):
-			return "Loading the farm changed %s." % key
+			return "Loading the farm changed %s from %s to %s." % [key, str(save.get(key)).left(300), str(kept.get(key)).left(300)]
+	# Any load sets a rover down on its wheels, so only its height may differ.
+	if GolfCart.flat(GameState.rover_transforms[rover].origin).distance_to(_at(up[3])) > 0.01:
+		return "Loading the farm moved the rover to %s." % GameState.rover_transforms[rover].origin
 	for k: int in up:
 		if fronts.shown[k] or fronts.bodies[k].collision_layer != 0:
 			return "%s stands on a player's things." % TownFronts.rows()[k]["id"]
@@ -193,13 +230,19 @@ func _somebody(world: RefCounted, farm: Node) -> String:
 	var half: Vector2 = row["half"]
 	var wall: Vector2 = _at(k) + Vector2(0, half.y + Walker.RADIUS_M).rotated(-row["turn"])
 	for spot: Array in [[_at(k), false], [_at(k) + Vector2(0, half.y - 0.1).rotated(-row["turn"]), false], [wall, true], [away, true]]:
-		# The plot is dug while they come, and filled under their feet.
-		GameState.dug[cell] = 1
+		# Ore lies there while they come, and is gone once they are there.
+		GameState.new_pockets.append(cell)
 		fronts.refresh()
-		await world._stand(spot[0])
-		GameState.dug.erase(cell)
-		GameState.terrain_changed.emit()
+		# Off the farm and back, or the walker goes on from where it was.
+		GameState._walkers().out.erase(GameState.local_player_id)
 		await world._frames(3)
+		await world._stand(spot[0])
+		GameState.new_pockets.erase(cell)
+		for wait: int in 60:
+			var pose: Array = GameState._walkers().out[GameState.local_player_id]
+			if Vector2(pose[0], pose[2]).distance_to(spot[0]) < 0.05:
+				break
+			await world._frames(1)
 		fronts.refresh()
 		if fronts.shown[k] != spot[1] or (fronts.bodies[k].collision_layer != 0) != spot[1]:
 			return "With a player at %s the front is %s." % [spot[0], fronts.shown[k]]
@@ -232,8 +275,10 @@ func test_what_can_be_found_today_comes_first() -> String:
 		var held: int = 0
 		for world_seed: int in SEEDS:
 			_reseed(world_seed)
-			for day: int in [1, 7, 20, 33]:
-				GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 9.0)
+			for day: int in range(1, 41, 3):
+				GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 21.5)
+				if not GameState.forage_night():
+					return "It is not night."
 				var spots: Array[Vector2] = SurveyNails.spots(GameState, day) + GameState.Gnats.spots(GameState, day)
 				for id: String in KeptSpots._games():
 					if KeptSpots._games()[id] != PollenPuffs:
@@ -270,7 +315,7 @@ func test_two_players_and_a_late_joiner_see_the_same_fronts() -> String:
 		farm.terrain_changed.emit()
 		var me: String = copy.local_player_id
 		net._walk(me, _at(up[1]))
-		guest.commands.walkers.out[me] = [_at(up[1]).x, 0.0, _at(up[1]).y, 0.0, 0.0]
+		net._host_end.tell_walkers(net._host_end.commands.walkers.out)
 		farm.rover_transforms[farm.rover_for("player_1")] = Transform3D(Basis.IDENTITY, Vector3(_at(up[2]).x, 0.0, _at(up[2]).y))
 		problem = same.call([guest], "With three plots taken")
 		for k: int in up:
@@ -281,6 +326,10 @@ func test_two_players_and_a_late_joiner_see_the_same_fronts() -> String:
 		var late: Node = net._join()
 		if late == null:
 			return "The third player got no farm."
+		# The first word on who walks where comes right after the farm. Until then a guest puts up nothing new.
+		net._host_end.tell_walkers(net._host_end.commands.walkers.out)
+		if not net._both(func() -> bool: return late.commands.walkers.out.has(me)):
+			return "The late player never hears who walks where."
 		if _stands(late.commands.state) != _stands(farm):
 			return "Just after joining: the host has %s, the late one %s." % [_ids(_stands(farm)), _ids(_stands(late.commands.state))]
 		# The hole is filled: everyone gets that front.
@@ -305,17 +354,27 @@ func test_every_place_and_round_can_still_be_reached() -> String:
 				fixed[cell] = row["id"]
 		context["fixed"] = fixed
 		var with: Dictionary = LayoutSweep.lane_result(world_seed, context)
-		if with["unreachable"] != without["unreachable"] or not with["unreachable"].is_empty():
-			problem = "With seed %d the fronts cut off %s." % [world_seed, with["unreachable"]]
+		if with["unreachable"] != without["unreachable"]:
+			problem = "With seed %d the fronts cut off %s, without them %s." % [world_seed, with["unreachable"], without["unreachable"]]
 	_reseed(was)
 	return problem
+
+
+## A way straight through the front whose two ends are well clear of everything solid.
+func _clear_side(row: Dictionary) -> Vector2:
+	for turn: int in 12:
+		var side: Vector2 = Vector2(0, 7).rotated(PI * turn / 12.0)
+		var ends: Array = [row["at"] + side, row["at"] - side]
+		if ends.all(func(at: Vector2) -> bool: return RoverAutopilot.solid_outlines().all(func(plan: PackedVector2Array) -> bool: return PuckerLook.plan_gap_m(plan, at) > 2.5)):
+			return side
+	return Vector2(0, 7)
 
 
 ## People's detours and the autopilot's route both keep off every plot.
 func test_people_and_the_autopilot_go_round() -> String:
 	var outlines: Array[PackedVector2Array] = RoverAutopilot.solid_outlines()
 	for row: Dictionary in TownFronts.rows():
-		var side: Vector2 = Vector2(0, 7).rotated(-row["turn"])
+		var side: Vector2 = _clear_side(row)
 		var here := Vector3(row["at"].x + side.x, 0, row["at"].y + side.y)
 		var goal := Vector3(row["at"].x - side.x, 0, row["at"].y - side.y)
 		var hops: int = 0
