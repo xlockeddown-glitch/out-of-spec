@@ -6,11 +6,11 @@ extends PhobosHub
 ## which goes round the moon and comes back, and a mouse whose hops can be timed (MoonMouse).
 ##
 ## Booking (GameState.book_own_moon), the way home, the trip's end and a guest following the host are as on the
-## other moons (PhobosHub). It is a treat: no work, no finds, no dose, no cold, no level. Only the first landing is
-## saved here, in GameState.own_moon, and who met the mouse today, in GameState.animals_met. Every shape, colour and line is a [PLACEHOLDER].
+## other moons (PhobosHub). The little dents in the dust use the same daily book as the other moons.
 
 ## Where things stand (x, z); the ground says how high. Part 3's four are only level ground so far.
 const FLAG_AT := Vector2(2.8, -0.6)
+const SHELF_AT := Vector2(-0.2, 1.0)
 const PEBBLE_AT := Vector2(6.9, -0.6)
 const MOUSE_AT := Vector2(0.8, 5.0)
 const ARRIVE_FLAT := Vector2(-4.0, 3.9)
@@ -42,6 +42,7 @@ var seesaw: MoonSeesaw
 var _flag_sign: Label3D
 var _rock: String = ""
 var _places: Dictionary[String, Vector3] = {}
+var _stone_spots: Array[Vector2] = []
 
 
 ## Shows the moon whole: it goes only part of the way with whoever walks on it.
@@ -103,6 +104,9 @@ func _build_world() -> void:
 	console_click.clicked.connect(_on_console)
 	_build_flag()
 	_build_pebble()
+	finds = DustDents.new(self)
+	finds.settle(false)
+	finds.scatter()
 	GameState.own_moon_changed.connect(_refresh_flag.bind(false))
 	_refresh_flag(true)
 
@@ -175,6 +179,7 @@ func _build_stones() -> void:
 		var wide: float = rng.randf_range(0.18, 0.55) if at.length() < OwnMoonGround.WALK_M else rng.randf_range(0.6, 1.5)
 		var turned := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU).scaled(Vector3.ONE * wide * 0.5)
 		put.append(Transform3D(turned, OwnMoonGround.on(_rock, at) + Vector3.UP * wide * 0.12))
+		_stone_spots.append(at)
 	many.instance_count = put.size()
 	for i: int in put.size():
 		many.set_instance_transform(i, put[i])
@@ -188,6 +193,89 @@ func _build_stones() -> void:
 ## The height of the ground under a place.
 func ground_y(at: Vector3) -> float:
 	return OwnMoonGround.height(_rock, Vector2(at.x, at.z))
+
+
+## Keep the rock scatter and all four possible visitor sites the same on every day.
+class DustDents extends MoonFindField:
+	var moon: OwnMoonHub
+
+	func _init(in_hub: OwnMoonHub) -> void:
+		super(in_hub, Shuttle.OWN, OwnMoonGround.on(in_hub._rock, SHELF_AT))
+		moon = in_hub
+
+	func _columns() -> int:
+		return 5
+
+	func _build_rack() -> void:
+		Art.piece(_rack, "Frame", Art.dust_shelf)
+
+	func _home(at: Vector2) -> Vector3:
+		return OwnMoonGround.on(moon._rock, at)
+
+	func _field_m() -> float:
+		return OwnMoonGround.WALK_M - 1.0
+
+	func free_ground() -> Callable:
+		var visitors := FarTalks.cells(place)
+		return func(at: Vector2) -> bool:
+			if at.length() > _field_m() or not OwnMoonHub._is_free(at) or at.distance_to(SHELF_AT) < RACK_REACH_M + 0.6:
+				return false
+			if at.distance_to(MOUSE_AT) < ANIMAL_M or at.distance_to(PEBBLE_AT) < NEAR_M + 0.5:
+				return false
+			return not visitors.any(func(p: Vector2) -> bool: return at.distance_to(p) < VISITOR_M) \
+					and not moon._stone_spots.any(func(p: Vector2) -> bool: return at.distance_to(p) < 1.1)
+
+	func _cover(parent: Node3D, _index: int) -> Node3D:
+		return Art.piece(parent, "Dent", Art.dust_dent)
+
+	func _height() -> float:
+		return 0.2
+
+	func _clear() -> bool:
+		return true
+
+	func _float() -> void:
+		pass # The dents stay put between deals.
+
+	func lay_out() -> void:
+		super()
+		for lump: Lump in lumps:
+			if lump.gone:
+				continue
+			lump.root.position = lump.home
+			lump.body.transform = Transform3D.IDENTITY
+			# Follow the local slope, including the sides of the moon's larger hollows.
+			var p := lump.home
+			var dx := moon.ground_y(p + Vector3.RIGHT * 0.5) - moon.ground_y(p - Vector3.RIGHT * 0.5)
+			var dz := moon.ground_y(p + Vector3.BACK * 0.5) - moon.ground_y(p - Vector3.BACK * 0.5)
+			lump.dust.quaternion = Quaternion(Vector3.UP, Vector3(-dx, 1, -dz).normalized())
+			lump.dust.scale = Vector3.ONE
+			lump.find.position = Vector3.UP * _height()
+			lump.find.rotation.y = Art.FRONT_TURN
+			lump.find.scale = Vector3.ONE * 0.38
+
+	func _show(lump: Lump, delta: float) -> void:
+		var was := lump.show_s
+		lump.show_s += delta
+		var now := lump.show_s
+		var calm := GameSettings.reduced_effects()
+		if now < NUDGE_S:
+			if not calm:
+				lump.dust.scale = Vector3.ONE * (1.0 - 0.45 * now / NUDGE_S)
+			return
+		if was < NUDGE_S:
+			lump.dust.visible = false
+			Art.puff(self, lump.home + Vector3.UP * _height())
+			moon._thump()
+			hub._toast(lump.line)
+		var hop := 1.0 if calm else MoonAnimal.beat(now, NUDGE_S, NUDGE_S + MoonGravity.hop_s(place))
+		var over := hub.walker.global_position + Vector3.UP * OVER_M
+		lump.body.global_position = lump.home.lerp(over, hop) + Vector3.UP * (4.0 * hop * (1.0 - hop))
+		lump.find.position.y = _height() * (1.0 - hop)
+		lump.find.scale = Vector3.ONE * lerpf(0.38, 1.0, hop)
+		if hop >= 1.0:
+			lump.find.rotation.y = 0.0
+			_hold(lump, now)
 
 
 static func _is_free(at: Vector2) -> bool:

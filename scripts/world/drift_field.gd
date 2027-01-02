@@ -66,12 +66,13 @@ func _init(in_hub: PhobosHub, of_place: String, rack_at: Vector3) -> void:
 
 ## Adds it to its hub, with its rack. The finds come with scatter(), once the hub's trail is laid: the trail goes
 ## round the rack, and the finds keep off the trail.
-func settle() -> void:
+func settle(solid_rack: bool = true) -> void:
 	hub.add_child(self)
 	add_child(_rack)
 	_build_rack()
 	CuteLook.add_blob_shadow(_rack, Vector2(_rack_wide() * 0.5 + 0.35, 0.6), 0.4)
-	_rack.add_child(hub._unseen(hub._part("Solid", Vector3(0, 0.95, 0), Vector3(_rack_wide(), 1.9, 0.6), Color.GRAY, true)))
+	if solid_rack:
+		_rack.add_child(hub._unseen(hub._part("Solid", Vector3(0, 0.95, 0), Vector3(_rack_wide(), 1.9, 0.6), Color.GRAY, true)))
 	_rack.add_child(hub._label(_word("rack_sign"), Vector3(0, 3.5, 0)))
 	rack_click = hub._clickable(Clickable.new(), _rack.position + Vector3.UP * 0.6, Vector3(_rack_wide() + 0.1, 3.2, 1.0),
 			_word("rack_hint"), _word("rack_verb"), func() -> bool: return pick() == rack_click)
@@ -188,6 +189,10 @@ func _keep_solid(lump: Lump, whole: bool) -> void:
 		lump.solid.set_deferred(&"disabled", not whole)
 
 
+func _home(at: Vector2) -> Vector3:
+	return Vector3(at.x, 0, at.y)
+
+
 ## Puts today's lumps in their places.
 func lay_out() -> void:
 	day = GameClock.get_day_index()
@@ -197,7 +202,7 @@ func lay_out() -> void:
 		var lump := lumps[i]
 		lump.kind = deal[i]
 		lump.placed = i < spots.size()
-		lump.home = Vector3(spots[i].x, 0, spots[i].y) if lump.placed else Vector3.ZERO
+		lump.home = _home(spots[i]) if lump.placed else Vector3.ZERO
 		lump.show_s = -1.0
 		lump.mine = false
 		lump.gone = false

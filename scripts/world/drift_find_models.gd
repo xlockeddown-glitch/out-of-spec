@@ -30,7 +30,8 @@ static func piece(parent: Node3D, node_name: String, draw: Callable, at: Vector3
 static func find(parent: Node3D, kind: String) -> Node3D:
 	var draws: Dictionary[String, Callable] = {"gray_stone": gray_stone, "iron_lump": iron_lump, "sooty_stone": sooty_stone,
 		"dirty_snowball": dirty_snowball, "green_crystal": green_crystal, "glass_drop": glass_drop, "seed_packet": seed_packet,
-		"lost_glove": lost_glove, "frozen_tomato": frozen_tomato, "rubber_duck": rubber_duck}
+		"lost_glove": lost_glove, "frozen_tomato": frozen_tomato, "rubber_duck": rubber_duck,
+		"whisker_rock": whisker_rock, "radish_boot": radish_boot, "eclipse_cookie": eclipse_cookie, "royal_pea": royal_pea}
 	var out := piece(parent, "Find", draws[kind])
 	if kind == "rubber_duck":
 		Animals.bubble(out, "Helmet", 0.62, Vector3(0, 0.3, 0.1))
@@ -228,6 +229,67 @@ static func rubber_duck(kit: RoundKit) -> void:
 		kit.ball(Vector3.ONE * 0.027, Color.WHITE, Vector3(s * 0.105 - 0.012, 0.335, 0.316), Vector3.ZERO, 6)
 	kit.ball(Vector3(0.2, 0.06, 0.16), Color("#ff8a2b"), Vector3(0, 0.225, 0.33), Vector3(-8, 0, 0), 12)
 	kit.ball(Vector3(0.15, 0.045, 0.12), Color("#e06d1c"), Vector3(0, 0.195, 0.315), Vector3(8, 0, 0), 11)
+
+
+# --- The farm's own moon ----------------------------------------------------------
+
+static func dust_dent(kit: RoundKit) -> void:
+	# A rolled lip and a shadowed bowl. The skirt sinks into the slope.
+	kit.lathe([Vector2(0.72, -0.18), Vector2(0.68, 0.04), Vector2(0.55, 0.18), Vector2(0.45, 0.2),
+			Vector2(0.36, 0.13), Vector2(0.28, 0.065), Vector2(0, 0.055)] as Array[Vector2],
+			[DUST_DARK, DUST, DUST_LIGHT, DUST, DUST_DARK, INK] as Array[Color], Vector3.ZERO, Vector3.ZERO, 24)
+	for i: int in 9:
+		var a := i * 2.4
+		kit.ball(Vector3(0.25, 0.16, 0.2) * (0.6 + 0.2 * (i % 3)), DUST_LIGHT,
+				Vector3(cos(a) * 0.56, 0.15, sin(a) * 0.56), Vector3(0, i * 50, 0), 9)
+
+
+static func dust_shelf(kit: RoundKit) -> void:
+	stand(kit, DUST_LIGHT, Color("#7967a5"))
+
+
+static func whisker_rock(kit: RoundKit) -> void:
+	gray_stone(kit)
+	for s: int in [-1, 1]:
+		kit.ball(Vector3(0.48, 0.19, 0.2), INK, Vector3(s * 0.18, -0.01, 0.35), Vector3(0, 0, -s * 18))
+		kit.tube([Vector3(s * 0.28, -0.05, 0.35), Vector3(s * 0.4, -0.08, 0.35),
+				Vector3(s * 0.49, -0.01, 0.35), Vector3(s * 0.48, 0.09, 0.35)] as Array[Vector3], 0.084, INK, 9, 0.15)
+
+
+static func radish_boot(kit: RoundKit) -> void:
+	var plum := Color("#875795")
+	kit.ball(Vector3(0.87, 0.2, 0.58), INK, Vector3(0, -0.37, 0))
+	kit.ball(Vector3(0.87, 0.4, 0.57), plum, Vector3(0, -0.24, 0))
+	kit.can(0.26, 0.28, 0.43, plum, Vector3(-0.15, -0.3, 0))
+	kit.ring(0.26, 0.06, DUST_LIGHT, Vector3(-0.15, 0.12, 0))
+	for s: int in [-1, 1]:
+		var at := Vector3(-0.15 + s * 0.13, 0.23, s * 0.06)
+		kit.ball(Vector3(0.32, 0.34, 0.32), Color("#ef557a"), at)
+		for side: int in [-1, 1]:
+			kit.leaf(0.24, 0.12, Color("#85bf56"), at + Vector3.UP * 0.12, Vector3(15, 0, side * 35))
+
+
+static func eclipse_cookie(kit: RoundKit) -> void:
+	var toast := Color("#d08b48")
+	kit.ball(Vector3(0.93, 0.93, 0.27), toast, Vector3.ZERO, Vector3(-22, 0, 0), 22)
+	kit.frame = RoundKit.pose(Vector3.ZERO, Vector3(-22, 0, 0))
+	kit.ball(Vector3(0.84, 0.84, 0.18), DUST_LIGHT, Vector3(0, 0, 0.052), Vector3.ZERO, 22)
+	kit.ball(Vector3(0.71, 0.71, 0.18), toast, Vector3(0.08, 0.08, 0.082), Vector3.ZERO, 22)
+	for i: int in 6:
+		kit.ball(Vector3.ONE * 0.09, Color("#674237"), Vector3(0.08 + cos(i * 2.4) * 0.22, 0.08 + sin(i * 2.4) * 0.22, 0.14))
+
+
+static func royal_pea(kit: RoundKit) -> void:
+	var gold := Color("#f8c452")
+	kit.ball(Vector3.ONE * 0.48, Color("#8fc84d"), Vector3(0, -0.22, 0), Vector3.ZERO, 18)
+	kit.can(0.27, 0.34, 0.18, gold, Vector3(0, -0.06, 0))
+	for i: int in 6:
+		var a := i * TAU / 6.0
+		var at := Vector3(sin(a) * 0.29, 0.08, cos(a) * 0.29)
+		kit.can(0.135, 0.025, 0.26, gold, at)
+		kit.ball(Vector3.ONE * 0.12, gold, at + Vector3.UP * 0.26)
+	kit.ball(Vector3(0.51, 0.5, 0.28), Color("#67ccec"), Vector3(0, 0.16, 0.3), Vector3.ZERO, 10)
+	kit.ball(Vector3.ONE * 0.095, Color.WHITE, Vector3(-0.1, 0.26, 0.42))
 
 
 # --- The rack ---------------------------------------------------------------------

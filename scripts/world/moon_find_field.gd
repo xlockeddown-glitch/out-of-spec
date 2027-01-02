@@ -67,8 +67,8 @@ const UNDER: float = 0.55
 const SWAY: float = 0.1
 
 
-func _init(in_hub: PhobosHub, of_moon: String) -> void:
-	super(in_hub, of_moon, RACKS[of_moon])
+func _init(in_hub: PhobosHub, of_moon: String, rack_at: Vector3 = RACKS[of_moon]) -> void:
+	super(in_hub, of_moon, rack_at)
 	_rack.rotation.y = Art.FRONT_TURN
 
 

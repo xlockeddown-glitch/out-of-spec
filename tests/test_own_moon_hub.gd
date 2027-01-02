@@ -453,6 +453,52 @@ func test_the_pebble_flies_clear_of_everything() -> String:
 
 # --- The rest of the place -----------------------------------------------------------------
 
+func test_dents_stay_clear_on_all_three_rocks() -> String:
+	for rock: String in OwnMoon.rocks():
+		var problem := await _on(SIGNED.merged({"rock": rock}, true), func(hub: OwnMoonHub) -> String:
+			var field := hub.finds
+			var free := field.free_ground()
+			for day: int in range(1, 61):
+				var spots := field.spots_on(day, free)
+				if spots.size() != 6 or spots != field.spots_on(day, free):
+					return "Day %d has no steady set of six dents." % day
+				for at: Vector2 in spots:
+					if not OwnMoonHub._is_free(at) or at.length() >= OwnMoonGround.WALK_M:
+						return "A dent is off the path at %s." % at
+					for visit: Vector2 in FarTalks.cells(Shuttle.OWN):
+						if at.distance_to(visit) < MoonFindField.VISITOR_M:
+							return "A dent stands under a visitor."
+			for lump: DriftField.Lump in field.lumps:
+				hub.walker.position = lump.home
+				if not is_equal_approx(lump.home.y, hub.ground_y(lump.home)) or hub._without_mouse(hub._key_pick) != lump.click:
+					return "The dent at %s is out of reach." % lump.home
+			return "")
+		if problem != "":
+			return "%s: %s" % [rock, problem]
+	return ""
+
+
+func test_a_scoop_brings_the_find_up_and_fills_the_shelf() -> String:
+	return await _on(SIGNED, func(hub: OwnMoonHub) -> String:
+		var field := hub.finds
+		GameState.belt_finds_taken = {}
+		GameState.action_counts = {}
+		field.lay_out()
+		var lump := field.lumps[0]
+		hub.walker.position = lump.home
+		if not lump.find.visible or not lump.dust.visible:
+			return "The dent has nothing at the bottom."
+		lump.click.clicked.emit()
+		field._process(1.2)
+		if lump.dust.visible or not lump.body.global_position.is_equal_approx(hub.walker.global_position + Vector3.UP * DriftField.OVER_M):
+			return "The find did not hop up."
+		field._process(DriftField.DONE_S)
+		hub.walker.position = field._rack.position
+		if not lump.gone or hub._without_mouse(hub._key_pick) != field.rack_click or not field._rack.has_node("Kept_" + lump.kind):
+			return "The shelf by the flag is missing the find or its prompt."
+		return "")
+
+
 func test_the_console_flies_home_and_the_name_is_on_the_screen() -> String:
 	return await _on(SIGNED, func(hub: OwnMoonHub) -> String:
 		var seen: Array[String] = []

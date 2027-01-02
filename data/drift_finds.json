@@ -1,5 +1,5 @@
 {
-  "_note": "Slices 1051, 1052, 1056 and 1215. Small finds around an outpost, new ones every day (DriftFinds): dusty lumps that float at the belt, ice bubbles on the ground at Frostline, top hats on tubs at Hullabaloo, foil parcels on Phobos, dust bunnies on Deimos. `deal` is how often a kind comes up against the others, `good` is what goes into the store. A place may have its own `words`; the rest come from `words` below. Counts are [PLACEHOLDER].",
+  "_note": "Slices 1051, 1052, 1056 and 1215. Small finds around an outpost, new ones every day (DriftFinds): dusty lumps that float at the belt, ice bubbles on the ground at Frostline, top hats on tubs at Hullabaloo, foil parcels on Phobos, dust bunnies on Deimos and dust dents on the farm's own moon. `deal` is how often a kind comes up against the others, `good` is what goes into the store. A place may have its own `words`; the rest come from `words` below. Counts are [PLACEHOLDER].",
   "places": {
     "asteroid_belt": {
       "per_day": 8,
@@ -84,6 +84,26 @@
         "left_one": "There's one dust bunny left to look under today.",
         "left_some": "There are {left} dust bunnies left to look under today.",
         "book_hint": "Look under the dust bunnies near the trail on Deimos."
+      }
+    },
+    "own_moon": {
+      "per_day": 6,
+      "same_a_day": 2,
+      "kinds": ["iron_lump", "sooty_stone", "green_crystal", "glass_drop", "seed_packet", "lost_glove", "whisker_rock", "radish_boot", "eclipse_cookie", "royal_pea"],
+      "words": {
+        "verb": "Scoop up the dust",
+        "hint": "Something is at the bottom of this dent",
+        "new": "That's a new one for your shelf!",
+        "gone": "Somebody already scooped that one up.",
+        "moved": "The dust has shifted. Look for fresh dents.",
+        "rack_hint": "See what you've found in the dust",
+        "rack_none": "Scoop up the dust in the little dents. One of each kind of find goes on this shelf.",
+        "rack_some": "You've found {found} of the {all} kinds of things in the dust.",
+        "rack_all": "You've found all {all} kinds of things in the dust!",
+        "left_none": "You've checked all the dents for today.",
+        "left_one": "There's one dent left to check today.",
+        "left_some": "There are {left} dents left to check today.",
+        "book_hint": "Scoop up the dust in the little dents on your own moon."
       }
     }
   },
@@ -174,6 +194,14 @@
     "chocolate_coin": { "name": "Chocolate coin", "deal": 4, "good": "walk_collectibles/nutrient_pack",
       "line": "It's a chocolate coin. A smuggler once got paid with a whole bag of these and only noticed at home." },
     "mars_marble": { "name": "Mars marble", "deal": 2, "good": "crystal_ore",
-      "line": "It's a marble with red and orange swirls. On your rack it looks just like a very small Mars." }
+      "line": "It's a marble with red and orange swirls. On your rack it looks just like a very small Mars." },
+    "whisker_rock": { "name": "Rock with a mustache", "deal": 5, "good": "stone",
+      "line": "A strip of black fur is glued to this rock. It looks just like a mustache." },
+    "radish_boot": { "name": "Boot full of radishes", "deal": 4, "good": "walk_collectibles/seed_stock",
+      "line": "Somebody grew radishes in a boot. There's a packet of seeds tucked in the toe." },
+    "eclipse_cookie": { "name": "Eclipse cookie", "deal": 3, "good": "walk_collectibles/nutrient_pack",
+      "line": "It's a round cookie with a crescent of frosting. Somebody ate the rest of the frosting." },
+    "royal_pea": { "name": "Pea in a crown", "deal": 2, "good": "crystal_ore",
+      "line": "It's a frozen pea in a gold crown. The crystal in the crown is bigger than the pea." }
   }
 }
