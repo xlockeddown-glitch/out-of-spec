@@ -1,6 +1,6 @@
 extends NearlySection
 ## The two pitches, lamps and counters all follow the same crossings. At a match
-## leave the completed counts in view for the whole response window.
+## keep the completed counts in view through the response window or until verified.
 const LIT := 0.17
 var job := PenhallowDoubleNine.new()
 var sounds: Array[AudioStreamPlayer] = []
@@ -47,7 +47,7 @@ func _picture() -> void:
 	if row.stage in ["watch", "check"]:
 		time = PenhallowDoubleNine.seconds(row)
 	var lap := fmod(time, p.hall)
-	var matched: bool = time >= p.hall and lap <= p.tap_seconds
+	var matched: bool = time >= p.hall and (fixed or lap <= p.tap_seconds)
 	for i: int in 2:
 		var tick := PenhallowDoubleNine.ticks(time, i == 1, fixed)
 		var count := floori(PenhallowDoubleNine.ticks(p.hall if matched else lap, i == 1, fixed))

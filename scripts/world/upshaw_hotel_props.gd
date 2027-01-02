@@ -16,16 +16,14 @@ func hotel() -> void:
 	RoundKit.node(self, "BreakfastClocks", "penhallow_nine_cases", _cases)
 	for side: int in [-1, 1]:
 		bobs.append(RoundKit.node(self, "HallBob" if side < 0 else "DiningBob",
-			"penhallow_nine_bob", _bob, Vector3(side * 0.44, 2.29, 0.17)))
+			"penhallow_nine_bob", _bob, Vector3(side * 0.44, 2.17, 0.17)))
 	warmer = RoundKit.node(self, "LeopoldWarmer", "penhallow_jam_bath", _bath)
 	warmer.visible = false
 
 
 func lobby() -> void:
 	name = "UpshawReadingSeat"
-	strip = RoundKit.node(self, "NeedleMirror", "upshaw_tension_mirror", func(kit: RoundKit) -> void:
-		kit.box(Vector3(0.15, 0.037, 0.004), Art.STEEL, Vector3.ZERO, Vector3.ZERO, 0.002)
-		kit.rod(Vector3(-0.05, -0.013, 0.003), Vector3(-0.03, 0.013, 0.003), 0.004, Color.WHITE),
+	strip = RoundKit.node(self, "NeedleMirror", "upshaw_tension_mirror", _mirror,
 		Vector3(0.34, 0.485, 0.675) + Vector3(0, sin(deg_to_rad(25)), cos(deg_to_rad(25))) * 0.054, Vector3(-25, 0, 0))
 	stool = RoundKit.node(self, "MerrittSeat", "upshaw_claret_stool", _seat, Vector3(-0.10, 0, 1.42))
 	stool.visible = false
@@ -51,8 +49,8 @@ func show_book(farm: Node) -> void:
 
 static func _cases(kit: RoundKit) -> void:
 	for x: float in [-0.44, 0.44]:
-		var face := Vector3(x, 2.35, 0.16)
-		kit.box(Vector3(0.62, 1.03, 0.15), Art.WALNUT, Vector3(x, 2.04, 0.08), Vector3.ZERO, 0.07)
+		var face := Vector3(x, 2.23, 0.16)
+		kit.box(Vector3(0.62, 1.03, 0.15), Art.WALNUT, Vector3(x, 1.92, 0.08), Vector3.ZERO, 0.07)
 		kit.can(0.36, 0.36, 0.12, Art.WINE, face, Art.LYING_X, 20)
 		kit.can(0.30, 0.30, 0.03, Art.CREAM, face + Vector3.BACK * 0.12, Art.LYING_X, 20)
 		var hub := face + Vector3.BACK * 0.16
@@ -76,6 +74,11 @@ static func _bath(kit: RoundKit) -> void:
 		kit.can(0.13, 0.125, 0.23, Art.WINE if i == 1 else Art.TERRA, foot)
 		kit.can(0.14, 0.14, 0.06, Art.BRASS_LIGHT, foot + Vector3.UP * 0.22)
 		kit.ball(Vector3(0.14, 0.10, 0.035), Art.CREAM, foot + Vector3(0, 0.12, 0.12))
+
+
+static func _mirror(kit: RoundKit) -> void:
+	kit.box(Vector3(0.15, 0.037, 0.004), Art.STEEL, Vector3.ZERO, Vector3.ZERO, 0.002)
+	kit.rod(Vector3(-0.05, -0.013, 0.003), Vector3(-0.03, 0.013, 0.003), 0.004, Color.WHITE)
 
 
 static func _seat(kit: RoundKit) -> void:

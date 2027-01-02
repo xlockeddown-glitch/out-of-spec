@@ -768,7 +768,7 @@
       "ticks": "{n} ticks",
       "gain": "The dining room clock gains one second every {hall} seconds. How many minutes does it gain in a day?",
       "minutes": "{n} minutes",
-      "wrong": "That would put the hands in the wrong place by tomorrow morning.",
+      "wrong": "That would mean one extra tick every {gap} seconds. We counted one extra tick in {hall} seconds.",
       "hint": "A day has {day} seconds. Divide by {hall} to find the extra seconds, then by 60 to get minutes.",
       "nut": "It gains {gain} minutes a day. Lowering the weight, or bob, makes each swing take longer.",
       "lower": "Turn the nut to lower the bob",

@@ -70,7 +70,7 @@ func solo(misses: Dictionary, trials: Dictionary = {}) -> String:
 			var got: Dictionary = farm.call(step[0], job.id, step[1])
 			if not got.ok or farm.side_state[job.id].stage != step[2]:
 				return "Stuck at %s with %s." % [step, got]
-			if i == 2:
+			if i == 2 or step[2] in ["watch", "warm", "check"]:
 				var saved: Dictionary = Offers.new()._saved(farm)
 				var held: Dictionary = farm.side_state[job.id].duplicate()
 				var why: String = farm.farm_from_dict(saved)
@@ -183,7 +183,7 @@ func _keepsake(props: UpshawHotelProps) -> String:
 	for part: MeshInstance3D in props.find_children("*", "MeshInstance3D", true, false):
 		for vertex: Vector3 in part.mesh.get_faces():
 			var at: Vector3 = props.transform * (part.transform * vertex)
-			if at.z > -4.60 or at.x < 4.8 or at.x > 6.5:
+			if at.z > -4.60 or at.x < 4.8 or at.x > 6.5 or at.y > ElevatorRoom.WALL_M:
 				return "The new furniture left its section of wall at %s." % at
 	return ""
 

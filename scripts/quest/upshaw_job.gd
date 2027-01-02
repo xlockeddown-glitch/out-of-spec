@@ -28,9 +28,10 @@ func place_problem(farm: Node, who: String, _stage: String, act: String, arg: Va
 	if why != "":
 		return why
 	var row: Dictionary = farm.side_state[id]
-	if act == "answer" and row.found & HINT and row.value == arg:
-		return line("wrong", numbers())
-	return problem(row, act, arg)
+	var refusal := problem(row, act, arg)
+	if refusal == "" and act == "answer" and row.found & HINT and row.value == arg and costs(arg):
+		return mistake(arg)
+	return refusal
 
 
 ## If a damaged book has every reading while still asking for one, let the
@@ -60,7 +61,7 @@ func numbers() -> Dictionary:
 
 
 func page(row: Dictionary, lines: Array, action: StringName = &"side_step", choices: Dictionary = {}) -> Dictionary:
-	var out := {"title": line("title"), "lines": lines, "action": action, "choices": choices}
+	var out := {"title": line("title"), "lines": lines, "action": action, "choices": choices, "cost": action == &"side_answer"}
 	if row.found & HINT:
 		out.explanation = line("hint", numbers())
 		out.lines.append(out.explanation)
@@ -72,9 +73,13 @@ func advance(row: Dictionary, stage: String, words: String = "") -> Dictionary:
 	return {"row": row, "line": words}
 
 
-func answer(right: bool, stage: String) -> Dictionary:
+func mistake(_value: float) -> String:
+	return line("wrong", numbers())
+
+
+func answer(right: bool, stage: String, value: float = 0.0) -> Dictionary:
 	if not right:
-		return {"right": false, "line": "", "hint": line("wrong", numbers()), "hint_bit": HINT}
+		return {"right": false, "line": "", "hint": mistake(value), "hint_bit": HINT}
 	return {"right": true, "stage": stage, "found": 0, "line": ""}
 
 

@@ -77,8 +77,13 @@ func read(_farm: Node, row: Dictionary, _thing: int) -> Dictionary:
 	return advance(row, "gain" if row.found == 3 else "counts")
 
 
+func mistake(value: float) -> String:
+	var interval := GameClock.HOURS_PER_DAY * 60.0 / value
+	return line("wrong", {"gap": SP811.integer(roundi(interval)), "hall": SP811.integer(tune().pendulums.hall)})
+
+
 func judge(_farm: Node, _row: Dictionary, value: float) -> Dictionary:
-	return answer(value == gain(), "nut")
+	return answer(value == gain(), "nut", value)
 
 
 func card(row: Dictionary) -> Dictionary:
