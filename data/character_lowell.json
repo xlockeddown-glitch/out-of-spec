@@ -95,7 +95,7 @@
   ],
   "choices": [
     {
-      "id": "ask_cold",
+      "id": "ask_day",
       "text": "Aren't you cold?",
       "replies": {
         "steady": "My hands are. I stand in front of an oven all night, so I don't get much practice at this."
@@ -104,7 +104,7 @@
       "min_friendship": 0
     },
     {
-      "id": "ask_mother",
+      "id": "ask_about_mother",
       "text": "How is your mother?",
       "replies": {
         "steady": "She's eighty-one, and she beat me at arm wrestling last Sunday. I wasn't letting her win."

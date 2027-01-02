@@ -95,7 +95,7 @@
   ],
   "choices": [
     {
-      "id": "ask_sound",
+      "id": "ask_day",
       "text": "What's your favorite sound?",
       "replies": {
         "steady": "My dad's keys in the front door. I've got that one on tape, and I don't play it for the radio."
@@ -104,7 +104,7 @@
       "min_friendship": 0
     },
     {
-      "id": "ask_radio",
+      "id": "ask_about_radio",
       "text": "What do you do at the radio?",
       "replies": {
         "steady": "I make all the noises. If you hear a storm in one of our plays, that's me with a big sheet of tin."

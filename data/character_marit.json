@@ -95,7 +95,7 @@
   ],
   "choices": [
     {
-      "id": "ask_luck",
+      "id": "ask_day",
       "text": "Have you caught anything?",
       "replies": {
         "steady": "Not today. I caught a boot last week, and it was my own."
@@ -104,7 +104,7 @@
       "min_friendship": 0
     },
     {
-      "id": "ask_ferry",
+      "id": "ask_about_ferry",
       "text": "What was the ferry like?",
       "replies": {
         "steady": "Slow, noisy and always full. We crossed the same bit of water six times a day, and I never got tired of it."
@@ -132,7 +132,7 @@
     "dishes": {
       "liked": {
         "fish_chowder": "Chowder! We used to have this on the ferry every Friday. Thank you, you've made my day.",
-        "reed_loaf": "Is it still warm? Oh, it is. I'm going to cut the end off right now."
+        "reed_porridge": "Is it still warm? Oh, it is. I'm going to sit right down and eat it."
       },
       "neutral": "Thank you! I'll have it when I stop for lunch.",
       "disliked": {

@@ -95,7 +95,7 @@
   ],
   "choices": [
     {
-      "id": "ask_lost",
+      "id": "ask_day",
       "text": "Do you ever get lost?",
       "replies": {
         "steady": "Every week. That's how I know which places need a map."
@@ -104,7 +104,7 @@
       "min_friendship": 0
     },
     {
-      "id": "ask_maps",
+      "id": "ask_about_maps",
       "text": "How do you make a map?",
       "replies": {
         "steady": "I walk, I measure, and I write it down. Then I do it all again, because I've dropped the paper."
@@ -132,7 +132,7 @@
     "dishes": {
       "liked": {
         "cumin_stew": "That smells like my mother's kitchen! I'm going to eat this very slowly. Thank you.",
-        "trail_bar": "That's perfect. I can eat it with one hand and hold the tape measure in the other."
+        "squash_slices": "Those are perfect. I can eat them with one hand and hold the tape measure in the other."
       },
       "neutral": "Thank you! I forgot to pack lunch, so this is good timing.",
       "disliked": {
