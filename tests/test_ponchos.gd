@@ -179,7 +179,7 @@ func _outfits(model: WalkerModel) -> String:
 		if not wool:
 			return "No dyed wool on " + part.name
 	for side: int in 2:
-		if model._poncho_parts[side + 3].get_parent() != model._arms[side]:
+		if not model._arms[side].is_ancestor_of(model._poncho_parts[side + 3]):
 			return "A shoulder did not lift with the arm."
 		model.pose_leg(side, 0.5, 0.0)
 		if model._poncho_parts[0].get_blend_shape_value(side) <= 0.0:

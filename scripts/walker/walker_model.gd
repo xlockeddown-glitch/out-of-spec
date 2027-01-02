@@ -30,6 +30,8 @@ const NAME_TAG_CLOSE_M: float = 2.1
 const SEATED_PACK := Vector3(0.49 / FIGURE_SCALE, 0.58, 0.54)
 ## How much of their length coats keep on a seat, so the hem clears it, and the height they hang from.
 const SEATED_HEM: float = 0.72
+## How thick loose trousers stay on a thigh that lies on a seat.
+const SEATED_TROUSERS: float = 0.6
 const COLLAR_M: float = 0.9
 ## A driver's thighs lift the poncho's front, which is drawn up a little to clear the dashboard.
 const SAT_ON_HEM: float = 0.93
@@ -940,6 +942,7 @@ func set_seated(on: bool) -> void:
 		leg.position.z = seated_center.z if on else 0.0
 	_hero.sit(on)
 	_place_coat()
+	_cover_clothes()
 	if _pack != null:
 		_pack.scale = _pack_scale() * (SEATED_PACK if on else Vector3.ONE)
 		# The deck beside the seat leaves no room for the wrench.
@@ -1270,6 +1273,8 @@ func _cover_clothes() -> void:
 		var joint: Node = piece.get_parent()
 		if joint == _hem or joint == _upper or joint in _arms or joint in _elbows or joint in _hero.sleeves:
 			piece.visible = show_under
+		elif joint in _hero.thighs:
+			piece.scale.z = SEATED_TROUSERS if _seated else 1.0
 	if _coat_root != null:
 		_coat_root.visible = show_under
 	for piece: MeshInstance3D in _coat_sleeves:

@@ -197,8 +197,10 @@ func test_all_clothes_clear_the_seat() -> String:
 	var worst: String = ""
 	for slot: StringName in [Loadout.HEAD, Loadout.UPPER, Loadout.LOWER]:
 		for part: Dictionary in Loadout.parts_of(slot):
-			for seated_first: bool in [false, true]:
-				var model := WalkerModel.new()
+			for who: int in 6:
+				var id: String = HeroBody.ids()[who % 3]
+				var seated_first: bool = who > 2
+				var model := WalkerModel.new("", id)
 				if seated_first:
 					model.set_seated(true)
 				model.set_loadout({slot: part["id"]})
@@ -206,9 +208,9 @@ func test_all_clothes_clear_the_seat() -> String:
 				model.set_seated(true)
 				var low: float = _lowest(model)
 				if low < -0.15:
-					worst = "%s hangs %.3f m below the seat." % [part["id"], -low]
+					worst = "%s on %s hangs %.3f m below the seat." % [part["id"], id, -low]
 				model.set_seated(false)
-				var fresh := WalkerModel.new()
+				var fresh := WalkerModel.new("", id)
 				fresh.set_loadout({slot: part["id"]})
 				fresh.set_coat_color("teal")
 				if not is_equal_approx(_lowest(model), _lowest(fresh)):
@@ -230,9 +232,32 @@ func _lowest(model: WalkerModel) -> float:
 			pose = parent.transform * pose
 			parent = parent.get_parent_node_3d()
 		# A box around a tilted boot is much bigger than the boot.
-		for corner: Vector3 in mesh.mesh.get_faces():
+		for corner: Vector3 in _drawn(mesh, model):
 			low = minf(low, (pose * corner).y)
 	return low
+
+
+## The corners of a mesh as they are drawn: a lab coat is bent by its bones.
+func _drawn(mesh: MeshInstance3D, model: WalkerModel) -> PackedVector3Array:
+	if not mesh.mesh is ArrayMesh or not HeroCoat.moves(mesh.mesh):
+		return mesh.mesh.get_faces()
+	var bones: HeroCoat = model._hero.coat_bones
+	var moved: Array[Transform3D] = []
+	for bone: int in bones.get_bone_count():
+		moved.append(bones.get_bone_global_pose(bone) * bones.get_bone_global_rest(bone).affine_inverse())
+	var out := PackedVector3Array()
+	for surface: int in mesh.mesh.get_surface_count():
+		var data: Array = mesh.mesh.surface_get_arrays(surface)
+		var corners: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var held: PackedInt32Array = data[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = data[Mesh.ARRAY_WEIGHTS]
+		var each: int = held.size() / corners.size()
+		for i: int in corners.size():
+			var at := Vector3.ZERO
+			for k: int in each:
+				at += moved[held[i * each + k]] * corners[i] * weights[i * each + k]
+			out.append(at)
+	return out
 
 
 ## The box around every mesh of the model, in the model's own space.
