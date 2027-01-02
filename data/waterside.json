@@ -9,10 +9,11 @@
 	},
 	"numbers": {
 		"path_margin_m": 0.18, "prompt_margin_m": 2.5, "find_margin_m": 1.25,
+		"castle_margin_m": 2.0, "pit_margin_m": 1.0,
 		"boat_margin_m": 3.4, "walk_margin_m": 1.0, "zone_m": 32
 	},
 	"pieces": [
-		["jetty", -54.6, -17.5, 72, 0.88],
+		["jetty", -54.35, -17.5, -108, 0.88],
 		["jetty", -69.2, 55, 80, 0.95],
 		["jetty", -68, 70.1, 30, 1],
 

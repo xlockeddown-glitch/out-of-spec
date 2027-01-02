@@ -43,16 +43,36 @@ func _clear(row: Dictionary, targets: Array[Vector2], lanes: Dictionary) -> Stri
 		for m: int in range(floori(RiverSpeedQuest.tune().moor_m), ceili(RiverSpeedQuest.tune().end_m) + 1):
 			if at.distance_to(RiverSpeedQuest.river_at(m)) < radius + RiverBoat.LONG_M:
 				return "In the rowing course"
-		for vertex: Vector3 in StreetKit.model(row.kind).verts:
-			var point: Vector3 = row.pose * vertex
-			if WestRiver.gap_m(Vector2(point.x, point.z)) > 0.0:
-				return "A board reaches walkable ground"
+		if WestRiver.gap_m(at) > 0.0:
+			return "A landing stands in walkable water"
 	elif Fishing.by_river(at) or WestRiver.shore_m(at) < radius + Fishing.RIVER_REACH_M:
 		return "On a fishing approach"
 	for target: Vector2 in targets:
 		if target.is_finite() and at.distance_to(target) < radius + 0.4:
 			return "On a find, stand or water prompt at %s" % target
 	return ""
+
+
+## Check even landings the layout would silently drop. The river's collision
+## rectangles do not overlap, so their intersections must cover the whole box.
+func test_every_jetty_fits_inside_existing_deep_water() -> String:
+	var data := Waterside.table()
+	var count := 0
+	for entry: Array in data.pieces:
+		if entry[0] != "jetty":
+			continue
+		count += 1
+		var at := Vector2(entry[1], entry[2])
+		var radius: float = data.models.jetty[0] * entry[4]
+		var box := Rect2(at, Vector2.ZERO).grow(radius)
+		var blocked := 0.0
+		for block: Rect2 in WestRiver.blocks():
+			blocked += box.intersection(block).get_area()
+		if not is_equal_approx(blocked, box.get_area()):
+			return "A corner of the jetty at %s is walkable" % at
+		if not Waterside._water_clear({"at": at, "radius": radius, "kind": Waterside.JETTY}):
+			return "The water check rejected the jetty at %s" % at
+	return "" if count > 0 else "Missing jetties"
 
 
 func test_twenty_seeds_leave_every_place_clear() -> String:
@@ -71,7 +91,12 @@ func test_twenty_seeds_leave_every_place_clear() -> String:
 		var targets := _targets(farm, day)
 		var dealt := hash(MapFillNear.dealt_layout(farm.world_seed))
 		var rows := Waterside.candidates(farm.world_seed)
+		Forage.layout(farm.world_seed, day, true)
+		var morning := [Forage._ground, Forage._morning, Forage._sites.duplicate(), Forage._pearls]
 		var before := Waterside.layout(farm, day, rows)
+		if morning != [Forage._ground, Forage._morning, Forage._sites, Forage._pearls]:
+			problem = "Drawing the garden changed the dew morning on seed %d" % farm.world_seed
+			break
 		var land := before.filter(func(row: Dictionary) -> bool: return row.kind != Waterside.JETTY)
 		if land.is_empty() or before.size() == land.size():
 			problem = "Missing bank or landing on seed %d" % farm.world_seed

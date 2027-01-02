@@ -72,7 +72,7 @@ static func candidates(world_seed: int) -> Array[Dictionary]:
 		return out
 	var ground := FarmBorders.open_ground(world_seed)
 	var kept := FarmEdges.keep_clear(world_seed)
-	kept.merge(SurfaceScatter._seed_delta(world_seed))
+	var ore := SurfaceScatter._seed_delta(world_seed)
 	kept.merge(Structures.Lots.cells())
 	var prompts: Array[Vector2] = [StationLayout.LAKE_SHORE_AT, StationLayout.RIVER_BANK_AT,
 			Fishing.RACK, Fishing.BENCH, RiverSpeedQuest.LANDING, RiverSpeedQuest.STAND,
@@ -114,6 +114,8 @@ static func candidates(world_seed: int) -> Array[Dictionary]:
 		if ground.border_stones.any(func(rock: Dictionary) -> bool: return at.distance_to(rock.at) < radius + rock.size.x):
 			continue
 		row.cells = _cells(row)
+		if row.cells.any(func(cell: Vector2i) -> bool: return ore.has(cell)):
+			continue
 		var basis := Basis(Vector3.UP, deg_to_rad(entry[3])).scaled(Vector3.ONE * size)
 		var y := WestRiver.level_m(at)
 		if kind != JETTY:
@@ -128,6 +130,9 @@ static func candidates(world_seed: int) -> Array[Dictionary]:
 ## Both dew mornings, animal homes, old shapes and knock stones are already collected
 ## by MugTrays. Read the actual slots too, including kept or replacement sites on old farms.
 static func _places(farm: Node, day: int) -> Array[Vector2]:
+	# Looking up the night's lights can ask for a different dew morning.
+	var kept := [Forage._ground, Forage._morning, Forage._sites, Forage._pearls]
+	Forage._sites = Forage._sites.duplicate()
 	var points: Array[Vector2] = MugTrays._sites(farm.world_seed, day).duplicate()
 	points.append_array(SurveyNails.spots(farm, day))
 	points.append_array(GameState.Gnats.spots(farm, day))
@@ -150,6 +155,10 @@ static func _places(farm: Node, day: int) -> Array[Vector2]:
 			elif game == PollenPuffs:
 				var span: Vector2 = PollenPuffs.deal(farm.world_seed, day, slot, 1).span
 				points.append_array([at - span, at + span])
+	Forage._ground = kept[0]
+	Forage._morning = kept[1]
+	Forage._sites = kept[2]
+	Forage._pearls = kept[3]
 	return points
 
 
@@ -166,8 +175,9 @@ static func _taken(farm: Node) -> Dictionary[Vector2i, bool]:
 		taken[cell] = true
 	for cell: Vector2i in farm.new_pockets:
 		taken[cell] = true
-	taken.merge(GameState.Castles.cells(GameState.Castles.site(farm), 2.0))
-	taken.merge(GameState.Shoes.cells(GameState.Shoes.site(farm), 1.0))
+	var numbers: Dictionary = table().numbers
+	taken.merge(GameState.Castles.cells(GameState.Castles.site(farm), numbers.castle_margin_m))
+	taken.merge(GameState.Shoes.cells(GameState.Shoes.site(farm), numbers.pit_margin_m))
 	return taken
 
 
