@@ -272,6 +272,16 @@ func set_body(body_id: String) -> void:
 		if is_instance_valid(part):
 			part.free()
 	_body_parts.clear()
+	for leg: MeshInstance3D in _legs:
+		# The old operator's trousers hang on the joint itself.
+		leg.mesh = null
+		leg.material_override = null
+	# The can is made in the size that fits the body, and each body turns the pick its own way.
+	if _fuel_can != null:
+		_fuel_can.free()
+		_fuel_can = null
+	if _pick != null:
+		_pick.basis = Basis.IDENTITY
 	_put_on_body(body_id)
 	for side: int in 2:
 		_legs[side].transform = Transform3D(Basis.IDENTITY, _leg_joint(side))
@@ -871,6 +881,7 @@ func pose_arm(side: int, angle: float, outward: float, bend: float = 0.0, rest: 
 		# Its arms hang from narrower shoulders, so they stay a little further out.
 		outward += _hero.arm_out
 		_elbows[side].rotation = Vector3.ZERO
+		_hero.wrists[side].rotation = Vector3.ZERO
 	_elbows[side].rotation.x = ELBOW_RAD * rest + bend
 	_arms[side].rotation = Vector3(angle, 0.0, outward * (-1.0 if side == 0 else 1.0))
 	if side == 1:
@@ -892,7 +903,8 @@ func pose_upper(lift_m: float, turn: Vector3, stretch: Vector3, sway_m: float = 
 ## The dyed coat panels follow the body, and the coat they lie on.
 func _place_coat() -> void:
 	if _coat_root != null:
-		_coat_root.transform = _figure.transform * _upper.transform * (_hem.transform if _hem != null else Transform3D.IDENTITY)
+		# The coat of a main character sits down by its own bones, so the hem is not pushed up.
+		_coat_root.transform = _figure.transform * _upper.transform * (_hem.transform if _hem != null and _hero == null else Transform3D.IDENTITY)
 
 
 func pose_head(turn: Vector3) -> void:
@@ -1006,9 +1018,15 @@ func set_seated(on: bool) -> void:
 		pose_arm(side, SEATED_ARM_RAD if on else 0.0, 0.0)
 		if on:
 			_elbows[side].rotation.x = SEATED_ELBOW_RAD
-			if _hero != null:
-				(_motion as HeroMotion).lay_hand(self, side, _hero.lap(side))
+	_lay_hands()
 	_place_name_tag()
+
+
+## The hands of a seated main character lie on what it wears.
+func _lay_hands() -> void:
+	if _seated and _hero != null:
+		for side: int in 2:
+			(_motion as HeroMotion).lay_hand(self, side, _hero.lap(side))
 
 
 func is_seated() -> bool:
@@ -1272,6 +1290,8 @@ func set_coat_color(color_id: String) -> void:
 		var cloth: MeshInstance3D = OperatorArt.made(panel, -_upper_from_ground()) if _hero == null else _hero.made(panel, -_upper_from_ground())
 		cloth.material_override = dye
 		_coat_root.add_child(cloth)
+		if _hero != null:
+			_hero.coat_bones.hold(cloth)
 	for side: int in 2:
 		var end: String = OperatorArt.SIDES[side]
 		if _hero != null:
@@ -1357,12 +1377,13 @@ func _cover_clothes() -> void:
 		piece.visible = show_under
 	for piece: MeshInstance3D in _dressing:
 		var joint: Node = piece.get_parent()
-		if joint == _hem or joint in _arms or joint in _elbows or (_hero != null and joint in _hero.sleeves):
+		if joint == _hem or joint == _upper or joint in _arms or joint in _elbows or (_hero != null and joint in _hero.sleeves):
 			piece.visible = show_under
 	if _coat_root != null:
 		_coat_root.visible = show_under
 	for piece: MeshInstance3D in _coat_sleeves:
 		piece.visible = show_under
+	_lay_hands()
 
 
 ## Sets the floating co-op name tag above the character (name + total-level title).

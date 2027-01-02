@@ -21,6 +21,8 @@ const MOVED_M: float = 1.5
 ## Sitting: how much nearer the feet come than straight legs, so the knees bend up.
 const SIT_REACH: float = 0.86
 const SIT_ANKLE_M: float = 0.05
+## How far a lifted foot stays under the hip, in thighs. Beside the hip, the knee would have no way to bend but out.
+const FOOT_UNDER: float = 0.9
 ## Where a hand lies on the knee under it.
 const LAP := Vector3(0.0, 0.075, 0.03)
 ## The steepest it stands on its toes, before the feet leave the ground.
@@ -43,6 +45,8 @@ var shins: Array[Node3D] = []
 var feet: Array[Node3D] = []
 var wrists: Array[Node3D] = []
 var torso: MeshInstance3D
+## Moves the lower half of a lab coat with the thighs.
+var coat_bones: HeroCoat
 ## How far out its arms hang when a pose says straight down.
 var arm_out: float
 ## A pose from outside moved the hips, so the heels may have to follow them up.
@@ -217,6 +221,9 @@ func wear(part: String) -> Array[MeshInstance3D]:
 			hung.append(_hang(sleeves[side * 2 + int("cuff" in part)], part, at(part)))
 		elif at(part).is_equal_approx(at("head")):
 			hung.append(_hang(_model._head, part, at(part)))
+		elif HeroCoat.moves(parts(id)[part].mesh):
+			hung.append(_hang(_model._upper, part, -_model._upper_from_ground()))
+			coat_bones.hold(hung[-1])
 		else:
 			hung.append(_hang(_model._hem, part, -_model._upper_from_ground()))
 	return hung
@@ -321,6 +328,9 @@ func put_on() -> Array[Node]:
 		hung.append(piece)
 		if look != "head":
 			_model._eyes.append(piece)
+	coat_bones = HeroCoat.new(self)
+	_model._upper.add_child(coat_bones)
+	hung.append(coat_bones)
 	_straps = made("straps", -ground)
 	_model._upper.add_child(_straps)
 	hung.append(_straps)
@@ -381,14 +391,17 @@ func _process(delta: float) -> void:
 
 ## Makes the legs, the hands and the loose parts follow the walker's pose.
 func settle(delta: float = 0.0) -> void:
+	var upper: Basis = _model._upper.transform.basis
 	for side: int in 2:
 		_stand(side)
+		coat_bones.follow(side, thighs[side].basis, upper, _model.is_seated() or _model._mounted)
 		var held: bool = holds(side)
 		_open_hands[side].visible = not held
 		_fists[side].visible = held
 		if held:
 			wrists[side].rotation = Vector3.ZERO
-	_straps.visible = _model._pack.visible
+	# Under a coat the straps of the pack don't show.
+	_straps.visible = _model._pack.visible and not in_coat()
 	if is_inside_tree():
 		_swing(delta)
 
@@ -409,6 +422,8 @@ func _stand(side: int) -> void:
 	var foot := Transform3D(leg.basis.orthonormalized(), leg * _foot_from_leg[side])
 	var hip: Vector3 = _model._upper.transform * (hips[side] + _model._upper_from_ground())
 	var pole := Vector3(hips[side].x * 1.2, 0.0, -1.0)
+	if not _model.is_seated() and not _model._mounted and foot.origin.z > hip.z:
+		foot.origin.y = minf(foot.origin.y, maxf(hip.y - _long[side].x * FOOT_UNDER, _touching(foot, side)))
 	if _model.is_seated():
 		pole = Vector3(hips[side].x * 1.6, 1.0, 0.0)
 	else:
@@ -419,6 +434,11 @@ func _stand(side: int) -> void:
 	thighs[side].transform = Transform3D(frame(found[0] - hip, found[1]) * _rest_ways[side * 2], hip)
 	shins[side].transform = Transform3D(frame(found[2] - found[0], found[1]) * _rest_ways[side * 2 + 1], found[0])
 	feet[side].transform = Transform3D(foot.basis, found[2])
+
+
+## The height of a foot that only just touches the ground, tipped as it is.
+func _touching(foot: Transform3D, side: int) -> float:
+	return -((Transform3D(foot.basis, Vector3.ZERO)) * sole(side)).position.y
 
 
 ## A hip higher than the leg is long lifts the heel. The toe stays where the pose put it.
@@ -508,10 +528,20 @@ func rest_feet(low: float) -> void:
 		_put_foot(side, ankle, 0.0)
 
 
-## Where a hand lies in the lap of a seated one.
+## Where a hand lies in the lap of a seated one. The skirt of a coat lies between them.
 func lap(side: int) -> Vector3:
 	_stand(side)
-	return shins[side].position + LAP
+	return shins[side].position + LAP + (place("coat_lap") if in_coat() else Vector3.ZERO)
+
+
+## Whether it wears a lab coat where it can be seen.
+func in_coat() -> bool:
+	if _model._coat_root != null and _model._coat_root.visible:
+		return true
+	for piece: MeshInstance3D in _model._dressing:
+		if piece.skin != null and piece.visible:
+			return true
+	return false
 
 
 ## A tail has no room behind it on a seat, so it lies round the hip.
