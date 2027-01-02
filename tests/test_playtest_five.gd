@@ -495,5 +495,5 @@ func test_read_the_probe_says_where_to_go_once() -> String:
 		if quest["id"] == "read_the_probe":
 			var line: String = QuestEngine.new_quest_line(QuestEngine.giver_name(quest), str(quest["title"]),
 				QuestEngine.phone_line(str(quest["offer_line"])), QuestEngine.step_text(quest["steps"][0]))
-			return "" if line.to_lower().count("south") == 1 and line.contains("just south of the plot") and line.to_lower().count("walk up") == 1 else "It says it twice: %s" % line
+			return "" if line.to_lower().count("south") == 1 and line.contains("just south of the plot") and line.to_lower().count("walk to") == 1 else "It says it twice: %s" % line
 	return "Setup: no such quest."
