@@ -2,7 +2,7 @@ class_name HeroMotion
 extends WalkerMotion
 ## How the three main characters move on foot: a walk and a run whose planted foot stays
 ## planted and rolls from heel to toe, arms of their own, weight that shifts while they stand,
-## and one small habit each. The vehicles, tools and games keep the poses of WalkerMotion.
+## and one small habit each. The vehicles, tools and games start from the poses of WalkerMotion.
 ## Looks only, like WalkerMotion. Every number here is a [PLACEHOLDER].
 
 enum { HIP_X, HIP_Y, PITCH, YAW, ROLL, STRETCH, HEAD_PITCH, HEAD_YAW, HEAD_ROLL, ARMS }
@@ -31,6 +31,8 @@ const HEAD_HZ: float = 3.6
 const WALK_HZ: float = 7.5
 const CALM: float = 0.72
 const HABIT_S: float = 2.4
+## Two small jumps with the arms up.
+const CHEER_S: float = 1.1
 const LOOK_S: float = 2.3
 const LOOK_YAW: Array[float] = [0.0, 0.50, 0.12, -0.55, -0.10, 0.0, 0.34, -0.38]
 const LOOK_PITCH: Array[float] = [0.0, 0.08, -0.16, 0.05, 0.16, -0.05]
@@ -65,6 +67,7 @@ var _toes: float = 0.0
 var _tap_toe: float = 0.0
 var _jump: float = 0.0
 var _moves_feet: bool = false
+var _cheer_s: float = 0.0
 
 
 func _init() -> void:
@@ -85,11 +88,12 @@ func reset() -> void:
 	_toes = 0.0
 	_tap_toe = 0.0
 	_jump = 0.0
+	_cheer_s = 0.0
 
 
-## Their own habit fills the wait, so they leave the meter in its pocket.
-func is_tapping() -> bool:
-	return false
+## Is happy for a moment, if it stands still.
+func cheer() -> void:
+	_cheer_s = CHEER_S
 
 
 func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
@@ -121,7 +125,11 @@ func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 		_walk(hero, speed)
 	else:
 		_idle(hero, drinking)
-		_habit(model, hero, wants)
+		if _cheer_s > 0.0:
+			_cheer(hero)
+		else:
+			_habit(model, hero, wants)
+	_cheer_s = maxf(_cheer_s - delta, 0.0)
 	_hold(drinking)
 	_spring(delta, moving)
 	for side: int in 2:
@@ -237,6 +245,24 @@ func _idle(hero: HeroBody, drinking: bool) -> void:
 	_to[HEAD_PITCH] += LOOK_PITCH[n % LOOK_PITCH.size()] * hero.number("look")
 	_to[HEAD_ROLL] += look * 0.16
 	_to[YAW] += look * 0.22
+
+
+func _cheer(hero: HeroBody) -> void:
+	_still_s = 0.0
+	_smiles = true
+	_to[HEAD_YAW] = 0.0
+	_to[HEAD_PITCH] = 0.10
+	if GameSettings.reduced_effects():
+		return
+	var at: float = CHEER_S - _cheer_s
+	var h: float = fmod(at / (CHEER_S * 0.5), 1.0)
+	_jump = 0.11 * 4.0 * h * (1.0 - h) * hero.number("bounce") * (1.0 if at < CHEER_S * 0.5 else 0.6)
+	_to[STRETCH] += 0.03 * sin(h * PI)
+	for side: int in 2:
+		var i: int = ARMS + side * ARM_SIZE
+		_to[i + SWING] = deg_to_rad(150.0)
+		_to[i + OUT] = deg_to_rad(34.0)
+		_to[i + BEND] = deg_to_rad(24.0)
 
 
 ## The thing it does now and then while it waits, a different one for each.

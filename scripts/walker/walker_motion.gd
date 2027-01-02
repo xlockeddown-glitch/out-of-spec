@@ -1,36 +1,15 @@
 class_name WalkerMotion
 extends RefCounted
-## How a WalkerModel moves on foot: a springy walk, breathing, blinking and looking around
-## when it stands, a tap on its meter after a while, and the poses for reading an instrument
-## and carrying the fuel can. Pure looks: it turns the model's joints and never moves the
-## model itself, its collider or its speed. Every number here is a [PLACEHOLDER].
+## The poses of a WalkerModel for the things a player does on foot: riding, fishing, mining,
+## shoveling and reading an instrument. HeroMotion adds the walk and the idle and puts the hands
+## of the main characters where these poses want them. Pure looks: it turns the model's joints and
+## never moves the model itself, its collider or its speed. Every number here is a [PLACEHOLDER].
 
 const MOVING_MPS: float = 0.1
 ## Cap the cadence beyond a normal run, even with a speed bonus.
 const MAX_STEPS_PER_S: float = 9.2
 const EASE_PER_S: float = 11.0
-const FOOT_LIFT_M: float = 0.15
-const BOB_M: float = 0.085
-const LEAN_RAD: float = 0.15
-const ROLL_RAD: float = 0.11
-const SQUASH: float = 0.09
-## The walking arms: how much further than the plain swing they go, and how far the elbows
-## bend, the arm in front more than the one behind.
-const ARM_REACH: float = 1.75
-const WALK_ELBOW_RAD: float = 0.45
-const BREATH_M: float = 0.012
-const BREATH_RAD_S: float = 2.3
-## Where it looks while it stands, in turn, this long each.
-const GLANCES: Array[float] = [0.0, 0.0, 0.55, 0.25, 0.0, -0.6, 0.0]
-const GLANCE_S: float = 1.5
-const GLANCE_EASE_PER_S: float = 5.0
-const BLINK_EVERY_S: float = 3.7
 const BLINK_S: float = 0.13
-## The first tap on the meter comes this long after it stops, and then every TAP_EVERY_S.
-const TAP_AFTER_S: float = 9.0
-const TAP_EVERY_S: float = 16.0
-const TAP_S: float = 3.2
-const TAP_RAD_S: float = 15.0
 ## It holds its meter up this long after it reads an instrument.
 const READ_S: float = 3.0
 ## Reading: the meter goes up high beside the head, as if it looked for a better signal, so
@@ -42,16 +21,6 @@ const ALOFT_OUTWARD_RAD: float = 0.38
 const ALOFT_LOOK := Vector3(0.14, 0.5, 0.0)
 const ALOFT_ROLL_RAD: float = -0.16
 const ALOFT_LEAN_RAD: float = 0.1
-## Tapping: how far the head bends down to the meter, how far the body hunches over it, and
-## how much each tap shakes the body and the pack.
-const TAP_NOD_RAD: float = 0.34
-const TAP_HUNCH_RAD: float = 0.2
-const TAP_SHAKE_RAD: float = 0.03
-const TAP_PACK_RAD: float = 0.05
-## A hand in front of the chest: the shoulder, the elbow, and how far it comes inward.
-const RAISED_ARM_RAD: float = 0.55
-const RAISED_ELBOW_RAD: float = 1.3
-const RAISED_INWARD_RAD: float = 0.42
 ## The share of the arm's swing left when it carries the can.
 const CARRY_SWING: float = 0.2
 
@@ -69,9 +38,7 @@ var _gait: float = 0.0
 var _still_s: float = 0.0
 var _time: float = 0.0
 var _reading_s: float = 0.0
-var _glance: float = 0.0
-## How far each hand is in front of the chest, and the left one up high, 0 to 1.
-var _raised: Array[float] = [0.0, 0.0]
+## How far the left hand is up high, 0 to 1.
 var _aloft: float = 0.0
 var _burden: float = 0.0
 
@@ -87,8 +54,6 @@ func reset() -> void:
 	_gait = 0.0
 	_still_s = 0.0
 	_reading_s = 0.0
-	_glance = 0.0
-	_raised = [0.0, 0.0]
 	_aloft = 0.0
 	_burden = 1.0 if carries else 0.0
 
@@ -98,14 +63,9 @@ func read() -> void:
 	_reading_s = READ_S
 
 
-## True while it stands and taps its meter.
-func is_tapping() -> bool:
-	return not carries and _reading_s <= 0.0 and _still_s >= TAP_AFTER_S and fmod(_still_s - TAP_AFTER_S, TAP_EVERY_S) < TAP_S
-
-
 ## True when the meter should be in its left hand.
 func shows_meter() -> bool:
-	return is_tapping() or (_reading_s > 0.0 and not carries)
+	return _reading_s > 0.0 and not carries
 
 
 ## Ground-relative dimensions from cute947_atv.py, with the bars straight.
@@ -225,46 +185,6 @@ func ride(model: WalkerModel, kind: String, delta: float) -> void:
 			model.pose_arm(side, 1.16 if powered else 1.10, 0.0, 0.52)
 
 
-func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
-	var speed: float = model.speed_mps
-	var moving: bool = speed >= MOVING_MPS
-	var share: float = 1.0 - exp(-EASE_PER_S * delta)
-	_time += delta
-	# No idle meter tap while waiting at the hatch. Actual readings still take priority.
-	_still_s = 0.0 if moving or drinking else _still_s + delta
-	_reading_s = 0.0 if moving else maxf(_reading_s - delta, 0.0)
-	_gait = move_toward(lerpf(_gait, 1.0 if moving else 0.0, share), 1.0 if moving else 0.0, delta * 0.5)
-	if moving:
-		var step_m: float = maxf(WalkerModel.STEP_M * WalkerModel.FIGURE_SCALE, speed / MAX_STEPS_PER_S)
-		_phase = fmod(_phase + speed * delta * PI / step_m, TAU)
-	elif _gait <= 0.0:
-		_phase = 0.0
-	var front: float = sin(_phase) * _gait
-	var rise: float = cos(_phase) * _gait
-	# Move the planted sole back at ground speed for one step. The other foot
-	# travels forward the same distance while lifted.
-	var travel: float = asin(sin(_phase)) / PI * WalkerModel.STEP_M * _gait
-	var angle: float = asin(travel / (2.0 * model._leg_y))
-	model.pose_leg(0, angle, maxf(rise, 0.0) * FOOT_LIFT_M)
-	model.pose_leg(1, -angle, maxf(-rise, 0.0) * FOOT_LIFT_M)
-
-	var breath: float = sin(_time * BREATH_RAD_S) * (1.0 - _gait)
-	var spring: float = absf(rise)
-	var squash: float = (0.5 * _gait - spring) * SQUASH - breath * 0.008
-	model.pose_upper(spring * BOB_M + breath * BREATH_M,
-		Vector3(-LEAN_RAD * _gait - TAP_HUNCH_RAD * _raised[0] + ALOFT_LEAN_RAD * _aloft
-			+ _tap_beat() * TAP_SHAKE_RAD, 0.0, front * ROLL_RAD + ALOFT_ROLL_RAD * _aloft),
-		Vector3(1.0 + squash * 0.5, 1.0 - squash, 1.0 + squash * 0.5))
-	_pose_arms(model, front, breath, share)
-	_pose_head(model, front, breath, delta)
-	# The pack is heavy and follows the body half a beat late. The wrench rattles in it.
-	model.pose_pack(Vector3(sin(_phase * 2.0 - 0.9) * 0.05 * _gait - _tap_beat() * TAP_PACK_RAD, 0.0, -sin(_phase - 0.7) * 0.07 * _gait))
-	model.pose_wrench(sin(_phase * 2.0 - 1.6) * 0.08 * _gait)
-	# The needle trembles at rest and jumps with each step. The dial faces back, so left is positive.
-	model.pose_needle(0.35 + 0.12 * sin(_time * 2.3) * sin(_time * 0.9) - (0.9 + 0.5 * sin(_phase * 2.0)) * _gait)
-	model.show_meter(shows_meter())
-
-
 ## The game starts at once. The cast and splash play over its first sweep.
 func fish(model: WalkerModel, water: Vector3, phase: String, age: float) -> void:
 	var still: bool = GameSettings.reduced_effects()
@@ -302,44 +222,6 @@ func fish(model: WalkerModel, water: Vector3, phase: String, age: float) -> void
 func _hold_pole(model: WalkerModel, raise: float, lift: float, prize: bool, _tilt: float) -> void:
 	model.pose_arm(1, 0.55 + raise * 1.18, 0.13, 0.73, 0.0)
 	model.pose_arm(0, 0.48 + lift * (1.65 if prize else 0.9), -0.36 + lift * 0.7, 0.96, 0.0)
-
-
-func _pose_arms(model: WalkerModel, front: float, breath: float, share: float) -> void:
-	# These ease in and out, on top of a swing that is followed at once. Reading lifts the
-	# left hand up high. To tap, both hands meet in front of the chest.
-	var tapping: float = 1.0 if is_tapping() else 0.0
-	_aloft = lerpf(_aloft, 1.0 if shows_meter() and not is_tapping() else 0.0, share)
-	for side: int in 2:
-		_raised[side] = lerpf(_raised[side], tapping, share)
-	_burden = lerpf(_burden, 1.0 if carries else 0.0, share)
-	var tap: float = 0.13 * _tap_beat()
-	for side: int in 2:
-		# Leg 0 goes forward with a positive angle, and its arm goes back.
-		var swing: float = WalkerModel.ARM_SWING * ARM_REACH * front * (-1.0 if side == 0 else 1.0)
-		var burden: float = _burden if side == 1 else 0.0
-		var outward: float = 0.05 + breath * 0.02 + 0.06 * _gait
-		var aloft: float = _aloft if side == 0 else 0.0
-		var angle: float = lerpf(swing * lerpf(1.0, CARRY_SWING, burden), RAISED_ARM_RAD, _raised[side])
-		var walking: float = WALK_ELBOW_RAD * _gait * (1.0 + 0.7 * signf(swing) * absf(front))
-		var bend: float = lerpf(walking * (1.0 - burden),
-			RAISED_ELBOW_RAD + (tap if side == 1 else 0.0), _raised[side])
-		model.pose_arm(side, lerpf(angle, ALOFT_ARM_RAD, aloft),
-			lerpf(lerpf(outward, -RAISED_INWARD_RAD, _raised[side]), ALOFT_OUTWARD_RAD, aloft),
-			lerpf(bend, ALOFT_ELBOW_RAD, aloft), 1.0 - burden)
-
-
-## The tapping finger's beat, -1 to 1.
-func _tap_beat() -> float:
-	return sin(_still_s * TAP_RAD_S) if is_tapping() else 0.0
-
-
-func _pose_head(model: WalkerModel, front: float, breath: float, delta: float) -> void:
-	var busy: bool = _gait > 0.0 or shows_meter()
-	var look: float = 0.0 if busy else GLANCES[int(_still_s / GLANCE_S) % GLANCES.size()]
-	_glance = lerpf(_glance, look, 1.0 - exp(-GLANCE_EASE_PER_S * delta))
-	model.pose_head(Vector3(-TAP_NOD_RAD * _raised[0] + LEAN_RAD * 0.7 * _gait + breath * 0.012, _glance,
-		-front * ROLL_RAD * 0.8 - _glance * 0.08) + ALOFT_LOOK * _aloft)
-	model.pose_eyes(fmod(_time, BLINK_EVERY_S) > BLINK_EVERY_S - BLINK_S)
 
 
 ## The shoulder leads the pick. The wrist follows through just after contact.

@@ -27,6 +27,7 @@ const LAP := Vector3(0.0, 0.075, 0.03)
 const TIPTOE_RAD: float = 1.1
 const LOOSE := { "hz": 2.5, "damp": 0.25, "most": 30.0, "inward": 6.0, "spin": 0.0, "wind": 0.3 }
 
+static var _ids: Array[String] = []
 static var _models: Dictionary[String, Dictionary] = {}
 
 var id: String
@@ -85,11 +86,21 @@ static func has(body: String) -> bool:
 	return body != "" and DataManager.has_record(TABLE, StringName(body), "bodies")
 
 
+## In the order of the data. Kept, because every walker asks for its character each frame.
 static func ids() -> Array[String]:
+	if not _ids.is_empty():
+		return _ids
 	var all: Array[String] = []
 	for row: Dictionary in DataManager.get_records(TABLE, "bodies"):
 		all.append(str(row.id))
-	return all
+	all.make_read_only()
+	_ids = all
+	return _ids
+
+
+## What a character is called.
+static func called(body: String) -> String:
+	return str(DataManager.get_record(TABLE, StringName(body), "bodies").get("name", ""))
 
 
 ## Part name -> its mesh and its joint, for the body, the clothes cut for it, and what it swaps when it sits.

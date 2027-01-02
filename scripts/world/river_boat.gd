@@ -49,26 +49,22 @@ class Rower extends "res://scripts/walker/tractor_passenger.gd":
 	func _process(_delta: float) -> void:
 		pass
 
-	## How far the oars are ahead when it reaches for them. The main characters have shorter arms.
+	## How far the oars are ahead when it reaches for them.
 	func reaches() -> float:
-		return -0.6 if _hero == null else -0.2
+		return -0.2
 
 	## At 0 the arms reach forward, and at 1 the handles are at the chest.
-	## The main characters hold on to `oars`, which are in the boat with them.
+	## The hands hold on to `oars`, which are in the boat with them.
 	func row(pulled: float, oars: Array[Node3D] = []) -> void:
 		seat.hide()
 		_lean = 0.0
-		var leans: float = lerpf(-0.26 if _hero == null else -0.5, 0.2, pulled)
+		var leans: float = lerpf(-0.5, 0.2, pulled)
 		_bend_over(Basis(Vector3.RIGHT, leans))
-		if _hero != null:
-			pose_head(Vector3(-leans * 0.7, 0.0, 0.0))
-			for side: int in oars.size():
-				# It faces the stern, so the oar on the boat's left is on its right.
-				var handle: Vector3 = oars[side].transform * Vector3((0.5 - side) * 2.0 * HELD_M, 0, 0)
-				_hold(1 - side, (transform * _figure.transform).affine_inverse() * handle)
-			return
-		for side: int in 2:
-			pose_arm(side, lerpf(1.25, 0.55, pulled), 0.0, lerpf(0.25, 1.5, pulled), 0.0)
+		pose_head(Vector3(-leans * 0.7, 0.0, 0.0))
+		for side: int in oars.size():
+			# It faces the stern, so the oar on the boat's left is on its right.
+			var handle: Vector3 = oars[side].transform * Vector3((0.5 - side) * 2.0 * HELD_M, 0, 0)
+			_hold(1 - side, (transform * _figure.transform).affine_inverse() * handle)
 
 
 func _ready() -> void:

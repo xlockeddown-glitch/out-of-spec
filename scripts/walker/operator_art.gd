@@ -1,12 +1,12 @@
 class_name OperatorArt
 extends RefCounted
-## The rounded Remote Operator's modelled parts, for the cute look: the body in one model and
-## the fitted loadout wear in another. Every part is modeled in meters around the joint it
+## The rounded field tech's modeled parts: the body in one model and the fitted wear in another.
+## Players wear the pack, its gauge and the meter from here, and the bedrolls that belong to their
+## clothes. The body itself is only for people who are not players (StrangerFigure). Every part is modeled in meters around the joint it
 ## turns on, and its node stands at that joint, measured from the ground between the feet.
 
 const BODY: String = "res://assets/voxels_cute/remote_operator.glb"
 const WEAR: String = "res://assets/voxels_cute/operator_wear.glb"
-const PONCHO: String = "res://assets/voxels_cute/operator_poncho.glb"
 const SIDES: Array[String] = ["_l", "_r"]
 ## The light edge, and how much of the material's own color it takes. [PLACEHOLDER]
 const EDGE: float = 0.55
@@ -44,7 +44,7 @@ static func edged(material: StandardMaterial3D) -> StandardMaterial3D:
 
 static func _all() -> Dictionary[String, Dictionary]:
 	if _parts.is_empty():
-		for path: String in [BODY, WEAR, PONCHO]:
+		for path: String in [BODY, WEAR]:
 			var model: Node = (load(path) as PackedScene).instantiate()
 			for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 				var piece := node as MeshInstance3D

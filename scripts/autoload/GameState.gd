@@ -2341,8 +2341,8 @@ var xp_certificates_spent: Dictionary = {}
 ## host only (buy_standard, clear_lab_area). It stays on the farm that gave it.
 var one_use_held: Dictionary = {}
 ## Player id -> { "name": the character's name, "parts": slot -> part id } (Loadout).
-## A player with no entry has the defaults and no name. set_loadout() is the only
-## writer, for the player who asks; the host keeps it and syncs it to every guest.
+## A player with no entry has the defaults and no name. "hero" is who they chose to be (set_hero).
+## Each setter writes for the player who asks; the host keeps it and syncs it to every guest.
 var player_loadouts: Dictionary = {}
 ## Crop id -> how many of that crop Lin has bought in spec, from the whole farm.
 ## sell_harvest_to_lin() is the only writer; a quest counts it.
@@ -4254,6 +4254,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 			door_secret = {}
 		elif field == "letters":
 			letters = Letters.clean(value)
+		elif field == "player_loadouts":
+			player_loadouts = Loadout.clean_heroes(value)
 		elif field == "substrate_stock":
 			substrate_stock = Substrates.clean_stock(value)
 		elif field == "tank_substrates":
@@ -7337,6 +7339,26 @@ func boots(player_id: String = "") -> String:
 	return str(id) if TowerTop.is_paint(id) else ""
 
 
+## The main character `player_id` chose, or the one they start as. Cheap: every walker asks each frame.
+func hero_of(player_id: String = "") -> String:
+	player_id = _player(player_id)
+	var kept: Variant = player_loadouts.get(player_id, {})
+	var id: Variant = kept.get("hero", "") if kept is Dictionary else ""
+	return id if Loadout.is_hero(id) else Loadout.first_hero(player_id)
+
+
+## Whether `player_id` has chosen who they are. False in a farm from before there was a choice.
+func has_chosen_hero(player_id: String = "") -> bool:
+	var kept: Variant = player_loadouts.get(_player(player_id), {})
+	return kept is Dictionary and Loadout.is_hero(kept.get("hero", ""))
+
+
+func set_hero(hero_id: String, player_id: String = "") -> String:
+	if not Loadout.is_hero(hero_id):
+		return "There is no character by that name."
+	return _set_cloth(_player(player_id), "hero", hero_id)
+
+
 func _set_cloth(player_id: String, key: String, color_id: String) -> String:
 	if not player_loadouts.has(player_id) and player_loadouts.size() > MAX_KNOWN_GUESTS:
 		return "This farm can't remember any more players."
@@ -7936,7 +7958,7 @@ func loadout_of(player_id: String = "") -> Dictionary:
 	var name_text: Variant = (kept as Dictionary).get("name", "") if kept is Dictionary else ""
 	var raw_coat: Variant = (kept as Dictionary).get("coat_color", "") if kept is Dictionary else ""
 	var coat: String = str(raw_coat) if Cosmetics.is_coat_color(raw_coat) else ""
-	return { "name": Loadout.clean_name(name_text), "parts": Loadout.clean((kept as Dictionary).get("parts", {}) if kept is Dictionary else {}), "coat_color": coat, "poncho": poncho(player_id), "boots": boots(player_id) }
+	return { "name": Loadout.clean_name(name_text), "parts": Loadout.clean((kept as Dictionary).get("parts", {}) if kept is Dictionary else {}), "coat_color": coat, "poncho": poncho(player_id), "boots": boots(player_id), "hero": hero_of(player_id) }
 
 
 ## Sets the character's name and parts for `player_id` only (a request carries no
