@@ -8,6 +8,8 @@ extends WalkerMotion
 enum { HIP_X, HIP_Y, PITCH, YAW, ROLL, STRETCH, HEAD_PITCH, HEAD_YAW, HEAD_ROLL, ARMS }
 enum { SWING, OUT, TURN, BEND, HAND, ARM_SIZE }
 const CHANNELS: int = ARMS + ARM_SIZE * 2
+## Where a hand holds the handlebar of a scooter, measured from the ground.
+const SCOOTER_GRIP := Vector3(0.31, 1.085, -0.485)
 
 ## Below the first speed it strolls. Above the second it is at a full run.
 const STROLL_MPS: float = 0.8
@@ -466,6 +468,18 @@ func grip(model: WalkerModel, side: int, point: Vector3) -> void:
 	model._hero.closed[side] = true
 	model._hero.wrists[side].rotation = Vector3.ZERO
 	reach_for(model, side, model._upper.transform.affine_inverse() * point, Vector3(-1.0 if side == 0 else 1.0, -1.0, 0.25))
+
+
+## Standing on a scooter, both hands close round the handlebar and turn with it.
+func ride(model: WalkerModel, kind: String, delta: float) -> void:
+	super(model, kind, delta)
+	if kind not in [FirstWheels.SCOOTER, FirstWheels.ELECTRIC] or model._stem == null:
+		return
+	var hop: Vector3 = Vector3.UP * model._ride_slot.position.y
+	var pivot: Vector3 = model._stem.position * model._ride_slot.model_scale
+	for side: int in 2:
+		var bar := Vector3(-SCOOTER_GRIP.x if side == 0 else SCOOTER_GRIP.x, SCOOTER_GRIP.y, SCOOTER_GRIP.z)
+		grip(model, side, (pivot + model._stem.basis * (bar - pivot) + hop) / model._figure.scale.y)
 
 
 ## Lays an open hand on `point`, measured in the figure.

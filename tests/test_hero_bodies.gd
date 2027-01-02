@@ -639,3 +639,70 @@ func test_the_wind_spoons_turn_faster_when_mika_runs() -> String:
 	var quick: float = spoons.rotation.y - calm
 	model.free()
 	return "" if calm > 0.0 and quick > calm * 3.0 else "They turn %.2f standing and %.2f running." % [calm, quick]
+
+
+func test_the_order_of_dressing_does_not_matter() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		var dress: Array[Callable] = [
+			func() -> void: model.set_suit(WalkerModel.GUEST_SUITS[0]),
+			func() -> void: model.set_loadout({
+				Loadout.HEAD: "sun_brim_hat", Loadout.UPPER: "calibration_lab_coat", Loadout.LOWER: "botanist_waders" }),
+			func() -> void: model.set_coat_color("teal"),
+			func() -> void: model.set_poncho("plum"),
+			func() -> void: model.set_seated(true)]
+		var wanted: Array[String] = []
+		for first: int in dress.size():
+			for way: int in [1, -1]:
+				for i: int in dress.size():
+					dress[posmod(first + i * way, dress.size())].call()
+				var seen: Array[String] = _shape(model)
+				# The coat under the poncho counts too.
+				model.set_poncho("")
+				seen += _shape(model)
+				if wanted.is_empty():
+					wanted = seen
+				elif seen != wanted:
+					return "Starting with step %d, way %d, it looks different." % [first, way]
+				model.set_seated(false)
+				model.set_coat_color("")
+				model.set_loadout({})
+				model.set_suit(WalkerModel.GUEST_SUITS[1])
+		return "")
+
+
+func test_a_made_tool_stays_off_the_ground_at_any_speed() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		for kind: String in Smithing.numbers().kinds:
+			var tool := WalkerModel.HandTool.new(model, { "id": 1, "kind": kind })
+			model._hands[1].add_child(tool)
+			for speed: float in [0.0, Walker.SPEED_MPS, Walker.SPEED_MPS * Walker.RUN_MULTIPLIER]:
+				model.speed_mps = speed
+				for i: int in 60:
+					_step(model)
+					tool.pose()
+					var low: float = (tool.tool.global_transform * tool.bounds).position.y
+					if not tool.visible or low < 0.0:
+						return "The %s is %.3f m over the ground at %.1f m/s." % [kind, low, speed]
+			tool.free()
+		return "")
+
+
+func test_both_hands_stay_on_every_handlebar() -> String:
+	var problem: String = _each(func(model: WalkerModel) -> String:
+		for kind: String in [FirstWheels.SCOOTER, FirstWheels.ELECTRIC, FirstWheels.ATV, FirstWheels.MOTORCYCLE, FirstWheels.MINE_CART]:
+			CoopWalkers.rolling["rider"] = kind
+			CoopWalkers.last_ride["rider"] = kind
+			for i: int in 40:
+				model.show_gear("rider")
+				_step(model)
+			for side: int in 2:
+				var point: Vector3 = { FirstWheels.ATV: WalkerMotion.ATV_GRIP_RIGHT, FirstWheels.MOTORCYCLE: Motorcycle.GRIP_RIGHT,
+					FirstWheels.MINE_CART: MineCart.GRIP_RIGHT }.get(kind, HeroMotion.SCOOTER_GRIP)
+				point.x *= -1.0 if side == 0 else 1.0
+				var off: float = model._hands[side].global_position.distance_to(model.to_global(point))
+				if off > 0.05:
+					return "Hand %d is %.3f m from the handlebar of the %s." % [side, off, kind]
+		return "")
+	CoopWalkers.rolling.erase("rider")
+	CoopWalkers.last_ride.erase("rider")
+	return problem

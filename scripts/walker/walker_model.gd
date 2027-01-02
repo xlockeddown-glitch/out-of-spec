@@ -430,6 +430,9 @@ func show_finder(held: bool) -> void:
 
 ## Only a carried tool needs to follow the wrist. The child runs after the walker's pose.
 class HandTool extends SmithToolModel:
+	const TOOL_CLEAR_M: float = 0.03
+	## About how far a turn of the elbow moves the tool up.
+	const TOOL_ARM_M: float = 0.2
 	var walker: WalkerModel
 	var id: int
 	var hand: Dictionary = Smithing.numbers().hand
@@ -463,6 +466,17 @@ class HandTool extends SmithToolModel:
 		arm.rotation = Vector3(hand.lift + walker._arm_pose.x * hand.swing, 0, hand.outward)
 		elbow.rotation.x = hand.bend
 		basis = (arm.basis * elbow.basis).inverse() * hold
+		if walker._hero == null:
+			return
+		# These three lean further into a run. The elbow lifts what would touch the ground.
+		for _again: int in 3:
+			var held: Transform3D = walker._figure.transform * walker._upper.transform * arm.transform \
+				* elbow.transform * walker._hands[1].transform * transform * tool.transform
+			var short: float = TOOL_CLEAR_M - (held * bounds).position.y
+			if short <= 0.0:
+				return
+			elbow.rotation.x += short / TOOL_ARM_M
+			basis = (arm.basis * elbow.basis).inverse() * hold
 
 
 func _free_glove() -> bool:
@@ -983,6 +997,7 @@ func set_seated(on: bool) -> void:
 		leg.position.z = seated_center.z if on else 0.0
 	if _hero != null:
 		_hero.sit(on)
+		_place_coat()
 	if _pack != null:
 		_pack.scale = _pack_scale() * (SEATED_PACK if on else Vector3.ONE)
 		# The deck beside the seat leaves no room for the wrench.
