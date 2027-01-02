@@ -12,6 +12,7 @@ var _note: Label
 var _rows: SettingsRows
 var _resume_button: Button
 var _quit_button: Button
+var _quit_unsaved_button: Button
 var _glyph: Label
 ## True after the first press of QUIT: the next press really quits.
 var _armed: bool = false
@@ -85,8 +86,13 @@ func _ready() -> void:
 	_quit_button = ScopeTheme.button("SAVE AND QUIT", 20)
 	PaperTheme.tint(_quit_button, PaperTheme.PEACH)
 	_quit_button.pressed.connect(_on_quit)
-	_quit_button.focus_exited.connect(_disarm)
+	_quit_button.focus_exited.connect(_on_quit_focus_exited)
 	column.add_child(_quit_button)
+	_quit_unsaved_button = ScopeTheme.button("QUIT WITHOUT SAVING", 20)
+	PaperTheme.tint(_quit_unsaved_button, PaperTheme.PEACH)
+	_quit_unsaved_button.pressed.connect(func() -> void: quitter.call())
+	_quit_unsaved_button.hide()
+	column.add_child(_quit_unsaved_button)
 	CoopSession.player_joined.connect(_on_players_changed.unbind(1))
 	CoopSession.player_left.connect(_on_players_changed.unbind(1))
 	CoopSession.lost.connect(_on_lost)
@@ -181,10 +187,47 @@ func close() -> void:
 		get_parent().move_child(self, 0)
 
 
+## Opens the pause panel showing a failed save so the player can retry or quit without saving.
+func open_save_failed(problem: String) -> void:
+	open()
+	_armed = true
+	_say("SAVE FAILED: " + problem)
+	_quit_unsaved_button.show()
+	_quit_button.grab_focus()
+
+
+## Finds the scene's PauseUI (or adds one in a top layer) and opens it with the failed-save note.
+static func show_save_failed(tree: SceneTree, problem: String) -> PauseUI:
+	var found: PauseUI = null
+	if tree != null:
+		for node: Node in tree.get_nodes_in_group(QuestsUI.MODAL_GROUP):
+			if node is PauseUI:
+				found = node as PauseUI
+				break
+		if found == null and tree.root != null:
+			var layer := CanvasLayer.new()
+			layer.layer = 100
+			layer.process_mode = Node.PROCESS_MODE_ALWAYS
+			found = PauseUI.new()
+			layer.add_child(found)
+			tree.root.add_child(layer)
+	if found != null:
+		found.open_save_failed(problem)
+	return found
+
+
+func _on_quit_focus_exited() -> void:
+	if _quit_unsaved_button != null and _quit_unsaved_button.visible and _quit_unsaved_button.has_focus():
+		return
+	_disarm()
+
+
 ## Forgets a first QUIT press and its note.
 func _disarm() -> void:
 	_armed = false
 	_say("")
+	if _quit_unsaved_button != null:
+		_quit_unsaved_button.hide()
 
 
 ## What QUIT says before it does it, on a yellow slip. The line keeps its place when empty.
@@ -207,6 +250,7 @@ func _on_quit() -> void:
 		if problem != "":
 			# Stays armed: the next press tries the save again.
 			_say("SAVE FAILED: " + problem)
+			_quit_unsaved_button.show()
 			return
 	quitter.call()
 

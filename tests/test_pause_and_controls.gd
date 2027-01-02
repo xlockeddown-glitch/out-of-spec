@@ -179,6 +179,69 @@ func test_a_failed_save_stays_armed_and_retries() -> String:
 	return problem
 
 
+func test_window_close_stops_on_failed_save_and_closes_on_retry_or_second_close() -> String:
+	var state: Dictionary = _global_state()
+	var held_quitter: Callable = SaveGame.close_quitter
+	var held_saver: Callable = SaveGame.close_saver
+	var held_failed: bool = SaveGame._close_failed
+	var calls: Array[String] = []
+	var pause := _pause_with(calls)
+	var save_result: Array[String] = ["Disk full."]
+	SaveGame.close_saver = func() -> String:
+		calls.append("close_save")
+		return save_result[0]
+	SaveGame.close_quitter = func() -> void: calls.append("close_quit")
+	SaveGame._close_failed = false
+	var problem: String = ""
+	# 1. Title page (farm not open) closes immediately without saving.
+	SaveGame.farm_open = false
+	FarmCommands.guest = false
+	SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	if calls != ["close_quit"]:
+		problem = "Title page close expected [close_quit], got %s." % [calls]
+	# 2. Guest closes immediately without saving.
+	if problem == "":
+		calls.clear()
+		SaveGame.farm_open = true
+		FarmCommands.guest = true
+		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		if calls != ["close_quit"]:
+			problem = "Guest close expected [close_quit], got %s." % [calls]
+	# 3. Normal host save succeeds and closes immediately.
+	if problem == "":
+		calls.clear()
+		FarmCommands.guest = false
+		save_result[0] = ""
+		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		if calls != ["close_save", "close_quit"]:
+			problem = "Successful close expected [close_save, close_quit], got %s." % [calls]
+	# 4. Failed host save stays open, shows PauseUI with retry and quit-without-saving, and second close quits.
+	if problem == "":
+		calls.clear()
+		save_result[0] = "Disk full."
+		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		if calls != ["close_save"] or not pause.visible or not pause._armed or not pause._quit_unsaved_button.visible:
+			problem = "Failed close must stay open and show retry/quit-unsaved: calls=%s vis=%s armed=%s unsaved=%s" % [calls, pause.visible, pause._armed, pause._quit_unsaved_button.visible]
+	if problem == "" and pause._note.text != "SAVE FAILED: Disk full.":
+		problem = "Failed close note wrong: '%s'" % pause._note.text
+	if problem == "":
+		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		if calls != ["close_save", "close_quit"]:
+			problem = "Second close must always quit: %s" % [calls]
+	# 5. Quit without saving button quits directly.
+	if problem == "":
+		calls.clear()
+		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+		pause._quit_unsaved_button.pressed.emit()
+		if calls != ["close_save", "quit"]:
+			problem = "Quit without saving button expected [close_save, quit], got %s." % [calls]
+	SaveGame.close_quitter = held_quitter
+	SaveGame.close_saver = held_saver
+	SaveGame._close_failed = held_failed
+	_end_pause(pause, state)
+	return problem
+
+
 func test_up_from_resume_reaches_reduced_effects() -> String:
 	var state: Dictionary = _global_state()
 	var pause := PauseUI.new()

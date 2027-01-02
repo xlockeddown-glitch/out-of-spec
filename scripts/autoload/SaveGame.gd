@@ -180,13 +180,40 @@ func _note_farm(path: String, data: Dictionary, fresh: bool = false) -> void:
 		shelf.note(shelf.id_of(path), facts_of(data), fresh)
 
 
+## True after a window-close save failed; a second close request always quits so nobody gets stuck.
+var _close_failed: bool = false
+## Ends the game on window close. Replaceable in tests.
+var close_quitter: Callable
+## Writes the farm on window close. Replaceable in tests.
+var close_saver: Callable
+
+
 func _ready() -> void:
+	get_tree().set_auto_accept_quit(false)
 	GameClock.day_started.connect(_on_day_started.unbind(1))
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and farm_open:
-		_autosave()
+	if what != NOTIFICATION_WM_CLOSE_REQUEST:
+		return
+	if not farm_open or FarmCommands.guest or _close_failed:
+		_close_failed = false
+		_quit_window()
+		return
+	var problem: String = _autosave_result()
+	if problem == "":
+		_close_failed = false
+		_quit_window()
+		return
+	_close_failed = true
+	PauseUI.show_save_failed(get_tree(), problem)
+
+
+func _quit_window() -> void:
+	if close_quitter.is_valid():
+		close_quitter.call()
+	elif get_tree() != null:
+		get_tree().quit()
 
 
 ## Each morning. Deferred, because a bench job can cross 06:00 partway through
@@ -198,15 +225,21 @@ func _on_day_started() -> void:
 
 
 func _autosave() -> void:
+	_autosave_result()
+
+
+func _autosave_result() -> String:
 	_autosave_queued = false
 	if not farm_open or FarmCommands.guest:
-		return
-	var problem: String = write()
+		return ""
+	var problem: String = close_saver.call() if close_saver.is_valid() else write()
 	if problem != "":
 		push_warning("SaveGame: " + problem)
 		save_failed.emit("SAVE FAILED: " + problem)
 	else:
+		_close_failed = false
 		saved.emit()
+	return problem
 
 
 ## Starts a new farm and saves it, in a free place on the shelf: no other farm is touched,
