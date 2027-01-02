@@ -1,7 +1,8 @@
 class_name ChanceTalk
 extends RefCounted
 ## Slice 1054: now and then somebody is down in a cave or out at the belt. Who, where and what about.
-## Each of these people picks one of three places a day, so a place has company about one day in three.
+## Ilse, Noor and Mungo pick one of three places a day. The four of slice 1251 stay home more often, and when the
+## place they picked is taken. A cave has one visitor on about half of all days, and never two.
 ## Moods, gifts and friendship are NpcMoods'. A heard talk is this player's own: the day it was
 ## answered, under "chance:<place>:<talk>" in their bond's `fired`. ChancePerson draws them.
 ## Words and cells: data/chance_talks.json. The far-out places (slice 1081) have a table of their own: FarTalks.
@@ -13,6 +14,11 @@ const PEOPLE: Dictionary[String, Array] = {
 	"ilse": [MineCrawl.ID, LavaCrawl.ID, OlympusCrawl.ID],
 	"noor": [AquiferCrawl.ID, IceCrawl.ID, PolarCrawl.ID],
 	"mungo": [VallesCrawl.ID, BELT, ""],
+	# New people go at the end: a person's place here is part of their dice, and whoever comes first gets the cave.
+	"marit": [LavaCrawl.ID, AquiferCrawl.ID, "", "", ""],
+	"ravi": [MineCrawl.ID, VallesCrawl.ID, "", "", ""],
+	"delphine": [IceCrawl.ID, OlympusCrawl.ID, "", "", ""],
+	"lowell": [PolarCrawl.ID, "", "", "", ""],
 }
 ## An animal and a person in one cave keep this many cells between them.
 const APART: float = 2.0
@@ -49,7 +55,7 @@ static func _deal(world_seed: int, day: int) -> Dictionary[String, Dictionary]:
 		var roll := ZoneDepth.stream(world_seed, "chance_talk", i, day)
 		var places: Array = PEOPLE[people[i]]
 		var place: String = places[ZoneDepth.draw(roll, 0, places.size())]
-		if place == "":
+		if place == "" or place in out:
 			continue
 		var spots: Array[Vector2] = []
 		for cell: Array in value("places/%s/cells" % place, []):
@@ -128,6 +134,18 @@ static func _key(place: String, talk: Dictionary) -> String:
 	return "chance:%s:%s" % [place, talk.id]
 
 
+## What this person can talk about with this player in `place` now. Some of it waits for an earlier talk
+## (`after`), or for the player to have caught one of a few fish (`caught`).
+static func talks(farm: Node, npc_id: String, who: String, place: String) -> Array:
+	if place in FarTalks.PLACES:
+		return FarTalks.talks(farm, npc_id, who, place)
+	var heard: Dictionary = NpcMoods.bond(farm, npc_id, who).get("fired", {})
+	var first: String = value("places/%s/who" % place)
+	return value("places/%s/talks" % place, []).filter(func(talk: Dictionary) -> bool:
+		return talk.get("who", first) == npc_id and (not talk.has("after") or heard.has("chance:" + str(talk.after))) \
+			and (not talk.has("caught") or talk.caught.any(func(fish: String) -> bool: return not Fishing.log_entry(farm, who, fish).is_empty())))
+
+
 ## The talk this person has for this player today, or {}. One a day; what hasn't been heard comes
 ## first, then what was heard longest ago.
 static func topic(farm: Node, npc_id: String, who: String) -> Dictionary:
@@ -138,8 +156,7 @@ static func topic(farm: Node, npc_id: String, who: String) -> Dictionary:
 	var today := GameClock.get_day_index()
 	var best: Dictionary = {}
 	var oldest := today
-	var talks: Array = FarTalks.talks(farm, npc_id, who, place) if place in FarTalks.PLACES else value("places/%s/talks" % place, [])
-	for talk: Dictionary in talks:
+	for talk: Dictionary in talks(farm, npc_id, who, place):
 		var day := int(heard.get(_key(place, talk), -1))
 		if day == today:
 			return {}

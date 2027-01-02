@@ -91,6 +91,15 @@ uniform float night_lift = 0.115;
 // [PLACEHOLDER] How far one biome's ground stands over the next: Badlands, frost, farm, basalt, landing, lab.
 const float STEP_BY[6] = { 0.0, 0.22, 0.0, 0.10, 0.18, 0.14 };
 
+// Where two areas meet (slice 1253, data/ground_fade.json). The new ground comes in patches about arrive_m apart before
+// it covers everything; patch_push is how far ahead of the border they lie, and crisp how clear their own edge is.
+uniform float arrive_m = 14.3;
+uniform float patch_push = 0.42;
+uniform float crisp = 0.72;
+// How much of the ground beside it a dirt road takes on, in its middle and at its edge, and how much blows over it.
+uniform vec2 road_take = vec2(0.16, 0.42);
+uniform float road_dust = 0.75;
+
 // Half of the farm plot (BiomeData.PLOT_HALF_M).
 const float PLOT_M = 12.0;
 const float FIELD_M = 8.0;
@@ -432,6 +441,9 @@ void fragment() {
 		// The lumps' picture lies turned, so their slope is turned back.
 		vec2 lumps = 2.0 * vec2(0.8 * lump.x - 0.6 * lump.y, 0.8 * lump.y + 0.6 * lump.x);
 
+		// A third size between the two, for the patches in which one ground gives way to the next. It is turned the other way.
+		vec3 island = texture(relief, vec2(0.6 * at.x - 0.8 * at.y, 0.6 * at.y + 0.8 * at.x) / arrive_m + 0.37).rgb - 0.5;
+
 		// How much of each biome is here. Where two meet, the swells push the border into tongues.
 		vec2 size = vec2(textureSize(detail_map, 0));
 		vec2 spot = ((clamp(at, vec2(-half_m), vec2(half_m)) + half_m) * (size - 1.0) / (2.0 * max(half_m, 1.0)) + 0.5) / size;
@@ -440,28 +452,35 @@ void fragment() {
 		vec3 ground = COLOR.rgb;
 		float turf = 0.0;
 		float green = near.b;
+		vec3 beside = ground;
+		// The ground next to a lawn, for the soil under it: a lawn has its own way to end.
+		vec3 wild = biome_colours[0] * 0.80;
 		float mixed = 1.0 - max(max(near.r, max(near.g, near.b)), max(far.r, max(far.g, far.b)));
 		if (mixed > 0.004 && half_m > 0.0) {
 			vec3 soft = biome_colours[0] * near.r + biome_colours[1] * near.g + biome_colours[2] * near.b
 					+ biome_colours[3] * far.r + biome_colours[4] * far.g + biome_colours[5] * far.b;
 			float push = min(1.0, mixed * 4.0);
-			float one = push * (0.75 * swell.b + 0.20 * lump.b);
-			float two = push * (0.50 * swell.r - 0.20 * lump.b);
-			near.rgb = max(near.rgb + vec3(one, -one, two), 0.0);
-			far = max(far + vec3(-two, 0.5 * (one + two), -0.5 * (one + two)) * step(0.002, far), 0.0);
-			near.rgb *= near.rgb * near.rgb;
+			float one = push * (0.70 * swell.b + patch_push * island.b + 0.34 * lump.b);
+			float two = push * (0.50 * swell.r + 0.6 * patch_push * island.r - 0.34 * lump.b);
+			// The lawn has its own way to end, so the soil under it is that of the ground next to it.
+			// A ground that has no share here gets none, or snow would lie in the middle of the badlands.
+			near.rgb = max(near.rgb + vec3(one, -one, two) * min(near.rgb * 7.0, 1.0), 0.0);
+			far = max(far + vec3(-0.8 * one - two, 0.5 * two - 0.8 * one, -0.5 * (one + two)) * min(far * 7.0, 1.0), 0.0);
 			near.rgb *= near.rgb;
-			far *= far * far;
+			near.rgb *= near.rgb;
 			far *= far;
+			far *= far;
+			vec3 others = biome_colours[0] * near.r + biome_colours[1] * near.g + biome_colours[3] * far.r + biome_colours[4] * far.g + biome_colours[5] * far.b;
+			wild = mix(wild, others / max(near.r + near.g + far.r + far.g + far.b, 1e-9), smoothstep(0.02, 0.2, 1.0 - green));
 			float whole = 1.0 / max(near.r + near.g + near.b + far.r + far.g + far.b, 1e-9);
 			near *= whole;
 			far *= whole;
-			vec3 crisp = biome_colours[0] * near.r + biome_colours[1] * near.g + biome_colours[2] * near.b
+			vec3 clear = biome_colours[0] * near.r + biome_colours[1] * near.g + biome_colours[2] * near.b
 					+ biome_colours[3] * far.r + biome_colours[4] * far.g + biome_colours[5] * far.b;
 			// The vertex colour also carries the height's tint, so its brightness is kept.
 			const vec3 SEEN = vec3(0.3, 0.6, 0.1);
-			crisp *= dot(ground, SEEN) / max(dot(soft, SEEN), 0.01);
-			ground = mix(ground, crisp, smoothstep(0.004, 0.03, mixed));
+			clear *= dot(ground, SEEN) / max(dot(soft, SEEN), 0.01);
+			ground = mix(ground, clear, crisp * smoothstep(0.004, 0.03, mixed));
 		}
 		vec2 uv = 0.5 + at / (2.0 * max(half_m, 1.0));
 		float inset = half_m > 0.0 ? texture(path_field, uv).r * 2.0 - 1.0 : -1.0;
@@ -490,9 +509,8 @@ void fragment() {
 			grown = smoothstep(0.0, 0.05 + 2.0 * pixel, tufts.x);
 			float dome = smoothstep(0.0, 0.6, tufts.x);
 			float thick = smoothstep(0.1, 1.3, grow);
-			float others = 1.0 - near.b;
-			vec3 bare = biome_colours[0] * near.r + biome_colours[1] * near.g + biome_colours[3] * far.r + biome_colours[4] * far.g + biome_colours[5] * far.b;
-			bare = mix(biome_colours[0] * 0.80, bare / max(others, 0.01), smoothstep(0.02, 0.2, others));
+			vec3 bare = wild;
+			beside = mix(beside, bare, 0.7);
 			vec3 grass = biome_colours[2] * mix(vec3(1.22, 1.02, 0.72), vec3(0.88, 0.96, 0.95), thick);
 			grass *= mix(0.80, 1.10, dome) * mix(0.90, 1.08, tufts.y) * mix(vec3(0.76, 0.84, 0.92), vec3(1.14, 1.09, 0.98), smoothstep(0.15, 0.85, clump));
 			// Shade of the grass on the soil beside it.
@@ -504,9 +522,9 @@ void fragment() {
 		}
 		// Snow, grass and sand lie on the ground, so their edge has a thickness, with shade at its foot.
 		float most = max(max(near.r, near.g), max(far.r, max(far.g, far.b))) + near.b;
-		ground *= 1.0 - 0.26 * (1.0 - smoothstep(0.52, 0.94, most));
+		ground *= 1.0 - 0.11 * (1.0 - smoothstep(0.50, 0.94, most));
 		float over = near.g + far.g;
-		ground *= 1.0 + 0.16 * smoothstep(0.80, 0.95, over) * (1.0 - smoothstep(0.975, 1.0, over));
+		ground *= 1.0 + 0.06 * smoothstep(0.80, 0.95, over) * (1.0 - smoothstep(0.975, 1.0, over));
 		float raised = dot(near.rgb, vec3(STEP_BY[0], STEP_BY[1], STEP_BY[2])) + dot(far, vec3(STEP_BY[3], STEP_BY[4], STEP_BY[5])) + turf;
 		float swells = dot(near.rgb, vec3(SWELL_BY[0], SWELL_BY[1], SWELL_BY[2])) + dot(far, vec3(SWELL_BY[3], SWELL_BY[4], SWELL_BY[5]));
 		float small = dot(near.rgb, vec3(LUMP_BY[0], LUMP_BY[1], LUMP_BY[2])) + dot(far, vec3(LUMP_BY[3], LUMP_BY[4], LUMP_BY[5]));
@@ -584,7 +602,13 @@ void fragment() {
 				// Compare inset toward the noon sun (yaw -30 degrees).
 				vec2 offset = vec2(-0.5, 0.866) * 0.25 / (2.0 * half_m);
 				float sunward = 4.0 * (textureLod(path_field, uv - offset, 0.0).r - textureLod(path_field, uv + offset, 0.0).r);
-				ground = mix(ground, paving(at, inset, plaza, pixel, sunward, laid_high), cover);
+				vec3 paved = paving(at, inset, plaza, pixel, sunward, laid_high);
+				// A dirt road is made of the ground it crosses, most at its edges. Snow and pale sand also blow over it.
+				float earth = 1.0 - smoothstep(0.1, 0.45, plaza.x);
+				float middle = smoothstep(0.05, 0.75, inset);
+				float blown = over * road_dust * smoothstep(-0.06, 0.12, island.b + 0.35 * (value_noise(at * 0.9 + 3.7) - 0.5)) * mix(1.0, 0.62, middle);
+				paved = mix(paved, beside, earth * max(mix(road_take.y, road_take.x, middle), blown));
+				ground = mix(ground, paved, cover);
 			}
 			// A trodden path lies lower than the ground (slice 551), with the dirt it pushed aside lying along it in
 			// uneven heaps, and two worn lines where wheels go. All of it is light: no point of the land moves.

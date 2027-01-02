@@ -14,7 +14,7 @@ const RING_ROOM: int = ScopeTheme.FOCUS_BORDER + 5
 
 var panel: PanelContainer
 var title: Label
-## The picture beside the title. A panel built by build_scope() has none.
+## The picture beside the title.
 var sticker: PaperSticker
 ## The header's right end: a chip or a short line.
 var header: HBoxContainer
@@ -30,20 +30,14 @@ var note: Label
 ## PaperSticker beside the title. With `shade` the screen behind it goes dark.
 static func build(host: Control, words: String, width: float, shade: bool = false,
 		picture: StringName = &"paper", color: Color = PaperTheme.HONEY) -> FieldPanel:
-	var made: FieldPanel = _shell(host, PaperTheme.theme(), words, width, shade)
+	var made: FieldPanel = _shell(host, words, width, shade)
 	made.sticker = PaperTheme.dress_title(made.title, picture, color)
 	return made
 
 
-## The same panel in the instrument's enamel and dark glass, for the story's cards: they draw
-## their own pictures in light on dark.
-static func build_scope(host: Control, words: String, width: float) -> FieldPanel:
-	return _shell(host, ScopeTheme.theme(), words, width, true)
-
-
-static func _shell(host: Control, theme: Theme, words: String, width: float, shade: bool) -> FieldPanel:
+static func _shell(host: Control, words: String, width: float, shade: bool) -> FieldPanel:
 	var made := FieldPanel.new()
-	host.theme = theme
+	host.theme = PaperTheme.theme()
 	if shade:
 		var dark := ColorRect.new()
 		dark.color = PaperPanel.SHADE
@@ -195,18 +189,17 @@ class RingRoom extends MarginContainer:
 
 ## Shows `lines` in `box`, one label each, and `why` (one of them, or "") in the color that asks
 ## for care. Labels are made or freed only when their number changes, so a panel that looks again
-## twice a second doesn't build its rows each time. `ink` and `loud` are for a box on dark glass.
-static func set_lines(box: Container, lines: Array, why: String = "", font_size: int = SMALL,
-		ink: Color = PaperTheme.INK, loud: Color = PaperTheme.WARN) -> void:
+## twice a second doesn't build its rows each time.
+static func set_lines(box: Container, lines: Array, why: String = "", font_size: int = SMALL) -> void:
 	while box.get_child_count() > lines.size():
 		var last: Node = box.get_child(box.get_child_count() - 1)
 		box.remove_child(last)
 		last.queue_free()
 	while box.get_child_count() < lines.size():
-		box.add_child(ScopeTheme.label("", ink, font_size))
+		box.add_child(ScopeTheme.label("", PaperTheme.INK, font_size))
 	for i: int in lines.size():
 		var label := box.get_child(i) as Label
-		var color: Color = loud if why != "" and str(lines[i]) == why else ink
+		var color: Color = PaperTheme.WARN if why != "" and str(lines[i]) == why else PaperTheme.INK
 		if label.text != str(lines[i]):
 			label.text = str(lines[i])
 		if label.get_theme_color(&"font_color") != color:

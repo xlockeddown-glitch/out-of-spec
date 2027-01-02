@@ -365,32 +365,32 @@ class Drawing extends Control:
 			var long: float = drawn + (bricks[nth] * size.x * 0.022 if known else 0.0)
 			var box := Rect2(8, nth * tall + 2, long, tall - 5)
 			var face := StyleBoxFlat.new()
-			face.bg_color = HairbreadthArt.size_tint(bricks[nth]) if known else ScopeTheme.INK_MUTED
+			face.bg_color = HairbreadthArt.size_tint(bricks[nth]) if known else NotebookSticker.PENCIL
 			face.set_corner_radius_all(5)
 			draw_style_box(face, box)
 			if known:
 				draw_string(ScopeTheme.body_font(), Vector2(8 + size.x * 0.68, box.end.y + 1),
-					SP811.number(BrickRowQuest.tune().drawn_mm + bricks[nth] / 10.0, 1) + " mm", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, ScopeTheme.INK)
-		draw_dashed_line(Vector2(8 + drawn, 0), Vector2(8 + drawn, size.y), ScopeTheme.INK, 2, 6)
+					SP811.number(BrickRowQuest.tune().drawn_mm + bricks[nth] / 10.0, 1) + " mm", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, PaperTheme.INK)
+		draw_dashed_line(Vector2(8 + drawn, 0), Vector2(8 + drawn, size.y), PaperTheme.INK, 2, 6)
 
 	func _at(mm: float) -> float:
 		return 24 + (mm + 4) / 16.0 * (size.x - 48)
 
 	func _dial() -> void:
 		var base: float = 50
-		draw_line(Vector2(_at(-4), base), Vector2(_at(12), base), ScopeTheme.INK, 3)
+		draw_line(Vector2(_at(-4), base), Vector2(_at(12), base), PaperTheme.INK, 3)
 		for mm: int in range(-4, 13):
 			var up: float = 14 if mm % 4 == 0 else 7
-			draw_line(Vector2(_at(mm), base), Vector2(_at(mm), base + up), ScopeTheme.INK, 2)
+			draw_line(Vector2(_at(mm), base), Vector2(_at(mm), base + up), PaperTheme.INK, 2)
 			if mm % 4 == 0:
 				draw_string(ScopeTheme.body_font(), Vector2(_at(mm) - 45, base + 38),
-					SP811.number(BrickRowQuest.drawn_row() + mm, 0), HORIZONTAL_ALIGNMENT_CENTER, 90, 18, ScopeTheme.INK)
+					SP811.number(BrickRowQuest.drawn_row() + mm, 0), HORIZONTAL_ALIGNMENT_CENTER, 90, 18, PaperTheme.INK)
 		var stacked: Array[float] = []
 		for mm: float in BrickRowQuest.dots(row):
 			var up: int = stacked.filter(func(other: float) -> bool: return absf(other - mm) < 0.7).size()
 			stacked.append(mm)
 			var spot := Vector2(_at(mm), base - 14 - up * 21)
-			draw_circle(spot, 9, ScopeTheme.INK, true, -1, true)
+			draw_circle(spot, 9, PaperTheme.INK, true, -1, true)
 			draw_circle(spot, 7, HairbreadthArt.size_tint((mm / BrickRowQuest.count()) * 10.0), true, -1, true)
 
 

@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 1054. Short talks with the people who are down there on some days (ChanceTalk): who it is, the cells they stand on (the belt: x and z in meters) and what they say. A talk is heard once it is answered; the next one comes on another day. Every fact here is true of the place. An answer that is a question ends with a question mark, any other has no mark. What a player can change (a lever, a locker, a bridge, a stone taken today) is never said to be one way or the other.",
+  "_note": "Slices 1054 and 1251. Short talks with the people who are down there on some days (ChanceTalk): who it is, the cells they stand on (the belt: x and z in meters) and what they say. A talk with a `who` of its own is that person's, and every other one is the place's `who`. `after` names a talk that has to be heard first, and `caught` the fish of which the player must have caught one. A talk is heard once it is answered; the next one comes on another day. Every fact here is true of the place. An answer that is a question ends with a question mark, any other has no mark. What a player can change (a lever, a locker, a bridge, a stone taken today) is never said to be one way or the other.",
   "words": {
     "away": "{name} isn't here today.",
     "far": "Walk a little closer to {name}."
@@ -70,6 +70,54 @@
             "I have no idea. I asked around, and nobody is missing one.",
             "Of course I did. She looked at my satchel, decided it wasn't food, and moved on."
           ]
+        },
+        {
+          "id": "map",
+          "who": "ravi",
+          "lines": [
+            "Careful, there's a tape measure across the floor. I'm drawing a map of this mine.",
+            "I measured this tunnel twice this morning, and I got two different answers."
+          ],
+          "say": [
+            "Which one is right?",
+            "Who is the map for?"
+          ],
+          "reply": [
+            "Probably neither, but they're only a few centimeters apart. I wrote down the number in the middle.",
+            "Anybody who gets lost down here. I did, the first time I came, and I'd have loved a map."
+          ]
+        },
+        {
+          "id": "pencil",
+          "who": "ravi",
+          "lines": [
+            "I dropped my pencil, and it took me ten minutes to find it. It's very dark down here.",
+            "I've tied the new one to my sleeve with a bit of string."
+          ],
+          "say": [
+            "Do you want to borrow a light?",
+            "Has the string helped?"
+          ],
+          "reply": [
+            "Thank you, but I've got a lamp. I put it down somewhere, and then I couldn't find that either.",
+            "Yes! I've dropped the pencil four times since, and it only ever gets as far as my knee."
+          ]
+        },
+        {
+          "id": "marbles",
+          "who": "ravi",
+          "lines": [
+            "Have you seen the little round stones further in, where the water drips down the wall?",
+            "I put them on my map, and the next day they were by a different wall."
+          ],
+          "say": [
+            "Did somebody move them?",
+            "Do they roll well?"
+          ],
+          "reply": [
+            "I don't know. I'd like to think it's only the water. I'm here on my own most days.",
+            "They roll beautifully. I only meant to try one, and then it was lunchtime."
+          ]
         }
       ]
     },
@@ -138,6 +186,61 @@
             "A crystal pickaxe, and a lot of practice. The round lumps of basalt are much easier. Those come out by hand.",
             "Very. I've put it on the list of things my class may look at from over there."
           ]
+        },
+        {
+          "id": "eggs",
+          "who": "marit",
+          "lines": [
+            "I've got two eggs in a net, and I've hung them in the hot pool. They'll be ready in a few minutes.",
+            "You can cook your lunch and catch your supper in the same water here. I think that's wonderful."
+          ],
+          "say": [
+            "Does that really work?",
+            "Do the fish mind the heat?"
+          ],
+          "reply": [
+            "It does now. I left the first ones in for an hour, and when I dropped one, it bounced.",
+            "No, they've lived in it all their lives. It's my eggs they're interested in."
+          ]
+        },
+        {
+          "id": "soup",
+          "who": "marit",
+          "lines": [
+            "I shouted my name into that hole near the entrance, and a voice told me to mind the soup.",
+            "I've looked everywhere, and there isn't any soup."
+          ],
+          "say": [
+            "Did you shout anything else?",
+            "Does it say that to everybody?"
+          ],
+          "reply": [
+            "I asked it what kind of soup. It took a while, and then it said \"soup\" again.",
+            "No! A friend of mine tried it, and it asked her to send down a sock."
+          ]
+        },
+        {
+          "id": "hot",
+          "who": "marit",
+          "caught": [
+            "thermal_vent_shrimp",
+            "basalt_blindfish",
+            "ember_carp",
+            "obsidian_lamprey",
+            "lava_lamp_leviathan"
+          ],
+          "lines": [
+            "You've had a fish out of the hot pool! How did you hold on to it?",
+            "I caught one last month, and I had to put an oven glove on."
+          ],
+          "say": [
+            "It wasn't easy",
+            "Where did you get an oven glove?"
+          ],
+          "reply": [
+            "It never is. The first one I caught jumped straight out of my hands and back into the pool.",
+            "I borrowed it from the kitchen at the colony. It smells of fish now, so I'm not sure they'll want it back."
+          ]
         }
       ]
     },
@@ -192,6 +295,54 @@
           "reply": [
             "It's close enough. Hot gas came up through here for a very long time, and it left the yellow sulfur behind.",
             "It rhymes \"lava\" with \"guava.\" I gave it a gold star."
+          ]
+        },
+        {
+          "id": "valves",
+          "who": "delphine",
+          "lines": [
+            "There are three steam valves in these vents, and each of them makes a different sound when you turn it.",
+            "I recorded all three. The last one sounds just like my aunt's kettle."
+          ],
+          "say": [
+            "Do you know what they're for?",
+            "What will you use it for?"
+          ],
+          "reply": [
+            "Steam, I suppose. I was so busy listening that I never looked.",
+            "We do a play on the radio every Sunday, and there's always somebody putting the kettle on."
+          ]
+        },
+        {
+          "id": "breath",
+          "who": "delphine",
+          "lines": [
+            "I wanted to record how quiet it is inside a volcano. When I played it back, all I could hear was somebody puffing.",
+            "It was me. There's hardly any air in here!"
+          ],
+          "say": [
+            "Will you try again?",
+            "Did you delete it?"
+          ],
+          "reply": [
+            "Yes, as soon as I've got my breath back. I'm going to fill up on air first, and then stand very still.",
+            "No, I kept it. We might need somebody climbing a lot of stairs one day."
+          ]
+        },
+        {
+          "id": "plates",
+          "who": "delphine",
+          "lines": [
+            "Have you stepped on the plates in the floor, further up? They click when you stand on them.",
+            "If you walk over all four, it's nearly a tune."
+          ],
+          "say": [
+            "Did you record it?",
+            "What tune is it?"
+          ],
+          "reply": [
+            "Six times! I kept treading on the wrong one, and then I ran out of air.",
+            "It's close to \"Happy Birthday,\" but you'd need one more plate for the end."
           ]
         }
       ]
@@ -260,6 +411,76 @@
             "It's fine. The water only comes through a drop at a time.",
             "From the drips! Each drop leaves a tiny bit of stone behind. That's travertine, and it's soft enough to pull off by hand."
           ]
+        },
+        {
+          "id": "quiet",
+          "who": "marit",
+          "lines": [
+            "You can sit down if you like. I've been fishing here since breakfast, and nothing has bitten yet.",
+            "I was a ferry captain on Earth for thirty years. I still like to sit next to water."
+          ],
+          "say": [
+            "Is it boring?",
+            "What are you using for bait?"
+          ],
+          "reply": [
+            "Not a bit. I used to have two hundred passengers asking me when we'd get there. This is lovely.",
+            "Cheese. The fish don't care for it, but it means I always have something to eat."
+          ]
+        },
+        {
+          "id": "valves",
+          "who": "marit",
+          "lines": [
+            "There are two valves in here that drain the water. I turned them in the wrong order the first time.",
+            "There's a log on the wall that tells you the right order. I read it afterward."
+          ],
+          "say": [
+            "What's the right order?",
+            "Did you get wet?"
+          ],
+          "reply": [
+            "The inlet comes first, and then the outlet. Otherwise it's like emptying a bath with the tap running.",
+            "Up to the knees! I had to walk home with my boots full of water, and I squelched the whole way."
+          ]
+        },
+        {
+          "id": "loach",
+          "who": "marit",
+          "caught": [
+            "blind_cave_loach"
+          ],
+          "lines": [
+            "Somebody told me you've caught a cave loach! I've had four of them, and I put them all back.",
+            "They can't see a thing, and they still find my hook before I've sat down."
+          ],
+          "say": [
+            "How do they find it?",
+            "Why do you put them back?"
+          ],
+          "reply": [
+            "They feel around for it with their whiskers. I do the same with my glasses in the morning.",
+            "They're tiny, and they look so surprised. I haven't got the heart to keep one."
+          ]
+        },
+        {
+          "id": "mother",
+          "who": "marit",
+          "caught": [
+            "old_mother_eel"
+          ],
+          "lines": [
+            "You caught Old Mother Eel! I've been trying to do that ever since I moved here.",
+            "Tell me everything. No, wait, let me sit down first."
+          ],
+          "say": [
+            "She was very strong",
+            "Are you cross with me?"
+          ],
+          "reply": [
+            "I knew it! She broke my best rod, and I told everybody I'd shut it in a door.",
+            "Only a little, and I'll be over it by supper. I'm mostly glad that I didn't make her up."
+          ]
         }
       ]
     },
@@ -326,6 +547,79 @@
           "reply": [
             "I put it in a bottle and write \"frost\" on the label. Then it melts, and I have to write \"water\" instead.",
             "No. Please don't tell the lab."
+          ]
+        },
+        {
+          "id": "crack",
+          "who": "delphine",
+          "lines": [
+            "Shh, one second. There! Did you hear the ice crack?",
+            "I'm recording it for the radio. We play it late at night, and people fall asleep to it."
+          ],
+          "say": [
+            "Is the cracking dangerous?",
+            "Do people really like that?"
+          ],
+          "reply": [
+            "No, the ice is only stretching a bit because it got warmer or colder. It sounds much worse than it is.",
+            "They love it. A man wrote to say he hadn't slept so well since he left home."
+          ]
+        },
+        {
+          "id": "slip",
+          "who": "delphine",
+          "lines": [
+            "I slid straight past my own microphone this morning, and I got all of it on tape.",
+            "You can hear me saying \"oh no\" for a really long time."
+          ],
+          "say": [
+            "Can I hear it?",
+            "How do you stop on this ice?"
+          ],
+          "reply": [
+            "Of course! Wait for the thump at the end. That's me finding the wall.",
+            "I aim for a wall and put my hands out. I'm told you can also just walk slowly."
+          ]
+        },
+        {
+          "id": "hole",
+          "who": "delphine",
+          "lines": [
+            "I let a microphone down the fishing hole in here, to find out what it sounds like under the ice.",
+            "It was very quiet for about ten minutes, and then something ate it."
+          ],
+          "say": [
+            "What ate it?",
+            "Do you have another one?"
+          ],
+          "reply": [
+            "Something big. On the tape you can hear it coming closer, and then you can hear it swallow.",
+            "One more, and I've promised the station that it's staying on dry land."
+          ]
+        },
+        {
+          "id": "found",
+          "who": "delphine",
+          "after": "ice_crawl:hole",
+          "caught": [
+            "ice_pool_copepod_swarm",
+            "glacier_char",
+            "frost_blenny",
+            "clear_icefish",
+            "rime_grayling",
+            "ice_ghost_pike"
+          ],
+          "lines": [
+            "You've caught a fish in the hole in here! You didn't find a microphone inside it, did you?",
+            "It's small and black, and it has my name on it."
+          ],
+          "say": [
+            "No, sorry",
+            "Would it still work?"
+          ],
+          "reply": [
+            "That's all right. I suppose I'll have to tell the station the truth.",
+            "I doubt it, but I'd give anything to hear what's on it."
           ]
         }
       ]
@@ -397,6 +691,59 @@
             "Just once. It tasted of dust, and my tongue got stuck.",
             "I only take the bits that broke off. I'd never cut one of theirs. They worked so hard on those."
           ]
+        },
+        {
+          "id": "cup",
+          "who": "lowell",
+          "lines": [
+            "My mother worked in this hut when I was a boy. I've still got the mug she brought home.",
+            "I carried it all the way up here today. I wanted to drink a cup of tea out of it in the old place."
+          ],
+          "say": [
+            "Did she like it here?",
+            "How was the tea?"
+          ],
+          "reply": [
+            "She loved it. She complained about the cold for years, and she was always smiling when she did.",
+            "It was cold before I'd sat down. I drank it anyway, and I'm very glad I did."
+          ]
+        },
+        {
+          "id": "birthday",
+          "who": "lowell",
+          "lines": [
+            "There's a locker in here with a code on it. My mother wanted to use my birthday for it.",
+            "The rest of the crew voted against it. She still brings it up at dinner."
+          ],
+          "say": [
+            "What did they pick instead?",
+            "When is your birthday?"
+          ],
+          "reply": [
+            "She won't tell me. She says I can come up here and work it out for myself, like everybody else.",
+            "The ninth of March. It won't open the locker, I'm afraid. I had to try."
+          ]
+        },
+        {
+          "id": "letters",
+          "who": "lowell",
+          "caught": [
+            "core_shrimp",
+            "slow_char",
+            "long_sleep_eel"
+          ],
+          "lines": [
+            "You caught something down the drill well? Then it was all true!",
+            "My mother wrote to me about the fish at the bottom of that hole. I thought she was making it up for me."
+          ],
+          "say": [
+            "What did she write?",
+            "Are you going to tell her?"
+          ],
+          "reply": [
+            "That they're very old and very slow, and that one of them looked just like my uncle.",
+            "I'm calling her tonight. She's waited thirty years to say \"I told you so.\""
+          ]
         }
       ]
     },
@@ -466,6 +813,59 @@
           "reply": [
             "Hematite. That's iron, more or less. They come loose by hand, so they're easy to pick, at least.",
             "I tried. I don't recommend it."
+          ]
+        },
+        {
+          "id": "ledges",
+          "who": "ravi",
+          "lines": [
+            "I'm trying to draw these ledges, but they're all on top of each other, and my paper is flat.",
+            "I've started again three times."
+          ],
+          "say": [
+            "Could you draw it from the side?",
+            "Can I see it?"
+          ],
+          "reply": [
+            "From the side! I never thought of that. I'll have to start again, but I really think that will work.",
+            "Of course. This is the bridge, this is the ladder, and this brown bit is from my lunch."
+          ]
+        },
+        {
+          "id": "sky",
+          "who": "ravi",
+          "lines": [
+            "This is the only cave on my list where you can see the sky, so I'm not sure it counts as a cave.",
+            "I asked the office. They said to measure it anyway."
+          ],
+          "say": [
+            "What would you call it?",
+            "Is it nice to work here?"
+          ],
+          "reply": [
+            "A very narrow canyon. That didn't fit on the label, so I wrote \"cave.\"",
+            "It's lovely. I had my lunch and looked up at the sky, and I didn't measure anything for an hour."
+          ]
+        },
+        {
+          "id": "seep",
+          "who": "ravi",
+          "caught": [
+            "seep_minnow",
+            "ledge_loach",
+            "echo_perch"
+          ],
+          "lines": [
+            "Is it true that you caught a fish in the little pool here?",
+            "I had it on my map as a puddle. I'll have to change that now."
+          ],
+          "say": [
+            "What will you write?",
+            "Do you fish too?"
+          ],
+          "reply": [
+            "\"Pool, with fish.\" That's the best thing I've written on a map all year.",
+            "No, I'd fall asleep. But I like knowing that there's something alive in there."
           ]
         }
       ]

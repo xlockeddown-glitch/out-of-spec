@@ -74,18 +74,18 @@ func _draw() -> void:
 			_court()
 
 
-func _text(at: Vector2, words: String, tint: Color = ScopeTheme.INK) -> void:
+func _text(at: Vector2, words: String, tint: Color = PaperTheme.INK) -> void:
 	draw_string(get_theme_default_font(), at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, tint)
 
 
 func _peg(y: float) -> void:
-	draw_line(Vector2(PEG_X, y - 26), Vector2(PEG_X, y + 26), ScopeTheme.AMBER, 6)
-	draw_circle(Vector2(PEG_X, y - 26), 5, ScopeTheme.AMBER)
+	draw_line(Vector2(PEG_X, y - 26), Vector2(PEG_X, y + 26), PaperTheme.RUST_INK, 6)
+	draw_circle(Vector2(PEG_X, y - 26), 5, PaperTheme.RUST_INK)
 
 
 func _bag(at: Vector2, wide: float, tint: Color) -> void:
 	draw_circle(at, wide * 0.5, tint)
-	draw_arc(at, maxf(2.0, wide * 0.5 - 4.0), 0, TAU, 28, ScopeTheme.INK, 1.5)
+	draw_arc(at, maxf(2.0, wide * 0.5 - 4.0), 0, TAU, 28, PaperTheme.INK, 1.5)
 
 
 ## A tape from the peg to `cm`, with what it reads. The reading to the middle goes under the bag, which is
@@ -93,9 +93,9 @@ func _bag(at: Vector2, wide: float, tint: Color) -> void:
 func _reading(y: float, cm: int, above: bool, wide := 0.0) -> void:
 	var x := PEG_X + cm * CM
 	var way := -1.0 if above else 1.0
-	draw_line(Vector2(PEG_X, y + way * 3), Vector2(x, y + way * 3), ScopeTheme.TEAL, 3)
-	draw_line(Vector2(x, y), Vector2(x, y + (-27.0 if above else wide * 0.5 + 4)), ScopeTheme.TEAL, 2)
-	_text(Vector2(x - 46, y - 30) if above else Vector2(x - 24, y + wide * 0.5 + 21), SP811.integer(cm) + " cm", ScopeTheme.TEAL)
+	draw_line(Vector2(PEG_X, y + way * 3), Vector2(x, y + way * 3), PaperTheme.TEAL_INK, 3)
+	draw_line(Vector2(x, y), Vector2(x, y + (-27.0 if above else wide * 0.5 + 4)), PaperTheme.TEAL_INK, 2)
+	_text(Vector2(x - 46, y - 30) if above else Vector2(x - 24, y + wide * 0.5 + 21), SP811.integer(cm) + " cm", PaperTheme.TEAL_INK)
 
 
 func _tape(y: float, edge: String, found: int) -> void:
@@ -103,7 +103,7 @@ func _tape(y: float, edge: String, found: int) -> void:
 	var wide: float = BeanbagQuest.wide_cm(edge) * CM
 	_peg(y)
 	_bag(Vector2(PEG_X + BeanbagQuest.taped_cm(BeanbagQuest.PAIRS[first + 1]) * CM, y), wide,
-		ScopeTheme.AMBER.darkened(0.35) if first == 0 else ScopeTheme.TEAL.darkened(0.45))
+		PaperTheme.HONEY.darkened(0.12) if first == 0 else PaperTheme.MINT.darkened(0.12))
 	for i: int in 2:
 		if found & (1 << (first + i)):
 			_reading(y, BeanbagQuest.taped_cm(BeanbagQuest.PAIRS[first + i]), i == 0, wide)
@@ -113,7 +113,7 @@ func _one_round(known: bool) -> void:
 	var y := 98.0
 	_peg(y)
 	var wide: float = BeanbagQuest.wide_cm("ferro_edge") * CM
-	_bag(Vector2(PEG_X + BeanbagQuest.middle_cm() * CM, y), wide, ScopeTheme.AMBER.darkened(0.35))
+	_bag(Vector2(PEG_X + BeanbagQuest.middle_cm() * CM, y), wide, PaperTheme.HONEY.darkened(0.12))
 	_reading(y, BeanbagQuest.tune().round_edge_cm, true)
 	if known:
 		_reading(y, BeanbagQuest.middle_cm(), false, wide)
@@ -121,24 +121,24 @@ func _one_round(known: bool) -> void:
 
 ## One meter between the posts, the peg where it is today, and the bag on its way.
 func _court() -> void:
-	draw_line(Vector2(2, GROUND), Vector2(236, GROUND), ScopeTheme.INK_MUTED, 3)
+	draw_line(Vector2(2, GROUND), Vector2(236, GROUND), PaperTheme.MUTED, 3)
 	for i: int in range(1, 6):
 		var x := THROW_X + i * METER
-		draw_line(Vector2(x, GROUND), Vector2(x, GROUND + 7), ScopeTheme.INK_MUTED, 2)
-		_text(Vector2(x - 12, GROUND + 26), SP811.integer(i) + " m", ScopeTheme.INK_MUTED)
-	draw_circle(Vector2(THROW_X, GROUND - 36), 7, ScopeTheme.INK)
-	draw_line(Vector2(THROW_X, GROUND - 30), Vector2(THROW_X, GROUND - 2), ScopeTheme.INK, 6)
+		draw_line(Vector2(x, GROUND), Vector2(x, GROUND + 7), PaperTheme.MUTED, 2)
+		_text(Vector2(x - 12, GROUND + 26), SP811.integer(i) + " m", PaperTheme.MUTED)
+	draw_circle(Vector2(THROW_X, GROUND - 36), 7, PaperTheme.INK)
+	draw_line(Vector2(THROW_X, GROUND - 30), Vector2(THROW_X, GROUND - 2), PaperTheme.INK, 6)
 	var peg := THROW_X + BeanbagQuest.peg_m(GameState) * METER
-	draw_line(Vector2(peg, GROUND - 24), Vector2(peg, GROUND), ScopeTheme.AMBER, 5)
-	draw_circle(Vector2(peg, GROUND - 26), 5, ScopeTheme.AMBER)
+	draw_line(Vector2(peg, GROUND - 24), Vector2(peg, GROUND), PaperTheme.RUST_INK, 5)
+	draw_circle(Vector2(peg, GROUND - 26), 5, PaperTheme.RUST_INK)
 	if _landed < 0:
 		return
 	var far: float = BeanbagQuest.flies_m(_landed)
 	var part: float = clampf(_seconds / BeanbagQuest.flies_s(_landed), 0.0, 1.0)
 	for i: int in 24:
 		if i / 24.0 <= part:
-			draw_circle(_arc(far, i / 24.0), 1.6, ScopeTheme.INK_MUTED)
-	draw_circle(_arc(far, part), 6, ScopeTheme.TEAL)
+			draw_circle(_arc(far, i / 24.0), 1.6, PaperTheme.MUTED)
+	draw_circle(_arc(far, part), 6, PaperTheme.TEAL_INK)
 
 
 ## Thrown up at 45 degrees, it goes a quarter as high as it goes far.

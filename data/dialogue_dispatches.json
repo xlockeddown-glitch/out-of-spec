@@ -229,7 +229,7 @@
         "the_gate_key_done": "That's two fissures, so here's the key. It opens the gate on the plateau road. The roof in there is old, so take some shoring with you.",
         "to_the_click_reference": "I checked them all, and every one is right on the click. You can keep the wrench, Doc.",
         "greenhouse_four_offer": "You've outgrown that closet, Doc. Six hundred credits and four ore gets you a bigger lab. Move in and fit out a new space. You do the paperwork.",
-        "greenhouse_four_done": "You've got a bigger lab and the same bad coffee. Go on, put a bench in the new space. The next refit's on me.",
+        "greenhouse_four_done": "You've got a bigger lab, Doc, and the same bad coffee. Next time you need to clear a space, I'll cover it.",
         "brams_ore_run_offer": "That ore won't walk to the rover by itself, Doc. Mine five fissures by hand and I'll take ten percent off the next standard I sell you.",
         "brams_ore_run_done": "That's five fissures, and you only complained twice. You get ten percent off your next standard, and the farm gets to keep the ore.",
         "old_props_offer": "Those old timbers worry me, Doc. Buy props at the hub crate, shore two rockfalls, then repair the lift at depth 3. I'll pay Dana Pike for a day in your lab.",
@@ -393,8 +393,8 @@
     "chet": {
       "name": "Chet",
       "quests": {
-        "certified_in_three_fonts_offer": "Chet here, from Chet's Calibration. I've got a customer's gauge that won't read right, however hard I eyeball it. Look under your airlock. Tell nobody.",
-        "certified_in_three_fonts_again": "The envelope is back under your airlock. The gauge still reads wrong, and I am still not asking anyone else.",
+        "certified_in_three_fonts_offer": "Chet here, from Chet's Calibration. I can't get a customer's gauge to read right. I've sent it to your calibration bench. Tell nobody.",
+        "certified_in_three_fonts_again": "I've sent the gauge back to your bench. It still reads wrong, and I'm still not asking anyone else.",
         "certified_in_three_fonts_clean": "It reads right, on the day, and the paperwork goes all the way up. I did not know it could do that. The whole envelope is yours, and I owe you one. Tell nobody.",
         "certified_in_three_fonts_sour": "Well, it is back, but late or with no paperwork I can show. I had to eyeball an excuse for the customer. Half the envelope is yours. We are square."
       }
@@ -445,8 +445,8 @@
     "aud1t": {
       "name": "AUD-1T",
       "quests": {
-        "aud1t_gauge_offer": "*chime* This unit has fined you for years with a tire gauge that was never calibrated. Please calibrate it. There is an envelope under your airlock.",
-        "aud1t_gauge_again": "*chime* The envelope is under your airlock again. The tire gauge still needs its calibration, and this unit is still waiting.",
+        "aud1t_gauge_offer": "Chime. This unit has issued fines using a tire gauge that was never calibrated. Please select it at your calibration bench.",
+        "aud1t_gauge_again": "Chime. The tire gauge is back on your calibration bench. This unit is still waiting for the result.",
         "aud1t_gauge_done": "*chime* Thank you for the calibration. This unit's gauge now reads true, so from now on its fines will be correct. Please remain compliant."
       }
     },

@@ -151,9 +151,9 @@ class Bars extends Control:
 		var x := 0.0
 		while light >= GlowQuest.tune().min_lux:
 			var height := (size.y - 6) * light / GlowQuest.brightness()
-			draw_rect(Rect2(x + width * 0.16, size.y - height, width * 0.22, height), ScopeTheme.TEAL)
+			draw_rect(Rect2(x + width * 0.16, size.y - height, width * 0.22, height), PaperTheme.TEAL_INK)
 			draw_string(ScopeTheme.body_font(), Vector2(x + width * 0.43, size.y - 6),
-				SP811.integer(light), HORIZONTAL_ALIGNMENT_LEFT, -1, PhoneZoom.drawn(self, roundi(size.y * 0.43)), ScopeTheme.INK)
+				SP811.integer(light), HORIZONTAL_ALIGNMENT_LEFT, -1, PhoneZoom.drawn(self, roundi(size.y * 0.43)), PaperTheme.INK)
 			x += width
 			light >>= 1
 
@@ -181,8 +181,7 @@ class Page extends SideCardUI:
 		for label: Label in _lines.get_children():
 			label.add_theme_font_size_override("font_size", font)
 		_shell.note.add_theme_font_size_override("font_size", font)
-		var ring := ScopeTheme.focus_box()
-		ring.shadow_size = 0
+		var ring := PaperTheme.ring()
 		for stop: Control in _stops:
 			stop.custom_minimum_size = Vector2(key, key)
 			stop.add_theme_font_size_override("font_size", ceili(16 / scale))

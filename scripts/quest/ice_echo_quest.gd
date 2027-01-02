@@ -225,10 +225,10 @@ class Trace extends Control:
 
 	func _draw() -> void:
 		var y := size.y * 0.68
-		draw_line(Vector2(0, y), Vector2(size.x, y), ScopeTheme.INK_MUTED, 2)
+		draw_line(Vector2(0, y), Vector2(size.x, y), PaperTheme.MUTED, 2)
 		for i: int in 2:
 			var x := size.x * (0.12 + i * 0.76 * gap)
-			var ink := ScopeTheme.AMBER if i == 0 else ScopeTheme.TEAL
+			var ink := PaperTheme.RUST_INK if i == 0 else PaperTheme.TEAL_INK
 			var wave := PackedVector2Array()
 			for j: int in range(-30, 31):
 				var t := j / 30.0
@@ -263,7 +263,7 @@ class Page extends SideCardUI:
 		trace.gap = IceEchoQuest.tune().hole_ms / IceEchoQuest.tune().flag_ms if row.stage in ["asked", "tapped"] else 1.0
 		trace.queue_redraw()
 		if row.found & HINT and (at_base or row.stage in TALKS):
-			_lines.get_child(-1).add_theme_color_override("font_color", ScopeTheme.AMBER)
+			_lines.get_child(-1).add_theme_color_override("font_color", PaperTheme.WARN)
 
 static func open(from: Node, at_base: bool, by_bucket := false) -> void:
 	if QuestsUI.other_panel_open(from.get_tree()):

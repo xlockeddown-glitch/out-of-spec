@@ -6,7 +6,7 @@ extends RefCounted
 ## Call it before a check that must see models built fresh, and again after one that changed them.
 static func forget_models() -> void:
 	for file: String in ["zone_scatter", "env_scatter", "hill_dressing", "frost_dressing", "landing_dressing",
-			"basalt_dressing", "road_lamps", "map_fill_near"]:
+			"basalt_dressing", "road_lamps", "map_fill_near", "street_kit"]:
 		(load("res://scripts/world/%s.gd" % file) as GDScript).call(&"reset")
 	(load("res://scripts/world/big_scatter.gd") as GDScript).call(&"clear_stone_cache")
 	((load("res://scripts/world/env_dressing.gd") as GDScript).get(&"_decal_meshes") as Dictionary).clear()

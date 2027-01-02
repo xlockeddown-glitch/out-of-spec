@@ -2732,6 +2732,12 @@ func farm_to_dict() -> Dictionary:
 	# A reload keeps the trip's rewards. Keep its vein credit too, without banking the live trip.
 	for who: String in _olympus_trip_finds:
 		_credit_olympus_finds(who, out.action_counts)
+	# Keep tonight's paid camp nights through a same-day reload inside gem_state.
+	var paid_campers: Dictionary = Camp.paid_to_save(_campers, GameClock.get_day_index())
+	if not paid_campers.is_empty():
+		out["gem_state"][Camp.PAID_KEY] = paid_campers
+	else:
+		out["gem_state"].erase(Camp.PAID_KEY)
 	# Only the host needs pending bills. Guests get the phone lines at dawn.
 	if not _rescue_notes.is_empty():
 		out["pending_rescue_notes"] = _rescue_notes.duplicate()
@@ -3968,7 +3974,8 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_console_arrivals.clear()
 	_trip_players.clear()
 	_left_below.clear()
-	_campers.clear()
+	_campers = Camp.paid_from_save(gem_state.get(Camp.PAID_KEY), GameClock.get_day_index())
+	gem_state.erase(Camp.PAID_KEY)
 	_car_sleepers.clear()
 	_tea_company.clear()
 	_rescue_notes.assign(data.get("pending_rescue_notes", []))
@@ -6300,10 +6307,10 @@ static func phone_card_line(line: String) -> String:
 
 ## One line for the phone. A jump past several rewards says the highest one and
 ## counts the rest: all of them would not fit a small phone with large text.
-func skill_up_text(skill_id: String, level: int) -> String:
+func skill_up_text(skill_id: String, level: int, from: int = 0) -> String:
 	var skill: Dictionary = DataManager.get_record(SKILLS_TABLE, skill_id, "skills")
 	var line: String = SKILL_UP + "%s %s." % [skill.get("display_name", skill_id), SP811.integer(level)]
-	var before: int = _previous_level if _previous_level > 0 else level - 1
+	var before: int = from if from > 0 else _previous_level if _previous_level > 0 else level - 1
 	var passed: Array[Dictionary] = _milestones(skill_id).filter(func(row: Dictionary) -> bool:
 		return row.level > before and row.level <= level and row.text != "Nothing new yet.")
 	if passed.is_empty():
@@ -9801,16 +9808,16 @@ func call_recovery_flight(player_id: String = "") -> String:
 	return ""
 
 
-## Whether a long haul's row of `player_id` is kept while they are away from the session: it is a
-## long haul and its end has not come.
+## Whether an expedition's row of `player_id` (a moon expedition or long haul) is kept while they
+## are away from the session: it is an expedition and its end has not come.
 func _haul_row_stays(player_id: String) -> bool:
 	var row: Variant = shuttle_trips.get(player_id)
-	return row is Dictionary and Shuttle.is_long_haul(str((row as Dictionary).get("moon", ""))) \
+	return Shuttle.is_expedition(row) \
 			and GameClock.elapsed_days < float((row as Dictionary).get("ends_at", 0.0)) - Shuttle.EPSILON_H / 24.0
 
 
-## Host: a guest joins who has a long haul still open: they are back in the hub camp, never at
-## home (no free way home by dropping and coming back). One whose haul has ended is simply home.
+## Host: a guest joins who has an expedition still open: they are back in the hub camp, never at
+## home (no free way home by dropping and coming back). One whose trip has ended is simply home.
 func _restore_trip_on_return(player_id: String) -> void:
 	if FarmCommands.guest or not shuttle_trips.has(player_id):
 		return
@@ -9989,7 +9996,7 @@ func _settle_trips_on_load() -> void:
 		if id != local_player_id:
 			if not _haul_row_stays(id):
 				shuttle_trips.erase(id)
-				badge_dose.erase(id)  # a day trip's guest is not here; a long haul's waits for them
+				badge_dose.erase(id)  # a day trip's guest is not here; an unfinished expedition waits for them
 		elif (not Shuttle.is_expedition(shuttle_trips[id]) and TunnelRecall.closed(GameClock.elapsed_days)) 				or GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]) - Shuttle.EPSILON_H / 24.0:
 			var moon: String = str(shuttle_trips[id]["moon"])
 			var planned: bool = Shuttle.is_expedition(shuttle_trips[id]) and not Shuttle.is_long_haul(moon)
@@ -12478,7 +12485,7 @@ func forget_place(player_id: String) -> void:
 	_on_deimos_deck.erase(player_id)
 	# Gone mid-trip: the day trip is over with them, and nothing is charged. The shuttle
 	# is not the farm's rover, so nothing is sent home.
-	# A long haul is kept: the traveller who drops is still away, and has no free way home by
+	# An expedition is kept: the traveller who drops is still away, and has no free way home by
 	# disconnecting (let_in_guest puts them back in the camp).
 	if not FarmCommands.guest and shuttle_trips.has(player_id) and not keep_haul:
 		shuttle_trips.erase(player_id)

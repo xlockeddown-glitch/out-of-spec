@@ -567,11 +567,14 @@ func _ready() -> void:
 	FarmEdges.install($WorldView/WorldViewport/World, _rover.ground)
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
+	var street := StreetKit.new()
+	$WorldView/WorldViewport/World.add_child(street)
 	if _castles != null:
 		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
 			var stones := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
 			if stones != null:
 				_castles.moved.connect(stones._queue_refresh)
+		_castles.moved.connect(street._refresh)
 	_meetings = MeetingsView.new()
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)
@@ -915,6 +918,9 @@ func _ready() -> void:
 func _setup_hint_and_prompt() -> void:
 	_toolbar = FarmToolbar.new()
 	_toolbar.battery_flat.connect(_show_inspect.bind("Battery's flat. It fills up overnight."))
+	_toolbar.rows_changed.connect(func() -> void:
+		_north._stand_by_phone()
+		_fit_hint())
 	_hover_hint.get_parent().add_child(_toolbar)
 	_shovel = FarmShovel.new()
 	_shovel.bar = _toolbar

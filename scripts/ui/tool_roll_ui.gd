@@ -16,11 +16,11 @@ const TAB_BLOCKS: StringName = &"blocks"
 const TAB_SUPPLIES: StringName = &"supplies"
 const TAB_FINDS: StringName = &"finds"
 const TABS: Array[Dictionary] = [
-	{ "id": TAB_TOOLS, "label": "TOOLS" },
-	{ "id": TAB_CROPS, "label": "CROPS AND SEEDS" },
-	{ "id": TAB_BLOCKS, "label": "BLOCKS" },
-	{ "id": TAB_SUPPLIES, "label": "SUPPLIES" },
-	{ "id": TAB_FINDS, "label": "FINDS" },
+	{ "id": TAB_TOOLS, "label": "TOOLS", "picture": &"wrench", "color": PaperTheme.BLUE },
+	{ "id": TAB_CROPS, "label": "CROPS AND SEEDS", "picture": &"leaf", "color": PaperTheme.GREEN },
+	{ "id": TAB_BLOCKS, "label": "BLOCKS", "picture": &"block", "color": PaperTheme.LILAC },
+	{ "id": TAB_SUPPLIES, "label": "SUPPLIES", "picture": &"case", "color": PaperTheme.HONEY },
+	{ "id": TAB_FINDS, "label": "FINDS", "picture": &"star", "color": PaperTheme.PEACH },
 ]
 ## What an empty tab says.
 const EMPTY_TEXT: Dictionary[StringName, String] = {
@@ -35,10 +35,26 @@ const EMPTY_TEXT: Dictionary[StringName, String] = {
 const HOW_TO_LINE: String = "Nothing to equip. %s checks a block of known size. %s surveys."
 const ICON_DIR: String = "res://assets/icons/%s.png"
 const ICON_SIZE: float = 64.0
+const TAB_STICKER: float = 34.0
+## The drawing for a thing that is not an instrument and has no picture file, by its id or by the
+## part of the id before the colon: the sticker and its color. What is not listed gets the case.
+const STICKERS: Dictionary[String, Array] = {
+	"fishing_pole": [&"pole", PaperTheme.BLUE], "wide_treads": [&"treads", PaperTheme.HONEY],
+	"crop": [&"leaf", PaperTheme.GREEN], "gift": [&"paw", PaperTheme.PEACH],
+	"blocks_found": [&"block", PaperTheme.HONEY], "low_expansion_blocks": [&"block", PaperTheme.MINT],
+	"tractor_part": [&"gear", PaperTheme.GREEN], "credits": [&"coin", PaperTheme.HONEY],
+	"stone": [&"stone", PaperTheme.LILAC], "crystal_ore": [&"crystal", PaperTheme.MINT],
+	"dish": [&"pot", PaperTheme.PEACH], "one_use": [&"star", PaperTheme.HONEY], "item": [&"heart", PaperTheme.PEACH],
+	"ingredient": [&"leaf", PaperTheme.GREEN], "tool": [&"wrench", PaperTheme.BLUE], "part": [&"gear", PaperTheme.LILAC],
+	"bed": [&"soil", PaperTheme.GREEN], "feed": [&"paw", PaperTheme.HONEY], "ice_cores": [&"crystal", PaperTheme.BLUE],
+	"deep_ice_cores": [&"crystal", PaperTheme.LILAC], "camp_supplies": [&"lamp", PaperTheme.BLUE],
+	"mine_props": [&"log", PaperTheme.HONEY], "mine_fans": [&"wheel", PaperTheme.MINT], "decor": [&"house", PaperTheme.LILAC],
+}
 const SEED_ICON: String = "seed_packet"
 const SET_TEXT: String = "Set %s / %s"
 const COLUMNS: int = 2
 const SLOT_WIDTH: float = 420.0
+const SLOT_MARGIN: float = 10.0
 
 ## Icons already loaded, by file name: a rebuild frees every slot, so reload would repeat.
 static var _textures: Dictionary[String, Texture2D] = {}
@@ -64,7 +80,7 @@ var _blocked_before: bool = false
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -82,14 +98,13 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = TITLE
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
+	PaperTheme.dress_title(title, &"case", PaperTheme.BLUE)
 	column.add_child(header)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override(&"separation", 8)
 	column.add_child(tabs)
-	# Dark secondary ink: the shell is cream, and the pale glass caption ink washes out.
-	# Same colour as a slot's "Reference standard" line.
+	# The same ink as a slot's "Reference standard" line.
 	_how_to = PlanBoardUI._label("", ScopeTheme.CARD_INK_MUTED, 18)
 	_how_to.name = &"HowToLine"
 	column.add_child(_how_to)
@@ -103,11 +118,12 @@ func _ready() -> void:
 		button.button_group = group
 		button.add_theme_font_size_override(&"font_size", 20)
 		button.pressed.connect(_select.bind(entry["id"]))
+		PaperTheme.pin(button, PaperSticker.new(entry["picture"], entry["color"], TAB_STICKER), 8.0)
 		tabs.add_child(button)
 		_tab_buttons[entry["id"]] = button
-	# The canvas: a cream card the slots sit on.
+	# The canvas: a pale card the slots sit on.
 	var canvas := PanelContainer.new()
-	canvas.theme_type_variation = ScopeTheme.PHONE_CARD
+	canvas.theme_type_variation = ScopeTheme.CARD
 	column.add_child(canvas)
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(0, 400)
@@ -115,8 +131,7 @@ func _ready() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	canvas.add_child(_scroll)
 	var inner := VBoxContainer.new()
-	inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(inner)
+	FieldPanel.ring_room(_scroll).add_child(inner)
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override(&"h_separation", 10)
@@ -129,17 +144,16 @@ func _ready() -> void:
 	_close_button.text = "CLOSE  (%s or %s)" % [Controls.key_label(ACTION), Controls.key_label(&"ui_cancel")]
 	_close_button.add_theme_font_size_override(&"font_size", 22)
 	_close_button.pressed.connect(close)
+	PaperTheme.tint(_close_button, PaperTheme.PEACH, 38, 38)
 	_glyph = ScopeTheme.badge(&"ui_cancel")
+	PaperTheme.ink_badge(_glyph)
 	_close_button.add_child(_glyph)
 	var footer := HBoxContainer.new()
 	column.add_child(footer)
 	_gem_orders_button = Button.new()
 	_gem_orders_button.text = "Gem Orders"
 	_gem_orders_button.add_theme_font_size_override(&"font_size", 28)
-	var ring := ScopeTheme.focus_box()
-	ring.draw_center = false
-	ring.shadow_size = 0
-	_gem_orders_button.add_theme_stylebox_override(&"focus", ring)
+	PaperTheme.tint(_gem_orders_button, PaperTheme.LILAC)
 	_gem_orders_button.pressed.connect(_read_gem_orders)
 	footer.add_child(_gem_orders_button)
 	_close_button.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
@@ -266,14 +280,14 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 		TAB_TOOLS:
 			if GameState.is_in_service(GameState.SOIL_PROBE_ID):
 				out.append(_slot("soil_probe", GameState.instrument_name(GameState.SOIL_PROBE_ID, true), "1",
-					"Tagged " + TagOut.TAG if GameState.is_tagged(GameState.SOIL_PROBE_ID) else "", "probe"))
+					"Tagged " + TagOut.TAG if GameState.is_tagged(GameState.SOIL_PROBE_ID) else "", ""))
 			for id: String in GameState.standard_ids():
 					var away: String = "Reference standard"
 					if GameState.at_oirm.has(id):
 						away = "At OIRM until day %s" % SP811.integer(int(GameState.at_oirm[id]))
 					elif GameState.is_tagged(id):
 						away = "Tagged " + TagOut.TAG
-					out.append(_slot("standard:" + id, GameState.instrument_name(id, true), "1", away, "wrench"))
+					out.append(_slot("standard:" + id, GameState.instrument_name(id, true), "1", away, ""))
 			if GameState.fishing_poles.has(GameState.local_player_id):
 				var own: bool = GameState.fishing_poles[GameState.local_player_id].kind == "own"
 				out.append(_slot("fishing_pole", "Your fishing pole" if own else "Spare fishing pole", "1", "Used at the water", ""))
@@ -348,14 +362,25 @@ static func _slot(id: String, label: String, count: String, detail: String, icon
 		"icon": icon if icon != "" and ResourceLoader.exists(ICON_DIR % icon) else "" }
 
 
-## The two letters a placeholder chip shows: the initials of the item's name.
-static func initials(label: String) -> String:
-	var out: String = ""
-	for word: String in label.split(" ", false):
-		out += word.substr(0, 1).to_upper()
-		if out.length() >= 2:
-			break
-	return out
+## What is drawn for an item: an instrument's own sticker, or the one for its kind of thing.
+static func sticker(id: String) -> PaperSticker:
+	if id == "soil_probe" or id.begins_with("standard:"):
+		return PaperSticker.of_instrument(id.trim_prefix("standard:"), ICON_SIZE)
+	var look: Array = STICKERS.get(id, STICKERS.get(id.get_slice(":", 0), [&"case", PaperTheme.HONEY]))
+	if id.begins_with("item:") and not Cooking.ingredient(id.trim_prefix("item:")).is_empty():
+		look = STICKERS["ingredient"]
+	return PaperSticker.new(look[0], look[1], ICON_SIZE)
+
+
+## The tab that is open keeps its color, with a dark edge around it.
+func _paint_tabs() -> void:
+	for entry: Dictionary in TABS:
+		var button: Button = _tab_buttons[entry["id"]]
+		var on: bool = entry["id"] == _tab
+		PaperTheme.mark(button, entry["color"], on, TAB_STICKER + 14.0, 14.0)
+		if on:
+			for state: StringName in [&"pressed", &"hover_pressed"]:
+				button.add_theme_stylebox_override(state, button.get_theme_stylebox(&"normal"))
 
 
 func _fit_gem_orders_button() -> void:
@@ -370,6 +395,7 @@ func _read_gem_orders() -> void:
 
 
 func _refresh() -> void:
+	_paint_tabs()
 	_gem_orders_button.visible = _tab == TAB_FINDS
 	if _gem_orders_button.visible:
 		_fit_gem_orders_button()
@@ -416,38 +442,53 @@ func _slot_node(item: Dictionary) -> PanelContainer:
 	slot.name = "Slot_%s" % str(item["id"]).replace(":", "_")
 	slot.custom_minimum_size = Vector2(SLOT_WIDTH, 0)
 	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slot.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.ENAMEL, ScopeTheme.ENAMEL_LIP, 3, 8, 10))
+	var art: Control = _icon_node(item)
+	var drawn: PaperSticker = null
+	if art.get_child_count() > 0:
+		drawn = art.get_child(0) as PaperSticker
+	var face: StyleBoxFlat = PaperTheme.pastel_box(drawn._colour if drawn != null else _tab_color())
+	face.set_content_margin_all(SLOT_MARGIN)
+	slot.add_theme_stylebox_override(&"panel", face)
 	slot.focus_mode = Control.FOCUS_ALL
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 12)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_child(row)
-	row.add_child(_icon_node(item))
+	row.add_child(art)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(words)
-	var name_label: Label = PlanBoardUI._label(str(item["name"]), ScopeTheme.CARD_INK, 20)
+	var name_label: Label = PlanBoardUI._label(str(item["name"]), PaperTheme.INK, 20)
 	name_label.name = &"Name"
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.add_child(name_label)
 	if str(item["detail"]) != "":
-		var detail: Label = PlanBoardUI._label(str(item["detail"]), ScopeTheme.CARD_INK_MUTED, 16)
+		var detail: Label = PlanBoardUI._label(str(item["detail"]), PaperTheme.MUTED, 16)
 		detail.name = &"Detail"
 		detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.add_child(detail)
-	var count: Label = PlanBoardUI._label(str(item["count"]), ScopeTheme.CARD_INK, 26)
+	var count: Label = PlanBoardUI._label(str(item["count"]), PaperTheme.TITLE_INK, 26)
 	count.name = &"Count"
 	count.autowrap_mode = TextServer.AUTOWRAP_OFF
 	count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(count)
 	_add_ring(slot)
+	if drawn != null:
+		slot.focus_entered.connect(drawn.hop)
 	return slot
 
 
-## A rough stone, the item's icon, or a chip with its initials where none fits.
+func _tab_color() -> Color:
+	for entry: Dictionary in TABS:
+		if entry["id"] == _tab:
+			return entry["color"]
+	return PaperTheme.HONEY
+
+
+## A rough stone, a fish, the item's picture on a round sticker, or its own drawn sticker.
 func _icon_node(item: Dictionary) -> Control:
 	var holder := CenterContainer.new()
 	holder.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
@@ -456,32 +497,27 @@ func _icon_node(item: Dictionary) -> Control:
 		var index: int = item.id.get_slice(":", 1).to_int()
 		var stone: Dictionary = Gems.pouch(GameState, GameState.local_player_id)[index]
 		holder.add_child(Gems.thumbnail(stone, ICON_SIZE))
+	elif str(item.id).begins_with("fish:"):
+		holder.add_child(FishPictures.thumbnail(str(item.id).trim_prefix("fish:"), Vector2(ICON_SIZE, ICON_SIZE)))
 	elif str(item["icon"]) != "":
-		var picture := TextureRect.new()
-		picture.name = &"Icon"
 		var file: String = str(item["icon"])
 		if not _textures.has(file):
 			_textures[file] = load(ICON_DIR % file) as Texture2D
-		picture.texture = _textures[file]
-		picture.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var picture: PaperSticker = PaperSticker.of_picture(_textures[file], _tab_color(), ICON_SIZE)
+		picture.name = &"Icon"
 		holder.add_child(picture)
 	else:
-		var chip: PanelContainer = ScopeTheme.chip(initials(str(item["name"])), ScopeTheme.ENAMEL_LIP, ScopeTheme.INK, 24)
-		chip.name = &"IconChip"
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(chip)
+		var drawing: PaperSticker = sticker(str(item["id"]))
+		drawing.name = &"Sticker"
+		holder.add_child(drawing)
 	return holder
 
 
 func _add_ring(holder: PanelContainer) -> void:
 	var ring := Panel.new()
 	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var outline := ScopeTheme.focus_box().duplicate() as StyleBoxFlat
-	outline.shadow_size = 0
-	outline.draw_center = false
+	var outline: StyleBoxFlat = PaperTheme.ring()
+	outline.set_expand_margin_all(SLOT_MARGIN + 3.0)  # Around the whole slot, not around its words.
 	ring.add_theme_stylebox_override(&"panel", outline)
 	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ring.name = &"FocusRing"

@@ -450,7 +450,7 @@ class Flight extends Control:
 		_hopper(_spot(hopper, 1.0))
 		var frame := StyleBoxFlat.new()
 		frame.draw_center = false
-		frame.border_color = ScopeTheme.SHADOW
+		frame.border_color = NotebookPaper.PAPER.lightened(0.6)
 		frame.set_border_width_all(EDGE)
 		frame.set_expand_margin_all(EDGE)
 		frame.set_corner_radius_all(18)

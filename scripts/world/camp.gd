@@ -52,6 +52,9 @@ const REACH_M: float = 4.0
 const HOST_REACH_SLACK_M: float = 1.5
 ## The count a night at the camp adds to a player's action_counts, for the Two Sunsets step.
 const NIGHT_COUNT: String = "camp_night"
+## Entry in GameState.gem_state holding who already paid for tonight's camp bed.
+## Saved as { "day": int, "players": Array[String] } so SAVED_LATER does not grow.
+const PAID_KEY: String = "@campers"
 
 
 ## The count a night at `zone`'s camp adds. The Lava Tubes keep NIGHT_COUNT (Two Sunsets reads
@@ -193,3 +196,32 @@ static func supplies_problem(value: Variant) -> String:
 	if not value is int or value < 0 or value > HELD_MOST:
 		return "'camp_supplies' is not between 0 and %d." % HELD_MOST
 	return ""
+
+
+## Plain data for tonight's paid campers, or {} when nobody has paid.
+static func paid_to_save(campers: Dictionary, day: int) -> Dictionary:
+	if campers.is_empty():
+		return {}
+	var players: Array[String] = []
+	for who: Variant in campers:
+		if who is String and who != "":
+			players.append(who)
+	players.sort()
+	return {} if players.is_empty() else { "day": day, "players": players }
+
+
+## Restores tonight's paid campers when the save is from `day`; drops them if the day has changed.
+static func paid_from_save(saved: Variant, day: int) -> Dictionary:
+	if not saved is Dictionary:
+		return {}
+	var row: Dictionary = saved
+	if typeof(row.get("day")) != TYPE_INT or int(row["day"]) != day:
+		return {}
+	var list: Variant = row.get("players")
+	if not list is Array:
+		return {}
+	var out: Dictionary = {}
+	for who: Variant in list:
+		if who is String and who != "" and who.length() <= CoopSession.MAX_TEXT and out.size() < Cooking.MAX_PLAYERS_SAVED:
+			out[who] = true
+	return out

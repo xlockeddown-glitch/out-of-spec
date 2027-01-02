@@ -90,6 +90,10 @@ Quotes in "Sounds like" are from the game.
 - **Winifred Threlkeld** (`winifred`): brisk and warm, and she always knows what time it is. Talks about letters and the people who get them.
 - **Alf Tranter** (`alf`): slow and polite, with a whole working life in one elevator to compare things to.
 - **Imogen Vale** (`imogen`): says what she sees, and what is wrong with her picture of it.
+- **Marit Solberg** (`marit`): easy and dry, compares everything with the ferry or a fish, and never minds losing one.
+- **Ravi Menon** (`ravi`): friendly and a little puzzled, says what he measured and what went wrong with it.
+- **Delphine Okoro** (`delphine`): tells you what something sounds like, and laughs at herself on her own tapes.
+- **Lowell Dunn** (`lowell`): gentle, talks about his mother and his rolls, and is glad somebody is awake.
 
 ## What the check can't see
 

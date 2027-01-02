@@ -74,9 +74,8 @@ class Page extends SideCardUI:
 		_size_targets()
 		var row: Dictionary = GameState.side_state[quest]
 		if row.found & (HINT_TRIP | HINT_OFFSET) and _said.size() > 1:
-			_lines.get_child(-1).add_theme_color_override("font_color", ScopeTheme.AMBER)
-		var ring := ScopeTheme.focus_box()
-		ring.shadow_size = 0
+			_lines.get_child(-1).add_theme_color_override("font_color", PaperTheme.WARN)
+		var ring := PaperTheme.ring()
 		for stop: Control in _stops:
 			stop.add_theme_stylebox_override("focus", ring)
 

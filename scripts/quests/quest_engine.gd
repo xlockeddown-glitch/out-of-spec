@@ -1195,6 +1195,7 @@ const OLD_NOTICES: Array[String] = [
 	"MASA: A field zero is a courtesy",
 	"MASA: Uplink is clean.",
 	"ODALYS: Returned to spec. I have filed it",
+	"BRAM: You've got a bigger lab and the same bad coffee.",
 ]
 
 

@@ -76,7 +76,7 @@ static func ready_cue(style: String, key: String, shown: bool) -> String:
 		cue = "Steps: 1. %s  2. %s  3. %s. %s or click." % [NAMES["brush"], NAMES["dig"], NAMES["lift"], key]
 	else:
 		cue = "%s or click. %s" % [key, {"brush": "Hold, then let go in the band.", "dig": "Pick a side, hold and let go in the band.",
-			"lift": "Hold to rise. Let go to stay in the band.", "glow": "Tap when the star fills up."}[style]]
+			"lift": "Hold to move right. Release to move left. Stay in the band.", "glow": "Tap when the star crosses the center mark."}[style]]
 	return "Watch first. " + cue if shown else cue
 
 
@@ -103,7 +103,7 @@ func _show_how(delta: float) -> void:
 
 ## What the hand does at this moment of the showing.
 func _show_words(task: String, there: bool) -> String:
-	var hand: String = {"lift": "Hold to rise, let go to sink", "glow": "Tap now" if there else "Wait"}.get(task, "Let go" if there else "Hold")
+	var hand: String = {"lift": "Hold to move right, release to move left", "glow": "Tap now" if there else "Wait"}.get(task, "Let go" if there else "Hold")
 	return "%d. %s: %s" % [_practice_bar.index + 1, NAMES[task], hand.to_lower()] if _odd else hand
 
 
@@ -290,7 +290,7 @@ func _process(delta: float) -> void:
 func _cue() -> void:
 	var task: String = _bar.task()
 	var cue: String = {"brush": "Hold, then let go in the band.", "dig": "Pick a side. Hold and let go in the band.",
-		"lift": "Hold to rise. Let go to stay in the band.", "glow": "Tap when the star fills up."}[task]
+		"lift": "Hold or release to keep the dot in the moving band.", "glow": "Tap when the star crosses the center mark."}[task]
 	_title.text = ("Odd find   /   " if _odd else "") + str(NAMES[task])
 	_hint.text = "%s or click. %s %s" % [_key, cue, _lesson]
 	_track.queue_redraw()

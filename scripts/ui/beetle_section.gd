@@ -47,7 +47,7 @@ func _draw() -> void:
 		for i: int in int(view.places):
 			@warning_ignore("integer_division")
 			var at := Vector2(18 + (i % HOOKS_ACROSS) * 27.4, 24 + i / HOOKS_ACROSS * 31)
-			draw_arc(at, 4, -0.4, PI, 8, ScopeTheme.AMBER, 2, true)
+			draw_arc(at, 4, -0.4, PI, 8, PaperTheme.RUST_INK, 2, true)
 			if i < view.full:
 				_beetle(at + Vector2(0, 9), 0.52, i, false, true)
 		return
@@ -59,7 +59,7 @@ func _draw() -> void:
 	for i: int in int(view.places):
 		@warning_ignore("integer_division")
 		var at := Vector2((i % across + 0.5) * cell.x, 2 + (i / across + 0.5) * cell.y)
-		_panel(Rect2(at - Vector2(minf(cell.x, 62), 78) * 0.5, Vector2(minf(cell.x, 62) - 5, 78)), ScopeTheme.GLASS_DEEP)
+		_panel(Rect2(at - Vector2(minf(cell.x, 62), 78) * 0.5, Vector2(minf(cell.x, 62) - 5, 78)), PaperTheme.HONEY.lerp(Color.WHITE, 0.3))
 		if i < view.full:
 			_beetle(at + Vector2(-2.5, 3), 0.92, i, i + 1 in view.dots, false)
 
@@ -68,7 +68,7 @@ func _panel(rect: Rect2, tint: Color) -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = tint
 	box.set_corner_radius_all(10)
-	box.border_color = ScopeTheme.AMBER
+	box.border_color = PaperTheme.RUST_INK
 	box.set_border_width_all(2)
 	draw_style_box(box, rect)
 
@@ -82,8 +82,8 @@ func _beetle(at: Vector2, by: float, tint: int, dot: bool, back: bool) -> void:
 	for side: float in [-1.0, 1.0]:
 		for i: int in 3:
 			var y: float = -9 + i * 9
-			draw_polyline([Vector2(side * 12, y), Vector2(side * 20, y - 3), Vector2(side * 23, y + 4)], ScopeTheme.INK_MUTED, 2.6, true)
-		draw_polyline([Vector2(side * 4, -24), Vector2(side * 7, -32), Vector2(side * 12, -34)], ScopeTheme.INK_MUTED, 2, true)
+			draw_polyline([Vector2(side * 12, y), Vector2(side * 20, y - 3), Vector2(side * 23, y + 4)], PaperTheme.MUTED, 2.6, true)
+		draw_polyline([Vector2(side * 4, -24), Vector2(side * 7, -32), Vector2(side * 12, -34)], PaperTheme.MUTED, 2, true)
 		draw_circle(Vector2(side * 12, -34), 2.6, BrushBeetles.BRASS, true, -1, true)
 	_oval(Vector2(0, -19), Vector2(11, 9), BrushBeetles.FACE.lightened(0.15))
 	_oval(Vector2.ZERO, Vector2(16, 20), shell)

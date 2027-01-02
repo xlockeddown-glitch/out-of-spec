@@ -1,0 +1,157 @@
+{
+  "_note": "Character writing for Delphine Okoro (slice 1251), one of the people met by chance underground. Age: 31. What she says about each place is in data/chance_talks.json.",
+  "id": "delphine",
+  "name": "Delphine Okoro",
+  "role": "Sound recorder at the radio",
+  "normal_mood": "steady",
+  "drift": 40,
+  "moods": {
+    "steady": {
+      "label": "Steady",
+      "icon": "=",
+      "reason": "Her batteries are full.",
+      "price_scale": 1.0,
+      "lines": [
+        "I've got eleven recordings of doors. People think that's too many.",
+        "I ate a cracker during a recording once. It sounded like a rockslide, so we used it for a rockslide.",
+        "If I suddenly stop talking, I've heard something. Just wait with me for a bit.",
+        "My boots squeak, so I take them off for the quiet parts. My feet are freezing."
+      ],
+      "friend_lines": [
+        "I'd know your footsteps anywhere now. You walk a little faster than everybody else.",
+        "Say something into the microphone! I want to keep your voice with the good ones."
+      ]
+    },
+    "pleased": {
+      "label": "Pleased",
+      "icon": "*",
+      "reason": "Somebody gave her something.",
+      "price_scale": 1.0,
+      "lines": [
+        "I got a whole minute today without coughing in it. It's going to sound great.",
+        "They played one of my recordings this morning! It was only a door, but it was a good one."
+      ],
+      "friend_lines": [
+        "I played your voice to everybody at the station. They want you to read the weather.",
+        "I hoped you'd come by. I've got something really good for you to listen to."
+      ]
+    }
+  },
+  "daily": [
+    {
+      "mood": "pleased",
+      "chance": 12,
+      "strength": 20,
+      "reason": "She got a whole minute without a cough."
+    }
+  ],
+  "triggers": [
+    {
+      "on": "talk",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Had a chat about sounds."
+    },
+    {
+      "on": "choice",
+      "is": "ask_about_radio",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Asked about the radio."
+    },
+    {
+      "on": "quest_done",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 3,
+      "reason": "Kept a promise."
+    },
+    {
+      "on": "gift",
+      "is": "liked",
+      "mood": "pleased",
+      "strength": 20,
+      "friendship": 5,
+      "reason": "Somebody gave her something."
+    },
+    {
+      "on": "gift",
+      "is": "neutral",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 2,
+      "reason": "Something nice for the bag."
+    },
+    {
+      "on": "gift",
+      "is": "disliked",
+      "mood": "steady",
+      "strength": 0,
+      "friendship": 1,
+      "reason": "It popped, but it was a kind thought."
+    }
+  ],
+  "choices": [
+    {
+      "id": "ask_day",
+      "text": "What's your favorite sound?",
+      "replies": {
+        "steady": "My dad's keys in the front door. I've got that one on tape, and I don't play it for the radio."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_about_radio",
+      "text": "What do you do at the radio?",
+      "replies": {
+        "steady": "I make all the noises. If you hear a storm in one of our plays, that's me with a big sheet of tin."
+      },
+      "moods": [],
+      "min_friendship": 0
+    },
+    {
+      "id": "ask_worst_sound",
+      "text": "What's the worst sound?",
+      "replies": {
+        "steady": "Somebody saying \"oops\" right behind you when you're holding the expensive microphone."
+      },
+      "moods": [],
+      "min_friendship": 2
+    }
+  ],
+  "gifts": {
+    "liked": [
+      "lensberry"
+    ],
+    "disliked": [
+      "bubble_pods"
+    ],
+    "dishes": {
+      "liked": {
+        "berry_tart": "A berry tart! I'm going to record the crust first, and then I'm going to eat all of it.",
+        "squash_soup": "Soup is the best lunch for this job. It's quiet. Thank you!"
+      },
+      "neutral": "Ooh, thank you! I'll eat it between recordings.",
+      "disliked": {
+        "trail_bar": "Thank you! It's the crunchiest thing I've ever bitten, so it'll have to wait until I'm done here."
+      }
+    },
+    "replies": {
+      "liked": "Lensberries! They don't crunch or rustle, so I can eat them while I work. Thank you!",
+      "neutral": "For me? Thank you! It can go in the bag with the cables.",
+      "disliked": "Thank you! They do pop, though. One went off in my pocket in the middle of a recording."
+    }
+  },
+  "friend_at": 20,
+  "memory_lines": {
+    "gift_liked": "I've been smiling about your present all week. You can hear it on the radio.",
+    "gift_disliked": "We used that pop in a play, by the way. It was a very small cannon.",
+    "quest_done": "You kept your word. I told them about it at the station.",
+    "quest_declined": "That's fine! I've got plenty of batteries and plenty to do.",
+    "quest_ignored": "I waited until the tape ran out. It's all right, there's always another one."
+  },
+  "quests": []
+}

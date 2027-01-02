@@ -157,4 +157,4 @@ class EndView extends SideCardUI.Pictures:
 		for i: int in range(1, (4 if old else count) + 1):
 			var fraction: float = i * D.QUARTER if old else D.height(i) / D.TANK_CM
 			var at := foot + Vector2.UP * fraction * radius * 2
-			draw_line(at - Vector2.RIGHT * 9, at + Vector2.RIGHT * 9, ScopeTheme.INK, 3)
+			draw_line(at - Vector2.RIGHT * 9, at + Vector2.RIGHT * 9, PaperTheme.INK, 3)
