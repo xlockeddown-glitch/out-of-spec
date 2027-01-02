@@ -142,7 +142,7 @@ func test_arms_swing_against_legs() -> String:
 		furthest = minf(furthest, model._legs[0].position.z)
 		if frame > 60 and was <= furthest + 0.001 and model._legs[0].position.z > was:
 			break
-	var legs: Array[MeshInstance3D] = model._legs
+	var legs: Array[Node3D] = model._legs
 	var arms: Array[Node3D] = model._arms
 	var problem: String = ""
 	# Leg 0 forward is toward -z; its arm goes back, so its hand is at +z.
