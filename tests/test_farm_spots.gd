@@ -32,7 +32,8 @@ func test_no_two_games_share_ground() -> String:
 								game.resource_path.get_file(), at, other[0].resource_path.get_file(), other[1]]
 					used.append([game, at])
 				# Every game here shows every spot on a bare farm, but a wash line may find no level ring.
-				var want: int = 2 if game == WashLine else (0 if game in [KnockStones, LinsDisplay] else game.COUNT)
+			# The last grit heap is only there when none of the others is by the river.
+				var want: int = 2 if game == WashLine else (0 if game in [KnockStones, LinsDisplay] else (GritSieve.DEALT if game == GritSieve else game.COUNT))
 				if placed < want:
 					return "Seed %d day %d: %s placed %d." % [world, day, game.resource_path.get_file(), placed]
 	return ""

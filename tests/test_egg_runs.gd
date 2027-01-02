@@ -59,11 +59,11 @@ func test_routes() -> String:
 func _layout(world: int, day: int) -> Array:
 	return [Forage.layout(world, day), Forage.layout(world, day, true)] + _stops(world, day)
 
-# The older stops of a day, without the forage finds. The mug stand by the lab's door moved with the door (slice 1239),
-# so its first place is counted: nothing but that stand may have moved.
+# The older stops of a day, without the forage finds. The mug stand by the lab's door moved with the door (slice 1239)
+# and the next one out from behind a boulder (slice 1262), so their first places are counted: nothing else may have moved.
 func _stops(world: int, day: int) -> Array:
 	return [OldShapes.sites(world, day), SurveyNails.spots(GameState, day), KnockStones.spots(world, day),
-		range(4).map(func(i: int) -> Vector2: return FirstMug.place(world, day) if i == 0 else MugTrays.place(GameState, i, day))]
+		range(4).map(func(i: int) -> Vector2: return FirstMug.place(world, day, i) if i < 2 else MugTrays.place(GameState, i, day))]
 
 func _scatter(world: int) -> Array:
 	return [BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.dealt_layout(world)]
