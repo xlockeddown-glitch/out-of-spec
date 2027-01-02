@@ -7,7 +7,7 @@ const Rope := preload("res://scripts/world/flag_rope.gd")
 const BOTH: int = 3
 const PULL: int = 2  # The reading that pulls the rope tight. Until then the ruler has nothing to measure.
 const PULLED: int = 1 << PULL
-const WALKING: int = 1 << 3  # `by` lists who follows the rope back, hoods down. The last one can finish.
+const WALKING: int = 1 << 3  # `by` lists who follows the rope back, hoods down.
 const HINT: int = 1 << 7
 # Negative button codes cannot be mistaken for a length if two players answer together.
 const SHORT: float = -1.0
@@ -93,14 +93,15 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			return no
 	return hint(arg) if row.found & HINT and row.value == arg else ""
 
-## Whoever walked last picks the finish. If they've left the game, anyone can.
+## Anyone who walked picks the finish. If they've all left the game, anyone can.
 static func _walked(farm: Node, row: Dictionary, who: String) -> bool:
 	if not row.found & WALKING:
 		return false
-	var last: String = row.by.rsplit(",", true, 1)[-1]
-	return last == who or last not in farm.players_present()
+	var walkers: PackedStringArray = row.by.split(",", false)
+	var present: Array[String] = farm.players_present()
+	return who in walkers or not present.any(func(id: String) -> bool: return id in walkers)
 
-## Keep the active walkers in order. A single id from an older book is already a list of one.
+## The walkers who are still here, and the new one. A single id from an older book is already a list of one.
 func _hood_by(farm: Node, row: Dictionary) -> String:
 	var hoods := PackedStringArray()
 	if row.found & WALKING:
