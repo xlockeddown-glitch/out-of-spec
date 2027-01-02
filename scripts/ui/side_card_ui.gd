@@ -14,6 +14,7 @@ const STICKERS: Dictionary[String, Array] = {
 	"colder_said_the_robot": [&"thermometer", 2], "nana_says_its_in_tune": [&"bell", 3], "soup_for_two": [&"pot", 0],
 	"penhallow_double_nine": [&"clock", 0], "penhallow_window_jam": [&"pot", 1], "upshaw_stool_mark": [&"dial", 3],
 	"the_wrong_green_stone": [&"lens", 1], "pims_big_tunnel": [&"map", 3], "the_frostline_clock": [&"clock", 2],
+	DeimosEggQuest.ID: [&"clock", 2], PhobosParcelsQuest.ID: [&"balance", 4], PolarBalloonQuest.ID: [&"heart", 0],
 	"a_hands_width": [&"hand", 0], "thousand_year_glow": [&"lamp", 5], "weighing_asterisk": [&"balance", 4],
 	"gerald_underground": [&"person", 1], "sorry_bolt": [&"wrench", 2], "which_winter": [&"log", 2],
 	"warm_for_six_hours": [&"thermometer", 0], "how_thick_is_the_ice": [&"echo", 5], "twenty_bricks": [&"block", 0],

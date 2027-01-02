@@ -14,6 +14,9 @@ const TALK_M: float = 2.2
 const LAG_M: float = 0.8
 ## What is drawn beside her words, for each of her quests.
 const PICTURES: Dictionary[String, String] = {
+	DeimosEggQuest.ID: "res://scripts/ui/deimos_egg_section.gd",
+	PhobosParcelsQuest.ID: "res://scripts/ui/phobos_parcels_section.gd",
+	PolarBalloonQuest.ID: "res://scripts/ui/polar_balloon_section.gd",
 	BeetleQuest.ID: "res://scripts/ui/beetle_section.gd",
 	UmbrellaQuest.ID: "res://scripts/ui/umbrella_section.gd",
 	WasherQuest.ID: "res://scripts/ui/washer_section.gd",

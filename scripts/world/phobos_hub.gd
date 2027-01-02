@@ -835,6 +835,8 @@ func _make_board() -> Clickable:
 		_board_job = DeimosEggQuest.new()
 	elif _moon() == Shuttle.PHOBOS:
 		_board_job = PhobosParcelsQuest.new()
+	if _board_job != null:
+		FarBenchProps.shelf(self, at, _board_job)
 	add_child(_part("BoardPanel", at + Vector3(0.0, 1.6, 0.0), Vector3(3.0, 1.8, 0.12), MoonLook.BOARD_WOOD))
 	var trim := MoonLook.add_board_detail(self, at)
 	if _moon() in [Shuttle.PHOBOS, Shuttle.DEIMOS]:
