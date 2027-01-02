@@ -36,6 +36,8 @@ var _step: int = 0
 var _ducked: float = 0.0
 var _seen: bool = false
 var sign: Label3D
+## This screen's mini-game setting as the digging began (MinigameSettings).
+var _mode: int = MinigameSettings.Mode.STANDARD
 
 
 func _ready() -> void:
@@ -127,6 +129,20 @@ func go(to: Stage) -> void:
 	super(to)
 
 
+## Relaxed digs slower and Sharp faster. With mini-games off there is nothing to follow: one press and it comes out.
+func use() -> void:
+	var idle: bool = stage == Stage.IDLE and is_free() and distance() <= near_m
+	_mode = MinigameSettings.mode()
+	if not idle or _mode != MinigameSettings.Mode.OFF:
+		super()
+		return
+	make_plan()
+	sits = plan.answer
+	looked = sits
+	go(Stage.CHOOSE)
+	ask(sits)
+
+
 func give_up() -> void:
 	sits = plan.path[_step] if _step < plan.path.size() else plan.answer
 	super()
@@ -191,7 +207,8 @@ func _move(delta: float) -> void:
 		Stage.PLAY:
 			out = 0.0
 			var path: Array[int] = plan.path
-			var share: float = _clock / plan.beat_s
+			var run: float = _clock * MinigameSettings.speed_factor(_mode)
+			var share: float = run / plan.beat_s
 			if share < 1.0:
 				bumped = share
 				for i: int in 2:
@@ -201,8 +218,8 @@ func _move(delta: float) -> void:
 				var rest := _rest_s(_step + 1)
 				if rest > 0.5:
 					sits = path[_step + 1]
-					out = 0.42 if _clock - plan.beat_s < rest * 0.6 else 0.0
-				if _clock >= plan.beat_s + rest:
+					out = 0.42 if run - plan.beat_s < rest * 0.6 else 0.0
+				if run >= plan.beat_s + rest:
 					_step += 1
 					go(Stage.PLAY)
 					if _step >= path.size() - 1:

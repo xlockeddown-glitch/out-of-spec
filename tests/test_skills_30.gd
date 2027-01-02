@@ -709,3 +709,44 @@ func test_an_unlock_can_need_two_skills() -> String:
 	unlocks.erase("test_loft")
 	_done(gs)
 	return problem
+
+
+## Every way of a grouped skill fits one group and no more. A group that takes anything would swallow
+## a new row without anyone seeing, so no group takes a made-up way: one nobody has written, alone or
+## after a first word that two of the skill's groups share.
+func test_no_group_of_ways_swallows_a_new_row() -> String:
+	var problems: Array[String] = []
+	var grouped: Dictionary = DataManager.get_value(&"skills", "ways_groups")
+	for id: String in ["scavenging", "cooking", "husbandry", "mechanics", "trading", "prospecting", "hydroponics"]:
+		if not grouped.has(id):
+			problems.append("%s has no groups." % id)
+	for id: String in grouped:
+		var likes: Array[RegEx] = []
+		for group: Dictionary in grouped[id]:
+			likes.append(RegEx.create_from_string(str(group["like"])))
+		var firsts: Dictionary[String, Dictionary] = {}
+		for source: Dictionary in DataManager.get_records(&"skills", "xp_sources"):
+			if source["skill"] != id:
+				continue
+			var way: String = GameState.skill_way(source)
+			var taken: Array[int] = []
+			for kind: int in likes.size():
+				if likes[kind].search(way) != null:
+					taken.append(kind)
+			if taken.size() != 1:
+				problems.append("%s: \"%s\" is in %d groups." % [id, way, taken.size()])
+				continue
+			var first: String = way.get_slice(" ", 0)
+			if not firsts.has(first):
+				firsts[first] = {}
+			firsts[first][taken[0]] = true
+		var made_up: Array[String] = ["zzqx", "zzqx: zzqx"]
+		for first: String in firsts:
+			if firsts[first].size() > 1:
+				for rest: String in ["zzqx", "a zzqx", "the zzqx", "up zzqx"]:
+					made_up.append("%s %s" % [first, rest])
+		for way: String in made_up:
+			for kind: int in likes.size():
+				if likes[kind].search(way) != null:
+					problems.append("%s: \"%s\" takes anything, such as \"%s\"." % [id, grouped[id][kind]["say"], way])
+	return "\n".join(problems)
