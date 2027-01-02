@@ -50,7 +50,7 @@ func _ready() -> void:
 	shade.color = PaperPanel.SHADE
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -73,7 +73,7 @@ func _build(column: VBoxContainer) -> void:
 	_stage = GameState.elevator_state.stage
 	_last_wrong = (GameState.elevator_state["wrong"] as Dictionary).duplicate()
 	_title.text = line("sheet_title")
-	_text(column, ElevatorRoom.say("card"), SMALL, ScopeTheme.INK_MUTED)
+	_text(column, ElevatorRoom.say("card"), SMALL, PaperTheme.MUTED)
 	var floors: HBoxContainer = _row(column)
 	for place: String in ElevatorCase.FLOORS:
 		_button(floors, place, floor_name(place), _pick.bind(place))
@@ -93,7 +93,7 @@ func _build(column: VBoxContainer) -> void:
 	_strip.custom_minimum_size.y = 120
 	column.add_child(_strip)
 	_ask = _text(column, "")
-	_matched_note = _text(column, line("second_high"), SMALL, ScopeTheme.AMBER)
+	_matched_note = _text(column, line("second_high"), SMALL, PaperTheme.WARN)
 	_tags = _row(column)
 	for i: int in ElevatorCase.FLOORS.size():
 		_button(_tags, "tag_%d" % i, "", _hang.bind(i))
@@ -103,7 +103,7 @@ func _build(column: VBoxContainer) -> void:
 	_button(_dials, "take", line("take"), _take).custom_minimum_size.x = 260
 	var last: HBoxContainer = _row(column)
 	_status = _text(last, "")
-	_misses = _text(last, "", SMALL, ScopeTheme.INK_MUTED)
+	_misses = _text(last, "", SMALL, PaperTheme.MUTED)
 	_button(last, "file", line("file"), _file)
 	if _draft.floor == "":
 		_choose(ElevatorCase.FLOORS[0])

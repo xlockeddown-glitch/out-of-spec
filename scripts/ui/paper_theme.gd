@@ -26,6 +26,9 @@ const HEADING_SIZE: int = 26
 ## The picture beside a title, and the one beside a heading.
 const TITLE_STICKER: float = 64.0
 const HEADING_STICKER: float = 34.0
+const HEAD_STICKER: float = 44.0
+## The same on a page that has little height to spare: no higher than the words.
+const LOW_HEAD_STICKER: float = 24.0
 const RING: int = 4
 const STATES: Array[StringName] = [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]
 
@@ -243,6 +246,46 @@ static func pin(on: Control, sticker: Control, x: float) -> void:
 	sticker.offset_right = x + side.x
 	sticker.offset_top = -side.y / 2.0
 	sticker.offset_bottom = side.y / 2.0
+
+
+## The cream sheet on its cloth cover, for a page that puts its own panel together.
+static func sheet(margin: int = 30) -> StyleBoxFlat:
+	var out: StyleBoxFlat = ScopeTheme.box(NotebookPaper.PAPER, NotebookPaper.CLOTH, 5, 20, margin)
+	out.border_width_bottom = 8
+	out.shadow_color = Color(ScopeTheme.CARD_INK, 0.38)
+	out.shadow_size = 12
+	out.shadow_offset = Vector2(2, 4)
+	return out
+
+
+## A card on such a sheet. Without a color of its own it takes the next pastel, so that two beside
+## each other differ and a card keeps its color when the page is built again.
+static func card(parent: Node, margin: int, fill: Color = Color.TRANSPARENT) -> StyleBoxFlat:
+	var out: StyleBoxFlat = card_box(fill)
+	if fill == Color.TRANSPARENT:
+		var turn: int = parent.get_child_count() + (parent.get_index() if parent.is_inside_tree() else 0)
+		out = pastel_box([HONEY, BLUE, PEACH, GREEN, LILAC, MINT][posmod(turn, 6)])
+	else:
+		out.border_color = fill.darkened(0.16)
+	out.set_content_margin_all(margin)
+	return out
+
+
+## Dresses a title that stays where it is: hand-lettered, its picture in front and the line with stars
+## behind it. Gives the label back.
+static func head(title: Label, picture: StringName, color: Color, side: float = HEAD_STICKER) -> Label:
+	title.add_theme_font_override(&"font", NotebookUI.hand_font())
+	title.add_theme_font_size_override(&"font_size", title.get_theme_font_size(&"font_size") + 8)
+	title.add_theme_color_override(&"font_color", TITLE_INK)
+	title.add_theme_constant_override(&"line_spacing", -8)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.custom_minimum_size.y = maxf(title.custom_minimum_size.y, side)
+	var room := StyleBoxEmpty.new()
+	room.content_margin_left = side + 12.0
+	title.add_theme_stylebox_override(&"normal", room)
+	pin(title, PaperSticker.new(picture, color, side), 0.0)
+	title.draw.connect(preload("res://scripts/ui/gem_instrument_art.gd").flourish.bind(title, room.content_margin_left))
+	return title
 
 
 ## Gives a card FieldPanel.card() made, or any panel, a pastel of its own. `inside` may be the column in it.

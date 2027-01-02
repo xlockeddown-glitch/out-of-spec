@@ -243,13 +243,14 @@ func test_folded_words_all_choices_and_dip_calibrate_pour() -> String:
 		var seen: Array[StringName] = []
 		for pick: String in ["Dip the tank", "Calibrate the fuel gauge", "Pour fuel"]:
 			var choices: Array[Dictionary] = _farm.here_actions()
-			_farm._forget_standing()
 			_farm._update_verb_prompt(100)
 			var prompt: VerbPrompt = _farm._offer_prompt(choices[0].action)
-			if not prompt.text.ends_with("+%d more" % (choices.size() - 1)):
+			# Slice 1271: one offer beside the main prompt, a count, and the keys of the menu with the rest.
+			if not prompt.text.ends_with("+%d more [%s]" % [choices.size() - 1, ActionsMenuUI.CHORD_TEXT]):
 				return "The folded count is wrong. " + prompt.text
 			_farm._update_verb_prompt(1600)
-			var expanded: String = prompt.text
+			if prompt.text.contains("\n") or not ("[LB + RB] " + choices[0].verb) in prompt.text:
+				return "Standing still should still show one offer. " + prompt.text
 			await _open()
 			var rows: Array[Dictionary] = _menu.rows()
 			var index: int = -1
@@ -258,8 +259,6 @@ func test_folded_words_all_choices_and_dip_calibrate_pour() -> String:
 				seen.append(offer.action)
 				if rows[i].heading != "HERE" or rows[i].action != offer.action or rows[i].label != offer.verb or _menu.buttons()[i].text != offer.verb:
 					return "HERE disagreed with offer %d (%s)." % [i, offer.verb]
-				if not ("[LB + RB] " + offer.verb) in expanded:
-					return "Wrong pad words for %s in %s." % [offer.verb, expanded]
 				if offer.verb == pick:
 					index = i
 			if index < 0 or (pick != "Dip the tank" and index != 0):
@@ -300,10 +299,9 @@ func test_stale_dip_and_keyboard() -> String:
 		if not first.disabled or not first.has_focus() or not GameState.DIP_FIRST in first.text:
 			return "Driving did not explain the lost dip. " + first.text
 		_tap(JOY_BUTTON_B)
-		_farm._forget_standing()
+		# The menu above gave the reason; the prompt goes back to the step that comes first.
 		_farm._update_verb_prompt(100)
-		_farm._update_verb_prompt(1600)
-		return "" if GameState.DIP_FIRST in _farm._dip_prompt.text else "The pad missed the reason. " + _farm._dip_prompt.text)
+		return "" if "Dip the tank" in _farm._dip_prompt.text else "The prompt should ask for the dip again. " + _farm._dip_prompt.text)
 
 
 func test_largest_text_with_phone() -> String:

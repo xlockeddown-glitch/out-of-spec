@@ -10,12 +10,11 @@ const SETTINGS_PATH: String = "user://test_quest_guide_settings.cfg"
 const FINDS: Dictionary = {
 	"soup_for_two": ["first", "second", "arrived", "home"],
 	"the_hill_breathes": ["found", "measured"],
-	"eight_months_late": ["aged", "gathered"],
 	"twelve_hundred_tall": ["found"],
 	"the_tray_that_stood_still": ["named", "braked"],
-	"soup_for_a_spider": ["known", "set"],
-	"a_small_cloud": ["lagged", "baked"],
-	"the_honest_dipstick": ["asked", "looked", "caught", "marked", "known", "given"],
+	"a_small_cloud": ["baked"],
+	"seven_watches": ["spoken"],
+	"the_honest_dipstick": ["asked", "looked", "caught", "given"],
 	"the_well_that_wandered": ["asked", "summed", "unsure", "measured", "told", "settled"],
 	"masa_sticky_catch": ["catch"],
 	"masa_below_the_shelf": ["mine", "dig", "block"],
@@ -27,7 +26,6 @@ const FINDS: Dictionary = {
 	"two_lines_and_a_stake": ["stake"],
 	"something_knocks_back": ["knock"],
 	"first_barrel": ["setup", "sell"],
-	"seven_watches": ["counted", "clear", "proved", "spoken"],
 }
 const EIGHT: Array[Vector2] = [Vector2(0, -10), Vector2(10, -10), Vector2(10, 0), Vector2(10, 10),
 	Vector2(0, 10), Vector2(-10, 10), Vector2(-10, 0), Vector2(-10, -10)]

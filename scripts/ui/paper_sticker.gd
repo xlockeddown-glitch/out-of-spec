@@ -435,6 +435,10 @@ func _draw() -> void:
 			for y: float in [-5.0, -0.5, 4.0]:
 				_line([Vector2(-12.5, y - 1), Vector2(-4, y)], 1.5, deep)
 				_line([Vector2(4, y), Vector2(12.5, y - 1)], 1.5, deep)
+		&"scene":
+			_shape([Vector2(-15, -12), Vector2(15, -12), Vector2(15, 12), Vector2(-15, 12)])
+			_line([Vector2(-14, 9), Vector2(-5, -3), Vector2(1, 5), Vector2(6, 0), Vector2(14, 9)], 2.5)
+			_disc(Vector2(7, -6), 3.0, ScopeTheme.CARD_ALERT)
 		&"door":
 			_shape([Vector2(-10, 15), Vector2(-10, -9), Vector2(-6, -14), Vector2(6, -14), Vector2(10, -9), Vector2(10, 15)])
 			_disc(Vector2(0, -6), 4.0, pale)

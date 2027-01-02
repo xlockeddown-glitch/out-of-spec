@@ -42,13 +42,13 @@ func _wide() -> float:
 func _build(column: VBoxContainer) -> void:
 	_title.text = ElevatorMeeting.line(what + "/title")
 	_text(column, ElevatorMeeting.line(what + "/open"), BODY)
-	_text(column, ElevatorMeeting.line("bell/how" if what == ElevatorMeeting.BELL else "how"), SMALL, ScopeTheme.INK_MUTED)
+	_text(column, ElevatorMeeting.line("bell/how" if what == ElevatorMeeting.BELL else "how"), SMALL, PaperTheme.MUTED)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override(&"separation", 8)
 	column.add_child(_box)
 	for choice: String in (ElevatorMeeting.CHOICES if what == ElevatorMeeting.BELL else ElevatorMeeting.WAYS):
 		_button(_box, choice, ElevatorMeeting.line("%s/way/%s" % [what, choice]), _choose.bind(choice))
-	_answer = _text(_box, "", BODY, ScopeTheme.AMBER)
+	_answer = _text(_box, "", BODY, PaperTheme.WARN)
 	_answer.visible = false
 
 

@@ -49,7 +49,7 @@ var _capacity: Control
 var _count: Label
 var _output: Label
 var _rooms: Control
-var _message: Label = ScopeTheme.label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = ScopeTheme.label("", PaperTheme.WARN, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Control] = []
 var _close: Button
@@ -99,9 +99,9 @@ func _ready() -> void:
 	shade.color = Color(ScopeTheme.GLASS_DEEP, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.ENAMEL_LIP, 3, 14, 18)
+	var style: StyleBoxFlat = PaperTheme.sheet(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	# The card is centred. The title and the footer stay put; when the largest text makes the card
 	# taller than the screen, only the body between them scrolls.
@@ -110,7 +110,7 @@ func _ready() -> void:
 	shade.add_child(center)
 	center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
-	_title = _text(column, "", 32, ScopeTheme.INK)
+	_title = PaperTheme.head(_text(column, "", 32, PaperTheme.TITLE_INK), &"leaf", PaperTheme.GREEN)
 	GroundfallUI.safe_focus(_title)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
@@ -189,13 +189,13 @@ func _build_table(parent: Control) -> void:
 	var right: VBoxContainer = _column(page, 8)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ask_part = _column(right, 8)
-	_text(_ask_part, line("ui_ask"), SMALL, ScopeTheme.INK)
+	_text(_ask_part, line("ui_ask"), SMALL, PaperTheme.INK)
 	for ask: String in RingCase.ASKS:
 		_button(_ask_part, ask, line("ui_ask_" + ask)).pressed.connect(_step.bind(ask))
 	_sort_part = _column(right, 8)
-	_text(_sort_part, line("ui_sort"), SMALL, ScopeTheme.INK)
+	_text(_sort_part, line("ui_sort"), SMALL, PaperTheme.INK)
 	for which: String in ["rooms", "units"]:
-		_text(_sort_part, line("ui_sort_" + which), SMALL, ScopeTheme.INK)
+		_text(_sort_part, line("ui_sort_" + which), SMALL, PaperTheme.INK)
 		var picks: HBoxContainer = _row(_sort_part)
 		for cause: String in CAUSES:
 			var pick: Button = _button(picks, "%s_%s" % [which, cause], line("ui_" + cause))
@@ -219,9 +219,9 @@ func _build_plot(parent: Control) -> void:
 	_text(left, line("ui_plot_note") % RingCase.say(early), SMALL, ScopeTheme.CARD_INK_MUTED)
 	var right: VBoxContainer = _column(page, 8)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_text(right, line("ui_slope"), BODY, ScopeTheme.INK)
+	_text(right, line("ui_slope"), BODY, PaperTheme.INK)
 	_build_dial(right, "slope")
-	_reach = _text(right, "", SMALL, ScopeTheme.INK)
+	_reach = _text(right, "", SMALL, PaperTheme.INK)
 	_button(right, "days", line("ui_plot_send")).pressed.connect(_send.bind("days"))
 	_cost(right)
 
@@ -232,7 +232,7 @@ func _draw_rooms(art: Control) -> void:
 		var x: float = i * art.size.x * 0.5 + 10
 		var w: float = art.size.x * 0.5 - 20
 		var room: String = RingCase.ROOMS[i]
-		art.draw_rect(Rect2(x, 34, w, 88), ScopeTheme.ENAMEL, true)
+		art.draw_rect(Rect2(x, 34, w, 88), Color.WHITE, true)
 		art.draw_rect(Rect2(x, 34, w, 88), INK, false, 3)
 		if i == 1:
 			art.draw_polyline(PackedVector2Array([Vector2(x, 33), Vector2(x + w / 2, 4), Vector2(x + w, 33)]), INK, 4)
@@ -246,13 +246,13 @@ func _draw_rooms(art: Control) -> void:
 				art.draw_rect(Rect2(mid - 11, 40, 22, 12), INK, false, 4)
 			art.draw_rect(Rect2(mid - 28, 49, 56, 64), INK)
 			var level: float = 52 * RingCase.shown_ppm(room, unit) / RingCase.num("HALL_PPM")
-			art.draw_rect(Rect2(mid - 21, 107 - level, 42, level), ScopeTheme.TEAL)
+			art.draw_rect(Rect2(mid - 21, 107 - level, 42, level), PaperTheme.TEAL_INK)
 
 
 func _build_scrub(parent: Control) -> void:
 	var page: VBoxContainer = _column(parent, 10)
 	_pages["scrub"] = page
-	_text(page, line("ui_scrub_ask"), BODY, ScopeTheme.INK)
+	_text(page, line("ui_scrub_ask"), BODY, PaperTheme.INK)
 	GroundfallUI.picture(page, 80, _draw_flow)
 	for choice: String in RingCase.SCRUB_PICKS:
 		var pick: Button = _button(page, choice, line("ui_piece_" + choice))
@@ -264,27 +264,27 @@ func _build_scrub(parent: Control) -> void:
 
 func _draw_flow(art: Control) -> void:
 	var left: float = RingCase.num("OUT_G") / RingCase.num("IN_G")
-	GroundfallUI.bar(art, 0, line("ui_scrub_in"), 1, ScopeTheme.TEAL)
-	GroundfallUI.bar(art, 36, line("ui_scrub_out"), left, ScopeTheme.TEAL)
+	GroundfallUI.bar(art, 0, line("ui_scrub_in"), 1, PaperTheme.TEAL_INK)
+	GroundfallUI.bar(art, 36, line("ui_scrub_out"), left, PaperTheme.TEAL_INK)
 	var edge: float = 130 + (art.size.x - 140) * left
-	art.draw_dashed_line(Vector2(edge, 0), Vector2(edge, 68), ScopeTheme.INK, 3)
+	art.draw_dashed_line(Vector2(edge, 0), Vector2(edge, 68), PaperTheme.INK, 3)
 
 
 func _draw_piece(art: Control, choice: String) -> void:
 	var left: float = RingCase.num("OUT_G") / RingCase.num("IN_G")
 	var fraction: float = { "in": 1.0, "caught": 1.0 - left, "out": left }[choice]
 	var w: float = art.size.x - 140
-	art.draw_rect(Rect2(130, 13, w, 24), ScopeTheme.GLASS_DEEP)
-	art.draw_rect(Rect2(130 + w * (1 - fraction), 13, w * fraction, 24), ScopeTheme.AMBER)
+	art.draw_rect(Rect2(130, 13, w, 24), NotebookPaper.PAPER_EDGE)
+	art.draw_rect(Rect2(130 + w * (1 - fraction), 13, w * fraction, 24), NotebookPaper.CLOTH)
 
 
 func _build_places(parent: Control) -> void:
 	var page: VBoxContainer = _column(parent, 10)
 	_pages["places"] = page
-	_text(page, line("ui_places_ask"), BODY, ScopeTheme.INK)
-	_output = _text(page, "", SMALL, ScopeTheme.INK)
+	_text(page, line("ui_places_ask"), BODY, PaperTheme.INK)
+	_output = _text(page, "", SMALL, PaperTheme.INK)
 	_capacity = GroundfallUI.picture(page, 96, _draw_places)
-	_count = _text(page, "", BODY, ScopeTheme.INK)
+	_count = _text(page, "", BODY, PaperTheme.INK)
 	_build_dial(page, "places")
 	_button(page, "places", line("ui_places_send")).pressed.connect(_send.bind("places"))
 	_cost(page)
@@ -294,14 +294,14 @@ func _draw_places(art: Control) -> void:
 	var width: float = (art.size.x - 20) * 10 / RingCase.num("PEOPLE")
 	var edge: float = 10 + width * RingCase.safe_places() / 10
 	var gap: int = _dial.places - RingCase.safe_places()
-	art.draw_rect(Rect2(10, 64, edge - 10, 16), ScopeTheme.AMBER if gap < 0 else ScopeTheme.TEAL)
-	art.draw_line(Vector2(edge, 4), Vector2(edge, 86), ScopeTheme.INK, 4)
+	art.draw_rect(Rect2(10, 64, edge - 10, 16), NotebookPaper.CLOTH if gap < 0 else PaperTheme.TEAL_INK)
+	art.draw_line(Vector2(edge, 4), Vector2(edge, 86), PaperTheme.INK, 4)
 	for i: int in int(RingCase.num("PEOPLE") / 10):
 		var at := Vector2(10 + (i + 0.5) * width, 15)
 		var full: bool = i * 10 < _dial.places
-		var tint: Color = ScopeTheme.INK_DIM
+		var tint: Color = PaperTheme.MUTED
 		if full:
-			tint = ScopeTheme.TEAL if at.x < edge else ScopeTheme.RED
+			tint = PaperTheme.TEAL_INK if at.x < edge else PaperTheme.BAD
 		art.draw_circle(at, 8, tint, full, -1 if full else 2)
 		art.draw_rect(Rect2(at + Vector2(-10, 11), Vector2(20, 17)), tint, full, -1 if full else 2)
 		for side: int in [-1, 1]:
@@ -322,7 +322,7 @@ func _build_dial(parent: Control, dial: String) -> void:
 
 
 func _cost(parent: Control) -> void:
-	_text(parent, line("ui_cost") % Shuttle.span_text(RingCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
+	_text(parent, line("ui_cost") % Shuttle.span_text(RingCase.num("WRONG_H")), SMALL, PaperTheme.INK)
 
 
 func _fit() -> void:
@@ -362,7 +362,7 @@ func _row(parent: Control) -> HBoxContainer:
 
 func _card(parent: Control) -> VBoxContainer:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 14))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	return _column(panel, 6)

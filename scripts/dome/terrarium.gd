@@ -143,6 +143,13 @@ func _furnish() -> void:
 		heat_lamp.light_specular = 0.0  # no bright spot on her glass
 	if TankRoom.climate_of(_who()) == "frost":
 		_lamp_color = LAMP_COOL
+	if not _is_empty():
+		HomeDress.keep(self, tank, _tank_key())
+		GameState.gem_pouch_changed.connect(_show_bed)
+
+
+func _tank_key() -> String:
+	return SpiderCare.MAIN if species_id == "" else species_id
 
 
 func _is_empty() -> bool:
@@ -481,8 +488,10 @@ func _show_bed() -> void:
 	var tank := get_node_or_null("TankModel") as ModelSlot
 	if tank == null:
 		return
-	var key: String = "main" if species_id == "" else species_id
-	var id: String = GameState.tank_substrates.get(key, "") if not _is_empty() else ""
+	var id: String = GameState.tank_substrates.get(_tank_key(), "") if not _is_empty() else ""
+	# A soil the players chose lies over the bed. The bed still does its work.
+	if HomeDecor.picks(GameState, _tank_key()).has(HomeDecor.SOIL):
+		id = ""
 	var path: String = "res://assets/voxels/substrate_%s%s.glb" % [id, "_burrow" if TankRoom.is_deep(tank) else ""] if id != "" else ""
 	if _bed != null:
 		if _bed.model_path == path:

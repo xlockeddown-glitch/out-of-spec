@@ -192,8 +192,10 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 			now += 1500
 			farm._update_verb_prompt(now)
 			for target: Dictionary in [farm._setup_target(), farm.event_fuel_target(), RoverFuel.gauge_verb(GameState.fuel_gauge_target(), &"dip_fuel_tank")]:
-				if not extra.text.contains(VerbPrompt.text_for(target.verb, target.action)) or extra.get_rect().intersects(farm._verb_prompt.get_rect()):
-					return "Folded list lost %s in %s" % [target.verb, extra.text]
+				# Slice 1271: the prompt shows the first offer and a count; the actions menu has them all.
+				var listed: bool = farm.here_actions().any(func(row: Dictionary) -> bool: return row.action == target.action)
+				if not listed or extra.text.contains("\n") or extra.get_rect().intersects(farm._verb_prompt.get_rect()):
+					return "The actions list lost %s beside %s" % [target.verb, extra.text]
 			if dipped and farm.verb_target().get("action") != &"get_out_in":
 				return "Getting in disappeared beside the tractor."
 			if not dipped and (farm.verb_target().verb != FarmPumpUI.VERB or not FarmWalkers.GET_IN_CAPTION in farm.walker_caption()):
@@ -245,7 +247,7 @@ func test_wheel_key_through_overhaul_payment_and_last_try() -> String:
 		farm._update_verb_prompt(1500)
 		MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
 		var buy: Page = _press(farm)
-		if not "Overhaul" in farm._dip_prompt.text or buy == null or not "800 CR" in buy.proceed.text:
+		if not farm.here_actions().any(func(row: Dictionary) -> bool: return "Overhaul" in str(row.verb)) or buy == null or not "800 CR" in buy.proceed.text:
 			return "The overhaul prompt and wheel key disagree."
 		buy.proceed.pressed.emit()
 		buy.proceed.pressed.emit()
@@ -257,7 +259,7 @@ func test_wheel_key_through_overhaul_payment_and_last_try() -> String:
 		buy.free()
 		farm._update_verb_prompt(1600)
 		var again: Page = _press(farm)
-		if not "again" in farm._dip_prompt.text or again == null or again.line.text != warning or GameState.rover_grades[TRACTOR].overhaul != "pending":
+		if not farm.here_actions().any(func(row: Dictionary) -> bool: return "again" in str(row.verb)) or again == null or again.line.text != warning or GameState.rover_grades[TRACTOR].overhaul != "pending":
 			return "The paid prompt and wheel key disagree."
 		again.proceed.pressed.emit()
 		again.free()

@@ -58,7 +58,7 @@ var _parts: Dictionary[String, Control] = {}
 var _asks: Dictionary[String, Label] = {}
 var _dial_labels: Dictionary[String, Label] = {}
 var _truth: Label
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Button] = []
 var _close: Button
@@ -96,18 +96,16 @@ func _ready() -> void:
 	_focus_before = get_viewport().gui_get_focus_owner()
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.add_to_group(QuestsUI.MODAL_GROUP)
-	_shade.theme = ScopeTheme.theme()
+	_shade.theme = PaperTheme.theme()
 	add_child(_shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.add_child(_center)
 	_center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
-	_title = _text(column, "", 32, ScopeTheme.INK)
+	_title = PaperTheme.head(_text(column, "", 32, PaperTheme.TITLE_INK), &"dial", PaperTheme.LILAC)
 	_talk = _column(column, 10)
 	_said = _text(_card(_talk), "", BODY)
 	for job: String in QuietCase.JOBS:
@@ -154,18 +152,18 @@ func _build_bench(parent: Control) -> void:
 	var right: VBoxContainer = _column(page, 8)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for spot: String in QuietCase.SPOTS:
-		_rows[spot] = _text(right, "", SMALL, ScopeTheme.INK)
+		_rows[spot] = _text(right, "", SMALL, PaperTheme.INK)
 	_parts[""] = _column(right, 8)
-	_text(_parts[""], line("ui_bench"), SMALL, ScopeTheme.INK)
+	_text(_parts[""], line("ui_bench"), SMALL, PaperTheme.INK)
 	for spot: String in QuietCase.SPOTS:
 		_button(_parts[""], spot, line("ui_job/" + spot), _step.bind(spot))
 	for question: String in QuietCase.ASKED_AT:
 		var part: VBoxContainer = _column(right, 8)
 		_parts[question] = part
-		_asks[question] = _text(part, "", SMALL, ScopeTheme.INK)
-		_dial_labels[question] = _text(part, "", BODY, ScopeTheme.INK)
+		_asks[question] = _text(part, "", SMALL, PaperTheme.INK)
+		_dial_labels[question] = _text(part, "", BODY, PaperTheme.INK)
 		if question == "alarm":
-			_truth = _text(part, "", SMALL, ScopeTheme.INK)
+			_truth = _text(part, "", SMALL, PaperTheme.INK)
 		_dial_keys(part, question, line("ui_%s_send" % question))
 
 
@@ -176,14 +174,14 @@ func _dial_keys(part: Control, question: String, send: String) -> void:
 	for by: int in NUDGES[question]:
 		_button(steps, "%s_%d" % [question, by], QuietCase.say(by) if by < 0 else "+" + QuietCase.say(by), _nudge.bind(question, by))
 	_button(part, question, send, _send.bind(question))
-	_text(part, line("ui_cost") % Shuttle.span_text(QuietCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
+	_text(part, line("ui_cost") % Shuttle.span_text(QuietCase.num("WRONG_H")), SMALL, PaperTheme.INK)
 
 
 ## How many people the shelter's air can keep.
 func _build_places(parent: Control) -> void:
 	_places = _column(parent, 8)
-	_text(_places, BedsCase.line("ui_places_ask"), SMALL, ScopeTheme.INK)
-	_dial_labels[BedsCase.QUESTION] = _text(_places, "", BODY, ScopeTheme.INK)
+	_text(_places, BedsCase.line("ui_places_ask"), SMALL, PaperTheme.INK)
+	_dial_labels[BedsCase.QUESTION] = _text(_places, "", BODY, PaperTheme.INK)
 	_dial_keys(_places, BedsCase.QUESTION, BedsCase.line("ui_places_send"))
 
 
@@ -219,7 +217,7 @@ func _row(parent: Control) -> HBoxContainer:
 
 func _card(parent: Control) -> VBoxContainer:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 14))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	return _column(panel, 6)

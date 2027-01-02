@@ -28,7 +28,7 @@ var _panel := PanelContainer.new()
 var _header := HBoxContainer.new()
 var _scroll := ScrollContainer.new()
 var _body := VBoxContainer.new()
-var _message := PlanBoardUI._label("", ScopeTheme.AMBER, 20)
+var _message := PlanBoardUI._label("", PaperTheme.WARN, 20)
 var _stops: Array[Button] = []
 var _close: Button
 var _episode := ""
@@ -78,11 +78,9 @@ func _ready() -> void:
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style := PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	shade.add_child(_panel)
@@ -217,7 +215,7 @@ func _refresh() -> void:
 func _card(parent: Control, color: Color = PAPER) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(color, ScopeTheme.ENAMEL_LIP, 2, 10, 12))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 12, Color.TRANSPARENT if color == PAPER else color))
 	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)
@@ -265,14 +263,14 @@ func _ask(request: Callable, reply: String = "") -> void:
 func _heading(state: Dictionary, story: Dictionary) -> void:
 	_header.add_theme_constant_override(&"separation", 12)
 	var sign := _text(_header, state.sign.to_upper(), 26, MaybeShed.SIGN_COLORS[state.sign])
-	sign.add_theme_stylebox_override(&"normal", ScopeTheme.box(PAPER, ScopeTheme.GOLD, 2, 8, 8))
+	sign.add_theme_stylebox_override(&"normal", PaperTheme.tag_box(PaperTheme.HONEY.lerp(Color.WHITE, 0.5)))
 	sign.autowrap_mode = TextServer.AUTOWRAP_OFF
 	sign.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var title := MaybeRoom.caption(_view)
 	if not story.is_empty():
 		title = story.machine_name if _view == "machine" else title
 		title += "   /   " + story.title
-	var heading := _text(_header, title, 24, ScopeTheme.INK)
+	var heading := PaperTheme.head(_text(_header, title, 24, PaperTheme.TITLE_INK), &"tag", PaperTheme.HONEY)
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if story.is_empty():
 		return
@@ -281,7 +279,7 @@ func _heading(state: Dictionary, story: Dictionary) -> void:
 		step = 1
 	for i: int in STEPS.size():
 		var label := _text(_header, STEPS[i] + ("  >" if i < STEPS.size() - 1 else ""), 18,
-			ScopeTheme.TEAL if i == step else ScopeTheme.ENAMEL)
+			PaperTheme.TEAL_INK if i == step else PaperTheme.MUTED)
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.size_flags_horizontal = Control.SIZE_SHRINK_END
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -361,7 +359,7 @@ func _wall(state: Dictionary) -> void:
 	for story: Dictionary in stories:
 		if story.id in state.solved:
 			pinned.append(story)
-	_text(_body, "%d of %d cards pinned." % [pinned.size(), stories.size()], 20, ScopeTheme.INK)
+	_text(_body, "%d of %d cards pinned." % [pinned.size(), stories.size()], 20, PaperTheme.INK)
 	if pinned.is_empty():
 		_text(_card(_body), EMPTY_WALL)
 	for story: Dictionary in pinned:
@@ -426,7 +424,7 @@ func _board(state: Dictionary, story: Dictionary) -> void:
 func _deck(cards: Array, book: Dictionary, fixing: bool, problem: String, tests: Array) -> void:
 	var chosen: String = book.fix if fixing else book.cause
 	if problem != "":
-		_text(_body, problem, 20, ScopeTheme.AMBER)
+		_text(_body, problem, 20, PaperTheme.WARN)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 10)
 	_body.add_child(row)
@@ -516,11 +514,11 @@ static func _read(test_id: String) -> String:
 func _machine(story: Dictionary, book: Dictionary) -> void:
 	var holder: String = GameState.maybe_holder
 	var other := "Tibby's holding the other end." if holder == "" else "%s is holding the other end." % CoopUI.player_name(holder)
-	_text(_body, _part.capitalize() + "    /    " + other, 20, ScopeTheme.INK)
+	_text(_body, _part.capitalize() + "    /    " + other, 20, PaperTheme.INK)
 	if not book.readings.is_empty():
 		var last: Dictionary = book.readings.back()
 		if last.compared or last.by == GameState.local_player_id:
-			_text(_body, _samples(MaybeCase.kinds_of(story, MaybeCase._find(story.tests, last.test)), last), 32, ScopeTheme.TEAL)
+			_text(_body, _samples(MaybeCase.kinds_of(story, MaybeCase._find(story.tests, last.test)), last), 32, PaperTheme.TEAL_INK)
 	var leads: Array[String] = []
 	for id: String in book.clues:
 		if _lead_key(id) not in _followed:
@@ -537,7 +535,7 @@ func _machine(story: Dictionary, book: Dictionary) -> void:
 			lead.autowrap_mode = TextServer.AUTOWRAP_OFF
 			lead.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			lead.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var about := _text(row, test.about, 18, ScopeTheme.INK)
+		var about := _text(row, test.about, 18, PaperTheme.INK)
 		about.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 

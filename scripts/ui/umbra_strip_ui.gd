@@ -48,7 +48,7 @@ static func _far_word(post: int, out: bool) -> String:
 
 func _build(column: VBoxContainer) -> void:
 	var head: HBoxContainer = _row(column, _layout.rack_gap)
-	var title: Label = _text(head, line("strips_title"), _layout.title)
+	var title: Label = PaperTheme.head(_text(head, line("strips_title"), _layout.title), &"meter", PaperTheme.BLUE)
 	title.size_flags_horizontal = Control.SIZE_FILL
 	title.custom_minimum_size.x = _layout.rack_width
 	# Beside the title: four graphs and a line of their own don't fit at the largest text.
@@ -64,7 +64,7 @@ func _build(column: VBoxContainer) -> void:
 		var title_key: Button = _button(rack, "name_%d" % post, line("meter").format({ "letter": _post_word(post, "meter") }), func() -> void: pass)
 		title_key.flat = true
 		title_key.mouse_default_cursor_shape = Control.CURSOR_ARROW
-		title_key.add_theme_color_override(&"font_color", ScopeTheme.INK)
+		title_key.add_theme_color_override(&"font_color", PaperTheme.INK)
 		for style: String in ["normal", "hover", "pressed", "hover_pressed"]:
 			title_key.add_theme_stylebox_override(style, StyleBoxEmpty.new())
 		_wheres.append(_text(rack, ""))
@@ -241,8 +241,8 @@ class Plot extends Control:
 		var left: float = layout.left
 		var px: int = PhoneZoom.drawn(self, layout.graph_text)
 		var bottom: float = size.y - float(layout.seconds_height)
-		draw_line(Vector2(left, edge), Vector2(left, bottom), ScopeTheme.INK_MUTED, layout.stroke)
-		draw_line(Vector2(left, bottom), Vector2(size.x - edge, bottom), ScopeTheme.INK_MUTED, layout.stroke)
+		draw_line(Vector2(left, edge), Vector2(left, bottom), PaperTheme.MUTED, layout.stroke)
+		draw_line(Vector2(left, bottom), Vector2(size.x - edge, bottom), PaperTheme.MUTED, layout.stroke)
 		var labels: PackedStringArray = words()
 		var top: float = _top()
 		for i: int in layout.lux_ticks.size():
@@ -250,20 +250,20 @@ class Plot extends Control:
 			# A number is level with its line; the zero stands on the axis, clear of the time below.
 			var y: float = lerpf(bottom, edge, share)
 			var tick: String = labels[i]
-			draw_line(Vector2(left, y), Vector2(size.x - edge, y), Color(ScopeTheme.INK_MUTED, layout.grid_alpha), 1.0)
-			draw_string(font, Vector2(0, y + (font.get_ascent(px) * layout.tick_drop if share > 0.0 else 0.0)), tick, HORIZONTAL_ALIGNMENT_RIGHT, left - edge, px, ScopeTheme.INK_MUTED)
+			draw_line(Vector2(left, y), Vector2(size.x - edge, y), Color(PaperTheme.MUTED, layout.grid_alpha), 1.0)
+			draw_string(font, Vector2(0, y + (font.get_ascent(px) * layout.tick_drop if share > 0.0 else 0.0)), tick, HORIZONTAL_ALIGNMENT_RIGHT, left - edge, px, PaperTheme.MUTED)
 		var points := PackedVector2Array()
 		for i: int in lux.size():
 			points.append(Vector2(_x(seconds[i]), lerpf(bottom, edge, lux[i] / top)))
-		draw_polyline(points, ScopeTheme.AMBER, layout.line)
+		draw_polyline(points, PaperTheme.RUST_INK, layout.line)
 		if not timed:
 			return
 		var foot: float = size.y - font.get_descent(px)
-		draw_string(font, Vector2(left, foot), labels[-3], HORIZONTAL_ALIGNMENT_CENTER, size.x - edge - left, px, ScopeTheme.INK_MUTED)
+		draw_string(font, Vector2(left, foot), labels[-3], HORIZONTAL_ALIGNMENT_CENTER, size.x - edge - left, px, PaperTheme.MUTED)
 		for at: float in marks:
-			draw_dashed_line(Vector2(_x(at), edge), Vector2(_x(at), bottom), ScopeTheme.INK)
+			draw_dashed_line(Vector2(_x(at), edge), Vector2(_x(at), bottom), PaperTheme.INK)
 		var width: float = layout.seconds_width
 		for end: int in [0, seconds.size() - 1]:
 			var label: String = labels[-2 if end == 0 else -1]
 			var pos := Vector2(_x(seconds[end]) - (0.0 if end == 0 else width), foot)
-			draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT if end == 0 else HORIZONTAL_ALIGNMENT_RIGHT, width, px, ScopeTheme.INK_MUTED)
+			draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT if end == 0 else HORIZONTAL_ALIGNMENT_RIGHT, width, px, PaperTheme.MUTED)

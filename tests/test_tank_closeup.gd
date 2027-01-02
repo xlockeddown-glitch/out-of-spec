@@ -1241,3 +1241,20 @@ func test_nothing_stays_in_front_of_the_lens() -> String:
 				return "Home again, %s must be back in the picture." % shape.name
 		walker.free()
 		return "")
+
+
+func test_a_burrow_is_seen_through_its_dug_glass_by_night_and_by_day() -> String:
+	return await _in_dome(func() -> String:
+		var bad: PackedStringArray = []
+		var deep: int = 0
+		for name: String in _tanks():
+			var click: Clickable = _tanks()[name]
+			var tank: Node3D = _look._watched[click]["tank"]
+			var glass := tank.get_node_or_null("TankModel") as ModelSlot
+			if glass == null or not TankRoom.is_deep(glass):
+				continue
+			deep += 1
+			for spot: Vector3 in [TankRoom.BURROW_BED, TankRoom.BURROW_MOUTH]:
+				if _look._front(tank, glass.to_global(spot)).dot(glass.global_basis.z.normalized()) < 0.99:
+					bad.append(name)
+		return "" if deep > 0 and bad.is_empty() else "%d burrow homes, seen from the side: %s" % [deep, bad])

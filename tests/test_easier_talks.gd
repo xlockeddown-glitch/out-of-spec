@@ -584,17 +584,19 @@ func test_hidden_tractor_keys() -> String:
 		if not "+2 more" in farm._dip_prompt.text:
 			return "Expanded early or wrong count."
 		farm._update_verb_prompt(1600)
+		if farm._dip_prompt.text.contains("\n") or not ("+2 more [%s]" % Controls.prompt(&"open_actions")) in farm._dip_prompt.text:
+			return "Standing still must not add prompts: " + farm._dip_prompt.text
 		for action: StringName in [&"wheel_service", &"fuel_can"]:
-			if not ("[%s]" % Controls.prompt(action)) in farm._dip_prompt.text:
-				return "Missing key for " + action
+			if not ActionsMenuUI.ENTRIES.any(func(row: Dictionary) -> bool: return row.action == action):
+				return "Not in the actions menu: " + action
 		errand._stand(farm, Vector3(-21.9, 0.05, 0))
 		farm._update_verb_prompt(1700)
 		if not "+2 more" in farm._dip_prompt.text:
-			return "Moving did not fold the list."
+			return "Moving changed the count."
 		var main_rect: Rect2 = farm._verb_prompt.get_rect()
 		farm._update_verb_prompt(3400)
 		if farm._dip_prompt.get_rect().intersects(main_rect) and farm._verb_prompt.visible:
-			return "The unfolded list covers the main prompt."
+			return "The offer covers the main prompt."
 		# On a pad the menu path can spell the verb out: the first line must not say it twice.
 		var shown: Array = [Controls.last_device, Controls.pad_present_override]
 		Controls.pad_present_override = true
@@ -606,7 +608,7 @@ func test_hidden_tractor_keys() -> String:
 			farm._update_verb_prompt(at)
 			var prompt: VerbPrompt = farm._dip_prompt
 			var verb_line: String = VerbPrompt.text_for(prompt._shown_verb, prompt._shown_action)
-			if not prompt.visible or not prompt.text.begins_with(verb_line) or prompt.text.split("\n")[0].to_lower().count(prompt._shown_verb.to_lower()) > 1 or not prompt.text.contains("more") == (at != 5800):
+			if not prompt.visible or not prompt.text.begins_with(verb_line) or prompt.text.split("\n")[0].to_lower().count(prompt._shown_verb.to_lower()) > 1 or not prompt.text.contains("more"):
 				bad = "Pad prompt repeats its first verb: '%s'" % prompt.text
 				break
 		Controls.last_device = shown[0]
@@ -631,8 +633,8 @@ func test_hidden_tractor_keys() -> String:
 		return "" if farm.has_node("HUDLayer/TractorSetup") else "Hidden wheel key did nothing.")
 
 
-## On a short view the whole list has no room beside the main verb: it stays folded and off it.
-func test_low_list_folds_off_the_main_verb() -> String:
+## On a short view the offer keeps off the main verb too.
+func test_low_offer_stays_off_the_main_verb() -> String:
 	var errand := preload("res://tests/test_earn_tractor.gd").new()
 	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(farm: Node) -> String:
 		var rid: String = GameState.ROVER
@@ -648,8 +650,8 @@ func test_low_list_folds_off_the_main_verb() -> String:
 		farm._dip_prompt = counting
 		farm._update_verb_prompt(100)
 		farm._update_verb_prompt(1700)
-		if not counting.visible or not counting.text.contains("\n"):
-			return "A tall view should show the whole list: " + counting.text
+		if not counting.visible or counting.text.contains("\n"):
+			return "One offer, never the list: " + counting.text
 		farm._world_view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		# Prompts also keep off the tools at the foot of the view (slice 784): the same room above them.
 		farm._world_view.size = Vector2(900, 300 + FarmToolbar.HEIGHT)
@@ -659,7 +661,7 @@ func test_low_list_folds_off_the_main_verb() -> String:
 		if not farm._verb_prompt.visible or not counting.visible:
 			return "Both prompts should show."
 		if counting.text.contains("\n") or not "+2 more" in counting.text:
-			return "The list should fold on a short view: %s at %s, main %s" % [counting.text, counting.get_rect(), main]
+			return "The offer should be one line on a short view: %s at %s, main %s" % [counting.text, counting.get_rect(), main]
 		if main.intersects(counting.get_rect()):
 			return "The folded line covers the main verb: %s on %s" % [counting.get_rect(), main]
 		return "" if counting.calls <= 2 else "The prompt was placed %d times in one frame." % counting.calls)
