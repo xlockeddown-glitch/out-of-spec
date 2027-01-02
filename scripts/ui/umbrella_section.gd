@@ -35,7 +35,7 @@ func _ready() -> void:
 		side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		side.add_theme_constant_override(&"separation", 2)
 		_keys.add_child(side)
-		var label := ScopeTheme.label("", TryoutCornerProps.CORAL.lightened(0.2) if which == 0 else ScopeTheme.TEAL, 20)
+		var label := ScopeTheme.label("", PaperTheme.RUST_INK if which == 0 else PaperTheme.TEAL_INK, 20)
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		side.add_child(label)
 		_names.append(label)
@@ -135,7 +135,7 @@ func _draw_paper() -> void:
 	var sheet := StyleBoxFlat.new()
 	sheet.bg_color = TryoutCornerProps.PAPER
 	sheet.set_corner_radius_all(8)
-	sheet.border_color = ScopeTheme.AMBER
+	sheet.border_color = PaperTheme.RUST_INK
 	sheet.set_border_width_all(2)
 	_paper.draw_style_box(sheet, Rect2(Vector2.ZERO, _paper.size))
 	match _row().stage:
@@ -164,9 +164,9 @@ func _draw_line_of(from_h: float, to_h: float, low: float, top: float) -> void:
 func _draw_hours(from_h: float, to_h: float, every: int) -> void:
 	for hour: int in range(ceili(from_h), int(to_h) + 1, every):
 		var x: float = remap(hour, from_h, to_h, LEFT, _paper.size.x - RIGHT)
-		_paper.draw_line(Vector2(x, ABOVE), Vector2(x, _bottom()), Color(ScopeTheme.AMBER, 0.35), 1)
+		_paper.draw_line(Vector2(x, ABOVE), Vector2(x, _bottom()), Color(PaperTheme.RUST_INK, 0.35), 1)
 		if hour < GameClock.HOURS_PER_DAY:
-			_write(Vector2(clampf(x - 29, 0, _paper.size.x - 60), _paper.size.y - 5), CoffeeTruck.clock_text(hour), ScopeTheme.CARD_INK, 18, 58, HORIZONTAL_ALIGNMENT_CENTER)
+			_write(Vector2(clampf(x - 29, 0, _paper.size.x - 60), _paper.size.y - 5), CoffeeTruck.clock_text(hour), PaperTheme.INK, 18, 58, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 ## Midnight to six, drawn large, with a line at the lowest and the highest reading.
@@ -184,7 +184,7 @@ func _draw_night() -> void:
 func _draw_day() -> void:
 	_draw_hours(0, 24, 6)
 	for level: int in [0, 40, 80]:
-		_write(Vector2(0, maxf(height_of(level) + 6, 20)), SP811.integer(level), ScopeTheme.CARD_INK, 18)
+		_write(Vector2(0, maxf(height_of(level) + 6, 20)), SP811.integer(level), PaperTheme.INK, 18)
 	_draw_line_of(0, 24, 0, UmbrellaQuest.TOP)
 	var mine: bool = _row().stage == "marks"
 	var shown: Vector2i = marks if mine else UmbrellaQuest.marks_of(_row().value)
@@ -196,7 +196,7 @@ func _draw_day() -> void:
 	# What the last replay did. Before the first, that is a day with Tibby's one mark.
 	var from: float = -1.0
 	var bar := Rect2(0, _bottom() + 4, 0, 10)
-	_paper.draw_rect(Rect2(LEFT, bar.position.y, _paper.size.x - RIGHT - LEFT, 10), Color(ScopeTheme.AMBER, 0.25))
+	_paper.draw_rect(Rect2(LEFT, bar.position.y, _paper.size.x - RIGHT - LEFT, 10), Color(PaperTheme.RUST_INK, 0.25))
 	for turn: Vector2i in UmbrellaQuest.replay(UmbrellaQuest.marks_of(_row().value)) + ([Vector2i(UmbrellaQuest.READINGS, 0)] as Array[Vector2i]):
 		var x: float = remap(turn.x, 0, UmbrellaQuest.READINGS, LEFT, _paper.size.x - RIGHT)
 		if turn.y == 1:
