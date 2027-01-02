@@ -110,7 +110,8 @@ func _process(delta: float) -> void:
 		return
 	_poll_s = RoadLamps.POLL_S
 	var street := get_node_or_null("../StreetKit") as StreetKit
-	if street != null and street._parked != _parked:
+	# A guest hears no morning signal, so the day is looked up here too.
+	if street != null and (street._parked != _parked or _market_day != GameClock.get_day_index()):
 		_parked = street._parked
 		_refresh_market()
 	var now: bool = RoadLamps.glow_now()
