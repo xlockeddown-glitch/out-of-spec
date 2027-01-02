@@ -58,7 +58,6 @@ func _build_zone() -> void:
 		_decor.add_child(preload("res://scripts/world/glove_rail.gd").new())
 		PolarCrawl.build_hub_hatch(_decor)
 		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
-		_decor.add_child(ZoneGates.new(PolarDepth.ZONE, GameState.world_seed))
 	_add_scatter()
 	var trail := _rover.get_parent().get_node("ZoneTrail") as MultiMeshInstance3D
 	PolarLook.add_floor(_decor, _built_depth, ZoneDepth.local_layout if _below else {},
@@ -81,6 +80,7 @@ func _build_hub_decor() -> void:
 	var hatch: Vector3 = PolarDepth.hatch_position()
 	PolarLook.add_snow_drift(_decor, hatch + DRIFT_OFFSET, 1.1)
 	FarHallArt.add_snow_foot(_decor)
+	_decor.add_child(ZoneGates.new(PolarDepth.ZONE, GameState.world_seed))
 
 
 ## The depths' dressing: a spire in each hall and a drift by the trunk (visual only).

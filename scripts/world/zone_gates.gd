@@ -35,7 +35,9 @@ func _init(zone: String, world_seed: int) -> void:
 		var size := float(row[4])
 		var at := Vector3(row[1], table.height_m, row[2])
 		var radius: float = radii[kind] * size
-		if not _on_rock(grid, at, radius):
+		# Another half cell beyond the floor edge leaves a full cell on
+		# either side of even the outermost trail centerline.
+		if not _on_rock(grid, at, radius + TunnelRock.CELL_M * 0.5):
 			continue
 		var pose := Transform3D(Basis(Vector3.UP, deg_to_rad(row[3])).scaled(Vector3.ONE * size), at)
 		pieces.append({"kind": kind, "pose": pose, "radius": radius})
