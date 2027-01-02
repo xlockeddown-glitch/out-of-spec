@@ -41,6 +41,55 @@ func _pick(panel: PairingUI, id: String) -> void:
 	panel._on_picked()
 
 
+## Beside the pairing page the dome's reading card is paper, and the old dark panel comes back after.
+func test_the_readings_match_the_paper_while_pairing_is_open() -> String:
+	return await StateHelper.new()._with_state(func() -> String:
+		var problem: String = _calibrated()
+		if problem != "":
+			return problem
+		GameState.catch_species(COBALT)
+		GameState.catch_species(WEAVER)
+		var root: Window = (Engine.get_main_loop() as SceneTree).root
+		var held: Array = [root.size, root.content_scale_size]
+		root.size = Vector2i(844, 390)
+		root.content_scale_size = GameSettings.units_for(Vector2i(844, 390))
+		var dome: Node = (load("res://scenes/dome_interior.tscn") as PackedScene).instantiate()
+		root.add_child(dome)
+		for i: int in 4:
+			await root.get_tree().process_frame
+		var card := dome.get_node("UI/StatusPanel") as PanelContainer
+		var panel := dome.get_node("UI/PairingUI") as PairingUI
+		var original: StyleBox = card.get_theme_stylebox(&"panel")
+		var clock := dome.get_node("UI/StatusPanel/VBox/ClockLabel") as Label
+		var original_ink: Color = clock.get_theme_color(&"font_color")
+		panel.open()
+		for i: int in 4:
+			await root.get_tree().process_frame
+		var opened: bool = panel.is_visible_in_tree()
+		var paper := card.get_theme_stylebox(&"panel") as StyleBoxFlat
+		var light: bool = paper != null and paper.bg_color == NotebookPaper.PAPER
+		var bright: String = ""
+		for node: Node in card.find_children("*", "Label", true, false):
+			var ink: Color = (node as Label).get_theme_color(&"font_color")
+			if ink.get_luminance() > 0.45:
+				bright = (node as Label).text.left(40)
+				break
+		panel.hide()
+		for i: int in 3:
+			await root.get_tree().process_frame
+		var restored: bool = card.get_theme_stylebox(&"panel") == original and clock.get_theme_color(&"font_color") == original_ink
+		dome.free()
+		root.size = held[0]
+		root.content_scale_size = held[1]
+		if not opened:
+			return "The pairing page did not open."
+		if not light:
+			return "The card stays dark beside the pairing page."
+		if bright != "":
+			return "Bright ink on the paper card: %s" % bright
+		return "" if restored else "The reading card did not recover its style after the page closed.")
+
+
 func test_the_tank_and_its_panel_from_click_to_sac() -> String:
 	return await StateHelper.new()._with_state(_check_dome)
 
