@@ -2928,6 +2928,84 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "My brother and Fizz's tasters are wearing the hats in Ta-Dah. Look at the top of the poster wall when you're there!"}
     },
     {
+      "id": "who_pulls_harder", "kind": "story", "giver": "dov", "title": "Who Pulls Harder", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "room_for_everyone"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "Tamsin wants a Field Day, and our rope snapped the last time. Can you help me test the new one?",
+      "steps": [
+        {"id": "asked", "text": "Ask Dov about the tug-of-war rope at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "who_pulls_harder", "is": ["asked", "guess", "post", "teams", "told", "chosen"]},
+        {"id": "guess", "text": "Pull the rope against Ferro and keep the needle in the green.",
+          "check": "side_stage", "quest": "who_pulls_harder", "is": ["guess", "post", "teams", "told", "chosen"]},
+        {"id": "post", "text": "Work out what the covered scale in the middle of the rope says.",
+          "check": "side_stage", "quest": "who_pulls_harder", "is": ["post", "teams", "told", "chosen"]},
+        {"id": "teams", "text": "Pull against the post and watch the other scale.",
+          "check": "side_stage", "quest": "who_pulls_harder", "is": ["teams", "told", "chosen"]},
+        {"id": "told", "text": "Find out how many can pull on each side before the ribbon tears.",
+          "check": "side_stage", "quest": "who_pulls_harder", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Choose what hangs in the middle of the rope.",
+          "check": "side_stage", "quest": "who_pulls_harder", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "The rope stays up. Ferro says he'll be ready for you every morning, and he has been doing exercises."}
+    },
+    {
+      "id": "nobody_slides", "kind": "story", "giver": "tamsin", "title": "Nobody Slides", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "who_pulls_harder"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "I built a slide for Field Day, and nobody slides down it. Could you come and look at it?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tamsin about the slide at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "nobody_slides", "is": ["asked", "seats", "ride", "snail", "told", "chosen"]},
+        {"id": "seats", "text": "Find out how steep the board has to be for an empty and a full crate.",
+          "check": "side_stage", "quest": "nobody_slides", "is": ["seats", "ride", "snail", "told", "chosen"]},
+        {"id": "ride", "text": "Try the tea tray, the blanket and the rubber mat on the board.",
+          "check": "side_stage", "quest": "nobody_slides", "is": ["ride", "snail", "told", "chosen"]},
+        {"id": "snail", "text": "Choose what Posy should sit on.",
+          "check": "side_stage", "quest": "nobody_slides", "is": ["snail", "told", "chosen"]},
+        {"id": "told", "text": "Find out how steep the board has to be for the little stone.",
+          "check": "side_stage", "quest": "nobody_slides", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Choose what goes at the bottom of the slide.",
+          "check": "side_stage", "quest": "nobody_slides", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Posy has been down the slide 31 times today. Come and have a go whenever you like."}
+    },
+    {
+      "id": "how_far_the_snail_went", "kind": "story", "giver": "dov", "title": "How Far the Snail Went", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "nobody_slides"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "The snail got out last night and went for a walk. Will you help me find out how far it got?",
+      "steps": [
+        {"id": "asked", "text": "Ask Dov about the snail at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "how_far_the_snail_went", "is": ["asked", "speed", "end", "told", "chosen"]},
+        {"id": "speed", "text": "Pin the thread along the snail's trail until it's as long as the trail.",
+          "check": "side_stage", "quest": "how_far_the_snail_went", "is": ["speed", "end", "told", "chosen"]},
+        {"id": "end", "text": "Work out how long the snail needs for the race.",
+          "check": "side_stage", "quest": "how_far_the_snail_went", "is": ["end", "told", "chosen"]},
+        {"id": "told", "text": "Look where the snail's trail ends.",
+          "check": "side_stage", "quest": "how_far_the_snail_went", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Choose a name for the snail.",
+          "check": "side_stage", "quest": "how_far_the_snail_went", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "The snail makes a new trail every night. Posy measures it before breakfast, so come and see if you can beat her."}
+    },
+    {
+      "id": "catch_the_stick", "kind": "story", "giver": "tamsin", "title": "Catch the Stick", "scope": "farm",
+      "side": true, "queue": true, "gates": {"quest_done": "how_far_the_snail_went"},
+      "offer": {"when": "state_is", "state": "groundfall_stage", "is": ["landed"]},
+      "offer_line": "There's only one game left on my Field Day list. Can you help me put the marks on the stick?",
+      "steps": [
+        {"id": "asked", "text": "Ask Tamsin about the last game at the volunteers' camp west of the farm.",
+          "check": "side_stage", "quest": "catch_the_stick", "is": ["asked", "marks", "told", "chosen"]},
+        {"id": "marks", "text": "Catch the falling stick.",
+          "check": "side_stage", "quest": "catch_the_stick", "is": ["marks", "told", "chosen"]},
+        {"id": "told", "text": "Put the last mark on the stick where it belongs.",
+          "check": "side_stage", "quest": "catch_the_stick", "is": ["told", "chosen"]},
+        {"id": "chosen", "text": "Choose a name for the game.",
+          "check": "side_stage", "quest": "catch_the_stick", "is": ["chosen"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "We had our Field Day! Everybody won something, and the snail is still racing. Bring a friend for the stick."}
+    },
+    {
       "id": "eleven_hooks", "kind": "story", "giver": "ilse", "title": "Eleven Hooks for Eleven Coats", "scope": "farm",
       "side": true, "queue": true, "gates": {"lab_level": 23},
       "offer": {"when": "zone_visited", "zone": "lava_tubes"},

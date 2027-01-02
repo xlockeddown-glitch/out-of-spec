@@ -17,7 +17,8 @@ const NEW_QUESTS: Array[String] = ["the_wrong_green_stone", "pims_big_tunnel", "
 	"thousand_year_glow", "gerald_underground", "sorry_bolt", "which_winter", "warm_for_six_hours", "how_thick_is_the_ice",
 	"a_lamp_for_one_pea", "nana_was_not_speeding", "the_tank_that_wasnt_leaking", "the_soup_is_never_hot", "wendells_ruler",
 	"twenty_bricks", "dados_picture_wall", "mind_the_net", "ten_swings", "stand_up", "gus_learns_to_wait", "fifteen_swings",
-	"thank_you_bed_114", "opening_night", "how_many_beetles", "nearest_the_peg", "posy_waved_at_a_cloud", "room_for_everyone", "how_fast_is_the_river", "eleven_hooks", "green_hats"]
+	"thank_you_bed_114", "opening_night", "how_many_beetles", "nearest_the_peg", "posy_waved_at_a_cloud", "room_for_everyone", "how_fast_is_the_river", "eleven_hooks", "green_hats",
+	"who_pulls_harder", "nobody_slides", "how_far_the_snail_went", "catch_the_stick"]
 
 
 func _clean_files() -> void:
@@ -63,6 +64,8 @@ func _rows(quest: String) -> Array[Dictionary]:
 					for wait: float in [today, GameClock.elapsed_days + SideCase.WRONG_DAYS, 0.0]:
 						var row: Dictionary = { "stage": stage, "found": found, "pick": pick, "value": value, "wait_until": wait, "by": "player_2" }
 						if SideCase.problem({ quest: row }, GameClock.elapsed_days) == "":
+							# A row that only a damaged save can have is put right on load.
+							rule.mended(row)
 							fits.append(row)
 			if not fits.is_empty():
 				out.append(fits[out.size() * 7 % fits.size()])

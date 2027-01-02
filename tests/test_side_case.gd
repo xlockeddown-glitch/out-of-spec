@@ -388,6 +388,19 @@ func test_blanket_stages() -> String:
 	return "" if rule.picks("chosen") == ["names", "thanks", "seat"] and rule.picks("sewed") == [] else "Wrong thanks for the steward."
 
 
+func test_field_day_stages() -> String:
+	for quest: Array in [["who_pulls_harder", ["asked", "guess", "post", "teams", "told", "chosen"], ["bell", "mitten", "pompom"]],
+			["nobody_slides", ["asked", "seats", "ride", "snail", "told", "chosen"], ["cushions", "sheets", "straw"]],
+			["how_far_the_snail_went", ["asked", "speed", "end", "told", "chosen"], ["comet", "mabel", "express"]],
+			["catch_the_stick", ["asked", "marks", "told", "chosen"], ["snail", "steward", "hands"]]]:
+		var rule := SideCase.rules(quest[0])
+		if rule == null or rule.stages() != quest[1]:
+			return "Missing stages of " + quest[0]
+		if rule.picks("told") != quest[2] or rule.picks("chosen") != quest[2] or rule.picks("asked") != []:
+			return "Wrong picks of " + quest[0]
+	return ""
+
+
 func test_green_hats_book() -> String:
 	var rule := SideCase.rules("green_hats")
 	if rule == null or rule.stages() != ["lamp", "day", "both", "sorted", "given"]:

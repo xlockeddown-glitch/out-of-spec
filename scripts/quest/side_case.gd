@@ -46,6 +46,10 @@ static var KEYS: Array[String] = [
 	"eleven_hooks",
 	"one_button_for_everything",
 	"green_hats",
+	"who_pulls_harder",
+	"nobody_slides",
+	"how_far_the_snail_went",
+	"catch_the_stick",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -100,6 +104,10 @@ static var RULES: Dictionary = {
 	"eleven_hooks": preload("res://scripts/quest/eleven_hooks_quest.gd"),
 	"one_button_for_everything": preload("res://scripts/quest/button_quest.gd"),
 	"green_hats": preload("res://scripts/quest/green_hats_quest.gd"),
+	"who_pulls_harder": preload("res://scripts/quest/rope_scale_quest.gd"),
+	"nobody_slides": preload("res://scripts/quest/slide_quest.gd"),
+	"how_far_the_snail_went": preload("res://scripts/quest/snail_trail_quest.gd"),
+	"catch_the_stick": preload("res://scripts/quest/catch_stick_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
@@ -159,6 +167,8 @@ static func filled(raw: Dictionary) -> Dictionary:
 	for quest: String in KEYS:
 		var row: Dictionary = EMPTY.merged(raw.get(quest, {}), true)
 		row.found = int(row.found)
+		if row.stage != "":
+			rules(quest).mended(row)
 		book[quest] = row
 	return book
 

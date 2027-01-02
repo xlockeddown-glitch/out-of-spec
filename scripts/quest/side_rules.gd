@@ -8,6 +8,10 @@ func stages() -> Array[String]:
 func picks(_stage: String) -> Array[String]:
 	return []
 
+## Puts right what a damaged save has in the quest's row, where the quest couldn't go on with it.
+func mended(_row: Dictionary) -> void:
+	pass
+
 ## Whether the quest may be offered right after somebody did something. Else it waits for a morning.
 func comes_at_once(_farm: Node) -> bool:
 	return true
