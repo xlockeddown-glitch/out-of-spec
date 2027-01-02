@@ -3,19 +3,19 @@ extends VBoxContainer
 ## Beside the words of a Field Day quest (slice 1264): a picture to work in, and a row of keys under it that the
 ## page's own focus goes through as well. Each quest has a section of its own on top of this one.
 const ROOM := Vector2(340, 160)
-const SKY := Color("#f8dcb4")
-const DUST := Color("#dc9460")
-const DUST_DARK := Color("#b96f45")
-const WOOD := Color("#c98a4b")
-const DARK := Color("#7a4d33")
-const CREAM := Color("#fff1ca")
-const TERRACOTTA := Color("#e0714f")
-const GOLD := Color("#ffbf35")
-const BLUE := Color("#5ba7cf")
-const TEAL := Color("#45b7ad")
-const INK := Color("#3a2414")
-const SKIN: Array[Color] = [Color("#8a5a3c"), Color("#e8b48c"), Color("#f3cba6"), Color("#b97a52")]
-const HAIR: Array[Color] = [Color("#2f2018"), Color("#5a3420"), Color("#d98a3a"), Color("#3b2a22")]
+const SKY := FieldDayPaint.SKY
+const DUST := FieldDayPaint.DUST
+const DUST_DARK := FieldDayPaint.DUST_DARK
+const WOOD := FieldDayPaint.WOOD
+const DARK := FieldDayPaint.DARK
+const CREAM := FieldDayPaint.CREAM
+const TERRACOTTA := FieldDayPaint.TERRACOTTA
+const GOLD := FieldDayPaint.GOLD
+const BLUE := FieldDayPaint.BLUE
+const TEAL := FieldDayPaint.TEAL
+const INK := FieldDayPaint.INK
+const SKIN: Array[Color] = FieldDayPaint.SKIN
+const HAIR: Array[Color] = FieldDayPaint.HAIR
 
 var page: SideCardUI
 var _paper := Control.new()
@@ -43,6 +43,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	tick(delta)
+	if page != null:
+		# The words get more of the row than the short answers beside them, and a phone has no room for both the
+		# picture and a keypad.
+		page._lines.size_flags_stretch_ratio = 3.0 if row().stage == "told" else 1.8
+		_paper.visible = page._scroll.custom_minimum_size.y >= 300.0 or not has_keypad()
 	if not _outbox.is_empty() and page != null and not page._busy and Time.get_ticks_msec() >= page._hold_until:
 		_post(_outbox.pop_front())
 
@@ -72,6 +77,11 @@ func _draw_paper() -> void:
 
 func _on_paper(_event: InputEvent) -> void:
 	pass
+
+
+## The page shows a keypad beside the words now.
+func has_keypad() -> bool:
+	return false
 
 
 ## The key that works for as long as it is held, or null.
@@ -170,8 +180,10 @@ func dust(top: float) -> void:
 
 
 func write(at: Vector2, words: String, color: Color = INK, font_size: int = 18, width: float = 100, side: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, back: Color = CREAM) -> void:
-	_paper.draw_string_outline(get_theme_default_font(), at, words, side, width, font_size, 7, back)
-	_paper.draw_string(get_theme_default_font(), at, words, side, width, font_size, color)
+	# The page is scaled as a whole, so its letters have to be made at the size they get on the screen.
+	var sharp := maxf(1.0, _paper.get_screen_transform().get_scale().x)
+	_paper.draw_string_outline(get_theme_default_font(), at, words, side, width, font_size, 7, back, 3, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, sharp)
+	_paper.draw_string(get_theme_default_font(), at, words, side, width, font_size, color, 3, TextServer.DIRECTION_AUTO, TextServer.ORIENTATION_HORIZONTAL, sharp)
 
 
 func dot(at: Vector2, radius: float, color: Color) -> void:
@@ -226,7 +238,7 @@ func person(at: Vector2, which: int, shirt: Color, face: float = 1.0, lean: floa
 func snail(at: Vector2, wide: float, turn: float = 0.0, out: float = 1.0, shell: Color = TERRACOTTA) -> void:
 	var s: float = wide / 40.0
 	_paper.draw_set_transform(at, turn, Vector2(s, s))
-	var body := Color("#f0c98e")
+	var body := FieldDayPaint.SHELL
 	for part: Array in [[-14.0, 3.0], [-7.0, 4.5], [1.0, 5.0], [9.0, 5.0], [14.0 * out, 5.5]]:
 		_paper.draw_circle(Vector2(part[0], -part[1]), part[1], body, true, -1, true)
 	if out > 0.5:

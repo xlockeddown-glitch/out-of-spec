@@ -2,11 +2,11 @@ extends Node3D
 ## What the four Field Day quests leave at the camp (slice 1264): the tug-of-war rope with its three scales, the
 ## slide, which stands as steep as it was last set, the snail's garden with last night's trail, and the board with
 ## the stick to catch and a string of flags. Nothing here is solid. Every old thing has a tiny painted snail on it.
-const ROPE_AT := Vector2(-83.75, 0.15)
+const ROPE_AT := Vector2(-83.75, 0.37)
 const SLIDE_AT := Vector2(-80.75, 1.25)
 const GARDEN_AT := Vector2(-79.1, -5.35)
-const STICK_AT := Vector2(-86.15, -3.2)
-const FLAGS_AT := Vector2(-80.7, 0.35)
+const STICK_AT := Vector2(-86.75, -3.2)
+const FLAGS_AT := Vector2(-87.3, -8.7)
 const WOOD := Color("#c98a4b")
 const DARK := Color("#7a4d33")
 const CREAM := Color("#fff1ca")

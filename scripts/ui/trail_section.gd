@@ -2,10 +2,9 @@ extends FieldSection
 ## The snail's trail of "How Far the Snail Went" (slice 1264) from above. Pins go in where the marker is, or
 ## wherever the trail is touched, and the thread runs straight from pin to pin.
 const Q := preload("res://scripts/quest/snail_trail_quest.gd")
-const LEFT := 24.0
 const SCALE := 121.0
-const FLOOR := Color("#e6b684")
-const SILVER := Color("#fdfbf2")
+const FLOOR := FieldDayPaint.FLOOR
+const SILVER := FieldDayPaint.SILVER
 ## The marker's speed along the trail in meters a second, and its first step.
 const SPEED := 0.55
 const NUDGE := 0.03
@@ -62,9 +61,15 @@ func _working() -> bool:
 	return row().stage in ["asked", "chosen"]
 
 
+func has_keypad() -> bool:
+	return row().stage == "speed"
+
+
 func _changed() -> void:
 	for button: Button in _buttons:
 		button.visible = _working()
+	# Four keys need a wider row.
+	_paper.custom_minimum_size.x = 440.0 if _working() else ROOM.x
 	# A new trail every night.
 	var wanted: String = "%s %s %d" % [row().stage == "chosen", GameState.world_seed, FieldDay.today() if row().stage == "chosen" else 0]
 	if wanted != _made_for:
@@ -141,19 +146,19 @@ func tick(delta: float) -> void:
 # --- Drawing ----------------------------------------------------------------------------
 
 func _at(point: Vector2) -> Vector2:
-	return Vector2(LEFT + point.x * SCALE, 88 - point.y * SCALE)
+	return Vector2(_paper.size.x * 0.5 - 146 + point.x * SCALE, 88 - point.y * SCALE)
 
 
 func _draw_paper() -> void:
 	var garden: bool = row().stage == "chosen"
-	sheet(Color("#c99763") if garden else FLOOR)
+	sheet(FieldDayPaint.GARDEN if garden else FLOOR)
 	if garden:
-		for i: int in 9:
+		for i: int in 12:
 			var at := Vector2(20 + i * 38, 38 + (i * 53) % 110)
 			for leaf: int in 3:
-				oval(at + Vector2(-5 + leaf * 5, -absf(leaf - 1) * -2), Vector2(3, 7), Color("#86b64e"), -0.5 + leaf * 0.5)
+				oval(at + Vector2(-5 + leaf * 5, -absf(leaf - 1) * -2), Vector2(3, 7), FieldDayPaint.LEAF, -0.5 + leaf * 0.5)
 	else:
-		for i: int in range(1, 6):
+		for i: int in range(1, 8):
 			_paper.draw_line(Vector2(i * 57, 2), Vector2(i * 57, _paper.size.y - 2), FLOOR.darkened(0.08), 2)
 	if row().stage in ["end", "told"]:
 		_draw_box()
@@ -179,7 +184,7 @@ func _draw_paper() -> void:
 		var at: Vector2 = _at(Q.point_at(path, far))
 		_paper.draw_arc(at, 11 + sin(_clock * 5.0), 0, TAU, 24, TEAL.darkened(0.25), 3, true)
 	write(Vector2(8, 24), Q.line("thread_now", {"m": SP811.number(thread_cm() / 100.0, 2)}), INK, 18, 160, HORIZONTAL_ALIGNMENT_LEFT)
-	write(Vector2(222, 24), Q.line("pins_now", {"n": FieldDay.n(pins.size())}), INK, 18, 108, HORIZONTAL_ALIGNMENT_RIGHT)
+	write(Vector2(_paper.size.x - 118, 24), Q.line("pins_now", {"n": FieldDay.n(pins.size())}), INK, 18, 108, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _jar(at: Vector2) -> void:

@@ -5,7 +5,7 @@ extends FieldSection
 const Q := preload("res://scripts/quest/slide_quest.gd")
 const HINGE := Vector2(92, 136)
 const BOARD := 122.0
-const RAMP := 170.0
+const RAMP := 128.0
 const TILT := 3.0
 const STONE_TILT := 15.0
 const SLIDE_OFF_S := 0.8
@@ -93,7 +93,7 @@ func tick(delta: float) -> void:
 			_ride = -1.0
 	var thing: String = Q.on_board(row())
 	if thing != "" and not _sent and _ride < 0.0:
-		if _off < 0.0 and _drawn_at >= minf(Q.lets_go(thing), 90.0):
+		if _off < 0.0 and minf(_drawn_at, angle) >= minf(Q.lets_go(thing), 90.0):
 			_off = 0.0
 		elif _off >= 0.0:
 			_off += delta
@@ -159,7 +159,7 @@ func _thing(what: String, at: Vector2, deg: float) -> void:
 		"empty", "full":
 			if what == "full":
 				for i: int in 5:
-					dot(at + Vector2(-13 + i * 6.5, 0).rotated(turn) + up * (29 + (i % 2) * 4), 6, Color("#86b64e"))
+					dot(at + Vector2(-13 + i * 6.5, 0).rotated(turn) + up * (29 + (i % 2) * 4), 6, FieldDayPaint.LEAF)
 			box(Rect2(at + up * 14 - Vector2(19, 14), Vector2(38, 28)), DARK, 7, turn)
 			for i: int in 2:
 				box(Rect2(at + up * (8 + i * 12) - Vector2(16, 4.5), Vector2(32, 9)), WOOD.lightened(0.12), 4, turn)
@@ -171,19 +171,19 @@ func _thing(what: String, at: Vector2, deg: float) -> void:
 			for i: int in 3:
 				box(Rect2(at + up * (4 + i * 6) - Vector2(21 - i, 4), Vector2(42 - i * 2, 8)), [TERRACOTTA, CREAM, TERRACOTTA][i], 4, turn)
 		"mat":
-			box(Rect2(at + up * 3.5 - Vector2(23, 3.5), Vector2(46, 7)), Color("#5c5a66"), 3, turn)
+			box(Rect2(at + up * 3.5 - Vector2(23, 3.5), Vector2(46, 7)), FieldDayPaint.RUBBER, 3, turn)
 			for i: int in 6:
-				dot(at + Vector2(-17 + i * 7, 0).rotated(turn) + up * 7, 2.5, Color("#7d7b88"))
+				dot(at + Vector2(-17 + i * 7, 0).rotated(turn) + up * 7, 2.5, FieldDayPaint.RUBBER_LIGHT)
 		"stone":
 			if row().stage == "told":
 				snail(at, 40, turn)
 			else:
-				oval(at + up * 9, Vector2(13, 11), Color("#b5664a"), turn)
-				oval(at + up * 12 + Vector2(-3, 0).rotated(turn), Vector2(6, 3.5), Color("#cf8262"), turn)
+				oval(at + up * 9, Vector2(13, 11), FieldDayPaint.STONE, turn)
+				oval(at + up * 12 + Vector2(-3, 0).rotated(turn), Vector2(6, 3.5), FieldDayPaint.STONE_LIGHT, turn)
 
 
 func _draw_slide() -> void:
-	var foot := Vector2(84, 134)
+	var foot := Vector2(104, 134)
 	var top: Vector2 = _along(foot, _slope, RAMP)
 	# A ladder at the back, and the chute with its soft edge.
 	for side: float in [0.0, 18.0]:
@@ -193,7 +193,7 @@ func _draw_slide() -> void:
 	line(top, top + Vector2(20, 0), DARK, 8)
 	line(foot, top, GOLD.darkened(0.25), 15)
 	line(foot, top, GOLD, 9)
-	_landing(Vector2(44, 138))
+	_landing(Vector2(62, 138))
 	var far: float = RAMP - 8
 	var deg: float = _slope
 	if _ride >= 0.0 and _takes > 0.0:
@@ -202,12 +202,12 @@ func _draw_slide() -> void:
 	var hop: float = 0.0
 	if _ride >= 0.0 and _takes > 0.0 and _ride > _takes:
 		hop = minf((_ride - _takes) / 0.35, 1.0)
-		at = at.lerp(Vector2(46, 126), hop) - Vector2(0, sin(hop * PI) * 10)
+		at = at.lerp(Vector2(64, 126), hop) - Vector2(0, sin(hop * PI) * 10)
 		deg = lerpf(_slope, 0.0, hop)
 	var seat: String = _seat if _ride >= 0.0 else "blanket" if row().stage in ["", "ride"] else ""
 	if seat != "":
 		_thing(seat, at + Vector2(0, 2), deg)
-	person(at - Vector2(0, 6).rotated(-deg_to_rad(deg)), 1, TERRACOTTA if row().stage != "chosen" else TEAL, -1.0, -deg_to_rad(deg) * 0.6, true, 0.95)
+	person(at - Vector2(0, 6).rotated(-deg_to_rad(deg)), 1, TERRACOTTA if row().stage != "chosen" else TEAL, -1.0, -deg_to_rad(deg) * 0.6, true, 0.8)
 	write(Vector2(8, 32), Q.line("degrees", {"deg": FieldDay.n(roundi(_slope))}), INK, 20, 120)
 
 
@@ -219,7 +219,7 @@ func _landing(at: Vector2) -> void:
 		"straw":
 			for i: int in 9:
 				var x: float = -36 + i * 9
-				oval(at + Vector2(x, -4 - sin(i * 0.38) * 8), Vector2(11, 8), Color("#d9c06a") if i % 2 else Color("#b9b45a"), 0.5 - i * 0.12)
+				oval(at + Vector2(x, -4 - sin(i * 0.38) * 8), Vector2(11, 8), FieldDayPaint.STRAW if i % 2 else FieldDayPaint.STRAW_DARK, 0.5 - i * 0.12)
 		"cushions":
 			for i: int in 4:
 				box(Rect2(at + Vector2(-38 + i * 18, -15 + (i % 2) * 4), Vector2(26, 15)), [BLUE, CREAM, TEAL, TERRACOTTA][i], 7, 0.12 - 0.09 * i)

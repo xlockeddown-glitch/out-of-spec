@@ -137,13 +137,13 @@ func _draw_bar() -> void:
 	box(BAR.grow(4), DARK, 12)
 	box(BAR, CREAM, 9)
 	var from: float = _x(green() - half())
-	box(Rect2(from, BAR.position.y, _x(green() + half()) - from, BAR.size.y), Color("#7fc47a"), 6)
+	box(Rect2(from, BAR.position.y, _x(green() + half()) - from, BAR.size.y), FieldDayPaint.GREEN, 6)
 	for i: int in range(0, 5):
 		write(Vector2(_x(i * 100) - 24 + (8 if i == 0 else -10 if i == 4 else 0), 72), FieldDay.n(i * 100), INK, 15, 48)
 	var at: float = _x(pull)
 	_paper.draw_colored_polygon(PackedVector2Array([Vector2(at - 9, 18), Vector2(at + 9, 18), Vector2(at, 34)]), PaperTheme.RUST_INK)
 	line(Vector2(at, 30), Vector2(at, 50), PaperTheme.RUST_INK, 3)
-	write(Vector2(100, 19), Q.line("clock", {"s": SP811.number(steady, 1)}), INK, 17, 140)
+	write(Vector2(70, 19), Q.line("clock", {"s": SP811.number(steady, 1)}), INK, 17, 200)
 
 
 func _scale_at(at: Vector2, shown: float) -> void:

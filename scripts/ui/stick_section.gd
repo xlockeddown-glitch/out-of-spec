@@ -212,7 +212,10 @@ func _stick(fell: float) -> void:
 		var y: float = low - marks[i][0] * CM
 		line(Vector2(STICK_X - 8, y), Vector2(STICK_X + 8, y), (marks[i][1] as Color).darkened(0.1), 4)
 		if _stage == "marks" and y < 156:
-			write(Vector2(STICK_X - 64, y + 5), Q.line("mark_s", {"s": SP811.number(0.1 * (i + 1), 1)}), INK, 13, 48, HORIZONTAL_ALIGNMENT_RIGHT)
+			# The first marks lie close together, so their words stand in a stack with a thin line to each.
+			var words := Vector2(STICK_X - 42, low - 8 - i * 18)
+			_paper.draw_line(words + Vector2(3, -6), Vector2(STICK_X - 9, y), (marks[i][1] as Color).darkened(0.25), 2, true)
+			write(words - Vector2(52, 0), Q.line("mark_s", {"s": SP811.number(0.1 * (i + 1), 1)}), INK, 17, 54, HORIZONTAL_ALIGNMENT_RIGHT)
 	if _stage in ["told", "chosen"]:
 		snail(Vector2(STICK_X + 19, low - Q.tune().quade_cm * CM + 4), 20)
 
