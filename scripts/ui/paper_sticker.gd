@@ -423,3 +423,26 @@ func _draw() -> void:
 			_shape([Vector2(-6, 14), Vector2(-7, -8), Vector2(0, -16), Vector2(7, -8), Vector2(6, 14)])
 			_line([Vector2(-7, -8), Vector2(0, -4), Vector2(7, -8)], 1.5, deep)
 			_line([Vector2(0, -4), Vector2(0, 13)], 1.5, deep)
+		# The house, the keys, the audit report and the handbook (slice 1258).
+		&"keycap":
+			_shape([Vector2(-11, -13), Vector2(11, -13), Vector2(15, 12), Vector2(-15, 12)])
+			_shape([Vector2(-8, -11), Vector2(8, -11), Vector2(10, 5), Vector2(-10, 5)])
+			_line([Vector2(-3.5, 2), Vector2(0, -8), Vector2(3.5, 2)], 2.0)
+			_line([Vector2(-2, -1.5), Vector2(2, -1.5)], 1.8)
+		&"book":
+			_shape([Vector2(0, -9), Vector2(-8, -12), Vector2(-16, -10), Vector2(-16, 10), Vector2(-8, 8), Vector2(0, 11)])
+			_shape([Vector2(0, -9), Vector2(8, -12), Vector2(16, -10), Vector2(16, 10), Vector2(8, 8), Vector2(0, 11)])
+			for y: float in [-5.0, -0.5, 4.0]:
+				_line([Vector2(-12.5, y - 1), Vector2(-4, y)], 1.5, deep)
+				_line([Vector2(4, y), Vector2(12.5, y - 1)], 1.5, deep)
+		&"door":
+			_shape([Vector2(-10, 15), Vector2(-10, -9), Vector2(-6, -14), Vector2(6, -14), Vector2(10, -9), Vector2(10, 15)])
+			_disc(Vector2(0, -6), 4.0, pale)
+			draw_circle(Vector2(6, 4), 2.0, INK, true, -1.0, true)
+			_line([Vector2(-15, 15), Vector2(15, 15)], 2.5)
+		&"chain":
+			for x: float in [-9.0, 9.0]:
+				draw_arc(Vector2(x, 0), 6.5, 0.0, TAU, 24, INK, 6.0, true)
+				draw_arc(Vector2(x, 0), 6.5, 0.0, TAU, 24, pale, 2.5, true)
+			_line([Vector2(-7, 0), Vector2(7, 0)], 6.0)
+			_line([Vector2(-6, 0), Vector2(6, 0)], 2.5, pale)

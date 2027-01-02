@@ -38,8 +38,10 @@ const SMALL_WINDOW_SIZE := Vector2(1240, 560)
 ## How wide each column is beside the others.
 const INTERVALS_WIDTHS: Array[float] = [3.4, 1.5, 2.0, 2.2, 3.0, 2.4, 3.3]
 const RISKS_WIDTHS: Array[float] = [3.4, 3.4, 2.6, 2.6, 3.4, 2.4]
-const INK: Dictionary = { Reliability.TOO_LONG: ScopeTheme.AMBER, Reliability.COULD_GROW: ScopeTheme.TEAL, Reliability.GOOD: ScopeTheme.TEAL,
-	Reliability.GOOD_SO_FAR: ScopeTheme.INK, Reliability.TOO_FEW: ScopeTheme.INK_MUTED }
+const INK: Dictionary = { Reliability.TOO_LONG: PaperTheme.WARN, Reliability.COULD_GROW: PaperTheme.GOOD, Reliability.GOOD: PaperTheme.GOOD,
+	Reliability.GOOD_SO_FAR: PaperTheme.INK, Reliability.TOO_FEW: PaperTheme.MUTED }
+## The picture and the color beside each section's title.
+const LOOKS: Dictionary[String, Array] = { "intervals": [&"clock", PaperTheme.BLUE], "risks": [&"balance", PaperTheme.PEACH] }
 
 var _blocked_before: bool
 var _focus_before: Control
@@ -143,9 +145,9 @@ static func _risk_row(row: Dictionary) -> Dictionary:
 	else:
 		cells[4] = "%s on time, %s needed" % [SP811.integer(errors.size()), SP811.integer(Reliability.FEWEST)]
 	if risk.is_empty():
-		return { "cells": cells, "marked": 5, "ink": ScopeTheme.INK_MUTED }
+		return { "cells": cells, "marked": 5, "ink": PaperTheme.MUTED }
 	cells[5] = Reliability.risk_text(risk["risk"])
-	return { "cells": cells, "marked": 5, "ink": ScopeTheme.TEAL if risk["risk"] <= Reliability.RISK_GOAL else ScopeTheme.AMBER }
+	return { "cells": cells, "marked": 5, "ink": PaperTheme.GOOD if risk["risk"] <= Reliability.RISK_GOAL else PaperTheme.WARN }
 
 
 # --- The panel ------------------------------------------------------------------------
@@ -159,7 +161,7 @@ func _ready() -> void:
 	_shade.color = Color(0, 0, 0, 0.55)
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.add_to_group(QuestsUI.MODAL_GROUP)
-	_shade.theme = ScopeTheme.theme()
+	_shade.theme = PaperTheme.theme()
 	add_child(_shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -175,9 +177,9 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = TITLE
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 50)
 	title.clip_text = true
 	plate.add_child(title)
+	PaperTheme.dress_title(title, &"dial", PaperTheme.GREEN)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
 	glass.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -190,11 +192,12 @@ func _ready() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override(&"separation", 12)
 	column.add_child(footer)
-	_hint = ScopeTheme.label("", ScopeTheme.CARD_INK_MUTED, SMALL)
+	_hint = ScopeTheme.label("", PaperTheme.MUTED, SMALL)
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	footer.add_child(_hint)
 	_close = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
+	PaperTheme.tint(_close, PaperTheme.PEACH)
 	_close.pressed.connect(close)
 	footer.add_child(_close)
 	get_viewport().size_changed.connect(_fit)
@@ -219,7 +222,7 @@ func _refresh() -> void:
 		_sections.remove_child(child)
 		child.queue_free()
 	var shown: Dictionary = page(GameState)
-	_sections.add_child(_text(shown["note"], ScopeTheme.INK, BODY))
+	_sections.add_child(_text(shown["note"], PaperTheme.INK, BODY))
 	for section: Dictionary in shown["sections"]:
 		var card := PanelContainer.new()
 		card.theme_type_variation = ScopeTheme.CARD
@@ -228,18 +231,20 @@ func _refresh() -> void:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override(&"separation", 5)
 		card.add_child(column)
-		column.add_child(ScopeTheme.label(section["title"], ScopeTheme.ENAMEL_TOP, 26))
-		column.add_child(_text(section["note"], ScopeTheme.INK_MUTED, SMALL))
-		_add_row(column, section["head"], section["widths"], ScopeTheme.INK_MUTED)
+		var heading: Label = PaperTheme.heading(section["title"], LOOKS[section["id"]][0], LOOKS[section["id"]][1])
+		heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(heading)
+		column.add_child(_text(section["note"], PaperTheme.MUTED, SMALL))
+		_add_row(column, section["head"], section["widths"], PaperTheme.MUTED)
 		for row: Dictionary in section["rows"]:
-			_add_row(column, row["cells"], section["widths"], ScopeTheme.INK, row["marked"], row["ink"])
+			_add_row(column, row["cells"], section["widths"], PaperTheme.INK, row["marked"], row["ink"])
 
 
 static func _text(words: String, color: Color, size: int) -> Label:
 	return ScopeTheme.label(PlayerText.glue(words), color, size)
 
 
-func _add_row(parent: Control, cells: Array, widths: Array[float], ink: Color, marked: int = -1, mark: Color = ScopeTheme.INK) -> void:
+func _add_row(parent: Control, cells: Array, widths: Array[float], ink: Color, marked: int = -1, mark: Color = PaperTheme.INK) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 14)
 	parent.add_child(row)
