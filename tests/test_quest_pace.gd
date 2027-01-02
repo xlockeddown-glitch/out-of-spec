@@ -491,7 +491,7 @@ func test_what_waits_and_what_does_not() -> String:
 	for id: String in ["warmly_dispatch", "masa_pulling_to_starboard", "masa_silk_in_the_uplink", "something_orange", "somethings_biting"]:
 		if not id in queued:
 			return "%s opens by its day alone and must wait its turn." % id
-	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "twenty_bricks", "dados_picture_wall", "sunshine_for_lunch", "tea_trolley_falls_over", "dancing_teacups", "who_was_here_last_night", "penhallow_double_nine", "penhallow_window_jam", "upshaw_stool_mark", "r1_reads_light", "stand_in_a_line"]:
+	for id: String in ["first_water", "first_calibration", "masa_audit_eve", RecoveryChain.QUEST, "daily_lin_reeds", "masa_sticky_catch", "beacon_run", "door_grease", "short_measure", "winifreds_three_minute_egg", "alfs_weightless_parcels", "lowells_birthday_balloon", "twenty_bricks", "dados_picture_wall", "sunshine_for_lunch", "tea_trolley_falls_over", "dancing_teacups", "who_was_here_last_night", "penhallow_double_nine", "penhallow_window_jam", "upshaw_stool_mark", "r1_reads_light", "stand_in_a_line"]:
 		if id in queued:
 			return "%s must never be held back." % id
 	return ""

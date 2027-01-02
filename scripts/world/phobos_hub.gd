@@ -73,6 +73,7 @@ var camera: IsoCamera
 var shuttle: ShuttleModel
 var console_click: Clickable
 var board_click: Clickable
+var _board_job: FarBenchQuest
 var hatch_click: Clickable
 var rope_click: Clickable
 var slab_click: Clickable
@@ -268,7 +269,16 @@ func _playing_animal() -> MoonAnimal:
 
 ## What the key works on now.
 func _key_pick() -> Clickable:
-	return _playing_animal().pick() if _playing_animal() != null else _nearby_pick()
+	if _playing_animal() != null:
+		return _playing_animal().pick()
+	var pick := _nearby_pick()
+	# The instrument room's reach includes the board. Leave its key at the door.
+	if _board_job != null and GameState.quest_state.has(_board_job.id) and _only_pick() == null \
+			and Clickable.hovered in [null, board_click] and not RoverController.input_blocked \
+			and not PlaytestNotes.is_typing() and distance_to("Board") <= WalkArea.REACH_M \
+			and (pick == null or distance_to("Board") < _flat_m(pick) - SAME_M):
+		return board_click
+	return pick
 
 
 ## Whether the button may use it only because it is near. What it may not is still there for the D-pad.
@@ -825,6 +835,10 @@ func _make_console() -> Clickable:
 
 func _make_board() -> Clickable:
 	var at: Vector3 = _spots()["Board"]
+	if _moon() == Shuttle.DEIMOS:
+		_board_job = DeimosEggQuest.new()
+	elif _moon() == Shuttle.PHOBOS:
+		_board_job = PhobosParcelsQuest.new()
 	add_child(_part("BoardPanel", at + Vector3(0.0, 1.6, 0.0), Vector3(3.0, 1.8, 0.12), MoonLook.BOARD_WOOD))
 	var trim := MoonLook.add_board_detail(self, at)
 	if _moon() in [Shuttle.PHOBOS, Shuttle.DEIMOS]:
@@ -843,7 +857,10 @@ func _make_board() -> Clickable:
 	painted.width = 270.0
 	painted.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(painted)
-	add_child(_label(SIGN_BOARD, at + Vector3(0.0, 3.8, 0.0)))
+	var label := _label(SIGN_BOARD, at + Vector3(0.0, 3.8, 0.0))
+	add_child(label)
+	if _board_job != null:
+		FarBenchProps.shelf(self, at, _board_job, label)
 	var click: Clickable = _clickable(Clickable.new(), at + Vector3(0.0, 1.5, 0.0), Vector3(3.2, 2.2, 0.8), Shuttle.text("hub_hint_board"), VERB_READ, _in_reach.bind("Board"))
 	click.name = "Board"
 	return click
@@ -923,8 +940,16 @@ func _on_console() -> void:
 
 
 func _on_board() -> void:
-	if _near("Board"):
-		_toast(_board_text())
+	if not _near("Board"):
+		return
+	if _board_job != null:
+		_board_job.open_board(self, _read_notices)
+	else:
+		_read_notices()
+
+
+func _read_notices() -> void:
+	_toast(_board_text())
 
 
 func _on_desk() -> void:

@@ -242,6 +242,15 @@ func test_every_survey_step_leads_back_to_the_shuttle() -> String:
 	return ""
 
 
+func test_far_boards_use_the_step_ids_for_the_whole_trip() -> String:
+	for id: String in [DeimosEggQuest.ID, PhobosParcelsQuest.ID, PolarBalloonQuest.ID]:
+		var expected := "polar_pad" if id == PolarBalloonQuest.ID else "shuttle_terminal"
+		for step: Dictionary in DataManager.get_record(&"quests", id, "quests").steps:
+			if QuestGuide.place_of(id, step.id) != expected:
+				return "Missing the way to %s/%s." % [id, step.id]
+	return ""
+
+
 func test_frostline_sends_us_from_b_shift_to_the_shuttle() -> String:
 	if QuestGuide.place_of(FrostlineClockQuest.ID, "asked") != "b_shift_hatch":
 		return "Wendell should be in B Shift."

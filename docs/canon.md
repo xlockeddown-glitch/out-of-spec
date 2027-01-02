@@ -191,6 +191,9 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Merritt's Needle | Merritt | A strip of mirror stays behind the lobby gauge needle. Her stool faces it squarely. |
 | Pim's Map of the Big Tunnel | Pim | Four chalk marks and Pim's map stay at the Olympus entrance. Whale gets a warning, a note about iron or a whale with a magnet. |
 | The Clock at Frostline Base | Wendell | The base clock keeps a card, a label, or a second clock beside it. |
+| The Three-Minute Egg | Winifred Threlkeld | Her sand timer and a wind-up timer stay on the shelf at the Deimos notice board. |
+| It Weighs Nothing | Alf Tranter | Alf leaves his spring tray at the Phobos notice board for people to try with their stones. |
+| Her Birthday Balloon | Lowell Dunn | His mother's 80th birthday balloon fills the hoop in the drill hut porch. The picture hangs on the hut wall. |
 | A Hand's Width Too Long | Nana Bea | Her knitted flags guide travelers through the white-out from the drill hut hatch to the core rack. |
 | Glows for a Thousand Years | Fizz | Green lamps light the path at Frostline Base. Fizz keeps the new line on his box by the first lamp. |
 | Gerald Goes Underground | Posy | A pea seedling grows under a lamp in the Olympus tunnel. Its tag reads Geraldine, Gerald the Second or Not Gerald. |

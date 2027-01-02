@@ -167,7 +167,7 @@ func test_a_long_board_stays_on_the_screen() -> String:
 	return await _on_each(func(hub: PhobosHub, board: Array) -> String:
 		_set_all(board[1], HOST, false)
 		hub.walker.global_position = hub._spots()["Board"]
-		hub._on_board()
+		hub._read_notices()  # With a job open, the board shows its card first.
 		var hint: Label = hub._hint
 		if hint.text != hub._board_text():
 			return "The board is read."

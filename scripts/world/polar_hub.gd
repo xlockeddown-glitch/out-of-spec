@@ -57,6 +57,7 @@ func _build_zone() -> void:
 		_decor.add_child(preload("res://scripts/world/winter_core.gd").new())
 		_decor.add_child(preload("res://scripts/world/glove_rail.gd").new())
 		PolarCrawl.build_hub_hatch(_decor)
+		FarBenchProps.porch(_decor.get_node("DrillHut"))
 		_rover.get_parent().add_child(CampProps.new(PolarDepth.ZONE))
 	_add_scatter()
 	var trail := _rover.get_parent().get_node("ZoneTrail") as MultiMeshInstance3D
@@ -283,11 +284,15 @@ func _use_hub(target: Dictionary) -> void:
 		CRAWL:
 			_go_crawl()
 		SIGN:
-			for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
-					GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", PolarDepth.ZONE):
-				_hud.push_log(line)
+			PolarBalloonQuest.new().open_board(self, _read_polar_notices)
 		_:
 			super._use_hub(target)
+
+
+func _read_polar_notices() -> void:
+	for line: String in NoticeBoard.lines(QuestEngine.quests(), GameState.quest_state,
+			GameState.player_quest_state.get(GameState.local_player_id, {}), "zone", PolarDepth.ZONE):
+		_hud.push_log(line)
 
 
 func _taken_today() -> Array:
