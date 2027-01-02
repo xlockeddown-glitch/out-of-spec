@@ -55,7 +55,7 @@ var _waiting: bool = false
 func _ready() -> void:
 	name = "Lots"
 	add_theme_constant_override(&"separation", 8)
-	add_child(ScopeTheme.label(OwnMoon.line("intro"), ScopeTheme.INK_MUTED, 16))
+	add_child(ScopeTheme.label(OwnMoon.line("intro"), PaperTheme.MUTED, 16))
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override(&"separation", 16)
 	add_child(sides)
@@ -92,15 +92,15 @@ func _build_shop(left: Control) -> void:
 		PadPlace.tag(row, id)
 		_rows[id] = row
 		_shop.add_child(row)
-	_jar_text = ScopeTheme.label("", ScopeTheme.INK, 18)
+	_jar_text = ScopeTheme.label("", PaperTheme.INK, 18)
 	_shop.add_child(_jar_text)
-	# Brass, not teal: how full a jar is is no reading.
+	# Honey, not teal: how full a jar is is no reading.
 	_bar = Panel.new()
 	_bar.custom_minimum_size.y = 18.0
-	_bar.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.GLASS_LINE, 2, 8, 0))
+	_bar.add_theme_stylebox_override(&"panel", ScopeTheme.box(NotebookPaper.PAPER_EDGE, NotebookPaper.PAPER_EDGE.darkened(0.3), 2, 8, 0))
 	_shop.add_child(_bar)
 	_fill = Panel.new()
-	_fill.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.GOLD, ScopeTheme.GOLD, 0, 6, 0))
+	_fill.add_theme_stylebox_override(&"panel", ScopeTheme.box(PaperTheme.HONEY.darkened(0.45), PaperTheme.HONEY, 0, 6, 0))
 	_bar.add_child(_fill)
 	var hands := HBoxContainer.new()
 	hands.add_theme_constant_override(&"separation", 8)
@@ -110,7 +110,7 @@ func _build_shop(left: Control) -> void:
 	for key: Button in [_in, _out]:
 		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hands.add_child(key)
-	_jar_note = ScopeTheme.label("", ScopeTheme.INK_MUTED, 16)
+	_jar_note = ScopeTheme.label("", PaperTheme.MUTED, 16)
 	_shop.add_child(_jar_note)
 	_sign_box = VBoxContainer.new()
 	_sign_box.add_theme_constant_override(&"separation", 6)
@@ -136,6 +136,7 @@ func _build_shop(left: Control) -> void:
 	PadPlace.tag(_keys, "moon keys")
 	line.add_child(_keys)
 	_sign = _careful("", "sign", _on_sign)
+	FieldPanel.set_primary(_sign)
 	_sign_box.add_child(_sign)
 
 
@@ -150,16 +151,17 @@ func _careful(words: String, key: String, on_press: Callable) -> Button:
 func _build_deed(left: Control) -> void:
 	_deed = PanelContainer.new()
 	_deed.name = &"Deed"
-	_deed.theme_type_variation = ScopeTheme.PHONE_CARD
+	_deed.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(PaperTheme.HONEY))
 	left.add_child(_deed)
 	var paper := VBoxContainer.new()
 	paper.add_theme_constant_override(&"separation", 8)
 	_deed.add_child(paper)
 	for row: Array in [["title", 24], ["item", 16], ["name", 46], ["by", 18], ["comes", 18], ["landing", 18], ["more", 16]]:
-		var words: Label = ScopeTheme.label("", ScopeTheme.CARD_INK if row[0] != "more" else ScopeTheme.CARD_INK_MUTED, row[1])
+		var words: Label = ScopeTheme.label("", PaperTheme.INK if row[0] != "more" else PaperTheme.MUTED, row[1])
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		if row[0] in ["title", "name"]:
-			words.add_theme_font_override(&"font", ScopeTheme.display_font())
+			words.add_theme_font_override(&"font", NotebookUI.hand_font())
+			words.add_theme_color_override(&"font_color", PaperTheme.TITLE_INK)
 		_deed_lines[row[0]] = words
 		paper.add_child(words)
 	_deed_lines["title"].text = OwnMoon.line("deed_title")
@@ -185,7 +187,7 @@ func _build_stand(sides: Control) -> void:
 	holder.add_child(view)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = ScopeTheme.SHADOW
+	env.background_color = PaperTheme.LILAC.lerp(Color.WHITE, 0.4)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = ScopeTheme.ENAMEL_TOP
 	env.ambient_light_energy = 0.45
@@ -229,9 +231,9 @@ func _build_stand(sides: Control) -> void:
 	_stamp.top_level = true
 	_stamp.hide()
 	holder.add_child(_stamp)
-	_blurb = ScopeTheme.label("", ScopeTheme.INK_MUTED, 16)
+	_blurb = ScopeTheme.label("", PaperTheme.MUTED, 16)
 	side.add_child(_blurb)
-	_note = ScopeTheme.label("", ScopeTheme.INK, 16)
+	_note = ScopeTheme.label("", PaperTheme.INK, 16)
 	_note.name = &"Note"
 	side.add_child(_note)
 
@@ -240,6 +242,10 @@ func _build_stand(sides: Control) -> void:
 
 func tab() -> String:
 	return OwnMoon.line("tab")
+
+
+func picture() -> StringName:
+	return &"moon"
 
 
 func is_there() -> bool:
@@ -412,7 +418,7 @@ func _show_shop(record: Dictionary) -> void:
 	var host: bool = GameState.local_player_id == GameState.HOST_PLAYER_ID
 	_jar_text.text = OwnMoon.line("jar") % [SP811.integer(jar), SP811.integer(OwnMoon.price())]
 	_fill.anchor_bottom = 1.0
-	_fill.anchor_right = float(jar) / OwnMoon.price()
+	_fill.anchor_right = minf(float(jar) / OwnMoon.price(), 1.0)
 	_fill.visible = jar > 0
 	var coin: int = OwnMoon.next_in(record)
 	_in.text = "PUT IN %s" % SP811.integer(coin if coin > 0 else OwnMoon.step())  # [PLACEHOLDER]
@@ -427,11 +433,12 @@ func _show_shop(record: Dictionary) -> void:
 		_jar_note.text = OwnMoon.line("sign_hint" if host else "wait_host")
 	else:
 		_jar_note.text = OwnMoon.line("jar_note")
-	_jar_note.add_theme_color_override(&"font_color", ScopeTheme.INK if full else ScopeTheme.INK_MUTED)
+	_jar_note.add_theme_color_override(&"font_color", PaperTheme.INK if full else PaperTheme.MUTED)
 	_sign.text = "PRESS AGAIN TO SIGN FOR GOOD" if _armed else "SIGN"  # [PLACEHOLDER]
 	_sign.disabled = _named() == ""
 	for id: String in _rows:
 		_rows[id].text = str(OwnMoon.rock_row(id)["name"]) + ("   on the stand" if id == rock else "")  # [PLACEHOLDER]
+	mark_rows(_rows, rock)
 	_show_rock(rock)
 	_set_plate(_named() if full and _named() != "" else str(OwnMoon.rock_row(rock)["name"]))
 

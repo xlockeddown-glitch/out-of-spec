@@ -11,6 +11,11 @@ func tab() -> String:
 	return ""
 
 
+## The picture on its tab (PaperSticker).
+func picture() -> StringName:
+	return &"star"
+
+
 ## Whether it is in the list at all today.
 func is_there() -> bool:
 	return true
@@ -39,3 +44,9 @@ func first_focus() -> Control:
 ## Esc and BACK: true when that took back a half pressed button, false to close the list.
 func step_back() -> bool:
 	return false
+
+
+## The things to pick from are flat paper, and the one on the stand is mint with a dark edge.
+static func mark_rows(rows: Dictionary[String, Button], picked: String) -> void:
+	for id: String in rows:
+		PaperTheme.mark(rows[id], PaperTheme.MINT if id == picked else NotebookPaper.PAPER, id == picked, 14.0, 14.0)

@@ -25,7 +25,7 @@ func _init() -> void:
 	add_child(view)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = ScopeTheme.SHADOW
+	env.background_color = PaperTheme.BLUE.lerp(Color.WHITE, 0.4)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = ScopeTheme.ENAMEL_TOP
 	env.ambient_light_energy = 0.55

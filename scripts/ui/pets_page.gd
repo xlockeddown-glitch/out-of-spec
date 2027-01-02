@@ -27,7 +27,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	add_child(ScopeTheme.label(SpecialPets.line("intro"), ScopeTheme.INK_MUTED, 16))
+	add_child(ScopeTheme.label(SpecialPets.line("intro"), PaperTheme.MUTED, 16))
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override(&"separation", 16)
 	add_child(sides)
@@ -50,18 +50,19 @@ func _ready() -> void:
 	sides.add_child(side)
 	_stand = LongListStand.new()
 	side.add_child(_stand)
-	_title = ScopeTheme.label("", ScopeTheme.INK, 22)
+	_title = ScopeTheme.label("", PaperTheme.INK, 22)
 	side.add_child(_title)
-	_blurb = ScopeTheme.label("", ScopeTheme.INK_MUTED, 16)
+	_blurb = ScopeTheme.label("", PaperTheme.MUTED, 16)
 	side.add_child(_blurb)
-	_state = ScopeTheme.label("", ScopeTheme.INK, 16)
+	_state = ScopeTheme.label("", PaperTheme.INK, 16)
 	side.add_child(_state)
 	_act = ScopeTheme.button("", 20)
 	_act.name = &"Act"
+	FieldPanel.set_primary(_act)
 	_act.pressed.connect(_on_act)
 	PadPlace.tag(_act, "act", true)
 	side.add_child(_act)
-	_note = ScopeTheme.label("", ScopeTheme.INK, 16)
+	_note = ScopeTheme.label("", PaperTheme.INK, 16)
 	_note.name = &"Note"
 	side.add_child(_note)
 	GameState.pets_changed.connect(_on_changed)
@@ -70,6 +71,10 @@ func _ready() -> void:
 
 func tab() -> String:
 	return SpecialPets.line("tab")
+
+
+func picture() -> StringName:
+	return &"paw"
 
 
 func open_page() -> void:
@@ -135,6 +140,7 @@ func refresh() -> void:
 		_rows[id].text = "%s   %s" % [SpecialPets.title(id), _short_state(id)]
 	if picked == "":
 		return
+	mark_rows(_rows, picked)
 	_title.text = SpecialPets.title(picked)
 	_blurb.text = SpecialPets.blurb(picked)
 	var owned: bool = _owned(picked)

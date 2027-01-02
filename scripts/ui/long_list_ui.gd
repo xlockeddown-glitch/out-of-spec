@@ -14,7 +14,11 @@ const ACTION: StringName = &"open_long_list"
 ## [PLACEHOLDER] sizes, px. All of it fits 1280 by 720 at the largest text size.
 const PANEL_WIDTH: float = 960.0
 const LIST_WIDTH: float = 400.0
+const TITLE_SIZE: int = 36
+const TITLE_STICKER: float = 46.0
+const TAB_STICKER: float = 30.0
 const YARD_TAB: String = "FOR THE YARD"  # [PLACEHOLDER]
+const TAB_PASTELS: Array[Color] = [PaperTheme.GREEN, PaperTheme.PEACH, PaperTheme.BLUE, PaperTheme.LILAC]
 
 var picked: String = ""
 var _rows: Dictionary[String, Button] = {}
@@ -50,7 +54,7 @@ static func more_pages() -> Array[LongListPage]:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -73,13 +77,13 @@ func _ready() -> void:
 	_yard = VBoxContainer.new()
 	_yard.add_theme_constant_override(&"separation", 8)
 	glass.add_child(_yard)
-	_add_tab(YARD_TAB)
+	_add_tab(YARD_TAB, &"lamp")
 	_pages = more_pages()
 	for more: LongListPage in _pages:
 		more.hide()
 		glass.add_child(more)
-		_add_tab(more.tab())
-	_yard.add_child(ScopeTheme.label(Showpieces.line("intro"), ScopeTheme.INK_MUTED, 16))
+		_add_tab(more.tab(), more.picture())
+	_yard.add_child(ScopeTheme.label(Showpieces.line("intro"), PaperTheme.MUTED, 16))
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override(&"separation", 16)
 	_yard.add_child(sides)
@@ -101,6 +105,7 @@ func _ready() -> void:
 	_close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_close_button.pressed.connect(step_back)
 	column.add_child(_close_button)
+	PaperTheme.tint(_close_button, PaperTheme.PEACH)
 	FieldPanel.close_badge(_close_button)
 	GameState.credits_changed.connect(_on_changed.unbind(1))
 	GameState.structures_changed.connect(_on_changed)
@@ -116,9 +121,11 @@ func _header() -> PanelContainer:
 	var title := Label.new()
 	title.text = Showpieces.line("title")
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 28)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
+	var sticker: PaperSticker = PaperTheme.dress_title(title, &"case", PaperTheme.HONEY)
+	# The list is as tall as a small screen lets it be, so its picture and title are smaller.
+	title.add_theme_font_size_override(&"font_size", TITLE_SIZE)
+	sticker.custom_minimum_size = Vector2.ONE * TITLE_STICKER
 	_funds = Label.new()
 	_funds.theme_type_variation = ScopeTheme.TITLE
 	_funds.add_theme_font_size_override(&"font_size", 22)
@@ -133,18 +140,19 @@ func _detail() -> VBoxContainer:
 	side.add_theme_constant_override(&"separation", 6)
 	_stand = LongListStand.new()
 	side.add_child(_stand)
-	_title = ScopeTheme.label("", ScopeTheme.INK, 22)
+	_title = ScopeTheme.label("", PaperTheme.INK, 22)
 	side.add_child(_title)
-	_blurb = ScopeTheme.label("", ScopeTheme.INK_MUTED, 16)
+	_blurb = ScopeTheme.label("", PaperTheme.MUTED, 16)
 	side.add_child(_blurb)
-	_state = ScopeTheme.label("", ScopeTheme.INK, 16)
+	_state = ScopeTheme.label("", PaperTheme.INK, 16)
 	side.add_child(_state)
 	_act = ScopeTheme.button("", 20)
 	_act.name = &"Act"
+	FieldPanel.set_primary(_act)
 	_act.pressed.connect(_on_act)
 	PadPlace.tag(_act, "act", true)
 	side.add_child(_act)
-	_note = ScopeTheme.label("", ScopeTheme.INK, 16)
+	_note = ScopeTheme.label("", PaperTheme.INK, 16)
 	_note.name = &"Note"
 	side.add_child(_note)
 	return side
@@ -205,11 +213,12 @@ func turn_to(to: int) -> void:
 	_rows[first].grab_focus()
 
 
-func _add_tab(text: String) -> void:
+func _add_tab(text: String, picture: StringName) -> void:
 	var tab: Button = ScopeTheme.button(text, 18)
 	tab.toggle_mode = true
 	tab.pressed.connect(turn_to.bind(_tabs.get_child_count()))
 	PadPlace.tag(tab, "tab " + text)
+	PaperTheme.pin(tab, PaperSticker.new(picture, TAB_PASTELS[_tabs.get_child_count()], TAB_STICKER), 8.0)
 	_tabs.add_child(tab)
 
 
@@ -219,6 +228,9 @@ func _refresh_tabs() -> void:
 		var tab := _tabs.get_child(i) as Button
 		tab.visible = i == 0 or _pages[i - 1].is_there()
 		tab.set_pressed_no_signal(i == page)
+		PaperTheme.mark(tab, TAB_PASTELS[i], i == page, TAB_STICKER + 14.0, 14.0)
+		for state: StringName in [&"pressed", &"hover_pressed"]:
+			tab.add_theme_stylebox_override(state, tab.get_theme_stylebox(&"normal"))
 	_tabs.visible = _tabs.get_children().filter(func(tab: Button) -> bool: return tab.visible).size() > 1
 
 
@@ -275,6 +287,7 @@ func _refresh() -> void:
 		_rows[id].text = "%s   %s" % [Showpieces.title(id), _short_state(id)]
 	if picked == "" or page > 0:
 		return
+	LongListPage.mark_rows(_rows, picked)
 	_title.text = Showpieces.title(picked)
 	_blurb.text = str(Showpieces.row(picked)["blurb"])
 	_state.text = _long_state(picked)
@@ -309,7 +322,7 @@ func _long_state(id: String) -> String:
 		var where: String = "It waits in the shed." if _in_shed(id) else "It stands on the farm. Build mode moves it or takes it in."
 		return (Showpieces.bought_text(GameState, id) + " " + where).strip_edges()
 	var short: int = Showpieces.price(id) - GameState.credits
-	return "%s CR to go." % SP811.integer(short) if short > 0 else "There is only one. It earns nothing, and it is yours for good."
+	return "%s CR to go." % SP811.integer(short) if short > 0 else "There is only one. It does not earn anything, but you keep it for good."
 
 
 func _on_act() -> void:
