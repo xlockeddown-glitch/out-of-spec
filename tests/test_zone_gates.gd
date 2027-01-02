@@ -359,7 +359,7 @@ func test_the_live_rock_receives_each_pool_only_in_the_four_hubs() -> String:
 				if pools.slice(0, count) != gate._pools or tint != gate._pool_color or tint.a <= 0.0:
 					problem = "The rock lost the positions or tint at %s." % key
 				var stain: float = rock.get_shader_parameter("gate_stain")
-				if not is_equal_approx(stain, gate._stain) or (stain > 0.0) != (key == "polar_caps"):
+				if not is_equal_approx(stain, gate._stain) or (stain > 0.0) != key.begins_with("polar_caps"):
 					problem = "Only the white snow should be tinted, not %s (%.2f)." % [key, stain]
 		GameClock.elapsed_days = elapsed
 		return problem)
