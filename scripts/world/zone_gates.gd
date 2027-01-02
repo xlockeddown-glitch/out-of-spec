@@ -13,6 +13,7 @@ var _glass: Array[Vector3] = []
 var _light: Dictionary
 var _day := -1
 var _lit := false
+var _poll_s := 0.0
 
 
 func _init(zone: String, world_seed: int) -> void:
@@ -77,24 +78,31 @@ func _init(zone: String, world_seed: int) -> void:
 		drawing.material_override = _skin
 		add_child(drawing)
 	if track.has("light"):
-		_light = track.light
-		if _light.has("tint"):
-			_skin.set_shader_parameter("glow_tint", Vector3(_light.tint[0], _light.tint[1], _light.tint[2]))
-		var lamps: Array = groups.get(&"lamp", [])
-		for i: int in mini(lamps.size(), int(_light.count)):
-			var lamp := OmniLight3D.new()
-			lamp.name = "GateLamp%d" % i
-			_glass.append(lamps[i] * (Vector3.UP * float(table.lamp_height_m)))
-			_lamps.append(lamp)
-			add_child(lamp)
-		_refresh_lights()
+		_add_lights(groups.get(&"lamp", []), table.lamp_height_m, track.light)
+
+
+func _add_lights(poses: Array, height: float, settings: Dictionary) -> void:
+	_light = settings
+	if _light.has("tint"):
+		_skin.set_shader_parameter("glow_tint", Vector3(_light.tint[0], _light.tint[1], _light.tint[2]))
+	for i: int in mini(poses.size(), int(_light.count)):
+		var lamp := OmniLight3D.new()
+		lamp.name = "GateLamp%d" % i
+		_glass.append(poses[i] * (Vector3.UP * height))
+		_lamps.append(lamp)
+		add_child(lamp)
+	_refresh_lights()
 
 
 func _ready() -> void:
 	set_process(not _lamps.is_empty())
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_poll_s -= delta
+	if _poll_s > 0.0 and _day == GameClock.get_day_index():
+		return
+	_poll_s = RoadLamps.POLL_S
 	_refresh_lights()
 
 
@@ -132,7 +140,8 @@ static func _on_rock(grid: PackedStringArray, at: Vector3, radius: float) -> boo
 	for y: int in range(cell.y - reach, cell.y + reach + 1):
 		for x: int in range(cell.x - reach, cell.x + reach + 1):
 			var near_cell := Vector2i(x, y)
-			if not ZoneTrails.is_floor(grid, near_cell):
+			# Water in the aquifer is neither drivable nor a rock shoulder.
+			if ZoneScatter._tile(grid, near_cell) == "#":
 				continue
 			var offset := TunnelRock.at_in(grid, near_cell) - at
 			var gap := (Vector2(offset.x, offset.z).abs() - Vector2.ONE * TunnelRock.CELL_M * 0.5).max(Vector2.ZERO)
@@ -154,6 +163,12 @@ static func _model(kind: StringName, post: StringName, track: Dictionary, board:
 		trim.basis = Basis.from_scale(Vector3.ONE * StreetKit.SIGN_SCALE)
 	else:
 		bag.put(StreetKit.model(post if kind == &"post" else kind), Transform3D.IDENTITY)
+	if kind == &"lamp" and track.has("light"):
+		# Recolor the glass in this copy only. The farm shares the cached model.
+		var glass := Color(track.light.color)
+		for i: int in bag.colors.size():
+			if bag.colors[i].a == 1.0:
+				bag.colors[i] = glass
 	if String(kind) in track.caps:
 		bag.put(StreetKit.model(track.foot, String(kind)), trim)
 	return bag
