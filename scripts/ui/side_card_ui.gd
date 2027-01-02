@@ -390,6 +390,8 @@ func _process(delta: float) -> void:
 func _new_day() -> void:
 	if _day != GameClock.get_day_index():
 		_day = GameClock.get_day_index()
+		if _station and _notice == "":  # What was said about yesterday's tapes or reading is over.
+			_shell.note.text = ""
 		_refresh()
 
 ## The cream sheet with the card's own sticker, `width` of it, beside the title.
@@ -617,7 +619,8 @@ func _refresh() -> void:
 				_stops.back().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for caption: String in extra:
 		_button(_actions, caption, _press_extra.bind(extra[caption]))
-		PaperTheme.tint(_stops.back() as Button, PaperTheme.LILAC)
+		# Beside a station's picture each key has the color of its own card there.
+		PaperTheme.tint(_stops.back() as Button, KEY_FACES[extra.keys().find(caption) % KEY_FACES.size()] if _station else PaperTheme.LILAC)
 	if _wide:
 		for stop: Control in _stops:
 			stop.custom_minimum_size = stop.custom_minimum_size.max(Vector2(62, 62))

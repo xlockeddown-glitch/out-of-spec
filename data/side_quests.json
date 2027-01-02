@@ -61,9 +61,9 @@
     "every_days": 3
   },
   "tunnel_benches": {
-    "marits_bait_siphon": {"stop_m": [-16.5, -4.5], "reach_m": 1.15, "bait_l": 12, "spare_l": 4, "target_l": 8, "l_per_cm": 0.4, "heads_cm": [-10, 10, 20], "heights_cm": [-10, 0, 10]},
-    "ravis_lift_crack": {"stop_m": [-14.15, 12.8], "reach_m": 0.72, "first_tenths": 43, "warm_tenths": 45, "cool_tenths": 43, "morning_end_hour": 12, "evening_hour": 18, "daily_tenths": [43, 44, 43, 45, 44]},
-    "delphines_tape_trial": {"stop_m": [-19.5, 14.0], "reach_m": 1.15, "rounds": 9, "boot_rounds": 3, "boot_min": 3, "sources": ["boot_ice0", "boot_ice1", "boot_ice2"], "boot": "quest_crank", "waveforms": [[0.24, 0.77, 1.0, 0.86, 0.76, 0.64, 0.46, 0.43, 0.55, 0.42, 0.29, 0.18, 0.27, 0.21, 0.23, 0.16, 0.13, 0.11, 0.14, 0.06, 0.06, 0.03, 0.02, 0.0], [0.28, 1.0, 0.97, 0.71, 0.7, 0.64, 0.46, 0.44, 0.43, 0.41, 0.25, 0.26, 0.21, 0.18, 0.19, 0.15, 0.14, 0.1, 0.1, 0.07, 0.06, 0.05, 0.02, 0.0], [0.13, 0.61, 1.0, 0.86, 0.99, 0.73, 0.61, 0.43, 0.38, 0.42, 0.42, 0.34, 0.23, 0.26, 0.25, 0.19, 0.16, 0.16, 0.1, 0.08, 0.08, 0.04, 0.02, 0.0], [0.09, 0.08, 0.04, 0.02, 0.0, 0.74, 0.26, 0.05, 0.01, 1.0, 0.22, 0.03, 0.59, 0.61, 0.09, 0.49, 0.58, 0.3, 0.17, 0.11, 0.15, 0.11, 0.03, 0.02]]}
+    "marits_bait_siphon": {"stop_m": [-14.8, -5.0], "reach_m": 2.2, "bait_l": 12, "spare_l": 4, "target_l": 8, "l_per_cm": 0.4, "heads_cm": [-10, 10, 20], "heights_cm": [-10, 0, 10]},
+    "ravis_lift_crack": {"stop_m": [-6.0, 13.1], "reach_m": 1.6, "first_tenths": 43, "warm_tenths": 45, "cool_tenths": 43, "morning_end_hour": 12, "evening_hour": 18, "daily_tenths": [43, 44, 43, 45, 44]},
+    "delphines_tape_trial": {"stop_m": [-19.5, 14.0], "reach_m": 2.2, "rounds": 9, "boot_rounds": 3, "boot_min": 3, "sources": ["boot_ice0", "boot_ice1", "boot_ice2"], "boot": "quest_crank", "waveforms": [[0.24, 0.77, 1.0, 0.86, 0.76, 0.64, 0.46, 0.43, 0.55, 0.42, 0.29, 0.18, 0.27, 0.21, 0.23, 0.16, 0.13, 0.11, 0.14, 0.06, 0.06, 0.03, 0.02, 0.0], [0.28, 1.0, 0.97, 0.71, 0.7, 0.64, 0.46, 0.44, 0.43, 0.41, 0.25, 0.26, 0.21, 0.18, 0.19, 0.15, 0.14, 0.1, 0.1, 0.07, 0.06, 0.05, 0.02, 0.0], [0.13, 0.61, 1.0, 0.86, 0.99, 0.73, 0.61, 0.43, 0.38, 0.42, 0.42, 0.34, 0.23, 0.26, 0.25, 0.19, 0.16, 0.16, 0.1, 0.08, 0.08, 0.04, 0.02, 0.0], [0.09, 0.08, 0.04, 0.02, 0.0, 0.74, 0.26, 0.05, 0.01, 1.0, 0.22, 0.03, 0.59, 0.61, 0.09, 0.49, 0.58, 0.3, 0.17, 0.11, 0.15, 0.11, 0.03, 0.02]]}
   },
   "quests": {
     "west_lot": {"title": "West of the Plot", "return": "Take the parcel to the west mailbox."},
@@ -1108,7 +1108,7 @@
       "start": "Help read the crack",
       "talk": "Talk to Ravi",
       "play_again": "Read the crack gauge",
-      "slide": "With the lamps off, slide the small scale until its zero reaches the far side of the crack.",
+      "slide": "Ravi kept the lamps off today, so the rock is cool. Slide the small scale until its zero reaches the far side of the crack.",
       "move_scale": "Slide the small scale",
       "align": "The small scale starts just past {whole} mm. Find the small tick that meets a big tick.",
       "left": "Mark the previous tick",
@@ -1145,7 +1145,8 @@
       "chance": "Each guess has a one-in-three chance. Delphine got {expected} right out of {rounds}, about what guessing gives.",
       "yours": "You got {score} right.",
       "theirs": "Your partner got {score} right.",
-      "compare": "If a partner is here, give them time to finish before you compare.",
+      "shared": "The shared sheet has {score} right.",
+      "compare": "Your partner has rounds left. You can wait for them or compare now.",
       "conclude": "Compare the scores",
       "question": "What can you say about the microphones after this test?",
       "unclear": "We found no clear difference",

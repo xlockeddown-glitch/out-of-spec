@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Q := BaitSiphonQuest
+const Q := preload("res://scripts/quest/bait_siphon_quest.gd")
 const Net := preload("res://tests/test_burrow_coop.gd")
 const HOST := GameState.HOST_PLAYER_ID
 const STEP := &"side_step"
@@ -23,7 +23,8 @@ static func offer(farm: Node, zone: String, level: int) -> void:
 static func reloaded(farm: Node, id: String) -> bool:
 	var saved := JSON.parse_string(JSON.stringify(farm.side_state)) as Dictionary
 	var clean := SideCase.filled(saved)
-	if clean[id] != farm.side_state[id]:
+	# A loaded row has to pass the same check every later press goes through.
+	if clean[id] != farm.side_state[id] or SideCase.problem(clean, null) != "":
 		return false
 	saved.erase(id)
 	return SideCase.filled(saved)[id] == SideCase.EMPTY
@@ -104,9 +105,13 @@ func test_the_hub_stops_keep_clear_of_rover_routes_and_other_keys() -> String:
 				for i: int in range(1, route.size()):
 					if at.distance_to(Geometry3D.get_closest_point_to_segment(at, route[i - 1], route[i])) < reach + TunnelRock.ROVER_HALF_M.x:
 						return id + " is in a rover lane."
-			for i: int in 16:
-				if not TunnelRock.holds_in(grid, at + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16.0) * reach):
-					return id + " reaches into a wall or water."
+			# A bench may lean on a wall, but there has to be room to walk up to it.
+			if not TunnelRock.holds_in(grid, at):
+				return id + " can't be reached on foot."
+			var open := range(16).filter(func(i: int) -> bool:
+				return TunnelRock.holds_in(grid, at + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 16.0) * reach))
+			if open.size() < 9:
+				return id + " has walls or water on most sides."
 	return ""
 
 func test_each_painted_station_opens_and_leaves_tow_available() -> String:

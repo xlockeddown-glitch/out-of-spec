@@ -39,7 +39,7 @@ func stages() -> Array[String]:
 
 func mended(row: Dictionary) -> void:
 	if row.stage == "align":
-		row.value = clampi(int(row.value), 0, 9)
+		row.value = float(clampi(int(row.value), 0, 9))
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
@@ -72,7 +72,7 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	var arg := int(value)
 	if row.stage == "align":
 		if arg < RECORD:
-			return {"right": true, "stage": row.stage, "value": posmod(int(row.value) + (1 if arg == MOVE else -1), 10),
+			return {"right": true, "stage": row.stage, "value": float(posmod(int(row.value) + (1 if arg == MOVE else -1), 10)),
 				"found": 0, "line": ""}
 		if arg - RECORD == int(d.first_tenths) % 10:
 			return {"right": true, "stage": "morning", "found": 0, "wait_until": float(GameClock.get_day_index()),
@@ -121,6 +121,8 @@ static func card(row: Dictionary) -> Dictionary:
 		"kept":
 			reading = daily_reading(GameClock.get_day_index())
 			page.lines = [line("daily", values)]
-	page.station = {"reading": reading, "mark": int(row.value) if stage == "align" else -1,
-		"slid": stage not in ["", "slide"]}
+	# Once the gauge has been read, the picture keeps the pair of marks that gave the number.
+	var slid := stage not in ["", "slide"]
+	page.station = {"reading": reading, "slid": slid,
+		"mark": int(row.value) if stage == "align" else reading % 10 if slid else -1}
 	return page

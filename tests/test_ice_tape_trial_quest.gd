@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Q := IceTapeTrialQuest
+const Q := preload("res://scripts/quest/ice_tape_trial_quest.gd")
 const Bench := preload("res://tests/test_bait_siphon_quest.gd")
 var net := Bench.Net.new()
 

@@ -32,7 +32,7 @@ func stages() -> Array[String]:
 	return STAGES
 
 func mended(row: Dictionary) -> void:
-	row.value = clampi(int(row.value), 0, tune().heights_cm.size() - 1)
+	row.value = float(clampi(int(row.value), 0, tune().heights_cm.size() - 1))
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
@@ -65,26 +65,26 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	var d := tune()
 	if row.stage == "flow":
 		var found: int = int(row.found) | (1 << position)
-		var ready := found == (1 << d.heads_cm.size()) - 1
+		var ready: bool = found == (1 << d.heads_cm.size()) - 1
 		var report: String = ["fast", "slow", "level"][position]
-		return {"right": true, "stage": "set" if ready else "flow", "value": 0 if ready else position,
+		return {"right": true, "stage": "set" if ready else "flow", "value": 0.0 if ready else float(position),
 			"found": found, "line": line(report, facts(d.heads_cm[position]))}
 	var offset: float = d.heights_cm[position]
 	var result := facts(offset)
 	var right := is_equal_approx(liters_left(offset), float(tune().target_l))
 	if not trial and not right:
-		return {"right": false, "value": position, "hint_bit": HINT, "line": line("tried", result), "hint": line("adjust")}
-	return {"right": true, "stage": row.stage if trial else "kept", "value": position, "found": (int(row.found) | TRIED) & ~HINT,
+		return {"right": false, "value": float(position), "hint_bit": HINT, "line": line("tried", result), "hint": line("adjust")}
+	return {"right": true, "stage": row.stage if trial else "kept", "value": float(position), "found": (int(row.found) | TRIED) & ~HINT,
 		"line": line("tried" if trial else "thanks", result)}
 
 static func card(row: Dictionary) -> Dictionary:
 	var stage: String = row.stage
 	var d := tune()
-	var settling := stage == "kept" or (stage == "set" and (int(row.found) & TRIED) != 0)
+	var settling: bool = stage == "kept" or (stage == "set" and (int(row.found) & TRIED) != 0)
 	var offset: float = d.heights_cm[int(row.value)] if stage in ["set", "kept"] else d.heads_cm[int(row.value)]
 	var values := facts(offset)
 	var page := {"title": line("title"), "lines": [], "choices": {}, "in_person": true, "cost": stage == "set"}
-	page.station = {"offset": offset, "wet": stage in ["thumb", "lower", "release", "flow", "set", "kept"],
+	page.station = {"offset": offset, "settled": settling, "wet": stage in ["thumb", "lower", "release", "flow", "set", "kept"],
 		"speed": sqrt(maxf(0.0, initial_head(offset))) if stage == "flow" else 0.0,
 		"bait": liters_left(offset) if settling else float(d.bait_l),
 		"spare": d.bait_l + d.spare_l - liters_left(offset) if settling else float(d.spare_l)}

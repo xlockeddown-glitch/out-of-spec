@@ -46,7 +46,7 @@ func stages() -> Array[String]:
 	return STAGES
 
 func mended(row: Dictionary) -> void:
-	row.value = clampi(int(row.value), 0, SHEET * SHEET - 1)
+	row.value = float(clampi(int(row.value), 0, SHEET * SHEET - 1))
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
@@ -68,7 +68,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return line("wrong") if int(row.found) & (1 << (int(arg) - CONCLUSION)) else ""
 	if stage not in ["listen", "boots"]:
 		return no
-	var boots := stage == "boots"
+	var boots: bool = stage == "boots"
 	var round_index := attempts(row, slot)
 	var first := answer_for(slot, round_index, 0, boots)
 	if arg in [float(first), float(first + 1), float(first + 2)] \
@@ -79,7 +79,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 func step(_farm: Node, row: Dictionary, _task: String) -> Dictionary:
 	if row.stage == "listen":
 		row.stage = "compare"
-		return {"row": row, "by": row.by, "line": line("compare")}
+		return {"row": row, "by": row.by, "line": ""}
 	row.stage = "listen"
 	row.wait_until = float(GameClock.get_day_index())
 	return {"row": row, "line": line("listen")}
@@ -91,21 +91,21 @@ func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	var arg := int(value)
 	if arg >= CONCLUSION:
 		if arg == CONCLUSION:
-			return {"right": true, "stage": "boots", "value": 0, "by": row.by, "found": 0, "line": line("boots")}
+			return {"right": true, "stage": "boots", "value": 0.0, "by": row.by, "found": 0, "line": line("boots")}
 		return {"right": false, "value": row.value, "by": row.by, "hint_bit": 1 << (arg - CONCLUSION),
 			"line": "", "hint": line("wrong")}
-	var boots := row.stage == "boots"
+	var boots: bool = row.stage == "boots"
 	var slot := int(arg - (BOOTS if boots else 0) >= SHEET)
 	var round_index := attempts(row, slot)
 	var deck := tapes(farm, int(row.wait_until), round_index, boots)
 	var right := arg - answer_for(slot, round_index, 0, boots) == int(deck.odd)
 	var score := sheet(row, slot) % 10 + int(right)
 	var total := int(row.value) + (10 + int(right)) * (SHEET if slot == 1 else 1)
-	var done := boots and round_index + 1 == int(tune().boot_rounds)
+	var done: bool = boots and round_index + 1 == int(tune().boot_rounds)
 	if done and score < int(tune().boot_min):
 		total -= (sheet(row, slot) + 10 + int(right)) * (SHEET if slot == 1 else 1)
-		return {"right": true, "stage": row.stage, "value": total, "by": row.by, "line": line("boot_retry")}
-	return {"right": true, "stage": "kept" if done else row.stage, "value": total, "by": row.by,
+		return {"right": true, "stage": row.stage, "value": float(total), "by": row.by, "line": line("boot_retry")}
+	return {"right": true, "stage": "kept" if done else row.stage, "value": float(total), "by": row.by,
 		"line": line("thanks", boot_score(score)) if done else ""}
 
 static func boot_score(score: int) -> Dictionary:
@@ -122,15 +122,19 @@ static func card(row: Dictionary) -> Dictionary:
 		return page
 	var slot := slot_for(row, GameState.local_player_id)
 	var round_index := attempts(row, slot)
-	var boots := stage == "boots"
+	var boots: bool = stage == "boots"
 	if stage == "compare" or stage == "listen" and round_index == int(d.rounds):
 		page.lines = [line("chance", {"expected": SP811.integer(d.rounds / float(TAPE_COUNT)), "rounds": SP811.integer(d.rounds)})]
 		for player_slot: int in 2:
 			if attempts(row, player_slot) == int(d.rounds):
 				var key := "yours" if player_slot == slot else "theirs"
+				# There are two sheets. With three or four players, everyone but the one who started shares the second.
+				if player_slot == 1 and GameState.players_present().size() > 2:
+					key = "shared"
 				page.lines.append(line(key, {"score": SP811.integer(sheet(row, player_slot) % 10)}))
 		if stage == "listen":
-			page.lines.append(line("compare"))
+			if GameState.players_present().size() > 1 and attempts(row, 1 - slot) < int(d.rounds):
+				page.lines.append(line("compare"))
 			page.action = &"side_step"
 			page.choices["open"] = line("conclude")
 		else:

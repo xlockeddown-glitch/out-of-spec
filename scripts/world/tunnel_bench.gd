@@ -9,10 +9,23 @@ const JOBS := {
 	"ice_caves": "delphines_tape_trial",
 }
 const NAMES := {"marits_bait_siphon": "marit", "ravis_lift_crack": "ravi", "delphines_tape_trial": "delphine"}
-const INK := Color(0.16, 0.23, 0.28)
-const TEAL := Color(0.24, 0.59, 0.62)
-const CREAM := Color(0.94, 0.80, 0.54)
-const PLUM := Color(0.49, 0.33, 0.50)
+## Where the person and the props stand, seen from the camera: across, up and nearer.
+const PERSON_AT := Vector3(-0.95, 0, -0.35)
+const PROP_AT := Vector3(0.62, 0, -0.75)
+const INK := Color("#33324a")
+const WATER := Color("#36c5c9")
+const GLASS := Color("#d5f3ee")
+const MINT := Color("#8fdc9a")
+const CREAM := Color("#fff0c9")
+const HONEY := Color("#ffc145")
+const CORAL := Color("#ff765f")
+const SHRIMP := Color("#ff9a4f")
+const PLUM := Color("#8a5aa8")
+const LILAC := Color("#c9a4ef")
+const WOOD := Color("#96553a")
+const WOOD_LIGHT := Color("#d08a55")
+const ROCK := Color("#b06f52")
+const ROCK_LIGHT := Color("#d3926b")
 
 var quest: String
 var _person: NpcFigure
@@ -41,40 +54,25 @@ static func add_to(parent: Node3D, id: String) -> TunnelBench:
 	return bench
 
 func _ready() -> void:
+	# The person and the props stand side by side on the screen, behind the spot where the player stops.
+	var stand := Node3D.new()
+	stand.rotation.y = PI / 4.0
+	add_child(stand)
 	_person = NpcFigure.make(NAMES[quest])
-	_person.position.z = 0.65 if quest == "ravis_lift_crack" else -0.67
+	_person.position = PERSON_AT.rotated(Vector3.UP, stand.rotation.y)
 	add_child(_person)
 	_person.rotation.y = ChancePerson.REST
-	var prop := Node3D.new()
-	prop.position = Vector3(-0.50, 0.0, 0.38)
-	add_child(prop)
 	match quest:
 		"marits_bait_siphon":
-			for x: float in [-0.30, 0.30]:
-				var height := 0.64 if x < 0.0 else 0.42
-				_piece(prop, TunnelLook.cylinder(0.24, height), Vector3(0, height / 2.0, x), TEAL)
-				_piece(prop, TunnelLook.cylinder(0.26, 0.10), Vector3(0, height, x), CREAM)
-			var hose: Array[Vector3] = [Vector3(0, 0.62, -0.30), Vector3(0, 0.82, -0.30),
-				Vector3(0, 0.87, -0.19), Vector3(0, 0.70, 0.16), Vector3(0, 0.52, 0.30), Vector3(0, 0.41, 0.30)]
-			for i: int in hose.size() - 1:
-				var a: Vector3 = hose[i]
-				var b: Vector3 = hose[i + 1]
-				var pipe := _piece(prop, TunnelLook.cylinder(0.04, a.distance_to(b)), (a + b) * 0.5, INK)
-				pipe.basis = Basis(Quaternion(Vector3.UP, (b - a).normalized()))
+			RoundKit.node(stand, "Tanks", "bench_tanks", _tanks, PROP_AT)
 		"ravis_lift_crack":
-			_piece(prop, TunnelLook.box(Vector3(0.16, 0.32, 0.92)), Vector3(-0.28, 1.15, 0), CREAM)
-			_piece(prop, TunnelLook.box(Vector3(0.18, 0.16, 0.53)), Vector3(-0.25, 1.05, 0.12), PLUM)
-			_reading = TunnelLook.label("", Vector3(-0.18, 1.48, 0.0), CREAM)
-			prop.add_child(_reading)
+			RoundKit.node(stand, "CrackGauge", "bench_crack", _cracked_rock, PROP_AT)
+			_reading = TunnelLook.label("", PROP_AT + Vector3(0.0, 1.95, 0.0), HONEY)
+			stand.add_child(_reading)
 			GameClock.day_started.connect(_update_reading.unbind(1))
 			GameClock.guest_time_shown.connect(_update_reading)
-			for i: int in 8:
-				_piece(prop, TunnelLook.box(Vector3(0.02, 0.08, 0.025)), Vector3(-0.19, 1.22, -0.35 + i * 0.1), INK)
 		_:
-			_piece(prop, TunnelLook.cylinder(0.29, 0.68), Vector3(0, 0.34, 0), PLUM)
-			_piece(prop, TunnelLook.box(Vector3(0.48, 0.16, 0.60)), Vector3(0, 0.76, 0), CREAM)
-			for z: float in [-0.17, 0.0, 0.17]:
-				_piece(prop, TunnelLook.cylinder(0.069, 0.04), Vector3(0, 0.86, z), INK)
+			RoundKit.node(stand, "TapePlayer", "bench_tapes", _tape_player, PROP_AT)
 	GameState.quests_changed.connect(_refresh)
 	GameState.side_changed.connect(_refresh)
 	_refresh()
@@ -93,10 +91,71 @@ func _update_reading() -> void:
 			_reading_day = today
 			_reading.text = LiftCrackQuest.mm(LiftCrackQuest.daily_reading(today)) + " mm"
 
-func _piece(parent: Node3D, mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
-	var piece := TunnelLook.part(mesh, at, TunnelLook.flat_mat(color))
-	parent.add_child(piece)
-	return piece
+## A lidded bait tank on a crate, and a lower open tank that the hose runs down into.
+static func _tanks(k: RoundKit) -> void:
+	k.box(Vector3(0.94, 0.42, 0.84), WOOD, Vector3(-0.34, 0.21, 0), Vector3.ZERO, 0.08)
+	for y: float in [0.12, 0.3]:
+		k.box(Vector3(0.98, 0.09, 0.88), WOOD_LIGHT, Vector3(-0.34, y, 0), Vector3.ZERO, 0.09)
+	k.can(0.38, 0.41, 0.52, WATER, Vector3(-0.34, 0.42, 0), Vector3.ZERO, 20, 0.05)
+	k.can(0.41, 0.42, 0.2, GLASS, Vector3(-0.34, 0.93, 0), Vector3.ZERO, 20, 0.02)
+	k.can(0.47, 0.43, 0.13, CORAL, Vector3(-0.34, 1.11, 0), Vector3.ZERO, 20, 0.05)
+	k.ball(Vector3(0.17, 0.12, 0.17), HONEY, Vector3(-0.53, 1.27, 0.12))
+	# A shrimp looks out through the glass.
+	k.frame = RoundKit.pose(Vector3(-0.3, 0.68, 0.41))
+	k.tube(RoundKit.curve([Vector3(-0.17, -0.07, -0.02), Vector3(-0.1, 0.08, 0.0), Vector3(0.07, 0.09, 0.0), Vector3(0.14, -0.05, -0.03)]), 0.07, SHRIMP, 8, 0.55)
+	k.ball(Vector3(0.17, 0.16, 0.13), SHRIMP, Vector3(-0.16, -0.05, 0.0))
+	for x: float in [-0.2, -0.11]:
+		k.ball(Vector3.ONE * 0.055, INK, Vector3(x, -0.02, 0.06))
+	k.frame = Transform3D.IDENTITY
+	k.can(0.33, 0.37, 0.5, HONEY, Vector3(0.58, 0, 0.1), Vector3.ZERO, 20, 0.05)
+	k.ring(0.36, 0.05, CREAM, Vector3(0.58, 0.5, 0.1), Vector3.ZERO, 22)
+	k.can(0.33, 0.33, 0.03, WATER, Vector3(0.58, 0.48, 0.1), Vector3.ZERO, 20, 0.01)
+	for spot: Vector3 in [Vector3(0.48, 0.53, 0.2), Vector3(0.7, 0.53, 0.25), Vector3(0.75, 0.53, 0.02)]:
+		k.ball(Vector3(0.09, 0.03, 0.09), CREAM, spot)
+	k.ring(0.1, 0.035, INK, Vector3(-0.24, 1.25, 0), Vector3.ZERO, 12)
+	k.tube(RoundKit.curve([Vector3(-0.24, 1.15, 0), Vector3(-0.23, 1.46, 0), Vector3(-0.02, 1.66, 0.02),
+		Vector3(0.3, 1.5, 0.05), Vector3(0.53, 1.0, 0.08), Vector3(0.58, 0.48, 0.1)]), 0.062, MINT, 10)
+
+## Two halves of one rock with a dark gap, and a brass sliding gauge across it.
+static func _cracked_rock(k: RoundKit) -> void:
+	k.ball(Vector3(1.0, 1.7, 0.86), INK, Vector3(0, 0.68, -0.12))
+	k.ball(Vector3(1.02, 1.74, 1.0), ROCK, Vector3(-0.55, 0.7, -0.1), Vector3(0, 0, -5), 14)
+	k.ball(Vector3(0.96, 1.5, 0.98), ROCK, Vector3(0.52, 0.6, -0.1), Vector3(0, 0, 7), 14)
+	k.ball(Vector3(0.7, 0.5, 0.6), ROCK_LIGHT, Vector3(-0.78, 0.18, 0.26))
+	k.ball(Vector3(0.56, 0.38, 0.5), ROCK_LIGHT, Vector3(0.82, 0.13, 0.28))
+	k.ball(Vector3(0.52, 0.18, 0.4), ROCK_LIGHT, Vector3(-0.58, 1.5, 0.0), Vector3(0, 0, 8))
+	k.ball(Vector3(0.44, 0.16, 0.36), ROCK_LIGHT, Vector3(0.48, 1.28, 0.02), Vector3(0, 0, -6))
+	k.box(Vector3(1.36, 0.27, 0.1), HONEY, Vector3(0.05, 1.02, 0.46), Vector3.ZERO, 0.045)
+	k.box(Vector3(0.72, 0.2, 0.1), LILAC, Vector3(0.36, 0.81, 0.48), Vector3.ZERO, 0.045)
+	k.box(Vector3(0.14, 0.62, 0.12), HONEY, Vector3(-0.56, 0.8, 0.46), Vector3.ZERO, 0.05)
+	k.box(Vector3(0.14, 0.5, 0.12), LILAC, Vector3(0.1, 0.64, 0.48), Vector3.ZERO, 0.05)
+	for i: int in 9:
+		k.box(Vector3(0.028, 0.13 if i % 2 == 0 else 0.08, 0.02), INK, Vector3(-0.4 + i * 0.125, 0.96, 0.52), Vector3.ZERO, 0.008)
+	for i: int in 5:
+		k.box(Vector3(0.026, 0.09, 0.02), INK, Vector3(0.16 + i * 0.112, 0.85, 0.54), Vector3.ZERO, 0.008)
+	k.ball(Vector3(0.17, 0.17, 0.14), CORAL, Vector3(0.56, 0.76, 0.56))
+
+## A tape player with two reels. The worn microphone is on the left and the new one on the right.
+static func _tape_player(k: RoundKit) -> void:
+	k.box(Vector3(1.66, 0.12, 0.74), WOOD_LIGHT, Vector3(0, 0.6, 0), Vector3.ZERO, 0.1)
+	for x: float in [-0.64, 0.64]:
+		k.can(0.11, 0.08, 0.56, WOOD, Vector3(x, 0, 0), Vector3.ZERO, 12)
+	k.box(Vector3(1.0, 0.78, 0.32), PLUM, Vector3(0, 1.05, -0.08), Vector3.ZERO, 0.1, 0.07)
+	k.box(Vector3(0.88, 0.64, 0.06), CREAM, Vector3(0, 1.06, 0.08), Vector3.ZERO, 0.03)
+	k.tube(RoundKit.curve([Vector3(-0.3, 1.42, -0.08), Vector3(-0.24, 1.6, -0.08), Vector3(0.24, 1.6, -0.08), Vector3(0.3, 1.42, -0.08)]), 0.042, CORAL, 8)
+	for x: float in [-0.21, 0.21]:
+		k.can(0.18, 0.18, 0.05, INK, Vector3(x, 1.16, 0.1), Vector3(90, 0, 0), 20, 0.015)
+		k.can(0.1, 0.1, 0.05, WATER, Vector3(x, 1.16, 0.13), Vector3(90, 0, 0), 16, 0.015)
+		k.ball(Vector3(0.07, 0.07, 0.05), CREAM, Vector3(x, 1.16, 0.18))
+	for i: int in 3:
+		k.box(Vector3(0.2, 0.12, 0.1), [CORAL, HONEY, MINT][i], Vector3(-0.25 + i * 0.25, 0.84, 0.13), Vector3.ZERO, 0.045)
+	for side: int in [-1, 1]:
+		var x := side * 0.68
+		k.can(0.14, 0.11, 0.06, INK, Vector3(x, 0.66, 0.08), Vector3.ZERO, 14)
+		k.rod(Vector3(x, 0.7, 0.08), Vector3(x, 1.04, 0.08), 0.032, INK)
+		k.can(0.075, 0.1, 0.2, ROCK if side < 0 else LILAC, Vector3(x, 1.0, 0.08), Vector3(12, 0, 0), 14)
+		k.ball(Vector3(0.26, 0.27, 0.26), HONEY if side < 0 else GLASS, Vector3(x, 1.28, 0.13), Vector3.ZERO, 14)
+		k.ring(0.12, 0.022, INK, Vector3(x, 1.24, 0.13), Vector3(12, 0, 0), 14)
 
 func nearby() -> Dictionary:
 	return {"kind": KIND, "id": quest} if visible and in_reach(GameState, GameState.local_player_id, quest) else {}
