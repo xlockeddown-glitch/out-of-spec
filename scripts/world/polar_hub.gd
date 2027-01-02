@@ -8,6 +8,7 @@ extends "res://scripts/basalt_tunnels.gd"
 ## and the shared clock: fog on, far finds hidden. A look [PLACEHOLDER]: no art yet.
 
 const Rope := preload("res://scripts/world/flag_rope.gd")
+const ZoneGates := preload("res://scripts/world/zone_gates.gd")
 const SIGN: String = "sign"
 ## The hatch down into the buried drill hut, on foot (PolarCrawl).
 const CRAWL: String = "crawl_hatch"
@@ -79,6 +80,7 @@ func _build_hub_decor() -> void:
 	var hatch: Vector3 = PolarDepth.hatch_position()
 	PolarLook.add_snow_drift(_decor, hatch + DRIFT_OFFSET, 1.1)
 	FarHallArt.add_snow_foot(_decor)
+	_decor.add_child(ZoneGates.new(PolarDepth.ZONE, GameState.world_seed))
 
 
 ## The depths' dressing: a spire in each hall and a drift by the trunk (visual only).
