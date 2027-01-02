@@ -62,8 +62,7 @@ static func place(farm: Node, id: String, day: int) -> Vector2:
 		if boxes.any(func(box: Rect2) -> bool: return box.grow(clear_m).intersects(foot)):
 			continue
 		if Stand.person_fits(farm.world_seed, day, candidate, radius) and Terrain.water_depth_m(candidate, true) == 0.0:
-			if id == TownWaterPlay.PARCEL or not Fishing.by_river(candidate) and not Fishing.by_pucker(candidate):
-				return candidate
+			return candidate
 	return Vector2.INF
 
 
@@ -93,10 +92,9 @@ static func _covered(farm: Node, cell: Vector2i, ground: Dictionary, ore: Dictio
 
 static func foot(farm: Node, who: String) -> Vector2:
 	var walkers: Node = farm._walkers()
-	if farm.place_of(who) != ZonePresence.FARM or walkers.is_in_area(who) or walkers.is_riding(who) \
-			or who in walkers.rolling or who in walkers.driving or who in CoopBeds.in_bed:
+	if who in walkers.rolling or who in walkers.driving or who in CoopBeds.in_bed:
 		return Vector2.INF
-	return ClaimCase.foot_of(farm, who)
+	return TryoutCorner.standing(farm, who)
 
 
 static func near(at: Vector2, spot: Vector2, slack: float = 0.0) -> bool:

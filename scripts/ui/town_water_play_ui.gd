@@ -296,10 +296,10 @@ func _place_piece(at: Vector2i) -> void:
 
 
 func _refresh_board() -> void:
-	var size := Play.parcel_size()
+	var dimensions := Play.parcel_size()
 	var packed := _order.size() == _placements.size()
 	for i: int in _cells.size():
-		var at := Vector2i(i % size.x, floori(float(i) / size.x))
+		var at := Vector2i(i % dimensions.x, floori(float(i) / dimensions.x))
 		_cells[i].text = str(_tray[at] + 1) if _tray.has(at) else "·"
 		_cells[i].disabled = packed
 	_rotate.disabled = packed

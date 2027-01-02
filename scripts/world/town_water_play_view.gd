@@ -71,14 +71,23 @@ func _update_sites(day: int) -> void:
 	_dirty = false
 	_day = day
 	_night = GameState.forage_night()
+	var dressing := MapFillNear.layout(GameState.world_seed)
 	for id: String in Play.IDS:
 		var at := PastimeSites.place(GameState, id, day)
 		var prop := _props[id]
-		_sites[id] = at
-		prop.visible = at.is_finite()
+		prop.visible = at.is_finite() and _clear_in_view(at, dressing)
+		_sites[id] = at if prop.visible else Vector2.INF
 		if prop.visible:
 			prop.position = Vector3(at.x, RoadSurface.ground_m(at, GameState.dug, {}), at.y)
 			prop.basis = ClaimPatch.lean(at, Play.setting("footprint_m"))
+
+
+## The roll is kept for gameplay. If tidying moved a plant onto the view of a
+## site, hide the prop and its prompt without moving either site.
+static func _clear_in_view(at: Vector2, dressing: Array[Dictionary]) -> bool:
+	var radius := Play.setting("footprint_m")
+	return not dressing.any(func(piece: Dictionary) -> bool:
+		return not piece.patch and at.distance_to(piece.at) < radius + piece.radius)
 
 
 func target() -> Dictionary:
