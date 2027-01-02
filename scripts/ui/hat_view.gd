@@ -123,6 +123,7 @@ func _draw() -> void:
 		return
 	if lit >= 0:
 		_card(column(lit).grow_individual(-3, -3, -3, -3), Color(CREAM, 0.22), 12)
+	var number_px: int = PhoneZoom.drawn(self, 15, _big())
 	for hat: int in Q.count():
 		var at := center(hat, _at[hat])
 		draw_set_transform(at, 0, Vector2.ONE * _big())
@@ -130,11 +131,14 @@ func _draw() -> void:
 			_ball(Q.look(hat, light))
 		else:
 			_hat(Q.look(hat, light))
-		_number(hat)
+		if number_px == 15:
+			_number(hat, at)
 		draw_set_transform(Vector2.ZERO)
 		if hat in pair:
 			draw_arc(at - Vector2(0, 3 * _big()), 31 * _big(), 0, TAU, 40, DARK, 6, true)
 			draw_arc(at - Vector2(0, 3 * _big()), 31 * _big(), 0, TAU, 40, RING, 3.5, true)
+		if number_px > 15:
+			_number_beside(hat, at, number_px)
 
 
 func _dome(wide: float, tall: float) -> PackedVector2Array:
@@ -197,7 +201,22 @@ func _speck(at: Vector2, look: int, i: int) -> void:
 				draw_line(at + Vector2(-4, -4 * side), at + Vector2(4, 4 * side), tint, 2.4, true)
 
 
-func _number(hat: int) -> void:
+func _number(hat: int, at: Vector2) -> void:
 	_card(Rect2(-11, 4, 22, 18), DARK, 8)
 	_card(Rect2(-9.5, 5.5, 19, 15), CREAM, 7)
-	draw_string(get_theme_default_font(), Vector2(-11, 19), SP811.integer(hat + 1), HORIZONTAL_ALIGNMENT_CENTER, 22, 15, DARK)
+	var art := Transform2D(0, Vector2.ONE * _big(), 0, at)
+	PhoneZoom.paint_word(self, get_theme_default_font(), Vector2(-11, 19), SP811.integer(hat + 1),
+		HORIZONTAL_ALIGNMENT_CENTER, 22, 15, DARK, art)
+
+
+## There is room in the top right of the hat's own column, clear of the stitches and the ring.
+func _number_beside(hat: int, at: Vector2, points: int) -> void:
+	var px: int = ceili(points * _big())
+	var font: Font = get_theme_default_font()
+	var words: String = SP811.integer(hat + 1)
+	var box: Rect2 = PhoneZoom.word_box(font, words, px, Vector2(0, at.y - 21 * _big()))
+	box.position.x = column(hat).end.x - box.size.x - 4
+	_card(box.grow(2), DARK, 6)
+	_card(box.grow(1), CREAM, 5)
+	PhoneZoom.paint_word(self, font, box.position + Vector2(0, font.get_ascent(px)), words,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, px, DARK)

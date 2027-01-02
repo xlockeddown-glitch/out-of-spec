@@ -50,12 +50,19 @@ class LossPlot extends Control:
 		var x: Callable = func(loss: float) -> float: return remap(loss, low - pad, high + pad, NAMES_WIDTH, size.x)
 		draw_line(Vector2(x.call(0.0), 0), Vector2(x.call(0.0), size.y), ScopeTheme.CARD_INK_MUTED, 2.0)
 		var font: Font = get_theme_default_font()
-		var font_size: int = get_theme_default_font_size()
-		draw_string(font, Vector2(x.call(0.0) + 6, font_size * 0.8), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScopeTheme.CARD_INK_MUTED)
+		var normal_px: int = get_theme_default_font_size()
+		var font_size: int = PhoneZoom.drawn(self, normal_px)
+		var zero_y: float = normal_px * 0.8
+		if font_size > normal_px:
+			# Between the two rows, clear of the horizontal uncertainty bars.
+			zero_y = ROW + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
+		PhoneZoom.paint_word(self, font, Vector2(x.call(0.0) + 6, zero_y), "0",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScopeTheme.CARD_INK_MUTED)
 		for i: int in results.size():
 			var y: float = ROW * (i + 0.5)
-			draw_string(font, Vector2(0, y + font_size * 0.35), DoorGreaseUI.line("ui_row_before" if i == 0 else "ui_row_after"),
-					HORIZONTAL_ALIGNMENT_LEFT, NAMES_WIDTH, font_size, DoorGreaseUI.INK)
+			var label_y: float = y + (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5 if font_size > normal_px else y + normal_px * 0.35
+			PhoneZoom.paint_word(self, font, Vector2(0, label_y), DoorGreaseUI.line("ui_row_before" if i == 0 else "ui_row_after"),
+				HORIZONTAL_ALIGNMENT_LEFT, NAMES_WIDTH, font_size, DoorGreaseUI.INK)
 			var from: float = x.call(results[i].loss - results[i].u)
 			var to: float = x.call(results[i].loss + results[i].u)
 			draw_line(Vector2(from, y), Vector2(to, y), DoorGreaseUI.INK, 4.0)

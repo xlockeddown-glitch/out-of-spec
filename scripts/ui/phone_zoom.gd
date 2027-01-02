@@ -48,6 +48,8 @@ const DRAWN_AT: StringName = &"phone_drawn_at"
 const LAID: StringName = &"phone_laid"
 
 static var _shown: PhoneZoom  # the one with its keys on the screen
+## Optional observer for the phone readability test. Receives the arguments used to paint the word.
+static var word_probe: Callable
 
 var _on: bool = false  # a page that is gone leaves nothing in _host to ask
 var _whole: bool = false  # see WHOLE
@@ -140,6 +142,19 @@ static func drawn(on: CanvasItem, units: int, zoom: float = 1.0) -> int:
 	var at: float = _drawn_at(on)
 	on.set_meta(DRAWN_AT, at)
 	return maxi(units, ceili(WORDS / (at * zoom))) if at > 0.0 else units
+
+
+## A line of text centered on a point, measured with the font that will paint it.
+static func word_box(font: Font, words: String, px: int, middle: Vector2) -> Rect2:
+	var extent: Vector2 = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+	return Rect2(middle - extent * 0.5, extent)
+
+
+static func paint_word(on: Control, font: Font, at: Vector2, words: String, align: HorizontalAlignment,
+		width: float, px: int, ink: Color, art: Transform2D = Transform2D.IDENTITY) -> void:
+	on.draw_string(font, at, words, align, width, px, ink)
+	if word_probe.is_valid():
+		word_probe.call(on, font, at, words, align, width, px, art)
 
 
 ## Pixels of the screen to one of its units. 0 on a larger window, where nothing changes.
