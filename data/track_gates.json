@@ -12,6 +12,7 @@
     {
       "zone": "polar_caps", "post": "polar_post",
       "verge": [
+        [-4.6, 1, "snowbank", 1.25], [-4.3, -1, "snowbank", 1.0], [-0.4, 1, "snowbank", 0.8],
         [2.2, 1, "snowbank", 1.1], [2.9, -1, "snowbank", 1.05],
         [4.6, 1, "frost_pipe", 1.14], [5.1, -1, "snowbank", 0.91],
         [6.0, -1, "lamp", 1.0], [6.8, 1, "snowbank", 0.96], [7.4, -1, "frost_pipe", 1.0],
@@ -23,6 +24,7 @@
     {
       "zone": "olympus_caves", "post": "olympus_post",
       "verge": [
+        [-4.6, -1, "cinders", 1.5], [-4.3, 1, "cinders", 1.2], [-0.4, -1, "cinders", 0.9],
         [1.8, -1, "firebrick", 1.14], [2.6, 1, "steam_pot", 1.2],
         [3.8, -1, "cinders", 1.36], [4.7, 1, "firebrick", 1.16],
         [6.3, 1, "cinders", 1.24], [7.4, -1, "firebrick", 1.04],

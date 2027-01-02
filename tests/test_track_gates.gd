@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Gates := preload("res://scripts/world/track_gates.gd")
+const GlowGnats := preload("res://scripts/world/glow_gnats.gd")
 const ZONES: Array[StringName] = [&"polar_caps", &"olympus_caves"]
 
 
@@ -24,6 +25,28 @@ func test_gate_clearance_and_access_across_twenty_farms() -> String:
 	return problem
 
 
+## Only a piece with one of the day's finds on its spot may step aside. When each day dealt every
+## piece again, a third of them stood somewhere new each morning.
+func test_most_pieces_stay_put_from_day_to_day() -> String:
+	var gates := Gates.new()
+	var stood := 0
+	var moved := 0
+	for world_seed: int in [7, 99, 1234]:
+		var before: Array = []
+		for day: int in range(1, 9):
+			gates.layout(world_seed, day)
+			var now: Array = gates.pieces.map(func(p: Dictionary) -> Array: return [p.zone, p.kind, p.at])
+			for piece: Array in before:
+				stood += 1
+				if piece not in now:
+					moved += 1
+			before = now
+	gates.free()
+	if stood == 0 or moved * 4 > stood:
+		return "%d of %d pieces moved overnight." % [moved, stood]
+	return ""
+
+
 func _check(gates: Gates, world_seed: int, day: int) -> String:
 	var sites: Array[Vector2] = []
 	var forage := Forage.layout(world_seed, day)
@@ -33,6 +56,8 @@ func _check(gates: Gates, world_seed: int, day: int) -> String:
 		for slot: int in game.COUNT:
 			sites.append(game.place(GameState, slot, day))
 	sites.append_array(SurveyNails.spots(GameState, day))
+	# They come out at dusk, when a player may be standing at the gate.
+	sites.append_array(GlowGnats.spots(GameState, day))
 	var ore := SurfaceScatter._seed_delta(world_seed)
 	var roads: Dictionary[StringName, Array] = {}
 	var blocked := LayoutSweep.fixed_cells(world_seed).duplicate()
