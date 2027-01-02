@@ -247,26 +247,34 @@ func _check_seed(world_seed: int) -> String:
 			if area.has_point(piece.at):
 				local += 1
 		print(area, " pieces ", local)
+	# The roll still lays at least 28 places. FillTidy leaves out those that belong nowhere (slice 1254).
+	var rolled := {}
+	for piece: Dictionary in MapFillNear.dealt_layout(world_seed):
+		if piece.place != &"" and not rolled.has(piece.place):
+			rolled[piece.place] = piece.at
 	var issue := _clashes(pieces, world_seed)
 	if not issue.is_empty():
 		return "Seed %d: %s" % [world_seed, issue]
 	issue = _coverage(pieces, world_seed)
 	if issue.is_empty():
-		issue = _clumps(pieces)
+		issue = _clumps(MapFillNear.dealt_layout(world_seed), true)
+	# Tidying can take the soil that joined two halves of a clump, so the clear ground is asked of the roll only.
 	if issue.is_empty():
-		issue = _spots(places)
+		issue = _clumps(pieces, false)
+	if issue.is_empty():
+		issue = _spots(places, rolled)
 	if not issue.is_empty():
 		return "Seed %d: %s" % [world_seed, issue]
-	if places.size() < 28 or kinds.size() < 8 or kinds.get("cafe", 0) < 3:
+	if rolled.size() < 28 or places.size() < 22 or kinds.size() < 8 or kinds.get("cafe", 0) < 3:
 		return "Too few places or cafes on seed %d" % world_seed
-	if patches < 70 or patches > 130 or large < 8 or pieces.size() < 600 or pieces.size() > 1000:
+	if patches < 70 or patches > 130 or large < 8 or pieces.size() < 480 or pieces.size() > 1000:
 		return "Wrong decoration density on seed %d" % world_seed
 	return "" if saved == GameState.farm_to_dict() else "Layout changed world state or RNG"
 
 
 ## Plants grow in separate masses: each soil patch either runs into its own neighbours or
 ## leaves clear ground before the next clump. No filler plant stands outside a patch.
-func _clumps(pieces: Array[Dictionary]) -> String:
+func _clumps(pieces: Array[Dictionary], apart: bool) -> String:
 	var patches := pieces.filter(func(piece: Dictionary) -> bool: return piece.patch)
 	var clump: Array[int] = []
 	clump.resize(patches.size())
@@ -290,7 +298,7 @@ func _clumps(pieces: Array[Dictionary]) -> String:
 	for i: int in patches.size():
 		for j: int in i:
 			var gap: float = patches[i].at.distance_to(patches[j].at) - patches[i].radius - patches[j].radius
-			if clump[i] != clump[j] and gap < MapFillNear.CLEAR_GAP - 0.1:
+			if apart and clump[i] != clump[j] and gap < MapFillNear.CLEAR_GAP - 0.1:
 				return "Clumps at %s and %s are only %.1f m apart" % [patches[i].at, patches[j].at, gap]
 	for piece: Dictionary in pieces:
 		if piece.patch or piece.place != &"":
@@ -306,15 +314,24 @@ func _clumps(pieces: Array[Dictionary]) -> String:
 	return "%d parasols" % parasols if parasols > 2 else ""
 
 
-func _spots(places: Dictionary) -> String:
+## The roll puts every one of these scenes at its spot, and each spot still shows at least one once tidied.
+func _spots(places: Dictionary, rolled: Dictionary) -> String:
+	var bare := {}
 	for spot: Array in SPOTS:
-		var found := false
-		for place: StringName in places:
-			if String(place).get_slice("_", 0) == spot[0] and places[place].distance_to(spot[1]) <= spot[2]:
-				found = true
-		if not found:
+		if not _stands(spot, rolled):
 			return "No %s near %s" % [spot[0], spot[1]]
+		bare[spot[1]] = bare.get(spot[1], true) and not _stands(spot, places)
+	for at: Vector2 in bare:
+		if bare[at]:
+			return "Tidying left %s bare" % at
 	return ""
+
+
+func _stands(spot: Array, places: Dictionary) -> bool:
+	for place: StringName in places:
+		if String(place).get_slice("_", 0) == spot[0] and places[place].distance_to(spot[1]) <= spot[2]:
+			return true
+	return false
 
 
 ## A model wider than its footprint would reach over a path or into its neighbour.
@@ -381,7 +398,8 @@ func _clashes(pieces: Array[Dictionary], world_seed: int) -> String:
 		if piece.place == &"":
 			continue
 		for other: Dictionary in pieces:
-			if other.place != piece.place and piece.at.distance_to(other.at) < piece.radius + other.radius - 0.001:
+			# Since slice 1254 a small scene may stand on the soil of a bed.
+			if not other.patch and other.place != piece.place and piece.at.distance_to(other.at) < piece.radius + other.radius - 0.001:
 				return "%s at %s overlaps %s" % [other.kind, other.at, piece.place]
 	return ""
 
