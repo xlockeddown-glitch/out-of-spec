@@ -146,7 +146,7 @@ func hurry(most_s: float) -> void:
 func make_small(most_s: float) -> void:
 	small = true
 	_down = 0.0
-	_keep_s =minf(_keep_s, _age_s + most_s)
+	_keep_s = minf(_keep_s, _age_s + most_s)
 	card.free()
 	card = PanelContainer.new()
 	news = null

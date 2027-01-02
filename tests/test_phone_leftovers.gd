@@ -167,7 +167,6 @@ func test_the_level_card_leaves_the_dome_readings_in_view() -> String:
 					level._age_s = 1.0
 					await _frames(6)
 					var box: Rect2 = _px(level.card)
-					moved = moved or level._down > 0.0
 					if bad == "" and (box.intersects(_px(readings)) or box.intersects(_px(strip))):
 						bad = "The level card at %s covers the readings %s or the watch %s." % [box, _px(readings), _px(strip)]
 					if bad == "" and not Rect2(Vector2.ZERO, Vector2(PHONE)).encloses(box):
@@ -177,7 +176,9 @@ func test_the_level_card_leaves_the_dome_readings_in_view() -> String:
 					# With nothing in its way it stands where it always did.
 					readings.hide()
 					await _frames(3)
-					if bad == "" and not is_zero_approx(level._down):
+					var usual: float = level.card.get_viewport_rect().size.y * LevelCard.DOWN
+					moved = moved or box.get_center().y > _px(level.card).get_center().y + 0.5
+					if bad == "" and absf(level.card.get_global_rect().get_center().y - usual) > 1.0:
 						bad = "The card must go back to its place."
 					readings.show()
 					level.free()
