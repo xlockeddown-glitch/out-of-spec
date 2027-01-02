@@ -642,6 +642,16 @@ static func _show_changes(farm: Node, before: Dictionary, new_day: bool) -> void
 	for cell: Variant in farm.tilled_cells if before.has("tilled_cells") else {}:
 		if cell is Vector3i and not before["tilled_cells"].has(cell):
 			farm.soil_tilled.emit(cell)
+	if before.has("walk_areas"):
+		var had_areas: Dictionary = before["walk_areas"]
+		var area_ids: Array = farm.walk_areas.keys()
+		for id: Variant in had_areas:
+			if id not in area_ids:
+				area_ids.append(id)
+		area_ids.sort()
+		for id: Variant in area_ids:
+			if id is String and farm.walk_areas.get(id) != had_areas.get(id):
+				farm.walk_areas_changed.emit(id)
 	var levels_moved: bool = _levels_moved(farm, before)
 	for shown: StringName in SHOWN_BY:
 		var changed: bool = (new_day and shown in SHOW_THE_DAY) or (levels_moved and shown == &"terrain_changed")
