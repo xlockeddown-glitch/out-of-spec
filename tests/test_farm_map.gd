@@ -179,7 +179,9 @@ func test_legend_words_stand_on_one_line() -> String:
 
 
 func _legend_fits(ui: FarmMapUI) -> String:
-	await _frames(4)
+	var late: String = await Phones._until_the_phone_looks([ui])
+	if late != "":
+		return late
 	if ui._legend_words.size() != FarmMapUI.KINDS.size():
 		return "The legend has %d words." % ui._legend_words.size()
 	var row_y: float = ui._legend_words[0].global_position.y
@@ -1017,8 +1019,9 @@ func test_the_picked_name_covers_neither_field_nor_dome() -> String:
 			GameSettings.fill(_tree().root)
 			var problem: String = await _with_map(func(ui: FarmMapUI) -> String:
 				ui.select_place("farm")
-				for i: int in 3:
-					await _tree().process_frame
+				var late: String = await Phones._until_the_phone_looks([ui])
+				if late != "":
+					return late
 				var canvas: FarmMapUI._MapCanvas = ui._canvas
 				if canvas.last_label_rects.is_empty():
 					return "The map names nothing."

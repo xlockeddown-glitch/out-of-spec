@@ -3,6 +3,7 @@ extends RefCounted
 ## the empty lamp, each wrong answer, each ending, saves, a guest at the right joint and away from it, all
 ## the inventions running at once, and both page sizes.
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Q := preload("res://scripts/quest/button_quest.gd")
 const ID: String = Q.ID
 const Solo := preload("res://tests/test_loud_case.gd")
@@ -555,7 +556,9 @@ func _pages(world: RefCounted, farm: Node) -> String:
 		for sample: Array in samples + [["", 0.0, 0, ""]]:
 			GameState.side_state[ID].merge({"stage": sample[0], "value": sample[1], "found": sample[2], "pick": sample[3]}, true)
 			GameState.side_changed.emit()
-			await world._frames(5)
+			var late: String = await PhonePages._until_the_phone_looks([page])
+			if late != "":
+				return "%s %s: %s" % [size, sample, late]
 			var why: String = Beetles.reason_in_view(page) if sample[0] == "count" and sample[2] != 0 else ""
 			if why == "":
 				why = await Fit.new()._fits(page, false)

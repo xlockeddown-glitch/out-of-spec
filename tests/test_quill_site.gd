@@ -103,6 +103,9 @@ func test_the_site_is_15_m_from_every_other_quest_place() -> String:
 
 
 func test_no_farm_has_ore_or_rocks_under_the_ship() -> String:
+	# cells() and rocks() keep the last draw, including pockets a lot moved.
+	OrePocket.reset()
+	HillDressing.reset()
 	var bad: Array[String] = []
 	for world_seed: int in range(1, SEEDS + 1):
 		for cell: Vector2i in OrePocket.cells(world_seed):
@@ -137,6 +140,7 @@ func test_the_cleared_ground_message_names_no_ship_and_nothing_digs_there() -> S
 
 ## The Frost Flats' own rocks, vents, pools and ridges are placed per farm: none may land here.
 func test_no_farm_has_frost_features_under_the_ship() -> String:
+	FrostDressing.reset()
 	var foot: Rect2 = QuillShip.footprint()
 	var bad: Array[String] = []
 	for world_seed: int in range(0, SEEDS + 1):
@@ -149,6 +153,10 @@ func test_no_farm_has_frost_features_under_the_ship() -> String:
 
 
 func test_scatter_plants_and_road_edges_keep_off_the_site() -> String:
+	HillDressing.reset()
+	SurfaceScatter.reset()
+	BigScatter.reset()
+	RoadEdges.reset()
 	var foot: Rect2 = QuillShip.footprint()
 	for world_seed: int in range(1, 6):
 		for plant: HillDressing.Placed in HillDressing.plants(world_seed):

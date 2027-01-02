@@ -5,6 +5,7 @@ extends "res://tests/coop_farm.gd"
 
 const PHONE := Vector2i(844, 390)
 const READS: float = 4.5
+const Phone := preload("res://tests/test_phone_readable.gd")
 
 
 static func _contrast(a: Color, b: Color) -> float:
@@ -132,8 +133,10 @@ func test_the_fullest_row_keeps_its_name_in_sight() -> String:
 				"tagged": true, "away": false, "stickered": true, "look": &"plus"}, false)
 			view._rows.add_child(row)
 			view._rows.move_child(row, 0)
-			await _frames(20)
 			var at: String = "At %s, text %s, " % [dim, grown]
+			var late: String = await Phone._until_the_phone_looks([view])
+			if problem == "" and late != "":
+				problem = at + late
 			var name_label: Label = row.find_children("*", "Label", true, false)[0]
 			if problem == "" and (name_label.get_line_count() > 2 or name_label.size.x < 260.0):
 				problem = at + "the name has %d units and %d lines." % [name_label.size.x, name_label.get_line_count()]
@@ -181,7 +184,14 @@ func test_on_a_phone_the_warning_is_in_sight() -> String:
 	root.add_child(view)
 	view.open()
 	view._ask("hygrometer")
-	await _frames(12)
+	var late: String = await Phone._until_the_phone_looks([view])
+	if late != "":
+		view.free()
+		zoom.free()
+		RoverController.input_blocked = blocked
+		root.size = size_before
+		root.content_scale_size = units_before
+		return late
 	var problem: String = ""
 	var screen: Rect2 = view.get_viewport_rect()
 	var row: Control = view._rows.get_children().filter(func(child: Node) -> bool: return child.get_meta(&"row") == "hygrometer")[0]

@@ -2,6 +2,7 @@ extends RefCounted
 ## "How Fast Is the River?" (slice 1212): the speeds, rowing with a friend or with Rick, the stopwatch,
 ## the boat that holds still, the best time, saves, and the boat and its keys on the farm.
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Q := preload("res://scripts/quest/river_speed_quest.gd")
 const ID: String = "how_fast_is_the_river"
 const HOST: String = GameState.HOST_PLAYER_ID
@@ -803,7 +804,10 @@ func test_the_speeds_are_tried_out_on_ricks_page() -> String:
 			why = "The keys lead to %s." % Q.tried
 		for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
 			root.size = size
-			await world._frames(40)  # PhoneZoom looks at a page five times a second.
+			var late: String = await PhonePages._until_the_phone_looks([page])
+			if late != "":
+				why = "%s: %s" % [size, late]
+				break
 			for key: Button in page.find_children("*", "Button", true, false):
 				if size.y == 390 and key.is_visible_in_tree() and key.get_global_rect().size.y * root.get_stretch_transform().get_scale().y < 47.9:
 					why = "%s is too small." % key.text

@@ -6,6 +6,7 @@ extends RefCounted
 const TitleScene: PackedScene = preload("res://scenes/title_menu.tscn")
 const Earn: GDScript = preload("res://tests/test_earn_tractor.gd")
 const Watch: GDScript = preload("res://tests/test_phone_watch.gd")
+const Phone: GDScript = preload("res://tests/test_phone_readable.gd")
 const HOST: String = "player_1"
 
 
@@ -63,7 +64,9 @@ func test_the_picture_stays_when_the_menu_is_built_again() -> String:
 func test_on_a_phone_every_key_of_the_menu_shows() -> String:
 	return await _with_title(func(title: Control) -> String:
 		_root().size = Vector2i(844, 390)
-		await _frames(30)
+		var late: String = await Phone._until_the_phone_looks([title])
+		if late != "":
+			return late
 		if not PhoneZoom.is_small():
 			return ""  # No window to make small here.
 		var room := Rect2(Vector2.ZERO, title.get_viewport().get_visible_rect().size).grow(1.0)

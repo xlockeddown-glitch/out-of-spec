@@ -4,6 +4,7 @@ extends RefCounted
 
 const PHONE := Vector2i(844, 390)
 const LAPTOP := Vector2i(1280, 720)
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 
 
 class Page extends Control:
@@ -49,9 +50,9 @@ func _on(dim: Vector2i, body: Callable) -> String:
 	root.add_child(zoom)
 	var page := Page.new()
 	root.add_child(page)
-	for i: int in 4:
-		await tree.process_frame
-	var said: String = await body.call(tree, zoom, page)
+	var said: String = await PhonePages._until_the_phone_looks([page])
+	if said == "":
+		said = await body.call(tree, zoom, page)
 	page.free()
 	zoom.free()
 	for other: Node in others:
@@ -149,12 +150,10 @@ func test_the_first_days_sheet_can_be_moved() -> String:
 		var sheet := QuickStart.new()
 		tree.root.add_child(sheet)
 		sheet._show_all()
-		for i: int in 4:
-			await tree.process_frame
-		var said: String = ""
-		if not zoom._keys.visible:
+		var said: String = await PhonePages._until_the_phone_looks([sheet])
+		if said == "" and not zoom._keys.visible:
 			said = "the sheet fits, so this shows nothing"
-		else:
+		elif said == "":
 			_tap(tree.root, zoom._down_key.get_global_rect().get_center())
 			await tree.process_frame
 			if not is_instance_valid(sheet) or not sheet.visible:
@@ -201,14 +200,15 @@ func test_a_page_that_is_only_a_panel_grows() -> String:
 		var before: Rect2 = pad.get_global_rect()
 		_resize(tree.root, PHONE)
 		pad.add_to_group(QuestsUI.MODAL_GROUP)
-		for i: int in 4:
-			await tree.process_frame
+		var late: String = await PhonePages._until_the_phone_looks([pad])
 		var high: float = _rect(tree.root, key).size.y
 		_resize(tree.root, Vector2i(1920, 1080))
 		for i: int in 4:
 			await tree.process_frame
 		var after: Rect2 = pad.get_global_rect()
 		pad.free()
+		if late != "":
+			return late
 		if high < PhoneZoom.KEY - 1.0:
 			return "the key is %.0f pixels high" % high
 		return "" if after.is_equal_approx(before) else "on a large window it is at %s, not %s" % [after, before])
@@ -246,11 +246,12 @@ func test_it_all_goes_back_when_the_window_grows() -> String:
 
 
 func test_a_page_with_its_own_fit_is_left_alone() -> String:
-	return await _on(PHONE, func(tree: SceneTree, zoom: PhoneZoom, page: Page) -> String:
+	return await _on(PHONE, func(_tree: SceneTree, zoom: PhoneZoom, page: Page) -> String:
 		zoom._let_go()
 		page.scale = Vector2.ONE * 1.5
-		for i: int in 30:
-			await tree.process_frame
+		var late: String = await PhonePages._until_the_phone_looks([page])
+		if late != "":
+			return late
 		return "" if page.scale == Vector2.ONE * 1.5 else "its scale became %s" % page.scale)
 
 
