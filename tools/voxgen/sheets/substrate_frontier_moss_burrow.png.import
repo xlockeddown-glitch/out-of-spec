@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dounwyl36wtj"
-path="res://.godot/imported/substrate_rust_sand_crib.png-ce87a4ffe003ac1364ec74e831fc863d.ctex"
+uid="uid://tjywx4i3qgok"
+path="res://.godot/imported/substrate_frontier_moss_burrow.png-c8a248e127ef90d2f5c0423270154048.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tools/voxgen/sheets/substrate_rust_sand_crib.png"
-dest_files=["res://.godot/imported/substrate_rust_sand_crib.png-ce87a4ffe003ac1364ec74e831fc863d.ctex"]
+source_file="res://tools/voxgen/sheets/substrate_frontier_moss_burrow.png"
+dest_files=["res://.godot/imported/substrate_frontier_moss_burrow.png-c8a248e127ef90d2f5c0423270154048.ctex"]
 
 [params]
 

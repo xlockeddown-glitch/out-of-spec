@@ -1,0 +1,58 @@
+{
+  "_note": "The three main characters: how each one moves and how things hang on it. Every number is a [PLACEHOLDER]. Meters and degrees, measured on the model before it is scaled; x is for the right side. Joints are not here: they come from the model itself. loose: a part that swings. hz is how fast, damp how soon it stops, most how far it turns, inward how far toward the body, wind how much running pushes it back, spin how many times a second the air turns it round at a full run. arms_bend, arms_in: how the arms hang while it stands. sit_up: how much higher the hips sit than the seat. sit_toes: how far the toes point up on a chair. hood_front: how far before the neck the filter of a hood is, for a straw.",
+  "bodies": [
+    {
+      "id": "mika", "name": "Mika", "suit": "#7F6BE0",
+      "palm": [0.018, -0.082, -0.008],
+      "pack": [0.0, 0.800, 0.170], "pack_scale": 0.74,
+      "arm_out": 8.0, "can": 0.86, "coat_front": -0.07, "coat_back": 0.085, "coat_lap": [0.0, 0.055, -0.02], "tag_m": 0.0, "sit_up": 0.0, "sit_toes": 72.0,
+      "hood_front": 0.400, "gesture": "look_far", "gesture_every_s": 6.0, "run_arms": "wide",
+      "stride": 1.05, "stands": 1.0, "bounce": 1.2, "lean": 1.1, "sway": 1.0, "look": 1.15, "arms_out": 12.0, "arms_bend": 26.0, "arms_in": 10.0,
+      "boot": "#F4B23C", "boot_trim": ["foot", 0.056, 0.073, 0.073, 0.022], "band": ["shin", -0.045, 0.066],
+      "under": { "hat": ["Whirl", "Swoop"], "hood": ["Flick"], "coat": ["Pouch"], "trousers": [], "poncho": ["Pouch"] },
+      "loose": {
+        "Swoop": { "hz": 2.4, "damp": 0.24, "most": 30, "inward": 5, "wind": 0.4 },
+        "Flick": { "hz": 2.9, "damp": 0.24, "most": 34, "inward": 6, "wind": 0.5 },
+        "Whirl": { "hz": 4.2, "damp": 0.12, "most": 34, "inward": 30, "wind": 0.25 },
+        "Spoons": { "hz": 6.0, "damp": 0.3, "most": 4, "inward": 4, "wind": 0.0, "spin": 1.6 },
+        "Sock": { "hz": 1.9, "damp": 0.3, "most": 62, "inward": 6, "wind": 1.0 },
+        "Tip": { "hz": 2.3, "damp": 0.22, "most": 55, "inward": 20, "wind": 0.9 },
+        "Pouch": { "hz": 2.2, "damp": 0.25, "most": 30, "inward": 4, "wind": 0.2 }
+      }
+    },
+    {
+      "id": "timo", "name": "Timo", "suit": "#F39732",
+      "palm": [0.018, -0.078, -0.006],
+      "pack": [0.0, 0.790, 0.165], "pack_scale": 0.74,
+      "arm_out": 12.0, "can": 0.82, "coat_front": -0.065, "coat_back": 0.078, "coat_lap": [0.0, 0.055, -0.02], "tag_m": 0.0, "sit_up": 0.0, "sit_toes": 72.0,
+      "hood_front": 0.370, "gesture": "tap_foot", "gesture_every_s": 7.2, "run_arms": "pump",
+      "stride": 1.0, "stands": 1.0, "bounce": 1.13, "lean": 1.0, "sway": 1.08, "look": 1.0, "arms_out": 17.0, "arms_bend": 22.0, "arms_in": 6.0,
+      "boot": "#207779", "boot_trim": ["shin", -0.117, 0.083, 0.083, 0.0], "band": ["leg", -0.190, 0.089],
+      "under": { "hat": ["Cap", "Sock", "Curl"], "coat": [], "trousers": ["Pocket"], "poncho": ["Scarf"] },
+      "loose": {
+        "Curl": { "hz": 3.6, "damp": 0.32, "most": 16, "inward": 4, "wind": 0.1 },
+        "Sock": { "hz": 2.35, "damp": 0.3, "most": 37, "inward": 5, "wind": 0.62 },
+        "Scarf": { "hz": 3.1, "damp": 0.37, "most": 22, "inward": 5, "wind": 0.12 },
+        "Pocket": { "hz": 3.6, "damp": 0.43, "most": 12, "inward": 4, "wind": 0.06 }
+      }
+    },
+    {
+      "id": "tuss", "name": "Tuss", "suit": "#6E9F3C",
+      "palm": [0.022, -0.090, -0.008],
+      "pack": [0.0, 0.740, 0.190], "pack_scale": 0.66,
+      "arm_out": 12.0, "can": 0.72, "coat_front": -0.09, "coat_back": 0.118, "coat_lap": [0.0, 0.085, -0.10], "tag_m": 0.0, "sit_up": 0.07, "sit_toes": 40.0,
+      "hood_front": 0.355, "gesture": "hop", "gesture_every_s": 5.0, "run_arms": "back",
+      "stride": 1.15, "stands": 0.88, "bounce": 1.9, "lean": 1.3, "sway": 0.8, "look": 1.3, "arms_out": 13.0, "arms_bend": 58.0, "arms_in": 24.0,
+      "boot": "", "boot_trim": ["shin", -0.110, 0.062, 0.062, 0.0], "band": ["leg", -0.070, 0.124],
+      "under": { "hat": ["Lamp"], "coat": ["Wrench"], "trousers": ["Wrench", "leg_l", "leg_r"], "boots": ["shin_l", "shin_r"], "poncho": ["Wrench", "Knot", "Scarf"] },
+      "loose": {
+        "EarLeft": { "hz": 2.6, "damp": 0.17, "most": 42, "inward": 14, "wind": 0.55 },
+        "EarRight": { "hz": 3.0, "damp": 0.17, "most": 38, "inward": 14, "wind": 0.5 },
+        "Tail": { "hz": 1.7, "damp": 0.24, "most": 36, "inward": 8, "wind": 0.25 },
+        "Tuft": { "hz": 2.3, "damp": 0.17, "most": 48, "inward": 30, "wind": 0.45 },
+        "Wrench": { "hz": 2.1, "damp": 0.2, "most": 34, "inward": 4, "wind": 0.1 },
+        "Knot": { "hz": 2.8, "damp": 0.22, "most": 46, "inward": 4, "wind": 0.7 }
+      }
+    }
+  ]
+}

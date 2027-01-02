@@ -1,10 +1,11 @@
 extends RefCounted
 ## Guest picker offer (feat/picker-guest-offer): a guest whose player id has no entry in
-## the host's synced player_loadouts is offered PickerUI once after the first farm snapshot
+## the host's synced player_loadouts is asked once who they are (ChooseHeroUI) after the first farm snapshot
 ## arrives; a guest who already has a loadout, a host, and solo play are unaffected.
 
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const TitleScript: GDScript = preload("res://scripts/ui/title_menu.gd")
+const Chooser: GDScript = preload("res://tests/helpers/chooser.gd")
 
 
 func _root() -> Window:
@@ -93,8 +94,7 @@ func test_a_guest_with_no_loadout_is_offered_the_picker_after_snapshot() -> Stri
 	var picker: PickerUI = _picker()
 	var consumed: bool = not PickerUI.offer_next
 	await _root().get_tree().process_frame
-	var opened: bool = picker.visible
-	picker.close()
+	var opened: bool = Chooser.take() and not picker.visible
 	_free(picker)
 	_restore(snap)
 	if not wired:
@@ -123,7 +123,7 @@ func test_a_guest_with_a_saved_loadout_is_not_offered_the_picker() -> String:
 	_free(title)
 	var picker: PickerUI = _picker()
 	await _root().get_tree().process_frame
-	var opened: bool = picker.visible
+	var opened: bool = Chooser.take() or picker.visible
 	_free(picker)
 	_restore(snap)
 	if join_problem != "":
@@ -151,14 +151,13 @@ func test_host_and_solo_paths_are_unchanged() -> String:
 	_free(title)
 	var quiet_picker: PickerUI = _picker()
 	await _root().get_tree().process_frame
-	var quiet: bool = not quiet_picker.visible
+	var quiet: bool = not quiet_picker.visible and not Chooser.take()
 	_free(quiet_picker)
 	# New-farm path still works via offer_next.
 	PickerUI.offer_next = true
 	var new_farm_picker: PickerUI = _picker()
 	await _root().get_tree().process_frame
-	var new_farm_opened: bool = new_farm_picker.visible
-	new_farm_picker.close()
+	var new_farm_opened: bool = Chooser.take()
 	_free(new_farm_picker)
 	_restore(snap)
 	if solo_check or solo_offered or host_check or host_offered or not quiet:
@@ -179,14 +178,13 @@ func test_guest_offer_is_made_once_and_not_repeated_on_reconnect_with_loadout() 
 	# First picker (farm scene) opens and consumes the offer.
 	var first_picker: PickerUI = _picker()
 	await _root().get_tree().process_frame
-	var first_opened: bool = first_picker.visible
-	first_picker.close()
+	var first_opened: bool = Chooser.take()
 	_free(first_picker)
 	# Second picker on the same join (e.g. entering the dome) stays quiet.
 	await _root().get_tree().process_frame
 	var second_picker: PickerUI = _picker()
 	await _root().get_tree().process_frame
-	var second_quiet: bool = not second_picker.visible
+	var second_quiet: bool = not second_picker.visible and not Chooser.take()
 	_free(second_picker)
 	# Guest saves a loadout on the host, leaves to the title menu, and reconnects.
 	host.set_loadout("Quill", Loadout.encode({ Loadout.POWER: &"folding_solar_array" }), "player_2")
@@ -201,7 +199,7 @@ func test_guest_offer_is_made_once_and_not_repeated_on_reconnect_with_loadout() 
 	_free(title_again)
 	var third_picker: PickerUI = _picker()
 	await _root().get_tree().process_frame
-	var third_quiet: bool = not third_picker.visible
+	var third_quiet: bool = not third_picker.visible and not Chooser.take()
 	_free(third_picker)
 	_restore(snap)
 	if first_problem != "" or second_problem != "":

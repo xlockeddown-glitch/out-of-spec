@@ -85,12 +85,12 @@ class Look extends Inspectable:
 
 ## Whoever stands at the airlock. E or a click opens their card, from up close.
 class WalkIn extends Look:
-	var body: WalkerModel
+	var body: StrangerFigure
 	var who: String = ""
 
 	func _init() -> void:
 		super("", Vector3(1.4, 1.9, 1.2))
-		body = WalkerModel.new()
+		body = StrangerFigure.new()
 		add_child(body)
 		var cart := Node3D.new()
 		cart.name = "Cart"

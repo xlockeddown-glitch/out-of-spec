@@ -572,13 +572,10 @@ grow_vertical = 2
 script = ExtResource("8_kestrel")
 
 [node name="TankModel" type="Node3D" parent="Terrarium" node_paths=PackedStringArray("greybox")]
-scale = Vector3(1.2, 1, 1.05)
+scale = Vector3(1.27, 1.04, 1.16)
 script = ExtResource("5_slot")
-model_path = "res://assets/voxels/terrarium.glb"
+model_path = "res://assets/voxels/home_ground_desert.glb"
 model_scale = 0.1
-emit_energy_overrides = Dictionary[String, float]({
-"emit_heat_lamp": 0.5
-})
 greybox = [NodePath("../Glass"), NodePath("../Substrate"), NodePath("../HygroPod"), NodePath("../LampHead")]
 
 [node name="SpiderModel" type="Node3D" parent="Terrarium/Tarantula" node_paths=PackedStringArray("greybox")]
@@ -733,13 +730,10 @@ script = ExtResource("60_show")
 species_id = "mexican_redknee"
 
 [node name="TankModel" type="Node3D" parent="RedkneeTank"]
-scale = Vector3(1.22, 1, 1.1)
+scale = Vector3(1.27, 1.04, 1.16)
 script = ExtResource("5_slot")
-model_path = "res://assets/voxels/terrarium.glb"
+model_path = "res://assets/voxels/home_ground_desert.glb"
 model_scale = 0.05
-emit_energy_overrides = Dictionary[String, float]({
-"emit_heat_lamp": 0.5
-})
 
 [node name="SpiderModel" type="Node3D" parent="RedkneeTank"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.15, -0.01)
@@ -763,13 +757,10 @@ script = ExtResource("60_show")
 species_id = "brazilian_black"
 
 [node name="TankModel" type="Node3D" parent="BrazilianBlackTank"]
-scale = Vector3(1.22, 1, 1.1)
+scale = Vector3(1.27, 1.04, 1.16)
 script = ExtResource("5_slot")
-model_path = "res://assets/voxels/terrarium.glb"
+model_path = "res://assets/voxels/home_ground_jungle.glb"
 model_scale = 0.05
-emit_energy_overrides = Dictionary[String, float]({
-"emit_heat_lamp": 0.5
-})
 
 [node name="SpiderModel" type="Node3D" parent="BrazilianBlackTank"]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.15, 0)
@@ -804,11 +795,10 @@ exuvia = NodePath("Exuvia")
 spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="SentinelTank"]
-rotation = Vector3(0, 3.1415927, 0)
-scale = Vector3(1.45, 1.25, 1.25)
+scale = Vector3(1.26, 1.1, 1.24)
 script = ExtResource("5_slot")
-model_path = "res://assets/voxels/sentinel_crib.glb"
-model_scale = 0.05
+model_path = "res://assets/voxels/home_burrow_jungle.glb"
+model_scale = 0.055
 
 [node name="Tarantula" type="Node3D" parent="SentinelTank"]
 position = Vector3(0, 0.15, 0.09)
@@ -883,13 +873,10 @@ exuvia = NodePath("Exuvia")
 spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="SpinnerTank"]
-scale = Vector3(1.1, 1.75, 1.1)
+scale = Vector3(1.1, 1.78, 1.1)
 script = ExtResource("5_slot")
-model_path = "res://assets/voxels/terrarium.glb"
+model_path = "res://assets/voxels/home_tree_frost.glb"
 model_scale = 0.05
-emit_energy_overrides = Dictionary[String, float]({
-"emit_heat_lamp": 0.5
-})
 
 [node name="Tarantula" type="Node3D" parent="SpinnerTank"]
 position = Vector3(0, 0.15, 0)
@@ -966,13 +953,10 @@ exuvia = NodePath("Exuvia")
 spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="TerracottaTank"]
-scale = Vector3(1.5, 1.1, 1.4)
+scale = Vector3(1.27, 1.04, 1.16)
 script = ExtResource("5_slot")
-model_path = "res://assets/voxels/terrarium.glb"
-model_scale = 0.05
-emit_energy_overrides = Dictionary[String, float]({
-"emit_heat_lamp": 0.5
-})
+model_path = "res://assets/voxels/home_ground_desert.glb"
+model_scale = 0.057
 
 [node name="Tarantula" type="Node3D" parent="TerracottaTank"]
 position = Vector3(0, 0.15, 0)
@@ -1051,13 +1035,10 @@ exuvia = NodePath("Exuvia")
 spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="SilkSpinnerTank"]
-scale = Vector3(1.1, 1.75, 1.1)
+scale = Vector3(1.1, 1.78, 1.1)
 script = ExtResource("5_slot")
-model_path = "res://assets/voxels/terrarium.glb"
+model_path = "res://assets/voxels/home_tree_frost.glb"
 model_scale = 0.05
-emit_energy_overrides = Dictionary[String, float]({
-"emit_heat_lamp": 0.5
-})
 
 [node name="Tarantula" type="Node3D" parent="SilkSpinnerTank"]
 position = Vector3(0, 0.15, 0)
@@ -1136,13 +1117,10 @@ exuvia = NodePath("Exuvia")
 spool_pickup = NodePath("SpoolPickup")
 
 [node name="TankModel" type="Node3D" parent="CrystalWeaverTank"]
-scale = Vector3(1.1, 1.9, 1.1)
+scale = Vector3(1.1, 1.78, 1.1)
 script = ExtResource("5_slot")
-model_path = "res://assets/voxels/terrarium.glb"
+model_path = "res://assets/voxels/home_tree_jungle.glb"
 model_scale = 0.05
-emit_energy_overrides = Dictionary[String, float]({
-"emit_heat_lamp": 0.5
-})
 
 [node name="Tarantula" type="Node3D" parent="CrystalWeaverTank"]
 position = Vector3(0, 0.15, 0)

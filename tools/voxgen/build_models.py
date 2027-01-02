@@ -1061,16 +1061,8 @@ def geodesic_lab() -> Model:
     m.glass_parts.add("glass")
     return m
 
-# The Cobalt Sentinel's parts and its tank; G1 is see-through, as the camera looks down.
+# The Cobalt Sentinel's parts.
 COBALT = {"B1": "#1F4E8C", "B2": "#3A7BC8", "B3": "#162642", "H1": "#5CA8C9", "F1": "#2E3844", "S": SHADOW}
-CRIB = {"M3": "#2E3844", "M2": "#6C7A89", "G1": "#9EB8C4", "B1": "#D9A13B", "T1": "#3D2919",
-        "P1": "#A8422B", "F1": "#6D7A4C", "S": SHADOW}
-
-
-def sentinel_crib() -> Model:
-    m = prop_sheet("sentinel_crib", CRIB, "prop", {"G1": "glass"})
-    m.glass_parts.add("glass")
-    return m
 
 
 def mug_ring() -> Model:
@@ -1280,7 +1272,6 @@ MODELS = [
                         {"G1": "emit_display", "A1": "emit_beacon"}), 0.2),
     (geodesic_lab, 0.2),
     *[((lambda n=n: prop_sheet(n, COBALT, "spider")), 0.025) for n in ("cobalt_body", "cobalt_leg")],
-    (sentinel_crib, 0.05),
     (mug_ring, 0.025),
 ]
 

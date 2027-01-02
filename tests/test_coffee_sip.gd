@@ -51,6 +51,11 @@ func _at_hatch(body: Callable) -> String:
 	return result if result is String else "The drink test stopped early."
 
 
+## The bent end of the straw, as the head sees it.
+func _straw(model: WalkerModel) -> Vector3:
+	return model._head.to_local(model._cup.to_global(HeroMotion.CUP_STRAW))
+
+
 func test_three_purchases_one_cup_three_sips_and_walking() -> String:
 	return await _at_hatch(func(model: WalkerModel, ui: CoffeeTruckUI) -> String:
 		for purchase: int in 3:
@@ -81,8 +86,9 @@ func test_three_purchases_one_cup_three_sips_and_walking() -> String:
 		for step: int in 100:
 			model._motion.advance(model, 0.05)
 			model._show_coffee(start + step * 50)
-			walked = walked or absf(model._legs[0].rotation.x) > 0.3
-			var sipping: bool = model._head.rotation.x - model._head_pose.x > 0.12 and model._arms[1].rotation.x > 0.8
+			model._hero.settle()
+			walked = walked or absf(model._hero.feet[0].global_position.z - model._hero.feet[1].global_position.z) > 0.3
+			var sipping: bool = model._head.rotation.x - model._head_pose.x > 0.12 and _straw(model).distance_to(model._motion.mouth(model)) < 0.06
 			peaks += int(sipping and not up)
 			up = sipping
 		if peaks != 3 or not walked or not _shown(model):
@@ -243,6 +249,18 @@ func test_only_a_paid_guest_can_start_their_own_sips() -> String:
 	)
 
 
+## How far forward the face, or what is worn over it, comes in front of the mouth.
+func _face(model: WalkerModel, mouth: Vector3) -> float:
+	var front: float = INF
+	for mesh: MeshInstance3D in model._head.find_children("*", "MeshInstance3D", true, false):
+		if mesh.is_visible_in_tree() and mesh.mesh != null:
+			for corner: Vector3 in mesh.mesh.get_faces():
+				var at: Vector3 = model._head.to_local(mesh.global_transform * corner)
+				if absf(at.x) < 0.05 and absf(at.y - mouth.y) < 0.04:
+					front = minf(front, at.z)
+	return front
+
+
 func test_chin_clearance_in_each_outfit() -> String:
 	return await _at_hatch(func(model: WalkerModel, ui: CoffeeTruckUI) -> String:
 		var shoulder: Vector3 = model._arms[1].position
@@ -250,20 +268,23 @@ func test_chin_clearance_in_each_outfit() -> String:
 		ui.close()
 		await _frames()
 		var start: int = CoopWalkers._cups[HOST]
-		model.set_coat_color("teal")
-		for head: Dictionary in Loadout.PARTS[Loadout.HEAD]:
-			for top: Dictionary in Loadout.PARTS[Loadout.UPPER]:
-				model.set_loadout({ Loadout.HEAD: head.id, Loadout.UPPER: top.id })
-				var hood: bool = head.id == &"canyon_respirator_hood"
-				var chin: float = -0.45 if hood else -0.32
-				# The bent end of the straw, in the cup's own voxel coordinates.
-				for ms: int in range(0, 851, 50):
-					model._show_coffee(start + ms)
-					var tip: Vector3 = model._head.to_local(model._cup.to_global(Vector3(2.44, 8.37, -0.08)))
-					if tip.y > 0.0 and tip.z > chin:
-						return "The straw crossed the chin of %s." % head.id
-					if ms == 850 and (tip.z < chin - 0.04 or tip.y < 0.02 or tip.y > 0.10):
-						return "The straw missed %s at %s." % [head.id, tip]
+		for id: String in HeroBody.ids():
+			model.set_body(id)
+			model.set_coat_color("teal")
+			for head: Dictionary in Loadout.PARTS[Loadout.HEAD]:
+				for top: Dictionary in Loadout.PARTS[Loadout.UPPER]:
+					model.set_loadout({ Loadout.HEAD: head.id, Loadout.UPPER: top.id })
+					var mouth: Vector3 = model._motion.mouth(model)
+					if absf(_face(model, mouth) - mouth.z) > 0.04:
+						return "The mouth of %s is not where %s with %s has it." % [mouth, id, head.id]
+					for ms: int in range(0, 851, 50):
+						model._show_coffee(start + ms)
+						var tip: Vector3 = _straw(model)
+						if tip.y > 0.0 and tip.z > mouth.z + 0.04:
+							return "The straw crossed the chin of %s with %s." % [id, head.id]
+						if ms == 850 and tip.distance_to(mouth) > 0.04:
+							return "The straw missed %s with %s at %s." % [id, head.id, tip]
+		shoulder = model._arms[1].position
 		model._show_coffee(start + 5000)
 		model._process(0.5)
 		return "" if model._arms[1].position.is_equal_approx(shoulder) else "The shoulder stayed low."
@@ -450,14 +471,16 @@ func test_a_cup_nobody_starts_is_given_up() -> String:
 		var paid: int = CoopWalkers._paid_at[friend]
 		CoopWalkers._heard_at[friend] = paid
 		CoopWalkers.cup_age(friend, paid + CoopWalkers.CUP_WAIT_MS - 1)
-		view._process(WalkerMotion.TAP_AFTER_S + 0.5)
-		if not CoopWalkers.has_coffee(friend) or view._motion.is_tapping():
-			return "The cup should wait, and the meter with it."
+		view._process(view._hero.number("gesture_every_s") + 0.5)
+		if not CoopWalkers.has_coffee(friend) or view._motion._still_s > 0.0:
+			return "The cup should wait, and the small habit with it."
 		CoopWalkers.cup_age(friend, paid + CoopWalkers.CUP_WAIT_MS)
 		if CoopWalkers.has_coffee(friend) or CoopWalkers._paid_at.has(friend):
 			return "The cup waited for ever."
-		view._process(WalkerMotion.TAP_AFTER_S + 0.5)
-		return "" if view._motion.is_tapping() else "The meter tap never came back."
+		# Long enough in small steps for the habit to begin and take a hand.
+		for step: int in int((view._hero.number("gesture_every_s") + 0.6) / 0.05):
+			view._process(0.05)
+		return "" if view._motion._reaching[1] > 0.1 else "The small habit never came back."
 	)
 
 

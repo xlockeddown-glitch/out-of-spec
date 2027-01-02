@@ -77,6 +77,7 @@ func _ready() -> void:
 	# No farm's scene is open here, so a friend's farm is left for good.
 	CoopSession.leave()
 	PickerUI.offer_next = false
+	PickerUI.tell_next = false
 	GameClock.seconds_per_day = GameClock.DEFAULT_SECONDS_PER_DAY
 	GameClock.paused = true
 	KeyBindings.load_saved()
@@ -514,6 +515,7 @@ func _on_farm_ready() -> void:
 	_note.text = "Opening the farm."
 	# Not on the way back in: they have been here, and are in the middle of something.
 	PickerUI.offer_next = _tries == 0 and PickerUI.should_offer_for_guest()
+	PickerUI.tell_next = true
 
 
 func _open(problem: String) -> void:
@@ -524,6 +526,7 @@ func _open(problem: String) -> void:
 		_note.text = problem
 		return
 	_starting = true
+	PickerUI.tell_next = true
 	GameClock.paused = false
 	SceneSwitcher.go_to(SaveGame.open_scene)
 
