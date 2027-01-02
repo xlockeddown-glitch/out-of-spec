@@ -498,7 +498,7 @@ func _set_feet(model: WalkerModel, hero: HeroBody) -> void:
 	if model._coat_root != null:
 		model._place_coat()
 	for side: int in 2:
-		var leg: MeshInstance3D = model._legs[side]
+		var leg: Node3D = model._legs[side]
 		leg.transform = feet[side] * Transform3D(Basis.IDENTITY, -hero._foot_from_leg[side])
 		# The cloth in front folds with the thigh, not with the ankle.
 		model.fold_poncho(side, atan2(-(feet[side].origin.z - hero.at("foot_l").z), hero.hips[side].y) * 0.9)

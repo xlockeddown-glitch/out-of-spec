@@ -5,12 +5,12 @@ extends RefCounted
 
 const COLOR := Color(0.93, 0.92, 0.88)
 ## Where the web starts, high in the corner, and where its long threads end: in half shares of the
-## tank's inside from its middle, and in height over the floor. Inside the round glass.
+## tank's inside from its middle, and in height over the floor.
 const TOP := Vector3(-0.34, 0.9, -0.34)
 const ENDS: Array[Vector3] = [Vector3(0.2, 0.72, -0.78), Vector3(-0.2, 0.34, -0.9), Vector3(-0.6, 0.14, -0.6),
 	Vector3(-0.88, 0.34, -0.2), Vector3(-0.8, 0.72, 0.2)]
-## How much farther out the sentinel crib's square glass is.
-const SQUARE: float = 1.25
+## They were measured for round glass. In the square homes the web goes a little farther out, up to the glass.
+const SQUARE: float = 1.06
 ## Rows of short threads between the long ones.
 const ROWS: int = 3
 const THREADS: int = 5 + ROWS * 4
@@ -30,8 +30,7 @@ static func _material() -> StandardMaterial3D:
 ## The web's threads in the tank's parent, in the order she spins them.
 static func threads(tank: ModelSlot) -> Array[Transform3D]:
 	var half: Vector3 = TankRoom.inside(tank) * Vector3(0.5, 1.0, 0.5)
-	if tank.model_path.ends_with("/sentinel_crib.glb"):
-		half *= Vector3(SQUARE, 1.0, SQUARE)
+	half *= Vector3(SQUARE, 1.0, SQUARE)
 	var middle: Vector3 = tank.position + Vector3(0.0, TankRoom.floor_y(tank), 0.0)
 	var corner: Vector3 = middle + TOP * half
 	var ends := PackedVector3Array()

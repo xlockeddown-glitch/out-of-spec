@@ -288,12 +288,13 @@ func test_every_mother_has_room_for_three_leg_spans() -> String:
 	return await StateHelper.new()._with_state(func() -> String:
 		var tank := PairingTank.new()
 		(Engine.get_main_loop() as SceneTree).root.add_child(tank)
-		var glass: Node3D = tank.get_node("TankModel")
 		var problem: String = ""
 		for species: Dictionary in DataManager.get_records(GameState.SPECIES_TABLE):
 			for stage: String in [Pairing.COURTING, Pairing.SAC]:
 				GameState.pairing_state.merge({ "stage": stage, "parents": [species["id"]] }, true)
 				tank.refresh()
+				# The home drawn now: the last one goes at the end of the frame.
+				var glass: Node3D = (tank.get_node("TankModel") as ModelSlot)._model
 				var walls: AABB = _box(glass, ["glass"])
 				var bed: float = _box(glass, ["substrate"]).end.y
 				var climbs: bool = TankRoom.habit_of(species["id"]) == TankRoom.Habit.TREE
@@ -311,17 +312,40 @@ func test_every_mother_has_room_for_three_leg_spans() -> String:
 					if not walls.grow(0.001).encloses(AABB(Vector3(body.position.x, walls.position.y, body.position.z), Vector3(body.size.x, 0.01, body.size.z))):
 						problem = "%s reaches out of the tank: %s in %s." % [species["id"], body, walls]
 					if climbs and i == 0:
-						var bark: AABB = _box(tank._cork)
-						if absf(body.position.z - bark.end.z) > 0.005 or body.position.y < bed + 0.1 or body.end.y > walls.end.y:
-							problem = "%s belongs on her cork: she is at %s, the cork at %s." % [species["id"], body, bark]
-					elif absf(body.position.y - bed) > 0.005:
-						problem = "%s must stand on the bed: her feet are at %.3f m, the bed at %.3f m." % [species["id"], body.position.y, bed]
-				if climbs != (tank._cork != null) or not walls.encloses(_box(tank._sac)):
-					problem = "%s: cork for climbers only, and the sac inside the tank." % species["id"]
+						# She lies on its ridges, so the highest one behind her counts.
+						var bark: float = -INF
+						for across: float in [0.1, 0.3, 0.5, 0.7, 0.9]:
+							var seen: Vector3 = _first(glass, "hide", Vector3(body.position.x + body.size.x * across, body.get_center().y, 9.0), Vector3.FORWARD)
+							if seen.is_finite():
+								bark = maxf(bark, seen.z)
+						if absf(body.position.z - bark) > 0.012 or body.position.y < bed + 0.1 or body.end.y > walls.end.y:
+							problem = "%s belongs on her cork: she is at %s, the bark ends at %s." % [species["id"], body, bark]
+					elif not climbs or i == 1:
+						# The soil right under the middle of it: snow and moss stand up along the glass.
+						var soil: float = _first(glass, "substrate", body.get_center() + Vector3.UP, Vector3.DOWN).y
+						if absf(body.position.y - soil) > 0.008:
+							problem = "%s must stand on the bed: the feet are at %.3f m, the bed at %.3f m." % [species["id"], body.position.y, soil]
+				if climbs != TankRoom.is_tree(tank._tank) or not walls.encloses(_box(tank._sac)):
+					problem = "%s: bark for climbers only, and the sac inside the tank." % species["id"]
 				if tank._pair.get_child_count() == 2 and _box(tank._pair.get_child(0)).intersects(_box(tank._pair.get_child(1)).grow(-0.02)):
 					problem = "%s: the two stand in each other." % species["id"]
 		tank.free()
 		return problem)
+
+
+## Where a look from `from` first meets this part of the tank. Worked out in the drawing's own voxels: in
+## the world its triangles are too small for the ray test.
+func _first(glass: Node3D, part: String, from: Vector3, way: Vector3) -> Vector3:
+	var mesh := glass.find_child(part, true, false) as MeshInstance3D
+	var faces: PackedVector3Array = mesh.mesh.get_faces()
+	var start: Vector3 = mesh.to_local(from)
+	var along: Vector3 = mesh.to_local(from + way) - start
+	var out: Vector3 = Vector3.INF
+	for i: int in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(start, along, faces[i], faces[i + 1], faces[i + 2])
+		if hit is Vector3 and from.distance_to(mesh.to_global(hit)) < from.distance_to(out):
+			out = mesh.to_global(hit)
+	return out
 
 
 ## The box around what `node` draws, in the world: every part, or the ones named.

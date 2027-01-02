@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cbiqsb3k64ad6"
-path="res://.godot/imported/prop_sentinel_crib.glb-ce70c0bcf69a185d34ad8ad9824fd59b.scn"
+uid="uid://dxs6alm2gc1or"
+path="res://.godot/imported/home_ground_jungle.glb-aff14c182bae70c1473e86e0fe3cdecd.scn"
 
 [deps]
 
-source_file="res://assets/voxels_cute/prop_sentinel_crib.glb"
-dest_files=["res://.godot/imported/prop_sentinel_crib.glb-ce70c0bcf69a185d34ad8ad9824fd59b.scn"]
+source_file="res://assets/voxels_cute/home_ground_jungle.glb"
+dest_files=["res://.godot/imported/home_ground_jungle.glb-aff14c182bae70c1473e86e0fe3cdecd.scn"]
 
 [params]
 

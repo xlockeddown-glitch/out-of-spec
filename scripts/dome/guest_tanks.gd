@@ -17,14 +17,12 @@ const GUESTS: Array[Dictionary] = [
 	# row's left end, and a lamp its right.)
 	{ "id": "basalt_thermal_vent", "x": -2.13, "long": LONGEST, "below": 0.85, "name": "VENT", "from": "Lava Tubes" },
 ]
-const TANK_MODEL: String = "res://assets/voxels/terrarium.glb"
 const EXUVIA_MODEL: String = "res://assets/voxels/tarantula_exuvia.glb"
 const SKEIN_MODEL: String = "res://assets/voxels/tarantula_silk_skein.glb"
 const VOXEL: float = 0.05
 ## They all live on or in the ground, so their tanks are long. The left end of the row has the most room.
 const LONG: float = 1.13
 const LONGEST: float = 1.36
-const DEEP: float = 1.2
 ## A board's height and depth, and how much longer than its tank it is.
 const BOARD_SIZE := Vector3(0.01, 0.04, 0.8)
 ## How far the board sits toward the room, so that a finished spool has a place in front.
@@ -80,10 +78,9 @@ func _tank(guest: Dictionary) -> Terrarium:
 	tank.species_id = id
 	tank.position = Vector3(guest["x"], -float(guest.get("below", 0.0)), 0.0)
 	_hang_shelf(tank, guest)
-	var glass: ModelSlot = _model(TANK_MODEL)
+	var glass: ModelSlot = _model("")  # Terrarium gives each its own home
+	glass.model_scale = VOXEL * float(guest.get("long", LONG)) / TankRoom.STRETCH[TankRoom.habit_of(id)].x
 	glass.name = "TankModel"  # Terrarium lays the bed by this name
-	glass.scale = Vector3(guest.get("long", LONG), 1.0, DEEP)
-	glass.emit_energy_overrides = { "emit_heat_lamp": 0.5 }
 	tank.add_child(glass)
 	var spider := Node3D.new()
 	spider.name = "Tarantula"
@@ -104,7 +101,6 @@ func _tank(guest: Dictionary) -> Terrarium:
 	bulb.radius = 0.03
 	bulb.height = 0.06
 	led.mesh = bulb
-	led.position = Vector3(_outside(guest) / 2.0 - 0.05, 0.05, 0.33)
 	tank.add_child(led)
 	tank.status_led = led
 	var lamp := OmniLight3D.new()
