@@ -92,8 +92,10 @@ func test_longest_name_and_line_fit() -> String:
 func test_hold_and_world_leave_together() -> String:
 	return await Held.new()._with_screen("bram", func(holder: Node, _pose: Dictionary) -> String:
 		var tree: SceneTree = holder.get_tree()
-		await Pages.Sizes.new()._frames()
-		var before: int = tree.get_node_count()
+		# Unrelated nodes can finish leaving the shared tree while a talk closes.
+		var earlier := Node.new()
+		tree.root.add_child(earlier)
+		earlier.queue_free()
 		for i: int in 30:
 			# Loading a book clears the walker's location. Walk up again each time.
 			var pose: Dictionary = GameState.npc_pose("bram")
@@ -101,7 +103,11 @@ func test_hold_and_world_leave_together() -> String:
 			GameState.player_places[who] = [pose.zone, 0]
 			CoopWalkers.out[who] = [pose.at.x + 1.0, 0.0, pose.at.y, 0.0, 0.0]
 			var talk: Talk = Held.new()._open(holder, "bram")
-			var world: WeakRef = weakref(talk._portrait.view.find_world_3d())
+			if talk == null or talk._portrait == null or talk._portrait.view == null:
+				return "Opening %d has no portrait view." % i
+			var portrait: NpcPortraitView = talk._portrait
+			var view: SubViewport = portrait.view
+			var world: WeakRef = weakref(view.find_world_3d())
 			if not GameState._talks.has(GameState.local_player_id) or world.get_ref() == null:
 				return "Opening %d has hold %s and world %s" % [i, GameState._talks, world.get_ref()]
 			match i % 6:
@@ -121,10 +127,14 @@ func test_hold_and_world_leave_together() -> String:
 					talk._input(back)
 			if not GameState._talks.is_empty():
 				return "Hold still active on exit %d" % i
-			await Pages.Sizes.new()._frames()
-			if holder.get_child_count() != 0 or world.get_ref() != null:
-				return "Portrait world survived exit %d" % i
-		return "" if tree.get_node_count() == before else "Nodes changed from %d to %d" % [before, tree.get_node_count()])
+			var deadline: SceneTreeTimer = tree.create_timer(1.0)
+			while is_instance_valid(talk) or is_instance_valid(portrait) or is_instance_valid(view) or world.get_ref() != null:
+				if deadline.time_left <= 0.0:
+					return "The talk or portrait world survived exit %d" % i
+				await tree.process_frame
+			if holder.get_child_count() != 0 or tree.get_first_node_in_group(Talk.GROUP) != null:
+				return "The talk left nodes in the tree on exit %d" % i
+		return "")
 
 
 func test_late_reply_after_escape() -> String:
