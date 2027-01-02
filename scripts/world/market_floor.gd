@@ -7,6 +7,7 @@ const PATH := "res://data/market_floor.json"
 const MODEL := "res://assets/voxels_cute/cute_square_floor_market.glb"
 const HALF := Vector2.ONE * 0.5
 const QUARTER := Vector2.ONE * 0.25
+const CORNERS: Array[Vector2i] = [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]
 const SALT: int = 1292
 
 var tiles: Array[Dictionary] = []
@@ -282,8 +283,8 @@ func _stamp(tile: Dictionary) -> StreetKit.Bag:
 static func _beside_pad(tile: Dictionary) -> bool:
 	if Terrain.level_points.is_empty():
 		return false
-	var low := Vector2i(tile.foot.position)
-	for step: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
+	var low := Vector2i(tile.foot.position.floor())
+	for step: Vector2i in CORNERS:
 		if Terrain.level_points.has(low + step):
 			return true
 	return false
@@ -324,8 +325,8 @@ func refresh(farm: Node, work: Array, places: Array[Vector2], parked: Array[Vect
 		_hang(farm.dug)
 
 
-## The ground under a stone only moves when its own cell is dug, and then the stone is gone.
-## So the stones are finished once, and a player's work only changes which of them are drawn.
+## Stones hide wherever digging or a pad changes the ground. Finish them once
+## so a player's work only changes which triangles are drawn.
 func _lay_all() -> void:
 	if _parts.is_empty():
 		_read_parts()
@@ -342,6 +343,13 @@ func _lay_all() -> void:
 		var old: Dictionary = _laid.get(tile.at, {})
 		if old.is_empty() or old.tile != tile:
 			var bag := _stamp(tile)
+			# Hidden stones return when a saved pad is lifted. Cache them on
+			# the natural corners, never at the height of the temporary pad.
+			if not Terrain.level_points.is_empty():
+				var low := Vector2i(tile.foot.position.floor())
+				for step: Vector2i in CORNERS:
+					if not heights.has(low + step):
+						heights[low + step] = Terrain.natural(low + step)
 			# The drawn ground splits each meter diagonally. Follow both faces
 			# under each lip, including the corners on the far side of the split.
 			var vertices := bag.verts

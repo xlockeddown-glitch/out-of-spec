@@ -190,6 +190,38 @@ func test_a_restored_farm_gets_no_paving_on_work_and_clearing_brings_it_back() -
 	return await FrontTests.Ground.new()._on_the_farm(_restored)
 
 
+func test_a_half_cobble_next_to_a_saved_pad_returns_to_the_slope() -> String:
+	# The pad ends at x = -2. The eastern half of the next meter still
+	# shares that corner, even though its left edge rounds toward -1.
+	var paving := MarketFloor.new()
+	var corner := Vector2i(-2, 82)
+	var at := Vector2(-1.25, 82.25)
+	var foot := Rect2(at - MarketFloor.QUARTER, MarketFloor.HALF)
+	paving.tiles.append({"at": at, "foot": foot, "cell": Terrain.cell_at(at), "roll": 1, "drain": false,
+			"warm": 0.0, "path": 1.0, "edge": 0.5, "east": true})
+	var saved := Terrain.level_points
+	var levels: Dictionary[Vector2i, float] = {corner: Terrain.natural(corner) + 1.0}
+	Terrain.level_points = levels
+	var farm := FirstDome.bare(GameState.world_seed)
+	paving.refresh(farm, [], [], [])
+	var hidden := paving.mesh == null
+	levels.clear()
+	paving.refresh(farm, [], [], [])
+	var problem := ""
+	if not hidden or paving.mesh == null:
+		problem = "The cobble did not make way for the pad and return."
+	else:
+		var heights: Dictionary[Vector2i, float] = {}
+		for v: Vector3 in paving.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if v.y - RoadSurface.ground_m(Vector2(v.x, v.z), farm.dug, heights) > 0.025:
+				problem = "The cobble is still at the height of the removed pad."
+				break
+	Terrain.level_points = saved
+	farm.free()
+	paving.free()
+	return problem
+
+
 func _restored(world: RefCounted, farm: Node) -> String:
 	var plazas := farm.find_child("StationPlazas", true, false) as StationPlazas
 	var paving := plazas._floor
