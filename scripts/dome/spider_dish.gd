@@ -9,14 +9,12 @@ extends Node3D
 ## Places are in the tank model's own voxels from the middle of its floor. Everything here is a
 ## [PLACEHOLDER].
 
-## Per tank model: the dish's middle, the height it stands at, how near its edge she comes, and the
-## roach's way about, clear of the hide, the plants and her usual spot. It is caught where that begins.
-const PLACES: Dictionary[String, Dictionary] = {
-	"terrarium.glb": { "dish": Vector2(-3.5, 2.0), "height": 4.0, "edge": -2.0,
-		"way": [Vector2(4.3, 1.6), Vector2(4.5, -2.2), Vector2(0.0, -2.4)] },
-	"sentinel_crib.glb": { "dish": Vector2(-3.5, 2.6), "height": 3.0, "edge": -2.1,
-		"way": [Vector2(3.8, 2.9), Vector2(4.2, -0.3)] },
-}
+## The dish's middle, how near its edge she comes, and the roach's way about, clear of the hide, the plants
+## and her usual spot. It is caught where that begins. DEEP is the home with the dug burrow.
+const PLACE: Dictionary = { "dish": Vector2(-3.5, 2.0), "edge": -2.0,
+	"way": [Vector2(4.3, 1.6), Vector2(4.5, -2.2), Vector2(0.0, -2.4)] }
+const PLACE_DEEP: Dictionary = { "dish": Vector2(-4.4, 1.9), "edge": -3.1,
+	"way": [Vector2(4.4, 2.4), Vector2(4.4, -2.2), Vector2(1.2, -2.4)] }
 const DISH_R: float = 1.4
 const DISH_H: float = 0.75
 const STONE := Color(0.62, 0.6, 0.56)
@@ -54,7 +52,7 @@ var _glass: ModelSlot
 var _terrarium: Terrarium
 var _body: Node3D
 var _climbs: bool = false
-## Her burrow (SpiderHabits) stands on the back half of the roach's way.
+## Her burrow's mouth is at the end of the roach's way.
 var _digs: bool = false
 var _span: float = 0.0
 var _spot: Dictionary
@@ -131,7 +129,7 @@ func _ready() -> void:
 	_glass = get_parent().get_node("TankModel") as ModelSlot
 	_terrarium = get_parent() as Terrarium
 	_body = _terrarium._model if _terrarium != null else get_parent().get_node("SpiderModel") as Node3D
-	_spot = PLACES[_glass.model_path.get_file()]
+	_spot = PLACE_DEEP if TankRoom.is_deep(_glass) else PLACE
 	_climbs = TankRoom.habit_of(SpiderCare.species_of(GameState, tank)) == TankRoom.Habit.TREE
 	_digs = TankRoom.habit_of(SpiderCare.species_of(GameState, tank)) == TankRoom.Habit.BURROW
 	_span = TankRoom.leg_span(_body)
@@ -146,7 +144,7 @@ func _ready() -> void:
 func _build_dish() -> void:
 	var size: float = _glass.model_scale * minf(_glass.scale.x, _glass.scale.z)
 	_bowl.name = "WaterDish"
-	_bowl.position = _at(_spot["dish"], (float(_spot["height"]) - TankRoom.FLOOR) * _glass.scale.y * _glass.model_scale)
+	_bowl.position = _at(_spot["dish"])
 	var wall := RoundKit.node(_bowl, "Stone", "spider_stoneware", TankCareArt.bowl.bind(STONE))
 	wall.scale = Vector3.ONE * size
 	_water.name = "Water"

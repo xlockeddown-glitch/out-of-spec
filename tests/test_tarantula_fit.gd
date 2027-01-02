@@ -143,15 +143,14 @@ func _span(stands_on: Node3D) -> float:
 	return longest
 
 
-## The floor's length and the headroom over it in metres, from the model's own parts: the bed, or in
-## the crib, whose walls are all one part, the pane set between them.
+## The floor's length and the headroom over it in metres, from the model's own soil and glass.
 func _inside(tank: ModelSlot) -> Vector2:
 	var parts: Dictionary[String, AABB] = {}
 	for mesh: Node in tank.find_children("*", "MeshInstance3D", true, false):
 		parts[String(mesh.name)] = (mesh as MeshInstance3D).global_transform * (mesh as MeshInstance3D).get_aabb()
 	var pane: AABB = parts["glass"]
-	var bed: AABB = parts.get("substrate", pane)
-	var floor_y: float = bed.end.y if parts.has("substrate") else tank.global_position.y + TankRoom.floor_y(tank)
+	var bed: AABB = parts["substrate"]
+	var floor_y: float = tank.global_position.y + TankRoom.floor_y(tank)
 	return Vector2(bed.size.x, pane.end.y - floor_y)
 
 
@@ -193,12 +192,14 @@ func test_tree_spiders_climb_and_the_others_stay_down() -> String:
 			var spider: Node3D = (tank as Terrarium).tarantula
 			var up: float = spider.position.y - TankRoom.floor_y(glass)
 			var tree: bool = TankRoom.habit_of((tank as Terrarium).species_id) == TankRoom.Habit.TREE
-			if tree != tank.has_node("Cork") or tree != (up > 0.1):
-				return "%s: %.2f m off the floor, cork %s." % [tank.name, up, tank.has_node("Cork")]
+			if tree != glass.model_path.get_file().begins_with("home_tree") or tree != (up > 0.1):
+				return "%s: %.2f m off the floor in %s." % [tank.name, up, glass.model_path.get_file()]
 			if tree:
 				climbers += 1
-				if _outside_mm(tank.get_node("Cork"), glass) > SLACK_MM:
-					return "%s's cork is through the glass." % tank.name
+				# The bark is behind her, as high as she climbs.
+				var bark: AABB = (glass.find_child("hide", true, false) as MeshInstance3D).get_aabb()
+				if bark.end.y * glass.model_scale * glass.scale.y < TankRoom.floor_y(glass) + TankRoom.inside(glass).y * SpiderHabits.PERCHES[SpiderHabits.Part.DAY]:
+					return "%s's bark ends below her tube." % tank.name
 				if (spider.basis * Vector3.FORWARD).y < 0.99:
 					return "%s should sit head up." % tank.name
 				(tank as Terrarium)._sulk = 1.0
