@@ -134,6 +134,39 @@ func test_the_hulls_hold_every_solid_in_the_scene() -> String:
 	return ""
 
 
+## On some farms the gnat shelf stands at its other place (GlowGnats.shelf). Tractors go round it there.
+func test_tractors_go_round_the_shelf_at_its_other_place() -> String:
+	if RoverAutopilot.SHELF_AT != GameState.Gnats.TREE:
+		return "The autopilot has the shelf at %s" % RoverAutopilot.SHELF_AT
+	var farm: Node = GameState.get_script().new()
+	farm.build_registry()
+	farm.set_world_seed(44)
+	var other: Vector2 = GameState.Gnats.OTHER_TREE
+	var id: String = farm.rover_for(farm.HOST_PLAYER_ID)
+	farm.park_rover(id, Transform3D(Basis.IDENTITY, Vector3(other.x, 0.0, other.y + 5.0)))
+	farm.rover_routes[id] = { "stops": ["crop_fields", "bram_bay"], "index": 0 }
+	farm.step_autopilot(0.01)
+	var out: String = "" if RoverAutopilot._shelf == other else "Driving does not ask where the shelf is. "
+	RoverAutopilot.keep_off_shelf(other)
+	var plan: PackedVector2Array = RoverAutopilot._outline(other, Vector2(0.675, 0.37), -PI * 0.25, 0.0)
+	var held: Array[PackedVector2Array] = _scene_plans().duplicate()
+	_plans = held.filter(func(solid: PackedVector2Array) -> bool: return not Geometry2D.is_point_in_polygon(GameState.Gnats.TREE, solid))
+	_plans.append(plan)
+	var starts: Array[Vector3] = [Vector3(other.x - 2.0, 0.0, other.y + 4.0), Vector3(other.x - 5.0, 0.0, other.y)]
+	for stop: String in RoverAutopilot.stop_ids():
+		starts.append(_stop(stop))
+	for from: Vector3 in starts:
+		for stop: String in RoverAutopilot.stop_ids():
+			if out == "" and from != _stop(stop):
+				out = _check(from, _stop(stop), 0.1)
+	if out == "":
+		out = _check(Vector3(11.8, 0.0, -1.5), Vector3(11.8, 0.0, 7.0), 0.1)
+	_plans = held
+	RoverAutopilot.keep_off_shelf(RoverAutopilot.SHELF_AT)
+	farm.free()
+	return out
+
+
 func test_a_wall_across_the_approach_stops_the_route() -> String:
 	var farm := preload("res://scripts/autoload/GameState.gd").new()
 	farm.build_registry()

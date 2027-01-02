@@ -114,9 +114,11 @@ static func _drive() -> void:
 		_outlines = RoverAutopilot.solid_outlines())
 	for leg: Array in _legs:
 		_old_ways.append([leg[0], leg[1], Terrain.ROVER_HALF_WIDTH_M])
-	for leg: Array in _all_legs(_stops(false)):
-		if leg not in _legs:
-			_new_ways.append([leg[0], leg[1], Terrain.ROVER_HALF_WIDTH_M])
+	# With the shelf in its usual place, whichever one this farm uses: a deal goes by the seed alone.
+	RoverAutopilot.among(RoverAutopilot.solids(), func() -> void:
+		for leg: Array in _all_legs(_stops(false)):
+			if leg not in _legs:
+				_new_ways.append([leg[0], leg[1], Terrain.ROVER_HALF_WIDTH_M]))
 	for id: String in NpcRounds.ids():
 		var then: Array[Dictionary] = route(id)
 		var now: Array[Dictionary] = NpcRounds.route_points(id)

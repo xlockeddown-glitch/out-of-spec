@@ -147,16 +147,28 @@ static func _settle_circus(gs: Node) -> int:
 static func _settle_dome(gs: Node) -> int:
 	var mine: Callable = LabDome.on_footprint
 	var built: int = _take_up_structures(gs, mine)
-	var moved: int = _move_well_rig(gs, mine)
+	var moved: int = 0
 	# A hand inside the walls, so a rover parked up against them later on stays where it is.
 	for plan: PackedVector2Array in [LabDome.circle(-0.2), LabDome.porch(-0.2)]:
 		moved += _rovers_off(gs, plan, LabDome.DOOR) + _walkers_off(gs, plan)
+	# The gnats' jar shelf had to move for it, and stands in one of two places.
+	var shelf: Vector2 = GameState.Gnats.shelf(gs)
+	for solid: Array in RoverAutopilot.solids(shelf):
+		if solid[0] == shelf:
+			var plan: PackedVector2Array = RoverAutopilot._outline(shelf, solid[1], solid[2], -0.15)
+			moved += _rovers_off(gs, plan) + _walkers_off(gs, plan)
+	# After them, so its new pad is clear of where they stand now.
+	moved += _move_well_rig(gs, mine)
 	if gs.is_inside_tree():
 		if built > 0:
 			gs.post_phone(LabDome.CLEARED)
 		if moved > 0:
 			gs.post_phone(LabDome.MOVED)
 	return built + moved
+
+
+## The search goes outward and stops at the first clear pad, so this only counts on a farm built full.
+const FAR_PAD: int = 60
 
 
 ## A well rig whose pad is under the dome goes to the nearest clear pad, with its work kept.
@@ -170,7 +182,7 @@ static func _move_well_rig(gs: Node, is_cell_mine: Callable) -> int:
 	for id: Variant in gs.rover_transforms:
 		if id != GameState.TUNNEL_ROVER and not gs.rover_is_away(id):
 			rovers.append(gs.rover_transforms[id])
-	var pad: Dictionary = WellRig.pad_near(gs, WellRig.site_of(old), rovers, [])
+	var pad: Dictionary = WellRig.pad_near(gs, WellRig.site_of(old), rovers, WellRig.on_foot(gs), FAR_PAD)
 	if pad.is_empty():
 		return 0
 	gs.well_state["cell0"] = [pad.cell0.x, pad.cell0.y]

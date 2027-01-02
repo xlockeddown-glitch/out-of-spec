@@ -54,9 +54,9 @@ static func fixed_cells(world_seed: int = GameState.world_seed) -> Dictionary[Ve
 
 ## The same with the dome that stood there first: what a farm's finds and games are dealt round (FirstDome).
 static func first_cells(world_seed: int) -> Dictionary[Vector2i, String]:
-	if _fixed_cells.is_empty() or _first_cells.is_empty() or _first_seed != world_seed:
-		_first_cells = lane_context(world_seed)["first"]
-		_first_seed = world_seed
+	if _first_cells.is_empty() or _first_seed != world_seed:
+		_fixed_cells = {}
+	fixed_cells(world_seed)  # One sweep makes both.
 	return _first_cells
 
 
