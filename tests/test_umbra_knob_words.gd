@@ -9,7 +9,7 @@ const NOTE: String = "_note"
 ## Texts this test leaves out: the posts' short names, by the start of their path, and the names the code
 ## looks a color up by, by the end of it.
 const NOT_UNDER: String = "umbra/meters/posts/"
-const NOT_LINES: Array[String] = ["/layout/shade", "/layout/panel"]
+const NOT_LINES: Array[String] = ["/layout/shade"]
 ## Text that may keep the tag, by its path, and why. Nothing else may. Today nothing needs it.
 const MAY_KEEP_TAG: Dictionary[String, String] = {}
 ## The {fields} and percent marks of each line, in order. The case scripts fill them in. A line that
