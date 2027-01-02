@@ -310,6 +310,14 @@ def hits(piece, start, way):
     return far
 
 
+def outward(p, n, t):
+    """Turns each triangle so that its front is on the side of its normals. The sculpt tools leave that to the writer."""
+    t = A(t).reshape(-1, 3)
+    face = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+    back = np.einsum("ij,ij->i", face, n[t].sum(1)) < 0
+    return p, n, np.where(back[:, None], t[:, ::-1], t)
+
+
 def bound_hole(piece, root, way, limb, r=.012):
     """A rolled edge on `piece` where a limb comes out of it: `limb` is the points of the ear or the tail."""
     way = unit(A(way, float))
@@ -333,8 +341,42 @@ def bound_hole(piece, root, way, limb, r=.012):
     for _ in range(3):
         far[:-1] = (np.roll(far[:-1], 1) + 2 * far[:-1] + np.roll(far[:-1], -1)) / 4
         far[-1] = far[0]
-    p, n, t = loop(ring + far[:, None] * way, r, None, 7, way)[:3]
+    p, n, t = outward(*loop(ring + far[:, None] * way, r, None, 7, way)[:3])
     return piece + [(paint(BINDING), p, n, t, [p * 0] * len(piece[0][4]))]
+
+
+def bound_ear(piece, ear, r):
+    """A rolled edge on a hat, along the line where the ear comes out of it."""
+    middle = np.concatenate([s[1] for s in piece]).mean(0)
+    edges = np.concatenate([p[t[:, k]] for p, t in ((s[1], s[3]) for s in ear) for k in ((0, 1), (1, 2), (2, 0))])
+    ends = edges.reshape(-1, 3)
+    off = np.linalg.norm(ends - middle, axis=1)
+    out = (off - hits(piece, np.broadcast_to(middle, ends.shape), unit(ends - middle))).reshape(-1, 2)
+    cross = out[:, 0] * out[:, 1] < 0
+    if cross.sum() < 8:
+        return piece
+    share = (out[cross, 0] / (out[cross, 0] - out[cross, 1]))[:, None]
+    met = edges[cross, 0] + (edges[cross, 1] - edges[cross, 0]) * share
+    center = met.min(0) * .5 + met.max(0) * .5
+    way = unit(A([center - middle]))[0]
+    side = unit(np.cross(way, [1, 0, 0]))
+    other = np.cross(way, side)
+    flat = met - center
+    turns, wide = np.arctan2(flat @ other, flat @ side), np.hypot(flat @ side, flat @ other)
+    turn = np.linspace(-np.pi, np.pi, 25)
+    size = A([wide[np.cos(turns - k) > np.cos(.3)].max(initial=0) for k in turn[:-1]])
+    size[size == 0] = np.median(size[size > 0])
+    for _ in range(2):
+        size = (np.roll(size, 1) + 2 * size + np.roll(size, -1)) / 4
+    size = np.r_[size, size[0]] + r * .4
+    ring = center + np.outer(np.cos(turn) * size, side) + np.outer(np.sin(turn) * size, other)
+    lines = unit(ring - middle)
+    far = hits(piece, np.broadcast_to(middle, ring.shape), lines)
+    far = np.where(np.isnan(far), np.nanmedian(far), far)
+    for _ in range(2):
+        far[:-1] = (np.roll(far[:-1], 1) + 2 * far[:-1] + np.roll(far[:-1], -1)) / 4
+        far[-1] = far[0]
+    return piece + [(paint(BINDING), *outward(*loop(middle + lines * far[:, None], r, None, 7, way)[:3]), [])]
 
 
 def paint(color):
@@ -359,7 +401,7 @@ def ball(piece, bone, size, lining=False):
     if lining:
         at, sizes = bone.place(A([.5]), A([0.0]), A([0.0]))[0], A([size, bone.long * .8, size])
     got = skin(egg(at, tuple(sizes)), at - sizes * 1.2, at + sizes * 1.2, size / 7, 260)
-    return piece + [(look, got[0], got[1], got[2], [])]
+    return piece + [(look, *outward(*got[:3]), [])]
 
 
 def write(name, parts):
@@ -445,10 +487,7 @@ def dress(name):
             if name == "tuss":
                 for ear in ("EarLeft", "EarRight"):
                     ear = f"head__loose_{ear}"
-                    points = np.concatenate([x[1] for x in hero.parts[ear]])
-                    low = points[points[:, 1] < at[ear][1] + .14].mean(0)
-                    way = low - at[ear]
-                    piece = bound_hole(piece, at[ear] - way * .5, way, points, .013)
+                    piece = bound_ear(piece, hero.parts[ear], .013)
             done[part] = (at["head"], piece, [])
         elif part[:-2] in LOWERS:
             hip, knee, ankle = (A(p) * [s, 1, 1] for p in OLD_LEG)

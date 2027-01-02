@@ -89,6 +89,41 @@ func test_each_body_stays_within_its_limits() -> String:
 	)
 
 
+## A triangle wound the wrong way is not drawn, and leaves a hole you can see through.
+func test_every_triangle_faces_outward() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		for file: String in ["hero_%s", "hero_%s_wear"]:
+			var path: String = "res://assets/voxels_cute/%s.glb" % (file % model.body())
+			var scene: Node = (load(path) as PackedScene).instantiate()
+			var problem: String = ""
+			for piece: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+				for i: int in piece.mesh.get_surface_count():
+					var away: float = _facing_away(piece.mesh.surface_get_arrays(i))
+					if away > 0.03:
+						problem = "%d%% of %s faces inward." % [roundi(away * 100.0), piece.name]
+			scene.free()
+			if problem != "":
+				return problem
+		return ""
+	)
+
+
+## The share of the surface that faces against its own normals.
+func _facing_away(arrays: Array) -> float:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var away: float = 0.0
+	var whole: float = 0.0
+	for i: int in range(0, order.size(), 3):
+		var a: Vector3 = points[order[i]]
+		var face: Vector3 = (points[order[i + 2]] - a).cross(points[order[i + 1]] - a)
+		whole += face.length()
+		if face.dot(normals[order[i]] + normals[order[i + 1]] + normals[order[i + 2]]) < 0.0:
+			away += face.length()
+	return away / maxf(whole, 0.000001)
+
+
 func test_each_body_stands_on_the_ground_at_the_same_height() -> String:
 	return _each(func(model: WalkerModel) -> String:
 		model._hero.settle()
@@ -219,6 +254,9 @@ func test_any_frame_length_and_any_jump_is_safe() -> String:
 					_step(model, delta)
 				if not _finite(model):
 					return "A frame of %.3f s throws a part away." % delta
+				for bit: HeroBody.Loose in model._hero.loose:
+					if speed == 0.0 and delta >= 0.1 and bit.node.quaternion.get_angle() > 0.1:
+						return "%s never rests at frames of %.3f s." % [bit.node.name, delta]
 		return ""
 	)
 
