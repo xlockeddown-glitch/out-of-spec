@@ -217,6 +217,8 @@ func _ready() -> void:
 	host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(host)
 	host.add_to_group(QuestsUI.MODAL_GROUP)
+	if Structures.Lots.ROWS.has(quest):
+		host.set_meta(PhoneZoom.BESIDE_PHONE, true)
 	if not _paper.is_empty():
 		_shell = _paper_shell(host, _paper.title, 620.0, 56.0)
 		_shell.title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

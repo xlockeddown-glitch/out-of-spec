@@ -27,6 +27,8 @@ const OWN_FIT: StringName = &"phone_own_fit"
 const NO_CLOSE: StringName = &"phone_no_close"
 ## A page with this meta belongs to play: it keeps to the right, so the middle of the world stays in view.
 const AT_RIGHT: StringName = &"phone_at_right"
+## A page that leaves the open field phone visible beside it.
+const BESIDE_PHONE: StringName = &"phone_beside"
 ## A bar with this meta stays at the bottom of the screen, off the view it is used with.
 const AT_BOTTOM: StringName = &"phone_at_bottom"
 ## A page with this meta asks for a press at the right moment: it is only made as large as still fits
@@ -395,7 +397,7 @@ static func host_of(panel: Control, page: Node) -> Control:
 
 
 func _grow_keys() -> void:
-	var least: float = ceilf(KEY / (pixels() * _zoom()))
+	var least: float = ceilf(KEY / (pixels() * _zoom(_room())))
 	for node: Node in _inside(_panel):
 		var key := node as Control
 		if not (key is BaseButton or key is Slider or key is LineEdit):
@@ -411,7 +413,7 @@ func _grow_keys() -> void:
 ## A wide page is not made much larger, so its smallest words are given a larger letter. One with a
 ## place of its own keeps its size: there may be no room around it.
 func _grow_words() -> void:
-	var least: int = ceili(WORDS / (pixels() * _zoom()))
+	var least: int = ceili(WORDS / (pixels() * _zoom(_room())))
 	for node: Node in _inside(_panel):
 		if node.get_parent() is Container:
 			_enlarge(node as Control, least)
@@ -454,8 +456,16 @@ static func _word_parts(it: Control) -> Array[StringName]:
 	return []
 
 
-func _zoom() -> float:
-	var room: Vector2 = _keys.get_viewport_rect().size
+func _room() -> Vector2:
+	var room := _keys.get_viewport_rect().size
+	if _host.get_meta(BESIDE_PHONE, false):
+		for hud: FieldPhoneHUD in get_tree().get_nodes_in_group(FieldPhoneHUD.PHONE_GROUP):
+			if hud.get_viewport() == _host.get_viewport() and hud.is_visible_in_tree() and not hud.put_away:
+				room.x = minf(room.x, hud.get_global_rect().position.x)
+	return room
+
+
+func _zoom(room: Vector2) -> float:
 	var wide: float = minf(MOST, (room.x - EDGE * 2.0) / maxf(1.0, _panel.size.x))
 	if _whole:
 		wide = minf(wide, (room.y - EDGE * 2.0) / maxf(1.0, _panel.size.y))
@@ -465,8 +475,8 @@ func _zoom() -> float:
 
 
 func _place() -> void:
-	var room: Vector2 = _keys.get_viewport_rect().size
-	var zoom: float = _zoom()
+	var room: Vector2 = _room()
+	var zoom: float = _zoom(room)
 	var side: float = KEY / pixels()
 	var inside: Rect2 = _host.get_global_transform().affine_inverse() * _panel.get_global_rect()
 	var tall: float = inside.size.y * zoom

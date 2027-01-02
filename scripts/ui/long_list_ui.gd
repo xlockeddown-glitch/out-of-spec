@@ -195,6 +195,7 @@ func turn_to(to: int) -> void:
 	if page > 0:
 		_pages[page - 1].close_page()
 	page = to
+	set_meta(PhoneZoom.BESIDE_PHONE, page > 0 and _pages[page - 1] is LotsPage)
 	_yard.visible = page == 0
 	for i: int in _pages.size():
 		_pages[i].visible = i == page - 1
