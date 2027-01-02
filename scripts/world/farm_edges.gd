@@ -347,7 +347,7 @@ func build(world_seed: int) -> void:
 	_refresh()
 
 
-## [PLACEHOLDER] A handful of long flakes per side, nearly parallel with the bank.
+## [PLACEHOLDER] A handful of long, low pillows per side, nearly parallel with the bank.
 func _ribs(world_seed: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var half: float = Terrain.HALF_M
@@ -358,8 +358,8 @@ func _ribs(world_seed: int) -> Array[Dictionary]:
 			var deep: float = lerpf(9.0, 24.0, _roll(world_seed, side, i, 62))
 			var at := Vector2(run, -half - deep).rotated(angle)
 			var turn: float = -angle + lerpf(-0.36, 0.36, _roll(world_seed, side, i, 63))
-			var size := Vector3(lerpf(2.9, 4.2, _roll(world_seed, side, i, 64)),
-					lerpf(0.65, 0.98, _roll(world_seed, side, i, 65)), lerpf(0.60, 0.94, _roll(world_seed, side, i, 66)))
+			var size := Vector3(lerpf(2.3, 2.9, _roll(world_seed, side, i, 64)),
+					lerpf(0.65, 0.98, _roll(world_seed, side, i, 65)), lerpf(0.60, 0.75, _roll(world_seed, side, i, 66)))
 			var kind: StringName = BiomeData.biome_at(at.clampf(-half, half))
 			var tone: float = lerpf(0.85, 1.02, _roll(world_seed, side, i, 67))
 			out.append({"at": at, "size": size, "shape": 2, "turn": turn, "kind": kind, "tone": tone,
@@ -592,38 +592,61 @@ static func foot_mesh() -> ArrayMesh:
 	return _foot_mesh
 
 
-## The same rounded shoulders as the little stones in FarmBorders, with a buried
-## underside so a tilted stone is still closed on a steep bank. Keep the original
-## three batches, sizes and seeded groups. The narrow ones sit in the thin skirts.
+## Worn cushions of rock like the layered ones along the farm, in the original three drawings, sizes and
+## seeded groups. Each is closed underneath, so a tilted one still looks whole on a steep bank.
 static func boulder_mesh() -> ArrayMesh:
 	if _boulder_mesh == null:
-		_boulder_mesh = _round_rock(Vector2(1.0, 0.94), 1.0, 10, 0.10)
+		_boulder_mesh = _cushions(Vector2(1.0, 0.92), 12, [Vector2(0.92, -0.32), Vector2(1.0, 0.18), Vector2(0.94, 0.46),
+				Vector2(0.80, 0.77), Vector2(0.44, 0.96)], 2.5, 0.07, Vector2(-0.10, 0.06), 0.0)
 	return _boulder_mesh
 
 
+## Two knuckles leaning on each other, the left one taller.
 static func slab_mesh() -> ArrayMesh:
 	if _slab_mesh == null:
-		_slab_mesh = _round_rock(Vector2(0.75, 0.48), 0.91, 9, 0.13)
+		_slab_mesh = _cushions(Vector2(0.96, 0.56), 14, [Vector2(0.92, -0.32), Vector2(1.0, 0.10), Vector2(0.97, 0.40),
+				Vector2(0.89, 0.70), Vector2(0.68, 0.90), Vector2(0.36, 0.98)], 2.3, 0.05, Vector2(-0.06, 0.05), 0.36)
 	return _slab_mesh
 
 
+## A low, blunt pillow.
 static func plate_mesh() -> ArrayMesh:
 	if _plate_mesh == null:
-		_plate_mesh = _round_rock(Vector2(1.04, 0.72), 0.48, 7, 0.08)
+		_plate_mesh = _cushions(Vector2(1.06, 0.76), 14, [Vector2(0.94, -0.32), Vector2(1.0, 0.08), Vector2(0.96, 0.26),
+				Vector2(0.78, 0.41), Vector2(0.42, 0.48)], 3.0, 0.06, Vector2(0.06, 0.0), 0.0)
 	return _plate_mesh
 
 
-static func _round_rock(wide: Vector2, tall: float, sides: int, bulge: float) -> ArrayMesh:
+## `rings` are (reach, height) from the buried foot up. `square` above 2 makes the outline blunter than an oval,
+## `bulge` uneven. The top drifts by `lean`, and `saddle` lowers a band across x to part two humps.
+static func _cushions(wide: Vector2, sides: int, rings: Array[Vector2], square: float, bulge: float, lean: Vector2, saddle: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings: Array[Vector3] = [Vector3(0.86, -0.32 / tall, 0.72), Vector3(1.0, 0.18, 1.0),
-			Vector3(0.88, 0.62, 1.0), Vector3(0.55, 0.91, 1.0)]
-	var bottom := _dome(surface, 0, Vector3.ZERO, wide, tall, sides, rings, Vector2.ONE, bulge)
-	surface.set_color(Color.WHITE * (0.72 / PALEST))
-	surface.add_vertex(Vector3(0.0, -0.32, 0.0))
+	var top: float = rings.back().y
+	# The crown's own point, then the one under the foot.
+	var points: Array[Vector2] = rings + ([Vector2(0.0, top + 0.02), Vector2(0.0, -0.32)] as Array[Vector2])
+	for k: int in points.size():
+		var ring: Vector2 = points[k]
+		var drift: Vector2 = lean * maxf(ring.y, 0.0)
+		for i: int in (sides if k < rings.size() else 1):
+			var way := Vector2.from_angle(TAU * i / sides)
+			var blunt: float = pow(pow(absf(way.x), square) + pow(absf(way.y), square), -1.0 / square)
+			var angle: float = way.angle()
+			var reach: float = ring.x * blunt * (1.0 + bulge * (0.6 * sin(2.0 * angle + 0.7 + ring.y) + 0.4 * sin(3.0 * angle + 2.0 * ring.y)))
+			var at: Vector2 = way * reach * wide + drift
+			var y: float = ring.y
+			if y > 0.0:
+				# The right hump is lower, and the dip between them is soft.
+				y *= 1.0 - saddle * (exp(-pow((at.x - 0.14) / 0.20, 2.0)) + 0.45 * smoothstep(0.14, 0.5, at.x))
+			surface.set_color(Color.WHITE * ((0.72 if ring.y < 0.0 else 1.0) / PALEST))
+			surface.add_vertex(Vector3(at.x, y, at.y))
+	var crown: int = rings.size() * sides
 	for i: int in sides:
-		surface.add_index(bottom)
-		surface.add_index((i + 1) % sides)
-		surface.add_index(i)
+		var j: int = (i + 1) % sides
+		for low: int in range(0, crown - sides, sides):
+			for corner: int in [low + i, low + j, low + sides + i, low + j, low + sides + j, low + sides + i]:
+				surface.add_index(corner)
+		for corner: int in [crown - sides + i, crown - sides + j, crown, j, i, crown + 1]:
+			surface.add_index(corner)
 	surface.generate_normals()
 	return surface.commit()

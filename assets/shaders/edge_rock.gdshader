@@ -37,10 +37,10 @@ void vertex() {
 }
 
 void fragment() {
-	// A little of its flat faces, so it looks broken and not blown.
+	// Only a breath of its flat faces: worn smooth, with a hand-made touch left.
 	vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	face *= sign(dot(face, VIEW));
-	NORMAL = normalize(mix(NORMAL, face, 0.22));
+	NORMAL = normalize(mix(NORMAL, face, 0.05));
 	vec3 up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float rough = value_noise(world_at.xz * 2.7 + world_at.y * 1.9) - 0.5;
 	// A dark foot, the rock, and a top the sun has bleached.
