@@ -22,7 +22,7 @@ def stone(model, name, depth):
             outline.append((.35*cos(angle+pi/4)*2**.5, (depth-.12)*sin(angle+pi/4)*2**.5, cos(a), sin(a)))
     points, normals, faces = [], [], []
     count = len(outline)
-    for radius, y, tilt in [(.12, -.009, pi/2), (.119, .006, .78), (.087, .012, .12), (.054, .013, 0)]:
+    for radius, y, tilt in [(.12, -.009, pi/2), (.119, .009, .78), (.087, .012, .12), (.054, .013, 0)]:
         for i, (x, z, dx, dz) in enumerate(outline):
             # Thumb marks in the edge. Keep the broad face smooth for the inlays.
             r = radius + .007*sin(2.4*i+.6)

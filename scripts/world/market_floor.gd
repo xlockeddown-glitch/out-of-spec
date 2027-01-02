@@ -82,8 +82,20 @@ func plan(world_seed: int, taken: Array[Rect2], ground: FarmBorders.Taken, finds
 			if RoadEdges._hits(nearby, foot) or StationPlazas._could_hold_stand(foot, ground, gap) \
 					or kept.any(func(p: Vector2) -> bool: return foot.grow(gap).has_point(p)):
 				continue
-			var drain: bool = lane < _data.lane_m[0] and posmod(x, int(_data.drain_spacing_m)) == 0
-			tiles.append({"at": at, "cell": cell, "foot": foot, "roll": roll, "drain": drain, "path": path})
+			tiles.append({"at": at, "cell": cell, "foot": foot, "roll": roll, "drain": false, "path": path})
+	# One lit drain near each bend or stall. Choose before player edits so
+	# digging or parking never shifts the lights to another stone.
+	for point: Array in _data.drains:
+		var socket := StationLayout.point(point)
+		var best: float = _data.drain_reach_m
+		var drain: Dictionary = {}
+		for tile: Dictionary in tiles:
+			var distance := socket.distance_to(tile.at)
+			if distance < best:
+				drain = tile
+				best = distance
+		if not drain.is_empty():
+			drain.drain = true
 
 
 func _plan_lines(nearby: Array[Rect2], ground: FarmBorders.Taken, kept: Array[Vector2], gap: float,
@@ -208,8 +220,8 @@ func _pave(dug: Dictionary[Vector2i, int]) -> void:
 	for i: int in tiles.size():
 		if shown[i]:
 			_stamp(bag, tiles[i])
-	# The drawn ground splits each meter diagonally. Sample that same surface
-	# under each lip, rather than balancing a whole stone on its center.
+	# The drawn ground splits each meter diagonally. Follow both faces
+	# under each lip, including the corners on the far side of the split.
 	var heights: Dictionary[Vector2i, float] = {}
 	var vertices := bag.verts
 	for i: int in vertices.size():
