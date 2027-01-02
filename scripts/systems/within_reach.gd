@@ -80,6 +80,21 @@ static func ideas_open(farm: Node, player_id: String) -> bool:
 	return _day(farm, "ideas") and not FirstDays.is_newcomer(farm, player_id)
 
 
+## Places that keep offering work between visits, from the same quests and house calls that offer it.
+static func recurring_places() -> Dictionary[String, bool]:
+	var places: Dictionary[String, bool] = {}
+	for call: Dictionary in HouseCall.rows():
+		places[str(call.place)] = true
+	for quest: Dictionary in QuestEngine.quests():
+		if not (QuestEngine.is_daily(quest) or bool(quest.get("repeatable", false))):
+			continue
+		for step: Dictionary in quest.steps:
+			var place: String = QuestGuide.place_of(quest.id, step.id)
+			if place != "":
+				places[place] = true
+	return places
+
+
 static func _number(path: String, fallback: float) -> float:
 	return DataManager.get_number(TABLE, path, fallback)
 
