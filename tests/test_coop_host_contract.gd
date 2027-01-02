@@ -1507,6 +1507,8 @@ func _stock(commands: Commands, action: StringName, fixture: Dictionary) -> void
 				var open: Array[float] = Pairing.window(Pairing.band_for(args[0], pick[1]), 0.1)
 				if not open.is_empty():
 					args[pick[0]] = open[0]
+		&"buy_home_piece":
+			farm.credits = 1000
 		&"lay_substrate":
 			farm.substrate_stock[args[1]] = 1
 		&"name_gem":
