@@ -3,6 +3,11 @@ extends NearlySection
 const Quest := RickLevelQuest
 
 
+func _ready() -> void:
+	super()
+	_paper.custom_minimum_size.y = 198
+
+
 func _row() -> Dictionary:
 	return GameState.side_state[Quest.ID]
 
@@ -17,6 +22,15 @@ func _picture() -> void:
 	var middle := _paper.size.x * 0.5
 	_vial(middle, 0, Quest.reading(adjustment, false), bool(row.found & 1))
 	_vial(middle, 72, Quest.reading(adjustment, true), bool(row.found & 2))
+	if row.stage in ["screw", "tape", "done"]:
+		var slope := Quest.offset(adjustment)
+		var center := Vector2(middle, 175)
+		var shelf := Vector2(82, -slope * 4.0)
+		_bar(center - shelf, center + shelf, P.WOOD_DARK, 9)
+		var mug := center
+		if row.found & Quest.HINT and slope != 0:
+			mug -= shelf * signf(slope) * 0.85
+		_cup(mug - Vector2(0, 5), P.TEAL, 1.1)
 
 
 func _vial(x: float, top: float, marks: float, measured: bool) -> void:

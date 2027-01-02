@@ -866,3 +866,13 @@ func test_twenty_bricks_stays_in_the_brick_town() -> String:
 		if QuestGuide.place_of(PictureWallQuest.ID, step) != "aquifer_pad":
 			return "Lost the way to the picture wall at " + step
 	return ""
+
+
+func test_the_three_measurement_quests_point_to_their_givers() -> String:
+	var destinations := {RickLevelQuest.ID: "rick", BertramBeansQuest.ID: "quiet_house_door", DesmondTokensQuest.ID: "umbra_camp"}
+	for id: String in destinations:
+		var quest: Dictionary = DataManager.get_record(QuestEngine.TABLE, id, QuestEngine.SECTION)
+		for step: Dictionary in quest.steps:
+			if QuestGuide.place_of(id, step.id) != destinations[id]:
+				return "%s/%s lost its place." % [id, step.id]
+	return ""

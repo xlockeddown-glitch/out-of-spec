@@ -311,3 +311,25 @@ func test_every_page_fits_the_window() -> String:
 					return why + " " + station
 		return ""
 	)
+
+
+func test_bertrams_station_opens_the_bean_card_and_keeps_his_talk() -> String:
+	return await _in_the_room({}, func(world: ClaimWorld, scene: WalkAreaScene) -> String:
+		var fixture := preload("res://tests/test_load_offers.gd")
+		fixture._before_bertram_beans(GameState)
+		GameState.side_quests()
+		var at := scene.area.cell_to_world(QuietHouse.CELLS["bertram"])
+		scene.walker.position = at
+		CoopWalkers.enter_area(GameState.local_player_id, QuietHouse.ID, [at.x, at.y, at.z, 0.0, 0.0])
+		scene.use_nearest()
+		await world._frames(3)
+		var cards := scene.find_children("*", "CanvasLayer", false, false).filter(func(node: Node) -> bool:
+			return node is SideCardUI and node.quest == BertramBeansQuest.ID)
+		if cards.size() != 1:
+			return "Bertram's usual station didn't open his bean card."
+		var card := cards[0] as SideCardUI
+		card._hold_until = 0
+		card._again.pressed.emit()
+		await world._frames(3)
+		var ordinary := _screen(world)
+		return "" if ordinary != null and ordinary.station == "bertram" else "Bertram's everyday talk disappeared.")

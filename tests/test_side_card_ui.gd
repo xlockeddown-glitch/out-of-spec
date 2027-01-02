@@ -347,3 +347,38 @@ func test_a_tinted_line_does_not_look_like_a_key() -> String:
 			if tag.border_width_top + tag.border_width_right + tag.border_width_bottom > 0:
 				return "'%s' has an edge all round it, like a key." % (label as Label).text
 		return "" if tags > 0 else "No line of the card is tinted.")
+
+
+func test_the_measurement_cards_and_their_keys_fit() -> String:
+	return await _run(func() -> String:
+		page.free()
+		var cards: Array = [
+			[RickLevelQuest.ID, RickLevelQuest.card, "screw", 7, -4.0],
+			[BertramBeansQuest.ID, BertramBeansQuest.card, "count", 31, 2950.0],
+			[DesmondTokensQuest.ID, DesmondTokensQuest.card, "weigh_two", 0, 715.0],
+		]
+		for measurement: Array in cards:
+			var row: Dictionary = GameState.side_state[measurement[0]]
+			row.merge({"stage": measurement[2], "found": measurement[3], "value": measurement[4]}, true)
+			page = SideCardUI.new()
+			page.quest = measurement[0]
+			page.describe = measurement[1]
+			root.add_child(page)
+			for extent: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+				root.size = extent
+				GameSettings.fill(root)
+				for frame: int in 3:
+					await root.get_tree().process_frame
+				var panel: Rect2 = page._shell.panel.get_global_rect()
+				if page._drawn == null or not root.get_visible_rect().grow(1).encloses(panel):
+					return "%s loses its diagram or crops at %s." % [page.quest, extent]
+				for key: Control in page._stops:
+					var pixels := key.size.y * key.get_global_transform_with_canvas().get_scale().y * root.get_screen_transform().get_scale().y
+					if pixels < 48:
+						return "%s has a key only %s pixels tall." % [page.quest, pixels]
+			page._shell.note.text = "The last reply is still here."
+			GameState.side_changed.emit()
+			if page._shell.note.text != "The last reply is still here.":
+				return "News about another side quest cleared the reply."
+			page.free()
+		return "")

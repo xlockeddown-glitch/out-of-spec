@@ -20,7 +20,8 @@ const NEW_QUESTS: Array[String] = ["the_wrong_green_stone", "penhallow_double_ni
 	"twenty_bricks", "dados_picture_wall", "mind_the_net", "ten_swings", "stand_up", "gus_learns_to_wait", "fifteen_swings",
 	"thank_you_bed_114", "opening_night", "how_many_beetles", "nearest_the_peg", "posy_waved_at_a_cloud", "room_for_everyone", "how_fast_is_the_river", "eleven_hooks", "green_hats",
 	"who_pulls_harder", "nobody_slides", "how_far_the_snail_went", "catch_the_stick",
-	"sunshine_for_lunch", "tea_trolley_falls_over", "dancing_teacups", "who_was_here_last_night"]
+	"sunshine_for_lunch", "tea_trolley_falls_over", "dancing_teacups", "who_was_here_last_night",
+	RickLevelQuest.ID, BertramBeansQuest.ID, DesmondTokensQuest.ID]
 
 
 func _clean_files() -> void:

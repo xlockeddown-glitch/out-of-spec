@@ -40,8 +40,7 @@ func _pan(hook: Vector2, side: int, positions: int) -> void:
 			continue
 		var at := bowl + Vector2((chips % 5 - 2) * 15, -7.0 - floorf(chips / 5.0) * 16.0)
 		_paper.draw_circle(at, 8, P.GOLD, true, -1, true)
-		var font: Font = get_theme_default_font()
-		_paper.draw_string(font, at - Vector2(8, -4), SP811.integer(token), HORIZONTAL_ALIGNMENT_CENTER, 16, PhoneZoom.drawn(_paper, 13), PaperTheme.INK)
+		_write(at + Vector2(0, 4), SP811.integer(token), PaperTheme.INK, 13)
 		chips += 1
 
 

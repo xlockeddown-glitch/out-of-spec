@@ -62,10 +62,17 @@ const ALSO: Dictionary[String, String] = {
 	"tea_trolley_falls_over": "nearly_room ui/balance_section",
 	"dancing_teacups": "nearly_room ui/teacups_section",
 	"who_was_here_last_night": "nearly_room ui/flour_trail_section",
+	"the_shelf_that_wont_stay_level": "river_pump_site ui/rick_level_section",
+	"how_many_beans": "quiet_house_room ui/bertram_beans_section",
+	"one_of_the_nine_is_light": "umbra_camp ui/desmond_tokens_section",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
 const BUILT: Dictionary[String, Array] = {
+	"the_shelf_that_wont_stay_level": [
+		["tape_%s", "tape_text", ["turn", "marks", "check"]],
+		["%s", "card", ["shelf_only", "tool_only", "both"]]],
+	"how_many_beans": [["%s", "card", ["small", "large", "full", "empty"]]],
 	"soup_for_two": [["ate_%s", "card", ["bread", "lemon", "spoons"]]],
 	"the_goat_ate_the_small_print": [
 		["claim%d", "card", [0, 1, 2]], ["note%d", "card", [0, 1, 2]], ["scrap%d", "card", [0, 1, 2]]],

@@ -676,6 +676,24 @@ static func _before_river_speed(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(22))
 
 
+static func _before_rick_level(farm: Node) -> void:
+	_done(farm, "bucket_and_stopwatch")
+	farm.lab_xp = farm.xp_for_level(14)
+
+
+static func _before_bertram_beans(farm: Node) -> void:
+	_done(farm, "everything_is_lovely")
+	_done(farm, "the_meter_that_cant_shout")
+	farm.lab_xp = farm.xp_for_level(27)
+
+
+static func _before_desmond_tokens(farm: Node) -> void:
+	_before_the_shadows_edge(farm)
+	_done(farm, "the_shadows_edge")
+	farm.umbra_state.stage = "centered"
+	farm.lab_xp = farm.xp_for_level(38)
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -790,6 +808,9 @@ func _cases() -> Array:
 		["tea_trolley_falls_over", _before_trolley, "vote_stage", ""],
 		["dancing_teacups", _before_teacups, "vote_stage", ""],
 		["who_was_here_last_night", _before_night_visitor, "vote_stage", ""],
+		[RickLevelQuest.ID, _before_rick_level, "vote_stage", ""],
+		[BertramBeansQuest.ID, _before_bertram_beans, "vote_stage", ""],
+		[DesmondTokensQuest.ID, _before_desmond_tokens, "umbra_stage", "centered"],
 	]
 
 
