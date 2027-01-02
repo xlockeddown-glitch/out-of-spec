@@ -28,6 +28,8 @@
       "lava_crawl": { "text": "Knock on the rock bubbles", "one": "One bubble is still closed today.", "some": "{n} bubbles are still closed today." },
       "valles_crawl": { "text": "Tip over the loose slabs", "one": "One slab is still standing today.", "some": "{n} slabs are still standing today." },
       "olympus_crawl": { "text": "Sweep the ash piles away", "one": "One pile is left down here today.", "some": "{n} piles are left down here today." },
+      "aquifer_crawl": { "text": "Check under the buckets", "one": "One bucket still has something under it.", "some": "{n} buckets still have something under them." },
+      "ice_crawl": { "text": "Rub the frost off the windows", "one": "One window is still frosted over.", "some": "{n} windows are still frosted over." },
       "polar_crawl": { "text": "Brush off the snow mounds", "one": "One mound is left down here today.", "some": "{n} mounds are left down here today." }
     },
     "drift": {
@@ -35,6 +37,7 @@
       "outer_moons": {"text": "Pop the ice bubbles", "one": "One bubble is left out here today.", "some": "{n} bubbles are left out here today."},
       "hullabaloo": {"text": "Look under the top hats", "one": "One hat is still waiting today.", "some": "{n} hats are still waiting today."},
       "phobos": {"text": "Open the foil parcels", "one": "One parcel is left out here today.", "some": "{n} parcels are left out here today."},
+      "own_moon": {"text": "Scoop up the dust in the dents", "one": "One dent is left to check today.", "some": "{n} dents are left to check today."},
       "deimos": {"text": "Look under the dust bunnies", "one": "One bunny is left out here today.", "some": "{n} bunnies are left out here today."}
     }
   },
