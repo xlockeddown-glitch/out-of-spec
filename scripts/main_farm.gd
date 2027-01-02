@@ -237,6 +237,7 @@ var _wash: WashLineView
 var _boats: PuffBoatView
 var _sand: OldShapesView
 var _forage: ForageView
+var _pastimes: TownWaterPlayView
 var _glints: PickupGlint
 var _pickup_target: Dictionary = {}
 var _chosen_pickups: Array = []
@@ -577,6 +578,11 @@ func _ready() -> void:
 	street.rover_spots = _rover_spots
 	$WorldView/WorldViewport/World.add_child(street)
 	var banks := Waterside.install($WorldView/WorldViewport/World, street)
+	_pastimes = TownWaterPlayView.new()
+	_pastimes.name = "TownWaterPlay"
+	_pastimes.notice = _hud.push_log
+	_pastimes.panel_host = _hover_hint.get_parent()
+	$WorldView/WorldViewport/World.add_child(_pastimes)
 	if _castles != null:
 		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
 			var stones := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
@@ -1464,6 +1470,10 @@ func _farm_target() -> Dictionary:
 			if not full_find.is_empty():
 				return full_find
 			var gnats: Dictionary = _gnats.target() if _gnats != null else {}
+			if gnats.is_empty() and _pastimes != null:
+				var pastime := _pastimes.target()
+				if not pastime.is_empty():
+					return pastime
 			# The scenery comes last: a look never hides something to do.
 			return gnats if not gnats.is_empty() else _scenery_target()
 		return last
@@ -4617,6 +4627,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if nearby.has("crop"):
 			get_viewport().set_input_as_handled()
 			_on_tilled_cell_used(nearby.crop, "", 0, 0)
+			return
+		if nearby.has("pastime") and Pads.passes(event):
+			get_viewport().set_input_as_handled()
+			_pastimes.use(nearby.pastime)
 			return
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()
