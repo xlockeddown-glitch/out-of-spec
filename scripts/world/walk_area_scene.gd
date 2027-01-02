@@ -897,7 +897,9 @@ func nearest_target() -> Dictionary:
 		if nearby_pool == "" and meeting.is_empty() and marbles != null:
 			var marble_target := marbles.target()
 			if not marble_target.is_empty():
-				return job if job_d < _dist(marbles.position) else marble_target
+				# A covered find lies there all day and has more floor of its own, so the bowl goes before it.
+				var is_find: bool = cave_jobs.any(func(one: Node3D) -> bool: return one is CaveFindsView and one.target().get("at") == job.get("at"))
+				return job if job_d < _dist(marbles.position) and not is_find else marble_target
 		var meeting_d := INF if meeting.is_empty() else _dist(cave_meeting.position)
 		if job_d < minf(pool_d, meeting_d):
 			return job
