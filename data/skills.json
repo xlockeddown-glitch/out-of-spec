@@ -737,7 +737,7 @@
       { "say": "Land an uncommon fish from one of these", "like": "^land an uncommon fish from (?<what>.+)$" },
       { "say": "Land a rare fish from one of these", "like": "^land a rare fish from (?<what>.+)$" },
       { "say": "Land a fine fish", "like": "^land (?<what>(?:a fish of .+|a fish in the top tenth of its size|a fish at nearly its full size|a 10 star fish|a legendary fish .+))$" },
-      { "say": "Land a fish with a name of its own", "like": "^land (?<what>(?:the Canal king|a Clear icefish|the Gilded koi|Old Mother Eel|the Ice ghost pike|the Lava-lamp leviathan))$" },
+      { "say": "Land a fish with a name of its own", "like": "^land (?<what>(?:the Canal king|a clear icefish|the Gilded koi|Old Mother Eel|the Ice ghost pike|the Lava-lamp leviathan))$" },
       { "say": "Fill your fish log", "like": "^(?<what>(?:log|finish) .+)$" } ],
     "fabrication": [
       { "say": "Fabricate tools", "like": "^fabricate (?<what>.+ pickaxe)$" },
@@ -1271,7 +1271,7 @@
     { "id": "fish_rare_aquifer_pool", "skill": "fishing", "xp": 60, "how": "land a rare fish from an aquifer pool" },
     { "id": "fish_big_one", "skill": "fishing", "xp": 20, "how": "land a fish in the top tenth of its size" },
     { "id": "fish_rare_cave_pool", "skill": "fishing", "xp": 60, "how": "land a rare fish from the cave pool" },
-    { "id": "fish_species_clear_icefish", "skill": "fishing", "xp": 30, "how": "land a Clear icefish" },
+    { "id": "fish_species_clear_icefish", "skill": "fishing", "xp": 30, "how": "land a clear icefish" },
     { "id": "fish_frost_hole", "skill": "fishing", "xp": 40, "how": "fish the Frost Flats ice holes" },
     { "id": "fish_rare_ice_hole", "skill": "fishing", "xp": 80, "how": "land a rare fish from an ice hole" },
     { "id": "fish_legendary", "skill": "fishing", "xp": 150, "how": "land a legendary fish for the first time of each species" },

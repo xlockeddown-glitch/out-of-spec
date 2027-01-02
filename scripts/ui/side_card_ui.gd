@@ -418,7 +418,8 @@ func _paint_lines(first_reading: int, why: String) -> void:
 	for i: int in _lines.get_child_count():
 		var label := _lines.get_child(i) as Label
 		var face: Color = Color.TRANSPARENT
-		if first_reading <= 2 and _lines.get_child_count() == first_reading and why == "":
+		# On Gerald's page the green sticker matches the primary key. Leave the notes on paper.
+		if quest != PeasQuest.ID and first_reading <= 2 and _lines.get_child_count() == first_reading and why == "":
 			face = _shell.sticker.color()  # Only a few words: they stand on a sheet of the card's own color.
 		elif i >= first_reading:
 			face = KEY_FACES[(i - first_reading) % KEY_FACES.size()]
