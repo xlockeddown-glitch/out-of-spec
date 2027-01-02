@@ -181,13 +181,20 @@ func test_flags_footprint_and_camera() -> String:
 	GameState.slab_climbs = saved_rows
 	GameState.slab_total = previous
 	hub.camera.follow_smoothing = 0
-	hub.camera._process(0)
-	await hub.get_tree().physics_frame
-	var screen := hub.camera.unproject_position(hub.slab_click.global_position)
-	var origin := hub.camera.project_ray_origin(screen)
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + hub.camera.project_ray_normal(screen) * 80, 9)
-	query.collide_with_areas = true
-	if hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") != hub.slab_click:
+	# The click body is not in the physics space on the first frame after the hub is added.
+	var hit := false
+	var deadline: SceneTreeTimer = hub.get_tree().create_timer(2.0)
+	while deadline.time_left > 0.0:
+		hub.camera._process(0)
+		await hub.get_tree().physics_frame
+		var screen: Vector2 = hub.camera.unproject_position(hub.slab_click.global_position)
+		var origin: Vector3 = hub.camera.project_ray_origin(screen)
+		var query := PhysicsRayQueryParameters3D.create(origin, origin + hub.camera.project_ray_normal(screen) * 80, 9)
+		query.collide_with_areas = true
+		if hub.get_world_3d().direct_space_state.intersect_ray(query).get("collider") == hub.slab_click:
+			hit = true
+			break
+	if not hit:
 		errors.append("Cannot click through the camera.")
 	var bounds := Rect2(hub.camera.unproject_position(site), Vector2.ZERO)
 	for i: int in 8:
