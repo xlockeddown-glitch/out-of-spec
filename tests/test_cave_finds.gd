@@ -70,6 +70,25 @@ func test_every_day_deals_five_and_the_first_are_close() -> String:
 		return "")
 
 
+## The pinned number is what the game dealt before Nearly (slice 1265) put a side passage on the cleft of Valles.
+## Floor that is added to a cave must not move what an old farm finds there.
+func test_the_side_passage_moved_no_find_and_nothing_else() -> String:
+	var dealt: Array = []
+	for world: int in [1, 7, 646464, 99, 2026]:
+		for day: int in range(1, 61):
+			for one: Dictionary in CaveFinds.deal(world, VallesCrawl.ID, day):
+				dealt.append([one.kind, one.cell, one.at])
+	if hash(var_to_str(dealt)) != 1780392222:
+		return "The finds of Valles moved: %d" % hash(var_to_str(dealt))
+	var area := WalkArea.get_area(VallesCrawl.ID)
+	for x: int in area.width():
+		for y: int in area.height():
+			if area.world_to_cell(area.cell_to_world(Vector2i(x, y))) != Vector2i(x, y):
+				return "A place in the cleft is not in its own cell: %d, %d" % [x, y]
+	var corner := area.cell_to_world(Vector2i.ZERO)
+	return "" if corner.is_equal_approx(Vector3(-20, 0, -9)) else "The cleft moved: its corner is at %s." % corner
+
+
 func test_the_words_the_goods_and_the_looks_are_there() -> String:
 	var lines: Dictionary = {}
 	var root := Node3D.new()
@@ -275,6 +294,27 @@ func test_they_open_with_the_key_the_pad_and_a_click() -> String:
 		if why != "":
 			return "%s: %s" % [place, why]
 	return ""
+
+
+## On 60 days, also beside the fishing pool: whoever stands at a slab is asked to tip it, and nothing else.
+func test_every_slab_of_valles_gets_the_key() -> String:
+	var tried: Array[int] = [0, 0]
+	var why: String = await _in_cave(VallesCrawl.ID, func(scene: WalkAreaScene, view: CaveFindsView) -> String:
+		var pool: Vector2i = Fishing.AREA_SPOT_CELLS[VallesCrawl.ID][1]
+		for day: int in 60:
+			GameClock.elapsed_days = DAY + day + 0.4
+			view._process(0.05)
+			for find: CaveFindsView.Find in view.finds:
+				_walk_to(scene, find.at)
+				if not view.can_reach(find):
+					continue
+				tried[0] += 1
+				if Vector2(scene.area.world_to_cell(find.at) - pool).length() < 2.0:
+					tried[1] += 1
+				if scene.nearest_target().get("at") != find.at:
+					return "On day %d the slab at %s gives: %s" % [day, scene.area.world_to_cell(find.at), scene.nearest_target()]
+		return "")
+	return why if why != "" or (tried[0] > 100 and tried[1] > 0) else "Too few slabs were met: %s" % [tried]
 
 
 func test_the_right_moment_and_the_games_setting_save_presses() -> String:
