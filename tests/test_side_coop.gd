@@ -91,9 +91,9 @@ func test_bucket() -> String:
 
 func test_lake_jobs_take_guest_commands_at_their_actual_stops() -> String:
 	const Offers := preload("res://tests/test_load_offers.gd")
-	const Lamp := LakeOverflowQuest
-	const Nap := UmbraBlanketQuest
-	const Paint := UmbraCrescentQuest
+	const Lamp := preload("res://scripts/quest/lake_overflow_quest.gd")
+	const Nap := preload("res://scripts/quest/umbra_blanket_quest.gd")
+	const Paint := preload("res://scripts/quest/umbra_crescent_quest.gd")
 	var overflow: Array = []
 	for i: int in Lamp.FLOATS.size():
 		overflow.append_array([Lamp.FILL, Lamp.SELECT + i, [&"side_read", Lamp.HOLD_READ], Lamp.JUG])
@@ -101,7 +101,7 @@ func test_lake_jobs_take_guest_commands_at_their_actual_stops() -> String:
 	var jobs: Array = [
 		[Lamp.ID, Offers._before_sunken_lamp, PuckerCase.ODILE_AT, overflow, "lit"],
 		[Nap.ID, Offers._before_noon_nap, UmbraQuests.spot(UmbraQuests.HESTER),
-			[Nap.HANG, Nap.HANG, Nap.HANG, 10.0, 6.0, Nap.HANG, Nap.HANG, Nap.HANG, Nap.LOOK, Nap.PEG], "done"],
+			[Nap.HANG, Nap.HANG + 1, Nap.HANG + 2, 10.0, 6.0, Nap.HANG + 3, Nap.HANG + 4, Nap.HANG + 5, Nap.LOOK, Nap.PEG], "done"],
 		[Paint.ID, Offers._before_moon_paint, Paint.spot(),
 			[Paint.TRACE, Paint.THIN_SQUARE, Paint.CUT, Paint.estimate(false)], "done"],
 	]
@@ -142,8 +142,8 @@ func _lake_job(farm: Node, guest: Node, job: Array) -> String:
 	for value: Variant in job[3]:
 		var command: Array = value if value is Array else [&"side_answer", float(value)]
 		# The host can take a jug reading or cut the square while the guest does the other part.
-		var host_part: bool = (id == LakeOverflowQuest.ID and value == LakeOverflowQuest.JUG) \
-			or (id == UmbraCrescentQuest.ID and value == UmbraCrescentQuest.THIN_SQUARE)
+		var host_part: bool = not value is Array and ((id == LakeOverflowQuest.ID and value == LakeOverflowQuest.JUG) \
+			or (id == UmbraCrescentQuest.ID and value == UmbraCrescentQuest.THIN_SQUARE))
 		var end: Node = net._host_end if host_part else guest
 		var reply: Variant = net._ask(end, command[0], [id, command[1]])
 		if not reply is Dictionary or not reply.ok or farm.side_state[id].by != net._id(end) or not net._see([guest]):

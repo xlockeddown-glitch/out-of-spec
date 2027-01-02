@@ -3,7 +3,7 @@ extends LakeJobs
 
 const ID := "the_lamp_that_sank"
 const TUB_AT := Vector2(94.2, -79.48)
-const BUOY_AT := Vector2(93.0, -87.0)
+const BUOY_AT := Vector2(92.8, -86.3)
 const FLOATS: Array[String] = ["blue", "yellow", "green"]
 const TESTED := 7
 const BRIM := 1 << 3
@@ -69,7 +69,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 			if act == "read" and arg == HOLD_READ and index >= 0:
 				return ""
 			if act == "answer":
-				if index < 0 and (arg == FILL or arg in [20.0, 21.0, 22.0]):
+				if index < 0 and (arg == FILL or (arg in [20.0, 21.0, 22.0] and not found & (1 << (int(arg) - SELECT)))):
 					return ""
 				if arg == JUG and found & HELD:
 					return ""
@@ -128,7 +128,7 @@ static func card(row: Dictionary) -> Dictionary:
 			var readings: Array = []
 			for index: int in FLOATS.size():
 				var f: Dictionary = tune(ID, "floats")[index]
-				readings.append(line("reading", {"float": line(FLOATS[index]), "liters": SP811.number(f.liters, 1),
+				readings.append(line("reading", {"float": line(FLOATS[index]).capitalize(), "liters": SP811.number(f.liters, 1),
 					"mass": SP811.number(f.kg, 1)}))
 			readings.append(line("rule", load))
 			if row.found & HINT:

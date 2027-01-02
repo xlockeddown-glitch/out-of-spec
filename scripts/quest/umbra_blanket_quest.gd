@@ -6,10 +6,11 @@ const DOOR_AT := Vector2(-4.87, 1)
 const COUNT := 7
 const GAP := 1 << 3
 const OPEN := 1 << 4
-const HANG := 101.0
 const LOOK := 102.0
 const PEG := 103.0
-const TOGGLE := 104.0
+const OPEN_DOOR := 104.0
+const CLOSE_DOOR := 105.0
+const HANG := 110.0  # Plus how many already hang, so a second press for the same blanket is refused.
 
 
 func stages() -> Array[String]:
@@ -57,7 +58,8 @@ static func problem_line(stage: String) -> String:
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
 	if stage == "done":
-		return camp_problem(farm, who, door_spot()) if act == "answer" and arg == TOGGLE else no
+		var turn: float = CLOSE_DOOR if farm.side_state[ID].found & OPEN else OPEN_DOOR
+		return camp_problem(farm, who, door_spot()) if act == "answer" and arg == turn else no
 	if not offered(farm, ID):
 		return no
 	var reach := camp_problem(farm, who, UmbraQuests.spot(UmbraQuests.HESTER))
@@ -72,8 +74,12 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return problem_line(stage)
 	if stage in ["predict", "count"]:
 		return "" if arg in choices_for(stage) else no
-	var allowed: Array = {"hang": [HANG], "test": [HANG], "leak": [PEG] if row.found & GAP else [LOOK]}.get(stage, [])
-	return "" if arg in allowed else no
+	if stage == "leak":
+		return "" if arg == (PEG if row.found & GAP else LOOK) else no
+	var count: int = row.found & COUNT
+	if arg == HANG + count:
+		return ""
+	return meter(count) if count > 0 and arg == HANG + count - 1 else no
 
 
 func step(_farm: Node, row: Dictionary, _task: String) -> Dictionary:
@@ -82,7 +88,7 @@ func step(_farm: Node, row: Dictionary, _task: String) -> Dictionary:
 
 
 func costs(value: float) -> bool:
-	return value < HANG
+	return value < LOOK
 
 
 func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
@@ -128,7 +134,7 @@ static func card(row: Dictionary) -> Dictionary:
 		"":
 			return page(ID, "", [line("intro"), line("goal", {"target": target_text()})], {"talk": line("start")})
 		"hang", "test":
-			return page(ID, row.stage, [line("hang") if count == 0 else meter(count)], {HANG: line("hang_key")})
+			return page(ID, row.stage, [line("hang") if count == 0 else meter(count)], {HANG + count: line("hang_key")})
 		"predict", "count":
 			var predicting: bool = row.stage == "predict"
 			var choices := {}
@@ -143,5 +149,5 @@ static func card(row: Dictionary) -> Dictionary:
 				{PEG: line("peg")} if row.found & GAP else {LOOK: line("look")})
 		"done":
 			return page(ID, row.stage, [line("opened" if row.found & OPEN else "closed")],
-				{TOGGLE: line("close_key" if row.found & OPEN else "open_key")})
+				{CLOSE_DOOR: line("close_key")} if row.found & OPEN else {OPEN_DOOR: line("open_key")})
 	return {}

@@ -37,12 +37,13 @@ static func estimate(thick: bool) -> float:
 	return float(tune(ID, "crescent_g")) / square_mass(thick) * square_area()
 
 
+## Why a pot is wrong, or nothing. The thick square is the wrong measure whatever the pot.
 static func paint_problem(area: float, thick: bool) -> String:
-	if area < estimate(false):
-		return "short"
-	if area > estimate(false):
-		return "too_much"
-	return "different" if thick else ""
+	var needed: float = estimate(false)
+	if is_equal_approx(area, needed):
+		return line("different") if thick else ""
+	return line("short" if area < needed else "too_much") + " " \
+		+ line("thick_note" if thick else "thin_note", {"area": SP811.number(square_area(), 0)})
 
 
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
@@ -58,11 +59,15 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return no
 	var row: Dictionary = farm.side_state[ID]
 	var found: int = row.found
-	if arg in [THIN_SQUARE, THICK_SQUARE] or (arg == TRACE and not found & TRACED) \
-			or (arg == CUT and found & TRACED and not found & CRESCENT):
-		return ""
+	if stage == "cut":
+		var ready: bool = not found & SQUARE if arg in [THIN_SQUARE, THICK_SQUARE] else \
+			(arg == TRACE and not found & TRACED) or (arg == CUT and found & TRACED and not found & CRESCENT)
+		return "" if ready else no
+	if stage == "weigh" and arg == THIN_SQUARE:
+		return "" if found & THICK else no
 	if stage == "weigh" and arg in tune(ID, "pots_cm2"):
-		return line(paint_problem(arg, bool(found & THICK))) if found & HINT and row.value == arg else ""
+		# Once the thick square is found out, another pot would only cost an hour.
+		return paint_problem(row.value, bool(found & THICK)) if found & HINT and (found & THICK or row.value == arg) else ""
 	return no
 
 
@@ -89,10 +94,10 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 		_:
 			var problem := paint_problem(value, bool(found & THICK))
 			if problem != "":
-				return wrong(line(problem))
+				return wrong(problem)
 			return reply("done", found & ~HINT, line("done"))
 	var complete: bool = (found & (CRESCENT | SQUARE)) == (CRESCENT | SQUARE)
-	return reply("weigh" if complete else "cut", found, line("weighed" if complete else "next_cut"))
+	return reply("weigh" if complete else "cut", found, line("weighed" if complete else ("next_square" if value == CUT else "next_crescent")))
 
 
 static func card(row: Dictionary) -> Dictionary:
@@ -110,15 +115,16 @@ static func card(row: Dictionary) -> Dictionary:
 				var side := {"cm": SP811.number(float(tune(ID, "square_cm")), 0)}
 				choices[THIN_SQUARE] = line("thin_key", side)
 				choices[THICK_SQUARE] = line("thick_key", side)
-			return page(ID, row.stage, [line("cut"), line("square", {"cm": SP811.number(float(tune(ID, "square_cm")), 0)})], choices)
+			var lines: Array = []
+			if not found & CRESCENT:
+				lines.append(line("traced" if found & TRACED else "cut"))
+			if not found & SQUARE:
+				lines.append(line("square", {"cm": SP811.number(float(tune(ID, "square_cm")), 0)}))
+			return page(ID, row.stage, lines, choices)
 		"weigh":
-			var lines: Array = [line("scale", {"g": SP811.number(float(tune(ID, "crescent_g")), 1),
+			var lines: Array = [line("scale", {"card": line("thick" if found & THICK else "thin"), "g": SP811.number(float(tune(ID, "crescent_g")), 1),
 				"s": SP811.number(square_mass(bool(found & THICK)), 1), "area": SP811.number(square_area(), 0)}),
-				line("ratio")]
-			if found & HINT:
-				var hint := paint_problem(row.value, bool(found & THICK))
-				if hint != "":
-					lines.append(line(hint))
+				paint_problem(row.value, bool(found & THICK)) if found & HINT else line("ratio")]
 			var choices := {}
 			for area: float in tune(ID, "pots_cm2"):
 				choices[area] = line("pot", {"area": SP811.number(area, 0)})

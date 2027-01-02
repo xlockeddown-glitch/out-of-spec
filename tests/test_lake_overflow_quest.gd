@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Q := LakeOverflowQuest
+const Q := preload("res://scripts/quest/lake_overflow_quest.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
 const Solo := preload("res://tests/test_side_case.gd")
 
@@ -41,6 +41,8 @@ func test_fill_hold_read_sink_recover_and_finish() -> String:
 		for index: int in Q.FLOATS.size():
 			if not farm.side_answer(Q.ID, Q.FILL).ok or not _test_float(farm, index).ok:
 				return "A brim-full measure failed."
+			if farm.side_answer(Q.ID, Q.SELECT + index).ok:
+				return "A measured float could be measured again."
 		if SideCase.stage_of(farm, Q.ID) != "cast" or GameClock.elapsed_days != before:
 			return "The three tries did not reach the choice free of charge."
 		for index: int in [1, 2]:

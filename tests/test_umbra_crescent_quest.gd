@@ -1,6 +1,6 @@
 extends RefCounted
 
-const Q := UmbraCrescentQuest
+const Q := preload("res://scripts/quest/umbra_crescent_quest.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
 const Solo := preload("res://tests/test_side_case.gd")
 
@@ -29,11 +29,16 @@ func test_wrong_sheet_runs_out_then_the_right_pot_finishes() -> String:
 			if not farm.side_answer(Q.ID, action).ok:
 				return "The shapes could not be cut in either order."
 		for miss: Array in [[Q.estimate(true), "short"], [600.0, "too_much"], [Q.estimate(false), "different"]]:
+			farm.side_state[Q.ID].found &= ~Q.HINT
 			var reply: Dictionary = farm.side_answer(Q.ID, miss[0])
 			time += SideCase.WRONG_DAYS
-			if reply.ok or reply.line != Q.line(miss[1]) or not is_equal_approx(GameClock.elapsed_days, time):
+			if reply.ok or not reply.line.begins_with(Q.line(miss[1])) or not is_equal_approx(GameClock.elapsed_days, time):
 				return "A paint miss needed a reason and one hour."
-		if not farm.side_answer(Q.ID, Q.THIN_SQUARE).ok or not farm.side_answer(Q.ID, Q.estimate(false)).ok:
+			if farm.side_answer(Q.ID, 600.0).ok or not is_equal_approx(GameClock.elapsed_days, time):
+				return "A late pot cost another hour after the thick square was found out."
+		if farm.side_answer(Q.ID, Q.THICK_SQUARE).ok or not farm.side_answer(Q.ID, Q.THIN_SQUARE).ok or farm.side_answer(Q.ID, Q.THIN_SQUARE).ok:
+			return "Only the other square can be cut once the shapes are weighed."
+		if not farm.side_answer(Q.ID, Q.estimate(false)).ok:
 			return "The same-card cuts did not finish the paint job."
 		return "" if QuestEngine.is_done(farm, Q.ID) and not ChanceTalk.busy(farm, "imogen") \
 			and farm.lab_xp == xp + 80 and QuestEngine.points_of(farm, Solo.HOST) == points + 1 and credits == farm.credits else "The paint job was not paid once.")
