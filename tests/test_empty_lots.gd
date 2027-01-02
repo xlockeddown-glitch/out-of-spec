@@ -5,22 +5,13 @@ const ORIGINAL: Array[String] = ["west_lot", "south_lot"]
 const SEEDS: Array[int] = [0, 1, 7, 42, 99, 357, 765, 1234, 424242]
 
 
-## Physics may not have published a pose yet. Holds the build and waits until `ready`.
-func _until_ready(world: RefCounted, ready: Callable) -> String:
-	var tree: SceneTree = world._tree()
+## Waits for a published pose, a lot check or a finished build.
+func _until_ready(tree: SceneTree, ready: Callable) -> bool:
 	var deadline: SceneTreeTimer = tree.create_timer(2.0)
 	while deadline.time_left > 0.0:
 		if bool(ready.call()):
-			return ""
-		await tree.physics_frame
-	return "late"
-
-
-func _walker_on(id: String) -> bool:
-	var box: Rect2 = Lots.ground(id).grow(Walker.FREE_M)
-	for pose: Array in CoopWalkers.out.values():
-		if box.has_point(Vector2(float(pose[0]), float(pose[2]))):
 			return true
+		await tree.physics_frame
 	return false
 
 func test_clear_ground() -> String:
@@ -390,6 +381,7 @@ func test_mail_by_tractor_and_house_after_sleep() -> String:
 	return why
 
 func _screen(world: RefCounted, farm: Node) -> String:
+	var tree: SceneTree = world._tree()
 	var lots: Lots = farm._lots
 	var id := "west_lot"
 	var site: Node3D = lots.get_node(id)
@@ -426,9 +418,9 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	await world._stand(box + Vector2.DOWN * 4)
 	GameState.side_changed.emit()
 	if site.has_node("Home") or not lots.pending.is_empty(): return "Built before sleep."
-	GameClock.elapsed_days += 1
 	GameState.structures[cell] = {"kind": "fence", "rot": 0}
-	lots.refresh()
+	GameClock.skip_to_next_morning()  # The lot hears day_started just as it does after sleep.
+	if GameClock.get_day_index() <= int(row.wait_until): return "The next morning did not begin."
 	if "string" in lots._describe(row, id, false).lines[0]: return "The builders still refer to the string."
 	if site.has_node("Home") or not GameState.structures.has(cell) or lots.pending.has(id) \
 			or "Pick it up" not in lots._describe(row, id, false).notice: return "Moved an old fence."
@@ -441,23 +433,29 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	# A blocked check waits 0.25s (empty_lots retry). One or eight physics frames
 	# finish before that, and before the rover's live pose is published.
 	lots.retry = 10.0
-	if await _until_ready(world, func() -> bool: return Lots.parked(GameState, id) != "") != "":
+	if not await _until_ready(tree, func() -> bool: return Lots.parked(GameState, id) != ""):
 		return "The rover was not on the lot in time."
 	lots.retry = 0.0
-	await world._tree().physics_frame
-	if site.has_node("Home") or Lots.parked(GameState, id) == "": return "Built over a rover."
+	# physics_frame is emitted before the check. The retry changes when the check runs.
+	if not await _until_ready(tree, func() -> bool: return lots.retry > 0.0):
+		return "The lot did not check for the parked rover in time."
+	if site.has_node("Home") or row.stage != "waiting" or Lots.parked(GameState, id) == "": return "Built over a rover."
 	# Keep someone inside while the rover leaves.
 	lots.retry = 10.0
 	await world._stand(center + Vector2.LEFT * 3)
 	await world._park(farm, box + Vector2.DOWN * 6)
-	if await _until_ready(world, func() -> bool: return Lots.parked(GameState, id) == "" and _walker_on(id)) != "":
+	var ground: Rect2 = Lots.ground(id).grow(Walker.FREE_M)
+	if not await _until_ready(tree, func() -> bool: return Lots.parked(GameState, id) == "" and lots._walker_in(ground)):
 		return "The walker was not on the lot in time."
 	lots.retry = 0.0
-	await world._tree().physics_frame
-	if site.has_node("Home"): return "Built over a walker."
+	if not await _until_ready(tree, func() -> bool: return lots.retry > 0.0):
+		return "The lot did not check for the walker in time."
+	if site.has_node("Home") or row.stage != "waiting": return "Built over a walker."
 	await world._stand(box + Vector2.DOWN * 3)
 	lots.retry = 0.0
-	if await _until_ready(world, func() -> bool: return row.stage == "home" and site.has_node("Home/juna") and not site.has_node("Home/oswin")) != "":
+	if not await _until_ready(tree, func() -> bool: return site.has_node("Home")):
+		return "The builders did not finish after the lot cleared."
+	if row.stage != "home" or not site.has_node("Home/juna") or site.has_node("Home/oswin"):
 		return "Wrong neighbor after clearing " + str(row)
 	if not QuestEngine.is_done(GameState, id) or GameState.quest_points.get(HOST, {}).get(id) != 1:
 		return "No quest point."
