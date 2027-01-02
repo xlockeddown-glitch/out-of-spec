@@ -10,6 +10,9 @@ const LOGICAL := Vector2(1920, 1080)
 
 ## Lines as the phone has them -> who said them.
 const SAID: Dictionary = {
+	"MARIT: New quest, The bait tank. Go.": "Marit",
+	"RAVI: New quest, Is it getting wider? Go.": "Ravi",
+	"DELPHINE: New quest, Two of these are the same. Go.": "Delphine",
 	"RICK: Two fish, and both of them cross about it.": "Rick",
 	"ROZ: Dig me three holes. Today's ask: Dig new ground three times.": "Roz",
 	"ROZ TANDY: That was a survey pin?": "Roz",
