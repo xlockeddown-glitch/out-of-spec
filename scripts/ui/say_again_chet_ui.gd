@@ -20,6 +20,7 @@ var _dial := 0
 var _first := 0
 var _choice := -1
 var _compact: bool
+var _phone: bool
 var _sound := AudioStreamPlayer.new()
 var _portrait := NpcPortraitView.new()
 var _voice: Label
@@ -57,8 +58,13 @@ func _build() -> void:
 	if size.x > 1070:
 		center.anchor_right = FieldPhoneHUD.left_anchor(size)
 	_compact = size.y < 490 or size.x < 670
+	_phone = PhoneZoom.is_small() and not _compact
 	_panel.custom_minimum_size = Vector2(minf(780, size.x * center.anchor_right - 12), minf(536, size.y - 12))
-	_panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet(10 if _compact else 18))
+	if _phone:
+		# PhoneZoom enlarges this page. Keep it low enough that the keys stay on the screen with the words.
+		var zoom := clampf((size.x - PhoneZoom.EDGE * 3 - PhoneZoom.KEY / PhoneZoom.pixels()) / 780, 1, PhoneZoom.MOST)
+		_panel.custom_minimum_size.y = minf(536, floorf((size.y - PhoneZoom.EDGE * 2) / zoom) - 2)
+	_panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet(10 if _compact or _phone else 18))
 	var stack := _track.get_parent() as VBoxContainer
 	stack.add_theme_constant_override(&"separation", 6)
 	_title.text = "Say Again, Chet"
@@ -73,7 +79,7 @@ func _build() -> void:
 	receiver.size_flags_vertical = SIZE_EXPAND_FILL
 	_track.reparent(receiver)
 	_track.focus_mode = FOCUS_NONE
-	_track.custom_minimum_size = Vector2(98, 72) if _compact else Vector2(196, 180)
+	_track.custom_minimum_size = Vector2(98, 72) if _compact else (Vector2(170, 150) if _phone else Vector2(196, 180))
 	_track.mouse_force_pass_scroll_events = false
 	_track.gui_input.connect(_wheel_input)
 	_track.add_child(_portrait)
@@ -87,7 +93,7 @@ func _build() -> void:
 	scroll.follow_focus = true
 	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
 	receiver.add_child(scroll)
-	var body := FieldPanel.stack(scroll, 5 if _compact else 8)
+	var body := FieldPanel.stack(scroll, 5 if _compact or _phone else 8)
 	body.size_flags_horizontal = SIZE_EXPAND_FILL
 	body.size_flags_vertical = SIZE_EXPAND_FILL
 	_hint.reparent(body)
@@ -95,9 +101,9 @@ func _build() -> void:
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var card := PanelContainer.new()
 	card.size_flags_vertical = SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override(&"panel", PaperTheme.card(body, 8 if _compact else 15, PaperTheme.PEACH.lightened(0.65)))
+	card.add_theme_stylebox_override(&"panel", PaperTheme.card(body, 8 if _compact or _phone else 15, PaperTheme.PEACH.lightened(0.65)))
 	body.add_child(card)
-	var lines := FieldPanel.stack(card, 3 if _compact else 10)
+	var lines := FieldPanel.stack(card, 3 if _compact else (5 if _phone else 10))
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	_voice = ScopeTheme.label("", PaperTheme.GOOD, 15 if _compact else 21)
 	_words = ScopeTheme.label("", PaperTheme.INK, 16 if _compact else 23)
@@ -111,7 +117,7 @@ func _build() -> void:
 	if size.x < 410:
 		_choices = FieldPanel.stack(body, 8)
 	else:
-		_choices = FieldPanel.side_by_side(stack) if _compact else FieldPanel.stack(stack, 8)
+		_choices = FieldPanel.side_by_side(stack) if _compact or _phone else FieldPanel.stack(stack, 8)
 	for i: int in 3:
 		var choice := _key_button(_choices, "", _answer.bind(i))
 		choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

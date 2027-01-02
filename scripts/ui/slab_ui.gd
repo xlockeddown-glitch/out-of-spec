@@ -38,6 +38,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_to_group(QuestsUI.MODAL_GROUP)
 	_title.add_theme_font_size_override(&"font_size", 42)
+	PaperTheme.heading_picture(_title, 44)
 	add_child(_title)
 	focus_mode = FOCUS_ALL
 	grab_focus()
@@ -268,6 +269,17 @@ func _hold(p: Vector2, k: int, r: float) -> void:
 		_pill(p, 2 * r, height, col)
 	draw_circle(p, r * 0.18, INK)
 
+## How far the free hand can go. Cut off at the board, so it never runs over the edge of the page.
+func _reach(center: Vector2, far: float) -> void:
+	var ring := PackedVector2Array()
+	for i: int in 97:
+		ring.append(center + Vector2.from_angle(TAU * i / 96) * far)
+	var board := PackedVector2Array([Vector2(42, 41), Vector2(384, 41), Vector2(384, 686), Vector2(42, 686)])
+	for part: PackedVector2Array in Geometry2D.intersect_polygons(ring, board):
+		draw_colored_polygon(part, Color(PaperTheme.GOOD, 0.09))
+	for part: PackedVector2Array in Geometry2D.intersect_polyline_with_polygon(ring, board):
+		draw_polyline(part, PaperTheme.GOOD, 4, true)
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, 0.75))
 	var corner := size / 2 - MIDDLE * _zoom()
@@ -276,10 +288,9 @@ func _draw() -> void:
 	_title.position = corner + Vector2(485, 15) * _zoom()
 	_title.scale = Vector2.ONE * _zoom()
 	draw_style_box(PaperTheme.pastel_box(PaperTheme.LILAC), Rect2(42, 41, 342, 618))
-	_pill(Vector2(213, 665), 354, 42, SlabProp.PAINT[2])
+	_pill(Vector2(213, 665), 342, 42, SlabProp.PAINT[2])
 	var center := _point(state[1 - hand])
-	draw_circle(center, 86 * route.reach, Color(PaperTheme.GOOD, 0.09))
-	draw_circle(center, 86 * route.reach, PaperTheme.GOOD, false, 4, true)
+	_reach(center, 86 * route.reach)
 	for i: int in PracticeSlab.BELL:
 		_hold(_point(i), route.kinds[i], 28)
 	var bell := _point(PracticeSlab.BELL)

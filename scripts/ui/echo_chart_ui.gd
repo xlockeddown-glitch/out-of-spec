@@ -97,6 +97,7 @@ func _ready() -> void:
 	CoopSession.lost.connect(queue_free)
 	GameState.farm_loaded.connect(queue_free)
 	_title.add_theme_font_size_override(&"font_size", 42)
+	PaperTheme.heading_picture(_title, 44)
 	add_child(_title)
 	add_child(voice)
 	voice.stream = hoo()

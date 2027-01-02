@@ -35,6 +35,7 @@ var tilt: float:
 func _ready() -> void:
 	name = "FalseWeight"
 	_title.add_theme_font_size_override(&"font_size", 40)
+	PaperTheme.heading_picture(_title, 44)
 	add_child(_title)
 	hub = get_parent().get_parent()
 	end = GameState.shuttle_trips[who].ends_at

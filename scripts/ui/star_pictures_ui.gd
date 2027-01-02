@@ -95,6 +95,7 @@ func _fit() -> void:
 	_card = Rect2(left, (extent.y - h) / 2, extent.x - left - pad, h)
 	var inside := _card.grow(-pad)
 	_title.add_theme_font_size_override(&"font_size", 22 if compact else (50 if small else 40))
+	PaperTheme.heading_picture(_title, 32 if compact else (60 if small else 44))
 	_title.position = inside.position
 	_title.size = Vector2(inside.size.x, 42 if compact else 68)
 	for key: Button in [_next, _close]:
@@ -184,7 +185,7 @@ func _pick() -> void:
 	else:
 		var text: String = "%d of %d stars joined" % [game.chosen.size(), game.edges.size()]
 		if game.chosen.size() == 1:
-			text += "\nJoin either neighbour."
+			text += "\nJoin either neighbor."
 		_say(text)
 	_sky.queue_redraw()
 	if game.chosen.size() == game.edges.size():
