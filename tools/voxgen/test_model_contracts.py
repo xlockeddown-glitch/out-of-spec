@@ -393,10 +393,10 @@ def _check_closed(model: MeshModel, *, closed_chunks: bool) -> None:
         assert np.sum(np.cross(b-a, c-a)*a) > 0  # Positive enclosed volume.
 
 
-@pytest.mark.parametrize("crib", [False, True])
+@pytest.mark.parametrize("deep", [False, True])
 @pytest.mark.parametrize("damp", [False, True])
-def test_bed_rebuild(crib: bool, damp: bool, tmp_path: Path) -> None:
-    model = cute804_beds.bed(crib, damp)
+def test_bed_rebuild(deep: bool, damp: bool, tmp_path: Path) -> None:
+    model = cute804_beds.bed(deep, damp)
     path = tmp_path / (model.name + ".glb")
     model.write_glb(path)
     assert _same_model(path.read_bytes(), (CUTE_DIR / path.name).read_bytes())
@@ -450,7 +450,7 @@ def test_contracts_file_layout_and_completeness():
     raw_text = CONTRACTS_PATH.read_text(encoding="utf-8")
     loaded = json.loads(raw_text)
     keys = list(loaded.keys())
-    assert len(keys) == 263
+    assert len(keys) == 272
     assert {"smith_forge", "smith_anvil", "hardness_tester", "smith_pickaxe", "smith_hoe",
             "smith_watering_can", "smith_lantern"} <= set(keys)
     assert "gem_case" in keys

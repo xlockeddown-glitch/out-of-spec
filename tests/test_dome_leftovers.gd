@@ -1,5 +1,5 @@
 extends RefCounted
-## Slice 501: the last boxes among the modelled things. In the dome, the Sentinel's tank, the humidity
+## Slice 501: the last boxes among the modelled things. In the dome, the humidity
 ## generator (a robot now, a cousin of the farm's) and two tools on the long bench; in The Maybe, the
 ## painting robot. A model that is missing, or lacks a part, leaves the old build drawn.
 
@@ -13,7 +13,7 @@ const OLD_PAINTER: String = "res://assets/voxels/maybe_robot.glb"
 const NEW_PAINTER: String = "res://assets/voxels_cute/maybe_robot.glb"
 ## Slot in the dome -> the model hung on it.
 const PROPS: Dictionary[String, String] = {
-	"SentinelTank/TankModel": "sentinel_crib", "SilkSpoolModel": "silk_winder", "MisterKitModel": "mister_kit",
+	"SilkSpoolModel": "silk_winder", "MisterKitModel": "mister_kit",
 }
 const MOST_PROP_TRIANGLES: int = 8000
 const MOST_PROP_BYTES: int = 250 * 1024
@@ -167,9 +167,9 @@ func test_clicks_lights_and_names_are_kept() -> String:
 					return "%s is gone, or is no longer a %s (models from %s)." % [path, NAMED[path], folder]
 				var click := node as Clickable
 				found[path] = [node.global_position.snapped(Vector3.ONE * 0.01), node.visible, click.hint if click != null else ""]
-			for part: String in ["glass", "prop"]:
+			for part: String in ["glass", "substrate"]:
 				if dome.get_node("SentinelTank/TankModel").find_child(part, true, false) == null:
-					return "The tank has lost its old %s, which the spider's care asks for." % part
+					return "The tank has lost its %s, which the spider's care asks for." % part
 			said.append(found)
 			return "")
 		if problem != "":
@@ -180,17 +180,23 @@ func test_clicks_lights_and_names_are_kept() -> String:
 func test_the_status_light_sits_on_its_socket() -> String:
 	return await _in_dome(DomePropArt.folder, func(dome: Node) -> String:
 		var light := dome.get_node("SentinelTank/StatusLED") as Node3D
-		var tank := dome.get_node("SentinelTank/TankModel/Art") as MeshInstance3D
+		var tank := dome.get_node("SentinelTank/TankModel").find_child("frame", true, false) as MeshInstance3D
 		var at: Vector3 = tank.global_transform.affine_inverse() * light.global_position
-		var box: AABB = tank.get_aabb()
-		# Past the front, so it shows, and near enough to touch.
-		if at.z < box.end.z - 0.02 or at.z > box.end.z + 0.03 or at.x > box.end.x or at.y < 0.0:
-			return "The status light is at %s of a tank that is %s." % [at, box]
+		var faces: PackedVector3Array = tank.mesh.get_faces()
+		var front: float = -INF
+		for i: int in range(0, faces.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(at.x, at.y, 99.0), Vector3.FORWARD, faces[i], faces[i + 1], faces[i + 2])
+			if hit is Vector3:
+				front = maxf(front, (hit as Vector3).z)
+		# In the olive plate's ring, and it shows.
+		var half: float = (light as CSGSphere3D).radius / tank.global_transform.basis.get_scale().z
+		if absf(at.z - front) > 0.1 or at.z + half < front + 0.05:
+			return "The status light is at %s, %s big, and the frame there ends at %s." % [at, half, front]
 		return "")
 
 
-## Up close, the lens looks in through the glass: that goes, and the ground, the painted back, the
-## hide and the moss stay behind her.
+## Up close, the lens looks in through the glass: that goes, and the soil, the tunnel, the
+## plants and the frame stay around her.
 func test_the_close_view_only_takes_the_tanks_glass_away() -> String:
 	return await StateHelper.new()._with_state(func() -> String:
 		GameState.catch_species("cobalt_sentinel")
@@ -201,17 +207,14 @@ func test_the_close_view_only_takes_the_tanks_glass_away() -> String:
 				dome.closeup.advance(10.0)
 			if dome.closeup.tank_shown() == null:
 				return "The view never came close."
-			var art := dome.get_node("SentinelTank/TankModel/Art") as MeshInstance3D
-			var pieces: Array[Node] = [art]
-			pieces.append_array(art.get_children())
-			for node: Node in pieces:
-				var piece := node as MeshInstance3D
-				if piece.name != &"Glass" and piece.transparency != 0.0:
-					return "The tank's %s is gone from the close view." % piece.name
-			for part: String in ["Bed", "Back", "Glass"]:
-				if art.get_node_or_null(part) == null:
+			var home: Node = dome.get_node("SentinelTank/TankModel")
+			for part: String in ["substrate", "hide", "plants", "decor", "glass"]:
+				var piece := home.find_child(part, true, false) as MeshInstance3D
+				if piece == null:
 					return "The tank has no %s of its own." % part
-			if (art.get_node("Glass") as MeshInstance3D).transparency != 1.0:
+				if part != "glass" and piece.transparency != 0.0:
+					return "The tank's %s is gone from the close view." % part
+			if (home.find_child("glass", true, false) as MeshInstance3D).transparency != 1.0:
 				return "The glass stays in front of the lens."
 			return ""))
 
@@ -266,8 +269,6 @@ func test_a_model_without_its_part_keeps_the_boxes() -> String:
 	var other: Dictionary = {"lid": BoxMesh.new()}
 	for id: String in PROPS.values() + ["terrarium_bench", "calibration_bench", "chamber_cart", "tank_stand", "airlock"]:
 		DomePropArt._read_parts[folder + "prop_%s.glb" % id] = other
-	# A tank with a stand, and no glass.
-	DomePropArt._read_parts[folder + "prop_sentinel_crib.glb"] = {"body": BoxMesh.new(), "bed": BoxMesh.new(), "back": BoxMesh.new()}
 	# Lamps with a shade and no cable.
 	DomePropArt._read_parts[folder + "prop_dome_lamp.glb"] = {"body": BoxMesh.new()}
 	var whole: Dictionary = RobotArt._read(DomePropArt.HUMID)

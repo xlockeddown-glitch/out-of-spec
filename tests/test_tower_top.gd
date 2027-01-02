@@ -150,14 +150,21 @@ func test_the_walker_wears_the_paint() -> String:
 		var room: WalkAreaScene = yard._scene(T.ID)
 		var model: WalkerModel = room.walker.model
 		var boots := func() -> Array:
-			return model._legs.map(func(leg: MeshInstance3D) -> Color:
-				var coat := (leg.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D
-				return coat.albedo_color if coat != null else Color.BLACK)
+			return model._hero.feet.map(func(joint: Node3D) -> Color:
+				var boot := joint.get_child(0) as MeshInstance3D
+				for surface: int in boot.mesh.get_surface_count():
+					if boot.get_surface_override_material(surface) == model._hero.boots:
+						# Drawn on shaded gray.
+						return (model._hero.boots.albedo_color.srgb_to_linear() * HeroBody.SHADE.srgb_to_linear()).linear_to_srgb()
+				return Color.BLACK)
+		var own: Array = boots.call()
 		var why: String = ""
 		for pot: String in ["blue", "coral", ""]:
 			GameState._set_cloth(GameState.local_player_id, "boots", pot)
-			var want: Color = T.paint(pot) if pot != "" else Color.BLACK
-			if boots.call() != [want, want] or model._boot_trims.size() != (2 if pot != "" else 0):
+			var want: Color = T.paint(pot) if pot != "" else own[0]
+			if pot != "" and want.is_equal_approx(own[0]):
+				return "%s is the color of the plain boots." % pot
+			if not boots.call().all(func(c: Color) -> bool: return c.is_equal_approx(want)) or model._boot_trims.size() != (2 if pot != "" else 0):
 				why = "With '%s' the boots are %s with %d trims." % [pot, boots.call(), model._boot_trims.size()]
 		room.free()
 		return why)

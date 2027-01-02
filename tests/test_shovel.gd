@@ -286,14 +286,16 @@ func _one_thing(farm: Node) -> String:
 	shovel.call(true)
 	var model: WalkerModel = farm._walkers._friends[PAL]
 	var held := func(thing: Node3D) -> bool: return thing != null and thing.visible
-	var idle: float = WalkerMotion.TAP_AFTER_S + 0.05
-	model._process(idle)
+	# It has just read an instrument, so its meter is up, with both hands free.
+	model._motion.read()
+	model._process(0.05)
 	if held.call(model._meter) or not model._shovel.visible:
-		return "The idle meter came out beside the shovel."
+		return "The meter came out beside the shovel."
 	shovel.call(false)
-	model._process(idle)
+	model._motion.read()
+	model._process(0.05)
 	if not held.call(model._meter):
-		return "The idle meter never comes back."
+		return "The meter never comes back."
 	# The fuel can, both ways round, also before the rest of the game has caught up.
 	shovel.call(true)
 	GameState.fuel_in_hand[PAL] = 2.0

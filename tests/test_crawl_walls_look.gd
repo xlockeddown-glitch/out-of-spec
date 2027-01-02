@@ -117,6 +117,8 @@ const BEFORE: Dictionary = {
 	},
 }
 const MORE_TRIANGLES: int = 20000
+## The old player model's triangles. This limit is for the walls, so whoever is played counts as this many.
+const PLAYER_TRIANGLES: int = 31034
 ## More layouts of the vent maze, whose walls differ from game to game.
 const MAZES: Array[int] = [SEED, 1, 5, 40]
 ## `drawn` of the vent maze in each of them, measured like BEFORE.
@@ -178,7 +180,7 @@ func _measured(area: WalkArea, scene: Node) -> Dictionary:
 	var surfaces: int = 0
 	for part: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		surfaces += part.mesh.get_surface_count() if part.mesh != null else 0
-	return {"map": rows, "more": more, "surfaces": surfaces, "drawn": _triangles(scene)}
+	return {"map": rows, "more": more, "surfaces": surfaces, "drawn": _triangles(scene) - _triangles(scene.walker) + PLAYER_TRIANGLES}
 
 
 func _triangles(root: Node) -> int:

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b71guevgj70hp"
-path="res://.godot/imported/sentinel_crib.glb-e1d9b4b7420cb03414f6e9879777dd9e.scn"
+uid="uid://1vj4cp5uwtbr"
+path="res://.godot/imported/hero_mika.glb-c79ec25d776f1b03858553eb99ec8a33.scn"
 
 [deps]
 
-source_file="res://assets/voxels/sentinel_crib.glb"
-dest_files=["res://.godot/imported/sentinel_crib.glb-e1d9b4b7420cb03414f6e9879777dd9e.scn"]
+source_file="res://assets/voxels_cute/hero_mika.glb"
+dest_files=["res://.godot/imported/hero_mika.glb-c79ec25d776f1b03858553eb99ec8a33.scn"]
 
 [params]
 

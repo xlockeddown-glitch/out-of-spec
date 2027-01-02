@@ -122,11 +122,10 @@ func _bring_her() -> void:
 	if CastArt.has(OdalysFigure.CAST):
 		odalys = OdalysFigure.make(line("tag"))
 	else:
-		var walker := WalkerModel.new()
-		walker.set_suit(SUIT)
-		walker.set_loadout({ Loadout.UPPER: &"calibration_lab_coat" })
-		walker.set_name_tag(line("tag"), true)
-		odalys = walker
+		var figure := StrangerFigure.new()
+		figure.set_suit(SUIT)
+		figure.set_name_tag(line("tag"), true)
+		odalys = figure
 	odalys.name = "Odalys"
 	odalys.position = ODALYS_AT
 	odalys.rotation.y = ODALYS_YAW

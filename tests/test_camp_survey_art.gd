@@ -280,7 +280,7 @@ func test_wonky_parts() -> String:
 		var after := town.after
 		var second := WonkyColony.new()
 		_mesh(second.after.flag.get_node("Pennant"), "flag")
-		_mesh(second.after.body._figure.get_node("PocketTin"), "pocket")
+		_mesh(second.after.body.figure.get_node("PocketTin"), "pocket")
 		second.free()
 		Case.folded(GameState)
 		_check(not after.dot.enabled and not after.flag.is_visible_in_tree(), "Early visitor or flag")
@@ -290,7 +290,7 @@ func test_wonky_parts() -> String:
 		_box(after.dot, here + Vector3.UP * 0.95, Vector3(1.4, 1.9, 1.2), 8)
 		_check(after.dot.enabled and after.dot.hint == OnBehalfCase.line(GameState, "who")
 				and after.dot.verb == OnBehalfCase.line(GameState, "verb_talk"), "Dot's prompt")
-		var tin := _mesh(after.body._figure.get_node("PocketTin"), "pocket")
+		var tin := _mesh(after.body.figure.get_node("PocketTin"), "pocket")
 		_bounds(tin, AABB(Vector3(-0.185, 0.94, -0.555), Vector3(0.37, 0.195, 0.27)), "pocket tin")
 		_check(tin.size() / 3 <= 1200, "Tin budget")
 		Case.go(GameState, "hear")

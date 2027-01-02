@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bgdqq75dpgn6v"
-path="res://.godot/imported/substrate_frontier_moss_crib.glb-772070715073061ac28840c1700bf56d.scn"
+uid="uid://27y6mjhxupy7"
+path="res://.godot/imported/home_ground_desert.glb-cd0de0442d50a70da4de98ad77c31911.scn"
 
 [deps]
 
-source_file="res://assets/voxels_cute/substrate_frontier_moss_crib.glb"
-dest_files=["res://.godot/imported/substrate_frontier_moss_crib.glb-772070715073061ac28840c1700bf56d.scn"]
+source_file="res://assets/voxels_cute/home_ground_desert.glb"
+dest_files=["res://.godot/imported/home_ground_desert.glb-cd0de0442d50a70da4de98ad77c31911.scn"]
 
 [params]
 

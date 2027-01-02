@@ -828,7 +828,9 @@ func _ready() -> void:
 	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, SatelliteRelay.TAG_AT, 4.0, 45.0).rotation_degrees.x = SatelliteRelay.TAG_LEAN_DEG
 	_hud.get_parent().add_child(ToolRollUI.new())
 	_hud.get_parent().add_child(NotebookUI.new())
-	_hud.get_parent().add_child(PickerUI.new())
+	var picker := PickerUI.new()
+	picker.line.connect(_hud.push_log)
+	_hud.get_parent().add_child(picker)
 	_hud.get_parent().add_child(ChapterWatch.new())
 	_hud.get_parent().add_child(ControlsGuideUI.new())
 	_hud.get_parent().add_child(QuestsUI.new())

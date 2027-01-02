@@ -5,9 +5,12 @@ extends Control
 ## and on Phobos; the pad reaches it through the actions menu. The arrow buttons (or the
 ## pad's left and right) cycle a slot; APPLY asks for the change through FarmCommands, so
 ## the host checks it and syncs it to everyone, and a player only ever changes their own
-## loadout. It is offered once when a new farm starts, and once when a guest joins a farm
-## with no saved loadout for them yet. Every word, size and number here
+## loadout. Who the player is changes at once, for free. A new farm, and a guest's first visit,
+## open ChooseHeroUI by this page's offer. Every word, size and number here
 ## is a [PLACEHOLDER].
+
+## A line for the log by the speedometer.
+signal line(text: String)
 
 const TITLE: String = "CHARACTER AND TRACTOR"
 const ACTION: StringName = &"open_picker"
@@ -16,6 +19,7 @@ const NAME_HINT: String = "Name your character"
 const RENAME_TEXT: String = "PAD"
 const APPLY_TEXT: String = "APPLY"
 const BACK_TEXT: String = "CLOSE"
+const HERO_TITLE: String = "WHO YOU ARE"
 const NO_TRADE_OFF: String = "This only changes the look, not how it drives."
 const FINISH_TITLES: Dictionary[StringName, String] = { FinishLook.TRACTOR: "TRACTOR FINISH", FinishLook.SUIT: "SUIT FINISH" }
 const BUY_TEXT: String = "BUY  %s CR"
@@ -35,8 +39,10 @@ const PANEL_WIDTH: float = 1220.0
 const BODY_SEPARATION: int = 14
 
 ## Set when a new farm starts, or when a guest joins a farm with no saved loadout yet:
-## the next picker opens once on its own, then clears this.
+## the next picker opens the page to choose a character once, then clears this.
 static var offer_next: bool = false
+## Set when a farm opens: one line then says once that a player can choose who they are.
+static var tell_next: bool = false
 
 
 ## True when a guest has joined a farm without having applied a loadout.
@@ -44,8 +50,13 @@ static func should_offer_for_guest(farm: Node = GameState, is_guest: bool = Farm
 	if not is_guest or farm.local_player_id == "":
 		return false
 	var entry: Dictionary = farm.player_loadouts.get(farm.local_player_id, {})
+	if farm.has_chosen_hero(farm.local_player_id):
+		return false
 	return entry.get("name", "") == "" and entry.get("parts", {}).is_empty()
 
+var _hero: String = ""
+var _hero_label: Label
+var _heroes_asked: int = 0
 var _parts: Dictionary = {}
 var _coat_color: String = ""
 var _coat_row: HBoxContainer
@@ -136,6 +147,10 @@ func _ready() -> void:
 	resized.connect(_fit)
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override(&"separation", 12)
+	_hero_label = ScopeTheme.label("", ScopeTheme.CARD_INK, 24)
+	_hero_label.name = &"HeroLabel"
+	_color_row(rows, "hero", HERO_TITLE, cycle_hero, _hero_label).show()
+	rows.move_child(rows.get_node(^"Row_hero"), 0)
 	rows.add_child(name_row)
 	var name_label: Label = PlanBoardUI._label(NAME_PROMPT, ScopeTheme.CARD_INK, 20)
 	name_label.custom_minimum_size = Vector2(SLOT_WIDTH, 0)
@@ -164,6 +179,7 @@ func _ready() -> void:
 			_add_poncho_row(rows)
 	_add_finish_row(rows, FinishLook.TRACTOR)
 	GameState.loadouts_changed.connect(_show_finishes)
+	GameState.loadouts_changed.connect(_show_hero)
 	GameState.umbra_changed.connect(_show_poncho_unlock)
 	_note = PlanBoardUI._label("", ScopeTheme.CARD_INK_MUTED, 18)
 	_note.name = &"Note"
@@ -198,12 +214,7 @@ func _ready() -> void:
 	hide()
 	if offer_next:
 		offer_next = false
-		_open_first.call_deferred()
-
-
-func _open_first() -> void:
-	open()
-	GameClock.hold_for(self)
+		ChooseHeroUI.open_beside.call_deferred(self)
 
 
 ## The rows take the height they need, or what the screen leaves them.
@@ -410,6 +421,45 @@ func _add_poncho_row(rows: VBoxContainer) -> void:
 	_poncho_row = _color_row(rows, "poncho", "PONCHO", cycle_poncho, _poncho_label, _poncho_chip)
 
 
+## A farm from before there was a choice: one line says once where to make it.
+func _tell_old_farm() -> void:
+	if SceneSwitcher.swap_pending() or RoverController.input_blocked or QuestsUI.other_panel_open(get_tree(), self):
+		return
+	tell_next = false
+	if GameState.has_chosen_hero(GameState.local_player_id):
+		return
+	var tip: String = HazardHints.tell(&"hero", GameState.local_player_id)
+	if tip != "":
+		line.emit(tip)
+
+
+## Turns to the next character, or the one before. It is free, so it counts at once, for the friend too.
+func cycle_hero(step: int) -> void:
+	if _keyboard != null and _keyboard.visible:
+		return
+	var ids: Array[String] = HeroBody.ids()
+	_hero = ids[posmod(ids.find(_hero) + step, ids.size())]
+	_hero_label.text = HeroBody.called(_hero)
+	_heroes_asked += 1
+	var answer: Variant = await FarmCommands.request(&"set_hero", [_hero])
+	if not is_instance_valid(self):
+		return
+	_heroes_asked -= 1
+	if answer is String and answer != "":
+		_note.text = answer
+	_show_hero()
+	_preview.face_front()
+	_preview.walker_model().cheer()
+
+
+## The character the farm says this player is, unless a newer press is still on its way there.
+func _show_hero() -> void:
+	if not is_node_ready() or _heroes_asked > 0:
+		return
+	_hero = GameState.hero_of(GameState.local_player_id)
+	_hero_label.text = HeroBody.called(_hero)
+
+
 func cycle_poncho(step: int) -> void:
 	if _keyboard.visible or not _poncho_row.visible:
 		return
@@ -425,6 +475,8 @@ func cycle_coat_color(step: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if tell_next and not visible and line.has_connections():
+		_tell_old_farm()
 	if visible:
 		ScopeTheme.refresh_badge(_glyph)
 		if _sure_of != "" and Time.get_ticks_msec() - _sure_at > SURE_LAPSE_MSEC:
@@ -469,6 +521,7 @@ func open() -> void:
 		_finish_shown[kind] = GameState.finish_worn(kind, GameState.local_player_id)
 	_show_finishes()
 	_show_parts()
+	_show_hero()
 	show()
 	_next_buttons[Loadout.SLOTS[0]].grab_focus()
 
