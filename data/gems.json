@@ -3,7 +3,7 @@
 	"seam_chance_pct": 12,
 	"pocket_chance_pct": 25,
 	"place_chance_pct": {
-		"_note": "A place not listed here uses pocket_chance_pct on the farm pocket and seam_chance_pct everywhere else. The outer moons and the asteroid belt are long trips, so a stone is more likely there. A farm gets less than one new heap on the river bank a day, so the river has the same chance.",
+		"_note": "A place not listed here uses pocket_chance_pct on the farm pocket and seam_chance_pct everywhere else. The outer moons and the asteroid belt are long trips, so a stone is more likely there. Once a farm knows the grit sieve, it gets about one new heap on the river bank a day (ShownFirst), so the river has the same chance.",
 		"river": 35,
 		"outer_moons": 35,
 		"asteroid_belt": 35

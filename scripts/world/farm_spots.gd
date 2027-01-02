@@ -24,13 +24,13 @@ static func fixed(world: int, day: int) -> Array:
 	if _fixed_key == [world, day]:
 		return _fixed
 	var taken := MugTrays._sites(world, day).duplicate()
-	for row: Array in MugTrays.POINTS + EggRuns.POINTS:
+	for row: Array in FirstDome.mugs() + EggRuns.POINTS:
 		taken.append_array(row)
-	taken.append_array([LandMeasure.AIRLOCK, SurveyNails.POST, SurveyNails.BOARD, HonestyTin.AT,
+	taken.append_array([FirstDome.DOOR, SurveyNails.POST, SurveyNails.BOARD, FirstDome.TIN_AT,
 		Fishing.RACK, Fishing.BENCH, Fishing.DINER, Fishing.FALLBACK, Vector2(21.2, 1.6), Vector2(-37, 18.6), LinBasketProp.footprint().get_center(),
 		RiverSpeedQuest.LANDING, RiverSpeedQuest.STAND, RiverSpeedQuest.BOARD,
 		StationProjects.board_at(), StationProjects.site_at(StationProjects.FOOTBRIDGE), StationProjects.site_at(StationProjects.FOOTBRIDGE, true)])
-	var bare := _bare(world)
+	var bare := FirstDome.bare(world)
 	taken.append_array(SurveyNails.spots(bare, day))
 	taken.append_array(LinsDisplay.spots(world, day))
 	for slot: int in PollenPuffs.COUNT:
@@ -46,12 +46,6 @@ static func fixed(world: int, day: int) -> Array:
 	return _fixed
 
 
-static func _bare(world: int) -> Node:
-	var bare: Node = GameState.get_script().new()
-	bare.world_seed = world
-	return bare
-
-
 ## Forage grid cells a walker can reach on the bare farm: dry, off roads and drawn
 ## walks, out of the kept lanes and pads, and clear of rovers and neighbours. The
 ## day does not change these. Ground that only scatter is kept off will do: the
@@ -60,7 +54,7 @@ static func _walkable(world: int) -> Array[Vector2]:
 	var ground := FarmBorders.open_ground(world)
 	if _ground_world == world and ground == _ground:
 		return _base
-	var bare := _bare(world)
+	var bare := FirstDome.bare(world)
 	var paths := SurveyNails.paths(bare)
 	bare.free()
 	var kept := FarmBorders.keep_clear(world)
@@ -71,7 +65,7 @@ static func _walkable(world: int) -> Array[Vector2]:
 		var cell := Terrain.cell_at(at)
 		if cell not in paths or cell in ground.dressing or BiomeData.on_road(at) or Terrain.water_depth_m(at, true) > 0:
 			continue
-		if GameState.Castles.by_sand(at) or GolfCart.SITE.has_point(cell) or DrawnPaths.on_drawn_path(at, 0.96):
+		if GameState.Castles.by_sand(at) or GolfCart.SITE.has_point(cell) or DrawnPaths.on_dealt_path(at, 0.96):
 			continue
 		if FarmEdges._cell_open(cell, kept) and ground.is_free(at, 0.96, {}) and RabbitCrossing.clear_route(at) and not AsteriskSays._traffic(at):
 			_base.append(at)

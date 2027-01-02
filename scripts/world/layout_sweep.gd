@@ -24,16 +24,19 @@ static func open_band_cells() -> int:
 static func lane_context(world_seed: int = GameState.world_seed) -> Dictionary:
 	var farm: Node = (load(LandMeasure.SCENE_PATH) as PackedScene).instantiate()
 	var world: Node3D = farm.get_node("WorldView/WorldViewport/World")
-	var fixed: Dictionary[Vector2i, String] = _fixed_obstacles(world, world_seed)
+	var first: Dictionary[Vector2i, String] = {}
+	var fixed: Dictionary[Vector2i, String] = _fixed_obstacles(world, world_seed, first)
 	var targets: Dictionary[String, Vector2] = _targets(world)
 	farm.free()
 	var lane: Dictionary[Vector2i, bool] = BigScatter.lane_cells()
 	lane.merge(BigScatter.branch_cells())
-	return {"fixed": fixed, "targets": targets, "lane": lane}
+	return {"fixed": fixed, "first": first, "targets": targets, "lane": lane}
 
 
 static var _fixed_cells: Dictionary[Vector2i, String] = {}
 static var _fixed_seed: int = 0
+static var _first_cells: Dictionary[Vector2i, String] = {}
+static var _first_seed: int = 0
 
 
 ## The fixed cells of a fresh farm of a world seed (the hill rocks shift with it), kept until another
@@ -42,8 +45,19 @@ static var _fixed_seed: int = 0
 static func fixed_cells(world_seed: int = GameState.world_seed) -> Dictionary[Vector2i, String]:
 	if _fixed_cells.is_empty() or _fixed_seed != world_seed:
 		_fixed_seed = world_seed
-		_fixed_cells = lane_context(world_seed)["fixed"]
+		var context: Dictionary = lane_context(world_seed)
+		_fixed_cells = context["fixed"]
+		_first_cells = context["first"]
+		_first_seed = world_seed
 	return _fixed_cells
+
+
+## The same with the dome that stood there first: what a farm's finds and games are dealt round (FirstDome).
+static func first_cells(world_seed: int) -> Dictionary[Vector2i, String]:
+	if _first_cells.is_empty() or _first_seed != world_seed:
+		_fixed_cells = {}
+	fixed_cells(world_seed)  # One sweep makes both.
+	return _first_cells
 
 
 static func lane_result(world_seed: int, context: Dictionary) -> Dictionary:
@@ -200,7 +214,8 @@ static func _record(tally: Dictionary, count: int, budget: int) -> void:
 	tally["over"] += int(count > budget)
 
 
-static func _fixed_obstacles(world: Node3D, world_seed: int = GameState.world_seed) -> Dictionary[Vector2i, String]:
+## `first` is filled with the cells as they were round the first dome.
+static func _fixed_obstacles(world: Node3D, world_seed: int = GameState.world_seed, first: Dictionary[Vector2i, String] = {}) -> Dictionary[Vector2i, String]:
 	var result: Dictionary[Vector2i, String] = {}
 	var half_cell: float = Terrain.CELL_M * 0.5
 	var edge: int = SurfaceScatter._floor_div(Terrain.HALF_M, Terrain.CELL_M)
@@ -212,7 +227,12 @@ static func _fixed_obstacles(world: Node3D, world_seed: int = GameState.world_se
 				_box(result, _centre(cell), Vector2.ONE * half_cell, "steep/deep ground")
 	for rock: Vector2i in HillDressing.rocks(world_seed):
 		_box(result, Vector2(rock), HillDressing.rock_half_m(rock, world_seed), "hill rock")
+	var walls: Array[Node] = world.get_node("Airlock/Lab/Body").get_children().filter(func(part: Node) -> bool: return part is CollisionShape3D)
+	for wall: CollisionShape3D in walls:
+		wall.disabled = true
 	_scene_colliders(result, world, Transform3D.IDENTITY)
+	for wall: CollisionShape3D in walls:
+		wall.disabled = false
 	# Runtime-built surface colliders (the scene is never in the tree here, so _ready does
 	# not run): HillDressing rocks are above; the Ford's deep-water blockers are these.
 	# Pit water and stone pieces are save state, which the BFS ignores (layout_density §2.3).
@@ -284,7 +304,7 @@ static func _fixed_obstacles(world: Node3D, world_seed: int = GameState.world_se
 		_box(result, box.get_center(), box.size * 0.5, "house lot")
 	for prop: Rect2 in WonkyColony.footprints():  # the collapse: not solid, but nobody wants them in a lane
 		_box(result, prop.get_center(), prop.size * 0.5, "wonky colony")
-	_box(result, HonestyTin.FOOTPRINT.get_center(), HonestyTin.FOOTPRINT.size * 0.5, "honesty tin")  # not solid either
+	_box(result, FirstDome.TIN.get_center(), FirstDome.TIN.size * 0.5, "honesty tin")  # not solid either
 	_box(result, RobotStand.FOOTPRINT.get_center(), RobotStand.FOOTPRINT.size * 0.5, "robot stand")  # nor are these
 	_box(result, Fishing.BENCH_FOOT.get_center(), Fishing.BENCH_FOOT.size * 0.5, "rod bench")
 	for project: Rect2 in [ProjectBoard.footprint(), Footbridge.footprint()]:
@@ -294,6 +314,13 @@ static func _fixed_obstacles(world: Node3D, world_seed: int = GameState.world_se
 			var ground: Rect2 = StationGifts.footprint(part)
 			_box(result, ground.get_center(), ground.size * 0.5, "station gift " + id)
 	# Landing slab edge lights are low, noncolliding parts of the slab dressing.
+	# The first dome's ground and the tin's old ground stay closed, or a place that was skipped before could be dealt there now.
+	_box(result, FirstDome.CENTER, Vector2.ONE * FirstDome.R, "Body/Dome", true)
+	_box(result, FirstDome.PORCH_AT, Vector2.ONE * (FirstDome.PORCH_HALF.x + FirstDome.PORCH_HALF.y) * sqrt(0.5), "Body/Vestibule")
+	_box(result, FirstDome.TIN.get_center(), FirstDome.TIN.size * 0.5, "honesty tin")
+	first.merge(result)
+	_scene_colliders(result, world.get_node("Airlock/Lab/Body"), (world.get_node("Airlock") as Node3D).transform * (world.get_node("Airlock/Lab") as Node3D).transform)
+	_box(result, HonestyTin.FOOTPRINT.get_center(), HonestyTin.FOOTPRINT.size * 0.5, "honesty tin")
 	return result
 
 

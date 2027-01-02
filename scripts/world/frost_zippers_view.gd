@@ -18,7 +18,7 @@ func _ready() -> void:
 		_patches.append(patch)
 	for changed: Signal in [GameState.frost_zippers_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed,
-			GameState.nails_changed, GameState.well_changed]:
+			GameState.nails_changed, GameState.well_changed, GameState.gem_pouch_changed]:
 		changed.connect(refresh)
 	gone = ClearedSpots.of(self, FrostZippers.COUNT, func() -> Dictionary: return KnockStones.today(GameState.frost_zippers, day),
 		func(slot: int) -> Node3D: return _patches[slot])
@@ -36,7 +36,7 @@ func refresh() -> void:
 			continue
 		patch.position = ForageView._ground(at)
 		var kind := 0
-		if at.distance_to(RoverAutopilot.DOME_AT) < 15:
+		if at.distance_to(RoverAutopilot.DOME_AT) < 16.5:
 			kind = 1
 		for pad: Vector3 in [GameState.ICE_PAD, GameState.MINE_PAD, GameState.AQUIFER_PAD]:
 			if at.distance_to(Vector2(pad.x, pad.z)) < 16:

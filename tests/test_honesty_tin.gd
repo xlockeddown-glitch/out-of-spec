@@ -1,6 +1,7 @@
 extends "res://tests/coop_farm.gd"
 ## Bram's honesty tin (slice 463): there while he is away, gone while he is back, in nobody's way.
 
+const Fence := preload("res://scripts/world/field_fence.gd")
 const FarmScene: PackedScene = preload("res://scenes/main_farm.tscn")
 const PAD := Rect2(13.5, -4.5, 5.0, 5.0)
 
@@ -130,6 +131,9 @@ func test_it_is_in_nobody_s_way() -> String:
 			var box: AABB = mesh.global_transform * mesh.get_aabb()
 			if not HonestyTin.FOOTPRINT.encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
 				return "%s stands outside the tin's ground: %s" % [mesh.name, box]
+		# The field's fence runs all round it at HALF_M, with posts on the line.
+		if HonestyTin.FOOTPRINT.intersects(Rect2(Vector2.ONE * -Fence.HALF_M, Vector2.ONE * Fence.HALF_M * 2.0).grow(0.2)):
+			return "The tin is in the field's fence."
 		# A tractor stays on its pad, so a hand's width of room is enough.
 		if HonestyTin.FOOTPRINT.grow(0.4).intersects(PAD):
 			return "The tin is on the rover pad."
@@ -256,7 +260,18 @@ func test_it_makes_room_for_what_is_built() -> String:
 			return "The tin should come back when the wall goes."
 		GameState.structures[at] = { "kind": "fence", "rot": 0, "day_built": 1, "wear": 0, "upgraded": false, "repaired_day": -1 }
 		GameState.structures_changed.emit()
-		return "The tin pokes through the fence." if tin.visible or tin.enabled else ""
+		if tin.visible or tin.enabled:
+			return "The tin pokes through the fence."
+		GameState.structures.erase(at)
+		GameState.structures_changed.emit()
+		# A crop an old farm planted here before the field's fence came.
+		GameState.plantings[Vector3i(at.x, 0, at.y)] = { "crop_id": "biscuit_reed", "planted_day": 0.0 }
+		tin.refresh()
+		if tin.visible or tin.enabled:
+			return "The tin stands in an old crop."
+		GameState.plantings.erase(Vector3i(at.x, 0, at.y))
+		tin.refresh()
+		return "" if tin.visible else "The tin should come back when the crop is picked."
 	)
 
 

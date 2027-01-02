@@ -297,8 +297,8 @@ static func bare_ground_problem(cell: Vector2i, world_seed: int) -> String:
 ## The part of bare_ground_problem that no loose rock or lot has a say in. OrePocket asks this
 ## while it draws, and the loose rocks are laid round its pockets, so it must not ask about them.
 static func site_problem(cell: Vector2i, world_seed: int) -> String:
-	if cell == Terrain.cell_at(GameState.Gnats.TREE):
-		return "Keep the jar tree clear."
+	if cell == Terrain.cell_at(GameState.Gnats.FIRST_TREE):
+		return LabDome.KEEP_TREE
 	if PuckerLake.is_near(cell):
 		return PuckerLake.DIG_REFUSAL
 	if ColonyRuin.on_footprint(cell):
@@ -357,6 +357,10 @@ static func site_problem(cell: Vector2i, world_seed: int) -> String:
 
 
 static func _cell_problem(cell: Vector2i, structures: Dictionary, pieces: Dictionary, dug: Dictionary, world_seed: int, skip: Vector2i) -> String:
+	if LabDome.on_footprint(cell):  # slice 1239
+		return LabDome.KEEP
+	if cell == Terrain.cell_at(GameState.Gnats.TREE):
+		return LabDome.KEEP_TREE
 	var site: String = site_problem(cell, world_seed)
 	if site != "":
 		return site
@@ -427,17 +431,18 @@ static func _building_hit(cell: Vector2i, world_seed: int) -> bool:
 	if rect.intersects(BuyingMeter.FOOTPRINT):  # slice 407
 		return true
 	# Both of the diner's spots stay free of new buildings.
-	for solid: Rect2 in _yard_solids(world_seed, false) + [Fishing.counter_box(Fishing.FALLBACK)]:
+	for solid: Rect2 in _yard_solids(world_seed, false, Fishing.DINER, BiomeData.first_spots(world_seed)) + [Fishing.counter_box(Fishing.FALLBACK)]:
 		if rect.intersects(solid):
 			return true
 	return false
 
 
 ## The built things, landmarks, signs and lamps, as ground rects.
+## `spots` are the scene's own things and the hills.
 ## `counter` is where the diner's counter stands on the farm (Fishing.counter).
-static func _yard_solids(world_seed: int, include_lots: bool = true, counter: Vector2 = Fishing.DINER) -> Array[Rect2]:
+static func _yard_solids(world_seed: int, include_lots: bool = true, counter: Vector2 = Fishing.DINER, spots: Array[Vector4] = BiomeData.spots(world_seed)) -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	for box: Vector4 in BiomeData.spots(world_seed):
+	for box: Vector4 in spots:
 		if not _authored_rock(box):
 			out.append(_box_rect(Vector2(box.x, box.y), Vector2(box.z, box.w)))
 	out.append(Fishing.counter_box(counter))

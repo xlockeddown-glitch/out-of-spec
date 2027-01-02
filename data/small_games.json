@@ -1,0 +1,84 @@
+{
+  "_note": "How the 14 small games come to the farm (scripts/systems/shown_first.gd, slice 1238). Each game is shown by somebody first, and after that its spots take turns with the others. spots_per_day: how many are out on one day, the one somebody is showing included. most_of_one: how many of one game. set_spots: how many mug stands with a puzzle the farm still needs for its set are out for certain on one day. cave_ways and cave_part_hints: what the ways to train and the vehicle parts say while the farm does not know a game that the caves have as well. gap_days: how long after a game is learned the next visitor may come. visits are in order. from_day: the earliest day of that visit. kinds: the games it shows. before and after: what the visitor says beside the spot, before and after a round has been played. The quest with the same id as the visit is in data/quests.json.",
+  "spots_per_day": 7,
+  "most_of_one": 3,
+  "gap_days": 2,
+  "set_spots": 2,
+  "stand_m": 1.9,
+  "cave_ways": {
+    "core_halves": "join a split drill core in the mine crawlspace",
+    "grit_sieve": "sift wet grit in the Aquifer crawlspace",
+    "frost_zippers": "peel a frost ribbon in the Ice Caves crawlspace"
+  },
+  "cave_part_hints": {
+    "cores": "Join split drill cores in the mine crawlspace. Somebody will also visit your farm and show you one there"
+  },
+  "visits": [
+    {
+      "id": "ilses_stone", "who": "ilse", "from_day": 2, "kinds": ["knock_stones"],
+      "before": {"knock_stones": "Hello! I'm a teacher, and my class wants to know what's inside this stone. Listen to the pebble first, then knock until you find the bump that rings the same way."},
+      "after": "It rang just like the pebble! Now I have to tell eleven children that they may knock on things. You'll find more of these stones around your farm."
+    },
+    {
+      "id": "noors_boat", "who": "noor", "from_day": 4, "kinds": ["puff_boats"],
+      "before": {"puff_boats": "My brother and I used to race boats like this one, and he always splashed me. Puff it along and steer it to the flag. I'd do it myself, but my teeth are chattering."},
+      "after": "You got it to the flag! My brother would have tipped it over by now. More little boats will turn up on the water near your farm, so keep an eye out for them."
+    },
+    {
+      "id": "imogens_laundry", "who": "imogen", "from_day": 6, "kinds": ["wash_lines"],
+      "before": {"wash_lines": "That's everything I own, and it still has paint on it. The wind swings it about, so wait until the dot is between the posts and then peg it."},
+      "after": "It's all up! One sock has a blue stripe that wasn't there before, but I like it better now. There will be more loose laundry to peg around your farm."
+    },
+    {
+      "id": "winifreds_mugs", "who": "winifred", "from_day": 8, "kinds": ["mug_trays"],
+      "before": {"mug_trays": "People leave their mugs behind when I bring the mail, and one of the owners is calling right now. Ask for clues about the mug, then hand over the one that fits."},
+      "after": "That mug is on its way home, and I'm still on time. I'll put up more stands like this one around your farm, because I have a great many mugs."
+    },
+    {
+      "id": "prus_star", "who": "pru", "from_day": 10, "kinds": ["grit_sieve"],
+      "before": {"grit_sieve": "I dropped a star from one of my signs, and now there's a gap in the middle that I can't stop looking at. Rock the sieve to sift the loose grit, then pick out the star."},
+      "after": "That isn't my star, but it fits the gap better than mine did! Please don't tell anybody. There are more stars in the grit around your farm."
+    },
+    {
+      "id": "chets_radio", "who": "chet", "from_day": 12, "kinds": ["say_again_chet"],
+      "before": {"say_again_chet": "This is the finest emergency radio on Mars. Tune it until the words are clear, then pick a reply. I would do it myself, but I am busy standing next to it."},
+      "after": "You heard every word. I have always said that radio was clear. I am putting more of them on your farm, and I am not charging you for the space."
+    },
+    {
+      "id": "mungos_goat", "who": "mungo", "from_day": 14, "kinds": ["asterisk_says"],
+      "before": {"asterisk_says": "Asterisk has made up a dance, and she wants somebody to do it with her. Watch her moves, then copy them in the same order. I got one wrong this morning and she sat on my hat."},
+      "after": "She liked that! She hasn't looked at me that way since I learned to open the oats. She'll be back on your farm for another dance."
+    },
+    {
+      "id": "tibbys_two_tests", "who": "tibby", "from_day": 16, "kinds": ["dew_trays", "pollen_puffs"],
+      "before": {
+        "dew_trays": "Good news! This one is about dew. Tilt the tray to join the drops and fill the bottle. I tried it while I was jumping, and now there's dew inside my goggles!",
+        "pollen_puffs": "This one is about pollen! Face the breeze, catch the pollen on the soft paddle and walk it to the pot. I sneezed my first five tests away, and I learned so much!"
+      },
+      "after": "Both tests worked at the same time! I hardly know what to write down. I'll leave more trays and pots around your farm, and you can tell me what breaks."
+    },
+    {
+      "id": "netties_two_inventions", "who": "nettie", "from_day": 19, "kinds": ["egg_runs", "rabbit_crossings"],
+      "before": {
+        "egg_runs": "This one catches an egg as it rolls. Roll the wooden egg first to test the brake, and only then try a real egg. I've cleaned up enough eggs for one week.",
+        "rabbit_crossings": "These little bridges flip over. Flip them so that the rabbits can cross without hitting an X. The rabbits have been testing it with me, and they're very strict."
+      },
+      "after": "They both work, and there's no egg on anybody's boots. I'm writing your name in my book of inventions. You'll find more of both around your farm."
+    },
+    {
+      "id": "ottos_basket", "who": "otto", "from_day": 22, "kinds": ["lins_display"],
+      "before": {"lins_display": "I measured these vegetables twice, and the basket has exactly enough room for all of them. Turn them until they fit, then shut the lid. I've been at it since breakfast."},
+      "after": "The lid shuts! So my numbers were right, and I was holding the carrot the wrong way round. Dr. Lin has more baskets like this around your farm."
+    },
+    {
+      "id": "alfs_core", "who": "alf", "from_day": 25, "kinds": ["core_halves"],
+      "before": {"core_halves": "I ran an elevator for 41 years, and to me every band in this drill core is a floor. Turn it until the floors line up on both halves, then slide them together."},
+      "after": "Every floor is level, and nobody had to jump. I couldn't have stopped it better myself. There are more split cores around your farm, if you'd like to do another."
+    },
+    {
+      "id": "noors_frost", "who": "noor", "from_day": 28, "kinds": ["frost_zippers"],
+      "before": {"frost_zippers": "It's me again, and I'm even colder than last time! Peel the frost along this crack and don't leave any gaps. I can't feel my fingers, so I'd only tear it."},
+      "after": "It came off in one long ribbon! I'm going to knit a scarf that looks just like it. You'll find more frosty cracks around your farm."
+    }
+  ]
+}

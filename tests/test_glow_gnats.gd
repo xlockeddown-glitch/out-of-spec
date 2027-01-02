@@ -341,7 +341,7 @@ func test_camera_prompts_answers_and_budget() -> String:
 func _exercise(world: World, farm: Node, view: Node) -> String:
 	await world._stand(G.TREE + Vector2.RIGHT)
 	var solid: CollisionShape3D = view.tree.get_node("Shelf").get_child(0)
-	if solid.global_position != Vector3(25, 0.7, 7) or solid.shape.size != Vector3(1.35, 1.4, 0.74):
+	if solid.global_position != Vector3(29, 0.7, 7) or solid.shape.size != Vector3(1.35, 1.4, 0.74):
 		return "Wrong tree footprint."
 	if not view.spots.is_empty() or not world._verb(farm).contains("after dark"):
 		return "Wrong day prompt. %s" % farm.verb_target()

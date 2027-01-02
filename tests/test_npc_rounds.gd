@@ -480,7 +480,8 @@ func test_obstacles_of_every_kind_never_break_or_stop_a_figure() -> String:
 		for i: int in rng.randi_range(0, 3):
 			people.append((NpcRounds.point_at(id, float(state["s"]) + rng.randf() * to_go)["at"] as Vector2) + Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0)))
 		var moving: bool = run % 3 == 0
-		var limit: float = to_go / NpcRounds.walk_speed() + (NpcRounds.WAIT_S + 2.0) * float(vehicles.size() + people.size()) + 5.0
+		# A walk out and back meets the same rover twice.
+		var limit: float = to_go / NpcRounds.walk_speed() + (NpcRounds.WAIT_S + 2.0) * 2.0 * float(vehicles.size() + people.size()) + 5.0
 		var t: float = 0.0
 		var done: bool = false
 		while t < limit * (3.0 if moving else 1.0):

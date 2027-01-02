@@ -388,6 +388,11 @@ static func pad_for(farm: Node, who: String = "") -> Dictionary:
 	for id: String in farm.rover_transforms:
 		if id != farm.TUNNEL_ROVER and not farm.rover_is_away(id):
 			rovers.append(farm.rover_transforms[id])
+	return pad_near(farm, seam, rovers, on_foot(farm, who))
+
+
+## Where everybody but `who` stands on the farm.
+static func on_foot(farm: Node, who: String = "") -> Array:
 	var walkers: Array = []
 	var w: Node = farm._walkers()
 	if w != null:
@@ -395,9 +400,13 @@ static func pad_for(farm: Node, who: String = "") -> Dictionary:
 			if str(id) != who and w.is_out_on_farm(str(id)):
 				var at: Vector3 = w.spot(w.out[id])
 				walkers.append(Vector2(at.x, at.z))
+	return walkers
+
+
+static func pad_near(farm: Node, seam: Vector2, rovers: Array, walkers: Array, search: int = PAD_SEARCH) -> Dictionary:
 	var middle: Vector2i = Terrain.cell_at(seam)
 	var judged: Dictionary = {}
-	for ring: int in PAD_SEARCH + 1:
+	for ring: int in search + 1:
 		var best: Dictionary = {}
 		var best_away: float = INF
 		for dz: int in range(-ring, ring + 1):

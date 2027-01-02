@@ -32,7 +32,7 @@ func _ready() -> void:
 			k.rod(Vector3(0, 0.05, -0.92), Vector3(s * 0.28, 0.05, -0.64), 0.076, JADE))
 	_ring.hide()
 	for changed: Signal in [GameState.pollen_puffs_changed, GameState.world_seed_changed, GameState.terrain_changed,
-			GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
+			GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed, GameState.gem_pouch_changed]:
 		changed.connect(refresh)
 	GameState.carts_changed.connect(_check_carts)
 	GameState.farm_loaded.connect(stop)

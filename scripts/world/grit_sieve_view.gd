@@ -16,7 +16,7 @@ func _ready() -> void:
 		add_child(_piles.back())
 	for changed: Signal in [GameState.grit_sieve_changed, GameState.world_seed_changed, GameState.farm_loaded,
 			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed,
-			GameState.nails_changed, GameState.well_changed, GameState.boulders_changed]:
+			GameState.nails_changed, GameState.well_changed, GameState.boulders_changed, GameState.gem_pouch_changed]:
 		changed.connect(refresh)
 	gone = ClearedSpots.of(self, GritSieve.COUNT, func() -> Dictionary: return KnockStones.today(GameState.grit_sieve, day),
 		func(slot: int) -> Node3D: return _piles[slot])

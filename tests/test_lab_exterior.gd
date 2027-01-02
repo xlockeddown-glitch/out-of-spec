@@ -10,7 +10,7 @@ func _root() -> Window:
 func _lab() -> LabExterior:
 	var lab := LabExterior.new()
 	lab.model_path = "res://assets/voxels/geodesic_lab.glb"
-	lab.model_scale = 0.2
+	lab.model_scale = 0.2 * LabDome.SCALE
 	_root().add_child(lab)
 	return lab
 

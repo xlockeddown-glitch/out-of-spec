@@ -1,5 +1,5 @@
 {
-  "_about": "Farm pockets and river grit are available on the starting farm. Orders never require a mine or expedition trip. Early orders need only stones commonly found on the farm and at the river. Ruby, cat's-eye and emerald orders (marked late) start with the first note posted on or after from_day, when a farm has had time to put some of these rarer stones aside or has reached the caves. Late orders sit last in their list. Orders stay up for a week, because a farm turns up about one stone of each common kind in that time. Weight asks run from 1.2 to 1.8 carats after cutting, which a 3 carat rough stone can keep even on a bright cut. Quality asks use visible cut grades attainable on either cut style. The green density split lies between the two river gems. The listed measurement gem documents a liked, locally obtainable example, and the measured density decides acceptance.",
+  "_about": "Farm pockets are on the starting farm. River grit is there once somebody has shown the farm how to sift it (data/small_games.json), and from then on a heap on the river bank is out on every day that has one. Until then notes ask only for gems from the farm's own pockets, and before_sieves adds some for the kinds that would have too few. Orders never require a mine or expedition trip. Early orders need only stones commonly found on the farm and at the river. Ruby, cat's-eye and emerald orders (marked late) start with the first note posted on or after from_day, when a farm has had time to put some of these rarer stones aside or has reached the caves. Late orders sit last in their list. Orders stay up for a week, because a farm turns up about one stone of each common kind in that time. Weight asks run from 1.2 to 1.8 carats after cutting, which a 3 carat rough stone can keep even on a bright cut. Quality asks use visible cut grades attainable on either cut style. The green density split lies between the two river gems. The listed measurement gem documents a liked, locally obtainable example, and the measured density decides acceptance.",
   "duration": 7,
   "offsets": [
     0,
@@ -18,6 +18,42 @@
     "farm_pocket",
     "river"
   ],
+  "before_sieves": {
+    "quality": [
+      {
+        "person": "Nana Bea",
+        "gem": "watermelon_tourmaline",
+        "note": "I'm having a button made for my best driving gloves. With a good cut I'll see the pink and the green while I hold the wheel.",
+        "min_grade": 65
+      },
+      {
+        "person": "Alf",
+        "gem": "dustrose",
+        "note": "I'd like to send my daughter something pretty for her birthday. A good cut will let her see all the petals.",
+        "min_grade": 65
+      }
+    ],
+    "measurement": [
+      {
+        "person": "Ilse",
+        "gem": "watermelon_tourmaline",
+        "note": "My class is learning how to measure stones. I'd like one that you've already weighed, so they can check their answers against yours.",
+        "color": "pink and green",
+        "rough": "Rough pink and green stone",
+        "density": 285,
+        "above": true
+      },
+      {
+        "person": "Ilse",
+        "gem": "watermelon_tourmaline",
+        "note": "One of the children asked me whether a stone with two colors is heavier than a plain one. I'd like to bring a weighed one to class and find out.",
+        "color": "pink and green",
+        "rough": "Rough pink and green stone",
+        "density": 285,
+        "above": true
+      }
+    ]
+  },
   "orders": {
     "name": [
       {

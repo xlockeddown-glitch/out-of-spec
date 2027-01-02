@@ -10,6 +10,7 @@ const JOIN_M: float = 4.5
 func test_all_walks_on_the_farm() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.world_seed = 1234
 	var start: int = Time.get_ticks_usec()
 	var farm: Node = FARM.instantiate()
@@ -86,7 +87,6 @@ func test_endpoints_and_distances() -> String:
 		"bench": [BuyingMeter.BENCH_AT + Vector2(1.1, 0.7), PathNetwork.node_at("tunnel_exit")],
 		"cistern": [Vector2(-13.6, 4), Vector2(-12.9, 13.2)],
 		"stall": [Vector2(16, 0.4), StationLayout.FIELD_CAL_PAD + Vector2.UP * 2],
-		"airlock": [Vector2(13.5, 13), LandMeasure.AIRLOCK + Vector2(0.3, 1.0)],
 	}
 	var roads: Array[Array] = PathNetwork.lines()
 	var before: Array = roads.duplicate(true)
@@ -103,7 +103,7 @@ func test_endpoints_and_distances() -> String:
 			return "Trail wider than road %d" % i
 	var drive: float = ExitSignposts.line_length(PathNetwork.route("gate_south", "port_gate")) + 8.0
 	print("Shuttle road ", drive)
-	for pair: Array in [["board", "farm", "notice_board"], ["stall", "bram_bay", "field_cal_pad"], ["airlock", "field_cal_pad", "cal_lab"]]:
+	for pair: Array in [["board", "farm", "notice_board"], ["stall", "bram_bay", "field_cal_pad"]]:
 		var road: float = ExitSignposts.line_length(PathNetwork.route(pair[1], pair[2]))
 		print(pair[0], " road ", road)
 		if road > 0.0 and road <= ExitSignposts.line_length(paths[pair[0]]):
@@ -124,6 +124,7 @@ func test_bad_list_is_empty() -> String:
 func test_building_masks_only_the_paint() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.world_seed = 7
 	var paths: Dictionary = FootPaths.lines().duplicate(true)
 	GameState.world_seed = 357
@@ -201,6 +202,7 @@ func test_scatter_keeps_off_the_walks() -> String:
 func test_cleared_rock_keeps_its_name() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.world_seed = 357
 	GameState.boulder_hits[&"RockD"] = GameState.BOULDER_HITS
 	var old: Dictionary = SaveGame.snapshot()

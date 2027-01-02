@@ -84,8 +84,8 @@ const FIELDS: Dictionary = {
 ## own rocks are read from HillDressing.ROCKS, not listed here.
 const SCENE_SPOTS: Array[Vector4] = [
 	Vector4(0, 2, 1.2, 1.6),        # rover start
-	Vector4(18.5, 7, 5.5, 5.5),     # the lab dome, its airlock and chiller
-	Vector4(21.5, 10.2, 2.0, 2.0),  # the lab's airlock vestibule
+	Vector4(LabDome.CENTER.x, LabDome.CENTER.y, LabDome.R, LabDome.R),  # the lab dome
+	Vector4(LabDome.PORCH_AT.x, LabDome.PORCH_AT.y, 2.4, 2.4),  # the lab's airlock vestibule
 	Vector4(13.5, 14.5, 3.5, 3.0),  # field calibration pad, with its tripod, jig and table
 	Vector4(-3, 14, 2.0, 2.0),      # drop pod
 	Vector4(1.5, 17.5, 3.5, 3.5),   # farm notice board (its pad is 7 by 7)
@@ -116,13 +116,26 @@ const SCENE_SPOTS: Array[Vector4] = [
 	Vector4(-14, 1, 0.7, 0.6),      # sorting skip
 	Vector4(-17, -4.6, 0.4, 0.4),   # seismic thumper
 	Vector4(-14, -14, 1.0, 1.0),    # cobbles A
-	Vector4(20, 13, 1.0, 1.0),      # cobbles B
+	Vector4(27.5, 11.3, 1.0, 1.0),  # cobbles B
 	Vector4(-1, -25, 7.0, 1.5),     # the gulch, x -8 to 6
 	Vector4(0, -30, 10.0, 1.5),     # the plateau rim
 	Vector4(46, 8, 1.5, 1.5), Vector4(52, 14, 1.5, 1.5), Vector4(46, 20, 1.5, 1.5),
 	Vector4(56, 22, 1.5, 1.5), Vector4(50, 28, 1.5, 1.5), Vector4(44, 32, 1.5, 1.5),
 	Vector4(58, 30, 1.5, 1.5), Vector4(52, 36, 1.5, 1.5),  # ore fissures, in the Badlands
 ]
+
+## The rows that were different before the dome grew (slice 1239): that box to its box then. A farm's
+## boulders and ore are still drawn round those, so that nothing moves on a farm already saved.
+static func first_scene() -> Array[Vector4]:
+	var out: Array[Vector4] = SCENE_SPOTS.duplicate()
+	out[1] = Vector4(18.5, 7, 5.5, 5.5)
+	out[2] = Vector4(21.5, 10.2, 2.0, 2.0)
+	out[out.find(Vector4(27.5, 11.3, 1.0, 1.0))] = Vector4(20, 13, 1.0, 1.0)
+	return out
+
+
+static func first_spots(world_seed: int) -> Array[Vector4]:
+	return first_scene() + spots(world_seed).slice(SCENE_SPOTS.size())
 
 static var _cache: Array[Dictionary] = []
 static var _loaded: bool = false
@@ -400,6 +413,18 @@ static func _sign_box(marker_at: Vector2) -> Vector4:
 	return Vector4(marker_at.x + BiomeMarkers.SIGN_OFFSET_M, marker_at.y, BiomeMarkers.BOARD_SIZE.x * 0.5, BiomeMarkers.SIGN_DEPTH_M * 0.5)
 
 
+## How far `at` is from the walls of a built thing, 0 inside. The lab dome is round and its porch stands at a
+## slant, so a square round either would reach over the road that comes to the door: their real walls count.
+static func _wall_gap(box: Vector4, at: Vector2) -> float:
+	var middle := Vector2(box.x, box.y)
+	if middle.is_equal_approx(LabDome.CENTER):
+		return maxf(at.distance_to(middle) - LabDome.R, 0.0)
+	if middle.is_equal_approx(LabDome.PORCH_AT):
+		var local: Vector2 = (at - middle).rotated(-LabDome.PORCH_TURN).abs() - LabDome.PORCH_HALF
+		return local.max(Vector2.ZERO).length()
+	return ((at - middle).abs() - Vector2(box.z, box.w)).max(Vector2.ZERO).length()
+
+
 ## What is wrong with one path's line (slice 335; PathNetwork.problems runs it on every path):
 ## its waypoints, a pad end that is not at its pad's edge, and what its strip touches (the
 ## land's edge, the plot, built things, rocks, fissures, other pads, every pad's sign and the
@@ -468,13 +493,12 @@ static func road_problems(label: String, line: Array[Vector2], ends: Array[Vecto
 				out.append("%s: road touches the farm plot at (%s, %s)" % [label, at.x, at.y])
 			for n: int in boxes.size():
 				var box: Vector4 = boxes[n]
-				var dx: float = maxf(absf(at.x - box.x) - box.z, 0.0)
-				var dz: float = maxf(absf(at.y - box.y) - box.w, 0.0)
-				if not hit.has(n) and dx * dx + dz * dz <= ROAD_HALF_M * ROAD_HALF_M:
+				var gap: float = _wall_gap(box, at)
+				if not hit.has(n) and gap <= ROAD_HALF_M:
 					# Allow the strip to brush its own door at the approach (a slanted approach
 					# brushes it up to ROAD_HALF_M / sin(angle) back, so allow twice the half width).
 					# The centreline still has to stay outside the building.
-					var outside: bool = absf(at.x - box.x) >= box.z - 0.001 or absf(at.y - box.y) >= box.w - 0.001
+					var outside: bool = gap > 0.0 or absf(at.x - box.x) >= box.z - 0.001 or absf(at.y - box.y) >= box.w - 0.001
 					if outside and doors.has(n):
 						if (doors[n].has(0) and i == 0 and at.distance_to(line.front()) <= DOOR_REACH_M) \
 								or (doors[n].has(1) and i == line.size() - 2 and at.distance_to(line.back()) <= DOOR_REACH_M):

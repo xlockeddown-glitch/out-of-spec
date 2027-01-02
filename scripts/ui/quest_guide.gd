@@ -103,6 +103,7 @@ func _ready() -> void:
 	QuestPin.add_listener(_refresh_place)
 	add_map_listener(_refresh_place)
 	GameState.quests_changed.connect(_refresh_place)
+	GameState.gem_pouch_changed.connect(_refresh_place)
 	GameState.pucker_changed.connect(_refresh_place)
 	GameState.farm_loaded.connect(_on_farm_changed)
 	_on_joined = _on_farm_changed.unbind(1)
@@ -133,7 +134,7 @@ func _on_farm_changed() -> void:
 
 func _process(_delta: float) -> void:
 	var me: Vector2 = _me()
-	if _source in ["idea", "early"] and _place.begins_with(TodaySpots.PREFIX) and not _still_here(_fixed):
+	if _source not in ["", "map"] and _place.begins_with(TodaySpots.PREFIX) and not _still_here(_fixed):
 		_fixed = where_is(_place)
 		if _fixed.is_empty():
 			_place = ""
@@ -203,7 +204,7 @@ func _refresh_place() -> void:
 	_source = str(target.get("source", ""))
 	_place = str(target.get("place", ""))
 	_fixed = {}
-	if _source in ["idea", "early"] and (_place in ["gnats", "sand"] or _place.begins_with(TodaySpots.PREFIX)):
+	if _source in ["idea", "early"] and _place in ["gnats", "sand"] or _source not in ["", "map"] and _place.begins_with(TodaySpots.PREFIX):
 		# Resolve scattered sites once, never search the ground in a play frame.
 		_fixed = where_is(_place)
 		if _fixed.is_empty():
@@ -583,7 +584,7 @@ static func problems(table: Dictionary) -> Array[String]:
 			for step_id: String in quests[quest_id]:
 				if not step_id in known:
 					out.append("%s: %s has no step %s" % [part, quest_id, step_id])
-				if part == "steps" and not places.has(quests[quest_id][step_id]):
+				if part == "steps" and not places.has(quests[quest_id][step_id]) and not TodaySpots.GAMES.has(quests[quest_id][step_id].trim_prefix(TodaySpots.PREFIX)):
 					out.append("%s/%s: no place %s" % [quest_id, step_id, quests[quest_id][step_id]])
 				if part == "steps" and (table.get("finds", {}) as Dictionary).get(quest_id, {}).has(step_id):
 					out.append("%s/%s is a find and has a place" % [quest_id, step_id])

@@ -18,7 +18,7 @@ static func _pick(farm: Node, nest: int, day: int) -> Vector2:
 	for at: Vector2 in POINTS[nest]:
 		var cell := Terrain.cell_at(at)
 		if cell in paths and OldShapes.open(farm, at) and not WellRig.on_pad(farm.well_state, cell) \
-				and cell not in ground.dressing and ground.is_free(at, 0.96, {}) and not DrawnPaths.on_drawn_path(at, 0.9) \
+				and cell not in ground.dressing and ground.is_free(at, 0.96, {}) and not DrawnPaths.on_dealt_path(at, 0.9) \
 				and not sites.any(func(p: Vector2) -> bool: return p.distance_to(at) < 3):
 			return at
 	return Vector2.INF

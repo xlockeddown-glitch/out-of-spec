@@ -148,11 +148,15 @@ class Taken:
 
 	## Whether a piece `reach` wide may lie at `at`.
 	func is_free(at: Vector2, reach: float, cells: Dictionary[Vector2i, bool]) -> bool:
-		if maxf(absf(at.x), absf(at.y)) + reach > Terrain.HALF_M - 1.0 or at.distance_to(HOUSE_AT) < HOUSE_CLEAR_M + reach:
-			return false
 		for cell: Vector2i in cells:
 			if (reach > SMALL_M * 1.2 and blocked.has(cell)) or not cell_open(cell):
 				return false
+		return clear_of_things(at, reach)
+
+	## The same without the cells that are only kept clear of scenery: people can stand on those.
+	func clear_of_things(at: Vector2, reach: float) -> bool:
+		if maxf(absf(at.x), absf(at.y)) + reach > Terrain.HALF_M - 1.0 or at.distance_to(HOUSE_AT) < HOUSE_CLEAR_M + reach:
+			return false
 		var bucket := Vector2i((at / 8.0).floor())
 		for other: Vector3 in occupied.get(bucket, []):
 			if at.distance_to(Vector2(other.x, other.y)) < reach + other.z:
@@ -176,7 +180,7 @@ class Taken:
 		if Terrain._out(at, Terrain.WASH_AT, Terrain.WASH_RADII + Vector2.ONE * (reach + 0.5)) < 1.0 or Terrain.is_deep(at, true):
 			return false
 		if not far_from_paths.has(bucket):
-			far_from_paths[bucket] = not OuterFill.on_drawn_path((Vector2(bucket) + Vector2.ONE * 0.5) * 8.0, 8.0)
+			far_from_paths[bucket] = not OuterFill.on_dealt_path((Vector2(bucket) + Vector2.ONE * 0.5) * 8.0, 8.0)
 		return far_from_paths[bucket] or not OuterFill._on_path(at, reach + 0.6, not defer_walks)
 
 	## Whether it also stands clear of the stones laid before it.
@@ -244,7 +248,7 @@ static func open_ground(world_seed: int) -> Taken:
 			FrostDressing.landmark_footprints(), RelayArchLandmarks.landmark_footprints(), BasaltDressing.landmark_footprints(),
 			Structures.Lots.footprints(), UmbraCamp.landmark_footprints(), CupboardCrack.landmark_footprints(), SnowBank.landmark_footprints(), {"SnowPlay": SnowPlay.PATCH.grow(2)}]:
 		_open_ground.boxes.append_array(feet.values())
-	_open_ground.boxes.append_array([SticksBridge.footprint(), HonestyTin.FOOTPRINT, RobotStand.FOOTPRINT, LinBasketProp.footprint(), ProjectBoard.footprint(), Footbridge.footprint()])
+	_open_ground.boxes.append_array([SticksBridge.footprint(), FirstDome.TIN, RobotStand.FOOTPRINT, LinBasketProp.footprint(), ProjectBoard.footprint(), Footbridge.footprint()])
 	for id: String in StationGifts.ids():
 		for part: Dictionary in StationGifts.parts(id):
 			_open_ground.boxes.append(StationGifts.footprint(part))
@@ -301,8 +305,8 @@ static func layout(world_seed: int, clear: Dictionary[Vector2i, bool], outer: Ou
 			if taken.is_free(at, 1.3 * scale, cells):
 				var over: Vector2 = _over(at)
 				earth.append({"at": at, "turn": atan2(over.x, over.y) + 0.6 * (dice.randf() - 0.5), "scale": scale, "cells": cells.keys()})
-	laid = laid.filter(func(s: Dictionary) -> bool: return not DrawnPaths.on_drawn_path(s.at, 1.2 * s.size.x))
-	earth = earth.filter(func(d: Dictionary) -> bool: return not DrawnPaths.on_drawn_path(d.at, 1.3 * d.scale))
+	laid = laid.filter(func(s: Dictionary) -> bool: return not DrawnPaths.on_dealt_path(s.at, 1.2 * s.size.x))
+	earth = earth.filter(func(d: Dictionary) -> bool: return not DrawnPaths.on_dealt_path(d.at, 1.3 * d.scale))
 	return {"stones": laid, "drifts": earth}
 
 

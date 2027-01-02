@@ -1,7 +1,7 @@
 {
   "_note": "Door Grease, slice 405. Every number is [PLACEHOLDER], and so is any line that is not one of the four agreed story points (Bram's basalt theory, Roz's different one, cloudy wax found out by measuring, Bram asking for the test). Pressure in kPa, temperature in degC, losses in kPa per hour corrected to T_REF. LEAK, CLEAR and CLOUDY bound the host's hidden draw: the door's loss, and the share of it left after clear or cloudy wax. NOISE and AIR are the half-widths of even spreads: one gauge reading, and how far the air's true change can sit from the wall thermometer's. The gauge's own drift and resolution come from sensor_drift_config.json. No line may call the wax fuel.",
   "model": {
-    "DOOR_X": 22.6, "DOOR_Z": 11.1, "REACH_M": 4.5,
+    "DOOR_X": 25.1, "DOOR_Z": 14.0, "REACH_M": 4.5,
     "LEAK_MIN": 0.05, "LEAK_MAX": 0.08, "CLEAR_MIN": 0.05, "CLEAR_MAX": 0.1, "CLOUDY_MIN": 0.4, "CLOUDY_MAX": 0.5,
     "P_MIN": 99.5, "P_MAX": 100.5, "T_MIN": 20, "T_MAX": 22, "SWING": 0.3, "T_REF": 20,
     "NOISE": 0.0087, "AIR": 0.05, "T_STEP": 0.1, "K": 2

@@ -431,7 +431,7 @@ func _check_rebuild(scope: Node3D) -> String:
 	if chunk.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] != null:
 		return "Terrain UVs conflict with road coverage"
 	var field: Image = ground.material.get_shader_parameter("path_field").get_image()
-	for at: Vector2 in [Vector2(22.9, 11.4), Vector2(19.25, -3), Vector2(1.5, 18.25), Vector2(66.5, 21), Vector2(0, -75.5), Vector2(7.5, 99)]:
+	for at: Vector2 in [LabDome.DOOR + Vector2(0.3, 0.3), Vector2(19.25, -3), Vector2(1.5, 18.25), Vector2(66.5, 21), Vector2(0, -75.5), Vector2(7.5, 99)]:
 		if _inset(field, at.x, at.y) < 0.15 or _inset(roads._cuts, at.x, at.y) > 0.0:
 			return "Missing visible cap at %s" % at
 	if _inset(field, 2.25, 32) <= 0.0 or _inset(field, 2, 32) >= 0.0:

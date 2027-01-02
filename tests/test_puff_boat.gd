@@ -15,6 +15,7 @@ func _launches_before_circus() -> String:
 	SurveyNails._fixed = {}
 	SurveyNails._last = []
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var old := Eggs.new()
 	var found := {}
 	# Run the full layout sweep with PUFF_FULL_SWEEP=1 before merging.
@@ -226,6 +227,7 @@ func _race(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 2]}}
 	GameState.puff_boats = book
@@ -261,6 +263,7 @@ func test_save() -> String:
 	if heard.size() != 1 or "player_2" in GameState.puff_boats.done:
 		return "Forgotten friend kept a boat."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.puff_boats.is_empty() else "Boats carried across farms."
 
 func _action(root: Window, action: StringName, down: bool) -> bool:
@@ -339,6 +342,7 @@ func test_page() -> String:
 	GameSettings.set_sound_volume(0)
 	root.content_scale_size = Vector2i(640, 360)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)
@@ -447,6 +451,7 @@ func test_basket_and_fishing_share_the_bank() -> String:
 	var saved := world._saved()
 	var paused := GameClock.paused
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)

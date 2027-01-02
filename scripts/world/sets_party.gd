@@ -7,7 +7,7 @@ extends Node3D
 signal inspected(text: String)
 
 ## Where the table may stand, from the dome's door. The first place with nothing on it is used.
-const SPOTS: Array[Vector2] = [Vector2(4, 3), Vector2(-4, 3), Vector2(4, 5), Vector2(-4, 5), Vector2(0, 5), Vector2(6, 3), Vector2(-6, 3)]
+const SPOTS: Array[Vector2] = [Vector2(4, 1.5), Vector2(4, 3), Vector2(-4, 3), Vector2(4, 5), Vector2(-4, 5), Vector2(0, 5), Vector2(6, 3), Vector2(-6, 3)]
 const STANDS: Array[Vector3] = [Vector3(-1.45, 0, 0.1), Vector3(0, 0, -1.0), Vector3(1.45, 0, 0.1)]
 const ROOM_M: float = 1.7
 const SIGN_M: float = 2.75
@@ -66,7 +66,7 @@ static func spot(farm: Node) -> Vector2:
 static func _free(farm: Node, at: Vector2) -> bool:
 	for x: float in [-ROOM_M, 0.0, ROOM_M]:
 		for y: float in [-1.0, 0.0, 0.7]:
-			if not OldShapes.open(farm, at + Vector2(x, y)):
+			if not OldShapes.bare_ground(farm, at + Vector2(x, y)):
 				return false
 	return true
 
@@ -82,7 +82,9 @@ func _arrive() -> void:
 	light.position = Vector3(0, 1.7, 0.5)
 	add_child(light)
 	for i: int in FinishedSets.data.visitors.size():
-		_visitor(FinishedSets.data.visitors[i], STANDS[i])
+		# Somebody who is showing a small game on the farm today stays there.
+		if not ShownFirst.visiting(GameState, FinishedSets.data.visitors[i]):
+			_visitor(FinishedSets.data.visitors[i], STANDS[i])
 
 
 func _visitor(who: String, at: Vector3) -> void:

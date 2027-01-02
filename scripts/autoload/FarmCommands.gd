@@ -257,6 +257,15 @@ func request(action: StringName, arguments: Array = []) -> Variant:
 	return answer
 
 
+## A page tells the host its player is still on it, by sending its start again.
+## Nothing waits for the answer, so this never holds up the next command.
+func hold_turn(action: StringName, arguments: Array) -> void:
+	if not guest:
+		request(action, arguments)
+	elif remote.is_valid():
+		remote.call(action, with_stage(action, arguments))
+
+
 ## `arguments` as they go to the host: a side quest's also name the stage this screen shows, and a press in
 ## LatePress the page it was pressed on.
 func with_stage(action: StringName, arguments: Array) -> Array:
@@ -702,7 +711,8 @@ func _execute(player_id: String, action: StringName, arguments: Array) -> Varian
 	elif shovel and action == &"dig":
 		result = _farm()._dig(arguments[0], player_id, false)
 	else:
-		if str(action).ends_with("_start"): # A new round has its own winnings.
+		# A new round has its own winnings. The goat's start is also sent to hold a turn, and her tickets are never dealt twice.
+		if str(action).ends_with("_start") and action != &"asterisk_start":
 			_got.erase("%s/%s" % [player_id, str(action).replace("_start", "_finish")])
 		var held: Dictionary = Winnings.held(_farm(), player_id) if action in Winnings.FINISHES else {}
 		result = (self if action in DONE_HERE else _farm()).callv(action, passed)

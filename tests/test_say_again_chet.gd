@@ -208,6 +208,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 3]}}
 	GameState.say_again_chet = book
@@ -243,6 +244,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in book.done or "player_2" in GameState._radio_turns or "player_2" in GameState._radio_answers:
 		return "Forgotten guest kept a call."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.say_again_chet.is_empty() else "Carried calls across farms."
 
 func test_page() -> String:
@@ -251,6 +253,7 @@ func test_page() -> String:
 		GameSettings.text_size(), GameSettings.sound_volume(), FarmCommands.guest, FarmCommands.remote, GameClock.paused, GameClock.elapsed_days]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)

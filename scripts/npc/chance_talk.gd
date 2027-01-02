@@ -69,10 +69,11 @@ static func at_place(world_seed: int, day: int, place: String) -> Dictionary:
 
 
 ## Ilse waits by the coat hooks and Noor by her hats for as long as those quests run, and not elsewhere as well. The three
-## who come to see a finished set (FinishedSets) stay out of the caves that day.
+## who come to see a finished set (FinishedSets) stay out of the caves that day, and so does whoever is
+## on the farm to show a small game (ShownFirst).
 static func busy(farm: Node, npc_id: String) -> bool:
 	return npc_id == "ilse" and ElevenHooksQuest.offered(farm) or npc_id == "noor" and GreenHatsQuest.offered(farm) \
-		or npc_id in FinishedSets.data.visitors and FinishedSets.party_on(farm, GameClock.get_day_index()) != ""
+		or ShownFirst.visiting(farm, npc_id) or npc_id in FinishedSets.data.visitors and FinishedSets.party_on(farm, GameClock.get_day_index()) != ""
 
 
 ## Where this person is today, or "".

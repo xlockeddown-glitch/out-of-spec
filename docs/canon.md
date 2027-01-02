@@ -209,6 +209,18 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | Four Times the Boot Washer | Nettie | Roz’s boot washer is four times as wide, deep and high as the little one. It needs 16 times the soap and 64 times the water, and she guessed both, so the Works Yard filled with foam. Afterwards it washes boots, muddy rover wheels, or boots with one heap of foam left for jumping. |
 | How Fast Is the River? | Rick Stewart | Rick's panel gives the river 3 m/s, because he timed a boat going down. One player rows 30 m down (10 s) and back up (15 s), and another stands on the bank with the stopwatch; Rick takes the part that nobody has. Both times together give 2.5 m/s for the boat and 0.5 m/s for the river, and the boat then stays beside a post for ten seconds as the check. What stays: the rowboat Leaf for everybody at the landing, a board with the best time there and back (Rick starts it with 26.0 s), and the right speed on Rick's panel. |
 | One Button for Everything | Nettie | Nettie’s own invention: one line with a button for the beetles, the umbrellas and the washer. One of its 16 joints was crossed, so everything ran at once. Four tests found it by halving. The button now rings for supper, lights lanterns, or stops every invention. |
+| The Stone With a Question | Ilse Varga | Ilse shows the farm the knock stones, for a question her class asked. |
+| A Boat for Noor | Noor Haddad | Noor shows the little boats. She used to race them with her brother. |
+| Everything Has Paint on It | Imogen Vale | Imogen washed everything she owns and shows how to peg up loose laundry. |
+| Mugs in the Mail | Winifred Threlkeld | People leave mugs with Winifred on the mail run. She puts up stands on the farm to return them. |
+| The Gap in the Sign | Pru Glossop | Pru dropped a star from a sign and shows how to sift the grit. The star found isn't hers, and she asks for that to stay a secret. |
+| The Finest Radio on Mars | Chet | Chet puts emergency radios on the farm and is sure they work perfectly. |
+| Asterisk Wants to Dance | Mungo Reyes | Asterisk has made up a dance, and sits on Mungo's hat when he gets it wrong. |
+| Two Tests at Once | Tibby | Tibby shows the dew trays and the pollen pots on the same day. |
+| Try It Small First | Nettie Larkspur | Nettie shows the egg catcher and the rabbit bridges and writes the players into her book of inventions. |
+| It Fits on Paper | Otto Marsh-Yeboah | Otto measured Dr. Lin's vegetables and her basket but couldn't shut the lid. |
+| Stuck Between Floors | Alf Tranter | Alf treats a split drill core like an elevator stuck between floors. |
+| One Long Ribbon | Noor Haddad | Noor shows the frosty cracks. She is knitting a scarf that looks like the peeled frost, and her brother wants one too. |
 
 ## Status palette
 

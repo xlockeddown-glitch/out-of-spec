@@ -6,6 +6,7 @@ const COUNT: int = 3
 const BAND_GAP_M: float = 14.0  # [PLACEHOLDER] least distance between two slots' bands
 const FIND_GAP_M: float = 6.0  # [PLACEHOLDER] a nail keeps this far from the day's finds
 const SPARE_GAP_M: float = 3.0  # [PLACEHOLDER] but may come this near when its band is built over
+const DOME_GAP_M: float = 0.4  # room for one beside the lab dome's wall
 const REACH: float = 1.2
 const STEPS: Array[int] = [1, 6, 15, 30, 60]
 const POST := Vector2(11.6, 18.4)
@@ -38,6 +39,8 @@ const NOTES: Array[String] = [
 static var _fixed: Dictionary[Vector2i, String] = {}
 static var _last: Array = []
 static var _routes: Dictionary = {}
+static var _first_of: Dictionary[Vector2i, String] = {}
+static var _first_paths: Dictionary[Vector2i, bool] = {}
 static var _spots_key: Array = []
 static var _spots: Array[Vector2] = []
 static var _bands_key: Array = []
@@ -60,6 +63,12 @@ static func stage(total: int) -> int:
 
 # Use the farm route sweep, including player-built enclosures. Flood only on changes.
 static func paths(farm: Node) -> Dictionary[Vector2i, bool]:
+	if farm.has_meta(&"first_dome"):
+		var fixed: Dictionary[Vector2i, String] = LayoutSweep.first_cells(farm.world_seed)
+		if _first_paths.is_empty() or not is_same(fixed, _first_of):
+			_first_of = fixed
+			_first_paths = _flood(farm, false, fixed)
+		return _first_paths
 	return _paths(farm, false)
 
 
@@ -75,28 +84,32 @@ static func _paths(farm: Node, walking: bool) -> Dictionary[Vector2i, bool]:
 		_routes.clear()
 	if not _routes.has(walking):
 		_fixed = LayoutSweep.fixed_cells(farm.world_seed)  # This farm's rocks, not the last one's.
-		var blocked: Dictionary[Vector2i, String] = _fixed.duplicate()
-		for prop: Dictionary in BigScatter.props(farm.world_seed):
-			if prop.cells.any(SnowBank.on_footprint) or prop.cells.any(func(cell: Vector2i) -> bool: return cell in SnowPlay.cells()):
-				continue
-			LayoutSweep._box(blocked, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5, "rock")
-		for origin: Vector2i in farm.structures:
-			var row: Dictionary = farm.structures[origin]
-			if not Structures.blocks(row.kind):
-				continue
-			for cell: Vector2i in Structures.footprint(origin, row.kind, row.get("rot", 0)):
-				blocked[cell] = "building"
-		# A walker steps over pads, channels and dug ground. Only a wall stops them.
-		for cell: Vector2i in farm.stone_pieces:
-			if not walking or farm.stone_pieces[cell] == StonePieces.WALL:
-				blocked[cell] = "works"
-		if not walking:
-			for cell: Vector2i in farm.dug:
-				blocked[cell] = "works"
-		# Start on the approach to the hook. The farm centre can have a shed on it.
-		var reachable := LayoutSweep._reachable(blocked, Terrain.cell_at(POST + Vector2.DOWN * 2))
-		_routes[walking] = LayoutSweep._reachable(blocked) if reachable.is_empty() else reachable
+		_routes[walking] = _flood(farm, walking, _fixed)
 	return _routes[walking]
+
+
+static func _flood(farm: Node, walking: bool, fixed: Dictionary[Vector2i, String]) -> Dictionary[Vector2i, bool]:
+	var blocked: Dictionary[Vector2i, String] = fixed.duplicate()
+	for prop: Dictionary in BigScatter.props(farm.world_seed):
+		if prop.cells.any(SnowBank.on_footprint) or prop.cells.any(func(cell: Vector2i) -> bool: return cell in SnowPlay.cells()):
+			continue
+		LayoutSweep._box(blocked, prop.at, Vector2(prop.size.x, prop.size.z) * 0.5, "rock")
+	for origin: Vector2i in farm.structures:
+		var row: Dictionary = farm.structures[origin]
+		if not Structures.blocks(row.kind):
+			continue
+		for cell: Vector2i in Structures.footprint(origin, row.kind, row.get("rot", 0)):
+			blocked[cell] = "building"
+	# A walker steps over pads, channels and dug ground. Only a wall stops them.
+	for cell: Vector2i in farm.stone_pieces:
+		if not walking or farm.stone_pieces[cell] == StonePieces.WALL:
+			blocked[cell] = "works"
+	if not walking:
+		for cell: Vector2i in farm.dug:
+			blocked[cell] = "works"
+	# Start on the approach to the hook. The farm centre can have a shed on it.
+	var reachable := LayoutSweep._reachable(blocked, Terrain.cell_at(POST + Vector2.DOWN * 2))
+	return LayoutSweep._reachable(blocked) if reachable.is_empty() else reachable
 
 
 # Each slot keeps to its own band of the farm's free ground, with BAND_GAP_M between bands, so covering one
@@ -109,7 +122,7 @@ static func spots(farm: Node, day: int) -> Array[Vector2]:
 
 
 static func _pick(farm: Node, day: int) -> Array[Vector2]:
-	var key: Array = [day, farm.world_seed, farm.structures, farm.stone_pieces, farm.dug, farm.plantings.keys(), farm.well_state]
+	var key: Array = [day, farm.world_seed, farm.structures, farm.stone_pieces, farm.dug, farm.plantings.keys(), farm.well_state, farm.has_meta(&"first_dome")]
 	if key == _spots_key:
 		return _spots
 	var open := paths(farm)
@@ -125,7 +138,7 @@ static func _pick(farm: Node, day: int) -> Array[Vector2]:
 			for attempt: int in band.size():
 				var at: Vector2 = band[(start + attempt) % band.size()]
 				var cell := Terrain.cell_at(at)
-				if open.has(cell) and not farm.forage_covered(at) and not WellRig.on_pad(farm.well_state, cell):
+				if open.has(cell) and not farm.forage_covered(at) and (farm.has_meta(&"first_dome") or not FirstDome.at_the_dome(at, DOME_GAP_M)) and not WellRig.on_pad(farm.well_state, cell):
 					found = at
 					break
 			if found.is_finite():
