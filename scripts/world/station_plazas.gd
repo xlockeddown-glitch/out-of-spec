@@ -24,6 +24,7 @@ var _heads: Array[MeshInstance3D] = []
 var _glowing: bool = false
 var _poll_s: float = 0.0
 var _market: Array[Dictionary] = []
+var _market_day: int = -1
 var _shown: Array[bool] = []
 var _batches: Dictionary[String, MeshInstance3D] = {}
 var _parked: Array[Vector3] = []
@@ -185,25 +186,27 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		add_child(board_post)
 
 
-## Check all candidate cell centres, including tomorrow's and the spares. In the
-## inner farm a stand can also take a cell that is kept off limits to scatter.
-static func _could_hold_find(foot: Rect2, ground: FarmBorders.Taken, gap: float) -> bool:
+## The small games use the inner grid. Keep even their spare places clear.
+## The outer ring only needs the finds that were dealt for this day.
+static func _could_hold_stand(foot: Rect2, ground: FarmBorders.Taken, gap: float) -> bool:
+	if foot.position.y - gap >= Forage.WIDTH * Terrain.CELL_M * 0.5:
+		return false
 	for cell: Vector2i in StreetKit.cells(foot.grow(gap)):
 		var at := (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
 		if at.distance_to(at.clamp(foot.position, foot.end)) >= gap:
 			continue
-		if ground.is_free(at, Forage.RADIUS_M, {cell: true}):
-			return true
 		if at.y < Forage.WIDTH * Terrain.CELL_M * 0.5 and ground.is_free(at, CoreHalves.RADIUS_M, {}):
 			return true
 	return false
 
 
 ## These are display footprints. Leave the dealt layout and all scatter masks alone.
-static func market_layout(world_seed: int) -> Array[Dictionary]:
+static func market_layout(world_seed: int, day: int) -> Array[Dictionary]:
 	var table: Dictionary = StationLayout._table()["market"]
 	var gap: float = table["clear_m"]
 	var ground := FarmBorders.open_ground(world_seed)
+	# This shared list includes both dew mornings, the homes and the hollow stones.
+	var finds := MugTrays._sites(world_seed, day)
 	var taken := _market_obstacles(world_seed, ground)
 	var ore: Dictionary = SurfaceScatter._seed_delta(world_seed)
 	var rows: Array[Dictionary] = []
@@ -219,7 +222,9 @@ static func market_layout(world_seed: int) -> Array[Dictionary]:
 				foot = Transform2D(-turn, at) * Rect2(-half, half * 2.0)
 			else:
 				foot = StreetKit.footprint(row)
-			if RoadEdges._hits(taken, foot) or _could_hold_find(foot, ground, gap):
+			if RoadEdges._hits(taken, foot) or _could_hold_stand(foot, ground, gap):
+				continue
+			if finds.any(func(p: Vector2) -> bool: return p.distance_to(p.clamp(foot.position, foot.end)) < gap):
 				continue
 			var cells := StreetKit.cells(foot)
 			if cells.any(func(cell: Vector2i) -> bool: return ore.has(cell)):
@@ -265,8 +270,11 @@ static func _market_obstacles(world_seed: int, ground: FarmBorders.Taken) -> Arr
 
 
 func _build_market() -> void:
-	_market = market_layout(GameState.world_seed)
-	_shown.clear()
+	_market_day = GameClock.get_day_index()
+	var rows := market_layout(GameState.world_seed, _market_day)
+	if rows != _market:
+		_market = rows
+		_shown.clear()
 	_refresh_market()
 
 
@@ -281,6 +289,7 @@ func _kept_places() -> Array[Vector2]:
 	for row: Dictionary in GameState.survey_rows.values():
 		out.append_array(row.get("sites", {}).get(day, {}).values())
 	var book := KeptSpots._book(GameState)
+	out.append_array(book.get("last", {}).values())
 	if book.get("day") == day:
 		for slots: Dictionary in book.today.values():
 			out.append_array(slots.values())
@@ -290,6 +299,9 @@ func _kept_places() -> Array[Vector2]:
 ## The street's parked rover list covers both players. Hide a whole piece, including
 ## all its stock and hanging lamps, when any of the cells under it belongs to a player.
 func _refresh_market() -> void:
+	if _market_day != GameClock.get_day_index():
+		_build_market()
+		return
 	var built: Dictionary[Vector2i, bool] = {}
 	for origin: Vector2i in GameState.structures:
 		var rec: Dictionary = GameState.structures[origin]

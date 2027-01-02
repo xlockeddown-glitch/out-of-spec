@@ -593,8 +593,8 @@ func _market_problem(world_seed: int) -> String:
 		for i: int in route.size():
 			if route[i].zone == NpcRounds.FARM and route[i - 1].zone == NpcRounds.FARM:
 				walks.append([route[i - 1].at, route[i].at])
-	var rows := StationPlazas.market_layout(world_seed)
-	if hash(MapFillNear.dealt_layout(world_seed)) != dealt or rows != StationPlazas.market_layout(world_seed):
+	var rows := StationPlazas.market_layout(world_seed, day)
+	if hash(MapFillNear.dealt_layout(world_seed)) != dealt or rows != StationPlazas.market_layout(world_seed, day):
 		return "The market changed a deal or differed on a second build."
 	var seen: Array[Rect2] = []
 	var streets := StreetTests.new()
