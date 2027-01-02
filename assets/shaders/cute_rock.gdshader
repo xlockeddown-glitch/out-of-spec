@@ -41,6 +41,8 @@ uniform float lost_m = 0.0;
 uniform vec4 gate_pools[12];
 uniform vec4 gate_color : source_color = vec4(0.0);
 uniform int gate_count = 0;
+// Snow is already white, so light can only color it by taking the blue away.
+uniform float gate_stain = 0.0;
 
 varying flat float edge;
 varying vec3 world_at;
@@ -212,6 +214,7 @@ void fragment() {
 			spill = max(spill, 1.0 - dot(offset, offset) / (pool.w * pool.w));
 		}
 		float slope = 0.5 + 0.5 * way.y;
+		ALBEDO *= mix(vec3(1.0), gate_color.rgb, gate_stain * smoothstep(0.0, 0.8, spill) * slope);
 		EMISSION += gate_color.rgb * gate_color.a * spill * spill * slope * (0.75 + 0.5 * mottle);
 	}
 	if (edge > 0.5 && lost_m > 0.0) {

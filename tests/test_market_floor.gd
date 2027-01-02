@@ -125,14 +125,22 @@ func _mesh_problem(paving: MarketFloor) -> String:
 	var low := INF
 	var lenses := 0
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	# Only the moss and sand at the open ends may stand higher than the stones.
+	var ends: Array = paving.tiles.filter(func(tile: Dictionary) -> bool: return tile.open > 0 and tile.edge > 0.0)
+	var mounds := 0
 	for k: int in vertices.size():
 		var v := vertices[k]
 		var at := Vector2(v.x, v.z)
 		var lift := v.y - RoadSurface.ground_m(at, GameState.dug, heights)
+		if lift > 0.025 and lift < 0.16:
+			mounds += 1
+			if not ends.any(func(tile: Dictionary) -> bool: return tile.foot.grow(0.001).has_point(at)):
+				return "A mound in the middle of the paving at %s." % at
+			continue
 		low = minf(low, lift)
 		high = maxf(high, lift)
 		lenses += int(colors[k].a > 0.5)
-	if low >= 0.0 or low < -0.011 or high < 0.012 or high > 0.025 or lenses == 0:
+	if low >= 0.0 or low < -0.011 or high < 0.012 or high > 0.025 or lenses == 0 or mounds == 0:
 		return "Paving rises from %.4f to %.4f m, with %d glowing vertices." % [low, high, lenses]
 	var glass: Array = paving.overhead.mesh.surface_get_arrays(0)
 	for v: Vector3 in glass[Mesh.ARRAY_VERTEX]:
@@ -198,7 +206,7 @@ func test_a_half_cobble_next_to_a_saved_pad_returns_to_the_slope() -> String:
 	var at := Vector2(-1.25, 82.25)
 	var foot := Rect2(at - MarketFloor.QUARTER, MarketFloor.HALF)
 	paving.tiles.append({"at": at, "foot": foot, "cell": Terrain.cell_at(at), "roll": 1, "drain": false,
-			"warm": 0.0, "path": 1.0, "edge": 0.5, "east": true})
+			"warm": 0.0, "path": 1.0, "edge": 0.5, "east": true, "open": 0})
 	var saved := Terrain.level_points
 	var levels: Dictionary[Vector2i, float] = {corner: Terrain.natural(corner) + 1.0}
 	Terrain.level_points = levels

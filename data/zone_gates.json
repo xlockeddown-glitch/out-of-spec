@@ -1,7 +1,7 @@
 {
   "_note": "Each row gives a model, x and z in meters on the low rock beside the drive, turn in degrees, scale and the height of the rock's top there. The gate uses the farm track's own posts and cable setting. Only wired tracks have the line of poles. Foot sizes are half widths and depths in model space. Snow banks, cinders and the windsock need no foot, because they sit straight in the rock.",
   "foot_depth_scale": 1.85,
-  "_light": "Pool colors and peak strengths on the rock. Radii are capped by the clear rock under each piece. Low trim sits in the existing verge footprints.",
+  "_light": "Pool colors and peak strengths on the rock. Radii are capped by the clear rock under each piece. Stain is how far the pool tints white snow. Low trim sits in the existing verge footprints.",
   "wire_pool_m": 1.8,
   "foot_m": {
     "post": [0.98, 0.94], "lamp": [0.58, 0.54], "sign": [1.22, 0.62], "pole": [0.68, 0.62], "frost_pipe": [1.28, 0.58], "windbreak": [1.53, 0.64], "steam_pot": [0.97, 0.82], "copper_rail": [1.6, 0.51],
@@ -24,7 +24,7 @@
   ],
   "polar_caps": {
     "foot": "ice_lip", "caps": ["pole", "sign", "lamp", "frost_pipe"],
-    "light": {"tint": [1, 0.78, 0.51], "pool": "#FFE4B2", "radius_m": 2.2, "power": 0.34,
+    "light": {"tint": [1, 0.78, 0.51], "pool": "#FFCBA0", "radius_m": 2.2, "power": 0.18, "stain": 0.8,
       "trim": "frost_pipe", "trim_color": "#D4FFFA", "trim_glow": 0.48},
     "verge": [
       ["snowbank", -10.95, 27.0, 32, 0.88, 0.48],
@@ -42,7 +42,7 @@
   },
   "olympus_caves": {
     "foot": "basalt_lip", "caps": [],
-    "light": {"tint": [1, 0.61, 0.28], "pool": "#FF9755", "radius_m": 2.35, "power": 0.51,
+    "light": {"tint": [1, 0.61, 0.28], "pool": "#FFD98C", "radius_m": 2.35, "power": 0.62,
       "trim": "cinders", "trim_color": "#FFB855", "trim_glow": 0.88},
     "verge": [
       ["cinders", 11.9, 25.6, 16, 1.12, 0.16],

@@ -11,6 +11,8 @@
 	"patch_m": 3.2,
 	"edge_moss": 0.92,
 	"edge_sand": 0.72,
+	"edge_trim": 2.6,
+	"edge_tufts": 0.55,
 	"wear_m": 1.5,
 	"joint_m": 0.04,
 	"moss": 0.42,

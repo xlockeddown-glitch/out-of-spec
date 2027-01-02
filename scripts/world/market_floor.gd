@@ -9,6 +9,8 @@ const HALF := Vector2.ONE * 0.5
 const QUARTER := Vector2.ONE * 0.25
 const CORNERS: Array[Vector2i] = [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]
 const SALT: int = 1292
+## In the order of quarter turns of the kit's +Z side.
+const SIDES: Array[Vector2i] = [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT]
 
 var tiles: Array[Dictionary] = []
 var poles: Array[Dictionary] = []
@@ -183,7 +185,25 @@ func _keep_clumps() -> void:
 	for i: int in tiles.size():
 		if neighbors[i].size() > 1 or (neighbors[i].size() == 1 and neighbors[neighbors[i].keys()[0]].size() > 1):
 			kept.append(tiles[i])
+		else:
+			for cell: Vector2i in owner.keys():
+				if owner[cell] == i:
+					owner.erase(cell)
 	tiles = kept
+	# One bit for each side with bare ground along all of it.
+	for tile: Dictionary in tiles:
+		var corner := Vector2i(tile.foot.position * 2)
+		var wide := int(tile.foot.size.x * 2)
+		tile.open = 0
+		for turn: int in SIDES.size():
+			var bare := true
+			for k: int in wide:
+				var along := Vector2i(k, 0) if SIDES[turn].x == 0 else Vector2i(0, k)
+				var out := SIDES[turn] * (wide if SIDES[turn].x + SIDES[turn].y > 0 else 1)
+				if owner.has(corner + along + out):
+					bare = false
+			if bare:
+				tile.open |= 1 << turn
 
 
 ## Lays one stone if nothing needs that ground. Says whether it did.
@@ -275,6 +295,16 @@ func _stamp(tile: Dictionary) -> StreetKit.Bag:
 		bag.put(_parts[&"flower"], pose)
 	if dice.randf() < lerpf(_data.moss * (1.0 - wear), _data.edge_moss, tile.edge):
 		bag.put(_parts[&"moss_small" if small else &"moss"], pose)
+	# Moss and blown sand over the last stones soften the ends of the lanes.
+	for side: int in SIDES.size():
+		if tile.open & 1 << side and dice.randf() < tile.edge * _data.edge_trim * (1.0 - wear):
+			var kind := "tuft" if tile.drain or dice.randf() < _data.edge_tufts else "drift"
+			bag.put(_parts[StringName(kind + ("_small" if small else ""))],
+					Transform3D(Basis(Vector3.UP, side * PI * 0.5), pose.origin))
+	# The lights warm what lies on the clay as much as the clay itself.
+	for i: int in bag.colors.size():
+		if bag.colors[i].a == 0.0:
+			bag.colors[i].a = tile.warm
 	return bag
 
 

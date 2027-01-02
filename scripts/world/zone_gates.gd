@@ -12,6 +12,7 @@ var _skin: ShaderMaterial
 var _rock: ShaderMaterial
 var _pools := PackedVector4Array()
 var _pool_color: Color
+var _stain := 0.0
 var _day := -1
 var _lit := false
 var _poll_s := 0.0
@@ -66,6 +67,7 @@ func _init(zone: String, world_seed: int) -> void:
 	var tint: Array = track.light.tint
 	_skin.set_shader_parameter("glow_tint", Vector3(tint[0], tint[1], tint[2]))
 	_pool_color = Color(Color(track.light.pool), track.light.power)
+	_stain = track.light.get("stain", 0.0)
 	var joined := StreetKit.Bag.new()
 	if wired:
 		_wires(joined, groups, farm, grid, table.wire_pool_m)
@@ -122,6 +124,7 @@ func _refresh_lights() -> void:
 			packed.resize(MAX_POOLS)
 			_rock.set_shader_parameter("gate_pools", packed)
 			_rock.set_shader_parameter("gate_color", _pool_color)
+			_rock.set_shader_parameter("gate_stain", _stain)
 	_day = today
 	_lit = on
 	_skin.set_shader_parameter("glow", StreetKit.table().numbers.glow_night if on else 0.0)
