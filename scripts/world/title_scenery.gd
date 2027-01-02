@@ -97,6 +97,8 @@ func _ready() -> void:
 
 ## Moves the picture sideways, so the three stand beside the menu and not behind it.
 func _frame() -> void:
+	if not is_inside_tree():
+		return  # the menu has just been left
 	var room: Vector2 = get_viewport().get_visible_rect().size
 	var small: bool = PhoneZoom.is_small()
 	_camera.fov = FOV_PHONE if small else FOV

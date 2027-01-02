@@ -347,6 +347,7 @@ func _show_farms() -> void:
 	# Built again: Continue's farm may have been renamed or removed.
 	farms.closed.connect(_rebuild)
 	_main_buttons.visible = false  # or the arrow keys would reach them from there
+	(_column.get_parent() as Control).hide()
 	add_child(farms)
 
 
