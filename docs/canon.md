@@ -92,6 +92,10 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Odalys Brandt | BNH Dispatch | Every message BNH sends you goes through her desk first. Even the recovery bill ends “Warmly, Dispatch.” |
 | Fennimore “Fizz” Aldous | Sells gadgets in boxes he designs | Wears nine different hats in nine of the ten customer photographs. |
 | Ottoline “Otto” Marsh-Yeboah | Retired metrologist at the Prove-It Bench | “I have retired from paperwork. The boxes have yet to hear.” |
+| Mabs Dollop | Baker in Nearly, 52 (slice 1265) | Feeds everybody and keeps her puddings where the sun can find them; she/her |
+| Tobin Pockett | Tea man in Nearly, 34 (slice 1265) | Builds tea trolleys and mops up after them; he/him |
+| Bettina Thrum | Runs the guesthouse in Nearly, 47 (slice 1265) | Looks after the big fan and counts her teacups; she/her |
+| Osric Fenn | Night watchman in Nearly, 63 (slice 1265) | Sleeps through most nights and is sorry about it; he/him |
 
 The names Roz, Tibby, Ondine, Pim, Nana Bea and Ballast are official (Ryan, 2026-12-20). Rick Stewart is official too (Ryan, 2026-12-21); the code still calls them `rill`. Tibby (slice 376), Roz (slice 381) and Rick (slice 391) are in the game so far. The others arrive with their quest lines.
 
@@ -154,6 +158,8 @@ All the asterisks in Ta-Dah lead to **the Footnotes**, the field beside the town
 **Old Number Nought** is under the Marmalade Patch. The chalk tally counts 214 cheeses and no barrels of oil.
 
 **Hairbreadth** is a town of bricks behind the pump house. The brick mold was a hair too big, so apprentices kept the bricks that were sent back and built with them. Hod, who is made of the same bricks, looks after the place. Lintel, a tall brick with a square, is in charge of the tower there, and Dado, half a brick, paints everything. Anyone who visits can lay bricks on the tower. The drawing says that a brick is 250 mm long, and the real ones are 250.2 mm on average, give or take 0.3 mm. Lintel tries out rows for her long walls on a bench at the south end of town. The second press stands at the east end. Its bricks are 250.0 mm long on average, but single bricks can be 1.4 mm too long or too short, and only the ones within 0.5 mm of the drawing fit the openings in Dado's picture wall.
+
+**Nearly** is a village behind a round door in the canyon crawlspace. Everybody there builds things that nearly work. Mabs Dollop bakes, Tobin Pockett makes tea, Bettina Thrum has the guesthouse and the big fan, and Osric Fenn is the night watchman. The people who built the village also made Tuppence, a small tidying machine, and then everybody forgot her. She lives behind the little round door of the hut on the square, goes out at night and is back before breakfast. The mirror, the tea trolley, the fan and Tuppence keep running once a visitor has helped with them.
 
 In **the Frost Flats**, **the white walk** starts through the snow bank. A pair of mittens marks the way to **the relay hut**, one on each cairn.
 

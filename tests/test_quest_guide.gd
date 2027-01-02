@@ -842,6 +842,14 @@ func test_ruler_stays_in_b_shift() -> String:
 	return ""
 
 
+func test_nearly_is_behind_the_canyon_crawlspace() -> String:
+	for id: String in [SunshineQuest.ID, TrolleyQuest.ID, TeacupsQuest.ID, NightVisitorQuest.ID]:
+		for step: String in SideCase.rules(id).stages():
+			if QuestGuide.place_of(id, step) != "valles_pad":
+				return "Lost the way to Nearly at %s/%s" % [id, step]
+	return ""
+
+
 func test_twenty_bricks_stays_in_the_brick_town() -> String:
 	for step: String in BrickRowQuest.STAGES:
 		if QuestGuide.place_of(BrickRowQuest.ID, step) != "aquifer_pad":

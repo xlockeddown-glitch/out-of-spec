@@ -476,6 +476,26 @@ static func _before_button(farm: Node) -> void:
 	_done(farm, WasherQuest.ID)
 
 
+static func _before_sunshine(farm: Node) -> void:
+	farm.lab_xp = farm.xp_for_level(24)
+	farm.zones_unlocked.append("valles_marineris")
+
+
+static func _before_trolley(farm: Node) -> void:
+	_before_sunshine(farm)
+	_done(farm, SunshineQuest.ID)
+
+
+static func _before_teacups(farm: Node) -> void:
+	_before_trolley(farm)
+	_done(farm, TrolleyQuest.ID)
+
+
+static func _before_night_visitor(farm: Node) -> void:
+	_before_teacups(farm)
+	_done(farm, TeacupsQuest.ID)
+
+
 ## The first brick on the tower.
 static func _before_bricks(farm: Node) -> void:
 	farm.walk_areas[Hairbreadth.ID] = {"tower": {"laid": 1, "day": 5, "today": 1}}
@@ -743,6 +763,10 @@ func _cases() -> Array:
 		["four_times_the_boot_washer", _before_washer, "vote_stage", ""],
 		["how_fast_is_the_river", _before_river_speed, "vote_stage", ""],
 		["one_button_for_everything", _before_button, "vote_stage", ""],
+		["sunshine_for_lunch", _before_sunshine, "vote_stage", ""],
+		["tea_trolley_falls_over", _before_trolley, "vote_stage", ""],
+		["dancing_teacups", _before_teacups, "vote_stage", ""],
+		["who_was_here_last_night", _before_night_visitor, "vote_stage", ""],
 	]
 
 

@@ -124,6 +124,14 @@ const FITTINGS: Dictionary[String, Array] = {
 		["box", Vector3(-0.35, 0.8, 0.35), Vector3(2.4, 1.6, 1.4)],
 		["drum", Vector3(-0.45, 0.8, 1.85), Vector3(1.6, 1.6, 1.6)],
 	],
+	"nearly": [
+		["drum", Vector3(-5, 0.8, -2), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(-9, 0.8, 4), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(5, 0.8, -2), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(9, 0.8, -2), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(3, 0.8, 4), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(9, 0.8, 4), Vector3(1.1, 1.6, 1.1)],
+	],
 	"number_nought": [
 		["box", Vector3(10, 0.8, -3), Vector3(1.8, 1.6, 1.28)],
 		["box", Vector3(11.41, 0.8, -3), Vector3(1, 1.6, 1.24)],
@@ -278,7 +286,7 @@ func _cell_of(area: WalkArea, at: Vector3) -> Vector2i:
 # These rooms build their own terrain. Check the surface under every cell against
 # the real support, including raised ground where a flat cave floor would float.
 func _own_ground(area: WalkArea, called: String) -> String:
-	var flat: bool = area.id in [RelayHut.ID, CircusTank.ID, Hairbreadth.ID, TowerTop.ID]
+	var flat: bool = area.id in [RelayHut.ID, CircusTank.ID, Hairbreadth.ID, TowerTop.ID, Nearly.ID]
 	var previous: String = WalkAreaScene.area_id
 	var arrival: Vector2i = WalkAreaScene.arrive_cell
 	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate()
@@ -330,7 +338,7 @@ func _floor_name(id: String) -> String:
 		return "CrawlGroundBoards"
 	if id == CircusTank.ID:
 		return "Ring"
-	if id in [Hairbreadth.ID, TowerTop.ID]:
+	if id in [Hairbreadth.ID, TowerTop.ID, Nearly.ID]:
 		return "Solid"
 	return "CrawlGround"
 

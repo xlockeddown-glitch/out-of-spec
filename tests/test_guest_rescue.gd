@@ -507,7 +507,7 @@ func test_the_guest_screen_leaves_the_mine_crawl_on_rescue() -> String:
 	var phone: Array[String] = []
 	gs.phone_message.connect(func(line: String) -> void: phone.append(line))
 	var held: Array = [WalkAreaScene.area_id, ZoneDepth.arrive_pending, ZoneDepth.arrive_from]
-	var below: Array[String] = [MineCrawl.ID, Hairbreadth.ID, TowerTop.ID, ElevatorRooms.CAR_ID]
+	var below: Array[String] = [MineCrawl.ID, Hairbreadth.ID, TowerTop.ID, Nearly.ID, ElevatorRooms.CAR_ID]
 	for room: String in below + [CircusTank.ID, ColonyRuin.ID]:
 		WalkAreaScene.area_id = room
 		ZoneDepth.arrive_pending = true
@@ -521,7 +521,7 @@ func test_the_guest_screen_leaves_the_mine_crawl_on_rescue() -> String:
 	scenes.free()
 	session.free()
 	gs.free()
-	return "" if kept and phone.size() == below.size() and opened == [false, false, false, false] \
+	return "" if kept and phone.size() == below.size() and opened == [false, false, false, false, false] \
 			else "Every room below should give way to a rescue, and no farm room (%d warned, %s)." % [phone.size(), opened]
 
 

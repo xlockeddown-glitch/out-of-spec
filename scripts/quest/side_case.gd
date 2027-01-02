@@ -50,6 +50,10 @@ static var KEYS: Array[String] = [
 	"nobody_slides",
 	"how_far_the_snail_went",
 	"catch_the_stick",
+	"sunshine_for_lunch",
+	"tea_trolley_falls_over",
+	"dancing_teacups",
+	"who_was_here_last_night",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -108,6 +112,10 @@ static var RULES: Dictionary = {
 	"nobody_slides": preload("res://scripts/quest/slide_quest.gd"),
 	"how_far_the_snail_went": preload("res://scripts/quest/snail_trail_quest.gd"),
 	"catch_the_stick": preload("res://scripts/quest/catch_stick_quest.gd"),
+	"sunshine_for_lunch": preload("res://scripts/quest/sunshine_quest.gd"),
+	"tea_trolley_falls_over": preload("res://scripts/quest/trolley_quest.gd"),
+	"dancing_teacups": preload("res://scripts/quest/teacups_quest.gd"),
+	"who_was_here_last_night": preload("res://scripts/quest/night_visitor_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}

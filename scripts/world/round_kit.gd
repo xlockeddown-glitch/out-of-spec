@@ -22,6 +22,8 @@ var frame: Transform3D = Transform3D.IDENTITY
 ## Faces that meet share their points as they are drawn, which is quicker than looking for the shared ones at the end.
 ## Set it before the first shape. Without it every face has three points of its own until the mesh is made.
 var shares: bool = false
+## The way to a camera that never turns. When it is set, faces that look away from it are not drawn at all.
+var _watched: Vector3 = Vector3.ZERO
 var _points: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 var _normals: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 var _colors: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray(), PackedColorArray()]
@@ -203,6 +205,7 @@ func _faces(at: PackedVector3Array, soft: PackedVector3Array, wide: int, across:
 		slot.resize(many)
 		slot_tone.resize(many)
 		slot_tone.fill(-1)
+	var toward: Vector3 = frame.basis.inverse() * _watched * frame.basis.determinant() * way if _watched != Vector3.ZERO else Vector3.ZERO
 	for a: int in many - wide:
 		var j: int = a % wide
 		if j >= across:
@@ -216,7 +219,7 @@ func _faces(at: PackedVector3Array, soft: PackedVector3Array, wide: int, across:
 			var second: int = d if half == 0 else c
 			var third: int = b if half == 0 else d
 			var flat: Vector3 = (at[b] - pa).cross(slant) if half == 0 else slant.cross(at[c] - pa)
-			if flat.length_squared() < 1e-14:
+			if flat.length_squared() < 1e-14 or flat.dot(toward) < -1e-7:
 				continue
 			if turned:
 				var swap: int = second

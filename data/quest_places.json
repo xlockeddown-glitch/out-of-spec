@@ -289,7 +289,11 @@
     "who_pulls_harder": {"asked": "laundry_pod", "guess": "laundry_pod", "post": "laundry_pod", "teams": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
     "nobody_slides": {"asked": "laundry_pod", "seats": "laundry_pod", "ride": "laundry_pod", "snail": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
     "how_far_the_snail_went": {"asked": "laundry_pod", "speed": "laundry_pod", "end": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
-    "catch_the_stick": {"asked": "laundry_pod", "marks": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"}
+    "catch_the_stick": {"asked": "laundry_pod", "marks": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
+    "sunshine_for_lunch": {"ten": "valles_pad", "turn": "valles_pad", "why": "valles_pad", "where": "valles_pad", "lit": "valles_pad"},
+    "tea_trolley_falls_over": {"plate": "valles_pad", "load": "valles_pad", "sign": "valles_pad", "rolling": "valles_pad"},
+    "dancing_teacups": {"sweep": "valles_pad", "night": "valles_pad", "why": "valles_pad", "hang": "valles_pad", "quiet": "valles_pad"},
+    "who_was_here_last_night": {"tape": "valles_pad", "width": "valles_pad", "find": "valles_pad", "door": "valles_pad", "job": "valles_pad", "met": "valles_pad"}
   },
   "rover_far_m": 40.0,
   "waits": {

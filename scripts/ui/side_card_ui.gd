@@ -27,6 +27,8 @@ const STICKERS: Dictionary[String, Array] = {
 	"green_hats": [&"lamp", 1],
 	"who_pulls_harder": [&"weight", 0], "nobody_slides": [&"star", 1], "how_far_the_snail_went": [&"paw", 3],
 	"catch_the_stick": [&"clock", 5],
+	"sunshine_for_lunch": [&"lamp", 4], "tea_trolley_falls_over": [&"cup", 0], "dancing_teacups": [&"cup", 2],
+	"who_was_here_last_night": [&"wheel", 5],
 }
 ## The keys of a card that are not its main one, in turn.
 const KEY_FACES: Array[Color] = [PaperTheme.BLUE, PaperTheme.PEACH, PaperTheme.LILAC, PaperTheme.MINT, PaperTheme.HONEY]
