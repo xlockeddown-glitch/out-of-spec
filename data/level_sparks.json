@@ -1,0 +1,64 @@
+{
+	"_note": "[PLACEHOLDER] The firework over a character at each new level (LevelSpark). Each skill has its own big thing, small things and moves. Shapes are functions of LevelSparkShapes, and moves are in LevelSparkMoves. A group gives the rocket and the streaks their colors.",
+	"groups": {
+		"Lab": {
+			"colors": ["#4fd6d0", "#8fb8ff"]
+		},
+		"Farm": {
+			"colors": ["#7ed957", "#ffe066"]
+		},
+		"Field": {
+			"colors": ["#ff9d4e", "#ffd27a"]
+		},
+		"On foot": {
+			"colors": ["#a08bff", "#7fd0ff"]
+		},
+		"Craft": {
+			"colors": ["#ff6b4a", "#ffb13e"]
+		},
+		"Social": {
+			"colors": ["#ff7eb6", "#ffc2dd"]
+		}
+	},
+	"times": {
+		"rise_s": 0.32,
+		"show_s": 1.55,
+		"again_s": 1.1,
+		"tenth_s": 2.3,
+		"top_s": 3.4
+	},
+	"sparks": [
+		{ "id": "calibration", "big": "dial", "part": "dial_needle", "small": "brass_weight", "count": 5, "move": "settle", "flight": "line_up", "colors": ["#2fb5b0", "#3f6fb5", "#ff6b5e"] },
+		{ "id": "uncertainty", "big": "die", "small": "plus_minus", "count": 7, "move": "tumble", "flight": "close_in", "colors": ["#4b8df0", "#57dcd2", "#ffd166"] },
+		{ "id": "robotics", "big": "robot_head", "small": "little_robot", "count": 6, "move": "nod", "flight": "march", "colors": ["#6ec6e8", "#7df0c0", "#ff8a5c"] },
+		{ "id": "metrology_theory", "big": "open_book", "small": "paper_page", "count": 7, "move": "open", "flight": "flutter", "colors": ["#3a63b8", "#3fbdb4", "#ffb84e"] },
+		{ "id": "husbandry", "big": "tarantula", "small": "egg", "count": 6, "move": "wiggle", "flight": "bounce", "colors": ["#6b4a3a", "#8a6248", "#ffa64e"] },
+		{ "id": "agronomy", "big": "sprout", "small": "carrot", "count": 7, "move": "grow", "flight": "sprout", "colors": ["#5fbf3f", "#8a5a3c", "#ffe066"] },
+		{ "id": "hydroponics", "big": "lettuce_pot", "small": "drop", "count": 10, "move": "jelly", "flight": "fountain", "colors": ["#6cc24a", "#5b8def", "#6fd3ff"] },
+		{ "id": "taming", "big": "big_paw", "small": "small_paw", "count": 7, "move": "stamp", "flight": "steps", "colors": ["#c9803f", "#fff0c9", "#ff9eae"] },
+		{ "id": "cooking", "big": "frying_pan", "part": "fried_egg", "small": "steam", "count": 5, "move": "toss", "flight": "curl", "colors": ["#ffc02e", "#4a4f63", "#e2573b"] },
+		{ "id": "fishing", "big": "big_fish", "small": "small_fish", "count": 5, "move": "leap", "flight": "school", "colors": ["#ff8b4a", "#3fb4e6", "#fff0d0"] },
+		{ "id": "field_ops", "big": "field_flag", "small": "survey_peg", "count": 6, "move": "wave", "flight": "plant", "colors": ["#ff6a3e", "#ffc23e", "#d99a5b"] },
+		{ "id": "earthworks", "big": "spade", "small": "clod", "count": 9, "move": "scoop", "flight": "toss", "colors": ["#f0883e", "#9a5b3a", "#ffd27a"] },
+		{ "id": "driving", "big": "big_wheel", "small": "dust_puff", "count": 8, "move": "roll", "flight": "trail", "colors": ["#ffb13e", "#fff2d6", "#e8bd8e"] },
+		{ "id": "piloting", "big": "shuttle", "small": "cloud", "count": 11, "move": "loop", "flight": "wake", "colors": ["#ff7043", "#ffd27a", "#58b7f0"] },
+		{ "id": "prospecting", "big": "magnifier", "small": "small_gem", "count": 8, "move": "glint", "flight": "twinkle", "colors": ["#f2a33a", "#e0559a", "#4fd0b0"] },
+		{ "id": "hand_mining", "big": "pickaxe", "small": "rock_chunk", "count": 12, "move": "chop", "flight": "shatter", "colors": ["#ff8b3e", "#a88b7c", "#ffd27a"] },
+		{ "id": "building", "big": "little_house", "small": "brick", "count": 8, "move": "land", "flight": "stack", "colors": ["#e8603c", "#c9704a", "#7cc8f2"] },
+		{ "id": "spelunking", "big": "cave_helmet", "small": "bat", "count": 7, "move": "look", "flight": "flap", "colors": ["#ffc83e", "#8f74e8", "#fff6b8", "#5b4690"] },
+		{ "id": "climbing", "big": "rope_coil", "small": "carabiner", "count": 8, "move": "swing", "flight": "climb", "colors": ["#e9a25b", "#6a5ae0", "#4fc3f0"] },
+		{ "id": "navigation", "big": "compass", "part": "compass_needle", "small": "arrow", "count": 8, "move": "steady", "flight": "point", "colors": ["#7a6af0", "#5cc0ff", "#ff6b6b"] },
+		{ "id": "suit_ops", "big": "space_helmet", "small": "bubble", "count": 9, "move": "float", "flight": "bubble", "colors": ["#ffb347", "#8a7bf0", "#9be3ff"] },
+		{ "id": "bypass", "big": "padlock", "part": "shackle", "small": "small_key", "count": 6, "move": "rattle", "flight": "try_keys", "colors": ["#8d79f2", "#ffd34e", "#7fd0ff"] },
+		{ "id": "electrics", "big": "light_bulb", "small": "small_bolt", "count": 8, "move": "blink", "flight": "zap", "colors": ["#ffe98a", "#ff8f2e", "#ffd91f"] },
+		{ "id": "scavenging", "big": "find_box", "small": "hex_nut", "count": 9, "move": "hop", "flight": "pop_out", "colors": ["#c8925a", "#9fb0d8", "#55b6e0"] },
+		{ "id": "archaeology", "big": "old_urn", "small": "shard", "count": 9, "move": "dust", "flight": "gather", "colors": ["#d9774c", "#5b4bb0", "#7fc9f2"] },
+		{ "id": "stamina", "big": "sneaker", "small": "wind_line", "count": 8, "move": "run", "flight": "whoosh", "colors": ["#7b6cf0", "#7fdcff", "#fff0b0"] },
+		{ "id": "mechanics", "big": "wrench", "small": "small_cog", "count": 10, "move": "wrench", "flight": "mesh", "colors": ["#e8503a", "#ffb13e", "#c9d3e0"] },
+		{ "id": "fabrication", "big": "printer", "small": "small_cube", "count": 14, "move": "print", "flight": "spiral", "colors": ["#ff7a45", "#ffb84a", "#4fc9c0"] },
+		{ "id": "smithing", "big": "anvil", "part": "hammer", "small": "hot_spark", "count": 18, "move": "strike", "flight": "spray", "colors": ["#d9433a", "#5a6078", "#ff7a2e"] },
+		{ "id": "trading", "big": "big_coin", "small": "coin_stack", "count": 7, "move": "flip", "flight": "rain", "colors": ["#ffc32e", "#ff7eb6", "#fff0c0"] },
+		{ "id": "relationships", "big": "speech_heart", "small": "small_heart", "count": 8, "move": "beat", "flight": "float_off", "colors": ["#ff5f8f", "#ff9ec2", "#ffe0ec"] },
+		{ "id": "decorating", "big": "paint_brush", "small": "paint_dab", "count": 9, "move": "paint", "flight": "splat", "colors": ["#ff8fc0", "#58b8f0", "#ffe066"], "tints": ["#ff6b6b", "#ffd23f", "#5bd66b", "#4fb7ff", "#b07bff", "#ff8fd0"] }
+	]
+}

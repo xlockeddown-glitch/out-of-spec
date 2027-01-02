@@ -13,6 +13,8 @@ const FONT_SIZE: int = 28
 const OUTLINE_PX: int = 8
 ## [PLACEHOLDER] The label is never closer than this to the screen edge.
 const EDGE_PX: float = 24.0
+## [PLACEHOLDER] How much of it is left while a level-up firework is over this player.
+const UNDER_FIREWORK: float = 0.15
 ## Place signs (ZoomLabel) join this group so a prompt can move them aside.
 const PLACE_LABEL_GROUP: StringName = ZoomLabel.GROUP
 ## [PLACEHOLDER] How far past the prompt's box a label still counts as under it, px.
@@ -55,7 +57,8 @@ func _init() -> void:
 
 ## Hides itself the moment a panel opens or the game pauses: the scene that points
 ## it stops running while paused, so it cannot be relied on to clear it.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	modulate.a = move_toward(modulate.a, UNDER_FIREWORK if LevelUps.over_me() else 1.0, delta * 6.0)
 	if visible and screen_held(get_tree()):
 		clear()
 

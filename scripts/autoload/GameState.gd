@@ -6298,10 +6298,10 @@ static func phone_card_line(line: String) -> String:
 
 ## One line for the phone. A jump past several rewards says the highest one and
 ## counts the rest: all of them would not fit a small phone with large text.
-func skill_up_text(skill_id: String, level: int) -> String:
+func skill_up_text(skill_id: String, level: int, from: int = 0) -> String:
 	var skill: Dictionary = DataManager.get_record(SKILLS_TABLE, skill_id, "skills")
 	var line: String = SKILL_UP + "%s %s." % [skill.get("display_name", skill_id), SP811.integer(level)]
-	var before: int = _previous_level if _previous_level > 0 else level - 1
+	var before: int = from if from > 0 else _previous_level if _previous_level > 0 else level - 1
 	var passed: Array[Dictionary] = _milestones(skill_id).filter(func(row: Dictionary) -> bool:
 		return row.level > before and row.level <= level and row.text != "Nothing new yet.")
 	if passed.is_empty():
