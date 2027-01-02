@@ -1,7 +1,7 @@
 class_name LevelCard
 extends CanvasLayer
 ## The small card for a new level: the skill's own little picture (LevelSparkShapes), the words,
-## and what the level brings. Beside a page or a mini-game it is one small line at the edge.
+## and what the level brings. When there is room beside a page, it is one small line at the edge.
 ## It takes no clicks and no focus.
 
 const LAYER: int = 91
