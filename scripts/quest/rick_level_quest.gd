@@ -41,7 +41,8 @@ static func tape_text(pick: String) -> String:
 static func available(farm: Node, who: String) -> bool:
 	return (NearlyQuest.offers(farm, ID) or QuestEngine.is_done(farm, ID)) \
 		and not ChanceTalk.busy(farm, NPC) and not farm.is_camping(who) and not farm._in_transit.has(who) \
-		and farm.place_of(who) == ZonePresence.FARM and farm.npc_reach_problem(NPC, who) == ""
+		and farm.place_of(who) == ZonePresence.FARM and not farm._walkers().is_in_area(who) \
+		and farm.npc_reach_problem(NPC, who) == ""
 
 
 func mended(row: Dictionary) -> void:
