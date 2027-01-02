@@ -641,7 +641,7 @@ func test_walker_prompts_keys_and_guest_requests_on_both_screens() -> String:
 			if action in preload("res://tests/test_farm_commands.gd").NO_SCREEN_YET or action not in menu or action not in ControlsGuideUI.listed_actions():
 				problem = "%s must have a screen, a menu entry and a guide entry." % action
 			var expected: String = VerbPrompt.text_for(verb, action)
-			if farm and not dip:
+			if not dip:
 				expected += RoverFuel.more_text(2)
 			if not prompt.visible or prompt.text != expected:
 				problem = "%s should prompt for %s, got '%s'." % [file, verb, prompt.text]
