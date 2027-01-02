@@ -15812,7 +15812,7 @@ func _ensure_npc_detours() -> void:
 	_npc_detour_key = key
 	var built: Array[Rect2] = NpcDetours.built_rects(structures, stone_pieces)
 	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken, Fishing.counter(self))
-	fixed.append_array(TownFronts.boxes())  # slice 1268: standing or not, so nobody's way changes with them
+	fixed.append_array(TownFronts.boxes(true))  # Keep off shops and cottages even on an empty plot.
 	_npc_solids.clear()
 	for rect: Rect2 in built + fixed:
 		_npc_solids.append(rect.grow(NpcDetours.BODY_M))

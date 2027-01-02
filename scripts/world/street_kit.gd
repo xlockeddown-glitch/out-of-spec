@@ -191,7 +191,7 @@ static func model(kind: StringName, picture: String = "") -> Bag:
 	if _models.has(key):
 		return _models[key]
 	var bag := Bag.new()
-	var path := (ZONE_ROOT if kind.begins_with("zone_") else ROOT) % kind
+	var path := (ZONE_ROOT if kind.begins_with("zone_") or kind.begins_with("waterside_cottage_") else ROOT) % kind
 	var source: Node = (load(path) as PackedScene).instantiate()
 	for node: Node in source.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
