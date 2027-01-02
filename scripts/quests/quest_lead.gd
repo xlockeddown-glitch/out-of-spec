@@ -33,7 +33,7 @@ const RECAL_WAITS: Array[String] = ["audit", "wait", "away", "fuel_wait"]
 ## The id of the quest that leads `who`, or "". `open_rows` are their QuestLog.of(...).open when
 ## the caller has them already. A quest the player unpinned or turned down never leads.
 static func of(farm: Node, who: String, open_rows: Variant = null) -> String:
-	var rows: Array = open_rows if open_rows is Array else QuestLog.of(farm, who)[QuestLog.OPEN]
+	var rows: Array = open_rows if open_rows is Array else QuestLog.open_of(farm, who)
 	var found: Array[Dictionary] = []
 	for row: Dictionary in rows:
 		if row.kind in ["first", "daily"] or QuestPin.declined(row.id):
