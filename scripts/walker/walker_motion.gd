@@ -243,19 +243,18 @@ func mine(model: WalkerModel, phase: String, age: float) -> void:
 
 
 ## The lower glove holds the shaft this far under the crossbar.
-const SHAFT_HAND: float = 0.3
+const SHAFT_HAND: float = 0.18
 
-## Two links from each shoulder. Bend the elbows out and down, keeping the gloves
-## on the crossbar and the shaft even at the ends of the stroke.
-func _grip(model: WalkerModel, side: int, point: Vector3) -> void:
-	var arm: Node3D = model._arms[side]
-	var elbow: Node3D = model._elbows[side]
-	var reach: Vector3 = model._upper.transform.affine_inverse() * point - arm.position
-	var out := Vector3(-1 if side == 0 else 1, -1, 0).slide(reach.normalized()).normalized()
-	var bend: Vector3 = reach * 0.5 + out * sqrt(maxf(0, 0.053 - reach.length_squared() * 0.25))
-	arm.basis = Basis(Quaternion(elbow.position.normalized(), bend.normalized())) * (bend.length() / elbow.position.length())
-	var forearm: Vector3 = arm.basis.inverse() * (reach - bend)
-	elbow.basis = Basis(Quaternion(Vector3.DOWN, forearm.normalized())) * (forearm.length() / model._hands[side].position.length())
+## Closes a hand round `point`, measured in the figure. Each kind of body has its own arms.
+func _grip(_model: WalkerModel, _side: int, _point: Vector3) -> void:
+	pass
+
+
+## The way from `point` back to where the hand can just reach it.
+func _short_of(model: WalkerModel, side: int, point: Vector3) -> Vector3:
+	var shoulder: Vector3 = model._upper.transform * model._arms[side].position
+	var long: float = (model._elbows[side].position.length() + model._hands[side].position.length()) * 0.998
+	return (shoulder - point).limit_length(maxf(0.0, point.distance_to(shoulder) - long))
 
 
 func shovel(model: WalkerModel, play: Dictionary) -> void:
@@ -300,15 +299,21 @@ func shovel(model: WalkerModel, play: Dictionary) -> void:
 		wind = 0
 		lift = 0
 	var twist := Basis(Vector3.UP, -side)
-	var grip := twist * Vector3(-0.09, 0.79 + 0.11 * wind - 0.19 * drive, -0.37 - 0.19 * drive + 0.1 * lift)
+	var grip := twist * Vector3(-0.07, 0.83 + 0.09 * wind - 0.23 * drive, -0.25 - 0.25 * drive + 0.1 * lift)
 	var roll := smoothstep(0.39, FarmShovel.TIP, t) - smoothstep(0.72, FarmShovel.DURATION, t) if fill and not still else 0.0
 	var tilt := Basis.from_euler(Vector3(0.29 + lift * 0.93 - 0.15 * drive + 0.31 * roll, 0, 0.55 - 0.13 * drive))
 	if drive > 0 and not still:
 		var tip: Vector3 = model._figure.to_global(grip - twist * tilt.y * 0.86)
 		grip.y += drive * clampf(Terrain.height(Vector2(tip.x, tip.z), GameState.dug) - model.global_position.y, -0.15, 0.15)
-	model._shovel.transform = Transform3D(twist * tilt * Basis(Vector3.UP, PI * roll), grip)
+	var held := twist * tilt * Basis(Vector3.UP, PI * roll)
+	var lower: Vector3 = held * (Vector3.DOWN * SHAFT_HAND)
+	# Arms are as long as they are, so the shovel comes to the hands.
+	for again: int in 6:
+		grip += _short_of(model, 0, grip)
+		grip += _short_of(model, 1, grip + lower)
+	model._shovel.transform = Transform3D(held, grip)
 	_grip(model, 0, grip)
-	_grip(model, 1, model._shovel.transform * (Vector3.DOWN * SHAFT_HAND))
+	_grip(model, 1, grip + lower)
 	var scatter: float = (t - (FarmShovel.TIP if fill else FarmShovel.BITE)) / 0.24
 	model._crumbs.visible = not still and scatter >= 0 and scatter < 1
 	if model._crumbs.visible:

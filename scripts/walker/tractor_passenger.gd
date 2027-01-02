@@ -165,8 +165,14 @@ func _process(delta: float) -> void:
 func _sit() -> void:
 	var pose := Basis(Vector3.BACK, _lean).scaled_local(Vector3(1, 1.0 + _spring, 1))
 	_bend_over(pose)
-	for side: int in 2:
-		_hold(side, _holds_at * Vector3(1.0 if side == 1 else -1.0, 1, 1))
+	_lay_hands()
+
+
+## Other clothes don't make a rider let go.
+func _lay_hands() -> void:
+	if is_seated():
+		for side: int in 2:
+			_hold(side, _holds_at * Vector3(1.0 if side == 1 else -1.0, 1, 1))
 
 
 ## Turns everything above the hips to `pose` about the hips.

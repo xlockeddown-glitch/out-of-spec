@@ -496,6 +496,10 @@ func grip(model: WalkerModel, side: int, point: Vector3) -> void:
 	reach_for(model, side, model._upper.transform.affine_inverse() * point, Vector3(-1.0 if side == 0 else 1.0, -1.0, 0.25))
 
 
+func _grip(model: WalkerModel, side: int, point: Vector3) -> void:
+	grip(model, side, point)
+
+
 ## Standing on a scooter, both hands close round the handlebar and turn with it.
 func ride(model: WalkerModel, kind: String, delta: float) -> void:
 	super(model, kind, delta)
@@ -575,11 +579,16 @@ func sip(model: WalkerModel, lift: float, hold: float) -> void:
 	var hung := arm.quaternion
 	var bent := elbow.quaternion
 	var low := Vector3(0.17, arm.position.y - 0.20, -0.24)
-	var high: Vector3 = model._head.transform * MOUTH - cup_turn(1.0) * CUP_STRAW * CUP_SCALE - CUP_HELD_AT
+	var high: Vector3 = model._head.transform * mouth(model) - cup_turn(1.0) * CUP_STRAW * CUP_SCALE - CUP_HELD_AT
 	reach_for(model, 1, low.lerp(high, lift), Vector3(1.0, -1.0, 0.2))
 	arm.quaternion = hung.slerp(arm.quaternion, hold)
 	elbow.quaternion = bent.slerp(elbow.quaternion, hold)
 	model._hero.wrists[1].rotation = Vector3.ZERO
+
+
+## Where a straw ends, as the head sees it: the mouth, or the filter of a hood in front of it.
+func mouth(model: WalkerModel) -> Vector3:
+	return Vector3(MOUTH.x, MOUTH.y, -model._hero.number("hood_front")) if model._wears_hood() else MOUTH
 
 
 ## The cup as the body sees it: its bent straw toward the mouth, and tipped a little to drink.

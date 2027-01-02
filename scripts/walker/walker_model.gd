@@ -571,7 +571,8 @@ func _process(delta: float) -> void:
 		return
 	if not _digging.is_empty():
 		if _digging.phase == "hold":
-			_motion.advance(self, delta, true)  # both hands are full: no idle meter
+			_motion.advance(self, delta, true)
+			show_meter(false)  # both hands are full
 		_motion.shovel(self, _digging)
 		return
 	if read_one:
