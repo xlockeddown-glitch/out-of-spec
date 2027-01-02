@@ -274,6 +274,26 @@ static func _before_blanket(farm: Node) -> void:
 	_done(farm, CloudQuest.ID)
 
 
+static func _before_rope(farm: Node) -> void:
+	_before_blanket(farm)
+	_done(farm, BlanketQuest.ID)
+
+
+static func _before_slide(farm: Node) -> void:
+	_before_rope(farm)
+	_done(farm, RopeScaleQuest.ID)
+
+
+static func _before_snail(farm: Node) -> void:
+	_before_slide(farm)
+	_done(farm, SlideQuest.ID)
+
+
+static func _before_stick(farm: Node) -> void:
+	_before_snail(farm)
+	_done(farm, SnailTrailQuest.ID)
+
+
 static func _before_posy_wave(farm: Node) -> void:
 	_before_peg(farm)
 	_done(farm, BeanbagQuest.ID)
@@ -700,6 +720,10 @@ func _cases() -> Array:
 		["nearest_the_peg", _before_peg, "groundfall_stage", "landed"],
 		["posy_waved_at_a_cloud", _before_posy_wave, "groundfall_stage", "landed"],
 		["room_for_everyone", _before_blanket, "groundfall_stage", "landed"],
+		["who_pulls_harder", _before_rope, "groundfall_stage", "landed"],
+		["nobody_slides", _before_slide, "groundfall_stage", "landed"],
+		["how_far_the_snail_went", _before_snail, "groundfall_stage", "landed"],
+		["catch_the_stick", _before_stick, "groundfall_stage", "landed"],
 		["eleven_hooks", _before_hooks, "vote_stage", ""],
 		["green_hats", _before_hats, "vote_stage", ""],
 		["the_tank_that_wasnt_leaking", _before_peas, "groundfall_stage", "landed"],

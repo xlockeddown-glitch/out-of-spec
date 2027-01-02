@@ -283,7 +283,11 @@
     "the_flapping_umbrellas": {"strip": "tryout_corner", "shake": "dust_meter", "marks": "tryout_corner", "fit": "tryout_corner", "home": "dust_meter", "chosen": "tryout_corner"},
     "four_times_the_boot_washer": {"plug": "tryout_corner", "tiles": "boot_washer", "soap": "boot_washer", "water": "boot_washer", "fill": "boot_washer", "home": "boot_washer", "chosen": "boot_washer"},
     "how_fast_is_the_river": {"down": "rick", "up": "river_landing", "sums": "river_landing", "why": "rick", "hold": "rick", "told": "river_landing", "done": "rick"},
-    "one_button_for_everything": {"walk": "tryout_corner", "fix": "helper_line", "count": "helper_line", "home": "tryout_corner", "chosen": "tryout_corner"}
+    "one_button_for_everything": {"walk": "tryout_corner", "fix": "helper_line", "count": "helper_line", "home": "tryout_corner", "chosen": "tryout_corner"},
+    "who_pulls_harder": {"asked": "laundry_pod", "guess": "laundry_pod", "post": "laundry_pod", "teams": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
+    "nobody_slides": {"asked": "laundry_pod", "seats": "laundry_pod", "ride": "laundry_pod", "snail": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
+    "how_far_the_snail_went": {"asked": "laundry_pod", "speed": "laundry_pod", "end": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"},
+    "catch_the_stick": {"asked": "laundry_pod", "marks": "laundry_pod", "told": "laundry_pod", "chosen": "laundry_pod"}
   },
   "rover_far_m": 40.0,
   "waits": {

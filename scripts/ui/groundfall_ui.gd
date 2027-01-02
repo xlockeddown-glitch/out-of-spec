@@ -178,6 +178,11 @@ func _build_talk(parent: Control) -> void:
 	_button(camp_jobs, BeanbagQuest.ID, BeanbagQuest.line("ask")).pressed.connect(_open_card.bind(BeanbagQuest.ID, BeanbagQuest.card))
 	_button(camp_jobs, CloudQuest.ID, CloudQuest.line("ask")).pressed.connect(_open_card.bind(CloudQuest.ID, CloudQuest.card))
 	_button(camp_jobs, BlanketQuest.ID, BlanketQuest.line("ask")).pressed.connect(_open_card.bind(BlanketQuest.ID, BlanketQuest.card))
+	var field_day := _row(page)
+	_button(field_day, RopeScaleQuest.ID, RopeScaleQuest.line("ask")).pressed.connect(_open_card.bind(RopeScaleQuest.ID, RopeScaleQuest.card))
+	_button(field_day, SlideQuest.ID, SlideQuest.line("ask")).pressed.connect(_open_card.bind(SlideQuest.ID, SlideQuest.card))
+	_button(field_day, SnailTrailQuest.ID, SnailTrailQuest.line("ask")).pressed.connect(_open_card.bind(SnailTrailQuest.ID, SnailTrailQuest.card))
+	_button(field_day, CatchStickQuest.ID, CatchStickQuest.line("ask")).pressed.connect(_open_card.bind(CatchStickQuest.ID, CatchStickQuest.card))
 
 
 func _open_card(id: String, card: Callable) -> void:
@@ -349,7 +354,8 @@ func _draw_pick(art: Control, choice: String) -> void:
 
 ## A page that offers a side quest needs bigger words and keys on a phone.
 func _has_offer() -> bool:
-	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[TankQuest.ID].visible or _buttons[Bed114Quest.ID].visible or _buttons[BeanbagQuest.ID].visible or _buttons[CloudQuest.ID].visible or _buttons[BlanketQuest.ID].visible or _peas.visible)
+	return _talk.visible and (_buttons[SorryBoltQuest.ID].visible or _buttons[TankQuest.ID].visible or _buttons[Bed114Quest.ID].visible or _buttons[BeanbagQuest.ID].visible or _buttons[CloudQuest.ID].visible or _buttons[BlanketQuest.ID].visible or _peas.visible \
+		or FieldDay.GIVERS.keys().any(func(id: String) -> bool: return _buttons[id].visible))
 
 
 func _fit() -> void:
@@ -360,7 +366,7 @@ func _fit() -> void:
 	var zoom := get_viewport().get_screen_transform().get_scale().y
 	var words: int = ceili(15 / zoom) if _roomy else 0
 	var tall: float = ceilf(49.0 / zoom) if _roomy else 0.0
-	for key: String in GroundfallCase.PEOPLE + ["meet", SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID]:
+	for key: String in GroundfallCase.PEOPLE + ["meet", SorryBoltQuest.ID, GeraldQuest.ID, PeaLampQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID] + FieldDay.GIVERS.keys():
 		_buttons[key].custom_minimum_size.y = maxf(50, tall)
 		_buttons[key].add_theme_font_size_override(&"font_size", maxi(SMALL, words))
 	_close.custom_minimum_size.y = maxf(52, tall)
@@ -557,6 +563,12 @@ func _refresh() -> void:
 			button.visible = (BeanbagQuest.offered(GameState) or BeanbagQuest.open_daily(GameState)) \
 				and HillQuests.is_at(GameState, GameState.local_player_id, "dov") \
 				and GroundfallCamp.person_near(ClaimCase.foot_of(GameState, GameState.local_player_id)) == "dov"
+		elif key in FieldDay.GIVERS:
+			var daily: bool = FieldDay.is_open_daily(GameState, key)
+			var giver: String = FieldDay.GIVERS[key]
+			button.text = PlayerText.glue(FieldDay.words_of(key, "again" if daily else "ask"))
+			button.visible = (FieldDay.is_offered(GameState, key) or daily) and HillQuests.is_at(GameState, GameState.local_player_id, giver) \
+				and (giver != "dov" or GroundfallCamp.person_near(ClaimCase.foot_of(GameState, GameState.local_player_id)) == giver)
 		elif key in [SorryBoltQuest.ID, TankQuest.ID]:
 			var offered := SorryBoltQuest.offered(GameState) if key == SorryBoltQuest.ID else TankQuest.offered(GameState)
 			button.visible = stage == "landed" and offered \
