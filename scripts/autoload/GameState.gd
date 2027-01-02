@@ -12461,6 +12461,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_pastime_turns.erase(player_id)
 	_marble_answers.erase(player_id)
 	CaveJobs.forget_answers(self, player_id)
 	_knock_answers.erase(player_id)

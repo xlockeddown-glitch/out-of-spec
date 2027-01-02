@@ -19,14 +19,16 @@ static func place(farm: Node, id: String, day: int) -> Vector2:
 	var boxes := TownFronts.places_today(farm, day)
 	boxes.append_array(DrawnPosts._solid_boxes())
 	points.append_array(Waterside._places(farm, day))
+	for plaza: Dictionary in StationLayout.plazas():
+		points.append_array(DrawnPosts.plaza_lamps(plaza))
+		points.append(DrawnPosts.plaza_sign(plaza))
 	for entry: Dictionary in StreetKit.rows():
 		boxes.append(StreetKit.footprint(entry))
 	for cart: Dictionary in farm.carts.values():
 		boxes.append(GolfCart.bounds(cart.at))
 	match id:
 		TownWaterPlay.PARCEL:
-			for market: Dictionary in StationPlazas.market_layout(farm.world_seed, day):
-				boxes.append(market.foot)
+			points.append_array([TryoutCorner.NETTIE_AT, TryoutCorner.CRATE])
 		TownWaterPlay.RIVER:
 			points.append_array([StationLayout.RIVER_BANK_AT, StationLayout.LAKE_SHORE_AT,
 				DownstreamCase.RILL_AT, GameState.Bottles.BANK])
@@ -44,6 +46,8 @@ static func place(farm: Node, id: String, day: int) -> Vector2:
 			for rock: Vector4 in PuckerLook.stone_places():
 				boxes.append(Rect2(Vector2(rock.x, rock.y), Vector2.ZERO).grow(rock.z))
 	var ore := SurfaceScatter._seed_delta(farm.world_seed)
+	var lanes := BigScatter.lane_cells()
+	lanes.merge(BigScatter.branch_cells())
 	for candidate: Vector2 in _choices(home):
 		var foot := Rect2(candidate, Vector2.ZERO).grow(radius)
 		if not _dry_side(id, row, candidate):
@@ -51,7 +55,7 @@ static func place(farm: Node, id: String, day: int) -> Vector2:
 		if BiomeData.road_gap(candidate) < RoadEdges.LANE_HALF_M + radius or DrawnPaths.on_drawn_path(candidate, radius) \
 				or DrawnPaths.FootPaths.trail_inset(candidate) > -radius:
 			continue
-		if StreetKit.cells(foot).any(func(cell: Vector2i) -> bool: return _covered(farm, cell, ground, ore)):
+		if StreetKit.cells(foot).any(func(cell: Vector2i) -> bool: return _covered(farm, cell, ground, ore, lanes)):
 			continue
 		if FarmSpots.near(points, candidate, radius + clear_m):
 			continue
@@ -80,16 +84,17 @@ static func _dry_side(id: String, row: Dictionary, at: Vector2) -> bool:
 	return shore >= float(row.shore_m[0]) and shore <= float(row.shore_m[1])
 
 
-static func _covered(farm: Node, cell: Vector2i, ground: Dictionary, ore: Dictionary) -> bool:
+static func _covered(farm: Node, cell: Vector2i, ground: Dictionary, ore: Dictionary, lanes: Dictionary) -> bool:
 	var middle := (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
 	return TownFronts.plot_at(cell) >= 0 or Footbridge.on_footprint(cell) or CoffeeTruck.on_lane(cell) \
-		or BiomeData.is_road_cell(cell) or ground.has(cell) or ore.has(cell) or cell in farm.dug \
+		or BiomeData.is_road_cell(cell) or lanes.has(cell) or ground.has(cell) or ore.has(cell) or cell in farm.dug \
 		or farm.forage_covered(middle)
 
 
 static func foot(farm: Node, who: String) -> Vector2:
 	var walkers: Node = farm._walkers()
-	if farm.place_of(who) != ZonePresence.FARM or walkers.is_riding(who) or who in walkers.rolling or who in CoopBeds.in_bed:
+	if farm.place_of(who) != ZonePresence.FARM or walkers.is_in_area(who) or walkers.is_riding(who) \
+			or who in walkers.rolling or who in walkers.driving or who in CoopBeds.in_bed:
 		return Vector2.INF
 	return ClaimCase.foot_of(farm, who)
 

@@ -19,7 +19,7 @@
     "packed": "The pieces fit. The lid is closing.",
     "seconds": 38,
     "settle_s": 10,
-    "home": [-14, 88],
+    "home": [10, 36],
     "size": [4, 3],
     "pieces": [[[0, 0], [1, 0], [0, 1], [0, 2]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [0, 1], [1, 1], [2, 1]]]
   },
@@ -31,12 +31,13 @@
     "again": "You found the highest mark again. You already earned XP here today.",
     "miss": "That wasn't the highest mark. Watch for the tallest rise.",
     "wait": "Watch until the test run is over.",
-    "home": [-54, 47],
+    "home": [-62, 47],
     "shore_m": [4.5, 11.0],
     "seconds": 36,
     "sample_s": 3,
     "samples": 4,
     "marks": 5,
+    "low_peak": 3,
     "source": "river_peak"
   },
   "shore_skink": {

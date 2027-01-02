@@ -26,10 +26,11 @@ static func word(id: String) -> String:
 	return DataManager.get_value(TABLE, "words/" + id, "")
 
 
-static func gauge(world: int, day: int) -> Array[int]:
+static func gauge(world: int, day: int, turn: int = 0) -> Array[int]:
 	var row := spec(RIVER)
-	var roll := ZoneDepth.stream(world, RIVER, 0, day)
-	var peak := 3 + ZoneDepth.draw(roll, 0, int(row.marks) - 2)
+	var roll := ZoneDepth.stream(world, RIVER, turn, day)
+	var low_peak := int(row.low_peak)
+	var peak := low_peak + ZoneDepth.draw(roll, 0, int(row.marks) - low_peak + 1)
 	var peak_at := ZoneDepth.draw(roll, 1, int(row.samples))
 	var marks: Array[int] = []
 	for i: int in int(row.samples):
@@ -122,8 +123,10 @@ static func _begin(farm: Node, who: String, id: String, day: int) -> String:
 	var at := PastimeSites.in_reach(farm, who, id, day, true)
 	if not at.is_finite():
 		return word("away")
+	var previous: Dictionary = farm._pastime_turns.get(who, {}).get(id, {})
+	var visit := int(previous.get("visit", -1)) + 1 if previous.get("day") == day else 0
 	farm._pastime_turns.get_or_add(who, {})[id] = {
-		"day": day, "world": farm.world_seed, "at": at, "foot": ClaimCase.foot_of(farm, who),
+		"visit": visit, "day": day, "world": farm.world_seed, "at": at, "foot": ClaimCase.foot_of(farm, who),
 		"started": Time.get_ticks_msec()
 	}
 	return ""
@@ -131,7 +134,7 @@ static func _begin(farm: Node, who: String, id: String, day: int) -> String:
 
 static func _turn(farm: Node, who: String, id: String, day: int) -> Dictionary:
 	var turn: Dictionary = farm._pastime_turns.get(who, {}).get(id, {})
-	if turn.get("day") != day or turn.get("world") != farm.world_seed:
+	if turn.get("day") != day or turn.get("world") != farm.world_seed or turn.get("used", false):
 		return {}
 	return turn
 
@@ -146,17 +149,19 @@ static func read_gauge(farm: Node, who: String, day: int, choice: int) -> Dictio
 		return {"ok": false, "line": why}
 	if choice == READ_START:
 		why = _begin(farm, who, RIVER, day)
-		return {"ok": why == "", "line": why}
+		if why != "":
+			return {"ok": false, "line": why}
+		return {"ok": true, "marks": gauge(farm.world_seed, day, farm._pastime_turns[who][RIVER].visit)}
 	var round_now := _turn(farm, who, RIVER, day)
 	var row := spec(RIVER)
 	if round_now.is_empty() or _age(round_now) > float(row.seconds):
 		return {"ok": false, "line": word("over")}
 	if _age(round_now) < gauge_seconds():
 		return {"ok": false, "line": row.wait}
-	farm._pastime_turns[who].erase(RIVER)
+	round_now.used = true
 	if PastimeSites.in_reach(farm, who, RIVER, day, true) != round_now.at:
 		return {"ok": false, "line": word("away")}
-	if choice != gauge(farm.world_seed, day).max():
+	if choice != gauge(farm.world_seed, day, round_now.visit).max():
 		return {"ok": false, "line": row.miss}
 	return {"ok": true, "line": row.success if _paid(farm, who, RIVER, day) else row.again}
 

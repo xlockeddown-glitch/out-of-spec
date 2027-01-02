@@ -2,10 +2,10 @@ class_name TownWaterPlayUI
 extends Control
 
 const Play := TownWaterPlay
-const PIECE_COLORS: Array[Color] = [PaperTheme.HONEY, PaperTheme.GREEN, Color("#e79579")]
-const WATER := Color("#4caaa9")
-const CELL_FILL := Color("#f3e7ce")
-const CELL_EDGE := Color("#604c51")
+const PIECE_COLORS: Array[Color] = [PaperTheme.HONEY, PaperTheme.GREEN, PaperTheme.PEACH]
+const WATER := PaperTheme.MINT
+const CELL_FILL := NotebookPaper.PAPER
+const CELL_EDGE := PaperTheme.INK
 const MARK_FONT := 28
 const KEY_SIZE := 66.0
 
@@ -25,7 +25,6 @@ var _start: Button
 var _close: Button
 var _keys: Array[Button] = []
 var _draw_area: Control
-var _board: GridContainer
 var _cells: Array[Button] = []
 var _marks: Array[Button] = []
 var _order: Array[int] = []
@@ -53,6 +52,7 @@ func _ready() -> void:
 	_is_blocked = RoverController.input_blocked
 	RoverController.input_blocked = true
 	add_to_group(QuestsUI.MODAL_GROUP)
+	set_meta(PhoneZoom.OWN_FIT, true)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_force_pass_scroll_events = false
 	_row = Play.spec(_id)
@@ -100,7 +100,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and not Pads.passes(event):
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"ui_cancel") and Pads.passes(event):
+	elif event.is_action_pressed(&"ui_cancel") and (Pads.passes(event) or event.has_meta(PhoneZoom.OWN_PRESS)):
 		get_viewport().set_input_as_handled()
 		_leave()
 
@@ -129,15 +129,15 @@ func _picture(parent: Control, minimum: Vector2, draw: Callable) -> void:
 
 func _build_parcel() -> void:
 	var row := FieldPanel.side_by_side(_shell.body)
-	_board = GridContainer.new()
-	_board.columns = Play.parcel_size().x
-	_board.add_theme_constant_override(&"h_separation", 7)
-	_board.add_theme_constant_override(&"v_separation", 7)
-	row.add_child(_board)
+	var board := GridContainer.new()
+	board.columns = Play.parcel_size().x
+	board.add_theme_constant_override(&"h_separation", 7)
+	board.add_theme_constant_override(&"v_separation", 7)
+	row.add_child(board)
 	for y: int in Play.parcel_size().y:
 		for x: int in Play.parcel_size().x:
 			var cell := Vector2i(x, y)
-			var button := _key(_board, "·", _place_piece.bind(cell))
+			var button := _key(board, "·", _place_piece.bind(cell))
 			button.disabled = true
 			_cells.append(button)
 	var card := FieldPanel.stack(row, 6)
@@ -160,7 +160,10 @@ func _build_gauge() -> void:
 
 
 func _begin() -> void:
-	if _pending or _running or not _can_continue.call():
+	if _pending or _running:
+		return
+	if not _can_continue.call():
+		_result(Play.word("away"))
 		return
 	_day = GameClock.get_day_index()
 	if _id == Play.RIVER:
@@ -173,7 +176,7 @@ func _begin() -> void:
 		if not reply is Dictionary or not reply.get("ok", false):
 			_result(_read_reply(reply))
 			return
-		_samples = Play.gauge(GameState.world_seed, _day)
+		_samples.assign(reply.marks)
 		_mark = 0.0
 	else:
 		_order = Play.parcel_order(GameState.world_seed, _day, _turn)
@@ -229,8 +232,8 @@ func _read(mark: int) -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_pending = false
-	if _running and day == GameClock.get_day_index():
-		_result(_read_reply(reply))
+	if _running:
+		_result(_read_reply(reply) if day == GameClock.get_day_index() else Play.word("fresh"))
 
 
 func _read_reply(reply: Variant) -> String:
@@ -317,19 +320,21 @@ func _draw_piece() -> void:
 		var box := Rect2(origin + Vector2(cell) * unit, Vector2.ONE * (unit - 3))
 		_draw_area.draw_rect(box, PIECE_COLORS[index])
 		_draw_area.draw_rect(box, CELL_EDGE, false, 2)
+	_draw_area.draw_rect(Rect2(origin, Vector2.ONE * (unit - 3)), CELL_EDGE, false, 3)
 	_draw_area.draw_string(ThemeDB.fallback_font, Vector2(121, 37), str(index + 1),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT, CELL_EDGE)
 
 
 func _draw_gauge() -> void:
-	var inset := 18.0
-	var span := _draw_area.size.x - inset * 2.0
-	var box := Rect2(Vector2(inset, 34), Vector2(span, 95))
+	var left := _draw_area.size.x * 0.5 - 126.0
+	var box := Rect2(left, 14, 230, 168)
+	var steps := float(_row.marks)
+	var wet := box.size.y * _mark / steps
 	_draw_area.draw_rect(box, CELL_FILL)
-	_draw_area.draw_rect(Rect2(box.position, Vector2(span * _mark / float(_row.marks), box.size.y)), WATER)
+	_draw_area.draw_rect(Rect2(box.position.x, box.end.y - wet, box.size.x, wet), WATER)
 	_draw_area.draw_rect(box, CELL_EDGE, false, 3)
 	for mark: int in int(_row.marks):
-		var x := inset + span * (mark + 1) / float(_row.marks)
-		_draw_area.draw_line(Vector2(x, 34), Vector2(x, 130), CELL_EDGE, 2, true)
-		_draw_area.draw_string(ThemeDB.fallback_font, Vector2(x - 25, 165), str(mark + 1),
+		var y := box.end.y - box.size.y * (mark + 1) / steps
+		_draw_area.draw_line(Vector2(box.position.x, y), Vector2(box.end.x, y), CELL_EDGE, 2, true)
+		_draw_area.draw_string(ThemeDB.fallback_font, Vector2(box.end.x + 16, y + 9), str(mark + 1),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT, CELL_EDGE)

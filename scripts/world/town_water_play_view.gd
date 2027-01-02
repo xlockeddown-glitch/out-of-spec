@@ -38,12 +38,19 @@ func _ready() -> void:
 	_skink = RoundKit.node(_props[Play.SKINK], "Skink", "pastime_skink", _draw_skink)
 	for mesh: MeshInstance3D in _props.values():
 		mesh.hide()
-	for changed: Signal in [GameState.world_seed_changed, GameState.farm_loaded, GameState.terrain_changed,
+	for changed: Signal in [GameState.world_seed_changed, GameState.terrain_changed,
 			GameState.stone_changed, GameState.structures_changed, GameState.second_changed,
 			GameState.crops_changed, GameState.pockets_changed, GameState.nails_changed,
 			GameState.well_changed, GameState.boulders_changed, GameState.carts_changed]:
 		changed.connect(_changed)
 	GameState.soil_tilled.connect(_changed.unbind(1))
+	GameState.farm_loaded.connect(_loaded)
+
+
+func _loaded() -> void:
+	_watching = false
+	_landed = 0
+	_changed()
 
 
 func _changed() -> void:
