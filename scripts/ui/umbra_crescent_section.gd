@@ -1,23 +1,18 @@
-extends Control
+extends "res://scripts/ui/lake_job_section.gd"
+## Imogen's two sheets of card, the scales and the painted sheet. The crescent and the square are at one scale.
 
-const Q := UmbraCrescentQuest
+const Q := preload("res://scripts/quest/umbra_crescent_quest.gd")
 const RADIUS := 47.0
 const TOUCH_PX := 19.0
+const MID := Vector2(-46, 0)
+static var BLUE: Color = (PaperTheme.BLUE * PaperTheme.BLUE * PaperTheme.BLUE).darkened(0.18)
 
-var page: SideCardUI
 var _tracing := false
 var _next := 0
 
 
 func _center() -> Vector2:
-	return size * 0.5 - Vector2(23, 0)
-
-
-func _ready() -> void:
-	custom_minimum_size = Vector2(164, 150)
-	size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	mouse_filter = Control.MOUSE_FILTER_PASS
-	GameState.side_changed.connect(queue_redraw)
+	return size * 0.5 + MID
 
 
 ## The two arcs meet at the exact same points.
@@ -30,6 +25,39 @@ static func outline(radius: float, steps: int = 24) -> PackedVector2Array:
 	for point: int in range(1, steps):
 		path.append(Vector2(offset, 0) + radius * Vector2.from_angle(lerpf(PI - angle, PI + angle, float(point) / steps)))
 	return path
+
+
+static func area_of(path: PackedVector2Array) -> float:
+	var sum: float = 0.0
+	for i: int in path.size():
+		sum += path[i].cross(path[(i + 1) % path.size()])
+	return absf(sum) * 0.5
+
+
+## A square that fits the crescent as often as the right weights say.
+static func square_side(radius: float) -> float:
+	return sqrt(area_of(outline(radius)) * Q.square_area() / Q.estimate(false))
+
+
+## The top of the crescent, as much as `part` of its area.
+static func painted(radius: float, part: float) -> PackedVector2Array:
+	var whole := outline(radius)
+	var low: float = -radius
+	var high: float = radius
+	var done := PackedVector2Array()
+	for i: int in 14:
+		var level: float = (low + high) * 0.5
+		var cut: Array = Geometry2D.intersect_polygons(whole, PackedVector2Array([Vector2(-radius * 2, -radius * 2), Vector2(radius * 2, -radius * 2),
+			Vector2(radius * 2, level), Vector2(-radius * 2, level)]))
+		var sum: float = 0.0
+		for piece: PackedVector2Array in cut:
+			sum += area_of(piece)
+		if sum > part * area_of(whole):
+			high = level
+		else:
+			low = level
+			done = cut[0] if cut.size() == 1 else done
+	return done
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -65,31 +93,98 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	var row: Dictionary = GameState.side_state[Q.ID]
-	var path := outline(RADIUS)
-	draw_set_transform(_center())
-	if row.stage == "weigh":
-		for center: Vector2 in [Vector2(-8, 55), Vector2(68, 55)]:
-			draw_line(center - Vector2(21, 0), center + Vector2(21, 0), PaperTheme.INK, 4.0, true)
-			draw_rect(Rect2(center + Vector2(-10, 2), Vector2(20, 9)), PaperTheme.TEAL_INK)
-	elif row.stage != "done":
-		draw_rect(Rect2(-50, -52, 85, 104), PaperTheme.CREAM)
-	if row.stage != "done":
-		var square := Rect2(47, 9, 34, 34)
-		draw_rect(square, PaperTheme.HONEY if row.found & Q.THICK else PaperTheme.CREAM)
-		draw_rect(square, PaperTheme.INK if row.found & Q.SQUARE else PaperTheme.MUTED, false, 2.0)
-		if row.found & Q.THICK:
-			draw_line(square.end + Vector2(-34, 3), square.end + Vector2(0, 3), PaperTheme.RUST_INK, 3.0, true)
-	draw_colored_polygon(path, PaperTheme.BLUE.darkened(0.29) if row.stage == "done" else PaperTheme.BLUE)
-	if row.stage == "weigh" and row.found & Q.HINT and row.value < Q.estimate(false):
-		var paint := PackedVector2Array()
-		var fraction: float = row.value / Q.estimate(false)
-		for point: Vector2 in path:
-			paint.append(Vector2(point.x, lerpf(-RADIUS, point.y, fraction)))
-		draw_colored_polygon(paint, PaperTheme.BLUE.darkened(0.29))
-	path.append(path[0])
-	draw_polyline(path, PaperTheme.INK if row.found & Q.TRACED else PaperTheme.MUTED, 2.0, true)
-	if row.stage == "cut" and not row.found & Q.CRESCENT:
-		var points := outline(RADIUS, 12)
+	draw_set_transform(size * 0.5)
+	match str(row.stage):
+		"weigh": _scales(row)
+		"done": _hung_sheet(1.0)
+		_: _cards(row)
+
+
+func _moved(path: PackedVector2Array, by: Vector2) -> PackedVector2Array:
+	return Transform2D(0.0, by) * path
+
+
+func _cards(row: Dictionary) -> void:
+	var found: int = row.found
+	_slab(Rect2(-112, -74, 120, 152), SHADE, 10, 0)
+	_slab(Rect2(-114, -78, 120, 152), PAPER, 10)
+	var path := _moved(outline(RADIUS), MID)
+	if found & Q.CRESCENT:
+		_shape(path, UmbraLedgeArt.BARK.lightened(0.45), 0.0)
+		_shape(_moved(path, Vector2(7, -7)), Color.WHITE)
+	else:
+		draw_colored_polygon(path, Color(BLUE, 0.28))
+		path.append(path[0])
+		if found & Q.TRACED:
+			draw_polyline(path, PaperTheme.INK, 2.5, true)
+		else:
+			for i: int in range(0, path.size() - 1, 2):
+				draw_line(path[i], path[i + 1], PaperTheme.MUTED, 2.5, true)
+	# The thin card above, the thick one below with its edge showing.
+	for thick: bool in [false, true]:
+		var at := Vector2(20, -78 if not thick else 4)
+		if thick:
+			_slab(Rect2(at + Vector2(0, 9), Vector2(94, 66)), CARD.darkened(0.28), 10)
+		else:
+			_slab(Rect2(at + Vector2(2, 4), Vector2(94, 66)), SHADE, 10, 0)
+		_slab(Rect2(at, Vector2(94, 66)), CARD if thick else PAPER, 10)
+		var side: float = square_side(RADIUS)
+		var square := Rect2(at + Vector2(47 - side * 0.5, 9), Vector2.ONE * side)
+		if found & Q.SQUARE and bool(found & Q.THICK) == thick:
+			_slab(square, UmbraLedgeArt.BARK.lightened(0.45), 1, 0)
+			_slab(Rect2(square.position + Vector2(9, -7), square.size), CARD.lightened(0.15) if thick else Color.WHITE, 2)
+		elif not found & Q.SQUARE:
+			var corners: Array[Vector2] = [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
+			for i: int in 4:
+				draw_dashed_line(square.position + corners[i] * side, square.position + corners[(i + 1) % 4] * side, PaperTheme.MUTED, 2.0, 4.0)
+		_text(at + Vector2(47, 51), Q.line("thick" if thick else "thin"))
+	if row.stage == "cut" and not found & Q.CRESCENT:
+		var points := _moved(outline(RADIUS, 12), MID)
 		if _next > 1:
-			draw_polyline(points.slice(0, _next), PaperTheme.RUST_INK, 3.0, true)
+			draw_polyline(points.slice(0, _next), PaperTheme.RUST_INK, 4.0, true)
+		draw_circle(points[_next % points.size()], 7.0, Color.WHITE, true, -1, true)
 		draw_circle(points[_next % points.size()], 5.0, PaperTheme.RUST_INK, true, -1, true)
+
+
+func _scales(row: Dictionary) -> void:
+	var thick: bool = bool(row.found & Q.THICK)
+	if row.found & Q.HINT:
+		_hung_sheet(minf(row.value / Q.estimate(false), 1.0))
+		return
+	const LITTLE := 38.0
+	for right: bool in [false, true]:
+		var at := Vector2(58 if right else -58, 46)
+		_oval(at + Vector2(0, 30), Vector2(50, 8), SHADE, 0.0)
+		_slab(Rect2(at + Vector2(-42, -8), Vector2(84, 38)), PaperTheme.MINT.darkened(0.12) if right else PaperTheme.PEACH, 13)
+		_slab(Rect2(at + Vector2(-30, 1), Vector2(60, 22)), PAPER, 7)
+		_text(at + Vector2(0, 12), SP811.number(Q.square_mass(thick) if right else float(Q.tune(Q.ID, "crescent_g")), 1) + " g")
+		_oval(at + Vector2(0, -12), Vector2(50, 9), BRASS)
+		if right:
+			var side: float = square_side(LITTLE)
+			if thick:
+				_slab(Rect2(at + Vector2(-side * 0.5, -16 - side), Vector2(side, side + 5)), CARD.darkened(0.28), 3)
+			_slab(Rect2(at + Vector2(-side * 0.5, -16 - side), Vector2(side, side)), CARD if thick else Color.WHITE, 2)
+		else:
+			_shape(_moved(outline(LITTLE), at + Vector2(4, -53)), Color.WHITE)
+
+
+## The tent sheet on its line, with as much of the crescent as the paint reached.
+func _hung_sheet(part: float) -> void:
+	_bend(Vector2(-116, -72), Vector2(0, -56), Vector2(116, -72), CARD.darkened(0.3), 4.0)
+	var cloth := PackedVector2Array()
+	for i: int in 17:
+		cloth.append(Vector2(-88 + i * 11, -66 + 4 * sin(PI * i / 16.0)))
+	for i: int in 17:
+		cloth.append(Vector2(90 - i * 11.25, 72 + 4 * sin(i * 1.1)))
+	_shape(cloth, UmbraLedgeArt.CREAM)
+	var at := Vector2(-14, 4)
+	var path := _moved(outline(52), at)
+	_shape(path, PAPER, 0.0)
+	var paint := painted(52, part) if part < 1.0 else outline(52)
+	if paint.size() > 2:
+		_shape(_moved(paint, at), BLUE, 0.0)
+	path.append(path[0])
+	draw_polyline(path, PaperTheme.INK, 2.5, true)
+	for x: float in [-66.0, 66.0]:
+		draw_line(Vector2(x, -74), Vector2(x, -54), PaperTheme.INK, 9.0, true)
+		draw_line(Vector2(x, -73), Vector2(x, -55), CARD, 6.0, true)
