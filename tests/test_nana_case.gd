@@ -237,6 +237,8 @@ func test_her_places_are_on_open_ground_a_player_can_get_to() -> String:
 						var by: Vector2i = cell + Vector2i(x, z)
 						if (context["lane"] as Dictionary).has(by) or Terrain.is_near_water(by) or farm.dig_problem(by) != "":
 							return "Seed %d: place %d is on a road, in water or on kept ground." % [world_seed, index]
+						if TownFronts.plot_at(by) >= 0:
+							return "Seed %d: place %d is on a shop front's plot." % [world_seed, index]
 				if not LayoutSweep._has_approach(reachable, at):
 					return "Seed %d: nobody can get to place %d at %s." % [world_seed, index, at]
 		return "" if seen.size() > SEEDS / 2 else "She should not park in the same place on every farm."

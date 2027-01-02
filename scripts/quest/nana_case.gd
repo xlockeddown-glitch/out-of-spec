@@ -292,7 +292,7 @@ static func _place_ok(at: Vector2, from: Vector2, others: Array[Vector2], longes
 ## Bare ground with bare ground all round it, off the roads, out of the water and off
 ## everything that is kept.
 static func _fits(farm: Node, cell: Vector2i, clutter: Dictionary[Vector2i, bool]) -> bool:
-	if not PingCase._pod_fits(farm, cell, clutter):
+	if not PingCase._deal_fits(farm, cell, clutter):
 		return false
 	for x: int in [-1, 0, 1]:
 		for z: int in [-1, 0, 1]:
