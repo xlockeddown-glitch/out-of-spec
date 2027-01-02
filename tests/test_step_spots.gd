@@ -28,12 +28,8 @@ const NO_ARROW: Dictionary[String, String] = {
 	"the_honest_dipstick/known": "the tank in Old Number Nought", "eight_months_late/aged": "B Shift",
 	"eight_months_late/gathered": "B Shift",
 }
-## Done where the player already stands: the step before names the spot. Don't add to it, name the spot.
-const SAME_SPOT: Array[String] = ["the_goat_ate_the_small_print/home", "the_meter_that_cant_shout/test",
-	"the_meter_that_cant_shout/alarm", "the_soup_is_never_hot/taped", "the_soup_is_never_hot/why",
-	"wendells_ruler/sum", "wendells_ruler/height", "twenty_bricks/predicted", "twenty_bricks/laid",
-	"twenty_bricks/worst", "twenty_bricks/likely", "dados_picture_wall/trying", "dados_picture_wall/more",
-	"dados_picture_wall/why", "dados_picture_wall/choice"]
+## A step done where the player already stands still names that spot. Don't add to this list.
+const SAME_SPOT: Array[String] = []
 
 
 static func _names_spot(text: String, words: Array) -> bool:
