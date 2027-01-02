@@ -65,6 +65,7 @@ const DATA_FILES: Dictionary = {
 	&"skills": "res://data/skills.json",
 	&"skill_paths": "res://data/skill_paths.json",
 	&"star_pictures": "res://data/star_pictures.json",
+	&"level_sparks": "res://data/level_sparks.json",
 	&"shopping_lists": "res://data/shopping_lists.json",
 	&"robots": "res://data/robots.json",
 	&"jig_lines": "res://data/jig_lines.json",
@@ -192,6 +193,7 @@ const RECORD_SECTIONS: Dictionary = {
 	},
 	&"economy": { "kestrel_spiders": ["lab_gate", "price_credits", "price_ore"] },
 	&"props": {},
+	&"level_sparks": { "sparks": ["big", "small", "count", "move", "flight", "colors"] },
 	&"star_pictures": { "pictures": ["slot", "title", "line", "stars", "ink"] },
 	&"shopping_lists": { "lists": ["title", "text"] },
 	&"skills": {

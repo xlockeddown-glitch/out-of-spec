@@ -12,6 +12,9 @@ const SOUNDS: Dictionary[StringName, Array] = {
 	&"sell": [preload("res://assets/sounds/everyday_sell.wav"), -10.0, 0.3, false],
 	&"open": [preload("res://assets/sounds/everyday_panel_open.wav"), -18.0, 0.08, false],
 	&"close": [preload("res://assets/sounds/everyday_panel_close.wav"), -17.0, 0.08, false],
+	&"level": [preload("res://assets/sounds/level_up.wav"), -14.0, 1.4, false],
+	&"level_grand": [preload("res://assets/sounds/level_grand.wav"), -13.0, 2.0, false],
+	&"level_soft": [preload("res://assets/sounds/level_soft.wav"), -18.0, 1.4, false],
 }
 ## A screen gone this many frames has closed. Sooner, and another has taken its place, or it
 ## only stepped out of the way (a picture being taken).
