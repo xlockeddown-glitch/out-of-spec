@@ -132,8 +132,8 @@ func test_full_step_on_tasks_and_short_step_on_watch() -> String:
 				var hud: FieldPhoneHUD = PanelTests.HUD.instantiate()
 				bench.get_tree().root.add_child(hud)
 				hud.set_page(FieldPhoneHUD.Page.TASKS, false)
-				await panels._frames(5)
-				var result: String = _tasks_fit(hud)
+				var laid: String = await _until_task_letters(hud)
+				var result: String = laid if laid != "" else _tasks_fit(hud)
 				GameSettings.toggle_phone()
 				await panels._frames()
 				var brief: String = RecoveryChain.next_step(GameState).short
@@ -192,6 +192,18 @@ func _watch_fits_and_yields(hud: FieldPhoneHUD, size: float) -> String:
 	GameState.quest_state.erase("masa_public_lease")
 	GameState.quests_changed.emit()
 	return why
+
+
+## get_character_bounds has no area until the label has been laid out. Five frames
+## can finish before that. The fit checks below stay as they are.
+func _until_task_letters(hud: FieldPhoneHUD) -> String:
+	var label: Label = hud._recal_step
+	var deadline: SceneTreeTimer = hud.get_tree().create_timer(2.0)
+	while deadline.time_left > 0.0:
+		await hud.get_tree().process_frame
+		if label.text.length() > 0 and label.get_line_count() >= 1 and label.get_character_bounds(0).has_area():
+			return ""
+	return "The task line did not lay out in time."
 
 
 func _tasks_fit(hud: FieldPhoneHUD) -> String:
