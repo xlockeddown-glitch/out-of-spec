@@ -106,7 +106,7 @@ func _draw_scale() -> void:
 	_scale.draw_rect(Rect2(lamp - Vector2(19, 10), Vector2(38, 9)), ScopeTheme.TERRA)
 	if _stage == Stage.SETTLE or _stage == Stage.RESULT:
 		var value: int = _point_scores.back()
-		_scale.draw_string(get_theme_default_font(), mid + Vector2(-150, 8), "%d of 100" % value, HORIZONTAL_ALIGNMENT_CENTER, 300, 28, ScopeTheme.INK)
+		_scale.draw_string(_scale.get_theme_default_font(), mid + Vector2(-150, 8), "%d of 100" % value, HORIZONTAL_ALIGNMENT_CENTER, 300, 28, ScopeTheme.INK)
 		return
 	if _point == 0:
 		# The noise: tall bars far from the silence, a flat line at it.
@@ -114,7 +114,7 @@ func _draw_scale() -> void:
 		for i: int in range(-18, 19):
 			var size_y: float = 2 + loud * (3 + absi(i * 7) % 6)
 			_scale.draw_rect(Rect2(mid.x + i * 14 - 3, mid.y - size_y, 6, size_y * 2), ink)
-		_scale.draw_string(get_theme_default_font(), Vector2(mid.x - 60, 24), "SILENT" if absf(offset) <= half else "FADING" if offset < 0 else "RISING", HORIZONTAL_ALIGNMENT_CENTER, 120, 22, ink)
+		_scale.draw_string(_scale.get_theme_default_font(), Vector2(mid.x - 60, 24), "SILENT" if absf(offset) <= half else "FADING" if offset < 0 else "RISING", HORIZONTAL_ALIGNMENT_CENTER, 120, 22, ink)
 	elif _point == 1:
 		var width: float = mid.x * 0.85 / BEAT_MAX
 		var x: float = mid.x + signf(offset) * maxf(0, absf(offset) - half * 0.4) * width
@@ -124,7 +124,7 @@ func _draw_scale() -> void:
 			_scale.draw_line(Vector2(tick, 92), Vector2(tick, 106 if i % 5 else 118), ScopeTheme.INK_MUTED, 2)
 		_scale.draw_line(Vector2(x, 34), Vector2(x, 112), ScopeTheme.INK, 4)
 		_scale.draw_circle(Vector2(x, 38), 9, ink)
-		_scale.draw_string(get_theme_default_font(), Vector2(mid.x + 70, 64), "STILL" if absf(offset) <= half else "EARLY" if offset < 0 else "LATE", 0, -1, 22, ink)
+		_scale.draw_string(_scale.get_theme_default_font(), Vector2(mid.x + 70, 64), "STILL" if absf(offset) <= half else "EARLY" if offset < 0 else "LATE", 0, -1, 22, ink)
 	else:
 		var y: float = 84 + offset * 33
 		_scale.draw_rect(Rect2(mid.x - 125, 84 - half * 33, 250, half * 66), ScopeTheme.TEAL)

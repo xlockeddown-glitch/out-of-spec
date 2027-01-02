@@ -151,7 +151,7 @@ func _draw_scale() -> void:
 	_check_mark(goal_x, top - 18, per_unit)
 	var fill: float = clampf(_pressure, 0.0, 1.0) * per_unit
 	_scale.draw_rect(Rect2(left, top + bar_h * 0.35, fill, bar_h * 0.3), Color(ScopeTheme.INK, 0.85))
-	_scale.draw_string(get_theme_default_font(), Vector2(goal_x - 40.0, h - 2.0), "%d %%" % roundi(target() * 100.0),
+	_scale.draw_string(_scale.get_theme_default_font(), Vector2(goal_x - 40.0, h - 2.0), "%d %%" % roundi(target() * 100.0),
 		HORIZONTAL_ALIGNMENT_CENTER, 80.0, 20, ScopeTheme.TEAL)
 	var needle_x: float = left + clampf(_pressure, 0.0, 1.0) * per_unit
 	_scale.draw_line(Vector2(needle_x, top - 16.0), Vector2(needle_x, top + bar_h + 4.0), ScopeTheme.INK, 4.0)

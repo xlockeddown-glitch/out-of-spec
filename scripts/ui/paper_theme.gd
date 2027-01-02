@@ -170,8 +170,8 @@ static func tint(button: Button, face: Color, left: float = 22.0, right: float =
 
 
 ## The same, with a dark edge around the one of several that is picked.
-static func mark(button: Button, face: Color, on: bool) -> void:
-	tint(button, face)
+static func mark(button: Button, face: Color, on: bool, left: float = 22.0, right: float = 22.0) -> void:
+	tint(button, face, left, right)
 	if on:
 		for state: StringName in STATES:
 			var edge := button.get_theme_stylebox(state) as StyleBoxFlat

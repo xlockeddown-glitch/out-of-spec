@@ -427,8 +427,8 @@ func test_a_reopened_row_says_in_one_short_line_what_matters() -> String:
 				return "%s should show on the main bench: %s / %s %s" % [row[0], bench._summary.text, bench._warning.text, _short(bench)]
 			if bench._summary.text == bench._result_label.text or bench._result_label.is_visible_in_tree():
 				return "The line must not repeat the full record text."
-			if where == bench._warning and bench._warning.get_theme_color(&"font_color") != ScopeTheme.AMBER:
-				return "Warnings are amber."
+			if where == bench._warning and bench._warning.get_theme_color(&"font_color") != PaperTheme.WARN:
+				return "Warnings take the warning ink."
 		GameState.last_cal_records[HYGRO] = clean
 		GameState.set_tag_out(HYGRO, true)
 		GameState.get_sensor(HYGRO).cal_due_day = GameClock.get_day_index() - 1

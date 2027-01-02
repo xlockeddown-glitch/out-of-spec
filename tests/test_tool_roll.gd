@@ -140,17 +140,33 @@ func test_the_set_slot_uses_its_icon() -> String:
 	var roll: ToolRollUI = _roll()
 	roll._select(ToolRollUI.TAB_BLOCKS)
 	var first: Node = roll._grid.get_child(0)
-	var with_icon: bool = first.find_child("Icon", true, false) != null and first.find_child("IconChip", true, false) == null
+	var with_icon: bool = first.find_child("Icon", true, false) != null and first.find_child("Sticker", true, false) == null
 	var other: Node = roll._grid.get_child(1)
-	var with_chip: bool = other.find_child("IconChip", true, false) != null and other.find_child("Icon", true, false) == null
-	var initials: String = ToolRollUI.initials("Blocks dug up")
+	var with_sticker: bool = other.find_child("Sticker", true, false) is PaperSticker and other.find_child("Icon", true, false) == null
 	_free(roll)
 	_restore(snap)
 	if not with_icon:
 		return "The gauge set has an icon, so it must show it."
-	if not with_chip:
-		return "An item with no icon must show a placeholder chip."
-	return "" if initials == "BD" else "The chip must carry the initials, not '%s'." % initials
+	return "" if with_sticker else "An item with no icon must show its own sticker."
+
+
+## Every tool has its own picture: no two look the same, and none falls back to the plain dial or case.
+func test_every_tool_has_its_own_sticker() -> String:
+	var seen: Dictionary = {}
+	var ids: Array[String] = ["soil_probe", "wide_treads", "fishing_pole"]
+	for id: String in GameState.all_standard_ids():
+		ids.append("standard:" + id)
+	for id: String in ids:
+		var plain: String = id.trim_prefix("standard:")
+		if (id == "soil_probe" or id.begins_with("standard:")) and not PaperSticker.INSTRUMENTS.has(plain):
+			return "%s has no drawing of its own." % id
+		var drawing: PaperSticker = ToolRollUI.sticker(id)
+		var look: String = "%s %s" % [drawing._kind, drawing._colour]
+		drawing.free()
+		if seen.has(look):
+			return "%s and %s have the same picture (%s)." % [id, seen[look], look]
+		seen[look] = id
+	return ""
 
 
 func test_supplies_match_the_state_and_zero_is_left_out() -> String:
@@ -231,16 +247,16 @@ func test_tools_list_the_standards_held() -> String:
 	GameState.has_wide_treads = false
 	var base: Array[Dictionary] = ToolRollUI.slots(ToolRollUI.TAB_TOOLS)
 	var standards: int = GameState.standard_ids().size()
-	var wrench_count: int = 0
+	var tool_count: int = 0
 	for item: Dictionary in base:
-		if item["icon"] == "wrench":
-			wrench_count += 1
+		if str(item["id"]).begins_with("standard:"):
+			tool_count += 1
 	GameState.has_wide_treads = true
 	var treads: Dictionary = _slot(ToolRollUI.TAB_TOOLS, "wide_treads")
 	_restore(snap)
-	if wrench_count != standards:
-		return "Each standard held is a slot: %d, not %d." % [standards, wrench_count]
-	return "" if not treads.is_empty() and treads["icon"] == "" else "Wide treads must show, with a chip."
+	if tool_count != standards:
+		return "Each standard held is a slot: %d, not %d." % [standards, tool_count]
+	return "" if not treads.is_empty() and treads["icon"] == "" else "Wide treads must show, with a sticker."
 
 
 func test_i_opens_and_closes_and_esc_closes() -> String:
@@ -401,7 +417,7 @@ func test_the_focus_ring_leaves_the_item_clear() -> String:
 			problem = "The focused tile needs a hollow ring without a shadow at %s." % scale
 		elif box == shared or shared.shadow_size != shadow or shared.draw_center != center:
 			problem = "The ring changed the shared button focus style."
-		elif box.border_color != ScopeTheme.TEAL or box.get_border_width_min() != ScopeTheme.FOCUS_BORDER:
+		elif box.border_color != NotebookPaper.CLOTH_DARK or box.get_border_width_min() != PaperTheme.RING:
 			problem = "The focus border lost its color or width at %s." % scale
 		roll.close()
 		_free(roll)
