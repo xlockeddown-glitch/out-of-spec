@@ -39,7 +39,7 @@ var _growth: Tween
 var _growth_to: float = 0.0
 var _level: int
 var _font := FontVariation.new()
-var _small: bool = false
+var _own_row: bool = false
 var _case := ScopeTheme.box(ScopeTheme.ENAMEL, ScopeTheme.TERRA_DARK, 3, 17, 0)
 var _glass := ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.GLASS_LINE, 2, 11, 0)
 
@@ -95,8 +95,11 @@ func _ready() -> void:
 
 ## On a small window the watch is made larger, out from its corner, until its smallest words can be read.
 func _fit_window() -> void:
-	_small = PhoneZoom.is_small()
-	var larger: float = maxf(1.0, PhoneZoom.WORDS / (PhoneZoom.pixels() * SMALLEST)) if _small else 1.0
+	var pixels: float = PhoneZoom.pixels()
+	# At 1280x720 the letters are already small before the PHONE row squeezes them.
+	var letters: int = suggestion.get_meta("letters")
+	_own_row = letters * pixels < PhoneZoom.WORDS
+	var larger: float = maxf(1.0, PhoneZoom.WORDS / (pixels * SMALLEST)) if PhoneZoom.is_small() else 1.0
 	scale = Vector2.ONE * larger
 	for label: Label in face.get_children():
 		# Small letters made larger are blurred, so they are drawn large and made smaller.
@@ -217,19 +220,18 @@ func tell(time: String, money: String, storm: bool, goal: String, alert: String,
 	queue_redraw()
 
 
-## Borrow the spare end of the PHONE row. The watch never grows for a suggestion, but on a small
-## window the words would be too small there, so they have a row of their own.
+## Share the PHONE row on a large window and use the full width below it on smaller windows.
 func suggest(words: String) -> void:
-	var room: float = 226 if _small else 96 if unread else 146
+	var room: float = 226 if _own_row else 96 if unread else 146
 	if suggestion.text == words and suggestion.get_meta("fit")[1] == room:
 		return
 	suggestion.text = words
 	suggestion.visible = words != ""
-	key.get_meta("fit")[1] = 76 if suggestion.visible and not _small else 170
+	key.get_meta("fit")[1] = 76 if suggestion.visible and not _own_row else 170
 	suggestion.get_meta("fit")[1] = room
 	_squeeze(key, 0.5)
 	_squeeze(suggestion)
-	if _small: _flow()
+	if _own_row: _flow()
 
 
 func _next_hint() -> void:
@@ -276,8 +278,8 @@ func _flow() -> void:
 		y += ROW + 5
 	key.position.y = y
 	badge.position.y = y
-	if _small and suggestion.visible: y += ROW
-	suggestion.position = Vector2(15 if _small else 95, y)
+	if _own_row and suggestion.visible: y += ROW
+	suggestion.position = Vector2(15 if _own_row else 95, y)
 	sender.position.y = y + 23
 	body.position.y = y + 43
 	_resize()

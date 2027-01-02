@@ -188,6 +188,46 @@ func test_the_level_card_leaves_the_dome_readings_in_view() -> String:
 		return "")
 
 
+func test_the_next_line_is_whole_in_a_window_of_1280_by_720() -> String:
+	var help = Readable.new()
+	return await help._on_a_phone(func(_zoom: PhoneZoom) -> String:
+		help._resize(Vector2i(1920, 1080))
+		var watch: Control = load("res://scripts/ui/phone_strip.gd").new()
+		_root().add_child(watch)
+		var line: Label = watch.suggestion
+		watch.tell("DAY 2  09:30", "240 CR", false, "", "", "", "P")
+		var bare: float = watch.size.y
+		watch.suggest("NEXT: First Calibration")
+		await _frames(3)
+		var said: String = ""
+		if watch.size.y != bare or line.position != Vector2(95, watch.key.position.y):
+			said = "At 1920x1080 the line stays at the end of the PHONE row."
+		for dim: Vector2i in [Vector2i(1280, 720), PHONE]:
+			help._resize(dim)
+			for news: bool in [false, true]:
+				if said != "":
+					break
+				if news:
+					watch.notify_line("Lin", "Hello there.")
+				await _frames(20)
+				var face: Rect2 = _px(watch.face)
+				var drawn: int = line.get_theme_font_size(&"font_size")
+				var wide: float = line.get_theme_font(&"font").get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, drawn).x
+				if not Rect2(Vector2.ZERO, Vector2(dim)).grow(0.5).encloses(face) or minf(face.size.x, face.size.y) < KEY_PX - 0.5:
+					said = "The watch must fit on screen and be large enough to tap: %s." % face
+				elif not line.is_visible_in_tree() or line.size.x < wide + 4.0:
+					said = "The line is cut: %s of %s." % [line.size.x, wide]
+				elif drawn * line.scale.x < watch.SMALLEST:
+					said = "The line's letters are %s units." % (drawn * line.scale.x)
+				elif not face.encloses(_px(line)) or _px(line).intersects(_px(watch.key)) or news and _px(line).intersects(_px(watch.sender)):
+					said = "The line needs a place of its own on the watch."
+				if said != "":
+					said = "%s, news %s: %s" % [dim, news, said]
+			watch.clear()
+		watch.free()
+		return said)
+
+
 func test_the_ground_page_is_whole_on_a_phone() -> String:
 	var help = Readable.new()
 	var dome = Dome.new()
