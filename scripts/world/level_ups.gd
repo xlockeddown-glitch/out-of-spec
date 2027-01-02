@@ -148,7 +148,7 @@ func _fire(news: Dictionary, short: bool) -> void:
 	var finder: Node = _finder()
 	if finder == null:
 		return
-	var heard: bool = false
+	var heard: LevelSpark = null
 	for player_id: String in CoopSession.players if news["player"] == "" and not CoopSession.players.is_empty() else [news["player"] if news["player"] != "" else GameState.local_player_id]:
 		var figure: Node3D = _shown_here(finder, player_id)
 		if figure == null:
@@ -157,9 +157,10 @@ func _fire(news: Dictionary, short: bool) -> void:
 		_sparks[player_id] = spark
 		finder.add_child(spark)
 		spark_shown.emit(player_id, news["skill"], tier)
-		heard = true
-	if heard:
-		EverydaySounds.ask(&"level_grand" if tier > LevelSpark.PLAIN else &"level")
+		heard = spark
+	if heard != null:
+		# The pop comes as the firework opens; one that is taken away first makes no sound.
+		heard.create_tween().tween_callback(EverydaySounds.ask.bind(&"level_grand" if tier > LevelSpark.PLAIN else &"level")).set_delay(LevelSpark.seconds("rise_s") if not heard.calm else 0.0)
 
 
 ## Who knows where the players stand in the scene that is open, or null.

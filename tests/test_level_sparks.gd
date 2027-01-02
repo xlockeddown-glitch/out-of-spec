@@ -221,6 +221,21 @@ func test_a_level_shows_once_and_is_cleared_away() -> String:
 		return "" if _cards.size() == 1 and _shown.size() == 1 else "Showed again: %s %s" % [_cards, _shown])
 
 
+func test_the_pop_is_heard_as_it_opens() -> String:
+	return await _in_place(func(_place: Place) -> String:
+		var heard: Array[StringName] = []
+		var hear := func(sound: StringName) -> void: heard.append(sound)
+		EverydaySounds._hush_s = 0.0
+		EverydaySounds.played.connect(hear)
+		_level(_me(), "fishing", 12)
+		LevelUps._process(STEP_S)
+		await _tree().process_frame
+		var early: bool = &"level" in heard
+		await _tree().create_timer(LevelSpark.seconds("rise_s") + 0.4).timeout
+		EverydaySounds.played.disconnect(hear)
+		return "" if not early and heard.count(&"level") == 1 else "Heard %s, before it opened: %s" % [heard, early])
+
+
 func test_a_jump_is_one_and_two_skills_take_turns() -> String:
 	return await _in_place(func(_place: Place) -> String:
 		_level(_me(), "fishing", 9)
