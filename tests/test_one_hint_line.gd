@@ -40,7 +40,8 @@ func _on_farm(at: Vector2, body: Callable) -> String:
 	_stand(at)
 	var farm: Node = FarmScene.instantiate()
 	_tree().root.add_child(farm)
-	await _settle()
+	if out == "":
+		out = await _settle(farm)
 	if out == "":
 		out = await body.call(farm)
 	farm.get_parent().remove_child(farm)
@@ -71,11 +72,22 @@ func _stand(at: Vector2) -> void:
 	CoopWalkers.out[HOST] = [at.x, Terrain.height(at, GameState.dug), at.y, 0.0, 0.0]
 
 
-func _settle() -> void:
-	for i: int in 2:
-		await _tree().physics_frame
-	for i: int in 3:
-		await _tree().process_frame
+## The walker copies CoopWalkers.out on a later physics tick (farm_walkers.gd).
+## Two frames can finish before that body exists.
+func _settle(farm: Node) -> String:
+	var walkers: FarmWalkers = farm.get(&"_walkers")
+	var tree := _tree()
+	var deadline: SceneTreeTimer = tree.create_timer(2.0)
+	while deadline.time_left > 0.0:
+		await tree.physics_frame
+		var want: Array = CoopWalkers.out.get(HOST, [])
+		if want.size() >= 3:
+			var at := Vector2(float(want[0]), float(want[2]))
+			var now: Vector2 = walkers.own_at()
+			if now.is_finite() and now.distance_to(at) <= FarmWalkers.MOVED_M:
+				await tree.process_frame
+				return ""
+	return "The walker did not take their place in time."
 
 
 func _hint(farm: Node) -> String:
@@ -93,11 +105,15 @@ func test_how_far_the_rover_is_shows_only_from_far_off() -> String:
 		var from: float = DataManager.get_number(QuestGuide.TABLE, "rover_far_m", 0.0)
 		var walkers: FarmWalkers = farm.get(&"_walkers")
 		_stand(_from_rover(farm, from - 5.0))
-		await _settle()
+		var placed: String = await _settle(farm)
+		if placed != "":
+			return placed
 		if walkers.hint() != "":
 			return "At %.0f m the walkers' caption reads '%s'." % [from - 5.0, walkers.hint()]
 		_stand(_from_rover(farm, from + 5.0))
-		await _settle()
+		placed = await _settle(farm)
+		if placed != "":
+			return placed
 		if not walkers.hint().begins_with("The rover is ") or not walkers.hint().ends_with(" m away."):
 			return "At %.0f m the walkers' caption reads '%s'." % [from + 5.0, walkers.hint()]
 		var prompt: VerbPrompt = farm.get(&"_verb_prompt")
@@ -112,7 +128,9 @@ func test_the_place_of_an_open_quest_comes_before_how_far_the_rover_is() -> Stri
 		GameState.quest_state = {SurveyCase.QUEST_ID: {"accepted": 1, "steps_done": [], "base": {}, "shown": {}, "players": [], "done": -1}}
 		GameState.survey_state = SurveyCase.clean()
 		_stand(SurveyCase.cross_at(SurveyCase.FLAGGED[0]) + Vector2(20.0, 0.0))
-		await _settle()
+		var placed: String = await _settle(farm)
+		if placed != "":
+			return placed
 		var place: String = farm.call(&"_survey_hint")
 		if place == "" or (farm.get(&"_walkers") as FarmWalkers).hint() == "":
 			return "The test wants both lines to have words: '%s' and '%s'." % [place, (farm.get(&"_walkers") as FarmWalkers).hint()]
@@ -124,7 +142,9 @@ func test_the_first_line_after_the_opening_pages_is_one_message() -> String:
 		GameState.tractor_job = GameState.TRACTOR_JOB_WALK
 		# Beside the tractor its lock has words of its own.
 		_stand(_from_rover(farm, 2.5))
-		await _settle()
+		var placed: String = await _settle(farm)
+		if placed != "":
+			return placed
 		if (farm.get(&"_walkers") as FarmWalkers).hint() != GameState.TRACTOR_LOCK_TEXT:
 			return "Beside the locked tractor the caption reads '%s'." % (farm.get(&"_walkers") as FarmWalkers).hint()
 		if _hint(farm) != FIRST_LINE:
@@ -135,7 +155,9 @@ func test_the_first_line_after_the_opening_pages_is_one_message() -> String:
 func test_the_mouse_takes_the_line_only_while_its_words_are_read() -> String:
 	return await _on_farm(Vector2(0.0, 40.0), func(farm: Node) -> String:
 		GameState.tractor_job = GameState.TRACTOR_JOB_WALK
-		await _settle()
+		var placed: String = await _settle(farm)
+		if placed != "":
+			return placed
 		farm.set_process(false)
 		var prop := Clickable.new()
 		prop.hint = "An old mast."
