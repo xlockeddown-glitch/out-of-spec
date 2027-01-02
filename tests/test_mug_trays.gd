@@ -323,7 +323,7 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	var started: int = Time.get_ticks_msec()
 	var b := farm.mug_start(0, 3, 0)
 	farm.mug_cancel(a.ticket)
-	if b.ticket == a.ticket or int(farm._mug_turns[ME].from) <= started:
+	if b.ticket == a.ticket or int(farm._mug_turns[ME].from) < started + 2000:  # at least one call to listen to
 		return "No fresh turn."
 	farm._mug_turns[ME].from = 0
 	if farm.mug_finish(a.ticket, picks).ok or farm.mug_finish(b.ticket, 0).ok or ME not in farm._mug_turns:

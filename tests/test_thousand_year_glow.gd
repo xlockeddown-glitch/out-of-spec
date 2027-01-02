@@ -148,17 +148,18 @@ func test_two_players_at_once() -> String:
 		var days: float = GameClock.elapsed_days
 		if not farm.side_answer(ID, 160.0).ok:
 			return "The host could not answer."
-		# The special reply lasts one second. Check it on the host without waiting for the link.
-		var together: Dictionary = farm.side_answer(ID, 160.0, who, shown)
-		if together.ok or together.line != G.line("together") or GameClock.elapsed_days != days \
+		# The special reply lasts one second of wall time. Hold it open however slow the link is.
+		G._last_ms = Time.get_ticks_msec() + 60000
+		var together: Variant = net._ask(guest, &"side_answer", [ID, 160.0])
+		if not together is Dictionary or together.ok or together.line != G.line("together") or GameClock.elapsed_days != days \
 				or farm.side_state[ID].stage != "clean" or farm.side_state[ID].found & G.HINT:
-			return "The simultaneous answer changed the next question: %s" % [together]
-		# Even after that window, a packet from the first page must leave the next one alone.
-		G._last_ms -= 1000
+			return "A late copy of the right answer cost an hour: %s" % [together]
+		# After that window, a packet from the first page must still leave the next one alone.
+		G._last_ms = Time.get_ticks_msec() - 1000
 		var late: Variant = net._ask(guest, &"side_answer", [ID, 160.0, shown])
 		if not late is Dictionary or late.ok or late.line != SideCase.words("moved_on") or GameClock.elapsed_days != days \
 				or farm.side_state[ID].stage != "clean" or farm.side_state[ID].found & G.HINT:
-			return "A late copy of the right answer cost an hour: %s" % [late]
+			return "A stale answer from the first page touched the next one: %s" % [late]
 		if not net._see([guest]):
 			return "The guest did not receive the next question."
 		var next: Variant = net._ask(guest, &"side_answer", [ID, 12.3])
