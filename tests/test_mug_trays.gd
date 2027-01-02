@@ -37,6 +37,20 @@ func test_routes() -> String:
 					return "Traffic at %s." % p
 	return ""
 
+
+## The camera looks toward -x and -z, so a boulder hides what stands that way from it.
+func test_no_boulder_hides_the_usual_stands() -> String:
+	const HIDES_M := 6.0
+	const STAND_M := 0.7
+	var away := Vector2(-1, -1).normalized()
+	for row: Array in MugTrays.POINTS:
+		for rock: Vector4 in FarmBoulders.ROCKS.values():
+			var gap: Vector2 = row[0] - Vector2(rock.x, rock.y)
+			var along: float = gap.dot(away)
+			if along > 0.0 and along < HIDES_M and absf(gap.cross(away)) < rock.z + STAND_M:
+				return "The boulder at %s hides the mug stand at %s." % [Vector2(rock.x, rock.y), row[0]]
+	return ""
+
 func _layout(world: int, day: int) -> Array:
 	return [Forage.layout(world, day), Forage.layout(world, day, true), OldShapes.sites(world, day),
 		SurveyNails.spots(GameState, day), KnockStones.spots(world, day)]

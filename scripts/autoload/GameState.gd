@@ -704,6 +704,8 @@ var _npc_detours: Dictionary = {}
 var _npc_detour_dirty: bool = true
 var _npc_detour_key: Array = []
 var _npc_detour_revision: int = 0
+## Everything that stands on the farm, a figure's width wider, for _npc_ground_is_open.
+var _npc_solids: Array[Rect2] = []
 const NPC_SCAN_S: float = 0.1
 ## Daily belt finds, shared by every traveller: the claims' samples and the lumps drifting round the outpost (DriftFinds).
 var belt_finds_taken: Dictionary = {}
@@ -15759,6 +15761,9 @@ func _ensure_npc_detours() -> void:
 	_npc_detour_key = key
 	var built: Array[Rect2] = NpcDetours.built_rects(structures, stone_pieces)
 	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken, Fishing.counter(self))
+	_npc_solids.clear()
+	for rect: Rect2 in built + fixed:
+		_npc_solids.append(rect.grow(NpcDetours.BODY_M))
 	var old: Dictionary = _npc_detours
 	_npc_detours = {}
 	for id: String in NpcRounds.ids():
@@ -16011,7 +16016,20 @@ func tick_npc_rounds(seconds: float) -> void:
 				if prompt.is_finite():
 					break
 				_prompts.erase(who)
-		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id), prompt)
+		npc_rounds[id] = NpcRounds.step(state, id, hour, day, seconds, _npc_vehicles, _npc_people, npc_detour(id), prompt, _npc_ground_is_open)
+
+
+## True when a figure can walk straight from one place on the farm to another: nothing stands there or
+## grows there, and it is neither water nor a hole. What a wide way around parked rovers asks (NpcRounds.step).
+func _npc_ground_is_open(from: Vector2, to: Vector2) -> bool:
+	if NpcDetours.hits_any(from, to, _npc_solids):
+		return false
+	var steps: int = maxi(ceili(from.distance_to(to) / 0.5), 1)
+	for i: int in steps + 1:
+		var at: Vector2 = from.lerp(to, float(i) / steps)
+		if Terrain.water_depth_m(at) > 0.0 or Terrain.cell_at(at) in dug or forage_covered(at):
+			return false
+	return true
 
 
 ## The rovers, carts and players on foot on the farm, as (x, z). Riders and
