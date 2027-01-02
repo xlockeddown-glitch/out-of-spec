@@ -5,6 +5,7 @@ extends RefCounted
 const Pace: GDScript = preload("res://tests/test_quest_pace.gd")
 const Now: GDScript = preload("res://tests/test_what_now.gd")
 const HOST: String = "player_1"
+const NOBODY: Array[String] = []
 
 
 func _phone_text(farm: Node) -> String:
@@ -16,12 +17,12 @@ func test_first_calibration_follows_the_probe_on_the_same_day() -> String:
 	return pace._farm(func(farm: Node) -> String:
 		pace._count(farm, "till")
 		pace._count(farm, "plant_crop")
-		farm.update_quests([], false)
+		farm.update_quests(NOBODY, false)
 		if farm.quest_state.has("first_calibration"):
 			return "First Calibration came before the probe was read."
 		pace._count(farm, "read_probe")
-		farm.update_quests([], false)
-		farm.update_quests([], false)
+		farm.update_quests(NOBODY, false)
+		farm.update_quests(NOBODY, false)
 		if not QuestEngine.is_done(farm, "read_the_probe"):
 			return "Reading the probe should finish Read the Probe."
 		if not farm.quest_state.has("first_calibration") or QuestEngine.is_done(farm, "first_calibration"):
@@ -33,11 +34,11 @@ func test_lin_does_not_ask_for_a_first_seed_that_is_in_the_ground() -> String:
 	var pace: RefCounted = Pace.new()
 	return pace._farm(func(farm: Node) -> String:
 		pace._count(farm, "read_probe")
-		farm.update_quests([], false)
-		farm.plantings[Vector3i(1, 0, 1)] = {"crop": "dust_turnip", "days": 0}
+		farm.update_quests(NOBODY, false)
+		farm.plantings[Vector3i(1, 0, 1)] = {"crop_id": "dust_turnip", "days_grown": 0, "out_of_band_days": 0, "setpoint": 0.2}
 		pace._calibrated(farm, "hygrometer")
-		farm.update_quests([], false)
-		farm.update_quests([], false)
+		farm.update_quests(NOBODY, false)
+		farm.update_quests(NOBODY, false)
 		var said: String = _phone_text(farm)
 		if not QuestEngine.is_done(farm, "first_calibration"):
 			return "A calibration should finish First Calibration."
