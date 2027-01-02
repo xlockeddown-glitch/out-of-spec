@@ -309,18 +309,23 @@ func _turns(farm: GameStateScript, _finds: Array[Dictionary]) -> String:
 	if not a.ok or a != farm.mug_start(0, 3, 3, ME, -18) or farm.mug_start(1, 3, 0).ok or not walkers.hands_busy(ME):
 		return "Bad repeat."
 	# Asking again near the end of the wait gives a fresh three minutes, as the stones do.
-	farm._mug_turns[ME].until = Time.get_ticks_msec() + 500
+	# The deadline is a wall clock. Compare it to the ask, not to a later tick: a stall
+	# under load used to look like the old deadline had been kept.
+	var short_until: int = Time.get_ticks_msec() + 500
+	farm._mug_turns[ME].until = short_until
+	var asked: int = Time.get_ticks_msec()
 	farm.mug_start(0, 3, 0, ME, -18)
-	if farm._mug_turns[ME].until < Time.get_ticks_msec() + MugCall.WAIT * 1000 - 5000:
+	if int(farm._mug_turns[ME].until) < asked + MugCall.WAIT * 1000 - 5000:
 		return "Repeated start kept the old deadline."
 	farm.mug_cancel(-17)
 	var picks := MugCall.picks(MugCall.deal(384, 3, 0), 0)
 	if ME not in farm._mug_turns or farm.mug_finish(a.ticket, picks).ok or farm.fish_bite("farm_tank").ok:
 		return "Late cancel, early finish or hands free."
 	farm.mug_cancel(-18)
+	var started: int = Time.get_ticks_msec()
 	var b := farm.mug_start(0, 3, 0)
 	farm.mug_cancel(a.ticket)
-	if b.ticket == a.ticket or farm._mug_turns[ME].from <= Time.get_ticks_msec():
+	if b.ticket == a.ticket or int(farm._mug_turns[ME].from) <= started:
 		return "No fresh turn."
 	farm._mug_turns[ME].from = 0
 	if farm.mug_finish(a.ticket, picks).ok or farm.mug_finish(b.ticket, 0).ok or ME not in farm._mug_turns:
