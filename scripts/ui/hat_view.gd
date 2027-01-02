@@ -215,7 +215,8 @@ func _number_beside(hat: int, at: Vector2, points: int) -> void:
 	var font: Font = get_theme_default_font()
 	var words: String = SP811.integer(hat + 1)
 	var box: Rect2 = PhoneZoom.word_box(font, words, px, Vector2(0, at.y - 21 * _big()))
-	box.position.x = column(hat).end.x - box.size.x - 4
+	box.position.x = column(hat).end.x - box.size.x - 8
+	box.position.y = clampf(box.position.y, 2, size.y - box.size.y - 2)
 	_card(box.grow(2), DARK, 6)
 	_card(box.grow(1), CREAM, 5)
 	PhoneZoom.paint_word(self, font, box.position + Vector2(0, font.get_ascent(px)), words,
