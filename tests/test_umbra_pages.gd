@@ -323,6 +323,110 @@ func test_both_pages_fit_at_every_text_size() -> String:
 	return await _play(false, "camped", UmbraMeters.card_at(), _sizes)
 
 
+func _phone_bounds(page: UmbraStripUI) -> String:
+	var root: Window = _root()
+	var pixels: Transform2D = root.get_stretch_transform()
+	var screen := Rect2(Vector2.ZERO, Vector2(root.size))
+	var areas: Array[Node] = page.find_children("*", "ScrollContainer", true, false)
+	if areas.is_empty() or not (areas[0] as ScrollContainer).is_visible_in_tree():
+		return "The meter readings need a scroll area on the phone."
+	var scroll := areas[0] as ScrollContainer
+	var clip: Rect2 = scroll.get_global_rect()
+	var bar: VScrollBar = scroll.get_v_scroll_bar()
+	if not bar.visible or bar.max_value <= bar.page:
+		return "The four recordings should need scrolling and show a scrollbar."
+	var scroll_key: Button = page._buttons.scroll
+	if not scroll_key.is_visible_in_tree() or scroll_key.text != UmbraMeters.line("scroll_more"):
+		return "The page does not show how to read what is below."
+	var contents := Rect2(clip.position - Vector2(0, bar.value), Vector2(bar.position.x, bar.max_value))
+	for node: Node in page.find_children("*", "Control", true, false):
+		var it := node as Control
+		if not it.is_visible_in_tree():
+			continue
+		var rect: Rect2 = it.get_global_rect()
+		if scroll.is_ancestor_of(it) and it != bar:
+			if not contents.grow(1.0).encloses(rect):
+				return "%s at %s is outside the scroll content %s." % [it, rect, contents]
+		elif not screen.grow(1.0).encloses(pixels * rect):
+			return "%s at %s is outside the phone." % [it, pixels * rect]
+		if it is Button and (pixels * rect).size.y < PhoneZoom.KEY - 0.5:
+			return "%s is too short for touch at %s." % [(it as Button).text, pixels * rect]
+	for down: InputEvent in [_world._press(KEY_DOWN), PadTest.new()._pad(JOY_BUTTON_DPAD_DOWN)]:
+		var reached: Dictionary[Button, bool] = {}
+		var stops: Array[Button] = page._stops()
+		for i: int in stops.size():
+			root.push_input(down)
+			await _world._frames(2)
+			var key := root.gui_get_focus_owner() as Button
+			if key == null or (scroll.is_ancestor_of(key) and not clip.grow(1.0).encloses(key.get_global_rect())):
+				return "The phone scroll did not follow the focused button."
+			reached[key] = true
+		if not stops.all(func(stop: Button) -> bool: return reached.has(stop)):
+			return "The phone has a button that cannot be reached by %s." % down
+	bar.value = 0.0
+	while scroll_key.text == UmbraMeters.line("scroll_more"):
+		var before: float = bar.value
+		scroll_key.pressed.emit()
+		if bar.value <= before:
+			return "The scroll button did not bring more of the readings into view."
+	await _world._frames(2)
+	if not clip.grow(1.0).encloses(page._plots.back().get_global_rect()):
+		return "The scroll button did not reach the last recording."
+	scroll_key.pressed.emit()
+	if bar.value != 0.0:
+		return "The scroll button did not return to the top."
+	return ""
+
+
+## The window grows and comes back small: the focused day is still in view.
+func _phone_regrown(page: UmbraStripUI) -> String:
+	var day: Button = page._buttons["pass_3"]
+	day.grab_focus()
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		_root().size = size
+		await _world._frames(12)
+	if not day.has_focus() or not page._scroll.get_global_rect().grow(1.0).encloses(day.get_global_rect()):
+		return "After the window changed size the focused day is out of view."
+	return ""
+
+
+func _phone_strips() -> String:
+	var root: Window = _root()
+	var saved_size: Vector2i = root.size
+	var saved_aspect: Window.ContentScaleAspect = root.content_scale_aspect
+	root.size = Vector2i(844, 390)
+	GameSettings.fill(root)
+	var zoom := PhoneZoom.new()
+	root.add_child(zoom)
+	_passes("blinked", [31, 33, 35, 44])
+	_host.umbra_state["strip_posts"].fill(15)
+	_show()
+	var why: String = ""
+	for factor: float in [GameSettings.TEXT_SIZES[0], GameSettings.TEXT_SIZES.back()]:
+		root.content_scale_factor = factor
+		var page := await _open("strips") as UmbraStripUI
+		if page == null:
+			why = "The rack did not open at text size %s." % factor
+			break
+		page._message.text = PlayerText.glue(UmbraMeters.line("writing"))
+		await _world._frames(4)
+		why = await _phone_bounds(page)
+		if why.is_empty():
+			why = await _phone_regrown(page)
+		page.free()
+		if not why.is_empty():
+			why = "Text size %s: %s" % [factor, why]
+			break
+	zoom.free()
+	root.size = saved_size
+	root.content_scale_aspect = saved_aspect
+	return why
+
+
+func test_the_strips_fit_a_phone_with_normal_and_large_text() -> String:
+	return await _play(false, "blinked", UmbraMeters.rack_at(), _phone_strips)
+
+
 func _friend() -> String:
 	var page: UmbraStripUI = await _open("strips") as UmbraStripUI
 	page._buttons["put_0"].grab_focus()
