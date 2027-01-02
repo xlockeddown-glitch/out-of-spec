@@ -1406,7 +1406,7 @@ func get_in(player_id: String) -> String:
 	if borrowed.values().has(farm.rover_for(player_id)):
 		return "A friend is driving it."
 	if farm.trip_on_foot and farm.place_of(player_id) == ZoneDepth.ZONE:
-		return "The tractor stayed on the farm."
+		return "The rover stayed on the farm."
 	if is_riding(player_id):
 		return "Hop off first."
 	# A zone walker gets into the trip rover: the farm's tractor job is not theirs. One

@@ -342,7 +342,7 @@ static func slots(tab: StringName) -> Array[Dictionary]:
 						LowExpansionBlocks.ABOUT_TEXT, ""))
 		TAB_SUPPLIES:
 			if int(GameState.walk_collectibles.get(GameState.TRACTOR_PART_ID, 0)) > 0:
-				out.append(_slot("tractor_part", "Drive coupling", SP811.integer(int(GameState.walk_collectibles[GameState.TRACTOR_PART_ID])), "For the tractor", ""))
+				out.append(_slot("tractor_part", "Drive coupling", SP811.integer(int(GameState.walk_collectibles[GameState.TRACTOR_PART_ID])), "For the rover", ""))
 			if GameState.credits != 0:
 				out.append(_slot("credits", "Credits", SP811.integer(GameState.credits), "CR", ""))
 			if GameState.stone > 0:

@@ -500,7 +500,7 @@ func hint() -> String:
 			return GameState.TRACTOR_GUEST_TEXT
 		if CoopWalkers.free_seats(other.rover_id) > 0:
 			if CoopWalkers.offer_borrow(other.rover_id):
-				return "%s: Borrow tractor" % Controls.prompt(&"get_out_in")
+				return "%s: Borrow rover" % Controls.prompt(&"get_out_in")
 			return "%s: Ride with %s" % [Controls.prompt(&"get_out_in"), CoopUI.player_name(CoopWalkers.driver_of(other.rover_id))]
 		return "No free seat"
 	if rover_in_reach():

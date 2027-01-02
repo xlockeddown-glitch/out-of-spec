@@ -252,7 +252,7 @@ const FUEL_DIP_COUNT: String = "fuel_dip"
 ## A dip takes this long on the game clock [PLACEHOLDER].
 const FUEL_DIP_MINUTES: float = 5.0
 ## The bench, the field pad and robots never calibrate the fuel gauge: only a dip does.
-const FUEL_GAUGE_BENCH_REFUSAL: String = "The fuel gauge is calibrated beside the tractor, after a dip."
+const FUEL_GAUGE_BENCH_REFUSAL: String = "The fuel gauge is calibrated beside the rover, after a dip."
 ## Slice 375: farm storage tank, pump meter and prover can.
 const PUMP_METER_ID: String = FarmFuel.METER_ID
 const PROVER_ID: String = FarmFuel.PROVER_ID
@@ -5413,11 +5413,11 @@ func get_into_rover(player_id: String = "") -> String:
 func borrow_tractor(id: String, player_id: String = "") -> String:
 	var crew: Node = _walkers()
 	if not crew.can_borrow(id) or not crew.is_out_on_farm(player_id) or place_of(player_id) != ZonePresence.FARM:
-		return "That tractor is not available."
+		return "That rover is not available."
 	if id in crew.borrowed.values() or crew.rovers.driver(id) != "":
 		return CoopWalkers.ALREADY_DRIVING
 	if not crew._near_rover_id(id, crew.spot(crew.pose_of(player_id))):
-		return "Stand beside the tractor."
+		return "Stand beside the rover."
 	crew._go_in(player_id)
 	crew.borrowed[player_id] = id
 	return ""
@@ -5671,12 +5671,12 @@ func tractor_problem(rover_id: String, who: String) -> String:
 	if tractor_job != TRACTOR_JOB_DONE:
 		return "Finish the rover errand first."
 	if who == MANAGER_ID or rover_id == TUNNEL_ROVER or (rover_id != ROVER and not rover_owners.has(rover_id)) or owner_of_rover(rover_id) != who:
-		return "Choose your own tractor."
+		return "Choose your own rover."
 	if place_of(who) != ZonePresence.FARM or not fuel_actor_near(who, rover_id):
-		return "Stand beside your tractor."
+		return "Stand beside your rover."
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if rovers.driver(rover_id) != "" or is_autopilot_moving(rover_id):
-		return "Park your tractor first."
+		return "Park your rover first."
 	return ""
 
 
@@ -5687,7 +5687,7 @@ func tractor_offer(rover_id: String) -> String:
 	if record.overhaul == "pending":
 		return "Set up the wheels again"
 	if record.overhaul == "" and record.first_grade != MinigameScore.RARE:
-		return "Overhaul the tractor"
+		return "Overhaul the rover"
 	return ""
 
 
@@ -5696,7 +5696,7 @@ func setup_tractor(rover_id: String, player_id: String, score: int = MinigameSco
 	if FarmCommands.guest or problem != "":
 		return {"ok": false, "reason": problem}
 	var record: Dictionary = rover_grades.get(rover_id, {})
-	var answer: Dictionary = _settle_setup(record, "tractor", player_id, score)
+	var answer: Dictionary = _settle_setup(record, "rover", player_id, score)
 	if answer.ok:
 		rover_grades[rover_id] = record
 		workshop_changed.emit()
@@ -5708,7 +5708,7 @@ func overhaul_tractor(rover_id: String, player_id: String) -> String:
 		return "Ask the host."
 	var problem: String = tractor_problem(rover_id, player_id)
 	if problem == "":
-		problem = _buy_overhaul(rover_grades.get(rover_id, {}), "tractor")
+		problem = _buy_overhaul(rover_grades.get(rover_id, {}), "rover")
 	if problem == "":
 		workshop_changed.emit()
 	return problem
@@ -14450,9 +14450,9 @@ func free_can_problem(player_id: String) -> String:
 	# A needle near empty is as good as an empty tank to Bram. A tagged gauge has no say.
 	if is_tagged(FUEL_GAUGE_ID):
 		if rover_fuel_liters(rid) >= RoverFuel.KIND_BELOW_L:
-			return "The free can is for a tractor under 1 L, and Bram heard yours slosh. Sell a crop and buy a full can." # [PLACEHOLDER]
+			return "The free can is for a rover under 1 L, and Bram heard yours slosh. Sell a crop and buy a full can." # [PLACEHOLDER]
 	elif minf(rover_fuel_liters(rid), rover_fuel_reading(rid)) >= RoverFuel.KIND_BELOW_L:
-		return "The free can is for a tractor under 1 L. Your gauge says %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_reading(rid))
+		return "The free can is for a rover under 1 L. Your gauge says %s. Sell a crop and buy a full can." % RoverFuel.text(rover_fuel_reading(rid))
 	return ""
 
 
@@ -14795,19 +14795,19 @@ func pump_into_tractor(rover_id: String, fill_up: bool, player_id: String = "") 
 		return { "ok": false, "reason": "The host handles the farm fuel pump." }
 	var who: String = _player(player_id)
 	if not farm_fuel_tractor_near_pump(rover_id, who):
-		return { "ok": false, "reason": "Park the tractor beside the pump." }
+		return { "ok": false, "reason": "Park the rover beside the pump." }
 	if is_tagged(PUMP_METER_ID):
 		return { "ok": false, "reason": TagOut.refusal(self, PUMP_METER_ID) }
 	var rovers: Node = rovers_node if rovers_node != null else CoopRovers
 	if absf(rovers.speed(rover_id)) >= CoopWalkers.STOPPED_MPS or is_autopilot_moving(rover_id):
-		return { "ok": false, "reason": "Wait for the tractor to stand still." }
+		return { "ok": false, "reason": "Wait for the rover to stand still." }
 	if farm_fuel_tank <= FarmFuel.RESIDUE:
 		return { "ok": false, "reason": "The farm fuel tank is empty." }
 	var tank_id: String = _tank_id(rover_id)
 	var before_15: float = rover_fuel_liters(rover_id)
 	var room_15: float = maxf(0.0, RoverFuel.TANK_L - before_15)
 	if room_15 <= FarmFuel.RESIDUE:
-		return { "ok": false, "reason": "The tractor tank is full." }
+		return { "ok": false, "reason": "The rover tank is full." }
 	var temp_c: float = FarmFuel.ambient_temp_c(GameClock.get_hour())
 	var meter: DriftingSensor = get_sensor(PUMP_METER_ID)
 	var err: float = meter.error if meter != null else 0.0
@@ -18778,7 +18778,7 @@ func wrap_steering_filaments(player_id: String = "") -> String:
 		return "Collect filaments from Orin's tank first."
 	var who: String = _player(player_id)
 	if place_of(who) != ZonePresence.FARM or rover_is_away(rover_for(who)):
-		return "Wrap the encoder with your tractor on the farm."
+		return "Wrap the encoder with your rover on the farm."
 	if _filament_factor() >= 1.0:
 		return "The wrap would not slow steering drift."
 	var index: int = _find_whole_spool(StringName(TERRACOTTA_KNEE))

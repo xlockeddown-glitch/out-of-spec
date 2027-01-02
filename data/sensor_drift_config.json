@@ -380,7 +380,7 @@
     },
     "rover_fuel_gauge": {
       "role": "unit",
-      "display_name": "Tractor Fuel Gauge",
+      "display_name": "Rover Fuel Gauge",
       "short_name": "Fuel gauge",
       "error_unit": "L",
       "daily_drift_rate": 0.06,
@@ -397,7 +397,7 @@
     },
     "fuel_dipstick": {
       "role": "standard",
-      "display_name": "Tractor Fuel Dipstick",
+      "display_name": "Rover Fuel Dipstick",
       "short_name": "Dipstick",
       "error_unit": "L",
       "daily_drift_rate": 0.0002,

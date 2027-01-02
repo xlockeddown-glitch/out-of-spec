@@ -209,7 +209,7 @@ func test_prompt_key_errand_tank_get_in_and_real_round() -> String:
 			return "The screen edge buried a key."
 		camera.global_transform = home
 		var page: Page = _press(farm)
-		if page == null or not "First setup grades your tractor. Skip for Standard. Below the top grade you can pay for one retry." in page.line.text or page.proceed.has_focus():
+		if page == null or not "First setup grades your rover. Skip for Standard. Below the top grade you can pay for one retry." in page.line.text or page.proceed.has_focus():
 			return "No safe warning on the wheel key."
 		MinigameSettings.set_mode(MinigameSettings.Mode.STANDARD)
 		page.proceed.pressed.emit()

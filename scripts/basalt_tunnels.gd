@@ -847,7 +847,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		# The drive axes walk the player; the remaining rover controls are refused.
 		if not (event.is_action_pressed(&"rover_forward") or event.is_action_pressed(&"rover_reverse")):
-			_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
+			_hud.push_log("The rover stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	if event.is_action_pressed(&"interact") and SceneSwitcher.is_busy():
 		get_viewport().set_input_as_handled()
@@ -1580,7 +1580,7 @@ func _on_drift_changed(drift_deg: float, band: int) -> void:
 
 func _on_zero_pressed() -> void:
 	if _on_foot():
-		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
+		_hud.push_log("The rover stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	if _rover.away_text() != "":
 		_say_if_away()
@@ -1602,7 +1602,7 @@ func _on_steering_zeroed(record: Dictionary) -> void:
 
 func _on_slot_spool_pressed() -> void:
 	if _on_foot():
-		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
+		_hud.push_log("The rover stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	var replaced: bool = GameState.relay_slotted
 	var local_reason: String = FarmCommands.local_refusal(&"slot_spool_into_relay") if FarmCommands.guest else ""
@@ -1691,7 +1691,7 @@ func _refresh_jobs_hud() -> void:
 
 func _try_accept_job(index: int) -> void:
 	if _on_foot():
-		_hud.push_log("The tractor stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
+		_hud.push_log("The rover stayed on the farm." if GameState.trip_on_foot else CoopWalkers.REFUSAL, true)
 		return
 	if not _hud.takes_jobs():
 		_hud.push_log(FieldPhoneHUD.BOARD_ONLY, true)

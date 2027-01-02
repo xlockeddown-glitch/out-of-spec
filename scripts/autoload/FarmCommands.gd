@@ -531,7 +531,7 @@ func _execute(player_id: String, action: StringName, arguments: Array) -> Varian
 	if reason == "" and action in [&"pour_into_farm_tank", &"pump_into_can", &"prove_pump_meter", &"adjust_pump_meter"] and not _farm().farm_fuel_actor_near_pump(player_id):
 		reason = "Stand on foot beside the pump."
 	if reason == "" and action == &"pump_into_tractor" and not _farm().farm_fuel_tractor_near_pump(str(arguments[0]), player_id):
-		reason = "Park the tractor beside the pump."
+		reason = "Park the rover beside the pump."
 	if reason == "" and _walkers().is_riding(player_id) and not action in CoopWalkers.WHILE_RIDING:
 		reason = CoopWalkers.RIDING_REFUSAL
 	var shovel: bool = action in [&"dig", &"fill"] and _walkers().is_out(player_id)

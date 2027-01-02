@@ -16,7 +16,7 @@ const NINE: Dictionary[String, Array] = {
 	"Trader": ["−10", "−1", "+1", "+10", "Sell", "CLOSE"],
 	"Fabrication bench": ["Craft", "CLOSE"],
 	"Pets": ["Dome Hen", "Dome Goat", "Put pet away", "Pet companion", "Disable pet help", "CLOSE"],
-	"Farm fuel pump": ["Order bulk load", "Pour my can", "Pump 10 L into my tractor", "Fill up my tractor", "Pump 10 L into my can",
+	"Farm fuel pump": ["Order bulk load", "Pour my can", "Pump 10 L into my rover", "Fill up my rover", "Pump 10 L into my can",
 		"Fill up my can", "Prove the meter", "Adjust the meter", "CLOSE"],
 	"Shuttle terminal": ["Book Phobos", "Book Deimos", "Book expedition", "Book long haul", "CLOSE"],
 	"Kestrel's case": ["Talk", "CLOSE"],

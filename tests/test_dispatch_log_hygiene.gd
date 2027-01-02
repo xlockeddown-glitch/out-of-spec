@@ -390,9 +390,15 @@ const THANKS_BEFORE_1071: Array[String] = [
 ]
 
 
+## The thanks that still said tractor (slice 1286).
+const THANKS_BEFORE_1286: Array[String] = [
+	"ORIN: That should keep the dust off the encoder. Your tractor might hold a straighter line down the rows now. I still have a beacon to plant past that bend.",
+]
+
+
 func test_an_old_farm_does_not_replay_thanks_in_their_older_words() -> String:
 	for signed: bool in [false, true]:
-		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953 + THANKS_BEFORE_954 + THANKS_BEFORE_960 + THANKS_BEFORE_1043 + THANKS_BEFORE_1046 + THANKS_BEFORE_1071:
+		for line: String in THANKS_BEFORE_800 + THANKS_BEFORE_953 + THANKS_BEFORE_954 + THANKS_BEFORE_960 + THANKS_BEFORE_1043 + THANKS_BEFORE_1046 + THANKS_BEFORE_1071 + THANKS_BEFORE_1286:
 			var gs: GameStateScript = GameStateScript.new()
 			for said: String in ["SYS: one", TransferCase.hers(PlayerText.clean(line)) if signed else PlayerText.clean(line), "OIRM: two"]:
 				gs.post_phone(said)
