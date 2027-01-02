@@ -98,7 +98,7 @@ func _fit_window() -> void:
 	var pixels: float = PhoneZoom.pixels()
 	# At 1280x720 the letters are already small before the PHONE row squeezes them.
 	var letters: int = suggestion.get_meta("letters")
-	_own_row = letters * pixels < PhoneZoom.WORDS
+	_own_row = letters * pixels < PhoneZoom.WORDS and pixels > PhoneZoom.TINY  # a headless window is no window
 	var larger: float = maxf(1.0, PhoneZoom.WORDS / (pixels * SMALLEST)) if PhoneZoom.is_small() else 1.0
 	scale = Vector2.ONE * larger
 	for label: Label in face.get_children():

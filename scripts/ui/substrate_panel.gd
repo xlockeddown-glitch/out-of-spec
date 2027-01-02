@@ -21,7 +21,7 @@ var _holder: MarginContainer
 ## On a phone the words about the tank stand in here, to the left of the keys.
 var _sides := HBoxContainer.new()
 const PHONE_WORDS_PX: float = 330.0
-const PHONE_KEYS_PX: float = 400.0
+const PHONE_KEYS_PX: float = 430.0
 ## The list is this tall where there is room, and under SHORT_PX it is no list to choose from.
 const LIST_PX: float = 310.0
 const SHORT_PX: float = 200.0
