@@ -52,7 +52,7 @@ func _ready() -> void:
 ## Which of the seven lines is the one to do now, from what this player and the farm have done.
 static func step_now() -> int:
 	var who: String = GameState.local_player_id
-	if not GameState.plantings.is_empty() or GameState.action_count("plant_crop", who) > 0:
+	if not GameState.plantings.is_empty() or GameState.action_count("plant_crop", GameState.local_player_id) > 0:
 		return 4 if GameClock.get_day_index() <= 1 else 5
 	if not GameState.tilled_cells.is_empty():
 		return 3
