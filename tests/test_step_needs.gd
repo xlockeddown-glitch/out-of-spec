@@ -80,6 +80,19 @@ func test_pim_is_home_at_the_hours_his_steps_give() -> String:
 	return wrong
 
 
+func test_merritts_hours_apply_to_every_lobby_step() -> String:
+	var steps := _steps()
+	var state := {"stage": "top", "tea_day": 1}
+	for id: String in UpshawStoolMark.new().stages():
+		var words: String = steps[UpshawStoolMark.ID + "/" + id]
+		if not words.contains("lobby") or not words.contains("upstairs from 04:00 to 10:00"):
+			return "Merritt's hours are missing at " + id
+	for hour: int in 24:
+		if ElevatorTop.merritt_up(state, hour) != (hour >= 4 and hour < 10):
+			return "Merritt's steps are wrong at hour %d." % hour
+	return ""
+
+
 func test_the_first_trip_gives_the_shuttle_hours() -> String:
 	var cycle: Array[float] = Shuttle.cycle(Shuttle.HULLABALOO)
 	var opens: float = GameClock.DAY_START_HOUR + cycle[2]
