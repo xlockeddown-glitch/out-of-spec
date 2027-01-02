@@ -52,6 +52,7 @@ func _ready() -> void:
 	GameState.quests_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
 	GameClock.day_started.connect(_on_day_started)
+	GuestMorning.watch(self, refresh)
 	QuestSeen.add_listener(refresh)
 	refresh()
 

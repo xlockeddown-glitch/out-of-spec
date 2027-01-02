@@ -43,6 +43,7 @@ func _ready() -> void:
 			GameState.crops_changed, GameState.farm_loaded, GameState.world_seed_changed]:
 		changed.connect(refresh)
 	GameState.farm_loaded.connect(reset)
+	GuestMorning.watch(self, reset)
 	refresh()
 
 
@@ -242,6 +243,8 @@ func _process(delta: float) -> void:
 	var active: Array[String] = []
 	for who: String in GameState.pitch_runs:
 		var r: Dictionary = GameState.pitch_runs[who]
+		if not Rules.run_is_current(r):
+			continue
 		var old := _missed(who, r)
 		if old:
 			active.append(who + PAST)

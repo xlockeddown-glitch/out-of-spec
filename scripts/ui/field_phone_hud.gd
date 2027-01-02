@@ -383,6 +383,7 @@ func _make_strip() -> void:
 	GameClock.day_started.connect(_forecast.unbind(1))
 	GameClock.guest_time_shown.connect(_guest_forecast)
 	GameClock.day_started.connect(_refresh_pinned.unbind(1))
+	GuestMorning.watch(self, _refresh_pinned)
 	_cards()
 	add_child(strip)
 	strip.opened.connect(_toggle)

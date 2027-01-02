@@ -31,6 +31,7 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(refresh)
 	GameState.terrain_changed.connect(_check_ground)
 	GameClock.day_started.connect(func(_day: int) -> void: refresh())
+	GuestMorning.watch(self, refresh)
 	refresh()
 
 
