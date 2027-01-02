@@ -1,6 +1,6 @@
 # Slice 1296 guest morning audit
 
-65 morning connections in 61 scripts. Four connections needed a repair, and 61 connections in 58 scripts were already guest-safe. The audit found three more stale views without a morning connection.
+65 morning connections in 61 scripts. Five connections needed a repair, and 60 connections in 57 scripts were already guest-safe. The audit found three more stale views without a morning connection.
 
 The guest’s clock stops before dawn until the host supplies the new day. Farm sync applies the clock first and either emits its day display signals immediately or accepts a later farm update. [GameClock.gd:99](../scripts/autoload/GameClock.gd#L99) · [GameClock.gd:116](../scripts/autoload/GameClock.gd#L116) · [FarmSync.gd:365](../scripts/autoload/FarmSync.gd#L365) · [FarmSync.gd:647](../scripts/autoload/FarmSync.gd#L647) · [FarmSync.gd:217](../scripts/autoload/FarmSync.gd#L217)
 
@@ -74,7 +74,7 @@ The guest’s clock stops before dawn until the host supplies the new day. Farm 
 | [scripts/world/pea_lamp.gd:46](../scripts/world/pea_lamp.gd#L46) `GameClock.day_started.connect(_watch_day.unbind(1))` | Already covered | The lamp checks the guest’s day. [pea_lamp.gd:47](../scripts/world/pea_lamp.gd#L47) |
 | [scripts/world/picnic_spot.gd:36](../scripts/world/picnic_spot.gd#L36) `GameClock.day_started.connect(_on_day)` | Already covered | The guest clock feeds the picnic display and served count. [picnic_spot.gd:37](../scripts/world/picnic_spot.gd#L37) |
 | [scripts/world/polar_hub.gd:38](../scripts/world/polar_hub.gd#L38) `GameClock.day_started.connect(_on_new_day)` | Already covered | The zone process calls the shared depth resync, which checks the current layout day. [polar_hub.gd:163](../scripts/world/polar_hub.gd#L163) · [basalt_tunnels.gd:386](../scripts/basalt_tunnels.gd#L386) · [basalt_tunnels.gd:1479](../scripts/basalt_tunnels.gd#L1479) |
-| [scripts/world/quest_board_marker.gd:54](../scripts/world/quest_board_marker.gd#L54) `GameClock.day_started.connect(_on_day_started)` | Already covered | The marker reads the synced quest book. The daily ask date comes from its accepted entries. [quest_log.gd:52](../scripts/quests/quest_log.gd#L52) |
+| [scripts/world/quest_board_marker.gd](../scripts/world/quest_board_marker.gd) `GameClock.day_started.connect(_on_day_started)` | Repaired | A daily ask is keyed by today's date (quest_seen.gd `key_of`), so it is new again each morning and the guest's marker stayed hidden. |
 | [scripts/world/returns_mountain.gd:64](../scripts/world/returns_mountain.gd#L64) `GameClock.day_started.connect(_new_day.unbind(1))` | Already covered | The guest refreshes the returns display when its day differs. [returns_mountain.gd:65](../scripts/world/returns_mountain.gd#L65) |
 | [scripts/world/station_plazas.gd:106](../scripts/world/station_plazas.gd#L106) `GameClock.day_started.connect(_refresh_market.unbind(1), CONNECT_DEFERRED)` | Already covered | The slow market poll checks the guest day and rebuilds. [station_plazas.gd:117](../scripts/world/station_plazas.gd#L117) |
 | [scripts/world/sticks_bridge.gd:433](../scripts/world/sticks_bridge.gd#L433) `GameClock.day_started.connect(refresh.unbind(1))` | Already covered | The bridge follows the guest clock for its day-dependent display. [sticks_bridge.gd:434](../scripts/world/sticks_bridge.gd#L434) |

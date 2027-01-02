@@ -36,7 +36,6 @@ const REASONS: Dictionary[String, String] = {
 	"scripts/world/groundfall_camp.gd": "The same refresh listens to groundfall_changed, which a guest hears on the new day.",
 	"scripts/world/landing_dressing.gd": "The larder picture also refreshes from larder_changed, which a guest hears on the new day.",
 	"scripts/world/moon_cave.gd": "_process rebuilds the finds when the day differs.",
-	"scripts/world/quest_board_marker.gd": "The marker follows unseen quests, not the clock.",
 	"scripts/world/station_plazas.gd": "_process compares the market day and redraws.",
 	"scripts/world/survey_nails_view.gd": "The same refresh listens to nails_changed, which a guest hears on the new day.",
 	"scripts/ui/skipping_round.gd": "A throw checks the day every frame, and the stones follow skipping_changed.",
@@ -214,6 +213,25 @@ func test_a_guest_hears_nanas_new_line() -> String:
 	if not before:
 		return "The card did not show Nana Bea's first line."
 	return "" if after else "Nana Bea's card still has yesterday's line."
+
+
+## A daily ask is new again each day, so the board's marker is looked at again.
+func test_a_guest_sees_the_board_marker_again() -> String:
+	var days: float = GameClock.elapsed_days
+	var marker := QuestBoardMarker.new()
+	_root().add_child(marker)
+	var want: bool = marker.has_unseen()
+	marker.visible = not want
+	var why := ""
+	if _same_day_keeps(func() -> bool: return marker.visible != want):
+		why = "The same morning must leave the marker as it is."
+	else:
+		_guest_clock(float(GameClock.get_day_index()))
+		if marker.visible != marker.has_unseen():
+			why = "A guest still sees yesterday's marker on the quest board."
+	_drop(marker)
+	GameClock.elapsed_days = days
+	return why
 
 
 ## Every day_started listener is explained here, or it also handles a guest.
