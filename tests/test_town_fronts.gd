@@ -249,10 +249,16 @@ func _somebody(world: RefCounted, farm: Node) -> String:
 	# A rover and a cart, half on the plot.
 	var rover: String = GameState.rover_for("player_1")
 	var was: Transform3D = GameState.rover_transforms[rover]
+	# The plot is empty while it drives on, or the wall would push the rover off again.
+	GameState.new_pockets.append(cell)
+	fronts.refresh()
+	await world._frames(3)
 	await world._park(farm, _at(k) + Vector2(1.2, 0))
 	GameState.rover_transforms[rover] = Transform3D(Basis.IDENTITY, (farm.get(&"_rover") as Node3D).global_position)
+	GameState.new_pockets.erase(cell)
+	fronts.refresh()
 	if TownFronts.stands(GameState, k):
-		return "A front goes up on a parked rover."
+		return "A front goes up on a parked rover, %s from its middle." % (GolfCart.flat(GameState.rover_transforms[rover].origin) - _at(k))
 	await world._park(farm, GolfCart.flat(was.origin))
 	GameState.rover_transforms[rover] = was
 	GameState.carts["player_9"] = {"at": Transform3D(Basis.IDENTITY, Vector3(_at(k).x, 0, _at(k).y))}

@@ -143,11 +143,11 @@ class Front(Lane):
                 self.turned(rim, [(.03, top+.15), (.085, top+.07), (.08, top+.06)], (u, z+.20), 9)
                 self.add("emit_lamp", HONEY_LIGHT, superquadric((u, top+.07, z+.20), (.05, .035, .05), 1, 1, None, 4, 8))
 
-    def note(self, x, y, z):
+    def note(self, x, y, z, up=.31):
         """A little slate on a string, for the closed words."""
         for side in (-1, 1):
-            self.rod(SAND, .010, [(x, y+.31, z+.02), (x+side*.34, y+.17, z+.02)], 4)
-        self.bead(HONEY, (x, y+.315, z+.02), .026)
+            self.rod(SAND, .010, [(x, y+up, z+.02), (x+side*.34, y+.17, z+.02)], 4)
+        self.bead(HONEY, (x, y+up+.005, z+.02), .026)
         self.on("prop", SOIL_DARK, (x, y, z), (.46, .20, .022), .2, .14, None, 5, 16)
         self.on("shine_slate", CREAM, (x, y, z+.018), (.425, .165, .018), .2, .12, None, 5, 16)
 
@@ -228,7 +228,8 @@ def noodles():
     for x in (-1.05, .05):
         s.rod(SOIL_DARK, .03, [(x, 2.10, 1.12), (x, 2.62, 1.20)], 7, True)
     s.board(-.50, 2.50, 1.60, .56, 1.24, CREAM)
-    s.note(-.52, 1.40, 1.11)
+    # On the edge of the counter: the awning would hide it on the shutter.
+    s.note(-.52, .80, 1.325, .23)
     s.vent(1, 1.76, 1.35, -.55)
     s.vent(-1, -1.76, 1.35, .30, .34)
     s.pipe([(-1.90, .15, -.40), (-1.90, 1.9, -.40), (-1.60, 2.1, -.40)], .05)
