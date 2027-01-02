@@ -125,6 +125,7 @@ func _ready() -> void:
 	var bar: VScrollBar = _scroll.get_v_scroll_bar()
 	bar.changed.connect(_show_scroll_key)
 	bar.value_changed.connect(_show_scroll_key)
+	bar.changed.connect(_keep_focus_seen, CONNECT_DEFERRED)
 	_show_scroll_key()
 	for button: Button in _buttons.values():
 		PhoneZoom.over_world(button)
@@ -137,7 +138,11 @@ func _fit() -> void:
 	var room: Vector2 = get_viewport().get_visible_rect().size
 	var graph_space: float = _layout.graph_height * UmbraSky.POSTS
 	var phone: bool = PhoneZoom.is_small() or room.y < graph_space + _layout.answer_height + _layout.inset
-	var across: float = _layout.rack_width + _layout.side_width + 2.0 * _layout.left + _layout.rack_gap
+	# The words beside a graph are made larger on a phone, so their column is made wider too.
+	var side_width: float = _layout.side_width * (PhoneZoom.words_scale(_layout.graph_text) if phone else 1.0)
+	for side: Label in _sides:
+		side.custom_minimum_size.x = side_width
+	var across: float = 2.0 * _layout.rack_width + side_width + _layout.rack_gap
 	var stack: bool = phone and room.x - _layout.inset < across
 	_body.vertical = stack
 	_title.custom_minimum_size.x = 0.0 if stack else float(_layout.rack_width)
@@ -151,7 +156,12 @@ func _fit() -> void:
 		key_height = maxf(key_height, ceilf(PhoneZoom.KEY / maxf(PhoneZoom.TINY, PhoneZoom.pixels())))
 	for button: Button in _buttons.values():
 		button.custom_minimum_size.y = key_height
-	_scroll.get_v_scroll_bar().custom_minimum_size.x = maxf(_layout.inset, PhoneZoom.key_height() / 2.0)
+	# A wide bar for a finger. The margins, not a minimum size: only those keep the readings clear of it.
+	var bar: VScrollBar = _scroll.get_v_scroll_bar()
+	var track := bar.get_theme_stylebox(&"scroll").duplicate() as StyleBox
+	track.content_margin_left = maxf(_layout.inset, PhoneZoom.key_height() / 2.0) / 2.0
+	track.content_margin_right = track.content_margin_left
+	bar.add_theme_stylebox_override(&"scroll", track)
 	for plot: Plot in _plots:
 		plot.phone = phone
 		plot.queue_redraw()
@@ -167,6 +177,13 @@ func _fit() -> void:
 		if focus != null and _body.is_ancestor_of(focus):
 			focus.grab_focus()
 	_show_scroll_key()
+
+
+## The window or the words changed size under the focus.
+func _keep_focus_seen() -> void:
+	var focus: Control = get_viewport().gui_get_focus_owner()
+	if _scroll.visible and focus != null and _body.is_ancestor_of(focus):
+		_scroll.ensure_control_visible(focus)
 
 
 func _show_scroll_key(_value: float = 0.0) -> void:
@@ -359,11 +376,18 @@ class Plot extends Control:
 		if not timed:
 			return
 		var foot: float = size.y - font.get_descent(px)
-		draw_string(font, Vector2(left, foot), labels[-3], HORIZONTAL_ALIGNMENT_CENTER, size.x - edge - left, px, PaperTheme.MUTED)
+		# The words for the two ends of the time line. On a phone they are larger, and need more room.
+		var width: float = layout.seconds_width
+		var between: bool = true
+		if phone:
+			for label: String in [labels[-2], labels[-1]]:
+				width = maxf(width, ceilf(font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x))
+			between = font.get_string_size(labels[-3], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= size.x - edge - left - 2.0 * width
+		if between:
+			draw_string(font, Vector2(left, foot), labels[-3], HORIZONTAL_ALIGNMENT_CENTER, size.x - edge - left, px, PaperTheme.MUTED)
 		for at: float in marks:
 			var x: float = _x(at, left)
 			draw_dashed_line(Vector2(x, edge), Vector2(x, bottom), PaperTheme.INK)
-		var width: float = layout.seconds_width
 		for end: int in [0, seconds.size() - 1]:
 			var label: String = labels[-2 if end == 0 else -1]
 			var pos := Vector2(_x(seconds[end], left) - (0.0 if end == 0 else width), foot)

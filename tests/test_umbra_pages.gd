@@ -378,6 +378,18 @@ func _phone_bounds(page: UmbraStripUI) -> String:
 	return ""
 
 
+## The window grows and comes back small: the focused day is still in view.
+func _phone_regrown(page: UmbraStripUI) -> String:
+	var day: Button = page._buttons["pass_3"]
+	day.grab_focus()
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		_root().size = size
+		await _world._frames(12)
+	if not day.has_focus() or not page._scroll.get_global_rect().grow(1.0).encloses(day.get_global_rect()):
+		return "After the window changed size the focused day is out of view."
+	return ""
+
+
 func _phone_strips() -> String:
 	var root: Window = _root()
 	var saved_size: Vector2i = root.size
@@ -399,6 +411,8 @@ func _phone_strips() -> String:
 		page._message.text = PlayerText.glue(UmbraMeters.line("writing"))
 		await _world._frames(4)
 		why = await _phone_bounds(page)
+		if why.is_empty():
+			why = await _phone_regrown(page)
 		page.free()
 		if not why.is_empty():
 			why = "Text size %s: %s" % [factor, why]
