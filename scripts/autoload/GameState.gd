@@ -14984,6 +14984,7 @@ func set_rover_route(rover_id: String, stops: Array, player_id: String = "") -> 
 	var start: Transform3D = live if live != null else Transform3D(Basis.IDENTITY, ROVER_START_ORIGIN)
 	var here: Vector3 = start.origin
 	var metres: float = 0.0
+	RoverAutopilot.keep_off_shelf(Gnats.shelf(self))
 	for i: int in range(clean_stops.size() + 1):
 		var target: Vector3 = RoverAutopilot.stop_position(clean_stops[i % clean_stops.size()])
 		target.y = here.y
@@ -15029,6 +15030,7 @@ func step_autopilot(delta_s: float) -> void:
 		return
 	var known: Array[String] = farm_rover_ids()
 	var holding: bool = autopilot_holding()
+	RoverAutopilot.keep_off_shelf(Gnats.shelf(self))
 	for rover_id: String in rover_routes.keys():
 		# A route for a rover that is gone, away or driven goes, even on a flare day.
 		if not rover_id in known or rover_is_away(rover_id) or CoopRovers.driver(rover_id) != "":
