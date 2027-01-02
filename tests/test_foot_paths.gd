@@ -33,8 +33,10 @@ func _check(world: Node3D) -> String:
 	query.exclude = [world.get_node("Ground").get_rid()]
 	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
 	var errors: Array[String] = []
-	for id: String in FootPaths.lines():
-		var line: Array = FootPaths.lines()[id]
+	var walks: Dictionary[String, Array] = FootPaths.lines().duplicate()
+	walks.merge(FootPaths.trails())
+	for id: String in walks:
+		var line: Array = walks[id]
 		var length: float = ExitSignposts.line_length(line)
 		var walked: float = 0.0
 		var junctions: Array[float] = []
@@ -111,6 +113,80 @@ func test_endpoints_and_distances() -> String:
 	if drive <= ExitSignposts.line_length(paths.shuttle) or before != roads:
 		return "The walk changed the roads or saved no distance"
 	return ""
+
+
+## Slice 1254's country trails: where each one starts and ends, and that they lead somewhere.
+func test_country_trails_arrive() -> String:
+	var ends: Dictionary[String, Array] = {
+		"river": ["road", "plaza"], "bridge_east": ["trail", "bridge"], "bridge_west": ["pad", "bridge"],
+		"circus": ["pad", "circus"], "circus_west": ["road", "trail"], "groundfall": ["road", "camp"], "hab": ["road", "hab"],
+	}
+	var trails: Dictionary[String, Array] = FootPaths.trails()
+	if trails.size() != ends.size() or not trails.is_read_only():
+		return "Missing or writable trails: %s" % [trails.keys()]
+	for id: String in ends:
+		var line: Array = trails[id]
+		for i: int in 2:
+			var at: Vector2 = line[0] if i == 0 else line[-1]
+			if not _arrives(ends[id][i], at, id, trails):
+				return "%s stops at %s, short of its %s" % [id, at, ends[id][i]]
+	if not FootPaths.is_faint("groundfall") or FootPaths.is_faint("river"):
+		return "Only the way to Groundfall is faint"
+	return ""
+
+
+func _arrives(what: String, at: Vector2, id: String, trails: Dictionary[String, Array]) -> bool:
+	var box := Rect2()
+	match what:
+		"road", "plaza":
+			return DrawnPaths.road_inset(at) > -FootPaths.trail_half(id)
+		"trail":
+			for other: String in trails:
+				for i: int in trails[other].size() - 1:
+					if other != id and BiomeData.segment_gap(at, trails[other][i], trails[other][i + 1]) < 0.5:
+						return true
+			return false
+		"bridge":
+			box = Footbridge.footprint()
+		"camp":
+			box = GroundfallCamp.footprint()
+		"hab":
+			box = Rect2(ColonyRuin.ENTRANCE_AT, Vector2.ZERO).grow(3.0)
+		"circus":
+			box = Rect2(CircusFront.FRONT, Vector2.ZERO)
+		"pad":
+			for pad: Vector2 in PathNetwork.entrances():
+				if at.distance_to(pad) < BiomeData.PAD_HALF_M * sqrt(2.0) + 1.5:
+					return true
+			return false
+	return at.distance_to(at.clamp(box.position, box.end)) < 2.5
+
+
+## The trails are paint. Take them all away and every rule that deals, sets posts or times the wheels answers the same.
+func test_country_trails_change_no_rule() -> String:
+	var held: Dictionary[String, Array] = FootPaths.trails()
+	var near: Dictionary[Vector2i, Array] = FootPaths.get("_trails_near")
+	var nothing: Dictionary[Vector2i, Array] = {}
+	var none: Dictionary[String, Array] = {"none": [Vector2(-119, -119), Vector2(-119, -118)]}
+	var answers: Array[Array] = []
+	for with: bool in [true, false]:
+		FootPaths.set("_trails", held if with else none)
+		FootPaths.set("_trails_near", near if with else nothing)
+		if (FootPaths.trail_inset(held.river[3]) > 0.0) != with:
+			return "The trails were not taken away"
+		var now: Array = []
+		for line: Array in held.values():
+			for i: int in line.size() - 1:
+				for k: int in 5:
+					var at: Vector2 = (line[i] as Vector2).lerp(line[i + 1], k / 5.0)
+					now.append_array([DrawnPaths.inset_at(at), DrawnPaths.dealt_inset(at), DrawnPaths.on_dealt_path(at, 0.5),
+						FootPaths.inset(at), BiomeData.on_road(at), OuterFill.on_dealt_path(at, 1.0)])
+		answers.append(now)
+	FootPaths.set("_trails", held)
+	FootPaths.set("_trails_near", near)
+	if answers[0] != answers[1]:
+		return "A country trail changed what the rules read"
+	return "" if answers[0].size() > 200 else "Too few places asked"
 
 
 func test_bad_list_is_empty() -> String:

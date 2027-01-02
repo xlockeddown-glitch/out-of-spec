@@ -50,7 +50,7 @@ static func _index(world: int) -> void:
 	for season: StringName in [&"winter", &"summer"]:
 		for prop: Dictionary in EnvScatter._seasonal_for(world, season, season == &"winter"):
 			_reserved[Vector3(prop.at.x, prop.at.y, _season_radius(prop))] = true
-	for piece: Dictionary in MapFillNear.layout(world):
+	for piece: Dictionary in MapFillNear.dealt_layout(world):
 		if not piece.patch:
 			_circle(piece.at, piece.radius)
 	for piece: Dictionary in _ground.border_stones:

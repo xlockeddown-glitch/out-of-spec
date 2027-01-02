@@ -152,7 +152,7 @@ func _layers(world: int, paths: RefCounted, old: RefCounted) -> Array:
 		out.append(["rock", Vector2(rock), maxf(half.x, half.y), true])
 	for plant: HillDressing.Placed in HillDressing.plants(world):
 		out.append(["plant", Vector2(plant.at.x, plant.at.z), plant.half_m(), true])
-	var fill: Array[Dictionary] = MapFillNear.layout(world)
+	var fill: Array[Dictionary] = MapFillNear.dealt_layout(world)
 	for piece: Dictionary in MapFillNear.rolled_layout(world):
 		out.append([piece.kind, piece.at, piece.radius, fill.has(piece)])
 	for piece: Dictionary in RoadEdges.pieces(world):
