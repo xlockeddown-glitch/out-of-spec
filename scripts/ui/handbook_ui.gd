@@ -17,7 +17,7 @@ signal closed
 const TABLE: StringName = &"lab_handbook"
 ## Every line below is a [PLACEHOLDER].
 const TITLE: String = "LAB HANDBOOK"
-const INTRO: String = "What the words at the bench mean. Press a letter to jump to a word."
+const INTRO: String = "These pages explain the words used at the bench. Press a letter to jump to a word."
 const BENCH_HEAD: String = "The bench writes: %s"
 const FARM_HEAD: String = "ON YOUR FARM"
 const SEE_HEAD: String = "SEE ALSO"
@@ -68,7 +68,7 @@ static func open_from(guide: ControlsGuideUI) -> HandbookUI:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_blocked_before = RoverController.input_blocked
@@ -117,8 +117,8 @@ func _build() -> void:
 	var title := Label.new()
 	title.text = TITLE
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
+	PaperTheme.dress_title(title, &"book", PaperTheme.BLUE)
 	column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
@@ -147,7 +147,7 @@ func _build() -> void:
 	_page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_page_scroll.add_child(_page)
 	_right.add_child(_page_scroll)
-	_right.add_child(ScopeTheme.label(SEE_HEAD, ScopeTheme.TEAL, 18))
+	_right.add_child(_head(SEE_HEAD))
 	_see_row = HFlowContainer.new()
 	_see_row.add_theme_constant_override(&"h_separation", 14)
 	_see_row.add_theme_constant_override(&"v_separation", 10)
@@ -155,15 +155,16 @@ func _build() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override(&"separation", 12)
 	column.add_child(bottom)
-	var intro: Label = ScopeTheme.label(INTRO, ScopeTheme.CARD_INK, 20)
+	var intro: Label = ScopeTheme.label(INTRO, PaperTheme.INK, 20)
 	intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	intro.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bottom.add_child(intro)
 	_close_button = ScopeTheme.button("BACK  (%s)" % Controls.prompt(&"ui_cancel"), 20)
+	PaperTheme.tint(_close_button, PaperTheme.PEACH)
 	_close_button.pressed.connect(close)
 	bottom.add_child(_close_button)
 	for i: int in _entries.size():
-		var row: Button = _small_button(str(_entries[i]["word"]), ROW_H)
+		var row: Button = _small_button(str(_entries[i]["word"]), ROW_H, NotebookPaper.PAPER)
 		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		row.clip_text = true
 		row.focus_entered.connect(show_entry.bind(i))
@@ -177,19 +178,34 @@ func _build() -> void:
 		_rows[i].focus_neighbor_bottom = _rows[i].get_path_to(_rows[i + 1] if i + 1 < _rows.size() else _close_button)
 
 
-## A flat row for the dark glass: the theme's putty keys are too tall for a long list.
-func _small_button(text: String, height: float) -> Button:
+## A flat slip of paper: the theme's own keys are too tall for a long list.
+func _small_button(text: String, height: float, color: Color) -> Button:
 	var button: Button = ScopeTheme.button(text, 20)
 	button.custom_minimum_size.y = height
-	var faces: Dictionary = {&"normal": ScopeTheme.GLASS_CARD, &"hover": ScopeTheme.GLASS_LINE, &"pressed": ScopeTheme.GLASS_DEEP}
+	_face(button, color, false)
+	# The list cuts off what stands out at its sides, so the ring stays within the slip.
+	var ring: StyleBoxFlat = PaperTheme.ring()
+	ring.set_expand_margin_all(0)
+	ring.set_corner_radius_all(8)
+	button.add_theme_stylebox_override(&"focus", ring)
+	return button
+
+
+## The slip's paper, with a dark edge around the one whose page is open.
+static func _face(button: Button, color: Color, open: bool) -> void:
+	var faces: Dictionary = {&"normal": color, &"hover": NotebookUI.HIGHLIGHTER, &"pressed": PaperTheme.MINT, &"hover_pressed": PaperTheme.MINT}
 	for state: StringName in faces:
-		var face: StyleBoxFlat = ScopeTheme.box(faces[state], ScopeTheme.GLASS_LINE, 1, 6, 2)
+		var face: StyleBoxFlat = ScopeTheme.box(faces[state], NotebookPaper.CLOTH_DARK if open else color.darkened(0.16), 2, 8, 2)
 		face.content_margin_left = 14
 		face.content_margin_right = 14
 		button.add_theme_stylebox_override(state, face)
-	for color_name: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
-		button.add_theme_color_override(color_name, ScopeTheme.INK)
-	return button
+
+
+## A small heading in the notebook's hand.
+static func _head(words: String) -> Label:
+	var head: Label = ScopeTheme.label(words, PaperTheme.TITLE_INK, 22)
+	head.add_theme_font_override(&"font", NotebookUI.hand_font())
+	return head
 
 
 # --- The page ----------------------------------------------------------------------
@@ -198,10 +214,10 @@ func show_entry(index: int) -> void:
 	if index == _index or index < 0 or index >= _entries.size():
 		return
 	if _index >= 0:
-		_rows[_index].add_theme_color_override(&"font_color", ScopeTheme.INK)
+		_face(_rows[_index], NotebookPaper.PAPER, false)
 	_index = index
 	_page_scroll.scroll_vertical = 0
-	_rows[index].add_theme_color_override(&"font_color", ScopeTheme.TEAL)
+	_face(_rows[index], PaperTheme.HONEY, true)
 	var entry: Dictionary = _entries[index]
 	for child: Node in _page.get_children() + _see_row.get_children():
 		child.get_parent().remove_child(child)
@@ -210,25 +226,26 @@ func show_entry(index: int) -> void:
 	word.text = str(entry["word"])
 	word.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	word.theme_type_variation = ScopeTheme.TITLE
-	word.add_theme_font_size_override(&"font_size", 50)
+	word.add_theme_font_size_override(&"font_size", PaperTheme.TITLE_SIZE)
 	_page.add_child(word)
-	_page.add_child(_words(fill(str(entry["plain"])), ScopeTheme.INK, 26))
-	_page.add_child(_words(fill(str(entry["more"])), ScopeTheme.INK, 21))
+	_page.add_child(_words(fill(str(entry["plain"])), PaperTheme.INK, 26))
+	_page.add_child(_words(fill(str(entry["more"])), PaperTheme.INK, 21))
 	var bench: Array = entry.get("bench", [])
 	if not bench.is_empty():
-		_page.add_child(_words(BENCH_HEAD % ", ".join(bench), ScopeTheme.INK_MUTED, 18))
+		_page.add_child(_words(BENCH_HEAD % ", ".join(bench), PaperTheme.MUTED, 18))
 	var farm := PanelContainer.new()
 	farm.theme_type_variation = ScopeTheme.CARD
+	PaperTheme.paint(farm, PaperTheme.GREEN)
 	var lines := VBoxContainer.new()
 	farm.add_child(lines)
-	lines.add_child(_words(FARM_HEAD, ScopeTheme.TEAL, 18))
-	lines.add_child(_words(farm_line(entry), ScopeTheme.INK, 21))
+	lines.add_child(_head(FARM_HEAD))
+	lines.add_child(_words(farm_line(entry), PaperTheme.INK, 21))
 	_page.add_child(farm)
 	var note: Dictionary = entry.get("note", {})
 	if not note.is_empty():
 		var card := PanelContainer.new()
-		card.theme_type_variation = ScopeTheme.PHONE_CARD
-		card.add_child(_words("%s: \"%s\"" % [note_name(note), note["text"]], ScopeTheme.CARD_INK, 20))
+		card.add_theme_stylebox_override(&"panel", ScopeTheme.box(NotebookUI.NOTE, NotebookUI.NOTE.darkened(0.16), 2, 6, 10))
+		card.add_child(_words("%s: \"%s\"" % [note_name(note), note["text"]], PaperTheme.INK, 20))
 		_page.add_child(card)
 	_show_links(entry)
 
@@ -243,7 +260,7 @@ func _show_links(entry: Dictionary) -> void:
 		var to: int = index_of(id)
 		if to < 0:
 			continue
-		var button: Button = _small_button(str(_entries[to]["word"]), LINK_H)
+		var button: Button = _small_button(str(_entries[to]["word"]), LINK_H, PaperTheme.BLUE)
 		# Its row takes the focus, and that turns the page.
 		button.pressed.connect(func() -> void: _rows[to].grab_focus())
 		button.focus_entered.connect(func() -> void:

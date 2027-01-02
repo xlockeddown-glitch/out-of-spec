@@ -1,6 +1,6 @@
 class_name AuditReportUI
 extends CanvasLayer
-## The page of Vance's audit report (AuditReport), in the look of the bench's Form 88-C. It shows the
+## The page of Vance's audit report (AuditReport), in the look of the field notebook. It shows the
 ## farm's audit log and changes nothing, so a guest reads the same page from the host's farm.
 ## The actions menu opens it at the latest audit, a clean audit's certificate on the dome's wall at that
 ## one. Up and down scroll, left and right move between OLDER, NEWER and CLOSE.
@@ -18,8 +18,21 @@ const SPEED: float = 1100.0
 const MAX_SIZE := Vector2(1500, 960)
 ## How wide a column is beside the others, by how many there are.
 const WIDTHS: Dictionary = { 1: [1.0], 2: [3.0, 2.0], 3: [3.0, 2.2, 5.0], 4: [3.0, 2.2, 1.2, 5.0], 6: [3.0, 2.8, 2.6, 1.8, 1.1, 5.0] }
-const INK: Dictionary = { AuditReport.Tone.PLAIN: ScopeTheme.INK, AuditReport.Tone.GOOD: ScopeTheme.TEAL,
-	AuditReport.Tone.WARN: ScopeTheme.AMBER, AuditReport.Tone.BAD: ScopeTheme.RED }
+const INK: Dictionary = { AuditReport.Tone.PLAIN: PaperTheme.INK, AuditReport.Tone.GOOD: PaperTheme.GOOD,
+	AuditReport.Tone.WARN: PaperTheme.WARN, AuditReport.Tone.BAD: PaperTheme.BAD }
+## The sticker the verdict is written on, by the same tones.
+const TAGS: Dictionary = { AuditReport.Tone.PLAIN: PaperTheme.BLUE, AuditReport.Tone.GOOD: PaperTheme.GREEN,
+	AuditReport.Tone.WARN: PaperTheme.HONEY, AuditReport.Tone.BAD: PaperTheme.PEACH }
+## The picture and the color beside each section's title.
+const LOOKS: Dictionary[String, Array] = {
+	"needs": [&"care", PaperTheme.PEACH],
+	"units": [&"dial", PaperTheme.BLUE],
+	"standards": [&"weights", PaperTheme.LILAC],
+	"chains": [&"chain", PaperTheme.MINT],
+	"not_judged": [&"moon", PaperTheme.BLUE],
+	"tires": [&"wheel", PaperTheme.HONEY],
+	"money": [&"coin", PaperTheme.HONEY],
+}
 
 ## The audit shown, as an index of GameState.audit_log.
 var index: int = -1
@@ -32,6 +45,8 @@ var _shade := ColorRect.new()
 var _panel := PanelContainer.new()
 var _title := Label.new()
 var _chip_at := HBoxContainer.new()
+## The verdict, beside the title, or null.
+var _chip: PanelContainer
 var _scroll := ScrollContainer.new()
 var _sections := VBoxContainer.new()
 var _hint: Label
@@ -64,7 +79,7 @@ func _ready() -> void:
 	_shade.color = Color(0, 0, 0, 0.55)
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.add_to_group(QuestsUI.MODAL_GROUP)
-	_shade.theme = ScopeTheme.theme()
+	_shade.theme = PaperTheme.theme()
 	add_child(_shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -78,11 +93,11 @@ func _ready() -> void:
 	plate.theme_type_variation = ScopeTheme.HEADER
 	column.add_child(plate)
 	_title.theme_type_variation = ScopeTheme.TITLE
-	_title.add_theme_font_size_override(&"font_size", 50)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.clip_text = true
 	_chip_at.add_child(_title)
+	_chip_at.add_theme_constant_override(&"separation", 14)
 	plate.add_child(_chip_at)
+	PaperTheme.dress_title(_title, &"paper", PaperTheme.GREEN)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
 	glass.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -95,13 +110,13 @@ func _ready() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override(&"separation", 12)
 	column.add_child(footer)
-	_hint = ScopeTheme.label("", ScopeTheme.CARD_INK_MUTED, SMALL)
+	_hint = ScopeTheme.label("", PaperTheme.MUTED, SMALL)
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	footer.add_child(_hint)
-	_older = _key(footer, "< OLDER", _turn.bind(-1))
-	_newer = _key(footer, "NEWER >", _turn.bind(1))
-	_close = _key(footer, "CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close)
+	_older = _key(footer, "< OLDER", _turn.bind(-1), PaperTheme.HONEY)
+	_newer = _key(footer, "NEWER >", _turn.bind(1), PaperTheme.HONEY)
+	_close = _key(footer, "CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), close, PaperTheme.PEACH)
 	get_viewport().size_changed.connect(_fit)
 	GameState.audit_completed.connect(_refresh.unbind(1))
 	GameState.calibration_recorded.connect(_refresh.unbind(1))
@@ -115,8 +130,9 @@ func _ready() -> void:
 	_close.grab_focus()
 
 
-func _key(parent: Control, text: String, pressed: Callable) -> Button:
+func _key(parent: Control, text: String, pressed: Callable, color: Color) -> Button:
 	var button: Button = ScopeTheme.button(text)
+	PaperTheme.tint(button, color)
 	button.pressed.connect(pressed)
 	parent.add_child(button)
 	return button
@@ -147,20 +163,20 @@ func _refresh() -> void:
 	index = clampi(index, mini(last, 0), last)
 	var page: Dictionary = shown()
 	_title.text = page["title"]
-	if _chip_at.get_child_count() > 1:
-		var old: Node = _chip_at.get_child(1)
-		_chip_at.remove_child(old)
-		old.queue_free()
+	if _chip != null:
+		_chip_at.remove_child(_chip)
+		_chip.queue_free()
+		_chip = null
 	if page["verdict"] != "":
-		var ink: Color = INK[page["tone"]]
-		var chip: PanelContainer = ScopeTheme.chip(page["verdict"], ink, ink, 24)
-		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_chip_at.add_child(chip)
+		_chip = ScopeTheme.chip(page["verdict"], PaperTheme.INK, PaperTheme.INK, 24)
+		_chip.add_theme_stylebox_override(&"panel", PaperTheme.tag_box(TAGS[page["tone"]]))
+		_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_chip_at.add_child(_chip)
 	for child: Node in _sections.get_children():
 		_sections.remove_child(child)
 		child.queue_free()
 	if page["note"] != "":
-		_sections.add_child(_text(page["note"], ScopeTheme.INK, BODY))
+		_sections.add_child(_text(page["note"], PaperTheme.INK, BODY))
 	for section: Dictionary in page["sections"]:
 		_add_section(section)
 	_older.disabled = index <= 0
@@ -182,17 +198,18 @@ func _add_section(section: Dictionary) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 5)
 	card.add_child(column)
-	var title: Label = ScopeTheme.label(section["title"], ScopeTheme.ENAMEL_TOP, 26)
+	var title: Label = PaperTheme.heading(section["title"], LOOKS[section["id"]][0], LOOKS[section["id"]][1])
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(title)
 	if section["note"] != "":
-		column.add_child(_text(section["note"], ScopeTheme.INK_MUTED, SMALL))
+		column.add_child(_text(section["note"], PaperTheme.MUTED, SMALL))
 	var head: Array = section["head"]
 	if not head.is_empty():
-		_add_row(column, head, ScopeTheme.INK_MUTED, ScopeTheme.INK_MUTED)
+		_add_row(column, head, PaperTheme.MUTED, PaperTheme.MUTED)
 	for row: Dictionary in section["rows"]:
 		var ink: Color = INK[row["tone"]]
 		# In a table the tone marks what the row is about, at its end, and the figures stay plain.
-		_add_row(column, row["cells"], ink if head.is_empty() else ScopeTheme.INK, ink)
+		_add_row(column, row["cells"], ink if head.is_empty() else PaperTheme.INK, ink)
 
 
 func _add_row(parent: Control, cells: Array, ink: Color, mark: Color) -> void:

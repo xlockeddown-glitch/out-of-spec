@@ -181,7 +181,7 @@ static func _needs_you(farm: Node, report: Dictionary, latest: bool) -> Dictiona
 			_next_step(farm, id, line) if latest else "", _tone_of(line)))
 	for finding: Dictionary in report.get("interlocks", []):
 		var robot: String = finding["robot_id"]
-		var step: String = "Armed again. Nothing more to do."
+		var step: String = "Armed again, so there is nothing more to do."
 		if farm.robots.has(robot) and farm.is_interlock_overridden(robot):
 			step = "Calibrate the sensor it stopped for, then arm the interlock on the robots' page at Bram's bay."
 		rows.append(_finding("%s: interlock overridden" % _robot_name(farm, robot), _fine(finding), step if latest else "", Tone.WARN))
@@ -189,7 +189,7 @@ static func _needs_you(farm: Node, report: Dictionary, latest: bool) -> Dictiona
 	if tire.get("violation", false):
 		var step: String = "Calibrate the tire gauge: the tires are filled to what it reads."
 		if tire.get("waived", false) or _calibrated_since(farm, farm.TIRE_ID):
-			step = "The tire gauge was calibrated. Nothing more to do."
+			step = "The tire gauge was calibrated. There is nothing more to do."
 		rows.append(_finding("Rover tires: not at the set pressure", _fine(tire), step if latest else "", Tone.WARN))
 	if latest:
 		# A standard that ran out, or was recalled, since the audit: everything it calibrated hangs on it.
@@ -205,7 +205,7 @@ static func _needs_you(farm: Node, report: Dictionary, latest: bool) -> Dictiona
 			rows.append(_finding("%s: broken chain" % farm.instrument_name(id), NO_FINE, _how_to_calibrate(farm, id), Tone.WARN))
 	var title: String = "WHAT NEEDS YOU" if latest else "WHAT VANCE WROTE UP"
 	if rows.is_empty():
-		return _section("needs", title, [], [_row(["Nothing."], Tone.GOOD)])
+		return _section("needs", title, [], [_row(["Nothing needs your attention." if latest else "Vance wrote up nothing in this audit."], Tone.GOOD)])
 	return _section("needs", title, ["What", "Fine", "What to do"] if latest else ["What", "Fine"], rows)
 
 
@@ -220,11 +220,11 @@ static func _next_step(farm: Node, id: String, line: Dictionary) -> String:
 		return "Tagged out now, so it won't be judged. Calibrate it before you use it again."
 	if farm.get_sensor(id) != null and RecoveryChain.paper_fault(farm, id) == "":
 		if line.get("standard", false):
-			return "It has a certificate in date again. Nothing more to do."
+			return "It has a certificate in date again. There is nothing more to do."
 		if line.get("waived", false):
-			return "Your manager calibrated it. Nothing more to do."
+			return "Your manager calibrated it. There is nothing more to do."
 		if _calibrated_since(farm, id):
-			return "Calibrated since the audit. Nothing more to do."
+			return "Calibrated since the audit. There is nothing more to do."
 	return _how_to_calibrate(farm, id)
 
 
@@ -269,7 +269,7 @@ static func _units(farm: Node, report: Dictionary) -> Dictionary:
 		rows.append(_row([farm.instrument_name(line["instrument_id"]), found, limit, share_text(float(line.get("ratio", 0.0))),
 			_due(line), ", ".join([DriftingSensor.band_label(band)] + _marks(line, int(report.get("day", 0))))], _unit_tone(line, band)))
 	if rows.is_empty():
-		return _section("units", "UNITS", [], [_row(["None judged."])])
+		return _section("units", "UNITS", [], [_row(["Vance judged no units in this audit."])])
 	return _section("units", "UNITS", ["Instrument", "As-found error", "Limit (MPE)", "Share of limit", "Due day", "Result"], rows)
 
 
