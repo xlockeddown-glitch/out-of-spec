@@ -17,6 +17,9 @@ const LEGEND_TEXT: int = 18
 const FULL_SIZE_PX: float = 0.8
 const GROW_MAX: float = 1.4
 const PICK_RADIUS_PX: float = 18.0
+## On a phone, places whose signs would lie on each other share the sign of the first kind here.
+const SHARE_PX: float = 13.0
+const SHARE_ORDER: Array[String] = ["quest", "travel", "home", "people", "water", "work"]
 const NOT_HERE: String = "not here now"
 const AWAY_NOTE: String = "You are not on the farm."
 const WAY_OFF_WHY: String = "Lead me there (Show the way is off in Settings)"
@@ -768,6 +771,33 @@ class _LegendIcon extends Control:
 		_MapCanvas.draw_marker(self, size * 0.5, _kind, 7.0, false)
 
 
+## The places with a sign of their own. On a window large enough that is every place that is there.
+## On a phone it is the picked one, then by SHARE_ORDER each that lies on none before it.
+## A finished place is a dot and takes no room; one the pointer is on gets its sign back.
+func signed_rows(rect: Rect2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var pointed: Array[Dictionary] = []
+	for row: Dictionary in _rows:
+		if not bool(row["present"]) or row.kind == "today" or _canvas._quiet(row):
+			continue
+		if bool(row.get("quiet", false)) and row.id != selected_id:
+			pointed.append(row)
+		else:
+			out.append(row)
+	if _grown <= 1.0:
+		return out + pointed
+	var turn: Callable = func(row: Dictionary) -> int: return -1 if row.id == selected_id else SHARE_ORDER.find(row.kind)
+	var kept: Array[Dictionary] = []
+	for want: int in range(-1, SHARE_ORDER.size()):
+		for row: Dictionary in out:
+			if turn.call(row) != want:
+				continue
+			var at: Vector2 = world_to_map(row["at"], rect)
+			if not kept.any(func(other: Dictionary) -> bool: return world_to_map(other["at"], rect).distance_to(at) < SHARE_PX * _grown):
+				kept.append(row)
+	return kept + pointed
+
+
 class _MapCanvas extends Control:
 	var _ui: FarmMapUI
 	var last_label_rects: Array[Rect2] = []
@@ -802,9 +832,6 @@ class _MapCanvas extends Control:
 			if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 				_pick_near(mb.position)
 				accept_event()
-		elif event is InputEventScreenTouch and event.pressed:
-			_pick_near(event.position)
-			accept_event()
 
 	func _nearest(click_px: Vector2) -> String:
 		var rect: Rect2 = FarmMapGround.land_rect(size)
@@ -845,11 +872,11 @@ class _MapCanvas extends Control:
 		var font: Font = ScopeTheme.body_font()
 		var grow: float = _ui._grown
 		_draw_compass(font, PhoneZoom.drawn(self, FarmMapUI.MAP_TEXT))
-		var ink := Color(ScopeTheme.INK, float(FarmMapUI._finished_mark.get("opacity", 0.0)))
+		var faint: float = float(FarmMapUI._finished_mark.get("opacity", 0.0))
 		var radius: float = float(FarmMapUI._finished_mark.get("radius", 0.0)) * grow
 		for row: Dictionary in _ui._rows:
 			if row.present and _quiet(row):
-				draw_circle(FarmMapUI.world_to_map(row.at, rect), radius, ink, true, -1.0, true)
+				_draw_done(FarmMapUI.world_to_map(row.at, rect), radius, faint)
 				last_quiet.append(row.id)
 		# All the small squares go down first, even the picked ones.
 		for row: Dictionary in _ui._rows:
@@ -861,9 +888,7 @@ class _MapCanvas extends Control:
 			_draw_tractor(FarmMapUI.world_to_map(tractor, rect), grow)
 		var picked: Dictionary = {}
 		var hovered: Dictionary = {}
-		for row: Dictionary in _ui._rows:
-			if not row.present or row.kind == "today" or _quiet(row):
-				continue
+		for row: Dictionary in _ui.signed_rows(rect):
 			if row.id == _ui.selected_id:
 				picked = row
 			elif row.id == _hover_id and bool(row.get("quiet", false)):
@@ -889,6 +914,13 @@ class _MapCanvas extends Control:
 				draw_colored_polygon(QuestGuide.arrow_shape(), layer[1])
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		_draw_labels(rect, font, PhoneZoom.drawn(self, roundi(FarmMapUI.MAP_TEXT * grow)), pose, friends)
+
+	## A finished place: a small pale dot with a tick in it, so it reads as done and not as a stone.
+	func _draw_done(at: Vector2, r: float, faint: float) -> void:
+		draw_circle(at, r + 1.0, Color(ScopeTheme.CARD_INK, faint * 0.6), true, -1.0, true)
+		draw_circle(at, r, Color(ScopeTheme.INK, faint), true, -1.0, true)
+		draw_polyline(PackedVector2Array([at + Vector2(-0.5, 0.0) * r, at + Vector2(-0.1, 0.4) * r, at + Vector2(0.55, -0.35) * r]),
+			Color(ScopeTheme.CARD_INK, faint), maxf(1.0, r * 0.28), true)
 
 	func _draw_tractor(at: Vector2, grow: float) -> void:
 		draw_set_transform(at, 0.0, Vector2.ONE * grow)
@@ -937,12 +969,10 @@ class _MapCanvas extends Control:
 		var others: Array[Dictionary] = []
 		var hovered: Dictionary = {}
 		for row: Dictionary in _ui._rows:
-			if not row.present or _quiet(row):
-				continue
-			if row.kind == "today":
+			if row.kind == "today" and bool(row["present"]):
 				for at: Vector2 in row.places.values():
 					marks.append(FarmMapUI.world_to_map(at, rect))
-				continue
+		for row: Dictionary in _ui.signed_rows(rect):
 			marks.append(FarmMapUI.world_to_map(row["at"], rect))
 			var item: Dictionary = {"text": str(row.get("mark", row.name)), "at": row.at, "picked": row.id == _ui.selected_id}
 			if item["picked"]:

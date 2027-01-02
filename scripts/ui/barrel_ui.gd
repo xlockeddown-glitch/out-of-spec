@@ -5,7 +5,6 @@ extends CanvasLayer
 ## Sizes and colours are [PLACEHOLDER].
 
 const GROUP: StringName = &"barrel_screen"
-const PAPER := Color("#fff1d3")
 const INK := ScopeTheme.CARD_INK
 const REACH_SLACK: float = 1.0
 const BODY: int = 24
@@ -37,7 +36,7 @@ var _notch: Label
 var _pump: Label
 var _terms: Label
 var _checked: Label
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Button] = []
 var _close: Button
@@ -84,12 +83,10 @@ func _ready() -> void:
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(18)
+	var style: StyleBoxFlat = PaperTheme.sheet()
+	style.set_content_margin_all(16)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center: CenterContainer = CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -103,15 +100,14 @@ func _ready() -> void:
 	body.add_theme_constant_override(&"separation", 18)
 	_face.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(_face)
-	_title = _text(_face, line("ui_title"), 32, ScopeTheme.INK)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title = PaperTheme.head(_text(_face, line("ui_title"), 32, PaperTheme.TITLE_INK), &"drop", PaperTheme.PEACH)
 	_dial.name = "Dial"
 	_dial.unit = line("ui_kg")
 	_dial.full_scale = BarrelSite.FULL_SCALE_KG
 	_dial.major = 100.0
 	_dial.minor = 10.0
 	_face.add_child(_dial)
-	_reading = _text(_face, "", 28, ScopeTheme.INK)
+	_reading = _text(_face, "", 28, PaperTheme.INK)
 	_reading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_button(_face, "setup")
 	_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -181,7 +177,7 @@ func _row(parent: Control) -> HBoxContainer:
 
 func _card(parent: Control, title: String, compact: bool = false) -> VBoxContainer:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 10 if compact else 14))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 10 if compact else 14))
 	parent.add_child(panel)
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 4 if compact else 6)
@@ -252,7 +248,7 @@ func _layout_repeat(active: bool) -> void:
 		return
 	_repeat = active
 	var style: StyleBoxFlat = _panel.get_theme_stylebox(&"panel") as StyleBoxFlat
-	style.set_content_margin_all(10 if active else 18)
+	style.set_content_margin_all(10 if active else 16)
 	_well.visible = active
 	_drum.visible = active
 	_office.visible = not active

@@ -31,7 +31,7 @@ var _lines: Array = DataManager.get_value(UmbraCase.TABLE, "dark/lines", [])
 
 func open(place: UmbraLedge, watch: Callable) -> void:
 	ledge = place
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	story = _panel(false)

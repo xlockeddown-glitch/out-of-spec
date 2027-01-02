@@ -75,11 +75,11 @@ func _ready() -> void:
 	process_priority = 1000  # after the page has placed itself
 	_keys.visible = false
 	_keys.add_theme_constant_override(&"separation", 24)
-	_keys.theme = ScopeTheme.theme()
+	_keys.theme = PaperTheme.theme()
 	add_child(_keys)
 	_close_key = _strip_key("Close", close_page, func(key: Button, mid: Vector2, r: float) -> void:
-		key.draw_line(mid - Vector2(r, r), mid + Vector2(r, r), ScopeTheme.INK, r * 0.4, true)
-		key.draw_line(mid + Vector2(-r, r), mid + Vector2(r, -r), ScopeTheme.INK, r * 0.4, true))
+		key.draw_line(mid - Vector2(r, r), mid + Vector2(r, r), PaperTheme.TITLE_INK, r * 0.4, true)
+		key.draw_line(mid + Vector2(-r, r), mid + Vector2(r, -r), PaperTheme.TITLE_INK, r * 0.4, true))
 	_up_key = _arrow(-1.0)
 	_down_key = _arrow(1.0)
 	get_tree().node_added.connect(_changed)
@@ -559,7 +559,7 @@ func _let_go() -> void:
 
 func _arrow(way: float) -> Button:
 	return _strip_key("Move up" if way < 0.0 else "Move down", move.bind(way), func(key: Button, mid: Vector2, r: float) -> void:
-		var shade: Color = ScopeTheme.CARD_INK_MUTED if key.disabled else ScopeTheme.INK
+		var shade: Color = ScopeTheme.CARD_INK_MUTED if key.disabled else PaperTheme.TITLE_INK
 		key.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, r * way), mid + Vector2(-r, -r * way * 0.7), mid + Vector2(r, -r * way * 0.7)]), shade))
 
 

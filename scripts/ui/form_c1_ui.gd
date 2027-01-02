@@ -5,7 +5,6 @@ extends CanvasLayer
 ## Sizes and colours are [PLACEHOLDER].
 
 const GROUP: StringName = &"form_c1_screen"
-const PAPER := Color("#fff1d3")
 const INK := ScopeTheme.CARD_INK
 const YOURS := Color("#3f7cb0")
 const SORAS := Color("#3d8f6a")
@@ -22,7 +21,7 @@ var _shade := ColorRect.new()
 var _game: Control = null
 var _panel := PanelContainer.new()
 var _page := VBoxContainer.new()
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
 var _stage: String = ""
@@ -54,11 +53,9 @@ func _ready() -> void:
 	_shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.add_to_group(QuestsUI.MODAL_GROUP)
-	_shade.theme = ScopeTheme.theme()
+	_shade.theme = PaperTheme.theme()
 	add_child(_shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center := CenterContainer.new()
@@ -99,12 +96,12 @@ func _fit() -> void:
 
 func _card(title: String) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 16))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(_page, 16))
 	_page.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 8)
 	panel.add_child(column)
-	_text(column, title, 28)
+	PaperTheme.head(_text(column, title, 28), &"paper", PaperTheme.HONEY)
 	return column
 
 

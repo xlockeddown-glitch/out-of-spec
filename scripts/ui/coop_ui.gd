@@ -292,8 +292,8 @@ static func _chosen_name(player_id: String, farm: Node) -> String:
 static func strip_text(players: Array[String], own_id: String, hosting: bool, too_big: bool, in_bed: Array[String] = [], driver: String = "") -> String:
 	if players.is_empty():
 		return ""
-	if hosting and too_big:
-		return "CO-OP  THE FARM IS TOO BIG TO SHARE, SO FRIENDS CAN'T STAY"
+	if hosting and too_big and in_bed.is_empty():
+		return "CO-OP  THIS FARM IS TOO BIG TO SEND, SO YOUR FRIEND CAN'T PLAY ON IT"
 	if players.size() == 1:
 		return "CO-OP  WAITING FOR FRIENDS  (%s)" % Controls.prompt(&"open_coop")
 	if not in_bed.is_empty():

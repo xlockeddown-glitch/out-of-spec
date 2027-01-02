@@ -775,7 +775,9 @@ func _hub_verb(target: Dictionary) -> String:
 ## A separate prompt per key keeps the can and tank verbs off the interact key.
 func _update_verb_prompt() -> void:
 	var main: Dictionary = verb_target()
-	var offers: Array[Dictionary] = here_actions()
+	# Slice 1271: the first offer only, so two prompts at most. The actions menu lists the others.
+	var all: Array[Dictionary] = here_actions()
+	var offers: Array[Dictionary] = all.slice(0, 1)
 	# A verb that shares a spot with the tank prompts (the hatch beside the parked rover) drops below them.
 	var low: bool = false
 	for offer: Dictionary in offers:
@@ -785,7 +787,7 @@ func _update_verb_prompt() -> void:
 	var shifts: Dictionary = {&"fuel_can": 40, &"dip_fuel_tank": -40, &"calibrate_fuel_gauge": -80}
 	for offer: Dictionary in offers:
 		var shown: Dictionary = {"at": offer.at, "verb": offer.reason, "action": &""} if offer.has("reason") else offer
-		_point_verb(prompts[offer.action], shown, Vector2(0, shifts[offer.action]))
+		_point_verb(prompts[offer.action], shown, Vector2(0, shifts[offer.action]), RoverFuel.more_text(all.size()))
 		prompts.erase(offer.action)
 	for unused: VerbPrompt in prompts.values():
 		unused.clear()
@@ -797,7 +799,7 @@ func here_actions() -> Array[Dictionary]:
 	return _fuel.here_actions(GameState.fuel_gauge_target(GameState.local_player_id), event_fuel_target())
 
 
-func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void:
+func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: String = "") -> void:
 	if prompt == null or target.is_empty() or _world_camera == null:
 		if prompt != null:
 			prompt.clear()
@@ -810,7 +812,7 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2) -> void
 	prompt.limit = _world_view.clear_rect().size
 	prompt.label_camera = _world_camera
 	prompt.label_origin = _world_view.position
-	prompt.point_at(_world_view.position + _world_camera.unproject_position(at) + shift, String(target["verb"]), target.get("action", &"interact") as StringName)
+	prompt.point_at(_world_view.position + _world_camera.unproject_position(at) + shift, String(target["verb"]), target.get("action", &"interact") as StringName, tail)
 
 
 func _unhandled_input(event: InputEvent) -> void:

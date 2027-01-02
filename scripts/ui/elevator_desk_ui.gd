@@ -45,7 +45,7 @@ func _build(column: VBoxContainer) -> void:
 		var height: Label = _text(head, "", 34)
 		height.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_heights.append(height)
-		var pair_label: Label = _text(column, "", SMALL, ScopeTheme.INK_MUTED)
+		var pair_label: Label = _text(column, "", SMALL, PaperTheme.MUTED)
 		pair_label.custom_minimum_size.y = 60  # Two lines, so that a reading moves nothing.
 		_pairs.append(pair_label)
 	_text(column, line("desk_between"), BODY)
@@ -57,7 +57,7 @@ func _build(column: VBoxContainer) -> void:
 			_picked.custom_minimum_size.x = 200
 		_button(picker, "by_%d" % by, SP811.signed(by, 0), _nudge.bind(by)).custom_minimum_size.x = 90
 	_button(picker, "give", line("desk_give"), _give).size_flags_stretch_ratio = 3.0
-	_paid = _text(column, "", SMALL, ScopeTheme.AMBER)
+	_paid = _text(column, "", SMALL, PaperTheme.WARN)
 	_paid.custom_minimum_size.y = 60
 	(func() -> void: if is_inside_tree(): _harmless().grab_focus()).call_deferred()
 

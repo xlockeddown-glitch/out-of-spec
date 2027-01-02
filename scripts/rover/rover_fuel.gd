@@ -167,6 +167,13 @@ func _recall_dip(rid: String) -> void:
 		dipped = rid
 
 
+## What follows the first offer's words when there are more of them: how many, and where they are.
+static func more_text(offers: int) -> String:
+	if offers < 2:
+		return ""
+	return "  +%d more [%s]" % [offers - 1, ActionsMenuUI.CHORD_TEXT if Controls.shown_pad() else Controls.prompt(&"open_actions")]
+
+
 ## Both the prompt and HERE use this order. Keep refusals readable after the live choices.
 func here_actions(tank: Dictionary, can: Dictionary, wheels: Dictionary = {}) -> Array[Dictionary]:
 	var rid: String = tank.get("rover_id", "")

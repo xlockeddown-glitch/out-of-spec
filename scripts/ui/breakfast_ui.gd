@@ -65,10 +65,10 @@ func _ready() -> void:
 	_focus_before = get_viewport().gui_get_focus_owner()
 	_shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	_shade.add_to_group(QuestsUI.MODAL_GROUP)
-	_shade.theme = ScopeTheme.theme()
+	_shade.theme = PaperTheme.theme()
 	_shade.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
 	add_child(_shade)
-	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.ENAMEL_LIP, 4, 18, 16))
+	_panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet(16))
 	_shade.add_child(_panel)
 	# Give wrapping labels a width before their first height request reaches the panel.
 	var space := Control.new()
@@ -80,9 +80,9 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override(&"separation", 10)
 	column.add_child(header)
-	_label(header, line("title"), ScopeTheme.INK, 30)
+	PaperTheme.head(_label(header, line("title"), PaperTheme.TITLE_INK, 30), &"cup", PaperTheme.HONEY)
 	_map = _button(header, "", _ask_about_map)
-	var ring := ScopeTheme.focus_box()
+	var ring := PaperTheme.ring()
 	ring.shadow_size = 0
 	_map.add_theme_stylebox_override("focus", ring)
 	_close = _button(header, line("close"), close)
@@ -93,7 +93,7 @@ func _ready() -> void:
 	column.add_child(body)
 	var paper := PanelContainer.new()
 	paper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	paper.add_theme_stylebox_override(&"panel", ScopeTheme.box(ClockUI.PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	paper.add_theme_stylebox_override(&"panel", PaperTheme.card(body, 14))
 	body.add_child(paper)
 	var log_book := VBoxContainer.new()
 	log_book.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -110,7 +110,7 @@ func _ready() -> void:
 	body.add_child(work)
 	_answers.add_theme_constant_override(&"separation", 10)
 	work.add_child(_answers)
-	_message = _label(work, "", ScopeTheme.AMBER)
+	_message = _label(work, "", PaperTheme.WARN)
 	_shell.note = _message
 	get_viewport().size_changed.connect(_fit)
 	GameState.breakfast_changed.connect(_refresh)
@@ -207,10 +207,10 @@ func _refresh() -> void:
 			_work("signal", _signal)
 		"read_two" when _turned < 2:
 			var screw: String = ["day", "rate"][_turned]
-			_label(_answers, line(screw + "_ask"), ScopeTheme.INK)
+			_label(_answers, line(screw + "_ask"), PaperTheme.INK)
 			_work(screw, _ring if _turned == 0 else _screw)
 		"read_two":
-			_label(_answers, BreakfastCase.question(), ScopeTheme.INK)
+			_label(_answers, BreakfastCase.question(), PaperTheme.INK)
 			for which: String in ["rate", "day"]:
 				_button(_answers, BreakfastCase.choice(which), _send.bind(&"", which))
 		"solved":

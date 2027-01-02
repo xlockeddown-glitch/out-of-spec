@@ -7,7 +7,6 @@ extends CanvasLayer
 const GROUP: StringName = &"sticks_screen"
 const HATCH: String = "hatch"
 const BOOK: String = "book"
-const PAPER := Color("#fff1d3")
 const INK := ScopeTheme.CARD_INK
 const REACH_SLACK: float = 1.0
 const BODY: int = 24
@@ -31,7 +30,7 @@ var _page: int = 0  # The log's open page.
 var _panel: PanelContainer = PanelContainer.new()
 var _said: Label
 var _count: Label
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Button] = []
 var _close: Button
@@ -79,11 +78,9 @@ func _ready() -> void:
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center: CenterContainer = CenterContainer.new()
@@ -91,7 +88,7 @@ func _ready() -> void:
 	shade.add_child(center)
 	center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
-	_text(column, line("ui_title/" + station), 32, ScopeTheme.INK)
+	PaperTheme.head(_text(column, line("ui_title/" + station), 32, PaperTheme.TITLE_INK), &"angle", PaperTheme.HONEY)
 	var card: VBoxContainer = _card(column)
 	_said = _text(card, "", BODY)
 	if station == BOOK:
@@ -142,7 +139,7 @@ func _row(parent: Control) -> HBoxContainer:
 
 func _card(parent: Control) -> VBoxContainer:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 14))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	return _column(panel, 6)

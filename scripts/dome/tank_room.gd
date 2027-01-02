@@ -100,6 +100,11 @@ static func is_tree(tank: ModelSlot) -> bool:
 	return tank.model_path.get_file().begins_with("home_tree")
 
 
+## Which of SHAPES this home has.
+static func shape_of(tank: ModelSlot) -> String:
+	return "burrow" if is_deep(tank) else "tree" if is_tree(tank) else "ground"
+
+
 ## Part of the cut soil of a home with a dug burrow, or of what stands on it. She is seen through the
 ## glass in there, so none of this is ever in front of her.
 static func in_her_soil(shape: Node) -> bool:

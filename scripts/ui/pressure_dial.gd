@@ -40,6 +40,12 @@ static func angle_for(kpa: float, maximum: float = GaugeRules.FULL_SCALE_KPA) ->
 	return deg_to_rad(START_DEG + SWEEP_DEG * t)
 
 
+## 1 when every major mark has room for its number in letters of `px`, 2 when every other one has.
+func numbers_every(radius: float, px: int) -> int:
+	var apart: float = radius * 0.62 * deg_to_rad(SWEEP_DEG) * major / full_scale
+	return 1 if apart > px * 1.9 else 2
+
+
 func _draw() -> void:
 	var middle: Vector2 = size * 0.5
 	var radius: float = minf(size.x, size.y) * 0.5 - 6.0
@@ -50,6 +56,8 @@ func _draw() -> void:
 	draw_circle(middle, radius, FACE)
 	if hi > lo:
 		draw_arc(middle, radius * 0.86, angle_for(lo, full_scale), angle_for(hi, full_scale), 32, BAND, radius * 0.09, true)
+	var px: int = PhoneZoom.drawn(self, maxi(14, int(radius * 0.11)))
+	var every: int = numbers_every(radius, px)
 	var steps: int = roundi(full_scale / minor)
 	for i: int in steps + 1:
 		var kpa: float = i * minor
@@ -57,15 +65,14 @@ func _draw() -> void:
 		var is_major: bool = is_zero_approx(fposmod(kpa, major))
 		var inner: float = radius * (0.78 if is_major else 0.88)
 		draw_line(middle + way * inner, middle + way * (radius - 4.0), INK, 3.0 if is_major else 1.5, true)
-		if is_major and font != null:
-			var px: int = PhoneZoom.drawn(self, maxi(14, int(radius * 0.11)))
+		if is_major and font != null and roundi(kpa / major) % every == 0:
 			var text: String = SP811.number(kpa, 0)
 			var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 			draw_string(font, middle + way * radius * 0.62 + Vector2(-width * 0.5, px * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, INK)
 	if font != null:
 		var unit_px: int = PhoneZoom.drawn(self, maxi(14, int(radius * 0.12)))
 		var unit_w: float = font.get_string_size(unit, HORIZONTAL_ALIGNMENT_LEFT, -1, unit_px).x
-		draw_string(font, middle + Vector2(-unit_w * 0.5, radius * 0.45), unit, HORIZONTAL_ALIGNMENT_LEFT, -1, unit_px, INK)
+		draw_string(font, middle + Vector2(-unit_w * 0.5, radius * (0.45 if radius > px * 5.0 else 0.8)), unit, HORIZONTAL_ALIGNMENT_LEFT, -1, unit_px, INK)
 	if marker >= 0.0:
 		var out: Vector2 = Vector2.from_angle(angle_for(marker, full_scale))
 		var side: Vector2 = out.orthogonal() * radius * 0.05

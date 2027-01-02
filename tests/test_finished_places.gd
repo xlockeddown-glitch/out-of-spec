@@ -126,6 +126,19 @@ func test_repeat_work_keeps_its_mark_after_the_story() -> String:
 		return "")
 
 
+## A person who stays, a boat, the water plant and the like keep their mark after the story.
+func test_places_that_stay_open_keep_their_mark() -> String:
+	return await Lead.new()._farm(func() -> String:
+		_finish_shared()
+		var stays: Array = ["hill_crack", "river_landing", "plant_panel", "plant_tank", "quill_ship", "the_maybe", "umbra_camp"]
+		for entry: Dictionary in FarmMapUI.known_entries(stays.reduce(func(all: Dictionary, id: String) -> Dictionary:
+				all[id] = true
+				return all, {})):
+			if entry.id in stays and not FarmMapUI._has_ongoing_work(entry):
+				return "%s should never step back." % entry.id
+		return "")
+
+
 ## The host's finished shared place and the guest's own open job do not trade marks.
 func test_two_players_keep_their_own_progress() -> String:
 	return await Lead.new()._farm(func() -> String:
@@ -167,7 +180,9 @@ func test_a_finished_place_on_a_phone() -> String:
 			if ui == null or PLACE not in ui._canvas.last_quiet or PLACE_NAME in ui._canvas.last_label_texts:
 				return "The finished place should start as an unlabeled mark on the phone map."
 			var rect: Rect2 = FarmMapGround.land_rect(ui._canvas.size)
-			var tap := InputEventScreenTouch.new()
+			# The engine hands a tap to the map as a left press.
+			var tap := InputEventMouseButton.new()
+			tap.button_index = MOUSE_BUTTON_LEFT
 			tap.position = FarmMapUI.world_to_map(_row(PLACE).at, rect)
 			tap.pressed = true
 			ui._canvas._gui_input(tap)
