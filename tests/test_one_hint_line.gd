@@ -35,6 +35,8 @@ func _on_farm(at: Vector2, body: Callable) -> String:
 	GameState.ensure_player_rover(HOST)
 	CoopWalkers.out.clear()
 	CoopWalkers.riding.clear()
+	# A prop another test left under the pointer still owns the line. The runner does not clear it.
+	Clickable.hovered = null
 	_stand(at)
 	var farm: Node = FarmScene.instantiate()
 	_tree().root.add_child(farm)
