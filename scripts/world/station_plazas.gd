@@ -25,6 +25,7 @@ var _glowing: bool = false
 var _poll_s: float = 0.0
 var _market: Array[Dictionary] = []
 var _market_day: int = -1
+var _floor: MarketFloor
 var _shown: Array[bool] = []
 var _batches: Dictionary[String, MeshInstance3D] = {}
 var _parked: Array[Vector3] = []
@@ -98,7 +99,8 @@ func _ready() -> void:
 	GameState.world_seed_changed.connect(_build_market, CONNECT_DEFERRED)
 	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
 			GameState.crops_changed, GameState.well_changed, GameState.second_changed, GameState.farm_loaded,
-			GameState.nails_changed, GameState.gem_pouch_changed, GameState.pitch_changed, GameState.castles_changed]:
+			GameState.nails_changed, GameState.gem_pouch_changed, GameState.pitch_changed, GameState.castles_changed,
+			GameState.pockets_changed]:
 		changed.connect(_refresh_market, CONNECT_DEFERRED)
 	GameClock.day_started.connect(_refresh_market.unbind(1), CONNECT_DEFERRED)
 	GameState.soil_tilled.connect(_refresh_market.unbind(1), CONNECT_DEFERRED)
@@ -111,12 +113,15 @@ func _process(delta: float) -> void:
 	_poll_s = RoadLamps.POLL_S
 	var street := get_node_or_null("../StreetKit") as StreetKit
 	# A guest hears no morning signal, so the day is looked up here too.
-	if street != null and (street._parked != _parked or _market_day != GameClock.get_day_index()):
-		_parked = street._parked
+	if _market_day >= 0 and (_market_day != GameClock.get_day_index() or (street != null and street._parked != _parked)):
+		if street != null:
+			_parked = street._parked
 		_refresh_market()
 	var now: bool = RoadLamps.glow_now()
 	if now != _glowing:
 		_glowing = now
+		if _floor != null:
+			_floor.light(now)
 		for head: MeshInstance3D in _heads:
 			head.material_override = RoadLamps.head_material(now)
 
@@ -208,7 +213,7 @@ static func market_layout(world_seed: int, day: int) -> Array[Dictionary]:
 
 ## The market and the three outer squares share one survey of the farm. Only try
 ## another spot for permanent scenery, never in response to a player's edits.
-static func _scenery_layout(world_seed: int, day: int, include_outer: bool = true) -> Array[Dictionary]:
+static func _scenery_layout(world_seed: int, day: int, include_outer: bool = true, paving: MarketFloor = null) -> Array[Dictionary]:
 	var market: Dictionary = StationLayout._table()["market"]
 	var gap: float = market.clear_m
 	var ground := FarmBorders.open_ground(world_seed)
@@ -223,6 +228,8 @@ static func _scenery_layout(world_seed: int, day: int, include_outer: bool = tru
 			if _fits(row, taken, ground, finds, gap, ore):
 				rows.append(row)
 				taken.append(row.foot)
+	if paving != null:
+		paving.plan(world_seed, taken, ground, finds, ore)
 	if not include_outer:
 		return rows
 	var outer: Dictionary = StationLayout._table()["outer_squares"]
@@ -337,7 +344,11 @@ static func _market_obstacles(world_seed: int, ground: FarmBorders.Taken) -> Arr
 
 func _build_market() -> void:
 	_market_day = GameClock.get_day_index()
-	var rows := _scenery_layout(GameState.world_seed, _market_day)
+	if _floor == null:
+		_floor = MarketFloor.new()
+		add_child(_floor)
+	_floor.light(RoadLamps.glow_now())
+	var rows := _scenery_layout(GameState.world_seed, _market_day, true, _floor)
 	if rows != _market:
 		_market = rows
 		_shown.clear()
@@ -362,23 +373,29 @@ func _kept_places() -> Array[Vector2]:
 	return out
 
 
+## The same whole footprints for the stands, paving and strings of lights.
+static func _market_work(farm: Node) -> Array:
+	var built: Dictionary[Vector2i, bool] = {}
+	for origin: Vector2i in farm.structures:
+		var rec: Dictionary = farm.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))):
+			built[cell] = true
+	for cell: Vector2i in PingCase.pod_cells(PingCase.of(farm.second_state)) + NanaCase.kept_cells(NanaCase.of(farm.second_state)):
+		built[cell] = true
+	return [built, farm.dug, farm.stone_pieces, Structures.Lots.cells(), GameState.Castles.clearing(), GameState.Shoes.clearing()]
+
+
 ## The street's parked rover list covers both players. Hide a whole piece, including
 ## all its stock and hanging lamps, when any of the cells under it belongs to a player.
 func _refresh_market() -> void:
 	if _market_day != GameClock.get_day_index():
 		_build_market()
 		return
-	var built: Dictionary[Vector2i, bool] = {}
-	for origin: Vector2i in GameState.structures:
-		var rec: Dictionary = GameState.structures[origin]
-		for cell: Vector2i in Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))):
-			built[cell] = true
-	for cell: Vector2i in PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state)):
-		built[cell] = true
 	var places := _kept_places()
 	var gap: float = StationLayout._table()["market"]["clear_m"]
-	var work := [built, GameState.dug, GameState.stone_pieces, Structures.Lots.cells(),
-			GameState.Castles.clearing(), GameState.Shoes.clearing()]
+	var work := _market_work(GameState)
+	if _floor != null:
+		_floor.refresh(GameState, work, places, _parked)
 	var now: Array[bool] = []
 	for row: Dictionary in _market:
 		var foot: Rect2 = row.foot
