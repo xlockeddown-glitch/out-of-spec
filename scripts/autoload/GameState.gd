@@ -2732,6 +2732,12 @@ func farm_to_dict() -> Dictionary:
 	# A reload keeps the trip's rewards. Keep its vein credit too, without banking the live trip.
 	for who: String in _olympus_trip_finds:
 		_credit_olympus_finds(who, out.action_counts)
+	# Keep tonight's paid camp nights through a same-day reload inside gem_state.
+	var paid_campers: Dictionary = Camp.paid_to_save(_campers, GameClock.get_day_index())
+	if not paid_campers.is_empty():
+		out["gem_state"][Camp.PAID_KEY] = paid_campers
+	else:
+		out["gem_state"].erase(Camp.PAID_KEY)
 	# Only the host needs pending bills. Guests get the phone lines at dawn.
 	if not _rescue_notes.is_empty():
 		out["pending_rescue_notes"] = _rescue_notes.duplicate()
@@ -3968,7 +3974,8 @@ func restore_checked_farm(data: Dictionary) -> void:
 	_console_arrivals.clear()
 	_trip_players.clear()
 	_left_below.clear()
-	_campers.clear()
+	_campers = Camp.paid_from_save(gem_state.get(Camp.PAID_KEY), GameClock.get_day_index())
+	gem_state.erase(Camp.PAID_KEY)
 	_car_sleepers.clear()
 	_tea_company.clear()
 	_rescue_notes.assign(data.get("pending_rescue_notes", []))
