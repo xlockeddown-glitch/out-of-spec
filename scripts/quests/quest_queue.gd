@@ -44,7 +44,7 @@ static func pace_problem(pace: Variant) -> String:
 	for key: String in NUMBERS:
 		if not _is_number((pace as Dictionary).get(key)):
 			return "'%s/%s' must be a whole number, 1 or more." % [PACE, key]
-	return ""
+	return FirstWeek.problem(pace[FirstWeek.KEY]) if pace.has(FirstWeek.KEY) else ""
 
 
 static func is_queued(quest: Dictionary) -> bool:

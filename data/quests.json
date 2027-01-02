@@ -3,7 +3,12 @@
   "_pace_note": "Who goes first (QuestQueue). A farm quest that opens by the calendar alone waits its turn: two new ones a morning at most, and none while the farm has plenty open. queue (true or false) says it where the rule would guess wrong. after ({ quest id: step id, or an empty text for the whole quest }): two givers want the same act, or this one talks about what the first asks for, so this quest waits until the first has had it. Its own steps then carry ever, so what is done is not asked for again. offer_line_ahead: what the giver says when a step was done before the quest came. A day_at_most offer may have from, its first day.",
   "pace": {
     "_note": "[PLACEHOLDER] The queue's numbers (QuestQueue). new_a_morning: new quests a morning at most. full_at: with this many open the queue stands still. full_wait_days: a farm that stays full still gets the next one this many days after the last.",
-    "new_a_morning": 2, "full_at": 5, "full_wait_days": 3
+    "new_a_morning": 2, "full_at": 5, "full_wait_days": 3,
+    "first_week": {
+      "_note": "[PLACEHOLDER] A new farm's first days (FirstWeek), for quests that a day, a level or nothing at all opens. Up to last_day a morning brings new_a_morning new ones at most, or few_new_a_morning while fewer than few_open are open. full_at and full_wait_days are as above. in_time: the day by which a quest has to come, full or not. after_a_morning: how many of those that still wait come each morning after last_day, until none is left.",
+      "last_day": 7, "new_a_morning": 1, "few_open": 2, "few_new_a_morning": 2, "full_at": 4, "full_wait_days": 2, "after_a_morning": 1,
+      "in_time": { "warmly_dispatch": 3 }
+    }
   },
   "_forage_note": "[PLACEHOLDER] Paw prints, burrow heap and dew pearl names, hours, prizes, training, ask amounts and time to finish.",
   "_pets_note": "[PLACEHOLDER] Taming gate and goal count. The words were finished by slice 676.",

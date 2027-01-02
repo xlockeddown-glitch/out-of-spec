@@ -28,14 +28,14 @@ signal fuel_refused(reason: String)
 ## The driver set off in a badly worn tractor; once per drive.
 signal service_due(text: String)
 
-const SERVICE_HINT := "The tractor is badly worn. Repair it at the fabrication bench in the dome."
+const SERVICE_HINT := "The rover is badly worn. Repair it at the fabrication bench in the dome."
 ## The steering glitch's warning or plain-text line for this screen; "" clears it.
 signal steer_glitch_changed(text: String)
 
 
 ## Names the get-out and fuel-can keys. Screens show this when the tank is empty.
 static func flat_line() -> String:
-	return "TRACTOR: Out of fuel. Hop off (%s) and pour in a can (%s). Bram sells them." % [Controls.prompt(&"get_out_in"), Controls.prompt(&"fuel_can")]
+	return "ROVER: Out of fuel. Hop off (%s) and pour in a can (%s). Bram sells them." % [Controls.prompt(&"get_out_in"), Controls.prompt(&"fuel_can")]
 
 ## Set by the menu panel while the game runs on behind it (co-op): this screen
 ## then reads no driving keys, as with none held. Rover and walker both obey it.

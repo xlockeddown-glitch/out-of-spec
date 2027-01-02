@@ -681,7 +681,7 @@ func test_get_in_before_the_third_player_hears_about_the_loan() -> String:
 		CoopWalkers._put_in_zone(owner, ZoneDepth.ZONE, 0, [0.0, 0.0, 0.0, 0.0, 0.0])
 		CoopWalkers.stand(rider, at + Vector3.RIGHT)
 		live._walkers._physics_process(0.016)
-		if live.verb_target().get("verb") != "Borrow tractor":
+		if live.verb_target().get("verb") != "Borrow rover":
 			return "Before the crew update the guest should still see Borrow."
 		FarmCommands.guest = true
 		FarmCommands.remote = third._ask

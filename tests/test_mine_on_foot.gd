@@ -454,7 +454,9 @@ func test_seams_pay_once_at_each_depth_and_count_for_bram() -> String:
 	farm.lifts_repaired[ZONE] = [3]
 	farm.add_skill_xp(who, "hand_mining", farm.xp_for_level(61))
 	farm.tools.crystal_pickaxe = 1
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	farm.update_quests()
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	QuestEngine.accept_offer(farm, BuiltWheels.ore_run(), who)
 	var mined: int = 0
 	for depth: int in range(1, MineDepth.MAX_DEPTH + 1):

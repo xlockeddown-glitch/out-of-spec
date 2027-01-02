@@ -574,7 +574,7 @@ func _check_rewards(gs: GameStateScript) -> String:
 		return "Credits, lab XP and skill XP are paid as written: %d CR, %d lab XP, %d XP" % [gs.credits, gs.lab_xp, gs.skill_xp("calibration", HOST)]
 	if gs.quest_point_total() != 1 or gs.quest_points != { HOST: { "paid": 1 } }:
 		return "The quest point is the player's: %s" % [gs.quest_points]
-	if gs.action_counts.has(HOST):
+	if gs.action_counts.get(HOST, {}).keys().any(func(key: String) -> bool: return key != FirstWeek.MARK):
 		return "A quest's lump is not counted as an action."
 	var said: String = "QUEST DONE: Test paid. Reward: %s CR, 60 lab XP, 30 Calibration XP, 1 quest point, an XP certificate (200 XP)." % SP811.integer(1500)
 	if not _has_line(gs, said) or not _has_line(gs, "LIN: Good work."):

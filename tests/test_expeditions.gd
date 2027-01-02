@@ -54,7 +54,9 @@ func _short_day() -> float:
 
 ## The farm takes the quest (the permit is open at lab level 30).
 func _take(gs: GameStateScript, who: Array[String]) -> void:
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	QuestEngine.update(gs, who)
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 
 
 func _count(gs: GameStateScript, who: String, key: String) -> int:

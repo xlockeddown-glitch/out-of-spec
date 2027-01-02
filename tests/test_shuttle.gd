@@ -20,6 +20,7 @@ func _state(credits: int = 500) -> GameStateScript:
 	gs.local_player_id = HOST
 	gs.credits = credits
 	gs.set_meta(&"saved_clock", GameClock.elapsed_days)
+	gs.set_meta(&"saved_week", preload("res://tests/helpers/no_first_week.gd").off())
 	GameClock.elapsed_days = 0.0
 	return gs
 
@@ -32,6 +33,7 @@ func _park_at_terminal(gs: GameStateScript) -> void:
 
 func _done(gs: GameStateScript) -> void:
 	GameClock.elapsed_days = float(gs.get_meta(&"saved_clock"))
+	preload("res://tests/helpers/no_first_week.gd").back(gs.get_meta(&"saved_week"))
 	gs.free()
 
 

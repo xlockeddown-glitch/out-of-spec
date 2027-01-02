@@ -509,7 +509,7 @@ func test_no_refusal_shown_to_a_player_has_an_action_id() -> String:
 func test_term_explanations_exist_and_guide_rows_are_whole() -> String:
 	var terms: Array[String] = ControlsGuideUI.terms()
 	var joined: String = " ".join(terms)
-	for word: String in ["drift", "MPE", "ACCEPT", "CRED"]:
+	for word: String in ["drift", "MPE", "LIMIT", "JOBS", "CRED"]:
 		if not joined.contains(word):
 			return "The guide's terms must explain %s" % word
 	if not terms[0].contains(Controls.prompt(&"rover_zero_steering")):
@@ -550,3 +550,11 @@ func test_term_explanations_exist_and_guide_rows_are_whole() -> String:
 	guide.close()
 	_free(guide)
 	return problem
+
+
+## On a phone-size screen the strip's NEXT line ended right after the quest's name.
+func test_a_small_strip_names_the_step_without_the_title() -> String:
+	for row: Array in [["NEXT: Read the Probe - Walk to the soil probe.", "NEXT: Walk to the soil probe."], ["NEXT: Walk to the soil probe.", "NEXT: Walk to the soil probe."], ["", ""]]:
+		if FieldPhoneHUD.step_only(row[0]) != row[1]:
+			return "'%s' became '%s'" % [row[0], FieldPhoneHUD.step_only(row[0])]
+	return ""

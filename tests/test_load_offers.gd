@@ -789,7 +789,8 @@ func test_the_quest_still_comes_at_its_morning_after_a_reload() -> String:
 			var why: String = loaded.farm_from_dict(_saved(farm))
 			if why == "":
 				loaded.update_quests_on_load()
-			for _day: int in 8:
+			# A farm in its first week gets its new quests one a morning (slice 1270), and this one has a lot waiting.
+			for _day: int in 60:
 				if loaded.quest_state.has(id):
 					break
 				GameClock.elapsed_days = floorf(GameClock.elapsed_days) + 1.0

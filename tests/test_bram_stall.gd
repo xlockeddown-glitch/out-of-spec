@@ -48,6 +48,40 @@ func test_first_focus_and_purchases() -> String:
 		return "")
 
 
+func _ids(ui: OfferSheet) -> Array:
+	return ui.rows.find_children("*", "Button", true, false).map(func(key: Button) -> String: return str(key.get_meta(PadPlace.KEY)))
+
+
+func test_the_harvest_sells_from_the_first_row() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		GameState.harvest_bin.clear()
+		ui.refresh()
+		if "sell" in _ids(ui):
+			return "An empty bin has nothing to sell."
+		GameState.harvest_bin.append({"crop_id": "dust_turnip", "in_spec": true})
+		ui.refresh()
+		var pays: int = GameState.harvest_bin_value(GameState.local_player_id)
+		var had: int = GameState.credits
+		if _ids(ui).is_empty() or _ids(ui)[0] != "sell":
+			return "The sale is not the first row: %s" % [_ids(ui)]
+		if not _press(ui, "sell"):
+			return "The sale can't be pressed."
+		await Engine.get_main_loop().process_frame
+		if not GameState.harvest_bin.is_empty() or GameState.credits != had + pays or "sell" in _ids(ui):
+			return "One press should sell for %d: %d credits more, %s" % [pays, GameState.credits - had, _ids(ui)]
+		return "")
+
+
+func test_on_foot_the_rovers_own_goods_come_last() -> String:
+	return await _at_stall(func(ui: BramStallUI) -> String:
+		GameState.park_rover(GameState.rover_for(GameState.local_player_id), Transform3D(Basis.IDENTITY, Vector3(60.0, 0.0, 60.0)))
+		ui.refresh()
+		var ids: Array = _ids(ui)
+		if ids.slice(-2) != ["treads", "studs"] or ids.find("can") != 0:
+			return "On foot the list is %s." % [ids]
+		return "")
+
+
 func test_standard_needs_two_matching_presses() -> String:
 	return await _at_stall(func(ui: BramStallUI) -> String:
 		ui.tools.pressed.emit()

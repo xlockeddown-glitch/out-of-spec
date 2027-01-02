@@ -247,6 +247,8 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 			# The next starter job comes as soon as the one before it is done, not the next morning.
 			may_offer = may_offer or _comes_early(farm, quest.get("offer", {}))
 			if scope == SCOPE_FARM:
+				if paced and may_offer and FirstWeek.holds(farm, quest, farm.quest_state, farm.HOST_PLAYER_ID):
+					may_offer = false
 				if _update_one(farm, quest, farm.quest_state, present, may_offer, "", played):
 					moved = true
 			elif scope == SCOPE_PLAYER:
@@ -257,21 +259,39 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 					# Kept only once it holds something.
 					var own: Dictionary = farm.player_quest_state.get(player, {})
 					var alone: Array[String] = [player]
-					if _update_one(farm, quest, own, alone, may_offer, player, played, posted):
+					var may: bool = may_offer and not (paced and FirstWeek.holds(farm, quest, own, player))
+					if _update_one(farm, quest, own, alone, may, player, played, posted):
 						farm.player_quest_state[player] = own
 						moved = true
 		# Once nothing else moves: one from the queue, and round again. One that something else
 		# still holds back must not hold up those behind it.
-		if not moved and paced:
+		if not moved and paced and not FirstWeek.has_the_queue(farm):
 			moved = QuestQueue.ready(farm, all, present).any(func(quest: Dictionary) -> bool:
 				return _update_one(farm, quest, farm.quest_state, present, true, "", played))
+		if not moved and paced:
+			moved = FirstWeek.next(farm, all, present).any(func(row: Array) -> bool:
+				return _hand_out(farm, row[0], row[1], present, played, posted_by_quest))
 		if not moved:
 			break
 		changed = true
+	if paced:
+		FirstWeek.note(farm, all, present)
 	# After the rest, so an ask is picked by the lab level this look ends with.
 	if _update_dailies(farm, all, present, offers and only_offer.is_empty(), played):
 		changed = true
 	return changed
+
+
+## Offers one quest that waited its turn (FirstWeek): the farm's, or `owner`'s own.
+static func _hand_out(farm: Node, quest: Dictionary, owner: String, present: Array[String], played: Dictionary, posted_by_quest: Dictionary) -> bool:
+	if owner == "":
+		return _update_one(farm, quest, farm.quest_state, present, true, "", played)
+	var own: Dictionary = farm.player_quest_state.get(owner, {})
+	var alone: Array[String] = [owner]
+	if not _update_one(farm, quest, own, alone, true, owner, played, posted_by_quest.get_or_add(str(quest["id"]), {})):
+		return false
+	farm.player_quest_state[owner] = own
+	return true
 
 
 ## Every quest id of this build.

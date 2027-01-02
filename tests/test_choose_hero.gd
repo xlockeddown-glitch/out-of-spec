@@ -330,7 +330,7 @@ func test_an_old_farm_says_once_where_to_choose() -> String:
 			for i: int in 3:
 				picker._process(0.1)
 			picker.free()
-		if heard.size() != 1 or not "CHARACTER AND TRACTOR" in heard[0]:
+		if heard.size() != 1 or not "CHARACTER AND ROVER" in heard[0]:
 			return "It must say so once, found %s." % [heard]
 		DirAccess.remove_absolute(HazardHints.path)
 		HazardHints._file = null

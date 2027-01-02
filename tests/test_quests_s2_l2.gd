@@ -25,6 +25,7 @@ func _run(body: Callable, fixtures: Array = []) -> String:
 			mine[StringName(str(quest["id"]))] = quest
 		table["quests"] = mine
 	GameClock.elapsed_days = 0.0
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	var gs: GameStateScript = GameStateScript.new()
 	gs.lab_gates_kept = gs.all_lab_gate_ids()  # these tests are not about the lab-level gates
 	gs.build_registry()
@@ -33,6 +34,7 @@ func _run(body: Callable, fixtures: Array = []) -> String:
 	# A body that stops on a script error returns null, which must not pass.
 	var out: Variant = body.call(gs)
 	gs.free()
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	table["quests"] = shipped
 	GameClock.elapsed_days = saved_day
 	return out if out is String else "The test stopped early or did not return a String."

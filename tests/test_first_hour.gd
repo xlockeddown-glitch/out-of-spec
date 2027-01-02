@@ -280,7 +280,7 @@ func _errand(held: Array, runs: bool, saves: bool) -> String:
 	held[0] = farm
 	var rover_at: Vector3 = GameState.parked_rover_transform(GameState.ROVER).origin
 	if not farm.get(&"_walkers").rover_in_reach():
-		if _hint(farm) != "Take the drive coupling back to the tractor" or not _arrow(farm).begins_with("Your tractor  "):
+		if _hint(farm) != "Take the drive coupling back to the rover" or not _arrow(farm).begins_with("Your rover  "):
 			return "Carrying the part: line '%s', arrow '%s'." % [_hint(farm), _arrow(farm)]
 		var home: Array[Vector2] = ErrandPath.find(farm.call(&"_walking_space"), _me(farm), Vector2(rover_at.x, rover_at.z))
 		problem = await _follow(farm, home, func() -> bool: return farm.get(&"_walkers").rover_in_reach())
@@ -409,7 +409,7 @@ func test_the_arrow_obeys_show_the_way_and_the_seat() -> String:
 			return "The errand's arrow is for someone on foot: %s" % [seated]
 		GameState.tractor_job = GameState.TRACTOR_JOB_FIT
 		var back: Dictionary = QuestGuide.showing("", pad)
-		return "" if str(back.get("text", "")).begins_with("Your tractor  ") else "Carrying the part it shows %s." % [back])
+		return "" if str(back.get("text", "")).begins_with("Your rover  ") else "Carrying the part it shows %s." % [back])
 
 
 func test_bram_talks_about_the_tractor_until_it_runs() -> String:

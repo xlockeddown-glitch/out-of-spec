@@ -122,7 +122,7 @@ func test_a_farm_where_nobody_does_anything() -> String:
 			_morning(farm)
 			if _fresh(farm).size() > QuestQueue.number("new_a_morning"):
 				return "Day %d brought %s." % [day, _fresh(farm)]
-			if day == 2 and _fresh(farm) != (["first_calibration", "warmly_dispatch"] as Array[String]):
+			if day == 2 and _fresh(farm) != (["first_calibration"] as Array[String]):
 				return "Day 2 brought %s." % [_fresh(farm)]
 			if _visits(farm) != ["ilses_stone"]:
 				return "On day %d these visitors wait: %s." % [day, _visits(farm)]
@@ -140,7 +140,7 @@ func test_a_farm_where_nobody_does_anything() -> String:
 					continue
 				if quest["id"] in LAB_TURNS:
 					continue
-				if day >= 14 and QuestQueue.is_queued(quest) and not farm.quest_state.has(quest["id"]):
+				if day >= 16 and QuestQueue.is_queued(quest) and not farm.quest_state.has(quest["id"]):
 					return "%s was still waiting on day %d." % [quest["id"], day]
 		if farm.quest_state.has(RecoveryChain.QUEST) or farm.recal_state["offered"]:
 			return "The Long Recal came to a farm that never calibrated anything."
@@ -246,6 +246,10 @@ func test_the_thirsty_probe_waits_for_a_plant_and_keeps_its_own_words() -> Strin
 		if farm.quest_state.has("masa_as_found"):
 			return "MASA asked for the soil probe while Lin's ask was open."
 		# The hygrometer was the first calibration, so MASA starts at the catch.
+		while GameClock.get_day_index() < 7 and not farm.quest_state.has("masa_sticky_catch"):
+			_morning(farm)  # One new story a morning in the first week, so it waits its turn.
+		if not farm.quest_state.has("masa_sticky_catch"):
+			return "The Sticky Catch did not come in the first week."
 		if farm.quest_state["masa_sticky_catch"]["steps_done"] != ["calibrate"] or not "you have calibrated it since" in "\n".join(farm.phone_log):
 			return "The Sticky Catch asked for the hygrometer again: %s" % [farm.quest_state["masa_sticky_catch"]]
 		return "")
@@ -316,7 +320,7 @@ func test_waiting_for_the_audit_has_no_next_or_arrow() -> String:
 		_count(farm, "read_probe")
 		_calibrated(farm, "hygrometer")
 		farm.update_quests([], false)
-		for day: int in [2, 3]:
+		for day: int in [3, 4]:
 			_to_day(farm, day)
 			if "warmly_dispatch" not in _open(farm) or QuestGuide.suggested(farm, HOST) != "":
 				return "On day %d the audit should stay open without a NEXT job." % day
@@ -703,6 +707,9 @@ func _at_lab(farm: GameStateScript, level: int, new_ones: Array[String], busy: i
 	farm.beacons_placed.assign(LavaHub.SPOTS.keys())
 	farm.credibility = 9999
 	farm.lab_xp = farm.xp_for_level(level)
+	# Long past the first week, which has a pace of its own (FirstWeek).
+	GameClock.elapsed_days = 30.0
+	farm.action_counts.clear()
 
 
 ## Mornings until all of `ids` have come, or a line starting with "!" if one brought too many.

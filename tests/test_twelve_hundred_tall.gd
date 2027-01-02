@@ -1,5 +1,6 @@
 extends RefCounted
 
+const NoFirstWeek: GDScript = preload("res://tests/helpers/no_first_week.gd")
 const Tall := preload("res://scripts/quest/footnote_quests.gd")
 const Offers := preload("res://tests/test_load_offers.gd")
 const Duel := preload("res://tests/test_loud_case.gd")
@@ -118,7 +119,8 @@ func test_missing_readings_and_all_hints() -> String:
 		return "" if farm.side_answer(ID, 12.0, who).ok else "Could not retry.")
 
 func test_old_book_before_day_one_and_next_morning() -> String:
-	return Duel.new()._with(func(farm: Node, _who: String) -> String:
+	var week: Dictionary = NoFirstWeek.off()
+	var problem: String = Duel.new()._with(func(farm: Node, _who: String) -> String:
 		GameClock.elapsed_days = -0.25
 		var issue: String = _round_trip(farm)
 		if issue != "":
@@ -147,6 +149,8 @@ func test_old_book_before_day_one_and_next_morning() -> String:
 				issue = "Missed the morning offer."
 		other.free()
 		return issue)
+	NoFirstWeek.back(week)
+	return problem
 
 func test_shadow_from_drawn_roof_and_sun() -> String:
 	return await TownTest.new()._on(func(hub: HullabalooHub, _left: Array[String]) -> String:

@@ -39,7 +39,9 @@ func _run(body: Callable, fixtures: Array) -> String:
 	GameClock.elapsed_days = 0.0
 	CoopSession.players.assign([HOST, GUEST])
 	var gs: GameStateScript = _farm()
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	var out: Variant = body.call(gs)
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	gs.free()
 	table["quests"] = shipped
 	FarmCommands.guest = false

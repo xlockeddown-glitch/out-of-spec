@@ -1,12 +1,16 @@
 {
   "schema_version": "1.0",
   "megacorp_name": "Brightwell-Nonesuch Habitats",
+  "first_morning": {
+    "sender": "BNH Dispatch",
+    "text": "Good morning, and welcome to your farm! This is Dispatch, the office that sends out messages for the whole colony. You'll hear from us every morning. Warmly, Dispatch."
+  },
   "morning_dispatches": [
     {
       "id": "disp_01",
       "sender": "BNH Compliance",
       "severity": "warning",
-      "text": "Reminder: Tractor wheel circumference is 1.4 % over nominal. Unauthorized harvest mileage will be billed as recreational joyriding. Warmly, Dispatch."
+      "text": "Reminder: Rover wheel circumference is 1.4 % over nominal. Unauthorized harvest mileage will be billed as recreational joyriding. Warmly, Dispatch."
     },
     {
       "id": "disp_02",
@@ -188,7 +192,7 @@
       "role": "Scrapyard Rover Mechanic",
       "location": "scrapyard_rover_bay",
       "greetings": [
-        "Morning, Doc. Heard your tractor tried to till a boulder again. Need a fresh axle or a therapist?",
+        "Morning, Doc. Heard your rover tried to till a boulder again. Need a fresh axle or a therapist?",
         "If BNH asks, this whole garage is 'temporarily uncalibrated.' Saves me three hundred credits a week.",
         "Coffee's burnt, treads are bald, and the orbital relay's blinking amber. Standard Tuesday.",
         "Look who crawled out of the spider dome. Bring me anything shiny from the canyon?",
@@ -205,7 +209,7 @@
         "Thirty credits, thanks. If you find it cheaper anywhere on Mars, let me know."
       ],
       "fuel_kindness": [
-        "Here's four liters, on the house. That tractor was sounding rough.",
+        "Here's four liters, on the house. That rover was sounding rough.",
         "Take four liters, no charge. I'm not going to stand here and watch you walk home.",
         "You're out of money and out of fuel? Take the small can, Doc. Come back when the turnips pay."
       ],
@@ -217,7 +221,7 @@
       ],
       "upgrade_and_audit_hints": [
         "Drop a relay post on the north ridge before mining deep. Otherwise your phone lag'll drive that drill straight into a cliff.",
-        "Bring me six crystal ore and I'll bolt wider treads onto your tractor. Cuts steering drift in half on loose dirt.",
+        "Bring me six crystal ore and I'll bolt wider treads onto your rover. Cuts steering drift in half on loose dirt.",
         "When a solar flare hits, park the bots and stay indoors. Saves me welding your bumper back on."
       ],
       "quests": {
@@ -667,9 +671,9 @@
     "short_relay": "Find a relay signal",
     "next_bench": "Calibrate the %s at the lab bench",
     "short_bench": "Calibrate %s",
-    "next_dip": "Dip the fuel tank, by the tractor",
+    "next_dip": "Dip the fuel tank, by the rover",
     "short_dip": "Dip the tank",
-    "next_gauge": "Calibrate the fuel gauge today, by the tractor you dipped",
+    "next_gauge": "Calibrate the fuel gauge today, by the rover you dipped",
     "short_gauge": "Calibrate fuel gauge",
     "next_prove": "Test the pump meter: press Prove the meter at the farm fuel pump",
     "short_prove": "Test pump meter",
@@ -679,8 +683,8 @@
     "short_ask": "Ask for audit at lab",
     "next_pour": "Pour your fuel can into the tank at the farm fuel pump",
     "short_pour": "Pour can into farm tank",
-    "next_take_can": "The farm tank needs fuel. Take the can from your tractor",
-    "short_take_can": "Take can from tractor",
+    "next_take_can": "The farm tank needs fuel. Take the can from your rover",
+    "short_take_can": "Take can from rover",
     "next_order": "The farm tank needs fuel. Order a load at the farm fuel pump",
     "short_order": "Order fuel at the pump",
     "next_buy_can": "The farm tank needs fuel. Get a can from Bram",

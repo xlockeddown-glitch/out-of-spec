@@ -35,6 +35,8 @@ var _prompt_said_at: int = 0
 const PROMPT_AGAIN_MS: int = 3000
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
+## How near (x, z) a walker stands to the middle of a ripe crop's cell to pick it [PLACEHOLDER].
+const CROP_REACH_M: float = 1.8
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
 const VERB_READ_PROBE: String = "Read the soil probe"
 const SENTINEL_QUEST: String = "masa_sticky_catch"
@@ -1174,9 +1176,9 @@ func _tractor_target() -> Dictionary:
 ## "" when the fit succeeded: tractor_fit already posted TRACTOR_FITTED_LINE, and the HUD hears phone_message.
 static func tractor_result_line(picking: bool, problem: String) -> String:
 	if problem != "":
-		return "TRACTOR: " + problem
+		return "ROVER: " + problem
 	if picking:
-		return "TRACTOR: Picked up the %s." % GameState.TRACTOR_PART_NAME
+		return "ROVER: Picked up the %s." % GameState.TRACTOR_PART_NAME
 	return ""
 
 
@@ -1370,6 +1372,10 @@ func _farm_target() -> Dictionary:
 		if telescope.is_finite():
 			scope = {"at": ClaimPatch.ground(telescope) + Vector3.UP,
 				"verb": "Look at the stars", "action": &"interact", "eyepiece": true}
+		# Slice 1270: a ripe crop at the walker's feet, also under the parked rover. Getting in keeps its own key.
+		var ripe: Dictionary = _ripe_crop_target()
+		if not ripe.is_empty() and [nearest, sale, beside, scope, find].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(ripe) < _away_m(other)):
+			return ripe
 		if not find.is_empty() and [nearest, sale, beside_vs_find, scope].all(func(other: Dictionary) -> bool: return other.is_empty() or _away_m(find) < _away_m(other)):
 			# An animal gives way to all the rest, but a find lying farther off than it does not hide it.
 			var visit: Dictionary = _meetings.target() if _meetings != null else {}
@@ -1413,7 +1419,7 @@ func _farm_target() -> Dictionary:
 			var other: RoverController = _walkers.nearby_other_rover()
 			if other != null and CoopWalkers.free_seats(other.rover_id) > 0 and not GameState.tractor_locked(other.rover_id):
 				if CoopWalkers.offer_borrow(other.rover_id):
-					return {"at": other.global_position, "verb": "Borrow tractor", "action": &"get_out_in"}
+					return {"at": other.global_position, "verb": "Borrow rover", "action": &"get_out_in"}
 				return {"at": other.global_position, "verb": "Ride with %s" % CoopUI.player_name(CoopWalkers.driver_of(other.rover_id)), "action": &"get_out_in"}
 		var last: Dictionary = beside if not beside.is_empty() else _ping_map_target()
 		if last.is_empty():
@@ -1539,6 +1545,25 @@ func _look_around() -> bool:
 		return true
 	# Don't give the on-foot refusal on a quick second press.
 	return target.is_empty() and _scenery.quiet(ClaimCase.foot_of(GameState, GameState.local_player_id))
+
+
+## The nearest ripe crop a walker can pick by hand, or {}.
+func _ripe_crop_target() -> Dictionary:
+	var me: Vector2 = ClaimCase.foot_of(GameState, GameState.local_player_id)
+	if GameState.plantings.is_empty() or not me.is_finite():
+		return {}
+	var here: Vector2i = Terrain.cell_at(me)
+	var best: Dictionary = {}
+	for x: int in range(-1, 2):
+		for z: int in range(-1, 2):
+			var cell := Vector3i(here.x + x, 0, here.y + z)
+			if not GameState.is_crop_ready(cell):
+				continue
+			var middle: Vector2 = (Vector2(here + Vector2i(x, z)) + Vector2(0.5, 0.5)) * Terrain.CELL_M
+			var away_m: float = me.distance_to(middle)
+			if away_m <= CROP_REACH_M and (best.is_empty() or away_m < best.away_m):
+				best = {"at": ClaimPatch.ground(middle) + Vector3.UP * 0.5, "verb": "Harvest %s" % GameState.crop_name(GameState.plantings[cell].crop_id), "action": &"interact", "crop": cell, "away_m": away_m}
+	return best
 
 
 ## Whether a rover this walker could get into is less than `away_m` from them.
@@ -4562,6 +4587,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_armed_standard = ""
 				_bram_line = "Take your time, Doc."
 				_refresh_bram()
+			return
+		if nearby.has("crop"):
+			get_viewport().set_input_as_handled()
+			_on_tilled_cell_used(nearby.crop, "", 0, 0)
 			return
 	if event.is_action_pressed(&"interact") and not _tractor_target().is_empty() and not QuestsUI.other_panel_open(get_tree()):
 		get_viewport().set_input_as_handled()

@@ -814,6 +814,7 @@ func test_mood_quest_offer_lifecycle() -> String:
 func test_shipped_quests_ignore_the_givers_mood() -> String:
 	var elapsed: float = GameClock.elapsed_days
 	GameClock.elapsed_days = 0
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	var problems: Array[String] = []
 	# quest, giver's mood, the counter that opens it ("" if none), the counter that completes it
 	for row: Array in [["first_water", "frazzled", "", "plant_crop"],
@@ -841,6 +842,7 @@ func test_shipped_quests_ignore_the_givers_mood() -> String:
 			problems.append("%s could not be completed while %s was %s." % [id, giver, row[1]])
 		farm.free()
 	GameClock.elapsed_days = elapsed
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	return "\n".join(problems)
 
 

@@ -61,7 +61,7 @@ const STOPPED_MPS: float = 0.05
 const FARTHEST_M: float = 500.0
 ## What someone on foot may still ask for [ASSUMPTION].
 const ON_FOOT: Array[StringName] = [
-	&"dig", &"fill",
+	&"dig", &"fill", &"harvest_crop",
 	&"skip_first",
 	&"buy_wide_treads", &"buy_standard", &"buy_ice_studs", &"service_wheels", &"accept_job",
 	&"start_station_project", &"bring_station_project", &"hold_station_project", &"visit_station_project",
