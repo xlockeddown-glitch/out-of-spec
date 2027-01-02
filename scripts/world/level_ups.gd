@@ -41,6 +41,8 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(forget)
 	if DisplayServer.get_name() != "headless":
 		_to_warm = GameState.skill_ids()
+	else:
+		_drawn_once = true
 
 
 ## A load and a guest's first sync: what is there now is not news.
@@ -91,6 +93,9 @@ func _process(delta: float) -> void:
 		return
 	if is_instance_valid(_card):
 		_card.visible = true
+		_card.middle_px = _middle_px()
+		if not _card.small and QuestsUI.other_panel_open(get_tree()):
+			_card.make_small(CARD_SMALL_S)
 	else:
 		_card = null
 	_next_of_mine()
@@ -115,6 +120,7 @@ func _next_of_mine() -> void:
 	var rewards: String = _rewards(news)
 	var keep_s: float = CARD_SMALL_S if page else CARD_WITH_NEWS_S if rewards != "" else CARD_S
 	_card = LevelCard.make(news["skill"], news["level"], rewards, tier, page, keep_s)
+	_card.middle_px = _middle_px()
 	add_child(_card)
 	card_shown.emit(news["skill"], news["level"], page)
 	if page:
@@ -122,7 +128,9 @@ func _next_of_mine() -> void:
 		if _held.is_empty() or tier >= LevelSpark.tier_of(_held["from"], _held["level"]):
 			_held = news
 		return
-	_held = {}  # the newer one is shown, and one is enough
+	# One is enough, unless the one kept back is the greater: that one comes after this.
+	if not _held.is_empty() and tier >= LevelSpark.tier_of(_held["from"], _held["level"]):
+		_held = {}
 	_fire(news, not _mine.is_empty())
 
 
@@ -171,6 +179,20 @@ func _finder() -> Node:
 	return null
 
 
+## Whether this screen's player has a firework over them now.
+func over_me() -> bool:
+	return is_instance_valid(_sparks.get(GameState.local_player_id))
+
+
+## Where the character stands across the screen: the middle of what the phone leaves free.
+func _middle_px() -> float:
+	var finder: Node = _finder()
+	var view: PhoneWorldView = finder.camera.get_viewport().get_parent() as PhoneWorldView if finder != null else null
+	if view == null:
+		return get_tree().root.get_visible_rect().size.x / 2.0
+	return view.global_position.x + view.clear_rect().get_center().x
+
+
 ## What a player is shown as in the open scene, or null. A friend somewhere else has nothing
 ## here, though their parked rover may be.
 static func _shown_here(finder: Node, player_id: String) -> Node3D:
@@ -189,16 +211,19 @@ func _taking_photos() -> bool:
 ## Builds the meshes a little at a time while nothing happens, and has the card draw them once
 ## where nobody sees it, so that the first firework does not hold up the game.
 func _warm_one() -> void:
-	if _to_warm.is_empty():
+	if _to_warm.is_empty() and _drawn_once:
 		return
 	_warm_in -= 1
 	if _warm_in > 0 or SceneSwitcher.is_busy():
 		return
 	_warm_in = WARM_EVERY
-	var finder: Node = _finder()
-	if not _drawn_once and finder != null:
+	# The title screen has nobody to draw it over, however long it stays open.
+	var finder: Node = _finder() if not _drawn_once else null
+	var figure: Node3D = _shown_here(finder, GameState.local_player_id) if finder != null else null
+	if figure != null:
 		_drawn_once = true
-		var spark := LevelSpark.make(_to_warm[0], LevelSpark.PLAIN, finder, finder.camera, 1)
+		var spark := LevelSpark.make(GameState.skill_ids()[0], LevelSpark.PLAIN, figure, finder.camera, 1)
 		spark.length_s = 0.1  # two or three frames of it, each piece too small to see
 		finder.add_child(spark)
-	LevelSpark.warm(_to_warm.pop_back())
+	if not _to_warm.is_empty():
+		LevelSpark.warm(_to_warm.pop_back())

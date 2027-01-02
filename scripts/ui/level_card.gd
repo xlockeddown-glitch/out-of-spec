@@ -8,6 +8,10 @@ const LAYER: int = 91
 const PICTURE_PX: int = 92
 const SMALL_PICTURE_PX: int = 44
 const WORDS_WIDE: float = 380.0
+## Near the character the words wrap sooner, down to this; after that the card itself shrinks.
+const WORDS_NARROW: float = 240.0
+## The card stays this far from the middle of the character, for the firework too [PLACEHOLDER].
+const CLEAR_PX: float = 110.0
 ## The big card stands at the left edge, this far down the screen, clear of the character, the
 ## log and the lines for what a button does [PLACEHOLDER].
 const DOWN: float = 0.34
@@ -19,10 +23,14 @@ var card := PanelContainer.new()
 var words: Label
 var news: Label
 var small: bool = false
+## Where the character stands across the screen (LevelUps).
+var middle_px: float = INF
 
 var _big: MeshInstance3D
 var _age_s: float = 0.0
 var _keep_s: float = 0.0
+var _told: Array = []
+var _lines: VBoxContainer
 
 
 static func make(skill: String, level: int, rewards: String, tier: int, at_edge: bool, keep_s: float) -> LevelCard:
@@ -30,6 +38,7 @@ static func make(skill: String, level: int, rewards: String, tier: int, at_edge:
 	made.name = "LevelCard"
 	made.small = at_edge
 	made._keep_s = keep_s
+	made._told = [skill, level, rewards, tier]
 	made._build(skill, level, rewards, tier)
 	return made
 
@@ -49,15 +58,15 @@ func _build(skill: String, level: int, rewards: String, tier: int) -> void:
 	row.add_theme_constant_override(&"separation", 8 if small else 14)
 	row.add_child(_picture(skill, SMALL_PICTURE_PX if small else PICTURE_PX))
 	var lines := VBoxContainer.new()
+	_lines = lines
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	words = NotebookUI._words(line(skill, level), NotebookSticker.INK, 20 if small else 27)
-	words.autowrap_mode = TextServer.AUTOWRAP_OFF
+	words.autowrap_mode = TextServer.AUTOWRAP_OFF if small else TextServer.AUTOWRAP_WORD_SMART
 	lines.add_child(words)
 	if rewards != "" and not small:
 		news = NotebookUI._words(rewards, NotebookSticker.INK, 20)
 		news.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		news.custom_minimum_size.x = WORDS_WIDE
 		lines.add_child(news)
 	row.add_child(lines)
 	card.add_child(row)
@@ -112,11 +121,13 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not visible:
+		return  # nobody can read it, so its time waits
 	_age_s += delta
 	if _age_s >= _keep_s:
 		queue_free()
 		return
-	_big.rotation = Vector3(0.1, 0.4 * sin(_age_s * 2.4), 0)
+	_big.rotation = Vector3(0.1, 0.0 if GameSettings.reduced_effects() else 0.4 * sin(_age_s * 2.4), 0)
 	_place()
 
 
@@ -125,9 +136,43 @@ func hurry(most_s: float) -> void:
 	_keep_s = minf(_keep_s, maxf(_age_s + COME_S, most_s))
 
 
-func _place() -> void:
+## A page opened over the big card: it goes on as the small one at the edge.
+func make_small(most_s: float) -> void:
+	small = true
+	_keep_s = minf(_keep_s, _age_s + most_s)
+	card.free()
+	card = PanelContainer.new()
+	news = null
+	_build.callv(_told)
+	_place()
+
+
+## How large the card is drawn. In a small window it is larger, yet it stays off the character.
+func _fit() -> float:
 	var fit: float = maxf(1.0, 0.8 / get_tree().root.get_stretch_transform().get_scale().y)
+	if small:
+		return fit
+	var room: float = middle_px - CLEAR_PX - EDGE_PX
+	var around: float = card.get_combined_minimum_size().x - _lines.get_combined_minimum_size().x
+	var whole: float = ceilf(words.get_theme_font(&"font").get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, words.get_theme_font_size(&"font_size")).x) + 2.0
+	var wide: float = maxf(minf(whole if news == null else maxf(whole, WORDS_WIDE), room / fit - around), minf(whole, WORDS_NARROW))
+	if not is_equal_approx(words.custom_minimum_size.x, wide):
+		words.custom_minimum_size.x = wide
+		if news != null:
+			news.custom_minimum_size.x = wide
+		# The box closes around its middle again when the words need fewer lines.
+		card.offset_top = 0.0
+		card.offset_bottom = 0.0
+		card.offset_right = EDGE_PX
+	return minf(fit, room / (around + wide))
+
+
+func _place() -> void:
+	var fit: float = _fit()
 	var come: float = clampf(_age_s / COME_S, 0.0, 1.0)
 	var go: float = clampf((_keep_s - _age_s) / COME_S, 0.0, 1.0)
-	card.scale = Vector2.ONE * fit * (0.85 + 0.15 * LevelSparkMoves._spring(come)) * (1.0 if go >= 1.0 else 0.9 + 0.1 * go)
 	card.modulate.a = minf(come, go)
+	if GameSettings.reduced_effects():
+		card.scale = Vector2.ONE * fit
+		return
+	card.scale = Vector2.ONE * fit * (0.85 + 0.15 * LevelSparkMoves._spring(come)) * (1.0 if go >= 1.0 else 0.9 + 0.1 * go)

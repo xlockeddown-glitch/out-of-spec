@@ -335,6 +335,10 @@ func test_a_guest_is_not_told_a_new_friends_old_levels() -> String:
 	host.player_skill_xp["player_3"]["fishing"] = host.xp_for_level(21)
 	host.player_skill_xp["player_2"]["fishing"] = host.xp_for_level(4)
 	problem += FarmSync.update(FarmSync.capture(host), guest)
+	var so_far: int = heard.size()
+	host.player_skill_xp[host.HOST_PLAYER_ID] = {"fishing": host.xp_for_level(2)}  # their first XP
+	problem += FarmSync.update(FarmSync.capture(host), guest)
+	var at_host: Array = heard.slice(so_far)
 	FarmCommands.guest = was
 	host.free()
 	guest.free()
@@ -342,7 +346,167 @@ func test_a_guest_is_not_told_a_new_friends_old_levels() -> String:
 		return problem
 	if not at_join.is_empty() or not at_friend.is_empty():
 		return "Old levels told: %s, %s" % [at_join, at_friend]
-	return "" if heard.size() == 2 and ["player_3", "fishing", 21] in heard and ["player_2", "fishing", 4] in heard else "New levels: %s" % [heard]
+	if at_host != [["player_1", "fishing", 2]]:
+		return "The host's first level: %s" % [at_host]
+	return "" if so_far == 2 and ["player_3", "fishing", 21] in heard and ["player_2", "fishing", 4] in heard else "New levels: %s" % [heard]
+
+
+# --- The card itself ----------------------------------------------------------------
+
+func test_the_card_tells_what_all_the_levels_bring() -> String:
+	return await _in_place(func(_place: Place) -> String:
+		_level(_me(), "calibration", 30, 1)
+		await _run(0.1)
+		var all: String = LevelUps._card.news.text if LevelUps._card.news != null else ""
+		var said: String = GameState.skill_up_text("calibration", 30, 1)
+		LevelUps.forget()
+		LevelUps._hush_s = 0.0
+		_level(_me(), "calibration", 30, 29)
+		await _run(0.1)
+		var last: String = LevelUps._card.news.text if LevelUps._card.news != null else ""
+		if all == "" or not said.ends_with(all):
+			return "The card says '%s', not the end of '%s'" % [all, said]
+		return "" if all != last else "29 levels at once say no more than one: '%s'" % all)
+
+
+func test_the_card_waits_while_it_is_hidden() -> String:
+	return await _in_place(func(_place: Place) -> String:
+		for photos: bool in [false, true]:
+			LevelUps.forget()
+			LevelUps._hush_s = 0.0
+			_level(_me(), "fishing", 12)
+			await _run(0.5)
+			var card: LevelCard = LevelUps._card
+			var photo: PhotoMode = null
+			if photos:
+				photo = PhotoMode.new()
+				photo.process_mode = Node.PROCESS_MODE_DISABLED
+				_tree().root.add_child(photo)
+				if photo.get_child_count() == 0 or not LevelUps._taking_photos():
+					photo.free()
+					return "Photo mode is not seen."
+			else:
+				_tree().paused = true
+			await _run(8.0)
+			var hidden: bool = is_instance_valid(card) and not card.visible
+			_tree().paused = false
+			if photo != null:
+				photo.free()
+			await _run(0.2)
+			var name: String = "photo mode" if photos else "the pause"
+			if not hidden:
+				return "It is not kept for after %s." % name
+			if not is_instance_valid(card) or not card.visible or card.card.modulate.a < 1.0:
+				return "It does not come back after %s." % name
+			await _run(4.0)
+			if is_instance_valid(card):
+				return "It never goes after %s." % name
+		return "")
+
+
+func test_a_page_opened_later_makes_the_card_small() -> String:
+	return await _in_place(func(_place: Place) -> String:
+		_level(_me(), "calibration", 30, 1)
+		await _run(0.5)
+		var card: LevelCard = LevelUps._card
+		var big: Vector2 = card.card.size
+		var page := Control.new()
+		page.add_to_group(QuestsUI.MODAL_GROUP)
+		_tree().root.add_child(page)
+		await _run(0.2)
+		var now: Rect2 = card.card.get_global_rect()
+		var said: String = card.words.text
+		var is_small: bool = card.small and card.news == null and card.get_child_count() == 1
+		await _run(3.0)
+		page.free()
+		if not is_small or now.size.y > 80.0 or now.size.y >= big.y or now.position.y > 20.0:
+			return "Beside the page it is at %s (it was %s)." % [now, big]
+		if said != LevelCard.line("calibration", 30) or _cards.size() != 1:
+			return "It says '%s', %s" % [said, _cards]
+		return "" if not is_instance_valid(card) else "It stays too long beside the page.")
+
+
+func test_the_greater_firework_is_not_lost() -> String:
+	return await _in_place(func(_place: Place) -> String:
+		var page := Control.new()
+		page.add_to_group(QuestsUI.MODAL_GROUP)
+		_tree().root.add_child(page)
+		_level(_me(), "cooking", 10)
+		await _run(3.0)
+		page.free()
+		_level(_me(), "fishing", 12)
+		await _run(8.0)
+		if _shown != [[_me(), "fishing", LevelSpark.PLAIN], [_me(), "cooking", LevelSpark.TENTH]]:
+			return "Level 10 was held, then came 12: %s" % [_shown]
+		return "")
+
+
+func test_the_card_stays_off_the_character() -> String:
+	return await _in_place(func(_place: Place) -> String:
+		for middle: float in [960.0, 768.0, 600.0, 450.0]:
+			for rewards: String in ["", "Bench time −36 %, as-left error −23 %. 1 more reward."]:
+				var card := LevelCard.make("environmental_monitoring" if LevelSpark.record("environmental_monitoring") else "calibration", 30, rewards, LevelSpark.TENTH, false, 5.0)
+				card.middle_px = middle
+				_tree().root.add_child(card)
+				card._age_s = 1.0
+				for i: int in 3:
+					card._place()
+					await _tree().process_frame
+				var box: Rect2 = card.card.get_global_rect()
+				var at: float = box.get_center().y / _tree().root.get_visible_rect().size.y
+				var scale: float = card.card.scale.x
+				card.free()
+				if box.end.x > middle - 100.0 or scale < 0.7 or absf(at - LevelCard.DOWN) > 0.03:
+					return "With the character at %s it is %s, drawn at %s." % [middle, box, scale]
+		return "")
+
+
+func test_reduced_effects_keep_the_card_still() -> String:
+	var was: bool = GameSettings.reduced_effects()
+	GameSettings.set_reduced_effects(true)
+	var problem: String = await _in_place(func(_place: Place) -> String:
+		_level(_me(), "fishing", 12)
+		var seen: Array = []
+		for i: int in 12:
+			await _run(0.05)
+			var look: Array = [LevelUps._card.card.scale, LevelUps._card._big.rotation]
+			if look not in seen:
+				seen.append(look)
+		return "" if seen.size() == 1 else "The card moves: %s" % [seen])
+	GameSettings.set_reduced_effects(was)
+	return problem
+
+
+func test_it_is_drawn_ahead_once_somebody_is_there() -> String:
+	return await _in_place(func(place: Place) -> String:
+		var me: Node3D = place.figures[_me()]
+		place.figures.erase(_me())
+		LevelUps._drawn_once = false
+		LevelUps._to_warm.clear()
+		await _run(2.0)
+		var early: int = _sparks_in(place).size()
+		place.figures[_me()] = me
+		var late: int = 0
+		for i: int in 20:
+			LevelUps._process(STEP_S)
+			late = maxi(late, _sparks_in(place).size())
+		LevelUps._drawn_once = true
+		return "" if early == 0 and late == 1 and _shown.is_empty() else "Drawn ahead %d times with nobody there, then %d." % [early, late])
+
+
+func test_the_key_hints_make_room() -> String:
+	return await _in_place(func(_place: Place) -> String:
+		var hint := VerbPrompt.new()
+		_tree().root.add_child(hint)
+		_level(_me(), "fishing", 12)
+		await _run(0.1)
+		hint._process(1.0)
+		var during: float = hint.modulate.a
+		await _run(4.0)
+		hint._process(1.0)
+		var after: float = hint.modulate.a
+		hint.free()
+		return "" if during < 0.3 and after == 1.0 else "The hint is at %s under it and %s afterward." % [during, after])
 
 
 # --- In the real places ---------------------------------------------------------------
