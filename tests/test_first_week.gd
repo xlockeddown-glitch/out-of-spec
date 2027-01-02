@@ -191,6 +191,32 @@ func test_a_friend_has_the_same_calm_for_their_own_quests() -> String:
 		return "")
 
 
+## Even a lab at level 56 in the first week only waits for its turn: with no more done than the first calibration,
+## Masa's trap and the Larder's crate still come, and the crate can be sealed.
+func test_the_trap_and_the_larder_only_wait_their_turn() -> String:
+	return _pace._farm(func(farm: GameStateScript) -> String:
+		farm.local_player_id = HOST
+		_pace._morning(farm)
+		farm.lab_xp = farm.xp_for_level(56)
+		farm.quest_state["first_calibration"]["done"] = GameClock.get_day_index()  # Masa waits for it.
+		farm.update_quests()
+		if farm.larder_crate_open():
+			return "The test needs the Larder to wait at first."
+		for _day: int in 30:
+			if farm.larder_crate_open() and farm.quest_state.has("masa_sticky_catch"):
+				break
+			_pace._morning(farm)
+		if not farm.larder_crate_open() or not farm.quest_state.has("masa_sticky_catch"):
+			return "By day %d one of them never came: %s" % [GameClock.get_day_index(), farm.quest_state.keys()]
+		for _i: int in GameState.LARDER_COLONY_SIZE:
+			farm._add_spool(GameState.LARDER_SPECIES, false)
+		farm.hygrometer.error = 0.0
+		if farm.is_in_service(GameState.THERMOMETER_ID):
+			farm.get_sensor(GameState.THERMOMETER_ID).error = 0.0
+		var why: String = farm.larder_crate(HOST)
+		return "" if why == "" else "On day %d the crate doesn't seal: %s" % [GameClock.get_day_index(), why])
+
+
 func test_wrong_numbers_are_refused() -> String:
 	var good: Dictionary = _table()[FirstWeek.KEY]
 	if FirstWeek.problem(good) != "":

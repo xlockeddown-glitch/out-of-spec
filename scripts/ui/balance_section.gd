@@ -16,9 +16,20 @@ var _since: float = SWING_S
 
 func _add_keys() -> void:
 	for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-		_key({Vector2i.LEFT: "←", Vector2i.RIGHT: "→", Vector2i.UP: "↑", Vector2i.DOWN: "↓"}[way], nudge.bind(way))
+		_key("", nudge.bind(way))
 		_across.append(_buttons[-1])
+		_buttons[-1].accessibility_name = {Vector2i.LEFT: "Left", Vector2i.RIGHT: "Right", Vector2i.UP: "Up", Vector2i.DOWN: "Down"}[way]
+		_buttons[-1].draw.connect(_draw_arrow.bind(_buttons[-1], Vector2(way)))
 	add_child(_label)
+
+
+## The game's fonts have no arrows, so it is drawn on the key.
+func _draw_arrow(key: Button, way: Vector2) -> void:
+	var tip: Vector2 = key.size / 2 + way * 11
+	var ink: Color = key.get_theme_color(&"font_color")
+	key.draw_line(tip - way * 22, tip, ink, 3.5, true)
+	for side: int in [-1, 1]:
+		key.draw_line(tip + way, tip - way * 8 + way.orthogonal() * side * 8, ink, 3.5, true)
 
 
 func _row() -> Dictionary:
