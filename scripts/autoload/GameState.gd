@@ -11444,9 +11444,9 @@ func _receive_ice_core_returns(day: int) -> void:
 func _recall_and_post(standard_id: String, standard_error: float, since_day: int, certificate: String = "") -> void:
 	var flagged: Array[Dictionary] = recall(standard_id, standard_error, since_day, certificate)
 	if flagged.is_empty():
-		post_phone("RECALL: no more calibrations made with the %s are suspect." % instrument_name(standard_id, true))  # [PLACEHOLDER]
+		post_phone("The %s was reading too far off, but no more calibrations made with it are suspect." % instrument_name(standard_id, true))  # [PLACEHOLDER]
 		return
-	post_phone("RECALL: %s made with the %s %s" % [_counted(flagged.size(), "calibration"), instrument_name(standard_id, true), _redo(flagged)])
+	post_phone("The %s was reading too far off, so %s made with it %s" % [instrument_name(standard_id, true), _counted(flagged.size(), "calibration"), _redo(flagged)])
 
 
 ## "1 calibration", "3 calibrations".
@@ -11466,11 +11466,11 @@ func _redo(flagged: Array[Dictionary]) -> String:
 			redo[id] = title
 	var text: String = "%s suspect: %s." % ["is" if names.size() == 1 else "are", ", ".join(names)]
 	if redo.is_empty():
-		return text + " Already redone."
+		return text + (" It has" if names.size() == 1 else " They have all") + " been calibrated again since."
 	var which: String = "it" if names.size() == 1 else "them"
 	if redo.size() != names.size():
 		which = ", ".join(redo.values())
-	return text + " Redo %s before the next audit." % which
+	return text + " Calibrate %s again before the next audit." % which
 
 
 ## A standard that was adjusted without a traceable one has a good certificate again. Its as-found
@@ -11519,8 +11519,8 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 		flagged.append(done)
 	if flagged.is_empty():
 		return
-	post_phone("RECALL: %s %s did since the last good one of its %s %s" % [
-		_counted(flagged.size(), "calibration"), robots[robot_id]["name"], get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), _redo(flagged)])
+	post_phone("The %s on %s was reading too far off, so %s the robot did since that sensor's last good one %s" % [
+		get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), robots[robot_id]["name"], _counted(flagged.size(), "calibration"), _redo(flagged)])
 	robots_changed.emit()
 
 

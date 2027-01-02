@@ -1122,6 +1122,7 @@ const OLD_NOTICES: Array[String] = [
 	"ORIN: That is a length, and it holds. The case",
 	"ORIN: You wrung that like someone who has done",
 	"ORIN: Three little lights where there were",
+	"VANCE: Traceable and on time. The license is the farm's; mind",
 	"VANCE: One audit with nothing to write down.",
 	"BRAM: Two rooms wedged tight and the depth",
 	"BRAM: Three cases pried open, and good steel",

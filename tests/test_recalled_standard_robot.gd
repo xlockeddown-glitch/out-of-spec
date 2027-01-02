@@ -433,7 +433,7 @@ func _check_robot_sensor_recall(gs: GameStateScript) -> String:
 	if hand_rec.get("suspect", false):
 		return "Hand work is not the robot's, so it must not be recalled: %s" % [hand_rec]
 	var post: String = str(gs.phone_log.back())
-	if gs.suspect_units.keys() != [TARGET] or not post.contains("RECALL") or not post.contains(gs.instrument_name(TARGET)):
+	if gs.suspect_units.keys() != [TARGET] or not post.contains("was reading too far off") or not post.contains(gs.instrument_name(TARGET)):
 		return "Only the robot's unit is suspect and named in the recall: %s / %s" % [gs.suspect_units, post]
 	if gs.traceability_chain(TARGET)["traceable"]:
 		return "A recalled robot job must break the chain."
@@ -734,7 +734,7 @@ func test_a_recall_keeps_history_without_ordering_redone_work_again() -> String:
 		gs.calibrate(GRIP)
 		var notice: String = gs.phone_log.back()
 		if not robot.get("suspect", false) or hand.get("suspect", false) or gs.suspect_units.has(TARGET) \
-				or not notice.contains("Already redone") or notice.contains("Redo "):
+				or not notice.contains("calibrated again since") or notice.contains("Calibrate "):
 			return "The robot job was already redone: " + notice
 		# The same rule applies when only the older result flips on a standard recall.
 		var standard: String = gs.get_sensor(OTHER).calibrated_by
@@ -746,6 +746,6 @@ func test_a_recall_keeps_history_without_ordering_redone_work_again() -> String:
 		var latest: Dictionary = gs.calibrate(OTHER)
 		gs._recall_and_post(standard, drift, near["day"])
 		notice = gs.phone_log.back()
-		if not near["suspect"] or latest["suspect"] or gs.suspect_units.has(OTHER) or not notice.ends_with("Already redone."):
+		if not near["suspect"] or latest["suspect"] or gs.suspect_units.has(OTHER) or not notice.ends_with("calibrated again since."):
 			return "The standard recall asked for a second redo: " + notice
 		return "")

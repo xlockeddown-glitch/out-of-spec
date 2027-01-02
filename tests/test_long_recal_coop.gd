@@ -134,4 +134,4 @@ func test_a_guest_loses_a_standards_evidence() -> String:
 			return "Both see the suspects: %s, %s" % [farm.suspect_units, copy.suspect_units]
 		if not copy._last_traceable_record(tire).get("suspect", false):
 			return "And the record says so on the guest's screen."
-		return "" if copy.phone_log.any(func(said: Variant) -> bool: return str(said).contains("as-found is lost")) else "And the phone.")
+		return "" if copy.phone_log.any(func(said: Variant) -> bool: return str(said).contains("nobody can tell how far off")) else "And the phone.")

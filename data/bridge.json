@@ -60,7 +60,7 @@
   "heard_s_camp": "TAMSIN: Ours came down in the pod with us. Four of us, one stick, one pea. I’d like to keep something that’s right.",
   "heard_s_bram": "BRAM: I’ve cut every beam on this farm to mine. It’s got my thumb worn into it. You don’t just hand that over.",
   "chose": "%s it is. You can change your mind until the day ends. Then Wendell writes it in ink.",
-  "signed": "You sign Form 12, three times. Wendell reads it twice. AGGIE: Right. B Shift. Off you go. JUNIPER: Can I come up now?",
+  "signed": "You sign Form 12, three times. Wendell reads it twice. AGGIE: Right, B Shift, off you go. JUNIPER: Can I come up now?",
   "endings": {
     "bar": {
       "name": "One bar in the middle",
@@ -101,7 +101,7 @@
       "Juniper comes up the ladder one rung at a time, reading the label on the way.",
       "She stands on the bridge and looks up. She doesn’t write anything down.",
       "JUNIPER: Is it always that big?",
-      "AGGIE: Boots, Juniper. …No. Never mind your boots."
+      "AGGIE: Put your boots on, Juniper. Oh, leave it, you can come as you are."
     ],
     "relieved_camp": [
       "A paper cup is waiting on the rail with a pea in it. The label says: FROM POSY. ITS NAME IS UP TO YOU."

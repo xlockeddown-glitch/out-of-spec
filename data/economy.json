@@ -93,7 +93,7 @@
     "_recovery_note": "Jobs for a lab with a RETURNED TO SPEC stamp (the Long Recal, scripts/metrology/recovery_chain.gd): one at a time on the board in place of an ordinary offer, each once in a farm's life. Every customer and number is [PLACEHOLDER].",
     "instruments": {
       "masa_catch_hygrometer": { "kind": "capacitive relative humidity probe", "range": [10, 90], "unit": "% relative humidity", "tolerance": 5, "resolution": 0.1, "standard_sensitivity": 1, "why": "The catch cup in the tunnels goes by this reading, so the desk wants a spare." },
-      "odalys_radio_hygrometer": { "kind": "capacitive relative humidity probe", "range": [10, 90], "unit": "% relative humidity", "tolerance": 5, "resolution": 0.1, "standard_sensitivity": 1, "why": "Damp air in the radio room means crackle on the recall channel." },
+      "odalys_radio_hygrometer": { "kind": "capacitive relative humidity probe", "range": [10, 90], "unit": "% relative humidity", "tolerance": 5, "resolution": 0.1, "standard_sensitivity": 1, "why": "Damp air in the radio room means crackle on the channel we use to call people home." },
       "tibby_chamber_hygrometer": { "kind": "capacitive relative humidity probe", "range": [10, 90], "unit": "% relative humidity", "tolerance": 3, "resolution": 0.1, "standard_sensitivity": 1, "why": "The humidity in the chamber has to stay the same for the whole test." },
       "rick_bank_probe": { "kind": "capacitance soil moisture probe", "range": [0, 50], "unit": "percentage points of volumetric water content", "tolerance": 4, "resolution": 0.1, "standard_sensitivity": 1, "why": "A bank that takes on water slumps, and the pump house stands on it." },
       "dana_pocket_probe": { "kind": "capacitance soil moisture probe", "range": [0, 50], "unit": "percentage points of volumetric water content", "tolerance": 4, "resolution": 0.1, "standard_sensitivity": 1, "why": "The sitter trims the plots by a probe reading and wants one to check it with." },
@@ -295,7 +295,7 @@
     "expedition_booked_text": "Your expedition to %s left at %s with %s on board, for %s nights at the camp. It cost %s CR from the shared wallet, supplies included. You fly home for free on day %s at %s, or sooner from the return console.",
     "expedition_over_text": "Your expedition to %s is over, and the shuttle brought you home for free.",
     "expedition_abandoned_text": "You left the expedition to %s early. The return shuttle brought you home for free.",
-    "expedition_warn_text": "RECALL: it's getting late. Be in bed at the camp before 02:00. If you aren't, the crew puts you to bed there, which uses a night's supplies. If there are no supplies left, they fly you home for a fee.",
+    "expedition_warn_text": "It's getting late. Be in bed at the camp before 02:00. If you aren't, the crew puts you to bed there, which uses a night's supplies. If there are no supplies left, they fly you home for a fee.",
     "expedition_bedded_text": "You were still up at 02:00, so the crew put you back to bed at the Deimos camp. Tonight was already paid for.",
     "expedition_camped_text": "You were still up at 02:00, so the crew put you to bed at the Deimos camp. That used one night's supplies.",
     "expedition_flown_text": "The camp ran out of supplies at 02:00, so the crew flew you home from %s. They charged %s CR.",

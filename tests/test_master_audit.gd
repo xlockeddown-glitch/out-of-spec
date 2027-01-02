@@ -1089,12 +1089,12 @@ func test_the_phone_counts_in_words() -> String:
 		var name: String = gs.instrument_name(standard, true)
 		var unit: String = gs.instrument_name(gs.STEERING_ID)
 		gs._recall_and_post(standard, 0.0, 0)
-		if gs.phone_log.back() != "RECALL: no more calibrations made with the %s are suspect." % name:
+		if gs.phone_log.back() != "The %s was reading too far off, but no more calibrations made with it are suspect." % name:
 			return "None: %s" % gs.phone_log.back()
 		var mpe: float = gs.get_sensor(gs.STEERING_ID).mpe
 		for wanted: String in [
-				"RECALL: 1 calibration made with the %s is suspect: %s (day 10). Redo it before the next audit." % [name, unit],
-				"RECALL: 2 calibrations made with the %s are suspect: %s (day 10), %s (day 10). Redo %s before the next audit." % [name, unit, unit, unit]]:
+				"The %s was reading too far off, so 1 calibration made with it is suspect: %s (day 10). Calibrate it again before the next audit." % [name, unit],
+				"The %s was reading too far off, so 2 calibrations made with it are suspect: %s (day 10), %s (day 10). Calibrate %s again before the next audit." % [name, unit, unit, unit]]:
 			gs.cal_log.clear()
 			for i: int in wanted.count("(day 10)"):
 				gs.cal_log.append(_cal_row(gs.STEERING_ID, 10, { "standard_id": standard, "as_found": 0.0 }))

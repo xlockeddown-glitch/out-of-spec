@@ -374,7 +374,7 @@ static func _not_judged(farm: Node, report: Dictionary) -> Dictionary:
 		elif waits.has(id):
 			rows.append(_row([CollapseCase.line("audit_waits") % [name, SP811.integer(int(waits[id])), SP811.integer(farm.next_audit_day(int(waits[id])))]]))
 		else:
-			rows.append(_row(["%s: not judged, because it was recalled while its standard was at OIRM. You have calibrated it since." % name]))
+			rows.append(_row(["%s: not judged, because it couldn't be calibrated while its standard was at OIRM. You have calibrated it since." % name]))
 	var excused: Dictionary = {}
 	for line: Dictionary in report["lines"]:
 		if not line.get("excused", false):
