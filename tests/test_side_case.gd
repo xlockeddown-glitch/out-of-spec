@@ -329,6 +329,17 @@ func test_winter_stages() -> String:
 	return ""
 
 
+func test_far_boards_keep_each_reading_in_the_side_book() -> String:
+	for id: String in [DeimosEggQuest.ID, PhobosParcelsQuest.ID, PolarBalloonQuest.ID]:
+		var rule := SideCase.rules(id) as FarBenchQuest
+		if rule == null or id not in SideCase.KEYS:
+			return "Missing rules for " + id
+		for stage: String in rule.stages():
+			if SideCase.problem({id: {"stage": stage}}, null) != "" or SideCase.problem({id: {"stage": stage, "pick": "other"}}, null) == "":
+				return "Invalid book at %s/%s." % [id, stage]
+	return ""
+
+
 func test_warmer_saved_stages() -> String:
 	var rule := SideCase.rules("warm_for_six_hours")
 	if rule == null or rule.stages() != ["asked", "ran", "hours", "why", "moved", "boxed"]:

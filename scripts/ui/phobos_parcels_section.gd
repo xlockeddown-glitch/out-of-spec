@@ -1,7 +1,7 @@
 extends NearlySection
 ## The red parcel moves with the tray only after the strap is pulled tight.
 
-const Q := PhobosParcelsQuest
+const Q := preload("res://scripts/quest/phobos_parcels_quest.gd")
 var elapsed := 0.0
 
 

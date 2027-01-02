@@ -1,7 +1,7 @@
 extends NearlySection
 ## Same scale for the hoop and every tape reading, including a failed fit.
 
-const Q := PolarBalloonQuest
+const Q := preload("res://scripts/quest/polar_balloon_quest.gd")
 
 
 func _row() -> Dictionary:

@@ -1,7 +1,7 @@
 extends NearlySection
 ## Two pencil marks on a straight tube and a wind-up bell.
 
-const Q := DeimosEggQuest
+const Q := preload("res://scripts/quest/deimos_egg_quest.gd")
 
 
 func _row() -> Dictionary:
@@ -19,7 +19,7 @@ func _picture() -> void:
 	if row.stage == "shelf":
 		elapsed = row.value if row.value != Q.WIND else d.home_minutes
 	var level_mm := Q.height(elapsed)
-	var drop: float = 54.0 * (1.0 - level_mm / d.height_mm)
+	var drop: float = 54.0 * (1.0 - float(level_mm) / d.height_mm)
 	_bar(Vector2(23, 134), Vector2(301, 134), P.WOOD_DARK, 8)
 	for x: float in [39.0, 103.0]:
 		_bar(Vector2(x, 13), Vector2(x, 128), P.TEAL_DARK, 6)
@@ -46,5 +46,5 @@ func _picture() -> void:
 	for i: int in 12:
 		var ray := Vector2.from_angle(TAU * i / 12)
 		_bar(at + ray * 29, at + ray * 33, P.INK, 3)
-	_bar(at, at + (Vector2.UP if elapsed >= d.home_minutes else Vector2.RIGHT) * 26, P.INK, 4)
+	_bar(at, at + Vector2.UP.rotated(TAU * maxf(0, d.home_minutes - elapsed) / 60.0) * 26, P.INK, 4)
 	_paper.draw_circle(at, 6, P.GOLD)

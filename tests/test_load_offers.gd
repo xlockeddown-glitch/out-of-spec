@@ -527,6 +527,16 @@ static func _before_pictures(farm: Node) -> void:
 	farm.side_state["twenty_bricks"].merge({"stage": "kept", "pick": "mixed"}, true)
 
 
+static func _before_far_board(farm: Node, zone: String, level: int) -> void:
+	farm.lab_xp = farm.xp_for_level(level)
+	farm._count_quest_action(farm.local_player_id, farm.REACHED_PREFIX + zone)
+	if zone == PolarDepth.ZONE:
+		if zone not in farm.zones_unlocked:
+			farm.zones_unlocked.append(zone)
+	else:
+		farm.shuttle_licensed = true
+
+
 static func _before_frostline(farm: Node) -> void:
 	_before_ruler(farm)
 	if not farm.lab_gates_kept.has("expedition_permit"):
@@ -749,6 +759,9 @@ func _cases() -> Array:
 		["the_wrong_green_stone", _before_wrong_stone, "chet_stage"],
 		["pims_big_tunnel", _before_pim_map, "somewhere_stage", "done"],
 		["the_frostline_clock", _before_frostline, "bridge_stage", "relieved"],
+		[DeimosEggQuest.ID, _before_far_board.bind(Shuttle.DEIMOS, 47), "vote_stage", ""],
+		[PhobosParcelsQuest.ID, _before_far_board.bind(Shuttle.PHOBOS, 49), "vote_stage", ""],
+		[PolarBalloonQuest.ID, _before_far_board.bind(PolarDepth.ZONE, 61), "vote_stage", ""],
 		["a_hands_width", _before_rope, "somewhere_stage", "done"],
 		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
 		["gerald_underground", _before_gerald, "vote_stage", "settled"],

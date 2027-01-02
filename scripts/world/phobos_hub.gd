@@ -269,10 +269,14 @@ func _playing_animal() -> MoonAnimal:
 
 ## What the key works on now.
 func _key_pick() -> Clickable:
-	var pick := _playing_animal().pick() if _playing_animal() != null else _nearby_pick()
-	if pick == null and _board_job != null and GameState.quest_state.has(_board_job.id) \
+	if _playing_animal() != null:
+		return _playing_animal().pick()
+	var pick := _nearby_pick()
+	# The instrument room's reach includes the board. Leave its key at the door.
+	if _board_job != null and GameState.quest_state.has(_board_job.id) and _only_pick() == null \
 			and Clickable.hovered in [null, board_click] and not RoverController.input_blocked \
-			and not PlaytestNotes.is_typing() and distance_to("Board") <= WalkArea.REACH_M:
+			and not PlaytestNotes.is_typing() and distance_to("Board") <= WalkArea.REACH_M \
+			and (pick == null or distance_to("Board") < _flat_m(pick) - SAME_M):
 		return board_click
 	return pick
 

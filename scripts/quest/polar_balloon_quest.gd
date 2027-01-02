@@ -47,7 +47,7 @@ func card(row: Dictionary) -> Dictionary:
 			var choices := {}
 			for cm: float in d.fills_cm:
 				choices[cm] = line("fill", {"n": SP811.integer(roundi(cm))})
-			return question(row, [line("same", f), line("cold", f), line("size", f)], choices)
+			return question(row, [line("same", f), line("size", f)], choices)
 		"photo":
 			return {"title": line("title"), "lines": [line("end")]}
 	return super.card(row)

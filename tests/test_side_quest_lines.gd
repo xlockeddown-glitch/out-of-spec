@@ -1,6 +1,9 @@
 extends RefCounted
 ## Each quest gets its own rule script and just the places that use its words.
 const ALSO: Dictionary[String, String] = {
+	"winifreds_three_minute_egg": "quest/far_bench_quest ui/deimos_egg_section",
+	"alfs_weightless_parcels": "quest/far_bench_quest ui/phobos_parcels_section",
+	"lowells_birthday_balloon": "quest/far_bench_quest ui/polar_balloon_section",
 	"soup_for_two": "white_air white_walk walk_area_scene",
 	"nine_out_of_ten": "fizz_stand hullabaloo_hub",
 	"weighing_asterisk": "weigh_plank hullabaloo_hub",

@@ -3,7 +3,7 @@ extends MeshInstance3D
 ## A shelf on the existing board cap, or a glazed porch against the hut gable.
 ## Each finished piece is one matte mesh, with no new click or collision shape.
 
-const P := TryoutCornerProps
+const P := preload("res://scripts/world/tryout_corner_props.gd")
 
 
 var quest: String

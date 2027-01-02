@@ -45,8 +45,10 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		var stop := TunnelRock.at_in(grid, PolarDepth.plan_for(farm.world_seed).sign)
 		if not at_hub_stop(farm, who, zone, stop, ZoneDepth.REACH_M):
 			return no
-	elif not FarStop.at(farm, who, zone, PhobosHub.SPOTS.Board, 0, PhobosHub.REACH_M):
-		return no
+	else:
+		var board: Vector3 = DeimosHub.DEIMOS_SPOTS.Board if zone == Shuttle.DEIMOS else PhobosHub.SPOTS.Board
+		if not FarStop.at(farm, who, zone, board, 0, PhobosHub.REACH_M):
+			return no
 	sender = who
 	var row: Dictionary = farm.side_state[id]
 	var page := card(row)
@@ -58,7 +60,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 
 
 func step(_farm: Node, row: Dictionary, _key: String) -> Dictionary:
-	row.stage = order[order.find(row.stage) + 1]
+	row.stage = order.front() if row.stage == "" else order[order.find(row.stage) + 1]
 	return {"row": row, "line": card(row).lines[0]}
 
 
