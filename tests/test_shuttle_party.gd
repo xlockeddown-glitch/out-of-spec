@@ -61,7 +61,7 @@ func test_two_at_the_terminal_fly_on_one_booking_and_pay_two_fares() -> String:
 			problems.append("%s is not at the moon off the farm's ground: %s" % [id, gs.place_of(id)])
 		if _reached(gs, id) != 1:
 			problems.append("%s has %d reached counts." % [id, _reached(gs, id)])
-	if heard[0] != 1 or gs.phone_log.filter(func(line: String) -> bool: return line.contains("2 going")).size() != 1:
+	if heard[0] != 1 or gs.phone_log.filter(func(line: String) -> bool: return line.contains("with 2 on board")).size() != 1:
 		problems.append("One change told and one phone line: %d, %s" % [heard[0], gs.phone_log])
 	if gs.action_counts.has(GameStateScript.MANAGER_ID):
 		problems.append("The Manager must not be counted.")

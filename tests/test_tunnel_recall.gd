@@ -6,7 +6,7 @@ extends "res://tests/coop_net.gd"
 const BedsScript: GDScript = preload("res://scripts/autoload/CoopBeds.gd")
 const ClockScript: GDScript = preload("res://scripts/autoload/GameClock.gd")
 
-const WARN_LINE: String = "Recall at 02:00"
+const WARN_LINE: String = "The tunnels close at 02:00"
 
 
 ## Stands in for CoopBeds where a test only needs to know who was put to bed.

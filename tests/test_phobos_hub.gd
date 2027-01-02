@@ -235,8 +235,8 @@ func test_midnight_and_two_never_charge_or_rescue_a_phobos_traveller() -> String
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 0.5)
 	gs._end_due_trips()
 	gs._tick_recall()
-	if gs.credits != 500 or _lines(gs, "Recall at") != 0 or gs.place_of(HOST) != Shuttle.PHOBOS:
-		problems.append("Past 00:00 nothing is warned or charged and the trip goes on: %d CR, %d lines, %s" % [gs.credits, _lines(gs, "Recall at"), gs.place_of(HOST)])
+	if gs.credits != 500 or _lines(gs, "The tunnels close at") != 0 or gs.place_of(HOST) != Shuttle.PHOBOS:
+		problems.append("Past 00:00 nothing is warned or charged and the trip goes on: %d CR, %d lines, %s" % [gs.credits, _lines(gs, "The tunnels close at"), gs.place_of(HOST)])
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 2.0)
 	gs._end_due_trips()
 	gs._tick_recall()

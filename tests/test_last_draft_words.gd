@@ -297,7 +297,7 @@ const NUMBERS: Dictionary[String, String] = {
 	"economy/shuttle/expedition_flown_text": "02 00",
 	"economy/shuttle/expedition_flown_named": "02 00",
 	"economy/shuttle/belt_claim_reach": "first",
-	"economy/shuttle/belt_deep_station": "third first",
+	"economy/shuttle/belt_deep_station": "first third",
 	"economy/shuttle/belt_claim_stale": "06 00",
 	"economy/shuttle/belt_board_news/0": "one",
 	"economy/shuttle/belt_board_news/3": "one pair",

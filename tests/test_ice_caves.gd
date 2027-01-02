@@ -500,7 +500,7 @@ func test_the_midnight_warning_covers_the_caves_once() -> String:
 		return why)
 	var warned: int = 0
 	for line: String in gs.phone_log:
-		if line.contains("Recall at 02:00"):
+		if line.contains("The tunnels close at 02:00"):
 			warned += 1
 	var rescued: int = gs._recall_rescued_day
 	gs.free()
