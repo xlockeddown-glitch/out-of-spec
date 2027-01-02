@@ -52,10 +52,9 @@
       ["cinders", 10.95, 8.16, -19, 0.57, 0.42]
     ]
   },
-  "lamp_height_m": 0.955,
   "valles_marineris": {
     "foot": "zone_valles_lip", "caps": [],
-    "light": {"count": 2, "color": "#FFAD62", "energy": 2.1, "range_m": 6.5},
+    "light": {"color": "#FFAD62", "tint": [1, 0.66, 0.32]},
     "verge": [
       ["canyon_stones", -11.4, 27.18, 20, 1.32, 0.48],
       ["rope_rail", -8.95, 26.69, 10, 0.9, 1.05],
@@ -68,13 +67,12 @@
       ["rope_rail", 12.38, 16.17, 90, 0.97, 0.68],
       ["canyon_stones", -15.3, 21.55, 21, 1.36, 3.08],
       ["canyon_stones", -15.74, 17.24, 72, 0.94, 2.94],
-      ["canyon_stones", 11.81, 13.18, 49, 0.83, 0.88],
       ["canyon_stones", 14.83, 12.12, -16, 0.61, 0.66]
     ]
   },
   "flooded_aquifer": {
     "foot": "zone_aquifer_lip", "caps": [],
-    "light": {"count": 2, "color": "#51E2D4", "tint": [0.42, 1, 1], "energy": 2.3, "range_m": 7.0},
+    "light": {"color": "#51E2D4", "tint": [0.42, 1, 1]},
     "verge": [
       ["drip_barrel", -10.95, 27.0, 25, 1.12, 0.54],
       ["glowcaps", -8.54, 26.55, -12, 1.09, 1.02],

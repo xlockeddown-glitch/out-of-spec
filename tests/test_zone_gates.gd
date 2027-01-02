@@ -234,11 +234,11 @@ func _drawing_problem(zone: String, host: Gates, guest: Gates) -> String:
 				or poses != expected or poses != peer.get_meta(ZoneTrail.PLACED_META) or batch.material_override != glow:
 			return "Bad batch for %s." % batch.name
 	var lights := host.find_children("*", "Light3D", true, false)
-	if lights.size() != (0 if zone in WIRED else 2):
-		return "The gate exceeded or lost its lamp budget."
+	if not lights.is_empty():
+		return "The gate added a real light to the hub."
 	var steam := host.find_children("*", "CPUParticles3D", true, false)
 	if steam.size() != (2 if zone == OlympusDepth.ZONE else 0) \
-			or host.get_child_count() != 1 + batches.size() + steam.size() + lights.size():
+			or host.get_child_count() != 1 + batches.size() + steam.size():
 		return "The steam is on the wrong track."
 	var other_steam := guest.find_children("*", "CPUParticles3D", true, false)
 	for i: int in steam.size():
@@ -273,36 +273,29 @@ func test_gate_lights_follow_guest_time_and_leave_the_farm_alone() -> String:
 func _light_problem(zone: String, gate: Gates) -> String:
 	var skin := (gate.get_node("Gate") as MeshInstance3D).material_override as ShaderMaterial
 	var dim := float(skin.get_shader_parameter("glow"))
-	var lights := gate.find_children("*", "OmniLight3D", true, false)
-	if lights.size() != 2:
-		return "%s needs its own lamp budget." % zone
+	var tint: Vector3 = skin.get_shader_parameter("glow_tint")
+	if (tint.x > tint.z) != (zone == VallesDepth.ZONE):
+		return "The lamp colors belong to the other gate."
+	var lamps := gate.get_node("lamp") as MultiMeshInstance3D
+	var glass := 0
+	for color: Color in lamps.multimesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		glass += int(color.a > 0.0)
+	if glass == 0 or lamps.material_override != skin:
+		return "%s has lamps without glowing glass." % zone
 	GameClock.follow(GameClock.elapsed_at_hour(1, 22.0), GameClock.seconds_per_day, true)
 	gate._process(0.0)
 	if float(skin.get_shader_parameter("glow")) <= dim:
 		return "%s never brightened at dusk." % zone
 	var guest := Gates.new(zone, GameState.world_seed)
+	var late := (guest.get_node("Gate") as MeshInstance3D).material_override as ShaderMaterial
 	var problem := ""
-	for light: OmniLight3D in lights:
-		var peer := guest.get_node(NodePath(light.name)) as OmniLight3D
-		if light.position != peer.position or light.light_energy != peer.light_energy or light.light_color != peer.light_color:
+	for what: String in ["glow", "glow_tint"]:
+		if late.get_shader_parameter(what) != skin.get_shader_parameter(what):
 			problem = "A late guest sees different lighting."
-		if not light.visible or light.light_energy <= 0.0 or light.shadow_enabled:
-			problem = "The night lights must be on without shadow maps."
-		if (light.light_color.r > light.light_color.b) != (zone == VallesDepth.ZONE):
-			problem = "The lamp colors belong to the other gate."
-		var by_lamp := false
-		for piece: Dictionary in gate.pieces:
-			if piece.kind == &"lamp" and _xz(light.position).is_equal_approx(_xz(piece.pose.origin)):
-				by_lamp = light.position.y > piece.pose.origin.y
-		if not by_lamp or light.omni_range <= Vector2(light.position.y, TunnelRock.CELL_M).length():
-			problem = "The light misses its lamp or the ground beside it."
 	guest.free()
 	# A guest receives the next morning in a snapshot, without day_started.
 	GameClock.follow(GameClock.elapsed_at_hour(2, 6.0), GameClock.seconds_per_day, true)
 	gate._process(0.0)
 	if float(skin.get_shader_parameter("glow")) != dim:
 		return "The gate stayed bright after the guest crossed dawn."
-	for light: OmniLight3D in lights:
-		if light.visible:
-			return "%s kept a night light on." % zone
 	return problem

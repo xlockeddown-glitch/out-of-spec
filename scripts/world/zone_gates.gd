@@ -8,7 +8,7 @@ const TRACKS := "res://data/track_gates.json"
 
 var pieces: Array[Dictionary] = []
 var _skin: ShaderMaterial
-var _lamps: Array[OmniLight3D] = []
+var _follows_clock := false
 var _day := -1
 var _lit := false
 var _poll_s := 0.0
@@ -76,26 +76,15 @@ func _init(zone: String, world_seed: int) -> void:
 		drawing.material_override = _skin
 		add_child(drawing)
 	if track.has("light"):
-		_add_lights(groups.get(&"lamp", []), table.lamp_height_m, track.light)
-
-
-func _add_lights(poses: Array, height: float, settings: Dictionary) -> void:
-	if settings.has("tint"):
-		_skin.set_shader_parameter("glow_tint", Vector3(settings.tint[0], settings.tint[1], settings.tint[2]))
-	for i: int in mini(poses.size(), int(settings.count)):
-		var lamp := OmniLight3D.new()
-		lamp.name = "GateLamp%d" % i
-		lamp.position = poses[i] * (Vector3.UP * height)
-		lamp.light_color = Color(settings.color)
-		lamp.light_energy = settings.energy
-		lamp.omni_range = settings.range_m
-		_lamps.append(lamp)
-		add_child(lamp)
-	_refresh_lights()
+		# The lamp glass only glows. The hubs keep the few real lights they have.
+		_follows_clock = true
+		var tint: Array = track.light.tint
+		_skin.set_shader_parameter("glow_tint", Vector3(tint[0], tint[1], tint[2]))
+		_refresh_lights()
 
 
 func _ready() -> void:
-	set_process(not _lamps.is_empty())
+	set_process(_follows_clock)
 
 
 func _process(delta: float) -> void:
@@ -117,8 +106,6 @@ func _refresh_lights() -> void:
 	_lit = on
 	var numbers: Dictionary = StreetKit.table().numbers
 	_skin.set_shader_parameter("glow", numbers.glow_night if on else numbers.glow_day)
-	for lamp: OmniLight3D in _lamps:
-		lamp.visible = on
 
 
 ## The center alone misses the ends of a rail and the pipe's off-center fittings.
