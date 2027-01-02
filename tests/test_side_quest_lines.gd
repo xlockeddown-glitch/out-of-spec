@@ -51,6 +51,10 @@ const ALSO: Dictionary[String, String] = {
 	"four_times_the_boot_washer": "boot_washer ui/washer_section quest/tryout_corner",
 	"how_fast_is_the_river": "river_boat ui/river_hud ui/river_page ui/river_section",
 	"one_button_for_everything": "helper_line ui/button_section",
+	"sunshine_for_lunch": "nearly_room ui/mirror_section",
+	"tea_trolley_falls_over": "nearly_room ui/balance_section",
+	"dancing_teacups": "nearly_room ui/teacups_section",
+	"who_was_here_last_night": "nearly_room ui/trail_section",
 }
 
 ## Pattern, function that builds it, and only the values it can take.
@@ -141,6 +145,10 @@ const BUILT: Dictionary[String, Array] = {
 		["%s", "_hint", ["sums_wrong_1", "sums_wrong_2", "why_wrong_1", "why_wrong_2"]], ["take_%s", "wanted", ["boat", "watch"]], ["ready_%s", "_job", ["down", "up"]]],
 	"one_button_for_everything": [["%s", "card", ["bell", "lights", "stop"]], ["end_%s", "choose", ["bell", "lights", "stop"]],
 		["%s", "hint", ["wrong_double", "wrong_same", "wrong_half", "wrong_all", "wrong_each"]]],
+	"sunshine_for_lunch": [["%s", "card", ["bench", "garden", "window"]], ["end_%s", "choose", ["bench", "garden", "window"]], ["why_%s", "card", ["round", "both", "sun"]]],
+	"tea_trolley_falls_over": [["%s", "card", ["bell", "flag", "tin"]], ["end_%s", "choose", ["bell", "flag", "tin"]], ["hang_%d", "card", [0, 1]]],
+	"dancing_teacups": [["%s", "card", ["chimes", "ribbons", "fish"]], ["end_%s", "choose", ["chimes", "ribbons", "fish"]], ["why_%s", "card", ["wind", "napkin", "rhythm"]]],
+	"who_was_here_last_night": [["%s", "card", ["lamp", "duster", "napkins"]], ["end_%s", "choose", ["lamp", "duster", "napkins"]], ["wheel_%d", "read", [0, 1, 2]]],
 	"mind_the_net": [["see_%d", "card", [0, 1, 2, 3]], ["try_%d", "read", [0, 1, 2, 3]], ["try_name_%d", "show_name", [0, 1, 2, 3]]],
 }
 

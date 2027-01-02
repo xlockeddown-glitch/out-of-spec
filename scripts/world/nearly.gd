@@ -18,6 +18,12 @@ const CELLS: Dictionary[String, Vector2i] = {
 	"track": Vector2i(8, 8), "barrow": Vector2i(12, 7), "hut": Vector2i(3, 3),
 }
 
+const SEE: Dictionary[String, String] = {
+	"mabs": "Talk to Mabs", "tobin": "Talk to Tobin", "bettina": "Talk to Bettina", "osric": "Talk to Osric",
+	"mirror": "Look at the mirror", "trolley": "Look at the tea trolley", "fan": "Look at the fan and the cups",
+	"track": "Look at the ground", "barrow": "Look at the barrow", "hut": "Look at the little door",
+}
+
 
 static func build() -> WalkArea:
 	var area := WalkArea.new()

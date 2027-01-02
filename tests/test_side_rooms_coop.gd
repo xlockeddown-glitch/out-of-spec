@@ -525,3 +525,75 @@ func test_nobody_gets_into_the_brick_town_from_elsewhere() -> String:
 		if _in(Hairbreadth.ID) != (how == "arch"):
 			return _done("In from the %s: %s." % [how, _in(Hairbreadth.ID)])
 	return _done("")
+
+
+## The same for the canyon and its crawl, which has the way into Nearly (slice 1265).
+func _start_in_valles(on_foot: bool = true, cell: Vector2i = Vector2i(1, 8)) -> bool:
+	var farm: Node = _hw.farm
+	var hatch: Vector3 = VallesCrawl.hub_position()
+	farm.walkers_node = _hw
+	farm.rovers_node = _hw.rovers
+	for walkers: Node in [_hw, _gw]:
+		if walkers == null:
+			continue
+		walkers.farm.rover_zone = VallesDepth.ZONE
+		walkers.farm.rover_depth = 0
+		walkers.farm.player_places[_gid] = [VallesDepth.ZONE, 0]
+		walkers.farm.player_places[HOST_ID] = [ZonePresence.FARM, 0]
+		walkers.farm.rover_transforms[GameState.TUNNEL_ROVER] = Transform3D(Basis.IDENTITY, hatch)
+		for table: Dictionary in [walkers.in_area, walkers.in_zone, walkers.out, walkers._by_hatch, walkers._side_passes, walkers._side_left]:
+			table.erase(_gid)
+		if on_foot:
+			walkers._put_in_zone(_gid, VallesDepth.ZONE, 0, [hatch.x, 0.0, hatch.z, 0.0, 0.0])
+	_hear(_pose(VallesCrawl.ID, Vector2i(1, 8)))
+	if cell != Vector2i(1, 8):
+		_hear(_pose(VallesCrawl.ID, cell), 20000)
+	return _in(VallesCrawl.ID)
+
+
+func test_a_guest_goes_from_the_canyon_crawl_to_nearly_and_back_up_the_hatch() -> String:
+	_open(true)
+	for on_foot: bool in [true, false]:
+		if not _start_in_valles(on_foot):
+			return _done("The guest did not get into the crawl (on foot: %s)." % on_foot)
+		_walk(VallesCrawl.ID, Nearly.ARCH_LAND)
+		_leave()
+		_walk(Nearly.ID, Nearly.INSIDE_LAND)
+		if not _in(Nearly.ID) or _hw.farm.place_of(_gid) != VallesDepth.ZONE:
+			return _done("The host does not have the guest in the village (on foot: %s)." % on_foot)
+		_walk(Nearly.ID, Nearly.CELLS.trolley)
+		_walk(Nearly.ID, Nearly.INSIDE_LAND)
+		_leave()
+		_walk(VallesCrawl.ID, Nearly.ARCH_LAND)
+		if not _in(VallesCrawl.ID):
+			return _done("The arch did not let the guest back into the crawl (on foot: %s)." % on_foot)
+		_walk(VallesCrawl.ID, Vector2i(1, 8))
+		_leave()
+		if _hw.is_in_area(_gid) or _hw.farm.place_of(_gid) != VallesDepth.ZONE or _hw.beside_rover(_gid) != on_foot:
+			return _done("Up the hatch the guest is in the hub (on foot: %s)." % on_foot)
+		if on_foot and _hw.spot(_hw.pose_of(_gid)).distance_to(VallesCrawl.hub_position()) > 0.1:
+			return _done("The guest does not stand at the hatch.")
+	return _done("")
+
+
+func test_nobody_gets_into_nearly_from_elsewhere() -> String:
+	_open()
+	var town: Array = _pose(Nearly.ID, Nearly.INSIDE_LAND)
+	_hw.farm.player_places[_gid] = [ZonePresence.FARM, 0]
+	_hw.open_side_door(_gid, Nearly.GATE, _now)
+	_hear(town)
+	if _in(Nearly.ID):
+		return _done("Straight in from the farm.")
+	for how: String in ["farm", "hub", "arch"]:
+		if not _start_in_valles(true, Nearly.ARCH_LAND):
+			return _done("The guest did not get to the arch.")
+		_hear_left(VallesCrawl.ID)
+		if how == "farm":
+			_hw.farm.player_places[_gid] = [ZonePresence.FARM, 0]
+		elif how == "hub":
+			var hatch: Vector3 = VallesCrawl.hub_position()
+			_hear([hatch.x, 0.0, hatch.z, 0.0, 0.0, WalkersScript.zone_tag(VallesDepth.ZONE, 0)])
+		_hear(town)
+		if _in(Nearly.ID) != (how == "arch"):
+			return _done("In from the %s: %s." % [how, _in(Nearly.ID)])
+	return _done("")

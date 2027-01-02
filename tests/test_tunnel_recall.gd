@@ -174,7 +174,7 @@ func test_only_a_walk_room_below_gets_the_local_recall() -> String:
 	CoopScenes.scene_at = func() -> String: return WalkAreaScene.SCENE_PATH
 	var problems: Array[String] = []
 	# The brick town and its tower top are rooms behind a crawl, and the lift car has no hatch.
-	var below: Array[String] = [MineCrawl.ID, Hairbreadth.ID, TowerTop.ID, ElevatorRooms.CAR_ID]
+	var below: Array[String] = [MineCrawl.ID, Hairbreadth.ID, TowerTop.ID, Nearly.ID, ElevatorRooms.CAR_ID]
 	for room: String in [ColonyRuin.ID, CircusTank.ID] + below:
 		var gs: GameStateScript = _state(500, 0)
 		gs.rover_zone = MineDepth.ZONE

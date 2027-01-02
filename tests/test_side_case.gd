@@ -432,6 +432,24 @@ func test_twenty_bricks_book() -> String:
 	return ""
 
 
+func test_the_books_of_nearly() -> String:
+	var wanted: Dictionary[String, Array] = {
+		SunshineQuest.ID: [["ten", "turn", "why", "where", "lit"], ["bench", "garden", "window"]],
+		TrolleyQuest.ID: [["plate", "load", "sign", "rolling"], ["bell", "flag", "tin"]],
+		TeacupsQuest.ID: [["sweep", "night", "why", "hang", "quiet"], ["chimes", "ribbons", "fish"]],
+		NightVisitorQuest.ID: [["tape", "width", "find", "door", "job", "met"], ["lamp", "duster", "napkins"]],
+	}
+	for id: String in wanted:
+		var rule := SideCase.rules(id)
+		var stages: Array = wanted[id][0]
+		if rule == null or rule.stages() != stages:
+			return "Missing stages for " + id
+		for n: int in stages.size():
+			if rule.picks(stages[n]) != (wanted[id][1] if n >= stages.size() - 2 else []):
+				return "Wrong choices at %s/%s" % [id, stages[n]]
+	return ""
+
+
 func test_dados_picture_wall_book() -> String:
 	var rule := SideCase.rules("dados_picture_wall")
 	if rule == null or rule.stages() != ["asked", "trying", "count", "more", "why", "choice", "kept"]:

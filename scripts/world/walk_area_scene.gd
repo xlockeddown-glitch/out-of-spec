@@ -264,6 +264,12 @@ func _ready() -> void:
 		_torch.visible = false
 		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
 		TowerTopRoom.build(self)
+	if area.id == VallesCrawl.ID:
+		NearlyRoom.build_arch(self)
+	if area.id == Nearly.ID:
+		_torch.visible = false
+		CoopWalkers.area_moved(area.id, walker.global_position, walker.rotation.y, 0.0)
+		NearlyRoom.build(self)
 	if ElevatorRooms.has(area.id):
 		_build_elevator_props()
 		if area.id == ElevatorRooms.CAR_ID:
@@ -1761,7 +1767,7 @@ func _build_floor_and_walls() -> void:
 		return
 	# Floor, walls, water and rubble are drawn as a few merged meshes (slice 469); the bodies are one to a cell.
 	# The brick town and its tower lay their own paving.
-	if not area.id in [Hairbreadth.ID, TowerTop.ID]:
+	if not area.id in [Hairbreadth.ID, TowerTop.ID, Nearly.ID]:
 		CrawlGround.lay(_root, area, _vents.grate)
 	for y: int in area.height():
 		for x: int in area.width():

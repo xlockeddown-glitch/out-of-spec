@@ -278,7 +278,7 @@ func _cell_of(area: WalkArea, at: Vector3) -> Vector2i:
 # These rooms build their own terrain. Check the surface under every cell against
 # the real support, including raised ground where a flat cave floor would float.
 func _own_ground(area: WalkArea, called: String) -> String:
-	var flat: bool = area.id in [RelayHut.ID, CircusTank.ID, Hairbreadth.ID, TowerTop.ID]
+	var flat: bool = area.id in [RelayHut.ID, CircusTank.ID, Hairbreadth.ID, TowerTop.ID, Nearly.ID]
 	var previous: String = WalkAreaScene.area_id
 	var arrival: Vector2i = WalkAreaScene.arrive_cell
 	var scene: WalkAreaScene = (load(WalkAreaScene.SCENE_PATH) as PackedScene).instantiate()
@@ -330,7 +330,7 @@ func _floor_name(id: String) -> String:
 		return "CrawlGroundBoards"
 	if id == CircusTank.ID:
 		return "Ring"
-	if id in [Hairbreadth.ID, TowerTop.ID]:
+	if id in [Hairbreadth.ID, TowerTop.ID, Nearly.ID]:
 		return "Solid"
 	return "CrawlGround"
 

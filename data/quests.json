@@ -3405,6 +3405,58 @@
         {"id": "peel", "text": "Peel the frost along Noor's crack without any gaps.", "check": "game_known", "game": "frost_zippers"}
       ],
       "rewards": {"credits": 25, "lab_xp": 25, "phone": "I've started on the frost scarf, and my brother wants one too. There are more frosty cracks around your farm to peel."}
+    },
+    {
+      "id": "sunshine_for_lunch", "kind": "story", "giver": "mabs", "title": "Sunshine for Lunch", "scope": "farm", "side": true, "queue": false,
+      "gates": {"lab_level": 24}, "offer": {"when": "zone_visited", "zone": "valles_marineris"},
+      "offer_line": "I'm Mabs, from the village of Nearly in the canyon wall. Could you help us get some sun on our lunch table? We're behind the round door in the canyon crawlspace.",
+      "steps": [
+        {"id": "ten", "text": "Go through the round door in the canyon crawlspace and ask Mabs about the sun.", "check": "side_stage", "quest": "sunshine_for_lunch", "is": ["ten", "turn", "why", "where", "lit"]},
+        {"id": "turn", "text": "Turn the mirror in Nearly 10 degrees and see how far the sun moves.", "check": "side_stage", "quest": "sunshine_for_lunch", "is": ["turn", "why", "where", "lit"]},
+        {"id": "why", "text": "Turn the mirror until the sun lands on the lunch table.", "check": "side_stage", "quest": "sunshine_for_lunch", "is": ["why", "where", "lit"]},
+        {"id": "where", "text": "Find out at the mirror why the sun moves twice as far.", "check": "side_stage", "quest": "sunshine_for_lunch", "is": ["where", "lit"]},
+        {"id": "lit", "text": "Tell Mabs where the small mirror should send some light.", "check": "side_stage", "quest": "sunshine_for_lunch", "is": ["lit"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "We have lunch in the sun every day now. Osric brought a hat, and Tobin brought the same hat. Thank you for turning our mirror!"}
+    },
+    {
+      "id": "tea_trolley_falls_over", "kind": "story", "giver": "tobin", "title": "The Tea Trolley Falls Over", "scope": "farm", "side": true, "queue": false,
+      "gates": {"quest_done": "sunshine_for_lunch"}, "offer": {"when": "always"},
+      "offer_line": "It's Tobin, from Nearly. My tea trolley keeps falling over, and I'm running out of dry socks. Could you come and have a look at it?",
+      "steps": [
+        {"id": "plate", "text": "Ask Tobin in Nearly about the tea trolley.", "check": "side_stage", "quest": "tea_trolley_falls_over", "is": ["plate", "load", "sign", "rolling"]},
+        {"id": "load", "text": "Hang up the trolley's side plate and find its balance point.", "check": "side_stage", "quest": "tea_trolley_falls_over", "is": ["load", "sign", "rolling"]},
+        {"id": "sign", "text": "Slide the kettles until the tea trolley balances.", "check": "side_stage", "quest": "tea_trolley_falls_over", "is": ["sign", "rolling"]},
+        {"id": "rolling", "text": "Tell Tobin what to put on the tea trolley.", "check": "side_stage", "quest": "tea_trolley_falls_over", "is": ["rolling"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "The trolley brought me my own tea this morning. I didn't know what to do with my hands. Thank you!"}
+    },
+    {
+      "id": "dancing_teacups", "kind": "story", "giver": "bettina", "title": "The Dancing Teacups", "scope": "farm", "side": true, "queue": false,
+      "gates": {"quest_done": "tea_trolley_falls_over"}, "offer": {"when": "always"},
+      "offer_line": "It's Bettina, from Nearly. My teacups dance whenever the big fan runs, and two of them danced off the shelf. Could you come and help?",
+      "steps": [
+        {"id": "sweep", "text": "Ask Bettina in Nearly about the teacups.", "check": "side_stage", "quest": "dancing_teacups", "is": ["sweep", "night", "why", "hang", "quiet"]},
+        {"id": "night", "text": "Move the fan lever and find the speed that shakes the cups most.", "check": "side_stage", "quest": "dancing_teacups", "is": ["night", "why", "hang", "quiet"]},
+        {"id": "why", "text": "Find a speed with fresh air and quiet cups.", "check": "side_stage", "quest": "dancing_teacups", "is": ["why", "hang", "quiet"]},
+        {"id": "hang", "text": "Find out at the fan why the cups stand still.", "check": "side_stage", "quest": "dancing_teacups", "is": ["hang", "quiet"]},
+        {"id": "quiet", "text": "Tell Bettina what to hang in front of the fan.", "check": "side_stage", "quest": "dancing_teacups", "is": ["quiet"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "All my guests slept until breakfast. One of them asked who folds the napkins so nicely, and I have no idea."}
+    },
+    {
+      "id": "who_was_here_last_night", "kind": "story", "giver": "osric", "title": "Who Was Here Last Night?", "scope": "farm", "side": true, "queue": false,
+      "gates": {"quest_done": "dancing_teacups"}, "offer": {"when": "always"},
+      "offer_line": "It's Osric, the night watchman in Nearly. Somebody was here last night, and they swept the whole village. Could you help me find out who it was?",
+      "steps": [
+        {"id": "tape", "text": "Ask Osric in Nearly about last night's visitor.", "check": "side_stage", "quest": "who_was_here_last_night", "is": ["tape", "width", "find", "door", "job", "met"]},
+        {"id": "width", "text": "Measure the flour trail and work out how far the wheel rolls in one turn.", "check": "side_stage", "quest": "who_was_here_last_night", "is": ["width", "find", "door", "job", "met"]},
+        {"id": "find", "text": "Work out how wide the wheel is.", "check": "side_stage", "quest": "who_was_here_last_night", "is": ["find", "door", "job", "met"]},
+        {"id": "door", "text": "Measure the wheels around Nearly and find the one that fits.", "check": "side_stage", "quest": "who_was_here_last_night", "is": ["door", "job", "met"]},
+        {"id": "job", "text": "Knock on the little round door of the hut in Nearly.", "check": "side_stage", "quest": "who_was_here_last_night", "is": ["job", "met"]},
+        {"id": "met", "text": "Choose what Tuppence should do at night.", "check": "side_stage", "quest": "who_was_here_last_night", "is": ["met"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Tuppence and I did the night round together. I stayed awake for nearly all of it. Thank you for finding her!"}
     }
   ],
   "keepsakes": [

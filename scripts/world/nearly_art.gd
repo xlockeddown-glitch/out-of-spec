@@ -76,7 +76,7 @@ func _pot(line: Array[Vector2], tints: Array[Color], at: Vector3, seed_of: int, 
 func _shingle(at: Transform3D, tint: Color) -> void:
 	_stamp(_mold("nearly_shingle", func(kit: RoundKit) -> void:
 		var rows: Array[PackedVector3Array] = []
-		for step: Vector2 in [Vector2(1.0, 0.0), Vector2(0.98, 0.09), Vector2(0.72, 0.15)] as Array[Vector2]:
+		for step: Vector2 in [Vector2(1.0, 0.0), Vector2(0.86, 0.13)] as Array[Vector2]:
 			var row := PackedVector3Array()
 			for point: Vector2 in [Vector2(-0.5, 0.1), Vector2(-0.52, -0.5), Vector2(-0.38, -0.82), Vector2(0, -1.0), Vector2(0.38, -0.82), Vector2(0.52, -0.5), Vector2(0.5, 0.1)] as Array[Vector2]:
 				row.append(Vector3(point.x * step.x, (point.y + 0.4) * step.x - 0.4, step.y))
@@ -158,7 +158,7 @@ func round_door(at: Vector3, turn: float, wide: float, high: float, tint: Color,
 	frame = was * pose(at, Vector3(0, turn, 0))
 	plate(round_top(wide * 1.3, high * 1.0 + wide * 0.16, 11), 0.12, frame_tint, Vector3(0, 0, -0.06), Vector3.ZERO, 0.045)
 	door_leaf(wide, high, tint, Vector3(0, 0, 0.03))
-	can(wide * 0.72, wide * 0.66, 0.1, Color("#c9a183"), Vector3(0, 0, 0.16), Vector3.ZERO, 16, 0.04)
+	can(wide * 0.72, wide * 0.66, 0.1, Color("#c9a183"), Vector3(0, 0, 0.16), Vector3.ZERO, 12, 0.04)
 	frame = was
 
 
@@ -174,10 +174,12 @@ func door_leaf(wide: float, high: float, tint: Color, at: Vector3) -> void:
 
 
 ## A whole cottage on `at`. `turn` is where its door looks, in degrees from +Z.
-func cottage(at: Vector3, wide: float, high: float, plaster: Color, trim: Color, tiles: Color, other: Color, turn: float, seed_of: int) -> void:
+func cottage(at: Vector3, wide: float, high: float, plaster: Color, trim: Color, tiles: Color, other: Color, turn: float, seed_of: int, door: bool = true) -> void:
 	_pot([Vector2(wide * 1.07, -0.1), Vector2(wide * 1.07, 0.18), Vector2(wide * 1.02, 0.32)], [Color("#9a6a5d")], at, seed_of, 0.01)
 	for i: int in 18:
 		var way: float = TAU * i / 18.0
+		if door and Vector2(cos(way), sin(way)).dot(Vector2(sin(deg_to_rad(turn)), cos(deg_to_rad(turn)))) > 0.94:
+			continue  # None in the doorway.
 		lump(at + Vector3(cos(way) * wide * 1.05, 0.14, sin(way) * wide * 1.05), Vector3(0.62, 0.42, 0.5), shade(Color("#b98a78"), i, seed_of, 0.25))
 	var line: Array[Vector2] = []
 	var tints: Array[Color] = []
@@ -186,7 +188,7 @@ func cottage(at: Vector3, wide: float, high: float, plaster: Color, trim: Color,
 		line.append(Vector2(wide * (1.0 + 0.05 * sin(bit * PI) - 0.07 * bit), 0.25 + bit * high))
 		tints.append(plaster.darkened(0.13 * (1.0 - bit) * (1.0 - bit)).lerp(trim, 0.04 * (i % 2)))
 	_pot(line, tints, at, seed_of, 0.012)
-	for i: int in 9:  # Bare bricks where the plaster came off.
+	for i: int in 6:  # Bare bricks where the plaster came off.
 		var way: float = deg_to_rad(45 - 38 * (1 if seed_of % 2 else -1) + (i % 3) * 8.0 + (i / 3 % 2) * 4.0)
 		box(Vector3(0.27, 0.12, 0.08), shade(CLAY, i, seed_of, 0.22), at + Vector3(cos(way) * wide * 1.035, 0.62 + i / 3 * 0.145, sin(way) * wide * 1.035), Vector3(0, 90 - rad_to_deg(way), 0), 0.03, 0.02)
 	var base: float = 0.2 + high
@@ -196,9 +198,15 @@ func cottage(at: Vector3, wide: float, high: float, plaster: Color, trim: Color,
 		dome.append(Vector2(wide * 1.24 * pow(cos(bit * PI * 0.5), 0.8) + 0.03, base - 0.22 + sin(bit * PI * 0.5) * wide * 1.02))
 	roof(at, dome, tiles, other, Vector2(0.1 * (1 if seed_of % 2 else -1), 0.06))
 	ball(Vector3(0.24, 0.34, 0.24), BRASS, at + Vector3(0.1 * (1 if seed_of % 2 else -1), base - 0.1 + wide * 1.02, 0.06), Vector3.ZERO, 8)
-	ring(wide * 2.1, 0.11, trim, at + Vector3(0, high + 0.1, 0), Vector3.ZERO, 26)
+	hoop(wide * 2.1, 0.11, trim, at + Vector3(0, high + 0.1, 0), Vector3.ZERO, 26)
 	var out := Vector3(sin(deg_to_rad(turn)), 0, cos(deg_to_rad(turn)))
-	round_door(at + out * wide * 1.02, turn, 0.95, 1.75, trim, WOOD_DARK)
+	if door:
+		round_door(at + out * wide * 1.02, turn, 0.95, 1.75, trim, WOOD_DARK)
+
+
+## A ring, `wide` m across and made of `thick` m.
+func hoop(wide: float, thick: float, tint: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 = Vector3.ZERO, sides: int = 20) -> void:
+	ring(wide * 0.5, thick * 0.5, tint, at, turn, sides)
 
 
 # --- What stands still ----------------------------------------------------------------
@@ -239,7 +247,7 @@ func cobbles(area: WalkArea, covered: Callable) -> void:
 			if area.is_solid(cell) and not covered.call(cell):
 				continue
 			var at: Vector3 = area.cell_to_world(cell)
-			box(Vector3(2.04, 0.3, 2.04), Color("#8f6250"), at + Vector3.DOWN * 0.36, Vector3.ZERO, 0.02, 0.0)
+			square_box(Vector3(2.04, 0.3, 2.04), Color("#8f6250"), at + Vector3.DOWN * 0.36)
 			for i: int in 9:
 				var n: int = i + x * 9 + y * 211
 				var off := Vector3((i % 3 - 1) * 0.667 + (0.14 if i / 3 % 2 else -0.1) + (_bits(n) - 0.5) * 0.14, -0.06, (i / 3 - 1) * 0.667 + (_bits(n + 5) - 0.5) * 0.12)
@@ -251,12 +259,12 @@ func cobbles(area: WalkArea, covered: Callable) -> void:
 				elif _bits(n + 11) > 0.9:
 					tint = SKY.lerp(Color("#c58c77"), 0.45)
 				_stamp(_mold("nearly_cobble", func(kit: RoundKit) -> void:
-					kit.lathe([Vector2(0.5, -0.08), Vector2(0.49, 0.02), Vector2(0.38, 0.072), Vector2(0.0, 0.09)] as Array[Vector2], [Color.WHITE], Vector3.ZERO, Vector3.ZERO, 7)), pose(at + off, Vector3(0, _bits(n + 3) * 360, 0)) * Transform3D(Basis.from_scale(Vector3(size * 1.07, 1, size)), Vector3.ZERO), tint)
+					kit.lathe([Vector2(0.5, -0.06), Vector2(0.41, 0.065), Vector2(0.0, 0.09)] as Array[Vector2], [Color.WHITE], Vector3.ZERO, Vector3.ZERO, 7)), pose(at + off, Vector3(0, _bits(n + 3) * 360, 0)) * Transform3D(Basis.from_scale(Vector3(size * 1.07, 1, size)), Vector3.ZERO), tint)
 
 
-func grass(at: Vector3, size: Vector2, seed_of: int) -> void:
-	box(Vector3(size.x, 0.34, size.y), Color("#8a5d48"), at + Vector3.DOWN * 0.2, Vector3.ZERO, 0.2, 0.05)
-	var count: int = roundi(size.x * size.y * 1.6)
+func grass(at: Vector3, size: Vector2, seed_of: int, full: float = 1.6) -> void:
+	square_box(Vector3(size.x, 0.34, size.y), Color("#8a5d48"), at + Vector3.DOWN * 0.2)
+	var count: int = roundi(size.x * size.y * full)
 	for i: int in count:
 		var spot := Vector3((_bits(i + seed_of) - 0.5) * (size.x - 0.5), 0.12, (_bits(i * 3 + seed_of + 9) - 0.5) * (size.y - 0.4))
 		lump(at + spot, Vector3(0.75, 0.24, 0.66), shade(MOSS, i, seed_of, 0.25))
@@ -373,7 +381,7 @@ func washing(from: Vector3, to: Vector3) -> void:
 
 ## A wheel that stands on y = 0 and rolls along X. Its turning point is its middle.
 func wheel(wide: float, tint: Color, rim: Color, at: Vector3 = Vector3.ZERO) -> void:
-	ring(wide * 0.84, wide * 0.16, rim, at, Vector3(90, 0, 0), 18)
+	hoop(wide * 0.84, wide * 0.16, rim, at, Vector3(90, 0, 0), 18)
 	can(wide * 0.38, wide * 0.38, wide * 0.1, tint, at + Vector3(0, 0, -wide * 0.05), Vector3(90, 0, 0), 14, wide * 0.02)
 	for i: int in 5:
 		rod(at + Vector3(0, 0, 0), at + Vector3(wide * 0.38, 0, 0).rotated(Vector3.BACK, TAU * i / 5.0), wide * 0.05, rim.lightened(0.12), 5)
@@ -387,12 +395,14 @@ func mirror_stand() -> void:
 		var way: float = TAU * i / 3.0
 		rod(Vector3(cos(way) * 0.36, 0.05, sin(way) * 0.36), Vector3(0, 0.75, 0), 0.04, WOOD, 6)
 	can(0.09, 0.07, 0.5, COPPER, Vector3(0, 0.62, 0), Vector3.ZERO, 10, 0.03)
-	ring(0.44, 0.05, BRASS, Vector3(0, 0.98, 0), Vector3.ZERO, 18)
+	hoop(0.44, 0.05, BRASS, Vector3(0, 0.98, 0), Vector3.ZERO, 18)
 
 
 ## The mirror itself. Its glass looks along +Z.
 func mirror_head(wide: float = 0.9) -> void:
 	plate(disk(wide * 1.16, 24), 0.1, BRASS, Vector3(0, 0, -0.06), Vector3.ZERO, 0.04)
+	ball(Vector3(wide * 1.12, wide * 1.12, 0.24), COPPER, Vector3(0, 0, -0.05), Vector3.ZERO, 14)
+	ball(Vector3.ONE * 0.14, BRASS, Vector3(0, 0, -0.17), Vector3.ZERO, 8)
 	plate(disk(wide, 22), 0.03, Color("#e9f6fa"), Vector3(0, 0, 0.04), Vector3.ZERO, 0.012, GLASS)
 	plate(disk(wide * 0.94, 22), 0.02, Color("#dff1f5"), Vector3(0, 0, 0.032), Vector3.ZERO, 0.008)
 	for i: int in 8:
@@ -411,6 +421,14 @@ func trolley() -> void:
 	tube(curve([Vector3(-0.5, 0.86, -0.24), Vector3(-0.78, 1.04, -0.2), Vector3(-0.78, 1.04, 0.2), Vector3(-0.5, 0.86, 0.24)] as Array[Vector3]), 0.026, BRASS, 6)
 	for i: int in 3:
 		can(0.07, 0.1, 0.13, [BLUSH, MINT, SKY][i], Vector3(-0.3 + i * 0.28, 0.38, 0.05), Vector3.ZERO, 10, 0.03)
+
+
+## One side of the trolley: the plate that the player hangs from its two holes. `wide` m from back to front.
+func side_plate(corners: PackedVector2Array, wide: float, at: Vector3, turn: Vector3 = Vector3.ZERO) -> void:
+	var outline := PackedVector2Array()
+	for corner: Vector2 in corners:
+		outline.append((corner - Vector2(50, 0)) * wide / 100.0)
+	plate(outline, 0.04, TEAL, at, turn, 0.012)
 
 
 func kettles(x: float) -> void:
@@ -451,11 +469,22 @@ func fan_blades() -> void:
 
 
 func fan_mount() -> void:
-	ring(1.78, 0.08, COPPER, Vector3.ZERO, Vector3(90, 0, 0), 26)
-	ring(1.78, 0.05, BRASS, Vector3(0, 0, 0.12), Vector3(90, 0, 0), 26)
+	hoop(1.78, 0.08, COPPER, Vector3.ZERO, Vector3(90, 0, 0), 26)
+	hoop(1.78, 0.05, BRASS, Vector3(0, 0, 0.12), Vector3(90, 0, 0), 26)
 	for i: int in 6:
 		rod(Vector3(0, 0, -0.1), Vector3(0.89, 0, 0).rotated(Vector3.BACK, TAU * i / 6.0), 0.02, COPPER, 5)
 	can(0.16, 0.14, 0.3, WOOD_DARK, Vector3(0, 0, -0.34), Vector3(90, 0, 0), 10, 0.03)
+	can(0.1, 0.07, 1.65, COPPER, Vector3(0, -2.5, -0.06), Vector3.ZERO, 10, 0.03)
+	can(0.3, 0.22, 0.12, Color("#b98a78"), Vector3(0, -2.5, -0.06), Vector3.ZERO, 14, 0.04)
+
+
+## The lever that sets the speed of the fan.
+func lever(at: Vector3) -> void:
+	can(0.2, 0.15, 0.1, Color("#b98a78"), at, Vector3.ZERO, 12, 0.03)
+	can(0.09, 0.08, 0.78, TEAL, at, Vector3.ZERO, 10, 0.03)
+	ball(Vector3(0.34, 0.3, 0.24), TEAL, at + Vector3.UP * 0.86, Vector3.ZERO, 12)
+	rod(at + Vector3(0, 0.9, 0.1), at + Vector3(0.18, 1.24, 0.16), 0.03, STEEL, 6)
+	ball(Vector3.ONE * 0.14, CORAL, at + Vector3(0.19, 1.26, 0.16), Vector3.ZERO, 8)
 
 
 ## What blows in the wind of the fan.
@@ -481,7 +510,7 @@ func in_the_wind(pick: int) -> void:
 func cup(tint: Color) -> void:
 	can(0.13, 0.15, 0.025, FLOUR, Vector3.ZERO, Vector3.ZERO, 12, 0.01)
 	lathe([Vector2(0.05, 0.025), Vector2(0.09, 0.06), Vector2(0.11, 0.16), Vector2(0.1, 0.165), Vector2(0.07, 0.1), Vector2(0, 0.09)], [tint], Vector3.ZERO, Vector3.ZERO, 12)
-	ring(0.09, 0.022, tint, Vector3(0.12, 0.1, 0), Vector3(90, 0, 0), 10)
+	hoop(0.09, 0.022, tint, Vector3(0.12, 0.1, 0), Vector3(90, 0, 0), 10)
 
 
 func barrow() -> void:
@@ -518,7 +547,7 @@ func flour_track(path: Array[Vector3], turn_m: float) -> void:
 ## Tuppence: a copper pot on two wheels, with a broom for one arm and a feather duster for the other. It looks along +Z.
 func tuppence(job: int) -> void:
 	lathe([Vector2(0, 0.14), Vector2(0.15, 0.15), Vector2(0.24, 0.24), Vector2(0.27, 0.38), Vector2(0.24, 0.52), Vector2(0.19, 0.57)], [COPPER], Vector3.ZERO, Vector3.ZERO, 20)
-	ring(0.46, 0.035, BRASS, Vector3(0, 0.28, 0), Vector3.ZERO, 22)
+	hoop(0.46, 0.035, BRASS, Vector3(0, 0.28, 0), Vector3.ZERO, 22)
 	lathe([Vector2(0.21, 0.57), Vector2(0.205, 0.61), Vector2(0.15, 0.68), Vector2(0.06, 0.72), Vector2(0, 0.725)], [Color("#e9a06a")], Vector3.ZERO, Vector3.ZERO, 18)
 	ball(Vector3.ONE * 0.08, BERRY, Vector3(0, 0.76, 0), Vector3.ZERO, 8)
 	for x: float in [-0.085, 0.085]:
@@ -528,7 +557,7 @@ func tuppence(job: int) -> void:
 		ball(Vector3(0.07, 0.04, 0.03), Color("#f08a78"), Vector3(x * 1.75, 0.375, 0.226), Vector3(0, x * 260, 0), 8)
 	tube(curve([Vector3(-0.05, 0.37, 0.263), Vector3(0, 0.348, 0.27), Vector3(0.05, 0.37, 0.263)] as Array[Vector3], 3), 0.011, INK, 5)
 	for x: float in [-1.0, 1.0]:
-		ring(TUPPENCE_WHEEL * 0.84, 0.05, INK, Vector3(x * 0.27, TUPPENCE_WHEEL * 0.5, 0), Vector3(0, 0, 90), 18)
+		hoop(TUPPENCE_WHEEL * 0.84, 0.05, INK, Vector3(x * 0.27, TUPPENCE_WHEEL * 0.5, 0), Vector3(0, 0, 90), 18)
 		can(0.1, 0.1, 0.04, MUSTARD, Vector3(x * 0.25, TUPPENCE_WHEEL * 0.5, 0), Vector3(0, 0, -x * 90), 12, 0.01)
 	# Its arms.
 	tube(curve([Vector3(0.24, 0.42, 0.02), Vector3(0.38, 0.44, 0.08), Vector3(0.4, 0.36, 0.2)] as Array[Vector3], 4), 0.026, STEEL, 6)
@@ -551,9 +580,9 @@ func tuppence(job: int) -> void:
 func old_drawing() -> void:
 	plate(PackedVector2Array([Vector2(-0.55, -0.42), Vector2(0.53, -0.45), Vector2(0.56, 0.4), Vector2(-0.5, 0.45)]), 0.05, Color("#4b5a63"), Vector3.ZERO, Vector3.ZERO, 0.02)
 	var chalk := Color("#fdf3da")
-	ring(0.34, 0.025, chalk, Vector3(-0.12, 0.02, 0.055), Vector3(90, 0, 0), 18)
+	hoop(0.34, 0.025, chalk, Vector3(-0.12, 0.02, 0.055), Vector3(90, 0, 0), 18)
 	for x: float in [-0.23, -0.01]:
-		ring(0.13, 0.022, chalk, Vector3(x, -0.2, 0.055), Vector3(90, 0, 0), 12)
+		hoop(0.13, 0.022, chalk, Vector3(x, -0.2, 0.055), Vector3(90, 0, 0), 12)
 		ball(Vector3(0.045, 0.05, 0.02), chalk, Vector3(x + 0.05 * (1 if x < -0.1 else -1), 0.06, 0.06), Vector3.ZERO, 7)
 	rod(Vector3(0.05, 0.06, 0.055), Vector3(0.3, -0.2, 0.055), 0.013, chalk, 5)
 	for i: int in 4:

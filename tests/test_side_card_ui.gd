@@ -262,7 +262,8 @@ func test_questions_warn_about_the_hour() -> String:
 	farm._set_up_farm(77)
 	var asked := 0
 	var quests := [SorryBoltQuest.ID, WhichWinterQuest.ID, GeraldQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID,
-		SpeedingQuest.ID, SilverBowlQuest.ID, TankQuest.ID, RulerQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, BeetleQuest.ID, UmbrellaQuest.ID, WasherQuest.ID, ButtonQuest.ID]
+		SpeedingQuest.ID, SilverBowlQuest.ID, TankQuest.ID, RulerQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, BeetleQuest.ID, UmbrellaQuest.ID, WasherQuest.ID, ButtonQuest.ID,
+		SunshineQuest.ID, TeacupsQuest.ID, NightVisitorQuest.ID]
 	var why := ""
 	for id: String in quests:
 		var rule := SideCase.rules(id)
