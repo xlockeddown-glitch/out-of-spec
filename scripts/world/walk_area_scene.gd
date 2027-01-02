@@ -1698,6 +1698,7 @@ func _show_friend(player_id: String, pose: Array, delta: float) -> void:
 	var share: float = 1.0 - exp(-FarmWalkers.SMOOTH_PER_S * delta)
 	if not friends.has(player_id):
 		var made := WalkerModel.new(player_id)
+		made.in_cold = area.has_hazard("cold")
 		add_child(made)
 		friends[player_id] = made
 		made.position = at # a held pose looks for what is beside them
@@ -2578,6 +2579,7 @@ func _build_walker() -> void:
 	var start: Vector2i = arrive_cell if arrive_cell.x >= 0 and not area.is_solid(arrive_cell) else area.spawn_cell
 	arrive_cell = Vector2i(-1, -1)
 	walker.position = area.cell_to_world(start)
+	walker.model.in_cold = area.has_hazard("cold")
 	walker.model.dress_suit(GameState.local_player_id)
 	_torch = OmniLight3D.new()
 	_torch.name = "Torch"

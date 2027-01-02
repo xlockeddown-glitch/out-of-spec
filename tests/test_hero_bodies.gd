@@ -572,12 +572,43 @@ func test_clothes_fit_each_body() -> String:
 				var box: AABB = model.global_transform.affine_inverse() * piece.global_transform * piece.get_aabb()
 				if not bare.grow(0.16).encloses(box):
 					return "%s: %s lies off the body, at %s." % [outfit, piece.name, box]
-				if box.position.y < -0.02:
-					return "%s: %s hangs %.2f m into the ground." % [outfit, piece.name, -box.position.y]
+				# The box of a bent leg has corners where the leg has nothing, so the points themselves count.
+				var low: float = INF
+				for point: Vector3 in piece.mesh.get_faces() if box.position.y < 0.0 else PackedVector3Array():
+					low = minf(low, (model.global_transform.affine_inverse() * piece.global_transform * point).y)
+				if low < -0.005:
+					return "%s: %s hangs %.3f m into the ground." % [outfit, piece.name, -low]
 			_wait(model, 0.5, 6.0)
 			if not _finite(model):
 				return "%s: a part flew off on a run." % outfit
 			_wait(model, 0.5)
+		return "")
+
+
+func test_a_hat_leaves_the_face_in_the_light() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		for outfit: String in OUTFITS:
+			model.set_loadout(OUTFITS[outfit])
+			var hats: int = 0
+			for piece: MeshInstance3D in model._dressing:
+				if model._head.is_ancestor_of(piece):
+					hats += 1
+					if piece.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+						return "%s: %s puts the face in the dark." % [outfit, piece.name]
+			if hats == 0:
+				return "%s: no hat is on." % outfit
+		return "")
+
+
+func test_trousers_stay_inside_a_coat() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		for coat: bool in [true, false]:
+			model.set_loadout({&"upper": &"calibration_lab_coat" if coat else &"botanist_field_vest", &"lower": &"botanist_waders"})
+			var wide: float = float(model._hero.tune.coat_thigh) if coat else 1.0
+			for thigh: Node3D in model._hero.thighs:
+				for cloth: Node in thigh.get_children():
+					if cloth is MeshInstance3D and not is_equal_approx((cloth as MeshInstance3D).scale.x, wide):
+						return "With a coat %s, %s is %.2f wide." % [coat, cloth.name, (cloth as MeshInstance3D).scale.x]
 		return "")
 
 

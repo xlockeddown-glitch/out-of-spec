@@ -79,6 +79,7 @@ static func make(pet_id: String) -> PetModel:
 	var made := PetModel.new()
 	made.id = pet_id
 	made.name = "PetModel"
+	made.add_to_group(HeroNotice.ALIVE)
 	match pet_id:
 		"two_rats":
 			made._build_rats()
