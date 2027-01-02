@@ -10,8 +10,8 @@ const WEAVER: String = "crystal_weaver"
 
 func test_needle_tips_read_on_both_gauge_cards() -> String:
 	const Paper := preload("res://tests/test_paper_pages.gd")
-	if Paper._contrast(PairingUI.ClimateStrip.NEEDLE_EDGE, PairingUI.ClimateStrip.TRACK) < Paper.READS:
-		return "The needle needs a visible edge on the dark track."
+	if Paper._contrast(PairingUI.ClimateStrip.NEEDLE_ON_TRACK, PairingUI.ClimateStrip.TRACK) < Paper.READS:
+		return "The needle needs to show on the dark track."
 	for face: Color in [PaperTheme.PEACH, PaperTheme.BLUE]:
 		var paper := PaperTheme.pastel_box(face).bg_color
 		if Paper._contrast(PairingUI.ClimateStrip.NEEDLE, paper) < Paper.READS:
