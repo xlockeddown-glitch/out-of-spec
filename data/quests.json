@@ -146,7 +146,7 @@
       "offer": { "when": "day_at_most", "day": 2, "unless_taken": "thirsty_probe" },
       "offer_line": "npcs/lin/quests/read_the_probe_offer",
       "steps": [
-        { "id": "read", "text": "On foot, walk up to the soil probe just south of the plot and look at what it says.", "prompt": "interact",
+        { "id": "read", "text": "Get out of the rover and walk to the soil probe just south of the plot. Read it.", "prompt": "interact",
           "check": "counter", "counter": "read_probe" }
       ],
       "endings": [
@@ -157,11 +157,14 @@
     {
       "id": "first_calibration", "kind": "lab", "giver": "lin", "title": "First Calibration", "scope": "farm", "board": "farm",
       "gates": {},
-      "offer": { "when": "day_at_most", "from": 2, "day": 2, "unless_taken": "thirsty_probe" },
+      "offer": { "when": "day_at_most", "from": 2, "or_after": "read_the_probe", "day": 2, "unless_taken": "thirsty_probe" },
       "offer_line": "npcs/lin/quests/first_calibration_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate any instrument at the bench in the dome.",
           "check": "count", "log": "cal_log", "where": { "traceable": true, "not_performed_by": "Manager" }, "ever": true }
+      ],
+      "endings": [
+        { "id": "planted", "when": "flag", "flag": "has_plantings", "phone": "npcs/lin/quests/first_calibration_planted" }
       ],
       "rewards": { "credits": 50, "lab_xp": 50, "phone": "npcs/lin/quests/first_calibration_done" }
     },
@@ -178,10 +181,10 @@
       "steps": [
         { "id": "kit", "text": "Own the gravimetric kit.",
           "check": "owns_standard", "standard_id": "gravimetric_kit" },
-        { "id": "cal", "text": "Calibrate the soil probe against the gravimetric kit.",
+        { "id": "cal", "text": "Calibrate the soil probe at the bench in the dome.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "soil_probe", "traceable": true, "not_performed_by": "Manager" },
           "minigame": "set_the_zero", "minigame_line": "npcs/lin/quests/thirsty_probe_reference" },
-        { "id": "sell", "text": "Grow a Dust Turnip (4 days). Sell Lin an in-spec crate at Bram's bay.",
+        { "id": "sell", "text": "Plant a Dust Turnip (it takes 4 days). Sell Lin an in-spec crate at Bram's bay.",
           "check": "counter", "counter": "crops_sold_in_spec", "where": { "crop_id": "dust_turnip" } }
       ],
       "rewards": { "credits": 150, "quest_points": 1, "xp_certificate": 200, "phone": "npcs/lin/quests/thirsty_probe_done" }
@@ -1285,11 +1288,12 @@
       "offer": { "when": "day_at_least", "day": 1 },
       "after": { "first_water": "", "read_the_probe": "" },
       "offer_line_ahead": "Welcome to Pavonis Shelf. We are MASA, the space agency that built this station. Dr. Lin's notes say you have tilled the ground, planted a seed and read the soil probe, so your orientation is already done. - Desk 4, MASA",
+      "ahead_says_all": true,
       "offer_line": "npcs/masa/quests/masa_public_lease_offer",
       "steps": [
         { "id": "till", "text": "Till a cell of the plot with the rover.", "prompt": "rover_till",
           "check": "counter", "counter": "till", "ever": true },
-        { "id": "read", "text": "On foot, walk up to the soil probe just south of the plot and look at what it says.", "prompt": "interact",
+        { "id": "read", "text": "Get out of the rover and walk to the soil probe just south of the plot. Read it.", "prompt": "interact",
           "check": "counter", "counter": "read_probe", "ever": true }
       ],
       "rewards": { "credits": 40, "lab_xp": 0, "phone": "npcs/masa/quests/masa_public_lease_done" }
@@ -1300,6 +1304,7 @@
       "offer": { "when": "day_at_least", "day": 2 },
       "after": { "thirsty_probe": "cal" },
       "offer_line_ahead": "We saw your soil-probe calibration, with the as-found reading written down first. Keep that order. Never guess what an instrument was doing before you touched it. - Desk 4, MASA",
+      "ahead_says_all": true,
       "offer_line": "npcs/masa/quests/masa_as_found_offer",
       "steps": [
         { "id": "calibrate", "text": "Calibrate the soil probe at the bench. Freeze the as-found reading first.",
@@ -1312,12 +1317,12 @@
       "gates": {},
       "offer": { "when": "day_at_least", "day": 4 },
       "after": { "first_calibration": "" },
-      "offer_line_ahead": "Your hygrometer was overdue when you got it, and you have calibrated it since. The Sentinel is out in the tunnels some mornings. We'll call when we spot it. - Desk 4, MASA",
+      "offer_line_ahead": "Your hygrometer was overdue when you got it, and you have calibrated it since. Next comes a tarantula, the Cobalt Sentinel. It is out in the tunnels some mornings, and we'll call when we spot it. - Desk 4, MASA",
       "offer_line": "npcs/masa/quests/masa_sticky_catch_offer",
       "steps": [
-        { "id": "calibrate", "text": "Calibrate the hygrometer with the humidity generator. The Sentinel is out some mornings.",
+        { "id": "calibrate", "text": "Calibrate the hygrometer at the bench in the dome.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "hygrometer", "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true },
-        { "id": "catch", "text": "MASA calls on Sentinel days. Walk, lamp off, give it room. Set the cup to the hygrometer.",
+        { "id": "catch", "text": "When MASA calls about a Cobalt Sentinel, go to the tunnels. Walk, lamp off, give it room.",
           "check": "caught_species", "species": "cobalt_sentinel" }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_sticky_catch_done" }
@@ -1328,9 +1333,9 @@
       "offer": { "when": "day_at_least", "day": 3 },
       "offer_line": "npcs/masa/quests/masa_pulling_to_starboard_offer",
       "steps": [
-        { "id": "zero", "text": "Run ZERO STEERING on the phone to zero the rover's steering encoder in the field.",
+        { "id": "zero", "text": "Get in the rover and press ZERO STEERING on the phone.", "prompt": "rover_zero_steering",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": false, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true },
-        { "id": "calibrate", "text": "Calibrate the steering encoder at the bench with the rotary table.",
+        { "id": "calibrate", "text": "Calibrate the rover's steering encoder at the bench in the dome.",
           "check": "count", "log": "cal_log", "where": { "instrument_id": "rover_steering_encoder", "traceable": true, "not_performed_by": "Manager", "programmed_by": "" }, "ever": true }
       ],
       "rewards": { "credits": 80, "lab_xp": 0, "phone": "npcs/masa/quests/masa_pulling_to_starboard_done" }

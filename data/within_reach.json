@@ -24,6 +24,12 @@
     "deposit": {"text": "Mine what's left here", "one": "One deposit here is ready for you.", "some": "{n} deposits here are ready for you."},
     "finds": {"text": "Collect the finds here", "one": "One find is left here today.", "some": "{n} finds are left here today."},
     "core": {"text": "Join a split drill core", "one": "One core down here is still split today.", "some": "{n} cores down here are still split today."},
+    "cave": {
+      "lava_crawl": { "text": "Knock on the rock bubbles", "one": "One bubble is still closed today.", "some": "{n} bubbles are still closed today." },
+      "valles_crawl": { "text": "Tip over the loose slabs", "one": "One slab is still standing today.", "some": "{n} slabs are still standing today." },
+      "olympus_crawl": { "text": "Sweep the ash piles away", "one": "One pile is left down here today.", "some": "{n} piles are left down here today." },
+      "polar_crawl": { "text": "Brush off the snow mounds", "one": "One mound is left down here today.", "some": "{n} mounds are left down here today." }
+    },
     "drift": {
       "asteroid_belt": {"text": "Grab the floating lumps", "one": "One lump is left out here today.", "some": "{n} lumps are left out here today."},
       "outer_moons": {"text": "Pop the ice bubbles", "one": "One bubble is left out here today.", "some": "{n} bubbles are left out here today."},

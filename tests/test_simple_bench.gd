@@ -445,13 +445,15 @@ func test_simple_line_follows_the_result_and_the_full_text_agrees() -> String:
 		GameState.get_sensor(Glitch.CHAMBER).error = 0.0
 		var sensor: DriftingSensor = GameState.get_sensor(HYGRO)
 		var middle: float = (bench._limit + sensor.mpe) * 0.5
-		for row: Array in [[25.0, "Failed", "FAIL"], [middle, "Too close", "INDETERMINATE"], [0.0, "Passed", "PASS"]]:
+		for row: Array in [[25.0, "set it right", "FAIL"], [middle, "Too close", "INDETERMINATE"], [0.0, "Passed", "PASS"]]:
 			sensor.error = row[0]
 			bench.open(HYGRO)
 			await bench._on_calibrate_pressed()
 			if not bench._summary.text.contains(row[1]) or not bench._result_label.text.contains(row[2]) \
 					or not bench._left_col.is_visible_in_tree():
 				return "%s: %s / %s" % [row[1], bench._summary.text, bench._result_label.text]
+			if row[2] == "FAIL" and bench._verdict_sticker._kind != &"care":
+				return "Setting a wrong instrument right should not get a red cross, got %s." % bench._verdict_sticker._kind
 		# A new row after a result starts clean.
 		bench._on_row_picked(bench._ids.find(PROBE))
 		if bench._left_col.visible or bench._calibrated or bench._summary.text.begins_with("Passed"):
