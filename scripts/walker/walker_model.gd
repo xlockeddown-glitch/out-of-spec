@@ -162,6 +162,7 @@ var _readings: int = 0
 ## of nobody's gets the first character until dress_suit() says who is in it. `body_id` names one outright.
 func _init(player_id: String = "", body_id: String = "") -> void:
 	_figure.scale = Vector3.ONE * FIGURE_SCALE
+	add_to_group(HeroNotice.ALIVE)
 	add_child(_figure)
 	_figure.add_child(_upper)
 	_build_joints()
@@ -183,6 +184,7 @@ func _init(player_id: String = "", body_id: String = "") -> void:
 		GameState.fuel_changed.connect(_refresh_can)
 		GameState.farm_loaded.connect(_refresh_can)
 		GameState.farm_loaded.connect(_forget_readings)
+		GameState.calibration_recorded.connect(_hear_of_calibration)
 		_refresh_can()
 		_forget_readings()
 
@@ -248,6 +250,25 @@ func _follow_choice() -> void:
 ## Two small happy jumps, where it stands.
 func cheer() -> void:
 	_motion.cheer()
+
+
+## Glad about its own good calibrations, on every screen.
+func _hear_of_calibration(record: Dictionary) -> void:
+	if str(record.get("performed_by", "")) == _carrier and record.get("result", "") == CalUncertainty.PASS:
+		_motion.life.good_news()
+
+
+## Whether this player has a page open. Nobody else's pages are known here.
+func reads_a_page() -> bool:
+	return _carrier != "" and _carrier == GameState.local_player_id and is_inside_tree() and QuestsUI.other_panel_open(get_tree())
+
+
+## Set by a place that is cold all over.
+var in_cold: bool = false
+
+
+func feels_cold() -> bool:
+	return in_cold or (_carrier != "" and GameState.place_of(_carrier) == IceDepth.ZONE and IceDepth.is_drifting(GameState.cold_of(_carrier)))
 
 
 ## Changes the body of a model that is already standing. Whatever it wears and holds stays on.

@@ -232,6 +232,8 @@ func wear(part: String) -> Array[MeshInstance3D]:
 			hung.append(_hang(sleeves[side * 2 + int("cuff" in part)], part, at(part)))
 		elif at(part).is_equal_approx(at("head")):
 			hung.append(_hang(_model._head, part, at(part)))
+			# A brim's shadow makes the whole face dark, and the game looks down on it.
+			hung[-1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif HeroCoat.moves(parts(id)[part].mesh):
 			hung.append(_hang(_model._upper, part, -_model._upper_from_ground()))
 			coat_bones.hold(hung[-1])
@@ -254,6 +256,12 @@ func tuck(worn: Array[String]) -> void:
 	for look: String in worn:
 		for part: String in tune.under.get(look, []):
 			_named[part].visible = false
+	# A wide trouser leg swings out through the side of a coat.
+	var slim: float = float(tune.coat_thigh) if "coat" in worn else 1.0
+	for joint: Node3D in thighs + shins:
+		for cloth: Node in joint.get_children():
+			if cloth is MeshInstance3D:
+				(cloth as MeshInstance3D).scale = Vector3(slim, 1.0, slim)
 	# A boot of the clothes goes over the whole foot, over a shin that is wider than it is (`boots`) and over the trim of the boot under it.
 	for side: int in feet.size():
 		var bare: bool = not _model._dressing.any(
@@ -503,6 +511,13 @@ func _swing(delta: float) -> void:
 			turned = Quaternion(turned.get_axis(), bit.most * (1.0 + 0.15 * tanh(angle - bit.most)))
 			bit.at = here * (turned * bit.tip)
 		bit.node.quaternion = turned
+
+
+## Ears that go up for a moment, for those that have some.
+func prick_ears(mps: float) -> void:
+	for bit: Loose in loose:
+		if bit.node.name.begins_with("Ear") and bit.at.is_finite():
+			bit.going += _model.global_transform.basis * Vector3(0.0, mps, -mps * 0.5)
 
 
 ## Settles on a seat, or gets up from it. Both feet go out in front with the knees bent up a little:
