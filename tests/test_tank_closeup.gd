@@ -570,6 +570,7 @@ func _her_spot(click: Clickable) -> Vector2:
 func test_a_click_on_her_is_for_her_in_every_tank_whatever_stands_behind() -> String:
 	return await _in_dome(func() -> String:
 		# Nobody is on her way to a dry dish, or she walks out from under the spot.
+		SpiderCare.settle(GameState)
 		GameState.spider_care["water"] = GameClock.elapsed_days
 		var tanks: Dictionary[String, Clickable] = _tanks()
 		var feeder: FeederBox = _dome._feeder

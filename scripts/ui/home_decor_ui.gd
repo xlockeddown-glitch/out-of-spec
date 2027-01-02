@@ -25,8 +25,8 @@ const LEAST := Vector2(1180, 620)
 const COLUMNS := 3
 ## Pixels of a small picture for each unit it is wide.
 const SHARP := 2.0
-const SKY := Color(0.93, 0.86, 0.72)
-const LIGHT := Color(1.0, 0.95, 0.86)
+const SKY := NotebookPaper.PAPER_EDGE
+const LIGHT := NotebookPaper.PAPER
 
 var tank: String
 var kind: String = HomeDecor.HIDE

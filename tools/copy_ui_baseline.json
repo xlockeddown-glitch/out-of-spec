@@ -104,7 +104,7 @@
  "scripts/ui/star_ui.gd | raw color": 8,
  "scripts/ui/sticks_ui.gd | PlanBoardUI/SkillsUI helper": 5,
  "scripts/ui/sticks_ui.gd | raw color": 3,
- "scripts/ui/substrate_panel.gd | PlanBoardUI/SkillsUI helper": 8,
+ "scripts/ui/substrate_panel.gd | PlanBoardUI/SkillsUI helper": 7,
  "scripts/ui/substrate_panel.gd | raw color": 1,
  "scripts/ui/suit_sewing.gd | raw color": 11,
  "scripts/ui/survey_ui.gd | PlanBoardUI/SkillsUI helper": 5,
