@@ -836,7 +836,7 @@
           "check": "state_is", "state": "echo_stage", "is": ["stones", "curtains", "tea", "home", "done"] },
         { "id": "listen", "text": "Listen at all three stones. Mark a direct tap or say you heard only echoes.", "prompt": "interact",
           "check": "state_is", "state": "echo_stage", "is": ["curtains", "tea", "home", "done"] },
-        { "id": "find", "text": "Compare your marks on the map and open the curtain they point to.", "prompt": "interact",
+        { "id": "find", "text": "Compare your marks on the map and open the cave curtain they point to.", "prompt": "interact",
           "check": "state_is", "state": "echo_stage", "is": ["tea", "home", "done"] },
         { "id": "tea", "text": "Have tea with Nana Bea.", "prompt": "interact",
           "check": "state_is", "state": "echo_stage", "is": ["home", "done"] },

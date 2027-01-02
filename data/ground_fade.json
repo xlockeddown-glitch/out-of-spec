@@ -1,6 +1,6 @@
 {
 	"_note": "How the ground of one area fades into the next (TerrainGround). Paint and look only: biomes.json alone says where an area begins. All lengths are meters.",
-	"farm_full_m": 16.0,
+	"farm_full_m": 17.0,
 	"farm_fade_m": [18.0, 24.0],
 	"half_fade_m": [23.0, 31.0],
 	"wander_m": 12.0,

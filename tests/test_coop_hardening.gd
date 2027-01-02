@@ -220,13 +220,18 @@ func test_the_hold_survives_a_save_for_a_split_party_and_a_dropped_guest_is_away
 	elif float(back.shuttle_trips[HOST]["ends_at"]) == float(back.shuttle_trips[GUEST]["ends_at"]):
 		problems.append("The return days stay split after the reload")
 	_done(back)
-	# A dropped guest WITHOUT a haul row (a day trip's row goes with them) is simply home.
-	gs.shuttle_trips.erase(GUEST)
-	gs.shuttle_trips[GUEST] = _row(Shuttle.PHOBOS, now + 1.0)
+	# A moon expedition is kept as well: dropping out of it is no free way home.
+	gs.shuttle_trips[GUEST] = _row(Shuttle.PHOBOS, now + 2.0)
+	gs._set_place(GUEST, Shuttle.PHOBOS, 0)
+	gs.forget_place(GUEST)
+	if not gs.shuttle_trips.has(GUEST):
+		problems.append("An expedition's row stays with the dropped guest")
+	# A day trip's row goes with the dropped guest, who is simply home.
+	gs.shuttle_trips[GUEST] = { "moon": Shuttle.PHOBOS, "ends_at": now + 1.0 }
 	gs._set_place(GUEST, Shuttle.PHOBOS, 0)
 	gs.forget_place(GUEST)
 	if gs.shuttle_trips.has(GUEST):
-		problems.append("Without a haul the row goes with the dropped guest")
+		problems.append("A day trip's row goes with the dropped guest")
 	if gs._everyone_away():
 		problems.append("A guest with no row is not away, so the audit is not held while they are listed")
 	CoopSession.players.clear()
