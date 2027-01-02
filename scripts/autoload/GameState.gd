@@ -12463,7 +12463,7 @@ func forget_place(player_id: String) -> void:
 	_on_deimos_deck.erase(player_id)
 	# Gone mid-trip: the day trip is over with them, and nothing is charged. The shuttle
 	# is not the farm's rover, so nothing is sent home.
-	# A long haul is kept: the traveller who drops is still away, and has no free way home by
+	# An expedition is kept: the traveller who drops is still away, and has no free way home by
 	# disconnecting (let_in_guest puts them back in the camp).
 	if not FarmCommands.guest and shuttle_trips.has(player_id) and not keep_haul:
 		shuttle_trips.erase(player_id)
