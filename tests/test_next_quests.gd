@@ -115,6 +115,10 @@ func _waiting() -> Dictionary:
 	return {"text": "There are more quests to open.", "why": ""}
 
 
+func _coming() -> Dictionary:
+	return {"text": "More quests are on the way.", "why": "They arrive in the mornings, a few at a time."}
+
+
 func _every() -> Dictionary:
 	return {
 		"text": "You've opened every quest there is.",
@@ -130,9 +134,11 @@ func _same(got: Dictionary, want: Dictionary) -> String:
 
 func _pack() -> Array:
 	var shut := _quest("slice1299_shut", SHUT, {})
+	shut["offer"] = {"when": "day_at_least", "day": 99999}
 	var needs := _quest("slice1299_needs_shut", "Needs The Shut One", {"quest_done": "slice1299_shut"})
 	var late := _quest("slice1299_late", LATE, {"lab_level": 42})
 	var opening := _quest("slice1299_opening", OPEN_TITLE, {})
+	opening["offer"] = shut["offer"]
 	var after := _quest("slice1299_after", AFTER, {"lab_level": 20, "quest_done": "slice1299_opening"})
 	var daily := _quest("slice1299_daily", "Daily Sweep", {"lab_level": 40}, "daily", "player")
 	var secret := _quest("slice1299_secret", SECRET_TITLE, {"lab_gate": "relay_dish"})
@@ -183,10 +189,34 @@ func test_nothing_ahead_says_every_quest_is_open() -> String:
 		problem = QuestEngine.data_problem(exact)
 		if problem == "":
 			DataManager._records[&"quests"]["quests"][StringName(exact.id)] = exact
-			problem = _same(NextQuests.lines(GameState, HOST), _waiting())
+			problem = _same(NextQuests.lines(GameState, HOST), _coming())
 		if problem == "":
 			_open("slice1299_exact")
 			problem = _same(NextQuests.lines(GameState, HOST), _every())
+	_restore(snap)
+	return problem
+
+
+## The first week and the queue hold quests back whose gates are met. Those come without a level,
+## so the level line would mislead. A giver with a story under way is not about to bring one.
+func test_a_quest_that_waits_for_a_morning_comes_before_the_level() -> String:
+	var snap := _snap()
+	var held := _quest("slice1299_held", "Held Back", {})
+	var late := _quest("slice1299_late", LATE, {"lab_level": 42})
+	var problem := _install([held, late])
+	if problem == "":
+		_at(41)
+		problem = _same(NextQuests.lines(GameState, HOST), _coming())
+		if problem == "":
+			held["giver"] = "bram"
+			var under_way := _quest("slice1299_under_way", "Under Way", {})
+			under_way["giver"] = "bram"
+			DataManager._records[&"quests"]["quests"][StringName(under_way.id)] = under_way
+			_open("slice1299_under_way")
+			if not QuestEngine.giver_is_busy(GameState, held, GameState.quest_state, GameState.players_present()):
+				problem = "The fixture's giver must be one who gives one story at a time."
+			else:
+				problem = _same(NextQuests.lines(GameState, HOST), _level(42, 41))
 	_restore(snap)
 	return problem
 
@@ -201,7 +231,7 @@ func test_a_kept_lab_gate_is_already_open() -> String:
 		if problem == "":
 			GameState.lab_gates_kept.append("expedition_permit")
 			_at(11)
-			problem = _same(NextQuests.lines(GameState, HOST), _waiting())
+			problem = _same(NextQuests.lines(GameState, HOST), _coming())
 	_restore(snap)
 	return problem
 
@@ -219,7 +249,7 @@ func test_any_gate_uses_the_option_that_already_holds() -> String:
 		if problem == "":
 			GameState.credibility = 20
 			GameState.credibility_changed.emit(20)
-			problem = _same(NextQuests.lines(GameState, HOST), _waiting())
+			problem = _same(NextQuests.lines(GameState, HOST), _coming())
 	_restore(snap)
 	return problem
 

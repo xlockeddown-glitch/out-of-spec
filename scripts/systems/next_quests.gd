@@ -8,6 +8,8 @@ const CACHE: StringName = &"_next_quests"
 var _table: Dictionary
 var _table_size: int = -1
 var _level: int = 0
+var _day: int = 0
+var _present: Array[String] = []
 var _answers: Dictionary[String, Dictionary] = {}
 
 
@@ -23,8 +25,12 @@ static func lines(farm: Node, who: String) -> Dictionary:
 	var cache: NextQuests = farm.get_meta(CACHE)
 	var table: Dictionary = DataManager._section_index(QuestEngine.TABLE, QuestEngine.SECTION)
 	var level: int = farm.lab_level()
-	if level != cache._level or not is_same(table, cache._table) or table.size() != cache._table_size:
+	var day: int = GameClock.get_day_index()
+	var present: Array[String] = farm.players_present()
+	if level != cache._level or day != cache._day or present != cache._present or not is_same(table, cache._table) or table.size() != cache._table_size:
 		cache._level = level
+		cache._day = day
+		cache._present = present
 		cache._table = table
 		cache._table_size = table.size()
 		cache._clear()
@@ -44,6 +50,7 @@ static func _read(farm: Node, who: String, level: int) -> Dictionary:
 	var next: int = 0
 	var finish: String = ""
 	var unopened: bool = false
+	var coming: bool = false
 	for quest: Dictionary in QuestEngine.quests():
 		var personal: bool = quest.get("scope") == QuestEngine.SCOPE_PLAYER
 		var book: Dictionary = own_book if personal else farm.quest_state
@@ -60,6 +67,9 @@ static func _read(farm: Node, who: String, level: int) -> Dictionary:
 		if quest.get("kind") == "first" or QuestQueue.waits(farm, quest) or not QuestEngine.offer_holds(farm, offer, players, owner):
 			continue
 		if QuestEngine.gates_hold(farm, gates, players, owner) and QuestEngine.any_gate_holds(farm, quest, players, owner):
+			# Open already, but a morning has still to bring it (the queue, the first week). A giver
+			# with a story under way brings the next one only after that, so that one doesn't count.
+			coming = coming or personal or not QuestEngine.giver_is_busy(farm, quest, book, players)
 			continue
 		var missing: Array[String] = []
 		if not _other_gates(farm, gates, players, owner, missing):
@@ -76,6 +86,8 @@ static func _read(farm: Node, who: String, level: int) -> Dictionary:
 				next = need
 			elif finish == "" and need <= level and blockers.size() == 1:
 				finish = _open_title(farm, owner, blockers[0])
+	if coming:
+		return _words("coming", "mornings")
 	if next > 0:
 		return _words("at_level", "your_level", {"level": SP811.integer(next), "now": SP811.integer(level)})
 	if finish != "":

@@ -42,6 +42,8 @@
     "_note": "Slice 1299. {level} and {now} are the farm's lab level. {quest} is the title of a quest the player already has open. No quest that is still closed is named, and no person is named. [PLACEHOLDER]",
     "at_level": "New quests open at lab level {level}.",
     "your_level": "You're at {now}. Jobs and calibrations both help.",
+    "coming": "More quests are on the way.",
+    "mornings": "They arrive in the mornings, a few at a time.",
     "finish": "Finish {quest} to open the next one.",
     "waiting": "There are more quests to open.",
     "every": "You've opened every quest there is.",
