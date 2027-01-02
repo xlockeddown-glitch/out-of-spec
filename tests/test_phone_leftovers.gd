@@ -113,6 +113,81 @@ func test_the_rabbit_crossing_is_whole_on_a_phone() -> String:
 		return said)
 
 
+## At every text size, also after the page for the home's look was open and the window was a desktop's.
+func test_the_close_up_keys_are_large_enough_on_a_phone() -> String:
+	var help = Readable.new()
+	var dome = Dome.new()
+	return await help._on_a_phone(func(_zoom: PhoneZoom) -> String:
+		for text: float in GameSettings.TEXT_SIZES:
+			var said: String = await dome._in_dome(func() -> String:
+				help._resize(Vector2i(1920, 1080))
+				dome._guest("brass_glint_reticle").activate()
+				await dome._settle()
+				await _frames(4)
+				var keys: Array = [dome._look._back, dome._look._decorate]
+				help._resize(PHONE)
+				await _frames(20)
+				var bad: String = _bad_keys(keys)
+				if bad != "":
+					return bad
+				dome._look._decorate.pressed.emit()
+				await _frames(20)
+				if not is_instance_valid(dome._look._page):
+					return "Setup: the page for the home's look must open."
+				var cancel := InputEventAction.new()
+				cancel.action = &"ui_cancel"
+				cancel.pressed = true
+				_root().push_input(cancel)
+				await _frames(20)
+				return _bad_keys(keys), text)
+			if said != "":
+				return "Text %s: %s" % [text, said]
+		return "")
+
+
+func test_the_level_card_leaves_the_dome_readings_in_view() -> String:
+	var help = Readable.new()
+	var dome = Dome.new()
+	return await help._on_a_phone(func(_zoom: PhoneZoom) -> String:
+		for text: float in GameSettings.TEXT_SIZES:
+			var said: String = await dome._in_dome(func() -> String:
+				var strip: Control = load("res://scripts/ui/phone_strip.gd").new()
+				dome._dome.get_node("UI").add_child(strip)
+				strip.tell("DAY 2  09:30", "240 CR", false, "", "", "", "P")
+				var readings: Control = dome._dome._status_card
+				dome._dome.set_process(false)  # it folds the readings while nothing points at the main tank
+				var moved: bool = false
+				var bad: String = ""
+				for open: bool in [false, true]:
+					dome._dome._fold_card(open)
+					await _frames(6)
+					var level := LevelCard.make("calibration", 30, "Bench time is 36 % shorter, and the error left after it is 23 % smaller. 1 more reward.", LevelSpark.TENTH, false, 99.0)
+					level.middle_px = LevelUps._middle_px()
+					_root().add_child(level)
+					level._age_s = 1.0
+					await _frames(6)
+					var box: Rect2 = _px(level.card)
+					moved = moved or level._down > 0.0
+					if bad == "" and (box.intersects(_px(readings)) or box.intersects(_px(strip))):
+						bad = "The level card at %s covers the readings %s or the watch %s." % [box, _px(readings), _px(strip)]
+					if bad == "" and not Rect2(Vector2.ZERO, Vector2(PHONE)).encloses(box):
+						bad = "The level card is not whole on the screen: %s." % box
+					if bad == "" and minf(_letters_px(level.words), _letters_px(level.news)) < WORDS_PX - 0.1:
+						bad = "The level card's words are too small."
+					# With nothing in its way it stands where it always did.
+					readings.hide()
+					await _frames(3)
+					if bad == "" and not is_zero_approx(level._down):
+						bad = "The card must go back to its place."
+					readings.show()
+					level.free()
+				strip.free()
+				return bad if bad != "" or moved else "Setup: the open readings must reach the card's place.", text)
+			if said != "":
+				return "Text %s: %s" % [text, said]
+		return "")
+
+
 func test_the_ground_page_is_whole_on_a_phone() -> String:
 	var help = Readable.new()
 	var dome = Dome.new()
