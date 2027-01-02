@@ -119,7 +119,7 @@ func _check(from: Vector3, goal: Vector3, delta_s: float) -> String:
 
 func test_the_hulls_hold_every_solid_in_the_scene() -> String:
 	var hulls: Array[PackedVector2Array] = RoverAutopilot.solid_outlines()
-	if hulls.size() != RoverAutopilot.SOLID_BOXES.size() + 1:
+	if hulls.size() != RoverAutopilot.SOLID_BOXES.size() + 1 + TownFronts.rows().size():  # the shop fronts since slice 1268
 		return "Expected an outline for every solid"
 	for plan: PackedVector2Array in _scene_plans():
 		var left: Array[PackedVector2Array] = [plan]

@@ -870,7 +870,7 @@ func _refresh() -> void:
 	if is_instance_valid(big):
 		big.refresh()
 	var hidden_now: Dictionary[int, bool] = _landmark_hidden.duplicate()
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, GameState.Castles.clearing(), GameState.Shoes.clearing()]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, GameState.Castles.clearing(), GameState.Shoes.clearing(), TownFronts.shown_cells()]:
 		for cell: Vector2i in edits:
 			for index: int in props_at(cell):
 				hidden_now[index] = true

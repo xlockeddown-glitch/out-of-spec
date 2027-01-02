@@ -99,6 +99,7 @@ static func _on_street(plant: Dictionary) -> bool:
 		for row: Dictionary in StreetKit.rows():
 			if square.distance_to(row.at) < TOWN_M:
 				_street.append(StreetKit.footprint(row))
+		_street.append_array(TownFronts.boxes())
 	var foot: Rect2 = LandmarkDressing.footprint(plant.at, Vector2.ONE * plant.radius)
 	return _street.any(func(box: Rect2) -> bool: return box.intersects(foot))
 

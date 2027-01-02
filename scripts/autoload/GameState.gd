@@ -2396,6 +2396,9 @@ func _init() -> void:
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed]:
 		changed.connect(func() -> void: tray_site = Vector2.ZERO)
 		changed.connect(func() -> void: _pit_known = false)
+	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, farm_loaded, world_seed_changed,
+			well_changed, second_changed, gem_pouch_changed]:
+		changed.connect(TownFronts.forget)
 	for changed: Signal in [structures_changed, stone_changed, boulders_changed, terrain_changed]:
 		changed.connect(_mark_npc_detours_dirty)
 	for changed: Signal in [terrain_changed, stone_changed, structures_changed, crops_changed, well_changed, boulders_changed]:
@@ -15065,7 +15068,7 @@ func step_autopilot(delta_s: float) -> void:
 		var here := GolfCart.flat(current.origin)
 		var next := GolfCart.flat(step_result.transform.origin)
 		# Built things stop the route at once. Stone walls wait below.
-		if Structures.blocks_route(here, next, structures, {}):
+		if Structures.blocks_route(here, next, structures, {}) or TownFronts.blocks_route(self, here, next):
 			clear_rover_route(rover_id)
 			post_phone("AUTOPILOT: The way is blocked. Route stopped.")
 			continue
@@ -15759,6 +15762,7 @@ func _ensure_npc_detours() -> void:
 	_npc_detour_key = key
 	var built: Array[Rect2] = NpcDetours.built_rects(structures, stone_pieces)
 	var fixed: Array[Rect2] = Structures.fixed_solids(world_seed, broken, Fishing.counter(self))
+	fixed.append_array(TownFronts.boxes())  # slice 1268: standing or not, so nobody's way changes with them
 	var old: Dictionary = _npc_detours
 	_npc_detours = {}
 	for id: String in NpcRounds.ids():
@@ -20448,6 +20452,9 @@ func dig_problem(at: Vector2i, cached: bool = false) -> String:
 		return Footbridge.DIG_REFUSAL
 	if ProjectBoard.on_footprint(at):
 		return ProjectBoard.DIG_REFUSAL
+	var front: String = TownFronts.problem(self, at)  # slice 1268
+	if front != "":
+		return front
 	if ClaimPatch.on_footprint(at):  # slice 381
 		return ClaimPatch.DIG_REFUSAL
 	if GroundfallCamp.on_footprint(at):  # slice 416
@@ -20526,6 +20533,9 @@ func place_stone(cell: Vector3i, kind: int, player_id: String = "") -> String:
 	var kept_here: String = KeptSpots.problem(self, at, true)
 	if kept_here != "":
 		return kept_here
+	var front: String = TownFronts.problem(self, at, true)  # slice 1268
+	if front != "":
+		return front
 	SaveGame.saving.emit()  # rovers say where they are
 	var rovers: Array[Transform3D] = []
 	for id: String in rover_transforms:
@@ -21274,6 +21284,9 @@ func _structure_problem(origin: Vector2i, kind: String, rot: int, player_id: Str
 			var kept_here: String = KeptSpots.problem(self, cell, true)
 			if kept_here != "":
 				return kept_here
+			var front: String = TownFronts.problem(self, cell, true)  # slice 1268
+			if front != "":
+				return front
 	var rovers: Array[Transform3D] = []
 	for id: String in rover_transforms:
 		if id != TUNNEL_ROVER and not rover_is_away(id):
