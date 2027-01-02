@@ -4,7 +4,6 @@ extends CanvasLayer
 ## shared state; every job is a command to the host. Sizes and colours are [PLACEHOLDER].
 
 const GROUP: StringName = &"short_screen"
-const PAPER := Color("#fff1d3")
 const INK := ScopeTheme.CARD_INK
 const REACH_SLACK: float = 1.0
 const BODY: int = 24
@@ -23,7 +22,7 @@ var _uncertainty: Label
 var _fault: PanelContainer
 var _end: PanelContainer
 var _paid: Label
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Button] = []
 var _close: Button
@@ -64,11 +63,9 @@ func _ready() -> void:
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(16)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center := CenterContainer.new()
@@ -76,7 +73,7 @@ func _ready() -> void:
 	shade.add_child(center)
 	center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
-	_text(column, line("ui_title"), 30, ScopeTheme.INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	PaperTheme.head(_text(column, line("ui_title"), 30, PaperTheme.TITLE_INK), &"balance", PaperTheme.PEACH)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override(&"separation", 16)
@@ -175,7 +172,7 @@ func _column(parent: Control, gap: int) -> VBoxContainer:
 
 func _card(parent: Control, title: String) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 12))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 12))
 	parent.add_child(panel)
 	var column: VBoxContainer = _column(panel, 6)
 	_text(column, title, 26)

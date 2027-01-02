@@ -27,7 +27,7 @@ func _harmless() -> Button:
 
 
 func _build(column: VBoxContainer) -> void:
-	_text(column, line("viewers_title"), _layout.title)
+	PaperTheme.head(_text(column, line("viewers_title"), _layout.title), &"lens", PaperTheme.HONEY)
 	var viewers: HBoxContainer = _row(column, _layout.viewer_gap)
 	for i: int in UmbraCase.VIEWERS:
 		_button(viewers, "viewer_%d" % i, "", _choose.bind(i))

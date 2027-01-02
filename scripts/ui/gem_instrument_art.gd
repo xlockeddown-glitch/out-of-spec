@@ -66,9 +66,9 @@ static func _badge(badge: Control) -> void:
 	star(badge, c + Vector2(12, -11), 6, Color.WHITE)
 
 
-static func flourish(title: Label) -> void:
+static func flourish(title: Label, room: float = 0.0) -> void:
 	var width: float = NotebookUI.hand_font().get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title.get_theme_font_size(&"font_size")).x
-	var start := Vector2(width + 26, title.size.y / 2.0)
+	var start := Vector2(room + width + 26, title.size.y / 2.0)
 	var end := Vector2(title.size.x - 16, start.y)
 	if end.x - start.x < 100:
 		return

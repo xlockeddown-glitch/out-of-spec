@@ -77,7 +77,7 @@ func _build(column: VBoxContainer) -> void:
 	top.add_child(beside)
 	_number = _text(beside, "", 48)
 	_where = _text(beside, "", BODY)
-	_kind = _text(beside, "", SMALL, ScopeTheme.INK_MUTED)
+	_kind = _text(beside, "", SMALL, PaperTheme.MUTED)
 	var reads: HBoxContainer = _row(beside)
 	_button(reads, "read", line("read"), _read.bind(ElevatorCase.FIRST))
 	_button(reads, "read_second", line("read_second"), _read.bind(ElevatorCase.SECOND))
@@ -85,7 +85,7 @@ func _build(column: VBoxContainer) -> void:
 	_button(nav, "sheet", line("sheet"), _open_sheet)
 	_button(nav, "tape", line("tape"), _open_tape)
 	_hold_row = _row(column)
-	_hold_status = _text(_hold_row, "", SMALL, ScopeTheme.AMBER)
+	_hold_status = _text(_hold_row, "", SMALL, PaperTheme.WARN)
 	var status_font: Font = _hold_status.get_theme_font(&"font")
 	var holding_words: String = PlayerText.glue(line("holding_bottom"))
 	_hold_status.custom_minimum_size.x = ceilf(status_font.get_string_size(holding_words, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL).x) + 2.0
@@ -107,8 +107,8 @@ func _build(column: VBoxContainer) -> void:
 	var under: HBoxContainer = _row(column)
 	if _at_lobby_port():
 		under.custom_minimum_size.y = 46
-	_stairs = _text(under, line("stairs"), SMALL, ScopeTheme.INK_MUTED)
-	_ask_words = _text(under, line("confirm_stop"), SMALL, ScopeTheme.AMBER)
+	_stairs = _text(under, line("stairs"), SMALL, PaperTheme.MUTED)
+	_ask_words = _text(under, line("confirm_stop"), SMALL, PaperTheme.WARN)
 	_ask_words.size_flags_stretch_ratio = 2.0
 	_button(under, "keep_recording", line("keep_recording"), _cancel_stop)
 	_button(under, "yes_stop", line("yes_stop"), _confirm_stop_now)
@@ -297,7 +297,7 @@ func _refresh() -> void:
 
 func _draw_empty_rows() -> void:
 	for y: float in _empty_row_lines():
-		_grid.draw_line(Vector2(0, y), Vector2(_grid.size.x, y), Color(ScopeTheme.INK_MUTED, 0.35))
+		_grid.draw_line(Vector2(0, y), Vector2(_grid.size.x, y), Color(PaperTheme.MUTED, 0.35))
 
 
 func _empty_row_lines() -> Array[float]:

@@ -38,7 +38,7 @@ func _ready() -> void:
 	_focus_before = get_viewport().gui_get_focus_owner()
 	var shade := ColorRect.new()
 	shade.color = QuietUI.SHADE
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
@@ -46,14 +46,14 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color("#243337"), ScopeTheme.ENAMEL_LIP, 3, 12, 18))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet(18))
 	panel.custom_minimum_size.x = 420
 	center.add_child(panel)
 	_panel = panel
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)
 	panel.add_child(column)
-	column.add_child(PlanBoardUI._label(ElevatorCar.line("title"), ScopeTheme.INK, 32))
+	column.add_child(PaperTheme.head(PlanBoardUI._label(ElevatorCar.line("title"), PaperTheme.TITLE_INK, 32), &"panel", PaperTheme.BLUE))
 	_stops = VBoxContainer.new()
 	_stops.add_theme_constant_override(&"separation", 6)
 	column.add_child(_stops)
@@ -61,7 +61,7 @@ func _ready() -> void:
 		var row := HBoxContainer.new()
 		_stops.add_child(row)
 		var slot := ColorRect.new()
-		slot.color = ScopeTheme.AMBER if place != ElevatorCase.LOBBY else Color.TRANSPARENT
+		slot.color = NotebookPaper.CLOTH if place != ElevatorCase.LOBBY else Color.TRANSPARENT
 		slot.custom_minimum_size = Vector2(24, 5)
 		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(slot)
@@ -72,11 +72,11 @@ func _ready() -> void:
 		button.pressed.connect(_ask.bind(place))
 		row.add_child(button)
 		_buttons[place] = button
-	_message = PlanBoardUI._label("", ScopeTheme.AMBER, 22)
+	_message = PlanBoardUI._label("", PaperTheme.WARN, 22)
 	_message.custom_minimum_size.y = 72
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_stops.add_child(_message)
-	_lever_line = PlanBoardUI._label("", ScopeTheme.INK, 22)
+	_lever_line = PlanBoardUI._label("", PaperTheme.INK, 22)
 	_stops.add_child(_lever_line)
 	_doze = PlanBoardUI._button(ElevatorTop.line("doze"))
 	_doze.custom_minimum_size.y = 43
@@ -87,7 +87,7 @@ func _ready() -> void:
 	_said.visible = false
 	column.add_child(_said)
 	for words: String in ElevatorTop.said():
-		_said.add_child(PlanBoardUI._label(PlayerText.glue(words), ScopeTheme.INK, 22))
+		_said.add_child(PlanBoardUI._label(PlayerText.glue(words), PaperTheme.INK, 22))
 	_said_key = PlanBoardUI._button(ElevatorTop.line("said_title"))
 	_said_key.pressed.connect(_turn_said)
 	column.add_child(_said_key)

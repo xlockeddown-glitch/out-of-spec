@@ -57,6 +57,12 @@ func _ready() -> void:
 	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	# The farm and the clock behind it go dim, as behind every other page.
+	var shade := ColorRect.new()
+	shade.color = Color(ScopeTheme.GLASS_DEEP, 0.68)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)

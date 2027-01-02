@@ -132,13 +132,14 @@ func stat_text(key: StringName) -> String:
 ## Current colour override for a drive stat key (Loadout.DRIVE_KEYS).
 func stat_color(key: StringName) -> Color:
 	var label: Label = _stat_values.get(key)
-	return label.get_theme_color(&"font_color") if label != null else ScopeTheme.INK_MUTED
+	return label.get_theme_color(&"font_color") if label != null else PaperTheme.MUTED
 
 
 func _build_viewport_card() -> void:
 	var glass := PanelContainer.new()
 	glass.name = &"PreviewGlass"
 	glass.theme_type_variation = ScopeTheme.GLASS
+	glass.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(PaperTheme.BLUE))
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(glass)
 
@@ -147,7 +148,7 @@ func _build_viewport_card() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glass.add_child(box)
 
-	var caption: Label = PlanBoardUI._label(PREVIEW_CAPTION, ScopeTheme.INK_MUTED, CAPTION_FONT_SIZE)
+	var caption: Label = PlanBoardUI._label(PREVIEW_CAPTION, PaperTheme.MUTED, CAPTION_FONT_SIZE)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(caption)
 
@@ -235,6 +236,7 @@ func _build_stats_card() -> void:
 	var glass := PanelContainer.new()
 	glass.name = &"DriveSummaryGlass"
 	glass.theme_type_variation = ScopeTheme.GLASS
+	glass.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(PaperTheme.HONEY))
 	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(glass)
 
@@ -243,7 +245,7 @@ func _build_stats_card() -> void:
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glass.add_child(box)
 
-	var caption: Label = PlanBoardUI._label(STATS_CAPTION, ScopeTheme.INK_MUTED, CAPTION_FONT_SIZE)
+	var caption: Label = PlanBoardUI._label(STATS_CAPTION, PaperTheme.MUTED, CAPTION_FONT_SIZE)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(caption)
 
@@ -252,11 +254,11 @@ func _build_stats_card() -> void:
 		row.name = "Stat_%s" % key
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(row)
-		var name_label: Label = PlanBoardUI._label(String(STAT_TITLES.get(key, String(key))), ScopeTheme.INK, STAT_FONT_SIZE)
+		var name_label: Label = PlanBoardUI._label(String(STAT_TITLES.get(key, String(key))), PaperTheme.INK, STAT_FONT_SIZE)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(name_label)
-		var value_label: Label = PlanBoardUI._label(BASE_TEXT, ScopeTheme.INK_MUTED, STAT_FONT_SIZE)
+		var value_label: Label = PlanBoardUI._label(BASE_TEXT, PaperTheme.MUTED, STAT_FONT_SIZE)
 		value_label.name = &"Value"
 		# No autowrap: an autowrapping label's minimum width is about 1 px, so the row
 		# squeezed "Base" into single letters beside the expanding name.
@@ -297,8 +299,8 @@ func _refresh_stats(parts: Dictionary) -> void:
 		var factor: float = float(factors.get(key, 1.0))
 		if absf(factor - 1.0) < BASE_EPSILON:
 			label.text = BASE_TEXT
-			label.add_theme_color_override(&"font_color", ScopeTheme.INK_MUTED)
+			label.add_theme_color_override(&"font_color", PaperTheme.MUTED)
 		else:
 			var pct: float = roundf((factor - 1.0) * PERCENT_SCALE)
 			label.text = "%s %%" % SP811.signed(pct, 0)
-			label.add_theme_color_override(&"font_color", ScopeTheme.TEAL if factor > 1.0 else ScopeTheme.AMBER)
+			label.add_theme_color_override(&"font_color", PaperTheme.GOOD if factor > 1.0 else PaperTheme.WARN)

@@ -9,7 +9,6 @@ extends CanvasLayer
 const GROUP: StringName = &"burrow_screen"
 const BENCH: String = "bench"
 const BAYS: String = "bays"
-const PAPER := Color("#fff1d3")
 const INK := ScopeTheme.CARD_INK
 const BODY: int = 24
 const SMALL: int = 22
@@ -70,7 +69,7 @@ var _company: String = ""
 ## Whether the chosen bay's group was out on its walk, and what they waited for, as last drawn.
 var _walking: bool = false
 var _waits_for: String = ""
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
 var _sound: AudioStreamPlayer = AudioStreamPlayer.new()
@@ -115,20 +114,18 @@ func _ready() -> void:
 	_focus_before = get_viewport().gui_get_focus_owner()
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.add_to_group(QuestsUI.MODAL_GROUP)
-	_shade.theme = ScopeTheme.theme()
+	_shade.theme = PaperTheme.theme()
 	_shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	add_child(_shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(14)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.add_child(_center)
 	_center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 8)
-	_text(column, line(station), 32, ScopeTheme.INK)
-	_station_says = _text(column, "", SMALL, ScopeTheme.INK)
+	PaperTheme.head(_text(column, line(station), 32, PaperTheme.TITLE_INK), &"soil", PaperTheme.GREEN)
+	_station_says = _text(column, "", SMALL, PaperTheme.INK)
 	if station == BENCH:
 		_build_bench(column)
 	else:
@@ -158,8 +155,8 @@ func _ready() -> void:
 
 
 func _build_bench(parent: Control) -> void:
-	_text(parent, line("bench_says") % [_num(BurrowSoil.MIDDLE_C), _num(BurrowSoil.TADDY_U)], SMALL, ScopeTheme.INK)
-	_text(parent, "\"" + line("offsets") + "\"", SMALL, ScopeTheme.INK)
+	_text(parent, line("bench_says") % [_num(BurrowSoil.MIDDLE_C), _num(BurrowSoil.TADDY_U)], SMALL, PaperTheme.INK)
+	_text(parent, "\"" + line("offsets") + "\"", SMALL, PaperTheme.INK)
 	var page: HBoxContainer = _row(parent)
 	var left: VBoxContainer = _column(page, 8)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -170,13 +167,13 @@ func _build_bench(parent: Control) -> void:
 		var keys: HBoxContainer = _row(card)
 		_button(keys, "bury_%d" % lead, "").pressed.connect(_bury.bind(lead))
 		_button(keys, "read_%d" % lead, line("read")).pressed.connect(_read.bind(lead))
-	_move_says = _text(left, line("move_says"), SMALL, ScopeTheme.INK)
+	_move_says = _text(left, line("move_says"), SMALL, PaperTheme.INK)
 	_readings(page)
 
 
 func _build_bays(parent: Control) -> void:
-	_says = _text(parent, line("bays_says"), SMALL, ScopeTheme.INK)
-	_trees = _text(parent, line("tree_note"), SMALL, ScopeTheme.INK)
+	_says = _text(parent, line("bays_says"), SMALL, PaperTheme.INK)
+	_trees = _text(parent, line("tree_note"), SMALL, PaperTheme.INK)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override(&"h_separation", 8)
@@ -187,11 +184,11 @@ func _build_bays(parent: Control) -> void:
 		bay.toggle_mode = true
 		# The arrow keys move the focus without choosing, so the chosen kind has its own look.
 		for state: StringName in [&"pressed", &"hover_pressed"]:
-			bay.add_theme_stylebox_override(state, ScopeTheme.box(INK, ScopeTheme.AMBER, 4, 8, 8))
-			bay.add_theme_color_override("font_%s_color" % state, ScopeTheme.INK)
+			bay.add_theme_stylebox_override(state, ScopeTheme.box(PaperTheme.GREEN, NotebookPaper.CLOTH_DARK, 4, 14, 8))
+			bay.add_theme_color_override("font_%s_color" % state, PaperTheme.INK)
 		bay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bay.pressed.connect(_choose.bind(id))
-	_before = _text(parent, BurrowCase.line("bed/before"), BODY, ScopeTheme.INK)
+	_before = _text(parent, BurrowCase.line("bed/before"), BODY, PaperTheme.INK)
 	var page: HBoxContainer = _row(parent)
 	var both: VBoxContainer = _column(page, 0)
 	both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -223,12 +220,12 @@ func _build_home(parent: Control) -> void:
 	_count_row = _row(_home_box)
 	_count_row.custom_minimum_size.y = 48.0
 	_button(_count_row, "fewer", line("fewer")).pressed.connect(_count_by.bind(-1))
-	_count_says = _text(_count_row, "", BODY, ScopeTheme.INK)
+	_count_says = _text(_count_row, "", BODY, PaperTheme.INK)
 	_count_says.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_button(_count_row, "more", line("more")).pressed.connect(_count_by.bind(1))
 	_button(_count_row, "settle_yes", line("settle_yes")).pressed.connect(_settle)
 	_button(_count_row, "begin", line("begin")).pressed.connect(_walk.bind(true))
-	_wait_says = _text(_count_row, "", SMALL, ScopeTheme.INK)
+	_wait_says = _text(_count_row, "", SMALL, PaperTheme.INK)
 	var keys: HBoxContainer = _row(_home_box)
 	_button(keys, "settle", line("settle")).pressed.connect(_arm)
 	_button(keys, "walk", line("walk")).pressed.connect(_walk.bind(false))
@@ -249,7 +246,7 @@ func _dial_row(parent: Control, dial: String) -> void:
 	var steps: Array = NUDGES[dial]
 	for index: int in steps.size():
 		if index == 2:
-			_values[dial] = _text(row, "", BODY, ScopeTheme.INK)
+			_values[dial] = _text(row, "", BODY, PaperTheme.INK)
 			_values[dial].custom_minimum_size.x = 170.0
 			_values[dial].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var by: int = steps[index]
@@ -277,7 +274,7 @@ func _row(parent: Control) -> HBoxContainer:
 
 func _card(parent: Control) -> VBoxContainer:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 10))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 10))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	return _column(panel, 4)

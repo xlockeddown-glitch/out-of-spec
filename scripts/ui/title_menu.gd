@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 
 
 func _build() -> void:
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	var background := ColorRect.new()
 	background.color = ScopeTheme.GLASS_DEEP
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -140,6 +140,7 @@ func _build() -> void:
 	title.add_theme_font_size_override(&"font_size", FONT_TITLE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	header.add_child(title)
+	PaperTheme.pin(title, PaperSticker.new(&"rocket", PaperTheme.PEACH, 64.0), 12.0)
 	column.add_child(header)
 	var glass := PanelContainer.new()
 	glass.theme_type_variation = ScopeTheme.GLASS
@@ -147,7 +148,7 @@ func _build() -> void:
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override(&"separation", 18)
 	glass.add_child(inner)
-	_note = ScopeTheme.label("", ScopeTheme.INK, FONT_TEXT)
+	_note = ScopeTheme.label("", PaperTheme.INK, FONT_TEXT)
 	_note.custom_minimum_size.x = NOTE_WIDTH
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	inner.add_child(_note)
@@ -163,7 +164,7 @@ func _build() -> void:
 	_button(_main_buttons, TwoScreens.BUTTON, _show_together)
 	_together_button = _main_buttons.get_child(-1) as Button
 	FieldPanel.says_why(_together_button)
-	_together_why = ScopeTheme.label("", ScopeTheme.INK, FONT_WHY)
+	_together_why = ScopeTheme.label("", PaperTheme.INK, FONT_WHY)
 	_together_why.custom_minimum_size.x = BUTTON_SIZE.x
 	_together_why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_main_buttons.add_child(_together_why)
@@ -171,6 +172,10 @@ func _build() -> void:
 	_button(_main_buttons, SETTINGS_BUTTON, _show_settings)
 	_settings_button = _main_buttons.get_child(-1) as Button
 	_button(_main_buttons, "QUIT", get_tree().quit)
+	var faces: Array[Color] = [PaperTheme.GREEN, PaperTheme.BLUE, PaperTheme.LILAC, PaperTheme.MINT, PaperTheme.HONEY, PaperTheme.PEACH]
+	var keys: Array[Node] = _main_buttons.get_children().filter(func(it: Node) -> bool: return it is Button)
+	for i: int in keys.size():
+		PaperTheme.tint(keys[i], PaperTheme.PEACH if i == keys.size() - 1 else faces[i % faces.size()])
 	_confirm_buttons = _button_box(inner)
 	_button(_confirm_buttons, "START A NEW FARM", _start_new)
 	_button(_confirm_buttons, "BACK", _show_main)

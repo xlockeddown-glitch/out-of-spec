@@ -31,7 +31,7 @@ func _ready() -> void:
 		RoverController.input_blocked = true
 	add_to_group(QuestsUI.MODAL_GROUP)
 	mouse_force_pass_scroll_events = false
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	add_child(center)
@@ -52,8 +52,9 @@ func _ready() -> void:
 	_title = ScopeTheme.label("Checking the rock..." if _cancel == &"mine_cancel" else "Looking closer...", ScopeTheme.CARD_INK, 24)
 	_title.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(_title)
+	PaperTheme.head(_title, &"lens", PaperTheme.GREEN)
 	var back: Button = ScopeTheme.button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"), 20)
-	var ring: StyleBoxFlat = ScopeTheme.focus_box()
+	var ring: StyleBoxFlat = PaperTheme.ring()
 	ring.shadow_size = 0
 	ring.draw_center = false
 	back.add_theme_stylebox_override(&"focus", ring)

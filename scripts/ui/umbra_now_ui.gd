@@ -48,7 +48,7 @@ func _build(column: VBoxContainer) -> void:
 	_hold_until = Time.get_ticks_msec() + HOLD_MS
 	var head: HBoxContainer = _row(column)
 	_button(head, "post", UmbraStone.word(_post, "place"), func() -> void: pass).flat = true
-	_watch = _text(head, "", _layout.text, ScopeTheme.AMBER)
+	_watch = _text(head, "", _layout.text, PaperTheme.RUST_INK)
 	_text(column, UmbraQuests.line("guide"))
 	var row: HBoxContainer = _row(column)
 	var ten: Label = _text(row, UmbraQuests.line("ten"))
@@ -129,7 +129,7 @@ func _refresh() -> void:
 		var count: int = int(down != UmbraCase.EMPTY) + int(up != UmbraCase.EMPTY)
 		var shape: String = UmbraQuests.line(["waiting", "half", "done"][count])
 		_places[post].text = "%s   %s\n%s     %s" % [UmbraStone.word(post, "place"), shape, _time(down), _time(up)]
-		_places[post].add_theme_color_override(&"font_color", [ScopeTheme.INK_MUTED, ScopeTheme.AMBER, ScopeTheme.TEAL][count])
+		_places[post].add_theme_color_override(&"font_color", [PaperTheme.MUTED, PaperTheme.WARN, PaperTheme.TEAL_INK][count])
 	var i: int = 2 * _post
 	_up = current and marks[i] != UmbraCase.EMPTY
 	if _pending != _next or (_up and state.now_owner[_post] == GameState.local_player_id):

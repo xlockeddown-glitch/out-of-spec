@@ -28,22 +28,20 @@ func _ready() -> void:
 	RoverController.input_blocked = true
 	var screen := Control.new()
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	screen.theme = ScopeTheme.theme()
+	screen.theme = PaperTheme.theme()
 	screen.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(screen)
 	screen.add_child(_panel)
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(16)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)
 	_panel.add_child(column)
-	_speaker = PlanBoardUI._label("", ScopeTheme.AMBER, BurrowBedUI.SMALL)
+	_speaker = PlanBoardUI._label("", PaperTheme.WARN, BurrowBedUI.SMALL)
 	column.add_child(_speaker)
-	_words = PlanBoardUI._label("", ScopeTheme.INK, BurrowBedUI.BODY)
+	_words = PlanBoardUI._label("", PaperTheme.INK, BurrowBedUI.BODY)
 	_words.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	column.add_child(_words)

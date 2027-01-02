@@ -47,7 +47,7 @@ var _guide: Label
 var _bottles: Control
 var _limits: Control
 var _result: Label
-var _message: Label = ScopeTheme.label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = ScopeTheme.label("", PaperTheme.WARN, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Control] = []
 var _close: Button
@@ -104,9 +104,9 @@ func _ready() -> void:
 	shade.color = Color(ScopeTheme.GLASS_DEEP, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = ScopeTheme.box(ScopeTheme.SHADOW, ScopeTheme.ENAMEL_LIP, 3, 14, 18)
+	var style: StyleBoxFlat = PaperTheme.sheet(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	# The card is centred. The title and the footer stay put; when the largest text makes the card
 	# taller than the screen, only the body between them scrolls.
@@ -115,7 +115,7 @@ func _ready() -> void:
 	shade.add_child(center)
 	center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
-	_title = _text(column, "", 32, ScopeTheme.INK)
+	_title = PaperTheme.head(_text(column, "", 32, PaperTheme.TITLE_INK), &"rocket", PaperTheme.PEACH)
 	safe_focus(_title)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
@@ -225,9 +225,9 @@ func _build_card(parent: Control) -> void:
 	_text(left, line("ui_doubt") % SP811.number(GroundfallCase.num("U_READ_PPM"), 0), SMALL, ScopeTheme.CARD_INK_MUTED)
 	var right: VBoxContainer = _column(page, 8)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_result = _text(right, "", BODY, ScopeTheme.INK)
+	_result = _text(right, "", BODY, PaperTheme.INK)
 	_limits = picture(right, 60, _draw_limits)
-	_guide = _text(right, "", BODY, ScopeTheme.INK)
+	_guide = _text(right, "", BODY, PaperTheme.INK)
 	_bottles = picture(right, 110, _draw_bottles)
 	_fit_part = _column(right, 8)
 	for choice: String in GroundfallCase.FITS:
@@ -235,12 +235,12 @@ func _build_card(parent: Control) -> void:
 		picture(row, 50, _draw_pick.bind(choice), 96)
 		_button(row, choice, line("ui_" + choice)).pressed.connect(_answer.bind("fit", choice))
 	_why_part = _column(right, 8)
-	_text(_why_part, line("ui_why"), SMALL, ScopeTheme.INK)
+	_text(_why_part, line("ui_why"), SMALL, PaperTheme.INK)
 	picture(_why_part, 60, _draw_pressure)
 	for why: String in GroundfallCase.WHYS:
 		_button(_why_part, why, line("ui_why_" + why)).pressed.connect(_answer.bind("why", why))
 	for part: Control in [_fit_part, _why_part]:
-		_text(part, line("ui_cost") % Shuttle.span_text(GroundfallCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
+		_text(part, line("ui_cost") % Shuttle.span_text(GroundfallCase.num("WRONG_H")), SMALL, PaperTheme.INK)
 	_button(right, "sign", line("ui_sign")).pressed.connect(_step.bind("sign"))
 
 
@@ -251,12 +251,12 @@ static func safe_focus(title: Label) -> void:
 	title.focus_exited.connect(title.queue_redraw)
 	title.draw.connect(func() -> void:
 		if title.has_focus():
-			title.draw_line(Vector2(0, title.size.y), title.size, ScopeTheme.TEAL, 3.0)
+			title.draw_line(Vector2(0, title.size.y), title.size, PaperTheme.TEAL_INK, 3.0)
 	)
 
 
 static func outline(button: Button) -> void:
-	var ring: StyleBoxFlat = ScopeTheme.focus_box()
+	var ring: StyleBoxFlat = PaperTheme.ring()
 	ring.shadow_size = 0
 	ring.draw_center = false
 	button.add_theme_stylebox_override(&"focus", ring)
@@ -302,49 +302,49 @@ static func _wide(art: Control) -> float:
 
 
 static func bar(art: Control, y: float, caption: String, fraction: float, tint: Color) -> void:
-	art.draw_string(art.get_theme_default_font(), Vector2(0, y + 18), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION, ScopeTheme.INK)
+	art.draw_string(art.get_theme_default_font(), Vector2(0, y + 18), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION, PaperTheme.INK)
 	var track := Rect2(130, y + 4, _wide(art) - 140, 16)
-	art.draw_rect(track, ScopeTheme.GLASS_DEEP)
+	art.draw_rect(track, NotebookPaper.PAPER_EDGE)
 	track.size.x *= fraction
 	art.draw_rect(track, tint)
 
 
 func _draw_limits(art: Control) -> void:
 	var before: float = GroundfallCase.shown_ppm("shelter")
-	bar(art, 0, "Before", 1.0, ScopeTheme.RED)
-	bar(art, 30, "After", float(GameState.groundfall_state.air) / before, ScopeTheme.TEAL)
+	bar(art, 0, "Before", 1.0, PaperTheme.BAD)
+	bar(art, 30, "After", float(GameState.groundfall_state.air) / before, PaperTheme.TEAL_INK)
 	var x: float = 130 + (_wide(art) - 140) * GroundfallCase.num("LIMIT_PPM") / before
-	art.draw_line(Vector2(x, 0), Vector2(x, 56), ScopeTheme.INK, 4)
+	art.draw_line(Vector2(x, 0), Vector2(x, 56), PaperTheme.INK, 4)
 
 
 func _draw_pressure(art: Control) -> void:
 	for i: int in 2:
-		bar(art, i * 30, "Here" if i == 0 else "On the pod", GroundfallCase.kpa(GroundfallCase.PRESSURE_READS[i]) / GroundfallCase.kpa("here"), ScopeTheme.TEAL)
+		bar(art, i * 30, "Here" if i == 0 else "On the pod", GroundfallCase.kpa(GroundfallCase.PRESSURE_READS[i]) / GroundfallCase.kpa("here"), PaperTheme.TEAL_INK)
 
 
 func _draw_bottles(art: Control) -> void:
 	for i: int in 2:
 		var x: float = _wide(art) * (0.25 + i * 0.5)
 		var read: bool = GroundfallCase.has_read(GameState.groundfall_state, "zero" if i == 0 else "span")
-		art.draw_rect(Rect2(x - 13, 3, 26, 10), ScopeTheme.ENAMEL)
-		art.draw_rect(Rect2(x - 26, 14, 52, 60), ScopeTheme.INK, false, 3)
+		art.draw_rect(Rect2(x - 13, 3, 26, 10), NotebookPaper.PAPER_EDGE)
+		art.draw_rect(Rect2(x - 26, 14, 52, 60), PaperTheme.INK, false, 3)
 		if i == 1 and read:
-			art.draw_rect(Rect2(x - 22, 20, 44, 51), ScopeTheme.AMBER)
+			art.draw_rect(Rect2(x - 22, 20, 44, 51), NotebookPaper.CLOTH)
 		var mark: float = 71 - i * 51 * GroundfallCase.num("SPAN_PPM") / GroundfallCase.shown_ppm("span")
-		art.draw_line(Vector2(x - 33, mark), Vector2(x + 33, mark), ScopeTheme.INK, 4)
+		art.draw_line(Vector2(x - 33, mark), Vector2(x + 33, mark), PaperTheme.INK, 4)
 		var words: String = "Empty: right" if i == 0 else "Test: too high"
 		if not read:
 			words = "Empty: ?" if i == 0 else "Test: ?"
-		art.draw_string(art.get_theme_default_font(), Vector2(x - 100, 101), words, HORIZONTAL_ALIGNMENT_CENTER, 200, CAPTION, ScopeTheme.INK)
+		art.draw_string(art.get_theme_default_font(), Vector2(x - 100, 101), words, HORIZONTAL_ALIGNMENT_CENTER, 200, CAPTION, PaperTheme.INK)
 
 
 func _draw_pick(art: Control, choice: String) -> void:
 	for i: int in 2:
 		var x: int = 10 + 46 * i
-		art.draw_rect(Rect2(x, 44 - 24 * i, 28, 24 * i), ScopeTheme.ENAMEL)
+		art.draw_rect(Rect2(x, 44 - 24 * i, 28, 24 * i), NotebookPaper.PAPER_EDGE)
 		if i == 1 or choice == "offset":
-			art.draw_rect(Rect2(x, 32 - 24 * i, 28, 12), ScopeTheme.AMBER)
-		art.draw_line(Vector2(x - 4, 44), Vector2(x + 32, 44), ScopeTheme.INK, 3)
+			art.draw_rect(Rect2(x, 32 - 24 * i, 28, 12), NotebookPaper.CLOTH)
+		art.draw_line(Vector2(x - 4, 44), Vector2(x + 32, 44), PaperTheme.INK, 3)
 
 
 ## A page that offers a side quest needs bigger words and keys on a phone.
@@ -400,7 +400,7 @@ func _row(parent: Control) -> HBoxContainer:
 
 func _card(parent: Control) -> VBoxContainer:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 14))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	return _column(panel, 6)

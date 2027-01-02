@@ -76,14 +76,14 @@ func _first() -> Button:
 
 func _build(column: VBoxContainer) -> void:
 	_title.text = line("sheet_title")
-	_text(column, ElevatorRoom.say("card"), SMALL, ScopeTheme.INK_MUTED)
+	_text(column, ElevatorRoom.say("card"), SMALL, PaperTheme.MUTED)
 	var sheet: Dictionary = GameState.elevator_state["sheet"]
 	var floors: Array = ElevatorCase.UPWARD.map(func(place: String) -> String:
 		return "%s: %s" % [floor_name(place), m_text(int(sheet.get(place, 0)))])
 	_text(column, ElevatorMissing.line("cable").format({ "height": m_text(roundi(ElevatorCase.height_of(ElevatorCase.TOP))) }), BODY)
 	_text(column, ", ".join(PackedStringArray(floors)))
 	for i: int in PARTS.size():
-		_found.append(_text(column, "", BODY, ScopeTheme.AMBER))
+		_found.append(_text(column, "", BODY, PaperTheme.WARN))
 	for i: int in PARTS.size():
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override(&"separation", 8)
@@ -105,7 +105,7 @@ func _build_dial(box: VBoxContainer, what: String) -> void:
 			_picked[what].custom_minimum_size.x = 180
 		_button(picker, "%s_%d" % [what, by], SP811.signed(by, 0), _nudge.bind(what, by)).custom_minimum_size.x = 100
 	_button(picker, "give_" + what, ElevatorMissing.line("give"), _give.bind(what)).size_flags_stretch_ratio = 2.0
-	_paid[what] = _text(box, "", SMALL, ScopeTheme.AMBER)
+	_paid[what] = _text(box, "", SMALL, PaperTheme.WARN)
 	_paid[what].custom_minimum_size.y = 60
 
 

@@ -334,3 +334,16 @@ func test_a_person_met_in_person_is_not_on_the_radio() -> String:
 		page.free()
 	GameState.side_state = held
 	return why
+
+
+func test_a_tinted_line_does_not_look_like_a_key() -> String:
+	return await _run(func() -> String:
+		var tags: int = 0
+		for label: Node in page.find_children("*", "Label", true, false):
+			if not (label as Label).has_theme_stylebox_override(&"normal"):
+				continue
+			var tag := (label as Label).get_theme_stylebox(&"normal") as StyleBoxFlat
+			tags += 1
+			if tag.border_width_top + tag.border_width_right + tag.border_width_bottom > 0:
+				return "'%s' has an edge all round it, like a key." % (label as Label).text
+		return "" if tags > 0 else "No line of the card is tinted.")
