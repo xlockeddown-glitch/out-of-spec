@@ -34,48 +34,77 @@ static func find(parent: Node3D, kind: String) -> Node3D:
 
 # --- What they are hidden in --------------------------------------------------------
 
+## An upside-down bucket. Its bottom is on top, closed, and the handle has dropped to the floor around the rim.
 static func bucket(kit: RoundKit) -> void:
 	var enamel := Color("#f8bd60")
 	var rim := Color("#317c91")
-	kit.can(0.52, 0.38, 0.74, enamel, Vector3.ZERO, Vector3.ZERO, 22)
-	kit.ring(0.51, 0.06, rim, Vector3.UP * 0.055)
-	kit.ring(0.35, 0.04, SNOW, Vector3.UP * 0.74)
-	kit.ring(0.45, 0.034, SNOW, Vector3.UP * 0.38)
-	# The handle flops forward over the narrow end.
+	kit.lathe([Vector2(0.53, 0), Vector2(0.53, 0.05), Vector2(0.39, 0.7), Vector2(0.37, 0.75), Vector2(0.33, 0.76),
+			Vector2(0.31, 0.74), Vector2(0, 0.75)] as Array[Vector2],
+			[enamel.darkened(0.12), enamel, enamel, enamel.lightened(0.3), enamel.lightened(0.3), enamel.darkened(0.08), enamel.lightened(0.08)] as Array[Color],
+			Vector3.ZERO, Vector3.ZERO, 24)
+	kit.ring(0.52, 0.065, rim, Vector3.UP * 0.05)
+	kit.ring(0.47, 0.03, enamel.darkened(0.16), Vector3.UP * 0.32)
+	# Three water drops are painted on the side, so one shows from every side.
+	for i: int in 3:
+		kit.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, i * 120.0, 0))
+		kit.ball(Vector3(0.2, 0.2, 0.06), rim, Vector3(0, 0.46, 0.43), Vector3(-12, 0, 0))
+		kit.can(0.085, 0.012, 0.15, rim, Vector3(0, 0.5, 0.415), Vector3(-12, 0, 0))
+	kit.frame = Transform3D.IDENTITY
 	var wire: Array[Vector3] = []
-	for i: int in 15:
-		var a := PI * i / 14.0
-		wire.append(Vector3(cos(a) * 0.53, 0.18 + sin(a) * 0.68, sin(a) * 0.12))
-	kit.tube(wire, 0.032, INK)
-	kit.ball(Vector3(0.4, 0.125, 0.14), rim, Vector3(0, 0.84, 0.12))
+	for i: int in 17:
+		var a := PI * i / 16.0
+		wire.append(Vector3(cos(a) * 0.57, 0.12 - 0.07 * sin(a), sin(a) * 0.72))
+	kit.tube(wire, 0.034, INK)
+	kit.rod(Vector3(-0.17, 0.06, 0.72), Vector3(0.17, 0.06, 0.72), 0.06, CRUST)
 	for s: int in [-1, 1]:
-		kit.ball(Vector3.ONE * 0.145, rim, Vector3(s * 0.5, 0.18, 0))
+		kit.ball(Vector3(0.12, 0.17, 0.17), rim.darkened(0.2), Vector3(s * 0.53, 0.13, 0))
 
 
-## A round window tilted toward the camera. The prize sits between the blue back and the frost.
+## A round copper window tilted toward the camera in a heap of snow. The prize sits between the blue back and the frost.
 static func ice_rim(kit: RoundKit) -> void:
-	kit.ball(Vector3(1.27, 0.44, 0.94), ICE, Vector3(0, 0.09, 0))
+	kit.ball(Vector3(1.3, 0.4, 0.94), SNOW, Vector3(0, 0.07, 0), Vector3.ZERO, 16)
+	kit.ball(Vector3(0.5, 0.34, 0.5), SNOW, Vector3(-0.48, 0.1, 0.16))
+	kit.ball(Vector3(0.4, 0.26, 0.42), SNOW, Vector3(0.52, 0.08, 0.2))
 	kit.frame = RoundKit.pose(Vector3.UP * 0.53, Vector3(-32, 0, 0))
 	kit.ball(Vector3(1.12, 1.12, 0.42), Color("#34679e"), Vector3(0, 0, -0.37), Vector3.ZERO, 22)
-	kit.ring(0.49, 0.14, ICE, Vector3.ZERO, Vector3(90, 0, 0), 24)
-	kit.ring(0.46, 0.05, SNOW, Vector3(0, 0, 0.12), Vector3(90, 0, 0), 24)
+	kit.ring(0.5, 0.15, SLAB, Vector3.ZERO, Vector3(90, 0, 0), 26)
+	kit.ring(0.45, 0.04, SLAB.darkened(0.35), Vector3(0, 0, 0.07), Vector3(90, 0, 0), 26)
+	# The hinge on one side and the latch on the other.
+	kit.rod(Vector3(-0.6, -0.13, 0.03), Vector3(-0.6, 0.13, 0.03), 0.06, SLAB.darkened(0.3))
+	kit.ball(Vector3(0.17, 0.12, 0.14), SLAB.darkened(0.3), Vector3(0.58, 0, 0.06))
+	# A drift of snow lies along the top, thickest in the middle.
 	for i: int in 7:
-		var a := i * PI / 6.0
-		kit.ball(Vector3(0.27, 0.19, 0.25), SNOW, Vector3(cos(a) * 0.52, sin(a) * 0.52, 0.02))
+		var a := PI * (0.5 + 0.1 * (i - 3))
+		var thick := 1.0 - 0.13 * absi(i - 3)
+		kit.ball(Vector3(0.28, 0.19, 0.27) * thick, SNOW, Vector3(cos(a) * 0.55, sin(a) * 0.55, 0.02), Vector3(0, 0, rad_to_deg(a) - 90.0))
 
 
+## The frosted glass, rubbed clear in the middle. Ferns of ice grow in from the edge.
 static func pane_frost(kit: RoundKit, cleared: float) -> void:
 	var hole := cleared * 0.46
-	kit.lathe([Vector2(0.46, 0), Vector2(0.41, 0.025), Vector2(hole, 0.04)] as Array[Vector2],
-			[ICE.lightened(0.35), SNOW] as Array[Color], Vector3.ZERO, Vector3(90, 0, 0), 28)
-	for i: int in 8:
-		var a := i * TAU / 8.0
-		kit.ball(Vector3(0.085, 0.045, 0.04), ICE, Vector3(cos(a) * 0.375, sin(a) * 0.375, 0.03), Vector3(0, 0, i * 45))
+	var glass := ICE.lightened(0.22)
+	kit.lathe([Vector2(0.46, 0), Vector2(0.43, 0.025), Vector2(maxf(hole, 0.22), 0.032), Vector2(hole, 0.04)] as Array[Vector2],
+			[SNOW, glass.lightened(0.3), glass, glass.darkened(0.06)] as Array[Color], Vector3.ZERO, Vector3(90, 0, 0), 28)
+	for i: int in 7:
+		var a := i * TAU / 7.0 + 0.3
+		var inward := -Vector3(cos(a), sin(a), 0)
+		var side := Vector3(-inward.y, inward.x, 0)
+		var root := -inward * 0.43 + Vector3.BACK * 0.035
+		var far := minf(0.34 if i % 2 == 0 else 0.24, 0.41 - hole)
+		if far < 0.06:
+			continue
+		# A stem that bends, with shorter twigs toward its tip.
+		kit.tube([root, root + inward * far * 0.5 + side * 0.03, root + inward * far + side * 0.085] as Array[Vector3], 0.034, SNOW, 6, 0.3)
+		for twig: int in 3:
+			var at := root + inward * far * (0.2 + 0.25 * twig) + side * 0.02 * (twig + 1)
+			for s: int in [-1, 1]:
+				kit.tube([at, at + (inward * 0.6 + side * s).normalized() * far * (0.36 - 0.08 * twig)] as Array[Vector3], 0.025, SNOW, 5, 0.3)
 
 
 static func wiping_mitt(kit: RoundKit) -> void:
-	kit.ball(Vector3(0.2, 0.26, 0.12), SLAB, Vector3.ZERO)
-	kit.ball(Vector3(0.1, 0.14, 0.1), SLAB, Vector3(-0.095, 0, 0), Vector3(0, 0, 30))
+	var wool := Color("#3f9c88")
+	kit.ball(Vector3(0.2, 0.26, 0.12), wool, Vector3.ZERO)
+	kit.ball(Vector3(0.1, 0.14, 0.1), wool, Vector3(-0.095, 0, 0), Vector3(0, 0, 30))
 	kit.ball(Vector3(0.21, 0.085, 0.14), SNOW, Vector3(0, -0.1, 0))
 
 

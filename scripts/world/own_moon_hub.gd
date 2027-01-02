@@ -10,7 +10,7 @@ extends PhobosHub
 
 ## Where things stand (x, z); the ground says how high. Part 3's four are only level ground so far.
 const FLAG_AT := Vector2(2.8, -0.6)
-const SHELF_AT := Vector2(-0.2, 1.0)
+const SHELF_AT := Vector2(-0.5, 1.3)
 const PEBBLE_AT := Vector2(6.9, -0.6)
 const MOUSE_AT := Vector2(0.8, 5.0)
 const ARRIVE_FLAT := Vector2(-4.0, 3.9)
@@ -235,7 +235,7 @@ class DustDents extends MoonFindField:
 					and not moon._stone_spots.any(func(p: Vector2) -> bool: return at.distance_to(p) < 1.1)
 
 	func _cover(parent: Node3D, _index: int) -> Node3D:
-		return Art.piece(parent, "Dent", Art.dust_dent)
+		return Art.dent(parent, moon._rock)
 
 	func _height() -> float:
 		return 0.2
