@@ -11,7 +11,7 @@
     "reading": "{name}  {value} {unit}"
   },
   "upshaw": {
-    "pendulums": {"hall": 40, "dining": 41, "tap_seconds": 0.9},
+    "pendulums": {"hall": 40, "dining": 41, "tap_seconds": 3},
     "jam": {"cold": [8, 6, 4], "warm": [3, 5, 3], "hours": 2},
     "log_mark": 8
   },
@@ -756,9 +756,9 @@
       "toast": "The hall clock is right. Leopold goes by the dining room clock, and he keeps bringing the toast early.",
       "start": "Mark the first tick together",
       "watch": "Count from the next tick. Press the key when both clocks tick together again.",
-      "split": "You can each count one clock. Watch the lights above the pendulums.",
+      "split": "You can each count one clock. Watch the light beside each clock.",
       "tap": "They ticked together",
-      "early": "Wait for both lights to come on together. A green check will appear.",
+      "early": "The two lights aren't together yet. A green check appears when they are.",
       "met": "Both clocks ticked together after {hall} seconds.",
       "record": "Record each count. Include the last tick in both counts.",
       "hall": "Hall",
@@ -774,7 +774,7 @@
       "lower": "Turn the nut to lower the bob",
       "check": "I've lined up the hands. Watch the two lights for another {hall} seconds.",
       "verify": "Check the clocks",
-      "wait": "Give them the same time as before. That's when the extra tick showed up.",
+      "wait": "Wait until each clock has ticked {hall} times, as you did before the repair.",
       "done": "AURELIA: I counted {hall} ticks on each clock. Thank you. I'll go put the toast on."
     },
     "penhallow_window_jam": {
@@ -812,7 +812,7 @@
       "title": "Merritt's Needle",
       "topic": "Ask Merritt about the gauge",
       "away": "Merritt is upstairs from 04:00 to 10:00. Meet her in the lobby when she comes back.",
-      "intro": "MERRITT: The log says {mark}. I read the gauge from my stool every morning, and I always get a different number.",
+      "intro": "MERRITT: I read this gauge from my stool every morning, and my number never matches the one in the log.",
       "start": "Look at the gauge",
       "views": "Read from my stool and from straight ahead. Record both numbers. You can each take one view.",
       "sit": "Sit on the stool",
@@ -832,7 +832,7 @@
       "right": "Move right",
       "seated": "Stool",
       "front": "Front",
-      "done": "MERRITT: Nineteen years I've read that gauge from this stool. I've been sitting wrong for nineteen years."
+      "done": "MERRITT: I've read that gauge from this stool for nineteen years, and I've been sitting in the wrong spot the whole time."
     },
     "pims_big_tunnel": {
       "title": "Pim's Map of the Big Tunnel",

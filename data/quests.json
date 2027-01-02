@@ -2591,7 +2591,7 @@
       "gates": {"lab_level": 39, "quest_done": "elevator_top"}, "offer": {"when": "always"},
       "offer_line": "My readings don't match the log. I'm upstairs from 04:00 to 10:00. Meet me in the lobby after that.",
       "steps": [
-        {"id": "views", "text": "Meet Merritt on the east side of the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["views", "strip", "lean", "aligned", "stool", "straight"]},
+        {"id": "views", "text": "Meet Merritt by the elevator gate in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["views", "strip", "lean", "aligned", "stool", "straight"]},
         {"id": "strip", "text": "Try both views with Merritt in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["strip", "lean", "aligned", "stool", "straight"]},
         {"id": "lean", "text": "Fit the mirror with Merritt in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["lean", "aligned", "stool", "straight"]},
         {"id": "aligned", "text": "Line up the needle with Merritt in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["aligned", "stool", "straight"]},

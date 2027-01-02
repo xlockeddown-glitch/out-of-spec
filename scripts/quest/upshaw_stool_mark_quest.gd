@@ -75,7 +75,7 @@ func card(row: Dictionary) -> Dictionary:
 	var n := numbers()
 	match row.stage:
 		"":
-			return page(row, [line("intro", n)], &"side_step", {"talk": line("start")})
+			return page(row, [line("intro")], &"side_step", {"talk": line("start")})
 		"views":
 			var out := page(row, [line("views")])
 			out.extra = {line("read"): func(ui: SideCardUI) -> void: ui._send(&"side_read", int(ui._drawn.value()) + 1)}

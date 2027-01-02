@@ -34,6 +34,18 @@ static func ticks(seconds_in: float, dining: bool, fixed: bool) -> float:
 	return seconds_in * (float(p.dining) / p.hall if dining and not fixed else 1.0)
 
 
+## The lights look together for a few seconds on both sides of a match, and a guest's clock can
+## be a little off, so a press counts on both sides. The first match is never the start itself.
+static func near_match(elapsed: float) -> bool:
+	var p: Dictionary = tune().pendulums
+	return elapsed >= p.hall - p.tap_seconds and absf(elapsed - roundf(elapsed / p.hall) * p.hall) <= p.tap_seconds
+
+
+## Minutes that the dining room clock is ahead of the hall clock on the wall.
+static func ahead(fixed: bool) -> float:
+	return 0.0 if fixed else float(gain())
+
+
 ## A simple pendulum's period is proportional to the square root of its length.
 static func bob_length(dining: bool, fixed: bool) -> float:
 	return pow(1.0 / ticks(1.0, dining, fixed), 2)
@@ -49,8 +61,8 @@ func problem(row: Dictionary, act: String, arg: Variant) -> String:
 				var p: Dictionary = tune().pendulums
 				var elapsed := seconds(row)
 				if row.stage == "check":
-					return "" if elapsed >= p.hall else line("wait")
-				return "" if elapsed >= p.hall and fmod(elapsed, p.hall) <= p.tap_seconds else line("early")
+					return "" if elapsed >= p.hall else line("wait", numbers())
+				return "" if near_match(elapsed) else line("early")
 		"counts":
 			if act == "read" and arg in [0, 1]:
 				return ""
