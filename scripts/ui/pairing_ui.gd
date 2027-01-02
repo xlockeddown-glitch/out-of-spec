@@ -336,7 +336,7 @@ func _on_start() -> void:
 class ClimateStrip extends Control:
 	const TRACK: Color = Color("#1D222B")
 	const PARENT: Color = PaperTheme.MUTED
-	const NEEDLE: Color = Color(1, 1, 1)
+	const NEEDLE: Color = PaperTheme.INK
 	const ROW_PX: float = 18.0
 	const FONT_PX: int = 15
 
@@ -378,6 +378,8 @@ class ClimateStrip extends Control:
 		if is_nan(reading):
 			return
 		var x: float = x_of(reading)
+		# The pale edge shows on the dark track, the ink on the bands and paper.
+		draw_line(Vector2(x, top), Vector2(x, top + tall), Color.WHITE, 5.0)
 		draw_line(Vector2(x, top - 5.0), Vector2(x, size.y), NEEDLE, 3.0)
 
 	func _bar(range_in: Array[float], y: float, tall: float, color: Color) -> void:

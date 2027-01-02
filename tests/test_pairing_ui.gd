@@ -8,6 +8,15 @@ const COBALT: String = "cobalt_sentinel"
 const WEAVER: String = "crystal_weaver"
 
 
+func test_needle_tips_read_on_both_gauge_cards() -> String:
+	const Paper := preload("res://tests/test_paper_pages.gd")
+	for face: Color in [PaperTheme.PEACH, PaperTheme.BLUE]:
+		var paper := PaperTheme.pastel_box(face).bg_color
+		if Paper._contrast(PairingUI.ClimateStrip.NEEDLE, paper) < Paper.READS:
+			return "The end of the needle disappears against the gauge card."
+	return ""
+
+
 func _calibrated() -> String:
 	GameState.player_places[GameState.local_player_id] = [ZonePresence.DOME, 0]
 	GameState.pairing_state = Pairing.clean()
