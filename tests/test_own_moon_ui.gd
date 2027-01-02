@@ -173,6 +173,49 @@ func test_the_bill_of_sale_tells_the_first_landing() -> String:
 		return "")
 
 
+func test_the_clock_stays_off_lot_titles_on_a_phone() -> String:
+	var phone := preload("res://tests/test_phone_readable.gd").new()
+	return await phone._on_a_phone(func(zoom: PhoneZoom) -> String:
+		var root := _tree().root
+		var hud: FieldPhoneHUD = phone.HudScene.instantiate()
+		var offered: Node = GameSettings.bus().offer_phone
+		GameSettings.bus().offer_phone = hud
+		root.add_child(hud)
+		hud.set_clock("DAY 2  09:30")
+		var clock: Control = hud.get_node("Bezel/Screen/Content/HeaderCard")
+		var why := await _open({}, func(_page: LotsPage, list: LongListUI) -> String:
+			var bar := list._funds.get_parent().get_parent() as Control
+			return await _check_title(zoom, clock, bar, list._close_button))
+		if why == "":
+			var lot := SideCase.rules("west_lot") as SideCase.LotQuest
+			var page := SideCardUI.new()
+			page.quest = lot.id
+			page.describe = lot.card.bind(false)
+			root.add_child(page)
+			why = await _check_title(zoom, clock, page._shell.header.get_parent() as Control, page._close)
+			page.free()
+		GameSettings.bus().offer_phone = offered
+		hud.free()
+		return why)
+
+
+func _check_title(zoom: PhoneZoom, clock: Control, bar: Control, key: Button) -> String:
+	await _frames(3)
+	zoom._process(PhoneZoom.LOOK_EVERY)
+	await _frames(3)
+	var stretch := _tree().root.get_stretch_transform()
+	var title := stretch * bar.get_global_rect()
+	var card := stretch * clock.get_global_rect()
+	if not clock.is_visible_in_tree() or not card.has_area() or not title.has_area():
+		return "Missing the title bar or the clock card."
+	if title.end.x > card.position.x or title.position.x < 0.0:
+		return "The lot title does not fit beside the clock: %s and %s." % [title, card]
+	if zoom._keys.visible and zoom._keys.get_global_rect().end.x > clock.get_global_rect().position.x:
+		return "The page keys overlap the phone."
+	var tall: float = (stretch * key.get_global_rect()).size.y
+	return "" if tall + 0.5 >= PhoneZoom.KEY else "The close key is %.0f px." % tall
+
+
 func test_the_page_fits_at_each_text_size() -> String:
 	var problems: PackedStringArray = []
 	for size: float in GameSettings.TEXT_SIZES:

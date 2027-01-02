@@ -479,3 +479,33 @@ func _gap(hub: HullabalooHub, _left: Array[String]) -> String:
 
 func test_nobody_walks_through_the_plank() -> String:
 	return await town._on(_gap)
+
+
+func test_laying_the_plank_moves_whoever_stands_in_the_gap() -> String:
+	return await town._on(func(hub: HullabalooHub, _left: Array[String]) -> String:
+		_offer(GameState)
+		var tree := Engine.get_main_loop() as SceneTree
+		var plank := hub.weigh_plank
+		for z: float in [-0.2, 0.0, 0.3]:
+			GameState.side_state[ID].stage = "asked"
+			GameState.side_changed.emit()
+			hub.walker.velocity = Vector3.ZERO
+			hub.walker.global_position = plank.to_global(Vector3(0.1, 0.05, z))
+			await tree.physics_frame
+			GameState.side_state[ID].stage = "laid"
+			GameState.side_changed.emit()
+			var at := plank.to_local(hub.walker.global_position)
+			if absf(at.z) < WeighPlank.GAP.z / 2.0 + Walker.RADIUS_M or absf(at.z) > 1.0:
+				return "From %.1f the plank left the walker at %s." % [z, at]
+			await tree.physics_frame
+			await tree.physics_frame
+			for i: int in 60:
+				hub.walker.walk((plank.global_basis.z * signf(at.z)).normalized(), 1.0 / 60.0)
+			if absf(plank.to_local(hub.walker.global_position).z) < 1.5:
+				return "From %.1f the walker could not walk away." % z
+			# News while it lies there moves nobody.
+			var here := hub.walker.global_position
+			GameState.side_changed.emit()
+			if hub.walker.global_position != here:
+				return "The walker was moved again."
+		return "")

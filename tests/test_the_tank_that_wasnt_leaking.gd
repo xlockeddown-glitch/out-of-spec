@@ -139,11 +139,13 @@ func test_two_at_the_tank() -> String:
 		CoopSession.players.assign(held)
 		return why)
 
-func _two(farm: Node, who: String) -> String:
+func _two(farm: Node, who: String, observer: String = "") -> String:
 	if not _dip(farm, who) or not farm.side_answer(ID, 50.0).ok or not farm.side_answer(ID, Q.LEAN).ok:
 		return "Could not reach the jack."
 	if Q.friend_here(farm, who):
 		return "A friend who is somewhere else cannot call."
+	if observer != "":
+		farm._walkers().stand(observer, ClaimPatch.ground(GroundfallCamp.stand_at("ferro")))
 	farm._walkers().stand("pal", ClaimPatch.ground(GroundfallCamp.stand_at("ferro")))
 	if not Q.friend_here(farm, who) or not Q.friend_here(farm, "pal"):
 		return "They stand side by side."
@@ -154,10 +156,21 @@ func _two(farm: Node, who: String) -> String:
 			["pal", Q.DOWN, "pal", 0], ["pal", Q.DOWN, "pal", 0]]:
 		var reply: Dictionary = farm.side_answer(ID, turn[1], turn[0])
 		var row: Dictionary = farm.side_state[ID]
+		if observer != "" and Q.under_leg(row, observer):
+			return "A third player was counted under the leg after %s." % [turn]
 		if not reply.ok or row.stage != "why" or not Q.under_leg(row, turn[2]) or Q.under_leg(row, "pal" if turn[2] == who else who) \
 				or row.found & Q.CALLS != turn[3]:
 			return "Mixed up the places at %s: %s %s" % [turn, reply, row]
 	return "" if farm.side_answer(ID, Q.AGREE, who).ok and farm.side_state[ID].stage == "jacked" else "They agreed, but the tank is not level."
+
+func test_a_third_player_is_not_under_the_leg() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		var held := CoopSession.players.duplicate()
+		CoopSession.players.append("pal")
+		CoopSession.players.append("kip")
+		var why := _two(farm, who, "kip")
+		CoopSession.players.assign(held)
+		return why)
 
 func test_saved_hint() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
@@ -333,7 +346,7 @@ func _pages(world: RefCounted, farm: Node) -> String:
 		SideCardUI.open_for(farm, ID, Q.card)
 		var page := farm.get_child(-1) as SideCardUI
 		for sample: Array in [["dipped", 44.0], ["mean", Q.TAP], ["why", 0.0, 0], ["why", 5.0, Q.CRANKED, "", "friend"],
-				["why", 10.0, Q.CRANKED | Q.CALLED_UP, "pal", "friend"], ["why", 13.0, Q.CRANKED, "me"], ["jacked", 0.0]]:
+				["why", 10.0, Q.CRANKED | Q.CALLED_UP, "me", "friend"], ["why", 13.0, Q.CRANKED, "me"], ["jacked", 0.0]]:
 			GameState.side_state[ID].merge({"stage": sample[0], "value": sample[1], "found": sample[2] if sample.size() > 2 else Q.HINT if sample[1] else 0,
 				"by": GameState.local_player_id if sample.size() > 3 and sample[3] == "me" else "pal" if sample.size() > 3 else "", "pick": ""}, true)
 			CoopSession.players.erase("pal")
@@ -349,8 +362,8 @@ func _pages(world: RefCounted, farm: Node) -> String:
 			if why != "":
 				return "%s %s: %s" % [size, sample, why]
 			if sample.size() > 3:
-				# After a call the friend acted last, so the one who waits under the leg is the other one.
-				var blind: bool = sample.size() > 4 and (sample[3] == "me" or sample[2] & Q.CALLED_UP)
+				# The one under the leg is whoever cranked last. A call does not move them.
+				var blind: bool = sample.size() > 4 and sample[3] == "me"
 				if Q.blind(GameState.side_state[ID]) != blind or (" cm" in " ".join(page._said)) == blind:
 					return "Only the one under the leg misses the readings: %s" % [sample]
 			if sample[1] == 13.0:

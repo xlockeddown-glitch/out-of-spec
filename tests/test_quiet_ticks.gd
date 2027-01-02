@@ -53,20 +53,58 @@ func test_a_new_percent_a_wait_and_a_spool_are_told_once() -> String:
 			farm._tick_enclosures(0.0)
 		if farm.enclosure_pause_reason(TENDER) == "" or farm.enclosure_pause_reason(HARDY) != "" or heard[0] != 2:
 			return "A tank that waits was told %d times." % (heard[0] - 1)
-		# With nobody webbing it is quiet, and the first to go on is told.
+		# The last tank pauses, then the first starts up again.
 		farm.hygrometer.error = 50.0
 		for i: int in 20:
 			farm._tick_enclosures(0.0)
-		if heard[0] != 2:
-			return "Nobody webs, and it was told."
+		if heard[0] != 3:
+			return "The last tank pausing was told %d times." % (heard[0] - 2)
 		farm.hygrometer.error = 0.0
 		for i: int in 20:
 			farm._tick_enclosures(0.0)
-		if heard[0] != 3:
-			return "Webbing again was told %d times." % (heard[0] - 2)
+		if heard[0] != 4:
+			return "Webbing again was told %d times." % (heard[0] - 3)
 		farm._tick_enclosures(day * 2.0)
-		if not farm.is_enclosure_spool_ready(HARDY) or heard[0] != 4:
-			return "A ready spool was told %d times." % (heard[0] - 3)
+		if not farm.is_enclosure_spool_ready(HARDY) or heard[0] != 5:
+			return "A ready spool was told %d times." % (heard[0] - 4)
+		return "")
+
+
+func test_all_tanks_pausing_together_send_one_message() -> String:
+	return _webbing(func(farm: GameStateScript, heard: Array[int]) -> String:
+		farm.hygrometer.max_error = 50.0
+		var before: int = farm.phone_count
+		for pause: int in [1, 2]:
+			farm.hygrometer.error = 50.0
+			for tick: int in 20:
+				farm._tick_enclosures(0.0)
+			if farm.phone_count != before + pause or heard[0] != 1 or not farm.phone_log[-1].contains("stopped spinning silk"):
+				return "Expected one message and one refresh per pause."
+			farm.hygrometer.error = 0.0
+			farm._tick_enclosures(0.0)
+			heard[0] = 0
+		# A spool is ready when the other tank pauses. Once it is taken, all of them are paused.
+		farm.enclosures[HARDY]["molt_stage"] = farm.MoltStage.MOLTED
+		farm.hygrometer.error = 50.0
+		farm._tick_enclosures(0.0)
+		if farm.phone_count != before + 2 or heard[0] != 1:
+			return "With a spool ready the pause should only refresh the page."
+		farm.enclosures[HARDY]["molt_stage"] = 0
+		for tick: int in 20:
+			farm._tick_enclosures(0.0)
+		if farm.phone_count != before + 3:
+			return "Every tank is paused now, and there were %d messages." % (farm.phone_count - before - 2)
+		# A farm that loads with its tanks paused says nothing new, also when this one was spinning.
+		var saved: Dictionary = farm.farm_to_dict()
+		farm.hygrometer.error = 0.0
+		farm._tick_enclosures(0.0)
+		if farm.enclosure_pause_reason(HARDY) != "":
+			return "The tanks should be spinning again."
+		var why: String = farm.farm_from_dict(saved)
+		var loaded: int = farm.phone_count
+		farm._tick_enclosures(0.0)
+		if why != "" or farm.enclosure_pause_reason(HARDY) == "" or farm.phone_count != loaded:
+			return "Loading sent the message again. %s" % why
 		return "")
 
 

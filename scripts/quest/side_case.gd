@@ -259,7 +259,8 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 	row = result.row
 	if action == "read":
 		row.found = old.found | (1 << arg)
-	row.by = who
+	# A response can keep the player doing the work when a friend calls out.
+	row.by = result.get("by", who)
 	if row.size() != EMPTY.size() or problem({quest: row}, GameClock.elapsed_days) != "":
 		return refused
 	farm.side_state[quest] = row

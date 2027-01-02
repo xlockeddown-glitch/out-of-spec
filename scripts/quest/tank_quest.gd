@@ -51,9 +51,9 @@ static func lift(row: Dictionary) -> float:
 static func level(row: Dictionary) -> bool:
 	return absf(lift(row) - rise()) <= tune().slip_cm
 
-## Whoever cranked last is under the far leg. A call comes from the other player.
+## A call from the glass leaves the same player under the leg.
 static func under_leg(row: Dictionary, who: String) -> bool:
-	return row.found & CRANKED and (row.by == who) != (row.found & CALLS != 0)
+	return bool(row.found & CRANKED) and row.by == who
 
 static func friend_here(farm: Node, who: String) -> bool:
 	return farm.players_present().any(func(other: String) -> bool: return other != who and HillQuests.is_at(farm, other, "ferro"))
@@ -139,6 +139,8 @@ static func _turn(farm: Node, row: Dictionary, move: float) -> Dictionary:
 			if not under_leg(row, _who) and friend_here(farm, _who):
 				said.found |= CALLED_UP if lift(row) < rise() else CALLED_DOWN
 			said.line = readings("not_yet", row)
+	if said.found & CALLS:
+		said.by = row.by
 	return said
 
 func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
