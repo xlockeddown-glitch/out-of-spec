@@ -77,11 +77,11 @@ func test_it_looks_at_somebody_near_and_then_lets_them_be() -> String:
 			_go(model, 1.2)
 			var nose: float = _nose(model)
 			_go(model, 4.0)
-			var later: Node3D = model._motion.life.notice.seen()
+			var stares: bool = model._motion.life.notice.seen() != null
 			npc.free()
 			if nose * left < 35.0:
 				return "Somebody stands %s and the nose points %.0f degrees left." % ["left" if left > 0 else "right", nose]
-			if later != null:
+			if stares:
 				return "It goes on staring."
 		return ""
 	)
@@ -97,11 +97,15 @@ func test_it_looks_at_the_thing_in_reach_first_and_not_at_one_it_cannot_use() ->
 		thing.enabled = false
 		_go(model, 1.0)
 		var other: Node3D = model._motion.life.notice.seen()
+		# Compared before they go: a freed thing counts as null.
+		var problem: String = ""
+		if seen != thing:
+			problem = "It looked at %s before the thing in reach." % seen
+		elif other != npc:
+			problem = "With the thing switched off it looked at %s." % other
 		npc.free()
 		thing.free()
-		if seen != thing:
-			return "It looked at %s before the thing in reach." % seen
-		return "" if other == npc else "With the thing switched off it looked at %s." % other
+		return problem
 	)
 
 
@@ -111,9 +115,9 @@ func test_it_looks_at_nothing_behind_it_or_hidden_or_far_away() -> String:
 			var npc: NpcFigure = _someone(model, at)
 			npc.visible = at.x != 1.0
 			_go(model, 1.0)
-			var seen: Node3D = model._motion.life.notice.seen()
+			var looks: bool = model._motion.life.notice.seen() != null
 			npc.free()
-			if seen != null:
+			if looks:
 				return "It looks at somebody at %s." % at
 		return ""
 	)
@@ -134,14 +138,14 @@ func test_walking_off_lets_go_of_the_thing_but_still_sees_people() -> String:
 		var thing: Clickable = _thing(model, Vector3(-1.2, 0.5, -1.2))
 		_go(model, 1.0)
 		_go(model, 0.5, 2.0)
-		var seen: Node3D = model._motion.life.notice.seen()
+		var looks: bool = model._motion.life.notice.seen() == thing
 		thing.free()
 		model._motion.reset()
 		var npc: NpcFigure = _someone(model, Vector3(-2.5, 0, -3.0))
 		_go(model, 0.7, 2.0)
 		var nose: float = _nose(model)
 		npc.free()
-		if seen != null:
+		if looks:
 			return "It walks on and looks at the thing."
 		return "" if nose > 20.0 else "It walks past somebody with its nose at %.0f degrees." % nose
 	)
@@ -165,7 +169,7 @@ func test_a_page_or_a_seat_ends_the_looking() -> String:
 		var again: float = life._look
 		model.set_seated(true)
 		_step(model)
-		var seated: Node3D = life.notice.seen()
+		var looks: bool = life._look > 0.0
 		npc.free()
 		if before < 45.0:
 			return "It never looked, %.0f." % before
@@ -173,7 +177,7 @@ func test_a_page_or_a_seat_ends_the_looking() -> String:
 			return "It looks round while its player reads a page."
 		if again < 1.0:
 			return "It does not look again after the page."
-		return "" if seated == null else "It looks round from its seat."
+		return "" if not looks else "It looks round from its seat."
 	)
 	GameState.local_player_id = was
 	return problem
