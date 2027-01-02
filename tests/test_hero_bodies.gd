@@ -207,6 +207,9 @@ func test_legs_are_never_torn() -> String:
 				_step(model)
 				for side: int in 2:
 					var wants: Vector3 = model._legs[side].transform * model._hero._foot_from_leg[side]
+					if _share(model, side) >= 1.0:
+						# A foot kicked up behind may stay lower, so that the knee has room to bend.
+						wants.y = clampf(model._hero.feet[side].position.y, wants.y - 0.2, wants.y)
 					var off: float = model._hero.feet[side].position.distance_to(wants)
 					# A foot in the air may trail a little behind a straight leg.
 					if off > (0.01 if _share(model, side) < 1.0 or speed == 0.0 else 0.06):
@@ -337,6 +340,71 @@ func test_a_standing_model_changes_its_body_and_back() -> String:
 	return problem
 
 
+## Somebody who changes looks like somebody who always had that body, standing and on a seat.
+func test_a_changed_body_is_the_same_as_a_new_one() -> String:
+	return _each(func(fresh: WalkerModel) -> String:
+		var model := WalkerModel.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(model)
+		var problem: String = ""
+		for seated: bool in [false, true]:
+			for other: WalkerModel in [model, fresh]:
+				other.set_seated(seated)
+			model.set_body(_somebody_else(fresh))
+			if not seated:
+				_walk_on(model)
+				model.speed_mps = 0.0
+			model.set_body(fresh.body())
+			for other: WalkerModel in [model, fresh]:
+				other._rest()
+				other.set_seated(not seated)
+				other.set_seated(seated)
+				other._hero.settle()
+			if _shape(model) != _shape(fresh):
+				problem = "The body before shows through the new one%s." % (" on a seat" if seated else "")
+		model.free()
+		return problem
+	)
+
+
+## What the old body held fits the new one: the fuel can, the pick and the hands themselves.
+func test_what_a_changed_body_holds_fits_it() -> String:
+	return _each(func(fresh: WalkerModel) -> String:
+		GameState.fuel_in_hand["changer"] = 10.0
+		var model := WalkerModel.new("changer")
+		(Engine.get_main_loop() as SceneTree).root.add_child(model)
+		model.set_body(_somebody_else(fresh))
+		var can: Vector3 = model._fuel_can.scale
+		var had: bool = model._fuel_can != null
+		model.mine_pose("swing", 0.3, Vector3.FORWARD)
+		model.put_away_pick()
+		var turned: Basis = model._pick.basis
+		model.set_body(fresh.body())
+		var fits: bool = had and is_equal_approx(model._fuel_can.scale.x, model._hero.number("can"))
+		model.mine_pose("swing", 0.3, Vector3.FORWARD)
+		model.put_away_pick()
+		model._hero.wrists[0].rotation.x = 0.4
+		model.set_seated(true)
+		var wrist: float = model._hero.wrists[0].rotation.x
+		model.set_seated(false)
+		model.set_body(_somebody_else(fresh))
+		fits = fits and model._fuel_can.scale.is_equal_approx(can)
+		model.mine_pose("swing", 0.3, Vector3.FORWARD)
+		var pick: bool = model._pick.basis.is_equal_approx(turned)
+		GameState.fuel_in_hand.erase("changer")
+		model.free()
+		if not fits:
+			return "The fuel can keeps the size of the body before."
+		if not pick:
+			return "The body before swings the pick the way the new one held it."
+		return "" if is_zero_approx(wrist) else "A bent wrist stays bent on a seat."
+	)
+
+
+## Somebody else than `fresh`, who can change into it.
+func _somebody_else(fresh: WalkerModel) -> String:
+	return "timo" if fresh.body() == "tuss" else "tuss"
+
+
 func _walk_on(model: WalkerModel) -> void:
 	model.speed_mps = 4.0
 	for i: int in 20:
@@ -387,6 +455,55 @@ func test_two_hands_hold_what_takes_two_hands() -> String:
 			for side: int in 2:
 				if _off_shaft(model, side, model._pole) > 0.07:
 					return "Hand %d is %.2f m off the fishing pole in %s." % [side, _off_shaft(model, side, model._pole), row]
+		return ""
+	)
+
+
+## Both lab coats are cut for the body: sleeves to the wrist, and a hem at the knee.
+func test_each_lab_coat_reaches_the_wrists_and_the_knees() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		var hero: HeroBody = model._hero
+		for cut: Array in [["calibration_lab_coat_", ["calibration_lab_coat"]], ["", ["left_panel", "right_panel"]]]:
+			for side: String in HeroBody.SIDES:
+				var sleeve: AABB = HeroBody.parts(hero.id)[cut[0] + "cuff" + side].mesh.get_aabb()
+				var end: float = hero.at("fore" + side).y + sleeve.position.y - hero.at("hand" + side).y
+				if absf(end) > 0.035:
+					return "A sleeve ends %.3f m from the wrist." % end
+				var knee: float = hero.at("shin" + side).y
+				for panel: String in cut[1]:
+					var hem: float = hero.at(panel).y + HeroBody.parts(hero.id)[panel].mesh.get_aabb().position.y
+					if absf(hem - knee) > 0.03:
+						return "%s ends %.3f m from the knee." % [panel, hem - knee]
+		return ""
+	)
+
+
+## The skirt of a coat lies along the thighs of somebody who sits, and its back stays down on a walk.
+func test_the_coat_sits_down_with_the_body() -> String:
+	return _each(func(model: WalkerModel) -> String:
+		model.set_process(false)
+		model.set_coat_color(str(Cosmetics.COAT_COLORS[1].id))
+		for cloth: Node in model._coat_root.get_children():
+			if (cloth as MeshInstance3D).get_node_or_null((cloth as MeshInstance3D).skeleton) != model._hero.coat_bones:
+				return "%s has no bones to move it." % cloth.name
+		var bones: HeroCoat = model._hero.coat_bones
+		model.set_seated(true)
+		model._hero.settle()
+		for bone: int in range(HeroCoat.FRONT, HeroCoat.BONES.size()):
+			var way: Vector3 = Basis(bones.get_bone_pose_rotation(bone)) * Vector3.DOWN
+			if way.z > -0.7:
+				return "%s hangs through the seat." % HeroCoat.BONES[bone]
+		if not model._coat_root.transform.basis.get_scale().is_equal_approx(model._figure.scale):
+			return "The seat presses the coat flat."
+		model.set_seated(false)
+		for side: int in 2:
+			var ahead: bool = side == 0
+			bones.follow(side, Basis(Vector3.RIGHT, 0.6 if ahead else -0.6), Basis.IDENTITY, false)
+			var front: float = (Basis(bones.get_bone_pose_rotation(HeroCoat.FRONT + side)) * Vector3.DOWN).z
+			var back: float = (Basis(bones.get_bone_pose_rotation(HeroCoat.BACK + side)) * Vector3.DOWN).z
+			var edge: float = (Basis(bones.get_bone_pose_rotation(HeroCoat.SIDE + side)) * Vector3.DOWN).z
+			if (front > -0.4 or back < -0.1 or edge > -0.4) if ahead else (front < -0.1 or back < 0.4 or edge < 0.4):
+				return "The coat doesn't follow leg %d: %.2f in front, %.2f behind." % [side, front, back]
 		return ""
 	)
 
@@ -693,7 +810,8 @@ func test_the_order_of_dressing_does_not_matter() -> String:
 				if wanted.is_empty():
 					wanted = seen
 				elif seen != wanted:
-					return "Starting with step %d, way %d, it looks different." % [first, way]
+					return "Starting with step %d, way %d, it looks different: %s." % [
+						first, way, seen.filter(func(line: String) -> bool: return line not in wanted)]
 				model.set_seated(false)
 				model.set_coat_color("")
 				model.set_loadout({})

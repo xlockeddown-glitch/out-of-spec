@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cast1242_coat as tailor  # noqa: E402
 import numpy as np  # noqa: E402
 from cast_sculpt import OUT, egg, loop, skin  # noqa: E402
 
@@ -290,6 +291,27 @@ def moved(piece, to):
     return out
 
 
+def even_hem(piece, powers):
+    """Brings the lower edge of a poncho to one curve, the same left and right. The cloth over it gives way."""
+    cloud = np.concatenate([p for _, p, *_ in piece])
+    wide = np.abs(cloud[:, 0]).max()
+    xs = np.linspace(-.9, .9, 25) * wide
+    low = A([cloud[np.abs(cloud[:, 0] - x) < wide / 20][:, 1].min() for x in xs])
+    low = (low + low[::-1]) / 2, low
+    fit = np.linalg.lstsq(np.stack([(xs / wide) ** k for k in powers], 1), low[0], rcond=None)[0]
+    off = sum(c * (xs / wide) ** k for c, k in zip(fit, powers)) - low[1]
+    for _ in range(2):
+        off = np.convolve(np.pad(off, 1, mode="edge"), [.25, .5, .25], "valid")
+    top = cloud[:, 1].max()
+
+    def to(p):
+        x = np.interp(p[:, 0], xs, off)
+        edge = np.interp(p[:, 0], xs, low[1])
+        t = np.clip((top - .12 - p[:, 1]) / (top - .12 - edge), 0, 1)
+        return p + np.c_[0 * x, x * t * t * (3 - 2 * t), 0 * x]
+    return moved(piece, to)
+
+
 def hits(piece, start, way):
     """How far along `way` each line from `start` last meets the piece, or nan."""
     tri = np.concatenate([p[t] for _, p, _, t, _ in piece])
@@ -439,6 +461,9 @@ def write(name, parts):
             prims.append({"attributes": {"POSITION": points(p), "NORMAL": view(
                 np.c_[np.round(n * 127), np.zeros(len(n))].astype("i1"), "VEC3", 5120, 34962, normalized=True)},
                 "indices": view(t.reshape(-1).astype("<u2"), "SCALAR", 5123, 34963), "material": looks[color][0]})
+            if len(chunks[0]) > 4:  # which bones it follows
+                prims[-1]["attributes"].update(JOINTS_0=view(np.concatenate([c[4][0] for c in chunks]).astype("u1"), "VEC4", 5121, 34962),
+                                               WEIGHTS_0=view(np.concatenate([c[4][1] for c in chunks]).astype("<f4"), "VEC4", 5126, 34962))
             if shapes:
                 prims[-1]["targets"] = [{"POSITION": points(np.concatenate([c[3][k] for c in chunks]))} for k in range(len(shapes))]
         doc["meshes"].append({"name": part, "primitives": prims})
@@ -457,6 +482,34 @@ def write(name, parts):
     print(f"{path.name}: {len(parts)} parts, {total:,} triangles, {path.stat().st_size:,} bytes")
 
 
+def coats(hero, cloud, hip, tail):
+    """The white lab coat, and the one in a color."""
+    at, done = hero.at, {}
+    trunk = Trunk(cloud, [*np.linspace(0, hip, 4), at["arm_r"][1], at["arm_r"][1] + .075], hip)
+
+    def cloth(pieces, plain):
+        return [({**paint("FFFFFF" if plain else color), "name": "FFFFFF" if plain else color}, *rest, []) for color, *rest in pieces]
+
+    for plain in (False, True):
+        more = tailor.DYED_GAP if plain else 0
+        cut = tailor.Coat(trunk, at, more, None if tail is None else at["torso__loose_Tail"])
+        left, right, back = cut.panels()
+        whole = {"left_panel": left, "right_panel": right, "back_panel": back} if plain else {
+            "calibration_lab_coat": left + right + back + cut.mended()}
+        for part, piece in whole.items():
+            piece = cloth(piece, plain)
+            if tail is not None:
+                piece = bound_hole(piece, at["torso__loose_Tail"] - [0, 0, .12], (0, .12, 1), tail)
+            done[part] = (at["torso"], [(*s, cut.weights(s[1])) for s in piece], [])
+        for side in ("_l", "_r"):
+            bones = [Bone(at[a + side], at[b + side], hero.cloud([a + side])) for a, b in (("arm", "fore"), ("fore", "hand"))]
+            upper, lower, cuff = tailor.sleeve(*bones, more)
+            head = "" if plain else "calibration_lab_coat_"
+            done[head + "sleeve" + side] = (at["arm" + side], cloth([(tailor.CLOTH, *upper)], plain), [])
+            done[head + "cuff" + side] = (at["fore" + side], cloth([(tailor.CLOTH, *lower), (tailor.TRIM, *cuff)], plain), [])
+    return done
+
+
 def dress(name):
     body, hero = Model(OUT / "remote_operator.glb"), Model(OUT / f"hero_{name}.glb")
     wear, poncho = Model(OUT / "operator_wear.glb"), Model(OUT / "operator_poncho.glb")
@@ -465,14 +518,14 @@ def dress(name):
     old_cloud, new_cloud = body.cloud(["torso_suit", "leg_l_suit", "leg_r_suit", "boot_l", "boot_r"]), hero.cloud(WHOLE)
     drape = on_trunk(Trunk(old_cloud, OLD_LEVELS, .44), Trunk(new_cloud, levels, levels[3]), thick, MOST["body"])
     wide = on_trunk(Trunk(old_cloud, OLD_LEVELS, .44), Trunk(new_cloud, levels, levels[3]), thick, MOST["poncho"])
-    # A coat comes up over the shoulder. On the old body the scarf hid where it ends.
-    coat = on_trunk(Trunk(old_cloud, [*OLD_LEVELS[:4], .833], .44),
-                    Trunk(new_cloud, [*levels[:4], levels[4] + .055], levels[3]), thick, MOST["coat"])
     tail = np.concatenate([s[1] for s in hero.parts["torso__loose_Tail"]]) if name == "tuss" else None
 
     def on_body(part, piece):
-        piece = moved(piece, wide if "poncho" in part else coat if "coat" in part or "panel" in part else drape)
-        return piece if tail is None else bound_hole(piece, at["torso__loose_Tail"] - [0, 0, .12], (0, .12, 1), tail)
+        piece = moved(piece, wide if "poncho" in part else drape)
+        if "poncho" in part:
+            piece = even_hem(piece, (0, 2, 4) if "lap" in part else (0, 2))
+        # The poncho ends above the tail, so it needs no hole.
+        return piece if tail is None or "poncho" in part else bound_hole(piece, at["torso__loose_Tail"] - [0, 0, .12], (0, .12, 1), tail)
 
     size, eyes = map(A, HATS[name])
     for part, piece in {**wear.parts, **poncho.parts}.items():
@@ -482,6 +535,8 @@ def dress(name):
         s = -1 if side == "_l" else 1
         if part.endswith("_roll"):
             continue  # It lies on the pack, which is the same one.
+        if part.startswith("calibration_lab_coat") or "panel" in part or part[:-2] in ("sleeve", "cuff"):
+            continue  # The coat is cut new.
         if part in HEADS:
             piece = moved(piece, lambda p: (p - EYES) * size + eyes)
             if name == "tuss":
@@ -531,6 +586,7 @@ def dress(name):
             done[part] = (at[names[0] + side], piece if upper else ball(piece, bones[1], .012), shapes)
         else:
             done[part] = (at["torso"], on_body(part, piece), shapes)
+    done.update(coats(hero, new_cloud, levels[3], tail))
     write(name, done)
 
 
