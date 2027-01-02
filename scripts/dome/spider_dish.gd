@@ -355,11 +355,13 @@ func _in_bed() -> bool:
 
 
 ## On the floor beside her dish, looking at it. The mouth of a dug burrow is right beside the dish: from there
-## she only turns to it, or she would stand on air.
+## she only turns to it, or she would stand on air. She turns half to the front glass as well, so a closer
+## look sees her face and not her back.
 func _dish_side(from: Vector3, size: Vector3) -> Transform3D:
 	var dish: Vector3 = _at(_spot["dish"])
 	if TankRoom.is_deep(_glass):
-		return _stand(from, dish, size)
+		var front: Vector3 = (_at(Vector2(0.0, 1.0)) - _at(Vector2.ZERO)).normalized()
+		return _stand(from, dish + front * (dish - from).length(), size)
 	var spot: Vector3 = _at(Vector2(_spot["edge"], (_spot["dish"] as Vector2).y))
 	spot = _inside(spot + Vector3(_span * 0.5, 0.0, 0.0))
 	return _stand(spot, dish, size)

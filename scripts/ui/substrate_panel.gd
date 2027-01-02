@@ -3,6 +3,8 @@ extends Control
 ## Inspecting still works without a bed. Offer only stock that would change this tank.
 
 signal inspected(text: String)
+## The player wants the page for this home's hide, plants, soil and background (HomeDecorUI).
+signal decorate_asked(tank: String)
 
 var _tank: String
 var _description: String
@@ -10,6 +12,7 @@ var _rows := VBoxContainer.new()
 var _status := PlanBoardUI._label("", ScopeTheme.INK, 18)
 var _result := PlanBoardUI._label("", ScopeTheme.TEAL, 18)
 var _close := PlanBoardUI._button("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
+var _decorate := PlanBoardUI._button("DECORATE THIS HOME")
 var _blocked_before: bool
 var _busy: bool = false
 var _box: PanelContainer
@@ -58,6 +61,10 @@ func _ready() -> void:
 	scroll.add_child(_rows)
 	_rows.add_child(_status)
 	column.add_child(_result)
+	_decorate.pressed.connect(func() -> void:
+		close()
+		decorate_asked.emit(_tank))
+	column.add_child(_decorate)
 	_close.pressed.connect(close)
 	column.add_child(_close)
 	_fit()
