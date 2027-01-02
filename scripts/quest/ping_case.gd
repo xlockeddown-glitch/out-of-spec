@@ -135,14 +135,28 @@ static func _pod_fits(farm: Node, cell: Vector2i, clutter: Dictionary[Vector2i, 
 	return true
 
 
-## The ground stones, bushes and other dressing stand on. The pod keeps off it. The cute look's
-## own beds count when they have been laid out; it hides any that is left once the pod is found.
+## Whether something hidden can be dealt to `cell`. It also keeps off every shop front's plot
+## (TownFronts), standing or not, so the same seed gives the same place on any day.
+static func _deal_fits(farm: Node, cell: Vector2i, clutter: Dictionary[Vector2i, bool] = {}) -> bool:
+	for x: int in [-1, 0, 1]:
+		for z: int in [-1, 0, 1]:
+			if TownFronts.plot_at(cell + Vector2i(x, z)) >= 0:
+				return false
+	return _pod_fits(farm, cell, clutter)
+
+
+## The roads, and the ground stones, bushes and other dressing stand on. The pod keeps off it. The near
+## dressing is laid out first if nothing has asked for it yet, so that a draw never depends on what
+## was built before it.
 static func _clutter(world_seed: int) -> Dictionary[Vector2i, bool]:
 	var out: Dictionary[Vector2i, bool] = EnvScatter.reserved_cells(world_seed).duplicate()
 	for prop: Dictionary in SurfaceScatter.props(world_seed) + BigScatter.props(world_seed):
 		for cell: Vector2i in prop.cells:
 			out[cell] = true
+	MapFillNear.layout(world_seed)
 	out.merge(MapFillNear.laid_out(world_seed))
+	out.merge(BigScatter.lane_cells())
+	out.merge(BigScatter.branch_cells())
 	# The hill's rocks, with room to get past them.
 	for rock: Vector2i in HillDressing.rocks():
 		var half: Vector2 = HillDressing.rock_half_m(rock) + Vector2.ONE * BigScatter.ROVER_HALF_M
@@ -183,14 +197,14 @@ static func draw_place(farm: Node, seed_value: int) -> Vector2:
 	var clutter: Dictionary[Vector2i, bool] = _clutter(int(farm.world_seed))
 	for _try: int in POD_TRIES:
 		var cell: Vector2i = Terrain.cell_at(Vector2(rng.randf_range(-POD_EDGE_M, POD_EDGE_M), rng.randf_range(-POD_EDGE_M, POD_EDGE_M)))
-		if _pod_place(_centre(cell)) and _pod_fits(farm, cell, clutter):
+		if _pod_place(_centre(cell)) and _deal_fits(farm, cell, clutter):
 			return _centre(cell)
 	# A farm built over almost everywhere: the first bare patch there is, or beside the ship's field.
 	@warning_ignore("integer_division")
 	var edge: int = int(POD_EDGE_M) / Terrain.CELL_M
 	for z: int in range(edge, -edge, -1):
 		for x: int in range(edge, -edge, -1):
-			if _pod_place(_centre(Vector2i(x, z))) and _pod_fits(farm, Vector2i(x, z)):
+			if _pod_place(_centre(Vector2i(x, z))) and _deal_fits(farm, Vector2i(x, z)):
 				return _centre(Vector2i(x, z))
 	return _centre(Terrain.cell_at(Vector2(POD_FROM_FARM_M + 10.0, POD_FROM_FARM_M)))
 

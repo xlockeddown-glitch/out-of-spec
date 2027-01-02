@@ -1,0 +1,22 @@
+{
+	"_note": "The small shop fronts round Station Square (TownFronts). Scenery: nobody can go in, so each has its shutter down and a slate that says it is closed. `at` is the middle of a front on the map and `turn` is degrees, 0 facing south and 90 facing east. `half` is half of the solid part, along the front and away from it; `round` is the radius of a round one instead. `board` and `slate` are where the painted words go on the model: right, up, out, then how wide and how high.",
+	"numbers": {"slack_m": 0.06, "keep_m": 1.2, "floor_m": 0.02, "deep_m": 1.4, "high_m": 2.4, "strip_m": 0.5, "poll_s": 0.25},
+	"dig": "A shop stands here. Dig a few steps away.",
+	"build": "A shop stands here. Build a few steps away.",
+	"fronts": [
+		{"id": "noodles", "at": [-25.0, 50.0], "turn": 5, "half": [2.0, 1.56], "words": "Noodles", "note": "Back soon",
+			"board": [-0.5, 2.5, 1.31, 1.6, 0.56], "slate": [-0.52, 0.8, 1.361, 0.85, 0.33]},
+		{"id": "hats", "at": [-20.0, 48.0], "turn": 15, "half": [1.66, 1.5], "words": "Hats", "note": "Closed today",
+			"board": [-0.1, 1.9, 1.41, 1.1, 0.38], "slate": [-0.42, 1.16, 1.036, 0.85, 0.33]},
+		{"id": "tea", "at": [25.2, 57.8], "turn": 25, "round": 1.6, "words": "Tea", "note": "Back soon",
+			"board": [0.0, 2.42, 1.57, 1.1, 0.54], "slate": [0.0, 1.38, 1.466, 0.85, 0.33]},
+		{"id": "bread", "at": [14.0, 59.0], "turn": 75, "half": [1.96, 1.45], "words": "Bread", "note": "Closed",
+			"board": [-0.35, 2.4, 1.23, 1.5, 0.54], "slate": [-0.35, 1.28, 1.206, 0.85, 0.33]},
+		{"id": "radios", "at": [26.5, 41.0], "turn": 35, "half": [1.93, 1.44], "words": "Radios", "note": "Back soon",
+			"board": [0.3, 2.46, 1.24, 1.6, 0.56], "slate": [0.3, 1.34, 1.086, 0.85, 0.33]},
+		{"id": "flowers", "at": [27.5, 51.0], "turn": 35, "half": [1.94, 1.51], "words": "Flowers", "note": "Closed today",
+			"board": [0.45, 2.42, 1.17, 1.56, 0.54], "slate": [0.52, 1.4, 0.946, 0.85, 0.33]},
+		{"id": "lamps", "at": [33.0, 40.5], "turn": 55, "half": [1.9, 1.55], "words": "Lamps", "note": "Closed",
+			"board": [0.0, 2.36, 1.31, 1.44, 0.54], "slate": [0.0, 1.34, 0.946, 0.85, 0.33]}
+	]
+}

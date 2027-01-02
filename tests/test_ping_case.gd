@@ -329,7 +329,9 @@ func test_the_pod_is_on_open_ground_a_player_can_walk_to() -> String:
 		var places: Dictionary = {}
 		for world_seed: int in range(1, 41):
 			farm.set_world_seed(world_seed)
+			MapFillNear.reset()  # the first draw must not depend on the dressing being laid out already
 			var pod: Vector2 = PingCase.draw_place(farm, world_seed)
+			MapFillNear.layout(world_seed)
 			places[pod] = true
 			if pod != PingCase.draw_place(farm, world_seed):
 				return "The same seed should give the same place."
@@ -344,6 +346,8 @@ func test_the_pod_is_on_open_ground_a_player_can_walk_to() -> String:
 					var by: Vector2i = cell + Vector2i(x, z)
 					if (context["lane"] as Dictionary).has(by) or Terrain.is_near_water(by) or farm.dig_problem(by) != "":
 						return "Seed %d: the pod is on a road, in water or on kept ground." % world_seed
+					if TownFronts.plot_at(by) >= 0:
+						return "Seed %d: the pod is on a shop front's plot." % world_seed
 			if not LayoutSweep._has_approach(LayoutSweep._reachable(obstacles), pod):
 				return "Seed %d: nobody can get to the pod at %s." % [world_seed, pod]
 		return "" if places.size() >= 38 else "Forty farms should have about forty places: %d" % places.size()
@@ -362,6 +366,34 @@ func test_the_pod_keeps_off_what_the_player_built() -> String:
 			return "A hole dug on the pod's place since should only push it aside: %s" % moved.distance_to(first)
 		farm.dug.clear()
 		return "" if PingCase._clear_place(farm, first) == first else "On bare ground the pod stays where it is."
+	)
+
+
+## A farm from before the shop fronts can have its pod dealt to one's plot. The pod stays where
+## the rings say it is, and the front makes room once it is found.
+func test_an_older_pod_on_a_front_s_plot_stays_and_the_front_goes() -> String:
+	return _with_farm(func(farm: GameStateScript, _walkers: Node) -> String:
+		farm.set_world_seed(SEED)
+		var tried: int = 0
+		for k: int in TownFronts.rows().size():
+			if not TownFronts.stands(farm, k):
+				continue
+			for cell: Vector2i in TownFronts.rows()[k]["cells"]:
+				var pod: Vector2 = PingCase._centre(cell)
+				# Where the deal of that time could have put it.
+				if not PingCase._pod_place(pod) or not PingCase._pod_fits(farm, cell):
+					continue
+				tried += 1
+				if PingCase._clear_place(farm, pod) != pod:
+					return "Front %d: a pod dealt before the fronts came must not move." % k
+				farm.second_state[PingCase.KEY] = PingCase.clean()
+				farm.second_state[PingCase.KEY].found = [pod.x, pod.y]
+				TownFronts.forget()  # as the live game's second_changed does
+				if TownFronts.stands(farm, k):
+					return "Front %d stands on the pod." % k
+				farm.second_state.erase(PingCase.KEY)
+				TownFronts.forget()
+		return "" if tried > 0 else "No pod could have been dealt to a front's plot, so this proves nothing."
 	)
 
 

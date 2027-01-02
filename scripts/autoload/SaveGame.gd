@@ -62,8 +62,11 @@ var farm_open: bool = false:
 		if not value:
 			open_path = ""
 			_writer = null
+			pending_foot.clear()
 ## The scene the farm opened from the title menu starts in.
 var open_scene: String = SceneSwitcher.FARM_SCENE
+## Host-only saved on-foot pose waiting for the loaded scene to finish opening (never sent over co-op).
+var pending_foot: Dictionary = {}
 var _autosave_queued: bool = false
 ## Reads a file just written, to see that it is whole. Only tests set another.
 var read_back: Callable = FileAccess.get_file_as_bytes
@@ -180,13 +183,39 @@ func _note_farm(path: String, data: Dictionary, fresh: bool = false) -> void:
 		shelf.note(shelf.id_of(path), facts_of(data), fresh)
 
 
+## The warning shown when closing the window could not save. While it is up, the next close quits.
+var _close_warning: PauseUI
+## Ends the game on window close. Replaceable in tests.
+var close_quitter: Callable
+## Writes the farm on window close. Replaceable in tests.
+var close_saver: Callable
+
+
 func _ready() -> void:
+	get_tree().set_auto_accept_quit(false)
 	GameClock.day_started.connect(_on_day_started.unbind(1))
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and farm_open:
-		_autosave()
+	if what != NOTIFICATION_WM_CLOSE_REQUEST:
+		return
+	if not farm_open or FarmCommands.guest:
+		_quit_window()
+		return
+	# Closing again with the warning up still tries to save, and quits either way.
+	var warned: bool = is_instance_valid(_close_warning) and _close_warning.visible
+	var problem: String = _autosave_result()
+	if problem == "" or warned:
+		_quit_window()
+		return
+	_close_warning = PauseUI.show_save_failed(get_tree(), problem, close_saver, _quit_window)
+
+
+func _quit_window() -> void:
+	if close_quitter.is_valid():
+		close_quitter.call()
+	elif get_tree() != null:
+		get_tree().quit()
 
 
 ## Each morning. Deferred, because a bench job can cross 06:00 partway through
@@ -198,15 +227,20 @@ func _on_day_started() -> void:
 
 
 func _autosave() -> void:
+	_autosave_result()
+
+
+func _autosave_result() -> String:
 	_autosave_queued = false
 	if not farm_open or FarmCommands.guest:
-		return
-	var problem: String = write()
+		return ""
+	var problem: String = close_saver.call() if close_saver.is_valid() else write()
 	if problem != "":
 		push_warning("SaveGame: " + problem)
 		save_failed.emit("SAVE FAILED: " + problem)
 	else:
 		saved.emit()
+	return problem
 
 
 ## Starts a new farm and saves it, in a free place on the shelf: no other farm is touched,
@@ -232,6 +266,7 @@ func start_new(path: String = "") -> String:
 		if old == null or previous == null:
 			return FARM_BUSY
 	farm_open = false
+	pending_foot.clear()
 	GameClock.elapsed_days = 0.0
 	GameState.new_farm()
 	GameState.begin_tractor_job()
@@ -311,6 +346,7 @@ func continue_farm(path: String = "") -> String:
 	if farm_open and open_scene == SceneSwitcher.FARM_SCENE and GameState.rover_in_tunnels and GameState.rover_depth == 0:
 		GameState.rover_in_tunnels = false
 		GameState.rover_place_changed.emit()
+		_apply_pending_foot_now()
 	return problem
 
 
@@ -361,7 +397,7 @@ func snapshot() -> Dictionary:
 	var place: String = GameState.place_of(GameState.local_player_id)
 	var hauled: bool = place in [BeltDepth.ZONE, MoonDepth.ZONE]
 	var deck: int = _moon_decks(place).find(scene) + 1
-	return {
+	var out: Dictionary = {
 		# Presence is 0 all over Phobos and Deimos, so there the scene says how far down it is.
 		"haul_depth": GameState.depth_of(GameState.local_player_id) if hauled else deck,
 		"lens_wiped": deck > 0 and not (GameState.is_phobos_dusty() if place == Shuttle.PHOBOS else GameState.is_deimos_dusty()),
@@ -369,6 +405,17 @@ func snapshot() -> Dictionary:
 		"farm": GameState.farm_to_dict(),
 		"scene": scene,
 	}
+	var who: String = GameState.local_player_id
+	if CoopWalkers.is_out_on_farm(who) and place == ZonePresence.FARM and not CoopWalkers.driving.has(who):
+		var pose: Array = CoopWalkers.out.get(who, [])
+		if pose.size() >= 4:
+			out["foot_pose"] = [float(pose[0]), float(pose[1]), float(pose[2]), float(pose[3])]
+	elif CoopWalkers.is_in_zone(who) and SceneSwitcher.is_zone_scene(scene) and not GameState.trip_on_foot:
+		var pose: Array = CoopWalkers.pose_of(who)
+		if pose.size() >= 4:
+			out["zone_foot"] = true
+			out["foot_pose"] = [float(pose[0]), float(pose[1]), float(pose[2]), float(pose[3])]
+	return out
 
 
 ## The scenes below the hub of Phobos or Deimos, from depth 1 down; none for any other place.
@@ -410,6 +457,7 @@ func restore(data: Dictionary) -> String:
 
 ## Both restore() and the file decoder have already run data_problem().
 func _restore_checked(data: Dictionary) -> void:
+	pending_foot.clear()
 	# The clock first, so listeners see the loaded day.
 	GameClock.elapsed_days = data["clock"]["elapsed_days"]
 	GameState.restore_checked_farm(data["farm"])
@@ -441,6 +489,66 @@ func _restore_checked(data: Dictionary) -> void:
 		elif GameState.place_of(GameState.local_player_id) == Shuttle.PHOBOS and str(data.get("scene")) == PhobosServiceTunnel.SCENE_PATH:
 			open_scene = PhobosServiceTunnel.SCENE_PATH  # its scene stands them at the hub's end
 			PhobosServiceTunnel.arrive_at_deep_hatch = false
+	_read_foot_pose(data, in_tunnels)
+
+
+## Takes a save's on-foot pose, if it has a usable one. A bad one is left alone and the
+## farm loads as it always did: it must never stop a farm from opening.
+func _read_foot_pose(data: Dictionary, in_tunnels: bool) -> void:
+	var raw: Variant = data.get("foot_pose")
+	if not raw is Array or (raw as Array).size() < 4:
+		return
+	var numbers: Array[float] = []
+	for i: int in 4:
+		var value: Variant = (raw as Array)[i]
+		if typeof(value) not in [TYPE_FLOAT, TYPE_INT] or not is_finite(float(value)):
+			return
+		numbers.append(float(value))
+	var pose: Array = [numbers[0], numbers[1], numbers[2], numbers[3], 0.0]
+	var zone_foot: Variant = data.get("zone_foot")
+	if zone_foot is bool and zone_foot:
+		if not in_tunnels or GameState.trip_on_foot:
+			return
+		pending_foot = { "scene": open_scene, "zone": GameState.rover_zone, "depth": GameState.rover_depth, "pose": pose }
+	elif open_scene == SceneSwitcher.FARM_SCENE and GameState.place_of(GameState.local_player_id) == ZonePresence.FARM:
+		pending_foot = { "scene": SceneSwitcher.FARM_SCENE, "pose": pose }
+	_apply_pending_foot_now()
+
+
+## Stands the host where `pending_foot` says, without consuming it (a load's signals can
+## move them again). False when that spot is no longer somewhere a person can stand.
+func _apply_pending_foot_now() -> bool:
+	if pending_foot.is_empty():
+		return false
+	var who: String = GameState.local_player_id
+	var pose: Array = pending_foot["pose"]
+	var at := Vector3(float(pose[0]), float(pose[1]), float(pose[2]))
+	if str(pending_foot["scene"]) == SceneSwitcher.FARM_SCENE:
+		# Off the land, in water, a dug hole, a wall, a building or a parked vehicle: no.
+		var flat := Vector2(at.x, at.z)
+		if not GolfCart.clear(GameState, "", Transform3D(Basis.IDENTITY, at), GolfCart.solids_for(GameState), true):
+			return false
+		# A bridge deck stands above the ground under it, so a saved height above ground is kept.
+		at.y = maxf(at.y, Terrain.height(flat, GameState.dug))
+		CoopWalkers.stand(who, at)
+		CoopWalkers.out[who][3] = float(pose[3])
+		return true
+	var zone: String = str(pending_foot["zone"])
+	var depth: int = int(pending_foot["depth"])
+	at.y = 0.0
+	if not (GameState.rover_in_tunnels and GameState.rover_zone == zone and GameState.rover_depth == depth) \
+			or not CoopWalkers._zone_floor(at, Walker.RADIUS_M):
+		return false
+	CoopWalkers._put_in_zone(who, zone, depth, [at.x, 0.0, at.z, float(pose[3]), 0.0])
+	return true
+
+
+## The first scene to open after a load restores the saved on-foot pose, and no later one
+## ever does. True when the host was stood there.
+func apply_pending_foot(scene_path: String) -> bool:
+	var stood: bool = str(pending_foot.get("scene", "")) == scene_path and _apply_pending_foot_now()
+	pending_foot.clear()
+	return stood
 
 
 ## Why `data` can't load, or "" if it can. Changes nothing.

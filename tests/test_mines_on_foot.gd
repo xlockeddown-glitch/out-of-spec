@@ -761,7 +761,7 @@ func test_late_borrow_reply_binds_only_on_success() -> String:
 	return errand._on_the_farm(GameState.TRACTOR_JOB_DONE, func(live: Node) -> String:
 		var id := GameState.ensure_player_rover(FRIEND)
 		FarmCommands.guest = true
-		CoopSession.late_answer.emit(&"borrow_tractor", [id], "Stand beside the tractor.")
+		CoopSession.late_answer.emit(&"borrow_tractor", [id], "Stand beside the rover.")
 		if live._rover.rover_id != GameState.ROVER or not CoopWalkers.is_out(HOST):
 			return "A late refusal moved the walker."
 		CoopSession.late_answer.emit(&"borrow_tractor", [id], "")

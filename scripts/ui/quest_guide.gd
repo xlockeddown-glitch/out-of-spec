@@ -79,6 +79,7 @@ static func make(hud: Control, camera: IsoCamera) -> QuestGuide:
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	add_to_group(ZoomLabel.COVER)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_stylebox_override(&"panel", ScopeTheme.chip_box(ScopeTheme.GLASS_LINE))
 	var row := HBoxContainer.new()

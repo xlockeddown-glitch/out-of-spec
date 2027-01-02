@@ -409,8 +409,8 @@ func test_buttons_grey_out_with_the_reason() -> String:
 	var wanted: Dictionary[StringName, String] = {
 		&"order": "The balance is 0 CR.",
 		&"pour": "You aren't carrying a fuel can.",
-		&"tractor_10": "Park your tractor beside the pump.",
-		&"tractor_fill": "Park your tractor beside the pump.",
+		&"tractor_10": "Park your rover beside the pump.",
+		&"tractor_fill": "Park your rover beside the pump.",
 		&"can_10": FarmPumpUI.TANK_EMPTY,
 		&"can_fill": FarmPumpUI.TANK_EMPTY,
 		&"prove": "It needs 10 L in the farm tank.",
@@ -535,7 +535,7 @@ func _guest_press(move_to_close: bool) -> String:
 			problem = "The host did not pump: tank %s, tractor %s." % [gs.farm_fuel_tank, gs.rover_fuel_liters(guest_rover)]
 		elif not stayed or not expected.has_focus() or button.disabled:
 			problem = "The refresh and delayed answer must leave focus on %s." % expected.text
-		elif not result.text.begins_with("The meter said ") or not result.text.contains("went into your tractor"):
+		elif not result.text.begins_with("The meter said ") or not result.text.contains("went into your rover"):
 			problem = "The screen must say what the meter said: %s" % result.text
 	if problem == "":
 		heard.clear()

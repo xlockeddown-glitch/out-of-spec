@@ -403,7 +403,7 @@ func _check_brams_shop(holder: Node) -> String:
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 9.0)  # after the first days the steering card shows
 	var hud: FieldPhoneHUD = HudScene.instantiate()
 	holder.add_child(hud)
-	hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your tractor. Carrying 2.", 6, 2, false)
+	hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your rover. Carrying 2.", 6, 2, false)
 	hud.show_fuel_can()
 	hud.show_wheel_service("WHEEL NUTS OK: 0 m OF 1500 m", false)
 	if not hud._bay_page.visible or not hud._bram_scroll.is_visible_in_tree() or hud._drift_card.is_visible_in_tree():

@@ -60,7 +60,7 @@ const RIDES := {
 	},
 }
 const DIGGER := "digger"
-const NO_DIGGER := "No digger on this tractor. Get out and use the shovel, or build one at Bram's."
+const NO_DIGGER := "No digger on this rover. Get out and use the shovel, or build one at Bram's."
 const TOOLS := {
 	DIGGER: {"name": "Digger", "parts": [
 		{"id": "bucket", "name": "Bucket", "source": "dig", "count": 40, "hint": "Dig new ground, with the shovel or anything else"},

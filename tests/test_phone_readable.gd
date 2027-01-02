@@ -1,7 +1,7 @@
 extends RefCounted
 ## Opens pages on a screen the size of a phone (844x390) and measures what is on them: keys at
 ## least 48 pixels high, words at least 12, and nothing off the screen that can't be scrolled to.
-## Words a page draws itself are not measured.
+## The painted-word test also measures the text drawn by the pages it opens.
 
 const StateHelper: GDScript = preload("res://tests/test_planboard_kestrel_ui.gd")
 const Notebooks: GDScript = preload("res://tests/test_notebook.gd")
@@ -133,6 +133,136 @@ func _open(file: String) -> void:
 			break
 	if page is CanvasItem or page is CanvasLayer:
 		page.visible = true
+
+
+func test_painted_words_fit_on_a_phone_and_keep_their_desktop_sizes() -> String:
+	return await _on_a_phone(func(_zoom: PhoneZoom) -> String:
+		var bad: PackedStringArray = []
+		var cases: Array[Dictionary] = [
+			{"name": "Door grease", "open": _open_loss_plot,
+				"art": func(page: DoorGreaseUI) -> Control: return page._plot,
+				"count": 3, "sizes": []},
+			{"name": "Glove stopwatch", "open": _open_glove_watch,
+				"art": _glove_watch_art, "count": 6, "sizes": [10]},
+			{"name": "Hats in three rows", "open": _open_hats.bind("both"),
+				"art": func(page: HatUI) -> Control: return page.view,
+				"count": 9, "sizes": [15]},
+			{"name": "Hats after sorting", "open": _open_hats.bind("sorted"),
+				"art": func(page: HatUI) -> Control: return page.view,
+				"count": 9, "sizes": [15]},
+		]
+		for entry: Dictionary in cases:
+			_resize(LAPTOP)
+			var problem: String = await _with_page(entry.open, _check_painted_page.bind(entry))
+			if problem != "":
+				bad.append("%s: %s" % [entry.name, problem])
+		_resize(PHONE)
+		return "\n".join(bad))
+
+
+func _open_loss_plot() -> void:
+	GameState.marmalade_state = {"sheet": MarmaladeRun.sheet_for(400.0, 400.0, 0.02)}
+	GameState.door_state = {"done": true,
+		"before": {"hours": 4.0, "p1": 100.0, "t1": 20.0, "p2": 99.72, "t2": 20.0},
+		"after": {"hours": 4.0, "p1": 100.0, "t1": 20.0, "p2": 99.98, "t2": 20.0}}
+	var page := DoorGreaseUI.new()
+	_tree().root.add_child(page)
+	# The plot is open at the door. This test has no walker.
+	page.set_process(false)
+
+
+func _open_glove_watch() -> void:
+	var row: Dictionary = GameState.side_state[WarmerQuest.ID]
+	row.stage = "asked"
+	row.found = 3
+	SideCardUI.open_for(_tree().root, WarmerQuest.ID, WarmerQuest.card)
+
+
+func _glove_watch_art(page: SideCardUI) -> Control:
+	for child: Node in page.find_children("*", "Control", true, false):
+		if child is HandWork.Bench:
+			return child as Control
+	return null
+
+
+func _open_hats(stage: String) -> void:
+	var row: Dictionary = GameState.side_state[HatUI.Q.ID]
+	row.stage = stage
+	row.value = 0.0
+	for hat: int in HatUI.Q.count():
+		row.value = HatUI.Q.moved(row.value, hat, hat % 3)
+	HatUI.show_page(_tree().root, "lamp")
+
+
+func _check_painted_page(pages: Array[Node], entry: Dictionary) -> String:
+	if pages.size() != 1:
+		return "Expected one page, got %d." % pages.size()
+	var art: Control = entry.art.call(pages[0])
+	if not is_instance_valid(art):
+		return "The drawing did not open."
+	var old: Dictionary = await _painted_words(art)
+	if old.size() != entry.count:
+		return "Expected %d painted words, got %d on a normal window." % [entry.count, old.size()]
+	var normal_sizes: Array = entry.sizes if not entry.sizes.is_empty() else [art.get_theme_default_font_size()]
+	for word: String in old:
+		if old[word].px not in normal_sizes:
+			return "%s was size %d on a normal window, expected %s." % [word, old[word].px, normal_sizes]
+	var hats := pages[0] as HatUI
+	var hit_boxes: Array = []
+	if hats != null:
+		hit_boxes = hats._hats.map(func(key: Button) -> Rect2: return key.get_rect())
+
+	_resize(PHONE)
+	await _frames(40)
+	var small: Dictionary = await _painted_words(art)
+	var bad: PackedStringArray = []
+	if hats != null and hats._hats.map(func(key: Button) -> Rect2: return key.get_rect()) != hit_boxes:
+		bad.append("The hat hit areas moved or changed size.")
+	if small.size() != old.size():
+		bad.append("Expected %d painted words, got %d on the phone." % [old.size(), small.size()])
+	var placed: Array[Rect2] = []
+	for word: String in old:
+		if not small.has(word):
+			bad.append("%s is missing." % word)
+			continue
+		var one: Dictionary = small[word]
+		if one.pixels < PhoneZoom.WORDS - 0.01:
+			bad.append("%s is %.2f pixels tall." % [word, one.pixels])
+		var box: Rect2 = one.box
+		if not Rect2(Vector2.ZERO, art.size).grow(0.01).encloses(box) or one.clipped:
+			bad.append("%s is outside its control or clipped." % word)
+		if placed.any(func(other: Rect2) -> bool: return other.intersects(box)):
+			bad.append("%s overlaps another word." % word)
+		placed.append(box)
+
+	_resize(LAPTOP)
+	await _frames(40)
+	if await _painted_words(art) != old:
+		bad.append("The original desktop drawing did not come back.")
+	return " ".join(bad)
+
+
+func _painted_words(art: Control) -> Dictionary:
+	var words: Dictionary = {}
+	PhoneZoom.word_probe = func(on: Control, font: Font, at: Vector2, said: String,
+			align: HorizontalAlignment, wide: float, px: int, pose: Transform2D) -> void:
+		if on != art:
+			return
+		var extent: Vector2 = font.get_string_size(said, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
+		var x: float = at.x
+		if wide >= 0:
+			if align == HORIZONTAL_ALIGNMENT_CENTER:
+				x += (wide - extent.x) * 0.5
+			elif align == HORIZONTAL_ALIGNMENT_RIGHT:
+				x += wide - extent.x
+		var box: Rect2 = pose * Rect2(Vector2(x, at.y - font.get_ascent(px)), extent)
+		var scale_on_screen: Vector2 = (_tree().root.get_stretch_transform() * art.get_global_transform() * pose).get_scale()
+		words[said] = {"px": px, "pixels": px * scale_on_screen.y, "box": box,
+			"clipped": wide >= 0 and extent.x > wide, "control": art.size}
+	art.queue_redraw()
+	await _frames(4)
+	PhoneZoom.word_probe = Callable()
+	return words
 
 
 static func _shown(it: Control) -> bool:

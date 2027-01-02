@@ -5,12 +5,12 @@ const W = preload("res://scripts/systems/false_weight.gd")
 const CARD := Vector2(1320, 770)
 const WOOD := Color("936141")
 const GOLD := Color("ffcf67")
-const INK := Color("192537")
-const PAPER := Color("fff1d2")
+const INK := PaperTheme.INK
 const MINT := Color("82f4cd")
 const MARKS: Array[String] = ["true", "may be light", "may be heavy", "may be either"]
 const COLORS: Array[Color] = [MINT, Color.SKY_BLUE, Color.LIGHT_SALMON, Color.PLUM]
 
+var _title := PaperTheme.heading("Find the false weight", &"balance", PaperTheme.HONEY)
 var hub: BeltHub
 var day: int = GameClock.get_day_index()
 var end: float
@@ -34,6 +34,9 @@ var tilt: float:
 
 func _ready() -> void:
 	name = "FalseWeight"
+	_title.add_theme_font_size_override(&"font_size", 40)
+	PaperTheme.heading_picture(_title, 44)
+	add_child(_title)
 	hub = get_parent().get_parent()
 	end = GameState.shuttle_trips[who].ends_at
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -176,7 +179,9 @@ func slot(i: int) -> Rect2:
 	if i < n:
 		return Rect2(660 - n*71 + i*142,422,138,196)
 	if PhoneZoom.is_small():
-		return Rect2(24+(i-n)*213,674,204,96)  # down to the foot of the card, for a finger
+		# Leave the top of the key where it is unless 360 px of screen calls for more room.
+		var high: float = clampf(PhoneZoom.key_height() / _zoom(), 96, 104)
+		return Rect2(24 + (i - n) * 213, CARD.y - high, 204, high)
 	return Rect2(24+(i-n)*213,690,204,58)
 
 func _input(event: InputEvent) -> void:
@@ -235,8 +240,8 @@ func _input(event: InputEvent) -> void:
 		queue_redraw()
 	get_viewport().set_input_as_handled()
 
-func _text(words: String, x: float, y: float, font_size: int = 22, color: Color = PAPER, width: float = 1260) -> void:
-	var font: Font = ThemeDB.fallback_font
+func _text(words: String, x: float, y: float, font_size: int = 22, color: Color = INK, width: float = 1260) -> void:
+	var font: Font = ScopeTheme.body_font()
 	font_size = PhoneZoom.drawn(self,font_size,_zoom())
 	while font_size > 12 and font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x > width:
 		font_size -= 1
@@ -245,20 +250,25 @@ func _text(words: String, x: float, y: float, font_size: int = 22, color: Color 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color(0.03,0.04,0.08,0.74))
 	PhoneZoom.lay(self, origin(), _zoom())
-	draw_style_box(ScopeTheme.box(INK,GOLD,4,32),Rect2(Vector2.ZERO,CARD))
+	draw_style_box(PaperTheme.sheet(), Rect2(Vector2.ZERO, CARD))
+	_title.position = origin() + Vector2(44, 12) * _zoom()
+	_title.scale = Vector2.ONE * _zoom()
 	var n: int = game.marks.size()
-	_text("Find the false weight",660,48,34,GOLD)
 	var sets: Array[String] = ["Easy set", "Harder set", "Extra set"]
 	var clue: String = "One is too light" if n == 9 else "One is too light or too heavy"
-	_text(sets[game.kind] + "    •    " + clue,660,85,24)
-	draw_line(Vector2(450,151),Vector2(450,329),GOLD,17)
-	draw_line(Vector2(363,329),Vector2(537,329),GOLD,21)
+	draw_style_box(PaperTheme.tag_box(PaperTheme.HONEY), Rect2(610, 20, 680, 48))
+	_text(sets[game.kind] + "    •    " + clue, 950, 52, 24, INK, 656)
+	draw_style_box(PaperTheme.pastel_box(PaperTheme.BLUE), Rect2(30, 82, 770, 270))
+	draw_style_box(PaperTheme.pastel_box(PaperTheme.HONEY), Rect2(814, 82, 476, 270))
+	draw_line(Vector2(450,151),Vector2(450,329),WOOD,17)
+	draw_line(Vector2(363,329),Vector2(537,329),WOOD,21)
 	for side: int in [-1,1]:
 		var top := Vector2(450,151) + Vector2(side*231,0).rotated(tilt)
+		draw_line(Vector2(450,151),top,WOOD,17,true)
 		draw_line(Vector2(450,151),top,GOLD,13,true)
 		var center: Vector2 = top + Vector2.DOWN*119
 		for edge: int in [-1,1]:
-			draw_line(top,center+Vector2.RIGHT*104*edge, PAPER,3,true)
+			draw_line(top,center+Vector2.RIGHT*104*edge, WOOD,3,true)
 		draw_colored_polygon([center+Vector2(-110,0),center+Vector2(110,0),center+Vector2(74,25),center+Vector2(-74,25)],GOLD)
 		var weights: PackedStringArray = _numbers(left if side < 0 else right).split(" ",false)
 		for i: int in weights.size():
@@ -268,26 +278,39 @@ func _draw() -> void:
 			_text(weights[i],foot.x,foot.y-5,18,INK,28)
 		_text("LEFT" if side<0 else "RIGHT",center.x,center.y+20,17,INK)
 	draw_circle(Vector2(450,151),19,Color.CORAL)
-	_text("Weighings   %d" % history.size(),1060,127,22,GOLD)
+	_text("Weighings   %d" % history.size(), 1052, 112, 23, PaperTheme.TITLE_INK)
 	var small: bool = PhoneZoom.is_small()
 	for i: int in mini(8,history.size()-page*8):
 		var index: int = history.size()-page*8-i
 		var row: String = "%d.   %s" % [index,history[index-1]]
 		if small:
-			_text(row.replace("     ","   ").replace("   vs   "," vs "),1054,156+26*i,19,PAPER,510)
-		else:
-			_text(row,1060,156+26*i,19,PAPER,410)
-	_text(message if message else "Put equal numbers on the pans, then press Weigh.",660,396,24,MINT)
+			row = row.replace("     ", "  ").replace("   vs   ", " vs ")
+		_text(row, 1052, 141 + 28 * i, 19, INK, 452)
+	var feedback: String = message if message else "Put equal numbers on the pans, then press Weigh."
+	var px: int = PhoneZoom.drawn(self, 24, _zoom())
+	var font: Font = ScopeTheme.body_font()
+	if font.get_string_size(feedback, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 1260:
+		draw_multiline_string(font, Vector2(30, 375), feedback, HORIZONTAL_ALIGNMENT_CENTER, 1260, px, 2, PaperTheme.GOOD)
+	else:
+		_text(feedback, 660, 394, px, PaperTheme.GOOD)
 	for i: int in n:
 		var center: Vector2 = slot(i).get_center()
 		var mark: int = game.marks[i]
 		var color: Color = COLORS[mark]
 		var pan: String = "Left" if left & (1<<i) else ("Right" if right & (1<<i) else "")
-		var edge: Color = Color.WHITE if cursor == i else (MINT if pan else WOOD)
-		draw_style_box(ScopeTheme.box(GOLD,edge,6 if cursor==i else 3,9), Rect2(center+Vector2(-23,-94),Vector2(46,31)))
-		draw_style_box(ScopeTheme.box(GOLD,edge,6 if cursor==i else 3,21), Rect2(center+Vector2(-53,-73),Vector2(106,90)))
-		_text(str(i+1),center.x,center.y-17,41,INK)
-		var p := center+Vector2(0,27)
+		var tile := slot(i).grow(-2)
+		draw_style_box(PaperTheme.pastel_box(PaperTheme.MINT if pan else PaperTheme.HONEY), tile)
+		if cursor == i:
+			draw_style_box(PaperTheme.ring(), tile)
+		var edge: Color = PaperTheme.GOOD if pan else WOOD
+		# The pan name goes on the handle so Return has a whole line even on a phone.
+		var handle: float = 46 if pan.is_empty() else 92
+		draw_style_box(ScopeTheme.box(GOLD, edge, 3, 9), Rect2(center + Vector2(-handle / 2, -90), Vector2(handle, 44)))
+		draw_style_box(ScopeTheme.box(GOLD, edge, 3, 18), Rect2(center + Vector2(-55, -56), Vector2(110, 51)))
+		if not pan.is_empty():
+			_text(pan, center.x, center.y - 64, 21, INK, 86)
+		_text(str(i + 1), center.x - 20, center.y - 17, 38)
+		var p := center + Vector2(23, -31)
 		draw_circle(p,18,INK)
 		if mark == 0:
 			draw_circle(p,10,color)
@@ -296,16 +319,27 @@ func _draw() -> void:
 		else:
 			var h: int = 1 if mark == 1 else -1
 			draw_colored_polygon([p+Vector2(0,-13*h),p+Vector2(12,9*h),p+Vector2(-12,9*h)],color)
-		_text(MARKS[mark],center.x,center.y+63,19,color,136)
-		var choice: String = "Left   |   Right" if pan == "" else pan+"   •   Return"
-		_text(choice.replace("   "," ") if small else choice,center.x,center.y+92,17,PAPER,140 if small else 133)
+		var mark_text: String = MARKS[mark]
+		if small and mark != 0:
+			var lines := mark_text.rsplit(" ", false, 1)
+			_text(lines[0], center.x, center.y + 20, 19)
+			mark_text = lines[1]
+		_text(mark_text, center.x, center.y + (47 if small else 35), 19, INK, 128)
+		var choice: String = "Left|Right" if small else "Left | Right"
+		if not pan.is_empty():
+			choice = "Return"
+		_text(choice, center.x, center.y + 81, 18, INK, 128)
 	_text("Enter or A for left    •    X for right    •    Press again to return    •    Click either half",660,660,21)
 	var claim: String = "That's the one" if game.count()==1 else "%d possible" % game.count()
 	var labels: Array[String] = ["Weigh","Saved" if saved else ("Send again" if retry else claim),"Start again",sets[_next_set()],"More results","Close"]
+	var next: int = 3 if saved else (1 if game.count() == 1 else 0)
 	for i: int in labels.size():
 		var rect: Rect2 = slot(n+i)
 		if small:
 			rect = rect.grow_individual(0,-4,0,-10)
 		var disabled: bool = (i<3 and (saved or sending)) or (i==0 and game.count()==1) or (i==1 and game.count()!=1) or (i==4 and history.size()<=8)
-		draw_style_box(ScopeTheme.box(Color("304861"),MINT if cursor==n+i else WOOD,5 if cursor==n+i else 1,15),rect)
-		_text(labels[i],rect.get_center().x,rect.get_center().y+8,22,Color.LIGHT_SLATE_GRAY if disabled else PAPER,191)
+		var kind: StringName = ScopeTheme.MAIN_KEY if i == next else &"Button"
+		draw_style_box(PaperTheme.theme().get_stylebox(&"disabled" if disabled else &"normal", kind), rect)
+		if cursor == n + i:
+			draw_style_box(PaperTheme.ring(), rect)
+		_text(labels[i], rect.get_center().x, rect.get_center().y + 8, 22, PaperPanel.off_ink() if disabled else INK, 191)

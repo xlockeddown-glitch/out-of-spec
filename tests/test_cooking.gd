@@ -641,6 +641,59 @@ func test_loading_or_starting_a_farm_clears_meal_buffs() -> String:
 	return problem
 
 
+func test_guest_rejoining_same_farm_keeps_meal_buff_without_extending_it() -> String:
+	var host: GameStateScript = _state()
+	var other_host: GameStateScript = _state()
+	other_host.set_world_seed(host.world_seed + 77)
+	var guest: GameStateScript = _state()
+	var gid: String = "player_2"
+	host.guest_ids["tok_a"] = gid
+	host.next_player_number = 3
+	other_host.guest_ids["tok_a"] = gid
+	other_host.next_player_number = 3
+	guest.local_player_id = gid
+	var saved_guest: bool = FarmCommands.guest
+	var saved_open: bool = SaveGame.farm_open
+	var saved_day: float = GameClock.elapsed_days
+	var saved_arrive: String = ZoneDepth.arrive_from
+	FarmCommands.guest = true
+	MealBuffs.clear()
+	var problem: String = ""
+	var join_err: String = FarmSync.join(FarmSync.capture(host), guest)
+	if join_err != "":
+		problem = "First guest join failed: %s" % join_err
+	if problem == "":
+		MealBuffs.apply(gid, MealBuffs.MOVE_SPEED, 0.10, 120.0)
+		var expires_before: float = float(MealBuffs._active[gid][MealBuffs.MOVE_SPEED]["expires"])
+		# Same player rejoins the same farm: boost stays with the exact same expiry.
+		if FarmSync.join(FarmSync.capture(host), guest) != "":
+			problem = "Guest rejoin failed."
+		elif MealBuffs.remaining(gid, MealBuffs.MOVE_SPEED) <= 0.0:
+			problem = "Rejoining the same farm cleared the running meal boost."
+		elif float(MealBuffs._active[gid][MealBuffs.MOVE_SPEED]["expires"]) != expires_before:
+			problem = "Rejoining changed the boost expiry time."
+	# Joining a different farm clears the boost.
+	if problem == "":
+		if FarmSync.join(FarmSync.capture(other_host), guest) != "":
+			problem = "Joining another farm failed."
+		elif MealBuffs.remaining(gid, MealBuffs.MOVE_SPEED) > 0.0:
+			problem = "Joining a different farm must clear the boost."
+	# Loading a local save still clears the boost.
+	if problem == "":
+		MealBuffs.apply(gid, MealBuffs.MOVE_SPEED, 0.10, 120.0)
+		if guest.farm_from_dict(host.farm_to_dict()) != "" or MealBuffs.remaining(gid, MealBuffs.MOVE_SPEED) > 0.0:
+			problem = "Loading a save must clear the boost."
+	MealBuffs.clear()
+	FarmCommands.guest = saved_guest
+	SaveGame.farm_open = saved_open
+	GameClock.elapsed_days = saved_day
+	ZoneDepth.arrive_from = saved_arrive
+	host.free()
+	other_host.free()
+	guest.free()
+	return problem
+
+
 func test_farm_sync_notifies_cooking_when_crawl_ingredients_change() -> String:
 	var gs: GameStateScript = _state()
 	var before: Dictionary = gs.farm_to_dict()

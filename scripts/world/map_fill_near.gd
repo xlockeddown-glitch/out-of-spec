@@ -803,7 +803,7 @@ func _refresh() -> void:
 	if _stones != GameState.stone_pieces:
 		_stones = GameState.stone_pieces.duplicate()
 	var hidden: Dictionary[int, bool] = {}
-	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, Structures.Lots.cells(), GameState.Castles.clearing(), GameState.Shoes.clearing()]:
+	for edits: Dictionary in [GameState.dug, GameState.stone_pieces, Structures.Lots.cells(), GameState.Castles.clearing(), GameState.Shoes.clearing(), TownFronts.shown_cells()]:
 		for cell: Vector2i in edits:
 			for index: int in _by_cell.get(cell, []):
 				hidden[index] = true

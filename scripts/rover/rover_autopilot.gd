@@ -173,7 +173,8 @@ static func _outline(centre: Vector2, half: Vector2, turn: float, grow: float) -
 static func _prepare() -> void:
 	if not _nodes.is_empty():
 		return
-	_lay_out(solids(_shelf))
+	# Not in `solids`: the deals of old farms are worked out from those alone.
+	_lay_out(solids(_shelf) + TownFronts.hulls())
 
 
 ## Every solid, with the gnat shelf at `shelf`.

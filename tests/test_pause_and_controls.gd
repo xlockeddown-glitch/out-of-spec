@@ -182,6 +182,87 @@ func test_a_failed_save_stays_armed_and_retries() -> String:
 	return problem
 
 
+func test_window_close_stops_on_failed_save_and_closes_on_retry_or_second_close() -> String:
+	var state: Dictionary = _global_state()
+	var held_quitter: Callable = SaveGame.close_quitter
+	var held_saver: Callable = SaveGame.close_saver
+	var held_warning: PauseUI = SaveGame._close_warning
+	var calls: Array[String] = []
+	# A scene's own panel, and a page open over the farm that keeps Esc to itself.
+	var pause := _pause_with(calls)
+	var page := Control.new()
+	page.add_to_group(QuestsUI.MODAL_GROUP)
+	_tree().root.add_child(page)
+	var save_result: Array[String] = ["Disk full."]
+	SaveGame.close_saver = func() -> String:
+		calls.append("close_save")
+		return save_result[0]
+	SaveGame.close_quitter = func() -> void: calls.append("close_quit")
+	SaveGame._close_warning = null
+	var close := func() -> void: SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	var problem: String = _close_cases(calls, save_result, close, pause)
+	if is_instance_valid(SaveGame._close_warning):
+		SaveGame._close_warning.get_parent().free()
+	SaveGame.close_quitter = held_quitter
+	SaveGame.close_saver = held_saver
+	SaveGame._close_warning = held_warning
+	page.free()
+	_end_pause(pause, state)
+	return problem
+
+
+func _close_cases(calls: Array[String], save_result: Array[String], close: Callable, pause: PauseUI) -> String:
+	# The title page and a guest close at once, without saving.
+	for case: Array in [[false, false], [true, true]]:
+		calls.clear()
+		SaveGame.farm_open = case[0]
+		FarmCommands.guest = case[1]
+		close.call()
+		if calls != ["close_quit"]:
+			return "Title and guest must close at once: %s %s" % [case, calls]
+	SaveGame.farm_open = true
+	FarmCommands.guest = false
+	calls.clear()
+	save_result[0] = ""
+	close.call()
+	if calls != ["close_save", "close_quit"]:
+		return "A good save closes at once: %s" % [calls]
+	# A failed save shows a warning of its own, over the open page.
+	calls.clear()
+	save_result[0] = "Disk full."
+	_tree().paused = false
+	close.call()
+	var warning: PauseUI = SaveGame._close_warning
+	if calls != ["close_save"] or warning == null or not warning.visible or warning == pause:
+		return "A failed close must stay open and warn: %s" % [calls]
+	if (warning.get_parent() as CanvasLayer).layer != PauseUI.WARNING_LAYER:
+		return "The warning must be over every page."
+	if warning._note.text != "SAVE FAILED: Disk full." or warning._rows.visible or not warning._quit_unsaved_button.visible:
+		return "The warning is wrong: '%s'" % warning._note.text
+	# Moving to the other key, and another player coming, must leave it there.
+	warning._quit_unsaved_button.grab_focus()
+	warning._on_players_changed()
+	if not warning._quit_unsaved_button.visible or warning._note.text == "":
+		return "QUIT WITHOUT SAVING must stay."
+	warning._quit_unsaved_button.pressed.emit()
+	if calls != ["close_save", "close_quit"]:
+		return "Quit without saving must only quit: %s" % [calls]
+	calls.clear()
+	close.call()
+	if calls != ["close_save", "close_quit"]:
+		return "A second close always quits: %s" % [calls]
+	# Back to the game: the warning is gone, and the next close warns again.
+	warning.close()
+	if _tree().paused:
+		return "Resume must let the game run."
+	if not warning.get_parent().is_queued_for_deletion():
+		return "The warning must not be left behind."
+	calls.clear()
+	close.call()
+	if calls != ["close_save"] or SaveGame._close_warning == warning or not SaveGame._close_warning.visible:
+		return "After resume a failed close warns again: %s" % [calls]
+	return ""
+
 func test_up_from_resume_reaches_reduced_effects() -> String:
 	var state: Dictionary = _global_state()
 	var pause := PauseUI.new()
@@ -756,4 +837,46 @@ func test_the_guide_snaps_only_once_scrolling_settles() -> String:
 	guide.close()
 	viewport.free()
 	_restore_global(state)
+	return problem
+
+
+## On a phone the whole warning is on the screen, with keys for a finger and words to read.
+func test_the_failed_save_warning_fits_a_phone() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var root: Window = tree.root
+	var size: Vector2i = root.size
+	var units: Vector2i = root.content_scale_size
+	var phone := Vector2i(844, 390)
+	root.size = phone
+	root.content_scale_size = GameSettings.units_for(phone)
+	# The game's own one would work on the same page.
+	var others: Array[Node] = root.find_children("*", "CanvasLayer", true, false).filter(func(it: Node) -> bool: return it is PhoneZoom)
+	for other: Node in others:
+		other.process_mode = Node.PROCESS_MODE_DISABLED
+	var zoom := PhoneZoom.new()
+	root.add_child(zoom)
+	var warning := PauseUI.show_save_failed(tree, "Could not write user://farm_1.save (error 12).",
+			func() -> String: return "", func() -> void: pass)
+	for i: int in 30:
+		await tree.process_frame
+	var problem: String = ""
+	var pixels: float = PhoneZoom.pixels()
+	for it: Control in [warning._title, warning._text, warning._note, warning._resume_button, warning._quit_button, warning._quit_unsaved_button]:
+		var box: Rect2 = root.get_stretch_transform() * it.get_global_rect()
+		var words: float = it.get_theme_font_size(&"font_size") * it.get_global_transform().get_scale().y * pixels
+		if not it.is_visible_in_tree() or not Rect2(Vector2.ZERO, phone).grow(0.5).encloses(box):
+			problem = "%s is cut off at %s." % [it.get(&"text"), box]
+		elif it is Button and box.size.y < PhoneZoom.KEY - 0.1:
+			problem = "%s is %.0f pixels high." % [it.get(&"text"), box.size.y]
+		elif words < PhoneZoom.WORDS - 0.1:
+			problem = "%s has words %.1f pixels high." % [it.get(&"text"), words]
+		if problem != "":
+			break
+	warning.close()
+	zoom.free()
+	for other: Node in others:
+		other.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.size = size
+	root.content_scale_size = units
+	await tree.process_frame
 	return problem

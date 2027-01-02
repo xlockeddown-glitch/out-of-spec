@@ -374,6 +374,8 @@ func _ready() -> void:
 		_hud.push_log(told_outside)
 	# Back from a side room, the ruin or The Maybe, leave the rover where it was parked.
 	var from_side: Dictionary = SideRooms.take_arrival()
+	# Taken here whatever the arrival below, so a load's pose is never applied to a later visit.
+	var on_foot_again: bool = SaveGame.apply_pending_foot(SceneSwitcher.FARM_SCENE)
 	if not from_side.is_empty():
 		if not GameState.rover_is_away(_rover.rover_id):
 			_rover.global_transform = ZoneDepth.arrive_at
@@ -400,7 +402,8 @@ func _ready() -> void:
 	elif SingingCave.take_arrival():
 		_leave_cave()
 	elif not FarmCommands.guest:  # a guest waits for the host's word on where they stand
-		GameState.stand_at_dome_door(GameState.local_player_id)
+		if not on_foot_again:
+			GameState.stand_at_dome_door(GameState.local_player_id)
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
@@ -537,6 +540,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(RoadLamps.new())
 	$WorldView/WorldViewport/World.add_child(StationPlazas.new())
 	$WorldView/WorldViewport/World.add_child(ExitSignposts.new())
+	$WorldView/WorldViewport.add_to_group(ZoomLabel.WHOLE)
 	$WorldView/WorldViewport/World.add_child(PlaceLabels.new())
 	var road_surface := RoadSurface.new()
 	road_surface.name = "RoadSurface"
@@ -579,6 +583,20 @@ func _ready() -> void:
 			if stones != null:
 				_castles.moved.connect(stones._queue_refresh)
 		_castles.moved.connect(street._refresh)
+	var fronts := TownFronts.new()
+	$WorldView/WorldViewport/World.add_child(fronts)
+	# Loose stones and plants go from under a front, and come back with the open ground.
+	for redraw: Callable in [scatter._refresh, near_fill._refresh]:
+		fronts.changed.connect(redraw)
+		redraw.call_deferred()
+	var curb := $WorldView/WorldViewport/World.get_node("RoadEdges") as RoadEdges
+	fronts.changed.connect(curb.refresh)
+	curb.refresh()
+	for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
+		var edges := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
+		if edges != null:
+			fronts.changed.connect(edges._queue_refresh)
+			edges._queue_refresh()
 	_meetings = MeetingsView.new()
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)
@@ -5343,7 +5361,7 @@ func _try_buy_standard(standard_id: String) -> void:
 		if not is_inside_tree() or not _bram_bay.rover_inside:
 			return
 	if problem.is_empty():
-		_bram_line = "Handle it like it's worth more than your tractor. It nearly is."
+		_bram_line = "Handle it like it's worth more than your rover. It nearly is."
 	else:
 		# Replace any "press again" prompt so it can't outlive the armed offer.
 		_bram_line = problem

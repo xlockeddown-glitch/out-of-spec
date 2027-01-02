@@ -27,6 +27,7 @@ static func make(hud: Control, camera: IsoCamera) -> NorthMark:
 
 
 func _ready() -> void:
+	add_to_group(ZoomLabel.COVER)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(BOX_PX, BOX_PX)
 	GameSettings.bus().phone_changed.connect(_stand_by_phone)

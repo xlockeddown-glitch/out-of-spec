@@ -21,7 +21,7 @@ const BUTTONS: Array[StringName] = [&"order", &"pour", &"tractor_10", &"tractor_
 const COSTS_CREDITS: Array[StringName] = [&"order"]
 
 ## [PLACEHOLDER] What each pair of buttons is about, in front of it.
-const PAIRS: Array[String] = ["FARM TANK", "TRACTOR", "CAN", "METER"]
+const PAIRS: Array[String] = ["FARM TANK", "ROVER", "CAN", "METER"]
 ## The picture beside each of them, and its color.
 const PICTURES: Array[Array] = [[&"fuel", PaperTheme.GREEN], [&"wheel", PaperTheme.HONEY], [&"drop", PaperTheme.PEACH], [&"meter", PaperTheme.BLUE]]
 
@@ -294,13 +294,13 @@ static func button_states(farm: Node, who: String) -> Dictionary[StringName, Dic
 	var rover_id: String = tractor_for(farm, who)
 	var tractor: String = here if here != "" else TagOut.refusal(farm, FarmFuel.METER_ID)
 	if tractor == "" and rover_id == "":
-		tractor = "Park your tractor beside the pump."
+		tractor = "Park your rover beside the pump."
 	elif tractor == "" and empty != "":
 		tractor = empty
 	elif tractor == "" and RoverFuel.TANK_L - float(farm.rover_fuel_liters(rover_id)) <= FarmFuel.RESIDUE:
-		tractor = "The tractor tank is full."
-	states[&"tractor_10"] = { "label": "Pump %s L into my tractor" % SP811.integer(int(FarmFuel.PRESET_L)), "reason": tractor }
-	states[&"tractor_fill"] = { "label": "Fill up my tractor", "reason": tractor }
+		tractor = "The rover tank is full."
+	states[&"tractor_10"] = { "label": "Pump %s L into my rover" % SP811.integer(int(FarmFuel.PRESET_L)), "reason": tractor }
+	states[&"tractor_fill"] = { "label": "Fill up my rover", "reason": tractor }
 	# Into my can.
 	var into_can: String = here if here != "" else TagOut.refusal(farm, FarmFuel.METER_ID)
 	if into_can == "" and empty != "":
@@ -382,7 +382,7 @@ static func result_line(id: StringName, answer: Variant, tank_change: float) -> 
 				return "Poured. The tank gained %s L. No meter on the way in." % SP811.number(tank_change, 2)
 			return "Poured your can into the tank. No meter on the way in."
 		&"tractor_10", &"tractor_fill", &"can_10", &"can_fill":
-			var into: String = "tractor" if id in [&"tractor_10", &"tractor_fill"] else "can"
+			var into: String = "rover" if id in [&"tractor_10", &"tractor_fill"] else "can"
 			return "The meter said %s L at %s °C. That went into your %s." % [
 				SP811.number(float(result.get("shown_l", 0.0)), 2), SP811.number(float(result.get("temp_c", 0.0)), 1), into]
 		&"prove":

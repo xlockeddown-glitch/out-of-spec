@@ -492,7 +492,7 @@ static func _digger(farm: Node, who: String) -> Dictionary:
 			var why := "Digger: %s %d of %d" % [part.name, have[part.id], part.count]
 			var words: String = "Dig new ground with your shovel" if part.id == "bucket" else part.hint
 			return _idea("Little", "digger/" + part.id, words, why, {"arm": "tractor", "hoses": "bram_bay"}.get(part.id, ""))
-	return _idea("Little", "digger/build", "Build your tractor digger", "At Bram's workbench.", "bram_bay")
+	return _idea("Little", "digger/build", "Build your rover digger", "At Bram's workbench.", "bram_bay")
 
 
 static func _trail(farm: Node, who: String, shown: Array[Dictionary]) -> Dictionary:

@@ -14,6 +14,8 @@ extends Label3D
 const GROUP: StringName = &"place_label"
 ## Controls that hide the signs behind them (the dome's card).
 const COVER: StringName = &"sign_cover"
+## A view (the farm's) where a sign shows only if all of it is on screen. Elsewhere any part will do.
+const WHOLE: StringName = &"whole_signs"
 
 ## The letters' size on a screen 720 lines high, px: capitals 12 px tall, 15 px with their edge.
 const SCREEN_EM_PX: float = 16.7
@@ -24,6 +26,9 @@ const EDGE_PART: float = 0.38
 const TINT: float = 0.35
 ## A sign that shows gives way only to one this much nearer, and signs fade this fast.
 const KEEP_M: float = 1.0
+## And one that shows may reach this far over an edge or a control before it goes,
+## px, so that a walk cycle or a drifting camera doesn't blink it.
+const KEEP_PX: float = 4.0
 ## What a line of the font leaves empty over and under its letters, as a part of the font size.
 const LOOSE_PART: float = 0.3
 const FADE_PER_S: float = 6.0
@@ -32,6 +37,8 @@ const FADE_PER_S: float = 6.0
 var by_screen: bool = false
 ## A danger or a countdown: no sign of a place or a thing takes its room, however near.
 var warns: bool = false
+## QuestGuide place id when this sign marks a destination; the active quest step never gives way.
+var place_id: String = ""
 var _base_scale: Vector3 = Vector3.ONE
 var _shows: bool = true
 ## False until its first picture: a sign with no room is never seen to go.
@@ -122,41 +129,89 @@ func _words_px() -> Vector2:
 	return _words
 
 
-## Once a frame for each view: lets the warnings and then the nearest signs show, and puts out
-## those they would cover.
+## The place id of the current quest step or errand, or "".
+static func active_quest_place(tree: SceneTree) -> String:
+	if QuestGuide.on_errand() and GameState.tractor_job <= GameState.TRACTOR_JOB_PICK_UP:
+		return GameState.TRACTOR_ERRAND_SITE
+	var guide := tree.get_first_node_in_group(QuestGuide.GROUP) as QuestGuide
+	return guide._place if guide != null else ""
+
+
+## True when this sign belongs to the current quest step.
+func is_quest_step(quest_place: String) -> bool:
+	return place_id != "" and place_id == quest_place
+
+
+## The unobstructed world area in `view` units: beside an open phone, or the whole view.
+static func _view_rect(view: Viewport) -> Rect2:
+	var world_view := view.get_parent() as PhoneWorldView
+	if world_view != null:
+		var clear: Rect2 = world_view.clear_rect()
+		if clear.has_area():
+			return clear
+	return view.get_visible_rect()
+
+
+## Once a frame for each view: lets warnings, the current quest step, and then the nearest
+## unclipped signs show, and puts out those covered by HUD controls or higher-priority signs.
 static func _settle(camera: Camera3D) -> void:
 	var view: Viewport = camera.get_viewport()
 	var frame: int = Engine.get_process_frames()
 	if _settled.get(view.get_instance_id(), -1) == frame:
 		return
 	_settled[view.get_instance_id()] = frame
-	var picture: Rect2 = view.get_visible_rect()
+	var whole: bool = view.is_in_group(WHOLE)
+	var picture: Rect2 = _view_rect(view) if whole else view.get_visible_rect()
+	var quest_place: String = active_quest_place(camera.get_tree())
 	var near: Array[Dictionary] = []
 	for node: Node in camera.get_tree().get_nodes_in_group(GROUP):
 		var sign := node as ZoomLabel
-		if sign == null or sign.text == "" or not sign.is_visible_in_tree() or sign.get_viewport() != view or camera.is_position_behind(sign.global_position):
+		if sign == null or sign.get_viewport() != view:
+			continue
+		var was_showing: bool = sign._shows
+		sign._shows = false
+		if sign.text == "" or not sign.is_visible_in_tree() or camera.is_position_behind(sign.global_position):
 			continue
 		sign._fit(camera)
 		var box: Rect2 = sign.box_on(camera)
-		if picture.intersects(box):
-			near.append({"sign": sign, "box": box, "away": _away_m(camera, sign.global_position) - (KEEP_M if sign._shows else 0.0)})
+		var quest: bool = sign.is_quest_step(quest_place)
+		var held: Rect2 = box.grow(-KEEP_PX) if was_showing else box
+		var fits: bool = picture.encloses(held) if whole and not (quest or sign.warns) else picture.intersects(box)
+		if fits:
+			near.append({"sign": sign, "box": box, "held": held, "quest": quest, "away": _away_m(camera, sign.global_position) - (KEEP_M if was_showing else 0.0)})
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var warns: bool = (a["sign"] as ZoomLabel).warns
-		return a["away"] < b["away"] if warns == (b["sign"] as ZoomLabel).warns else warns)
-	var taken: Array[Rect2] = []
+		var a_warn: bool = (a["sign"] as ZoomLabel).warns
+		var b_warn: bool = (b["sign"] as ZoomLabel).warns
+		if a_warn != b_warn:
+			return a_warn
+		var a_quest: bool = bool(a["quest"])
+		var b_quest: bool = bool(b["quest"])
+		if a_quest != b_quest:
+			return a_quest
+		return float(a["away"]) < float(b["away"]))
+	var covers: Array[Rect2] = []
 	for node: Node in camera.get_tree().get_nodes_in_group(COVER):
 		var cover := node as Control
 		if cover == null or not cover.is_visible_in_tree():
 			continue
 		if cover.get_viewport() == view:
-			taken.append(cover.get_global_rect())
+			covers.append(cover.get_global_rect())
 		elif view.get_parent() is PhoneWorldView and view.get_parent().get_viewport() == cover.get_viewport():
-			# The farm hint lives beside the world view, in the same screen units.
-			taken.append(Rect2(cover.global_position - (view.get_parent() as PhoneWorldView).global_position, cover.get_global_rect().size))
+			# The farm hint and toolbar live beside the world view, in the same screen units.
+			covers.append(Rect2(cover.global_position - (view.get_parent() as PhoneWorldView).global_position, cover.get_global_rect().size))
+	var taken: Array[Rect2] = []
 	for entry: Dictionary in near:
+		var sign := entry["sign"] as ZoomLabel
 		var box: Rect2 = entry["box"]
-		var room: bool = not taken.any(box.intersects)
-		(entry["sign"] as ZoomLabel)._shows = room
+		var held: Rect2 = entry["held"]
+		var quest: bool = bool(entry["quest"])
+		var room: bool
+		if quest:
+			# The current quest step's sign never gives way to other signs or bars.
+			room = true
+		else:
+			room = not covers.any(held.intersects) and not taken.any(box.intersects)
+		sign._shows = room
 		if room:
 			taken.append(box)
 

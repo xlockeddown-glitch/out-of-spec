@@ -306,6 +306,10 @@ func _buttons(page: SayAgainChetUI, sent: Array) -> String:
 	var kind: String = ["mouse", "key", "pad", "pad"][page._mode]
 	for frame: int in 4:
 		await page.get_tree().process_frame
+	var sheet := page._panel.get_theme_stylebox(&"panel") as StyleBoxFlat
+	if sheet == null or sheet.bg_color != NotebookPaper.PAPER or not FieldPanel.is_primary(page._send):
+		return "The radio lost its paper sheet or its Listen key."
+	var close_rect := page._back.get_global_rect()
 	input._press(page._back, "key")
 	if page._closed or page._dial or page._choice >= 0 or not page.get_rect().encloses(page._panel.get_global_rect()):
 		return "Opening press acted or panel spilled."
@@ -328,6 +332,8 @@ func _buttons(page: SayAgainChetUI, sent: Array) -> String:
 			return "Couldn't tune with " + kind
 		for frame: int in 3:
 			await page.get_tree().process_frame
+		if page._back.get_global_rect() != close_rect:
+			return "Close moved while tuning the radio."
 		if not key.has_focus() or not page.get_rect().encloses(key.get_global_rect()):
 			return "Lost focus or clipped reply."
 		GameState.crops_changed.emit()

@@ -7,6 +7,7 @@ extends "res://scripts/basalt_tunnels.gd"
 ## GameState's (`cold_since`, read through `cold_of`). Below, the phone points back to the skylight
 ## once the player has left a marker (leave_marker: B, or D-pad right). A look [PLACEHOLDER]: no art yet.
 
+const ZoneGates := preload("res://scripts/world/zone_gates.gd")
 ## The pillars either side of the way down, from the hatch (x is mirrored).
 const POST_OFFSET := Vector3(1.1, 0.0, -1.6)
 const SIGN: String = "sign"
@@ -87,6 +88,7 @@ func _build_hub_decor() -> void:
 	for side: float in [-POST_OFFSET.x, POST_OFFSET.x]:
 		OlympusLook.add_pillar(_decor, Vector3(hatch.x + side, 0.0, hatch.z + POST_OFFSET.z), 2.4)
 	FarHallArt.add_lava_foot(_decor)
+	_decor.add_child(ZoneGates.new(OlympusDepth.ZONE, GameState.world_seed))
 
 
 ## A small beacon at the marker each player left on this depth today (every marker is shown).

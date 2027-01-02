@@ -1,0 +1,51 @@
+{
+  "_note": "Each row gives a model, x and z in meters on the low rock beside the drive, turn in degrees, scale and the height of the rock's top there. The gate uses the farm track's own posts and cable. Foot sizes are half widths and depths in model space. Snow banks and cinders need no foot, because they sit straight in the rock.",
+  "foot_depth_scale": 1.85,
+  "foot_m": {
+    "post": [0.98, 0.94], "lamp": [0.58, 0.54], "sign": [1.22, 0.62], "pole": [0.68, 0.62], "frost_pipe": [1.28, 0.58], "windbreak": [1.53, 0.64], "steam_pot": [0.97, 0.82], "copper_rail": [1.6, 0.51]
+  },
+  "sign": {"picture": "carrot", "words": "Farm"},
+  "shared": [
+    ["post", -9.7, 28.94, 45, 1, 0.92],
+    ["post", 6.7, 28.94, 45, 1, 0.32],
+    ["lamp", -8.16, 28.27, 24, 1, 0.82],
+    ["lamp", 5.18, 28.19, 48, 1, 0.72],
+    ["sign", 9.36, 27.9, 48, 1, 0.62],
+    ["pole", 13.2, 23.6, 0, 1, 0.22],
+    ["pole", 13.2, 13.5, 0, 1, 0.62],
+    ["lamp", 11.15, 18.46, 15, 0.94, 0.42],
+    ["lamp", -8.47, 9.87, 48, 0.88, 1.02]
+  ],
+  "polar_caps": {
+    "foot": "ice_lip", "caps": ["pole", "sign", "lamp", "frost_pipe"],
+    "verge": [
+      ["snowbank", -10.95, 27.0, 32, 0.88, 0.48],
+      ["windbreak", 12.75, 28.35, 22, 1, 0.12],
+      ["frost_pipe", -8.57, 26.53, 8, 0.73, 1.12],
+      ["snowbank", 5.94, 26.62, -8, 0.84, 0.44],
+      ["snowbank", 11.32, 25.89, 39, 0.83, 0.28],
+      ["frost_pipe", 11.99, 21.13, 83, 1.06, 0.32],
+      ["snowbank", 11.63, 16, 74, 0.87, 0.88],
+      ["frost_pipe", -10.51, 9.03, 19, 0.86, 0.92],
+      ["snowbank", 5.74, 8.93, 58, 0.78, 0.4],
+      ["snowbank", -8.46, 8.32, -27, 0.61, 0.68],
+      ["snowbank", 10.95, 8.16, 13, 0.47, 0.44]
+    ]
+  },
+  "olympus_caves": {
+    "foot": "basalt_lip", "caps": [],
+    "verge": [
+      ["cinders", 11.9, 25.6, 16, 1.12, 0.16],
+      ["steam_pot", -10.95, 27.0, 26, 1.0, 0.54],
+      ["copper_rail", 12.75, 28.4, 7, 1, 0.02],
+      ["cinders", -8.51, 26.53, 32, 0.96, 0.96],
+      ["cinders", 5.55, 26.48, -7, 0.96, 0.56],
+      ["copper_rail", 12.38, 21.14, 90, 1.06, 0.32],
+      ["copper_rail", 12.38, 16.17, 90, 0.96, 0.68],
+      ["cinders", 8.09, 9.34, 8, 1.08, 0.92],
+      ["steam_pot", 5.71, 8.97, 63, 0.93, 0.7],
+      ["cinders", -8.46, 8.32, 48, 0.71, 0.72],
+      ["cinders", 10.95, 8.16, -19, 0.57, 0.42]
+    ]
+  }
+}

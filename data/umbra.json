@@ -233,6 +233,8 @@
 		"card_cap": "With the cap on, no light comes in. What does it read?",
 		"all_marked": "All eleven are marked. Take them to Hester.",
 		"strips_title": "The light meters",
+		"scroll_more": "Scroll down",
+		"scroll_top": "Back to top",
 		"meter": "Meter {letter}",
 		"where": "Place: {place}. This meter is {state}.",
 		"out": "set up",

@@ -409,9 +409,15 @@ static func join(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	# The farm this machine had open is no longer the one in memory, so it must
 	# not be saved over, even after leaving.
 	SaveGame.farm_open = false
-	GameClock.elapsed_days = got["data"]["clock"]["elapsed_days"]
+	var incoming: Dictionary = got["data"]["farm"]
+	var incoming_day: float = float(got["data"]["clock"]["elapsed_days"])
+	var incoming_seed: int = int(incoming.get("world_seed", 0))
+	var incoming_guests: Variant = incoming.get("guest_ids", {})
+	var kept_buffs: Dictionary = MealBuffs.keep_on_rejoin(incoming_seed, farm.local_player_id, incoming_guests, incoming_day)
+	GameClock.elapsed_days = incoming_day
 	_follow(got["data"]["clock"], farm)
-	farm.restore_checked_farm(got["data"]["farm"])
+	farm.restore_checked_farm(incoming)
+	MealBuffs.note_join(incoming_seed, farm.local_player_id, incoming_guests, incoming_day, kept_buffs)
 	# Loading a farm forgets everyone's place; the host's word comes back.
 	_follow_places(got["data"]["clock"], farm)
 	# Loading a farm clears the lockout stamps too (they are not saved); the host's come back.
@@ -642,6 +648,16 @@ static func _show_changes(farm: Node, before: Dictionary, new_day: bool) -> void
 	for cell: Variant in farm.tilled_cells if before.has("tilled_cells") else {}:
 		if cell is Vector3i and not before["tilled_cells"].has(cell):
 			farm.soil_tilled.emit(cell)
+	if before.has("walk_areas"):
+		var had_areas: Dictionary = before["walk_areas"]
+		var area_ids: Array = farm.walk_areas.keys()
+		for id: Variant in had_areas:
+			if id not in area_ids:
+				area_ids.append(id)
+		area_ids.sort()
+		for id: Variant in area_ids:
+			if id is String and farm.walk_areas.get(id) != had_areas.get(id):
+				farm.walk_areas_changed.emit(id)
 	var levels_moved: bool = _levels_moved(farm, before)
 	for shown: StringName in SHOWN_BY:
 		var changed: bool = (new_day and shown in SHOW_THE_DAY) or (levels_moved and shown == &"terrain_changed")

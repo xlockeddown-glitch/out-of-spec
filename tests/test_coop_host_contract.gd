@@ -826,7 +826,7 @@ func _fixture(commands: Commands, row: Dictionary, action: StringName, check: St
 			reason = "Stand on foot beside the pump."
 			if action == &"pump_into_tractor":
 				args.push_front(farm.rover_for(GUEST))
-				reason = "Park the tractor beside the pump."
+				reason = "Park the rover beside the pump."
 		"rover fuel":
 			near = Vector3.ZERO
 			args.append(farm.rover_for(GUEST))
