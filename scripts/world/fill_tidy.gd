@@ -10,6 +10,9 @@ extends RefCounted
 ##    where it was, or a step or two beside that.
 ## 3. Beds near the station fill up with bushes. Beds far out in the wild keep only their larger plants.
 ##
+## 4. Round the station square, plants make room for the street pieces of StreetKit. A small scene does not:
+##    there the street piece gives way.
+##
 ## A moved scene and a new bush stand only on ground the roll had already taken, where nothing is ever dealt.
 
 const Posts := preload("res://scripts/world/drawn_posts.gd")
@@ -43,6 +46,8 @@ const MIXED: float = 0.5
 const BUSHES: Array[StringName] = [&"bush_a", &"bush_b", &"flower_mound", &"bush_a"]
 
 static var _work: Array[Rect2] = []
+## The ground under the street pieces round the station square.
+static var _street: Array[Rect2] = []
 ## Where the slate of the star camp stands. It is no piece of the fill, but nothing may be set down on it.
 static var _slate: Vector2 = Vector2.INF
 ## What the last run did with each scene, for the tests and for anyone asking: place -> "kept", "moved" or "left out".
@@ -88,6 +93,16 @@ static func at_place(group: Array) -> bool:
 		return middles.any(func(middle: Vector2) -> bool: return piece.at.distance_to(middle) <= PLACE_M))
 
 
+static func _on_street(plant: Dictionary) -> bool:
+	if _street.is_empty():
+		var square: Vector2 = StationLayout.point(StationLayout.plazas()[0].at)
+		for row: Dictionary in StreetKit.rows():
+			if square.distance_to(row.at) < TOWN_M:
+				_street.append(StreetKit.footprint(row))
+	var foot: Rect2 = LandmarkDressing.footprint(plant.at, Vector2.ONE * plant.radius)
+	return _street.any(func(box: Rect2) -> bool: return box.intersects(foot))
+
+
 static func _clear_of(piece: Dictionary, others: Array[Dictionary]) -> bool:
 	for other: Dictionary in others:
 		if piece.at.distance_to(other.at) < piece.radius + other.radius:
@@ -116,7 +131,7 @@ static func tidy(world_seed: int, dealt: Array[Dictionary]) -> Array[Dictionary]
 			plants.append(piece)
 	var made: Array[Dictionary] = _scenes(world_seed, scenes, beds)
 	plants = plants.filter(func(plant: Dictionary) -> bool:
-		return _off_trails(plant, PLANT_OFF_M) and _clear_of(plant, made))
+		return _off_trails(plant, PLANT_OFF_M) and _clear_of(plant, made) and not _on_street(plant))
 	return _planted(beds, plants, made)
 
 
@@ -266,7 +281,7 @@ static func _more(bed: Dictionary, around: Array[Dictionary], made: Array[Dictio
 		var key: StringName = BUSHES[int(MapFillNear._roll(i + j, k, 3743) * BUSHES.size())]
 		var bush: Dictionary = MapFillNear._piece(key, at.snapped(Vector2.ONE / 64), TAU * MapFillNear._roll(i, k + j, 3744),
 			0.85 + 0.35 * MapFillNear._roll(i + j, k + j, 3745))
-		if at.distance_to(bed.at) + bush.radius > bed.radius or not _off_trails(bush, PLANT_OFF_M) or not _clear_of(bush, made) \
+		if at.distance_to(bed.at) + bush.radius > bed.radius or not _off_trails(bush, PLANT_OFF_M) or not _clear_of(bush, made) or _on_street(bush) \
 				or not MapFillNear._visible_site(bush):
 			continue
 		if around.any(func(plant: Dictionary) -> bool:

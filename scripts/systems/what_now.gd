@@ -29,8 +29,8 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 		wanted.push_front(chosen)
 	var rows: Array[Dictionary] = []
 	var day: int = GameClock.get_day_index()
-	var guided: String = QuestGuide.guided(farm, player_id)
-	var open_rows: Array = QuestLog.of(farm, player_id).open
+	var open_rows: Array = QuestLog.open_of(farm, player_id)
+	var guided: String = QuestGuide.guided(farm, player_id, open_rows)
 	# The quest that leads with nothing pinned is the goal here too, also with "Show the way" off.
 	var lead: String = QuestLead.of(farm, player_id, open_rows) if guided == "" else ""
 	var goal: Dictionary = {}
@@ -167,7 +167,7 @@ static func waits(farm: Node, who: String, choice: Dictionary) -> bool:
 	var id: String = choice.id
 	if choice.kind in ["Farm", "Little"] or id.begins_with("bench/") or id.begins_with("job/") or id.begins_with("house_call/") or id.begins_with("visit/"):
 		return not _done(farm, who, choice)
-	for row: Dictionary in QuestLog.of(farm, who).open:
+	for row: Dictionary in QuestLog.open_of(farm, who):
 		if not id.begins_with(row.id + "/"):
 			continue
 		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")

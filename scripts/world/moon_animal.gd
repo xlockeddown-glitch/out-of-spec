@@ -35,6 +35,7 @@ var _reply: String = ""
 
 
 func _init(in_hub: PhobosHub, of_kind: String, at: Vector3) -> void:
+	add_to_group(HeroNotice.ALIVE)
 	hub = in_hub
 	kind = of_kind
 	name = of_kind.to_pascal_case()

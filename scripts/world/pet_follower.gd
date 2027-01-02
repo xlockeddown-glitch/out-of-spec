@@ -66,6 +66,8 @@ static func is_out(player: String) -> bool:
 func _ready() -> void:
 	_visual = model(species_id)
 	add_child(_visual)
+	if not _visual.is_in_group(HeroNotice.ALIVE):
+		add_to_group(HeroNotice.ALIVE)
 	_add_bubble()
 	if _visual is PlushSpider:
 		_hop = 0.0

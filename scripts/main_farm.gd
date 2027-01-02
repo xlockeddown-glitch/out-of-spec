@@ -571,6 +571,7 @@ func _ready() -> void:
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
 	var street := StreetKit.new()
+	street.rover_spots = _rover_spots
 	$WorldView/WorldViewport/World.add_child(street)
 	if _castles != null:
 		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
@@ -2796,56 +2797,56 @@ func _show_pickups(signs: PickupGlint) -> void:
 	_forage.mark_finds(signs, foot, _pickup_target)
 	for slot: int in _mugs.left:
 		var point := _mugs.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("mug") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("mug") == slot)
 	for slot: int in _frost.left:
 		var point := _frost.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("frost") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("frost") == slot)
 	for slot: int in _dew.left:
 		var point := _dew.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("dew") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("dew") == slot)
 	for slot: int in _pollen.left:
 		var point := _pollen.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("pollen") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("pollen") == slot)
 	for slot: int in _wash.left:
 		var point := _wash.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("wash") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("wash") == slot)
 	for slot: int in _boats.left:
 		var point := _boats.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("puff") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("puff") == slot)
 	for slot: int in _eggs.left:
 		var point := _eggs.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("egg") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("egg") == slot)
 	for slot: int in _cores.left:
 		var point := _cores.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("core") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("core") == slot)
 	for slot: int in _asterisk.left:
 		var point := _asterisk.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("asterisk") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("asterisk") == slot)
 	for slot: int in _display.left:
 		var point := _display.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("display") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("display") == slot)
 	for slot: int in _grit.left:
 		var point := _grit.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("grit") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("grit") == slot)
 	for slot: int in _radios.left:
 		var point := _radios.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("radio") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("radio") == slot)
 	for slot: int in _rabbits.left:
 		var point := _rabbits.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("rabbit") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("rabbit") == slot)
 	for slot: int in _tortoises.left:
 		var point := _tortoises.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("tortoise") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("tortoise") == slot)
 	for slot: int in _knocks.left:
 		var point := _knocks.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("knock") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("knock") == slot)
 	for slot: int in _sand.left:
 		var at: Vector2 = _sand.left[slot]
-		signs.mark(ForageView._ground(at), foot, _pickup_target.get("shape") == slot, false, ForageView.lean(at))
+		signs.mark_ground(at, foot, _pickup_target.get("shape") == slot)
 	# A buried nail is a secret until the finder has all five lamps.
 	var nail: int = _nails.target().get("nails", -1)
 	if nail >= 0 and GameState.survey_total < SurveyNails.LIMIT and not _nails.pending.get(nail, [0, false])[1]:
-		signs.mark(ForageView._ground(_nails.sites[nail]), foot, _pickup_target.get("nails") == nail, false, ForageView.lean(_nails.sites[nail]))
+		signs.mark_ground(_nails.sites[nail], foot, _pickup_target.get("nails") == nail)
 	if _bottles != null:
 		_bottles.mark_bottles(signs, foot)
 	if _skipping != null:
@@ -3068,16 +3069,22 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: S
 			pet.clear_prompt(prompt)
 
 
-## The local player on foot and every rover in the scene, parked ones too, as circles the size
-## of their real bodies, Vector3(x, z, radius); a rover is three along its length and a small
-## one in each corner. The iced coffee truck's solid is switched off while it overlaps one, so it
-## never pushes anybody.
+## The local player on foot and every rover in the scene, as circles Vector3(x, z, radius). The iced
+## coffee truck's solid is switched off while it overlaps one, so it never pushes anybody.
 func _coffee_truck_guard_spots() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var me: String = GameState.local_player_id
 	if CoopWalkers.is_out_on_farm(me):
 		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[me])
 		out.append(Vector3(spot.x, spot.z, Walker.RADIUS_M))
+	out.append_array(_rover_spots())
+	return out
+
+
+## Every rover in the scene, parked ones too, as circles the size of its real body: three along
+## its length and a small one in each corner.
+func _rover_spots() -> Array[Vector3]:
+	var out: Array[Vector3] = []
 	var rovers: Array[RoverController] = other_rover_nodes()
 	if is_instance_valid(_rover):
 		rovers.append(_rover)
@@ -6152,7 +6159,7 @@ func _read_notice_board() -> void:
 	var lines: Array[String] = NoticeBoard.farm_lines(QuestEngine.quests(), GameState.quest_state, own if own is Dictionary else {}, true)
 	if FarmCommands.guest and GameState.quest_state.is_empty():
 		lines.assign(answer.split("\n"))
-	if QuestSeen.has_unseen(QuestLog.of(GameState, GameState.local_player_id).open):
+	if QuestSeen.has_unseen(QuestLog.open_of(GameState, GameState.local_player_id)):
 		lines.append("Open Quests [%s] to see what is new." % Controls.prompt(&"open_quests"))
 	for line: String in lines:
 		_hud.push_log(line)

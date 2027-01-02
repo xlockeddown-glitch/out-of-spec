@@ -3,6 +3,8 @@ extends Node3D
 ## Two batches for a whole scene. The view supplies only its local player's available finds.
 
 const EVERY_S: float = 0.2
+## More spots than a day's finds. Past this the kept ones are old days' and go.
+const KEPT_MOST: int = 400
 const INK: String = """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
@@ -45,6 +47,10 @@ var sparks: MultiMesh
 var _draw: Callable
 var _wait: float = 0.0
 var _still: bool
+## Where a find's ring lies and which way it leans, by spot: five looks at the ground for each ring.
+## Kept while the ground is `_land`, all that Terrain.height reads besides the spot.
+var _lies: Dictionary[Vector2, Array] = {}
+var _land: Array = []
 
 
 func _init(capacity: int, draw: Callable) -> void:
@@ -100,6 +106,11 @@ func refresh() -> void:
 	clear()
 	_wait = EVERY_S
 	_still = GameSettings.reduced_effects()
+	# By what it holds, so a guest's ground from the host and another farm's count too.
+	var land: Array = [GameState.dug.hash(), Terrain.level_points.hash(), Terrain.river_cut, Terrain.pucker_cut]
+	if land != _land or _lies.size() > KEPT_MOST:
+		_land = land
+		_lies.clear()
 	_draw.call(self)
 
 
@@ -129,6 +140,14 @@ func mark(at: Vector3, foot: Vector2, selected: bool, ring_only: bool = false, u
 	_stamp(rings, pose, ink)
 	if not ring_only and not _still:
 		_stamp(sparks, pose, ink)
+
+
+## A find on the open ground: its ring lies on the slope there.
+func mark_ground(spot: Vector2, foot: Vector2, selected: bool, ring_only: bool = false) -> void:
+	if not _lies.has(spot):
+		_lies[spot] = [ForageView._ground(spot), ForageView.lean(spot)]
+	var lie: Array = _lies[spot]
+	mark(lie[0], foot, selected, ring_only, lie[1])
 
 
 static func _stamp(group: MultiMesh, pose: Transform3D, ink: Color) -> void:

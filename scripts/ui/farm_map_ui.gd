@@ -113,7 +113,7 @@ static func known_entries() -> Array[Dictionary]:
 		for id: String in state:
 			for step_id: Variant in state[id].get("steps_done", []):
 				known[QuestGuide.place_of(id, str(step_id))] = true
-	for row: Dictionary in QuestLog.of(GameState, who).open:
+	for row: Dictionary in QuestLog.open_of(GameState, who):
 		var quest: Dictionary = DataManager.get_record(&"quests", row.id, "quests")
 		var entry: Dictionary = own[row.id] if quest.get("scope") == QuestEngine.SCOPE_PLAYER else GameState.quest_state[row.id]
 		# A day's errand points nowhere until it is taken up.

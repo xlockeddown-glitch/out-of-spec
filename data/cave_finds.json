@@ -1,0 +1,210 @@
+{
+  "_note": "Slice 1266. Small finds on the floor of the far caves, new ones every day (CaveFinds). `deal` is how often a kind comes up against the others, `good` is what goes into the store. `cover` is what it is hidden in, `presses` how many presses open it, `period_s` how long the cover takes to swell or rock once, `near` how many of them are where one gets to without solving anything, and `sweet` how wide the moment is in which one press opens it (0: there is none). Counts are [PLACEHOLDER].",
+  "words": {
+    "moved": "These are from yesterday. There are new ones today.",
+    "closer": "Walk a little closer.",
+    "gone": "Somebody else has just opened this one.",
+    "got": "You got: {good}.",
+    "new": "That's the first one you've found!"
+  },
+  "places": {
+    "lava_crawl": {
+      "cover": "bubble",
+      "per_day": 5,
+      "near": 2,
+      "same_a_day": 2,
+      "presses": 3,
+      "period_s": 2.6,
+      "sweet": 0.35,
+      "verb": "Knock on the bubble",
+      "again": "Knock on it again",
+      "teach": "The lava left bubbles of thin rock here. Knock when one is at its biggest and it opens at once.",
+      "kinds": [
+        "sooty_stone",
+        "glass_drop",
+        "bun_stone",
+        "stone_egg",
+        "glass_cat"
+      ]
+    },
+    "valles_crawl": {
+      "cover": "slab",
+      "per_day": 5,
+      "near": 2,
+      "same_a_day": 2,
+      "presses": 3,
+      "period_s": 2.4,
+      "sweet": 0.35,
+      "verb": "Tip the slab over",
+      "again": "Push it again",
+      "teach": "Some slabs from the landslide are loose. Push when one leans all the way back and it falls over at once.",
+      "kinds": [
+        "striped_stone",
+        "purple_quartz",
+        "swirl_stone",
+        "fish_stone",
+        "toy_rover"
+      ]
+    },
+    "olympus_crawl": {
+      "cover": "ash",
+      "per_day": 5,
+      "near": 2,
+      "same_a_day": 2,
+      "presses": 3,
+      "period_s": 0.0,
+      "sweet": 0.0,
+      "verb": "Sweep the ash away",
+      "again": "Sweep some more",
+      "teach": "The wind blew ash into small piles here. Sweep a pile three times to see what's under it.",
+      "kinds": [
+        "gray_stone",
+        "iron_lump",
+        "cloud_stone",
+        "teacup",
+        "brass_whistle"
+      ]
+    },
+    "polar_crawl": {
+      "cover": "snow",
+      "per_day": 5,
+      "near": 2,
+      "same_a_day": 2,
+      "presses": 3,
+      "period_s": 0.0,
+      "sweet": 0.0,
+      "verb": "Brush the snow off",
+      "again": "Brush off some more",
+      "teach": "Snow falls through the cracks and covers things. Brush a mound three times to see what's in it.",
+      "kinds": [
+        "blue_ice_ball",
+        "ice_star",
+        "ice_heart",
+        "cocoa_mug",
+        "ice_mouse"
+      ]
+    }
+  },
+  "kinds": {
+    "sooty_stone": {
+      "name": "Sooty stone",
+      "deal": 7,
+      "good": "stone",
+      "line": "This stone is covered in soot, so now there's a black handprint on your suit."
+    },
+    "glass_drop": {
+      "name": "Drop of glass",
+      "deal": 5,
+      "good": "crystal_ore",
+      "line": "Lava that cools very fast turns into glass. This drop did it in midair."
+    },
+    "bun_stone": {
+      "name": "Stone bun",
+      "deal": 5,
+      "good": "stone",
+      "line": "It looks just like a bun from the oven, but it's a stone. Please don't bite it."
+    },
+    "stone_egg": {
+      "name": "Stone egg",
+      "deal": 4,
+      "good": "crystal_ore",
+      "line": "It's a round stone with crystals inside. Nobody laid it, even if it looks that way."
+    },
+    "glass_cat": {
+      "name": "Glass cat",
+      "deal": 2,
+      "good": "crystal_ore",
+      "line": "This piece of black glass looks like a sitting cat. It even has two ears."
+    },
+    "striped_stone": {
+      "name": "Striped stone",
+      "deal": 7,
+      "good": "stone",
+      "line": "Each stripe is a layer of sand that the wind left here a very long time ago."
+    },
+    "purple_quartz": {
+      "name": "Purple quartz",
+      "deal": 5,
+      "good": "crystal_ore",
+      "line": "Purple quartz is called amethyst. It grew in a crack in the canyon wall."
+    },
+    "swirl_stone": {
+      "name": "Swirl stone",
+      "deal": 5,
+      "good": "stone",
+      "line": "Water once turned around in this spot and left a swirl in the stone."
+    },
+    "fish_stone": {
+      "name": "Fish stone",
+      "deal": 4,
+      "good": "stone",
+      "line": "It's shaped like a fish. It's only a stone, but it would look nice on a shelf."
+    },
+    "toy_rover": {
+      "name": "Toy rover",
+      "deal": 2,
+      "good": "crystal_ore",
+      "line": "Somebody lost a toy rover here. All four wheels still turn."
+    },
+    "gray_stone": {
+      "name": "Plain gray stone",
+      "deal": 7,
+      "good": "stone",
+      "line": "It's a plain gray stone. It's very smooth, because ash has rubbed it for years."
+    },
+    "iron_lump": {
+      "name": "Lump of iron",
+      "deal": 5,
+      "good": "stone",
+      "line": "This heavy lump of iron came out of the volcano with the lava."
+    },
+    "cloud_stone": {
+      "name": "Cloud stone",
+      "deal": 5,
+      "good": "stone",
+      "line": "This stone is full of tiny holes, so it weighs almost nothing. It looks like a cloud."
+    },
+    "teacup": {
+      "name": "Teacup",
+      "deal": 4,
+      "good": "walk_collectibles/nutrient_pack",
+      "line": "It's a teacup without a crack in it. There's a wrapped snack inside."
+    },
+    "brass_whistle": {
+      "name": "Brass whistle",
+      "deal": 2,
+      "good": "crystal_ore",
+      "line": "You blow the whistle once. The whole volcano whistles back."
+    },
+    "blue_ice_ball": {
+      "name": "Blue ice ball",
+      "deal": 7,
+      "good": "walk_collectibles/ice_shard",
+      "line": "Very old ice is blue like this, because all the air has been pressed out of it."
+    },
+    "ice_star": {
+      "name": "Ice star",
+      "deal": 5,
+      "good": "walk_collectibles/ice_shard",
+      "line": "This snow crystal had plenty of time to grow. It's as wide as your hand."
+    },
+    "ice_heart": {
+      "name": "Ice heart",
+      "deal": 5,
+      "good": "walk_collectibles/ice_shard",
+      "line": "The ice broke in the shape of a heart. You check twice, and it really did."
+    },
+    "cocoa_mug": {
+      "name": "Cocoa mug",
+      "deal": 4,
+      "good": "walk_collectibles/nutrient_pack",
+      "line": "Somebody left a mug of cocoa here. It's frozen solid, so nothing spilled."
+    },
+    "ice_mouse": {
+      "name": "Ice mouse",
+      "deal": 2,
+      "good": "walk_collectibles/ice_shard",
+      "line": "Somebody carved a little mouse out of ice. It has very round ears."
+    }
+  }
+}

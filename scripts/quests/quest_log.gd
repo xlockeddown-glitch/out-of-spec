@@ -42,14 +42,21 @@ const DONE_SHOWN: int = 6
 ## finished before a step was added stays with the done. A quest the engine
 ## closed with nothing paid (is_closed) was never told to the player and is in
 ## neither list, the farm's or a player's own [ASSUMPTION].
-static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, kept: Dictionary = {}) -> Dictionary:
+##
+## The phone asks for the open rows alone several times a second: without `with_done` the done
+## rows are not written, which is most of the work on an old farm. `kept`'s "soil_left" may be a
+## Callable, asked only when a step counts tilled soil.
+static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, kept: Dictionary = {}, with_done: bool = true) -> Dictionary:
 	var open: Array[Dictionary] = []
 	var done: Array[Dictionary] = []
 	var ask_day: int = latest_ask_day(quests, own_state)
+	# One pass over all quests, not one for each kind.
+	var by_kind: Dictionary[String, Array] = {}
+	for quest: Variant in quests:
+		if quest is Dictionary and quest.get("steps") is Array:
+			by_kind.get_or_add(str(quest.get("kind", "")), []).append(quest)
 	for kind: String in KIND_ORDER:
-		for quest: Variant in quests:
-			if not quest is Dictionary or str(quest.get("kind", "")) != kind or not quest.get("steps") is Array:
-				continue
+		for quest: Dictionary in by_kind.get(kind, []):
 			if kind == "first" and not quest.get("first") is Dictionary:
 				continue
 			var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
@@ -57,6 +64,8 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			if not entry is Dictionary or not entry.get("steps_done") is Array:
 				continue
 			if kind == QuestEngine.KIND_DAILY and int(entry.get("accepted", -1)) != ask_day:
+				continue
+			if not with_done and int(entry.get("done", -1)) >= 0:
 				continue
 			var row: Dictionary = {
 				"id": str(quest.get("id", "")), "kind": kind, "giver": QuestEngine.giver_name(quest),
@@ -80,7 +89,7 @@ static func build(quests: Array, farm_state: Dictionary, own_state: Dictionary, 
 			row["step"] = QuestEngine.step_text(step)
 			if kind == "first":
 				row.step = "%s %s" % [quest.get("offer_line", ""), row.step]
-			if step.get("counter") == "till" and kept.get("soil_left") == 0:
+			if step.get("counter") == "till" and _soil_left(kept) == 0:
 				row["step"] += " No new soil left: planting counts."
 			if step.get(QuestEngine.PROMPT_KEY) is String:
 				row["prompt"] = str(step[QuestEngine.PROMPT_KEY])
@@ -189,10 +198,20 @@ static func step_count(step: Dictionary, entry: Dictionary, kept: Dictionary = {
 
 
 ## The list of `player_id` on `farm` (a GameState, the host's or a guest's copy).
-static func of(farm: Node, player_id: String) -> Dictionary:
+static func of(farm: Node, player_id: String, with_done: bool = true) -> Dictionary:
 	var own: Variant = farm.player_quest_state.get(player_id, {})
 	return build(QuestEngine.quests(), farm.quest_state, own if own is Dictionary else {},
-		{ CONTRACT_RUN: [farm.contract_run, farm.contract_run_needed()], "soil_left": farm.untilled_cells() })
+		{ CONTRACT_RUN: [farm.contract_run, farm.contract_run_needed()], "soil_left": farm.untilled_cells }, with_done)
+
+
+## Only the open rows of `of`, for everything that doesn't list what is done.
+static func open_of(farm: Node, player_id: String) -> Array:
+	return of(farm, player_id, false)[OPEN]
+
+
+static func _soil_left(kept: Dictionary) -> Variant:
+	var left: Variant = kept.get("soil_left")
+	return left.call() if left is Callable else left
 
 
 ## Open rows quote the base reward before any minigame bonus. A daily ask says "today".

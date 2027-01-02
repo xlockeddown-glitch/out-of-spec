@@ -171,6 +171,23 @@
         {"id": "slipper", "line": "It lost a slipper on the way, so you help it put the slipper back on."},
         {"id": "belly", "line": "It rolls onto its back and lets you scratch its belly."}
       ]},
+    "garden_mole": {"name": "Garden mole", "sign": "GARDEN MOLE", "verb": "Play with the mole", "knock": "Knock on the hill",
+      "hint": "Somewhere through a door.",
+      "ready": "It wants to play. Follow it, and knock on the hill that shakes.",
+      "up": "You found it! Now it digs to the next hill.",
+      "missed": "You took too long, so it dug on. Follow the earth it throws up.",
+      "far": "You left, so the mole went back to its digging.",
+      "empty": "It was too quick for you this time. It'll play again whenever you like.",
+      "shake_s": 5.0, "pops": 3, "misses": 3,
+      "tries": [
+        {"id": "wave", "line": "It waves at you with both paws, and you wave back."},
+        {"id": "helmet", "line": "It wears a thimble as a helmet and lets you knock on it."},
+        {"id": "glasses", "line": "It puts on tiny red glasses, looks you over and nods."},
+        {"id": "worm", "line": "It shows you a pink worm. The two of them are friends."},
+        {"id": "sneeze", "line": "It has earth up its nose and sneezes three times."},
+        {"id": "flower", "line": "It comes up with a daisy on its head and doesn't notice."},
+        {"id": "spin", "line": "It spins around in its hole until the earth flies everywhere."}
+      ]},
     "water_bear": {"name": "Water bear", "sign": "WATER BEAR", "verb": "Warm it up",
       "hint": "Somewhere on Phobos.",
       "ready": "The water bear is frozen stiff. Keep the thermometer in the green and its legs will come out.",

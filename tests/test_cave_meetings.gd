@@ -175,9 +175,9 @@ func test_cave_and_room_notebook_rows() -> String:
 		farm._award_xp("meet_" + kind, "player_2")
 	var found := Notebook._animals(farm).slice(10)
 	farm.free()
-	if hidden.size() != 22 or found.size() != 22:
-		return "Expected seven cave rows, six room rows and seven rows for the friends with a game after the farm."
-	for i: int in 22:
+	if hidden.size() != 23 or found.size() != 23:
+		return "Expected seven cave rows, six room rows and ten rows for the friends with a game after the farm."
+	for i: int in 23:
 		var kind: String = kinds[i]
 		var words: Dictionary = DataManager.get_value(&"animals", "meetings/" + kind)
 		if hidden[i].id != kind or hidden[i].found or hidden[i].name != "???" or hidden[i].text != ("Somewhere under the ground." if i < 7 else "Somewhere through a door." if i < 13 else str(words.get("hint", "Somewhere on a moon."))):
