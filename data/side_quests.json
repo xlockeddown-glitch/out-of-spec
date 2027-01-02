@@ -769,6 +769,7 @@
       "measured": "The {float} float pushed out {liters} liters.",
       "rule": "Each liter holds up {per} kg. Take off the float's own weight, then leave room for the {kg} kg load.",
       "sink": "The {float} float is sinking slowly with the lamp on it. Pull it back by the rope.",
+      "waterlogged": "The green float is heavy with water.",
       "back": "The lamp and float are back on the shore.",
       "done": "That holds it up. Thank you. I'll be able to see the buoy from my chair tonight.",
       "fill": "Fill to the brim",

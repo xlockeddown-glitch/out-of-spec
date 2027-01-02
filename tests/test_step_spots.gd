@@ -61,3 +61,12 @@ func test_a_step_far_away_names_its_spot() -> String:
 		if _names_spot(old[1], SPOTS[old[0]]):
 			wrong.append("The test let \"%s\" through." % old[1])
 	return "\n".join(wrong)
+
+
+func test_the_lake_jobs_name_their_first_stop() -> String:
+	for job: Array in [[LakeOverflowQuest.ID, "Pucker Lake"], [UmbraBlanketQuest.ID, "Umbra Society camp"],
+			[UmbraCrescentQuest.ID, "Umbra Society camp"]]:
+		var steps: Array = DataManager.get_record(&"quests", job[0], "quests").steps
+		if not str(steps[0].text).contains(job[1]):
+			return "%s does not name the farm stop the player needs." % job[0]
+	return ""

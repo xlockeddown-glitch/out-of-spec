@@ -471,3 +471,48 @@ func test_dados_picture_wall_book() -> String:
 		if pick not in rule.picks("choice") or pick not in rule.picks("kept") or pick in rule.picks("why"):
 			return "Wrong stage for " + pick
 	return ""
+
+
+## A fresh, solo farm with one of the lake jobs ready to be offered.
+static func lake_solo(prepare: Callable, at: Vector2, body: Callable) -> String:
+	var held: Array = [FarmCommands.guest, GameClock.elapsed_days, GameClock.morning_waits]
+	FarmCommands.guest = false
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(9, 10.0)
+	GameClock.morning_waits = false
+	var farm := Farm.new()
+	farm._set_up_farm(1297)
+	farm.walkers_node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	farm.walkers_node.out[HOST] = [at.x, 0.0, at.y, 0.0, 0.0]
+	prepare.call(farm)
+	farm.side_quests()
+	var result: String = body.call(farm)
+	farm.walkers_node.free()
+	farm.free()
+	FarmCommands.guest = held[0]
+	GameClock.elapsed_days = held[1]
+	GameClock.morning_waits = held[2]
+	return result
+
+
+static func lake_reload(farm: Farm, id: String, resume: Callable) -> String:
+	var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+	var restored := Farm.new()
+	restored.walkers_node = preload("res://scripts/autoload/CoopWalkers.gd").new()
+	var why := restored.farm_from_dict(saved.duplicate(true))
+	if why == "" and restored.side_state[id] != farm.side_state[id]:
+		why = "The saved job lost its work."
+	if why == "":
+		restored.walkers_node.out = farm.walkers_node.out.duplicate(true)
+		why = resume.call(restored)
+	restored.walkers_node.free()
+	restored.free()
+	if why != "":
+		return why
+	saved.side_state.erase(id)
+	saved.quest_state.erase(id)
+	var old := Farm.new()
+	why = old.farm_from_dict(saved)
+	if why == "" and old.side_state[id] != SideCase.EMPTY:
+		why = "An old farm did not start with an empty job."
+	old.free()
+	return why

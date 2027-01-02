@@ -58,6 +58,9 @@ const ALSO: Dictionary[String, String] = {
 	"sunshine_for_lunch": "nearly_room ui/mirror_section",
 	"tea_trolley_falls_over": "nearly_room ui/balance_section",
 	"dancing_teacups": "nearly_room ui/teacups_section",
+	"the_lamp_that_sank": "quest/lake_jobs ui/conversation_ui",
+	"a_nap_at_noon": "quest/lake_jobs ui/conversation_ui main_farm",
+	"how_much_moon_to_paint": "quest/lake_jobs",
 	"who_was_here_last_night": "nearly_room ui/flour_trail_section",
 }
 

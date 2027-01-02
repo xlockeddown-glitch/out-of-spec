@@ -86,9 +86,9 @@ func _build_shore() -> void:
 static func _float(k: RoundKit, index: int) -> void:
 	var shape: Vector3 = FLOAT_M[index]
 	var tint: Color = FLOAT_COLORS[index]
-	k.ball(shape, tint, Vector3.ZERO, Vector3(0, index * 0.6, -0.16))
+	k.ball(shape, tint, Vector3.ZERO, Vector3(0, index * 26.0, -9.0))
 	k.ball(shape * Vector3(0.72, 0.64, 0.75), tint.lightened(0.08), Vector3(-0.04, 0.027, 0.018))
-	k.ring(0.029, 0.008, ROPE, Vector3(shape.x * 0.49, 0.01, 0.0), Vector3(0.45, 0.0, 0.86), 10)
+	k.ring(0.029, 0.008, ROPE, Vector3(shape.x * 0.49, 0.01, 0.0), Vector3(26, 0, 49), 10)
 
 
 static func _trial_float(k: RoundKit, index: int) -> void:
@@ -107,17 +107,17 @@ static func _tub(k: RoundKit) -> void:
 	var jug := Vector3(-0.21, 0.015, 0)
 	k.lathe([Vector2(0, 0), Vector2(0.067, 0), Vector2(0.081, 0.172), Vector2(0.071, 0.172),
 		Vector2(0.056, 0.02), Vector2(0, 0.02)], [UmbraCamp.WHITE], jug)
-	k.ring(0.062, 0.012, UmbraCamp.WHITE, jug + Vector3(-0.07, 0.09, 0), Vector3(PI * 0.5, 0, 0), 10)
+	k.ring(0.062, 0.012, UmbraCamp.WHITE, jug + Vector3(-0.07, 0.09, 0), Vector3(90, 0, 0), 10)
 
 
 func _build_camp() -> void:
 	var tent: Node3D = _camp.get_node("Tent1")
 	var at := Vector3(tent.position.x + 1.045, tent.position.y, tent.position.z)
-	_blanket = RoundKit.node(self, "LovedayBlanketPegged", "lake1297_umbra_blanket", _door_cloth, at, Vector3(0, PI / 2, 0))
+	_blanket = RoundKit.node(self, "LovedayBlanketPegged", "lake1297_umbra_blanket", _door_cloth, at, Vector3(0, 90, 0))
 	_rolled = RoundKit.node(self, "LovedayBlanketRolled", "lake1297_umbra_roll", func(k: RoundKit) -> void:
 		k.rod(Vector3(-0.34, 0, 0), Vector3(0.34, 0, 0), 0.088, CLOTH)
 		for x: float in [-0.23, 0.23]:
-			k.ring(0.083, 0.013, ROPE, Vector3(x, 0, 0), Vector3(0, 0, PI / 2), 10), at + Vector3.UP * 1.08, Vector3(0, PI / 2, 0))
+			k.ring(0.083, 0.013, ROPE, Vector3(x, 0, 0), Vector3(0, 0, 90), 10), at + Vector3.UP * 1.08, Vector3(0, 90, 0))
 	var sheet_at: Vector3 = (_camp.get_node("Tent3") as Node3D).position + Vector3(0, 0.92, 1.13)
 	_sheet = RoundKit.node(self, "ValeEclipseSheet", "lake1297_umbra_sheet", _painted_sheet, sheet_at)
 	_imogen = NpcFigure.make("imogen")

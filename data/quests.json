@@ -2491,7 +2491,7 @@
         {"id": "leak", "text": "Hang the rest of Hester's blankets and check the light meter.", "check": "side_stage", "quest": "a_nap_at_noon", "is": ["leak", "done"]},
         {"id": "done", "text": "Find the light by the tent pole and peg the gap shut.", "check": "side_stage", "quest": "a_nap_at_noon", "is": ["done"]}
       ],
-      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "Thank you for the blanket door. I had a lovely nap." }
+      "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 80, "phone": "Thank you for the blanket door. I'll get my twenty minutes now." }
     },
     {
       "id": "going_up", "queue": true, "kind": "story", "giver": "orin", "title": "Going Up", "scope": "farm",

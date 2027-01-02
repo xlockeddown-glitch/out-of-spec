@@ -47,6 +47,8 @@ static func _ways() -> Dictionary:
 		"everything_is_lovely/arrive": [[plot, QuietCase.HATCH_AT]],
 		"pucker_up/met": odile, "the_stone_that_quit/why": odile, "how_much_lake/volume": odile,
 		"one_drop_at_a_time/refuge": odile, "opening_day/jars": odile,
+		"the_lamp_that_sank/measure": odile,
+		"how_much_moon_to_paint/cut": [[UmbraCamp.CENTER + UmbraCamp.DESK_AT, UmbraCrescentQuest.spot()]],
 		"ten_times_sourer/flows": streams, "ten_times_sourer/sours": streams,
 		"ten_times_sourer/q2": [[lake, PuckerLook.PAN_AT]],
 		"the_stone_that_quit/drum": [[lake, PuckerLook.DRUM_AT]],

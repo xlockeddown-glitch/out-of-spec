@@ -47,6 +47,11 @@ static func jug(index: int, full: bool) -> float:
 	return maxf(volume - (0.0 if full else float(tune(ID, "short_liters"))), 0.0)
 
 
+static func sink_line(index: int) -> String:
+	var result := line("sink", {"float": line(FLOATS[index])})
+	return result + " " + line("waterlogged") if index == FLOATS.size() - 1 else result
+
+
 func place_problem(farm: Node, who: String, stage: String, act: String, arg: Variant) -> String:
 	var no := SideCase.words("refused")
 	if not offered(farm, ID) or farm.is_camping(who) or farm._in_transit.has(who):
@@ -95,7 +100,7 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 		var choice: int = int(value) - THROW
 		if capacity(choice) > float(tune(ID, "load_kg")):
 			return reply("lit", TESTED, line("done"), choice)
-		return wrong(line("sink", {"float": line(FLOATS[choice])}))
+		return wrong(sink_line(choice))
 	if value == FILL:
 		return reply("measure", found | BRIM, line("filled"))
 	if value >= SELECT:
@@ -127,7 +132,7 @@ static func card(row: Dictionary) -> Dictionary:
 					"mass": SP811.number(f.kg, 1)}))
 			readings.append(line("rule", load))
 			if row.found & HINT:
-				return page(ID, row.stage, [line("sink", {"float": line(FLOATS[int(row.value) - THROW])})], {ROPE: line("rope")})
+				return page(ID, row.stage, [sink_line(int(row.value) - THROW)], {ROPE: line("rope")})
 			var choices := {}
 			for index: int in FLOATS.size():
 				choices[float(THROW + index)] = line("throw", {"float": line(FLOATS[index])})

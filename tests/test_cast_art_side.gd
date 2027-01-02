@@ -247,3 +247,33 @@ func _box_of(corners: PackedVector3Array) -> AABB:
 	for corner: Vector3 in corners:
 		out = out.expand(corner)
 	return out
+
+
+func test_lake_job_props_keep_the_existing_stops_clear() -> String:
+	var tub: Vector2 = LakeOverflowQuest.TUB_AT
+	var buoy: Vector2 = LakeOverflowQuest.BUOY_AT
+	var held: bool = Terrain.pucker_cut
+	Terrain.pucker_cut = true
+	var problem := ""
+	if PuckerLake.shore_m(tub) <= Fishing.RIVER_REACH_M + 0.55:
+		problem = "The floats and tub overlap the fishing shore."
+	elif PuckerLake.shore_m(buoy) >= -1.0:
+		problem = "The buoy is on the fishing bank."
+	elif not PuckerLake.PAD_SOUTH.has_point(tub) or tub.distance_to(PuckerCase.ODILE_AT) > PuckerCase.TALK_M:
+		problem = "The tub is away from Odile's reserved pad."
+	Terrain.pucker_cut = held
+	if problem != "":
+		return problem
+	var imogen: Vector2 = UmbraCrescentQuest.spot()
+	var door: Vector2 = UmbraBlanketQuest.door_spot()
+	if not UmbraCamp.covers(imogen) or not UmbraCamp.covers(door):
+		return "An Umbra job is outside the camp."
+	for stop: Vector2 in [UmbraMeters.card_at(), UmbraMeters.rack_at(), UmbraStone.stand_spot(), UmbraQuests.spot(UmbraQuests.BOARD)]:
+		if imogen.distance_to(stop) <= UmbraMeters.num("reach_m") or door.distance_to(stop) <= 1.25:
+			return "A lake job takes over an existing camp key."
+	var camp := UmbraCamp.build()
+	var cloth: Node3D = camp.get_node("UmbraClothJobs")
+	var tests: Array[Node] = cloth.find_children("*", "MeshInstance3D", true, false)
+	var art: bool = tests.size() >= 3 and cloth.find_children("*", "CollisionObject3D", true, false).is_empty()
+	camp.free()
+	return "" if art else "The two pieces of cloth and Imogen need visible meshes and a clear path."
