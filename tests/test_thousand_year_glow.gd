@@ -137,19 +137,30 @@ func test_two_players_at_once() -> String:
 		for i: int in 3:
 			if not farm.side_read(ID, i).ok:
 				return "The host could not take reading %d." % i
-			net._see([guest])
+			if not net._see([guest]):
+				return "The guest did not receive reading %d." % i
 			var again: Variant = net._ask(guest, &"side_read", [ID, i])
 			if not again is Dictionary or not again.ok or farm.side_state[ID].found != (2 << i) - 1:
 				return "A friend's second press of reading %d was refused: %s" % [i, again]
+		var shown: String = SideCase.stage_of(guest.commands.state, ID)
+		if shown != "read":
+			return "The guest did not see the first question."
 		var days: float = GameClock.elapsed_days
 		if not farm.side_answer(ID, 160.0).ok:
 			return "The host could not answer."
-		var late: Variant = net._ask(guest, &"side_answer", [ID, 160.0])
-		if not late is Dictionary or late.ok or late.line != G.line("together") or GameClock.elapsed_days != days \
+		# The special reply lasts one second. Check it on the host without waiting for the link.
+		var together: Dictionary = farm.side_answer(ID, 160.0, who, shown)
+		if together.ok or together.line != G.line("together") or GameClock.elapsed_days != days \
+				or farm.side_state[ID].stage != "clean" or farm.side_state[ID].found & G.HINT:
+			return "The simultaneous answer changed the next question: %s" % [together]
+		# Even after that window, a packet from the first page must leave the next one alone.
+		G._last_ms -= 1000
+		var late: Variant = net._ask(guest, &"side_answer", [ID, 160.0, shown])
+		if not late is Dictionary or late.ok or late.line != SideCase.words("moved_on") or GameClock.elapsed_days != days \
 				or farm.side_state[ID].stage != "clean" or farm.side_state[ID].found & G.HINT:
 			return "A late copy of the right answer cost an hour: %s" % [late]
-		G._last_ms -= 1000
-		net._see([guest])
+		if not net._see([guest]):
+			return "The guest did not receive the next question."
 		var next: Variant = net._ask(guest, &"side_answer", [ID, 12.3])
 		return "" if next is Dictionary and next.ok else "The friend could not answer next: %s" % [next])
 
