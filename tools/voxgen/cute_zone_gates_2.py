@@ -14,6 +14,9 @@ from cute_track_gates_2 import COPPER, SHALE, sandstone
 
 WET = "#294554"
 JADE = "#338C89"
+# Matched on screen to the walls of each hub, where the farm's own copper and teal stood out like plates.
+DRY_ROCK = ("#8F5D4E", "#A06A58", "#C4A48C", "#A06A58", "#B18677")
+WET_ROCK = ("#2F4A50", "#3E5C60", "#5B8085", "#3E5C60", "#4F7378")
 
 
 def piece(name):
@@ -22,23 +25,28 @@ def piece(name):
     return s
 
 
-def lip(wet):
-    """The street pieces sit on the level crown, the toes sink into the uneven wall."""
-    s = piece("aquifer_lip" if wet else "valles_lip")
+def shoulder(s, wet, x=0, z=0, size=1, root=.9):
+    """The toes sink into the uneven wall. The tones are those of the rock around it."""
     a = np.arange(18)*tau/18
     plan = np.column_stack((np.cos(a), .94*np.sin(a)))
-    plan *= (.94 + .036*np.sin(3*a) + .02*np.cos(5*a))[:, None]
+    plan *= size*(.94 + .036*np.sin(3*a) + .02*np.cos(5*a))[:, None]
     dip = .062*np.sin(2*a) + .02*np.cos(3*a)
-    colors = (INK, WET, TEAL_DARK_LIGHT, WET, DEEP_TEAL) if wet else (SOIL_DARK, SHALE, SAND, SHALE, COPPER)
-    _loft(s, (0, 0), plan, [
-        (0, -.9), (.67, -.9), (.96, -.73), (1, -.43+dip), (.92, -.32+dip),
+    colors = WET_ROCK if wet else DRY_ROCK
+    _loft(s, (x, z), plan, [
+        (0, -root), (.67, -root), (.96, -.73*root), (1, -.43+dip), (.92, -.32+dip),
         (.9, -.28+dip), (.95, -.24+dip), (.99, -.18+dip), (.96, -.09+dip*.5),
         (.87, -.033), (.72, 0), (0, 0),
     ], [(end, "prop", color) for end, color in zip((3, 4, 5, 8, 11), colors)])
     for k in range(5):
         t = tau*k/5+.3
-        s.body((WET if k % 2 else INK) if wet else SHALE, (.8*cos(t), -.35, .77*sin(t)),
-               (.19, .25, .17), .63, .85, rotation_to((.25*sin(t), 1, .2*cos(t))), 5, 9)
+        s.body(colors[k % 2], (x+.8*size*cos(t), -.35, z+.77*size*sin(t)),
+               (.19*size, .25, .17*size), .63, .85, rotation_to((.25*sin(t), 1, .2*cos(t))), 5, 9)
+
+
+def lip(wet):
+    """The level crown that the street pieces sit on."""
+    s = piece("aquifer_lip" if wet else "valles_lip")
+    shoulder(s, wet)
     return s
 
 
@@ -46,6 +54,7 @@ def windsock():
     """A bent mast, a wire hoop and a tapered, open sleeve sewn from alternating scraps."""
     s = piece("valles_windsock")
     x = -.63
+    shoulder(s, False, x, 0, .62, 1.5)
     sandstone(s, x, 0, .37, .39)
     s.rod(DEEP_TEAL, .082, [(x, .19, 0), (x, 1.93, 0), (x+.04, 2.06, 0), (-.42, 2.13, 0)], 10, True)
     s.lashing((x, .44, 0), .092, 4, .048)

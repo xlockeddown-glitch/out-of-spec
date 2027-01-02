@@ -146,6 +146,7 @@ func _build_hub_decor() -> void:
 	AquiferLook.add_pipe_run(_decor, Vector3(-1.5, 0.0, -17.7), 6.4, 1.65, 0.0)
 	AquiferLook.add_mineral_streak(_decor, Vector3(-5.5, 0.0, -17.85), 1.6, 2.5, 0.0)
 	AquiferLook.add_mineral_streak(_decor, Vector3(-17.85, 0.0, -1.5), 1.5, 2.3, 90.0)
+	_add_cavern_light(LANDING_LAMP_AT, "LandingLamp")
 	_decor.add_child(ZoneGates.new(AquiferDepth.ZONE, GameState.world_seed))
 
 	var house_at: Vector3 = TunnelRock.at_in(AquiferDepth.hub_grid(), AquiferDepth.PUMP_HOUSE_CELL)

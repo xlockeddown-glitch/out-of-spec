@@ -234,8 +234,7 @@ func _drawing_problem(zone: String, host: Gates, guest: Gates) -> String:
 				or poses != expected or poses != peer.get_meta(ZoneTrail.PLACED_META) or batch.material_override != glow:
 			return "Bad batch for %s." % batch.name
 	var lights := host.find_children("*", "Light3D", true, false)
-	var budget := 2 if zone == VallesDepth.ZONE else 1
-	if lights.size() != (0 if zone in WIRED else budget):
+	if lights.size() != (0 if zone in WIRED else 2):
 		return "The gate exceeded or lost its lamp budget."
 	var steam := host.find_children("*", "CPUParticles3D", true, false)
 	if steam.size() != (2 if zone == OlympusDepth.ZONE else 0) \
@@ -275,7 +274,7 @@ func _light_problem(zone: String, gate: Gates) -> String:
 	var skin := (gate.get_node("Gate") as MeshInstance3D).material_override as ShaderMaterial
 	var dim := float(skin.get_shader_parameter("glow"))
 	var lights := gate.find_children("*", "OmniLight3D", true, false)
-	if lights.size() != (2 if zone == VallesDepth.ZONE else 1):
+	if lights.size() != 2:
 		return "%s needs its own lamp budget." % zone
 	GameClock.follow(GameClock.elapsed_at_hour(1, 22.0), GameClock.seconds_per_day, true)
 	gate._process(0.0)
@@ -304,8 +303,6 @@ func _light_problem(zone: String, gate: Gates) -> String:
 	if float(skin.get_shader_parameter("glow")) != dim:
 		return "The gate stayed bright after the guest crossed dawn."
 	for light: OmniLight3D in lights:
-		if zone == VallesDepth.ZONE and light.visible:
-			return "The canyon gate kept a night light on."
-		if zone == AquiferDepth.ZONE and (not light.visible or light.position != FloodedAquifer.LANDING_LAMP_AT):
-			return "The aquifer did not get its landing lamp back."
+		if light.visible:
+			return "%s kept a night light on." % zone
 	return problem

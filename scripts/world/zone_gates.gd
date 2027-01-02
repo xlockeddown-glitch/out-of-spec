@@ -9,8 +9,6 @@ const TRACKS := "res://data/track_gates.json"
 var pieces: Array[Dictionary] = []
 var _skin: ShaderMaterial
 var _lamps: Array[OmniLight3D] = []
-var _glass: Array[Vector3] = []
-var _light: Dictionary
 var _day := -1
 var _lit := false
 var _poll_s := 0.0
@@ -82,13 +80,15 @@ func _init(zone: String, world_seed: int) -> void:
 
 
 func _add_lights(poses: Array, height: float, settings: Dictionary) -> void:
-	_light = settings
-	if _light.has("tint"):
-		_skin.set_shader_parameter("glow_tint", Vector3(_light.tint[0], _light.tint[1], _light.tint[2]))
-	for i: int in mini(poses.size(), int(_light.count)):
+	if settings.has("tint"):
+		_skin.set_shader_parameter("glow_tint", Vector3(settings.tint[0], settings.tint[1], settings.tint[2]))
+	for i: int in mini(poses.size(), int(settings.count)):
 		var lamp := OmniLight3D.new()
 		lamp.name = "GateLamp%d" % i
-		_glass.append(poses[i] * (Vector3.UP * height))
+		lamp.position = poses[i] * (Vector3.UP * height)
+		lamp.light_color = Color(settings.color)
+		lamp.light_energy = settings.energy
+		lamp.omni_range = settings.range_m
 		_lamps.append(lamp)
 		add_child(lamp)
 	_refresh_lights()
@@ -117,20 +117,8 @@ func _refresh_lights() -> void:
 	_lit = on
 	var numbers: Dictionary = StreetKit.table().numbers
 	_skin.set_shader_parameter("glow", numbers.glow_night if on else numbers.glow_day)
-	for i: int in _lamps.size():
-		var lamp := _lamps[i]
-		# The aquifer lends its landing light to the gate after dark.
-		if not on and _light.get("landing", false):
-			lamp.position = FloodedAquifer.LANDING_LAMP_AT
-			lamp.light_color = AquiferLook.CAVERN_LIGHT_COLOR
-			lamp.light_energy = AquiferLook.CAVERN_LIGHT_ENERGY
-			lamp.omni_range = AquiferLook.CAVERN_LIGHT_RANGE_M
-		else:
-			lamp.position = _glass[i]
-			lamp.light_color = Color(_light.color)
-			lamp.light_energy = _light.energy if on else 0.0
-			lamp.omni_range = _light.range_m
-			lamp.visible = on
+	for lamp: OmniLight3D in _lamps:
+		lamp.visible = on
 
 
 ## The center alone misses the ends of a rail and the pipe's off-center fittings.

@@ -1,9 +1,9 @@
 {
-  "_note": "Each row gives a model, x and z in meters on the low rock beside the drive, turn in degrees, scale and the height of the rock's top there. The gate uses the farm track's own posts and cable setting. Only wired tracks have the line of poles. Foot sizes are half widths and depths in model space. Snow banks and cinders need no foot, because they sit straight in the rock.",
+  "_note": "Each row gives a model, x and z in meters on the low rock beside the drive, turn in degrees, scale and the height of the rock's top there. The gate uses the farm track's own posts and cable setting. Only wired tracks have the line of poles. Foot sizes are half widths and depths in model space. Snow banks, cinders and the windsock need no foot, because they sit straight in the rock.",
   "foot_depth_scale": 1.85,
   "foot_m": {
     "post": [0.98, 0.94], "lamp": [0.58, 0.54], "sign": [1.22, 0.62], "pole": [0.68, 0.62], "frost_pipe": [1.28, 0.58], "windbreak": [1.53, 0.64], "steam_pot": [0.97, 0.82], "copper_rail": [1.6, 0.51],
-    "rope_rail": [1.28, 0.48], "bench": [1.17, 0.68], "zone_valles_windsock": [1.12, 0.57],
+    "rope_rail": [1.28, 0.48], "bench": [1.17, 0.68],
     "water_pipe": [1.02, 0.58], "drip_barrel": [0.77, 0.68], "glowcaps": [0.67, 0.62]
   },
   "sign": {"picture": "carrot", "words": "Farm"},
@@ -60,7 +60,6 @@
       ["canyon_stones", -11.4, 27.18, 20, 1.32, 0.48],
       ["rope_rail", -8.95, 26.69, 10, 0.9, 1.05],
       ["canyon_stones", 5.6, 26.49, 45, 0.91, 0.58],
-      ["canyon_stones", -11.43, 29.62, -38, 0.82, 0.59],
       ["zone_valles_windsock", 12.84, 28.18, 38, 1.12, 0.58],
       ["rope_rail", 13.72, 25.48, 84, 0.99, 0.46],
       ["canyon_stones", 11.62, 23.55, -8, 0.98, 0.32],
@@ -75,11 +74,10 @@
   },
   "flooded_aquifer": {
     "foot": "zone_aquifer_lip", "caps": [],
-    "light": {"count": 1, "landing": true, "color": "#51E2D4", "tint": [0.42, 1, 1], "energy": 2.3, "range_m": 7.0},
+    "light": {"count": 2, "color": "#51E2D4", "tint": [0.42, 1, 1], "energy": 2.3, "range_m": 7.0},
     "verge": [
-      ["drip_barrel", -11.52, 29.49, 25, 1.12, 0.82],
+      ["drip_barrel", -10.95, 27.0, 25, 1.12, 0.54],
       ["glowcaps", -8.54, 26.55, -12, 1.09, 1.02],
-      ["glowcaps", -10.35, 26.65, 16, 0.96, 0.58],
       ["zone_aquifer_pool", 5.62, 26.53, 12, 0.91, 0.85],
       ["glowcaps", 7.52, 26.51, 58, 0.95, 0.56],
       ["zone_aquifer_pump", 12.77, 28.07, 38, 1.32, 0.71],
@@ -89,7 +87,7 @@
       ["zone_aquifer_pool", 11.85, 20.6, 27, 1.05, 0.64],
       ["lamp", 11.15, 18.46, 15, 0.94, 0.42],
       ["water_pipe", 12.46, 16.72, 80, 0.96, 0.7],
-      ["moss_stones", -15.32, 17.55, 43, 1.12, 0.72],
+      ["moss_stones", -15.74, 17.24, 43, 1.12, 2.94],
       ["zone_aquifer_pool", 15.39, 15.35, -21, 0.93, 0.7],
       ["glowcaps", 17.24, 14.62, 10, 0.93, 0.64],
       ["moss_stones", 19.82, 16.68, 57, 0.74, 0.32]
