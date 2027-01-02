@@ -498,17 +498,17 @@ class Home(Prop):
             self.put(light, (np.r_[g[-1], [g[-1].mean(0)]], np.tile(Y, (9, 1)), A([(k, (k+1) % 8, 8) for k in range(8)])), "satin", "hide", lambda p, _: np.full(len(p), 1.15))
             # Long ridges of bark over it, split across here and there; level in front, so that she sits flat on them.
             self.ridges([x*self.s[0] for x in (x0, x0 + (x1-x0)*.37, x0 + (x1-x0)*.66, x1)], self.floor - .3, self.floor + tall*(self.top - self.floor) - .1, lean)
-        # A branch from the front left up to the bark.
-        line = [self.at(-5.2, 1.6, .15), self.at(-4.3, .9, 1.5), self.at(-3.0, .1, 2.9), self.at(-1.9, -.7, 5.2), self.at(-1.5, -1.3, 7.0)]
+        # A branch from the left up to the bark, behind the water dish (SpiderDish.PLACE).
+        line = [self.at(-5.3, .9, .15), self.at(-4.5, .1, 1.5), self.at(-3.1, -.2, 2.9), self.at(-1.9, -.7, 5.2), self.at(-1.5, -1.3, 7.0)]
         path = smooth_path(A(line), 5)
         self.put(dark, sweep(path, np.linspace(.46, .24, len(path)), None, 7), "satin", "hide", lambda p, n: .95 + .22*wobble(p*2.2))
-        self.put(dark, pipe([line[1], self.at(-4.7, .2, 2.8), self.at(-4.9, -.3, 4.2)], .17, 4, 5), "satin", "hide")
+        self.put(dark, pipe([line[1], self.at(-4.8, -.3, 2.8), self.at(-5.0, -.7, 4.2)], .17, 4, 5), "satin", "hide")
         stone = self.look["stone"]
         self.lump(self.at(1.0, 3.4), (.7, .5, .5), stone[0])
         self.lump(self.at(5.4, .1), (.5, .4, .45), stone[1])
-        self.lump(self.at(-5.2, 3.1), (.6, .42, .5), stone[1])
+        self.lump(self.at(-5.35, 3.35), (.5, .4, .42), stone[1])
         if self.climate == "jungle":
-            for spot in ((-5.3, 2.5, .6, .45), (-1.5, 3.4, .6, .3), (2.1, 3.5, .5, .25), (4.9, -1.6, 1.0, .7), (-4.9, -2.3, 1.1, .6)):
+            for spot in ((-5.5, 2.5, .42, .4), (-1.5, 3.4, .6, .3), (2.1, 3.5, .5, .25), (4.9, -1.6, 1.0, .7), (-4.9, -2.3, 1.1, .6)):
                 self.cushion(*spot)
         self.greenery(self.at(5.1, -1.3), .95, pi*.7)
         self.greenery(self.at(-5.0, -2.2), 1.0, pi*.35)

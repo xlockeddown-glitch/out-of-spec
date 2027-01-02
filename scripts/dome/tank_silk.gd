@@ -9,8 +9,8 @@ const COLOR := Color(0.93, 0.92, 0.88)
 const TOP := Vector3(-0.34, 0.9, -0.34)
 const ENDS: Array[Vector3] = [Vector3(0.2, 0.72, -0.78), Vector3(-0.2, 0.34, -0.9), Vector3(-0.6, 0.14, -0.6),
 	Vector3(-0.88, 0.34, -0.2), Vector3(-0.8, 0.72, 0.2)]
-## They were measured for round glass. In the square homes the web goes this much farther out.
-const SQUARE: float = 1.25
+## They were measured for round glass. In the square homes the web goes a little farther out, up to the glass.
+const SQUARE: float = 1.06
 ## Rows of short threads between the long ones.
 const ROWS: int = 3
 const THREADS: int = 5 + ROWS * 4

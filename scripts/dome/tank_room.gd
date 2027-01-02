@@ -96,6 +96,10 @@ static func is_deep(tank: ModelSlot) -> bool:
 	return tank.model_path.get_file().begins_with("home_burrow")
 
 
+static func is_tree(tank: ModelSlot) -> bool:
+	return tank.model_path.get_file().begins_with("home_tree")
+
+
 ## Part of the cut soil of a home with a dug burrow, or of what stands on it. She is seen through the
 ## glass in there, so none of this is ever in front of her.
 static func in_her_soil(shape: Node) -> bool:
@@ -178,5 +182,5 @@ static func on_the_floor(tank: ModelSlot) -> Vector3:
 ## there, so it is the one at the front.
 static func corner(tank: ModelSlot, span: float) -> Vector3:
 	var size: Vector3 = inside(tank)
-	var side: float = 1.0 if tank.model_path.get_file().begins_with("home_tree") else -1.0
+	var side: float = 1.0 if is_tree(tank) else -1.0
 	return tank.position + Vector3(size.x / 2.0 - span * CORNER, floor_y(tank), side * (size.z / 2.0 - span * CORNER))

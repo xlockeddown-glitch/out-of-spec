@@ -166,6 +166,8 @@ func refresh() -> void:
 			# court (he waits at the foot of a climber's cork); then she has it to herself.
 			one.rotation.y = PI + ((-0.5 if i == 0 else 0.5) if courting else -0.3)
 			one.position = Vector3((-0.06 if i == 0 else 0.32) if courting else 0.06, -feet, 0.0)
+			if climbs and i == 1:
+				one.position += Vector3(-0.055, 0.0, 0.035)  # her home is narrower, and the bark is right behind him
 	for i: int in babies.size():
 		var baby: Node3D = spider(babies[i], PlushLooks.Form.YOUNG)
 		@warning_ignore("integer_division")

@@ -98,7 +98,7 @@ func test_soil_under_feet_and_along_the_roach_way() -> String:
 		var aside: Vector3 = SpiderHabits.right_of_burrow(tank) if deep else TankRoom.corner(tank, span)
 		spots.append(aside / (tank.scale * tank.model_scale))
 		var dish := SpiderDish.new()
-		dish._spot = SpiderDish.PLACE_DEEP if deep else SpiderDish.PLACE
+		dish._spot = SpiderDish.place_in(tank)
 		# Where she climbs or digs, a live roach only goes the first bit (SHORT_WAY).
 		var far: float = 1.0 if habit == TankRoom.Habit.GROUND else SpiderDish.SHORT_WAY
 		for i: int in 65:
@@ -270,7 +270,7 @@ func _bed(home: Terrarium, id: String) -> String:
 		return "Missing bed in " + file
 	var soil: PackedVector3Array = _in_tank(tank, tank._model.find_child("substrate", true, false) as MeshInstance3D)
 	var bed: PackedVector3Array = _in_tank(tank, drawing)
-	var dish: Vector2 = (SpiderDish.PLACE_DEEP if deep else SpiderDish.PLACE)["dish"]
+	var dish: Vector2 = SpiderDish.place_in(tank)["dish"]
 	# The mouth of the burrow, from the middle of the hole to its edges.
 	var mouth := Rect2(-2.9, -0.2, 3.0, 4.2) if deep else Rect2()
 	var center: Vector3 = (SpiderHabits.right_of_burrow(tank) if deep else TankRoom.on_the_floor(tank)) - tank.position

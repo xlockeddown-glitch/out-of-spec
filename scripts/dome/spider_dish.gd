@@ -15,6 +15,9 @@ const PLACE: Dictionary = { "dish": Vector2(-3.5, 2.0), "edge": -2.0,
 	"way": [Vector2(4.3, 1.6), Vector2(4.5, -2.2), Vector2(0.0, -2.4)] }
 const PLACE_DEEP: Dictionary = { "dish": Vector2(-4.4, 1.9), "edge": -3.1,
 	"way": [Vector2(4.4, 2.4), Vector2(4.4, -2.2), Vector2(1.2, -2.4)] }
+## The home with the slab of bark: the roach stays in front of it.
+const PLACE_TREE: Dictionary = { "dish": Vector2(-3.5, 2.0), "edge": -2.0,
+	"way": [Vector2(4.3, 1.6), Vector2(1.6, 1.9), Vector2(-1.0, 1.4)] }
 const DISH_R: float = 1.4
 const DISH_H: float = 0.75
 const STONE := Color(0.62, 0.6, 0.56)
@@ -129,7 +132,7 @@ func _ready() -> void:
 	_glass = get_parent().get_node("TankModel") as ModelSlot
 	_terrarium = get_parent() as Terrarium
 	_body = _terrarium._model if _terrarium != null else get_parent().get_node("SpiderModel") as Node3D
-	_spot = PLACE_DEEP if TankRoom.is_deep(_glass) else PLACE
+	_spot = place_in(_glass)
 	_climbs = TankRoom.habit_of(SpiderCare.species_of(GameState, tank)) == TankRoom.Habit.TREE
 	_digs = TankRoom.habit_of(SpiderCare.species_of(GameState, tank)) == TankRoom.Habit.BURROW
 	_span = TankRoom.leg_span(_body)
@@ -163,6 +166,12 @@ func _show_level(level: float) -> void:
 
 
 ## A place on the tank's floor, in this tank's metres.
+static func place_in(glass: ModelSlot) -> Dictionary:
+	if TankRoom.is_deep(glass):
+		return PLACE_DEEP
+	return PLACE_TREE if TankRoom.is_tree(glass) else PLACE
+
+
 func _at(spot: Vector2, up: float = 0.0) -> Vector3:
 	var scaled: Vector3 = _glass.scale.abs() * _glass.model_scale
 	return _glass.position + Vector3(spot.x * scaled.x, TankRoom.floor_y(_glass) + up, spot.y * scaled.z)
