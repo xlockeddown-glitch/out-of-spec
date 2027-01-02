@@ -571,6 +571,7 @@ func _ready() -> void:
 	var street := StreetKit.new()
 	street.rover_spots = _rover_spots
 	$WorldView/WorldViewport/World.add_child(street)
+	Waterside.install($WorldView/WorldViewport/World, street)
 	if _castles != null:
 		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
 			var stones := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
