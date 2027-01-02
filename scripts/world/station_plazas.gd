@@ -8,6 +8,7 @@ extends Node3D
 ## places where a find or a stand could appear. Nothing here reserves land, saves or sends data.
 
 const CuteProps := preload("res://scripts/world/cute_props.gd")
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 
 const LAMPS_PER_PLAZA: int = 4
 ## Lamps stand at this fraction of the plaza's radius from its middle.
@@ -229,7 +230,16 @@ static func _scenery_layout(world_seed: int, day: int, include_outer: bool = tru
 				rows.append(row)
 				taken.append(row.foot)
 	if paving != null:
-		paving.plan(world_seed, taken, ground, finds, ore)
+		var scenery: Array[Rect2] = []
+		for row: Dictionary in StreetKit.rows() + rows:
+			scenery.append(StreetKit.footprint(row) if not row.has("foot") else row.foot)
+		for plaza: Dictionary in StationLayout.plazas():
+			for at: Vector2 in DrawnPosts.plaza_lamps(plaza):
+				scenery.append(Rect2(at, Vector2.ZERO).grow(RoadLamps.HEAD_SIZE_M))
+		# The stalls only ask about the finds near them. Stones lie closer to a stall or a lamp.
+		var kept: Array[Vector2] = finds.duplicate()
+		kept.append_array(FarmSpots.fixed(world_seed, day))
+		paving.plan(world_seed, taken, ground, kept, ore, scenery)
 	if not include_outer:
 		return rows
 	var outer: Dictionary = StationLayout._table()["outer_squares"]

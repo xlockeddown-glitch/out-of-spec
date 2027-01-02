@@ -119,7 +119,10 @@ func _mesh_problem(paving: MarketFloor) -> String:
 
 func _covers(paving: MarketFloor, cell: Vector2i) -> bool:
 	if paving.mesh != null:
-		for v: Vector3 in paving.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		# Hidden stones stay in the list of vertices. Only the triangles are drawn.
+		var arrays: Array = paving.mesh.surface_get_arrays(0)
+		for i: int in arrays[Mesh.ARRAY_INDEX]:
+			var v: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
 			if Terrain.cell_at(Vector2(v.x, v.z)) == cell:
 				return true
 	for k: int in paving.spans.size():
@@ -128,7 +131,7 @@ func _covers(paving: MarketFloor, cell: Vector2i) -> bool:
 	return false
 
 
-func test_parked_rover_and_kept_find_take_out_paving_and_wires() -> String:
+func test_a_parked_rover_stands_on_the_paving_and_a_kept_find_clears_it() -> String:
 	var paving := _view(GameState)
 	var work := StationPlazas._market_work(GameState)
 	var k := paving.shown.find(true)
@@ -138,14 +141,22 @@ func test_parked_rover_and_kept_find_take_out_paving_and_wires() -> String:
 		return "No paving or lanterns to cover."
 	var at: Vector2 = paving.tiles[k].at
 	var pole: Vector2 = paving.spans[line].a.at
-	var places: Array[Vector2] = [pole]
-	var parked: Array[Vector3] = [Vector3(at.x, at.y, Terrain.ROVER_HALF_WIDTH_M)]
-	paving.refresh(GameState, work, places, parked)
-	var clear := not _covers(paving, Terrain.cell_at(at)) and not _covers(paving, Terrain.cell_at(pole))
+	var problem := ""
+	var places: Array[Vector2] = [at, pole]
+	paving.refresh(GameState, work, places, [])
+	if _covers(paving, Terrain.cell_at(at)) or _covers(paving, Terrain.cell_at(pole)):
+		problem = "A kept find is still covered."
+	var parked: Array[Vector3] = [Vector3(at.x, at.y, Terrain.ROVER_HALF_WIDTH_M), Vector3(pole.x, pole.y, Terrain.ROVER_HALF_WIDTH_M)]
+	paving.refresh(GameState, work, [], parked)
+	if not _covers(paving, Terrain.cell_at(at)):
+		problem = "The stones vanished from under the rover."
+	elif paving.hung[line]:
+		problem = "A pole stands in the rover."
 	paving.refresh(GameState, work, [], [])
-	var back := paving.shown[k] and paving.hung[line]
+	if not paving.shown[k] or not paving.hung[line]:
+		problem = "The paving or a string did not return."
 	paving.free()
-	return "" if clear and back else "The paving or a string did not give way and return."
+	return problem
 
 
 func test_a_restored_farm_gets_no_paving_on_work_and_clearing_brings_it_back() -> String:
