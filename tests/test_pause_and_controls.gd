@@ -835,3 +835,45 @@ func test_the_guide_snaps_only_once_scrolling_settles() -> String:
 	viewport.free()
 	_restore_global(state)
 	return problem
+
+
+## On a phone the whole warning is on the screen, with keys for a finger and words to read.
+func test_the_failed_save_warning_fits_a_phone() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var root: Window = tree.root
+	var size: Vector2i = root.size
+	var units: Vector2i = root.content_scale_size
+	var phone := Vector2i(844, 390)
+	root.size = phone
+	root.content_scale_size = GameSettings.units_for(phone)
+	# The game's own one would work on the same page.
+	var others: Array[Node] = root.find_children("*", "CanvasLayer", true, false).filter(func(it: Node) -> bool: return it is PhoneZoom)
+	for other: Node in others:
+		other.process_mode = Node.PROCESS_MODE_DISABLED
+	var zoom := PhoneZoom.new()
+	root.add_child(zoom)
+	var warning := PauseUI.show_save_failed(tree, "Could not write user://farm_1.save (error 12).",
+			func() -> String: return "", func() -> void: pass)
+	for i: int in 30:
+		await tree.process_frame
+	var problem: String = ""
+	var pixels: float = PhoneZoom.pixels()
+	for it: Control in [warning._title, warning._text, warning._note, warning._resume_button, warning._quit_button, warning._quit_unsaved_button]:
+		var box: Rect2 = root.get_stretch_transform() * it.get_global_rect()
+		var words: float = it.get_theme_font_size(&"font_size") * it.get_global_transform().get_scale().y * pixels
+		if not it.is_visible_in_tree() or not Rect2(Vector2.ZERO, phone).grow(0.5).encloses(box):
+			problem = "%s is cut off at %s." % [it.get(&"text"), box]
+		elif it is Button and box.size.y < PhoneZoom.KEY - 0.1:
+			problem = "%s is %.0f pixels high." % [it.get(&"text"), box.size.y]
+		elif words < PhoneZoom.WORDS - 0.1:
+			problem = "%s has words %.1f pixels high." % [it.get(&"text"), words]
+		if problem != "":
+			break
+	warning.close()
+	zoom.free()
+	for other: Node in others:
+		other.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.size = size
+	root.content_scale_size = units
+	await tree.process_frame
+	return problem

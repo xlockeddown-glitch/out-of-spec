@@ -15,6 +15,12 @@ var _quit_button: Button
 var _quit_unsaved_button: Button
 ## The settings and the notes key, put away while a failed save is on the page.
 var _extras: Array[Control] = []
+var _panel: PanelContainer
+## RESUME and the ways out: one under another, or side by side where a failed save has to fit a phone.
+var _ways: BoxContainer
+## How wide the card is, and how wide with a failed save on a phone, where height is what runs short.
+const CARD_WIDE: float = 560.0
+const PHONE_FAILED_WIDE: float = 900.0
 var _glyph: Label
 ## True after the first press of QUIT: the next press really quits.
 var _armed: bool = false
@@ -49,7 +55,8 @@ func _ready() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = ScopeTheme.SHELL
-	panel.custom_minimum_size = Vector2(560, 0)
+	panel.custom_minimum_size = Vector2(CARD_WIDE, 0)
+	_panel = panel
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
@@ -91,19 +98,23 @@ func _ready() -> void:
 	_resume_button.add_child(_glyph)
 	PaperTheme.tint(_resume_button, PaperTheme.GREEN)
 	PaperTheme.ink_badge(_glyph)
-	column.add_child(_resume_button)
+	_ways = BoxContainer.new()
+	_ways.vertical = true
+	_ways.add_theme_constant_override(&"separation", 12)
+	column.add_child(_ways)
+	_ways.add_child(_resume_button)
 	_rows.lead_down_to(_resume_button)
 	_extras = [notes, room, _rows]
 	_quit_button = ScopeTheme.button("SAVE AND QUIT", 20)
 	PaperTheme.tint(_quit_button, PaperTheme.PEACH)
 	_quit_button.pressed.connect(_on_quit)
 	_quit_button.focus_exited.connect(_on_quit_focus_exited)
-	column.add_child(_quit_button)
+	_ways.add_child(_quit_button)
 	_quit_unsaved_button = ScopeTheme.button("QUIT WITHOUT SAVING", 20)
 	PaperTheme.tint(_quit_unsaved_button, PaperTheme.PEACH)
 	_quit_unsaved_button.pressed.connect(func() -> void: quitter.call())
 	_quit_unsaved_button.hide()
-	column.add_child(_quit_unsaved_button)
+	_ways.add_child(_quit_unsaved_button)
 	CoopSession.player_joined.connect(_on_players_changed.unbind(1))
 	CoopSession.player_left.connect(_on_players_changed.unbind(1))
 	CoopSession.lost.connect(_on_lost)
@@ -113,6 +124,18 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		ScopeTheme.refresh_badge(_glyph)
+		_lay_out()
+
+
+## A failed save on a phone: a wider, lower card, so that all of it is on the screen.
+func _lay_out() -> void:
+	var low: bool = _quit_unsaved_button.visible and PhoneZoom.is_small()
+	if _ways.vertical != low:
+		return
+	_ways.vertical = not low
+	_panel.custom_minimum_size.x = PHONE_FAILED_WIDE if low else CARD_WIDE
+	for key: Control in _ways.get_children():
+		key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _exit_tree() -> void:
@@ -221,6 +244,7 @@ func _show_failed(problem: String) -> void:
 	for extra: Control in _extras:
 		extra.hide()
 	_quit_unsaved_button.show()
+	_lay_out()
 
 
 ## A panel of its own over everything, whatever page or mini-game is open under it.
@@ -252,6 +276,7 @@ func _disarm() -> void:
 		_quit_unsaved_button.hide()
 		for extra: Control in _extras:
 			extra.show()
+		_lay_out()
 
 
 ## What QUIT says before it does it, on a yellow slip. The line keeps its place when empty.
