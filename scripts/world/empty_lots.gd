@@ -219,7 +219,8 @@ static func _garden(id: String, fence: StreetKit.Bag, board: StreetKit.Bag) -> A
 		bed.put(fence, _seat(center + Vector2(along, -edge), 0, span * 0.5) * fit)
 		if i < count - 1:
 			bed.put(fence, _seat(center + Vector2(-edge, along), PI / 2, span * 0.5) * fit)
-		if i < count - 2:
+		# The south lot has its mailbox on this side, closer to the back fence.
+		if i < count - 2 and along + span * 0.5 <= ROWS[id].mail.y - HillQuests.OFFER_M:
 			bed.put(fence, _seat(center + Vector2(edge, along), -PI / 2, span * 0.5) * fit)
 	var corner := center - Vector2.ONE * edge
 	bed.put(StreetKit.model(&"planter"), _seat(corner + Vector2(1.1, 0.85), 0, 0.6))

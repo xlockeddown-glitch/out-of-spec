@@ -628,6 +628,12 @@ func test_garden_gives_way_to_player_work() -> String:
 		var bounds := garden.transform * garden.get_aabb()
 		if not Lots.ground(id).encloses(Rect2(bounds.position.x, bounds.position.z, bounds.size.x, bounds.size.z)):
 			why = "Scenery outside " + id
+		var mail := Lots.mailbox(id)
+		for vertex: Vector3 in garden.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var at := garden.transform * vertex
+			if Vector2(at.x, at.z).distance_to(mail) < HillQuests.OFFER_M:
+				why = "The garden crowds the mailbox at " + id
+				break
 		if not site.find_children("*", "CollisionObject3D", true, false).is_empty():
 			why = "The empty lot blocks the way at " + id
 		var cell := Terrain.cell_at(Lots.ground(id).position)
