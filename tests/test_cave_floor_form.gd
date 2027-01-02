@@ -124,6 +124,14 @@ const FITTINGS: Dictionary[String, Array] = {
 		["box", Vector3(-0.35, 0.8, 0.35), Vector3(2.4, 1.6, 1.4)],
 		["drum", Vector3(-0.45, 0.8, 1.85), Vector3(1.6, 1.6, 1.6)],
 	],
+	"nearly": [
+		["drum", Vector3(-5, 0.8, -2), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(-9, 0.8, 4), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(5, 0.8, -2), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(9, 0.8, -2), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(3, 0.8, 4), Vector3(0.8, 1.6, 0.8)],
+		["drum", Vector3(9, 0.8, 4), Vector3(1.1, 1.6, 1.1)],
+	],
 	"number_nought": [
 		["box", Vector3(10, 0.8, -3), Vector3(1.8, 1.6, 1.28)],
 		["box", Vector3(11.41, 0.8, -3), Vector3(1, 1.6, 1.24)],

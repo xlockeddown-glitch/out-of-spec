@@ -166,6 +166,8 @@ func test_wrong_answers_explain_and_only_the_named_ones_cost() -> String:
 				if stuck != "":
 					return stuck
 				done = question[0]
+				if bool(_script_of(id).card(farm.side_state[id]).get("cost", false)) != question[2]:
+					return "The page at %s has the wrong warning about the hour." % farm.side_state[id].stage
 				for value: float in question[1]:
 					_stand(farm, HOST, ROUTES[id][done][2])
 					var stage: String = farm.side_state[id].stage
