@@ -33,6 +33,8 @@ static func rows(farm: Node, who: String) -> Array[Dictionary]:
 		_deposits(farm, who, area, out)
 		if area == CaveCores.AREA:
 			_cores(farm, day, out)
+		if CaveFinds.has_place(area):
+			_cave_finds(farm, area, out)
 	elif depth == 0:
 		_drift(farm, who, day, place, out)
 	else:
@@ -128,6 +130,13 @@ static func _drift(farm: Node, who: String, day: int, place: String, out: Array[
 		if DriftFinds.find_id(place, i) not in taken and TradeRules.room_problem(farm, DriftFinds.spec(kinds[i]).good, 1) == "":
 			left += 1
 	_counted(out, "drift/" + place, "drift/" + place, left)
+
+
+## What lies under the bubbles, slabs, ash and snow of the far caves.
+static func _cave_finds(farm: Node, area: String, out: Array[Dictionary]) -> void:
+	var left := CaveFinds.in_reach(farm, area).filter(func(one: Dictionary) -> bool:
+		return TradeRules.room_problem(farm, CaveFinds.spec(one.kind).good, 1) == "")
+	_counted(out, "cave/" + area, "cave/" + area, left.size())
 
 
 ## A level down: the ore seams of the tunnels and the mine, the claims of the belt and the moon depths.

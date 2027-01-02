@@ -19,6 +19,8 @@ static func build(in_scene: WalkAreaScene) -> Array[Node3D]:
 			made.append(BrickTortoise.new(in_scene))
 		QuietHouse.ID:
 			made.append(SlipperHedgehog.new(in_scene))
+		WinterGarden.ID:
+			made.append(GardenMole.new(in_scene))
 	return made
 
 

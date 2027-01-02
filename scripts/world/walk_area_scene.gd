@@ -299,6 +299,8 @@ func _ready() -> void:
 	cave_jobs = CaveJobs.build_views(self)
 	cave_jobs.append_array(RoomAnimal.build(self))
 	cave_jobs.append_array(GreenHats.build(self))
+	if CaveFinds.has_place(area.id):
+		cave_jobs.append(CaveFindsView.new(self))
 	var greens: int = _green_nodes().size()
 	if not cache_nodes.is_empty() or _cupboard != null or greens > 0:
 		_glints = PickupGlint.new(cache_nodes.size() + 1 + greens, _show_pickups)
@@ -903,7 +905,7 @@ func nearest_target() -> Dictionary:
 			return meeting
 		best = nearby_pool
 		best_d = pool_d
-	elif not cave_jobs.is_empty() and (best.begins_with("deposit:") or best.begins_with("fish:")):
+	elif cave_jobs.any(func(one: Node3D) -> bool: return not one is CaveFindsView) and (best.begins_with("deposit:") or best.begins_with("fish:")):
 		if pool_d < best_d:
 			best = nearby_pool
 			best_d = pool_d
