@@ -329,6 +329,10 @@ static func everyday_line(farm: Node, id: String, day: int, said: Array) -> Stri
 			talk.append({"line": line, "always": always, "now": now})
 	if talk.is_empty():
 		return ""
+	# A round of two seasons comes back to the same days of the year each time, so a line of one season could be
+	# left out for good. One more seat, where a stand-in speaks, moves it on.
+	if talk.size() % (EnvScatter.SEASON_DAYS * 2) == 0:
+		talk.append({"line": "", "always": false, "now": false})
 	_shuffle(talk, hash([farm.world_seed, id, "everyday"]))
 	var turn: int = posmod(day, talk.size())
 	if not talk[turn].now:
