@@ -18,6 +18,7 @@ static func place(farm: Node, id: String, day: int) -> Vector2:
 	var points := FarmSpots.fixed(farm.world_seed, day).duplicate()
 	var boxes := TownFronts.places_today(farm, day)
 	boxes.append_array(DrawnPosts._solid_boxes())
+	points.append_array(Waterside._places(farm, day))
 	for entry: Dictionary in StreetKit.rows():
 		boxes.append(StreetKit.footprint(entry))
 	for cart: Dictionary in farm.carts.values():
@@ -39,6 +40,7 @@ static func place(farm: Node, id: String, day: int) -> Vector2:
 				PuckerLook.HEADWALL_AT, PuckerLook.DOCK_AT, PuckerLook.RING_AT])
 			points.append_array(PuckerLook.UMBRELLAS_AT)
 			points.append_array(GameState.Skipping.for_day(farm.world_seed, day))
+			points.append_array(PuckerLake.Opening.SAND)
 			for rock: Vector4 in PuckerLook.stone_places():
 				boxes.append(Rect2(Vector2(rock.x, rock.y), Vector2.ZERO).grow(rock.z))
 	var ore := SurfaceScatter._seed_delta(farm.world_seed)
@@ -46,7 +48,8 @@ static func place(farm: Node, id: String, day: int) -> Vector2:
 		var foot := Rect2(candidate, Vector2.ZERO).grow(radius)
 		if not _dry_side(id, row, candidate):
 			continue
-		if BiomeData.road_gap(candidate) < RoadEdges.LANE_HALF_M + radius or DrawnPaths.on_drawn_path(candidate, radius):
+		if BiomeData.road_gap(candidate) < RoadEdges.LANE_HALF_M + radius or DrawnPaths.on_drawn_path(candidate, radius) \
+				or DrawnPaths.FootPaths.trail_inset(candidate) > -radius:
 			continue
 		if StreetKit.cells(foot).any(func(cell: Vector2i) -> bool: return _covered(farm, cell, ground, ore)):
 			continue
