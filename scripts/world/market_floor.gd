@@ -24,6 +24,8 @@ var _laid: Dictionary[Vector2, Dictionary] = {}
 var _laid_on: Array = []
 var _paint: ShaderMaterial
 var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+var _east_start := StationLayout.point(_data.east_strip[0])
+var _east_end := StationLayout.point(_data.east_strip[1])
 
 
 func _init() -> void:
@@ -54,8 +56,9 @@ func plan(world_seed: int, taken: Array[Rect2], ground: FarmBorders.Taken, finds
 	hung.clear()
 	_all = null
 	var middle := StationLayout.node_at("market_hub")
-	var reach: float = _data.square_m[1]
-	var area := Rect2(middle, Vector2.ZERO).grow(reach).expand(Vector2(_data.lane_end_x[0], middle.y))
+	# Survey whole meters, including the last half cobble at either edge.
+	var area := Rect2(middle, Vector2.ZERO).grow(ceilf(_data.square_m[1]))
+	area = area.expand(Vector2(_data.lane_end_x[0], middle.y)).expand(Vector2(_data.east_end_x[1], middle.y))
 	var gap: float = StationLayout._table().market.clear_m
 	var nearby: Array[Rect2] = taken.filter(func(box: Rect2) -> bool: return area.intersects(box))
 	# The survey already includes the visible furniture. A game attached to
@@ -80,6 +83,13 @@ func plan(world_seed: int, taken: Array[Rect2], ground: FarmBorders.Taken, finds
 	for at: Vector2 in kept:
 		_mark(near, area, Rect2(at, Vector2.ZERO).grow(gap), Rect2(at, Vector2.ZERO).grow(gap))
 	_plan_lines(nearby, ground, kept, gap, ore, finds)
+	# One continuous threshold across the joints. Four cobbles filling a gap
+	# sample the same patch as the full stone they replace.
+	var patches := FastNoiseLite.new()
+	patches.seed = world_seed & 0x7fffffff
+	patches.noise_type = FastNoiseLite.TYPE_VALUE
+	patches.fractal_type = FastNoiseLite.FRACTAL_NONE
+	patches.frequency = 1.0 / float(_data.patch_m)
 	for z: int in range(floori(area.position.y), ceili(area.end.y)):
 		for x: int in range(floori(area.position.x), ceili(area.end.x)):
 			var at := Vector2(x, z) + HALF
@@ -88,14 +98,16 @@ func plan(world_seed: int, taken: Array[Rect2], ground: FarmBorders.Taken, finds
 				continue
 			var boxes: Array = near.get(Vector2i(x, z), [])
 			var roll := SurfaceScatter.cell_hash(world_seed, x, z, SALT)
-			if density > _share(roll) and _share(roll >> 8) > float(_data.cobbles) and _lay(at, HALF, roll, boxes, ground, gap):
+			if density > patches.get_noise_2dv(at) * 0.5 + 0.5 and _share(roll >> 8) > float(_data.cobbles) \
+					and _lay(at, HALF, roll, boxes, ground, gap):
 				continue
 			# Four small cobbles fill in beside paths and things, and let the edge of the paving fray.
 			for k: int in 4:
 				var small := at + QUARTER * Vector2(1 if k & 1 else -1, 1 if k & 2 else -1)
-				var chance := SurfaceScatter.cell_hash(world_seed, x * 2 + (k & 1), z * 2 + (k >> 1), SALT + 1)
-				if _density(small, middle) > _share(chance):
+				if _density(small, middle) > patches.get_noise_2dv(small) * 0.5 + 0.5:
+					var chance := SurfaceScatter.cell_hash(world_seed, x * 2 + (k & 1), z * 2 + (k >> 1), SALT + 1)
 					_lay(small, QUARTER, chance, boxes, ground, gap)
+	_keep_clumps()
 	# One lit drain near each bend or stall. Choose before player edits so
 	# digging or parking never shifts the lights to another stone.
 	var lit: Array[Vector2] = []
@@ -117,6 +129,8 @@ func plan(world_seed: int, taken: Array[Rect2], ground: FarmBorders.Taken, finds
 				lit.append(span.a.at.lerp(span.b.at, (k + 0.5) / 5.0))
 	# At night the clay near a light picks up some of its warmth.
 	for tile: Dictionary in tiles:
+		tile.edge = 1.0 - _density(tile.at, middle)
+		tile.east = tile.at.x >= _east_start.x
 		var gain := 0.0
 		for at: Vector2 in lit:
 			gain = maxf(gain, 1.0 - smoothstep(0.3, _data.warm_m, at.distance_to(tile.at)))
@@ -136,10 +150,39 @@ static func _mark(near: Dictionary[Vector2i, Array], area: Rect2, over: Rect2, b
 
 func _density(at: Vector2, middle: Vector2) -> float:
 	var density := 1.0 - smoothstep(_data.square_m[0], _data.square_m[1], at.distance_to(middle))
-	var west := smoothstep(_data.lane_end_x[0], _data.lane_end_x[1], at.x)
-	if density >= 1.0 or west <= 0.0:
+	if density >= 1.0:
 		return density
+	if at.x > middle.x:
+		var east := 1.0 - smoothstep(_data.east_end_x[0], _data.east_end_x[1], at.x)
+		var across := BiomeData.segment_gap(at, _east_start, _east_end)
+		return maxf(density, east * (1.0 - smoothstep(_data.east_m[0], _data.east_m[1], across)))
+	var west := smoothstep(_data.lane_end_x[0], _data.lane_end_x[1], at.x)
 	return maxf(density, west * (1.0 - smoothstep(_data.lane_m[0], _data.lane_m[1], -DrawnPaths.FootPaths.trail_inset(at))))
+
+
+## Obstacles can split a patch. Keep groups of three or more touching stones.
+## A pair survives only if at least one of them touches a third.
+func _keep_clumps() -> void:
+	var owner: Dictionary[Vector2i, int] = {}
+	var neighbors: Array[Dictionary] = []
+	for i: int in tiles.size():
+		neighbors.append({})
+		var foot: Rect2 = tiles[i].foot
+		var corner := Vector2i(foot.position * 2)
+		for x: int in int(foot.size.x * 2):
+			for z: int in int(foot.size.y * 2):
+				var cell := corner + Vector2i(x, z)
+				owner[cell] = i
+				for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var other: int = owner.get(cell + step, i)
+					if other != i:
+						neighbors[i][other] = true
+						neighbors[other][i] = true
+	var kept: Array[Dictionary] = []
+	for i: int in tiles.size():
+		if neighbors[i].size() > 1 or (neighbors[i].size() == 1 and neighbors[neighbors[i].keys()[0]].size() > 1):
+			kept.append(tiles[i])
+	tiles = kept
 
 
 ## Lays one stone if nothing needs that ground. Says whether it did.
@@ -209,13 +252,18 @@ func _stamp(tile: Dictionary) -> StreetKit.Bag:
 	var palette: Array = _data.clay
 	var small: bool = tile.foot.size.x < 1.0
 	var wear := 1.0 - smoothstep(HALF.length(), _data.wear_m, tile.path)
-	var pose := Transform3D(Basis(Vector3.UP, dice.randi_range(0, 3) * PI * 0.5), Vector3(tile.at.x, 0, tile.at.y))
-	var flower: bool = not small and not tile.drain and dice.randf() < _data.flowers
-	var pair: bool = not small and not flower and not tile.drain and dice.randf() < _data.pairs
+	var turn := dice.randi_range(0, 3)
+	var flower: bool = not small and not tile.drain and dice.randf() < (_data.east_flowers if tile.east else _data.flowers)
+	var pair: bool = not small and not flower and not tile.drain and dice.randf() < (_data.east_pairs if tile.east else _data.pairs)
+	if tile.east and pair:
+		turn = (floori(tile.at.x) + floori(tile.at.y)) & 1
+	var pose := Transform3D(Basis(Vector3.UP, turn * PI * 0.5), Vector3(tile.at.x, 0, tile.at.y))
+	var sand := Color(_data.sand)
+	var fade := maxf(wear * _data.worn, tile.edge * _data.edge_sand)
 	var joint: StreetKit.Bag = _parts[&"bed_small" if small else &"bed"]
-	bag.add(pose * joint.verts, joint.norms, joint.index, Color(Color(_data.joint), tile.warm))
+	bag.add(pose * joint.verts, joint.norms, joint.index, Color(Color(_data.joint).lerp(sand, tile.edge), tile.warm))
 	for i: int in (2 if pair else 1):
-		var clay := Color(palette[dice.randi_range(0, palette.size() - 1)]).lerp(Color(_data.sand), wear * _data.worn)
+		var clay := Color(palette[dice.randi_range(0, palette.size() - 1)]).lerp(sand, fade)
 		var part: StreetKit.Bag = _parts[&"cobble" if small else &"brick" if pair else &"stone"]
 		var seat := pose.translated_local(Vector3(0, 0, (i - 0.5) * 0.5)) if pair else pose
 		bag.add(seat * part.verts, Transform3D(pose.basis, Vector3.ZERO) * part.norms, part.index, Color(clay, tile.warm))
@@ -224,7 +272,7 @@ func _stamp(tile: Dictionary) -> StreetKit.Bag:
 		bag.put(_parts[&"emit_lens"], pose)
 	elif flower:
 		bag.put(_parts[&"flower"], pose)
-	if dice.randf() < _data.moss * (1.0 - wear):
+	if dice.randf() < lerpf(_data.moss * (1.0 - wear), _data.edge_moss, tile.edge):
 		bag.put(_parts[&"moss_small" if small else &"moss"], pose)
 	return bag
 
