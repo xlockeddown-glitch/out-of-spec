@@ -77,16 +77,19 @@ func _stand(at: Vector2) -> void:
 func _settle(farm: Node) -> String:
 	var walkers: FarmWalkers = farm.get(&"_walkers")
 	var tree := _tree()
+	var want: Array = CoopWalkers.out.get(HOST, [])
+	if want.size() < 3:
+		return "The test did not give the walker a position."
+	# The live walker also publishes to out. Hold the original request while it moves.
+	var at := Vector2(float(want[0]), float(want[2]))
 	var deadline: SceneTreeTimer = tree.create_timer(2.0)
 	while deadline.time_left > 0.0:
 		await tree.physics_frame
-		var want: Array = CoopWalkers.out.get(HOST, [])
-		if want.size() >= 3:
-			var at := Vector2(float(want[0]), float(want[2]))
-			var now: Vector2 = walkers.own_at()
-			if now.is_finite() and now.distance_to(at) <= FarmWalkers.MOVED_M:
-				await tree.process_frame
-				return ""
+		var now: Vector2 = walkers.own_at()
+		if now.is_finite() and now.distance_to(at) <= FarmWalkers.MOVED_M:
+			# SceneTree timers run after node processing, when the hint has been updated.
+			await tree.create_timer(0.0).timeout
+			return ""
 	return "The walker did not take their place in time."
 
 
