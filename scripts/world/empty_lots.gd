@@ -80,6 +80,8 @@ const RED := Color("#df5043")
 const SOIL := Color("#b0603c")
 const DITCH_X := 1.9
 static var _cells: Dictionary[Vector2i, bool] = {}
+## Each lot's garden with its sign, for an open lot, and without it once a neighbor is picked.
+static var _garden_meshes: Dictionary[String, Array] = {}
 
 static func ground(id: String) -> Rect2:
 	return Rect2(ROWS[id].center, Vector2.ZERO).grow(ROWS[id].get("half", 4))
@@ -138,11 +140,11 @@ static func obstruction(farm: Node, id: String) -> String:
 			var cell := Vector2i(x, z)
 			var built: Dictionary = farm.structures.get(cell, {})
 			if not built.is_empty() and lot.intersects(Rect2i(cell, Structures.footprint_size(built.kind, built.get("rot", 0)))):
-				return "Pick up what's built inside the string." if id == "far_south_lot" else "Something is built here. Pick it up and the house can go in."
+				return "Pick up what's built on the lot." if id == "far_south_lot" else "Something is built here. Pick it up and the house can go in."
 			if not lot.has_point(cell): continue
-			if farm.stone_pieces.has(cell): return "Take up the stone inside the string."
+			if farm.stone_pieces.has(cell): return "Take up the stone on the lot."
 			if farm.dug.get(cell, 0) > 0:
-				return "Fill the holes inside the string." if id == "far_south_lot" else "Fill the holes inside the string so the house can go in."
+				return "Fill the holes on the lot." if id == "far_south_lot" else "Fill the holes on the lot so the house can go in."
 	return ""
 
 ## Half the rover's body, kept clear around the house shapes.
@@ -172,43 +174,112 @@ static func house_shapes(id: String, pick: String = "") -> Array[Rect2]:
 static func parked(farm: Node, id: String, area: Rect2 = Rect2()) -> String:
 	var box := area if area.has_area() else ground(id).grow(1.5)
 	for key: String in farm.rover_transforms:
-		var pose: Vector3 = farm._rover_pose_now(key)
-		if key != farm.TUNNEL_ROVER and not farm.rover_is_away(key) and box.has_point(Vector2(pose.x, pose.z)):
-			return "Drive the rover clear of the string."
+		if key == farm.TUNNEL_ROVER or farm.rover_is_away(key): continue
+		var pose: Variant = farm._rover_pose_now(key)
+		if pose is Vector3 and box.has_point(Vector2(pose.x, pose.z)):
+			return "Drive the rover off the lot."
 	return ""
+
+# The same pickets and flowers that stand in the other gardens on the farm.
+static func _farm_piece(kind: StringName) -> StreetKit.Bag:
+	var scene := load(MapFillNear.model_path(StringName("cute_fill_" + kind))) as PackedScene
+	var source := scene.instantiate()
+	var parts: Array[Dictionary] = []
+	BigScatter._gather_stone(source, Transform3D.IDENTITY, parts)
+	source.free()
+	var bag := StreetKit.Bag.new()
+	for part: Dictionary in parts:
+		bag.add(part.verts, part.norms, part.indices, Color(part.color, 0.0))
+	return bag
+
+static func _seat(at: Vector2, turn: float, half: float) -> Transform3D:
+	return Transform3D(ClaimPatch.lean(at, half) * Basis(Vector3.UP, turn), ClaimPatch.ground(at))
+
+static func _open_sign() -> StreetKit.Bag:
+	var board := StreetKit.sign_board("", "")
+	var face := StreetKit.FACE_M * StreetKit.SIGN_SCALE
+	var height := StreetKit.number("words_m", 0.5)
+	var gap := StreetKit.number("board_words_m", 0.4)
+	var lines: Array[String] = ["This lot", "is open."]
+	for i: int in lines.size():
+		var at := face + Vector3.UP * gap * (0.5 - i)
+		board.put(StreetKit.words(lines[i], height, 1.4 * StreetKit.SIGN_SCALE), Transform3D(Basis.IDENTITY, at))
+	return board
+
+# What grows along the fence, measured from the back left corner: kind, across, forward, quarter turns.
+# The south lot stays bare on the right, where its ditch is dug.
+const BEDS := {
+	"west_lot": [[&"planter", 1.1, 0.85, 0], [&"flower_mound", 2.35, 0.8, 0], [&"coldframe", 3.95, 0.95, 0], [&"pots", 5.95, 0.8, 0],
+		[&"pots", 0.8, 2.0, 1], [&"flower_mound", 0.75, 3.2, 1]],
+	"south_lot": [[&"planter", 1.1, 0.85, 0], [&"coldframe", 2.95, 0.95, 0], [&"pots", 0.8, 2.0, 1], [&"flower_mound", 0.75, 3.2, 1]],
+	"east_lot": [[&"planter", 1.1, 0.8, 0], [&"flower_mound", 2.35, 0.8, 0], [&"pots", 3.6, 0.8, 0], [&"flower_mound", 0.75, 1.8, 1]],
+	"far_south_lot": [[&"planter", 1.1, 0.8, 0], [&"pots", 2.4, 0.8, 0], [&"flower_mound", 3.65, 0.8, 0], [&"flower_mound", 0.75, 1.8, 1]],
+}
+
+# One surface for the whole garden, with its sign while the lot is open.
+# The short fence on the right leaves both ways to the mailbox free.
+static func _garden(id: String, fence: StreetKit.Bag, mound: StreetKit.Bag, board: StreetKit.Bag = null) -> ArrayMesh:
+	var bed := StreetKit.Bag.new()
+	var center: Vector2 = ROWS[id].center
+	var edge := ground(id).size.x * 0.5 - 0.5
+	var width: float = MapFillNear.SIZE[&"low_fence"].x
+	var count := roundi(2.0 * edge / width)
+	var span := 2.0 * edge / count
+	var fit := Transform3D(Basis.from_scale(Vector3.ONE * (span / width)), Vector3.ZERO)
+	for i: int in count:
+		var along := (i + 0.5) * span - edge
+		bed.put(fence, _seat(center + Vector2(along, -edge), 0, span * 0.5) * fit)
+		if i < count - 1:
+			bed.put(fence, _seat(center + Vector2(-edge, along), PI / 2, span * 0.5) * fit)
+		# The south lot has its mailbox on this side, closer to the back fence.
+		if i < count - 2 and along + span * 0.5 <= ROWS[id].mail.y - HillQuests.OFFER_M:
+			bed.put(fence, _seat(center + Vector2(edge, along), -PI / 2, span * 0.5) * fit)
+	var corner := center - Vector2.ONE * edge
+	for row: Array in BEDS[id]:
+		var piece: StreetKit.Bag = mound if row[0] == &"flower_mound" else StreetKit.model(row[0])
+		bed.put(piece, _seat(corner + Vector2(row[1], row[2]), row[3] * PI / 2, 0.6))
+	if board:
+		# Front left as seen by the farm camera, clear of the letters and their prompt.
+		bed.put(board, _seat(center + Vector2(1.0 - edge, edge - 1.0), PI / 4, 0.8))
+	return bed.mesh()
+
+static func _mailbox(kit: RoundKit) -> void:
+	kit.can(0.15, 0.11, 1.0, WOOD)
+	kit.can(0.18, 0.18, 0.1, HONEY, Vector3.UP * 0.8)
+	kit.box(Vector3(0.8, 0.55, 0.6), WOOD, Vector3.UP * 1.15, Vector3.ZERO, 0.14, 0.1)
+	kit.box(Vector3(0.9, 0.2, 0.7), TEAL, Vector3.UP * 1.4, Vector3.ZERO, 0.16, 0.09)
+	for s: int in [-1, 1]:
+		var letter := Vector3(0.12 * s, 1.56 + s * 0.08, 0.16 + s * 0.1)
+		kit.box(Vector3(0.5, 0.4, 0.08), CREAM, letter, Vector3(0, 0, s * -15))
+		kit.ball(Vector3(0.13, 0.13, 0.06), RED, letter + Vector3.BACK * 0.05)
 
 func _ready() -> void:
 	name = "EmptyLots"
+	# Natural heights and lot positions are fixed across farms. Only visibility changes.
+	if _garden_meshes.is_empty():
+		var fence := _farm_piece(&"low_fence")
+		var mound := _farm_piece(&"flower_mound")
+		var board := _open_sign()
+		for id: String in ROWS:
+			_garden_meshes[id] = [_garden(id, fence, mound, board), _garden(id, fence, mound)]
 	for id: String in ROWS:
 		var site := Node3D.new()
 		site.name = id
 		add_child(site)
-		var kit := RoundKit.new()
-		var corners: Array[Vector3] = []
-		for side: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			var foot := ClaimPatch.ground(ROWS[id].center + side * (ground(id).size.x * 0.5 - 0.2))
-			kit.square_box(Vector3(0.2, 0.8, 0.2), WOOD, foot + Vector3.UP * 0.4)
-			kit.square_box(Vector3(0.2, 0.1, 0.2), HONEY, foot + Vector3.UP * 0.85)
-			corners.append(foot + Vector3.UP * 0.6)
-		for i: int in corners.size():
-			kit.rod(corners[i - 1], corners[i], 0.026, CREAM)
-		var at := ClaimPatch.ground(mailbox(id))
-		kit.square_box(Vector3(0.2, 1, 0.2), WOOD, at + Vector3.UP * 0.5)
-		kit.square_box(Vector3(0.8, 0.5, 0.6), WOOD, at + Vector3.UP * 1.15)
-		kit.square_box(Vector3(0.9, 0.1, 0.7), TEAL, at + Vector3.UP * 1.45)
-		for s: int in [-1, 1]:
-			var letter := at + Vector3(0.12 * s, 1.5 + s * 0.08, 0.22 + s * 0.1)
-			kit.box(Vector3(0.5, 0.4, 0.08), CREAM, letter, Vector3(0, 0, s * -15))
-			kit.square_box(Vector3.ONE * 0.1, RED, letter + Vector3.BACK * 0.05)
-		var art := MeshInstance3D.new()
-		art.mesh = kit.mesh()
-		site.add_child(art)
+		RoundKit.node(site, "Mailbox", "lot_mailbox", _mailbox, ClaimPatch.ground(mailbox(id)), Vector3(0, 45, 0))
+		var garden := MeshInstance3D.new()
+		garden.name = "Garden"
+		garden.mesh = _garden_meshes[id][0]
+		site.add_child(garden)
 
 	GameState.side_changed.connect(refresh)
 	GameState.farm_loaded.connect(refresh)
 	GameState.structures_changed.connect(refresh)
 	GameState.terrain_changed.connect(refresh)
 	GameState.stone_changed.connect(refresh)
+	GameState.soil_tilled.connect(refresh.unbind(1))
+	GameState.crops_changed.connect(refresh)
+	GameState.second_changed.connect(refresh)
 	GameClock.day_started.connect(refresh.unbind(1))
 	refresh()
 
@@ -217,15 +288,42 @@ var animals: WildAnimals
 var pending: Array[String] = []
 var retry: float = 0.0
 
+# Only gardens with no player work on them need to watch passing rovers.
+var _gardens: Dictionary[String, MeshInstance3D] = {}
+var _poll_s := 0.0
+
+func _process(delta: float) -> void:
+	_poll_s -= delta
+	if _poll_s > 0: return
+	_poll_s = RoadLamps.POLL_S
+	for id: String in _gardens:
+		_gardens[id].visible = parked(GameState, id) == ""
+
+static func _garden_clear(id: String, kept: Array[Vector2i]) -> bool:
+	if obstruction(GameState, id) != "": return false
+	for cell: Vector2i in StreetKit.cells(ground(id).grow(-0.01)):
+		var soil := Vector3i(cell.x, 0, cell.y)
+		if cell in kept or GameState.tilled_cells.has(soil) or GameState.plantings.has(soil): return false
+	return true
+
 func refresh() -> void:
 	pending.clear()
+	_gardens.clear()
+	var kept := PingCase.pod_cells(PingCase.of(GameState.second_state))
+	kept.append_array(NanaCase.kept_cells(NanaCase.of(GameState.second_state)))
 	for id: String in ROWS:
 		var row: Dictionary = GameState.side_state[id]
 		var site: Node3D = get_node(id)
 		var home: Node3D = site.get_node_or_null("Home")
 		if home and (row.stage != "home" or home.get_meta("owner_id") != row.pick):
 			home.free()
-			site.get_child(0).show()
+		site.get_node("Mailbox").visible = not site.has_node("Home")
+		var garden := site.get_node("Garden") as MeshInstance3D
+		# The garden stays until the builders come, so the lot can still be seen.
+		garden.mesh = _garden_meshes[id][0 if row.stage == "" else 1]
+		if row.stage != "home" and not site.has_node("Home") and _garden_clear(id, kept):
+			_gardens[id] = garden
+		garden.visible = _gardens.has(id) and parked(GameState, id) == ""
 		var parcel: Node3D = site.get_node_or_null("Parcel")
 		if parcel: parcel.visible = row.stage == "level"
 		if id == "south_lot": _cross(site, row)
@@ -234,6 +332,7 @@ func refresh() -> void:
 		# A finished house always comes back. Only the first move-in waits for a clear lot.
 		if (row.stage == "home" and not site.has_node("Home")) or (due(GameState, id, row) and obstruction(GameState, id) == ""):
 			pending.append(id)
+	set_process(not _gardens.is_empty())
 	set_physics_process(not pending.is_empty())
 
 ## The ditch Bram's cart has to get over, with the planks that lie across it so far.
@@ -337,7 +436,9 @@ func _build(id: String, pick: String) -> void:
 	if id == "east_lot":
 		home.position = ClaimPatch.ground(center + DOME)
 		home.position.y = ClaimPatch.ground(house_shapes(id)[0].end).y
-	site.get_child(0).hide()
+	_gardens.erase(id)
+	site.get_node("Garden").hide()
+	site.get_node("Mailbox").hide()
 	site.add_child(home)
 	if home is SharedPlace:
 		home.position = ClaimPatch.ground(center)
@@ -397,7 +498,9 @@ func open(spot: Dictionary) -> void:
 func _describe(row: Dictionary, id: String, away: bool) -> Dictionary:
 	var rule := SideCase.rules(id) as SideCase.LotQuest
 	var page := rule.card(row, away)
-	if row.stage == "home" and pending.has(id):
+	if row.stage == "waiting" and GameClock.get_day_index() > row.wait_until:
+		page.lines.assign(["Step off the lot so the builders can start."])
+	elif row.stage == "home" and pending.has(id):
 		page.notice = crowded(id)
 	elif row.stage == "home" and id == "far_south_lot":
 		var lines: Array = ROWS[id].people[row.pick].lines
@@ -435,7 +538,7 @@ class LotHouse extends Node3D:
 		else:
 			ClaimPatch.solid(self, Vector3(width, bounds.size.y, 3.2))
 		var kit := RoundKit.new()
-		kit.square_box(Vector3(width, depth, DOME_M), WOOD, Vector3.DOWN * (depth / 2 - 0.02))
+		kit.box(Vector3(width, depth, DOME_M), WOOD, Vector3.DOWN * (depth / 2 - 0.02), Vector3.ZERO, 1.1, 0.06)
 		var porch := Node3D.new()
 		porch.name = person.porch
 		add_child(porch)

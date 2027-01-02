@@ -52,14 +52,14 @@ class Town(Prop):
         self.put(BRASS, turn(A([(1.15, -.5), (1.15, .1), (.8, .35)]) * r, 8, rot @ FRONT, at), "metal")
         self.put(BULB, ball(A(at, float) + rot @ (0, 0, r * .55), (r, r, r), 5, 8), "bulb")
 
-    def lit(self, at, w, h, rot=I3, frame=CREAM, thick=.07, r=None, deep=.05, fine=4):
+    def lit(self, at, w, h, rot=I3, frame=CREAM, thick=.07, r=None, deep=.05, fine=4, seam=None):
         """A lit window in a round frame, and the shine on its glass."""
         r = min(w, h) / 2 * (.98 if r is None else r)
         with self.at(at, rot):
             line = pill(w, h, r, fine)
             self.put(LIT, plate(line * .97, -.10, deep * .35, .012), "glow", tint=lambda p, n: .84 + .16 * (p[:, 1] > 0))
             ring = np.c_[line, np.full(len(line), deep * .35)]
-            self.put(frame, rolled(ring, thick * .5, thick * .8, min(fine + 1, 5), Z))
+            self.put(frame, rolled(ring, thick * .5, thick * .8, min(fine + 1, 5), Z, seam=seam))
 
     def awning(self, w, deep, drop, one, two=CREAM, count=7, hang=.24, thick=.05):
         """A striped roof of cloth from its back edge at (y 0, z 0) out to z `deep`, with a scalloped hem."""
@@ -140,12 +140,12 @@ class Town(Prop):
         assert tris <= most and path.stat().st_size < big_kb * 1024
 
 
-def rolled(points, *more):
+def rolled(points, *more, seam=None):
     """`loop` for an outline that does not name its first point twice. It starts halfway along an edge, so the seam lies straight."""
     p = A(points, float)
     if np.allclose(p[0], p[-1]):
         p = p[:-1]
-    k = np.linalg.norm(np.roll(p, -1, 0) - p, axis=1).argmax()
+    k = np.linalg.norm(np.roll(p, -1, 0) - p, axis=1).argmax() if seam is None else seam
     p = np.roll(p, -k - 1, 0)
     mid = (p[0] + p[-1]) / 2
     return loop(np.r_[[mid], p, [mid]], *more)
@@ -193,7 +193,7 @@ def door(b, trim, color=TEAL, tall=1.45, wide=.92):
     for x in (-.17, .17):
         b.put(color, rod((x, .08, .036), (x, tall * .93, .036), .014, sides=5), tint=lambda p, n: np.full(len(p), .62))
     b.put(trim, sweep(np.c_[out, np.full(len(out), .02)], .085, .13, 6, Z))
-    b.lit((0, tall * .68, .04), .40, .30, frame=trim, thick=.06, deep=.03)
+    b.lit((0, tall * .68, .04), .40, .30, frame=CREAM, thick=.075, deep=.03)
     b.knob((wide * .33, tall * .43, .035), .055)
     a = np.linspace(-pi / 2, pi / 2, 12)
     for r, y0, y1 in ((.80, 0, .09), (.62, .09, .18)):
@@ -222,10 +222,16 @@ def mast(b, at, high, color=BRASS, r=.13):
 
 
 def roof(b, profile, color, sides=26, ribs=8, dark=None, start=0.0):
-    """A cap in panels: a skin a hair above the wall, a rolled rim, and seams from the rim to the top."""
+    """Each house keeps its cap. A sage rim and a scalloped cream cord bind the panels together."""
     p = A(profile, float)
     b.lathe(color, p, sides=sides, e=0, tint=lambda q, n: .86 + .2 * (n[:, 1] > .75))
-    b.put(dark or color, hoop((0, p[0, 1], 0), p[0, 0] - .01, .075, n=sides, sides=5, depth=.06), tint=None if dark else lambda q, n: np.full(len(q), .72))
+    r, y = p[0]
+    b.put(dark or MOSS, hoop((0, y, 0), r, .085, n=sides, sides=5, depth=.105))
+    # The cord rises at each seam, then dips over the panel between seams. Six steps a wave keep it round.
+    angle = np.linspace(0, 2 * pi, ribs * 6 + 1)
+    height = y + .05 * np.cos(ribs * angle)
+    edge = np.c_[(r + .068) * np.cos(start + angle), height, (r + .068) * np.sin(start + angle)]
+    b.put(CREAM, loop(edge, .043, .047, 4))
     for i in range(ribs):
         a = start + 2 * pi * i / ribs
         line = [(r * cos(a), y + .004, r * sin(a)) for r, y in p[:-1]]
@@ -342,7 +348,8 @@ def home_twin(b, trim, flower):
                 b.awning(1.45, .80, .26, trim, count=7, hang=.18)
         for a in (-1.12,):
             p, R = away(big, 1.02, a)
-            b.lit(p + R @ (0, 0, .03), .62, .62, R, trim, .12)
+            # This frame sets the house's collision width. Equal chords can tie differently across platforms.
+            b.lit(p + R @ (0, 0, .03), .62, .62, R, trim, .12, seam=6)
         p, R = away(big, 2.02, -.55)
         b.lit(p + R @ (0, 0, .045), .34, .16, R, MOSS, .06)
         p, R = away(big, 2.02, .35)
@@ -378,7 +385,7 @@ def homes():
     b.part("teal_dome")
     with b.at(size=(-1, 1, 1)):
         home_dome(b, TEAL, [MAGENTA, MUSTARD, CREAM], False)
-    b.write(37500, 1500)
+    b.write(38500, 1500)
 
 
 def bead(b, at, r=.11, rot=I3):
