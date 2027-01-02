@@ -54,7 +54,7 @@ const ALSO: Dictionary[String, String] = {
 	"sunshine_for_lunch": "nearly_room ui/mirror_section",
 	"tea_trolley_falls_over": "nearly_room ui/balance_section",
 	"dancing_teacups": "nearly_room ui/teacups_section",
-	"who_was_here_last_night": "nearly_room ui/trail_section",
+	"who_was_here_last_night": "nearly_room ui/flour_trail_section",
 }
 
 ## Pattern, function that builds it, and only the values it can take.

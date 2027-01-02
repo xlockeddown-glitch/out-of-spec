@@ -201,6 +201,68 @@ func test_a_try_can_be_seen() -> String:
 		return "" if seen == [100.0, 30.0, 80.0] else str(seen))
 
 
+## The fan keeps the speed the player chose, also after wrong answers and a load.
+func test_the_fan_keeps_its_speed() -> String:
+	var id: String = TeacupsQuest.ID
+	for speed: float in [180.0, 200.0, 210.0]:
+		var why: String = _on_farm(id, func(farm: Node) -> String:
+			_go(farm, id, 2)
+			_stand(farm, HOST, "fan")
+			farm.side_answer(id, speed)
+			var seen: Array = [TeacupsQuest.speed_of(farm.side_state[id])]
+			for reason: float in [900000.0, 900001.0]:
+				farm.side_answer(id, reason)
+				seen.append(TeacupsQuest.speed_of(farm.side_state[id]))
+			var loaded: String = farm.farm_from_dict(Offers.new()._saved(farm))
+			_stand(farm, HOST, "fan")
+			farm.side_answer(id, 900002.0)
+			seen.append(TeacupsQuest.speed_of(farm.side_state[id]))
+			_stand(farm, HOST, "bettina")
+			farm.side_choose(id, "fish")
+			seen.append(TeacupsQuest.speed_of(farm.side_state[id]))
+			if loaded != "" or farm.side_state[id].stage != "quiet" or seen != [speed, speed, speed, speed, speed]:
+				return "The fan left at %s ran at %s. %s" % [speed, seen, loaded]
+			return "")
+		if why != "":
+			return why
+	return ""
+
+
+## What people and things say about the next step fits the step.
+func test_the_reminders_fit_the_step() -> String:
+	var wants: Dictionary = {"sunshine_for_lunch": {2: "way_far", 3: "way_why"},
+		"who_was_here_last_night": {3: "way_find", 6: "way_door", 7: "way_job"}}
+	for id: String in wants:
+		var why: String = _on_farm(id, func(farm: Node) -> String:
+			var done: int = 0
+			for count: int in wants[id]:
+				_go(farm, id, count, done)
+				done = count
+				var said: String = _script_of(id).says(farm)
+				if said == "" or not said.begins_with(_line(id, wants[id][count]).get_slice("{", 0)):
+					return "At '%s' they say '%s'." % [farm.side_state[id].stage, said]
+				var trail: Variant = {"door": "door", "job": "rolled"}.get(farm.side_state[id].stage)
+				if trail != null and preload("res://scripts/world/nearly_room.gd").work_at(farm, "track").get("line") != _line(id, trail):
+					return "The trail has the wrong line at '%s'." % farm.side_state[id].stage
+			return "")
+		if why != "":
+			return why
+	return ""
+
+
+## A damaged save can have the right wheel marked as measured while the quest still looks for it.
+func test_a_marked_wheel_can_be_measured_again() -> String:
+	var id: String = NightVisitorQuest.ID
+	return _on_farm(id, func(farm: Node) -> String:
+		_go(farm, id, 4)
+		var save: Dictionary = Offers.new()._saved(farm)
+		save.side_state[id].found = 7
+		var loaded: String = farm.farm_from_dict(save)
+		if loaded != "" or farm.side_state[id].found != 3:
+			return "The marks after the load: %s %s" % [farm.side_state[id], loaded]
+		return _go(farm, id, ROUTES[id].size(), 5))
+
+
 func test_each_quest_waits_for_the_one_before() -> String:
 	return keys._solo(func(farm: Node) -> String:
 		farm.lab_xp = 0

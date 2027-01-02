@@ -21,7 +21,7 @@ const PICTURES: Dictionary[String, String] = {
 	SunshineQuest.ID: "res://scripts/ui/mirror_section.gd",
 	TrolleyQuest.ID: "res://scripts/ui/balance_section.gd",
 	TeacupsQuest.ID: "res://scripts/ui/teacups_section.gd",
-	NightVisitorQuest.ID: "res://scripts/ui/trail_section.gd",
+	NightVisitorQuest.ID: "res://scripts/ui/flour_trail_section.gd",
 }
 
 

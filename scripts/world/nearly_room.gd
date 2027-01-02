@@ -112,7 +112,7 @@ static func work_at(farm: Node, spot: String) -> Dictionary:
 		"fan":
 			return _work(farm, TeacupsQuest, ["sweep", "night", "why"], {"hang": "way_hang", "quiet": "running"})
 		"track":
-			return _work(farm, NightVisitorQuest, ["tape", "width", "find"], {"door": "door", "job": "door", "met": "swept"})
+			return _work(farm, NightVisitorQuest, ["tape", "width", "find"], {"door": "door", "job": "rolled", "met": "swept"})
 		"hut":
 			if visitor in ["door", "job"]:
 				return {"page": NightVisitorQuest, "see": N.SEE.hut}

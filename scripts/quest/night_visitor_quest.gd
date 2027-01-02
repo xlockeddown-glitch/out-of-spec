@@ -25,6 +25,13 @@ func picks(stage: String) -> Array[String]:
 	return PICKS if stage in ["job", "met"] else ([] as Array[String])
 
 
+## The wheel that fits leads on as soon as it is measured. Marked as measured before that, it never would.
+func mended(row: Dictionary) -> void:
+	for nth: int in SPOTS.size():
+		if row.stage == "find" and fits(nth):
+			row.found &= ~(1 << nth)
+
+
 static func line(key: String, more: Dictionary = {}) -> String:
 	return words_of(ID, key, more)
 
@@ -43,6 +50,10 @@ static func wide() -> float:
 
 static func wheel(nth: int) -> float:
 	return tune("wheels/" + SPOTS[nth])
+
+
+static func fits(nth: int) -> bool:
+	return absf(wheel(nth) - wide()) <= tune("wide_off")
 
 
 ## What the coarse tape reads when it is pulled to spot `spot`, cm: the nearest line.
@@ -74,7 +85,7 @@ func step(_farm: Node, row: Dictionary, _task: String) -> Dictionary:
 
 
 func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
-	if absf(wheel(thing) - wide()) <= tune("wide_off"):
+	if fits(thing):
 		row.stage = "door"
 	return {"row": row, "line": line("wheel_%d" % thing, {"n": n(wheel(thing))})}
 
@@ -111,8 +122,12 @@ static func says(farm: Node) -> String:
 	match str(row_of(farm, ID).stage):
 		"tape", "width":
 			return line("way")
-		"find", "door", "job":
+		"find":
 			return line("way_find", {"wide": n(roundf(wide()))})
+		"door":
+			return line("way_door")
+		"job":
+			return line("way_job")
 		"met":
 			return line("after")
 	return ""

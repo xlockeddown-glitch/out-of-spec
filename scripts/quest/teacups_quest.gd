@@ -60,10 +60,12 @@ static func speed_of(row: Dictionary) -> float:
 	return night_speed(row)
 
 
-## The lowest speed that is good all night. The book keeps reasons in `value` after that.
+## The speed the player left the fan at, or else the lowest one that is good all night. While the question is open,
+## the book keeps the speed in `found`, as steps above the lowest speed, because `value` is the last answer.
 static func night_speed(row: Dictionary) -> float:
-	if trouble_at(row.value) == "":
-		return whole(row.value)
+	for speed: float in [tune("fan/low") + (row.found & (HINT - 1)) * tune("fan/step"), row.value]:
+		if trouble_at(speed) == "":
+			return whole(speed)
 	var speed: float = tune("fan/air")
 	while trouble_at(speed) != "" and speed < tune("fan/high"):
 		speed += tune("fan/step")
@@ -107,7 +109,10 @@ func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 		"night":
 			var speed: float = whole(value)
 			var why: String = trouble_at(speed)
-			return solved(row, speed, line("night_right", numbers(speed))) if why == "" else tried(row, speed, line(why, numbers(speed)))
+			if why != "":
+				return tried(row, speed, line(why, numbers(speed)))
+			var steps: int = roundi((speed - tune("fan/low")) / tune("fan/step"))
+			return solved(row, speed, line("night_right", numbers(speed))).merged({"found": steps}, true)
 	if int(value) == REASONS + WHY.find("rhythm"):
 		return solved(row, night_speed(row), line("why_right", {"worst": n(tune("fan/own"))}))
 	return missed(row.stage, value)

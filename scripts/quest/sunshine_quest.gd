@@ -106,8 +106,10 @@ static func says(farm: Node) -> String:
 	match str(row_of(farm, ID).stage):
 		"ten":
 			return line("way")
-		"turn", "why":
+		"turn":
 			return line("way_far")
+		"why":
+			return line("way_why")
 		"lit":
 			return line("after")
 	return ""

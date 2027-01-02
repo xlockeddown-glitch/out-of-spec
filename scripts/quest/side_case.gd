@@ -167,6 +167,8 @@ static func filled(raw: Dictionary) -> Dictionary:
 	for quest: String in KEYS:
 		var row: Dictionary = EMPTY.merged(raw.get(quest, {}), true)
 		row.found = int(row.found)
+		if row.stage != "":
+			rules(quest).mended(row)
 		book[quest] = row
 	return book
 
