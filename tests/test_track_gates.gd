@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Gates := preload("res://scripts/world/track_gates.gd")
-const ZONES: Array[StringName] = [&"polar_caps", &"olympus_caves"]
+const ZONES: Array[StringName] = [&"polar_caps", &"olympus_caves", &"valles_marineris", &"flooded_aquifer"]
+const SINKHOLE_SIZE := Vector3(4.0, 3.0, 4.0)
 
 
 func test_gate_clearance_and_access_across_twenty_farms() -> String:
@@ -44,15 +45,21 @@ func _check(gates: Gates, world_seed: int, day: int) -> String:
 			return "No walking approach to %s." % zone
 		var posts := 0
 		var verge := 0
+		var trigger := pad + Vector2(GameState.ICE_TRIGGER_OFFSET.x, GameState.ICE_TRIGGER_OFFSET.z)
+		var half := Vector2(GameState.ICE_TRIGGER_SIZE.x, GameState.ICE_TRIGGER_SIZE.z) * 0.5
+		if zone == &"flooded_aquifer":
+			trigger = pad
+			half = Vector2(SINKHOLE_SIZE.x, SINKHOLE_SIZE.z) * 0.5
 		for p: Dictionary in gates.pieces:
 			if p.zone != String(zone):
 				continue
 			var at: Vector2 = p.at
 			var r: float = p.radius
-			var trigger := pad + Vector2(GameState.ICE_TRIGGER_OFFSET.x, GameState.ICE_TRIGGER_OFFSET.z)
-			var half := Vector2(GameState.ICE_TRIGGER_SIZE.x, GameState.ICE_TRIGGER_SIZE.z) * 0.5
 			if at.distance_to(at.clamp(trigger - half, trigger + half)) <= r or at.distance_to(pad) < r + BigScatter.TURN_RADIUS_M:
 				return "%s at %s covers the pad or its prompt." % [p.kind, at]
+			for sign: Dictionary in ExitSignposts.signs():
+				if at.distance_to(DrawnPosts.exit_sign(sign)) < r + ExitSignposts.BOARD_SIZE.x * 0.5:
+					return "%s at %s covers the %s sign." % [p.kind, at, sign.id]
 			if DrawnPaths.FootPaths.trail_inset(at) > -r:
 				return "%s at %s covers a country trail." % [p.kind, at]
 			if DrawnPaths.on_drawn_path(at, r) or BiomeData.road_gap(at) < r + RoadEdges.LANE_HALF_M:
@@ -103,23 +110,32 @@ func _compare(host: Gates, guest: Gates) -> String:
 	for batch: MeshInstance3D in batches:
 		if batch.mesh.get_surface_count() != 1 or batch.mesh.surface_get_material(0) != StreetKit.material():
 			return "A gate lost the shared lamp material."
-	var index := host.shown.find(true)
-	if index < 0:
-		return "No pieces to check."
-	var at: Vector2 = host.pieces[index].at
-	var cell := Terrain.cell_at(at)
-	var crop := Vector3i(cell.x, 0, cell.y)
-	GameState.dug[cell] = 1
+	var targets: Array[int] = []
+	for zone: StringName in ZONES:
+		for i: int in host.pieces.size():
+			if host.shown[i] and host.pieces[i].zone == String(zone):
+				targets.append(i)
+				break
+	if targets.size() != ZONES.size():
+		return "Missing visible scenery at an entrance."
+	var still_visible := func(i: int) -> bool: return host.shown[i]
+	for i: int in targets:
+		GameState.dug[Terrain.cell_at(host.pieces[i].at)] = 1
 	host._refresh()
-	var dug := not host.shown[index]
-	GameState.dug.erase(cell)
-	GameState.plantings[crop] = {"crop_id": "tuber"}
+	var dug := not targets.any(still_visible)
+	for i: int in targets:
+		var cell := Terrain.cell_at(host.pieces[i].at)
+		GameState.dug.erase(cell)
+		GameState.plantings[Vector3i(cell.x, 0, cell.y)] = {"crop_id": "tuber"}
 	host._refresh()
-	var planted := not host.shown[index]
-	GameState.plantings.erase(crop)
-	host._parked.append(Vector3(at.x, at.y, 1.0))
+	var planted := not targets.any(still_visible)
+	for i: int in targets:
+		var at: Vector2 = host.pieces[i].at
+		var cell := Terrain.cell_at(at)
+		GameState.plantings.erase(Vector3i(cell.x, 0, cell.y))
+		host._parked.append(Vector3(at.x, at.y, 1.0))
 	host._refresh()
-	var parked := not host.shown[index]
+	var parked := not targets.any(still_visible)
 	host._parked.clear()
 	host._refresh()
 	if not dug or not planted or not parked or host.shown != guest.shown:
@@ -127,7 +143,7 @@ func _compare(host: Gates, guest: Gates) -> String:
 	return ""
 
 
-func test_farm_keeps_both_track_labels_and_parking_prompts() -> String:
+func test_farm_keeps_track_labels_and_parking_prompts() -> String:
 	return await preload("res://tests/test_groundfall_ui.gd").new()._on_the_farm(_on_farm)
 
 
@@ -137,7 +153,8 @@ func _on_farm(_world: RefCounted, farm: Node) -> String:
 	if gates == null or gates.street != world.get_node("StreetKit"):
 		return "The farm has no gates connected to its street kit."
 	for row: Array in [["PolarTrack", GameState.POLAR_PAD, "POLAR CAPS", farm.VERB_POLAR_TRACK],
-			["ClimbTrack", GameState.OLYMPUS_PAD, "OLYMPUS MONS", farm.VERB_OLYMPUS_CLIMB]]:
+			["ClimbTrack", GameState.OLYMPUS_PAD, "OLYMPUS MONS", farm.VERB_OLYMPUS_CLIMB],
+			["CanyonRoad", GameState.VALLES_PAD, "VALLES MARINERIS", farm.VERB_VALLES_ROAD]]:
 		var track := world.get_node_or_null(row[0]) as Node3D
 		var pad := world.get_node_or_null(row[0] + "Pad") as ParkingPad
 		if track == null or track.position != row[1] or pad == null or pad.position != row[1] + GameState.ICE_TRIGGER_OFFSET:
@@ -148,4 +165,19 @@ func _on_farm(_world: RefCounted, farm: Node) -> String:
 		if not labels.any(func(label: Label3D) -> bool:
 			return label.text == row[2] and label.position == Vector3.UP * 3.6 and label.no_depth_test):
 			return "%s lost its label." % row[0]
+	# The sinkhole has a centered parking box and its label is on the road sign.
+	var sinkhole := world.get_node_or_null("SinkholePad") as ParkingPad
+	var spring := world.get_node_or_null("SoftSinkhole") as MeshInstance3D
+	if spring == null or spring.position.x != GameState.AQUIFER_PAD.x or spring.position.z != GameState.AQUIFER_PAD.z:
+		return "The spring moved."
+	if sinkhole == null or sinkhole.position != GameState.AQUIFER_PAD or sinkhole.verb != farm.VERB_SINKHOLE \
+			or not sinkhole.monitoring or not sinkhole.get_collision_mask_value(2):
+		return "The sinkhole lost its rover prompt."
+	var shape := sinkhole.get_child(0) as CollisionShape3D
+	if shape == null or not shape.shape is BoxShape3D or (shape.shape as BoxShape3D).size != SINKHOLE_SIZE:
+		return "The sinkhole parking box changed."
+	var signs := world.get_node("ExitSignposts") as ExitSignposts
+	var text := signs.text_of(&"flooded_aquifer")
+	if not text.begins_with("Flooded Aquifer\n") or text != signs.billboard_text_of(&"flooded_aquifer"):
+		return "The sinkhole lost its road label."
 	return ""
