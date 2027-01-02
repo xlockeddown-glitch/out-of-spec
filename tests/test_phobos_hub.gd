@@ -72,8 +72,8 @@ func test_booking_phobos_takes_the_fare_once_records_the_trip_and_lands_on_the_m
 		problems.append("The trip is not recorded with its end: %s" % [gs.shuttle_trips])
 	if gs.place_of(HOST) != Shuttle.PHOBOS or not ZonePresence.is_place(gs.place_of(HOST)):
 		problems.append("The traveller's place is not Phobos: %s" % gs.place_of(HOST))
-	if heard[0] != 1 or _lines(gs, "Day trip to Phobos") != 1:
-		problems.append("The trip is told once, to the screens and the phone: %d, %d lines." % [heard[0], _lines(gs, "Day trip to Phobos")])
+	if heard[0] != 1 or _lines(gs, "Your day trip to Phobos") != 1:
+		problems.append("The trip is told once, to the screens and the phone: %d, %d lines." % [heard[0], _lines(gs, "Your day trip to Phobos")])
 	var again: String = gs.book_shuttle(Shuttle.PHOBOS, [gs.local_player_id])
 	if again == "" or gs.credits != 500 - Shuttle.fare():
 		problems.append("A second booking from Phobos is refused and charges nothing: '%s', %d CR" % [again, gs.credits])

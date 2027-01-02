@@ -133,10 +133,10 @@ func test_the_window_line_is_short_and_says_when() -> String:
 	if Shuttle.window_line(Shuttle.PHOBOS, _h(14.0)) != "Phobos: window open, closes 20:30, in 30 minutes.":
 		problems.append("Phobos in its second window: '%s'" % Shuttle.window_line(Shuttle.PHOBOS, _h(14.0)))
 	var up: String = Shuttle.window_line(Shuttle.DEIMOS, _h(36.0))
-	if up != "Deimos: up, closes in 1 day.":
+	if up != "Deimos: window open, closes in 1 day.":
 		problems.append("Deimos up with a day to run: '%s'" % up)
 	var down: String = Shuttle.window_line(Shuttle.DEIMOS, _h(70.0))
-	if not down.begins_with("Deimos: down, up again in 2 days"):
+	if not down.begins_with("Deimos: window closed, opens in 2 days"):
 		problems.append("Deimos down: '%s'" % down)
 	if Shuttle.span_text(0.2) != "12 minutes" or Shuttle.span_text(3.0 + 10.0 / 60.0) != "3 hours 10 minutes":
 		problems.append("A span of hours reads in hours and minutes.")

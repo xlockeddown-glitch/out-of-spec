@@ -80,7 +80,7 @@ func test_she_skips_groups_already_fed_and_stops_when_the_bin_is_empty() -> Stri
 	empty._open_lab_sitter(4)
 	if _fed(empty) != 0 or empty.feed_bin_total() != 0:
 		problems.append("With an empty bin she fed something.")
-	if empty.phone_count != empty_lines + 1 or not str(empty.phone_log[empty.phone_log.size() - 1]).contains("could not feed"):
+	if empty.phone_count != empty_lines + 1 or not str(empty.phone_log[empty.phone_log.size() - 1]).contains("couldn't feed"):
 		problems.append("An empty bin must give exactly one could-not-feed line.")
 	var short: GameStateScript = _state()
 	short.feed_bin = { "reed_mulch": 1 }

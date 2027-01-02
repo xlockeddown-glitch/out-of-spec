@@ -256,7 +256,7 @@ func test_a_rescue_with_a_short_wallet_says_so() -> String:
 	var problem: String = ""
 	if gs.credits != 0:
 		problem = "The wallet pays what there is: %d" % gs.credits
-	elif gs._rescue_notes.size() != 1 or not gs._rescue_notes[0].contains("waived"):
+	elif gs._rescue_notes.size() != 1 or not gs._rescue_notes[0].contains("let you off the rest"):
 		problem = "The line says the rest was waived: %s" % [gs._rescue_notes]
 	gs.free()
 	return problem

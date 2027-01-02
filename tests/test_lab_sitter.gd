@@ -334,19 +334,19 @@ func test_the_day_closes_with_the_dispatch_line_and_she_is_done() -> String:
 	var problems: Array[String] = []
 	if gs.lab_sitter.get("watered", 0) != 1 or gs.lab_sitter.get("spools", 0) != 1:
 		problems.append("The morning of her day did the work: %s" % [gs.lab_sitter])
-	if _lines(gs, "kept the lab in good order") != 0:
+	if _lines(gs, "looked after the lab on") != 0:
 		problems.append("The report came before the day ended.")
 	GameClock.elapsed_days = 4.0
 	gs._on_day_started(5)
 	if not gs.lab_sitter.is_empty():
 		problems.append("She was still booked after her day.")
-	if _lines(gs, "kept the lab in good order") != 1 or _lines(gs, "Spools collected: 1") != 1 or _lines(gs, "Plots trimmed to their target: 1") != 1:
+	if _lines(gs, "looked after the lab on") != 1 or _lines(gs, "Spools she collected: 1") != 1 or _lines(gs, "Plots she trimmed to their target: 1") != 1:
 		problems.append("The report must say what was done, once: %s" % [gs.phone_log])
-	if _lines(gs, "Nothing was calibrated") != 1:
+	if _lines(gs, "She didn't calibrate anything") != 1:
 		problems.append("The report must say nothing was calibrated.")
 	GameClock.elapsed_days = 5.0
 	gs._on_day_started(6)
-	if _lines(gs, "kept the lab in good order") != 1:
+	if _lines(gs, "looked after the lab on") != 1:
 		problems.append("A later day reported again.")
 	_done(gs)
 	return "\n".join(problems)
@@ -369,7 +369,7 @@ func test_the_closing_round_does_the_work_that_came_up_during_her_day() -> Strin
 		problems.append("The closing round did not trim the new plot: %s" % [gs.plantings[CELL]["setpoint"]])
 	if gs.optical_silk_spools != 1:
 		problems.append("The closing round did not collect the spool.")
-	if _lines(gs, "Plots trimmed to their target: 1") != 1 or _lines(gs, "Spools collected: 1") != 1:
+	if _lines(gs, "Plots she trimmed to their target: 1") != 1 or _lines(gs, "Spools she collected: 1") != 1:
 		problems.append("The report must give the day's totals: %s" % [gs.phone_log])
 	_done(gs)
 	return "
