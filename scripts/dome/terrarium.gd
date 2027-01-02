@@ -14,6 +14,9 @@ extends Node3D
 signal sulk_changed(sulking: bool)
 
 const LAMP_WARM := Color(1.0, 0.72, 0.42)
+const LAMP_COOL := Color(0.72, 0.87, 1.0)
+## Where its light comes from, in the home's voxels: in front of what stands in it.
+const LAMP_AT := Vector3(0.0, 8.5, 2.5)
 const LAMP_HARSH := Color(1.0, 0.45, 0.08)
 const BODY_ACTIVE := Color(0.32, 0.22, 0.15)
 const BODY_PRE_MOLT := Color(0.16, 0.12, 0.1)
@@ -65,6 +68,7 @@ var _corner: Vector3
 var _habits: SpiderHabits
 var _habit_turn: float = 0.0
 var _retreat: Node3D
+var _lamp_color: Color = LAMP_WARM
 var _molt_scale: Vector3 = Vector3.ONE
 var _molt: Molts.Stage = Molts.Stage.BRIGHT
 var _molt_wait: float = 0.0
@@ -98,6 +102,7 @@ const HAMMOCK_OUT: float = 0.42
 
 
 func _ready() -> void:
+	_furnish()
 	_led_mat.emission_enabled = true
 	_dim_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_dim_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MUL
@@ -125,6 +130,21 @@ func _ready() -> void:
 	GameClock.day_started.connect(_on_day_started)
 
 
+## Her own home, before anything is measured against it.
+func _furnish() -> void:
+	var tank := get_node_or_null("TankModel") as ModelSlot
+	if tank == null:
+		return
+	TankRoom.furnish(tank, _who())
+	if status_led:
+		status_led.position = TankRoom.light_at(tank)
+	if heat_lamp:
+		heat_lamp.position = TankRoom.spot(tank, LAMP_AT)
+		heat_lamp.light_specular = 0.0  # no bright spot on her glass
+	if TankRoom.climate_of(_who()) == "frost":
+		_lamp_color = LAMP_COOL
+
+
 func _is_empty() -> bool:
 	return species_id != "" and not GameState.is_caught(species_id)
 
@@ -143,7 +163,7 @@ func _process(delta: float) -> void:
 	_led_mat.albedo_color = color
 	_led_mat.emission = color if lit else Color.BLACK
 	if heat_lamp:
-		heat_lamp.light_color = LAMP_HARSH if alarm else LAMP_WARM
+		heat_lamp.light_color = LAMP_HARSH if alarm else _lamp_color
 	_molt_wait -= delta
 	if _molt_wait <= 0.0:
 		_molt_wait = MOLT_CHECK_S
@@ -275,7 +295,7 @@ func _settle_in() -> void:
 	var tank := get_node_or_null("TankModel") as ModelSlot
 	if tank == null or _model == null:
 		return
-	var species: String = String(GameState.dome_species_id) if species_id == "" else species_id
+	var species: String = _who()
 	_model.position = Vector3.ZERO
 	TankRoom.settle(_model, tank, species)
 	_home = TankRoom.home(tank, species)
@@ -285,7 +305,6 @@ func _settle_in() -> void:
 		_model.rotation.y = 0.0
 		_content_turn = 0.0
 		_climb = 90.0
-		add_child(TankRoom.cork(tank))
 	if exuvia:
 		for skin: Node in exuvia.get_children():
 			if skin is ModelSlot:
@@ -299,22 +318,22 @@ func _settle_in() -> void:
 	var askew: float = wrapf(rad_to_deg(_model.rotation.y) + _content_turn - 180.0, -180.0, 180.0)
 	var feet: Rect2 = SpiderHabits.feet_of(_model, _content_turn - askew)
 	_habits = SpiderHabits.new(tank, species, span, feet, askew)
-	_retreat = SpiderHabits.retreat(tank, species, span, feet, _back_m)
+	_retreat = SpiderHabits.retreat(tank, species, span, feet)
 	if _retreat != null:
 		add_child(_retreat)
 	if TankRoom.habit_of(species) == TankRoom.Habit.BURROW:
-		_keep_off_the_walls(tank, span, feet)
+		_keep_off_the_hole(tank, span)
 
 
-## A burrower molts in her door and stays there while she is soft. She sulks beside the burrow, and her
-## old skin lies there too: nothing of hers goes through its walls.
-func _keep_off_the_walls(tank: ModelSlot, span: float, feet: Rect2) -> void:
+## A burrower molts on a mat she spins over her door, and stays there while she is soft. She sulks beside
+## it, and her old skin lies there too.
+func _keep_off_the_hole(tank: ModelSlot, span: float) -> void:
 	_home = _habits.at
-	_lies_at = _home
+	_lies_at = TankRoom.spot(tank, TankRoom.BURROW_MOUTH)
 	# A model that stands askew is askew the other way on her back.
 	_lies_turn = rad_to_deg(_model.rotation.y) * 2.0
 	_mat.position = _lies_at + Vector3(0.0, TankSilk.MAT_M / 2.0, 0.0)
-	var beside: Vector3 = SpiderHabits.right_of_burrow(tank, span, feet)
+	var beside: Vector3 = SpiderHabits.right_of_burrow(tank)
 	_corner = Vector3(beside.x, _corner.y, lerpf(_corner.z, beside.z, 0.12))  # and off the back glass
 	if exuvia:
 		exuvia.position = beside + Vector3(0.0, 0.0, span * SKIN_BEFORE)
@@ -448,9 +467,7 @@ func _apply_molt_visuals() -> void:
 	if _mat != null:
 		_mat.visible = _molt == Molts.Stage.MOLTING or _skin_shows()
 		if _climb != 0.0 and _retreat != null:
-			_retreat.visible = not _mat.visible  # her sheet hangs where the tube is
-		elif _retreat != null:
-			(_retreat.get_node(^"Roof") as Node3D).visible = _molt != Molts.Stage.MOLTING  # her legs are up in it
+			_retreat.visible = not _mat.visible  # the silk is in her sheet then
 		TankSilk.thicken(_web, _silk[1])
 	if spool_pickup:
 		var ready: bool = GameState.is_spool_ready() if species_id == "" else GameState.is_enclosure_spool_ready(species_id)
@@ -458,7 +475,7 @@ func _apply_molt_visuals() -> void:
 		spool_pickup.enabled = ready
 
 
-## The bed shares the tank's origin, including the turned crib. Rebuild only
+## The bed shares the tank's origin. Deep soil has a bed of its own, with a hole for her door. Rebuild only
 ## when the bed changes, so a missing replacement can't leave the old model.
 func _show_bed() -> void:
 	var tank := get_node_or_null("TankModel") as ModelSlot
@@ -466,8 +483,7 @@ func _show_bed() -> void:
 		return
 	var key: String = "main" if species_id == "" else species_id
 	var id: String = GameState.tank_substrates.get(key, "") if not _is_empty() else ""
-	var crib: bool = tank.model_path.ends_with("/sentinel_crib.glb")
-	var path: String = "res://assets/voxels/substrate_%s%s.glb" % [id, "_crib" if crib else ""] if id != "" else ""
+	var path: String = "res://assets/voxels/substrate_%s%s.glb" % [id, "_burrow" if TankRoom.is_deep(tank) else ""] if id != "" else ""
 	if _bed != null:
 		if _bed.model_path == path:
 			return
@@ -483,7 +499,7 @@ func _show_bed() -> void:
 		var fallback := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = Vector3(12, 0.25, 8) * tank.model_scale
-		fallback.position.y = 3.0 * tank.model_scale
+		fallback.position.y = TankRoom.floor_y(tank) / tank.scale.y
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color("57793f") if id == "frontier_moss" else Color("b95c39")
 		box.material = material

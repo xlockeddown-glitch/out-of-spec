@@ -230,7 +230,7 @@ func _phone(hud: FieldPhoneHUD) -> String:
 	hud.set_drift(3.9, DriftingSensor.Band.OUT_OF_TOLERANCE)
 	hud._refresh_strip()
 	if not hud._drift_card.visible or not hud.strip.band.visible or not _watch_says(hud, "ZERO STEERING"):
-		return "Steering that has drifted must show, whatever the day."
+		return "Steering that has drifted must show, whatever the day: card %s, row %s, watch %s." % [hud._drift_card.visible, hud.strip.band.visible, hud.strip._hints]
 	hud.set_drift(0.0, DriftingSensor.Band.IN_BAND)
 	for way: Callable in [_day.bind(3), _ask.bind(LESSON, "", ["zero"]), func() -> void: GameState.cal_log.append({})]:
 		_day(1)

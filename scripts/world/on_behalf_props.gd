@@ -21,7 +21,7 @@ const FLAG_HZ: float = 0.9
 const FLAG_SWING: float = 0.5
 
 var dot := WonkyColony.Look.new("dot", Vector3(1.4, 1.9, 1.2))
-var body := WalkerModel.new()
+var body := StrangerFigure.new()
 var flag := Node3D.new()
 var cards: Dictionary[String, Node3D] = {}
 var _colony: WonkyColony
@@ -41,7 +41,7 @@ func join(colony: WonkyColony) -> void:
 	add_child(dot)
 	dot.add_child(body)
 	body.set_suit(SUIT)
-	RoundKit.node(body._figure, "PocketTin", "dot_tin", CampSurveyArt.pocket_tin, Vector3(0, 1.02, -0.42))
+	RoundKit.node(body.figure, "PocketTin", "dot_tin", CampSurveyArt.pocket_tin, Vector3(0, 1.02, -0.42))
 	for id: String in CARDS:
 		cards[id] = _card(id)
 	for part: String in WonkyColony.LEAF:  # The whole leaf: nothing of it stays in the opening.

@@ -215,7 +215,7 @@ func test_masa_takes_the_soil_probe_calibration_lin_asked_for() -> String:
 			return "The test needs Lin's quest at its last step: %s" % [farm.quest_state["thirsty_probe"]]
 		var pinned: Dictionary = QuestLog.sections(QuestLog.of(farm, HOST)[QuestLog.OPEN], "thirsty_probe").pinned
 		var words: String = QuestLog.step_text(pinned)
-		for part: String in ["Grow", "Dust Turnip", "4 days", "in-spec", "Bram's bay"]:
+		for part: String in ["Plant", "Dust Turnip", "4 days", "in-spec", "Bram's bay"]:
 			if part not in words:
 				return "With only a reed growing, the pin left out %s: %s" % [part, words]
 		_morning(farm)

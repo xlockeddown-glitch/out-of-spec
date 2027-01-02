@@ -36,6 +36,7 @@ const PROMPT_AGAIN_MS: int = 3000
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
+const VERB_READ_PROBE: String = "Read the soil probe"
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
 const SENTINEL_OPENING: String = "Our tunnel logger counted eight quiet feet"
@@ -687,6 +688,7 @@ func _ready() -> void:
 		if prop.prop_id == SOIL_PROBE_PROP:
 			# Ryan (2026-11-22): "both". The probe also reads out the plot.
 			prop.inspected.connect(_read_probe.unbind(1))
+			prop.verb = VERB_READ_PROBE
 		elif prop.prop_id == CISTERN_PROP:
 			prop.inspected.connect(func(_text: String) -> void:
 				_show_inspect(GameState.cistern_card()))
@@ -843,7 +845,9 @@ func _ready() -> void:
 	RedTag.hang($WorldView/WorldViewport/World/SatelliteRelay, GameState.DISH_ID, SatelliteRelay.TAG_AT, 4.0, 45.0).rotation_degrees.x = SatelliteRelay.TAG_LEAN_DEG
 	_hud.get_parent().add_child(ToolRollUI.new())
 	_hud.get_parent().add_child(NotebookUI.new())
-	_hud.get_parent().add_child(PickerUI.new())
+	var picker := PickerUI.new()
+	picker.line.connect(_hud.push_log)
+	_hud.get_parent().add_child(picker)
 	_hud.get_parent().add_child(ChapterWatch.new())
 	_hud.get_parent().add_child(ControlsGuideUI.new())
 	_hud.get_parent().add_child(QuestsUI.new())
@@ -2782,56 +2786,56 @@ func _show_pickups(signs: PickupGlint) -> void:
 	_forage.mark_finds(signs, foot, _pickup_target)
 	for slot: int in _mugs.left:
 		var point := _mugs.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("mug") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("mug") == slot)
 	for slot: int in _frost.left:
 		var point := _frost.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("frost") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("frost") == slot)
 	for slot: int in _dew.left:
 		var point := _dew.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("dew") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("dew") == slot)
 	for slot: int in _pollen.left:
 		var point := _pollen.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("pollen") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("pollen") == slot)
 	for slot: int in _wash.left:
 		var point := _wash.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("wash") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("wash") == slot)
 	for slot: int in _boats.left:
 		var point := _boats.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("puff") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("puff") == slot)
 	for slot: int in _eggs.left:
 		var point := _eggs.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("egg") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("egg") == slot)
 	for slot: int in _cores.left:
 		var point := _cores.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("core") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("core") == slot)
 	for slot: int in _asterisk.left:
 		var point := _asterisk.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("asterisk") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("asterisk") == slot)
 	for slot: int in _display.left:
 		var point := _display.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("display") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("display") == slot)
 	for slot: int in _grit.left:
 		var point := _grit.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("grit") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("grit") == slot)
 	for slot: int in _radios.left:
 		var point := _radios.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("radio") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("radio") == slot)
 	for slot: int in _rabbits.left:
 		var point := _rabbits.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("rabbit") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("rabbit") == slot)
 	for slot: int in _tortoises.left:
 		var point := _tortoises.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("tortoise") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("tortoise") == slot)
 	for slot: int in _knocks.left:
 		var point := _knocks.left[slot]
-		signs.mark(ForageView._ground(point), foot, _pickup_target.get("knock") == slot, false, ForageView.lean(point))
+		signs.mark_ground(point, foot, _pickup_target.get("knock") == slot)
 	for slot: int in _sand.left:
 		var at: Vector2 = _sand.left[slot]
-		signs.mark(ForageView._ground(at), foot, _pickup_target.get("shape") == slot, false, ForageView.lean(at))
+		signs.mark_ground(at, foot, _pickup_target.get("shape") == slot)
 	# A buried nail is a secret until the finder has all five lamps.
 	var nail: int = _nails.target().get("nails", -1)
 	if nail >= 0 and GameState.survey_total < SurveyNails.LIMIT and not _nails.pending.get(nail, [0, false])[1]:
-		signs.mark(ForageView._ground(_nails.sites[nail]), foot, _pickup_target.get("nails") == nail, false, ForageView.lean(_nails.sites[nail]))
+		signs.mark_ground(_nails.sites[nail], foot, _pickup_target.get("nails") == nail)
 	if _bottles != null:
 		_bottles.mark_bottles(signs, foot)
 	if _skipping != null:
@@ -3986,7 +3990,7 @@ func _show_tools(target: Dictionary) -> void:
 				line = "Read soil probe"
 			FarmTools.Tool.SEEDS:
 				var seed: String = tools.crop
-				line = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))]
+				line = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))] + _seed_key()
 			FarmTools.Tool.CHECK:
 				line = "Check dish" if instrument == DISH_ID else "Check steering"
 			FarmTools.Tool.STACK:
@@ -4008,6 +4012,11 @@ func _show_tools(target: Dictionary) -> void:
 	_toolbar.present(_world_view.clear_rect(), line, off)
 
 
+## The key for another crop, after the crop it would plant: a quest can ask for one that isn't up.
+static func _seed_key() -> String:
+	return "   " + VerbPrompt.text_for("Change seed", &"cycle_seed")
+
+
 ## What the till key does to the cell under the rover, or the digger's keys away from the field.
 ## "" when neither has a job here, and while the bottom line teaches the first tilling and planting.
 func _seat_line(cell: Vector3i) -> String:
@@ -4020,7 +4029,7 @@ func _seat_line(cell: Vector3i) -> String:
 		var seed: String = GameState.current_seed()
 		verb = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))] if GameState.tilled_cells.has(cell) else "Till the soil"
 	if verb != "":
-		return VerbPrompt.text_for(verb, &"rover_till")
+		return VerbPrompt.text_for(verb, &"rover_till") + (_seed_key() if verb.begins_with("Plant ") else "")
 	return "%s Dig   %s Fill" % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_fill")] if _rover.has_digger() else ""
 
 
@@ -6135,7 +6144,7 @@ func _read_notice_board() -> void:
 	var lines: Array[String] = NoticeBoard.farm_lines(QuestEngine.quests(), GameState.quest_state, own if own is Dictionary else {}, true)
 	if FarmCommands.guest and GameState.quest_state.is_empty():
 		lines.assign(answer.split("\n"))
-	if QuestSeen.has_unseen(QuestLog.of(GameState, GameState.local_player_id).open):
+	if QuestSeen.has_unseen(QuestLog.open_of(GameState, GameState.local_player_id)):
 		lines.append("Open Quests [%s] to see what is new." % Controls.prompt(&"open_quests"))
 	for line: String in lines:
 		_hud.push_log(line)
