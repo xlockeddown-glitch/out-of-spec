@@ -80,6 +80,8 @@ func test_practice_mode_changes_text_only_for_set_the_zero() -> String:
 	game.practice = true
 	game.play(0.25, MinigameSettings.Mode.STANDARD, 777, "Steering")
 	var practice_title: String = (game.get_node("Panel/Content/TitleRow/Title") as Label).text
+	if game._subject_label.text != "":
+		problem = "The instrument's name is squeezed in beside the long practice title."
 	var practice_hint: String = (game.get_node("%HintLabel") as Label).text
 	game.advance(0.6)
 	game.press()

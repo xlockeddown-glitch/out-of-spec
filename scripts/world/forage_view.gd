@@ -145,7 +145,7 @@ func mark_finds(signs: PickupGlint, foot: Vector2, chosen: Dictionary) -> void:
 	for find: Dictionary in left:
 		var kind: String = find.kind
 		if TradeRules.room_problem(GameState, Forage.good(kind), Forage.KINDS[kind].count) == "":
-			signs.mark(_ground(find.at), foot, chosen.get("forage") == find, kind == "print", lean(find.at))
+			signs.mark_ground(find.at, foot, chosen.get("forage") == find, kind == "print")
 
 
 func target() -> Dictionary:

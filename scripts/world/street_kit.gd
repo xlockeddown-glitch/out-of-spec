@@ -1,7 +1,8 @@
 class_name StreetKit
 extends Node3D
 ## The same few street things along every road: cable poles and their cables, painted signs,
-## vending machines and benches. All of it is only for looks: nothing here has a body, a prompt
+## vending machines and benches, and around Station Square a small shrine, signposts, planters, crates,
+## bikes and homemade tanks. All of it is only for looks: nothing here has a body, a prompt
 ## or a save. data/street_kit.json says what stands where; the seed and the players' own work
 ## only take pieces away. Everything in one part of the map is merged into a single mesh.
 
@@ -10,10 +11,19 @@ const ROOT := "res://assets/voxels_cute/cute_street_%s.glb"
 const WORDS_FONT: Font = preload("res://assets/fonts/patrickhand/PatrickHand-Regular.ttf")
 const POLE := &"pole"
 const SIGN := &"sign"
-const KINDS: Array[StringName] = [POLE, &"vendor", SIGN, &"bench"]
+const SIGNPOST := &"signpost"
+const KINDS: Array[StringName] = [POLE, &"vendor", SIGN, &"bench", &"shrine", &"lamp", &"planter", &"pots", &"crates", &"bike", &"cart", &"tank",
+		&"coldframe", SIGNPOST]
+## Small models that only ever hang on something else.
+const ARROW := &"arrow"
+const BLADE := &"blade"
+const LANTERN := &"lantern"
 ## Half a footprint, along the front and away from it.
 const HALF_M: Dictionary[StringName, Vector2] = {
-	&"pole": Vector2(0.3, 0.3), &"vendor": Vector2(0.55, 0.5), &"sign": Vector2(1.06, 0.3), &"bench": Vector2(0.84, 0.42)}
+	&"pole": Vector2(0.3, 0.3), &"vendor": Vector2(0.55, 0.5), &"sign": Vector2(1.06, 0.3), &"bench": Vector2(0.84, 0.42),
+	&"shrine": Vector2(1.22, 0.74), &"lamp": Vector2(0.3, 0.25), &"planter": Vector2(0.63, 0.36), &"pots": Vector2(0.58, 0.4),
+	&"crates": Vector2(0.88, 0.49), &"bike": Vector2(0.93, 0.32), &"cart": Vector2(1.0, 0.5), &"tank": Vector2(0.78, 0.8),
+	&"coldframe": Vector2(1.05, 0.64), &"signpost": Vector2(0.46, 0.32)}
 ## Where the three cables sit on a pole: across the road line, up, and along it.
 const CAPS: Array[Vector3] = [Vector3(-0.6, 3.43, 0.1), Vector3(0, 3.73, 0), Vector3(0.6, 3.43, 0.1)]
 const CABLE := Color("#4a3d47")
@@ -21,6 +31,8 @@ const PENNANTS: Array[Color] = [Color("#FFC857"), Color("#CD8065"), Color("#FFE4
 const PAINT := Color("#55323F")
 ## Signs are drawn this much bigger than their model, so their words can be read from the game camera.
 const SIGN_SCALE: float = 1.25
+## A board turns towards its place at most this far, so its words still face the camera.
+const BOARD_TURN: float = deg_to_rad(25.0)
 ## The flat face of a sign, where its words go.
 const FACE_M := Vector3(0, 1.28, 0.094)
 const CABLE_SIDES: int = 5
@@ -39,6 +51,11 @@ var shown_spans: Array[bool] = []
 var _zones: Dictionary[Vector2i, MeshInstance3D] = {}
 var _by_cell: Dictionary[Vector2i, Array] = {}
 var _poll_s: float = 0.0
+## Where the rovers are, as circles Vector3(x, z, radius). The farm sets this.
+var rover_spots := Callable()
+var _rovers: Array[Vector3] = []
+## The rovers that stood still since the last look. Nothing of the kit shows where one is parked.
+var _parked: Array[Vector3] = []
 
 
 ## Triangles gathered into one surface. Colors are sRGB; alpha says how much of it glows.
@@ -95,18 +112,18 @@ static func number(key: String, fallback: float) -> float:
 	return float((table().get("numbers", {}) as Dictionary).get(key, fallback))
 
 
-## The poles of every cable line, in order: {id, pennants, poles}.
+## The poles of every cable line, in order: {id, pennants, lanterns, poles}.
 static func lines() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for line: Dictionary in table().get("lines", []):
 		var poles: Array[Vector2] = []
 		for at: Array in line["poles"]:
 			poles.append(Vector2(at[0], at[1]))
-		out.append({"id": str(line["id"]), "pennants": bool(line["pennants"]), "poles": poles})
+		out.append({"id": str(line["id"]), "pennants": bool(line["pennants"]), "lanterns": bool(line.get("lanterns", false)), "poles": poles})
 	return out
 
 
-## Every row in the table: {kind, at, turn, picture, words}. A pole turns to face along its line,
+## Every row in the table: {kind, at, turn, picture, words, boards, down}. A pole turns to face along its line,
 ## towards the camera, and lines that meet at a pole share it.
 static func rows() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -123,7 +140,8 @@ static func rows() -> Array[Dictionary]:
 			out.append({"kind": POLE, "at": poles[k], "turn": atan2(along.x, along.y)})
 	for piece: Dictionary in table().get("pieces", []):
 		out.append({"kind": StringName(piece["kind"]), "at": Vector2(piece["at"][0], piece["at"][1]),
-				"turn": deg_to_rad(float(piece["turn"])), "picture": str(piece.get("picture", "")), "words": str(piece.get("words", ""))})
+				"turn": deg_to_rad(float(piece["turn"])), "picture": str(piece.get("picture", "")), "words": str(piece.get("words", "")),
+				"boards": piece.get("boards", []), "down": str(piece.get("down", ""))})
 	return out
 
 
@@ -182,7 +200,7 @@ static func model(kind: StringName, picture: String = "") -> Bag:
 			var paint := part.mesh.surface_get_material(surface) as BaseMaterial3D
 			var color: Color = paint.albedo_color
 			# At night the painted board shines a little too, so its words stay readable.
-			color.a = 1.0 if part.name.begins_with("emit_") else 0.2 if kind == SIGN and color.get_luminance() > 0.5 else 0.0
+			color.a = 1.0 if part.name.begins_with("emit_") else 0.2 if kind in [SIGN, ARROW, BLADE] and color.get_luminance() > 0.5 else 0.0
 			bag.add(arrays[Mesh.ARRAY_VERTEX], arrays[Mesh.ARRAY_NORMAL], arrays[Mesh.ARRAY_INDEX], color)
 	source.free()
 	_models[key] = bag
@@ -220,6 +238,48 @@ static func sign_board(picture: String, text: String) -> Bag:
 		var left: float = -0.2 if picture != "" else -0.7
 		bag.put(words(text, number("words_m", 0.5), 0.7 - left), big * Transform3D(Basis.IDENTITY, FACE_M + Vector3((0.7 + left) * 0.5, 0, 0)))
 	return bag
+
+
+## How a board hangs on its post: which side it points to, 1 for its right, and how far it turns
+## towards `to`. Both are measured from the front of the post.
+static func board_way(at: Vector2, turn: float, to: Vector2) -> Dictionary:
+	var local: Vector2 = (to - at).rotated(turn)
+	var side: float = 1.0 if local.x >= 0.0 else -1.0
+	return {"side": side, "turn": clampf(-side * atan2(local.y, absf(local.x)), -BOARD_TURN, BOARD_TURN)}
+
+
+## A post with its boards, from the top down.
+static func signpost(row: Dictionary) -> Bag:
+	var bag := Bag.new()
+	bag.put(model(SIGNPOST), Transform3D.IDENTITY)
+	var big := Basis.from_scale(Vector3.ONE * SIGN_SCALE)
+	var high: float = number("board_top_m", 2.5)
+	for board: Dictionary in row["boards"]:
+		var way: Dictionary = board_way(row["at"], row["turn"], Vector2(board["to"][0], board["to"][1]))
+		var side: float = way["side"]
+		var pose := Transform3D(Basis(Vector3.UP, way["turn"]), Vector3.UP * high) * Transform3D(Basis.IDENTITY, Vector3(side * 0.3, 0, 0.13))
+		bag.put(model(ARROW), pose * Transform3D(big * Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3.ZERO))
+		bag.put(words(board["words"], number("board_words_m", 0.4), 1.5), pose * Transform3D(Basis.IDENTITY, Vector3(-side * 0.04, 0, 0.05)))
+		high -= number("board_step_m", 0.64)
+	var down: String = row["down"]
+	if down != "":
+		var size: float = number("down_scale", 1.6)
+		var pose := Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(size * 0.45, 2.1, 0.0))
+		bag.put(model(BLADE), pose)
+		var step: float = 1.4 / down.length()
+		for k: int in down.length():
+			bag.put(words(down[k], minf(step * 1.15, 0.45), 0.36), pose * Transform3D(Basis.IDENTITY, Vector3(0, 0.7 - step * (k + 0.5), 0.054)))
+	return bag
+
+
+## Everything one row shows.
+static func look(row: Dictionary) -> Bag:
+	match row["kind"]:
+		SIGN:
+			return sign_board(row["picture"], row["words"])
+		SIGNPOST:
+			return signpost(row)
+	return model(row["kind"])
 
 
 ## A cable drooping from one point to another, lowest in the middle.
@@ -268,15 +328,32 @@ static func pennants(from: Vector3, to: Vector3, sag_m: float) -> Bag:
 	return bag
 
 
-## One material for the whole kit, so a merged part of the map is one draw.
+## Paper lanterns hanging from a cable.
+static func lanterns(from: Vector3, to: Vector3, sag_m: float) -> Bag:
+	var bag := Bag.new()
+	var count: int = int((to - from).length() / number("lantern_gap_m", 2.1))
+	for k: int in count:
+		bag.put(model(LANTERN), Transform3D(Basis(Vector3.UP, k).scaled(Vector3.ONE * number("lantern_scale", 1.25)), cable_point(from, to, sag_m, (k + 0.5) / count)))
+	return bag
+
+
+## One material for the whole kit, so a merged part of the map is one draw. What hangs or
+## stands between the camera and the player dithers away, like every other tall thing.
 static func material() -> ShaderMaterial:
 	if _material == null:
+		OccluderFade.ensure_globals()
 		var shader := Shader.new()
 		shader.code = """shader_type spatial;
 render_mode specular_disabled;
+#include "res://assets/shaders/occluder_fade.gdshaderinc"
 uniform float glow = 0.0;
 vec3 linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 void fragment() {
+	// Only the camera's own pass, so a cut piece still throws its whole shadow.
+	if (dot(normalize(INV_VIEW_MATRIX[2].xyz), oos_fade_axis) > 0.999
+			&& oos_fade_cut((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, FRAGCOORD.xy)) {
+		discard;
+	}
 	ALBEDO = linear(COLOR.rgb);
 	ROUGHNESS = 0.9;
 	EMISSION = ALBEDO * vec3(1.0, 0.66, 0.32) * COLOR.a * glow;
@@ -303,6 +380,18 @@ func _process(delta: float) -> void:
 		return
 	_poll_s = RoadLamps.POLL_S
 	light(RoadLamps.glow_now())
+	if rover_spots.is_valid():
+		look_for_rovers(rover_spots.call())
+
+
+## Notes which rovers have not moved since the last look.
+func look_for_rovers(spots: Array[Vector3]) -> void:
+	var still: Array[Vector3] = spots.filter(func(spot: Vector3) -> bool:
+		return _rovers.any(func(old: Vector3) -> bool: return old.distance_to(spot) < 0.05))
+	_rovers = spots
+	if still != _parked:
+		_parked = still
+		_refresh()
 
 
 static func light(on: bool) -> void:
@@ -328,13 +417,14 @@ func build(world_seed: int) -> void:
 		var poles: Array[Vector2] = line["poles"]
 		for k: int in poles.size() - 1:
 			if poles_at.has(poles[k]) and poles_at.has(poles[k + 1]):
-				spans.append({"from": poles_at[poles[k]], "to": poles_at[poles[k + 1]], "pennants": line["pennants"]})
+				spans.append({"from": poles_at[poles[k]], "to": poles_at[poles[k + 1]], "pennants": line["pennants"],
+						"lanterns": line["lanterns"]})
 	shown.clear()
 	shown_spans.clear()
 	_refresh()
 
 
-## Hides what a player has dug, built or planted under, and hangs no cable over a building.
+## Hides what a player has dug, built, planted or parked on, and hangs no cable over a building.
 func _refresh() -> void:
 	var now: Array[bool] = []
 	now.resize(placed.size())
@@ -354,14 +444,29 @@ func _refresh() -> void:
 			if work.has(cell):
 				for k: int in _by_cell[cell]:
 					now[k] = false
+	for spot: Vector3 in _parked:
+		var reach := Rect2(Vector2(spot.x, spot.y) - Vector2.ONE * spot.z, Vector2.ONE * spot.z * 2.0)
+		for cell: Vector2i in cells(reach):
+			for k: int in _by_cell.get(cell, []):
+				now[k] = now[k] and not footprint(placed[k]).intersects(reach)
 	var hung: Array[bool] = []
 	for span: Dictionary in spans:
 		hung.append(now[span["from"]] and now[span["to"]] and not _passes(span, built))
 	if now == shown and hung == shown_spans:
 		return
+	var stale: Dictionary[Vector2i, bool] = {}
+	for k: int in placed.size():
+		if shown.is_empty() or shown[k] != now[k]:
+			stale[_zone(k)] = true
+	for k: int in spans.size():
+		if shown_spans.is_empty() or shown_spans[k] != hung[k]:
+			stale[_zone(spans[k]["from"])] = true
+	if shown.is_empty():
+		for zone: Vector2i in _zones:
+			stale[zone] = true
 	shown = now
 	shown_spans = hung
-	_draw()
+	_draw(stale)
 
 
 func _passes(span: Dictionary, built: Dictionary[Vector2i, bool]) -> bool:
@@ -390,27 +495,34 @@ func cables(span: Dictionary) -> Array[Dictionary]:
 	return out
 
 
-func _draw() -> void:
-	var zone_m: float = number("zone_m", 48.0)
+## The part of the map row `k` is drawn with.
+func _zone(k: int) -> Vector2i:
+	return Vector2i((Vector2(placed[k]["at"]) / number("zone_m", 48.0)).floor())
+
+
+## Merges the stale parts of the map again.
+func _draw(stale: Dictionary[Vector2i, bool]) -> void:
 	var bags: Dictionary[Vector2i, Bag] = {}
 	for k: int in placed.size():
-		if shown[k]:
-			var row: Dictionary = placed[k]
-			var bag: Bag = bags.get_or_add(Vector2i((Vector2(row["at"]) / zone_m).floor()), Bag.new())
-			bag.put(sign_board(row["picture"], row["words"]) if row["kind"] == SIGN else model(row["kind"]), row["pose"])
+		if shown[k] and stale.has(_zone(k)):
+			bags.get_or_add(_zone(k), Bag.new()).put(look(placed[k]), placed[k]["pose"])
 	for k: int in spans.size():
-		if shown_spans[k]:
-			var bag: Bag = bags[Vector2i((Vector2(placed[spans[k]["from"]]["at"]) / zone_m).floor())]
+		var zone: Vector2i = _zone(spans[k]["from"])
+		if shown_spans[k] and stale.has(zone):
+			var bag: Bag = bags[zone]
 			var lines: Array[Dictionary] = cables(spans[k])
 			for line: Dictionary in lines:
 				bag.put(cable(line["from"], line["to"], line["sag"], number("cable_radius_m", 0.022)), Transform3D.IDENTITY)
 			if spans[k]["pennants"]:
 				bag.put(pennants(lines[0]["from"], lines[0]["to"], lines[0]["sag"]), Transform3D.IDENTITY)
-	for zone: Vector2i in _zones.keys():
+			if spans[k]["lanterns"]:
+				bag.put(lanterns(lines[1]["from"], lines[1]["to"], lines[1]["sag"]), Transform3D.IDENTITY)
+	for zone: Vector2i in stale:
 		if not bags.has(zone):
-			_zones[zone].queue_free()
-			_zones.erase(zone)
-	for zone: Vector2i in bags:
+			if _zones.has(zone):
+				_zones[zone].queue_free()
+				_zones.erase(zone)
+			continue
 		if not _zones.has(zone):
 			_zones[zone] = MeshInstance3D.new()
 			add_child(_zones[zone])

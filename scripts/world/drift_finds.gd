@@ -78,6 +78,8 @@ static func spots(world_seed: int, place: String, day: int, reach: float, apart:
 static func take(farm: Node, id: String, day: int, who: String) -> String:
 	var today: int = GameClock.get_day_index()
 	var place: String = id.get_slice(":", 0)
+	if CaveFinds.has_place(place):
+		return CaveFinds.take(farm, id, day, who)
 	if FarmCommands.guest or day != today:
 		return word("moved", place)
 	if not has_place(place) or not id in _ids(place):
@@ -128,11 +130,12 @@ static func line(kind: String, is_new: bool, place: String = Shuttle.BELT) -> St
 	return "%s %s" % [out, word("new", place)] if is_new else out
 
 
-## Every lump there can be, whatever `per_day` is now, so a save from a day with more of them still loads: what a saved `belt_finds_taken` may hold beside the claims' samples.
+## Every lump there can be, whatever `per_day` is now, so a save from a day with more of them still loads: what a saved `belt_finds_taken` may hold beside the claims' samples. The caves' finds (CaveFinds) are in the same book.
 static func all_ids() -> Array[String]:
 	var out: Array[String] = []
 	for place: String in DataManager.get_value(TABLE, "places"):
 		out.append_array(_ids(place, MOST_A_DAY))
+	out.append_array(CaveFinds.all_ids())
 	return out
 
 

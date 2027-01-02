@@ -197,7 +197,8 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_hand = clampf(-_sway, -REACH, REACH)
 	_hand_speed = 0.0
 	_title_label.text = MinigameScore.practice_title(_base_title, practice)
-	_subject_label.text = subject
+	# The longer practice title needs the whole row.
+	_subject_label.text = "" if practice else subject
 	_left_button.disabled = false
 	_right_button.disabled = false
 	_begin(Stage.READY)

@@ -2,7 +2,7 @@ class_name HeroMotion
 extends WalkerMotion
 ## How the three main characters move on foot: a walk and a run whose planted foot stays
 ## planted and rolls from heel to toe, arms of their own, weight that shifts while they stand,
-## and one small habit each. The vehicles, tools and games start from the poses of WalkerMotion.
+## and small habits of their own. HeroLife adds what happens around them. The vehicles, tools and games start from the poses of WalkerMotion.
 ## Looks only, like WalkerMotion. Every number here is a [PLACEHOLDER].
 
 enum { HIP_X, HIP_Y, PITCH, YAW, ROLL, STRETCH, HEAD_PITCH, HEAD_YAW, HEAD_ROLL, ARMS }
@@ -33,9 +33,14 @@ const CALM: float = 0.72
 const HABIT_S: float = 2.4
 ## Two small jumps with the arms up.
 const CHEER_S: float = 1.1
+const REACH_PER_S: float = 18.0
 const LOOK_S: float = 2.3
 const LOOK_YAW: Array[float] = [0.0, 0.50, 0.12, -0.55, -0.10, 0.0, 0.34, -0.38]
 const LOOK_PITCH: Array[float] = [0.0, 0.08, -0.16, 0.05, 0.16, -0.05]
+## The same for the one that looks about in jerks.
+const PERKY_S: float = 0.9
+const PERKY_YAW: Array[float] = [0.0, 0.62, 0.62, 0.15, -0.70, -0.70, -0.30, 0.0, 0.0, 0.0, 0.45, -0.45, 0.0]
+const PERKY_ROLL: Array[float] = [0.0, 0.0, 0.26, 0.0, 0.0, -0.26, 0.0, 0.0, 0.30, 0.30, 0.0, 0.0]
 const SHUT_EVERY_S: float = 3.6
 ## Which way the pick's shaft points from the lower hand, and how far up it the other hand is.
 const PICK_READY := Vector3(-0.10, 0.62, -0.72)
@@ -68,6 +73,14 @@ var _tap_toe: float = 0.0
 var _jump: float = 0.0
 var _moves_feet: bool = false
 var _cheer_s: float = 0.0
+## Which hands are wanted somewhere, where, and which way their elbows go.
+var _wants: Array[bool] = [false, false]
+var _aim: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _aim_pole: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
+var _pole: Array[Vector3] = [Vector3.DOWN, Vector3.DOWN]
+var _turn_rate: float = 0.0
+## Looks around, trips, tires, shivers and is happy.
+var life := HeroLife.new()
 
 
 func _init() -> void:
@@ -89,11 +102,20 @@ func reset() -> void:
 	_tap_toe = 0.0
 	_jump = 0.0
 	_cheer_s = 0.0
+	_turn_rate = 0.0
+	life.reset()
 
 
 ## Is happy for a moment, if it stands still.
 func cheer() -> void:
 	_cheer_s = CHEER_S
+
+
+## Sends the hand of `side` to `point` in _upper, with its elbow toward `pole`.
+func want(side: int, point: Vector3, pole: Vector3) -> void:
+	_wants[side] = true
+	_aim[side] = point
+	_aim_pole[side] = pole
 
 
 func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
@@ -112,6 +134,7 @@ func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	elif _gait <= 0.0:
 		_phase = 0.0
 	_follow_turns(model, speed, delta)
+	life.follow(model, speed, _turn_rate, delta, drinking or carries or shows_meter() or model.both_hands_held)
 	_aloft = lerpf(_aloft, 1.0 if shows_meter() else 0.0, share)
 	_burden = lerpf(_burden, 1.0 if carries else 0.0, share)
 
@@ -120,25 +143,35 @@ func advance(model: WalkerModel, delta: float, drinking: bool = false) -> void:
 	_jump = 0.0
 	_toes = 0.0
 	_tap_toe = 0.0
-	var wants: Array[bool] = [false, false]
+	_wants = [false, false]
 	if moving:
 		_walk(hero, speed)
+		life.walk(self, hero)
 	else:
 		_idle(hero, drinking)
 		if _cheer_s > 0.0:
 			_cheer(hero)
 		else:
-			_habit(model, hero, wants)
+			var free: bool = not (drinking or hero.holds(0) or hero.holds(1) or model.both_hands_held)
+			if free and life.at_ease():
+				_habit(model, hero)
+			life.stand(self, model, hero, free)
 	_cheer_s = maxf(_cheer_s - delta, 0.0)
 	_hold(drinking)
 	_spring(delta, moving)
 	for side: int in 2:
-		_reaching[side] = move_toward(lerpf(_reaching[side], 1.0 if wants[side] else 0.0, share), 1.0 if wants[side] else 0.0, delta * 0.4)
+		var far: float = 1.0 if _wants[side] else 0.0
+		if _wants[side]:
+			# A hand on its way from one place to the next goes there, and does not jump.
+			var near: float = 1.0 if _reaching[side] < 0.02 else 1.0 - exp(-REACH_PER_S * delta)
+			_reach[side] = _reach[side].lerp(_aim[side], near)
+			_pole[side] = _pole[side].lerp(_aim_pole[side], near)
+		_reaching[side] = move_toward(lerpf(_reaching[side], far, share), far, delta * 0.4)
 	_set_feet(model, hero)
 	model.pose_head(Vector3(_pose[HEAD_PITCH], _pose[HEAD_YAW], _pose[HEAD_ROLL]))
 	for side: int in 2:
 		_set_arm(model, hero, side)
-	model.pose_eyes(_smiles or blinks(_time))
+	model.pose_eyes(_smiles or life.shuts_eyes or blinks(_time))
 	var g: float = _gait
 	model.pose_pack(Vector3(sin(_phase * 2.0 - 0.9) * 0.04 * g, 0.0, -sin(_phase - 0.7) * 0.05 * g))
 	model.pose_wrench(sin(_phase * 2.0 - 1.6) * 0.08 * g)
@@ -173,6 +206,7 @@ func _follow_turns(model: WalkerModel, speed: float, delta: float) -> void:
 	var yaw: float = model.global_rotation.y
 	var turn: float = clampf(angle_difference(_last_yaw, yaw) / delta, -5.0, 5.0)
 	_last_yaw = yaw
+	_turn_rate = turn
 	_turning = lerpf(_turning, turn * speed, 1.0 - exp(-7.0 * delta))
 	_slow_speed = lerpf(_slow_speed, speed, 1.0 - exp(-5.0 * delta))
 
@@ -185,7 +219,7 @@ func _walk(hero: HeroBody, speed: float) -> void:
 	var bounce: float = hero.number("bounce")
 	var lean: float = hero.number("lean")
 	var brake: float = clampf((_slow_speed - speed) * 0.11, -0.22, 0.20)
-	var bank: float = clampf(_turning * 0.018, -0.20, 0.20)
+	var bank: float = clampf(_turning * HeroLife.number("bank"), -HeroLife.number("bank_most"), HeroLife.number("bank_most")) * hero.number("bank")
 	_to[HIP_X] = -0.018 * sin(a) * hero.number("sway") * (1.0 - 0.6 * r)
 	_to[HIP_Y] = lerpf(-0.012, -0.030, r)
 	_to[PITCH] = -lerpf(0.06, 0.36, r) * lean + brake
@@ -237,7 +271,20 @@ func _idle(hero: HeroBody, drinking: bool) -> void:
 		_to[i + BEND] = deg_to_rad(hero.number("arms_bend") + 3.0 * breath)
 		_to[i + TURN] = deg_to_rad(hero.number("arms_in") * (1.0 if side == 0 else -1.0))
 		_to[i + HAND] = deg_to_rad(-0.25 * hero.number("arms_bend"))
+	var perky: bool = hero.tune.idle == "perky"
+	if perky:
+		# Low and ready to go, with its hands together in front of it.
+		_to[HIP_Y] -= 0.022
+		_to[PITCH] -= 0.10
+		_to[HEAD_PITCH] += 0.08
 	if drinking or shows_meter():
+		return
+	if perky:
+		# Quick looks, and a head on one side.
+		var k: int = int(_time / PERKY_S)
+		_to[HEAD_YAW] += PERKY_YAW[k % PERKY_YAW.size()]
+		_to[HEAD_ROLL] += PERKY_ROLL[k % PERKY_ROLL.size()]
+		_to[YAW] += PERKY_YAW[k % PERKY_YAW.size()] * 0.15
 		return
 	var n: int = int(_time / LOOK_S)
 	var look: float = LOOK_YAW[n % LOOK_YAW.size()] * hero.number("look")
@@ -265,10 +312,10 @@ func _cheer(hero: HeroBody) -> void:
 		_to[i + BEND] = deg_to_rad(24.0)
 
 
-## The thing it does now and then while it waits, a different one for each.
-func _habit(model: WalkerModel, hero: HeroBody, wants: Array[bool]) -> void:
+## The things it does now and then while it waits, one after the other, others for each.
+func _habit(model: WalkerModel, hero: HeroBody) -> void:
 	var every: float = hero.number("gesture_every_s")
-	if _still_s < every or GameSettings.reduced_effects() or hero.holds(0) or hero.holds(1) or model.both_hands_held:
+	if _still_s < every or GameSettings.reduced_effects():
 		return
 	var at: float = fmod(_still_s, every)
 	if at > HABIT_S:
@@ -276,11 +323,13 @@ func _habit(model: WalkerModel, hero: HeroBody, wants: Array[bool]) -> void:
 	var e: float = smoothstep(0.0, 0.35, at) * (1.0 - smoothstep(1.9, HABIT_S, at))
 	var left: int = ARMS
 	var right: int = ARMS + ARM_SIZE
-	match str(hero.tune.gesture):
+	var away: float = at if at < 1.95 else -1.0
+	var all: Array = [hero.tune.gesture] + hero.tune.gesture_more
+	match str(all[(int(_still_s / every) - 1) % all.size()]):
 		"look_far":
 			# A hand over the eyes, up on the toes.
-			wants[1] = at < 1.95
-			_reach[1] = model._head.position + Vector3(0.15, 0.27, -0.20)
+			if away >= 0.0:
+				want(1, model._head.position + Vector3(0.15, 0.27, -0.20), Vector3(0.7, -0.75, 0.55))
 			_to[HIP_Y] += 0.012 * e
 			_to[PITCH] += -0.10 * e
 			_to[HEAD_PITCH] = lerpf(_to[HEAD_PITCH], 0.10, e)
@@ -293,9 +342,8 @@ func _habit(model: WalkerModel, hero: HeroBody, wants: Array[bool]) -> void:
 		"tap_foot":
 			# Arms crossed and one toe tapping.
 			for side: int in 2:
-				wants[side] = at < 1.95
-				var out: float = -1.0 if side == 0 else 1.0
-				_reach[side] = Vector3(-out * 0.07, model._arms[side].position.y - 0.15 - 0.03 * side, -0.235 - 0.035 * side)
+				if away >= 0.0:
+					cross_arm(model, side)
 			_to[HIP_X] += -0.03 * e
 			_to[HEAD_ROLL] += 0.12 * e
 			_to[PITCH] += 0.05 * e
@@ -312,6 +360,54 @@ func _habit(model: WalkerModel, hero: HeroBody, wants: Array[bool]) -> void:
 			_to[HEAD_PITCH] = lerpf(_to[HEAD_PITCH], 0.10, e)
 			_to[STRETCH] += 0.03 * sin(h * PI) * e
 			_smiles = e > 0.6
+		"stretch":
+			# Both arms up, a long back, and a yawn.
+			for side: int in 2:
+				var i: int = ARMS + side * ARM_SIZE
+				_to[i + SWING] = lerpf(_to[i + SWING], deg_to_rad(168.0), e)
+				_to[i + OUT] = lerpf(_to[i + OUT], deg_to_rad(20.0 + 5.0 * sin(at * 5.0)), e)
+				_to[i + BEND] = lerpf(_to[i + BEND], deg_to_rad(22.0), e)
+			_to[PITCH] += 0.13 * e
+			_to[ROLL] += 0.09 * sin(at * 2.6) * e
+			_to[STRETCH] += 0.035 * e
+			_to[HEAD_PITCH] = lerpf(_to[HEAD_PITCH], 0.26, e)
+			_to[HEAD_YAW] *= 1.0 - e
+			_toes = 0.7 * e
+			_smiles = e > 0.5
+		"fix_cap":
+			# A hand to the cap, and a small nod when it sits right.
+			if away >= 0.0:
+				want(1, model._head.position + Vector3(0.155, 0.285 + 0.018 * sin(at * 9.0), -0.07), Vector3(1.0, -0.5, 0.1))
+			_to[HEAD_ROLL] += 0.13 * e
+			_to[HEAD_YAW] *= 1.0 - e
+			_to[HEAD_PITCH] = lerpf(_to[HEAD_PITCH], -0.06 - 0.20 * smoothstep(1.5, 1.7, at) * (1.0 - smoothstep(1.85, 2.1, at)), e)
+			_to[left + OUT] = lerpf(_to[left + OUT], deg_to_rad(30.0), e)
+			_to[left + BEND] = lerpf(_to[left + BEND], deg_to_rad(70.0), e)
+		"sniff":
+			# Nose to the ground, left and right.
+			_to[PITCH] -= 0.62 * e
+			_to[HIP_Y] -= 0.045 * e
+			_to[YAW] += 0.30 * sin(at * 3.4) * e
+			_to[HEAD_PITCH] = lerpf(_to[HEAD_PITCH], -0.22 + 0.07 * sin(at * 21.0), e)
+			_to[HEAD_YAW] = lerpf(_to[HEAD_YAW], 0.35 * sin(at * 3.4), e)
+			for i: int in [left, right]:
+				_to[i + SWING] = lerpf(_to[i + SWING], deg_to_rad(-30.0), e)
+				_to[i + BEND] = lerpf(_to[i + BEND], deg_to_rad(30.0), e)
+		"scratch":
+			# Fast, behind the ear, and it feels good.
+			if away >= 0.0:
+				want(1, model._head.position + Vector3(0.20, 0.13 + 0.05 * sin(at * 34.0), 0.03), Vector3(1.0, -0.6, 0.2))
+			_to[HEAD_ROLL] = lerpf(_to[HEAD_ROLL], -0.34, e)
+			_to[HEAD_YAW] = lerpf(_to[HEAD_YAW], 0.18, e)
+			_to[ROLL] -= 0.07 * e
+			_to[HIP_Y] += 0.005 * sin(at * 34.0) * e
+			_smiles = e > 0.6
+
+
+## One forearm over the other, tight to the chest, each hand at the other elbow.
+func cross_arm(model: WalkerModel, side: int) -> void:
+	var out: float = -1.0 if side == 0 else 1.0
+	want(side, Vector3(-out * 0.125, model._arms[side].position.y - 0.165 + 0.02 * side, -0.150 - 0.055 * side), Vector3(out * 0.9, -0.9, 0.1))
 
 
 ## A meter held up high, or a can that hangs heavy.
@@ -445,6 +541,9 @@ func _standing_foot(hero: HeroBody, side: int) -> Transform3D:
 	elif side == 1 and _tap_toe > 0.0:
 		pitch = _tap_toe
 	var foot: Transform3D = _rolled(hero, side, 0.0, pitch)
+	if side == 1 and life.step_m > 0.0:
+		# A quick step that catches the weight.
+		foot.origin += Vector3(0.0, 0.05 * life.step_up, -life.step_m)
 	if _jump > 0.0:
 		foot.origin.y += _jump
 		foot.basis = Basis(Vector3.RIGHT, -2.2 * _jump)
@@ -472,7 +571,7 @@ func _set_arm(model: WalkerModel, hero: HeroBody, side: int) -> void:
 	if _reaching[side] > 0.0:
 		var hung := arm.quaternion
 		var bent := elbow.quaternion
-		reach_for(model, side, _reach[side], Vector3(out * 0.7, -0.75, 0.55))
+		reach_for(model, side, _reach[side], _pole[side])
 		arm.quaternion = hung.slerp(arm.quaternion, _reaching[side])
 		elbow.quaternion = bent.slerp(elbow.quaternion, _reaching[side])
 

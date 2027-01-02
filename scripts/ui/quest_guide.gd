@@ -270,7 +270,7 @@ static func active_target(farm: Node, player_id: String, idea_choice: Dictionary
 		return {"source": "map", "place": map_target()}
 	if not idea_choice.is_empty():
 		return {"source": "idea", "place": str(idea_choice.get("place", "")), "idea": idea_choice}
-	var open_rows: Array = QuestLog.of(farm, player_id)[QuestLog.OPEN]
+	var open_rows: Array = QuestLog.open_of(farm, player_id)
 	var pin: String = QuestPin.pinned()
 	if pin != "" and _has(open_rows, pin):
 		return {"source": "pin", "place": _place_for_quest(farm, player_id, pin), "quest": pin}
@@ -297,6 +297,8 @@ static func _place_for_quest(farm: Node, player_id: String, id: String) -> Strin
 	# The jar test finishes the pour step back at Odile's chair.
 	if id == PuckerCase.QUEST_OPENING and step == "poured" and farm.pucker_state.has("most"):
 		return "odile"
+	if QuestLead.still_to_grow(farm, QuestLog.open_step(quest, kept[id])):
+		return "farm"
 	return place_of(id, step)
 
 
@@ -474,9 +476,13 @@ static func _errand(me: Vector2) -> Dictionary:
 # --- The pinned quest's step -------------------------------------------------------
 
 ## The quest `player_id` is guided through: the one they pinned while it is open, else `suggested`.
-static func guided(farm: Node, player_id: String) -> String:
+## `open_rows` as for `suggested`.
+static func guided(farm: Node, player_id: String, open_rows: Variant = null) -> String:
 	var id: String = QuestPin.pinned()
-	return id if id != "" and _is_open(farm, player_id, id) else suggested(farm, player_id)
+	if id == "" and not _may_suggest(farm, player_id):
+		return ""
+	var rows: Array = open_rows if open_rows is Array else QuestLog.open_of(farm, player_id)
+	return id if id != "" and _has(rows, id) else suggested(farm, player_id, rows)
 
 
 ## The first of the opening quests (data/quest_places.json) that is open and that the player has not
@@ -485,7 +491,7 @@ static func guided(farm: Node, player_id: String) -> String:
 static func suggested(farm: Node, player_id: String, open_rows: Variant = null) -> String:
 	if not _may_suggest(farm, player_id):
 		return ""
-	var rows: Array = open_rows if open_rows is Array else QuestLog.of(farm, player_id)[QuestLog.OPEN]
+	var rows: Array = open_rows if open_rows is Array else QuestLog.open_of(farm, player_id)
 	for id: Variant in DataManager.get_value(TABLE, "opening", []):
 		if not QuestPin.declined(str(id)) and _has(rows, str(id)) and _is_for(farm, player_id, str(id), rows):
 			return str(id)
@@ -505,6 +511,19 @@ static func leading(farm: Node, player_id: String, open_rows: Variant = null) ->
 static func followed(farm: Node, player_id: String) -> String:
 	var id: String = guided(farm, player_id)
 	return id if id != "" else leading(farm, player_id)
+
+
+## The instrument the calibration bench opens on: the one the followed quest's open step asks for,
+## or the hygrometer.
+static func bench_instrument(farm: Node, player_id: String) -> String:
+	var id: String = followed(farm, player_id)
+	if id == "" or id == RecoveryChain.QUEST:
+		return "hygrometer"
+	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+	var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
+	var kept: Dictionary = farm.player_quest_state.get(player_id, {}) if own else farm.quest_state
+	var step: Dictionary = QuestLog.open_step(quest, kept.get(id, {"steps_done": []}))
+	return str(step.get("where", {}).get("instrument_id", "hygrometer")) if str(step.get("log", "")) == "cal_log" else "hygrometer"
 
 
 static func followed_place(farm: Node, player_id: String) -> String:
@@ -532,7 +551,7 @@ static func _is_for(farm: Node, player_id: String, id: String, open_rows: Array)
 
 
 static func _is_open(farm: Node, player_id: String, id: String) -> bool:
-	return _has(QuestLog.of(farm, player_id)[QuestLog.OPEN], id)
+	return _has(QuestLog.open_of(farm, player_id), id)
 
 
 static func _has(open_rows: Array, id: String) -> bool:
@@ -571,9 +590,10 @@ static func problems(table: Dictionary) -> Array[String]:
 			out.append("place %s is nowhere" % id)
 		if person != "" and not STANDING.has(person) and not NpcRounds.has(person):
 			out.append("place %s: nobody is called %s" % [id, person])
-	for id: Variant in table.get("opening", []):
-		if not DataManager.has_record(&"quests", str(id), "quests"):
-			out.append("opening: no quest %s" % id)
+	for list: String in ["opening", "lead_first"]:
+		for id: Variant in table.get(list, []):
+			if not DataManager.has_record(&"quests", str(id), "quests"):
+				out.append("%s: no quest %s" % [list, id])
 	for part: String in ["steps", "finds"]:
 		var quests: Dictionary = table.get(part, {})
 		for quest_id: String in quests:
@@ -584,7 +604,7 @@ static func problems(table: Dictionary) -> Array[String]:
 			for step_id: String in quests[quest_id]:
 				if not step_id in known:
 					out.append("%s: %s has no step %s" % [part, quest_id, step_id])
-				if part == "steps" and not places.has(quests[quest_id][step_id]) and not TodaySpots.GAMES.has(quests[quest_id][step_id].trim_prefix(TodaySpots.PREFIX)):
+				if part == "steps" and quests[quest_id][step_id] != "tractor" and not places.has(quests[quest_id][step_id]) and not TodaySpots.GAMES.has(quests[quest_id][step_id].trim_prefix(TodaySpots.PREFIX)):
 					out.append("%s/%s: no place %s" % [quest_id, step_id, quests[quest_id][step_id]])
 				if part == "steps" and (table.get("finds", {}) as Dictionary).get(quest_id, {}).has(step_id):
 					out.append("%s/%s is a find and has a place" % [quest_id, step_id])

@@ -98,15 +98,15 @@ func test_every_try_can_be_done() -> String:
 
 
 func test_their_words_fit() -> String:
-	for kind: String in ["station_cat", "brick_tortoise", "slipper_hedgehog"]:
+	for kind: String in ["station_cat", "brick_tortoise", "slipper_hedgehog", "garden_mole"]:
 		var say := MoonMeetings.words(kind)
 		for key: String in say:
 			if not say[key] is String:
 				continue
 			var line: String = say[key]
-			if line.length() > (36 if key in ["verb", "pull", "lift", "name", "sign"] else 120) or line.split(" ").size() > 18 or "—" in line:
+			if line.length() > (36 if key in ["verb", "pull", "lift", "knock", "name", "sign"] else 120) or line.split(" ").size() > 18 or "—" in line:
 				return "Mend '%s' of the %s: %s" % [key, kind, line]
-			if key in ["verb", "pull", "lift"] and line.ends_with("."):
+			if key in ["verb", "pull", "lift", "knock"] and line.ends_with("."):
 				return "A key has no full stop: %s" % line
 	return ""
 

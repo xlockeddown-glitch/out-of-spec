@@ -154,6 +154,7 @@ const DATA_FILES: Dictionary = {
 	&"loudest": "res://data/loudest.json",
 	&"honesty_tin": "res://data/honesty_tin.json",
 	&"drift_finds": "res://data/drift_finds.json",
+	&"cave_finds": "res://data/cave_finds.json",
 	&"chance_talks": "res://data/chance_talks.json",
 	&"far_talks": "res://data/far_talks.json",
 }
@@ -235,7 +236,7 @@ const RECORD_SECTIONS: Dictionary = {
 	},
 	&"substrates": { "substrates": ["name", "price", "likes"] },
 	&"finishes": { "finishes": ["kind", "name", "price", "line"] },
-	&"hero_bodies": { "bodies": ["name", "suit", "palm", "pack", "gesture", "run_arms", "loose", "can", "coat_front", "coat_back", "coat_lap", "boot", "boot_trim", "band", "under", "sit_up", "sit_toes", "arms_bend", "arms_in"] },
+	&"hero_bodies": { "bodies": ["name", "suit", "palm", "pack", "gesture", "run_arms", "loose", "can", "coat_front", "coat_back", "coat_lap", "boot", "boot_trim", "band", "under", "sit_up", "sit_toes", "arms_bend", "arms_in", "gesture_more", "idle", "happy", "bank", "tired_lean", "tired_knee", "coat_thigh"] },
 	&"decor": { "pieces": ["name", "kind", "size", "surface", "slots", "min_decorating_level", "source", "theme"] },
 	&"station_projects": { "projects": ["name", "place", "zone", "needs_zone", "at", "about", "gives", "stages", "daily"] },
 	&"station_gifts": { "gifts": ["name", "price", "plaza", "blurb", "press", "verb", "parts", "people"] },
