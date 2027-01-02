@@ -48,6 +48,8 @@ static func place(farm: Node, id: String, day: int) -> Vector2:
 	var ore := SurfaceScatter._seed_delta(farm.world_seed)
 	var lanes := BigScatter.lane_cells()
 	lanes.merge(BigScatter.branch_cells())
+	# What is drawn is fixed by the seed, so every player's game agrees on the same free spot.
+	var plants := MapFillNear.layout(farm.world_seed)
 	for candidate: Vector2 in _choices(home):
 		var foot := Rect2(candidate, Vector2.ZERO).grow(radius)
 		if not _dry_side(id, row, candidate):
@@ -60,6 +62,9 @@ static func place(farm: Node, id: String, day: int) -> Vector2:
 		if FarmSpots.near(points, candidate, radius + clear_m):
 			continue
 		if boxes.any(func(box: Rect2) -> bool: return box.grow(clear_m).intersects(foot)):
+			continue
+		if plants.any(func(plant: Dictionary) -> bool:
+				return not plant.patch and candidate.distance_to(plant.at) < radius + plant.radius):
 			continue
 		if Stand.person_fits(farm.world_seed, day, candidate, radius) and Terrain.water_depth_m(candidate, true) == 0.0:
 			return candidate

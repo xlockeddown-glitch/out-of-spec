@@ -675,6 +675,7 @@
         { "level": 60, "text": "Nothing new yet." },
         { "level": 99, "text": "Your certificates can carry the title Smithing 99." } ] },
     { "id": "trading", "display_name": "Trading", "scope": "player", "group": "Social", "training": [
+      { "min_level": 1, "xp": 5, "source": "pack_parcel" },
       { "min_level": 1, "xp": 25, "source": "trade_sell_greens" },
       { "min_level": 6, "xp": 40, "source": "trade_buy_stone" },
       { "min_level": 11, "xp": 62, "source": "trade_sell_ore" },
@@ -781,6 +782,7 @@
       { "say": "Service a robot", "like": "^perform robot (?<what>.+)$" },
       { "say": "Fit new robot parts", "like": "^install (?<what>(?:.+ )?robot .+)$" } ],
     "trading": [
+      { "say": "Pack a parcel at the station", "like": "^pack a parcel at the station$" },
       { "say": "Sell to the trader", "like": "^sell (?<what>.+) to the trader$" },
       { "say": "Buy from the trader", "like": "^buy (?<what>.+) from the trader$" },
       { "say": "Barter with the trader", "like": "^barter (?<what>.+ for .+)$" } ],
@@ -821,6 +823,7 @@
     { "id": "tortoise_legendary", "skill": "husbandry", "xp": 14, "how": "Warm a tortoise (legendary)" },
     { "id": "glow_gnat", "skill": "husbandry", "xp": 1, "how": "let glow gnats go at the jar tree" },
     { "id": "count_doors", "skill": "husbandry", "xp": 30, "how": "count the doors at Burrow End" },
+    { "id": "pack_parcel", "skill": "trading", "xp": 5, "how": "pack a parcel at the station" },
     { "id": "river_peak", "skill": "uncertainty", "xp": 5, "how": "read the highest mark on the river gauge" },
     { "id": "watch_shore_skink", "skill": "taming", "xp": 3, "how": "let the shore skink come close" },
     { "id": "read_dial", "skill": "uncertainty", "xp": 15, "how": "write down a daily dial reading" },

@@ -1,6 +1,6 @@
 extends "res://tests/coop_farm.gd"
 
-const Play := TownWaterPlay
+const Play := preload("res://scripts/world/town_water_play.gd")
 const NET := preload("res://tests/test_claim_coop.gd")
 const HOST := GameState.HOST_PLAYER_ID
 
@@ -34,47 +34,88 @@ func _begin(farm: Node, who: String, id: String, day: int) -> bool:
 	return farm.read_dial(id, day, Play.READ_START, who).ok
 
 
-func _finish(farm: Node, who: String, id: String, day: int) -> String:
+func _complete(farm: Node, who: String, id: String, day: int) -> String:
 	if id == Play.SKINK:
 		_age(farm, who, id, Play.spec(id).seconds)
 		return farm.meet_animal(id, day, who)
+	var visit: int = farm._pastime_turns[who][id].visit
+	if id == Play.PARCEL:
+		return farm.read_dial(id, day, _solve(Play.parcel_order(farm.world_seed, day, visit)), who).line
 	_age(farm, who, id, Play.gauge_seconds())
-	return farm.read_dial(id, day, Play.gauge(farm.world_seed, day, farm._pastime_turns[who][id].visit).max(), who).line
+	return farm.read_dial(id, day, Play.gauge(farm.world_seed, day, visit).max(), who).line
 
 
-func test_parcel_turns_and_a_complete_packing() -> String:
-	var tray: Dictionary[Vector2i, int] = {}
-	var positions: Array[Vector2i] = [Vector2i.ZERO, Vector2i(2, 0), Vector2i(1, 1)]
-	var order := Play.parcel_order(381, 7, 1)
-	if order != Play.parcel_order(381, 7, 1) or order.size() != 3:
-		return "The parcel did not deal the same three pieces."
-	for id: int in order:
-		var shape := Play.piece(id, 0)
-		if shape != Play.piece(id, 4) or Play.fits(tray, shape, Vector2i(-1, 0)):
-			return "A turn changed the piece or it could go outside the box."
-		if not Play.fits(tray, shape, positions[id]):
-			return "The intended packing does not fit."
-		for cell: Vector2i in shape:
-			tray[cell + positions[id]] = id
-	if tray.size() != Play.parcel_size().x * Play.parcel_size().y or Play.fits(tray, Play.piece(0, 0), Vector2i.ZERO):
-		return "The box has an empty cell or accepts an overlap."
-	return ""
+## A full packing of these pieces as the number a player sends, or -1.
+func _solve(order: Array[Array], index: int = 0, tray: Dictionary[Vector2i, int] = {}, answer: int = 0) -> int:
+	if index == order.size():
+		return answer
+	for turns: int in 4:
+		var shape := Play.piece(order[index][0], turns)
+		for y: int in Play.parcel_size().y:
+			for x: int in Play.parcel_size().x:
+				var at := Vector2i(x, y)
+				if not Play.fits(tray, shape, at):
+					continue
+				var next := tray.duplicate()
+				for cell: Vector2i in shape:
+					next[at + cell] = index
+				var full := _solve(order, index + 1, next, answer | Play.placed(index, at, turns))
+				if full >= 0:
+					return full
+	return -1
 
 
-func test_gauge_shows_one_peak_and_finishes_in_time() -> String:
-	for day: int in range(1, 12):
-		var marks := Play.gauge(381, day)
-		if marks != Play.gauge(381, day) or marks.count(marks.max()) != 1:
-			return "The gauge did not show one reproducible high mark."
-		if marks.min() < 1 or marks.max() > int(Play.spec(Play.RIVER).marks):
-			return "A gauge mark is off the scale."
-	for id: String in Play.IDS:
-		var seconds := float(Play.spec(id).seconds)
-		if seconds < 10.0 or seconds > 40.0:
-			return "An activity is outside the requested time."
-	if Play.gauge_seconds() < 10.0 or Play.gauge_seconds() >= float(Play.spec(Play.RIVER).seconds):
+func test_every_parcel_can_be_packed_and_bad_answers_are_refused() -> String:
+	for letters: String in Play.spec(Play.PARCEL).sets:
+		var order: Array[Array] = []
+		for letter: String in letters:
+			order.append([letter, 0])
+		var answer := _solve(order)
+		if answer < 0 or not Play.packed(order, answer):
+			return "No packing fills the box with " + letters
+		if Play.packed(order, 0) or Play.packed(order, -1) or Play.packed(order, answer | 1 << 20):
+			return "The host took a bad packing of " + letters
+	var seen: Dictionary[String, bool] = {}
+	for day: int in range(1, 20):
+		var order := Play.parcel_order(381, day, 1)
+		if order != Play.parcel_order(381, day, 1) or order.size() != 3 or _solve(order) < 0:
+			return "The parcel deal is not steady or can't be packed."
+		seen[str(order)] = true
+	return "" if seen.size() > 8 else "The parcels hardly change from day to day."
+
+
+func test_gauge_has_one_clear_peak_and_shows_it_long_enough() -> String:
+	var row := Play.spec(Play.RIVER)
+	for day: int in range(1, 40):
+		var waves := Play.gauge(381, day)
+		var top: int = waves.max()
+		if waves != Play.gauge(381, day) or waves.size() != int(row.samples) or waves.count(top) != 1:
+			return "The gauge did not show one reproducible highest wave."
+		for wave: int in waves:
+			if wave <= float(row.low) * 10.0 or wave > float(row.scale) * 10.0:
+				return "A wave is off the scale."
+			if wave != top and top - wave <= roundi(float(row.close_enough) * 10.0):
+				return "A mark on another wave would count as the highest."
+		var shown := 0.0
+		for frame: int in int(Play.gauge_seconds() * 60.0):
+			if absf(Play.water(waves, frame / 60.0) * 10.0 - top) <= float(row.close_enough) * 10.0:
+				shown += 1.0 / 60.0
+		if shown < 0.4:
+			return "The highest wave stays up for only %.2f seconds." % shown
+	if Play.gauge_seconds() < 10.0 or Play.gauge_seconds() >= float(row.seconds):
 		return "The gauge does not leave time to answer."
-	return ""
+	var wait := float(Play.spec(Play.SKINK).seconds)
+	return "" if wait >= 10.0 and wait <= 40.0 else "The wait is outside the requested time."
+
+
+func test_every_world_has_all_three() -> String:
+	return _with(func(farm: GameStateScript) -> String:
+		for world: int in [1, 42, 97, 357, 777, 2910]:
+			farm.set_world_seed(world)
+			for id: String in Play.IDS:
+				if not PastimeSites.place(farm, id, 6).is_finite():
+					return "World %d has no place for %s." % [world, id]
+		return "")
 
 
 func test_layout_yields_to_existing_work_without_changing_the_deal() -> String:
@@ -133,6 +174,15 @@ func test_refusals_and_daily_reward_survive_a_save_round_trip() -> String:
 		var skink_at := PastimeSites.place(farm, Play.SKINK, day)
 		if not river_at.is_finite() or not skink_at.is_finite():
 			return "A water site could not be placed."
+		_stand(farm, PastimeSites.place(farm, Play.PARCEL, day))
+		if farm.read_dial(Play.PARCEL, day, 0).ok or not _begin(farm, HOST, Play.PARCEL, day):
+			return "A parcel was packed before it was started, or didn't start."
+		if farm.read_dial(Play.PARCEL, day, 0).ok or farm.skill_xp("trading", HOST) != 0:
+			return "A badly packed parcel paid."
+		if _complete(farm, HOST, Play.PARCEL, day) != Play.spec(Play.PARCEL).success or farm.skill_xp("trading", HOST) <= 0:
+			return "A packed parcel did not pay."
+		if farm.read_dial(Play.PARCEL, day, _solve(Play.parcel_order(farm.world_seed, day, 0))).ok:
+			return "One parcel was handed in twice."
 		_stand(farm, river_at + Vector2.RIGHT * 10.0)
 		if _begin(farm, HOST, Play.RIVER, day):
 			return "The gauge started from far away."
@@ -143,30 +193,30 @@ func test_refusals_and_daily_reward_survive_a_save_round_trip() -> String:
 		if farm.read_dial(Play.RIVER, day, peak).ok:
 			return "The gauge paid before the test run ended."
 		_age(farm, HOST, Play.RIVER, Play.gauge_seconds())
-		if farm.read_dial(Play.RIVER, day, peak - 1).ok:
+		if farm.read_dial(Play.RIVER, day, peak - 6).ok:
 			return "A low mark paid XP."
-		if not _begin(farm, HOST, Play.RIVER, day) or _finish(farm, HOST, Play.RIVER, day) != Play.spec(Play.RIVER).success:
+		if not _begin(farm, HOST, Play.RIVER, day) or _complete(farm, HOST, Play.RIVER, day) != Play.spec(Play.RIVER).success:
 			return "A correct reading did not pay."
 		_stand(farm, skink_at)
 		if not _begin(farm, HOST, Play.SKINK, day):
 			return "The skink did not start."
 		_stand(farm, skink_at + Vector2.RIGHT * (Play.setting("still_m") + 0.2))
-		if _finish(farm, HOST, Play.SKINK, day) != Play.spec(Play.SKINK).miss:
+		if _complete(farm, HOST, Play.SKINK, day) != Play.spec(Play.SKINK).miss:
 			return "The skink paid after the player moved."
 		_stand(farm, skink_at)
-		if not _begin(farm, HOST, Play.SKINK, day) or _finish(farm, HOST, Play.SKINK, day) != Play.spec(Play.SKINK).success:
+		if not _begin(farm, HOST, Play.SKINK, day) or _complete(farm, HOST, Play.SKINK, day) != Play.spec(Play.SKINK).success:
 			return "A quiet watch did not pay."
 		var saved := {"clock": {"elapsed_days": GameClock.elapsed_days}, "farm": farm.farm_to_dict()}
 		var loaded := SaveGame.from_file_bytes(SaveGame.to_file_bytes(saved), "activity test")
 		if not loaded.has("data"):
 			return str(loaded.get("problem", "No saved activity data."))
 		farm.put_farm(loaded.data.farm)
-		if not farm._pastime_turns.is_empty() or farm.gem_state[Play.KEY][HOST] != {Play.RIVER: day, Play.SKINK: day}:
+		if not farm._pastime_turns.is_empty() or farm.gem_state[Play.KEY][HOST] != {Play.PARCEL: day, Play.RIVER: day, Play.SKINK: day}:
 			return "A reload lost a paid day or kept an open turn."
 		var before := farm.player_skill_xp.duplicate(true)
 		for id: String in Play.PAID:
 			_stand(farm, PastimeSites.place(farm, id, day))
-			if not _begin(farm, HOST, id, day) or _finish(farm, HOST, id, day) != Play.spec(id).again:
+			if not _begin(farm, HOST, id, day) or _complete(farm, HOST, id, day) != Play.spec(id).again:
 				return "Practice stopped working after a reload."
 		return "" if before == farm.player_skill_xp else "A replay paid a second time.")
 

@@ -25908,6 +25908,8 @@ func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID
 
 
 func read_dial(id: String, day: int, choice: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	if id == TownWaterPlay.PARCEL:
+		return TownWaterPlay.pack_parcel(self, _player(player_id), day, choice)
 	if id == TownWaterPlay.RIVER:
 		return TownWaterPlay.read_gauge(self, _player(player_id), day, choice)
 	return DailyDials.answer(self, player_id, id, day, choice)

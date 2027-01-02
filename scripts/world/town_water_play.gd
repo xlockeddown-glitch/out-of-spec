@@ -10,8 +10,11 @@ const RIVER := "river_peak"
 const SKINK := "shore_skink"
 const WATCH := "shore_skink:watch"
 const READ_START := -1
-const PAID: Array[String] = [RIVER, SKINK]
+const PAID: Array[String] = [PARCEL, RIVER, SKINK]
 const IDS: Array[String] = [PARCEL, RIVER, SKINK]
+## One piece of a packing in the single number a player sends: its spot, then its turns.
+const SPOT_BITS := 4
+const PIECE_BITS := 6
 
 
 static func spec(id: String) -> Dictionary:
@@ -26,17 +29,19 @@ static func word(id: String) -> String:
 	return DataManager.get_value(TABLE, "words/" + id, "")
 
 
+## How high each wave reaches, in tenths of the scale.
 static func gauge(world: int, day: int, turn: int = 0) -> Array[int]:
 	var row := spec(RIVER)
 	var roll := ZoneDepth.stream(world, RIVER, turn, day)
-	var low_peak := int(row.low_peak)
-	var peak := low_peak + ZoneDepth.draw(roll, 0, int(row.marks) - low_peak + 1)
+	var low := roundi(float(row.peak[0]) * 10.0)
+	var peak := low + ZoneDepth.draw(roll, 0, roundi(float(row.peak[1]) * 10.0) - low + 1)
 	var peak_at := ZoneDepth.draw(roll, 1, int(row.samples))
-	var marks: Array[int] = []
+	var least := roundi(float(row.other_low) * 10.0)
+	var most := peak - roundi(float(row.gap) * 10.0)
+	var waves: Array[int] = []
 	for i: int in int(row.samples):
-		var lower := 1 + ZoneDepth.draw(roll, i + 2, peak - 1)
-		marks.append(peak if i == peak_at else lower)
-	return marks
+		waves.append(peak if i == peak_at else least + ZoneDepth.draw(roll, i + 2, most - least + 1))
+	return waves
 
 
 static func gauge_seconds() -> float:
@@ -44,13 +49,50 @@ static func gauge_seconds() -> float:
 	return float(row.samples) * float(row.sample_s)
 
 
-static func parcel_order(world: int, day: int, turn: int) -> Array[int]:
-	var bag := range(spec(PARCEL).pieces.size())
+## The height of the water, `seconds` after the first wave set off.
+static func water(waves: Array[int], seconds: float) -> float:
+	var row := spec(RIVER)
+	var low := float(row.low)
+	var wave := floori(seconds / float(row.sample_s))
+	if wave < 0 or wave >= waves.size():
+		return low
+	var t := fposmod(seconds, float(row.sample_s)) / float(row.sample_s)
+	var up := smoothstep(float(row.rise[0]), float(row.rise[1]), t) * (1.0 - smoothstep(float(row.fall[0]), float(row.fall[1]), t))
+	return lerpf(low, waves[wave] / 10.0, up)
+
+
+## The three pieces of one parcel as [shape, turns it starts with].
+static func parcel_order(world: int, day: int, turn: int) -> Array[Array]:
+	var row := spec(PARCEL)
 	var roll := ZoneDepth.stream(world, PARCEL, turn, day)
-	var out: Array[int] = []
+	var bag: Array = Array((row.sets[ZoneDepth.draw(roll, 0, row.sets.size())] as String).split("", false))
+	var out: Array[Array] = []
 	while not bag.is_empty():
-		out.append(bag.pop_at(ZoneDepth.draw(roll, out.size(), bag.size())))
+		var at := out.size()
+		out.append([bag.pop_at(ZoneDepth.draw(roll, 1 + at * 2, bag.size())), ZoneDepth.draw(roll, 2 + at * 2, 4)])
 	return out
+
+
+## One placed piece as a number. `packed` reads three of them from one answer.
+static func placed(index: int, at: Vector2i, turns: int) -> int:
+	return ((at.y * parcel_size().x + at.x) | turns << SPOT_BITS) << index * PIECE_BITS
+
+
+static func packed(order: Array[Array], answer: int) -> bool:
+	if answer < 0 or answer >= 1 << order.size() * PIECE_BITS:
+		return false
+	var wide := parcel_size().x
+	var tray: Dictionary[Vector2i, int] = {}
+	for i: int in order.size():
+		var part := answer >> i * PIECE_BITS
+		var spot := part & (1 << SPOT_BITS) - 1
+		var at := Vector2i(spot % wide, floori(float(spot) / wide))
+		var shape := piece(order[i][0], part >> SPOT_BITS & 3)
+		if not fits(tray, shape, at):
+			return false
+		for cell: Vector2i in shape:
+			tray[at + cell] = i
+	return tray.size() == wide * parcel_size().y
 
 
 static func parcel_size() -> Vector2i:
@@ -58,10 +100,10 @@ static func parcel_size() -> Vector2i:
 	return Vector2i(size[0], size[1])
 
 
-static func piece(id: int, turns: int) -> Array[Vector2i]:
+static func piece(id: String, turns: int) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	var low := Vector2i.ZERO
-	for xy: Array in spec(PARCEL).pieces[id]:
+	for xy: Array in spec(PARCEL).shapes[id]:
 		var cell := Vector2i(xy[0], xy[1])
 		for i: int in turns:
 			cell = Vector2i(-cell.y, cell.x)
@@ -161,9 +203,30 @@ static func read_gauge(farm: Node, who: String, day: int, choice: int) -> Dictio
 	round_now.used = true
 	if PastimeSites.in_reach(farm, who, RIVER, day, true) != round_now.at:
 		return {"ok": false, "line": word("away")}
-	if choice != gauge(farm.world_seed, day, round_now.visit).max():
+	var peak: int = gauge(farm.world_seed, day, round_now.visit).max()
+	if absi(choice - peak) > roundi(float(row.close_enough) * 10.0):
 		return {"ok": false, "line": row.miss}
 	return {"ok": true, "line": row.success if _paid(farm, who, RIVER, day) else row.again}
+
+
+static func pack_parcel(farm: Node, who: String, day: int, answer: int) -> Dictionary:
+	var why := _problem(farm, who, day)
+	if why == "" and answer == READ_START:
+		why = _begin(farm, who, PARCEL, day)
+		if why == "":
+			return {"ok": true, "visit": farm._pastime_turns[who][PARCEL].visit}
+	if why != "":
+		return {"ok": false, "line": why}
+	var round_now := _turn(farm, who, PARCEL, day)
+	var row := spec(PARCEL)
+	if round_now.is_empty():
+		return {"ok": false, "line": word("over")}
+	if PastimeSites.in_reach(farm, who, PARCEL, day, true) != round_now.at:
+		return {"ok": false, "line": word("away")}
+	if not packed(parcel_order(farm.world_seed, day, round_now.visit), answer):
+		return {"ok": false, "line": row.unpacked}
+	round_now.used = true
+	return {"ok": true, "line": row.success if _paid(farm, who, PARCEL, day) else row.again}
 
 
 static func meet_skink(farm: Node, who: String, id: String, day: int) -> String:
