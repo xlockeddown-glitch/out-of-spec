@@ -30,6 +30,41 @@ func _with_watch(body: Callable) -> String:
 		return result if result is String else "Watch check stopped.")
 
 
+## The pocket watch says why the clock is guessing, whole, on a phone-wide window.
+func test_the_clock_reason_is_readable_on_a_phone() -> String:
+	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
+		var root: Window = tree.root
+		var held: Array = [root.size, root.content_scale_size]
+		root.size = Vector2i(844, 390)
+		root.content_scale_size = GameSettings.units_for(Vector2i(844, 390))
+		await tree.process_frame
+		await tree.process_frame
+		var problem: String = ""
+		for id: String in ["relay_timebase", "pressure_controller"]:
+			hud.strip.clear()
+			hud._clock_noted_day = -1
+			hud._clock_cause = ""
+			hud._hedge_for(id)
+			await tree.process_frame
+			await tree.process_frame
+			var words: Label = hud.strip.body
+			var note: String = Glitches.clock_note(GameState, id).trim_prefix("CLOCK: ")
+			if words.text != PlayerText.glue(PlayerText.clean(note)) or not words.is_visible_in_tree():
+				problem = "The watch did not show the clock's reason for %s." % id
+				break
+			var screen := Rect2(Vector2.ZERO, root.get_visible_rect().size)
+			var face: Rect2 = hud.strip.face.get_global_rect()
+			if words.get_visible_line_count() < words.get_line_count() or not face.grow(1.0).encloses(words.get_global_rect()):
+				problem = "'%s' is cut off (%d lines, %d shown)." % [words.text, words.get_line_count(), words.get_visible_line_count()]
+				break
+			if not screen.grow(1.0).encloses(face):
+				problem = "The watch runs off the phone: %s on %s." % [face, screen.size]
+				break
+		root.size = held[0]
+		root.content_scale_size = held[1]
+		return problem)
+
+
 func test_offer_returns() -> String:
 	return await _with_watch(func(hud: FieldPhoneHUD) -> String:
 		for kind: StringName in [&"trade", &"buy", &"wheels", &"can", &"job"]:

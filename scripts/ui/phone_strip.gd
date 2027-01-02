@@ -78,7 +78,7 @@ func _ready() -> void:
 	_place(body, 15, 152, 226)
 	body.max_lines_visible = 2
 	# The words are measured again when they are next drawn. If they then need fewer lines, the box gets shorter too.
-	body.minimum_size_changed.connect(func() -> void: body.size.y = 0)
+	body.minimum_size_changed.connect(_body_laid)
 	# The scroll wheel stays with the world, as on the phone itself.
 	mouse_force_pass_scroll_events = false
 	_turn.wait_time = TURN
@@ -284,7 +284,10 @@ func _resize(animate: bool = false) -> void:
 		_growth = null
 	var height: float = suggestion.position.y + 25
 	if not _lines.is_empty():
-		height += EXTRA + ROW * maxi(0, mini(body.get_line_count(), body.max_lines_visible) - 2)
+		var shown_lines: int = body.get_line_count()
+		if body.max_lines_visible >= 0:
+			shown_lines = mini(shown_lines, body.max_lines_visible)
+		height += EXTRA + ROW * maxi(0, shown_lines - 2)
 	if animate and not GameSettings.reduced_effects() and height != face.size.y:
 		_growth = create_tween()
 		_growth.tween_method(_height, face.size.y, height, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -350,10 +353,18 @@ func _preview(animate: bool) -> void:
 	if shown:
 		sender.text = _lines[0].who
 		body.text = _lines[0].text
-		# A level-up may take a third line, and the watch grows by a row for it. A longer one ends in "…".
-		body.max_lines_visible = 3 if GameState.SKILL_UP == sender.text + ": " else 2
+		# The clock has to show its whole reason. Other messages keep their short previews.
+		var clock: bool = sender.text == "CLOCK"
+		body.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if clock else TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
+		body.max_lines_visible = -1 if clock else 3 if GameState.SKILL_UP == sender.text + ": " else 2
 		sender.add_theme_color_override("font_color", ScopeTheme.AMBER if _lines[0].urgent else ScopeTheme.TEAL)
 	_resize(animate)
+
+
+func _body_laid() -> void:
+	body.size.y = 0
+	if body.visible and body.max_lines_visible < 0:
+		_resize()
 
 
 func _process(delta: float) -> void:
