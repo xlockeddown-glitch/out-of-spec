@@ -141,7 +141,7 @@ func test_road_ribbon_alpha() -> String:
 ## The ground's own colours as written down, at the open points.
 const OPEN_SWATCHES: Dictionary[Vector2i, Color] = {
 	Vector2i.ZERO: Color("#75B660"),
-	Vector2i(-70, -118): Color("#C47058"),
+	Vector2i(110, 60): Color("#C47058"),
 	Vector2i(0, -95): Color("#B9B9E4"),
 }
 
