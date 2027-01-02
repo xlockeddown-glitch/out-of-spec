@@ -54,6 +54,7 @@
     "moon": "Somewhere on a moon.",
     "moon_mouse": {"name": "Moon mouse", "verb": "Time a hop",
       "ready": "The watch starts when it jumps. Stop it when the mouse lands.",
+      "ready_off": "The watch starts when it jumps and stops by itself when the mouse lands.",
       "stop": "Stop the watch",
       "far": "You walked away, so the mouse stopped. Come back to time a hop.",
       "read": "You read {read} s and the hop took {time} s.",

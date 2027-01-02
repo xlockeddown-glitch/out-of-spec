@@ -197,11 +197,25 @@ static func gloves(c: HandWork.Bench, value: float) -> void:
 	dot(c, at, r, INK)
 	dot(c, at, r - 5, CREAM)
 	var top: float = WarmerQuest.tune().watch.top
+	var points: int = PhoneZoom.drawn(c, 10)
+	var font: Font = ScopeTheme.body_font()
 	for i: int in int(top) * 2:
 		var ray := Vector2.UP.rotated(TAU * i / (top * 2))
 		c.draw_line(at + ray * (r - (15 if i % 2 == 0 else 11)), at + ray * (r - 7), INK, 2.5 if i % 2 == 0 else 1.5, true)
 		if i % 2 == 0:
-			text(c, SP811.integer(int(i / 2.0)) if i > 0 else SP811.integer(int(top)), at + ray * (r - 20), INK, 10)
+			var words: String = SP811.integer(int(i / 2.0)) if i > 0 else SP811.integer(int(top))
+			if points == 10:
+				var width: float = font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x
+				PhoneZoom.paint_word(c, font, at + ray * (r - 20) + Vector2(-width / 2, points * 0.36),
+					words, HORIZONTAL_ALIGNMENT_LEFT, -1, points, INK)
+			else:
+				var next_to: Vector2 = at + ray * (r + 9)
+				if i == 0:
+					next_to.x += 18  # Beside the winding knob.
+				var box: Rect2 = PhoneZoom.word_box(font, words, points, next_to)
+				var y: float = clampf(box.position.y, 0, c.size.y - box.size.y)
+				PhoneZoom.paint_word(c, font, Vector2(box.position.x, y + font.get_ascent(points)),
+					words, HORIZONTAL_ALIGNMENT_LEFT, -1, points, CREAM)
 	bar(c, at, at + Vector2.UP.rotated(TAU * value / top) * (r - 14), 3.5, RED)
 	dot(c, at, 4.5, INK)
 

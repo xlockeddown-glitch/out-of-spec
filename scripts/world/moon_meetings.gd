@@ -250,7 +250,7 @@ static func _between(roll: int, tag: int, span: Array) -> int:
 
 
 ## Whether `answer` is right, and what is said to it: { "good", "line" }.
-static func reply(made: Dictionary, answer: int) -> Dictionary:
+static func reply(made: Dictionary, answer: int, shown_ms: int = -1) -> Dictionary:
 	var say := words(made.kind)
 	if made.kind != "moon_mouse":
 		var found: bool = answer == made.answer
@@ -259,7 +259,7 @@ static func reply(made: Dictionary, answer: int) -> Dictionary:
 	var good: bool = absi(off) <= roundi(float(say.good_s) * 1000.0)
 	var line: String = say.read + " " + made.line if good else (say.early if off < 0 else say.late)
 	return {"good": good, "line": line.format({
-		"read": SP811.number(answer / 1000.0, 1), "time": SP811.number(made.answer / 1000.0, 1),
+		"read": SP811.number((shown_ms if shown_ms >= 0 else answer) / 1000.0, 1), "time": SP811.number(made.answer / 1000.0, 1),
 		"mars": SP811.number(made.answer / 1000.0 * MoonGravity.OWN_FALL_MPS2 / MoonGravity.MARS_FALL_MPS2, 1),
 	})}
 
