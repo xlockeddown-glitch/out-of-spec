@@ -190,7 +190,8 @@ static func model(kind: StringName, picture: String = "") -> Bag:
 	if _models.has(key):
 		return _models[key]
 	var bag := Bag.new()
-	var source: Node = (load(ROOT % kind) as PackedScene).instantiate()
+	var path := "res://assets/voxels_cute/cute_%s.glb" % kind if kind.begins_with("waterside_cottage_") else ROOT % kind
+	var source: Node = (load(path) as PackedScene).instantiate()
 	for node: Node in source.find_children("*", "MeshInstance3D", true, false):
 		var part := node as MeshInstance3D
 		if String(part.name) != "art_" + picture if picture != "" else part.name.begins_with("art_"):

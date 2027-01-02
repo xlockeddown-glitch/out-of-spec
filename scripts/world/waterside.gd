@@ -4,9 +4,11 @@ extends Node3D
 ## draw from their streams. The little landings are entirely inside existing deep water.
 
 const PATH := "res://data/waterside.json"
+const COTTAGE_PATH := "res://data/waterside_cottages.json"
 const JETTY := &"jetty"
 const LOOK_EVERY_S := 0.5
 static var _table: Dictionary = {}
+static var _cottages: Dictionary = {}
 static var _glow: Array[Vector2] = []
 static var _glow_key: Array = []
 
@@ -26,17 +28,59 @@ var _rebuild := true
 var _carts_changed := false
 
 
-static func install(world: Node, kit: StreetKit) -> void:
+static func install(world: Node, kit: StreetKit) -> Waterside:
 	var banks := Waterside.new()
 	banks.name = "Waterside"
 	banks.street = kit
 	world.add_child(banks)
+	return banks
 
 
 static func table() -> Dictionary:
 	if _table.is_empty():
 		_table = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	return _table
+
+
+## TownFronts owns the solids, placement checks and refresh for both kinds of building.
+static func cottages() -> Dictionary:
+	if _cottages.is_empty():
+		_cottages = JSON.parse_string(FileAccess.get_file_as_string(COTTAGE_PATH))
+	return _cottages
+
+
+## The scatter mask skips some ground that can still hold buried blocks.
+static func cottage_reserved(row: Dictionary, world_seed: int) -> bool:
+	for cell: Vector2i in row.cells:
+		if cell in EnvScatter.reserved_cells(world_seed) or not ReferenceBlock.at(world_seed, cell).is_empty():
+			return true
+	return false
+
+
+## Include both dew mornings, the other finds and all the spare stands, even when
+## a game isn't out. These are the same lists the games use to deal the next stand.
+static func cottage_places(world_seed: int, day: int) -> Array[Vector2]:
+	var dealt := PollenPuffs._shared(world_seed, day)
+	dealt.append_array(MugTrays.FarmSpots.fixed(world_seed, day))
+	return dealt
+
+
+static func cottage_covers(row: Dictionary, dealt: Array[Vector2], today: Array[Rect2], finds: Array[Vector2]) -> bool:
+	var margin: float = table().numbers.find_margin_m
+	var box: Rect2 = row.box.grow(margin)
+	for at: Vector2 in dealt:
+		if box.has_point(at) and PuckerLook.plan_gap_m(row.plan, at) < margin:
+			return true
+	# A stand or a find behind a roof can be just as hard to reach as one under it.
+	var roof := {"at": row.at, "behind": row.at - Vector2.ONE * float(cottages().roof_m),
+			"radius": (row.half as Vector2).length()}
+	for place: Rect2 in today:
+		if covers(roof, place.get_center(), 0.0):
+			return true
+	for at: Vector2 in finds:
+		if at.is_finite() and covers(roof, at, 0.0):
+			return true
+	return false
 
 
 ## The whole silhouette toward the back of the camera, including a tree's outer leaves.
@@ -290,6 +334,10 @@ func _refresh() -> void:
 		_night = GameState.forage_night()
 		_standing = layout(GameState, _day, placed)
 	var next := visible_rows(GameState, _standing, _parked)
+	var occupied := TownFronts.shown_cells()
+	if not occupied.is_empty():
+		next = next.filter(func(row: Dictionary) -> bool:
+			return not row.cells.any(func(cell: Vector2i) -> bool: return occupied.has(cell)))
 	if fresh:
 		_held.clear()
 	elif new_deal:

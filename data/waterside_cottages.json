@@ -1,5 +1,6 @@
 {
 	"_note": "Two homes above the lake trail. Same meters, axes and turns as the shops. Half sizes include the eaves, flowers and washing. Nothing sticks out onto the path.",
+	"roof_m": 3.5,
 	"dig": "There's a cottage here. Dig a few steps away.",
 	"build": "There's a cottage here. Build a few steps away.",
 	"cottages": [

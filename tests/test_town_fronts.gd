@@ -396,4 +396,4 @@ func test_people_and_the_autopilot_go_round() -> String:
 		if hops < 2:
 			return "Nothing is in the way at %s." % row["id"]
 	# What old farms were dealt by must not know the fronts.
-	return "" if outlines.size() == RoverAutopilot.solids().size() + TownFronts.rows().size() else "The deals' solids have changed."
+	return "" if outlines.size() == RoverAutopilot.solids().size() + TownFronts.plots().size() else "The deals' solids have changed."
