@@ -51,7 +51,7 @@ func test_the_board_opens_and_the_photo_stays_at_the_hut() -> String:
 		await hub._press_interact()
 		if hub._card(scene) != null:
 			return "The finished balloon still stands in front of the notices."
-		GameState.rover_fuel[GameState.TUNNEL_ROVER] = 0.0
+		GameState.rover_fuel[GameState._tank_id(scene._rover.rover_id)] = 0.0
 		await hub._settle()
 		return "" if scene.verb_target().get("verb") == scene._tow_verb() else "The board took the tow key.")
 

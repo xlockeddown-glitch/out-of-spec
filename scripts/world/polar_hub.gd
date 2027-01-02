@@ -175,8 +175,7 @@ func _polar_near() -> Dictionary:
 		return _nearest_find()
 	if PolarDepth.near_hatch(at):
 		return { "kind": HATCH, "id": "" }
-	# A driver with a flat rover needs the key for the tow. On foot the sign still opens.
-	if PolarDepth.near_sign(at) and (_on_foot() or not _rover.is_flat()):
+	if PolarDepth.near_sign(at):
 		return { "kind": SIGN, "id": "" }
 	if PolarCrawl.near_hub_hatch(at):
 		return { "kind": CRAWL, "id": "" }
