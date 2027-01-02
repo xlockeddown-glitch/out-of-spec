@@ -14,6 +14,12 @@ const BASE := 1000
 const DAYS := 900
 
 
+## Every one of these quests ends with a choice, and the page and the camp show it from then on.
+func mended(row: Dictionary) -> void:
+	if row.stage == "chosen" and row.pick == "":
+		row.pick = picks("chosen")[0]
+
+
 static func tune() -> Dictionary:
 	return DataManager.get_value(&"side_quests", "field_day")
 

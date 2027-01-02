@@ -139,16 +139,48 @@ func test_the_trail_of_the_day() -> String:
 			var pins: int = Q.posys(farm, row)
 			longs[long] = true
 			var xp: int = farm.lab_xp
-			if not farm.side_answer(ID, -1000.0 * (pins + 1) - long).ok or farm.lab_xp != xp:
+			if not farm.side_answer(ID, Q.result("chosen", pins + 1, long)).ok or farm.lab_xp != xp:
 				return "One pin too many is only a start, day %d." % day
-			if farm.side_answer(ID, -1000.0 * (pins + 2) - long).line != Q.line("more", {"pins": str(pins + 2), "best": str(pins + 1)}):
+			if farm.side_answer(ID, Q.result("chosen", pins + 2, long)).line != Q.line("more", {"pins": str(pins + 2), "best": str(pins + 1)}):
 				return "More pins are not better."
-			if not farm.side_answer(ID, -1000.0 * pins - long).ok or farm.lab_xp != xp + 10 or not farm.side_answer(ID, -1000.0 * (pins - 1) - long).ok or farm.lab_xp != xp + 10:
+			if not farm.side_answer(ID, Q.result("chosen", pins, long)).ok or farm.lab_xp != xp + 10 or not farm.side_answer(ID, Q.result("chosen", pins - 1, long)).ok or farm.lab_xp != xp + 10:
 				return "As few as Posy pays once a day."
 			if Q.card_of(farm, farm.side_state[ID]).lines[-1] != Q.line("won", {"best": str(pins - 1)}):
 				return "Nobody says that it was won."
 			GameClock.elapsed_days += 1.0
 		return "" if longs.size() > 3 else "The same trail every day.")
+
+
+## The thread is a little shorter than the trail. The page and the sign in the garden both say how long the trail is.
+func test_the_page_and_the_sign_agree() -> String:
+	return Kit.solo(func(farm: Node, who: String) -> String:
+		if not _to(farm, who, "told") or not farm.side_choose(ID, "comet").ok:
+			return "No garden."
+		for day: int in 4:
+			var row: Dictionary = farm.side_state[ID]
+			var said: String = farm.side_answer(ID, Q.result("chosen", 12, Q.enough_cm(farm, row))).line
+			if said != Q.line("measured", {"long": Q.meters(Q.long_cm(farm, row)), "pins": "12"}):
+				return "%d cm, and the page says: %s" % [Q.long_cm(farm, row), said]
+			GameClock.elapsed_days += 1.0
+		return "")
+
+
+func test_last_nights_thread_does_not_count_today() -> String:
+	return Kit.solo(func(farm: Node, who: String) -> String:
+		if not _to(farm, who, "told") or not farm.side_choose(ID, "comet").ok:
+			return "No garden."
+		if absf(Q.result("chosen", Q.tune().pins_all, Q.PIN - 1)) >= Q.A_DAY * Q.DAY_KINDS or Q.A_DAY * Q.DAY_KINDS > SideCase.MAX_VALUE or Q.tune().pins_all >= Q.A_DAY / Q.PIN:
+			return "The day has no room in the number."
+		for days: int in [1, 2, 30]:
+			# It would fit the new trail as well.
+			var stale := Q.result("chosen", 4, 0)
+			GameClock.elapsed_days += days
+			stale -= Q.long_cm(farm, farm.side_state[ID])
+			var xp: int = farm.lab_xp
+			var why := Kit.refused(farm, ID, [stale])
+			if why != "" or farm.lab_xp != xp or farm.side_answer(ID, stale).line != Q.line("yesterday"):
+				return "A thread from %d days ago counts. %s" % [days, why]
+		return "" if farm.side_answer(ID, Q.result("chosen", 4, Q.long_cm(farm, farm.side_state[ID]))).ok else "Today's own thread has to count.")
 
 
 func test_saved_in_the_middle_and_an_old_book() -> String:
@@ -159,7 +191,7 @@ func test_saved_in_the_middle_and_an_old_book() -> String:
 		if why != "" or farm.side_answer(ID, 4.0).line != Q.line("wrong_straight") or not farm.side_answer(ID, 2.0).ok or not farm.side_answer(ID, Q.LOOK).ok or not farm.side_choose(ID, "mabel").ok:
 			return "Could not go on after loading. " + why
 		var long: int = Q.long_cm(farm, farm.side_state[ID])
-		if not farm.side_answer(ID, -12000.0 - long).ok:
+		if not farm.side_answer(ID, Q.result("chosen", 12, long)).ok:
 			return "Could not measure."
 		why = Kit.again(farm, who, ID)
 		if why != "" or Q.best_of(farm.side_state[ID], 0) != 12 or Q.long_cm(farm, farm.side_state[ID]) != long:
@@ -169,7 +201,8 @@ func test_saved_in_the_middle_and_an_old_book() -> String:
 
 func test_a_guest_beside_dov_only() -> String:
 	return Kit.guest_plays(net, Q, Offers._before_snail, [[&"side_step", "talk", "asked"], [&"side_answer", THREAD, "speed"],
-		[&"side_answer", 2.0, "end"], [&"side_answer", Q.LOOK, "told"], [&"side_choose", "express", "chosen"]])
+		[&"side_answer", 2.0, "end"], [&"side_answer", Q.LOOK, "told"], [&"side_choose", "express", "chosen"],
+		[&"side_answer", func() -> float: return Q.result("chosen", 12, Q.long_cm(GameState, GameState.side_state[ID])), "chosen"]])
 
 
 func _ready_for_it() -> void:
@@ -258,6 +291,16 @@ func _plays(world: RefCounted, farm: Node) -> String:
 		why += await kit.press(Q.line("clear"), how)
 		if kit.section().pins.size() != 0:
 			return how + ": could not start over."
+		# The farm turns a finished thread down. The player has to be able to start over.
+		Kit.away(true)
+		kit.page._hold_until = 0
+		for i: int in 22:
+			kit.section()._pin(4.8 * (i + 1) / 23.0)
+		await kit.run(0.5)
+		Kit.away(false)
+		why += await kit.press(Q.line("clear"), how)
+		if why != "" or GameState.side_state[ID].stage != "asked" or kit.section().pins.size() != 0:
+			return "%s: stuck with a thread that nobody took. %s" % [how, why]
 		kit.section().far = 0.0
 		for i: int in 22:
 			if GameState.side_state[ID].stage == "asked" and not kit.section()._sent:

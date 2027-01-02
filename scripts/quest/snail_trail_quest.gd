@@ -9,6 +9,10 @@ const PICKS: Array[String] = ["comet", "mabel", "express"]
 const LOOK := -21.0
 ## A thread is this times the pins it needed, and its length in centimeters, below zero.
 const PIN := 1000
+## A daily result also has the day in it, counted up to DAY_KINDS, so that it can't count for a later trail.
+## `pins_all` has to stay below A_DAY / PIN.
+const A_DAY := 25 * PIN
+const DAY_KINDS := 39
 const SLIP_STRAIGHT := 1
 const SLIP_OTHER := 2
 ## Straight pieces to a drawn trail.
@@ -116,6 +120,15 @@ static func enough_cm(farm: Node, row: Dictionary) -> int:
 	return ceili(long_cm(farm, row) * float(tune().near_enough))
 
 
+static func _day_kind(at_stage: String) -> int:
+	return today() % DAY_KINDS if at_stage == "chosen" else 0
+
+
+## What the page sends for a thread over `pins` pins that is `cm` long.
+static func result(at_stage: String, pins: int, cm: int) -> float:
+	return -float(_day_kind(at_stage) * A_DAY + pins * PIN + cm)
+
+
 static func race_h() -> float:
 	return tune().track_cm * tune().out_h / tune().trail_cm
 
@@ -148,7 +161,9 @@ func place_problem(farm: Node, who: String, at_stage: String, act: String, arg: 
 		"asked", "chosen":
 			if arg != roundf(arg) or arg > -PIN:
 				return no
-			var pins: int = int(-arg) / PIN
+			if int(-arg) / A_DAY != _day_kind(at_stage):
+				return line("yesterday") if at_stage == "chosen" else no
+			var pins: int = int(-arg) % A_DAY / PIN
 			var cm: int = int(-arg) % PIN
 			if pins < tune().pins_fewest or pins > tune().pins_all or cm < enough_cm(farm, row) or cm > long_cm(farm, row) + 1:
 				return no
@@ -181,9 +196,9 @@ func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	next.value = 0.0
 	match row.stage:
 		"chosen":
-			var pins: int = int(-value) / PIN
+			var pins: int = int(-value) % A_DAY / PIN
 			var out := {"right": true, "stage": "chosen", "value": kept(pins),
-				"line": line("measured", {"long": meters(int(-value) % PIN), "pins": n(pins)})}
+				"line": line("measured", {"long": meters(long_cm(farm, row)), "pins": n(pins)})}
 			if pins <= posys(farm, row) and best_of(row, PIN) > posys(farm, row):
 				out.lab_xp = int(tune().win_xp)
 			return out

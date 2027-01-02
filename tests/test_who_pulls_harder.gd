@@ -90,7 +90,7 @@ func test_every_miss_and_every_late_press() -> String:
 		why = Kit.refused(farm, ID, [Q.TEAM, Q.TEAM - 5, Q.TEAM - 1.5, Q.HELD_POST])
 		if why != "" or not farm.side_answer(ID, Q.TEAM - 3).ok or farm.side_state[ID].stage != "told":
 			return why if why != "" else "Three on each side is right."
-		return Kit.refused(farm, ID, [Q.TEAM - 3, Q.TEAM - 4, Q.GAME - 50]))
+		return Kit.refused(farm, ID, [Q.TEAM - 3, Q.TEAM - 4, Q.result(50)]))
 
 
 func test_the_game_of_the_day() -> String:
@@ -106,12 +106,12 @@ func test_the_game_of_the_day() -> String:
 			var xp: int = farm.lab_xp
 			# A tie is no win.
 			for time: int in [30, theirs]:
-				if not farm.side_answer(ID, Q.GAME - time).ok or farm.lab_xp != xp or Q.best_of(farm.side_state[ID], -1) != time:
+				if not farm.side_answer(ID, Q.result(time)).ok or farm.lab_xp != xp or Q.best_of(farm.side_state[ID], -1) != time:
 					return "%d is not enough on day %d." % [time, day]
-			var why := Kit.refused(farm, ID, [Q.GAME - theirs, Q.GAME - 30, Q.GAME - 1000, Q.GAME - 20.5])
-			if why != "" or farm.side_answer(ID, Q.GAME - 30).line != Q.line("shorter", {"time": "3.0", "best": Q.seconds(theirs)}):
+			var why := Kit.refused(farm, ID, [Q.result(theirs), Q.result(30), Q.result(1000), Q.result(20) - 0.5])
+			if why != "" or farm.side_answer(ID, Q.result(30)).line != Q.line("shorter", {"time": "3.0", "best": Q.seconds(theirs)}):
 				return why if why != "" else "A shorter time needs to be read out."
-			if not farm.side_answer(ID, Q.GAME - theirs - 1).ok or farm.lab_xp != xp + 10 or not farm.side_answer(ID, Q.GAME - theirs - 9).ok or farm.lab_xp != xp + 10:
+			if not farm.side_answer(ID, Q.result(theirs + 1)).ok or farm.lab_xp != xp + 10 or not farm.side_answer(ID, Q.result(theirs + 9)).ok or farm.lab_xp != xp + 10:
 				return "A win pays once a day."
 			if Q.card_of(farm, farm.side_state[ID]).lines[-1] != Q.line("won", {"best": Q.seconds(theirs + 9)}):
 				return "Nobody says that it was won."
@@ -151,6 +151,34 @@ func test_the_game_can_be_won_and_lost() -> String:
 		return "")
 
 
+func test_the_latest_wrong_answer_is_explained() -> String:
+	return Kit.solo(func(farm: Node, who: String) -> String:
+		for answers: Array in [[Q.BOTH, Q.NOTHING], [Q.NOTHING, Q.BOTH]]:
+			farm.side_state[ID] = SideCase.EMPTY.duplicate()
+			if not _to(farm, who, "guess"):
+				return "No question."
+			for answer: float in answers:
+				var why := Kit.miss(farm, Q, answer, Q.line("wrong_both" if answer == Q.BOTH else "wrong_nothing"))
+				if why != "":
+					return why
+		return "")
+
+
+## Somebody who lets go just before midnight, and the farm hears about it just after.
+func test_last_nights_pull_does_not_count_today() -> String:
+	return Kit.solo(func(farm: Node, who: String) -> String:
+		if not _to(farm, who, "told") or not farm.side_choose(ID, "bell").ok:
+			return "No rope."
+		for days: int in [1, 2, 40]:
+			var late: float = Q.result(Q.theirs(farm) + 60)
+			GameClock.elapsed_days += days
+			var xp: int = farm.lab_xp
+			var why := Kit.refused(farm, ID, [late])
+			if why != "" or farm.lab_xp != xp or farm.side_answer(ID, late).line != Q.line("yesterday"):
+				return "A pull from %d days ago counts. %s" % [days, why]
+		return "" if farm.side_answer(ID, Q.result(50)).ok else "Today's own pull has to count.")
+
+
 func test_saved_in_the_middle_and_an_old_book() -> String:
 	return Kit.solo(func(farm: Node, who: String) -> String:
 		if not _to(farm, who, "guess") or farm.side_answer(ID, Q.BOTH).ok:
@@ -160,7 +188,7 @@ func test_saved_in_the_middle_and_an_old_book() -> String:
 				or not farm.side_answer(ID, Q.HELD_POST).ok or not farm.side_answer(ID, Q.TEAM - 2).ok:
 			return "Could not go on after loading. " + why
 		why = Kit.again(farm, who, ID)
-		if why != "" or not farm.side_answer(ID, Q.TEAM - 3).ok or not farm.side_choose(ID, "pompom").ok or not farm.side_answer(ID, Q.GAME - 70).ok:
+		if why != "" or not farm.side_answer(ID, Q.TEAM - 3).ok or not farm.side_choose(ID, "pompom").ok or not farm.side_answer(ID, Q.result(70)).ok:
 			return "Could not finish after loading. " + why
 		why = Kit.again(farm, who, ID)
 		if why != "" or Q.best_of(farm.side_state[ID], -1) != 70:
@@ -171,7 +199,7 @@ func test_saved_in_the_middle_and_an_old_book() -> String:
 func test_a_guest_beside_dov_only() -> String:
 	return Kit.guest_plays(net, Q, Offers._before_tug, [[&"side_step", "talk", "asked"], [&"side_answer", Q.HELD, "guess"],
 		[&"side_answer", Q.SAME, "post"], [&"side_answer", Q.HELD_POST, "teams"], [&"side_answer", Q.TEAM - 2, "teams"],
-		[&"side_answer", Q.TEAM - 3, "told"], [&"side_choose", "mitten", "chosen"], [&"side_answer", Q.GAME - 55, "chosen"]])
+		[&"side_answer", Q.TEAM - 3, "told"], [&"side_choose", "mitten", "chosen"], [&"side_answer", Q.result.bind(55), "chosen"]])
 
 
 func _ready_for_it() -> void:
@@ -258,7 +286,13 @@ func _plays(world: RefCounted, farm: Node) -> String:
 		await _pull(how, 2.0)
 		if why != "" or GameState.side_state[ID].stage != "asked" or kit.section().steady <= 0.3:
 			return "%s, a short pull: %s %s" % [how, why, GameState.side_state[ID]]
+		# The farm turns the finished pull down. Pulling again has to work.
+		Kit.away(true)
 		await _pull(how, 3.0)
+		Kit.away(false)
+		if GameState.side_state[ID].stage != "asked" or kit.section()._sent:
+			return how + ": the rope waits for an answer that never comes."
+		await _pull(how, 5.0)
 		if GameState.side_state[ID].stage != "guess":
 			return "%s: pulling did nothing, %s s" % [how, kit.section().steady]
 		why = await kit.press(Q.line("same", {"n": "200"}), how)

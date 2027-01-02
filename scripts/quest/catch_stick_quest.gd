@@ -60,6 +60,12 @@ static func phase(row: Dictionary) -> int:
 	return row.found % PHASES if row.stage == "chosen" else FREE
 
 
+## The same, but a stick whose holder has left the game or Tamsin's side is free again.
+static func phase_now(farm: Node, row: Dictionary) -> int:
+	var there: bool = row.by in farm.players_present() and HillQuests.is_at(farm, row.by, GIVERS[ID])
+	return phase(row) if there else FREE
+
+
 static func last_cm(row: Dictionary) -> int:
 	return row.found / PHASES if row.stage == "chosen" else 0
 
@@ -91,21 +97,22 @@ func place_problem(farm: Node, who: String, at_stage: String, act: String, arg: 
 		return no
 	var caught: int = int(CATCH - arg)
 	match at_stage:
-		"asked": return "" if caught > 0 and caught < stick_cm() else no
+		"asked": return "" if caught >= tune().catch_fewest and caught < stick_cm() else no
 		"marks":
 			var at: int = int(MARK - arg)
 			if at <= 0 or at >= stick_cm():
 				return no
 			return _hint(at) if row.found and at == int(row.value) else ""
 		"chosen":
+			var now: int = phase_now(farm, row)
 			match arg:
-				HOLD: return "" if phase(row) != HELD or row.by != who else no
-				LET_GO: return "" if phase(row) == HELD and row.by == who else no
-				PUT_DOWN: return "" if phase(row) != FREE else no
-			if caught <= 0 or caught > stick_cm() or phase(row) == HELD or (phase(row) == DROPPED and row.by == who):
+				HOLD: return "" if now != HELD or row.by != who else no
+				LET_GO: return "" if now == HELD and row.by == who else no
+				PUT_DOWN: return "" if now != FREE else no
+			if caught < tune().catch_fewest or caught > stick_cm() or now == HELD or (now == DROPPED and row.by == who):
 				return no
 			# A friend is waiting to see every catch. Alone, only a better one changes anything.
-			if phase(row) == FREE and caught >= best_of(row, stick_cm()):
+			if now == FREE and caught >= best_of(row, stick_cm()):
 				return line("missed") if caught == stick_cm() else line("slower", {"cm": n(caught), "best": n(best_of(row, 0))})
 			return ""
 	return no
@@ -203,7 +210,8 @@ static func card_of(farm: Node, row: Dictionary, who: String = "") -> Dictionary
 
 static func _board(farm: Node, row: Dictionary, who: String, page: Dictionary) -> void:
 	var best: int = best_of(row, 0)
-	match phase(row):
+	var now: int = phase_now(farm, row)
+	match now:
 		HELD: page.lines = [line("holding" if row.by == who else "friend_holds")]
 		DROPPED: page.lines = [line("dropped")]
 		_:
@@ -211,13 +219,13 @@ static func _board(farm: Node, row: Dictionary, who: String, page: Dictionary) -
 			if row.value == 0.0 and row.found == 0:
 				page.lines.push_front(line(by_quade(farm, "end_" + row.pick)))
 	var last: int = last_cm(row)
-	if last > 0 and phase(row) == FREE:
+	if last > 0 and now == FREE:
 		page.lines.append(line("missed") if last == stick_cm() else line("last", {"cm": n(last), "time": seconds(last)}))
 	if best > 0 and best != last:
 		page.lines.append(line("best", {"cm": n(best)}))
-	if phase(row) == HELD and row.by == who:
+	if now == HELD and row.by == who:
 		page.choices[LET_GO] = line("let_go")
 	else:
 		page.choices[HOLD] = line("hold")
-	if phase(row) != FREE:
+	if now != FREE:
 		page.choices[PUT_DOWN] = line("put_down")

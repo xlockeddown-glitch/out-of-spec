@@ -24,6 +24,8 @@ var _marks: Array[Button] = []
 var _way: int = 0
 var _creep: float = 0.0
 var _dragging: bool = false
+## A press before the friend let go, or too soon after it: this drop can't be caught any more.
+var _lost: bool = false
 
 
 func quest() -> String:
@@ -75,18 +77,23 @@ func _mine() -> bool:
 
 
 func _changed() -> void:
-	var now: int = Q.phase(row())
+	var now: int = Q.phase_now(GameState, row())
+	# A stick that this player still had from an earlier visit goes back on the board.
+	var left_over: bool = _stage == "?" and now != Q.FREE and _mine()
 	if row().stage != _stage or now != _phase:
-		# A friend has let go: the stick starts to fall on this screen now.
-		if row().stage == "chosen" and now == Q.DROPPED and not _mine():
+		# A friend has let go: the stick starts to fall on this screen now. Who opens the page later has missed it.
+		if row().stage == "chosen" and now == Q.DROPPED and _stage == "chosen" and not _mine():
 			state = FALLING
 			time = 0.0
 		else:
 			state = IDLE
+			_lost = false
 		_stage = row().stage
 		_phase = now
 		_outbox.clear()
-	_big.visible = _stage == "asked" or (_stage == "chosen" and (now == Q.FREE or not _mine()))
+		if left_over:
+			send(Q.PUT_DOWN)
+	_big.visible = _stage == "asked" or (_stage == "chosen" and (now == Q.FREE or (not _mine() and (now == Q.HELD or state != IDLE))))
 	for button: Button in _marks:
 		button.visible = _stage == "marks"
 	_name_key()
@@ -104,11 +111,22 @@ func _press() -> void:
 			state = EARLY
 			time = 0.0
 		FALLING:
-			_caught_at = Q.fallen(time)
-			state = CAUGHT
-			time = 0.0
+			if _lost:
+				return
+			if ceili(Q.fallen(time)) < Q.tune().catch_fewest:
+				# Nobody is that quick, so it was a guess. A friend's stick falls on without this player.
+				_lost = _phase == Q.DROPPED
+				if not _lost:
+					state = EARLY
+			else:
+				_caught_at = Q.fallen(time)
+				state = CAUGHT
+				time = 0.0
 		_:
-			if _phase == Q.FREE and not (state == CAUGHT and time < LOOK_S):
+			if _phase == Q.HELD and not _mine():
+				state = EARLY
+				_lost = true
+			elif _phase == Q.FREE and not (state == CAUGHT and time < LOOK_S):
 				state = WAITING
 				time = _dice.randf_range(Q.tune().wait_least, Q.tune().wait_most)
 	_name_key()
@@ -130,7 +148,17 @@ func _on_paper(event: InputEvent) -> void:
 		_set_mark(roundi((HAND_Y - event.position.y) / CM))
 
 
+## Somebody who closes the page doesn't hold the stick any longer.
+func _exit_tree() -> void:
+	if _stage == "chosen" and _phase == Q.HELD and _mine():
+		FarmCommands.request.call_deferred(&"side_answer", [Q.ID, Q.PUT_DOWN])
+
+
 func tick(delta: float) -> void:
+	if _stage == "chosen" and page != null and Q.phase_now(GameState, row()) != _phase:
+		# A friend can walk off or leave the game with the stick. The farm has no news about that.
+		_changed()
+		page._refresh()
 	match state:
 		WAITING:
 			time -= delta
@@ -174,7 +202,7 @@ func _draw_paper() -> void:
 		CAUGHT: fell = _caught_at
 		MISSED: fell = Q.stick_cm()
 		TESTING: fell = Q.fallen(minf(time, Q.tune().last_mark_s))
-	if _stage == "chosen" and _phase == Q.DROPPED and _mine():
+	if _stage == "chosen" and _phase == Q.DROPPED and (_mine() or state == IDLE):
 		fell = Q.stick_cm()
 	# Ferro holds the top end, or the friend does.
 	var above: bool = _stage != "marks"
@@ -192,8 +220,8 @@ func _draw_paper() -> void:
 			write(Vector2(226, 40), Q.line("mark_at", {"cm": FieldDay.n(mark)}), INK, 24, 110)
 	elif state == CAUGHT:
 		write(Vector2(226, 40), Q.line("mark_at", {"cm": FieldDay.n(ceili(_caught_at))}), INK, 26, 110)
-	elif state in [EARLY, MISSED]:
-		write(Vector2(200, 40), Q.line("too_early" if state == EARLY else "missed_it"), PaperTheme.RUST_INK, 22, 136)
+	elif _lost or state in [EARLY, MISSED]:
+		write(Vector2(200, 40), Q.line("too_early" if _lost or state == EARLY else "missed_it"), PaperTheme.RUST_INK, 22, 136)
 
 
 ## The stick with its marks, `fell` centimeters lower than where it was held. Its lower end starts at the hand.

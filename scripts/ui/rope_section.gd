@@ -17,6 +17,8 @@ var _out: float = 0.0
 var _running: bool = false
 var _stage: String = "?"
 var _sent: bool = false
+## The day that the daily game was started on.
+var _day: int = 0
 var _pull: Button
 
 
@@ -45,7 +47,14 @@ func _changed() -> void:
 	super()
 
 
+func _not_taken() -> void:
+	# The daily game starts over by itself, once the rope is slack.
+	if _stage != "chosen":
+		_start_over()
+
+
 func _start_over() -> void:
+	_day = FieldDay.today()
 	pull = 0.0
 	steady = 0.0
 	_out = 0.0
@@ -65,6 +74,8 @@ func half() -> float:
 func tick(delta: float) -> void:
 	if not _pulling():
 		return
+	if _stage == "chosen" and not _sent and _day != FieldDay.today():
+		_start_over()  # The green moves in another way from now on.
 	pull = clampf(pull + (GROWS if _holding else -DROPS) * delta, 0.0, TOP_N)
 	_paper.queue_redraw()
 	if _sent:
@@ -81,7 +92,7 @@ func tick(delta: float) -> void:
 	if _stage == "chosen":
 		if _running and (_out >= SLACK_S or steady * 10.0 >= Q.LONGEST):
 			_sent = true
-			send(Q.GAME - mini(int(steady * 10.0), Q.LONGEST))
+			send(Q.result(mini(int(steady * 10.0), Q.LONGEST)))
 	elif steady >= Q.tune().hold_s:
 		_sent = true
 		send(Q.HELD if _stage == "asked" else Q.HELD_POST)

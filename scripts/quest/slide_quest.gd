@@ -112,6 +112,17 @@ static func _hint(seat: int) -> String:
 	return line("wrong_mat" if SEATS[seat] == "mat" else "wrong_blanket")
 
 
+func mended(row: Dictionary) -> void:
+	super(row)
+	match row.stage:
+		"seats": row.found = mini(row.found, SEATS.size() - 1)
+		"ride":
+			# Only a seat that stays put can have been a wrong answer.
+			for seat: int in SEATS.size():
+				if ride_s(slope(row), SEATS[seat]) > 0.0:
+					row.found &= ~(1 << seat)
+
+
 func step(farm: Node, row: Dictionary, _action: String) -> Dictionary:
 	row.stage = "asked"
 	return {"row": row, "line": card_of(farm, row).lines[0]}
@@ -131,7 +142,7 @@ func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 		"ride":
 			var seat: int = int(SIT - value)
 			if ride_s(slope(row), SEATS[seat]) == 0.0:
-				return {"right": false, "line": "", "hint": _hint(seat), "hint_bit": 1 << seat, "value": 0.0}
+				return {"right": false, "line": "", "hint": _hint(seat), "hint_bit": 1 << seat, "value": float(seat)}
 			next.stage = "snail"
 			next.found = 0
 		"snail": next.stage = "told"
@@ -188,7 +199,8 @@ static func card_of(_farm: Node, row: Dictionary) -> Dictionary:
 			page.lines = [line("slid_mat", with), line("list_of_seats", with), line("ride", with)]
 			for seat: int in SEATS.size():
 				if row.found & (1 << seat):
-					page.explanation = _hint(seat)
+					if seat == int(row.value) or not page.has("explanation"):
+						page.explanation = _hint(seat)
 				else:
 					page.choices[SIT - seat] = line("sit_" + SEATS[seat])
 			if page.has("explanation"):

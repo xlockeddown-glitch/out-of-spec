@@ -77,7 +77,7 @@ func test_every_miss_and_every_late_press() -> String:
 		if not farm.side_step(ID, "talk").ok:
 			return "Could not start."
 		# The whole stick is a miss, and a miss is never written down here.
-		var why := Kit.refused(farm, ID, [Q.CATCH, Q.CATCH - 60, Q.CATCH - 12.5, Q.MARK - 30, Q.HOLD, 30.0, "snail"])
+		var why := Kit.refused(farm, ID, [Q.CATCH, Q.CATCH - 1, Q.CATCH - 2, Q.CATCH - 60, Q.CATCH - 12.5, Q.MARK - 30, Q.HOLD, 30.0, "snail"])
 		if why != "" or not farm.side_answer(ID, Q.CATCH - 41).ok or farm.side_state[ID].stage != "marks":
 			return why if why != "" else "Any catch will do."
 		why = Kit.refused(farm, ID, [Q.CATCH - 41, Q.MARK, Q.MARK - 60, Q.MARK - 29.5, 30.0, Q.HOLD])
@@ -157,7 +157,7 @@ func test_two_players_with_one_stick() -> String:
 				return "Only the one who holds it can let go, and nobody catches it before that."
 			if not net._both(func() -> bool: return Q.phase(guest.commands.state.side_state[ID]) == Q.HELD and guest.commands.state.side_state[ID].by == pair[2]):
 				return "The other one can't see who holds the stick."
-			if not holds.call(Q.LET_GO) or holds.call(Q.CATCH - 10) or holds.call(Q.LET_GO) or not catches.call(Q.CATCH - pair[3]):
+			if not holds.call(Q.LET_GO) or holds.call(Q.CATCH - 10) or holds.call(Q.LET_GO) or catches.call(Q.CATCH - 1) or catches.call(Q.CATCH - 2) or not catches.call(Q.CATCH - pair[3]):
 				return "The other one catches it, and not the one who let go."
 			var row: Dictionary = farm.side_state[ID]
 			if Q.phase(row) != Q.FREE or Q.last_cm(row) != pair[3] or Q.best_of(row, 0) != pair[3]:
@@ -172,6 +172,31 @@ func test_two_players_with_one_stick() -> String:
 				return "%d cm: %s" % [cm, farm.side_state[ID]]
 		# The one who waits can take the stick over when the other one has left.
 		return "" if host.call(Q.HOLD) and friend.call(Q.HOLD) and farm.side_state[ID].by == two and host.call(Q.PUT_DOWN) else "The stick is stuck.")
+
+
+## Somebody walks off or leaves the game with the stick, before and after letting go.
+func test_a_holder_who_is_gone_holds_nothing() -> String:
+	return net._play(func(farm: Node, guest: Node) -> String:
+		Offers._before_stick(farm)
+		farm.side_quests()
+		var two: String = net._id(guest)
+		var one: String = farm.local_player_id
+		net._walk(one, GroundfallCamp.stand_at("tamsin"))
+		for found: int in [Q.HELD, Q.DROPPED]:
+			for gone: String in ["away", "left"]:
+				net._walk(two, GroundfallCamp.stand_at("tamsin"))
+				farm.side_state[ID].merge({"stage": "chosen", "pick": "snail", "value": 0.0, "found": found, "by": two}, true)
+				GameState.side_changed.emit()
+				if Q.phase_now(farm, farm.side_state[ID]) != found or (found == Q.HELD and farm.side_answer(ID, Q.CATCH - 15).ok):
+					return "The stick is not in the friend's hand."
+				if gone == "away":
+					net._walk(two, Vector2.ZERO)
+				else:
+					farm.side_state[ID].by = "someone who left"
+				var page := Q.card_of(farm, farm.side_state[ID], one)
+				if Q.phase_now(farm, farm.side_state[ID]) != Q.FREE or page.choices.has(Q.PUT_DOWN) or not page.choices.has(Q.HOLD) or not farm.side_answer(ID, Q.CATCH - 15).ok:
+					return "Nobody can play after the friend has gone (%s, %d)." % [gone, found]
+		return "")
 
 
 func _ready_for_it() -> void:
@@ -218,11 +243,13 @@ static func samples() -> Array:
 
 
 func _fits(world: RefCounted, farm: Node) -> String:
+	Kit.friend("tamsin")
 	for choice: String in [VoteCase.STAY, VoteCase.DOWN]:
 		GameState.groundfall_state.vote.choice = choice
 		var why: String = await kit.all_fit(world, farm, Q, Section, samples(), ["marks"])
 		if why != "":
 			return choice + ": " + why
+	Kit.friend("")
 	return ""
 
 
@@ -299,6 +326,7 @@ func _plays(world: RefCounted, farm: Node) -> String:
 		if why != "" or Q.best_of(GameState.side_state[ID], 0) not in [7, 8]:
 			return "%s: the board. %s %s" % [how, why, GameState.side_state[ID]]
 		# A friend lets go, and this player catches it.
+		Kit.friend("tamsin")
 		GameState.side_state[ID].merge({"found": 32 + Q.HELD, "by": "someone"}, true)
 		GameState.side_changed.emit()
 		await kit.frames(3)
@@ -318,5 +346,75 @@ func _plays(world: RefCounted, farm: Node) -> String:
 		await kit.run(1.2)
 		if Q.phase(GameState.side_state[ID]) != Q.FREE or Q.last_cm(GameState.side_state[ID]) not in [17, 18]:
 			return "%s: the friend's stick. %s" % [how, GameState.side_state[ID]]
+		why = await _mash(how)
+		if why == "":
+			why = await _gone(world, farm, run[1])
+		Kit.friend("")
+		if why != "":
+			return "%s: %s" % [how, why]
 		kit.page.free()
+	return ""
+
+
+func _friend_has(found: int) -> void:
+	GameState.side_state[ID].merge({"found": found, "by": "someone"}, true)
+	GameState.side_changed.emit()
+	await kit.frames(3)
+
+
+## Pressing all the time while the friend still holds the stick, and right after the drop: neither catches it.
+func _mash(how: String) -> String:
+	for before_it: bool in [true, false]:
+		await _friend_has(Q.HELD)
+		var drawing := kit.section()
+		drawing.set_process(false)
+		if before_it:
+			await kit.press(Q.line("wait"), how)
+			if drawing.state != Section.EARLY:
+				return "An early press goes unnoticed."
+		await _friend_has(Q.DROPPED)
+		if drawing.state != Section.FALLING:
+			return "Nothing fell after an early press."
+		for i: int in 30:
+			if drawing.state == Section.FALLING:
+				kit.push(drawing._big, true, how)
+				kit.push(drawing._big, false, how)
+				drawing._process(0.02)
+		await kit.run(2.0)
+		var row: Dictionary = GameState.side_state[ID]
+		if Q.phase(row) != Q.FREE or Q.last_cm(row) != Q.stick_cm():
+			return "Mashing caught the stick: %s" % row
+		await _friend_has(0)
+		if drawing.state != Section.IDLE or drawing._lost:
+			return "The early press counts for the next drop as well."
+	return ""
+
+
+## The page is opened after the drop, the friend leaves while holding, and the player closes the page while holding.
+func _gone(world: RefCounted, farm: Node, size: int) -> String:
+	await _friend_has(Q.DROPPED)
+	kit.page.free()
+	await kit.open(world, farm, Q, Kit.SIZES[size])
+	await kit.run(2.0)
+	if kit.section().state != Section.IDLE or Q.phase(GameState.side_state[ID]) != Q.DROPPED or kit.find(Q.line("hold")) == null or kit.section()._big.visible:
+		return "Opening the page late plays the fall: %s" % GameState.side_state[ID]
+	await _friend_has(Q.HELD)
+	Kit.friend("")
+	await kit.run(0.1)
+	if not kit.section()._big.visible or kit.find(Q.line("put_down")) != null or kit.find(Q.line("drop")) == null:
+		return "The stick is still in the hand of somebody who left."
+	Kit.friend("tamsin")
+	for closed: bool in [true, false]:
+		GameState.side_state[ID].merge({"found": Q.HELD, "by": GameState.local_player_id}, true)
+		if closed:
+			GameState.side_changed.emit()
+			await kit.frames(3)
+		kit.page.free()
+		await kit.frames(3)
+		if closed and Q.phase(GameState.side_state[ID]) != Q.FREE:
+			return "Whoever closes the page still holds the stick."
+		await kit.open(world, farm, Q, Kit.SIZES[size])
+		await kit.run(0.5)
+		if Q.phase(GameState.side_state[ID]) != Q.FREE:
+			return "The stick from the last visit is still in the hand."
 	return ""

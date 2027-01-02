@@ -67,6 +67,11 @@ func _changed() -> void:
 	_paper.queue_redraw()
 
 
+## The farm has answered, or no answer came, and the quest is still where it was: the player can try again.
+func _not_taken() -> void:
+	pass
+
+
 func tick(_delta: float) -> void:
 	pass
 
@@ -152,7 +157,10 @@ func send(value: float) -> void:
 
 func _post(value: float) -> void:
 	var focused: Control = get_viewport().gui_get_focus_owner()
+	var before: Dictionary = row().duplicate()
 	await page._send(&"side_answer", value)
+	if is_inside_tree() and row().stage == before.stage and row().found == before.found:
+		_not_taken()
 	# The page moves on to Close after every answer. Here the same key is wanted again.
 	if is_inside_tree() and is_instance_valid(focused) and focused.is_visible_in_tree() and focused in page._stops:
 		focused.grab_focus()

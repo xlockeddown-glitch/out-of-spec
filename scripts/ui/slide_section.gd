@@ -40,15 +40,20 @@ func _changed() -> void:
 		button.visible = now.stage in ["asked", "seats", "snail", "chosen"]
 	if _seen.is_empty() or now.stage != _seen.stage or now.found != _seen.found or now.value != _seen.value:
 		if Q.on_board(now) != "":
-			angle = 0.0
-			_off = -1.0
-			_sent = false
+			_not_taken()
 		if not _seen.is_empty():
 			_see_ride(now)
 		if now.stage != "snail":
 			_slope = Q.slope(now)
 	_seen = now.duplicate()
 	super()
+
+
+## The board is flat again, for the next try.
+func _not_taken() -> void:
+	angle = 0.0
+	_off = -1.0
+	_sent = false
 
 
 ## A seat has just been tried, by this player or by the other one.

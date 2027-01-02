@@ -16,8 +16,7 @@ const NOTHING := -23.0
 ## Teams of 1 to MOST on each side are TEAM - 1 to TEAM - MOST.
 const TEAM := -30.0
 const MOST := 4
-## The daily game: GAME less the tenths of a second in the green.
-const GAME := -1000.0
+## The most tenths of a second in the daily game.
 const LONGEST := 999
 const SLIP_BOTH := 1
 const SLIP_NOTHING := 2
@@ -85,6 +84,11 @@ static func half_at(time: float) -> float:
 	return maxf(tune().green_least, tune().green_half - time)
 
 
+## What the page sends for the daily game. The day is in it, so that it can't count for a later one.
+static func result(tenths: int) -> float:
+	return -kept(tenths)
+
+
 static func seconds(tenths: int) -> String:
 	return SP811.number(tenths / 10.0, 1)
 
@@ -119,9 +123,11 @@ func place_problem(farm: Node, who: String, at_stage: String, act: String, arg: 
 				return no
 			return _hint(row, arg) if arg == TEAM - MOST and row.found & SLIP_TORN else ""
 		"chosen":
-			if arg > GAME or arg < GAME - LONGEST or arg != roundf(arg):
+			if arg > -BASE or arg != roundf(arg):
 				return no
-			var time: int = int(GAME - arg)
+			if int(-arg) / BASE != today():
+				return line("yesterday")
+			var time: int = int(-arg) % BASE
 			return "" if time > best_of(row, -1) else line("shorter", {"time": seconds(time), "best": seconds(best_of(row, 0))})
 	return no
 
@@ -143,7 +149,7 @@ static func _hint(row: Dictionary, value: float) -> String:
 
 func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	if row.stage == "chosen":
-		var time: int = int(GAME - value)
+		var time: int = int(-value) % BASE
 		var out := {"right": true, "stage": row.stage, "value": kept(time), "line": line("held", {"time": seconds(time)})}
 		if time > theirs(farm) and best_of(row, 0) <= theirs(farm):
 			out.lab_xp = int(tune().win_xp)
@@ -156,7 +162,7 @@ func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 		"post": next.stage = "teams"
 		"guess":
 			if value != SAME:
-				return {"right": false, "line": "", "hint": _hint(row, value), "hint_bit": _slip(value), "value": 0.0}
+				return {"right": false, "line": "", "hint": _hint(row, value), "hint_bit": _slip(value), "value": value}
 			next.stage = "post"
 		"teams":
 			var each: int = int(TEAM - value)
@@ -201,7 +207,9 @@ static func card_of(farm: Node, row: Dictionary) -> Dictionary:
 			for value: float in [BOTH, NOTHING]:
 				if row.found & _slip(value):
 					page.choices.erase(value)
-					page.explanation = _hint(row, value)
+					# The latest wrong answer is the one to explain.
+					if row.value == value or not page.has("explanation"):
+						page.explanation = _hint(row, value)
 		"post":
 			page.lines = [line("uncovered", with), line("tied", with)]
 		"teams":

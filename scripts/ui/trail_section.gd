@@ -94,6 +94,10 @@ func thread_cm() -> int:
 	return roundi(Q.length(thread()) * 100.0)
 
 
+func _not_taken() -> void:
+	_sent = false
+
+
 func _clear() -> void:
 	if not _sent or row().stage == "chosen":
 		pins.clear()
@@ -116,7 +120,7 @@ func _pin(at: float) -> void:
 	_paper.queue_redraw()
 	if thread_cm() >= Q.enough_cm(GameState, row()):
 		_sent = true
-		send(-float(pins.size() * Q.PIN + mini(thread_cm(), Q.long_cm(GameState, row()))))
+		send(Q.result(row().stage, pins.size(), mini(thread_cm(), Q.long_cm(GameState, row()))))
 
 
 func _on_paper(event: InputEvent) -> void:

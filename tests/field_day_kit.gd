@@ -19,6 +19,17 @@ static func at_camp(farm: Node, who: String, where: String) -> void:
 	farm._walkers().stand(who, ClaimPatch.ground(GroundfallCamp.stand_at(where)))
 
 
+## A friend who stands beside `where` on the real farm, or who has left the game.
+static func friend(where: String) -> void:
+	CoopSession.players.erase("someone")
+	GameState._walkers().out.erase("someone")
+	if where != "":
+		CoopSession.players.append("someone")
+		at_camp(GameState, "someone", where)
+		# Nobody sends word for this friend, so the farm would soon think that they had left.
+		GameState._walkers()._heard_at["someone"] = Time.get_ticks_msec() + 600000
+
+
 static func solo(body: Callable) -> String:
 	return Solo.new()._with(body)
 
@@ -58,6 +69,15 @@ static func again(farm: Node, who: String, id: String) -> String:
 	return why if why != "" else "" if farm.side_state[id] == before else "Lost the row on reload: %s" % farm.side_state[id]
 
 
+## Loads a book in which the quest's row was damaged.
+static func damaged(farm: Node, who: String, id: String, row: Dictionary) -> String:
+	var saved: Dictionary = farm.farm_to_dict()
+	saved.side_state[id] = SideCase.EMPTY.merged(row, true)
+	var why: String = farm.farm_from_dict(bytes_to_var(var_to_bytes(saved)))
+	at_camp(farm, who, FieldDay.GIVERS[id])
+	return why
+
+
 static func old_book(farm: Node, id: String) -> String:
 	var saved: Dictionary = farm.farm_to_dict()
 	saved.side_state.erase(id)
@@ -78,7 +98,8 @@ static func gate(before_it: Callable, before: Callable, id: String) -> String:
 		return "" if farm.quest_state.has(id) else "Never offered.")
 
 
-## Every task as a guest, over the real connection: [action, argument, the stage after it]. Each is refused from
+## Every task as a guest, over the real connection: [action, argument, the stage after it]. An argument with the
+## day in it is made when it is needed. Each is refused from
 ## anywhere else first.
 static func guest_plays(net: RefCounted, Q: GDScript, before: Callable, tasks: Array) -> String:
 	return net._play(func(farm: Node, guest: Node) -> String:
@@ -88,7 +109,7 @@ static func guest_plays(net: RefCounted, Q: GDScript, before: Callable, tasks: A
 		farm.side_quests()
 		var who: String = net._id(guest)
 		for task: Array in tasks:
-			var args := [id, task[1]]
+			var args := [id, task[1].call() if task[1] is Callable else task[1]]
 			var was: Dictionary = farm.side_state[id].duplicate()
 			for away: String in ["home", "ferro", "transit", "camp"]:
 				net._walk(who, Vector2.ZERO if away == "home" else GroundfallCamp.stand_at("ferro" if away == "ferro" else giver))
@@ -261,6 +282,14 @@ func all_fit(world: RefCounted, farm: Node, Q: GDScript, script: GDScript, sampl
 				return "%s %s: %s" % [size, sample, why]
 		page.free()
 	return ""
+
+
+## The farm takes nothing from this player for as long as `away` is true.
+static func away(is_away: bool) -> void:
+	if is_away:
+		GameState._in_transit[GameState.local_player_id] = 1
+	else:
+		GameState._in_transit.erase(GameState.local_player_id)
 
 
 func find(caption: String) -> Button:

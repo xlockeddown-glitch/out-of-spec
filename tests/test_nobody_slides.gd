@@ -150,6 +150,28 @@ func test_saved_in_the_middle_and_an_old_book() -> String:
 		return why if why != "" or Q.slope(farm.side_state[ID]) != 25 else Kit.old_book(farm, ID))
 
 
+func test_a_damaged_save_can_go_on() -> String:
+	return Kit.solo(func(farm: Node, who: String) -> String:
+		_offer(farm, who)
+		for found: int in [3, 7, 1023]:
+			var why := Kit.damaged(farm, who, ID, {"stage": "seats", "found": found})
+			if why != "" or not farm.side_answer(ID, _next(farm)).ok or farm.side_state[ID].stage != "ride":
+				return "Stuck at the board with %d. %s" % [found, why]
+			why = Kit.damaged(farm, who, ID, {"stage": "ride", "found": found})
+			if why != "" or not Q.card_of(farm, farm.side_state[ID]).choices.has(Q.SIT) or not farm.side_answer(ID, Q.SIT).ok:
+				return "Nothing to sit on with %d. %s" % [found, why]
+		for quest: String in FieldDay.GIVERS:
+			var why := Kit.damaged(farm, who, quest, {"stage": "chosen"})
+			if why != "" or farm.side_state[quest].pick != SideCase.rules(quest).picks("chosen")[0]:
+				return "%s has no choice. %s" % [quest, why]
+		# What is in order stays as it is.
+		for row: Dictionary in [{"stage": "seats", "found": 2}, {"stage": "ride", "found": 6}, {"stage": "chosen", "pick": "sheets", "value": 25.0, "found": 6}]:
+			var why := Kit.damaged(farm, who, ID, row)
+			if why != "" or farm.side_state[ID] != SideCase.EMPTY.merged(row, true):
+				return "Changed a good row: %s %s" % [farm.side_state[ID], why]
+		return "")
+
+
 func test_a_guest_beside_tamsin_only() -> String:
 	return Kit.guest_plays(net, Q, Offers._before_slide, [[&"side_step", "talk", "asked"], [&"side_answer", Q.EMPTY, "asked"],
 		[&"side_answer", Q.FULL, "seats"], [&"side_answer", Q.SLID, "seats"], [&"side_answer", Q.SLID - 1, "seats"], [&"side_answer", Q.SLID - 2, "ride"],
@@ -223,6 +245,15 @@ func _plays(world: RefCounted, farm: Node) -> String:
 				if GameState.side_state[ID] != before:
 					return "%s: the %s slid after %d of %d presses." % [how, thing, i, presses]
 				why += await kit.press(Q.line("more"), how)
+			if thing == "full":
+				# The farm turns this one down. The board has to be flat again and work once more.
+				Kit.away(true)
+				await kit.run(2.5)
+				Kit.away(false)
+				if GameState.side_state[ID] != before or kit.section().angle != 0.0:
+					return how + ": the board waits for an answer that never comes."
+				for i: int in presses:
+					why += await kit.press(Q.line("more"), how)
 			await kit.run(2.5)
 			if why != "" or GameState.side_state[ID] == before:
 				return "%s: the %s never slid. %s" % [how, thing, why]
