@@ -8,7 +8,7 @@ const PAL: String = "player_2"
 ## The day index of the time these run at: the clock counts from 1.
 const TODAY: int = DAY + 1
 const LAVA: String = "lava_crawl"
-const PLACES: Array[String] = ["lava_crawl", "valles_crawl", "olympus_crawl", "polar_crawl"]
+const PLACES: Array[String] = ["lava_crawl", "valles_crawl", "olympus_crawl", "polar_crawl", AquiferCrawl.ID, IceCrawl.ID]
 
 
 func _farm(place: String) -> State:
@@ -47,11 +47,12 @@ func test_every_day_deals_five_and_the_first_are_close() -> String:
 			var days: Dictionary = {}
 			for day: int in 60:
 				var deal := CaveFinds.deal(77, place, day)
-				if deal.size() != int(CaveFinds.of(place).per_day):
+				if deal.size() != 5 or deal.size() != int(CaveFinds.of(place).per_day):
 					return "%s has %d finds on day %d." % [place, deal.size(), day]
 				days[str(deal)] = true
 				var same: Dictionary = {}
-				if deal.filter(func(one: Dictionary) -> bool: return ground.has(one.cell)).size() < (1 if place == "valles_crawl" else 2):
+				var minimum := 1 if place in [VallesCrawl.ID, AquiferCrawl.ID, IceCrawl.ID] else 2
+				if deal.filter(func(one: Dictionary) -> bool: return ground.has(one.cell)).size() < minimum:
 					return "Nobody gets to one in %s on day %d without solving anything." % [place, day]
 				for one: Dictionary in deal:
 					kinds[one.kind] = true
@@ -68,6 +69,28 @@ func test_every_day_deals_five_and_the_first_are_close() -> String:
 				return "%s is too much the same: %d kinds, %d spots, %d days." % [place, kinds.size(), spots.size(), days.size()]
 			farm.free()
 		return "")
+
+
+func test_windows_and_buckets_leave_the_other_sites_clear() -> String:
+	for place: String in [AquiferCrawl.ID, IceCrawl.ID]:
+		var area := WalkArea.get_area(place)
+		var sites := CaveFinds.cells(place, true)
+		for part: Dictionary in area.nodes + area.pieces + area.fishing_spots:
+			if part.cell in sites:
+				return "A find covers %s." % part.id
+		for cell: Vector2i in sites:
+			for animal: Dictionary in Meetings.CAVES.values():
+				if animal.area == place and cell in animal.cells:
+					return "A find covers the rabbits in %s." % place
+			for visit: Array in DataManager.get_value(&"chance_talks", "places/" + place + "/cells"):
+				if cell.distance_to(Vector2i(visit[0], visit[1])) * WalkArea.CELL_M <= WalkArea.REACH_M:
+					return "A find is within reach of a visitor in %s." % place
+			if place == IceCrawl.ID:
+				if cell in CaveFrost.FIRST + CaveFrost.SECOND + CaveFrost.DEEP:
+					return "A window covers a frost strip."
+			elif cell in CaveSieve.WEST + CaveSieve.EAST + [CaveSieve.NORTH] or cell in DripMarbles.SITES[DripMarbles.AREAS.find(place)]:
+				return "A bucket covers wet grit or a bowl."
+	return ""
 
 
 ## The pinned number is what the game dealt before Nearly (slice 1265) put a side passage on the cleft of Valles.
@@ -108,7 +131,7 @@ func test_the_words_the_goods_and_the_looks_are_there() -> String:
 			if (look as MeshInstance3D).mesh.get_surface_count() == 0 if look is MeshInstance3D else look.get_child_count() == 0:
 				return "%s has no look." % kind
 	root.free()
-	return "" if lines.size() == 20 else "%d kinds, not twenty." % lines.size()
+	return "" if lines.size() == 30 else "%d kinds, not thirty." % lines.size()
 
 
 # --- The host ---------------------------------------------------------------------
@@ -125,7 +148,7 @@ func test_the_host_gives_each_find_once() -> String:
 					return "%s was there to open." % [bad]
 			var far: Vector3 = deal[1].at
 			for away: Callable in [func() -> void: farm.player_places[ME] = ["farm", 0], func() -> void: farm.walkers_node.in_area.erase(ME),
-					func() -> void: _stand(farm, ME, place, far), func() -> void: _stand(farm, ME, "ice_crawl", first.at)]:
+					func() -> void: _stand(farm, ME, place, far), func() -> void: _stand(farm, ME, IceCrawl.ID if place == LAVA else LAVA, first.at)]:
 				away.call()
 				if farm.grab_drifter(first.id, TODAY, ME) != CaveFinds.word("closer"):
 					return "Opened from somewhere else in %s." % place
@@ -267,7 +290,7 @@ func test_they_open_with_the_key_the_pad_and_a_click() -> String:
 				_walk_to(scene, find.at)
 				if scene.nearest_target().get("hint", "") != "[%s] %s" % [Controls.prompt(&"interact"), CaveFinds.of(place).verb]:
 					return "The %s says: %s" % [way, scene.nearest_target()]
-				for press: int in 3:
+				for press: int in int(CaveFinds.of(place).presses):
 					_turn(view, find, false)
 					if find.mine or find.gone:
 						return "Open after %d presses with the %s." % [press, way]
@@ -284,7 +307,7 @@ func test_they_open_with_the_key_the_pad_and_a_click() -> String:
 						return "One press counted twice."
 					view._process(0.31)
 				if not find.mine or find.id not in GameState.belt_finds_taken.get("ids", []) or find.thing == null:
-					return "Three presses with the %s open nothing." % way
+					return "The %s opens nothing." % way
 				if not scene.nearest_target().is_empty() and scene.nearest_target().get("at") == find.at:
 					return "An open one still asks for the key."
 				view._process(CaveFindsView.SHOW_S + 0.1)
@@ -294,6 +317,71 @@ func test_they_open_with_the_key_the_pad_and_a_click() -> String:
 		if why != "":
 			return "%s: %s" % [place, why]
 	return ""
+
+
+func test_hear_the_bucket_before_lifting_it() -> String:
+	return await _in_cave(AquiferCrawl.ID, func(scene: WalkAreaScene, view: CaveFindsView) -> String:
+		var sounds := scene.get_node("PlaceSounds") as PlaceSounds
+		sounds._hush_s = 0.0
+		var find := view.finds[0]
+		_walk_to(scene, find.at)
+		view.press(find)
+		if not sounds._wanted.has(&"thump") or find.click.verb != "Lift the bucket" or not GameState.belt_finds_taken.is_empty():
+			return "A tap should sound but give nothing yet."
+		view._process(0.31)
+		view.press(find)
+		view._process(0.2)
+		if not find.mine or find.id not in GameState.belt_finds_taken.ids:
+			return "The bucket did not lift."
+		if not GameSettings.reduced_effects() and find.cover.position.y <= 0.0:
+			return "The bucket stayed on the ground."
+		view._process(CaveFindsView.SHOW_S)
+		for day: int in range(TODAY, TODAY + 20):
+			if view._empty != null:
+				_walk_to(scene, view._empty.at)
+				view.press(view._empty)
+				return "" if view._empty == null and GameState.belt_finds_taken.ids == [find.id] else "An empty bucket paid out."
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day + 1, 10.0)
+			view.layout()
+		return "No hollow bucket to compare the sound with.")
+
+
+func test_a_circle_clears_more_frost_and_a_friend_can_finish_first() -> String:
+	return await _in_cave(IceCrawl.ID, func(scene: WalkAreaScene, view: CaveFindsView) -> String:
+		var find := view.finds[0]
+		_walk_to(scene, find.at)
+		var before := find.frost.mesh
+		view.press(find)
+		view._process(0.31)
+		if find.thing == null or find.frost.mesh == before or find.mine:
+			return "The first wipe should show a little of the find."
+		var center := scene.camera.unproject_position(find.frost.global_position)
+		var last := center + Vector2.RIGHT * 15.0
+		for i: int in range(1, 18):
+			var next := center + Vector2.from_angle(i * TAU / 16.0) * 15.0
+			var drag := InputEventScreenDrag.new()
+			drag.position = next
+			drag.relative = next - last
+			view._unhandled_input(drag)
+			last = next
+		if find.done != 2 or not GameState.belt_finds_taken.is_empty():
+			return "A circle did not clear the second layer."
+		GameState.belt_finds_taken = {"day": view.day, "ids": [find.id]}
+		GameState.belt_finds_changed.emit()
+		view._process(0.31)
+		view.press(find)
+		if find.root.visible or find.click.enabled or find.done != 2:
+			return "A friend opened it but it stayed."
+		# A guest sees the new day through the host clock, without day_started.
+		var previous := [GameClock._host_days, GameClock._host_limit]
+		FarmCommands.guest = true
+		GameClock.follow(GameClock.elapsed_days + 1.0, GameClock.seconds_per_day, true)
+		GameClock._run_as_guest(0.0)
+		GameClock._host_days = previous[0]
+		GameClock._host_limit = previous[1]
+		if view.day != TODAY + 1 or view.finds.size() != 5 or view.finds[0].done != 0 or view._rubbing != null:
+			return "The next day's windows were not fresh."
+		return "")
 
 
 ## On 60 days, also beside the fishing pool: whoever stands at a slab is asked to tip it, and nothing else.
@@ -318,12 +406,12 @@ func test_every_slab_of_valles_gets_the_key() -> String:
 
 
 func test_the_right_moment_and_the_games_setting_save_presses() -> String:
-	for place: String in ["lava_crawl", "valles_crawl", "olympus_crawl"]:
+	for place: String in PLACES:
 		var why: String = await _in_cave(place, func(scene: WalkAreaScene, view: CaveFindsView) -> String:
 			_walk_to(scene, view.finds[0].at)
 			_turn(view, view.finds[0], true)
 			view.press(view.finds[0])
-			if view.finds[0].mine != (place != "olympus_crawl"):
+			if view.finds[0].mine != (float(CaveFinds.of(place).sweet) > 0.0):
 				return "At the right moment it opens: %s" % view.finds[0].mine
 			MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
 			GameClock.elapsed_days = DAY + 1.4

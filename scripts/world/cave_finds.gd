@@ -103,8 +103,29 @@ static func cells(place: String, deep: bool = false) -> Array[Vector2i]:
 	if place in DripMarbles.AREAS:
 		for cell: Vector2i in DripMarbles.SITES[DripMarbles.AREAS.find(place)]:
 			open.erase(cell)
+	# These jobs get the key before a find. Leave their sites and the adjoining floor free,
+	# including the ones that only appear when a door opens.
+	var aside := ASIDE
+	if place == AquiferCrawl.ID:
+		_leave_room(open, CaveSieve.WEST + CaveSieve.EAST + [CaveSieve.NORTH])
+		_leave_room(open, DripMarbles.SITES[DripMarbles.AREAS.find(place)].keys())
+		# Keep clear of the fishing pool and the sluice. A bucket just past the sluice
+		# would also crowd out both banks, leaving room for only four on some days.
+		open.erase(Vector2i(5, 3))
+		open.erase(Vector2i(6, 3))
+		open.erase(Vector2i(12, 3))
+	elif place == IceCrawl.ID:
+		_leave_room(open, CaveFrost.FIRST + CaveFrost.SECOND + CaveFrost.DEEP)
+		# The turn by the heater is diagonal to Noor, past a wall and outside her reach.
+		aside = WalkArea.REACH_M / WalkArea.CELL_M
 	return open.filter(func(cell: Vector2i) -> bool:
-		return not taken.any(func(other: Vector2) -> bool: return other.distance_to(cell) < ASIDE))
+		return not taken.any(func(other: Vector2) -> bool: return other.distance_to(cell) < aside))
+
+
+static func _leave_room(open: Array[Vector2i], sites: Array) -> void:
+	for cell: Vector2i in sites:
+		for step: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			open.erase(cell + step)
 
 
 static func all_ids() -> Array[String]:
