@@ -59,6 +59,7 @@ const VERB_HEIGHT_M: float = 2.2
 
 ## The rack, the board or a beacon spot the rover is by (LavaHub.nearest), or {}.
 var _hub_near: Dictionary = {}
+var _tunnel_bench: TunnelBench
 var _told_hub: String = ""
 ## The phone's Loom panel: its button and its key (open_loom) both open it.
 var _loom_ui: LoomUI
@@ -137,6 +138,8 @@ func _ready() -> void:
 			_rover.global_transform = ZoneDepth.arrive_at
 		ZoneDepth.arrive_pending = false
 	_build_zone()
+	if not _below and TunnelBench.JOBS.has(_zone_id()):
+		_tunnel_bench = TunnelBench.add_to(_rover.get_parent(), TunnelBench.JOBS[_zone_id()])
 	if not _below and _zone_id() in WobbleStack.ZONES:
 		_stack = WobbleStackView.new()
 		_stack.slot = WobbleStack.ZONES.find(_zone_id())
@@ -403,6 +406,8 @@ func _resolve_hub() -> void:
 		_hub_near = {"kind": "wobble", "id": ""}
 	if _hub_near.get("kind") in ["sign", LavaHub.BOARD, "chalk", "seedling", ElevenHooksQuest.ID] and not _on_foot() and _rover.is_flat():
 		_hub_near = {}
+	if _tunnel_bench and _hub_near.is_empty() and (_on_foot() or not _rover.is_flat()):
+		_hub_near = _tunnel_bench.nearby()
 	_tell_hub()
 
 
@@ -738,6 +743,8 @@ func _tow_verb() -> String:
 ## The verb for a _hub_near target ("" for none). The zones add their own kinds.
 func _hub_verb(target: Dictionary) -> String:
 	match target.get("kind", ""):
+		TunnelBench.KIND:
+			return _tunnel_bench.verb()
 		"wobble":
 			return "Watch or help" if WobbleStack.friend(_stack.slot, _stack.day) != "" else "Stack the stones"
 		"walk_hatch":
@@ -1070,6 +1077,8 @@ func _tell_camp() -> void:
 
 func _use_hub(target: Dictionary) -> void:
 	match target["kind"]:
+		TunnelBench.KIND:
+			_tunnel_bench.open(self)
 		"wobble":
 			if _stack and _on_foot() and _stack.near(_actor_at()) and not QuestsUI.other_panel_open(get_tree()):
 				var page := WobbleStackUI.new()

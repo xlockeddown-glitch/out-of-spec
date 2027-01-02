@@ -30,6 +30,7 @@ const STICKERS: Dictionary[String, Array] = {
 	"catch_the_stick": [&"clock", 5],
 	"sunshine_for_lunch": [&"lamp", 4], "tea_trolley_falls_over": [&"cup", 0], "dancing_teacups": [&"cup", 2],
 	"who_was_here_last_night": [&"wheel", 5],
+	"marits_bait_siphon": [&"drop", 2], "ravis_lift_crack": [&"dial", 3], "delphines_tape_trial": [&"echo", 5],
 }
 ## The keys of a card that are not its main one, in turn.
 const KEY_FACES: Array[Color] = [PaperTheme.BLUE, PaperTheme.PEACH, PaperTheme.LILAC, PaperTheme.MINT, PaperTheme.HONEY]
@@ -254,9 +255,14 @@ func _ready() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	_wide = quest in [FlagRopeQuest.ID, SorryBoltQuest.ID, GeraldQuest.ID, WhichWinterQuest.ID, WarmerQuest.ID, IceEchoQuest.ID, PeaLampQuest.ID, SpeedingQuest.ID, TankQuest.ID, SilverBowlQuest.ID, MailDropQuest.ID, RulerQuest.ID, BirdWallQuest.ID, MindTheNetQuest.ID, TenSwingsQuest.ID, BrickRowQuest.ID, PictureWallQuest.ID, StandUpQuest.ID, GusWaitsQuest.ID, FifteenSwingsQuest.ID, Bed114Quest.ID, OpeningNightQuest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, WeighGoatQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest)
+	_wide = _wide or TunnelBench.NAMES.has(quest)
 	var room := FieldPanel.ring_room(_scroll)
 	var column: Container = FieldPanel.side_by_side(room) if _wide else FieldPanel.stack(room, 14)
-	if quest == TankQuest.ID:
+	if TunnelBench.NAMES.has(quest):
+		_station = TunnelBenchSection.new()
+		_station.quest = quest
+		column.add_child(_station)
+	elif quest == TankQuest.ID:
 		column.add_child(preload("res://scripts/ui/tank_section.gd").new())
 	elif quest == Bed114Quest.ID:
 		column.add_child(preload("res://scripts/ui/drop_section.gd").new())
@@ -338,7 +344,7 @@ func _fit() -> void:
 		# Beside the phone when both columns fit there. A smaller screen needs its whole width, so the
 		# card then lies over the phone until it is closed.
 		var beside: float = _phone_right()
-		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest) else WIDE_ROOM):
+		if host.size.x * beside < (1040.0 if quest in [WhichWinterQuest.ID, SpeedingQuest.ID, TankQuest.ID, Bed114Quest.ID, BeanbagQuest.ID, CloudQuest.ID, BlanketQuest.ID, RiverSpeedQuest.ID] or TryoutCorner.PICTURES.has(quest) or TunnelBench.NAMES.has(quest) else WIDE_ROOM):
 			beside = 1.0
 		center.anchor_right = beside
 		_shell.panel.custom_minimum_size.x = minf(1260, host.size.x * beside - (PHONE_GAP + 16.0 if beside < 1.0 else 32.0))
@@ -373,6 +379,7 @@ func _button(parent: Control, text: String, press: Callable) -> void:
 ## A notice about a parked rover or the end of an hour has no signal of its own. A card with a notice, even an
 ## empty one, is looked at again twice a second.
 var _look: float = 0.0
+var _station: TunnelBenchSection
 
 func _process(delta: float) -> void:
 	_look += delta
@@ -451,6 +458,8 @@ func _paint_lines(first_reading: int, why: String) -> void:
 func _refresh() -> void:
 	var row: Dictionary = GameState.side_state[quest]
 	var card: Dictionary = describe.call(row.duplicate())
+	if _station:
+		_station.update(card.get("station", {}))
 	if quest == FlagRopeQuest.ID and card.has("extra"):  # Nana's longer introduction at the ship.
 		_lines.size_flags_stretch_ratio = 1.2
 	_shell.title.text = SideCase.titled(card.title, card)
@@ -532,6 +541,8 @@ func _refresh() -> void:
 	if _drawn != null:
 		_drawn.queue_redraw()
 	_stops = [_close]
+	if _station:
+		_stops.append_array(_station.stops())
 	if _drawn != null and _drawn.has_method(&"stops"):
 		_stops.append_array(_drawn.stops())
 	if again != "" or _again != null:
