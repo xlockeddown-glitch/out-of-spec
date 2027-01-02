@@ -1,0 +1,100 @@
+class_name PenhallowDoubleNine
+extends UpshawJob
+## One tick at each center crossing. The hall ticks once per second. The first shared
+## crossing is time zero, so the count includes the ending crossing only.
+
+const ID := "penhallow_double_nine"
+
+
+func _init() -> void:
+	id = ID
+
+
+func stages() -> Array[String]:
+	return ["watch", "counts", "gain", "nut", "check", "together"]
+
+
+static func gain() -> int:
+	var p: Dictionary = tune().pendulums
+	return roundi(GameClock.HOURS_PER_DAY * 60.0 * (p.dining - p.hall) / p.hall)
+
+
+func numbers() -> Dictionary:
+	return {"hall": SP811.integer(tune().pendulums.hall), "gain": SP811.integer(gain())}
+
+
+## The saved start follows the host clock on both screens, even across a save or a late join.
+static func seconds(row: Dictionary) -> float:
+	return maxf(0.0, (GameClock.elapsed_days - row.wait_until) * GameClock.DEFAULT_SECONDS_PER_DAY)
+
+
+static func ticks(seconds_in: float, dining: bool, fixed: bool) -> float:
+	var p: Dictionary = tune().pendulums
+	return seconds_in * (float(p.dining) / p.hall if dining and not fixed else 1.0)
+
+
+func problem(row: Dictionary, act: String, arg: Variant) -> String:
+	match row.stage:
+		"":
+			if act == "step" and arg == "talk":
+				return ""
+		"watch", "check":
+			if act == "step" and arg == "play":
+				var p: Dictionary = tune().pendulums
+				var elapsed := seconds(row) + 0.00001
+				if row.stage == "check":
+					return "" if elapsed >= p.hall else line("wait")
+				return "" if elapsed >= p.hall and fmod(elapsed, p.hall) <= p.tap_seconds else line("early")
+		"counts":
+			if act == "read" and arg in [0, 1]:
+				return ""
+		"gain":
+			if act == "answer" and arg in [float(gain()) / 2, float(gain()), float(gain()) * 2]:
+				return ""
+		"nut":
+			if act == "step" and arg == "open":
+				return ""
+	return SideCase.words("refused")
+
+
+func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
+	match row.stage:
+		"watch":
+			return advance(row, "counts", line("met", numbers()))
+		"check":
+			return advance(row, "together")
+	row.wait_until = GameClock.elapsed_days
+	return advance(row, "watch" if row.stage == "" else "check")
+
+
+func read(_farm: Node, row: Dictionary, _thing: int) -> Dictionary:
+	return advance(row, "gain" if row.found == 3 else "counts")
+
+
+func judge(_farm: Node, _row: Dictionary, value: float) -> Dictionary:
+	return answer(value == gain(), "nut")
+
+
+func card(row: Dictionary) -> Dictionary:
+	var n := numbers()
+	match row.stage:
+		"":
+			return page(row, [line("intro"), line("toast")], &"side_step", {"talk": line("start")})
+		"watch":
+			return page(row, [line("watch"), line("split")], &"side_step", {"play": line("tap")})
+		"counts":
+			var choices := {}
+			for i: int in 2:
+				if not (row.found & (1 << i)):
+					choices[i] = line("note", {"name": line("hall" if i == 0 else "dining")})
+			return page(row, [line("met", n), line("record")], &"side_read", choices)
+		"gain":
+			var choices := {}
+			for minutes: float in [gain() / 2.0, float(gain()), gain() * 2.0]:
+				choices[minutes] = line("minutes", {"n": SP811.integer(roundi(minutes))})
+			return page(row, [line("gain", n)], &"side_answer", choices)
+		"nut":
+			return page(row, [line("nut", n)], &"side_step", {"open": line("lower")})
+		"check":
+			return page(row, [line("check", n)], &"side_step", {"play": line("verify")})
+	return page(row, [line("done", n)])
