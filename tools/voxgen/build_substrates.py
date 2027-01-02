@@ -2,7 +2,7 @@
 import math
 import random
 
-from build_models import CRIB, OUT, SHADOW, parse_out_arg, sentinel_crib, skip_contracted, terrarium
+from build_models import OUT, SHADOW, parse_out_arg, skip_contracted, terrarium
 from voxlib import Model
 
 MOSS = ("#295A49", "#377B56", "#5E9F5B", "#8BC65E", "#C0E580")
@@ -12,11 +12,9 @@ RUST, CLAY, APRICOT, PEACH = "#B74D31", "#DA693E", "#F28D50", "#FFBA79"
 SHALE, SHALE_EDGE = "#754647", "#B27C6B"
 
 # Half-voxel coordinates, with the same origin and orientation as the tank.
-# Crib sheet (X, Y, Z) -> (6-X, Z, Y-6). Inside the rim X=2..11, Y=2..9,
-# and the last layer of soil is Z=2. Both beds start on its upper face.
+# The beds start on the upper face of the last layer of soil.
 SOIL_Y = 6
 TERRARIUM_SOIL = (-12, 11, -8, 7)
-CRIB_SOIL = (-10, 9, -8, 7)
 
 # Cushion centers and radii. A few of the outer crowns bear a single spore.
 CUSHIONS = [
@@ -24,23 +22,16 @@ CUSHIONS = [
     (3, -2, 3), (0, 0, 2), (9, 2, 3), (5, 3, 2), (-10, 1, 2),
     (-3, 2, 3), (-5, 6, 2), (0, 5, 3), (9, 6, 3),
 ]
-CRIB_CUSHIONS = [
-    (-8, -6, 3), (-2, -6, 3), (2, -4, 2), (8, -2, 3),
-    (-5, -3, 2), (-8, 0, 3), (-3, 0, 3), (0, 1, 2), (0, 6, 3),
-]
 TIPS = {(1, -6), (7, -5), (-10, 1), (0, 5), (9, 6)}
-CRIB_TIPS = {(-8, -6), (-2, -6), (8, -2), (0, 6)}
 
 
-def moss(x, z, crib, rng):
-    cushions = CRIB_CUSHIONS if crib else CUSHIONS
-    tips = CRIB_TIPS if crib else TIPS
+def moss(x, z, rng):
     # Overlapping domes, with dark damp seams and lime on the sunlit crowns.
-    d = min(math.hypot(x - cx, z - cz) / r for cx, cz, r in cushions)
+    d = min(math.hypot(x - cx, z - cz) / r for cx, cz, r in CUSHIONS)
     shade = max(0, min(4, round(4 - 3 * d + rng.uniform(-0.55, 0.55))))
     height = 1 + (d < 0.83) + (d < 0.46)
     column = [MOSS[max(0, shade - level)] for level in reversed(range(height))]
-    if (x, z) in tips:
+    if (x, z) in TIPS:
         column.append(SPORE)
     return column
 
@@ -56,18 +47,18 @@ def sand(x, z, rng):
     return [color]
 
 
-def stones(crib, damp):
+def stones(damp):
     # Compact chipped slate in the moss, longer thin flakes in the rake marks.
     pieces = {}
     if damp:
-        chips = [(-5, -7), (4, -3), (-10, 3), (-2, 5)] if crib else [
+        chips = [
             (4, -7), (9, -1), (-4, 5), (2, 5)]
         for i, (x, z) in enumerate(chips):
             pieces[x, z] = SLATE_EDGE
             pieces[x + 1, z] = SLATE
             pieces[x + i % 2, z + 1] = SLATE
     else:
-        flakes = [(-8, -6), (8, -4), (-2, 6)] if crib else [
+        flakes = [
             (3, -6), (10, 0), (-3, 6)]
         for i, (x, z) in enumerate(flakes):
             for u, v in ((0, 0), (1, 0), (2, 0), (2, -1), (3, -1)):
@@ -76,25 +67,24 @@ def stones(crib, damp):
     return pieces
 
 
-def bed(name, *, crib, damp) -> Model:
+def bed(name, *, damp) -> Model:
     m = Model(name)
-    tank = sentinel_crib() if crib else terrarium()
-    x0, x1, z0, z1 = CRIB_SOIL if crib else TERRARIUM_SOIL
+    tank = terrarium()
+    x0, x1, z0, z1 = TERRARIUM_SOIL
     ox, oy, oz = map(int, tank.offset)
-    rng = random.Random(382 + 10 * crib + damp)
-    rocks = stones(crib, damp)
-    gaps = [(-6, -4), (1, -2), (-4, 1), (-1, 4)] if crib else [
+    rng = random.Random(382 + damp)
+    rocks = stones(damp)
+    gaps = [
         (-2, -3), (5, -4), (7, 2), (1, 3), (-10, 4)]
     bare = {(x + dx, z + dz) for x, z in gaps for dx, dz in ((0, 0), (1, 0), (0, 1))}
 
     for z in range(z0, z1 + 1):
         for x in range(x0, x1 + 1):
-            # Only cover exposed soil. This also leaves the crib's flush foliage
-            # and hide entrance visible, and keeps the dish and pebbles clear.
+            # Only cover exposed soil. This also keeps the
+            # dish and pebbles clear.
             tx, ty, tz = x // 2 - ox, SOIL_Y // 2 - oy, z // 2 - oz
-            part, color = tank.voxels[tx, ty - 1, tz]
-            soil = color == CRIB["T1"] if crib else part == "substrate"
-            if not soil or (tx, ty, tz) in tank.voxels:
+            part, _ = tank.voxels[tx, ty - 1, tz]
+            if part != "substrate" or (tx, ty, tz) in tank.voxels:
                 continue
             edge = min(x - x0, x1 - x, z - z0, z1 - z)
             if (x, z) not in rocks:
@@ -103,7 +93,7 @@ def bed(name, *, crib, damp) -> Model:
                 if (x, z) in bare:
                     continue
 
-            column = moss(x, z, crib, rng) if damp else sand(x, z, rng)
+            column = moss(x, z, rng) if damp else sand(x, z, rng)
             if (x, z) in rocks:
                 column = [SHADOW if damp else CLAY, rocks[x, z]]
             # Keep the middle low for the spider, and tuck under the log arch.
@@ -121,18 +111,13 @@ def bed(name, *, crib, damp) -> Model:
 
 
 MODELS = [
-    lambda: bed("substrate_frontier_moss", crib=False, damp=True),
-    lambda: bed("substrate_rust_sand", crib=False, damp=False),
-    lambda: bed("substrate_frontier_moss_crib", crib=True, damp=True),
-    lambda: bed("substrate_rust_sand_crib", crib=True, damp=False),
+    lambda: bed("substrate_frontier_moss", damp=True),
+    lambda: bed("substrate_rust_sand", damp=False),
 ]
 
 
 def main(argv: list[str] | None = None) -> None:
     out, explicit, _ = parse_out_arg(argv, OUT)
-    x0, x1, z0, z1 = CRIB_SOIL
-    print(f"Crib soil: x {x0 // 2}..{x1 // 2}, z {z0 // 2}..{z1 // 2}, top y={SOIL_Y // 2}"
-          f" -> half voxels x {x0}..{x1}, z {z0}..{z1}, start y={SOIL_Y}")
     for build in MODELS:
         model = build()
         if skip_contracted(model.name, out, explicit):

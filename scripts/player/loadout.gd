@@ -271,6 +271,29 @@ static func build_look(parts: Dictionary) -> Node3D:
 	return root
 
 
+## The main characters there are, by id. Anything else, text or not, is none of them.
+static func is_hero(id: Variant) -> bool:
+	return id is String and HeroBody.has(id)
+
+
+## Who a player is before they have chosen: the host is the first character in the data, the first
+## friend the second, and further players take turns through them all by their number.
+static func first_hero(player_id: String) -> String:
+	var heroes: Array[String] = HeroBody.ids()
+	var number: int = player_id.get_slice("_", 1).to_int() if player_id.begins_with("player_") else 1
+	return heroes[posmod(number - 1, heroes.size())]
+
+
+## A copy of a farm's loadouts without a character this game does not know, so that player has
+## their first one again and can choose.
+static func clean_heroes(entries: Dictionary) -> Dictionary:
+	var out: Dictionary = entries.duplicate(true)
+	for entry: Variant in out.values():
+		if entry is Dictionary and entry.has("hero") and not is_hero(entry["hero"]):
+			entry.erase("hero")
+	return out
+
+
 ## "" or why a stored loadout (name and parts) can't be loaded. An unknown part is not a
 ## problem: it loads as the default. What it must be is plain data of the right kind.
 static func entry_problem(entry: Variant) -> String:

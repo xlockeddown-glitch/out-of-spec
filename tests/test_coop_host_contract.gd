@@ -582,7 +582,7 @@ const ANYWHERE: Array[Dictionary] = [
 		&"cave_frost_cancel", &"cave_sieve_cancel", &"cook_cancel", &"fish_cancel", &"stop_kite",
 	]},
 	{"reason": "Choose a loadout, a pet setting, or a skill from a menu.", "actions": [
-		&"set_loadout", &"wear_finish", &"set_poncho", &"set_lab_coat_color", &"set_active_pet", &"set_pet_help",
+		&"set_loadout", &"wear_finish", &"set_poncho", &"set_hero", &"set_lab_coat_color", &"set_active_pet", &"set_pet_help",
 		&"take_skill_step", &"return_skill_step", &"spend_xp_certificate",
 	]},
 	{"reason": "Call for recovery from anywhere on your current long haul.", "actions": [&"call_recovery_flight"]},

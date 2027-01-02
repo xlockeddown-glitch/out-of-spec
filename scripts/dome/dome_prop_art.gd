@@ -12,9 +12,6 @@ const CABLE: StringName = &"Cable"
 ## The three hanging lamps, in the room's meters: where the old shades were, and their cable tops.
 const LAMPS: Array[Vector3] = [Vector3(-2.9, 3.6, 0.1), Vector3(0.1, 3.6, -0.9), Vector3(3.1, 3.6, 0.1)]
 const CABLE_TOPS: Array[float] = [5.06, 5.56, 5.0]
-## The Sentinel's tank besides its stand and floor, node -> part of the model. The close view takes
-## away what stands around her, so her hide and the painted back are not one mesh with the glass.
-const CRIB_PARTS: Dictionary[StringName, String] = {&"Bed": "bed", &"Back": "back", &"Glass": "glass"}
 const LAMP_TOP_M: float = 0.6
 ## The humidity generator is a robot, a cousin of the farm's: its panels, and its standby lamp.
 const HUMID: String = "humid"
@@ -60,7 +57,6 @@ static func dress(dome: Node3D) -> void:
 	_dress_slot(dome.get_node_or_null(^"LeftBenchModel") as ModelSlot, "terrarium_bench", 0.0)
 	_dress_slot(dome.get_node_or_null(^"RightBenchModel") as ModelSlot, "calibration_bench", PI)
 	_dress_slot(dome.get_node_or_null(^"EnvChamberCartModel") as ModelSlot, "chamber_cart", PI)
-	_dress_crib(dome.get_node_or_null(^"SentinelTank/TankModel") as ModelSlot)
 	_dress_slot(dome.get_node_or_null(^"SilkSpoolModel") as ModelSlot, "silk_winder", PI)
 	_dress_slot(dome.get_node_or_null(^"MisterKitModel") as ModelSlot, "mister_kit", PI)
 	_dress_robot(dome.get_node_or_null(^"HumidityGeneratorModel") as ModelSlot)
@@ -78,18 +74,6 @@ static func dress(dome: Node3D) -> void:
 static func _dress_slot(slot: ModelSlot, id: String, turn: float) -> void:
 	if slot != null and slot.has_model():
 		hang(slot, id, _drawn_in(slot), turn)
-
-
-static func _dress_crib(slot: ModelSlot) -> void:
-	if slot == null or not slot.has_model():
-		return
-	for part: String in CRIB_PARTS.values():
-		if mesh("sentinel_crib", part) == null:
-			return
-	if not hang(slot, "sentinel_crib", _drawn_in(slot), PI):
-		return
-	for called: StringName in CRIB_PARTS:
-		_add(slot.get_node(NodePath(ART)) as Node3D, called, mesh("sentinel_crib", CRIB_PARTS[called]), 0.0, Vector3.ZERO)
 
 
 static func _dress_robot(slot: ModelSlot) -> void:
@@ -161,13 +145,24 @@ static func _parts_of(scene: PackedScene) -> Dictionary:
 	var model: Node = scene.instantiate()
 	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var piece := node as MeshInstance3D
-		for surface: int in piece.mesh.get_surface_count():
-			var read := piece.mesh.surface_get_material(surface) as StandardMaterial3D
-			if read != null:
-				piece.mesh.surface_set_material(surface, _finish(read))
+		_paint(piece.mesh)
 		found[String(piece.name)] = piece.mesh
 	model.free()
 	return found
+
+
+## Gives a model that is drawn in vertex colors the finishes everything here shares. The mesh is the
+## file's own, so once is enough for every tank that uses it.
+static func finish(slot: ModelSlot) -> void:
+	for node: Node in slot.find_children("*", "MeshInstance3D", true, false):
+		_paint((node as MeshInstance3D).mesh)
+
+
+static func _paint(shape: Mesh) -> void:
+	for surface: int in shape.get_surface_count():
+		var read := shape.surface_get_material(surface) as StandardMaterial3D
+		if read != null and read.resource_name != "":
+			shape.surface_set_material(surface, _finish(read))
 
 
 ## One material per finish, colored by the meshes' own vertices.
@@ -183,7 +178,7 @@ static func _finish(read: StandardMaterial3D) -> StandardMaterial3D:
 			"metal":
 				read.metallic = 0.35
 				OperatorArt.edged(read)
-			"glass", "water":
+			"glass", "water", "clear":
 				read.metallic_specular = 0.6
 			_:
 				OperatorArt.edged(read)

@@ -689,6 +689,8 @@ func in_the_way() -> Array[GeometryInstance3D]:
 			continue
 		var box: AABB = shape.global_transform * shape.get_aabb()
 		if tank.is_ancestor_of(shape):
+			if TankRoom.in_her_soil(shape):
+				continue
 			if _is_subject(shape) or (dish != null and dish.is_ancestor_of(shape)):
 				continue
 			if box.encloses(bounds):

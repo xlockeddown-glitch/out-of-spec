@@ -101,7 +101,7 @@ func test_the_water_rises_inside_every_bowl() -> String:
 				return "Different bowl meshes in %s." % dish.tank
 			shared = meshes
 			var unit := dish._glass.model_scale * minf(dish._glass.scale.x, dish._glass.scale.z)
-			var spot := Vector3(-3.5, 3, 2.6) if dish._glass.model_path.get_file() == "sentinel_crib.glb" else Vector3(-3.5, 4, 2)
+			var spot := Vector3(-4.4, 6, 1.9) if TankRoom.is_deep(dish._glass) else Vector3(-3.5, 3, 2)
 			var at := dish._glass.position + spot * dish._glass.scale.abs() * dish._glass.model_scale
 			if not bowl.position.is_equal_approx(at) or not dish.find_children("*", "CollisionObject3D", true, false).is_empty():
 				return "Moved or solid bowl in %s." % dish.tank

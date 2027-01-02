@@ -2,6 +2,7 @@ extends RefCounted
 ## Slice 577: story chapter rules, seen tracking, watcher quiet-moment gates,
 ## and full-screen chapter card (input, focus, sizing, fallback plate).
 
+const Chooser: GDScript = preload("res://tests/helpers/chooser.gd")
 const GameStateScript: GDScript = preload("res://scripts/autoload/GameState.gd")
 const SEEN_PATH: String = "user://test_chapters_seen.cfg"
 const SETTINGS_PATH: String = "user://test_chapters_settings.cfg"
@@ -689,11 +690,10 @@ func test_15_the_card_comes_in_the_farm_and_the_dome() -> String:
 				problem = "%s has %d watchers." % [path, found.size()]
 			else:
 				var watch: ChapterWatch = found[0]
-				# As on day 1: the picker opens by itself and is in the way until it is closed.
+				# As on day 1: the page that asks who you are opens by itself and is in the way until it is closed.
 				if path == SceneSwitcher.FARM_SCENE and watch.blocker() != "input_blocked":
-					problem = "The first picker is not in the way: '%s'." % watch.blocker()
-				for picker: Node in scene.find_children("*", "PickerUI", true, false):
-					(picker as PickerUI).close()
+					problem = "The first choice is not in the way: '%s'." % watch.blocker()
+				Chooser.take()
 				await _frames(3)
 				ChapterWatch.by_itself = true
 				if path == SceneSwitcher.FARM_SCENE:

@@ -1966,6 +1966,15 @@
       0.8
     ]
   },
+  "home_burrow_desert": {"root": "home_burrow_desert", "parts": ["decor", "frame", "glass", "hide", "lamp", "plants", "substrate"], "min": [-6.833333, 0.0, -4.846774], "max": [6.833333, 12.0, 5.102558], "sha256": null, "glowing_materials": [], "unit": 0.05, "triangle_budget": 14000},
+  "home_burrow_frost": {"root": "home_burrow_frost", "parts": ["decor", "frame", "glass", "hide", "lamp", "plants", "substrate"], "min": [-6.833333, 0.0, -4.846774], "max": [6.833333, 12.0, 5.102558], "sha256": null, "glowing_materials": [], "unit": 0.05, "triangle_budget": 14000},
+  "home_burrow_jungle": {"root": "home_burrow_jungle", "parts": ["decor", "frame", "glass", "hide", "lamp", "plants", "substrate"], "min": [-6.833333, 0.0, -4.846774], "max": [6.833333, 12.0, 5.102558], "sha256": null, "glowing_materials": [], "unit": 0.05, "triangle_budget": 14000},
+  "home_ground_desert": {"root": "home_ground_desert", "parts": ["decor", "frame", "glass", "hide", "lamp", "plants", "substrate"], "min": [-6.826772, 0.0, -4.905172], "max": [6.826772, 12.057693, 5.142878], "sha256": null, "glowing_materials": [], "unit": 0.05, "triangle_budget": 14000},
+  "home_ground_frost": {"root": "home_ground_frost", "parts": ["decor", "frame", "glass", "hide", "lamp", "plants", "substrate"], "min": [-6.826772, 0.0, -4.905172], "max": [6.826772, 12.057693, 5.142878], "sha256": null, "glowing_materials": [], "unit": 0.05, "triangle_budget": 14000},
+  "home_ground_jungle": {"root": "home_ground_jungle", "parts": ["decor", "frame", "glass", "hide", "lamp", "plants", "substrate"], "min": [-6.826772, 0.0, -4.905172], "max": [6.826772, 12.057693, 5.142878], "sha256": null, "glowing_materials": [], "unit": 0.05, "triangle_budget": 14000},
+  "home_tree_desert": {"root": "home_tree_desert", "parts": ["decor", "frame", "glass", "hide", "lamp", "plants", "substrate"], "min": [-6.954545, 0.0, -4.954545], "max": [6.954545, 11.926967, 5.093637], "sha256": null, "glowing_materials": [], "unit": 0.05, "triangle_budget": 14000},
+  "home_tree_frost": {"root": "home_tree_frost", "parts": ["decor", "frame", "glass", "hide", "lamp", "plants", "substrate"], "min": [-6.954545, 0.0, -4.954545], "max": [6.954545, 11.926967, 5.093637], "sha256": null, "glowing_materials": [], "unit": 0.05, "triangle_budget": 14000},
+  "home_tree_jungle": {"root": "home_tree_jungle", "parts": ["decor", "frame", "glass", "hide", "lamp", "plants", "substrate"], "min": [-6.954545, 0.0, -4.954545], "max": [6.954545, 11.926967, 5.093637], "sha256": null, "glowing_materials": [], "unit": 0.05, "triangle_budget": 14000},
   "irrigation_junction": {
     "root": "irrigation_junction",
     "parts": [
@@ -3027,9 +3036,9 @@
     ]
   },
   "substrate_frontier_moss": {"root": "substrate_frontier_moss", "parts": ["bed"], "min": [-12.0, 5.83, -8.0], "max": [12.0, 10.0, 8.0], "sha256": "cf8da9228fa90cfbd9b4c1b778feadc02aa95116d0447e58b7b3b0fde3980805", "glowing_materials": [], "unit": 0.05, "triangle_budget": 3999},
-  "substrate_frontier_moss_crib": {"root": "substrate_frontier_moss_crib", "parts": ["bed"], "min": [-10.0, 6.0, -8.0], "max": [10.0, 10.0, 8.0], "sha256": "e98a488bd2ec710f6f676e2f7d34e96500e5b1758edd35d3780c6625df1820af", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3999},
+  "substrate_frontier_moss_burrow": {"root": "substrate_frontier_moss_burrow", "parts": ["bed"], "min": [-12.0, 11.88, -8.0], "max": [12.0, 16.0, 8.0], "sha256": null, "glowing_materials": [], "unit": 0.025, "triangle_budget": 3999},
   "substrate_rust_sand": {"root": "substrate_rust_sand", "parts": ["bed"], "min": [-12.0, 5.83, -8.0], "max": [12.0, 8.0, 8.0], "sha256": "152c7f4c78668afa7db20623c04c38efdf0b8768f4231e0e55ab8660231b6892", "glowing_materials": [], "unit": 0.05, "triangle_budget": 3999},
-  "substrate_rust_sand_crib": {"root": "substrate_rust_sand_crib", "parts": ["bed"], "min": [-10.0, 6.0, -8.0], "max": [10.0, 8.0, 8.0], "sha256": "96701a1ae5478351fb74db09a3e9c58649e117ea6fe6c8be0488a12b5641a638", "glowing_materials": [], "unit": 0.025, "triangle_budget": 3999},
+  "substrate_rust_sand_burrow": {"root": "substrate_rust_sand_burrow", "parts": ["bed"], "min": [-12.0, 11.88, -8.0], "max": [12.0, 14.0, 8.0], "sha256": null, "glowing_materials": [], "unit": 0.025, "triangle_budget": 3999},
   "tarantula_silk_skein": {"root": "tarantula_silk_skein", "parts": ["prop"], "min": [-3.0, 0.0, -3.0], "max": [3.0, 4.0, 3.0], "sha256": "c64ac4b32ea3c9f4e20edffc1520a28cd7ed01f8408c4f9d12f5c8771e1a25c6", "glowing_materials": [], "unit": 0.1, "triangle_budget": 3000},
   "terrace_mid_deck": {
     "root": "terrace_mid_deck",
