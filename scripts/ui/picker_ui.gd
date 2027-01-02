@@ -145,7 +145,7 @@ func _ready() -> void:
 	resized.connect(_fit)
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override(&"separation", 12)
-	_hero_label = PlanBoardUI._label("", ScopeTheme.CARD_INK, 24)
+	_hero_label = ScopeTheme.label("", ScopeTheme.CARD_INK, 24)
 	_hero_label.name = &"HeroLabel"
 	_color_row(rows, "hero", HERO_TITLE, cycle_hero, _hero_label).show()
 	rows.move_child(rows.get_node(^"Row_hero"), 0)

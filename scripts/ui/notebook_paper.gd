@@ -29,6 +29,11 @@ const HOLE: Color = Color("#6E5B52")
 const TAPE: Color = Color(0.98, 0.78, 0.74, 0.82)
 const TAPE_STRIPE: Color = Color(1, 1, 1, 0.5)
 const COFFEE: Color = Color(0.55, 0.36, 0.2, 0.13)
+# The page where each player chooses who they are: a card, and a round patch of color behind each figure.
+const CARD: Color = Color("#FFFDF4")
+const HERO_SKY: Dictionary[String, Color] = { "mika": Color("#DCD5F4"), "timo": Color("#FBDDB4"), "tuss": Color("#D5E5BC") }
+const HERO_LIGHT: Color = Color("#FFF3E2")
+const HERO_SHADOW: Color = Color(0.36, 0.2, 0.22, 0.4)
 const RINGS: int = 13
 const TURN_S: float = 0.18
 

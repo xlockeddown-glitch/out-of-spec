@@ -31,10 +31,6 @@ var _leave_s: float = -1.0
 class Card:
 	extends Button
 
-	const SKY: Dictionary[String, Color] = { "mika": Color("#DCD5F4"), "timo": Color("#FBDDB4"), "tuss": Color("#D5E5BC") }
-
-	const SHADOW := Color(0.36, 0.2, 0.22, 0.4)
-
 	var id: String
 	var walker: WalkerModel
 	var marked: bool = false
@@ -64,7 +60,7 @@ class Card:
 		var air := Environment.new()
 		air.background_mode = Environment.BG_CLEAR_COLOR
 		air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		air.ambient_light_color = Color("#FFF3E2")
+		air.ambient_light_color = NotebookPaper.HERO_LIGHT
 		air.ambient_light_energy = 0.62
 		var world := WorldEnvironment.new()
 		world.environment = air
@@ -84,7 +80,7 @@ class Card:
 		view.add_child(walker)
 		# The shadow of the open farm is too black for paper.
 		for blob: Node in walker.find_children("Blob", "MeshInstance3D", true, false):
-			((blob as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = SHADOW
+			((blob as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = NotebookPaper.HERO_SHADOW
 		_words = NotebookUI._words(HeroBody.called(hero), NotebookUI.INK, NAME_SIZE)
 		_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_name.mouse_filter = MOUSE_FILTER_IGNORE
@@ -100,14 +96,14 @@ class Card:
 		mark(false)
 
 	func _draw() -> void:
-		draw_circle(Vector2(CARD.x * 0.5, 262), 188, SKY.get(id, NotebookPaper.RULE), true, -1.0, true)
+		draw_circle(Vector2(CARD.x * 0.5, 262), 188, NotebookPaper.HERO_SKY.get(id, NotebookPaper.RULE), true, -1.0, true)
 		draw_set_transform(Vector2(CARD.x * 0.5, 458), 0.0, Vector2(1.0, 0.2))
 		draw_circle(Vector2.ZERO, 168, NotebookPaper.PAPER_EDGE, true, -1.0, true)
 
 	func mark(on: bool) -> void:
 		marked = on
 		for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
-			add_theme_stylebox_override(state, ScopeTheme.box(Color("#FFFDF4"), NotebookPaper.CLOTH if on else NotebookPaper.PAPER_EDGE, 9 if on else 3, 30, 0))
+			add_theme_stylebox_override(state, ScopeTheme.box(NotebookPaper.CARD, NotebookPaper.CLOTH if on else NotebookPaper.PAPER_EDGE, 9 if on else 3, 30, 0))
 		_name.add_theme_stylebox_override(&"panel", ScopeTheme.box(NotebookPaper.CLOTH if on else Color.TRANSPARENT, Color.TRANSPARENT, 0, 22, 4))
 		_words.add_theme_color_override(&"font_color", NotebookPaper.PAPER if on else NotebookUI.INK)
 		_star.visible = on
