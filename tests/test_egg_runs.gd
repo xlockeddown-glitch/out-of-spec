@@ -66,7 +66,7 @@ func _stops(world: int, day: int) -> Array:
 		range(4).map(func(i: int) -> Vector2: return FirstMug.place(world, day) if i == 0 else MugTrays.place(GameState, i, day))]
 
 func _scatter(world: int) -> Array:
-	return [BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.layout(world)]
+	return [BigScatter.props(world), SurfaceScatter.props(world), MapFillNear.dealt_layout(world)]
 
 func test_00_ground() -> String:
 	return await preload("res://tests/helpers/before_circus.gd").run(_ground_before_circus)
