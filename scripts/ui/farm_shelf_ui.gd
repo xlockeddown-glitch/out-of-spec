@@ -19,10 +19,12 @@ const RENAME_LINE: String = "A new name for %s, up to %d characters."
 const PANEL_WIDTH: float = 980.0
 ## Five farms fit; one that has a problem to tell makes it scroll.
 const LIST_HEIGHT: float = 500.0
-## A whole multiple of the display font's size (ScopeTheme.display_pixel_size).
-const FONT_TITLE: int = 50
 const FONT_NAME: int = 22
 const FONT_TEXT: int = 17
+## One pastel to a card, in turn, so two farms are easy to tell apart.
+const PASTELS: Array[Color] = [PaperTheme.MINT, PaperTheme.BLUE, PaperTheme.LILAC, PaperTheme.GREEN, PaperTheme.HONEY]
+## The picture on a farm's card.
+const CARD_STICKER: float = 54.0
 
 var _count: Label
 var _note: Label
@@ -43,10 +45,10 @@ var _on_yes: Callable
 
 func _ready() -> void:
 	add_to_group(PhoneZoom.GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var background := ColorRect.new()
-	background.color = ScopeTheme.GLASS_DEEP
+	background.color = NotebookPaper.CLOTH_DARK.darkened(0.3)
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 	var center := CenterContainer.new()
@@ -67,11 +69,10 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = TITLE
 	title.theme_type_variation = ScopeTheme.TITLE
-	title.add_theme_font_size_override(&"font_size", FONT_TITLE)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	PaperTheme.dress_title(title, &"house", PaperTheme.GREEN)
 	_count = Label.new()
-	_count.add_theme_color_override(&"font_color", ScopeTheme.ENAMEL_TOP)
+	_count.add_theme_color_override(&"font_color", PaperTheme.MUTED)
 	_count.add_theme_font_size_override(&"font_size", FONT_TEXT)
 	head.add_child(_count)
 	var glass := PanelContainer.new()
@@ -80,7 +81,7 @@ func _ready() -> void:
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override(&"separation", 12)
 	glass.add_child(inner)
-	_note = ScopeTheme.label("", ScopeTheme.AMBER, FONT_TEXT)
+	_note = ScopeTheme.label("", PaperTheme.WARN, FONT_TEXT)
 	inner.add_child(_note)
 	_build_list(inner)
 	_build_ask(inner)
@@ -104,17 +105,18 @@ func _build_list(parent: Node) -> void:
 	_cards = VBoxContainer.new()
 	_cards.add_theme_constant_override(&"separation", 10)
 	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_cards)
+	FieldPanel.ring_room(scroll).add_child(_cards)
 	var row := _row(_list_view)
 	_new = _button(row, "START A NEW FARM", _on_new)
-	_button(row, "BACK", closed.emit)
+	FieldPanel.set_primary(_new)
+	PaperTheme.tint(_button(row, "BACK", closed.emit), PaperTheme.PEACH)
 
 
 func _build_ask(parent: Node) -> void:
 	_ask_view = VBoxContainer.new()
 	_ask_view.add_theme_constant_override(&"separation", 18)
 	parent.add_child(_ask_view)
-	_ask = ScopeTheme.label("", ScopeTheme.INK, FONT_NAME)
+	_ask = ScopeTheme.label("", PaperTheme.INK, FONT_NAME)
 	_ask_view.add_child(_ask)
 	_name_field = LineEdit.new()
 	_name_field.max_length = Loadout.MAX_NAME
@@ -125,6 +127,7 @@ func _build_ask(parent: Node) -> void:
 	var row := _row(_ask_view)
 	_yes = _button(row, "", func() -> void: _on_yes.call())
 	_back = _button(row, "BACK", _back_to_list)
+	PaperTheme.tint(_back, PaperTheme.PEACH)
 
 
 func _row(parent: Node) -> HBoxContainer:
@@ -172,28 +175,37 @@ func _say(note: String) -> void:
 
 ## Returns the card's first button that can be pressed.
 func _add_card(farm: Dictionary) -> Button:
+	var damaged: bool = farm["problem"] != ""
+	var pastel: Color = PaperTheme.PEACH if damaged else PASTELS[_cards.get_child_count() % PASTELS.size()]
 	var holder := PanelContainer.new()
-	holder.add_theme_stylebox_override(&"panel", ScopeTheme.card_box(ScopeTheme.AMBER if farm["problem"] != "" else ScopeTheme.GLASS_LINE))
+	holder.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(pastel))
 	_cards.add_child(holder)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 10)
 	holder.add_child(row)
+	row.add_child(PaperSticker.new(&"care" if damaged else &"house", pastel, CARD_STICKER))
 	var texts := VBoxContainer.new()
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(texts)
-	texts.add_child(ScopeTheme.label(farm["name"], ScopeTheme.INK, FONT_NAME))
-	texts.add_child(ScopeTheme.label(facts_text(farm), ScopeTheme.INK_MUTED, FONT_TEXT))
-	if farm["problem"] != "":
-		texts.add_child(ScopeTheme.label(BACKUP_LINE if farm["loads"] else farm["problem"], ScopeTheme.AMBER, FONT_TEXT))
+	texts.add_child(ScopeTheme.label(farm["name"], PaperTheme.INK, FONT_NAME))
+	texts.add_child(ScopeTheme.label(facts_text(farm), PaperTheme.MUTED, FONT_TEXT))
+	if damaged:
+		texts.add_child(ScopeTheme.label(problem_text(farm), PaperTheme.WARN, FONT_TEXT))
 	var open: Button = _button(row, "OPEN", _on_open.bind(farm["path"]), FONT_TEXT)
 	open.disabled = not farm["loads"]
 	open.focus_mode = Control.FOCUS_ALL if farm["loads"] else Control.FOCUS_NONE
+	FieldPanel.set_primary(open)
 	var rename: Button = _button(row, "RENAME", _ask_name.bind(farm), FONT_TEXT)
-	_button(row, "REMOVE", _ask_remove.bind(farm), FONT_TEXT)
+	PaperTheme.tint(_button(row, "REMOVE", _ask_remove.bind(farm), FONT_TEXT), PaperTheme.PEACH)
 	for button: Node in row.get_children():
 		if button is Button:
 			button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return open if farm["loads"] else rename
+
+
+## Why a farm needs care. The reasons name the file by its path on the disk, which says nothing here.
+static func problem_text(farm: Dictionary) -> String:
+	return BACKUP_LINE if farm["loads"] else RegEx.create_from_string("user://\\S+").sub(farm["problem"], "This farm's file", true)
 
 
 static func facts_text(farm: Dictionary) -> String:

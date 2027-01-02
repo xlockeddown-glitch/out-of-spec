@@ -22,7 +22,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	add_child(ScopeTheme.label(StationGifts.word("intro"), ScopeTheme.INK_MUTED, 16))
+	add_child(ScopeTheme.label(StationGifts.word("intro"), PaperTheme.MUTED, 16))
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override(&"separation", 16)
 	add_child(sides)
@@ -45,14 +45,15 @@ func _ready() -> void:
 	sides.add_child(side)
 	_stand = LongListStand.new()
 	side.add_child(_stand)
-	_title = ScopeTheme.label("", ScopeTheme.INK, 22)
-	_blurb = ScopeTheme.label("", ScopeTheme.INK_MUTED, 16)
-	_state = ScopeTheme.label("", ScopeTheme.INK, 16)
+	_title = ScopeTheme.label("", PaperTheme.INK, 22)
+	_blurb = ScopeTheme.label("", PaperTheme.MUTED, 16)
+	_state = ScopeTheme.label("", PaperTheme.INK, 16)
 	_act = ScopeTheme.button("", 20)
 	_act.name = &"Act"
+	FieldPanel.set_primary(_act)
 	_act.pressed.connect(_on_act)
 	PadPlace.tag(_act, "act", true)
-	_note = ScopeTheme.label("", ScopeTheme.INK, 16)
+	_note = ScopeTheme.label("", PaperTheme.INK, 16)
 	for part: Control in [_title, _blurb, _state, _act, _note]:
 		side.add_child(part)
 	GameState.station_gifts_changed.connect(_on_changed)
@@ -60,6 +61,10 @@ func _ready() -> void:
 
 func tab() -> String:
 	return StationGifts.word("tab")
+
+
+func picture() -> StringName:
+	return &"house"
 
 
 func open_page() -> void:
@@ -129,6 +134,7 @@ func refresh() -> void:
 		_rows[id].text = "%s   %s" % [StationGifts.title(id), "given" if GameState.station_gifts.has(id) else "%s CR" % SP811.integer(StationGifts.price(id))]
 	if picked == "":
 		return
+	mark_rows(_rows, picked)
 	_title.text = StationGifts.title(picked)
 	_blurb.text = str(StationGifts.row(picked)["blurb"])
 	var given: Dictionary = GameState.station_gifts.get(picked, {})
