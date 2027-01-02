@@ -344,5 +344,65 @@
       "colony:decor_old_plaque": "I love the green on old metal. You can't buy that green anywhere.",
       "tarantulas:brass_glint_reticle": "It shines! I'd need gold paint for that, and I've only ever had yellow."
     }
+  },
+  "marit": {
+    "fish": "Now that's a fine fish. What did you catch it with? No, don't tell me, I'll only be jealous.",
+    "animals": "We had a seagull on the ferry that looked at me just like that.",
+    "colony": "I like a thing with a story to it. We had a whole box of lost things on the ferry.",
+    "tarantulas": "I've found bigger ones than that in the lifeboat.",
+    "remember": "You've shown me that one, and I'm happy to look at it again.",
+    "favorite": "fish:blind_cave_loach",
+    "reply": "That's my favorite fish in the world! It can't see where it's going, and it's never in a bad mood about it.",
+    "things": {
+      "fish:channel_catfish": "I had an uncle with a mustache like that. He was a fisherman too, which must have been confusing.",
+      "animals:tortoise": "He's in no hurry at all. We'd have got along very well.",
+      "colony:socks": "I knit mine in threes now, so there's always a spare one.",
+      "tarantulas:terracotta_knee": "She's wearing her knitted knees. Very sensible in this cold."
+    }
+  },
+  "ravi": {
+    "fish": "Where did you catch it? I'd like to put a little fish on the map there.",
+    "animals": "I saw some tracks last week that went in a circle. I think they might have been from that one.",
+    "colony": "Oh, I walked right past that! I was looking at my feet.",
+    "tarantulas": "I put my hand on one of those in the dark once. We were both very polite about it.",
+    "remember": "I remember that one. I wrote it in the corner of my map.",
+    "favorite": "animals:lookout",
+    "reply": "I've met her! She stood on a rock and watched me measure for an hour. I think she was checking my work.",
+    "things": {
+      "fish:spotted_pleco": "Look at all those dots. It looks like one of my maps after it's rained.",
+      "animals:hen": "One of those ate my eraser. I had to be very careful for the rest of the day.",
+      "colony:ladder": "I could have used a longer ladder last week. I'm still a little sore.",
+      "tarantulas:banded_regolith_runner": "It's got stripes at even distances! I could measure with that."
+    }
+  },
+  "delphine": {
+    "fish": "I love it. Does it make any noise at all? I've been trying to record a fish for months.",
+    "animals": "Did it make a sound? Can you do it for me? I won't laugh.",
+    "colony": "I bet that makes a good clunk if you put it down on a table.",
+    "tarantulas": "You can hear them walk if it's quiet enough. It's like somebody tapping with eight pencils.",
+    "remember": "I remember that one! It's still good.",
+    "favorite": "animals:mine_hen",
+    "reply": "She's on the radio! I recorded her for a minute, and she clucked all the way through it. People wrote in.",
+    "things": {
+      "fish:channel_catfish": "I read that they make a croaking noise. I'd sit by a pond all night for that.",
+      "animals:goat": "I've got a goat on tape. We used it for an angry landlord in a play.",
+      "colony:party": "I recorded somebody blowing out candles once. You could hear them run out of breath.",
+      "tarantulas:tin_can_drifter": "That one must sound wonderful when it walks around in its can!"
+    }
+  },
+  "lowell": {
+    "fish": "I'd put that on toast. I'm sorry, I'm a baker, I'd put anything on toast.",
+    "animals": "Does it like crumbs? I've got a whole bag full of crumbs.",
+    "colony": "People leave all sorts of things behind, don't they? My mother left half her kitchen up here.",
+    "tarantulas": "It's very fluffy. It looks like a roll that's been under the sofa.",
+    "remember": "Oh, I remember that! I told my mother about it.",
+    "favorite": "colony:bread",
+    "reply": "Somebody wrote \"bread\" on that list three times! That's the best customer I've never met.",
+    "things": {
+      "fish:clear_icefish": "You can see right through it! My mother told me about those, and I thought she'd been up here too long.",
+      "animals:chicks": "They look just like little rolls before they go in the oven. I mean that nicely.",
+      "colony:guest": "I hide my messy drawer when my mother comes. She always goes straight to it.",
+      "tarantulas:curlyhair": "I had hair like that when I was young. It was mostly flour."
+    }
   }
 }

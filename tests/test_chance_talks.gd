@@ -1,5 +1,6 @@
 extends RefCounted
 ## Slice 1054: now and then somebody is down in a cave or out at the belt, and has something to say.
+## Slice 1251: each cave has a second visitor, on other days than the first.
 
 const Deposits: GDScript = preload("res://tests/test_crawl_deposits.gd")
 const Net: GDScript = preload("res://tests/test_claim_coop.gd")
@@ -11,8 +12,24 @@ const State: GDScript = preload("res://scripts/autoload/GameState.gd")
 const HOST: String = GameState.HOST_PLAYER_ID
 const BELT: String = ChanceTalk.BELT
 ## How every question the player can ask begins.
-const ASKING: Array[String] = ["What", "What's", "Are", "Could", "Why", "Where", "Did", "Is", "Would", "How", "Should", "Does", "Has", "Can", "Can't", "Do", "Have", "Who"]
+const ASKING: Array[String] = ["What", "What's", "Are", "Could", "Why", "Where", "Did", "Is", "Would", "How", "Should", "Does", "Has", "Can", "Can't", "Do", "Have", "Who", "Which", "When", "Will"]
 const CAVES: Array[String] = ["mine_crawl", "lava_crawl", "aquifer_crawl", "ice_crawl", "valles_crawl", "olympus_crawl", "polar_crawl"]
+## Who came before slice 1251, where they went, and the talks that players may have heard by then.
+const FIRST: Dictionary[String, Array] = {
+	"ilse": ["mine_crawl", "lava_crawl", "olympus_crawl"],
+	"noor": ["aquifer_crawl", "ice_crawl", "polar_crawl"],
+	"mungo": ["valles_crawl", BELT, ""],
+}
+const FIRST_TALKS: Dictionary[String, Array] = {
+	"mine_crawl": ["school", "cores", "lever", "hen"],
+	"lava_crawl": ["warm", "echo", "goats", "glass"],
+	"olympus_crawl": ["air", "pumice", "poem"],
+	"aquifer_crawl": ["bottles", "grit", "eel", "steps"],
+	"ice_crawl": ["cold", "heater", "mirrors", "frost"],
+	"polar_crawl": ["snow", "mug", "thermometers", "cores"],
+	"valles_crawl": ["walk", "winch", "slip", "berries"],
+	BELT: ["wait", "weights", "lumps", "mail"],
+}
 
 var _net: Net = Net.new()
 
@@ -41,9 +58,10 @@ func _cells(place: String) -> Array[Vector2i]:
 
 # --- Where and when -------------------------------------------------------------------------
 
-func test_about_one_day_in_three_and_the_same_for_everybody() -> String:
+func test_at_most_about_every_other_day_and_the_same_for_everybody() -> String:
 	for world_seed: int in [0, 7, 384, 424242]:
 		var count: Dictionary[String, int] = {}
+		var came: Dictionary[String, Array] = {}
 		for day: int in 360:
 			var today := ChanceTalk.for_day(world_seed, day)
 			if today != ChanceTalk.for_day(world_seed, day):
@@ -55,12 +73,32 @@ func test_about_one_day_in_three_and_the_same_for_everybody() -> String:
 					return "Day %d: %s at %s." % [day, row, place]
 				met.append(row.who)
 				count[place] = count.get(place, 0) + 1
+				if row.who not in came.get_or_add(place, []):
+					came[place].append(row.who)
 				for m: Dictionary in Meetings.cave_for_day(world_seed, day):
 					if m.area == place and Vector2(m.cell).distance_to(row.cell) < ChanceTalk.APART:
 						return "Day %d: %s stands on the %s." % [day, row.who, m.kind]
 		for place: String in _places():
-			if count.get(place, 0) < 75 or count[place] > 160:
+			if count.get(place, 0) < 75 or count[place] > 200:
 				return "%s had company on %d of 360 days." % [place, count.get(place, 0)]
+			if came[place].size() != (1 if place == BELT else 2):
+				return "%s only ever sees %s." % [place, came[place]]
+	return ""
+
+
+## The new people take the days that were empty: the first three are where they always were.
+func test_the_first_three_keep_their_days() -> String:
+	for world_seed: int in [0, 7, 384, 424242]:
+		for day: int in 360:
+			var today := ChanceTalk.for_day(world_seed, day)
+			for i: int in FIRST.size():
+				var who: String = FIRST.keys()[i]
+				var place: String = FIRST[who][ZoneDepth.draw(ZoneDepth.stream(world_seed, "chance_talk", i, day), 0, 3)]
+				if place != "" and today.get(place, {}).get("who") != who:
+					return "Seed %d, day %d: %s is not in %s." % [world_seed, day, who, place]
+	for who: String in ChanceTalk.PEOPLE:
+		if who not in FIRST and (who in FarTalks.PEOPLE or who in FinishedSets.data.visitors):
+			return "%s has somewhere else to be." % who
 	return ""
 
 
@@ -280,28 +318,42 @@ func test_the_page_on_a_phone_and_with_a_controller() -> String:
 	var problem: String = await PanelPad.new()._on_a_farm(func(holder: Node) -> String:
 		await (Engine.get_main_loop() as SceneTree).process_frame  # Walkers of the test before this one are forgotten first.
 		for place: String in _places():
-			var fault := await _page_fault(holder, place)
-			if fault != "":
-				return "%s: %s" % [place, fault]
+			for who: String in ChanceTalk.PEOPLE:
+				if place in ChanceTalk.PEOPLE[who]:
+					var fault := await _page_fault(holder, place, who)
+					if fault != "":
+						return "%s in %s: %s" % [who, place, fault]
 		return "")
 	root.size = size
 	return problem
 
 
-func _page_fault(holder: Node, place: String) -> String:
+func _rows(place: String, who: String) -> Array:
+	var first: String = ChanceTalk.value("places/%s/who" % place)
+	return ChanceTalk.value("places/%s/talks" % place).filter(func(talk: Dictionary) -> bool: return talk.get("who", first) == who)
+
+
+func _page_fault(holder: Node, place: String, who: String) -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var me := GameState.local_player_id
 	var in_area := CoopWalkers.in_area
 	GameState.npc_bonds.clear()
 	GameState._talked_on.clear()
-	var talks: Array = ChanceTalk.value("places/%s/talks" % place)
+	var talks := _rows(place, who)
+	var fish_log := GameState.fish_log
+	GameState.fish_log = {me: {}}
+	for talk: Dictionary in talks:
+		for fish: String in talk.get("caught", []):
+			GameState.fish_log[me][fish] = {"count": 1}
 	var problem := ""
 	var seen: Array = []
 	var day := 4
 	while seen.size() < talks.size() and problem == "":
 		day += 1
+		if day > 1000:
+			problem = "They never come."
 		var row := ChanceTalk.at_place(GameState.world_seed, day, place)
-		if row.is_empty():
+		if row.get("who") != who:
 			continue
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
 		CoopWalkers.in_area = {}
@@ -341,6 +393,7 @@ func _page_fault(holder: Node, place: String) -> String:
 		page.close()
 		await tree.process_frame
 	CoopWalkers.in_area = in_area
+	GameState.fish_log = fish_log
 	return problem
 
 
@@ -472,6 +525,83 @@ func test_what_was_not_heard_comes_first() -> String:
 	return problem
 
 
+## A farm of its own at noon of `day`.
+func _farm_on(day: int) -> Node:
+	var farm: Node = State.new()
+	farm.build_registry()
+	farm.set_world_seed(384)
+	farm.walkers_node = CoopWalkers.get_script().new()
+	farm.walkers_node.farm = farm
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+	return farm
+
+
+func _day_of(place: String, who: String) -> int:
+	for day: int in range(5, 1000):
+		if ChanceTalk.at_place(384, day, place).get("who") == who:
+			return day
+	return -1  # Nobody is there on that day either, so the talk never comes.
+
+
+## Some talks are about a fish the player caught there, and one asks about an earlier talk.
+func test_some_talks_wait_for_what_the_player_did() -> String:
+	var held := GameClock.elapsed_days
+	var problem := ""
+	var waiting := 0
+	for place: String in CAVES:
+		for who: String in ChanceTalk.PEOPLE:
+			if place not in ChanceTalk.PEOPLE[who]:
+				continue
+			for talk: Dictionary in _rows(place, who):
+				if not talk.has("caught") and not talk.has("after"):
+					continue
+				waiting += 1
+				var farm := _farm_on(_day_of(place, who))
+				# Everything else has been heard, so this one would be next.
+				var fired: Dictionary = NpcMoods.bond(farm, who, HOST, true).fired
+				for other: Dictionary in _rows(place, who):
+					if other != talk and "%s:%s" % [place, other.id] != talk.get("after", ""):
+						fired[ChanceTalk._key(place, other)] = 3
+				if ChanceTalk.topic(farm, who, HOST).get("id") == talk.id:
+					problem = "%s is told too early." % talk.id
+				farm.fish_log = {"somebody else": {talk.caught[-1]: {"count": 1}}}
+				if talk in ChanceTalk.talks(farm, who, HOST, place):
+					problem = "%s is about another player's fish." % talk.id
+				farm.fish_log = {HOST: {talk.caught[-1]: {"count": 1}}}
+				if talk.has("after"):
+					if talk in ChanceTalk.talks(farm, who, HOST, place):
+						problem = "%s does not wait for %s." % [talk.id, talk.after]
+					fired["chance:" + talk.after] = 4
+				if ChanceTalk.topic(farm, who, HOST).get("id") != talk.id:
+					problem = "%s never comes." % talk.id
+				farm.walkers_node.free()
+				farm.free()
+	GameClock.elapsed_days = held
+	return problem if problem != "" or waiting >= 6 else "Only %d talks are about something the player did." % waiting
+
+
+## A talk from before slice 1251 does not come back as new.
+func test_what_was_heard_before_stays_heard() -> String:
+	var held := GameClock.elapsed_days
+	var problem := ""
+	for who: String in FIRST:
+		for place: String in FIRST[who]:
+			if place == "":
+				continue
+			for left: String in FIRST_TALKS[place]:
+				var farm := _farm_on(_day_of(place, who))
+				var fired: Dictionary = NpcMoods.bond(farm, who, HOST, true).fired
+				for id: String in FIRST_TALKS[place]:
+					if id != left:
+						fired["chance:%s:%s" % [place, id]] = 1
+				if ChanceTalk.topic(farm, who, HOST).get("id") != left:
+					problem = "%s in %s starts again before %s was heard." % [who, place, left]
+				farm.walkers_node.free()
+				farm.free()
+	GameClock.elapsed_days = held
+	return problem
+
+
 # --- Two players ----------------------------------------------------------------------------
 
 func test_a_guest_talks_too() -> String:
@@ -562,13 +692,26 @@ func test_the_words() -> String:
 		var row: Dictionary = ChanceTalk.value("places/" + place)
 		if place not in ChanceTalk.PEOPLE.get(row.who, []):
 			return "%s never goes to %s." % [row.who, place]
-		if row.talks.size() not in [3, 4]:
-			return "%s has %d talks." % [place, row.talks.size()]
+		var told: Dictionary[String, Array] = {}
+		for talk: Dictionary in row.talks:
+			told.get_or_add(talk.get("who", row.who), []).append(talk)
+		for who: String in ChanceTalk.PEOPLE:
+			var own: Array = told.get(who, [])
+			if (place in ChanceTalk.PEOPLE[who]) != told.has(who) or own.size() > 4:
+				return "%s has %d talks in %s." % [who, own.size(), place]
+			# Somebody who has never fished still hears something new for two days.
+			if not own.is_empty() and own.filter(func(talk: Dictionary) -> bool: return not talk.has("caught") and not talk.has("after")).size() < 2:
+				return "%s has too little to say in %s without a fish." % [who, place]
 		var ids: Array = []
 		for talk: Dictionary in row.talks:
 			var at := "%s/%s" % [place, talk.id]
 			if talk.id in ids or talk.lines.size() not in [2, 3, 4] or talk.say.size() not in [1, 2] or talk.reply.size() != talk.say.size():
 				return at + " has the wrong shape."
+			if talk.has("after") and (talk.after.get_slice(":", 0) != place or talk.after.get_slice(":", 1) not in ids):
+				return "%s waits for %s." % [at, talk.after]
+			for fish: String in talk.get("caught", []):
+				if StringName(fish) not in Fishing.all_species_ids() or Fishing.AREA_SPOT_CELLS[place][0] not in Fishing.species(fish).spots:
+					return "%s: no %s can be caught there." % [at, fish]
 			ids.append(talk.id)
 			for text: String in talk.lines + talk.say + talk.reply:
 				if known.has(text):
@@ -597,13 +740,26 @@ func test_the_hints_are_true() -> String:
 			return "%s does not come loose with '%s' in %s." % [named[1], named[2], named[0]]
 	if not FileAccess.get_file_as_string("res://data/colony_ruin_logs.json").contains("Take your own mug"):
 		return "The note about the mug is gone."
+	if olympus.valves.size() != 3 or olympus.plates.size() != 4:
+		return "Delphine says there are three valves and four plates."
+	var drains := WalkArea.get_area("aquifer_crawl").pieces.filter(func(piece: Dictionary) -> bool: return piece.kind == "valve")
+	if drains.size() != 2 or drains.any(func(piece: Dictionary) -> bool: return (piece.order == 0) != (piece.id == "inlet")):
+		return "Marit says there are two valves, and that the inlet comes first."
+	for said: String in ["...mind the soup.", "...send down a sock."]:
+		if said not in EchoHoles.ANSWERS:
+			return "The hole in the lava tube never says %s" % said
+	if "mine_crawl" not in DripMarbles.AREAS:
+		return "Ravi's round stones are gone."
+	if WalkArea.get_area("polar_crawl").keypads[0].code in ["0903", "0309", "903", "309", "93", "39"]:
+		return "Lowell's birthday opens the locker after all."
 	return ""
 
 
 # --- How they look --------------------------------------------------------------------------
 
 func test_they_have_bodies_of_their_own() -> String:
-	var tall: Dictionary[String, Vector2] = {"ilse": Vector2(1.45, 1.9), "noor": Vector2(1.45, 2.0), "mungo": Vector2(1.45, 1.9)}
+	var tall: Dictionary[String, Vector2] = {"ilse": Vector2(1.45, 1.9), "noor": Vector2(1.45, 2.0), "mungo": Vector2(1.45, 1.9),
+		"marit": Vector2(1.45, 1.9), "ravi": Vector2(1.45, 1.9), "delphine": Vector2(1.45, 2.0), "lowell": Vector2(1.45, 2.0)}
 	for id: String in ChanceTalk.PEOPLE:
 		var figure := NpcFigure.make(id)
 		var box := AABB()
