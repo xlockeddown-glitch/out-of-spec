@@ -16,7 +16,7 @@ const PERCENTS: Dictionary[String, int] = {
 }
 ## Stock steps that two quests share on purpose: the same thing is done in the same place.
 const MAY_REPEAT: Dictionary[String, String] = {
-	"On foot, walk up to the soil probe just south of the plot and look at what it says.": "read_the_probe and masa_public_lease",
+	"Get out of the rover and walk to the soil probe just south of the plot. Read it.": "read_the_probe and masa_public_lease",
 	"Re-torque the rover's wheel nuts in Bram's bay.": "to_the_click and its daily",
 }
 ## [quest, text, the words with the number, where the quest itself keeps that number].

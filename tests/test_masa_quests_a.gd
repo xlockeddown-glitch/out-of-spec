@@ -167,7 +167,7 @@ func _check_sticky_catch(gs: GameStateScript) -> String:
 	gs.sentinel_out = false
 	gs.update_quests([HOST], false)
 	var words: String = QuestEngine.current_step_text(_quest(QUEST), gs.quest_state[QUEST])
-	if "MASA calls on Sentinel days" not in words:
+	if "MASA will call when a Cobalt Sentinel is out" not in words:
 		return "A quiet morning should explain when to look: " + words
 	var quest: Dictionary = _quest(QUEST)
 	for offer: String in [QuestEngine.phone_line(quest.offer_line) + " " + quest.steps[0].text, quest.offer_line_ahead]:

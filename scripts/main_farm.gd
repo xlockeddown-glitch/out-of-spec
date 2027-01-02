@@ -36,6 +36,7 @@ const PROMPT_AGAIN_MS: int = 3000
 ## How near (x, z) a walker stands to a placed prop to read it [PLACEHOLDER].
 const PROP_REACH_M: float = 2.5
 const VERB_LOOK: String = "Look"  # [PLACEHOLDER]
+const VERB_READ_PROBE: String = "Read the soil probe"
 const SENTINEL_QUEST: String = "masa_sticky_catch"
 const SENTINEL_LINE: String = "npcs/masa/quests/masa_sticky_catch_out"
 const SENTINEL_OPENING: String = "Our tunnel logger counted eight quiet feet"
@@ -672,6 +673,7 @@ func _ready() -> void:
 		if prop.prop_id == SOIL_PROBE_PROP:
 			# Ryan (2026-11-22): "both". The probe also reads out the plot.
 			prop.inspected.connect(_read_probe.unbind(1))
+			prop.verb = VERB_READ_PROBE
 		elif prop.prop_id == CISTERN_PROP:
 			prop.inspected.connect(func(_text: String) -> void:
 				_show_inspect(GameState.cistern_card()))
