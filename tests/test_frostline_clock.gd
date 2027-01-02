@@ -412,6 +412,7 @@ func _one_ending(yard: RefCounted, pick: String, mode: String) -> String:
 	GameState._set_place(HOST, Clock.ZONE, 0)
 	var hub := (load("res://scenes/moon_hub.tscn") as PackedScene).instantiate() as MoonHub
 	(Engine.get_main_loop() as SceneTree).root.add_child(hub)
+	hub._seen_trip = true  # no shuttle trip here: after GRACE_S the hub would fly home and take the next click
 	why = await _at_base(hub, pick, mode)
 	hub.free()
 	CoopWalkers.forget()
