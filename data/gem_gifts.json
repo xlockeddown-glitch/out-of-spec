@@ -161,6 +161,34 @@
         "alexandrite": "It was green a second ago, and now it's red. That's cheating, and I love it."
       },
       "neutral": "Oh, that's a lovely color. I'm going to try to mix it. I'll get close, I think."
+    },
+    "marit": {
+      "liked": {
+        "tidestone": "It's the color of the sea at home, just before the sun comes up. I won't be putting this one in the tackle box.",
+        "cats_eye": "It looks like a harbor light a long way off. I'll keep it on my windowsill. Thank you."
+      },
+      "neutral": "Goodness, is that for me? I'll wear it on my good sweater. Thank you, dear."
+    },
+    "ravi": {
+      "liked": {
+        "star_sapphire": "There's a star in it with six points! I could use it as a compass on a map. Thank you!",
+        "watermelon_tourmaline": "It has a pink part and a green part, with a neat line between them. It looks just like one of my maps."
+      },
+      "neutral": "That's beautiful. I'll keep it on my desk to hold the maps down. Thank you."
+    },
+    "delphine": {
+      "liked": {
+        "duskglass": "Tap it with your nail. Did you hear that? It rings like a tiny bell! Thank you!",
+        "opal": "It's got every color there is in it. If it made a sound, it would be a whole band."
+      },
+      "neutral": "Oh, that's pretty. I make things you can't look at all day, so this is a nice change. Thank you!"
+    },
+    "lowell": {
+      "liked": {
+        "ruby": "It's as red as the jam in my Sunday rolls. My mother is going to want this, and she can't have it.",
+        "frostlight": "It looks just like the ice up at the hut. I'm going to show it to my mother tonight. Thank you."
+      },
+      "neutral": "Well, that's the nicest thing I've ever had in my apron pocket. Thank you."
     }
   }
 }

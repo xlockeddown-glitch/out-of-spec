@@ -82,6 +82,10 @@ The Week 2 dome starter is Curlyhair. One optical silk spool cuts rover uplink l
 | Mungo Reyes | Freight pilot, 55 (slice 1054) | Flies cargo to the asteroid belt and walks in the canyon to stretch his legs; friendly, glad of company, proud of his daughter, who is a new pilot; he/him |
 | Alf Tranter | Ran the elevator in a department store for 41 years, 68, now retired (slice 1081) | Visits small moons because he has finally had enough of standing still; wears his old cap with the brass nine on it; unhurried, polite, counts floors; he/him |
 | Imogen Vale | Painter, 33 (slice 1081) | Paints what she can see from your own moon, Phobos and Deimos, and always has paint on her suit; quick, honest, never sure a picture is done; she/her |
+| Marit Solberg | Retired ferry captain, 63 (slice 1251) | Came to Mars because her son lives here, and fishes in the aquifer and the hot pool in the lava tunnels; unhurried, cheerful, tells you about the fish that got away; she/her |
+| Ravi Menon | Surveyor at the map office, 38 (slice 1251) | Draws maps of the mine and the Valles ledges and measures everything twice; loses pencils, never his temper; he/him |
+| Delphine Okoro | Sound recorder at the colony radio, 31 (slice 1251) | Records the ice and the volcano for the radio and makes the noises in its plays; curious, quick to laugh at herself; she/her |
+| Lowell Dunn | Night baker at the colony, 46 (slice 1251) | His mother was the Dunn of the polar hut's crew, and he comes up to see the place she wrote to him about; warm, a bit sleepy, brings rolls; he/him |
 | Edda Fairweather | Keeps Roz's gauge book at the Marmalade Patch | Tips her own wax into the tank to make the books come out right. |
 | Tallulah Pym | Painter | Carries a brush and a pot of paint, with another brush behind her ear. |
 | Winifred Threlkeld | Mail pilot, 74, Philippa's sister | Has six minutes to spare over the Quiet House. The moustache on the photograph is Philippa's work. Flies the mail to the far moons and hands it over herself (slice 1081); brisk, warm, on time; she/her |
