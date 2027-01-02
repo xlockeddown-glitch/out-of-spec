@@ -218,8 +218,8 @@ func test_the_quest_plays_through_and_pays_no_credits() -> String:
 		var first: Dictionary = _sight(farm, walkers, 2)
 		if not first.ok or farm.survey_stage != "sighting" or _phoned(farm, "orin_one") != 1:
 			return "The first sighting: %s, stage '%s'." % [first.line, farm.survey_stage]
-		if not SurveyCase.verdict(farm.survey_state).contains("Inconclusive"):
-			return "One arrow should be inconclusive: " + SurveyCase.verdict(farm.survey_state)
+		if not SurveyCase.verdict(farm.survey_state).contains("Sight another flag"):
+			return "One arrow should ask for another: " + SurveyCase.verdict(farm.survey_state)
 		_walk(walkers, SurveyCase.cross_at(SurveyCase.BURIED))
 		if farm.survey_answer(SurveyCase.RIGHT_KIND, HOST).ok:
 			return "One arrow should not be enough to answer."

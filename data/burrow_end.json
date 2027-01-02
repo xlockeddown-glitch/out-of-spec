@@ -205,11 +205,11 @@
     "friend": "A friend changed the sign.",
     "priced": "in spec, at the off-spec price of the Compliance Zone",
     "no_audits": "No audits come while the Compliance Zone sign hangs.",
-    "waits": "%s: recalled while its standard was at OIRM (back day %s), so it was not judged. %s",
+    "waits": "%s: not judged, because it couldn't be calibrated while its standard was at OIRM (back day %s). %s",
     "excused": "no audits come while the Compliance Zone sign hangs",
-    "recall": "RECALL: %s wore a Certainty Plus sticker and nobody has calibrated it since, so it is suspect. Calibrate it before audits come back and nothing is fined for the recall.",
-    "recall_many": "RECALL: %s wore Certainty Plus stickers and nobody has calibrated them since, so they are suspect. Calibrate them before audits come back and nothing is fined for the recall.",
-    "recall_away": "RECALL: %s wore a Certainty Plus sticker and nobody has calibrated it since, so it is suspect. Its standard is at OIRM until day %s, so calibrate it once that is back. No audits come while the Compliance Zone sign hangs.",
+    "recall": "%s had a Certainty Plus sticker and hasn't been calibrated since, so we can't trust its readings yet. Calibrate it before audits come back and you won't be fined for it.",
+    "recall_many": "%s had Certainty Plus stickers and haven't been calibrated since, so we can't trust their readings yet. Calibrate them before audits come back and you won't be fined for them.",
+    "recall_away": "%s had a Certainty Plus sticker and hasn't been calibrated since, so we can't trust its readings yet. Its standard is at OIRM until day %s, so calibrate it once that is back. No audits come while the Compliance Zone sign hangs.",
     "start": "Starting the Long Recal takes the sign down."
   },
   "paper": {

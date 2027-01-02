@@ -1756,6 +1756,7 @@ var fish_market: Dictionary = {}
 ## Saved, shared.
 var fish_tired: Dictionary = {}
 var _foraging: Dictionary[String, Dictionary] = {}
+var _pastime_turns: Dictionary[String, Dictionary] = {}
 var _taming: Dictionary = {}
 var _pet_bag: Dictionary = {}
 var marble_days: Dictionary = {}
@@ -2553,6 +2554,7 @@ func set_world_seed(p_seed: int) -> void:
 	if changed:
 		DripMarbles.reset(self)
 		CaveJobs.reset(self)
+		_pastime_turns.clear()
 		_snow_turns.clear()
 		_brushing.clear()
 		_knocking.clear()
@@ -2706,6 +2708,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"_tanks_told", "_tanks_spun",
+	"_pastime_turns",  # A parcel, gauge or skink turn under way. Leaving or loading ends it.
 	"house_call_state", "house_call_secret",  # Saved inside second_state and second_secret (HouseCall.KEY).
 	"house_call_still_at",
 	"bunting_caller", "bunting_welcome_seen",
@@ -4168,6 +4171,8 @@ func _nudge_surface_rovers() -> void:
 ## as in farm_dict_problem()): only these are put, and `data` holds this farm's own for the rest.
 func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	var part: bool = not came.is_empty()
+	if not part:
+		_pastime_turns.clear()
 	_sync_log_marks.clear()
 	# A guest can keep a confirmed dip while a friend drives a different tractor.
 	if not part or not FarmCommands.guest:
@@ -6912,6 +6917,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 		var player_id: String = guest_ids[hashed]
 		if not player_id in players and not _haul_row_stays(player_id):
 			guest_ids.erase(hashed)
+			TownWaterPlay.forget(self, player_id)
 			if umbra_state.audience.erase(player_id):
 				umbra_changed.emit()
 			dome_on_foot.erase(player_id)
@@ -11438,9 +11444,9 @@ func _receive_ice_core_returns(day: int) -> void:
 func _recall_and_post(standard_id: String, standard_error: float, since_day: int, certificate: String = "") -> void:
 	var flagged: Array[Dictionary] = recall(standard_id, standard_error, since_day, certificate)
 	if flagged.is_empty():
-		post_phone("RECALL: no more calibrations made with the %s are suspect." % instrument_name(standard_id, true))  # [PLACEHOLDER]
+		post_phone("The %s was reading too far off, but no more calibrations made with it are suspect." % instrument_name(standard_id, true))  # [PLACEHOLDER]
 		return
-	post_phone("RECALL: %s made with the %s %s" % [_counted(flagged.size(), "calibration"), instrument_name(standard_id, true), _redo(flagged)])
+	post_phone("The %s was reading too far off, so %s made with it %s" % [instrument_name(standard_id, true), _counted(flagged.size(), "calibration"), _redo(flagged)])
 
 
 ## "1 calibration", "3 calibrations".
@@ -11460,11 +11466,11 @@ func _redo(flagged: Array[Dictionary]) -> String:
 			redo[id] = title
 	var text: String = "%s suspect: %s." % ["is" if names.size() == 1 else "are", ", ".join(names)]
 	if redo.is_empty():
-		return text + " Already redone."
+		return text + (" It has" if names.size() == 1 else " They have all") + " been calibrated again since."
 	var which: String = "it" if names.size() == 1 else "them"
 	if redo.size() != names.size():
 		which = ", ".join(redo.values())
-	return text + " Redo %s before the next audit." % which
+	return text + " Calibrate %s again before the next audit." % which
 
 
 ## A standard that was adjusted without a traceable one has a good certificate again. Its as-found
@@ -11513,8 +11519,8 @@ func _recall_after_robot_failure(record: Dictionary) -> void:
 		flagged.append(done)
 	if flagged.is_empty():
 		return
-	post_phone("RECALL: %s %s did since the last good one of its %s %s" % [
-		_counted(flagged.size(), "calibration"), robots[robot_id]["name"], get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), _redo(flagged)])
+	post_phone("The %s on %s was reading too far off, so %s the robot did since that sensor's last good one %s" % [
+		get_sensor(sensor_id).short_name.trim_prefix(robot_id + " "), robots[robot_id]["name"], _counted(flagged.size(), "calibration"), _redo(flagged)])
 	robots_changed.emit()
 
 
@@ -12456,6 +12462,7 @@ func players_in(place: String, among: Array[String]) -> Array[String]:
 
 ## Host: a player left, or dropped.
 func forget_place(player_id: String) -> void:
+	_pastime_turns.erase(player_id)
 	_marble_answers.erase(player_id)
 	CaveJobs.forget_answers(self, player_id)
 	_knock_answers.erase(player_id)
@@ -22646,6 +22653,8 @@ func meeting_covered(at: Vector2) -> bool:
 
 func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	var who := _player(player_id)
+	if id in [TownWaterPlay.SKINK, TownWaterPlay.WATCH]:
+		return TownWaterPlay.meet_skink(self, who, id, layout_day)
 	var words: Dictionary = DataManager.get_value(&"animals", "meetings")
 	if FarmCommands.guest or layout_day != GameClock.get_day_index():
 		return words.moved
@@ -25900,6 +25909,10 @@ func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID
 
 
 func read_dial(id: String, day: int, choice: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	if id == TownWaterPlay.PARCEL:
+		return TownWaterPlay.pack_parcel(self, _player(player_id), day, choice)
+	if id == TownWaterPlay.RIVER:
+		return TownWaterPlay.read_gauge(self, _player(player_id), day, choice)
 	return DailyDials.answer(self, player_id, id, day, choice)
 
 

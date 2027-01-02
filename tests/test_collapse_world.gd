@@ -231,7 +231,7 @@ func test_the_radio_plays_a_recording() -> String:
 			await _ui._check(stage)
 			if _ui._screen.button_for("subscribe") != null or _ui._screen.button_for("cancel") != null or _ui._screen.button_for("folder") == null:
 				_problem("Nothing is sold any more, and the folder is still there.")
-			if not _ui._text().contains("%s: recalled day 11" % GameState.instrument_name("hygrometer")):
+			if not _ui._text().contains("%s: suspect since day 11" % GameState.instrument_name("hygrometer")):
 				_problem("What is suspect still: " + _ui._text())
 			_ui._screen.free()
 		GameState.suspect_units.clear()

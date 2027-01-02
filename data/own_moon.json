@@ -8,7 +8,7 @@
   "tow_hours": 5.0,
   "night_from": 18.5,
   "night_hours": 5.0,
-  "_trip_note": "Flying there (part 2): how many hours at least have to be left before the shuttle's 02:00 recall. No windows, no level and no fare: it is parked near, and it is yours.",
+  "_trip_note": "Flying there (part 2): how many hours at least have to be left before the shuttle flies home at 02:00. No windows, no level and no fare: it is parked near, and it is yours.",
   "least_hours": 1.0,
   "lines": {
     "tab": "LOTS",

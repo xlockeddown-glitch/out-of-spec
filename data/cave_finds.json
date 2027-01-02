@@ -1,5 +1,5 @@
 {
-  "_note": "Slice 1266. Small finds on the floor of the far caves, new ones every day (CaveFinds). `deal` is how often a kind comes up against the others, `good` is what goes into the store. `cover` is what it is hidden in, `presses` how many presses open it, `period_s` how long the cover takes to swell or rock once, `near` how many of them are where one gets to without solving anything, and `sweet` how wide the moment is in which one press opens it (0: there is none). Counts are [PLACEHOLDER].",
+  "_note": "Slices 1266 and 1303. Small finds on the floor of the far caves, new ones every day (CaveFinds). `deal` is how often a kind comes up against the others, `good` is what goes into the store. `cover` is what it is hidden in, `presses` how many presses open it, `period_s` how long the cover takes to swell or rock once, `near` how many of them are where one gets to without solving anything, and `sweet` how wide the moment is in which one press opens it (0: there is none). Counts are [PLACEHOLDER].",
   "words": {
     "moved": "These are from yesterday. There are new ones today.",
     "closer": "Walk a little closer.",
@@ -83,6 +83,34 @@
         "cocoa_mug",
         "ice_mouse"
       ]
+    },
+    "aquifer_crawl": {
+      "cover": "bucket",
+      "per_day": 5,
+      "near": 1,
+      "same_a_day": 2,
+      "presses": 2,
+      "period_s": 0.0,
+      "sweet": 0.0,
+      "verb": "Tap the bucket",
+      "again": "Lift the bucket",
+      "teach": "Tap an upside-down bucket. If you hear a rattle, lift it to see what's underneath.",
+      "rattle": "Something rattled inside. Lift the bucket to see what it is.",
+      "empty": "That sounded hollow. This bucket is empty.",
+      "kinds": ["sea_pebble", "green_crystal", "salt_cubes", "tub_stopper", "pump_frog"]
+    },
+    "ice_crawl": {
+      "cover": "window",
+      "per_day": 5,
+      "near": 1,
+      "same_a_day": 2,
+      "presses": 3,
+      "period_s": 0.0,
+      "sweet": 0.0,
+      "verb": "Rub the frost in a circle",
+      "again": "Rub another circle",
+      "teach": "Rub the frosted windows in circles. Each circle clears a little more of the ice.",
+      "kinds": ["dirty_snowball", "strawberry", "pea_pod", "egg_beanie", "sleet_snail"]
     }
   },
   "kinds": {
@@ -205,6 +233,66 @@
       "deal": 2,
       "good": "walk_collectibles/ice_shard",
       "line": "Somebody carved a little mouse out of ice. It has very round ears."
+    },
+    "sea_pebble": {
+      "name": "Smooth pebble",
+      "deal": 7,
+      "good": "stone",
+      "line": "This little stone is smooth all over. It fits right in the curve of your thumb."
+    },
+    "green_crystal": {
+      "name": "Green crystal",
+      "deal": 5,
+      "good": "crystal_ore",
+      "line": "This crystal looks green until you hold it up to a light. Then you can see yellow stripes."
+    },
+    "salt_cubes": {
+      "name": "Pink salt cubes",
+      "deal": 5,
+      "good": "walk_collectibles/ice_salt",
+      "line": "The water dried up and left little pink cubes of salt on the rim."
+    },
+    "tub_stopper": {
+      "name": "Bathtub plug",
+      "deal": 4,
+      "good": "stone",
+      "line": "The plug has a chain with a stone on the end. It must have been a very big tub."
+    },
+    "pump_frog": {
+      "name": "Wind-up frog",
+      "deal": 2,
+      "good": "crystal_ore",
+      "line": "You wind up the frog and it kicks both feet. One of its crystal eyes falls out."
+    },
+    "dirty_snowball": {
+      "name": "Dirty snowball",
+      "deal": 7,
+      "good": "walk_collectibles/ice_shard",
+      "line": "The outside is all grit. A piece of clean ice breaks off the middle."
+    },
+    "strawberry": {
+      "name": "Frozen strawberry",
+      "deal": 5,
+      "good": "walk_collectibles/hydro_berries",
+      "line": "Somebody froze a whole strawberry in here with the stem still on."
+    },
+    "pea_pod": {
+      "name": "Frozen pea pod",
+      "deal": 5,
+      "good": "walk_collectibles/seed_stock",
+      "line": "The pod snaps open in your hand. You catch the last pea just before it rolls away."
+    },
+    "egg_beanie": {
+      "name": "Egg in a knit hat",
+      "deal": 4,
+      "good": "walk_collectibles/nutrient_pack",
+      "line": "Somebody packed a boiled egg for lunch and knitted it a little hat."
+    },
+    "sleet_snail": {
+      "name": "Ice snail",
+      "deal": 2,
+      "good": "walk_collectibles/ice_shard",
+      "line": "This snail is carved from ice. Somebody even carved a trail behind it."
     }
   }
 }

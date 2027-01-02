@@ -141,6 +141,7 @@ static func _sections(page: StringName, farm: Node, player: String) -> Array[Dic
 				_section("PHOBOS STATION", YOURS, _small_finds(farm, Shuttle.PHOBOS, player)), _section("DEIMOS OUTPOST", YOURS, _small_finds(farm, Shuttle.DEIMOS, player)),
 				_section("BELT OUTPOST", YOURS, belt), _section("FROSTLINE BASE", YOURS, _small_finds(farm, Shuttle.OUTER_MOONS, player)),
 				_section("HULLABALOO", YOURS, _small_finds(farm, Shuttle.HULLABALOO, player)),
+				_section("YOUR OWN MOON", YOURS, _small_finds(farm, Shuttle.OWN, player)),
 				_section("OLD SUITS", YOURS, _suits(farm, player)), _section("SURVEY NAILS", YOURS, _survey(farm, player)),
 				_section("PLAY IT BACK", YOURS, [_row("chimes", played > 0, "Chimes", tally_line, "The Hullabaloo square. Three tunes a day.")]),
 				_section("BOTTLE POST", YOURS, [bottles]), _section("SAND CASTLES", YOURS, _castles(farm, player))]

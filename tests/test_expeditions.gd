@@ -327,14 +327,14 @@ func test_at_midnight_an_awake_traveller_is_told_and_a_sleeper_is_not() -> Strin
 		gs._tick_expeditions()
 		var warned: int = 0
 		for i: int in range(before, gs.phone_log.size()):
-			if str(gs.phone_log[i]).contains("RECALL"):
+			if str(gs.phone_log[i]).contains("It's getting late"):
 				warned += 1
 		if warned != 1:
 			return "One warning for the awake traveller: %d" % warned
 		gs._tick_expeditions()
 		var again: int = 0
 		for line: String in gs.phone_log:
-			if line.contains("RECALL"):
+			if line.contains("It's getting late"):
 				again += 1
 		return "" if again == warned else "The warning is once a day")
 
@@ -347,7 +347,7 @@ func test_at_midnight_with_only_a_sleeper_away_nobody_is_told() -> String:
 		GameClock.elapsed_days = TunnelRecall.at_hour(1, 0.5)
 		gs._tick_expeditions()
 		for i: int in range(before, gs.phone_log.size()):
-			if str(gs.phone_log[i]).contains("RECALL"):
+			if str(gs.phone_log[i]).contains("It's getting late"):
 				return "A sleeper at the camp is not warned"
 		if gs._expedition_warned_day.has(GUEST):
 			return "A warning not given is not marked"
@@ -401,7 +401,7 @@ func test_the_recall_days_are_each_travellers_own_marked_only_when_it_happened_t
 		gs._tick_expeditions()
 		var lines: int = 0
 		for i: int in range(told, gs.phone_log.size()):
-			if str(gs.phone_log[i]).contains("RECALL"):
+			if str(gs.phone_log[i]).contains("It's getting late"):
 				lines += 1
 		if lines != 1 or not gs._expedition_warned_day.has(GUEST):
 			problems.append("The sleeper who gets up is warned then, and the host is not warned twice: %d lines" % lines)

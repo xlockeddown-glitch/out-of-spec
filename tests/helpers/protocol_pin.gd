@@ -4,4 +4,4 @@ extends RefCounted
 ## slices join a batch. Keep it a literal: reading it from
 ## CoopSession would let the two never disagree.
 
-const EXPECTED: int = 282
+const EXPECTED: int = 283

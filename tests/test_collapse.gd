@@ -162,7 +162,7 @@ func test_overdue_ones_are_recalled_and_calibrated_ones_are_not() -> String:
 		want.sort()
 		if _suspects(farm) != want or farm.suspect_units[HYGRO] != 11 or CollapseCase.still_suspect(farm).size() != 2:
 			return "Suspect: %s" % farm.suspect_units
-		if not _said(farm, from, "RECALL: ") or not _said(farm, from, "day 15") or _said(farm, from, farm.instrument_name(redone)):
+		if not _said(farm, from, "so we can't trust ") or not _said(farm, from, "day 15") or _said(farm, from, farm.instrument_name(redone)):
 			return "The phone: %s" % [Base.lines_since(farm, from)]
 		var parts: Dictionary = DriftExposure.of(farm, 11, farm.tagged_out()).parts
 		if parts[tagged].severity != 0.0 or parts[HYGRO].severity < 1.0 or TagOut.sticker(farm, HYGRO, 11) != "Recalled":
@@ -297,7 +297,7 @@ func test_a_recalled_one_goes_in_the_folder_once() -> String:
 			return "One that doesn't count is no record."
 		var from: int = farm.phone_count
 		var row: Dictionary = farm.calibrate(HYGRO)
-		if CertaintyCase.records(farm).size() != 1 or row.sticker != CertaintyCase.SOURCE or not _said(farm, from, "%s: redone after the recall. %s" % [farm.instrument_name(HYGRO), CertaintyCase.record_text(farm, row)]):
+		if CertaintyCase.records(farm).size() != 1 or row.sticker != CertaintyCase.SOURCE or not _said(farm, from, "%s: calibrated again since it lost its sticker. %s" % [farm.instrument_name(HYGRO), CertaintyCase.record_text(farm, row)]):
 			return "The folder: %s, the phone: %s" % [CertaintyCase.records(farm), Base.lines_since(farm, from)]
 		farm.calibrate(HYGRO)
 		farm.calibrate(older)

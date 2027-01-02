@@ -30,7 +30,8 @@ static func piece(parent: Node3D, node_name: String, draw: Callable, at: Vector3
 static func find(parent: Node3D, kind: String) -> Node3D:
 	var draws: Dictionary[String, Callable] = {"gray_stone": gray_stone, "iron_lump": iron_lump, "sooty_stone": sooty_stone,
 		"dirty_snowball": dirty_snowball, "green_crystal": green_crystal, "glass_drop": glass_drop, "seed_packet": seed_packet,
-		"lost_glove": lost_glove, "frozen_tomato": frozen_tomato, "rubber_duck": rubber_duck}
+		"lost_glove": lost_glove, "frozen_tomato": frozen_tomato, "rubber_duck": rubber_duck,
+		"whisker_rock": whisker_rock, "radish_boot": radish_boot, "eclipse_cookie": eclipse_cookie, "royal_pea": royal_pea}
 	var out := piece(parent, "Find", draws[kind])
 	if kind == "rubber_duck":
 		Animals.bubble(out, "Helmet", 0.62, Vector3(0, 0.3, 0.1))
@@ -228,6 +229,82 @@ static func rubber_duck(kit: RoundKit) -> void:
 		kit.ball(Vector3.ONE * 0.027, Color.WHITE, Vector3(s * 0.105 - 0.012, 0.335, 0.316), Vector3.ZERO, 6)
 	kit.ball(Vector3(0.2, 0.06, 0.16), Color("#ff8a2b"), Vector3(0, 0.225, 0.33), Vector3(-8, 0, 0), 12)
 	kit.ball(Vector3(0.15, 0.045, 0.12), Color("#e06d1c"), Vector3(0, 0.195, 0.315), Vector3(8, 0, 0), 11)
+
+
+# --- The farm's own moon ----------------------------------------------------------
+
+## A dent in the ground of `rock`, one of the farm's own three.
+static func dent(parent: Node3D, rock: String) -> MeshInstance3D:
+	var look: Dictionary = OwnMoonModel.LOOKS.get(rock, OwnMoonModel.LOOKS["snowball"])
+	var out := MeshInstance3D.new()
+	out.name = "Dent"
+	out.mesh = RoundKit.made("drift_dent_%s" % rock, dust_dent.bind(look["ground"], look["hollow"]))
+	parent.add_child(out)
+	return out
+
+
+static func dust_dent(kit: RoundKit, ground: Color, hollow: Color) -> void:
+	# Loose dust piled around a shadowed bowl. The wide skirt has the ground's color and sinks into the slope.
+	var loose := ground.lightened(0.3)
+	kit.lathe([Vector2(0.92, -0.16), Vector2(0.78, 0.0), Vector2(0.64, 0.1), Vector2(0.54, 0.17), Vector2(0.45, 0.17),
+			Vector2(0.37, 0.1), Vector2(0.28, 0.05), Vector2(0, 0.04)] as Array[Vector2],
+			[ground.darkened(0.08), ground, ground.lightened(0.12), loose, loose, hollow, hollow.darkened(0.35), hollow.darkened(0.5)] as Array[Color],
+			Vector3.ZERO, Vector3.ZERO, 26)
+	for i: int in 11:
+		var a := i * 2.4
+		var out := 0.52 + 0.13 * (i % 3)
+		kit.ball(Vector3(0.24, 0.17, 0.2) * (0.95 - 0.22 * (i % 3)), loose.lightened(0.12 * (i % 2)),
+				Vector3(cos(a) * out, 0.17 - 0.055 * (i % 3), sin(a) * out), Vector3(0, i * 50, 0), 9)
+
+
+static func dust_shelf(kit: RoundKit) -> void:
+	stand(kit, DUST_LIGHT, Color("#7967a5"))
+
+
+static func whisker_rock(kit: RoundKit) -> void:
+	gray_stone(kit)
+	for s: int in [-1, 1]:
+		kit.ball(Vector3(0.48, 0.19, 0.2), INK, Vector3(s * 0.18, -0.01, 0.35), Vector3(0, 0, -s * 18))
+		kit.tube([Vector3(s * 0.28, -0.05, 0.35), Vector3(s * 0.4, -0.08, 0.35),
+				Vector3(s * 0.49, -0.01, 0.35), Vector3(s * 0.48, 0.09, 0.35)] as Array[Vector3], 0.084, INK, 9, 0.15)
+
+
+static func radish_boot(kit: RoundKit) -> void:
+	var plum := Color("#875795")
+	kit.ball(Vector3(0.87, 0.2, 0.58), INK, Vector3(0, -0.37, 0))
+	kit.ball(Vector3(0.87, 0.4, 0.57), plum, Vector3(0, -0.24, 0))
+	kit.can(0.26, 0.28, 0.43, plum, Vector3(-0.15, -0.3, 0))
+	kit.ring(0.26, 0.06, DUST_LIGHT, Vector3(-0.15, 0.12, 0))
+	for s: int in [-1, 1]:
+		var at := Vector3(-0.15 + s * 0.13, 0.23, s * 0.06)
+		kit.ball(Vector3(0.32, 0.34, 0.32), Color("#ef557a"), at)
+		for side: int in [-1, 1]:
+			kit.leaf(0.36, 0.17, Color("#85bf56"), at + Vector3.UP * 0.12, Vector3(15, 0, side * 28))
+
+
+static func eclipse_cookie(kit: RoundKit) -> void:
+	var toast := Color("#d08b48")
+	kit.ball(Vector3(0.93, 0.93, 0.27), toast, Vector3.ZERO, Vector3(-22, 0, 0), 22)
+	kit.frame = RoundKit.pose(Vector3.ZERO, Vector3(-22, 0, 0))
+	kit.ball(Vector3(0.84, 0.84, 0.18), DUST_LIGHT, Vector3(0, 0, 0.052), Vector3.ZERO, 22)
+	kit.ball(Vector3(0.71, 0.71, 0.18), toast, Vector3(0.08, 0.08, 0.082), Vector3.ZERO, 22)
+	for i: int in 6:
+		kit.ball(Vector3.ONE * 0.09, Color("#674237"), Vector3(0.08 + cos(i * 2.4) * 0.22, 0.08 + sin(i * 2.4) * 0.22, 0.14))
+
+
+static func royal_pea(kit: RoundKit) -> void:
+	var gold := Color("#f8c452")
+	kit.ball(Vector3.ONE * 0.44, Color("#8fc84e"), Vector3(0, -0.27, 0), Vector3.ZERO, 18)
+	kit.ball(Vector3(0.1, 0.07, 0.05), Color("#d6f0a0"), Vector3(-0.09, -0.2, 0.19), Vector3(0, 0, 30))
+	_gem(kit, Vector3(0, -0.06, 0), 0.25, 0.66, Vector3(0, 15, 0), Color("#67ccec"))
+	kit.can(0.25, 0.3, 0.16, gold, Vector3(0, -0.13, 0), Vector3.ZERO, 18)
+	kit.ring(0.255, 0.05, gold.lightened(0.25), Vector3(0, -0.11, 0))
+	for i: int in 6:
+		var a := i * TAU / 6.0
+		var at := Vector3(sin(a) * 0.29, 0.0, cos(a) * 0.29)
+		kit.can(0.1, 0.02, 0.17, gold, at)
+		kit.ball(Vector3.ONE * 0.085, gold.lightened(0.25), at + Vector3.UP * 0.18)
+		kit.ball(Vector3.ONE * 0.065, Color("#ef557a"), Vector3(sin(a + 0.52) * 0.29, -0.04, cos(a + 0.52) * 0.29))
 
 
 # --- The rack ---------------------------------------------------------------------

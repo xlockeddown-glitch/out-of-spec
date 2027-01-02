@@ -298,7 +298,7 @@ func test_a_standard_found_out_recalls_what_it_calibrated() -> String:
 			return "The standard has a new certificate."
 		if not farm.suspect_units.has(HYGRO):
 			return "It should be recalled."
-		if RecoveryChain.trouble(farm, HYGRO).why != "suspect after a recall":
+		if RecoveryChain.trouble(farm, HYGRO).why != "suspect and not calibrated again since":
 			return "The hygrometer should be recalled: %s" % RecoveryChain.row_text(farm, HYGRO)
 		return "" if not farm.calibrate(HYGRO).get("refused", false) and RecoveryChain.is_verified(farm, HYGRO) else "It can be calibrated now.")
 

@@ -56,7 +56,7 @@
   "after_now_1": "BALLAST: All is well, plus or minus %s m. The captain checked my sums and ticked them.",
   "after_now_2": "BALLAST: It is ± %s m today. The page is pinned up outside, in my writing and the captain's.",
   "after_morning_0": "BALLAST: It is ± %s m, k = 2. I chalked it up myself, very large.",
-  "after_morning_1": "BALLAST: All is well, plus or minus %s m. I said that out loud today. Twice.",
+  "after_morning_1": "BALLAST: All is well, plus or minus %s m. I said that out loud twice today.",
   "after_morning_2": "BALLAST: Give or take %s m, and I'll tell anybody who asks. Do ask!",
   "board_now": "The log, put right\n± %s m, k = 2",
   "board_morning": "Errors, full size\n± %s m, k = 2",

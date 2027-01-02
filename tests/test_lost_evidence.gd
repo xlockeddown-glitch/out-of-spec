@@ -5,6 +5,8 @@ extends RefCounted
 const Recal: GDScript = preload("res://tests/test_long_recal.gd")
 const Glitch: GDScript = preload("res://tests/test_bench_glitches.gd")
 const RobotCal: GDScript = preload("res://tests/test_recalled_standard_robot.gd")
+const LOST: String = "nobody can tell how far off"
+const FOUND_OFF: String = "was reading too far off"
 const GAUGE: String = "reference_gauge"
 const CONTROLLER: String = "pressure_controller"
 const TIRE: String = "rover_tire_pressure"
@@ -110,7 +112,7 @@ func test_all_of_its_earlier_work_is_named_once() -> String:
 		farm.calibrate(GAUGE)
 		if _ids(farm) != [DOME, TIRE]:
 			return "Nothing shows that either was right: %s" % [_ids(farm)]
-		var said: Array = farm.phone_log.slice(posts).filter(func(line: Variant) -> bool: return str(line).contains("RECALL"))
+		var said: Array = farm.phone_log.slice(posts).filter(func(line: Variant) -> bool: return str(line).contains(LOST))
 		if said.size() != 1:
 			return "One line: %s" % [farm.phone_log.slice(posts)]
 		for word: String in [farm.instrument_name(GAUGE), farm.instrument_name(TIRE), farm.instrument_name(DOME), "day %d" % day]:
@@ -121,7 +123,7 @@ func test_all_of_its_earlier_work_is_named_once() -> String:
 		_days(1)
 		farm.calibrate(GAUGE)
 		farm.oirm_calibrate(GAUGE, Recal.today())
-		return "" if _posts(farm, "as-found is lost") == 1 and farm.suspect_units[TIRE] == Recal.today() - 1 else "Told once, and it keeps its day.")
+		return "" if _posts(farm, LOST) == 1 and farm.suspect_units[TIRE] == Recal.today() - 1 else "Told once, and it keeps its day.")
 
 
 ## An adjustment against a bad standard can leave the gauge far out. That as-found is of the
@@ -137,7 +139,7 @@ func test_a_failed_as_found_after_it_judges_nothing() -> String:
 			return "Setup: it should be found out of tolerance."
 		if _ids(farm) != [DOME, TIRE] or farm._last_traceable_record(TIRE).has("suspect_result"):
 			return "Suspect for want of evidence, with no new verdict: %s" % farm._last_traceable_record(TIRE)
-		return "" if _posts(farm, "RECALL") == 1 else "One line, not two.")
+		return "" if _posts(farm, LOST) == 1 and _posts(farm, FOUND_OFF) == 0 else "One line, not two.")
 
 
 func test_recalibrating_a_unit_clears_it() -> String:
@@ -201,7 +203,7 @@ func test_a_plain_unit_and_a_good_standard_lose_nothing() -> String:
 			return "Setup: the gauge is overdue."
 		farm.calibrate(GAUGE)
 		farm.calibrate(TIRE)
-		return "" if farm.suspect_units.is_empty() and _posts(farm, "as-found is lost") == 0 else "Nobody adjusted the gauge: %s" % farm.suspect_units)
+		return "" if farm.suspect_units.is_empty() and _posts(farm, LOST) == 0 else "Nobody adjusted the gauge: %s" % farm.suspect_units)
 
 
 ## The controller, the gauge it certified and the gauge's units. Only OIRM calibrates a
@@ -219,7 +221,7 @@ func test_a_chain_of_two_goes_down_and_ends() -> String:
 		farm.oirm_calibrate(CONTROLLER, Recal.today())
 		if _ids(farm) != [GAUGE, TIRE]:
 			return "The gauge and what it did on that certificate, not the dome: %s" % [_ids(farm)]
-		return "" if farm.standard_problem(GAUGE) == "suspect" and _posts(farm, "as-found is lost") == 1 else "Told in one line.")
+		return "" if farm.standard_problem(GAUGE) == "suspect" and _posts(farm, LOST) == 1 else "Told in one line.")
 
 
 # --- Beside the others ----------------------------------------------------------------
@@ -232,13 +234,13 @@ func test_during_a_long_recal_nothing_is_told_twice() -> String:
 		farm.recal_state.offered = true
 		farm.recal_start([])
 		var began: int = Recal.today()
-		if _ids(farm) != [DOME, TIRE] or _posts(farm, "as-found is lost") != 1:
+		if _ids(farm) != [DOME, TIRE] or _posts(farm, LOST) != 1:
 			return "Taking it on says so: %s" % [_ids(farm)]
 		farm.recal_send()
 		Recal.Rules.sleep(farm)
 		if farm._untraceable_since_cal.has(GAUGE):
 			return "Setup: the gauge is back."
-		if _posts(farm, "as-found is lost") != 1 or _posts(farm, "RECALL") != 1:
+		if _posts(farm, LOST) != 1 or _posts(farm, FOUND_OFF) != 0:
 			return "The gauge's certificate says it no second time: %s" % [farm.phone_log.slice(-6)]
 		if farm.suspect_units.get(TIRE) != began or farm.suspect_units.get(DOME) != began:
 			return "They keep their day: %s" % farm.suspect_units
@@ -282,7 +284,7 @@ func test_the_collapse_first_and_the_collapse_after() -> String:
 		farm.calibrate(GAUGE)
 		if farm.suspect_units[TIRE] != Recal.today() - 1 or farm.suspect_units.get(DOME) != Recal.today():
 			return "An older recall keeps its day: %s" % farm.suspect_units
-		var said: String = str(farm.phone_log.filter(func(line: Variant) -> bool: return str(line).contains("as-found is lost"))[-1])
+		var said: String = str(farm.phone_log.filter(func(line: Variant) -> bool: return str(line).contains(LOST))[-1])
 		if said.contains(farm.instrument_name(TIRE)) or not said.contains(farm.instrument_name(DOME)):
 			return "Only what is new is named: %s" % said
 		farm.calibrate(TIRE)
@@ -339,7 +341,7 @@ func test_a_robots_sensor_loses_it_too() -> String:
 				return "Setup: only the wiped as-found passes: %s" % last
 			if _ids(farm) != [TIRE] or not done["suspect"] or done["recalled_by"] != ENCODER or early["suspect"] or by_hand["suspect"]:
 				return "Its work since the encoder was last good (wiped %s): %s" % [wiped, _ids(farm)]
-			var said: Array = farm.phone_log.slice(posts).filter(func(line: Variant) -> bool: return str(line).contains("RECALL"))
+			var said: Array = farm.phone_log.slice(posts).filter(func(line: Variant) -> bool: return str(line).contains(LOST if wiped else FOUND_OFF))
 			return "" if said.size() == 1 and str(said[0]).contains(farm.instrument_name(TIRE)) and not str(said[0]).contains("%") else "One line: %s" % [said])
 		if why != "":
 			return why
@@ -357,7 +359,7 @@ func test_a_robots_work_after_the_adjustment_is_covered() -> String:
 			return "The new as-found speaks for the dome, not for the tire gauge: %s" % [_ids(farm)]
 		_by_robot(farm, TIRE)
 		farm.calibrate(ENCODER)
-		return "" if farm.suspect_units.is_empty() and _posts(farm, "as-found is lost") == 1 else "Done again, it is clear, and nothing is told twice.")
+		return "" if farm.suspect_units.is_empty() and _posts(farm, LOST) == 1 else "Done again, it is clear, and nothing is told twice.")
 
 
 func test_a_robots_failed_as_found_recalls_all_of_it_in_one_line() -> String:
@@ -368,7 +370,7 @@ func test_a_robots_failed_as_found_recalls_all_of_it_in_one_line() -> String:
 		_by_robot(farm, DOME)
 		farm.get_sensor(ENCODER).error = farm.get_sensor(ENCODER).max_error
 		farm.calibrate(ENCODER)
-		return "" if _ids(farm) == [DOME, TIRE] and _posts(farm, "RECALL") == 1 else "Both, once: %s" % [_ids(farm)])
+		return "" if _ids(farm) == [DOME, TIRE] and _posts(farm, LOST) + _posts(farm, FOUND_OFF) == 1 else "Both, once: %s" % [_ids(farm)])
 
 
 ## Twelve robots that all lost the evidence, and calibrate each other's encoders in one go.
@@ -399,7 +401,7 @@ func test_many_robots_are_one_line() -> String:
 		RobotCal.new()._tick(farm, 7.26)
 		if farm.suspect_units.size() != robots.size():
 			return "All twelve grips are suspect: %s" % farm.suspect_units
-		var said: Array = farm.phone_log.filter(func(line: Variant) -> bool: return str(line).contains("RECALL"))
+		var said: Array = farm.phone_log.filter(func(line: Variant) -> bool: return str(line).contains(LOST))
 		if said.size() != 1 or farm.phone_count != posts + robots.size() + 1:
 			return "One line beside each robot's own report: %s" % [farm.phone_log.slice(-15)]
 		if not str(said[0]).contains("and 8 more") or str(said[0]).length() > 420 or str(said[0]).contains("%"):
