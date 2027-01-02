@@ -31,9 +31,10 @@ static var _seed: int
 static var _sites: Array[Vector2] = []
 
 
-## The guest may see the day change before the host's empty round arrives.
+## The guest may see the day change before the host's empty round arrives. An ended round has no
+## day, and still counts for the next round's number.
 static func run_is_current(run: Dictionary) -> bool:
-	return not FarmCommands.guest or run.get("day") == GameClock.get_day_index()
+	return not FarmCommands.guest or not run.has("shots") or run.get("day") == GameClock.get_day_index()
 
 
 static func lane(at: Vector2) -> Rect2:
