@@ -5425,11 +5425,18 @@ func _board_at_stall(pins: bool = false, kind: String = BuiltWheels.TRAIL) -> Ar
 		_torque_game = TORQUE_SCENE.instantiate()
 		_hud.get_parent().add_child(_torque_game)
 	var ticket: int = _stall.visit
+	var day_open := GameClock.get_day_index()
 	var here: Callable = func() -> bool:
-		return _stall.visible and _stall.visit == ticket and _stall.can_open() and GameState.local_player_id not in CoopBeds.in_bed
+		return _stall.visible and _stall.visit == ticket and GameClock.get_day_index() == day_open \
+			and _stall.can_open() and GameState.local_player_id not in CoopBeds.in_bed
 	_stall.sheet.hide()
 	_stall.hidden.connect(_torque_game.skip)
+	# A guest gets no day_started. guest_time_shown runs every frame, so only a new day closes the round.
+	var guest_morning := func() -> void:
+		if _stall.visit == ticket and GameClock.get_day_index() != day_open:
+			_stall.close()
 	GameClock.day_started.connect(_stall.close.unbind(1))
+	GameClock.guest_time_shown.connect(guest_morning)
 	_torque_game.bucket_pins = pins
 	_torque_game.setup_hint = "Skip to keep your %s." % ("grade" if pins else ("speed" if kind == BuiltWheels.MINE_CART else "range"))
 	var subject: String = "The digger's bucket pins" if pins else "The %s's wheel nuts" % BuiltWheels.label(kind)
@@ -5439,6 +5446,7 @@ func _board_at_stall(pins: bool = false, kind: String = BuiltWheels.TRAIL) -> Ar
 	_torque_game.setup_hint = ""
 	_torque_game.bucket_pins = false
 	GameClock.day_started.disconnect(_stall.close.unbind(1))
+	GameClock.guest_time_shown.disconnect(guest_morning)
 	_stall.hidden.disconnect(_torque_game.skip)
 	_stall.sheet.show()
 	if not here.call():
