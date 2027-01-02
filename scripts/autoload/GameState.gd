@@ -2708,6 +2708,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
 	"_tanks_told", "_tanks_spun",
+	"_pastime_turns",  # A parcel, gauge or skink turn under way. Leaving or loading ends it.
 	"house_call_state", "house_call_secret",  # Saved inside second_state and second_secret (HouseCall.KEY).
 	"house_call_still_at",
 	"bunting_caller", "bunting_welcome_seen",

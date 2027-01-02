@@ -721,8 +721,6 @@
   ],
   "_ways_groups_note": "Skills with many ways to train show them in groups, one line each (TrainingWays). like: a pattern for the ways of one kind, as the list words them (lower case, no period). say: how the line starts. (?<what>...) is what the line lists, and (?<place>...) makes one line for each place. A way that fits no group gets a line of its own. Every way of a grouped skill fits exactly one group (test_skills_30). Where two groups start with the same word, list the ways by name, so a new row cannot slip into the wrong group unnoticed.",
   "ways_groups": {
-    "uncertainty": [
-      { "say": "Read the highest mark on the river gauge", "like": "^read the highest mark on the river gauge$" } ],
     "taming": [
       { "say": "Let the shore skink come close", "like": "^let the shore skink come close$" },
       { "say": "Stop for the wild animals you meet, and choose what to do", "like": "^(?:hen|goats?|rabbits?|two rabbits|sleeping goats|moon mouse|snow weasel|station cat|station hamster|cargo raccoon|brick tortoise|slipper hedgehog|garden mole|water bear|crate crab)\\b[^:]*: " },
