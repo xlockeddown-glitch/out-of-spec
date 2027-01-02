@@ -180,8 +180,8 @@ func _note_farm(path: String, data: Dictionary, fresh: bool = false) -> void:
 		shelf.note(shelf.id_of(path), facts_of(data), fresh)
 
 
-## True after a window-close save failed; a second close request always quits so nobody gets stuck.
-var _close_failed: bool = false
+## The warning shown when closing the window could not save. While it is up, the next close quits.
+var _close_warning: PauseUI
 ## Ends the game on window close. Replaceable in tests.
 var close_quitter: Callable
 ## Writes the farm on window close. Replaceable in tests.
@@ -196,17 +196,16 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_CLOSE_REQUEST:
 		return
-	if not farm_open or FarmCommands.guest or _close_failed:
-		_close_failed = false
+	if not farm_open or FarmCommands.guest:
 		_quit_window()
 		return
+	# Closing again with the warning up still tries to save, and quits either way.
+	var warned: bool = is_instance_valid(_close_warning) and _close_warning.visible
 	var problem: String = _autosave_result()
-	if problem == "":
-		_close_failed = false
+	if problem == "" or warned:
 		_quit_window()
 		return
-	_close_failed = true
-	PauseUI.show_save_failed(get_tree(), problem)
+	_close_warning = PauseUI.show_save_failed(get_tree(), problem, close_saver, _quit_window)
 
 
 func _quit_window() -> void:
@@ -237,7 +236,6 @@ func _autosave_result() -> String:
 		push_warning("SaveGame: " + problem)
 		save_failed.emit("SAVE FAILED: " + problem)
 	else:
-		_close_failed = false
 		saved.emit()
 	return problem
 

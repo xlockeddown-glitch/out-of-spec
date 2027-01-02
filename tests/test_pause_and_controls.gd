@@ -183,64 +183,82 @@ func test_window_close_stops_on_failed_save_and_closes_on_retry_or_second_close(
 	var state: Dictionary = _global_state()
 	var held_quitter: Callable = SaveGame.close_quitter
 	var held_saver: Callable = SaveGame.close_saver
-	var held_failed: bool = SaveGame._close_failed
+	var held_warning: PauseUI = SaveGame._close_warning
 	var calls: Array[String] = []
+	# A scene's own panel, and a page open over the farm that keeps Esc to itself.
 	var pause := _pause_with(calls)
+	var page := Control.new()
+	page.add_to_group(QuestsUI.MODAL_GROUP)
+	_tree().root.add_child(page)
 	var save_result: Array[String] = ["Disk full."]
 	SaveGame.close_saver = func() -> String:
 		calls.append("close_save")
 		return save_result[0]
 	SaveGame.close_quitter = func() -> void: calls.append("close_quit")
-	SaveGame._close_failed = false
-	var problem: String = ""
-	# 1. Title page (farm not open) closes immediately without saving.
-	SaveGame.farm_open = false
-	FarmCommands.guest = false
-	SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-	if calls != ["close_quit"]:
-		problem = "Title page close expected [close_quit], got %s." % [calls]
-	# 2. Guest closes immediately without saving.
-	if problem == "":
-		calls.clear()
-		SaveGame.farm_open = true
-		FarmCommands.guest = true
-		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-		if calls != ["close_quit"]:
-			problem = "Guest close expected [close_quit], got %s." % [calls]
-	# 3. Normal host save succeeds and closes immediately.
-	if problem == "":
-		calls.clear()
-		FarmCommands.guest = false
-		save_result[0] = ""
-		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-		if calls != ["close_save", "close_quit"]:
-			problem = "Successful close expected [close_save, close_quit], got %s." % [calls]
-	# 4. Failed host save stays open, shows PauseUI with retry and quit-without-saving, and second close quits.
-	if problem == "":
-		calls.clear()
-		save_result[0] = "Disk full."
-		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-		if calls != ["close_save"] or not pause.visible or not pause._armed or not pause._quit_unsaved_button.visible:
-			problem = "Failed close must stay open and show retry/quit-unsaved: calls=%s vis=%s armed=%s unsaved=%s" % [calls, pause.visible, pause._armed, pause._quit_unsaved_button.visible]
-	if problem == "" and pause._note.text != "SAVE FAILED: Disk full.":
-		problem = "Failed close note wrong: '%s'" % pause._note.text
-	if problem == "":
-		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-		if calls != ["close_save", "close_quit"]:
-			problem = "Second close must always quit: %s" % [calls]
-	# 5. Quit without saving button quits directly.
-	if problem == "":
-		calls.clear()
-		SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
-		pause._quit_unsaved_button.pressed.emit()
-		if calls != ["close_save", "quit"]:
-			problem = "Quit without saving button expected [close_save, quit], got %s." % [calls]
+	SaveGame._close_warning = null
+	var close := func() -> void: SaveGame._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	var problem: String = _close_cases(calls, save_result, close, pause)
+	if is_instance_valid(SaveGame._close_warning):
+		SaveGame._close_warning.get_parent().free()
 	SaveGame.close_quitter = held_quitter
 	SaveGame.close_saver = held_saver
-	SaveGame._close_failed = held_failed
+	SaveGame._close_warning = held_warning
+	page.free()
 	_end_pause(pause, state)
 	return problem
 
+
+func _close_cases(calls: Array[String], save_result: Array[String], close: Callable, pause: PauseUI) -> String:
+	# The title page and a guest close at once, without saving.
+	for case: Array in [[false, false], [true, true]]:
+		calls.clear()
+		SaveGame.farm_open = case[0]
+		FarmCommands.guest = case[1]
+		close.call()
+		if calls != ["close_quit"]:
+			return "Title and guest must close at once: %s %s" % [case, calls]
+	SaveGame.farm_open = true
+	FarmCommands.guest = false
+	calls.clear()
+	save_result[0] = ""
+	close.call()
+	if calls != ["close_save", "close_quit"]:
+		return "A good save closes at once: %s" % [calls]
+	# A failed save shows a warning of its own, over the open page.
+	calls.clear()
+	save_result[0] = "Disk full."
+	_tree().paused = false
+	close.call()
+	var warning: PauseUI = SaveGame._close_warning
+	if calls != ["close_save"] or warning == null or not warning.visible or warning == pause:
+		return "A failed close must stay open and warn: %s" % [calls]
+	if (warning.get_parent() as CanvasLayer).layer != PauseUI.WARNING_LAYER:
+		return "The warning must be over every page."
+	if warning._note.text != "SAVE FAILED: Disk full." or warning._rows.visible or not warning._quit_unsaved_button.visible:
+		return "The warning is wrong: '%s'" % warning._note.text
+	# Moving to the other key, and another player coming, must leave it there.
+	warning._quit_unsaved_button.grab_focus()
+	warning._on_players_changed()
+	if not warning._quit_unsaved_button.visible or warning._note.text == "":
+		return "QUIT WITHOUT SAVING must stay."
+	warning._quit_unsaved_button.pressed.emit()
+	if calls != ["close_save", "close_quit"]:
+		return "Quit without saving must only quit: %s" % [calls]
+	calls.clear()
+	close.call()
+	if calls != ["close_save", "close_quit"]:
+		return "A second close always quits: %s" % [calls]
+	# Back to the game: the warning is gone, and the next close warns again.
+	warning.close()
+	if _tree().paused:
+		return "Resume must let the game run."
+	if not warning.get_parent().is_queued_for_deletion():
+		return "The warning must not be left behind."
+	calls.clear()
+	close.call()
+	if calls != ["close_save"] or SaveGame._close_warning == warning or not SaveGame._close_warning.visible:
+		return "After resume a failed close warns again: %s" % [calls]
+	return ""
 
 func test_up_from_resume_reaches_reduced_effects() -> String:
 	var state: Dictionary = _global_state()

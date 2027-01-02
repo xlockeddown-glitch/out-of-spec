@@ -61,6 +61,10 @@ func use() -> void:
 	if stage == Stage.READY:
 		read_ms = -1
 		watch.open(words().stop)
+		var off := MinigameSettings.mode() == MinigameSettings.Mode.OFF
+		watch.button.visible = not off
+		if off:
+			tell(words().ready_off)
 
 
 ## The key is on the watch while it runs. Words over the mouse would hide its landing.
@@ -95,9 +99,8 @@ static func good_s() -> float:
 
 ## Maps this player's own setting to the standard window the host checks, without changing the protocol.
 func _adjusted_ms(raw_ms: int) -> int:
-	var mode := MinigameSettings.mode()
 	var target: int = int(plan.get("answer", 0))
-	if mode == MinigameSettings.Mode.OFF:
+	if MinigameSettings.mode() == MinigameSettings.Mode.OFF:
 		return target
 	var host_good: int = roundi(float(words().good_s) * 1000.0)
 	var my_good: int = roundi(good_s() * 1000.0)
@@ -113,10 +116,22 @@ func _adjusted_ms(raw_ms: int) -> int:
 func press() -> void:
 	if stage != Stage.PLAY or read_ms >= 0:
 		return
-	read_ms = _adjusted_ms(roundi(_clock * 1000.0))
+	# With the game off the watch stops itself, at the landing and not before.
+	var off := MinigameSettings.mode() == MinigameSettings.Mode.OFF
+	if off and _clock < air_s():
+		return
+	read_ms = int(plan.answer) if off else roundi(_clock * 1000.0)
 	arm()
 	watch.show_time(read_ms / 1000.0, false)
-	ask(read_ms)
+	ask(_adjusted_ms(read_ms))
+
+
+## The host judged the time as adjusted; the words give the time the watch shows.
+func _as_seen(judged: String, said: String) -> String:
+	if not said.begins_with(judged):
+		return said
+	var asked := _adjusted_ms(read_ms)
+	return MoonMeetings.reply(plan, asked, read_ms).line + said.substr(judged.length())
 
 
 func give_up() -> void:
@@ -205,6 +220,7 @@ func _move(delta: float) -> void:
 				_bump()
 			if read_ms < 0:
 				var auto := MinigameSettings.mode() == MinigameSettings.Mode.OFF
+				watch.button.visible = not auto
 				watch.show_time(_clock, not auto)
 				if (auto and share >= 1.0) or _clock > all + words().forget_s:
 					press()

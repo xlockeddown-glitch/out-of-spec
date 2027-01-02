@@ -13,15 +13,25 @@ var _rows: SettingsRows
 var _resume_button: Button
 var _quit_button: Button
 var _quit_unsaved_button: Button
+## The settings and the notes key, put away while a failed save is on the page.
+var _extras: Array[Control] = []
 var _glyph: Label
 ## True after the first press of QUIT: the next press really quits.
 var _armed: bool = false
 ## The rover block as it was when the panel opened, put back on close.
 var _blocked_before: bool = false
+## Whether the tree was already paused when the panel opened, put back on close.
+var _paused_before: bool = false
 ## Writes the farm: returns "" or why not. Replaceable in tests.
 var saver: Callable
 ## Ends the game. Replaceable in tests.
 var quitter: Callable
+## Made only to say that closing the window could not save; it goes when it closes.
+var _temporary: bool = false
+## Its layer: over every page and the scene fade.
+const WARNING_LAYER: int = 128
+const FAILED_TEXT: String = "Your farm could not be saved, so the game is still open. Choose Save and Quit to try again."
+const FAILED_CLOSE_TEXT: String = " Closing the window again quits even if the save still fails."
 
 
 func _ready() -> void:
@@ -83,6 +93,7 @@ func _ready() -> void:
 	PaperTheme.ink_badge(_glyph)
 	column.add_child(_resume_button)
 	_rows.lead_down_to(_resume_button)
+	_extras = [notes, room, _rows]
 	_quit_button = ScopeTheme.button("SAVE AND QUIT", 20)
 	PaperTheme.tint(_quit_button, PaperTheme.PEACH)
 	_quit_button.pressed.connect(_on_quit)
@@ -107,7 +118,7 @@ func _process(_delta: float) -> void:
 func _exit_tree() -> void:
 	RoverController.input_blocked = false
 	if get_tree() != null and visible:
-		get_tree().paused = false
+		get_tree().paused = _paused_before
 
 
 ## Only this player is here: nobody to keep the farm running for.
@@ -133,6 +144,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open() -> void:
 	if not visible:
 		_blocked_before = RoverController.input_blocked
+		_paused_before = is_inside_tree() and get_tree().paused
 	_disarm()
 	_rows.refresh()
 	var alone: bool = is_alone()
@@ -151,7 +163,10 @@ func _on_lost() -> void:
 
 
 func _on_players_changed() -> void:
-	if visible:
+	if visible and _quit_unsaved_button.visible:
+		# The failed save stays on the page; only whether the game waits changes.
+		_apply(is_alone())
+	elif visible:
 		# The guests it warned about may be other ones now.
 		_disarm()
 		_apply(is_alone())
@@ -181,45 +196,52 @@ func close() -> void:
 	_rows.keep()
 	RoverController.input_blocked = _blocked_before
 	if is_inside_tree():
-		get_tree().paused = false
+		get_tree().paused = _paused_before
 	hide()
 	if get_parent() != null:
 		get_parent().move_child(self, 0)
+	if _temporary:
+		get_parent().queue_free()
 
 
-## Opens the pause panel showing a failed save so the player can retry or quit without saving.
+## Opens the panel showing a failed save so the player can retry or quit without saving.
 func open_save_failed(problem: String) -> void:
 	open()
 	_armed = true
-	_say("SAVE FAILED: " + problem)
-	_quit_unsaved_button.show()
+	_show_failed(problem)
+	_text.text += FAILED_CLOSE_TEXT
 	_quit_button.grab_focus()
 
 
-## Finds the scene's PauseUI (or adds one in a top layer) and opens it with the failed-save note.
-static func show_save_failed(tree: SceneTree, problem: String) -> PauseUI:
-	var found: PauseUI = null
-	if tree != null:
-		for node: Node in tree.get_nodes_in_group(QuestsUI.MODAL_GROUP):
-			if node is PauseUI:
-				found = node as PauseUI
-				break
-		if found == null and tree.root != null:
-			var layer := CanvasLayer.new()
-			layer.layer = 100
-			layer.process_mode = Node.PROCESS_MODE_ALWAYS
-			found = PauseUI.new()
-			layer.add_child(found)
-			tree.root.add_child(layer)
-	if found != null:
-		found.open_save_failed(problem)
-	return found
+## The failed save in place of the settings, so it fits on a small screen.
+func _show_failed(problem: String) -> void:
+	_title.text = "NOT SAVED"
+	_text.text = FAILED_TEXT
+	_say("SAVE FAILED: " + problem)
+	for extra: Control in _extras:
+		extra.hide()
+	_quit_unsaved_button.show()
+
+
+## A panel of its own over everything, whatever page or mini-game is open under it.
+static func show_save_failed(tree: SceneTree, problem: String, save_with: Callable = Callable(), quit_with: Callable = Callable()) -> PauseUI:
+	var layer := CanvasLayer.new()
+	layer.layer = WARNING_LAYER
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	var made := PauseUI.new()
+	made._temporary = true
+	made.saver = save_with
+	made.quitter = quit_with
+	layer.add_child(made)
+	tree.root.add_child(layer)
+	made.open_save_failed(problem)
+	return made
 
 
 func _on_quit_focus_exited() -> void:
-	if _quit_unsaved_button != null and _quit_unsaved_button.visible and _quit_unsaved_button.has_focus():
-		return
-	_disarm()
+	# After a failed save the way out without saving stays: moving to it must not take it away.
+	if not _quit_unsaved_button.visible:
+		_disarm()
 
 
 ## Forgets a first QUIT press and its note.
@@ -228,6 +250,8 @@ func _disarm() -> void:
 	_say("")
 	if _quit_unsaved_button != null:
 		_quit_unsaved_button.hide()
+		for extra: Control in _extras:
+			extra.show()
 
 
 ## What QUIT says before it does it, on a yellow slip. The line keeps its place when empty.
@@ -249,8 +273,7 @@ func _on_quit() -> void:
 		var problem: String = saver.call()
 		if problem != "":
 			# Stays armed: the next press tries the save again.
-			_say("SAVE FAILED: " + problem)
-			_quit_unsaved_button.show()
+			_show_failed(problem)
 			return
 	quitter.call()
 
