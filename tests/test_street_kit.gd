@@ -177,3 +177,163 @@ func _in_the_farm(_world: RefCounted, farm: Node) -> String:
 			if kit.shown[k] and StreetKit.footprint(kit.placed[k]).intersects(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)):
 				return "%s at %s stands in %s." % [kit.placed[k]["kind"], kit.placed[k]["at"], root.get_path_to(shape)]
 	return ""
+
+
+## Slice 1260: the lanes round the square.
+func test_every_kind_has_a_model_and_shares_one_material() -> String:
+	var used: Dictionary[StringName, bool] = {}
+	for row: Dictionary in StreetKit.rows():
+		used[row["kind"]] = true
+		if StreetKit.look(row).verts.is_empty():
+			return "The %s at %s draws nothing." % [row["kind"], row["at"]]
+		# The model stays over its own footprint, apart from what hangs higher than a head.
+		var foot: Rect2 = StreetKit.footprint(row).grow(0.1)
+		var pose := Transform3D(Basis(Vector3.UP, row["turn"]), Vector3(row["at"].x, 0, row["at"].y))
+		for vert: Vector3 in StreetKit.look(row).verts:
+			var at: Vector3 = pose * vert
+			if at.y < 0.7 and not foot.has_point(Vector2(at.x, at.z)):
+				return "The %s at %s reaches outside its footprint, to %s." % [row["kind"], row["at"], at]
+	for kind: StringName in StreetKit.KINDS:
+		if not used.has(kind):
+			return "No %s stands anywhere." % kind
+	var kit: StreetKit = _built(7)
+	var odd: bool = kit.get_children().any(func(child: Node) -> bool:
+		return (child as MeshInstance3D).mesh.surface_get_material(0) != StreetKit.material())
+	kit.free()
+	if odd:
+		return "A part of the map has its own material."
+	return "" if StreetKit.material().shader.code.contains("oos_fade_cut(") else "The kit no longer fades in front of the player."
+
+
+func test_lanterns_hang_above_everybody() -> String:
+	var kit: StreetKit = _built(7)
+	var none: Dictionary[Vector2i, int] = {}
+	var heights: Dictionary[Vector2i, float] = {}
+	var problem := ""
+	var count: int = 0
+	for span: Dictionary in kit.spans:
+		if not span["lanterns"]:
+			continue
+		count += 1
+		var top: Dictionary = kit.cables(span)[1]
+		for vert: Vector3 in StreetKit.lanterns(top["from"], top["to"], top["sag"]).verts:
+			var over: float = vert.y - RoadSurface.ground_m(Vector2(vert.x, vert.z), none, heights)
+			if over < 2.1:
+				problem = "A lantern hangs %.2f m over the ground at %s." % [over, vert]
+	kit.free()
+	return problem if count > 2 else "Only %d spans carry lanterns." % count
+
+
+func test_signpost_boards_point_at_their_places() -> String:
+	# The arrow's tip is on its right: it gets narrow there.
+	var low := [INF, INF]
+	var high := [-INF, -INF]
+	var verts: PackedVector3Array = StreetKit.model(StreetKit.ARROW).verts
+	var ends := Vector2(INF, -INF)
+	for vert: Vector3 in verts:
+		ends = Vector2(minf(ends.x, vert.x), maxf(ends.y, vert.x))
+	for vert: Vector3 in verts:
+		for k: int in 2:
+			if absf(vert.x - ends[k]) < 0.04:
+				low[k] = minf(low[k], vert.y)
+				high[k] = maxf(high[k], vert.y)
+	if high[1] - low[1] >= high[0] - low[0]:
+		return "The arrow model points to its left."
+	var tries: Array = []
+	for row: Dictionary in StreetKit.rows():
+		for board: Dictionary in row.get("boards", []):
+			tries.append([row["at"], row["turn"], Vector2(board["to"][0], board["to"][1])])
+	if tries.size() < 6:
+		return "Only %d boards." % tries.size()
+	for k: int in 16:
+		tries.append([Vector2(3, 5), 0.7, Vector2(3, 5) + Vector2.from_angle(TAU * (k + 0.3) / 16.0) * 30.0])
+	for one: Array in tries:
+		var way: Dictionary = StreetKit.board_way(one[0], one[1], one[2])
+		var tip: Vector3 = Basis(Vector3.UP, one[1] + way["turn"]) * Vector3(way["side"], 0, 0)
+		# It may turn 25 degrees at most, so a place straight behind is at worst 65 degrees off.
+		if Vector2(tip.x, tip.z).dot((one[2] - one[0]).normalized()) < cos(deg_to_rad(65.5)):
+			return "A board at %s points %s, but its place is at %s." % [one[0], tip, one[2]]
+	return ""
+
+
+func test_a_parked_rover_hides_a_piece_and_a_passing_one_does_not() -> String:
+	var kit: StreetKit = _built(7)
+	var k: int = kit.placed.find_custom(func(row: Dictionary) -> bool: return row["kind"] == &"vendor")
+	var at: Vector2 = kit.placed[k]["at"]
+	var spot := Vector3(at.x, at.y, 0.8)
+	var seen: Array[bool] = [kit.shown[k]]
+	kit.look_for_rovers([spot] as Array[Vector3])
+	seen.append(kit.shown[k])
+	kit.look_for_rovers([spot + Vector3(0.4, 0, 0)] as Array[Vector3])
+	seen.append(kit.shown[k])
+	kit.look_for_rovers([spot + Vector3(0.4, 0, 0)] as Array[Vector3])
+	seen.append(not kit.shown[k])
+	kit.look_for_rovers([] as Array[Vector3])
+	seen.append(kit.shown[k])
+	kit.free()
+	return "" if seen.all(func(ok: bool) -> bool: return ok) else "Before, first look, rolling, parked, gone: %s." % [seen]
+
+
+## Every piece near the square gives way to a building on its ground, and comes back after it.
+func test_a_building_on_any_lane_piece_wins() -> String:
+	var built: Dictionary = GameState.structures.duplicate()
+	GameState.structures.clear()
+	var kit: StreetKit = _built(7)
+	var problem := ""
+	var count: int = 0
+	for k: int in kit.placed.size():
+		if (kit.placed[k]["at"] as Vector2).distance_to(SQUARE) > 24.0 or not kit.shown[k]:
+			continue
+		count += 1
+		for cell: Vector2i in StreetKit.cells(StreetKit.footprint(kit.placed[k])):
+			GameState.structures[cell] = {"kind": "fence", "rot": 0}
+			kit._refresh()
+			if kit.shown[k]:
+				problem = "The %s at %s stays under a fence." % [kit.placed[k]["kind"], kit.placed[k]["at"]]
+			GameState.structures.clear()
+			kit._refresh()
+			if not kit.shown[k]:
+				problem = "The %s at %s does not come back." % [kit.placed[k]["kind"], kit.placed[k]["at"]]
+	kit.free()
+	GameState.structures.assign(built)
+	return problem if count > 15 else "Only %d pieces stand near the square." % count
+
+
+## The plants that are drawn leave the lanes clear. What finds and stands read is the roll, as it was dealt.
+func test_plants_make_room_for_the_lanes() -> String:
+	var rows: Array[Dictionary] = StreetKit.rows().filter(func(row: Dictionary) -> bool:
+		return (row["at"] as Vector2).distance_to(SQUARE) < 20.0)
+	var given: int = 0
+	for world_seed: int in SEEDS:
+		var on: Array[int] = [0, 0]
+		var layouts: Array = [MapFillNear.layout(world_seed), MapFillNear.dealt_layout(world_seed)]
+		for which: int in 2:
+			for piece: Dictionary in layouts[which]:
+				if piece["patch"] or piece["place"] != &"":
+					continue
+				var foot: Rect2 = LandmarkDressing.footprint(piece["at"], Vector2.ONE * piece["radius"])
+				if rows.any(func(row: Dictionary) -> bool: return StreetKit.footprint(row).intersects(foot)):
+					on[which] += 1
+		if on[0] > 0:
+			return "With seed %d, %d plants are drawn in the lanes." % [world_seed, on[0]]
+		given += on[1]
+	return "" if given > 0 else "No dealt plant ever stood in a lane, so this proves nothing."
+
+
+func test_the_farm_tells_the_kit_where_a_rover_is_parked() -> String:
+	return await Ground.new()._on_the_farm(_parked_on_the_farm)
+
+
+func _parked_on_the_farm(world: RefCounted, farm: Node) -> String:
+	var kit := farm.find_child("StreetKit", true, false) as StreetKit
+	var k: int = kit.placed.find_custom(func(row: Dictionary) -> bool: return row["kind"] == &"shrine")
+	if k < 0:
+		k = kit.placed.find_custom(func(row: Dictionary) -> bool: return row["kind"] == &"vendor")
+	if not kit.shown[k]:
+		return "The piece is not on show to begin with."
+	await world._park(farm, kit.placed[k]["at"])
+	for frame: int in 300:
+		await world._tree().process_frame
+		if not kit.shown[k]:
+			return ""
+	return "A rover parked on the %s, and it still shows." % kit.placed[k]["kind"]

@@ -568,6 +568,7 @@ func _ready() -> void:
 	FarmBorders.install($WorldView/WorldViewport/World, _rover.ground)
 	GroundPieces.install($WorldView/WorldViewport/World, _rover.ground)
 	var street := StreetKit.new()
+	street.rover_spots = _rover_spots
 	$WorldView/WorldViewport/World.add_child(street)
 	if _castles != null:
 		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
@@ -3039,16 +3040,22 @@ func _point_verb(prompt: VerbPrompt, target: Dictionary, shift: Vector2, tail: S
 			pet.clear_prompt(prompt)
 
 
-## The local player on foot and every rover in the scene, parked ones too, as circles the size
-## of their real bodies, Vector3(x, z, radius); a rover is three along its length and a small
-## one in each corner. The iced coffee truck's solid is switched off while it overlaps one, so it
-## never pushes anybody.
+## The local player on foot and every rover in the scene, as circles Vector3(x, z, radius). The iced
+## coffee truck's solid is switched off while it overlaps one, so it never pushes anybody.
 func _coffee_truck_guard_spots() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var me: String = GameState.local_player_id
 	if CoopWalkers.is_out_on_farm(me):
 		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[me])
 		out.append(Vector3(spot.x, spot.z, Walker.RADIUS_M))
+	out.append_array(_rover_spots())
+	return out
+
+
+## Every rover in the scene, parked ones too, as circles the size of its real body: three along
+## its length and a small one in each corner.
+func _rover_spots() -> Array[Vector3]:
+	var out: Array[Vector3] = []
 	var rovers: Array[RoverController] = other_rover_nodes()
 	if is_instance_valid(_rover):
 		rovers.append(_rover)
