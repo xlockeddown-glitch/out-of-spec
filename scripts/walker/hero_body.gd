@@ -296,7 +296,7 @@ func put_on() -> Array[Node]:
 		_named["shin" + end] = shins[side].get_child(0)
 		feet[side].add_child(made("foot" + end, ankle))
 		# The walker turns a leg about its middle. The foot hangs on that, the knee follows.
-		var leg: MeshInstance3D = _model._legs[side]
+		var leg: Node3D = _model._legs[side]
 		leg.transform = Transform3D(Basis.IDENTITY, Vector3(hip.x, hip.y * 0.5, 0.0))
 		_foot_from_leg.append(ankle - leg.position)
 		var sole: MeshInstance3D = feet[side].get_child(0)
