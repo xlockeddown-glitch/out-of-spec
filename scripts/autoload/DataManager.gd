@@ -110,6 +110,7 @@ const DATA_FILES: Dictionary = {
 	&"groundfall": "res://data/groundfall.json",
 	&"sticks": "res://data/sticks.json",
 	&"daily_dials": "res://data/daily_dials.json",
+	&"town_water_play": "res://data/town_water_play.json",
 	&"house_calls": "res://data/house_calls.json",
 	&"quiet_house": "res://data/quiet_house.json",
 	&"beds": "res://data/beds.json",

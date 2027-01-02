@@ -14,7 +14,8 @@ const SNOW := Color("#f4fbff")
 const ICE := Color("#8ccff2")
 
 const LENT: Dictionary[String, GDScript] = {"sooty_stone": Drift, "glass_drop": Drift, "gray_stone": Drift, "iron_lump": Drift,
-	"striped_stone": Ice, "purple_quartz": Ice, "blue_ice_ball": Ice, "ice_star": Ice}
+	"striped_stone": Ice, "purple_quartz": Ice, "blue_ice_ball": Ice, "ice_star": Ice,
+	"sea_pebble": Ice, "green_crystal": Drift, "salt_cubes": Ice, "dirty_snowball": Drift, "strawberry": Ice, "pea_pod": Ice}
 
 
 static func piece(parent: Node3D, node_name: String, draw: Callable, at: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -26,11 +27,86 @@ static func find(parent: Node3D, kind: String) -> Node3D:
 		return LENT[kind].find(parent, kind)
 	var draws: Dictionary[String, Callable] = {"bun_stone": bun_stone, "stone_egg": stone_egg, "glass_cat": glass_cat,
 		"swirl_stone": swirl_stone, "fish_stone": fish_stone, "toy_rover": toy_rover, "cloud_stone": cloud_stone, "teacup": teacup,
-		"brass_whistle": brass_whistle, "ice_heart": ice_heart, "cocoa_mug": cocoa_mug, "ice_mouse": ice_mouse}
+		"brass_whistle": brass_whistle, "ice_heart": ice_heart, "cocoa_mug": cocoa_mug, "ice_mouse": ice_mouse,
+		"tub_stopper": tub_stopper, "pump_frog": pump_frog, "egg_beanie": egg_beanie, "sleet_snail": sleet_snail}
 	return piece(parent, "Find", draws[kind])
 
 
 # --- What they are hidden in --------------------------------------------------------
+
+## An upside-down bucket. Its bottom is on top, closed, and the handle has dropped to the floor around the rim.
+static func bucket(kit: RoundKit) -> void:
+	var enamel := Color("#f8bd60")
+	var rim := Color("#317c91")
+	kit.lathe([Vector2(0.53, 0), Vector2(0.53, 0.05), Vector2(0.39, 0.7), Vector2(0.37, 0.75), Vector2(0.33, 0.76),
+			Vector2(0.31, 0.74), Vector2(0, 0.75)] as Array[Vector2],
+			[enamel.darkened(0.12), enamel, enamel, enamel.lightened(0.3), enamel.lightened(0.3), enamel.darkened(0.08), enamel.lightened(0.08)] as Array[Color],
+			Vector3.ZERO, Vector3.ZERO, 24)
+	kit.ring(0.52, 0.065, rim, Vector3.UP * 0.05)
+	kit.ring(0.47, 0.03, enamel.darkened(0.16), Vector3.UP * 0.32)
+	# Three water drops are painted on the side, so one shows from every side.
+	for i: int in 3:
+		kit.frame = RoundKit.pose(Vector3.ZERO, Vector3(0, i * 120.0, 0))
+		kit.ball(Vector3(0.2, 0.2, 0.06), rim, Vector3(0, 0.46, 0.43), Vector3(-12, 0, 0))
+		kit.can(0.085, 0.012, 0.15, rim, Vector3(0, 0.5, 0.415), Vector3(-12, 0, 0))
+	kit.frame = Transform3D.IDENTITY
+	var wire: Array[Vector3] = []
+	for i: int in 17:
+		var a := PI * i / 16.0
+		wire.append(Vector3(cos(a) * 0.57, 0.12 - 0.07 * sin(a), sin(a) * 0.72))
+	kit.tube(wire, 0.034, INK)
+	kit.rod(Vector3(-0.17, 0.06, 0.72), Vector3(0.17, 0.06, 0.72), 0.06, CRUST)
+	for s: int in [-1, 1]:
+		kit.ball(Vector3(0.12, 0.17, 0.17), rim.darkened(0.2), Vector3(s * 0.53, 0.13, 0))
+
+
+## A round copper window tilted toward the camera in a heap of snow. The prize sits between the blue back and the frost.
+static func ice_rim(kit: RoundKit) -> void:
+	kit.ball(Vector3(1.3, 0.4, 0.94), SNOW, Vector3(0, 0.07, 0), Vector3.ZERO, 16)
+	kit.ball(Vector3(0.5, 0.34, 0.5), SNOW, Vector3(-0.48, 0.1, 0.16))
+	kit.ball(Vector3(0.4, 0.26, 0.42), SNOW, Vector3(0.52, 0.08, 0.2))
+	kit.frame = RoundKit.pose(Vector3.UP * 0.53, Vector3(-32, 0, 0))
+	kit.ball(Vector3(1.12, 1.12, 0.42), Color("#34679e"), Vector3(0, 0, -0.37), Vector3.ZERO, 22)
+	kit.ring(0.5, 0.15, SLAB, Vector3.ZERO, Vector3(90, 0, 0), 26)
+	kit.ring(0.45, 0.04, SLAB.darkened(0.35), Vector3(0, 0, 0.07), Vector3(90, 0, 0), 26)
+	# The hinge on one side and the latch on the other.
+	kit.rod(Vector3(-0.6, -0.13, 0.03), Vector3(-0.6, 0.13, 0.03), 0.06, SLAB.darkened(0.3))
+	kit.ball(Vector3(0.17, 0.12, 0.14), SLAB.darkened(0.3), Vector3(0.58, 0, 0.06))
+	# A drift of snow lies along the top, thickest in the middle.
+	for i: int in 7:
+		var a := PI * (0.5 + 0.1 * (i - 3))
+		var thick := 1.0 - 0.13 * absi(i - 3)
+		kit.ball(Vector3(0.28, 0.19, 0.27) * thick, SNOW, Vector3(cos(a) * 0.55, sin(a) * 0.55, 0.02), Vector3(0, 0, rad_to_deg(a) - 90.0))
+
+
+## The frosted glass, rubbed clear in the middle. Ferns of ice grow in from the edge.
+static func pane_frost(kit: RoundKit, cleared: float) -> void:
+	var hole := cleared * 0.46
+	var glass := ICE.lightened(0.22)
+	kit.lathe([Vector2(0.46, 0), Vector2(0.43, 0.025), Vector2(maxf(hole, 0.22), 0.032), Vector2(hole, 0.04)] as Array[Vector2],
+			[SNOW, glass.lightened(0.3), glass, glass.darkened(0.06)] as Array[Color], Vector3.ZERO, Vector3(90, 0, 0), 28)
+	for i: int in 7:
+		var a := i * TAU / 7.0 + 0.3
+		var inward := -Vector3(cos(a), sin(a), 0)
+		var side := Vector3(-inward.y, inward.x, 0)
+		var root := -inward * 0.43 + Vector3.BACK * 0.035
+		var far := minf(0.34 if i % 2 == 0 else 0.24, 0.41 - hole)
+		if far < 0.06:
+			continue
+		# A stem that bends, with shorter twigs toward its tip.
+		kit.tube([root, root + inward * far * 0.5 + side * 0.03, root + inward * far + side * 0.085] as Array[Vector3], 0.034, SNOW, 6, 0.3)
+		for twig: int in 3:
+			var at := root + inward * far * (0.2 + 0.25 * twig) + side * 0.02 * (twig + 1)
+			for s: int in [-1, 1]:
+				kit.tube([at, at + (inward * 0.6 + side * s).normalized() * far * (0.36 - 0.08 * twig)] as Array[Vector3], 0.025, SNOW, 5, 0.3)
+
+
+static func wiping_mitt(kit: RoundKit) -> void:
+	var wool := Color("#3f9c88")
+	kit.ball(Vector3(0.2, 0.26, 0.12), wool, Vector3.ZERO)
+	kit.ball(Vector3(0.1, 0.14, 0.1), wool, Vector3(-0.095, 0, 0), Vector3(0, 0, 30))
+	kit.ball(Vector3(0.21, 0.085, 0.14), SNOW, Vector3(0, -0.1, 0))
+
 
 ## The ring of cooled lava around a bubble.
 static func bubble_rim(kit: RoundKit) -> void:
@@ -109,6 +185,56 @@ static func puff(parent: Node3D, at: Vector3, tint: Color, many: int = 7) -> voi
 
 
 # --- What is in them ------------------------------------------------------------------
+
+static func tub_stopper(kit: RoundKit) -> void:
+	kit.can(0.22, 0.3, 0.3, INK, Vector3(-0.17, -0.32, 0))
+	kit.ring(0.27, 0.06, Color("#db6582"), Vector3(-0.17, -0.04, 0))
+	kit.ring(0.1, 0.038, GLOW, Vector3(-0.17, 0.04, 0), Vector3(90, 0, 0))
+	for i: int in 6:
+		kit.ring(0.057, 0.022, GLOW, Vector3(-0.17 + 0.095 * i, 0.18 + 0.15 * sin(i * PI / 5.0), 0), Vector3(90 - 60 * (i % 2), 0, 0), 10)
+	kit.ball(Vector3(0.4, 0.44, 0.42), Color("#82869e"), Vector3(0.29, -0.07, 0))
+
+
+static func pump_frog(kit: RoundKit) -> void:
+	var green := Color("#83bc57")
+	kit.ball(Vector3(0.75, 0.63, 0.67), green, Vector3(0, -0.06, 0))
+	kit.ball(Vector3(0.58, 0.4, 0.31), Color("#fff0bb"), Vector3(0, -0.13, 0.2))
+	kit.rod(Vector3(0, 0.06, -0.2), Vector3(0, 0.32, -0.31), 0.038, GLOW)
+	for s: int in [-1, 1]:
+		kit.ring(0.09, 0.033, GLOW, Vector3(s * 0.09, 0.34, -0.31), Vector3(90, 0, 0))
+		kit.ball(Vector3(0.33, 0.27, 0.58), green, Vector3(s * 0.32, -0.27, 0.02), Vector3(0, s * 24, 0))
+		var eye := Vector3(s * 0.2, 0.19, 0.17)
+		kit.ball(Vector3.ONE * 0.34, green, eye)
+		kit.ball(Vector3.ONE * 0.24, SNOW, eye + Vector3.BACK * 0.085)
+		kit.ball(Vector3.ONE * 0.14, INK, eye + Vector3.BACK * 0.15)
+		kit.ball(Vector3.ONE * 0.048, SNOW, eye + Vector3(-0.025, 0.032, 0.21))
+
+
+static func egg_beanie(kit: RoundKit) -> void:
+	var wool := Color("#d7547e")
+	kit.ball(Vector3(0.65, 0.84, 0.65), Color("#fff3d4"), Vector3(0, -0.1, 0), Vector3.ZERO, 20)
+	kit.ball(Vector3(0.69, 0.57, 0.69), wool, Vector3(0, 0.15, 0), Vector3.ZERO, 18)
+	kit.ring(0.29, 0.044, SNOW, Vector3(0, 0.28, 0))
+	for i: int in 18:
+		var a := i * TAU / 18.0
+		kit.ball(Vector3(0.155, 0.19, 0.155), wool.lightened(0.23), Vector3(cos(a) * 0.32, 0.12, sin(a) * 0.32))
+	kit.ball(Vector3.ONE * 0.22, SNOW, Vector3(0, 0.47, 0))
+
+
+static func sleet_snail(kit: RoundKit) -> void:
+	kit.ball(Vector3(1.0, 0.25, 0.48), SNOW, Vector3(0, -0.29, 0))
+	kit.ball(Vector3(0.65, 0.65, 0.56), ICE, Vector3(-0.13, 0.02, 0))
+	var curl: Array[Vector3] = []
+	for i: int in 27:
+		var r := 0.035 + i * 0.009
+		curl.append(Vector3(-0.13 + r * cos(i * 0.4), 0.02 + r * sin(i * 0.4), 0.3 - r * 0.37))
+	kit.tube(curl, 0.038, SNOW)
+	kit.ball(Vector3(0.32, 0.5, 0.34), SNOW, Vector3(0.31, -0.08, 0), Vector3(0, 0, -15))
+	for s: int in [-1, 1]:
+		var tip := Vector3(0.38 + s * 0.1, 0.31, s * 0.1)
+		kit.rod(Vector3(0.36, 0.08, 0), tip, 0.03, ICE)
+		kit.ball(Vector3.ONE * 0.12, INK, tip)
+
 
 static func bun_stone(kit: RoundKit) -> void:
 	var crust := Color("#d79a5b")

@@ -171,8 +171,8 @@ func _waiting() -> void:
 		_open()
 		if _button(SurveyCase.RIGHT_KIND) != null or _button("pin_1") != null:
 			_problems.append("With %d arrows there is nothing to answer yet." % pins)
-		if pins < 3 and not _shows("Inconclusive"):
-			_problems.append("%d arrows should be called inconclusive." % pins)
+		if pins < 3 and not _shows("Sight another flag" if pins == 1 else "Sight one more flag"):
+			_problems.append("With %d arrows the board should ask for another flag." % pins)
 		if _screen._map.view.pins.filter(func(row: Dictionary) -> bool: return row.sighted).size() != pins:
 			_problems.append("The map should have %d arrows." % pins)
 	_sight(4)
