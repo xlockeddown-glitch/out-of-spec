@@ -4,8 +4,8 @@ extends Node3D
 ## lamp posts around it and a sign with the plaza's name. The ground under a plaza is painted by
 ## TerrainGround and kept free of digging and building by BiomeData.is_plaza_cell (dig, stone, structures and scatter all check it).
 ## All plazas glow at night and in storms, whatever the lab level.
-## Display only: nothing is saved or sent, and the placement comes from the data alone, so every
-## seed and every guest gets the same plazas. Meshes and numbers are stand-ins [PLACEHOLDER].
+## The market uses the same street kit as town. Its scenery gives way to the farm, including
+## places where a find or a stand could appear. Nothing here reserves land, saves or sends data.
 
 const CuteProps := preload("res://scripts/world/cute_props.gd")
 
@@ -23,6 +23,10 @@ const SIGN_INSET_M: float = 1.0
 var _heads: Array[MeshInstance3D] = []
 var _glowing: bool = false
 var _poll_s: float = 0.0
+var _market: Array[Dictionary] = []
+var _shown: Array[bool] = []
+var _batches: Dictionary[String, MeshInstance3D] = {}
+var _parked: Array[Vector3] = []
 
 
 ## The lamp spots (x, z) of one plaza: LAMPS_PER_PLAZA around it, the first at the north-east.
@@ -88,6 +92,15 @@ func _ready() -> void:
 	name = "StationPlazas"
 	build(GameState.dug)
 	GameState.terrain_changed.connect(_on_terrain_changed)
+	# Let the farm finish its scatter and stands before asking what ground they left.
+	_build_market.call_deferred()
+	GameState.world_seed_changed.connect(_build_market, CONNECT_DEFERRED)
+	for changed: Signal in [GameState.terrain_changed, GameState.stone_changed, GameState.structures_changed,
+			GameState.crops_changed, GameState.well_changed, GameState.second_changed, GameState.farm_loaded,
+			GameState.nails_changed, GameState.gem_pouch_changed, GameState.pitch_changed, GameState.castles_changed]:
+		changed.connect(_refresh_market, CONNECT_DEFERRED)
+	GameClock.day_started.connect(_refresh_market.unbind(1), CONNECT_DEFERRED)
+	GameState.soil_tilled.connect(_refresh_market.unbind(1), CONNECT_DEFERRED)
 
 
 func _process(delta: float) -> void:
@@ -95,6 +108,10 @@ func _process(delta: float) -> void:
 	if _poll_s > 0.0:
 		return
 	_poll_s = RoadLamps.POLL_S
+	var street := get_node_or_null("../StreetKit") as StreetKit
+	if street != null and street._parked != _parked:
+		_parked = street._parked
+		_refresh_market()
 	var now: bool = RoadLamps.glow_now()
 	if now != _glowing:
 		_glowing = now
@@ -113,6 +130,8 @@ func _on_terrain_changed() -> void:
 ## Puts the posts and signs in on the ground as `dug` leaves it.
 func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
+		if child in _batches.values():
+			continue
 		remove_child(child)
 		child.queue_free()
 	_heads.clear()
@@ -164,3 +183,156 @@ func build(dug: Dictionary[Vector2i, int]) -> void:
 		board.material_override = TunnelLook.flat_mat(CuteProps.INK)
 		label.modulate = CuteProps.CREAM
 		add_child(board_post)
+
+
+## Check all candidate cell centres, including tomorrow's and the spares. In the
+## inner farm a stand can also take a cell that is kept off limits to scatter.
+static func _could_hold_find(foot: Rect2, ground: FarmBorders.Taken, gap: float) -> bool:
+	for cell: Vector2i in StreetKit.cells(foot.grow(gap)):
+		var at := (Vector2(cell) + Vector2.ONE * 0.5) * Terrain.CELL_M
+		if at.distance_to(at.clamp(foot.position, foot.end)) >= gap:
+			continue
+		if ground.is_free(at, Forage.RADIUS_M, {cell: true}):
+			return true
+		if at.y < Forage.WIDTH * Terrain.CELL_M * 0.5 and ground.is_free(at, CoreHalves.RADIUS_M, {}):
+			return true
+	return false
+
+
+## These are display footprints. Leave the dealt layout and all scatter masks alone.
+static func market_layout(world_seed: int) -> Array[Dictionary]:
+	var table: Dictionary = StationLayout._table()["market"]
+	var gap: float = table["clear_m"]
+	var ground := FarmBorders.open_ground(world_seed)
+	var taken: Array[Rect2] = DrawnPosts._solid_boxes()
+	taken.append_array(ground.boxes)
+	for row: Dictionary in StreetKit.rows():
+		taken.append(StreetKit.footprint(row))
+	for row: Dictionary in RoadEdges.pieces(world_seed):
+		taken.append(row.foot)
+	for row: Dictionary in MapFillNear.layout(world_seed) + ground.pieces:
+		if not row.get("patch", false):
+			taken.append(LandmarkDressing.footprint(row.at, Vector2.ONE * float(row.radius)))
+	for prop: Dictionary in BigScatter.props(world_seed):
+		var size: Vector3 = prop["size"]
+		taken.append(LandmarkDressing.footprint(prop.at, Vector2(size.x, size.z) * 0.5))
+	for prop: Dictionary in SurfaceScatter.props(world_seed):
+		var size: Vector3i = SurfaceScatter.SMALL[prop.kind][1]
+		var reach := Vector2(size.x, size.z).length() * float(prop.scale) / (2 * SurfaceScatter._PARTS)
+		taken.append(Rect2(prop.at, Vector2.ZERO).grow(reach))
+	for plant: HillDressing.Placed in HillDressing.plants(world_seed):
+		taken.append(Rect2(Vector2(plant.at.x, plant.at.z), Vector2.ZERO).grow(plant.half_m()))
+	for rock: Vector2i in HillDressing.rocks(world_seed):
+		taken.append(LandmarkDressing.footprint(Vector2(rock), HillDressing.rock_half_m(rock, world_seed)))
+	for stone: Dictionary in ground.border_stones:
+		taken.append(Rect2(stone.at, Vector2.ZERO).grow(maxf(stone.size.x, stone.size.z)))
+	for plaza: Dictionary in StationLayout.plazas():
+		for at: Vector2 in DrawnPosts.plaza_lamps(plaza):
+			taken.append(Rect2(at, Vector2.ZERO).grow(RoadLamps.HEAD_SIZE_M))
+		taken.append(Rect2(DrawnPosts.plaza_sign(plaza), Vector2.ZERO).grow(BOARD_SIZE.x * 0.5))
+	for id: StringName in RoadLamps.lamp_ids():
+		for at: Vector2 in DrawnPosts.lamps(id):
+			taken.append(Rect2(at, Vector2.ZERO).grow(RoadLamps.HEAD_SIZE_M))
+	var ore: Dictionary = SurfaceScatter._seed_delta(world_seed)
+	var rows: Array[Dictionary] = []
+	for area: String in ["road", "square", "port"]:
+		for raw: Dictionary in table[area]:
+			var kind := StringName(raw.kind)
+			var at := StationLayout.point(raw.at)
+			var turn := deg_to_rad(float(raw.get("turn", 0)))
+			var row := {"kind": kind, "at": at, "turn": turn, "area": area}
+			var foot: Rect2
+			if table.half_m.has(raw.kind):
+				var half := StationLayout.point(table.half_m[raw.kind])
+				foot = Transform2D(-turn, at) * Rect2(-half, half * 2.0)
+			else:
+				foot = StreetKit.footprint(row)
+			if RoadEdges._hits(taken, foot) or _could_hold_find(foot, ground, gap):
+				continue
+			var cells := StreetKit.cells(foot)
+			if cells.any(func(cell: Vector2i) -> bool: return ore.has(cell)):
+				continue
+			row["foot"] = foot
+			row["cells"] = cells
+			rows.append(row)
+			taken.append(foot)
+	return rows
+
+
+func _build_market() -> void:
+	_market = market_layout(GameState.world_seed)
+	_shown.clear()
+	_refresh_market()
+
+
+## Spare survey nails can fall between cell centres. Read the shared spots after
+## the farm has dealt them. Keep found nails clear for every player, too.
+func _kept_places() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	var nails := get_node_or_null("../LostNails") as SurveyNailsView if get_parent() else null
+	if nails != null:
+		out.append_array(nails.sites)
+	var day := GameClock.get_day_index()
+	for row: Dictionary in GameState.survey_rows.values():
+		out.append_array(row.get("sites", {}).get(day, {}).values())
+	var book := KeptSpots._book(GameState)
+	if book.get("day") == day:
+		for slots: Dictionary in book.today.values():
+			out.append_array(slots.values())
+	return out
+
+
+## The street's parked rover list covers both players. Hide a whole piece, including
+## all its stock and hanging lamps, when any of the cells under it belongs to a player.
+func _refresh_market() -> void:
+	var built: Dictionary[Vector2i, bool] = {}
+	for origin: Vector2i in GameState.structures:
+		var rec: Dictionary = GameState.structures[origin]
+		for cell: Vector2i in Structures.footprint(origin, str(rec.get("kind", "")), int(rec.get("rot", 0))):
+			built[cell] = true
+	for cell: Vector2i in PingCase.pod_cells(PingCase.of(GameState.second_state)) + NanaCase.kept_cells(NanaCase.of(GameState.second_state)):
+		built[cell] = true
+	var places := _kept_places()
+	var gap: float = StationLayout._table()["market"]["clear_m"]
+	var work := [built, GameState.dug, GameState.stone_pieces, Structures.Lots.cells(),
+			GameState.Castles.clearing(), GameState.Shoes.clearing()]
+	var now: Array[bool] = []
+	for row: Dictionary in _market:
+		var foot: Rect2 = row.foot
+		var hidden := places.any(func(at: Vector2) -> bool: return foot.grow(gap).has_point(at))
+		for cell: Vector2i in row.cells:
+			var plot := Vector3i(cell.x, 0, cell.y)
+			if plot in GameState.plantings or plot in GameState.tilled_cells or WellRig.on_pad(GameState.well_state, cell) \
+					or work.any(func(edits: Dictionary) -> bool: return edits.has(cell)):
+				hidden = true
+				break
+		for spot: Vector3 in _parked:
+			if foot.intersects(Rect2(Vector2(spot.x, spot.y), Vector2.ZERO).grow(spot.z)):
+				hidden = true
+				break
+		now.append(not hidden)
+	if now != _shown or _shown.is_empty():
+		_shown = now
+		_draw_market()
+
+
+## One surface each for the approach, the square and the landing field, so the camera
+## can cull them separately. StreetKit owns the shared night glow and player cutout.
+func _draw_market() -> void:
+	var bags: Dictionary[String, StreetKit.Bag] = {}
+	var heights: Dictionary[Vector2i, float] = {}
+	for k: int in _market.size():
+		if _shown[k]:
+			var row: Dictionary = _market[k]
+			var at: Vector2 = row.at
+			var pose := Transform3D(Basis(Vector3.UP, row.turn), Vector3(at.x, RoadSurface.ground_m(at, {}, heights), at.y))
+			bags.get_or_add(row.area, StreetKit.Bag.new()).put(StreetKit.look(row), pose)
+	for area: String in _batches:
+		_batches[area].visible = bags.has(area)
+	for area: String in bags:
+		if not _batches.has(area):
+			var batch := MeshInstance3D.new()
+			batch.name = "Market_" + area
+			_batches[area] = batch
+			add_child(batch)
+		_batches[area].mesh = bags[area].mesh()
