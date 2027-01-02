@@ -239,6 +239,8 @@ func _lowest(model: WalkerModel) -> float:
 
 ## The corners of a mesh as they are drawn: a lab coat is bent by its bones.
 func _drawn(mesh: MeshInstance3D, model: WalkerModel) -> PackedVector3Array:
+	if mesh.mesh == null:
+		return []
 	if not mesh.mesh is ArrayMesh or not HeroCoat.moves(mesh.mesh):
 		return mesh.mesh.get_faces()
 	var bones: HeroCoat = model._hero.coat_bones
@@ -258,6 +260,17 @@ func _drawn(mesh: MeshInstance3D, model: WalkerModel) -> PackedVector3Array:
 				at += moved[held[i * each + k]] * corners[i] * weights[i * each + k]
 			out.append(at)
 	return out
+
+
+## The box of one mesh in its own space, as the body holds it now.
+func box_of(mesh: MeshInstance3D, model: WalkerModel) -> AABB:
+	var corners: PackedVector3Array = _drawn(mesh, model)
+	if corners.is_empty():
+		return AABB()
+	var box := AABB(corners[0], Vector3.ZERO)
+	for corner: Vector3 in corners:
+		box = box.expand(corner)
+	return box
 
 
 ## The box around every mesh of the model, in the model's own space.

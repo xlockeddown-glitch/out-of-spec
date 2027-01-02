@@ -415,7 +415,9 @@ func test_height_and_stones_match_walker_scale() -> String:
 	var walker_hip_m: float = INF
 	for id: String in HeroBody.ids():
 		walker_hip_m = minf(walker_hip_m, HeroBody.parts(id)["leg_l"].at.y)
-	var walker_chest_m: float = WalkerModel.COLLAR_M
+	# As tall as they are drawn. Tuss has the shortest legs.
+	walker_hip_m *= WalkerModel.FIGURE_SCALE
+	var walker_chest_m: float = WalkerModel.COLLAR_M * WalkerModel.FIGURE_SCALE
 	if walker_hip_m < 0.40 or walker_chest_m > 1.05:
 		return "Walker reference heights shifted (hip %.2f m, collar %.2f m)." % [walker_hip_m, walker_chest_m]
 	var saved_dug: Dictionary[Vector2i, int] = GameState.dug.duplicate()

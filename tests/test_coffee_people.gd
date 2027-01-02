@@ -426,8 +426,8 @@ func test_a_model_that_cannot_be_read_gives_the_stand_in() -> String:
 		fault = _stand_ins_carry_their_things()
 	var spot := TransferSpot.new()
 	spot._bring_her()
-	if fault == "" and not spot.odalys is WalkerModel:
-		fault = "Odalys should be the walking figure she was."
+	if fault == "" and not spot.odalys is StrangerFigure:
+		fault = "Odalys should be the figure in a field suit she was."
 	elif fault == "" and (spot.odalys_click == null or spot.odalys._name_tag == null or spot.odalys._name_tag.text != "Odalys"):
 		fault = "Odalys should keep her name and something to click."
 	spot.free()

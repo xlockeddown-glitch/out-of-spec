@@ -2,6 +2,7 @@ extends "res://tests/coop_net.gd"
 
 const Passenger := preload("res://scripts/walker/tractor_passenger.gd")
 const Walkers := preload("res://scripts/autoload/CoopWalkers.gd")
+const Motion := preload("res://tests/test_walker_motion.gd")
 const CREW: Array[String] = ["player_1", "player_2", "player_3", "player_4"]
 
 
@@ -113,8 +114,20 @@ func test_ride_shorter_than_a_step_leaves_a_whole_walker() -> String:
 	return problem
 
 
+var _boxes: Dictionary = {}
+
+
 func _bounds(frame: Node3D, part: MeshInstance3D) -> AABB:
 	return (frame.global_transform.affine_inverse() * part.global_transform) * part.get_aabb()
+
+
+## Like _bounds, for cloth that bends with the body. It is measured once for each rider.
+func _worn(frame: Node3D, part: MeshInstance3D, rider: Passenger) -> AABB:
+	if not part.mesh is ArrayMesh or not HeroCoat.moves(part.mesh):
+		return _bounds(frame, part)
+	if not _boxes.has(part):
+		_boxes[part] = Motion.new().box_of(part, rider)
+	return (frame.global_transform.affine_inverse() * part.global_transform) * (_boxes[part] as AABB)
 
 
 func _rests(on: AABB, above: AABB) -> bool:
@@ -123,14 +136,32 @@ func _rests(on: AABB, above: AABB) -> bool:
 	return absf(above.position.y - on.end.y) < 0.02 and on.has_point(center)
 
 
+## The body sinks into the soft cushion, never through it, with its hips above the top.
+static func hips_on(chair: Node3D, rider: Passenger) -> String:
+	var to_chair: Transform3D = chair.global_transform.affine_inverse()
+	var pad := chair.get_node("Cushion") as MeshInstance3D
+	var cushion: AABB = to_chair * pad.global_transform * pad.get_aabb()
+	var torso: MeshInstance3D = rider._hero.torso
+	var hip: AABB = to_chair * torso.global_transform * torso.get_aabb()
+	var middle: Vector3 = hip.get_center()
+	middle.y = cushion.get_center().y
+	if hip.position.y > cushion.end.y + 0.02 or hip.position.y < cushion.position.y + 0.02 or not cushion.has_point(middle):
+		return "Hips off cushion: %s vs %s." % [cushion, hip]
+	for thigh: Node3D in rider._hero.thighs:
+		if (to_chair * thigh.global_position).y < cushion.end.y - 0.02:
+			return "Hips inside the cushion."
+	return ""
+
+
 func _contacts(rider: Passenger) -> String:
+	rider._hero.settle()
 	var chair: Node3D = rider.seat
-	var cushion: AABB = _bounds(chair, chair.get_node("Cushion"))
-	if not _rests(cushion, _bounds(chair, rider._upper.get_node("TorsoSuit"))):
-		return "Hips off cushion."
+	var hips: String = hips_on(chair, rider)
+	if hips != "":
+		return hips
 	var step: AABB = _bounds(chair, chair.get_node("Tread"))
-	for leg: MeshInstance3D in rider._legs:
-		var sole: AABB = _bounds(chair, leg.get_child(1))
+	for foot: Node3D in rider._hero.feet:
+		var sole: AABB = _bounds(chair, foot.get_child(0))
 		if not _rests(step, sole) or sole.position.z < step.position.z - 0.01 or sole.end.z > step.end.z + 0.01:
 			return "Boot off the step: %s vs %s." % [sole, step]
 	var bar: AABB = _bounds(chair, chair.get_node("Grip"))
@@ -138,7 +169,7 @@ func _contacts(rider: Passenger) -> String:
 		var palm: Vector3 = chair.to_local(hand.global_position)
 		var grip := Vector3(clampf(palm.x, bar.position.x, bar.end.x), bar.get_center().y, bar.get_center().z)
 		if palm.distance_to(grip) > 0.035:
-			return "Glove off the grip."
+			return "Glove %.3f m off the grip." % palm.distance_to(grip)
 	if rider._name_tag == null or rider._name_tag.global_position.y <= rider._head.global_position.y + 0.74:
 		return "Name too low."
 	return ""
@@ -152,9 +183,9 @@ func _fit(visual: ModelSlot, rider: Passenger, obstacles: Array[MeshInstance3D])
 	var attached: bool = false
 	var back: AABB = _bounds(visual, rider.seat.get_node("Pad"))
 	for part: MeshInstance3D in rider.find_children("*", "MeshInstance3D", true, false):
-		if not part.is_visible_in_tree():
+		if not part.is_visible_in_tree() or part.mesh == null:
 			continue
-		var box: AABB = _bounds(visual, part)
+		var box: AABB = _worn(visual, part, rider)
 		if not rider.seat.is_ancestor_of(part) and box.intersects(back):
 			return "%s cuts through the back." % part.name
 		for other: MeshInstance3D in obstacles:
