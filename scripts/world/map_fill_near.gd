@@ -182,7 +182,7 @@ static func _index_plazas() -> void:
 
 ## Distance to the paths, plazas and doorsteps as the cute look draws them (up to 8 m).
 static func path_gap(at: Vector2) -> float:
-	return -DrawnPaths.inset_at(at)
+	return -DrawnPaths.dealt_inset(at)
 
 
 static func _pad(at: Vector2, half: Vector2) -> void:
@@ -230,7 +230,7 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 			QuietHouseDoor.landmark_footprints(), QuillShip.landmark_footprints(), BurrowEndDoor.landmark_footprints(),
 			UmbraCamp.landmark_footprints()]:
 		SurfaceScatter._mark_footprints(_blocked, feet)
-	for box: Vector4 in BiomeData.spots(world_seed):
+	for box: Vector4 in BiomeData.first_spots(world_seed):
 		SurfaceScatter._mark_box(_blocked, Vector2(box.x, box.y), Vector2(box.z, box.w))
 	for id: StringName in FarmBoulders.ROCKS:
 		var rock := FarmBoulders.position_of(id, world_seed)
@@ -243,11 +243,12 @@ static func _prepare(world_seed: int, scatter: SurfaceScatter = null) -> void:
 		SurfaceScatter._mark_circle(_blocked, Vector2(door.x, door.z), 4.0)
 	for at: Vector2 in RoadLamps._pads():
 		_pad(at, Vector2.ONE * BiomeData.PAD_HALF_M)
-	for id: String in ["cal_lab", "bram_bay", "notice_board", "tunnel_exit", "shuttle_terminal", "satellite_relay"]:
+	SurfaceScatter._mark_circle(_blocked, FirstDome.DOOR, 4.0)
+	for id: String in ["bram_bay", "notice_board", "tunnel_exit", "shuttle_terminal", "satellite_relay"]:
 		SurfaceScatter._mark_circle(_blocked, PathNetwork.node_at(id), 4.0)
 	for plaza: Dictionary in StationLayout.plazas():
 		SurfaceScatter._mark_circle(_blocked, StationLayout.point(plaza.at), StationLayout.plaza_radius(plaza) + 1)
-	_pad(LabDome.CENTER, Vector2.ONE * (LabDome.R + 0.5))
+	_pad(FirstDome.CENTER, Vector2.ONE * (FirstDome.R + 0.5))
 	_pad(Vector2(13.5, 14.5), Vector2(3.5, 3))
 	_pad(Vector2(16.5, -2), Vector2(4, 3.5))
 	_pad(Vector2(1.5, 17.5), Vector2.ONE * 3.5)

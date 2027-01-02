@@ -110,5 +110,10 @@ static func near(farm: Node, who: String, at: Vector2, reach_m: float = Forage.R
 	return farm.place_of(who) == ZonePresence.FARM and walkers.is_out_on_farm(who) and not walkers.is_in_area(who) \
 		and not walkers.is_riding(who) and who not in farm._beds().in_bed and ClaimCase.foot_of(farm, who).distance_to(at) <= reach_m
 
+## Flat ground with nothing on it, out of the way of the lab dome.
 static func open(farm: Node, at: Vector2) -> bool:
+	return bare_ground(farm, at) and (farm.has_meta(&"first_dome") or not FirstDome.in_the_way(at, 0.9))
+
+
+static func bare_ground(farm: Node, at: Vector2) -> bool:
 	return Terrain.cell_at(at) not in farm.dug and not farm.forage_covered(at)

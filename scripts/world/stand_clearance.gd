@@ -78,7 +78,7 @@ static func _drawn_today(day: int) -> void:
 	_today_day = day
 	_today.clear()
 	for prop: Dictionary in EnvScatter.seasonal_props(_world, day):
-		if DrawnPaths.on_drawn_path(prop.at, EnvScatter.path_gap(prop.model, float(prop.scale))):
+		if DrawnPaths.on_dealt_path(prop.at, EnvScatter.path_gap(prop.model, float(prop.scale))):
 			continue
 		var bucket := Vector2i((prop.at / 8.0).floor())
 		_today.get_or_add(bucket, []).append(Vector3(prop.at.x, prop.at.y, _season_radius(prop)))

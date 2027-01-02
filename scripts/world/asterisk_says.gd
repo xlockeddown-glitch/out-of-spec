@@ -12,14 +12,13 @@ static var _walks: Array[Array] = []
 # Keep outside the hull of all stops and turning corners, including the bay.
 static func _traffic(at: Vector2) -> bool:
 	if _lanes.is_empty():
-		for id: String in RoverAutopilot.stop_ids():
-			var p := RoverAutopilot.stop_position(id)
+		for p: Vector3 in FirstDome.stops():
 			_lanes.append(Vector2(p.x, p.z))
-		for outline: PackedVector2Array in RoverAutopilot.solid_outlines():
+		for outline: PackedVector2Array in FirstDome.outlines():
 			_lanes.append_array(outline)
 		_lanes = Geometry2D.convex_hull(_lanes)
 		for id: String in NpcRounds.ids():
-			var route := NpcRounds.route_points(id)
+			var route := FirstDome.route(id)
 			for i: int in route.size():
 				if route[i].zone == "farm" and route[i - 1].zone == "farm":
 					_walks.append([route[i].at, route[i - 1].at])

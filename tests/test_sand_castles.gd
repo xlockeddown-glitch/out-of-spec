@@ -432,9 +432,9 @@ func test_homes_keep_off() -> String:
 			return "Day %d has %d families, not 9." % [day, homes.size()]
 		for home: Dictionary in homes:
 			on_sand += int(Rules.by_sand(home.at, Meetings.CLEAR))
-	# Eight of these days leave the night rabbits no other place (five before the lab dome grew).
-	if on_sand != 8:
-		return "%d families stay by the sand, not 8." % on_sand
+	# Five of these days leave the night rabbits no other place.
+	if on_sand != 5:
+		return "%d families stay by the sand, not 5." % on_sand
 	# Here, moving one family off the sand would crowd out another.
 	ground = FarmBorders.open_ground(424242)
 	var crowded: Array[Dictionary] = Forage._place(424242, 207, ground).homes

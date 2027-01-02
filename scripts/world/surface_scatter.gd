@@ -247,7 +247,7 @@ static func _fixed_for_driving() -> Dictionary[Vector2i, bool]:
 static func _layout_cells(world_seed: int) -> Dictionary[Vector2i, bool]:
 	if _layout_seed != world_seed or _layout_clear.is_empty():
 		var blocked: Dictionary[Vector2i, bool] = {}
-		for box: Vector4 in BiomeData.spots(world_seed):
+		for box: Vector4 in BiomeData.first_spots(world_seed):
 			_mark_box(blocked, Vector2(box.x, box.y), Vector2(box.z, box.w) + Vector2.ONE)
 		for plant: HillDressing.Placed in LandingDressing.plants(world_seed):
 			_mark_box(blocked, Vector2(plant.at.x, plant.at.z), Vector2.ONE * plant.half_m())
@@ -782,7 +782,7 @@ func _index_prop(prop: Dictionary, kinds: Array[StringName]) -> void:
 	var size: Vector3i = SMALL[prop["kind"]][1]
 	# A turned cable can reach well past its centre. Keep the roll and its index.
 	var reach: float = Vector2(size.x, size.z).length() * scale_m / (_PARTS * 2.0)
-	if DrawnPaths.on_drawn_path(at, maxf(0.4, reach + 0.1)):
+	if DrawnPaths.on_dealt_path(at, maxf(0.4, reach + 0.1)):
 		_landmark_hidden[index] = true
 	var y: float = Terrain.height(at, {}, true) + float(size.y) * scale_m / (_PARTS * 2.0)
 	var orientation := Basis(Vector3.UP, prop["yaw"])
