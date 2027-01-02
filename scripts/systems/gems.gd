@@ -13,7 +13,7 @@ const MAX_SAVED_ROWS: int = 200
 const MAX_SAVED_CARAT_TENTHS: int = 1000
 const NOTICE_SECONDS: float = 6.0
 ## Entries in `gem_state` that belong to the farm, not a player.
-const SHARED_KEYS: Array[String] = [GemCase.KEY, GemOrders.KEY, Smithing.KEY, LinBasket.KEY, StationProjects.KEY, FinishedSets.KEY, LabVisits.KEY, KeptSpots.KEY, ShownFirst.KEY, Camp.PAID_KEY, HomeDecor.KEY]
+const SHARED_KEYS: Array[String] = [GemCase.KEY, GemOrders.KEY, Smithing.KEY, LinBasket.KEY, StationProjects.KEY, FinishedSets.KEY, LabVisits.KEY, KeptSpots.KEY, ShownFirst.KEY, Camp.PAID_KEY, HomeDecor.KEY, TownWaterPlay.KEY]
 
 static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 
@@ -320,6 +320,9 @@ static func players_in(state: Dictionary) -> int:
 static func state_problem(saved: Variant) -> String:
 	if not saved is Dictionary or players_in(saved) > Cooking.MAX_PLAYERS_SAVED:
 		return "must be a dictionary of players."
+	var pastime_problem := TownWaterPlay.state_problem(saved.get(TownWaterPlay.KEY, {}))
+	if pastime_problem != "":
+		return pastime_problem
 	var smith_problem := Smithing.state_problem(saved.get(Smithing.KEY, {}))
 	if smith_problem != "":
 		return smith_problem
