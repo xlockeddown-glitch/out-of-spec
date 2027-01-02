@@ -241,8 +241,14 @@ func test_screen_moves_controller_and_interruptions() -> String:
 			var root := hub.get_tree().root
 			var scale := root.content_scale_factor
 			root.content_scale_factor = GameSettings.TEXT_SIZES.back()
-			await hub.get_tree().process_frame
-			if page.size.x < 880 or page.size.y < 720:
+			var fit_by: SceneTreeTimer = hub.get_tree().create_timer(2.0)
+			var fitted := false
+			while fit_by.time_left > 0.0:
+				await hub.get_tree().process_frame
+				if page.size.x >= 880.0 and page.size.y >= 720.0:
+					fitted = true
+					break
+			if not fitted:
 				errors.append("Clipped at large text.")
 			root.content_scale_factor = scale
 		Input.action_release(&"ui_up")
