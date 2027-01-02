@@ -546,3 +546,124 @@ func test_copied_positions_match_the_scene() -> String:
 				problem = "Bram's fuel stand footprint differs from SCENE_SPOTS."
 	scene.free()
 	return problem
+
+
+## The cargo and stalls have no claim on the ground, even for games with spare places.
+const FarmSpots := preload("res://scripts/world/farm_spots.gd")
+const StreetTests := preload("res://tests/test_street_kit.gd")
+const MARKET_SEEDS: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 21, 39, 78, 357, 384, 9001, 424242]
+
+
+func test_market_keeps_people_paths_prompts_finds_and_stands_clear() -> String:
+	var saved: int = GameState.world_seed
+	var problem := ""
+	for world_seed: int in MARKET_SEEDS:
+		GameState.world_seed = world_seed
+		SurfaceScatter.reset()
+		EnvScatter.reset()
+		problem = _market_problem(world_seed)
+		if problem != "":
+			problem = "Seed %d: %s" % [world_seed, problem]
+			break
+	GameState.world_seed = saved
+	SurfaceScatter.reset()
+	EnvScatter.reset()
+	return problem
+
+
+func _market_problem(world_seed: int) -> String:
+	var day := world_seed % 7
+	var dealt := hash(MapFillNear.dealt_layout(world_seed))
+	var places: Array[Vector2] = []
+	# Both dew mornings, the nests, mugs, wash lines, nails, and the other daily games.
+	places.append_array(FarmSpots.fixed(world_seed, day))
+	places.append_array(FarmSpots.before(&"tortoise", world_seed, day))
+	places.append_array(TortoiseSpots.spots(world_seed, day))
+	places.append_array(GameState.Gnats.spots(GameState, day))
+	places.append_array([Shuttle.TERMINAL_AT, Shuttle.RETURN_AT, LarderWing.PAD_CRATE_AT])
+	var stop := CoffeeTruck.stop("market_square")
+	places.append_array([stop.at, stop.post, stop.hatch])
+	for i: int in CoffeeTruckQueue.PLACES["market_square"].size():
+		places.append(CoffeeTruckQueue.place("market_square", i, stop.at, stop.yaw))
+	var walks: Array = DrawnPaths.FootPaths.lines().values()
+	walks.append_array(DrawnPaths.FootPaths.trails().values())
+	walks.append_array(GameState.Shoes.BRAM_WAYS.values())
+	for id: String in NpcRounds.ids():
+		var route := NpcRounds.route_points(id)
+		for i: int in route.size():
+			if route[i].zone == NpcRounds.FARM and route[i - 1].zone == NpcRounds.FARM:
+				walks.append([route[i - 1].at, route[i].at])
+	var rows := StationPlazas.market_layout(world_seed)
+	if hash(MapFillNear.dealt_layout(world_seed)) != dealt or rows != StationPlazas.market_layout(world_seed):
+		return "The market changed a deal or differed on a second build."
+	var seen: Array[Rect2] = []
+	var streets := StreetTests.new()
+	var stalls := 0
+	var freight := 0
+	var lamps := 0
+	for row: Dictionary in rows:
+		var foot: Rect2 = row.foot
+		var label := "%s at %s" % [row.kind, row.at]
+		if row.kind in [&"market_greens", &"market_fruit"]:
+			stalls += 1
+		if row.kind == &"market_cargo":
+			freight += 1
+		if row.kind == &"lamp" and row.area == "road":
+			lamps += 1
+		for at: Vector2 in places:
+			if at.is_finite() and at.distance_to(at.clamp(foot.position, foot.end)) < 1.0:
+				return "%s covers a prompt, person, find or stand at %s." % [label, at]
+		for line: Array in BiomeData.road_lines():
+			if streets._off(foot, line) < RoadEdges.LANE_HALF_M:
+				return "%s is in a rover lane." % label
+		for line: Array in walks:
+			if streets._off(foot, line) < 1.0:
+				return "%s is on a walk." % label
+		for corner: Vector2 in [foot.position, foot.end, foot.get_center(), Vector2(foot.position.x, foot.end.y), Vector2(foot.end.x, foot.position.y)]:
+			if DrawnPaths.on_drawn_path(corner) or DrawnPaths.FootPaths.trail_inset(corner) >= 0.0:
+				return "%s is on the path at %s." % [label, corner]
+		if RoadEdges._hits(seen, foot) or RoadEdges._hits(DrawnPosts._solid_boxes(), foot):
+			return "%s covers an existing piece or a shop." % label
+		if foot.intersects(StationGifts.footprint(StationGifts.parts(StationGifts.CLOCK)[0])):
+			return "%s covers the town clock." % label
+		var rover := WonkyColony.ROVER_AT
+		if rover.distance_to(rover.clamp(foot.position, foot.end)) < WonkyColony.ROVER_RING_M + WonkyColony.ROVER_HALF_M:
+			return "%s covers the circling rover." % label
+		seen.append(foot)
+	if stalls < 2 or freight < 2 or lamps == 0:
+		return "Only %d stalls, %d stacks and %d approach lamps." % [stalls, freight, lamps]
+	return ""
+
+
+func test_market_batches_give_way_to_edits_and_parked_rovers() -> String:
+	var plazas := StationPlazas.new()
+	plazas._build_market()
+	var problem := ""
+	if plazas._batches.is_empty() or plazas._batches.size() > 3 or not plazas.find_children("*", "CollisionObject3D", true, false).is_empty():
+		problem = "The market needs one to three batches and no bodies."
+	for batch: MeshInstance3D in plazas._batches.values():
+		if batch.mesh.get_surface_count() != 1 or batch.mesh.surface_get_material(0) != StreetKit.material():
+			problem = "Market pieces must share the street material."
+	var k := plazas._shown.find(true)
+	if k < 0:
+		problem = "The whole market disappeared."
+	else:
+		var row: Dictionary = plazas._market[k]
+		var cell: Vector2i = row.cells[0]
+		var plot := Vector3i(cell.x, 0, cell.y)
+		for edit: Array in [[GameState.dug, cell, 1], [GameState.stone_pieces, cell, 1], [GameState.structures, cell, {"kind": "fence", "rot": 0}],
+				[GameState.tilled_cells, plot, true], [GameState.plantings, plot, {}]]:
+			var work: Dictionary = edit[0]
+			work[edit[1]] = edit[2]
+			plazas._refresh_market()
+			var covered := not plazas._shown[k]
+			work.erase(edit[1])
+			plazas._refresh_market()
+			if not covered or not plazas._shown[k]:
+				problem = "An edit at %s did not hide and restore %s." % [cell, row.kind]
+		plazas._parked.append(Vector3(row.at.x, row.at.y, Terrain.ROVER_HALF_WIDTH_M))
+		plazas._refresh_market()
+		if plazas._shown[k]:
+			problem = "A parked rover shares ground with %s." % row.kind
+	plazas.free()
+	return problem
