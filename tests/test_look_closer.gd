@@ -378,7 +378,9 @@ func test_the_sentinel_line_does_not_come_after_it_was_seen() -> String:
 
 ## Through a real morning: GameState rolls first, then the farm looks.
 func test_the_line_follows_the_real_morning_s_roll() -> String:
-	return await _on_farm(func(_farm: Node) -> String:
+	# The quest has to come on day 4 itself, not when its turn comes in the first week.
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
+	var why: String = await _on_farm(func(_farm: Node) -> String:
 		GameState.enclosures.erase("cobalt_sentinel")
 		GameState.sentinel_days_unseen = GameState.SENTINEL_DAYS_MAX  # certain
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(2, 5.0) + 1.0
@@ -386,6 +388,8 @@ func test_the_line_follows_the_real_morning_s_roll() -> String:
 		if not GameState.sentinel_out or not GameState.quest_state.has(STICKY):
 			return "Setup: a certain morning on day 4 with the quest open: %s %s" % [GameState.sentinel_out, GameState.quest_state.keys()]
 		return "" if _told() == 1 else "The real morning should bring the line once, got %d: %s" % [_told(), GameState.phone_log])
+	preload("res://tests/helpers/no_first_week.gd").back(week)
+	return why
 
 
 func test_a_host_who_was_elsewhere_at_dawn_hears_it_on_the_farm() -> String:
