@@ -326,6 +326,8 @@ func _card_of(scene: WalkAreaScene) -> SideCardUI:
 
 func test_play_it_in_the_rooms() -> String:
 	return await _here(func(yard: Yard) -> String:
+		# Noon. A new farm's phone keeps a line of the first minutes after 06:00 for a little later (MorningPost).
+		GameClock.elapsed_days = 5.25
 		var scene: WalkAreaScene = yard._scene(MaybeShed.ID)
 		_go(scene, "tibby")
 		scene.use_nearest()
