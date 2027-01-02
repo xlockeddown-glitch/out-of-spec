@@ -150,6 +150,8 @@ func _ready() -> void:
 		if GameState.trip_on_foot and GameState.rover_zone == _zone_id() and not _on_foot():
 			CoopWalkers.arrive_below(GameState.local_player_id)
 		CoopWalkers.back_from_hatch(GameState.local_player_id)
+		# After the scene a load left has gone, which takes its walker with it.
+		SaveGame.apply_pending_foot(scene_file_path)
 		_walkers = TunnelWalkers.new()
 		_walkers.name = "TunnelWalkers"
 		_walkers.rover = _rover

@@ -44,6 +44,7 @@ var _glass := ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.GLASS_LINE, 2, 11
 
 
 func _ready() -> void:
+	add_to_group(ZoomLabel.COVER)
 	set_anchors_preset(PRESET_TOP_RIGHT)
 	offset_left = -WIDTH - 12
 	offset_right = -12

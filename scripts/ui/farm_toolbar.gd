@@ -75,6 +75,7 @@ var _glass := ScopeTheme.box(ScopeTheme.GLASS_DEEP, ScopeTheme.ENAMEL_INSET, 2, 
 
 func _ready() -> void:
 	name = "FarmToolbar"
+	add_to_group(ZoomLabel.COVER)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = MOUSE_FILTER_PASS
 	mouse_force_pass_scroll_events = false
@@ -160,11 +161,6 @@ func present(area: Rect2, line: String, off: Dictionary[Tool, String]) -> void:
 	var larger: float = PhoneZoom.words_scale(NAME_PX)
 	if larger != _larger:
 		_larger = larger
-		# So much larger, it would stand over the signs behind it.
-		if larger > 1.0:
-			add_to_group(ZoomLabel.COVER)
-		elif is_in_group(ZoomLabel.COVER):
-			remove_from_group(ZoomLabel.COVER)
 		_area = Rect2()
 	var changed: bool = false
 	for tool: Tool in FarmTools.RIDES:

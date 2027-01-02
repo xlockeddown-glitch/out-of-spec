@@ -24,6 +24,9 @@ const EDGE_PART: float = 0.38
 const TINT: float = 0.35
 ## A sign that shows gives way only to one this much nearer, and signs fade this fast.
 const KEEP_M: float = 1.0
+## And one that shows may reach this far over an edge, a control or a person before it goes,
+## px, so that a walk cycle or a drifting camera doesn't blink it.
+const KEEP_PX: float = 4.0
 ## What a line of the font leaves empty over and under its letters, as a part of the font size.
 const LOOSE_PART: float = 0.3
 const FADE_PER_S: float = 6.0
@@ -32,6 +35,8 @@ const FADE_PER_S: float = 6.0
 var by_screen: bool = false
 ## A danger or a countdown: no sign of a place or a thing takes its room, however near.
 var warns: bool = false
+## QuestGuide place id when this sign marks a destination; the active quest step never gives way.
+var place_id: String = ""
 var _base_scale: Vector3 = Vector3.ONE
 var _shows: bool = true
 ## False until its first picture: a sign with no room is never seen to go.
@@ -122,41 +127,116 @@ func _words_px() -> Vector2:
 	return _words
 
 
-## Once a frame for each view: lets the warnings and then the nearest signs show, and puts out
-## those they would cover.
+## The place id of the current quest step or errand, or "".
+static func active_quest_place(tree: SceneTree) -> String:
+	if QuestGuide.on_errand() and GameState.tractor_job <= GameState.TRACTOR_JOB_PICK_UP:
+		return GameState.TRACTOR_ERRAND_SITE
+	var guide := tree.get_first_node_in_group(QuestGuide.GROUP) as QuestGuide
+	return guide._place if guide != null else ""
+
+
+## True when this sign belongs to the current quest step.
+func is_quest_step(quest_place: String) -> bool:
+	return place_id != "" and place_id == quest_place
+
+
+## The unobstructed world area in `view` units: beside an open phone, or the whole view.
+static func _view_rect(view: Viewport) -> Rect2:
+	var world_view := view.get_parent() as PhoneWorldView
+	if world_view != null:
+		var clear: Rect2 = world_view.clear_rect()
+		if clear.has_area():
+			return clear
+	return view.get_visible_rect()
+
+
+## Screen-space rectangle covering a visible person's name tag and body below it.
+static func _person_box(tag: NameTag, camera: Camera3D) -> Rect2:
+	var head: Vector2 = camera.unproject_position(tag.global_position)
+	var per_m: float = camera.get_viewport().get_visible_rect().size.y / view_height_m(camera, tag.global_position)
+	var feet_world: Vector3 = tag.global_position - Vector3.UP * 1.8
+	var feet: Vector2 = head + Vector2(0.0, 1.8 * per_m) if camera.is_position_behind(feet_world) else camera.unproject_position(feet_world)
+	var face: Font = tag.font if tag.font != null else ThemeDB.fallback_font
+	var words_px: Vector2 = face.get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1.0, tag.font_size)
+	var by: Vector3 = tag.global_basis.get_scale()
+	var tag_size: Vector2 = words_px * tag.pixel_size * Vector2(by.x, by.y) * per_m
+	var tag_rect := Rect2(head - tag_size * 0.5, tag_size)
+	var body_half_w: float = 0.55 * per_m
+	var body_top: float = minf(head.y, feet.y)
+	var body_bottom: float = maxf(head.y, feet.y)
+	var body_rect := Rect2(
+		Vector2(minf(head.x, feet.x) - body_half_w, body_top),
+		Vector2(absf(feet.x - head.x) + body_half_w * 2.0, body_bottom - body_top))
+	return tag_rect.merge(body_rect)
+
+
+## Once a frame for each view: lets warnings, the current quest step, and then the nearest
+## unclipped signs show, and puts out those covered by HUD controls, people or higher-priority signs.
 static func _settle(camera: Camera3D) -> void:
 	var view: Viewport = camera.get_viewport()
 	var frame: int = Engine.get_process_frames()
 	if _settled.get(view.get_instance_id(), -1) == frame:
 		return
 	_settled[view.get_instance_id()] = frame
-	var picture: Rect2 = view.get_visible_rect()
+	var picture: Rect2 = _view_rect(view)
+	var quest_place: String = active_quest_place(camera.get_tree())
 	var near: Array[Dictionary] = []
 	for node: Node in camera.get_tree().get_nodes_in_group(GROUP):
 		var sign := node as ZoomLabel
-		if sign == null or sign.text == "" or not sign.is_visible_in_tree() or sign.get_viewport() != view or camera.is_position_behind(sign.global_position):
+		if sign == null or sign.get_viewport() != view:
+			continue
+		var was_showing: bool = sign._shows
+		sign._shows = false
+		if sign.text == "" or not sign.is_visible_in_tree() or camera.is_position_behind(sign.global_position):
 			continue
 		sign._fit(camera)
 		var box: Rect2 = sign.box_on(camera)
-		if picture.intersects(box):
-			near.append({"sign": sign, "box": box, "away": _away_m(camera, sign.global_position) - (KEEP_M if sign._shows else 0.0)})
+		var quest: bool = sign.is_quest_step(quest_place)
+		var held: Rect2 = box.grow(-KEEP_PX) if was_showing else box
+		var fits: bool = picture.intersects(box) if (quest or sign.warns) else picture.encloses(held)
+		if fits:
+			near.append({"sign": sign, "box": box, "held": held, "quest": quest, "away": _away_m(camera, sign.global_position) - (KEEP_M if was_showing else 0.0)})
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var warns: bool = (a["sign"] as ZoomLabel).warns
-		return a["away"] < b["away"] if warns == (b["sign"] as ZoomLabel).warns else warns)
-	var taken: Array[Rect2] = []
+		var a_warn: bool = (a["sign"] as ZoomLabel).warns
+		var b_warn: bool = (b["sign"] as ZoomLabel).warns
+		if a_warn != b_warn:
+			return a_warn
+		var a_quest: bool = bool(a["quest"])
+		var b_quest: bool = bool(b["quest"])
+		if a_quest != b_quest:
+			return a_quest
+		return float(a["away"]) < float(b["away"]))
+	var covers: Array[Rect2] = []
 	for node: Node in camera.get_tree().get_nodes_in_group(COVER):
 		var cover := node as Control
 		if cover == null or not cover.is_visible_in_tree():
 			continue
 		if cover.get_viewport() == view:
-			taken.append(cover.get_global_rect())
+			covers.append(cover.get_global_rect())
 		elif view.get_parent() is PhoneWorldView and view.get_parent().get_viewport() == cover.get_viewport():
-			# The farm hint lives beside the world view, in the same screen units.
-			taken.append(Rect2(cover.global_position - (view.get_parent() as PhoneWorldView).global_position, cover.get_global_rect().size))
+			# The farm hint and toolbar live beside the world view, in the same screen units.
+			covers.append(Rect2(cover.global_position - (view.get_parent() as PhoneWorldView).global_position, cover.get_global_rect().size))
+	var people: Array[Rect2] = []
+	for node: Node in camera.get_tree().get_nodes_in_group(NameTag.GROUP):
+		var tag := node as NameTag
+		if tag == null or tag.text == "" or not tag._shows or not tag.is_visible_in_tree() or tag.get_viewport() != view or camera.is_position_behind(tag.global_position):
+			continue
+		people.append(_person_box(tag, camera))
+	var taken: Array[Rect2] = []
 	for entry: Dictionary in near:
+		var sign := entry["sign"] as ZoomLabel
 		var box: Rect2 = entry["box"]
-		var room: bool = not taken.any(box.intersects)
-		(entry["sign"] as ZoomLabel)._shows = room
+		var held: Rect2 = entry["held"]
+		var quest: bool = bool(entry["quest"])
+		var room: bool
+		if quest:
+			# The current quest step's sign never gives way to other signs, people or bars.
+			room = true
+		elif sign.warns:
+			room = not covers.any(held.intersects) and not taken.any(box.intersects)
+		else:
+			room = not covers.any(held.intersects) and not people.any(held.intersects) and not taken.any(box.intersects)
+		sign._shows = room
 		if room:
 			taken.append(box)
 
