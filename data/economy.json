@@ -455,7 +455,7 @@
     "moon_deep_notes": "[PLACEHOLDER] Slice 59: depths 5 and 6 (hard gate: lab level and the depth 3 lift), the lift repair, the sealed window at depth 6 and the dose badge job. Every number here is a placeholder; the lines were finished in slice 682.",
     "moon_deep_lab_level": 94,
     "moon_deep_level": "The deep ice needs lab level %s. Come back when the lab gets there.",
-    "moon_deep_lift": "Repair the lift at depth 3 first. You need it to reach the deep ice.",
+    "moon_deep_lift": "First repair the lift at depth 3. You need it to reach the deep ice.",
     "moon_lift_credits": 200,
     "moon_lift_ore": 4,
     "moon_lift_hint": "Depth 3 lift: repair it (%s CR and %s crystal ore)",

@@ -311,7 +311,7 @@ const NUMBERS: Dictionary[String, String] = {
 	"economy/shuttle/moon_find_stale": "06 00",
 	"economy/shuttle/prestige_cell_taken": "triple 0.01",
 	"economy/shuttle/prestige_cell_plaque": "triple 0.01",
-	"economy/shuttle/moon_deep_lift": "3 first",
+	"economy/shuttle/moon_deep_lift": "first 3",
 	"economy/shuttle/moon_lift_hint": "3",
 	"economy/shuttle/moon_lift_done": "3",
 	"economy/shuttle/moon_lift_wrong": "3",

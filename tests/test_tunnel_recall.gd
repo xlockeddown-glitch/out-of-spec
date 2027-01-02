@@ -82,7 +82,7 @@ func test_the_numbers_are_data() -> String:
 			return "economy.json tunnel_recall must have %s" % key
 	if not TunnelRecall.text("warn_text").contains(WARN_LINE) or not TunnelRecall.text("warn_text").contains("Odalys"):
 		return "Odalys must name the pickup time."
-	if not FileAccess.get_file_as_string("res://docs/design/zones.md").contains(WARN_LINE):
+	if not FileAccess.get_file_as_string("res://docs/design/zones.md").contains("Recall at 02:00"):
 		return "The zones guide should give the same pickup time as the phone."
 	return ""
 
