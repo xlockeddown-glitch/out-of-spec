@@ -1756,6 +1756,7 @@ var fish_market: Dictionary = {}
 ## Saved, shared.
 var fish_tired: Dictionary = {}
 var _foraging: Dictionary[String, Dictionary] = {}
+var _pastime_turns: Dictionary[String, Dictionary] = {}
 var _taming: Dictionary = {}
 var _pet_bag: Dictionary = {}
 var marble_days: Dictionary = {}
@@ -2553,6 +2554,7 @@ func set_world_seed(p_seed: int) -> void:
 	if changed:
 		DripMarbles.reset(self)
 		CaveJobs.reset(self)
+		_pastime_turns.clear()
 		_snow_turns.clear()
 		_brushing.clear()
 		_knocking.clear()
@@ -4168,6 +4170,8 @@ func _nudge_surface_rovers() -> void:
 ## as in farm_dict_problem()): only these are put, and `data` holds this farm's own for the rest.
 func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 	var part: bool = not came.is_empty()
+	if not part:
+		_pastime_turns.clear()
 	_sync_log_marks.clear()
 	# A guest can keep a confirmed dip while a friend drives a different tractor.
 	if not part or not FarmCommands.guest:
@@ -6912,6 +6916,7 @@ func _forget_a_guest(players: Array[String]) -> void:
 		var player_id: String = guest_ids[hashed]
 		if not player_id in players and not _haul_row_stays(player_id):
 			guest_ids.erase(hashed)
+			TownWaterPlay.forget(self, player_id)
 			if umbra_state.audience.erase(player_id):
 				umbra_changed.emit()
 			dome_on_foot.erase(player_id)
@@ -22646,6 +22651,8 @@ func meeting_covered(at: Vector2) -> bool:
 
 func meet_animal(id: String, layout_day: int, player_id: String = "") -> String:
 	var who := _player(player_id)
+	if id in [TownWaterPlay.SKINK, TownWaterPlay.WATCH]:
+		return TownWaterPlay.meet_skink(self, who, id, layout_day)
 	var words: Dictionary = DataManager.get_value(&"animals", "meetings")
 	if FarmCommands.guest or layout_day != GameClock.get_day_index():
 		return words.moved
@@ -25900,6 +25907,8 @@ func sticks_step(job: String, step: int = -1, player_id: String = HOST_PLAYER_ID
 
 
 func read_dial(id: String, day: int, choice: int, player_id: String = HOST_PLAYER_ID) -> Dictionary:
+	if id == TownWaterPlay.RIVER:
+		return TownWaterPlay.read_gauge(self, _player(player_id), day, choice)
 	return DailyDials.answer(self, player_id, id, day, choice)
 
 

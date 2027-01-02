@@ -1,0 +1,181 @@
+class_name TownWaterPlay
+extends RefCounted
+## The activity plans use their own streams. The host keeps only the most recent paid day
+## for each player and activity. Attempts last only as long as the current visit.
+
+const TABLE := &"town_water_play"
+const KEY := "@town_water_play"
+const PARCEL := "parcel"
+const RIVER := "river_peak"
+const SKINK := "shore_skink"
+const WATCH := "shore_skink:watch"
+const READ_START := -1
+const PAID: Array[String] = [RIVER, SKINK]
+const IDS: Array[String] = [PARCEL, RIVER, SKINK]
+
+
+static func spec(id: String) -> Dictionary:
+	return DataManager.get_value(TABLE, id, {})
+
+
+static func setting(id: String) -> float:
+	return DataManager.get_number(TABLE, "numbers/" + id, 0.0)
+
+
+static func word(id: String) -> String:
+	return DataManager.get_value(TABLE, "words/" + id, "")
+
+
+static func gauge(world: int, day: int) -> Array[int]:
+	var row := spec(RIVER)
+	var roll := ZoneDepth.stream(world, RIVER, 0, day)
+	var peak := 3 + ZoneDepth.draw(roll, 0, int(row.marks) - 2)
+	var peak_at := ZoneDepth.draw(roll, 1, int(row.samples))
+	var marks: Array[int] = []
+	for i: int in int(row.samples):
+		var lower := 1 + ZoneDepth.draw(roll, i + 2, peak - 1)
+		marks.append(peak if i == peak_at else lower)
+	return marks
+
+
+static func gauge_seconds() -> float:
+	var row := spec(RIVER)
+	return float(row.samples) * float(row.sample_s)
+
+
+static func parcel_order(world: int, day: int, turn: int) -> Array[int]:
+	var bag := range(spec(PARCEL).pieces.size())
+	var roll := ZoneDepth.stream(world, PARCEL, turn, day)
+	var out: Array[int] = []
+	while not bag.is_empty():
+		out.append(bag.pop_at(ZoneDepth.draw(roll, out.size(), bag.size())))
+	return out
+
+
+static func parcel_size() -> Vector2i:
+	var size: Array = spec(PARCEL).size
+	return Vector2i(size[0], size[1])
+
+
+static func piece(id: int, turns: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var low := Vector2i.ZERO
+	for xy: Array in spec(PARCEL).pieces[id]:
+		var cell := Vector2i(xy[0], xy[1])
+		for i: int in turns:
+			cell = Vector2i(-cell.y, cell.x)
+		cells.append(cell)
+		low = low.min(cell)
+	for i: int in cells.size():
+		cells[i] -= low
+	return cells
+
+
+static func fits(tray: Dictionary, cells: Array[Vector2i], anchor: Vector2i) -> bool:
+	var bounds := Rect2i(Vector2i.ZERO, parcel_size())
+	return cells.all(func(cell: Vector2i) -> bool:
+		var at := anchor + cell
+		return bounds.has_point(at) and at not in tray)
+
+
+static func state_problem(saved: Variant) -> String:
+	if not saved is Dictionary or saved.size() > Cooking.MAX_PLAYERS_SAVED:
+		return "has invalid town and water activity records."
+	for who: Variant in saved:
+		if not who is String or who.is_empty() or who.length() > CoopSession.MAX_TEXT or not saved[who] is Dictionary:
+			return "has an invalid activity player."
+		for id: Variant in saved[who]:
+			var day: Variant = saved[who][id]
+			if id not in PAID or not day is int or day < 1 or day > 1 << 30:
+				return "has an invalid activity day."
+	return ""
+
+
+static func _paid(farm: Node, who: String, id: String, day: int) -> bool:
+	var saved: Dictionary = farm.gem_state.get(KEY, {})
+	if int(saved.get(who, {}).get(id, 0)) >= day:
+		return false
+	saved.get_or_add(who, {})[id] = day
+	farm.gem_state[KEY] = saved
+	farm._award_xp(spec(id).source, who)
+	farm.gem_pouch_changed.emit()
+	return true
+
+
+static func forget(farm: Node, who: String) -> void:
+	farm._pastime_turns.erase(who)
+	var saved: Dictionary = farm.gem_state.get(KEY, {})
+	if not saved.erase(who):
+		return
+	if saved.is_empty():
+		farm.gem_state.erase(KEY)
+	farm.gem_pouch_changed.emit()
+
+
+static func _problem(farm: Node, who: String, day: int) -> String:
+	if FarmCommands.guest or who == farm.MANAGER_ID or who in farm.robots or who not in farm.players_present():
+		return word("away")
+	return "" if day == GameClock.get_day_index() else word("fresh")
+
+
+static func _begin(farm: Node, who: String, id: String, day: int) -> String:
+	var at := PastimeSites.in_reach(farm, who, id, day, true)
+	if not at.is_finite():
+		return word("away")
+	farm._pastime_turns.get_or_add(who, {})[id] = {
+		"day": day, "world": farm.world_seed, "at": at, "foot": ClaimCase.foot_of(farm, who),
+		"started": Time.get_ticks_msec()
+	}
+	return ""
+
+
+static func _turn(farm: Node, who: String, id: String, day: int) -> Dictionary:
+	var turn: Dictionary = farm._pastime_turns.get(who, {}).get(id, {})
+	if turn.get("day") != day or turn.get("world") != farm.world_seed:
+		return {}
+	return turn
+
+
+static func _age(turn: Dictionary) -> float:
+	return (Time.get_ticks_msec() - int(turn.started)) / 1000.0
+
+
+static func read_gauge(farm: Node, who: String, day: int, choice: int) -> Dictionary:
+	var why := _problem(farm, who, day)
+	if why != "":
+		return {"ok": false, "line": why}
+	if choice == READ_START:
+		why = _begin(farm, who, RIVER, day)
+		return {"ok": why == "", "line": why}
+	var round_now := _turn(farm, who, RIVER, day)
+	var row := spec(RIVER)
+	if round_now.is_empty() or _age(round_now) > float(row.seconds):
+		return {"ok": false, "line": word("over")}
+	if _age(round_now) < gauge_seconds():
+		return {"ok": false, "line": row.wait}
+	farm._pastime_turns[who].erase(RIVER)
+	if PastimeSites.in_reach(farm, who, RIVER, day, true) != round_now.at:
+		return {"ok": false, "line": word("away")}
+	if choice != gauge(farm.world_seed, day).max():
+		return {"ok": false, "line": row.miss}
+	return {"ok": true, "line": row.success if _paid(farm, who, RIVER, day) else row.again}
+
+
+static func meet_skink(farm: Node, who: String, id: String, day: int) -> String:
+	var why := _problem(farm, who, day)
+	if why != "":
+		return why
+	if id == WATCH:
+		return _begin(farm, who, SKINK, day)
+	var round_now := _turn(farm, who, SKINK, day)
+	var row := spec(SKINK)
+	if round_now.is_empty():
+		return row.miss
+	farm._pastime_turns[who].erase(SKINK)
+	var at := PastimeSites.in_reach(farm, who, SKINK, day, true)
+	if at != round_now.at or ClaimCase.foot_of(farm, who).distance_to(round_now.foot) > setting("still_m"):
+		return row.miss
+	var age := _age(round_now)
+	if age < float(row.seconds) or age > float(row.finish_s):
+		return row.miss
+	return row.success if _paid(farm, who, SKINK, day) else row.again

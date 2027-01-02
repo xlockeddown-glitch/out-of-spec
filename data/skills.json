@@ -44,7 +44,7 @@
         { "level": 30, "text": "Bench time −36 %, as-left error −23 %." },
         { "level": 60, "text": "Bench time −54 %, as-left error −34 %." },
         { "level": 99, "text": "Bench time −72 %, as-left error −45 %." } ] },
-    { "id": "uncertainty", "display_name": "Uncertainty", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 25, "source": "calibrate_on_time" }, { "min_level": 1, "xp": 30, "source": "log_urn" }, { "min_level": 1, "xp": 15, "source": "read_dial" }, { "min_level": 1, "xp": 25, "source": "calibrate_clean_tur" }, { "min_level": 1, "xp": 100, "source": "clean_audit" }, { "min_level": 1, "xp": 0.25, "source": "job_clean"  } ],
+    { "id": "uncertainty", "display_name": "Uncertainty", "scope": "player", "group": "Lab", "training": [ { "min_level": 1, "xp": 5, "source": "river_peak" }, { "min_level": 1, "xp": 25, "source": "calibrate_on_time" }, { "min_level": 1, "xp": 30, "source": "log_urn" }, { "min_level": 1, "xp": 15, "source": "read_dial" }, { "min_level": 1, "xp": 25, "source": "calibrate_clean_tur" }, { "min_level": 1, "xp": 100, "source": "clean_audit" }, { "min_level": 1, "xp": 0.25, "source": "job_clean"  } ],
       "description": "Knowing how far to trust a reading. Your results have less operator uncertainty.",
       "milestones": [
         { "level": 10, "text": "Operator uncertainty −18 %." },
@@ -114,6 +114,7 @@
         { "level": 60, "text": "You can use 5 trays (from level 50)." },
         { "level": 99, "text": "You can use 6 trays, and crops need up to 40 % less time." } ] },
     { "id": "taming", "display_name": "Taming", "scope": "player", "group": "Farm", "training": [
+      { "min_level": 1, "xp": 3, "source": "watch_shore_skink" },
       { "min_level": 1, "xp": 4, "source": "meet_chicks" },
       { "min_level": 1, "xp": 5, "source": "meet_lookout" },
       { "min_level": 1, "xp": 6, "source": "meet_pair" },
@@ -719,7 +720,10 @@
   ],
   "_ways_groups_note": "Skills with many ways to train show them in groups, one line each (TrainingWays). like: a pattern for the ways of one kind, as the list words them (lower case, no period). say: how the line starts. (?<what>...) is what the line lists, and (?<place>...) makes one line for each place. A way that fits no group gets a line of its own. Every way of a grouped skill fits exactly one group (test_skills_30). Where two groups start with the same word, list the ways by name, so a new row cannot slip into the wrong group unnoticed.",
   "ways_groups": {
+    "uncertainty": [
+      { "say": "Read the highest mark on the river gauge", "like": "^read the highest mark on the river gauge$" } ],
     "taming": [
+      { "say": "Let the shore skink come close", "like": "^let the shore skink come close$" },
       { "say": "Stop for the wild animals you meet, and choose what to do", "like": "^(?:hen|goats?|rabbits?|two rabbits|sleeping goats|moon mouse|snow weasel|station cat|station hamster|cargo raccoon|brick tortoise|slipper hedgehog|garden mole|water bear|crate crab)\\b[^:]*: " },
       { "say": "Leave feed for a wild group", "like": "^leave feed for the wild (?<what>.+) group$" },
       { "say": "Try to tame a wild animal", "like": "^make a valid attempt to tame an? (?<what>.+)$" },
@@ -817,6 +821,8 @@
     { "id": "tortoise_legendary", "skill": "husbandry", "xp": 14, "how": "Warm a tortoise (legendary)" },
     { "id": "glow_gnat", "skill": "husbandry", "xp": 1, "how": "let glow gnats go at the jar tree" },
     { "id": "count_doors", "skill": "husbandry", "xp": 30, "how": "count the doors at Burrow End" },
+    { "id": "river_peak", "skill": "uncertainty", "xp": 5, "how": "read the highest mark on the river gauge" },
+    { "id": "watch_shore_skink", "skill": "taming", "xp": 3, "how": "let the shore skink come close" },
     { "id": "read_dial", "skill": "uncertainty", "xp": 15, "how": "write down a daily dial reading" },
     { "id": "log_urn", "skill": "uncertainty", "xp": 30, "how": "log the tea urn reading on B Shift" },
     { "id": "meet_chicks", "skill": "taming", "xp": 4, "how": "Hen with three chicks  Count them" },

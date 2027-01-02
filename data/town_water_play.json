@@ -1,0 +1,66 @@
+{
+  "numbers": {
+    "footprint_m": 0.9,
+    "clear_m": 1.55,
+    "reach_m": 1.55,
+    "guest_slack_m": 0.45,
+    "still_m": 0.32,
+    "poll_s": 0.35,
+    "search_step_m": 1.0,
+    "search_rings": 7,
+    "search_bearings": 24
+  },
+  "parcel": {
+    "title": "Pack the parcel",
+    "prompt": "Pack the parcel",
+    "help": "Turn each piece and choose where its top left corner goes. Fill the whole box.",
+    "success": "You packed all three pieces. The lid fits.",
+    "miss": "That piece won't fit there. Try turning it.",
+    "packed": "The pieces fit. The lid is closing.",
+    "seconds": 38,
+    "settle_s": 10,
+    "home": [-14, 88],
+    "size": [4, 3],
+    "pieces": [[[0, 0], [1, 0], [0, 1], [0, 2]], [[0, 0], [1, 0], [0, 1], [1, 1]], [[0, 0], [0, 1], [1, 1], [2, 1]]]
+  },
+  "river_peak": {
+    "title": "Read the river gauge",
+    "prompt": "Read the river gauge",
+    "help": "Watch the water rise and fall. Which numbered line did it reach at its highest?",
+    "success": "You recorded the highest mark and earned Uncertainty XP.",
+    "again": "You found the highest mark again. You already earned XP here today.",
+    "miss": "That wasn't the highest mark. Watch for the tallest rise.",
+    "wait": "Watch until the test run is over.",
+    "home": [-54, 47],
+    "shore_m": [4.5, 11.0],
+    "seconds": 36,
+    "sample_s": 3,
+    "samples": 4,
+    "marks": 5,
+    "source": "river_peak"
+  },
+  "shore_skink": {
+    "prompt": "Watch the shore skink",
+    "help": "Stand still and let the skink come closer.",
+    "success": "The skink came out beside you. You earned Taming XP.",
+    "again": "The skink came out again. You already earned XP here today.",
+    "miss": "The skink went back under its rock. Try standing still.",
+    "home": [98, -81],
+    "shore_m": [4.0, 10.0],
+    "seconds": 14,
+    "finish_s": 32,
+    "source": "watch_shore_skink"
+  },
+  "words": {
+    "away": "Walk up to the activity first.",
+    "fresh": "It's a new day. Start a fresh round.",
+    "over": "Time is up. You can try again.",
+    "no_reply": "The host didn't answer. You can try again.",
+    "start": "Start",
+    "retry": "Try again",
+    "turn": "Turn piece",
+    "undo": "Undo",
+    "close": "Close",
+    "watch": "Keep watching."
+  }
+}
