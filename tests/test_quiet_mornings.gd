@@ -111,7 +111,7 @@ func test_what_did_not_ring_never_rings_the_next_morning() -> String:
 		return "" if MORNING[1] in GameState.phone_replay_lines(40) else "A line that never rang is in no log.")
 
 
-## Day 5 is the first audit. Nothing that waited on day 4 may make that morning slow.
+## Day 5 is the first audit. Its lines ring at once, and nothing that waited on day 4 comes with them.
 func test_the_first_audit_rings_at_once_with_day_four_left_over() -> String:
 	return await _at_dawn(1, func() -> String:
 		GameClock.elapsed_days = 0.0
@@ -130,7 +130,7 @@ func test_the_first_audit_rings_at_once_with_day_four_left_over() -> String:
 		var before: int = GameState.phone_count
 		GameClock.skip_to_next_morning()
 		var posted: Array = Array(GameState.phone_log.slice(before - GameState.phone_count))
-		if _rang != Array(posted, TYPE_STRING, &"", null):
+		if _rang != Array(posted.filter(MorningPost.is_urgent), TYPE_STRING, &"", null):
 			return "The audit morning posted %s and rang for %s" % [posted, _rang]
 		for start: String in ["AUDIT DAY 5", AuditReport.PHONE_FAILED.get_slice("%", 0), "TOTAL FINE"]:
 			if not _rang.any(func(line: String) -> bool: return line.begins_with(start)):

@@ -116,6 +116,7 @@ func test_the_phone_names_a_thing_a_new_guest_can_do_on_a_late_farm() -> String:
 				# This one has an opening quest left that waits for a probe that is out of service.
 				if problem == "" and GameState.quest_state.get("read_the_probe", {}).get("done", 0) >= 0:
 					problem = "read_the_probe is not open here any more."
+				GameState.plantings.clear()  # A ripe crop would lead (slice 1270).
 			else:
 				for id: String in DataManager.get_value(QuestGuide.TABLE, "opening", []):
 					GameState.quest_state[id] = Guide.new()._entry()
