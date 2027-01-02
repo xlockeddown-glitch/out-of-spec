@@ -249,6 +249,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 1]}}
 	GameState.rabbit_crossings = book
@@ -282,6 +283,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.rabbit_crossings.done:
 		return "Forgotten friend kept a rabbit."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.rabbit_crossings.is_empty() else "Rabbits carried across farms."
 
 func test_page() -> String:
@@ -290,6 +292,7 @@ func test_page() -> String:
 		GameSettings.text_size(), GameSettings.sound_volume(), GameClock.elapsed_days, GameClock.paused]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(384)
 	GameClock.paused = true

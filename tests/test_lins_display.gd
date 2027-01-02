@@ -230,6 +230,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 3]}}
 	GameState.lins_display = book
@@ -263,6 +264,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.lins_display.done:
 		return "Kept a forgotten basket."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.lins_display.is_empty() else "Carried across farms."
 
 func test_panel() -> String:
@@ -271,6 +273,7 @@ func test_panel() -> String:
 		GameSettings.reduced_effects(), MinigameSettings.mode(), FarmCommands.guest, FarmCommands.remote, GameClock.paused, GameClock.elapsed_days]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)

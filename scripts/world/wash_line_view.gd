@@ -91,7 +91,7 @@ class Rack extends Node3D:
 
 func _ready() -> void:
 	for changed: Signal in [GameState.wash_lines_changed, GameState.world_seed_changed, GameState.farm_loaded,
-			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed]:
+			GameState.terrain_changed, GameState.structures_changed, GameState.stone_changed, GameState.crops_changed, GameState.nails_changed, GameState.well_changed, GameState.gem_pouch_changed]:
 		changed.connect(refresh)
 	gone = ClearedSpots.of(self, WashLine.COUNT, func() -> Dictionary: return KnockStones.today(GameState.wash_lines, day),
 		func(slot: int) -> Node3D: return _shown.get(slot))

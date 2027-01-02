@@ -42,7 +42,7 @@ func test_the_scene_matches_the_numbers() -> String:
 		why = "The porch is turned another way."
 	elif not is_equal_approx(scene.get_node(LAB + "/Lab").model_scale, 0.2 * LabDome.SCALE):
 		why = "The model is another size."
-	elif absf(StationLayout.site_at("cal_lab").x - LabDome.DOOR.x) > 0.01 or absf(float(DoorGrease.num("DOOR_X")) - LabDome.DOOR.x) > 0.01 or absf(float(DoorGrease.num("DOOR_Z")) - LabDome.DOOR.y) > 0.01:
+	elif StationLayout.site_at("cal_lab").distance_to(LabDome.DOOR) > 0.01 or absf(float(DoorGrease.num("DOOR_X")) - LabDome.DOOR.x) > 0.01 or absf(float(DoorGrease.num("DOOR_Z")) - LabDome.DOOR.y) > 0.01:
 		why = "The map or Bram's door test has the old door."
 	# What stands beside it is not in it.
 	for path: String in ["Airlock/Lab/ChillerModel", "FieldCalPad/Tripod", "FieldCalPad/SignModel"]:
@@ -160,6 +160,102 @@ func test_a_well_rig_there_moves_with_its_work() -> String:
 		why = "It moved twice."
 	farm.free()
 	return why
+
+
+## The jar shelf moved for the dome. A rover or a player who stood at its new place, or at its other
+## place on a farm where that one is taken, is beside it after loading.
+func test_nobody_is_left_in_the_jar_shelf() -> String:
+	var farm: Node = _farm()
+	var why: String = ""
+	for world_seed: int in [1, 44]:
+		farm.world_seed = world_seed
+		var shelf: Vector2 = GameState.Gnats.shelf(farm)
+		if shelf != (GameState.Gnats.TREE if world_seed == 1 else GameState.Gnats.OTHER_TREE):
+			why += "The shelf is at %s on farm %d. " % [shelf, world_seed]
+		farm.rover_transforms["player_1"] = Transform3D(Basis(Vector3.UP, 0.4), Vector3(shelf.x + 0.1, 0.05, shelf.y))
+		CoopWalkers.out["player_1"] = [shelf.x, 0.0, shelf.y, 0.0, 0.0]
+		RiverSave.settle(farm)
+		var pose: Transform3D = farm.rover_transforms["player_1"]
+		var on_foot: Array = CoopWalkers.out["player_1"]
+		for now: Vector2 in [Vector2(pose.origin.x, pose.origin.z), Vector2(on_foot[0], on_foot[2])]:
+			if now.distance_to(shelf) < 0.6 or now.distance_to(shelf) > 12.0:
+				why += "%s is no place beside the shelf at %s. " % [now, shelf]
+		RiverSave.settle(farm)
+		if farm.rover_transforms["player_1"] != pose or CoopWalkers.out["player_1"] != on_foot:
+			why += "It moved twice. "
+	CoopWalkers.out.erase("player_1")
+	farm.free()
+	return why
+
+
+func _rig(farm: Node) -> void:
+	var cell0: Vector2i = Terrain.cell_at(Vector2(25, 9))
+	var site: Vector2 = WellRig.site_of(cell0)
+	farm.well_state = {"stage": "drilling", "site": [site.x, site.y], "cell0": [cell0.x, cell0.y], "valve": 0, "pipes": 1, "depth": 2, "mud": 1,
+		"tries": 0, "burps": 0, "cracks": 0, "trim": 0.0, "dial": 0.0, "ref": -1.0, "last": "", "hours": 0.0}
+
+
+func _rig_cell(farm: Node) -> Vector2i:
+	return Vector2i(farm.well_state.cell0[0], farm.well_state.cell0[1])
+
+
+## The rig is never set down on a player, and on a farm built full all round it goes further off.
+func test_the_moved_rig_finds_clear_ground() -> String:
+	var farm: Node = _farm()
+	var why: String = WellRig.problem(farm.well_state)
+	_rig(farm)
+	why += WellRig.problem(farm.well_state)
+	RiverSave._move_well_rig(farm, LabDome.on_footprint)
+	var first: Vector2i = _rig_cell(farm)
+	var stand: Vector2 = WellRig.site_of(first)
+	CoopWalkers.out["player_1"] = [stand.x, 0.0, stand.y, 0.0, 0.0]
+	_rig(farm)
+	if RiverSave._move_well_rig(farm, LabDome.on_footprint) != 1 or Terrain.cell_at(stand) in WellRig.pad_cells(_rig_cell(farm)):
+		why += "The rig stands on a player at %s. " % stand
+	CoopWalkers.out.erase("player_1")
+	_rig(farm)
+	var old: Vector2i = _rig_cell(farm)
+	for dx: int in range(-12, 13):
+		for dz: int in range(-12, 13):
+			farm.stone_pieces[old + Vector2i(dx, dz)] = 1
+	if RiverSave._move_well_rig(farm, LabDome.on_footprint) != 1 or WellRig.pad_cells(_rig_cell(farm)).any(LabDome.on_footprint):
+		why += "With no room near, the rig stays in the dome. "
+	elif farm.well_state.pipes != 1 or farm.well_state.depth != 2 or farm.well_state.stage != "drilling":
+		why += "Its work is lost. "
+	farm.free()
+	return why
+
+
+## The host puts an old farm right, and a guest who joins gets exactly that farm and changes nothing.
+func test_a_guest_sees_what_the_host_put_right() -> String:
+	var host: Node = _farm()
+	_rig(host)
+	host.structures[Terrain.cell_at(Vector2(19, 15))] = {"kind": "storage_crate", "rot": 0, "day_built": 1, "wear": 0}
+	host.rover_transforms["player_1"] = Transform3D(Basis.IDENTITY, Vector3(20, 0.05, 14.4))
+	var old: Dictionary = host.farm_to_dict()
+	var why: String = host.farm_from_dict(old)
+	var saved: Dictionary = host.farm_to_dict()
+	var guest: Node = _farm()
+	var held: bool = FarmCommands.guest
+	FarmCommands.guest = true
+	why += guest.farm_from_dict(saved)
+	why += guest.farm_from_dict(guest.farm_to_dict())
+	FarmCommands.guest = held
+	if _rig_cell(host) == Terrain.cell_at(Vector2(25, 9)) or not host.structures.is_empty() or host.phone_log.count(LabDome.CLEARED) != 1:
+		why += "The host did not put it right. "
+	for field: String in ["rover_transforms", "structures", "well_state", "stone", "credits", "phone_log"]:
+		if guest.get(field) != host.get(field):
+			why += "The guest has another %s: %s, not %s. " % [field, guest.get(field), host.get(field)]
+	guest.free()
+	host.free()
+	return why
+
+
+## Asking for the ground with the first dome and then with this one builds the scene once, not twice.
+func test_one_sweep_makes_both_grounds() -> String:
+	var first: Dictionary = LayoutSweep.first_cells(77)
+	LayoutSweep.fixed_cells(77)
+	return "" if is_same(LayoutSweep.first_cells(77), first) else "The farm was swept twice."
 
 
 ## On farm 44 a boulder lies on the tree's new place, on farm 1341 a bigger one. Broken or not, the

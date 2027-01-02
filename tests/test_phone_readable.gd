@@ -74,7 +74,7 @@ func _seed() -> void:
 	var me: String = GameState.local_player_id
 	Notebooks.new()._find_one_of_each(GameState, me)
 	var stones: Array = []
-	for order: Dictionary in GemOrders.board(GameState.world_seed, GameClock.get_day_index()):
+	for order: Dictionary in GemOrders.board_for(GameState, GameClock.get_day_index()):
 		stones.append(Orders.new().stone(order.gem))
 	GameState.gem_state = {me: {"stones": stones}}
 	for quest: Dictionary in QuestEngine.quests().slice(0, 40):

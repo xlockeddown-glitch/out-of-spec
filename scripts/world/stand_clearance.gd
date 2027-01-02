@@ -32,6 +32,12 @@ static func order(world: int, day: int, slot: int, sites: Array[Vector2], count:
 		_orders[slot] = clear
 	return _orders[slot]
 
+# Whether a person `reach` wide can stand here: nothing drawn that day is in the way.
+static func person_fits(world: int, day: int, at: Vector2, reach: float) -> bool:
+	if _ground == null or _world != world:
+		_index(world)
+	return _ground.clear_of_things(at, reach) and _room(at, reach, day)
+
 # Add the dressing missing from the ground's scatter buckets once per farm.
 static func _index(world: int) -> void:
 	_ground = FarmBorders.open_ground(world)

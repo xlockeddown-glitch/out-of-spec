@@ -115,6 +115,7 @@ func _touches(at: Vector2, gap: float, day: int) -> bool:
 
 func test_trays_stand_in_the_open() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var kept: int = GameState.world_seed
 	var problem := _sweep([0, 1, 357])
 	GameState.world_seed = kept

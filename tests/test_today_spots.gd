@@ -28,6 +28,7 @@ func _farm(body: Callable) -> String:
 	var days := GameClock.elapsed_days
 	FarmCommands.guest = false
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameState.local_player_id = HOST
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(DAY, 11)
@@ -173,6 +174,7 @@ func _notes(body: Callable) -> String:
 		DirAccess.remove_absolute(STORE)
 		HazardHints.reset()
 		GameState.new_farm()
+		GameState.gem_state.erase(ShownFirst.KEY)
 		GameState.set_world_seed(384)
 		GameClock.elapsed_days = GameClock.elapsed_at_hour(DAY, 11)
 		var farm := await world._open_farm()

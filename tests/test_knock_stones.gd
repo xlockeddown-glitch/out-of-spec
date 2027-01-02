@@ -19,6 +19,7 @@ func test_world_ground() -> String:
 
 func _world_ground_before_circus() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var missing := 0
 	for world: int in range(39) + [384]:
 		GameState.world_seed = world
@@ -285,6 +286,7 @@ func test_forgetting_the_only_opener_keeps_the_farm_payment() -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 1]}}
 	GameState.knock_stones = book
@@ -314,6 +316,7 @@ func test_save() -> String:
 		return "Old save."
 	GameState.knock_stones = book
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.knock_stones.is_empty() else "Stones carried across farms."
 
 func test_panel() -> String:
@@ -322,6 +325,7 @@ func test_panel() -> String:
 	var old := [MinigameSettings.mode(), GameSettings.reduced_effects(), GameSettings.text_size(), GameSettings.sound_volume()]
 	var out := CoopWalkers.out.duplicate(true)
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(GameState.world_seed)
 	GameClock.paused = true
@@ -493,6 +497,7 @@ func _page() -> KnockUI:
 
 func test_close_after_lost_start() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(GameState.world_seed)
 	var remote := FarmCommands.remote
@@ -533,6 +538,7 @@ func _lost_start(farm: GameStateScript, guest: Node) -> String:
 
 func test_close_before_the_start_answer() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(GameState.world_seed)
 	var remote := FarmCommands.remote
@@ -642,6 +648,7 @@ func _on_site(check: Callable) -> String:
 	var out := CoopWalkers.out.duplicate(true)
 	var settings := [MinigameSettings.mode(), GameSettings.sound_volume(), GameClock.paused, GameClock.elapsed_days]
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	FarmBorders.open_ground(GameState.world_seed)
 	GameClock.paused = true

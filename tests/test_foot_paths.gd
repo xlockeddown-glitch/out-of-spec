@@ -10,6 +10,7 @@ const JOIN_M: float = 4.5
 func test_all_walks_on_the_farm() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.world_seed = 1234
 	var start: int = Time.get_ticks_usec()
 	var farm: Node = FARM.instantiate()
@@ -123,6 +124,7 @@ func test_bad_list_is_empty() -> String:
 func test_building_masks_only_the_paint() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.world_seed = 7
 	var paths: Dictionary = FootPaths.lines().duplicate(true)
 	GameState.world_seed = 357
@@ -200,6 +202,7 @@ func test_scatter_keeps_off_the_walks() -> String:
 func test_cleared_rock_keeps_its_name() -> String:
 	var held: Dictionary = SaveGame.snapshot()
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.world_seed = 357
 	GameState.boulder_hits[&"RockD"] = GameState.BOULDER_HITS
 	var old: Dictionary = SaveGame.snapshot()

@@ -145,7 +145,7 @@ func _thanks(reply: Dictionary) -> void:
 	if reply.get("shared", false):
 		_hint.text += " The farm shares the find."
 	elif reply.get("full", false):
-		_hint.text += " Your pack is full."
+		_hint.text += " The farm stores can't hold any more %s, so the find was left behind. Use some to make room." % TradeRules.good_name(_row.good)
 	_track.grab_focus()
 	_sponge.queue_redraw()
 
