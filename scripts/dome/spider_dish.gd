@@ -15,9 +15,9 @@ const PLACE: Dictionary = { "dish": Vector2(-3.5, 2.0), "edge": -2.0,
 	"way": [Vector2(4.3, 1.6), Vector2(4.5, -2.2), Vector2(0.0, -2.4)] }
 const PLACE_DEEP: Dictionary = { "dish": Vector2(-4.4, 1.9),
 	"way": [Vector2(4.4, 2.4), Vector2(4.4, -2.2), Vector2(1.2, -2.4)] }
-## The home with the slab of bark: the roach stays in front of it.
+## The home with the slab of bark: the roach stays in front of it, between the dish and a hide (HomeDecor).
 const PLACE_TREE: Dictionary = { "dish": Vector2(-3.5, 2.0), "edge": -2.0,
-	"way": [Vector2(4.3, 1.6), Vector2(1.6, 1.9), Vector2(-1.0, 1.4)] }
+	"way": [Vector2(1.1, 2.1), Vector2(0.0, 2.3), Vector2(-1.2, 1.7)] }
 const DISH_R: float = 1.4
 const DISH_H: float = 0.75
 const STONE := Color(0.62, 0.6, 0.56)

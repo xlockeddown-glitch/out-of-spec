@@ -262,9 +262,13 @@ class Hide(Prop):
 
 PLANTS = {
     "ground": ((5.3, -3.35, 1.0, pi*.75), (3.35, -3.45, .6, pi*.5), (-5.4, -.1, .5, pi*.3), (5.25, 2.5, .46, pi*.7)),
-    "burrow": ((-5.2, -2.8, .74, pi*.35), (5.3, -2.2, .74, pi*.7), (.95, -3.45, .6, pi*.5), (5.25, 2.9, .42, pi*.75)),
+    "burrow": ((-5.2, -2.8, .74, pi*.35), (5.4, -3.35, .74, pi*.7), (.7, -3.55, .58, pi*.5), (5.25, 2.9, .42, pi*.75)),
     "tree": ((5.1, -1.3, .85, pi*.7), (-5.0, -2.2, .9, pi*.35), (.1, 3.45, .34, pi*.5), (5.3, 2.9, .3, pi*.7)),
 }
+
+
+# Where the roach turns on its way, as in SpiderDish.
+WAY = {"ground": ((4.3, 1.6), (4.5, -2.2), (0, -2.4)), "burrow": ((4.4, 2.4), (4.4, -2.2), (1.2, -2.4)), "tree": ((1.1, 2.1), (0, 2.3), (-1.2, 1.7))}
 
 
 class Decor(Home):
@@ -286,8 +290,24 @@ class Decor(Home):
         half = A([self.x, 99, self.z]) - .06
         for b in self.bits:
             if b[0] == "plants":
-                b[2] = np.clip(b[2], -half, half)
+                b[2] = np.clip(self.parted(b[2]), -half, half)
         super().bake()
+
+    def parted(self, pos):
+        """Low leaves bend aside where the roach walks, and in a climber's home round her dish (SpiderDish)."""
+        pos = A(pos, float)
+        places = [(x, z, .5, 2.8) for x, z in WAY[self.shape]]
+        if self.shape == "tree":
+            places.append((-3.5, 2.0, 1.5, 4.2))
+        k = max(self.s[0], self.s[2])
+        for x, z, keep, tall in places:
+            low = np.clip((self.floor + tall*self.s[1] - pos[:, 1])/1.1, 0, 1)
+            off = pos[:, [0, 2]] - (x*self.s[0], z*self.s[2])
+            far = np.linalg.norm(off, axis=1)
+            wide = (keep*1.6 + .3)*k
+            out = np.where(far < wide, keep*k + far*(1 - keep*k/wide), far)
+            pos[:, [0, 2]] += off/np.maximum(far, .01)[:, None]*((out - far)*low)[:, None]
+        return pos
 
     def spots(self):
         return [(self.at(x, z), big, facing) for x, z, big, facing in PLANTS[self.shape]]
@@ -508,9 +528,9 @@ class Decor(Home):
 
     def soil_sand(self):
         """Pale sand that the wind left in ripples."""
-        self.earth("#EFD8A6", ("#E6CB95", "#D5B47C", "#BD9763"), ("#FFF2D2", "#C9A06A", "#F6E2B8"))
-        self.waves("#F8E7BE", .13)
-        self.strew(46, .08, .19, lambda at, r: self.put(self.rng.choice(["#FFF6E0", "#D8B98A", "#C7A27A", "#F2C9A8"]), ball(at + (0, .03, 0), (r*1.3, r*.75, r), 5, 8, turned(r*40)), "satin", "substrate"))
+        self.earth("#CBA873", ("#E6CB95", "#D5B47C", "#BD9763"), ("#EBD3A0", "#C9A06A", "#DDC08C"))
+        self.waves("#D9BA85", .13)
+        self.strew(46, .08, .19, lambda at, r: self.put(self.rng.choice(["#E9D6B0", "#D8B98A", "#C7A27A", "#F2C9A8"]), ball(at + (0, .03, 0), (r*1.3, r*.75, r), 5, 8, turned(r*40)), "satin", "substrate"))
 
     def waves(self, color, high):
         """Low curved ripples of many lengths, which stop at the burrow's mouth."""
@@ -668,15 +688,15 @@ class Decor(Home):
             self.put("#FFCF6A", ball(at3 + (dx*k, .16*k, .12), (.09*k, .11*k, .05), 5, 8), "glow", "backdrop")
 
     def backdrop_snow(self):
-        self.scene("#9CC7E6", "#F4E4E0")
+        self.scene("#9CC7E6", "#CFCBDA")
         k = min(1.4, self.tall/5.6)
         self.put("#FFF3CF", turn([(.62*k, 0), (.62*k, .06), (.5*k, .13), (0, .17)], 26, FRONT, self.spot_(-.32, .84, .14)), "satin", "backdrop")
-        self.cloud(.1, .82, .7, "#FFFFFF")
-        self.cloud(.78, .9, .5, "#FFFFFF")
+        self.cloud(.1, .82, .7, "#DCE6F2")
+        self.cloud(.78, .9, .5, "#DCE6F2")
         peak = lambda x, at, high, wide: high*np.clip(1 - abs(x - at)/wide, 0, 1)**1.15
-        self.ridge(lambda x: np.maximum.reduce([.34 + 0*x, .2 + peak(x, -.62, .5, .5), .2 + peak(x, .1, .58, .52), .2 + peak(x, .74, .46, .44)]) + .012*np.sin(x*23), .26, "#7F9AC4", "#A9BEDD", .1, "#FFFFFF", .09, .3)
-        self.ridge(lambda x: np.maximum.reduce([.24 + 0*x, .1 + peak(x, -.2, .36, .4), .1 + peak(x, .46, .4, .42), .1 + peak(x, -.92, .34, .36)]) + .01*np.sin(x*19), .42, "#6C87B5", "#96AFD6", .1, "#FFFFFF", .09, .3)
-        self.ridge(lambda x: .19 + .05*np.sin(x*3.4 + 1), .54, "#C4D8EC", "#FFFFFF")
+        self.ridge(lambda x: np.maximum.reduce([.34 + 0*x, .2 + peak(x, -.62, .5, .5), .2 + peak(x, .1, .58, .52), .2 + peak(x, .74, .46, .44)]) + .012*np.sin(x*23), .26, "#7F9AC4", "#A9BEDD", .1, "#DCE6F2", .09, .3)
+        self.ridge(lambda x: np.maximum.reduce([.24 + 0*x, .1 + peak(x, -.2, .36, .4), .1 + peak(x, .46, .4, .42), .1 + peak(x, -.92, .34, .36)]) + .01*np.sin(x*19), .42, "#6C87B5", "#96AFD6", .1, "#DCE6F2", .09, .3)
+        self.ridge(lambda x: .19 + .05*np.sin(x*3.4 + 1), .54, "#C4D8EC", "#DCE6F2")
         for i, (x, s) in enumerate(((-.88, 1.0), (-.7, .72), (-.34, .6), (.3, .66), (.62, 1.05), (.83, .8))):
             at = self.spot_(x, .15 + .02*sin(i*3), .66)
             s *= k
@@ -686,7 +706,7 @@ class Decor(Home):
                 cone = turn([(0, y*s), (r*.9*s, (y - .03)*s), (r*s, (y + .04)*s), (r*.55*s, (y + .32)*s), (.02, (y + .68)*s)], 12)
                 flat_ = (cone[0]*A([1, 1, .24]) + at, unit(cone[1]*A([1, 1, 2.2]) + 1e-9), cone[2])
                 self.put("#5B9384", flat_, "cloth", "backdrop", lambda p, n: mix("#4A8376", "#F6FBFF", np.clip(n[:, 1]*2.2 - .55, 0, 1)))
-        self.ridge(lambda x: .09 + .035*np.sin(x*5 + 2), .74, "#D5E5F4", "#FFFFFF")
+        self.ridge(lambda x: .09 + .035*np.sin(x*5 + 2), .74, "#D5E5F4", "#DCE6F2")
 
 
 SETS = {"plants": ("ferns", "blossoms", "succulents", "potted"), "soil": ("bark", "rust", "sand", "moss"), "backdrop": ("sunset", "forest", "night", "snow")}

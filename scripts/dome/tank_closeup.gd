@@ -656,6 +656,12 @@ static func _solid(shape: GeometryInstance3D) -> bool:
 ## The side of the tank that faces the room: the lens looks in through that glass.
 func _front(tank: Node3D, from: Vector3) -> Vector3:
 	var to_room: Vector3 = ((_home.origin if _away else camera.global_position) - from) * Vector3(1.0, 0.0, 1.0)
+	# A burrow is dug along one glass, and she looks out through it, wherever in it she is.
+	var glass := tank.get_node_or_null("TankModel") as ModelSlot
+	if glass != null and TankRoom.is_deep(glass):
+		var dug: Vector3 = (glass.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
+		if dug.dot(to_room) > 0.0:
+			return dug
 	var best := Vector3.BACK
 	var most: float = -INF
 	for axis: Vector3 in [tank.global_basis.x, -tank.global_basis.x, tank.global_basis.z, -tank.global_basis.z]:
