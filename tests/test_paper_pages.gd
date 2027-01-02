@@ -210,7 +210,7 @@ func test_the_pages_stand_on_paper() -> String:
 func test_a_side_card_stands_on_paper() -> String:
 	var root: Window = (Engine.get_main_loop() as SceneTree).root
 	for id: String in SideCase.KEYS:
-		if not SideCardUI.STICKERS.has(id):
+		if not SideCardUI.STICKERS.has(id) and not Structures.Lots.ROWS.has(id):  # A lot has the house.
 			return "%s has no sticker of its own." % id
 	var page: Dictionary = {"title": "A card", "lines": ["One", "Two", "Three"], "readings": [{"name": "A", "value": "3", "unit": "mm"}, {"name": "B", "value": "4", "unit": "mm"}],
 		"explanation": "Because", "choices": {"a": "First", "b": "Second", "c": "Third"}, "extra": {"More": func(_card: SideCardUI) -> void: pass}}
