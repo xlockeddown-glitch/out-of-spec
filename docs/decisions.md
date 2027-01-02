@@ -4432,3 +4432,16 @@ After about level 30 the fieldwork and place skills earned the same small XP as 
 - **Nothing else changed.** Every old way pays what it paid. Suit Ops at level 60 now keeps the 25 % of level 45 instead of 20 %.
 - **How it works.** A row of `xp_sources` in `data/skills.json` may name the events that pay it (`on`). The host pays the player who did it (`FieldXp`). The day it last paid is in that player's action counts, so the save has no new part.
 - All numbers are placeholders.
+
+## 2027-01-01 - A home that fits each tarantula (slice 1246)
+
+Most of the 17 kinds lived in the same tank, whatever they do in the wild. Each tank in the dome is now one of three homes, furnished for her climate. Ryan approved the look from concept pictures.
+
+- **Her habit picks the shape** (`TankRoom.habit_of`): a low home with a sliding lid for kinds on the ground, a tall one with a front door and a sheet of bark for climbers, and one with deep soil for burrowers, cut open at the glass so the tunnel and the bedroom show.
+- **Her own care numbers pick the inside**, by one rule for all kinds: 20 °C or less as her best temperature is frost; otherwise a humidity of 55 % or less is desert, and the rest is jungle. The two limits are `cold_to_c` and `dry_to_pct` in `data/spider_care.json`. A new kind gets its home from its numbers.
+- **Burrowers use the burrow.** By day she sits in the bedroom, and from dusk she is half out of the hole. Climbers sleep in a silk tube high on the bark and come down it at dusk. Ground kinds have half a log of cork.
+- **Every home keeps the rule of 3 leg spans inside**, and every tank stays on its shelf or cart. The tall homes fit where the climbers already were.
+- **The pairing tank** has room for two and no tunnel, so a burrower's pair gets the ground home there.
+- The Cobalt Sentinel's own crib is gone; she has the burrow home.
+- Nothing new is saved or sent. An old save keeps each animal with her silk, her molt and her bed.
+- Decorating choices (slice 1247) and the baby shelf (slice 1248) are not in this slice. Hide, plants and decor are separate parts of each model, so they can be swapped.

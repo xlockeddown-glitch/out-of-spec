@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cbiqsb3k64ad6"
-path="res://.godot/imported/prop_sentinel_crib.glb-ce70c0bcf69a185d34ad8ad9824fd59b.scn"
+uid="uid://ypa44xsx1rri"
+path="res://.godot/imported/home_burrow_desert.glb-7757ebdca4cf67142a23af9c4b8487f2.scn"
 
 [deps]
 
-source_file="res://assets/voxels_cute/prop_sentinel_crib.glb"
-dest_files=["res://.godot/imported/prop_sentinel_crib.glb-ce70c0bcf69a185d34ad8ad9824fd59b.scn"]
+source_file="res://assets/voxels_cute/home_burrow_desert.glb"
+dest_files=["res://.godot/imported/home_burrow_desert.glb-7757ebdca4cf67142a23af9c4b8487f2.scn"]
 
 [params]
 

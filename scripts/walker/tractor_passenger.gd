@@ -6,6 +6,11 @@ const ORANGE := Color("#ff8748")
 const GOLD := Color("#ffc857")
 const TEAL := Color("#408992")
 const STEEL := Color("#4a5068")
+## Where the feet and hands go, in the figure's own units: the tread and the handle of
+## the jump seat, and the steering wheel of the golf cart.
+const TREAD_Y: float = -0.05
+const HANDLE := Vector3(0.25, 0.445, -0.36)
+const WHEEL := Vector3(0.29, 0.36, -0.315)
 
 var seat := Node3D.new()
 var rover: RoverController
@@ -17,23 +22,13 @@ var _lean: float = 0.0
 var _turn: float = 0.0
 var _standing: WalkerModel
 var _boarding_s: float = 0.0
+## What the right hand holds, mirrored for the left. ZERO is the lap.
+var _holds_at := HANDLE
 
 
-func _init() -> void:
-	super()
+func _init(body_id: String = "") -> void:
+	super("", body_id)
 	set_seated(true)
-	# Only jump seats have a tread. Turn the soles flat under the knees.
-	for side: int in 2:
-		var leg: MeshInstance3D = _legs[side]
-		leg.scale = Vector3.ONE
-		leg.position.y = 0.16
-		for boot: Node3D in [leg.get_child(0), leg.get_child(1)]:
-			boot.rotation.x = -PI / 2.0
-			boot.position = Vector3(0, -0.18, 0.09)
-		pose_arm(side, 0.84, 0.0, 1.36, 0.0)
-	_hem.scale = Vector3(1.0, 0.56, 0.73)
-	_hem.position.y = COLLAR_M * (1.0 - _hem.scale.y)
-	_sit()
 	seat.name = &"JumpSeat"
 	_figure.add_child(seat)
 	# The grip and tread fit the rider. The bracket still fits the tractor.
@@ -50,6 +45,19 @@ func _init() -> void:
 	_part(&"Handle", Vector3(0, 0.445, -0.36), Vector3(1.06, 0.08, 0.08), GOLD)
 	_part(&"Grip", Vector3(0, 0.445, -0.36), Vector3(0.84, 0.09, 0.09), STEEL)
 	seat.add_child(_bracket)
+
+
+## The seat is there for whoever sits on it, also when it changes its body.
+func set_seated(on: bool) -> void:
+	if on == is_seated():
+		return
+	super(on)
+	if not on:
+		return
+	_hero.rest_feet(TREAD_Y)
+	_hem.scale = Vector3(1.0, 0.56, 0.73)
+	_hem.position.y = COLLAR_M * (1.0 - _hem.scale.y)
+	_sit()
 
 
 func _part(label: StringName, at: Vector3, size: Vector3, color: Color, parent: Node3D = seat) -> void:
@@ -72,15 +80,12 @@ func follow(tractor: Node3D, slot: int) -> void:
 			hips.x *= -1
 		var under: Transform3D = tractor.global_transform if bike else tractor.body.global_transform
 		global_transform = under.translated_local(hips).scaled_local(Vector3.ONE * size)
-		for side: int in 2:
-			pose_arm(side, 0.84 if slot < 0 else 0.48, 0, 1.36 if slot < 0 else 0.96, 0)
-			var boot := _legs[side].get_child(1) as MeshInstance3D
-			var sole := (_figure.transform * _legs[side].transform * boot.transform * boot.get_aabb()).position.y
-			_legs[side].position.y += (-0.2 / size - sole) / FIGURE_SCALE
+		_settle_in(-0.2 / size / FIGURE_SCALE, WHEEL if slot < 0 else Vector3.ZERO)
 		_turn = 0.0
 		return
 	if not tractor is RoverController:
 		return
+	_settle_in(TREAD_Y, HANDLE)
 	if slot != seat_index:
 		seat_index = slot
 		for old: Node in _bracket.get_children():
@@ -101,14 +106,12 @@ func follow(tractor: Node3D, slot: int) -> void:
 		_name_tag.global_position = global_position + above + Vector3.UP * (0.64 + _name_tag.lift_m)
 
 
-## The waders include their own soles, so they follow the boots.
-func _wear_cute(slot: StringName, part_id: StringName) -> void:
-	super(slot, part_id)
-	if slot == Loadout.LOWER and part_id == &"botanist_waders":
-		for leg: MeshInstance3D in _legs:
-			var shoe: Node3D = leg.get_child(0)
-			var wader: Node3D = leg.get_child(-1)
-			wader.transform = shoe.transform.translated_local(Vector3(0, 0.34, 0.04))
+## Feet on a floor `low` over the seat and hands round `held`.
+func _settle_in(low: float, held: Vector3) -> void:
+	if _hero.floor_y != low or _holds_at != held:
+		_holds_at = held
+		_hero.rest_feet(low)
+		_sit()
 
 
 ## Use the previous walker for one short step beside the tractor. A late
@@ -161,5 +164,28 @@ func _process(delta: float) -> void:
 ## Give at the waist. The hips and boots stay planted.
 func _sit() -> void:
 	var pose := Basis(Vector3.BACK, _lean).scaled_local(Vector3(1, 1.0 + _spring, 1))
-	_upper.transform = Transform3D(pose, pose * Vector3.DOWN * 0.54)
+	_bend_over(pose)
+	_lay_hands()
+
+
+## Other clothes don't make a rider let go.
+func _lay_hands() -> void:
+	if is_seated():
+		for side: int in 2:
+			_hold(side, _holds_at * Vector3(1.0 if side == 1 else -1.0, 1, 1))
+
+
+## Turns everything above the hips to `pose` about the hips.
+func _bend_over(pose: Basis) -> void:
+	var hips := Vector3.UP * (HIP_VOXELS * VOXEL_M)
+	var up := Vector3.UP * _hero.number("sit_up")
+	_upper.transform = Transform3D(pose, up - pose * hips)
 	_place_coat()
+
+
+## Puts a hand round `point` in the figure, or in its lap for ZERO.
+func _hold(side: int, point: Vector3) -> void:
+	if point == Vector3.ZERO:
+		_motion.lay_hand(self, side, _hero.lap(side))
+	else:
+		_motion.grip(self, side, point)

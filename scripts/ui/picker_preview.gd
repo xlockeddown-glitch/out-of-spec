@@ -27,7 +27,7 @@ const VIEWPORT_SIZE := Vector2i(328, 280)
 ## Turntable rotation speed, in radians per second [PLACEHOLDER].
 const SPIN_RAD_S: float = 0.55
 ## Initial turntable yaw so both character and tractor face 3/4 toward the camera [PLACEHOLDER].
-const START_YAW_RAD: float = 0.55
+const START_YAW_RAD: float = PI - 0.45
 ## Camera position in studio space, in metres [PLACEHOLDER].
 const CAMERA_POSITION := Vector3(0.0, 2.6, 5.4)
 ## Camera look-at target in studio space, in metres [PLACEHOLDER].
@@ -97,6 +97,7 @@ func show_loadout(parts: Dictionary) -> void:
 	var cleaned: Dictionary = Loadout.clean(parts)
 	_parts = cleaned
 	if _walker != null:
+		_walker.show_hero_of(GameState.local_player_id)
 		_walker.set_suit(WalkerModel.suit_for(GameState.local_player_id, CoopSession.players))
 		_walker.wear_pins_of(GameState.local_player_id)
 		_walker.set_loadout(cleaned)
@@ -111,6 +112,11 @@ func show_finishes(suit_id: String, tractor_id: String) -> void:
 	if _walker != null:
 		_walker.set_suit_finish(suit_id)
 	FinishLook.paint_tractor(_tractor_slot, tractor_id)
+
+
+## Turns the figure to the front again, to see what changed.
+func face_front() -> void:
+	_turntable.rotation.y = START_YAW_RAD
 
 
 ## The live WalkerModel inside the preview turntable.

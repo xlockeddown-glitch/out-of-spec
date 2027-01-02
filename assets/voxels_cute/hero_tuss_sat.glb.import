@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://1sgk0vupsvpb"
-path="res://.godot/imported/substrate_rust_sand_crib.glb-a4cb3bba9bab25ecbce9e7c5915c7ca7.scn"
+uid="uid://2g0pbif8a0on"
+path="res://.godot/imported/hero_tuss_sat.glb-b6fc21bf0abcbc09a971c4a72003d3dc.scn"
 
 [deps]
 
-source_file="res://assets/voxels_cute/substrate_rust_sand_crib.glb"
-dest_files=["res://.godot/imported/substrate_rust_sand_crib.glb-a4cb3bba9bab25ecbce9e7c5915c7ca7.scn"]
+source_file="res://assets/voxels_cute/hero_tuss_sat.glb"
+dest_files=["res://.godot/imported/hero_tuss_sat.glb-b6fc21bf0abcbc09a971c4a72003d3dc.scn"]
 
 [params]
 

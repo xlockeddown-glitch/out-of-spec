@@ -179,7 +179,7 @@ func _outfits(model: WalkerModel) -> String:
 		if not wool:
 			return "No dyed wool on " + part.name
 	for side: int in 2:
-		if model._poncho_parts[side + 3].get_parent() != model._arms[side]:
+		if not model._arms[side].is_ancestor_of(model._poncho_parts[side + 3]):
 			return "A shoulder did not lift with the arm."
 		model.pose_leg(side, 0.5, 0.0)
 		if model._poncho_parts[0].get_blend_shape_value(side) <= 0.0:
@@ -193,7 +193,6 @@ func _outfits(model: WalkerModel) -> String:
 		if model._poncho_parts[0].visible == seated or model._poncho_parts[1].visible != seated:
 			return "Wrong front over the lap."
 	var hidden: Array[Node3D] = [model._coat_root]
-	hidden.append_array(model._under_poncho)
 	hidden.append_array(model._coat_sleeves)
 	hidden.append_array(model._dressing)
 	for piece: Node3D in hidden:
@@ -243,7 +242,7 @@ func _worn(model: WalkerModel, driving: bool) -> bool:
 		# A full fold in the mine cart buries the badge.
 		if driving and (fold < 0.2 or fold > WalkerModel.CART_FOLD + 0.01 if model._in_cart() else fold < 0.5):
 			return false
-	var at: Vector3 = OperatorArt.at("poncho_front")
+	var at: Vector3 = model._hero.at("poncho_front")
 	var collar: Vector3 = Vector3(0.0, WalkerModel.COLLAR_M - at.y, 0.0)
 	var hung: Transform3D = Transform3D(Basis.IDENTITY, at + model._upper_from_ground())
 	# The collar stays where it hangs. Only the hem below it draws up.
