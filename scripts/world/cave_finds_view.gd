@@ -171,6 +171,9 @@ func refresh(seen: bool = true) -> void:
 		if find.mine:
 			continue
 		var gone: bool = find.id in taken
+		if gone and _rubbing == find:
+			_rubbing = null
+			_turn = 0.0
 		if gone and not find.gone and seen and is_inside_tree():
 			Models.puff(self, find.at + Vector3.UP * 0.3, TINTS[_own.cover])
 		find.gone = gone

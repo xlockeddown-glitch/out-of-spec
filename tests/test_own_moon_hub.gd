@@ -457,6 +457,8 @@ func test_dents_stay_clear_on_all_three_rocks() -> String:
 	for rock: String in OwnMoon.rocks():
 		var problem := await _on(SIGNED.merged({"rock": rock}, true), func(hub: OwnMoonHub) -> String:
 			var field := hub.finds
+			GameState.belt_finds_taken = {}
+			field.lay_out()
 			var free := field.free_ground()
 			for day: int in range(1, 61):
 				var spots := field.spots_on(day, free)

@@ -217,10 +217,19 @@ class DustDents extends MoonFindField:
 
 	func free_ground() -> Callable:
 		var visitors := FarTalks.cells(place)
+		var ship: Vector2 = OwnMoonGround.LEVELS["Ship"][0]
 		return func(at: Vector2) -> bool:
 			if at.length() > _field_m() or not OwnMoonHub._is_free(at) or at.distance_to(SHELF_AT) < RACK_REACH_M + 0.6:
 				return false
 			if at.distance_to(MOUSE_AT) < ANIMAL_M or at.distance_to(PEBBLE_AT) < NEAR_M + 0.5:
+				return false
+			# Leave the cockpit clear and keep out of sight lines through the shuttle and flag.
+			var off := at - ship
+			if off.length() < 7.0 or (off.dot(OwnMoonGround.AWAY) > 0.0 and absf(off.dot(OwnMoonGround.RIGHT)) < 6.4):
+				return false
+			var behind := (at - FLAG_AT).dot(OwnMoonGround.AWAY)
+			var across := (at - FLAG_AT).dot(OwnMoonGround.RIGHT)
+			if behind > 0.0 and behind < 7.0 and across > -0.7 and across < OwnMoonFlag.cloth_size().x + 0.7:
 				return false
 			return not visitors.any(func(p: Vector2) -> bool: return at.distance_to(p) < VISITOR_M) \
 					and not moon._stone_spots.any(func(p: Vector2) -> bool: return at.distance_to(p) < 1.1)
@@ -249,6 +258,7 @@ class DustDents extends MoonFindField:
 			var dx := moon.ground_y(p + Vector3.RIGHT * 0.5) - moon.ground_y(p - Vector3.RIGHT * 0.5)
 			var dz := moon.ground_y(p + Vector3.BACK * 0.5) - moon.ground_y(p - Vector3.BACK * 0.5)
 			lump.dust.quaternion = Quaternion(Vector3.UP, Vector3(-dx, 1, -dz).normalized())
+			lump.shadow.quaternion = lump.dust.quaternion
 			lump.dust.scale = Vector3.ONE
 			lump.find.position = Vector3.UP * _height()
 			lump.find.rotation.y = Art.FRONT_TURN

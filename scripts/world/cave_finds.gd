@@ -99,10 +99,6 @@ static func cells(place: String, deep: bool = false) -> Array[Vector2i]:
 	if place == "lava_crawl":
 		taken.append(Vector2(EchoHoles.CELL))
 	var open := Meetings.bare_cells(area, all) if deep else Meetings._open_cells(area, all)
-	# The bowls of the drip marbles stand by the wall: one may lie beside them, but not on the same floor.
-	if place in DripMarbles.AREAS:
-		for cell: Vector2i in DripMarbles.SITES[DripMarbles.AREAS.find(place)]:
-			open.erase(cell)
 	# These jobs get the key before a find. Leave their sites and the adjoining floor free,
 	# including the ones that only appear when a door opens.
 	var aside := ASIDE
@@ -118,6 +114,10 @@ static func cells(place: String, deep: bool = false) -> Array[Vector2i]:
 		_leave_room(open, CaveFrost.FIRST + CaveFrost.SECOND + CaveFrost.DEEP)
 		# The turn by the heater is diagonal to Noor, past a wall and outside her reach.
 		aside = WalkArea.REACH_M / WalkArea.CELL_M
+	elif place in DripMarbles.AREAS:
+		# Keep the older caves' deals. A find can lie beside a bowl, but never on it.
+		for cell: Vector2i in DripMarbles.SITES[DripMarbles.AREAS.find(place)]:
+			open.erase(cell)
 	return open.filter(func(cell: Vector2i) -> bool:
 		return not taken.any(func(other: Vector2) -> bool: return other.distance_to(cell) < aside))
 

@@ -1,6 +1,6 @@
 class_name MoonFindField
 extends DriftField
-## The day's small finds outside the two stations on the moons (slice 1215): the belt's daily finds in two more coats.
+## The day's small finds on the moons. OwnMoonHub.DustDents fits them to the farm's own rock and puts a shelf by the flag.
 ## On Phobos they are parcels in shiny foil, each on a ribbon that keeps it from floating away. On Deimos they are dust
 ## bunnies, balls of fluff that bounce off when one looks under them. A trip here is short, so all of them are close to
 ## the trail that one walks anyway. Everything else is DriftField's.

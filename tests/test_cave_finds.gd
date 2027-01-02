@@ -319,6 +319,23 @@ func test_they_open_with_the_key_the_pad_and_a_click() -> String:
 	return ""
 
 
+func test_the_key_reaches_each_bucket_and_window() -> String:
+	for place: String in [AquiferCrawl.ID, IceCrawl.ID]:
+		var why: String = await _in_cave(place, func(scene: WalkAreaScene, view: CaveFindsView) -> String:
+			var sites := view.finds.duplicate()
+			if view._empty != null:
+				sites.append(view._empty)
+			for find: CaveFindsView.Find in sites:
+				_walk_to(scene, find.at)
+				var target := scene.nearest_target()
+				if target.get("at") != find.at or target.get("hint") != "[%s] %s" % [Controls.prompt(&"interact"), CaveFinds.of(place).verb]:
+					return "At %s in %s the key gives %s." % [scene.area.world_to_cell(find.at), place, target]
+			return "")
+		if why != "":
+			return why
+	return ""
+
+
 func test_hear_the_bucket_before_lifting_it() -> String:
 	return await _in_cave(AquiferCrawl.ID, func(scene: WalkAreaScene, view: CaveFindsView) -> String:
 		var sounds := scene.get_node("PlaceSounds") as PlaceSounds
@@ -326,7 +343,7 @@ func test_hear_the_bucket_before_lifting_it() -> String:
 		var find := view.finds[0]
 		_walk_to(scene, find.at)
 		view.press(find)
-		if not sounds._wanted.has(&"thump") or find.click.verb != "Lift the bucket" or not GameState.belt_finds_taken.is_empty():
+		if not sounds._wanted.has(&"thump") or not sounds._table.has(&"chip") or find.click.verb != "Lift the bucket" or not GameState.belt_finds_taken.is_empty():
 			return "A tap should sound but give nothing yet."
 		view._process(0.31)
 		view.press(find)
@@ -370,7 +387,7 @@ func test_a_circle_clears_more_frost_and_a_friend_can_finish_first() -> String:
 		GameState.belt_finds_changed.emit()
 		view._process(0.31)
 		view.press(find)
-		if find.root.visible or find.click.enabled or find.done != 2:
+		if find.root.visible or find.click.enabled or find.done != 2 or view._rubbing != null:
 			return "A friend opened it but it stayed."
 		# A guest sees the new day through the host clock, without day_started.
 		var previous := [GameClock._host_days, GameClock._host_limit]

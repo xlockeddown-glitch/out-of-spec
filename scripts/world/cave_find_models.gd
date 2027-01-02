@@ -163,7 +163,7 @@ static func tub_stopper(kit: RoundKit) -> void:
 	kit.ring(0.1, 0.038, GLOW, Vector3(-0.17, 0.04, 0), Vector3(90, 0, 0))
 	for i: int in 6:
 		kit.ring(0.057, 0.022, GLOW, Vector3(-0.17 + 0.095 * i, 0.18 + 0.15 * sin(i * PI / 5.0), 0), Vector3(90 - 60 * (i % 2), 0, 0), 10)
-	kit.ball(Vector3(0.4, 0.44, 0.42), Color("#82869d"), Vector3(0.29, -0.07, 0))
+	kit.ball(Vector3(0.4, 0.44, 0.42), Color("#82869e"), Vector3(0.29, -0.07, 0))
 
 
 static func pump_frog(kit: RoundKit) -> void:

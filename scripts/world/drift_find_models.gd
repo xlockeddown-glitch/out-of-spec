@@ -281,7 +281,7 @@ static func eclipse_cookie(kit: RoundKit) -> void:
 
 static func royal_pea(kit: RoundKit) -> void:
 	var gold := Color("#f8c452")
-	kit.ball(Vector3.ONE * 0.48, Color("#8fc84d"), Vector3(0, -0.22, 0), Vector3.ZERO, 18)
+	kit.ball(Vector3.ONE * 0.48, Color("#8fc84e"), Vector3(0, -0.22, 0), Vector3.ZERO, 18)
 	kit.can(0.27, 0.34, 0.18, gold, Vector3(0, -0.06, 0))
 	for i: int in 6:
 		var a := i * TAU / 6.0
