@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Clock := preload("res://scripts/quest/frostline_clock_quest.gd")
 const ID := Clock.ID
 const HOST := GameState.HOST_PLAYER_ID
@@ -318,7 +319,12 @@ func _page(parent: Node) -> SideCardUI:
 
 ## Everything can be reached whole, and is at least 48 window pixels each way.
 func _fits(page: SideCardUI) -> String:
-	await _frames()
+	if PhoneZoom.is_small():
+		var late: String = await PhonePages._until_the_phone_looks([page])
+		if late != "":
+			return late
+	else:
+		await _frames()
 	var root: Window = page.get_tree().root
 	var units: Vector2 = root.get_visible_rect().size
 	var scale: float = minf(root.size.x / units.x, root.size.y / units.y)

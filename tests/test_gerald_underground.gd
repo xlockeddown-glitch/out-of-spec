@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Q := preload("res://scripts/quest/gerald_quest.gd")
 const Peas := preload("res://tests/test_geralds_thirty.gd")
 const Pim := preload("res://tests/test_pims_big_tunnel.gd")
@@ -387,12 +388,12 @@ func _pages(scene: Node, wide: bool) -> String:
 	for row: Array in rows:
 		GameState.side_state[ID].merge({"stage": row[0], "found": row[1], "pick": row[2], "value": row[3]}, true)
 		SideCardUI.open_for(scene, ID, Q.card.bind(row[4]))
-		for i: int in 6:
-			await tree.process_frame
 		var page := scene.get_child(-1) as SideCardUI
 		if page == null:
 			return "No page at " + row[0]
-		var why: String = await Which.new()._fits(page, false)
+		var why: String = await PhonePages._until_the_phone_looks([page])
+		if why == "":
+			why = await Which.new()._fits(page, false)
 		for stop: Control in page._stops:
 			if page._scroll.is_ancestor_of(stop):
 				page._scroll.ensure_control_visible(stop)

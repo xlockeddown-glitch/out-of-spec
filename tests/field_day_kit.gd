@@ -1,6 +1,7 @@
 extends RefCounted
 ## What the tests of the four Field Day quests share (slice 1264).
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Solo := preload("res://tests/test_loud_case.gd")
 const Offers := Solo.Offers
 const Ground := preload("res://tests/test_groundfall_ui.gd")
@@ -266,6 +267,9 @@ func all_fit(world: RefCounted, farm: Node, Q: GDScript, script: GDScript, sampl
 		await open(world, farm, Q, size)
 		for sample: Array in samples:
 			await show_row(id, sample)
+			var late: String = await PhonePages._until_the_phone_looks([page])
+			if late != "":
+				return "%s %s: %s" % [size, sample, late]
 			if section() == null or section().get_script() != script or page._scroll.get_v_scroll_bar().visible:
 				return "The drawing and the words need to fit together at %s, %s (%d px too tall)." % [size, sample,
 						roundi(page._scroll.get_v_scroll_bar().max_value - page._scroll.size.y)]

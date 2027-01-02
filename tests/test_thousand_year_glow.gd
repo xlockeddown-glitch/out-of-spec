@@ -166,8 +166,9 @@ func test_bars_only_on_the_last_sum_and_pages_fit() -> String:
 			root.add_child(yard)
 			G.open(yard, true)
 			var page := yard.get_child(-1) as SideCardUI
-			var late: String = await Phone._until_the_phone_looks([page] if page != null else [])
-			why = "No page." if page == null else (late if late != "" else _page_problem(page, stage[0] == "halved"))
+			why = "No page." if page == null else await Phone._until_the_phone_looks([page])
+			if why == "":
+				why = _page_problem(page, stage[0] == "halved")
 			yard.free()
 			if why != "":
 				why = "%s at %s: %s" % [stage[0], dim, why]
