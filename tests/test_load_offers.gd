@@ -274,13 +274,13 @@ static func _before_blanket(farm: Node) -> void:
 	_done(farm, CloudQuest.ID)
 
 
-static func _before_rope(farm: Node) -> void:
+static func _before_tug(farm: Node) -> void:
 	_before_blanket(farm)
 	_done(farm, BlanketQuest.ID)
 
 
 static func _before_slide(farm: Node) -> void:
-	_before_rope(farm)
+	_before_tug(farm)
 	_done(farm, RopeScaleQuest.ID)
 
 
@@ -720,7 +720,7 @@ func _cases() -> Array:
 		["nearest_the_peg", _before_peg, "groundfall_stage", "landed"],
 		["posy_waved_at_a_cloud", _before_posy_wave, "groundfall_stage", "landed"],
 		["room_for_everyone", _before_blanket, "groundfall_stage", "landed"],
-		["who_pulls_harder", _before_rope, "groundfall_stage", "landed"],
+		["who_pulls_harder", _before_tug, "groundfall_stage", "landed"],
 		["nobody_slides", _before_slide, "groundfall_stage", "landed"],
 		["how_far_the_snail_went", _before_snail, "groundfall_stage", "landed"],
 		["catch_the_stick", _before_stick, "groundfall_stage", "landed"],
