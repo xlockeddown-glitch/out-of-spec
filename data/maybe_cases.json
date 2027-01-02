@@ -102,7 +102,7 @@
       "look": "There are two wet noses, one just beside the other. The robot's arm paints one going right, and the other coming back. A gear goes tick when it turns around.",
       "witnesses": [
         { "id": "vance", "name": "Inspector Vance", "line": "\"I have a form for an unauthorized nose. I have never had to use it. For the record, the left one is more accurate.\"" },
-        { "id": "bram", "name": "Bram", "line": "\"Gears are a bit loose, aye. Turn that arm about and there's a tick before it bites. Goes grand so long as it keeps going one way.\"" }
+        { "id": "bram", "name": "Bram", "line": "\"The gears are a little loose, Doc. When the arm changes direction, there's a click before it starts moving again.\"" }
       ],
       "kinds": { "unit": "mm", "decimals": 1, "resolution": 0.1, "machine_label": "Paint mark", "bench_label": "Should be at" },
       "tests": [
@@ -136,21 +136,21 @@
       "title": "The Hiccuping Heater",
       "number": 3,
       "after": "second_nose",
-      "phone": "Dr. Overton: \"Lin's lettuce is being roasted, then frozen, by a heater with opinions. Come when you can. Bring a coat and a salad.\"",
+      "phone": "Dr. Overton: \"Lin's greenhouse keeps getting too hot, then too cold. Could you check the heater? I'd bring a coat.\"",
       "changed": "The heater sees tenths of a degree now, so it eases up before the room overshoots.",
       "machine": "heater",
       "machine_name": "Greenhouse heater",
       "opening": [
         "The greenhouse heater roars, then clicks off, and the lettuce wilts. Ten minutes later the lettuce is frosted, and the heater roars again.",
-        "Tibby: \"Good news! It's doing something. It's doing ALL the somethings.\"",
-        "Tibby: \"The thermometer says the room is a lovely 21. Then, without any warning, 20. The heater panics every time. I've changed the fuse, the fan and my coat.\""
+        "Tibby: \"Good news! I got the heater to start. Now I can't keep the room warm.\"",
+        "Tibby: \"The dial stays at 21 °C, then drops straight to 20 °C. The heater comes on full blast every time. I've already tried a new fan.\""
       ],
       "look": "The heater's thermometer is a round dial with whole numbers on it. Its needle jumps from one number to the next and never rests in between. The lettuce looks like it has been through a lot.",
       "witnesses": [
         {
           "id": "lin",
           "name": "Dr. Lin",
-          "line": "\"The lettuce goes crisp, then limp, then crisp. The dial says 21, 21, 21, and then it says 20 and the heater loses its mind. Where did the half a degree go?\""
+          "line": "\"The lettuce wilts every time the heater comes on. I watched the dial drop from 21 °C to 20 °C. I never saw it read 20.5 °C.\""
         },
         {
           "id": "vance",
@@ -262,8 +262,8 @@
         "label": "Read the cup with the finer sensor"
       },
       "closing": [
-        "The heater hums. The dial reads 21.4. A moment later, 21.5. It hasn't panicked once.",
-        "Lin, over the tube: \"The lettuce just sighed. I didn't know it could.\"",
+        "The heater hums steadily as the reading rises from 21.4 °C to 21.5 °C.",
+        "Lin, over the tube: \"The leaves are standing up again. I am relieved.\"",
         "Tibby flips the sign to YES. She makes tea at exactly 21.4 degrees. It's lukewarm. \"It's the right temperature for lettuce,\" she says. \"Not for tea.\""
       ],
       "kit": {
@@ -288,14 +288,14 @@
       "opening": [
         "Thwup. A bean lands in the lettuce. Thwup. Another lands in Inspector Vance's hat.",
         "Tibby: \"Nobody move! I need to measure the hat.\"",
-        "Tibby: \"Same setting. Same beans. Same me. Ten shots, ten places. I've changed the beans, the aim and my mind. One of those made it worse.\""
+        "Tibby: \"I fired ten beans without changing the setting, and they landed in ten different places! I tried different beans, too.\""
       ],
       "look": "The cannon sits on a stand, with a brass clamp holding the barrel. A red aim light shines on the target. There are beans in the rafters, on the rug and in the teapot.",
       "witnesses": [
         {
           "id": "bram",
           "name": "Bram",
-          "line": "\"I clamped the barrel on myself. Tight enough, I'd say. Mostly. It shifts a bit when she fires. A tiny bit. You'd hardly notice.\""
+          "line": "\"I tightened that clamp myself, Doc. I thought it was tight enough, but the barrel moves a little each time she fires.\""
         },
         {
           "id": "lin",
@@ -433,7 +433,7 @@
         {
           "id": "lin",
           "name": "Dr. Lin",
-          "line": "\"The door was fine when I came in. It was loose, even. I had my coat on then. I've taken it off since. It's a bit warm, with the sun on the door.\""
+          "line": "\"The door slid easily this morning. I was wearing my coat then. The sun has been on the door all morning, and I have taken my coat off.\""
         }
       ],
       "kinds": {
@@ -589,12 +589,12 @@
         "Tibby: \"Round one, Lin wins. Round two, Bram wins. Round three, Lin wins, and Bram has asked for it in writing.\"",
         "Tibby: \"Nobody touched the turnips. Nobody touched the scale. Every weighing gives someone a different prize.\""
       ],
-      "look": "A big dial scale with two pans on a stand, a ribbon on each flagpole, and a rosette on a cushion. A beam balance sits on the shelf next to it, looking smug.",
+      "look": "The dial scale has two pans, each with a little flag. Beside it are a prize ribbon and a beam balance you can use to check the result.",
       "witnesses": [
         {
           "id": "bram",
           "name": "Bram",
-          "line": "\"Mine's the heavier one. I grew it myself. The scale agreed with me three times, and then it started disagreeing. I think it got jealous.\""
+          "line": "\"Mine's heavier, Doc. At least it was the first three times we weighed them. Then Lin's came out heavier, and nobody had touched either one.\""
         },
         {
           "id": "vance",
@@ -756,7 +756,7 @@
         {
           "id": "lin",
           "name": "Dr. Lin",
-          "line": "\"My thermometer has a certificate. I asked Tibby what hers has, and she said a cushion. You may borrow mine. I'd like it back dry.\""
+          "line": "\"My thermometer has a certificate. Tibby tells me hers has a cushion. You may borrow mine, provided you return it dry.\""
         }
       ],
       "kinds": {
@@ -867,7 +867,7 @@
         "label": "Check the choir in the tea again"
       },
       "closing": [
-        "\"48.0,\" says the certified thermometer. \"48.0,\" say all eight, one after another, a little shyly.",
+        "The certified thermometer reads 48.0 °C. One by one, all eight of Tibby's thermometers reach the same reading.",
         "Bram phones. His bread is brown. He would like everyone to know.",
         "Tibby flips the sign to YES. Then she picks up the old brass thermometer. \"There's one more thing,\" she says. \"At the case board. Will you come with me?\""
       ],

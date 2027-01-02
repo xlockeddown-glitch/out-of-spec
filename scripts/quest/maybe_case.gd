@@ -54,17 +54,35 @@ static func invite(farm: Node) -> void:
 		farm.post_phone(ring)
 
 
+## Older invitation lines kept so saves made before wording updates still recognize delivered calls.
+const OLD_PHONES: Dictionary[String, Array] = {
+	"hiccuping_heater": ["Dr. Overton: \"Lin's lettuce is being roasted, then frozen, by a heater with opinions. Come when you can. Bring a coat and a salad.\""],
+}
+
+
+static func _called_for(farm: Node, id: String) -> bool:
+	if episode(id).phone in farm.phone_log:
+		return true
+	for old: String in OLD_PHONES.get(id, []):
+		if old in farm.phone_log:
+			return true
+	return false
+
+
 ## Farms saved before slice 402 count as invited even when their next case shipped after they had solved
 ## the rest. A solved case's own call is always older than the next one's, and the log drops its oldest
 ## lines first, so the older call without the newer one proves the newer never came.
 static func _call_missed(farm: Node, next: String) -> bool:
 	var solved: Array = farm.maybe_state.solved
-	return not solved.is_empty() and episode(solved.back()).phone in farm.phone_log and episode(next).phone not in farm.phone_log
+	return not solved.is_empty() and _called_for(farm, solved.back()) and not _called_for(farm, next)
 
 
 static func is_invitation(text: String) -> bool:
 	for story: Dictionary in episodes():
 		if text == story.phone:
+			return true
+	for list: Array in OLD_PHONES.values():
+		if text in list:
 			return true
 	return text != "" and text == ending().get("phone", "")
 

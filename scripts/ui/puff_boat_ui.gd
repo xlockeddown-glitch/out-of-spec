@@ -284,7 +284,7 @@ func _tick() -> void:
 	if _boat.docked:
 		_request()
 	elif _boat.tick >= PuffRun.LIMIT:
-		close("The little boat is tired. Try again.")
+		close("You ran out of moves. Try again.")
 	elif _boat.tick % 4 == 0:
 		FarmCommands.request(&"puff_sail", [_ticket, PuffRun.chunks(_path)])
 
