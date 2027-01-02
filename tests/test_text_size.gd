@@ -33,6 +33,16 @@ func _frames(count: int = 4) -> void:
 		await _tree().process_frame
 
 
+## Containers sort deferred. A hidden phone can have a minimum size and no laid-out rectangle.
+func _wait_for_layout(control: Control) -> bool:
+	var deadline: SceneTreeTimer = _tree().create_timer(1.0)
+	while deadline.time_left > 0.0:
+		await _tree().process_frame
+		if control.is_visible_in_tree() and control.size.y > 1.0 and control.size.y + 1.0 >= control.get_combined_minimum_size().y:
+			return true
+	return false
+
+
 ## Runs `body` with a settings file of its own and the window at `size`.
 func _at(size: float, body: Callable) -> String:
 	var root: Window = _tree().root
@@ -368,28 +378,45 @@ func test_the_handbook_and_the_key_list_fit() -> String:
 ## The phone in Bram's bay. At this size it used to lay itself out again and again within one
 ## frame until the game ran out of memory.
 func test_brams_shop_has_room_on_the_phone() -> String:
-	for size: float in GameSettings.TEXT_SIZES:
-		var problem: String = await _on_a_farm(size, func(holder: Node) -> String:
-			GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 9.0)  # after the first days the steering card shows
-			var hud: FieldPhoneHUD = HudScene.instantiate()
-			holder.add_child(hud)
-			await _frames()
-			hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your tractor. Carrying 2.", 6, 2, false)
-			hud.show_fuel_can()
-			hud.show_wheel_service("WHEEL NUTS OK: 0 m OF 1500 m", false)
-			await _frames(6)
-			if hud._fits_this_frame >= FieldPhoneHUD.MAX_FITS_A_FRAME:
-				return "The phone never settles."
-			if hud._bram_scroll.size.y < 120.0:
-				return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_panel.size.y]
-			if hud._drift_card.is_visible_in_tree() or not hud._bay_page.visible:
-				return "Bram's bay must open its own page area without squeezing the steering drift."
-			hud.hide_bram()
-			await _frames(6)
-			return "" if hud._drift_card.is_visible_in_tree() and _outside(hud) == "" else "Out of his bay the drift is back and the phone fits: %s" % _outside(hud))
+	var root: Window = _tree().root
+	var old_size: Vector2i = root.size
+	var old_units: Vector2i = root.content_scale_size
+	var problem: String = ""
+	for window_size: Vector2i in [Vector2i(844, 390), GameSettings.drawn_size()]:
+		root.size = window_size
+		root.content_scale_size = GameSettings.units_for(window_size)
+		for text_size: float in GameSettings.TEXT_SIZES:
+			problem = await _on_a_farm(text_size, _check_brams_shop)
+			if problem != "":
+				problem = "At %s and text size %s: %s" % [window_size, text_size, problem]
+				break
 		if problem != "":
-			return "At %s: %s" % [size, problem]
-	return ""
+			break
+	root.size = old_size
+	root.content_scale_size = old_units
+	return problem
+
+
+func _check_brams_shop(holder: Node) -> String:
+	# The pocket choice is separate on a small window, where the phone starts put away.
+	GameSettings._config().set_value("phone", "put_away_small", false)
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 9.0)  # after the first days the steering card shows
+	var hud: FieldPhoneHUD = HudScene.instantiate()
+	holder.add_child(hud)
+	hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your tractor. Carrying 2.", 6, 2, false)
+	hud.show_fuel_can()
+	hud.show_wheel_service("WHEEL NUTS OK: 0 m OF 1500 m", false)
+	if not hud._bram_scroll.is_visible_in_tree() or hud._drift_card.is_visible_in_tree():
+		return "Opening Bram's bay must show the shop and hide the steering drift."
+	if not await _wait_for_layout(hud._bram_scroll) or hud._bram_scroll.size.y < 120.0:
+		return "His shop has %d px of its %d." % [hud._bram_scroll.size.y, hud._bram_panel.get_combined_minimum_size().y]
+	if hud._fits_this_frame >= FieldPhoneHUD.MAX_FITS_A_FRAME:
+		return "The phone never settles."
+	hud.hide_bram()
+	if not await _wait_for_layout(hud._drift_card):
+		return "Out of his bay the steering drift did not lay out."
+	var outside: String = _outside(hud) if not PhoneZoom.is_small() else ""
+	return "" if outside == "" else "Out of his bay the phone does not fit: %s" % outside
 
 
 ## On the real farm, where the log ran out of the phone's foot in Bram's bay at normal size too.
