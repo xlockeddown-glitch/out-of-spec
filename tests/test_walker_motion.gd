@@ -1,6 +1,8 @@
 extends RefCounted
 ## The player's figure in motion: it walks, idles and holds things without moving itself.
 
+const Passenger: GDScript = preload("res://scripts/walker/tractor_passenger.gd")
+
 
 func _walk(model: WalkerModel, speed: float, seconds: float) -> void:
 	model.speed_mps = speed
@@ -10,67 +12,91 @@ func _walk(model: WalkerModel, speed: float, seconds: float) -> void:
 
 func test_walking_swings_and_standing_settles() -> String:
 	var model := WalkerModel.new()
-	var front: float = 0.0
-	var back: float = 0.0
+	var feet: Array[Node3D] = model._hero.feet
+	model._hero.settle()
+	var rest: Array[Vector3] = [feet[0].position, feet[1].position]
+	var strides: Array[PackedFloat32Array] = [[], [], []]
 	var lifted: float = 0.0
-	var rest_y: float = model._legs[0].position.y
 	var problem: String = ""
 	model.speed_mps = Walker.SPEED_MPS
-	for i: int in 120:
+	for i: int in 240:
 		model._process(1.0 / 60.0)
-		front = minf(front, model._legs[0].position.z)
-		back = maxf(back, model._legs[0].position.z)
-		lifted = maxf(lifted, model._legs[0].position.y - rest_y)
-		var together: float = model._legs[0].position.z * model._legs[1].position.z
-		var arm: float = model._arms[0].rotation.x * model._legs[0].rotation.x
-		if together > 0.00001 or arm > 0.00001:
-			problem = "Legs must alternate, and each arm must swing against its leg."
-	if front > -0.03 or back < 0.03 or lifted < 0.03:
-		problem = "A walking leg must reach both ways and leave the ground: %.3f, %.3f, %.3f" % [front, back, lifted]
+		model._hero.settle()
+		if i >= 60:
+			strides[0].append(feet[0].position.z - rest[0].z)
+			strides[1].append(feet[1].position.z - rest[1].z)
+			# An arm that swings forward has a positive angle, and a foot in front a negative z.
+			strides[2].append(-model._arms[0].rotation.x)
+			lifted = maxf(lifted, feet[0].position.y - rest[0].y)
+	if _together(strides[0], strides[1]) > -0.7 or _together(strides[0], strides[2]) > -0.7:
+		problem = "Legs must alternate, and each arm must swing against its leg: %.2f, %.2f" % [_together(strides[0], strides[1]), _together(strides[0], strides[2])]
+	var order: PackedFloat32Array = strides[0].duplicate()
+	order.sort()
+	if order[0] > -0.03 or order[-1] < 0.03 or lifted < 0.03:
+		problem = "A walking leg must reach both ways and leave the ground: %.3f, %.3f, %.3f" % [order[0], order[-1], lifted]
 	_walk(model, 0.0, 2.0)
-	for leg: MeshInstance3D in model._legs:
-		if absf(leg.position.z) > 0.001 or absf(leg.position.y - rest_y) > 0.001:
-			problem = "The feet must settle when it stops."
+	model._hero.settle()
+	for side: int in 2:
+		if feet[side].position.distance_to(rest[side]) > 0.001:
+			problem = "The feet must settle when it stops: %s, not %s." % [feet[side].position, rest[side]]
 	if not model.transform.is_equal_approx(Transform3D.IDENTITY):
 		problem = "Moving its joints must not move the model itself."
 	model.free()
 	return problem
 
 
+## How alike two movements are: 1 is the same, -1 is opposite.
+func _together(one: PackedFloat32Array, two: PackedFloat32Array) -> float:
+	var middle := Vector2.ZERO
+	for i: int in one.size():
+		middle += Vector2(one[i], two[i]) / one.size()
+	var sums := Vector3.ZERO
+	for i: int in one.size():
+		var off := Vector2(one[i], two[i]) - middle
+		sums += Vector3(off.x * off.y, off.x * off.x, off.y * off.y)
+	return sums.x / maxf(sqrt(sums.y * sums.z), 0.000001)
+
+
 func test_feet_stay_above_the_ground() -> String:
 	var model := WalkerModel.new()
-	var problem: String = ""
+	var lowest: float = INF
 	model.speed_mps = Walker.SPEED_MPS * Walker.RUN_MULTIPLIER
 	for i: int in 120:
 		model._process(1.0 / 60.0)
-		for leg: MeshInstance3D in model._legs:
-			for part: MeshInstance3D in leg.find_children("*", "MeshInstance3D", true, false):
-				var low: float = (leg.transform * (part.transform * part.get_aabb())).position.y
-				if low < -0.09:
-					problem = "A boot is %.3f m under the ground." % -low
+		for foot: Node3D in model._hero.feet:
+			var boot := foot.get_child(0) as MeshInstance3D
+			var pose: Transform3D = boot.transform
+			var above: Node3D = boot.get_parent_node_3d()
+			while above != model:
+				pose = above.transform * pose
+				above = above.get_parent_node_3d()
+			var low: float = (pose * boot.get_aabb()).position.y
+			lowest = minf(lowest, low)
 	model.free()
-	return problem
+	if lowest < -0.09 or lowest > 0.05:
+		return "The boots of a runner come down to %.3f m." % lowest
+	return ""
 
 
-func test_idle_breathes_then_taps_and_walking_stops_it() -> String:
+func test_idle_breathes_then_shows_its_habit_and_walking_stops_it() -> String:
 	var model := WalkerModel.new()
 	var low: float = INF
 	var high: float = -INF
 	for i: int in 240:
 		model._process(1.0 / 60.0)
-		low = minf(low, model._upper.position.y)
-		high = maxf(high, model._upper.position.y)
+		low = minf(low, model._upper.scale.y)
+		high = maxf(high, model._upper.scale.y)
 	var problem: String = ""
 	if high - low < 0.005 or high - low > 0.06:
-		problem = "Standing must breathe a little, moved %.4f m" % (high - low)
-	if model._motion.is_tapping():
-		problem = "It taps too soon."
-	_walk(model, 0.0, WalkerMotion.TAP_AFTER_S - 3.0)
-	if not model._motion.is_tapping() or model._arms[0].rotation.x < 0.5:
-		problem = "After a while it must raise its meter and tap it."
+		problem = "Standing must breathe a little, stretched %.4f" % (high - low)
+	if model._motion._reaching[1] > 0.0:
+		problem = "Its habit begins too soon."
+	_walk(model, 0.0, model._hero.number("gesture_every_s") - 4.0 + 1.0)
+	if model._motion._reaching[1] < 0.9:
+		problem = "After a while it must lift a hand to look far away."
 	_walk(model, Walker.SPEED_MPS, 1.0)
-	if model._motion.is_tapping() or model._motion.shows_meter():
-		problem = "Walking must put the meter away."
+	if model._motion._reaching[1] > 0.0:
+		problem = "Walking must take the hand down again."
 	model.free()
 	return problem
 
@@ -125,11 +151,12 @@ func test_the_hand_with_the_can_hangs_nearly_still() -> String:
 		model._process(1.0 / 60.0)
 		if i > 60:
 			most = maxf(most, absf(model._arms[1].rotation.x))
-	_walk(model, 0.0, WalkerMotion.TAP_AFTER_S + 1.0)
-	var taps: bool = model._motion.shows_meter()
+	model._motion.read()
+	_walk(model, 0.0, model._hero.number("gesture_every_s") + 1.0)
+	var taps: bool = model._motion.shows_meter() or model._motion._reaching[1] > 0.0
 	model.free()
 	if taps:
-		return "It has no free hand to tap a meter."
+		return "It has no free hand for a meter or a habit."
 	return "" if most < 0.3 else "The hand with the can swung %.2f rad" % most
 
 
@@ -146,7 +173,11 @@ func test_sitting_down_mid_step_and_getting_up_is_clean() -> String:
 	if _joints(model) != _joints(fresh):
 		problem = "Sitting down mid-step must give the same seat pose."
 	model.set_seated(false)
-	if _joints(model) != standing:
+	var up: Array[Transform3D] = _joints(model)
+	var same: bool = up.size() == standing.size()
+	for i: int in up.size():
+		same = same and up[i].is_equal_approx(standing[i])
+	if not same:
 		problem = "Getting up must give the standing pose."
 	fresh.free()
 	model.free()
@@ -155,6 +186,8 @@ func test_sitting_down_mid_step_and_getting_up_is_clean() -> String:
 
 func _joints(model: WalkerModel) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
+	# The legs and hands of a body take the pose of the walker when it is drawn.
+	model._hero.settle()
 	for part: Node in model.find_children("*", "Node3D", true, false):
 		out.append((part as Node3D).transform)
 	return out
@@ -186,11 +219,25 @@ func test_all_clothes_clear_the_seat() -> String:
 
 
 func _lowest(model: WalkerModel) -> float:
-	return _bounds(model).position.y
+	model._hero.settle()
+	var low: float = INF
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mesh.mesh == null:
+			continue
+		var pose: Transform3D = mesh.transform
+		var parent: Node3D = mesh.get_parent_node_3d()
+		while parent != model:
+			pose = parent.transform * pose
+			parent = parent.get_parent_node_3d()
+		# A box around a tilted boot is much bigger than the boot.
+		for corner: Vector3 in mesh.mesh.get_faces():
+			low = minf(low, (pose * corner).y)
+	return low
 
 
 ## The box around every mesh of the model, in the model's own space.
 func _bounds(model: WalkerModel) -> AABB:
+	model._hero.settle()
 	var out := AABB()
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		var pose: Transform3D = mesh.transform
@@ -297,10 +344,12 @@ func _looks(model: WalkerModel) -> Array[String]:
 			place = at.transform * place
 			shows = shows and at.visible
 			at = at.get_parent_node_3d()
-		var paint: StandardMaterial3D = null
-		if part is MeshInstance3D:
-			paint = (part as MeshInstance3D).get_active_material(0) as StandardMaterial3D
-		out.append("%s %s %s" % [place, shows, paint.albedo_color if paint != null else Color.BLACK])
+		var paints: Array[Color] = []
+		if part is MeshInstance3D and (part as MeshInstance3D).mesh != null:
+			for surface: int in (part as MeshInstance3D).mesh.get_surface_count():
+				var paint := (part as MeshInstance3D).get_active_material(surface) as StandardMaterial3D
+				paints.append(paint.albedo_color if paint != null else Color.BLACK)
+		out.append("%s %s %s" % [place, shows, paints])
 	out.sort()
 	return out
 
@@ -356,13 +405,19 @@ func test_coat_sleeves_swing_with_the_arms() -> String:
 			func(model: WalkerModel) -> void: model.set_coat_color("teal"),
 			func(model: WalkerModel) -> void: model.set_loadout({Loadout.UPPER: "calibration_lab_coat"})]:
 		var model := WalkerModel.new()
-		var before: Array[int] = []
-		for joint: Node3D in model._arms + model._elbows:
-			before.append(joint.get_child_count())
+		var before: Dictionary[MeshInstance3D, bool] = {}
+		for piece: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			before[piece] = true
 		coat.call(model)
-		for joint: Node3D in model._arms + model._elbows:
-			if joint.get_child_count() != before.pop_front() + 1:
-				problem = "%s must carry one half of its sleeve." % joint.name
+		for side: int in 2:
+			var upper: int = 0
+			var lower: int = 0
+			for piece: MeshInstance3D in model._arms[side].find_children("*", "MeshInstance3D", true, false):
+				if not before.has(piece):
+					lower += int(model._elbows[side].is_ancestor_of(piece))
+					upper += int(not model._elbows[side].is_ancestor_of(piece))
+			if upper != 1 or lower != 1:
+				problem = "%s must carry one half of its sleeve over the elbow and one under it, found %d and %d." % [model._arms[side].name, upper, lower]
 		model.free()
 	return problem
 
@@ -404,31 +459,37 @@ func test_the_needle_moves_with_the_steps() -> String:
 	return ""
 
 
-func test_the_pack_clears_the_rover_deck() -> String:
-	var model := WalkerModel.new()
-	model.set_seated(true)
-	var pack: Node3D = model.get("_pack")
-	var low: float = INF
-	var wide: float = 0.0
-	for part: MeshInstance3D in pack.find_children("*", "MeshInstance3D", true, false):
-		var place: Transform3D = part.transform
-		var above: Node3D = part.get_parent_node_3d()
-		while above != model:
-			place = above.transform * place
-			above = above.get_parent_node_3d()
-		var box: AABB = place * part.get_aabb()
-		low = minf(low, box.position.y)
-		if part.visible:
-			wide = maxf(wide, maxf(-box.position.x, box.end.x))
-	var wrench: Node3D = model.get("_wrench")
-	model.set_seated(false)
-	var back: bool = wrench.visible
-	model.free()
-	if not back:
-		return "The wrench must be back on the pack after a ride."
-	if wide > 0.18:
-		return "The pack reaches %.3f m to the side, into the deck beside the seat." % wide
-	return "" if low > 0.18 else "The pack hangs %.3f m over the seat, too low for the deck." % low
+func test_the_pack_fits_the_jump_seat() -> String:
+	var problem: String = ""
+	for id: String in HeroBody.ids():
+		var model: WalkerModel = Passenger.new(id)
+		var seat: Dictionary[StringName, AABB] = {}
+		for part: MeshInstance3D in model.seat.find_children("*", "MeshInstance3D", true, false):
+			seat[part.name] = _box_in(part, model)
+		for part: MeshInstance3D in model._pack.find_children("*", "MeshInstance3D", true, false):
+			if not part.visible:
+				continue
+			var box: AABB = _box_in(part, model)
+			if box.position.y < seat[&"Cushion"].end.y:
+				problem = "%s: %s is %.3f m in the cushion." % [id, part.name, seat[&"Cushion"].end.y - box.position.y]
+			if box.end.z > seat[&"Pad"].position.z + 0.005:
+				problem = "%s: %s is %.3f m in the backrest." % [id, part.name, box.end.z - seat[&"Pad"].position.z]
+			if maxf(-box.position.x, box.end.x) > 0.18:
+				problem = "%s: %s reaches %.3f m to the side, into the deck beside the seat." % [id, part.name, maxf(-box.position.x, box.end.x)]
+		model.set_seated(false)
+		if not model._wrench.visible:
+			problem = "The wrench must be back on the pack after a ride."
+		model.free()
+	return problem
+
+
+func _box_in(part: MeshInstance3D, model: WalkerModel) -> AABB:
+	var place: Transform3D = part.transform
+	var above: Node3D = part.get_parent_node_3d()
+	while above != model:
+		place = above.transform * place
+		above = above.get_parent_node_3d()
+	return place * part.get_aabb()
 
 
 func test_no_hat_reaches_the_name_tag() -> String:
@@ -476,40 +537,35 @@ func test_any_frame_length_is_safe() -> String:
 
 
 func test_seated_boot_lift_and_return() -> String:
-	var model := WalkerModel.new()
-	var rest_y: float = model._leg_y
-	_walk(model, Walker.SPEED_MPS, 0.4)
 	var problem: String = ""
-	for _round: int in 2:
-		model.set_seated(true)
-		for leg: MeshInstance3D in model._legs:
-			if absf(leg.rotation.x - PI / 2.0) > 0.001:
-				problem = "Seated leg angle must be PI/2, got %.4f." % leg.rotation.x
-				break
-			if absf(leg.position.y - 0.07) > 0.001:
-				problem = "Seated leg is too low or high: y = %.4f m, expected 0.07 m." % leg.position.y
-				break
-			if absf(leg.position.z - (-0.23)) > 0.001:
-				problem = "Seated leg z must be -0.23 m, got %.4f m." % leg.position.z
-				break
-		if problem == "" and model._shadow.visible:
-			problem = "Seated shadow must be hidden."
-		if problem == "" and model._wrench.visible:
-			problem = "Seated wrench must be hidden."
-		if problem != "":
-			break
-		model.set_seated(false)
-		for leg: MeshInstance3D in model._legs:
-			if absf(leg.rotation.x) > 0.001 or absf(leg.position.y - rest_y) > 0.001 or absf(leg.position.z) > 0.001:
-				problem = "Standing leg did not restore: rot=%.4f pos=%s." % [leg.rotation.x, leg.position]
-				break
-		if problem == "" and not model._shadow.visible:
-			problem = "Standing shadow must be restored."
-		if problem == "" and not model._wrench.visible:
-			problem = "Standing wrench must be restored."
-		if problem != "":
-			break
-	model.free()
+	for id: String in HeroBody.ids():
+		var model := WalkerModel.new("", id)
+		var feet: Array[Node3D] = model._hero.feet
+		model._hero.settle()
+		var rest: Array[Transform3D] = [feet[0].transform, feet[1].transform]
+		_walk(model, Walker.SPEED_MPS, 0.4)
+		for _round: int in 2:
+			model.set_seated(true)
+			model._hero.settle()
+			for side: int in 2:
+				# Over the seat the height is counted from the cushion.
+				var low: float = (feet[side].transform * model._hero.sole(side)).position.y
+				if feet[side].position.z > -0.2:
+					problem = "%s: a seated foot must be out in front, found z = %.3f m." % [id, feet[side].position.z]
+				if low < -0.08 or low > 0.12:
+					problem = "%s: a seated foot is %.3f m over the cushion." % [id, low]
+				if (feet[side].basis * Vector3.FORWARD).y < 0.5:
+					problem = "%s: on a chair the toes point up." % id
+			if model._shadow.visible or model._wrench.visible:
+				problem = "The shadow and the wrench must be hidden on a seat."
+			model.set_seated(false)
+			model._hero.settle()
+			for side: int in 2:
+				if not feet[side].transform.is_equal_approx(rest[side]):
+					problem = "%s: a standing foot did not come back: %s, not %s." % [id, feet[side].transform, rest[side]]
+			if not model._shadow.visible or not model._wrench.visible:
+				problem = "The shadow and the wrench must come back."
+		model.free()
 	return problem
 
 

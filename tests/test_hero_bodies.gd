@@ -311,33 +311,33 @@ func test_a_standing_model_changes_its_body_and_back() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(model)
 	var before: Array[String] = _shape(model)
 	var problem: String = ""
-	for id: String in ["mika", "tuss", "timo", ""]:
-		_walk_old(model)
+	for id: String in ["tuss", "timo", "mika"]:
+		_walk_on(model)
 		model.speed_mps = 0.0
 		model.set_body(id)
 		if model.body() != id:
 			problem = "It must become %s." % id
-		_walk_old(model)
+		_walk_on(model)
 	model.set_body("nobody")
-	if model.body() != "":
-		problem = "A name nobody has must leave the old body on."
+	if model.body() != "mika":
+		problem = "A name nobody has must change nothing."
 	var fresh := WalkerModel.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(fresh)
+	model.set_body("tuss")
 	model.set_body("mika")
-	model.set_body("")
 	if problem == "" and _shape(model) != before:
 		for i: int in before.size():
 			if i >= _shape(model).size() or before[i] != _shape(model)[i]:
-				problem = "The old body comes back different: %s" % before[i]
+				problem = "The first body comes back different: %s" % before[i]
 				break
 		if problem == "":
-			problem = "The old body comes back with something extra."
+			problem = "The first body comes back with something extra."
 	fresh.free()
 	model.free()
 	return problem
 
 
-func _walk_old(model: WalkerModel) -> void:
+func _walk_on(model: WalkerModel) -> void:
 	model.speed_mps = 4.0
 	for i: int in 20:
 		model._process(STEP_S)
@@ -351,13 +351,6 @@ func _shape(model: WalkerModel) -> Array[String]:
 			all.append("%s %s" % [piece.name, (piece.global_transform * piece.get_aabb()).position.snappedf(0.001)])
 	all.sort()
 	return all
-
-
-func test_players_still_get_the_old_body() -> String:
-	var model := WalkerModel.new("someone")
-	var problem: String = "" if model.body() == "" and WalkerModel.try_body == "" else "Nothing changes for players yet."
-	model.free()
-	return problem
 
 
 ## How far hand `side` is from the long axis of something it should hold.
@@ -597,11 +590,11 @@ func test_a_seated_model_changes_its_body() -> String:
 	(Engine.get_main_loop() as SceneTree).root.add_child(other)
 	other.set_seated(true)
 	var same: bool = model.is_seated() and _shape(model) == _shape(other)
-	model.set_body("")
-	var old: bool = model.is_seated() and model.body() == ""
+	model.set_body("nobody")
+	var kept: bool = model.is_seated() and model.body() == "tuss"
 	model.free()
 	other.free()
-	return "" if same and old else "A body that is changed on a seat must sit there like any other."
+	return "" if same and kept else "A body that is changed on a seat must sit there like any other."
 
 
 func test_each_body_fits_the_seats_of_the_vehicles() -> String:

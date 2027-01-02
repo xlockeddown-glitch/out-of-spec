@@ -450,14 +450,16 @@ func test_a_cup_nobody_starts_is_given_up() -> String:
 		var paid: int = CoopWalkers._paid_at[friend]
 		CoopWalkers._heard_at[friend] = paid
 		CoopWalkers.cup_age(friend, paid + CoopWalkers.CUP_WAIT_MS - 1)
-		view._process(WalkerMotion.TAP_AFTER_S + 0.5)
-		if not CoopWalkers.has_coffee(friend) or view._motion.is_tapping():
-			return "The cup should wait, and the meter with it."
+		view._process(view._hero.number("gesture_every_s") + 0.5)
+		if not CoopWalkers.has_coffee(friend) or view._motion._still_s > 0.0:
+			return "The cup should wait, and the small habit with it."
 		CoopWalkers.cup_age(friend, paid + CoopWalkers.CUP_WAIT_MS)
 		if CoopWalkers.has_coffee(friend) or CoopWalkers._paid_at.has(friend):
 			return "The cup waited for ever."
-		view._process(WalkerMotion.TAP_AFTER_S + 0.5)
-		return "" if view._motion.is_tapping() else "The meter tap never came back."
+		# Long enough in small steps for the habit to begin and take a hand.
+		for step: int in int((view._hero.number("gesture_every_s") + 0.6) / 0.05):
+			view._process(0.05)
+		return "" if view._motion._reaching[1] > 0.1 else "The small habit never came back."
 	)
 
 

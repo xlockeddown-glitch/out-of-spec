@@ -98,35 +98,36 @@ func test_colors_are_safe() -> String:
 
 
 func test_set_suit_recolors_the_suit_only() -> String:
-	var model := WalkerModel.new()
-	var blue := Color("#2b4fb0")
-	var before: Array[Color] = _drawn_colors(model)
-	model.set_suit(blue)
-	var after: Array[Color] = _drawn_colors(model)
-	model.free()
-	var suits: int = 0
-	var problem: String = ""
-	for i: int in before.size():
-		if before[i] == WalkerModel.SUIT and after[i] == blue:
-			suits += 1
-		elif after[i].is_equal_approx(WalkerModel.SUIT):
-			problem = "a part is left in the old suit"
-		elif after[i] != before[i]:
-			problem = "a part that is not the suit changed color"
-	if problem != "":
-		return problem
-	# Two legs, two arms, two forearms, torso and head.
-	return "" if suits == 8 else "%d suit parts, expected 8" % suits
+	for id: String in HeroBody.ids():
+		var model := WalkerModel.new("", id)
+		var before: Dictionary[String, Color] = _drawn_colors(model)
+		model.set_suit(Color("#2b4fb0"))
+		var after: Dictionary[String, Color] = _drawn_colors(model)
+		var now: Color = model._hero.suit.albedo_color
+		model.free()
+		var suits: Array[String] = []
+		for part: String in before:
+			var is_suit: bool = part.ends_with("/suit")
+			if is_suit != (before[part] != after[part]):
+				return "%s: %s %s" % [id, part, "is left in the old suit" if is_suit else "is not the suit and changed color"]
+			if is_suit:
+				if after[part] != now or after[part].b <= after[part].r:
+					return "%s: %s is not in the color of the suit." % [id, part]
+				suits.append(part.get_slice("/", 0))
+		if not "Torso" in suits or suits.size() < 4:
+			return "%s: the suit must be seen on more than %s." % [id, suits]
+	return ""
 
 
 ## What every surface of the model is drawn in.
-func _drawn_colors(model: WalkerModel) -> Array[Color]:
-	var out: Array[Color] = []
+func _drawn_colors(model: WalkerModel) -> Dictionary[String, Color]:
+	var out: Dictionary[String, Color] = {}
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		for surface: int in mesh.mesh.get_surface_count():
-			var material := mesh.get_active_material(surface) as StandardMaterial3D
-			if material != null:
-				out.append(material.albedo_color)
+		for surface: int in mesh.mesh.get_surface_count() if mesh.mesh != null else 0:
+			var drawn := mesh.get_active_material(surface) as StandardMaterial3D
+			var cut: Material = mesh.mesh.surface_get_material(surface)
+			if drawn != null:
+				out["%s/%d/%s" % [mesh.name, surface, cut.resource_name if cut != null else ""]] = drawn.albedo_color
 	return out
 
 
@@ -152,7 +153,8 @@ func test_arms_swing_against_legs() -> String:
 	model.speed_mps = 0.0
 	for _frame: int in 180:
 		model._process(1.0 / 60.0)
-	if absf(arms[0].rotation.x) > 0.05 or absf(arms[1].rotation.x) > 0.05:
+	# Somebody who stands still sways a little. A walking arm swings by more than 0.6.
+	if absf(arms[0].rotation.x) > 0.2 or absf(arms[1].rotation.x) > 0.2:
 		problem = "arms do not rest when standing"
 	model.free()
 	return problem
@@ -188,16 +190,15 @@ func test_height_unchanged() -> String:
 		var box: AABB = pose * mi.mesh.get_aabb()
 		top = maxf(top, box.end.y)
 		mesh_count += 1
-		# The soles are on the detail half of each boot.
-		if String(mi.name) in ["BootLDetail", "BootRDetail"] and absf(box.position.y) <= 0.02:
+		if String(mi.name) in ["FootL", "FootR"] and absf(box.position.y) <= 0.02:
 			boots_on_ground += 1
 	model.free()
 	if mesh_count == 0 or top == -INF:
 		return "walker has no visible standing geometry"
 	if boots_on_ground != 2:
-		return "expected 2 boots at ground level, found %d" % boots_on_ground
-	# Independent reference from the authored BODY scene's visible standing parts.
-	var body_scene: Node = (load(OperatorArt.BODY) as PackedScene).instantiate()
+		return "expected 2 feet at ground level, found %d" % boots_on_ground
+	# Independent reference from the standing parts of the authored body of whoever it is.
+	var body_scene: Node = (load("res://assets/voxels_cute/hero_mika.glb") as PackedScene).instantiate()
 	var expected_top: float = -INF
 	for node: Node in body_scene.find_children("*", "MeshInstance3D", true, false):
 		var piece := node as MeshInstance3D
@@ -243,17 +244,29 @@ func test_players_getting_out_together_try_different_spots() -> String:
 
 func test_boots_are_lighter_than_the_old_dark_ones() -> String:
 	var old_boots := Color("#1d222b")
-	var boot: Color = WalkerModel.CUTE_BOOT
-	if boot.get_luminance() < old_boots.get_luminance() + 0.1:
-		return "The boots must be clearly lighter than #1d222b"
-	var seen: Dictionary[String, int] = { "BootL": 0, "BootR": 0 }
-	var model := WalkerModel.new()
-	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var label: String = String(mesh.name)
-		if label in seen and LookProbe.material_of(mesh).albedo_color.is_equal_approx(boot):
-			seen[label] += 1
-	model.free()
-	return "" if seen["BootL"] == 1 and seen["BootR"] == 1 else "BootL and BootR must each be drawn once in the boot color, found %s" % [seen]
+	var booted: int = 0
+	for id: String in HeroBody.ids():
+		var own: String = str(DataManager.get_record("hero_bodies", StringName(id), "bodies").boot)
+		if own == "":
+			continue  # bare feet
+		booted += 1
+		if Color(own).get_luminance() < old_boots.get_luminance() + 0.1:
+			return "The boots of %s must be clearly lighter than #1d222b" % id
+		var model := WalkerModel.new("", id)
+		var seen: Dictionary[String, int] = { "FootL": 0, "FootR": 0 }
+		for mesh: MeshInstance3D in model.find_children("Foot?", "MeshInstance3D", true, false):
+			for surface: int in mesh.mesh.get_surface_count():
+				if mesh.get_surface_override_material(surface) == model._hero.boots:
+					seen[String(mesh.name)] += 1
+		# Drawn on shaded gray, so the light parts of the boot come out as `own`.
+		var drawn: Color = model._hero.boots.albedo_color.srgb_to_linear() * HeroBody.SHADE.srgb_to_linear()
+		var asked: Color = Color(own).srgb_to_linear()
+		model.free()
+		if seen["FootL"] != 1 or seen["FootR"] != 1:
+			return "%s: FootL and FootR must each have the boot color once, found %s" % [id, seen]
+		if absf(drawn.r - asked.r) + absf(drawn.g - asked.g) + absf(drawn.b - asked.b) > 0.03:
+			return "%s: the boots are drawn in %s, not %s" % [id, drawn, asked]
+	return "" if booted >= 2 else "Mika and Timo wear boots."
 
 
 func test_two_players_are_told_apart_at_a_distance() -> String:
