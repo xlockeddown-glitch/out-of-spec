@@ -9,8 +9,8 @@ signal decorate_asked(tank: String)
 var _tank: String
 var _description: String
 var _rows := VBoxContainer.new()
-var _status := PlanBoardUI._label("", ScopeTheme.INK, 18)
-var _result := PlanBoardUI._label("", ScopeTheme.TEAL, 18)
+var _status := PlanBoardUI._label("", PaperTheme.INK, 18)
+var _result := PlanBoardUI._label("", PaperTheme.GOOD, 18)
 var _close := _key("CLOSE  (%s)" % Controls.key_label(&"ui_cancel"))
 var _decorate := _key("DECORATE THIS HOME")
 var _blocked_before: bool
@@ -24,13 +24,16 @@ const SHORT_PX: float = 200.0
 
 
 static func _key(words: String) -> Button:
-	return PlanBoardUI._button(words)
+	var key := PlanBoardUI._button(words)
+	key.custom_minimum_size.y = 48
+	return key
 
 
 func _ready() -> void:
 	hide()
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
+	mouse_force_pass_scroll_events = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.0)  # still stops clicks; the room stays bright for the closer look
@@ -45,16 +48,19 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	var low: bool = get_viewport_rect().size.y < 480
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet(10 if low else 18))
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	panel.size_flags_vertical = Control.SIZE_SHRINK_END
 	center.add_child(panel)
 	_box = panel
 	_holder = center
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override(&"separation", 12)
+	column.add_theme_constant_override(&"separation", 6 if low else 10)
 	panel.add_child(column)
-	column.add_child(PlanBoardUI._label("Tank substrate", ScopeTheme.TEAL, 26))
+	var title := PlanBoardUI._label("Tank substrate", PaperTheme.TITLE_INK, 20 if low else 26)
+	column.add_child(PaperTheme.head(title, &"soil", PaperTheme.GREEN,
+		PaperTheme.LOW_HEAD_STICKER if low else PaperTheme.HEAD_STICKER))
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
@@ -62,14 +68,17 @@ func _ready() -> void:
 	_scroll = scroll
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 10)
-	scroll.add_child(_rows)
+	FieldPanel.ring_room(scroll).add_child(_rows)
+	_status.add_theme_stylebox_override(&"normal", PaperTheme.pastel_box(PaperTheme.GREEN))
 	_rows.add_child(_status)
 	column.add_child(_result)
 	_decorate.pressed.connect(func() -> void:
 		close()
 		decorate_asked.emit(_tank))
+	FieldPanel.set_primary(_decorate)
 	column.add_child(_decorate)
 	_close.pressed.connect(close)
+	PaperTheme.tint(_close, PaperTheme.BLUE)
 	column.add_child(_close)
 	_fit()
 	GameState.substrates_changed.connect(_refresh)
@@ -96,7 +105,8 @@ func _fit() -> void:
 		tall = size.y - TankCloseup.PANEL_FOOT_PX - TankCloseup.PANEL_EDGE_PX - chrome
 	if int(left) != _holder.get_theme_constant(&"margin_left"):
 		_holder.add_theme_constant_override(&"margin_left", int(left))
-	var want := Vector2(minf(500, size.x - 100), clampf(tall, 80.0, LIST_PX))
+	var width: float = size.x - left - TankCloseup.PANEL_EDGE_PX - _box.get_theme_stylebox(&"panel").get_minimum_size().x
+	var want := Vector2(clampf(width, 0.0, 500.0), clampf(tall, 80.0, LIST_PX))
 	if not want.is_equal_approx(_scroll.custom_minimum_size):
 		_scroll.custom_minimum_size = want
 
@@ -153,9 +163,9 @@ func _refresh() -> void:
 	var laid: String = GameState.tank_substrates.get(_tank, "")
 	var options := _options()
 	if laid == "":
-		_rows.add_child(PlanBoardUI._label("No substrate laid.", ScopeTheme.INK_MUTED, 18))
+		_rows.add_child(PlanBoardUI._label("No substrate laid.", PaperTheme.MUTED, 18))
 	elif not options.is_empty():
-		_rows.add_child(PlanBoardUI._label("Replaces %s, which is composted" % Substrates.bed(laid).name.to_lower(), ScopeTheme.INK_MUTED, 18))
+		_rows.add_child(PlanBoardUI._label("Replaces %s, which is composted" % Substrates.bed(laid).name.to_lower(), PaperTheme.MUTED, 18))
 	var target: Button
 	for row: Dictionary in options:
 		var factor: float = Substrates.factor(row.id, species)

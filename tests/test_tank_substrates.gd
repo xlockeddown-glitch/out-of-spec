@@ -374,6 +374,9 @@ func _check_dome() -> String:
 	sentinel.activate()
 	if not panel.visible:
 		problems.append("The tank did not offer the beds in stock.")
+	var sheet := panel._box.get_theme_stylebox(&"panel") as StyleBoxFlat
+	if sheet == null or sheet.bg_color != NotebookPaper.PAPER or not FieldPanel.is_primary(panel._decorate):
+		problems.append("The tank needs its paper sheet and a clear way to decorate the home.")
 	var moss := helper._find_button(panel, "Lay frontier moss (you have 2)")
 	var sand := helper._find_button(panel, "Lay rust sand")
 	if moss == null or sand == null or not moss.has_focus() or not RoverController.input_blocked \
