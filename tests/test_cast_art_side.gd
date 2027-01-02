@@ -247,3 +247,15 @@ func _box_of(corners: PackedVector3Array) -> AABB:
 	for corner: Vector3 in corners:
 		out = out.expand(corner)
 	return out
+
+func test_the_tunnel_bench_givers_have_models() -> String:
+	for who: String in TunnelBench.NAMES.values():
+		var path := MODEL % who
+		if not ResourceLoader.exists(path):
+			return "Missing " + path
+		var figure := NpcFigure.make(who)
+		var meshes := _meshes(figure)
+		figure.free()
+		if meshes.is_empty():
+			return "The tunnel bench has no figure for " + who
+	return ""

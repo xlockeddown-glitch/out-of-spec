@@ -800,3 +800,11 @@ func test_an_older_save_at_a_lab_level_keeps_its_quests() -> String:
 			if problem != "":
 				return problem
 		return "")
+
+func test_the_tunnel_jobs_wait_for_a_visit_without_using_the_queue() -> String:
+	for zone: String in TunnelBench.JOBS:
+		var id: String = TunnelBench.JOBS[zone]
+		var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+		if QuestQueue.is_queued(quest) or quest.offer != {"when": "zone_visited", "zone": zone}:
+			return id + " no longer opens on the hub visit."
+	return ""

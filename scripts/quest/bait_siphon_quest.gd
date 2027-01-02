@@ -42,9 +42,7 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 		return "" if act == "step" and arg == "talk" else no
 	if stage in STAGES.slice(0, STAGES.find("flow")):
 		return "" if act == "step" and arg == "play" else no
-	if stage == "flow":
-		return "" if act == "read" and arg < tune().heads_cm.size() else no
-	if act == "answer" and stage in ["set", "kept"]:
+	if act == "answer" and stage in ["flow", "set", "kept"]:
 		if arg in [0.0, 1.0, 2.0]:
 			return ""
 		if stage == "set" and arg == CONFIRM + int(farm.side_state[ID].value) and can_leave(farm.side_state[ID]):
@@ -58,21 +56,20 @@ func step(_farm: Node, row: Dictionary, _task: String) -> Dictionary:
 	row.stage = STAGES[STAGES.find(row.stage) + 1]
 	return {"row": row, "line": line(row.stage)}
 
-func read(_farm: Node, row: Dictionary, thing: int) -> Dictionary:
-	row.value = thing
-	if row.found == (1 << tune().heads_cm.size()) - 1:
-		row.stage = "set"
-		row.value = 0
-	var offset: float = tune().heads_cm[thing]
-	return {"row": row, "line": line(["fast", "slow", "level"][thing], facts(offset))}
-
 func costs(value: float) -> bool:
 	return value >= CONFIRM
 
 func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
 	var trial := value < CONFIRM
 	var position := int(value) if trial else int(value) - CONFIRM
-	var offset: float = tune().heights_cm[position]
+	var d := tune()
+	if row.stage == "flow":
+		var found: int = int(row.found) | (1 << position)
+		var ready := found == (1 << d.heads_cm.size()) - 1
+		var report: String = ["fast", "slow", "level"][position]
+		return {"right": true, "stage": "set" if ready else "flow", "value": 0 if ready else position,
+			"found": found, "line": line(report, facts(d.heads_cm[position]))}
+	var offset: float = d.heights_cm[position]
 	var result := facts(offset)
 	var right := is_equal_approx(liters_left(offset), float(tune().target_l))
 	if not trial and not right:
@@ -101,9 +98,9 @@ static func card(row: Dictionary) -> Dictionary:
 		page.choices["play"] = line(["lay", "fill_hose", "cover", "drop", "let_go"][STAGES.find(stage)])
 	elif stage == "flow":
 		page.lines = [line("flow", values)]
-		page.action = &"side_read"
+		page.action = &"side_answer"
 		for i: int in d.heads_cm.size():
-			page.choices[i] = line(["drop_far", "drop_near", "raise_level"][i])
+			page.choices[float(i)] = line(["drop_far", "drop_near", "raise_level"][i])
 	else:
 		page.action = &"side_answer"
 		page.columns = 2

@@ -16,6 +16,7 @@ const SPOTS: Dictionary[String, Array] = {
 	"nought_hatch": ["Old Number Nought", "the tank", "round hatch"],
 	"frost_flats": ["Frost Flats", "the post", "Chet"],
 	"nana_cave": ["cave", "three stones", "your stones", "Nana Bea", "Lower Gallery"],
+	"mine_pad": ["Colony Mine", "Ravi"],
 	"ice_pad": ["Ice Caves", "that lift"],
 	"aquifer_pad": ["Aquifer", "brick town", "Lintel", "Dado", "picture wall"],
 	"tunnel_pad": ["Lava Tubes"],

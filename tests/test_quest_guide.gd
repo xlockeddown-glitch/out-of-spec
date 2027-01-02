@@ -866,3 +866,12 @@ func test_twenty_bricks_stays_in_the_brick_town() -> String:
 		if QuestGuide.place_of(PictureWallQuest.ID, step) != "aquifer_pad":
 			return "Lost the way to the picture wall at " + step
 	return ""
+
+func test_the_three_tunnel_jobs_stay_at_their_hubs() -> String:
+	var places := {BaitSiphonQuest.ID: "aquifer_pad", LiftCrackQuest.ID: "mine_pad", IceTapeTrialQuest.ID: "ice_pad"}
+	for id: String in places:
+		var record: Dictionary = DataManager.get_record(&"quests", id, "quests")
+		for step: Dictionary in record.steps:
+			if QuestGuide.place_of(id, step.id) != places[id]:
+				return "%s/%s points away from its hub." % [id, step.id]
+	return ""

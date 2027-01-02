@@ -8,6 +8,7 @@ const NAMES: Array[String] = ["West River", "East Stone", "North and South Stone
 	"west lot", "south lot", "east lot"]
 ## Spots inside another zone, which have their own axes. Checked by hand against the scene.
 const INDOORS: Array[String] = ["penhallow_double_nine/watch", "penhallow_window_jam/cold",
+	"ravis_lift_crack/asked",
 	"upshaw_stool_mark/views", "the_frostline_clock/read", "thousand_year_glow/read", "sorry_bolt/loose",
 	"warm_for_six_hours/ran", "how_thick_is_the_ice/tapped", "a_lamp_for_one_pea/pots"]
 ## How far a word may be off. The next of the eight ways is 45 degrees away.

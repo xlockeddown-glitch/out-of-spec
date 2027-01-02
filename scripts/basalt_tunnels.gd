@@ -138,8 +138,7 @@ func _ready() -> void:
 			_rover.global_transform = ZoneDepth.arrive_at
 		ZoneDepth.arrive_pending = false
 	_build_zone()
-	if not _below and TunnelBench.JOBS.has(_zone_id()):
-		_tunnel_bench = TunnelBench.add_to(_rover.get_parent(), TunnelBench.JOBS[_zone_id()])
+	_add_tunnel_bench()
 	if not _below and _zone_id() in WobbleStack.ZONES:
 		_stack = WobbleStackView.new()
 		_stack.slot = WobbleStack.ZONES.find(_zone_id())
@@ -1646,7 +1645,14 @@ func _log_phone_line(text: String, waits: bool = false) -> void:
 	GameState.phone_mark_shown()
 
 
+func _add_tunnel_bench() -> void:
+	var quest: String = TunnelBench.JOBS.get(_zone_id(), "")
+	if not _below and not _tunnel_bench and GameState.quest_state.has(quest):
+		_tunnel_bench = TunnelBench.add_to(_rover.get_parent(), quest)
+
+
 func _on_quests_changed() -> void:
+	_add_tunnel_bench()
 	_refresh_relay_hud()
 	var up: bool = GameState.gossamer_link_up()
 	if up != _gossamer_up:

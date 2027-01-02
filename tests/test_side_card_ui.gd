@@ -347,3 +347,33 @@ func test_a_tinted_line_does_not_look_like_a_key() -> String:
 			if tag.border_width_top + tag.border_width_right + tag.border_width_bottom > 0:
 				return "'%s' has an edge all round it, like a key." % (label as Label).text
 		return "" if tags > 0 else "No line of the card is tinted.")
+
+func test_the_tunnel_station_pages_fit_and_keep_their_feedback() -> String:
+	return await _run(func() -> String:
+		page.free()
+		var check := preload("res://tests/test_which_winter.gd").new()
+		var cards := {BaitSiphonQuest.ID: ["set", 16, 0.0], LiftCrackQuest.ID: ["align", 0, 3.0],
+			IceTapeTrialQuest.ID: ["listen", 0, 0.0]}
+		for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+			root.size = size
+			root.content_scale_size = GameSettings.units_for(size)
+			for id: String in cards:
+				var setup: Array = cards[id]
+				var row: Dictionary = GameState.side_state[id]
+				row.merge({"stage": setup[0], "found": setup[1], "value": setup[2], "by": GameState.local_player_id,
+					"wait_until": float(GameClock.get_day_index())}, true)
+				SideCardUI.open_for(root, id, SideCase.RULES[id].card)
+				page = root.get_child(-1) as SideCardUI
+				if page == null:
+					return "No card for " + id
+				for i: int in 4:
+					await root.get_tree().process_frame
+				page._shell.note.text = LiftCrackQuest.line("wrong_tick")
+				GameState.side_changed.emit()
+				if page._shell.note.text != LiftCrackQuest.line("wrong_tick"):
+					return "Other news wiped the station's feedback."
+				var issue: String = await check._fits(page, false)
+				if issue != "":
+					return "%s at %s: %s" % [id, size, issue]
+				page.free()
+		return "")
