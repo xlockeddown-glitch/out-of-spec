@@ -347,3 +347,85 @@ func test_a_tinted_line_does_not_look_like_a_key() -> String:
 			if tag.border_width_top + tag.border_width_right + tag.border_width_bottom > 0:
 				return "'%s' has an edge all round it, like a key." % (label as Label).text
 		return "" if tags > 0 else "No line of the card is tinted.")
+
+
+func test_lake_job_sections_and_keys_fit_both_windows() -> String:
+	return await _run(func() -> String:
+		page.free()
+		for window: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+			root.size = window
+			for quest: GDScript in [LakeOverflowQuest, UmbraBlanketQuest, UmbraCrescentQuest]:
+				page = SideCardUI.new()
+				page.quest = quest.ID
+				page.describe = quest.card
+				root.add_child(page)
+				for stage: String in [""] + SideCase.rules(quest.ID).stages():
+					GameState.side_state[quest.ID].stage = stage
+					GameState.side_changed.emit()
+					for i: int in 3:
+						await root.get_tree().process_frame
+					if page._drawn == null or not root.get_visible_rect().encloses(page._shell.panel.get_global_rect()):
+						return "%s/%s is outside the %s window." % [quest.ID, stage, window]
+					for key: Control in page._stops:
+						var height: float = key.size.y * key.get_global_transform_with_canvas().get_scale().y \
+							* root.get_screen_transform().get_scale().y
+						if height < 47.99:
+							return "%s/%s has a key only %s px tall." % [quest.ID, stage, height]
+				page.free()
+		return "")
+
+
+func test_lake_topics_open_from_the_givers_normal_conversations() -> String:
+	const Offers := preload("res://tests/test_load_offers.gd")
+	var tree := Engine.get_main_loop() as SceneTree
+	var scene := Node.new()
+	tree.root.add_child(scene)
+	var held: Dictionary = SaveGame.snapshot().duplicate(true)
+	var was_guest: bool = FarmCommands.guest
+	var was_paused: bool = GameClock.paused
+	var walkers: Dictionary = CoopWalkers.out.duplicate(true)
+	FarmCommands.guest = false
+	GameClock.paused = true
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(9, 10.0)
+	GameState.side_state = SideCase.clean()
+	GameState.quest_state = {}
+	GameState.player_places = {}
+	var problem: String = ""
+	for visit: Array in [[LakeOverflowQuest, Offers._before_sunken_lamp, "odile", PuckerCase.ODILE_AT],
+			[UmbraBlanketQuest, Offers._before_noon_nap, "hester", UmbraQuests.spot(UmbraQuests.HESTER)]]:
+		visit[1].call(GameState)
+		GameState.side_quests()
+		var at: Vector2 = visit[3]
+		CoopWalkers.out[GameState.local_player_id] = [at.x, 0.0, at.y, 0.0, 0.0]
+		NpcTalk.talk(scene, visit[2])
+		for i: int in 5:
+			await tree.process_frame
+		var talk := tree.get_first_node_in_group(ConversationUI.GROUP) as ConversationUI
+		var parent: Node = talk.get_parent() if talk != null else scene
+		var title: String = visit[0].line("topic")
+		var opened := false
+		if talk != null:
+			for button: Button in talk._stops:
+				if button.get_meta(&"stop", "") == title:
+					button.pressed.emit()
+					opened = true
+					break
+		for i: int in 5:
+			await tree.process_frame
+		var job: SideCardUI
+		for node: Node in parent.get_children():
+			if node is SideCardUI:
+				job = node
+				break
+		if not opened or job == null or job.quest != visit[0].ID:
+			problem = "The conversation did not open %s." % title
+			if is_instance_valid(talk):
+				talk.close()
+			break
+		job.free()
+	scene.free()
+	SaveGame.restore(held)
+	FarmCommands.guest = was_guest
+	GameClock.paused = was_paused
+	CoopWalkers.out = walkers
+	return problem

@@ -866,3 +866,12 @@ func test_twenty_bricks_stays_in_the_brick_town() -> String:
 		if QuestGuide.place_of(PictureWallQuest.ID, step) != "aquifer_pad":
 			return "Lost the way to the picture wall at " + step
 	return ""
+
+
+func test_lake_jobs_point_to_their_givers_on_the_farm() -> String:
+	for pair: Array in [[LakeOverflowQuest.ID, "odile"], [UmbraBlanketQuest.ID, "umbra_camp"],
+			[UmbraCrescentQuest.ID, "umbra_paint_sheet"]]:
+		for stage: String in SideCase.rules(pair[0]).stages():
+			if QuestGuide.place_of(pair[0], stage) != pair[1]:
+				return "%s/%s points away from the farm job." % [pair[0], stage]
+	return "" if QuestGuide._site_at("umbra_paint_sheet") == UmbraCrescentQuest.spot() else "The arrow misses Imogen."

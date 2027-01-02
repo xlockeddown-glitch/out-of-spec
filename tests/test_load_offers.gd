@@ -676,6 +676,25 @@ static func _before_river_speed(farm: Node) -> void:
 	farm.lab_xp = maxi(farm.lab_xp, farm.xp_for_level(22))
 
 
+static func _before_sunken_lamp(farm: Node) -> void:
+	_before_opening(farm)
+	_done(farm, "opening_day")
+	farm.pucker_state = {"mark": "q7", "day": 1}
+	farm.lab_xp = farm.xp_for_level(41)
+
+
+static func _before_noon_nap(farm: Node) -> void:
+	_before_dark(farm)
+	_done(farm, UmbraQuests.DARK)
+	farm.umbra_state.stage = "dark"
+	farm.lab_xp = farm.xp_for_level(43)
+
+
+static func _before_moon_paint(farm: Node) -> void:
+	_before_dark(farm)
+	farm.lab_xp = farm.xp_for_level(45)
+
+
 func _cases() -> Array:
 	return [
 		["west_lot", _before_west, "vote_stage", ""],
@@ -726,6 +745,8 @@ func _cases() -> Array:
 		["the_shadows_edge", _before_the_shadows_edge, "umbra_stage", "timed"],
 		["the_wrong_side_of_the_moon", _before_widest, "umbra_stage", "centered"],
 		["dark", _before_dark, "umbra_stage", "sided"],
+		[UmbraBlanketQuest.ID, _before_noon_nap, "umbra_stage", "dark"],
+		[UmbraCrescentQuest.ID, _before_moon_paint, "umbra_stage", "sided"],
 		[ElevatorQuests.QUEST_ID, _before_going_up, "elevator_stage", ""],
 		["floor_by_floor", _before_floor, "elevator_stage", "running"],
 		[ElevatorBottom.QUEST_ID, _before_someone, "elevator_stage", "ordered"],
@@ -737,6 +758,7 @@ func _cases() -> Array:
 		[PenhallowWindowJam.ID, _before_window_jam, "elevator_stage", "counted"],
 		[UpshawStoolMark.ID, _before_stool_mark, "elevator_stage", "top"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
+		[LakeOverflowQuest.ID, _before_sunken_lamp, "pucker_stage", "q7"],
 		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],
 		["the_tray_that_stood_still", _before_tray, "maybe_yard_stage", "open"],
 		["soup_for_a_spider", _before_soup, "maybe_yard_stage", "open"],

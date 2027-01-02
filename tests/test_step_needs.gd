@@ -98,3 +98,15 @@ func test_the_first_trip_gives_the_shuttle_hours() -> String:
 	var opens: float = GameClock.DAY_START_HOUR + cycle[2]
 	var words: String = "from %02d:00 to %02d:00" % [int(opens), int(opens + cycle[1])]
 	return "" if _steps()["free_trip/landed"].contains(words) else "free_trip/landed should say \"%s\"." % words
+
+
+func test_hesters_last_step_names_the_actions_on_her_page() -> String:
+	var id: String = UmbraBlanketQuest.ID
+	var step: String = _steps()[id + "/done"].to_lower()
+	var row := SideCase.EMPTY.merged({"stage": "leak", "found": 6}, true)
+	var find: Dictionary = UmbraBlanketQuest.card(row)
+	row.found |= UmbraBlanketQuest.GAP
+	var peg: Dictionary = UmbraBlanketQuest.card(row)
+	if not find.choices.has(UmbraBlanketQuest.LOOK) or not peg.choices.has(UmbraBlanketQuest.PEG):
+		return "The blanket page should let the player find and peg the gap."
+	return "" if step.contains("pole") and step.contains(str(peg.choices[UmbraBlanketQuest.PEG]).to_lower()) else "The step should tell the player where to look and which action follows."

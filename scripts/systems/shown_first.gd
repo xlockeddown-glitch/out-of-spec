@@ -252,6 +252,8 @@ static func _has_to_stay(farm: Node, who: String) -> bool:
 			return GreenHatsQuest.offered(farm)
 		"mungo":
 			return farm.quest_state.has(WeighGoatQuest.ID) and not QuestEngine.is_done(farm, WeighGoatQuest.ID)
+		"imogen":
+			return LakeJobs.offered(farm, UmbraCrescentQuest.ID)
 		TryoutCorner.NETTIE:
 			return TryoutCorner.page_for(farm) != ""
 	return false

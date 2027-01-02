@@ -292,6 +292,7 @@ func _ready() -> void:
 		var middle: Vector2 = box.get_center()
 		body.position = Vector3(middle.x, WATER_LEVEL_M + (Ford.BLOCK_ABOVE_M - Ford.BLOCK_BELOW_M) * 0.5, middle.y)
 		add_child(body, true)
+	LakeJobProps.shore(self)
 	GameState.pucker_changed.connect(_on_pucker_changed)
 	GameState.farm_loaded.connect(_on_farm_loaded)
 	GameState.npc_moods_changed.connect(_refresh_mood)

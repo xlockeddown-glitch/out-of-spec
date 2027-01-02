@@ -87,3 +87,68 @@ func test_bucket() -> String:
 			if host._host_read(peer, packet, host._links[peer].at, true) != (i < 20):
 				return "Wrong bucket limit."
 		return "" if farm.side_state[ID].found == 1 and heard.size() == 1 and GameClock.elapsed_days == before else "Overflow counted.")
+
+
+func test_lake_jobs_take_guest_commands_at_their_actual_stops() -> String:
+	const Offers := preload("res://tests/test_load_offers.gd")
+	const Lamp := preload("res://scripts/quest/lake_overflow_quest.gd")
+	const Nap := preload("res://scripts/quest/umbra_blanket_quest.gd")
+	const Paint := preload("res://scripts/quest/umbra_crescent_quest.gd")
+	var overflow: Array = []
+	for i: int in Lamp.FLOATS.size():
+		overflow.append_array([Lamp.FILL, Lamp.SELECT + i, [&"side_read", Lamp.HOLD_READ], Lamp.JUG])
+	overflow.append(Lamp.THROW)
+	var jobs: Array = [
+		[Lamp.ID, Offers._before_sunken_lamp, PuckerCase.ODILE_AT, overflow, "lit"],
+		[Nap.ID, Offers._before_noon_nap, UmbraQuests.spot(UmbraQuests.HESTER),
+			[Nap.HANG, Nap.HANG + 1, Nap.HANG + 2, 10.0, 6.0, Nap.HANG + 3, Nap.HANG + 4, Nap.HANG + 5, Nap.LOOK, Nap.PEG], "done"],
+		[Paint.ID, Offers._before_moon_paint, Paint.spot(),
+			[Paint.TRACE, Paint.THIN_SQUARE, Paint.CUT, Paint.estimate(false)], "done"],
+	]
+	for job: Array in jobs:
+		var issue: String = net._play(_lake_job.bind(job))
+		if issue != "":
+			return "%s: %s" % [job[0], issue]
+	return ""
+
+
+func _lake_job(farm: Node, guest: Node, job: Array) -> String:
+	var id: String = job[0]
+	job[1].call(farm)
+	farm.side_quests()
+	var who: String = net._id(guest)
+	var start: float = GameClock.elapsed_days
+	net._walk(Case.HOST, job[2])
+	net._walk(who, Vector2.ZERO)
+	var too_far: Variant = net._ask(guest, &"side_step", [id, "talk"])
+	if not too_far is Dictionary or too_far.ok or SideCase.stage_of(farm, id) != "":
+		return "The guest used the host's reach."
+	net._walk(who, job[2])
+	farm._in_transit[who] = [ZonePresence.FARM, 0]
+	var traveling: Dictionary = farm.side_step(id, "talk", who)
+	farm._in_transit.erase(who)
+	var beds: Object = farm._beds()
+	var held_bed: Array[String] = beds.in_bed.duplicate()
+	beds.in_bed.append(who)
+	farm._campers[who] = {}
+	var camping: Dictionary = farm.side_step(id, "talk", who)
+	farm._campers.erase(who)
+	beds.in_bed.assign(held_bed)
+	if traveling.ok or camping.ok or GameClock.elapsed_days != start:
+		return "A player could start in transit or while camping."
+	var begin: Variant = net._ask(guest, &"side_step", [id, "talk"])
+	if not begin is Dictionary or not begin.ok or not net._see([guest]):
+		return "The guest could not open the job."
+	for value: Variant in job[3]:
+		var command: Array = value if value is Array else [&"side_answer", float(value)]
+		# The host can take a jug reading or cut the square while the guest does the other part.
+		var host_part: bool = not value is Array and ((id == LakeOverflowQuest.ID and value == LakeOverflowQuest.JUG) \
+			or (id == UmbraCrescentQuest.ID and value == UmbraCrescentQuest.THIN_SQUARE))
+		var end: Node = net._host_end if host_part else guest
+		var reply: Variant = net._ask(end, command[0], [id, command[1]])
+		if not reply is Dictionary or not reply.ok or farm.side_state[id].by != net._id(end) or not net._see([guest]):
+			return "The shared job stopped at %s with %s." % [command, reply]
+	var late: Node = net._join()
+	if late == null or late.commands.state.side_state[id] != farm.side_state[id]:
+		return "A late guest missed the ending."
+	return "" if SideCase.stage_of(farm, id) == job[4] and QuestEngine.is_done(guest.commands.state, id) else "The guest missed the finish."

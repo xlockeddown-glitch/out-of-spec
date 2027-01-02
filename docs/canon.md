@@ -228,6 +228,9 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | One Button for Everything | Nettie | Nettie’s own invention: one line with a button for the beetles, the umbrellas and the washer. One of its 16 joints was crossed, so everything ran at once. Four tests found it by halving. The button now rings for supper, lights lanterns, or stops every invention. |
 | The Stone With a Question | Ilse Varga | Ilse shows the farm the knock stones, for a question her class asked. |
 | A Boat for Noor | Noor Haddad | Noor shows the little boats. She used to race them with her brother. |
+| The Lamp That Sank | Odile Brack | Water from a brim-full tub gives each float's volume. The blue float holds 2.3 kg after its own weight, enough for the 2.0 kg lamp and chain. The buoy lights up at Pucker Lake at night. |
+| A Nap at Noon | Hester Loveday | Each blanket halves the light through it. Six get that light below three, but the brightest part of the opening still reads four until the gap by the pole is pegged shut. The door can be opened, and Desmond keeps his lamp. |
+| How Much Moon to Paint | Imogen Vale | Her 9 g crescent weighs as much as four and a half of her 100 square cm thin-card squares. She needs paint for 450 square cm. The blue crescent hangs on a tent at the Umbra Society camp. |
 | Everything Has Paint on It | Imogen Vale | Imogen washed everything she owns and shows how to peg up loose laundry. |
 | Mugs in the Mail | Winifred Threlkeld | People leave mugs with Winifred on the mail run. She puts up stands on the farm to return them. |
 | The Gap in the Sign | Pru Glossop | Pru dropped a star from a sign and shows how to sift the grit. The star found isn't hers, and she asks for that to stay a secret. |

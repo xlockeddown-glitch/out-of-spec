@@ -928,6 +928,10 @@ func _draw_talk(offer: Dictionary, gifts: Array[Dictionary], mood: Dictionary, w
 		_add_action(topic, _ask_breakfast.bind(GameState.breakfast_stage))
 	if npc_id == SecondCase.NPC and BreakfastCase.served(GameState):
 		_add_action(BreakfastCase.line("sit"), BreakfastCase.sit_down)
+	if npc_id == PuckerCase.NPC and LakeJobs.offered(GameState, LakeOverflowQuest.ID):
+		_add_action(LakeOverflowQuest.line("topic"), _to_lake_job.bind(LakeOverflowQuest.ID))
+	if npc_id == "hester" and LakeJobs.offered(GameState, UmbraBlanketQuest.ID):
+		_add_action(UmbraBlanketQuest.line("topic"), _to_lake_job.bind(UmbraBlanketQuest.ID))
 	if npc_id == PuckerCase.NPC and GameState.pucker_stage == "q7":
 		_add_action(PuckerCase.line("opening_scene/replay"), _replay_opening)
 	if npc_id == PuckerCase.NPC and PuckerCase.bench_open(GameState):
@@ -1056,6 +1060,13 @@ func _to_pucker_bench() -> String:
 ## Slice 571: the same way over to Hester's quest page.
 func _to_umbra_quest() -> String:
 	tree_exited.connect(_hand_on.bind(UmbraTalkUI.open_for.bind(UmbraQuests.HESTER), get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+	close()
+	return ""
+
+
+func _to_lake_job(id: String) -> String:
+	var open := func(parent: Node) -> void: LakeJobs.open(parent, id)
+	tree_exited.connect(_hand_on.bind(open, get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	close()
 	return ""
 

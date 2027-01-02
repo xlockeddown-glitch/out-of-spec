@@ -371,6 +371,8 @@ static func showing(place: String, me: Vector2, fixed: Dictionary = {}) -> Dicti
 
 static func _site_at(place: String) -> Vector2:
 	match place:
+		"umbra_paint_sheet":
+			return UmbraCrescentQuest.spot()
 		"pucker_drains":
 			return PuckerLook.pipe_at("7")  # Middle of the three drains.
 		"pucker_door":
