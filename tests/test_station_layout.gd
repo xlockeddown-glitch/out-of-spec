@@ -548,7 +548,7 @@ func test_copied_positions_match_the_scene() -> String:
 	return problem
 
 
-## The cargo and stalls have no claim on the ground, even for games with spare places.
+## The market and outer squares have no claim on the ground, even for games with spare places.
 const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const StreetTests := preload("res://tests/test_street_kit.gd")
 const MARKET_SEEDS: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 21, 39, 78, 357, 384, 9001, 424242]
@@ -581,10 +581,12 @@ func _market_problem(world_seed: int) -> String:
 	places.append_array(TortoiseSpots.spots(world_seed, day))
 	places.append_array(GameState.Gnats.spots(GameState, day))
 	places.append_array([Shuttle.TERMINAL_AT, Shuttle.RETURN_AT, LarderWing.PAD_CRATE_AT])
-	var stop := CoffeeTruck.stop("market_square")
-	places.append_array([stop.at, stop.post, stop.hatch])
-	for i: int in CoffeeTruckQueue.PLACES["market_square"].size():
-		places.append(CoffeeTruckQueue.place("market_square", i, stop.at, stop.yaw))
+	places.append_array([WasherQuest.FRONT, WasherQuest.BIG, WasherQuest.SMALL, WonkyColony.DOOR_AT])
+	for area: String in ["market_square", "science_plaza", "works_yard", "east_post"]:
+		var stop := CoffeeTruck.stop(area)
+		places.append_array([stop.at, stop.post, stop.hatch])
+		for i: int in CoffeeTruckQueue.PLACES[area].size():
+			places.append(CoffeeTruckQueue.place(area, i, stop.at, stop.yaw))
 	var walks: Array = DrawnPaths.FootPaths.lines().values()
 	walks.append_array(DrawnPaths.FootPaths.trails().values())
 	walks.append_array(GameState.Shoes.BRAM_WAYS.values())
@@ -593,9 +595,10 @@ func _market_problem(world_seed: int) -> String:
 		for i: int in route.size():
 			if route[i].zone == NpcRounds.FARM and route[i - 1].zone == NpcRounds.FARM:
 				walks.append([route[i - 1].at, route[i].at])
-	var rows := StationPlazas.market_layout(world_seed, day)
-	if hash(MapFillNear.dealt_layout(world_seed)) != dealt or rows != StationPlazas.market_layout(world_seed, day):
-		return "The market changed a deal or differed on a second build."
+	var rows := StationPlazas._scenery_layout(world_seed, day)
+	if hash(MapFillNear.dealt_layout(world_seed)) != dealt or rows != StationPlazas._scenery_layout(world_seed, day):
+		return "Plaza scenery changed a deal or differed on a second build."
+	var outer: Array[Dictionary] = []
 	var seen: Array[Rect2] = []
 	var streets := StreetTests.new()
 	var stalls := 0
@@ -604,6 +607,18 @@ func _market_problem(world_seed: int) -> String:
 	for row: Dictionary in rows:
 		var foot: Rect2 = row.foot
 		var label := "%s at %s" % [row.kind, row.at]
+		if row.area in ["works_yard", "science_plaza", "east_post"]:
+			outer.append(row)
+			for cell: Vector2i in StreetKit.cells(foot):
+				if CoffeeTruck.on_lane(cell) or SurfaceScatter._seed_delta(world_seed).has(cell):
+					return "%s covers the truck route or a find." % label
+			for heap: Vector2 in BeetleQuest.HEAPS:
+				if heap.distance_to(heap.clamp(foot.position, foot.end)) < 2.5:
+					return "%s covers the beetles sweeping around %s." % [label, heap]
+			for id: String in StationGifts.ids():
+				for part: Dictionary in StationGifts.parts(id):
+					if foot.intersects(StationGifts.footprint(part)):
+						return "%s covers the station gift %s." % [label, id]
 		if row.kind in [&"market_greens", &"market_fruit"]:
 			stalls += 1
 		if row.kind == &"market_cargo":
@@ -632,6 +647,57 @@ func _market_problem(world_seed: int) -> String:
 		seen.append(foot)
 	if stalls < 2 or freight < 2 or lamps == 0:
 		return "Only %d stalls, %d stacks and %d approach lamps." % [stalls, freight, lamps]
+	return _outer_build_problem(outer)
+
+
+## Load with a fence on every new piece. Clearing that work restores the same
+## layout, then parked rovers from either player can cover it again.
+func _outer_build_problem(rows: Array[Dictionary]) -> String:
+	var wanted := {"works_yard": [&"parts_bench", &"pipe_rack"], "science_plaza": [&"wind_meter", &"sky_notices"],
+			"east_post": [&"lookout", &"parcels"]}
+	for area: String in wanted:
+		for kind: StringName in wanted[area]:
+			if not rows.any(func(row: Dictionary) -> bool: return row.area == area and row.kind == kind):
+				return "No %s at %s." % [kind, area]
+	var saved := GameState.structures.duplicate()
+	var plazas := StationPlazas.new()
+	plazas._market = rows
+	plazas._market_day = GameClock.get_day_index()
+	for row: Dictionary in rows:
+		var cells := StreetKit.cells(row.foot)
+		GameState.structures[cells.back()] = {"kind": "fence", "rot": 0}
+	var built := GameState.structures.duplicate(true)
+	plazas._refresh_market()
+	var problem := ""
+	if plazas._shown.has(true) or GameState.structures != built:
+		problem = "Plaza scenery covered or changed a saved fence."
+	GameState.structures.assign(saved)
+	plazas._refresh_market()
+	for area: String in wanted:
+		if not plazas._batches.has(area) or not plazas._batches[area].visible:
+			problem = "Nothing came back at %s after clearing the fences." % area
+	for row: Dictionary in rows:
+		plazas._parked.append(Vector3(row.at.x, row.at.y, Terrain.ROVER_HALF_WIDTH_M))
+	plazas._refresh_market()
+	if plazas._shown.has(true):
+		problem = "Scenery still stands in a parked rover."
+	plazas.free()
+	return problem
+
+
+func test_outer_models_fit_their_footprints_and_thin_out() -> String:
+	var table: Dictionary = StationLayout._table()["outer_squares"]
+	var areas: Dictionary = table.areas
+	if areas.works_yard.size() <= areas.science_plaza.size() or areas.science_plaza.size() <= areas.east_post.size():
+		return "The outer squares do not thin out toward East Post."
+	for kind: String in table.half_m:
+		var model := StreetKit.model(StringName(kind))
+		var half := StationLayout.point(table.half_m[kind])
+		if model.verts.is_empty():
+			return "%s has no model." % kind
+		for point: Vector3 in model.verts:
+			if absf(point.x) > half.x or absf(point.z) > half.y:
+				return "%s extends beyond its footprint at %s." % [kind, point]
 	return ""
 
 
@@ -639,7 +705,13 @@ func test_market_batches_give_way_to_edits_and_parked_rovers() -> String:
 	var plazas := StationPlazas.new()
 	plazas._build_market()
 	var problem := ""
-	if plazas._batches.is_empty() or plazas._batches.size() > 3 or not plazas.find_children("*", "CollisionObject3D", true, false).is_empty():
+	var market := 0
+	for area: String in plazas._batches:
+		if area in ["road", "square", "port"]:
+			market += 1
+		elif area not in ["works_yard", "science_plaza", "east_post"]:
+			problem = "Unexpected scenery batch at %s." % area
+	if market == 0 or market > 3 or not plazas.find_children("*", "CollisionObject3D", true, false).is_empty():
 		problem = "The market needs one to three batches and no bodies."
 	for batch: MeshInstance3D in plazas._batches.values():
 		if batch.mesh.get_surface_count() != 1 or batch.mesh.surface_get_material(0) != StreetKit.material():
