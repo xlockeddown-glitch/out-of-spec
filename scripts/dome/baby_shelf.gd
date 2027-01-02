@@ -18,7 +18,7 @@ const SIZE := Vector3(2.03, 0.69, 0.3)
 const YOUNG: float = 0.58
 ## Where she sits in each of the four gardens, from the middle of her soil: beside the cork, in front of
 ## the leaves, or up in the hammock.
-const SEATS: Array[Vector3] = [Vector3(-0.026, 0.0, 0.03), Vector3(0.0, 0.0, 0.03), Vector3(0.0, 0.06, -0.014), Vector3(0.026, 0.0, 0.03)]
+const SEATS: Array[Vector3] = [Vector3(-0.026, 0.0, 0.02), Vector3(0.0, 0.0, 0.02), Vector3(0.0, 0.06, -0.014), Vector3(0.026, 0.0, 0.02)]
 
 var _shown: Array[String] = []
 var _young := Node3D.new()

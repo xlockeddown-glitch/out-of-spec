@@ -316,12 +316,12 @@ func test_an_old_save_opens_with_nobody_waiting() -> String:
 			problem = "An old save opens fed and watered: %s." % other.spider_care
 		if problem == "" and SpiderCare.tanks(other).any(func(tank: String) -> bool: return SpiderCare.days_since_fed(other, tank) >= _days("willing_days")):
 			problem = "Nobody even wants a snack today."
-		# Not all of fourteen on one morning.
+		# Not all of fifteen on one morning.
 		var most: int = 0
 		for day: int in 8:
 			var now: int = SpiderCare.tanks(other).filter(func(tank: String) -> bool: return SpiderCare.days_since_fed(other, tank) + day == _days("feed_days")).size()
 			most = maxi(most, now)
-		if problem == "" and (SpiderCare.tanks(other).size() != 14 or most > 6):
+		if problem == "" and (SpiderCare.tanks(other).size() != 15 or most > 6):
 			problem = "%d of %d are hungry on one day." % [most, SpiderCare.tanks(other).size()]
 		other.free()
 		return problem, 60.6, GameState.CATCHABLE.map(func(id: StringName) -> String: return String(id)))
@@ -498,8 +498,8 @@ func test_dish_roach_and_pounce_stay_inside_every_tank() -> String:
 		var fit: RefCounted = FitTest.new()
 		var bad: Array[String] = []
 		var dishes: Array[Node] = _dishes(dome)
-		if dishes.size() != 14:
-			return "%d of 14 tanks have a dish." % dishes.size()
+		if dishes.size() != 15:
+			return "%d of 15 tanks have a dish." % dishes.size()
 		var measure: Callable = func(dish: SpiderDish, what: String, part: Node3D) -> void:
 			var out: float = fit._outside_mm(part, dish._glass)
 			if out > fit.SLACK_MM:
@@ -656,8 +656,8 @@ func test_the_cup_feeds_with_one_press_a_tank_and_goes_back_by_itself() -> Strin
 		var usual: Array = [redknee.hint, redknee.verb]
 		for tank: String in [REDKNEE, SpiderCare.MAIN]:
 			GameState.spider_care["fed"][tank] = NIGHT - 8.0
-		if box.clicks.size() != 14:
-			return "The cup reaches %d of 14 tanks." % box.clicks.size()
+		if box.clicks.size() != 15:
+			return "The cup reaches %d of 15 tanks." % box.clicks.size()
 		redknee.activate()
 		if not hint.text.contains(SpiderCare.line("look_hungry").get_slice("%", 0)):
 			return "A look at her says she's hungry: %s" % hint.text
@@ -718,7 +718,7 @@ func test_the_four_pages_say_how_this_farm_stands() -> String:
 			return line_of.call("tarantula_feeding")
 		if line_of.call("tarantula_water") != "The dishes were filled on day 21. They want filling again on day 24.":
 			return line_of.call("tarantula_water")
-		if line_of.call("tarantula_molting") != SpiderCare.line("book_molting_none") or not line_of.call("tarantula_handling").begins_with("14 tarantulas"):
+		if line_of.call("tarantula_molting") != SpiderCare.line("book_molting_none") or not line_of.call("tarantula_handling").begins_with("15 tarantulas"):
 			return "%s | %s" % [line_of.call("tarantula_molting"), line_of.call("tarantula_handling")]
 		GameState.last_molts[COBALT] = GameClock.elapsed_days - 0.4
 		return "" if line_of.call("tarantula_molting") == "Off her food around a molt: the Cobalt Sentinel." else line_of.call("tarantula_molting"))

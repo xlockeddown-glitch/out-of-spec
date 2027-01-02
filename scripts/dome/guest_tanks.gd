@@ -35,8 +35,8 @@ const BOARD_Z: float = 0.12
 const CARD_HEIGHT: float = 0.265
 ## What part of the card's height each of its two lines may fill, the name above, and how far
 ## before the board they stand.
-const NAME_PART: float = 0.6
-const FROM_PART: float = 0.4
+const NAME_PART: float = 0.56
+const FROM_PART: float = 0.44
 const CARD_OFF: float = 0.06
 ## The second line's letters, as a part of a sign's.
 const FROM_SIZE: float = 0.72

@@ -375,7 +375,7 @@ func test_every_spider_stays_in_sight_and_in_her_tank() -> String:
 				if not walls.has(cut) or not Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), walls[cut]):
 					bad.append("%s: silk outside the glass at %s" % [id, at])
 					break
-		return "" if bad.is_empty() and dome._moody_tanks.size() == 12 else "%d tanks. %s" % [dome._moody_tanks.size(), ", ".join(bad)])
+		return "" if bad.is_empty() and dome._moody_tanks.size() == 13 else "%d tanks. %s" % [dome._moody_tanks.size(), ", ".join(bad)])
 
 
 func test_the_web_thickens_and_the_spider_stays_when_its_spool_is_taken() -> String:

@@ -120,7 +120,7 @@ func test_no_tarantula_reaches_through_its_tank() -> String:
 			var out: float = _outside_mm(dome.get_node(tank_name + "/SpiderModel"), dome.get_node(tank_name + "/TankModel"))
 			if out > SLACK_MM:
 				bad.append("%s: %.0f mm" % [tank_name, out])
-		if count != 12:
+		if count != 13:
 			return "Measured %d tanks." % count
 		return "" if bad.is_empty() else "Outside the glass: " + ", ".join(bad))
 
@@ -179,7 +179,7 @@ func test_every_tank_has_three_leg_spans_of_room() -> String:
 			# Not much more either, or she would be a speck in an empty tank.
 			if spans < 3.0 or spans > 4.0:
 				bad.append("%s has %.2f leg spans %s" % [id, spans, "of height" if tree else "of length"])
-		if spiders.size() != 14:
+		if spiders.size() != 15:
 			bad.append("measured %d species" % spiders.size())
 		return "" if bad.is_empty() else ", ".join(bad))
 
@@ -206,7 +206,7 @@ func test_tree_spiders_climb_and_the_others_stay_down() -> String:
 				(tank as Terrarium)._pose()
 				if absf(spider.position.y - TankRoom.floor_y(glass)) > 0.001 or (spider.basis * Vector3.UP).normalized().y < 0.99:
 					return "%s should come down to the floor in a sulk." % tank.name
-		return "" if climbers == 3 else "%d climbers." % climbers)
+		return "" if climbers == 4 else "%d climbers." % climbers)
 
 
 func test_no_parent_reaches_through_the_pairing_tank() -> String:
