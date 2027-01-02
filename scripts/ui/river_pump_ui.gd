@@ -288,7 +288,7 @@ func _card(parent: Control, color: Color = PAPER) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.custom_minimum_size.x = 10
-	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 14, Color.TRANSPARENT if color == PAPER else color))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 12, Color.TRANSPARENT if color == PAPER else color))
 	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 6)

@@ -184,8 +184,8 @@ func _build_bays(parent: Control) -> void:
 		bay.toggle_mode = true
 		# The arrow keys move the focus without choosing, so the chosen kind has its own look.
 		for state: StringName in [&"pressed", &"hover_pressed"]:
-			bay.add_theme_stylebox_override(state, ScopeTheme.box(PaperTheme.GREEN, NotebookPaper.CLOTH_DARK, 4, 14, 8))
-			bay.add_theme_color_override("font_%s_color" % state, PaperTheme.INK)
+			bay.add_theme_stylebox_override(state, ScopeTheme.box(NotebookPaper.CLOTH_DARK, PaperTheme.HONEY, 4, 14, 8))
+			bay.add_theme_color_override("font_%s_color" % state, Color.WHITE)
 		bay.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bay.pressed.connect(_choose.bind(id))
 	_before = _text(parent, BurrowCase.line("bed/before"), BODY, PaperTheme.INK)

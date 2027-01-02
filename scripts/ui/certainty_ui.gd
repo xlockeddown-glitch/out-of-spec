@@ -59,7 +59,7 @@ func _ready() -> void:
 	shade.theme = PaperTheme.theme()
 	add_child(shade)
 	var style: StyleBoxFlat = PaperTheme.sheet()
-	style.set_content_margin_all(16)
+	style.set_content_margin_all(10)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -71,9 +71,9 @@ func _ready() -> void:
 	_page.add_theme_constant_override(&"separation", 10)
 	column.add_child(_page)
 	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override(&"separation", 12)
+	footer.add_theme_constant_override(&"separation", 8)
 	column.add_child(footer)
-	_message.custom_minimum_size = Vector2(480, 64)
+	_message.custom_minimum_size = Vector2(460, 64)
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -54,7 +54,7 @@ func _ready() -> void:
 	shade.theme = PaperTheme.theme()
 	add_child(shade)
 	var style: StyleBoxFlat = PaperTheme.sheet()
-	style.set_content_margin_all(16)
+	style.set_content_margin_all(12)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

@@ -30,7 +30,7 @@ func _build(column: VBoxContainer) -> void:
 	PaperTheme.head(_text(column, line("viewers_title"), _layout.title), &"lens", PaperTheme.HONEY)
 	var viewers: HBoxContainer = _row(column, _layout.viewer_gap)
 	for i: int in UmbraCase.VIEWERS:
-		_button(viewers, "viewer_%d" % i, "", _choose.bind(i))
+		PaperTheme.tint(_button(viewers, "viewer_%d" % i, "", _choose.bind(i)), PaperTheme.HONEY, 3.0, 3.0)
 	var body: HBoxContainer = _row(column, _layout.card_gap)
 	var meter: VBoxContainer = _column(body)
 	_which = _text(meter, "")
