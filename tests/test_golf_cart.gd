@@ -189,7 +189,7 @@ func test_work_from_seat() -> String:
 			[&"hold_station_project", ["footbridge", 0]], [&"visit_station_project", ["footbridge", 0]]]:
 		if w.session.commands.execute(PAL, pair[0], pair[1]) != GolfCart.OUT:
 			return net._end_with("Worked on a station project from the driver seat.")
-	if CoopWalkers.ON_FOOT.size() != 434:
+	if CoopWalkers.ON_FOOT.size() != 435:
 		return net._end_with("Review new actions for the driver's seat.")
 	for action: StringName in CoopWalkers.ON_FOOT:
 		if action not in FarmCommands.ACTIONS:
@@ -331,8 +331,9 @@ func test_cart_figures_and_charge() -> String:
 			var model: WalkerModel = view._riders[who]
 			if not model.is_seated() or model.global_position.y < 0.5 or model._head.global_position.y > 1.8:
 				return "Seat height."
-			for leg: MeshInstance3D in model._legs:
-				var boot := leg.get_child(1) as MeshInstance3D
+			model._hero.settle()
+			for foot: Node3D in model._hero.feet:
+				var boot := foot.get_child(0) as MeshInstance3D
 				var sole := (boot.global_transform * boot.get_aabb()).position.y
 				if absf(sole - 0.42) > 0.05:
 					return "Sole at %s" % sole

@@ -1,8 +1,8 @@
 class_name WalkerModel
 extends Node3D
-## The Remote Operator on foot: a scruffy field tech with a hood, goggles, a scarf and a big
-## pack with a gauge (OperatorArt). Faces -Z with the origin at the feet when standing and
-## at the hips when seated. WalkerMotion moves its joints.
+## A player on foot: the main character they chose (HeroBody), with the big pack and its gauge
+## (OperatorArt). Faces -Z with the origin at the feet when standing and at the hips when
+## seated. HeroMotion moves its joints.
 
 ## Match the median adult at the crown. Keep the feet or seated hips at the origin.
 const FIGURE_SCALE: float = 1.12
@@ -19,12 +19,8 @@ const SWING_M: float = 0.2
 const ARM_SWING: float = 0.45
 
 ## Every size and angle from here to METER_LEAN_RAD is a [PLACEHOLDER].
-## Standing hip height in voxels (upper body frame and cute leg height) and seated joint angles.
+## Standing hip height in voxels of the upper body's frame, and seated joint angles.
 const HIP_VOXELS: float = 3.0
-const CUTE_HIP_VOXELS: float = 2.3
-const CUTE_BOOT := Color("#7d5540")
-## The middle of a glove, down from the elbow in voxels.
-const CUTE_PALM := Vector3(0.0, -1.2, 0.0)
 ## The name tag's height (NameTag), the same on the farm, in a cave and on a moon: between the
 ## tallest hat and a signal (PingMarkers.HEAD_M). It never bobs [PLACEHOLDER].
 const NAME_TAG_M: float = 2.3
@@ -34,6 +30,8 @@ const NAME_TAG_CLOSE_M: float = 2.1
 const SEATED_PACK := Vector3(0.49 / FIGURE_SCALE, 0.58, 0.54)
 ## How much of their length coats keep on a seat, so the hem clears it, and the height they hang from.
 const SEATED_HEM: float = 0.72
+## How thick loose trousers stay on a thigh that lies on a seat.
+const SEATED_TROUSERS: float = 0.6
 const COLLAR_M: float = 0.9
 ## A driver's thighs lift the poncho's front, which is drawn up a little to clear the dashboard.
 const SAT_ON_HEM: float = 0.93
@@ -41,11 +39,11 @@ const SAT_ON_HEM: float = 0.93
 const CART_HEM: float = 0.62
 ## So short a front folds less over the thighs, or it swallows the badge.
 const CART_FOLD: float = 0.4
-## The big round boots would sink into a seat by this much.
+## The boots would sink into a seat by this much.
 const SEATED_BOOT_LIFT_M: float = 0.07
 const SEATED_LEG_RAD: float = PI / 2.0
 const SEATED_ARM_RAD: float = 0.35
-## The bend of the cute figure's elbows at rest, and more of it on a steering wheel.
+## The bend of the elbows at rest, and more of it on a steering wheel.
 const ELBOW_RAD: float = 0.16
 const SEATED_ELBOW_RAD: float = 0.75
 ## The meter leans back this much from upright, so its screen faces the reader.
@@ -54,11 +52,7 @@ const METER_LEAN_RAD: float = 0.35
 const DIAL_TILT_RAD: float = 0.3
 ## A suit this bright counts as pale.
 const PALE: float = 0.55
-## The knee bands of a finish on the cute legs, and the pack's rolled blanket by its material.
-const KNEE_M: float = 0.13
-## How far below the top of a painted boot its wave runs.
-const BOOT_TRIM_M: float = 0.02
-const KNEE_RADIUS_M: float = 0.15
+## How high the bands of a finish are on the legs, and the pack's rolled blanket by its material.
 const KNEE_HIGH_M: float = 0.09
 const PACK_ROLL: String = "7E8757"
 ## A reading of any of these counts raises the meter (GameState.action_counts).
@@ -69,7 +63,7 @@ const SIP_EASE_MS: float = 250.0
 var speed_mps: float = 0.0
 
 var _seated: bool = false
-var _hip_voxels: float = CUTE_HIP_VOXELS
+var _hip_voxels: float
 var _leg_y: float
 var _shadow: Node3D
 var _figure := Node3D.new()
@@ -91,10 +85,9 @@ var _parts: Dictionary = Loadout.default_parts()
 var _dressing: Array[MeshInstance3D] = []
 var _poncho_id: String = ""
 var _poncho_parts: Array[MeshInstance3D] = []
-var _under_poncho: Array[MeshInstance3D] = []
 var _coat_color_id: String = ""
 var _coat_root: Node3D = null
-## The sleeves of the coat in a personal color, on the arms of the cute figure.
+## The sleeves of the coat in a personal color, on the arms.
 var _coat_sleeves: Array[MeshInstance3D] = []
 var _name_tag: NameTag = null
 var _seen_close: bool = false
@@ -138,12 +131,18 @@ var _arm_pose := Vector3.ZERO
 var _elbow_pose: float = ELBOW_RAD
 ## The start of the sips this view stopped showing, because its hands were busy.
 var _stopped_sips: int = -1
-var _motion := WalkerMotion.new()
+var _motion := HeroMotion.new()
+## The main character it is.
+var _hero: HeroBody = null
+## The parts of the body it has now, and everything that came with them.
+var _body_parts: Array[Node] = []
 ## Joints of the figure: the head turns on the neck, and the pack rocks on the shoulders with a
 ## wrench loose in its holster.
 var _head: Node3D = null
 var _pack: Node3D = null
 var _pin_owner: String = ""
+## Whose character this is, or "" for a body that was named outright.
+var _whose: String = ""
 var _pins: Array[Node3D] = []
 ## Holds the coat, coverall or vest.
 var _hem: Node3D = null
@@ -152,8 +151,6 @@ var _wrench: Node3D = null
 ## The needle of the dial on the pack.
 var _needle: Node3D = null
 var _eyes: Array[MeshInstance3D] = []
-## The goggles and the hair that blows out of the hood. Hats cover both.
-var _under_hats: Array[MeshInstance3D] = []
 ## What the hands hold hangs here, in the middle of each glove.
 var _hands: Array[Node3D] = []
 ## The meter it reads, in its left hand. Made when it is first shown.
@@ -161,11 +158,19 @@ var _meter: Node3D = null
 var _readings: int = 0
 
 
-func _init(player_id: String = "") -> void:
+## `player_id` is whose walker it is, and it changes when they choose another character. A model
+## of nobody's gets the first character until dress_suit() says who is in it. `body_id` names one outright.
+func _init(player_id: String = "", body_id: String = "") -> void:
 	_figure.scale = Vector3.ONE * FIGURE_SCALE
 	add_child(_figure)
 	_figure.add_child(_upper)
-	_build_cute()
+	_build_joints()
+	if not HeroBody.has(body_id):
+		_whose = player_id
+		body_id = GameState.hero_of(player_id) if player_id != "" else HeroBody.ids()[0]
+	GameState.loadouts_changed.connect(_follow_choice)
+	GameState.farm_loaded.connect(_follow_choice)
+	_put_on_body(body_id)
 	GameState.skill_picks_changed.connect(_stitch_pins)
 	_pin_owner = player_id
 	_stitch_pins()
@@ -182,60 +187,118 @@ func _init(player_id: String = "") -> void:
 		_forget_readings()
 
 
-## Hangs the modelled parts on the joints they move with. A part stands at its own joint,
-## measured from the ground, and the upper body's voxels sit lower on the short legs.
-func _build_cute() -> void:
-	_hip_voxels = CUTE_HIP_VOXELS
-	_upper.position.y = _upper_rest_y()
+## The joints stay for good, whatever body hangs on them, so a tool in the hand stays there.
+func _build_joints() -> void:
 	for side: int in 2:
 		var end: String = OperatorArt.SIDES[side]
-		var leg: MeshInstance3D = _dyed(OperatorArt.made("leg%s_suit" % end))
-		_figure.add_child(leg)
-		_leg_y = leg.position.y
-		for piece: String in ["boot%s", "boot%s_detail", "leg%s_detail"]:
-			leg.add_child(OperatorArt.made(piece % end, leg.position))
-		var sole := leg.get_child(1) as MeshInstance3D
-		_soles.append(sole.transform * sole.get_aabb())
-		_legs.append(leg)
-		var shoulder: Vector3 = _shoulder(side)
-		var arm: Node3D = _joint(_upper, "Arm" + end, shoulder + _upper_from_ground())
-		arm.add_child(_dyed(OperatorArt.made("arm%s_suit" % end, shoulder)))
-		arm.add_child(OperatorArt.made("arm%s_detail" % end, shoulder))
-		_arms.append(arm)
-		var bend: Vector3 = _bend(side)
-		var elbow: Node3D = _joint(arm, "Elbow" + end, bend - shoulder)
-		elbow.add_child(_dyed(OperatorArt.made("forearm%s_suit" % end, bend)))
-		elbow.add_child(OperatorArt.made("forearm%s_detail" % end, bend))
-		elbow.rotation.x = ELBOW_RAD
-		_elbows.append(elbow)
-		_hands.append(_joint(elbow, "Hand" + end, CUTE_PALM * VOXEL_M))
-	var trunk: Vector3 = -_upper_from_ground()
-	_upper.add_child(_dyed(OperatorArt.made("torso_suit", trunk)))
-	for piece: String in ["torso_detail", "scarf"]:
-		_under_poncho.append(OperatorArt.made(piece, trunk))
-		_upper.add_child(_under_poncho[-1])
-	var neck: Vector3 = OperatorArt.at("hood_suit")
-	_head = _joint(_upper, "Head", neck - trunk)
-	_head.add_child(_dyed(OperatorArt.made("hood_suit", neck)))
-	_head.add_child(OperatorArt.made("head_detail", neck))
-	for bare: String in ["goggles", "hair_out"]:
-		_under_hats.append(OperatorArt.made(bare, neck))
-		_head.add_child(_under_hats[-1])
-	for look: String in ["eyes", "eyes_shut"]:
-		_eyes.append(OperatorArt.made(look, neck))
-		_head.add_child(_eyes[-1])
-	pose_eyes(false)
-	var hook: Vector3 = OperatorArt.at("pack")
+		_legs.append(MeshInstance3D.new())
+		_legs[side].name = ("leg%s_suit" % end).to_pascal_case()
+		_figure.add_child(_legs[side])
+		_arms.append(_joint(_upper, "Arm" + end, Vector3.ZERO))
+		_elbows.append(_joint(_arms[side], "Elbow" + end, Vector3.ZERO))
+		_elbows[side].rotation.x = ELBOW_RAD
+		_hands.append(_joint(_elbows[side], "Hand" + end, Vector3.ZERO))
+	_head = _joint(_upper, "Head", Vector3.ZERO)
 	_hem = _joint(_upper, "Hem", Vector3.ZERO)
-	_pack = _joint(_upper, "Pack", hook - trunk)
+	_pack = _joint(_upper, "Pack", Vector3.ZERO)
+	var hook: Vector3 = OperatorArt.at("pack")
 	_pack.add_child(OperatorArt.made("pack", hook))
 	_wrench = OperatorArt.made("wrench", hook)
 	_pack.add_child(_wrench)
 	_needle = OperatorArt.made("needle", hook)
 	_pack.add_child(_needle)
-	pose_needle(0.0)
 	# Soft contact shadow, a little wider than the boots so they sit in it.
 	_shadow = CuteLook.add_blob_shadow(_figure, Vector2(0.62, 0.62), 0.6)
+
+
+## Hangs a main character's body on the joints.
+func _put_on_body(body_id: String) -> void:
+	_hero = HeroBody.new(self, body_id)
+	_motion = HeroMotion.new()
+	_hip_voxels = _hero.at("leg_l").y / VOXEL_M
+	_leg_y = _hero.at("leg_l").y * 0.5
+	_upper.position.y = _upper_rest_y()
+	_figure.add_child(_hero)
+	_body_parts = _hero.put_on()
+	_suit_materials.append(OperatorArt.edged(_material(SUIT)))
+	_pack.scale = _pack_scale()
+	for side: int in 2:
+		pose_arm(side, 0.0, 0.0)
+	pose_eyes(false)
+	pose_needle(0.0)
+	set_suit(_suit)
+
+
+## Which main character it is: "mika", "timo" or "tuss".
+func body() -> String:
+	return _hero.id
+
+
+## The character `player_id` chose, from now on also when they choose another one.
+func show_hero_of(player_id: String) -> void:
+	_whose = player_id
+	_follow_choice()
+
+
+func _follow_choice() -> void:
+	if _whose != "":
+		set_body(GameState.hero_of(_whose))
+
+
+## Two small happy jumps, where it stands.
+func cheer() -> void:
+	_motion.cheer()
+
+
+## Changes the body of a model that is already standing. Whatever it wears and holds stays on.
+func set_body(body_id: String) -> void:
+	if body_id == _hero.id or not HeroBody.has(body_id):
+		return
+	var seated: bool = _seated
+	set_seated(false)
+	shovel_pose({}, null)
+	put_away_pick()
+	_drop_find()
+	_put_away_pole()
+	_put_away_cup()
+	_figure.transform = Transform3D(Basis.from_scale(Vector3.ONE * FIGURE_SCALE), Vector3.ZERO)
+	# The clothes are cut for the body, so they come off before it goes.
+	var worn := { "parts": _parts, "finish": _finish, "boots": _boot_paint, "coat": _coat_color_id, "poncho": _poncho_id }
+	set_suit_finish("")
+	set_boots("")
+	set_coat_color("")
+	set_poncho("")
+	set_loadout({})
+	for list: Array in [_soles, _eyes, _suit_materials]:
+		list.clear()
+	_hero.free()
+	for part: Node in _body_parts:
+		if is_instance_valid(part):
+			part.free()
+	_body_parts.clear()
+	# The can is made in the size that fits the body, and each body turns the pick its own way.
+	if _fuel_can != null:
+		_fuel_can.free()
+		_fuel_can = null
+	if _pick != null:
+		_pick.basis = Basis.IDENTITY
+	_put_on_body(body_id)
+	for side: int in 2:
+		_legs[side].transform = Transform3D(Basis.IDENTITY, _leg_joint(side))
+	_rest()
+	set_loadout(worn.parts)
+	set_suit_finish(worn.finish)
+	set_boots(worn.boots)
+	set_coat_color(worn.coat)
+	set_poncho(worn.poncho)
+	if _carrier != "":
+		_refresh_can()
+	_place_name_tag()
+	set_seated(seated)
+
+
+func _pack_scale() -> Vector3:
+	return Vector3.ONE * _hero.number("pack_scale")
 
 
 var _finder: MeshInstance3D
@@ -329,6 +392,9 @@ func show_finder(held: bool) -> void:
 
 ## Only a carried tool needs to follow the wrist. The child runs after the walker's pose.
 class HandTool extends SmithToolModel:
+	const TOOL_CLEAR_M: float = 0.03
+	## About how far a turn of the elbow moves the tool up.
+	const TOOL_ARM_M: float = 0.2
 	var walker: WalkerModel
 	var id: int
 	var hand: Dictionary = Smithing.numbers().hand
@@ -362,6 +428,15 @@ class HandTool extends SmithToolModel:
 		arm.rotation = Vector3(hand.lift + walker._arm_pose.x * hand.swing, 0, hand.outward)
 		elbow.rotation.x = hand.bend
 		basis = (arm.basis * elbow.basis).inverse() * hold
+		# These three lean further into a run. The elbow lifts what would touch the ground.
+		for _again: int in 3:
+			var held: Transform3D = walker._figure.transform * walker._upper.transform * arm.transform \
+				* elbow.transform * walker._hands[1].transform * transform * tool.transform
+			var short: float = TOOL_CLEAR_M - (held * bounds).position.y
+			if short <= 0.0:
+				return
+			elbow.rotation.x += short / TOOL_ARM_M
+			basis = (arm.basis * elbow.basis).inverse() * hold
 
 
 func _free_glove() -> bool:
@@ -404,6 +479,7 @@ func _refresh_can() -> void:
 		# Turn the narrow edge towards the leg and put the handle in the glove.
 		_fuel_can.rotation.y = PI / 2.0
 		_fuel_can.position = Vector3(0.05, -0.49, 0.075)
+		_hero.fit_can(_fuel_can)
 		_hands[1].add_child(_fuel_can)
 	if _fuel_can != null:
 		_fuel_can.visible = carried and _digging.is_empty()
@@ -495,7 +571,8 @@ func _process(delta: float) -> void:
 		return
 	if not _digging.is_empty():
 		if _digging.phase == "hold":
-			_motion.advance(self, delta, true)  # both hands are full: no idle meter
+			_motion.advance(self, delta, true)
+			show_meter(false)  # both hands are full
 		_motion.shovel(self, _digging)
 		return
 	if read_one:
@@ -695,12 +772,7 @@ func _show_coffee(now: int) -> void:
 	_sip_lift = lift
 	_sip_hold = 1.0 if still else smoothstep(0.0, SIP_EASE_MS, age) * (1.0 - smoothstep(CoopWalkers.CUP_MS - SIP_EASE_MS, CoopWalkers.CUP_MS, age))
 	_pose_sip()
-	var hood: bool = _wears_hood()
-	# Keep the rim ahead of the glove. Turn the cup's bent straw toward the chin.
-	var upright: Basis = (_arms[1].basis * _elbows[1].basis).inverse()
-	var grip := Vector3(-0.069, -0.046, -0.066) if hood else Vector3(-0.075, -0.088, -0.098)
-	var tilt := Basis(Vector3.RIGHT, (0.017 if hood else 0.28) * lift) * Basis(Vector3.UP, -PI if hood else -2.75)
-	_cup.transform = Transform3D(upright * tilt * 0.042, upright * grip)
+	_cup.transform = _motion.cup_in_hand(self, lift)
 
 
 func _wears_hood() -> bool:
@@ -710,10 +782,7 @@ func _wears_hood() -> bool:
 ## Lays the sip over the last pose of the walk. Doing it twice changes nothing.
 func _pose_sip() -> void:
 	_head.rotation = _head_pose + Vector3(0.15 * _sip_lift * _sip_hold, 0.0, 0.0)
-	# Lower the shoulder to clear even a coat sleeve under the respirator.
-	_arms[1].position = _shoulder(1) + _upper_from_ground() + Vector3(0.015, -0.09, 0.0) * _sip_hold
-	_arms[1].rotation = _arm_pose.lerp(Vector3(0.32 + 0.63 * _sip_lift, 0.0, 0.0), _sip_hold)
-	_elbows[1].rotation.x = lerpf(_elbow_pose, 0.83 + (0.30 if _wears_hood() else 0.48) * _sip_lift, _sip_hold)
+	_motion.sip(self, _sip_lift, _sip_hold)
 
 
 ## Turns leg `side` (0 left, 1 right) about its hip, forward for a positive angle, with the
@@ -744,25 +813,30 @@ func fold_poncho(side: int, angle: float) -> void:
 ## Swings arm `side` forward by `angle` and away from the body by `outward`, with the elbow
 ## bent by `bend` more than the `rest` share of its natural bend.
 func pose_arm(side: int, angle: float, outward: float, bend: float = 0.0, rest: float = 1.0) -> void:
-	_elbows[side].rotation.x = ELBOW_RAD * rest + bend
+	outward += _hero.arm_out
+	_hero.wrists[side].rotation = Vector3.ZERO
+	_elbows[side].rotation = Vector3(ELBOW_RAD * rest + bend, 0.0, 0.0)
 	_arms[side].rotation = Vector3(angle, 0.0, outward * (-1.0 if side == 0 else 1.0))
 	if side == 1:
 		_arm_pose = _arms[1].rotation
 		_elbow_pose = _elbows[1].rotation.x
 
 
-## Leans, squashes and lifts everything above the hips, about the hips.
-func pose_upper(lift_m: float, turn: Vector3, stretch: Vector3) -> void:
+## Leans, squashes and lifts everything above the hips, about the hips. `sway_m` is sideways.
+func pose_upper(lift_m: float, turn: Vector3, stretch: Vector3, sway_m: float = 0.0) -> void:
+	# Legs of one length can rise onto the toes and no higher.
+	lift_m = minf(lift_m, _motion.most_rise(_hero))
 	var hips := Vector3(0.0, HIP_VOXELS * VOXEL_M, 0.0)
 	var pose := Basis.from_euler(turn).scaled_local(stretch)
-	_upper.transform = Transform3D(pose, Vector3(0.0, _upper_rest_y() + lift_m, 0.0) + hips - pose * hips)
+	_upper.transform = Transform3D(pose, Vector3(sway_m, _upper_rest_y() + lift_m, 0.0) + hips - pose * hips)
 	_place_coat()
 
 
 ## The dyed coat panels follow the body, and the coat they lie on.
 func _place_coat() -> void:
 	if _coat_root != null:
-		_coat_root.transform = _figure.transform * _upper.transform * (_hem.transform if _hem != null else Transform3D.IDENTITY)
+		# The coat of a main character sits down by its own bones, so the hem is not pushed up.
+		_coat_root.transform = _figure.transform * _upper.transform
 
 
 func pose_head(turn: Vector3) -> void:
@@ -821,6 +895,8 @@ func _upper_from_ground() -> Vector3:
 ## Puts every joint back as it was built.
 func _rest() -> void:
 	_motion.reset()
+	for wrist: Node3D in _hero.wrists:
+		wrist.rotation = Vector3.ZERO
 	pose_upper(0.0, Vector3.ZERO, Vector3.ONE)
 	pose_head(Vector3.ZERO)
 	pose_pack(Vector3.ZERO)
@@ -865,15 +941,26 @@ func set_seated(on: bool) -> void:
 		leg.scale.z = 1.0 / FIGURE_SCALE if on else 1.0
 		leg.position.y = seated_center.y if on else _leg_y
 		leg.position.z = seated_center.z if on else 0.0
+	_hero.sit(on)
+	_place_coat()
+	_cover_clothes()
 	if _pack != null:
-		_pack.scale = SEATED_PACK if on else Vector3.ONE
+		_pack.scale = _pack_scale() * (SEATED_PACK if on else Vector3.ONE)
 		# The deck beside the seat leaves no room for the wrench.
 		_wrench.visible = not on
 	for side: int in 2:
 		pose_arm(side, SEATED_ARM_RAD if on else 0.0, 0.0)
 		if on:
 			_elbows[side].rotation.x = SEATED_ELBOW_RAD
+	_lay_hands()
 	_place_name_tag()
+
+
+## The hands of a seated main character lie on what it wears.
+func _lay_hands() -> void:
+	if _seated:
+		for side: int in 2:
+			_motion.lay_hand(self, side, _hero.lap(side))
 
 
 func is_seated() -> bool:
@@ -889,6 +976,7 @@ func set_suit(color: Color) -> void:
 	color = Color(str(finish["color"])) if finish.has("color") else _cloth(color)
 	for material: StandardMaterial3D in _suit_materials:
 		material.albedo_color = color
+	_hero.dye(color)
 
 
 ## Puts a suit finish over the suit, or takes it off for the plain or an unknown one.
@@ -907,20 +995,21 @@ func set_suit_finish(id: String) -> void:
 	if not FinishLook.entry(id).has("bands"):
 		return
 	var tint := Color(str(FinishLook.entry(id)["bands"]["color"]))
-	for leg: MeshInstance3D in _legs:
+	for side: int in 2:
+		var leg: Node3D = _hero.leg_part(_hero.tune.band[0], side)
 		var band := MeshInstance3D.new()
 		var ring := CylinderMesh.new()
-		ring.top_radius = KNEE_RADIUS_M
-		ring.bottom_radius = KNEE_RADIUS_M
+		ring.top_radius = float(_hero.tune.band[2])
+		ring.bottom_radius = ring.top_radius
 		ring.height = KNEE_HIGH_M
 		ring.material = OperatorArt.edged(_material(tint))
 		band.mesh = ring
-		band.position.y = KNEE_M
+		band.transform = _hero.band_at(side)
 		leg.add_child(band)
 		_bands.append(band)
 
 
-## Paint on both boots, with a cream wave round the top. "" is the plain leather.
+## Paint on both boots, with a cream wave round the top. "" is the color they come in.
 func set_boots(paint_id: String) -> void:
 	var clean: String = paint_id if TowerTop.is_paint(paint_id) else ""
 	if clean == _boot_paint:
@@ -929,15 +1018,12 @@ func set_boots(paint_id: String) -> void:
 	for trim: MeshInstance3D in _boot_trims:
 		trim.free()
 	_boot_trims.clear()
-	var coat: StandardMaterial3D = null if clean == "" else OperatorArt.edged(_material(TowerTop.paint(clean)))
-	for leg: MeshInstance3D in _legs:
-		var boot := leg.get_child(0) as MeshInstance3D
-		boot.material_override = coat
-		if clean == "":
-			continue
-		var top: AABB = boot.transform * boot.get_aabb()
-		_boot_trims.append(RoundKit.node(leg, "BootTrim", "boot_trim", _boot_wave.bind(Vector2(top.size.x, top.size.z) * 0.5),
-			Vector3(top.get_center().x, top.end.y - BOOT_TRIM_M, top.get_center().z)))
+	_hero.paint_boots("" if clean == "" else "#" + TowerTop.paint(clean).to_html(false))
+	for side: int in 2 if clean != "" else 0:
+		var row: Array = _hero.tune.boot_trim
+		_boot_trims.append(RoundKit.node(_hero.leg_part(row[0], side), "BootTrim", "boot_trim_" + _hero.id,
+			_boot_wave.bind(Vector2(row[2], row[3])), Vector3(0.0, row[1], row[4])))
+	_hero.tuck(_worn())
 
 
 static func _boot_wave(kit: RoundKit, half: Vector2) -> void:
@@ -952,8 +1038,10 @@ func suit_finish() -> String:
 	return _finish
 
 
-## The suit of `player_id` as everybody sees it: their own color, and the finish they wear.
+## `player_id` as everybody sees them: the character they chose in the suit color that is their own,
+## with the finish, poncho and boots they wear.
 func dress_suit(player_id: String) -> void:
+	show_hero_of(player_id)
 	if player_id != _pin_owner:
 		_pin_owner = player_id
 		_stitch_pins()
@@ -1024,43 +1112,51 @@ func set_loadout(parts: Dictionary) -> void:
 	_dressing.clear()
 	for slot: StringName in [Loadout.HEAD, Loadout.UPPER, Loadout.LOWER]:
 		_wear_cute(slot, cleaned[slot])
-	_cover_clothes()
+	_dressed()
+
+
+## The kinds of clothing it has on, for the parts of the body that have to make room.
+func _worn() -> Array[String]:
+	var on: Array[String] = []
+	if _hero.has_part(_parts.get(Loadout.HEAD, "")):
+		on.append("hat")
+		if _wears_hood():
+			on.append("hood")
+	if _hero.has_part(_parts.get(Loadout.UPPER, "")) or _coat_color_id != "":
+		on.append("coat")
+	if _hero.has_part(str(_parts.get(Loadout.LOWER, "")) + "_l"):
+		on.append("trousers")
+	if _poncho_id != "":
+		on.append("poncho")
+	return on
 
 
 ## The fitted pieces of a part: one on the head; one on the body with its sleeves on the arms
 ## and its blanket on the pack; or one on each leg.
 func _wear_cute(slot: StringName, part_id: StringName) -> void:
-	if slot == Loadout.HEAD:
-		for bare: MeshInstance3D in _under_hats:
-			bare.visible = not OperatorArt.has(part_id)
-		_put_on(_head, part_id, OperatorArt.at("hood_suit"))
-	elif slot == Loadout.UPPER:
-		_put_on(_hem, part_id, -_upper_from_ground())
-		_put_on(_pack, part_id + "_roll", OperatorArt.at("pack"))
-		for side: int in 2:
-			_put_on(_arms[side], part_id + "_sleeve" + OperatorArt.SIDES[side], _shoulder(side))
-			_put_on(_elbows[side], part_id + "_cuff" + OperatorArt.SIDES[side], _bend(side))
-	else:
-		for side: int in 2:
-			_put_on(_legs[side], part_id + OperatorArt.SIDES[side], _leg_joint(side))
-
-
-func _put_on(joint: Node3D, piece: String, from: Vector3) -> void:
-	if OperatorArt.has(piece):
-		_dressing.append(OperatorArt.made(piece, from))
-		joint.add_child(_dressing[-1])
+	var pieces: Array[String] = [part_id]
+	if slot == Loadout.UPPER:
+		if OperatorArt.has(part_id + "_roll"):
+			_dressing.append(OperatorArt.made(part_id + "_roll", OperatorArt.at("pack")))
+			_pack.add_child(_dressing[-1])
+		for end: String in OperatorArt.SIDES:
+			pieces.append_array([part_id + "_sleeve" + end, part_id + "_cuff" + end])
+	elif slot == Loadout.LOWER:
+		pieces = [part_id + "_l", part_id + "_r"]
+	for piece: String in pieces:
+		_dressing.append_array(_hero.wear(piece))
 
 
 func _leg_joint(side: int) -> Vector3:
-	return OperatorArt.at("leg%s_suit" % OperatorArt.SIDES[side])
+	return Vector3(_hero.hips[side].x, _leg_y, 0.0)
 
 
 func _shoulder(side: int) -> Vector3:
-	return OperatorArt.at("arm%s_suit" % OperatorArt.SIDES[side])
+	return _hero.at("arm" + OperatorArt.SIDES[side])
 
 
 func _bend(side: int) -> Vector3:
-	return OperatorArt.at("forearm%s_suit" % OperatorArt.SIDES[side])
+	return _hero.at("fore" + OperatorArt.SIDES[side])
 
 
 func loadout() -> Dictionary:
@@ -1089,6 +1185,7 @@ func set_coat_color(color_id: String) -> void:
 	for sleeve: MeshInstance3D in _coat_sleeves:
 		sleeve.free()
 	_coat_sleeves.clear()
+	_dressed()
 	if clean == "":
 		return
 	var tint: Color = Cosmetics.coat_color(clean)
@@ -1096,18 +1193,18 @@ func set_coat_color(color_id: String) -> void:
 	_coat_root.name = "LabCoatColor"
 	_place_coat()
 	add_child(_coat_root)
+	var dye := OperatorArt.edged(_material(tint))
 	for panel: String in ["back_panel", "left_panel", "right_panel"]:
-		var cloth: MeshInstance3D = OperatorArt.made(panel, -_upper_from_ground())
-		cloth.material_override = OperatorArt.edged(_material(tint))
+		var cloth: MeshInstance3D = _hero.made(panel, -_upper_from_ground())
+		cloth.material_override = dye
 		_coat_root.add_child(cloth)
+		_hero.coat_bones.hold(cloth)
 	for side: int in 2:
 		var end: String = OperatorArt.SIDES[side]
-		_arms[side].add_child(OperatorArt.made("sleeve" + end, _shoulder(side)))
-		_elbows[side].add_child(OperatorArt.made("cuff" + end, _bend(side)))
-		for joint: Node3D in [_arms[side], _elbows[side]]:
-			_coat_sleeves.append(joint.get_child(-1))
-			_coat_sleeves[-1].material_override = OperatorArt.edged(_material(tint))
-	_cover_clothes()
+		_coat_sleeves.append_array(_hero.wear("sleeve" + end) + _hero.wear("cuff" + end))
+	for sleeve: MeshInstance3D in _coat_sleeves:
+		sleeve.material_override = dye
+	_dressed()
 
 
 func coat_color() -> String:
@@ -1123,7 +1220,7 @@ func set_poncho(color_id: String) -> void:
 	if clean == _poncho_id:
 		return
 	_poncho_id = clean
-	_cover_clothes()
+	_dressed()
 	if clean == "":
 		for part: MeshInstance3D in _poncho_parts:
 			part.free()
@@ -1132,11 +1229,10 @@ func set_poncho(color_id: String) -> void:
 	if _poncho_parts.is_empty():
 		# The lap has its own cut, so it follows the body without the coat's seated squash.
 		for piece: String in ["poncho_front", "poncho_lap", "poncho_back"]:
-			_poncho_parts.append(OperatorArt.made(piece, -_upper_from_ground()))
+			_poncho_parts.append(_hero.made(piece, -_upper_from_ground()))
 			_upper.add_child(_poncho_parts[-1])
 		for side: int in 2:
-			_poncho_parts.append(OperatorArt.made("poncho" + OperatorArt.SIDES[side], _shoulder(side)))
-			_arms[side].add_child(_poncho_parts[-1])
+			_poncho_parts.append_array(_hero.wear("poncho" + OperatorArt.SIDES[side]))
 		_place_poncho()
 	var tint: Color = UmbraPeople.PONCHOS[clean]
 	var wool := OperatorArt.edged(_material(tint))
@@ -1163,22 +1259,28 @@ func _place_poncho() -> void:
 			kept = CART_HEM if _in_cart() else SAT_ON_HEM
 		front.scale.y = kept
 		# The front hangs at the body's joint, so its collar is measured from there.
-		var at: Vector3 = OperatorArt.at("poncho_front")
+		var at: Vector3 = _hero.at("poncho_front")
 		front.position = at + _upper_from_ground() + Vector3(0.0, (COLLAR_M - at.y) * (1.0 - kept), 0.0)
+
+
+func _dressed() -> void:
+	_hero.tuck(_worn())
+	_cover_clothes()
 
 
 func _cover_clothes() -> void:
 	var show_under: bool = _poncho_id == ""
-	for piece: MeshInstance3D in _under_poncho:
-		piece.visible = show_under
 	for piece: MeshInstance3D in _dressing:
 		var joint: Node = piece.get_parent()
-		if joint == _hem or joint in _arms or joint in _elbows:
+		if joint == _hem or joint == _upper or joint in _arms or joint in _elbows or joint in _hero.sleeves:
 			piece.visible = show_under
+		elif joint in _hero.thighs:
+			piece.scale.z = SEATED_TROUSERS if _seated else 1.0
 	if _coat_root != null:
 		_coat_root.visible = show_under
 	for piece: MeshInstance3D in _coat_sleeves:
 		piece.visible = show_under
+	_lay_hands()
 
 
 ## Sets the floating co-op name tag above the character (name + total-level title).
@@ -1243,14 +1345,6 @@ func _joint(parent: Node3D, joint_name: String, at: Vector3) -> Node3D:
 	made.position = at
 	parent.add_child(made)
 	return made
-
-
-## Makes a modelled part take the suit's color.
-func _dyed(part: MeshInstance3D) -> MeshInstance3D:
-	if _suit_materials.is_empty():
-		_suit_materials.append(OperatorArt.edged(_material(SUIT)))
-	part.material_override = _suit_materials[0]
-	return part
 
 
 ## The suit's color as the modelled clothes wear it: a pale suit is a shade deeper, or the
