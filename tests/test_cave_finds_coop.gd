@@ -19,7 +19,7 @@ func _visit(farm: GameStateScript, guest: Node) -> String:
 	var copy: GameStateScript = guest.commands.state
 	var who: String = copy.local_player_id
 	var day := GameClock.get_day_index()
-	for place: String in ["lava_crawl", "valles_crawl", "olympus_crawl", "polar_crawl"]:
+	for place: String in DataManager.get_value(CaveFinds.TABLE, "places"):
 		var area := WalkArea.get_area(place)
 		var deal := CaveFinds.deal(farm.world_seed, place, day)
 		if deal != CaveFinds.deal(copy.world_seed, place, day):
@@ -50,6 +50,9 @@ func _visit(farm: GameStateScript, guest: Node) -> String:
 		if _host_end.commands.execute(HOST, &"grab_drifter", [deal[0].id, day]) != CaveFinds.word("gone"):
 			return "The host gets the same one."
 	var late: Node = _join()
-	if late == null or late.commands.state.belt_finds_taken != farm.belt_finds_taken or CaveFinds.left(late.commands.state, "polar_crawl").size() != 4:
+	if late == null or late.commands.state.belt_finds_taken != farm.belt_finds_taken:
 		return "Whoever joins late does not know."
+	for place: String in [PolarCrawl.ID, AquiferCrawl.ID, IceCrawl.ID]:
+		if CaveFinds.left(late.commands.state, place).size() != 4:
+			return "Whoever joins late has the wrong number in %s." % place
 	return ""

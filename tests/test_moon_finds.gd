@@ -11,10 +11,11 @@ const ME: String = "player_1"
 const PAL: String = "player_2"
 const DAY: int = 65
 const MOONS: Array[String] = [Shuttle.PHOBOS, Shuttle.DEIMOS]
-const MANY: Dictionary[String, int] = { Shuttle.PHOBOS: 4, Shuttle.DEIMOS: 6 }
+const MANY: Dictionary[String, int] = { Shuttle.PHOBOS: 4, Shuttle.DEIMOS: 6, Shuttle.OWN: 6 }
 const OWN: Dictionary[String, Array] = {
 	Shuttle.PHOBOS: ["phobos_potato", "wind_up_shuttle"],
 	Shuttle.DEIMOS: ["chocolate_coin", "mars_marble"],
+	Shuttle.OWN: ["whisker_rock", "radish_boot", "eclipse_cookie", "royal_pea"],
 }
 
 var _belt: RefCounted = Belt.new()
@@ -34,7 +35,9 @@ func _on(body: Callable, world_seed: int = GameState.world_seed) -> String:
 
 
 func test_every_kind_has_its_words_its_good_and_its_look() -> String:
-	for moon: String in MOONS:
+	if DriftFinds.kinds(Shuttle.OWN).size() != 10:
+		return "The shelf by the flag needs ten kinds."
+	for moon: String in MANY:
 		var said: String = _belt._check_kinds(moon, Look.find)
 		if said != "":
 			return said
@@ -46,7 +49,7 @@ func test_every_kind_has_its_words_its_good_and_its_look() -> String:
 
 
 func test_a_day_deals_four_and_six_and_every_kind_comes_up() -> String:
-	for moon: String in MOONS:
+	for moon: String in MANY:
 		var seen: Dictionary = {}
 		for day: int in 60:
 			var deal := DriftFinds.deal(77, moon, day)
@@ -63,13 +66,13 @@ func test_a_day_deals_four_and_six_and_every_kind_comes_up() -> String:
 
 func test_the_host_gives_each_find_once_and_saves_it() -> String:
 	return _belt._with_day(func() -> String:
-		for moon: String in MOONS:
+		for moon: String in MANY:
 			var farm: State = _belt._farm(moon)
 			var many := MANY[moon]
 			var say := func(key: String) -> String: return DriftFinds.word(key, moon)
 			if farm.grab_drifter(moon + ":0", DAY - 1, ME) != say.call("moved") or farm.grab_drifter("%s:%d" % [moon, many], DAY, ME) != say.call("moved"):
 				return "Something that is not there was taken on %s." % moon
-			for other: String in [Shuttle.BELT] + MOONS:
+			for other: String in [Shuttle.BELT] + MANY.keys():
 				if other != moon and farm.grab_drifter(other + ":0", DAY, ME) != DriftFinds.word("closer", other):
 					return "One takes what is at %s from %s." % [other, moon]
 			var deal := DriftFinds.deal(77, moon, DAY)
@@ -93,7 +96,7 @@ func test_the_host_gives_each_find_once_and_saves_it() -> String:
 
 
 ## A claim at the belt and the other hubs are built on the same class, and have none of these.
-func test_only_the_two_moons_have_them() -> String:
+func test_the_belt_does_not_have_the_moons_finds() -> String:
 	return await _belt._on(func(hub: BeltHub) -> String:
 		return "" if hub.finds == null and hub.find_children("FindsRack", "", true, false).size() == 1 else "The belt has the moons' finds.")
 

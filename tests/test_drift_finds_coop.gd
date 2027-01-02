@@ -23,6 +23,10 @@ func test_a_guest_lifts_the_hats_by_the_hosts_word() -> String:
 	return _play(_visit.bind(Shuttle.HULLABALOO))
 
 
+func test_a_guest_scoops_the_dust_by_the_hosts_word() -> String:
+	return _play(_visit.bind(Shuttle.OWN))
+
+
 func _visit(farm: GameStateScript, guest: Node, place: String) -> String:
 	var copy: GameStateScript = guest.commands.state
 	var who: String = copy.local_player_id
