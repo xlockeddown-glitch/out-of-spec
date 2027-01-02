@@ -338,6 +338,59 @@ func test_the_weasel_is_found_and_a_wrong_hole_is_free() -> String:
 		return "")
 
 
+## Each screen moves its own weasel, so its owner's mini-game setting is the only one that counts, for a host and a guest.
+func test_the_weasel_follows_the_players_own_mini_game_setting() -> String:
+	return await _on(Shuttle.OUTER_MOONS, func(hub: MoonHub) -> String:
+		var weasel := hub.weasel
+		weasel.set_process(false)
+		var stage := MoonAnimal.Stage
+		var held: int = MinigameSettings.mode()
+		var sent: Array = []
+		var was_guest: bool = FarmCommands.guest
+		var remote: Callable = FarmCommands.remote
+		var said: String = ""
+		for guest: bool in [false, true]:
+			var took: Dictionary[int, float] = {}
+			for mode: int in [MinigameSettings.Mode.STANDARD, MinigameSettings.Mode.RELAXED, MinigameSettings.Mode.SHARP]:
+				MinigameSettings.set_mode(mode)
+				GameState.animals_met = {}
+				_stand_by(hub, weasel.global_position, Vector3(0, 0, 3.0))
+				weasel.turn = 0
+				weasel.use()
+				_run(weasel, func() -> bool: return weasel.stage == stage.PLAY)
+				var from: float = weasel._life
+				_run(weasel, func() -> bool: return weasel.stage == stage.CHOOSE, 20.0)
+				took[mode] = weasel._life - from
+				weasel.finish()
+			var usual: float = took[MinigameSettings.Mode.STANDARD]
+			if said == "" and (took[MinigameSettings.Mode.RELAXED] < usual * 1.25 or took[MinigameSettings.Mode.SHARP] > usual * 0.9):
+				said = "the digging takes %s seconds" % [took]
+			MinigameSettings.set_mode(MinigameSettings.Mode.OFF)
+			GameState.animals_met = {}
+			_stand_by(hub, weasel.global_position, Vector3(0, 0, 3.0))
+			weasel.turn = 0
+			if guest:
+				FarmCommands.guest = true
+				FarmCommands.remote = func(action: StringName, args: Array) -> String:
+					sent.append([action, args])
+					return MoonMeetings.reply(weasel.plan, args[3]).line
+			weasel.use()
+			if said == "" and (weasel.stage != stage.CHOOSE or weasel.hole_clicks.any(func(hole: Clickable) -> bool: return hole.enabled)):
+				said = "with mini-games off there is still something to follow or to pick"
+			_run(weasel, func() -> bool: return weasel.stage == stage.SHOW, 2.0)
+			FarmCommands.guest = was_guest
+			FarmCommands.remote = remote
+			if said == "" and (weasel.stage != stage.SHOW or not weasel.good or weasel.sits != weasel.plan.answer):
+				said = "one press does not bring it out: %s" % weasel._reply
+			if said == "" and (not sent.is_empty() if not guest else sent.size() != 1 or sent[0][0] != &"meet_moon_animal" or sent[0][1][3] != weasel.plan.answer):
+				said = "guest %s sent %s" % [guest, sent]
+			if said == "" and not guest and not GameState.met_today("snow_weasel", ME):
+				said = "the host did not write the meeting down"
+			weasel.finish()
+		MinigameSettings.set_mode(held)
+		return said)
+
+
 ## Every bump of snow stays between the holes, and the sister never digs into the same one.
 func test_the_digging_can_be_followed() -> String:
 	return await _on(Shuttle.OUTER_MOONS, func(hub: MoonHub) -> String:

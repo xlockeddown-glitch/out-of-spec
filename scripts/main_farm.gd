@@ -913,6 +913,9 @@ func _ready() -> void:
 func _setup_hint_and_prompt() -> void:
 	_toolbar = FarmToolbar.new()
 	_toolbar.battery_flat.connect(_show_inspect.bind("Battery's flat. It fills up overnight."))
+	_toolbar.rows_changed.connect(func() -> void:
+		_north._stand_by_phone()
+		_fit_hint())
 	_hover_hint.get_parent().add_child(_toolbar)
 	_shovel = FarmShovel.new()
 	_shovel.bar = _toolbar
