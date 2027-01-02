@@ -9786,16 +9786,16 @@ func call_recovery_flight(player_id: String = "") -> String:
 	return ""
 
 
-## Whether a long haul's row of `player_id` is kept while they are away from the session: it is a
-## long haul and its end has not come.
+## Whether an expedition's row of `player_id` (a moon expedition or long haul) is kept while they
+## are away from the session: it is an expedition and its end has not come.
 func _haul_row_stays(player_id: String) -> bool:
 	var row: Variant = shuttle_trips.get(player_id)
-	return row is Dictionary and Shuttle.is_long_haul(str((row as Dictionary).get("moon", ""))) \
+	return Shuttle.is_expedition(row) \
 			and GameClock.elapsed_days < float((row as Dictionary).get("ends_at", 0.0)) - Shuttle.EPSILON_H / 24.0
 
 
-## Host: a guest joins who has a long haul still open: they are back in the hub camp, never at
-## home (no free way home by dropping and coming back). One whose haul has ended is simply home.
+## Host: a guest joins who has an expedition still open: they are back in the hub camp, never at
+## home (no free way home by dropping and coming back). One whose trip has ended is simply home.
 func _restore_trip_on_return(player_id: String) -> void:
 	if FarmCommands.guest or not shuttle_trips.has(player_id):
 		return
@@ -9974,7 +9974,7 @@ func _settle_trips_on_load() -> void:
 		if id != local_player_id:
 			if not _haul_row_stays(id):
 				shuttle_trips.erase(id)
-				badge_dose.erase(id)  # a day trip's guest is not here; a long haul's waits for them
+				badge_dose.erase(id)  # a day trip's guest is not here; an unfinished expedition waits for them
 		elif (not Shuttle.is_expedition(shuttle_trips[id]) and TunnelRecall.closed(GameClock.elapsed_days)) 				or GameClock.elapsed_days >= float(shuttle_trips[id]["ends_at"]) - Shuttle.EPSILON_H / 24.0:
 			var moon: String = str(shuttle_trips[id]["moon"])
 			var planned: bool = Shuttle.is_expedition(shuttle_trips[id]) and not Shuttle.is_long_haul(moon)

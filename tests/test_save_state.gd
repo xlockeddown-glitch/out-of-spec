@@ -772,6 +772,83 @@ func test_paid_camp_night_survives_same_day_save_and_drops_next_day() -> String:
 	return problem
 
 
+class _SoloSession extends Node:
+	signal player_joined(who: String)
+	signal player_left(who: String)
+	var players: Array[String] = []
+	func is_guest() -> bool:
+		return false
+	func is_hosting() -> bool:
+		return true
+	func someone_joining() -> bool:
+		return false
+
+
+class _FakeClock extends Node:
+	var paused: bool = false
+	var morning_waits: bool = false
+	var skips: int = 0
+	func skip_to_next_morning() -> void:
+		skips += 1
+
+
+func test_guest_expedition_survives_reload_while_day_trip_drops_and_day_ends() -> String:
+	var held_days: float = GameClock.elapsed_days
+	GameClock.elapsed_days = GameClock.elapsed_at_hour(6, 12.0)
+	var farm: GameStateScript = _make_state()
+	var host: String = farm.HOST_PLAYER_ID
+	var guest_exp: String = "player_2"
+	var guest_day: String = "player_3"
+	var exp_end: float = Shuttle.expedition_end(GameClock.elapsed_days)
+	farm.shuttle_trips[guest_exp] = { "moon": Shuttle.DEIMOS, "ends_at": exp_end, "expedition": true }
+	farm.shuttle_trips[guest_day] = { "moon": Shuttle.PHOBOS, "ends_at": GameClock.elapsed_days + 0.25 }
+	var saved: Dictionary = bytes_to_var(var_to_bytes(farm.farm_to_dict()))
+	var loaded: GameStateScript = _make_state()
+	var problem: String = loaded.farm_from_dict(saved)
+	if problem == "" and not loaded.shuttle_trips.has(guest_exp):
+		problem = "An unfinished guest expedition must survive a host reload."
+	if problem == "" and loaded.shuttle_trips.has(guest_day):
+		problem = "A guest day trip must still drop on reload."
+	# Absent guest must not block the day from ending or trigger expedition recall while away.
+	var beds: Node = preload("res://scripts/autoload/CoopBeds.gd").new()
+	var session := _SoloSession.new()
+	session.players = [host]
+	var clock := _FakeClock.new()
+	beds.start(session, clock)
+	beds.cooldown_ms = 0
+	if problem == "":
+		var bed_err: String = beds.go_to_bed(host)
+		if bed_err != "" or clock.skips != 1:
+			problem = "An absent guest's expedition blocked the day from ending (%s, skips=%d)." % [bed_err, clock.skips]
+	# At 02:00 with the guest still absent, expedition recall must not charge or recall them.
+	if problem == "":
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(6, 26.0)
+		var credits_before: int = loaded.credits
+		loaded.recall_beds = _HoldBeds.new()
+		loaded._tick_expeditions()
+		if loaded.credits != credits_before or not loaded.shuttle_trips.has(guest_exp):
+			problem = "An absent guest was recalled or charged while away."
+	# Returning before ends_at puts the guest back at the Deimos hub.
+	if problem == "":
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 9.0)
+		loaded._restore_trip_on_return(guest_exp)
+		if loaded.place_of(guest_exp) != Shuttle.DEIMOS or not loaded.shuttle_trips.has(guest_exp):
+			problem = "A returning guest with an open expedition must return to the Deimos hub."
+	# After ends_at passes, the expedition drops cleanly.
+	if problem == "":
+		GameClock.elapsed_days = exp_end + 0.1
+		loaded._restore_trip_on_return(guest_exp)
+		if loaded.shuttle_trips.has(guest_exp):
+			problem = "A finished guest expedition must drop once its end has passed."
+	GameClock.elapsed_days = held_days
+	beds.free()
+	session.free()
+	clock.free()
+	farm.free()
+	loaded.free()
+	return problem
+
+
 
 func test_unit_grade_legacy_and_day_zero() -> String:
 	var held: float = GameClock.elapsed_days
