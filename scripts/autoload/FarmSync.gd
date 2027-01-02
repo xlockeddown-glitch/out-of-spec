@@ -409,9 +409,15 @@ static func join(bytes: PackedByteArray, farm: Node = GameState) -> String:
 	# The farm this machine had open is no longer the one in memory, so it must
 	# not be saved over, even after leaving.
 	SaveGame.farm_open = false
-	GameClock.elapsed_days = got["data"]["clock"]["elapsed_days"]
+	var incoming: Dictionary = got["data"]["farm"]
+	var incoming_day: float = float(got["data"]["clock"]["elapsed_days"])
+	var incoming_seed: int = int(incoming.get("world_seed", 0))
+	var incoming_guests: Variant = incoming.get("guest_ids", {})
+	var kept_buffs: Dictionary = MealBuffs.keep_on_rejoin(incoming_seed, farm.local_player_id, incoming_guests, incoming_day)
+	GameClock.elapsed_days = incoming_day
 	_follow(got["data"]["clock"], farm)
-	farm.restore_checked_farm(got["data"]["farm"])
+	farm.restore_checked_farm(incoming)
+	MealBuffs.note_join(incoming_seed, farm.local_player_id, incoming_guests, incoming_day, kept_buffs)
 	# Loading a farm forgets everyone's place; the host's word comes back.
 	_follow_places(got["data"]["clock"], farm)
 	# Loading a farm clears the lockout stamps too (they are not saved); the host's come back.
