@@ -57,11 +57,15 @@ func test_host_and_guest_answer_apart_then_compare() -> String:
 		var right: Variant = net._ask(guest, Bench.ANSWER, [Q.ID, float(Q.CONCLUSION)])
 		if not right is Dictionary or not right.ok:
 			return "The blind trial did not open the boot trial."
-		for i: int in int(Q.tune().boot_rounds):
-			var tape := Q.tapes(farm, day, i, true)
-			var got: Variant = net._ask(guest, Bench.ANSWER, [Q.ID, float(Q.answer_for(0, i, tape.odd, true))])
-			if not got is Dictionary or not got.ok:
-				return "The boot trial stopped."
+		for retry: bool in [true, false]:
+			for i: int in int(Q.tune().boot_rounds):
+				var tape := Q.tapes(farm, day, i, true)
+				var choice := posmod(int(tape.odd) + int(retry), Q.TAPE_COUNT)
+				var got: Variant = net._ask(guest, Bench.ANSWER, [Q.ID, float(Q.answer_for(0, i, choice, true))])
+				if not got is Dictionary or not got.ok:
+					return "The boot trial stopped."
+			if retry and (SideCase.stage_of(farm, Q.ID) != "boots" or Q.attempts(farm.side_state[Q.ID], 0) != 0):
+				return "A failed control should offer a fresh try."
 		net._host_sync.send_farm()
 		return "" if (Bench.paid(farm, Q.ID, xp + 80, credits, who)
 			and is_equal_approx(GameClock.elapsed_days - before, 2.0 * SideCase.WRONG_DAYS)

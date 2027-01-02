@@ -17,6 +17,7 @@ const PLUM := Color(0.49, 0.33, 0.50)
 var quest: String
 var _person: NpcFigure
 var _reading: Label3D
+var _reading_day: int = 0
 
 static func tune(id: String) -> Dictionary:
 	return DataManager.get_value(&"side_quests", "tunnel_benches/" + id)
@@ -87,11 +88,10 @@ func _refresh() -> void:
 func _update_reading() -> void:
 	if _reading:
 		_reading.visible = QuestEngine.is_done(GameState, quest)
-		if _reading.visible:
-			var tenths := LiftCrackQuest.daily_reading(GameClock.get_day_index())
-			var label := LiftCrackQuest.mm(tenths) + " mm"
-			if label != _reading.text:
-				_reading.text = label
+		var today := GameClock.get_day_index()
+		if _reading.visible and _reading_day != today:
+			_reading_day = today
+			_reading.text = LiftCrackQuest.mm(LiftCrackQuest.daily_reading(today)) + " mm"
 
 func _piece(parent: Node3D, mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
 	var piece := TunnelLook.part(mesh, at, TunnelLook.flat_mat(color))
