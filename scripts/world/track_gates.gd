@@ -254,7 +254,8 @@ func _refresh() -> void:
 			posts.get_or_add(piece.zone, []).append(piece.at)
 	for row: Dictionary in _settings.tracks:
 		var ends: Array = posts.get(row.zone, [])
-		spans.append(ends.size() == 2 and _passes(ends[0], ends[1], built))
+		# Power lines already cross the sinkhole, and a cable at the canyon would run through its name.
+		spans.append(row.get("cable", true) and ends.size() == 2 and _passes(ends[0], ends[1], built))
 	if now != shown or spans != _clear_spans:
 		shown = now
 		_clear_spans = spans

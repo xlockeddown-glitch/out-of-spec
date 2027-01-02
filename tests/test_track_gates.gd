@@ -199,6 +199,7 @@ func _on_farm(_world: RefCounted, farm: Node) -> String:
 	var gates := world.get_node_or_null("TrackGates") as Gates
 	if gates == null or gates.street != world.get_node("StreetKit"):
 		return "The farm has no gates connected to its street kit."
+	var names: Array = []
 	for row: Array in [["PolarTrack", GameState.POLAR_PAD, "POLAR CAPS", farm.VERB_POLAR_TRACK],
 			["ClimbTrack", GameState.OLYMPUS_PAD, "OLYMPUS MONS", farm.VERB_OLYMPUS_CLIMB],
 			["CanyonRoad", GameState.VALLES_PAD, "VALLES MARINERIS", farm.VERB_VALLES_ROAD]]:
@@ -212,6 +213,7 @@ func _on_farm(_world: RefCounted, farm: Node) -> String:
 		if not labels.any(func(label: Label3D) -> bool:
 			return label.text == row[2] and label.position == Vector3.UP * 3.6 and label.no_depth_test):
 			return "%s lost its label." % row[0]
+		names.append_array(labels.filter(func(label: Label3D) -> bool: return label.text == row[2]))
 	# The sinkhole has a centered parking box and its label is on the road sign.
 	var sinkhole := world.get_node_or_null("SinkholePad") as ParkingPad
 	var spring := world.get_node_or_null("SoftSinkhole") as MeshInstance3D
@@ -231,4 +233,33 @@ func _on_farm(_world: RefCounted, farm: Node) -> String:
 	var billboard := signs.get_node_or_null("Sign_flooded_aquifer/Billboard") as Label3D
 	if billboard == null or not billboard.no_depth_test or billboard.position != Vector3.UP * ExitSignposts.BILLBOARD_HEIGHT_M:
 		return "The sinkhole road label moved or lost its visibility."
+	# Last, for this moves the farm's own pieces about.
+	for world_seed: int in 8:
+		gates.layout(world_seed, 3)
+		for label: Label3D in names:
+			var problem := _cable_off_label(gates, label)
+			if problem != "":
+				return "Seed %d. %s" % [world_seed, problem]
+	return ""
+
+
+## On screen no gate's cable or flags may run through the name of the place.
+func _cable_off_label(gates: Gates, label: Label3D) -> String:
+	var view := Basis.from_euler(Vector3(deg_to_rad(-35.264), deg_to_rad(45.0), 0.0))
+	# A billboard's box is a cube, so only its width is the real one.
+	var half := Vector2(label.get_aabb().size.x, label.font_size * label.pixel_size) * 0.5
+	if half.x < 0.5:
+		return "The label %s has no size." % label.text
+	for track: Dictionary in gates._settings.tracks:
+		var ends: Array[Vector3] = []
+		for piece: Dictionary in gates.pieces:
+			if piece.zone == track.zone and piece.post:
+				ends.append(piece.pose.origin + Vector3.UP * float(gates._settings.spool_m))
+		if ends.size() != 2 or not track.get("cable", true):
+			continue
+		for k: int in 101:
+			var off := (StreetKit.cable_point(ends[0], ends[1], gates._settings.sag_m, k / 100.0) - label.global_position) * view
+			# The flags hang about half a meter under the cable.
+			if absf(off.x) < half.x and off.y > -half.y and off.y - 0.5 < half.y:
+				return "The cable at %s runs through the label %s." % [track.zone, label.text]
 	return ""

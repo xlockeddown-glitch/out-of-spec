@@ -6,10 +6,11 @@ import numpy as np
 
 from build_models import TEAL
 from cute_mesh_glb import rotation_to
-from cute_nature import (CREAM, DEEP_TEAL, HONEY, ICE, SAGE, SAGE_DARK, SAGE_LIGHT, SAND,
-                         SOIL_DARK, SOIL_TOP, TEAL_DARK_LIGHT)
+from cute_nature import (CREAM, DEEP_TEAL, HONEY, ICE, ROCK, ROCK_LIGHT, ROCK_SHADOW, SAGE, SAGE_DARK,
+                         SAGE_LIGHT, SAND, SOIL_DARK, SOIL_TOP, TEAL_DARK_LIGHT)
 from cute_station_lanes import Lane
 from cute_terrain import _loft
+from cute_track_gates import mound
 
 # The red and sunlit faces of RoadLandmarks' slot canyon.
 SHALE, COPPER = "#B75949", "#DC7955"
@@ -22,7 +23,7 @@ def sandstone(s, x, z, width, height):
     plan *= (width*(1 + .07*np.sin(3*a+x) + .04*np.cos(5*a)))[:, None]
     dip = .085*np.sin(a+.5) + .035*np.cos(3*a)
     _loft(s, (x, z), plan, [
-        (0, -.14), (.88, -.14), (1, .12*height), (.97, height*(.29+dip)),
+        (0, -.36), (.88, -.36), (1, .12*height), (.97, height*(.29+dip)),
         (.81, height*(.37+dip)), (.82, height*(.51+dip)), (.9, height*(.58+dip)),
         (.88, height*(.76+dip)), (.78, height*(.89+dip)), (.53, height*(.96+.4*dip)), (0, height),
     ], [(3, "prop", SHALE), (4, "prop", COPPER), (5, "prop", CREAM),
@@ -52,11 +53,28 @@ def canyon_post():
     return s
 
 
+def hoodoo(s, x, z, width, height, turn=0.):
+    """A soft pillar worn into three layers. Each layer stands back from the one below, so the
+    cream seams also show from the game's high camera."""
+    a = np.arange(18)*tau/18
+    plan = np.column_stack((np.cos(a), .88*np.sin(a)))
+    plan *= (width*(1 + .06*np.sin(3*a+turn) + .035*np.cos(5*a+turn*2)))[:, None]
+    dip = .022*np.sin(a+turn)
+    rings = [(1.04, .06), (1.03, .21), (.97, .28), (.86, .32), (.80, .36), (.80, .42), (.88, .46), (.91, .54),
+             (.87, .62), (.76, .67), (.69, .70), (.68, .76), (.74, .80), (.73, .88), (.62, .95), (.36, .99)]
+    _loft(s, (x, z), plan, [(0, -.36), (.98, -.36), *((r, height*(y+dip)) for r, y in rings), (0, height)],
+          [(5, "prop", SHALE), (7, "prop", CREAM), (11, "prop", COPPER), (13, "prop", CREAM), (18, "prop", SHALE)])
+
+
 def canyon_stones():
+    """Three banded pillars of different heights, standing in their own red sand."""
     s = Lane("canyon_stones")
-    sandstone(s, -.22, -.04, .53, .77)
-    sandstone(s, .41, .09, .39, .41)
-    sandstone(s, .03, .4, .23, .23)
+    mound(s, SHALE, (.02, .05), (.80, .66), .07, .10, .7)
+    hoodoo(s, -.20, -.12, .40, 1.12, .4)
+    hoodoo(s, .36, -.02, .31, .70, 2.1)
+    hoodoo(s, .04, .37, .23, .40, 4.)
+    for x, z, r in ((-.54, .26, .09), (.44, .42, .07)):
+        s.body(COPPER, (x, .06, z), (r, r*.75, r*.9), .8, .9, None, 5, 9)
     return s
 
 
@@ -72,18 +90,21 @@ def rope_rail():
     return s
 
 
-def moss(s, x, z, r):
-    s.body(DEEP_TEAL, (x, .09*r, z), (r, .65*r, .87*r), .77, .8, lat=6, lon=11)
-    for dx, dz, size, color in ((-.22, -.04, .77, SAGE_DARK), (.35, .21, .53, SAGE), (.01, .5, .34, SAGE_LIGHT)):
-        s.body(color, (x+dx*r, .6*r, z+dz*r), (size*r, size*r*.37, size*r*.82),
+def moss(s, x, z, r, stone=ROCK):
+    """A gray stone with moss lying over its crown."""
+    s.body(stone, (x, .12*r, z), (r, .72*r, .87*r), .77, .8, lat=7, lon=13)
+    for dx, dz, size, color in ((-.16, -.06, .74, SAGE_DARK), (.30, .18, .50, SAGE), (-.08, .46, .30, SAGE_LIGHT)):
+        s.body(color, (x+dx*r, .6*r, z+dz*r), (size*r, size*r*.40, size*r*.82),
                .86, 1, rotation_to((dx, 1, dz)), 5, 9)
 
 
 def moss_stones():
     s = Lane("moss_stones")
-    moss(s, -.2, .05, .5)
-    moss(s, .36, -.08, .36)
-    s.tuft((.2, .08, .22), .37, 5)
+    mound(s, SAGE_DARK, (.04, .04), (.72, .56), .035, .12, 1.6)
+    moss(s, -.2, -.02, .47)
+    moss(s, .36, -.08, .33, ROCK_LIGHT)
+    moss(s, .12, .36, .19, ROCK_SHADOW)
+    s.tuft((.50, .02, .24), .34, 6)
     return s
 
 
@@ -98,7 +119,8 @@ def mushroom(s, x, z, r):
 
 def glowcaps():
     s = Lane("glowcaps")
-    moss(s, .13, -.15, .32)
+    mound(s, SAGE_DARK, (0, .02), (.52, .46), .035, .12, .3)
+    moss(s, .15, -.17, .30)
     for x, z, r in ((-.22, -.07, .29), (.19, .11, .2), (-.09, .29, .14)):
         mushroom(s, x, z, r)
     return s
@@ -115,7 +137,7 @@ def handwheel(s, y, z):
 def aquifer_post():
     """A narrow standpipe with a glowing water level and a brass-capped valve."""
     s = Lane("aquifer_post")
-    s.turned(DEEP_TEAL, [(0, -.17), (.43, -.17), (.43, .19), (.38, .3), (.29, .34),
+    s.turned(DEEP_TEAL, [(0, -.36), (.43, -.36), (.43, .19), (.38, .3), (.29, .34),
                          (.26, 1.55), (.19, 1.66), (.18, 3.98), (0, 4.01)])
     for y, r in ((.43, .31), (1.46, .31), (1.8, .25), (2.98, .25), (3.55, .31), (3.92, .31)):
         s.disc(COPPER, (0, y, 0), r, .095)
@@ -134,6 +156,7 @@ def aquifer_post():
 
 def drip_barrel():
     s = Lane("drip_barrel")
+    mound(s, SAGE_DARK, (0, .02), (.57, .48), .03, .12, 2.4)
     s.body(SOIL_DARK, (.09, -.035, 0), (.35, .094, .35), .64, 1)
     s.barrel((.09, 0), .39, .84)
     s.disc(TEAL_DARK_LIGHT, (.09, .805, 0), .289, .021)
@@ -150,6 +173,8 @@ def drip_barrel():
 
 def water_pipe():
     s = Lane("water_pipe")
+    for side in (-1, 1):
+        mound(s, SAGE_DARK, (side*.56, .03), (.25, .25), .05, .12, side+2.)
     s.rod(COPPER, .136, [(-.58, -.16, 0), (-.58, .36, 0), (-.51, .5, 0), (-.37, .56, 0),
                          (.37, .56, 0), (.51, .5, 0), (.58, .36, 0), (.58, -.16, 0)], 12)
     for side in (-1, 1):
