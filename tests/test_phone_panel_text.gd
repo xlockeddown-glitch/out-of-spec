@@ -77,7 +77,7 @@ func _full_phone(window: Vector2i, gossamer: String, damaged: bool, at_bay: bool
 	hud._pinned_label.text = "PINNED: Terracotta Knee - Wrap the steering encoder"
 	hud._pinned_label.show()
 	if at_bay:
-		hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your tractor. Carrying 2.", 6, 2, false)
+		hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your rover. Carrying 2.", 6, 2, false)
 		hud.show_wheel_service("RE-TORQUE WHEEL NUTS", true)
 		hud.show_standards([
 			{ "id": "field_meter_dc", "text": "BUY FM-3 FIELD METER: 250 CR + 2 CRYSTAL ORE  [1]", "disabled": false },

@@ -90,7 +90,7 @@ func _build(heading: String, pictures: Array[StringName]) -> void:
 static func tractor_line() -> String:
 	var locked: bool = GameState.local_player_id == GameState.HOST_PLAYER_ID and GameState.tractor_locked()
 	var start: String = "Fit the drive coupling first. " if locked else ""
-	return "%sDig [%s] with a shovel or digger. Sit in the tractor to till, plant and harvest [%s]." % [start, Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
+	return "%sDig [%s] with a shovel or digger. Sit in the rover to till, plant and harvest [%s]." % [start, Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_till")]
 
 
 func _refresh() -> void:

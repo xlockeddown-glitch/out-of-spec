@@ -1073,7 +1073,7 @@
     { "id": "core_uncommon", "skill": "earthworks", "xp": 8, "how": "Join a split drill core (uncommon)" },
     { "id": "core_rare", "skill": "earthworks", "xp": 10, "how": "Join a split drill core (rare)" },
     { "id": "core_legendary", "skill": "earthworks", "xp": 14, "how": "Join a split drill core (legendary)" },
-    { "id": "dig", "skill": "earthworks", "xp": 5, "how": "dig new ground with a shovel or tractor digger" },
+    { "id": "dig", "skill": "earthworks", "xp": 5, "how": "dig new ground with a shovel or rover digger" },
     { "id": "find_block", "skill": "earthworks", "xp": 25, "how": "dig up gauge blocks" },
     { "id": "build_robot", "skill": "robotics", "xp": 250, "how": "build robots" },
     { "id": "commission_robot", "skill": "robotics", "xp": 125, "how": "commission robots" },

@@ -438,7 +438,7 @@ func test_the_jobs_and_brams_shop_end_after_a_whole_line() -> String:
 		for at_bay: bool in [false, true]:
 			var hud: FieldPhoneHUD = _grown_phone(size, "")
 			if at_bay:
-				hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your tractor. Carrying 2. " + "Mind the step. ".repeat(6), 6, 2, false)
+				hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your rover. Carrying 2. " + "Mind the step. ".repeat(6), 6, 2, false)
 				hud.show_wheel_service("RE-TORQUE WHEEL NUTS", true)
 			await _frames(10)
 			var scroll: ScrollContainer = hud._bram_scroll if at_bay else hud._jobs_scroll

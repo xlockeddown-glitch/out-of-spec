@@ -5361,7 +5361,7 @@ func _try_buy_standard(standard_id: String) -> void:
 		if not is_inside_tree() or not _bram_bay.rover_inside:
 			return
 	if problem.is_empty():
-		_bram_line = "Handle it like it's worth more than your tractor. It nearly is."
+		_bram_line = "Handle it like it's worth more than your rover. It nearly is."
 	else:
 		# Replace any "press again" prompt so it can't outlive the armed offer.
 		_bram_line = problem

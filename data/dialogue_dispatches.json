@@ -167,7 +167,7 @@
     {
       "id": "fine_03",
       "title": "Aesthetic Crop Deviation",
-      "reason": "Drifting tractor carved a 7-degree curve into Row 3, lowering orbital satellite photo morale.",
+      "reason": "Drifting rover carved a 7-degree curve into Row 3, lowering orbital satellite photo morale.",
       "credit_penalty": 120,
       "snarky_footer": "Please keep all frontier geometry depressing and orthogonal."
     },
@@ -416,7 +416,7 @@
         "terracotta_knee_take": "Take in the Terracotta Knee I found on the plateau.",
         "terracotta_knee_collect": "Collect a spool of filaments from her tank once her web is thick enough.",
         "terracotta_knee_wrap": "Use Wrap Encoder on the farm. One Terracotta Knee spool slows steering drift while you drive there.",
-        "terracotta_knee_done": "That should keep the dust off the encoder. Your tractor might hold a straighter line down the rows now. I still have a beacon to plant past that bend.",
+        "terracotta_knee_done": "That should keep the dust off the encoder. Your rover might hold a straighter line down the rows now. I still have a beacon to plant past that bend.",
         "beacon_run_offer": "The tunnels go dark past the first bend. My beacons are on the rack by the mouth. Would you set three of them deeper in? Come back for each one.",
         "beacon_run_done": "That's three lights in there now, so you can find your way home. So can I, if I ever come down.",
         "everybodys_map_is_wrong_offer": "I put in five pins. Each cross is where my map says one is. The flags are dusted over, so set up the tripod to find them. Pin five has no flag left.",
@@ -667,7 +667,7 @@
     "short_away": "Back on day %s",
     "next_wait": "Wait for the %s to be ready. You can do other things.",
     "short_wait": "Wait for %s",
-    "next_relay": "Drive the tractor where the relay can see it",
+    "next_relay": "Drive the rover where the relay can see it",
     "short_relay": "Find a relay signal",
     "next_bench": "Calibrate the %s at the lab bench",
     "short_bench": "Calibrate %s",

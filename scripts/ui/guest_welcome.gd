@@ -8,7 +8,7 @@ static var told_path: String = "user://guest_welcome.cfg"
 const ROWS: Array[Array] = [
 	[&"house", "You share the farm: the field, the dome and the story quests. What one of you does there counts for everyone."],
 	[&"heart", "You share one wallet. What you sell goes into it, and what you buy comes out of it."],
-	[&"sock", "Your tractor, skills, clothes and pets are your own. Your skills go with you to other farms."],
+	[&"sock", "Your rover, skills, clothes and pets are your own. Your skills go with you to other farms."],
 	[&"lamp", "The day ends when everyone is in bed. The farm is saved on the host's computer, so you play here when the host does."],
 ]
 ## The guest must have had their hands free for this long first.

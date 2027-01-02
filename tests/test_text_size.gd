@@ -374,7 +374,7 @@ func test_brams_shop_has_room_on_the_phone() -> String:
 			var hud: FieldPhoneHUD = HudScene.instantiate()
 			holder.add_child(hud)
 			await _frames()
-			hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your tractor. Carrying 2.", 6, 2, false)
+			hud.show_bram("Bring me 6 crystal ore and I'll bolt wider treads onto your rover. Carrying 2.", 6, 2, false)
 			hud.show_fuel_can()
 			hud.show_wheel_service("WHEEL NUTS OK: 0 m OF 1500 m", false)
 			await _frames(6)
