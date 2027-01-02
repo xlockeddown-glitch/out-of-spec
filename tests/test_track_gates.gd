@@ -53,6 +53,8 @@ func _check(gates: Gates, world_seed: int, day: int) -> String:
 			var half := Vector2(GameState.ICE_TRIGGER_SIZE.x, GameState.ICE_TRIGGER_SIZE.z) * 0.5
 			if at.distance_to(at.clamp(trigger - half, trigger + half)) <= r or at.distance_to(pad) < r + BigScatter.TURN_RADIUS_M:
 				return "%s at %s covers the pad or its prompt." % [p.kind, at]
+			if DrawnPaths.FootPaths.trail_inset(at) > -r:
+				return "%s at %s covers a country trail." % [p.kind, at]
 			if DrawnPaths.on_drawn_path(at, r) or BiomeData.road_gap(at) < r + RoadEdges.LANE_HALF_M:
 				return "%s at %s covers a path." % [p.kind, at]
 			for site: Vector2 in sites:

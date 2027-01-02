@@ -572,16 +572,12 @@ func _ready() -> void:
 	var street := StreetKit.new()
 	street.rover_spots = _rover_spots
 	$WorldView/WorldViewport/World.add_child(street)
-	var gates := TrackGates.new()
-	gates.street = street
-	$WorldView/WorldViewport/World.add_child(gates)
 	if _castles != null:
 		for label: String in ["FarmEdges", "FarmBorders", "GroundPieces"]:
 			var stones := $WorldView/WorldViewport/World.get_node_or_null(label) as FarmEdges
 			if stones != null:
 				_castles.moved.connect(stones._queue_refresh)
 		_castles.moved.connect(street._refresh)
-		_castles.moved.connect(gates._queue_refresh)
 	_meetings = MeetingsView.new()
 	_meetings.farm = self
 	$WorldView/WorldViewport/World.add_child(_meetings)
@@ -769,6 +765,12 @@ func _ready() -> void:
 	_gnats.line.connect(_hud.push_log)
 	_gnats.can_show = _hud.is_visible_in_tree
 	$WorldView/WorldViewport/World.add_child(_gnats)
+	var gates := TrackGates.new()
+	gates.street = street
+	gates.gnats = _gnats
+	$WorldView/WorldViewport/World.add_child(gates)
+	if _castles != null:
+		_castles.moved.connect(gates._queue_refresh)
 	$WorldView/WorldViewport/World.add_child(TodayNotes.new(self))
 	# The views have already connected, so the batch sees the same rows as the drawings.
 	var capacity := 3 + CoreHalves.COUNT + FrostZippers.COUNT + AsteriskSays.COUNT + LinsDisplay.COUNT + GritSieve.COUNT + SayAgainChet.COUNT + RabbitCrossing.COUNT + TortoiseSpots.COUNT + DewTrays.COUNT + PollenPuffs.COUNT + WashLine.COUNT + PuffBoat.COUNT + EggRuns.COUNT + MugTrays.COUNT + KnockStones.COUNT + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()

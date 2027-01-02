@@ -2,10 +2,13 @@ extends Node3D
 ## Draw the last stretch of each road after the farm has dealt everything of use.
 ## Nothing here is added to OuterFill.pieces, the scatter masks or any save.
 
+const GnatView := preload("res://scripts/world/gnat_view.gd")
 const FarmSpots := preload("res://scripts/world/farm_spots.gd")
 const TABLE := "res://data/track_gates.json"
 
 var street: StreetKit
+var gnats: GnatView
+var _lights: Array[Vector2] = []
 var pieces: Array[Dictionary] = []
 var shown: Array[bool] = []
 var _settings: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
@@ -13,6 +16,7 @@ var _radii: Dictionary[StringName, float] = {}
 var _day: int
 var _parked: Array[Vector3] = []
 var _dirty := false
+var _clear_spans: Array[bool] = []
 
 
 func _ready() -> void:
@@ -23,13 +27,21 @@ func _ready() -> void:
 	GameState.world_seed_changed.connect(_rebuild, CONNECT_DEFERRED)
 	GameState.farm_loaded.connect(_rebuild, CONNECT_DEFERRED)
 	GameClock.day_started.connect(_rebuild.unbind(1), CONNECT_DEFERRED)
+	GameClock.guest_time_shown.connect(_guest_clock)
+	_lights = gnats.spots.duplicate()
 	_rebuild()
 
 
-func _process(_delta: float) -> void:
+func _guest_clock() -> void:
 	# The guest clock can cross dawn without a local day_started.
 	if _day != GameClock.get_day_index():
 		_rebuild()
+
+
+func _process(_delta: float) -> void:
+	if _lights != gnats.spots:
+		_lights = gnats.spots.duplicate()
+		_queue_refresh()
 	if street != null and not is_same(_parked, street._parked):
 		_parked = street._parked
 		_queue_refresh()
@@ -125,7 +137,10 @@ func _place(row: Dictionary, at: Vector2, kind: StringName, size: float, turn: f
 	var pad := BiomeData.zone_pad(row.zone)
 	if at.distance_to(pad) < BigScatter.TURN_RADIUS_M + r or BiomeData.road_gap(at) < RoadEdges.LANE_HALF_M + r:
 		return false
-	if OuterFill.on_drawn_path(at, r + _settings.walk_gap_m) or not ground.clear_of_things(at, r):
+	var margin := r + float(_settings.walk_gap_m)
+	if DrawnPaths.FootPaths.trail_inset(at) > -margin or OuterFill.on_drawn_path(at, margin):
+		return false
+	if not ground.clear_of_things(at, r):
 		return false
 	if FarmSpots.near(sites, at, r + _settings.find_gap_m):
 		return false
@@ -133,7 +148,16 @@ func _place(row: Dictionary, at: Vector2, kind: StringName, size: float, turn: f
 		if at.distance_to(other.at) < r + other.radius:
 			return false
 	var foot := Vector3(at.x, RoadSurface.ground_m(at, {}, {}), at.y)
-	var pose := Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), foot)
+	# Match the grade under low pieces without leaning the boiler posts or lamp.
+	var plane := Basis.IDENTITY
+	if kind != StringName(row.post) and kind != &"lamp":
+		for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN]:
+			var rise := RoadSurface.ground_m(at + axis * r, {}, {}) - RoadSurface.ground_m(at - axis * r, {}, {})
+			if axis == Vector2.RIGHT:
+				plane.x.y = rise / (2.0 * r)
+			else:
+				plane.z.y = rise / (2.0 * r)
+	var pose := Transform3D(plane * Basis(Vector3.UP, turn).scaled(Vector3.ONE * size), foot)
 	pieces.append({"zone": row.zone, "post": kind == StringName(row.post), "kind": kind,
 		"at": at, "radius": r, "cells": cells, "pose": pose})
 	return true
@@ -158,8 +182,11 @@ func _refresh() -> void:
 	if kept.get("day") == _day:
 		for slots: Dictionary in kept.today.values():
 			sites.append_array(slots.values())
+	sites.append_array(_lights)
 	sites.append_array(SurveyNails.spots(GameState, _day))
 	var now: Array[bool] = []
+	var spans: Array[bool] = []
+	var posts: Dictionary = {}
 	for piece: Dictionary in pieces:
 		var clear := not FarmSpots.near(sites, piece.at, piece.radius + _settings.find_gap_m)
 		for cell: Vector2i in piece.cells:
@@ -169,16 +196,32 @@ func _refresh() -> void:
 			if Vector2(rover.x, rover.y).distance_to(piece.at) < rover.z + piece.radius:
 				clear = false
 		now.append(clear)
-	if now != shown:
+		if piece.post:
+			posts.get_or_add(piece.zone, []).append(piece.at)
+	for row: Dictionary in _settings.tracks:
+		var ends: Array = posts.get(row.zone, [])
+		spans.append(ends.size() == 2 and _passes(ends[0], ends[1], built))
+	if now != shown or spans != _clear_spans:
 		shown = now
+		_clear_spans = spans
 		_draw()
+
+
+## Leave the posts but take down the flags over a building between them.
+func _passes(a: Vector2, b: Vector2, built: Dictionary[Vector2i, bool]) -> bool:
+	var steps := ceili(a.distance_to(b) / RoadSurface.STEP_M)
+	for k: int in steps + 1:
+		if Terrain.cell_at(a.lerp(b, float(k) / steps)) in built:
+			return false
+	return true
 
 
 ## One shared street kit surface per entrance plus the small steam plumes.
 func _draw() -> void:
 	for child: Node in get_children():
 		child.free()
-	for row: Dictionary in _settings.tracks:
+	for track: int in _settings.tracks.size():
+		var row: Dictionary = _settings.tracks[track]
 		var bag := StreetKit.Bag.new()
 		var ends: Array[Vector3] = []
 		for i: int in pieces.size():
@@ -191,7 +234,7 @@ func _draw() -> void:
 				ends.append(pose.origin + Vector3.UP * float(_settings.spool_m))
 			if p.kind == &"steam_pot":
 				OuterFill.steam_at(self, pose * (Vector3.UP * float(_settings.steam_height_m)))
-		if ends.size() == 2:
+		if ends.size() == 2 and _clear_spans[track]:
 			bag.put(StreetKit.cable(ends[0], ends[1], _settings.sag_m, _settings.cable_radius_m), Transform3D.IDENTITY)
 			bag.put(StreetKit.pennants(ends[0], ends[1], _settings.sag_m), Transform3D.IDENTITY)
 		if not bag.verts.is_empty():
