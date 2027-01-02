@@ -256,8 +256,10 @@ func tuck(worn: Array[String]) -> void:
 	for look: String in worn:
 		for part: String in tune.under.get(look, []):
 			_named[part].visible = false
-	# A wide trouser leg swings out through the side of a coat.
-	var slim: float = float(tune.coat_thigh) if "coat" in worn else 1.0
+	# A wide trouser leg swings out through the side of a long coat.
+	var long: bool = _model._dressing.any(
+		func(piece: MeshInstance3D) -> bool: return piece.mesh != null and HeroCoat.moves(piece.mesh))
+	var slim: float = float(tune.coat_thigh) if long or _model._coat_color_id != "" else 1.0
 	for joint: Node3D in thighs + shins:
 		for cloth: Node in joint.get_children():
 			if cloth is MeshInstance3D:

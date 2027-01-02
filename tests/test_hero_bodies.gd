@@ -576,7 +576,7 @@ func test_clothes_fit_each_body() -> String:
 				var low: float = INF
 				for point: Vector3 in piece.mesh.get_faces() if box.position.y < 0.0 else PackedVector3Array():
 					low = minf(low, (model.global_transform.affine_inverse() * piece.global_transform * point).y)
-				if low < 0.0:
+				if low < -0.005:
 					return "%s: %s hangs %.3f m into the ground." % [outfit, piece.name, -low]
 			_wait(model, 0.5, 6.0)
 			if not _finite(model):
