@@ -53,17 +53,19 @@ func _clear(row: Dictionary, targets: Array[Vector2], lanes: Dictionary) -> Stri
 	return ""
 
 
-## Check even landings the layout would silently drop. The river's collision
+## Check even pieces the layout would silently drop. The river's collision
 ## rectangles do not overlap, so their intersections must cover the whole box.
-func test_every_jetty_fits_inside_existing_deep_water() -> String:
+func test_planned_pieces_clear_trails_and_jetties_fit_inside_deep_water() -> String:
 	var data := Waterside.table()
 	var count := 0
 	for entry: Array in data.pieces:
+		var at := Vector2(entry[1], entry[2])
+		var radius: float = data.models[entry[0]][0] * entry[4]
+		if -DrawnPaths.FootPaths.trail_inset(at) < radius + data.numbers.path_margin_m:
+			return "%s at %s is too close to the rounded trail" % [entry[0], at]
 		if entry[0] != "jetty":
 			continue
 		count += 1
-		var at := Vector2(entry[1], entry[2])
-		var radius: float = data.models.jetty[0] * entry[4]
 		var box := Rect2(at, Vector2.ZERO).grow(radius)
 		var blocked := 0.0
 		for block: Rect2 in WestRiver.blocks():
