@@ -213,6 +213,7 @@ func _build(world: RefCounted, farm: Node, id: String, pick: String) -> String:
 	var rule := SideCase.rules(id) as SideCase.LotQuest
 	var garden := site.get_node_or_null("Garden") as MeshInstance3D
 	if not garden or not garden.visible: return "No garden on the open lot."
+	var signed := garden.mesh
 	await world._park(farm, center)
 	lots._process(RoadLamps.POLL_S)
 	if garden.visible: return "The garden covered a parked rover."
@@ -222,7 +223,8 @@ func _build(world: RefCounted, farm: Node, id: String, pick: String) -> String:
 	await world._stand(Lots.mailbox(id))
 	if farm.verb_target().get("lot") != id: return "No mailbox."
 	if not GameState.side_choose(id, pick).ok: return "Choice refused."
-	if garden.visible or farm.verb_target().get("lot") != id: return "Choosing a lot kept its garden or lost its prompt."
+	if not garden.visible or farm.verb_target().get("lot") != id: return "Choosing a neighbor took the garden or the prompt."
+	if garden.mesh == signed: return "The sign still says the lot is open."
 	if not GameState.side_step(id, rule.actions(pick).keys().front()).ok: return "Job refused."
 	if not GameState.side_answer(id, _answer(rule, GameState, true)).ok: return "Answer refused."
 	await world._stand(Lots.ROWS[id].errand)

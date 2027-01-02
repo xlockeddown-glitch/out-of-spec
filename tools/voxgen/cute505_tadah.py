@@ -227,8 +227,8 @@ def roof(b, profile, color, sides=26, ribs=8, dark=None, start=0.0):
     b.lathe(color, p, sides=sides, e=0, tint=lambda q, n: .86 + .2 * (n[:, 1] > .75))
     r, y = p[0]
     b.put(dark or MOSS, hoop((0, y, 0), r, .085, n=sides, sides=5, depth=.105))
-    # The cord rises at each seam, then dips over the panel between seams.
-    angle = np.linspace(0, 2 * pi, sides + 1)
+    # The cord rises at each seam, then dips over the panel between seams. Six steps a wave keep it round.
+    angle = np.linspace(0, 2 * pi, ribs * 6 + 1)
     height = y + .05 * np.cos(ribs * angle)
     edge = np.c_[(r + .068) * np.cos(start + angle), height, (r + .068) * np.sin(start + angle)]
     b.put(CREAM, loop(edge, .043, .047, 4))
@@ -385,7 +385,7 @@ def homes():
     b.part("teal_dome")
     with b.at(size=(-1, 1, 1)):
         home_dome(b, TEAL, [MAGENTA, MUSTARD, CREAM], False)
-    b.write(37500, 1500)
+    b.write(38500, 1500)
 
 
 def bead(b, at, r=.11, rot=I3):
