@@ -57,20 +57,19 @@ static func cottage_reserved(row: Dictionary, world_seed: int) -> bool:
 	return false
 
 
-## Include both dew mornings, the other finds and all the spare stands, even when
-## a game isn't out. These are the same lists the games use to deal the next stand.
-static func cottage_places(world_seed: int, day: int) -> Array[Vector2]:
-	var dealt := PollenPuffs._shared(world_seed, day)
-	dealt.append_array(MugTrays.FarmSpots.fixed(world_seed, day))
-	return dealt
-
-
-static func cottage_covers(row: Dictionary, dealt: Array[Vector2], today: Array[Rect2], finds: Array[Vector2]) -> bool:
-	var margin: float = table().numbers.find_margin_m
+static func _under_cottage(row: Dictionary, points: Array, margin: float) -> bool:
 	var box: Rect2 = row.box.grow(margin)
-	for at: Vector2 in dealt:
+	for at: Vector2 in points:
 		if box.has_point(at) and PuckerLook.plan_gap_m(row.plan, at) < margin:
 			return true
+	return false
+
+
+## Keep the whole footprint of a spare even when its game isn't out. The tortoise
+## needs the most room. TownFronts checks the larger prompt margin for live stands.
+static func cottage_covers(row: Dictionary, spares: Array[Vector2], fixed: Array, today: Array[Rect2], finds: Array[Vector2]) -> bool:
+	if _under_cottage(row, spares, TortoiseSpots.RADIUS_M) or _under_cottage(row, fixed, table().numbers.find_margin_m):
+		return true
 	# A stand or a find behind a roof can be just as hard to reach as one under it.
 	var roof := {"at": row.at, "behind": row.at - Vector2.ONE * float(cottages().roof_m),
 			"radius": (row.half as Vector2).length()}

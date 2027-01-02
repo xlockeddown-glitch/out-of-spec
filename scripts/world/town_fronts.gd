@@ -221,13 +221,15 @@ static func today_taken(farm: Node) -> Dictionary[int, bool]:
 	for cell: Vector2i in PingCase.pod_cells(PingCase.of(farm.second_state)) + NanaCase.kept_cells(NanaCase.of(farm.second_state)):
 		ground[cell] = true
 	var things: Array[Rect2] = places_today(farm, day)
-	var dealt := Waterside.cottage_places(farm.world_seed, day)
+	# The lake plots are also on ground where a spare or either dew morning can land.
+	var spares := PollenPuffs._shared(farm.world_seed, day)
+	var fixed := MugTrays.FarmSpots.fixed(farm.world_seed, day)
 	var finds: Array[Vector2] = MugTrays._sites(farm.world_seed, day)
 	for k: int in plots().size():
 		var row: Dictionary = _plots[k]
 		if row.cells.any(func(cell: Vector2i) -> bool: return ground.has(cell)) \
 				or _overlaps(row, things, number("keep_m")) \
-				or (k >= _shops.size() and Waterside.cottage_covers(row, dealt, things, finds)):
+				or (k >= _shops.size() and Waterside.cottage_covers(row, spares, fixed, things, finds)):
 			out[k] = true
 	# Looking a place up can write it down, which counts as a change.
 	_today = out

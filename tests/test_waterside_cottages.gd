@@ -143,7 +143,14 @@ func _twenty_days(farm: GameStateScript, counts: Dictionary[int, int], farms: Di
 		else:
 			ShownFirst.dawn(farm, day)
 		var targets := banks._targets(farm, day)
-		for k: int in _standing(farm):
+		var up := _standing(farm)
+		if day == 1 and targets != banks._targets(farm, day):
+			return "Looking at the cottages changed the deal on seed %d." % world
+		# Inspect the spare slots too, independently of which games came out.
+		for game: GDScript in [KnockStones, FrostZippers, CoreHalves, AsteriskSays, DewTrays,
+				GritSieve, RabbitCrossing, SayAgainChet, TortoiseSpots]:
+			targets.append_array(game.spots(world, day))
+		for k: int in up:
 			counts[k] += 1
 			var row: Dictionary = TownFronts.plots()[k]
 			if k not in seen:
@@ -161,8 +168,6 @@ func _twenty_days(farm: GameStateScript, counts: Dictionary[int, int], farms: Di
 			for at: Vector2 in targets:
 				if at.is_finite() and PuckerLook.plan_gap_m(row.plan, at) < 1.0:
 					return "%s covers %s on seed %d, day %d." % [row.id, at, world, day]
-		if day == 1 and targets != banks._targets(farm, day):
-			return "Looking at the cottages changed the deal on seed %d." % world
 	return "" if dealt == hash(MapFillNear.dealt_layout(world)) else "Seed %d lost a scene." % world
 
 
