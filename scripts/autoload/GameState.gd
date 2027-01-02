@@ -2200,6 +2200,18 @@ func put_in_basket(n: int, slot: int, seen: String, player_id: String = "") -> S
 	return LinBasket.put(self, _player(player_id), n, slot, seen)
 
 
+## Host: buys a piece for the tarantulas' homes (HomeDecor). "" when it worked.
+@warning_ignore("unused_parameter")
+func buy_home_piece(id: String, player_id: String = "") -> String:
+	return HomeDecor.buy(self, id)
+
+
+## Host: puts a piece in one home, or with "" the one it came with. "" when it worked.
+@warning_ignore("unused_parameter")
+func set_home_piece(tank: String, kind: String, id: String, player_id: String = "") -> String:
+	return HomeDecor.put(self, tank, kind, id)
+
+
 ## Host: names one of the player's own stones at the refractometer. `line` is in thousandths. "" when it worked.
 func name_gem(index: int, row_seen: String, gem: String, line: int, player_id: String = "") -> String:
 	return Refractometer.name_gem(self, _player(player_id), index, row_seen, gem, line)
@@ -4326,6 +4338,8 @@ func put_farm(data: Dictionary, came: Dictionary = {}) -> void:
 					gem_state[KeptSpots.KEY] = KeptSpots.mended(gem_state[KeptSpots.KEY])
 				if gem_state.has(ShownFirst.KEY):
 					gem_state[ShownFirst.KEY] = ShownFirst.mended(gem_state[ShownFirst.KEY])
+				if gem_state.has(HomeDecor.KEY):
+					gem_state[HomeDecor.KEY] = HomeDecor.mended(gem_state[HomeDecor.KEY])
 				station_projects = StationProjects.clean(station_projects)
 		else:
 			set(field, value)

@@ -53,8 +53,8 @@ func test_preview_shows_defaults_on_open() -> String:
 			if preview.stat_text(key) != PickerPreview.BASE_TEXT:
 				problem = "Default %s should read %s, got '%s'." % [key, PickerPreview.BASE_TEXT, preview.stat_text(key)]
 				break
-			if preview.stat_color(key) != ScopeTheme.INK_MUTED:
-				problem = "Default %s should use ScopeTheme.INK_MUTED." % key
+			if preview.stat_color(key) != PaperTheme.MUTED:
+				problem = "Default %s should use PaperTheme.MUTED." % key
 				break
 	picker.close()
 	_free(picker)
@@ -85,14 +85,14 @@ func test_cycling_parts_updates_3d_preview_and_combined_drive_stats() -> String:
 			problem = "Preview tractor should show look meshes for non-default parts."
 		elif preview.stat_text(&"accel") != "+20 %":
 			problem = "Expected '+20 %%' accel, got '%s'." % preview.stat_text(&"accel")
-		elif preview.stat_color(&"accel") != ScopeTheme.TEAL:
-			problem = "Improved stat must use ScopeTheme.TEAL."
+		elif preview.stat_color(&"accel") != PaperTheme.GOOD:
+			problem = "Improved stat must use PaperTheme.GOOD."
 		elif preview.stat_text(&"wade") != "+25 %":
 			problem = "Expected '+25 %%' wade, got '%s'." % preview.stat_text(&"wade")
 		elif preview.stat_text(&"turn") != SP811.MINUS + "20 %":
 			problem = "Expected SP 811 minus '20 %%' turn, got '%s'." % preview.stat_text(&"turn")
-		elif preview.stat_color(&"turn") != ScopeTheme.AMBER:
-			problem = "Traded-down stat must use ScopeTheme.AMBER."
+		elif preview.stat_color(&"turn") != PaperTheme.WARN:
+			problem = "Traded-down stat must use PaperTheme.WARN."
 		elif preview.stat_text(&"speed") != SP811.MINUS + "19 %":
 			# Combined speed: 0.95 * 0.85 = 0.8075 -> -19.25 % -> -19 %.
 			problem = "Expected combined speed '%s19 %%', got '%s'." % [SP811.MINUS, preview.stat_text(&"speed")]

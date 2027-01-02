@@ -2632,7 +2632,8 @@ func _hedge_for(cause: String) -> void:
 	_clock_label.add_theme_font_size_override(&"font_size", _clock_size if cause == "" else _clock_size - 5)
 	if cause != "" and _clock_noted_day != GameClock.get_day_index():
 		_clock_noted_day = GameClock.get_day_index()
-		push_log(Glitches.clock_note(GameState, cause))
+		# Put first, over the morning's news: the clock has changed right now.
+		push_log(Glitches.clock_note(GameState, cause), true)
 
 
 ## The steering glitch's line under the clock; "" hides it.

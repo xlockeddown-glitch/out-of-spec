@@ -54,7 +54,7 @@ const ACTIONS: Array[StringName] = [
 	&"tame_start", &"tame_step", &"tame_finish", &"tame_cancel", &"set_active_pet", &"set_pet_help", &"ask_pet_help", &"tractor_pick_up", &"tractor_fit", &"tractor_inventory_opened",
 	&"buy_substrate", &"lay_substrate", &"buy_kestrel_spider", &"set_tag_out",
 	&"start_pairing", &"sell_slings", &"line_measure", &"line_plan", &"line_name",
-	&"feed_spider", &"fill_dishes",
+	&"feed_spider", &"fill_dishes", &"buy_home_piece", &"set_home_piece",
 	&"buy_decor", &"place_decor", &"move_decor", &"remove_decor", &"mount_trophy", &"display_dish_at", &"upgrade_house", &"buy_house_room",
 	&"fab_craft", &"mech_repair", &"mech_upgrade", &"walk_mine_node", &"mine_start", &"mine_finish", &"mine_cancel",
 	&"marble_start", &"marble_finish", &"marble_cancel",
@@ -462,6 +462,8 @@ func _execute(player_id: String, action: StringName, arguments: Array) -> Varian
 		return refusal(action, CertaintyCase.line("not_here"))
 	if reason == "" and (str(action).begins_with("recal_") or action == &"burrow_zone_sign") and _farm().place_of(player_id) != ZonePresence.DOME:
 		return refusal(action, RecoveryChain.line("not_here"))
+	if reason == "" and action in [&"buy_home_piece", &"set_home_piece"] and _farm().place_of(player_id) != ZonePresence.DOME:
+		return HomeDecor.NOT_HERE
 	if reason == "" and action == &"lay_substrate" and _farm().place_of(player_id) != ZonePresence.DOME:
 		return "Go to a tank in the dome to lay substrate."
 	if reason == "" and action == &"start_pairing" and _farm().place_of(player_id) != ZonePresence.DOME:

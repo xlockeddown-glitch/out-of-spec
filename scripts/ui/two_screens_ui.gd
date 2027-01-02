@@ -23,7 +23,7 @@ func _init() -> void:
 	layer = LAYER
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var over := Control.new()
-	over.theme = ScopeTheme.theme()
+	over.theme = PaperTheme.theme()
 	over.set_anchors_preset(Control.PRESET_FULL_RECT)
 	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(over)
@@ -33,7 +33,7 @@ func _init() -> void:
 	_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_card.offset_top = TOP
 	over.add_child(_card)
-	_line = ScopeTheme.label("", ScopeTheme.INK, FONT_SIZE)
+	_line = ScopeTheme.label("", PaperTheme.INK, FONT_SIZE)
 	_line.custom_minimum_size.x = WIDTH
 	_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_line.mouse_filter = Control.MOUSE_FILTER_IGNORE

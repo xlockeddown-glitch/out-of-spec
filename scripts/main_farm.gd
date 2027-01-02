@@ -315,8 +315,6 @@ const HINT_FONT_SIZE: int = 30
 ## the verb prompt keeps clear of it.
 const HINT_CLEAR_PX: float = 90.0
 const OFFER_ACTIONS: Array[StringName] = RoverFuel.OFFER_ACTIONS
-## [PLACEHOLDER] Meters the player may drift and still count as standing still.
-const STAND_STILL_M: float = 0.05
 ## Slice 336: discs along the errand, far enough apart to read at the farm zoom.
 const TRACTOR_MARK_STEP_M: float = 2.5
 ## Off the way by this much, the dots are laid again from the player [PLACEHOLDER].
@@ -2916,24 +2914,8 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec(), verb: Dictionary = ve
 	for action: StringName in OFFER_ACTIONS:
 		if action != first.get("action", &""):
 			_offer_prompt(action).clear()
-	# The first line goes through text_for on its own; the count or the list follows it.
-	var folded: String = "  +%d more" % (_offers.size() - 1)
-	var tail: String = ""
-	if _offers.size() < 2:
-		_forget_standing()
-	elif CoopWalkers.out.has(GameState.local_player_id):
-		var spot: Vector3 = CoopWalkers.spot(CoopWalkers.out[GameState.local_player_id])
-		if not _verb_prompt.has_meta(&"standing") or (_verb_prompt.get_meta(&"standing") as Vector3).distance_to(spot) > STAND_STILL_M:
-			_verb_prompt.set_meta(&"standing", spot)
-			_verb_prompt.set_meta(&"since", now)
-		if now - int(_verb_prompt.get_meta(&"since")) < 1500:
-			tail = folded
-		else:
-			for i: int in range(1, _offers.size()):
-				tail += "\n" + (_offers[i].reason if _offers[i].has("reason") else VerbPrompt.text_for(_offers[i].verb, _offers[i].action))
-	else:
-		_forget_standing()
-		tail = folded
+	# Slice 1271: never more than two key prompts at once. The actions menu lists the others.
+	var tail: String = RoverFuel.more_text(_offers.size())
 	if first.is_empty():
 		return
 	var extra: VerbPrompt = _offer_prompt(first.action)
@@ -2942,17 +2924,10 @@ func _update_verb_prompt(now: int = Time.get_ticks_msec(), verb: Dictionary = ve
 	_point_verb(extra, first, Vector2(0, -48), tail)
 	if not extra.visible or not _verb_prompt.visible:
 		return
-	# At the top edge the whole list may have to sit below the main verb.
+	# At the top edge the offer may have to sit below the main verb.
 	var main: Rect2 = _verb_prompt.get_rect().grow(6)
 	if main.intersects(extra.get_rect()):
-		var at: Vector2 = _clear_of(extra, main, extra.get_rect().get_center().x)
-		# Low on the screen the clamp can put the list back over the main verb: fold it.
-		var box: Rect2 = extra.box_at(at)
-		if tail.contains("\n") and main.intersects(box):
-			tail = folded
-			extra.set_words(first.verb, first.action, tail)
-			at = _clear_of(extra, main, box.get_center().x)
-		extra.point_at(at, first.verb, first.action, tail)
+		extra.point_at(_clear_of(extra, main, extra.get_rect().get_center().x), first.verb, first.action, tail)
 
 
 func here_actions(verb: Dictionary = verb_target()) -> Array[Dictionary]:
@@ -2986,11 +2961,6 @@ func _here_problem(row: Dictionary) -> String:
 		return ClaimCase.line("nothing_to_sight")
 	var why: String = TagOut.refusal(GameState, GameState.STEERING_ID)
 	return why if why != "" else OrePocket.problem(GameState.get_sensor(GameState.STEERING_ID))
-
-
-func _forget_standing() -> void:
-	if _verb_prompt.has_meta(&"standing"):
-		_verb_prompt.remove_meta(&"standing")
 
 
 func _offer_prompt(action: StringName) -> VerbPrompt:
@@ -3139,6 +3109,10 @@ func _process(delta: float) -> void:
 		_refresh_bram()
 	if _inspect_left > 0.0:
 		_inspect_left -= delta
+		return
+	var look: String = FirstLook.due(_rover, $WorldView/WorldViewport/World/TillOutline)
+	if look != "":
+		_show_inspect(look)
 		return
 	# One message at a time. What the mouse has just been moved onto comes first; once it has been
 	# read, a resting mouse gives the line back to whatever the farm has to say.

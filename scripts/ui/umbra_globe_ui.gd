@@ -22,7 +22,7 @@ func _build(column: VBoxContainer) -> void:
 	_turn = 1 + posmod(GameState.world_seed, UmbraWidest.TURNS - 1)
 	_sky = InstrumentSky.new()
 	var keys: VBoxContainer = _sky.mount(self, column, _draw_globe, _drag)
-	_text(keys, UmbraWidest.line("globe"), _layout.title, ScopeTheme.AMBER)
+	PaperTheme.head(_text(keys, UmbraWidest.line("globe"), _layout.title), &"moon", PaperTheme.BLUE)
 	_guide = _text(keys, "")
 	_button(keys, "turn", UmbraWidest.line("step"), _rotate)
 	var sides: HBoxContainer = _row(keys)

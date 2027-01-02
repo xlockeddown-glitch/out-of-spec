@@ -61,7 +61,7 @@ func test_pause_ui_stands_on_paper_and_keeps_its_buttons() -> String:
 	return problem
 
 
-func test_title_menu_uses_scope_theme_and_keeps_its_buttons() -> String:
+func test_title_menu_uses_paper_theme_and_keeps_its_buttons() -> String:
 	var saved_paused: bool = GameClock.paused
 	var saved_speed: float = GameClock.seconds_per_day
 	var saved_note: String = CoopScenes._note
@@ -74,16 +74,16 @@ func test_title_menu_uses_scope_theme_and_keeps_its_buttons() -> String:
 	var main_texts: Array[String] = _button_texts(title._main_buttons)
 	var confirm_texts: Array[String] = _button_texts(title._confirm_buttons)
 	var join_texts: Array[String] = _button_texts(title._join_buttons)
-	if title.theme != ScopeTheme.theme():
-		problem = "TitleMenu must carry ScopeTheme."
+	if title.theme != PaperTheme.theme():
+		problem = "TitleMenu must carry PaperTheme."
 	elif shell == null or header == null or glass == null:
 		problem = "TitleMenu needs shell, header and glass panels."
-	elif (shell.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color != ScopeTheme.ENAMEL:
-		problem = "TitleMenu shell must use ScopeTheme enamel."
-	elif (title._address.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != ScopeTheme.GLASS_DEEP:
-		problem = "TitleMenu address field must use ScopeTheme LineEdit style."
-	elif (title._join_button.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != ScopeTheme.ENAMEL_INSET:
-		problem = "TitleMenu buttons must use ScopeTheme button style."
+	elif (shell.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color != NotebookPaper.PAPER:
+		problem = "TitleMenu shell must be a sheet of paper."
+	elif (title._address.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != Color.WHITE:
+		problem = "TitleMenu address field must be a paper field."
+	elif (title._join_button.get_theme_stylebox(&"normal") as StyleBoxFlat).bg_color != PaperTheme.HONEY:
+		problem = "TitleMenu buttons must be paper keys."
 	elif not ("NEW FARM" in main_texts and "JOIN A FRIEND" in main_texts and "QUIT" in main_texts):
 		problem = "TitleMenu main buttons changed: %s" % [main_texts]
 	elif confirm_texts != ["START A NEW FARM", "BACK"]:

@@ -79,21 +79,19 @@ func _ready() -> void:
 	var shade := ColorRect.new()
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	center.add_child(_panel)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	_panel.add_child(column)
-	_text(column, 40, 32).text = line(station)
+	PaperTheme.head(_text(column, 40, 32), &"book", PaperTheme.LILAC).text = line(station)
 	# The paper is longer than the card, and turning it over may not move the buttons.
 	_summary = _text(column, 120 if station == "cards" else 70, BODY)
 	_detail = _text(column, 110 if station == "cards" else 96, SMALL)
@@ -119,7 +117,7 @@ func _ready() -> void:
 		_button(slot, "yes", line("yes"), _send)
 	var footer := HBoxContainer.new()
 	column.add_child(footer)
-	_message = _text(footer, 80, SMALL, ScopeTheme.AMBER)
+	_message = _text(footer, 80, SMALL, PaperTheme.WARN)
 	_button(footer, "close", BurrowBedUI.line("close"), close)
 	_buttons["close"].size_flags_horizontal = Control.SIZE_SHRINK_END
 	_buttons["close"].custom_minimum_size.x = 160
@@ -139,7 +137,7 @@ func _fit() -> void:
 	_panel.custom_minimum_size.x = minf(1080.0, get_viewport().get_visible_rect().size.x - 24.0)
 
 
-func _text(parent: Control, height: int, size: int, color: Color = ScopeTheme.INK) -> Label:
+func _text(parent: Control, height: int, size: int, color: Color = PaperTheme.INK) -> Label:
 	var label: Label = PlanBoardUI._label("", color, size)
 	label.custom_minimum_size.y = height
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

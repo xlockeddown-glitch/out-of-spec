@@ -169,8 +169,9 @@ static func hedge(clock: String) -> String:
 	return "%sabout %s, probably" % [clock.substr(0, at + 2), clock.substr(at + 2)]
 
 
+## Why the clock hedges and what to do about it, in one sentence.
 static func clock_note(farm: Node, id: String) -> String:
-	return "The phone isn't sure of the time. %s is due for calibration." % farm.instrument_name(id)
+	return "CLOCK: Calibrate the %s%s, because the phone can only guess the time without it." % [farm.instrument_name(id, true), " at the dome bench" if _bench_reads(farm, id) else ""]
 
 
 ## Seconds of driving before the day's nth steering flip: never under gap_s.

@@ -35,7 +35,7 @@ func _build(column: VBoxContainer) -> void:
 	_miss = state.miss
 	_done = ElevatorCar.runs(state)
 	_title.text = words("title")
-	_text(column, words("card"), SMALL, ScopeTheme.INK_MUTED)
+	_text(column, words("card"), SMALL, PaperTheme.MUTED)
 	_kg = _text(column, "", BODY)
 	var keys: HBoxContainer = _row(column)
 	_button(keys, "less", words("less"), _step.bind(-1))

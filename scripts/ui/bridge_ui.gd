@@ -5,7 +5,6 @@ extends CanvasLayer
 ## shared state or is this player's own unsent cut. Sizes and colours are [PLACEHOLDER].
 
 const GROUP: StringName = &"bridge_screen"
-const PAPER := Color("#fff1d3")
 const INK := ScopeTheme.CARD_INK
 const REACH_SLACK: float = 1.0
 const BODY: int = 24
@@ -38,7 +37,7 @@ var _facts: Dictionary[String, Label] = {}
 var _pins: Pins
 var _parts: Dictionary[String, Control] = {}
 var _span_label: Label
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Button] = []
 var _close: Button
@@ -90,11 +89,9 @@ func _ready() -> void:
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center: CenterContainer = CenterContainer.new()
@@ -102,7 +99,7 @@ func _ready() -> void:
 	shade.add_child(center)
 	center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
-	_title = _text(column, "", 32, ScopeTheme.INK)
+	_title = PaperTheme.head(_text(column, "", 32, PaperTheme.TITLE_INK), &"angle", PaperTheme.BLUE)
 	_said = _text(_card(column), "", BODY)
 	_said_card = _said.get_parent().get_parent()
 	_build_table(column)
@@ -157,23 +154,23 @@ func _build_table(parent: Control) -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var look: VBoxContainer = _column(right, 8)
 	_parts["misfit"] = look
-	_text(look, line("ui_do"), SMALL, ScopeTheme.INK)
+	_text(look, line("ui_do"), SMALL, PaperTheme.INK)
 	_jobs(look, BridgeCase.TABLE_JOBS)
 	var why: VBoxContainer = _column(right, 8)
 	_parts["measured"] = why
-	_text(why, line("ui_why") % BridgeCase.say(BridgeCase.miss_mm()), SMALL, ScopeTheme.INK)
+	_text(why, line("ui_why") % BridgeCase.say(BridgeCase.miss_mm()), SMALL, PaperTheme.INK)
 	for cause: String in BridgeCase.CAUSES:
 		_button(why, cause, line("ui_cause_" + cause)).pressed.connect(_send.bind("cause", cause))
 	var cut: VBoxContainer = _column(right, 8)
 	_parts["caused"] = cut
-	_text(cut, line("ui_span_ask") % BridgeCase.meters(BridgeCase.read_mm()), SMALL, ScopeTheme.INK)
-	_span_label = _text(cut, "", BODY, ScopeTheme.INK)
+	_text(cut, line("ui_span_ask") % BridgeCase.meters(BridgeCase.read_mm()), SMALL, PaperTheme.INK)
+	_span_label = _text(cut, "", BODY, PaperTheme.INK)
 	var steps: HBoxContainer = _row(cut)
 	steps.add_theme_constant_override(&"separation", 6)
 	for by: int in NUDGES:
 		_button(steps, "span_%d" % by, BridgeCase.say(by) if by < 0 else "+" + BridgeCase.say(by)).pressed.connect(_nudge.bind(by))
 	_button(cut, "cut", line("ui_cut")).pressed.connect(_send.bind("span", ""))
-	_text(cut, line("ui_cost") % Shuttle.span_text(BridgeCase.num("WRONG_H")), SMALL, ScopeTheme.INK)
+	_text(cut, line("ui_cost") % Shuttle.span_text(BridgeCase.num("WRONG_H")), SMALL, PaperTheme.INK)
 
 
 ## Both endings as cards, what each keeps and what it costs, with one button each.
@@ -211,7 +208,7 @@ func _row(parent: Control) -> HBoxContainer:
 
 func _card(parent: Control) -> VBoxContainer:
 	var panel: PanelContainer = PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 14))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 14))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(panel)
 	return _column(panel, 6)

@@ -100,7 +100,7 @@ var _blocked_before: bool = false
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var center := CenterContainer.new()
@@ -120,12 +120,14 @@ func _ready() -> void:
 	title.theme_type_variation = ScopeTheme.TITLE
 	title.add_theme_font_size_override(&"font_size", 50)
 	header.add_child(title)
+	PaperTheme.dress_title(title, &"person", PaperTheme.BLUE)
 	column.add_child(header)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override(&"separation", BODY_SEPARATION)
 	column.add_child(body)
 	var card := PanelContainer.new()
 	card.theme_type_variation = ScopeTheme.PHONE_CARD
+	card.add_theme_stylebox_override(&"panel", PaperTheme.pastel_box(PaperTheme.MINT))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(card)
 	_preview = PickerPreview.new()
