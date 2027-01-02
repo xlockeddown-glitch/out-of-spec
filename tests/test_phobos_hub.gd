@@ -72,8 +72,8 @@ func test_booking_phobos_takes_the_fare_once_records_the_trip_and_lands_on_the_m
 		problems.append("The trip is not recorded with its end: %s" % [gs.shuttle_trips])
 	if gs.place_of(HOST) != Shuttle.PHOBOS or not ZonePresence.is_place(gs.place_of(HOST)):
 		problems.append("The traveller's place is not Phobos: %s" % gs.place_of(HOST))
-	if heard[0] != 1 or _lines(gs, "Day trip to Phobos") != 1:
-		problems.append("The trip is told once, to the screens and the phone: %d, %d lines." % [heard[0], _lines(gs, "Day trip to Phobos")])
+	if heard[0] != 1 or _lines(gs, "Your day trip to Phobos") != 1:
+		problems.append("The trip is told once, to the screens and the phone: %d, %d lines." % [heard[0], _lines(gs, "Your day trip to Phobos")])
 	var again: String = gs.book_shuttle(Shuttle.PHOBOS, [gs.local_player_id])
 	if again == "" or gs.credits != 500 - Shuttle.fare():
 		problems.append("A second booking from Phobos is refused and charges nothing: '%s', %d CR" % [again, gs.credits])
@@ -235,8 +235,8 @@ func test_midnight_and_two_never_charge_or_rescue_a_phobos_traveller() -> String
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 0.5)
 	gs._end_due_trips()
 	gs._tick_recall()
-	if gs.credits != 500 or _lines(gs, "Recall at") != 0 or gs.place_of(HOST) != Shuttle.PHOBOS:
-		problems.append("Past 00:00 nothing is warned or charged and the trip goes on: %d CR, %d lines, %s" % [gs.credits, _lines(gs, "Recall at"), gs.place_of(HOST)])
+	if gs.credits != 500 or _lines(gs, "The tunnels close at") != 0 or gs.place_of(HOST) != Shuttle.PHOBOS:
+		problems.append("Past 00:00 nothing is warned or charged and the trip goes on: %d CR, %d lines, %s" % [gs.credits, _lines(gs, "The tunnels close at"), gs.place_of(HOST)])
 	GameClock.elapsed_days = TunnelRecall.at_hour(1, 2.0)
 	gs._end_due_trips()
 	gs._tick_recall()

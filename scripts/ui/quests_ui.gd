@@ -53,6 +53,7 @@ var _visit: int = 0
 var _skipping: String = ""
 var _scroll: ScrollContainer
 var _shell: PanelContainer
+var _next_quests: Label
 
 
 func _ready() -> void:
@@ -93,6 +94,10 @@ func _ready() -> void:
 	_rows.add_theme_constant_override(&"separation", 8)
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	FieldPanel.ring_room(scroll).add_child(_rows)
+	_next_quests = _text("", DIM, 16)
+	_next_quests.name = &"NextQuests"
+	_next_quests.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
+	column.add_child(_next_quests)
 	_close_button = Button.new()
 	_close_button.text = "CLOSE  (%s or %s)" % [Controls.key_label(&"open_quests"), Controls.key_label(&"ui_cancel")]
 	_close_button.add_theme_font_size_override(&"font_size", 22)
@@ -116,6 +121,12 @@ func _ready() -> void:
 	_way_button.focus_neighbor_right = _way_button.get_path_to(_close_button)
 	GameState.farm_loaded.connect(_farm_loaded)
 	GameState.quests_changed.connect(_on_changed)
+	# Wait for the preview's cache to be cleared by the same farm signals.
+	GameState.quests_changed.connect(_refresh_next_quests, CONNECT_DEFERRED)
+	GameState.lab_xp_changed.connect(_refresh_next_quests, CONNECT_DEFERRED)
+	GameState.credibility_changed.connect(_refresh_next_quests.unbind(1), CONNECT_DEFERRED)
+	GameState.skill_leveled.connect(_refresh_next_quests.unbind(3), CONNECT_DEFERRED)
+	GameState.npc_moods_changed.connect(_refresh_next_quests, CONNECT_DEFERRED)
 	GameState.tractor_job_changed.connect(_on_changed)
 	# The contract's run is a count the list shows.
 	GameState.credibility_changed.connect(_on_changed.unbind(1))
@@ -161,9 +172,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func open() -> void:
 	_focus_before = get_viewport().gui_get_focus_owner()
+	show()
+	_refresh_next_quests()
 	_fit()
 	_refresh()
-	show()
 	_close_button.grab_focus()
 
 
@@ -200,6 +212,12 @@ func _farm_loaded() -> void:
 func _on_changed() -> void:
 	if visible:
 		_refresh()
+
+
+func _refresh_next_quests() -> void:
+	if visible:
+		var soon: Dictionary = NextQuests.lines(GameState, GameState.local_player_id)
+		_next_quests.text = soon.text if soon.why == "" else "%s\n%s" % [soon.text, soon.why]
 
 
 func _on_way_pressed() -> void:

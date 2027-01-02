@@ -842,6 +842,14 @@ func test_ruler_stays_in_b_shift() -> String:
 	return ""
 
 
+func test_the_hotel_jobs_start_at_the_valles_pad() -> String:
+	for id: String in [PenhallowDoubleNine.ID, PenhallowWindowJam.ID, UpshawStoolMark.ID]:
+		for step: String in SideCase.rules(id).stages():
+			if QuestGuide.place_of(id, step) != "valles_pad":
+				return "Lost the way to the hotel at %s/%s" % [id, step]
+	return ""
+
+
 func test_nearly_is_behind_the_canyon_crawlspace() -> String:
 	for id: String in [SunshineQuest.ID, TrolleyQuest.ID, TeacupsQuest.ID, NightVisitorQuest.ID]:
 		for step: String in SideCase.rules(id).stages():

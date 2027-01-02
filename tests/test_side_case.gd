@@ -280,6 +280,17 @@ func test_rules_without_their_own_check_refuse() -> String:
 	return ""
 
 
+func test_the_hotel_books_have_no_permanent_choice() -> String:
+	for id: String in [PenhallowDoubleNine.ID, PenhallowWindowJam.ID, UpshawStoolMark.ID]:
+		var rule := SideCase.rules(id) as UpshawJob
+		if rule == null or rule.id != id:
+			return "No hotel job for " + id
+		for stage: String in rule.stages():
+			if SideCase.problem({id: {"stage": stage, "pick": "jam"}}, null) == "":
+				return "Bad choice at %s/%s." % [id, stage]
+	return ""
+
+
 func test_pims_map_book() -> String:
 	for pick: String in PimMapQuest.PICKS:
 		var why := SideCase.problem({PimMapQuest.ID: {"stage": "named", "pick": pick}}, null)

@@ -2589,6 +2589,47 @@
       "rewards": { "credits": 0, "quest_points": 1, "lab_xp": 180, "phone": "Merritt went up. She says it is a long way to the last stop, and that she would do it again." }
     },
     {
+      "id": "penhallow_double_nine", "kind": "story", "giver": "aurelia", "title": "Breakfast at Two Times", "scope": "farm", "side": true, "queue": false,
+      "gates": {"lab_level": 33, "quest_done": "the_missing_floor"}, "offer": {"when": "always"},
+      "offer_line": "Leopold brought the toast early again. Will you help me check the clocks at the hotel?",
+      "steps": [
+        {"id": "watch", "text": "Ask Aurelia about the early toast at the desk on the east side of Floor 2.", "check": "side_stage", "quest": "penhallow_double_nine", "is": ["watch", "counts", "gain", "nut", "check", "together"]},
+        {"id": "counts", "text": "At Aurelia's desk, mark the next tick the two clocks make together.", "check": "side_stage", "quest": "penhallow_double_nine", "is": ["counts", "gain", "nut", "check", "together"]},
+        {"id": "gain", "text": "At Aurelia's desk, record both tick counts between the two matches.", "check": "side_stage", "quest": "penhallow_double_nine", "is": ["gain", "nut", "check", "together"]},
+        {"id": "nut", "text": "Tell Aurelia how many minutes the dining room clock gains in a day.", "check": "side_stage", "quest": "penhallow_double_nine", "is": ["nut", "check", "together"]},
+        {"id": "check", "text": "At the hotel desk on Floor 2, adjust the nut under the pendulum.", "check": "side_stage", "quest": "penhallow_double_nine", "is": ["check", "together"]},
+        {"id": "together", "text": "Check both clocks at Aurelia's desk for a full count.", "check": "side_stage", "quest": "penhallow_double_nine", "is": ["together"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you for fixing the dining room clock. I got to sit down and have breakfast with Leopold."}
+    },
+    {
+      "id": "penhallow_window_jam", "kind": "story", "giver": "leopold", "title": "The Jar That Won't Pour", "scope": "farm", "side": true, "queue": false,
+      "gates": {"lab_level": 35, "quest_done": "penhallow_double_nine"}, "offer": {"when": "always"},
+      "offer_line": "I need a hand with the jam. I'll be at Aurelia's desk with three jars and a watch.",
+      "steps": [
+        {"id": "cold", "text": "Ask Leopold about the jam at Aurelia's desk on the east side of Floor 2.", "check": "side_stage", "quest": "penhallow_window_jam", "is": ["cold", "bath", "warm", "recipe", "pouring"]},
+        {"id": "bath", "text": "At Aurelia's desk, time a bead between the marks in each jar.", "check": "side_stage", "quest": "penhallow_window_jam", "is": ["bath", "warm", "recipe", "pouring"]},
+        {"id": "warm", "text": "At Aurelia's desk, put the jars in the same warm water for two hours.", "check": "side_stage", "quest": "penhallow_window_jam", "is": ["warm", "recipe", "pouring"]},
+        {"id": "recipe", "text": "After two hours, time all three jars again at Aurelia's desk.", "check": "side_stage", "quest": "penhallow_window_jam", "is": ["recipe", "pouring"]},
+        {"id": "pouring", "text": "Tell Leopold at Aurelia's desk which recipe pours faster when warm.", "check": "side_stage", "quest": "penhallow_window_jam", "is": ["pouring"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you for testing the jam. Aurelia had some on her toast while the toast was still hot."}
+    },
+    {
+      "id": "upshaw_stool_mark", "kind": "story", "giver": "merritt", "title": "Merritt's Needle", "scope": "farm", "side": true, "queue": false,
+      "gates": {"lab_level": 39, "quest_done": "elevator_top"}, "offer": {"when": "always"},
+      "offer_line": "My readings don't match the log. I'm upstairs from 04:00 to 10:00. Meet me in the lobby after that.",
+      "steps": [
+        {"id": "views", "text": "Meet Merritt by the elevator gate in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["views", "strip", "lean", "aligned", "stool", "straight"]},
+        {"id": "strip", "text": "Try both views with Merritt in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["strip", "lean", "aligned", "stool", "straight"]},
+        {"id": "lean", "text": "Fit the mirror with Merritt in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["lean", "aligned", "stool", "straight"]},
+        {"id": "aligned", "text": "Line up the needle with Merritt in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["aligned", "stool", "straight"]},
+        {"id": "stool", "text": "Read the gauge with Merritt in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["stool", "straight"]},
+        {"id": "straight", "text": "Move the stool with Merritt in the lobby. She's upstairs from 04:00 to 10:00.", "check": "side_stage", "quest": "upshaw_stool_mark", "is": ["straight"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you for moving my stool. I could read the gauge and finish the log before my tea got cold."}
+    },
+    {
       "id": "opening_day", "kind": "story", "giver": "odile", "title": "Opening Day", "scope": "farm",
       "gates": { "lab_level": 40, "quest_done": "fan_nine" },
       "offer": { "when": "always" },

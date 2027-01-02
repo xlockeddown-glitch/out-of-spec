@@ -261,6 +261,26 @@ static func _before_top(farm: Node) -> void:
 	farm.elevator_state.merge({"stage": "counted", "left": 340, "why": true}, true)
 
 
+static func _before_double_nine(farm: Node) -> void:
+	_before_top(farm)
+	farm.lab_xp = farm.xp_for_level(33)
+	farm.elevator_state.stops = ElevatorCase.STOPS.duplicate()
+
+
+static func _before_window_jam(farm: Node) -> void:
+	_before_double_nine(farm)
+	farm.lab_xp = farm.xp_for_level(35)
+	_done(farm, PenhallowDoubleNine.ID)
+	farm.side_state[PenhallowDoubleNine.ID].stage = "together"
+
+
+static func _before_stool_mark(farm: Node) -> void:
+	_before_top(farm)
+	farm.lab_xp = farm.xp_for_level(39)
+	_done(farm, ElevatorTop.QUEST_ID)
+	farm.elevator_state.merge({"stage": "top", "tea_day": 1, "plates": ["top"], "stops": ElevatorCase.STOPS.duplicate()}, true)
+
+
 static func _before_opening(farm: Node) -> void:
 	_before_fan(farm)
 	farm.lab_xp = farm.xp_for_level(40)
@@ -734,6 +754,9 @@ func _cases() -> Array:
 		# Slice 537
 		[ElevatorMissing.QUEST_ID, _before_missing, "elevator_stage", "agreed"],
 		[ElevatorTop.QUEST_ID, _before_top, "elevator_stage", "counted"],
+		[PenhallowDoubleNine.ID, _before_double_nine, "elevator_stage", "counted"],
+		[PenhallowWindowJam.ID, _before_window_jam, "elevator_stage", "counted"],
+		[UpshawStoolMark.ID, _before_stool_mark, "elevator_stage", "top"],
 		["opening_day", _before_opening, "pucker_stage", "q6"],
 		[LakeOverflowQuest.ID, _before_sunken_lamp, "pucker_stage", "q7"],
 		["a_small_cloud", _before_cloud, "maybe_yard_stage", "open"],

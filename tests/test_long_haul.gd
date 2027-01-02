@@ -240,10 +240,10 @@ func test_a_recovery_flight_costs_twice_the_fare_lands_next_morning_and_a_short_
 	var place: String = Shuttle.BELT
 	var price: int = Shuttle.recovery_price(place, 1)
 	var paid: String = Shuttle.recovery_line(place, 1, 5000, 1.4, 4.0)
-	if not paid.contains(str(price)) or paid.contains("waives"):
+	if not paid.contains(str(price)) or paid.contains("lets you off"):
 		problems.append("The line for a full wallet: %s" % paid)
 	var waived: String = Shuttle.recovery_line(place, 1, 100, 1.4, 4.0)
-	if not waived.contains("waives") or not waived.contains(str(price - 100)):
+	if not waived.contains("lets you off") or not waived.contains(str(price - 100)):
 		problems.append("The line for a short wallet says the waived part: %s" % waived)
 	return "\n".join(problems)
 
