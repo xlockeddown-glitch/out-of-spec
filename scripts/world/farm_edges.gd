@@ -34,7 +34,7 @@ const LEAN: float = 0.16
 ## The least open ground between the land's edge and a boulder.
 const EDGE_CLEAR_M: float = 0.25
 ## [PLACEHOLDER] Each biome's rock, unlike the ground it lies on, and how tall it stands for its width.
-const ROCKS: Dictionary[StringName, Color] = {&"farm": Color("#a08d7c"), &"badlands": Color("#9a7480"), &"frost_flats": Color("#6f86b8"),
+const ROCKS: Dictionary[StringName, Color] = {&"farm": Color("#a08d7c"), &"badlands": Color("#ba7463"), &"frost_flats": Color("#6f86b8"),
 	&"basalt_ridge": Color("#4c4660"), &"landing_field": Color("#7f6a7c"), &"lab_quarter": Color("#8a6a6c")}
 const TALL: Dictionary[StringName, float] = {&"farm": 0.85, &"badlands": 1.0, &"frost_flats": 0.8, &"basalt_ridge": 1.25, &"landing_field": 0.8, &"lab_quarter": 0.9}
 ## A boulder this near another biome may be of that one's kind.
@@ -592,62 +592,38 @@ static func foot_mesh() -> ArrayMesh:
 	return _foot_mesh
 
 
-## [PLACEHOLDER] Cross sections along x: height, half depth and the drift of the spine along z.
-## The two shelves end at different heights. A bite out of the near shoulder breaks the longer one.
+## The same rounded shoulders as the little stones in FarmBorders, with a buried
+## underside so a tilted stone is still closed on a steep bank. Keep the original
+## three batches, sizes and seeded groups. The narrow ones sit in the thin skirts.
 static func boulder_mesh() -> ArrayMesh:
 	if _boulder_mesh == null:
-		_boulder_mesh = _cut_rock([
-			Vector4(-1.04, 0.32, 0.42, -0.08), Vector4(-0.64, 0.46, 0.82, 0.01),
-			Vector4(-0.46, 0.94, 0.92, 0.06), Vector4(-0.15, 1.00, 0.95, 0.07),
-			Vector4(0.24, 0.91, 0.74, -0.15), Vector4(0.39, 0.63, 0.80, 0.06),
-			Vector4(1.01, 0.48, 0.39, 0.12)], 0.0)
+		_boulder_mesh = _round_rock(Vector2(1.0, 0.94), 1.0, 10, 0.10)
 	return _boulder_mesh
 
 
-## [PLACEHOLDER] A narrow seam between the two tilted teeth.
 static func slab_mesh() -> ArrayMesh:
 	if _slab_mesh == null:
-		_slab_mesh = _cut_rock([
-			Vector4(-0.88, 0.36, 0.23, 0.06), Vector4(-0.75, 0.90, 0.40, 0.04),
-			Vector4(-0.37, 1.00, 0.48, -0.02), Vector4(-0.24, 0.93, 0.46, -0.05),
-			Vector4(-0.14, 0.53, 0.39, -0.08), Vector4(-0.02, 0.79, 0.46, 0.02),
-			Vector4(0.34, 0.84, 0.41, 0.08), Vector4(0.56, 0.64, 0.20, 0.10)], 0.46)
+		_slab_mesh = _round_rock(Vector2(0.75, 0.48), 0.91, 9, 0.13)
 	return _slab_mesh
 
 
-## [PLACEHOLDER] A buried flake with a worn lip at one end.
 static func plate_mesh() -> ArrayMesh:
 	if _plate_mesh == null:
-		_plate_mesh = _cut_rock([
-			Vector4(-1.10, 0.06, 0.21, 0.05), Vector4(-0.76, 0.29, 0.64, 0.08),
-			Vector4(0.10, 0.43, 0.78, -0.05), Vector4(0.79, 0.50, 0.56, -0.12),
-			Vector4(1.06, 0.32, 0.27, -0.08)], 0.0)
+		_plate_mesh = _round_rock(Vector2(1.04, 0.72), 0.48, 7, 0.08)
 	return _plate_mesh
 
 
-## Join the beveled sections, then close both ends. The shear keeps the split open as the slab leans.
-static func _cut_rock(cuts: Array[Vector4], lean: float) -> ArrayMesh:
+static func _round_rock(wide: Vector2, tall: float, sides: int, bulge: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for cut: Vector4 in cuts:
-		# [PLACEHOLDER] The foot, the two rounded shoulders and a gently sloping crown.
-		var top: float = cut.y
-		var bevel: float = minf(top * 0.42, 0.18)
-		for point: Vector2 in [Vector2(-0.97, -0.32), Vector2(-1.0, top - bevel),
-				Vector2(-0.66, top), Vector2(0.58, top - 0.3 * bevel),
-				Vector2(1.0, top - 1.25 * bevel), Vector2(0.94, -0.32)]:
-			# Darker at the foot, like the domes. PALEST undoes the brightening of the copy's color.
-			surface.set_color(Color.WHITE * ((0.72 if point.y < 0.0 else 1.0) / PALEST))
-			surface.add_vertex(Vector3(cut.x + lean * point.y, point.y, cut.w + point.x * cut.z))
-	var end: int = (cuts.size() - 1) * 6
-	for start: int in range(0, end, 6):
-		for i: int in 6:
-			var a: int = start + i
-			var b: int = start + (i + 1) % 6
-			for corner: int in [a, a + 6, b, b, a + 6, b + 6]:
-				surface.add_index(corner)
-	for i: int in range(1, 5):
-		for corner: int in [0, i, i + 1, end, end + i + 1, end + i]:
-			surface.add_index(corner)
+	var rings: Array[Vector3] = [Vector3(0.86, -0.32 / tall, 0.72), Vector3(1.0, 0.18, 1.0),
+			Vector3(0.88, 0.62, 1.0), Vector3(0.55, 0.91, 1.0)]
+	var bottom := _dome(surface, 0, Vector3.ZERO, wide, tall, sides, rings, Vector2.ONE, bulge)
+	surface.set_color(Color.WHITE * (0.72 / PALEST))
+	surface.add_vertex(Vector3(0.0, -0.32, 0.0))
+	for i: int in sides:
+		surface.add_index(bottom)
+		surface.add_index((i + 1) % sides)
+		surface.add_index(i)
 	surface.generate_normals()
 	return surface.commit()
