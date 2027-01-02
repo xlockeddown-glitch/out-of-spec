@@ -312,7 +312,12 @@ func test_every_mother_has_room_for_three_leg_spans() -> String:
 					if not walls.grow(0.001).encloses(AABB(Vector3(body.position.x, walls.position.y, body.position.z), Vector3(body.size.x, 0.01, body.size.z))):
 						problem = "%s reaches out of the tank: %s in %s." % [species["id"], body, walls]
 					if climbs and i == 0:
-						var bark: float = _first(glass, "hide", Vector3(body.get_center().x, body.get_center().y, 9.0), Vector3.FORWARD).z
+						# She lies on its ridges, so the highest one behind her counts.
+						var bark: float = -INF
+						for across: float in [0.1, 0.3, 0.5, 0.7, 0.9]:
+							var seen: Vector3 = _first(glass, "hide", Vector3(body.position.x + body.size.x * across, body.get_center().y, 9.0), Vector3.FORWARD)
+							if seen.is_finite():
+								bark = maxf(bark, seen.z)
 						if absf(body.position.z - bark) > 0.012 or body.position.y < bed + 0.1 or body.end.y > walls.end.y:
 							problem = "%s belongs on her cork: she is at %s, the bark ends at %s." % [species["id"], body, bark]
 					elif not climbs or i == 1:
