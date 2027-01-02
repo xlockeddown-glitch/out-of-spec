@@ -374,6 +374,8 @@ func _ready() -> void:
 		_hud.push_log(told_outside)
 	# Back from a side room, the ruin or The Maybe, leave the rover where it was parked.
 	var from_side: Dictionary = SideRooms.take_arrival()
+	# Taken here whatever the arrival below, so a load's pose is never applied to a later visit.
+	var on_foot_again: bool = SaveGame.apply_pending_foot(SceneSwitcher.FARM_SCENE)
 	if not from_side.is_empty():
 		if not GameState.rover_is_away(_rover.rover_id):
 			_rover.global_transform = ZoneDepth.arrive_at
@@ -400,7 +402,8 @@ func _ready() -> void:
 	elif SingingCave.take_arrival():
 		_leave_cave()
 	elif not FarmCommands.guest:  # a guest waits for the host's word on where they stand
-		GameState.stand_at_dome_door(GameState.local_player_id)
+		if not on_foot_again:
+			GameState.stand_at_dome_door(GameState.local_player_id)
 	_sync_other_rovers()
 	GameState.rovers_changed.connect(_sync_other_rovers)
 	GameState.farm_loaded.connect(_on_farm_loaded_rovers)
@@ -537,6 +540,7 @@ func _ready() -> void:
 	$WorldView/WorldViewport/World.add_child(RoadLamps.new())
 	$WorldView/WorldViewport/World.add_child(StationPlazas.new())
 	$WorldView/WorldViewport/World.add_child(ExitSignposts.new())
+	$WorldView/WorldViewport.add_to_group(ZoomLabel.WHOLE)
 	$WorldView/WorldViewport/World.add_child(PlaceLabels.new())
 	var road_surface := RoadSurface.new()
 	road_surface.name = "RoadSurface"

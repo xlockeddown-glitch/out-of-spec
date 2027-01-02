@@ -1293,7 +1293,10 @@ func _prune_zone() -> void:
 	var guest: bool = _is_guest()
 	for player_id: String in in_zone.keys():
 		var entry: Dictionary = in_zone[player_id]
-		var keep: bool = not new_day and entry["zone"] in WALK_ZONES and farm.rover_zone == entry["zone"] and farm.rover_depth == entry["depth"]
+		var keep: bool = entry["zone"] in WALK_ZONES and farm.rover_zone == entry["zone"] and farm.rover_depth == entry["depth"]
+		# A new morning at a hub camp leaves a walker standing, if that is still open floor.
+		if keep and new_day:
+			keep = not farm.trip_on_foot and entry["depth"] == 0 and _zone_floor(spot(entry["pose"]), Walker.RADIUS_M)
 		if keep and (not guest or player_id == farm.local_player_id):
 			var where: Array = _player_place(player_id)
 			keep = where == [entry["zone"], entry["depth"]]
