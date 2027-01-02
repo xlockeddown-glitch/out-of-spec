@@ -172,7 +172,6 @@ func test_a_finished_place_on_a_phone() -> String:
 		var keys: RefCounted = PhoneKeys.new()
 		var hud: FieldPhoneHUD = keys._hud()
 		hud._map_key.pressed.emit()
-		await _frames(4)
 		var ui: FarmMapUI = _tree().get_first_node_in_group(FarmMapUI.GROUP) as FarmMapUI
 		var check := func() -> String:
 			if root.size != Phones.PHONE:
@@ -197,7 +196,9 @@ func test_a_finished_place_on_a_phone() -> String:
 			if not box.has_area() or not Rect2(Vector2.ZERO, ui._canvas.size).grow(1).encloses(box):
 				return "The name sits off the phone map: %s" % box
 			return ""
-		var problem: String = await check.call()
+		var problem: String = "The map did not open." if ui == null else await Phones._until_the_phone_looks([ui])
+		if problem == "":
+			problem = await check.call()
 		if is_instance_valid(ui):
 			ui.free()
 		keys._free(hud)

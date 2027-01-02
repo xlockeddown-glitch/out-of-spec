@@ -66,7 +66,7 @@ func test_plots_leave_roads_rounds_doors_and_finds_clear() -> String:
 	for row: Dictionary in StreetKit.rows():
 		others.append(StreetKit.footprint(row))
 	others.append_array(DrawnPosts._solid_boxes())
-	for row: Dictionary in TownFronts.rows():
+	for row: Dictionary in TownFronts.plots():
 		for line: Array in BiomeData.road_lines():
 			if _gap(row, line) < ROAD_M:
 				return "%s is %.2f m from a road's middle." % [row["id"], _gap(row, line)]
@@ -83,7 +83,7 @@ func test_plots_leave_roads_rounds_doors_and_finds_clear() -> String:
 			for p: Vector2 in row["plan"]:
 				if DrawnPosts._in_front(p, door["at"], door["out"], door["half"] + 0.5, DrawnPosts.DOOR_FRONT_M):
 					return "%s stands in front of a door." % row["id"]
-		for other: Dictionary in TownFronts.rows():
+		for other: Dictionary in TownFronts.plots():
 			if other != row and not Geometry2D.intersect_polygons(row["plan"], other["plan"]).is_empty():
 				return "%s stands in %s." % [row["id"], other["id"]]
 	var was: int = GameState.world_seed
@@ -106,6 +106,12 @@ func test_no_front_or_piece_takes_or_hides_a_place_to_use() -> String:
 
 func _places_to_use(farm: Node) -> String:
 	var seen: int = 0
+	var fronts := farm.find_child("TownFronts", true, false) as TownFronts
+	var plots := TownFronts.rows().duplicate()
+	# The lake trail can have a find right on a plot. That cottage must be absent.
+	for k: int in range(plots.size(), TownFronts.plots().size()):
+		if fronts.shown[k]:
+			plots.append(TownFronts.plots()[k])
 	for node: Node in farm.find_children("*", "Node3D", true, false):
 		var path: String = str(farm.get_path_to(node))
 		if not (node is Clickable or node is Label3D or node is CollisionShape3D) or path.contains("TownFronts") or path.contains("StreetKit"):
@@ -113,7 +119,7 @@ func _places_to_use(farm: Node) -> String:
 		var at := Vector2(node.global_position.x, node.global_position.z)
 		var point: Array[Vector2] = [at, at]
 		var used: bool = not node is CollisionShape3D or path.contains("ProjectBoard")
-		for row: Dictionary in TownFronts.rows():
+		for row: Dictionary in plots:
 			if at.distance_to(row["at"]) > 9.0:
 				continue
 			seen += 1
@@ -355,7 +361,7 @@ func test_every_place_and_round_can_still_be_reached() -> String:
 		var context: Dictionary = LayoutSweep.lane_context(world_seed)
 		var without: Dictionary = LayoutSweep.lane_result(world_seed, context)
 		var fixed: Dictionary[Vector2i, String] = (context["fixed"] as Dictionary).duplicate()
-		for row: Dictionary in TownFronts.rows():
+		for row: Dictionary in TownFronts.plots():
 			for cell: Vector2i in row["cells"]:
 				fixed[cell] = row["id"]
 		context["fixed"] = fixed
@@ -379,7 +385,7 @@ func _clear_side(row: Dictionary) -> Vector2:
 ## People's detours and the autopilot's route both keep off every plot.
 func test_people_and_the_autopilot_go_round() -> String:
 	var outlines: Array[PackedVector2Array] = RoverAutopilot.solid_outlines()
-	for row: Dictionary in TownFronts.rows():
+	for row: Dictionary in TownFronts.plots():
 		var side: Vector2 = _clear_side(row)
 		var here := Vector3(row["at"].x + side.x, 0, row["at"].y + side.y)
 		var goal := Vector3(row["at"].x - side.x, 0, row["at"].y - side.y)
@@ -387,7 +393,7 @@ func test_people_and_the_autopilot_go_round() -> String:
 		while not here.is_equal_approx(goal):
 			var next: Vector3 = RoverAutopilot.waypoint(here, goal)
 			hops += 1
-			for other: Dictionary in TownFronts.rows():
+			for other: Dictionary in TownFronts.plots():
 				if _gap(other, [GolfCart.flat(here), GolfCart.flat(next)]) < Terrain.ROVER_HALF_WIDTH_M:
 					return "The autopilot drives into %s on the way round %s." % [other["id"], row["id"]]
 			if hops > 9:
@@ -396,4 +402,4 @@ func test_people_and_the_autopilot_go_round() -> String:
 		if hops < 2:
 			return "Nothing is in the way at %s." % row["id"]
 	# What old farms were dealt by must not know the fronts.
-	return "" if outlines.size() == RoverAutopilot.solids().size() + TownFronts.rows().size() else "The deals' solids have changed."
+	return "" if outlines.size() == RoverAutopilot.solids().size() + TownFronts.plots().size() else "The deals' solids have changed."

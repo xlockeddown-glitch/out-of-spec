@@ -1,6 +1,7 @@
 extends RefCounted
 ## Slice 1210: the rail of coat hooks in the Lava Tubes, leveled by eye and then with a clear hose of brine.
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Q := preload("res://scripts/quest/eleven_hooks_quest.gd")
 const ID := Q.ID
 const ZONE := ZoneDepth.ZONE
@@ -687,7 +688,9 @@ func test_every_page_fits() -> String:
 				GameState.side_changed.emit()
 				_page._say(state[1])
 				_page.view.swing = 0.0
-				await _frames(3)
+				var late: String = await PhonePages._until_the_phone_looks([_page])
+				if late != "":
+					return "%s %s: %s" % [size, state, late]
 				var px := _page._host.get_global_transform_with_canvas().get_scale() * (Vector2(_root.size) / _root.get_visible_rect().size)
 				for part: Control in _page._stops + [_page._shell.panel, _page._lines]:
 					var area := part.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, part.size)

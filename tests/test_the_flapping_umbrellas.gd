@@ -2,6 +2,7 @@ extends RefCounted
 ## "The Flapping Umbrellas" (slice 1131): the strip and its sums, every pair of marks, each ending, saves,
 ## a guest at the right place and away from it, the umbrellas on the farm, and both page sizes.
 
+const PhonePages := preload("res://tests/test_phone_readable.gd")
 const Q := preload("res://scripts/quest/umbrella_quest.gd")
 const ID: String = Q.ID
 const Solo := preload("res://tests/test_loud_case.gd")
@@ -419,7 +420,9 @@ func _pages(world: RefCounted, farm: Node) -> String:
 		for sample: Array in [["", 0.0, 0], ["strip", 0.0, 0], ["shake", 6.0, 1], ["fit", 5035.0, 0], ["home", 5035.0, 0], ["chosen", 5035.0, 0], ["marks", 0.0, 0], ["marks", 5040.0, 1]]:
 			GameState.side_state[ID].merge({"stage": sample[0], "value": sample[1], "found": sample[2], "pick": "lamps" if sample[0] == "chosen" else ""}, true)
 			GameState.side_changed.emit()
-			await world._frames(5)
+			var late: String = await PhonePages._until_the_phone_looks([page])
+			if late != "":
+				return "%s %s: %s" % [size, sample, late]
 			var why: String = Beetles.reason_in_view(page) if sample[2] != 0 else ""
 			if why == "":
 				why = await Fit.new()._fits(page, false)

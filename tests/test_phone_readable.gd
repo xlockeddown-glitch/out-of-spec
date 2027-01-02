@@ -37,6 +37,40 @@ func _frames(count: int) -> void:
 		await _tree().process_frame
 
 
+## PhoneZoom looks a page over again every LOOK_EVERY seconds of process time. A fixed run of
+## frames can finish before that on a fast machine, so a measure would land too early. Waits until
+## `pages` (and any new root children past `before`) have stopped gaining controls and that look
+## has had time to land, then two frames for the layout. `least_ms` is the shortest wait, for a
+## fade. A clear line when the limit passes first.
+static func _until_the_phone_looks(pages: Array = [], least_ms: int = 0, before: Array = []) -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	const LIMIT: float = 2.5
+	const POLL: float = 0.05
+	var deadline: SceneTreeTimer = tree.create_timer(LIMIT)
+	var quiet_since := LIMIT
+	var last_n := -1
+	while deadline.time_left > 0.0:
+		var watching: Array = pages.duplicate()
+		if not before.is_empty():
+			for child: Node in tree.root.get_children():
+				if not before.has(child) and not watching.has(child):
+					watching.append(child)
+		var n := 0
+		for page: Variant in watching:
+			if is_instance_valid(page) and page is Node and page.is_inside_tree():
+				n += 1 + (page as Node).find_children("*", "Control", true, false).size()
+		if n != last_n:
+			last_n = n
+			quiet_since = deadline.time_left
+		if n > 0 and quiet_since - deadline.time_left >= PhoneZoom.LOOK_EVERY + POLL \
+				and (LIMIT - deadline.time_left) * 1000.0 >= float(least_ms):
+			await tree.process_frame
+			await tree.process_frame
+			return ""
+		await tree.create_timer(POLL).timeout
+	return "The page did not open and settle for PhoneZoom within 2.5 seconds."
+
+
 func _resize(dim: Vector2i) -> void:
 	_tree().root.size = dim
 	_tree().root.content_scale_size = GameSettings.units_for(dim)
@@ -106,13 +140,10 @@ func _with_page(open: Callable, check: Callable) -> String:
 	var root: Window = _tree().root
 	var before: Array[Node] = root.get_children()
 	open.call()
-	# A page that slides or fades in has to be there.
-	var until: int = Time.get_ticks_msec() + 350
-	while Time.get_ticks_msec() < until:
-		await _frames(1)
-	await _frames(16)
+	# A page that slides or fades in has to be there, and PhoneZoom has to have looked it over.
+	var late: String = await _until_the_phone_looks([], 350, before)
 	var pages: Array[Node] = root.get_children().filter(func(it: Node) -> bool: return not before.has(it))
-	var said: String = await check.call(pages)
+	var said: String = late if late != "" else await check.call(pages)
 	for page: Variant in pages:
 		if is_instance_valid(page):
 			page.free()
@@ -213,7 +244,9 @@ func _check_painted_page(pages: Array[Node], entry: Dictionary) -> String:
 		hit_boxes = hats._hats.map(func(key: Button) -> Rect2: return key.get_rect())
 
 	_resize(PHONE)
-	await _frames(40)
+	var late: String = await _until_the_phone_looks(pages)
+	if late != "":
+		return late
 	var small: Dictionary = await _painted_words(art)
 	var bad: PackedStringArray = []
 	if hats != null and hats._hats.map(func(key: Button) -> Rect2: return key.get_rect()) != hit_boxes:
@@ -236,7 +269,9 @@ func _check_painted_page(pages: Array[Node], entry: Dictionary) -> String:
 		placed.append(box)
 
 	_resize(LAPTOP)
-	await _frames(40)
+	late = await _until_the_phone_looks(pages)
+	if late != "":
+		return late
 	if await _painted_words(art) != old:
 		bad.append("The original desktop drawing did not come back.")
 	return " ".join(bad)
@@ -522,12 +557,16 @@ func test_letters_are_only_as_large_as_they_have_to_be() -> String:
 				return "the letters of a wide page stayed %d" % wide
 			sheet.panel.custom_minimum_size.x = 1100
 			sheet.panel.size.x = 1100
-			await _frames(40)
+			var late: String = await _until_the_phone_looks([sheet])
+			if late != "":
+				return late
 			var narrow: int = sheet.words.get_theme_font_size(&"font_size")
 			if narrow >= wide:
 				return "a page that is made larger itself kept letters of %d" % narrow
 			_resize(LAPTOP)
-			await _frames(40)
+			late = await _until_the_phone_looks([sheet])
+			if late != "":
+				return late
 			if sheet.words.get_theme_font_size(&"font_size") != 14:
 				return "the page's own letters did not come back on a larger window"
 			if sheet.close_key.has_theme_font_size_override(&"font_size"):

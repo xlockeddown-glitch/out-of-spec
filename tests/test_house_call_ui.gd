@@ -343,7 +343,9 @@ func test_a_phone_can_read_and_press_it() -> String:
 	var phone: RefCounted = PhoneTest.new()
 	return await phone._on_a_phone(func(zoom: PhoneZoom) -> String:
 		return await _each_state(_tree().root, func(page: HouseCallUI, state: String) -> String:
-			await _frames(16)
+			var late: String = await PhoneTest._until_the_phone_looks([page])
+			if late != "":
+				return "%s: %s" % [state, late]
 			var pages: Array[Node] = [page]
 			var wrong: String = await phone._wrong(pages, zoom)
 			return "" if wrong == "" else "%s: %s" % [state, wrong]))

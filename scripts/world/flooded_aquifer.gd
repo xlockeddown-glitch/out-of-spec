@@ -4,6 +4,7 @@ extends "res://scripts/basalt_tunnels.gd"
 ## pump-house hub and flooded depths (rooms, finds, pools). Built from primitives; the
 ## rules are AquiferDepth's and the host's. A look [PLACEHOLDER]: no art yet.
 
+const ZoneGates := preload("res://scripts/world/zone_gates.gd")
 const CRATE: String = "crate"
 const SIGN: String = "sign"
 const POOL: String = "pool"
@@ -146,6 +147,7 @@ func _build_hub_decor() -> void:
 	AquiferLook.add_mineral_streak(_decor, Vector3(-5.5, 0.0, -17.85), 1.6, 2.5, 0.0)
 	AquiferLook.add_mineral_streak(_decor, Vector3(-17.85, 0.0, -1.5), 1.5, 2.3, 90.0)
 	_add_cavern_light(LANDING_LAMP_AT, "LandingLamp")
+	_decor.add_child(ZoneGates.new(AquiferDepth.ZONE, GameState.world_seed))
 
 	var house_at: Vector3 = TunnelRock.at_in(AquiferDepth.hub_grid(), AquiferDepth.PUMP_HOUSE_CELL)
 	var house: Node3D = AquiferLook.build_pump_house(house_at)

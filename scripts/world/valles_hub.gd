@@ -6,6 +6,7 @@ extends "res://scripts/basalt_tunnels.gd"
 ## rules are VallesDepth's and the host's. Wind and thin air are told on the HUD; the air is
 ## GameState's (`cold_since`, read through `cold_of`). A look [PLACEHOLDER]: no art yet.
 
+const ZoneGates := preload("res://scripts/world/zone_gates.gd")
 const SIGN: String = "sign"
 ## The hatch down into the on-foot crawlspace (slice 322).
 const CRAWL: String = "crawl_hatch"
@@ -141,6 +142,7 @@ static func wall_foot_allows(world_seed: int) -> Callable:
 ## Talus heaps along each wall foot, a core rack and a banded post pair at the way down
 ## (visual only, zero collision, the open middle stays clear) [PLACEHOLDER].
 func _build_hub_decor() -> void:
+	_decor.add_child(ZoneGates.new(VallesDepth.ZONE, GameState.world_seed))
 	var edges: Dictionary = floor_edges(VallesDepth.plan())
 	var middle_z: float = (float(edges["north"]) + float(edges["south"])) * 0.5
 	for spot: Array in talus_spots(VallesDepth.plan()):

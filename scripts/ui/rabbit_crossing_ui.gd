@@ -33,6 +33,7 @@ func _init() -> void:
 	_cancel = &"rabbit_cancel"
 
 func start(slot: int, day: int) -> void:
+	set_meta(PhoneZoom.WHOLE, true)  # the bridges and their keys are played together
 	_slot = slot
 	_day = day
 	_mode = MinigameSettings.mode()

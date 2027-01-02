@@ -35,10 +35,9 @@ func _root() -> Window:
 
 ## Shows `page` for a moment, then says what is too small on it or off the screen.
 func _look(page: Node, zoom: PhoneZoom, called: String) -> String:
-	var until: int = Time.get_ticks_msec() + 350
-	while Time.get_ticks_msec() < until:
-		await _phone._frames(1)
-	await _phone._frames(16)
+	var late: String = await Phone._until_the_phone_looks([page], 350)
+	if late != "":
+		return "%s: %s" % [called, late]
 	if not is_instance_valid(page) or not page.is_inside_tree():
 		return "%s: it closed" % called
 	var wrong: String = await _phone._wrong([page], zoom)

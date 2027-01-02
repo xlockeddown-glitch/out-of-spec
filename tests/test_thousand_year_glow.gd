@@ -7,6 +7,7 @@ const Offers := preload("res://tests/test_load_offers.gd")
 const Town := preload("res://tests/test_twelve_hundred_tall.gd")
 const Walkers := preload("res://scripts/autoload/CoopWalkers.gd")
 const Art := preload("res://tests/test_frostline_art.gd")
+const Phone := preload("res://tests/test_phone_readable.gd")
 var net := preload("res://tests/test_burrow_coop.gd").new()
 
 func test_numbers_from_the_tube_and_cap() -> String:
@@ -136,19 +137,31 @@ func test_two_players_at_once() -> String:
 		for i: int in 3:
 			if not farm.side_read(ID, i).ok:
 				return "The host could not take reading %d." % i
-			net._see([guest])
+			if not net._see([guest]):
+				return "The guest did not receive reading %d." % i
 			var again: Variant = net._ask(guest, &"side_read", [ID, i])
 			if not again is Dictionary or not again.ok or farm.side_state[ID].found != (2 << i) - 1:
 				return "A friend's second press of reading %d was refused: %s" % [i, again]
+		var shown: String = SideCase.stage_of(guest.commands.state, ID)
+		if shown != "read":
+			return "The guest did not see the first question."
 		var days: float = GameClock.elapsed_days
 		if not farm.side_answer(ID, 160.0).ok:
 			return "The host could not answer."
-		var late: Variant = net._ask(guest, &"side_answer", [ID, 160.0])
-		if not late is Dictionary or late.ok or late.line != G.line("together") or GameClock.elapsed_days != days \
+		# The special reply lasts one second of wall time. Hold it open however slow the link is.
+		G._last_ms = Time.get_ticks_msec() + 60000
+		var together: Variant = net._ask(guest, &"side_answer", [ID, 160.0])
+		if not together is Dictionary or together.ok or together.line != G.line("together") or GameClock.elapsed_days != days \
 				or farm.side_state[ID].stage != "clean" or farm.side_state[ID].found & G.HINT:
-			return "A late copy of the right answer cost an hour: %s" % [late]
-		G._last_ms -= 1000
-		net._see([guest])
+			return "A late copy of the right answer cost an hour: %s" % [together]
+		# After that window, a packet from the first page must still leave the next one alone.
+		G._last_ms = Time.get_ticks_msec() - 1000
+		var late: Variant = net._ask(guest, &"side_answer", [ID, 160.0, shown])
+		if not late is Dictionary or late.ok or late.line != SideCase.words("moved_on") or GameClock.elapsed_days != days \
+				or farm.side_state[ID].stage != "clean" or farm.side_state[ID].found & G.HINT:
+			return "A stale answer from the first page touched the next one: %s" % [late]
+		if not net._see([guest]):
+			return "The guest did not receive the next question."
 		var next: Variant = net._ask(guest, &"side_answer", [ID, 12.3])
 		return "" if next is Dictionary and next.ok else "The friend could not answer next: %s" % [next])
 
@@ -165,9 +178,9 @@ func test_bars_only_on_the_last_sum_and_pages_fit() -> String:
 			root.add_child(yard)
 			G.open(yard, true)
 			var page := yard.get_child(-1) as SideCardUI
-			for i: int in 6:
-				await root.get_tree().process_frame
-			why = "No page." if page == null else _page_problem(page, stage[0] == "halved")
+			why = "No page." if page == null else await Phone._until_the_phone_looks([page])
+			if why == "":
+				why = _page_problem(page, stage[0] == "halved")
 			yard.free()
 			if why != "":
 				why = "%s at %s: %s" % [stage[0], dim, why]
