@@ -69,14 +69,15 @@ func has_prompt() -> bool:
 
 
 func pick() -> Clickable:
-	if stage == Stage.PLAY and read_ms < 0 and is_free():
+	if stage == Stage.PLAY and read_ms < 0 and MinigameSettings.mode() != MinigameSettings.Mode.OFF and is_free():
 		return click
 	return super()
 
 
 ## While the watch runs, the key stops it, whatever a pad has picked out.
 func _unhandled_input(event: InputEvent) -> void:
-	if stage == Stage.PLAY and read_ms < 0 and event.is_action_pressed(&"interact") and is_free():
+	if stage == Stage.PLAY and read_ms < 0 and MinigameSettings.mode() != MinigameSettings.Mode.OFF \
+			and event.is_action_pressed(&"interact") and is_free():
 		get_viewport().set_input_as_handled()
 		press()
 
@@ -84,14 +85,35 @@ func _unhandled_input(event: InputEvent) -> void:
 func arm() -> void:
 	click.verb = words().stop if stage == Stage.PLAY else words().verb
 	click.hint = click.verb
-	click.enabled = stage == Stage.IDLE or (stage == Stage.PLAY and read_ms < 0)
+	click.enabled = stage == Stage.IDLE or (stage == Stage.PLAY and read_ms < 0 and MinigameSettings.mode() != MinigameSettings.Mode.OFF)
+
+
+## How close to landing the watch has to stop, in seconds. Wider for RELAXED, tighter for SHARP.
+static func good_s() -> float:
+	return float(MoonMeetings.words("moon_mouse").good_s) * MinigameSettings.sweet_factor(MinigameSettings.mode())
+
+
+## Maps this player's own setting to the standard window the host checks, without changing the protocol.
+func _adjusted_ms(raw_ms: int) -> int:
+	var mode := MinigameSettings.mode()
+	var target: int = int(plan.get("answer", 0))
+	if mode == MinigameSettings.Mode.OFF:
+		return target
+	var host_good: int = roundi(float(words().good_s) * 1000.0)
+	var my_good: int = roundi(good_s() * 1000.0)
+	var off: int = raw_ms - target
+	if absi(off) <= my_good:
+		return target + clampi(off, -host_good, host_good)
+	if absi(off) <= host_good:
+		return target + (host_good + 1 if off >= 0 else -(host_good + 1))
+	return raw_ms
 
 
 ## Stops the watch. Before the jump there is nothing to stop.
 func press() -> void:
 	if stage != Stage.PLAY or read_ms >= 0:
 		return
-	read_ms = roundi(_clock * 1000.0)
+	read_ms = _adjusted_ms(roundi(_clock * 1000.0))
 	arm()
 	watch.show_time(read_ms / 1000.0, false)
 	ask(read_ms)
@@ -182,8 +204,9 @@ func _move(delta: float) -> void:
 				was_down = true
 				_bump()
 			if read_ms < 0:
-				watch.show_time(_clock, true)
-				if _clock > all + words().forget_s:
+				var auto := MinigameSettings.mode() == MinigameSettings.Mode.OFF
+				watch.show_time(_clock, not auto)
+				if (auto and share >= 1.0) or _clock > all + words().forget_s:
 					press()
 			if share >= 1.0:
 				# Down again. It waits for the watch with its head on one side.
