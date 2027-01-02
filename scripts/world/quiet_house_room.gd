@@ -72,6 +72,9 @@ var _post_small: Label3D
 var _people_not_beds: Label3D
 var _places: Array[Label3D] = []
 var _lights: Array[OmniLight3D] = []
+var _bean_jar: Node3D
+var _bean_label: Label3D
+var _bean_soup: Node3D
 
 
 func build(scene: WalkAreaScene) -> void:
@@ -107,6 +110,8 @@ func build(scene: WalkAreaScene) -> void:
 	add_child(QuietHouseSounds.new())
 	GameState.quiet_changed.connect(_refresh)
 	GameState.side_changed.connect(_refresh)
+	GameClock.time_advanced.connect(_refresh_bean_jar.unbind(1))
+	GameClock.guest_time_shown.connect(_refresh_bean_jar)
 	_refresh()
 
 
@@ -115,6 +120,7 @@ func _spot(station: String) -> Vector3:
 
 
 func _refresh() -> void:
+	_refresh_bean_jar()
 	_dial.text = PlayerText.glue(QuietCase.say(QuietCase.num("ROOM_RATE")))
 	_bell_ready.visible = GameState.quiet_stage == "alarm_set"
 	var state: Dictionary = GameState.quiet_state
@@ -295,11 +301,38 @@ func _armchair(at: Vector3) -> void:
 ## Bertram's counter: a steamer, and dumplings in a row, counted.
 func _counter(at: Vector3) -> void:
 	QuietHouseArt.build_counter(_into, at)
+	_build_bean_jar(at)
 	var steam := MaybeShed.Puffs.new()
 	steam.position = at + Vector3(0.66, 1.48, 0)
 	steam.scale = Vector3.ONE * 0.3
 	steam.add_puff(Vector3.ZERO, CREAM)
 	_into.add_child(steam)
+
+
+func _build_bean_jar(at: Vector3) -> void:
+	_bean_jar = Node3D.new()
+	_bean_jar.name = "BertramCountingJar1307"
+	_bean_jar.position = at + Vector3(-0.55, 0.9, 0.12)
+	_into.add_child(_bean_jar)
+	RoundKit.node(_bean_jar, "Jar", "bertram_counting_jar_1307", func(kit: RoundKit) -> void:
+		kit.can(0.19, 0.17, 0.38, SAGE, Vector3.UP * 0.19)
+		kit.can(0.18, 0.18, 0.056, BRASS, Vector3.UP * 0.39)
+		kit.box(Vector3(0.31, 0.14, 0.022), CREAM, Vector3(0, 0.21, 0.177)))
+	var words := BertramBeansQuest.line("jar_label", BertramBeansQuest.figures())
+	_bean_label = _sign(PlayerText.glue(words), _bean_jar.position + Vector3(0, 0.21, 0.194), 0.00085, INK)
+	_bean_soup = RoundKit.node(_bean_jar, "Soup", "bertram_evening_soup_1307", func(kit: RoundKit) -> void:
+		kit.can(0.1, 0.18, 0.1, ROSE, Vector3.UP * 0.05)
+		kit.can(0.16, 0.16, 0.012, HONEY, Vector3.UP * 0.097)
+		for x: float in [-0.08, 0.0, 0.08]:
+			kit.ball(Vector3(0.057, 0.022, 0.037), WOOD, Vector3(x, 0.109, x * 0.5)))
+	_bean_soup.position = Vector3(0.37, 0, 0.13)
+
+
+func _refresh_bean_jar() -> void:
+	var stage := SideCase.stage_of(GameState, BertramBeansQuest.ID)
+	_bean_jar.visible = GameState.quest_state.has(BertramBeansQuest.ID)
+	_bean_label.visible = stage == "done"
+	_bean_soup.visible = stage == "done" and BertramBeansQuest.soup_out(GameClock.get_hour(), GameClock.get_day_index())
 
 
 ## The counter on its stand with a bell on top, the source's case under it, and three strips of
@@ -387,6 +420,11 @@ func _lamps() -> void:
 		light.omni_range = 7.5
 		add_child(light)  # Not in the lounge: the shelter is lit from the same three spots.
 		_lights.append(light)
+
+
+func visit_bertram() -> void:
+	if not BertramBeansQuest.open(_scene):
+		QuietUI.open_for(_scene, "bertram")
 
 
 func visit() -> void:

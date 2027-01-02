@@ -57,6 +57,9 @@ static var KEYS: Array[String] = [
 	"tea_trolley_falls_over",
 	"dancing_teacups",
 	"who_was_here_last_night",
+	"the_shelf_that_wont_stay_level",
+	"how_many_beans",
+	"one_of_the_nine_is_light",
 ]
 static var RULES: Dictionary = {
 	"soup_for_two": preload("res://scripts/quest/supper_quest.gd"),
@@ -122,6 +125,9 @@ static var RULES: Dictionary = {
 	"tea_trolley_falls_over": preload("res://scripts/quest/trolley_quest.gd"),
 	"dancing_teacups": preload("res://scripts/quest/teacups_quest.gd"),
 	"who_was_here_last_night": preload("res://scripts/quest/night_visitor_quest.gd"),
+	"the_shelf_that_wont_stay_level": preload("res://scripts/quest/rick_level_quest.gd"),
+	"how_many_beans": preload("res://scripts/quest/bertram_beans_quest.gd"),
+	"one_of_the_nine_is_light": preload("res://scripts/quest/desmond_tokens_quest.gd"),
 }
 static var test_rules: Dictionary = {}
 const EMPTY: Dictionary = {"stage": "", "found": 0, "pick": "", "value": 0.0, "wait_until": 0.0, "by": ""}
@@ -266,6 +272,7 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 			row.wait_until = result.get("wait_until", old.wait_until)
 			if wrong:
 				row.found |= int(result.get("hint_bit", 0))
+				row.stage = result.get("retry_stage", old.stage)
 			else:
 				row.stage = result.stage
 			result = result.merged({"row": row}, true)
@@ -294,5 +301,5 @@ static func act(farm: Node, who: String, quest: String, action: String, arg: Var
 		farm.side_quests()
 	if wrong:
 		GameClock.advance(WRONG_DAYS)
-		return {"ok": false, "line": ("%s %s" % [result.line, result.hint]).strip_edges()}
+		return {"ok": false, "line": ("%s %s" % [result.line, result.get("hint", "")]).strip_edges()}
 	return {"ok": true, "line": result.line}

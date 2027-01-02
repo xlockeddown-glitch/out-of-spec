@@ -116,6 +116,8 @@ var rill: NpcFigure = null
 var _look_left_s: float = 0.0
 var _look_at: Variant = null
 var _wheel: Node3D
+var _rick_shelf: Node3D
+var _rick_tape: Label3D
 var _needle_before: Node3D
 var _needle_after: Node3D
 var _meter_digits: Label3D
@@ -198,6 +200,7 @@ static func build() -> RiverPumpSite:
 	var house: Node3D = _place(site, "PumpHouse", HOUSE_AT, 180.0)
 	ClaimPatch.model(house, "river_pump_house", 0.05, HOUSE_SIZE)
 	ClaimPatch.solid(house, HOUSE_SIZE, HOUSE_SOLID_AT)
+	site._build_rick_shelf(house)
 
 	site._wheel = Node3D.new()
 	site._wheel.name = "PumpWheel"
@@ -432,14 +435,41 @@ static func filter_roll(kpa: float) -> float:
 	return -PressureDial.angle_for(kpa, FILTER_DIAL_FULL_KPA)
 
 
+func _build_rick_shelf(house: Node3D) -> void:
+	_rick_shelf = Node3D.new()
+	_rick_shelf.name = "RickReversalShelf1307"
+	_rick_shelf.position = Vector3(-1.86, 1.28, 0.35)
+	_rick_shelf.rotation.y = PI * 0.5
+	house.add_child(_rick_shelf)
+	RoundKit.node(_rick_shelf, "Shelf", "rick_reversal_shelf_1307", func(kit: RoundKit) -> void:
+		kit.box(Vector3(0.88, 0.1, 0.28), Color.BURLYWOOD, Vector3.ZERO)
+		kit.can(0.08, 0.087, 0.16, Color.SEA_GREEN, Vector3(0.29, 0.13, -0.024))
+		kit.ring(0.044, 0.014, Color.SEA_GREEN, Vector3(0.383, 0.14, -0.024), Vector3(90, 0, 0))
+		kit.box(Vector3(0.46, 0.07, 0.115), Color.GOLDENROD, Vector3(-0.17, 0.086, 0))
+		kit.box(Vector3(0.34, 0.059, 0.02), Color.WHEAT, Vector3(-0.17, 0.083, -0.062)))
+	_rick_tape = ClaimPatch.label("", 32, 0.0011)
+	_rick_tape.position = Vector3(-0.17, 0.085, -0.075)
+	_rick_tape.rotation_degrees.y = 180
+	_rick_shelf.add_child(_rick_tape)
+
+
+func _refresh_rick_shelf() -> void:
+	var row: Dictionary = GameState.side_state[RickLevelQuest.ID]
+	_rick_shelf.visible = row.stage in ["tape", "done"]
+	_rick_tape.text = RickLevelQuest.tape_text(row.pick) if row.pick in RickLevelQuest.TAPE else ""
+
+
 func _ready() -> void:
 	GameState.river_changed.connect(_on_changed)
 	GameState.side_changed.connect(_on_changed)  # what it says about the river
+	GameState.side_changed.connect(_refresh_rick_shelf)
+	GameState.farm_loaded.connect(_refresh_rick_shelf)
 	GameState.farm_loaded.connect(_wake_and_refresh)
 	GameState.npc_moods_changed.connect(_mood)
 	GameSettings.bus().reduced_effects_changed.connect(_show_steam)
 	_mood()
 	_wake_and_refresh()
+	_refresh_rick_shelf()
 
 
 func _mood() -> void:

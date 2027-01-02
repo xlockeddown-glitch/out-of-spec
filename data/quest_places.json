@@ -296,7 +296,10 @@
     "sunshine_for_lunch": {"ten": "valles_pad", "turn": "valles_pad", "why": "valles_pad", "where": "valles_pad", "lit": "valles_pad"},
     "tea_trolley_falls_over": {"plate": "valles_pad", "load": "valles_pad", "sign": "valles_pad", "rolling": "valles_pad"},
     "dancing_teacups": {"sweep": "valles_pad", "night": "valles_pad", "why": "valles_pad", "hang": "valles_pad", "quiet": "valles_pad"},
-    "who_was_here_last_night": {"tape": "valles_pad", "width": "valles_pad", "find": "valles_pad", "door": "valles_pad", "job": "valles_pad", "met": "valles_pad"}
+    "who_was_here_last_night": {"tape": "valles_pad", "width": "valles_pad", "find": "valles_pad", "door": "valles_pad", "job": "valles_pad", "met": "valles_pad"},
+    "the_shelf_that_wont_stay_level": {"first": "rick", "reverse": "rick", "explain": "rick", "screw": "rick", "tape": "rick", "done": "rick"},
+    "how_many_beans": {"small": "quiet_house_door", "large": "quiet_house_door", "full": "quiet_house_door", "empty": "quiet_house_door", "count": "quiet_house_door", "done": "quiet_house_door"},
+    "one_of_the_nine_is_light": {"weigh_one": "umbra_camp", "weigh_two": "umbra_camp", "guess": "umbra_camp", "done": "umbra_camp"}
   },
   "rover_far_m": 40.0,
   "waits": {

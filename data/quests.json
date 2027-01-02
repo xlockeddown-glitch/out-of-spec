@@ -3626,6 +3626,46 @@
     { "id": "lab_sitter", "display_name": "A free day of the lab sitter", "holder": "farm",
       "text": "Dana Pike minds the lab for one day, free.",
       "held_line": "LAB: Dana Pike will mind the lab for one day, free. Book her at the dome console.",
-      "used_line": "LAB: Dana Pike's day was free. You have used that one now." }
+      "used_line": "LAB: Dana Pike's day was free. You have used that one now." },
+    {
+      "id": "the_shelf_that_wont_stay_level", "kind": "story", "giver": "rill", "title": "The shelf that won't stay level", "scope": "farm", "side": true, "queue": false,
+      "gates": {"lab_level": 14, "quest_done": "bucket_and_stopwatch"}, "offer": {"when": "always"},
+      "offer_line": "I checked it twice, and the level said it was fine both times. Then my tea went for a walk.",
+      "steps": [
+        {"id": "first", "text": "Talk to Rick at the pump house about the shelf.", "check": "side_stage", "quest": "the_shelf_that_wont_stay_level", "is": ["first", "reverse", "explain", "screw", "tape", "done"]},
+        {"id": "reverse", "text": "Lay the level on Rick’s shelf at the pump house and read the bubble.", "check": "side_stage", "quest": "the_shelf_that_wont_stay_level", "is": ["reverse", "explain", "screw", "tape", "done"]},
+        {"id": "explain", "text": "Turn the level end for end on Rick’s shelf and read it again.", "check": "side_stage", "quest": "the_shelf_that_wont_stay_level", "is": ["explain", "screw", "tape", "done"]},
+        {"id": "screw", "text": "Tell Rick at the pump house what the two readings mean.", "check": "side_stage", "quest": "the_shelf_that_wont_stay_level", "is": ["screw", "tape", "done"]},
+        {"id": "tape", "text": "Turn the shelf screw at the pump house, then try the mug.", "check": "side_stage", "quest": "the_shelf_that_wont_stay_level", "is": ["tape", "done"]},
+        {"id": "done", "text": "Choose the words for the tape on Rick’s level at the pump house.", "check": "side_stage", "quest": "the_shelf_that_wont_stay_level", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "My mug stays where I put it now. Thanks for checking the level with me."}
+    },
+    {
+      "id": "how_many_beans", "kind": "story", "giver": "bertram", "title": "How many beans?", "scope": "farm", "side": true, "queue": false,
+      "gates": {"lab_level": 27, "quest_done": "the_meter_that_cant_shout"}, "offer": {"when": "always"},
+      "offer_line": "I started counting them last night. Somebody said hello at six hundred and twelve, and now I don't know anything.",
+      "steps": [
+        {"id": "small", "text": "Talk to Bertram at the Quiet House about his jar of beans.", "check": "side_stage", "quest": "how_many_beans", "is": ["small", "large", "full", "empty", "count", "done"]},
+        {"id": "large", "text": "Weigh ten beans at the Quiet House.", "check": "side_stage", "quest": "how_many_beans", "is": ["large", "full", "empty", "count", "done"]},
+        {"id": "full", "text": "Weigh a hundred beans at the Quiet House.", "check": "side_stage", "quest": "how_many_beans", "is": ["full", "empty", "count", "done"]},
+        {"id": "empty", "text": "Weigh the full jar at the Quiet House.", "check": "side_stage", "quest": "how_many_beans", "is": ["empty", "count", "done"]},
+        {"id": "count", "text": "Weigh the empty jar at the Quiet House.", "check": "side_stage", "quest": "how_many_beans", "is": ["count", "done"]},
+        {"id": "done", "text": "Tell Bertram at the Quiet House how many beans are in the full jar.", "check": "side_stage", "quest": "how_many_beans", "is": ["done"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thank you for weighing the beans. I had just enough for twenty plates."}
+    },
+    {
+      "id": "one_of_the_nine_is_light", "kind": "story", "giver": "desmond", "title": "One of the nine is light", "scope": "farm", "side": true, "queue": false,
+      "gates": {"lab_level": 38, "quest_done": "the_shadows_edge"}, "offer": {"when": "always"},
+      "offer_line": "I'm sure it's an honest mistake. I would just like to know which one it is before I hand them out.",
+      "steps": [
+        {"id": "weigh_one", "text": "Talk to Desmond at the Umbra Society camp about the brass tokens.", "check": "side_stage", "quest": "one_of_the_nine_is_light", "is": ["weigh_one", "weigh_two", "guess", "done", "practice_one", "practice_two", "practice_guess"]},
+        {"id": "weigh_two", "text": "Use the balance at the Umbra Society camp for your first weighing.", "check": "side_stage", "quest": "one_of_the_nine_is_light", "is": ["weigh_two", "guess", "done", "practice_one", "practice_two", "practice_guess"]},
+        {"id": "guess", "text": "Use the balance at the Umbra Society camp for your second weighing.", "check": "side_stage", "quest": "one_of_the_nine_is_light", "is": ["guess", "done", "practice_one", "practice_two", "practice_guess"]},
+        {"id": "done", "text": "Find the light token with Desmond at the Umbra Society camp.", "check": "side_stage", "quest": "one_of_the_nine_is_light", "is": ["done", "practice_one", "practice_two", "practice_guess"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 90, "quest_points": 1, "phone": "Thank you. I handed out the tokens on time, and the light one is on the board."}
+    }
   ]
 }

@@ -59,6 +59,8 @@ var _open: bool = false
 var _settling: int = SETTLE_FRAMES
 var _camp_parts: Array[Node3D] = []
 var _pegs: Node3D
+var _light_tag: Label3D
+var _light_token: Node3D
 var _solids: Array[StaticBody3D] = []
 ## Solids waiting for a rover or player to leave before they turn on.
 var _waiting: Array[StaticBody3D] = []
@@ -147,6 +149,9 @@ func set_open(open: bool) -> void:
 
 func _ready() -> void:
 	set_physics_process(_open)
+	GameState.side_changed.connect(_refresh_light_token)
+	GameState.farm_loaded.connect(_refresh_light_token)
+	_refresh_light_token()
 
 
 ## A solid turns on once no rover or player is inside it, so the camp can't trap anyone.
@@ -220,6 +225,25 @@ func _desk() -> void:
 func _board() -> void:
 	var board: Node3D = _part("Board", BOARD_AT)
 	RoundKit.node(board, "Shape", "umbra_board", UmbraLedgeArt.board.bind(board))
+	_light_token = Node3D.new()
+	_light_token.name = "DesmondTaggedToken1307"
+	_light_token.position = Vector3(0.39, 1.205, 0.13)
+	board.add_child(_light_token)
+	RoundKit.node(_light_token, "Tag", "desmond_tagged_token_1307", func(kit: RoundKit) -> void:
+		kit.rod(Vector3.UP * 0.068, Vector3.UP * 0.12, 0.008, METAL)
+		kit.can(0.066, 0.066, 0.021, TAPE, Vector3.UP * 0.018, Vector3(90, 0, 0))
+		kit.box(Vector3(0.29, 0.083, 0.024), PAPER, Vector3(0, -0.081, 0.016)))
+	_light_tag = ClaimPatch.label("", 32, 0.00092)
+	_light_tag.position = Vector3(0, -0.08, 0.03)
+	_light_token.add_child(_light_tag)
+
+
+func _refresh_light_token() -> void:
+	var row: Dictionary = GameState.side_state[DesmondTokensQuest.ID]
+	var token := DesmondTokensQuest.kept(row)
+	_light_token.visible = token > 0 and row.stage in DesmondTokensQuest.FINISH
+	if _light_token.visible:
+		_light_tag.text = DesmondTokensQuest.line("tag", {"token": SP811.integer(token)})
 
 
 func _poncho_line() -> void:

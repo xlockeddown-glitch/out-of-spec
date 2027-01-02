@@ -238,6 +238,9 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | It Fits on Paper | Otto Marsh-Yeboah | Otto measured Dr. Lin's vegetables and her basket but couldn't shut the lid. |
 | Stuck Between Floors | Alf Tranter | Alf treats a split drill core like an elevator stuck between floors. |
 | One Long Ribbon | Noor Haddad | Noor shows the frosty cracks. She is knitting a scarf that looks like the peeled frost, and her brother wants one too. |
+| The shelf that won't stay level | Rick Stewart | The bubble reads zero one way and four marks left the other. A two-mark screw adjustment levels the shelf. Rick keeps a mug there and tapes the player's note to the level. |
+| How many beans? | Bertram Ngo | The Quiet House scale reads whole grams. A sample of 100 beans weighs 42 g, and the jar holds 840 g of beans, enough for 20 plates. Bertram labels the jar and serves soup on some evenings. |
+| One of the nine is light | Desmond Oakes | There is time for two weighings at the Umbra camp. Three against three narrows the search to three tokens. One against one finds the light token, which Desmond tags and hangs on his noticeboard. |
 
 ## Status palette
 

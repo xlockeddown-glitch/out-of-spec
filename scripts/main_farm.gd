@@ -2569,7 +2569,7 @@ func _umbra_talk(what: int) -> void:
 	if what == UmbraQuests.BOARD or (what == UmbraQuests.HESTER and UmbraTalk.business(GameState, "hester")):
 		UmbraTalkUI.open_for(self, what)
 	elif what in [UmbraQuests.HESTER, UmbraQuests.DESMOND]:
-		ConversationUI.open_for(self, UmbraTalk.PEOPLE[what])
+		NpcTalk.talk(self, UmbraTalk.PEOPLE[what])
 	else:
 		var reply: Dictionary = await FarmCommands.request(&"umbra_do", [what])
 		_society.speak(what, reply.get("said", WellUI.said_by(reply)))

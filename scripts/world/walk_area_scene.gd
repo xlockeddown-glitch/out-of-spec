@@ -2441,7 +2441,7 @@ func _build_quiet_house_props() -> void:
 	_root.add_child(room)
 	room.build(self)
 	for station: String in QuietHouse.CELLS:
-		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), room.visit if station == "philippa" else QuietUI.open_for.bind(self, station), "quiet_house:" + station, true)
+		_click(area.cell_to_world(QuietHouse.CELLS[station]), QuietHouseRoom.hint(station), room.visit if station == "philippa" else (room.visit_bertram if station == "bertram" else QuietUI.open_for.bind(self, station)), "quiet_house:" + station, true)
 	room.fit_targets()
 	GameState.side_changed.connect(refresh)
 	GameState.quiet_changed.connect(refresh)
