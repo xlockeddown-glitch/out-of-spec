@@ -11,8 +11,8 @@ static func tune() -> Dictionary:
 	return DataManager.get_value(&"side_quests", "upshaw")
 
 
-func line(key: String, numbers: Dictionary = {}) -> String:
-	return str(DataManager.get_value(&"side_quests", "quests/%s/%s" % [id, key])).format(numbers)
+func line(key: String, substitutions: Dictionary = {}) -> String:
+	return str(DataManager.get_value(&"side_quests", "quests/%s/%s" % [id, key])).format(substitutions)
 
 
 func offered(farm: Node) -> bool:

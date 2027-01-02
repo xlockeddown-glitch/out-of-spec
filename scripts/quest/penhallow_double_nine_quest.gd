@@ -60,7 +60,7 @@ func problem(row: Dictionary, act: String, arg: Variant) -> String:
 func step(_farm: Node, row: Dictionary, _step: String) -> Dictionary:
 	match row.stage:
 		"watch":
-			return advance(row, "counts", line("met", numbers()))
+			return advance(row, "counts")
 		"check":
 			return advance(row, "together")
 	row.wait_until = GameClock.elapsed_days
@@ -86,7 +86,7 @@ func card(row: Dictionary) -> Dictionary:
 			var choices := {}
 			for i: int in 2:
 				if not (row.found & (1 << i)):
-					choices[i] = line("note", {"name": line("hall" if i == 0 else "dining")})
+					choices[i] = line("note", {"name": line("hall" if i == 0 else "dining").to_lower()})
 			return page(row, [line("met", n), line("record")], &"side_read", choices)
 		"gain":
 			var choices := {}
