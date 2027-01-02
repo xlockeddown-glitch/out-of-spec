@@ -98,3 +98,10 @@ func test_the_first_trip_gives_the_shuttle_hours() -> String:
 	var opens: float = GameClock.DAY_START_HOUR + cycle[2]
 	var words: String = "from %02d:00 to %02d:00" % [int(opens), int(opens + cycle[1])]
 	return "" if _steps()["free_trip/landed"].contains(words) else "free_trip/landed should say \"%s\"." % words
+
+func test_the_tunnel_jobs_open_from_their_givers() -> String:
+	for id: String in TunnelBench.NAMES:
+		var page: Dictionary = SideCase.RULES[id].card(SideCase.EMPTY)
+		if page.action != &"side_step" or page.choices.get("talk", "") == "" or not page.in_person:
+			return id + " names a giver without an action to start the job."
+	return ""

@@ -87,3 +87,29 @@ func test_bucket() -> String:
 			if host._host_read(peer, packet, host._links[peer].at, true) != (i < 20):
 				return "Wrong bucket limit."
 		return "" if farm.side_state[ID].found == 1 and heard.size() == 1 and GameClock.elapsed_days == before else "Overflow counted.")
+
+func test_tunnel_tables_refuse_guests_at_home_in_transit_and_in_camp() -> String:
+	return net._play(func(farm: Farm, guest: Node) -> String:
+		var fixture := preload("res://tests/test_bait_siphon_quest.gd")
+		var who: String = net._id(guest)
+		for zone: String in TunnelBench.JOBS:
+			var id: String = TunnelBench.JOBS[zone]
+			fixture.offer(farm, zone, 20)
+			farm.player_places[who] = [ZonePresence.FARM, 0]
+			var home: Variant = net._ask(guest, &"side_step", [id, "talk"])
+			fixture.arrive(farm, who, zone, id)
+			farm._in_transit[who] = 1
+			var transit: Variant = net._ask(guest, &"side_step", [id, "talk"])
+			farm._in_transit.erase(who)
+			farm._campers[who] = true
+			farm._beds().in_bed.append(who)
+			var camp := farm.side_step(id, "talk", who)
+			farm._beds().in_bed.erase(who)
+			farm._campers.erase(who)
+			for reply: Variant in [home, transit, camp]:
+				if not reply is Dictionary or reply.ok or farm.side_state[id] != SideCase.EMPTY:
+					return id + " accepted an absent player."
+			var here: Variant = net._ask(guest, &"side_step", [id, "talk"])
+			if not here is Dictionary or not here.ok or farm.side_state[id].stage == "":
+				return id + " refused a guest at the table."
+		return "")

@@ -32,6 +32,7 @@ const PEOPLE: Dictionary[String, String] = {
 	"IMOGEN": "Imogen", "WINIFRED": "Winifred", "ALF": "Alf",
 	"AURELIA": "Aurelia", "LEOPOLD": "Leopold", "MERRITT": "Merritt",
 	"MABS": "Mabs", "TOBIN": "Tobin", "BETTINA": "Bettina", "OSRIC": "Osric",
+	"MARIT": "Marit", "RAVI": "Ravi", "DELPHINE": "Delphine",
 	"VOICE ON THE TAG'S EXTENSION": "Unknown voice",
 }
 ## These also send receipts, so theirs counts only where it is a quest's.

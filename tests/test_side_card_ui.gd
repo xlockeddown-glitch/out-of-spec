@@ -347,3 +347,73 @@ func test_a_tinted_line_does_not_look_like_a_key() -> String:
 			if tag.border_width_top + tag.border_width_right + tag.border_width_bottom > 0:
 				return "'%s' has an edge all round it, like a key." % (label as Label).text
 		return "" if tags > 0 else "No line of the card is tinted.")
+
+func test_a_new_day_clears_what_was_said_about_the_old_tapes() -> String:
+	return await _run(func() -> String:
+		page.free()
+		var day := GameClock.elapsed_days
+		GameState.side_state[IceTapeTrialQuest.ID].merge({"stage": "kept", "by": GameState.local_player_id}, true)
+		SideCardUI.open_for(root, IceTapeTrialQuest.ID, IceTapeTrialQuest.card)
+		page = root.get_child(-1) as SideCardUI
+		await root.get_tree().process_frame
+		page._shell.note.text = IceTapeTrialQuest.line("daily_right")
+		GameClock.guest_time_shown.emit()
+		var same_day: String = page._shell.note.text
+		GameClock.elapsed_days += 1.0
+		GameClock.guest_time_shown.emit()
+		var next_day: String = page._shell.note.text
+		GameClock.elapsed_days = day
+		return "" if same_day != "" and next_day == "" else "A guest's page still talks about yesterday's tapes.")
+
+func test_the_score_page_names_the_sheets_for_everyone_present() -> String:
+	return await _run(func() -> String:
+		var players := CoopSession.players.duplicate()
+		var me := GameState.local_player_id
+		# Nine answers on the second sheet, four of them right, and none yet on the first.
+		var row := {"stage": "listen", "found": 0, "pick": 0, "value": 94.0 * IceTapeTrialQuest.SHEET,
+			"wait_until": 1.0, "by": "starter"}
+		CoopSession.players.assign(["starter", me])
+		var pair: Array = IceTapeTrialQuest.card(row).lines
+		CoopSession.players.assign(["starter", me, "third"])
+		var trio: Array = IceTapeTrialQuest.card(row).lines
+		CoopSession.players.assign([])
+		row.merge({"value": 94.0, "by": me}, true)
+		var alone: Array = IceTapeTrialQuest.card(row).lines
+		CoopSession.players.assign(players)
+		var wait := IceTapeTrialQuest.line("compare")
+		var score := {"score": SP811.integer(4)}
+		if IceTapeTrialQuest.line("yours", score) not in pair or wait not in pair:
+			return "Two players do not see their own score and the wait."
+		if IceTapeTrialQuest.line("shared", score) not in trio:
+			return "A shared sheet is called one player's own."
+		return "" if wait not in alone else "Someone alone is told about a partner.")
+
+func test_the_tunnel_station_pages_fit_and_keep_their_feedback() -> String:
+	return await _run(func() -> String:
+		page.free()
+		var check := preload("res://tests/test_which_winter.gd").new()
+		var cards := {BaitSiphonQuest.ID: ["set", 16, 0.0], LiftCrackQuest.ID: ["align", 0, 3.0],
+			IceTapeTrialQuest.ID: ["listen", 0, 0.0]}
+		for size: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+			root.size = size
+			root.content_scale_size = GameSettings.units_for(size)
+			for id: String in cards:
+				var setup: Array = cards[id]
+				var row: Dictionary = GameState.side_state[id]
+				row.merge({"stage": setup[0], "found": setup[1], "value": setup[2], "by": GameState.local_player_id,
+					"wait_until": float(GameClock.get_day_index())}, true)
+				SideCardUI.open_for(root, id, SideCase.RULES[id].card)
+				page = root.get_child(-1) as SideCardUI
+				if page == null:
+					return "No card for " + id
+				for i: int in 4:
+					await root.get_tree().process_frame
+				page._shell.note.text = LiftCrackQuest.line("wrong_tick")
+				GameState.side_changed.emit()
+				if page._shell.note.text != LiftCrackQuest.line("wrong_tick"):
+					return "Other news wiped the station's feedback."
+				var issue: String = await check._fits(page, false)
+				if issue != "":
+					return "%s at %s: %s" % [id, size, issue]
+				page.free()
+		return "")

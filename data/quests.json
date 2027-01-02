@@ -2719,6 +2719,56 @@
       "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "I took a picture of the new leaves. Thank you for helping me grow peas underground."}
     },
     {
+      "id": "marits_bait_siphon", "kind": "story", "giver": "marit", "title": "The bait tank", "scope": "farm",
+      "side": true, "queue": false, "gates": {"lab_level": 15},
+      "offer": {"when": "zone_visited", "zone": "flooded_aquifer"},
+      "offer_line": "It's Marit. My bait tank is too heavy to lift. Could you come down to the Aquifer and give me a hand?",
+      "steps": [
+        {"id": "asked", "text": "Ask Marit about her bait tank in the Aquifer hub.",
+          "check": "side_stage", "quest": "marits_bait_siphon", "is": ["dry", "fill", "thumb", "lower", "release", "flow", "set", "kept"]},
+        {"id": "primed", "text": "Get the water flowing through Marit's hose in the Aquifer hub.",
+          "check": "side_stage", "quest": "marits_bait_siphon", "is": ["flow", "set", "kept"]},
+        {"id": "flow", "text": "Try different spare tank heights with Marit in the Aquifer hub.",
+          "check": "side_stage", "quest": "marits_bait_siphon", "is": ["set", "kept"]},
+        {"id": "kept", "text": "Leave enough water for the bait in Marit's tank in the Aquifer hub.",
+          "check": "side_stage", "quest": "marits_bait_siphon", "is": ["kept"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "You left just enough water for the bait. Thanks for saving me a lift."}},
+    {
+      "id": "ravis_lift_crack", "kind": "story", "giver": "ravi", "title": "Is it getting wider?", "scope": "farm",
+      "side": true, "queue": false, "gates": {"lab_level": 17},
+      "offer": {"when": "zone_visited", "zone": "colony_mine"},
+      "offer_line": "It's Ravi. My ruler keeps giving me the same number. Could you help me read the crack by the lift in the Colony Mine?",
+      "steps": [
+        {"id": "asked", "text": "Ask Ravi at the west wall by the lift in the Colony Mine hub.",
+          "check": "side_stage", "quest": "ravis_lift_crack", "is": ["slide", "align", "morning", "evening", "explain", "kept"]},
+        {"id": "first", "text": "Read Ravi's sliding gauge in the Colony Mine hub.",
+          "check": "side_stage", "quest": "ravis_lift_crack", "is": ["morning", "evening", "explain", "kept"]},
+        {"id": "morning", "text": "Read the gauge with Ravi in the Colony Mine hub on a later morning.",
+          "check": "side_stage", "quest": "ravis_lift_crack", "is": ["evening", "explain", "kept"]},
+        {"id": "evening", "text": "Read the gauge with Ravi in the Colony Mine hub in the evening.",
+          "check": "side_stage", "quest": "ravis_lift_crack", "is": ["explain", "kept"]},
+        {"id": "kept", "text": "Tell Ravi what the three readings show in the Colony Mine hub.",
+          "check": "side_stage", "quest": "ravis_lift_crack", "is": ["kept"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 70, "quest_points": 1, "phone": "We can see the crack come back to the same width. Thanks for taking the evening reading too."}},
+    {
+      "id": "delphines_tape_trial", "kind": "story", "giver": "delphine", "title": "Two of these are the same", "scope": "farm",
+      "side": true, "queue": false, "gates": {"lab_level": 19},
+      "offer": {"when": "zone_visited", "zone": "ice_caves"},
+      "offer_line": "It's Delphine. I bought a microphone, and I could use a second pair of ears in the Ice Caves.",
+      "steps": [
+        {"id": "asked", "text": "Ask Delphine about her new microphone in the Ice Caves hub.",
+          "check": "side_stage", "quest": "delphines_tape_trial", "is": ["listen", "compare", "boots", "kept"]},
+        {"id": "tried", "text": "Pick the odd clip in nine rounds with Delphine in the Ice Caves hub.",
+          "check": "side_stage", "quest": "delphines_tape_trial", "is": ["compare", "boots", "kept"]},
+        {"id": "compared", "text": "Tell Delphine what the scores show in the Ice Caves hub.",
+          "check": "side_stage", "quest": "delphines_tape_trial", "is": ["boots", "kept"]},
+        {"id": "kept", "text": "Try Delphine's boot recordings in the Ice Caves hub.",
+          "check": "side_stage", "quest": "delphines_tape_trial", "is": ["kept"]}
+      ],
+      "rewards": {"credits": 0, "lab_xp": 80, "quest_points": 1, "phone": "Thanks for taking the time with my tapes. I'll keep the boots for the radio plays."}},
+    {
       "id": "sorry_bolt", "kind": "story", "giver": "ferro", "title": "Sorry, Bolt", "scope": "farm",
       "side": true, "queue": true, "gates": {"quest_done": "the_hill_breathes"},
       "offer": {"when": "zone_visited", "zone": "olympus_caves"},

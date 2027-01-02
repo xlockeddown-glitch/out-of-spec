@@ -15,6 +15,7 @@ const NEW_FIELDS: Array[String] = ["asterisk_says", "bot_baths", "built_rides", 
 	"wash_lines", "wobble_stacks"]
 const NEW_QUESTS: Array[String] = ["the_wrong_green_stone", "penhallow_double_nine", "penhallow_window_jam", "upshaw_stool_mark",
 	"pims_big_tunnel", "the_frostline_clock", "a_hands_width",
+	"marits_bait_siphon", "ravis_lift_crack", "delphines_tape_trial",
 	"thousand_year_glow", "gerald_underground", "sorry_bolt", "which_winter", "warm_for_six_hours", "how_thick_is_the_ice",
 	"a_lamp_for_one_pea", "nana_was_not_speeding", "the_tank_that_wasnt_leaking", "the_soup_is_never_hot", "wendells_ruler",
 	"twenty_bricks", "dados_picture_wall", "mind_the_net", "ten_swings", "stand_up", "gus_learns_to_wait", "fifteen_swings",

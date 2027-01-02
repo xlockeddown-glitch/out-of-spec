@@ -482,3 +482,30 @@ func test_dados_picture_wall_book() -> String:
 		if pick not in rule.picks("choice") or pick not in rule.picks("kept") or pick in rule.picks("why"):
 			return "Wrong stage for " + pick
 	return ""
+
+func test_tunnel_bench_offers_need_the_level_and_the_visit() -> String:
+	var farm := Farm.new()
+	farm._set_up_farm(507)
+	var result := ""
+	for zone: String in TunnelBench.JOBS:
+		var id: String = TunnelBench.JOBS[zone]
+		var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+		var gate: int = quest.gates.lab_level
+		farm.lab_xp = farm.xp_for_level(gate)
+		farm.side_quests()
+		if farm.quest_state.has(id):
+			result = id + " was offered before the first visit."
+			break
+		farm.lab_xp = farm.xp_for_level(gate - 1)
+		farm.zones_unlocked.append(zone)
+		farm.side_quests()
+		if farm.quest_state.has(id):
+			result = id + " was offered below its lab level."
+			break
+		farm.lab_xp = farm.xp_for_level(gate)
+		farm.side_quests()
+		if not farm.quest_state.has(id):
+			result = id + " stayed hidden after the visit."
+			break
+	farm.free()
+	return result

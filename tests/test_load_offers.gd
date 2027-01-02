@@ -477,6 +477,11 @@ static func _before_washer(farm: Node) -> void:
 	_done(farm, UmbrellaQuest.ID)
 
 
+static func _before_tunnel_bench(farm: Node, zone: String, level: int) -> void:
+	farm.lab_xp = farm.xp_for_level(level)
+	farm.zones_unlocked.append(zone)
+
+
 static func _before_hats(farm: Node) -> void:
 	_before_survey(farm)
 	_done(farm, "nine_out_of_ten")
@@ -752,6 +757,9 @@ func _cases() -> Array:
 		["a_hands_width", _before_rope, "somewhere_stage", "done"],
 		["thousand_year_glow", _before_glow, "knob_stage", "chosen"],
 		["gerald_underground", _before_gerald, "vote_stage", "settled"],
+		[BaitSiphonQuest.ID, _before_tunnel_bench.bind(AquiferDepth.ZONE, 15), "lab_xp", GameState.xp_for_level(15)],
+		[LiftCrackQuest.ID, _before_tunnel_bench.bind(MineDepth.ZONE, 17), "lab_xp", GameState.xp_for_level(17)],
+		[IceTapeTrialQuest.ID, _before_tunnel_bench.bind(IceDepth.ZONE, 19), "lab_xp", GameState.xp_for_level(19)],
 		["sorry_bolt", _before_bolt, "vote_stage", "settled"],
 		["which_winter", _before_winter, "beds_stage", "settled"],
 		["warm_for_six_hours", _before_warmer, "knob_stage", "chosen"],

@@ -193,6 +193,9 @@ In **the Frost Flats**, **the white walk** starts through the snow bank. A pair 
 | The Clock at Frostline Base | Wendell | The base clock keeps a card, a label, or a second clock beside it. |
 | A Hand's Width Too Long | Nana Bea | Her knitted flags guide travelers through the white-out from the drill hut hatch to the core rack. |
 | Glows for a Thousand Years | Fizz | Green lamps light the path at Frostline Base. Fizz keeps the new line on his box by the first lamp. |
+| The bait tank | Marit | In the Aquifer hub, players prime a siphon and set the spare tank's height to leave enough water for the bait. |
+| Is it getting wider? | Ravi | By the Colony Mine lift, a sliding gauge shows the crack widen under the lamps and return to its old width. |
+| Two of these are the same | Delphine | In the Ice Caves hub, a blind comparison finds no clear difference between her microphones. Her boots give the test a sound people can pick out. |
 | Gerald Goes Underground | Posy | A pea seedling grows under a lamp in the Olympus tunnel. Its tag reads Geraldine, Gerald the Second or Not Gerald. |
 | Sorry, Bolt | Ferro | The swing at the Olympus caves entrance keeps a painted plank, an old tractor seat or a round bucket seat. |
 | Which Winter | Philippa | Winifred's patched mailbag hangs as a letter box by the polar core rack. A flag marks the winter it fell. |
