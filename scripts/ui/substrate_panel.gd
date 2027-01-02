@@ -18,6 +18,10 @@ var _busy: bool = false
 var _box: PanelContainer
 var _scroll: ScrollContainer
 var _holder: MarginContainer
+## On a phone the words about the tank stand in here, to the left of the keys.
+var _sides := HBoxContainer.new()
+const PHONE_WORDS_PX: float = 330.0
+const PHONE_KEYS_PX: float = 360.0
 ## The list is this tall where there is room, and under SHORT_PX it is no list to choose from.
 const LIST_PX: float = 310.0
 const SHORT_PX: float = 200.0
@@ -35,6 +39,7 @@ func _ready() -> void:
 	theme = PaperTheme.theme()
 	mouse_force_pass_scroll_events = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	set_meta(PhoneZoom.WHOLE, true)
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.0)  # still stops clicks; the room stays bright for the closer look
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -61,25 +66,31 @@ func _ready() -> void:
 	var title := PlanBoardUI._label("Tank substrate", PaperTheme.TITLE_INK, 20 if low else 26)
 	column.add_child(PaperTheme.head(title, &"soil", PaperTheme.GREEN,
 		PaperTheme.LOW_HEAD_STICKER if low else PaperTheme.HEAD_STICKER))
+	_sides.add_theme_constant_override(&"separation", 16)
+	column.add_child(_sides)
+	var keys := VBoxContainer.new()
+	keys.add_theme_constant_override(&"separation", 6 if low else 10)
+	keys.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sides.add_child(keys)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
-	column.add_child(scroll)
+	keys.add_child(scroll)
 	_scroll = scroll
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rows.add_theme_constant_override(&"separation", 10)
 	FieldPanel.ring_room(scroll).add_child(_rows)
 	_status.add_theme_stylebox_override(&"normal", PaperTheme.pastel_box(PaperTheme.GREEN))
 	_rows.add_child(_status)
-	column.add_child(_result)
+	keys.add_child(_result)
 	_decorate.pressed.connect(func() -> void:
 		close()
 		decorate_asked.emit(_tank))
 	FieldPanel.set_primary(_decorate)
-	column.add_child(_decorate)
+	keys.add_child(_decorate)
 	_close.pressed.connect(close)
 	PaperTheme.tint(_close, PaperTheme.BLUE)
-	column.add_child(_close)
+	keys.add_child(_close)
 	_fit()
 	GameState.substrates_changed.connect(_refresh)
 	GameState.molt_changed.connect(_refresh_status.unbind(2))
@@ -95,6 +106,14 @@ func _process(_delta: float) -> void:
 ## Never over the dome's status card: the list is as tall as the room under the card allows, and
 ## scrolls where that is not all of it.
 func _fit() -> void:
+	var phone: bool = PhoneZoom.is_small()
+	_put_words(phone)
+	if phone:
+		# PhoneZoom places the page and makes all of it fit, so the list need not scroll.
+		var whole := Vector2(PHONE_KEYS_PX, (_scroll.get_child(0) as Control).get_combined_minimum_size().y)
+		if not whole.is_equal_approx(_scroll.custom_minimum_size):
+			_scroll.custom_minimum_size = whole
+		return
 	var chrome: float = _box.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
 	var tall: float = TankCloseup.panel_room(self) - chrome
 	var left: float = TankCloseup.PANEL_EDGE_PX
@@ -109,6 +128,17 @@ func _fit() -> void:
 	var want := Vector2(clampf(width, 0.0, 500.0), clampf(tall, 80.0, LIST_PX))
 	if not want.is_equal_approx(_scroll.custom_minimum_size):
 		_scroll.custom_minimum_size = want
+
+
+## On a phone the words stand beside the keys. Otherwise they are the first thing in the list.
+func _put_words(beside: bool) -> void:
+	var home: Container = _sides if beside else _rows
+	if _status.get_parent() == home:
+		return
+	_status.reparent(home, false)
+	home.move_child(_status, 0)
+	_status.custom_minimum_size.x = PHONE_WORDS_PX if beside else 0.0
+	_status.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if beside else Control.SIZE_FILL
 
 
 func _options() -> Array[Dictionary]:

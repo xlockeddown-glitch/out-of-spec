@@ -1,0 +1,150 @@
+extends RefCounted
+## Slice 1291: the last pages and words that did not fit a phone held sideways (844x390). Each check
+## reads the sizes on the glass, after PhoneZoom has made the page larger.
+
+const Readable: GDScript = preload("res://tests/test_phone_readable.gd")
+const Stones: GDScript = preload("res://tests/test_knock_stones.gd")
+const Dome: GDScript = preload("res://tests/test_tank_closeup.gd")
+const PHONE := Vector2i(844, 390)
+const KEY_PX: float = 48.0
+const WORDS_PX: float = 12.0
+
+
+func _root() -> Window:
+	return (Engine.get_main_loop() as SceneTree).root
+
+
+func _frames(count: int) -> void:
+	for i: int in count:
+		await _root().get_tree().process_frame
+
+
+func _px(it: Control) -> Rect2:
+	return _root().get_stretch_transform() * it.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, it.size)
+
+
+func _letters_px(it: Control) -> float:
+	return it.get_theme_font_size(&"font_size") * (_root().get_stretch_transform() * it.get_global_transform_with_canvas()).get_scale().y
+
+
+## What is wrong with these keys on the glass: cut off, too low for a finger, or words too small.
+func _bad_keys(keys: Array) -> String:
+	var screen := Rect2(Vector2.ZERO, Vector2(_root().size)).grow(0.5)
+	for key: Button in keys:
+		var box: Rect2 = _px(key)
+		if not key.is_visible_in_tree():
+			return "%s does not show." % key.text
+		if not screen.encloses(box):
+			return "%s is not whole on the screen: %s." % [key.text, box]
+		if minf(box.size.x, box.size.y) < KEY_PX - 0.5:
+			return "%s is too small for a finger: %s." % [key.text, box.size]
+		if key.text != "" and _letters_px(key) < WORDS_PX - 0.1:
+			return "%s has letters of %.1f px." % [key.text, _letters_px(key)]
+	return ""
+
+
+func _no_scrolling(zoom: PhoneZoom) -> String:
+	return "The page must not need the scroll keys." if zoom._keys.visible else ""
+
+
+func test_the_knock_stone_is_whole_on_a_phone() -> String:
+	var help = Readable.new()
+	return await help._on_a_phone(func(zoom: PhoneZoom) -> String:
+		return await Stones.new()._on_site(func() -> String:
+			var page := KnockUI.new()
+			_root().add_child(page)
+			page.set_process(false)
+			page.start(0, 7)
+			await _frames(40)
+			# A bump the stone does not have stays hidden.
+			var keys: Array = page._keys.filter(func(it: Button) -> bool: return it.visible)
+			var said: String = "Setup: the stone must show its bumps." if keys.size() < 2 else _no_scrolling(zoom)
+			keys.append_array([page._wedge, page._back])
+			if said == "":
+				said = _bad_keys(keys)
+			for note: Label in page._notes:
+				if said == "" and note.is_visible_in_tree() and _letters_px(note) < WORDS_PX:
+					said = "The ring's words are %.1f px." % _letters_px(note)
+			page.close()
+			await _frames(3)
+			return said))
+
+
+func test_the_rabbit_crossing_is_whole_on_a_phone() -> String:
+	var help = Readable.new()
+	return await help._on_a_phone(func(zoom: PhoneZoom) -> String:
+		var held: Array = [GameClock.elapsed_days, GameClock.paused, GameClock._host_days, GameClock._host_limit]
+		GameState.new_farm()
+		GameState.gem_state.erase(ShownFirst.KEY)
+		GameState.set_world_seed(384)
+		FarmBorders.open_ground(384)
+		GameClock.paused = true
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(5, 12)
+		GameClock._host_days = GameClock.elapsed_days
+		GameClock._host_limit = GameClock.elapsed_days
+		FarmCommands.guest = true
+		FarmCommands.remote = func(action: StringName, args: Array) -> Variant:
+			return {"ok": true, "ticket": 77, "mode": args[2], "level": 99} if action == &"rabbit_start" else ""
+		var page := RabbitCrossingUI.new()
+		_root().add_child(page)
+		page.set_process(false)
+		page.start(0, 5)
+		await _frames(40)
+		var said: String = "Setup: the page must deal its bridges." if page._flips == null or page._flips.get_child_count() == 0 else _no_scrolling(zoom)
+		if said == "":
+			var keys: Array = page._flips.get_children()
+			for key: Button in keys:
+				if key.find_valid_focus_neighbor(SIDE_BOTTOM) != page._go:
+					said = "Down from %s must go to Hop." % key.text
+			if said == "":
+				said = _bad_keys(keys + [page._go, page._back])
+			if said == "" and 26.0 * page._zoom() * page._track.get_global_transform().get_scale().y * PhoneZoom.pixels() < WORDS_PX:
+				said = "The bridges' numbers are too small."
+			if said == "" and not Rect2(Vector2.ZERO, Vector2(PHONE)).encloses(_px(page._track)):
+				said = "The bridges are not whole on the screen: %s." % _px(page._track)
+		page.close()
+		await _frames(3)
+		FarmCommands.guest = false
+		FarmCommands.remote = Callable()
+		GameClock.elapsed_days = held[0]
+		GameClock.paused = held[1]
+		GameClock._host_days = held[2]
+		GameClock._host_limit = held[3]
+		return said)
+
+
+func test_the_ground_page_is_whole_on_a_phone() -> String:
+	var help = Readable.new()
+	var dome = Dome.new()
+	return await help._on_a_phone(func(zoom: PhoneZoom) -> String:
+		return await dome._in_dome(func() -> String:
+			GameState.substrate_stock = {}
+			for row: Dictionary in Substrates.all():
+				GameState.substrate_stock[row.id] = 2
+			dome._dome._terrarium_click.activate()
+			await dome._settle()
+			await _frames(40)
+			var panel: SubstratePanel = dome._dome._substrates
+			if not panel.visible:
+				return "Setup: the page must open."
+			var keys: Array = panel._rows.get_children().filter(func(it: Node) -> bool: return it is Button)
+			keys.append_array([panel._decorate, panel._close])
+			var said: String = _no_scrolling(zoom)
+			if said == "":
+				said = _bad_keys(keys)
+			if said == "" and not _px(panel._scroll).grow(0.5).encloses(_px(keys[keys.size() - 3])):
+				said = "The last ground is cut off by its list."
+			if said == "" and (_px(panel._status).end.x > _px(panel._scroll).position.x or _letters_px(panel._status) < WORDS_PX - 0.1):
+				said = "The words about the tank must stand beside the keys, large enough to read."
+			if said == "" and not keys[0].has_focus():
+				said = "The first ground must be picked as the page opens."
+			for i: int in keys.size() - 1:
+				if said == "" and keys[i].find_valid_focus_neighbor(SIDE_BOTTOM) != keys[i + 1]:
+					said = "Down from %s must go to %s." % [keys[i].text, keys[i + 1].text]
+			# A larger window gets the old page back.
+			help._resize(Vector2i(1920, 1080))
+			await _frames(6)
+			if said == "" and (panel._status.get_parent() != panel._rows or panel._status.get_index() != 0 or panel._scroll.custom_minimum_size.x != 500.0):
+				said = "On a desktop the words must be the first thing in the list."
+			panel.close()
+			return said))

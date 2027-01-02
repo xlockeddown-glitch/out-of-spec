@@ -38,6 +38,7 @@ func _init() -> void:
 	_cancel = &"knock_cancel"
 
 func start(slot: int, day: int) -> void:
+	set_meta(PhoneZoom.WHOLE, true)  # the bumps and the wedge are played together
 	add_child(_sound)
 	_title.text = "Knock-knock stone"
 	_slot = slot
