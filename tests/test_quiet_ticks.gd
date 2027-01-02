@@ -83,6 +83,28 @@ func test_all_tanks_pausing_together_send_one_message() -> String:
 			farm.hygrometer.error = 0.0
 			farm._tick_enclosures(0.0)
 			heard[0] = 0
+		# A spool is ready when the other tank pauses. Once it is taken, all of them are paused.
+		farm.enclosures[HARDY]["molt_stage"] = farm.MoltStage.MOLTED
+		farm.hygrometer.error = 50.0
+		farm._tick_enclosures(0.0)
+		if farm.phone_count != before + 2 or heard[0] != 1:
+			return "With a spool ready the pause should only refresh the page."
+		farm.enclosures[HARDY]["molt_stage"] = 0
+		for tick: int in 20:
+			farm._tick_enclosures(0.0)
+		if farm.phone_count != before + 3:
+			return "Every tank is paused now, and there were %d messages." % (farm.phone_count - before - 2)
+		# A farm that loads with its tanks paused says nothing new, also when this one was spinning.
+		var saved: Dictionary = farm.farm_to_dict()
+		farm.hygrometer.error = 0.0
+		farm._tick_enclosures(0.0)
+		if farm.enclosure_pause_reason(HARDY) != "":
+			return "The tanks should be spinning again."
+		var why: String = farm.farm_from_dict(saved)
+		var loaded: int = farm.phone_count
+		farm._tick_enclosures(0.0)
+		if why != "" or farm.enclosure_pause_reason(HARDY) == "" or farm.phone_count != loaded:
+			return "Loading sent the message again. %s" % why
 		return "")
 
 

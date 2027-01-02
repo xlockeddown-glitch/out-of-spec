@@ -488,6 +488,8 @@ var last_molts: Dictionary = {}
 var enclosures: Dictionary = {}
 ## What the tanks showed when _tick_enclosures() last told of them. Empty while none is webbing.
 var _tanks_told: Array = []
+## True once a tank has been seen webbing, until the message that they have all stopped.
+var _tanks_spun: bool = false
 ## Shared loose stock by substrate id, and the bed in each tank ("main" or caught species id).
 var substrate_stock: Dictionary = {}
 var tank_substrates: Dictionary = {}
@@ -2684,7 +2686,7 @@ const SAVED_LATER: Array[String] = ["gnat_books", "gnat_total", "star_finds", "s
 ## Variables not in SAVED_FIELDS: saved on their own (seed, generator, sensors),
 ## rebuilt from the logs, per machine, or only used within one call.
 const NOT_SAVED: Array[String] = [
-	"_tanks_told",
+	"_tanks_told", "_tanks_spun",
 	"house_call_state", "house_call_secret",  # Saved inside second_state and second_secret (HouseCall.KEY).
 	"house_call_still_at",
 	"bunting_caller", "bunting_welcome_seen",
@@ -9290,6 +9292,7 @@ func phone_deliver(text: String, serial: int) -> void:
 
 
 func _forget_phone_session() -> void:
+	_tanks_spun = false
 	_phone_times.clear()
 	if is_inside_tree():
 		MorningPost.forget()
@@ -18644,16 +18647,16 @@ func _tick_enclosures(delta_days: float) -> void:
 		webbed = true
 	var shows: Array = []
 	if webbed:
+		_tanks_spun = true
 		for id: String in enclosures:
 			shows.append([enclosure_text(id), TankSilk.spun(enclosures[id]["molt_progress"]), enclosures[id]["molt_stage"]])
+	elif _tanks_spun and paused > 0 and paused == enclosures.size():
+		_tanks_spun = false
+		post_phone("The spiders in all your extra tanks have stopped spinning silk. Look at Dome Tanks on your phone to see why.")
+	# When webbing stops, the empty list keeps the next tick quiet.
 	if shows == _tanks_told:
 		return
 	_tanks_told = shows
-	# When webbing stops, the empty list above keeps the next tick quiet.
-	if not webbed:
-		if paused == 0 or paused != enclosures.size():
-			return
-		post_phone("The spiders in all your extra tanks have stopped spinning silk.")
 	enclosures_changed.emit()
 
 
