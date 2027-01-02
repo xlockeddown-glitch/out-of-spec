@@ -199,6 +199,6 @@ func test_the_clock_says_why_when_it_changes() -> String:
 		hud._clock_cause = ""
 		hud._hedge_for("relay_timebase")
 		var said: String = hud.strip.body.text
-		if not said.contains("guess the time") or not said.contains("calibrate the Relay Mast Timebase") or said.count(".") != 1:
+		if not said.contains("guess the time") or not said.contains("Calibrate the Relay Mast Timebase") or said.count(".") != 1:
 			return "The phone says '%s' when the clock changes." % said
 		return "")

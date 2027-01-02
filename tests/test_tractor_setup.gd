@@ -259,7 +259,7 @@ func test_wheel_key_through_overhaul_payment_and_last_try() -> String:
 		buy.free()
 		farm._update_verb_prompt(1600)
 		var again: Page = _press(farm)
-		if not "again" in farm._dip_prompt.text or again == null or again.line.text != warning or GameState.rover_grades[TRACTOR].overhaul != "pending":
+		if not farm.here_actions().any(func(row: Dictionary) -> bool: return "again" in str(row.verb)) or again == null or again.line.text != warning or GameState.rover_grades[TRACTOR].overhaul != "pending":
 			return "The paid prompt and wheel key disagree."
 		again.proceed.pressed.emit()
 		again.free()

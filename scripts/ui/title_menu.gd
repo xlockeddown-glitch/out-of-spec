@@ -250,6 +250,8 @@ func _fit() -> void:
 	for box: VBoxContainer in [_column, _inner]:
 		box.add_theme_constant_override(&"separation", 8 if small else 18)
 	_main_buttons.add_theme_constant_override(&"v_separation", 6 if small else GAP)
+	for box: VBoxContainer in [_confirm_buttons, _join_buttons, _together_buttons]:
+		box.add_theme_constant_override(&"separation", 6 if small else GAP)
 	for i: int in range(1, _main_buttons.get_child_count()):
 		if _main_buttons.get_child(i) is Button:
 			(_main_buttons.get_child(i) as Button).custom_minimum_size.x = KEY_PHONE if small else BUTTON_SIZE.x
