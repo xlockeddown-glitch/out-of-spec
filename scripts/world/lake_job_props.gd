@@ -30,11 +30,6 @@ var _trial: Node3D
 var _sink: Tween
 
 var _camp: UmbraCamp
-var _blanket: MeshInstance3D
-var _pegs: MeshInstance3D
-var _rolled: MeshInstance3D
-var _sheet: MeshInstance3D
-var _imogen: NpcFigure
 
 
 static func shore(parent: Node3D) -> void:
@@ -48,7 +43,6 @@ static func camp(parent: UmbraCamp) -> void:
 	var props := LakeJobProps.new()
 	props.name = "UmbraClothJobs"
 	props._camp = parent
-	props._build_camp()
 	parent.add_child(props)
 
 
@@ -174,20 +168,33 @@ static func _tub(k: RoundKit) -> void:
 		k.rod(jug + Vector3(0.02, 0.05 + mark * 0.035, out), jug + Vector3(0.045 if mark % 2 else 0.06, 0.05 + mark * 0.035, out - 0.014), 0.006, FLOAT_COLORS[0].darkened(0.3), 6)
 
 
-func _build_camp() -> void:
-	var tent: Node3D = _camp.get_node("Tent1")
-	var at := Vector3(tent.position.x + 1.045, tent.position.y, tent.position.z)
-	_blanket = RoundKit.node(self, "LovedayBlanketPegged", "lake1297_umbra_blanket", _door_cloth, at, Vector3(0, 90, 0))
-	_pegs = RoundKit.node(self, "LovedayDoorPegs", "lake1297_umbra_pegs", _door_pegs, at, Vector3(0, 90, 0))
-	_rolled = RoundKit.node(self, "LovedayBlanketRolled", "lake1297_umbra_roll", _door_roll, at, Vector3(0, 90, 0))
-	# Behind the tent and clear of its canvas, with the paint toward the camp path.
-	var sheet_at: Vector3 = (_camp.get_node("Tent3") as Node3D).position + Vector3(0, 0, 1.55)
-	_sheet = RoundKit.node(self, "ValeEclipseSheet", "lake1297_umbra_sheet", _painted_sheet, sheet_at)
-	_imogen = NpcFigure.make("imogen")
-	_imogen.position = ClaimPatch.ground(UmbraCrescentQuest.spot())
-	_imogen.rotation.y = PI
-	(_imogen.get_node("MoodIcon") as Node3D).hide()
-	add_child(_imogen)
+## Each part is made the first time it shows: most visits to the camp need none of them.
+func _camp_part(part_name: String) -> Node3D:
+	var made := get_node_or_null(part_name) as Node3D
+	if made != null:
+		return made
+	if part_name == "ValeImogen":
+		var imogen: NpcFigure = NpcFigure.make("imogen")
+		imogen.name = part_name
+		imogen.position = ClaimPatch.ground(UmbraCrescentQuest.spot())
+		imogen.rotation.y = PI
+		(imogen.get_node("MoodIcon") as Node3D).hide()
+		add_child(imogen)
+		return imogen
+	if part_name == "ValeEclipseSheet":
+		# Behind the tent and clear of its canvas, with the paint toward the camp path.
+		var sheet_at: Vector3 = (_camp.get_node("Tent3") as Node3D).position + Vector3(0, 0, 1.55)
+		return RoundKit.node(self, part_name, "lake1297_umbra_sheet", _painted_sheet, sheet_at)
+	var draw: Callable = {"LovedayBlanketPegged": _door_cloth, "LovedayDoorPegs": _door_pegs, "LovedayBlanketRolled": _door_roll}[part_name]
+	var at: Vector3 = (_camp.get_node("Tent1") as Node3D).position + Vector3(1.045, 0, 0)
+	return RoundKit.node(self, part_name, "lake1297_" + part_name, draw, at, Vector3(0, 90, 0))
+
+
+func _show_camp_part(part_name: String, on: bool) -> void:
+	if on:
+		_camp_part(part_name).show()
+	elif has_node(part_name):
+		_camp_part(part_name).hide()
 
 
 static func _hoop_half(y: float) -> float:
@@ -229,13 +236,13 @@ static func _door_cloth(k: RoundKit) -> void:
 ## The moon less the same circle moved 0.8 of its radius, laid on any cloth.
 static func _crescent(k: RoundKit, mid: Vector2, radius: float, tint: Color, depth: Callable) -> void:
 	var rows: Array[PackedVector3Array] = []
-	for band: int in 21:
-		var y: float = radius * cos(PI * band / 20.0) * 0.998
+	for band: int in 17:
+		var y: float = radius * cos(PI * band / 16.0) * 0.998
 		var half: float = sqrt(maxf(radius * radius - y * y, 0.0))
 		var inner: float = minf(radius * 0.8 - half, half)
 		var row := PackedVector3Array()
-		for i: int in 7:
-			var x: float = mid.x + lerpf(-half, inner, i / 6.0)
+		for i: int in 4:
+			var x: float = mid.x + lerpf(-half, inner, i / 3.0)
 			row.append(Vector3(x, mid.y + y, depth.call(x, mid.y + y)))
 		rows.append(row)
 	k.cloth(rows, func(_row: int, _col: int) -> Color: return tint)
@@ -249,9 +256,9 @@ static func _door_pegs(k: RoundKit) -> void:
 		var out := Vector3(way.x, way.y, 0)
 		for side: float in [-1.0, 1.0]:
 			var off := Vector3(-way.y, way.x, 0) * side * 0.018
-			k.rod(at + off - out * 0.085, at + off * 1.5 + out * 0.06, 0.017, ROPE.lightened(0.22), 8)
-			k.ball(Vector3.ONE * 0.042, ROPE.lightened(0.22), at + off * 1.5 + out * 0.06, Vector3.ZERO, 8)
-		k.ring(0.034, 0.009, PuckerProps.STEEL, at - out * 0.01, Vector3(0, 0, angle), 10)
+			k.rod(at + off - out * 0.085, at + off * 1.5 + out * 0.06, 0.017, ROPE.lightened(0.22), 6)
+			k.ball(Vector3.ONE * 0.042, ROPE.lightened(0.22), at + off * 1.5 + out * 0.06, Vector3.ZERO, 6)
+		k.ring(0.034, 0.009, PuckerProps.STEEL, at - out * 0.01, Vector3(0, 0, angle), 8)
 
 
 ## All the blankets rolled up over the open door and tied in two places.
@@ -313,8 +320,8 @@ static func _painted_sheet(k: RoundKit) -> void:
 		k.rod(Vector3(side * 0.74, 0, 0), Vector3(side * 0.72, 1.26, 0), 0.042, UmbraLedgeArt.CHESTNUT, 10)
 		k.ball(Vector3.ONE * 0.115, UmbraLedgeArt.BRASS, Vector3(side * 0.72, 1.28, 0))
 		k.ball(Vector3(0.30, 0.13, 0.28), UmbraLedgeArt.CLAY, Vector3(side * 0.74, 0.03, 0))
-		for turn: int in 3:
-			k.ring(0.046, 0.011, ROPE.lightened(0.15), Vector3(side * 0.72, 1.155 + turn * 0.021, 0), Vector3.ZERO, 12)
+		for turn: int in 2:
+			k.ring(0.046, 0.011, ROPE.lightened(0.15), Vector3(side * 0.72, 1.16 + turn * 0.024, 0), Vector3.ZERO, 12)
 	for x: float in [-0.48, 0.0, 0.48]:
 		var top: float = mid.y + SHEET_HALF.y + 0.008 - 0.035 * (1.0 - pow(x / 0.72, 2.0))
 		for lean: float in [-0.013, 0.013]:
@@ -326,11 +333,12 @@ func _refresh() -> void:
 		set_process(false)
 		var door: Dictionary = GameState.side_state[UmbraBlanketQuest.ID]
 		var hung: bool = bool(door.found & UmbraBlanketQuest.COUNT)
-		_blanket.visible = hung and not door.found & UmbraBlanketQuest.OPEN
-		_pegs.visible = _blanket.visible and door.stage == "done"
-		_rolled.visible = door.stage == "done" and bool(door.found & UmbraBlanketQuest.OPEN)
-		_sheet.visible = SideCase.stage_of(GameState, UmbraCrescentQuest.ID) == "done"
-		_imogen.visible = LakeJobs.offered(GameState, UmbraCrescentQuest.ID)
+		var open: bool = bool(door.found & UmbraBlanketQuest.OPEN)
+		_show_camp_part("LovedayBlanketPegged", hung and not open)
+		_show_camp_part("LovedayDoorPegs", hung and not open and door.stage == "done")
+		_show_camp_part("LovedayBlanketRolled", open and door.stage == "done")
+		_show_camp_part("ValeEclipseSheet", SideCase.stage_of(GameState, UmbraCrescentQuest.ID) == "done")
+		_show_camp_part("ValeImogen", LakeJobs.offered(GameState, UmbraCrescentQuest.ID))
 		visible = _camp.is_open()
 		return
 	var row: Dictionary = GameState.side_state[LakeOverflowQuest.ID]

@@ -273,7 +273,16 @@ func test_lake_job_props_keep_the_existing_stops_clear() -> String:
 			return "A lake job takes over an existing camp key."
 	var camp := UmbraCamp.build()
 	var cloth: Node3D = camp.get_node("UmbraClothJobs")
-	var tests: Array[Node] = cloth.find_children("*", "MeshInstance3D", true, false)
-	var art: bool = tests.size() >= 3 and cloth.find_children("*", "CollisionObject3D", true, false).is_empty()
+	# The camp must not carry these until a quest needs them.
+	var early: int = cloth.get_child_count()
+	var heavy: int = 0
+	for part: String in ["LovedayBlanketPegged", "LovedayDoorPegs", "LovedayBlanketRolled", "ValeEclipseSheet"]:
+		var mesh: Mesh = (cloth._camp_part(part) as MeshInstance3D).mesh
+		for surface: int in mesh.get_surface_count():
+			heavy += (mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	var imogen_shown: bool = not cloth._camp_part("ValeImogen").find_children("*", "MeshInstance3D", true, false).is_empty()
+	var clear: bool = cloth.find_children("*", "CollisionObject3D", true, false).is_empty()
 	camp.free()
-	return "" if art else "The two pieces of cloth and Imogen need visible meshes and a clear path."
+	if early != 0 or heavy == 0 or heavy > 12000:
+		return "%d job parts were made early, or the cloth has %d triangles." % [early, heavy]
+	return "" if imogen_shown and clear else "Imogen needs a visible figure and the cloth a clear path."
