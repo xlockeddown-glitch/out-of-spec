@@ -130,7 +130,7 @@ func _on_terrain_changed() -> void:
 ## Puts the posts and signs in on the ground as `dug` leaves it.
 func build(dug: Dictionary[Vector2i, int]) -> void:
 	for child: Node in get_children():
-		if child in _batches.values():
+		if child is MeshInstance3D:
 			continue
 		remove_child(child)
 		child.queue_free()
@@ -204,7 +204,35 @@ static func market_layout(world_seed: int) -> Array[Dictionary]:
 	var table: Dictionary = StationLayout._table()["market"]
 	var gap: float = table["clear_m"]
 	var ground := FarmBorders.open_ground(world_seed)
-	var taken: Array[Rect2] = DrawnPosts._solid_boxes()
+	var taken := _market_obstacles(world_seed, ground)
+	var ore: Dictionary = SurfaceScatter._seed_delta(world_seed)
+	var rows: Array[Dictionary] = []
+	for area: String in ["road", "square", "port"]:
+		for raw: Dictionary in table[area]:
+			var kind := StringName(raw.kind)
+			var at := StationLayout.point(raw.at)
+			var turn := deg_to_rad(float(raw.get("turn", 0)))
+			var row := {"kind": kind, "at": at, "turn": turn, "area": area}
+			var foot: Rect2
+			if table.half_m.has(raw.kind):
+				var half := StationLayout.point(table.half_m[raw.kind])
+				foot = Transform2D(-turn, at) * Rect2(-half, half * 2.0)
+			else:
+				foot = StreetKit.footprint(row)
+			if RoadEdges._hits(taken, foot) or _could_hold_find(foot, ground, gap):
+				continue
+			var cells := StreetKit.cells(foot)
+			if cells.any(func(cell: Vector2i) -> bool: return ore.has(cell)):
+				continue
+			row["foot"] = foot
+			row["cells"] = cells
+			rows.append(row)
+			taken.append(foot)
+	return rows
+
+
+static func _market_obstacles(world_seed: int, ground: FarmBorders.Taken) -> Array[Rect2]:
+	var taken := DrawnPosts._solid_boxes()
 	taken.append_array(ground.boxes)
 	for row: Dictionary in StreetKit.rows():
 		taken.append(StreetKit.footprint(row))
@@ -233,30 +261,7 @@ static func market_layout(world_seed: int) -> Array[Dictionary]:
 	for id: StringName in RoadLamps.lamp_ids():
 		for at: Vector2 in DrawnPosts.lamps(id):
 			taken.append(Rect2(at, Vector2.ZERO).grow(RoadLamps.HEAD_SIZE_M))
-	var ore: Dictionary = SurfaceScatter._seed_delta(world_seed)
-	var rows: Array[Dictionary] = []
-	for area: String in ["road", "square", "port"]:
-		for raw: Dictionary in table[area]:
-			var kind := StringName(raw.kind)
-			var at := StationLayout.point(raw.at)
-			var turn := deg_to_rad(float(raw.get("turn", 0)))
-			var row := {"kind": kind, "at": at, "turn": turn, "area": area}
-			var foot: Rect2
-			if table.half_m.has(raw.kind):
-				var half := StationLayout.point(table.half_m[raw.kind])
-				foot = Transform2D(-turn, at) * Rect2(-half, half * 2.0)
-			else:
-				foot = StreetKit.footprint(row)
-			if RoadEdges._hits(taken, foot) or _could_hold_find(foot, ground, gap):
-				continue
-			var cells := StreetKit.cells(foot)
-			if cells.any(func(cell: Vector2i) -> bool: return ore.has(cell)):
-				continue
-			row["foot"] = foot
-			row["cells"] = cells
-			rows.append(row)
-			taken.append(foot)
-	return rows
+	return taken
 
 
 func _build_market() -> void:
@@ -311,28 +316,41 @@ func _refresh_market() -> void:
 				hidden = true
 				break
 		now.append(not hidden)
-	if now != _shown or _shown.is_empty():
-		_shown = now
-		_draw_market()
+	if now == _shown and not now.is_empty():
+		return
+	var stale: Dictionary[String, bool] = {}
+	if _shown.is_empty():
+		for area: String in _batches:
+			stale[area] = true
+	for k: int in now.size():
+		if _shown.is_empty() or now[k] != _shown[k]:
+			stale[_market[k].area] = true
+	_shown = now
+	for area: String in stale:
+		_draw_market(area)
 
 
 ## One surface each for the approach, the square and the landing field, so the camera
 ## can cull them separately. StreetKit owns the shared night glow and player cutout.
-func _draw_market() -> void:
-	var bags: Dictionary[String, StreetKit.Bag] = {}
-	var heights: Dictionary[Vector2i, float] = {}
+func _draw_market(area: String) -> void:
+	var bag := StreetKit.Bag.new()
 	for k: int in _market.size():
-		if _shown[k]:
-			var row: Dictionary = _market[k]
-			var at: Vector2 = row.at
-			var pose := Transform3D(Basis(Vector3.UP, row.turn), Vector3(at.x, RoadSurface.ground_m(at, {}, heights), at.y))
-			bags.get_or_add(row.area, StreetKit.Bag.new()).put(StreetKit.look(row), pose)
-	for area: String in _batches:
-		_batches[area].visible = bags.has(area)
-	for area: String in bags:
-		if not _batches.has(area):
-			var batch := MeshInstance3D.new()
-			batch.name = "Market_" + area
-			_batches[area] = batch
-			add_child(batch)
-		_batches[area].mesh = bags[area].mesh()
+		var row: Dictionary = _market[k]
+		if not _shown[k] or row.area != area:
+			continue
+		var at: Vector2 = row.at
+		var foot: Rect2 = row.foot
+		var base := HillDressing.lowest_under(at, foot.size * 0.5, {})
+		var pose := Transform3D(Basis(Vector3.UP, row.turn), Vector3(at.x, base, at.y))
+		bag.put(StreetKit.look(row), pose)
+	if bag.verts.is_empty():
+		if _batches.has(area):
+			_batches[area].hide()
+		return
+	if not _batches.has(area):
+		var batch := MeshInstance3D.new()
+		batch.name = "Market_" + area
+		_batches[area] = batch
+		add_child(batch)
+	_batches[area].mesh = bag.mesh()
+	_batches[area].show()
