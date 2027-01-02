@@ -66,9 +66,9 @@ def windbreak():
     return s
 
 
-def rope_rail():
+def copper_rail():
     """Twisted salvage rope knotted to copper sleeves on two short basalt pins."""
-    s = Lane("rope_rail")
+    s = Lane("copper_rail")
     for x in (-1.12, 1.12):
         s.turned(INK, [(.18, -.21), (.2, .14), (.103, .26), (.1, 1.03), (0, 1.06)], (x, 0))
         s.turned(COPPER, [(.11, .21), (.155, .25), (.145, .32), (.106, .37),
@@ -89,5 +89,5 @@ def rope_rail():
 
 if __name__ == "__main__":
     target = Path(__file__).resolve().parents[2] / "assets" / "voxels_cute"
-    for model in (lip(True), lip(False), windbreak(), rope_rail()):
+    for model in (lip(True), lip(False), windbreak(), copper_rail()):
         model.write_glb(target / (model.name + ".glb"))

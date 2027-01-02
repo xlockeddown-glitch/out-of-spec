@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dnjb5my70e1tw"
-path="res://.godot/imported/cute_street_rope_rail.glb-56954909e6dda9c8ec52d7d66322e6b5.scn"
+path="res://.godot/imported/cute_street_copper_rail.glb-892cda5df3c62eb3702919006439b513.scn"
 
 [deps]
 
-source_file="res://assets/voxels_cute/cute_street_rope_rail.glb"
-dest_files=["res://.godot/imported/cute_street_rope_rail.glb-56954909e6dda9c8ec52d7d66322e6b5.scn"]
+source_file="res://assets/voxels_cute/cute_street_copper_rail.glb"
+dest_files=["res://.godot/imported/cute_street_copper_rail.glb-892cda5df3c62eb3702919006439b513.scn"]
 
 [params]
 

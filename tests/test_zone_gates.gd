@@ -114,7 +114,7 @@ func test_shared_gate_and_different_verges_thin_out() -> String:
 		if not (bands[0] > bands[1] and bands[1] > bands[2] and farthest > 23 and farthest < 26):
 			return "%s does not thin out over the first stretch. Counts %s." % [zone, bands]
 		var cold := counts.has_all([&"snowbank", &"windbreak", &"frost_pipe"])
-		var hot := counts.has_all([&"cinders", &"steam_pot", &"rope_rail"])
+		var hot := counts.has_all([&"cinders", &"steam_pot", &"copper_rail"])
 		if cold != (zone == PolarDepth.ZONE) or hot != (zone == OlympusDepth.ZONE):
 			return "%s has the wrong roadside kit." % zone
 	return ""
