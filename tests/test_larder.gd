@@ -25,7 +25,9 @@ func _with_farm(body: Callable) -> String:
 	farm.local_player_id = HOST
 	farm.set_world_seed(626262)
 	farm.reset_credibility()
+	var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 	var result: String = body.call(farm, commands)
+	preload("res://tests/helpers/no_first_week.gd").back(week)
 	CoopWalkers.out.clear()
 	commands.free()
 	farm.free()

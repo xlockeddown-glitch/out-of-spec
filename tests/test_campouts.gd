@@ -598,7 +598,9 @@ func test_taking_two_sunsets_opens_the_camp_and_one_night_completes_it() -> Stri
 	return _camp_farm(false, func(gs: GameStateScript, _beds: Node, _clock: Node) -> String:
 		gs.lab_xp = gs.xp_for_level(5)
 		var problems: Array[String] = []
+		var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 		QuestEngine.update(gs, [HOST] as Array[String])
+		preload("res://tests/helpers/no_first_week.gd").back(week)
 		if not gs.camps_open.has(ZONE) or not (gs.player_quest_state.get(HOST, {}) as Dictionary).has("two_sunsets"):
 			problems.append("Taking the quest opens the camp: %s" % [gs.camps_open])
 		if QuestEngine.is_done(gs, "two_sunsets", HOST):
@@ -615,7 +617,9 @@ func test_taking_two_sunsets_opens_the_camp_and_one_night_completes_it() -> Stri
 func test_a_held_camp_quest_opens_its_camp_on_a_later_look() -> String:
 	return _camp_farm(false, func(gs: GameStateScript, _beds: Node, _clock: Node) -> String:
 		gs.lab_xp = gs.xp_for_level(5)
+		var week: Dictionary = preload("res://tests/helpers/no_first_week.gd").off()
 		QuestEngine.update(gs, [HOST] as Array[String])
+		preload("res://tests/helpers/no_first_week.gd").back(week)
 		gs.camps_open.clear()  # a loaded or merged farm that holds the quest but not the camp
 		QuestEngine.update(gs, [HOST] as Array[String])
 		return "" if gs.camps_open.has(ZONE) else "A held, unfinished camp quest opens its camp")

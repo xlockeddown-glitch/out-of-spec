@@ -24,6 +24,7 @@ func _state() -> GameStateScript:
 	gs.set_world_seed(77)
 	gs.reset_credibility()
 	gs.set_meta(&"saved_clock", GameClock.elapsed_days)
+	gs.set_meta(&"saved_week", preload("res://tests/helpers/no_first_week.gd").off())
 	GameClock.elapsed_days = 0.0
 	gs.credits = 100000
 	gs.crystal_ore = 100
@@ -33,6 +34,7 @@ func _state() -> GameStateScript:
 
 func _done(gs: GameStateScript) -> void:
 	GameClock.elapsed_days = float(gs.get_meta(&"saved_clock"))
+	preload("res://tests/helpers/no_first_week.gd").back(gs.get_meta(&"saved_week"))
 	gs.free()
 
 
