@@ -3,7 +3,7 @@ extends Control
 const ICE := PolarLook.ICE_PALE_BLUE
 const EDGE := PolarLook.ICE_DEEP_BLUE
 const LEATHER := FarHallArt.HIDE
-const GOLD := ScopeTheme.AMBER
+const GOLD := PaperTheme.RUST_INK
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(152, 216)

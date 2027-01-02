@@ -62,6 +62,27 @@ static func of_picture(photo: Texture2D, color: Color, width: float) -> PaperSti
 	return out
 
 
+func color() -> Color:
+	return _colour
+
+
+func letter(who: String) -> void:
+	_letter = who.left(1)
+	queue_redraw()
+
+
+## A small wobble when a page opens.
+func greet() -> void:
+	if GameSettings.reduced_effects():
+		return
+	if not is_node_ready():
+		await ready
+	pivot_offset = custom_minimum_size / 2.0
+	var turn: Tween = create_tween()
+	for angle: float in [-0.22, 0.16, -0.07, 0.0]:
+		turn.tween_property(self, ^"rotation", angle, 0.1).set_trans(Tween.TRANS_SINE)
+
+
 func show_as(kind: StringName, color: Color) -> void:
 	_kind = kind
 	_colour = color

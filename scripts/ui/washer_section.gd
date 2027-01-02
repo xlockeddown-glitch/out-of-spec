@@ -123,7 +123,7 @@ func _draw_side(filled: Array[bool]) -> void:
 			for corner: int in 4:
 				var a: Vector2 = [rect.position, rect.position + Vector2(rect.size.x, 0), rect.end, rect.position + Vector2(0, rect.size.y)][corner]
 				var b: Vector2 = [rect.position + Vector2(rect.size.x, 0), rect.end, rect.position + Vector2(0, rect.size.y), rect.position][corner]
-				draw_dashed_line(a, b, Color(TryoutCornerProps.CREAM, 0.45), 1.5, 5)
+				draw_dashed_line(a, b, PaperTheme.MUTED, 1.5, 5)
 			continue
 		count += 1
 		_panel(rect, TryoutCornerProps.CORAL if (square + int(at.y / cell.y)) % 2 else TryoutCornerProps.CORAL.lightened(0.14), TryoutCornerProps.CREAM, 2, 9)

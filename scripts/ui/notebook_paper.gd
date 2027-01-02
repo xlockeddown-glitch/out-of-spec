@@ -20,6 +20,9 @@ const MARGIN: float = 26.0
 const PAPER: Color = Color("#FBF4E1")
 const PAPER_EDGE: Color = Color("#E3D6B8")
 const RULE: Color = Color("#C9D8DF")
+## The two inks of a drawing on paper. Words in them read too.
+const TEAL_INK: Color = Color("#0D7468")
+const RUST_INK: Color = Color("#A3480F")
 const MARGIN_RULE: Color = Color("#EBC0B8")
 const CLOTH: Color = Color("#8E5A6B")
 const CLOTH_DARK: Color = Color("#6B3F50")

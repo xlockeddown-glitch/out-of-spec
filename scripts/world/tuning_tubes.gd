@@ -43,12 +43,12 @@ class Strip extends Control:
 	func _draw() -> void:
 		for i: int in rates.size():
 			var y: float = 43 + i * 52
-			var ink: Color = ScopeTheme.TEAL if i == 0 else ScopeTheme.TERRA
-			draw_string(get_theme_default_font(), Vector2(2, y - 8), Q.line("before" if i == 0 else "after_spoon"), HORIZONTAL_ALIGNMENT_LEFT, 92, 21, ScopeTheme.INK)
+			var ink: Color = PaperTheme.TEAL_INK if i == 0 else PaperTheme.RUST_INK
+			draw_string(get_theme_default_font(), Vector2(2, y - 8), Q.line("before" if i == 0 else "after_spoon"), HORIZONTAL_ALIGNMENT_LEFT, 92, 21, PaperTheme.INK)
 			var points: PackedVector2Array = curve(rates[i], y)
 			for second: int in Q.SECONDS + 1:
 				var x: float = points[second * 100].x
-				draw_line(Vector2(x, y - 38), Vector2(x, y + 4), Color(ScopeTheme.INK, 0.38), 2)
+				draw_line(Vector2(x, y - 38), Vector2(x, y + 4), Color(PaperTheme.INK, 0.38), 2)
 			draw_polyline(points, ink, 4, true)
 
 func open_card() -> void:

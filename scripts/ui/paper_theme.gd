@@ -18,6 +18,9 @@ const MINT: Color = NotebookSticker.COLOURS[5]
 const GOOD: Color = ScopeTheme.CARD_OK
 const WARN: Color = ScopeTheme.CARD_WARN
 const BAD: Color = ScopeTheme.CARD_ALERT
+## The two colors of a drawing on paper, such as the two sides that are compared. Words in them read too.
+const TEAL_INK: Color = NotebookPaper.TEAL_INK
+const RUST_INK: Color = NotebookPaper.RUST_INK
 const TITLE_SIZE: int = 46
 const HEADING_SIZE: int = 26
 ## The picture beside a title, and the one beside a heading.

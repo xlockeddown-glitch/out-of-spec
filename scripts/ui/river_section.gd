@@ -31,26 +31,26 @@ func _draw() -> void:
 func _way(way: String, top: float, speeds: Vector2, tries: bool, timed: bool) -> void:
 	var font := get_theme_default_font()
 	var river := Rect2(0, top + 24, WIDE, 62)
-	draw_string(font, Vector2(2, top + 17), RiverSpeedQuest.line("sums_way_" + way), HORIZONTAL_ALIGNMENT_LEFT, 90, 18, ScopeTheme.INK)
+	draw_string(font, Vector2(2, top + 17), RiverSpeedQuest.line("sums_way_" + way), HORIZONTAL_ALIGNMENT_LEFT, 90, 18, PaperTheme.INK)
 	var water := ScopeTheme.chip_box(ScopeTheme.GLASS_LINE) as StyleBoxFlat
-	water.bg_color = ScopeTheme.SHADOW.lerp(ScopeTheme.TEAL, 0.28)
+	water.bg_color = PaperTheme.BLUE.lerp(PaperTheme.MINT, 0.5)
 	draw_style_box(water, river)
 	for x: float in [14.0, WIDE - 14.0]:
-		draw_line(Vector2(x, river.position.y - 5), Vector2(x, river.end.y + 5), ScopeTheme.AMBER, 5)
+		draw_line(Vector2(x, river.position.y - 5), Vector2(x, river.end.y + 5), PaperTheme.RUST_INK, 5)
 	if tries:
 		# Both arrows start where the boat does. The river's always points right.
 		var sign_x: float = 1.0 if way == "down" else -1.0
 		var start: float = 30.0 if way == "down" else WIDE - 30.0
-		_arrow(Vector2(start, top + 41), sign_x * speeds.x * PER_MS, ScopeTheme.AMBER)
-		_arrow(Vector2(start + sign_x * speeds.x * PER_MS, top + 66), speeds.y * PER_MS, ScopeTheme.TEAL)
-		draw_string(font, Vector2(92, top + 17), RiverSpeedQuest.line("sums_boat", {"v": RiverSpeedQuest.seconds_text(speeds.x)}), HORIZONTAL_ALIGNMENT_LEFT, 106, 16, ScopeTheme.AMBER)
-		draw_string(font, Vector2(196, top + 17), RiverSpeedQuest.line("sums_river", {"v": RiverSpeedQuest.seconds_text(speeds.y)}), HORIZONTAL_ALIGNMENT_LEFT, 106, 16, ScopeTheme.TEAL)
+		_arrow(Vector2(start, top + 41), sign_x * speeds.x * PER_MS, PaperTheme.RUST_INK)
+		_arrow(Vector2(start + sign_x * speeds.x * PER_MS, top + 66), speeds.y * PER_MS, PaperTheme.TEAL_INK)
+		draw_string(font, Vector2(92, top + 17), RiverSpeedQuest.line("sums_boat", {"v": RiverSpeedQuest.seconds_text(speeds.x)}), HORIZONTAL_ALIGNMENT_LEFT, 106, 16, PaperTheme.RUST_INK)
+		draw_string(font, Vector2(196, top + 17), RiverSpeedQuest.line("sums_river", {"v": RiverSpeedQuest.seconds_text(speeds.y)}), HORIZONTAL_ALIGNMENT_LEFT, 106, 16, PaperTheme.TEAL_INK)
 		var takes: float = RiverSpeedQuest.would_take_s(way, speeds)
 		var fits: bool = RiverSpeedQuest.fits(way, speeds)
 		var words: String = RiverSpeedQuest.line("sums_never") if takes == INF else RiverSpeedQuest.line("sums_takes", {"s": RiverSpeedQuest.seconds_text(takes)})
-		draw_string(font, Vector2(4, top + 110), words, HORIZONTAL_ALIGNMENT_LEFT, 140, 19, ScopeTheme.TEAL if fits else ScopeTheme.AMBER)
+		draw_string(font, Vector2(4, top + 110), words, HORIZONTAL_ALIGNMENT_LEFT, 140, 19, PaperTheme.TEAL_INK if fits else PaperTheme.RUST_INK)
 	if timed:
-		draw_string(font, Vector2(128, top + 110), RiverSpeedQuest.line("sums_measured", {"s": SP811.integer(roundi(RiverSpeedQuest.post_s(way)))}), HORIZONTAL_ALIGNMENT_RIGHT, WIDE - 132, 17, ScopeTheme.INK)
+		draw_string(font, Vector2(128, top + 110), RiverSpeedQuest.line("sums_measured", {"s": SP811.integer(roundi(RiverSpeedQuest.post_s(way)))}), HORIZONTAL_ALIGNMENT_RIGHT, WIDE - 132, 17, PaperTheme.INK)
 
 
 func _arrow(from: Vector2, long: float, tint: Color) -> void:
