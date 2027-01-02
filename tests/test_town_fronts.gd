@@ -160,7 +160,7 @@ func _old_save(world: RefCounted, farm: Node) -> String:
 	for k: int in up:
 		if fronts.shown[k] or fronts.bodies[k].collision_layer != 0:
 			return "%s stands on a player's things." % TownFronts.rows()[k]["id"]
-	if GameState.dig_problem(Vector3i(cells[1].x, 0, cells[1].y)) == TownFronts.table()["dig"]:
+	if GameState.dig_problem(cells[1]) == TownFronts.table()["dig"]:
 		return "A front that isn't there refuses a shovel."
 	# The plots are cleared one after another.
 	GameState.structures.erase(cells[0])
@@ -176,7 +176,7 @@ func _old_save(world: RefCounted, farm: Node) -> String:
 			return "%s does not stand on the cleared plot." % TownFronts.rows()[k]["id"]
 	# Now nobody digs, builds or paves there.
 	var cell := Vector3i(cells[0].x, 0, cells[0].y)
-	var said: Array[String] = [GameState.dig_problem(cell), GameState.place_stone(cell, 0, "player_1"), GameState._structure_problem(cells[0], "fence", 0)]
+	var said: Array[String] = [GameState.dig_problem(cells[0]), GameState.place_stone(cell, 0, "player_1"), GameState._structure_problem(cells[0], "fence", 0, "player_1")]
 	return "" if said == [TownFronts.table()["dig"], TownFronts.table()["build"], TownFronts.table()["build"]] else "Dig, pave, build: %s" % [said]
 
 
