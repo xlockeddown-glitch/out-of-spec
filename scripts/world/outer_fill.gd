@@ -613,7 +613,7 @@ func build(world_seed: int) -> void:
 		plane.z.y = p.slope.y
 		p.pose = Transform3D(plane * Basis(Vector3.UP, p.yaw).scaled(Vector3.ONE * s), pos - origin - Vector3.UP * s * info.bottom)
 		if p.model == "steam_vent":
-			_steam[i] = _puffs(pos + Vector3.UP * p.height * 0.55)
+			_steam[i] = steam_at(self, pos + Vector3.UP * p.height * 0.55)
 		var key := Vector3i(chunk.x, info.index, chunk.y)
 		if not _groups.has(key):
 			_groups[key] = {"ids": [], "origin": origin, "mesh": info.mesh}
@@ -632,7 +632,7 @@ func build(world_seed: int) -> void:
 	_refresh()
 
 
-func _puffs(pos: Vector3) -> CPUParticles3D:
+static func steam_at(parent: Node, pos: Vector3) -> CPUParticles3D:
 	var puff := SphereMesh.new()
 	puff.radial_segments = 8
 	puff.rings = 4
@@ -656,7 +656,7 @@ func _puffs(pos: Vector3) -> CPUParticles3D:
 	mist.color_ramp.colors = PackedColorArray([Color(1, 0.95, 0.87, 0.55), Color(0.84, 0.92, 1, 0)])
 	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mist.position = pos
-	add_child(mist)
+	parent.add_child(mist)
 	return mist
 
 

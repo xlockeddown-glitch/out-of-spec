@@ -1,0 +1,37 @@
+{
+  "post_offsets_m": [[5.1, 1.9], [5.6, 1.9], [5.1, 2.8], [5.1, 1.0], [5.9, 2.8], [5.2, 0], [6.4, 1.4], [5.3, 3.6], [6.8, 0], [6.5, 3.8], [5.6, 4.4]],
+  "spool_m": 3.74,
+  "cable_radius_m": 0.064,
+  "sag_m": 0.32,
+  "find_gap_m": 1.25,
+  "walk_gap_m": 1.0,
+  "shoulders_m": [4.35, 5.15, 5.85, 4.0, 6.5],
+  "slides_m": [0, 0.75, -0.75, 1.5, -1.5],
+  "steam_height_m": 0.54,
+  "tracks": [
+    {
+      "zone": "polar_caps", "post": "polar_post",
+      "verge": [
+        [-4.6, 1, "snowbank", 1.25], [-4.3, -1, "snowbank", 1.0], [-0.4, 1, "snowbank", 0.8],
+        [2.2, 1, "snowbank", 1.1], [2.9, -1, "snowbank", 1.05],
+        [4.6, 1, "frost_pipe", 1.14], [5.1, -1, "snowbank", 0.91],
+        [6.0, -1, "lamp", 1.0], [6.8, 1, "snowbank", 0.96], [7.4, -1, "frost_pipe", 1.0],
+        [9.2, -1, "snowbank", 0.84], [10.1, 1, "snowbank", 0.88],
+        [12.6, 1, "frost_pipe", 0.84], [14.2, -1, "snowbank", 0.66],
+        [16.6, 1, "snowbank", 0.6], [20, -1, "snowbank", 0.42]
+      ]
+    },
+    {
+      "zone": "olympus_caves", "post": "olympus_post",
+      "verge": [
+        [-4.6, -1, "cinders", 1.5], [-4.3, 1, "cinders", 1.2], [-0.4, -1, "cinders", 0.9],
+        [1.8, -1, "firebrick", 1.14], [2.6, 1, "steam_pot", 1.2],
+        [3.8, -1, "cinders", 1.36], [4.7, 1, "firebrick", 1.16],
+        [6.3, 1, "cinders", 1.24], [7.4, -1, "firebrick", 1.04],
+        [8.8, 1, "steam_pot", 1.0], [10, -1, "cinders", 1.0],
+        [12.2, 1, "firebrick", 0.91], [14.6, -1, "cinders", 0.93],
+        [17, 1, "cinders", 0.79], [20, -1, "cinders", 0.59]
+      ]
+    }
+  ]
+}

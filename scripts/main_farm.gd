@@ -3,6 +3,7 @@ extends Node
 ## Holds no gameplay rules of its own. Dispatches and audits come from
 ## GameState's phone log, so they survive scene swaps.
 
+const TrackGates := preload("res://scripts/world/track_gates.gd")
 const LookAround: GDScript = preload("res://scripts/world/look_around.gd")
 const CuteProps := preload("res://scripts/world/cute_props.gd")
 
@@ -764,6 +765,12 @@ func _ready() -> void:
 	_gnats.line.connect(_hud.push_log)
 	_gnats.can_show = _hud.is_visible_in_tree
 	$WorldView/WorldViewport/World.add_child(_gnats)
+	var gates := TrackGates.new()
+	gates.street = street
+	gates.gnats = _gnats
+	$WorldView/WorldViewport/World.add_child(gates)
+	if _castles != null:
+		_castles.moved.connect(gates._queue_refresh)
 	$WorldView/WorldViewport/World.add_child(TodayNotes.new(self))
 	# The views have already connected, so the batch sees the same rows as the drawings.
 	var capacity := 3 + CoreHalves.COUNT + FrostZippers.COUNT + AsteriskSays.COUNT + LinsDisplay.COUNT + GritSieve.COUNT + SayAgainChet.COUNT + RabbitCrossing.COUNT + TortoiseSpots.COUNT + DewTrays.COUNT + PollenPuffs.COUNT + WashLine.COUNT + PuffBoat.COUNT + EggRuns.COUNT + MugTrays.COUNT + KnockStones.COUNT + SurveyNails.COUNT + BottleView.Rules.HOURS.size() + SkipRound.View.Rules.COUNT + GnatView.TIPS.size()
