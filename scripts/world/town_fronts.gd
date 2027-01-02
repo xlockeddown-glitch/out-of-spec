@@ -221,15 +221,19 @@ static func today_taken(farm: Node) -> Dictionary[int, bool]:
 	for cell: Vector2i in PingCase.pod_cells(PingCase.of(farm.second_state)) + NanaCase.kept_cells(NanaCase.of(farm.second_state)):
 		ground[cell] = true
 	var things: Array[Rect2] = places_today(farm, day)
-	# The lake plots are also on ground where a spare or either dew morning can land.
-	var spares := PollenPuffs._shared(farm.world_seed, day)
+	# The lake plots are also on ground where either dew morning can land. Tonight's lights count from
+	# the morning on, so that a cottage never goes at dusk while somebody looks at it.
+	var for_homes: Array[Rect2] = things.duplicate()
+	for at: Vector2 in Waterside.lights_tonight(farm, day):
+		if at.is_finite():
+			for_homes.append(Rect2(at, Vector2.ZERO).grow(0.3))
 	var fixed := MugTrays.FarmSpots.fixed(farm.world_seed, day)
 	var finds: Array[Vector2] = MugTrays._sites(farm.world_seed, day)
 	for k: int in plots().size():
 		var row: Dictionary = _plots[k]
 		if row.cells.any(func(cell: Vector2i) -> bool: return ground.has(cell)) \
-				or _overlaps(row, things, number("keep_m")) \
-				or (k >= _shops.size() and Waterside.cottage_covers(row, spares, fixed, things, finds)):
+				or _overlaps(row, things if k < _shops.size() else for_homes, number("keep_m")) \
+				or (k >= _shops.size() and Waterside.cottage_covers(row, fixed, for_homes, finds)):
 			out[k] = true
 	# Looking a place up can write it down, which counts as a change.
 	_today = out

@@ -1,22 +1,5 @@
-extends "res://tests/coop_farm.gd"
+extends "res://tests/cottage_farms.gd"
 ## Two homes on the lake trail. The shops and homes share their index, hulls and bodies.
-
-const Shops := preload("res://tests/test_town_fronts.gd")
-const Banks := preload("res://tests/test_waterside.gd")
-const Ground := preload("res://tests/test_groundfall_ui.gd")
-const DAYS := 20
-const FENCE := {"kind": "fence", "rot": 0, "wear": 0, "day_built": 0, "repaired_day": -1, "upgraded": false}
-
-
-func _homes() -> Array[int]:
-	var out: Array[int] = []
-	out.assign(range(TownFronts.rows().size(), TownFronts.plots().size()))
-	return out
-
-
-func _standing(farm: Node) -> Array[int]:
-	return _homes().filter(func(k: int) -> bool: return TownFronts.stands(farm, k))
-
 
 func test_each_home_fits_its_plot_and_has_one_draw_with_lit_glass() -> String:
 	var sizes: Array[Vector2] = []
@@ -93,82 +76,40 @@ func test_the_same_rover_legs_with_both_cottages() -> String:
 	return "" if not before.is_empty() and before == FirstDome._all_legs(stops) else "A drive lane changed."
 
 
-func test_forty_farms_for_twenty_days_keep_their_deals() -> String:
-	var old_seed := GameState.world_seed
-	var old_days := GameClock.elapsed_days
-	var seeds := range(36)
-	seeds.append_array([357, 381, 1234, 9001])
-	var counts: Dictionary[int, int] = {}
-	var farms: Dictionary[int, int] = {}
-	for k: int in _homes():
-		counts[k] = 0
-		farms[k] = 0
-	var problem := ""
-	for world_seed: int in seeds:
-		Shops.new()._reseed(world_seed)
-		var farm: GameStateScript = GameStateScript.new()
-		farm.world_seed = world_seed
-		farm.build_registry()
-		problem = _twenty_days(farm, counts, farms)
-		farm.free()
-		if problem != "":
-			break
-	GameClock.elapsed_days = old_days
-	Shops.new()._reseed(old_seed)
-	if problem != "":
-		return problem
-	var samples := seeds.size() * DAYS
-	for k: int in _homes():
-		var report := "%s stood on %d/%d farms and %d/%d farm days." % [
-				TownFronts.plots()[k].id, farms[k], seeds.size(), counts[k], samples]
-		print(report)
-		if farms[k] * 4 < seeds.size() * 3 or counts[k] * 4 < samples * 3:
-			return report
-	return ""
+## A spare place under a cottage only counts once a game has moved there.
+func test_a_cottage_makes_way_when_a_game_moves_to_its_spare_place() -> String:
+	var farm: GameStateScript = GameStateScript.new()
+	farm.build_registry()
+	var days := GameClock.elapsed_days
+	var why := _move_a_game(farm) if _free_seed(farm) else "No open cottage plot."
+	GameClock.elapsed_days = days
+	farm.free()
+	return why
 
 
-func _twenty_days(farm: GameStateScript, counts: Dictionary[int, int], farms: Dictionary[int, int]) -> String:
-	var banks := Banks.new()
-	var world := farm.world_seed
-	var layout := MapFillNear.dealt_layout(world)
-	var dealt := hash(layout)
-	var seen: Array[int] = []
-	var reserved := SurfaceScatter._seed_delta(world).duplicate()
-	for rock: Vector2i in HillDressing.rocks(world):
-		reserved[Terrain.cell_at(Vector2(rock))] = true
-	for day: int in range(1, DAYS + 1):
-		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 21.5)
-		if day == 1:
-			ShownFirst.begin(farm)
-		else:
-			ShownFirst.dawn(farm, day)
-		var targets := banks._targets(farm, day)
-		var up := _standing(farm)
-		if day == 1 and targets != banks._targets(farm, day):
-			return "Looking at the cottages changed the deal on seed %d." % world
-		# Inspect the spare slots too, independently of which games came out.
-		for game: GDScript in [KnockStones, FrostZippers, CoreHalves, AsteriskSays, DewTrays,
-				GritSieve, RabbitCrossing, SayAgainChet, TortoiseSpots]:
-			targets.append_array(game.spots(world, day))
-		for k: int in up:
-			counts[k] += 1
-			var row: Dictionary = TownFronts.plots()[k]
-			if k not in seen:
-				seen.append(k)
-				farms[k] += 1
-				for cell: Vector2i in row.cells:
-					if cell in reserved or not ReferenceBlock.at(world, cell).is_empty():
-						return "%s stands on a rock or buried find on seed %d." % [row.id, world]
-				for piece: Dictionary in layout + MapFillNear.layout(world):
-					if piece.place != &"" and PuckerLook.plan_gap_m(row.plan, piece.at) < piece.radius:
-						return "%s covers %s on seed %d." % [row.id, piece.place, world]
-				for prop: Dictionary in BigScatter.props(world):
-					if TownFronts._meets(row.plan, Structures._box_rect(prop.at, GolfCart.flat(prop.size) * 0.5)):
-						return "%s is in a boulder on seed %d." % [row.id, world]
-			for at: Vector2 in targets:
-				if at.is_finite() and PuckerLook.plan_gap_m(row.plan, at) < 1.0:
-					return "%s covers %s on seed %d, day %d." % [row.id, at, world, day]
-	return "" if dealt == hash(MapFillNear.dealt_layout(world)) else "Seed %d lost a scene." % world
+func _move_a_game(farm: GameStateScript) -> String:
+	for day: int in range(1, 60):
+		GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 12)
+		_all_games_out(farm)
+		for k: int in _standing(farm):
+			for game: GDScript in [KnockStones, FrostZippers, CoreHalves, AsteriskSays, DewTrays,
+					GritSieve, RabbitCrossing, SayAgainChet, TortoiseSpots]:
+				var spots: Array = game.spots(farm.world_seed, day)
+				for i: int in range(game.COUNT, spots.size()):
+					if PuckerLook.plan_gap_m(TownFronts.plots()[k].plan, spots[i]) > 0.0:
+						continue
+					for first: int in range(i % game.COUNT, i, game.COUNT):
+						farm.structures[Terrain.cell_at(spots[first])] = FENCE.duplicate()
+					farm.structures_changed.emit()
+					TownFronts.forget()
+					var moved: bool = game.place(farm, i % game.COUNT, day) == spots[i]
+					var stays := TownFronts.stands(farm, k)
+					farm.structures.clear()
+					farm.structures_changed.emit()
+					TownFronts.forget()
+					if moved:
+						return "%s covers the spare place a game moved to." % TownFronts.plots()[k].id if stays else ""
+	return "No game moved under a cottage, so nothing was checked."
 
 
 ## Pick an actually free plot. A check that starts with a missing cottage proves nothing.

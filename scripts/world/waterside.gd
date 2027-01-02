@@ -65,10 +65,10 @@ static func _under_cottage(row: Dictionary, points: Array, margin: float) -> boo
 	return false
 
 
-## Keep the whole footprint of a spare even when its game isn't out. The tortoise
-## needs the most room. TownFronts checks the larger prompt margin for live stands.
-static func cottage_covers(row: Dictionary, spares: Array[Vector2], fixed: Array, today: Array[Rect2], finds: Array[Vector2]) -> bool:
-	if _under_cottage(row, spares, TortoiseSpots.RADIUS_M) or _under_cottage(row, fixed, table().numbers.find_margin_m):
+## A game's spare places don't count: one comes into use only after a player has covered the place before
+## it, and from then on it is one of today's places like any other.
+static func cottage_covers(row: Dictionary, fixed: Array, today: Array[Rect2], finds: Array[Vector2]) -> bool:
+	if _under_cottage(row, fixed, table().numbers.find_margin_m):
 		return true
 	# A stand or a find behind a roof can be just as hard to reach as one under it.
 	var roof := {"at": row.at, "behind": row.at - Vector2.ONE * float(cottages().roof_m),
@@ -223,6 +223,18 @@ static func _glow_spots(farm: Node, day: int) -> Array[Vector2]:
 		key[-1] = _glow.map(func(at: Vector2) -> bool: return at.is_finite() and farm.forage_covered(at))
 		_glow_key = key.duplicate(true)
 	return _glow
+
+
+## Where tonight's lights will be, also asked by day. Leaves the finds' own dew morning as it was.
+static func lights_tonight(farm: Node, day: int) -> Array[Vector2]:
+	var kept := [Forage._ground, Forage._morning, Forage._sites, Forage._pearls]
+	Forage._sites = Forage._sites.duplicate()
+	var out := _glow_spots(farm, day)
+	Forage._ground = kept[0]
+	Forage._morning = kept[1]
+	Forage._sites = kept[2]
+	Forage._pearls = kept[3]
+	return out
 
 
 static func _taken(farm: Node) -> Dictionary[Vector2i, bool]:

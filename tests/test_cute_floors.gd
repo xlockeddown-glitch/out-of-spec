@@ -329,7 +329,7 @@ TownFronts/Radios/Solid S1,0 26.5 2.487815 41 y35 | @ 26.5 2.987815 41 y35 Box 3
 TownFronts/Flowers/Solid S1,0 27.5 2.703959 51 y35 | @ 27.5 3.203959 51 y35 Box 3.88 3.8 3.02
 TownFronts/Lamps/Solid S0,0 33 3.66937 40.5 y55 | @ 33 4.169371 40.5 y55 Box 3.8 3.8 3.1
 TownFronts/Rowan/Solid S1,0 -54 3.368079 62 y5 | @ -54 3.868079 62 y5 Box 3.66 3.8 3.08
-TownFronts/Honey/Solid S1,0 -54 2.004340 72 y77 | @ -54 2.504340 72 y77 Box 3.08 3.8 3.3
+TownFronts/Honey/Solid S1,0 -60 3.664311 48 y77 | @ -60 4.164311 48 y77 Box 3.08 3.8 3.3
 LostNails/Post S1,0 11.6 0 18.4 | @ 11.6 0.95 18.4 Box 0.62 1.9 0.62
 LostNails/Board S1,0 14.9 0 18.75 | @ 14.9 1.475 18.75 Box 3.6 2.95 0.68
 ProjectBoard/Body S0,0 7.5 1.754297 54.8 y45 | @ 7.5 2.754297 54.8 Box 2.3 2 0.55

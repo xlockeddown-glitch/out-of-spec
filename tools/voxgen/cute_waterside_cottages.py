@@ -27,8 +27,8 @@ class Cottage(Front):
             for side in (-1, 1):
                 for i in range(3):
                     f = (i-1)*.48+.10*(-1)**k
-                    self.rod(ROCK_SHADOW, .017, [(wide*f, y, side*(deep-.03)) for y in (-.211-.28*k, .011-.28*k)], 5)
-                    self.rod(ROCK_SHADOW, .017, [(side*(wide-.04+.02*(k % 2)), y, deep*f) for y in (-.211-.28*k, .011-.28*k)], 5)
+                    self.rod(ROCK_SHADOW, .014, [(wide*f, y, side*(deep-.03)) for y in (-.18-.28*k, -.02-.28*k)], 5)
+                    self.rod(ROCK_SHADOW, .014, [(side*(wide-.04+.02*(k % 2)), y, deep*f) for y in (-.18-.28*k, -.02-.28*k)], 5)
         self.body(SOIL_DARK, (0, .08, 0), (wide+.025, .095, deep+.025), .3, .18, lon=24)
         # Individual upright boards cut to the underside of the roof.
         n = 11 if barrel else 13
@@ -104,6 +104,9 @@ class Cottage(Front):
     def garden(self, x, flower):
         self.window(x, 1.16, .38, .39, self.d+.025, MILK)
         self.body(CREAM, (x, .68, self.d+.06), (.51, .052, .125), .42, .32)
+        # A stone ledge carries the pots. It sinks into the hillside with the skirt.
+        for k in range(5):
+            self.body((ROCK_SHADOW, ROCK)[k % 2], (x, -.035-.28*k, self.d+.16), (.52, .15, .24), .32, .22, lat=6, lon=20)
         for j in (-1, 1):
             z = self.d+.19
             u = x+j*.24
