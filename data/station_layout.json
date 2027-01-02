@@ -50,9 +50,9 @@
       {"kind": "lamp", "at": [-6, 96]},
       {"kind": "lamp", "at": [-6, 105]},
       {"kind": "market_cargo", "at": [-8.5, 96], "turn": 0},
-      {"kind": "market_cargo", "at": [-10.5, 96], "turn": 0},
+      {"kind": "market_cargo", "at": [-10.5, 96], "turn": 180},
       {"kind": "market_cargo", "at": [-10.5, 99], "turn": 90},
-      {"kind": "market_cargo", "at": [-10.5, 103], "turn": 90},
+      {"kind": "market_cargo", "at": [-10.5, 103], "turn": 270},
       {"kind": "market_cargo", "at": [-10.5, 107], "turn": 90},
       {"kind": "cart", "at": [-6, 100], "turn": 90},
       {"kind": "pots", "at": [-5.65, 94.5], "turn": 90}
