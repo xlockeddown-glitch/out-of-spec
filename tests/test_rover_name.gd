@@ -5,6 +5,7 @@ extends RefCounted
 const AN_ID: String = "an id that the code looks up, never shown"
 const OLD_SAVE: String = "a line in the phone log of an older save, which must still be known"
 const SAVE_CHECK: String = "why a save is turned down, for the game's own log only"
+const MODEL: String = "a model file's name, never shown"
 ## Where the word may still stand: file -> the whole text -> why. Comments and notes (`_note`) are not read.
 const MAY_SAY_TRACTOR: Dictionary[String, Dictionary] = {
 	"res://data/finishes.json": { "tractor": AN_ID },
@@ -35,6 +36,7 @@ const MAY_SAY_TRACTOR: Dictionary[String, Dictionary] = {
 	"res://scripts/ui/field_phone_hud.gd": { "tractor": AN_ID },
 	"res://scripts/ui/quest_guide.gd": { "tractor": AN_ID },
 	"res://scripts/world/olympus_swing.gd": { "tractor": AN_ID },
+	"res://scripts/world/title_scenery.gd": { "tractor": MODEL },
 }
 
 ## The word by itself: not in "contractor", an id like "tractor_fill" or a model's path.

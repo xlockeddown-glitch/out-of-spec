@@ -48,20 +48,43 @@ class LossPlot extends Control:
 			high = maxf(high, one.loss + one.u)
 		var pad: float = (high - low) * 0.05
 		var x: Callable = func(loss: float) -> float: return remap(loss, low - pad, high + pad, NAMES_WIDTH, size.x)
-		draw_line(Vector2(x.call(0.0), 0), Vector2(x.call(0.0), size.y), ScopeTheme.CARD_INK_MUTED, 2.0)
+		var zero_x: float = x.call(0.0)
+		draw_line(Vector2(zero_x, 0), Vector2(zero_x, size.y), ScopeTheme.CARD_INK_MUTED, 2.0)
 		var font: Font = get_theme_default_font()
-		var font_size: int = get_theme_default_font_size()
-		draw_string(font, Vector2(x.call(0.0) + 6, font_size * 0.8), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScopeTheme.CARD_INK_MUTED)
+		var normal_px: int = get_theme_default_font_size()
+		var font_size: int = PhoneZoom.drawn(self, normal_px)
+		var larger: bool = font_size > normal_px
+		var zero_box := Rect2()
+		var caps: Array[float] = []
+		if larger:
+			# Place the label between rows and keep it clear of the ends of the error bars.
+			zero_box = PhoneZoom.word_box(font, "0", font_size, Vector2(0, ROW))
+			zero_box.position.x = zero_x + 6
+		else:
+			PhoneZoom.paint_word(self, font, Vector2(zero_x + 6, normal_px * 0.8), "0",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, normal_px, ScopeTheme.CARD_INK_MUTED)
+		var label_dy: float = normal_px * 0.35
+		if larger:
+			label_dy = (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5
 		for i: int in results.size():
 			var y: float = ROW * (i + 0.5)
-			draw_string(font, Vector2(0, y + font_size * 0.35), DoorGreaseUI.line("ui_row_before" if i == 0 else "ui_row_after"),
-					HORIZONTAL_ALIGNMENT_LEFT, NAMES_WIDTH, font_size, DoorGreaseUI.INK)
+			PhoneZoom.paint_word(self, font, Vector2(0, y + label_dy), DoorGreaseUI.line("ui_row_before" if i == 0 else "ui_row_after"),
+				HORIZONTAL_ALIGNMENT_LEFT, NAMES_WIDTH, font_size, DoorGreaseUI.INK)
 			var from: float = x.call(results[i].loss - results[i].u)
 			var to: float = x.call(results[i].loss + results[i].u)
 			draw_line(Vector2(from, y), Vector2(to, y), DoorGreaseUI.INK, 4.0)
 			for end: float in [from, to]:
 				draw_line(Vector2(end, y - 9), Vector2(end, y + 9), DoorGreaseUI.INK, 4.0)
+				if larger and y + 11 > zero_box.position.y and y - 11 < zero_box.end.y:
+					caps.append(end)
 			draw_circle(Vector2(x.call(results[i].loss), y), 8.0, DoorGreaseUI.INK)
+		if larger:
+			caps.sort()
+			for cap: float in caps:
+				if cap > zero_box.position.x - 4 and cap < zero_box.end.x + 4:
+					zero_box.position.x = cap + 4
+			PhoneZoom.paint_word(self, font, zero_box.position + Vector2(0, font.get_ascent(font_size)), "0",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ScopeTheme.CARD_INK_MUTED)
 
 
 static func line(key: String) -> String:

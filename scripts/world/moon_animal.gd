@@ -212,9 +212,15 @@ func ask(answer: int) -> void:
 		said = await FarmCommands.request(&"meet_moon_animal", [kind, day, turn, answer])
 	if not is_inside_tree() or not is_playing():
 		return
-	_reply = said
+	_reply = _as_seen(hoped.line, said)
 	good = hoped.good and said.begins_with(hoped.line)
 	_answered = true
+
+
+## The words to show for what was said; `judged` is the line this screen expected. For games that send
+## the host something other than what the player did.
+func _as_seen(_judged: String, said: String) -> String:
+	return said
 
 
 func show_reply(puff_at: Vector3) -> void:
