@@ -4,7 +4,9 @@ extends RefCounted
 ## map, no chosen idea and no pin. It is worked out from the farm each time. Nothing is pinned or
 ## saved for it, and a guest works theirs out from their own copy of the farm.
 ##
-## The newest open story quest leads, then the newest of the side quests, lab quests and personal
+## The quests of `lead_first` in data/quest_places.json come before all others: a new player finishes
+## Lin's first job before newer ones take the arrow. Then the newest open story quest leads, then
+## the newest of the side quests, lab quests and personal
 ## quests. One that waits for a day, an hour or a place that is shut is passed over (waits()).
 
 const TABLE: StringName = &"quest_places"
@@ -43,6 +45,9 @@ static func of(farm: Node, who: String, open_rows: Variant = null) -> String:
 			"id": row.id, "quest": quest, "main": row.kind == "story" and not quest.get("side", false),
 			"day": int(_entry(farm, who, quest).get("accepted", -1)), "after": _came_after(farm, who, quest), "at": found.size(),
 		})
+	var first: Array = DataManager.get_value(TABLE, "lead_first", [])
+	for one: Dictionary in found:
+		one["first"] = one.id in first
 	found.sort_custom(_sooner)
 	# An opening quest that QuestGuide.suggested passed over for a new guest doesn't come back here.
 	var opening: Array = DataManager.get_value(TABLE, "opening", [])
@@ -52,9 +57,12 @@ static func of(farm: Node, who: String, open_rows: Variant = null) -> String:
 	return ""
 
 
-## Story first, then the newest. Of two that came the same day, the one that goes on from what was
+## The first quests of the game, then story, then the newest. Of two that came the same day, the one
+## that goes on from what was
 ## finished last, then the order of the data file.
 static func _sooner(a: Dictionary, b: Dictionary) -> bool:
+	if a.first != b.first:
+		return a.first
 	if a.main != b.main:
 		return a.main
 	if a.day != b.day:
@@ -132,9 +140,18 @@ static func _day_at(farm: Node, path: String) -> int:
 	return int(value) if value is int or value is float else -1
 
 
+## Whether `step` is to sell a crop that the farm has no crate of yet, so the plot comes first.
+static func still_to_grow(farm: Node, step: Dictionary) -> bool:
+	return step.get("counter") == "crops_sold_in_spec" and not _has_crate(farm, str(step.get("where", {}).get("crop_id", "")))
+
+
+static func _has_crate(farm: Node, crop_id: String) -> bool:
+	return farm.harvest_bin.any(func(crop: Dictionary) -> bool: return crop.get("crop_id") == crop_id and farm.lin_counts_in_spec(crop))
+
+
 ## Whether the crop is on its way: some is planted, none is ripe and none waits to be sold.
 static func _is_growing(farm: Node, crop_id: String) -> bool:
-	if farm.harvest_bin.any(func(crop: Dictionary) -> bool: return crop.crop_id == crop_id and farm.lin_counts_in_spec(crop)):
+	if _has_crate(farm, crop_id):
 		return false
 	var growing: bool = false
 	for cell: Vector3i in farm.plantings:

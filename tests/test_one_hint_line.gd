@@ -195,7 +195,7 @@ func test_from_the_seat_the_toolbar_names_what_the_till_key_does() -> String:
 			problem = _seat_says(farm, "[%s] Till the soil" % till, "On hard soil")
 		GameState.tilled_cells[CELL] = true
 		if problem == "":
-			problem = _seat_says(farm, "[%s] Plant %s (%s CR)" % [till, GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))], "On tilled soil")
+			problem = _seat_says(farm, "[%s] Plant %s (%s CR)   [%s] Change seed" % [till, GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed)), Controls.prompt(&"cycle_seed")], "On tilled soil")
 		GameState.plantings[CELL] = {"crop_id": CROP, "days_grown": 0, "out_of_band_days": 0, "setpoint": 0.2}
 		if problem == "":
 			problem = _seat_says(farm, "[%s] Check on %s" % [till, turnip], "Over a growing crop")

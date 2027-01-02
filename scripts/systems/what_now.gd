@@ -12,6 +12,7 @@ const DONE_AT: Dictionary[String, String] = {
 const MIDDLE_M: float = 25.0
 ## Little games that only mean something once the farm has dug and mined for a few days (WithinReach.ideas_open).
 const LATER_GAMES: Array[String] = ["core_halves"]
+const BED: String = "bed"
 
 
 static func ideas(farm: Node, player_id: String) -> Array[Dictionary]:
@@ -120,9 +121,20 @@ static func shortlist(farm: Node, player_id: String, keep: Array[String], chosen
 			var game := _game(farm, player_id, day) if picked.is_empty() else _game_idea(picked, day)
 			if not game.is_empty():
 				rows.append(game)
+	if home and _bedtime(farm, day, rows):
+		rows.resize(mini(rows.size(), 2))
+		rows.push_front(_idea("Rest", BED, "Today's work is done",
+			"Look around, or open the menu (%s) and press %s to go to bed." % [ActionsMenuUI.CHORD_TEXT if Controls.shown_pad() else Controls.key_label(&"open_actions"), EndDayPage.TITLE]))
 	if rows.is_empty():
 		rows.append(_idea("Rest", "rest", "Nothing needs doing now.", "Nothing pressing here."))
 	return rows
+
+
+## The first days, once the first jobs are done and no work, ask or game is left in `rows`:
+## nothing else tells a new player that the day can end before night.
+static func _bedtime(farm: Node, day: int, rows: Array[Dictionary]) -> bool:
+	return (day <= FirstDays.length() and QuestEngine.is_done(farm, "first_calibration")
+		and not rows.any(func(row: Dictionary) -> bool: return row.kind != "Little" or str(row.id).begins_with(TodaySpots.PREFIX)))
 
 
 ## A set with only a few things missing (FinishedSets). It takes turns with the day's game: every second day.

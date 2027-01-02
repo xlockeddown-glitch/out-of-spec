@@ -202,6 +202,9 @@ const JOB_AGAIN_LINE: String = "job_again_line"
 ## done as it was offered. With every step done the giver says it, and
 ## the quest is paid. A path in dialogue_dispatches.json or the line itself.
 const OFFER_LINE_AHEAD: String = "offer_line_ahead"
+## On a quest: true when its offer_line_ahead says everything, so the reward's own phone line stays
+## unsent if the quest was already done as it was offered. One message, not two.
+const AHEAD_SAYS_ALL: String = "ahead_says_all"
 ## What a quest's job must say in text.
 const JOB_TEXTS: Array[String] = ["id", "customer", "item", "discipline"]
 
@@ -241,6 +244,8 @@ static func update(farm: Node, present: Array[String], offers: bool = true, play
 			if is_daily(quest):
 				continue
 			var may_offer: bool = not QuestQueue.is_queued(quest) if paced else offers and str(quest["id"]) in only_offer
+			# The next starter job comes as soon as the one before it is done, not the next morning.
+			may_offer = may_offer or _comes_early(farm, quest.get("offer", {}))
 			if scope == SCOPE_FARM:
 				if _update_one(farm, quest, farm.quest_state, present, may_offer, "", played):
 					moved = true
@@ -553,7 +558,7 @@ static func _update_one(farm: Node, quest: Dictionary, state: Dictionary, presen
 	if done.size() >= steps.size():
 		if is_new and _is_ahead(quest, done):
 			_post_phone(farm, "%s: %s" % [giver_name(quest), phone_line(str(quest[OFFER_LINE_AHEAD]))], posted, owner)
-		_finish(farm, quest, entry, present, owner, posted)
+		_finish(farm, quest, entry, present, owner, posted, is_new and _is_ahead(quest, done) and bool(quest.get(AHEAD_SAYS_ALL, false)))
 		return true
 	var next: String = current_step_text(quest, entry)
 	if is_new:
@@ -733,7 +738,7 @@ static func _teach_reward_recipes(farm: Node, rewards: Dictionary, known: Array[
 
 ## Marks it done and pays it, once: update() never comes back to a done quest.
 ## A player's own quest (`owner`) pays that player.
-static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: Array[String], owner: String = "", posted: Dictionary = {}) -> void:
+static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: Array[String], owner: String = "", posted: Dictionary = {}, said_ahead: bool = false) -> void:
 	entry["done"] = GameClock.get_day_index()
 	if owner == "" and str(quest.get("kind", "")) == "lab" and str(quest.get("scope", SCOPE_FARM)) == SCOPE_FARM \
 			and str(quest.get("giver", "")) != "oirm" \
@@ -848,7 +853,7 @@ static func _finish(farm: Node, quest: Dictionary, entry: Dictionary, present: A
 		more.append("%s %s XP" % [SP811.integer(extra), str(DataManager.get_record(&"skills", skill, "skills").get("display_name", skill))])
 	if not more.is_empty():
 		_post_phone(farm, "QUEST BONUS: %s, played to %s. %s more." % [str(quest["title"]), MinigameScore.grade_name(score).to_upper(), ", ".join(more)], posted, owner)
-	if line != "":
+	if line != "" and not said_ahead:
 		_post_phone(farm, "%s: %s" % [giver_name(quest), line], posted, owner)
 	# The best grade also has a line from the giver, one for each such step.
 	if MinigameScore.earns_line(score):
@@ -1917,6 +1922,11 @@ static func when_known(when: String) -> bool:
 	return when in WHENS or when in CHECKS or when in DailyOffers.CHECKS
 
 
+## Whether an offer names a quest in `or_after` that is done: it then comes at once.
+static func _comes_early(farm: Node, offer: Dictionary) -> bool:
+	return offer.has("or_after") and is_done(farm, str(offer["or_after"]))
+
+
 ## `offer`: always (or nothing), a day, or any step check that holds now.
 static func offer_holds(farm: Node, offer: Dictionary, present: Array[String], owner: String = "") -> bool:
 	var when: String = str(offer.get("when", "always"))
@@ -1925,9 +1935,9 @@ static func offer_holds(farm: Node, offer: Dictionary, present: Array[String], o
 	if when == "day_at_least":
 		return GameClock.get_day_index() >= int(offer.get("day", 0))
 	# A young farm only, and not once the quest named in `unless_taken` is under way.
-	# `from` is its first day, if that is not day 1.
+	# `from` is its first day, if that is not day 1, or sooner once the quest in `or_after` is done.
 	if when == "day_at_most":
-		return GameClock.get_day_index() >= int(offer.get("from", 1)) and not offer_lapsed(offer, farm.quest_state)
+		return (GameClock.get_day_index() >= int(offer.get("from", 1)) or _comes_early(farm, offer)) and not offer_lapsed(offer, farm.quest_state)
 	var as_step: Dictionary = offer.duplicate()
 	as_step["check"] = when
 	if when in DailyOffers.CHECKS:

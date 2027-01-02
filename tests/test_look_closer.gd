@@ -152,8 +152,8 @@ func test_every_prop_on_the_farm_is_read_on_foot() -> String:
 			if not _spot_for(farm, prop).is_finite():
 				return "%s has no clear spot on foot where E reads it." % prop.prop_id
 			var target: Dictionary = farm.verb_target()
-			if target["verb"] != "Look" or target["action"] != &"interact":
-				return "%s: the prompt should be Look on the interact key, got %s." % [prop.prop_id, target]
+			if target["verb"] != (farm.VERB_READ_PROBE if prop.prop_id == "soil_moisture_probe" else "Look") or target["action"] != &"interact":
+				return "%s: the prompt should say what it does on the interact key, got %s." % [prop.prop_id, target]
 			farm.set(&"_inspect_left", 0.0)
 			(farm.get(&"_hover_hint") as Label).text = ""
 			await _press(&"interact")

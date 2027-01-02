@@ -207,7 +207,8 @@ func play(share: float, mode: int, motion_seed: int, subject: String = "") -> vo
 	_bracket_speed = 0.0
 	_trace = PackedFloat32Array()
 	_title_label.text = MinigameScore.practice_title(_base_title, practice)
-	_subject_label.text = subject
+	# The longer practice title needs the whole row.
+	_subject_label.text = "" if practice else subject
 	_hold_button.disabled = false
 	_begin(Stage.READY)
 	show()

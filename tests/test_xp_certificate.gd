@@ -365,7 +365,7 @@ func _check_s1(gs: GameStateScript) -> String:
 		return "S1 is offered the morning of day 2, the kit already owned: %s" % [entry]
 	# The sale above moved Lin's mood, and her prices move with it.
 	var scale: float = gs.npc_price_scale("lin")
-	if _lines(gs, "LIN: New quest, The Thirsty Probe. The irrigation goes by whatever the soil probe tells it, and nobody has checked the probe. Would you set its zero for me? Dust Turnip: from %d CR each in spec, %d CR off spec (more with Agronomy). Calibrate the soil probe against the gravimetric kit." % [roundi(36 / scale), roundi(29 / scale)]) != 1:
+	if _lines(gs, "LIN: New quest, The Thirsty Probe. The irrigation goes by whatever the soil probe tells it, and nobody has checked the probe. Would you set its zero for me? Dust Turnip: from %d CR each in spec, %d CR off spec (more with Agronomy). Calibrate the soil probe at the bench in the dome." % [roundi(36 / scale), roundi(29 / scale)]) != 1:
 		return "Lin offers it in her own words: %s" % [gs.phone_log]
 	# A turnip sold before the probe is calibrated is not the quest's crate: the
 	# sale counts from when the calibration step is done.

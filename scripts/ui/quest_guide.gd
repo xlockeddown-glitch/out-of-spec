@@ -297,6 +297,8 @@ static func _place_for_quest(farm: Node, player_id: String, id: String) -> Strin
 	# The jar test finishes the pour step back at Odile's chair.
 	if id == PuckerCase.QUEST_OPENING and step == "poured" and farm.pucker_state.has("most"):
 		return "odile"
+	if QuestLead.still_to_grow(farm, QuestLog.open_step(quest, kept[id])):
+		return "farm"
 	return place_of(id, step)
 
 
@@ -511,6 +513,19 @@ static func followed(farm: Node, player_id: String) -> String:
 	return id if id != "" else leading(farm, player_id)
 
 
+## The instrument the calibration bench opens on: the one the followed quest's open step asks for,
+## or the hygrometer.
+static func bench_instrument(farm: Node, player_id: String) -> String:
+	var id: String = followed(farm, player_id)
+	if id == "" or id == RecoveryChain.QUEST:
+		return "hygrometer"
+	var quest: Dictionary = DataManager.get_record(&"quests", id, "quests")
+	var own: bool = str(quest.get("scope", "")) == QuestEngine.SCOPE_PLAYER
+	var kept: Dictionary = farm.player_quest_state.get(player_id, {}) if own else farm.quest_state
+	var step: Dictionary = QuestLog.open_step(quest, kept.get(id, {"steps_done": []}))
+	return str(step.get("where", {}).get("instrument_id", "hygrometer")) if str(step.get("log", "")) == "cal_log" else "hygrometer"
+
+
 static func followed_place(farm: Node, player_id: String) -> String:
 	return _place_for_quest(farm, player_id, followed(farm, player_id))
 
@@ -575,9 +590,10 @@ static func problems(table: Dictionary) -> Array[String]:
 			out.append("place %s is nowhere" % id)
 		if person != "" and not STANDING.has(person) and not NpcRounds.has(person):
 			out.append("place %s: nobody is called %s" % [id, person])
-	for id: Variant in table.get("opening", []):
-		if not DataManager.has_record(&"quests", str(id), "quests"):
-			out.append("opening: no quest %s" % id)
+	for list: String in ["opening", "lead_first"]:
+		for id: Variant in table.get(list, []):
+			if not DataManager.has_record(&"quests", str(id), "quests"):
+				out.append("%s: no quest %s" % [list, id])
 	for part: String in ["steps", "finds"]:
 		var quests: Dictionary = table.get(part, {})
 		for quest_id: String in quests:
@@ -588,7 +604,7 @@ static func problems(table: Dictionary) -> Array[String]:
 			for step_id: String in quests[quest_id]:
 				if not step_id in known:
 					out.append("%s: %s has no step %s" % [part, quest_id, step_id])
-				if part == "steps" and not places.has(quests[quest_id][step_id]) and not TodaySpots.GAMES.has(quests[quest_id][step_id].trim_prefix(TodaySpots.PREFIX)):
+				if part == "steps" and quests[quest_id][step_id] != "tractor" and not places.has(quests[quest_id][step_id]) and not TodaySpots.GAMES.has(quests[quest_id][step_id].trim_prefix(TodaySpots.PREFIX)):
 					out.append("%s/%s: no place %s" % [quest_id, step_id, quests[quest_id][step_id]])
 				if part == "steps" and (table.get("finds", {}) as Dictionary).get(quest_id, {}).has(step_id):
 					out.append("%s/%s is a find and has a place" % [quest_id, step_id])

@@ -592,7 +592,10 @@ func _play_bench_game(game: Control, game_id: String, share: float, mode: int, m
 	return score
 
 
-func open(instrument_id: String = "hygrometer") -> void:
+## Opened with no instrument named, it shows the one the followed quest asks for.
+func open(instrument_id: String = "") -> void:
+	if instrument_id == "":
+		instrument_id = QuestGuide.bench_instrument(GameState, GameState.local_player_id)
 	_last_move = "new"
 	_streak = 0
 	_result.hide()
@@ -1739,7 +1742,7 @@ func _on_calibrate_pressed() -> void:
 			record["due_day"], Shuttle.span_text(roundi(record.get("bench_minutes", 0.0)) / 60.0)]
 	elif result == CalUncertainty.FAIL:
 		band = DriftingSensor.Band.OUT_OF_TOLERANCE
-		_result_label.text = "FAIL. The as-found error was out of tolerance, and the audit will see that. %s" % ("" if days == days_before else "The interval is shorter now. ") + interval_note
+		_result_label.text = "FAIL. Before you adjusted it, it was reading outside its limits (the as-found error), and the audit will see that. %s" % ("" if days == days_before else "The interval is shorter now. ") + interval_note
 	elif result == CalUncertainty.INDETERMINATE:
 		band = DriftingSensor.Band.GUARDBAND
 		_result_label.text = "INDETERMINATE. The as-found error was inside the MPE but outside the acceptance limit, so it is too close to call. It counts as a pass. %s " % interval_verdict(record) + interval_note
@@ -1756,6 +1759,9 @@ func _on_calibrate_pressed() -> void:
 	var border_color: Color = DriftingSensor.band_color(band)
 	if sensor.role == "standard" and bool(GameState.certificates.get(id, {}).get("gold_border", false)):
 		border_color = ScopeTheme.GOLD
+	# An instrument that read wrong has just been set right: that is the player's job well done, so no red cross.
+	elif result == CalUncertainty.FAIL and sensor.role != "standard":
+		border_color = ScopeTheme.AMBER
 	_paint_result(border_color)
 	# The score the host counted. If one was sent and the host counted none (the
 	# kind was no longer new by the time it arrived), that is said too.
@@ -1771,7 +1777,7 @@ func _on_calibrate_pressed() -> void:
 		var fault: String = "overdue" if record.get("standard_overdue", false) else record["standard_problem"]
 		_summary.text = "STANDARD %s. Adjusted only, NOT TRACEABLE." % fault.to_upper()
 	elif result == CalUncertainty.FAIL:
-		_summary.text = "Failed the first check. The reading has been adjusted."
+		_summary.text = "It was reading wrong, and you have set it right."
 	elif result == CalUncertainty.INDETERMINATE:
 		_summary.text = "Too close to call. It counts as a pass."
 	if sensor.role == "standard" and record.has("certificate"):
@@ -1781,7 +1787,7 @@ func _on_calibrate_pressed() -> void:
 			_summary.text += " Work done with it is recalled. See the phone."
 	_finished_summary = _summary.text
 	_finished_text = _result_label.text
-	_finished_color = DriftingSensor.band_color(band)
+	_finished_color = border_color
 	_finished_budget = _recorded_budget(record)
 	_show_finished()
 
