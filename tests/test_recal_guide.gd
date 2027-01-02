@@ -139,7 +139,8 @@ func test_full_step_on_tasks_and_short_step_on_watch() -> String:
 				var brief: String = RecoveryChain.next_step(GameState).short
 				var watch: Label = hud.strip.priority
 				if watch.text != "Dip the tank" or not PhoneTests.new()._drawn(hud.strip, watch, brief):
-					result = "Watch at %s: '%s' instead of '%s'." % [size, watch.text, brief]
+					var watch_fault: String = "Watch at %s: '%s' instead of '%s'." % [size, watch.text, brief]
+					result = watch_fault if result == "" else result + "\n" + watch_fault
 				if result == "":
 					result = await _watch_fits_and_yields(hud, size)
 				hud.queue_free()
@@ -194,14 +195,16 @@ func _watch_fits_and_yields(hud: FieldPhoneHUD, size: float) -> String:
 	return why
 
 
-## get_character_bounds has no area until the label has been laid out. Five frames
-## can finish before that. The fit checks below stay as they are.
+## get_character_bounds has no area until the label has been laid out. Wait for
+## every label used by the fit check before measuring the whole line.
 func _until_task_letters(hud: FieldPhoneHUD) -> String:
-	var label: Label = hud._recal_step
+	var labels: Array[Label] = [hud._recal_title, hud._recal_step, hud._recal_label]
+	var has_letters := func(label: Label) -> bool:
+		return not label.text.is_empty() and label.get_line_count() >= 1 and label.get_character_bounds(0).has_area()
 	var deadline: SceneTreeTimer = hud.get_tree().create_timer(2.0)
 	while deadline.time_left > 0.0:
 		await hud.get_tree().process_frame
-		if label.text.length() > 0 and label.get_line_count() >= 1 and label.get_character_bounds(0).has_area():
+		if labels.all(has_letters):
 			return ""
 	return "The task line did not lay out in time."
 
