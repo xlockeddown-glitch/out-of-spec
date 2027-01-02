@@ -15,60 +15,66 @@ static func stone(gem: String) -> Dictionary:
 func test_board_rotates_and_every_request_is_possible() -> String:
 	var tastes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/gem_gifts.json")).people
 	var texts := {}
-	for seed_value: int in [0, 1, 384, 983, 1953]:
-		var previous: Array[Dictionary] = []
-		for day: int in range(1, 402):
-			var board := GemOrders.board(seed_value, day)
-			if board.size() != 3:
-				return "The board has the wrong number of orders."
-			var changed := 0
-			for slot: int in board.size():
-				var order: Dictionary = board[slot]
-				texts[order.note] = true
-				if not tastes[{"Rick": "rill", "Nana Bea": "nana"}.get(order.person, order.person.to_lower())].liked.has(order.gem):
-					return "%s requested an unfamiliar gem." % order.person
-				if order.days < 1 or order.days > int(GemOrders.data.duration):
-					return "The order has the wrong time left."
-				if not previous.is_empty() and previous[slot].id != order.id:
-					changed += 1
-					if previous[slot].days != 1 or order.days != int(GemOrders.data.duration) or previous[slot].note == order.note:
-						return "An order changed before it was due or repeated its note."
-				var row := stone(order.gem)
-				if GemOrders.problem(order, row) != "" or not Gems.data().gems[order.gem].places.keys().any(
-						func(place: String) -> bool: return place in GemOrders.data.early_places):
-					return "%s cannot be filled with a typical early stone." % order.id
-				var bonus: float = {"name": 1.6, "quality": 1.8, "measurement": 2.0}[order.kind]
-				if GemOrders.pay(order, row) != roundi(Gems.price(row) * bonus):
-					return "An order quoted the wrong credits."
-				if order.kind == "measurement":
-					if GemOrders.picture(order) != load(Gems.data().shared_icons[order.rough]):
-						return "A measurement order's picture says which gem would do."
-					var span := CaratBalance.span(order.gem)
-					row.density = span.x if order.above else span.y
-					var rejected := false
-					for other: String in Gems.data().gems:
-						if Gems.rough(other) == order.rough and GemOrders.problem(order, stone(other)) != "":
-							rejected = true
-					if Gems.data().gems[order.gem].name.to_lower() in GemOrders.wanted(order).to_lower() \
-							or not rejected or GemOrders.problem(order, row) != "":
-						return "A measurement order names the gem or cannot distinguish two stones."
-			if changed > 1:
-				return "Two slots turned on the same day."
-			previous = board
+	# With the sieve known from the start, and never.
+	for until: int in [-GemOrders.NOT_YET - 1, GemOrders.NOT_YET]:
+		for seed_value: int in [0, 1, 384, 983, 1953]:
+			var previous: Array[Dictionary] = []
+			for day: int in range(1, 402):
+				var board := GemOrders.board(seed_value, day, -GemOrders.NOT_YET, until)
+				if board.size() != 3:
+					return "The board has the wrong number of orders."
+				var changed := 0
+				for slot: int in board.size():
+					var order: Dictionary = board[slot]
+					texts[order.note] = true
+					if not tastes[{"Rick": "rill", "Nana Bea": "nana"}.get(order.person, order.person.to_lower())].liked.has(order.gem):
+						return "%s requested an unfamiliar gem." % order.person
+					if order.days < 1 or order.days > int(GemOrders.data.duration):
+						return "The order has the wrong time left."
+					if not previous.is_empty() and previous[slot].id != order.id:
+						changed += 1
+						if previous[slot].days != 1 or order.days != int(GemOrders.data.duration) or previous[slot].note == order.note:
+							return "An order changed before it was due or repeated its note."
+					var row := stone(order.gem)
+					if GemOrders.problem(order, row) != "" or not Gems.data().gems[order.gem].places.keys().any(
+							func(place: String) -> bool: return place in GemOrders.data.early_places):
+						return "%s cannot be filled with a typical early stone." % order.id
+					var bonus: float = {"name": 1.6, "quality": 1.8, "measurement": 2.0}[order.kind]
+					if GemOrders.pay(order, row) != roundi(Gems.price(row) * bonus):
+						return "An order quoted the wrong credits."
+					if order.kind == "measurement":
+						# No stone of a farm pocket shares its look with another gem.
+						var shared: bool = Gems.data().shared_icons.has(order.rough)
+						if shared and GemOrders.picture(order) != load(Gems.data().shared_icons[order.rough]):
+							return "A measurement order's picture says which gem would do."
+						var span := CaratBalance.span(order.gem)
+						row.density = span.x if order.above else span.y
+						var rejected := false
+						for other: String in Gems.data().gems:
+							if Gems.rough(other) == order.rough and GemOrders.problem(order, stone(other)) != "":
+								rejected = true
+						if Gems.data().gems[order.gem].name.to_lower() in GemOrders.wanted(order).to_lower() \
+								or rejected != shared or GemOrders.problem(order, row) != "":
+							return "A measurement order names the gem or cannot distinguish two stones."
+				if changed > 1:
+					return "Two slots turned on the same day."
+				previous = board
 	return "" if texts.size() >= 24 else "There are too few different notes."
 
 
 func test_no_two_orders_ask_alike() -> String:
-	for seed_value: int in [0, 1, 7, 42, 384, 983, 1953, 2026]:
-		for day: int in range(1, 200):
-			var board := GemOrders.board(seed_value, day)
-			for pair: Array in [[0, 1], [0, 2], [1, 2]]:
-				var a: Dictionary = board[pair[0]]
-				var b: Dictionary = board[pair[1]]
-				var gems: bool = a.kind != "measurement" and b.kind != "measurement" and a.gem == b.gem
-				if a.person == b.person or gems:
-					return "Seed %d day %d: %s and %s both asked, for %s and %s." % [
-						seed_value, day, a.person, b.person, a.gem, b.gem]
+	# With the sieve known from the start, and never.
+	for until: int in [-GemOrders.NOT_YET - 1, GemOrders.NOT_YET]:
+		for seed_value: int in [0, 1, 7, 42, 384, 983, 1953, 2026]:
+			for day: int in range(1, 200):
+				var board := GemOrders.board(seed_value, day, -GemOrders.NOT_YET, until)
+				for pair: Array in [[0, 1], [0, 2], [1, 2]]:
+					var a: Dictionary = board[pair[0]]
+					var b: Dictionary = board[pair[1]]
+					var gems: bool = a.kind != "measurement" and b.kind != "measurement" and a.gem == b.gem
+					if a.person == b.person or gems:
+						return "Seed %d day %d: %s and %s both asked, for %s and %s." % [
+							seed_value, day, a.person, b.person, a.gem, b.gem]
 	return ""
 
 
@@ -152,6 +158,13 @@ func test_early_orders_ask_for_stones_that_turn_up() -> String:
 			elif found < FLOOR or supply(order, heaps.min()) < POOR_FARM:
 				return "%s's early order for %s: %.2f expected while it is open, %.2f on a poor farm." % [
 					order.person, order.gem, found, supply(order, heaps.min())]
+	# Before the farm has a sieve there are no heaps at all, so every farm is a poor one.
+	for kind: String in GemOrders.data.before_sieves:
+		for order: Dictionary in GemOrders.data.before_sieves[kind] + GemOrders.data.orders[kind]:
+			if order.get("late", false) or not Gems.data().gems[order.gem].places.has(Gems.POCKET_PLACE):
+				continue
+			if supply(order, 0.0) < POOR_FARM:
+				return "%s's order for %s before the sieve: %.2f expected." % [order.person, order.gem, supply(order, 0.0)]
 	return ""
 
 
@@ -159,7 +172,7 @@ func test_fills_end_at_a_new_day_on_host_and_guest() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var copy: GameStateScript = guest.commands.state
 		var who: String = copy.local_player_id
-		var order: Dictionary = GemOrders.board(farm.world_seed, GameClock.get_day_index())[0]
+		var order: Dictionary = GemOrders.board_for(farm, GameClock.get_day_index())[0]
 		farm.gem_orders_filled = {order.id: who}
 		farm.gem_pouch_changed.emit()
 		_now += 1000000
@@ -179,7 +192,7 @@ func test_refusals_and_wrong_name() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var who: String = guest.commands.state.local_player_id
 		_walk(who, Fishing.counter(farm))
-		var board := GemOrders.board(farm.world_seed, GameClock.get_day_index())
+		var board := GemOrders.board_for(farm, GameClock.get_day_index())
 		var named: Dictionary = board[0]
 		var quality: Dictionary = board[1]
 		var measured: Dictionary = board[2]
@@ -234,7 +247,7 @@ func test_real_guest_fills_once_and_everyone_sees_it() -> String:
 		var who := copy.local_player_id
 		var order: Dictionary = {}
 		for day: int in range(GameClock.get_day_index(), GameClock.get_day_index() + 40):
-			var now := GemOrders.board(farm.world_seed, day)
+			var now := GemOrders.board_for(farm, day)
 			if now[0].gem == LONG_GEM:
 				order = now[0]
 				GameClock.elapsed_days = GameClock.elapsed_at_hour(day, 8.0)
@@ -270,14 +283,14 @@ func test_real_guest_fills_once_and_everyone_sees_it() -> String:
 		_host_sync.tick(_now)
 		if not _both(func() -> bool: return copy.gem_orders_filled == {order.id: who}):
 			return "The filled order did not reach the guest."
-		return "" if GemOrders.board(copy.world_seed, day) == GemOrders.board(farm.world_seed, day) else "The guest sees a different board.")
+		return "" if GemOrders.board_for(copy, day) == GemOrders.board_for(farm, day) else "The guest sees a different board.")
 
 
 func test_save_reload_old_save_and_bad_saves() -> String:
 	return _play(func(farm: GameStateScript, guest: Node) -> String:
 		var who: String = guest.commands.state.local_player_id
 		var day := GameClock.get_day_index()
-		var order: Dictionary = GemOrders.board(farm.world_seed, day)[0]
+		var order: Dictionary = GemOrders.board_for(farm, day)[0]
 		farm.gem_orders_filled = {order.id: who}
 		var snapshot := SaveGame.snapshot()
 		snapshot.farm = farm.farm_to_dict()

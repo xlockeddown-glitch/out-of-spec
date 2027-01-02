@@ -125,7 +125,7 @@ const PROMPT_KEY: String = "prompt"
 const NOT_PREFIX: String = "not_"
 ## The checks check_value() knows: what a step's `check` may be, and with
 ## `always`, `day_at_least` and `day_at_most` (WHENS) what a `when` may be.
-const CHECKS: Array[String] = ["side_stage", "field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "vent_samples_left", "wheels_due", "can_slot_spool", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_arrival", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired"]
+const CHECKS: Array[String] = ["side_stage", "field_calibrated", "probe_read", "stat_at_least", "flag", "band_at_least", "owns_standard", "lab_size", "count", "state_is", "level", "counter", "quest_job", "found_blocks", "plot_untilled", "fissures_open", "vent_samples_left", "wheels_due", "can_slot_spool", "beacons_placed", "relay_spool", "master_audit_passed", "silk_stock", "animal_trust_reached", "colony_in_tolerance", "larder_crate", "larder_arrival", "larder_calibrated", "larder_stage_at_least", "caught_species", "zone_visited", "depth_reached", "find_in_zone", "lift_repaired", "game_visit", "game_known"]
 ## A `when` that is not a step check (offer_holds).
 const WHENS: Array[String] = ["always", "day_at_least", "day_at_most"]
 ## A reward of skill XP is "xp_<skill id>".
@@ -2036,6 +2036,11 @@ static func step_progress(farm: Node, step: Dictionary, entry: Dictionary, prese
 ## (its logs, stats and what Lin bought) reads the same for every player.
 static func check_value(farm: Node, step: Dictionary, present: Array[String], owner: String = "") -> int:
 	match str(step.get("check", "")):
+		# A small game on the farm (ShownFirst): who is showing one, and which the farm has learned.
+		"game_visit":
+			return int(ShownFirst.is_open(farm, step.get("visit", "")))
+		"game_known":
+			return int(ShownFirst.known(farm, step.get("game", "")))
 		"stat_at_least":
 			var stat: String = str(step.get("stat", ""))
 			return int(farm.get(stat)) if stat in STATS else 0

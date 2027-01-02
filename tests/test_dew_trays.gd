@@ -231,6 +231,7 @@ func _friends(farm: GameStateScript, guest: Node) -> String:
 
 func test_save() -> String:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	var day := GameClock.get_day_index()
 	var book := {"day": day, "done": {ME: [0, 3]}}
 	GameState.dew_trays = book
@@ -265,6 +266,7 @@ func test_save() -> String:
 	if signals.size() != 1 or "player_2" in GameState.dew_trays.done:
 		return "Forgotten friend kept a tray."
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	return "" if GameState.dew_trays.is_empty() else "Bottles carried across farms."
 
 func test_page() -> String:
@@ -277,6 +279,7 @@ func test_page() -> String:
 	var remote := FarmCommands.remote
 	var guest := FarmCommands.guest
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameClock.paused = true
 	GameClock.elapsed_days = GameClock.elapsed_at_hour(7, 12)

@@ -22,6 +22,7 @@ func _walk_before_circus(worlds: Array) -> String:
 	SurveyNails._fixed = {}
 	SurveyNails._last = []
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	# Use the original farm seed for the fixed scene cells.
 	GameState.world_seed = 0
 	LayoutSweep.fixed_cells()

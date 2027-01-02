@@ -270,6 +270,7 @@ func test_another_farm_starts_without_the_map_choice() -> String:
 		var ways: Dictionary = {
 			"A new farm": func() -> String:
 				GameState.new_farm()
+				GameState.gem_state.erase(ShownFirst.KEY)
 				return "",
 			"Continue": func() -> String: return SaveGame.restore(held),
 			"Joining a friend": func() -> String:
@@ -743,6 +744,7 @@ func test_today_has_its_own_outline_and_legend_word() -> String:
 
 func _today_farm() -> void:
 	GameState.new_farm()
+	GameState.gem_state.erase(ShownFirst.KEY)
 	GameState.set_world_seed(384)
 	GameState.tractor_job = GameState.TRACTOR_JOB_DONE
 	GameState.quest_state = {}

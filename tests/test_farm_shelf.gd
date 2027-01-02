@@ -65,10 +65,12 @@ func _on_a_shelf(body: Callable) -> String:
 	return problem if problem != "" else back
 
 
-## A farm file as every build so far writes it, SaveGame's bytes and no index. The farm is in memory too, but not open.
+## A farm file as an earlier build wrote it, SaveGame's bytes and no index. The farm is in memory too, but not open.
+## Those builds had no list of the small games somebody has shown (ShownFirst).
 func _put_farm(path: String, credits: int, day: int, xp: int = 0, world_seed: int = _seed) -> void:
 	if _made.is_empty():
 		GameState.new_farm()
+		GameState.gem_state.erase(ShownFirst.KEY)
 		_made = SaveGame.snapshot().duplicate(true)
 	var data: Dictionary = _made.duplicate(true)
 	data["clock"]["elapsed_days"] = day - 1 + 0.25

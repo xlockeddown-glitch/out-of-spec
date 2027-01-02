@@ -176,6 +176,9 @@ func test_a_save_from_before_this_week_opens() -> String:
 			if problem != "":
 				return "Without %s: %s" % [name, problem]
 			var may_move: Array[String] = ["quest_state", "quests_known"]
+			if name in ["gem_state", "all"]:
+				# The small games the farm knows are worked out below, when the save opens (slice 1238).
+				may_move.append("gem_state")
 			if name in ["diggers", "all"]:
 				# Bram says once that digging is a shovel job now.
 				may_move.append_array(["phone_log", "phone_count", "letters"])
@@ -186,6 +189,8 @@ func test_a_save_from_before_this_week_opens() -> String:
 			if not moved.is_empty():
 				return "Without %s the farm has %s" % [name, moved]
 			GameState.update_quests_on_load()
+			if GameState.gem_state != whole["farm"]["gem_state"]:
+				return "Without %s the small games are %s." % [name, GameState.gem_state]
 			for quest: String in NEW_QUESTS:
 				if GameState.side_state[quest] != SideCase.EMPTY or quest not in GameState.quests_known:
 					return "Without %s: %s is not new." % [name, quest]
@@ -195,6 +200,7 @@ func test_a_save_from_before_this_week_opens() -> String:
 ## What was grabbed at the belt, at Frostline and at the circus stays grabbed after the load, and comes back overnight.
 func test_todays_small_finds_stay_found() -> String:
 	return _on_farm(func() -> String:
+		GameState.update_quests_on_load()
 		var who: String = GameState.local_player_id
 		var ids: Array[String] = []
 		for place: String in [Shuttle.BELT, Shuttle.OUTER_MOONS, Shuttle.HULLABALOO]:

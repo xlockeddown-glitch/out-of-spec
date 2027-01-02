@@ -82,7 +82,9 @@ func _arrive() -> void:
 	light.position = Vector3(0, 1.7, 0.5)
 	add_child(light)
 	for i: int in FinishedSets.data.visitors.size():
-		_visitor(FinishedSets.data.visitors[i], STANDS[i])
+		# Somebody who is showing a small game on the farm today stays there.
+		if not ShownFirst.visiting(GameState, FinishedSets.data.visitors[i]):
+			_visitor(FinishedSets.data.visitors[i], STANDS[i])
 
 
 func _visitor(who: String, at: Vector3) -> void:
