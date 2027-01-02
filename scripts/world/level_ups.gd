@@ -91,19 +91,22 @@ func _process(delta: float) -> void:
 		if is_instance_valid(_card):
 			_card.visible = false
 		return
+	var page: bool = QuestsUI.other_panel_open(get_tree())
+	var wait_for_page: bool = page and PhoneZoom.is_small()
 	if is_instance_valid(_card):
-		_card.visible = true
-		_card.middle_px = _middle_px()
-		if not _card.small and QuestsUI.other_panel_open(get_tree()):
-			_card.make_small(CARD_SMALL_S)
+		_card.visible = not wait_for_page
+		if not wait_for_page:
+			_card.middle_px = _middle_px()
+			if page and not _card.small:
+				_card.make_small(CARD_SMALL_S)
 	else:
 		_card = null
-	_next_of_mine()
+	if not wait_for_page:
+		_next_of_mine(page)
 	_next_of_theirs()
 
 
-func _next_of_mine() -> void:
-	var page: bool = QuestsUI.other_panel_open(get_tree())
+func _next_of_mine(page: bool) -> void:
 	if not _mine.is_empty() and _card != null:
 		_card.hurry(NEXT_S)
 		return
