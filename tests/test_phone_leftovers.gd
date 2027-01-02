@@ -65,6 +65,12 @@ func test_the_knock_stone_is_whole_on_a_phone() -> String:
 			for note: Label in page._notes:
 				if said == "" and note.is_visible_in_tree() and _letters_px(note) < WORDS_PX:
 					said = "The ring's words are %.1f px." % _letters_px(note)
+			# The largest text: the page is made to fit exactly, and shows no scroll keys.
+			_root().content_scale_factor = 1.25
+			await _frames(40)
+			if said == "":
+				said = _no_scrolling(zoom)
+			_root().content_scale_factor = 1.0
 			page.close()
 			await _frames(3)
 			return said))
@@ -128,6 +134,9 @@ func test_the_close_up_keys_are_large_enough_on_a_phone() -> String:
 				help._resize(PHONE)
 				await _frames(20)
 				var bad: String = _bad_keys(keys)
+				# The display font looks small for its size, so these ask for more than the least.
+				if bad == "" and _letters_px(keys[0]) < WORDS_PX + 3.0:
+					bad = "BACK has letters of %.1f px." % _letters_px(keys[0])
 				if bad != "":
 					return bad
 				dome._look._decorate.pressed.emit()
@@ -257,6 +266,11 @@ func test_the_ground_page_is_whole_on_a_phone() -> String:
 			for i: int in keys.size() - 1:
 				if said == "" and keys[i].find_valid_focus_neighbor(SIDE_BOTTOM) != keys[i + 1]:
 					said = "Down from %s must go to %s." % [keys[i].text, keys[i + 1].text]
+			if said == "" and (panel._box.get_global_rect().intersects(dome._dome._status_card.get_global_rect())):
+				said = "The page must not cover the dome's readings."
+			var first: float = keys[0].get_theme_font(&"font").get_string_size(keys[0].text.get_slice("\n", 0), HORIZONTAL_ALIGNMENT_LEFT, -1, keys[0].get_theme_font_size(&"font_size")).x
+			if said == "" and first + keys[0].get_theme_stylebox(&"normal").get_minimum_size().x > keys[0].size.x:
+				said = "The name of a ground must not break inside its first line."
 			# A larger window gets the old page back.
 			help._resize(Vector2i(1920, 1080))
 			await _frames(6)

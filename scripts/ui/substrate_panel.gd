@@ -21,7 +21,7 @@ var _holder: MarginContainer
 ## On a phone the words about the tank stand in here, to the left of the keys.
 var _sides := HBoxContainer.new()
 const PHONE_WORDS_PX: float = 330.0
-const PHONE_KEYS_PX: float = 360.0
+const PHONE_KEYS_PX: float = 400.0
 ## The list is this tall where there is room, and under SHORT_PX it is no list to choose from.
 const LIST_PX: float = 310.0
 const SHORT_PX: float = 200.0
@@ -40,6 +40,7 @@ func _ready() -> void:
 	mouse_force_pass_scroll_events = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	set_meta(PhoneZoom.WHOLE, true)
+	set_meta(PhoneZoom.AT_RIGHT, true)  # off the dome's readings
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.0)  # still stops clicks; the room stays bright for the closer look
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
