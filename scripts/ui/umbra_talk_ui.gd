@@ -50,11 +50,16 @@ func _ready() -> void:
 
 
 func _build(column: VBoxContainer) -> void:
-	_title = _text(column, UmbraQuests.words("board_title") if _who == UmbraQuests.BOARD else NpcFigure.NAMES["hester"], _layout.title)
+	_title = PaperTheme.head(_text(column, UmbraQuests.words("board_title") if _who == UmbraQuests.BOARD else NpcFigure.NAMES["hester"], _layout.title), &"moon", PaperTheme.LILAC)
 	GameState.farm_loaded.connect(close)
-	_button(column, "name", NpcFigure.NAMES["hester"], func() -> void: pass).flat = true
+	var name_key: Button = _button(column, "name", NpcFigure.NAMES["hester"], func() -> void: pass)
+	name_key.flat = true
+	name_key.add_theme_font_override(&"font", NotebookUI.hand_font())
+	name_key.add_theme_font_size_override(&"font_size", _layout.title + 8)
+	for part: StringName in [&"font_color", &"font_focus_color", &"font_hover_color", &"font_pressed_color"]:
+		name_key.add_theme_color_override(part, PaperTheme.TITLE_INK)
 	_speech = _text(column, "")
-	_hint = _text(column, "", _layout.text, ScopeTheme.AMBER)
+	_hint = _text(column, "", _layout.text, PaperTheme.WARN)
 	_paper = _row(column)
 	_moon = Control.new()
 	_moon.custom_minimum_size = Vector2.ONE * 126.0
@@ -146,8 +151,7 @@ func _refresh() -> void:
 	var small: bool = _ask == UmbraQuests.MINUTES and get_viewport().get_visible_rect().size.y < 440
 	_cost.visible = not small
 	# Set every time, so a bigger window or the next question gets the full page back.
-	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color(_layout.panel), ScopeTheme.ENAMEL_LIP,
-		_layout.border, _layout.radius, 8 if small else int(_layout.margin)))
+	_panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet(8 if small else int(_layout.margin)))
 	_message.custom_minimum_size.y = 0 if small else int(_layout.answer_height)
 	_speech.add_theme_font_size_override(&"font_size", 18 if small else int(_layout.text))
 	if _ask == UmbraQuests.MINUTES:

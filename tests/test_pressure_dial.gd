@@ -21,6 +21,17 @@ func test_the_angle_runs_270_degrees_clockwise_from_the_lower_left() -> String:
 	return ""
 
 
+## Slice 1263: on a small face the numbers ran into each other.
+func test_a_small_face_shows_every_other_number() -> String:
+	var dial := PressureDial.new()
+	dial.full_scale = 600.0
+	dial.major = 100.0
+	var small: int = dial.numbers_every(36.0, 14)
+	var large: int = dial.numbers_every(150.0, 16)
+	dial.free()
+	return "" if small == 2 and large == 1 else "A small face should skip every other number and a large one none, got %d and %d." % [small, large]
+
+
 func test_set_reading_keeps_the_band_and_the_marker() -> String:
 	var dial := PressureDial.new()
 	var problem: String = ""

@@ -86,7 +86,7 @@ static func _along(pair: Array[Dictionary], pass_number: float) -> float:
 func _build(column: VBoxContainer) -> void:
 	_hold_until = Time.get_ticks_msec() + HOLD_MS  # The press that opened the page is still down.
 	GameState.farm_loaded.connect(close)
-	_text(column, words("title"), _layout.title)
+	PaperTheme.head(_text(column, words("title"), _layout.title), &"lens", PaperTheme.PEACH)
 	_tabs = _row(column)
 	for i: int in UmbraCase.MAX_BARS + 1:
 		_button(_tabs, "tab_%d" % i, "", _show_tab.bind(i))
