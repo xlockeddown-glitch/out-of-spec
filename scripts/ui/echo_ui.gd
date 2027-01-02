@@ -51,6 +51,7 @@ var _shown: String = ""
 var _peak: int = -1  ## the ping being looked at; -1 until a stone has been heard
 var _page: int = 0
 var _said: Label
+var _home_today: Label
 var _points: Label
 var _chart: Control
 var _map: Control
@@ -145,6 +146,8 @@ func _ready() -> void:
 	_close.set_meta(&"station_key", "close")
 	get_viewport().size_changed.connect(_fit)
 	GameState.second_changed.connect(_changed)
+	if mode == "home":
+		GuestMorning.watch(self, _show_home_today)
 	if mode == "stone" and not (_book().heard[index] as Array).is_empty():
 		_peak = maxi(0, int(_book().marks[index]))
 	_fit()
@@ -187,6 +190,11 @@ func _changed() -> void:
 		_refresh()
 
 
+func _show_home_today() -> void:
+	if _home_today != null:
+		_home_today.text = PlayerText.glue(EchoCase.said_today(GameClock.get_day_index()))
+
+
 func _stamp() -> String:
 	return str([_book(), _page])
 
@@ -214,6 +222,7 @@ func _refresh() -> void:
 			child.queue_free()
 	_stops.clear()
 	_said = null
+	_home_today = null
 	_points = null
 	_chart = null
 	_map = null
@@ -230,7 +239,7 @@ func _refresh() -> void:
 			_pages(notes, EchoCase.home_pages(), "ui_home_end", FarmCommands.request.bind(&"echo_home", []))
 		else:
 			_text(_card(notes, MINT), line("home_done"), BODY, GREEN)
-			_text(_card(notes), EchoCase.said_today(GameClock.get_day_index()), BODY)
+			_home_today = _text(_card(notes), EchoCase.said_today(GameClock.get_day_index()), BODY)
 	elif mode == "stone":
 		_stone(notes, state)
 	elif int(state.found) == index:

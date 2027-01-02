@@ -52,6 +52,7 @@ func _ready() -> void:
 	for changed: Signal in [GameState.farm_loaded, CoopSession.lost, CoopSession.session_closed, CoopWalkers.forgotten]:
 		changed.connect(reset)
 	GameClock.day_started.connect(reset.unbind(1))
+	GuestMorning.watch(self, reset)
 
 
 func reset() -> void:
@@ -126,8 +127,13 @@ func _put_back(delta: float, r: Dictionary) -> void:
 		FarmCommands.request(&"stop_pitch", [r.number, r.day])
 
 
-func _process(delta: float) -> void:
+func _run_shown() -> Dictionary:
 	var r: Dictionary = GameState.pitch_runs.get(GameState.local_player_id, {})
+	return r if Rules.run_is_current(r) else {}
+
+
+func _process(delta: float) -> void:
+	var r: Dictionary = _run_shown()
 	_reconcile(r)
 	_put_back(delta, r)
 	if held:
@@ -142,7 +148,7 @@ func _process(delta: float) -> void:
 		return
 	if dismissed:
 		return
-	r = GameState.pitch_runs.get(GameState.local_player_id, {})
+	r = _run_shown()
 	var row := ""
 	if held:
 		age += delta * MinigameSettings.speed_factor(mode)
@@ -194,7 +200,7 @@ func _corner() -> float:
 func _draw() -> void:
 	draw_style_box(ScopeTheme.box(ScopeTheme.ENAMEL_TOP, ScopeTheme.TERRA_DARK, 3, 16, 0), Rect2(Vector2.ZERO, size))
 	draw_style_box(ScopeTheme.box(ScopeTheme.TERRA_DARK, ScopeTheme.TERRA_DARK, 0, 12, 0), Rect2(3, 3, size.x - 6, 32))
-	var r: Dictionary = GameState.pitch_runs.get(GameState.local_player_id, {})
+	var r: Dictionary = _run_shown()
 	var count: int = r.get("shots", []).size()
 	for i: int in 4:
 		var p := Vector2(20 + i * 23, 18)
@@ -246,7 +252,7 @@ func _input(event: InputEvent) -> void:
 			_release()
 	elif not waiting and (event.is_action_pressed(ACTION) or click and event.button_index == MOUSE_BUTTON_LEFT):
 		accept_event()
-		var r: Dictionary = GameState.pitch_runs.get(GameState.local_player_id, {})
+		var r: Dictionary = _run_shown()
 		if Rules.busy(r):
 			return
 		day = GameClock.get_day_index()
@@ -293,7 +299,7 @@ func _release() -> void:
 		reply = await FarmCommands.request(&"pitch_shoe", throw)
 		if token != generation or not is_inside_tree():
 			return
-		if reply in ["", Rules.COUNTED] or not Rules.landed(GameState.pitch_runs.get(GameState.local_player_id, {}), number).is_empty():
+		if reply in ["", Rules.COUNTED] or not Rules.landed(_run_shown(), number).is_empty():
 			waiting = false
 			throwing = false
 			note = ""

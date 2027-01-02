@@ -57,6 +57,7 @@ func _ready() -> void:
 	for part: Control in [_title, _blurb, _state, _act, _note]:
 		side.add_child(part)
 	GameState.station_gifts_changed.connect(_on_changed)
+	GuestMorning.watch(self, _on_changed)
 
 
 func tab() -> String:

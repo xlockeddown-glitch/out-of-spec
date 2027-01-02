@@ -97,6 +97,7 @@ func _ready() -> void:
 	GameState.farm_loaded.connect(refresh)
 	GameState.gem_pouch_changed.connect(_post)
 	GameClock.day_started.connect(func(_day: int) -> void: _post())
+	GuestMorning.watch(self, _post)
 	_mood()
 	_stage = BeetleQuest.row_of(GameState).stage
 	refresh()

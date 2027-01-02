@@ -31,6 +31,11 @@ static var _seed: int
 static var _sites: Array[Vector2] = []
 
 
+## The guest may see the day change before the host's empty round arrives.
+static func run_is_current(run: Dictionary) -> bool:
+	return not FarmCommands.guest or run.get("day") == GameClock.get_day_index()
+
+
 static func lane(at: Vector2) -> Rect2:
 	return Rect2(at - Vector2(1.2, 1.3), Vector2(2.4, 7.1))
 
