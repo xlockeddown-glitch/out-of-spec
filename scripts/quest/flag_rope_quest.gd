@@ -7,13 +7,15 @@ const Rope := preload("res://scripts/world/flag_rope.gd")
 const BOTH: int = 3
 const PULL: int = 2  # The reading that pulls the rope tight. Until then the ruler has nothing to measure.
 const PULLED: int = 1 << PULL
-const WALKING: int = 1 << 3  # `by` follows the rope back with the hood pulled low.
+const WALKING: int = 1 << 3  # `by` lists who follows the rope back, hoods down. The last one can finish.
 const HINT: int = 1 << 7
 # Negative button codes cannot be mistaken for a length if two players answer together.
 const SHORT: float = -1.0
 const LONG: float = -2.0
 const COUNT: float = -3.0
 const WALK: float = -4.0
+## Who is pulling the hood down. The host sets it just before `judge`.
+var _who: String
 
 func stages() -> Array[String]:
 	return ["asked", "hung", "why", "worked", "tied"]
@@ -54,7 +56,7 @@ static func post() -> Vector3:
 ## Whether somebody follows the rope with the hood pulled low. Only that player sees no farther than the next flag.
 static func hooded(farm: Node, who: String) -> bool:
 	var row: Dictionary = farm.side_state[ID]
-	return row.stage == "worked" and row.found & WALKING and row.by == who
+	return row.stage == "worked" and row.found & WALKING and who in row.by.split(",", false)
 
 static func offered(farm: Node) -> bool:
 	return farm.quest_state.has(ID) and not QuestEngine.is_done(farm, ID)
@@ -84,15 +86,30 @@ func place_problem(farm: Node, who: String, stage: String, act: String, arg: Var
 				return line("negative")
 		"worked":
 			if walk:
+				_who = who
 				return "" if not hooded(farm, who) else no
 			return "" if act == "choose" and arg in PICKS and _walked(farm, row, who) else no
 		_:
 			return no
 	return hint(arg) if row.found & HINT and row.value == arg else ""
 
-## Whoever walked picks the finish. If they've left the game, anyone can.
+## Whoever walked last picks the finish. If they've left the game, anyone can.
 static func _walked(farm: Node, row: Dictionary, who: String) -> bool:
-	return row.found & WALKING and (row.by == who or row.by not in farm.players_present())
+	if not row.found & WALKING:
+		return false
+	var last: String = row.by.rsplit(",", true, 1)[-1]
+	return last == who or last not in farm.players_present()
+
+## Keep the active walkers in order. A single id from an older book is already a list of one.
+func _hood_by(farm: Node, row: Dictionary) -> String:
+	var hoods := PackedStringArray()
+	if row.found & WALKING:
+		var present: Array[String] = farm.players_present()
+		for walker: String in row.by.split(",", false):
+			if walker in present:
+				hoods.append(walker)
+	hoods.append(_who)
+	return ",".join(hoods)
 
 func step(_farm: Node, row: Dictionary, action: String) -> Dictionary:
 	row.stage = "asked" if action == "talk" else "hung"
@@ -109,9 +126,9 @@ static func hint(value: float) -> String:
 		return line("long_hint" if value == LONG else "count_hint")
 	return line("low" if value < shortage() else "high")
 
-func judge(_farm: Node, row: Dictionary, value: float) -> Dictionary:
+func judge(farm: Node, row: Dictionary, value: float) -> Dictionary:
 	if value == WALK:
-		return {"right": true, "stage": "worked", "found": BOTH | WALKING, "line": line("walking")}
+		return {"right": true, "stage": "worked", "found": BOTH | WALKING, "by": _hood_by(farm, row), "line": line("walking")}
 	var why: bool = row.stage == "hung"
 	var right: bool = value == SHORT if why else absf(value - shortage()) <= tape().tolerance_mm
 	if not right:

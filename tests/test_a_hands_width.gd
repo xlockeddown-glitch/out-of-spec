@@ -76,6 +76,16 @@ func _finish(farm: Node, who: String) -> String:
 		return "No walk."
 	return "" if farm.side_choose(ID, "knot", who).ok and QuestEngine.is_done(farm, ID) else "No end."
 
+func test_a_second_hood_stays_down_on_the_first_walker() -> String:
+	return Solo.new()._with(func(farm: Node, who: String) -> String:
+		if not _start(farm, who):
+			return "Could not start."
+		farm.side_state[ID].merge({"stage": "worked", "found": Q.BOTH, "value": 115.0}, true)
+		CoopSession.players.append("pal")
+		var both := _walk(farm, who) and _walk(farm, "pal") and Q.hooded(farm, "pal") and Q.hooded(farm, who)
+		CoopSession.players.erase("pal")
+		return "" if both else "Both walkers should still have their hoods down.")
+
 func test_a_save_from_before_the_walk_can_be_finished() -> String:
 	return Solo.new()._with(func(farm: Node, who: String) -> String:
 		if not _start(farm, who):
