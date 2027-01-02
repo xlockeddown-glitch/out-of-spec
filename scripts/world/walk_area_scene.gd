@@ -905,7 +905,7 @@ func nearest_target() -> Dictionary:
 			return meeting
 		best = nearby_pool
 		best_d = pool_d
-	elif not cave_jobs.is_empty() and (best.begins_with("deposit:") or best.begins_with("fish:")):
+	elif cave_jobs.any(func(one: Node3D) -> bool: return not one is CaveFindsView) and (best.begins_with("deposit:") or best.begins_with("fish:")):
 		if pool_d < best_d:
 			best = nearby_pool
 			best_d = pool_d
