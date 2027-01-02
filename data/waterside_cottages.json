@@ -1,0 +1,9 @@
+{
+	"_note": "Two homes above the lake trail. Same meters, axes and turns as the shops. Half sizes include the eaves, flowers and washing. Nothing sticks out onto the path.",
+	"dig": "There's a cottage here. Dig a few steps away.",
+	"build": "There's a cottage here. Build a few steps away.",
+	"cottages": [
+		{"id": "rowan", "at": [-54, 62], "turn": 5, "half": [1.83, 1.54]},
+		{"id": "honey", "at": [-54, 72], "turn": 77, "half": [1.54, 1.65]}
+	]
+}
