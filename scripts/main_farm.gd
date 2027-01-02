@@ -3969,7 +3969,7 @@ func _show_tools(target: Dictionary) -> void:
 				line = "Read soil probe"
 			FarmTools.Tool.SEEDS:
 				var seed: String = tools.crop
-				line = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))]
+				line = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))] + _seed_key()
 			FarmTools.Tool.CHECK:
 				line = "Check dish" if instrument == DISH_ID else "Check steering"
 			FarmTools.Tool.STACK:
@@ -3991,6 +3991,11 @@ func _show_tools(target: Dictionary) -> void:
 	_toolbar.present(_world_view.clear_rect(), line, off)
 
 
+## The key for another crop, after the crop it would plant: a quest can ask for one that isn't up.
+static func _seed_key() -> String:
+	return "   " + VerbPrompt.text_for("Change seed", &"cycle_seed")
+
+
 ## What the till key does to the cell under the rover, or the digger's keys away from the field.
 ## "" when neither has a job here, and while the bottom line teaches the first tilling and planting.
 func _seat_line(cell: Vector3i) -> String:
@@ -4003,7 +4008,7 @@ func _seat_line(cell: Vector3i) -> String:
 		var seed: String = GameState.current_seed()
 		verb = "Plant %s (%s CR)" % [GameState.crop_name(seed), SP811.integer(GameState.seed_cost(seed))] if GameState.tilled_cells.has(cell) else "Till the soil"
 	if verb != "":
-		return VerbPrompt.text_for(verb, &"rover_till")
+		return VerbPrompt.text_for(verb, &"rover_till") + (_seed_key() if verb.begins_with("Plant ") else "")
 	return "%s Dig   %s Fill" % [Controls.prompt(&"rover_dig"), Controls.prompt(&"rover_fill")] if _rover.has_digger() else ""
 
 
