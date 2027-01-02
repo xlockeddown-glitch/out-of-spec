@@ -9,8 +9,6 @@ extends CanvasLayer
 const GROUP: StringName = &"coffee_truck_screen"
 const POUR_SCENE: PackedScene = preload("res://ui/minigames/coffee_pour.tscn")
 const CREAM: Color = Color("#F6ECD6")
-const MINT: Color = Color("#8FD9B6")
-const ORANGE: Color = Color(0.91, 0.53, 0.23)
 ## The truck's orange, dark enough to read as text on the cream card (5.7 to 1).
 const ORANGE_INK: Color = Color("#8F4A12")
 const INK: Color = Color("#3B3226")
@@ -28,7 +26,7 @@ var _busy: bool = false
 var _shift: bool = false
 var _shift_token: int = 0
 var _panel: PanelContainer = PanelContainer.new()
-var _message: Label = PlanBoardUI._label("", ORANGE, SMALL)
+var _message: Label = PlanBoardUI._label("", ORANGE_INK, SMALL)
 var _buttons: Dictionary[String, Button] = {}
 var _stops: Array[Button] = []
 var _table: VBoxContainer
@@ -116,11 +114,9 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_force_pass_scroll_events = false
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#2A3A36")
-	style.border_color = MINT
+	var style: StyleBoxFlat = PaperTheme.sheet()
 	style.set_content_margin_all(18)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center: CenterContainer = CenterContainer.new()
@@ -130,7 +126,7 @@ func _ready() -> void:
 	var column: VBoxContainer = VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 12)
 	_panel.add_child(column)
-	_text(column, "THE ICE POINT" if mode == "talk" else "THE ICE POINT: TIMETABLE", 32, MINT)
+	PaperTheme.head(_text(column, "THE ICE POINT" if mode == "talk" else "THE ICE POINT: TIMETABLE", 32, PaperTheme.TITLE_INK), &"cup", PaperTheme.PEACH)
 	_extras = VBoxContainer.new()
 	column.add_child(_extras)
 	if mode == "talk":
@@ -139,9 +135,9 @@ func _ready() -> void:
 		if line == "":
 			line = CoffeeOrders.daily_line(GameState.world_seed, today)
 		var greet: String = "%s: \"%s\"" % [str(CoffeeTruck.row("vendor").get("name", "Maple")), line]
-		_text(_extras, greet, SMALL, CREAM)
+		_text(_extras, greet, SMALL, PaperTheme.INK)
 	var card: PanelContainer = PanelContainer.new()
-	card.add_theme_stylebox_override(&"panel", ScopeTheme.box(CREAM, MINT, 3, 10, 14))
+	card.add_theme_stylebox_override(&"panel", PaperTheme.card(column, 14, PaperTheme.MINT.lerp(Color.WHITE, 0.62)))
 	column.add_child(card)
 	_table = VBoxContainer.new()
 	_table.add_theme_constant_override(&"separation", 4)
@@ -192,7 +188,7 @@ func _button(parent: Control, key: String, caption: String) -> Button:
 	var button: Button = PlanBoardUI._button(caption)
 	button.theme_type_variation = ScopeTheme.PHONE_KEY
 	button.add_theme_font_size_override(&"font_size", BODY)
-	var ring := ScopeTheme.focus_box()
+	var ring := PaperTheme.ring()
 	ring.shadow_size = 0
 	ring.draw_center = false
 	button.add_theme_stylebox_override(&"focus", ring)

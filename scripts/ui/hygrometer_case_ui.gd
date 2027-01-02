@@ -6,7 +6,6 @@ extends CanvasLayer
 
 const GROUP: StringName = &"hygrometer_case_screen"
 const PAGES: Array[String] = ["room", "check", "night", "finding"]
-const PAPER := Color("#fff1d3")
 const INK := ScopeTheme.CARD_INK
 const BODY: int = 24
 const SMALL: int = 22
@@ -18,7 +17,7 @@ var _busy: bool = false
 var _panel := PanelContainer.new()
 var _tabs := HBoxContainer.new()
 var _page := VBoxContainer.new()
-var _message: Label = PlanBoardUI._label("", ScopeTheme.AMBER, SMALL)
+var _message: Label = PlanBoardUI._label("", PaperTheme.WARN, SMALL)
 var _stops: Array[Button] = []
 var _close: Button
 ## The page on screen: one of PAGES.
@@ -52,19 +51,17 @@ func _ready() -> void:
 	shade.color = Color(0.08, 0.05, 0.08, 0.68)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	add_child(shade)
-	var style: StyleBoxFlat = PlanBoardUI._panel_style()
-	style.bg_color = Color("#243337")
-	style.border_color = ScopeTheme.ENAMEL_LIP
-	style.set_content_margin_all(16)
+	var style: StyleBoxFlat = PaperTheme.sheet()
+	style.set_content_margin_all(12)
 	_panel.add_theme_stylebox_override(&"panel", style)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	center.add_child(_panel)
 	var column: VBoxContainer = _column(_panel, 10)
-	_text(column, line("ui_title"), 30, ScopeTheme.INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	PaperTheme.head(_text(column, line("ui_title"), 30, PaperTheme.TITLE_INK), &"thermometer", PaperTheme.BLUE)
 	_tabs.add_theme_constant_override(&"separation", 10)
 	column.add_child(_tabs)
 	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -120,7 +117,7 @@ func _column(parent: Control, gap: int) -> VBoxContainer:
 
 func _card(parent: Control, title: String, share: float = 1.0) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(PAPER, ScopeTheme.ENAMEL_LIP, 2, 10, 12))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.card(parent, 12))
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_stretch_ratio = share
 	parent.add_child(panel)

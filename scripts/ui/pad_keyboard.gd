@@ -97,12 +97,12 @@ func use_address_keys() -> void:
 
 func _ready() -> void:
 	add_to_group(QuestsUI.MODAL_GROUP)
-	theme = ScopeTheme.theme()
+	theme = PaperTheme.theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_normal_style = ScopeTheme.box(ScopeTheme.ENAMEL_INSET, ScopeTheme.ENAMEL_LIP, 2, KEY_RADIUS, KEY_MARGIN)
-	_highlight_style = ScopeTheme.box(ScopeTheme.GLASS_CARD, ScopeTheme.TEAL, HIGHLIGHT_BORDER, KEY_RADIUS, KEY_MARGIN)
-	_shift_on_style = ScopeTheme.box(ScopeTheme.GLASS_CARD, ScopeTheme.AMBER, 3, KEY_RADIUS, KEY_MARGIN)
+	_normal_style = ScopeTheme.box(PaperTheme.HONEY.lerp(Color.WHITE, 0.45), PaperTheme.HONEY.darkened(0.28), 2, KEY_RADIUS, KEY_MARGIN)
+	_highlight_style = ScopeTheme.box(PaperTheme.GREEN, NotebookPaper.CLOTH_DARK, HIGHLIGHT_BORDER, KEY_RADIUS, KEY_MARGIN)
+	_shift_on_style = ScopeTheme.box(PaperTheme.PEACH, NotebookPaper.CLOTH_DARK, 3, KEY_RADIUS, KEY_MARGIN)
 
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -131,11 +131,11 @@ func _ready() -> void:
 	column.add_child(glass)
 	var buf_row := HBoxContainer.new()
 	glass.add_child(buf_row)
-	_buffer_label = PlanBoardUI._label("", ScopeTheme.INK, BUFFER_FONT_SIZE)
+	_buffer_label = PlanBoardUI._label("", PaperTheme.INK, BUFFER_FONT_SIZE)
 	_buffer_label.name = &"BufferLabel"
 	_buffer_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buf_row.add_child(_buffer_label)
-	_count_label = PlanBoardUI._label("", ScopeTheme.INK_MUTED, PROMPT_FONT_SIZE)
+	_count_label = PlanBoardUI._label("", PaperTheme.MUTED, PROMPT_FONT_SIZE)
 	_count_label.name = &"CountLabel"
 	# "12 / 24" beside the expanding buffer. Autowrap would stack it one character wide.
 	_count_label.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -385,7 +385,7 @@ func _refresh_visuals() -> void:
 			var style: StyleBoxFlat = _highlight_style if selected else (_shift_on_style if token == KEY_SHIFT and _caps else _normal_style)
 			for state: StringName in [&"normal", &"hover", &"pressed"]:
 				btn.add_theme_stylebox_override(state, style)
-			var ink: Color = ScopeTheme.TEAL if selected else (ScopeTheme.AMBER if token == KEY_SHIFT and _caps else ScopeTheme.CARD_INK)
+			var ink: Color = PaperTheme.TITLE_INK if selected else PaperTheme.INK
 			for cname: StringName in [&"font_color", &"font_hover_color", &"font_pressed_color"]:
 				btn.add_theme_color_override(cname, ink)
 

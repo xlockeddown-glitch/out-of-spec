@@ -474,12 +474,13 @@ func _build() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(center)
-	_panel.add_theme_stylebox_override(&"panel", PlanBoardUI._panel_style())
+	_panel.theme = PaperTheme.theme()
+	_panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet())
 	center.add_child(_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 14)
 	_panel.add_child(column)
-	_panel_title = PlanBoardUI._label("", ScopeTheme.TEAL, 30)
+	_panel_title = PaperTheme.head(PlanBoardUI._label("", PaperTheme.TITLE_INK, 30), &"lens", PaperTheme.BLUE)
 	column.add_child(_panel_title)
 	_shown_card.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_shown_card.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -489,7 +490,7 @@ func _build() -> void:
 	_grid.add_theme_constant_override(&"h_separation", 14)
 	_grid.add_theme_constant_override(&"v_separation", 14)
 	column.add_child(_grid)
-	_panel_note = PlanBoardUI._label("", ScopeTheme.INK, 20)
+	_panel_note = PlanBoardUI._label("", PaperTheme.INK, 20)
 	column.add_child(_panel_note)
 	for words: Label in [_panel_title, _panel_note]:
 		words.autowrap_mode = TextServer.AUTOWRAP_OFF  # one line each, so _fit_card() knows their height

@@ -68,22 +68,21 @@ func _ready() -> void:
 	var shade := ColorRect.new()
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.color = Color(_layout.shade)
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	add_child(shade)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color(_layout.panel), ScopeTheme.ENAMEL_LIP,
-		_layout.border, _layout.radius, _layout.margin))
+	_panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet(_layout.margin))
 	center.add_child(_panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", _layout.gap)
 	_panel.add_child(column)
 	_build(column)
 	var footer: HBoxContainer = _row(column)
-	_message = _text(footer, "", _layout.text, ScopeTheme.AMBER)
+	_message = _text(footer, "", _layout.text, PaperTheme.WARN)
 	_message.custom_minimum_size.y = _layout.answer_height  # Two lines, so that an answer moves nothing.
 	_button(footer, "close", line("close"), _leave).size_flags_horizontal = Control.SIZE_SHRINK_END
 	_buttons["close"].custom_minimum_size.x = _layout.close_width
@@ -113,7 +112,7 @@ func _column(parent: Control) -> VBoxContainer:
 	return column
 
 
-func _text(parent: Control, said: String, size: int = 0, color: Color = ScopeTheme.INK) -> Label:
+func _text(parent: Control, said: String, size: int = 0, color: Color = PaperTheme.INK) -> Label:
 	var label: Label = PlanBoardUI._label(PlayerText.glue(said), color, size if size else int(_layout.text))
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER

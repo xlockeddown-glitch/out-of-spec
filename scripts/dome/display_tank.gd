@@ -14,6 +14,7 @@ func _ready() -> void:
 	_her = spider
 	_faces = spider.rotation.y
 	_habits = SpiderHabits.new(tank, species_id, TankRoom.leg_span(spider), SpiderHabits.feet_of(spider, 0.0))
+	HomeDress.keep(self, tank, species_id)
 
 
 # --- By day beside her hide, at dusk out in the open (SpiderHabits) ---

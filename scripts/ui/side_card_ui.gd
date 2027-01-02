@@ -427,11 +427,16 @@ func _paint_lines(first_reading: int, why: String) -> void:
 		if face == Color.TRANSPARENT:
 			label.remove_theme_stylebox_override(&"normal")
 		else:
+			# A bar down its left and no edge round it: with an edge it looked like a key.
 			var tag: StyleBoxFlat = PaperTheme.tag_box(face.lerp(Color.WHITE, 0.35))
+			tag.set_border_width_all(0)
+			tag.border_width_left = 6
+			tag.border_color = face.darkened(0.3)
+			tag.set_corner_radius_all(4)
 			if _wide:  # Here every line has to stay in view on a phone, so the tag takes no room from the words.
 				tag.set_content_margin_all(0)
 				tag.set_expand_margin_all(1)
-				tag.expand_margin_left = 6
+				tag.expand_margin_left = 12
 				tag.expand_margin_right = 6
 			label.add_theme_stylebox_override(&"normal", tag)
 

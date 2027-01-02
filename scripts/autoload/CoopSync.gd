@@ -25,6 +25,9 @@ const BYTES_PER_SECOND: int = 64 * 1024
 ## farm, and in a minute or two on an old one. A log that grows only has its length checked.
 const CHECK_BYTES: int = 8 * 1024
 
+## Guest: why the farm never opened [PLACEHOLDER].
+const TOO_BIG: String = "This farm has grown too big to send to you, so you can't play on it. The farm itself is fine."
+
 ## Only tests set others.
 var session: Node
 var farm: Node
@@ -98,7 +101,6 @@ func send_farm(player_id: String = "", check: bool = false) -> int:
 	var now: Dictionary = FarmSync.marks_of(taken, farm._sync_log_marks)
 	var whole: PackedByteArray = []
 	var whole_made: bool = false
-	var dropped: bool = false
 	var again: Array[String] = []
 	if check:
 		again = _next_to_check(taken)
@@ -116,19 +118,18 @@ func send_farm(player_id: String = "", check: bool = false) -> int:
 			bytes = whole
 		if bytes.is_empty() or bytes.size() > FarmSync.MAX_BYTES:
 			_say_too_big(guest)  # this guest alone: who has the farm can still take parts
-			dropped = true
 			continue
 		var message: Dictionary = _packed("part" if had.has("marks") else "farm", bytes, number)
 		# The link takes less than MAX_BYTES, so a farm that packs badly must be told as too big too.
 		if (message.values()[0] as PackedByteArray).size() > CoopSession.MAX_HOST_BYTES - 1024:
 			_say_too_big(guest)
-			dropped = true
 			continue
 		# What could not be sent is still owed.
 		if session.send_state(message, guest):
+			if not had.has("marks"):
+				_was_too_big = false  # a whole farm got through
 			_sent[guest] = { "number": number, "marks": now }
 			most = maxi(most, (message.values()[0] as PackedByteArray).size())
-	_was_too_big = dropped
 	return most
 
 
@@ -182,7 +183,8 @@ func _take_walk_area(data: Dictionary) -> String:
 	return ""
 
 
-## Host: the farm was too big to send when it was last tried.
+## Host: someone was told that the farm is too big, and no whole farm has been sent since. It stays true
+## after that friend is gone, or the host would see why for only a moment.
 func is_too_big() -> bool:
 	return _was_too_big
 
@@ -229,7 +231,7 @@ func _take(data: Dictionary) -> String:
 	if data.size() == 1 and data.get("walk_area") is Dictionary:
 		return _take_walk_area(data["walk_area"])
 	if data.size() == 1 and data.get("too_big") is bool:
-		return "The host's farm is too big to share."
+		return TOO_BIG
 	var kind: String = "part" if data.has("part") else "farm"
 	if data.size() != 3 or not data.get(kind) is PackedByteArray or not data.get("size") is int or not data.get("number") is int:
 		return FarmSync.UNREADABLE

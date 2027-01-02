@@ -48,7 +48,7 @@ func _ready() -> void:
 	_focus_before = get_viewport().gui_get_focus_owner()
 	var shade := ColorRect.new()
 	shade.color = QuietUI.SHADE
-	shade.theme = ScopeTheme.theme()
+	shade.theme = PaperTheme.theme()
 	shade.add_to_group(QuestsUI.MODAL_GROUP)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
@@ -57,16 +57,16 @@ func _ready() -> void:
 	shade.add_child(center)
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
-	panel.add_theme_stylebox_override(&"panel", ScopeTheme.box(Color("#243337"), ScopeTheme.ENAMEL_LIP, 3, 12, 18))
+	panel.add_theme_stylebox_override(&"panel", PaperTheme.sheet(18))
 	panel.custom_minimum_size.x = _wide()
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override(&"separation", 8)
 	panel.add_child(column)
-	_title = _text(column, "", 32)
+	_title = PaperTheme.head(_text(column, "", 32), &"panel", PaperTheme.BLUE)
 	_build(column)
 	var footer: HBoxContainer = _row(column)
-	_message = _text(footer, "", BODY, ScopeTheme.AMBER)
+	_message = _text(footer, "", BODY, PaperTheme.WARN)
 	_message.custom_minimum_size.y = 60  # Two lines, so that an answer moves nothing.
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_close = _button(footer, "close", line("close"), queue_free)
@@ -104,7 +104,7 @@ func _row(parent: Control, gap: int = 10) -> HBoxContainer:
 	return row
 
 
-func _text(parent: Control, said: String, size: int = SMALL, color: Color = ScopeTheme.INK) -> Label:
+func _text(parent: Control, said: String, size: int = SMALL, color: Color = PaperTheme.INK) -> Label:
 	var label: Label = PlanBoardUI._label(PlayerText.glue(said), color, size)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER

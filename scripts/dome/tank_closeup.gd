@@ -20,6 +20,8 @@ const PITCH_CLIMBER: float = 6.0
 const MIN_FREE_PX: float = 200.0
 ## Kept clear around a panel, the card and the hint line.
 const GAP_PX: float = 16.0
+## From the top of BACK to the top of the key under it.
+const CORNER_STEP_PX: float = 64.0
 ## A panel at the lower left ends this far over the screen's foot (the hint line is there), and
 ## comes no nearer its top than this.
 const PANEL_FOOT_PX: float = 88.0
@@ -42,6 +44,9 @@ const BED: float = 0.25
 const NEAREST: float = 0.25
 ## [PLACEHOLDER] The way back when no panel is open, with the key or button for it.
 const BACK_TEXT: String = "BACK  (%s)"
+## [PLACEHOLDER] The key under it, which opens the page for the home's hide, plants, soil and background.
+const DECORATE_TEXT: String = "DECORATE  (%s)"
+const DECORATE: StringName = &"rover_dig"  # nothing is dug in here
 ## [PLACEHOLDER] The hint line while close: with mouse and keys (the key for back), with the pad (the
 ## buttons to use and for back), and beside an open panel.
 const HINT_KEYS: String = "Up close. Click another tank to look at it. Click anywhere else, or press %s, to step back."
@@ -85,6 +90,9 @@ var _look_wait: float = 0.0
 ## What stood in front of the lens, and how see-through it was before.
 var _faded: Dictionary[int, float] = {}
 var _back: Button
+var _decorate: Button
+## The page that key opened. The lens stays here while it is up.
+var _page: HomeDecorUI
 var _plate: StyleBoxFlat
 var _plated: bool = false
 
@@ -94,19 +102,47 @@ func setup(dome_camera: Camera3D, ui: Node, pad_pointer: DomePadPointer, status_
 	pointer = pad_pointer
 	card = status_card
 	hint = hint_line
-	_back = PlanBoardUI._button("")
-	_back.name = "CloseupBack"
-	_back.theme = ScopeTheme.theme()
-	_back.focus_mode = Control.FOCUS_NONE  # the pad has B, and its pick stays in the room
-	_back.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
-	_back.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_back.pressed.connect(leave)
-	_back.hide()
-	ui.add_child(_back)
+	_back = _corner_key(ui, "CloseupBack", 24.0, leave)
+	_decorate = _corner_key(ui, "CloseupDecorate", 24.0 + CORNER_STEP_PX, func() -> void: decorate())
 	_plate = StyleBoxFlat.new()
 	_plate.bg_color = PLATE
 	_plate.set_corner_radius_all(8)
 	_plate.set_content_margin_all(8.0)
+
+
+func _corner_key(ui: Node, called: String, top: float, pressed: Callable) -> Button:
+	var key: Button = PlanBoardUI._button("")
+	key.name = called
+	key.theme = ScopeTheme.theme()
+	key.focus_mode = Control.FOCUS_NONE  # the pad has its own buttons, and its pick stays in the room
+	key.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	key.offset_bottom += top - key.offset_top
+	key.offset_top = top
+	key.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	key.pressed.connect(pressed)
+	key.hide()
+	ui.add_child(key)
+	return key
+
+
+## The home the lens is at, as HomeDecor knows it, or "" where there is nothing to decorate: the pairing
+## tank is nobody's home.
+func home_shown() -> String:
+	if _at == null or not _watched.has(_at) or not is_instance_valid(_watched[_at]["tank"]):
+		return ""
+	var tank: Node = _watched[_at]["tank"]
+	var key: String = (tank as Terrarium)._tank_key() if tank is Terrarium else (tank as DisplayTank).species_id if tank is DisplayTank else ""
+	return key if key != "" and SpiderCare.lives_here(GameState, key) else ""
+
+
+## Opens the page for this home, or for the one the care bed's panel was about. The lens waits where it is,
+## so the change is there to see afterwards.
+func decorate(tank_key: String = "") -> void:
+	var home_key: String = tank_key if tank_key != "" else home_shown()
+	if home_key == "" or is_instance_valid(_page):
+		return
+	_panel_seen = false
+	_page = HomeDecorUI.open(_back.get_parent(), home_key)
 
 
 ## A click on `click` looks at the first of `subjects` that is to be seen in `tank`. `panel` is the
@@ -238,6 +274,7 @@ func leave() -> void:
 	_goal_fov = _home_fov
 	_t = 0.0
 	_back.hide()
+	_decorate.hide()
 	_move(0.0)
 
 
@@ -292,6 +329,8 @@ func _must_leave() -> bool:
 		_panel_seen = true
 	elif _panel_seen:
 		return true
+	if is_instance_valid(_page):
+		return false
 	# The pause menu, a forced message, another console: the room is theirs.
 	return QuestsUI.other_panel_open(get_tree(), panel)
 
@@ -305,13 +344,31 @@ func _panel_of(click: Clickable) -> Control:
 
 func _show_back() -> void:
 	var panel: Control = _panel_of(_at)
-	var wanted: bool = panel == null or not panel.is_visible_in_tree()
+	var wanted: bool = (panel == null or not panel.is_visible_in_tree()) and not is_instance_valid(_page)
+	_decorate.visible = wanted and home_shown() != ""
+	if _decorate.visible:
+		var words: String = DECORATE_TEXT % Controls.prompt(DECORATE)
+		if _decorate.text != words:
+			_decorate.text = words
 	if wanted:
 		var text: String = BACK_TEXT % Controls.prompt(&"ui_cancel")
 		if _back.text != text:
 			_back.text = text
+		_size_keys()
 	if _back.visible != wanted:
 		_back.visible = wanted
+
+
+## On a phone both keys are large enough for a finger.
+func _size_keys() -> void:
+	var high: float = maxf(CORNER_STEP_PX - GAP_PX / 2.0, PhoneZoom.key_height())
+	if is_equal_approx(_back.custom_minimum_size.y, high):
+		return
+	for key: Button in [_back, _decorate]:
+		key.custom_minimum_size.y = high
+		key.add_theme_font_size_override(&"font_size", ceili(20.0 * PhoneZoom.words_scale(20.0)))
+		key.offset_top = PANEL_EDGE_PX + (0.0 if key == _back else high + GAP_PX / 2.0)
+		key.offset_bottom = key.offset_top + high
 
 
 ## Sets the goal by where she is now. A fresh look glides there. After that the lens goes after her
@@ -407,7 +464,7 @@ func _exit_tree() -> void:
 # --- The ways back when no panel is open ---
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _at == null or PlaytestNotes.is_typing():
+	if _at == null or PlaytestNotes.is_typing() or is_instance_valid(_page):
 		return
 	var panel: Control = _panel_of(_at)
 	if panel != null and panel.is_visible_in_tree():
@@ -415,6 +472,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		leave()
+	elif event.is_action_pressed(DECORATE) and home_shown() != "":
+		get_viewport().set_input_as_handled()
+		decorate()
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
 			and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		# The lens is inside the box that takes this tank's clicks, and the rest of the room is at
@@ -596,6 +656,12 @@ static func _solid(shape: GeometryInstance3D) -> bool:
 ## The side of the tank that faces the room: the lens looks in through that glass.
 func _front(tank: Node3D, from: Vector3) -> Vector3:
 	var to_room: Vector3 = ((_home.origin if _away else camera.global_position) - from) * Vector3(1.0, 0.0, 1.0)
+	# A burrow is dug along one glass, and she looks out through it, wherever in it she is.
+	var glass := tank.get_node_or_null("TankModel") as ModelSlot
+	if glass != null and TankRoom.is_deep(glass):
+		var dug: Vector3 = (glass.global_basis.z * Vector3(1.0, 0.0, 1.0)).normalized()
+		if dug.dot(to_room) > 0.0:
+			return dug
 	var best := Vector3.BACK
 	var most: float = -INF
 	for axis: Vector3 in [tank.global_basis.x, -tank.global_basis.x, tank.global_basis.z, -tank.global_basis.z]:

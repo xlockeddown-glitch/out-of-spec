@@ -696,6 +696,33 @@ func test_a_farm_that_packs_too_big_for_the_link_is_said() -> String:
 		return "" if said and host_sync.is_too_big() else "The host and the guest must be told: %s" % [_events])
 
 
+## Slice 1269: the friend hangs up as soon as it is told. What the host is shown must outlast that, until
+## a whole farm gets through to somebody.
+func test_the_host_still_reads_why_after_the_friend_is_gone() -> String:
+	return _play_together(func(host: Node, guest: Node, host_sync: Node, _guest_sync: Node) -> String:
+		host.commands.state.walk_areas["big"] = "x".repeat(FarmSync.MAX_BYTES)
+		host_sync._sent["player_2"] = { "number": 1 }  # it asked for all of it
+		host_sync.send_farm()
+		if not _until(func() -> bool: return host.players.size() == 1):
+			return "The friend must be out: %s" % [_events]
+		if not SyncScript.TOO_BIG in _events:
+			return "The friend must read why: %s" % [_events]
+		host_sync.send_farm()  # what player_left asks for, a frame later
+		host_sync.tick(1000000)
+		var shown: String = CoopUI.strip_text(host.players, "player_1", true, host_sync.is_too_big())
+		if not "TOO BIG" in shown:
+			return "The host must still read why, not '%s'" % shown
+		host.commands.state.walk_areas.erase("big")
+		guest.leave()
+		FarmCommands.guest = true
+		var refused: String = guest.join(LOCAL, host.port())
+		if refused != "":
+			return "The friend must be able to try again: %s" % refused
+		if not _until(func() -> bool: return host.players.size() == 2 and not host_sync.is_too_big()):
+			return "Once a farm gets through it must no longer be said: %s, too big %s, %s" % [host.players, host_sync.is_too_big(), _events]
+		return "")
+
+
 func test_a_guest_who_comes_later_or_comes_back_gets_a_whole_farm() -> String:
 	return _play_together(func(host: Node, guest: Node, host_sync: Node, _guest_sync: Node) -> String:
 		host.commands.state.credits = 321

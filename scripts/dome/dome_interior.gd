@@ -1261,6 +1261,7 @@ func _watch_closeups() -> void:
 	closeup.name = "TankCloseup"
 	add_child(closeup)
 	closeup.setup($Camera3D, $UI, _pad_pointer, $UI/StatusPanel, %HintLabel)
+	_substrates.decorate_asked.connect(closeup.decorate)
 	_room_fov = $Camera3D.fov
 	_fit_lens()
 	get_viewport().size_changed.connect(_fit_lens)
