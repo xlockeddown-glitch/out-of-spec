@@ -20,17 +20,23 @@ static func gain() -> int:
 
 
 func numbers() -> Dictionary:
-	return {"hall": SP811.integer(tune().pendulums.hall), "gain": SP811.integer(gain())}
+	return {"hall": SP811.integer(tune().pendulums.hall), "gain": SP811.integer(gain()),
+		"day": SP811.integer(roundi(GameClock.HOURS_PER_DAY * 3600.0))}
 
 
 ## The saved start follows the host clock on both screens, even across a save or a late join.
 static func seconds(row: Dictionary) -> float:
-	return maxf(0.0, (GameClock.elapsed_days - row.wait_until) * GameClock.DEFAULT_SECONDS_PER_DAY)
+	return maxf(0.0, (GameClock.elapsed_days - row.wait_until) * GameClock.DEFAULT_SECONDS_PER_DAY + 0.00001)
 
 
 static func ticks(seconds_in: float, dining: bool, fixed: bool) -> float:
 	var p: Dictionary = tune().pendulums
 	return seconds_in * (float(p.dining) / p.hall if dining and not fixed else 1.0)
+
+
+## A simple pendulum's period is proportional to the square root of its length.
+static func bob_length(dining: bool, fixed: bool) -> float:
+	return pow(1.0 / ticks(1.0, dining, fixed), 2)
 
 
 func problem(row: Dictionary, act: String, arg: Variant) -> String:
@@ -41,7 +47,7 @@ func problem(row: Dictionary, act: String, arg: Variant) -> String:
 		"watch", "check":
 			if act == "step" and arg == "play":
 				var p: Dictionary = tune().pendulums
-				var elapsed := seconds(row) + 0.00001
+				var elapsed := seconds(row)
 				if row.stage == "check":
 					return "" if elapsed >= p.hall else line("wait")
 				return "" if elapsed >= p.hall and fmod(elapsed, p.hall) <= p.tap_seconds else line("early")

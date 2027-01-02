@@ -36,6 +36,7 @@ var _beat: float = -1.0
 var _raised: bool = false
 ## Slice 539: the figures standing here, by name -> [the figure, whose mood it shows].
 var _people: Dictionary[String, Array] = {}
+var _hotel: UpshawHotelProps
 var _scene: WalkAreaScene
 ## Slice 538b: the trio's music. Null outside the car.
 var _music: ElevatorMusic = null
@@ -85,9 +86,6 @@ static func say(station: String) -> String:
 static func stairs_hint(area_id: String) -> String:
 	var kind: String = "car" if area_id == ElevatorRooms.CAR_ID else "floor"
 	return "%s: press %s." % [ElevatorRooms.word("stairs/" + kind), Controls.prompt(&"interact")]
-
-
-var _hotel: UpshawHotelProps
 
 
 func build(scene: WalkAreaScene) -> void:

@@ -50,7 +50,7 @@ func _picture() -> void:
 				label += "  " + SP811.integer(UpshawStoolMark.reading(i - 1))
 			_write(Vector2(85 + 160 * i, 132), label, PaperTheme.TEAL_INK if eye == i - 1 else PaperTheme.INK, 18)
 	else:
-		var seat := Vector2(center.x + eye * 65, 114)
+		var seat := Vector2(center.x + (eye if row.stage in ["stool", "straight"] else -1) * 65, 114)
 		for leg: int in [-1, 1]:
 			_bar(seat + Vector2(leg * 14, 0), seat + Vector2(leg * 20, 24), P.WOOD_DARK, 6)
 		_bar(seat - Vector2(23, 0), seat + Vector2(23, 0), P.CORAL, 13)

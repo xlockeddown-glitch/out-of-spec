@@ -33,6 +33,24 @@ func place_problem(farm: Node, who: String, _stage: String, act: String, arg: Va
 	return problem(row, act, arg)
 
 
+## If a damaged book has every reading while still asking for one, let the
+## player repeat the last one. SideCase treats an already marked bit as a replay.
+func mended(row: Dictionary) -> void:
+	match row.stage:
+		"views", "counts":
+			row.found &= 3
+			if row.found == 3:
+				row.found = 1
+		"cold":
+			row.found &= 7
+			if row.found == 7:
+				row.found = 3
+		"warm":
+			row.found = (row.found & 56) | 7
+			if row.found == 63:
+				row.found = 31
+
+
 func problem(_row: Dictionary, _act: String, _arg: Variant) -> String:
 	return SideCase.words("refused")
 
@@ -44,7 +62,8 @@ func numbers() -> Dictionary:
 func page(row: Dictionary, lines: Array, action: StringName = &"side_step", choices: Dictionary = {}) -> Dictionary:
 	var out := {"title": line("title"), "lines": lines, "action": action, "choices": choices}
 	if row.found & HINT:
-		out.explanation = line("wrong", numbers())
+		out.explanation = line("hint", numbers())
+		out.lines.append(out.explanation)
 	return out
 
 

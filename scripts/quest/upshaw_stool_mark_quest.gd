@@ -42,7 +42,7 @@ func problem(row: Dictionary, act: String, arg: Variant) -> String:
 			if act == "answer" and arg in [POSITION - 1, POSITION, POSITION + 1]:
 				return ""
 		"aligned":
-			if act == "answer" and arg in [mark() - 1, mark(), mark() + 1]:
+			if act == "answer" and arg in [float(mark() - 1), float(mark()), float(mark() + 1)]:
 				return ""
 	return SideCase.words("refused")
 

@@ -46,7 +46,7 @@ func show_book(farm: Node) -> void:
 	for i: int in 2:
 		var count := PenhallowDoubleNine.ticks(elapsed, i == 1, fixed)
 		bobs[i].rotation.z = 0.0 if GameSettings.reduced_effects() else sin(PI * count) * 0.32
-		bobs[i].scale.y = 1.0 if fixed or i == 0 else 0.952
+		bobs[i].scale.y = PenhallowDoubleNine.bob_length(i == 1, fixed)
 
 
 static func _cases(kit: RoundKit) -> void:

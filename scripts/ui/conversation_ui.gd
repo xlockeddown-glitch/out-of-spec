@@ -1061,6 +1061,8 @@ func _to_umbra_quest() -> String:
 
 
 func _to_hotel(id: String) -> String:
+	if id == UpshawStoolMark.ID and ElevatorTop.merritt_up(GameState.elevator_state, GameClock.get_hour()):
+		return UpshawStoolMark.new().line("away")
 	var open := SideCardUI.open_for.bind(id, UpshawJob.describe.bind(id))
 	tree_exited.connect(_hand_on.bind(open, get_parent()), CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 	close()
