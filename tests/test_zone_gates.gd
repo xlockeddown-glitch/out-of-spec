@@ -2,7 +2,10 @@ extends RefCounted
 
 const Gates := preload("res://scripts/world/zone_gates.gd")
 const ZONES: Array[String] = [PolarDepth.ZONE, OlympusDepth.ZONE]
-const EXTRA_SEEDS: Array[int] = [357, 808, 1210, 1234, 4242, 12345, 31337, 55555, 90001, 99991, 424242]
+const EXTRA_SEEDS: Array[int] = [
+	327, 328, 357, 384, 514, 600, 712, 808, 916, 1210, 1234, 4242,
+	12345, 31337, 55555, 90001, 99991, 269269, 373737, 424242,
+]
 
 
 func _xz(at: Vector3) -> Vector2:
