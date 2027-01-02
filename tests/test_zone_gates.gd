@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Gates := preload("res://scripts/world/zone_gates.gd")
+const Caves := preload("res://tests/test_cave_way_out_look.gd")
 const ZONES: Array[String] = [PolarDepth.ZONE, OlympusDepth.ZONE, VallesDepth.ZONE, AquiferDepth.ZONE]
 const WIRED: Array[String] = [PolarDepth.ZONE, OlympusDepth.ZONE]
 const VERGES := {
@@ -80,10 +81,22 @@ func _outline_problem(zone: String, world_seed: int, gate: Gates) -> String:
 		expected += table.wired.size()
 	if gate.pieces.size() != expected:
 		return "The rock check dropped part of the gate."
+	if gate._pools.size() > Gates.MAX_POOLS:
+		return "Too many lamp pools for the rock shader."
+	for pool: Vector4 in gate._pools:
+		if pool.w <= 0.0 or not Gates._on_rock(grid, Vector3(pool.x, pool.y, pool.z), pool.w):
+			return "A pool reaches the drive or water at %s." % pool
 	for i: int in gate.pieces.size():
 		var piece := gate.pieces[i]
 		var at := _xz(piece.pose.origin)
 		var radius: float = piece.radius
+		if piece.kind in [&"lamp", &"post"]:
+			var over_rock := false
+			for pool: Vector4 in gate._pools:
+				if Vector3(pool.x, pool.y, pool.z) == piece.pose.origin and pool.w > radius:
+					over_rock = true
+			if not over_rock:
+				return "No pool beyond the foot at %s." % at
 		if at.distance_to(_xz(GameState.TUNNEL_EXIT)) < GameState.TUNNEL_PAD_REACH_M + radius:
 			return "%s reaches inside the return pad." % piece.kind
 		for box: Rect2 in floor_boxes:
@@ -199,7 +212,7 @@ func test_live_hub_art_matches_a_fresh_guest_and_leaves_the_deal_alone() -> Stri
 
 
 func _drawing_problem(zone: String, host: Gates, guest: Gates) -> String:
-	if host == null or host.pieces != guest.pieces:
+	if host == null or host.pieces != guest.pieces or host._pools != guest._pools or host._pool_color != guest._pool_color:
 		return "The hub and the guest drew different gates."
 	for forbidden: String in ["CollisionObject3D", "CollisionShape3D", "Label3D"]:
 		if not host.find_children("*", forbidden, true, false).is_empty():
@@ -208,8 +221,18 @@ func _drawing_problem(zone: String, host: Gates, guest: Gates) -> String:
 	if joined == null or joined.mesh.get_surface_count() != 1:
 		return "The gate and its wires need one surface."
 	var glow := joined.material_override as ShaderMaterial
-	if glow == null or glow == StreetKit.material() or float(glow.get_shader_parameter("glow")) <= 0.0:
-		return "Gate lamps must stay lit independently of the farm."
+	if glow == null or glow == StreetKit.material() or (float(glow.get_shader_parameter("glow")) > 0.0) != RoadLamps.glow_now():
+		return "Gate lamps need their own material following the street clock."
+	var table: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Gates.TABLE))
+	var trim: Dictionary = table[zone].light
+	var repeated := host.get_node_or_null(NodePath(trim.trim)) as MultiMeshInstance3D
+	var mesh := repeated.multimesh.mesh if repeated != null else joined.mesh
+	var lit_trim := 0
+	for color: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		if absf(color.a - trim.trim_glow) < 0.01:
+			lit_trim += 1
+	if lit_trim == 0:
+		return "Missing the low glowing details on %s." % trim.trim
 	var grid := ZoneDepth.grid_for(0, GameState.world_seed, 0, zone)
 	var over_pad := false
 	for v: Vector3 in joined.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
@@ -253,28 +276,36 @@ func test_gate_lights_follow_guest_time_and_leave_the_farm_alone() -> String:
 	var elapsed := GameClock.elapsed_days
 	var host_days := GameClock._host_days
 	var host_limit := GameClock._host_limit
+	var was_guest := FarmCommands.guest
 	var farm_glow: Variant = StreetKit.material().get_shader_parameter("glow")
 	var problem := ""
-	for zone: String in [VallesDepth.ZONE, AquiferDepth.ZONE]:
-		GameClock.follow(GameClock.elapsed_at_hour(1, 12.0), GameClock.seconds_per_day, true)
+	var day := 1
+	while Weather.storm_on(GameState.world_seed, day) or Weather.storm_on(GameState.world_seed, day + 1):
+		day += 1
+	FarmCommands.guest = true
+	for zone: String in ZONES:
+		GameClock.follow(GameClock.elapsed_at_hour(day, 12.0), GameClock.seconds_per_day, true)
 		var gate := Gates.new(zone, GameState.world_seed)
-		problem = _light_problem(zone, gate)
+		problem = _light_problem(zone, gate, day)
 		gate.free()
 		if problem != "":
 			break
 	GameClock.elapsed_days = elapsed
 	GameClock._host_days = host_days
 	GameClock._host_limit = host_limit
+	FarmCommands.guest = was_guest
 	if StreetKit.material().get_shader_parameter("glow") != farm_glow:
 		return "A zone gate switched the farm lamps."
 	return problem
 
 
-func _light_problem(zone: String, gate: Gates) -> String:
+func _light_problem(zone: String, gate: Gates, day: int) -> String:
 	var skin := (gate.get_node("Gate") as MeshInstance3D).material_override as ShaderMaterial
 	var dim := float(skin.get_shader_parameter("glow"))
 	var tint: Vector3 = skin.get_shader_parameter("glow_tint")
-	if (tint.x > tint.z) != (zone == VallesDepth.ZONE):
+	if dim != 0.0:
+		return "%s glows at noon." % zone
+	if (tint.x > tint.z) == (zone == AquiferDepth.ZONE):
 		return "The lamp colors belong to the other gate."
 	var lamps := gate.get_node("lamp") as MultiMeshInstance3D
 	var glass := 0
@@ -282,7 +313,7 @@ func _light_problem(zone: String, gate: Gates) -> String:
 		glass += int(color.a > 0.0)
 	if glass == 0 or lamps.material_override != skin:
 		return "%s has lamps without glowing glass." % zone
-	GameClock.follow(GameClock.elapsed_at_hour(1, 22.0), GameClock.seconds_per_day, true)
+	GameClock.follow(GameClock.elapsed_at_hour(day, 22.0), GameClock.seconds_per_day, true)
 	gate._process(0.0)
 	if float(skin.get_shader_parameter("glow")) <= dim:
 		return "%s never brightened at dusk." % zone
@@ -294,8 +325,38 @@ func _light_problem(zone: String, gate: Gates) -> String:
 			problem = "A late guest sees different lighting."
 	guest.free()
 	# A guest receives the next morning in a snapshot, without day_started.
-	GameClock.follow(GameClock.elapsed_at_hour(2, 6.0), GameClock.seconds_per_day, true)
+	GameClock.follow(GameClock.elapsed_at_hour(day + 1, 6.0), GameClock.seconds_per_day, true)
 	gate._process(0.0)
 	if float(skin.get_shader_parameter("glow")) != dim:
 		return "The gate stayed bright after the guest crossed dawn."
 	return problem
+
+
+func test_the_live_rock_receives_each_pool_only_in_the_four_hubs() -> String:
+	var caves := Caves.new()
+	return caves._each_cave(func(scene: Node, key: String) -> String:
+		var rock := RockLook.skin(caves._rock(scene))
+		var gate := scene.find_child("ZoneGates", true, false) as Gates
+		var expected := key.get_slice(":", 0) in ZONES and key.ends_with(":0")
+		if rock == null or (gate != null) != expected:
+			return "Missing rock or wrong gate at %s." % key
+		if gate == null:
+			return "" if rock.get_shader_parameter("gate_count") in [null, 0] else "Light leaked into %s." % key
+		var day := 1
+		while Weather.storm_on(GameState.world_seed, day) or Weather.storm_on(GameState.world_seed, day + 1):
+			day += 1
+		var elapsed := GameClock.elapsed_days
+		var problem := ""
+		for hour: float in [12.0, 22.0, 6.0]:
+			GameClock.elapsed_days = GameClock.elapsed_at_hour(day + int(hour == 6.0), hour)
+			gate._process(0.0 if hour == 6.0 else RoadLamps.POLL_S)
+			var count: int = rock.get_shader_parameter("gate_count")
+			if count != (gate._pools.size() if hour == 22.0 else 0):
+				problem = "%s has %d active pools at %s." % [key, count, GameClock.format_now()]
+			if count > 0:
+				var pools: PackedVector4Array = rock.get_shader_parameter("gate_pools")
+				var tint: Color = rock.get_shader_parameter("gate_color")
+				if pools.slice(0, count) != gate._pools or tint != gate._pool_color or tint.a <= 0.0:
+					problem = "The rock lost the positions or tint at %s." % key
+		GameClock.elapsed_days = elapsed
+		return problem)

@@ -37,6 +37,11 @@ uniform float soft = 0.0;
 uniform vec4 backdrop : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float lost_m = 0.0;
 
+// Hub lamps only. XYZ is the foot on the ledge, W the radius in meters.
+uniform vec4 gate_pools[12];
+uniform vec4 gate_color : source_color = vec4(0.0);
+uniform int gate_count = 0;
+
 varying flat float edge;
 varying vec3 world_at;
 varying vec3 world_normal;
@@ -196,6 +201,18 @@ void fragment() {
 		ALBEDO = mix(snow_floor, crust, max(wall, 1.0 - ground));
 		EMISSION = vec3(0.0);
 		ROUGHNESS = mix(0.34, 0.94, max(snow, ground));
+	}
+	if (gate_count > 0) {
+		// Sample after the rock bends. The brightest pool wins where the
+		// lanterns overlap, so even the snow keeps its surface detail.
+		float spill = 0.0;
+		for (int i = 0; i < gate_count; i++) {
+			vec4 pool = gate_pools[i];
+			vec3 offset = world_at - pool.xyz;
+			spill = max(spill, 1.0 - dot(offset, offset) / (pool.w * pool.w));
+		}
+		float slope = 0.5 + 0.5 * way.y;
+		EMISSION += gate_color.rgb * gate_color.a * spill * spill * slope * (0.75 + 0.5 * mottle);
 	}
 	if (edge > 0.5 && lost_m > 0.0) {
 		float deep = clamp((0.15 - world_at.y + 0.5 * (mottle - 0.5)) / lost_m, 0.0, 1.0);
