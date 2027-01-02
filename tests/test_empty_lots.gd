@@ -4,6 +4,25 @@ const Lots := preload("res://scripts/world/empty_lots.gd")
 const ORIGINAL: Array[String] = ["west_lot", "south_lot"]
 const SEEDS: Array[int] = [0, 1, 7, 42, 99, 357, 765, 1234, 424242]
 
+
+## Physics may not have published a pose yet. Holds the build and waits until `ready`.
+func _until_ready(world: RefCounted, ready: Callable) -> String:
+	var tree: SceneTree = world._tree()
+	var deadline: SceneTreeTimer = tree.create_timer(2.0)
+	while deadline.time_left > 0.0:
+		if bool(ready.call()):
+			return ""
+		await tree.physics_frame
+	return "late"
+
+
+func _walker_on(id: String) -> bool:
+	var box: Rect2 = Lots.ground(id).grow(Walker.FREE_M)
+	for pose: Array in CoopWalkers.out.values():
+		if box.has_point(Vector2(float(pose[0]), float(pose[2]))):
+			return true
+	return false
+
 func test_clear_ground() -> String:
 	var lanes := BigScatter.lane_cells().duplicate()
 	lanes.merge(BigScatter.branch_cells())
@@ -419,21 +438,26 @@ func _screen(world: RefCounted, farm: Node) -> String:
 	if not GameState.dug.has(cell) or lots.pending.has(id) or "Fill" not in lots._describe(row, id, false).notice:
 		return "Dug ground was cleared or ignored."
 	if GameState.fill(where) != "": return "Cannot fill a hole."
-	lots.retry = 0
+	# A blocked check waits 0.25s (empty_lots retry). One or eight physics frames
+	# finish before that, and before the rover's live pose is published.
+	lots.retry = 10.0
+	if await _until_ready(world, func() -> bool: return Lots.parked(GameState, id) != "") != "":
+		return "The rover was not on the lot in time."
+	lots.retry = 0.0
 	await world._tree().physics_frame
-	await world._frames()
 	if site.has_node("Home") or Lots.parked(GameState, id) == "": return "Built over a rover."
-	# Keep someone inside while the rover leaves. Parking waits several frames.
+	# Keep someone inside while the rover leaves.
+	lots.retry = 10.0
 	await world._stand(center + Vector2.LEFT * 3)
 	await world._park(farm, box + Vector2.DOWN * 6)
-	lots.retry = 0
+	if await _until_ready(world, func() -> bool: return Lots.parked(GameState, id) == "" and _walker_on(id)) != "":
+		return "The walker was not on the lot in time."
+	lots.retry = 0.0
 	await world._tree().physics_frame
-	await world._frames()
 	if site.has_node("Home"): return "Built over a walker."
 	await world._stand(box + Vector2.DOWN * 3)
-	lots.retry = 0
-	for i: int in 8: await world._tree().physics_frame
-	if row.stage != "home" or not site.has_node("Home/juna") or site.has_node("Home/oswin"):
+	lots.retry = 0.0
+	if await _until_ready(world, func() -> bool: return row.stage == "home" and site.has_node("Home/juna") and not site.has_node("Home/oswin")) != "":
 		return "Wrong neighbor after clearing " + str(row)
 	if not QuestEngine.is_done(GameState, id) or GameState.quest_points.get(HOST, {}).get(id) != 1:
 		return "No quest point."
