@@ -98,10 +98,9 @@ func layout(world_seed: int, day: int) -> void:
 		line.reverse()
 		line.push_front(pad)
 		var out := pad.direction_to(line[1])
-		# A pair of boiler posts across the end of the road. Try a wider stance
-		# when a lamp, rock or buried find owns one shoulder.
+		# The sinkhole has less room between the road to Science Plaza and a cable pole.
 		for side: float in [-1.0, 1.0]:
-			for offset: Array in _settings.post_offsets_m:
+			for offset: Array in row.get("post_offsets_m", _settings.post_offsets_m):
 				var at: Vector2 = pad + out.orthogonal() * side * float(offset[0]) - out * float(offset[1])
 				if _place(row, at, row.post, 1.0, PI / 4, ground, blocked, sites):
 					break
