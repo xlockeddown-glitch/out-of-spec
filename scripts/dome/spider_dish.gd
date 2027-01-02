@@ -13,7 +13,7 @@ extends Node3D
 ## and her usual spot. It is caught where that begins. DEEP is the home with the dug burrow.
 const PLACE: Dictionary = { "dish": Vector2(-3.5, 2.0), "edge": -2.0,
 	"way": [Vector2(4.3, 1.6), Vector2(4.5, -2.2), Vector2(0.0, -2.4)] }
-const PLACE_DEEP: Dictionary = { "dish": Vector2(-4.4, 1.9), "edge": -3.1,
+const PLACE_DEEP: Dictionary = { "dish": Vector2(-4.4, 1.9),
 	"way": [Vector2(4.4, 2.4), Vector2(4.4, -2.2), Vector2(1.2, -2.4)] }
 ## The home with the slab of bark: the roach stays in front of it.
 const PLACE_TREE: Dictionary = { "dish": Vector2(-3.5, 2.0), "edge": -2.0,
@@ -297,7 +297,7 @@ func _move_her(delta: float) -> void:
 		_strike += delta
 		if _strike >= _over_s() + EAT_S + BACK_S or not in_sight():
 			_strike = -1.0
-	var to_dish: float = 1.0 if _by_dish and not _sulks() and in_sight() else 0.0
+	var to_dish: float = 1.0 if _by_dish and not _sulks() and in_sight() and not _in_bed() else 0.0
 	if GameSettings.reduced_effects() or _first:
 		_dish_way = to_dish
 	_first = false
@@ -317,7 +317,7 @@ func _move_her(delta: float) -> void:
 	var size: Vector3 = at.basis.get_scale()
 	var walks: float = 0.0
 	if _dish_way > 0.0:
-		at = _between(at, _dish_side(size), smoothstep(0.0, 1.0, _dish_way))
+		at = _between(at, _dish_side(at.origin, size), smoothstep(0.0, 1.0, _dish_way))
 		walks = 0.0 if _dish_way == 1.0 or _dish_way == to_dish else 1.0
 	var prey: Vector3 = _at((_spot["way"] as Array)[0])
 	var floor_spot := Vector3(at.origin.x, _at(Vector2.ZERO).y, at.origin.z)
@@ -346,9 +346,20 @@ func _move_her(delta: float) -> void:
 	PlushSpider.walk(_body, walks, false, _dish_way == 1.0 and _strike < 0.0, _strike >= _over_s() and _strike < _over_s() + EAT_S)
 
 
-## On the floor beside her dish, looking at it.
-func _dish_side(size: Vector3) -> Transform3D:
+## Down in her burrow's bedroom by day: a dry dish waits until she comes up. Once up she stays by it.
+func _in_bed() -> bool:
+	if not TankRoom.is_deep(_glass):
+		return false
+	var node: Transform3D = _terrarium.tarantula.transform if _terrarium != null else Transform3D.IDENTITY
+	return (node * (_rest if _moved else _body.transform)).origin.y < _at(Vector2.ZERO).y - _span * 0.5
+
+
+## On the floor beside her dish, looking at it. The mouth of a dug burrow is right beside the dish: from there
+## she only turns to it, or she would stand on air.
+func _dish_side(from: Vector3, size: Vector3) -> Transform3D:
 	var dish: Vector3 = _at(_spot["dish"])
+	if TankRoom.is_deep(_glass):
+		return _stand(from, dish, size)
 	var spot: Vector3 = _at(Vector2(_spot["edge"], (_spot["dish"] as Vector2).y))
 	spot = _inside(spot + Vector3(_span * 0.5, 0.0, 0.0))
 	return _stand(spot, dish, size)
