@@ -1235,7 +1235,7 @@ func _find_step() -> void:
 				var idea: Dictionary = active.idea
 				line = "%s: %s - %s" % ([NEXT, idea.why, idea.text] if idea.kind == "Goal" else [NEXT, idea.text, idea.why])
 			"pin", "opening", "quest":
-				for row: Dictionary in QuestLog.of(GameState, GameState.local_player_id).open:
+				for row: Dictionary in QuestLog.open_of(GameState, GameState.local_player_id):
 					if row.id == active.quest:
 						var step: String = _recal_short if row.id == RecoveryChain.QUEST else QuestLog.step_text(row)
 						line = "%s: %s%s" % ["PINNED" if active.source == "pin" else NEXT, row.title, "" if step == "" else " - " + step]

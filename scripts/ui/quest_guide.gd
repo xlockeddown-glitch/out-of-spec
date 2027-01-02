@@ -270,7 +270,7 @@ static func active_target(farm: Node, player_id: String, idea_choice: Dictionary
 		return {"source": "map", "place": map_target()}
 	if not idea_choice.is_empty():
 		return {"source": "idea", "place": str(idea_choice.get("place", "")), "idea": idea_choice}
-	var open_rows: Array = QuestLog.of(farm, player_id)[QuestLog.OPEN]
+	var open_rows: Array = QuestLog.open_of(farm, player_id)
 	var pin: String = QuestPin.pinned()
 	if pin != "" and _has(open_rows, pin):
 		return {"source": "pin", "place": _place_for_quest(farm, player_id, pin), "quest": pin}
@@ -474,9 +474,13 @@ static func _errand(me: Vector2) -> Dictionary:
 # --- The pinned quest's step -------------------------------------------------------
 
 ## The quest `player_id` is guided through: the one they pinned while it is open, else `suggested`.
-static func guided(farm: Node, player_id: String) -> String:
+## `open_rows` as for `suggested`.
+static func guided(farm: Node, player_id: String, open_rows: Variant = null) -> String:
 	var id: String = QuestPin.pinned()
-	return id if id != "" and _is_open(farm, player_id, id) else suggested(farm, player_id)
+	if id == "" and not _may_suggest(farm, player_id):
+		return ""
+	var rows: Array = open_rows if open_rows is Array else QuestLog.open_of(farm, player_id)
+	return id if id != "" and _has(rows, id) else suggested(farm, player_id, rows)
 
 
 ## The first of the opening quests (data/quest_places.json) that is open and that the player has not
@@ -485,7 +489,7 @@ static func guided(farm: Node, player_id: String) -> String:
 static func suggested(farm: Node, player_id: String, open_rows: Variant = null) -> String:
 	if not _may_suggest(farm, player_id):
 		return ""
-	var rows: Array = open_rows if open_rows is Array else QuestLog.of(farm, player_id)[QuestLog.OPEN]
+	var rows: Array = open_rows if open_rows is Array else QuestLog.open_of(farm, player_id)
 	for id: Variant in DataManager.get_value(TABLE, "opening", []):
 		if not QuestPin.declined(str(id)) and _has(rows, str(id)) and _is_for(farm, player_id, str(id), rows):
 			return str(id)
@@ -532,7 +536,7 @@ static func _is_for(farm: Node, player_id: String, id: String, open_rows: Array)
 
 
 static func _is_open(farm: Node, player_id: String, id: String) -> bool:
-	return _has(QuestLog.of(farm, player_id)[QuestLog.OPEN], id)
+	return _has(QuestLog.open_of(farm, player_id), id)
 
 
 static func _has(open_rows: Array, id: String) -> bool:

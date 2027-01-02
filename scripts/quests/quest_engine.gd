@@ -1732,7 +1732,7 @@ static func _opening_busy(farm: Node, who: String) -> bool:
 	if who == GameState.HOST_PLAYER_ID and farm.tractor_job < GameState.TRACTOR_JOB_DONE:
 		return true
 	var open: Array[String] = []
-	for row: Dictionary in QuestLog.of(farm, who).open:
+	for row: Dictionary in QuestLog.open_of(farm, who):
 		open.append(str(row.id))
 	for id: Variant in DataManager.get_value(&"quest_places", "opening", []):
 		if str(id) != "warmly_dispatch" and str(id) in open:
